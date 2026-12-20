@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -22,15 +23,19 @@ final class Biquads
     private int $capacity = 0;
 
     /** @param list<array{0: float, 1: float, 2: float, 3: float, 4: float}> $sections */
-    public function __construct(array $sections, private readonly int $channels)
-    {
+    public function __construct(
+        array $sections,
+        private readonly int $channels,
+    ) {
         $v = self::v();
         $n = count($sections);
         $c = $v->new('double[' . (5 * $n) . ']');
-        foreach (array_merge(...$sections) as $i => $x) { $c[$i] = $x; }
+        foreach (array_merge(...$sections) as $i => $x) {
+            $c[$i] = $x;
+        }
         $this->setup = $v->vDSP_biquad_CreateSetup($c, $n);
         for ($ch = 0; $ch < $channels; $ch++) {
-            $this->delays[] = $v->new('float[' . (2 * $n + 2) . ']'); // zeroed
+            $this->delays[] = $v->new('float[' . ((2 * $n) + 2) . ']'); // zeroed
         }
     }
 
@@ -46,7 +51,15 @@ final class Biquads
         }
         FFI::memcpy($this->in, $pcm, 4 * $n);
         for ($ch = 0; $ch < $this->channels; $ch++) { // each channel strided through the frames, its own delay line
-            $v->vDSP_biquad($this->setup, $this->delays[$ch], FFI::addr($this->in[$ch]), $this->channels, FFI::addr($this->out[$ch]), $this->channels, $frames);
+            $v->vDSP_biquad(
+                $this->setup,
+                $this->delays[$ch],
+                FFI::addr($this->in[$ch]),
+                $this->channels,
+                FFI::addr($this->out[$ch]),
+                $this->channels,
+                $frames,
+            );
         }
         return FFI::string($this->out, 4 * $n);
     }
@@ -54,7 +67,9 @@ final class Biquads
     /** Forgets what came before, for a seek. */
     public function reset(): void
     {
-        foreach ($this->delays as $d) { FFI::memset($d, 0, FFI::sizeof($d)); }
+        foreach ($this->delays as $d) {
+            FFI::memset($d, 0, FFI::sizeof($d));
+        }
     }
 
     private static function v(): FFI

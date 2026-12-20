@@ -1,11 +1,12 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Game\Gamepad;
 
 use FFI;
-use MyPHP\Native\ObjC;
 use MyPHP\Native\Mem;
+use MyPHP\Native\ObjC;
 
 /**
  * A pad of GameController.framework: a
@@ -19,11 +20,19 @@ final class GameController implements Device
 {
     /** The selectors of the buttons' inputs, by Button; the d-pad's come from its own. */
     private const BUTTONS = [
-        Button::South->value => 'buttonA', Button::East->value => 'buttonB', Button::West->value => 'buttonX', Button::North->value => 'buttonY',
-        Button::LeftShoulder->value => 'leftShoulder', Button::RightShoulder->value => 'rightShoulder',
-        Button::LeftTrigger->value => 'leftTrigger', Button::RightTrigger->value => 'rightTrigger',
-        Button::Back->value => 'buttonOptions', Button::Start->value => 'buttonMenu', Button::Guide->value => 'buttonHome',
-        Button::LeftStickButton->value => 'leftThumbstickButton', Button::RightStickButton->value => 'rightThumbstickButton',
+        Button::South->value => 'buttonA',
+        Button::East->value => 'buttonB',
+        Button::West->value => 'buttonX',
+        Button::North->value => 'buttonY',
+        Button::LeftShoulder->value => 'leftShoulder',
+        Button::RightShoulder->value => 'rightShoulder',
+        Button::LeftTrigger->value => 'leftTrigger',
+        Button::RightTrigger->value => 'rightTrigger',
+        Button::Back->value => 'buttonOptions',
+        Button::Start->value => 'buttonMenu',
+        Button::Guide->value => 'buttonHome',
+        Button::LeftStickButton->value => 'leftThumbstickButton',
+        Button::RightStickButton->value => 'rightThumbstickButton',
     ];
 
     private static ?bool $loaded = null;
@@ -32,7 +41,10 @@ final class GameController implements Device
     public static ?\Closure $present = null;
 
     /** @param mixed $ctl the controller, retained */
-    private function __construct(public readonly mixed $ctl, private readonly string $title) {}
+    private function __construct(
+        public readonly mixed $ctl,
+        private readonly string $title,
+    ) {}
 
     /** Loads the framework once: whether there is one. */
     public static function load(): bool
@@ -41,7 +53,10 @@ final class GameController implements Device
             self::$loaded = PHP_OS_FAMILY === 'Darwin';
             if (self::$loaded) {
                 ObjC::boot(['Foundation', 'GameController']); // the bridge too, outside an app (a test of the farm)
-                self::$pool = FFI::cdef('void* objc_autoreleasePoolPush(void); void objc_autoreleasePoolPop(void*);', '/usr/lib/libobjc.A.dylib');
+                self::$pool = FFI::cdef(
+                    'void* objc_autoreleasePoolPush(void); void objc_autoreleasePoolPop(void*);',
+                    '/usr/lib/libobjc.A.dylib',
+                );
             }
         }
         return self::$loaded;
@@ -140,7 +155,7 @@ final class GameController implements Device
             if ($gp === null) {
                 return null;
             }
-            $s = new State;
+            $s = new State();
             foreach (self::BUTTONS as $b => $sel) {
                 // Older systems have no Home or Options button.
                 if (ObjC::msg('b:p', $gp, 'respondsToSelector:', ObjC::sel($sel))) {
@@ -149,12 +164,20 @@ final class GameController implements Device
             }
             $pad = ObjC::msg('p:', $gp, 'dpad');
             if ($pad !== null) {
-                foreach ([Button::Up->value => 'up', Button::Down->value => 'down', Button::Left->value => 'left', Button::Right->value => 'right'] as $b => $sel) {
+                foreach ([
+                    Button::Up->value => 'up',
+                    Button::Down->value => 'down',
+                    Button::Left->value => 'left',
+                    Button::Right->value => 'right',
+                ] as $b => $sel) {
                     $s->buttons[$b] = self::value(ObjC::msg('p:', $pad, $sel));
                 }
             }
             // GameController's y axes go up.
-            foreach ([[Axis::LeftX, Axis::LeftY, 'leftThumbstick'], [Axis::RightX, Axis::RightY, 'rightThumbstick']] as [$ax, $ay, $sel]) {
+            foreach ([
+                [Axis::LeftX,  Axis::LeftY,  'leftThumbstick'],
+                [Axis::RightX, Axis::RightY, 'rightThumbstick'],
+            ] as [$ax, $ay, $sel]) {
                 $st = ObjC::msg('p:', $gp, $sel);
                 if ($st !== null) {
                     $s->axes[$ax->value] = self::value(ObjC::msg('p:', $st, 'xAxis'));

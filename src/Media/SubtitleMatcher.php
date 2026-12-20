@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Media;
@@ -30,23 +31,34 @@ final class SubtitleMatcher
      */
     public static function match(string $film, int $mode, string $priority, string $searchPath, bool $all): array
     {
-        if ($mode === 0) { return []; }
+        if ($mode === 0) {
+            return [];
+        }
         $folder = dirname($film);
-        $media = []; $subtitles = [];
+        $media = [];
+        $subtitles = [];
         foreach (self::listed($folder) as $name) {
             $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
-            if (in_array($ext, Playlist::FILMS, true) || in_array($ext, Playlist::AUDIO, true)) { $media[] = self::info("$folder/$name"); }
-            elseif (isset(Subtitles::FILES[$ext])) { $subtitles[] = self::info("$folder/$name"); }
+            if (in_array($ext, Playlist::FILMS, true) || in_array($ext, Playlist::AUDIO, true)) {
+                $media[] = self::info("$folder/$name");
+            } elseif (isset(Subtitles::FILES[$ext])) {
+                $subtitles[] = self::info("$folder/$name");
+            }
         }
         usort($media, fn(object $a, object $b) => strnatcasecmp($a->filename, $b->filename));
         foreach (self::searchFolders($folder, $searchPath) as $dir) {
             foreach (self::listed($dir) as $name) {
-                if (isset(Subtitles::FILES[strtolower(pathinfo($name, PATHINFO_EXTENSION))])) { $subtitles[] = self::info("$dir/$name"); }
+                if (isset(Subtitles::FILES[strtolower(pathinfo($name, PATHINFO_EXTENSION))])) {
+                    $subtitles[] = self::info("$dir/$name");
+                }
             }
         }
         $real = realpath($film) ?: $film;
-        $self = array_values(array_filter($media, fn(object $f) => (realpath($f->path) ?: $f->path) === $real))[0] ?? null;
-        if ($self === null) { $media[] = $self = self::info($film); } // one of no film's extension, opened all the same
+        $self =
+            array_values(array_filter($media, fn(object $f) => (realpath($f->path) ?: $f->path) === $real))[0] ?? null;
+        if ($self === null) {
+            $media[] = $self = self::info($film);
+        } // one of no film's extension, opened all the same
 
         $videoSeries = self::flatten(self::group('', $media));
         $subSeries = self::flatten(self::group('', $subtitles));
@@ -58,25 +70,50 @@ final class SubtitleMatcher
             $found = [];
             if ($mode === 2 && $video->prefix !== '' && isset($matchedPrefixes[$video->prefix])) { // its series': the subtitles of its number
                 foreach ($subtitles as $sub) {
-                    if ($video->nameInSeries === null || $sub->nameInSeries === null) { continue; }
-                    $same = ctype_digit($video->nameInSeries) && ctype_digit($sub->nameInSeries) ? (int)$video->nameInSeries === (int)$sub->nameInSeries : $video->nameInSeries === $sub->nameInSeries;
-                    if ($same && $sub->prefix === $matchedPrefixes[$video->prefix]) { $found[] = $sub; $sub->matched = true; }
+                    if ($video->nameInSeries === null || $sub->nameInSeries === null) {
+                        continue;
+                    }
+                    $same = ctype_digit($video->nameInSeries) && ctype_digit($sub->nameInSeries)
+                        ? (int) $video->nameInSeries === (int) $sub->nameInSeries
+                        : $video->nameInSeries === $sub->nameInSeries;
+                    if ($same && $sub->prefix === $matchedPrefixes[$video->prefix]) {
+                        $found[] = $sub;
+                        $sub->matched = true;
+                    }
                 }
             }
             foreach ($subtitles as $sub) { // those containing its name
-                if (!$sub->matched && str_contains($sub->filename, $video->filename)) { $found[] = $sub; $sub->matched = true; }
+                if (!$sub->matched && str_contains($sub->filename, $video->filename)) {
+                    $found[] = $sub;
+                    $sub->matched = true;
+                }
             }
-            if ($found === []) { $unmatched[] = $video; }
-            elseif ($words !== []) { // those of more of the priority words than the least first
+            if ($found === []) {
+                $unmatched[] = $video;
+            } elseif ($words !== []) { // those of more of the priority words than the least first
                 $count = fn(object $s) => array_sum(array_map(fn(string $w) => substr_count($s->filename, $w), $words));
                 $least = min(array_map($count, $found));
-                $found = [...array_filter($found, fn(object $s) => $count($s) > $least), ...array_filter($found, fn(object $s) => $count($s) <= $least)];
+                $found = [
+                    ...array_filter($found, fn(object $s) => $count($s) > $least),
+                    ...array_filter($found, fn(object $s) => $count($s) <= $least),
+                ];
             }
             $matched[$video->path] = array_values($found);
         }
-        if ($all) { self::forceMatch($media, $unmatched, $subtitles, $matched); }
+        if ($all) {
+            self::forceMatch($media, $unmatched, $subtitles, $matched);
+        }
         $found = array_values(array_unique(array_map(fn(object $s) => $s->path, $matched[$self->path] ?? [])));
-        \MyPHP\Logger::debug(sprintf('Matched %d of %d subtitles for %s (%d media files)', count($found), count($subtitles), basename($film), count($media)), 'fmatcher');
+        \MyPHP\Logger::debug(
+            sprintf(
+                'Matched %d of %d subtitles for %s (%d media files)',
+                count($found),
+                count($subtitles),
+                basename($film),
+                count($media),
+            ),
+            'fmatcher',
+        );
         return $found;
     }
 
@@ -85,7 +122,9 @@ final class SubtitleMatcher
     {
         $out = [];
         foreach (is_dir($dir) ? (scandir($dir) ?: []) : [] as $name) {
-            if ($name[0] !== '.' && is_file("$dir/$name")) { $out[] = $name; }
+            if ($name[0] !== '.' && is_file("$dir/$name")) {
+                $out[] = $name;
+            }
         }
         return $out;
     }
@@ -98,11 +137,15 @@ final class SubtitleMatcher
             $p = str_starts_with($path, '~') ? (getenv('HOME') ?: '') . substr($path, 1) : $path;
             $p = rtrim($p, '/');
             $wild = str_ends_with($path, '/*');
-            if ($wild) { $p = substr($p, 0, -2); }
+            if ($wild) {
+                $p = substr($p, 0, -2);
+            }
             $dir = \MyPHP\Native\Paths::isAbsolute($path) || str_starts_with($path, '~') ? $p : "$folder/$p";
             if ($wild) {
                 foreach (is_dir($dir) ? (scandir($dir) ?: []) : [] as $name) {
-                    if ($name[0] !== '.' && is_dir("$dir/$name")) { $out[] = "$dir/$name"; }
+                    if ($name[0] !== '.' && is_dir("$dir/$name")) {
+                        $out[] = "$dir/$name";
+                    }
                 }
             } else {
                 $out[] = $dir;
@@ -115,7 +158,20 @@ final class SubtitleMatcher
     private static function info(string $path): object
     {
         $name = pathinfo($path, PATHINFO_FILENAME);
-        return new class($path, $name, mb_str_split($name, 1, 'UTF-8')) { public string $prefix = '', $suffix; public ?string $nameInSeries = null; public bool $matched = false; public array $dist = [], $minDist = []; public function __construct(public string $path, public string $filename, public array $chars) { $this->suffix = $filename; } };
+        return new class($path, $name, mb_str_split($name, 1, 'UTF-8')) {
+            public string $prefix = '', $suffix;
+            public ?string $nameInSeries = null;
+            public bool $matched = false;
+            public array $dist = [], $minDist = [];
+
+            public function __construct(
+                public string $path,
+                public string $filename,
+                public array $chars,
+            ) {
+                $this->suffix = $filename;
+            }
+        };
     }
 
     /** FileInfo's prefix set: the rest its suffix, its number in the series from it ("ch01_x" → "ch01"); one as long as its name none. */
@@ -123,10 +179,17 @@ final class SubtitleMatcher
     {
         $f->prefix = mb_strlen($prefix) < count($f->chars) ? $prefix : '';
         $f->suffix = implode('', array_slice($f->chars, mb_strlen($f->prefix)));
-        if ($f->chars === []) { return; }
-        $name = ''; $digits = false;
+        if ($f->chars === []) {
+            return;
+        }
+        $name = '';
+        $digits = false;
         foreach (mb_str_split($f->suffix, 1, 'UTF-8') as $ch) {
-            if (preg_match('/^\p{Nd}$/u', $ch) === 1) { $digits = true; } elseif ($digits) { break; }
+            if (preg_match('/^\p{Nd}$/u', $ch) === 1) {
+                $digits = true;
+            } elseif ($digits) {
+                break;
+            }
             $name .= $ch;
         }
         $f->nameInSeries = $name;
@@ -144,10 +207,12 @@ final class SubtitleMatcher
         if (count($files) < 3) {
             return ['prefix' => $prefix, 'files' => $files, 'groups' => []];
         }
-        $temp = []; $chars = [];
+        $temp = [];
+        $chars = [];
         $i = mb_strlen($prefix);
         while (count($temp) < 2) {
-            $last = $prefix; $any = false;
+            $last = $prefix;
+            $any = false;
             foreach ($files as $f) {
                 if ($i >= count($f->chars)) { // its name ended
                     $temp[$prefix][] = $f;
@@ -157,24 +222,34 @@ final class SubtitleMatcher
                 $c = $f->chars[$i];
                 $p = $prefix . $c;
                 $last = $p;
-                if (!isset($temp[$p])) { $temp[$p] = []; $chars[] = [$c, $p]; }
+                if (!isset($temp[$p])) {
+                    $temp[$p] = [];
+                    $chars[] = [$c, $p];
+                }
                 $temp[$p][] = $f;
                 $any = true;
             }
             if (count($temp) === 1) { // all of one beginning still
                 $prefix = $last;
-                $temp = []; $chars = [];
+                $temp = [];
+                $chars = [];
             }
             $i++;
-            if (!$any) { break; }
+            if (!$any) {
+                break;
+            }
         }
         $most = $temp === [] ? 0 : max(array_map('count', $temp));
         if (self::stop($chars) || $most < 3) {
-            foreach ($files as $f) { self::setPrefix($f, $prefix); }
+            foreach ($files as $f) {
+                self::setPrefix($f, $prefix);
+            }
             return ['prefix' => $prefix, 'files' => $files, 'groups' => []];
         }
         $groups = [];
-        foreach ($temp as $p => $members) { $groups[] = self::group((string)$p, $members); }
+        foreach ($temp as $p => $members) {
+            $groups[] = self::group((string) $p, $members);
+        }
         return ['prefix' => $prefix, 'files' => $files, 'groups' => $groups];
     }
 
@@ -183,8 +258,12 @@ final class SubtitleMatcher
     {
         $chinese = 0;
         foreach ($chars as [$c]) {
-            if ($c >= '0' && $c <= '9' && strlen($c) === 1) { return true; }
-            if (in_array($c, self::CHINESE_NUMBERS, true) && ++$chinese >= 3) { return true; }
+            if ($c >= '0' && $c <= '9' && strlen($c) === 1) {
+                return true;
+            }
+            if (in_array($c, self::CHINESE_NUMBERS, true) && ++$chinese >= 3) {
+                return true;
+            }
         }
         return false;
     }
@@ -192,9 +271,13 @@ final class SubtitleMatcher
     /** The groups' files by their prefixes, of the groups not split. @return array<string, list<object>> */
     private static function flatten(array $g): array
     {
-        if ($g['groups'] === []) { return [$g['prefix'] => $g['files']]; }
+        if ($g['groups'] === []) {
+            return [$g['prefix'] => $g['files']];
+        }
         $out = [];
-        foreach ($g['groups'] as $sub) { $out = self::flatten($sub) + $out; }
+        foreach ($g['groups'] as $sub) {
+            $out = self::flatten($sub) + $out;
+        }
         return $out;
     }
 
@@ -206,25 +289,41 @@ final class SubtitleMatcher
      */
     private static function matchSeries(array $videos, array $subs): array
     {
-        $dist = []; $closest = [];
+        $dist = [];
+        $closest = [];
         foreach ($subs as $sp => $_) {
-            $min = PHP_INT_MAX; $minVideo = '';
+            $min = PHP_INT_MAX;
+            $minVideo = '';
             foreach ($videos as $vp => $vl) {
-                if (count($vl) <= 2) { continue; }
-                $d = $dist[$sp][$vp] = self::distance((string)$vp, (string)$sp);
-                if ($d < $min) { [$min, $minVideo] = [$d, (string)$vp]; }
+                if (count($vl) <= 2) {
+                    continue;
+                }
+                $d = $dist[$sp][$vp] = self::distance((string) $vp, (string) $sp);
+                if ($d < $min) {
+                    [$min, $minVideo] = [$d, (string) $vp];
+                }
             }
             $closest[$sp] = $minVideo;
         }
         $out = [];
         foreach ($videos as $vp => $vl) {
-            if (count($vl) <= 2) { continue; }
-            $min = PHP_INT_MAX; $minSub = '';
+            if (count($vl) <= 2) {
+                continue;
+            }
+            $min = PHP_INT_MAX;
+            $minSub = '';
             foreach ($subs as $sp => $_) {
                 $d = $dist[$sp][$vp];
-                if ($d < $min) { [$min, $minSub] = [$d, (string)$sp]; }
+                if ($d < $min) {
+                    [$min, $minSub] = [$d, (string) $sp];
+                }
             }
-            if (($closest[$minSub] ?? null) === (string)$vp && $min < (int)((mb_strlen((string)$vp) + mb_strlen($minSub)) * 0.6)) { $out[(string)$vp] = $minSub; }
+            if (
+                ($closest[$minSub] ?? null) === (string) $vp
+                && $min < (int) ((mb_strlen((string) $vp) + mb_strlen($minSub)) * 0.6)
+            ) {
+                $out[(string) $vp] = $minSub;
+            }
         }
         return $out;
     }
@@ -238,24 +337,33 @@ final class SubtitleMatcher
     private static function forceMatch(array $media, array $unmatched, array $subtitles, array &$matched): void
     {
         $subs = array_values(array_filter($subtitles, fn(object $s) => !$s->matched));
-        if ($subs === [] || $unmatched === [] || count($unmatched) * count($subs) >= 100 * 100) { return; }
+        if ($subs === [] || $unmatched === [] || (count($unmatched) * count($subs)) >= (100 * 100)) {
+            return;
+        }
         foreach ($subs as $si => $sub) {
             $min = PHP_INT_MAX;
             foreach ($unmatched as $vi => $video) {
-                $threshold = (int)((count($video->chars) + count($sub->chars)) * 0.6);
+                $threshold = (int) ((count($video->chars) + count($sub->chars)) * 0.6);
                 $raw = self::distance($video->prefix, $sub->prefix) + self::distance($video->suffix, $sub->suffix);
                 $d = $raw < $threshold ? $raw : PHP_INT_MAX;
-                $sub->dist[$vi] = $d; $video->dist[$si] = $d;
+                $sub->dist[$vi] = $d;
+                $video->dist[$si] = $d;
                 $min = min($min, $d);
             }
-            if ($min === PHP_INT_MAX) { continue; }
+            if ($min === PHP_INT_MAX) {
+                continue;
+            }
             $sub->minDist = array_keys(array_filter($sub->dist, fn(int $d) => $d === $min));
         }
         foreach ($unmatched as $vi => $video) {
             $min = $video->dist === [] ? PHP_INT_MAX : min($video->dist);
-            if ($min === PHP_INT_MAX) { continue; }
+            if ($min === PHP_INT_MAX) {
+                continue;
+            }
             foreach ($subs as $si => $sub) {
-                if ($video->dist[$si] === $min && in_array($vi, $sub->minDist, true)) { $matched[$video->path][] = $sub; }
+                if ($video->dist[$si] === $min && in_array($vi, $sub->minDist, true)) {
+                    $matched[$video->path][] = $sub;
+                }
             }
         }
     }
@@ -263,7 +371,8 @@ final class SubtitleMatcher
     /** The edit distance of $a and $b, by runes. */
     private static function distance(string $a, string $b): int
     {
-        $x = mb_str_split($a, 1, 'UTF-8'); $y = mb_str_split($b, 1, 'UTF-8');
+        $x = mb_str_split($a, 1, 'UTF-8');
+        $y = mb_str_split($b, 1, 'UTF-8');
         $prev = range(0, count($y));
         foreach ($x as $i => $cx) {
             $cur = [$i + 1];

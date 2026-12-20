@@ -1,4 +1,5 @@
 <?php
+
 // Copyright 2020 The Ebiten Authors
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
@@ -19,7 +20,11 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Shader\Compiler;
 
-use MyPHP\UI\Shader\Ir\{BasicType, Constant, Expr, ExprType, Type};
+use MyPHP\UI\Shader\Ir\BasicType;
+use MyPHP\UI\Shader\Ir\Constant;
+use MyPHP\UI\Shader\Ir\Expr;
+use MyPHP\UI\Shader\Ir\ExprType;
+use MyPHP\UI\Shader\Ir\Type;
 use MyPHP\UI\Shader\Syntax;
 
 /** The compiler's types (type.go): the types it reads, and the arguments of the conversions. @internal */
@@ -29,11 +34,22 @@ trait Types
     {
         if ($expr instanceof Syntax\Ident) {
             $main = match ($expr->name) {
-                'bool' => BasicType::BOOL, 'int' => BasicType::INT, 'float' => BasicType::FLOAT,
-                'vec2' => BasicType::VEC2, 'vec3' => BasicType::VEC3, 'vec4' => BasicType::VEC4,
-                'ivec2' => BasicType::IVEC2, 'ivec3' => BasicType::IVEC3, 'ivec4' => BasicType::IVEC4,
-                'uint' => BasicType::UINT, 'uvec2' => BasicType::UVEC2, 'uvec3' => BasicType::UVEC3, 'uvec4' => BasicType::UVEC4,
-                'mat2' => BasicType::MAT2, 'mat3' => BasicType::MAT3, 'mat4' => BasicType::MAT4,
+                'bool' => BasicType::BOOL,
+                'int' => BasicType::INT,
+                'float' => BasicType::FLOAT,
+                'vec2' => BasicType::VEC2,
+                'vec3' => BasicType::VEC3,
+                'vec4' => BasicType::VEC4,
+                'ivec2' => BasicType::IVEC2,
+                'ivec3' => BasicType::IVEC3,
+                'ivec4' => BasicType::IVEC4,
+                'uint' => BasicType::UINT,
+                'uvec2' => BasicType::UVEC2,
+                'uvec3' => BasicType::UVEC3,
+                'uvec4' => BasicType::UVEC4,
+                'mat2' => BasicType::MAT2,
+                'mat3' => BasicType::MAT3,
+                'mat4' => BasicType::MAT4,
                 default => $this->fail($expr->pos, "unexpected type: {$expr->name}"),
             };
             return new Type($main);
@@ -111,7 +127,11 @@ trait Types
     private static function isUint(Expr $expr, Type $t): bool
     {
         if ($expr->const !== null) {
-            return $t->main === BasicType::UINT || $t->main === BasicType::NONE && self::canTruncateToInteger($expr->const);
+            return (
+                $t->main === BasicType::UINT
+                || $t->main === BasicType::NONE
+                && self::canTruncateToInteger($expr->const)
+            );
         }
         return $t->main === BasicType::UINT;
     }
@@ -162,7 +182,10 @@ trait Types
             if (in_array($argts[0]->main, [BasicType::INT, BasicType::UINT, BasicType::FLOAT], true)) {
                 return null;
             }
-            if ($c !== null && ($name === 'float' ? Constant::toFloat($c) : Constant::toInt($c))->kind !== Constant::UNKNOWN) {
+            if (
+                $c !== null
+                && ($name === 'float' ? Constant::toFloat($c) : Constant::toInt($c))->kind !== Constant::UNKNOWN
+            ) {
                 return null;
             }
         }
@@ -203,7 +226,7 @@ trait Types
         foreach ($shapes[count($args)] as $shape) {
             $ok = true;
             foreach (str_split($shape) as $i => $s) {
-                if (!($s === 's' ? $scalar($i) : $vec($i, (int)$s))) {
+                if (!($s === 's' ? $scalar($i) : $vec($i, (int) $s))) {
                     $ok = false;
                     break;
                 }
@@ -229,7 +252,7 @@ trait Types
         }
         switch (count($args)) {
             case 1:
-                if (self::isFloat($args[0], $argts[0]) || $argts[0]->main === BasicType::MAT2 + $n - 2) {
+                if (self::isFloat($args[0], $argts[0]) || $argts[0]->main === (BasicType::MAT2 + $n - 2)) {
                     return null;
                 }
                 break;

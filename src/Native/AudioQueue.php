@@ -1,11 +1,14 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
 
 use FFI;
 use MyPHP\App;
-use MyPHP\Audio\{Device, Mixer, Output};
+use MyPHP\Audio\Device;
+use MyPHP\Audio\Mixer;
+use MyPHP\Audio\Output;
 use MyPHP\Logger;
 
 /**
@@ -20,6 +23,7 @@ final class AudioQueue implements Device
 {
     public const LINEAR_PCM = 0x6C70636D; // 'lpcm'
     private const FLOAT = 1; // kAudioFormatFlagIsFloat
+
     private static ?FFI $c = null;
     /** @var ?\Closure the callback, kept alive while queues use it */
     private static ?\Closure $callback = null;
@@ -59,8 +63,10 @@ final class AudioQueue implements Device
     {
         $c = self::c();
         self::$callback ??= function ($user, $q, $buf): void {
-            $self = $q === null ? null : (self::$open[Mem::addr($q)] ?? null); // a queue being disposed calls back no more
-            if ($self === null || $self->closed) { return; }
+            $self = $q === null ? null : self::$open[Mem::addr($q)] ?? null; // a queue being disposed calls back no more
+            if ($self === null || $self->closed) {
+                return;
+            }
             try {
                 $self->fill($buf);
             } catch (\Throwable $e) {
@@ -68,11 +74,25 @@ final class AudioQueue implements Device
             }
         };
         $desc = $c->new('AudioStreamBasicDescription');
-        $desc->mSampleRate = Mixer::RATE; $desc->mFormatID = self::LINEAR_PCM; $desc->mFormatFlags = self::FLOAT;
-        $desc->mBytesPerPacket = $desc->mBytesPerFrame = Mixer::CHANNELS * 4; $desc->mFramesPerPacket = 1;
-        $desc->mChannelsPerFrame = Mixer::CHANNELS; $desc->mBitsPerChannel = 32;
+        $desc->mSampleRate = Mixer::RATE;
+        $desc->mFormatID = self::LINEAR_PCM;
+        $desc->mFormatFlags = self::FLOAT;
+        $desc->mBytesPerPacket = $desc->mBytesPerFrame = Mixer::CHANNELS * 4;
+        $desc->mFramesPerPacket = 1;
+        $desc->mChannelsPerFrame = Mixer::CHANNELS;
+        $desc->mBitsPerChannel = 32;
         $q = $c->new('void*');
-        if (($st = $c->AudioQueueNewOutput(FFI::addr($desc), self::$callback, null, $c->CFRunLoopGetMain(), $c->kCFRunLoopCommonModes, 0, FFI::addr($q))) !== 0) {
+        if (
+            ($st = $c->AudioQueueNewOutput(
+                FFI::addr($desc),
+                self::$callback,
+                null,
+                $c->CFRunLoopGetMain(),
+                $c->kCFRunLoopCommonModes,
+                0,
+                FFI::addr($q),
+            )) !== 0
+        ) {
             throw new \RuntimeException("audio: AudioQueueNewOutput failed (OSStatus $st)");
         }
         $this->q = $q;
@@ -84,7 +104,10 @@ final class AudioQueue implements Device
         $c = self::c();
         for ($i = 0, $n = Output::$latency->buffers(); $i < $n; $i++) { // start once every buffer holds something, not to begin with an underrun
             $b = $c->new('AudioQueueBuffer*');
-            if (($st = $c->AudioQueueAllocateBuffer($this->q, Output::FRAMES * Mixer::CHANNELS * 4, FFI::addr($b))) !== 0) {
+            if (
+                ($st = $c->AudioQueueAllocateBuffer($this->q, Output::FRAMES * Mixer::CHANNELS * 4, FFI::addr($b)))
+                !== 0
+            ) {
                 $this->close();
                 throw new \RuntimeException("audio: AudioQueueAllocateBuffer failed (OSStatus $st)");
             }
@@ -115,8 +138,10 @@ final class AudioQueue implements Device
     private function watch(): void
     {
         App::after(1.0, function (): void {
-            if ($this->closed) { return; }
-            if (microtime(true) - $this->last > 1.0) {
+            if ($this->closed) {
+                return;
+            }
+            if ((microtime(true) - $this->last) > 1.0) {
                 Output::lost($this);
                 return;
             }
@@ -132,7 +157,9 @@ final class AudioQueue implements Device
 
     public function close(): void
     {
-        if ($this->closed) { return; }
+        if ($this->closed) {
+            return;
+        }
         $this->closed = true;
         $c = self::c();
         unset(self::$open[Mem::addr($this->q)]);

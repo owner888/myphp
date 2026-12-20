@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native\Build;
@@ -23,7 +24,7 @@ final class Dmg
     /** $s usable as a file name on every platform. */
     public static function fsName(string $s): string
     {
-        return (string)preg_replace('/[\x00-\x1f\/\\\\:*?"<>|]/u', '-', trim($s));
+        return (string) preg_replace('/[\x00-\x1f\/\\\\:*?"<>|]/u', '-', trim($s));
     }
 
     /**
@@ -46,8 +47,15 @@ final class Dmg
      * @param ?array{keychainProfile: string, keychain: string} $notarize
      * @param Closure(string): void $log
      */
-    public static function build(string $app, string $dir, string $volume, string $file, string $sign, ?array $notarize, Closure $log): string
-    {
+    public static function build(
+        string $app,
+        string $dir,
+        string $volume,
+        string $file,
+        string $sign,
+        ?array $notarize,
+        Closure $log,
+    ): string {
         $work = "$dir/.dmg-" . getmypid();
         mkdir($work, 0755);
         $disk = null;
@@ -117,21 +125,44 @@ final class Dmg
     /** The hdiutil arguments that create a writable HFS+ image of $src, as large as its contents need; without -quiet, which would leave out of the error why it failed. @return list<string> */
     public static function createArgs(string $volume, string $src, string $out): array
     {
-        return ['create', '-ov', '-volname', $volume, '-srcfolder', $src, '-fs', 'HFS+', '-fsargs', '-c c=64,a=16,e=16', '-format', 'UDRW', $out];
+        return [
+            'create',
+            '-ov',
+            '-volname',
+            $volume,
+            '-srcfolder',
+            $src,
+            '-fs',
+            'HFS+',
+            '-fsargs',
+            '-c c=64,a=16,e=16',
+            '-format',
+            'UDRW',
+            $out,
+        ];
     }
 
     /** Attaches a disk image and returns the device of its whole disk, as /dev/disk4, which hdiutil prints first: detaching it works even after an earlier attempt unmounted the volume but could not eject the disk. @param list<string> $args */
     private static function attach(array $args): string
     {
-        $p = proc_open(['hdiutil', 'attach', ...$args], [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
-        $out = (string)stream_get_contents($pipes[1]);
-        $err = (string)stream_get_contents($pipes[2]);
-        fclose($pipes[1]); fclose($pipes[2]);
+        $p = proc_open(
+            ['hdiutil', 'attach', ...$args],
+            [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+            $pipes,
+        );
+        $out = (string) stream_get_contents($pipes[1]);
+        $err = (string) stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
         $code = proc_close($p);
         if ($code !== 0) {
             throw new RuntimeException('hdiutil attach ' . implode(' ', $args) . ": exit status $code\n" . trim($err));
         }
-        return self::attachedDisk($out) ?? throw new RuntimeException('hdiutil attach ' . implode(' ', $args) . ": no device attached\n" . trim($out));
+        return (
+            self::attachedDisk($out) ?? throw new RuntimeException(
+                'hdiutil attach ' . implode(' ', $args) . ": no device attached\n" . trim($out),
+            )
+        );
     }
 
     /** The first device that "hdiutil attach" prints, or null. */
@@ -198,21 +229,39 @@ final class Dmg
     private static function notarize(array $n, string $dmg, Closure $log): void
     {
         $log('Notarizing ' . basename($dmg) . ' (usually takes a few minutes)');
-        $args = ['xcrun', 'notarytool', 'submit', $dmg, '--keychain-profile', $n['keychainProfile'], '--wait', '--output-format', 'json'];
+        $args = [
+            'xcrun',
+            'notarytool',
+            'submit',
+            $dmg,
+            '--keychain-profile',
+            $n['keychainProfile'],
+            '--wait',
+            '--output-format',
+            'json',
+        ];
         if ($n['keychain'] !== '') {
             array_push($args, '--keychain', $n['keychain']);
         }
-        $p = proc_open($args, [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['file', 'php://stderr', 'w']], $pipes);
-        $out = (string)stream_get_contents($pipes[1]);
+        $p = proc_open(
+            $args,
+            [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['file', 'php://stderr', 'w']],
+            $pipes,
+        );
+        $out = (string) stream_get_contents($pipes[1]);
         fclose($pipes[1]);
         $code = proc_close($p);
         $result = [];
         if (($i = strrpos($out, '{')) !== false) {
             $result = json_decode(substr($out, $i), true) ?: [];
         }
-        $status = (string)($result['status'] ?? '');
+        $status = (string) ($result['status'] ?? '');
         if ($code !== 0 || $status !== 'Accepted') {
-            $msg = 'notarization failed (' . trim($status . ' ' . ($result['message'] ?? '')) . ($code !== 0 ? ": exit status $code" : '') . ')';
+            $msg =
+                'notarization failed ('
+                . trim($status . ' ' . ($result['message'] ?? ''))
+                . ($code !== 0 ? ": exit status $code" : '')
+                . ')';
             if (($result['id'] ?? '') !== '') {
                 $msg .= "; see xcrun notarytool log {$result['id']} --keychain-profile \"{$n['keychainProfile']}\"";
             }

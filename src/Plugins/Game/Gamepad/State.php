@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Game\Gamepad;
@@ -21,7 +22,7 @@ final class State
     /** How far $b is pressed, from 0 to 1. */
     public function value(Button $b): float
     {
-        return (float)($this->buttons[$b->value] ?? 0);
+        return (float) ($this->buttons[$b->value] ?? 0);
     }
 
     /** Whether $b is pressed: a trigger a quarter of the way. */
@@ -45,7 +46,7 @@ final class State
     /** The raw value of $a, from -1 to 1. */
     public function axis(Axis $a): float
     {
-        return (float)($this->axes[$a->value] ?? 0);
+        return (float) ($this->axes[$a->value] ?? 0);
     }
 
     /**

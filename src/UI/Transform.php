@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -19,7 +20,10 @@ final class Transform
     private static ?self $identity = null;
 
     /** @param ?list<float> $d3 a transform in 3D, by rows, of (x, y, z, 1), which $m is not */
-    private function __construct(private readonly Affine $m, private readonly ?array $d3 = null) {}
+    private function __construct(
+        private readonly Affine $m,
+        private readonly ?array $d3 = null,
+    ) {}
 
     public static function identity(): self
     {
@@ -51,7 +55,8 @@ final class Transform
     public static function skewing(float $x, float $y): self
     {
         self::finite($x, $y);
-        $tx = tan(deg2rad($x)); $ty = tan(deg2rad($y));
+        $tx = tan(deg2rad($x));
+        $ty = tan(deg2rad($y));
         self::finite($tx, $ty);
         return new self(Affine::matrix(1, $ty, $tx, 1, 0, 0));
     }
@@ -60,9 +65,13 @@ final class Transform
     public static function rotationX(float $degrees): self
     {
         self::finite($degrees);
-        $s = sin(deg2rad($degrees)); $c = cos(deg2rad($degrees));
+        $s = sin(deg2rad($degrees));
+        $c = cos(deg2rad($degrees));
         $m = self::identity4();
-        $m[5] = $c; $m[6] = -$s; $m[9] = $s; $m[10] = $c;
+        $m[5] = $c;
+        $m[6] = -$s;
+        $m[9] = $s;
+        $m[10] = $c;
         return new self(Affine::identity(), $m);
     }
 
@@ -70,9 +79,13 @@ final class Transform
     public static function rotationY(float $degrees): self
     {
         self::finite($degrees);
-        $s = sin(deg2rad($degrees)); $c = cos(deg2rad($degrees));
+        $s = sin(deg2rad($degrees));
+        $c = cos(deg2rad($degrees));
         $m = self::identity4();
-        $m[0] = $c; $m[2] = $s; $m[8] = -$s; $m[10] = $c;
+        $m[0] = $c;
+        $m[2] = $s;
+        $m[8] = -$s;
+        $m[10] = $c;
         return new self(Affine::identity(), $m);
     }
 
@@ -102,10 +115,16 @@ final class Transform
             self::finite($m->a, $m->b, $m->c, $m->d, $m->x, $m->y, $m->g, $m->h);
             return new self($m);
         }
-        $a = $next->mat4(); $b = $this->mat4(); $p = [];
+        $a = $next->mat4();
+        $b = $this->mat4();
+        $p = [];
         for ($i = 0; $i < 4; $i++) {
             for ($j = 0; $j < 4; $j++) {
-                $p[4 * $i + $j] = $a[4 * $i] * $b[$j] + $a[4 * $i + 1] * $b[4 + $j] + $a[4 * $i + 2] * $b[8 + $j] + $a[4 * $i + 3] * $b[12 + $j];
+                $p[(4 * $i) + $j] =
+                    ($a[4 * $i] * $b[$j])
+                    + ($a[(4 * $i) + 1] * $b[4 + $j])
+                    + ($a[(4 * $i) + 2] * $b[8 + $j])
+                    + ($a[(4 * $i) + 3] * $b[12 + $j]);
             }
         }
         self::finite(...$p);
@@ -118,11 +137,21 @@ final class Transform
         if ($this->d3 === null) {
             return $this->m;
         }
-        $m = $this->d3; $k = $m[15];
+        $m = $this->d3;
+        $k = $m[15];
         if ($k == 0 || is_nan($k)) {
             return Affine::singular(); // nothing shows
         }
-        return Affine::projective($m[0] / $k, $m[4] / $k, $m[1] / $k, $m[5] / $k, $m[3] / $k, $m[7] / $k, $m[12] / $k, $m[13] / $k);
+        return Affine::projective(
+            $m[0] / $k,
+            $m[4] / $k,
+            $m[1] / $k,
+            $m[5] / $k,
+            $m[3] / $k,
+            $m[7] / $k,
+            $m[12] / $k,
+            $m[13] / $k,
+        );
     }
 
     /** Whether it turns the front of its plane, which faces the viewer, away: whether its normal points away. */
@@ -132,11 +161,13 @@ final class Transform
             return false;
         }
         $m = $this->d3;
-        $det = $m[0] * ($m[5] * $m[10] - $m[6] * $m[9]) - $m[1] * ($m[4] * $m[10] - $m[6] * $m[8]) + $m[2] * ($m[4] * $m[9] - $m[5] * $m[8]);
+        $det =
+            ($m[0] * (($m[5] * $m[10]) - ($m[6] * $m[9]))) - ($m[1] * (($m[4] * $m[10]) - ($m[6] * $m[8])))
+            + ($m[2] * (($m[4] * $m[9]) - ($m[5] * $m[8])));
         if ($det == 0) {
             return false;
         }
-        return ($m[0] * $m[5] - $m[1] * $m[4]) / $det < 0; // the normal's z, by the inverse transpose of the linear part
+        return ((($m[0] * $m[5]) - ($m[1] * $m[4])) / $det) < 0; // the normal's z, by the inverse transpose of the linear part
     }
 
     /** @return list<float> */
@@ -153,9 +184,14 @@ final class Transform
         }
         $m = self::identity4();
         if (($a = $this->m)->set) {
-            $m[0] = $a->a; $m[1] = $a->c; $m[3] = $a->x;
-            $m[4] = $a->b; $m[5] = $a->d; $m[7] = $a->y;
-            $m[12] = $a->g; $m[13] = $a->h;
+            $m[0] = $a->a;
+            $m[1] = $a->c;
+            $m[3] = $a->x;
+            $m[4] = $a->b;
+            $m[5] = $a->d;
+            $m[7] = $a->y;
+            $m[12] = $a->g;
+            $m[13] = $a->h;
         }
         return $m;
     }

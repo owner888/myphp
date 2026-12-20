@@ -1,4 +1,5 @@
 <?php
+
 // Copyright 2020 The Ebiten Authors
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
@@ -18,7 +19,6 @@
 declare(strict_types=1);
 
 namespace MyPHP\UI\Shader\Ir;
-
 
 /** A type of the shader language (shaderir's Type): a basic type, an array of $length of $sub[0], or a struct of $sub. @internal */
 final class Type
@@ -46,14 +46,28 @@ final class Type
     public function string(): string
     {
         return match ($this->main) {
-            BasicType::NONE => 'none', BasicType::BOOL => 'bool', BasicType::INT => 'int', BasicType::FLOAT => 'float',
-            BasicType::VEC2 => 'vec2', BasicType::VEC3 => 'vec3', BasicType::VEC4 => 'vec4',
-            BasicType::IVEC2 => 'ivec2', BasicType::IVEC3 => 'ivec3', BasicType::IVEC4 => 'ivec4',
-            BasicType::MAT2 => 'mat2', BasicType::MAT3 => 'mat3', BasicType::MAT4 => 'mat4',
-            BasicType::UINT => 'uint', BasicType::UVEC2 => 'uvec2', BasicType::UVEC3 => 'uvec3', BasicType::UVEC4 => 'uvec4',
+            BasicType::NONE => 'none',
+            BasicType::BOOL => 'bool',
+            BasicType::INT => 'int',
+            BasicType::FLOAT => 'float',
+            BasicType::VEC2 => 'vec2',
+            BasicType::VEC3 => 'vec3',
+            BasicType::VEC4 => 'vec4',
+            BasicType::IVEC2 => 'ivec2',
+            BasicType::IVEC3 => 'ivec3',
+            BasicType::IVEC4 => 'ivec4',
+            BasicType::MAT2 => 'mat2',
+            BasicType::MAT3 => 'mat3',
+            BasicType::MAT4 => 'mat4',
+            BasicType::UINT => 'uint',
+            BasicType::UVEC2 => 'uvec2',
+            BasicType::UVEC3 => 'uvec3',
+            BasicType::UVEC4 => 'uvec4',
             BasicType::TEXTURE => 'texture',
             BasicType::ARRAY => sprintf('[%d]%s', $this->length, $this->sub[0]->string()),
-            BasicType::STRUCT => 'struct{' . implode(',', array_map(fn(Type $t): string => $t->string(), $this->sub)) . '}',
+            BasicType::STRUCT => 'struct{'
+                . implode(',', array_map(fn(Type $t): string => $t->string(), $this->sub))
+                . '}',
             default => sprintf('?(unknown type: %d)', $this->main),
         };
     }
@@ -73,24 +87,45 @@ final class Type
         };
     }
 
-    public function isFloatVector(): bool { return in_array($this->main, [BasicType::VEC2, BasicType::VEC3, BasicType::VEC4], true); }
+    public function isFloatVector(): bool
+    {
+        return in_array($this->main, [BasicType::VEC2, BasicType::VEC3, BasicType::VEC4], true);
+    }
 
-    public function isIntVector(): bool { return in_array($this->main, [BasicType::IVEC2, BasicType::IVEC3, BasicType::IVEC4], true); }
+    public function isIntVector(): bool
+    {
+        return in_array($this->main, [BasicType::IVEC2, BasicType::IVEC3, BasicType::IVEC4], true);
+    }
 
     /** Whether it is uvec2, uvec3 or uvec4. */
-    public function isUintVector(): bool { return in_array($this->main, [BasicType::UVEC2, BasicType::UVEC3, BasicType::UVEC4], true); }
+    public function isUintVector(): bool
+    {
+        return in_array($this->main, [BasicType::UVEC2, BasicType::UVEC3, BasicType::UVEC4], true);
+    }
 
     /** Whether it is a vector of int or uint. */
-    public function isIntegerVector(): bool { return $this->isIntVector() || $this->isUintVector(); }
+    public function isIntegerVector(): bool
+    {
+        return $this->isIntVector() || $this->isUintVector();
+    }
 
     /** Whether it is int, uint, or a vector of either. */
-    public function isInteger(): bool { return $this->main === BasicType::INT || $this->main === BasicType::UINT || $this->isIntegerVector(); }
+    public function isInteger(): bool
+    {
+        return $this->main === BasicType::INT || $this->main === BasicType::UINT || $this->isIntegerVector();
+    }
 
     /** The type of its components: float for a float vector or a matrix, int or uint for an integer vector, its own for a scalar. */
     public function scalar(): int
     {
         return match ($this->main) {
-            BasicType::VEC2, BasicType::VEC3, BasicType::VEC4, BasicType::MAT2, BasicType::MAT3, BasicType::MAT4 => BasicType::FLOAT,
+            BasicType::VEC2,
+            BasicType::VEC3,
+            BasicType::VEC4,
+            BasicType::MAT2,
+            BasicType::MAT3,
+            BasicType::MAT4,
+                => BasicType::FLOAT,
             BasicType::IVEC2, BasicType::IVEC3, BasicType::IVEC4 => BasicType::INT,
             BasicType::UVEC2, BasicType::UVEC3, BasicType::UVEC4 => BasicType::UINT,
             default => $this->main,
@@ -125,10 +160,18 @@ final class Type
         };
     }
 
-    public function isMatrix(): bool { return in_array($this->main, [BasicType::MAT2, BasicType::MAT3, BasicType::MAT4], true); }
+    public function isMatrix(): bool
+    {
+        return in_array($this->main, [BasicType::MAT2, BasicType::MAT3, BasicType::MAT4], true);
+    }
 
     public function matrixSize(): int
     {
-        return match ($this->main) { BasicType::MAT2 => 2, BasicType::MAT3 => 3, BasicType::MAT4 => 4, default => -1 };
+        return match ($this->main) {
+            BasicType::MAT2 => 2,
+            BasicType::MAT3 => 3,
+            BasicType::MAT4 => 4,
+            default => -1,
+        };
     }
 }

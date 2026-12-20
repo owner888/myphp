@@ -1,4 +1,5 @@
 <?php
+
 // Copyright 2020 The Ebiten Authors
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
@@ -136,7 +137,7 @@ final class Program
             return match (true) {
                 $idx < $na => $this->attributes[$idx],
                 $idx === $na => new Type(BasicType::VEC4),
-                $idx < $na + $nv + 1 => $this->varyings[$idx - $na - 1],
+                $idx < ($na + $nv + 1) => $this->varyings[$idx - $na - 1],
                 default => $this->funcLocalVariableType($topBlock, $block, $idx - ($na + $nv + 1)),
             };
         }
@@ -144,7 +145,7 @@ final class Program
             $nv = count($this->varyings);
             return match (true) {
                 $idx === 0 => new Type(BasicType::VEC4),
-                $idx < $nv + 1 => $this->varyings[$idx - 1],
+                $idx < ($nv + 1) => $this->varyings[$idx - 1],
                 default => $this->funcLocalVariableType($topBlock, $block, $idx - ($nv + 1)),
             };
         }
@@ -202,7 +203,13 @@ final class Program
         foreach ($this->funcs as $f) {
             $index = max($index, $f->index + 1);
         }
-        $entry = new Func($index, [new Type(BasicType::VEC4), ...$this->varyings], [], new Type(BasicType::VEC4), $this->fragmentFunc);
+        $entry = new Func(
+            $index,
+            [new Type(BasicType::VEC4), ...$this->varyings],
+            [],
+            new Type(BasicType::VEC4),
+            $this->fragmentFunc,
+        );
         $l = clone $this;
         $l->vertexFunc = $l->fragmentFunc = null;
         $l->funcs = [...$this->funcs, $entry];

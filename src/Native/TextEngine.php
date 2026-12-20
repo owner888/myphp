@@ -1,11 +1,16 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
 
 use FFI;
 use FFI\CData;
-use MyPHP\Text\{Engine, Font, Glyph, Span, Style};
+use MyPHP\Text\Engine;
+use MyPHP\Text\Font;
+use MyPHP\Text\Glyph;
+use MyPHP\Text\Span;
+use MyPHP\Text\Style;
 use RuntimeException;
 
 /**
@@ -45,10 +50,12 @@ final class TextEngine implements Engine
     private array $names = [];
     /** @var ?list<array{0: string, 1: bool}> the system's families and whether each is monospaced, listed once until a registration */
     private ?array $systemFamilies = null;
+
     private const MONO_TRAIT = 1 << 10;
 
-    public function __construct(private CoreText $ct)
-    {
+    public function __construct(
+        private CoreText $ct,
+    ) {
         $this->c = FFI::cdef('
             typedef struct { long location, length; } CFRange;
             typedef struct { double x, y; } CGPoint;
@@ -112,20 +119,43 @@ final class TextEngine implements Engine
         ', '/System/Library/Frameworks/CoreText.framework/CoreText');
         $text = $this->c->dlopen('/System/Library/Frameworks/CoreText.framework/CoreText', 2);
         $cf = $this->c->dlopen('/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation', 2);
-        $value = fn($lib, string $name) => $this->c->cast('void*[1]', $this->c->dlsym($lib, $name) ?? throw new RuntimeException($name))[0];
-        foreach (['kCTFontAttributeName', 'kCTParagraphStyleAttributeName', 'kCTFontFamilyNameAttribute', 'kCTFontTraitsAttribute', 'kCTFontWeightTrait',
-            'kCTFontSymbolicTrait', 'kCTTrackingAttributeName', 'kCTKernAttributeName', 'kCTLanguageAttributeName', 'kCTFontFeatureSettingsAttribute',
-            'kCTFontOpenTypeFeatureTag', 'kCTFontOpenTypeFeatureValue', 'kCTFontCascadeListAttribute'] as $name) {
+        $value = fn($lib, string $name) => $this->c->cast(
+            'void*[1]',
+            $this->c->dlsym($lib, $name) ?? throw new RuntimeException($name),
+        )[0];
+        foreach ([
+            'kCTFontAttributeName',
+            'kCTParagraphStyleAttributeName',
+            'kCTFontFamilyNameAttribute',
+            'kCTFontTraitsAttribute',
+            'kCTFontWeightTrait',
+            'kCTFontSymbolicTrait',
+            'kCTTrackingAttributeName',
+            'kCTKernAttributeName',
+            'kCTLanguageAttributeName',
+            'kCTFontFeatureSettingsAttribute',
+            'kCTFontOpenTypeFeatureTag',
+            'kCTFontOpenTypeFeatureValue',
+            'kCTFontCascadeListAttribute',
+        ] as $name) {
             $this->k[$name] = $value($text, $name);
         }
-        foreach (['kCFTypeDictionaryKeyCallBacks', 'kCFTypeDictionaryValueCallBacks', 'kCFTypeSetCallBacks', 'kCFTypeArrayCallBacks'] as $name) {
+        foreach ([
+            'kCFTypeDictionaryKeyCallBacks',
+            'kCFTypeDictionaryValueCallBacks',
+            'kCFTypeSetCallBacks',
+            'kCFTypeArrayCallBacks',
+        ] as $name) {
             $this->k[$name] = $this->c->dlsym($cf, $name) ?? throw new RuntimeException($name);
         }
         $styles = [];
         foreach ([0, 1] as $dir) { // kCTWritingDirectionLeftToRight, RightToLeft
-            $d = $this->c->new('signed char'); $d->cdata = $dir;
+            $d = $this->c->new('signed char');
+            $d->cdata = $dir;
             $s = $this->c->new('CTParagraphStyleSetting');
-            $s->spec = self::BASE_WRITING_DIRECTION; $s->size = 1; $s->value = FFI::addr($d);
+            $s->spec = self::BASE_WRITING_DIRECTION;
+            $s->size = 1;
+            $s->value = FFI::addr($d);
             $styles[] = $this->c->CTParagraphStyleCreate(FFI::addr($s), 1);
         }
         $this->styles = $styles;
@@ -141,14 +171,26 @@ final class TextEngine implements Engine
     private function dict(array $keys, array $values): CData
     {
         $n = count($keys);
-        $k = $this->c->new("void*[$n]"); $v = $this->c->new("void*[$n]");
-        foreach ($keys as $i => $key) { $k[$i] = $key; $v[$i] = $values[$i]; }
-        return $this->c->CFDictionaryCreate(null, $k, $v, $n, $this->k['kCFTypeDictionaryKeyCallBacks'], $this->k['kCFTypeDictionaryValueCallBacks']);
+        $k = $this->c->new("void*[$n]");
+        $v = $this->c->new("void*[$n]");
+        foreach ($keys as $i => $key) {
+            $k[$i] = $key;
+            $v[$i] = $values[$i];
+        }
+        return $this->c->CFDictionaryCreate(
+            null,
+            $k,
+            $v,
+            $n,
+            $this->k['kCFTypeDictionaryKeyCallBacks'],
+            $this->k['kCFTypeDictionaryValueCallBacks'],
+        );
     }
 
     private function float(float $v): CData
     {
-        $d = $this->c->new('double'); $d->cdata = $v;
+        $d = $this->c->new('double');
+        $d->cdata = $v;
         return $this->c->CFNumberCreate(null, self::NUMBER_FLOAT64, FFI::addr($d));
     }
 
@@ -162,10 +204,18 @@ final class TextEngine implements Engine
     private function systemFont(float $size, int $weight, bool $italic, bool $mono): ?CData
     {
         $sel = $mono ? 'monospacedSystemFontOfSize:weight:' : 'systemFontOfSize:weight:';
-        $ns = ObjC::msg('p:dd', ObjC::cls(\MyPHP\App::isIOS() ? 'UIFont' : 'NSFont'), $sel, $size, self::nsWeight($weight));
+        $ns = ObjC::msg(
+            'p:dd',
+            ObjC::cls(\MyPHP\App::isIOS() ? 'UIFont' : 'NSFont'),
+            $sel,
+            $size,
+            self::nsWeight($weight),
+        );
         $font = $ns === null ? null : $this->c->CFRetain($this->c->cast('void*', Mem::addr($ns)));
         if ($font === null) {
-            $font = $mono ? $this->named('Menlo', $size, $weight, false) : $this->c->CTFontCreateUIFontForLanguage(2, $size, null);
+            $font = $mono
+                ? $this->named('Menlo', $size, $weight, false)
+                : $this->c->CTFontCreateUIFontForLanguage(2, $size, null);
         }
         if ($font !== null && $italic) {
             $f = $this->c->CTFontCreateCopyWithSymbolicTraits($font, 0, null, self::ITALIC_TRAIT, self::ITALIC_TRAIT);
@@ -193,21 +243,28 @@ final class TextEngine implements Engine
     private function namedDesc(string $family, int $weight, bool $italic): ?CData
     {
         $name = $this->str($family);
-        $sym = $this->c->new('int'); $sym->cdata = $italic ? self::ITALIC_TRAIT : 0;
+        $sym = $this->c->new('int');
+        $sym->cdata = $italic ? self::ITALIC_TRAIT : 0;
         $w = $this->float(self::nsWeight($weight));
         $s = $this->c->CFNumberCreate(null, self::NUMBER_SINT32, FFI::addr($sym));
         $traits = $this->dict([$this->k['kCTFontWeightTrait'], $this->k['kCTFontSymbolicTrait']], [$w, $s]);
-        $attrs = $this->dict([$this->k['kCTFontFamilyNameAttribute'], $this->k['kCTFontTraitsAttribute']], [$name, $traits]);
+        $attrs = $this->dict([$this->k['kCTFontFamilyNameAttribute'], $this->k['kCTFontTraitsAttribute']], [
+            $name,
+            $traits,
+        ]);
         $desc = $this->c->CTFontDescriptorCreateWithAttributes($attrs);
         $match = null;
         if ($desc !== null) {
-            $mandatory = $this->c->new('void*[1]'); $mandatory[0] = $this->k['kCTFontFamilyNameAttribute'];
+            $mandatory = $this->c->new('void*[1]');
+            $mandatory[0] = $this->k['kCTFontFamilyNameAttribute'];
             $set = $this->c->CFSetCreate(null, $mandatory, 1, $this->k['kCFTypeSetCallBacks']);
             $match = $this->c->CTFontDescriptorCreateMatchingFontDescriptor($desc, $set);
             $this->c->CFRelease($set);
             $this->c->CFRelease($desc);
         }
-        foreach ([$attrs, $traits, $s, $w, $name] as $o) { $this->c->CFRelease($o); }
+        foreach ([$attrs, $traits, $s, $w, $name] as $o) {
+            $this->c->CFRelease($o);
+        }
         return $match;
     }
 
@@ -227,24 +284,34 @@ final class TextEngine implements Engine
         $this->c->CFRelease($d);
         $n = $descs === null ? 0 : $this->c->CFArrayGetCount($descs);
         if ($n === 0) {
-            if ($descs !== null) { $this->c->CFRelease($descs); }
+            if ($descs !== null) {
+                $this->c->CFRelease($descs);
+            }
             throw new RuntimeException('cannot add font: not a font Core Text reads');
         }
         for ($i = 0; $i < $n; $i++) {
             $desc = $this->c->CFRetain($this->c->CFArrayGetValueAtIndex($descs, $i));
             $face = ['desc' => $desc, 'weight' => 0.0, 'italic' => false, 'mono' => false];
             $name = '';
-            if (($s = $this->c->CTFontDescriptorCopyAttribute($desc, $this->k['kCTFontFamilyNameAttribute'])) !== null) {
+            if (
+                ($s = $this->c->CTFontDescriptorCopyAttribute($desc, $this->k['kCTFontFamilyNameAttribute'])) !== null
+            ) {
                 $name = $this->string($s);
                 $this->c->CFRelease($s);
             }
-            if (($traits = $this->c->CTFontDescriptorCopyAttribute($desc, $this->k['kCTFontTraitsAttribute'])) !== null) {
+            if (
+                ($traits = $this->c->CTFontDescriptorCopyAttribute($desc, $this->k['kCTFontTraitsAttribute'])) !== null
+            ) {
                 if (($w = $this->c->CFDictionaryGetValue($traits, $this->k['kCTFontWeightTrait'])) !== null) {
-                    $v = $this->c->new('double'); $this->c->CFNumberGetValue($w, self::NUMBER_FLOAT64, FFI::addr($v)); $face['weight'] = $v->cdata;
+                    $v = $this->c->new('double');
+                    $this->c->CFNumberGetValue($w, self::NUMBER_FLOAT64, FFI::addr($v));
+                    $face['weight'] = $v->cdata;
                 }
                 if (($t = $this->c->CFDictionaryGetValue($traits, $this->k['kCTFontSymbolicTrait'])) !== null) {
-                    $v = $this->c->new('long long'); $this->c->CFNumberGetValue($t, self::NUMBER_SINT64, FFI::addr($v));
-                    $face['italic'] = ($v->cdata & self::ITALIC_TRAIT) !== 0; $face['mono'] = ($v->cdata & self::MONO_TRAIT) !== 0;
+                    $v = $this->c->new('long long');
+                    $this->c->CFNumberGetValue($t, self::NUMBER_SINT64, FFI::addr($v));
+                    $face['italic'] = ($v->cdata & self::ITALIC_TRAIT) !== 0;
+                    $face['mono'] = ($v->cdata & self::MONO_TRAIT) !== 0;
                 }
                 $this->c->CFRelease($traits);
             }
@@ -254,7 +321,11 @@ final class TextEngine implements Engine
             $this->names[] = $family !== '' ? $family : $name; // listed under the name the app gave it, which it uses, or its own
         }
         $this->c->CFRelease($descs);
-        foreach ($this->primary as $f) { if ($f !== null) { $this->c->CFRelease($f); } }
+        foreach ($this->primary as $f) {
+            if ($f !== null) {
+                $this->c->CFRelease($f);
+            }
+        }
         $this->primary = []; // styles find their fonts anew
         $this->systemFamilies = null;
     }
@@ -267,24 +338,38 @@ final class TextEngine implements Engine
             $arr = $this->c->CTFontManagerCopyAvailableFontFamilyNames();
             for ($i = 0, $n = $arr === null ? 0 : $this->c->CFArrayGetCount($arr); $i < $n; $i++) {
                 $name = $this->string($this->c->CFArrayGetValueAtIndex($arr, $i));
-                if ($name === '' || $name[0] === '.') { continue; } // the system's hidden families
+                if ($name === '' || $name[0] === '.') {
+                    continue;
+                } // the system's hidden families
                 $desc = $this->namedDesc($name, 400, false);
                 $mono = false;
-                if ($desc !== null && ($traits = $this->c->CTFontDescriptorCopyAttribute($desc, $this->k['kCTFontTraitsAttribute'])) !== null) {
+                if (
+                    $desc !== null
+                    && ($traits = $this->c->CTFontDescriptorCopyAttribute($desc, $this->k['kCTFontTraitsAttribute']))
+                        !== null
+                ) {
                     if (($t = $this->c->CFDictionaryGetValue($traits, $this->k['kCTFontSymbolicTrait'])) !== null) {
-                        $v = $this->c->new('long long'); $this->c->CFNumberGetValue($t, self::NUMBER_SINT64, FFI::addr($v)); $mono = ($v->cdata & self::MONO_TRAIT) !== 0;
+                        $v = $this->c->new('long long');
+                        $this->c->CFNumberGetValue($t, self::NUMBER_SINT64, FFI::addr($v));
+                        $mono = ($v->cdata & self::MONO_TRAIT) !== 0;
                     }
                     $this->c->CFRelease($traits);
                 }
-                if ($desc !== null) { $this->c->CFRelease($desc); }
+                if ($desc !== null) {
+                    $this->c->CFRelease($desc);
+                }
                 $this->systemFamilies[] = [$name, $mono];
             }
-            if ($arr !== null) { $this->c->CFRelease($arr); }
+            if ($arr !== null) {
+                $this->c->CFRelease($arr);
+            }
         }
         $app = [];
         foreach ($this->names as $name) {
             $mono = false;
-            foreach ($this->registered[strtolower($name)] ?? [] as $f) { $mono = $mono || $f['mono']; }
+            foreach ($this->registered[strtolower($name)] ?? [] as $f) {
+                $mono = $mono || $f['mono'];
+            }
             $app[] = [$name, $mono];
         }
         return [$app, $this->systemFamilies];
@@ -301,10 +386,14 @@ final class TextEngine implements Engine
     private static function registeredDesc(array $faces, int $weight, bool $italic): CData
     {
         $want = self::nsWeight($weight);
-        $best = null; $score = INF;
+        $best = null;
+        $score = INF;
         foreach ($faces as $f) {
             $s = abs($f['weight'] - $want) + ($f['italic'] !== $italic ? 4 : 0);
-            if ($s < $score) { $best = $f; $score = $s; }
+            if ($s < $score) {
+                $best = $f;
+                $score = $s;
+            }
         }
         return $best['desc'];
     }
@@ -312,7 +401,16 @@ final class TextEngine implements Engine
     /** The CTFont of a style. */
     private function ctFont(Style $style): ?CData
     {
-        $key = $style->family . "\0" . $style->fontSize() . "\0" . $style->weight() . "\0" . (int)$style->italic . "\0" . $style->features;
+        $key =
+            $style->family
+            . "\0"
+            . $style->fontSize()
+            . "\0"
+            . $style->weight()
+            . "\0"
+            . (int) $style->italic
+            . "\0"
+            . $style->features;
         if (isset($this->primary[$key])) {
             return $this->primary[$key];
         }
@@ -326,7 +424,9 @@ final class TextEngine implements Engine
             }
             return $this->primary[$key] = $with;
         }
-        $size = $style->fontSize(); $weight = $style->weight(); $italic = $style->italic;
+        $size = $style->fontSize();
+        $weight = $style->weight();
+        $italic = $style->italic;
         $font = null;
         $families = Style::familyList($style->family);
         $chosen = -1;
@@ -335,9 +435,15 @@ final class TextEngine implements Engine
             $font = match (Style::generic($family)) {
                 'system-ui', 'sans-serif' => $this->systemFont($size, $weight, $italic, false),
                 'monospace' => $this->systemFont($size, $weight, $italic, true),
-                'serif' => $this->named('Times New Roman', $size, $weight, $italic) ?? $this->named('Times', $size, $weight, $italic) ?? $this->named('Georgia', $size, $weight, $italic),
+                'serif' => $this->named('Times New Roman', $size, $weight, $italic)
+                ?? $this->named('Times', $size, $weight, $italic)
+                ?? $this->named('Georgia', $size, $weight, $italic),
                 default => isset($this->registered[strtolower($family)])
-                    ? $this->c->CTFontCreateWithFontDescriptor(self::registeredDesc($this->registered[strtolower($family)], $weight, $italic), $size, null)
+                    ? $this->c->CTFontCreateWithFontDescriptor(
+                        self::registeredDesc($this->registered[strtolower($family)], $weight, $italic),
+                        $size,
+                        null,
+                    )
                     : $this->named($family, $size, $weight, $italic),
             };
             if ($font !== null) {
@@ -351,15 +457,24 @@ final class TextEngine implements Engine
             $descs = [];
             foreach (array_slice($families, $chosen + 1) as $family) {
                 if (Style::generic($family) === '' && isset($this->registered[strtolower($family)])) {
-                    $descs[] = $this->c->CFRetain(self::registeredDesc($this->registered[strtolower($family)], $weight, $italic));
-                } elseif (Style::generic($family) === '' && ($d = $this->namedDesc($family, $weight, $italic)) !== null) {
+                    $descs[] = $this->c->CFRetain(self::registeredDesc(
+                        $this->registered[strtolower($family)],
+                        $weight,
+                        $italic,
+                    ));
+                } elseif (
+                    Style::generic($family) === ''
+                    && ($d = $this->namedDesc($family, $weight, $italic)) !== null
+                ) {
                     $descs[] = $d;
                 }
             }
             if ($descs !== []) {
                 $n = count($descs);
                 $arr = $this->c->new("void*[$n]");
-                foreach ($descs as $i => $d) { $arr[$i] = $d; }
+                foreach ($descs as $i => $d) {
+                    $arr[$i] = $d;
+                }
                 $array = $this->c->CFArrayCreate(null, $arr, $n, $this->k['kCFTypeArrayCallBacks']);
                 $attrs = $this->dict([$this->k['kCTFontCascadeListAttribute']], [$array]);
                 $desc = $this->c->CTFontDescriptorCreateWithAttributes($attrs);
@@ -368,7 +483,9 @@ final class TextEngine implements Engine
                     $this->c->CFRelease($font);
                     $font = $with;
                 }
-                foreach ([...$descs, $array, $attrs, $desc] as $o) { $this->c->CFRelease($o); }
+                foreach ([...$descs, $array, $attrs, $desc] as $o) {
+                    $this->c->CFRelease($o);
+                }
             }
         }
         return $this->primary[$key] = $font;
@@ -380,29 +497,40 @@ final class TextEngine implements Engine
         $settings = [];
         foreach (explode(',', $list) as $item) {
             [$tag, $value] = array_pad(explode('=', trim($item), 2), 2, null);
-            $tag = trim((string)$tag);
+            $tag = trim((string) $tag);
             $v = 1;
             if ($value !== null) {
-                if (!ctype_digit(trim($value))) { continue; }
-                $v = (int)trim($value);
+                if (!ctype_digit(trim($value))) {
+                    continue;
+                }
+                $v = (int) trim($value);
             }
             if (strlen($tag) !== 4 || preg_match('/[^\x20-\x7e]/', $tag) === 1) {
                 continue;
             }
             $t = $this->str($tag);
-            $n = $this->c->new('long long'); $n->cdata = $v;
+            $n = $this->c->new('long long');
+            $n->cdata = $v;
             $num = $this->c->CFNumberCreate(null, self::NUMBER_SINT64, FFI::addr($n));
-            $settings[] = $this->dict([$this->k['kCTFontOpenTypeFeatureTag'], $this->k['kCTFontOpenTypeFeatureValue']], [$t, $num]);
-            $this->c->CFRelease($t); $this->c->CFRelease($num);
+            $settings[] = $this->dict([
+                $this->k['kCTFontOpenTypeFeatureTag'],
+                $this->k['kCTFontOpenTypeFeatureValue'],
+            ], [$t, $num]);
+            $this->c->CFRelease($t);
+            $this->c->CFRelease($num);
         }
         if ($settings === []) {
             return null;
         }
         $n = count($settings);
         $arr = $this->c->new("void*[$n]");
-        foreach ($settings as $i => $s) { $arr[$i] = $s; }
+        foreach ($settings as $i => $s) {
+            $arr[$i] = $s;
+        }
         $array = $this->c->CFArrayCreate(null, $arr, $n, $this->k['kCFTypeArrayCallBacks']);
-        foreach ($settings as $s) { $this->c->CFRelease($s); }
+        foreach ($settings as $s) {
+            $this->c->CFRelease($s);
+        }
         $attrs = $this->dict([$this->k['kCTFontFeatureSettingsAttribute']], [$array]);
         $this->c->CFRelease($array);
         $desc = $this->c->CTFontDescriptorCreateWithAttributes($attrs);
@@ -433,9 +561,23 @@ final class TextEngine implements Engine
         $this->c->CFRetain($font);
         $id = $this->ct->adopt($a);
         $c = $this->c;
-        [$uc, $ut] = self::underline($c->CTFontGetUnderlinePosition($font), $c->CTFontGetUnderlineThickness($font), $c->CTFontGetAscent($font), $c->CTFontGetDescent($font));
-        return $this->native[$a] = new Font($c->CTFontGetSize($font), $c->CTFontGetAscent($font), $c->CTFontGetDescent($font), $c->CTFontGetLeading($font), $id,
-            $uc, $ut, -$c->CTFontGetXHeight($font) / 2, $c->CTFontGetUnderlineThickness($font));
+        [$uc, $ut] = self::underline(
+            $c->CTFontGetUnderlinePosition($font),
+            $c->CTFontGetUnderlineThickness($font),
+            $c->CTFontGetAscent($font),
+            $c->CTFontGetDescent($font),
+        );
+        return $this->native[$a] = new Font(
+            $c->CTFontGetSize($font),
+            $c->CTFontGetAscent($font),
+            $c->CTFontGetDescent($font),
+            $c->CTFontGetLeading($font),
+            $id,
+            $uc,
+            $ut,
+            -$c->CTFontGetXHeight($font) / 2,
+            $c->CTFontGetUnderlineThickness($font),
+        );
     }
 
     /** Where Core Text centers the underline of a font below the baseline, and how thick it draws it, in points. @return array{0: float, 1: float} */
@@ -446,21 +588,22 @@ final class TextEngine implements Engine
         if ($pos >= 0) { // no underline position
             $pos = -0.08805546253922189 * $reach;
         }
-        $p = -$pos; $t = $th;
+        $p = -$pos;
+        $t = $th;
         if ($d >= 2 && $th > 0.35) {
             $t = ceil($th);
             if ($t >= $d || $d <= 4 && $t >= 3 || $d <= 2.5 && $t >= 2) {
                 $t--;
             }
-            $p = ((int)$t % 2 === 0) ? floor($p + 0.5) : floor($p) + 0.5;
+            $p = ((int) $t % 2) === 0 ? floor($p + 0.5) : floor($p) + 0.5;
             if ($p < 1.5 || $p == 1.5 && $d > 4) {
                 $p++;
             }
         }
         if ($d > 0) {
-            $p = min($p, floor($d) - $t / 2);
+            $p = min($p, floor($d) - ($t / 2));
         }
-        $p = max($p, ceil($th) + $t / 2);
+        $p = max($p, ceil($th) + ($t / 2));
         if ($t <= 0) {
             $t = $reach * 0.044027731269610945;
         }
@@ -482,7 +625,7 @@ final class TextEngine implements Engine
         if (($this->c->CTFontGetSymbolicTraits($font) & (self::ITALIC_TRAIT | self::COLOR_GLYPHS_TRAIT)) === 0) {
             $m = $this->c->CTFontGetMatrix($font);
             if ($m->c == 0) {
-                $m->c = tan(14 * M_PI / 180); // slanted by 14°, as WebKit does
+                $m->c = tan((14 * M_PI) / 180); // slanted by 14°, as WebKit does
                 $with = $this->c->CTFontCreateCopyWithAttributes($font, 0, FFI::addr($m), null);
                 if ($with !== null) {
                     $f = $this->fontOf($with);
@@ -504,17 +647,26 @@ final class TextEngine implements Engine
         $objects = [];
         $from = 0;
         foreach ($spans as $sp) {
-            if ($sp->objectWidth > 0) { for ($i = $from; $i < min($sp->end, count($runes)); $i++) { $objects[$i] = true; } }
+            if ($sp->objectWidth > 0) {
+                for ($i = $from; $i < min($sp->end, count($runes)); $i++) {
+                    $objects[$i] = true;
+                }
+            }
             $from = max($from, $sp->end);
         }
-        $u16 = []; $index = []; $at = [0];
+        $u16 = [];
+        $index = [];
+        $at = [0];
         foreach ($runes as $i => $r) {
             if (isset($objects[$i])) {
-                $u16[] = 0x00A0; $index[] = $i;
+                $u16[] = 0x00A0;
+                $index[] = $i;
             } elseif ($r >= 0x10000 && $r <= 0x10FFFF) {
                 $r -= 0x10000;
-                $u16[] = 0xD800 + ($r >> 10); $u16[] = 0xDC00 + ($r & 0x3FF);
-                $index[] = $i; $index[] = $i;
+                $u16[] = 0xD800 + ($r >> 10);
+                $u16[] = 0xDC00 + ($r & 0x3FF);
+                $index[] = $i;
+                $index[] = $i;
             } else {
                 $u16[] = $r > 0xFFFF || $r >= 0xD800 && $r < 0xE000 ? 0xFFFD : $r;
                 $index[] = $i;
@@ -524,20 +676,25 @@ final class TextEngine implements Engine
         $index[] = count($runes);
         $n = count($u16);
         $chars = $c->new("unsigned short[$n]");
-        foreach ($u16 as $i => $u) { $chars[$i] = $u; }
+        foreach ($u16 as $i => $u) {
+            $chars[$i] = $u;
+        }
         $str = $c->CFStringCreateWithCharacters(null, $chars, $n);
         $keys = [$this->k['kCTFontAttributeName'], $this->k['kCTParagraphStyleAttributeName']];
         $values = [$font, $this->styles[$rtl ? 1 : 0]];
         $owned = [];
         if ($style->lang !== '') {
             // The language picks the glyphs of a font that has several, as Han characters in Chinese and Japanese, and the fonts Core Text falls back to.
-            $keys[] = $this->k['kCTLanguageAttributeName']; $values[] = $owned[] = $this->str($style->lang);
+            $keys[] = $this->k['kCTLanguageAttributeName'];
+            $values[] = $owned[] = $this->str($style->lang);
         }
         if ($style->letterSpacing != 0) {
-            $keys[] = $this->k['kCTTrackingAttributeName']; $values[] = $owned[] = $this->float($style->letterSpacing);
+            $keys[] = $this->k['kCTTrackingAttributeName'];
+            $values[] = $owned[] = $this->float($style->letterSpacing);
         }
         if (self::noKerning($style->features)) {
-            $keys[] = $this->k['kCTKernAttributeName']; $values[] = $owned[] = $this->float(0);
+            $keys[] = $this->k['kCTKernAttributeName'];
+            $values[] = $owned[] = $this->float(0);
         }
         $attrs = $this->dict($keys, $values);
         $attributed = $c->CFAttributedStringCreate(null, $str, $attrs);
@@ -556,15 +713,18 @@ final class TextEngine implements Engine
                 if ($width > 0) {
                     // A width measured by layout sums advances in float32, which may round below Core Text's own line width and
                     // wrap the last word (20pt semibold measured 599.78): a 1/1024 point more, as Pango's units allow.
-                    $count = max($c->CTTypesetterSuggestLineBreak($typesetter, $start, $width + 1.0 / 1024), 1);
+                    $count = max($c->CTTypesetterSuggestLineBreak($typesetter, $start, $width + (1.0 / 1024)), 1);
                     // Core Text breaks a word that does not fit a line; carry on to the next break instead.
                     if ($breaks !== null) {
                         $end = min($start + $count, $n);
-                        while ($end < $n && ($index[$end] === $index[$end - 1] || !isset($breaks[$index[$end]]))) { $end++; }
+                        while ($end < $n && ($index[$end] === $index[$end - 1] || !isset($breaks[$index[$end]]))) {
+                            $end++;
+                        }
                         $count = $end - $start;
                     }
                 }
-                $range->location = $start; $range->length = $count;
+                $range->location = $start;
+                $range->length = $count;
                 $line = $c->CTTypesetterCreateLine($typesetter, $range);
                 if ($line === null) {
                     break;
@@ -578,7 +738,9 @@ final class TextEngine implements Engine
         $c->CFRelease($attributed);
         $c->CFRelease($attrs);
         $c->CFRelease($str);
-        foreach ($owned as $o) { $c->CFRelease($o); }
+        foreach ($owned as $o) {
+            $c->CFRelease($o);
+        }
         return $lines;
     }
 
@@ -608,7 +770,8 @@ final class TextEngine implements Engine
         $from = 0;
         foreach ($spans as $sp) {
             $to = max($from, min($sp->end, $runes));
-            $r->location = $at[$from]; $r->length = $at[$to] - $at[$from];
+            $r->location = $at[$from];
+            $r->length = $at[$to] - $at[$from];
             $from = $to;
             if ($r->length === 0) {
                 continue;
@@ -650,14 +813,17 @@ final class TextEngine implements Engine
         $a = Mem::addr($font);
         if (!isset($this->spaceAdvance[$a])) {
             $c = $this->c;
-            $ch = $c->new('unsigned short[1]'); $ch[0] = 0x00A0;
+            $ch = $c->new('unsigned short[1]');
+            $ch[0] = 0x00A0;
             $g = $c->new('CGGlyph[1]');
-            $this->spaceAdvance[$a] = $c->CTFontGetGlyphsForCharacters($font, $ch, $g, 1) ? $c->CTFontGetAdvancesForGlyphs($font, 0, $g, null, 1) : 0.0;
+            $this->spaceAdvance[$a] = $c->CTFontGetGlyphsForCharacters($font, $ch, $g, 1)
+                ? $c->CTFontGetAdvancesForGlyphs($font, 0, $g, null, 1)
+                : 0.0;
         }
         return $this->spaceAdvance[$a];
     }
 
-        /** The runs of a line of a text that $italic says is italic, or whose runs styleSpans marked so. @param list<int> $index */
+    /** The runs of a line of a text that $italic says is italic, or whose runs styleSpans marked so. @param list<int> $index */
     private function line(CData $line, array $index, int $n, bool $italic): array
     {
         $c = $this->c;
@@ -670,18 +836,39 @@ final class TextEngine implements Engine
             $run = $c->CFArrayGetValueAtIndex($runs, $i);
             $rr = $c->CTRunGetStringRange($run);
             $attrs = $c->CTRunGetAttributes($run);
-            $f = $this->runFont($c->CFDictionaryGetValue($attrs, $this->k['kCTFontAttributeName']), $italic || $c->CFDictionaryGetValue($attrs, $this->italic) !== null);
-            $sr = ['font' => $f, 'start' => $at($rr->location), 'end' => $at($rr->location + $rr->length), 'glyphs' => []];
+            $f = $this->runFont(
+                $c->CFDictionaryGetValue($attrs, $this->k['kCTFontAttributeName']),
+                $italic || $c->CFDictionaryGetValue($attrs, $this->italic) !== null,
+            );
+            $sr = [
+                'font' => $f,
+                'start' => $at($rr->location),
+                'end' => $at($rr->location + $rr->length),
+                'glyphs' => [],
+            ];
             $count = $c->CTRunGetGlyphCount($run);
             if ($count > 0) {
-                $ids = $c->new("CGGlyph[$count]"); $pos = $c->new("CGPoint[$count]"); $adv = $c->new("CGSize[$count]"); $idx = $c->new("long[$count]");
+                $ids = $c->new("CGGlyph[$count]");
+                $pos = $c->new("CGPoint[$count]");
+                $adv = $c->new("CGSize[$count]");
+                $idx = $c->new("long[$count]");
                 $c->CTRunGetGlyphs($run, $all, $ids);
                 $c->CTRunGetPositions($run, $all, $pos);
                 $c->CTRunGetAdvances($run, $all, $adv);
                 $c->CTRunGetStringIndices($run, $all, $idx);
                 $rtl = ($c->CTRunGetStatus($run) & self::RUN_RTL) !== 0;
                 for ($j = 0; $j < $count; $j++) {
-                    $sr['glyphs'][] = new Glyph($f, $ids[$j], $f->size, $pos[$j]->x, -$pos[$j]->y, $adv[$j]->w, $at($idx[$j]), 0, $rtl);
+                    $sr['glyphs'][] = new Glyph(
+                        $f,
+                        $ids[$j],
+                        $f->size,
+                        $pos[$j]->x,
+                        -$pos[$j]->y,
+                        $adv[$j]->w,
+                        $at($idx[$j]),
+                        0,
+                        $rtl,
+                    );
                 }
             }
             $sl['runs'][] = $sr;
@@ -698,7 +885,8 @@ final class TextEngine implements Engine
      */
     private static function penAdvances(array $runs): void
     {
-        $prev = null; $pen = 0.0;
+        $prev = null;
+        $pen = 0.0;
         foreach ($runs as $run) {
             foreach ($run['glyphs'] as $g) {
                 if ($prev !== null && !$prev->rtl && !$g->rtl) {

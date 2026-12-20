@@ -1,10 +1,13 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native\Docs;
 
 use Closure;
-use MyPHP\{CloseEvent, DocumentState, Window};
+use MyPHP\CloseEvent;
+use MyPHP\DocumentState;
+use MyPHP\Window;
 
 /**
  * The frame of a document's Window. Its page gets the document's state
@@ -18,7 +21,9 @@ final class WindowFrame implements Frame
 {
     public const STATE_EVENT = 'myphp:document-state', RELOAD_EVENT = 'myphp:document-reload';
 
-    public function __construct(private readonly Window $w) {}
+    public function __construct(
+        private readonly Window $w,
+    ) {}
 
     public function window(): Window
     {
@@ -83,7 +88,7 @@ final class WindowFrame implements Frame
     public function reloaded(): void
     {
         if (($p = $this->w->page()) !== null && $p->isTrusted()) {
-            $p->event(self::RELOAD_EVENT, new \stdClass);
+            $p->event(self::RELOAD_EVENT, new \stdClass());
         }
     }
 }

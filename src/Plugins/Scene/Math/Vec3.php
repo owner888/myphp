@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Scene\Math;
@@ -11,7 +12,7 @@ final class Vec3
     public function __construct(
         public float $x = 0.0,
         public float $y = 0.0,
-        public float $z = 0.0
+        public float $z = 0.0,
     ) {}
 
     public static function zero(): self
@@ -46,21 +47,21 @@ final class Vec3
 
     public function dot(self $v): float
     {
-        return $this->x * $v->x + $this->y * $v->y + $this->z * $v->z;
+        return ($this->x * $v->x) + ($this->y * $v->y) + ($this->z * $v->z);
     }
 
     public function cross(self $v): self
     {
         return new self(
-            $this->y * $v->z - $this->z * $v->y,
-            $this->z * $v->x - $this->x * $v->z,
-            $this->x * $v->y - $this->y * $v->x
+            ($this->y * $v->z) - ($this->z * $v->y),
+            ($this->z * $v->x) - ($this->x * $v->z),
+            ($this->x * $v->y) - ($this->y * $v->x),
         );
     }
 
     public function length(): float
     {
-        return sqrt($this->x * $this->x + $this->y * $this->y + $this->z * $this->z);
+        return sqrt(($this->x * $this->x) + ($this->y * $this->y) + ($this->z * $this->z));
     }
 
     public function normalize(): self

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Chart;
@@ -12,7 +13,10 @@ namespace MyPHP\UI\Chart;
  */
 final class Span
 {
-    public function __construct(public readonly float $lo, public readonly float $hi) {}
+    public function __construct(
+        public readonly float $lo,
+        public readonly float $hi,
+    ) {}
 
     /** The middle of the span. */
     public function mid(): float

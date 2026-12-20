@@ -1,4 +1,5 @@
 <?php
+
 // Copyright 2020 The Ebiten Authors
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
@@ -19,7 +20,16 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Shader\Compiler;
 
-use MyPHP\UI\Shader\Ir\{BasicType, Block as IrBlock, Constant, Expr, ExprType, Func as IrFunc, Program, Stmt, StmtType, Type};
+use MyPHP\UI\Shader\Ir\BasicType;
+use MyPHP\UI\Shader\Ir\Block as IrBlock;
+use MyPHP\UI\Shader\Ir\Constant;
+use MyPHP\UI\Shader\Ir\Expr;
+use MyPHP\UI\Shader\Ir\ExprType;
+use MyPHP\UI\Shader\Ir\Func as IrFunc;
+use MyPHP\UI\Shader\Ir\Program;
+use MyPHP\UI\Shader\Ir\Stmt;
+use MyPHP\UI\Shader\Ir\StmtType;
+use MyPHP\UI\Shader\Ir\Type;
 use MyPHP\UI\Shader\Syntax;
 use RuntimeException;
 
@@ -34,7 +44,10 @@ use RuntimeException;
  */
 final class Compiler
 {
-    use Exprs, Stmts, Types, Unsigned;
+    use Exprs;
+    use Stmts;
+    use Types;
+    use Unsigned;
 
     /** The line that begins the internal region, where the uniform variables whose names start with __ are declared. */
     public const INTERNAL_REGION_BEGIN = self::INTERNAL_REGION_DIRECTIVE . ' begin';
@@ -59,8 +72,8 @@ final class Compiler
         private readonly string $vertexEntry,
         private readonly string $fragmentEntry,
     ) {
-        $this->ir = new Program;
-        $this->global = new Block(null, new IrBlock);
+        $this->ir = new Program();
+        $this->global = new Block(null, new IrBlock());
     }
 
     /**
@@ -125,7 +138,7 @@ final class Compiler
     private function fail(int $pos, string $str): never
     {
         $this->addError($pos, $str);
-        throw new Abort;
+        throw new Abort();
     }
 
     private function findFunction(string $name): ?int
@@ -166,7 +179,8 @@ final class Compiler
     /** Records where the internal region is, and reports malformed directives of it. */
     private function parseInternalRegion(): void
     {
-        $begin = -1; $end = -1;
+        $begin = -1;
+        $end = -1;
         for ($offset = 0, $n = strlen($this->src); $offset < $n; $offset = $next) {
             $lineOffset = $offset;
             $nl = strpos($this->src, "\n", $offset);
@@ -205,7 +219,10 @@ final class Compiler
             return;
         }
         if ($begin < 0 || $end < 0 || $end < $begin) {
-            $this->addError(max($begin, $end), sprintf('%s and %s must appear in this order', self::INTERNAL_REGION_BEGIN, self::INTERNAL_REGION_END));
+            $this->addError(
+                max($begin, $end),
+                sprintf('%s and %s must appear in this order', self::INTERNAL_REGION_BEGIN, self::INTERNAL_REGION_END),
+            );
             return;
         }
         $this->internalRegionStart = $begin;
@@ -277,7 +294,8 @@ final class Compiler
         }
 
         // Sort the uniform variables so that the special ones, starting with __, come first.
-        $unames = []; $utypes = [];
+        $unames = [];
+        $utypes = [];
         foreach ([true, false] as $special) {
             foreach ($this->ir->uniformNames as $i => $u) {
                 if (str_starts_with($u, '__') === $special) {
@@ -291,9 +309,12 @@ final class Compiler
 
         // Parse function names so that any function can call the other functions.
         // The function data is provisional and will be updated soon.
-        $vertexInParams = []; $vertexOutParams = [];
-        $fragmentInParams = []; $fragmentInParamPositions = []; $fragmentOutParams = [];
-        $fragmentReturnType = new Type;
+        $vertexInParams = [];
+        $vertexOutParams = [];
+        $fragmentInParams = [];
+        $fragmentInParamPositions = [];
+        $fragmentOutParams = [];
+        $fragmentReturnType = new Type();
         foreach ($f->decls as $d) {
             if (!$d instanceof Syntax\FuncDecl) {
                 continue;
@@ -329,7 +350,7 @@ final class Compiler
                 array_map(fn(Variable $v): Type => $v->typ, $inParams),
                 array_map(fn(Variable $v): Type => $v->typ, $outParams),
                 $ret,
-                new IrBlock,
+                new IrBlock(),
             ));
         }
 
@@ -347,22 +368,40 @@ final class Compiler
                     if ($fragmentInParams[$i]->name === '_') {
                         $arg = sprintf('the %s fragment argument', self::ordinal($i + 1));
                     }
-                    $this->addError($fragmentInParamPositions[$i], sprintf('%s must be %s but was %s', $arg, $p->typ->string(), $t->string()));
+                    $this->addError($fragmentInParamPositions[$i], sprintf(
+                        '%s must be %s but was %s',
+                        $arg,
+                        $p->typ->string(),
+                        $t->string(),
+                    ));
                 }
             }
             if (count($fragmentInParams) > count($vertexOutParams)) {
-                $this->addError($this->fragmentEntryPos, sprintf('the number of the fragment arguments (%d) must not be greater than the number of the vertex returning values (%d)', count($fragmentInParams), count($vertexOutParams)));
+                $this->addError(
+                    $this->fragmentEntryPos,
+                    sprintf(
+                        'the number of the fragment arguments (%d) must not be greater than the number of the vertex returning values (%d)',
+                        count($fragmentInParams),
+                        count($vertexOutParams),
+                    ),
+                );
             }
         }
         if ($this->vertexEntryPos !== null) {
             // The first out-param is treated as gl_Position in GLSL.
             if ($vertexOutParams === [] || $vertexOutParams[0]->typ->main !== BasicType::VEC4) {
-                $this->addError($this->vertexEntryPos, 'vertex entry point must have at least one returning vec4 value for a position');
+                $this->addError(
+                    $this->vertexEntryPos,
+                    'vertex entry point must have at least one returning vec4 value for a position',
+                );
             }
         }
         if ($this->fragmentEntryPos !== null) {
             if ($fragmentOutParams !== [] || $fragmentReturnType->main !== BasicType::VEC4) {
-                $this->addError($this->fragmentEntryPos, 'fragment entry point must have one returning vec4 value for a color');
+                $this->addError(
+                    $this->fragmentEntryPos,
+                    'fragment entry point must have one returning vec4 value for a color',
+                );
             }
         }
 
@@ -403,10 +442,15 @@ final class Compiler
     /** $n written as an English ordinal number. */
     private static function ordinal(int $n): string
     {
-        if ($n % 100 >= 11 && $n % 100 <= 13) {
+        if (($n % 100) >= 11 && ($n % 100) <= 13) {
             return "{$n}th";
         }
-        return $n . match ($n % 10) { 1 => 'st', 2 => 'nd', 3 => 'rd', default => 'th' };
+        return $n . match ($n % 10) {
+            1 => 'st',
+            2 => 'nd',
+            3 => 'rd',
+            default => 'th',
+        };
     }
 
     /** Reports each function that calls itself directly or indirectly (#3536). */
@@ -488,7 +532,8 @@ final class Compiler
                             }
                             foreach ($vs as $i => $v) {
                                 // A uniform variable starting with __ is reserved for the internal region.
-                                $reserved = str_starts_with($v->name, '__') && $this->inInternalRegion($s->names[$i]->pos);
+                                $reserved =
+                                    str_starts_with($v->name, '__') && $this->inInternalRegion($s->names[$i]->pos);
                                 if (!$reserved && ($v->name[0] < 'A' || 'Z' < $v->name[0])) {
                                     $this->addError($s->names[$i]->pos, "global variables must be exposed: {$v->name}");
                                 }
@@ -505,7 +550,10 @@ final class Compiler
                         }
                         if ($inits !== []) {
                             foreach ($vs as $i => $_) {
-                                $stmts[] = new Stmt(StmtType::ASSIGN, [new Expr(ExprType::LOCAL_VARIABLE, index: $base + $i), $inits[$i]]);
+                                $stmts[] = new Stmt(StmtType::ASSIGN, [
+                                    new Expr(ExprType::LOCAL_VARIABLE, index: $base + $i),
+                                    $inits[$i],
+                                ]);
                             }
                         }
                     }
@@ -571,19 +619,23 @@ final class Compiler
     /** @return array{0: list<Variable>, 1: list<Expr>, 2: list<Stmt>} */
     private function parseVariable(Block $block, string $fname, Syntax\ValueSpec $vs): array
     {
-        $nn = count($vs->names); $nv = count($vs->values);
+        $nn = count($vs->names);
+        $nv = count($vs->values);
         if ($nn !== $nv && $nv !== 1 && $nv !== 0) {
             $this->fail($vs->pos, "the numbers of lhs and rhs don't match");
         }
 
-        $declt = new Type;
+        $declt = new Type();
         if ($vs->type !== null) {
             $declt = $this->parseType($block, $fname, $vs->type);
         }
 
-        $vars = []; $inits = []; $stmts = [];
+        $vars = [];
+        $inits = [];
+        $stmts = [];
         // These are used only in multiple-value context.
-        $inittypes = []; $initexprs = [];
+        $inittypes = [];
+        $initexprs = [];
 
         foreach ($vs->names as $i => $n) {
             $t = $declt;
@@ -616,7 +668,14 @@ final class Compiler
 
                 foreach ($rts as $j => $rt) {
                     if (!self::canAssign($t, $rt, $es[$j])) {
-                        $this->addError($n->pos, sprintf('cannot use type %s as type %s in variable declaration', self::typeString($rt, $es[$j]->const), $t->string()));
+                        $this->addError(
+                            $n->pos,
+                            sprintf(
+                                'cannot use type %s as type %s in variable declaration',
+                                self::typeString($rt, $es[$j]->const),
+                                $t->string(),
+                            ),
+                        );
                     }
                     if ($es[$j]->const !== null) {
                         $es[$j]->const = match ($t->main) {
@@ -652,7 +711,14 @@ final class Compiler
                 }
 
                 if (!self::canAssign($t, $inittypes[$i], $initexprs[$i])) {
-                    $this->addError($n->pos, sprintf('cannot use type %s as type %s in variable declaration', $inittypes[$i]->string(), $t->string()));
+                    $this->addError(
+                        $n->pos,
+                        sprintf(
+                            'cannot use type %s as type %s in variable declaration',
+                            $inittypes[$i]->string(),
+                            $t->string(),
+                        ),
+                    );
                 }
 
                 // Add the same initexprs for each variable.
@@ -672,7 +738,8 @@ final class Compiler
     /** @return list<NamedConstant> */
     private function parseConstant(Block $block, string $fname, Syntax\ValueSpec $vs): array
     {
-        $nn = count($vs->names); $nv = count($vs->values);
+        $nn = count($vs->names);
+        $nv = count($vs->values);
         if ($nn > $nv) {
             $this->fail($vs->names[$nv]->pos, 'missing init expr for const declaration');
         }
@@ -680,7 +747,7 @@ final class Compiler
             $this->fail($vs->values[$nn]->pos, 'extra init expr for const declaration');
         }
 
-        $declt = new Type;
+        $declt = new Type();
         if ($vs->type !== null) {
             $declt = $this->parseType($block, $fname, $vs->type);
         }
@@ -705,8 +772,11 @@ final class Compiler
 
             // A constant without a declared type has the type of its value, which is none for an untyped value.
             $t = $vs->type === null ? $ts[0] : $declt;
-            if (!$t->equal(new Type) && !self::canAssign($t, $ts[0], $es[0])) {
-                $this->fail($vs->values[$i]->pos, sprintf('cannot use %s as %s value in constant declaration', $es[0]->const, $t->string()));
+            if (!$t->equal(new Type()) && !self::canAssign($t, $ts[0], $es[0])) {
+                $this->fail(
+                    $vs->values[$i]->pos,
+                    sprintf('cannot use %s as %s value in constant declaration', $es[0]->const, $t->string()),
+                );
             }
 
             $c = $es[0]->const;
@@ -714,13 +784,13 @@ final class Compiler
                 case BasicType::INT:
                     $c = Constant::toInt($c);
                     if (!$this->checkIntConstRange($vs->pos, $c)) {
-                        throw new Abort;
+                        throw new Abort();
                     }
                     break;
                 case BasicType::UINT:
                     $c = Constant::toInt($c);
                     if (!$this->checkUintConstRange($vs->pos, $c)) {
-                        throw new Abort;
+                        throw new Abort();
                     }
                     break;
                 case BasicType::FLOAT:
@@ -740,7 +810,8 @@ final class Compiler
      */
     private function parseFuncParams(Block $block, string $fname, Syntax\FuncDecl $d): array
     {
-        $in = []; $out = [];
+        $in = [];
+        $out = [];
         // Parameters and named results share one scope, so a name must not appear twice among them.
         $names = [];
         $checkName = function (Syntax\Ident $n) use (&$names): bool {
@@ -765,7 +836,7 @@ final class Compiler
                 }
                 foreach ($f->names as $n) {
                     if (!$checkName($n)) {
-                        return [$in, $out, new Type];
+                        return [$in, $out, new Type()];
                     }
                     $in[] = new Variable($n->name, $t);
                 }
@@ -779,13 +850,13 @@ final class Compiler
                 }
                 foreach ($f->names as $n) {
                     if (!$checkName($n)) {
-                        return [$in, $out, new Type];
+                        return [$in, $out, new Type()];
                     }
                     $out[] = new Variable($n->name, $t);
                 }
             }
         } catch (Abort) {
-            return [$in, $out, new Type];
+            return [$in, $out, new Type()];
         }
 
         // If there is only one returning value, it is treated as a returning value.
@@ -794,10 +865,15 @@ final class Compiler
         // For the vertex entry, a parameter (variable) is used as a returning value.
         // For example, GLSL doesn't treat gl_Position as a returning value.
         // Thus, the returning value is not set for the vertex entry.
-        if (count($out) === 1 && $out[0]->name === '' && $out[0]->typ->main !== BasicType::ARRAY && $fname !== $this->vertexEntry) {
+        if (
+            count($out) === 1
+            && $out[0]->name === ''
+            && $out[0]->typ->main !== BasicType::ARRAY
+            && $fname !== $this->vertexEntry
+        ) {
             return [$in, [], $out[0]->typ];
         }
-        return [$in, $out, new Type];
+        return [$in, $out, new Type()];
     }
 
     private function parseFunc(Block $block, Syntax\FuncDecl $d): Func
@@ -825,7 +901,10 @@ final class Compiler
 
         if ($outParams !== [] || $returnType->main !== BasicType::NONE) {
             if (!self::isTerminating($b->ir->stmts)) {
-                $this->fail($d->body->rbrace, "function {$d->name->name} must end with a return statement on every path but does not");
+                $this->fail(
+                    $d->body->rbrace,
+                    "function {$d->name->name} must end with a return statement on every path but does not",
+                );
             }
         }
 
@@ -877,7 +956,9 @@ final class Compiler
             StmtType::RETURN, StmtType::DISCARD => true,
             StmtType::BLOCK_STMT => self::isTerminating($last->blocks[0]->stmts),
             // An if-statement without an else branch falls through when its condition is false.
-            StmtType::IF => count($last->blocks) === 2 && self::isTerminating($last->blocks[0]->stmts) && self::isTerminating($last->blocks[1]->stmts),
+            StmtType::IF => count($last->blocks) === 2
+                && self::isTerminating($last->blocks[0]->stmts)
+                && self::isTerminating($last->blocks[1]->stmts),
             // A for-statement never terminates. Every Kage loop has a condition or a range clause, either of which
             // makes a loop non-terminating in Go.
             default => false,
@@ -892,8 +973,15 @@ final class Compiler
      * @param list<Variable> $inParams
      * @param list<Variable> $outParams
      */
-    private function parseBlock(Block $outer, string $fname, array $stmts, array $inParams, array $outParams, Type $returnType, bool $checkLocalVariableUsage): Block
-    {
+    private function parseBlock(
+        Block $outer,
+        string $fname,
+        array $stmts,
+        array $inParams,
+        array $outParams,
+        Type $returnType,
+        bool $checkLocalVariableUsage,
+    ): Block {
         $offset = $outer->totalLocalVariableCount();
         $params = $outer === $this->global ? [...$inParams, ...$outParams] : [];
         $block = new Block($outer, new IrBlock(localVarIndexOffset: $offset + count($params)));
@@ -916,12 +1004,12 @@ final class Compiler
             foreach ($block->unusedVars as $idx => $pos) {
                 $this->addError($pos, "local variable {$block->vars[$idx]->name} is not used");
             }
-            throw new Abort;
+            throw new Abort();
         }
 
         // The local variables of the block but the parameters; a loop's counter is declared by its loop.
         foreach (array_slice($block->vars, count($params)) as $v) {
-            $block->ir->localVars[] = $v->forLoopCounter ? new Type : $v->typ;
+            $block->ir->localVars[] = $v->forLoopCounter ? new Type() : $v->typ;
         }
         return $block;
     }

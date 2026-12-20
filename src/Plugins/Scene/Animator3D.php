@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Scene;
@@ -20,11 +21,11 @@ use MyPHP\Plugins\Scene\Math\Vec3;
  */
 final class Animator3D
 {
-    public const IDLE  = 'idle';
-    public const WALK  = 'walk';
+    public const IDLE = 'idle';
+    public const WALK = 'walk';
     public const LUNGE = 'lunge';
-    public const HURT  = 'hurt';
-    public const SPIN  = 'spin';
+    public const HURT = 'hurt';
+    public const SPIN = 'spin';
 
     public Vec3 $basePosition;
     public Vec3 $baseRotation;
@@ -41,8 +42,9 @@ final class Animator3D
      */
     private array $limbs = [];
 
-    public function __construct(public readonly Entity $root)
-    {
+    public function __construct(
+        public readonly Entity $root,
+    ) {
         $this->basePosition = clone $root->position;
         $this->baseRotation = clone $root->rotation;
         $this->baseScale = clone $root->scale;
@@ -69,7 +71,7 @@ final class Animator3D
         string $axis = 'x',
         float $amplitude = 0.25,
         float $frequency = 3.0,
-        float $phase = 0.0
+        float $phase = 0.0,
     ): self {
         $this->limbs[] = [
             'entity' => $limb,
@@ -126,9 +128,9 @@ final class Animator3D
                 if ($t < 0.2) {
                     $k = -($t / 0.2) * 0.25;
                 } elseif ($t < 0.55) {
-                    $k = -0.25 + (($t - 0.2) / 0.35) * 1.35;
+                    $k = -0.25 + ((($t - 0.2) / 0.35) * 1.35);
                 } else {
-                    $k = 1.10 * (1.0 - ($t - 0.55) / 0.45);
+                    $k = 1.10 * (1.0 - (($t - 0.55) / 0.45));
                 }
                 $pos = $pos->add($this->actionDir->scale($k * 0.85));
                 $pos->y += max(0.0, sin($t * M_PI)) * 0.28;
@@ -143,8 +145,8 @@ final class Animator3D
                 $shake = sin($t * M_PI * 10.0) * 0.22 * $decay;
                 $pos = $pos->sub($this->actionDir->scale(sin($t * M_PI) * 0.35));
                 $pos->x += $shake;
-                $scl->y *= 1.0 - sin($t * M_PI) * 0.22;
-                $scl->x *= 1.0 + sin($t * M_PI) * 0.15;
+                $scl->y *= 1.0 - (sin($t * M_PI) * 0.22);
+                $scl->x *= 1.0 + (sin($t * M_PI) * 0.15);
                 if ($t >= 1.0) {
                     $this->state = self::IDLE;
                 }
@@ -157,9 +159,9 @@ final class Animator3D
             case self::IDLE:
             default:
                 $breath = sin($this->time * 2.8);
-                $scl->y *= 1.0 + $breath * 0.035;
-                $scl->x *= 1.0 - $breath * 0.015;
-                $scl->z *= 1.0 - $breath * 0.015;
+                $scl->y *= 1.0 + ($breath * 0.035);
+                $scl->x *= 1.0 - ($breath * 0.015);
+                $scl->z *= 1.0 - ($breath * 0.015);
                 break;
         }
 
@@ -170,7 +172,7 @@ final class Animator3D
         foreach ($this->limbs as $limb) {
             $e = $limb['entity'];
             $r = clone $limb['baseRot'];
-            $angle = sin($this->time * $limb['frequency'] * $limbSpeedMult + $limb['phase']) * $limb['amplitude'];
+            $angle = sin(($this->time * $limb['frequency'] * $limbSpeedMult) + $limb['phase']) * $limb['amplitude'];
             if ($limb['axis'] === 'x') {
                 $r->x += $angle;
             } elseif ($limb['axis'] === 'y') {

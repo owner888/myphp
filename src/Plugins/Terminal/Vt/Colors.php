@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Terminal\Vt;
@@ -18,7 +19,12 @@ final class Colors
 
     public function equals(Colors $o): bool
     {
-        return $this->background === $o->background && $this->foreground === $o->foreground && $this->cursor === $o->cursor
-            && $this->hasCursor === $o->hasCursor && $this->palette === $o->palette;
+        return (
+            $this->background === $o->background
+            && $this->foreground === $o->foreground
+            && $this->cursor === $o->cursor
+            && $this->hasCursor === $o->hasCursor
+            && $this->palette === $o->palette
+        );
     }
 }

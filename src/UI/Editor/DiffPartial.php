@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
@@ -20,8 +21,12 @@ final class DiffPartial
     {
         [$starts, $file] = $old ? [$this->oldStarts, $this->oldFile] : [$this->newStarts, $this->newFile];
         $k = 0;
-        while ($k + 1 < count($starts) && $starts[$k + 1] <= $line) { $k++; }
-        if ($k >= count($starts)) { return $line; }
+        while (($k + 1) < count($starts) && $starts[$k + 1] <= $line) {
+            $k++;
+        }
+        if ($k >= count($starts)) {
+            return $line;
+        }
         return $file[$k] + $line - $starts[$k];
     }
 }

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
@@ -24,7 +25,10 @@ final class MarkdownLexer implements Tokenizer
         $indent = $n - strlen($trimmed);
         if ($state & self::COMMENT) {
             $end = strpos($line, '-->');
-            if ($end === false) { Token::add($out, $n, Token::COMMENT); return [$out, $state]; }
+            if ($end === false) {
+                Token::add($out, $n, Token::COMMENT);
+                return [$out, $state];
+            }
             Token::add($out, $end + 3, Token::COMMENT);
             $state &= ~self::COMMENT;
             self::inline($line, $end + 3, $out);
@@ -34,7 +38,9 @@ final class MarkdownLexer implements Tokenizer
             $ch = $state & self::TILDE ? '~' : '`';
             $length = ($state >> 42) & 0xf;
             $run = 0;
-            while ($run < strlen($trimmed) && $trimmed[$run] === $ch) { $run++; }
+            while ($run < strlen($trimmed) && $trimmed[$run] === $ch) {
+                $run++;
+            }
             if ($indent < 4 && $run >= $length && trim(substr($trimmed, $run)) === '') {
                 Token::add($out, $n, Token::PUNCTUATION);
                 return [$out, 0];
@@ -43,7 +49,9 @@ final class MarkdownLexer implements Tokenizer
             $langs = Languages::all();
             if ($li > 0 && $li <= count($langs) && $langs[$li - 1]->tokenizer !== null) {
                 [$out, $inner] = $langs[$li - 1]->tokenizer->tokenize($line, $state & self::INNER, $out);
-                if ($inner > self::INNER) { $inner = 0; }
+                if ($inner > self::INNER) {
+                    $inner = 0;
+                }
                 Token::add($out, $n, Token::TEXT);
                 return [$out, ($state & ~self::INNER) | $inner];
             }
@@ -53,7 +61,9 @@ final class MarkdownLexer implements Tokenizer
         if ($indent < 4 && (str_starts_with($trimmed, '```') || str_starts_with($trimmed, '~~~'))) {
             $ch = $trimmed[0];
             $run = 0;
-            while ($run < strlen($trimmed) && $trimmed[$run] === $ch) { $run++; }
+            while ($run < strlen($trimmed) && $trimmed[$run] === $ch) {
+                $run++;
+            }
             $info = trim(substr($trimmed, $run));
             if ($ch === '`' && str_contains($info, '`')) {
                 self::inline($line, 0, $out);
@@ -62,26 +72,43 @@ final class MarkdownLexer implements Tokenizer
             Token::add($out, $indent + $run, Token::PUNCTUATION);
             Token::add($out, $n, Token::TYPE);
             $next = self::FENCE | (min($run, 15) << 42);
-            if ($ch === '~') { $next |= self::TILDE; }
+            if ($ch === '~') {
+                $next |= self::TILDE;
+            }
             $name = $info;
-            if (($sp = strpbrk($name, " \t{")) !== false) { $name = substr($name, 0, strlen($name) - strlen($sp)); }
+            if (($sp = strpbrk($name, " \t{")) !== false) {
+                $name = substr($name, 0, strlen($name) - strlen($sp));
+            }
             $l = Languages::named($name);
             if ($l !== null) {
-                foreach (Languages::all() as $k => $x) { if ($x === $l) { $next |= ($k + 1) << 46; } }
+                foreach (Languages::all() as $k => $x) {
+                    if ($x === $l) {
+                        $next |= ($k + 1) << 46;
+                    }
+                }
             }
             return [$out, $next];
         }
         if ($indent < 4 && str_starts_with($trimmed, '#')) {
             $h = 0;
-            while ($h < strlen($trimmed) && $trimmed[$h] === '#') { $h++; }
+            while ($h < strlen($trimmed) && $trimmed[$h] === '#') {
+                $h++;
+            }
             if ($h <= 6 && ($h === strlen($trimmed) || $trimmed[$h] === ' ' || $trimmed[$h] === "\t")) {
                 Token::add($out, $n, Token::HEADING);
                 return [$out, $state];
             }
-        } elseif ($indent < 4 && $trimmed !== '' && trim($trimmed, '=') === '' || $indent < 4 && strlen($trimmed) > 1 && trim($trimmed, '- ') === '' && substr_count($trimmed, '-') >= 2) {
+        } elseif (
+            $indent < 4 && $trimmed !== '' && trim($trimmed, '=') === ''
+            || $indent < 4 && strlen($trimmed) > 1 && trim($trimmed, '- ') === '' && substr_count($trimmed, '-') >= 2
+        ) {
             Token::add($out, $n, Token::HEADING);
             return [$out, $state];
-        } elseif ($indent < 4 && strlen($trimmed) >= 3 && (trim($trimmed, '* ') === '' || trim($trimmed, '_ ') === '')) {
+        } elseif (
+            $indent < 4
+            && strlen($trimmed) >= 3
+            && (trim($trimmed, '* ') === '' || trim($trimmed, '_ ') === '')
+        ) {
             Token::add($out, $n, Token::PUNCTUATION);
             return [$out, $state];
         }
@@ -89,17 +116,24 @@ final class MarkdownLexer implements Tokenizer
         Token::add($out, $i, Token::TEXT);
         // Quotes and list markers.
         while ($i < $n && $line[$i] === '>') {
-            Token::add($out, $i + 1, Token::PUNCTUATION); $i++;
-            while ($i < $n && $line[$i] === ' ') { $i++; }
+            Token::add($out, $i + 1, Token::PUNCTUATION);
+            $i++;
+            while ($i < $n && $line[$i] === ' ') {
+                $i++;
+            }
             Token::add($out, $i, Token::TEXT);
         }
-        if ($i + 1 < $n && ($line[$i] === '-' || $line[$i] === '*' || $line[$i] === '+') && $line[$i + 1] === ' ') {
-            Token::add($out, $i + 1, Token::PUNCTUATION); $i++;
+        if (($i + 1) < $n && ($line[$i] === '-' || $line[$i] === '*' || $line[$i] === '+') && $line[$i + 1] === ' ') {
+            Token::add($out, $i + 1, Token::PUNCTUATION);
+            $i++;
         } else {
             $j = $i;
-            while ($j < $n && $j - $i < 9 && ctype_digit($line[$j])) { $j++; }
-            if ($j > $i && $j + 1 < $n && ($line[$j] === '.' || $line[$j] === ')') && $line[$j + 1] === ' ') {
-                Token::add($out, $j + 1, Token::PUNCTUATION); $i = $j + 1;
+            while ($j < $n && ($j - $i) < 9 && ctype_digit($line[$j])) {
+                $j++;
+            }
+            if ($j > $i && ($j + 1) < $n && ($line[$j] === '.' || $line[$j] === ')') && $line[$j + 1] === ' ') {
+                Token::add($out, $j + 1, Token::PUNCTUATION);
+                $i = $j + 1;
             }
         }
         $rest = substr($line, $i);
@@ -110,7 +144,9 @@ final class MarkdownLexer implements Tokenizer
             Token::add($out, $k + 3, Token::KEYWORD);
             $i = $k + 3;
         }
-        if (self::inline($line, $i, $out)) { $state |= self::COMMENT; }
+        if (self::inline($line, $i, $out)) {
+            $state |= self::COMMENT;
+        }
         return [$out, $state];
     }
 
@@ -120,56 +156,104 @@ final class MarkdownLexer implements Tokenizer
         $n = strlen($line);
         while ($i < $n) {
             $c = $line[$i];
-            if ($c === '\\' && $i + 1 < $n && str_contains('\\`*_{}[]()#+-.!|<>~', $line[$i + 1])) {
-                Token::add($out, $i + 2, Token::ESCAPE); $i += 2;
+            if ($c === '\\' && ($i + 1) < $n && str_contains('\\`*_{}[]()#+-.!|<>~', $line[$i + 1])) {
+                Token::add($out, $i + 2, Token::ESCAPE);
+                $i += 2;
             } elseif ($c === '`') {
                 $run = 1;
-                while ($i + $run < $n && $line[$i + $run] === '`') { $run++; }
+                while (($i + $run) < $n && $line[$i + $run] === '`') {
+                    $run++;
+                }
                 $end = strpos($line, str_repeat('`', $run), $i + $run);
-                if ($end === false) { Token::add($out, $i + $run, Token::TEXT); $i += $run; continue; }
-                Token::add($out, $end + $run, Token::CODE); $i = $end + $run;
+                if ($end === false) {
+                    Token::add($out, $i + $run, Token::TEXT);
+                    $i += $run;
+                    continue;
+                }
+                Token::add($out, $end + $run, Token::CODE);
+                $i = $end + $run;
             } elseif (Lexer::startsWith($line, $i, '<!--')) {
                 $end = strpos($line, '-->', $i + 4);
-                if ($end === false) { Token::add($out, $n, Token::COMMENT); return true; }
-                Token::add($out, $end + 3, Token::COMMENT); $i = $end + 3;
-            } elseif ($c === '<' && $i + 1 < $n && (Lexer::identStart($line, $i + 1, '') || $line[$i + 1] === '/')) {
+                if ($end === false) {
+                    Token::add($out, $n, Token::COMMENT);
+                    return true;
+                }
+                Token::add($out, $end + 3, Token::COMMENT);
+                $i = $end + 3;
+            } elseif ($c === '<' && ($i + 1) < $n && (Lexer::identStart($line, $i + 1, '') || $line[$i + 1] === '/')) {
                 $end = strpos($line, '>', $i);
-                if ($end === false) { Token::add($out, $i + 1, Token::TEXT); $i++; continue; }
+                if ($end === false) {
+                    Token::add($out, $i + 1, Token::TEXT);
+                    $i++;
+                    continue;
+                }
                 $inside = substr($line, $i, $end - $i);
                 $kind = str_contains($inside, '://') || str_contains($inside, '@') ? Token::LINK : Token::TAG;
-                Token::add($out, $end + 1, $kind); $i = $end + 1;
-            } elseif ($c === '[' || $c === '!' && $i + 1 < $n && $line[$i + 1] === '[') {
+                Token::add($out, $end + 1, $kind);
+                $i = $end + 1;
+            } elseif ($c === '[' || $c === '!' && ($i + 1) < $n && $line[$i + 1] === '[') {
                 $start = $i;
-                if ($c === '!') { $i++; }
+                if ($c === '!') {
+                    $i++;
+                }
                 $close = strpos($line, ']', $i);
-                if ($close === false) { Token::add($out, $i + 1, Token::TEXT); $i++; continue; }
+                if ($close === false) {
+                    Token::add($out, $i + 1, Token::TEXT);
+                    $i++;
+                    continue;
+                }
                 Token::add($out, $start, Token::TEXT);
                 Token::add($out, $close + 1, Token::LINK);
                 $i = $close + 1;
                 if ($i < $n && ($line[$i] === '(' || $line[$i] === '[')) {
                     $q = $line[$i] === '[' ? ']' : ')';
                     $end = strpos($line, $q, $i);
-                    if ($end !== false) { Token::add($out, $end + 1, Token::STRING); $i = $end + 1; }
+                    if ($end !== false) {
+                        Token::add($out, $end + 1, Token::STRING);
+                        $i = $end + 1;
+                    }
                 }
             } elseif ($c === '*' || $c === '_' || $c === '~') {
                 $run = 1;
-                while ($i + $run < $n && $line[$i + $run] === $c) { $run++; }
-                if ($c === '~' && $run < 2 || $i + $run >= $n || $line[$i + $run] === ' ') { Token::add($out, $i + $run, Token::TEXT); $i += $run; continue; }
-                if ($c === '_' && $i > 0 && Lexer::isIdentByte($line[$i - 1])) { Token::add($out, $i + $run, Token::TEXT); $i += $run; continue; }
+                while (($i + $run) < $n && $line[$i + $run] === $c) {
+                    $run++;
+                }
+                if ($c === '~' && $run < 2 || ($i + $run) >= $n || $line[$i + $run] === ' ') {
+                    Token::add($out, $i + $run, Token::TEXT);
+                    $i += $run;
+                    continue;
+                }
+                if ($c === '_' && $i > 0 && Lexer::isIdentByte($line[$i - 1])) {
+                    Token::add($out, $i + $run, Token::TEXT);
+                    $i += $run;
+                    continue;
+                }
                 $end = strpos($line, substr($line, $i, $run), $i + $run);
-                if ($end === false || $end - ($i + $run) <= 0 || $line[$end - 1] === ' ') { Token::add($out, $i + $run, Token::TEXT); $i += $run; continue; }
+                if ($end === false || ($end - ($i + $run)) <= 0 || $line[$end - 1] === ' ') {
+                    Token::add($out, $i + $run, Token::TEXT);
+                    $i += $run;
+                    continue;
+                }
                 $kind = $c === '~' ? Token::DELETED : ($run >= 2 ? Token::STRONG : Token::EMPHASIS);
-                Token::add($out, $end + $run, $kind); $i = $end + $run;
+                Token::add($out, $end + $run, $kind);
+                $i = $end + $run;
             } elseif (Lexer::startsWith($line, $i, 'http://') || Lexer::startsWith($line, $i, 'https://')) {
                 $j = $i;
-                while ($j < $n && $line[$j] !== ' ' && $line[$j] !== ')' && $line[$j] !== '>') { $j++; }
-                Token::add($out, $j, Token::LINK); $i = $j;
+                while ($j < $n && $line[$j] !== ' ' && $line[$j] !== ')' && $line[$j] !== '>') {
+                    $j++;
+                }
+                Token::add($out, $j, Token::LINK);
+                $i = $j;
             } elseif ($c === '|') {
-                Token::add($out, $i + 1, Token::PUNCTUATION); $i++;
+                Token::add($out, $i + 1, Token::PUNCTUATION);
+                $i++;
             } else {
                 $j = $i + 1;
-                while ($j < $n && !str_contains("\\`<[!*_~h|", $line[$j])) { $j++; }
-                Token::add($out, $j, Token::TEXT); $i = $j;
+                while ($j < $n && !str_contains("\\`<[!*_~h|", $line[$j])) {
+                    $j++;
+                }
+                Token::add($out, $j, Token::TEXT);
+                $i = $j;
             }
         }
         return false;

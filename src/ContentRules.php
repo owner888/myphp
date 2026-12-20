@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -18,7 +19,10 @@ final class ContentRules
     private const HASH = 16;
 
     /** @param mixed $list the backend's compiled list (a WKContentRuleList, a WebKitUserContentFilter), @internal */
-    private function __construct(private readonly string $id, public readonly mixed $list) {}
+    private function __construct(
+        private readonly string $id,
+        public readonly mixed $list,
+    ) {}
 
     /** The id the rules were compiled under. */
     public function id(): string
@@ -69,7 +73,10 @@ final class ContentRules
         }
         $identifier = self::identifier($id, $rules);
         try {
-            App::running() || throw new RuntimeException('myphp: content rules need the running app (call ContentRules::compile from App::whenReady)');
+            App::running()
+                || throw new RuntimeException(
+                    'myphp: content rules need the running app (call ContentRules::compile from App::whenReady)',
+                );
             $list = App::backend()->app()->compileContentRules($id, $identifier, $rules);
         } catch (RuntimeException $e) {
             throw new RuntimeException("myphp: content rules $id: " . $e->getMessage(), 0, $e);
@@ -98,6 +105,10 @@ final class ContentRules
     /** Whether $name is a list compiled for $id from other rules than $current, identifier()'s. @internal */
     public static function stale(string $id, string $current, string $name): bool
     {
-        return $name !== $current && str_starts_with($name, "$id-") && preg_match('/^[0-9a-f]{' . self::HASH . '}$/D', substr($name, strlen($id) + 1)) === 1;
+        return (
+            $name !== $current
+            && str_starts_with($name, "$id-")
+            && preg_match('/^[0-9a-f]{' . self::HASH . '}$/D', substr($name, strlen($id) + 1)) === 1
+        );
     }
 }

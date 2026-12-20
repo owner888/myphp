@@ -1,4 +1,5 @@
 <?php
+
 // A pointer's address is Mem::addr's (v1.28): FFI's cast of a void* to an
 // integer type reads what the pointer points to, not the pointer, which
 // crashed farm at its first step (an AudioQueueRef points to nothing
@@ -18,9 +19,15 @@ $bytes = $ffi->cast('unsigned long[1]', $slot); // Mem::addr's slot
 check($bytes[0] !== 42 && $bytes[0] !== 0, 'the slot\'s bytes are the address');
 
 $casts = [];
-$it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(__DIR__ . '/../src', \FilesystemIterator::SKIP_DOTS));
+$it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(
+    __DIR__ . '/../src',
+    \FilesystemIterator::SKIP_DOTS,
+));
 foreach ($it as $f) {
-    if (str_ends_with($f->getFilename(), '.php') && preg_match("/cast\\(\\s*'u?intptr_t'/", (string)file_get_contents($f->getPathname())) === 1) {
+    if (
+        str_ends_with($f->getFilename(), '.php')
+        && preg_match("/cast\\(\\s*'u?intptr_t'/", (string) file_get_contents($f->getPathname())) === 1
+    ) {
         $casts[] = $f->getFilename();
     }
 }

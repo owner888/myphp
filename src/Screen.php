@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -24,9 +25,11 @@ final class Screen
     {
         $ds = self::displays();
         foreach ($ds as $d) {
-            if ($d->primary) { return $d; }
+            if ($d->primary) {
+                return $d;
+            }
         }
-        return $ds[0] ?? new Display;
+        return $ds[0] ?? new Display();
     }
 
     /** Where the pointer is. */
@@ -39,12 +42,13 @@ final class Screen
     /** The display nearest $p. */
     public static function displayNearestPoint(Point $p): Display
     {
-        $best = new Display; $bestDist = INF;
+        $best = new Display();
+        $bestDist = INF;
         foreach (self::displays() as $d) {
             $b = $d->bounds;
             $dx = max($b->x - $p->x, 0, $p->x - ($b->x + $b->width));
             $dy = max($b->y - $p->y, 0, $p->y - ($b->y + $b->height));
-            if (($dist = $dx * $dx + $dy * $dy) < $bestDist) {
+            if (($dist = ($dx * $dx) + ($dy * $dy)) < $bestDist) {
                 [$best, $bestDist] = [$d, $dist];
             }
         }
@@ -54,7 +58,8 @@ final class Screen
     /** The display $r overlaps most. */
     public static function displayMatching(Rectangle $r): Display
     {
-        $best = new Display; $bestArea = -1;
+        $best = new Display();
+        $bestArea = -1;
         foreach (self::displays() as $d) {
             $b = $d->bounds;
             $w = min($b->x + $b->width, $r->x + $r->width) - max($b->x, $r->x);
@@ -71,7 +76,9 @@ final class Screen
     {
         $k = self::$next++;
         self::$onChanged[$k] = $fn;
-        return function () use ($k): void { unset(self::$onChanged[$k]); };
+        return function () use ($k): void {
+            unset(self::$onChanged[$k]);
+        };
     }
 
     /** @internal the displays changed */

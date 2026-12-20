@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Linux;
@@ -28,8 +29,14 @@ final class Portal
      * Calls a method of the portal, after registering the app with it,
      * which must come first; the reply as DBus::call returns it.
      */
-    public static function call(string $path, string $iface, string $method, ?string $params = null, ?string $replyType = null, ?string &$error = null): ?CData
-    {
+    public static function call(
+        string $path,
+        string $iface,
+        string $method,
+        ?string $params = null,
+        ?string $replyType = null,
+        ?string &$error = null,
+    ): ?CData {
         self::register();
         return DBus::call(DBus::SESSION, self::NAME, $path, $iface, $method, $params, $replyType, $error);
     }
@@ -47,7 +54,16 @@ final class Portal
         }
         self::$registered = true;
         $id = substr(self::desktopEntryId(), 0, -strlen('.desktop'));
-        $res = DBus::call(DBus::SESSION, self::NAME, self::PATH, 'org.freedesktop.host.portal.Registry', 'Register', '(' . DBus::str($id) . ', @a{sv} {})', null, $why);
+        $res = DBus::call(
+            DBus::SESSION,
+            self::NAME,
+            self::PATH,
+            'org.freedesktop.host.portal.Registry',
+            'Register',
+            '(' . DBus::str($id) . ', @a{sv} {})',
+            null,
+            $why,
+        );
         if ($res === null) {
             Logger::debug("the desktop portal did not register the app as $id: $why", 'linux'); // portals before 1.19 have no registry
             return;
@@ -93,7 +109,14 @@ final class Portal
         }
         if (!self::$listening) {
             self::$listening = true;
-            DBus::subscribe(DBus::SESSION, self::NAME, 'org.freedesktop.portal.Request', 'Response', null, self::response(...));
+            DBus::subscribe(
+                DBus::SESSION,
+                self::NAME,
+                'org.freedesktop.portal.Request',
+                'Response',
+                null,
+                self::response(...),
+            );
         }
         $token = 'myphp' . ++self::$tokens;
         $sender = str_replace('.', '_', ltrim($f->g_dbus_connection_get_unique_name($conn), ':'));
@@ -137,7 +160,14 @@ final class Portal
     public static function version(string $iface): int
     {
         $f = Gtk::ffi();
-        $res = self::call(self::PATH, 'org.freedesktop.DBus.Properties', 'Get', '(' . DBus::str($iface) . ", 'version')", '(v)', $why);
+        $res = self::call(
+            self::PATH,
+            'org.freedesktop.DBus.Properties',
+            'Get',
+            '(' . DBus::str($iface) . ", 'version')",
+            '(v)',
+            $why,
+        );
         if ($res === null) {
             Logger::debug("the desktop portal has no $iface: $why", 'linux');
             return 0;

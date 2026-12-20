@@ -1,13 +1,21 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Terminal;
 
 use Closure;
 use MyPHP\App;
-use MyPHP\Plugins\Terminal\Pty\{Options as PtyOptions, Pty};
-use MyPHP\Plugins\Terminal\Vt\{Lib, RenderState, Terminal as VtTerminal, Effects};
-use MyPHP\UI\{Context, Key, Node, Theme as UITheme};
+use MyPHP\Plugins\Terminal\Pty\Options as PtyOptions;
+use MyPHP\Plugins\Terminal\Pty\Pty;
+use MyPHP\Plugins\Terminal\Vt\Effects;
+use MyPHP\Plugins\Terminal\Vt\Lib;
+use MyPHP\Plugins\Terminal\Vt\RenderState;
+use MyPHP\Plugins\Terminal\Vt\Terminal as VtTerminal;
+use MyPHP\UI\Context;
+use MyPHP\UI\Key;
+use MyPHP\UI\Node;
+use MyPHP\UI\Theme as UITheme;
 use RuntimeException;
 
 /**
@@ -34,7 +42,8 @@ use RuntimeException;
  */
 final class Terminal
 {
-    use TerminalPaste, TerminalGhostty;
+    use TerminalPaste;
+    use TerminalGhostty;
 
     /** How soon the output is read again after some came or input went, and at most while the program is quiet. */
     private const POLL_BUSY = 0.004, POLL_IDLE = 0.05;
@@ -112,7 +121,7 @@ final class Terminal
     private function __construct(Options $opts)
     {
         $this->opts = $opts;
-        $this->in = new InputQueue;
+        $this->in = new InputQueue();
         $this->binds = Keybind::of($opts);
         $this->term = new VtTerminal(80, 24, new Effects(
             writePTY: function (string $p): void {
@@ -123,7 +132,9 @@ final class Terminal
                 $this->replying = false;
                 $this->sendReply($p);
             },
-            bell: function (): void { $this->bells++; },
+            bell: function (): void {
+                $this->bells++;
+            },
             semanticPrompt: function (int $kind, ?int $exit): void {
                 if ($kind === VtTerminal::OUTPUT_START) {
                     $this->commandStart = hrtime(true);
@@ -132,10 +143,14 @@ final class Terminal
                     $this->commandStart = null;
                 }
             },
-            titleChanged: function (): void { $this->titleEvent = true; },
+            titleChanged: function (): void {
+                $this->titleEvent = true;
+            },
             renderHold: $this->renderHold(...),
             clipboard: function (string $text, bool $primary): bool {
-                if ($primary || $this->opts->noClipboardWrite) { return false; }
+                if ($primary || $this->opts->noClipboardWrite) {
+                    return false;
+                }
                 $this->clipOut[] = $text;
                 $this->redraw();
                 return true;
@@ -143,7 +158,9 @@ final class Terminal
             clipboardRead: $this->clipboardRead(...),
             size: fn(): array => $this->size,
             dark: fn(): bool => $this->curTheme === null || $this->curTheme->isDark(),
-            notify: function (string $title, string $body): void { $this->notify[] = [$title, $body]; },
+            notify: function (string $title, string $body): void {
+                $this->notify[] = [$title, $body];
+            },
         ));
         $this->term->setTerminfoName('xterm-256color');
         // Grapheme clusters take the cells of their width, as in Ghostty: emoji with modifiers and joined emoji take two.
@@ -154,7 +171,7 @@ final class Terminal
             CursorStyle::CursorUnderline => VtTerminal::CURSOR_UNDERLINE,
             CursorStyle::CursorBlock => VtTerminal::CURSOR_BLOCK,
         }, !$opts->noBlink);
-        $this->rs = new RenderState;
+        $this->rs = new RenderState();
         // Programs asking the colors before a view shows the terminal, or in one no view shows, get the theme asked for.
         $this->useTheme($opts->theme);
         if ($opts->conn !== null) {
@@ -165,7 +182,7 @@ final class Terminal
         }
         [$path, $args] = self::command($opts->command);
         $this->quoting = ShellQuote::forProgram($path);
-        $dir = $opts->dir !== '' ? $opts->dir : (string)getenv('HOME');
+        $dir = $opts->dir !== '' ? $opts->dir : (string) getenv('HOME');
         $env = self::environment($opts->env);
         if ($opts->shellIntegration) {
             [$args, $env] = ShellIntegration::apply($path, $args, $env);
@@ -209,10 +226,21 @@ final class Terminal
      * packaged apps download there when it is missing, checking its
      * SHA-256. Packaged apps never download it.
      */
-    public static function libraryPath(): string { return \MyPHP\Plugins\NativeLibrary::find(__DIR__ . '/myphp-plugin.json', 'libghostty-vt', 'MYPHP_GHOSTTY_VT', 'terminal'); }
+    public static function libraryPath(): string
+    {
+        return \MyPHP\Plugins\NativeLibrary::find(
+            __DIR__ . '/myphp-plugin.json',
+            'libghostty-vt',
+            'MYPHP_GHOSTTY_VT',
+            'terminal',
+        );
+    }
 
     /** The view of a terminal: see View. */
-    public static function view(Context $c, self $t): Node { return View::build($c, $t); }
+    public static function view(Context $c, self $t): Node
+    {
+        return View::build($c, $t);
+    }
 
     /** Runs $fn $seconds from now on the main thread. */
     private static function schedule(float $seconds, Closure $fn): void
@@ -226,7 +254,11 @@ final class Terminal
     {
         $this->interval = self::POLL_BUSY;
         $gen = ++$this->pollGen;
-        self::schedule(0, function () use ($gen): void { if ($gen === $this->pollGen) { $this->poll(); } });
+        self::schedule(0, function () use ($gen): void {
+            if ($gen === $this->pollGen) {
+                $this->poll();
+            }
+        });
     }
 
     /** Reads the output and writes the input of the program, or Conn, and polls again. */
@@ -241,17 +273,26 @@ final class Terminal
         $eof = false;
         while ($got < self::READ_PER_POLL && !$this->srcClosed) {
             $b = $src->read();
-            if ($b === null) { $eof = true; break; }
-            if ($b === '') { break; }
+            if ($b === null) {
+                $eof = true;
+                break;
+            }
+            if ($b === '') {
+                break;
+            }
             $got += strlen($b);
             $this->write($b);
         }
-        if ($this->srcClosed) { return; } // closed by a callback
-        if ($this->in->flush($src)) { $busy = true; } // the answers to what it wrote
+        if ($this->srcClosed) {
+            return;
+        } // closed by a callback
+        if ($this->in->flush($src)) {
+            $busy = true;
+        } // the answers to what it wrote
         if (!$eof && $this->proc !== null && $this->proc->exited() !== null) {
             // What the program wrote before exiting is read; then hang up whatever else has the terminal, as terminal apps do.
             $this->exitedAt ??= microtime(true);
-            $eof = microtime(true) - $this->exitedAt >= 0.1;
+            $eof = (microtime(true) - $this->exitedAt) >= 0.1;
         }
         if ($eof) {
             $this->ended();
@@ -259,7 +300,11 @@ final class Terminal
         }
         $this->interval = $busy || $got > 0 ? self::POLL_BUSY : min($this->interval * 2, self::POLL_IDLE);
         $gen = ++$this->pollGen;
-        self::schedule($got >= self::READ_PER_POLL ? 0 : $this->interval, function () use ($gen): void { if ($gen === $this->pollGen) { $this->poll(); } });
+        self::schedule($got >= self::READ_PER_POLL ? 0 : $this->interval, function () use ($gen): void {
+            if ($gen === $this->pollGen) {
+                $this->poll();
+            }
+        });
     }
 
     /** Starts the program of $o, which the caller took, in a pseudo-terminal of the screen's size. */
@@ -298,7 +343,7 @@ final class Terminal
             }
             return [$path, $cmd];
         }
-        $shell = (string)getenv('SHELL');
+        $shell = (string) getenv('SHELL');
         if ($shell === '') {
             $shell = PHP_OS_FAMILY === 'Darwin' ? '/bin/zsh' : '/bin/sh';
         }
@@ -311,7 +356,7 @@ final class Terminal
         if (str_contains($name, '/')) {
             return is_file($name) && is_executable($name) ? $name : null;
         }
-        foreach (explode(':', (string)getenv('PATH')) as $dir) {
+        foreach (explode(':', (string) getenv('PATH')) as $dir) {
             $p = ($dir === '' ? '.' : $dir) . '/' . $name;
             if (is_file($p) && is_executable($p)) {
                 return $p;
@@ -324,14 +369,20 @@ final class Terminal
     private static function environment(array $extra): array
     {
         $env = [];
-        foreach (getenv() as $k => $v) { $env[$k] = "$k=$v"; }
-        $set = function (string $kv) use (&$env): void { $env[explode('=', $kv, 2)[0]] = $kv; };
+        foreach (getenv() as $k => $v) {
+            $env[$k] = "$k=$v";
+        }
+        $set = function (string $kv) use (&$env): void {
+            $env[explode('=', $kv, 2)[0]] = $kv;
+        };
         $set('TERM=xterm-256color');
         $set('COLORTERM=truecolor');
         if (getenv('LANG') === false && getenv('LC_ALL') === false && getenv('LC_CTYPE') === false) {
             $set('LANG=en_US.UTF-8');
         }
-        foreach ($extra as $kv) { $set($kv); }
+        foreach ($extra as $kv) {
+            $set($kv);
+        }
         return array_values($env);
     }
 
@@ -341,7 +392,9 @@ final class Terminal
         $title = '';
         if ($this->term !== null) {
             $this->term->write($p);
-            if ($this->titleEvent) { $title = $this->term->title(); }
+            if ($this->titleEvent) {
+                $title = $this->term->title();
+            }
         }
         [$titled, $bells, $notify, $finished] = [$this->titleEvent, $this->bells, $this->notify, $this->finished];
         [$this->titleEvent, $this->bells, $this->notify, $this->finished] = [false, 0, [], []];
@@ -349,14 +402,22 @@ final class Terminal
         foreach ($finished as [$ns, $exit]) {
             [$bell, $note] = $this->commandFinished($ns, $exit);
             $bells += $bell ? 1 : 0;
-            if ($note !== null) { $notify[] = $note; }
+            if ($note !== null) {
+                $notify[] = $note;
+            }
         }
-        if ($titled && $o->onTitle !== null) { ($o->onTitle)($title); }
+        if ($titled && $o->onTitle !== null) {
+            ($o->onTitle)($title);
+        }
         for ($i = 0; $i < $bells; $i++) {
-            if ($o->onBell !== null) { ($o->onBell)(); }
+            if ($o->onBell !== null) {
+                ($o->onBell)();
+            }
         }
         foreach ($notify as [$t, $b]) {
-            if ($o->onNotify !== null) { ($o->onNotify)($t, $b); }
+            if ($o->onNotify !== null) {
+                ($o->onNotify)($t, $b);
+            }
         }
         $this->redraw();
     }
@@ -371,8 +432,11 @@ final class Terminal
     private function commandFinished(int $ns, ?int $exit): array
     {
         $o = $this->opts;
-        if ($o->notifyOnCommandFinish === NotifyOnCommandFinish::Never || ($o->notifyOnCommandFinish === NotifyOnCommandFinish::Unfocused && ($this->v?->focused ?? false))
-            || $ns <= $o->notifyOnCommandFinishAfter * 1e9) {
+        if (
+            $o->notifyOnCommandFinish === NotifyOnCommandFinish::Never
+            || $o->notifyOnCommandFinish === NotifyOnCommandFinish::Unfocused && ($this->v?->focused ?? false)
+            || $ns <= ($o->notifyOnCommandFinishAfter * 1e9)
+        ) {
             return [false, null];
         }
         $a = $o->notifyOnCommandFinishAction;
@@ -381,16 +445,31 @@ final class Terminal
         }
         $tx = \MyPHP\L10n::in(\MyPHP\App::locale());
         $took = self::duration($ns);
-        return [$a->bell, $exit === null ? [$tx->get('commandFinished'), $tx->get('commandTook', ['duration' => $took])]
-            : [$tx->get($exit === 0 ? 'commandSucceeded' : 'commandFailed'), $tx->get('commandTookExit', ['duration' => $took, 'code' => $exit])]];
+        return [
+            $a->bell,
+            $exit === null
+                ? [$tx->get('commandFinished'), $tx->get('commandTook', ['duration' => $took])]
+                : [
+                    $tx->get($exit === 0 ? 'commandSucceeded' : 'commandFailed'),
+                    $tx->get('commandTookExit', ['duration' => $took, 'code' => $exit]),
+                ],
+        ];
     }
 
     /** $ns nanoseconds as Ghostty writes a duration, to the millisecond: "1m 5s 230ms". */
     private static function duration(int $ns): string
     {
-        $ms = (int)round($ns / 1e6);
+        $ms = (int) round($ns / 1e6);
         $out = [];
-        foreach (['y' => 365 * 86400000, 'w' => 7 * 86400000, 'd' => 86400000, 'h' => 3600000, 'm' => 60000, 's' => 1000, 'ms' => 1] as $unit => $f) {
+        foreach ([
+            'y' => 365 * 86400000,
+            'w' => 7 * 86400000,
+            'd' => 86400000,
+            'h' => 3600000,
+            'm' => 60000,
+            's' => 1000,
+            'ms' => 1,
+        ] as $unit => $f) {
             if ($ms >= $f) {
                 $out[] = intdiv($ms, $f) . $unit;
                 $ms %= $f;
@@ -408,11 +487,17 @@ final class Terminal
             self::schedule(0.01, $this->ended(...));
             return;
         }
-        if ($this->proc !== null) { $this->code = (int)$this->proc->exited(); }
+        if ($this->proc !== null) {
+            $this->code = (int) $this->proc->exited();
+        }
         if ($this->term !== null && !$this->closed) {
             $msg = $this->code !== 0 ? "[Process exited with code {$this->code}]" : '[Process exited]';
-            if ($this->opts->conn !== null) { $msg = '[Disconnected]'; }
-            if ($this->term->cursor()[0] > 0) { $msg = "\r\n" . $msg; }
+            if ($this->opts->conn !== null) {
+                $msg = '[Disconnected]';
+            }
+            if ($this->term->cursor()[0] > 0) {
+                $msg = "\r\n" . $msg;
+            }
             $this->term->write("\x1b[0;2m" . $msg . "\x1b[0m");
         }
         $this->finish();
@@ -426,21 +511,35 @@ final class Terminal
         }
         $this->done = true;
         $this->in->close();
-        if ($this->opts->onExit !== null) { ($this->opts->onExit)($this->code); }
+        if ($this->opts->onExit !== null) {
+            ($this->opts->onExit)($this->code);
+        }
         $this->redraw();
     }
 
     /** Whether the program exited (or Conn ended) (the reference implementation's Done, a channel closed then). */
-    public function done(): bool { return $this->done; }
+    public function done(): bool
+    {
+        return $this->done;
+    }
 
     /** The exit code of the program once it exited: 128 plus the signal's number for a program a signal killed, -1 for one that could not start. */
-    public function exitCode(): int { return $this->code; }
+    public function exitCode(): int
+    {
+        return $this->code;
+    }
 
     /** The title the program set (OSC 0, OSC 2). */
-    public function title(): string { return $this->term?->title() ?? ''; }
+    public function title(): string
+    {
+        return $this->term?->title() ?? '';
+    }
 
     /** The working directory the shell reported (OSC 7, which the shells of macOS report), or "". */
-    public function dir(): string { return self::fileURLPath($this->term?->pwd() ?? ''); }
+    public function dir(): string
+    {
+        return self::fileURLPath($this->term?->pwd() ?? '');
+    }
 
     /** Changes the font, as Options::$font, and the size a reset zooms back to; the font takes its size, as zooming did not happen. */
     public function setFont(Font $f): void
@@ -454,7 +553,9 @@ final class Terminal
     public function font(): Font
     {
         $f = clone $this->opts->font;
-        if ($this->fontSize > 0) { $f->size = $this->fontSize; }
+        if ($this->fontSize > 0) {
+            $f->size = $this->fontSize;
+        }
         return $f;
     }
 
@@ -490,10 +591,16 @@ final class Terminal
     }
 
     /** The size of the screen in cells. @return array{0: int, 1: int} */
-    public function size(): array { return [$this->size[0], $this->size[1]]; }
+    public function size(): array
+    {
+        return [$this->size[0], $this->size[1]];
+    }
 
     /** The text of the screen and its scrollback, with the lines a program's long output wrapped joined. */
-    public function text(): string { return $this->term?->text() ?? ''; }
+    public function text(): string
+    {
+        return $this->term?->text() ?? '';
+    }
 
     /** Sets the size of the screen in cells, for a terminal no view shows, as one a server keeps for a session while no window does: a view sets the size of the terminal it shows. */
     public function resize(int $cols, int $rows): void
@@ -502,7 +609,10 @@ final class Terminal
     }
 
     /** What the terminal shows as escape sequences: its scrollback and screen with their styles, the cursor and the modes programs set. Fed to a new terminal of the same size, it shows the same. */
-    public function snapshot(): string { return $this->term?->vt() ?? ''; }
+    public function snapshot(): string
+    {
+        return $this->term?->vt() ?? '';
+    }
 
     /**
      * The link Command is held over in the view, which a click opens and
@@ -521,8 +631,13 @@ final class Terminal
             return ['', false, [0.0, 0.0, 0.0, 0.0]];
         }
         [$row, $x0, $x1] = $v->hover;
-        $cw = $v->cellW / $v->scale; $ch = $v->cellH / $v->scale;
-        return [$v->hoverLink, $v->hoverPath, [$v->ox / $v->scale + $x0 * $cw, $v->oy / $v->scale + $row * $ch, ($x1 - $x0) * $cw, $ch]];
+        $cw = $v->cellW / $v->scale;
+        $ch = $v->cellH / $v->scale;
+        return [
+            $v->hoverLink,
+            $v->hoverPath,
+            [($v->ox / $v->scale) + ($x0 * $cw), ($v->oy / $v->scale) + ($row * $ch), ($x1 - $x0) * $cw, $ch],
+        ];
     }
 
     /**
@@ -572,7 +687,12 @@ final class Terminal
     /** @internal tells a program that asked to be told (mode 2031) that the colors went from light to dark or back, from $old to $theme, as Ghostty does */
     public function schemeChanged(?Theme $old, Theme $theme): void
     {
-        if ($old === null || $old === $theme || $old->isDark() === $theme->isDark() || !$this->term->mode(VtTerminal::MODE_COLOR_SCHEME)) {
+        if (
+            $old === null
+            || $old === $theme
+            || $old->isDark() === $theme->isDark()
+            || !$this->term->mode(VtTerminal::MODE_COLOR_SCHEME)
+        ) {
             return;
         }
         $this->push("\x1b[?997;" . ($theme->isDark() ? 1 : 2) . 'n');
@@ -586,22 +706,32 @@ final class Terminal
     }
 
     /** Clears the scrollback, leaving the screen as it is. */
-    public function clearScrollback(): void { $this->write("\x1b[3J"); }
+    public function clearScrollback(): void
+    {
+        $this->write("\x1b[3J");
+    }
 
     /** Sends data to the program as if typed. */
     public function send(string $data): void
     {
-        if ($data !== '') { $this->push($data); }
+        if ($data !== '') {
+            $this->push($data);
+        }
     }
 
     /** Shows data as if the program wrote it: text and escape sequences. */
-    public function feed(string $data): void { $this->write($data); }
+    public function feed(string $data): void
+    {
+        $this->write($data);
+    }
 
     /** @internal queues input for the program and has it written soon */
     public function push(string $p, ?Closure $done = null): void
     {
         $this->in->pushDone($p, $done);
-        if (!$this->srcClosed && $this->src !== null) { $this->kick(); }
+        if (!$this->srcClosed && $this->src !== null) {
+            $this->kick();
+        }
     }
 
     /**
@@ -628,7 +758,11 @@ final class Terminal
             $this->finish();
         }
         if (($proc = $this->proc) !== null) {
-            self::schedule(2.0, function () use ($proc): void { if ($proc->exited() === null) { $proc->kill(); } });
+            self::schedule(2.0, function () use ($proc): void {
+                if ($proc->exited() === null) {
+                    $proc->kill();
+                }
+            });
             $this->reap($proc);
         }
         $this->in->close();
@@ -647,7 +781,7 @@ final class Terminal
             self::schedule(0.05, fn() => $this->reap($proc));
             return;
         }
-        $this->code = (int)$proc->exited();
+        $this->code = (int) $proc->exited();
         $this->finish();
     }
 
@@ -701,14 +835,18 @@ final class Terminal
     /** @internal asks the view for a frame */
     public function redraw(): void
     {
-        if ($this->draw !== null) { ($this->draw)(); }
+        if ($this->draw !== null) {
+            ($this->draw)();
+        }
     }
 
     /** @internal the binding of a key, with exactly $mods held */
     public function binding(int $mods, int $key): ?Keybind
     {
         foreach ($this->binds as $b) {
-            if ($b->mods === $mods && $b->key === $key) { return $b; }
+            if ($b->mods === $mods && $b->key === $key) {
+                return $b;
+            }
         }
         return null;
     }
@@ -718,8 +856,12 @@ final class Terminal
     {
         $found = null;
         foreach ($this->binds as $b) {
-            if ($b->action !== $a) { continue; }
-            if (!$b->performable) { return $b; }
+            if ($b->action !== $a) {
+                continue;
+            }
+            if (!$b->performable) {
+                return $b;
+            }
             $found ??= $b;
         }
         return $found;
@@ -749,7 +891,12 @@ final class Terminal
             new Keybind($cmd, Key::MINUS, Action::ActionDecreaseFontSize),
             new Keybind($cmd, Key::N0, Action::ActionResetFontSize),
         ];
-        foreach ([[Key::PAGE_UP, Action::ActionScrollPageUp], [Key::PAGE_DOWN, Action::ActionScrollPageDown], [Key::HOME, Action::ActionScrollToTop], [Key::END, Action::ActionScrollToBottom]] as [$k, $a]) {
+        foreach ([
+            [Key::PAGE_UP,   Action::ActionScrollPageUp],
+            [Key::PAGE_DOWN, Action::ActionScrollPageDown],
+            [Key::HOME,      Action::ActionScrollToTop],
+            [Key::END,       Action::ActionScrollToBottom],
+        ] as [$k, $a]) {
             $b[] = new Keybind($cmd, $k, $a, true);
         }
         $b[] = new Keybind(Key::SHIFT, Key::PAGE_UP, Action::ActionScrollPageUp, true);
@@ -761,16 +908,48 @@ final class Terminal
     public static function darkTheme(): Theme
     {
         $t = UITheme::dark();
-        return new Theme($t->text, $t->background, palette: [0x000000, 0xcd3131, 0x0dbc79, 0xe5e510, 0x2472c8, 0xbc3fbc, 0x11a8cd, 0xe5e5e5,
-            0x666666, 0xf14c4c, 0x23d18b, 0xf5f543, 0x3b8eea, 0xd670d6, 0x29b8db, 0xffffff]);
+        return new Theme($t->text, $t->background, palette: [
+            0x000000,
+            0xcd3131,
+            0x0dbc79,
+            0xe5e510,
+            0x2472c8,
+            0xbc3fbc,
+            0x11a8cd,
+            0xe5e5e5,
+            0x666666,
+            0xf14c4c,
+            0x23d18b,
+            0xf5f543,
+            0x3b8eea,
+            0xd670d6,
+            0x29b8db,
+            0xffffff,
+        ]);
     }
 
     /** The colors of terminals in light windows. */
     public static function lightTheme(): Theme
     {
         $t = UITheme::light();
-        return new Theme($t->text, $t->background, palette: [0x000000, 0xcd3131, 0x00bc00, 0x949800, 0x0451a5, 0xbc05bc, 0x0598bc, 0x555555,
-            0x666666, 0xcd3131, 0x14ce14, 0xb5ba00, 0x0451a5, 0xbc05bc, 0x0598bc, 0xa5a5a5]);
+        return new Theme($t->text, $t->background, palette: [
+            0x000000,
+            0xcd3131,
+            0x00bc00,
+            0x949800,
+            0x0451a5,
+            0xbc05bc,
+            0x0598bc,
+            0x555555,
+            0x666666,
+            0xcd3131,
+            0x14ce14,
+            0xb5ba00,
+            0x0451a5,
+            0xbc05bc,
+            0x0598bc,
+            0xa5a5a5,
+        ]);
     }
 
     /** The path of a file URL, as shells report their directory (file://host/path), or $s when it is not one. */
@@ -780,7 +959,9 @@ final class Terminal
             return $s;
         }
         $rest = substr($s, 7);
-        if (($i = strpos($rest, '/')) !== false) { $rest = substr($rest, $i); }
-        return (string)preg_replace_callback('/%([0-9a-fA-F]{2})/', fn($m) => chr((int)hexdec($m[1])), $rest);
+        if (($i = strpos($rest, '/')) !== false) {
+            $rest = substr($rest, $i);
+        }
+        return (string) preg_replace_callback('/%([0-9a-fA-F]{2})/', fn($m) => chr((int) hexdec($m[1])), $rest);
     }
 }

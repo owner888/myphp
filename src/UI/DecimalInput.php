@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -48,14 +49,23 @@ final class DecimalInput
         $this->scale = strlen(explode('.', trim($step), 2)[1] ?? '');
         [$u, $f] = self::parseDecimal($step, $this->scale);
         if ($f !== self::FINE || self::cmp($u, '0') <= 0) {
-            throw new \InvalidArgumentException('ui: DecimalInput\'s step ' . self::quote($step) . ' is not a positive decimal');
+            throw new \InvalidArgumentException(
+                'ui: DecimalInput\'s step ' . self::quote($step) . ' is not a positive decimal',
+            );
         }
         [$this->unit, $this->unitF] = [$u, self::decimalFloat($u, $this->scale)];
         $bound = function (string $s, float $inf) use ($step): array {
-            if ($s === '') { return [null, $inf]; }
+            if ($s === '') {
+                return [null, $inf];
+            }
             [$v, $f] = self::parseDecimal($s, $this->scale);
             if ($f !== self::FINE) {
-                throw new \InvalidArgumentException('ui: DecimalInput\'s bound ' . self::quote($s) . ' is not a decimal with at most the decimals of its step ' . self::quote($step));
+                throw new \InvalidArgumentException(
+                    'ui: DecimalInput\'s bound '
+                        . self::quote($s)
+                        . ' is not a decimal with at most the decimals of its step '
+                        . self::quote($step),
+                );
             }
             return [$v, self::decimalFloat($v, $this->scale)];
         };
@@ -70,7 +80,9 @@ final class DecimalInput
         [$this->shown, $this->v, $this->fault] = [$s, null, self::FINE];
         $this->put($s);
         $this->now = max($this->minF, min($this->maxF, 0.0));
-        if (trim($s) === '') { return; }
+        if (trim($s) === '') {
+            return;
+        }
         [$v, $f] = self::parseDecimal($s, $this->scale);
         if ($f !== self::FINE) {
             $this->fault = $f;
@@ -84,7 +96,9 @@ final class DecimalInput
     /** Sets the text the input shows, the caret after it. */
     public function put(string $s): void
     {
-        if ($this->text->text === $s) { return; }
+        if ($this->text->text === $s) {
+            return;
+        }
         $this->text->text = $s;
         $this->text->setCursor(strlen($s));
     }
@@ -98,8 +112,12 @@ final class DecimalInput
     /** Whether $v is below lo or above hi. */
     public function inRange(string $v): int
     {
-        if ($this->min !== null && self::cmp($v, $this->min) < 0) { return self::BELOW; }
-        if ($this->max !== null && self::cmp($v, $this->max) > 0) { return self::ABOVE; }
+        if ($this->min !== null && self::cmp($v, $this->min) < 0) {
+            return self::BELOW;
+        }
+        if ($this->max !== null && self::cmp($v, $this->max) > 0) {
+            return self::ABOVE;
+        }
         return self::FINE;
     }
 
@@ -107,9 +125,17 @@ final class DecimalInput
     public function message(L10n $texts): string
     {
         return match ($this->fault) {
-            self::TOO_EXACT => $this->scale === 0 ? $texts->get('decimalWhole') : $texts->get('decimalPlaces', ['n' => $this->scale]),
-            self::BELOW => $texts->get('decimalAtLeast', ['min' => self::formatDecimal((string)$this->min, $this->scale)]),
-            self::ABOVE => $texts->get('decimalAtMost', ['max' => self::formatDecimal((string)$this->max, $this->scale)]),
+            self::TOO_EXACT => $this->scale === 0
+                ? $texts->get('decimalWhole')
+                : $texts->get('decimalPlaces', ['n' => $this->scale]),
+            self::BELOW => $texts->get('decimalAtLeast', ['min' => self::formatDecimal(
+                (string) $this->min,
+                $this->scale,
+            )]),
+            self::ABOVE => $texts->get('decimalAtMost', ['max' => self::formatDecimal(
+                (string) $this->max,
+                $this->scale,
+            )]),
             default => $texts->get('decimalInvalid'),
         };
     }
@@ -125,18 +151,28 @@ final class DecimalInput
     {
         $s = trim($s);
         $neg = str_starts_with($s, '-');
-        if ($neg || str_starts_with($s, '+')) { $s = substr($s, 1); }
+        if ($neg || str_starts_with($s, '+')) {
+            $s = substr($s, 1);
+        }
         [$whole, $frac] = explode('.', $s, 2) + [1 => ''];
-        if ($whole === '' && $frac === '') { return [null, self::INVALID]; }
+        if ($whole === '' && $frac === '') {
+            return [null, self::INVALID];
+        }
         if (str_contains($whole, ',')) {
             foreach (explode(',', $whole) as $i => $g) {
-                if ($g === '' || strlen($g) > 3 || ($i > 0 && strlen($g) !== 3)) { return [null, self::INVALID]; }
+                if ($g === '' || strlen($g) > 3 || $i > 0 && strlen($g) !== 3) {
+                    return [null, self::INVALID];
+                }
             }
             $whole = str_replace(',', '', $whole);
         }
-        if (preg_match('/^[0-9]*$/', $whole . $frac) !== 1) { return [null, self::INVALID]; }
+        if (preg_match('/^[0-9]*$/', $whole . $frac) !== 1) {
+            return [null, self::INVALID];
+        }
         if (strlen($frac) > $scale) {
-            if (rtrim(substr($frac, $scale), '0') !== '') { return [null, self::TOO_EXACT]; }
+            if (rtrim(substr($frac, $scale), '0') !== '') {
+                return [null, self::TOO_EXACT];
+            }
             $frac = substr($frac, 0, $scale);
         }
         $v = ltrim($whole . $frac . str_repeat('0', $scale - strlen($frac)), '0');
@@ -147,15 +183,19 @@ final class DecimalInput
     public static function formatDecimal(string $v, int $scale): string
     {
         [$sign, $s] = str_starts_with($v, '-') ? ['-', substr($v, 1)] : ['', $v];
-        if ($scale === 0) { return $sign . $s; }
-        if (strlen($s) <= $scale) { $s = str_repeat('0', $scale - strlen($s) + 1) . $s; }
+        if ($scale === 0) {
+            return $sign . $s;
+        }
+        if (strlen($s) <= $scale) {
+            $s = str_repeat('0', $scale - strlen($s) + 1) . $s;
+        }
         return $sign . substr($s, 0, -$scale) . '.' . substr($s, -$scale);
     }
 
     /** $v, in units of 10^-$scale, as the nearest float, for assistive technology alone. */
     public static function decimalFloat(string $v, int $scale): float
     {
-        return (float)self::formatDecimal($v, $scale);
+        return (float) self::formatDecimal($v, $scale);
     }
 
     /** $a + $b, integers in decimal digits after an optional '-' (math/big's Add). */
@@ -163,7 +203,9 @@ final class DecimalInput
     {
         [$na, $ma] = [str_starts_with($a, '-'), ltrim($a, '-')];
         [$nb, $mb] = [str_starts_with($b, '-'), ltrim($b, '-')];
-        if ($na === $nb) { return self::signed($na, self::addDigits($ma, $mb)); }
+        if ($na === $nb) {
+            return self::signed($na, self::addDigits($ma, $mb));
+        }
         $c = self::cmpDigits($ma, $mb);
         return $c >= 0 ? self::signed($na, self::subDigits($ma, $mb)) : self::signed($nb, self::subDigits($mb, $ma));
     }
@@ -178,7 +220,9 @@ final class DecimalInput
     public static function cmp(string $a, string $b): int
     {
         [$na, $nb] = [str_starts_with($a, '-'), str_starts_with($b, '-')];
-        if ($na !== $nb) { return $na ? -1 : 1; }
+        if ($na !== $nb) {
+            return $na ? -1 : 1;
+        }
         $c = self::cmpDigits(ltrim($a, '-'), ltrim($b, '-'));
         return $na ? -$c : $c;
     }
@@ -186,15 +230,17 @@ final class DecimalInput
     /** Compares two runs of digits without leading zeros. */
     private static function cmpDigits(string $a, string $b): int
     {
-        return strlen($a) <=> strlen($b) ?: ($a <=> $b);
+        return strlen($a) <=> strlen($b) ?: $a <=> $b;
     }
 
     private static function addDigits(string $a, string $b): string
     {
-        $out = ''; $carry = 0;
+        $out = '';
+        $carry = 0;
         for ($i = strlen($a) - 1, $j = strlen($b) - 1; $i >= 0 || $j >= 0 || $carry > 0; $i--, $j--) {
-            $d = ($i >= 0 ? (int)$a[$i] : 0) + ($j >= 0 ? (int)$b[$j] : 0) + $carry;
-            $out = ($d % 10) . $out; $carry = intdiv($d, 10);
+            $d = ($i >= 0 ? (int) $a[$i] : 0) + ($j >= 0 ? (int) $b[$j] : 0) + $carry;
+            $out = ($d % 10) . $out;
+            $carry = intdiv($d, 10);
         }
         return $out;
     }
@@ -202,11 +248,12 @@ final class DecimalInput
     /** $a - $b, $a not less than $b. */
     private static function subDigits(string $a, string $b): string
     {
-        $out = ''; $borrow = 0;
+        $out = '';
+        $borrow = 0;
         for ($i = strlen($a) - 1, $j = strlen($b) - 1; $i >= 0; $i--, $j--) {
-            $d = (int)$a[$i] - ($j >= 0 ? (int)$b[$j] : 0) - $borrow;
+            $d = (int) $a[$i] - ($j >= 0 ? (int) $b[$j] : 0) - $borrow;
             $borrow = $d < 0 ? 1 : 0;
-            $out = ($d + 10 * $borrow) . $out;
+            $out = ($d + (10 * $borrow)) . $out;
         }
         $out = ltrim($out, '0');
         return $out === '' ? '0' : $out;

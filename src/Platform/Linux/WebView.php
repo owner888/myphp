@@ -1,12 +1,13 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Linux;
 
 use Closure;
 use FFI\CData;
-use MyPHP\Platform\Unsupported;
 use MyPHP\Native\Mem;
+use MyPHP\Platform\Unsupported;
 
 /**
  * A WebKitWebView with the MyPHP bridge installed (the reference implementation's linux
@@ -120,7 +121,9 @@ final class WebView implements \MyPHP\Platform\Page
     /** What showContextMenu() decided of the menu WebKit is about to show: true shows none. */
     private bool $noMenu = false;
 
-    private function __construct(private Closure $onMessage) {}
+    private function __construct(
+        private Closure $onMessage,
+    ) {}
 
     /**
      * A web view whose pages get $scripts at document start, the bridge
@@ -130,14 +133,28 @@ final class WebView implements \MyPHP\Platform\Page
      * action's URL, as WebKit loads it in macOS's view.
      * @param list<string|array{0: string, 1: bool}> $scripts
      */
-    public static function create(array $scripts, Closure $onMessage, bool $devTools, string $userAgent, float $zoom, string $suffix, bool $swipe, bool $pinch, bool $autoplay, bool $throttle, ?CData $opened = null, ?DataStore $store = null): self
-    {
+    public static function create(
+        array $scripts,
+        Closure $onMessage,
+        bool $devTools,
+        string $userAgent,
+        float $zoom,
+        string $suffix,
+        bool $swipe,
+        bool $pinch,
+        bool $autoplay,
+        bool $throttle,
+        ?CData $opened = null,
+        ?DataStore $store = null,
+    ): self {
         $f = WebKit::ffi();
         self::hooks();
         $ctx = WebsiteData::context($store);
         $k = Mem::addr($ctx);
         foreach (\MyPHP\Protocol::schemes() as $scheme) { // on the view's context, before the view loads anything
-            if (isset(self::$schemes[$k][$scheme])) { continue; }
+            if (isset(self::$schemes[$k][$scheme])) {
+                continue;
+            }
             self::$schemes[$k][$scheme] = true;
             $f->webkit_web_context_register_uri_scheme($ctx, $scheme, self::$hooks['scheme']->fn, null, null);
             $sec = $f->webkit_web_context_get_security_manager($ctx);
@@ -151,8 +168,18 @@ final class WebView implements \MyPHP\Platform\Page
         $self->devTools = $devTools;
         $self->store = $store;
         $self->ucm = $f->webkit_user_content_manager_new();
-        $self->web = $f->g_object_ref($store === null ? $f->webkit_web_view_new_with_user_content_manager($self->ucm) // held past its destroy, until close() lets it go
-            : $f->g_object_new($f->webkit_web_view_get_type(), 'web-context', $ctx, 'user-content-manager', $self->ucm, null)); // a session's
+        $self->web = $f->g_object_ref(
+            $store === null
+                ? $f->webkit_web_view_new_with_user_content_manager($self->ucm) // held past its destroy, until close() lets it go
+                : $f->g_object_new(
+                    $f->webkit_web_view_get_type(),
+                    'web-context',
+                    $ctx,
+                    'user-content-manager',
+                    $self->ucm,
+                    null,
+                ),
+        ); // a session's
         $data = $f->cast('void*', $self->id);
         $f->webkit_user_content_manager_register_script_message_handler($self->ucm, 'myphp');
         self::on($self->ucm, 'script-message-received::myphp', 'message', $data);
@@ -179,10 +206,23 @@ final class WebView implements \MyPHP\Platform\Page
         if (!$pinch && ($g = $f->g_object_get_data($self->web, self::ZOOM_GESTURE)) !== null) {
             $f->gtk_event_controller_set_propagation_phase($g, 0); // GTK_PHASE_NONE: pinches no longer magnify
         }
-        foreach (['load-changed' => 'load', 'load-failed' => 'failed', 'notify::title' => 'title', 'decide-policy' => 'decide', 'create' => 'create',
-            'close' => 'close', 'web-process-terminated' => 'gone', 'notify::is-playing-audio' => 'change', 'permission-request' => 'permission',
-            'authenticate' => 'auth', 'load-failed-with-tls-errors' => 'tls', 'script-dialog' => 'dialog', 'run-file-chooser' => 'files',
-            'context-menu' => 'menu', 'scroll-event' => 'scroll'] as $signal => $hook) {
+        foreach ([
+            'load-changed' => 'load',
+            'load-failed' => 'failed',
+            'notify::title' => 'title',
+            'decide-policy' => 'decide',
+            'create' => 'create',
+            'close' => 'close',
+            'web-process-terminated' => 'gone',
+            'notify::is-playing-audio' => 'change',
+            'permission-request' => 'permission',
+            'authenticate' => 'auth',
+            'load-failed-with-tls-errors' => 'tls',
+            'script-dialog' => 'dialog',
+            'run-file-chooser' => 'files',
+            'context-menu' => 'menu',
+            'scroll-event' => 'scroll',
+        ] as $signal => $hook) {
             self::on($self->web, $signal, $hook, $data);
         }
         foreach (self::CAPTURE_PROPERTIES as $p) {
@@ -191,7 +231,7 @@ final class WebView implements \MyPHP\Platform\Page
         self::$views[$self->id] = $self;
         self::$byWeb[Mem::addr($self->web)] = $self->id;
         if ($opened !== null) {
-            $self->loadURL((string)$f->webkit_uri_request_get_uri($f->webkit_navigation_action_get_request($opened)));
+            $self->loadURL((string) $f->webkit_uri_request_get_uri($f->webkit_navigation_action_get_request($opened)));
         }
         return $self;
     }
@@ -221,13 +261,17 @@ final class WebView implements \MyPHP\Platform\Page
         };
         self::$hooks['message'] = $h('HNotify', function ($ucm, $result, $data): void {
             $v = self::view($data);
-            if ($v === null) { return; }
+            if ($v === null) {
+                return;
+            }
             $f = WebKit::ffi();
             ($v->onMessage)(WebKit::take($f->jsc_value_to_string($f->webkit_javascript_result_get_js_value($result))));
         });
         self::$hooks['load'] = $h('HLoad', function ($web, int $event, $data): void {
             $v = self::view($data);
-            if ($v === null) { return; }
+            if ($v === null) {
+                return;
+            }
             switch ($event) {
                 case self::LOAD_STARTED:
                     $v->failed = false;
@@ -237,7 +281,9 @@ final class WebView implements \MyPHP\Platform\Page
                     $v->onCommit?->__invoke($v->url());
                     break;
                 case self::LOAD_FINISHED:
-                    if (!$v->failed) { $v->onFinish?->__invoke(); } // a failed load finished too, which macOS's never tells
+                    if (!$v->failed) {
+                        $v->onFinish?->__invoke();
+                    } // a failed load finished too, which macOS's never tells
                     break;
             }
         });
@@ -245,86 +291,155 @@ final class WebView implements \MyPHP\Platform\Page
         // The others are handled here: WebKit's error page would load after, telling a navigation and a load of its own, as macOS's never does.
         self::$hooks['failed'] = $h('HFailed', function ($web, int $event, $uri, $error, $data): int {
             $v = self::view($data);
-            if ($v === null || $error === null) { return 0; }
+            if ($v === null || $error === null) {
+                return 0;
+            }
             $v->failed = true;
             $e = WebKit::ffi()->cast('GError*', $error);
-            if ($e->code === 302 || $e->code === 102) { return 0; }
-            $url = (string)$uri;
+            if ($e->code === 302 || $e->code === 102) {
+                return 0;
+            }
+            $url = (string) $uri;
             $v->onFail?->__invoke($url !== '' ? $url : $v->provisionalURL, $e->code, \FFI::string($e->message));
             return 1;
         });
         self::$hooks['title'] = $h('HNotify', function ($web, $pspec, $data): void {
             $v = self::view($data);
-            $v?->onTitle?->__invoke((string)WebKit::ffi()->webkit_web_view_get_title($v->web));
+            $v?->onTitle?->__invoke((string) WebKit::ffi()->webkit_web_view_get_title($v->web));
         });
         self::$hooks['change'] = $h('HNotify', function ($web, $pspec, $data): void {
             $v = self::view($data);
-            if ($v === null) { return; }
-            $p = (string)WebKit::ffi()->g_param_spec_get_name($pspec);
+            if ($v === null) {
+                return;
+            }
+            $p = (string) WebKit::ffi()->g_param_spec_get_name($pspec);
             $kind = array_search($p, self::CAPTURE_PROPERTIES, true);
             $v->onChange?->__invoke($kind === false ? '_isPlayingAudio' : self::CAPTURE_KEYS[$kind]);
         });
         self::$hooks['decide'] = $h('HDecide', function ($web, $decision, int $type, $data): int {
             $v = self::view($data);
-            return match (true) { $v === null => 0, $type === self::POLICY_NAVIGATION => $v->decide($decision), $type === self::POLICY_RESPONSE => $v->decideResponse($decision), default => 0 };
+            return match (true) {
+                $v === null => 0,
+                $type === self::POLICY_NAVIGATION => $v->decide($decision),
+                $type === self::POLICY_RESPONSE => $v->decideResponse($decision),
+                default => 0,
+            };
         });
         // WebKitGTK makes a related view share the opener's content manager, which would send the new window's messages to the opener:
         // the window opened gets the navigation action as its configuration, whose URL its own view loads, its page without an opener
         //. WebKit is told no view.
         self::$hooks['create'] = $h('HCreate', function ($web, $action, $data) {
             $v = self::view($data);
-            if ($v?->onOpen === null) { return null; }
+            if ($v?->onOpen === null) {
+                return null;
+            }
             $f = WebKit::ffi();
-            $url = (string)$f->webkit_uri_request_get_uri($f->webkit_navigation_action_get_request($action));
-            ($v->onOpen)($url, '', 0, 0, [$action, $v->store], (bool)$f->webkit_navigation_action_is_user_gesture($action)); // in the opener's session
+            $url = (string) $f->webkit_uri_request_get_uri($f->webkit_navigation_action_get_request($action));
+            ($v->onOpen)(
+                $url,
+                '',
+                0,
+                0,
+                [$action, $v->store],
+                (bool) $f->webkit_navigation_action_is_user_gesture($action),
+            ); // in the opener's session
             return null;
         });
         self::$hooks['close'] = $h('HPlain', function ($web, $data): void {
             self::view($data)?->onClosedByPage?->__invoke();
         });
         self::$hooks['gone'] = $h('HGone', function ($web, int $reason, $data): void {
-            self::view($data)?->onGone?->__invoke([0 => 'crashed', 1 => 'exceeded memory limit', 2 => 'terminated by API'][$reason] ?? 'crashed');
+            self::view($data)?->onGone?->__invoke(
+                    [0 => 'crashed', 1 => 'exceeded memory limit', 2 => 'terminated by API'][$reason] ?? 'crashed',
+                );
         });
         self::$hooks['async'] = $h('HNotify', function ($source, $res, $data): void {
             $key = Mem::addr($data);
             $done = self::$pending[$key] ?? null;
             unset(self::$pending[$key]);
-            if ($done === null) { return; }
+            if ($done === null) {
+                return;
+            }
             $f = WebKit::ffi();
             $err = $f->new('void*[1]');
             $value = $f->webkit_web_view_call_async_javascript_function_finish($source, $res, $err);
             $done($err[0] === null ? $value : null, $err[0] === null ? null : WebKit::errorMessage($err[0]));
         });
-        self::$hooks['permission'] = $h('HBool', fn($web, $req, $data): int => self::view($data)?->permission($req) ?? 0);
+        self::$hooks['permission'] = $h(
+            'HBool',
+            fn($web, $req, $data): int => self::view($data)?->permission($req) ?? 0,
+        );
         // Returning false leaves the request to WebKit, which signs in with nothing: the server's refusal.
         self::$hooks['auth'] = $h('HBool', fn($web, $req, $data): int => self::view($data)?->authenticate($req) ?? 0);
-        self::$hooks['tls'] = $h('HTls', fn($web, $uri, $cert, int $flags, $data): int => self::view($data)?->tlsError((string)$uri, $cert, $flags) ?? 0);
-        self::$hooks['dialog'] = $h('HBool', fn($web, $dialog, $data): int => self::view($data)?->scriptDialog($dialog) ?? 0);
+        self::$hooks['tls'] = $h(
+            'HTls',
+            fn($web, $uri, $cert, int $flags, $data): int => (
+                self::view($data)?->tlsError((string) $uri, $cert, $flags) ?? 0
+            ),
+        );
+        self::$hooks['dialog'] = $h(
+            'HBool',
+            fn($web, $dialog, $data): int => self::view($data)?->scriptDialog($dialog) ?? 0,
+        );
         self::$hooks['files'] = $h('HBool', fn($web, $req, $data): int => self::view($data)?->chooseFiles($req) ?? 0);
         self::$hooks['menu'] = $h('HMenu', function ($web, $menu, $event, $hit, $data): int {
             $v = self::view($data);
-            if ($v?->onContextMenu === null) { return 0; }
+            if ($v?->onContextMenu === null) {
+                return 0;
+            }
             $v->noMenu = false;
             ($v->onContextMenu)($menu, $event);
             return $v->noMenu ? 1 : 0;
         });
-        self::$hooks['scroll'] = $h('HBool', fn($web, $event, $data): int => (self::view($data)?->scrollTo)?->__invoke($event) ? 1 : 0);
+        self::$hooks['scroll'] = $h('HBool', fn($web, $event, $data): int => self::view($data)?->scrollTo?->__invoke(
+                $event,
+            )
+                ? 1
+                : 0);
         // Downloads: the web context tells each, which asks where it goes and tells how it ended, "failed" before "finished".
         self::$hooks['download'] = $h('HNotify', function ($ctx, $d, $data): void {
             $f = WebKit::ffi();
             $id = self::$byWeb[Mem::addr($f->webkit_download_get_web_view($d))] ?? 0;
-            if (!isset(self::$views[$id])) { return; }
-            self::$downloads[Mem::addr($d)] = [$id, (string)$f->webkit_uri_request_get_uri($f->webkit_download_get_request($d)), '', null];
-            $f->g_signal_connect_data($d, 'decide-destination', $f->cast('void*', self::$hooks['destination']->fn), null, null, 0);
-            $f->g_signal_connect_data($d, 'failed', $f->cast('void*', self::$hooks['downloadFailed']->fn), null, null, 0);
-            $f->g_signal_connect_data($d, 'finished', $f->cast('void*', self::$hooks['downloadFinished']->fn), null, null, 0);
+            if (!isset(self::$views[$id])) {
+                return;
+            }
+            self::$downloads[Mem::addr($d)] = [
+                $id,
+                (string) $f->webkit_uri_request_get_uri($f->webkit_download_get_request($d)),
+                '',
+                null,
+            ];
+            $f->g_signal_connect_data(
+                $d,
+                'decide-destination',
+                $f->cast('void*', self::$hooks['destination']->fn),
+                null,
+                null,
+                0,
+            );
+            $f->g_signal_connect_data(
+                $d,
+                'failed',
+                $f->cast('void*', self::$hooks['downloadFailed']->fn),
+                null,
+                null,
+                0,
+            );
+            $f->g_signal_connect_data(
+                $d,
+                'finished',
+                $f->cast('void*', self::$hooks['downloadFinished']->fn),
+                null,
+                null,
+                0,
+            );
         });
         self::$hooks['destination'] = $h('HDestination', function ($d, $suggested, $data): int {
             $k = Mem::addr($d);
             [$id, $url] = self::$downloads[$k] ?? [0, ''];
             $v = self::$views[$id] ?? null;
             $f = WebKit::ffi();
-            $path = $v?->onDownload === null ? null : ($v->onDownload)($url, (string)$suggested);
+            $path = $v?->onDownload === null ? null : ($v->onDownload)($url, (string) $suggested);
             if ($path === null) {
                 unset(self::$downloads[$k]);
                 $f->webkit_download_cancel($d);
@@ -339,20 +454,26 @@ final class WebView implements \MyPHP\Platform\Page
         });
         self::$hooks['downloadFailed'] = $h('HNotify', function ($d, $error, $data): void {
             $k = Mem::addr($d);
-            if (isset(self::$downloads[$k])) { self::$downloads[$k][3] = \FFI::string(WebKit::ffi()->cast('GError*', $error)->message); }
+            if (isset(self::$downloads[$k])) {
+                self::$downloads[$k][3] = \FFI::string(WebKit::ffi()->cast('GError*', $error)->message);
+            }
         });
         self::$hooks['downloadFinished'] = $h('HPlain', function ($d, $data): void {
             $k = Mem::addr($d);
             [$id, $url, $path, $error] = self::$downloads[$k] ?? [0, '', '', null];
             unset(self::$downloads[$k]);
             $v = self::$views[$id] ?? null;
-            if ($path !== '' && $v?->onDownloadDone !== null) { ($v->onDownloadDone)($url, $path, $error); }
+            if ($path !== '' && $v?->onDownloadDone !== null) {
+                ($v->onDownloadDone)($url, $path, $error);
+            }
         });
         self::$hooks['snapshot'] = $h('HNotify', function ($source, $res, $data): void {
             $key = Mem::addr($data);
             $done = self::$pending[$key] ?? null;
             unset(self::$pending[$key]);
-            if ($done === null) { return; }
+            if ($done === null) {
+                return;
+            }
             $f = WebKit::ffi();
             $err = $f->new('void*[1]');
             $surface = $f->webkit_web_view_get_snapshot_finish($source, $res, $err);
@@ -362,7 +483,10 @@ final class WebView implements \MyPHP\Platform\Page
             (self::$printJobs[Mem::addr($op)] ?? null)?->__invoke(null);
         });
         self::$hooks['printFailed'] = $h('HNotify', function ($op, $error, $data): void {
-            (self::$printJobs[Mem::addr($op)] ?? null)?->__invoke(\FFI::string(WebKit::ffi()->cast('GError*', $error)->message));
+            (self::$printJobs[Mem::addr($op)] ?? null)?->__invoke(\FFI::string(WebKit::ffi()->cast(
+                'GError*',
+                $error,
+            )->message));
         });
         self::contextMade(WebKit::ffi()->webkit_web_context_get_default());
         // Requests of the schemes PHP serves; one of a view gone gets a 503, as macOS's.
@@ -391,11 +515,11 @@ final class WebView implements \MyPHP\Platform\Page
     {
         $f = WebKit::ffi();
         $resp = $f->webkit_response_policy_decision_get_response($decision);
-        $url = (string)$f->webkit_uri_response_get_uri($resp);
+        $url = (string) $f->webkit_uri_response_get_uri($resp);
         $custom = array_key_exists($url, \MyPHP\Native\Scheme::$dispositions); // served by PHP
         $disposition = $custom ? \MyPHP\Native\Scheme::$dispositions[$url] : '';
         if (!$custom && ($h = $f->webkit_uri_response_get_http_headers($resp)) !== null) {
-            $disposition = (string)$f->soup_message_headers_get_one($h, 'Content-Disposition');
+            $disposition = (string) $f->soup_message_headers_get_one($h, 'Content-Disposition');
         }
         $attachment = str_starts_with(strtolower(trim($disposition)), 'attachment');
         if (!$attachment && $f->webkit_response_policy_decision_is_mime_type_supported($decision)) {
@@ -416,8 +540,12 @@ final class WebView implements \MyPHP\Platform\Page
         $f = WebKit::ffi();
         $kinds = [];
         if ($f->g_type_check_instance_is_a($req, $f->webkit_user_media_permission_request_get_type())) {
-            if ($f->webkit_user_media_permission_is_for_video_device($req)) { $kinds[] = 'camera'; }
-            if ($f->webkit_user_media_permission_is_for_audio_device($req)) { $kinds[] = 'microphone'; }
+            if ($f->webkit_user_media_permission_is_for_video_device($req)) {
+                $kinds[] = 'camera';
+            }
+            if ($f->webkit_user_media_permission_is_for_audio_device($req)) {
+                $kinds[] = 'microphone';
+            }
         } elseif ($f->g_type_check_instance_is_a($req, $f->webkit_geolocation_permission_request_get_type())) {
             $kinds = ['geolocation'];
         } elseif ($f->g_type_check_instance_is_a($req, $f->webkit_notification_permission_request_get_type())) {
@@ -428,7 +556,9 @@ final class WebView implements \MyPHP\Platform\Page
         }
         $u = parse_url($this->url());
         $origin = ($u['scheme'] ?? '') . '://' . ($u['host'] ?? '') . (isset($u['port']) ? ":{$u['port']}" : '');
-        ($this->onPermission)($kinds, $origin) ? $f->webkit_permission_request_allow($req) : $f->webkit_permission_request_deny($req);
+        ($this->onPermission)($kinds, $origin)
+            ? $f->webkit_permission_request_allow($req)
+            : $f->webkit_permission_request_deny($req);
         return 1;
     }
 
@@ -443,8 +573,13 @@ final class WebView implements \MyPHP\Platform\Page
         if ($scheme === null || $this->onAuth === null) {
             return 0;
         }
-        $r = ($this->onAuth)((string)$f->webkit_authentication_request_get_host($req), $f->webkit_authentication_request_get_port($req),
-            (string)$f->webkit_authentication_request_get_realm($req), $scheme, (bool)$f->webkit_authentication_request_is_for_proxy($req));
+        $r = ($this->onAuth)(
+            (string) $f->webkit_authentication_request_get_host($req),
+            $f->webkit_authentication_request_get_port($req),
+            (string) $f->webkit_authentication_request_get_realm($req),
+            $scheme,
+            (bool) $f->webkit_authentication_request_is_for_proxy($req),
+        );
         if ($r === null) {
             return 0;
         }
@@ -459,8 +594,15 @@ final class WebView implements \MyPHP\Platform\Page
     }
 
     /** GTlsCertificateFlags' errors, worded, by bit. */
-    private const TLS_ERRORS = ["the certificate's issuer is not known", 'the certificate does not match the host', 'the certificate is not valid yet',
-        'the certificate expired', 'the certificate was revoked', "the certificate's algorithm is insecure", 'the certificate is invalid'];
+    private const TLS_ERRORS = [
+        "the certificate's issuer is not known",
+        'the certificate does not match the host',
+        'the certificate is not valid yet',
+        'the certificate expired',
+        'the certificate was revoked',
+        "the certificate's algorithm is insecure",
+        'the certificate is invalid',
+    ];
 
     /**
      * A server certificate that does not verify: one
@@ -469,14 +611,17 @@ final class WebView implements \MyPHP\Platform\Page
      */
     private function tlsError(string $url, ?CData $cert, int $flags): int
     {
-        $host = (string)parse_url($url, PHP_URL_HOST);
+        $host = (string) parse_url($url, PHP_URL_HOST);
         if ($cert === null || $this->onCertificate === null || $host === '') {
             return 0;
         }
         $f = WebKit::ffi();
         $error = 'the certificate does not verify';
         foreach (self::TLS_ERRORS as $bit => $text) {
-            if ($flags & (1 << $bit)) { $error = $text; break; }
+            if ($flags & (1 << $bit)) {
+                $error = $text;
+                break;
+            }
         }
         $der = '';
         $slot = $f->new('GByteArray*[1]');
@@ -488,7 +633,11 @@ final class WebView implements \MyPHP\Platform\Page
         if (!($this->onCertificate)($url, trim($host, '[]'), $error, $der)) {
             return 0;
         }
-        $f->webkit_web_context_allow_tls_certificate_for_host($f->webkit_web_view_get_context($this->web), $cert, trim($host, '[]'));
+        $f->webkit_web_context_allow_tls_certificate_for_host(
+            $f->webkit_web_view_get_context($this->web),
+            $cert,
+            trim($host, '[]'),
+        );
         $this->failed = true; // WebKit finishes the failed load after the signal, which is no page's load
         $this->tlsRetry = $url;
         Gtk::idle(function (): void {
@@ -512,13 +661,22 @@ final class WebView implements \MyPHP\Platform\Page
         if ($this->onPanel === null || $type > self::DIALOG_PROMPT) {
             return 0;
         }
-        $message = (string)$f->webkit_script_dialog_get_message($dialog);
+        $message = (string) $f->webkit_script_dialog_get_message($dialog);
         match ($type) {
             self::DIALOG_ALERT => ($this->onPanel)('alert', $message),
-            self::DIALOG_CONFIRM => $f->webkit_script_dialog_confirm_set_confirmed($dialog, ($this->onPanel)('confirm', $message) ? 1 : 0),
+            self::DIALOG_CONFIRM => $f->webkit_script_dialog_confirm_set_confirmed(
+                $dialog,
+                ($this->onPanel)('confirm', $message) ? 1 : 0,
+            ),
             self::DIALOG_PROMPT => (function () use ($f, $dialog, $message): void {
-                $text = ($this->onPanel)('prompt', $message, (string)$f->webkit_script_dialog_prompt_get_default_text($dialog));
-                if ($text !== null) { $f->webkit_script_dialog_prompt_set_text($dialog, $text); } // none set: prompt() returns null
+                $text = ($this->onPanel)(
+                    'prompt',
+                    $message,
+                    (string) $f->webkit_script_dialog_prompt_get_default_text($dialog),
+                );
+                if ($text !== null) {
+                    $f->webkit_script_dialog_prompt_set_text($dialog, $text);
+                } // none set: prompt() returns null
             })(),
         };
         return 1;
@@ -531,7 +689,7 @@ final class WebView implements \MyPHP\Platform\Page
             return 0;
         }
         $f = WebKit::ffi();
-        $paths = ($this->onPanel)('files', (bool)$f->webkit_file_chooser_request_get_select_multiple($req), false);
+        $paths = ($this->onPanel)('files', (bool) $f->webkit_file_chooser_request_get_select_multiple($req), false);
         if ($paths === null || $paths === []) {
             $f->webkit_file_chooser_request_cancel($req);
             return 1;
@@ -545,7 +703,9 @@ final class WebView implements \MyPHP\Platform\Page
         }
         $list[count($paths)] = null;
         $f->webkit_file_chooser_request_select_files($req, $list);
-        foreach ($keep as $k) { \FFI::free($k); }
+        foreach ($keep as $k) {
+            \FFI::free($k);
+        }
         return 1;
     }
 
@@ -553,7 +713,14 @@ final class WebView implements \MyPHP\Platform\Page
     public static function contextMade(CData $ctx): void
     {
         self::hooks();
-        WebKit::ffi()->g_signal_connect_data($ctx, 'download-started', WebKit::ffi()->cast('void*', self::$hooks['download']->fn), null, null, 0);
+        WebKit::ffi()->g_signal_connect_data(
+            $ctx,
+            'download-started',
+            WebKit::ffi()->cast('void*', self::$hooks['download']->fn),
+            null,
+            null,
+            0,
+        );
     }
 
     /** Decides a navigation of the page: the main frame's go to onNavigate, the app's own and back/forward and reloads told so. */
@@ -565,8 +732,11 @@ final class WebView implements \MyPHP\Platform\Page
         }
         $action = $f->webkit_navigation_policy_decision_get_navigation_action($decision);
         $type = $f->webkit_navigation_action_get_navigation_type($action);
-        $url = (string)$f->webkit_uri_request_get_uri($f->webkit_navigation_action_get_request($action));
-        $user = $f->webkit_navigation_action_is_user_gesture($action) || $type === self::NAV_LINK || $type === self::NAV_FORM;
+        $url = (string) $f->webkit_uri_request_get_uri($f->webkit_navigation_action_get_request($action));
+        $user =
+            $f->webkit_navigation_action_is_user_gesture($action)
+            || $type === self::NAV_LINK
+            || $type === self::NAV_FORM;
         $unasked = $type === self::NAV_BACK_FORWARD || $type === self::NAV_RELOAD || $this->programmatic;
         $this->programmatic = false;
         $allow = $this->onNavigate === null || ($this->onNavigate)($url, $user, $type === self::NAV_RELOAD, $unasked);
@@ -590,7 +760,9 @@ final class WebView implements \MyPHP\Platform\Page
     /** Shows WebKit's inspector, in a window of its own, for a page made with developer tools. */
     public function openDevTools(): void
     {
-        if ($this->devTools) { WebKit::ffi()->webkit_web_inspector_show(WebKit::ffi()->webkit_web_view_get_inspector($this->web)); }
+        if ($this->devTools) {
+            WebKit::ffi()->webkit_web_inspector_show(WebKit::ffi()->webkit_web_view_get_inspector($this->web));
+        }
     }
 
     public function closeDevTools(): void
@@ -601,7 +773,10 @@ final class WebView implements \MyPHP\Platform\Page
     /** Whether the inspector has its web view, which it has while it shows. */
     public function isDevToolsOpened(): bool
     {
-        return WebKit::ffi()->webkit_web_inspector_get_web_view(WebKit::ffi()->webkit_web_view_get_inspector($this->web)) !== null;
+        return (
+            WebKit::ffi()->webkit_web_inspector_get_web_view(WebKit::ffi()->webkit_web_view_get_inspector($this->web))
+            !== null
+        );
     }
 
     /** Replaces the scripts pages get at document start, all of them, as the content manager removes them so. */
@@ -614,7 +789,13 @@ final class WebView implements \MyPHP\Platform\Page
         $f->webkit_user_content_manager_remove_all_scripts($this->ucm);
         foreach ($scripts as $s) {
             [$src, $all] = is_array($s) ? $s : [$s, false];
-            $script = $f->webkit_user_script_new($src, $all ? self::ALL_FRAMES : self::TOP_FRAME, self::DOCUMENT_START, null, null);
+            $script = $f->webkit_user_script_new(
+                $src,
+                $all ? self::ALL_FRAMES : self::TOP_FRAME,
+                self::DOCUMENT_START,
+                null,
+                null,
+            );
             $f->webkit_user_content_manager_add_script($this->ucm, $script);
             $f->webkit_user_script_unref($script);
         }
@@ -628,12 +809,14 @@ final class WebView implements \MyPHP\Platform\Page
         }
         $f = WebKit::ffi();
         $f->webkit_user_content_manager_remove_all_filters($this->ucm);
-        foreach ($lists as $l) { $f->webkit_user_content_manager_add_filter($this->ucm, $l); }
+        foreach ($lists as $l) {
+            $f->webkit_user_content_manager_add_filter($this->ucm, $l);
+        }
     }
 
     public function isAudible(): bool
     {
-        return (bool)WebKit::ffi()->webkit_web_view_is_playing_audio($this->web);
+        return (bool) WebKit::ffi()->webkit_web_view_is_playing_audio($this->web);
     }
 
     public function setAudioMuted(bool $muted): void
@@ -643,7 +826,7 @@ final class WebView implements \MyPHP\Platform\Page
 
     public function isAudioMuted(): bool
     {
-        return (bool)WebKit::ffi()->webkit_web_view_get_is_muted($this->web);
+        return (bool) WebKit::ffi()->webkit_web_view_get_is_muted($this->web);
     }
 
     /** WebKitMediaCaptureState (none, active, muted) is CaptureState's. */
@@ -654,7 +837,9 @@ final class WebView implements \MyPHP\Platform\Page
 
     public function setCaptureState(int $kind, int $state): void
     {
-        if ($this->captureState($kind) === 0) { return; } // WebKit would otherwise keep a mute set before
+        if ($this->captureState($kind) === 0) {
+            return;
+        } // WebKit would otherwise keep a mute set before
         WebKit::ffi()->{'webkit_web_view_set_' . self::CAPTURE_FUNCTIONS[$kind] . '_capture_state'}($this->web, $state);
     }
 
@@ -724,24 +909,59 @@ final class WebView implements \MyPHP\Platform\Page
 
     public function reload(bool $ignoreCache): void
     {
-        $ignoreCache ? WebKit::ffi()->webkit_web_view_reload_bypass_cache($this->web) : WebKit::ffi()->webkit_web_view_reload($this->web);
+        $ignoreCache
+            ? WebKit::ffi()->webkit_web_view_reload_bypass_cache($this->web)
+            : WebKit::ffi()->webkit_web_view_reload($this->web);
     }
 
-    public function stop(): void { WebKit::ffi()->webkit_web_view_stop_loading($this->web); }
-    public function goBack(): void { WebKit::ffi()->webkit_web_view_go_back($this->web); }
-    public function goForward(): void { WebKit::ffi()->webkit_web_view_go_forward($this->web); }
-    public function canGoBack(): bool { return (bool)WebKit::ffi()->webkit_web_view_can_go_back($this->web); }
-    public function canGoForward(): bool { return (bool)WebKit::ffi()->webkit_web_view_can_go_forward($this->web); }
-    public function isLoading(): bool { return (bool)WebKit::ffi()->webkit_web_view_is_loading($this->web); }
-    public function setZoom(float $f): void { WebKit::ffi()->webkit_web_view_set_zoom_level($this->web, $f); }
-    public function zoom(): float { return WebKit::ffi()->webkit_web_view_get_zoom_level($this->web); }
+    public function stop(): void
+    {
+        WebKit::ffi()->webkit_web_view_stop_loading($this->web);
+    }
+
+    public function goBack(): void
+    {
+        WebKit::ffi()->webkit_web_view_go_back($this->web);
+    }
+
+    public function goForward(): void
+    {
+        WebKit::ffi()->webkit_web_view_go_forward($this->web);
+    }
+
+    public function canGoBack(): bool
+    {
+        return (bool) WebKit::ffi()->webkit_web_view_can_go_back($this->web);
+    }
+
+    public function canGoForward(): bool
+    {
+        return (bool) WebKit::ffi()->webkit_web_view_can_go_forward($this->web);
+    }
+
+    public function isLoading(): bool
+    {
+        return (bool) WebKit::ffi()->webkit_web_view_is_loading($this->web);
+    }
+
+    public function setZoom(float $f): void
+    {
+        WebKit::ffi()->webkit_web_view_set_zoom_level($this->web, $f);
+    }
+
+    public function zoom(): float
+    {
+        return WebKit::ffi()->webkit_web_view_get_zoom_level($this->web);
+    }
 
     /** Overrides the user agent, the suffix after it; '' restores WebKit's, the suffix appended to it. */
     public function setUserAgent(string $ua): void
     {
         $settings = WebKit::ffi()->webkit_web_view_get_settings($this->web);
         if ($ua === '') {
-            $this->suffix !== '' ? self::setUserAgentSuffix($settings, $this->suffix) : WebKit::ffi()->webkit_settings_set_user_agent($settings, null);
+            $this->suffix !== ''
+                ? self::setUserAgentSuffix($settings, $this->suffix)
+                : WebKit::ffi()->webkit_settings_set_user_agent($settings, null);
             return;
         }
         WebKit::ffi()->webkit_settings_set_user_agent($settings, $this->suffix === '' ? $ua : "$ua {$this->suffix}");
@@ -749,7 +969,7 @@ final class WebView implements \MyPHP\Platform\Page
 
     public function userAgent(): string
     {
-        return (string)WebKit::ffi()->webkit_settings_get_user_agent(WebKit::ffi()->webkit_web_view_get_settings($this->web));
+        return (string) WebKit::ffi()->webkit_settings_get_user_agent(WebKit::ffi()->webkit_web_view_get_settings($this->web));
     }
 
     /** Appends $suffix to WebKit's own user agent, after a space, as macOS's does: WebKitGTK's application details would join it with "/". */
@@ -801,11 +1021,23 @@ final class WebView implements \MyPHP\Platform\Page
                 return;
             }
             $f = WebKit::ffi();
-            $s = $f->jsc_value_is_undefined($value) || $f->jsc_value_is_null($value) ? '' : WebKit::take($f->jsc_value_to_string($value));
+            $s = $f->jsc_value_is_undefined($value) || $f->jsc_value_is_null($value)
+                ? ''
+                : WebKit::take($f->jsc_value_to_string($value));
             $f->g_object_unref($value);
             $done($s, null);
         };
-        $f->webkit_web_view_call_async_javascript_function($this->web, $body, strlen($body), null, null, null, null, self::$hooks['async']->fn, $f->cast('void*', $key));
+        $f->webkit_web_view_call_async_javascript_function(
+            $this->web,
+            $body,
+            strlen($body),
+            null,
+            null,
+            null,
+            null,
+            self::$hooks['async']->fn,
+            $f->cast('void*', $key),
+        );
     }
 
     /** A PNG of the visible part of the page (webkit_web_view_get_snapshot, the reference implementation's CapturePage); $done gets it or the error. @param Closure(?string, ?string): void $done */
@@ -822,7 +1054,7 @@ final class WebView implements \MyPHP\Platform\Page
             $path = tempnam(sys_get_temp_dir(), 'myphp-capture');
             $ok = $f->cairo_surface_write_to_png($surface, $path) === 0; // CAIRO_STATUS_SUCCESS
             $f->cairo_surface_destroy($surface);
-            $png = $ok ? (string)file_get_contents($path) : '';
+            $png = $ok ? (string) file_get_contents($path) : '';
             unlink($path);
             $png === '' ? $done(null, 'myphp: the snapshot is no image') : $done($png, null);
         };
@@ -838,7 +1070,7 @@ final class WebView implements \MyPHP\Platform\Page
     /** The URL of the page shown, '' before any. */
     public function url(): string
     {
-        return (string)WebKit::ffi()->webkit_web_view_get_uri($this->web);
+        return (string) WebKit::ffi()->webkit_web_view_get_uri($this->web);
     }
 
     public function loadURL(string $url): void
@@ -863,8 +1095,15 @@ final class WebView implements \MyPHP\Platform\Page
      * the error.
      * @param Closure(?string, ?string): void $done
      */
-    public function printToPDF($window, float $width, float $height, bool $landscape, array $margins, bool $background, Closure $done): void
-    {
+    public function printToPDF(
+        $window,
+        float $width,
+        float $height,
+        bool $landscape,
+        array $margins,
+        bool $background,
+        Closure $done,
+    ): void {
         if ($this->url() === '') { // WebKitGTK crashes printing a view that never loaded anything
             $done(null, 'myphp: printing to PDF: the page has loaded nothing');
             return;
@@ -883,7 +1122,9 @@ final class WebView implements \MyPHP\Platform\Page
         $paper = $f->gtk_paper_size_new_custom('myphp', 'MyPHP', $width, $height, $inch);
         $f->gtk_page_setup_set_paper_size($setup, $paper);
         $f->gtk_paper_size_free($paper);
-        if ($landscape) { $f->gtk_page_setup_set_orientation($setup, 1); } // GTK_PAGE_ORIENTATION_LANDSCAPE
+        if ($landscape) {
+            $f->gtk_page_setup_set_orientation($setup, 1);
+        } // GTK_PAGE_ORIENTATION_LANDSCAPE
         [$top, $right, $bottom, $left] = $margins;
         $f->gtk_page_setup_set_top_margin($setup, $top, $inch);
         $f->gtk_page_setup_set_right_margin($setup, $right, $inch);
@@ -908,11 +1149,18 @@ final class WebView implements \MyPHP\Platform\Page
             $f = WebKit::ffi();
             $f->webkit_settings_set_print_backgrounds($web, $printed);
             $f->g_object_unref($op);
-            $pdf = is_file($path) ? (string)file_get_contents($path) : '';
-            if (is_file($path)) { unlink($path); }
-            if (is_file(substr($path, 0, -4))) { unlink(substr($path, 0, -4)); }
+            $pdf = is_file($path) ? (string) file_get_contents($path) : '';
+            if (is_file($path)) {
+                unlink($path);
+            }
+            if (is_file(substr($path, 0, -4))) {
+                unlink(substr($path, 0, -4));
+            }
             if ($failed !== null || $pdf === '') {
-                $done(null, $failed !== null ? "myphp: printing to PDF: $failed" : 'myphp: printing to PDF produced no file');
+                $done(
+                    null,
+                    $failed !== null ? "myphp: printing to PDF: $failed" : 'myphp: printing to PDF produced no file',
+                );
                 return;
             }
             $done($pdf, null);

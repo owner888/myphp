@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -30,7 +31,6 @@ trait ContextMobile
     /** The tab of the bar tapped while it was the chosen one, in the last tabBar(). */
     public ?int $tabRetapped = null;
 
-
     /** How many sheets the frame built so far, open or closed, which keys each (sheet()). */
     private int $sheets = 0;
 
@@ -56,132 +56,277 @@ trait ContextMobile
      * (iOS 26's tabViewBottomAccessory, Telegram's update capsule); over the page's bottom where the bar is hidden.
      * @param list<array{0: SVG|Closure(int): Image|null, 1: string}> $items @param Closure(int, string): void $content
      */
-    public function tabView(array $items, int &$index, Closure $content, int $minimize = 0, ?object $backdrop = null, ?Closure $accessory = null, ?string $forcePlacement = null, ?Closure $onShowSidebar = null, bool $androidBarGlass = false): Node
-    {
+    public function tabView(
+        array $items,
+        int &$index,
+        Closure $content,
+        int $minimize = 0,
+        ?object $backdrop = null,
+        ?Closure $accessory = null,
+        ?string $forcePlacement = null,
+        ?Closure $onShowSidebar = null,
+        bool $androidBarGlass = false,
+    ): Node {
         $t = $this->theme;
         $index = max(0, min($index, count($items) - 1));
         $where = $forcePlacement ?? $this->tabsPlacement();
         if ($where === self::TABS_BOTTOM) { // the bar floats over the page, as iOS 26's: the page's scroll goes on under it
             $moreFrom = count($items) > 5 ? 4 : null; // the bar's room: four tabs and More
-            if ($backdrop !== null && property_exists($backdrop, 'moreFrom')) { $backdrop->moreFrom = $moreFrom; }
+            if ($backdrop !== null && property_exists($backdrop, 'moreFrom')) {
+                $backdrop->moreFrom = $moreFrom;
+            }
             $bottom = $this->safeArea[2];
             $inset = $this->tabBarInset();
             $n = $this->column(0, 0, 1)->fill();
-              $makeSmall = static fn() => new class($index) { public ?float $y = null; public bool $small = false, $hidden = false, $moreList = false; public int $moreAt = 0; public function __construct(public int $tab) {} };
-              $small = $this->runtime?->local($n->id, $makeSmall, null, 'tab') ?? $makeSmall();
-              $wasHidden = $small->hidden ?? false;
-              $this->safeArea[2] = $wasHidden ? $bottom : 0.0; // the tabBar takes the bottom safe area, unless the page hid it
-              $was = $this->bottomInset;
-              $this->bottomInset = $wasHidden ? 0.0 : $inset; // the page's first scroll takes it as room after its content
-              $this->insetScroll = null;
-              if ($small->moreList && $index !== $small->moreAt) { $small->moreList = false; } // the selection moved on its own (the app chose a tab): that tab, not the list
-              $page = $this->column(0, 0, 1)->alignSelf(Node::STRETCH);
-                $content($moreFrom !== null && $small->moreList ? -1 : $index, $where);
-              $this->end();
-              if ($moreFrom !== null && ($backdrop->morePick ?? null) !== null) { // a row of the list chosen: its page
-                  $index = max(0, min((int)$backdrop->morePick, count($items) - 1));
-                  $backdrop->morePick = null;
-                  $small->moreList = false;
-                  $n->changed = true;
-                  $this->runtime?->changed();
-              }
-              $hiddenNow = (bool)($backdrop->tabBarHidden ?? false);
-              if ($hiddenNow !== $wasHidden) {
-                  $small->hidden = $hiddenNow;
-                  $this->runtime?->changed();
-              }
-              if ($small->tab !== $index) { [$small->y, $small->small, $small->tab] = [null, false, $index]; } // another tab's page: its own scroll
-              if ($minimize !== 0 && $this->insetScroll !== null) { // the page's scroll: down (or up) by more than a few points shrinks the bar, the other way or its top brings it back
-                  $y = $this->insetScroll->extent()[0];
-                  if ($small->y !== null && abs($y - $small->y) > 4) { $small->small = ($y - $small->y) * $minimize > 0 && $y > 20; }
-                  if ($y <= 0) { $small->small = false; }
-                  $small->y = $y;
-              } else {
-                  $small->small = false;
-              }
-              if (!$hiddenNow) {
-                  if ($this->bottomInset > 0) { $page->padding(0, 0, $inset, 0); } // no scroll took it: the page above the bar
-                  else { // iOS 26's scroll edge: what scrolls under the bar fades into the page's color there, not sharp through its glass
-                      $tabs = \WeakReference::create($n); // not $n itself: the page it holds keeping it would be a cycle each frame
-                      $page->drawOver(static function (Painter $p, array $r) use ($tabs, $inset): void {
-                          $top = $r[1] + $r[3] - $inset - 16;
-                          $p->displayList()->gradient($r[0], $top, $r[2], $inset + 16, $tabs->get()?->color ?? $p->theme()->background, 0.0, 0.9);
-                      });
-                  }
-              }
-              $this->bottomInset = $was;
-              $this->safeArea[2] = $bottom;
-              if ($accessory !== null) {
-                  $above = $hiddenNow ? $bottom + 8.0 : $inset + 8.0;
-                  $row = $this->row(0, 0)->absolute()->bottom($above)->start(0)->end(0)->justify(Node::CENTER)->alignItems(Node::CENTER);
-                  $row->floats = true; // a tap on it is its, not the page's under it
-                    $accessory();
-                  $this->end();
-              }
-              if (!$hiddenNow) {
-                  $barItems = $items;
-                  $barIndex = $index;
-                  if ($moreFrom !== null) { // the first four, and More for the rest: highlighted while the list or one of them shows
-                      $barItems = [...array_slice($items, 0, $moreFrom), [static fn(int $rgb) => Image::symbol('ellipsis', 24, $rgb), $this->texts()->get('more')]];
-                      $barIndex = $small->moreList || $index >= $moreFrom ? $moreFrom : $index;
-                  }
-                  $shownIndex = $barIndex;
-                  $bar = $this->tabBar($barItems, $barIndex, $this->animate($n, 'tabsSmall', $small->small ? 1 : 0, 0.25), $expand, $androidBarGlass);
-                  if ($moreFrom === null) { $index = $barIndex; }
-                  elseif ($barIndex !== $shownIndex) { // another of the bar's tabs, or More, chosen
-                      if ($barIndex === $moreFrom) { $small->moreList = true; $small->moreAt = $index; } else { $index = $barIndex; $small->moreList = false; }
-                  } elseif ($this->tabRetapped === $moreFrom && $index >= $moreFrom && !$small->moreList) { $small->moreList = true; $small->moreAt = $index; } // More again, from a page of it: the list
-                  if ($expand) { $small->small = false; $this->runtime?->changed(); } // a tap on the shrunk bar
-                  $bar->absolute()->bottom(0)->start(0)->end(0);
-                  $bar->floats = true; // a tap on it is its, not the page's under it
-                  if ($bar->changed) { $n->changed = true; }
-              }
+            $makeSmall = static fn() => new class($index) {
+                public ?float $y = null;
+                public bool $small = false, $hidden = false, $moreList = false;
+                public int $moreAt = 0;
+
+                public function __construct(
+                    public int $tab,
+                ) {}
+            };
+            $small = $this->runtime?->local($n->id, $makeSmall, null, 'tab') ?? $makeSmall();
+            $wasHidden = $small->hidden ?? false;
+            $this->safeArea[2] = $wasHidden ? $bottom : 0.0; // the tabBar takes the bottom safe area, unless the page hid it
+            $was = $this->bottomInset;
+            $this->bottomInset = $wasHidden ? 0.0 : $inset; // the page's first scroll takes it as room after its content
+            $this->insetScroll = null;
+            if ($small->moreList && $index !== $small->moreAt) {
+                $small->moreList = false;
+            } // the selection moved on its own (the app chose a tab): that tab, not the list
+            $page = $this->column(0, 0, 1)->alignSelf(Node::STRETCH);
+            $content($moreFrom !== null && $small->moreList ? -1 : $index, $where);
+            $this->end();
+            if ($moreFrom !== null && ($backdrop->morePick ?? null) !== null) { // a row of the list chosen: its page
+                $index = max(0, min((int) $backdrop->morePick, count($items) - 1));
+                $backdrop->morePick = null;
+                $small->moreList = false;
+                $n->changed = true;
+                $this->runtime?->changed();
+            }
+            $hiddenNow = (bool) ($backdrop->tabBarHidden ?? false);
+            if ($hiddenNow !== $wasHidden) {
+                $small->hidden = $hiddenNow;
+                $this->runtime?->changed();
+            }
+            if ($small->tab !== $index) {
+                [$small->y, $small->small, $small->tab] = [null, false, $index];
+            } // another tab's page: its own scroll
+            if ($minimize !== 0 && $this->insetScroll !== null) { // the page's scroll: down (or up) by more than a few points shrinks the bar, the other way or its top brings it back
+                $y = $this->insetScroll->extent()[0];
+                if ($small->y !== null && abs($y - $small->y) > 4) {
+                    $small->small = (($y - $small->y) * $minimize) > 0 && $y > 20;
+                }
+                if ($y <= 0) {
+                    $small->small = false;
+                }
+                $small->y = $y;
+            } else {
+                $small->small = false;
+            }
+            if (!$hiddenNow) {
+                if ($this->bottomInset > 0) {
+                    $page->padding(0, 0, $inset, 0);
+                } // no scroll took it: the page above the bar
+                else { // iOS 26's scroll edge: what scrolls under the bar fades into the page's color there, not sharp through its glass
+                    $tabs = \WeakReference::create($n); // not $n itself: the page it holds keeping it would be a cycle each frame
+                    $page->drawOver(static function (Painter $p, array $r) use ($tabs, $inset): void {
+                        $top = $r[1] + $r[3] - $inset - 16;
+                        $p->displayList()->gradient(
+                            $r[0],
+                            $top,
+                            $r[2],
+                            $inset + 16,
+                            $tabs->get()?->color ?? $p->theme()->background,
+                            0.0,
+                            0.9,
+                        );
+                    });
+                }
+            }
+            $this->bottomInset = $was;
+            $this->safeArea[2] = $bottom;
+            if ($accessory !== null) {
+                $above = $hiddenNow ? $bottom + 8.0 : $inset + 8.0;
+                $row = $this
+                    ->row(0, 0)
+                    ->absolute()
+                    ->bottom($above)
+                    ->start(0)
+                    ->end(0)
+                    ->justify(Node::CENTER)
+                    ->alignItems(Node::CENTER);
+                $row->floats = true; // a tap on it is its, not the page's under it
+                $accessory();
+                $this->end();
+            }
+            if (!$hiddenNow) {
+                $barItems = $items;
+                $barIndex = $index;
+                if ($moreFrom !== null) { // the first four, and More for the rest: highlighted while the list or one of them shows
+                    $barItems = [
+                        ...array_slice($items, 0, $moreFrom),
+                        [static fn(int $rgb) => Image::symbol('ellipsis', 24, $rgb), $this->texts()->get('more')],
+                    ];
+                    $barIndex = $small->moreList || $index >= $moreFrom ? $moreFrom : $index;
+                }
+                $shownIndex = $barIndex;
+                $bar = $this->tabBar(
+                    $barItems,
+                    $barIndex,
+                    $this->animate($n, 'tabsSmall', $small->small ? 1 : 0, 0.25),
+                    $expand,
+                    $androidBarGlass,
+                );
+                if ($moreFrom === null) {
+                    $index = $barIndex;
+                } elseif ($barIndex !== $shownIndex) { // another of the bar's tabs, or More, chosen
+                    if ($barIndex === $moreFrom) {
+                        $small->moreList = true;
+                        $small->moreAt = $index;
+                    } else {
+                        $index = $barIndex;
+                        $small->moreList = false;
+                    }
+                } elseif ($this->tabRetapped === $moreFrom && $index >= $moreFrom && !$small->moreList) {
+                    $small->moreList = true;
+                    $small->moreAt = $index;
+                } // More again, from a page of it: the list
+                if ($expand) {
+                    $small->small = false;
+                    $this->runtime?->changed();
+                } // a tap on the shrunk bar
+                $bar->absolute()->bottom(0)->start(0)->end(0);
+                $bar->floats = true; // a tap on it is its, not the page's under it
+                if ($bar->changed) {
+                    $n->changed = true;
+                }
+            }
             $this->end();
             return $n;
         }
         if ($where === self::TABS_TOP) {
             $top = $this->safeArea[0];
             $n = $this->column(0, 0, 1)->fill();
-              // iPadOS 26's: a capsule of glass centered over the page under the status bar, each tab's title in it, the chosen one on a capsule of its own
-              $this->row(0, 8)->alignSelf(Node::STRETCH)->shrink(0)->size(0, 52 + $top)->padding($top + 4, 16, 4, 16)->alignItems(Node::CENTER)->justify(Node::CENTER);
-                if ($onShowSidebar !== null) { // iPadOS & Android Pad HIG TabView(.sidebarAdaptable): circular glass sidebar button beside the floating top tab capsule
-                    $sbBtn = $this->row(0, 0)->size(44, 44)->radius(22)->systemMaterial('glass', androidBarGlass: $androidBarGlass)->center()->focusable()->shrink(0)->role(Role::BUTTON)->label('Show Sidebar');
-                      if (!($this->runtime?->systemMaterials ?? true) && !\MyPHP\App::isAndroid()) { $this->box(0, 0, $t->background)->absolute()->top(0)->bottom(0)->start(0)->end(0)->radius(22)->role(Role::NONE)->bgAlpha = 0.72; }
-                      $this->image(Image::symbol('sidebar.left', 18, $t->accent), 18, 18)->role(Role::NONE);
-                    $this->end();
-                    if ($this->clicked($sbBtn)) { $onShowSidebar(); $n->changed = true; }
+            // iPadOS 26's: a capsule of glass centered over the page under the status bar, each tab's title in it, the chosen one on a capsule of its own
+            $this
+                ->row(0, 8)
+                ->alignSelf(Node::STRETCH)
+                ->shrink(0)
+                ->size(0, 52 + $top)
+                ->padding($top + 4, 16, 4, 16)
+                ->alignItems(Node::CENTER)
+                ->justify(Node::CENTER);
+            if ($onShowSidebar !== null) { // iPadOS & Android Pad HIG TabView(.sidebarAdaptable): circular glass sidebar button beside the floating top tab capsule
+                $sbBtn = $this
+                    ->row(0, 0)
+                    ->size(44, 44)
+                    ->radius(22)
+                    ->systemMaterial('glass', androidBarGlass: $androidBarGlass)
+                    ->center()
+                    ->focusable()
+                    ->shrink(0)
+                    ->role(Role::BUTTON)
+                    ->label('Show Sidebar');
+                if (!($this->runtime?->systemMaterials ?? true) && !\MyPHP\App::isAndroid()) {
+                    $this
+                        ->box(0, 0, $t->background)
+                        ->absolute()
+                        ->top(0)
+                        ->bottom(0)
+                        ->start(0)
+                        ->end(0)
+                        ->radius(22)
+                        ->role(Role::NONE)
+                        ->bgAlpha = 0.72;
                 }
-                $pill = $this->row(0, 0)->size(0, 44)->padding(4)->radius(22)->systemMaterial('glass', androidBarGlass: $androidBarGlass)->alignItems(Node::STRETCH)->shrink(1)->minWidth(0)->focusGroup(Node::HORIZONTAL, selects: true)->role(Role::TAB_LIST);
-                  if (!($this->runtime?->systemMaterials ?? true) && !\MyPHP\App::isAndroid()) { $this->box(0, 0, $t->background)->absolute()->top(0)->bottom(0)->start(0)->end(0)->radius(22)->role(Role::NONE)->bgAlpha = 0.72; }
-                  foreach ($items as $i => [, $label]) {
-                      $on = $i === $index;
-                      $tab = $this->row(0, 0)->padding(0, 16)->radius(18)->alignItems(Node::CENTER)->focusable()->role(Role::TAB)->label($label);
-                      if ($on) { $tab->background($t->text, 0.08); }
-                      $tab->on = $on; $tab->checked($on);
-                        $this->text($label, 15, $on ? $t->accent : $t->text)->singleLine()->fontWeight($on ? 600 : 500);
-                      $this->end();
-                      if ($this->clicked($tab) && !$on) { $index = $i; $n->changed = true; }
-                  }
+                $this->image(Image::symbol('sidebar.left', 18, $t->accent), 18, 18)->role(Role::NONE);
                 $this->end();
-              $this->end();
-              $this->safeArea[0] = 0.0; // the tabs took the top: the page's navigationBar sits under them
-              $this->column(0, 0, 1)->alignSelf(Node::STRETCH);
-                $content($index, $where);
-              $this->end();
-              $this->safeArea[0] = $top;
+                if ($this->clicked($sbBtn)) {
+                    $onShowSidebar();
+                    $n->changed = true;
+                }
+            }
+            $pill = $this
+                ->row(0, 0)
+                ->size(0, 44)
+                ->padding(4)
+                ->radius(22)
+                ->systemMaterial('glass', androidBarGlass: $androidBarGlass)
+                ->alignItems(Node::STRETCH)
+                ->shrink(1)
+                ->minWidth(0)
+                ->focusGroup(Node::HORIZONTAL, selects: true)
+                ->role(Role::TAB_LIST);
+            if (!($this->runtime?->systemMaterials ?? true) && !\MyPHP\App::isAndroid()) {
+                $this
+                    ->box(0, 0, $t->background)
+                    ->absolute()
+                    ->top(0)
+                    ->bottom(0)
+                    ->start(0)
+                    ->end(0)
+                    ->radius(22)
+                    ->role(Role::NONE)
+                    ->bgAlpha = 0.72;
+            }
+            foreach ($items as $i => [, $label]) {
+                $on = $i === $index;
+                $tab = $this
+                    ->row(0, 0)
+                    ->padding(0, 16)
+                    ->radius(18)
+                    ->alignItems(Node::CENTER)
+                    ->focusable()
+                    ->role(Role::TAB)
+                    ->label($label);
+                if ($on) {
+                    $tab->background($t->text, 0.08);
+                }
+                $tab->on = $on;
+                $tab->checked($on);
+                $this
+                    ->text($label, 15, $on ? $t->accent : $t->text)
+                    ->singleLine()
+                    ->fontWeight($on ? 600 : 500);
+                $this->end();
+                if ($this->clicked($tab) && !$on) {
+                    $index = $i;
+                    $n->changed = true;
+                }
+            }
+            $this->end();
+            $this->end();
+            $this->safeArea[0] = 0.0; // the tabs took the top: the page's navigationBar sits under them
+            $this->column(0, 0, 1)->alignSelf(Node::STRETCH);
+            $content($index, $where);
+            $this->end();
+            $this->safeArea[0] = $top;
             $this->end();
             return $n;
         }
         $n = $this->row(0, 0, 1)->fill()->alignItems(Node::STRETCH);
-          $selected = (string)$index;
-          $side = $this->sidebar($selected, function () use ($items): void {
-              foreach ($items as $i => [$icon, $label]) { $this->sidebarItem((string)$i, $label, $icon); }
-          });
-          $side->padding($t->space(2.5) + $this->safeArea[0], $t->space(2.5), $t->space(2.5) + $this->safeArea[2], $t->space(2.5) + $this->safeArea[3]); // its own padding, and the safe area it fills
-          if ($side->changed) { $index = (int)$selected; $n->changed = true; }
-          $this->column(0, 0, 1)->alignSelf(Node::STRETCH);
-            $content($index, $where);
-          $this->end();
+        $selected = (string) $index;
+        $side = $this->sidebar($selected, function () use ($items): void {
+            foreach ($items as $i => [$icon, $label]) {
+                $this->sidebarItem((string) $i, $label, $icon);
+            }
+        });
+        $side->padding(
+            $t->space(2.5) + $this->safeArea[0],
+            $t->space(2.5),
+            $t->space(2.5) + $this->safeArea[2],
+            $t->space(2.5) + $this->safeArea[3],
+        ); // its own padding, and the safe area it fills
+        if ($side->changed) {
+            $index = (int) $selected;
+            $n->changed = true;
+        }
+        $this->column(0, 0, 1)->alignSelf(Node::STRETCH);
+        $content($index, $where);
+        $this->end();
         $this->end();
         return $n;
     }
@@ -208,8 +353,11 @@ trait ContextMobile
     public function safeArea(Closure $fn): Node
     {
         [$top, $right, $bottom, $left] = $this->safeArea;
-        $n = $this->column(0, 0, 1)->alignSelf(Node::STRETCH)->padding($top, $right, max($bottom, $this->keyboard), $left);
-          $fn();
+        $n = $this
+            ->column(0, 0, 1)
+            ->alignSelf(Node::STRETCH)
+            ->padding($top, $right, max($bottom, $this->keyboard), $left);
+        $fn();
         $this->end();
         return $n;
     }
@@ -231,61 +379,157 @@ trait ContextMobile
      * it stays. Not the reference implementation's.
      * @param list<array{0: SVG|Closure(int): Image|null, 1: string, 2?: bool}> $items an icon (an SVG, or a function of the color drawing one), a label, and whether it is apart (prominent)
      */
-    public function tabBar(array $items, int &$index, float $small = 0.0, ?bool &$expand = null, bool $androidBarGlass = false): Node
-    {
+    public function tabBar(
+        array $items,
+        int &$index,
+        float $small = 0.0,
+        ?bool &$expand = null,
+        bool $androidBarGlass = false,
+    ): Node {
         $expand = false;
         $this->tabRetapped = null;
         $t = $this->theme;
         $index = max(0, min($index, count($items) - 1));
         $bottom = max($this->safeArea[2], 8.0);
         $search = null; // the search tab's index, apart
-        foreach ($items as $i => $it) { if ($it[2] ?? false) { $search = $i; } }
-        $apart = $search === null ? 0.0 : 56.0 + 8.0; // its circle and the gap before it
-        $n = $this->row(0, 0)->alignSelf(Node::STRETCH)->shrink(0)->padding(8, 16 + $apart, $bottom, 16)->justify($small > 0 ? Node::START : Node::CENTER)->alignItems(Node::STRETCH)
-            ->focusGroup(Node::HORIZONTAL, selects: true)->role(Role::TAB_LIST);
-          $full = max($this->width - 32 - $apart, 64.0);
-          $pill = $this->row(4, 0, 1)->size(0, 56)->radius(28)->alignItems(Node::STRETCH)->systemMaterial('glass', androidBarGlass: $androidBarGlass);
-          if ($small > 0) { $pill->maxWidth($full + (64 - $full) * $small); } // narrowing to the chosen tab's 64
-            if (!($this->runtime?->systemMaterials ?? true) && !\MyPHP\App::isAndroid()) {
-                $this->box(0, 0, $t->background)->absolute()->top(0)->bottom(0)->start(0)->end(0)->radius(28)->role(Role::NONE)->bgAlpha = 0.72;
+        foreach ($items as $i => $it) {
+            if ($it[2] ?? false) {
+                $search = $i;
             }
-            foreach ($items as $i => [$svg, $label]) {
-                if ($i === $search) { continue; } // apart, below
-                $on = $i === $index;
-                if ($small >= 0.5 && !$on) { continue; } // shrunk: the chosen tab alone
-                $color = $on ? $t->accent : $t->textMuted;
-                $tab = $this->column(0, 2, 1)->basis(0)->radius(24)->alignItems(Node::CENTER)->justify(Node::CENTER)->focusable()->role(Role::TAB)->label($label);
-                if ($on) { $tab->background($t->text, 0.08); } // the chosen tab's capsule, a shade of the text over the glass
-                $tab->on = $on; $tab->checked($on);
-                  if ($svg instanceof SVG) { $this->icon($svg, 24, $color); }
-                  elseif ($svg instanceof Closure) { $this->image($svg($color), 24, 24)->role(Role::NONE); } // an SF Symbol's, drawn in the tab's color
-                  if ($small < 0.5) { $this->text($label, 10, $color)->singleLine()->fontWeight($on ? 600 : 500); }
-                $this->end();
-                if ($small >= 0.5 && $this->clicked($tab)) { $expand = true; } // the shrunk bar, tapped: whole again
-                elseif ($this->clicked($tab)) { // clicked() takes the click: asked once
-                    if (!$on) {
-                        $index = $i;
-                        $n->changed = true;
-                    } else { $this->tabRetapped = $i; }
+        }
+        $apart = $search === null ? 0.0 : 56.0 + 8.0; // its circle and the gap before it
+        $n = $this
+            ->row(0, 0)
+            ->alignSelf(Node::STRETCH)
+            ->shrink(0)
+            ->padding(8, 16 + $apart, $bottom, 16)
+            ->justify($small > 0 ? Node::START : Node::CENTER)
+            ->alignItems(Node::STRETCH)
+            ->focusGroup(Node::HORIZONTAL, selects: true)
+            ->role(Role::TAB_LIST);
+        $full = max($this->width - 32 - $apart, 64.0);
+        $pill = $this
+            ->row(4, 0, 1)
+            ->size(0, 56)
+            ->radius(28)
+            ->alignItems(Node::STRETCH)
+            ->systemMaterial('glass', androidBarGlass: $androidBarGlass);
+        if ($small > 0) {
+            $pill->maxWidth($full + ((64 - $full) * $small));
+        } // narrowing to the chosen tab's 64
+        if (!($this->runtime?->systemMaterials ?? true) && !\MyPHP\App::isAndroid()) {
+            $this
+                ->box(0, 0, $t->background)
+                ->absolute()
+                ->top(0)
+                ->bottom(0)
+                ->start(0)
+                ->end(0)
+                ->radius(28)
+                ->role(Role::NONE)
+                ->bgAlpha = 0.72;
+        }
+        foreach ($items as $i => [$svg, $label]) {
+            if ($i === $search) {
+                continue;
+            } // apart, below
+            $on = $i === $index;
+            if ($small >= 0.5 && !$on) {
+                continue;
+            } // shrunk: the chosen tab alone
+            $color = $on ? $t->accent : $t->textMuted;
+            $tab = $this
+                ->column(0, 2, 1)
+                ->basis(0)
+                ->radius(24)
+                ->alignItems(Node::CENTER)
+                ->justify(Node::CENTER)
+                ->focusable()
+                ->role(Role::TAB)
+                ->label($label);
+            if ($on) {
+                $tab->background($t->text, 0.08);
+            } // the chosen tab's capsule, a shade of the text over the glass
+            $tab->on = $on;
+            $tab->checked($on);
+            if ($svg instanceof SVG) {
+                $this->icon($svg, 24, $color);
+            } elseif ($svg instanceof Closure) {
+                $this->image($svg($color), 24, 24)->role(Role::NONE);
+            } // an SF Symbol's, drawn in the tab's color
+            if ($small < 0.5) {
+                $this
+                    ->text($label, 10, $color)
+                    ->singleLine()
+                    ->fontWeight($on ? 600 : 500);
+            }
+            $this->end();
+            if ($small >= 0.5 && $this->clicked($tab)) {
+                $expand = true;
+            } // the shrunk bar, tapped: whole again
+            elseif ($this->clicked($tab)) { // clicked() takes the click: asked once
+                if (!$on) {
+                    $index = $i;
+                    $n->changed = true;
+                } else {
+                    $this->tabRetapped = $i;
                 }
             }
-          $this->end();
-          if ($search !== null) { // the search tab: a circle of glass at the bar's end
-              [$svg, $label] = $items[$search];
-              $on = $search === $index;
-              $color = $on ? $t->accent : $t->text;
-              $circle = $this->column(0, 0)->absolute()->end(16)->bottom($bottom)->size(56, 56)->radius(28)->systemMaterial('glass', androidBarGlass: $androidBarGlass)->center()->focusable()->role(Role::TAB)->label($label);
-              $circle->on = $on; $circle->checked($on);
-                if (!($this->runtime?->systemMaterials ?? true) && !\MyPHP\App::isAndroid()) { $this->box(0, 0, $t->background)->absolute()->top(0)->bottom(0)->start(0)->end(0)->radius(28)->role(Role::NONE)->bgAlpha = 0.72; }
-                if ($on) { $this->box(0, 0, $t->text)->absolute()->top(4)->bottom(4)->start(4)->end(4)->radius(24)->role(Role::NONE)->bgAlpha = 0.08; } // chosen: a capsule of its own, as the bar's tabs
-                if ($svg instanceof SVG) { $this->icon($svg, 24, $color); }
-                elseif ($svg instanceof Closure) { $this->image($svg($color), 24, 24)->role(Role::NONE); }
-              $this->end();
-              if ($this->clicked($circle) && !$on) {
-                  $index = $search;
-                  $n->changed = true;
-              }
-          }
+        }
+        $this->end();
+        if ($search !== null) { // the search tab: a circle of glass at the bar's end
+            [$svg, $label] = $items[$search];
+            $on = $search === $index;
+            $color = $on ? $t->accent : $t->text;
+            $circle = $this
+                ->column(0, 0)
+                ->absolute()
+                ->end(16)
+                ->bottom($bottom)
+                ->size(56, 56)
+                ->radius(28)
+                ->systemMaterial('glass', androidBarGlass: $androidBarGlass)
+                ->center()
+                ->focusable()
+                ->role(Role::TAB)
+                ->label($label);
+            $circle->on = $on;
+            $circle->checked($on);
+            if (!($this->runtime?->systemMaterials ?? true) && !\MyPHP\App::isAndroid()) {
+                $this
+                    ->box(0, 0, $t->background)
+                    ->absolute()
+                    ->top(0)
+                    ->bottom(0)
+                    ->start(0)
+                    ->end(0)
+                    ->radius(28)
+                    ->role(Role::NONE)
+                    ->bgAlpha = 0.72;
+            }
+            if ($on) {
+                $this
+                    ->box(0, 0, $t->text)
+                    ->absolute()
+                    ->top(4)
+                    ->bottom(4)
+                    ->start(4)
+                    ->end(4)
+                    ->radius(24)
+                    ->role(Role::NONE)
+                    ->bgAlpha = 0.08;
+            } // chosen: a capsule of its own, as the bar's tabs
+            if ($svg instanceof SVG) {
+                $this->icon($svg, 24, $color);
+            } elseif ($svg instanceof Closure) {
+                $this->image($svg($color), 24, 24)->role(Role::NONE);
+            }
+            $this->end();
+            if ($this->clicked($circle) && !$on) {
+                $index = $search;
+                $n->changed = true;
+            }
+        }
         $this->end();
         return $n;
     }
@@ -312,44 +556,89 @@ trait ContextMobile
      * bar's start (a ToolbarItem placed 'leading') where there is no way back.
      * Build it first in a column that fills the window. Not the reference implementation's.
      */
-    public function navigationBar(string $title, ?Router $router = null, ?Closure $trailing = null, ?Scrollable $largeTitle = null, ?Closure $leading = null, bool $androidBarGlass = false): Node
-    {
+    public function navigationBar(
+        string $title,
+        ?Router $router = null,
+        ?Closure $trailing = null,
+        ?Scrollable $largeTitle = null,
+        ?Closure $leading = null,
+        bool $androidBarGlass = false,
+    ): Node {
         $t = $this->theme;
         $top = $this->safeArea[0];
         $this->safeArea[0] = 0.0; // the bar took the top: a safeArea() built below it starts at the bar's bottom
         $touch = $this->runtime?->touch ?? false;
         [$high, $button, $size, $side] = $touch ? [44.0, 44.0, 17.0, 16.0] : [52.0, 32.0, 15.0, 12.0];
-        $n = $this->row(0, 0)->alignSelf(Node::STRETCH)->shrink(0)->size(0, $high + $top)->padding($top, $side, 0, $side)->alignItems(Node::CENTER)->role(Role::TOOLBAR);
-          // the leading third, the title and the trailing third share the width, so the title centers in the bar
-          $lead = $this->row(0, 0, 1)->basis(0)->alignItems(Node::CENTER)->justify(Node::START);
-            if ($router !== null && $router->canGoBack()) {
-                $back = $this->column(0, 0)->size($button, $button)->radius($button / 2)->systemMaterial('glass', androidBarGlass: $androidBarGlass)->center()->focusable()->role(Role::BUTTON)->label($this->texts()->get('back'));
-                  $a = $this->box(12, 20, 0)->shrink(0); $a->color = null;
-                  $a->draw(static fn(Painter $p, array $r) => self::disclosure($p->displayList(), [$r[0] - 4, $r[1], 20, 20], 180, $p->theme()->accent));
-                $this->end();
-                if ($this->clicked($back)) { $router->back(); }
-            } elseif ($leading !== null) { // the items at the bar's start, in a circle (single icon) or capsule of glass as the trailing ones are
-                $pill = $this->row(0, $side)->minHeight($button)->padding(0, $side)->radius($button / 2)->systemMaterial('glass', androidBarGlass: $androidBarGlass)->alignItems(Node::CENTER)->shrink(0);
-                $pill->menuAnchor = true;
-                  $leading();
-                $this->end();
-                self::fitIconOrb($pill, $button);
+        $n = $this
+            ->row(0, 0)
+            ->alignSelf(Node::STRETCH)
+            ->shrink(0)
+            ->size(0, $high + $top)
+            ->padding($top, $side, 0, $side)
+            ->alignItems(Node::CENTER)
+            ->role(Role::TOOLBAR);
+        // the leading third, the title and the trailing third share the width, so the title centers in the bar
+        $lead = $this->row(0, 0, 1)->basis(0)->alignItems(Node::CENTER)->justify(Node::START);
+        if ($router !== null && $router->canGoBack()) {
+            $back = $this
+                ->column(0, 0)
+                ->size($button, $button)
+                ->radius($button / 2)
+                ->systemMaterial('glass', androidBarGlass: $androidBarGlass)
+                ->center()
+                ->focusable()
+                ->role(Role::BUTTON)
+                ->label($this->texts()->get('back'));
+            $a = $this->box(12, 20, 0)->shrink(0);
+            $a->color = null;
+            $a->draw(static fn(Painter $p, array $r) => self::disclosure(
+                $p->displayList(),
+                [$r[0] - 4, $r[1], 20, 20],
+                180,
+                $p->theme()->accent,
+            ));
+            $this->end();
+            if ($this->clicked($back)) {
+                $router->back();
             }
-          $this->end();
-          $inline = $this->text($title, $size, $t->text)->fontWeight(600)->singleLine()->shrink(1);
-          if ($largeTitle !== null) { // the large title in the page's scroll: the bar's title fades in over the last 10 points of its 52 going under the bar
-              $y = $largeTitle instanceof ListState ? ($largeTitle->row > 0 ? INF : $largeTitle->offset) : $largeTitle->extent()[0]; // a list's title its first row: past it, gone under the bar (its estimate would say otherwise)
-              $inline->opacity(max(0.0, min(1.0, ($y - 42) / 10)));
-          }
-          $this->row(0, 0, 1)->basis(0)->alignItems(Node::CENTER)->justify(Node::END);
-            if ($trailing !== null) {
-                $pill = $this->row(0, $side)->minHeight($button)->padding(0, $side)->radius($button / 2)->systemMaterial('glass', androidBarGlass: $androidBarGlass)->alignItems(Node::CENTER)->shrink(0); // as wide as its items, each on one line ("13 frames" did not wrap in UIKit's bar either)
-                $pill->menuAnchor = true;
-                  $trailing();
-                $this->end();
-                self::fitIconOrb($pill, $button);
-            }
-          $this->end();
+        } elseif ($leading !== null) { // the items at the bar's start, in a circle (single icon) or capsule of glass as the trailing ones are
+            $pill = $this
+                ->row(0, $side)
+                ->minHeight($button)
+                ->padding(0, $side)
+                ->radius($button / 2)
+                ->systemMaterial('glass', androidBarGlass: $androidBarGlass)
+                ->alignItems(Node::CENTER)
+                ->shrink(0);
+            $pill->menuAnchor = true;
+            $leading();
+            $this->end();
+            self::fitIconOrb($pill, $button);
+        }
+        $this->end();
+        $inline = $this->text($title, $size, $t->text)->fontWeight(600)->singleLine()->shrink(1);
+        if ($largeTitle !== null) { // the large title in the page's scroll: the bar's title fades in over the last 10 points of its 52 going under the bar
+            $y = $largeTitle instanceof ListState
+                ? ($largeTitle->row > 0 ? INF : $largeTitle->offset)
+                : $largeTitle->extent()[0]; // a list's title its first row: past it, gone under the bar (its estimate would say otherwise)
+            $inline->opacity(max(0.0, min(1.0, ($y - 42) / 10)));
+        }
+        $this->row(0, 0, 1)->basis(0)->alignItems(Node::CENTER)->justify(Node::END);
+        if ($trailing !== null) {
+            $pill = $this
+                ->row(0, $side)
+                ->minHeight($button)
+                ->padding(0, $side)
+                ->radius($button / 2)
+                ->systemMaterial('glass', androidBarGlass: $androidBarGlass)
+                ->alignItems(Node::CENTER)
+                ->shrink(0); // as wide as its items, each on one line ("13 frames" did not wrap in UIKit's bar either)
+            $pill->menuAnchor = true;
+            $trailing();
+            $this->end();
+            self::fitIconOrb($pill, $button);
+        }
+        $this->end();
         $this->end();
         return $n;
     }
@@ -357,7 +646,9 @@ trait ContextMobile
     /** Styles a single icon-only toolbar button as an iOS 26/27 44x44 glass orb (tinted solid accent when prominent). */
     private static function fitIconOrb(Node $pill, float $button): void
     {
-        if (count($pill->kids) !== 1 || self::hasText($pill->kids[0])) { return; }
+        if (count($pill->kids) !== 1 || self::hasText($pill->kids[0])) {
+            return;
+        }
         $pill->size($button, $button)->padding(0)->justify(Node::CENTER);
         $btn = $pill->kids[0];
         if ($btn->color !== null) {
@@ -366,16 +657,26 @@ trait ContextMobile
             $pill->material = null; // a prominent icon uses its solid fill instead of sampling the backdrop
             $pill->alpha = $btn->alpha;
             $btn->color = null;
-            $btn->padding(0)->minWidth(0)->minHeight(0)->size($button, $button)->justify(Node::CENTER)->alignItems(Node::CENTER);
+            $btn
+                ->padding(0)
+                ->minWidth(0)
+                ->minHeight(0)
+                ->size($button, $button)
+                ->justify(Node::CENTER)
+                ->alignItems(Node::CENTER);
         }
     }
 
     /** Whether $node or any of its descendants carries visible text (distinguishing an icon-only toolbar button from a text/mixed one). */
     private static function hasText(Node $node): bool
     {
-        if ($node->text !== null && $node->text !== '') { return true; }
+        if ($node->text !== null && $node->text !== '') {
+            return true;
+        }
         foreach ($node->kids as $k) {
-            if (self::hasText($k)) { return true; }
+            if (self::hasText($k)) {
+                return true;
+            }
         }
         return false;
     }
@@ -405,8 +706,15 @@ trait ContextMobile
      * window cuts, kept clear by what the settled detent leaves under the window. Not the reference implementation's.
      * @param list<float> $detents
      */
-    public function sheet(bool &$open, Closure $fn, array $detents = [], bool $dismissDisabled = false, ?float $cornerRadius = null, ?bool $grabber = null, bool $flush = false): ?Node
-    {
+    public function sheet(
+        bool &$open,
+        Closure $fn,
+        array $detents = [],
+        bool $dismissDisabled = false,
+        ?float $cornerRadius = null,
+        ?bool $grabber = null,
+        bool $flush = false,
+    ): ?Node {
         $t = $this->theme;
         $rt = $this->runtime;
         $back = $panel = null;
@@ -414,92 +722,172 @@ trait ContextMobile
         $shown = $open;
         $key = 'sheet' . $this->sheets++; // each sheet of the frame its own, open or closed: two (one going, one coming) do not share a state
         $tablet = ($rt?->touch ?? false) && $this->tabsPlacement() !== self::TABS_BOTTOM;
-        if ($tablet) { $detents = []; } // a page sheet has no detents
-        $this->overlay(function () use (&$back, &$panel, &$gone, $t, $rt, $fn, $detents, $shown, $key, $tablet, $dismissDisabled, $cornerRadius, $grabber, $flush): void {
+        if ($tablet) {
+            $detents = [];
+        } // a page sheet has no detents
+        $this->overlay(function () use (
+            &$back,
+            &$panel,
+            &$gone,
+            $t,
+            $rt,
+            $fn,
+            $detents,
+            $shown,
+            $key,
+            $tablet,
+            $dismissDisabled,
+            $cornerRadius,
+            $grabber,
+            $flush,
+        ): void {
             $this->key($key);
             $rise = $rt?->motions[$this->upcomingId()]['rise'] ?? null;
-            if (!$shown && ($rise === null || ($rise->value <= 0.001 && !$rise->moving))) { // closed, and gone below the window
+            if (!$shown && ($rise === null || $rise->value <= 0.001 && !$rise->moving)) { // closed, and gone below the window
                 $this->nextKey = null;
                 return;
             }
             $kbd = !$tablet ? max(0.0, $this->keyboard) : 0.0;
             $back = $this->column(0, 0, 0, 0x000000)->at(0, 0)->size($this->width, $this->height)->justify(Node::END);
-            if ($detents === [] && $kbd > 0) { $back->padding(0, 0, $kbd, 0); }
-            if ($shown) { $back->block(); } else { $back->passThrough(); } // going down, the window under it takes the pointer again
-              $large = max(120.0, $this->height - $this->windowSafeArea[0] - 10 - ($detents === [] ? $kbd : 0.0));
-              $panel = $this->column(0, 0)->alignSelf(Node::STRETCH)->maxHeight($large)->role(Role::DIALOG);
-              if ($tablet) { // iPadOS's page sheet: centered, as high as the window less 40 under its top
-                  $page = $this->height - $this->windowSafeArea[0] - 40 - max($this->windowSafeArea[2], 20.0);
-                  $back->justify(Node::CENTER)->alignItems(Node::CENTER);
-                  $panel->alignSelf(Node::CENTER)->size(min(700.0, $this->width - 40), 0)->minHeight($page)->maxHeight($page)->margin($this->windowSafeArea[0] + 20, 0, 0, 0);
-              }
-              $down = 0.0; // how far a drag moved it down from the largest
-              $rest = 0.0; // how far the settled detent leaves the panel under the window
-              if ($detents !== []) { // as high as the largest, moved down to show the others: the offset of each its height short of the largest
-                  $heights = array_values(array_unique(array_map(fn(float $h) => min(max($h, 0.0), $large), $detents)));
-                  sort($heights);
-                  $top = array_last($heights);
-                  $panel->minHeight($top)->maxHeight($top);
-                  $makeOffset = static fn() => new class([0.0, $top - $heights[0]]) { public float $rest = -1.0; public function __construct(public array $offset) {} }; // rest: how far under the window the settled detent leaves the panel
-                  $kept = $rt?->local($back->id, $makeOffset, null, 'offset') ?? $makeOffset();
-                  $stops = array_map(fn(float $h) => [0.0, $top - $h], $heights);
-                  if (!$dismissDisabled) { $stops[] = [0.0, $top]; } // below the window: gone
-                  $this->draggable($panel, $kept->offset, new DraggableOptions(Node::VERTICAL, bounds: [0, 0, 0, $top], snap: Motion::nearest(...$stops)));
-                  $down = $this->dragOffset($panel)[1];
-                  $targetRest = max(0.0, min($kept->offset[1], $top));
-                  // Expand bottom viewport immediately when snapping taller; wait until the spring settles before shrinking it when snapping shorter, so rows never vanish before the sheet slides down.
-                  if ($kept->rest < 0 || (!$this->dragging($panel) && ($targetRest < $kept->rest || abs($down - $kept->offset[1]) < 1.0))) {
-                      $kept->rest = $targetRest;
-                  }
-                  $rest = $kept->rest;
-                  $panel->minHeight($top)->maxHeight($top); // one piece as it moves: laid out at the largest height, the drag's move its own
-                  $gone = $kept->offset[1] >= $top - 0.5 && !$this->dragging($panel) && $down >= $top - 2; // let go toward below the window, and there: gone
-              }
-              // iOS 26's: short of the whole window, a non-flush sheet floats 8 in from the window's sides and bottom; a flush sheet (NavigationStack / Form) stays full width as it is dragged so its width never jumps.
-              $lift = $detents !== [] ? min($down, $kbd) : 0.0; // when the software keyboard rises over a partial detent sheet, lift it clear of the keyboard
-              $visDown = max(0.0, $down - $lift);
-              $float = ($rt?->touch ?? false) && !$flush && !$tablet && $kbd <= 0.0 ? ($detents === [] ? 1.0 : min(1.0, $visDown / 30.0)) : 0.0;
-              if (!$tablet) { $panel->margin(0, 8 * $float, 8 * $float, 8 * $float); }
-              $corner = $cornerRadius ?? (($rt?->touch ?? false) ? 32.0 : 10.0);
-              $h = $rt?->rectOf($panel->id)[3] ?? $this->height; // not yet laid out: the window's height, below it all the same
-              if ($rt !== null && !isset($rt->motions[$back->id]['rise'])) { $this->jump($back, 'rise', 0.0); } // shown now: from below the window, not at its place
-              $p = $this->animate($back, 'rise', $shown ? 1 : 0, $shown ? 0.38 : 0.35); // iOS 26/27 sheet spring timing: smooth rise and dismiss
-              $slideH = $tablet ? $this->height : max(1.0, $h - $visDown); // travel only the visible height so partial-detent sheets animate over the full duration instead of flying off in ~130 ms
-              $panel->translate(0, (1 - $p) * $slideH - $lift); // rises from below the window
-              $back->alpha = 0.4 * $p; // the window dims as it rises
-              $panel->draw(static function (Painter $pt, array $r) use ($corner, $float, $flush): void {
-                  $dl = $pt->displayList();
-                  $radii = [$corner, $corner, $corner * $float, $corner * $float];
-                  $dark = $pt->theme()->dark;
-                  $bg = $flush ? ($dark ? 0x1c1c1e : 0xf2f2f7) : ($dark ? $pt->theme()->surface : $pt->theme()->background);
-                  $dl->shadow($r[0], $r[1], $r[2], $r[3], 0x000000, $dark ? 0.45 : 0.18, $corner, 28.0, 0.0, 8.0);
-                  $dl->box($r[0], $r[1], $r[2], $r[3], $radii, $bg, 1.0, [1.0, $float > 0 ? 1.0 : 0.0, $float > 0 ? 1.0 : 0.0, $float > 0 ? 1.0 : 0.0], $dark ? 0xffffff : 0x000000, $dark ? 0.12 : 0.06);
-              });
-                if ($grabber ?? !$tablet) { // a page sheet has none, unless asked for
-                    $this->column(0, 0)->alignSelf(Node::STRETCH)->alignItems(Node::CENTER)->padding(8, 0, 4, 0)->shrink(0);
-                      $g = $this->box(36, 5, $t->textMuted)->radius(2.5); $g->alpha = 0.5; // the grabber
-                    $this->end();
+            if ($detents === [] && $kbd > 0) {
+                $back->padding(0, 0, $kbd, 0);
+            }
+            if ($shown) {
+                $back->block();
+            } else {
+                $back->passThrough();
+            } // going down, the window under it takes the pointer again
+            $large = max(120.0, $this->height - $this->windowSafeArea[0] - 10 - ($detents === [] ? $kbd : 0.0));
+            $panel = $this->column(0, 0)->alignSelf(Node::STRETCH)->maxHeight($large)->role(Role::DIALOG);
+            if ($tablet) { // iPadOS's page sheet: centered, as high as the window less 40 under its top
+                $page = $this->height - $this->windowSafeArea[0] - 40 - max($this->windowSafeArea[2], 20.0);
+                $back->justify(Node::CENTER)->alignItems(Node::CENTER);
+                $panel
+                    ->alignSelf(Node::CENTER)
+                    ->size(min(700.0, $this->width - 40), 0)
+                    ->minHeight($page)
+                    ->maxHeight($page)
+                    ->margin($this->windowSafeArea[0] + 20, 0, 0, 0);
+            }
+            $down = 0.0; // how far a drag moved it down from the largest
+            $rest = 0.0; // how far the settled detent leaves the panel under the window
+            if ($detents !== []) { // as high as the largest, moved down to show the others: the offset of each its height short of the largest
+                $heights = array_values(array_unique(array_map(fn(float $h) => min(max($h, 0.0), $large), $detents)));
+                sort($heights);
+                $top = array_last($heights);
+                $panel->minHeight($top)->maxHeight($top);
+                $makeOffset = static fn() => new class([0.0, $top - $heights[0]]) {
+                    public float $rest = -1.0;
+
+                    public function __construct(
+                        public array $offset,
+                    ) {}
+                }; // rest: how far under the window the settled detent leaves the panel
+                $kept = $rt?->local($back->id, $makeOffset, null, 'offset') ?? $makeOffset();
+                $stops = array_map(fn(float $h) => [0.0, $top - $h], $heights);
+                if (!$dismissDisabled) {
+                    $stops[] = [0.0, $top];
+                } // below the window: gone
+                $this->draggable(
+                    $panel,
+                    $kept->offset,
+                    new DraggableOptions(Node::VERTICAL, bounds: [0, 0, 0, $top], snap: Motion::nearest(...$stops)),
+                );
+                $down = $this->dragOffset($panel)[1];
+                $targetRest = max(0.0, min($kept->offset[1], $top));
+                // Expand bottom viewport immediately when snapping taller; wait until the spring settles before shrinking it when snapping shorter, so rows never vanish before the sheet slides down.
+                if (
+                    $kept->rest < 0
+                    || !$this->dragging($panel) && ($targetRest < $kept->rest || abs($down - $kept->offset[1]) < 1.0)
+                ) {
+                    $kept->rest = $targetRest;
                 }
-                if ($flush) { // a stack or a list: to the sheet's edges, its bottom clear of what the window or keyboard cuts
-                    $this->column(0, 0, 1)->alignSelf(Node::STRETCH)->padding(0, 0, max($rest - $lift, $kbd), 0);
-                } else {
-                    $this->column(16, $t->space(2), 1)->alignSelf(Node::STRETCH)->padding($tablet ? 20 : 16, $tablet ? 20 : 16, $tablet ? 20 : 16 + ($kbd > 0 ? 0.0 : max(0.0, $this->windowSafeArea[2] - 8 * $float)), $tablet ? 20 : 16);
-                }
-                $savedKbd = $this->keyboard;
-                if ($kbd > 0) { $this->keyboard = 0.0; } // the sheet already lifted/padded above the keyboard: inner stacks/forms must not subtract it a second time
-                try {
-                    $fn();
-                } finally {
-                    $this->keyboard = $savedKbd;
-                }
+                $rest = $kept->rest;
+                $panel->minHeight($top)->maxHeight($top); // one piece as it moves: laid out at the largest height, the drag's move its own
+                $gone = $kept->offset[1] >= ($top - 0.5) && !$this->dragging($panel) && $down >= ($top - 2); // let go toward below the window, and there: gone
+            }
+            // iOS 26's: short of the whole window, a non-flush sheet floats 8 in from the window's sides and bottom; a flush sheet (NavigationStack / Form) stays full width as it is dragged so its width never jumps.
+            $lift = $detents !== [] ? min($down, $kbd) : 0.0; // when the software keyboard rises over a partial detent sheet, lift it clear of the keyboard
+            $visDown = max(0.0, $down - $lift);
+            $float =
+                ($rt?->touch ?? false) && !$flush && !$tablet && $kbd <= 0.0
+                    ? ($detents === [] ? 1.0 : min(1.0, $visDown / 30.0))
+                    : 0.0;
+            if (!$tablet) {
+                $panel->margin(0, 8 * $float, 8 * $float, 8 * $float);
+            }
+            $corner = $cornerRadius ?? ($rt?->touch ?? false ? 32.0 : 10.0);
+            $h = $rt?->rectOf($panel->id)[3] ?? $this->height; // not yet laid out: the window's height, below it all the same
+            if ($rt !== null && !isset($rt->motions[$back->id]['rise'])) {
+                $this->jump($back, 'rise', 0.0);
+            } // shown now: from below the window, not at its place
+            $p = $this->animate($back, 'rise', $shown ? 1 : 0, $shown ? 0.38 : 0.35); // iOS 26/27 sheet spring timing: smooth rise and dismiss
+            $slideH = $tablet ? $this->height : max(1.0, $h - $visDown); // travel only the visible height so partial-detent sheets animate over the full duration instead of flying off in ~130 ms
+            $panel->translate(0, ((1 - $p) * $slideH) - $lift); // rises from below the window
+            $back->alpha = 0.4 * $p; // the window dims as it rises
+            $panel->draw(static function (Painter $pt, array $r) use ($corner, $float, $flush): void {
+                $dl = $pt->displayList();
+                $radii = [$corner, $corner, $corner * $float, $corner * $float];
+                $dark = $pt->theme()->dark;
+                $bg = $flush
+                    ? ($dark ? 0x1c1c1e : 0xf2f2f7)
+                    : ($dark ? $pt->theme()->surface : $pt->theme()->background);
+                $dl->shadow($r[0], $r[1], $r[2], $r[3], 0x000000, $dark ? 0.45 : 0.18, $corner, 28.0, 0.0, 8.0);
+                $dl->box(
+                    $r[0],
+                    $r[1],
+                    $r[2],
+                    $r[3],
+                    $radii,
+                    $bg,
+                    1.0,
+                    [1.0, $float > 0 ? 1.0 : 0.0, $float > 0 ? 1.0 : 0.0, $float > 0 ? 1.0 : 0.0],
+                    $dark ? 0xffffff : 0x000000,
+                    $dark ? 0.12 : 0.06,
+                );
+            });
+            if ($grabber ?? !$tablet) { // a page sheet has none, unless asked for
+                $this->column(0, 0)->alignSelf(Node::STRETCH)->alignItems(Node::CENTER)->padding(8, 0, 4, 0)->shrink(0);
+                $g = $this->box(36, 5, $t->textMuted)->radius(2.5);
+                $g->alpha = 0.5; // the grabber
                 $this->end();
-              $this->end();
+            }
+            if ($flush) { // a stack or a list: to the sheet's edges, its bottom clear of what the window or keyboard cuts
+                $this
+                    ->column(0, 0, 1)
+                    ->alignSelf(Node::STRETCH)
+                    ->padding(0, 0, max($rest - $lift, $kbd), 0);
+            } else {
+                $this
+                    ->column(16, $t->space(2), 1)
+                    ->alignSelf(Node::STRETCH)
+                    ->padding(
+                        $tablet ? 20 : 16,
+                        $tablet ? 20 : 16,
+                        $tablet ? 20 : 16 + ($kbd > 0 ? 0.0 : max(0.0, $this->windowSafeArea[2] - (8 * $float))),
+                        $tablet ? 20 : 16,
+                    );
+            }
+            $savedKbd = $this->keyboard;
+            if ($kbd > 0) {
+                $this->keyboard = 0.0;
+            } // the sheet already lifted/padded above the keyboard: inner stacks/forms must not subtract it a second time
+            try {
+                $fn();
+            } finally {
+                $this->keyboard = $savedKbd;
+            }
+            $this->end();
+            $this->end();
             $this->end();
         });
         if ($back === null || !$open) { // closed: nothing, or what goes down
             return $back;
         }
-        if (!$dismissDisabled && ($gone || $this->overlayShortcut($back, Key::ESCAPE) || $this->clickedOutside($back, $panel))) { // dragged away, Escape, or a tap outside
+        if (
+            !$dismissDisabled
+            && ($gone || $this->overlayShortcut($back, Key::ESCAPE) || $this->clickedOutside($back, $panel))
+        ) { // dragged away, Escape, or a tap outside
             $open = false;
             $back->dismissed = true;
         }
@@ -534,14 +922,23 @@ trait ContextMobile
         $high = 0.0;
         $wide = 0.0; // its longest label
         foreach ($items as $it) {
-            $high += match ($it->type) { \MyPHP\MenuItem::SEPARATOR => 17.0, \MyPHP\MenuItem::HEADER => 30.0, default => 44.0 };
-            if ($it->type !== \MyPHP\MenuItem::SEPARATOR) { $wide = max($wide, $this->measureText(0, new Span($it->label, $t->fontSize))[0]); }
+            $high += match ($it->type) {
+                \MyPHP\MenuItem::SEPARATOR => 17.0,
+                \MyPHP\MenuItem::HEADER => 30.0,
+                default => 44.0,
+            };
+            if ($it->type !== \MyPHP\MenuItem::SEPARATOR) {
+                $wide = max($wide, $this->measureText(0, new Span($it->label, $t->fontSize))[0]);
+            }
         }
         $high += 16; // 8 over its first item and under its last
         $icons = array_filter($items, static fn(\MyPHP\MenuItem $it) => $it->systemImage !== '') !== []; // any item with a symbol: all the labels after a column of them
         $checks = array_filter($items, static fn(\MyPHP\MenuItem $it) => $it->checked) !== []; // any item checked: its mark has a column at the start of every item, as UIMenu's
-        $isButton = (bool)($m['button'] ?? false); // a menu button's menu: it grows from the button, over the window as it is
-        if (!array_key_exists('target', $m)) { $m['target'] = $rt->touchMenu['target'] = $rt->contextMenuTarget($m['x'], $m['y']); $rt->liftNode = null; } // the node it lifts, the next frames' record keeping it (Runtime::$liftNode)
+        $isButton = (bool) ($m['button'] ?? false); // a menu button's menu: it grows from the button, over the window as it is
+        if (!array_key_exists('target', $m)) {
+            $m['target'] = $rt->touchMenu['target'] = $rt->contextMenuTarget($m['x'], $m['y']);
+            $rt->liftNode = null;
+        } // the node it lifts, the next frames' record keeping it (Runtime::$liftNode)
         $lifted = $rt->liftNode;
         if ($lifted !== null) { // where it shows in the window, scrolled and moved as it is
             $b = $lifted->world->bounds($lifted->x, $lifted->y, $lifted->w, $lifted->h);
@@ -550,112 +947,278 @@ trait ContextMobile
             $m['rect'] = $rt->touchMenu['rect'] = $m['target'] !== 0 ? $rt->rectOf($m['target']) : null; // not yet recorded: its box as laid out
         }
         $at = $m['rect'] ?? [$m['x'], $m['y'] - 12, 0.0, 24.0]; // none: the finger's point
-        $w = min(max($wide + 32 + ($checks ? 32 : 0) + ($icons ? 36 : 0) + 8, $isButton ? 250.0 : 200.0), 300.0, $this->width - 16); // as wide as its longest label, its columns and 16 each side, 200 (a button's 250) to 300
+        $w = min(
+            max($wide + 32 + ($checks ? 32 : 0) + ($icons ? 36 : 0) + 8, $isButton ? 250.0 : 200.0),
+            300.0,
+            $this->width - 16,
+        ); // as wide as its longest label, its columns and 16 each side, 200 (a button's 250) to 300
         $grown = $m['rect'] !== null ? min(1.02, ($this->width - 16) / max($m['rect'][2], 1.0)) : 1.0; // how much the lifted node grows (or narrows, as wide as the window), lifted
-        $liftedAt = $m['rect'] === null ? null : [$m['rect'][0] + $m['rect'][2] * (1 - $grown) / 2, $m['rect'][2] * $grown]; // its start and width, lifted
-        if ($liftedAt === null) { $edge = $m['x'] - 24; }
-        elseif ($liftedAt[1] >= $this->width * 0.8) { $edge = $this->direction() === Direction::RightToLeft ? $liftedAt[0] + $liftedAt[1] - $w : $liftedAt[0]; } // as wide as the window: at its leading edge
-        else { $edge = $liftedAt[0] + $liftedAt[1] / 2 < $this->width / 2 ? $liftedAt[0] : $liftedAt[0] + $liftedAt[1] - $w; } // lined up with the side of the window it is on, as UIKit's (a message's bubble, left or right)
+        $liftedAt = $m['rect'] === null
+            ? null
+            : [$m['rect'][0] + (($m['rect'][2] * (1 - $grown)) / 2), $m['rect'][2] * $grown]; // its start and width, lifted
+        if ($liftedAt === null) {
+            $edge = $m['x'] - 24;
+        } elseif ($liftedAt[1] >= ($this->width * 0.8)) {
+            $edge = $this->direction() === Direction::RightToLeft ? $liftedAt[0] + $liftedAt[1] - $w : $liftedAt[0];
+        } // as wide as the window: at its leading edge
+        else {
+            $edge =
+                ($liftedAt[0] + ($liftedAt[1] / 2)) < ($this->width / 2)
+                    ? $liftedAt[0]
+                    : $liftedAt[0] + $liftedAt[1] - $w;
+        } // lined up with the side of the window it is on, as UIKit's (a message's bubble, left or right)
         $x = max(8.0, min($edge, $this->width - 8 - $w));
         $y = $at[1] + $at[3] + 8; // below the node
-        if ($y + $high > $this->height - $this->windowSafeArea[2] - 16) { $y = $at[1] - 8 - $high; } // no room below: above it
-        if ($y < $this->windowSafeArea[0] + 16) { $y = max($this->windowSafeArea[0] + 16, $this->height - $this->windowSafeArea[2] - 16 - $high); } // nor above (a tall node): over it, at the bottom
+        if (($y + $high) > ($this->height - $this->windowSafeArea[2] - 16)) {
+            $y = $at[1] - 8 - $high;
+        } // no room below: above it
+        if ($y < ($this->windowSafeArea[0] + 16)) {
+            $y = max($this->windowSafeArea[0] + 16, $this->height - $this->windowSafeArea[2] - 16 - $high);
+        } // nor above (a tall node): over it, at the bottom
         $origin = [0.5, 0.0]; // where the menu grows from: the button's corner
         if ($isButton && $m['rect'] !== null) { // iOS 26's: the menu's corner on the button's, the end of the button's side of the window, growing from it
             $b = $m['rect'];
-            if (($anchor = $rt->menuAnchorOf((int)$m['target'])) !== null && ($ar = $rt->rectOf($anchor)) !== null) { $b = $ar; } // a button in a toolbar's capsule: the menu's corner on the capsule's, as iOS 26's
-            $startSide = $b[0] + $b[2] / 2 < $this->width / 2;
+            if (($anchor = $rt->menuAnchorOf((int) $m['target'])) !== null && ($ar = $rt->rectOf($anchor)) !== null) {
+                $b = $ar;
+            } // a button in a toolbar's capsule: the menu's corner on the capsule's, as iOS 26's
+            $startSide = ($b[0] + ($b[2] / 2)) < ($this->width / 2);
             $x = max(8.0, min($startSide ? $b[0] : $b[0] + $b[2] - $w, $this->width - 8 - $w));
             $y = $b[1];
-            $up = $y + $high > $this->height - $this->windowSafeArea[2] - 16; // no room below: it grows upward from the button's bottom
-            if ($up) { $y = max($this->windowSafeArea[0] + 16, $b[1] + $b[3] - $high); }
+            $up = ($y + $high) > ($this->height - $this->windowSafeArea[2] - 16); // no room below: it grows upward from the button's bottom
+            if ($up) {
+                $y = max($this->windowSafeArea[0] + 16, $b[1] + $b[3] - $high);
+            }
             $origin = [$startSide ? 0.0 : 1.0, $up ? 1.0 : 0.0];
         }
         $finger = $rt->touchMenuFinger;
         $lift = null; // where the finger held on lifted, having moved: the item there is chosen
         if ($finger !== null && $finger[2]) {
             $rt->touchMenuFinger = null;
-            if ($m['moved'] ?? false) { $lift = [$finger[0], $finger[1]]; }
-        } elseif ($finger !== null && !($m['moved'] ?? false) && hypot($finger[0] - $m['x'], $finger[1] - $m['y']) > 10) {
+            if ($m['moved'] ?? false) {
+                $lift = [$finger[0], $finger[1]];
+            }
+        } elseif (
+            $finger !== null
+            && !($m['moved'] ?? false)
+            && hypot($finger[0] - $m['x'], $finger[1] - $m['y']) > 10
+        ) {
             $m['moved'] = $rt->touchMenu['moved'] = true;
         }
-        $slide = ($finger !== null && !$finger[2] && ($m['moved'] ?? false)) ? [$finger[0], $finger[1]] : null; // the finger sliding over the items
-        $inside = static fn(?array $r, ?array $pt) => $r !== null && $pt !== null && $pt[0] >= $r[0] && $pt[0] < $r[0] + $r[2] && $pt[1] >= $r[1] && $pt[1] < $r[1] + $r[3];
+        $slide = $finger !== null && !$finger[2] && ($m['moved'] ?? false) ? [$finger[0], $finger[1]] : null; // the finger sliding over the items
+        $inside = static fn(?array $r, ?array $pt) => (
+            $r !== null
+            && $pt !== null
+            && $pt[0] >= $r[0]
+            && $pt[0] < ($r[0] + $r[2])
+            && $pt[1] >= $r[1]
+            && $pt[1] < ($r[1] + $r[3])
+        );
         $chosen = null;
         $back = $panel = null;
         $shown = !($m['closing'] ?? false);
         $gone = false;
         $under = null; // the item the finger slides over
-        $this->overlay(function () use (&$chosen, &$back, &$panel, &$gone, &$under, $shown, $grown, $icons, $checks, $isButton, $origin, $rt, $items, $t, $w, $x, $y, $m, $slide, $lift, $inside): void {
+        $this->overlay(function () use (
+            &$chosen,
+            &$back,
+            &$panel,
+            &$gone,
+            &$under,
+            $shown,
+            $grown,
+            $icons,
+            $checks,
+            $isButton,
+            $origin,
+            $rt,
+            $items,
+            $t,
+            $w,
+            $x,
+            $y,
+            $m,
+            $slide,
+            $lift,
+            $inside,
+        ): void {
             $this->key('touchMenu');
             $fade = $rt->motions[$this->upcomingId()]['fade'] ?? null;
-            if (!$shown && ($fade === null || ($fade->value <= 0.001 && !$fade->moving))) { // closed, and faded out
+            if (!$shown && ($fade === null || $fade->value <= 0.001 && !$fade->moving)) { // closed, and faded out
                 $this->nextKey = null;
                 $gone = true;
                 return;
             }
             $back = $this->column(0, 0)->at(0, 0)->size($this->width, $this->height);
-            if ($shown) { $back->block(); } else { $back->passThrough(); }
-            if (!isset($rt->motions[$back->id]['fade'])) { $this->jump($back, 'fade', 0.0); } // opened now: from nothing
-            if ($isButton && !isset($rt->motions[$back->id]['pop'])) { $this->jump($back, 'pop', 0.0); }
-            $p = $this->animate($back, 'fade', $shown ? 1 : 0, $isButton ? ($shown ? 0.12 : 0.16) : ($shown ? 0.2 : 0.25));
+            if ($shown) {
+                $back->block();
+            } else {
+                $back->passThrough();
+            }
+            if (!isset($rt->motions[$back->id]['fade'])) {
+                $this->jump($back, 'fade', 0.0);
+            } // opened now: from nothing
+            if ($isButton && !isset($rt->motions[$back->id]['pop'])) {
+                $this->jump($back, 'pop', 0.0);
+            }
+            $p = $this->animate(
+                $back,
+                'fade',
+                $shown ? 1 : 0,
+                $isButton ? ($shown ? 0.12 : 0.16) : ($shown ? 0.2 : 0.25),
+            );
             // a menu button's: grown from the button's corner with a spring, small and clear at first, the window not blurred
-            $pop = $isButton ? $this->spring($back, 'pop', $shown ? 1.0 : 0.0, new SpringOptions(duration: 0.4, bounce: 0.2)) : 1.0;
-              if (!$isButton) { // the window blurred and dimmed, the node lifted over it: painted again, a little larger, rounded on the surface, as UIKit's preview
-                  $this->column(0, 0)->absolute()->top(0)->start(0)->size($this->width, $this->height)->role(Role::NONE)->material(new \MyPHP\Plugins\Glass\Blur(10 * $p));
-                    $this->box(0, 0, 0x000000)->absolute()->top(0)->bottom(0)->start(0)->end(0)->role(Role::NONE)->bgAlpha = 0.12 * $p;
-                  $this->end();
-              }
-              if (($r = $m['rect']) !== null && $m['target'] !== 0 && !($m['button'] ?? false)) { // a menu button is not lifted: the menu opens at it
-                  $s = 1 + ($grown - 1) * $p; // a little larger as it lifts, as UIKit's; a cell as wide as the window a little narrower, 8 in from its sides
-                  $cx = $r[0] + $r[2] / 2; $cy = $r[1] + $r[3] / 2;
-                  $big = [$cx - $r[2] * $s / 2, $cy - $r[3] * $s / 2, $r[2] * $s, $r[3] * $s];
-                  $map = Affine::translation($cx, $cy)->mul(Affine::scaling($s, $s))->mul(Affine::translation(-$cx, -$cy));
-                  $rtRef = \WeakReference::create($rt); $bg = $rt->liftColor ?? $t->background; $up = $p;
-                  $this->box(0, 0, 0)->absolute()->top(0)->start(0)->size($this->width, $this->height)->role(Role::NONE)->draw(static function (Painter $pa) use ($rtRef, $big, $map, $bg, $up): void { // holds no node: the runtime's, found as it paints
-                      $node = $rtRef->get()?->liftNode;
-                      if ($node === null) { return; }
-                      $pa->shadow($big, 13, 0, 8, 30, 0, 0x000000, 0.2 * $up);
-                      $pa->fill($big, $bg, 13 * $up);
-                      $pa->clip($big, static fn() => $pa->copyOf($node, $map), 13 * $up);
-                  })->color = null;
-              }
-              $panel = $this->column(0, 0)->absolute()->top($y)->left($x)->size($w, 0)->padding(8, 0)->radius(32)->systemMaterial('glass')->clip()->role(Role::MENU)->opacity($p);
-              if ($isButton) { $s0 = 0.25 + 0.75 * $pop; $panel->transformOrigin($origin[0], $origin[1])->scale($s0, $s0); } // iOS 26's: of glass, rounded 32, its items apart by no line, a group's by a hairline
-                $tint = $this->box(0, 0, $t->dark ? 0x1c1c1e : 0xffffff)->absolute()->top(0)->bottom(0)->start(0)->end(0)->radius(32)->role(Role::NONE)->borderWidth(1)->borderColor($t->dark ? 0x000000 : 0xd1d1d6); // tinted, as the system's menu, its items read over any page; a darker edge, floating, as iOS 27's
-                $tint->bgAlpha = $isButton ? 0.9 : 0.6; // a menu over the window as it is: little of it shows through, as the system's blurred glass
-                foreach ($items as $it) {
-                    if ($it->type === \MyPHP\MenuItem::SEPARATOR) { // a group's end: a hairline 24 in, 8 apart from the items, as iOS 26's
-                        $this->box(0, 1 / max($this->scale, 1.0), $t->border)->alignSelf(Node::STRETCH)->margin(8, 16)->shrink(0);
-                        continue;
-                    }
-                    if ($it->type === \MyPHP\MenuItem::HEADER) {
-                        $this->text($it->label, 13.0 * $t->fontSize / 17.0, $t->textMuted)->padding(10, 16 + ($checks ? 32 : 0), 4, 16)->singleLine(); // over the labels' column, as iOS's
-                        continue;
-                    }
-                    $off = $it->disabled || $it->submenu !== [];
-                    $row = $this->row(0, 12)->alignSelf(Node::STRETCH)->minHeight(44)->padding(0, 16)->alignItems(Node::CENTER)->focusable()->role(Role::MENU_ITEM)->label($it->label);
-                    $rect = $rt->rectOf($row->id); // as last laid out: where the finger slides and lifts
-                    if (!$off && $inside($rect, $slide)) { $under = (int)$it->id; }
-                    if (!$off && (($this->hovered($row) && ($this->runtime?->input->mouseDown ?? false)) || $inside($rect, $slide))) { $row->color = $t->dark ? 0x3a3a3c : 0xe5e5ea; }
-                      $fg = $off ? $t->textMuted : ($it->role === 'destructive' ? $t->danger : $t->text);
-                      if ($checks) { // the mark of a checked item in a column of its own at the start, in the text's color, as UIMenu's
-                          if ($it->checked) { $this->image(Image::symbol('checkmark', 17, $fg), 20, 20)->shrink(0)->role(Role::NONE); }
-                          else { $this->box(20, 20, 0)->shrink(0)->role(Role::NONE)->color = null; }
-                      }
-                      if ($icons) { // a column of the items' symbols at their start, 20 wide, as UIMenu's images
-                          if ($it->systemImage !== '') { $this->image(Image::symbol($it->systemImage, 20, $fg), 20, 20)->shrink(0)->role(Role::NONE); }
-                          else { $this->box(20, 20, 0)->shrink(0)->role(Role::NONE)->color = null; }
-                      }
-                      $this->text($it->label, $t->fontSize, $fg)->singleLine()->grow(1)->shrink(1)->minWidth(0);
-                    $this->end();
-                    if ($shown && !$off && ($this->clicked($row) || $inside($rect, $lift))) { $chosen = (int)$it->id; }
+            $pop = $isButton
+                ? $this->spring($back, 'pop', $shown ? 1.0 : 0.0, new SpringOptions(duration: 0.4, bounce: 0.2))
+                : 1.0;
+            if (!$isButton) { // the window blurred and dimmed, the node lifted over it: painted again, a little larger, rounded on the surface, as UIKit's preview
+                $this
+                    ->column(0, 0)
+                    ->absolute()
+                    ->top(0)
+                    ->start(0)
+                    ->size($this->width, $this->height)
+                    ->role(Role::NONE)
+                    ->material(new \MyPHP\Plugins\Glass\Blur(10 * $p));
+                $this
+                    ->box(0, 0, 0x000000)
+                    ->absolute()
+                    ->top(0)
+                    ->bottom(0)
+                    ->start(0)
+                    ->end(0)
+                    ->role(Role::NONE)
+                    ->bgAlpha =
+                    0.12 * $p;
+                $this->end();
+            }
+            if (($r = $m['rect']) !== null && $m['target'] !== 0 && !($m['button'] ?? false)) { // a menu button is not lifted: the menu opens at it
+                $s = 1 + (($grown - 1) * $p); // a little larger as it lifts, as UIKit's; a cell as wide as the window a little narrower, 8 in from its sides
+                $cx = $r[0] + ($r[2] / 2);
+                $cy = $r[1] + ($r[3] / 2);
+                $big = [$cx - (($r[2] * $s) / 2), $cy - (($r[3] * $s) / 2), $r[2] * $s, $r[3] * $s];
+                $map = Affine::translation($cx, $cy)->mul(Affine::scaling($s, $s))->mul(Affine::translation(
+                    -$cx,
+                    -$cy,
+                ));
+                $rtRef = \WeakReference::create($rt);
+                $bg = $rt->liftColor ?? $t->background;
+                $up = $p;
+                $this
+                    ->box(0, 0, 0)
+                    ->absolute()
+                    ->top(0)
+                    ->start(0)
+                    ->size($this->width, $this->height)
+                    ->role(Role::NONE)
+                    ->draw(static function (Painter $pa) use ($rtRef, $big, $map, $bg, $up): void { // holds no node: the runtime's, found as it paints
+                        $node = $rtRef->get()?->liftNode;
+                        if ($node === null) {
+                            return;
+                        }
+                        $pa->shadow($big, 13, 0, 8, 30, 0, 0x000000, 0.2 * $up);
+                        $pa->fill($big, $bg, 13 * $up);
+                        $pa->clip($big, static fn() => $pa->copyOf($node, $map), 13 * $up);
+                    })
+                    ->color = null;
+            }
+            $panel = $this
+                ->column(0, 0)
+                ->absolute()
+                ->top($y)
+                ->left($x)
+                ->size($w, 0)
+                ->padding(8, 0)
+                ->radius(32)
+                ->systemMaterial('glass')
+                ->clip()
+                ->role(Role::MENU)
+                ->opacity($p);
+            if ($isButton) {
+                $s0 = 0.25 + (0.75 * $pop);
+                $panel->transformOrigin($origin[0], $origin[1])->scale($s0, $s0);
+            } // iOS 26's: of glass, rounded 32, its items apart by no line, a group's by a hairline
+            $tint = $this
+                ->box(0, 0, $t->dark ? 0x1c1c1e : 0xffffff)
+                ->absolute()
+                ->top(0)
+                ->bottom(0)
+                ->start(0)
+                ->end(0)
+                ->radius(32)
+                ->role(Role::NONE)
+                ->borderWidth(1)
+                ->borderColor($t->dark ? 0x000000 : 0xd1d1d6); // tinted, as the system's menu, its items read over any page; a darker edge, floating, as iOS 27's
+            $tint->bgAlpha = $isButton ? 0.9 : 0.6; // a menu over the window as it is: little of it shows through, as the system's blurred glass
+            foreach ($items as $it) {
+                if ($it->type === \MyPHP\MenuItem::SEPARATOR) { // a group's end: a hairline 24 in, 8 apart from the items, as iOS 26's
+                    $this
+                        ->box(0, 1 / max($this->scale, 1.0), $t->border)
+                        ->alignSelf(Node::STRETCH)
+                        ->margin(8, 16)
+                        ->shrink(0);
+                    continue;
                 }
-              $this->end();
+                if ($it->type === \MyPHP\MenuItem::HEADER) {
+                    $this
+                        ->text($it->label, (13.0 * $t->fontSize) / 17.0, $t->textMuted)
+                        ->padding(10, 16 + ($checks ? 32 : 0), 4, 16)
+                        ->singleLine(); // over the labels' column, as iOS's
+                    continue;
+                }
+                $off = $it->disabled || $it->submenu !== [];
+                $row = $this
+                    ->row(0, 12)
+                    ->alignSelf(Node::STRETCH)
+                    ->minHeight(44)
+                    ->padding(0, 16)
+                    ->alignItems(Node::CENTER)
+                    ->focusable()
+                    ->role(Role::MENU_ITEM)
+                    ->label($it->label);
+                $rect = $rt->rectOf($row->id); // as last laid out: where the finger slides and lifts
+                if (!$off && $inside($rect, $slide)) {
+                    $under = (int) $it->id;
+                }
+                if (
+                    !$off
+                    && ($this->hovered($row) && ($this->runtime?->input->mouseDown ?? false) || $inside($rect, $slide))
+                ) {
+                    $row->color = $t->dark ? 0x3a3a3c : 0xe5e5ea;
+                }
+                $fg = $off ? $t->textMuted : ($it->role === 'destructive' ? $t->danger : $t->text);
+                if ($checks) { // the mark of a checked item in a column of its own at the start, in the text's color, as UIMenu's
+                    if ($it->checked) {
+                        $this
+                            ->image(Image::symbol('checkmark', 17, $fg), 20, 20)
+                            ->shrink(0)
+                            ->role(Role::NONE);
+                    } else {
+                        $this->box(20, 20, 0)->shrink(0)->role(Role::NONE)->color = null;
+                    }
+                }
+                if ($icons) { // a column of the items' symbols at their start, 20 wide, as UIMenu's images
+                    if ($it->systemImage !== '') {
+                        $this
+                            ->image(Image::symbol($it->systemImage, 20, $fg), 20, 20)
+                            ->shrink(0)
+                            ->role(Role::NONE);
+                    } else {
+                        $this->box(20, 20, 0)->shrink(0)->role(Role::NONE)->color = null;
+                    }
+                }
+                $this->text($it->label, $t->fontSize, $fg)->singleLine()->grow(1)->shrink(1)->minWidth(0);
+                $this->end();
+                if ($shown && !$off && ($this->clicked($row) || $inside($rect, $lift))) {
+                    $chosen = (int) $it->id;
+                }
+            }
+            $this->end();
             $this->end();
         });
         if ($rt->touchMenu !== null && $under !== ($m['under'] ?? null)) { // slid onto another item: felt, as UIKit's
-            if ($under !== null) { $rt->haptic('selection'); }
+            if ($under !== null) {
+                $rt->haptic('selection');
+            }
             $rt->touchMenu['under'] = $under;
         }
         if ($gone) {
@@ -664,7 +1227,7 @@ trait ContextMobile
             $rt->liftNode = null;
         } elseif ($chosen !== null) { // chosen: it fades out, the choice reaching the item in the next frame (chosen())
             $rt->touchMenu['closing'] = true;
-            ($m['chosen'])($chosen);
+            $m['chosen']($chosen);
             $rt->changed();
         } elseif ($shown && ($this->overlayShortcut($back, Key::ESCAPE) || $this->clickedOutside($back, $panel))) { // a tap beside, Escape, Back: it fades out, nothing chosen
             $rt->touchMenu['closing'] = true;
@@ -693,40 +1256,96 @@ trait ContextMobile
         $chosen = -1;
         $back = $panel = $cancel = null;
         $this->overlay(function () use (&$back, &$panel, &$cancel, &$chosen, $t, $rt, $title, $actions): void {
-            $back = $this->column(0, 0, 0, 0x000000)->at(0, 0)->size($this->width, $this->height)->justify(Node::END)->block();
+            $back = $this
+                ->column(0, 0, 0, 0x000000)
+                ->at(0, 0)
+                ->size($this->width, $this->height)
+                ->justify(Node::END)
+                ->block();
             $back->alpha = 0.4;
-              $panel = $this->column(0, 8)->alignSelf(Node::STRETCH)->padding(0, 8, 8 + $this->windowSafeArea[2], 8)->role(Role::MENU)->label($title);
-              $h = $rt?->rectOf($panel->id)[3] ?? 0.0;
-              $p = $this->animate($panel, 'rise', 1, 0.35);
-              $panel->translate(0, (1 - $p) * $h);
-                $group = $this->column(0, 0, 0, $t->background)->alignSelf(Node::STRETCH)->radius(13)->clip();
-                  if ($title !== '') {
-                      $this->column(0, 0)->alignSelf(Node::STRETCH)->padding(20, 16)->alignItems(Node::CENTER)->borderWidth(0, 0, 1, 0)->borderColor($t->border);
-                        $this->text($title, $t->fontSize, $t->textMuted)->preferredFont(Font::FOOTNOTE)->fontWeight(500);
-                      $this->end();
-                  }
-                  foreach ($actions as $i => $label) {
-                      $destructive = $label !== '' && $label[0] === '!';
-                      if ($destructive) { $label = substr($label, 1); }
-                      $row = $this->column(0, 0)->alignSelf(Node::STRETCH)->size(0, 57)->center()->focusable()->role(Role::MENU_ITEM)->label($label);
-                      if ($i < count($actions) - 1) { $row->borderWidth(0, 0, 1, 0)->borderColor($t->border); }
-                      if ($this->hovered($row) && ($rt?->input->mouseDown ?? false)) { $row->color = $t->surfacePressed; }
-                        $this->text($label, $t->fontSize, $destructive ? $t->danger : $t->accent)->preferredFont(Font::TITLE3)->singleLine();
-                      $this->end();
-                      if ($this->clicked($row)) { $chosen = $i; }
-                  }
+            $panel = $this
+                ->column(0, 8)
+                ->alignSelf(Node::STRETCH)
+                ->padding(0, 8, 8 + $this->windowSafeArea[2], 8)
+                ->role(Role::MENU)
+                ->label($title);
+            $h = $rt?->rectOf($panel->id)[3] ?? 0.0;
+            $p = $this->animate($panel, 'rise', 1, 0.35);
+            $panel->translate(0, (1 - $p) * $h);
+            $group = $this->column(0, 0, 0, $t->background)->alignSelf(Node::STRETCH)->radius(13)->clip();
+            if ($title !== '') {
+                $this
+                    ->column(0, 0)
+                    ->alignSelf(Node::STRETCH)
+                    ->padding(20, 16)
+                    ->alignItems(Node::CENTER)
+                    ->borderWidth(0, 0, 1, 0)
+                    ->borderColor($t->border);
+                $this->text($title, $t->fontSize, $t->textMuted)->preferredFont(Font::FOOTNOTE)->fontWeight(500);
                 $this->end();
-                $cancel = $this->column(0, 0, 0, $t->background)->alignSelf(Node::STRETCH)->radius(13)->size(0, 57)->center()->focusable()->role(Role::BUTTON);
-                if ($this->hovered($cancel) && ($rt?->input->mouseDown ?? false)) { $cancel->color = $t->surfacePressed; }
-                  $this->text($this->texts()->get('cancel'), $t->fontSize, $t->accent)->preferredFont(Font::TITLE3)->fontWeight(600)->singleLine();
+            }
+            foreach ($actions as $i => $label) {
+                $destructive = $label !== '' && $label[0] === '!';
+                if ($destructive) {
+                    $label = substr($label, 1);
+                }
+                $row = $this
+                    ->column(0, 0)
+                    ->alignSelf(Node::STRETCH)
+                    ->size(0, 57)
+                    ->center()
+                    ->focusable()
+                    ->role(Role::MENU_ITEM)
+                    ->label($label);
+                if ($i < (count($actions) - 1)) {
+                    $row->borderWidth(0, 0, 1, 0)->borderColor($t->border);
+                }
+                if ($this->hovered($row) && ($rt?->input->mouseDown ?? false)) {
+                    $row->color = $t->surfacePressed;
+                }
+                $this
+                    ->text($label, $t->fontSize, $destructive ? $t->danger : $t->accent)
+                    ->preferredFont(Font::TITLE3)
+                    ->singleLine();
                 $this->end();
-              $this->end();
+                if ($this->clicked($row)) {
+                    $chosen = $i;
+                }
+            }
+            $this->end();
+            $cancel = $this
+                ->column(0, 0, 0, $t->background)
+                ->alignSelf(Node::STRETCH)
+                ->radius(13)
+                ->size(0, 57)
+                ->center()
+                ->focusable()
+                ->role(Role::BUTTON);
+            if ($this->hovered($cancel) && ($rt?->input->mouseDown ?? false)) {
+                $cancel->color = $t->surfacePressed;
+            }
+            $this
+                ->text($this->texts()->get('cancel'), $t->fontSize, $t->accent)
+                ->preferredFont(Font::TITLE3)
+                ->fontWeight(600)
+                ->singleLine();
+            $this->end();
+            $this->end();
             $this->end();
         });
-        if ($chosen < 0 && ($this->clicked($cancel) || $this->overlayShortcut($back, Key::ESCAPE) || $this->clickedOutside($back, $panel))) {
+        if (
+            $chosen < 0
+            && (
+                $this->clicked($cancel)
+                || $this->overlayShortcut($back, Key::ESCAPE)
+                || $this->clickedOutside($back, $panel)
+            )
+        ) {
             $chosen = self::SHEET_DISMISSED;
         }
-        if ($chosen !== -1) { $open = false; }
+        if ($chosen !== -1) {
+            $open = false;
+        }
         return $chosen;
     }
 
@@ -747,9 +1366,9 @@ trait ContextMobile
         $t = $this->theme;
         $state->overscrolls = true;
         $n = $this->column(0, 0, 1)->alignSelf(Node::STRETCH)->scroll($state);
-          $holder = $this->column(0, 0)->alignSelf(Node::STRETCH);
-            $fn();
-          $this->end();
+        $holder = $this->column(0, 0)->alignSelf(Node::STRETCH);
+        $fn();
+        $this->end();
         $this->end();
         $rest = 60.0;
         $vp = $state->viewport > 0 ? $state->viewport : $this->height;
@@ -758,14 +1377,25 @@ trait ContextMobile
         } else {
             if ($state->released) {
                 $shownNow = Motion::rubberband(-$state->pull, 0, 0, $vp) * -1;
-                if ($shownNow >= $rest && !$refreshing) { $refreshing = true; $n->changed = true; $this->runtime?->haptic('medium'); }
-                $state->pull = 0.0; $state->released = false;
+                if ($shownNow >= $rest && !$refreshing) {
+                    $refreshing = true;
+                    $n->changed = true;
+                    $this->runtime?->haptic('medium');
+                }
+                $state->pull = 0.0;
+                $state->released = false;
             }
             $shown = $this->animateTo($holder, 'pull', $refreshing ? $rest : 0.0, Animation::smooth());
         }
         if ($shown > 0.5) {
             $holder->translate(0, $shown);
-            $spin = $this->spinner()->absolute()->top(max(0.0, ($shown - 20) / 2))->left(0)->right(0)->size(0, 20); // in the room the content leaves
+            $spin = $this
+                ->spinner()
+                ->absolute()
+                ->top(max(0.0, ($shown - 20) / 2))
+                ->left(0)
+                ->right(0)
+                ->size(0, 20); // in the room the content leaves
             $spin->opacity($refreshing ? 1.0 : min(1.0, $shown / $rest));
             $spin->color = $t->textMuted;
         }
@@ -782,8 +1412,18 @@ trait ContextMobile
     public function largeTitle(string $title): Node
     {
         $t = $this->theme;
-        $n = $this->row(0, 0)->alignSelf(Node::STRETCH)->minHeight(52)->padding(0, 16)->alignItems(Node::END)->role(Role::HEADING); // 52 high, higher as the text is larger
-          $this->text($title, Font::preferred(Font::LARGE_TITLE, true, $t->textScale())[0], $t->text)->fontWeight(700)->singleLine()->shrink(1); // UIKit's large title, 34 bold, which only iOS has
+        $n = $this
+            ->row(0, 0)
+            ->alignSelf(Node::STRETCH)
+            ->minHeight(52)
+            ->padding(0, 16)
+            ->alignItems(Node::END)
+            ->role(Role::HEADING); // 52 high, higher as the text is larger
+        $this
+            ->text($title, Font::preferred(Font::LARGE_TITLE, true, $t->textScale())[0], $t->text)
+            ->fontWeight(700)
+            ->singleLine()
+            ->shrink(1); // UIKit's large title, 34 bold, which only iOS has
         $this->end();
         return $n;
     }
@@ -799,8 +1439,11 @@ trait ContextMobile
     public function insetGroupedList(Closure $fn): Node
     {
         $t = $this->theme;
-        $n = $this->scroll(0, 0, 1, $t->groupBackground ?? $t->background)->alignSelf(Node::STRETCH)->role(Role::LIST);
-          $fn();
+        $n = $this
+            ->scroll(0, 0, 1, $t->groupBackground ?? $t->background)
+            ->alignSelf(Node::STRETCH)
+            ->role(Role::LIST);
+        $fn();
         $this->end();
         return $n;
     }
@@ -824,27 +1467,49 @@ trait ContextMobile
     public function section(string $header, Closure $rows, string $footer = ''): Node
     {
         $t = $this->theme;
-        $n = $this->column(0, 0)->alignSelf(Node::STRETCH)->padding($header === '' ? 16 : 0, 16, 0, 16)->role(Role::GROUP); // without a header, as much room above its group as at its sides
-        if ($header !== '') { $n->label($header); }
-          $touch = $this->runtime?->touch ?? false;
-          if ($header !== '') { // iOS 26's: as written, the body's size, muted; the Mac's: the headline style, as System Settings' groups
-              $this->text($header, $t->fontSize, $touch ? $t->textMuted : $t->text)->preferredFont($touch ? Font::BODY : Font::HEADLINE)->padding(16, 16, 7, 16)->role(Role::HEADING);
-          }
-          $group = $this->column(0, 0, 0, $t->groupSurface ?? $t->surface)->alignSelf(Node::STRETCH)->radius($t->groupRadius)->clip();
-            $rows();
-          $this->end();
-          $group->drawOver(static function (Painter $p, array $r, Node $group) use ($touch): void { // the separators: under each row but the last, a hairline from 16 in, to 16 short of the end on a phone (iOS 26's), to the end on the Mac
-              $rows = array_values(array_filter($group->kids, static fn(Node $k): bool => !$k->absolute));
-              for ($i = 0, $last = count($rows) - 1; $i < $last; $i++) {
-                  $k = $rows[$i];
-                  if (($k->hideSeparators & Node::SEPARATOR_BELOW) !== 0 || ($rows[$i + 1]->hideSeparators & Node::SEPARATOR_ABOVE) !== 0) { continue; } // listRowSeparator(.hidden) of either row
-                  $hair = $touch ? 1 / max($p->scale(), 1.0) : 1.0; // a phone's: one pixel, as UIKit's separators on every screen
-                  $p->fill([$r[0] + 16, $k->y + $k->h - $hair, $r[2] - ($touch ? 32 : 16), $hair], $p->theme()->border);
-              }
-          });
-          if ($footer !== '') {
-              $this->text($footer, $t->fontSize, $t->textMuted)->preferredFont(($this->runtime?->touch ?? false) ? Font::FOOTNOTE : Font::SUBHEADLINE)->padding(7, 16, 16, 16);
-          }
+        $n = $this
+            ->column(0, 0)
+            ->alignSelf(Node::STRETCH)
+            ->padding($header === '' ? 16 : 0, 16, 0, 16)
+            ->role(Role::GROUP); // without a header, as much room above its group as at its sides
+        if ($header !== '') {
+            $n->label($header);
+        }
+        $touch = $this->runtime?->touch ?? false;
+        if ($header !== '') { // iOS 26's: as written, the body's size, muted; the Mac's: the headline style, as System Settings' groups
+            $this
+                ->text($header, $t->fontSize, $touch ? $t->textMuted : $t->text)
+                ->preferredFont($touch ? Font::BODY : Font::HEADLINE)
+                ->padding(16, 16, 7, 16)
+                ->role(Role::HEADING);
+        }
+        $group = $this
+            ->column(0, 0, 0, $t->groupSurface ?? $t->surface)
+            ->alignSelf(Node::STRETCH)
+            ->radius($t->groupRadius)
+            ->clip();
+        $rows();
+        $this->end();
+        $group->drawOver(static function (Painter $p, array $r, Node $group) use ($touch): void { // the separators: under each row but the last, a hairline from 16 in, to 16 short of the end on a phone (iOS 26's), to the end on the Mac
+            $rows = array_values(array_filter($group->kids, static fn(Node $k): bool => !$k->absolute));
+            for ($i = 0, $last = count($rows) - 1; $i < $last; $i++) {
+                $k = $rows[$i];
+                if (
+                    ($k->hideSeparators & Node::SEPARATOR_BELOW) !== 0
+                    || ($rows[$i + 1]->hideSeparators & Node::SEPARATOR_ABOVE) !== 0
+                ) {
+                    continue;
+                } // listRowSeparator(.hidden) of either row
+                $hair = $touch ? 1 / max($p->scale(), 1.0) : 1.0; // a phone's: one pixel, as UIKit's separators on every screen
+                $p->fill([$r[0] + 16, $k->y + $k->h - $hair, $r[2] - ($touch ? 32 : 16), $hair], $p->theme()->border);
+            }
+        });
+        if ($footer !== '') {
+            $this
+                ->text($footer, $t->fontSize, $t->textMuted)
+                ->preferredFont($this->runtime?->touch ?? false ? Font::FOOTNOTE : Font::SUBHEADLINE)
+                ->padding(7, 16, 16, 16);
+        }
         $this->end();
         return $n;
     }
@@ -887,42 +1552,84 @@ trait ContextMobile
         $this->swipedRow = $n;
         $width = max($rt?->rectOf($n->id)[2] ?? $this->width, $total + 48); // the row's, last laid out
         $full = max($total + 48, $width * 0.5); // let go past this, the first action is performed
-        $makePast = static fn() => new class { public bool $past = false; };
+        $makePast = static fn() => new class {
+            public bool $past = false;
+        };
         $kept = $rt?->local($n->id, $makePast, null, 'past') ?? $makePast(); // whether the finger last held it past $full
-          $inner = $this->column(0, 0, 1)->alignSelf(Node::STRETCH)->alignItems(Node::START)->focusable()->role(Role::LIST_ITEM); // the press target, so the drag is its; its content at the start, as a row's
-            $content();
-          $this->end();
-          $offset = $rt?->dragRecs[$inner->id]->own ?? [0.0, 0.0]; // where the row rests, kept with its drag record between frames
-          $this->draggable($inner, $offset, new DraggableOptions(Node::HORIZONTAL,
-              bounds: $rtl ? [0, 0, $width, 0] : [-$width, 0, $width, 0],
-              snap: fn(array $p) => $kept->past ? [$sign * $width, 0.0] : (abs($p[0]) > $total / 2 ? [$sign * $total, 0.0] : [0.0, 0.0]))); // the full swipe by where the finger was, open or closed by where the flick carries it
-          $shown = $this->dragOffset($inner);
-          $open = abs($shown[0]) > 0.5;
-          if ($this->dragging($inner)) {
-              $past = abs($shown[0]) >= $full;
-              if ($past !== $kept->past) { $rt?->haptic('medium'); } // crossing it, either way, as UIKit's full swipe
-              $kept->past = $past;
-          }
-          $buttons = [];
-          if ($open) { // the room the content leaves at its end, the buttons in it, the first nearest the content; closed, there is nothing of them to tap or read
-              $room = min(abs($shown[0]), $width);
-              $strip = $this->row(0, 0)->absolute()->top(0)->bottom(0)->end(0)->size($room, 0)->clip()->justify(Node::END)->alignItems(Node::STRETCH);
-              foreach ($actions as $i => $label) {
-                  if ($kept->past && $i > 0) { continue; } // past it, the first button alone, across the room
-                  $destructive = $label !== '' && $label[0] === '!';
-                  if ($destructive) { $label = substr($label, 1); }
-                  $bg = $destructive ? $t->danger : $t->textMuted;
-                  $b = $this->column(0, 0, 0, $bg)->size($kept->past ? max($room, $widths[$i]) : $widths[$i], 0)->shrink(0)->center()->focusable()->role(Role::BUTTON)->label($label);
-                  if ($this->hovered($b) && ($rt?->input->mouseDown ?? false)) { $b->color = Theme::mix($bg, 0x000000, 0.15); }
-                    $this->text($label, $t->fontSize, (Theme::luminance($bg) & 255) > 165 ? $t->text : 0xffffff)->singleLine(); // white on the gray and the red, as UIKit's; the theme's text, 17 on a phone
-                  $this->end();
-                  $buttons[$i] = $b;
-              }
-              $this->end();
-          }
+        $inner = $this
+            ->column(0, 0, 1)
+            ->alignSelf(Node::STRETCH)
+            ->alignItems(Node::START)
+            ->focusable()
+            ->role(Role::LIST_ITEM); // the press target, so the drag is its; its content at the start, as a row's
+        $content();
         $this->end();
-        $close = static function () use (&$offset, $rt): void { $offset = [0.0, 0.0]; $rt?->changed(); };
-        if (abs($offset[0]) == $width && !$this->dragging($inner) && abs($shown[0]) >= $width * 0.97) { // let go past $full, and slid out of the row (the spring's tail not waited for): the full swipe performs the first action
+        $offset = $rt?->dragRecs[$inner->id]->own ?? [0.0, 0.0]; // where the row rests, kept with its drag record between frames
+        $this->draggable($inner, $offset, new DraggableOptions(
+            Node::HORIZONTAL,
+            bounds: $rtl ? [0, 0, $width, 0] : [-$width, 0, $width, 0],
+            snap: fn(array $p) => (
+                $kept->past ? [$sign * $width, 0.0] : (abs($p[0]) > ($total / 2) ? [$sign * $total, 0.0] : [0.0, 0.0])
+            ),
+        )); // the full swipe by where the finger was, open or closed by where the flick carries it
+        $shown = $this->dragOffset($inner);
+        $open = abs($shown[0]) > 0.5;
+        if ($this->dragging($inner)) {
+            $past = abs($shown[0]) >= $full;
+            if ($past !== $kept->past) {
+                $rt?->haptic('medium');
+            } // crossing it, either way, as UIKit's full swipe
+            $kept->past = $past;
+        }
+        $buttons = [];
+        if ($open) { // the room the content leaves at its end, the buttons in it, the first nearest the content; closed, there is nothing of them to tap or read
+            $room = min(abs($shown[0]), $width);
+            $strip = $this
+                ->row(0, 0)
+                ->absolute()
+                ->top(0)
+                ->bottom(0)
+                ->end(0)
+                ->size($room, 0)
+                ->clip()
+                ->justify(Node::END)
+                ->alignItems(Node::STRETCH);
+            foreach ($actions as $i => $label) {
+                if ($kept->past && $i > 0) {
+                    continue;
+                } // past it, the first button alone, across the room
+                $destructive = $label !== '' && $label[0] === '!';
+                if ($destructive) {
+                    $label = substr($label, 1);
+                }
+                $bg = $destructive ? $t->danger : $t->textMuted;
+                $b = $this
+                    ->column(0, 0, 0, $bg)
+                    ->size($kept->past ? max($room, $widths[$i]) : $widths[$i], 0)
+                    ->shrink(0)
+                    ->center()
+                    ->focusable()
+                    ->role(Role::BUTTON)
+                    ->label($label);
+                if ($this->hovered($b) && ($rt?->input->mouseDown ?? false)) {
+                    $b->color = Theme::mix($bg, 0x000000, 0.15);
+                }
+                $this->text(
+                    $label,
+                    $t->fontSize,
+                    (Theme::luminance($bg) & 255) > 165 ? $t->text : 0xffffff,
+                )->singleLine(); // white on the gray and the red, as UIKit's; the theme's text, 17 on a phone
+                $this->end();
+                $buttons[$i] = $b;
+            }
+            $this->end();
+        }
+        $this->end();
+        $close = static function () use (&$offset, $rt): void {
+            $offset = [0.0, 0.0];
+            $rt?->changed();
+        };
+        if (abs($offset[0]) == $width && !$this->dragging($inner) && abs($shown[0]) >= ($width * 0.97)) { // let go past $full, and slid out of the row (the spring's tail not waited for): the full swipe performs the first action
             $action = 0;
             $kept->past = false;
             if ($actions[0] !== '' && $actions[0][0] === '!') { // destructive: the row goes, so it is back in place at once, not sliding in again (the next row takes its place)
@@ -934,16 +1641,24 @@ trait ContextMobile
             }
         }
         foreach ($buttons as $i => $b) {
-            if ($this->clicked($b)) { $action = $i; $close(); }
+            if ($this->clicked($b)) {
+                $action = $i;
+                $close();
+            }
         }
         if ($rt !== null) { // its actions offered by a screen reader, as UIKit's swipe actions are (the row's custom actions): one chosen there is performed as tapped
             $rt->swipeActionsOf[$inner->id] = array_map(static fn(string $l) => ltrim($l, '!'), $actions);
-            if (($chosen = $rt->takeSwipeAction($inner->id)) >= 0 && $chosen < count($actions)) { $action = $chosen; $close(); }
+            if (($chosen = $rt->takeSwipeAction($inner->id)) >= 0 && $chosen < count($actions)) {
+                $action = $chosen;
+                $close();
+            }
         }
         if ($open && abs($offset[0]) == $total && $this->clicked($inner)) { // a tap on an open row closes it
             $close();
         }
-        if ($rt !== null) { $rt->dragRecs[$inner->id]->own = $offset; }
+        if ($rt !== null) {
+            $rt->dragRecs[$inner->id]->own = $offset;
+        }
         return $inner;
     }
 
@@ -960,16 +1675,36 @@ trait ContextMobile
     {
         $t = $this->theme;
         $rt = $this->runtime;
-        $n = $this->row(0, 8)->alignSelf(Node::STRETCH)->minHeight($t->rowHeight)->padding(0, 16)->alignItems(Node::CENTER)->focusable()->role(Role::BUTTON)->label($detail === '' ? $title : "$title, $detail"); // 44 high, as a grouped list's other rows; its text the theme's: a phone's 17, the desktop's as its other rows'
-        if ($this->hovered($n) && ($rt?->input->mouseDown ?? false)) { $n->color = $t->surfacePressed; }
-          $this->text($title, $t->fontSize, $t->text)->singleLine()->grow(1)->shrink($detail === '' ? 1 : 0); // the title whole, as UIKit's value1 cell: the detail shortens first
-          if ($detail !== '') {
-              $this->text($detail, $t->fontSize, $t->textMuted)->singleLine()->shrink(1)->minWidth(0);
-          }
-          if ($disclosure) {
-              $a = $this->box(8, 20, 0)->shrink(0); $a->color = null;
-              $a->draw(static fn(Painter $p, array $r) => self::disclosure($p->displayList(), [$r[0] - 6, $r[1], 20, 20], 0, Theme::mix($p->theme()->textMuted, $p->theme()->surface, 0.3)));
-          }
+        $n = $this
+            ->row(0, 8)
+            ->alignSelf(Node::STRETCH)
+            ->minHeight($t->rowHeight)
+            ->padding(0, 16)
+            ->alignItems(Node::CENTER)
+            ->focusable()
+            ->role(Role::BUTTON)
+            ->label($detail === '' ? $title : "$title, $detail"); // 44 high, as a grouped list's other rows; its text the theme's: a phone's 17, the desktop's as its other rows'
+        if ($this->hovered($n) && ($rt?->input->mouseDown ?? false)) {
+            $n->color = $t->surfacePressed;
+        }
+        $this
+            ->text($title, $t->fontSize, $t->text)
+            ->singleLine()
+            ->grow(1)
+            ->shrink($detail === '' ? 1 : 0); // the title whole, as UIKit's value1 cell: the detail shortens first
+        if ($detail !== '') {
+            $this->text($detail, $t->fontSize, $t->textMuted)->singleLine()->shrink(1)->minWidth(0);
+        }
+        if ($disclosure) {
+            $a = $this->box(8, 20, 0)->shrink(0);
+            $a->color = null;
+            $a->draw(static fn(Painter $p, array $r) => self::disclosure(
+                $p->displayList(),
+                [$r[0] - 6, $r[1], 20, 20],
+                0,
+                Theme::mix($p->theme()->textMuted, $p->theme()->surface, 0.3),
+            ));
+        }
         $this->end();
         return $n;
     }

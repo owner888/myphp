@@ -1,4 +1,5 @@
 <?php
+
 // Copyright 2020 The Ebiten Authors
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
@@ -20,7 +21,17 @@ declare(strict_types=1);
 namespace MyPHP\UI\Shader\Msl;
 
 use LogicException;
-use MyPHP\UI\Shader\Ir\{BasicType, Block, BuiltinFunc, Constant, Expr, ExprType, Func, Op, Program, StmtType, Type};
+use MyPHP\UI\Shader\Ir\BasicType;
+use MyPHP\UI\Shader\Ir\Block;
+use MyPHP\UI\Shader\Ir\BuiltinFunc;
+use MyPHP\UI\Shader\Ir\Constant;
+use MyPHP\UI\Shader\Ir\Expr;
+use MyPHP\UI\Shader\Ir\ExprType;
+use MyPHP\UI\Shader\Ir\Func;
+use MyPHP\UI\Shader\Ir\Op;
+use MyPHP\UI\Shader\Ir\Program;
+use MyPHP\UI\Shader\Ir\StmtType;
+use MyPHP\UI\Shader\Ir\Type;
 
 /**
  * The Metal Shading Language backend (shaderir's msl): compile() writes a
@@ -50,7 +61,9 @@ final class Msl
     private array $vertexFuncIndices = [];
 
     /** For a fragment library (fragment()), whose functions take no front_facing: the reference implementation's renderers draw only front faces. */
-    private function __construct(private readonly bool $library = false) {}
+    private function __construct(
+        private readonly bool $library = false,
+    ) {}
 
     private function isVertexFunc(int $index): bool
     {
@@ -75,40 +88,40 @@ final class Msl
     public static function prelude(): string
     {
         return <<<'MSL'
-            #include <metal_stdlib>
+        #include <metal_stdlib>
 
-            using namespace metal;
+        using namespace metal;
 
-            constexpr sampler __texelSampler(coord::pixel, filter::nearest, address::clamp_to_zero);
+        constexpr sampler __texelSampler(coord::pixel, filter::nearest, address::clamp_to_zero);
 
-            template<typename T, typename U>
-            T mod(T x, U y) {
-            	return x - y * floor(x/y);
-            }
+        template<typename T, typename U>
+        T mod(T x, U y) {
+        	return x - y * floor(x/y);
+        }
 
-            // Metal defines sign only for floating-point types. These overloads cover int and ivecN arguments.
-            int sign(int x) {
-            	return int(x > 0) - int(x < 0);
-            }
+        // Metal defines sign only for floating-point types. These overloads cover int and ivecN arguments.
+        int sign(int x) {
+        	return int(x > 0) - int(x < 0);
+        }
 
-            int2 sign(int2 x) {
-            	return int2(x > 0) - int2(x < 0);
-            }
+        int2 sign(int2 x) {
+        	return int2(x > 0) - int2(x < 0);
+        }
 
-            int3 sign(int3 x) {
-            	return int3(x > 0) - int3(x < 0);
-            }
+        int3 sign(int3 x) {
+        	return int3(x > 0) - int3(x < 0);
+        }
 
-            int4 sign(int4 x) {
-            	return int4(x > 0) - int4(x < 0);
-            }
-            MSL;
+        int4 sign(int4 x) {
+        	return int4(x > 0) - int4(x < 0);
+        }
+        MSL;
     }
 
     /** $p as a Metal library with its entry points, Vertex and Fragment, those it has (msl.Compile). */
     public static function compile(Program $p): string
     {
-        $c = new self;
+        $c = new self();
         $c->assignedAttributes = $p->assignedAttributes();
         if ($p->vertexFunc !== null) {
             foreach ($p->reachableFuncsFromBlock($p->vertexFunc) as $f) {
@@ -161,7 +174,13 @@ final class Msl
         }
 
         if ($hasVertex) {
-            array_push($lines, '', sprintf('vertex Varyings %s(', self::VERTEX_NAME), "\tuint vid [[vertex_id]],", "\tconst device Attributes* attributes [[buffer(0)]]");
+            array_push(
+                $lines,
+                '',
+                sprintf('vertex Varyings %s(', self::VERTEX_NAME),
+                "\tuint vid [[vertex_id]],",
+                "\tconst device Attributes* attributes [[buffer(0)]]",
+            );
             if ($p->uniforms !== []) {
                 $lines[count($lines) - 1] .= ',';
                 $lines[] = "\tconstant Uniforms& uniforms [[buffer(1)]]";
@@ -176,7 +195,11 @@ final class Msl
                 if (!$c->assignedAttributes[$i]) {
                     continue;
                 }
-                $lines[] = sprintf("\t%s = %s;", $c->varDecl($a, self::attributeCopyName($i), false), self::attributeName($i));
+                $lines[] = sprintf(
+                    "\t%s = %s;",
+                    $c->varDecl($a, self::attributeCopyName($i), false),
+                    self::attributeName($i),
+                );
             }
             array_push($lines, ...$c->block($p, $p->vertexFunc, $p->vertexFunc, 0));
             $last = sprintf("\treturn %s;", self::VERTEX_OUT);
@@ -187,7 +210,12 @@ final class Msl
         }
 
         if ($hasFragment) {
-            array_push($lines, '', sprintf('fragment float4 %s(', self::FRAGMENT_NAME), "\tVaryings varyings [[stage_in]]");
+            array_push(
+                $lines,
+                '',
+                sprintf('fragment float4 %s(', self::FRAGMENT_NAME),
+                "\tVaryings varyings [[stage_in]]",
+            );
             if ($p->uniforms !== []) {
                 $lines[count($lines) - 1] .= ',';
                 $lines[] = "\tconstant Uniforms& uniforms [[buffer(0)]]";
@@ -219,7 +247,7 @@ final class Msl
             $st[] = '};';
         }
         $ls = str_replace('{{.Structs}}', implode("\n", $st), $ls);
-        return trim((string)preg_replace('/\n\n+/', "\n\n", $ls)) . "\n";
+        return trim((string) preg_replace('/\n\n+/', "\n\n", $ls)) . "\n";
     }
 
     private function typ(Type $t): string
@@ -248,10 +276,20 @@ final class Msl
             BasicType::BOOL => 'false',
             BasicType::INT => '0',
             BasicType::UINT => '0u',
-            BasicType::FLOAT, BasicType::VEC2, BasicType::VEC3, BasicType::VEC4,
-            BasicType::IVEC2, BasicType::IVEC3, BasicType::IVEC4,
-            BasicType::UVEC2, BasicType::UVEC3, BasicType::UVEC4,
-            BasicType::MAT2, BasicType::MAT3, BasicType::MAT4 => self::basicTypeString($t->main) . '(0)',
+            BasicType::FLOAT,
+            BasicType::VEC2,
+            BasicType::VEC3,
+            BasicType::VEC4,
+            BasicType::IVEC2,
+            BasicType::IVEC3,
+            BasicType::IVEC4,
+            BasicType::UVEC2,
+            BasicType::UVEC3,
+            BasicType::UVEC4,
+            BasicType::MAT2,
+            BasicType::MAT3,
+            BasicType::MAT4,
+                => self::basicTypeString($t->main) . '(0)',
             default => throw new LogicException(sprintf('msl: unexpected type: %s', $this->typ($t))),
         };
     }
@@ -302,15 +340,15 @@ final class Msl
                 return Constant::boolVal($v) ? 'true' : 'false';
             case Constant::INT:
                 [$x] = Constant::int64Val($v);
-                return $unsigned ? sprintf('%du', $x & 0xFFFFFFFF) : (string)$x;
+                return $unsigned ? sprintf('%du', $x & 0xFFFFFFFF) : (string) $x;
             case Constant::FLOAT:
                 [$x] = Constant::float64Val($v);
-                if (floor($x) === $x && abs($x) < 2 ** 63) {
-                    return sprintf('%d.0', (int)$x);
+                if (floor($x) === $x && abs($x) < (2 ** 63)) {
+                    return sprintf('%d.0', (int) $x);
                 }
                 // PHP writes the exponent with as few digits as it takes, Go with two at least.
                 [$m, $e] = explode('e', sprintf('%.10e', $x));
-                return sprintf('%se%s%02d', $m, $e[0], (int)substr($e, 1));
+                return sprintf('%se%s%02d', $m, $e[0], (int) substr($e, 1));
         }
         return sprintf('?(unexpected literal: %s)', $v);
     }
@@ -335,9 +373,11 @@ final class Msl
             $na = count($p->attributes);
             $nv = count($p->varyings);
             return match (true) {
-                $idx < $na => $this->assignedAttributes[$idx] ? self::attributeCopyName($idx) : self::attributeName($idx),
+                $idx < $na => $this->assignedAttributes[$idx]
+                    ? self::attributeCopyName($idx)
+                    : self::attributeName($idx),
                 $idx === $na => self::VERTEX_OUT . '.Position',
-                $idx < $na + $nv + 1 => sprintf('%s.M%d', self::VERTEX_OUT, $idx - $na - 1),
+                $idx < ($na + $nv + 1) => sprintf('%s.M%d', self::VERTEX_OUT, $idx - $na - 1),
                 default => sprintf('l%d', $idx - ($na + $nv + 1)),
             };
         }
@@ -345,7 +385,7 @@ final class Msl
             $nv = count($p->varyings);
             return match (true) {
                 $idx === 0 => self::VERTEX_OUT . '.Position',
-                $idx < $nv + 1 => sprintf('%s.M%d', self::VERTEX_OUT, $idx - 1),
+                $idx < ($nv + 1) => sprintf('%s.M%d', self::VERTEX_OUT, $idx - 1),
                 default => sprintf('l%d', $idx - ($nv + 1)),
             };
         }
@@ -398,7 +438,12 @@ final class Msl
                     default => sprintf('(%s) %s (%s)', $l, self::opString($e->op), $r),
                 };
             case ExprType::SELECTION:
-                return sprintf('(%s) ? (%s) : (%s)', $this->expr($p, $topBlock, $e->exprs[0]), $this->expr($p, $topBlock, $e->exprs[1]), $this->expr($p, $topBlock, $e->exprs[2]));
+                return sprintf(
+                    '(%s) ? (%s) : (%s)',
+                    $this->expr($p, $topBlock, $e->exprs[0]),
+                    $this->expr($p, $topBlock, $e->exprs[1]),
+                    $this->expr($p, $topBlock, $e->exprs[2]),
+                );
             case ExprType::CALL:
                 $callee = $e->exprs[0];
                 $builtin = $callee->type === ExprType::BUILTIN_FUNC_EXPR;
@@ -420,9 +465,16 @@ final class Msl
                 if ($builtin && $callee->builtinFunc === BuiltinFunc::TEXEL_AT) {
                     // Floor the position so that a negative position is out of the texture.
                     // Without this, the nearest filter rounds the position to the nearest texel.
-                    return sprintf('%s.sample(__texelSampler, floor(%s))', $args[0], implode(', ', array_slice($args, 1)));
+                    return sprintf(
+                        '%s.sample(__texelSampler, floor(%s))',
+                        $args[0],
+                        implode(', ', array_slice($args, 1)),
+                    );
                 }
-                if ($builtin && ($callee->builtinFunc === BuiltinFunc::MIN || $callee->builtinFunc === BuiltinFunc::MAX)) {
+                if (
+                    $builtin
+                    && ($callee->builtinFunc === BuiltinFunc::MIN || $callee->builtinFunc === BuiltinFunc::MAX)
+                ) {
                     $f = $this->expr($p, $topBlock, $callee);
                     $result = $args[0];
                     for ($i = 1; $i < count($args); $i++) {
@@ -435,9 +487,17 @@ final class Msl
                 }
                 return sprintf('%s(%s)', $this->expr($p, $topBlock, $callee), implode(', ', $args));
             case ExprType::FIELD_SELECTOR:
-                return sprintf('(%s).%s', $this->expr($p, $topBlock, $e->exprs[0]), $this->expr($p, $topBlock, $e->exprs[1]));
+                return sprintf(
+                    '(%s).%s',
+                    $this->expr($p, $topBlock, $e->exprs[0]),
+                    $this->expr($p, $topBlock, $e->exprs[1]),
+                );
             case ExprType::INDEX:
-                return sprintf('(%s)[%s]', $this->expr($p, $topBlock, $e->exprs[0]), $this->expr($p, $topBlock, $e->exprs[1]));
+                return sprintf(
+                    '(%s)[%s]',
+                    $this->expr($p, $topBlock, $e->exprs[0]),
+                    $this->expr($p, $topBlock, $e->exprs[1]),
+                );
         }
         return "?(unexpected expr: $e->type)";
     }
@@ -465,12 +525,20 @@ final class Msl
                     $lines[] = $idt . '}';
                     break;
                 case StmtType::ASSIGN:
-                    $lines[] = sprintf('%s%s = %s;', $idt, $this->expr($p, $topBlock, $s->exprs[0]), $this->expr($p, $topBlock, $s->exprs[1]));
+                    $lines[] = sprintf(
+                        '%s%s = %s;',
+                        $idt,
+                        $this->expr($p, $topBlock, $s->exprs[0]),
+                        $this->expr($p, $topBlock, $s->exprs[1]),
+                    );
                     break;
                 case StmtType::INIT:
                     // In the vertex function, varying values are the output parameters.
                     // These values are represented as a struct and do not need to be initialized.
-                    if ($topBlock !== $p->vertexFunc || $s->initIndex >= count($p->attributes) + count($p->varyings) + 1) {
+                    if (
+                        $topBlock !== $p->vertexFunc
+                        || $s->initIndex >= (count($p->attributes) + count($p->varyings) + 1)
+                    ) {
                         $lines[] = $this->initVariable($p, $topBlock, $block, $s->initIndex, false, $level);
                     }
                     break;
@@ -495,7 +563,13 @@ final class Msl
                         default => "$v -= " . self::numberLiteral(Constant::unaryOp('-', $s->forDelta, 0), $unsigned),
                     };
                     $op = match ($s->forOp) {
-                        Op::LESS_THAN_OP, Op::LESS_THAN_EQUAL_OP, Op::GREATER_THAN_OP, Op::GREATER_THAN_EQUAL_OP, Op::EQUAL_OP, Op::NOT_EQUAL_OP => self::opString($s->forOp),
+                        Op::LESS_THAN_OP,
+                        Op::LESS_THAN_EQUAL_OP,
+                        Op::GREATER_THAN_OP,
+                        Op::GREATER_THAN_EQUAL_OP,
+                        Op::EQUAL_OP,
+                        Op::NOT_EQUAL_OP,
+                            => self::opString($s->forOp),
                         default => "?(unexpected op: $s->forOp)",
                     };
                     if (count($s->exprs) === 2) {
@@ -690,21 +764,21 @@ final class Msl
                 [$s, $a] = self::sizeAlign($t->sub[0]);
                 $stride = self::roundUp($s, $a);
                 for ($i = 0; $i < $t->length; $i++) {
-                    $walk($t->sub[0], $base + $i * $stride);
+                    $walk($t->sub[0], $base + ($i * $stride));
                 }
             } elseif ($t->isMatrix()) {
                 $n = $t->matrixSize();
                 $col = new Type(Type::vectorOf(BasicType::FLOAT, $n));
                 [, $a] = self::sizeAlign($col);
                 for ($c = 0; $c < $n; $c++) {
-                    $walk($col, $base + $c * self::roundUp(4 * $n, $a));
+                    $walk($col, $base + ($c * self::roundUp(4 * $n, $a)));
                 }
             } elseif ($t->main === BasicType::BOOL) {
                 $out[] = $base;
             } else {
                 $n = max($t->vectorElementCount(), 1);
                 for ($i = 0; $i < $n; $i++) {
-                    $out[] = $base + 4 * $i;
+                    $out[] = $base + (4 * $i);
                 }
             }
         };
@@ -719,11 +793,20 @@ final class Msl
         switch ($t->main) {
             case BasicType::BOOL:
                 return [1, 1];
-            case BasicType::INT: case BasicType::UINT: case BasicType::FLOAT:
+            case BasicType::INT:
+            case BasicType::UINT:
+            case BasicType::FLOAT:
                 return [4, 4];
-            case BasicType::VEC2: case BasicType::IVEC2: case BasicType::UVEC2:
+            case BasicType::VEC2:
+            case BasicType::IVEC2:
+            case BasicType::UVEC2:
                 return [8, 8];
-            case BasicType::VEC3: case BasicType::IVEC3: case BasicType::UVEC3: case BasicType::VEC4: case BasicType::IVEC4: case BasicType::UVEC4:
+            case BasicType::VEC3:
+            case BasicType::IVEC3:
+            case BasicType::UVEC3:
+            case BasicType::VEC4:
+            case BasicType::IVEC4:
+            case BasicType::UVEC4:
                 return [16, 16];
             case BasicType::MAT2:
                 return [16, 8];
@@ -796,7 +879,13 @@ final class Msl
             $params[] = $c->varDecl($t, $n, false);
             $args[] = $n;
         }
-        array_push($lines, '', sprintf('float4 %s(%s) {', $name, implode(', ', $params)), sprintf("\treturn F%d(%s);", $entry->index, implode(', ', $args)), '}');
+        array_push(
+            $lines,
+            '',
+            sprintf('float4 %s(%s) {', $name, implode(', ', $params)),
+            sprintf("\treturn F%d(%s);", $entry->index, implode(', ', $args)),
+            '}',
+        );
 
         return $c->finish(implode("\n", $lines));
     }

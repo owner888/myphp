@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Reactive;
@@ -46,9 +47,18 @@ final class Observer
     private static array $fileGen = [];
 
     private const EVENT_MODIFIERS = [
-        'onTapGesture' => true, 'onAppear' => true, 'onDisappear' => true, 'task' => true,
-        'onChange' => true, 'onHover' => true, 'onSubmit' => true, 'onKeyPress' => true,
-        'refreshable' => true, 'onMove' => true, 'onChanged' => true, 'onEnded' => true,
+        'onTapGesture' => true,
+        'onAppear' => true,
+        'onDisappear' => true,
+        'task' => true,
+        'onChange' => true,
+        'onHover' => true,
+        'onSubmit' => true,
+        'onKeyPress' => true,
+        'refreshable' => true,
+        'onMove' => true,
+        'onChanged' => true,
+        'onEnded' => true,
     ];
 
     /** Runs $fn within reactive $scope, recording both hooked and plain property dependencies. */
@@ -87,7 +97,7 @@ final class Observer
                 }
             }
             foreach (array_keys(get_object_vars($state)) as $prop) {
-                self::addTarget($scope, $targets, $seen, $state, (string)$prop);
+                self::addTarget($scope, $targets, $seen, $state, (string) $prop);
             }
             $scope->setTargets('root:' . spl_object_id($state), $targets);
         }
@@ -233,7 +243,9 @@ final class Observer
         }
         $vars = get_object_vars($o);
         foreach ($vars as $k => $v) {
-            if (is_object($v)) { $vars[$k] = spl_object_id($v); }
+            if (is_object($v)) {
+                $vars[$k] = spl_object_id($v);
+            }
         }
         return [spl_object_id($o), $vars];
     }
@@ -248,7 +260,9 @@ final class Observer
         $prefix = "$file:";
         foreach ([&self::$closureCache, &self::$lineCursor] as &$cache) {
             foreach (array_keys($cache) as $key) {
-                if (str_starts_with($key, $prefix)) { unset($cache[$key]); }
+                if (str_starts_with($key, $prefix)) {
+                    unset($cache[$key]);
+                }
             }
         }
         unset($cache);
@@ -292,15 +306,19 @@ final class Observer
     private static function bindClosure(Scope $scope, Closure $fn): void
     {
         $rf = new ReflectionFunction($fn);
-        $file = (string)$rf->getFileName();
-        $start = (int)$rf->getStartLine();
-        $end = (int)$rf->getEndLine();
+        $file = (string) $rf->getFileName();
+        $start = (int) $rf->getStartLine();
+        $end = (int) $rf->getEndLine();
         // The objects it captured are part of the key: the same closure made again over another object (a row's
         // item) targets that object's properties, not those of the one it was first made over.
         $key = "$file:$start:$end:" . (self::$fileGen[$file] ?? 0);
-        if (($bound = $rf->getClosureThis()) !== null) { $key .= ':' . spl_object_id($bound); }
+        if (($bound = $rf->getClosureThis()) !== null) {
+            $key .= ':' . spl_object_id($bound);
+        }
         foreach ($rf->getClosureUsedVariables() as $v) {
-            if (is_object($v) && !$v instanceof Closure) { $key .= ':' . spl_object_id($v); }
+            if (is_object($v) && !$v instanceof Closure) {
+                $key .= ':' . spl_object_id($v);
+            }
         }
         if ($scope->hasClosureKey($key)) {
             foreach ($scope->targets() as [$ref, $prop]) {
@@ -322,17 +340,22 @@ final class Observer
      * @param array<string, true> $seen
      * @param array<int, true> $visitedClosures
      */
-    private static function collectClosureTargets(Scope $scope, Closure $fn, array &$targets, array &$seen, array &$visitedClosures): void
-    {
+    private static function collectClosureTargets(
+        Scope $scope,
+        Closure $fn,
+        array &$targets,
+        array &$seen,
+        array &$visitedClosures,
+    ): void {
         $cid = spl_object_id($fn);
         if (isset($visitedClosures[$cid])) {
             return;
         }
         $visitedClosures[$cid] = true;
         $rf = new ReflectionFunction($fn);
-        $file = (string)$rf->getFileName();
-        $start = (int)$rf->getStartLine();
-        $end = (int)$rf->getEndLine();
+        $file = (string) $rf->getFileName();
+        $start = (int) $rf->getStartLine();
+        $end = (int) $rf->getEndLine();
         $thisObj = $rf->getClosureThis();
         $used = $rf->getClosureUsedVariables();
         $vars = $used;
@@ -366,7 +389,7 @@ final class Observer
                     self::collectClosureTargets($scope, $val, $targets, $seen, $visitedClosures);
                 } elseif (is_object($val) && !self::isEngineObject($val)) {
                     foreach (array_keys(get_object_vars($val)) as $prop) {
-                        self::addTarget($scope, $targets, $seen, $val, (string)$prop);
+                        self::addTarget($scope, $targets, $seen, $val, (string) $prop);
                     }
                 }
             }
@@ -376,7 +399,7 @@ final class Observer
                     self::collectClosureTargets($scope, $obj, $targets, $seen, $visitedClosures);
                 } elseif (is_object($obj) && !self::isEngineObject($obj)) {
                     foreach (array_keys(get_object_vars($obj)) as $prop) {
-                        self::addTarget($scope, $targets, $seen, $obj, (string)$prop);
+                        self::addTarget($scope, $targets, $seen, $obj, (string) $prop);
                     }
                 }
             }
@@ -413,7 +436,11 @@ final class Observer
             return true;
         }
         $cls = $obj::class;
-        return str_starts_with($cls, 'MyPHP\\UI\\') || str_starts_with($cls, 'MyPHP\\Platform\\') || $cls === 'MyPHP\\Window';
+        return (
+            str_starts_with($cls, 'MyPHP\\UI\\')
+            || str_starts_with($cls, 'MyPHP\\Platform\\')
+            || $cls === 'MyPHP\\Window'
+        );
     }
 
     /** @return ?array{props: list<array{0: string, 1: string}>, methods: list<array{0: string, 1: string}>, bare: array<string, true>} */
@@ -423,7 +450,11 @@ final class Observer
         if (!isset(self::$closureCache[$key])) {
             $found = ClosureSource::at($file, $start, $end);
             $tokens = $found === [] ? [] : ClosureSource::tokens($file);
-            self::$closureCache[$key] = array_map(static fn(array $c) => self::scanRange($tokens, $c[1], $c[2]), $found);
+            self::$closureCache[$key] = array_map(static fn(array $c) => self::scanRange(
+                $tokens,
+                $c[1],
+                $c[2],
+            ), $found);
         }
         $list = self::$closureCache[$key];
         if ($list === []) {
@@ -449,22 +480,30 @@ final class Observer
             return self::$methodCache[$key];
         }
         $rm = new ReflectionMethod($obj, $method);
-        $file = (string)$rm->getFileName();
+        $file = (string) $rm->getFileName();
         if ($file === '' || !is_file($file)) {
             return self::$methodCache[$key] = [];
         }
-        $start = (int)$rm->getStartLine();
-        $end = (int)$rm->getEndLine();
+        $start = (int) $rm->getStartLine();
+        $end = (int) $rm->getEndLine();
         $tokens = ClosureSource::tokens($file);
         $props = [];
         $n = count($tokens);
         for ($i = 0; $i < $n; $i++) {
             $t = $tokens[$i];
-            if ($t->line < $start) { continue; }
-            if ($t->line > $end) { break; }
-            if ($t->is(T_VARIABLE) && $t->text === '$this' && isset($tokens[$i + 2])
+            if ($t->line < $start) {
+                continue;
+            }
+            if ($t->line > $end) {
+                break;
+            }
+            if (
+                $t->is(T_VARIABLE)
+                && $t->text === '$this'
+                && isset($tokens[$i + 2])
                 && $tokens[$i + 1]->is([T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR])
-                && $tokens[$i + 2]->is(T_STRING)) {
+                && $tokens[$i + 2]->is(T_STRING)
+            ) {
                 $name = $tokens[$i + 2]->text;
                 if (($tokens[$i + 3] ?? null)?->text === '(') {
                     if (($tokens[$i + 4] ?? null)?->is(T_ELLIPSIS) && ($tokens[$i + 5] ?? null)?->text === ')') {
@@ -478,8 +517,17 @@ final class Observer
                 } else {
                     $props[$name] = true;
                 }
-            } elseif ($t->is(T_VARIABLE) && $t->text === '$this' && !(($tokens[$i + 1] ?? null)?->is([T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR]) && ($tokens[$i + 2] ?? null)?->is(T_STRING))) {
-                foreach (get_object_vars($obj) as $p => $_) { $props[$p] = true; } // passed on, or read by a name in a variable: any property
+            } elseif (
+                $t->is(T_VARIABLE)
+                && $t->text === '$this'
+                && !(
+                    ($tokens[$i + 1] ?? null)?->is([T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR])
+                    && ($tokens[$i + 2] ?? null)?->is(T_STRING)
+                )
+            ) {
+                foreach (get_object_vars($obj) as $p => $_) {
+                    $props[$p] = true;
+                } // passed on, or read by a name in a variable: any property
             }
         }
         return self::$methodCache[$key] = array_keys($props);
@@ -497,7 +545,7 @@ final class Observer
         $bare = [];
         for ($i = $from; $i <= $to; $i++) {
             $t = $tokens[$i];
-            if ($t->is(T_FN) || ($t->is(T_FUNCTION) && ClosureSource::isAnonymousFunction($tokens, $i))) {
+            if ($t->is(T_FN) || $t->is(T_FUNCTION) && ClosureSource::isAnonymousFunction($tokens, $i)) {
                 [, $nestedEnd] = ClosureSource::bounds($tokens, $i);
                 if (self::shouldSkipNestedClosure($tokens, $i)) {
                     $i = $nestedEnd;
@@ -508,7 +556,12 @@ final class Observer
                 $var = $t->text;
                 $op = $tokens[$i + 1] ?? null;
                 $mem = $tokens[$i + 2] ?? null;
-                if ($op !== null && $op->is([T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR]) && $mem !== null && $mem->is(T_STRING)) {
+                if (
+                    $op !== null
+                    && $op->is([T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR])
+                    && $mem !== null
+                    && $mem->is(T_STRING)
+                ) {
                     $after = $tokens[$i + 3] ?? null;
                     if ($after?->text === '(') {
                         if (($tokens[$i + 4] ?? null)?->is(T_ELLIPSIS) && ($tokens[$i + 5] ?? null)?->text === ')') {
@@ -536,13 +589,19 @@ final class Observer
     private static function shouldSkipNestedClosure(array $tokens, int $i): bool
     {
         $j = $i + 1;
-        if (($tokens[$j] ?? null)?->text === '&') { $j++; }
+        if (($tokens[$j] ?? null)?->text === '&') {
+            $j++;
+        }
         if (($tokens[$j] ?? null)?->text === '(' && ($tokens[$j + 1] ?? null)?->text === ')') {
             return true; // 0-arg closure: either a child Computed scope, an action callback, or a sheet/task
         }
         $prev1 = $tokens[$i - 1] ?? null;
         $prev2 = $tokens[$i - 2] ?? null;
-        if ($prev1?->text === ':' && $prev2 !== null && in_array($prev2->text, ['action', 'onEditingChanged', 'onRelease', 'destination'], true)) {
+        if (
+            $prev1?->text === ':'
+            && $prev2 !== null
+            && in_array($prev2->text, ['action', 'onEditingChanged', 'onRelease', 'destination'], true)
+        ) {
             return true;
         }
         if ($prev1?->text === '(' && $prev2 !== null && isset(self::EVENT_MODIFIERS[$prev2->text])) {

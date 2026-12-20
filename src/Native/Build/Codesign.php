@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native\Build;
@@ -31,7 +32,11 @@ final class Codesign
     public static function identities(string $found, array $kinds): array
     {
         preg_match_all('/^\s*\d+\)\s+[0-9A-F]{40}\s+"([^"]+)"/m', $found, $m);
-        return array_values(array_unique(array_filter($m[1], fn(string $name): bool => in_array(strstr($name, ':', true), $kinds, true))));
+        return array_values(array_unique(array_filter($m[1], fn(string $name): bool => in_array(
+            strstr($name, ':', true),
+            $kinds,
+            true,
+        ))));
     }
 
     private static function needsNotarizationFlags(string $identity): bool
@@ -87,8 +92,14 @@ final class Codesign
      *
      * @param array<string, string> $helpers
      */
-    public static function sign(string $app, string $identity, string $entitlements, array $helpers, bool $production, string $configName): void
-    {
+    public static function sign(
+        string $app,
+        string $identity,
+        string $entitlements,
+        array $helpers,
+        bool $production,
+        string $configName,
+    ): void {
         self::signNested($app, $identity, $helpers, $production, $configName);
         [$code, $out] = Cmd::output(['codesign', ...self::args($app, $identity, $entitlements, $production)]);
         if ($code !== 0) {
@@ -109,12 +120,23 @@ final class Codesign
      *
      * @param array<string, string> $helpers
      */
-    public static function signNested(string $app, string $identity, array $helpers, bool $production, string $configName): void
-    {
+    public static function signNested(
+        string $app,
+        string $identity,
+        array $helpers,
+        bool $production,
+        string $configName,
+    ): void {
         $dir = "$app/Contents/Resources";
-        $files = []; $bundles = [];
+        $files = [];
+        $bundles = [];
         Resources::walk($dir, false, function (string $path, array $st) use ($dir, &$files, &$bundles): void {
-            $n = ['path' => $path, 'name' => ltrim(substr($path, strlen($dir)), '/'), 'bundle' => ($st['mode'] & 0170000) === 0040000, 'signed' => false];
+            $n = [
+                'path' => $path,
+                'name' => ltrim(substr($path, strlen($dir)), '/'),
+                'bundle' => ($st['mode'] & 0170000) === 0040000,
+                'signed' => false,
+            ];
             if (($st['mode'] & 0170000) === 0100000) {
                 [$ok, $n['signed']] = MachO::read($path);
                 if ($ok) {
@@ -143,7 +165,7 @@ final class Codesign
         $unknown = [];
         $ents = [];
         foreach ($helpers as $name => $file) {
-            $name = trim((string)$name, '/');
+            $name = trim((string) $name, '/');
             $ents[$name] = $file;
             if (!in_array($name, array_column($list, 'name'), true)) {
                 $unknown[] = $name;
@@ -151,7 +173,10 @@ final class Codesign
         }
         if ($unknown !== []) {
             sort($unknown);
-            throw new RuntimeException("$configName: macos.helperEntitlements: the resources hold no executable, library or bundle at " . implode(', ', $unknown));
+            throw new RuntimeException(
+                "$configName: macos.helperEntitlements: the resources hold no executable, library or bundle at "
+                    . implode(', ', $unknown),
+            );
         }
         $signed = [];
         foreach ($list as $n) {
@@ -160,7 +185,11 @@ final class Codesign
                 if (!$n['bundle'] && $n['signed']) {
                     continue;
                 }
-                if ($n['bundle'] && !$inside($n['name'], $signed) && Cmd::output(['codesign', '--verify', $n['path']])[0] === 0) {
+                if (
+                    $n['bundle']
+                    && !$inside($n['name'], $signed)
+                    && Cmd::output(['codesign', '--verify', $n['path']])[0] === 0
+                ) {
                     continue;
                 }
             }
@@ -175,7 +204,11 @@ final class Codesign
     /** Whether $dir is a bundle that can hold code: an app, a framework or a plug-in, with an Info.plist where codesign looks for it. */
     public static function isBundle(string $dir): bool
     {
-        if (!in_array(strtolower(pathinfo($dir, PATHINFO_EXTENSION)), ['app', 'appex', 'bundle', 'framework', 'plugin', 'xpc'], true)) {
+        if (!in_array(
+            strtolower(pathinfo($dir, PATHINFO_EXTENSION)),
+            ['app', 'appex', 'bundle', 'framework', 'plugin', 'xpc'],
+            true,
+        )) {
             return false;
         }
         foreach (['Contents/Info.plist', 'Resources/Info.plist', 'Info.plist'] as $plist) {

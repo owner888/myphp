@@ -1,10 +1,12 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
 
 use Closure;
-use MyPHP\UI\{Context, Node};
+use MyPHP\UI\Context;
+use MyPHP\UI\Node;
 
 /**
  * OutlineGroup, as SwiftUI's: recursively renders tree-structured data
@@ -30,11 +32,13 @@ final class OutlineGroup extends View
 
     protected function build(Context $c, Env $env): ?Node
     {
-        $content = $this->content ?? throw new \LogicException('OutlineGroup($data) takes a row closure: OutlineGroup($data, children: \'children\')(fn($item) => Text($item->name))');
+        $content = $this->content ?? throw new \LogicException(
+            'OutlineGroup($data) takes a row closure: OutlineGroup($data, children: \'children\')(fn($item) => Text($item->name))',
+        );
         $n = $c->open(new Node(Node::CONTAINER, Node::COLUMN, 0, 4))->alignItems(Node::STRETCH);
-          foreach ($this->buildViews($this->data, $content, 0) as $v) {
-              $v->render($c, $env->along(Node::COLUMN));
-          }
+        foreach ($this->buildViews($this->data, $content, 0) as $v) {
+            $v->render($c, $env->along(Node::COLUMN));
+        }
         $c->end();
         View::takeRoom($n, $env->axis, View::FLEX_X);
         return $n;
@@ -56,7 +60,7 @@ final class OutlineGroup extends View
             };
             $key = match (true) {
                 $this->id instanceof Closure => ($this->id)($item, $k),
-                is_string($this->id) => is_array($item) ? ($item[$this->id] ?? $k) : ($item->{$this->id} ?? $k),
+                is_string($this->id) => is_array($item) ? $item[$this->id] ?? $k : $item->{$this->id} ?? $k,
                 default => $k,
             };
             $childList = [];
@@ -67,9 +71,19 @@ final class OutlineGroup extends View
             }
             if ($childList !== []) {
                 $labelView = $content($item);
-                $title = $labelView instanceof Text ? $labelView->text : ($labelView instanceof Label ? $labelView->title : (is_array($item) ? (string)($item['name'] ?? $item['title'] ?? $key) : (string)($item->name ?? $item->title ?? $key)));
+                $title = $labelView instanceof Text
+                    ? $labelView->text
+                    : (
+                        $labelView instanceof Label
+                            ? $labelView->title
+                            : (
+                                is_array($item)
+                                    ? (string) ($item['name'] ?? $item['title'] ?? $key)
+                                    : (string) ($item->name ?? $item->title ?? $key)
+                            )
+                    );
                 $subViews = $this->buildViews($childList, $content, $depth + 1);
-                $out[] = (new DisclosureGroup((string)$title))(...$subViews)->id("outline:$depth:$key");
+                $out[] = new DisclosureGroup((string) $title)(...$subViews)->id("outline:$depth:$key");
             } else {
                 $v = $content($item);
                 if ($v instanceof View) {

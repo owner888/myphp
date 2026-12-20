@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Text;
@@ -21,7 +22,14 @@ final class LineBreaks
         for ($i = 1; $i <= $n; $i++) {
             $p = $runes[$i - 1];
             $q = $runes[$i] ?? 0x20;
-            if ($p === 0x20 || $p === 0x09 || $p === 0x2D || $p === 0xAD || self::isIdeograph($p) || $i < $n && self::isIdeograph($q)) {
+            if (
+                $p === 0x20
+                || $p === 0x09
+                || $p === 0x2D
+                || $p === 0xAD
+                || self::isIdeograph($p)
+                || $i < $n && self::isIdeograph($q)
+            ) {
                 $out[$i] = true;
             }
         }
@@ -44,7 +52,9 @@ final class LineBreaks
                 continue;
             }
             $end = $i;
-            while ($end > $start && ($runes[$end - 1] === 0x20 || $runes[$end - 1] === 0x09)) { $end--; }
+            while ($end > $start && ($runes[$end - 1] === 0x20 || $runes[$end - 1] === 0x09)) {
+                $end--;
+            }
             $widest = max($widest, abs($x[$end] - $x[$start]));
             $start = $i;
         }
@@ -53,6 +63,17 @@ final class LineBreaks
 
     private static function isIdeograph(int $r): bool
     {
-        return $r >= 0x2E80 && $r <= 0x9FFF || $r >= 0xAC00 && $r <= 0xD7AF || $r >= 0xF900 && $r <= 0xFAFF || $r >= 0xFF00 && $r <= 0xFFEF || $r >= 0x20000 && $r <= 0x2FFFF;
+        return (
+            $r >= 0x2E80
+            && $r <= 0x9FFF
+            || $r >= 0xAC00
+            && $r <= 0xD7AF
+            || $r >= 0xF900
+            && $r <= 0xFAFF
+            || $r >= 0xFF00
+            && $r <= 0xFFEF
+            || $r >= 0x20000
+            && $r <= 0x2FFFF
+        );
     }
 }

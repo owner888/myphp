@@ -1,4 +1,5 @@
 <?php
+
 // Copyright 2020 The Ebiten Authors
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
@@ -30,9 +31,13 @@ use RuntimeException;
 final class ParseError extends RuntimeException
 {
     /** @param list<CompileError> $errs */
-    public function __construct(private readonly array $errs)
-    {
-        parent::__construct(implode("\n", array_map(fn(CompileError $e): string => "{$e->position}: {$e->message}", $errs)));
+    public function __construct(
+        private readonly array $errs,
+    ) {
+        parent::__construct(implode("\n", array_map(
+            fn(CompileError $e): string => "{$e->position}: {$e->message}",
+            $errs,
+        )));
     }
 
     /** Where the errors are, in the order the message gives them. @return list<Position> */

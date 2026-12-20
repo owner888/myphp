@@ -1,10 +1,12 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
 
 use Closure;
-use MyPHP\UI\{Context, Node};
+use MyPHP\UI\Context;
+use MyPHP\UI\Node;
 
 /**
  * ViewThatFits, as SwiftUI's: evaluates its candidate views in order and
@@ -33,21 +35,21 @@ final class ViewThatFits extends View
             return null;
         }
         $n = $c->open(new Node(Node::CONTAINER, Node::COLUMN))->alignItems(Node::STRETCH);
-          $rect = $c->runtime?->rectOf($n->id);
-          $availW = $rect !== null && $rect[2] > 0 ? $rect[2] : INF;
-          $availH = $rect !== null && $rect[3] > 0 ? $rect[3] : INF;
-          $chosen = array_last($candidates);
-          foreach ($candidates as $cand) {
-              $iw = $cand->idealWidth() ?? $cand->minWidth();
-              $ih = $cand->idealHeight();
-              $fitsW = $this->in === \Axis::vertical || $iw === null || $iw <= $availW;
-              $fitsH = $this->in === \Axis::horizontal || $ih === null || $ih <= $availH;
-              if ($fitsW && $fitsH) {
-                  $chosen = $cand;
-                  break;
-              }
-          }
-          $chosen->render($c, $env->along(Node::COLUMN));
+        $rect = $c->runtime?->rectOf($n->id);
+        $availW = $rect !== null && $rect[2] > 0 ? $rect[2] : INF;
+        $availH = $rect !== null && $rect[3] > 0 ? $rect[3] : INF;
+        $chosen = array_last($candidates);
+        foreach ($candidates as $cand) {
+            $iw = $cand->idealWidth() ?? $cand->minWidth();
+            $ih = $cand->idealHeight();
+            $fitsW = $this->in === \Axis::vertical || $iw === null || $iw <= $availW;
+            $fitsH = $this->in === \Axis::horizontal || $ih === null || $ih <= $availH;
+            if ($fitsW && $fitsH) {
+                $chosen = $cand;
+                break;
+            }
+        }
+        $chosen->render($c, $env->along(Node::COLUMN));
         $c->end();
         View::takeRoom($n, $env->axis, View::flexOfKids($n));
         return $n;

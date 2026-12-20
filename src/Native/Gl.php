@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -6,8 +7,14 @@ namespace MyPHP\Native;
 use FFI;
 use FFI\CData;
 use MyPHP\Logger;
-use MyPHP\UI\{Atlas, Canvas, CanvasAtlas, DisplayList, Image, ImageAtlas};
-use MyPHP\UI\Shader\{Code, Shader};
+use MyPHP\UI\Atlas;
+use MyPHP\UI\Canvas;
+use MyPHP\UI\CanvasAtlas;
+use MyPHP\UI\DisplayList;
+use MyPHP\UI\Image;
+use MyPHP\UI\ImageAtlas;
+use MyPHP\UI\Shader\Code;
+use MyPHP\UI\Shader\Shader;
 use RuntimeException;
 
 /**
@@ -26,19 +33,53 @@ use RuntimeException;
 final class Gl
 {
     private const TEXTURE_2D = 0x0DE1, TEXTURE_2D_ARRAY = 0x8C1A, TEXTURE_BUFFER = 0x8C2A;
-    private const TEXTURE0 = 0x84C0, TEXTURE_MIN_FILTER = 0x2801, TEXTURE_MAG_FILTER = 0x2800, TEXTURE_WRAP_S = 0x2802, TEXTURE_WRAP_T = 0x2803;
-    private const TEXTURE_BORDER_COLOR = 0x1004, LINEAR = 0x2601, NEAREST = 0x2600, CLAMP_TO_EDGE = 0x812F, CLAMP_TO_BORDER = 0x812D;
-    private const R8 = 0x8229, RED = 0x1903, RGBA8 = 0x8058, RGBA = 0x1908, BGRA = 0x80E1, RGBA32F = 0x8814, UNSIGNED_BYTE = 0x1401, FLOAT = 0x1406;
+    private const
+        TEXTURE0 = 0x84C0,
+        TEXTURE_MIN_FILTER = 0x2801,
+        TEXTURE_MAG_FILTER = 0x2800,
+        TEXTURE_WRAP_S = 0x2802,
+        TEXTURE_WRAP_T = 0x2803
+    ;
+    private const
+        TEXTURE_BORDER_COLOR = 0x1004,
+        LINEAR = 0x2601,
+        NEAREST = 0x2600,
+        CLAMP_TO_EDGE = 0x812F,
+        CLAMP_TO_BORDER = 0x812D
+    ;
+    private const
+        R8 = 0x8229,
+        RED = 0x1903,
+        RGBA8 = 0x8058,
+        RGBA = 0x1908,
+        BGRA = 0x80E1,
+        RGBA32F = 0x8814,
+        UNSIGNED_BYTE = 0x1401,
+        FLOAT = 0x1406
+    ;
     private const ARRAY_BUFFER = 0x8892, DYNAMIC_DRAW = 0x88E8, UNPACK_ALIGNMENT = 0x0CF5, PACK_ALIGNMENT = 0x0D05;
-    private const FRAMEBUFFER = 0x8D40, READ_FRAMEBUFFER = 0x8CA8, DRAW_FRAMEBUFFER = 0x8CA9, COLOR_ATTACHMENT0 = 0x8CE0, FRAMEBUFFER_COMPLETE = 0x8CD5;
-    private const DRAW_FRAMEBUFFER_BINDING = 0x8CA6, READ_FRAMEBUFFER_BINDING = 0x8CAA, VIEWPORT = 0x0BA2, MAX_TEXTURE_BUFFER_SIZE = 0x8C2B;
+    private const
+        FRAMEBUFFER = 0x8D40,
+        READ_FRAMEBUFFER = 0x8CA8,
+        DRAW_FRAMEBUFFER = 0x8CA9,
+        COLOR_ATTACHMENT0 = 0x8CE0,
+        FRAMEBUFFER_COMPLETE = 0x8CD5
+    ;
+    private const
+        DRAW_FRAMEBUFFER_BINDING = 0x8CA6,
+        READ_FRAMEBUFFER_BINDING = 0x8CAA,
+        VIEWPORT = 0x0BA2,
+        MAX_TEXTURE_BUFFER_SIZE = 0x8C2B
+    ;
     private const UNIFORM_BUFFER = 0x8A11, INVALID_INDEX = 0xFFFFFFFF;
     private const BLEND = 0x0BE2, SCISSOR_TEST = 0x0C11, DEPTH_TEST = 0x0B71, CULL_FACE = 0x0B44;
     private const ZERO = 0, ONE = 1, SRC_ALPHA = 0x0302, ONE_MINUS_SRC_ALPHA = 0x0303;
     private const TRIANGLES = 0x0004, TRIANGLE_STRIP = 0x0005, COLOR_BUFFER_BIT = 0x4000;
     private const SHADING_LANGUAGE_VERSION = 0x8B8C, EXTENSIONS = 0x1F03, NUM_EXTENSIONS = 0x821D;
+
     /** The shaders' #version for the GPU of the context (Android's: GlShader::esVersion), found once. */
     private static ?string $esVersion = null;
+
     private const VERTEX_SHADER = 0x8B31, FRAGMENT_SHADER = 0x8B30, COMPILE_STATUS = 0x8B81, LINK_STATUS = 0x8B82;
     private const TRANSFORMS = 16384;
 
@@ -55,7 +96,9 @@ final class Gl
     private array $u = [];
     /** @var array<string, int> the blur program's */
     private array $bu = [];
+
     private const RING = 4;
+
     /** @var list<int> ring of quad/xform buffer objects and texture objects so TBDR GPUs (Adreno) never read an overwritten buffer mid-frame */
     private array $quadBuffers = [], $quadTextures = [], $xformBuffers = [], $xformTextures = [];
     /** Whether the quads and transforms are rows of 2D textures (GlShader::texelRows) rather than buffer textures. */
@@ -91,16 +134,24 @@ final class Gl
     /** A texture of one transparent pixel, which a shader reads in place of an image it was not given; the buffer of shaders' uniforms. */
     private int $noImage = 0, $uniformBuffer = 0;
 
-    public function __construct(public int $capacity = 65536)
-    {
+    public function __construct(
+        public int $capacity = 65536,
+    ) {
         $f = self::ffi();
-        self::$esVersion ??= \MyPHP\App::isAndroid() ? GlShader::esVersion((string)(self::$f->epoxy_glGetString)(self::SHADING_LANGUAGE_VERSION), self::extensions()) : '';
+        self::$esVersion ??= \MyPHP\App::isAndroid()
+            ? GlShader::esVersion(
+                (string) (self::$f->epoxy_glGetString)(self::SHADING_LANGUAGE_VERSION),
+                self::extensions(),
+            )
+            : '';
         $this->rows = GlShader::texelRows(self::$esVersion);
         if (!$this->rows) {
             $max = $f->new('int[1]');
             (self::$f->epoxy_glGetIntegerv)(self::MAX_TEXTURE_BUFFER_SIZE, $max);
-            if ($max[0] < $capacity * 4) {
-                throw new RuntimeException("myphp: OpenGL's buffer textures hold {$max[0]} texels, fewer than " . ($capacity * 4));
+            if ($max[0] < ($capacity * 4)) {
+                throw new RuntimeException(
+                    "myphp: OpenGL's buffer textures hold {$max[0]} texels, fewer than " . ($capacity * 4),
+                );
             }
         }
         $this->programs = new \WeakMap();
@@ -108,7 +159,10 @@ final class Gl
         $this->canvasTextures = new \WeakMap();
         $this->id = self::$nextId++;
         self::$renderers[$this->id] = $this;
-        $this->quadProgram = $this->program(GlShader::COMMON . "\n" . GlShader::VERTEX, GlShader::COMMON . "\n" . GlShader::FRAGMENT);
+        $this->quadProgram = $this->program(
+            GlShader::COMMON . "\n" . GlShader::VERTEX,
+            GlShader::COMMON . "\n" . GlShader::FRAGMENT,
+        );
         $this->u = $this->locations($this->quadProgram, self::COMMON_UNIFORMS);
         $this->blurProgram = $this->program(GlShader::BLUR_VERTEX, GlShader::BLUR_FRAGMENT);
         foreach (['uSrc', 'uDir', 'uSigma', 'uDstSize'] as $n) {
@@ -128,8 +182,12 @@ final class Gl
         (self::$f->epoxy_glGenFramebuffers)(1, $ids);
         $this->fbo = $ids[0];
         for ($i = 0; $i < 2; $i++) {
-            $this->lists[] = new DisplayList($f->new('float[' . ($capacity * DisplayList::FLOATS_PER_RECT) . ']', false), $capacity,
-                $f->new('float[' . (self::TRANSFORMS * DisplayList::FLOATS_PER_TRANSFORM) . ']', false), self::TRANSFORMS);
+            $this->lists[] = new DisplayList(
+                $f->new('float[' . ($capacity * DisplayList::FLOATS_PER_RECT) . ']', false),
+                $capacity,
+                $f->new('float[' . (self::TRANSFORMS * DisplayList::FLOATS_PER_TRANSFORM) . ']', false),
+                self::TRANSFORMS,
+            );
         }
     }
 
@@ -233,7 +291,7 @@ final class Gl
         ($g->epoxy_glGetIntegerv)(self::NUM_EXTENSIONS, $n);
         $out = [];
         for ($i = 0; $i < $n[0]; $i++) {
-            $out[] = (string)($g->epoxy_glGetStringi)(self::EXTENSIONS, $i);
+            $out[] = (string) ($g->epoxy_glGetStringi)(self::EXTENSIONS, $i);
         }
         return implode(' ', $out);
     }
@@ -281,7 +339,17 @@ final class Gl
         if ($this->rows) {
             ($g->epoxy_glGenTextures)(1, $ids);
             ($g->epoxy_glBindTexture)(self::TEXTURE_2D, $ids[0]);
-            ($g->epoxy_glTexImage2D)(self::TEXTURE_2D, 0, self::RGBA32F, GlShader::TEXEL_ROW, intdiv(intdiv($bytes, 16) + GlShader::TEXEL_ROW - 1, GlShader::TEXEL_ROW), 0, self::RGBA, self::FLOAT, null);
+            ($g->epoxy_glTexImage2D)(
+                self::TEXTURE_2D,
+                0,
+                self::RGBA32F,
+                GlShader::TEXEL_ROW,
+                intdiv(intdiv($bytes, 16) + GlShader::TEXEL_ROW - 1, GlShader::TEXEL_ROW),
+                0,
+                self::RGBA,
+                self::FLOAT,
+                null,
+            );
             $this->params(self::TEXTURE_2D, self::NEAREST, self::CLAMP_TO_EDGE);
             return [0, $ids[0]];
         }
@@ -335,7 +403,17 @@ final class Gl
         $this->atlasTexture = $ids[0];
         ($g->epoxy_glBindTexture)(self::TEXTURE_2D, $this->atlasTexture);
         ($g->epoxy_glPixelStorei)(self::UNPACK_ALIGNMENT, 1);
-        ($g->epoxy_glTexImage2D)(self::TEXTURE_2D, 0, self::R8, $atlas->w, $atlas->h, 0, self::RED, self::UNSIGNED_BYTE, $atlas->pix);
+        ($g->epoxy_glTexImage2D)(
+            self::TEXTURE_2D,
+            0,
+            self::R8,
+            $atlas->w,
+            $atlas->h,
+            0,
+            self::RED,
+            self::UNSIGNED_BYTE,
+            $atlas->pix,
+        );
         $this->params(self::TEXTURE_2D, self::LINEAR, self::CLAMP_TO_EDGE);
         $this->atlas = $atlas;
         $this->atlasScale = $scale;
@@ -358,7 +436,18 @@ final class Gl
         ($g->epoxy_glGenTextures)(1, $ids);
         $this->imagesTexture = $ids[0];
         ($g->epoxy_glBindTexture)(self::TEXTURE_2D_ARRAY, $this->imagesTexture);
-        ($g->epoxy_glTexImage3D)(self::TEXTURE_2D_ARRAY, 0, self::RGBA8, $images->w, $images->h, ImageAtlas::MAX + CanvasAtlas::PAGES, 0, self::RGBA, self::UNSIGNED_BYTE, null);
+        ($g->epoxy_glTexImage3D)(
+            self::TEXTURE_2D_ARRAY,
+            0,
+            self::RGBA8,
+            $images->w,
+            $images->h,
+            ImageAtlas::MAX + CanvasAtlas::PAGES,
+            0,
+            self::RGBA,
+            self::UNSIGNED_BYTE,
+            null,
+        );
         $this->params(self::TEXTURE_2D_ARRAY, self::LINEAR, self::CLAMP_TO_EDGE);
         foreach ($images->pages as $i => $page) {
             $this->uploadRows(self::TEXTURE_2D_ARRAY, ImageAtlas::slice("image:$i"), $page, 0, $page->h);
@@ -401,12 +490,12 @@ final class Gl
         }
         $this->prepareShaders($list); // its images' textures, canvases' copied, before the target is bound
         ($g->epoxy_glBindFramebuffer)(self::FRAMEBUFFER, $target);
-        $this->target = [$pw / $scale, $ph / $scale, $scale, 1.0, (float)$ph];
+        $this->target = [$pw / $scale, $ph / $scale, $scale, 1.0, (float) $ph];
         $this->drawList($list, $target, $pw, $ph, $clear);
         $err = ($g->epoxy_glGetError)();
         if ($err !== 0) {
             $this->savedBackdrop?->forget();
-            Logger::error("GL error after drawList: 0x" . dechex($err), "opengl");
+            Logger::error('GL error after drawList: 0x' . dechex($err), 'opengl');
         }
         // a new frame's list is the last from now; the last drawn again (the render signal's) stays so
         if ($list === $this->lists[$this->frame % 2]) {
@@ -435,14 +524,15 @@ final class Gl
         $this->uploadAtlases();
         $this->prepareShaders($list);
         ($g->epoxy_glBindFramebuffer)(self::FRAMEBUFFER, $fbo[0]);
-        $this->target = [$pw / $scale, $ph / $scale, $scale, -1.0, (float)$ph];
+        $this->target = [$pw / $scale, $ph / $scale, $scale, -1.0, (float) $ph];
         $this->drawList($list, $fbo[0], $pw, $ph, $clear);
         $bytes = $g->new('char[' . ($pw * $ph * 4) . ']');
         ($g->epoxy_glPixelStorei)(self::PACK_ALIGNMENT, 1);
         ($g->epoxy_glReadPixels)(0, 0, $pw, $ph, self::BGRA, self::UNSIGNED_BYTE, $bytes); // drawn upside down: its first row is the top one
         ($g->epoxy_glBindFramebuffer)(self::FRAMEBUFFER, $was);
         ($g->epoxy_glDeleteFramebuffers)(1, $fbo);
-        $t = $g->new('unsigned int[1]'); $t[0] = $tex;
+        $t = $g->new('unsigned int[1]');
+        $t[0] = $tex;
         ($g->epoxy_glDeleteTextures)(1, $t);
         return FFI::string($bytes, $pw * $ph * 4);
     }
@@ -464,7 +554,8 @@ final class Gl
         $range = $this->pending[$key] ?? null;
         unset($this->pending[$key]);
         if ($a->dirty) {
-            $from = $a->dirtyFrom; $to = $a->dirtyTo;
+            $from = $a->dirtyFrom;
+            $to = $a->dirtyTo;
             foreach (self::$renderers as $id => $r) { // the others upload them at their next frame
                 if ($id !== $this->id) {
                     $p = $r->pending[$key] ?? [$from, $to];
@@ -484,14 +575,36 @@ final class Gl
         $this->savedBackdrop?->forget();
         $g = self::$f;
         $rows = $to - $from;
-        $bytes = $g->cast('char*', $a->pix) + $from * $a->w * $a->bpp;
+        $bytes = $g->cast('char*', $a->pix) + ($from * $a->w * $a->bpp);
         ($g->epoxy_glPixelStorei)(self::UNPACK_ALIGNMENT, 1);
         if ($target === self::TEXTURE_2D) {
             ($g->epoxy_glBindTexture)(self::TEXTURE_2D, $this->atlasTexture);
-            ($g->epoxy_glTexSubImage2D)(self::TEXTURE_2D, 0, 0, $from, $a->w, $rows, self::RED, self::UNSIGNED_BYTE, $bytes);
+            ($g->epoxy_glTexSubImage2D)(
+                self::TEXTURE_2D,
+                0,
+                0,
+                $from,
+                $a->w,
+                $rows,
+                self::RED,
+                self::UNSIGNED_BYTE,
+                $bytes,
+            );
         } else {
             ($g->epoxy_glBindTexture)(self::TEXTURE_2D_ARRAY, $this->imagesTexture);
-            ($g->epoxy_glTexSubImage3D)(self::TEXTURE_2D_ARRAY, 0, 0, $from, $layer, $a->w, $rows, 1, self::RGBA, self::UNSIGNED_BYTE, $bytes);
+            ($g->epoxy_glTexSubImage3D)(
+                self::TEXTURE_2D_ARRAY,
+                0,
+                0,
+                $from,
+                $layer,
+                $a->w,
+                $rows,
+                1,
+                self::RGBA,
+                self::UNSIGNED_BYTE,
+                $bytes,
+            );
         }
     }
 
@@ -501,13 +614,31 @@ final class Gl
         $g = self::$f;
         $slot = $this->ringSlot = ($this->ringSlot + 1) % self::RING;
         if ($this->rows) {
-            $this->uploadTexels($this->quadTextures[$slot], $list->buf, ($list->n + $extra) * DisplayList::FLOATS_PER_RECT / 4);
-            $this->uploadTexels($this->xformTextures[$slot], $list->xforms, $list->transforms * DisplayList::FLOATS_PER_TRANSFORM / 4);
+            $this->uploadTexels(
+                $this->quadTextures[$slot],
+                $list->buf,
+                (($list->n + $extra) * DisplayList::FLOATS_PER_RECT) / 4,
+            );
+            $this->uploadTexels(
+                $this->xformTextures[$slot],
+                $list->xforms,
+                ($list->transforms * DisplayList::FLOATS_PER_TRANSFORM) / 4,
+            );
         } else {
             ($g->epoxy_glBindBuffer)(self::TEXTURE_BUFFER, $this->quadBuffers[$slot]);
-            ($g->epoxy_glBufferSubData)(self::TEXTURE_BUFFER, 0, ($list->n + $extra) * DisplayList::FLOATS_PER_RECT * 4, $list->buf);
+            ($g->epoxy_glBufferSubData)(
+                self::TEXTURE_BUFFER,
+                0,
+                ($list->n + $extra) * DisplayList::FLOATS_PER_RECT * 4,
+                $list->buf,
+            );
             ($g->epoxy_glBindBuffer)(self::TEXTURE_BUFFER, $this->xformBuffers[$slot]);
-            ($g->epoxy_glBufferSubData)(self::TEXTURE_BUFFER, 0, $list->transforms * DisplayList::FLOATS_PER_TRANSFORM * 4, $list->xforms);
+            ($g->epoxy_glBufferSubData)(
+                self::TEXTURE_BUFFER,
+                0,
+                $list->transforms * DisplayList::FLOATS_PER_TRANSFORM * 4,
+                $list->xforms,
+            );
         }
         $this->useProgram($this->quadProgram, $this->u);
     }
@@ -523,8 +654,18 @@ final class Gl
         if ($full > 0) {
             ($g->epoxy_glTexSubImage2D)(self::TEXTURE_2D, 0, 0, 0, $w, $full, self::RGBA, self::FLOAT, $floats);
         }
-        if ($texels % $w > 0) {
-            ($g->epoxy_glTexSubImage2D)(self::TEXTURE_2D, 0, 0, $full, $texels % $w, 1, self::RGBA, self::FLOAT, FFI::addr($floats[$full * $w * 4]));
+        if (($texels % $w) > 0) {
+            ($g->epoxy_glTexSubImage2D)(
+                self::TEXTURE_2D,
+                0,
+                0,
+                $full,
+                $texels % $w,
+                1,
+                self::RGBA,
+                self::FLOAT,
+                FFI::addr($floats[$full * $w * 4]),
+            );
         }
     }
 
@@ -537,7 +678,7 @@ final class Gl
         $this->current = $u;
         [$vw, $vh, $scale, $flip, $th] = $this->target;
         ($g->epoxy_glUniform2f)($u['uViewport'], $vw, $vh);
-        ($g->epoxy_glUniform2f)($u['uAtlas'], (float)($this->atlas?->w ?? 1), (float)($this->atlas?->h ?? 1));
+        ($g->epoxy_glUniform2f)($u['uAtlas'], (float) ($this->atlas?->w ?? 1), (float) ($this->atlas?->h ?? 1));
         ($g->epoxy_glUniform1f)($u['uScale'], $scale);
         ($g->epoxy_glUniform1f)($u['uAtlasScale'], $this->atlasScale);
         ($g->epoxy_glUniform1f)($u['uDark'], $this->dark);
@@ -545,12 +686,18 @@ final class Gl
         ($g->epoxy_glUniform1f)($u['uTargetH'], $th);
         $slot = $this->ringSlot;
         $buffer = $this->rows ? self::TEXTURE_2D : self::TEXTURE_BUFFER;
-        foreach ([['uQuads', 0, $buffer, $this->quadTextures[$slot]], ['uXforms', 1, $buffer, $this->xformTextures[$slot]],
-                  ['uAtlasTex', 2, self::TEXTURE_2D, $this->atlasTexture], ['uImages', 3, self::TEXTURE_2D_ARRAY, $this->imagesTexture],
-                  ['uBackdrop', 4, self::TEXTURE_2D, $this->backdrop]] as [$name, $unit, $kind, $tex]) {
+        foreach ([
+            ['uQuads', 0, $buffer, $this->quadTextures[$slot]],
+            ['uXforms', 1, $buffer, $this->xformTextures[$slot]],
+            ['uAtlasTex', 2, self::TEXTURE_2D, $this->atlasTexture],
+            ['uImages', 3, self::TEXTURE_2D_ARRAY, $this->imagesTexture],
+            ['uBackdrop', 4, self::TEXTURE_2D, $this->backdrop],
+        ] as [$name, $unit, $kind, $tex]) {
             ($g->epoxy_glActiveTexture)(self::TEXTURE0 + $unit);
             ($g->epoxy_glBindTexture)($kind, $tex);
-            if (($u[$name] ?? -1) >= 0) { ($g->epoxy_glUniform1i)($u[$name], $unit); }
+            if (($u[$name] ?? -1) >= 0) {
+                ($g->epoxy_glUniform1i)($u[$name], $unit);
+            }
         }
         ($g->epoxy_glActiveTexture)(self::TEXTURE0);
     }
@@ -559,11 +706,27 @@ final class Gl
     private function locations(int $program, array $names): array
     {
         $out = [];
-        foreach ($names as $n) { $out[$n] = (self::$f->epoxy_glGetUniformLocation)($program, $n); }
+        foreach ($names as $n) {
+            $out[$n] = (self::$f->epoxy_glGetUniformLocation)($program, $n);
+        }
         return $out;
     }
 
-    private const COMMON_UNIFORMS = ['uQuads', 'uXforms', 'uFrom', 'uViewport', 'uAtlas', 'uScale', 'uAtlasScale', 'uDark', 'uFlip', 'uTargetH', 'uAtlasTex', 'uImages', 'uBackdrop'];
+    private const COMMON_UNIFORMS = [
+        'uQuads',
+        'uXforms',
+        'uFrom',
+        'uViewport',
+        'uAtlas',
+        'uScale',
+        'uAtlasScale',
+        'uDark',
+        'uFlip',
+        'uTargetH',
+        'uAtlasTex',
+        'uImages',
+        'uBackdrop',
+    ];
 
     /**
      * The program of shader $code, built the first time: GlShader's tail
@@ -573,13 +736,24 @@ final class Gl
     private function shaderProgram(Code $code): array
     {
         if (!isset($this->programs[$code])) {
-            $p = $this->program(GlShader::COMMON . "\n" . GlShader::SHADER_VERTEX,
-                GlShader::COMMON . "\n" . GlShader::SHADER_FRAGMENT_HEAD . "\n" . $code->source . "\n" . GlShader::SHADER_FRAGMENT_MAIN);
+            $p = $this->program(
+                GlShader::COMMON . "\n" . GlShader::SHADER_VERTEX,
+                GlShader::COMMON
+                . "\n"
+                . GlShader::SHADER_FRAGMENT_HEAD
+                . "\n"
+                . $code->source
+                . "\n"
+                . GlShader::SHADER_FRAGMENT_MAIN,
+            );
             $block = (self::$f->epoxy_glGetUniformBlockIndex)($p, 'Uniforms');
             if ($block !== self::INVALID_INDEX) {
                 (self::$f->epoxy_glUniformBlockBinding)($p, $block, 0);
             }
-            $this->programs[$code] = [$p, $this->locations($p, [...self::COMMON_UNIFORMS, 'T0', 'T1', 'T2', 'T3', 'myphpFlipRows'])];
+            $this->programs[$code] = [
+                $p,
+                $this->locations($p, [...self::COMMON_UNIFORMS, 'T0', 'T1', 'T2', 'T3', 'myphpFlipRows']),
+            ];
         }
         return $this->programs[$code];
     }
@@ -597,7 +771,13 @@ final class Gl
         foreach ($list->shaders as $d => [, , , $images]) {
             $ts = [];
             foreach ($images as $img) {
-                $ts[] = $img === null ? $this->noImage() : ($img->canvas !== null ? $copied[spl_object_id($img)] ??= $this->canvasTexture($img->canvas) : $this->imageTexture($img));
+                $ts[] = $img === null
+                    ? $this->noImage()
+                    : (
+                        $img->canvas !== null
+                            ? ($copied[spl_object_id($img)] ??= $this->canvasTexture($img->canvas))
+                            : $this->imageTexture($img)
+                    );
             }
             $this->shaderTextures[$d] = $ts;
         }
@@ -607,7 +787,7 @@ final class Gl
     {
         if ($this->noImage === 0) {
             $this->noImage = $this->texture(1, 1);
-            ($this->ffiTexImage())(1, 1, null);
+            $this->ffiTexImage()(1, 1, null);
         }
         return $this->noImage;
     }
@@ -618,7 +798,17 @@ final class Gl
         $g = self::$f;
         return function (int $w, int $h, $pixels) use ($g): void {
             ($g->epoxy_glPixelStorei)(self::UNPACK_ALIGNMENT, 1);
-            ($g->epoxy_glTexImage2D)(self::TEXTURE_2D, 0, self::RGBA8, $w, $h, 0, self::RGBA, self::UNSIGNED_BYTE, $pixels);
+            ($g->epoxy_glTexImage2D)(
+                self::TEXTURE_2D,
+                0,
+                self::RGBA8,
+                $w,
+                $h,
+                0,
+                self::RGBA,
+                self::UNSIGNED_BYTE,
+                $pixels,
+            );
         };
     }
 
@@ -634,7 +824,7 @@ final class Gl
         }
         $g = self::$f;
         ($g->epoxy_glBindTexture)(self::TEXTURE_2D, $t);
-        ($this->ffiTexImage())($img->w, $img->h, $g->cast('void*', $img->address()));
+        $this->ffiTexImage()($img->w, $img->h, $g->cast('void*', $img->address()));
         $img->uploaded();
         $this->imageTextures[$img] = [$t, $img->version];
         return $t;
@@ -650,7 +840,13 @@ final class Gl
         [$u, $v, $page] = $c->slot;
         $g = self::$f;
         ($g->epoxy_glBindFramebuffer)(self::READ_FRAMEBUFFER, $this->fbo);
-        ($g->epoxy_glFramebufferTextureLayer)(self::READ_FRAMEBUFFER, self::COLOR_ATTACHMENT0, $this->imagesTexture, 0, $page);
+        ($g->epoxy_glFramebufferTextureLayer)(
+            self::READ_FRAMEBUFFER,
+            self::COLOR_ATTACHMENT0,
+            $this->imagesTexture,
+            0,
+            $page,
+        );
         ($g->epoxy_glBindTexture)(self::TEXTURE_2D, $t);
         ($g->epoxy_glCopyTexSubImage2D)(self::TEXTURE_2D, 0, 0, 0, $u, $v, $c->w, $c->h);
         return $t;
@@ -672,19 +868,23 @@ final class Gl
         if ($code->backdrop) {
             $blur = 0.0;
             foreach ($list->glass as [$gAt, $sigma]) {
-                if ($gAt === $at) { $blur = $sigma; }
+                if ($gAt === $at) {
+                    $blur = $sigma;
+                }
             }
             if ($premultiplied || $this->snapshot === 0) {
                 $textures[2] = $this->noImage();
             } else {
                 $textures[2] = $blur > 0 ? $this->backdrop : $this->snapshot;
                 [$w, $h] = $this->backdropSize;
-                if ($blur > 0) { [$w, $h] = [max(1, intdiv($w, 2)), max(1, intdiv($h, 2))]; }
+                if ($blur > 0) {
+                    [$w, $h] = [max(1, intdiv($w, 2)), max(1, intdiv($h, 2))];
+                }
                 $put = function (int $word, float $v) use (&$bytes, $code): void {
                     $bytes = substr_replace($bytes, pack('g', $v), $code->lanes[$word], 4);
                 };
-                $put(Shader::BACKDROP_SIZE_WORD, (float)$w);
-                $put(Shader::BACKDROP_SIZE_WORD + 1, (float)$h);
+                $put(Shader::BACKDROP_SIZE_WORD, (float) $w);
+                $put(Shader::BACKDROP_SIZE_WORD + 1, (float) $h);
                 $put(Shader::AREA_WORD, 0.0);
                 $put(Shader::AREA_WORD + 1, 0.0);
                 $put(Shader::AREA_WORD + 2, $blur > 0 ? 2.0 : 1.0);
@@ -704,7 +904,9 @@ final class Gl
             ($g->epoxy_glBindBufferBase)(self::UNIFORM_BUFFER, 0, $this->uniformBuffer);
         }
         foreach ($textures as $i => $t) {
-            if (($u["T$i"] ?? -1) < 0) { continue; }
+            if (($u["T$i"] ?? -1) < 0) {
+                continue;
+            }
             ($g->epoxy_glActiveTexture)(self::TEXTURE0 + 5 + $i);
             ($g->epoxy_glBindTexture)(self::TEXTURE_2D, $t);
             ($g->epoxy_glUniform1i)($u["T$i"], 5 + $i);
@@ -761,10 +963,14 @@ final class Gl
     {
         $runs = [];
         foreach ($list->holes as [$h, $slots]) {
-            if ($h >= $from && $h < $from + $count) { $runs[] = [$h, $slots, -1]; }
+            if ($h >= $from && $h < ($from + $count)) {
+                $runs[] = [$h, $slots, -1];
+            }
         }
         foreach ($list->shaderRuns as $r) {
-            if ($r[0] >= $from && $r[0] < $from + $count) { $runs[] = $r; }
+            if ($r[0] >= $from && $r[0] < ($from + $count)) {
+                $runs[] = $r;
+            }
         }
         usort($runs, fn(array $a, array $b): int => $a[0] <=> $b[0]);
         $at = $from;
@@ -788,16 +994,31 @@ final class Gl
         $g = self::$f;
         ($g->epoxy_glEnable)(self::BLEND);
         match ($blend) {
-            'blend' => ($g->epoxy_glBlendFuncSeparate)(self::SRC_ALPHA, self::ONE_MINUS_SRC_ALPHA, self::ONE, self::ONE_MINUS_SRC_ALPHA), // source over: a fill drawn on an opaque one stays opaque, the page under it hidden
-            'canvas' => ($g->epoxy_glBlendFuncSeparate)(self::SRC_ALPHA, self::ONE_MINUS_SRC_ALPHA, self::ONE, self::ONE_MINUS_SRC_ALPHA), // its alpha kept premultiplied, as the image atlas holds it
-            'hole' => ($g->epoxy_glBlendFuncSeparate)(self::ZERO, self::ONE_MINUS_SRC_ALPHA, self::ZERO, self::ONE_MINUS_SRC_ALPHA), // what is there goes, by the quad's coverage
+            'blend' => ($g->epoxy_glBlendFuncSeparate)(
+                self::SRC_ALPHA,
+                self::ONE_MINUS_SRC_ALPHA,
+                self::ONE,
+                self::ONE_MINUS_SRC_ALPHA,
+            ), // source over: a fill drawn on an opaque one stays opaque, the page under it hidden
+            'canvas' => ($g->epoxy_glBlendFuncSeparate)(
+                self::SRC_ALPHA,
+                self::ONE_MINUS_SRC_ALPHA,
+                self::ONE,
+                self::ONE_MINUS_SRC_ALPHA,
+            ), // its alpha kept premultiplied, as the image atlas holds it
+            'hole' => ($g->epoxy_glBlendFuncSeparate)(
+                self::ZERO,
+                self::ONE_MINUS_SRC_ALPHA,
+                self::ZERO,
+                self::ONE_MINUS_SRC_ALPHA,
+            ), // what is there goes, by the quad's coverage
         };
         ($g->epoxy_glUniform1i)($this->current['uFrom'], $at);
         ($g->epoxy_glDrawArraysInstanced)(self::TRIANGLE_STRIP, 0, 4, $n);
         $err = ($g->epoxy_glGetError)();
         if ($err !== 0) {
             $this->savedBackdrop?->forget();
-            Logger::error("GL error in drawQuads at=$at, n=$n: 0x" . dechex($err), "opengl");
+            Logger::error("GL error in drawQuads at=$at, n=$n: 0x" . dechex($err), 'opengl');
         }
     }
 
@@ -807,24 +1028,39 @@ final class Gl
      * @internal
      * @return ?array{array{int,int,int,int}, array{int,int,int,int}, array{int,int,int,int}} copy, horizontal and vertical passes, in GL pixels
      */
-    public static function backdropArea(DisplayList $list, int $at, float $sigma, int $pw, int $ph, float $scale, bool $bottomUp): ?array
-    {
-        $w = max(1, intdiv($pw, 2)); $h = max(1, intdiv($ph, 2));
-        $b = $list->buf; $k = $at * DisplayList::FLOATS_PER_RECT;
-        $kind = (int)$b[$k + 9];
-        $entry = intdiv($kind, (int)DisplayList::KIND_STRIDE);
-        $kind %= (int)DisplayList::KIND_STRIDE;
-        $m = $list->xforms; $i = $entry * DisplayList::FLOATS_PER_TRANSFORM;
-        if (($kind !== 5 && $kind !== 7 && $kind !== 8) || $m[$i + 6] != 0 || $m[$i + 7] != 0) {
+    public static function backdropArea(
+        DisplayList $list,
+        int $at,
+        float $sigma,
+        int $pw,
+        int $ph,
+        float $scale,
+        bool $bottomUp,
+    ): ?array {
+        $w = max(1, intdiv($pw, 2));
+        $h = max(1, intdiv($ph, 2));
+        $b = $list->buf;
+        $k = $at * DisplayList::FLOATS_PER_RECT;
+        $kind = (int) $b[$k + 9];
+        $entry = intdiv($kind, (int) DisplayList::KIND_STRIDE);
+        $kind %= (int) DisplayList::KIND_STRIDE;
+        $m = $list->xforms;
+        $i = $entry * DisplayList::FLOATS_PER_TRANSFORM;
+        if ($kind !== 5 && $kind !== 7 && $kind !== 8 || $m[$i + 6] != 0 || $m[$i + 7] != 0) {
             // An arbitrary shader can read anywhere; a perspective quad can cross the near plane.
             return [[0, 0, $pw, $ph], [0, 0, $w, $h], [0, 0, $w, $h]];
         }
-        $rx = $b[$k + 2] / 2; $ry = $b[$k + 3] / 2;
-        $cx = $b[$k] + $rx; $cy = $b[$k + 1] + $ry;
-        $x = $cx; $y = $cy; $dx = $rx; $dy = $ry;
+        $rx = $b[$k + 2] / 2;
+        $ry = $b[$k + 3] / 2;
+        $cx = $b[$k] + $rx;
+        $cy = $b[$k + 1] + $ry;
+        $x = $cx;
+        $y = $cy;
+        $dx = $rx;
+        $dy = $ry;
         if ($entry !== 0) { // affine bounds in window points, as the vertex shader maps the quad
-            $x = $m[$i] * $cx + $m[$i + 2] * $cy + $m[$i + 4];
-            $y = $m[$i + 1] * $cx + $m[$i + 3] * $cy + $m[$i + 5];
+            $x = ($m[$i] * $cx) + ($m[$i + 2] * $cy) + $m[$i + 4];
+            $y = ($m[$i + 1] * $cx) + ($m[$i + 3] * $cy) + $m[$i + 5];
             $dx = abs($m[$i] * $rx) + abs($m[$i + 2] * $ry);
             $dy = abs($m[$i + 1] * $rx) + abs($m[$i + 3] * $ry);
         }
@@ -832,7 +1068,9 @@ final class Gl
         $top = max(0, $y - $dy, $b[$k + 13]);
         $right = min($pw / $scale, $x + $dx, $b[$k + 12] + $b[$k + 14]);
         $bottom = min($ph / $scale, $y + $dy, $b[$k + 13] + $b[$k + 15]);
-        if ($right <= $left || $bottom <= $top) { return null; }
+        if ($right <= $left || $bottom <= $top) {
+            return null;
+        }
         if ($kind === 5) {
             // glassNormal points away from vRect's centre and glassLens peaks at 1. Only samples on
             // the right can move left (and vice versa), by at most 1.6 bezels, even through a clip.
@@ -842,22 +1080,29 @@ final class Gl
             $right = max($right, min($right, $cx) + $bend);
             $bottom = max($bottom, min($bottom, $cy) + $bend);
         }
-        if ($bottomUp) { [$top, $bottom] = [$ph / $scale - $bottom, $ph / $scale - $top]; }
+        if ($bottomUp) {
+            [$top, $bottom] = [($ph / $scale) - $bottom, ($ph / $scale) - $top];
+        }
 
         // A linear sample may read either neighbour on the half-size grid.
-        $x = max(0, (int)floor($left * $scale * $w / $pw) - 1);
-        $y = max(0, (int)floor($top * $scale * $h / $ph) - 1);
-        $endX = min($w, (int)ceil($right * $scale * $w / $pw) + 1);
-        $endY = min($h, (int)ceil($bottom * $scale * $h / $ph) + 1);
+        $x = max(0, (int) floor(($left * $scale * $w) / $pw) - 1);
+        $y = max(0, (int) floor(($top * $scale * $h) / $ph) - 1);
+        $endX = min($w, (int) ceil(($right * $scale * $w) / $pw) + 1);
+        $endY = min($h, (int) ceil(($bottom * $scale * $h) / $ph) + 1);
 
         // The vertical kernel reads half-size rows; the horizontal kernel reads full-size columns.
-        $taps = (int)ceil(max(0.5, $sigma / 2) * 3) + 1; // include the linearly filtered outer tap
-        $ty = max(0, $y - $taps); $endTy = min($h, $endY + $taps);
-        $sx = max(0, (int)floor($x * $pw / $w) - $taps);
-        $sy = (int)floor($ty * $ph / $h);
-        $endSx = min($pw, (int)ceil($endX * $pw / $w) + $taps);
-        $endSy = (int)ceil($endTy * $ph / $h);
-        return [[$sx, $sy, $endSx - $sx, $endSy - $sy], [$x, $ty, $endX - $x, $endTy - $ty], [$x, $y, $endX - $x, $endY - $y]];
+        $taps = (int) ceil(max(0.5, $sigma / 2) * 3) + 1; // include the linearly filtered outer tap
+        $ty = max(0, $y - $taps);
+        $endTy = min($h, $endY + $taps);
+        $sx = max(0, (int) floor(($x * $pw) / $w) - $taps);
+        $sy = (int) floor(($ty * $ph) / $h);
+        $endSx = min($pw, (int) ceil(($endX * $pw) / $w) + $taps);
+        $endSy = (int) ceil(($endTy * $ph) / $h);
+        return [
+            [$sx, $sy, $endSx - $sx, $endSy - $sy],
+            [$x, $ty, $endX - $x, $endTy - $ty],
+            [$x, $y, $endX - $x, $endY - $y],
+        ];
     }
 
     /** Copies the required pixels of $fbo and blurs them at half size, in place on the target's grid. */
@@ -867,7 +1112,9 @@ final class Gl
         if ($this->backdropSize !== [$pw, $ph]) {
             $t = $g->new('unsigned int[3]');
             [$t[0], $t[1], $t[2]] = [$this->snapshot, $this->blurTemp, $this->backdrop];
-            if ($this->snapshot !== 0) { ($g->epoxy_glDeleteTextures)(3, $t); }
+            if ($this->snapshot !== 0) {
+                ($g->epoxy_glDeleteTextures)(3, $t);
+            }
             $this->snapshot = $this->texture($pw, $ph);
             $this->blurTemp = $this->texture(max(1, intdiv($pw, 2)), max(1, intdiv($ph, 2)));
             $this->backdrop = $this->texture(max(1, intdiv($pw, 2)), max(1, intdiv($ph, 2)));
@@ -878,18 +1125,27 @@ final class Gl
         [[$x, $y, $cw, $ch], $horizontal, $vertical] = $area;
         ($g->epoxy_glCopyTexSubImage2D)(self::TEXTURE_2D, 0, $x, $y, $x, $y, $cw, $ch);
         $s = max(0.5, $sigma / 2);
-        $w = max(1, intdiv($pw, 2)); $h = max(1, intdiv($ph, 2));
+        $w = max(1, intdiv($pw, 2));
+        $h = max(1, intdiv($ph, 2));
         $this->blurPass($this->snapshot, $this->blurTemp, $w, $h, 1.0, 0.0, $s, $horizontal);
         $this->blurPass($this->blurTemp, $this->backdrop, $w, $h, 0.0, 1.0, $s, $vertical);
     }
 
     /** Draws $src blurred along ($dx, $dy) into $dst ($w × $h) through the renderer's FBO. */
-    private function blurPass(int $src, int $dst, int $w, int $h, float $dx, float $dy, float $sigma, ?array $viewport = null): void
-    {
+    private function blurPass(
+        int $src,
+        int $dst,
+        int $w,
+        int $h,
+        float $dx,
+        float $dy,
+        float $sigma,
+        ?array $viewport = null,
+    ): void {
         $g = self::$f;
         ($g->epoxy_glBindFramebuffer)(self::FRAMEBUFFER, $this->fbo);
         ($g->epoxy_glFramebufferTexture2D)(self::FRAMEBUFFER, self::COLOR_ATTACHMENT0, self::TEXTURE_2D, $dst, 0);
-        ($g->epoxy_glViewport)(...($viewport ?? [0, 0, $w, $h]));
+        ($g->epoxy_glViewport)(...$viewport ?? [0, 0, $w, $h]);
         ($g->epoxy_glDisable)(self::BLEND);
         ($g->epoxy_glUseProgram)($this->blurProgram);
         ($g->epoxy_glBindVertexArray)($this->vao);
@@ -913,7 +1169,10 @@ final class Gl
     {
         $this->savedBackdrop?->forget();
         if ($c->loose()) {
-            Logger::warn("a canvas of {$c->w}x{$c->h}, larger than a page, is not drawn by the OpenGL renderer yet", 'gl');
+            Logger::warn(
+                "a canvas of {$c->w}x{$c->h}, larger than a page, is not drawn by the OpenGL renderer yet",
+                'gl',
+            );
             return;
         }
         $g = self::$f;
@@ -939,8 +1198,14 @@ final class Gl
         if ($list !== null && $list->n > 0) {
             $this->prepareShaders($list); // copied before the canvas's target is bound
             ($g->epoxy_glBindFramebuffer)(self::FRAMEBUFFER, $this->fbo);
-            ($g->epoxy_glFramebufferTexture2D)(self::FRAMEBUFFER, self::COLOR_ATTACHMENT0, self::TEXTURE_2D, $target, 0);
-            $this->target = [(float)$c->w, (float)$c->h, 1.0, -1.0, (float)$c->h]; // upside down: its first row the top one, as the atlas's
+            ($g->epoxy_glFramebufferTexture2D)(
+                self::FRAMEBUFFER,
+                self::COLOR_ATTACHMENT0,
+                self::TEXTURE_2D,
+                $target,
+                0,
+            );
+            $this->target = [(float) $c->w, (float) $c->h, 1.0, -1.0, (float) $c->h]; // upside down: its first row the top one, as the atlas's
             $this->bindList($list);
             $this->drawRuns($list, 0, $list->n, true);
         }
@@ -948,7 +1213,13 @@ final class Gl
             $tmp = $this->canvasBlurTemps[$key] ??= $this->texture($c->w, $c->h, true);
             $this->blurPass($target, $tmp, $c->w, $c->h, 1.0, 0.0, $c->blur);
             $this->blurPass($tmp, $target, $c->w, $c->h, 0.0, 1.0, $c->blur);
-            ($g->epoxy_glFramebufferTexture2D)(self::FRAMEBUFFER, self::COLOR_ATTACHMENT0, self::TEXTURE_2D, $target, 0);
+            ($g->epoxy_glFramebufferTexture2D)(
+                self::FRAMEBUFFER,
+                self::COLOR_ATTACHMENT0,
+                self::TEXTURE_2D,
+                $target,
+                0,
+            );
         }
         if ($c->slot === null) {
             return;
@@ -964,7 +1235,8 @@ final class Gl
     {
         $g = self::$f;
         foreach ($textures as $t) {
-            $ids = $g->new('unsigned int[1]'); $ids[0] = $t;
+            $ids = $g->new('unsigned int[1]');
+            $ids[0] = $t;
             ($g->epoxy_glDeleteTextures)(1, $ids);
         }
     }

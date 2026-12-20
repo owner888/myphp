@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native\FileWatch;
@@ -16,9 +17,22 @@ use RuntimeException;
  */
 final class Inotify implements Backend
 {
-    private const IN_MODIFY = 0x2, IN_ATTRIB = 0x4, IN_CLOSE_WRITE = 0x8, IN_MOVED_FROM = 0x40, IN_MOVED_TO = 0x80,
-        IN_CREATE = 0x100, IN_DELETE = 0x200, IN_DELETE_SELF = 0x400, IN_MOVE_SELF = 0x800, IN_UNMOUNT = 0x2000,
-        IN_Q_OVERFLOW = 0x4000, IN_IGNORED = 0x8000, IN_ONLYDIR = 0x1000000, IN_DONT_FOLLOW = 0x2000000;
+    private const
+        IN_MODIFY = 0x2,
+        IN_ATTRIB = 0x4,
+        IN_CLOSE_WRITE = 0x8,
+        IN_MOVED_FROM = 0x40,
+        IN_MOVED_TO = 0x80,
+        IN_CREATE = 0x100,
+        IN_DELETE = 0x200,
+        IN_DELETE_SELF = 0x400,
+        IN_MOVE_SELF = 0x800,
+        IN_UNMOUNT = 0x2000,
+        IN_Q_OVERFLOW = 0x4000,
+        IN_IGNORED = 0x8000,
+        IN_ONLYDIR = 0x1000000,
+        IN_DONT_FOLLOW = 0x2000000
+    ;
     private const IN_NONBLOCK = 0x800, IN_CLOEXEC = 0x80000, EAGAIN = 11, EINTR = 4, POLLIN = 1;
 
     private static ?FFI $c = null;
@@ -41,13 +55,24 @@ final class Inotify implements Backend
     public function add(Target $t): void
     {
         if ($t->subtree) {
-            throw new Unsupported;
+            throw new Unsupported();
         }
         if (!$t->directory) {
-            throw new Unsupported; // the watch of its directory names what changes in a file
+            throw new Unsupported(); // the watch of its directory names what changes in a file
         }
-        $mask = self::IN_CREATE | self::IN_MODIFY | self::IN_CLOSE_WRITE | self::IN_ATTRIB | self::IN_DELETE | self::IN_MOVED_FROM | self::IN_MOVED_TO
-            | self::IN_DELETE_SELF | self::IN_MOVE_SELF | self::IN_UNMOUNT | self::IN_ONLYDIR | self::IN_DONT_FOLLOW;
+        $mask =
+            self::IN_CREATE
+            | self::IN_MODIFY
+            | self::IN_CLOSE_WRITE
+            | self::IN_ATTRIB
+            | self::IN_DELETE
+            | self::IN_MOVED_FROM
+            | self::IN_MOVED_TO
+            | self::IN_DELETE_SELF
+            | self::IN_MOVE_SELF
+            | self::IN_UNMOUNT
+            | self::IN_ONLYDIR
+            | self::IN_DONT_FOLLOW;
         $wd = self::c()->inotify_add_watch($this->fd, $t->path, $mask);
         if ($wd < 0) {
             throw Fs::error('inotify_add_watch', $t->path);
@@ -109,7 +134,7 @@ final class Inotify implements Backend
                 $pfd = $c->new('struct pollfd');
                 $pfd->fd = $this->fd;
                 $pfd->events = self::POLLIN;
-                $c->poll(FFI::addr($pfd), 1, is_infinite($timeout) ? -1 : (int)ceil($timeout * 1000));
+                $c->poll(FFI::addr($pfd), 1, is_infinite($timeout) ? -1 : (int) ceil($timeout * 1000));
                 $timeout = 0;
                 continue;
             }
@@ -127,11 +152,11 @@ final class Inotify implements Backend
     {
         $records = [];
         for ($at = 0, $end = strlen($data); $at < $end;) {
-            if ($end - $at < 16) {
+            if (($end - $at) < 16) {
                 throw new RuntimeException('truncated inotify record');
             }
             ['wd' => $wd, 'mask' => $mask, 'len' => $len] = unpack('lwd/Vmask/Vcookie/Vlen', $data, $at);
-            if ($len > $end - $at - 16) {
+            if ($len > ($end - $at - 16)) {
                 throw new RuntimeException('oversized inotify name');
             }
             $name = '';
@@ -153,7 +178,7 @@ final class Inotify implements Backend
     private function dispatch(int $wd, int $mask, string $name, array &$notices): void
     {
         if ($mask & self::IN_Q_OVERFLOW) {
-            $notices[] = new Notice(err: new Overflow);
+            $notices[] = new Notice(err: new Overflow());
             return;
         }
         $users = $this->users[$wd] ?? [];
@@ -172,12 +197,12 @@ final class Inotify implements Backend
             return;
         }
         $kind = match (true) {
-            (bool)($mask & self::IN_UNMOUNT) => null, // IN_IGNORED follows
-            (bool)($mask & self::IN_MOVED_FROM) => Notice::MOVE_FROM,
-            (bool)($mask & self::IN_MOVED_TO) => Notice::MOVE_TO,
-            (bool)($mask & self::IN_CREATE) => Notice::CREATE,
-            (bool)($mask & (self::IN_DELETE | self::IN_DELETE_SELF)) => Notice::REMOVE,
-            (bool)($mask & (self::IN_MODIFY | self::IN_CLOSE_WRITE)) => Notice::WRITE,
+            (bool) ($mask & self::IN_UNMOUNT) => null, // IN_IGNORED follows
+            (bool) ($mask & self::IN_MOVED_FROM) => Notice::MOVE_FROM,
+            (bool) ($mask & self::IN_MOVED_TO) => Notice::MOVE_TO,
+            (bool) ($mask & self::IN_CREATE) => Notice::CREATE,
+            (bool) ($mask & (self::IN_DELETE | self::IN_DELETE_SELF)) => Notice::REMOVE,
+            (bool) ($mask & (self::IN_MODIFY | self::IN_CLOSE_WRITE)) => Notice::WRITE,
             default => Notice::DIRTY, // IN_ATTRIB: the scan looks, and metadata alone is not a write
         };
         if ($kind === null) {

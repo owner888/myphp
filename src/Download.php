@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -32,7 +33,7 @@ final class Download
         }
         $ext = pathinfo($path, PATHINFO_EXTENSION);
         $base = $ext === '' ? $path : substr($path, 0, -strlen($ext) - 1);
-        for ($i = 2; ; $i++) {
+        for ($i = 2;; $i++) {
             $p = "$base ($i)" . ($ext === '' ? '' : ".$ext");
             if (!file_exists($p) && !is_link($p)) {
                 return $p;

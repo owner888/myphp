@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Text;
@@ -51,7 +52,22 @@ final class Params
     public function key(): string
     {
         if ($this->key === null) {
-            $k = $this->style->key() . "\1" . $this->width . "\1" . $this->maxLines . "\1" . $this->ellipsis . "\1" . (int)$this->noWrap . (int)$this->rtl . (int)$this->keepSpaces . (int)$this->noBreakWords . $this->align . ($this->indent > 0 ? "\1" . $this->indent : '') . ($this->justify ? "\1j" : '');
+            $k =
+                $this->style->key()
+                . "\1"
+                . $this->width
+                . "\1"
+                . $this->maxLines
+                . "\1"
+                . $this->ellipsis
+                . "\1"
+                . (int) $this->noWrap
+                . (int) $this->rtl
+                . (int) $this->keepSpaces
+                . (int) $this->noBreakWords
+                . $this->align
+                . ($this->indent > 0 ? "\1" . $this->indent : '')
+                . ($this->justify ? "\1j" : '');
             foreach ($this->spans as $sp) {
                 $k .= "\2" . $sp->key();
             }

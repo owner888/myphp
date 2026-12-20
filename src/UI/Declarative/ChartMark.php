@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
@@ -15,7 +16,15 @@ use Closure;
  */
 final class ChartMark
 {
-    public const BAR = 'bar', LINE = 'line', AREA = 'area', POINT = 'point', RULE = 'rule', SECTOR = 'sector', PLOT = 'plot';
+    public const
+        BAR = 'bar',
+        LINE = 'line',
+        AREA = 'area',
+        POINT = 'point',
+        RULE = 'rule',
+        SECTOR = 'sector',
+        PLOT = 'plot'
+    ;
 
     /** @var list<float> a LinePlot's x values, and its y values */
     public array $xValues = [], $yValues = [];
@@ -46,25 +55,51 @@ final class ChartMark
     /** Its color, $style; or its series' color, of the value $by, which the chart's legend names, as Swift Charts' foregroundStyle(by:). */
     public function foregroundStyle(\Color|ColorValue|null $style = null, ?PlottableValue $by = null): static
     {
-        if ($style !== null) { $this->color = ColorValue::of($style); }
+        if ($style !== null) {
+            $this->color = ColorValue::of($style);
+        }
         $this->by = $by ?? $this->by;
         return $this;
     }
 
     /** Rounds a bar's corners, or a sector's. */
-    public function cornerRadius(float $radius): static { $this->radius = $radius; return $this; }
+    public function cornerRadius(float $radius): static
+    {
+        $this->radius = $radius;
+        return $this;
+    }
 
-    public function opacity(float $opacity): static { $this->alpha = $opacity; return $this; }
+    public function opacity(float $opacity): static
+    {
+        $this->alpha = $opacity;
+        return $this;
+    }
 
     /** How a line or an area goes from point to point: straight (linear, the default), smoothly (monotone, catmullRom), or in steps. */
-    public function interpolationMethod(\InterpolationMethod $method): static { $this->interpolation = $method; return $this; }
+    public function interpolationMethod(\InterpolationMethod $method): static
+    {
+        $this->interpolation = $method;
+        return $this;
+    }
 
     /** The width of a line or a rule, as Swift Charts' lineStyle(StrokeStyle(lineWidth:)). */
-    public function lineStyle(StrokeStyle $style): static { $this->lineWidth = $style->lineWidth; return $this; }
+    public function lineStyle(StrokeStyle $style): static
+    {
+        $this->lineWidth = $style->lineWidth;
+        return $this;
+    }
 
     /** A point's size, as the area of its circle in square points. */
-    public function symbolSize(float $size): static { $this->symbolSize = $size; return $this; }
+    public function symbolSize(float $size): static
+    {
+        $this->symbolSize = $size;
+        return $this;
+    }
 
     /** The view $content returns, next to the mark on the side $position names: over a bar's top, above a point. */
-    public function annotation(Closure $content, \AnnotationPosition $position = \AnnotationPosition::automatic): static { $this->annotation = [$position, $content]; return $this; }
+    public function annotation(Closure $content, \AnnotationPosition $position = \AnnotationPosition::automatic): static
+    {
+        $this->annotation = [$position, $content];
+        return $this;
+    }
 }

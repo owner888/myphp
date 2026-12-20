@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -17,6 +18,7 @@ final class CanvasAtlas
 {
     /** How many pages canvases have, beside ImageAtlas::MAX's. */
     public const PAGES = 2;
+
     public static int $w = 2048, $h = 2048;
     /** @var list<array{0: int, 1: int, 2: int}> the shelves of each page: [y, height, x of the free part] */
     private static array $shelves = [];
@@ -53,7 +55,7 @@ final class CanvasAtlas
             $slot = self::fit($c->w, $c->h);
         }
         $c->slot = $slot;
-        self::$placed ??= new \WeakMap;
+        self::$placed ??= new \WeakMap();
         self::$placed[$c] = true;
         if ($c->drawn > 0) {
             self::$pending[spl_object_id($c)] = $c;
@@ -66,13 +68,13 @@ final class CanvasAtlas
         for ($page = 0; $page < self::PAGES; $page++) {
             $top = 0;
             foreach (self::$shelves[$page] ?? [] as $i => [$y, $sh, $x]) {
-                if ($h <= $sh && $x + $w <= self::$w) {
+                if ($h <= $sh && ($x + $w) <= self::$w) {
                     self::$shelves[$page][$i][2] = $x + $w;
                     return [$x, $y, ImageAtlas::slice("canvas:$page")];
                 }
                 $top = $y + $sh;
             }
-            if ($top + $h <= self::$h) {
+            if (($top + $h) <= self::$h) {
                 self::$shelves[$page][] = [$top, $h, $w];
                 return [0, $top, ImageAtlas::slice("canvas:$page")];
             }
@@ -86,7 +88,10 @@ final class CanvasAtlas
         $list = array_values(self::$pending);
         self::$pending = [];
         usort($list, fn(Canvas $a, Canvas $b): int => $a->drawn <=> $b->drawn);
-        return array_values(array_filter($list, fn(Canvas $c): bool => ($c->slot !== null || $c->loose()) && ($c->list !== null || $c->scene !== null)));
+        return array_values(array_filter(
+            $list,
+            fn(Canvas $c): bool => ($c->slot !== null || $c->loose()) && ($c->list !== null || $c->scene !== null),
+        ));
     }
 
     /** Forgets every canvas, for tests. */

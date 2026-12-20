@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
@@ -14,7 +15,11 @@ final class Completion
      * @param string $filterText is matched instead of $label when set
      */
     public function __construct(
-        public string $label, public string $detail = '', public CompletionKind $kind = CompletionKind::CompletionText,
-        public string $insert = '', public string $documentation = '', public string $filterText = '',
+        public string $label,
+        public string $detail = '',
+        public CompletionKind $kind = CompletionKind::CompletionText,
+        public string $insert = '',
+        public string $documentation = '',
+        public string $filterText = '',
     ) {}
 }

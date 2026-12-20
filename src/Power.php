@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -92,7 +93,9 @@ final class Power
             self::$watching = true;
             App::whenReady(static fn() => App::backend()->power()->watch());
         }
-        return function () use ($event, $k): void { unset(self::$listeners[$event][$k]); };
+        return function () use ($event, $k): void {
+            unset(self::$listeners[$event][$k]);
+        };
     }
 
     /** @internal the backend's event: "suspend", "resume", "lockScreen" or "unlockScreen" */

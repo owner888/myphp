@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Markdown;
@@ -82,5 +83,8 @@ final class Options
     ) {}
 
     /** The extensions read: Extensions::DEFAULT for 0. */
-    public function ext(): int { return $this->extensions === 0 ? Extensions::DEFAULT : $this->extensions; }
+    public function ext(): int
+    {
+        return $this->extensions === 0 ? Extensions::DEFAULT : $this->extensions;
+    }
 }

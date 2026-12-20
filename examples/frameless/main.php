@@ -1,14 +1,17 @@
 <?php
+
 // A window without native chrome: the page draws
 // its own title bar, marks it draggable with `--app-region: drag` and drives
 // the window through window.myphp.window.
 // Run: myphp run -d macos examples/frameless
 declare(strict_types=1);
 
-use MyPHP\{App, Window, WindowOptions};
+use MyPHP\App;
+use MyPHP\Window;
+use MyPHP\WindowOptions;
 
 // MyPHP, and its declarative views (VStack, Text…): loaded already in a phone's app, whose launcher loads them
-class_exists(\MyPHP\App::class) || require __DIR__ . '/../../src/autoload.php';
+class_exists(\MyPHP\App::class) || (require __DIR__ . '/../../src/autoload.php');
 
 const PAGE = <<<'HTML'
 <!doctype html>
@@ -57,6 +60,15 @@ HTML;
 App::setName('Frameless');
 App::whenReady(function () {
     // A translucent material behind the transparent page.
-    new Window(new WindowOptions(width: 640, height: 420, minWidth: 360, minHeight: 240, frameless: true, transparent: true, vibrancy: 'under-window', html: PAGE));
+    new Window(new WindowOptions(
+        width: 640,
+        height: 420,
+        minWidth: 360,
+        minHeight: 240,
+        frameless: true,
+        transparent: true,
+        vibrancy: 'under-window',
+        html: PAGE,
+    ));
 });
 App::run();

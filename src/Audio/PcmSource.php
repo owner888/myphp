@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Audio;
@@ -14,24 +15,44 @@ final class PcmSource implements Source
     private int $offset = 0;
     private bool $finished = false;
 
-    public function __construct(private readonly int $channels, private readonly int $limit) {}
+    public function __construct(
+        private readonly int $channels,
+        private readonly int $limit,
+    ) {}
 
     public function append(string $pcm): void
     {
-        if ($this->finished) { throw new LogicException('audio: PCM stream has finished'); }
+        if ($this->finished) {
+            throw new LogicException('audio: PCM stream has finished');
+        }
         $size = strlen($pcm);
-        if ($size % ($this->channels * 2) !== 0) { throw new InvalidArgumentException('audio: incomplete PCM16 frame'); }
-        if ($this->availableBytes() + $size > $this->limit) { throw new OverflowException('audio: PCM stream backlog exceeded its limit'); }
-        if ($this->offset > 0 && $this->offset >= strlen($this->bytes) / 2) {
+        if (($size % ($this->channels * 2)) !== 0) {
+            throw new InvalidArgumentException('audio: incomplete PCM16 frame');
+        }
+        if (($this->availableBytes() + $size) > $this->limit) {
+            throw new OverflowException('audio: PCM stream backlog exceeded its limit');
+        }
+        if ($this->offset > 0 && $this->offset >= (strlen($this->bytes) / 2)) {
             $this->bytes = substr($this->bytes, $this->offset);
             $this->offset = 0;
         }
         $this->bytes .= $pcm;
     }
 
-    private function availableBytes(): int { return strlen($this->bytes) - $this->offset; }
-    public function bufferedFrames(): int { return intdiv($this->availableBytes(), $this->channels * 2); }
-    public function finish(): void { $this->finished = true; }
+    private function availableBytes(): int
+    {
+        return strlen($this->bytes) - $this->offset;
+    }
+
+    public function bufferedFrames(): int
+    {
+        return intdiv($this->availableBytes(), $this->channels * 2);
+    }
+
+    public function finish(): void
+    {
+        $this->finished = true;
+    }
 
     public function read(int $frames): array
     {
@@ -58,10 +79,28 @@ final class PcmSource implements Source
     private function advance(int $bytes): void
     {
         $this->offset += $bytes;
-        if ($this->offset === strlen($this->bytes)) { $this->bytes = ''; $this->offset = 0; }
+        if ($this->offset === strlen($this->bytes)) {
+            $this->bytes = '';
+            $this->offset = 0;
+        }
     }
 
-    public function seek(int $frame): void { throw new LogicException('audio: a live PCM stream cannot seek'); }
-    public function setLoop(bool $loop, int $start, int $end): void { if ($loop) { throw new LogicException('audio: a live PCM stream cannot loop'); } }
-    public function close(): void { $this->finished = true; $this->bytes = ''; $this->offset = 0; }
+    public function seek(int $frame): void
+    {
+        throw new LogicException('audio: a live PCM stream cannot seek');
+    }
+
+    public function setLoop(bool $loop, int $start, int $end): void
+    {
+        if ($loop) {
+            throw new LogicException('audio: a live PCM stream cannot loop');
+        }
+    }
+
+    public function close(): void
+    {
+        $this->finished = true;
+        $this->bytes = '';
+        $this->offset = 0;
+    }
 }

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Darwin;
@@ -10,7 +11,9 @@ use MyPHP\Platform;
 final class DataStore implements Platform\DataStore
 {
     /** @param mixed $ns the WKWebsiteDataStore, retained */
-    public function __construct(public readonly mixed $ns) {}
+    public function __construct(
+        public readonly mixed $ns,
+    ) {}
 
     public function close(): void
     {

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 // 3D Scene rendered via native Metal / D3D11 / OpenGL / GLES3 RenderPass:
@@ -9,12 +10,25 @@ declare(strict_types=1);
 // - Declarative SceneView() / Scene::view() across all 5 platforms
 // Run: myphp run -d macos|windows|linux|ios|android examples/scene3d
 
-use MyPHP\{App, Window, WindowOptions};
-use MyPHP\Plugins\Scene\{Camera3D, Entity, Material, Mesh, ParticleEmitter3D, PointLight, Scene, Tween3D};
-use MyPHP\Plugins\Scene\Math\{Mat4, Vec3};
-use MyPHP\UI\{Content, Context, Image, Painter};
+use MyPHP\App;
+use MyPHP\Plugins\Scene\Camera3D;
+use MyPHP\Plugins\Scene\Entity;
+use MyPHP\Plugins\Scene\Material;
+use MyPHP\Plugins\Scene\Math\Mat4;
+use MyPHP\Plugins\Scene\Math\Vec3;
+use MyPHP\Plugins\Scene\Mesh;
+use MyPHP\Plugins\Scene\ParticleEmitter3D;
+use MyPHP\Plugins\Scene\PointLight;
+use MyPHP\Plugins\Scene\Scene;
+use MyPHP\Plugins\Scene\Tween3D;
+use MyPHP\UI\Content;
+use MyPHP\UI\Context;
+use MyPHP\UI\Image;
+use MyPHP\UI\Painter;
+use MyPHP\Window;
+use MyPHP\WindowOptions;
 
-class_exists(\MyPHP\App::class) || require __DIR__ . '/../../src/autoload.php';
+class_exists(\MyPHP\App::class) || (require __DIR__ . '/../../src/autoload.php');
 
 /**
  * Generates a crisp 64x64 procedural checkerboard + border texture.
@@ -131,7 +145,12 @@ final class SceneApp
 
         $moonMesh = Mesh::sphere(0.24, 16, 12, [1.0, 0.9, 0.3, 1.0]);
         $moonMat = new Material([1.0, 0.9, 0.3, 1.0], shininess: 64.0);
-        $this->moon = new Entity($moonMesh, $moonMat, position: new Vec3(1.15, 0.35, 0.0), name: 'Crystal Moon (Child)');
+        $this->moon = new Entity(
+            $moonMesh,
+            $moonMat,
+            position: new Vec3(1.15, 0.35, 0.0),
+            name: 'Crystal Moon (Child)',
+        );
         $this->crystal->addChild($this->moon);
 
         // 3. Smooth UV Sphere (right)
@@ -152,14 +171,14 @@ final class SceneApp
             $r = 5.2;
             $px = cos($angle) * $r;
             $pz = sin($angle) * $r;
-            $py = -1.1 + sin($angle * 4.0) * 0.35;
+            $py = -1.1 + (sin($angle * 4.0) * 0.35);
             $t = Mat4::translation($px, $py, $pz)->multiply(Mat4::rotationY(-$angle));
             $transforms[] = $t;
             // Rainbow gradient around the ring
             $colors[] = [
-                0.5 + 0.5 * cos($angle),
-                0.5 + 0.5 * cos($angle + 2.094),
-                0.5 + 0.5 * cos($angle + 4.188),
+                0.5 + (0.5 * cos($angle)),
+                0.5 + (0.5 * cos($angle + 2.094)),
+                0.5 + (0.5 * cos($angle + 4.188)),
                 1.0,
             ];
         }
@@ -183,9 +202,9 @@ final class SceneApp
 
             // Smooth Tween3D yoyo scale bounce + 3D Particle burst at hit point!
             $this->scene->addTween(
-                (new Tween3D($ent, duration: 0.18, easing: Tween3D::EASE_OUT_CUBIC))
+                new Tween3D($ent, duration: 0.18, easing: Tween3D::EASE_OUT_CUBIC)
                     ->toScale(new Vec3(1.32, 1.32, 1.32), new Vec3(1.0, 1.0, 1.0))
-                    ->yoyo(true)
+                    ->yoyo(true),
             );
             $this->sparks->burst($hit['point'], count: 42, color: [1.0, 0.85, 0.3, 1.0]);
         } else {
@@ -197,7 +216,7 @@ final class SceneApp
     public function update(float $dt): void
     {
         $this->frames++;
-        if ($this->frames % 20 === 0) {
+        if (($this->frames % 20) === 0) {
             $this->fps = 1.0 / max(0.001, $dt);
         }
 
@@ -209,7 +228,7 @@ final class SceneApp
         $this->crystal->rotation->y -= 0.022;
         $this->crystal->position->y = sin($t * 2.5) * 0.25;
         $this->crystalLight->position->y = $this->crystal->position->y;
-        $this->crystalLight->intensity = 1.8 + 0.8 * sin($t * 4.0);
+        $this->crystalLight->intensity = 1.8 + (0.8 * sin($t * 4.0));
 
         $this->sphere->rotation->y += 0.015;
         $this->sphere->rotation->z += 0.01;
@@ -224,7 +243,7 @@ App::whenReady(function () use ($app) {
         title: 'MyPHP 3D Scene (5-Platform Native RenderPass)',
         width: 800,
         height: 600,
-        content: Content::file(__DIR__ . '/view.php', $app)
+        content: Content::file(__DIR__ . '/view.php', $app),
     ));
 });
 

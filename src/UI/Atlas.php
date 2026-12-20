@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -48,8 +49,11 @@ final class Atlas
     /** @var array<int, array<string, true>> the slots of each shelf, by its y */
     private array $keys = [];
 
-    public function __construct(public int $w = 2048, public int $h = 2048, public int $bpp = 1)
-    {
+    public function __construct(
+        public int $w = 2048,
+        public int $h = 2048,
+        public int $bpp = 1,
+    ) {
         $this->pix = Mem::alloc($w * $h * $bpp);
         $this->base = Mem::addr($this->pix);
     }
@@ -58,21 +62,31 @@ final class Atlas
     public function get(string $key): ?array
     {
         $s = $this->slots[$key] ?? null;
-        if ($s !== null && $this->used[$key] !== $this->frame) { unset($this->used[$key]); $this->used[$key] = $this->frame; } // the most recent, last
+        if ($s !== null && $this->used[$key] !== $this->frame) {
+            unset($this->used[$key]);
+            $this->used[$key] = $this->frame;
+        } // the most recent, last
         return $s;
     }
 
     /** Notes that slot $key is drawn from this frame, by what keeps its place (a line's quads). */
     public function mark(string $key): void
     {
-        if (isset($this->slots[$key]) && $this->used[$key] !== $this->frame) { unset($this->used[$key]); $this->used[$key] = $this->frame; }
+        if (isset($this->slots[$key]) && $this->used[$key] !== $this->frame) {
+            unset($this->used[$key]);
+            $this->used[$key] = $this->frame;
+        }
     }
 
     /** Forgets every bitmap; what used them must be added again. */
     public function reset(): void
     {
-        $this->slots = []; $this->used = []; $this->keys = [];
-        $this->shelves = []; $this->at = []; $this->top = 0;
+        $this->slots = [];
+        $this->used = [];
+        $this->keys = [];
+        $this->shelves = [];
+        $this->at = [];
+        $this->top = 0;
         $this->touch(0, $this->h);
     }
 
@@ -80,9 +94,11 @@ final class Atlas
     private function touch(int $from, int $to): void
     {
         if (!$this->dirty) {
-            $this->dirtyFrom = $from; $this->dirtyTo = $to;
+            $this->dirtyFrom = $from;
+            $this->dirtyTo = $to;
         } else {
-            $this->dirtyFrom = min($this->dirtyFrom, $from); $this->dirtyTo = max($this->dirtyTo, $to);
+            $this->dirtyFrom = min($this->dirtyFrom, $from);
+            $this->dirtyTo = max($this->dirtyTo, $to);
         }
         $this->dirty = true;
     }
@@ -95,7 +111,9 @@ final class Atlas
      */
     public function add(string $key, int $w, int $h, int $src): ?array
     {
-        if (isset($this->slots[$key])) { $this->remove($key); }
+        if (isset($this->slots[$key])) {
+            $this->remove($key);
+        }
         $at = $this->room($w + 1, $h + 1, true);
         if ($at === null) {
             return null;
@@ -103,7 +121,7 @@ final class Atlas
         [$u, $v] = $at;
         $bpp = $this->bpp;
         for ($r = 0; $r < $h; $r++) {
-            Mem::copy($this->base + (($v + $r) * $this->w + $u) * $bpp, $src + $r * $w * $bpp, $w * $bpp);
+            Mem::copy($this->base + (((($v + $r) * $this->w) + $u) * $bpp), $src + ($r * $w * $bpp), $w * $bpp);
         }
         $this->touch($v, $v + $h);
         $this->used[$key] = $this->frame;
@@ -121,24 +139,32 @@ final class Atlas
         unset($this->slots[$key], $this->used[$key], $this->keys[$s['v']][$key]);
         $bpp = $this->bpp;
         $zero = str_repeat("\0", $s['w'] * $bpp);
-        for ($r = 0; $r < $s['h']; $r++) { Mem::write($this->base + (($s['v'] + $r) * $this->w + $s['u']) * $bpp, $zero); }
+        for ($r = 0; $r < $s['h']; $r++) {
+            Mem::write($this->base + (((($s['v'] + $r) * $this->w) + $s['u']) * $bpp), $zero);
+        }
         $this->touch($s['v'], $s['v'] + $s['h']);
         $i = $this->at[$s['v']] ?? throw new RuntimeException("atlas: no shelf at {$s['v']} for $key");
         [$x, $w] = [$s['u'], $s['w'] + 1];
         $gaps = $this->shelves[$i]['gaps'];
-        $k = 0; $n = count($gaps);
-        while ($k < $n && $gaps[$k][0] < $x) { $k++; } // where it goes among the gaps, by x
-        if ($k > 0 && $gaps[$k - 1][0] + $gaps[$k - 1][1] === $x) { // joined to the gap before it
-            $k--; $gaps[$k][1] += $w;
+        $k = 0;
+        $n = count($gaps);
+        while ($k < $n && $gaps[$k][0] < $x) {
+            $k++;
+        } // where it goes among the gaps, by x
+        if ($k > 0 && ($gaps[$k - 1][0] + $gaps[$k - 1][1]) === $x) { // joined to the gap before it
+            $k--;
+            $gaps[$k][1] += $w;
         } else {
             array_splice($gaps, $k, 0, [[$x, $w]]);
         }
-        if ($k + 1 < count($gaps) && $gaps[$k][0] + $gaps[$k][1] === $gaps[$k + 1][0]) { // and to the gap after
+        if (($k + 1) < count($gaps) && ($gaps[$k][0] + $gaps[$k][1]) === $gaps[$k + 1][0]) { // and to the gap after
             $gaps[$k][1] += $gaps[$k + 1][1];
             array_splice($gaps, $k + 1, 1);
         }
         $this->shelves[$i]['gaps'] = $gaps;
-        if (--$this->shelves[$i]['n'] === 0) { $this->emptied($i); }
+        if (--$this->shelves[$i]['n'] === 0) {
+            $this->emptied($i);
+        }
     }
 
     /**
@@ -161,8 +187,10 @@ final class Atlas
         $tall = array_any($this->shelves, static fn(array $shelf): bool => $shelf['n'] > 0 && $shelf['h'] >= $h);
         if ($tall) { // the least recent first, a few: those of a shelf high enough freed, the shelf looked at
             foreach ($this->used as $k => $f) {
-                if ($f >= $this->frame || count($gone) >= self::FEW) { break; }
-                $k = (string)$k;
+                if ($f >= $this->frame || count($gone) >= self::FEW) {
+                    break;
+                }
+                $k = (string) $k;
                 $y = $this->slots[$k]['v'];
                 $high = $this->slots[$k]['h'] + 1;
                 $this->remove($k);
@@ -176,18 +204,24 @@ final class Atlas
         $newest = []; // the frame each shelf was last drawn from
         foreach ($this->shelves as $i => $shelf) {
             $f = -1;
-            foreach ($this->keys[$shelf['y']] ?? [] as $k => $_) { $f = max($f, $this->used[$k]); }
+            foreach ($this->keys[$shelf['y']] ?? [] as $k => $_) {
+                $f = max($f, $this->used[$k]);
+            }
             $newest[$i] = $f;
         }
         $best = null; // [first, last, its newest frame, its height]
         $count = count($this->shelves);
         for ($i = 0; $i < $count; $i++) {
-            $f = -1; $sum = 0;
+            $f = -1;
+            $sum = 0;
             for ($j = $i; $j < $count && $newest[$j] < $this->frame; $j++) {
-                $f = max($f, $newest[$j]); $sum += $this->shelves[$j]['h'];
-                $room = $j === $count - 1 ? $this->h + 1 - $this->top : 0; // the last shelf has the room below it too
-                if ($sum + $room >= $h) {
-                    if ($best === null || [$f, $sum] < [$best[2], $best[3]]) { $best = [$i, $j, $f, $sum]; }
+                $f = max($f, $newest[$j]);
+                $sum += $this->shelves[$j]['h'];
+                $room = $j === ($count - 1) ? $this->h + 1 - $this->top : 0; // the last shelf has the room below it too
+                if (($sum + $room) >= $h) {
+                    if ($best === null || [$f, $sum] < [$best[2], $best[3]]) {
+                        $best = [$i, $j, $f, $sum];
+                    }
                     break;
                 }
             }
@@ -195,7 +229,10 @@ final class Atlas
         if ($best !== null) {
             $run = array_slice($this->shelves, $best[0], $best[1] - $best[0] + 1);
             foreach ($run as $shelf) {
-                foreach (array_keys($this->keys[$shelf['y']] ?? []) as $k) { $this->remove((string)$k); $gone[] = (string)$k; }
+                foreach (array_keys($this->keys[$shelf['y']] ?? []) as $k) {
+                    $this->remove((string) $k);
+                    $gone[] = (string) $k;
+                }
             }
         }
         $this->evicted += count($gone);
@@ -232,50 +269,90 @@ final class Atlas
      */
     private function room(int $w, int $h, bool $take): ?array
     {
-        if ($w > $this->w + 1 || $h > $this->h + 1) {
+        if ($w > ($this->w + 1) || $h > ($this->h + 1)) {
             return null;
         }
         $best = null;
         foreach ($this->shelves as $i => $shelf) { // the lowest shelf of room, not much higher than the bitmap
-            if ($shelf['n'] === 0 || $shelf['h'] < $h || $shelf['h'] > (int)ceil($h * 1.25) + 4 || ($best !== null && $shelf['h'] >= $this->shelves[$best[0]]['h'])) {
+            if (
+                $shelf['n'] === 0
+                || $shelf['h'] < $h
+                || $shelf['h'] > ((int) ceil($h * 1.25) + 4)
+                || $best !== null && $shelf['h'] >= $this->shelves[$best[0]]['h']
+            ) {
                 continue;
             }
             foreach ($shelf['gaps'] as $g => [$gx, $gw]) {
-                if ($gw >= $w) { $best = [$i, $g]; break; } // the gaps reach a pixel past the edge, where the last bitmap's pixel apart is
+                if ($gw >= $w) {
+                    $best = [$i, $g];
+                    break;
+                } // the gaps reach a pixel past the edge, where the last bitmap's pixel apart is
             }
         }
         if ($best === null) {
             $sh = min(($h + 3) & ~3, $this->h + 1 - $this->top); // a new shelf, its height in steps of four (its last row of pixels apart may lie past the edge)
             if ($sh >= $h) {
-                if (!$take) { return [0, $this->top]; }
+                if (!$take) {
+                    return [0, $this->top];
+                }
                 $this->shelves[] = ['y' => $this->top, 'h' => $sh, 'gaps' => [[0, $this->w + 1]], 'n' => 0];
                 $this->at[$this->top] = count($this->shelves) - 1;
                 $this->top += $sh;
                 $best = [count($this->shelves) - 1, 0];
             } else {
                 foreach ($this->shelves as $i => $shelf) { // an empty shelf of the room, the lowest
-                    if ($shelf['n'] === 0 && $shelf['h'] >= $h && ($best === null || $shelf['h'] < $this->shelves[$best[0]]['h'])) { $best = [$i, 0]; }
+                    if (
+                        $shelf['n'] === 0
+                        && $shelf['h'] >= $h
+                        && ($best === null || $shelf['h'] < $this->shelves[$best[0]]['h'])
+                    ) {
+                        $best = [$i, 0];
+                    }
                 }
                 if ($best === null) { // under pressure: a gap of a shelf however much higher, the lowest
                     foreach ($this->shelves as $i => $shelf) {
-                        if ($shelf['n'] === 0 || $shelf['h'] < $h || ($best !== null && $shelf['h'] >= $this->shelves[$best[0]]['h'])) { continue; }
-                        foreach ($shelf['gaps'] as $g => [, $gw]) { if ($gw >= $w) { $best = [$i, $g]; break; } }
+                        if (
+                            $shelf['n'] === 0
+                            || $shelf['h'] < $h
+                            || $best !== null && $shelf['h'] >= $this->shelves[$best[0]]['h']
+                        ) {
+                            continue;
+                        }
+                        foreach ($shelf['gaps'] as $g => [, $gw]) {
+                            if ($gw >= $w) {
+                                $best = [$i, $g];
+                                break;
+                            }
+                        }
                     }
                     if ($best === null) {
                         return null;
                     }
                     [$i, $g] = $best;
                     [$gx, $gw] = $this->shelves[$i]['gaps'][$g];
-                    if (!$take) { return [$gx, $this->shelves[$i]['y']]; }
-                    if ($gw > $w) { $this->shelves[$i]['gaps'][$g] = [$gx + $w, $gw - $w]; } else { array_splice($this->shelves[$i]['gaps'], $g, 1); }
+                    if (!$take) {
+                        return [$gx, $this->shelves[$i]['y']];
+                    }
+                    if ($gw > $w) {
+                        $this->shelves[$i]['gaps'][$g] = [$gx + $w, $gw - $w];
+                    } else {
+                        array_splice($this->shelves[$i]['gaps'], $g, 1);
+                    }
                     $this->shelves[$i]['n']++;
                     return [$gx, $this->shelves[$i]['y']];
                 }
-                if (!$take) { return [0, $this->shelves[$best[0]]['y']]; }
+                if (!$take) {
+                    return [0, $this->shelves[$best[0]]['y']];
+                }
                 $shelf = $this->shelves[$best[0]];
                 $sh = min(($h + 3) & ~3, $shelf['h']);
-                if ($shelf['h'] - $sh >= 4) { // split: the rest an empty shelf of its own, below
-                    array_splice($this->shelves, $best[0] + 1, 0, [['y' => $shelf['y'] + $sh, 'h' => $shelf['h'] - $sh, 'gaps' => [[0, $this->w + 1]], 'n' => 0]]);
+                if (($shelf['h'] - $sh) >= 4) { // split: the rest an empty shelf of its own, below
+                    array_splice($this->shelves, $best[0] + 1, 0, [[
+                        'y' => $shelf['y'] + $sh,
+                        'h' => $shelf['h'] - $sh,
+                        'gaps' => [[0, $this->w + 1]],
+                        'n' => 0,
+                    ]]);
                     $this->shelves[$best[0]]['h'] = $sh;
                     $this->index();
                 }
@@ -283,8 +360,14 @@ final class Atlas
         }
         [$i, $g] = $best;
         [$gx, $gw] = $this->shelves[$i]['gaps'][$g];
-        if (!$take) { return [$gx, $this->shelves[$i]['y']]; }
-        if ($gw > $w) { $this->shelves[$i]['gaps'][$g] = [$gx + $w, $gw - $w]; } else { array_splice($this->shelves[$i]['gaps'], $g, 1); }
+        if (!$take) {
+            return [$gx, $this->shelves[$i]['y']];
+        }
+        if ($gw > $w) {
+            $this->shelves[$i]['gaps'][$g] = [$gx + $w, $gw - $w];
+        } else {
+            array_splice($this->shelves[$i]['gaps'], $g, 1);
+        }
         $this->shelves[$i]['n']++;
         return [$gx, $this->shelves[$i]['y']];
     }
@@ -293,7 +376,7 @@ final class Atlas
     private function emptied(int $i): void
     {
         $this->shelves[$i]['gaps'] = [[0, $this->w + 1]];
-        if ($i + 1 < count($this->shelves) && $this->shelves[$i + 1]['n'] === 0) { // the empty shelf below joins it
+        if (($i + 1) < count($this->shelves) && $this->shelves[$i + 1]['n'] === 0) { // the empty shelf below joins it
             $this->shelves[$i]['h'] += $this->shelves[$i + 1]['h'];
             array_splice($this->shelves, $i + 1, 1);
         }
@@ -302,7 +385,7 @@ final class Atlas
             array_splice($this->shelves, $i, 1);
             $i--;
         }
-        if ($i === count($this->shelves) - 1) { // the last: the room below the shelves
+        if ($i === (count($this->shelves) - 1)) { // the last: the room below the shelves
             $this->top = $this->shelves[$i]['y'];
             array_pop($this->shelves);
         }
@@ -318,7 +401,11 @@ final class Atlas
         }
         $bpp = $this->bpp;
         for ($r = 0; $r < $s['h']; $r++) {
-            Mem::copy($this->base + (($s['v'] + $r) * $this->w + $s['u']) * $bpp, $src + $r * $s['w'] * $bpp, $s['w'] * $bpp);
+            Mem::copy(
+                $this->base + (((($s['v'] + $r) * $this->w) + $s['u']) * $bpp),
+                $src + ($r * $s['w'] * $bpp),
+                $s['w'] * $bpp,
+            );
         }
         $this->touch($s['v'], $s['v'] + $s['h']);
         return true;

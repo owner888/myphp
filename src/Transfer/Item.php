@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Transfer;
@@ -35,6 +36,6 @@ final class Item
                 return $r->read();
             }
         }
-        throw new FormatUnavailable;
+        throw new FormatUnavailable();
     }
 }

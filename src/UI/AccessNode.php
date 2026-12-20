@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -7,8 +8,18 @@ namespace MyPHP\UI;
 final class AccessNode
 {
     /** The states of an element. CHECKED is the choice among a tab list's tabs, a tree's items, and the rows of a list or a table that are SELECTABLE. */
-    public const FOCUSABLE = 1 << 0, DISABLED = 1 << 1, CHECKED = 1 << 2, MIXED = 1 << 3, SELECTED = 1 << 4, EXPANDED = 1 << 5, MULTILINE = 1 << 6,
-        PASSWORD = 1 << 7, READ_ONLY = 1 << 8, SELECTABLE = 1 << 9;
+    public const
+        FOCUSABLE = 1 << 0,
+        DISABLED = 1 << 1,
+        CHECKED = 1 << 2,
+        MIXED = 1 << 3,
+        SELECTED = 1 << 4,
+        EXPANDED = 1 << 5,
+        MULTILINE = 1 << 6,
+        PASSWORD = 1 << 7,
+        READ_ONLY = 1 << 8,
+        SELECTABLE = 1 << 9
+    ;
     /** OFFSCREEN is set on elements built but out of view, as the rows a list builds beyond its edges; MULTISELECTABLE on a list or a table whose user chooses several rows. */
     public const OFFSCREEN = 1 << 10, MULTISELECTABLE = 1 << 11;
     /** SEGMENT is set on the segments of a segmented control, as AppKit's subrole AXSegment says; SEARCH on a text field for searching; INVALID on a control whose value is not valid. */
@@ -19,8 +30,15 @@ final class AccessNode
     public const EXPANDABLE = 1 << 17, VERTICAL = 1 << 18;
 
     /** The actions an element takes. SCROLL_INTO_VIEW scrolls the containers around it to show it; EXPAND opens and closes an item of a tree. */
-    public const ACTION_PRESS = 1 << 0, ACTION_FOCUS = 1 << 1, ACTION_INCREMENT = 1 << 2, ACTION_DECREMENT = 1 << 3, ACTION_SET_VALUE = 1 << 4,
-        ACTION_SCROLL_INTO_VIEW = 1 << 5, ACTION_EXPAND = 1 << 6;
+    public const
+        ACTION_PRESS = 1 << 0,
+        ACTION_FOCUS = 1 << 1,
+        ACTION_INCREMENT = 1 << 2,
+        ACTION_DECREMENT = 1 << 3,
+        ACTION_SET_VALUE = 1 << 4,
+        ACTION_SCROLL_INTO_VIEW = 1 << 5,
+        ACTION_EXPAND = 1 << 6
+    ;
     /**
      * ACTION_SHOW_MENU opens the element's context menu, as a long press does on a phone (VoiceOver's and TalkBack's
      * actions); ACTION_DISMISS closes what is on top, a menu, a sheet or an alert, as Escape does (VoiceOver's two-finger
@@ -33,8 +51,18 @@ final class AccessNode
      * to $to of a text field's value; INSERT_TEXT replaces its selection with the text, as typing it does, at the caret
      * when nothing is selected.
      */
-    public const PRESS = 0, FOCUS = 1, INCREMENT = 2, DECREMENT = 3, SET_VALUE = 4, SCROLL_INTO_VIEW = 5, EXPAND = 6, COLLAPSE = 7, SELECT_TEXT = 8,
-        INSERT_TEXT = 9;
+    public const
+        PRESS = 0,
+        FOCUS = 1,
+        INCREMENT = 2,
+        DECREMENT = 3,
+        SET_VALUE = 4,
+        SCROLL_INTO_VIEW = 5,
+        EXPAND = 6,
+        COLLAPSE = 7,
+        SELECT_TEXT = 8,
+        INSERT_TEXT = 9
+    ;
     /** SHOW_MENU and DISMISS as their ACTION_ bits say; CUSTOM performs custom action $from of $customActions. */
     public const SHOW_MENU = 10, CUSTOM = 11, DISMISS = 12;
 
@@ -66,5 +94,9 @@ final class AccessNode
      * @param int $parent the index of the parent node in AccessTree::$nodes, -1 for the elements at the top
      * @param int $role a Role, from Role::GROUP
      */
-    public function __construct(public int $id, public int $parent, public int $role) {}
+    public function __construct(
+        public int $id,
+        public int $parent,
+        public int $role,
+    ) {}
 }

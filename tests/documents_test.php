@@ -1,4 +1,5 @@
 <?php
+
 // Documents: opening, saving and autosaving,
 // keeping links, closing that asks, files other apps change, recovery
 // copies and the sessions a crash leaves, quitting, renaming and moving,
@@ -9,9 +10,24 @@ declare(strict_types=1);
 namespace MyPHP\Tests;
 
 use Closure;
-use MyPHP\{App, Autosave, Document, DocumentCanceled, DocumentChanged, Documents, DocumentsOptions, DocumentState, DocumentType, MessageOptions, MessageResult};
+use MyPHP\App;
+use MyPHP\Autosave;
+use MyPHP\Document;
+use MyPHP\DocumentCanceled;
+use MyPHP\DocumentChanged;
+use MyPHP\Documents;
+use MyPHP\DocumentsOptions;
+use MyPHP\DocumentState;
+use MyPHP\DocumentType;
+use MyPHP\MessageOptions;
+use MyPHP\MessageResult;
+use MyPHP\Native\Docs\Files;
+use MyPHP\Native\Docs\Frame;
+use MyPHP\Native\Docs\Host;
+use MyPHP\Native\Docs\Registry;
+use MyPHP\Native\Docs\Untitled;
+use MyPHP\Native\Docs\Watches;
 use MyPHP\Native\RecentDocuments;
-use MyPHP\Native\Docs\{Files, Frame, Host, Registry, Untitled, Watches};
 
 /** A document's window, without AppKit. */
 final class DocFrame implements Frame
@@ -22,28 +38,75 @@ final class DocFrame implements Frame
     public ?DocumentState $shown = null;
     public int $reloads = 0, $shows = 0;
 
-    public function window(): ?\MyPHP\Window { return null; }
-    public function onClose(Closure $fn): void { $this->close[] = $fn; }
-    public function onClosed(Closure $fn): void { $this->closed[] = $fn; }
-    public function onFocus(Closure $fn): void { $this->focus[] = $fn; }
-    public function onBlur(Closure $fn): void { $this->blur[] = $fn; }
-    public function show(): void { $this->shows++; }
+    public function window(): ?\MyPHP\Window
+    {
+        return null;
+    }
+
+    public function onClose(Closure $fn): void
+    {
+        $this->close[] = $fn;
+    }
+
+    public function onClosed(Closure $fn): void
+    {
+        $this->closed[] = $fn;
+    }
+
+    public function onFocus(Closure $fn): void
+    {
+        $this->focus[] = $fn;
+    }
+
+    public function onBlur(Closure $fn): void
+    {
+        $this->blur[] = $fn;
+    }
+
+    public function show(): void
+    {
+        $this->shows++;
+    }
+
     public function close(): void
     {
-        if ($this->destroyed) { return; }
+        if ($this->destroyed) {
+            return;
+        }
         $canceled = false;
-        foreach ($this->close as $fn) { $canceled = $fn($canceled) || $canceled; }
-        if (!$canceled) { $this->destroy(); }
+        foreach ($this->close as $fn) {
+            $canceled = $fn($canceled) || $canceled;
+        }
+        if (!$canceled) {
+            $this->destroy();
+        }
     }
+
     public function destroy(): void
     {
-        if ($this->destroyed) { return; }
+        if ($this->destroyed) {
+            return;
+        }
         $this->destroyed = true;
-        foreach ($this->closed as $fn) { $fn(); }
+        foreach ($this->closed as $fn) {
+            $fn();
+        }
     }
-    public function isDestroyed(): bool { return $this->destroyed; }
-    public function present(DocumentState $s): void { $this->shown = $s; }
-    public function reloaded(): void { $this->reloads++; }
+
+    public function isDestroyed(): bool
+    {
+        return $this->destroyed;
+    }
+
+    public function present(DocumentState $s): void
+    {
+        $this->shown = $s;
+    }
+
+    public function reloaded(): void
+    {
+        $this->reloads++;
+    }
 }
 
 /** The test's run loop: what runs on its next turn, the timers, its clock, and what dialogs answer. */
@@ -71,9 +134,13 @@ final class DocLoop
             }
             $due = null;
             foreach (self::$timers as $k => [$at]) {
-                if ($at <= self::$clock && ($due === null || $at < self::$timers[$due][0])) { $due = $k; }
+                if ($at <= self::$clock && ($due === null || $at < self::$timers[$due][0])) {
+                    $due = $k;
+                }
             }
-            if ($due === null) { return; }
+            if ($due === null) {
+                return;
+            }
             $fn = self::$timers[$due][1];
             unset(self::$timers[$due]);
             $fn();
@@ -95,8 +162,12 @@ final class DocLoop
     }
 }
 
-Host::$later = function (Closure $fn): void { DocLoop::$later[] = $fn; };
-Host::$after = function (float $s, Closure $fn): void { DocLoop::$timers[] = [DocLoop::$clock + $s, $fn]; };
+Host::$later = function (Closure $fn): void {
+    DocLoop::$later[] = $fn;
+};
+Host::$after = function (float $s, Closure $fn): void {
+    DocLoop::$timers[] = [DocLoop::$clock + $s, $fn];
+};
 Host::$now = fn(): float => DocLoop::$clock;
 Host::$message = function (MessageOptions $o): MessageResult {
     DocLoop::$asked[] = $o->message;
@@ -104,13 +175,19 @@ Host::$message = function (MessageOptions $o): MessageResult {
     return new MessageResult($i === false ? -1 : $i, false);
 };
 Host::$save = fn() => DocLoop::$savePath;
-Host::$quit = function (): void { DocLoop::$quits++; };
+Host::$quit = function (): void {
+    DocLoop::$quits++;
+};
 Host::$focused = fn() => null;
 // On macOS a rename in place of NSFileManager's, which keeps the file's permissions too; Linux's and Windows's own are tried.
-Files::$replace = PHP_OS_FAMILY !== 'Darwin' ? null : function (string $path, string $tmp): void {
-    if (file_exists($path)) { chmod($tmp, fileperms($path) & 0777); }
-    rename($tmp, $path) || throw new \RuntimeException("cannot replace $path");
-};
+Files::$replace = PHP_OS_FAMILY !== 'Darwin'
+    ? null
+    : function (string $path, string $tmp): void {
+        if (file_exists($path)) {
+            chmod($tmp, fileperms($path) & 0777);
+        }
+        rename($tmp, $path) || throw new \RuntimeException("cannot replace $path");
+    };
 $docsRoot = sys_get_temp_dir() . '/myphp-docs-' . getmypid();
 @mkdir($docsRoot);
 RecentDocuments::$file = "$docsRoot/recent-documents.json";
@@ -129,7 +206,7 @@ $testDocs = function (DocumentsOptions $o) use (&$docsN, &$docsKinds, $docsRoot)
     $o->noUntitled = true;
     $o->read = fn(string $b): string => $b;
     $o->write ??= fn(string $s): string => $s;
-    $o->window = fn(Document $d) => new DocFrame;
+    $o->window = fn(Document $d) => new DocFrame();
     return $docsKinds[] = new Documents($o);
 };
 /** Closes the documents of the kinds made, and forgets them. */
@@ -160,8 +237,15 @@ $d = $ds->open($path);
 same(['hello', $path, 'notes.txt', false], [$d->content(), $d->path(), $d->name(), $d->isEdited()], 'opened');
 check($ds->documents() === [$d] && Registry::documentOf($d->frame()) === $d, 'its window shows it');
 DocLoop::pump();
-same(['notes.txt', $path, false], [$frame($d)->shown->name, $frame($d)->shown->path, $frame($d)->shown->edited], 'the window\'s title and file');
-check($ds->open($path) === $d && count($ds->documents()) === 1 && $frame($d)->shows === 1, 'opening it again focuses it');
+same(
+    ['notes.txt', $path, false],
+    [$frame($d)->shown->name, $frame($d)->shown->path, $frame($d)->shown->edited],
+    'the window\'s title and file',
+);
+check(
+    $ds->open($path) === $d && count($ds->documents()) === 1 && $frame($d)->shows === 1,
+    'opening it again focuses it',
+);
 $d->set('hello!');
 DocLoop::pump();
 check($d->isEdited() && $frame($d)->shown->edited, 'edited: the dot');
@@ -170,14 +254,22 @@ DocLoop::pump();
 check(!$d->isEdited() && !$frame($d)->shown->edited, 'back to what the file has is unedited, with equal');
 check(in_array($path, App::recentDocuments(), true), 'a recent document');
 $threw = false;
-try { $ds->open(dirname($path)); } catch (\RuntimeException) { $threw = true; }
+try {
+    $ds->open(dirname($path));
+} catch (\RuntimeException) {
+    $threw = true;
+}
 check($threw, 'a directory is no document');
 $docsDone();
 
 // Save.
 $block = null;
 $ds = $testDocs(new DocumentsOptions(autosave: Autosave::Off, write: function (string $s) use (&$block): string {
-    if ($block !== null) { $f = $block; $block = null; $f(); }
+    if ($block !== null) {
+        $f = $block;
+        $block = null;
+        $f();
+    }
     return $s;
 }));
 $path = $tmp('a.txt', 'one');
@@ -193,7 +285,10 @@ same(['a.txt'], array_values(array_diff(scandir(dirname($path)), ['.', '..'])), 
 $d->set('three');
 $block = fn() => $d->set('four');
 $d->save();
-check(file_get_contents($path) === 'three' && $d->isEdited() && $d->content() === 'four', 'the edit made while writing stays unsaved');
+check(
+    file_get_contents($path) === 'three' && $d->isEdited() && $d->content() === 'four',
+    'the edit made while writing stays unsaved',
+);
 $docsDone();
 
 // Saving keeps links.
@@ -206,7 +301,10 @@ link($target, $hard);
 $d = $ds->open($link);
 $d->set('y');
 $d->save();
-check(is_link($link) && file_get_contents($target) === 'y' && file_get_contents($hard) === 'y', 'the symlink, its target and a hard link');
+check(
+    is_link($link) && file_get_contents($target) === 'y' && file_get_contents($hard) === 'y',
+    'the symlink, its target and a hard link',
+);
 $docsDone();
 
 // Autosave.
@@ -223,17 +321,23 @@ DocLoop::answer('Cancel');
 $d->set('c');
 $d->close();
 DocLoop::pump();
-check($d->frame() === null && file_get_contents($path) === 'c' && DocLoop::$asked === [], 'a saved document closes without asking, saving first');
+check(
+    $d->frame() === null && file_get_contents($path) === 'c' && DocLoop::$asked === [],
+    'a saved document closes without asking, saving first',
+);
 $docsDone();
 $ds = $testDocs(new DocumentsOptions(autosaveDelay: 5));
 $path = $tmp('busy.txt', '0');
 $d = $ds->open($path);
-for ($i = 1; $i <= 10; $i++) { $d->set("$i"); DocLoop::advance(4); }
+for ($i = 1; $i <= 10; $i++) {
+    $d->set("$i");
+    DocLoop::advance(4);
+}
 same('8', file_get_contents($path), 'edited every 4 seconds: saved once 30 seconds passed, as it was then');
 $docsDone();
 
 // Closing an untitled document asks.
-$ds = $testDocs(new DocumentsOptions);
+$ds = $testDocs(new DocumentsOptions());
 [$d1, $d2] = [$ds->new(), $ds->new()];
 same(['Untitled', 'Untitled 2', ''], [$d1->name(), $d2->name(), $d1->path()], 'untitled names');
 $d1->set('draft');
@@ -262,7 +366,13 @@ $d->set('2');
 DocLoop::answer('Save');
 $d->close();
 DocLoop::pump();
-check($d->frame() === null && file_get_contents($path) === '2' && count(DocLoop::$asked) === 1 && str_contains(DocLoop::$asked[0], '“ask.txt”'), 'Save saves, then closes: ' . json_encode(DocLoop::$asked));
+check(
+    $d->frame() === null
+    && file_get_contents($path) === '2'
+    && count(DocLoop::$asked) === 1
+    && str_contains(DocLoop::$asked[0], '“ask.txt”'),
+    'Save saves, then closes: ' . json_encode(DocLoop::$asked),
+);
 $u = $ds->new();
 $u->set('new');
 DocLoop::$savePath = dirname($path) . '/named';
@@ -277,13 +387,18 @@ $ds = $testDocs(new DocumentsOptions(autosave: Autosave::Off));
 $path = $tmp('out.txt', 'mine');
 $d = $ds->open($path);
 $reloaded = 0;
-$d->onReload(function () use (&$reloaded): void { $reloaded++; });
+$d->onReload(function () use (&$reloaded): void {
+    $reloaded++;
+});
 $future = time() + 3600;
 file_put_contents($path, 'theirs');
 touch($path, $future);
 $d->checkDisk();
 DocLoop::pump();
-check($d->content() === 'theirs' && !$d->isEdited() && $reloaded === 1 && $frame($d)->reloads === 1, 'unedited: read again');
+check(
+    $d->content() === 'theirs' && !$d->isEdited() && $reloaded === 1 && $frame($d)->reloads === 1,
+    'unedited: read again',
+);
 $d->set('mine again');
 file_put_contents($path, 'theirs again');
 touch($path, $future + 3600);
@@ -291,15 +406,26 @@ $d->checkDisk();
 check($d->hasConflict() && $d->content() === 'mine again', 'edited: in conflict');
 DocLoop::answer('Save Anyway');
 $d->save();
-check(file_get_contents($path) === 'mine again' && !$d->hasConflict() && count(DocLoop::$asked) === 1, 'Save Anyway writes it');
+check(
+    file_get_contents($path) === 'mine again' && !$d->hasConflict() && count(DocLoop::$asked) === 1,
+    'Save Anyway writes it',
+);
 touch($path, $future + 7200);
 $d->set('x');
 $threw = false;
-try { $d->write($path, Document::SAVE); } catch (DocumentChanged) { $threw = true; }
+try {
+    $d->write($path, Document::SAVE);
+} catch (DocumentChanged) {
+    $threw = true;
+}
 check($threw, 'without asking, saving reports the change');
 DocLoop::answer('Cancel');
 $threw = false;
-try { $d->save(); } catch (DocumentCanceled) { $threw = true; }
+try {
+    $d->save();
+} catch (DocumentCanceled) {
+    $threw = true;
+}
 check($threw && file_get_contents($path) === 'mine again', 'Cancel keeps the file');
 unlink($path);
 $d->checkDisk();
@@ -316,7 +442,10 @@ if (!is_writable($path)) { // root writes anything
     DocLoop::answer('Save As…');
     DocLoop::$savePath = dirname($path) . '/copy.txt';
     $d->save();
-    check($d->path() === DocLoop::$savePath && file_get_contents(DocLoop::$savePath) === 'y' && !$d->isReadOnly(), 'a read-only document is saved as another file');
+    check(
+        $d->path() === DocLoop::$savePath && file_get_contents(DocLoop::$savePath) === 'y' && !$d->isReadOnly(),
+        'a read-only document is saved as another file',
+    );
 }
 $docsDone();
 
@@ -330,7 +459,7 @@ same([], glob("$root/*/{$d->id}"), 'not before a second');
 DocLoop::advance(0.6);
 $copies = glob("$root/*/{$d->id}");
 check(count($copies) === 1 && file_get_contents($copies[0]) === 'unsaved', 'a copy a second after the edit');
-$index = json_decode((string)file_get_contents(dirname($copies[0]) . '/index.json'), true);
+$index = json_decode((string) file_get_contents(dirname($copies[0]) . '/index.json'), true);
 same([['id' => $d->id, 'stamp' => ['modTime' => 0, 'size' => 0], 'name' => 'Untitled']], $index, 'its entry');
 DocLoop::answer('Don’t Save');
 $d->close();
@@ -341,7 +470,10 @@ $path = $tmp('crashed.txt', 'on disk');
 $orphan = "$root/orphan";
 mkdir($orphan, 0700, true);
 [$mt, $size] = Files::stamp($path);
-file_put_contents("$orphan/index.json", json_encode([['id' => 'a', 'name' => 'Untitled 3', 'stamp' => ['modTime' => 0, 'size' => 0]], ['id' => 'b', 'path' => $path, 'stamp' => ['modTime' => $mt - 1, 'size' => $size]]]));
+file_put_contents("$orphan/index.json", json_encode([
+    ['id' => 'a', 'name' => 'Untitled 3', 'stamp' => ['modTime' => 0, 'size' => 0]],
+    ['id' => 'b', 'path' => $path, 'stamp' => ['modTime' => $mt - 1, 'size' => $size]],
+]));
 file_put_contents("$orphan/a", 'draft');
 file_put_contents("$orphan/b", 'changes');
 // A session another instance holds stays.
@@ -351,10 +483,20 @@ flock($held, LOCK_EX);
 same(2, $ds->restore(), 'restored two');
 $untitled = $fileDoc = null;
 foreach ($ds->documents() as $o) {
-    if ($o->path() === $path) { $fileDoc = $o; } elseif ($o->name() === 'Untitled 3') { $untitled = $o; }
+    if ($o->path() === $path) {
+        $fileDoc = $o;
+    } elseif ($o->name() === 'Untitled 3') {
+        $untitled = $o;
+    }
 }
-check($untitled?->content() === 'draft' && $untitled->isEdited() && $untitled->untitled === 3, 'the untitled one, edited, keeping its number');
-check($fileDoc?->content() === 'changes' && $fileDoc->isEdited() && $fileDoc->hasConflict(), 'the file\'s, edited and in conflict');
+check(
+    $untitled?->content() === 'draft' && $untitled->isEdited() && $untitled->untitled === 3,
+    'the untitled one, edited, keeping its number',
+);
+check(
+    $fileDoc?->content() === 'changes' && $fileDoc->isEdited() && $fileDoc->hasConflict(),
+    'the file\'s, edited and in conflict',
+);
 check(!file_exists($orphan) && is_dir("$root/alive"), 'the claimed session is gone, the live one stays');
 fclose($held);
 check(glob("$root/*/b") !== [], 'their copies are kept in this session');
@@ -368,7 +510,10 @@ DocLoop::answer('Cancel');
 DocLoop::$quits = 0;
 check(!App::shouldQuit(), 'the quit waits for an unsaved document');
 DocLoop::pump();
-check(DocLoop::$quits === 1 && DocLoop::$asked === [] && $d->backedUpAt() !== 0, 'kept for the next launch, without asking, then quits');
+check(
+    DocLoop::$quits === 1 && DocLoop::$asked === [] && $d->backedUpAt() !== 0,
+    'kept for the next launch, without asking, then quits',
+);
 check(App::shouldQuit(), 'quitting again goes ahead');
 $ask = $testDocs(new DocumentsOptions(autosave: Autosave::Off, askOnQuit: true));
 $a = $ask->new();
@@ -389,7 +534,10 @@ $a->set('a');
 DocLoop::answer('Discard Changes');
 check(!App::shouldQuit(), 'two to ask about');
 DocLoop::pump();
-check(DocLoop::$quits === 3 && str_contains(DocLoop::$asked[0] ?? '', 'You have 2'), 'discarded together: ' . json_encode(DocLoop::$asked));
+check(
+    DocLoop::$quits === 3 && str_contains(DocLoop::$asked[0] ?? '', 'You have 2'),
+    'discarded together: ' . json_encode(DocLoop::$asked),
+);
 App::shouldQuit();
 $docsDone();
 
@@ -401,7 +549,11 @@ $d->rename('new.txt');
 $renamed = dirname($path) . '/new.txt';
 check($d->path() === $renamed && file_get_contents($renamed) === 'x' && !file_exists($path), 'renamed');
 $threw = false;
-try { $d->rename('../x.txt'); } catch (\InvalidArgumentException) { $threw = true; }
+try {
+    $d->rename('../x.txt');
+} catch (\InvalidArgumentException) {
+    $threw = true;
+}
 check($threw, 'a name, not a path');
 $dir = "$docsRoot/moved";
 mkdir($dir);
@@ -432,14 +584,22 @@ while ($d->path() !== "$dir/renamed.txt" && microtime(true) < $end) {
     usleep(20_000);
     DocLoop::advance(Watches::POLL);
 }
-check($d->path() === "$dir/renamed.txt" && !$d->state()->deleted, 'renamed after it was replaced: followed, not deleted');
+check(
+    $d->path() === "$dir/renamed.txt" && !$d->state()->deleted,
+    'renamed after it was replaced: followed, not deleted',
+);
 $docsDone();
 same([], Watches::paths(), 'closed, nothing is watched');
 
 // The File menu.
 $ds = $testDocs(new DocumentsOptions(autosave: Autosave::Off));
-same(PHP_OS_FAMILY === 'Darwin' ? ['new', 'open', 'openRecent', '', 'close', 'save', 'duplicate', 'rename', 'moveTo', 'revert']
-    : ['new', 'open', 'openRecent', '', 'save', 'saveAs', 'revert', '', 'close', '', 'quit'], array_map(fn($it) => $it->role, Registry::fileMenu()), 'the File menu: DocumentGroup\'s on macOS, KStandardAction\'s elsewhere');
+same(
+    PHP_OS_FAMILY === 'Darwin'
+        ? ['new', 'open', 'openRecent', '', 'close', 'save', 'duplicate', 'rename', 'moveTo', 'revert']
+        : ['new', 'open', 'openRecent', '', 'save', 'saveAs', 'revert', '', 'close', '', 'quit'],
+    array_map(fn($it) => $it->role, Registry::fileMenu()),
+    'the File menu: DocumentGroup\'s on macOS, KStandardAction\'s elsewhere',
+);
 $path = $tmp('menu.txt', '1');
 $d = $ds->open($path);
 $d->set('2');
@@ -453,17 +613,35 @@ DocLoop::answer('Revert');
 Registry::perform('revert', $d->frame());
 check($d->content() === '2' && !$d->isEdited(), 'Revert to Saved asks, then reads the file again');
 $recent = Registry::recentItems();
-check(count($recent) >= 3 && $recent[0]->label === 'menu.txt' && end($recent)->label === 'Clear Menu' && !end($recent)->disabled, 'Open Recent');
+check(
+    count($recent) >= 3
+    && $recent[0]->label === 'menu.txt'
+    && end($recent)->label === 'Clear Menu'
+    && !end($recent)->disabled,
+    'Open Recent',
+);
 App::clearRecentDocuments();
 $recent = Registry::recentItems();
 check(count($recent) === 1 && $recent[0]->disabled, 'cleared, Clear Menu is disabled');
 $docsDone();
 
 // What pages get of a document's state.
-same('{"name":"a.txt","path":"\/x\/a.txt","edited":true,"readOnly":false,"conflict":false,"deleted":false}', json_encode(new DocumentState('a.txt', '/x/a.txt', true, false, false, false)), 'the state as JSON');
+same(
+    '{"name":"a.txt","path":"\/x\/a.txt","edited":true,"readOnly":false,"conflict":false,"deleted":false}',
+    json_encode(new DocumentState('a.txt', '/x/a.txt', true, false, false, false)),
+    'the state as JSON',
+);
 
 // Untitled names.
-foreach (['Untitled' => 1, 'Untitled 2' => 2, 'Untitled 12' => 12, 'Untitled x' => 0, 'Notes' => 0, 'Untitled 1' => 0, 'Untitled ۱۲' => 12] as $uname => $want) {
+foreach ([
+    'Untitled' => 1,
+    'Untitled 2' => 2,
+    'Untitled 12' => 12,
+    'Untitled x' => 0,
+    'Notes' => 0,
+    'Untitled 1' => 0,
+    'Untitled ۱۲' => 12,
+] as $uname => $want) {
     same($want, Untitled::number($uname), "the number of $uname");
 }
 same(3, Untitled::numberIn('未命名 3', 'zh-Hans', 'en'), 'in Chinese');
@@ -473,7 +651,16 @@ same('Untitled 3', Untitled::name(3), 'the third');
 
 // Invalid options.
 $threw = '';
-try { new Documents(new DocumentsOptions(types: [new DocumentType('X', ['.x'])], read: fn($b) => $b, write: fn($s) => $s, window: fn() => null)); } catch (\InvalidArgumentException $e) { $threw = $e->getMessage(); }
+try {
+    new Documents(new DocumentsOptions(
+        types: [new DocumentType('X', ['.x'])],
+        read: fn($b) => $b,
+        write: fn($s) => $s,
+        window: fn() => null,
+    ));
+} catch (\InvalidArgumentException $e) {
+    $threw = $e->getMessage();
+}
 check(str_contains($threw, 'invalid extension'), 'an extension with a dot');
 
 Host::$later = Host::$after = Host::$now = Host::$message = Host::$save = Host::$quit = Host::$focused = null;

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Windows;
@@ -19,7 +20,9 @@ final class Power implements Platform\Power
     /** How many keep the system, and the display, awake. */
     private int $system = 0, $display = 0;
 
-    public function __construct(private readonly Backend $b) {}
+    public function __construct(
+        private readonly Backend $b,
+    ) {}
 
     public function watch(): void
     {
@@ -38,8 +41,16 @@ final class Power implements Platform\Power
             return;
         }
         $event = $msg === Win32::WM_POWERBROADCAST
-            ? match ($wp) { 0x4 => 'suspend', 0x12 => 'resume', default => null } // PBT_APMSUSPEND, PBT_APMRESUMEAUTOMATIC
-            : match ($wp) { 0x7 => 'lockScreen', 0x8 => 'unlockScreen', default => null }; // WTS_SESSION_LOCK, WTS_SESSION_UNLOCK
+            ? match ($wp) {
+                0x4 => 'suspend',
+                0x12 => 'resume',
+                default => null,
+            } // PBT_APMSUSPEND, PBT_APMRESUMEAUTOMATIC
+            : match ($wp) {
+                0x7 => 'lockScreen',
+                0x8 => 'unlockScreen',
+                default => null,
+            }; // WTS_SESSION_LOCK, WTS_SESSION_UNLOCK
         if ($event !== null) {
             $this->b->h->powerEvent($event);
         }
@@ -48,21 +59,29 @@ final class Power implements Platform\Power
     public function keepAwake(bool $display, string $reason): Closure
     {
         $this->system++;
-        if ($display) { $this->display++; }
+        if ($display) {
+            $this->display++;
+        }
         $this->apply();
         $done = false;
         return function () use ($display, &$done): void {
-            if ($done) { return; }
+            if ($done) {
+                return;
+            }
             $done = true;
             $this->system--;
-            if ($display) { $this->display--; }
+            if ($display) {
+                $this->display--;
+            }
             $this->apply();
         };
     }
 
     private function apply(): void
     {
-        Win32::kernel32()->SetThreadExecutionState(0x80000000 | ($this->system > 0 ? 0x1 : 0) | ($this->display > 0 ? 0x2 : 0)); // ES_CONTINUOUS, ES_SYSTEM_REQUIRED, ES_DISPLAY_REQUIRED
+        Win32::kernel32()->SetThreadExecutionState(
+            0x80000000 | ($this->system > 0 ? 0x1 : 0) | ($this->display > 0 ? 0x2 : 0),
+        ); // ES_CONTINUOUS, ES_SYSTEM_REQUIRED, ES_DISPLAY_REQUIRED
     }
 
     private function status(): ?FFI\CData
@@ -85,13 +104,15 @@ final class Power implements Platform\Power
         if (!$u->GetLastInputInfo(FFI::addr($info))) {
             return 0.0;
         }
-        return (((Win32::kernel32()->GetTickCount() - $info->dwTime) & 0xFFFFFFFF)) / 1000;
+        return ((Win32::kernel32()->GetTickCount() - $info->dwTime) & 0xFFFFFFFF) / 1000;
     }
 
     /** The battery's charge, null without one (BATTERY_FLAG_NO_BATTERY) or where Windows does not know it. */
     public function batteryLevel(): ?int
     {
         $s = $this->status();
-        return $s === null || ($s->BatteryFlag & 0x80) !== 0 || $s->BatteryLifePercent === 255 ? null : $s->BatteryLifePercent;
+        return $s === null || ($s->BatteryFlag & 0x80) !== 0 || $s->BatteryLifePercent === 255
+            ? null
+            : $s->BatteryLifePercent;
     }
 }

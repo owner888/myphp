@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -7,5 +8,7 @@ namespace MyPHP;
 final class ChannelWait
 {
     /** @internal Channel::wait() makes it */
-    public function __construct(public readonly float $seconds) {}
+    public function __construct(
+        public readonly float $seconds,
+    ) {}
 }

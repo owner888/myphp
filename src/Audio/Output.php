@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Audio;
@@ -24,8 +25,10 @@ final class Output
 {
     /** The frames a buffer of the device holds (21.3 ms); how many it keeps queued is the latency's (Latency::buffers). */
     public const FRAMES = 1024;
+
     /** How far ahead it mixes (Audio::setLatency). */
     public static Latency $latency = Latency::Interactive;
+
     /** How long the output stays open with nothing playing, in seconds. */
     public const IDLE_CLOSE = 5.0;
 
@@ -43,13 +46,19 @@ final class Output
     public static function hold(): void
     {
         self::$holds++;
-        App::whenReady(static function (): void { if (self::$holds > 0) { self::wake(); } });
+        App::whenReady(static function (): void {
+            if (self::$holds > 0) {
+                self::wake();
+            }
+        });
     }
 
     /** Lets go of a hold(): with none left, the output closes after five seconds of silence again. */
     public static function release(): void
     {
-        if (self::$holds === 0) { throw new \LogicException('audio: the output was released more times than it was held'); }
+        if (self::$holds === 0) {
+            throw new \LogicException('audio: the output was released more times than it was held');
+        }
         self::$holds--;
     }
 
@@ -62,7 +71,9 @@ final class Output
     /** A voice started: opens the output, unless it is open. */
     public static function wake(): void
     {
-        if (self::$testMode || self::$dev !== null) { return; }
+        if (self::$testMode || self::$dev !== null) {
+            return;
+        }
         if (!App::running()) {
             Audio::setErr(new \RuntimeException('audio: the output plays while the app runs (App::run)'));
             return;
@@ -80,7 +91,8 @@ final class Output
      */
     private static function start(): void
     {
-        self::$idle = 0.0; self::$closing = false;
+        self::$idle = 0.0;
+        self::$closing = false;
         try {
             self::$dev = (self::$open ?? fn(): Device => App::backend()->media()->audioDevice())();
             Mixer::setHeld(self::$dev->held());
@@ -91,7 +103,10 @@ final class Output
             Audio::setErr($e);
             $failed = self::$dev;
             self::$dev = null;
-            try { $failed?->close(); } catch (\Throwable) {}
+            try {
+                $failed?->close();
+            } catch (\Throwable) {
+            }
         }
         self::$dev = new NullDevice(null, retry: true);
         Mixer::setHeld(self::$dev->held());
@@ -115,10 +130,22 @@ final class Output
         [$out, $busy] = Mixer::mix($frames);
         if ($busy) {
             self::$idle = 0.0;
-        } elseif ((self::$idle += $frames / Mixer::RATE) >= self::IDLE_CLOSE && self::$holds === 0 && !self::$closing && self::$dev !== null) {
+        } elseif (
+            (self::$idle += $frames / Mixer::RATE) >= self::IDLE_CLOSE
+            && self::$holds === 0
+            && !self::$closing
+            && self::$dev !== null
+        ) {
             self::$closing = true;
             $dev = self::$dev;
-            App::later(function () use ($dev): void { if (self::$dev === $dev && Mixer::$voices === [] && self::$holds === 0) { self::close(); } else { self::$closing = false; self::$idle = 0.0; } }); // not from the device's own callback
+            App::later(function () use ($dev): void {
+                if (self::$dev === $dev && Mixer::$voices === [] && self::$holds === 0) {
+                    self::close();
+                } else {
+                    self::$closing = false;
+                    self::$idle = 0.0;
+                }
+            }); // not from the device's own callback
         }
         return pack('g*', ...$out);
     }
@@ -134,8 +161,12 @@ final class Output
     /** The device stopped taking frames, as when it went away, or a stand-in tries the device again: it opens anew while anything plays, or something holds it. */
     public static function lost(Device $dev): void
     {
-        if (self::$dev !== $dev) { return; }
+        if (self::$dev !== $dev) {
+            return;
+        }
         self::close();
-        if (Mixer::$voices !== [] || self::$holds > 0) { self::wake(); }
+        if (Mixer::$voices !== [] || self::$holds > 0) {
+            self::wake();
+        }
     }
 }

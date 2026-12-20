@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Audio\Vorbis;
@@ -14,19 +15,23 @@ final class Bits
     private int $acc = 0, $n = 0, $p = 0, $len;
     public bool $eop = false;
 
-    public function __construct(private readonly string $d)
-    {
+    public function __construct(
+        private readonly string $d,
+    ) {
         $this->len = strlen($d);
     }
 
     /** The next $bits bits, at most 32, as an unsigned integer. */
     public function read(int $bits): int
     {
-        if ($bits === 0) { return 0; }
+        if ($bits === 0) {
+            return 0;
+        }
         while ($this->n < $bits) {
             if ($this->p >= $this->len) {
                 $this->eop = true;
-                $this->acc = 0; $this->n = 0;
+                $this->acc = 0;
+                $this->n = 0;
                 return 0;
             }
             $this->acc |= ord($this->d[$this->p++]) << $this->n;
@@ -53,7 +58,8 @@ final class Bits
     {
         if ($bits > $this->n) {
             $this->eop = true;
-            $this->acc = 0; $this->n = 0;
+            $this->acc = 0;
+            $this->n = 0;
             return;
         }
         $this->acc >>= $bits;
@@ -70,7 +76,10 @@ final class Bits
     public static function ilog(int $v): int
     {
         $n = 0;
-        while ($v > 0) { $n++; $v >>= 1; }
+        while ($v > 0) {
+            $n++;
+            $v >>= 1;
+        }
         return $n;
     }
 
@@ -79,7 +88,9 @@ final class Bits
     {
         $m = $x & 0x1fffff;
         $e = ($x & 0x7fe00000) >> 21;
-        if (($x & 0x80000000) !== 0) { $m = -$m; }
-        return $m * 2.0 ** ($e - 788);
+        if (($x & 0x80000000) !== 0) {
+            $m = -$m;
+        }
+        return $m * (2.0 ** ($e - 788));
     }
 }

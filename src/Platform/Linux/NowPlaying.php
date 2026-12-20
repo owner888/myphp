@@ -1,10 +1,13 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Linux;
 
 use FFI\CData;
-use MyPHP\{App, Logger, MediaCommand};
+use MyPHP\App;
+use MyPHP\Logger;
+use MyPHP\MediaCommand;
 use MyPHP\Platform;
 use MyPHP\Platform\AppHandler;
 
@@ -18,7 +21,11 @@ use MyPHP\Platform\AppHandler;
  */
 final class NowPlaying implements Platform\NowPlaying
 {
-    private const PATH = '/org/mpris/MediaPlayer2', ROOT = 'org.mpris.MediaPlayer2', PLAYER = 'org.mpris.MediaPlayer2.Player';
+    private const
+        PATH = '/org/mpris/MediaPlayer2',
+        ROOT = 'org.mpris.MediaPlayer2',
+        PLAYER = 'org.mpris.MediaPlayer2.Player'
+    ;
     private const NO_TRACK = '/org/mpris/MediaPlayer2/TrackList/NoTrack';
     private const XML = '<node>
   <interface name="org.mpris.MediaPlayer2">
@@ -58,7 +65,9 @@ final class NowPlaying implements Platform\NowPlaying
     /** Where the commands go (cmd, position) while a player's state shows (show()), else the app's MyPHP\NowPlaying (AppHandler::mediaCommand). */
     private ?\Closure $command = null;
 
-    public function __construct(private readonly AppHandler $h) {}
+    public function __construct(
+        private readonly AppHandler $h,
+    ) {}
 
     public function set(?array $info): void
     {
@@ -91,18 +100,49 @@ final class NowPlaying implements Platform\NowPlaying
             return;
         }
         $expected = $this->position();
-        if ($old === null || $old['title'] !== $info['title'] || $old['artist'] !== $info['artist'] || $old['album'] !== $info['album'] || $old['duration'] != $info['duration']) {
+        if (
+            $old === null
+            || $old['title'] !== $info['title']
+            || $old['artist'] !== $info['artist']
+            || $old['album'] !== $info['album']
+            || $old['duration'] != $info['duration']
+        ) {
             $this->track++;
         }
         [$this->info, $this->at] = [$info, hrtime(true) / 1e9];
-        $this->setArt((string)($info['artwork'] ?? ''));
+        $this->setArt((string) ($info['artwork'] ?? ''));
         if ($this->owner === 0) {
-            $this->owner = $f->g_bus_own_name_on_connection($this->conn, 'org.mpris.MediaPlayer2.' . self::busElement(App::name()) . '.instance' . getmypid(), 0, null, null, null, null);
+            $this->owner = $f->g_bus_own_name_on_connection(
+                $this->conn,
+                'org.mpris.MediaPlayer2.' . self::busElement(App::name()) . '.instance' . getmypid(),
+                0,
+                null,
+                null,
+                null,
+                null,
+            );
             return;
         }
-        $this->changed(['PlaybackStatus', 'Rate', 'Metadata', 'CanGoNext', 'CanGoPrevious', 'CanPlay', 'CanPause', 'CanSeek']);
+        $this->changed([
+            'PlaybackStatus',
+            'Rate',
+            'Metadata',
+            'CanGoNext',
+            'CanGoPrevious',
+            'CanPlay',
+            'CanPause',
+            'CanSeek',
+        ]);
         if ($old !== null && abs($info['position'] - $expected) > 0.5) { // clients advance the position at the rate, and hear only of jumps
-            $f->g_dbus_connection_emit_signal($this->conn, null, self::PATH, self::PLAYER, 'Seeked', self::parse('(int64 ' . (int)round($info['position'] * 1e6) . ',)'), null);
+            $f->g_dbus_connection_emit_signal(
+                $this->conn,
+                null,
+                self::PATH,
+                self::PLAYER,
+                'Seeked',
+                self::parse('(int64 ' . (int) round($info['position'] * 1e6) . ',)'),
+                null,
+            );
         }
     }
 
@@ -120,12 +160,22 @@ final class NowPlaying implements Platform\NowPlaying
         $f = Gtk::ffi();
         $this->vtable = $f->new('GDBusInterfaceVTable', false); // GDBus keeps it
         $this->vtable->method_call = function ($conn, $sender, $path, $iface, $method, $params, $inv, $data): void {
-            $this->call((string)$method, $params, $inv);
+            $this->call((string) $method, $params, $inv);
         };
-        $this->vtable->get_property = fn($conn, $sender, $path, $iface, $prop, $error, $data) => $this->property((string)$prop);
+        $this->vtable->get_property = fn($conn, $sender, $path, $iface, $prop, $error, $data) => $this->property(
+            (string) $prop,
+        );
         $node = $f->g_dbus_node_info_new_for_xml(self::XML, null);
         foreach ([self::ROOT, self::PLAYER] as $iface) {
-            $f->g_dbus_connection_register_object($conn, self::PATH, $f->g_dbus_node_info_lookup_interface($node, $iface), \FFI::addr($this->vtable), null, null, null);
+            $f->g_dbus_connection_register_object(
+                $conn,
+                self::PATH,
+                $f->g_dbus_node_info_lookup_interface($node, $iface),
+                \FFI::addr($this->vtable),
+                null,
+                null,
+                null,
+            );
         }
         $this->conn = $conn;
         return true;
@@ -138,9 +188,13 @@ final class NowPlaying implements Platform\NowPlaying
         if ($i === null) {
             return 0.0;
         }
-        $pos = (float)$i['position'];
-        if ($i['state'] === 'playing') { $pos += (hrtime(true) / 1e9 - $this->at) * $i['rate']; }
-        if ($i['duration'] > 0) { $pos = min($pos, (float)$i['duration']); }
+        $pos = (float) $i['position'];
+        if ($i['state'] === 'playing') {
+            $pos += ((hrtime(true) / 1e9) - $this->at) * $i['rate'];
+        }
+        if ($i['duration'] > 0) {
+            $pos = min($pos, (float) $i['duration']);
+        }
         return max($pos, 0.0);
     }
 
@@ -165,9 +219,9 @@ final class NowPlaying implements Platform\NowPlaying
             'DesktopEntry' => self::parse(DBus::str(App::name())),
             'SupportedUriSchemes', 'SupportedMimeTypes' => self::parse('@as []'),
             'PlaybackStatus' => self::parse(DBus::str($i === null ? 'Stopped' : ucfirst($i['state']))),
-            'Rate' => self::parse(sprintf('%.6F', $i === null ? 1.0 : (float)$i['rate'])),
+            'Rate' => self::parse(sprintf('%.6F', $i === null ? 1.0 : (float) $i['rate'])),
             'Volume', 'MinimumRate', 'MaximumRate' => self::parse('1.0'),
-            'Position' => self::parse('int64 ' . (int)round($this->position() * 1e6)),
+            'Position' => self::parse('int64 ' . (int) round($this->position() * 1e6)),
             'Metadata' => self::parse($this->metadata()),
             'CanGoNext' => $b($this->can(MediaCommand::NEXT)),
             'CanGoPrevious' => $b($this->can(MediaCommand::PREVIOUS)),
@@ -183,11 +237,21 @@ final class NowPlaying implements Platform\NowPlaying
     {
         $e = ["'mpris:trackid': <objectpath " . DBus::str($this->trackID()) . '>'];
         if (($i = $this->info) !== null) {
-            if ($i['title'] !== '') { $e[] = "'xesam:title': <" . DBus::str($i['title']) . '>'; }
-            if ($i['artist'] !== '') { $e[] = "'xesam:artist': <[" . DBus::str($i['artist']) . ']>'; }
-            if ($i['album'] !== '') { $e[] = "'xesam:album': <" . DBus::str($i['album']) . '>'; }
-            if ($i['duration'] > 0) { $e[] = "'mpris:length': <int64 " . (int)round($i['duration'] * 1e6) . '>'; }
-            if ($this->art !== '') { $e[] = "'mpris:artUrl': <" . DBus::str('file://' . $this->art) . '>'; }
+            if ($i['title'] !== '') {
+                $e[] = "'xesam:title': <" . DBus::str($i['title']) . '>';
+            }
+            if ($i['artist'] !== '') {
+                $e[] = "'xesam:artist': <[" . DBus::str($i['artist']) . ']>';
+            }
+            if ($i['album'] !== '') {
+                $e[] = "'xesam:album': <" . DBus::str($i['album']) . '>';
+            }
+            if ($i['duration'] > 0) {
+                $e[] = "'mpris:length': <int64 " . (int) round($i['duration'] * 1e6) . '>';
+            }
+            if ($this->art !== '') {
+                $e[] = "'mpris:artUrl': <" . DBus::str('file://' . $this->art) . '>';
+            }
         }
         return '{' . implode(', ', $e) . '}';
     }
@@ -201,8 +265,15 @@ final class NowPlaying implements Platform\NowPlaying
             $v = $this->property($p);
             $entries[] = DBus::str($p) . ': <' . self::text($v) . '>';
         }
-        $f->g_dbus_connection_emit_signal($this->conn, null, self::PATH, 'org.freedesktop.DBus.Properties', 'PropertiesChanged',
-            self::parse('(' . DBus::str(self::PLAYER) . ', {' . implode(', ', $entries) . '}, @as [])'), null);
+        $f->g_dbus_connection_emit_signal(
+            $this->conn,
+            null,
+            self::PATH,
+            'org.freedesktop.DBus.Properties',
+            'PropertiesChanged',
+            self::parse('(' . DBus::str(self::PLAYER) . ', {' . implode(', ', $entries) . '}, @as [])'),
+            null,
+        );
     }
 
     /** A method call, reported as the player's commands. */
@@ -211,25 +282,49 @@ final class NowPlaying implements Platform\NowPlaying
         $f = Gtk::ffi();
         [$cmd, $pos] = [0, 0.0];
         switch ($method) {
-            case 'Play': $cmd = MediaCommand::PLAY; break;
-            case 'Pause': $cmd = MediaCommand::PAUSE; break;
-            case 'PlayPause': $cmd = MediaCommand::TOGGLE; break;
-            case 'Stop': $cmd = MediaCommand::STOP; break;
-            case 'Next': $cmd = MediaCommand::NEXT; break;
-            case 'Previous': $cmd = MediaCommand::PREVIOUS; break;
+            case 'Play':
+                $cmd = MediaCommand::PLAY;
+                break;
+            case 'Pause':
+                $cmd = MediaCommand::PAUSE;
+                break;
+            case 'PlayPause':
+                $cmd = MediaCommand::TOGGLE;
+                break;
+            case 'Stop':
+                $cmd = MediaCommand::STOP;
+                break;
+            case 'Next':
+                $cmd = MediaCommand::NEXT;
+                break;
+            case 'Previous':
+                $cmd = MediaCommand::PREVIOUS;
+                break;
             case 'Seek':
-                [$cmd, $pos] = [MediaCommand::SEEK, max($this->position() + DBus::child($params, 0, 'g_variant_get_int64') / 1e6, 0.0)];
+                [$cmd, $pos] = [
+                    MediaCommand::SEEK,
+                    max($this->position() + (DBus::child($params, 0, 'g_variant_get_int64') / 1e6), 0.0),
+                ];
                 break;
             case 'SetPosition':
                 $id = DBus::child($params, 0, 'g_variant_get_string');
                 $pos = DBus::child($params, 1, 'g_variant_get_int64') / 1e6;
                 $i = $this->info;
-                if ($id === $this->trackID() && $i !== null && $pos >= 0 && ($i['duration'] == 0 || $pos <= $i['duration'])) { // the specification ignores positions of other tracks, and out of the track
+                if (
+                    $id === $this->trackID()
+                    && $i !== null
+                    && $pos >= 0
+                    && ($i['duration'] == 0 || $pos <= $i['duration'])
+                ) { // the specification ignores positions of other tracks, and out of the track
                     $cmd = MediaCommand::SEEK;
                 }
                 break;
             case 'OpenUri':
-                $f->g_dbus_method_invocation_return_dbus_error($inv, 'org.freedesktop.DBus.Error.NotSupported', 'the player opens no URIs');
+                $f->g_dbus_method_invocation_return_dbus_error(
+                    $inv,
+                    'org.freedesktop.DBus.Error.NotSupported',
+                    'the player opens no URIs',
+                );
                 return;
         }
         $f->g_dbus_method_invocation_return_value($inv, null);
@@ -267,7 +362,9 @@ final class NowPlaying implements Platform\NowPlaying
     private static function busElement(string $s): string
     {
         $out = preg_replace('/[^A-Za-z0-9_-]/', '_', $s) ?? '';
-        if ($out !== '' && ctype_digit($out[0])) { $out = "_$out"; }
+        if ($out !== '' && ctype_digit($out[0])) {
+            $out = "_$out";
+        }
         return $out === '' ? 'myphp' : $out;
     }
 

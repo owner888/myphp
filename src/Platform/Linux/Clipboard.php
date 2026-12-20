@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Linux;
@@ -6,9 +7,13 @@ namespace MyPHP\Platform\Linux;
 use Closure;
 use FFI\CData;
 use MyPHP\Logger;
-use MyPHP\Platform;
-use MyPHP\Transfer\{Data, Format, FormatUnavailable, Item, Representation};
 use MyPHP\Native\Mem;
+use MyPHP\Platform;
+use MyPHP\Transfer\Data;
+use MyPHP\Transfer\Format;
+use MyPHP\Transfer\FormatUnavailable;
+use MyPHP\Transfer\Item;
+use MyPHP\Transfer\Representation;
 
 /**
  * GTK's clipboard (CLIPBOARD, the reference implementation's linux clipboard.go): the app's data
@@ -55,7 +60,9 @@ final class Clipboard implements Platform\Clipboard
             $key = Mem::addr($data);
             $released = $this->sources[$key][1] ?? null;
             unset($this->sources[$key]);
-            if ($this->current === $key) { $this->current = 0; }
+            if ($this->current === $key) {
+                $this->current = 0;
+            }
             $released?->__invoke();
         };
     }
@@ -85,11 +92,15 @@ final class Clipboard implements Platform\Clipboard
         $names = [];
         foreach ($formats as $format) {
             $names[] = $format === Format::FILE_LIST ? Format::URI_LIST : $format;
-            if ($format === Format::TEXT) { array_push($names, 'UTF8_STRING', 'text/plain;charset=utf-8'); }
+            if ($format === Format::TEXT) {
+                array_push($names, 'UTF8_STRING', 'text/plain;charset=utf-8');
+            }
         }
         $names = array_values(array_unique($names));
         $size = 0;
-        foreach ($names as $name) { $size += strlen($name) + 1; }
+        foreach ($names as $name) {
+            $size += strlen($name) + 1;
+        }
         $block = $f->new('struct { GtkTargetEntry e[' . max(1, count($names)) . ']; char s[' . max(1, $size) . ']; }'); // the names in the entries' own memory
         $at = 0;
         foreach ($names as $i => $name) {
@@ -134,7 +145,14 @@ final class Clipboard implements Platform\Clipboard
         [$targets, $n] = self::entries($data->formats());
         $key = ++$this->nextKey;
         $this->sources[$key] = [$data, $released];
-        if (!$f->gtk_clipboard_set_with_data($this->board(), $targets, $n, $this->onGet->fn, $this->onClear->fn, $f->cast('void*', $key))) {
+        if (!$f->gtk_clipboard_set_with_data(
+            $this->board(),
+            $targets,
+            $n,
+            $this->onGet->fn,
+            $this->onClear->fn,
+            $f->cast('void*', $key),
+        )) {
             unset($this->sources[$key]);
             throw new \RuntimeException('myphp: cannot own the clipboard selection');
         }
@@ -151,29 +169,43 @@ final class Clipboard implements Platform\Clipboard
     private function targets(): array
     {
         $f = Gtk::ffi();
-        $atoms = $f->new('void**[1]'); $n = $f->new('int[1]');
+        $atoms = $f->new('void**[1]');
+        $n = $f->new('int[1]');
         if (!$f->gtk_clipboard_wait_for_targets($this->board(), $atoms, $n) || $atoms[0] === null) {
             return [[], []];
         }
-        $out = []; $by = [];
+        $out = [];
+        $by = [];
         try {
             for ($i = 0; $i < min($n[0], 4096); $i++) {
                 $atom = $atoms[0][$i];
                 $name = self::atomName($atom);
-                if ($name === '' || strpbrk($name, "\0\r\n") !== false || in_array($name, ['TARGETS', 'MULTIPLE', 'TIMESTAMP', 'SAVE_TARGETS'], true)) {
+                if (
+                    $name === ''
+                    || strpbrk($name, "\0\r\n") !== false
+                    || in_array($name, ['TARGETS', 'MULTIPLE', 'TIMESTAMP', 'SAVE_TARGETS'], true)
+                ) {
                     continue;
                 }
                 $format = self::format($name);
                 if ($format === Format::DRAG_SESSION) {
                     continue;
                 }
-                if (!in_array($format, $out, true)) { $out[] = $format; }
-                if (!isset($by[$format]) || $name === $format) { $by[$format] = $atom; } // the MIME type over its aliases
+                if (!in_array($format, $out, true)) {
+                    $out[] = $format;
+                }
+                if (!isset($by[$format]) || $name === $format) {
+                    $by[$format] = $atom;
+                } // the MIME type over its aliases
                 if ($format === Format::URI_LIST && !isset($by[Format::FILE_LIST])) {
                     $by[Format::FILE_LIST] = $atom;
-                    if (!in_array(Format::FILE_LIST, $out, true)) { $out[] = Format::FILE_LIST; }
+                    if (!in_array(Format::FILE_LIST, $out, true)) {
+                        $out[] = Format::FILE_LIST;
+                    }
                 }
-                if (str_starts_with($name, 'image/') && !in_array(Format::PNG, $out, true)) { $out[] = Format::PNG; }
+                if (str_starts_with($name, 'image/') && !in_array(Format::PNG, $out, true)) {
+                    $out[] = Format::PNG;
+                }
             }
         } finally {
             $f->g_free($atoms[0]);
@@ -219,11 +251,11 @@ final class Clipboard implements Platform\Clipboard
             } else {
                 $sd = $f->gtk_clipboard_wait_for_contents($this->board(), $by[$format]);
                 if ($sd === null) {
-                    throw new FormatUnavailable;
+                    throw new FormatUnavailable();
                 }
                 $length = $f->gtk_selection_data_get_length($sd);
                 $p = $f->gtk_selection_data_get_data($sd);
-                if ($length < 0 || $length > 64 << 20 || ($length !== 0 && $p === null)) {
+                if ($length < 0 || $length > (64 << 20) || $length !== 0 && $p === null) {
                     $f->gtk_selection_data_free($sd);
                     throw new \RuntimeException('myphp: the clipboard\'s representation is invalid or too large');
                 }
@@ -236,7 +268,7 @@ final class Clipboard implements Platform\Clipboard
             $reps[] = Representation::bytes($format, $b);
         }
         if ($reps === []) {
-            throw new FormatUnavailable;
+            throw new FormatUnavailable();
         }
         return new Data(new Item(...$reps));
     }
@@ -309,7 +341,8 @@ final class Clipboard implements Platform\Clipboard
     public static function png(CData $pix): string
     {
         $f = Gtk::ffi();
-        $buf = $f->new('char*[1]'); $size = $f->new('size_t[1]');
+        $buf = $f->new('char*[1]');
+        $size = $f->new('size_t[1]');
         if (!$f->gdk_pixbuf_save_to_bufferv($pix, $buf, $size, 'png', null, null, null)) {
             return '';
         }
@@ -336,12 +369,15 @@ final class Clipboard implements Platform\Clipboard
     public function availableFormats(): array
     {
         $f = Gtk::ffi();
-        $atoms = $f->new('void**[1]'); $n = $f->new('int[1]');
+        $atoms = $f->new('void**[1]');
+        $n = $f->new('int[1]');
         if (!$f->gtk_clipboard_wait_for_targets($this->board(), $atoms, $n) || $atoms[0] === null) {
             return [];
         }
         $out = [];
-        for ($i = 0; $i < $n[0]; $i++) { $out[] = self::atomName($atoms[0][$i]); }
+        for ($i = 0; $i < $n[0]; $i++) {
+            $out[] = self::atomName($atoms[0][$i]);
+        }
         $f->g_free($atoms[0]);
         return $out;
     }

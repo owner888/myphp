@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -23,6 +24,12 @@ final class Pose
     /** Its components, in the order of a pose's channels. @return array{0: float, 1: float, 2: float, 3: float, 4: float} */
     public function vals(): array
     {
-        return [$this->x, $this->y, $this->scale == 0 ? 1.0 : $this->scale, $this->rotate, max(0.0, min($this->fade, 1.0))];
+        return [
+            $this->x,
+            $this->y,
+            $this->scale == 0 ? 1.0 : $this->scale,
+            $this->rotate,
+            max(0.0, min($this->fade, 1.0)),
+        ];
     }
 }

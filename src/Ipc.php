@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -81,12 +82,20 @@ final class Ipc
             }
             $methods[$m->getName()] = $m;
         }
-        self::$services[$name] = ['object' => $service, 'methods' => $methods, 'doc' => (string)$rc->getDocComment(), 'plugin' => $plugin];
+        self::$services[$name] = [
+            'object' => $service,
+            'methods' => $methods,
+            'doc' => (string) $rc->getDocComment(),
+            'plugin' => $plugin,
+        ];
     }
 
     private static function checkType($type, string $where): void
     {
-        if ($type instanceof ReflectionNamedType && in_array($type->getName(), ['callable', 'Closure', 'resource', 'iterable', 'Generator'], true)) {
+        if (
+            $type instanceof ReflectionNamedType
+            && in_array($type->getName(), ['callable', 'Closure', 'resource', 'iterable', 'Generator'], true)
+        ) {
             throw new RuntimeException("Ipc: $where uses {$type->getName()}, which JSON cannot carry");
         }
     }
@@ -113,24 +122,38 @@ final class Ipc
             return null;
         }
         $id = $msg['id'] ?? 0;
-        if (!hash_equals($secret, (string)($msg['k'] ?? ''))) {
-            return $t === 'call' ? ['t' => 'reply', 'id' => $id, 'k' => $secret, 'ok' => false, 'e' => 'rejected: wrong secret'] : null;
+        if (!hash_equals($secret, (string) ($msg['k'] ?? ''))) {
+            return (
+                $t === 'call'
+                    ? ['t' => 'reply', 'id' => $id, 'k' => $secret, 'ok' => false, 'e' => 'rejected: wrong secret']
+                    : null
+            );
         }
         if ($t === 'call' && $page->isUntrusted()) {
-            return self::reply($id, $secret, null, 'this page is untrusted (PageOptions::$untrusted) and may not call PHP methods');
+            return self::reply(
+                $id,
+                $secret,
+                null,
+                'this page is untrusted (PageOptions::$untrusted) and may not call PHP methods',
+            );
         }
         if ($t === 'call' && !$page->isTrusted()) {
-            return self::reply($id, $secret, null, 'this page is not allowed to call PHP methods (see PageOptions::$trustedOrigins)');
+            return self::reply(
+                $id,
+                $secret,
+                null,
+                'this page is not allowed to call PHP methods (see PageOptions::$trustedOrigins)',
+            );
         }
         if ($t === 'chan-close') {
-            $page->channel((int)($msg['c'] ?? 0))?->closedByPage();
+            $page->channel((int) ($msg['c'] ?? 0))?->closedByPage();
             return null;
         }
         if ($t === 'chan-ack') {
-            $page->channel((int)($msg['c'] ?? 0))?->ack((int)($msg['n'] ?? 0));
+            $page->channel((int) ($msg['c'] ?? 0))?->ack((int) ($msg['n'] ?? 0));
             return null;
         }
-        $method = (string)($msg['m'] ?? '');
+        $method = (string) ($msg['m'] ?? '');
         $args = array_values($msg['a'] ?? []);
         if (str_starts_with($method, 'myphp:window.')) {
             [$result, $error] = self::windowCall($page->window(), substr($method, strlen('myphp:window.')), $args);
@@ -143,7 +166,11 @@ final class Ipc
         }
         $channels = [];
         try {
-            $args = self::arguments($m, $args, $page->callContext(), function (int $chan) use ($page, $secret, &$channels): Channel {
+            $args = self::arguments($m, $args, $page->callContext(), function (int $chan) use (
+                $page,
+                $secret,
+                &$channels,
+            ): Channel {
                 return $channels[] = $page->openChannel($chan, $secret);
             }); // an argument that is no case of its enum fails the call
             $result = $m->invokeArgs(self::$services[$service]['object'], $args);
@@ -182,7 +209,7 @@ final class Ipc
             if ($type === CallContext::class) {
                 $out[] = $ctx;
             } elseif ($type === Channel::class) {
-                $out[] = $channel((int)($args[$j++] ?? 0));
+                $out[] = $channel((int) ($args[$j++] ?? 0));
             } elseif ($p->isVariadic()) {
                 array_push($out, ...array_slice($args, $j));
                 $j = count($args);
@@ -195,7 +222,13 @@ final class Ipc
                     continue;
                 }
                 // A backed enum comes as its value, as it goes: one not among its cases fails the call.
-                $out[] = $pt instanceof ReflectionNamedType && !$pt->isBuiltin() && is_subclass_of($type, \BackedEnum::class) && (is_int($v) || is_string($v)) ? $type::from($v) : $v;
+                $out[] =
+                    $pt instanceof ReflectionNamedType
+                    && !$pt->isBuiltin()
+                    && is_subclass_of($type, \BackedEnum::class)
+                    && (is_int($v) || is_string($v))
+                        ? $type::from($v)
+                        : $v;
             } else {
                 break; // the defaults of the rest
             }
@@ -217,9 +250,11 @@ final class Ipc
 
     private static function reply(int $id, string $secret, mixed $result, ?string $error): array
     {
-        return $error === null
-            ? ['t' => 'reply', 'id' => $id, 'k' => $secret, 'ok' => true, 'v' => $result]
-            : ['t' => 'reply', 'id' => $id, 'k' => $secret, 'ok' => false, 'e' => $error];
+        return (
+            $error === null
+                ? ['t' => 'reply', 'id' => $id, 'k' => $secret, 'ok' => true, 'v' => $result]
+                : ['t' => 'reply', 'id' => $id, 'k' => $secret, 'ok' => false, 'e' => $error]
+        );
     }
 
     /** @param list<Channel> $channels */
@@ -258,7 +293,9 @@ final class Ipc
                     return;
                 }
                 if ($out === null) {
-                    throw new RuntimeException('Ipc: a generator without a Channel parameter may only yield Channel::wait()');
+                    throw new RuntimeException(
+                        'Ipc: a generator without a Channel parameter may only yield Channel::wait()',
+                    );
                 }
                 if ($out->full()) { // the page is behind: go on once it took some
                     $out->whenRoom(fn() => App::later($step));
@@ -280,17 +317,20 @@ final class Ipc
     private static function windowCall(Window $w, string $name, array $args): array
     {
         try {
-            return [match ($name) {
-                'Minimize' => $w->minimize(),
-                'Maximize' => $w->maximize(),
-                'Unmaximize' => $w->unmaximize(),
-                'ToggleMaximize' => $w->toggleMaximize(),
-                'IsMaximized' => $w->isMaximized(),
-                'ToggleFullScreen' => $w->toggleFullScreen(),
-                'Close' => $w->close(),
-                'SetTitle' => $w->setTitle((string)($args[0] ?? '')),
-                default => throw new RuntimeException("no window control $name"),
-            }, null];
+            return [
+                match ($name) {
+                    'Minimize' => $w->minimize(),
+                    'Maximize' => $w->maximize(),
+                    'Unmaximize' => $w->unmaximize(),
+                    'ToggleMaximize' => $w->toggleMaximize(),
+                    'IsMaximized' => $w->isMaximized(),
+                    'ToggleFullScreen' => $w->toggleFullScreen(),
+                    'Close' => $w->close(),
+                    'SetTitle' => $w->setTitle((string) ($args[0] ?? '')),
+                    default => throw new RuntimeException("no window control $name"),
+                },
+                null,
+            ];
         } catch (Throwable $e) {
             return [null, $e->getMessage()];
         }

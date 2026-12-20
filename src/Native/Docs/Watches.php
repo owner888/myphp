@@ -1,9 +1,14 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native\Docs;
 
-use MyPHP\{App, FileOp, FileWatcher, FileWatchOptions, Logger};
+use MyPHP\App;
+use MyPHP\FileOp;
+use MyPHP\FileWatcher;
+use MyPHP\FileWatchOptions;
+use MyPHP\Logger;
 
 /**
  * Documents notice what other apps do to their files (the reference implementation's
@@ -20,6 +25,7 @@ final class Watches
 {
     /** How often the watches are looked at, in seconds. */
     public const POLL = 0.25;
+
     /** @var array<string, array{refs: int, watcher: FileWatcher}> by path */
     private static array $files = [];
     private static bool $polling = false;
@@ -91,7 +97,10 @@ final class Watches
         // can be renamed before the watch ever saw it.
         $docs = Registry::at($path);
         if (end($events)->op === FileOp::FileRemove) {
-            $moved = self::findRenamed(dirname($path), [$f['watcher']->gone(), ...array_map(fn($d) => $d->fileIdentity(), $docs)]); // the documents' own spelling of the directory, not the watch's resolved one (Windows's long names of RUNNER~1)
+            $moved = self::findRenamed(dirname($path), [
+                $f['watcher']->gone(),
+                ...array_map(fn($d) => $d->fileIdentity(), $docs),
+            ]); // the documents' own spelling of the directory, not the watch's resolved one (Windows's long names of RUNNER~1)
         }
         foreach ($docs as $d) {
             $moved !== '' ? $d->moved($moved) : $d->checkDisk();

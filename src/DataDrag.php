@@ -1,10 +1,14 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
 
 use Closure;
-use MyPHP\Transfer\{Data, Format, Operation, Result};
+use MyPHP\Transfer\Data;
+use MyPHP\Transfer\Format;
+use MyPHP\Transfer\Operation;
+use MyPHP\Transfer\Result;
 use MyPHP\UI\DataDragEvent;
 
 /**
@@ -34,8 +38,14 @@ final class DataDrag
      * $begin(DataDrag) handing it to the system after the input being
      * handled: what is wrong with it throws, and starts nothing.
      */
-    public static function start(Window $window, Data $data, mixed $local, ?Closure $done, int $operations, Closure $begin): self
-    {
+    public static function start(
+        Window $window,
+        Data $data,
+        mixed $local,
+        ?Closure $done,
+        int $operations,
+        Closure $begin,
+    ): self {
         if (self::$active !== null) {
             throw new \RuntimeException('myphp: a native data drag is already active');
         }
@@ -76,16 +86,23 @@ final class DataDrag
         }
         $this->finished = true;
         $op = $r->operation;
-        if ($op !== Operation::NONE && (($op !== Operation::COPY && $op !== Operation::MOVE) || ($op & $this->operations) === 0)) {
-            $r = new Result(error: new \RuntimeException('myphp: destination returned a disallowed drag operation'), point: $r->point);
+        if (
+            $op !== Operation::NONE
+            && ($op !== Operation::COPY && $op !== Operation::MOVE || ($op & $this->operations) === 0)
+        ) {
+            $r = new Result(
+                error: new \RuntimeException('myphp: destination returned a disallowed drag operation'),
+                point: $r->point,
+            );
         }
         $op = $r->error !== null || $r->canceled ? Operation::NONE : $r->operation;
-        $canceled = $r->canceled || ($op === Operation::NONE && $r->error === null);
+        $canceled = $r->canceled || $op === Operation::NONE && $r->error === null;
         $r = new Result($op, $canceled, $r->error, $canceled && ($r->escaped || $this->escaped), $r->point);
         if (self::$active === $this) {
             self::$active = null;
         }
-        $this->data = null; $this->local = null;
+        $this->data = null;
+        $this->local = null;
         $done = $this->done;
         $this->done = null;
         if ($done !== null) {
@@ -113,11 +130,13 @@ final class DataDrag
         }
         $d->local = null;
         if ($d->resolved) {
-            $d->data = null; $d->resolved = false;
+            $d->data = null;
+            $d->resolved = false;
         }
         $s = self::$active;
         if ($s !== null && $d->session !== '' && $s->token === $d->session) {
-            $d->local = $s->local; $d->data = $s->data;
+            $d->local = $s->local;
+            $d->data = $s->data;
             $d->resolved = true;
             $d->offer = new \MyPHP\Transfer\Offer($s->data->formats(), $d->offer->operations, $d->offer->suggested);
         }

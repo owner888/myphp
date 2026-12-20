@@ -1,11 +1,15 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
 
 use Closure;
 use MyPHP\App;
-use MyPHP\UI\{Context, Font, Node, Theme as UITheme};
+use MyPHP\UI\Context;
+use MyPHP\UI\Font;
+use MyPHP\UI\Node;
+use MyPHP\UI\Theme as UITheme;
 
 /**
  * A code editor's state, kept by the app across frames (the reference implementation's
@@ -115,7 +119,7 @@ final class State
     public function __construct(?Buffer $buffer = null)
     {
         $this->buffer = $buffer;
-        $this->ed = new Editor;
+        $this->ed = new Editor();
     }
 
     /**
@@ -136,19 +140,45 @@ final class State
 
     private function options(): Options
     {
-        $o = new Options;
-        $o->readOnly = $this->readOnly; $o->fontSize = $this->fontSize; $o->fontStyle = $this->fontStyle; $o->lineHeight = $this->lineHeight;
-        $o->tabSize = $this->tabSize; $o->indent = $this->indent; $o->wrap = $this->softWrap; $o->wrapColumn = $this->wrapColumn;
-        $o->lineNumbers = $this->lineNumbers; $o->whitespace = $this->whitespace; $o->wrapGuides = $this->wrapGuides;
-        $o->indentGuides = !$this->noIndentGuides; $o->scrollPastEnd = !$this->noScrollPastEnd && !$this->fitContent;
-        $o->autoClose = !$this->noAutoClose; $o->folding = !$this->noFolding; $o->activeLine = !$this->noActiveLine;
-        $o->cursorShape = $this->cursorShape; $o->fitContent = $this->fitContent; $o->placeholder = $this->placeholder; $o->label = $this->label;
-        $o->theme = $this->theme; $o->bindings = $this->bindings; $o->gutterMarks = $this->gutterMarks; $o->backgrounds = $this->lineBackgrounds; $o->textBackgrounds = $this->textBackgrounds;
-        $o->diffBase = $this->diffBase; $o->onCompletion = $this->onCompletion; $o->onHover = $this->onHover; $o->onDefinition = $this->onDefinition;
-        $o->onGutterClick = $this->onGutterClick; $o->contextMenu = $this->contextMenu; $o->onInput = $this->onInput; $o->noInputMethod = $this->noInputMethod;
+        $o = new Options();
+        $o->readOnly = $this->readOnly;
+        $o->fontSize = $this->fontSize;
+        $o->fontStyle = $this->fontStyle;
+        $o->lineHeight = $this->lineHeight;
+        $o->tabSize = $this->tabSize;
+        $o->indent = $this->indent;
+        $o->wrap = $this->softWrap;
+        $o->wrapColumn = $this->wrapColumn;
+        $o->lineNumbers = $this->lineNumbers;
+        $o->whitespace = $this->whitespace;
+        $o->wrapGuides = $this->wrapGuides;
+        $o->indentGuides = !$this->noIndentGuides;
+        $o->scrollPastEnd = !$this->noScrollPastEnd && !$this->fitContent;
+        $o->autoClose = !$this->noAutoClose;
+        $o->folding = !$this->noFolding;
+        $o->activeLine = !$this->noActiveLine;
+        $o->cursorShape = $this->cursorShape;
+        $o->fitContent = $this->fitContent;
+        $o->placeholder = $this->placeholder;
+        $o->label = $this->label;
+        $o->theme = $this->theme;
+        $o->bindings = $this->bindings;
+        $o->gutterMarks = $this->gutterMarks;
+        $o->backgrounds = $this->lineBackgrounds;
+        $o->textBackgrounds = $this->textBackgrounds;
+        $o->diffBase = $this->diffBase;
+        $o->onCompletion = $this->onCompletion;
+        $o->onHover = $this->onHover;
+        $o->onDefinition = $this->onDefinition;
+        $o->onGutterClick = $this->onGutterClick;
+        $o->contextMenu = $this->contextMenu;
+        $o->onInput = $this->onInput;
+        $o->noInputMethod = $this->noInputMethod;
         $o->minDigits = 3;
-        $o->renderFindBar = $this->renderFindBar; $o->renderGoToLine = $this->renderGoToLine;
-        $o->renderCompletions = $this->renderCompletions; $o->renderHover = $this->renderHover;
+        $o->renderFindBar = $this->renderFindBar;
+        $o->renderGoToLine = $this->renderGoToLine;
+        $o->renderCompletions = $this->renderCompletions;
+        $o->renderHover = $this->renderHover;
         return $o;
     }
 
@@ -171,18 +201,28 @@ final class State
     public function setSelections(Selection ...$sels): void
     {
         $this->ensure();
-        if ($sels === []) { return; }
+        if ($sels === []) {
+            return;
+        }
         $n = $this->ed->view->text->len();
         $out = [];
-        foreach ($sels as $s) { $out[] = $this->ed->newSel(max(0, min($s->anchor, $n)), max(0, min($s->head, $n))); }
+        foreach ($sels as $s) {
+            $out[] = $this->ed->newSel(max(0, min($s->anchor, $n)), max(0, min($s->head, $n)));
+        }
         $this->ed->setSels($out, Editor::REVEAL_FIT);
     }
 
     /** Selects the text from $start to $end, a caret alone at $end when they are equal. */
-    public function select(int $start, int $end): void { $this->setSelections(new Selection($start, $end)); }
+    public function select(int $start, int $end): void
+    {
+        $this->setSelections(new Selection($start, $end));
+    }
 
     /** The offset of the newest caret. */
-    public function cursor(): int { return $this->selection()->head; }
+    public function cursor(): int
+    {
+        return $this->selection()->head;
+    }
 
     /** The line and column of the newest caret. */
     public function cursorPos(): Pos
@@ -202,7 +242,10 @@ final class State
     public function insert(string $text): void
     {
         $this->ensure();
-        $this->ed->retry(function () use ($text) { $this->ed->paste($text); return true; });
+        $this->ed->retry(function () use ($text) {
+            $this->ed->paste($text);
+            return true;
+        });
     }
 
     /** Runs a command as its key would, and reports whether it did something. */
@@ -232,7 +275,9 @@ final class State
     {
         $this->ensure();
         $f = $this->ed->find;
-        $f->open = true; $f->query = $query; $f->stale = true;
+        $f->open = true;
+        $f->query = $query;
+        $f->stale = true;
         $f->step($this->ed, 1);
     }
 
@@ -241,7 +286,9 @@ final class State
     {
         $this->ensure();
         $f = $this->ed->find;
-        if (!$f->open) { return [0, 0]; }
+        if (!$f->open) {
+            return [0, 0];
+        }
         $f->search($this->ed);
         return [count($f->matches), $f->current];
     }
@@ -250,13 +297,17 @@ final class State
     public function fold(int $line): void
     {
         $this->ensure();
-        if (!$this->ed->isFolded($line)) { $this->ed->toggleFoldLine($line); }
+        if (!$this->ed->isFolded($line)) {
+            $this->ed->toggleFoldLine($line);
+        }
     }
 
     public function unfold(int $line): void
     {
         $this->ensure();
-        if ($this->ed->isFolded($line)) { $this->ed->toggleFoldLine($line); }
+        if ($this->ed->isFolded($line)) {
+            $this->ed->toggleFoldLine($line);
+        }
     }
 
     /** Folds the first run of imports of the text, or the first import alone by its brackets, as editors can on opening a file (Language::$imports; the reference implementation's FoldImports). */
@@ -265,11 +316,17 @@ final class State
         $this->ensure();
         $ed = $this->ed;
         $l = $ed->language();
-        if ($l === null || $l->imports === null) { return; }
+        if ($l === null || $l->imports === null) {
+            return;
+        }
         $r = $ed->view->text;
         for ($line = 0; $line < $r->lineCount(); $line++) {
-            if (!$ed->isImport($l, $line)) { continue; }
-            if (!$ed->isFolded($line)) { $ed->toggleFoldLine($line); }
+            if (!$ed->isImport($l, $line)) {
+                continue;
+            }
+            if (!$ed->isFolded($line)) {
+                $ed->toggleFoldLine($line);
+            }
             return;
         }
     }
@@ -280,7 +337,10 @@ final class State
      * as far as they scroll, as editors side by side scroll together
      *.
      */
-    public function scrollY(): float { return $this->ed->scrollY; }
+    public function scrollY(): float
+    {
+        return $this->ed->scrollY;
+    }
 
     public function setScrollY(float $y): void
     {
@@ -326,9 +386,13 @@ final class State
         if ($version !== $ed->view->version) {
             // Moved through the edits since, up to the text the editor shows.
             $entries = $this->buffer->entriesSince($version);
-            if ($entries === null) { return; }
+            if ($entries === null) {
+                return;
+            }
             foreach ($entries as [$ver, , $cs]) {
-                if ($ver > $ed->view->version) { break; }
+                if ($ver > $ed->view->version) {
+                    break;
+                }
                 foreach ($ds as $d) {
                     $d->start = Change::mapOffset($d->start, $cs, Change::RIGHT);
                     $d->end = max(Change::mapOffset($d->end, $cs, Change::LEFT), $d->start);
@@ -340,7 +404,10 @@ final class State
     }
 
     /** The diagnostics shown, where the edits since moved them. @return list<Diagnostic> */
-    public function diagnostics(): array { return array_map(fn(Diagnostic $d) => clone $d, $this->ed->diags); }
+    public function diagnostics(): array
+    {
+        return array_map(fn(Diagnostic $d) => clone $d, $this->ed->diags);
+    }
 
     /** Shows completions of the word before the caret, which starts at offset $start (the request's offset less its prefix), or -1 for the word there now. Typing filters them; an empty list closes them. @param list<Completion> $items */
     public function showCompletions(int $start, array $items): void
@@ -355,7 +422,11 @@ final class State
     {
         $this->ensure();
         $h = $this->ed->hover;
-        $h->shown = true; $h->start = $start; $h->end = $end; $h->text = $text; $h->build = $build;
+        $h->shown = true;
+        $h->start = $start;
+        $h->end = $end;
+        $h->text = $text;
+        $h->build = $build;
         $h->diags ??= $this->ed->diagnosticsAt($start);
     }
 
@@ -374,10 +445,16 @@ final class State
     }
 
     /** Whether the editor had the keyboard focus in the last frame. */
-    public function focused(): bool { return $this->ed->focused; }
+    public function focused(): bool
+    {
+        return $this->ed->focused;
+    }
 
     /** The first and the last line, from 0, that the last frame showed, those hidden by folds among them. @return array{0: int, 1: int} */
-    public function visibleLines(): array { return $this->ed->shown; }
+    public function visibleLines(): array
+    {
+        return $this->ed->shown;
+    }
 
     /** Readies the state for methods called before the editor is built. */
     private function ensure(): void

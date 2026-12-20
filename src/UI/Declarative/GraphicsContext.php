@@ -1,10 +1,12 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
 
 use Closure;
-use MyPHP\UI\{Painter, Path};
+use MyPHP\UI\Painter;
+use MyPHP\UI\Path;
 
 /**
  * What a Canvas draws in, as SwiftUI's GraphicsContext, its origin the
@@ -21,8 +23,11 @@ final class GraphicsContext
     public readonly float $width, $height;
 
     /** @internal Canvas makes it, of its box $r in the window @param array{0: float, 1: float, 2: float, 3: float} $r */
-    public function __construct(private readonly Painter $painter, private readonly Env $env, private readonly array $r)
-    {
+    public function __construct(
+        private readonly Painter $painter,
+        private readonly Env $env,
+        private readonly array $r,
+    ) {
         [$this->width, $this->height] = [$r[2], $r[3]];
     }
 
@@ -36,14 +41,23 @@ final class GraphicsContext
     public function fill(Path $path, \Color|ColorValue $with): void
     {
         $c = ColorValue::of($with);
-        $this->local(fn() => $this->painter->fillPath($path, $c->rgb($this->env), $c->alphaIn($this->env) * $this->opacity));
+        $this->local(fn() => $this->painter->fillPath(
+            $path,
+            $c->rgb($this->env),
+            $c->alphaIn($this->env) * $this->opacity,
+        ));
     }
 
     /** Strokes $path $lineWidth points wide with $with, a color. */
     public function stroke(Path $path, \Color|ColorValue $with, float $lineWidth = 1): void
     {
         $c = ColorValue::of($with);
-        $this->local(fn() => $this->painter->strokePath($path, $lineWidth, $c->rgb($this->env), $c->alphaIn($this->env) * $this->opacity));
+        $this->local(fn() => $this->painter->strokePath(
+            $path,
+            $lineWidth,
+            $c->rgb($this->env),
+            $c->alphaIn($this->env) * $this->opacity,
+        ));
     }
 
     /** Draws what $draw(Painter $p, array $box) paints, $box the canvas's in the window, as the engine's draw functions get theirs. */

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -13,7 +14,10 @@ use InvalidArgumentException;
 final class Background
 {
     /** @param array{0: int, 1: int, 2: int, 3: int} $light @param array{0: int, 1: int, 2: int, 3: int} $dark */
-    private function __construct(public readonly array $light, public readonly array $dark) {}
+    private function __construct(
+        public readonly array $light,
+        public readonly array $dark,
+    ) {}
 
     /** Parses a CSS color (#rgb, #rgba, #rrggbb, #rrggbbaa, rgb(r g b), rgba(r, g, b, a), transparent), or light-dark(<light>, <dark>). */
     public static function parse(string $s): self
@@ -28,7 +32,11 @@ final class Background
             $args = substr($args, 0, -1);
             $depth = 0; // split at the comma outside of rgb(…)
             for ($i = 0, $n = strlen($args); $i < $n; $i++) {
-                if ($args[$i] === '(') { $depth++; } elseif ($args[$i] === ')') { $depth--; } elseif ($args[$i] === ',' && $depth === 0) {
+                if ($args[$i] === '(') {
+                    $depth++;
+                } elseif ($args[$i] === ')') {
+                    $depth--;
+                } elseif ($args[$i] === ',' && $depth === 0) {
                     try {
                         return new self(self::color(substr($args, 0, $i)), self::color(substr($args, $i + 1)));
                     } catch (InvalidArgumentException) {
@@ -65,10 +73,11 @@ final class Background
                 throw $bad;
             }
             $v = hexdec($hex);
-            return [$v >> 24 & 255, $v >> 16 & 255, $v >> 8 & 255, $v & 255];
+            return [($v >> 24) & 255, ($v >> 16) & 255, ($v >> 8) & 255, $v & 255];
         }
         if (str_starts_with($s, 'rgb')) {
-            $open = strpos($s, '('); $end = strrpos($s, ')');
+            $open = strpos($s, '(');
+            $end = strrpos($s, ')');
             if ($open === false || $end === false || $end < $open) {
                 throw $bad;
             }
@@ -83,9 +92,13 @@ final class Background
                 if (!is_numeric($num)) {
                     throw $bad;
                 }
-                $v = (float)$num;
-                if ($pct) { $v = $v / 100 * 255; } elseif ($i === 3) { $v *= 255; }
-                $c[$i] = (int)round(min(max($v, 0), 255));
+                $v = (float) $num;
+                if ($pct) {
+                    $v = ($v / 100) * 255;
+                } elseif ($i === 3) {
+                    $v *= 255;
+                }
+                $c[$i] = (int) round(min(max($v, 0), 255));
             }
             return $c;
         }

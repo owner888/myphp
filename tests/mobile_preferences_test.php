@@ -1,4 +1,5 @@
 <?php
+
 // A phone's settings reaching the theme (not the reference implementation's, which has no phones):
 // Android's configuration event carries night mode, the font scale and
 // animations removed, which Platform\Android\Theme answers as isDark()
@@ -9,12 +10,22 @@ declare(strict_types=1);
 namespace MyPHP\Tests;
 
 use MyPHP\Platform\Android;
-use MyPHP\UI\{Font, Preferences, Theme};
+use MyPHP\UI\Font;
+use MyPHP\UI\Preferences;
+use MyPHP\UI\Theme;
 
 $t = new Android\Theme();
-same([false, 1.0, false], [$t->isDark(), $t->preferences()->textScale, $t->preferences()->reduceMotion], 'before the first configuration: light, the default size, animations');
+same(
+    [false, 1.0, false],
+    [$t->isDark(), $t->preferences()->textScale, $t->preferences()->reduceMotion],
+    'before the first configuration: light, the default size, animations',
+);
 $t->setConfiguration(true, 1.3, true);
-same([true, 1.3, true], [$t->isDark(), $t->preferences()->textScale, $t->preferences()->reduceMotion], 'the configuration: night mode, a 1.3 font scale, animations removed');
+same(
+    [true, 1.3, true],
+    [$t->isDark(), $t->preferences()->textScale, $t->preferences()->reduceMotion],
+    'the configuration: night mode, a 1.3 font scale, animations removed',
+);
 $t->setConfiguration(false, 0.0, false);
 same(1.0, $t->preferences()->textScale, 'a font scale the configuration lacks (0) is the default');
 $t->setSource(\MyPHP\ThemeSource::Dark);
@@ -35,7 +46,8 @@ putenv('MYPHP_PLATFORM=android');
 same(17.0, Theme::defaultFontSize(), 'Android too, the one design');
 putenv($was === false ? 'MYPHP_PLATFORM' : "MYPHP_PLATFORM=$was");
 same(13.0, Theme::defaultFontSize(), 'the desktop: 13 on macOS, Windows and Linux (unified macOS HIG)');
-$phone = Theme::light(); $phone->fontSize = $phone->baseFontSize = 17.0;
+$phone = Theme::light();
+$phone->fontSize = $phone->baseFontSize = 17.0;
 same(1.0, $phone->textScale(), 'a phone theme at the platform\'s size scales text by 1');
 closeFloat(17.0, Font::preferred(Font::BODY, true, $phone->textScale())[0], 'so body is 17 on it');
 $larger = $phone->follow(new Preferences(textScale: 1.3));

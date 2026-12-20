@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform;
@@ -42,5 +43,14 @@ interface Fonts
      * ink. Its rows are Native\Mem-allocated, freed by the caller.
      * @return array{w: int, h: int, ox: int, oy: int, rows: \FFI\CData, addr: int, color: bool}|null
      */
-    public function rasterize(int $fontId, int $glyph, ?float $scale = null, int $shade = -1, float $stroke = 0.0, float $blur = 0.0, bool $cutOut = false, float $dx = 0.0): ?array;
+    public function rasterize(
+        int $fontId,
+        int $glyph,
+        ?float $scale = null,
+        int $shade = -1,
+        float $stroke = 0.0,
+        float $blur = 0.0,
+        bool $cutOut = false,
+        float $dx = 0.0,
+    ): ?array;
 }

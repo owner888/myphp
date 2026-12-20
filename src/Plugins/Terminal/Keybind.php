@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Terminal;
@@ -25,7 +26,9 @@ final class Keybind
         $b = $o->noDefaultKeybinds ? [] : Terminal::defaultKeybinds();
         foreach ($o->keybinds as $k) {
             $b = array_values(array_filter($b, fn(Keybind $x) => $x->mods !== $k->mods || $x->key !== $k->key));
-            if ($k->action !== Action::ActionNone) { $b[] = $k; }
+            if ($k->action !== Action::ActionNone) {
+                $b[] = $k;
+            }
         }
         return $b;
     }

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -23,7 +24,14 @@ enum Plural: string
     /** @internal the category's place in CLDR's order, its bit in the tables */
     public function index(): int
     {
-        return match ($this) { self::Zero => 0, self::One => 1, self::Two => 2, self::Few => 3, self::Many => 4, self::Other => 5 };
+        return match ($this) {
+            self::Zero => 0,
+            self::One => 1,
+            self::Two => 2,
+            self::Few => 3,
+            self::Many => 4,
+            self::Other => 5,
+        };
     }
 
     /** @internal the categories of a mask of the tables, in order @return list<Plural> */

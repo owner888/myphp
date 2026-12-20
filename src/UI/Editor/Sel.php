@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
@@ -12,15 +13,39 @@ namespace MyPHP\UI\Editor;
 final class Sel
 {
     /** @param float $goal -1 when none */
-    public function __construct(public int $anchor = 0, public int $head = 0, public float $goal = -1.0, public int $id = 0) {}
+    public function __construct(
+        public int $anchor = 0,
+        public int $head = 0,
+        public float $goal = -1.0,
+        public int $id = 0,
+    ) {}
 
-    public function start(): int { return min($this->anchor, $this->head); }
-    public function end(): int { return max($this->anchor, $this->head); }
-    public function empty(): bool { return $this->anchor === $this->head; }
+    public function start(): int
+    {
+        return min($this->anchor, $this->head);
+    }
 
-    public function collapse(int $at): void { $this->anchor = $at; $this->head = $at; $this->goal = -1.0; }
+    public function end(): int
+    {
+        return max($this->anchor, $this->head);
+    }
 
-    public function toSelection(): Selection { return new Selection($this->anchor, $this->head); }
+    public function empty(): bool
+    {
+        return $this->anchor === $this->head;
+    }
+
+    public function collapse(int $at): void
+    {
+        $this->anchor = $at;
+        $this->head = $at;
+        $this->goal = -1.0;
+    }
+
+    public function toSelection(): Selection
+    {
+        return new Selection($this->anchor, $this->head);
+    }
 
     /**
      * Sorts selections and merges those that overlap, as Zed's selections
@@ -30,8 +55,12 @@ final class Sel
      */
     public static function merge(array $sels): array
     {
-        if (count($sels) < 2) { return $sels; }
-        usort($sels, fn(Sel $a, Sel $b) => $a->start() !== $b->start() ? $a->start() <=> $b->start() : $a->end() <=> $b->end());
+        if (count($sels) < 2) {
+            return $sels;
+        }
+        usort($sels, fn(Sel $a, Sel $b) => $a->start() !== $b->start()
+            ? $a->start() <=> $b->start()
+            : $a->end() <=> $b->end());
         $out = [$sels[0]];
         for ($i = 1; $i < count($sels); $i++) {
             $s = $sels[$i];
@@ -39,10 +68,14 @@ final class Sel
             $touch = $s->start() === $last->end() && ($s->empty() || $last->empty());
             if ($s->start() < $last->end() || $touch || $s->start() === $last->start()) {
                 // Keep the newer's identity and direction.
-                $start = $last->start(); $end = max($last->end(), $s->end());
+                $start = $last->start();
+                $end = max($last->end(), $s->end());
                 $reversed = $last->head < $last->anchor;
                 $id = $last->id;
-                if ($s->id > $id) { $id = $s->id; $reversed = $s->head < $s->anchor; }
+                if ($s->id > $id) {
+                    $id = $s->id;
+                    $reversed = $s->head < $s->anchor;
+                }
                 $out[count($out) - 1] = $reversed ? new Sel($end, $start, -1.0, $id) : new Sel($start, $end, -1.0, $id);
                 continue;
             }
@@ -56,7 +89,9 @@ final class Sel
     {
         $best = 0;
         foreach ($sels as $i => $s) {
-            if ($s->id > $sels[$best]->id) { $best = $i; }
+            if ($s->id > $sels[$best]->id) {
+                $best = $i;
+            }
         }
         return $best;
     }

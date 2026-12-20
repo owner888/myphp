@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Windows;
@@ -8,7 +9,8 @@ use FFI\CData;
 use MyPHP\Native\Build\Png;
 use MyPHP\Native\Zlib;
 use MyPHP\Platform;
-use MyPHP\Platform\{Menu, TrayHandler};
+use MyPHP\Platform\Menu;
+use MyPHP\Platform\TrayHandler;
 use MyPHP\Rectangle;
 
 /**
@@ -43,8 +45,11 @@ final class Tray implements Platform\Tray
     public string $notification = '';
 
     /** $h null: a temporary icon, made only to show a notification, of the app's icon. */
-    public function __construct(private readonly Backend $b, private readonly ?TrayHandler $h, public int $id)
-    {
+    public function __construct(
+        private readonly Backend $b,
+        private readonly ?TrayHandler $h,
+        public int $id,
+    ) {
         $this->dark = $this->dark();
         if ($h === null) {
             $u = Win32::user32();
@@ -73,7 +78,7 @@ final class Tray implements Platform\Tray
     {
         $d = $this->data(0x10); // NIF_INFO
         foreach ([[$d->szInfoTitle, $title, 126], [$d->szInfo, $body, 510]] as [$field, $text, $max]) {
-            $u = (string)iconv('UTF-8', 'UTF-16LE', $text);
+            $u = (string) iconv('UTF-8', 'UTF-16LE', $text);
             FFI::memcpy($field, $u, min($max, strlen($u) & ~1));
         }
         $d->dwInfoFlags = $title === '' && $body === '' ? 0 : 0x4 | ($silent ? 0x10 : 0); // NIIF_USER, NIIF_NOSOUND
@@ -83,13 +88,13 @@ final class Tray implements Platform\Tray
     private static function f(): FFI
     {
         return self::$f ??= FFI::cdef(<<<'C'
-            typedef struct { uint32_t d1; uint16_t d2, d3; uint8_t d4[8]; } GUID;
-            typedef struct { int32_t left, top, right, bottom; } RECT;
-            typedef struct { uint32_t cbSize; void *hWnd; uint32_t uID, uFlags, uCallbackMessage; void *hIcon; uint16_t szTip[128]; uint32_t dwState, dwStateMask; uint16_t szInfo[256]; uint32_t uVersion; uint16_t szInfoTitle[64]; uint32_t dwInfoFlags; GUID guidItem; void *hBalloonIcon; } NOTIFYICONDATAW;
-            typedef struct { uint32_t cbSize; void *hWnd; uint32_t uID; GUID guidItem; } NOTIFYICONIDENTIFIER;
-            int32_t Shell_NotifyIconW(uint32_t message, NOTIFYICONDATAW *data);
-            int32_t Shell_NotifyIconGetRect(const NOTIFYICONIDENTIFIER *id, RECT *r);
-            C, 'shell32.dll');
+        typedef struct { uint32_t d1; uint16_t d2, d3; uint8_t d4[8]; } GUID;
+        typedef struct { int32_t left, top, right, bottom; } RECT;
+        typedef struct { uint32_t cbSize; void *hWnd; uint32_t uID, uFlags, uCallbackMessage; void *hIcon; uint16_t szTip[128]; uint32_t dwState, dwStateMask; uint16_t szInfo[256]; uint32_t uVersion; uint16_t szInfoTitle[64]; uint32_t dwInfoFlags; GUID guidItem; void *hBalloonIcon; } NOTIFYICONDATAW;
+        typedef struct { uint32_t cbSize; void *hWnd; uint32_t uID; GUID guidItem; } NOTIFYICONIDENTIFIER;
+        int32_t Shell_NotifyIconW(uint32_t message, NOTIFYICONDATAW *data);
+        int32_t Shell_NotifyIconGetRect(const NOTIFYICONIDENTIFIER *id, RECT *r);
+        C, 'shell32.dll');
     }
 
     /** The icon's NOTIFYICONDATA, of $flags besides its message, icon and tooltip. */
@@ -108,7 +113,7 @@ final class Tray implements Platform\Tray
         }
         if ($this->tip !== '') {
             $d->uFlags |= self::NIF_TIP | self::NIF_SHOWTIP;
-            $u = (string)iconv('UTF-8', 'UTF-16LE', $this->tip);
+            $u = (string) iconv('UTF-8', 'UTF-16LE', $this->tip);
             FFI::memcpy($d->szTip, $u, min(254, strlen($u) & ~1));
         }
         return $d;
@@ -171,7 +176,9 @@ final class Tray implements Platform\Tray
         if ($icon === null) {
             throw new \RuntimeException('myphp: cannot make the tray\'s icon of the image');
         }
-        if ($this->icon !== null) { Win32::user32()->DestroyIcon($this->icon); }
+        if ($this->icon !== null) {
+            Win32::user32()->DestroyIcon($this->icon);
+        }
         [$this->icon, $this->image, $this->template] = [$icon, $png, $template];
         $this->update();
     }
@@ -184,11 +191,18 @@ final class Tray implements Platform\Tray
         for ($y = 0; $y < $h; $y++) {
             $raw .= "\0";
             for ($x = 0; $x < $w; $x++) {
-                $raw .= "\xff\xff\xff" . chr((int)round($px[($y * $w + $x) * 4 + 3]));
+                $raw .= "\xff\xff\xff" . chr((int) round($px[((($y * $w) + $x) * 4) + 3]));
             }
         }
-        $chunk = fn(string $type, string $data): string => pack('N', strlen($data)) . $type . $data . pack('N', crc32($type . $data));
-        return "\x89PNG\r\n\x1a\n" . $chunk('IHDR', pack('NNCCCCC', $w, $h, 8, 6, 0, 0, 0)) . $chunk('IDAT', Zlib::deflate($raw, 15, 6)) . $chunk('IEND', '');
+        $chunk = fn(string $type, string $data): string => (
+            pack('N', strlen($data)) . $type . $data . pack('N', crc32($type . $data))
+        );
+        return (
+            "\x89PNG\r\n\x1a\n"
+            . $chunk('IHDR', pack('NNCCCCC', $w, $h, 8, 6, 0, 0, 0))
+            . $chunk('IDAT', Zlib::deflate($raw, 15, 6))
+            . $chunk('IEND', '')
+        );
     }
 
     public function setTitle(string $title): void {}
@@ -245,9 +259,14 @@ final class Tray implements Platform\Tray
         $u = Win32::user32();
         $pt = $u->new('POINT');
         [$pt->x, $pt->y] = [$r->left, $r->top];
-        $dx = $u->new('uint32_t'); $dy = $u->new('uint32_t');
-        $dpi = Win32::shcore()->GetDpiForMonitor($u->MonitorFromPoint($pt, 2), 0, FFI::addr($dx), FFI::addr($dy)) === 0 && $dx->cdata > 0 ? $dx->cdata : 96;
-        $pt = fn(int $v): int => intdiv($v * 96 + intdiv($dpi, 2), $dpi);
+        $dx = $u->new('uint32_t');
+        $dy = $u->new('uint32_t');
+        $dpi =
+            Win32::shcore()->GetDpiForMonitor($u->MonitorFromPoint($pt, 2), 0, FFI::addr($dx), FFI::addr($dy)) === 0
+            && $dx->cdata > 0
+                ? $dx->cdata
+                : 96;
+        $pt = fn(int $v): int => intdiv(($v * 96) + intdiv($dpi, 2), $dpi);
         return new Rectangle($pt($r->left), $pt($r->top), $pt($r->right - $r->left), $pt($r->bottom - $r->top));
     }
 
@@ -280,8 +299,8 @@ final class Tray implements Platform\Tray
     /** @internal the notification area's callback message: a left button's release a click, a right one's a right click and the menu */
     public function event(int $event): void
     {
-        if ($event === Win32::WM_USER + 5 || $event === Win32::WM_USER + 4) { // NIN_BALLOONUSERCLICK, NIN_BALLOONTIMEOUT
-            $this->b->notificationEnded($this, $event === Win32::WM_USER + 5);
+        if ($event === (Win32::WM_USER + 5) || $event === (Win32::WM_USER + 4)) { // NIN_BALLOONUSERCLICK, NIN_BALLOONTIMEOUT
+            $this->b->notificationEnded($this, $event === (Win32::WM_USER + 5));
         } elseif ($this->h === null) {
             return; // a temporary icon answers its balloon only
         } elseif ($event === Win32::WM_LBUTTONUP) {

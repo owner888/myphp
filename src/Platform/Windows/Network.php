@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Windows;
@@ -24,16 +25,19 @@ final class Network implements Platform\Network
     private bool $watching = false;
     private ?NetworkStatus $last = null;
 
-    public function __construct(private readonly Backend $b, private readonly AppHandler $h) {}
+    public function __construct(
+        private readonly Backend $b,
+        private readonly AppHandler $h,
+    ) {}
 
     private static function f(): ?FFI
     {
         if (self::$has === null) {
             try {
                 self::$f = FFI::cdef(<<<'C'
-                    typedef struct { int32_t Level, Cost; uint8_t ApproachingLimit, OverLimit, Roaming; } NL_NETWORK_CONNECTIVITY_HINT;
-                    uint32_t GetNetworkConnectivityHint(NL_NETWORK_CONNECTIVITY_HINT *hint);
-                    C, 'iphlpapi.dll');
+                typedef struct { int32_t Level, Cost; uint8_t ApproachingLimit, OverLimit, Roaming; } NL_NETWORK_CONNECTIVITY_HINT;
+                uint32_t GetNetworkConnectivityHint(NL_NETWORK_CONNECTIVITY_HINT *hint);
+                C, 'iphlpapi.dll');
                 self::$has = true;
             } catch (\FFI\Exception) {
                 self::$has = false; // before Windows 10 2004
@@ -64,7 +68,11 @@ final class Network implements Platform\Network
         return new NetworkStatus(
             online: $online,
             type: $online ? 'other' : 'none', // the hint does not tell the interface
-            metered: $h->Cost === 2 || $h->Cost === 3 || $h->Roaming !== 0 || $h->OverLimit !== 0 || $h->ApproachingLimit !== 0, // Fixed, Variable
+            metered: $h->Cost === 2
+            || $h->Cost === 3
+            || $h->Roaming !== 0
+            || $h->OverLimit !== 0
+            || $h->ApproachingLimit !== 0, // Fixed, Variable
         );
     }
 

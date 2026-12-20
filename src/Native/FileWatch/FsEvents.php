@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native\FileWatch;
@@ -30,8 +31,21 @@ final class FsEvents implements Backend
     /** FSEventStreamCreateFlags: NoDefer, WatchRoot, FileEvents. */
     private const CREATE_NO_DEFER = 0x2, CREATE_WATCH_ROOT = 0x4, CREATE_FILE_EVENTS = 0x10;
     /** FSEventStreamEventFlags. */
-    public const MUST_SCAN_SUB_DIRS = 0x1, USER_DROPPED = 0x2, KERNEL_DROPPED = 0x4, EVENT_IDS_WRAPPED = 0x8, HISTORY_DONE = 0x10, ROOT_CHANGED = 0x20,
-        MOUNT = 0x40, UNMOUNT = 0x80, ITEM_CREATED = 0x100, ITEM_REMOVED = 0x200, ITEM_RENAMED = 0x800, ITEM_MODIFIED = 0x1000, ITEM_IS_FILE = 0x10000;
+    public const
+        MUST_SCAN_SUB_DIRS = 0x1,
+        USER_DROPPED = 0x2,
+        KERNEL_DROPPED = 0x4,
+        EVENT_IDS_WRAPPED = 0x8,
+        HISTORY_DONE = 0x10,
+        ROOT_CHANGED = 0x20,
+        MOUNT = 0x40,
+        UNMOUNT = 0x80,
+        ITEM_CREATED = 0x100,
+        ITEM_REMOVED = 0x200,
+        ITEM_RENAMED = 0x800,
+        ITEM_MODIFIED = 0x1000,
+        ITEM_IS_FILE = 0x10000
+    ;
     /** How long FSEvents may gather events, in seconds: well under the debounce, which does the coalescing an app sees. */
     private const LATENCY = 0.01;
     /** How many notices a watch holds before it has the scan look at everything again. */
@@ -61,10 +75,18 @@ final class FsEvents implements Backend
             }
             $p = $c->cast('char**', $paths);
             for ($i = 0; $i < $n; $i++) {
-                if ($p[$i] === null) { continue; }
+                if ($p[$i] === null) {
+                    continue;
+                }
                 $notice = self::notice($id, $s['path'], $s['subtree'], FFI::string($p[$i]), $flags[$i]);
-                if ($notice === null) { continue; }
-                if (count($this->queue) < self::QUEUE) { $this->queue[] = $notice; } else { $this->overflow = true; }
+                if ($notice === null) {
+                    continue;
+                }
+                if (count($this->queue) < self::QUEUE) {
+                    $this->queue[] = $notice;
+                } else {
+                    $this->overflow = true;
+                }
             }
         };
     }
@@ -85,7 +107,7 @@ final class FsEvents implements Backend
             return null;
         }
         if ($flags & (self::MUST_SCAN_SUB_DIRS | self::USER_DROPPED | self::KERNEL_DROPPED | self::EVENT_IDS_WRAPPED)) {
-            return new Notice($id, err: new Overflow); // changes dropped: the scan lists everything again
+            return new Notice($id, err: new Overflow()); // changes dropped: the scan lists everything again
         }
         if (!$subtree && str_contains($rel, '/')) {
             return null; // FSEvents is recursive, but a target without a subtree is about its directory and the entries in it, which a change deeper down doesn't change
@@ -100,7 +122,11 @@ final class FsEvents implements Backend
             return new Notice($id, Notice::LOST, $rel);
         }
         // Created, removed and renamed are dirty, the scan looking: a write on APFS sets ItemCreated too, a metadata change can carry ItemModified, so the structural flags win, and only a plain content write is a write.
-        if (($flags & (self::ITEM_REMOVED | self::ITEM_RENAMED | self::ITEM_CREATED)) === 0 && ($flags & self::ITEM_MODIFIED) && ($flags & self::ITEM_IS_FILE)) {
+        if (
+            ($flags & (self::ITEM_REMOVED | self::ITEM_RENAMED | self::ITEM_CREATED)) === 0
+            && $flags & self::ITEM_MODIFIED
+            && $flags & self::ITEM_IS_FILE
+        ) {
             return new Notice($id, Notice::WRITE, $rel);
         }
         return new Notice($id, name: $rel);
@@ -109,7 +135,7 @@ final class FsEvents implements Backend
     public function add(Target $t): void
     {
         if (!$t->directory) {
-            throw new Unsupported; // covered by the stream of the directory holding it, enrolled before it was listed; FSEvents watches trees, not files
+            throw new Unsupported(); // covered by the stream of the directory holding it, enrolled before it was listed; FSEvents watches trees, not files
         }
         $path = self::canonical($t->path); // FSEvents reports paths as they are on disk, which a path on a case-insensitive volume may not be
         foreach ($this->streams as $s) {
@@ -121,7 +147,9 @@ final class FsEvents implements Backend
             throw new RuntimeException('watch target identity changed');
         }
         $c = self::c();
-        $cfPath = $c->CFStringCreateWithCString(null, $path, self::UTF8) ?? throw new RuntimeException('cannot make the watch path a CFString');
+        $cfPath = $c->CFStringCreateWithCString(null, $path, self::UTF8) ?? throw new RuntimeException(
+            'cannot make the watch path a CFString',
+        );
         $values = $c->new('void*[1]');
         $values[0] = $cfPath;
         $cfPaths = $c->CFArrayCreate(null, $values, 1, null); // FSEvents copies what it needs of it
@@ -129,8 +157,15 @@ final class FsEvents implements Backend
         $key = $c->new('intptr_t', false); // freed once the stream is released
         $key->cdata = $t->id;
         $ctx->info = FFI::addr($key); // handed back to the callback, which finds the stream by the id it points to
-        $stream = $c->FSEventStreamCreate(null, $this->callback, FFI::addr($ctx), $cfPaths, self::SINCE_NOW, self::LATENCY,
-            self::CREATE_FILE_EVENTS | self::CREATE_WATCH_ROOT | self::CREATE_NO_DEFER); // since now: the scan's snapshot is taken already
+        $stream = $c->FSEventStreamCreate(
+            null,
+            $this->callback,
+            FFI::addr($ctx),
+            $cfPaths,
+            self::SINCE_NOW,
+            self::LATENCY,
+            self::CREATE_FILE_EVENTS | self::CREATE_WATCH_ROOT | self::CREATE_NO_DEFER,
+        ); // since now: the scan's snapshot is taken already
         $c->CFRelease($cfPaths);
         $c->CFRelease($cfPath);
         if ($stream === null) {
@@ -158,7 +193,9 @@ final class FsEvents implements Backend
     {
         $c = self::c();
         if ($this->streams === []) {
-            if ($timeout > 0) { usleep((int)(min($timeout, 0.05) * 1e6)); } // nothing to wait on, as the run loop would return at once
+            if ($timeout > 0) {
+                usleep((int) (min($timeout, 0.05) * 1e6));
+            } // nothing to wait on, as the run loop would return at once
         } else {
             $c->CFRunLoopRunInMode($this->mode, 0.0, 0); // the events that came
             if ($this->queue === [] && !$this->overflow && $timeout > 0) {
@@ -167,7 +204,7 @@ final class FsEvents implements Backend
         }
         if ($this->overflow) { // what was held is covered by the scan looking at everything
             [$this->overflow, $this->queue] = [false, []];
-            return [new Notice(err: new Overflow)];
+            return [new Notice(err: new Overflow())];
         }
         [$q, $this->queue] = [$this->queue, []];
         return $q;

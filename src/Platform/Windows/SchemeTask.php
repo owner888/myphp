@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Windows;
@@ -21,7 +22,9 @@ final class SchemeTask implements \MyPHP\Native\SchemeTask
     private bool $responded = false, $done = false;
 
     /** @param Closure(int, array<string, string>, string): void $send makes the response */
-    public function __construct(private readonly Closure $send) {}
+    public function __construct(
+        private readonly Closure $send,
+    ) {}
 
     public function respond(int $status, array $headers): void
     {

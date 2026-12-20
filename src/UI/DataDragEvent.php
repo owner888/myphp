@@ -1,9 +1,12 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
 
-use MyPHP\Transfer\{Data, Offer, Operation};
+use MyPHP\Transfer\Data;
+use MyPHP\Transfer\Offer;
+use MyPHP\Transfer\Operation;
 
 /**
  * A native drag over a window, or dropped on it (the reference implementation's platform

@@ -1,14 +1,19 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Android;
 
 use Closure;
+use MyPHP\MessageOptions;
+use MyPHP\MessageResult;
 use MyPHP\Native\Android;
+use MyPHP\OpenDialogOptions;
 use MyPHP\Platform;
 use MyPHP\Platform\FileTypes;
 use MyPHP\Platform\Unsupported;
-use MyPHP\{MessageOptions, MessageResult, OpenDialogOptions, SaveDialogOptions, Window};
+use MyPHP\SaveDialogOptions;
+use MyPHP\Window;
 
 /**
  * Android's dialogs over JNI: AlertDialog; for files the Storage Access Framework's document
@@ -25,7 +30,9 @@ final class Dialogs implements Platform\Dialogs
     /** @var array<int, string> the picker's answer by callback id: paths one per line, "" cancelled, "!message" failed */
     private static array $filesResults = [];
 
-    public function __construct(private readonly Backend $b) {}
+    public function __construct(
+        private readonly Backend $b,
+    ) {}
 
     public static function onDialogResult(int $callbackId, int $buttonIndex): void
     {
@@ -65,7 +72,13 @@ final class Dialogs implements Platform\Dialogs
             }
         }
 
-        $f->myphp_show_alert_dialog($title, $detail, $btnArray !== null ? \FFI::addr($btnArray[0]) : null, $btnCount, $id);
+        $f->myphp_show_alert_dialog(
+            $title,
+            $detail,
+            $btnArray !== null ? \FFI::addr($btnArray[0]) : null,
+            $btnCount,
+            $id,
+        );
 
         // Spin run loop until user taps a button
         while (!isset(self::$dialogResults[$id])) {
@@ -77,12 +90,17 @@ final class Dialogs implements Platform\Dialogs
 
         return new MessageResult(
             response: max(0, $result),
-            checkbox: false
+            checkbox: false,
         );
     }
 
-    public function prompt(?Window $window, string $prompt, string $default, string $detail = '', ?Closure $check = null): ?string
-    {
+    public function prompt(
+        ?Window $window,
+        string $prompt,
+        string $default,
+        string $detail = '',
+        ?Closure $check = null,
+    ): ?string {
         throw new Unsupported('Dialog::prompt is not supported on Android: ask in the window, with an input');
     }
 
@@ -94,7 +112,9 @@ final class Dialogs implements Platform\Dialogs
     public function open(OpenDialogOptions $o): array
     {
         if ($o->directory) {
-            throw new Unsupported('Dialog::open of a directory is not supported on Android: files are chosen one by one');
+            throw new Unsupported(
+                'Dialog::open of a directory is not supported on Android: files are chosen one by one',
+            );
         }
         $ext = FileTypes::extensions($o->filters);
         $photos = FileTypes::mediaOnly($ext);
@@ -102,7 +122,7 @@ final class Dialogs implements Platform\Dialogs
         $id = self::$nextCallbackId++;
         $f = Android::ffi();
         $n = count($types);
-        $arr = $f->new("char*[" . max(1, $n) . "]");
+        $arr = $f->new('char*[' . max(1, $n) . ']');
         $keep = [];
         foreach ($types as $i => $t) {
             $keep[] = $buf = $f->new('char[' . (strlen($t) + 1) . ']');

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native\Build;
@@ -22,7 +23,9 @@ final class Deb
     private array $dirs = [];
     private string $tar = '';
 
-    private function __construct(private readonly int $mtime) {}
+    private function __construct(
+        private readonly int $mtime,
+    ) {}
 
     /**
      * Writes the package of the app $app (the entries of $stage: the
@@ -35,8 +38,16 @@ final class Deb
      * @param array<int, string> $icons
      * @param list<array{0: string, 1: string, 2: string}> $langs
      */
-    public static function write(array $c, string $stage, string $name, string $goarch, array $app, array $depends, array $icons, array $langs): string
-    {
+    public static function write(
+        array $c,
+        string $stage,
+        string $name,
+        string $goarch,
+        array $app,
+        array $depends,
+        array $icons,
+        array $langs,
+    ): string {
         $arch = Linux::DEB_ARCH[$goarch] ?? throw new RuntimeException("no Debian architecture for $goarch");
         $data = new self(time());
         $opt = "opt/$name";
@@ -78,8 +89,15 @@ final class Deb
         $ctl->file('control', self::control($c, $name, $arch, $size, $depends), 0o644);
         $ctl->file('md5sums', $md5sums, 0o644);
         $deb = "!<arch>\n";
-        foreach (['debian-binary' => "2.0\n", 'control.tar.gz' => $ctl->gzip(), 'data.tar.gz' => $data->gzip()] as $member => $bytes) {
-            $deb .= sprintf('%-16s%-12d%-6d%-6d%-8s%-10d`' . "\n", $member, $data->mtime, 0, 0, '100644', strlen($bytes)) . $bytes . (strlen($bytes) % 2 === 1 ? "\n" : '');
+        foreach ([
+            'debian-binary' => "2.0\n",
+            'control.tar.gz' => $ctl->gzip(),
+            'data.tar.gz' => $data->gzip(),
+        ] as $member => $bytes) {
+            $deb .=
+                sprintf('%-16s%-12d%-6d%-6d%-8s%-10d`' . "\n", $member, $data->mtime, 0, 0, '100644', strlen($bytes))
+                . $bytes
+                . ((strlen($bytes) % 2) === 1 ? "\n" : '');
         }
         $out = "$stage/{$name}_" . Linux::debVersion($c['version']) . "_$arch.deb";
         file_put_contents($out, $deb) !== false || throw new RuntimeException("cannot write $out");
@@ -89,12 +107,19 @@ final class Deb
     /** The control file of the package, $size the bytes of the app installed. @param list<string> $depends */
     public static function control(array $c, string $name, string $arch, int $size, array $depends): string
     {
-        $description = (string)($c['linux']['comment'] ?? '');
+        $description = (string) ($c['linux']['comment'] ?? '');
         if ($description === '') {
             $description = $c['name'];
         }
-        return "Package: $name\nVersion: " . Linux::debVersion($c['version']) . "\nArchitecture: $arch\nMaintainer: {$c['linux']['maintainer']}\nInstalled-Size: " . intdiv($size + 1023, 1024)
-            . "\nDepends: " . implode(', ', $depends) . "\nSection: utils\nPriority: optional\nDescription: $description\n {$c['name']} is a desktop application.\n";
+        return (
+            "Package: $name\nVersion: "
+            . Linux::debVersion($c['version'])
+            . "\nArchitecture: $arch\nMaintainer: {$c['linux']['maintainer']}\nInstalled-Size: "
+            . intdiv($size + 1023, 1024)
+            . "\nDepends: "
+            . implode(', ', $depends)
+            . "\nSection: utils\nPriority: optional\nDescription: $description\n {$c['name']} is a desktop application.\n"
+        );
     }
 
     /** Adds $rel of $stage, and what is in it, under $prefix: files 755 when executable, else 644; links as links. */
@@ -131,7 +156,10 @@ final class Deb
 
     private function file(string $name, string $data, int $mode): void
     {
-        $this->tar .= Archive::header("./$name", '0', $mode, strlen($data), $this->mtime, '') . $data . str_repeat("\0", (512 - strlen($data) % 512) % 512);
+        $this->tar .=
+            Archive::header("./$name", '0', $mode, strlen($data), $this->mtime, '')
+            . $data
+            . str_repeat("\0", (512 - (strlen($data) % 512)) % 512);
     }
 
     private function link(string $name, string $target): void

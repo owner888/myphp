@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native\Build;
@@ -14,7 +15,11 @@ final class Bundle
     /** $kv as an XML property list. @param array<string, mixed> $kv */
     public static function xml(array $kv): string
     {
-        return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n" . self::value($kv, '') . "</plist>\n";
+        return (
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n"
+            . self::value($kv, '')
+            . "</plist>\n"
+        );
     }
 
     /** A value as XML property list, indented by $indent: lists are arrays, other arrays dicts, their keys sorted. */
@@ -22,23 +27,30 @@ final class Bundle
     {
         $esc = fn(string $s): string => htmlspecialchars($s, ENT_XML1);
         if (is_array($v) && array_is_list($v) && $v !== []) {
-            return "$indent<array>\n" . implode('', array_map(fn($e) => self::value($e, "$indent\t"), $v)) . "$indent</array>\n";
+            return (
+                "$indent<array>\n"
+                . implode('', array_map(fn($e) => self::value($e, "$indent\t"), $v))
+                . "$indent</array>\n"
+            );
         }
         if (is_array($v)) {
             ksort($v, SORT_STRING);
             $x = "$indent<dict>\n";
             foreach ($v as $k => $e) {
-                $x .= "$indent\t<key>" . $esc((string)$k) . "</key>\n" . self::value($e, "$indent\t");
+                $x .= "$indent\t<key>" . $esc((string) $k) . "</key>\n" . self::value($e, "$indent\t");
             }
             return "$x$indent</dict>\n";
         }
-        return $indent . match (true) {
-            is_bool($v) => $v ? '<true/>' : '<false/>',
-            is_int($v) => "<integer>$v</integer>",
-            is_float($v) => "<real>$v</real>",
-            $v === null => '<string></string>',
-            default => '<string>' . $esc((string)$v) . '</string>',
-        } . "\n";
+        return (
+            $indent . match (true) {
+                is_bool($v) => $v ? '<true/>' : '<false/>',
+                is_int($v) => "<integer>$v</integer>",
+                is_float($v) => "<real>$v</real>",
+                $v === null => '<string></string>',
+                default => '<string>' . $esc((string) $v) . '</string>',
+            }
+            . "\n"
+        );
     }
 
     /**
@@ -52,25 +64,33 @@ final class Bundle
      * @param array<string, string> $updates
      * @return array<string, mixed>
      */
-    public static function infoPlist(array $c, string $executable, bool $icon, bool $catalog, array $localizations, array $updates, bool $production): array
-    {
-        $rawVer = (string)$c['version'];
+    public static function infoPlist(
+        array $c,
+        string $executable,
+        bool $icon,
+        bool $catalog,
+        array $localizations,
+        array $updates,
+        bool $production,
+    ): array {
+        $rawVer = (string) $c['version'];
         [$shortVer, $plusBuild] = array_pad(explode('+', $rawVer, 2), 2, '');
-        $buildVer = (string)($c['buildNumber'] ?? ($plusBuild !== '' ? $plusBuild : $shortVer));
-        $d = [
-            'CFBundleName' => $c['name'],
-            'CFBundleDisplayName' => $c['name'],
-            'CFBundleIdentifier' => $c['identifier'],
-            'CFBundleVersion' => $buildVer,
-            'CFBundleShortVersionString' => $shortVer,
-            'CFBundleExecutable' => $executable,
-            'CFBundlePackageType' => 'APPL',
-            'CFBundleInfoDictionaryVersion' => '6.0',
-            'LSMinimumSystemVersion' => $c['macos']['minimumSystemVersion'],
-            'NSPrincipalClass' => 'NSApplication',
-            'NSHighResolutionCapable' => true,
-            'NSSupportsAutomaticGraphicsSwitching' => true,
-        ] + $localizations;
+        $buildVer = (string) ($c['buildNumber'] ?? ($plusBuild !== '' ? $plusBuild : $shortVer));
+        $d =
+            [
+                'CFBundleName' => $c['name'],
+                'CFBundleDisplayName' => $c['name'],
+                'CFBundleIdentifier' => $c['identifier'],
+                'CFBundleVersion' => $buildVer,
+                'CFBundleShortVersionString' => $shortVer,
+                'CFBundleExecutable' => $executable,
+                'CFBundlePackageType' => 'APPL',
+                'CFBundleInfoDictionaryVersion' => '6.0',
+                'LSMinimumSystemVersion' => $c['macos']['minimumSystemVersion'],
+                'NSPrincipalClass' => 'NSApplication',
+                'NSHighResolutionCapable' => true,
+                'NSSupportsAutomaticGraphicsSwitching' => true,
+            ] + $localizations;
         if ($icon) {
             $d['CFBundleIconFile'] = Resources::ICON;
         }
@@ -82,7 +102,12 @@ final class Bundle
         }
         $docs = [];
         foreach ($c['fileAssociations'] ?? [] as $fa) {
-            $doc = ['CFBundleTypeName' => ($fa['name'] ?? '') !== '' ? $fa['name'] : strtoupper($fa['ext'][0]) . ' file', 'CFBundleTypeRole' => ($fa['role'] ?? '') !== '' ? $fa['role'] : 'Editor', 'LSHandlerRank' => 'Default', 'CFBundleTypeExtensions' => array_values($fa['ext'])];
+            $doc = [
+                'CFBundleTypeName' => ($fa['name'] ?? '') !== '' ? $fa['name'] : strtoupper($fa['ext'][0]) . ' file',
+                'CFBundleTypeRole' => ($fa['role'] ?? '') !== '' ? $fa['role'] : 'Editor',
+                'LSHandlerRank' => 'Default',
+                'CFBundleTypeExtensions' => array_values($fa['ext']),
+            ];
             if (($fa['mimeType'] ?? '') !== '') {
                 $doc['CFBundleTypeMIMETypes'] = [$fa['mimeType']];
             }
@@ -92,7 +117,10 @@ final class Bundle
             $d['CFBundleDocumentTypes'] = $docs;
         }
         if (($c['urlSchemes'] ?? []) !== []) {
-            $d['CFBundleURLTypes'] = [['CFBundleURLName' => $c['identifier'], 'CFBundleURLSchemes' => array_values($c['urlSchemes'])]];
+            $d['CFBundleURLTypes'] = [[
+                'CFBundleURLName' => $c['identifier'],
+                'CFBundleURLSchemes' => array_values($c['urlSchemes']),
+            ]];
         }
         if ($production) {
             $d['MyPHPProduction'] = true;

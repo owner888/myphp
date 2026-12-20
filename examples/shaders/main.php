@@ -1,4 +1,5 @@
 <?php
+
 // Shaders written in PHP (UI\Shader, compiled in PHP as the reference implementation's ui/shader
 // compiles them), on the GPU: waves a uniform moves, text and a path
 // filled with a shader, an element drawn through an effect, and a frosted
@@ -6,12 +7,15 @@
 // Run: myphp run -d macos examples/shaders
 declare(strict_types=1);
 
-use MyPHP\{App, Window, WindowOptions};
-use MyPHP\UI\{Content, Path};
+use MyPHP\App;
+use MyPHP\UI\Content;
+use MyPHP\UI\Path;
 use MyPHP\UI\Shader\Shader;
+use MyPHP\Window;
+use MyPHP\WindowOptions;
 
 // MyPHP, and its declarative views (VStack, Text…): loaded already in a phone's app, whose launcher loads them
-class_exists(\MyPHP\App::class) || require __DIR__ . '/../../src/autoload.php';
+class_exists(\MyPHP\App::class) || (require __DIR__ . '/../../src/autoload.php');
 
 const WAVES = <<<'KAGE'
 package main
@@ -77,14 +81,19 @@ final class Shaders
         $this->frost = Shader::compile(FROST);
         $this->values = $this->waves->newValues();
         [$this->time, $this->tint] = [$this->waves->uniform('Time'), $this->waves->uniform('Tint')];
-        $this->ring = (new Path)->circle(60, 60, 44);
+        $this->ring = new Path()->circle(60, 60, 44);
         $this->start = hrtime(true);
     }
 }
 
-$s = new Shaders;
+$s = new Shaders();
 App::setName('Shaders');
 App::whenReady(function () use ($s): void {
-    new Window(new WindowOptions(title: 'Shaders', width: 720, height: 520, content: Content::file(__DIR__ . '/view.php', $s)));
+    new Window(new WindowOptions(
+        title: 'Shaders',
+        width: 720,
+        height: 520,
+        content: Content::file(__DIR__ . '/view.php', $s),
+    ));
 });
 App::run();

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\RichText;
@@ -26,13 +27,18 @@ final class RichPara
         public array $runs,
     ) {}
 
-    public static function nextID(): int { return ++self::$ids; }
+    public static function nextID(): int
+    {
+        return ++self::$ids;
+    }
 
     /** A paragraph of a new identity, of $runs. @param list<array{0: int, 1: Attributes}> $runs */
     public static function new(ParagraphStyle $style, array $runs): RichPara
     {
         $n = -1;
-        foreach ($runs as $r) { $n += $r[0]; }
+        foreach ($runs as $r) {
+            $n += $r[0];
+        }
         return new RichPara(self::nextID(), $style->normalized(), $n, $runs);
     }
 
@@ -42,13 +48,18 @@ final class RichPara
         $at = 0;
         foreach ($this->runs as $r) {
             $at += $r[0];
-            if ($i < $at) { return $r[1]; }
+            if ($i < $at) {
+                return $r[1];
+            }
         }
         return $this->runs[count($this->runs) - 1][1];
     }
 
     /** The attributes of the end: the newline, or the end of the text. */
-    public function end(): Attributes { return $this->runs[count($this->runs) - 1][1]; }
+    public function end(): Attributes
+    {
+        return $this->runs[count($this->runs) - 1][1];
+    }
 
     /**
      * Appends run $r to $runs, joining it to the last run when they have the
@@ -59,7 +70,9 @@ final class RichPara
      */
     public static function appendRun(array $runs, int $n, Attributes $a): array
     {
-        if ($n <= 0) { return $runs; }
+        if ($n <= 0) {
+            return $runs;
+        }
         $k = count($runs) - 1;
         if ($k >= 0 && $a->attachment === null && $runs[$k][1]->equals($a)) {
             $runs[$k][0] += $n;
@@ -79,8 +92,12 @@ final class RichPara
      */
     public static function appendRuns(array $runs, string $s, Attributes $a): array
     {
-        if ($s === '') { return $runs; }
-        if ($a->attachment === null) { return self::appendRun($runs, mb_strlen($s, 'UTF-8'), $a); }
+        if ($s === '') {
+            return $runs;
+        }
+        if ($a->attachment === null) {
+            return self::appendRun($runs, mb_strlen($s, 'UTF-8'), $a);
+        }
         $plain = $a->plain();
         foreach (mb_str_split($s, 1, 'UTF-8') as $r) {
             $runs = self::appendRun($runs, 1, $r === Text::OBJECT_REPLACEMENT ? $a : $plain);
@@ -99,10 +116,15 @@ final class RichPara
     {
         $at = 0;
         foreach ($runs as $r) {
-            $a = max($at, $from); $z = min($at + $r[0], $to);
-            if ($a < $z) { $dst = self::appendRun($dst, $z - $a, $r[1]); }
+            $a = max($at, $from);
+            $z = min($at + $r[0], $to);
+            if ($a < $z) {
+                $dst = self::appendRun($dst, $z - $a, $r[1]);
+            }
             $at += $r[0];
-            if ($at >= $to) { break; }
+            if ($at >= $to) {
+                break;
+            }
         }
         return $dst;
     }
@@ -110,9 +132,13 @@ final class RichPara
     /** Whether two lists of runs are equal. @param list<array{0: int, 1: Attributes}> $a @param list<array{0: int, 1: Attributes}> $b */
     public static function runsEqual(array $a, array $b): bool
     {
-        if (count($a) !== count($b)) { return false; }
+        if (count($a) !== count($b)) {
+            return false;
+        }
         foreach ($a as $k => $r) {
-            if ($r[0] !== $b[$k][0] || !$r[1]->equals($b[$k][1])) { return false; }
+            if ($r[0] !== $b[$k][0] || !$r[1]->equals($b[$k][1])) {
+                return false;
+            }
         }
         return true;
     }

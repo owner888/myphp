@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -30,7 +31,9 @@ final class DeepLink
     {
         $k = self::$next++;
         $list[$k] = $fn;
-        return function () use (&$list, $k): void { unset($list[$k]); };
+        return function () use (&$list, $k): void {
+            unset($list[$k]);
+        };
     }
 
     /** Whether $s is a URL scheme: a letter, then letters, digits, "+", "-" and ".". */
@@ -45,7 +48,7 @@ final class DeepLink
         $out = [];
         foreach (Bundle::plist()['CFBundleURLTypes'] ?? [] as $t) {
             foreach ($t['CFBundleURLSchemes'] ?? [] as $s) {
-                $out[] = strtolower((string)$s);
+                $out[] = strtolower((string) $s);
             }
         }
         return $out;
@@ -57,7 +60,7 @@ final class DeepLink
         $out = [];
         foreach (Bundle::plist()['CFBundleDocumentTypes'] ?? [] as $t) {
             foreach ($t['CFBundleTypeExtensions'] ?? [] as $e) {
-                $out[] = strtolower((string)$e);
+                $out[] = strtolower((string) $e);
             }
         }
         return $out;
@@ -77,7 +80,12 @@ final class DeepLink
         foreach ($args as $a) {
             $scheme = explode(':', $a, 2);
             // A single letter is a drive, as in C:\.
-            if (count($scheme) === 2 && strlen($scheme[0]) > 1 && self::isScheme($scheme[0]) && self::handles($scheme[0])) {
+            if (
+                count($scheme) === 2
+                && strlen($scheme[0]) > 1
+                && self::isScheme($scheme[0])
+                && self::handles($scheme[0])
+            ) {
                 $urls[] = $a;
             }
         }
@@ -93,7 +101,7 @@ final class DeepLink
         }
         $files = [];
         foreach ($args as $a) {
-            $p = str_starts_with($a, 'file://') ? (\MyPHP\Transfer\Data::url($a)->paths()[0] ?? '') : $a; // a local file's URL, as a transfer reads it (a drive's on Windows)
+            $p = str_starts_with($a, 'file://') ? \MyPHP\Transfer\Data::url($a)->paths()[0] ?? '' : $a; // a local file's URL, as a transfer reads it (a drive's on Windows)
             if (!in_array(strtolower(pathinfo($p, PATHINFO_EXTENSION)), $exts, true)) {
                 continue;
             }
@@ -138,11 +146,15 @@ final class DeepLink
         $scheme = strtolower($scheme);
         self::$registered[$scheme] = true;
         if (!in_array($scheme, self::declared(), true)) {
-            throw new RuntimeException("myphp: the app does not declare the URL scheme \"$scheme\": list it in urlSchemes in myphp.json");
+            throw new RuntimeException(
+                "myphp: the app does not declare the URL scheme \"$scheme\": list it in urlSchemes in myphp.json",
+            );
         }
         $status = LaunchServices::setDefaultHandler($scheme, Bundle::info('CFBundleIdentifier') ?? '');
         if ($status !== 0) {
-            throw new RuntimeException("myphp: cannot handle the URL scheme \"$scheme\" (Launch Services error $status)");
+            throw new RuntimeException(
+                "myphp: cannot handle the URL scheme \"$scheme\" (Launch Services error $status)",
+            );
         }
     }
 

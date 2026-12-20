@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Media;
@@ -26,8 +27,10 @@ final class Merged implements Source, Cache
     private array $own = [];
 
     /** @param list<Source> $sources @param list<Cache> $caches what reads them over the network */
-    public function __construct(private array $sources, private array $caches = [])
-    {
+    public function __construct(
+        private array $sources,
+        private array $caches = [],
+    ) {
         $this->share(new CacheBudget()); // one cache of the film, IINA's 150 MiB, not one each
         foreach ($sources as $k => $s) {
             $this->list($k, $s->tracks(), '');
@@ -50,7 +53,11 @@ final class Merged implements Source, Cache
             $this->caches[] = $cache;
             $this->share(new CacheBudget());
         }
-        return $this->list($k, array_values(array_filter($s->tracks(), fn(Track $t) => $t->type === Track::AUDIO)), $name);
+        return $this->list(
+            $k,
+            array_values(array_filter($s->tracks(), fn(Track $t) => $t->type === Track::AUDIO)),
+            $name,
+        );
     }
 
     /** Lists $tracks of source $k: the first's as they are (the tracks the player chose stay its), the others' renumbered k thousand on. @param list<Track> $tracks @return list<Track> */
@@ -58,8 +65,24 @@ final class Merged implements Source, Cache
     {
         $out = [];
         foreach ($tracks as $t) {
-            $mine = $k === 0 ? $t : new Track($k * 1000 + $t->number, $t->type, $t->codec, $t->private, $t->language, $t->name !== '' ? $t->name : $name, $t->isDefault,
-                $t->frameDuration, $t->width, $t->height, $t->sampleRate, $t->channels, $t->strip, $t->colors);
+            $mine = $k === 0
+                ? $t
+                : new Track(
+                    ($k * 1000) + $t->number,
+                    $t->type,
+                    $t->codec,
+                    $t->private,
+                    $t->language,
+                    $t->name !== '' ? $t->name : $name,
+                    $t->isDefault,
+                    $t->frameDuration,
+                    $t->width,
+                    $t->height,
+                    $t->sampleRate,
+                    $t->channels,
+                    $t->strip,
+                    $t->colors,
+                );
             $this->tracks[] = $out[] = $mine;
             $this->of[spl_object_id($mine)] = [$k, $t];
             $this->own[$k][spl_object_id($t)] = $mine;
@@ -86,7 +109,9 @@ final class Merged implements Source, Cache
     public function choose(?Track $video, ?Track $audio): void
     {
         foreach ($this->sources as $k => $s) {
-            $mine = fn(?Track $t) => $t !== null && ($this->of[spl_object_id($t)][0] ?? null) === $k ? $this->of[spl_object_id($t)][1] : null;
+            $mine = fn(?Track $t) => $t !== null && ($this->of[spl_object_id($t)][0] ?? null) === $k
+                ? $this->of[spl_object_id($t)][1]
+                : null;
             $s->choose($mine($video), $mine($audio));
         }
     }
@@ -95,15 +120,23 @@ final class Merged implements Source, Cache
     private function head(int $k): ?Packet
     {
         if (!array_key_exists($k, $this->heads) || $this->heads[$k] === null) {
-            if (isset($this->done[$k])) { return null; }
+            if (isset($this->done[$k])) {
+                return null;
+            }
             $p = $this->sources[$k]->next();
             if ($p === null) {
-                if ($this->sources[$k]->ready()) { $this->done[$k] = true; }
+                if ($this->sources[$k]->ready()) {
+                    $this->done[$k] = true;
+                }
                 return null;
             }
             $t = $this->own[$k][spl_object_id($p->track)] ?? null;
-            $this->heads[$k] = $t === null ? null : new Packet($t, $p->time, $p->duration, $p->keyframe, $p->data, $p->sample);
-            if ($t === null) { return $this->head($k); } // a track it did not list
+            $this->heads[$k] = $t === null
+                ? null
+                : new Packet($t, $p->time, $p->duration, $p->keyframe, $p->data, $p->sample);
+            if ($t === null) {
+                return $this->head($k);
+            } // a track it did not list
         }
         return $this->heads[$k];
     }
@@ -111,7 +144,9 @@ final class Merged implements Source, Cache
     public function ready(): bool
     {
         foreach (array_keys($this->sources) as $k) {
-            if ($this->head($k) === null && !isset($this->done[$k])) { return false; }
+            if ($this->head($k) === null && !isset($this->done[$k])) {
+                return false;
+            }
         }
         return true;
     }
@@ -122,10 +157,14 @@ final class Merged implements Source, Cache
         foreach (array_keys($this->sources) as $k) {
             $p = $this->head($k);
             if ($p === null) {
-                if (!isset($this->done[$k])) { return null; } // not here yet: the other waits for it, in the order of the times
+                if (!isset($this->done[$k])) {
+                    return null;
+                } // not here yet: the other waits for it, in the order of the times
                 continue;
             }
-            if ($best === null || $p->time < $this->heads[$best]->time) { $best = $k; }
+            if ($best === null || $p->time < $this->heads[$best]->time) {
+                $best = $k;
+            }
         }
         if ($best === null) {
             return null;
@@ -137,8 +176,11 @@ final class Merged implements Source, Cache
 
     public function seek(float $seconds): void
     {
-        $this->heads = []; $this->done = [];
-        foreach ($this->sources as $s) { $s->seek($seconds); }
+        $this->heads = [];
+        $this->done = [];
+        foreach ($this->sources as $s) {
+            $s->seek($seconds);
+        }
     }
 
     public function keyframe(float $seconds): ?Packet
@@ -147,8 +189,18 @@ final class Merged implements Source, Cache
             foreach ($s->tracks() as $t) {
                 if ($t->type === Track::VIDEO) {
                     $p = $s->keyframe($seconds);
-                    $this->heads = []; $this->done = []; // next() goes on only after a seek()
-                    return $p === null ? null : new Packet($this->own[$k][spl_object_id($p->track)], $p->time, $p->duration, $p->keyframe, $p->data, $p->sample);
+                    $this->heads = [];
+                    $this->done = []; // next() goes on only after a seek()
+                    return $p === null
+                        ? null
+                        : new Packet(
+                            $this->own[$k][spl_object_id($p->track)],
+                            $p->time,
+                            $p->duration,
+                            $p->keyframe,
+                            $p->data,
+                            $p->sample,
+                        );
                 }
             }
         }
@@ -167,6 +219,8 @@ final class Merged implements Source, Cache
 
     public function share(CacheBudget $b): void
     {
-        foreach ($this->caches as $c) { $c->share($b); }
+        foreach ($this->caches as $c) {
+            $c->share($b);
+        }
     }
 }

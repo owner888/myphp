@@ -1,12 +1,15 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Updater;
 
-use MyPHP\Native\Fibers;
 use Closure;
-use MyPHP\{App, Window, WindowOptions};
+use MyPHP\App;
+use MyPHP\Native\Fibers;
 use MyPHP\UI\Content;
+use MyPHP\Window;
+use MyPHP\WindowOptions;
 
 /**
  * A check for updates and what follows it: the update window, the
@@ -39,8 +42,11 @@ final class Session
     private ?array $response = null;
 
     /** @param Text $t the texts of the window, in the language the app showed when the check began: a window keeps its language while it is open */
-    public function __construct(private readonly Checker $u, public readonly Text $t, bool $user)
-    {
+    public function __construct(
+        private readonly Checker $u,
+        public readonly Text $t,
+        bool $user,
+    ) {
         $this->user = $user;
     }
 
@@ -51,7 +57,7 @@ final class Session
      */
     public function newWindow(?Content $content, ?string $html = null): Window
     {
-        $this->release = (bool)$this->view['release'];
+        $this->release = (bool) $this->view['release'];
         [$width, $height] = Checker::size($this->release);
         $win = new Window(new WindowOptions(
             title: $this->t->s->title,
@@ -67,7 +73,9 @@ final class Session
             content: $content,
         ));
         $this->win = $win;
-        $win->on('closed', function (): void { $this->canceled = true; });
+        $win->on('closed', function (): void {
+            $this->canceled = true;
+        });
         return $win;
     }
 
@@ -86,7 +94,12 @@ final class Session
      */
     public static function present(object $win, bool $user): void
     {
-        $app = self::$app ?? ['active' => App::isActive(...), 'policy' => App::activationPolicy(...), 'focus' => App::focus(...), 'onActive' => App::onDidBecomeActive(...)];
+        $app = self::$app ?? [
+            'active' => App::isActive(...),
+            'policy' => App::activationPolicy(...),
+            'focus' => App::focus(...),
+            'onActive' => App::onDidBecomeActive(...),
+        ];
         if (!$user && !$app['active']()) {
             if ($app['policy']() === \MyPHP\ActivationPolicy::Regular) {
                 self::showWhenActive($win, $app);
@@ -101,16 +114,26 @@ final class Session
     /** Shows $win in front once the app becomes active, unless it closed first or the user had it shown already. */
     private static function showWhenActive(object $win, array $app): void
     {
-        $done = false; $offs = [];
+        $done = false;
+        $offs = [];
         $end = function (bool $front) use (&$done, &$offs, $win): void {
-            if ($done) { return; }
+            if ($done) {
+                return;
+            }
             $done = true;
-            foreach ($offs as $off) { $off(); }
-            if ($front && !$win->isVisible()) { $win->show(); $win->focus(); }
+            foreach ($offs as $off) {
+                $off();
+            }
+            if ($front && !$win->isVisible()) {
+                $win->show();
+                $win->focus();
+            }
         };
         $offs[] = $app['onActive'](fn() => $end(true));
         $offs[] = $win->on('closed', fn() => $end(false));
-        if ($app['active']()) { $end(true); } // it became active before it was watched
+        if ($app['active']()) {
+            $end(true);
+        } // it became active before it was watched
     }
 
     /** Changes the view, and the window's size when the view needs another. @param array<string, mixed> $v */
@@ -123,7 +146,7 @@ final class Session
         $this->view = $v + ['release' => false];
         $this->changes++;
         $this->win?->invalidate(); // native UI shows it in a frame; a page watches $changes
-        $release = (bool)$this->view['release'];
+        $release = (bool) $this->view['release'];
         if ($this->win !== null && $this->release !== $release) {
             $this->release = $release;
             self::fit($this->win, $release);
@@ -188,7 +211,12 @@ final class Session
     /** Takes the user's response to the prompt of a view: only the first to a prompt counts, and only with one of its buttons. */
     public function respond(int $prompt, string $action, bool $automaticDownloads): void
     {
-        $ok = $prompt === $this->view['prompt'] && array_filter($this->view['buttons'], fn(array $b): bool => $b['action'] === $action && empty($b['disabled'])) !== [];
+        $ok =
+            $prompt === $this->view['prompt']
+            && array_filter(
+                $this->view['buttons'],
+                fn(array $b): bool => $b['action'] === $action && empty($b['disabled']),
+            ) !== [];
         if (!$ok) {
             return;
         }

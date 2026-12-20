@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native\Build;
@@ -21,7 +22,7 @@ use RuntimeException;
  */
 final class AppImage
 {
-    public const MAGIC = "MYPHPAP1";
+    public const MAGIC = 'MYPHPAP1';
 
     /**
      * Strips PHP comments, docblocks and redundant horizontal whitespace while
@@ -36,11 +37,11 @@ final class AppImage
         $pendingSpace = false;
         foreach ($tokens as $t) {
             if ($t->is([T_COMMENT, T_DOC_COMMENT, T_WHITESPACE])) {
-                $nl = substr_count($t->text, "
-");
+                $nl = substr_count($t->text, '
+');
                 if ($nl > 0) {
-                    $out .= str_repeat("
-", $nl);
+                    $out .= str_repeat('
+', $nl);
                     $pendingSpace = false;
                     $prevWord = false;
                 } elseif ($prevWord) {
@@ -50,18 +51,33 @@ final class AppImage
             }
             $text = $t->text;
             $first = $text[0] ?? '';
-            $startsWord = ($first >= 'a' && $first <= 'z') || ($first >= 'A' && $first <= 'Z')
-                || ($first >= '0' && $first <= '9') || $first === '_' || $first === '$' || $first === chr(92) || $first >= "\x80";
+            $startsWord =
+                $first >= 'a' && $first <= 'z'
+                || $first >= 'A' && $first <= 'Z'
+                || $first >= '0' && $first <= '9'
+                || $first === '_'
+                || $first === '$'
+                || $first === chr(92)
+                || $first >= "\x80";
             if ($pendingSpace && $startsWord) {
                 $out .= ' ';
             }
             $out .= $text;
             $pendingSpace = false;
             $last = $text[strlen($text) - 1] ?? '';
-            $prevWord = (($last >= 'a' && $last <= 'z') || ($last >= 'A' && $last <= 'Z')
-                || ($last >= '0' && $last <= '9') || $last === '_' || $last >= "\x80")
-                && !str_ends_with($text, "
-");
+            $prevWord =
+                (
+                    $last >= 'a'
+                    && $last <= 'z'
+                    || $last >= 'A'
+                    && $last <= 'Z'
+                    || $last >= '0'
+                    && $last <= '9'
+                    || $last === '_'
+                    || $last >= "\x80"
+                )
+                && !str_ends_with($text, '
+');
         }
         return $out;
     }
@@ -83,7 +99,10 @@ final class AppImage
             if ($targetOs === 'windows' && $base === 'Png.php') {
                 return true;
             }
-            if (($targetOs === 'darwin' || $targetOs === 'windows' || $targetOs === 'linux') && ($base === 'S3.php' || $base === 'Slug.php' || $base === 'pinyin.bin' || $base === 'Linux.php')) {
+            if (
+                ($targetOs === 'darwin' || $targetOs === 'windows' || $targetOs === 'linux')
+                && ($base === 'S3.php' || $base === 'Slug.php' || $base === 'pinyin.bin' || $base === 'Linux.php')
+            ) {
                 return true;
             }
             return false;
@@ -96,10 +115,13 @@ final class AppImage
             }
             return match ($targetOs) {
                 'darwin' => $sub === 'Darwin',
-                'linux' => $sub === 'Linux' || ($sub === 'Android' && ($parts[2] ?? '') === 'Symbols.php') || ($sub === 'Android' && str_starts_with($parts[2] ?? '', 'MaterialSymbols')),
+                'linux' => $sub === 'Linux'
+                    || $sub === 'Android' && ($parts[2] ?? '') === 'Symbols.php'
+                    || $sub === 'Android' && str_starts_with($parts[2] ?? '', 'MaterialSymbols'),
                 'windows' => $sub === 'Windows'
-                    || ($sub === 'Linux' && ($parts[2] ?? '') === 'Keys.php')
-                    || ($sub === 'Android' && (($parts[2] ?? '') === 'Symbols.php' || str_starts_with($parts[2] ?? '', 'MaterialSymbols'))),
+                    || $sub === 'Linux' && ($parts[2] ?? '') === 'Keys.php'
+                    || $sub === 'Android'
+                    && (($parts[2] ?? '') === 'Symbols.php' || str_starts_with($parts[2] ?? '', 'MaterialSymbols')),
                 'android' => $sub === 'Android',
                 'ios' => $sub === 'iOS',
                 default => true,
@@ -119,7 +141,7 @@ final class AppImage
             $toDelete = [];
             $it = new RecursiveIteratorIterator(
                 new RecursiveDirectoryIterator($frameworkSrcDir, \FilesystemIterator::SKIP_DOTS),
-                RecursiveIteratorIterator::CHILD_FIRST
+                RecursiveIteratorIterator::CHILD_FIRST,
             );
             foreach ($it as $f) {
                 $full = $f->getPathname();
@@ -137,10 +159,10 @@ final class AppImage
             // Remove any directories left empty
             $it = new RecursiveIteratorIterator(
                 new RecursiveDirectoryIterator($frameworkSrcDir, \FilesystemIterator::SKIP_DOTS),
-                RecursiveIteratorIterator::CHILD_FIRST
+                RecursiveIteratorIterator::CHILD_FIRST,
             );
             foreach ($it as $f) {
-                if ($f->isDir() && !$f->isLink() && (array_diff(scandir($f->getPathname()) ?: [], ['.', '..'])) === []) {
+                if ($f->isDir() && !$f->isLink() && array_diff(scandir($f->getPathname()) ?: [], ['.', '..']) === []) {
                     @rmdir($f->getPathname());
                 }
             }
@@ -153,7 +175,7 @@ final class AppImage
         foreach ($it as $f) {
             if ($f->isFile() && !$f->isLink() && strtolower($f->getExtension()) === 'php') {
                 $path = $f->getPathname();
-                $raw = (string)file_get_contents($path);
+                $raw = (string) file_get_contents($path);
                 file_put_contents($path, self::compactPhp($raw));
             }
         }
@@ -192,7 +214,7 @@ final class AppImage
         ksort($norm, SORT_STRING);
 
         $count = count($norm);
-        $headerSize = 16 + $count * 24;
+        $headerSize = 16 + ($count * 24);
         $pathsBlob = '';
         $dataBlob = '';
         $meta = [];
@@ -237,12 +259,12 @@ final class AppImage
         if ($ver !== 1) {
             throw new RuntimeException("AppImage: unsupported version $ver");
         }
-        if (strlen($blob) < 16 + $count * 24) {
+        if (strlen($blob) < (16 + ($count * 24))) {
             throw new RuntimeException('AppImage: truncated entry table');
         }
         $out = [];
         for ($i = 0; $i < $count; $i++) {
-            [, $pOff, $pLen, $dOff, $cLen, $rLen, $flags] = unpack('V6', $blob, 16 + $i * 24);
+            [, $pOff, $pLen, $dOff, $cLen, $rLen, $flags] = unpack('V6', $blob, 16 + ($i * 24));
             $path = substr($blob, $pOff, $pLen);
             $payload = substr($blob, $dOff, $cLen);
             $raw = ($flags & 1) !== 0 ? gzinflate($payload) : $payload;
@@ -262,10 +284,15 @@ final class AppImage
      *
      * @param list<string> $excludePatterns
      */
-    public static function buildMobileBlob(string $frameworkRoot, ?string $projectDir, ?string $entryFile, string $targetOs, array $excludePatterns = []): string
-    {
+    public static function buildMobileBlob(
+        string $frameworkRoot,
+        ?string $projectDir,
+        ?string $entryFile,
+        string $targetOs,
+        array $excludePatterns = [],
+    ): string {
         $files = [];
-        $srcDir = rtrim($frameworkRoot, chr(47) . chr(92)) . chr(47) . "src";
+        $srcDir = rtrim($frameworkRoot, chr(47) . chr(92)) . chr(47) . 'src';
         $srcPrefix = strlen($srcDir) + 1;
         $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($srcDir, \FilesystemIterator::SKIP_DOTS));
         foreach ($it as $f) {
@@ -276,28 +303,34 @@ final class AppImage
             if (basename($rel)[0] === '.' || !self::keepFrameworkFile($rel, $targetOs)) {
                 continue;
             }
-            $raw = (string)file_get_contents($f->getPathname());
+            $raw = (string) file_get_contents($f->getPathname());
             $files["src/$rel"] = str_ends_with(strtolower($rel), '.php') ? self::compactPhp($raw) : $raw;
         }
 
         if ($projectDir !== null && is_dir($projectDir)) {
-            $projDir = (string)(realpath($projectDir) ?: rtrim($projectDir, chr(47) . chr(92)));
-            $entryAbs = $entryFile !== null && $entryFile !== '' ? (string)(realpath($entryFile) ?: $entryFile) : "$projDir/main.php";
+            $projDir = (string) (realpath($projectDir) ?: rtrim($projectDir, chr(47) . chr(92)));
+            $entryAbs =
+                $entryFile !== null && $entryFile !== ''
+                    ? (string) (realpath($entryFile) ?: $entryFile)
+                    : "$projDir/main.php";
             if (!is_file($entryAbs) && is_file("$projDir/app.php")) {
                 $entryAbs = "$projDir/app.php";
             }
             if (is_file("$projDir/myphp.json")) {
-                $files['myphp.json'] = (string)file_get_contents("$projDir/myphp.json");
+                $files['myphp.json'] = (string) file_get_contents("$projDir/myphp.json");
             }
-            if ($projDir !== (string)realpath($frameworkRoot)) {
+            if ($projDir !== (string) realpath($frameworkRoot)) {
                 $projPrefix = strlen($projDir) + 1;
-                $pit = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($projDir, \FilesystemIterator::SKIP_DOTS));
+                $pit = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(
+                    $projDir,
+                    \FilesystemIterator::SKIP_DOTS,
+                ));
                 $i18nDirs = [];
                 foreach ($pit as $f) {
                     if (!$f->isFile() || $f->isLink()) {
                         continue;
                     }
-                    $abs = (string)($f->getRealPath() ?: $f->getPathname());
+                    $abs = (string) ($f->getRealPath() ?: $f->getPathname());
                     $rel = strtr(substr($f->getPathname(), $projPrefix), [chr(92) => '/']);
                     if (self::skipProjectPhp($rel, $excludePatterns)) {
                         continue;
@@ -305,7 +338,7 @@ final class AppImage
                     if (!str_ends_with(strtolower($rel), '.php')) {
                         continue;
                     }
-                    $raw = (string)file_get_contents($f->getPathname());
+                    $raw = (string) file_get_contents($f->getPathname());
                     if (str_contains($raw, '// Code generated by myphp generate from the catalogs in this directory')) {
                         $i18nDirs[dirname($rel)] = true;
                     }
@@ -313,17 +346,17 @@ final class AppImage
                     $files[$dest] = self::compactPhp($raw);
                 }
                 if (is_file($entryAbs) && !isset($files['app.php'])) {
-                    $files['app.php'] = self::compactPhp((string)file_get_contents($entryAbs));
+                    $files['app.php'] = self::compactPhp((string) file_get_contents($entryAbs));
                 }
                 foreach (array_keys($i18nDirs) as $d) {
                     $dirPath = $d === '.' ? $projDir : "$projDir/$d";
                     foreach (glob("$dirPath/*.json") ?: [] as $jf) {
                         $jRel = ($d === '.' ? '' : "$d/") . basename($jf);
-                        $files[$jRel] = (string)file_get_contents($jf);
+                        $files[$jRel] = (string) file_get_contents($jf);
                     }
                 }
             } elseif (is_file($entryAbs)) {
-                $files['app.php'] = self::compactPhp((string)file_get_contents($entryAbs));
+                $files['app.php'] = self::compactPhp((string) file_get_contents($entryAbs));
             }
         }
 
@@ -369,7 +402,15 @@ final class AppImage
                 return true;
             }
         }
-        foreach (['dist/', 'build/', 'vendor/owner888/myphp/', 'node_modules/', 'tests/', 'test/', 'resources/'] as $pre) {
+        foreach ([
+            'dist/',
+            'build/',
+            'vendor/owner888/myphp/',
+            'node_modules/',
+            'tests/',
+            'test/',
+            'resources/',
+        ] as $pre) {
             if (str_starts_with($rel, $pre)) {
                 return true;
             }

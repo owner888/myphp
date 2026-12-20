@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native\Update;
@@ -31,8 +32,16 @@ final class Format
     /** This platform as manifests name it, Go's GOOS-GOARCH. */
     public static function target(): string
     {
-        $os = match (PHP_OS_FAMILY) { 'Darwin' => 'darwin', 'Linux' => 'linux', default => strtolower(PHP_OS_FAMILY) };
-        $arch = match (strtolower(php_uname('m'))) { 'x86_64', 'amd64' => 'amd64', 'arm64', 'aarch64' => 'arm64', default => strtolower(php_uname('m')) };
+        $os = match (PHP_OS_FAMILY) {
+            'Darwin' => 'darwin',
+            'Linux' => 'linux',
+            default => strtolower(PHP_OS_FAMILY),
+        };
+        $arch = match (strtolower(php_uname('m'))) {
+            'x86_64', 'amd64' => 'amd64',
+            'arm64', 'aarch64' => 'arm64',
+            default => strtolower(php_uname('m')),
+        };
         return "$os-$arch";
     }
 
@@ -43,7 +52,14 @@ final class Format
         if (!is_array($m)) {
             throw new RuntimeException('invalid manifest: ' . json_last_error_msg());
         }
-        if (!is_string($m['version'] ?? null) || $m['version'] === '' || !is_string($m['url'] ?? null) || $m['url'] === '' || !is_string($m['signature'] ?? null) || $m['signature'] === '') {
+        if (
+            !is_string($m['version'] ?? null)
+            || $m['version'] === ''
+            || !is_string($m['url'] ?? null)
+            || $m['url'] === ''
+            || !is_string($m['signature'] ?? null)
+            || $m['signature'] === ''
+        ) {
             throw new RuntimeException('incomplete manifest');
         }
         return $m;
@@ -54,7 +70,12 @@ final class Format
     {
         foreach ($m['deltas'] ?? [] as $d) {
             if (is_array($d) && ($d['from'] ?? null) === $from) {
-                return ['from' => $from, 'url' => (string)($d['url'] ?? ''), 'size' => (int)($d['size'] ?? 0), 'signature' => (string)($d['signature'] ?? '')];
+                return [
+                    'from' => $from,
+                    'url' => (string) ($d['url'] ?? ''),
+                    'size' => (int) ($d['size'] ?? 0),
+                    'signature' => (string) ($d['signature'] ?? ''),
+                ];
             }
         }
         return null;
@@ -135,7 +156,7 @@ final class Format
                 return 1;
             }
             if ($xn && $yn) {
-                if (($c = (int)$x <=> (int)$y) !== 0) {
+                if (($c = (int) $x <=> (int) $y) !== 0) {
                     return $c;
                 }
                 continue; // "01" and "1"

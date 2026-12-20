@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Audio;
@@ -44,7 +45,9 @@ final class Audio
     /** The formats MyPHP decodes, registered before the app's. */
     private static function builtIn(): void
     {
-        if (self::$builtIn) { return; }
+        if (self::$builtIn) {
+            return;
+        }
         self::$builtIn = true;
         self::$formats[] = ['wav', 'RIFF????WAVE', fn($r) => new Wav($r)];
         self::$formats[] = ['vorbis', 'OggS', fn($r) => new Vorbis\Decoder($r)];
@@ -55,9 +58,13 @@ final class Audio
 
     private static function matches(string $magic, string $head): bool
     {
-        if (strlen($magic) > strlen($head)) { return false; }
+        if (strlen($magic) > strlen($head)) {
+            return false;
+        }
         for ($i = 0, $n = strlen($magic); $i < $n; $i++) {
-            if ($magic[$i] !== '?' && $magic[$i] !== $head[$i]) { return false; }
+            if ($magic[$i] !== '?' && $magic[$i] !== $head[$i]) {
+                return false;
+            }
         }
         return true;
     }
@@ -72,8 +79,8 @@ final class Audio
     {
         self::builtIn();
         $start = ftell($r);
-        $head = (string)fread($r, 16);
-        fseek($r, (int)$start);
+        $head = (string) fread($r, 16);
+        fseek($r, (int) $start);
         foreach (self::$formats as [$name, $magic, $open]) {
             if (self::matches($magic, $head)) {
                 return [$open($r), $name];
@@ -92,7 +99,9 @@ final class Audio
         try {
             return self::readSound($d);
         } finally {
-            if (method_exists($d, 'close')) { $d->close(); }
+            if (method_exists($d, 'close')) {
+                $d->close();
+            }
             fclose($r);
         }
     }
@@ -107,10 +116,15 @@ final class Audio
         $keep = min($ch, 2);
         $out = '';
         while (($s = $d->read(4096)) !== []) {
-            $n = count($s); $n -= $n % $ch;
+            $n = count($s);
+            $n -= $n % $ch;
             if ($keep !== $ch || $n !== count($s)) {
                 $kept = [];
-                for ($i = 0; $i < $n; $i += $ch) { for ($c = 0; $c < $keep; $c++) { $kept[] = $s[$i + $c]; } }
+                for ($i = 0; $i < $n; $i += $ch) {
+                    for ($c = 0; $c < $keep; $c++) {
+                        $kept[] = $s[$i + $c];
+                    }
+                }
                 $s = $kept;
             }
             $out .= pack('g*', ...$s);
@@ -125,10 +139,19 @@ final class Audio
      */
     public static function newSound(int $sampleRate, int $channels, array $samples): Sound
     {
-        if ($channels !== 1 && $channels !== 2) { throw new \InvalidArgumentException('audio: newSound takes 1 or 2 channels'); }
-        if ($sampleRate <= 0) { throw new \InvalidArgumentException('audio: newSound takes a positive sample rate'); }
-        $n = count($samples); $n -= $n % $channels;
-        return new Sound(pack('g*', ...($n === count($samples) ? $samples : array_slice($samples, 0, $n))), $channels, $sampleRate);
+        if ($channels !== 1 && $channels !== 2) {
+            throw new \InvalidArgumentException('audio: newSound takes 1 or 2 channels');
+        }
+        if ($sampleRate <= 0) {
+            throw new \InvalidArgumentException('audio: newSound takes a positive sample rate');
+        }
+        $n = count($samples);
+        $n -= $n % $channels;
+        return new Sound(
+            pack('g*', ...$n === count($samples) ? $samples : array_slice($samples, 0, $n)),
+            $channels,
+            $sampleRate,
+        );
     }
 
     /**
@@ -140,11 +163,15 @@ final class Audio
     public static function openStream($file): Player
     {
         $r = is_string($file) ? fopen($file, 'rb') : $file;
-        if ($r === false) { throw new \RuntimeException("audio: cannot open $file"); }
+        if ($r === false) {
+            throw new \RuntimeException("audio: cannot open $file");
+        }
         try {
             [$d] = self::newDecoder($r);
         } catch (\Throwable $e) {
-            if (is_string($file)) { fclose($r); }
+            if (is_string($file)) {
+                fclose($r);
+            }
             throw $e;
         }
         return self::newPlayer(new ClosingDecoder($d, $r));
@@ -193,11 +220,15 @@ final class Audio
      */
     public static function setLatency(Latency $l): void
     {
-        if (Output::$latency === $l) { return; }
+        if (Output::$latency === $l) {
+            return;
+        }
         Output::$latency = $l;
         if (Output::open()) {
             Output::close();
-            if (Mixer::$voices !== []) { Output::wake(); }
+            if (Mixer::$voices !== []) {
+                Output::wake();
+            }
         }
     }
 

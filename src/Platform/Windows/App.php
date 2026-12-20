@@ -1,10 +1,12 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Windows;
 
 use FFI;
-use MyPHP\{AboutPanelOptions, ActivationPolicy};
+use MyPHP\AboutPanelOptions;
+use MyPHP\ActivationPolicy;
 use MyPHP\Platform;
 use MyPHP\Platform\Menu;
 
@@ -36,10 +38,12 @@ final class App implements Platform\AppController
         }
         $u = FFI::cdef('void *GetTopWindow(void *hwnd); void *GetWindow(void *hwnd, uint32_t cmd);', 'user32.dll');
         $open = [];
-        foreach (Window::all() as $w) { $open[\MyPHP\Native\Mem::addr($w->hwnd)] = $w; }
+        foreach (Window::all() as $w) {
+            $open[\MyPHP\Native\Mem::addr($w->hwnd)] = $w;
+        }
         for ($h = $u->GetTopWindow(null); $h !== null; $h = $u->GetWindow($h, 2)) { // GW_HWNDNEXT
             $w = $open[\MyPHP\Native\Mem::addr($h)] ?? null;
-            if ($w === null || !$w->isVisible() || (($f = $w->w->flyoutState()) !== null && !$f['focusable'])) {
+            if ($w === null || !$w->isVisible() || ($f = $w->w->flyoutState()) !== null && !$f['focusable']) {
                 continue;
             }
             $w->focus();
@@ -51,14 +55,18 @@ final class App implements Platform\AppController
     public function hide(): void
     {
         $this->hidden = array_values(array_filter(Window::all(), fn(Window $w): bool => $w->isVisible()));
-        foreach ($this->hidden as $w) { $w->hide(); }
+        foreach ($this->hidden as $w) {
+            $w->hide();
+        }
     }
 
     /** Shows the windows hide() hid again, without taking the keyboard. */
     public function unhide(): void
     {
         foreach ($this->hidden as $w) {
-            if (!$w->isDead()) { $w->showInactive(); }
+            if (!$w->isDead()) {
+                $w->showInactive();
+            }
         }
         $this->hidden = [];
     }
@@ -118,7 +126,9 @@ final class App implements Platform\AppController
      */
     public function newDataStore(Platform\DataStoreOptions $opts): Platform\DataStore
     {
-        return $opts->ephemeral ? new DataStore('myphp-private-' . ++$this->privateStores, true) : new DataStore("myphp-{$opts->id}", false);
+        return $opts->ephemeral
+            ? new DataStore('myphp-private-' . ++$this->privateStores, true)
+            : new DataStore("myphp-{$opts->id}", false);
     }
 
     public function clearBrowsingData(?Platform\DataStore $store, int $types): void
@@ -157,26 +167,43 @@ final class App implements Platform\AppController
     {
         $detail = $opts->applicationVersion . ($opts->version !== '' ? " ({$opts->version})" : '');
         foreach ([$opts->copyright, $opts->credits] as $s) {
-            if ($s !== '') { $detail .= "\n$s"; }
+            if ($s !== '') {
+                $detail .= "\n$s";
+            }
         }
         $t = \MyPHP\L10n::in(\MyPHP\App::locale());
         $name = $opts->applicationName !== '' ? $opts->applicationName : \MyPHP\App::name();
-        \MyPHP\App::backend()->dialogs()->message(new \MyPHP\MessageOptions(type: 'info', title: $t->get('menuAbout', ['app' => $name]), message: $name, detail: ltrim($detail, "\n")), [$t->get('ok')], 0);
+        \MyPHP\App::backend()
+            ->dialogs()
+            ->message(
+                new \MyPHP\MessageOptions(
+                    type: 'info',
+                    title: $t->get('menuAbout', ['app' => $name]),
+                    message: $name,
+                    detail: ltrim($detail, "\n"),
+                ),
+                [$t->get('ok')],
+                0,
+            );
     }
 
     /** The display languages of Settings > Time & language, in order (GetUserPreferredUILanguages, as the reference implementation's). */
     public function preferredLanguages(): array
     {
         $k = Win32::kernel32();
-        $count = $k->new('uint32_t'); $size = $k->new('uint32_t');
-        if (!$k->GetUserPreferredUILanguages(0x8 /* MUI_LANGUAGE_NAME */, FFI::addr($count), null, FFI::addr($size)) || $size->cdata === 0) {
+        $count = $k->new('uint32_t');
+        $size = $k->new('uint32_t');
+        if (
+            !$k->GetUserPreferredUILanguages(0x8 /* MUI_LANGUAGE_NAME */, FFI::addr($count), null, FFI::addr($size))
+            || $size->cdata === 0
+        ) {
             return [];
         }
         $buf = $k->new("uint16_t[{$size->cdata}]");
         if (!$k->GetUserPreferredUILanguages(0x8, FFI::addr($count), $buf, FFI::addr($size))) {
             return [];
         }
-        $list = (string)iconv('UTF-16LE', 'UTF-8', FFI::string($buf, $size->cdata * 2));
+        $list = (string) iconv('UTF-16LE', 'UTF-8', FFI::string($buf, $size->cdata * 2));
         return array_values(array_filter(explode("\0", $list), fn(string $l): bool => $l !== ''));
     }
 
@@ -197,10 +224,18 @@ final class App implements Platform\AppController
         $cycle = 0;
         $quoted = false;
         foreach (str_split(self::localeInfo(0x1003)) as $c) { // LOCALE_STIMEFORMAT
-            if ($c === "'") { $quoted = !$quoted; }
-            elseif (!$quoted && ($c === 'h' || $c === 'H')) { $cycle = $c === 'h' ? 12 : 24; break; }
+            if ($c === "'") {
+                $quoted = !$quoted;
+            } elseif (!$quoted && ($c === 'h' || $c === 'H')) {
+                $cycle = $c === 'h' ? 12 : 24;
+                break;
+            }
         }
-        return new \MyPHP\Region(self::localeInfo(0x5C) /* LOCALE_SNAME */, ctype_digit($first) && (int)$first <= 6 ? ((int)$first + 1) % 7 : -1, $cycle);
+        return new \MyPHP\Region(
+            self::localeInfo(0x5C) /* LOCALE_SNAME */,
+            ctype_digit($first) && (int) $first <= 6 ? ((int) $first + 1) % 7 : -1,
+            $cycle,
+        );
     }
 
     /** An item of the user's regional formats (GetLocaleInfoEx of LOCALE_NAME_USER_DEFAULT). */
@@ -215,23 +250,35 @@ final class App implements Platform\AppController
     /** Tells the shell the app opened $path: the Recent category of its jump list (of the types the app opens) and the user's recent files list it (SHAddToRecentDocs, SHARD_PATHW; the reference implementation's). */
     public function addRecentDocument(string $path): void
     {
-        FFI::cdef('void SHAddToRecentDocs(uint32_t flags, const void *path);', 'shell32.dll')->SHAddToRecentDocs(3, Win32::wide($path));
+        FFI::cdef('void SHAddToRecentDocs(uint32_t flags, const void *path);', 'shell32.dll')->SHAddToRecentDocs(
+            3,
+            Win32::wide($path),
+        );
     }
 
     /** Removes the app's destinations, the Recent category of its jump list (IApplicationDestinations::RemoveAllDestinations; the reference implementation's): SHAddToRecentDocs(NULL) would clear every app's recent files. */
     public function clearRecentDocuments(): void
     {
         $f = FFI::cdef(<<<'C'
-            typedef struct { void *r0[5]; int32_t (*RemoveAllDestinations)(void *self); } IApplicationDestinationsVtbl;
-            typedef struct { IApplicationDestinationsVtbl *v; } IApplicationDestinations;
-            int32_t CoCreateInstance(const void *clsid, void *outer, uint32_t context, const void *iid, void *out);
-            C, 'ole32.dll');
+        typedef struct { void *r0[5]; int32_t (*RemoveAllDestinations)(void *self); } IApplicationDestinationsVtbl;
+        typedef struct { IApplicationDestinationsVtbl *v; } IApplicationDestinations;
+        int32_t CoCreateInstance(const void *clsid, void *outer, uint32_t context, const void *iid, void *out);
+        C, 'ole32.dll');
         $out = $f->new('void *');
-        [$c, $i] = [\MyPHP\Native\Com::guid('86c14003-4d6b-4ef3-a7b4-0506663b2e68'), \MyPHP\Native\Com::guid('12337d35-94c6-48a0-bce7-6a9c69d4d600')];
-        \MyPHP\Native\Com::check($f->CoCreateInstance(FFI::addr($c), null, 1, FFI::addr($i), FFI::addr($out)), 'creating ApplicationDestinations');
+        [$c, $i] = [
+            \MyPHP\Native\Com::guid('86c14003-4d6b-4ef3-a7b4-0506663b2e68'),
+            \MyPHP\Native\Com::guid('12337d35-94c6-48a0-bce7-6a9c69d4d600'),
+        ];
+        \MyPHP\Native\Com::check(
+            $f->CoCreateInstance(FFI::addr($c), null, 1, FFI::addr($i), FFI::addr($out)),
+            'creating ApplicationDestinations',
+        );
         $ad = \MyPHP\Native\Com::typed($f, $out, 'IApplicationDestinations *');
         try {
-            \MyPHP\Native\Com::check(($ad->v->RemoveAllDestinations)($ad), 'IApplicationDestinations::RemoveAllDestinations');
+            \MyPHP\Native\Com::check(
+                ($ad->v->RemoveAllDestinations)($ad),
+                'IApplicationDestinations::RemoveAllDestinations',
+            );
         } finally {
             \MyPHP\Native\Com::release($out);
         }

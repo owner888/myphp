@@ -1,4 +1,5 @@
 <?php
+
 // Text fields and a text area in native UI: click or Tab to focus, type
 // (input methods included: try Pinyin), select with the mouse or Shift+arrows,
 // Cmd+A/C/X/V/Z through the Edit menu, Enter submits a field; its text in
@@ -7,11 +8,13 @@
 // Run: myphp dev examples/form
 declare(strict_types=1);
 
-use MyPHP\{App, Window, WindowOptions};
+use MyPHP\App;
 use MyPHP\UI\Content;
+use MyPHP\Window;
+use MyPHP\WindowOptions;
 
 // MyPHP, and its declarative views (VStack, Text…): loaded already in a phone's app, whose launcher loads them
-class_exists(\MyPHP\App::class) || require __DIR__ . '/../../src/autoload.php';
+class_exists(\MyPHP\App::class) || (require __DIR__ . '/../../src/autoload.php');
 require_once __DIR__ . '/locales/Locales.php'; // the catalogs, which myphp dev writes from locales/*.json
 
 final class Profile
@@ -35,13 +38,22 @@ final class Profile
 
     public function clear(): void
     {
-        [$this->name, $this->city, $this->email, $this->password, $this->note, $this->greeting] = ['', '', '', '', '', ''];
+        [$this->name, $this->city, $this->email, $this->password, $this->note, $this->greeting] = [
+            '',
+            '',
+            '',
+            '',
+            '',
+            '',
+        ];
     }
 
     /** Sends the message being written to the log below it. */
     public function send(): void
     {
-        if (trim($this->draft) !== '') { $this->log .= ($this->log === '' ? '' : "\n") . trim($this->draft); }
+        if (trim($this->draft) !== '') {
+            $this->log .= ($this->log === '' ? '' : "\n") . trim($this->draft);
+        }
         $this->draft = '';
     }
 
@@ -55,7 +67,11 @@ final class Profile
 $s = new Profile();
 App::setName('Form');
 App::whenReady(function () use ($s) {
-    new Window(new WindowOptions(title: 'MyPHP native — text input', width: 600, height: 560,
-        content: Content::file(__DIR__ . '/view.php', $s)));
+    new Window(new WindowOptions(
+        title: 'MyPHP native — text input',
+        width: 600,
+        height: 560,
+        content: Content::file(__DIR__ . '/view.php', $s),
+    ));
 });
 App::run();

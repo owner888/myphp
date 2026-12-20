@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\PlayerPlugins;
@@ -25,37 +26,37 @@ final class StandaloneWindowApi extends Api
 {
     /** IINA's simple mode's page of a standalone window. */
     private const SIMPLE = <<<'HTML'
-<!DOCTYPE html>
-<html>
+    <!DOCTYPE html>
+    <html>
 
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Overlay</title>
-  <style>
-    body {
-      font-size: 13px;
-      font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
-    }
+    <head>
+      <meta charset="UTF-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <title>Overlay</title>
+      <style>
+        body {
+          font-size: 13px;
+          font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+        }
 
-    @media (prefers-color-scheme: dark) {
-      body {
-        color: #eee;
-      }
-      body a {
-        color: #007aff;
-      }
-    }
-  </style>
-  <style id="style"></style>
-</head>
+        @media (prefers-color-scheme: dark) {
+          body {
+            color: #eee;
+          }
+          body a {
+            color: #007aff;
+          }
+        }
+      </style>
+      <style id="style"></style>
+    </head>
 
-<body>
-  <div id="content"></div>
-</body>
+    <body>
+      <div id="content"></div>
+    </body>
 
-</html>
-HTML;
+    </html>
+    HTML;
 
     private ?Window $window = null;
     private ?WebPane $pane = null;
@@ -65,22 +66,36 @@ HTML;
     {
         parent::__construct($instance);
         $this->hub = new MessageHub($instance);
-        $instance->onCleanUp(function (): void { $this->window?->destroy(); $this->window = null; $this->pane = null; });
+        $instance->onCleanUp(function (): void {
+            $this->window?->destroy();
+            $this->window = null;
+            $this->pane = null;
+        });
     }
 
     /** Its window and web view, made hidden the first time. */
     private function pane(): WebPane
     {
-        if ($this->pane !== null && $this->window !== null && !$this->window->isDestroyed()) { return $this->pane; }
+        if ($this->pane !== null && $this->window !== null && !$this->window->isDestroyed()) {
+            return $this->pane;
+        }
         $pane = null;
-        $w = new Window(new WindowOptions(title: "Window — {$this->instance->plugin->name}", width: 600, height: 400, hidden: true,
+        $w = new Window(new WindowOptions(
+            title: "Window — {$this->instance->plugin->name}",
+            width: 600,
+            height: 400,
+            hidden: true,
             content: Content::view(static function () use (&$pane) {
                 return $pane !== null ? \WebView($pane->view) : \EmptyView();
-            })));
+            }),
+        ));
         $w->center();
         $w->on('close', function (CloseEvent $e) use ($w): void { // hidden, not gone: its page kept (IINA's isReleasedWhenClosed false); a quit closes it, as AppKit's terminate does not ask such a window
-            if (App::quitting()) { return; }
-            $e->cancel(); $w->hide();
+            if (App::quitting()) {
+                return;
+            }
+            $e->cancel();
+            $w->hide();
         });
         $this->window = $w;
         $pane = $this->pane = new WebPane($this->instance, $this->hub, $w, self::SIMPLE);
@@ -138,7 +153,9 @@ HTML;
     public function setProperty(array $properties): void
     {
         $w = $this->window;
-        if ($w === null || $w->isDestroyed()) { return; }
+        if ($w === null || $w->isDestroyed()) {
+            return;
+        }
         foreach ($properties as $key => $value) {
             match ($key) {
                 'title' => is_string($value) ? $w->setTitle("$value — {$this->instance->plugin->name}") : null,
@@ -156,6 +173,8 @@ HTML;
         $this->pane();
         $win = $this->window;
         $b = $win->bounds();
-        $win->setBounds(new Rectangle((int)($x ?? $b->x), (int)($y ?? $b->y), (int)($w ?? $b->width), (int)($h ?? $b->height)));
+        $win->setBounds(
+            new Rectangle((int) ($x ?? $b->x), (int) ($y ?? $b->y), (int) ($w ?? $b->width), (int) ($h ?? $b->height)),
+        );
     }
 }

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -22,13 +23,19 @@ final class GlShader
         if (!\MyPHP\App::isAndroid()) {
             return $glsl;
         }
-        $header = $esVersion
+        $header =
+            $esVersion
             . "precision highp float;\n"
             . "precision highp int;\n"
             . "precision highp sampler2D;\n"
             . "precision highp sampler2DArray;\n";
         if (self::texelRows($esVersion)) {
-            $header .= "vec4 texelRow(highp sampler2D s, int i) { return texelFetch(s, ivec2(i & " . (self::TEXEL_ROW - 1) . ", i >> " . (int)log(self::TEXEL_ROW, 2) . "), 0); }\n";
+            $header .=
+                'vec4 texelRow(highp sampler2D s, int i) { return texelFetch(s, ivec2(i & '
+                . (self::TEXEL_ROW - 1)
+                . ', i >> '
+                . (int) log(self::TEXEL_ROW, 2)
+                . "), 0); }\n";
             $glsl = preg_replace('/\buniform\s+samplerBuffer\s+(\w+)\s*;/', 'uniform highp sampler2D $1;', $glsl);
             $glsl = preg_replace('/\btexelFetch\((uQuads|uXforms),/', 'texelRow($1,', $glsl);
         } else {
@@ -55,7 +62,7 @@ final class GlShader
      */
     public static function esVersion(string $glsl, string $extensions): string
     {
-        $v = preg_match('/(\d+)\.(\d+)/', $glsl, $m) ? (int)$m[1] * 100 + (int)$m[2] : 0;
+        $v = preg_match('/(\d+)\.(\d+)/', $glsl, $m) ? ((int) $m[1] * 100) + (int) $m[2] : 0;
         if ($v >= 320) {
             return "#version 320 es\n";
         }
@@ -68,7 +75,11 @@ final class GlShader
         if ($v >= 300) {
             return "#version 300 es\n";
         }
-        throw new \RuntimeException("myphp: the GPU offers GLSL ES " . ($v > 0 ? sprintf('%d.%02d', intdiv($v, 100), $v % 100) : "\"$glsl\"") . ': myphp needs 3.00 or later');
+        throw new \RuntimeException(
+            'myphp: the GPU offers GLSL ES '
+            . ($v > 0 ? sprintf('%d.%02d', intdiv($v, 100), $v % 100) : "\"$glsl\"")
+            . ': myphp needs 3.00 or later',
+        );
     }
 
     public const COMMON = <<<'GLSL'

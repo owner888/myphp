@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Loading;
@@ -16,8 +17,9 @@ final class Timer
     public bool $paused = false;
     public Shape $sh;
 
-    public function __construct(public int $start)
-    {
+    public function __construct(
+        public int $start,
+    ) {
         $this->sh = new Shape();
     }
 }

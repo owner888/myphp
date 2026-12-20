@@ -1,4 +1,5 @@
 <?php
+
 // The loading plugin, as the reference implementation's plugins/loading: loading.dev's 29
 // indicators, each in its box at every point of its cycle, moving in
 // cycles and asking for frames as it does; still where the desktop asks
@@ -8,16 +9,27 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Plugins\Loading\{Drawing, Loading, Options, Spinner};
-use MyPHP\UI\{Context, DisplayList, Path, Preferences};
+use MyPHP\Plugins\Loading\Drawing;
+use MyPHP\Plugins\Loading\Loading;
+use MyPHP\Plugins\Loading\Options;
+use MyPHP\Plugins\Loading\Spinner;
+use MyPHP\UI\Context;
+use MyPHP\UI\DisplayList;
+use MyPHP\UI\Path;
+use MyPHP\UI\Preferences;
 
 /** A harness showing $s alone, labelled by its name, with the options $o gives at each frame. */
 $loadingTester = function (Spinner $s, \Closure $o, ?int &$now) {
-    return poseTester(function (Context $c) use ($s, $o) {
-        $c->column()->fill()->center();
-        ($s->new)($c, $o())->label($s->name);
-        $c->end();
-    }, $now, 64, 64);
+    return poseTester(
+        function (Context $c) use ($s, $o) {
+            $c->column()->fill()->center();
+            ($s->new)($c, $o())->label($s->name);
+            $c->end();
+        },
+        $now,
+        64,
+        64,
+    );
 };
 /** What a frame paints: its quads and transforms. */
 $picture = function (Headless $h): string {
@@ -35,8 +47,15 @@ $picture = function (Headless $h): string {
 $outline = function (array $f): array { // a quad's outline: its corners, rounded by its radius
     $r = min($f[8], $f[2] / 2, $f[3] / 2);
     $pts = [];
-    foreach ([[$f[0] + $r, $f[1] + $r], [$f[0] + $f[2] - $r, $f[1] + $r], [$f[0] + $r, $f[1] + $f[3] - $r], [$f[0] + $f[2] - $r, $f[1] + $f[3] - $r]] as [$x, $y]) {
-        for ($k = 0; $k < ($r > 0 ? 32 : 1); $k++) { $pts[] = [$x + $r * cos($k * M_PI / 16), $y + $r * sin($k * M_PI / 16)]; }
+    foreach ([
+        [$f[0] + $r, $f[1] + $r],
+        [$f[0] + $f[2] - $r, $f[1] + $r],
+        [$f[0] + $r, $f[1] + $f[3] - $r],
+        [$f[0] + $f[2] - $r, $f[1] + $f[3] - $r],
+    ] as [$x, $y]) {
+        for ($k = 0; $k < ($r > 0 ? 32 : 1); $k++) {
+            $pts[] = [$x + ($r * cos(($k * M_PI) / 16)), $y + ($r * sin(($k * M_PI) / 16))];
+        }
     }
     return $pts;
 };
@@ -45,15 +64,33 @@ $inks = function (Headless $h) use ($outline): array {
     $l = $h->painted() ?? $h->paint();
     $paths = [];
     $l->pathQuad = function (Path $p, float $width) use ($l, &$paths): array {
-        if (($b = $p->bounds()) === null) { return []; }
-        $pts = []; $at = [0.0, 0.0];
+        if (($b = $p->bounds()) === null) {
+            return [];
+        }
+        $pts = [];
+        $at = [0.0, 0.0];
         foreach ($p->cmds as $c) {
-            $n = match ($c[0]) { Path::MOVE, Path::LINE => 1, Path::QUAD => 2, Path::CUBE => 3, default => 0 };
-            if ($n === 0) { continue; }
-            $ctl = array_merge([$at], array_map(fn($i) => [$c[1 + 2 * $i], $c[2 + 2 * $i]], range(0, $n - 1)));
+            $n = match ($c[0]) {
+                Path::MOVE, Path::LINE => 1,
+                Path::QUAD => 2,
+                Path::CUBE => 3,
+                default => 0,
+            };
+            if ($n === 0) {
+                continue;
+            }
+            $ctl = array_merge([$at], array_map(fn($i) => [$c[1 + (2 * $i)], $c[2 + (2 * $i)]], range(0, $n - 1)));
             for ($k = $c[0] === Path::MOVE ? 16 : 1; $k <= 16; $k++) { // de Casteljau at sixteenths
                 $q = $ctl;
-                while (count($q) > 1) { $q = array_map(fn($i) => [$q[$i][0] + ($q[$i + 1][0] - $q[$i][0]) * $k / 16, $q[$i][1] + ($q[$i + 1][1] - $q[$i][1]) * $k / 16], range(0, count($q) - 2)); }
+                while (count($q) > 1) {
+                    $q = array_map(
+                        fn($i) => [
+                            $q[$i][0] + ((($q[$i + 1][0] - $q[$i][0]) * $k) / 16),
+                            $q[$i][1] + ((($q[$i + 1][1] - $q[$i][1]) * $k) / 16),
+                        ],
+                        range(0, count($q) - 2),
+                    );
+                }
                 $pts[] = $q[0];
             }
             $at = $ctl[$n];
@@ -68,14 +105,27 @@ $inks = function (Headless $h) use ($outline): array {
     $out = [];
     for ($i = 0; $i < $l->n; $i++) {
         $f = array_slice($q, $i * 16, 16);
-        if ($f[9] < 0 || $f[7] <= 0 || ($f[9] < DisplayList::KIND_STRIDE && $f[2] >= $h->w && $f[3] >= $h->h)) { continue; } // a slot of the quad before; nothing shown; the window's background
-        $e = (int)floor($f[9] / DisplayList::KIND_STRIDE);
-        [$a, $b, $c, $d, $x, $y] = $e > 0 ? array_slice($t, $e * DisplayList::FLOATS_PER_TRANSFORM, 6) : [1, 0, 0, 1, 0, 0];
+        if ($f[9] < 0 || $f[7] <= 0 || $f[9] < DisplayList::KIND_STRIDE && $f[2] >= $h->w && $f[3] >= $h->h) {
+            continue;
+        } // a slot of the quad before; nothing shown; the window's background
+        $e = (int) floor($f[9] / DisplayList::KIND_STRIDE);
+        [$a, $b, $c, $d, $x, $y] = $e > 0
+            ? array_slice($t, $e * DisplayList::FLOATS_PER_TRANSFORM, 6)
+            : [1, 0, 0, 1, 0, 0];
         [$pts, $reach] = $paths[$i] ?? [$outline($f), 0.0];
         $xs = $ys = [];
-        foreach ($pts as [$px, $py]) { $xs[] = $a * $px + $c * $py + $x; $ys[] = $b * $px + $d * $py + $y; }
-        $scale = sqrt(abs($a * $d - $b * $c));
-        $out[] = [min($xs) - $reach * $scale, min($ys) - $reach * $scale, max($xs) + $reach * $scale, max($ys) + $reach * $scale, ((int)round($f[4] * 255) << 16) | ((int)round($f[5] * 255) << 8) | (int)round($f[6] * 255)];
+        foreach ($pts as [$px, $py]) {
+            $xs[] = ($a * $px) + ($c * $py) + $x;
+            $ys[] = ($b * $px) + ($d * $py) + $y;
+        }
+        $scale = sqrt(abs(($a * $d) - ($b * $c)));
+        $out[] = [
+            min($xs) - ($reach * $scale),
+            min($ys) - ($reach * $scale),
+            max($xs) + ($reach * $scale),
+            max($ys) + ($reach * $scale),
+            ((int) round($f[4] * 255) << 16) | ((int) round($f[5] * 255) << 8) | (int) round($f[6] * 255),
+        ];
     }
     return $out;
 };
@@ -96,7 +146,9 @@ foreach ($all as $s) {
         $drawn = $inks($h);
         check(count($drawn) > 0, "{$s->name} at $step/8: draws");
         foreach ($drawn as [$x0, $y0, $x1, $y1]) {
-            if ($x0 < $r[0] - 2 || $y0 < $r[1] - 2 || $x1 > $r[0] + $r[2] + 2 || $y1 > $r[1] + $r[3] + 2) { $outside[] = "$step/8: " . json_encode(array_map(fn($v) => round($v, 1), [$x0, $y0, $x1, $y1])); }
+            if ($x0 < ($r[0] - 2) || $y0 < ($r[1] - 2) || $x1 > ($r[0] + $r[2] + 2) || $y1 > ($r[1] + $r[3] + 2)) {
+                $outside[] = "$step/8: " . json_encode(array_map(fn($v) => round($v, 1), [$x0, $y0, $x1, $y1]));
+            }
         }
         $now += 125_000_000;
     }
@@ -133,7 +185,13 @@ foreach ($all as $s) {
 // Paused: where it is, going on from there.
 foreach ($all as $s) {
     $paused = false;
-    $h = $loadingTester($s, function () use (&$paused) { return new Options(duration: 1.0, paused: $paused); }, $now);
+    $h = $loadingTester(
+        $s,
+        function () use (&$paused) {
+            return new Options(duration: 1.0, paused: $paused);
+        },
+        $now,
+    );
     $now += 300_000_000;
     $paused = true;
     $held = $picture($h);
@@ -149,12 +207,17 @@ foreach ($all as $s) {
 // The color given, else the theme's text.
 foreach ([null, 0xff0000] as $color) {
     $text = 0;
-    $h = poseTester(function (Context $c) use ($color, &$text) {
-        $text = $c->theme->text;
-        $c->column()->fill()->center();
-        Loading::morph($c, new Options(size: 40, color: $color));
-        $c->end();
-    }, $now, 64, 64);
+    $h = poseTester(
+        function (Context $c) use ($color, &$text) {
+            $text = $c->theme->text;
+            $c->column()->fill()->center();
+            Loading::morph($c, new Options(size: 40, color: $color));
+            $c->end();
+        },
+        $now,
+        64,
+        64,
+    );
     $colors = array_values(array_unique(array_map(fn($q) => $q[4], $inks($h))));
     same([$color ?? $text], $colors, sprintf('drawn in %06x', $color ?? $text));
 }

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace {
@@ -14,9 +15,15 @@ namespace {
                 $out = ['language' => strtolower($parts[0] ?? '')];
                 // In BCP 47's order: a script, a region, then variants ("ca-ES-valencia", "de-DE-1996"), as ICU names them.
                 $i = 1;
-                if (preg_match('/^[A-Za-z]{4}$/', $parts[$i] ?? '') === 1) { $out['script'] = ucfirst(strtolower($parts[$i++])); }
-                if (preg_match('/^([A-Za-z]{2}|\d{3})$/', $parts[$i] ?? '') === 1) { $out['region'] = strtoupper($parts[$i++]); }
-                for ($v = 0; preg_match('/^([A-Za-z0-9]{5,8}|\d[A-Za-z0-9]{3})$/', $parts[$i] ?? '') === 1; $v++) { $out["variant$v"] = strtoupper($parts[$i++]); }
+                if (preg_match('/^[A-Za-z]{4}$/', $parts[$i] ?? '') === 1) {
+                    $out['script'] = ucfirst(strtolower($parts[$i++]));
+                }
+                if (preg_match('/^([A-Za-z]{2}|\d{3})$/', $parts[$i] ?? '') === 1) {
+                    $out['region'] = strtoupper($parts[$i++]);
+                }
+                for ($v = 0; preg_match('/^([A-Za-z0-9]{5,8}|\d[A-Za-z0-9]{3})$/', $parts[$i] ?? '') === 1; $v++) {
+                    $out["variant$v"] = strtoupper($parts[$i++]);
+                }
                 return $out;
             }
 
@@ -44,12 +51,12 @@ namespace {
                 if (!isset($subtags['language']) || $subtags['language'] === '') {
                     return false;
                 }
-                $parts = [strtolower((string)$subtags['language'])];
+                $parts = [strtolower((string) $subtags['language'])];
                 if (isset($subtags['script']) && $subtags['script'] !== '') {
-                    $parts[] = ucfirst(strtolower((string)$subtags['script']));
+                    $parts[] = ucfirst(strtolower((string) $subtags['script']));
                 }
                 if (isset($subtags['region']) && $subtags['region'] !== '') {
-                    $parts[] = strtoupper((string)$subtags['region']);
+                    $parts[] = strtoupper((string) $subtags['region']);
                 }
                 return implode('_', $parts);
             }
@@ -59,7 +66,7 @@ namespace {
                 $out = [];
                 if (preg_match('/-u-(.*)$/i', str_replace('_', '-', $locale), $m)) {
                     $parts = explode('-', $m[1]);
-                    for ($i = 0; $i + 1 < count($parts); $i += 2) {
+                    for ($i = 0; ($i + 1) < count($parts); $i += 2) {
                         $k = strtolower($parts[$i]);
                         $v = strtolower($parts[$i + 1]);
                         if ($k === 'hc') {
@@ -94,13 +101,20 @@ namespace {
              */
             public static function getDisplayLanguage(string $locale, ?string $in = null): ?string
             {
-                $code = (string)self::getPrimaryLanguage((string)self::canonicalize($locale));
+                $code = (string) self::getPrimaryLanguage((string) self::canonicalize($locale));
                 $at = array_search($code, \MyPHP\Native\CldrNames::LANGUAGES, true);
-                if ($at === false) { return $code; }
+                if ($at === false) {
+                    return $code;
+                }
                 // The words of a region's script where the tag names none ("zh-TW" writes Traditional Chinese).
                 $in = \MyPHP\I18n::normalize($in ?? 'en');
                 $script = \MyPHP\I18n::likelyScript($in);
-                if (self::getScript($in) === null && $script !== \MyPHP\I18n::likelyScript((string)self::getPrimaryLanguage($in))) { $in = preg_replace('/^[a-z]{2,3}/', '$0-' . $script, $in); }
+                if (
+                    self::getScript($in) === null
+                    && $script !== \MyPHP\I18n::likelyScript((string) self::getPrimaryLanguage($in))
+                ) {
+                    $in = preg_replace('/^[a-z]{2,3}/', '$0-' . $script, $in);
+                }
                 foreach ([...\MyPHP\I18n::chain($in), 'en'] as $t) {
                     if (isset(\MyPHP\Native\CldrNames::LANGUAGE_NAMES[$t])) {
                         $name = explode('|', \MyPHP\Native\CldrNames::LANGUAGE_NAMES[$t])[$at];
@@ -121,7 +135,9 @@ namespace {
     if (!class_exists('IntlDatePatternGenerator', false)) {
         class IntlDatePatternGenerator
         {
-            public function __construct(private string $locale = '') {}
+            public function __construct(
+                private string $locale = '',
+            ) {}
 
             public function getBestPattern(string $skeleton): string
             {
@@ -133,7 +149,9 @@ namespace {
     if (!class_exists('IntlCalendar', false)) {
         class IntlCalendar
         {
-            public function __construct(private string $locale = '') {}
+            public function __construct(
+                private string $locale = '',
+            ) {}
 
             public static function createInstance($tz = null, string $locale = ''): self
             {
@@ -160,10 +178,18 @@ namespace {
             private string $pattern;
             private ?\DateTimeZone $tz = null;
 
-            public function __construct(private string $locale, int $dateType, int $timeType, $timezone = null, $calendar = null, string $pattern = '')
-            {
+            public function __construct(
+                private string $locale,
+                int $dateType,
+                int $timeType,
+                $timezone = null,
+                $calendar = null,
+                string $pattern = '',
+            ) {
                 $this->setTimeZone($timezone);
-                $this->pattern = $pattern !== '' ? $pattern : \MyPHP\Native\DateTable::stylePattern($locale, $dateType, $timeType);
+                $this->pattern = $pattern !== ''
+                    ? $pattern
+                    : \MyPHP\Native\DateTable::stylePattern($locale, $dateType, $timeType);
             }
 
             public function setTimeZone($tz): void
@@ -171,7 +197,10 @@ namespace {
                 if ($tz instanceof \DateTimeZone) {
                     $this->tz = $tz;
                 } elseif (is_string($tz) && $tz !== '') {
-                    try { $this->tz = new \DateTimeZone($tz); } catch (\Throwable) {}
+                    try {
+                        $this->tz = new \DateTimeZone($tz);
+                    } catch (\Throwable) {
+                    }
                 }
             }
 
@@ -183,11 +212,11 @@ namespace {
             public function format($datetime): string
             {
                 if (is_int($datetime) || is_float($datetime)) {
-                    $dt = (new \DateTimeImmutable('@' . (int)$datetime));
+                    $dt = new \DateTimeImmutable('@' . (int) $datetime);
                 } elseif ($datetime instanceof \DateTimeInterface) {
                     $dt = \DateTimeImmutable::createFromInterface($datetime);
                 } else {
-                    return (string)$datetime;
+                    return (string) $datetime;
                 }
                 if ($this->tz !== null) {
                     $dt = $dt->setTimezone($this->tz);
@@ -217,22 +246,40 @@ namespace {
             /** @var list<string> its symbols and patterns, as MyPHP\Native\NumberTable::of has them */
             private array $symbols;
 
-            public function __construct(string $locale, private int $style = self::DECIMAL)
-            {
+            public function __construct(
+                string $locale,
+                private int $style = self::DECIMAL,
+            ) {
                 [$this->digits, $this->symbols] = \MyPHP\Native\NumberTable::of($locale);
             }
 
             /** $n's digits in the locale's: what MyPHP\NumberFormatter asks it, the digits 0 to 9, ungrouped. */
             public function format(int|float $n): string
             {
-                return strtr((string)$n, array_combine(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'], $this->digits));
+                return strtr((string) $n, array_combine([
+                    '0',
+                    '1',
+                    '2',
+                    '3',
+                    '4',
+                    '5',
+                    '6',
+                    '7',
+                    '8',
+                    '9',
+                ], $this->digits));
             }
 
             public function getSymbol(int $symbol): string
             {
                 return match ($symbol) {
-                    self::DECIMAL_SEPARATOR_SYMBOL => $this->symbols[0], self::GROUPING_SEPARATOR_SYMBOL => $this->symbols[1], self::PERCENT_SYMBOL => $this->symbols[2],
-                    self::PLUS_SIGN_SYMBOL => $this->symbols[3], self::MINUS_SIGN_SYMBOL => $this->symbols[4], self::INFINITY_SYMBOL => $this->symbols[5], self::NAN_SYMBOL => $this->symbols[6],
+                    self::DECIMAL_SEPARATOR_SYMBOL => $this->symbols[0],
+                    self::GROUPING_SEPARATOR_SYMBOL => $this->symbols[1],
+                    self::PERCENT_SYMBOL => $this->symbols[2],
+                    self::PLUS_SIGN_SYMBOL => $this->symbols[3],
+                    self::MINUS_SIGN_SYMBOL => $this->symbols[4],
+                    self::INFINITY_SYMBOL => $this->symbols[5],
+                    self::NAN_SYMBOL => $this->symbols[6],
                     default => '',
                 };
             }
@@ -298,10 +345,21 @@ namespace {
                 if ($cp === null) {
                     return null;
                 }
-                return ($cp >= 0x09 && $cp <= 0x0D)
-                    || $cp === 0x20 || $cp === 0x85 || $cp === 0xA0 || $cp === 0x1680
-                    || ($cp >= 0x2000 && $cp <= 0x200A)
-                    || $cp === 0x2028 || $cp === 0x2029 || $cp === 0x202F || $cp === 0x205F || $cp === 0x3000;
+                return (
+                    $cp >= 0x09
+                    && $cp <= 0x0D
+                    || $cp === 0x20
+                    || $cp === 0x85
+                    || $cp === 0xA0
+                    || $cp === 0x1680
+                    || $cp >= 0x2000
+                    && $cp <= 0x200A
+                    || $cp === 0x2028
+                    || $cp === 0x2029
+                    || $cp === 0x202F
+                    || $cp === 0x205F
+                    || $cp === 0x3000
+                );
             }
 
             public static function iswhitespace(int|string $codepoint): ?bool
@@ -325,27 +383,51 @@ namespace {
                 if ($cp === null) {
                     return null;
                 }
-                if ($cp < 0x20 || ($cp >= 0x7F && $cp <= 0x9F)) { return self::CHAR_CATEGORY_CONTROL_CHAR; }
-                if ($cp >= 0xD800 && $cp <= 0xDFFF) { return self::CHAR_CATEGORY_SURROGATE; }
-                if (($cp >= 0xE000 && $cp <= 0xF8FF) || $cp >= 0xF0000) { return self::CHAR_CATEGORY_PRIVATE_USE_CHAR; }
-                if ($cp === 0x2028) { return self::CHAR_CATEGORY_LINE_SEPARATOR; }
-                if ($cp === 0x2029) { return self::CHAR_CATEGORY_PARAGRAPH_SEPARATOR; }
-                if (self::isUWhiteSpace($cp)) { return self::CHAR_CATEGORY_SPACE_SEPARATOR; }
+                if ($cp < 0x20 || $cp >= 0x7F && $cp <= 0x9F) {
+                    return self::CHAR_CATEGORY_CONTROL_CHAR;
+                }
+                if ($cp >= 0xD800 && $cp <= 0xDFFF) {
+                    return self::CHAR_CATEGORY_SURROGATE;
+                }
+                if ($cp >= 0xE000 && $cp <= 0xF8FF || $cp >= 0xF0000) {
+                    return self::CHAR_CATEGORY_PRIVATE_USE_CHAR;
+                }
+                if ($cp === 0x2028) {
+                    return self::CHAR_CATEGORY_LINE_SEPARATOR;
+                }
+                if ($cp === 0x2029) {
+                    return self::CHAR_CATEGORY_PARAGRAPH_SEPARATOR;
+                }
+                if (self::isUWhiteSpace($cp)) {
+                    return self::CHAR_CATEGORY_SPACE_SEPARATOR;
+                }
                 $ch = mb_chr($cp, 'UTF-8');
-                if ($ch === false) { return self::CHAR_CATEGORY_UNASSIGNED; }
-                if (preg_match('/^\p{Nd}$/u', $ch) === 1) { return self::CHAR_CATEGORY_DECIMAL_DIGIT_NUMBER; }
-                if (preg_match('/^\p{Lu}$/u', $ch) === 1) { return self::CHAR_CATEGORY_UPPERCASE_LETTER; }
-                if (preg_match('/^\p{Cf}$/u', $ch) === 1) { return self::CHAR_CATEGORY_FORMAT_CHAR; }
+                if ($ch === false) {
+                    return self::CHAR_CATEGORY_UNASSIGNED;
+                }
+                if (preg_match('/^\p{Nd}$/u', $ch) === 1) {
+                    return self::CHAR_CATEGORY_DECIMAL_DIGIT_NUMBER;
+                }
+                if (preg_match('/^\p{Lu}$/u', $ch) === 1) {
+                    return self::CHAR_CATEGORY_UPPERCASE_LETTER;
+                }
+                if (preg_match('/^\p{Cf}$/u', $ch) === 1) {
+                    return self::CHAR_CATEGORY_FORMAT_CHAR;
+                }
                 return self::CHAR_CATEGORY_LOWERCASE_LETTER;
             }
 
             public static function charDigitValue(int|string $codepoint): ?int
             {
                 $cp = self::cp($codepoint);
-                if ($cp === null) { return null; }
+                if ($cp === null) {
+                    return null;
+                }
                 // Unicode's decimal digits come in runs of ten, 0 to 9 ("٠" to "٩"), some runs one after another (the mathematical ones).
                 $digit = fn(int $c): bool => preg_match('/^\p{Nd}$/u', mb_chr($c, 'UTF-8')) === 1;
-                if (!$digit($cp)) { return -1; }
+                if (!$digit($cp)) {
+                    return -1;
+                }
                 for ($zero = $cp; $zero > 0 && $digit($zero - 1); $zero--);
                 return ($cp - $zero) % 10;
             }
@@ -355,8 +437,11 @@ namespace {
                 return 0;
             }
 
-            public static function getPropertyValueName(int $property, int $value, int $nameChoice = self::SHORT_PROPERTY_NAME): string
-            {
+            public static function getPropertyValueName(
+                int $property,
+                int $value,
+                int $nameChoice = self::SHORT_PROPERTY_NAME,
+            ): string {
                 return 'Latn';
             }
         }

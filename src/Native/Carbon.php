@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -67,7 +68,17 @@ final class Carbon
         self::$handler = $c->new('HotKeyHolder'); // assigning the closure makes the C-callable thunk
         self::$handler->fn = function ($next, $event, $userData) use ($c): int {
             $id = $c->new('EventHotKeyID');
-            if ($c->GetEventParameter($event, self::PARAM_DIRECT_OBJECT, self::TYPE_HOT_KEY_ID, null, FFI::sizeof($id), null, FFI::addr($id)) === 0) {
+            if (
+                $c->GetEventParameter(
+                    $event,
+                    self::PARAM_DIRECT_OBJECT,
+                    self::TYPE_HOT_KEY_ID,
+                    null,
+                    FFI::sizeof($id),
+                    null,
+                    FFI::addr($id),
+                ) === 0
+            ) {
                 $fn = self::$pressed[$id->id] ?? null;
                 $fn?->__invoke();
             }
@@ -77,7 +88,14 @@ final class Carbon
         $spec->eventClass = self::CLASS_KEYBOARD;
         $spec->eventKind = self::HOT_KEY_PRESSED;
         $ref = $c->new('void*[1]');
-        $status = $c->InstallEventHandler($c->GetApplicationEventTarget(), $c->cast('void*', self::$handler->fn), 1, FFI::addr($spec), null, $ref);
+        $status = $c->InstallEventHandler(
+            $c->GetApplicationEventTarget(),
+            $c->cast('void*', self::$handler->fn),
+            1,
+            FFI::addr($spec),
+            null,
+            $ref,
+        );
         if ($status !== 0) {
             throw new RuntimeException("InstallEventHandler failed ($status)");
         }

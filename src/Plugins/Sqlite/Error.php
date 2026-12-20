@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Sqlite;
@@ -10,8 +11,11 @@ namespace MyPHP\Plugins\Sqlite;
  */
 final class Error extends \RuntimeException
 {
-    public function __construct(int $code, public readonly int $extendedCode, public readonly string $sqliteMessage)
-    {
+    public function __construct(
+        int $code,
+        public readonly int $extendedCode,
+        public readonly string $sqliteMessage,
+    ) {
         parent::__construct("sqlite: $sqliteMessage (code $extendedCode)", $code);
     }
 }

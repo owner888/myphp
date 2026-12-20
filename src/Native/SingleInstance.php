@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -20,6 +21,7 @@ final class SingleInstance
 {
     /** How often the first instance looks for later ones, in seconds. */
     public const POLL = 0.1;
+
     /** @var array<int, Closure(list<string>, string): void> */
     public static array $handlers = [];
     /** @var resource|null */
@@ -33,15 +35,18 @@ final class SingleInstance
 
     public static function request(): bool
     {
-        if ((string)getenv('MYPHP_GENERATE') !== '') {
+        if ((string) getenv('MYPHP_GENERATE') !== '') {
             return true; // App::run will only write the TypeScript client
         }
         if (self::$locked) {
             return true;
         }
         $path = self::socket(self::key(App::name()));
-        [$args, $wd] = self::$self ?? [array_slice($_SERVER['argv'] ?? [], 1), (string)getcwd()];
-        $msg = json_encode(['args' => array_values($args), 'workingDir' => $wd], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+        [$args, $wd] = self::$self ?? [array_slice($_SERVER['argv'] ?? [], 1), (string) getcwd()];
+        $msg = json_encode(
+            ['args' => array_values($args), 'workingDir' => $wd],
+            JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR,
+        );
         for ($attempt = 0; $attempt < 5; $attempt++) {
             $conn = @stream_socket_client("unix://$path", $errno, $err, 1.0);
             if ($conn !== false) {
@@ -52,7 +57,10 @@ final class SingleInstance
                 stream_get_contents($conn); // wait until it was read
                 fclose($conn);
                 if (getenv('MYPHP_DEV') === '1') {
-                    Logger::debug(App::name() . ' is already running: handed the command line over to it (requestSingleInstanceLock)');
+                    Logger::debug(
+                        App::name()
+                            . ' is already running: handed the command line over to it (requestSingleInstanceLock)',
+                    );
                 }
                 return false;
             }
@@ -65,7 +73,12 @@ final class SingleInstance
                 stream_set_blocking($server, false);
                 clearstatcache(true, $path);
                 $st = @stat($path);
-                [self::$server, self::$path, self::$inode, self::$locked] = [$server, $path, $st === false ? null : $st['ino'], true];
+                [self::$server, self::$path, self::$inode, self::$locked] = [
+                    $server,
+                    $path,
+                    $st === false ? null : $st['ino'],
+                    true,
+                ];
                 App::whenReady(fn() => App::after(self::POLL, self::poll(...)));
                 App::onQuit(self::release(...));
                 return true;
@@ -94,7 +107,7 @@ final class SingleInstance
     {
         while (($conn = @stream_socket_accept(self::$server, 0)) !== false) {
             stream_set_timeout($conn, 2);
-            $data = (string)stream_get_contents($conn, 1 << 20);
+            $data = (string) stream_get_contents($conn, 1 << 20);
             fclose($conn);
             $msg = json_decode($data, true);
             if (!is_array($msg) || !is_array($msg['args'] ?? null) || !is_string($msg['workingDir'] ?? null)) {
@@ -134,7 +147,7 @@ final class SingleInstance
     public static function socket(string $name): string
     {
         $file = 'myphp-' . getmyuid() . '-' . substr(hash('sha256', $name), 0, 12) . '.sock';
-        foreach ([(string)getenv('XDG_RUNTIME_DIR'), sys_get_temp_dir(), '/tmp'] as $dir) {
+        foreach ([(string) getenv('XDG_RUNTIME_DIR'), sys_get_temp_dir(), '/tmp'] as $dir) {
             if ($dir !== '' && strlen("$dir/$file") < 100) {
                 return rtrim($dir, '/') . "/$file";
             }

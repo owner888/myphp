@@ -1,9 +1,13 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
 
-use MyPHP\Transfer\{Data, Format, Item, Representation};
+use MyPHP\Transfer\Data;
+use MyPHP\Transfer\Format;
+use MyPHP\Transfer\Item;
+use MyPHP\Transfer\Representation;
 
 /**
  * The general pasteboard: plain text, and data in several formats
@@ -41,9 +45,17 @@ final class Pasteboard
         if (($d = ObjC::msg('p:p', $pb, 'dataForType:', ObjC::str('public.png'))) !== null) {
             return Drag::bytes($d);
         }
-        if (($d = ObjC::msg('p:p', $pb, 'dataForType:', ObjC::str('public.tiff'))) !== null
+        if (
+            ($d = ObjC::msg('p:p', $pb, 'dataForType:', ObjC::str('public.tiff'))) !== null
             && ($rep = ObjC::msg('p:p', ObjC::cls('NSBitmapImageRep'), 'imageRepWithData:', $d)) !== null
-            && ($png = ObjC::msg('p:Lp', $rep, 'representationUsingType:properties:', 4, ObjC::msg('p:', ObjC::cls('NSDictionary'), 'dictionary'))) !== null) { // NSBitmapImageFileTypePNG
+            && ($png = ObjC::msg(
+                'p:Lp',
+                $rep,
+                'representationUsingType:properties:',
+                4,
+                ObjC::msg('p:', ObjC::cls('NSDictionary'), 'dictionary'),
+            )) !== null
+        ) { // NSBitmapImageFileTypePNG
             return Drag::bytes($png);
         }
         return '';
@@ -52,7 +64,12 @@ final class Pasteboard
     /** Whether $bytes are an image AppKit reads. */
     public static function isImage(string $bytes): bool
     {
-        $img = ObjC::msg('p:p', ObjC::alloc('NSImage'), 'initWithData:', ObjC::msg('p:sL', ObjC::cls('NSData'), 'dataWithBytes:length:', $bytes, strlen($bytes)));
+        $img = ObjC::msg(
+            'p:p',
+            ObjC::alloc('NSImage'),
+            'initWithData:',
+            ObjC::msg('p:sL', ObjC::cls('NSData'), 'dataWithBytes:length:', $bytes, strlen($bytes)),
+        );
         if ($img === null) {
             return false;
         }
@@ -96,7 +113,8 @@ final class Pasteboard
             return;
         }
         $obj = ObjC::msg('p:', ObjC::alloc('MyPHPClipboardProvider'), 'init');
-        $items = []; $byItem = [];
+        $items = [];
+        $byItem = [];
         $array = ObjC::msg('p:', ObjC::cls('NSMutableArray'), 'array');
         foreach ($data->items as $item) {
             $pb = ObjC::msg('p:', ObjC::msg('p:', ObjC::alloc('NSPasteboardItem'), 'init'), 'autorelease');
@@ -135,13 +153,29 @@ final class Pasteboard
                 $d = ObjC::msg('p:p', $pb, 'dataForType:', ObjC::str(Drag::macType($f)));
                 if ($d !== null) {
                     $reps[] = Representation::bytes($f, Drag::bytes($d));
-                } elseif ($f === Format::PNG && ($tiff = ObjC::msg('p:p', $pb, 'dataForType:', ObjC::str('public.tiff'))) !== null) { // a TIFF, converted
-                    $rep = ObjC::msg('p:p', ObjC::cls('NSBitmapImageRep'), 'imageRepWithData:', $tiff) ?? throw new \RuntimeException('myphp: cannot convert the clipboard\'s image');
-                    $png = ObjC::msg('p:Lp', $rep, 'representationUsingType:properties:', 4, ObjC::msg('p:', ObjC::cls('NSDictionary'), 'dictionary')) ?? throw new \RuntimeException('myphp: cannot convert the clipboard\'s image'); // NSBitmapImageFileTypePNG
+                } elseif (
+                    $f === Format::PNG
+                    && ($tiff = ObjC::msg('p:p', $pb, 'dataForType:', ObjC::str('public.tiff'))) !== null
+                ) { // a TIFF, converted
+                    $rep = ObjC::msg(
+                        'p:p',
+                        ObjC::cls('NSBitmapImageRep'),
+                        'imageRepWithData:',
+                        $tiff,
+                    ) ?? throw new \RuntimeException('myphp: cannot convert the clipboard\'s image');
+                    $png = ObjC::msg(
+                        'p:Lp',
+                        $rep,
+                        'representationUsingType:properties:',
+                        4,
+                        ObjC::msg('p:', ObjC::cls('NSDictionary'), 'dictionary'),
+                    ) ?? throw new \RuntimeException('myphp: cannot convert the clipboard\'s image'); // NSBitmapImageFileTypePNG
                     $reps[] = Representation::bytes($f, Drag::bytes($png));
                 }
             }
-            if ($reps !== []) { $items[] = new Item(...$reps); }
+            if ($reps !== []) {
+                $items[] = new Item(...$reps);
+            }
         }
         return new Data(...$items);
     }
@@ -154,7 +188,9 @@ final class Pasteboard
             $out = [];
             foreach (self::$source['items'] as $item) {
                 foreach ($item->formats() as $f) {
-                    if (!in_array($f, $out, true)) { $out[] = $f; }
+                    if (!in_array($f, $out, true)) {
+                        $out[] = $f;
+                    }
                 }
             }
             return $out;
@@ -163,11 +199,18 @@ final class Pasteboard
         $types = ObjC::msg('p:', $board, 'types');
         foreach ($types === null ? [] : Drag::array($types) as $typ) {
             $f = self::format(ObjC::phpStr($typ));
-            if ($f === '' || $f === Format::DRAG_SESSION || strpbrk($f, "\0\r\n") !== false || in_array($f, $out, true)) {
+            if (
+                $f === ''
+                || $f === Format::DRAG_SESSION
+                || strpbrk($f, "\0\r\n") !== false
+                || in_array($f, $out, true)
+            ) {
                 continue;
             }
             $out[] = $f;
-            if ($f === Format::FILE_LIST && !in_array(Format::URI_LIST, $out, true)) { $out[] = Format::URI_LIST; }
+            if ($f === Format::FILE_LIST && !in_array(Format::URI_LIST, $out, true)) {
+                $out[] = Format::URI_LIST;
+            }
         }
         return $out;
     }
@@ -178,8 +221,12 @@ final class Pasteboard
         $types = [];
         foreach ($item->formats() as $f) {
             $types[] = Drag::macType($f);
-            if ($f === Format::URI_LIST) { $types[] = self::URL; }
-            if ($f === Format::FILE_LIST) { $types[] = self::FILE_LIST; }
+            if ($f === Format::URI_LIST) {
+                $types[] = self::URL;
+            }
+            if ($f === Format::FILE_LIST) {
+                $types[] = self::FILE_LIST;
+            }
         }
         return $types;
     }
@@ -244,7 +291,13 @@ final class Pasteboard
                 if ($name === self::URL || $name === self::FILE_URL) {
                     $b = trim(explode("\n", $b)[0]);
                 }
-                ObjC::msg('b:pp', $pb, 'setData:forType:', ObjC::msg('p:sL', ObjC::cls('NSData'), 'dataWithBytes:length:', $b, strlen($b)), ObjC::str($name));
+                ObjC::msg(
+                    'b:pp',
+                    $pb,
+                    'setData:forType:',
+                    ObjC::msg('p:sL', ObjC::cls('NSData'), 'dataWithBytes:length:', $b, strlen($b)),
+                    ObjC::str($name),
+                );
             }
             ObjC::msg('v:p', $array, 'addObject:', $pb);
         }
@@ -262,29 +315,52 @@ final class Pasteboard
             return;
         }
         self::$defined = true;
-        ObjC::defineClass('MyPHPClipboardProvider', 'NSObject', [
-            'pasteboard:item:provideDataForType:' => ['v@:@@@', 'v(ppppp)', function ($self, $cmd, $board, $item, $type) {
-                $s = self::$source;
-                if ($s === null || Mem::addr($s['obj']) !== Mem::addr($self) || !isset($s['items'][Mem::addr($item)])) {
-                    return;
-                }
-                $name = ObjC::phpStr($type);
-                try {
-                    $b = $s['items'][Mem::addr($item)]->read(self::format($name));
-                } catch (\Throwable) {
-                    return;
-                }
-                if ($name === self::URL || $name === self::FILE_URL) {
-                    $b = trim(explode("\n", $b)[0]); // one URL
-                }
-                ObjC::msg('b:pp', $item, 'setData:forType:', ObjC::msg('p:sL', ObjC::cls('NSData'), 'dataWithBytes:length:', $b, strlen($b)), $type);
-                \MyPHP\UI\Reactive\Observer::sync();
-            }],
-            'pasteboardFinishedWithDataProvider:' => ['v@:@', 'v(ppp)', function ($self, $cmd, $board) {
-                if (self::$source !== null && Mem::addr(self::$source['obj']) === Mem::addr($self)) {
-                    self::release();
-                }
-            }],
-        ], ['NSPasteboardItemDataProvider']);
+        ObjC::defineClass(
+            'MyPHPClipboardProvider',
+            'NSObject',
+            [
+                'pasteboard:item:provideDataForType:' => [
+                    'v@:@@@',
+                    'v(ppppp)',
+                    function ($self, $cmd, $board, $item, $type) {
+                        $s = self::$source;
+                        if (
+                            $s === null
+                            || Mem::addr($s['obj']) !== Mem::addr($self)
+                            || !isset($s['items'][Mem::addr($item)])
+                        ) {
+                            return;
+                        }
+                        $name = ObjC::phpStr($type);
+                        try {
+                            $b = $s['items'][Mem::addr($item)]->read(self::format($name));
+                        } catch (\Throwable) {
+                            return;
+                        }
+                        if ($name === self::URL || $name === self::FILE_URL) {
+                            $b = trim(explode("\n", $b)[0]); // one URL
+                        }
+                        ObjC::msg(
+                            'b:pp',
+                            $item,
+                            'setData:forType:',
+                            ObjC::msg('p:sL', ObjC::cls('NSData'), 'dataWithBytes:length:', $b, strlen($b)),
+                            $type,
+                        );
+                        \MyPHP\UI\Reactive\Observer::sync();
+                    },
+                ],
+                'pasteboardFinishedWithDataProvider:' => [
+                    'v@:@',
+                    'v(ppp)',
+                    function ($self, $cmd, $board) {
+                        if (self::$source !== null && Mem::addr(self::$source['obj']) === Mem::addr($self)) {
+                            self::release();
+                        }
+                    },
+                ],
+            ],
+            ['NSPasteboardItemDataProvider'],
+        );
     }
 }

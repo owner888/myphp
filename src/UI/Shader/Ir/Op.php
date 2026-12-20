@@ -1,4 +1,5 @@
 <?php
+
 // Copyright 2020 The Ebiten Authors
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
@@ -22,8 +23,30 @@ namespace MyPHP\UI\Shader\Ir;
 /** The operators (shaderir's Op), as Go's values. @internal */
 final class Op
 {
-    public const ADD = 0, SUB = 1, NOT_OP = 2, COMPLEMENT_OP = 3, COMPONENT_WISE_MUL = 4, MATRIX_MUL = 5, DIV = 6, MOD_OP = 7,
-        LEFT_SHIFT = 8, RIGHT_SHIFT = 9, LESS_THAN_OP = 10, LESS_THAN_EQUAL_OP = 11, GREATER_THAN_OP = 12, GREATER_THAN_EQUAL_OP = 13,
-        EQUAL_OP = 14, NOT_EQUAL_OP = 15, VECTOR_EQUAL_OP = 16, VECTOR_NOT_EQUAL_OP = 17, AND = 18, AND_NOT = 19, XOR = 20, OR = 21,
-        AND_AND = 22, OR_OR = 23;
+    public const
+        ADD = 0,
+        SUB = 1,
+        NOT_OP = 2,
+        COMPLEMENT_OP = 3,
+        COMPONENT_WISE_MUL = 4,
+        MATRIX_MUL = 5,
+        DIV = 6,
+        MOD_OP = 7,
+        LEFT_SHIFT = 8,
+        RIGHT_SHIFT = 9,
+        LESS_THAN_OP = 10,
+        LESS_THAN_EQUAL_OP = 11,
+        GREATER_THAN_OP = 12,
+        GREATER_THAN_EQUAL_OP = 13,
+        EQUAL_OP = 14,
+        NOT_EQUAL_OP = 15,
+        VECTOR_EQUAL_OP = 16,
+        VECTOR_NOT_EQUAL_OP = 17,
+        AND = 18,
+        AND_NOT = 19,
+        XOR = 20,
+        OR = 21,
+        AND_AND = 22,
+        OR_OR = 23
+    ;
 }

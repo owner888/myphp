@@ -1,11 +1,15 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
 
 use FFI\CData;
 use MyPHP\Logger;
-use MyPHP\Media\{AudioFilters, Packet, Player, Track};
+use MyPHP\Media\AudioFilters;
+use MyPHP\Media\Packet;
+use MyPHP\Media\Player;
+use MyPHP\Media\Track;
 use MyPHP\Platform;
 use MyPHP\UI\Image;
 
@@ -99,8 +103,10 @@ final class AvRenderers implements Platform\Renderers
     private bool $muted = false;
     private ?string $failed = null;
 
-    public function __construct(private readonly MediaHost $host, private bool $hardware = true)
-    {
+    public function __construct(
+        private readonly MediaHost $host,
+        private bool $hardware = true,
+    ) {
         $this->scaler = new AvScaler();
     }
 
@@ -108,13 +114,17 @@ final class AvRenderers implements Platform\Renderers
     {
         if ($t->type === Track::VIDEO) {
             $this->given = true; // the player holds video yet: no end told at the next pump
-            if (hrtime(true) - $this->burst > self::SLICE * 1e9) {
+            if ((hrtime(true) - $this->burst) > (self::SLICE * 1e9)) {
                 $this->poll(); // the slice spent: on soon, the window drawn meanwhile
                 return false;
             }
             return count($this->pictures) < self::FRAMES; // present() asks for more as it passes them
         }
-        return $this->soundAt === null || $this->soundAt + strlen($this->sound) / (self::CHANNELS * 4) / self::RATE - $this->time() < self::DECODED;
+        return (
+            $this->soundAt === null
+            || ($this->soundAt + ((strlen($this->sound) / (self::CHANNELS * 4)) / self::RATE) - $this->time())
+            < self::DECODED
+        );
     }
 
     /** Has the video queued given again in POLL seconds (videoWanted). */
@@ -125,7 +135,9 @@ final class AvRenderers implements Platform\Renderers
         }
         $this->pollTimer = $this->host->timeout(self::POLL, $this->later(static function (self $r): void {
             $r->pollTimer = 0;
-            if ($r->videoWanted !== null) { ($r->videoWanted)(); }
+            if ($r->videoWanted !== null) {
+                ($r->videoWanted)();
+            }
         }));
     }
 
@@ -148,7 +160,11 @@ final class AvRenderers implements Platform\Renderers
             foreach ($this->decoders as $d) {
                 if ($d->track->type === Track::VIDEO && $d->send(null)) {
                     $this->received($d);
-                    try { $this->filtered($d->track, null); } catch (\RuntimeException $e) { $this->failed = $e->getMessage(); } // the graph's last pictures out
+                    try {
+                        $this->filtered($d->track, null);
+                    } catch (\RuntimeException $e) {
+                        $this->failed = $e->getMessage();
+                    } // the graph's last pictures out
                 }
             }
         }
@@ -168,7 +184,7 @@ final class AvRenderers implements Platform\Renderers
             return;
         }
         if ($t->type === Track::VIDEO && !$show) {
-            $this->hidden[(int)round($p->time * \MyPHP\Native\Av::SCALE)] = true;
+            $this->hidden[(int) round($p->time * \MyPHP\Native\Av::SCALE)] = true;
         }
         if (!$d->send($p)) { // its frames to be taken first
             $this->received($d);
@@ -184,8 +200,14 @@ final class AvRenderers implements Platform\Renderers
             return new AvDecoder($t, 1);
         }
         $d = new AvDecoder($t, Player::$videoThreads, $hardware);
-        Logger::debug($d->accelerated ? "video: {$t->codec} decodes with " . AvDecoder::hardwareName() . " ({$d->name}), its frames copied to memory and converted by libswscale"
-            : "video: {$t->codec} decodes in software ({$d->name}): {$d->software}", 'media');
+        Logger::debug(
+            $d->accelerated
+                ? "video: {$t->codec} decodes with "
+                . AvDecoder::hardwareName()
+                . " ({$d->name}), its frames copied to memory and converted by libswscale"
+                : "video: {$t->codec} decodes in software ({$d->name}): {$d->software}",
+            'media',
+        );
         return $d;
     }
 
@@ -197,7 +219,7 @@ final class AvRenderers implements Platform\Renderers
             while (($f = $d->receive()) !== null) {
                 $time = AvDecoder::time($f);
                 if ($video) {
-                    $key = $time === null ? null : (int)round($time * Av::SCALE);
+                    $key = $time === null ? null : (int) round($time * Av::SCALE);
                     if ($time === null || isset($this->hidden[$key])) {
                         unset($this->hidden[$key]);
                         AvDecoder::release($f);
@@ -209,7 +231,9 @@ final class AvRenderers implements Platform\Renderers
         } catch (\RuntimeException $e) {
             $this->failed = $e->getMessage();
         }
-        if ($video && $this->fresh) { $this->present(false); } // as a seek lands, paused too: not asking for more from within a give
+        if ($video && $this->fresh) {
+            $this->present(false);
+        } // as a seek lands, paused too: not asking for more from within a give
     }
 
     /**
@@ -221,7 +245,9 @@ final class AvRenderers implements Platform\Renderers
     {
         $video = $t->type === Track::VIDEO;
         $n = $t->number;
-        if ($video && $f !== null) { $this->raws[(int)$f->best_effort_timestamp] = Av::ffi()->av_frame_clone($f); }
+        if ($video && $f !== null) {
+            $this->raws[(int) $f->best_effort_timestamp] = Av::ffi()->av_frame_clone($f);
+        }
         if ($f !== null) {
             $text = $video ? $this->videoGraph($f) : $this->audioGraph($f);
             if ($text === null) { // nothing asked of the picture: as decoded
@@ -230,7 +256,9 @@ final class AvRenderers implements Platform\Renderers
                 return;
             }
             if (($this->made[$n] ?? null) !== $text) {
-                if (isset($this->graphs[$n])) { $this->drain($t); }
+                if (isset($this->graphs[$n])) {
+                    $this->drain($t);
+                }
                 $this->graphs[$n] = new AvFilter($text);
                 $this->made[$n] = $text;
             }
@@ -241,7 +269,9 @@ final class AvRenderers implements Platform\Renderers
             return;
         }
         $g->push($f);
-        if ($f !== null) { AvDecoder::release($f); }
+        if ($f !== null) {
+            AvDecoder::release($f);
+        }
         $this->drain($t);
     }
 
@@ -256,7 +286,9 @@ final class AvRenderers implements Platform\Renderers
                 $this->pictures[] = [$time ?? 0.0, $o];
                 continue;
             }
-            if ($time !== null && $o->nb_samples > 0) { $this->heard(\FFI::string($o->data[0], $o->nb_samples * self::CHANNELS * 4), $time + $this->audioDelay); }
+            if ($time !== null && $o->nb_samples > 0) {
+                $this->heard(\FFI::string($o->data[0], $o->nb_samples * self::CHANNELS * 4), $time + $this->audioDelay);
+            }
             AvDecoder::release($o);
         }
     }
@@ -265,7 +297,9 @@ final class AvRenderers implements Platform\Renderers
     private function audioGraph(CData $f): string
     {
         $ffi = Av::ffi();
-        $fmt = $ffi->av_get_sample_fmt_name($f->format) ?? throw new \RuntimeException("myphp: no sample format {$f->format}");
+        $fmt = $ffi->av_get_sample_fmt_name($f->format) ?? throw new \RuntimeException(
+            "myphp: no sample format {$f->format}",
+        );
         if ($f->ch_layout->order === 0) { // AV_CHANNEL_ORDER_UNSPEC: a count alone
             $layout = 'channels=' . $f->ch_layout->nb_channels;
         } else {
@@ -276,46 +310,117 @@ final class AvRenderers implements Platform\Renderers
         $chain = [];
         if ($this->gains !== null) { // IINA's bands, as its filter for mpv is (Native\Equalizer)
             foreach (Equalizer::FREQUENCIES as $i => $hz) {
-                if ((float)$this->gains[$i] != 0.0) { $chain[] = sprintf('equalizer=f=%d:t=h:width=%s:g=%s', $hz, self::num($hz / Equalizer::Q), self::num((float)$this->gains[$i])); }
+                if ((float) $this->gains[$i] != 0.0) {
+                    $chain[] = sprintf(
+                        'equalizer=f=%d:t=h:width=%s:g=%s',
+                        $hz,
+                        self::num($hz / Equalizer::Q),
+                        self::num((float) $this->gains[$i]),
+                    );
+                }
             }
         }
-        if ($this->gain != 1.0) { $chain[] = 'volume=' . self::num($this->gain); }
+        if ($this->gain != 1.0) {
+            $chain[] = 'volume=' . self::num($this->gain);
+        }
         foreach ($this->audioFilters?->stages ?? [] as $st) { // Media\AudioFilters' stages, as FFmpeg's filters they were read from
             $chain[] = match ($st[0]) {
                 'gain' => 'volume=' . self::num($st[1]),
-                'biquad' => sprintf('%s=f=%s:t=%s:w=%s', ['peak' => 'equalizer', 'low' => 'bass', 'high' => 'treble', 'hp' => 'highpass', 'lp' => 'lowpass'][$st[1]], self::num($st[2]), $st[4], self::num($st[5]))
-                    . (in_array($st[1], ['hp', 'lp'], true) ? ':p=' . $st[6] : ':g=' . self::num($st[3])),
-                'pan' => 'pan=' . $st[1] . 'c|' . implode('|', array_map(fn(array $row, int $o): string => "c$o=" . (implode('+', array_map(fn(float $k, int $c): string => self::num($k) . "*c$c", $row, array_keys($row))) ?: '0*c0'), $st[2], array_keys($st[2]))),
+                'biquad' => sprintf(
+                    '%s=f=%s:t=%s:w=%s',
+                    [
+                        'peak' => 'equalizer',
+                        'low' => 'bass',
+                        'high' => 'treble',
+                        'hp' => 'highpass',
+                        'lp' => 'lowpass',
+                    ][$st[1]],
+                    self::num($st[2]),
+                    $st[4],
+                    self::num($st[5]),
+                ) . (in_array($st[1], ['hp', 'lp'], true) ? ':p=' . $st[6] : ':g=' . self::num($st[3])),
+                'pan' => 'pan='
+                    . $st[1]
+                    . 'c|'
+                    . implode('|', array_map(
+                        fn(array $row, int $o): string => (
+                            "c$o="
+                            . (
+                                implode('+', array_map(
+                                    fn(float $k, int $c): string => self::num($k) . "*c$c",
+                                    $row,
+                                    array_keys($row),
+                                )) ?: '0*c0'
+                            )
+                        ),
+                        $st[2],
+                        array_keys($st[2]),
+                    )),
             };
         }
-        return sprintf('abuffer@in=time_base=1/%d:sample_rate=%d:sample_fmt=%s:%s,%s,aformat=sample_fmts=flt:sample_rates=%d:channel_layouts=stereo,abuffersink@out',
-            Av::SCALE, $f->sample_rate, $fmt, $layout, $chain === [] ? 'anull' : implode(',', $chain), self::RATE);
+        return sprintf(
+            'abuffer@in=time_base=1/%d:sample_rate=%d:sample_fmt=%s:%s,%s,aformat=sample_fmts=flt:sample_rates=%d:channel_layouts=stereo,abuffersink@out',
+            Av::SCALE,
+            $f->sample_rate,
+            $fmt,
+            $layout,
+            $chain === [] ? 'anull' : implode(',', $chain),
+            self::RATE,
+        );
     }
 
     /** The picture's graph of frame $f's format, null for none: deinterlacing, the video equalizer, the video filters' effects. */
     private function videoGraph(CData $f): ?string
     {
         $chain = [];
-        if ($this->deinterlace) { $chain[] = 'bwdif=mode=send_frame:parity=auto:deint=all'; } // a frame a frame, as IINA's Deinterlace
+        if ($this->deinterlace) {
+            $chain[] = 'bwdif=mode=send_frame:parity=auto:deint=all';
+        } // a frame a frame, as IINA's Deinterlace
         $eq = $this->eq + ['brightness' => 0, 'contrast' => 0, 'saturation' => 0, 'gamma' => 0, 'hue' => 0];
         if ($eq['brightness'] !== 0 || $eq['contrast'] !== 0 || $eq['saturation'] !== 0 || $eq['gamma'] !== 0) { // mpv's: brightness / 100, 1 + contrast / 100, 1 + saturation / 100, 8^(gamma / 100) (Native\Renderers' CIColorControls and CIGammaAdjust)
-            $chain[] = sprintf('eq=brightness=%s:contrast=%s:saturation=%s:gamma=%s', self::num($eq['brightness'] / 100), self::num(1 + $eq['contrast'] / 100), self::num(1 + $eq['saturation'] / 100), self::num(8 ** ($eq['gamma'] / 100)));
+            $chain[] = sprintf(
+                'eq=brightness=%s:contrast=%s:saturation=%s:gamma=%s',
+                self::num($eq['brightness'] / 100),
+                self::num(1 + ($eq['contrast'] / 100)),
+                self::num(1 + ($eq['saturation'] / 100)),
+                self::num(8 ** ($eq['gamma'] / 100)),
+            );
         }
-        if ($eq['hue'] !== 0) { $chain[] = 'hue=h=' . self::num($eq['hue'] / 100 * 180); } // CIHueAdjust's angle, hue / 100 × π, in degrees
+        if ($eq['hue'] !== 0) {
+            $chain[] = 'hue=h=' . self::num(($eq['hue'] / 100) * 180);
+        } // CIHueAdjust's angle, hue / 100 × π, in degrees
         foreach ($this->effects as $e) {
             $chain[] = match ($e[0]) {
                 'unsharp' => sprintf('unsharp=lx=%d:ly=%d:la=%s', $e[1], $e[1], self::num($e[2])),
                 'negative' => 'negate',
                 'lut3d' => "lut3d=file='" . self::cube($e[1]) . "':interp={$e[2]}",
-                'delogo' => sprintf('delogo=x=%d:y=%d:w=%d:h=%d', (int)floor($e[1] * $f->width), (int)floor($e[2] * $f->height), max(1, (int)round($e[3] * $f->width)), max(1, (int)round($e[4] * $f->height))),
+                'delogo' => sprintf(
+                    'delogo=x=%d:y=%d:w=%d:h=%d',
+                    (int) floor($e[1] * $f->width),
+                    (int) floor($e[2] * $f->height),
+                    max(1, (int) round($e[3] * $f->width)),
+                    max(1, (int) round($e[4] * $f->height)),
+                ),
             };
         }
         if ($chain === []) {
             return null;
         }
-        $sar = $f->sample_aspect_ratio->num > 0 ? "{$f->sample_aspect_ratio->num}/{$f->sample_aspect_ratio->den}" : '1/1';
-        $fmt = Av::ffi()->av_get_pix_fmt_name($f->format) ?? throw new \RuntimeException("myphp: no pixel format {$f->format}");
-        return sprintf('buffer@in=video_size=%dx%d:pix_fmt=%s:time_base=1/%d:pixel_aspect=%s,%s,buffersink@out', $f->width, $f->height, $fmt, Av::SCALE, $sar, implode(',', $chain));
+        $sar = $f->sample_aspect_ratio->num > 0
+            ? "{$f->sample_aspect_ratio->num}/{$f->sample_aspect_ratio->den}"
+            : '1/1';
+        $fmt = Av::ffi()->av_get_pix_fmt_name($f->format) ?? throw new \RuntimeException(
+            "myphp: no pixel format {$f->format}",
+        );
+        return sprintf(
+            'buffer@in=video_size=%dx%d:pix_fmt=%s:time_base=1/%d:pixel_aspect=%s,%s,buffersink@out',
+            $f->width,
+            $f->height,
+            $fmt,
+            Av::SCALE,
+            $sar,
+            implode(',', $chain),
+        );
     }
 
     /** A number as the filters' options take it: no exponent, no locale. */
@@ -331,8 +436,11 @@ final class AvRenderers implements Platform\Renderers
         if (!is_file($path)) {
             $v = unpack('g*', $lut->data) ?: [];
             $lines = ["LUT_3D_SIZE {$lut->size}"];
-            for ($i = 1, $n = count($v); $i + 3 <= $n; $i += 4) { $lines[] = sprintf('%.6F %.6F %.6F', $v[$i], $v[$i + 1], $v[$i + 2]); } // RGBA a point, red fastest
-            file_put_contents($path, implode("\n", $lines) . "\n") !== false || throw new \RuntimeException("myphp: cannot write $path");
+            for ($i = 1, $n = count($v); ($i + 3) <= $n; $i += 4) {
+                $lines[] = sprintf('%.6F %.6F %.6F', $v[$i], $v[$i + 1], $v[$i + 2]);
+            } // RGBA a point, red fastest
+            file_put_contents($path, implode("\n", $lines) . "\n") !== false
+                || throw new \RuntimeException("myphp: cannot write $path");
         }
         return $path;
     }
@@ -346,7 +454,10 @@ final class AvRenderers implements Platform\Renderers
                 Logger::debug("the film's sound plays through {$this->pcm->name()}, on {$this->device}", 'media');
                 return;
             } catch (\RuntimeException $e) {
-                Logger::warn("the audio device {$this->device} does not open ({$e->getMessage()}): the film plays on the default one", 'media');
+                Logger::warn(
+                    "the audio device {$this->device} does not open ({$e->getMessage()}): the film plays on the default one",
+                    'media',
+                );
             }
         }
         try {
@@ -361,13 +472,15 @@ final class AvRenderers implements Platform\Renderers
     /** Sound $pcm decoded, which plays at $at on the clock, kept to be written: after what is kept, a gap filled with silence. */
     private function heard(string $pcm, float $at): void
     {
-        if ($this->pcm === null && $this->pcmFailed === null) { $this->openPcm(); }
+        if ($this->pcm === null && $this->pcmFailed === null) {
+            $this->openPcm();
+        }
         if ($this->soundAt === null) {
             [$this->sound, $this->soundAt, $this->sent] = [$pcm, $at, 0];
             return;
         }
-        $gap = (int)round(($at - $this->soundAt) * self::RATE) - intdiv(strlen($this->sound), self::CHANNELS * 4);
-        if ($gap > self::RATE / 10) { // the file's time jumps on: silence till then (a jump back plays on, as Native\Renderers' audioAt)
+        $gap = (int) round(($at - $this->soundAt) * self::RATE) - intdiv(strlen($this->sound), self::CHANNELS * 4);
+        if ($gap > (self::RATE / 10)) { // the file's time jumps on: silence till then (a jump back plays on, as Native\Renderers' audioAt)
             $this->sound .= str_repeat("\0", $gap * self::CHANNELS * 4);
         }
         $this->sound .= $pcm;
@@ -378,22 +491,24 @@ final class AvRenderers implements Platform\Renderers
     {
         $now = $this->time();
         $passed = false;
-        while (count($this->pictures) > 1 && $this->pictures[1][0] <= $now + self::EARLY) {
+        while (count($this->pictures) > 1 && $this->pictures[1][0] <= ($now + self::EARLY)) {
             $this->pass(array_shift($this->pictures));
             $passed = true;
         }
         $head = $this->pictures[0] ?? null;
-        if ($head !== null && $head[1] !== $this->shown && ($this->fresh || $head[0] <= $now + self::EARLY)) {
+        if ($head !== null && $head[1] !== $this->shown && ($this->fresh || $head[0] <= ($now + self::EARLY))) {
             $this->show($head[1]);
             $passed = true;
         }
-        if ($ask && $passed && count($this->pictures) < self::FRAMES && $this->videoWanted !== null) { ($this->videoWanted)(); }
+        if ($ask && $passed && count($this->pictures) < self::FRAMES && $this->videoWanted !== null) {
+            ($this->videoWanted)();
+        }
     }
 
     /** Lets go of picture $p ([time, AVFrame*]) and of its frame as decoded. @param array{0: float, 1: CData} $p */
     private function pass(array $p): void
     {
-        $key = (int)round($p[0] * Av::SCALE);
+        $key = (int) round($p[0] * Av::SCALE);
         foreach ($this->raws as $k => $f) { // its own, and those before it (a frame the graph gave none of)
             if ($k <= $key) {
                 AvDecoder::release($f);
@@ -411,7 +526,8 @@ final class AvRenderers implements Platform\Renderers
     private function refilter(): void
     {
         $head = $this->pictures[0] ?? null;
-        $raw = $head === null || $head[1] !== $this->shown ? null : ($this->raws[(int)round($head[0] * Av::SCALE)] ?? null);
+        $raw =
+            $head === null || $head[1] !== $this->shown ? null : $this->raws[(int) round($head[0] * Av::SCALE)] ?? null;
         if ($raw === null) {
             return;
         }
@@ -441,7 +557,7 @@ final class AvRenderers implements Platform\Renderers
         [$w, $h] = [$frame->width, $frame->height];
         if (max($w, $h) > self::LARGEST) {
             $k = self::LARGEST / max($w, $h);
-            [$w, $h] = [max(1, (int)round($w * $k)), max(1, (int)round($h * $k))];
+            [$w, $h] = [max(1, (int) round($w * $k)), max(1, (int) round($h * $k))];
         }
         try {
             $rgba = $this->scaler->rgba($frame, $w, $h);
@@ -449,7 +565,7 @@ final class AvRenderers implements Platform\Renderers
             $this->failed = $e->getMessage();
             return;
         }
-        $this->image === null ? $this->image = Image::fromPixels($w, $h, $rgba) : $this->image->update($w, $h, $rgba);
+        $this->image === null ? ($this->image = Image::fromPixels($w, $h, $rgba)) : $this->image->update($w, $h, $rgba);
         [$this->shown, $this->fresh] = [$frame, false];
         foreach ($this->host->windows() as $win) { // those whose last frame showed it: their nodes painted again
             foreach ($win->w->runtime?->videoPlaces ?? [] as $place) {
@@ -483,7 +599,9 @@ final class AvRenderers implements Platform\Renderers
         $self = \WeakReference::create($this);
         return static function () use ($self, $fn): void {
             $r = $self->get();
-            if ($r !== null) { $fn($r); }
+            if ($r !== null) {
+                $fn($r);
+            }
         };
     }
 
@@ -494,7 +612,7 @@ final class AvRenderers implements Platform\Renderers
             return;
         }
         $frame = self::CHANNELS * 4;
-        if ($this->sent === 0 && $this->soundAt < $this->base - 1 / self::RATE) { // decoded from before where the clock starts (a seek's first packet): from there
+        if ($this->sent === 0 && $this->soundAt < ($this->base - (1 / self::RATE))) { // decoded from before where the clock starts (a seek's first packet): from there
             $this->rewind($this->base);
         }
         $kept = intdiv(strlen($this->sound), $frame);
@@ -504,11 +622,20 @@ final class AvRenderers implements Platform\Renderers
             $out = $n > 0 ? substr($this->sound, $this->sent * $frame, $n * $frame) : '';
             $this->sent += max(0, $n);
         } else { // through atempo, the film's sound taken as the device's room asks at the rate
-            $this->tempo ??= new AvFilter(sprintf('abuffer@in=time_base=1/%d:sample_rate=%d:sample_fmt=flt:channel_layout=stereo,%s,aformat=sample_fmts=flt:sample_rates=%d:channel_layouts=stereo,abuffersink@out',
-                self::RATE, self::RATE, self::atempo($this->rate), self::RATE));
+            $this->tempo ??= new AvFilter(sprintf(
+                'abuffer@in=time_base=1/%d:sample_rate=%d:sample_fmt=flt:channel_layout=stereo,%s,aformat=sample_fmts=flt:sample_rates=%d:channel_layouts=stereo,abuffersink@out',
+                self::RATE,
+                self::RATE,
+                self::atempo($this->rate),
+                self::RATE,
+            ));
             while (intdiv(strlen($this->tempoOut), $frame) < $room && $this->sent < $kept) {
                 $n = min(1024, $kept - $this->sent);
-                $this->tempo->push(self::pcmFrame(substr($this->sound, $this->sent * $frame, $n * $frame), $n, $this->sent));
+                $this->tempo->push(self::pcmFrame(
+                    substr($this->sound, $this->sent * $frame, $n * $frame),
+                    $n,
+                    $this->sent,
+                ));
                 $this->sent += $n;
                 while (($o = $this->tempo->pull()) !== null) {
                     $this->tempoOut .= \FFI::string($o->data[0], $o->nb_samples * $frame);
@@ -521,7 +648,9 @@ final class AvRenderers implements Platform\Renderers
         }
         if ($out !== '') {
             $k = $this->muted ? 0.0 : $this->volume;
-            if ($k != 1.0) { $out = pack('g*', ...array_map(fn(float $s): float => $s * $k, unpack('g*', $out))); }
+            if ($k != 1.0) {
+                $out = pack('g*', ...array_map(fn(float $s): float => $s * $k, unpack('g*', $out)));
+            }
             $this->pcm->write($out);
             $this->written += strlen($out) / $frame;
         }
@@ -529,12 +658,12 @@ final class AvRenderers implements Platform\Renderers
         if ($delay === null) {
             return; // the device has not told where it is: the clock runs on the system's meanwhile
         }
-        $delay = min((float)$delay, $this->written);
+        $delay = min((float) $delay, $this->written);
         $heard = ($this->written - $delay) * $this->rate; // of the film's frames, the device's at the rate
         if ($this->sent > 0 && $this->sent < $kept) { // the sound plays, more of it to come: the clock is where the device is (its last written, it runs on as the system's: a device's latency left at its end would hold it)
-            [$this->base, $this->since] = [$this->soundAt + $heard / self::RATE, hrtime(true)];
+            [$this->base, $this->since] = [$this->soundAt + ($heard / self::RATE), hrtime(true)];
         }
-        if (($k = (int)floor($heard)) > self::RATE) { // a second heard: let go
+        if (($k = (int) floor($heard)) > self::RATE) { // a second heard: let go
             $this->sound = substr($this->sound, $k * $frame);
             $this->soundAt += $k / self::RATE;
             $this->sent -= $k;
@@ -546,8 +675,14 @@ final class AvRenderers implements Platform\Renderers
     private static function atempo(float $rate): string
     {
         $parts = [];
-        while ($rate > 2.0) { $parts[] = 'atempo=2'; $rate /= 2; }
-        while ($rate < 0.5) { $parts[] = 'atempo=0.5'; $rate /= 0.5; }
+        while ($rate > 2.0) {
+            $parts[] = 'atempo=2';
+            $rate /= 2;
+        }
+        while ($rate < 0.5) {
+            $parts[] = 'atempo=0.5';
+            $rate /= 0.5;
+        }
         $parts[] = 'atempo=' . self::num($rate);
         return implode(',', $parts);
     }
@@ -574,7 +709,10 @@ final class AvRenderers implements Platform\Renderers
         if ($this->soundAt === null) {
             return;
         }
-        $k = max(0, min(intdiv(strlen($this->sound), self::CHANNELS * 4), (int)round(($at - $this->soundAt) * self::RATE)));
+        $k = max(0, min(
+            intdiv(strlen($this->sound), self::CHANNELS * 4),
+            (int) round(($at - $this->soundAt) * self::RATE),
+        ));
         $this->sound = substr($this->sound, $k * self::CHANNELS * 4);
         $this->soundAt += $k / self::RATE;
     }
@@ -609,8 +747,15 @@ final class AvRenderers implements Platform\Renderers
         for ($y = 0, $stride = $w * 4; $y < $h; $y++) {
             $raw .= "\0" . substr($rgba, $y * $stride, $stride);
         }
-        $chunk = fn(string $type, string $data): string => pack('N', strlen($data)) . $type . $data . pack('N', crc32($type . $data));
-        return "\x89PNG\r\n\x1a\n" . $chunk('IHDR', pack('NNCCCCC', $w, $h, 8, 6, 0, 0, 0)) . $chunk('IDAT', Zlib::deflate($raw, 15, 6)) . $chunk('IEND', '');
+        $chunk = fn(string $type, string $data): string => (
+            pack('N', strlen($data)) . $type . $data . pack('N', crc32($type . $data))
+        );
+        return (
+            "\x89PNG\r\n\x1a\n"
+            . $chunk('IHDR', pack('NNCCCCC', $w, $h, 8, 6, 0, 0, 0))
+            . $chunk('IDAT', Zlib::deflate($raw, 15, 6))
+            . $chunk('IEND', '')
+        );
     }
 
     /** Decodes the video on the system's decoders or not from the next packet on (the player gives it again from the keyframe before): its decoders made anew. */
@@ -618,24 +763,41 @@ final class AvRenderers implements Platform\Renderers
     {
         $this->hardware = $on;
         foreach ($this->decoders as $n => $d) {
-            if ($d->track->type === Track::VIDEO) { unset($this->decoders[$n], $this->graphs[$n], $this->made[$n]); }
+            if ($d->track->type === Track::VIDEO) {
+                unset($this->decoders[$n], $this->graphs[$n], $this->made[$n]);
+            }
         }
     }
 
     public function flush(): void
     {
-        foreach ($this->decoders as $d) { $d->flush(); }
-        foreach ($this->pictures as [, $f]) { AvDecoder::release($f); }
-        foreach ($this->raws as $f) { AvDecoder::release($f); }
+        foreach ($this->decoders as $d) {
+            $d->flush();
+        }
+        foreach ($this->pictures as [, $f]) {
+            AvDecoder::release($f);
+        }
+        foreach ($this->raws as $f) {
+            AvDecoder::release($f);
+        }
         [$this->graphs, $this->made, $this->raws] = [[], [], []]; // made again at the next frame: what they held goes
         [$this->pictures, $this->hidden, $this->shown, $this->fresh, $this->ended] = [[], [], null, true, false];
-        if ($this->written > 0) { $this->pcm?->flush(); }
-        [$this->sound, $this->soundAt, $this->sent, $this->written, $this->tempo, $this->tempoOut] = ['', null, 0, 0.0, null, ''];
+        if ($this->written > 0) {
+            $this->pcm?->flush();
+        }
+        [$this->sound, $this->soundAt, $this->sent, $this->written, $this->tempo, $this->tempoOut] = [
+            '',
+            null,
+            0,
+            0.0,
+            null,
+            '',
+        ];
     }
 
     public function time(): float
     {
-        return $this->rate == 0.0 ? $this->base : $this->base + (hrtime(true) - $this->since) / 1e9 * $this->rate;
+        return $this->rate == 0.0 ? $this->base : $this->base + (((hrtime(true) - $this->since) / 1e9) * $this->rate);
     }
 
     public function setRate(float $rate, ?float $at = null): void
@@ -698,13 +860,20 @@ final class AvRenderers implements Platform\Renderers
      * decoded next; $px, $w and $h (the layer's, Core Image's) are not
      * needed: the filters work in the decoded picture's pixels, as mpv's.
      */
-    public function setPictureFilters(array $eq, array $effects = [], float $px = 1.0, float $w = 0.0, float $h = 0.0): void
-    {
+    public function setPictureFilters(
+        array $eq,
+        array $effects = [],
+        float $px = 1.0,
+        float $w = 0.0,
+        float $h = 0.0,
+    ): void {
         if ([$eq, $effects] == [$this->eq, $this->effects]) {
             return;
         }
         [$this->eq, $this->effects] = [$eq, $effects];
-        if ($this->rate == 0.0) { $this->refilter(); }
+        if ($this->rate == 0.0) {
+            $this->refilter();
+        }
     }
 
     /** bwdif, a frame a frame, in the picture's graph (the player gives the picture again from where it is). */
@@ -720,10 +889,18 @@ final class AvRenderers implements Platform\Renderers
 
     public function __destruct()
     {
-        if ($this->timer !== 0) { $this->host->cancel($this->timer); }
-        if ($this->pollTimer !== 0) { $this->host->cancel($this->pollTimer); }
-        foreach ($this->pictures as [, $f]) { AvDecoder::release($f); }
-        foreach ($this->raws as $f) { AvDecoder::release($f); }
+        if ($this->timer !== 0) {
+            $this->host->cancel($this->timer);
+        }
+        if ($this->pollTimer !== 0) {
+            $this->host->cancel($this->pollTimer);
+        }
+        foreach ($this->pictures as [, $f]) {
+            AvDecoder::release($f);
+        }
+        foreach ($this->raws as $f) {
+            AvDecoder::release($f);
+        }
         $this->pcm?->close();
     }
 }

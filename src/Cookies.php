@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -31,7 +32,7 @@ final class Cookies
      *
      * @return list<Cookie>
      */
-    public static function list(CookieFilter $f = new CookieFilter): array
+    public static function list(CookieFilter $f = new CookieFilter()): array
     {
         return Session::defaultSession()->cookies->list($f);
     }
@@ -64,7 +65,7 @@ final class Cookies
     /** Whether a request to $u sends $c. @param array<string, mixed> $u parse_url's */
     public static function matchesURL(Cookie $c, array $u): bool
     {
-        $host = strtolower(trim((string)$u['host'], '[]'));
+        $host = strtolower(trim((string) $u['host'], '[]'));
         $domain = strtolower($c->domain);
         if (str_starts_with($domain, '.')) {
             $d = substr($domain, 1);
@@ -74,7 +75,7 @@ final class Cookies
         } elseif ($host !== $domain) {
             return false;
         }
-        $path = (string)($u['path'] ?? '');
+        $path = (string) ($u['path'] ?? '');
         if (!str_starts_with($path, '/')) {
             $path = '/';
         }
@@ -82,7 +83,7 @@ final class Cookies
         if ($path !== $p && (!str_starts_with($path, $p) || !str_ends_with($p, '/') && $path[strlen($p)] !== '/')) {
             return false;
         }
-        return !$c->secure || strcasecmp((string)$u['scheme'], 'https') === 0;
+        return !$c->secure || strcasecmp((string) $u['scheme'], 'https') === 0;
     }
 
     /** The cookie's name, domain in lowercase, and path, checked. @return array{0: string, 1: string, 2: string} */
@@ -109,7 +110,13 @@ final class Cookies
                 $bad('domain');
             }
             foreach (explode('.', $host) as $label) {
-                if ($label === '' || strlen($label) > 63 || $label[0] === '-' || $label[-1] === '-' || preg_match('/^[a-z0-9_-]+$/', $label) !== 1) {
+                if (
+                    $label === ''
+                    || strlen($label) > 63
+                    || $label[0] === '-'
+                    || $label[-1] === '-'
+                    || preg_match('/^[a-z0-9_-]+$/', $label) !== 1
+                ) {
                     $bad('domain');
                 }
             }
@@ -150,8 +157,10 @@ final class Cookies
             default => $bad('SameSite'),
         };
         if ($c->expires !== null) {
-            $c->expires = (new DateTimeImmutable('@' . $c->expires->getTimestamp()))->setTimezone(new DateTimeZone('UTC'));
-            $year = (int)$c->expires->format('Y');
+            $c->expires = new DateTimeImmutable('@' . $c->expires->getTimestamp())->setTimezone(
+                new DateTimeZone('UTC'),
+            );
+            $year = (int) $c->expires->format('Y');
             if ($year < 1601 || $year > 9999) {
                 $bad('expiration year');
             }

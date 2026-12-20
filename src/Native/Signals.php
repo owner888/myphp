@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -46,14 +47,23 @@ final class Signals
             $ignore = $c->new('struct sigaction');
             $ignore->handler = self::SIG_IGN; // the dispatch source takes it instead
             $c->sigaction($sig, FFI::addr($ignore), null);
-            $source = $c->dispatch_source_create(FFI::addr($c->_dispatch_source_type_signal), $sig, 0, FFI::addr($c->_dispatch_main_q));
-            $c->dispatch_source_set_event_handler($source, ObjC::block('', function () use ($sig, $quit): void {
-                if (self::$asked) {
-                    exit(128 + $sig);
-                }
-                self::$asked = true;
-                $quit();
-            }, once: false));
+            $source = $c->dispatch_source_create(
+                FFI::addr($c->_dispatch_source_type_signal),
+                $sig,
+                0,
+                FFI::addr($c->_dispatch_main_q),
+            );
+            $c->dispatch_source_set_event_handler($source, ObjC::block(
+                '',
+                function () use ($sig, $quit): void {
+                    if (self::$asked) {
+                        exit(128 + $sig);
+                    }
+                    self::$asked = true;
+                    $quit();
+                },
+                once: false,
+            ));
             $c->dispatch_resume($source);
             self::$sources[] = $source;
         }

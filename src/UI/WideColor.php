@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -36,13 +37,13 @@ final class WideColor
         if (!is_finite($r) || !is_finite($g) || !is_finite($b)) {
             return 0x000000;
         }
-        $q = static fn(float $v): int => (int)max(-32767, min(round($v * self::ONE), 32767));
+        $q = static fn(float $v): int => (int) max(-32767, min(round($v * self::ONE), 32767));
         [$qr, $qg, $qb] = [$q($r), $q($g), $q($b)];
         [$r, $g, $b] = [$qr / self::ONE, $qg / self::ONE, $qb / self::ONE];
-        $in = static fn(float $v): bool => $v >= -self::EPS && $v <= 1 + self::EPS;
+        $in = static fn(float $v): bool => $v >= -self::EPS && $v <= (1 + self::EPS);
         if ($in($r) && $in($g) && $in($b)) {
-            $byte = static fn(float $v): int => (int)(max(0.0, min($v, 1.0)) * 255 + 0.5);
-            return $byte($r) << 16 | $byte($g) << 8 | $byte($b);
+            $byte = static fn(float $v): int => (int) ((max(0.0, min($v, 1.0)) * 255) + 0.5);
+            return ($byte($r) << 16) | ($byte($g) << 8) | $byte($b);
         }
         $key = "$qr,$qg,$qb";
         if (!isset(self::$ids[$key])) {
@@ -53,13 +54,15 @@ final class WideColor
             self::$ids[$key] = self::$next;
             self::$colors[self::$next++] = [$r, $g, $b, $key];
         }
-        return self::$ids[$key] << self::SHIFT | Oklch::nearestSRGB(self::decode($r), self::decode($g), self::decode($b));
+        return (
+            (self::$ids[$key] << self::SHIFT) | Oklch::nearestSRGB(self::decode($r), self::decode($g), self::decode($b))
+        );
     }
 
     /** Whether $rgb is a color outside the sRGB gamut, with a wide twin. */
     public static function isWide(int $rgb): bool
     {
-        return $rgb >> self::SHIFT !== 0;
+        return ($rgb >> self::SHIFT) !== 0;
     }
 
     /** The color's sRGB twin, 0xRRGGBB. */
@@ -78,7 +81,7 @@ final class WideColor
     /** The extended sRGB components of $rgb: its wide ones, else its bytes from 0 to 1. @return array{0: float, 1: float, 2: float} */
     public static function components(int $rgb): array
     {
-        return self::wide($rgb) ?? [($rgb >> 16 & 255) / 255, ($rgb >> 8 & 255) / 255, ($rgb & 255) / 255];
+        return self::wide($rgb) ?? [(($rgb >> 16) & 255) / 255, (($rgb >> 8) & 255) / 255, ($rgb & 255) / 255];
     }
 
     /** $a mixed with $b by $k, one of them wide: their extended components mixed, wide only where the mix is outside sRGB. */
@@ -86,7 +89,7 @@ final class WideColor
     {
         [$ar, $ag, $ab] = self::components($a);
         [$br, $bg, $bb] = self::components($b);
-        $m = static fn(float $x, float $y): float => $x * (1 - $k) + $y * $k;
+        $m = static fn(float $x, float $y): float => ($x * (1 - $k)) + ($y * $k);
         return self::of($m($ar, $br), $m($ag, $bg), $m($ab, $bb));
     }
 

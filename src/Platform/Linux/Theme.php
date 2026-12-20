@@ -1,10 +1,12 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Linux;
 
-use MyPHP\{ThemePreferences, ThemeSource};
 use MyPHP\Platform;
+use MyPHP\ThemePreferences;
+use MyPHP\ThemeSource;
 
 /**
  * Dark or light as GTK's settings say: the app's
@@ -58,11 +60,20 @@ final class Theme implements Platform\Theme
             $f->gtk_settings_reset_property($settings, 'gtk-theme-name');
         }
         $name = self::themeName($settings);
-        if ($source === ThemeSource::Light && !$this->lightTheme && strlen($name) > 5 && strcasecmp(substr($name, -5), '-dark') === 0) {
+        if (
+            $source === ThemeSource::Light
+            && !$this->lightTheme
+            && strlen($name) > 5
+            && strcasecmp(substr($name, -5), '-dark') === 0
+        ) {
             $this->lightTheme = true;
             $f->g_object_set($settings, 'gtk-theme-name', substr($name, 0, -5), null);
         }
-        $dark = match ($source) { ThemeSource::Dark => true, ThemeSource::Light => false, ThemeSource::System => self::portalColorScheme() === 1 };
+        $dark = match ($source) {
+            ThemeSource::Dark => true,
+            ThemeSource::Light => false,
+            ThemeSource::System => self::portalColorScheme() === 1,
+        };
         $f->g_object_set($settings, 'gtk-application-prefer-dark-theme', $dark ? 1 : 0, null);
     }
 
@@ -89,14 +100,20 @@ final class Theme implements Platform\Theme
     private static function portalColorScheme(): ?int
     {
         $f = Gtk::ffi();
-        $res = Portal::call(Portal::PATH, 'org.freedesktop.portal.Settings', 'Read', "('org.freedesktop.appearance', 'color-scheme')", '(v)');
+        $res = Portal::call(
+            Portal::PATH,
+            'org.freedesktop.portal.Settings',
+            'Read',
+            "('org.freedesktop.appearance', 'color-scheme')",
+            '(v)',
+        );
         if ($res === null) {
             return null;
         }
         $v = $f->g_variant_get_child_value($res, 0);
         $inner = $f->g_variant_get_variant($v); // the portal wraps it twice
         $f->g_variant_unref($v);
-        while (str_starts_with((string)$f->g_variant_get_type_string($inner), 'v')) {
+        while (str_starts_with((string) $f->g_variant_get_type_string($inner), 'v')) {
             $next = $f->g_variant_get_variant($inner);
             $f->g_variant_unref($inner);
             $inner = $next;

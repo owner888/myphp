@@ -1,9 +1,13 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
 
-use MyPHP\Text\{Boundaries, Layout, Params, System};
+use MyPHP\Text\Boundaries;
+use MyPHP\Text\Layout;
+use MyPHP\Text\Params;
+use MyPHP\Text\System;
 
 /**
  * Shaped text kept for a text control of an app's own (the reference implementation's TextLayout,
@@ -23,12 +27,14 @@ final class TextLayout
     private array $bounds;
 
     /** @param list<Span> $spans */
-    private function __construct(public readonly Layout $layout, public readonly array $spans)
-    {
+    private function __construct(
+        public readonly Layout $layout,
+        public readonly array $spans,
+    ) {
         foreach ($layout->runes as $i => $r) {
             $this->units[$i + 1] = $this->units[$i] + ($r > 0xffff ? 2 : 1);
         }
-        $b = new Boundaries;
+        $b = new Boundaries();
         $b->reset($layout->runes, $layout->params->text);
         $this->bounds = $b->graphemeOffsets();
     }
@@ -50,9 +56,21 @@ final class TextLayout
      * words: a word wider than $width overflows it.
      * @param list<Span> $spans
      */
-    public static function shape(System $sys, array $spans, TextStyle $font, float $size, float $width = 0, int $align = Node::START, bool $rtl = false, bool $justify = false, float $indent = 0, bool $noBreakWords = false): self
-    {
-        $text = ''; $runes = 0; $styles = [];
+    public static function shape(
+        System $sys,
+        array $spans,
+        TextStyle $font,
+        float $size,
+        float $width = 0,
+        int $align = Node::START,
+        bool $rtl = false,
+        bool $justify = false,
+        float $indent = 0,
+        bool $noBreakWords = false,
+    ): self {
+        $text = '';
+        $runes = 0;
+        $styles = [];
         foreach ($spans as $sp) {
             $text .= $sp->text;
             $runes += mb_strlen($sp->text, 'UTF-8');
@@ -65,7 +83,23 @@ final class TextLayout
             $align === Node::END => Params::END,
             default => Params::START,
         };
-        return new self($sys->layout(new Params($text, $font->style($size), $width, align: $a, rtl: $rtl, keepSpaces: true, noBreakWords: $noBreakWords, spans: $styles, indent: $indent, justify: $justify)), $spans);
+        return new self(
+            $sys->layout(
+                new Params(
+                    $text,
+                    $font->style($size),
+                    $width,
+                    align: $a,
+                    rtl: $rtl,
+                    keepSpaces: true,
+                    noBreakWords: $noBreakWords,
+                    spans: $styles,
+                    indent: $indent,
+                    justify: $justify,
+                ),
+            ),
+            $spans,
+        );
     }
 
     /**
@@ -77,7 +111,15 @@ final class TextLayout
     {
         $out = [];
         foreach ($this->layout->lines as $line) {
-            $out[] = new TextLine([$line->x, $line->y, $line->width, $line->height], $line->baseline, $line->ascent, $line->descent, $this->units[$line->start], $this->units[$line->end], $line->rtl);
+            $out[] = new TextLine(
+                [$line->x, $line->y, $line->width, $line->height],
+                $line->baseline,
+                $line->ascent,
+                $line->descent,
+                $this->units[$line->start],
+                $this->units[$line->end],
+                $line->rtl,
+            );
         }
         return $out;
     }
@@ -126,7 +168,10 @@ final class TextLayout
     public function selectionRanges(array $anchor, array $caret): array
     {
         $out = [];
-        foreach ($this->layout->selectionRanges([$this->runeAt($anchor[0], false), $anchor[1]], [$this->runeAt($caret[0], false), $caret[1]]) as [$a, $b]) {
+        foreach ($this->layout->selectionRanges([$this->runeAt($anchor[0], false), $anchor[1]], [
+            $this->runeAt($caret[0], false),
+            $caret[1],
+        ]) as [$a, $b]) {
             $out[] = new TextInputRange($this->units[$a], $this->units[$b]);
         }
         return $out;
@@ -138,7 +183,12 @@ final class TextLayout
         $out = [];
         foreach ($ranges as $r) {
             $r = $r->normalized();
-            $out = $this->layout->appendSelection($out, $this->runeAt($r->start, false), $this->runeAt($r->end, true), false);
+            $out = $this->layout->appendSelection(
+                $out,
+                $this->runeAt($r->start, false),
+                $this->runeAt($r->end, true),
+                false,
+            );
         }
         return $out;
     }
@@ -179,10 +229,15 @@ final class TextLayout
         $out = [];
         foreach ($l->lines as $line) {
             foreach ($line->glyphs as $g) {
-                if (!$g->object) { continue; }
+                if (!$g->object) {
+                    continue;
+                }
                 [$h, $d] = [0.0, 0.0];
                 foreach ($l->params->spans as $sp) {
-                    if ($g->cluster < $sp->end) { [$h, $d] = [$sp->objectHeight + $sp->baselineShift, $sp->objectDescent - $sp->baselineShift]; break; }
+                    if ($g->cluster < $sp->end) {
+                        [$h, $d] = [$sp->objectHeight + $sp->baselineShift, $sp->objectDescent - $sp->baselineShift];
+                        break;
+                    }
                 }
                 $out[] = [$g->cluster, [$g->x, $line->baseline - $h, $g->advance, $h + $d]];
             }
@@ -195,7 +250,9 @@ final class TextLayout
     {
         $index = max(0, min($index, array_last($this->units)));
         $i = self::lowerBound($this->units, $index);
-        if ($this->units[$i] !== $index && !$forward) { $i--; }
+        if ($this->units[$i] !== $index && !$forward) {
+            $i--;
+        }
         $b = self::lowerBound($this->bounds, $i);
         if (($this->bounds[$b] ?? -1) !== $i) {
             $i = $forward ? $this->bounds[min($b, count($this->bounds) - 1)] : $this->bounds[max(0, $b - 1)];
@@ -212,10 +269,15 @@ final class TextLayout
     /** The first index of sorted $a whose value is at least $v. @param list<int> $a */
     private static function lowerBound(array $a, int $v): int
     {
-        $lo = 0; $hi = count($a);
+        $lo = 0;
+        $hi = count($a);
         while ($lo < $hi) {
             $mid = ($lo + $hi) >> 1;
-            if ($a[$mid] < $v) { $lo = $mid + 1; } else { $hi = $mid; }
+            if ($a[$mid] < $v) {
+                $lo = $mid + 1;
+            } else {
+                $hi = $mid;
+            }
         }
         return $lo;
     }

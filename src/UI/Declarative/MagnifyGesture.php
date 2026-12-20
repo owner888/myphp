@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
@@ -13,11 +14,21 @@ final class MagnifyGesture
 {
     public ?Closure $changed = null, $ended = null;
 
-    public function __construct(public readonly float $minimumScaleDelta = 0.01) {}
+    public function __construct(
+        public readonly float $minimumScaleDelta = 0.01,
+    ) {}
 
-    public function onChanged(Closure $action): static { $this->changed = $action; return $this; }
+    public function onChanged(Closure $action): static
+    {
+        $this->changed = $action;
+        return $this;
+    }
 
-    public function onEnded(Closure $action): static { $this->ended = $action; return $this; }
+    public function onEnded(Closure $action): static
+    {
+        $this->ended = $action;
+        return $this;
+    }
 }
 
 final class MagnifyGestureValue

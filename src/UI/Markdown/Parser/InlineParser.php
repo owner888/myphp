@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Markdown\Parser;
@@ -57,11 +58,17 @@ final class InlineParser
     {
         [$text] = $d->contentOf($i);
         // Paragraphs and headings are trimmed of spaces and tabs.
-        $a = 0; $b = strlen($text);
-        while ($a < $b && ($text[$a] === ' ' || $text[$a] === "\t" || $text[$a] === "\n")) { $a++; }
-        while ($b > $a && ($text[$b - 1] === ' ' || $text[$b - 1] === "\t" || $text[$b - 1] === "\n")) { $b--; }
+        $a = 0;
+        $b = strlen($text);
+        while ($a < $b && ($text[$a] === ' ' || $text[$a] === "\t" || $text[$a] === "\n")) {
+            $a++;
+        }
+        while ($b > $a && ($text[$b - 1] === ' ' || $text[$b - 1] === "\t" || $text[$b - 1] === "\n")) {
+            $b--;
+        }
         $s = substr($text, $a, $b - $a);
-        $this->d = $d; $this->ext = $d->ext;
+        $this->d = $d;
+        $this->ext = $d->ext;
         $this->labels = [];
         $this->hide = -1;
         $healFrom = strlen($s);
@@ -81,16 +88,23 @@ final class InlineParser
     /** Parses $s into the node tree, node 0 its root. */
     private function run(string $s): void
     {
-        $this->s = $s; $this->pos = 0;
+        $this->s = $s;
+        $this->pos = 0;
         $root = new InlineNode(Inline::TEXT, '', 0, strlen($s));
         $this->nodes = [$root];
         $this->dl = [];
         $this->br = [];
-        $this->last = -1; $this->lastB = -1; $this->linked = 0;
+        $this->last = -1;
+        $this->lastB = -1;
+        $this->linked = 0;
         $this->scannedBackticks = false;
         $this->html = ['pi' => -1, 'comment' => -1, 'cdata' => -1, 'decl' => -1];
         $this->noMath = -1;
-        $this->noDollar = -1; $this->noParen = -1; $this->noBracket = -1; $this->openMath = -1; $this->openDollar = -1;
+        $this->noDollar = -1;
+        $this->noParen = -1;
+        $this->noBracket = -1;
+        $this->openMath = -1;
+        $this->openDollar = -1;
         $this->leftover = [];
         $n = strlen($s);
         while ($this->pos < $n) {
@@ -114,7 +128,8 @@ final class InlineParser
         $n = $this->nodes[$child];
         $n->parent = $parent;
         $p = $this->nodes[$parent];
-        $n->prev = $p->last; $n->next = -1;
+        $n->prev = $p->last;
+        $n->next = -1;
         if ($p->last >= 0) {
             $this->nodes[$p->last]->next = $child;
         } else {
@@ -136,7 +151,9 @@ final class InlineParser
         } elseif ($n->parent >= 0) {
             $this->nodes[$n->parent]->last = $n->prev;
         }
-        $n->parent = -1; $n->prev = -1; $n->next = -1;
+        $n->parent = -1;
+        $n->prev = -1;
+        $n->next = -1;
     }
 
     private function insertAfter(int $c, int $sib): void
@@ -144,7 +161,9 @@ final class InlineParser
         $this->unlink($sib);
         $n = $this->nodes[$c];
         $s = $this->nodes[$sib];
-        $s->parent = $n->parent; $s->prev = $c; $s->next = $n->next;
+        $s->parent = $n->parent;
+        $s->prev = $c;
+        $s->next = $n->next;
         if ($n->next >= 0) {
             $this->nodes[$n->next]->prev = $sib;
         } elseif ($n->parent >= 0) {
@@ -158,7 +177,9 @@ final class InlineParser
         $this->unlink($sib);
         $n = $this->nodes[$c];
         $s = $this->nodes[$sib];
-        $s->parent = $n->parent; $s->next = $c; $s->prev = $n->prev;
+        $s->parent = $n->parent;
+        $s->next = $c;
+        $s->prev = $n->prev;
         if ($n->prev >= 0) {
             $this->nodes[$n->prev]->next = $sib;
         } elseif ($n->parent >= 0) {
@@ -177,7 +198,12 @@ final class InlineParser
         if ($l >= 0) {
             $n = $this->nodes[$l];
             // A plain node's text is the subject's bytes it spans, which its length tells (Go compares the slice, the same bytes, at once).
-            if ($n->kind === Inline::TEXT && $n->plain && $n->end === $a && ($n->lazy || strlen($n->text) === $n->end - $n->start)) {
+            if (
+                $n->kind === Inline::TEXT
+                && $n->plain
+                && $n->end === $a
+                && ($n->lazy || strlen($n->text) === ($n->end - $n->start))
+            ) {
                 $n->end = $b;
                 $n->lazy = true;
                 return;
@@ -239,7 +265,7 @@ final class InlineParser
                 $this->pos++;
                 break;
             case '!':
-                if ($this->pos + 1 < strlen($s) && $s[$this->pos + 1] === '[') {
+                if (($this->pos + 1) < strlen($s) && $s[$this->pos + 1] === '[') {
                     $n = $this->addLiteral($this->pos === $this->hide ? '' : '![', $this->pos, $this->pos + 2);
                     $this->addBracket($n, $this->pos + 2, true);
                     $this->pos += 2;
@@ -289,7 +315,8 @@ final class InlineParser
     /** Adds the text up to the next byte that may start syntax. */
     private function parseString(): void
     {
-        $s = $this->s; $n = strlen($s);
+        $s = $this->s;
+        $n = strlen($s);
         $j = $this->pos + 1;
         while ($j < $n) {
             $j += strcspn($s, self::SPECIAL, $j);
@@ -297,10 +324,12 @@ final class InlineParser
                 break;
             }
             $c = $s[$j];
-            if ($c === 'w' && (substr($s, $j, 4) !== 'www.' || ($this->ext & Extensions::AUTOLINKS) === 0)
+            if (
+                $c === 'w' && (substr($s, $j, 4) !== 'www.' || ($this->ext & Extensions::AUTOLINKS) === 0)
                 || $c === ':' && (substr($s, $j, 3) !== '://' || ($this->ext & Extensions::AUTOLINKS) === 0)
                 || $c === '$' && ($this->ext & Extensions::MATH) === 0
-                || $c === '~' && ($this->ext & Extensions::STRIKETHROUGH) === 0) {
+                || $c === '~' && ($this->ext & Extensions::STRIKETHROUGH) === 0
+            ) {
                 $j++;
                 continue;
             }
@@ -320,7 +349,7 @@ final class InlineParser
             $n = $this->nodes[$l];
             if ($n->kind === Inline::TEXT && str_ends_with($this->text($l), ' ')) {
                 $t = rtrim($n->text, ' ');
-                $hard = strlen($n->text) - strlen($t) >= 2;
+                $hard = (strlen($n->text) - strlen($t)) >= 2;
                 $n->text = $t;
                 if ($n->plain) {
                     $n->end = $n->start + strlen($t);
@@ -330,12 +359,15 @@ final class InlineParser
         $c = $this->newNode($hard ? Inline::LINE_BREAK : Inline::SOFT_BREAK, '', $this->pos - 1, $this->pos);
         $this->appendChild(0, $c);
         $len = strlen($this->s);
-        while ($this->pos < $len && ($this->s[$this->pos] === ' ' || $this->s[$this->pos] === "\t")) { $this->pos++; }
+        while ($this->pos < $len && ($this->s[$this->pos] === ' ' || $this->s[$this->pos] === "\t")) {
+            $this->pos++;
+        }
     }
 
     private function parseBackslash(): void
     {
-        $s = $this->s; $len = strlen($s);
+        $s = $this->s;
+        $len = strlen($s);
         $this->pos++;
         if ($this->pos < $len) {
             $c = $s[$this->pos];
@@ -343,7 +375,9 @@ final class InlineParser
                 $this->pos++;
                 $n = $this->newNode(Inline::LINE_BREAK, '', $this->pos - 2, $this->pos);
                 $this->appendChild(0, $n);
-                while ($this->pos < $len && ($s[$this->pos] === ' ' || $s[$this->pos] === "\t")) { $this->pos++; }
+                while ($this->pos < $len && ($s[$this->pos] === ' ' || $s[$this->pos] === "\t")) {
+                    $this->pos++;
+                }
                 return;
             }
             if (($c === '(' || $c === '[') && ($this->ext & Extensions::MATH) !== 0) {
@@ -353,7 +387,11 @@ final class InlineParser
                 if ($none < 0 || $this->pos < $none) {
                     $f = strpos($s, $end, $this->pos + 1);
                     if ($f === false) {
-                        if ($c === '[') { $this->noBracket = $this->pos; } else { $this->noParen = $this->pos; }
+                        if ($c === '[') {
+                            $this->noBracket = $this->pos;
+                        } else {
+                            $this->noParen = $this->pos;
+                        }
                     } else {
                         $k = $f - ($this->pos + 1);
                     }
@@ -381,9 +419,12 @@ final class InlineParser
 
     private function parseBackticks(): void
     {
-        $s = $this->s; $len = strlen($s);
+        $s = $this->s;
+        $len = strlen($s);
         $start = $this->pos;
-        while ($this->pos < $len && $s[$this->pos] === '`') { $this->pos++; }
+        while ($this->pos < $len && $s[$this->pos] === '`') {
+            $this->pos++;
+        }
         $n = $this->pos - $start;
         $after = $this->pos;
         $end = $this->scanCloseBackticks($n);
@@ -392,7 +433,12 @@ final class InlineParser
             if (str_contains($content, "\n")) {
                 $content = str_replace("\n", ' ', $content);
             }
-            if (strlen($content) >= 2 && $content[0] === ' ' && $content[strlen($content) - 1] === ' ' && trim($content, ' ') !== '') {
+            if (
+                strlen($content) >= 2
+                && $content[0] === ' '
+                && $content[strlen($content) - 1] === ' '
+                && trim($content, ' ') !== ''
+            ) {
                 $content = substr($content, 1, -1);
             }
             $c = $this->newNode(Inline::CODE, $content, $start, $end);
@@ -413,12 +459,15 @@ final class InlineParser
         if ($this->scannedBackticks && $this->backticks[$n] <= $this->pos) {
             return 0;
         }
-        $s = $this->s; $len = strlen($s);
+        $s = $this->s;
+        $len = strlen($s);
         $i = $this->pos;
         while (($k = strpos($s, '`', $i)) !== false) {
             $i = $k;
             $j = $i;
-            while ($j < $len && $s[$j] === '`') { $j++; }
+            while ($j < $len && $s[$j] === '`') {
+                $j++;
+            }
             $m = $j - $i;
             if ($m <= self::MAX_BACKTICKS) {
                 $this->backticks[$m] = $i;
@@ -435,7 +484,8 @@ final class InlineParser
     /** Reads math between $$ (or $ with DOLLAR_MATH) at pos. */
     private function parseDollar(): bool
     {
-        $s = $this->s; $len = strlen($s);
+        $s = $this->s;
+        $len = strlen($s);
         $start = $this->pos;
         if (substr($s, $start, 2) === '$$') {
             if ($this->noMath >= 0 && $start >= $this->noMath) {
@@ -463,7 +513,13 @@ final class InlineParser
             return false;
         }
         // A dollar followed by a space or a digit is money, not math.
-        if ($start + 1 >= $len || $s[$start + 1] === ' ' || $s[$start + 1] === "\t" || $s[$start + 1] === "\n" || Scan::isDigit($s[$start + 1])) {
+        if (
+            ($start + 1) >= $len
+            || $s[$start + 1] === ' '
+            || $s[$start + 1] === "\t"
+            || $s[$start + 1] === "\n"
+            || Scan::isDigit($s[$start + 1])
+        ) {
             return false;
         }
         if ($this->noDollar >= 0 && $start >= $this->noDollar) {
@@ -474,13 +530,13 @@ final class InlineParser
             if ($c === '\\') {
                 $j++;
             } elseif ($c === "\n") {
-                if ($j + 1 < $len && $s[$j + 1] === "\n") {
+                if (($j + 1) < $len && $s[$j + 1] === "\n") {
                     $this->noDollar = $start;
                     return false;
                 }
             } elseif ($c === '$') {
                 $p = $s[$j - 1];
-                if ($p === ' ' || $p === "\t" || $p === "\n" || $j + 1 < $len && Scan::isDigit($s[$j + 1])) {
+                if ($p === ' ' || $p === "\t" || $p === "\n" || ($j + 1) < $len && Scan::isDigit($s[$j + 1])) {
                     continue;
                 }
                 $n = $this->newNode(Inline::MATH, substr($s, $start + 1, $j - $start - 1), $start, $j + 1);
@@ -530,18 +586,35 @@ final class InlineParser
         $j = $i + 1;
         // A URI: a scheme of 2 to 32 characters, a colon, no spaces or <>.
         $k = $j;
-        while ($k < $len && $k - $j < 33 && (Scan::isLetter($s[$k]) || $k > $j && (Scan::isDigit($s[$k]) || $s[$k] === '+' || $s[$k] === '.' || $s[$k] === '-'))) { $k++; }
+        while (
+            $k < $len
+            && ($k - $j) < 33
+            && (
+                Scan::isLetter($s[$k])
+                || $k > $j
+                && (Scan::isDigit($s[$k]) || $s[$k] === '+' || $s[$k] === '.' || $s[$k] === '-')
+            )
+        ) {
+            $k++;
+        }
         $n = $k - $j;
         if ($n >= 2 && $n <= 32 && $k < $len && $s[$k] === ':') {
             $e = $k + 1;
-            while ($e < $len && ord($s[$e]) > 0x20 && $s[$e] !== '<' && $s[$e] !== '>') { $e++; }
+            while ($e < $len && ord($s[$e]) > 0x20 && $s[$e] !== '<' && $s[$e] !== '>') {
+                $e++;
+            }
             if ($e < $len && $s[$e] === '>') {
                 return [$e + 1 - $i, substr($s, $j, $e - $j)];
             }
         }
         // An email address.
         $k = $j;
-        while ($k < $len && (Scan::isLetter($s[$k]) || Scan::isDigit($s[$k]) || str_contains(".!#\$%&'*+/=?^_`{|}~-", $s[$k]))) { $k++; }
+        while (
+            $k < $len
+            && (Scan::isLetter($s[$k]) || Scan::isDigit($s[$k]) || str_contains(".!#\$%&'*+/=?^_`{|}~-", $s[$k]))
+        ) {
+            $k++;
+        }
         if ($k === $j || $k >= $len || $s[$k] !== '@') {
             return [0, ''];
         }
@@ -549,8 +622,10 @@ final class InlineParser
         while (true) {
             // A label: alphanumerics and inner hyphens, at most 63.
             $l = $e;
-            while ($e < $len && (Scan::isLetter($s[$e]) || Scan::isDigit($s[$e]) || $s[$e] === '-') && $e - $l < 64) { $e++; }
-            if ($e === $l || $e - $l > 63 || $s[$l] === '-' || $s[$e - 1] === '-') {
+            while ($e < $len && (Scan::isLetter($s[$e]) || Scan::isDigit($s[$e]) || $s[$e] === '-') && ($e - $l) < 64) {
+                $e++;
+            }
+            if ($e === $l || ($e - $l) > 63 || $s[$l] === '-' || $s[$e - 1] === '-') {
                 return [0, ''];
             }
             if ($e < $len && $s[$e] === '.') {
@@ -568,27 +643,35 @@ final class InlineParser
     /** A run of delimiter $c at pos: its length, and whether it can open and close emphasis. @return array{0: int, 1: bool, 2: bool} */
     private function scanDelims(string $c): array
     {
-        $s = $this->s; $len = strlen($s);
+        $s = $this->s;
+        $len = strlen($s);
         $i = $this->pos;
-        while ($i < $len && $s[$i] === $c) { $i++; }
+        while ($i < $len && $s[$i] === $c) {
+            $i++;
+        }
         $n = $i - $this->pos;
         $before = $this->pos > 0 ? Scan::lastRune($s, $this->pos) : 0x0A;
         $after = $i < $len ? Scan::rune($s, $i)[0] : 0x0A;
-        $afterSpace = Scan::isUnicodeSpace($after); $afterPunct = Scan::isPunct($after);
-        $beforeSpace = Scan::isUnicodeSpace($before); $beforePunct = Scan::isPunct($before);
+        $afterSpace = Scan::isUnicodeSpace($after);
+        $afterPunct = Scan::isPunct($after);
+        $beforeSpace = Scan::isUnicodeSpace($before);
+        $beforePunct = Scan::isPunct($before);
         $left = !$afterSpace && (!$afterPunct || $beforeSpace || $beforePunct);
         $right = !$beforeSpace && (!$beforePunct || $afterSpace || $afterPunct);
         if ($c === '_') {
             $canOpen = $left && (!$right || $beforePunct);
             $canClose = $right && (!$left || $afterPunct);
         } elseif ($c === '~') {
-            $canOpen = $left; $canClose = $right;
+            $canOpen = $left;
+            $canClose = $right;
             // A tilde between letters or digits is not strikethrough, as 20~25, which language models write for ranges.
             if ($n === 1 && Scan::isAlnum($before) && Scan::isAlnum($after)) {
-                $canOpen = false; $canClose = false;
+                $canOpen = false;
+                $canClose = false;
             }
         } else {
-            $canOpen = $left; $canClose = $right;
+            $canOpen = $left;
+            $canClose = $right;
         }
         return [$n, $canOpen, $canClose];
     }
@@ -623,7 +706,8 @@ final class InlineParser
         } else {
             $this->last = $d->prev;
         }
-        $d->prev = -1; $d->next = -1;
+        $d->prev = -1;
+        $d->next = -1;
         $d->n = -1; // removed
     }
 
@@ -646,7 +730,7 @@ final class InlineParser
             $found = false;
             while ($opener >= 0 && $this->dl[$opener]->at >= $openersBottom[$cd->orig % 3][$ci]) {
                 $od = $this->dl[$opener];
-                $odd = ($cd->canOpen || $od->canClose) && $cd->orig % 3 !== 0 && ($od->orig + $cd->orig) % 3 === 0;
+                $odd = ($cd->canOpen || $od->canClose) && ($cd->orig % 3) !== 0 && (($od->orig + $cd->orig) % 3) === 0;
                 if ($od->c === $cd->c && $od->canOpen && !$odd) {
                     $found = true;
                     break;
@@ -687,12 +771,15 @@ final class InlineParser
     /** Wraps what is between $opener and $closer in emphasis, one or two delimiters of each, and returns the next closer to look at. */
     private function insertEmph(int $opener, int $closer): int
     {
-        $od = $this->dl[$opener]; $cd = $this->dl[$closer];
+        $od = $this->dl[$opener];
+        $cd = $this->dl[$closer];
         $use = $cd->n >= 2 && $od->n >= 2 ? 2 : 1;
-        $on = $od->node; $cn = $cd->node;
+        $on = $od->node;
+        $cn = $cd->node;
         $od->n -= $use;
         $cd->n -= $use;
-        $o = $this->nodes[$on]; $c = $this->nodes[$cn];
+        $o = $this->nodes[$on];
+        $c = $this->nodes[$cn];
         $o->text = substr($o->text, 0, strlen($o->text) - $use);
         $o->end -= $use;
         $c->text = substr($c->text, 0, strlen($c->text) - $use);
@@ -728,9 +815,11 @@ final class InlineParser
     private function insertStrike(int $opener, int $closer): int
     {
         $next = $this->dl[$closer]->next;
-        $odn = $this->dl[$opener]->n; $cdn = $this->dl[$closer]->n;
+        $odn = $this->dl[$opener]->n;
+        $cdn = $this->dl[$closer]->n;
         if ($odn === $cdn) {
-            $on = $this->dl[$opener]->node; $cn = $this->dl[$closer]->node;
+            $on = $this->dl[$opener]->node;
+            $cn = $this->dl[$closer]->node;
             $st = $this->newNode(Inline::STRIKETHROUGH, '', $this->nodes[$on]->start, $this->nodes[$cn]->end);
             for ($t = $this->nodes[$on]->next; $t >= 0 && $t !== $cn;) {
                 $n = $this->nodes[$t]->next;
@@ -767,7 +856,8 @@ final class InlineParser
 
     private function parseCloseBracket(): void
     {
-        $s = $this->s; $len = strlen($s);
+        $s = $this->s;
+        $len = strlen($s);
         $this->pos++;
         $start = $this->pos; // after ]
         if ($this->lastB < 0) {
@@ -780,7 +870,8 @@ final class InlineParser
             $this->popBracket();
             return;
         }
-        $dest = ''; $title = '';
+        $dest = '';
+        $title = '';
         $matched = false;
         // An inline link.
         if ($this->pos < $len && $s[$this->pos] === '(') {
@@ -815,11 +906,14 @@ final class InlineParser
             // A reference: [text][label], [text][] or [text].
             $before = $this->pos;
             $n = $this->parseLinkLabel();
-            $label = ''; $has = false;
+            $label = '';
+            $has = false;
             if ($n > 2) {
-                $label = substr($s, $before, $n); $has = true;
+                $label = substr($s, $before, $n);
+                $has = true;
             } elseif (!$op->bracketAfter) {
-                $label = substr($s, $op->index - 1, $start - $op->index + 1); $has = true;
+                $label = substr($s, $op->index - 1, $start - $op->index + 1);
+                $has = true;
             }
             if ($n === 0) {
                 $this->pos = $start;
@@ -830,7 +924,9 @@ final class InlineParser
                     $this->noteLabel($key);
                     $r = $this->d->refs[$key] ?? null;
                     if ($r !== null) {
-                        $dest = $r['dest']; $title = $r['title']; $matched = true;
+                        $dest = $r['dest'];
+                        $title = $r['title'];
+                        $matched = true;
                     }
                 }
             }
@@ -838,7 +934,8 @@ final class InlineParser
         if ($matched) {
             $openStart = $this->nodes[$op->node]->start;
             $l = $this->newNode($op->image ? Inline::IMAGE : Inline::LINK, '', $openStart, $this->pos);
-            $this->nodes[$l]->dest = $dest; $this->nodes[$l]->title = $title;
+            $this->nodes[$l]->dest = $dest;
+            $this->nodes[$l]->title = $title;
             for ($t = $this->nodes[$op->node]->next; $t >= 0;) {
                 $next = $this->nodes[$t]->next;
                 $this->unlink($t);
@@ -855,12 +952,25 @@ final class InlineParser
             return;
         }
         // A footnote reference: [^label], when the footnote is defined.
-        if (($this->ext & Extensions::FOOTNOTES) !== 0 && !$op->image && !$op->bracketAfter && $op->index < $start - 1 && $s[$op->index] === '^' && $start - 1 > $op->index + 1 && $start - 1 - $op->index <= 1000) {
+        if (
+            ($this->ext & Extensions::FOOTNOTES) !== 0
+            && !$op->image
+            && !$op->bracketAfter
+            && $op->index < ($start - 1)
+            && $s[$op->index] === '^'
+            && ($start - 1) > ($op->index + 1)
+            && ($start - 1 - $op->index) <= 1000
+        ) {
             $key = Document::normalizeLabel(substr($s, $op->index + 1, $start - 2 - $op->index));
             $this->noteLabel('^' . $key);
             if (isset($this->d->notes[$key])) {
                 $this->pos = $start;
-                $f = $this->newNode(Inline::FOOTNOTE_REF, substr($s, $op->index + 1, $start - 2 - $op->index), $this->nodes[$op->node]->start, $start);
+                $f = $this->newNode(
+                    Inline::FOOTNOTE_REF,
+                    substr($s, $op->index + 1, $start - 2 - $op->index),
+                    $this->nodes[$op->node]->start,
+                    $start,
+                );
                 $this->processEmphasis($op->index, false);
                 for ($t = $this->nodes[$op->node]->next; $t >= 0;) {
                     $next = $this->nodes[$t]->next;
@@ -888,30 +998,36 @@ final class InlineParser
     /** Skips spaces and tabs, and one line ending with those around it. */
     private function spnl(): void
     {
-        $s = $this->s; $len = strlen($s);
-        while ($this->pos < $len && ($s[$this->pos] === ' ' || $s[$this->pos] === "\t")) { $this->pos++; }
+        $s = $this->s;
+        $len = strlen($s);
+        while ($this->pos < $len && ($s[$this->pos] === ' ' || $s[$this->pos] === "\t")) {
+            $this->pos++;
+        }
         if ($this->pos < $len && $s[$this->pos] === "\n") {
             $this->pos++;
-            while ($this->pos < $len && ($s[$this->pos] === ' ' || $s[$this->pos] === "\t")) { $this->pos++; }
+            while ($this->pos < $len && ($s[$this->pos] === ' ' || $s[$this->pos] === "\t")) {
+                $this->pos++;
+            }
         }
     }
 
     /** The length of a link label at pos, [ and ] included, or 0. */
     private function parseLinkLabel(): int
     {
-        $s = $this->s; $len = strlen($s);
+        $s = $this->s;
+        $len = strlen($s);
         $i = $this->pos;
         if ($i >= $len || $s[$i] !== '[') {
             return 0;
         }
-        for ($j = $i + 1; $j < $len && $j - $i <= 1001; $j++) {
+        for ($j = $i + 1; $j < $len && ($j - $i) <= 1001; $j++) {
             $c = $s[$j];
             if ($c === '\\') {
                 $j++;
             } elseif ($c === '[') {
                 return 0;
             } elseif ($c === ']') {
-                if ($j - $i > 1000) {
+                if (($j - $i) > 1000) {
                     return 0;
                 }
                 $this->pos = $j + 1;
@@ -924,13 +1040,14 @@ final class InlineParser
     /** A link destination at pos, <…> or bare with balanced parentheses; null for none. */
     private function parseLinkDestination(): ?string
     {
-        $s = $this->s; $len = strlen($s);
+        $s = $this->s;
+        $len = strlen($s);
         $i = $this->pos;
         if ($i < $len && $s[$i] === '<') {
             for ($j = $i + 1; $j < $len; $j++) {
                 $c = $s[$j];
                 if ($c === '\\') {
-                    if ($j + 1 < $len && Scan::isEscapable($s[$j + 1])) {
+                    if (($j + 1) < $len && Scan::isEscapable($s[$j + 1])) {
                         $j++;
                     }
                 } elseif ($c === "\n" || $c === '<') {
@@ -946,7 +1063,7 @@ final class InlineParser
         $j = $i;
         while ($j < $len) {
             $c = $s[$j];
-            if ($c === '\\' && $j + 1 < $len && Scan::isEscapable($s[$j + 1])) {
+            if ($c === '\\' && ($j + 1) < $len && Scan::isEscapable($s[$j + 1])) {
                 $j += 2;
             } elseif ($c === '(') {
                 $parens++;
@@ -979,7 +1096,8 @@ final class InlineParser
     /** A link title at pos: "…", '…' or (…); null for none. */
     private function parseLinkTitle(): ?string
     {
-        $s = $this->s; $len = strlen($s);
+        $s = $this->s;
+        $len = strlen($s);
         $i = $this->pos;
         if ($i >= $len) {
             return null;
@@ -992,7 +1110,7 @@ final class InlineParser
         }
         for ($j = $i + 1; $j < $len; $j++) {
             $c = $s[$j];
-            if ($c === '\\' && $j + 1 < $len) {
+            if ($c === '\\' && ($j + 1) < $len) {
                 $j++;
             } elseif ($c === $end) {
                 $this->pos = $j + 1;
@@ -1007,9 +1125,11 @@ final class InlineParser
     /** Reads a link reference definition at the start of $s, adding it to the document unless its label is defined, and returns its length, or 0; $at is the offset of $s in the source. */
     public function parseReference(Document $d, string $s, int $at): int
     {
-        $saveS = $this->s; $savePos = $this->pos;
+        $saveS = $this->s;
+        $savePos = $this->pos;
         try {
-            $this->s = $s; $this->pos = 0;
+            $this->s = $s;
+            $this->pos = 0;
             $len = strlen($s);
             $n = $this->parseLinkLabel();
             if ($n === 0) {
@@ -1036,7 +1156,9 @@ final class InlineParser
             }
             $atEnd = function () use ($s, $len): bool {
                 $j = $this->pos;
-                while ($j < $len && ($s[$j] === ' ' || $s[$j] === "\t")) { $j++; }
+                while ($j < $len && ($s[$j] === ' ' || $s[$j] === "\t")) {
+                    $j++;
+                }
                 if ($j === $len || $s[$j] === "\n") {
                     if ($j < $len) {
                         $j++;
@@ -1063,7 +1185,8 @@ final class InlineParser
             $d->define($key, $dest, $title ?? '', $at);
             return $this->pos;
         } finally {
-            $this->s = $saveS; $this->pos = $savePos;
+            $this->s = $saveS;
+            $this->pos = $savePos;
         }
     }
 
@@ -1083,9 +1206,16 @@ final class InlineParser
                     continue;
                 }
                 $i = count($out);
-                $in = new Inline($nd->kind, $nd->text, $nd->dest, $nd->title,
-                    $m->source($base + min($nd->start, $healFrom)), $m->source($base + min($nd->end, $healFrom)),
-                    auto: $nd->auto, display: $nd->display);
+                $in = new Inline(
+                    $nd->kind,
+                    $nd->text,
+                    $nd->dest,
+                    $nd->title,
+                    $m->source($base + min($nd->start, $healFrom)),
+                    $m->source($base + min($nd->end, $healFrom)),
+                    auto: $nd->auto,
+                    display: $nd->display,
+                );
                 if ($nd->end > $healFrom && ($nd->kind === Inline::LINK || $nd->kind === Inline::IMAGE)) {
                     $in->pending = true;
                 }
@@ -1114,7 +1244,11 @@ final class InlineParser
                 continue;
             }
             $last = $c;
-            for ($nx = $this->nodes[$c]->next; $nx >= 0 && $this->nodes[$nx]->kind === Inline::TEXT; $nx = $this->nodes[$nx]->next) {
+            for (
+                $nx = $this->nodes[$c]->next;
+                $nx >= 0 && $this->nodes[$nx]->kind === Inline::TEXT;
+                $nx = $this->nodes[$nx]->next
+            ) {
                 $last = $nx;
             }
             if ($last === $c) {
@@ -1122,11 +1256,14 @@ final class InlineParser
             }
             $first = $this->nodes[$c];
             $exact = true;
-            for ($k = $c; ; $k = $this->nodes[$k]->next) {
+            for ($k = $c;; $k = $this->nodes[$k]->next) {
                 $this->text($k);
                 $nd = $this->nodes[$k];
                 $e = min($nd->end, $sl);
-                if ($nd->text !== substr($this->s, $nd->start, max(0, $e - $nd->start)) || $k !== $c && $nd->start !== $this->nodes[$nd->prev]->end) {
+                if (
+                    $nd->text !== substr($this->s, $nd->start, max(0, $e - $nd->start))
+                    || $k !== $c && $nd->start !== $this->nodes[$nd->prev]->end
+                ) {
                     $exact = false;
                 }
                 if ($k === $last) {
@@ -1138,7 +1275,7 @@ final class InlineParser
                 $first->text = substr($this->s, $first->start, $end - $first->start);
             } else {
                 $b = '';
-                for ($k = $c; ; $k = $this->nodes[$k]->next) {
+                for ($k = $c;; $k = $this->nodes[$k]->next) {
                     $b .= $this->nodes[$k]->text;
                     if ($k === $last) {
                         break;
@@ -1146,7 +1283,8 @@ final class InlineParser
                 }
                 $first->text = $b;
             }
-            $first->end = $end; $first->plain = false;
+            $first->end = $end;
+            $first->plain = false;
             for ($k = $this->nodes[$c]->next; $k >= 0;) {
                 $nx = $this->nodes[$k]->next;
                 $this->unlink($k);
@@ -1179,7 +1317,8 @@ final class InlineParser
     /** Where a link ends once trailing punctuation, an entity-like ending and unbalanced parentheses are left out. */
     private static function autolinkDelim(string $data, int $end): int
     {
-        $open = 0; $closing = 0;
+        $open = 0;
+        $closing = 0;
         for ($i = 0; $i < $end; $i++) {
             $c = $data[$i];
             if ($c === '<') {
@@ -1202,8 +1341,10 @@ final class InlineParser
                 $end--;
             } elseif ($c === ';') {
                 $k = $end - 2;
-                while ($k > 0 && Scan::isLetter($data[$k])) { $k--; }
-                if ($k < $end - 2 && $data[$k] === '&') {
+                while ($k > 0 && Scan::isLetter($data[$k])) {
+                    $k--;
+                }
+                if ($k < ($end - 2) && $data[$k] === '&') {
                     $end = $k;
                 } else {
                     $end--;
@@ -1218,16 +1359,19 @@ final class InlineParser
     /** The length of the domain at the start of $data, 0 if it has an underscore in its last two segments, or, unless $short, no dot. */
     private static function checkDomain(string $data, bool $short): int
     {
-        $np = 0; $us1 = 0; $us2 = 0;
+        $np = 0;
+        $us1 = 0;
+        $us2 = 0;
         $len = strlen($data);
-        for ($i = 1; $i < $len - 1; $i++) {
-            if ($data[$i] === '\\' && $i < $len - 2) {
+        for ($i = 1; $i < ($len - 1); $i++) {
+            if ($data[$i] === '\\' && $i < ($len - 2)) {
                 $i++;
             }
             if ($data[$i] === '_') {
                 $us2++;
             } elseif ($data[$i] === '.') {
-                $us1 = $us2; $us2 = 0;
+                $us1 = $us2;
+                $us2 = 0;
                 $np++;
             } elseif (!self::isHostChar($data, $i) && $data[$i] !== '-') {
                 break;
@@ -1261,7 +1405,9 @@ final class InlineParser
             return false;
         }
         $dl = strlen($data);
-        while ($end < $dl && !self::isSpaceByte($data[$end]) && $data[$end] !== '<') { $end++; }
+        while ($end < $dl && !self::isSpaceByte($data[$end]) && $data[$end] !== '<') {
+            $end++;
+        }
         $end = self::autolinkDelim($data, $end);
         if ($end === 0) {
             return false;
@@ -1289,14 +1435,17 @@ final class InlineParser
             return false;
         }
         $this->text($last);
-        $rewind = 0; $tl = strlen($ln->text);
-        while ($rewind < $tl && Scan::isLetter($ln->text[$tl - 1 - $rewind])) { $rewind++; }
+        $rewind = 0;
+        $tl = strlen($ln->text);
+        while ($rewind < $tl && Scan::isLetter($ln->text[$tl - 1 - $rewind])) {
+            $rewind++;
+        }
         $start = $pos - $rewind;
         $scheme = strtolower(substr($s, $start, $pos - $start));
         if ($scheme !== 'http' && $scheme !== 'https' && $scheme !== 'ftp') {
             return false;
         }
-        if (strlen($s) <= $pos + 3 || !self::isHostChar($s, $pos + 3)) {
+        if (strlen($s) <= ($pos + 3) || !self::isHostChar($s, $pos + 3)) {
             return false;
         }
         $data = substr($s, $pos);
@@ -1306,7 +1455,9 @@ final class InlineParser
         }
         $end = 3 + $n;
         $dl = strlen($data);
-        while ($end < $dl && !self::isSpaceByte($data[$end]) && $data[$end] !== '<') { $end++; }
+        while ($end < $dl && !self::isSpaceByte($data[$end]) && $data[$end] !== '<') {
+            $end++;
+        }
         $end = self::autolinkDelim($data, $end);
         if ($end === 0) {
             return false;
@@ -1359,7 +1510,8 @@ final class InlineParser
             }
             [$a, $b, $mailto] = $found;
             $source = substr($this->s, $nd->start, max(0, min($nd->end, strlen($this->s)) - $nd->start));
-            $start = $nd->start; $end = $nd->end;
+            $start = $nd->start;
+            $end = $nd->end;
             $la = $nd->start + Scan::literalToSource($source, $data, $a);
             $lb = $nd->start + Scan::literalToSource($source, $data, $b);
             $dest = substr($data, $a, $b - $a);
@@ -1372,7 +1524,9 @@ final class InlineParser
             $t = $this->newNode(Inline::TEXT, substr($data, $a, $b - $a), $la, $lb);
             $this->appendChild($l, $t);
             $post = $this->newNode(Inline::TEXT, substr($data, $b), $lb, $end);
-            $nd->text = substr($data, 0, $a); $nd->start = $start; $nd->end = $la;
+            $nd->text = substr($data, 0, $a);
+            $nd->start = $start;
+            $nd->end = $la;
             $this->insertAfter($c, $l);
             $this->insertAfter($l, $post);
             $c = $post;
@@ -1390,7 +1544,8 @@ final class InlineParser
                 return null;
             }
             $maxRewind = $at - $offset;
-            $auto = true; $xmpp = false;
+            $auto = true;
+            $xmpp = false;
             while (true) { // foundAt
                 $base = $offset + $maxRewind; // the @
                 $rewind = 0;
@@ -1405,7 +1560,8 @@ final class InlineParser
                             continue;
                         }
                         if (self::validProtocol('xmpp:', $data, $base, $rewind)) {
-                            $auto = false; $xmpp = true;
+                            $auto = false;
+                            $xmpp = true;
                             continue;
                         }
                     }
@@ -1418,7 +1574,7 @@ final class InlineParser
                 $np = 0;
                 $linkEnd = 1;
                 $again = false;
-                for (; $linkEnd < $len - $base; $linkEnd++) {
+                for (; $linkEnd < ($len - $base); $linkEnd++) {
                     $ch = $data[$base + $linkEnd];
                     if (Scan::isLetter($ch) || Scan::isDigit($ch)) {
                     } elseif ($ch === '@') {
@@ -1426,7 +1582,11 @@ final class InlineParser
                         $maxRewind = $linkEnd - 1;
                         $again = true;
                         break;
-                    } elseif ($ch === '.' && $linkEnd < $len - $base - 1 && (Scan::isLetter($data[$base + $linkEnd + 1]) || Scan::isDigit($data[$base + $linkEnd + 1]))) {
+                    } elseif (
+                        $ch === '.'
+                        && $linkEnd < ($len - $base - 1)
+                        && (Scan::isLetter($data[$base + $linkEnd + 1]) || Scan::isDigit($data[$base + $linkEnd + 1]))
+                    ) {
                         $np++;
                     } elseif ($ch === '/' && $xmpp) {
                     } elseif ($ch !== '-' && $ch !== '_') {
@@ -1481,8 +1641,11 @@ final class InlineParser
         // A code span not closed.
         $ticks = self::openCodeSpan($s);
         if ($ticks > 0) {
-            $run = 0; $sl = strlen($s);
-            while ($run < $sl && $s[$sl - 1 - $run] === '`') { $run++; }
+            $run = 0;
+            $sl = strlen($s);
+            while ($run < $sl && $s[$sl - 1 - $run] === '`') {
+                $run++;
+            }
             if ($run >= $ticks || $run === 0) {
                 $run = 0;
             }
@@ -1508,7 +1671,11 @@ final class InlineParser
             $open[] = [$math, $closer];
         }
         foreach ($this->leftover as $d) {
-            if ($d->c === '*' && self::wordInside($s, $d->at, $d->orig) || $d->c === '~' && $d->orig === 1 || $d->at > $math) {
+            if (
+                $d->c === '*' && self::wordInside($s, $d->at, $d->orig)
+                || $d->c === '~' && $d->orig === 1
+                || $d->at > $math
+            ) {
                 continue; // 2*3, a tilde for "about", as ~200, or TeX
             }
             $open[] = [$d->at, str_repeat($d->c, $d->n)];
@@ -1529,7 +1696,7 @@ final class InlineParser
     /** Whether a run of $n delimiters at $i has letters or digits of ASCII on both sides, as 2*3, which is not emphasis being written. */
     private static function wordInside(string $s, int $i, int $n): bool
     {
-        if ($i === 0 || $i + $n >= strlen($s)) {
+        if ($i === 0 || ($i + $n) >= strlen($s)) {
             return false;
         }
         $isWord = fn(string $c) => Scan::isLetter($c) || Scan::isDigit($c);
@@ -1547,7 +1714,9 @@ final class InlineParser
             $tl = strlen($t);
             $c = $t[$tl - 1];
             $k = $tl;
-            while ($k > 0 && $t[$k - 1] === $c) { $k--; }
+            while ($k > 0 && $t[$k - 1] === $c) {
+                $k--;
+            }
             $run = $tl - $k;
             $opening = $k === 0 || $t[$k - 1] === ' ' || $t[$k - 1] === "\t" || $t[$k - 1] === "\n";
             if (str_ends_with($t, '![')) {
@@ -1558,7 +1727,7 @@ final class InlineParser
                 $t = substr($t, 0, $k);
             } elseif ($c === '`' && self::openCodeSpan(substr($t, 0, $k)) !== $run) {
                 $t = substr($t, 0, $k);
-            } elseif ($c === '\\' && $run % 2 === 1) {
+            } elseif ($c === '\\' && ($run % 2) === 1) {
                 $t = substr($t, 0, -1);
             } else {
                 return $t;
@@ -1575,7 +1744,7 @@ final class InlineParser
             return '';
         }
         // Not inside a code span.
-        if (substr_count(substr($s, 0, $k), '`') % 2 === 1) {
+        if ((substr_count(substr($s, 0, $k), '`') % 2) === 1) {
             return '';
         }
         $rest = substr($s, $k + 2);
@@ -1611,7 +1780,9 @@ final class InlineParser
                 $i++;
             } elseif ($c === '`') {
                 $j = $i;
-                while ($j < $len && $s[$j] === '`') { $j++; }
+                while ($j < $len && $s[$j] === '`') {
+                    $j++;
+                }
                 $n = $j - $i;
                 // Its closer: the next run of as many.
                 $k = $j;
@@ -1623,8 +1794,10 @@ final class InlineParser
                     }
                     $k = $m;
                     $e = $k;
-                    while ($e < $len && $s[$e] === '`') { $e++; }
-                    if ($e - $k === $n) {
+                    while ($e < $len && $s[$e] === '`') {
+                        $e++;
+                    }
+                    if (($e - $k) === $n) {
                         $found = true;
                         $i = $e - 1;
                         break;

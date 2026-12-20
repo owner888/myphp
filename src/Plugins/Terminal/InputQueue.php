@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Terminal;
@@ -19,12 +20,17 @@ final class InputQueue
     private array $queue = [];
     private bool $closed = false;
 
-    public function push(string $p): void { $this->pushDone($p, null); }
+    public function push(string $p): void
+    {
+        $this->pushDone($p, null);
+    }
 
     /** Queues $p, and $done to run once it is written. */
     public function pushDone(string $p, ?Closure $done): void
     {
-        if (!$this->closed) { $this->queue[] = [$p, $done]; }
+        if (!$this->closed) {
+            $this->queue[] = [$p, $done];
+        }
     }
 
     public function close(): void
@@ -34,7 +40,10 @@ final class InputQueue
     }
 
     /** Whether nothing waits to be written. */
-    public function empty(): bool { return $this->queue === []; }
+    public function empty(): bool
+    {
+        return $this->queue === [];
+    }
 
     /** Writes what $w takes now, running what waited for it; returns whether it wrote anything. */
     public function flush(Pty|Conn $w): bool
@@ -49,14 +58,18 @@ final class InputQueue
                     $this->close();
                     return $wrote;
                 }
-                if ($n > 0) { $wrote = true; }
+                if ($n > 0) {
+                    $wrote = true;
+                }
                 if ($n < strlen($p)) {
                     $this->queue[0][0] = substr($p, $n);
                     return $wrote; // the program reads the rest later
                 }
             }
             array_shift($this->queue);
-            if ($done !== null) { $done(); }
+            if ($done !== null) {
+                $done();
+            }
         }
         return $wrote;
     }

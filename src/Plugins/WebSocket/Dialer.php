@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\WebSocket;
@@ -44,10 +45,17 @@ final class Dialer
         if (isset($u['query'])) {
             $target .= "?{$u['query']}";
         }
-        $own = ['upgrade', 'connection', 'sec-websocket-key', 'sec-websocket-version', 'sec-websocket-extensions', 'sec-websocket-protocol'];
+        $own = [
+            'upgrade',
+            'connection',
+            'sec-websocket-key',
+            'sec-websocket-version',
+            'sec-websocket-extensions',
+            'sec-websocket-protocol',
+        ];
         $list = [];
         foreach ($headers as $h) {
-            [$name, $value] = [(string)$h[0], (string)$h[1]];
+            [$name, $value] = [(string) $h[0], (string) $h[1]];
             if (preg_match('/^[!#$%&\'*+.^_`|~0-9A-Za-z-]+$/', $name) !== 1) {
                 throw new RuntimeException("net/http: invalid header field name \"$name\"");
             }
@@ -61,7 +69,13 @@ final class Dialer
             }
         }
         $key = base64_encode(random_bytes(16));
-        array_push($list, ['Upgrade', 'websocket'], ['Connection', 'Upgrade'], ['Sec-WebSocket-Key', $key], ['Sec-WebSocket-Version', '13']);
+        array_push(
+            $list,
+            ['Upgrade', 'websocket'],
+            ['Connection', 'Upgrade'],
+            ['Sec-WebSocket-Key', $key],
+            ['Sec-WebSocket-Version', '13'],
+        );
         if ($protocols !== []) {
             $list[] = ['Sec-WebSocket-Protocol', implode(', ', $protocols)];
         }
@@ -87,7 +101,7 @@ final class Dialer
             $out .= "\r\n";
             while ($out !== '') {
                 $n = $t->write($out);
-                $out = (string)substr($out, $n);
+                $out = (string) substr($out, $n);
                 if ($out !== '') {
                     yield Channel::wait(self::POLL_BUSY);
                 }
@@ -121,7 +135,9 @@ final class Dialer
             }
             $get = fn(string $name): string => $fields[$name] ?? '';
             if ($m[1] !== '101') {
-                throw new RuntimeException('the server answered the handshake with ' . trim("{$m[1]} " . ($m[2] ?? '')));
+                throw new RuntimeException(
+                    'the server answered the handshake with ' . trim("{$m[1]} " . ($m[2] ?? '')),
+                );
             }
             if (strcasecmp($get('upgrade'), 'websocket') !== 0 || !self::hasToken($get('connection'), 'upgrade')) {
                 throw new RuntimeException('the server did not upgrade the connection to WebSocket');
@@ -137,10 +153,20 @@ final class Dialer
                 throw new RuntimeException('the server chose extensions, which were not requested');
             }
             $handedOff = true;
-            return [new Conn($t, false, ($options->maxMessageSize > 0 ? $options->maxMessageSize : 64 << 20), (string)substr($in, $end + 4)), $protocol];
+            return [
+                new Conn(
+                    $t,
+                    false,
+                    $options->maxMessageSize > 0 ? $options->maxMessageSize : 64 << 20,
+                    (string) substr($in, $end + 4),
+                ),
+                $protocol,
+            ];
         } finally {
             // Cancelling a dialing client destroys the suspended generator.
-            if (!$handedOff) { $t->close(); }
+            if (!$handedOff) {
+                $t->close();
+            }
         }
     }
 

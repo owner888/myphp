@@ -1,15 +1,28 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Darwin;
 
-use MyPHP\{App, Flyout, Rectangle, WindowOptions};
-use MyPHP\Native\{Access, Drag, Drop, Metal, ObjC, Screens, View};
-use MyPHP\Platform;
-use MyPHP\Transfer\Data;
-use MyPHP\UI\{DataDragEvent, DisplayList, Image, Painter};
-use RuntimeException;
+use MyPHP\App;
+use MyPHP\Flyout;
+use MyPHP\Native\Access;
+use MyPHP\Native\Drag;
+use MyPHP\Native\Drop;
 use MyPHP\Native\Mem;
+use MyPHP\Native\Metal;
+use MyPHP\Native\ObjC;
+use MyPHP\Native\Screens;
+use MyPHP\Native\View;
+use MyPHP\Platform;
+use MyPHP\Rectangle;
+use MyPHP\Transfer\Data;
+use MyPHP\UI\DataDragEvent;
+use MyPHP\UI\DisplayList;
+use MyPHP\UI\Image;
+use MyPHP\UI\Painter;
+use MyPHP\WindowOptions;
+use RuntimeException;
 
 /**
  * A window of the macOS backend:
@@ -21,16 +34,45 @@ use MyPHP\Native\Mem;
  */
 final class Window implements Platform\Window, Platform\NativeTips
 {
-    private const TITLED = 1, CLOSABLE = 2, MINIATURIZABLE = 4, RESIZABLE = 8, FULL_SCREEN = 1 << 14, FULL_SIZE_CONTENT = 1 << 15, OCCLUSION_VISIBLE = 1 << 1;
+    private const
+        TITLED = 1,
+        CLOSABLE = 2,
+        MINIATURIZABLE = 4,
+        RESIZABLE = 8,
+        FULL_SCREEN = 1 << 14,
+        FULL_SIZE_CONTENT = 1 << 15,
+        OCCLUSION_VISIBLE = 1 << 1
+    ;
     private const NONACTIVATING = 1 << 7; // NSWindowStyleMaskNonactivatingPanel
     private const NORMAL_LEVEL = 0, FLOATING_LEVEL = 3, POP_UP_MENU_LEVEL = 101;
-    private const FULL_SCREEN_PRIMARY = 1 << 7, FULL_SCREEN_AUXILIARY = 1 << 8, FULL_SCREEN_NONE = 1 << 9, CAN_JOIN_ALL_SPACES = 1 << 0, TRANSIENT = 1 << 3, IGNORES_CYCLE = 1 << 6;
+    private const
+        FULL_SCREEN_PRIMARY = 1 << 7,
+        FULL_SCREEN_AUXILIARY = 1 << 8,
+        FULL_SCREEN_NONE = 1 << 9,
+        CAN_JOIN_ALL_SPACES = 1 << 0,
+        TRANSIENT = 1 << 3,
+        IGNORES_CYCLE = 1 << 6
+    ;
     private const BACKING_BUFFERED = 2;
     /** The NSVisualEffectView materials of WindowOptions::$vibrancy, as the reference implementation's (Windows 11's backdrops as their nearest), and Node::systemMaterial's. */
     public const MATERIALS = [
-        'titlebar' => 3, 'selection' => 4, 'menu' => 5, 'popover' => 6, 'sidebar' => 7, 'header' => 10,
-        'sheet' => 11, 'window' => 12, 'hud' => 13, 'fullscreen-ui' => 15, 'tooltip' => 17, 'content' => 18,
-        'under-window' => 21, 'under-page' => 22, 'mica' => 21, 'tabbed' => 21, 'acrylic' => 13,
+        'titlebar' => 3,
+        'selection' => 4,
+        'menu' => 5,
+        'popover' => 6,
+        'sidebar' => 7,
+        'header' => 10,
+        'sheet' => 11,
+        'window' => 12,
+        'hud' => 13,
+        'fullscreen-ui' => 15,
+        'tooltip' => 17,
+        'content' => 18,
+        'under-window' => 21,
+        'under-page' => 22,
+        'mica' => 21,
+        'tabbed' => 21,
+        'acrylic' => 13,
     ];
 
     /** @var array<int, Window> the windows showing, by their NSWindow's address, or their popover's */
@@ -90,8 +132,12 @@ final class Window implements Platform\Window, Platform\NativeTips
      * flyout state): a popover's makes its window as it shows. Its content
      * comes with setContent or createSurface.
      */
-    public function __construct(private readonly Backend $b, public readonly \MyPHP\Window $w, \MyPHP\WindowOptions $o, bool $panel)
-    {
+    public function __construct(
+        private readonly Backend $b,
+        public readonly \MyPHP\Window $w,
+        \MyPHP\WindowOptions $o,
+        bool $panel,
+    ) {
         $this->panel = $panel;
         $this->trafficLights = $o->trafficLightPosition;
         if ($w->flyoutState() !== null) {
@@ -110,7 +156,11 @@ final class Window implements Platform\Window, Platform\NativeTips
     /** @internal the window that has the keyboard */
     public static function keyWindow(): ?\MyPHP\Window
     {
-        return self::core(ObjC::msg('p:', ObjC::msg('p:', ObjC::cls('NSApplication'), 'sharedApplication'), 'keyWindow'));
+        return self::core(ObjC::msg(
+            'p:',
+            ObjC::msg('p:', ObjC::cls('NSApplication'), 'sharedApplication'),
+            'keyWindow',
+        ));
     }
 
     public function handle(): mixed
@@ -137,10 +187,13 @@ final class Window implements Platform\Window, Platform\NativeTips
     public function createSurface(\MyPHP\WindowOptions $o, \Closure $frame, ?\Closure $afterPresent): void
     {
         $metal = Backend::metal();
-        $this->view = View::create($metal, ObjC::rect(0, 0, $o->width, $o->height), $this->w->input, function ($view, DisplayList $list) use ($frame, $metal) {
+        $this->view = View::create($metal, ObjC::rect(0, 0, $o->width, $o->height), $this->w->input, function (
+            $view,
+            DisplayList $list,
+        ) use ($frame, $metal) {
             $metal->setDark(App::theme()->dark);
             $bounds = ObjC::msg('r:', $view, 'bounds');
-            $frame($list, (float)$bounds->w, (float)$bounds->h);
+            $frame($list, (float) $bounds->w, (float) $bounds->h);
         });
         if ($afterPresent !== null) {
             Metal::$afterPresent[Mem::addr($this->view)] = $afterPresent;
@@ -148,7 +201,9 @@ final class Window implements Platform\Window, Platform\NativeTips
         Metal::setClearColor($this->view, App::theme()->background);
         $view = $this->view;
         Metal::$afterFrame[Mem::addr($this->view)] = function (): void { // the layer under the materials drawn in the same turn as the frame, the list it used let go
-            if ($this->under !== null && ($this->w->runtime->underPaints !== [] || $this->underShown)) { ObjC::msg('v:', $this->under, 'draw'); }
+            if ($this->under !== null && ($this->w->runtime->underPaints !== [] || $this->underShown)) {
+                ObjC::msg('v:', $this->under, 'draw');
+            }
             $this->w->runtime->framePresented();
             $this->secureInput($this->isKey() && ($this->w->input?->focus?->password ?? false));
         };
@@ -160,7 +215,12 @@ final class Window implements Platform\Window, Platform\NativeTips
     private function attach(\MyPHP\WindowOptions $o): void
     {
         $bounds = ObjC::msg('r:', $this->view, 'frame');
-        $this->container = ObjC::msg('p:r', ObjC::alloc('NSView'), 'initWithFrame:', ObjC::rect(0, 0, $bounds->w, $bounds->h));
+        $this->container = ObjC::msg(
+            'p:r',
+            ObjC::alloc('NSView'),
+            'initWithFrame:',
+            ObjC::rect(0, 0, $bounds->w, $bounds->h),
+        );
         ObjC::msg('v:L', $this->view, 'setAutoresizingMask:', 18); // width and height sizable
         ObjC::msg('v:p', $this->container, 'addSubview:', $this->view);
         $flyout = $this->w->flyoutState();
@@ -191,7 +251,15 @@ final class Window implements Platform\Window, Platform\NativeTips
         self::$open[$this->key] = $this;
         if ($this->trafficLights !== null && ($container = $this->titleBarContainer()) !== null) { // AppKit lays the title bar out at each step of a zoom's animation: the lights follow each
             ObjC::msg('v:b', $container, 'setPostsFrameChangedNotifications:', true);
-            ObjC::msg('v:pppp', ObjC::msg('p:', ObjC::cls('NSNotificationCenter'), 'defaultCenter'), 'addObserver:selector:name:object:', $delegate, ObjC::sel('titleBarLaidOut:'), ObjC::str('NSViewFrameDidChangeNotification'), $container);
+            ObjC::msg(
+                'v:pppp',
+                ObjC::msg('p:', ObjC::cls('NSNotificationCenter'), 'defaultCenter'),
+                'addObserver:selector:name:object:',
+                $delegate,
+                ObjC::sel('titleBarLaidOut:'),
+                ObjC::str('NSViewFrameDidChangeNotification'),
+                $container,
+            );
         }
         self::$byView[Mem::addr($this->view)] = $this;
         Drag::handle(function ($view, string $kind, DataDragEvent $d, float $x, float $y): bool {
@@ -211,7 +279,18 @@ final class Window implements Platform\Window, Platform\NativeTips
             return;
         }
         $wa = Screens::displays()[0]['workArea'] ?? null;
-        ObjC::msg('v:rb', $this->ns, 'setFrame:display:', ObjC::rect(0, 0, $wa === null ? $r->width : min($r->width, $wa->width), $wa === null ? $r->height : min($r->height, $wa->height)), false);
+        ObjC::msg(
+            'v:rb',
+            $this->ns,
+            'setFrame:display:',
+            ObjC::rect(
+                0,
+                0,
+                $wa === null ? $r->width : min($r->width, $wa->width),
+                $wa === null ? $r->height : min($r->height, $wa->height),
+            ),
+            false,
+        );
         $this->center();
     }
 
@@ -249,7 +328,16 @@ final class Window implements Platform\Window, Platform\NativeTips
         if ($rt->underPaints !== [] && $this->under === null) {
             $this->under = $this->underView();
         }
-        if ($this->w->webViewList() !== [] || $this->videoHosts !== [] || $rt->videoPlaces !== [] || $this->materials !== [] || $rt->materialPlaces !== [] || $this->previews !== [] || $rt->previewPlaces !== [] || $this->underNew) {
+        if (
+            $this->w->webViewList() !== []
+            || $this->videoHosts !== []
+            || $rt->videoPlaces !== []
+            || $this->materials !== []
+            || $rt->materialPlaces !== []
+            || $this->previews !== []
+            || $rt->previewPlaces !== []
+            || $this->underNew
+        ) {
             $this->placeViews(ObjC::msg('r:', $this->view, 'bounds')->h);
         }
         // An explicit native FocusState request must make the native
@@ -296,12 +384,16 @@ final class Window implements Platform\Window, Platform\NativeTips
                 }
                 if ($event === 'resize') {
                     $win->layoutTrafficLights();
-                    if ($win->w->page() === null) { ObjC::msg('v:', $win->view, 'draw'); } // a frame at the new size now, before this step of the resize is committed, as the reference implementation's setFrameSize: asks: asked for later, it would come a step late and the layer would stretch the last one meanwhile
+                    if ($win->w->page() === null) {
+                        ObjC::msg('v:', $win->view, 'draw');
+                    } // a frame at the new size now, before this step of the resize is committed, as the reference implementation's setFrameSize: asks: asked for later, it would come a step late and the layer would stretch the last one meanwhile
                 }
                 if ($event === 'enterFullScreen' || $event === 'leaveFullScreen') {
                     if ($win->toolbar !== null) {
                         ObjC::msg('v:b', $win->toolbar, 'setVisible:', $event === 'leaveFullScreen');
-                        if ($win->w->page() === null && $win->view !== null) { ObjC::msg('v:', $win->view, 'draw'); }
+                        if ($win->w->page() === null && $win->view !== null) {
+                            ObjC::msg('v:', $win->view, 'draw');
+                        }
                     }
                     $win->blackOut($event === 'enterFullScreen' && $win->w->blackOutAsked());
                 }
@@ -310,85 +402,152 @@ final class Window implements Platform\Window, Platform\NativeTips
                 }
                 $win->w->nativeEvent($event);
             };
-            ObjC::defineClass('MyPHPWindowDelegate', 'NSObject', [
-                'windowShouldClose:' => ['B@:@', 'b(ppp)', function ($self, $cmd, $sender) {
-                    return (self::$open[Mem::addr($sender)] ?? null)?->w->shouldClose() ?? true;
-                }],
-                'windowWillClose:' => ['v@:@', 'v(ppp)', function ($self, $cmd, $note) use ($of) {
-                    $win = $of($note);
-                    $win?->secureInput(false);
-                    $win?->w->closed();
-                }],
-                // The user clicked elsewhere, in a transient popover: a press on its own tray icon leaves it to the icon's click, which toggles it, rather than closing it for the click to open it again.
-                'popoverShouldClose:' => ['B@:@', 'b(ppp)', function ($self, $cmd, $popover) {
-                    $win = self::$open[Mem::addr($popover)] ?? null;
-                    if ($win === null) {
-                        return true;
-                    }
-                    if ($win->w->flyoutState()['tray']?->pressed() ?? false) {
-                        return false;
-                    }
-                    return $win->w->shouldClose();
-                }],
-                'popoverDidClose:' => ['v@:@', 'v(ppp)', function ($self, $cmd, $note) use ($of) {
-                    $win = $of($note);
-                    if ($win === null) {
-                        return;
-                    }
-                    $win->ns = null; // the popover's window goes
-                    $win->w->flyoutState()['tray']?->highlight(false);
-                    if ($win->popoverClosing) {
-                        $win->popoverClosing = false;
-                        return;
-                    }
-                    $win->w->closed();
-                }],
-                'windowDidBecomeKey:' => ['v@:@', 'v(ppp)', $fire('focus')],
-                'windowDidResignKey:' => ['v@:@', 'v(ppp)', $fire('blur')],
-                'windowDidResize:' => ['v@:@', 'v(ppp)', $fire('resize')],
-                'windowDidMove:' => ['v@:@', 'v(ppp)', $fire('move')],
-                'windowDidMiniaturize:' => ['v@:@', 'v(ppp)', $fire('minimize')],
-                'windowDidDeminiaturize:' => ['v@:@', 'v(ppp)', $fire('restore')],
-                'window:willUseFullScreenPresentationOptions:' => ['Q@:@Q', 'L(pppL)', function ($self, $cmd, $ns, int $proposed): int {
-                    $win = self::$open[Mem::addr($ns)] ?? null;
-                    // Auto-hide the empty NSToolbar in full screen (NSApplicationPresentationAutoHideToolbar = 1 << 11)
-                    // so AppKit does not pin an opaque blank toolbar window over our full-size Metal view.
-                    return ($win?->toolbar !== null && ($proposed & 4) !== 0) ? ($proposed | (1 << 11)) : $proposed;
-                }],
-                'windowWillEnterFullScreen:' => ['v@:@', 'v(ppp)', function ($self, $cmd, $note) use ($of) {
-                    $win = $of($note);
-                    if ($win?->toolbar !== null) {
-                        ObjC::msg('v:b', $win->toolbar, 'setVisible:', false);
-                    }
-                }],
-                'windowDidEnterFullScreen:' => ['v@:@', 'v(ppp)', $fire('enterFullScreen')],
-                'windowDidExitFullScreen:' => ['v@:@', 'v(ppp)', $fire('leaveFullScreen')],
-                // A window showing a video goes in and out of full screen by its own animation, as video players do (IINA): AppKit's
-                // crossfades a picture of the window from before with one from after, and a video's picture then showed its old size
-                // in the grown window; animated by its frame instead, each step resizes the window (windowDidResize: draws it at once)
-                // and the video's view, which stretches with it (placeVideos), so the playing picture grows with the window.
-                'customWindowsToEnterFullScreenForWindow:' => ['@@:@', 'p(ppp)', fn($self, $cmd, $ns) => self::ownAnimation($ns)],
-                'customWindowsToExitFullScreenForWindow:' => ['@@:@', 'p(ppp)', fn($self, $cmd, $ns) => self::ownAnimation($ns)],
-                'window:startCustomAnimationToEnterFullScreenWithDuration:' => ['v@:@d', 'v(pppd)', function ($self, $cmd, $ns, $duration) {
-                    $win = self::$open[Mem::addr($ns)] ?? null;
-                    if ($win === null) { return; }
-                    $win->windowedFrame = ObjC::msg('r:', $ns, 'frame'); // where it goes back to
-                    $win->animateFrame(ObjC::msg('r:', ObjC::msg('p:', $ns, 'screen'), 'frame'), $duration);
-                }],
-                'window:startCustomAnimationToExitFullScreenWithDuration:' => ['v@:@d', 'v(pppd)', function ($self, $cmd, $ns, $duration) {
-                    $win = self::$open[Mem::addr($ns)] ?? null;
-                    if ($win?->windowedFrame !== null) { $win->animateFrame($win->windowedFrame, $duration); }
-                }],
-                'windowDidChangeOcclusionState:' => ['v@:@', 'v(ppp)', function ($self, $cmd, $note) use ($of) {
-                    $win = $of($note);
-                    if ($win !== null && $win->showing()) { $win->w->shownAgain(); }
-                }],
-                'windowDidChangeBackingProperties:' => ['v@:@', 'v(ppp)', function ($self, $cmd, $note) { App::rescale(); }],
-                'titleBarLaidOut:' => ['v@:@', 'v(ppp)', function ($self, $cmd, $note) { // the title bar container's frame changed: AppKit laid it out
-                    $win = self::$open[Mem::addr(ObjC::msg('p:', ObjC::msg('p:', $note, 'object'), 'window'))] ?? null;
-                    $win?->layoutTrafficLights();
-                }],
-            ], ['NSWindowDelegate', 'NSPopoverDelegate']);
+            ObjC::defineClass(
+                'MyPHPWindowDelegate',
+                'NSObject',
+                [
+                    'windowShouldClose:' => [
+                        'B@:@',
+                        'b(ppp)',
+                        function ($self, $cmd, $sender) {
+                            return (self::$open[Mem::addr($sender)] ?? null)?->w->shouldClose() ?? true;
+                        },
+                    ],
+                    'windowWillClose:' => [
+                        'v@:@',
+                        'v(ppp)',
+                        function ($self, $cmd, $note) use ($of) {
+                            $win = $of($note);
+                            $win?->secureInput(false);
+                            $win?->w->closed();
+                        },
+                    ],
+                    // The user clicked elsewhere, in a transient popover: a press on its own tray icon leaves it to the icon's click, which toggles it, rather than closing it for the click to open it again.
+                    'popoverShouldClose:' => [
+                        'B@:@',
+                        'b(ppp)',
+                        function ($self, $cmd, $popover) {
+                            $win = self::$open[Mem::addr($popover)] ?? null;
+                            if ($win === null) {
+                                return true;
+                            }
+                            if ($win->w->flyoutState()['tray']?->pressed() ?? false) {
+                                return false;
+                            }
+                            return $win->w->shouldClose();
+                        },
+                    ],
+                    'popoverDidClose:' => [
+                        'v@:@',
+                        'v(ppp)',
+                        function ($self, $cmd, $note) use ($of) {
+                            $win = $of($note);
+                            if ($win === null) {
+                                return;
+                            }
+                            $win->ns = null; // the popover's window goes
+                            $win->w->flyoutState()['tray']?->highlight(false);
+                            if ($win->popoverClosing) {
+                                $win->popoverClosing = false;
+                                return;
+                            }
+                            $win->w->closed();
+                        },
+                    ],
+                    'windowDidBecomeKey:' => ['v@:@', 'v(ppp)', $fire('focus')],
+                    'windowDidResignKey:' => ['v@:@', 'v(ppp)', $fire('blur')],
+                    'windowDidResize:' => ['v@:@', 'v(ppp)', $fire('resize')],
+                    'windowDidMove:' => ['v@:@', 'v(ppp)', $fire('move')],
+                    'windowDidMiniaturize:' => ['v@:@', 'v(ppp)', $fire('minimize')],
+                    'windowDidDeminiaturize:' => ['v@:@', 'v(ppp)', $fire('restore')],
+                    'window:willUseFullScreenPresentationOptions:' => [
+                        'Q@:@Q',
+                        'L(pppL)',
+                        function ($self, $cmd, $ns, int $proposed): int {
+                            $win = self::$open[Mem::addr($ns)] ?? null;
+                            // Auto-hide the empty NSToolbar in full screen (NSApplicationPresentationAutoHideToolbar = 1 << 11)
+                            // so AppKit does not pin an opaque blank toolbar window over our full-size Metal view.
+                            return $win?->toolbar !== null && ($proposed & 4) !== 0 ? $proposed | (1 << 11) : $proposed;
+                        },
+                    ],
+                    'windowWillEnterFullScreen:' => [
+                        'v@:@',
+                        'v(ppp)',
+                        function ($self, $cmd, $note) use ($of) {
+                            $win = $of($note);
+                            if ($win?->toolbar !== null) {
+                                ObjC::msg('v:b', $win->toolbar, 'setVisible:', false);
+                            }
+                        },
+                    ],
+                    'windowDidEnterFullScreen:' => ['v@:@', 'v(ppp)', $fire('enterFullScreen')],
+                    'windowDidExitFullScreen:' => ['v@:@', 'v(ppp)', $fire('leaveFullScreen')],
+                    // A window showing a video goes in and out of full screen by its own animation, as video players do (IINA): AppKit's
+                    // crossfades a picture of the window from before with one from after, and a video's picture then showed its old size
+                    // in the grown window; animated by its frame instead, each step resizes the window (windowDidResize: draws it at once)
+                    // and the video's view, which stretches with it (placeVideos), so the playing picture grows with the window.
+                    'customWindowsToEnterFullScreenForWindow:' => [
+                        '@@:@',
+                        'p(ppp)',
+                        fn($self, $cmd, $ns) => self::ownAnimation($ns),
+                    ],
+                    'customWindowsToExitFullScreenForWindow:' => [
+                        '@@:@',
+                        'p(ppp)',
+                        fn($self, $cmd, $ns) => self::ownAnimation($ns),
+                    ],
+                    'window:startCustomAnimationToEnterFullScreenWithDuration:' => [
+                        'v@:@d',
+                        'v(pppd)',
+                        function ($self, $cmd, $ns, $duration) {
+                            $win = self::$open[Mem::addr($ns)] ?? null;
+                            if ($win === null) {
+                                return;
+                            }
+                            $win->windowedFrame = ObjC::msg('r:', $ns, 'frame'); // where it goes back to
+                            $win->animateFrame(ObjC::msg('r:', ObjC::msg('p:', $ns, 'screen'), 'frame'), $duration);
+                        },
+                    ],
+                    'window:startCustomAnimationToExitFullScreenWithDuration:' => [
+                        'v@:@d',
+                        'v(pppd)',
+                        function ($self, $cmd, $ns, $duration) {
+                            $win = self::$open[Mem::addr($ns)] ?? null;
+                            if ($win?->windowedFrame !== null) {
+                                $win->animateFrame($win->windowedFrame, $duration);
+                            }
+                        },
+                    ],
+                    'windowDidChangeOcclusionState:' => [
+                        'v@:@',
+                        'v(ppp)',
+                        function ($self, $cmd, $note) use ($of) {
+                            $win = $of($note);
+                            if ($win !== null && $win->showing()) {
+                                $win->w->shownAgain();
+                            }
+                        },
+                    ],
+                    'windowDidChangeBackingProperties:' => [
+                        'v@:@',
+                        'v(ppp)',
+                        function ($self, $cmd, $note) {
+                            App::rescale();
+                        },
+                    ],
+                    'titleBarLaidOut:' => [
+                        'v@:@',
+                        'v(ppp)',
+                        function ($self, $cmd, $note) { // the title bar container's frame changed: AppKit laid it out
+                            $win =
+                                self::$open[Mem::addr(ObjC::msg('p:', ObjC::msg('p:', $note, 'object'), 'window'))]
+                                ?? null;
+                            $win?->layoutTrafficLights();
+                        },
+                    ],
+                ],
+                ['NSWindowDelegate', 'NSPopoverDelegate'],
+            );
         }
         return ObjC::msg('p:', ObjC::alloc('MyPHPWindowDelegate'), 'init');
     }
@@ -404,15 +563,32 @@ final class Window implements Platform\Window, Platform\NativeTips
     {
         unset(self::$open[$this->key]);
         $this->blackOut(false); // its black windows go with it, the menu bar and the Dock back
-        if ($this->legacy !== null) { ObjC::msg('v:L', ObjC::msg('p:', ObjC::cls('NSApplication'), 'sharedApplication'), 'setPresentationOptions:', $this->legacy[2]); }
-        if ($this->view !== null) { unset(Metal::$afterPresent[Mem::addr($this->view)]); }
+        if ($this->legacy !== null) {
+            ObjC::msg(
+                'v:L',
+                ObjC::msg('p:', ObjC::cls('NSApplication'), 'sharedApplication'),
+                'setPresentationOptions:',
+                $this->legacy[2],
+            );
+        }
+        if ($this->view !== null) {
+            unset(Metal::$afterPresent[Mem::addr($this->view)]);
+        }
         if ($this->popover !== null) {
             $this->cleanupPopover();
         }
-        if ($this->attention !== 0) { $this->flashFrame(false); }
+        if ($this->attention !== 0) {
+            $this->flashFrame(false);
+        }
         unset(self::$byView[Mem::addr($this->view)]);
-        if ($this->ns !== null) { \MyPHP\Native\WindowDrag::forget($this->ns); }
-        if ($this->w->runtime !== null) { Access::detach($this->view); View::forget($this->view); Metal::forget($this->view); }
+        if ($this->ns !== null) {
+            \MyPHP\Native\WindowDrag::forget($this->ns);
+        }
+        if ($this->w->runtime !== null) {
+            Access::detach($this->view);
+            View::forget($this->view);
+            Metal::forget($this->view);
+        }
         if ($this->under !== null) {
             Metal::forget($this->under);
             ObjC::msg('v:', $this->under, 'removeFromSuperview');
@@ -422,7 +598,9 @@ final class Window implements Platform\Window, Platform\NativeTips
         foreach ($this->videoHosts as ['player' => $ref, 'clip' => $clip, 'video' => $video]) {
             ObjC::msg('v:p', $video, 'setLayer:', null); // the player's layer, free for another window
             $player = $ref->get();
-            if ($player !== null && $player->out->view === $video) { $player->out->view = null; }
+            if ($player !== null && $player->out->view === $video) {
+                $player->out->view = null;
+            }
             ObjC::msg('v:', $clip, 'removeFromSuperview');
             ObjC::msg('v:', $clip, 'release');
         }
@@ -519,7 +697,9 @@ final class Window implements Platform\Window, Platform\NativeTips
     /** The view's tool tip, which AppKit shows as the pointer rests on it: changed as the pointer goes from a node with one to another. */
     public function setToolTip(string $tip): void
     {
-        if ($tip === $this->toolTip || $this->view === null) { return; }
+        if ($tip === $this->toolTip || $this->view === null) {
+            return;
+        }
         $this->toolTip = $tip;
         ObjC::msg('v:p', $this->view, 'setToolTip:', $tip === '' ? null : ObjC::str($tip));
     }
@@ -533,7 +713,12 @@ final class Window implements Platform\Window, Platform\NativeTips
     /** Shows which file the window shows, '' for none: the title bar's icon, which the user can drag, and a Command-click on the title lists the folders it is in. */
     public function setRepresentedFile(string $path): void
     {
-        ObjC::msg('v:p', $this->ns, 'setRepresentedURL:', $path === '' ? null : ObjC::msg('p:p', ObjC::cls('NSURL'), 'fileURLWithPath:', ObjC::str($path)));
+        ObjC::msg(
+            'v:p',
+            $this->ns,
+            'setRepresentedURL:',
+            $path === '' ? null : ObjC::msg('p:p', ObjC::cls('NSURL'), 'fileURLWithPath:', ObjC::str($path)),
+        );
         $this->layoutTrafficLights(); // AppKit lays the title bar's buttons out again
     }
 
@@ -548,10 +733,24 @@ final class Window implements Platform\Window, Platform\NativeTips
     public function setBackgroundColor(array $rgba): void
     {
         [$r, $g, $b, $a] = $rgba;
-        $c = ObjC::msg('p:dddd', ObjC::cls('NSColor'), 'colorWithSRGBRed:green:blue:alpha:', $r / 255, $g / 255, $b / 255, $a / 255);
+        $c = ObjC::msg(
+            'p:dddd',
+            ObjC::cls('NSColor'),
+            'colorWithSRGBRed:green:blue:alpha:',
+            $r / 255,
+            $g / 255,
+            $b / 255,
+            $a / 255,
+        );
         ObjC::msg('v:p', $this->ns, 'setBackgroundColor:', $c);
         if ($this->w->page() !== null) {
-            ObjC::msg('v:pp', $this->view, 'setValue:forKey:', ObjC::msg('p:b', ObjC::cls('NSNumber'), 'numberWithBool:', false), ObjC::str('drawsBackground'));
+            ObjC::msg(
+                'v:pp',
+                $this->view,
+                'setValue:forKey:',
+                ObjC::msg('p:b', ObjC::cls('NSNumber'), 'numberWithBool:', false),
+                ObjC::str('drawsBackground'),
+            );
             if (ObjC::msg('b:p', $this->view, 'respondsToSelector:', ObjC::sel('setUnderPageBackgroundColor:'))) {
                 ObjC::msg('v:p', $this->view, 'setUnderPageBackgroundColor:', $c);
             }
@@ -698,9 +897,21 @@ final class Window implements Platform\Window, Platform\NativeTips
     /** An event of AppKit's, as the view takes the keyboard's: through the text system, which makes the field's commands; a key types nothing, its text a text event's. */
     public function automatedKey(bool $down, int $code, string $chars, string $plain, int $mods): void
     {
-        $ev = ObjC::msg('p:LqLdlpppbS', ObjC::cls('NSEvent'), 'keyEventWithType:location:modifierFlags:timestamp:windowNumber:context:characters:charactersIgnoringModifiers:isARepeat:keyCode:',
-            $down ? 10 : 11, ObjC::point(0, 0), $mods, hrtime(true) / 1e9, ObjC::msg('l:', ObjC::msg('p:', $this->view, 'window'), 'windowNumber'), null,
-            ObjC::str($chars), ObjC::str($plain), false, $code); // NSEventTypeKeyDown, KeyUp
+        $ev = ObjC::msg(
+            'p:LqLdlpppbS',
+            ObjC::cls('NSEvent'),
+            'keyEventWithType:location:modifierFlags:timestamp:windowNumber:context:characters:charactersIgnoringModifiers:isARepeat:keyCode:',
+            $down ? 10 : 11,
+            ObjC::point(0, 0),
+            $mods,
+            hrtime(true) / 1e9,
+            ObjC::msg('l:', ObjC::msg('p:', $this->view, 'window'), 'windowNumber'),
+            null,
+            ObjC::str($chars),
+            ObjC::str($plain),
+            false,
+            $code,
+        ); // NSEventTypeKeyDown, KeyUp
         if ($down) {
             View::automatedKey($this->view, $ev);
         } else {
@@ -719,13 +930,15 @@ final class Window implements Platform\Window, Platform\NativeTips
         $menu = ObjC::msg('p:', ObjC::msg('p:', ObjC::cls('NSApplication'), 'sharedApplication'), 'mainMenu');
         foreach ($path as $i => $title) {
             if ($menu === null) {
-                throw new RuntimeException('menu ' . json_encode($path[$i - 1], JSON_UNESCAPED_UNICODE) . ' has no submenu');
+                throw new RuntimeException(
+                    'menu ' . json_encode($path[$i - 1], JSON_UNESCAPED_UNICODE) . ' has no submenu',
+                );
             }
             $index = ObjC::msg('l:p', $menu, 'indexOfItemWithTitle:', ObjC::str($title));
             if ($index < 0) {
                 throw new RuntimeException('no menu item ' . json_encode($title, JSON_UNESCAPED_UNICODE));
             }
-            if ($i === count($path) - 1) {
+            if ($i === (count($path) - 1)) {
                 ObjC::msg('v:l', $menu, 'performActionForItemAtIndex:', $index);
                 return;
             }
@@ -736,7 +949,9 @@ final class Window implements Platform\Window, Platform\NativeTips
     /** The layer under the materials drawn again, offscreen: premultiplied BGRA, its size in pixels, and pixels a point; null while it shows nothing (a player's subtitles, for its screenshots). @return ?array{0: string, 1: int, 2: int, 3: float} */
     public function underFrame(): ?array
     {
-        if ($this->under === null || !$this->underShown) { return null; }
+        if ($this->under === null || !$this->underShown) {
+            return null;
+        }
         [$bgra, $w, $h] = Backend::metal()->drawOffscreen($this->under); // drawn again: the ring's list of its last frame may be another view's by now
         return [$bgra, $w, $h, $w / max(1.0, ObjC::msg('r:', $this->under, 'bounds')->w)];
     }
@@ -744,7 +959,9 @@ final class Window implements Platform\Window, Platform\NativeTips
     /** A press on a drag region of a page moves the window, as the window server does. */
     public function pageDrag(): void
     {
-        if ($this->ns !== null) { \MyPHP\Native\WindowDrag::region($this->ns, 1); } // a drag once it goes 3 points (Native\WindowDrag)
+        if ($this->ns !== null) {
+            \MyPHP\Native\WindowDrag::region($this->ns, 1);
+        } // a drag once it goes 3 points (Native\WindowDrag)
     }
 
     /** Whether the window hides its title bar, keeping the controls (WindowOptions::$titleBarStyle). */
@@ -758,7 +975,7 @@ final class Window implements Platform\Window, Platform\NativeTips
     {
         $size = function (string $of): array {
             $z = ObjC::msg('z:', $this->ns, $of);
-            return [$z->w >= 1e30 ? 0 : (int)$z->w, $z->h >= 1e30 ? 0 : (int)$z->h];
+            return [$z->w >= 1e30 ? 0 : (int) $z->w, $z->h >= 1e30 ? 0 : (int) $z->h];
         };
         return [$size('minSize'), $size('maxSize')];
     }
@@ -767,7 +984,7 @@ final class Window implements Platform\Window, Platform\NativeTips
     public function frameSize(): array
     {
         $f = ObjC::msg('r:', $this->ns, 'frame');
-        return [(float)$f->w, (float)$f->h];
+        return [(float) $f->w, (float) $f->h];
     }
 
     /** Whether a web view of native UI holds $view; gives the keyboard back to native UI, as Tab leaves the page past its ends. */
@@ -797,10 +1014,20 @@ final class Window implements Platform\Window, Platform\NativeTips
     /** The NSWindow of a window (not a flyout), with its style, title bar and limits. */
     private function createWindow(WindowOptions $o): void
     {
-        $style = self::TITLED | ($o->disableClose ? 0 : self::CLOSABLE) | ($o->disableMinimize ? 0 : self::MINIATURIZABLE) | ($o->disableResize ? 0 : self::RESIZABLE);
-        $hidden = match ($o->titleBarStyle) { 'default' => false, 'hidden', 'hiddenInset' => true, default => throw new \InvalidArgumentException("titleBarStyle {$o->titleBarStyle}") };
+        $style =
+            self::TITLED
+            | ($o->disableClose ? 0 : self::CLOSABLE)
+            | ($o->disableMinimize ? 0 : self::MINIATURIZABLE)
+            | ($o->disableResize ? 0 : self::RESIZABLE);
+        $hidden = match ($o->titleBarStyle) {
+            'default' => false,
+            'hidden', 'hiddenInset' => true,
+            default => throw new \InvalidArgumentException("titleBarStyle {$o->titleBarStyle}"),
+        };
         $this->hiddenTitleBar = $hidden && !$o->frameless && !$o->hideWindowButtons; // the traffic lights stay, over the view, unless the view draws its own
-        if ($hidden || $o->frameless) { $style |= self::FULL_SIZE_CONTENT; } // the view fills the window, under the title bar
+        if ($hidden || $o->frameless) {
+            $style |= self::FULL_SIZE_CONTENT;
+        } // the view fills the window, under the title bar
         $content = ObjC::rect(0, 0, $o->width, $o->height);
         if (!$o->useContentSize) { // the size is the window's: the content's is what its frame leaves
             $content = ObjC::msg('r:rL', ObjC::cls('NSWindow'), 'contentRectForFrameRect:styleMask:', $content, $style);
@@ -810,15 +1037,25 @@ final class Window implements Platform\Window, Platform\NativeTips
             $style |= self::NONACTIVATING; // from the start: the window server learns from the style it is created with that it never activates the app
         }
         self::definePanels();
-        $this->ns = ObjC::msg('p:rLLb', ObjC::alloc($this->panel ? 'MyPHPPanel' : 'MyPHPWindow'), 'initWithContentRect:styleMask:backing:defer:', $content, $style, self::BACKING_BUFFERED, false);
+        $this->ns = ObjC::msg(
+            'p:rLLb',
+            ObjC::alloc($this->panel ? 'MyPHPPanel' : 'MyPHPWindow'),
+            'initWithContentRect:styleMask:backing:defer:',
+            $content,
+            $style,
+            self::BACKING_BUFFERED,
+            false,
+        );
         ObjC::msg('v:b', $this->ns, 'setReleasedWhenClosed:', false);
         ObjC::msg('v:l', $this->ns, 'setTabbingMode:', 2); // NSWindowTabbingModeDisallowed
         if ($hidden || $o->frameless) { // as the reference implementation's: the bar transparent and untitled, the traffic lights left; hiddenInset lowers them with an empty toolbar
             ObjC::msg('v:b', $this->ns, 'setTitlebarAppearsTransparent:', true);
             ObjC::msg('v:l', $this->ns, 'setTitleVisibility:', 1); // NSWindowTitleHidden
         }
-        if ($o->frameless || ($hidden && $o->hideWindowButtons)) {
-            for ($i = 0; $i < 3; $i++) { ObjC::msg('v:b', ObjC::msg('p:l', $this->ns, 'standardWindowButton:', $i), 'setHidden:', true); }
+        if ($o->frameless || $hidden && $o->hideWindowButtons) {
+            for ($i = 0; $i < 3; $i++) {
+                ObjC::msg('v:b', ObjC::msg('p:l', $this->ns, 'standardWindowButton:', $i), 'setHidden:', true);
+            }
         }
         if ($o->titleBarStyle === 'hiddenInset' && !$o->frameless) {
             $tb = ObjC::msg('p:p', ObjC::alloc('NSToolbar'), 'initWithIdentifier:', ObjC::str('myphp.titlebar'));
@@ -826,19 +1063,39 @@ final class Window implements Platform\Window, Platform\NativeTips
             ObjC::msg('v:p', $this->ns, 'setToolbar:', $tb);
             $this->toolbar = $tb;
         }
-        if ($o->minWidth > 0 || $o->minHeight > 0) { $this->setMinimumSize($o->minWidth, $o->minHeight); }
-        if ($o->maxWidth > 0 || $o->maxHeight > 0) { $this->setMaximumSize($o->maxWidth, $o->maxHeight); }
+        if ($o->minWidth > 0 || $o->minHeight > 0) {
+            $this->setMinimumSize($o->minWidth, $o->minHeight);
+        }
+        if ($o->maxWidth > 0 || $o->maxHeight > 0) {
+            $this->setMaximumSize($o->maxWidth, $o->maxHeight);
+        }
         ObjC::msg('v:b', $this->ns, 'setMovable:', !$o->disableMove);
-        if ($o->disableMaximize) { $this->setMaximizable(false); }
+        if ($o->disableMaximize) {
+            $this->setMaximizable(false);
+        }
         if ($this->panel) { // on the Space the user is on, full screen ones too, out of Mission Control and the window cycle; it stays as the app is deactivated
-            ObjC::msg('v:L', $this->ns, 'setCollectionBehavior:', self::CAN_JOIN_ALL_SPACES | self::FULL_SCREEN_AUXILIARY | self::IGNORES_CYCLE | self::TRANSIENT);
+            ObjC::msg(
+                'v:L',
+                $this->ns,
+                'setCollectionBehavior:',
+                self::CAN_JOIN_ALL_SPACES | self::FULL_SCREEN_AUXILIARY | self::IGNORES_CYCLE | self::TRANSIENT,
+            );
             ObjC::msg('v:b', $this->ns, 'setHidesOnDeactivate:', false);
         } else {
-            ObjC::msg('v:L', $this->ns, 'setCollectionBehavior:', $o->disableFullScreen ? self::FULL_SCREEN_NONE : self::FULL_SCREEN_PRIMARY);
+            ObjC::msg(
+                'v:L',
+                $this->ns,
+                'setCollectionBehavior:',
+                $o->disableFullScreen ? self::FULL_SCREEN_NONE : self::FULL_SCREEN_PRIMARY,
+            );
         }
-        if ($o->alwaysOnTop) { ObjC::msg('v:l', $this->ns, 'setLevel:', self::FLOATING_LEVEL); }
+        if ($o->alwaysOnTop) {
+            ObjC::msg('v:l', $this->ns, 'setLevel:', self::FLOATING_LEVEL);
+        }
         ObjC::msg('v:b', $this->ns, 'setHasShadow:', !$o->disableShadow);
-        if ($o->opacity > 0 && $o->opacity < 1) { ObjC::msg('v:d', $this->ns, 'setAlphaValue:', $o->opacity); }
+        if ($o->opacity > 0 && $o->opacity < 1) {
+            ObjC::msg('v:d', $this->ns, 'setAlphaValue:', $o->opacity);
+        }
     }
 
     /**
@@ -852,15 +1109,30 @@ final class Window implements Platform\Window, Platform\NativeTips
             return; // its popover makes its window as it shows (createPopover)
         }
         self::definePanels();
-        $this->ns = ObjC::msg('p:rLLb', ObjC::alloc('MyPHPFlyout'), 'initWithContentRect:styleMask:backing:defer:', ObjC::rect(0, 0, $o->width, $o->height), self::NONACTIVATING, self::BACKING_BUFFERED, false);
+        $this->ns = ObjC::msg(
+            'p:rLLb',
+            ObjC::alloc('MyPHPFlyout'),
+            'initWithContentRect:styleMask:backing:defer:',
+            ObjC::rect(0, 0, $o->width, $o->height),
+            self::NONACTIVATING,
+            self::BACKING_BUFFERED,
+            false,
+        );
         ObjC::msg('v:b', $this->ns, 'setReleasedWhenClosed:', false);
         ObjC::msg('v:b', $this->ns, 'setHidesOnDeactivate:', false); // it stays with its parent as the app is deactivated; one that takes the keyboard closes
-        ObjC::msg('v:L', $this->ns, 'setCollectionBehavior:', self::TRANSIENT | self::IGNORES_CYCLE | self::FULL_SCREEN_AUXILIARY);
+        ObjC::msg(
+            'v:L',
+            $this->ns,
+            'setCollectionBehavior:',
+            self::TRANSIENT | self::IGNORES_CYCLE | self::FULL_SCREEN_AUXILIARY,
+        );
         if ($this->w->flyoutState()['tray'] !== null) {
             ObjC::msg('v:l', $this->ns, 'setLevel:', self::POP_UP_MENU_LEVEL); // over the windows of other apps, as the menu bar's menus
         }
         ObjC::msg('v:b', $this->ns, 'setHasShadow:', !$o->disableShadow);
-        if ($o->opacity > 0 && $o->opacity < 1) { ObjC::msg('v:d', $this->ns, 'setAlphaValue:', $o->opacity); }
+        if ($o->opacity > 0 && $o->opacity < 1) {
+            ObjC::msg('v:d', $this->ns, 'setAlphaValue:', $o->opacity);
+        }
     }
 
     /**
@@ -870,10 +1142,12 @@ final class Window implements Platform\Window, Platform\NativeTips
     private function roundFlyout(int $radius): void
     {
         foreach ([$this->container, $this->effect] as $v) {
-            if ($v === null) { continue; }
+            if ($v === null) {
+                continue;
+            }
             ObjC::msg('v:b', $v, 'setWantsLayer:', true);
             $layer = ObjC::msg('p:', $v, 'layer');
-            ObjC::msg('v:d', $layer, 'setCornerRadius:', (float)$radius);
+            ObjC::msg('v:d', $layer, 'setCornerRadius:', (float) $radius);
             ObjC::msg('v:p', $layer, 'setCornerCurve:', ObjC::str('continuous'));
             ObjC::msg('v:b', $layer, 'setMasksToBounds:', true);
         }
@@ -897,16 +1171,23 @@ final class Window implements Platform\Window, Platform\NativeTips
         if (ObjC::msg('L:', $this->ns, 'styleMask') & self::FULL_SCREEN) {
             // In full screen, traffic lights hide into macOS's slide-down menu bar, while a hiddenInset window
             // keeps its unified SwiftUI toolbar row (sidebar toggle, navigationTitle, toolbar items).
-            return $this->toolbar !== null
-                ? ['height' => 48.0, 'left' => 8.0, 'right' => 0.0, 'controls' => 24.0]
-                : ['height' => 0.0, 'left' => 0.0, 'right' => 0.0];
+            return (
+                $this->toolbar !== null
+                    ? ['height' => 48.0, 'left' => 8.0, 'right' => 0.0, 'controls' => 24.0]
+                    : ['height' => 0.0, 'left' => 0.0, 'right' => 0.0]
+            );
         }
         $zoom = ObjC::msg('p:l', $this->ns, 'standardWindowButton:', 2);
         $z = ObjC::msg('r:', $zoom, 'frame');
         if ($this->trafficLights !== null) { // where layoutTrafficLights puts them, which may not have run yet
             [$px, $py] = $this->trafficLights;
             $c = ObjC::msg('r:', ObjC::msg('p:l', $this->ns, 'standardWindowButton:', 0), 'frame');
-            return ['height' => round($c->h + 2 * $py), 'left' => ceil($px + $z->x - $c->x + $z->w), 'right' => 0.0, 'controls' => $py + $c->h / 2];
+            return [
+                'height' => round($c->h + (2 * $py)),
+                'left' => ceil($px + $z->x - $c->x + $z->w),
+                'right' => 0.0,
+                'controls' => $py + ($c->h / 2),
+            ];
         }
         $frame = ObjC::msg('r:', $this->ns, 'frame');
         $content = ObjC::msg('r:', $this->ns, 'contentLayoutRect');
@@ -916,7 +1197,12 @@ final class Window implements Platform\Window, Platform\NativeTips
         $zb = ObjC::msg('r:', $zoom, 'bounds');
         $center = ObjC::msg('q:qp', $close, 'convertPoint:toView:', ObjC::point($cb->w / 2, $cb->h / 2), null);
         $rightEdge = ObjC::msg('q:qp', $zoom, 'convertPoint:toView:', ObjC::point($zb->w, 0), null);
-        return ['height' => $height, 'left' => ceil($rightEdge->x), 'right' => 0.0, 'controls' => $frame->h - $center->y]; // controls: exact window-top distance to traffic lights' vertical center
+        return [
+            'height' => $height,
+            'left' => ceil($rightEdge->x),
+            'right' => 0.0,
+            'controls' => $frame->h - $center->y,
+        ]; // controls: exact window-top distance to traffic lights' vertical center
     }
 
     /**
@@ -929,20 +1215,29 @@ final class Window implements Platform\Window, Platform\NativeTips
      */
     public function layoutTrafficLights(): void
     {
-        if ($this->trafficLights === null || (ObjC::msg('L:', $this->ns, 'styleMask') & self::FULL_SCREEN)) { return; }
+        if ($this->trafficLights === null || ObjC::msg('L:', $this->ns, 'styleMask') & self::FULL_SCREEN) {
+            return;
+        }
         [$px, $py] = $this->trafficLights;
         $container = $this->titleBarContainer();
-        if ($container === null) { return; }
+        if ($container === null) {
+            return;
+        }
         $b = ObjC::msg('r:', ObjC::msg('p:l', $this->ns, 'standardWindowButton:', 0), 'frame');
-        $height = $b->h + 2 * $py;
+        $height = $b->h + (2 * $py);
         $win = ObjC::msg('r:', $this->ns, 'frame');
         $cf = ObjC::msg('r:', $container, 'frame');
-        if ($cf->y !== $win->h - $height || $cf->h !== $height) { // only when AppKit moved it: its frame change is observed, and setting it posts one
+        if ($cf->y !== ($win->h - $height) || $cf->h !== $height) { // only when AppKit moved it: its frame change is observed, and setting it posts one
             ObjC::msg('v:r', $container, 'setFrame:', ObjC::rect($cf->x, $win->h - $height, $cf->w, $height));
         }
         $gap = ObjC::msg('r:', ObjC::msg('p:l', $this->ns, 'standardWindowButton:', 1), 'frame')->x - $b->x;
         for ($i = 0; $i < 3; $i++) {
-            ObjC::msg('v:q', ObjC::msg('p:l', $this->ns, 'standardWindowButton:', $i), 'setFrameOrigin:', ObjC::point($px + $i * $gap, $py));
+            ObjC::msg(
+                'v:q',
+                ObjC::msg('p:l', $this->ns, 'standardWindowButton:', $i),
+                'setFrameOrigin:',
+                ObjC::point($px + ($i * $gap), $py),
+            );
         }
     }
 
@@ -956,16 +1251,23 @@ final class Window implements Platform\Window, Platform\NativeTips
     /** The press on a drag handle, $clicks its click count, as Nook's WindowFrameInteractionView takes it: once the pointer goes 3 points the window server moves the window; a double click that did not drag does on its release what macOS is set to (Native\WindowDrag). */
     public function dragWindow(int $clicks): void
     {
-        if ($this->ns !== null) { \MyPHP\Native\WindowDrag::region($this->ns, $clicks); }
+        if ($this->ns !== null) {
+            \MyPHP\Native\WindowDrag::region($this->ns, $clicks);
+        }
     }
 
     /** The refresh rate of the display the window is on, for the inspector's frame budget: 60 where the screen does not say. */
     public function refreshRate(): float
     {
         $screen = $this->ns === null ? null : ObjC::msg('p:', $this->ns, 'screen');
-        if ($screen === null || !ObjC::msg('b:p', $screen, 'respondsToSelector:', ObjC::sel('maximumFramesPerSecond'))) { return 60.0; } // macOS 12
+        if (
+            $screen === null
+            || !ObjC::msg('b:p', $screen, 'respondsToSelector:', ObjC::sel('maximumFramesPerSecond'))
+        ) {
+            return 60.0;
+        } // macOS 12
         $hz = ObjC::msg('l:', $screen, 'maximumFramesPerSecond');
-        return $hz > 0 ? (float)$hz : 60.0;
+        return $hz > 0 ? (float) $hz : 60.0;
     }
 
     /** The pointer over the content: AppKit's cursor of each shape; the diagonal resize cursors macOS 15's frame resize cursors, else AppKit's older ones; the columns' and rows' macOS 15's, else the two-way arrows; none a cursor of a transparent image, which hides the pointer over the view alone. */
@@ -988,8 +1290,14 @@ final class Window implements Platform\Window, Platform\NativeTips
         $cls = ObjC::cls('NSCursor');
         $responds = static fn(string $sel): bool => ObjC::msg('b:p', $cls, 'respondsToSelector:', ObjC::sel($sel));
         if ($c === \MyPHP\UI\Cursor::ResizeNWSE || $c === \MyPHP\UI\Cursor::ResizeNESW) {
-            [$corner, $older] = $c === \MyPHP\UI\Cursor::ResizeNWSE ? [1 | 2, '_windowResizeNorthWestSouthEastCursor'] : [1 | 8, '_windowResizeNorthEastSouthWestCursor']; // the top left corner, or the top right
-            if ($responds('frameResizeCursorFromPosition:inDirections:') && ($cur = ObjC::msg('p:LL', $cls, 'frameResizeCursorFromPosition:inDirections:', $corner, 1 | 2)) !== null) { // inward and outward
+            [$corner, $older] = $c === \MyPHP\UI\Cursor::ResizeNWSE
+                ? [1 | 2, '_windowResizeNorthWestSouthEastCursor']
+                : [1 | 8, '_windowResizeNorthEastSouthWestCursor']; // the top left corner, or the top right
+            if (
+                $responds('frameResizeCursorFromPosition:inDirections:')
+                && ($cur = ObjC::msg('p:LL', $cls, 'frameResizeCursorFromPosition:inDirections:', $corner, 1 | 2))
+                    !== null
+            ) { // inward and outward
                 return $cur;
             }
             if ($responds($older) && ($cur = ObjC::msg('p:', $cls, $older)) !== null) {
@@ -998,28 +1306,62 @@ final class Window implements Platform\Window, Platform\NativeTips
         }
         if ($c === \MyPHP\UI\Cursor::None) {
             if (self::$noCursor === null) { // a 1×1 transparent image
-                $rep = ObjC::msg('p:pllllbbpLll', ObjC::alloc('NSBitmapImageRep'), 'initWithBitmapDataPlanes:pixelsWide:pixelsHigh:bitsPerSample:samplesPerPixel:hasAlpha:isPlanar:colorSpaceName:bitmapFormat:bytesPerRow:bitsPerPixel:',
-                    null, 1, 1, 8, 4, true, false, ObjC::str('NSDeviceRGBColorSpace'), 0, 4, 32) ?? throw new \RuntimeException('the hidden cursor\'s image');
+                $rep = ObjC::msg(
+                    'p:pllllbbpLll',
+                    ObjC::alloc('NSBitmapImageRep'),
+                    'initWithBitmapDataPlanes:pixelsWide:pixelsHigh:bitsPerSample:samplesPerPixel:hasAlpha:isPlanar:colorSpaceName:bitmapFormat:bytesPerRow:bitsPerPixel:',
+                    null,
+                    1,
+                    1,
+                    8,
+                    4,
+                    true,
+                    false,
+                    ObjC::str('NSDeviceRGBColorSpace'),
+                    0,
+                    4,
+                    32,
+                ) ?? throw new \RuntimeException('the hidden cursor\'s image');
                 \FFI::memset(ObjC::$c->cast('char*', ObjC::msg('p:', $rep, 'bitmapData')), 0, 4);
                 $size = ObjC::$c->new('CGSize');
-                $size->w = 1; $size->h = 1;
+                $size->w = 1;
+                $size->h = 1;
                 $img = ObjC::msg('p:z', ObjC::alloc('NSImage'), 'initWithSize:', $size);
                 ObjC::msg('v:p', $img, 'addRepresentation:', $rep);
                 ObjC::msg('v:', $rep, 'release');
-                self::$noCursor = ObjC::msg('p:pq', ObjC::alloc('NSCursor'), 'initWithImage:hotSpot:', $img, ObjC::point(0, 0));
+                self::$noCursor = ObjC::msg(
+                    'p:pq',
+                    ObjC::alloc('NSCursor'),
+                    'initWithImage:hotSpot:',
+                    $img,
+                    ObjC::point(0, 0),
+                );
                 ObjC::msg('v:', $img, 'release');
             }
             return self::$noCursor;
         }
         $name = match ($c) {
-            \MyPHP\UI\Cursor::Default => 'arrowCursor', \MyPHP\UI\Cursor::Pointer => 'pointingHandCursor', \MyPHP\UI\Cursor::Text => 'IBeamCursor',
-            \MyPHP\UI\Cursor::Move, \MyPHP\UI\Cursor::Grab => 'openHandCursor', \MyPHP\UI\Cursor::Grabbing => 'closedHandCursor',
-            \MyPHP\UI\Cursor::ResizeEW => 'resizeLeftRightCursor', \MyPHP\UI\Cursor::ResizeNS => 'resizeUpDownCursor',
-            \MyPHP\UI\Cursor::NotAllowed => 'operationNotAllowedCursor', \MyPHP\UI\Cursor::Crosshair => 'crosshairCursor',
-            \MyPHP\UI\Cursor::ResizeN => 'resizeUpCursor', \MyPHP\UI\Cursor::ResizeE => 'resizeRightCursor', \MyPHP\UI\Cursor::ResizeS => 'resizeDownCursor', \MyPHP\UI\Cursor::ResizeW => 'resizeLeftCursor',
-            \MyPHP\UI\Cursor::ResizeColumn => $responds('columnResizeCursor') ? 'columnResizeCursor' : 'resizeLeftRightCursor', // macOS 15
+            \MyPHP\UI\Cursor::Default => 'arrowCursor',
+            \MyPHP\UI\Cursor::Pointer => 'pointingHandCursor',
+            \MyPHP\UI\Cursor::Text => 'IBeamCursor',
+            \MyPHP\UI\Cursor::Move, \MyPHP\UI\Cursor::Grab => 'openHandCursor',
+            \MyPHP\UI\Cursor::Grabbing => 'closedHandCursor',
+            \MyPHP\UI\Cursor::ResizeEW => 'resizeLeftRightCursor',
+            \MyPHP\UI\Cursor::ResizeNS => 'resizeUpDownCursor',
+            \MyPHP\UI\Cursor::NotAllowed => 'operationNotAllowedCursor',
+            \MyPHP\UI\Cursor::Crosshair => 'crosshairCursor',
+            \MyPHP\UI\Cursor::ResizeN => 'resizeUpCursor',
+            \MyPHP\UI\Cursor::ResizeE => 'resizeRightCursor',
+            \MyPHP\UI\Cursor::ResizeS => 'resizeDownCursor',
+            \MyPHP\UI\Cursor::ResizeW => 'resizeLeftCursor',
+            \MyPHP\UI\Cursor::ResizeColumn => $responds('columnResizeCursor')
+                ? 'columnResizeCursor'
+                : 'resizeLeftRightCursor', // macOS 15
             \MyPHP\UI\Cursor::ResizeRow => $responds('rowResizeCursor') ? 'rowResizeCursor' : 'resizeUpDownCursor',
-            \MyPHP\UI\Cursor::VerticalText => 'IBeamCursorForVerticalLayout', \MyPHP\UI\Cursor::Copy => 'dragCopyCursor', \MyPHP\UI\Cursor::Alias => 'dragLinkCursor', \MyPHP\UI\Cursor::ContextMenu => 'contextualMenuCursor',
+            \MyPHP\UI\Cursor::VerticalText => 'IBeamCursorForVerticalLayout',
+            \MyPHP\UI\Cursor::Copy => 'dragCopyCursor',
+            \MyPHP\UI\Cursor::Alias => 'dragLinkCursor',
+            \MyPHP\UI\Cursor::ContextMenu => 'contextualMenuCursor',
             \MyPHP\UI\Cursor::ResizeNWSE, \MyPHP\UI\Cursor::ResizeNESW => 'arrowCursor', // neither cursor AppKit has (before macOS 15, without its private ones): as the reference implementation's
         };
         return ObjC::msg('p:', $cls, $name);
@@ -1029,7 +1371,13 @@ final class Window implements Platform\Window, Platform\NativeTips
     private function clearContent(): void
     {
         if ($this->w->page() !== null) {
-            ObjC::msg('v:pp', $this->view, 'setValue:forKey:', ObjC::msg('p:b', ObjC::cls('NSNumber'), 'numberWithBool:', false), ObjC::str('drawsBackground'));
+            ObjC::msg(
+                'v:pp',
+                $this->view,
+                'setValue:forKey:',
+                ObjC::msg('p:b', ObjC::cls('NSNumber'), 'numberWithBool:', false),
+                ObjC::str('drawsBackground'),
+            );
             return;
         }
         ObjC::msg('v:b', ObjC::msg('p:', $this->view, 'layer'), 'setOpaque:', false);
@@ -1062,7 +1410,12 @@ final class Window implements Platform\Window, Platform\NativeTips
             return;
         }
         if ($this->effect === null) {
-            $this->effect = ObjC::msg('p:r', ObjC::alloc('NSVisualEffectView'), 'initWithFrame:', ObjC::msg('r:', $this->container, 'bounds'));
+            $this->effect = ObjC::msg(
+                'p:r',
+                ObjC::alloc('NSVisualEffectView'),
+                'initWithFrame:',
+                ObjC::msg('r:', $this->container, 'bounds'),
+            );
             ObjC::msg('v:l', $this->effect, 'setBlendingMode:', 0); // NSVisualEffectBlendingModeBehindWindow
             ObjC::msg('v:l', $this->effect, 'setState:', 1); // NSVisualEffectStateActive
             ObjC::msg('v:L', $this->effect, 'setAutoresizingMask:', 18);
@@ -1077,7 +1430,9 @@ final class Window implements Platform\Window, Platform\NativeTips
     private static function ownAnimation($ns)
     {
         $w = self::$open[Mem::addr($ns)] ?? null;
-        return $w === null || $w->videoHosts === [] ? null : ObjC::msg('p:p', ObjC::cls('NSArray'), 'arrayWithObject:', $ns);
+        return $w === null || $w->videoHosts === []
+            ? null
+            : ObjC::msg('p:p', ObjC::cls('NSArray'), 'arrayWithObject:', $ns);
     }
 
     /** Moves the window to $frame over $seconds, its frame animated (NSAnimationContext): each step a resize, drawn at once. */
@@ -1139,12 +1494,16 @@ final class Window implements Platform\Window, Platform\NativeTips
     /** Zooms the window to fill the screen (macOS's maximize). */
     public function maximize(): void
     {
-        if (!$this->isMaximized()) { ObjC::msg('v:p', $this->ns, 'zoom:', null); }
+        if (!$this->isMaximized()) {
+            ObjC::msg('v:p', $this->ns, 'zoom:', null);
+        }
     }
 
     public function unmaximize(): void
     {
-        if ($this->isMaximized()) { ObjC::msg('v:p', $this->ns, 'zoom:', null); }
+        if ($this->isMaximized()) {
+            ObjC::msg('v:p', $this->ns, 'zoom:', null);
+        }
     }
 
     /** Whether the window is zoomed to fill the screen, not in full screen. */
@@ -1156,12 +1515,16 @@ final class Window implements Platform\Window, Platform\NativeTips
     /** Brings a minimized window back. */
     public function restore(): void
     {
-        if ($this->isMinimized()) { ObjC::msg('v:p', $this->ns, 'deminiaturize:', null); }
+        if ($this->isMinimized()) {
+            ObjC::msg('v:p', $this->ns, 'deminiaturize:', null);
+        }
     }
 
     public function setFullScreen(bool $on): void
     {
-        if ($on !== $this->isFullScreen()) { ObjC::msg('v:p', $this->ns, 'toggleFullScreen:', null); }
+        if ($on !== $this->isFullScreen()) {
+            ObjC::msg('v:p', $this->ns, 'toggleFullScreen:', null);
+        }
     }
 
     public function isFullScreen(): bool
@@ -1181,10 +1544,25 @@ final class Window implements Platform\Window, Platform\NativeTips
         }
         $app = ObjC::msg('p:', ObjC::cls('NSApplication'), 'sharedApplication');
         if ($on) {
-            $this->legacy = [ObjC::msg('r:', $this->ns, 'frame'), ObjC::msg('L:', $this->ns, 'styleMask'), ObjC::msg('L:', $app, 'presentationOptions')];
+            $this->legacy = [
+                ObjC::msg('r:', $this->ns, 'frame'),
+                ObjC::msg('L:', $this->ns, 'styleMask'),
+                ObjC::msg('L:', $app, 'presentationOptions'),
+            ];
             ObjC::msg('v:L', $app, 'setPresentationOptions:', 1 | 4); // NSApplicationPresentationAutoHideDock, AutoHideMenuBar
-            ObjC::msg('v:L', $this->ns, 'setStyleMask:', ($this->legacy[1] & ~(self::TITLED | self::RESIZABLE)) | self::FULL_SIZE_CONTENT);
-            ObjC::msg('v:rb', $this->ns, 'setFrame:display:', ObjC::msg('r:', ObjC::msg('p:', $this->ns, 'screen'), 'frame'), true);
+            ObjC::msg(
+                'v:L',
+                $this->ns,
+                'setStyleMask:',
+                ($this->legacy[1] & ~(self::TITLED | self::RESIZABLE)) | self::FULL_SIZE_CONTENT,
+            );
+            ObjC::msg(
+                'v:rb',
+                $this->ns,
+                'setFrame:display:',
+                ObjC::msg('r:', ObjC::msg('p:', $this->ns, 'screen'), 'frame'),
+                true,
+            );
         } else {
             [$frame, $mask, $options] = $this->legacy;
             $this->legacy = null;
@@ -1199,7 +1577,10 @@ final class Window implements Platform\Window, Platform\NativeTips
     /** The other screens black while it is full screen (IINA's "Black out other monitors"): a borderless black window over each, gone with $on false. */
     private function blackOut(bool $on): void
     {
-        foreach ($this->blackOuts as $b) { ObjC::msg('v:p', $b, 'orderOut:', null); ObjC::msg('v:', $b, 'release'); }
+        foreach ($this->blackOuts as $b) {
+            ObjC::msg('v:p', $b, 'orderOut:', null);
+            ObjC::msg('v:', $b, 'release');
+        }
         $this->blackOuts = [];
         if (!$on) {
             return;
@@ -1208,8 +1589,18 @@ final class Window implements Platform\Window, Platform\NativeTips
         $screens = ObjC::msg('p:', ObjC::cls('NSScreen'), 'screens');
         for ($i = 0, $n = ObjC::msg('L:', $screens, 'count'); $i < $n; $i++) {
             $screen = ObjC::msg('p:L', $screens, 'objectAtIndex:', $i);
-            if (Mem::addr($screen) === Mem::addr($mine)) { continue; }
-            $b = ObjC::msg('p:rLlb', ObjC::alloc('NSWindow'), 'initWithContentRect:styleMask:backing:defer:', ObjC::msg('r:', $screen, 'frame'), 0, 2, false); // borderless, buffered
+            if (Mem::addr($screen) === Mem::addr($mine)) {
+                continue;
+            }
+            $b = ObjC::msg(
+                'p:rLlb',
+                ObjC::alloc('NSWindow'),
+                'initWithContentRect:styleMask:backing:defer:',
+                ObjC::msg('r:', $screen, 'frame'),
+                0,
+                2,
+                false,
+            ); // borderless, buffered
             ObjC::msg('v:b', $b, 'setReleasedWhenClosed:', false);
             ObjC::msg('v:p', $b, 'setBackgroundColor:', ObjC::msg('p:', ObjC::cls('NSColor'), 'blackColor'));
             ObjC::msg('v:l', $b, 'setLevel:', 3); // NSFloatingWindowLevel, as IINA's
@@ -1240,13 +1631,24 @@ final class Window implements Platform\Window, Platform\NativeTips
     /** Moves and resizes the window so that its content has bounds $r. */
     public function setContentBounds(Rectangle $r): void
     {
-        ObjC::msg('v:rb', $this->ns, 'setFrame:display:', ObjC::msg('r:r', $this->ns, 'frameRectForContentRect:', Screens::toMac($r)), true);
+        ObjC::msg(
+            'v:rb',
+            $this->ns,
+            'setFrame:display:',
+            ObjC::msg('r:r', $this->ns, 'frameRectForContentRect:', Screens::toMac($r)),
+            true,
+        );
     }
 
     /** Where the window's content is, and its size. */
     public function contentBounds(): Rectangle
     {
-        return Screens::fromMac(ObjC::msg('r:r', $this->ns, 'contentRectForFrameRect:', ObjC::msg('r:', $this->ns, 'frame')));
+        return Screens::fromMac(ObjC::msg(
+            'r:r',
+            $this->ns,
+            'contentRectForFrameRect:',
+            ObjC::msg('r:', $this->ns, 'frame'),
+        ));
     }
 
     /**
@@ -1274,41 +1676,64 @@ final class Window implements Platform\Window, Platform\NativeTips
         $min = ObjC::msg('z:', $this->ns, 'minSize');
         $w = $f->w * (1 + $by);
         $h = $w / ($f->w / max(1.0, $f->h));
-        if ($h >= $sf->h || $h <= $min->h || $w <= $min->w) { return; }
-        ObjC::msg('v:rb', $this->ns, 'setFrame:display:', ObjC::rect($f->x + ($f->w - $w) / 2, $f->y + ($f->h - $h) / 2, $w, $h), true);
+        if ($h >= $sf->h || $h <= $min->h || $w <= $min->w) {
+            return;
+        }
+        ObjC::msg(
+            'v:rb',
+            $this->ns,
+            'setFrame:display:',
+            ObjC::rect($f->x + (($f->w - $w) / 2), $f->y + (($f->h - $h) / 2), $w, $h),
+            true,
+        );
     }
 
     public function fitVideo(array $o): void
     {
-        if ($o['w'] <= 0 || $o['h'] <= 0) { return; }
+        if ($o['w'] <= 0 || $o['h'] <= 0) {
+            return;
+        }
         $screen = ObjC::msg('p:', $this->ns, 'screen') ?? ObjC::msg('p:', ObjC::cls('NSScreen'), 'mainScreen');
         $sf = ObjC::msg('r:', $screen, 'visibleFrame'); // AppKit's, from the bottom left
         $frame = ObjC::msg('r:', $this->ns, 'frame');
         $min = ObjC::msg('z:', $this->ns, 'minSize');
-        [$w, $h] = [(float)$o['w'], (float)$o['h']];
+        [$w, $h] = [(float) $o['w'], (float) $o['h']];
         $geometry = $o['geometry'] === null || $o['geometry'] === '' ? null : $o['geometry'];
         if ($o['resize']) {
-            if ($o['physical']) { $k = ObjC::msg('d:', $this->ns, 'backingScaleFactor'); [$w, $h] = [$w / $k, $h / $k]; }
+            if ($o['physical']) {
+                $k = ObjC::msg('d:', $this->ns, 'backingScaleFactor');
+                [$w, $h] = [$w / $k, $h / $k];
+            }
             if ($o['ratio'] < 0) {
-                $k = min($sf->w / $w, $sf->h / $h); [$w, $h] = [$w * $k, $h * $k]; // as large as the screen takes, larger or smaller (IINA's shrink(toSize:), which fits)
+                $k = min($sf->w / $w, $sf->h / $h);
+                [$w, $h] = [$w * $k, $h * $k]; // as large as the screen takes, larger or smaller (IINA's shrink(toSize:), which fits)
             } else {
                 [$w, $h] = [$w * $o['ratio'], $h * $o['ratio']];
             }
         }
-        $k = min(1.0, $sf->w / $w, $sf->h / $h); [$w, $h] = [$w * $k, $h * $k]; // no larger than the screen
-        $k = max(1.0, $min->w / $w, $min->h / $h); [$w, $h] = [$w * $k, $h * $k]; // no smaller than the window may be
+        $k = min(1.0, $sf->w / $w, $sf->h / $h);
+        [$w, $h] = [$w * $k, $h * $k]; // no larger than the screen
+        $k = max(1.0, $min->w / $w, $min->h / $h);
+        [$w, $h] = [$w * $k, $h * $k]; // no smaller than the window may be
         if ($geometry !== null) {
             $r = self::geometryFrame($geometry, $w, $h, $sf);
         } elseif (!$o['resize']) {
             return; // the size the window has: its shape follows the film's (the aspect asked)
         } elseif ($o['ratio'] < 0) {
-            $r = [$sf->x + ($sf->w - $w) / 2, $sf->y + ($sf->h - $h) / 2, $w, $h];
+            $r = [$sf->x + (($sf->w - $w) / 2), $sf->y + (($sf->h - $h) / 2), $w, $h];
         } else {
-            $r = [$frame->x + ($frame->w - $w) / 2, $frame->y + ($frame->h - $h) / 2, $w, $h];
+            $r = [$frame->x + (($frame->w - $w) / 2), $frame->y + (($frame->h - $h) / 2), $w, $h];
         }
         $r[0] = max($sf->x, min($sf->x + $sf->w - $r[2], $r[0])); // kept in the screen
         $r[1] = max($sf->y, min($sf->y + $sf->h - $r[3], $r[1]));
-        ObjC::msg('v:rbb', $this->ns, 'setFrame:display:animate:', ObjC::rect(...$r), true, $o['animate'] && $this->isVisible());
+        ObjC::msg(
+            'v:rbb',
+            $this->ns,
+            'setFrame:display:animate:',
+            ObjC::rect(...$r),
+            true,
+            $o['animate'] && $this->isVisible(),
+        );
     }
 
     /**
@@ -1327,13 +1752,18 @@ final class Window implements Platform\Window, Platform\NativeTips
         $aspect = $w / $h;
         $sized = ($m[2] ?? '') !== '';
         if ($sized && $m[1] === '') {
-            $w = $m[3] === '%' ? (float)$m[2] / 100 * $sf->w : (float)$m[2]; $h = $w / $aspect;
+            $w = $m[3] === '%' ? ((float) $m[2] / 100) * $sf->w : (float) $m[2];
+            $h = $w / $aspect;
         } elseif ($sized) {
-            $h = $m[3] === '%' ? (float)$m[2] / 100 * $sf->h : (float)$m[2]; $w = $h * $aspect;
+            $h = $m[3] === '%' ? ((float) $m[2] / 100) * $sf->h : (float) $m[2];
+            $w = $h * $aspect;
         }
-        $x = ($sf->w - $w) / 2; $y = ($sf->h - $h) / 2;
+        $x = ($sf->w - $w) / 2;
+        $y = ($sf->h - $h) / 2;
         if (($m[4] ?? '') !== '') {
-            $off = fn(string $v, bool $pct, float $span, float $size): float => $pct ? (float)$v / 100 * $span - $size / 2 : (float)$v;
+            $off = fn(string $v, bool $pct, float $span, float $size): float => $pct
+                ? (((float) $v / 100) * $span) - ($size / 2)
+                : (float) $v;
             $ox = $off($m[5], $m[6] === '%', $sf->w, $w);
             $x = $m[4] === '+' ? $ox : $sf->w - $ox - $w;
             $oy = $off($m[8], $m[9] === '%', $sf->h, $h);
@@ -1346,7 +1776,8 @@ final class Window implements Platform\Window, Platform\NativeTips
     public function setMinimumSize(int $width, int $height): void
     {
         $s = ObjC::$c->new('CGSize');
-        $s->w = $width; $s->h = $height;
+        $s->w = $width;
+        $s->h = $height;
         ObjC::msg('v:z', $this->ns, 'setMinSize:', $s);
     }
 
@@ -1354,7 +1785,8 @@ final class Window implements Platform\Window, Platform\NativeTips
     public function setMaximumSize(int $width, int $height): void
     {
         $s = ObjC::$c->new('CGSize');
-        $s->w = $width > 0 ? $width : 3.4028234663852886e38; $s->h = $height > 0 ? $height : 3.4028234663852886e38;
+        $s->w = $width > 0 ? $width : 3.4028234663852886e38;
+        $s->h = $height > 0 ? $height : 3.4028234663852886e38;
         ObjC::msg('v:z', $this->ns, 'setMaxSize:', $s);
     }
 
@@ -1363,11 +1795,13 @@ final class Window implements Platform\Window, Platform\NativeTips
     {
         $s = ObjC::$c->new('CGSize');
         if ($ratio > 0) {
-            $s->w = $ratio; $s->h = 1.0;
+            $s->w = $ratio;
+            $s->h = 1.0;
             ObjC::msg('v:z', $this->ns, 'setContentAspectRatio:', $s);
             return;
         }
-        $s->w = 1.0; $s->h = 1.0;
+        $s->w = 1.0;
+        $s->h = 1.0;
         ObjC::msg('v:z', $this->ns, 'setContentResizeIncrements:', $s); // what AppKit's docs give to undo an aspect ratio
     }
 
@@ -1382,16 +1816,31 @@ final class Window implements Platform\Window, Platform\NativeTips
         return (ObjC::msg('L:', $this->ns, 'styleMask') & $bit) !== 0;
     }
 
-    public function setResizable(bool $on): void { $this->setStyle(self::RESIZABLE, $on); }
+    public function setResizable(bool $on): void
+    {
+        $this->setStyle(self::RESIZABLE, $on);
+    }
 
-    public function isResizable(): bool { return $this->hasStyle(self::RESIZABLE); }
+    public function isResizable(): bool
+    {
+        return $this->hasStyle(self::RESIZABLE);
+    }
 
-    public function setMovable(bool $on): void { ObjC::msg('v:b', $this->ns, 'setMovable:', $on); }
+    public function setMovable(bool $on): void
+    {
+        ObjC::msg('v:b', $this->ns, 'setMovable:', $on);
+    }
 
-    public function isMovable(): bool { return ObjC::msg('b:', $this->ns, 'isMovable'); }
+    public function isMovable(): bool
+    {
+        return ObjC::msg('b:', $this->ns, 'isMovable');
+    }
 
     /** Whether the view fills the window under its title bar (NSWindow's fullSizeContentView): a player's plugin's standalone window's property. */
-    public function setFullSizeContentView(bool $on): void { $this->setStyle(self::FULL_SIZE_CONTENT, $on); }
+    public function setFullSizeContentView(bool $on): void
+    {
+        $this->setStyle(self::FULL_SIZE_CONTENT, $on);
+    }
 
     /** Hides the title bar's look and title, the window moved by its background, or shows them again (IINA's hideTitleBar of a plugin's standalone window). */
     public function setTitleBarHidden(bool $on): void
@@ -1428,25 +1877,46 @@ final class Window implements Platform\Window, Platform\NativeTips
         }
     }
 
-    public function setMinimizable(bool $on): void { $this->setStyle(self::MINIATURIZABLE, $on); }
+    public function setMinimizable(bool $on): void
+    {
+        $this->setStyle(self::MINIATURIZABLE, $on);
+    }
 
-    public function isMinimizable(): bool { return $this->hasStyle(self::MINIATURIZABLE); }
+    public function isMinimizable(): bool
+    {
+        return $this->hasStyle(self::MINIATURIZABLE);
+    }
 
     /** Whether the zoom button can maximize the window. */
-    public function setMaximizable(bool $on): void { ObjC::msg('v:b', ObjC::msg('p:l', $this->ns, 'standardWindowButton:', 2), 'setEnabled:', $on); }
+    public function setMaximizable(bool $on): void
+    {
+        ObjC::msg('v:b', ObjC::msg('p:l', $this->ns, 'standardWindowButton:', 2), 'setEnabled:', $on);
+    }
+
     public function setWindowButtonAlpha(float $alpha): void
     {
         for ($i = 0; $i < 3; $i++) {
             $button = ObjC::msg('p:l', $this->ns, 'standardWindowButton:', $i);
-            if ($button !== null) { ObjC::msg('v:d', $button, 'setAlphaValue:', $alpha); }
+            if ($button !== null) {
+                ObjC::msg('v:d', $button, 'setAlphaValue:', $alpha);
+            }
         }
     }
 
-    public function isMaximizable(): bool { return ObjC::msg('b:', ObjC::msg('p:l', $this->ns, 'standardWindowButton:', 2), 'isEnabled'); }
+    public function isMaximizable(): bool
+    {
+        return ObjC::msg('b:', ObjC::msg('p:l', $this->ns, 'standardWindowButton:', 2), 'isEnabled');
+    }
 
-    public function setClosable(bool $on): void { $this->setStyle(self::CLOSABLE, $on); }
+    public function setClosable(bool $on): void
+    {
+        $this->setStyle(self::CLOSABLE, $on);
+    }
 
-    public function isClosable(): bool { return $this->hasStyle(self::CLOSABLE); }
+    public function isClosable(): bool
+    {
+        return $this->hasStyle(self::CLOSABLE);
+    }
 
     /** Keeps the window above the other windows. */
     public function setAlwaysOnTop(bool $on): void
@@ -1470,14 +1940,22 @@ final class Window implements Platform\Window, Platform\NativeTips
         return ObjC::msg('d:', $this->ns, 'alphaValue');
     }
 
-    public function setHasShadow(bool $on): void { ObjC::msg('v:b', $this->ns, 'setHasShadow:', $on); }
+    public function setHasShadow(bool $on): void
+    {
+        ObjC::msg('v:b', $this->ns, 'setHasShadow:', $on);
+    }
 
-    public function hasShadow(): bool { return ObjC::msg('b:', $this->ns, 'hasShadow'); }
+    public function hasShadow(): bool
+    {
+        return ObjC::msg('b:', $this->ns, 'hasShadow');
+    }
 
     /** Shows or hides the traffic lights (Electron's setWindowButtonVisibility): a player hides them with its controls. */
     public function setWindowButtonVisibility(bool $visible): void
     {
-        for ($i = 0; $i < 3; $i++) { ObjC::msg('v:b', ObjC::msg('p:l', $this->ns, 'standardWindowButton:', $i), 'setHidden:', !$visible); }
+        for ($i = 0; $i < 3; $i++) {
+            ObjC::msg('v:b', ObjC::msg('p:l', $this->ns, 'standardWindowButton:', $i), 'setHidden:', !$visible);
+        }
     }
 
     /** Lets the pointer through the window, to what is under it. */
@@ -1540,41 +2018,47 @@ final class Window implements Platform\Window, Platform\NativeTips
     {
         $b = ObjC::msg('r:', $this->container, 'bounds');
         $text = App::text();
-        $view = Backend::metal()->createView(ObjC::rect(0, 0, $b->w, $b->h), function ($view, DisplayList $list) use ($text): void {
-            $bounds = ObjC::msg('r:', $view, 'bounds');
-            $list->pathQuad ??= $text->pathQuad(...);
-            $list->zoom = $this->w->runtime->frameZoom; // as the window's content
-            $list->pixels = ObjC::msg('d:', $this->ns, 'backingScaleFactor'); // its fills on whole pixels
-            $paint = function () use ($list, $text, $bounds): void {
-                $plain = $list->world();
-                $list->pushClip(0, 0, $bounds->w / $list->zoom, $bounds->h / $list->zoom);
-                $this->w->runtime->paintingUnder = true;
-                try {
-                    foreach ($this->w->runtime->underPaints as $u) {
-                        $list->setWorld($plain); // the clip as the frame had it, in the window's coordinates
-                        $list->pushClip(...$u['clip']);
-                        $list->setWorld($u['world']);
-                        $list->setOpacity($u['opacity']);
-                        $list->setMask($u['mask']);
-                        Painter::paint($u['node'], $list, $text, App::theme(), $this->w->runtime);
-                        $list->setMask(null);
-                        $list->popClip();
+        $view = Backend::metal()->createView(
+            ObjC::rect(0, 0, $b->w, $b->h),
+            function ($view, DisplayList $list) use ($text): void {
+                $bounds = ObjC::msg('r:', $view, 'bounds');
+                $list->pathQuad ??= $text->pathQuad(...);
+                $list->zoom = $this->w->runtime->frameZoom; // as the window's content
+                $list->pixels = ObjC::msg('d:', $this->ns, 'backingScaleFactor'); // its fills on whole pixels
+                $paint = function () use ($list, $text, $bounds): void {
+                    $plain = $list->world();
+                    $list->pushClip(0, 0, $bounds->w / $list->zoom, $bounds->h / $list->zoom);
+                    $this->w->runtime->paintingUnder = true;
+                    try {
+                        foreach ($this->w->runtime->underPaints as $u) {
+                            $list->setWorld($plain); // the clip as the frame had it, in the window's coordinates
+                            $list->pushClip(...$u['clip']);
+                            $list->setWorld($u['world']);
+                            $list->setOpacity($u['opacity']);
+                            $list->setMask($u['mask']);
+                            Painter::paint($u['node'], $list, $text, App::theme(), $this->w->runtime);
+                            $list->setMask(null);
+                            $list->popClip();
+                        }
+                    } finally {
+                        $this->w->runtime->paintingUnder = false;
                     }
-                } finally {
-                    $this->w->runtime->paintingUnder = false;
-                }
-                $list->setWorld($plain);
-                $list->setOpacity(1.0);
-                $list->popClip();
-            };
-            $paint();
-            if ($text->repaint) { // the atlas started over: what this painted points at slots that are gone
-                $text->repaint = false;
-                $list->reset();
+                    $list->setWorld($plain);
+                    $list->setOpacity(1.0);
+                    $list->popClip();
+                };
                 $paint();
-            }
-            $this->underShown = $this->w->runtime->underPaints !== [];
-        }, 'MTKView', 60, [0, 0, 0, 0]);
+                if ($text->repaint) { // the atlas started over: what this painted points at slots that are gone
+                    $text->repaint = false;
+                    $list->reset();
+                    $paint();
+                }
+                $this->underShown = $this->w->runtime->underPaints !== [];
+            },
+            'MTKView',
+            60,
+            [0, 0, 0, 0],
+        );
         ObjC::msg('v:L', $view, 'setAutoresizingMask:', 18); // width and height sizable, as the window's view
         ObjC::msg('v:b', ObjC::msg('p:', $view, 'layer'), 'setOpaque:', false);
         $this->underNew = true;
@@ -1585,16 +2069,27 @@ final class Window implements Platform\Window, Platform\NativeTips
     private function stackUnder(): void
     {
         $clips = [];
-        foreach ($this->videoHosts as $h) { $clips[Mem::addr($h['clip'])] = true; }
+        foreach ($this->videoHosts as $h) {
+            $clips[Mem::addr($h['clip'])] = true;
+        }
         $subviews = ObjC::msg('p:', $this->container, 'subviews');
         $top = null;
         for ($i = 0, $n = ObjC::msg('L:', $subviews, 'count'); $i < $n; $i++) {
             $v = ObjC::msg('p:L', $subviews, 'objectAtIndex:', $i);
-            if (isset($clips[Mem::addr($v)])) { $top = $v; }
+            if (isset($clips[Mem::addr($v)])) {
+                $top = $v;
+            }
         }
         ObjC::msg('v:', $this->under, 'retain');
         ObjC::msg('v:', $this->under, 'removeFromSuperview');
-        ObjC::msg('v:plp', $this->container, 'addSubview:positioned:relativeTo:', $this->under, $top === null ? -1 : 1, $top); // NSWindowBelow of none: the back; NSWindowAbove the video
+        ObjC::msg(
+            'v:plp',
+            $this->container,
+            'addSubview:positioned:relativeTo:',
+            $this->under,
+            $top === null ? -1 : 1,
+            $top,
+        ); // NSWindowBelow of none: the back; NSWindowAbove the video
         ObjC::msg('v:', $this->under, 'release');
         $this->underNew = false;
     }
@@ -1621,12 +2116,24 @@ final class Window implements Platform\Window, Platform\NativeTips
             $places[spl_object_id($p['view'])] = $p; // a web view built twice shows where it was built last
         }
         $layer = ObjC::msg('p:', $this->view, 'layer');
-        ObjC::msg('v:b', $layer, 'setOpaque:', $places === [] && $this->w->runtime->videoPlaces === [] && $this->w->runtime->materialPlaces === [] && $this->w->runtime->previewPlaces === [] && !$this->transparent && $this->effect === null); // its holes let the web views, videos, materials and Quick Look views show
+        ObjC::msg(
+            'v:b',
+            $layer,
+            'setOpaque:',
+            $places === []
+            && $this->w->runtime->videoPlaces === []
+            && $this->w->runtime->materialPlaces === []
+            && $this->w->runtime->previewPlaces === []
+            && !$this->transparent
+            && $this->effect === null,
+        ); // its holes let the web views, videos, materials and Quick Look views show
         $shown = [];
         $placed = [];
         foreach ($this->w->webViewList() as $v) {
             $p = $places[spl_object_id($v)] ?? null;
-            $at = $p === null ? null : [$this->w->runtime->windowRect($p['frame']), $this->w->runtime->windowRect($p['clip'])]; // in the window's points: zoomed, the content's times the zoom
+            $at = $p === null
+                ? null
+                : [$this->w->runtime->windowRect($p['frame']), $this->w->runtime->windowRect($p['clip'])]; // in the window's points: zoomed, the content's times the zoom
             $v->place($at[0] ?? null, $at[1] ?? null, $height);
             $placed[spl_object_id($v)] = $at;
         }
@@ -1637,16 +2144,22 @@ final class Window implements Platform\Window, Platform\NativeTips
             Metal::presentWithTransaction($this->view);
         }
         foreach ($places as $p) {
-            if (in_array($p['view'], $this->w->webViewList(), true)) { $shown[] = [$p['seq'], $p['view']->clipView()]; }
+            if (in_array($p['view'], $this->w->webViewList(), true)) {
+                $shown[] = [$p['seq'], $p['view']->clipView()];
+            }
         }
         $this->stackPlaced($shown, $added || $materials || $previews);
         $focus = $this->w->runtime->focus;
         $node = null;
         foreach ($places as $p) {
-            if ($p['id'] === $focus) { $node = $p; }
+            if ($p['id'] === $focus) {
+                $node = $p;
+            }
         }
         if ($node !== null && $focus !== $this->webFocus) { // tabbed into, or focused: the page takes the keyboard
-            $this->w->runtime->focusFromKeyboard() ? $node['view']->tabInto(($this->w->input->mods & \MyPHP\UI\Key::SHIFT) !== 0) : $node['view']->focus();
+            $this->w->runtime->focusFromKeyboard()
+                ? $node['view']->tabInto(($this->w->input->mods & \MyPHP\UI\Key::SHIFT) !== 0)
+                : $node['view']->focus();
         }
         $this->webFocus = $node === null ? null : $focus;
     }
@@ -1686,7 +2199,12 @@ final class Window implements Platform\Window, Platform\NativeTips
                 ObjC::msg('v:b', $video, 'setLayerUsesCoreImageFilters:', true); // the video equalizer's filters (Renderers::setPictureFilters)
                 ObjC::msg('v:p', $crop, 'addSubview:', $video);
                 ObjC::msg('v:', $video, 'release');
-                $this->videoHosts[$k] = ['player' => \WeakReference::create($p['view']), 'clip' => $clip, 'crop' => $crop, 'video' => $video];
+                $this->videoHosts[$k] = [
+                    'player' => \WeakReference::create($p['view']),
+                    'clip' => $clip,
+                    'crop' => $crop,
+                    'video' => $video,
+                ];
                 $added = true;
             }
         }
@@ -1709,7 +2227,8 @@ final class Window implements Platform\Window, Platform\NativeTips
             [$fx, $fy, $fw, $fh] = $this->w->runtime->windowRect($p['frame']);
             // A video across the window, or down it, stretches with it as AppKit resizes the window (the full screen's animation, a live resize), before
             // the next frame places it: the picture goes with the window, as a player's view does; elsewhere it keeps its distance to the top.
-            $wide = $cx <= 0 && $cx + $cw >= $width; $tall = $cy <= 0 && $cy + $ch >= $height;
+            $wide = $cx <= 0 && ($cx + $cw) >= $width;
+            $tall = $cy <= 0 && ($cy + $ch) >= $height;
             ObjC::msg('v:L', $clip, 'setAutoresizingMask:', ($wide ? 2 : 0) | ($tall ? 16 : 8)); // NSViewWidthSizable, NSViewHeightSizable, else NSViewMinYMargin
             ObjC::msg('v:r', $clip, 'setFrame:', ObjC::rect($cx, $height - $cy - $ch, $cw, $ch));
             if ($player->out->elsewhere) { // in picture in picture's window, which maps the layer as it was: left so until it stops
@@ -1733,9 +2252,19 @@ final class Window implements Platform\Window, Platform\NativeTips
                 ObjC::msg('v:L', $video, 'setAutoresizingMask:', 0);
                 ObjC::msg('v:p', $layer, 'setVideoGravity:', ObjC::str('AVLayerVideoGravityResize'));
                 // The decoded picture (the video filters' crop and expand cut it, or put it in a larger one) about the middle of what shows, its offset turned as it is.
-                [$ox, $oy] = match ($player->rotation()) { 90 => [-$dy, $dx], 180 => [-$dx, -$dy], 270 => [$dy, -$dx], default => [$dx, $dy] };
-                ObjC::msg('v:r', $video, 'setFrame:', ObjC::rect(($vw - $dw) / 2 + $ox, ($vh - $dh) / 2 - $oy, $dw, $dh)); // y up
-                ObjC::msg('v:d', $video, 'setFrameCenterRotation:', -(float)$player->rotation()); // clockwise: AppKit turns counterclockwise
+                [$ox, $oy] = match ($player->rotation()) {
+                    90 => [-$dy, $dx],
+                    180 => [-$dx, -$dy],
+                    270 => [$dy, -$dx],
+                    default => [$dx, $dy],
+                };
+                ObjC::msg(
+                    'v:r',
+                    $video,
+                    'setFrame:',
+                    ObjC::rect((($vw - $dw) / 2) + $ox, (($vh - $dh) / 2) - $oy, $dw, $dh),
+                ); // y up
+                ObjC::msg('v:d', $video, 'setFrameCenterRotation:', -(float) $player->rotation()); // clockwise: AppKit turns counterclockwise
                 $player->layerShown($dw, $dh); // Core Image's filters of a layer work in its points
             }
             self::reverse($crop, $player->reversed());
@@ -1759,8 +2288,8 @@ final class Window implements Platform\Window, Platform\NativeTips
         $a = ObjC::msg('q:', $layer, 'anchorPoint');
         $t = ObjC::$c->new('CATransform3D');
         [$t->m11, $t->m22, $t->m33, $t->m44] = [$reversed[0] ? -1.0 : 1.0, $reversed[1] ? -1.0 : 1.0, 1.0, 1.0];
-        $t->m41 = $reversed[0] ? $b->w * (1 - 2 * $a->x) : 0.0; // the middle kept where it is
-        $t->m42 = $reversed[1] ? $b->h * (1 - 2 * $a->y) : 0.0;
+        $t->m41 = $reversed[0] ? $b->w * (1 - (2 * $a->x)) : 0.0; // the middle kept where it is
+        $t->m42 = $reversed[1] ? $b->h * (1 - (2 * $a->y)) : 0.0;
         ObjC::msg('v:M', $layer, 'setSublayerTransform:', $t);
     }
 
@@ -1797,12 +2326,24 @@ final class Window implements Platform\Window, Platform\NativeTips
             $v = $m['view'];
             [$cx, $cy, $cw, $ch] = $this->w->runtime->windowRect($p['clip']);
             ObjC::msg('v:r', $v, 'setFrame:', ObjC::rect($cx, $height - $cy - $ch, $cw, $ch));
-            $appearance = $p['dark'] === null ? null : ObjC::msg('p:p', ObjC::cls('NSAppearance'), 'appearanceNamed:', ObjC::str($p['dark'] ? 'NSAppearanceNameDarkAqua' : 'NSAppearanceNameAqua'));
+            $appearance = $p['dark'] === null
+                ? null
+                : ObjC::msg(
+                    'p:p',
+                    ObjC::cls('NSAppearance'),
+                    'appearanceNamed:',
+                    ObjC::str($p['dark'] ? 'NSAppearanceNameDarkAqua' : 'NSAppearanceNameAqua'),
+                );
             ObjC::msg('v:p', $v, 'setAppearance:', $appearance);
             if ($glass) {
                 ObjC::msg('v:d', $v, 'setCornerRadius:', $p['radius'] * $this->w->runtime->frameZoom);
             } else {
-                ObjC::msg('v:d', ObjC::msg('p:', $v, 'layer'), 'setCornerRadius:', $p['radius'] * $this->w->runtime->frameZoom);
+                ObjC::msg(
+                    'v:d',
+                    ObjC::msg('p:', $v, 'layer'),
+                    'setCornerRadius:',
+                    $p['radius'] * $this->w->runtime->frameZoom,
+                );
             }
             ObjC::msg('v:d', $v, 'setAlphaValue:', $p['alpha']); // the node's opacity: a material fades with it
             $shown[$id] = true;
@@ -1833,7 +2374,13 @@ final class Window implements Platform\Window, Platform\NativeTips
             $q = $this->previews[$id] ?? null;
             if ($q === null) {
                 ObjC::boot(['Quartz']); // QLPreviewView's framework, loaded as a first preview shows
-                $view = ObjC::msg('p:rl', ObjC::alloc('QLPreviewView'), 'initWithFrame:style:', ObjC::rect(0, 0, 0, 0), 0); // QLPreviewViewStyleNormal
+                $view = ObjC::msg(
+                    'p:rl',
+                    ObjC::alloc('QLPreviewView'),
+                    'initWithFrame:style:',
+                    ObjC::rect(0, 0, 0, 0),
+                    0,
+                ); // QLPreviewViewStyleNormal
                 if ($view === null) {
                     throw new RuntimeException('myphp: the system made no Quick Look view');
                 }
@@ -1843,14 +2390,32 @@ final class Window implements Platform\Window, Platform\NativeTips
                 $added = true;
             }
             if ($q['path'] !== $p['path']) {
-                ObjC::msg('v:p', $q['view'], 'setPreviewItem:', ObjC::msg('p:p', ObjC::cls('NSURL'), 'fileURLWithPath:', ObjC::str($p['path'])));
+                ObjC::msg(
+                    'v:p',
+                    $q['view'],
+                    'setPreviewItem:',
+                    ObjC::msg('p:p', ObjC::cls('NSURL'), 'fileURLWithPath:', ObjC::str($p['path'])),
+                );
                 $q['path'] = $p['path'];
             }
             $this->previews[$id] = $q;
             [$x, $y, $w, $h] = $this->w->runtime->windowRect($p['frame']);
             ObjC::msg('v:r', $q['view'], 'setFrame:', ObjC::rect($x, $height - $y - $h, $w, $h));
-            $color = $p['color'] === null ? null : ObjC::msg('p:', ObjC::msg('p:dddd', ObjC::cls('NSColor'), 'colorWithSRGBRed:green:blue:alpha:',
-                (($p['color'][0] >> 16) & 0xff) / 255, (($p['color'][0] >> 8) & 0xff) / 255, ($p['color'][0] & 0xff) / 255, $p['color'][1]), 'CGColor');
+            $color = $p['color'] === null
+                ? null
+                : ObjC::msg(
+                    'p:',
+                    ObjC::msg(
+                        'p:dddd',
+                        ObjC::cls('NSColor'),
+                        'colorWithSRGBRed:green:blue:alpha:',
+                        (($p['color'][0] >> 16) & 0xff) / 255,
+                        (($p['color'][0] >> 8) & 0xff) / 255,
+                        ($p['color'][0] & 0xff) / 255,
+                        $p['color'][1],
+                    ),
+                    'CGColor',
+                );
             ObjC::msg('v:p', ObjC::msg('p:', $q['view'], 'layer'), 'setBackgroundColor:', $color);
             ObjC::msg('v:d', $q['view'], 'setAlphaValue:', $p['alpha']); // the node's opacity: the preview fades with it
             $shown[$id] = true;
@@ -1876,7 +2441,9 @@ final class Window implements Platform\Window, Platform\NativeTips
     private function materialView(string $material)
     {
         if ($material === 'glass' || $material === 'clear-glass') {
-            $cls = ObjC::$c->objc_getClass('NSGlassEffectView') ?? throw new RuntimeException('myphp: glass needs macOS 26');
+            $cls = ObjC::$c->objc_getClass('NSGlassEffectView') ?? throw new RuntimeException(
+                'myphp: glass needs macOS 26',
+            );
             $v = ObjC::msg('p:r', ObjC::msg('p:', $cls, 'alloc'), 'initWithFrame:', ObjC::rect(0, 0, 0, 0));
             if ($material === 'clear-glass') {
                 ObjC::msg('v:l', $v, 'setStyle:', 1); // NSGlassEffectViewStyleClear
@@ -1915,7 +2482,7 @@ final class Window implements Platform\Window, Platform\NativeTips
         foreach ($this->w->runtime->previewPlaces as $p) {
             $order[] = [$p['seq'], $this->previews[$p['id']]['view']];
         }
-        if ($order === [] || (count($order) < 2 && !$added)) {
+        if ($order === [] || count($order) < 2 && !$added) {
             return;
         }
         usort($order, fn($a, $b) => $a[0] <=> $b[0]);
@@ -1923,7 +2490,9 @@ final class Window implements Platform\Window, Platform\NativeTips
             $subs = ObjC::msg('p:', $this->container, 'subviews');
             $at = 0;
             for ($i = 0, $n = ObjC::msg('L:', $subs, 'count'); $i < $n && $at < count($order); $i++) {
-                if (Mem::addr(ObjC::msg('p:L', $subs, 'objectAtIndex:', $i)) === Mem::addr($order[$at][1])) { $at++; }
+                if (Mem::addr(ObjC::msg('p:L', $subs, 'objectAtIndex:', $i)) === Mem::addr($order[$at][1])) {
+                    $at++;
+                }
             }
             if ($at === count($order)) {
                 return;
@@ -1950,7 +2519,11 @@ final class Window implements Platform\Window, Platform\NativeTips
         } else {
             ObjC::msg('v:p', $this->ns, 'orderFront:', null);
         }
-        if ($this->w->parent() !== null && !$this->w->parent()->isDestroyed() && ObjC::msg('p:', $this->ns, 'parentWindow') === null) {
+        if (
+            $this->w->parent() !== null
+            && !$this->w->parent()->isDestroyed()
+            && ObjC::msg('p:', $this->ns, 'parentWindow') === null
+        ) {
             ObjC::msg('v:pl', $this->w->parent()->native()->ns, 'addChildWindow:ordered:', $this->ns, 1); // NSWindowAbove
         }
     }
@@ -1981,13 +2554,32 @@ final class Window implements Platform\Window, Platform\NativeTips
         if (self::$outsideClicks !== null) {
             return;
         }
-        $mask = 1 << 1 | 1 << 3 | 1 << 25; // left, right and other mouse down
-        self::$outsideClicks = ObjC::msg('p:Lp', ObjC::cls('NSEvent'), 'addGlobalMonitorForEventsMatchingMask:handler:', $mask, ObjC::block('p', function ($ev) {
-            $open = array_filter(self::$open, fn(Window $win) => ($f = $win->w->flyoutState()) !== null && $win->popover === null && $f['focusable'] && !$win->w->isDestroyed() && $win->isVisible());
-            foreach ($open as $win) {
-                $win->w->close();
-            }
-        }, false));
+        $mask = (1 << 1) | (1 << 3) | (1 << 25); // left, right and other mouse down
+        self::$outsideClicks = ObjC::msg(
+            'p:Lp',
+            ObjC::cls('NSEvent'),
+            'addGlobalMonitorForEventsMatchingMask:handler:',
+            $mask,
+            ObjC::block(
+                'p',
+                function ($ev) {
+                    $open = array_filter(
+                        self::$open,
+                        fn(Window $win) => (
+                            ($f = $win->w->flyoutState()) !== null
+                            && $win->popover === null
+                            && $f['focusable']
+                            && !$win->w->isDestroyed()
+                            && $win->isVisible()
+                        ),
+                    );
+                    foreach ($open as $win) {
+                        $win->w->close();
+                    }
+                },
+                false,
+            ),
+        );
         ObjC::msg('p:', self::$outsideClicks, 'retain');
         self::watchAnchorPresses();
     }
@@ -2003,28 +2595,39 @@ final class Window implements Platform\Window, Platform\NativeTips
      */
     private static function watchAnchorPresses(): void
     {
-        $mask = 1 << 1 | 1 << 3 | 1 << 25 | 1 << 2 | 1 << 4 | 1 << 26 | 1 << 6 | 1 << 7 | 1 << 27; // left, right and other mouse down, up and dragged
-        self::$anchorPresses = ObjC::msg('p:Lp', ObjC::cls('NSEvent'), 'addLocalMonitorForEventsMatchingMask:handler:', $mask, ObjC::block('p', function ($ev) {
-            $type = ObjC::msg('L:', $ev, 'type');
-            if (in_array($type, [2, 4, 26], true)) { // NSEventTypeLeftMouseUp, RightMouseUp, OtherMouseUp
-                if ($type === self::$eatingPress) {
-                    self::$eatingPress = 0;
-                    return null;
-                }
-            } elseif (in_array($type, [6, 7, 27], true)) { // NSEventTypeLeftMouseDragged, RightMouseDragged, OtherMouseDragged
-                if (self::$eatingPress !== 0) {
-                    return null;
-                }
-            } else { // a press, which ends any other
-                self::$eatingPress = 0;
-                if (($w = self::flyoutAnchoredAt($ev)) !== null) {
-                    self::$eatingPress = $type + 1;
-                    $w->w->close();
-                    return null;
-                }
-            }
-            return $ev;
-        }, false, 'p'));
+        $mask = (1 << 1) | (1 << 3) | (1 << 25) | (1 << 2) | (1 << 4) | (1 << 26) | (1 << 6) | (1 << 7) | (1 << 27); // left, right and other mouse down, up and dragged
+        self::$anchorPresses = ObjC::msg(
+            'p:Lp',
+            ObjC::cls('NSEvent'),
+            'addLocalMonitorForEventsMatchingMask:handler:',
+            $mask,
+            ObjC::block(
+                'p',
+                function ($ev) {
+                    $type = ObjC::msg('L:', $ev, 'type');
+                    if (in_array($type, [2, 4, 26], true)) { // NSEventTypeLeftMouseUp, RightMouseUp, OtherMouseUp
+                        if ($type === self::$eatingPress) {
+                            self::$eatingPress = 0;
+                            return null;
+                        }
+                    } elseif (in_array($type, [6, 7, 27], true)) { // NSEventTypeLeftMouseDragged, RightMouseDragged, OtherMouseDragged
+                        if (self::$eatingPress !== 0) {
+                            return null;
+                        }
+                    } else { // a press, which ends any other
+                        self::$eatingPress = 0;
+                        if (($w = self::flyoutAnchoredAt($ev)) !== null) {
+                            self::$eatingPress = $type + 1;
+                            $w->w->close();
+                            return null;
+                        }
+                    }
+                    return $ev;
+                },
+                false,
+                'p',
+            ),
+        );
         ObjC::msg('p:', self::$anchorPresses, 'retain');
     }
 
@@ -2032,7 +2635,7 @@ final class Window implements Platform\Window, Platform\NativeTips
     private static function flyoutAnchoredAt($ev): ?Window
     {
         $evWin = ObjC::msg('p:', $ev, 'window');
-        $p = $evWin === null ? null : (self::$open[Mem::addr($evWin)] ?? null);
+        $p = $evWin === null ? null : self::$open[Mem::addr($evWin)] ?? null;
         if ($p === null || $p->w->isDestroyed()) {
             return null;
         }
@@ -2043,11 +2646,18 @@ final class Window implements Platform\Window, Platform\NativeTips
         $y = $c->y - $frame->y + $c->h - $loc->y;
         foreach (self::$open as $w) {
             $f = $w->w->flyoutState();
-            if ($w->w->parent() !== $p->w || $f === null || $w->popover !== null || !$f['focusable'] || $w->w->isDestroyed() || !$w->isVisible()) {
+            if (
+                $w->w->parent() !== $p->w
+                || $f === null
+                || $w->popover !== null
+                || !$f['focusable']
+                || $w->w->isDestroyed()
+                || !$w->isVisible()
+            ) {
                 continue;
             }
             $a = $f['anchor'];
-            if ($x >= $a->x && $y >= $a->y && $x < $a->x + $a->width && $y < $a->y + $a->height) {
+            if ($x >= $a->x && $y >= $a->y && $x < ($a->x + $a->width) && $y < ($a->y + $a->height)) {
                 return $w;
             }
         }
@@ -2075,7 +2685,8 @@ final class Window implements Platform\Window, Platform\NativeTips
     private function flyoutSize()
     {
         $s = ObjC::$c->new('CGSize');
-        $s->w = $this->w->flyoutState()['width']; $s->h = $this->w->flyoutState()['height'];
+        $s->w = $this->w->flyoutState()['width'];
+        $s->h = $this->w->flyoutState()['height'];
         return $s;
     }
 
@@ -2088,7 +2699,12 @@ final class Window implements Platform\Window, Platform\NativeTips
      */
     private function popoverAnchor(): array
     {
-        $edge = [Flyout::BOTTOM => 1, Flyout::TOP => 3, Flyout::RIGHT => 2, Flyout::LEFT => 0][$this->w->flyoutState()['side']];
+        $edge = [
+            Flyout::BOTTOM => 1,
+            Flyout::TOP => 3,
+            Flyout::RIGHT => 2,
+            Flyout::LEFT => 0,
+        ][$this->w->flyoutState()['side']];
         if (($t = $this->w->flyoutState()['tray']) !== null) {
             $button = $t->nativeHandle();
             return [$button, ObjC::msg('r:', $button, 'bounds'), $edge];
@@ -2111,7 +2727,12 @@ final class Window implements Platform\Window, Platform\NativeTips
         }
         $this->popoverClosing = false;
         if ($this->w->flyoutState()['tray'] !== null) { // the popover of a menu bar app takes the keyboard of an app the user did not activate, as AppKit's own status items' do
-            ObjC::msg('v:b', ObjC::msg('p:', ObjC::cls('NSApplication'), 'sharedApplication'), 'activateIgnoringOtherApps:', true);
+            ObjC::msg(
+                'v:b',
+                ObjC::msg('p:', ObjC::cls('NSApplication'), 'sharedApplication'),
+                'activateIgnoringOtherApps:',
+                true,
+            );
         }
         ObjC::msg('v:z', $this->popover, 'setContentSize:', $this->flyoutSize());
         ObjC::msg('v:rpL', $this->popover, 'showRelativeToRect:ofView:preferredEdge:', $r, $view, $edge);
@@ -2143,7 +2764,12 @@ final class Window implements Platform\Window, Platform\NativeTips
         $key = $this->ns !== null && ObjC::msg('b:', $this->ns, 'isKeyWindow');
         $this->popoverClosing = true;
         ObjC::msg('v:', $this->popover, 'close');
-        if ($key && $this->w->parent() !== null && !$this->w->parent()->isDestroyed() && $this->w->parent()->isVisible()) {
+        if (
+            $key
+            && $this->w->parent() !== null
+            && !$this->w->parent()->isDestroyed()
+            && $this->w->parent()->isVisible()
+        ) {
             ObjC::msg('v:', $this->w->parent()->native()->ns, 'makeKeyWindow');
         }
     }
@@ -2186,17 +2812,21 @@ final class Window implements Platform\Window, Platform\NativeTips
         [$frame, $fw, $fh] = Backend::metal()->lastFrame($this->view);
         $out = str_repeat("\0", $w * $h * 4);
         for ($row = 0; $row < $h; $row++) {
-            $py = (int)(($y + $row) * $scale);
+            $py = (int) (($y + $row) * $scale);
             if ($py < 0 || $py >= $fh) {
                 continue;
             }
             for ($col = 0; $col < $w; $col++) {
-                $px = (int)(($x + $col) * $scale);
+                $px = (int) (($x + $col) * $scale);
                 if ($px < 0 || $px >= $fw) {
                     continue;
                 }
-                $i = ($py * $fw + $px) * 4; $j = ($row * $w + $col) * 4;
-                $out[$j] = $frame[$i + 2]; $out[$j + 1] = $frame[$i + 1]; $out[$j + 2] = $frame[$i]; $out[$j + 3] = $frame[$i + 3]; // BGRA to RGBA
+                $i = (($py * $fw) + $px) * 4;
+                $j = (($row * $w) + $col) * 4;
+                $out[$j] = $frame[$i + 2];
+                $out[$j + 1] = $frame[$i + 1];
+                $out[$j + 2] = $frame[$i];
+                $out[$j + 3] = $frame[$i + 3]; // BGRA to RGBA
             }
         }
         return Image::fromPixels($w, $h, $out);
@@ -2214,7 +2844,13 @@ final class Window implements Platform\Window, Platform\NativeTips
             if ((self::$open[Mem::addr($self)] ?? null)?->tabOut($view, $back)) {
                 return;
             }
-            ObjC::msgSuper('v:p', $self, $class, $back ? 'selectKeyViewPrecedingView:' : 'selectKeyViewFollowingView:', $view);
+            ObjC::msgSuper(
+                'v:p',
+                $self,
+                $class,
+                $back ? 'selectKeyViewPrecedingView:' : 'selectKeyViewFollowingView:',
+                $view,
+            );
         };
         ObjC::defineClass('MyPHPWindow', 'NSWindow', [
             'selectKeyViewFollowingView:' => ['v@:@', 'v(ppp)', $keyView('NSWindow', false)],
@@ -2229,7 +2865,11 @@ final class Window implements Platform\Window, Platform\NativeTips
             'cancelOperation:' => ['v@:@', 'v(ppp)', function ($self, $cmd, $sender) {}],
         ]);
         ObjC::defineClass('MyPHPFlyout', 'NSPanel', [
-            'canBecomeKeyWindow' => ['B@:', 'b(pp)', fn($self, $cmd) => (self::$open[Mem::addr($self)] ?? null)?->w->flyoutState()['focusable'] ?? false],
+            'canBecomeKeyWindow' => [
+                'B@:',
+                'b(pp)',
+                fn($self, $cmd) => (self::$open[Mem::addr($self)] ?? null)?->w->flyoutState()['focusable'] ?? false,
+            ],
             'canBecomeMainWindow' => ['B@:', 'b(pp)', fn($self, $cmd) => false],
         ]);
     }

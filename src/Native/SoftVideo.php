@@ -1,11 +1,13 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
 
 use FFI;
 use FFI\CData;
-use MyPHP\Media\{Packet, Track};
+use MyPHP\Media\Packet;
+use MyPHP\Media\Track;
 use RuntimeException;
 
 /**
@@ -38,8 +40,9 @@ final class SoftVideo
     private array $datas = [];
     private string $floatsOf = '';
 
-    public function __construct(private readonly Track $track)
-    {
+    public function __construct(
+        private readonly Track $track,
+    ) {
         $this->dav1d = new Dav1d(\MyPHP\Media\Player::$videoThreads); // the settings' threads (IINA's videoThreads), 0 as many as the cores
     }
 
@@ -128,7 +131,7 @@ final class SoftVideo
         if (!$this->ready()) {
             throw new RuntimeException('myphp: dav1d is full: take a picture first');
         }
-        $at = (int)round($p->time * 1e6);
+        $at = (int) round($p->time * 1e6);
         $this->sent[$at] = [$p->duration, $show];
         $this->dav1d->send($p->data, $at);
         $this->take($layer);
@@ -150,10 +153,12 @@ final class SoftVideo
             }
             $took = true;
             try {
-                $at = (int)$pic->m->timestamp;
+                $at = (int) $pic->m->timestamp;
                 [$duration, $show] = $this->sent[$at] ?? [0.0, true];
                 unset($this->sent[$at]);
-                if ($show) { $this->show($pic, $at / 1e6, $duration, $layer); }
+                if ($show) {
+                    $this->show($pic, $at / 1e6, $duration, $layer);
+                }
             } finally {
                 Dav1d::release($pic);
             }
@@ -188,11 +193,21 @@ final class SoftVideo
             }
             $timing = $c->new('CMSampleTimingInfo');
             foreach (['duration' => $duration, 'pts' => $time] as $k => $s) {
-                $timing->$k->value = (int)round($s * 90000); $timing->$k->timescale = 90000; $timing->$k->flags = 1;
+                $timing->$k->value = (int) round($s * 90000);
+                $timing->$k->timescale = 90000;
+                $timing->$k->flags = 1;
             }
             $timing->dts->flags = 0; // invalid: a decoded frame's
             $sb = $c->new('void*');
-            if ($c->CMSampleBufferCreateReadyWithImageBuffer(null, $pb, $this->format, FFI::addr($timing), FFI::addr($sb)) !== 0) {
+            if (
+                $c->CMSampleBufferCreateReadyWithImageBuffer(
+                    null,
+                    $pb,
+                    $this->format,
+                    FFI::addr($timing),
+                    FFI::addr($sb),
+                ) !== 0
+            ) {
                 throw new RuntimeException('myphp: CMSampleBufferCreateReadyWithImageBuffer');
             }
             ObjC::msg('v:p', $layer, 'enqueueSampleBuffer:', ObjC::import($sb));
@@ -209,15 +224,22 @@ final class SoftVideo
      */
     public function pixels(CData $pic)
     {
-        $w = $pic->p->w; $h = $pic->p->h; $bpc = $pic->p->bpc;
-        if ($pic->p->layout !== 1 || ($bpc !== 8 && $bpc !== 10)) {
-            throw new RuntimeException("myphp: AV1 of {$bpc}-bit samples, layout {$pic->p->layout}: only 4:2:0 of 8 or 10 bits decodes in software");
+        $w = $pic->p->w;
+        $h = $pic->p->h;
+        $bpc = $pic->p->bpc;
+        if ($pic->p->layout !== 1 || $bpc !== 8 && $bpc !== 10) {
+            throw new RuntimeException(
+                "myphp: AV1 of {$bpc}-bit samples, layout {$pic->p->layout}: only 4:2:0 of 8 or 10 bits decodes in software",
+            );
         }
         $seq = FFI::isNull($pic->seq_hdr) ? null : $pic->seq_hdr;
         $full = $seq !== null && $seq->color_range === 1;
         $c = self::c();
         $kind = "$w x $h $bpc " . ($full ? 'f' : 'v');
-        if ($this->kind !== $kind) { $this->pool($w, $h, $bpc, $full); $this->kind = $kind; }
+        if ($this->kind !== $kind) {
+            $this->pool($w, $h, $bpc, $full);
+            $this->kind = $kind;
+        }
         $pb = $c->new('void*');
         if ($c->CVPixelBufferPoolCreatePixelBuffer(null, $this->pool, FFI::addr($pb)) !== 0) {
             throw new RuntimeException('myphp: CVPixelBufferPoolCreatePixelBuffer');
@@ -237,21 +259,45 @@ final class SoftVideo
     /** An 8-bit picture into NV12: the luma copied (a plane at a time where the rows are as long), U and V interleaved. */
     private function nv12(CData $pic, $pb): void
     {
-        $c = self::c(); $vi = self::vi();
-        $w = $pic->p->w; $h = $pic->p->h;
+        $c = self::c();
+        $vi = self::vi();
+        $w = $pic->p->w;
+        $h = $pic->p->h;
         $dst = Mem::addr($c->CVPixelBufferGetBaseAddressOfPlane($pb, 0));
         $bpr = $c->CVPixelBufferGetBytesPerRowOfPlane($pb, 0);
-        $src = Mem::addr($pic->data[0]); $stride = $pic->stride[0];
-        if ($bpr === $stride) { Mem::copy($dst, $src, $stride * $h); }
-        else { for ($y = 0; $y < $h; $y++) { Mem::copy($dst + $y * $bpr, $src + $y * $stride, $w); } }
-        $cw = ($w + 1) >> 1; $ch = ($h + 1) >> 1;
+        $src = Mem::addr($pic->data[0]);
+        $stride = $pic->stride[0];
+        if ($bpr === $stride) {
+            Mem::copy($dst, $src, $stride * $h);
+        } else {
+            for ($y = 0; $y < $h; $y++) {
+                Mem::copy($dst + ($y * $bpr), $src + ($y * $stride), $w);
+            }
+        }
+        $cw = ($w + 1) >> 1;
+        $ch = ($h + 1) >> 1;
         $planes = $vi->new('const vImage_Buffer*[2]');
-        $bufs = [self::buffer(Mem::addr($pic->data[1]), $cw, $ch, $pic->stride[1]), self::buffer(Mem::addr($pic->data[2]), $cw, $ch, $pic->stride[1])];
-        foreach ($bufs as $k => $b) { $planes[$k] = FFI::addr($b); }
+        $bufs = [
+            self::buffer(Mem::addr($pic->data[1]), $cw, $ch, $pic->stride[1]),
+            self::buffer(Mem::addr($pic->data[2]), $cw, $ch, $pic->stride[1]),
+        ];
+        foreach ($bufs as $k => $b) {
+            $planes[$k] = FFI::addr($b);
+        }
         $uv = Mem::addr($c->CVPixelBufferGetBaseAddressOfPlane($pb, 1));
         $dests = $vi->new('void*[2]');
-        $dests[0] = $vi->cast('void*', $uv); $dests[1] = $vi->cast('void*', $uv + 1);
-        self::ok($vi->vImageConvert_PlanarToChunky8($planes, $dests, 2, 2, $cw, $ch, $c->CVPixelBufferGetBytesPerRowOfPlane($pb, 1), 0));
+        $dests[0] = $vi->cast('void*', $uv);
+        $dests[1] = $vi->cast('void*', $uv + 1);
+        self::ok($vi->vImageConvert_PlanarToChunky8(
+            $planes,
+            $dests,
+            2,
+            2,
+            $cw,
+            $ch,
+            $c->CVPixelBufferGetBytesPerRowOfPlane($pb, 1),
+            0,
+        ));
     }
 
     /**
@@ -261,34 +307,58 @@ final class SoftVideo
      */
     private function x420(CData $pic, $pb): void
     {
-        $c = self::c(); $vi = self::vi();
-        $w = $pic->p->w; $h = $pic->p->h;
-        $cw = ($w + 1) >> 1; $ch = ($h + 1) >> 1;
+        $c = self::c();
+        $vi = self::vi();
+        $w = $pic->p->w;
+        $h = $pic->p->h;
+        $cw = ($w + 1) >> 1;
+        $ch = ($h + 1) >> 1;
         if ($this->floatsOf !== "$w x $h") {
-            if ($this->floats !== null) { Mem::free($this->floats); }
-            $this->floats = Mem::alloc(4 * ($w * $h + 4 * $cw * $ch));
+            if ($this->floats !== null) {
+                Mem::free($this->floats);
+            }
+            $this->floats = Mem::alloc(4 * (($w * $h) + (4 * $cw * $ch)));
             $this->floatsOf = "$w x $h";
         }
         $at = Mem::addr($this->floats);
-        [$ay, $au, $av, $uv] = [$at, $at + 4 * $w * $h, $at + 4 * ($w * $h + $cw * $ch), $at + 4 * ($w * $h + 2 * $cw * $ch)];
+        [$ay, $au, $av, $uv] = [
+            $at,
+            $at + (4 * $w * $h),
+            $at + (4 * (($w * $h) + ($cw * $ch))),
+            $at + (4 * (($w * $h) + (2 * $cw * $ch))),
+        ];
         // Each vImage_Buffer in a variable: FFI::addr() of a temporary would point at what is freed.
         $sy = self::buffer(Mem::addr($pic->data[0]), $w, $h, $pic->stride[0]);
         $fy = self::buffer($ay, $w, $h, 4 * $w);
-        $dy = self::buffer(Mem::addr($c->CVPixelBufferGetBaseAddressOfPlane($pb, 0)), $w, $h, $c->CVPixelBufferGetBytesPerRowOfPlane($pb, 0));
+        $dy = self::buffer(
+            Mem::addr($c->CVPixelBufferGetBaseAddressOfPlane($pb, 0)),
+            $w,
+            $h,
+            $c->CVPixelBufferGetBytesPerRowOfPlane($pb, 0),
+        );
         self::ok($vi->vImageConvert_16UToF(FFI::addr($sy), FFI::addr($fy), 0.0, 64.0, 0));
         self::ok($vi->vImageConvert_FTo16U(FFI::addr($fy), FFI::addr($dy), 0.0, 1.0, 0));
         $planes = $vi->new('const vImage_Buffer*[2]');
         $fs = [self::buffer($au, $cw, $ch, 4 * $cw), self::buffer($av, $cw, $ch, 4 * $cw)];
-        $ss = [self::buffer(Mem::addr($pic->data[1]), $cw, $ch, $pic->stride[1]), self::buffer(Mem::addr($pic->data[2]), $cw, $ch, $pic->stride[1])];
+        $ss = [
+            self::buffer(Mem::addr($pic->data[1]), $cw, $ch, $pic->stride[1]),
+            self::buffer(Mem::addr($pic->data[2]), $cw, $ch, $pic->stride[1]),
+        ];
         foreach ([0, 1] as $k) {
             self::ok($vi->vImageConvert_16UToF(FFI::addr($ss[$k]), FFI::addr($fs[$k]), 0.0, 64.0, 0));
             $planes[$k] = FFI::addr($fs[$k]);
         }
         $dests = $vi->new('void*[2]');
-        $dests[0] = $vi->cast('void*', $uv); $dests[1] = $vi->cast('void*', $uv + 4);
+        $dests[0] = $vi->cast('void*', $uv);
+        $dests[1] = $vi->cast('void*', $uv + 4);
         self::ok($vi->vImageConvert_PlanarToChunkyF($planes, $dests, 2, 8, $cw, $ch, 8 * $cw, 0));
         $fuv = self::buffer($uv, 2 * $cw, $ch, 8 * $cw);
-        $duv = self::buffer(Mem::addr($c->CVPixelBufferGetBaseAddressOfPlane($pb, 1)), 2 * $cw, $ch, $c->CVPixelBufferGetBytesPerRowOfPlane($pb, 1));
+        $duv = self::buffer(
+            Mem::addr($c->CVPixelBufferGetBaseAddressOfPlane($pb, 1)),
+            2 * $cw,
+            $ch,
+            $c->CVPixelBufferGetBytesPerRowOfPlane($pb, 1),
+        );
         self::ok($vi->vImageConvert_FTo16U(FFI::addr($fuv), FFI::addr($duv), 0.0, 1.0, 0));
     }
 
@@ -317,7 +387,10 @@ final class SoftVideo
     {
         $vi = self::vi();
         $b = $vi->new('vImage_Buffer');
-        $b->data = $vi->cast('void*', $addr); $b->width = $width; $b->height = $height; $b->rowBytes = $rowBytes;
+        $b->data = $vi->cast('void*', $addr);
+        $b->width = $width;
+        $b->height = $height;
+        $b->rowBytes = $rowBytes;
         return $b;
     }
 
@@ -332,14 +405,32 @@ final class SoftVideo
     private function pool(int $w, int $h, int $bpc, bool $full): void
     {
         $c = self::c();
-        if ($this->pool !== null) { $c->CFRelease($this->pool); $this->pool = null; }
-        if ($this->format !== null) { $c->CFRelease($this->format); $this->format = null; }
+        if ($this->pool !== null) {
+            $c->CFRelease($this->pool);
+            $this->pool = null;
+        }
+        if ($this->format !== null) {
+            $c->CFRelease($this->format);
+            $this->format = null;
+        }
         $num = fn(int $v) => ObjC::msg('p:l', ObjC::cls('NSNumber'), 'numberWithLong:', $v);
         $a = ObjC::msg('p:', ObjC::cls('NSMutableDictionary'), 'dictionary');
-        ObjC::msg('v:pp', $a, 'setObject:forKey:', $num(CoreMedia::fourcc($bpc === 8 ? ($full ? '420f' : '420v') : ($full ? 'xf20' : 'x420'))), ObjC::import($c->kCVPixelBufferPixelFormatTypeKey));
+        ObjC::msg(
+            'v:pp',
+            $a,
+            'setObject:forKey:',
+            $num(CoreMedia::fourcc($bpc === 8 ? ($full ? '420f' : '420v') : ($full ? 'xf20' : 'x420'))),
+            ObjC::import($c->kCVPixelBufferPixelFormatTypeKey),
+        );
         ObjC::msg('v:pp', $a, 'setObject:forKey:', $num($w), ObjC::import($c->kCVPixelBufferWidthKey));
         ObjC::msg('v:pp', $a, 'setObject:forKey:', $num($h), ObjC::import($c->kCVPixelBufferHeightKey));
-        ObjC::msg('v:pp', $a, 'setObject:forKey:', ObjC::msg('p:', ObjC::cls('NSDictionary'), 'dictionary'), ObjC::import($c->kCVPixelBufferIOSurfacePropertiesKey));
+        ObjC::msg(
+            'v:pp',
+            $a,
+            'setObject:forKey:',
+            ObjC::msg('p:', ObjC::cls('NSDictionary'), 'dictionary'),
+            ObjC::import($c->kCVPixelBufferIOSurfacePropertiesKey),
+        );
         $pool = $c->new('void*');
         if ($c->CVPixelBufferPoolCreate(null, null, $c->cast('void*', Mem::addr($a)), FFI::addr($pool)) !== 0) {
             throw new RuntimeException('myphp: CVPixelBufferPoolCreate');
@@ -359,14 +450,32 @@ final class SoftVideo
         [$w, $h] = [$pic->p->w, $pic->p->h];
         [$mtrx, $pri, $trc] = $seq === null ? [2, 2, 2] : [$seq->mtrx, $seq->pri, $seq->trc];
         [$m, $p, $t] = CoreMedia::colorNames($mtrx, $pri, $trc, $w, $h);
-        [$matrix, $primaries, $transfer] = [$c->{"kCVImageBufferYCbCrMatrix_$m"}, $c->{"kCVImageBufferColorPrimaries_$p"}, $c->{"kCVImageBufferTransferFunction_$t"}];
+        [$matrix, $primaries, $transfer] = [
+            $c->{"kCVImageBufferYCbCrMatrix_$m"},
+            $c->{"kCVImageBufferColorPrimaries_$p"},
+            $c->{"kCVImageBufferTransferFunction_$t"},
+        ];
         $c->CVBufferSetAttachment($pb, $c->kCVImageBufferYCbCrMatrixKey, $matrix, 1); // kCVAttachmentMode_ShouldPropagate
         $c->CVBufferSetAttachment($pb, $c->kCVImageBufferColorPrimariesKey, $primaries, 1);
         $c->CVBufferSetAttachment($pb, $c->kCVImageBufferTransferFunctionKey, $transfer, 1);
         // An HDR film's mastering display and light levels, for the system's tone mapping: the picture's own (its metadata OBUs), else the container's.
         $hdr = Dav1d::hdr($pic) + array_intersect_key($this->track->colors, ['mastering' => true, 'light' => true]);
-        if (isset($hdr['mastering'])) { $c->CVBufferSetAttachment($pb, $c->kCVImageBufferMasteringDisplayColorVolumeKey, $this->data(CoreMedia::masteringDisplay($hdr['mastering'])), 1); }
-        if (isset($hdr['light'])) { $c->CVBufferSetAttachment($pb, $c->kCVImageBufferContentLightLevelInfoKey, $this->data(CoreMedia::contentLight($hdr['light'])), 1); }
+        if (isset($hdr['mastering'])) {
+            $c->CVBufferSetAttachment(
+                $pb,
+                $c->kCVImageBufferMasteringDisplayColorVolumeKey,
+                $this->data(CoreMedia::masteringDisplay($hdr['mastering'])),
+                1,
+            );
+        }
+        if (isset($hdr['light'])) {
+            $c->CVBufferSetAttachment(
+                $pb,
+                $c->kCVImageBufferContentLightLevelInfoKey,
+                $this->data(CoreMedia::contentLight($hdr['light'])),
+                1,
+            );
+        }
     }
 
     /** Bytes $b as a CFData, kept for the next picture of the same (a film's are its own throughout). */
@@ -380,10 +489,20 @@ final class SoftVideo
 
     public function __destruct()
     {
-        if (self::$c === null) { return; }
-        if ($this->pool !== null) { self::$c->CFRelease($this->pool); }
-        if ($this->format !== null) { self::$c->CFRelease($this->format); }
-        if ($this->floats !== null) { Mem::free($this->floats); }
-        foreach ($this->datas as $d) { self::$c->CFRelease($d); }
+        if (self::$c === null) {
+            return;
+        }
+        if ($this->pool !== null) {
+            self::$c->CFRelease($this->pool);
+        }
+        if ($this->format !== null) {
+            self::$c->CFRelease($this->format);
+        }
+        if ($this->floats !== null) {
+            Mem::free($this->floats);
+        }
+        foreach ($this->datas as $d) {
+            self::$c->CFRelease($d);
+        }
     }
 }

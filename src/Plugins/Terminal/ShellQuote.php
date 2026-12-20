@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Terminal;
@@ -38,10 +39,17 @@ final class ShellQuote
     public static function forProgram(string $program): int
     {
         $name = $program;
-        $i = max(strrpos($name, '/') === false ? -1 : strrpos($name, '/'), strrpos($name, '\\') === false ? -1 : strrpos($name, '\\'));
-        if ($i >= 0) { $name = substr($name, $i + 1); }
+        $i = max(
+            strrpos($name, '/') === false ? -1 : strrpos($name, '/'),
+            strrpos($name, '\\') === false ? -1 : strrpos($name, '\\'),
+        );
+        if ($i >= 0) {
+            $name = substr($name, $i + 1);
+        }
         $name = strtolower($name);
-        if (str_ends_with($name, '.exe')) { $name = substr($name, 0, -4); }
+        if (str_ends_with($name, '.exe')) {
+            $name = substr($name, 0, -4);
+        }
         return match ($name) {
             'pwsh', 'powershell' => self::POWERSHELL,
             'cmd' => self::CMD,
@@ -82,13 +90,15 @@ final class ShellQuote
             $len = self::runeLen($s, $i);
             $r = substr($s, $i, $len);
             $cp = $len === 0 ? -1 : mb_ord($r, 'UTF-8');
-            if ($len === 0 || $cp < 0x20 || $cp === 0x7f || ($cp >= 0x80 && $cp <= 0x9f)) {
+            if ($len === 0 || $cp < 0x20 || $cp === 0x7f || $cp >= 0x80 && $cp <= 0x9f) {
                 $bytes = $len === 0 ? $s[$i] : $r;
-                foreach (str_split($bytes) as $c) { $out .= sprintf('\\x%02x', ord($c)); }
+                foreach (str_split($bytes) as $c) {
+                    $out .= sprintf('\\x%02x', ord($c));
+                }
                 $i += max($len, 1);
                 continue;
             }
-            $out .= ($r === '\\' || $r === "'") ? '\\' . $r : $r;
+            $out .= $r === '\\' || $r === "'" ? '\\' . $r : $r;
             $i += $len;
         }
         return $out . "'";
@@ -97,8 +107,10 @@ final class ShellQuote
     /** The length of the UTF-8 character at byte $i of $s, or 0 for a byte that starts none. */
     private static function runeLen(string $s, int $i): int
     {
-        for ($len = 1; $len <= 4 && $i + $len <= strlen($s); $len++) {
-            if (mb_check_encoding(substr($s, $i, $len), 'UTF-8')) { return $len; }
+        for ($len = 1; $len <= 4 && ($i + $len) <= strlen($s); $len++) {
+            if (mb_check_encoding(substr($s, $i, $len), 'UTF-8')) {
+                return $len;
+            }
         }
         return 0;
     }

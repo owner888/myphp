@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native\Build;
@@ -26,7 +27,7 @@ final class Checksums
         foreach ($files as $f) {
             $name = basename($f);
             if ($name !== self::NAME && !isset($sums[$name]) && is_file($f)) {
-                $sums[$name] = (string)hash_file('sha256', $f);
+                $sums[$name] = (string) hash_file('sha256', $f);
             }
         }
         if ($sums === []) {

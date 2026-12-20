@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -65,7 +66,32 @@ use RuntimeException;
  */
 final class Page
 {
-    public const EVENTS = ['pageTitleUpdated', 'willNavigate', 'didNavigate', 'addressChanged', 'faviconChanged', 'newTabRequested', 'loadingChanged', 'domReady', 'didFinishLoad', 'didFailLoad', 'renderProcessGone', 'willDownload', 'downloadDone', 'downloadProgress', 'themeColorChanged', 'topColorChanged', 'audibleChanged', 'pictureInPictureChanged', 'captureStateChanged', 'contextMenu', 'message', 'statusMessage', 'focus', 'mouseDown'];
+    public const EVENTS = [
+        'pageTitleUpdated',
+        'willNavigate',
+        'didNavigate',
+        'addressChanged',
+        'faviconChanged',
+        'newTabRequested',
+        'loadingChanged',
+        'domReady',
+        'didFinishLoad',
+        'didFailLoad',
+        'renderProcessGone',
+        'willDownload',
+        'downloadDone',
+        'downloadProgress',
+        'themeColorChanged',
+        'topColorChanged',
+        'audibleChanged',
+        'pictureInPictureChanged',
+        'captureStateChanged',
+        'contextMenu',
+        'message',
+        'statusMessage',
+        'focus',
+        'mouseDown',
+    ];
     /** How many events wait for a page that never gets ready, as an image. */
     private const MAX_HELD = 1024;
     /** The forms Page::eval tries, an expression first: one that does not compile is no expression (the reference implementation's evalExpr, evalBody). */
@@ -106,6 +132,7 @@ final class Page
     private ?Session $session = null;
     /** What the bridge recorded of the page's latest contextmenu event, while 'contextMenu' listeners listen: the target, at x, y CSS pixels of the viewport */
     private ?array $contextTarget = null;
+
     /**
      * The script that moves the video a person is watching into picture in picture, or the one there back, run as a user's
      * gesture, which requestPictureInPicture() needs: the video picked as Nook picks it (SidebarPiPController.pickerScript),
@@ -145,8 +172,10 @@ final class Page
         })()
         JS;
     }
+
     /** The largest message an untrusted page may post: what the bridge posts in pages that call no PHP method is much smaller. */
     private const MAX_UNTRUSTED_MESSAGE = 4 << 10;
+
     private string $preload;
     private bool $preloadAllFrames = false;
     /**
@@ -170,8 +199,15 @@ final class Page
     private float $zoom;
 
     /** @internal a window's page, or a web view's ($webView); $configuration the one WebKit hands over for window.open() */
-    public function __construct(private Window $window, private readonly ?WebView $webView, int $width, int $height, PageOptions $o, $configuration = null, ?Platform\Page $backendPage = null)
-    {
+    public function __construct(
+        private Window $window,
+        private readonly ?WebView $webView,
+        int $width,
+        int $height,
+        PageOptions $o,
+        $configuration = null,
+        ?Platform\Page $backendPage = null,
+    ) {
         $this->secret = bin2hex(random_bytes(16));
         $this->trustedOrigins = $o->trustedOrigins;
         $this->untrusted = $o->untrusted;
@@ -182,9 +218,26 @@ final class Page
         $this->preloadAllFrames = $o->preloadAllFrames;
         $this->session = $configuration === null ? $o->session : null;
         $this->bridgeEnabled = $backendPage === null;
-        $this->web = $backendPage ?? App::backend()->newPage($width, $height, $this->scripts(), $this->message(...), $this->devTools, $configuration, $o->userAgent, $o->zoomFactor, trim($o->userAgentSuffix), $o->swipeNavigation, $o->pinchZoom,
-            $o->autoplay === Autoplay::Allow, $o->backgroundThrottling === BackgroundThrottling::On, $o->pictureInPicture, $this->session?->attach());
-        if ($o->contentRules !== []) { $this->setContentRules(...$o->contentRules); }
+        $this->web = $backendPage ?? App::backend()->newPage(
+            $width,
+            $height,
+            $this->scripts(),
+            $this->message(...),
+            $this->devTools,
+            $configuration,
+            $o->userAgent,
+            $o->zoomFactor,
+            trim($o->userAgentSuffix),
+            $o->swipeNavigation,
+            $o->pinchZoom,
+            $o->autoplay === Autoplay::Allow,
+            $o->backgroundThrottling === BackgroundThrottling::On,
+            $o->pictureInPicture,
+            $this->session?->attach(),
+        );
+        if ($o->contentRules !== []) {
+            $this->setContentRules(...$o->contentRules);
+        }
         $this->wire();
     }
 
@@ -198,8 +251,12 @@ final class Page
     public function movedTo(Window $window): void
     {
         $this->window = $window;
-        if ($this->web instanceof Plugins\Chromium\LocalPage) { $this->web->movedTo($window); } // its close is $window's to wait for
-        if ($this->bridgeEnabled && !$this->destroyed) { $this->web->evaluate('window.myphp&&(window.myphp.windowId=' . $window->id . ')'); }
+        if ($this->web instanceof Plugins\Chromium\LocalPage) {
+            $this->web->movedTo($window);
+        } // its close is $window's to wait for
+        if ($this->bridgeEnabled && !$this->destroyed) {
+            $this->web->evaluate('window.myphp&&(window.myphp.windowId=' . $window->id . ')');
+        }
     }
 
     /** The web view whose page this is, null for a window's. */
@@ -225,22 +282,55 @@ final class Page
         $topRequests = $chromium && $event === 'topColorChanged';
         $audibleRequests = $chromium && $event === 'audibleChanged'; // Chromium's page tells whether it plays sound while it is listened to
         $pipRequests = $chromium && $event === 'pictureInPictureChanged';
-        if ($pipRequests && empty($this->listeners[$event])) { $this->web->setPictureInPictureRequests(true); }
-        if ($audibleRequests && empty($this->listeners[$event])) { $this->web->setAudibleRequests(true); }
-        if ($tabRequests && empty($this->listeners[$event])) { $this->web->setTabRequests(true); }
-        if ($downloadRequests && empty($this->listeners[$event])) { $this->web->setDownloadRequests(true); }
-        if ($faviconRequests && empty($this->listeners[$event])) { $this->web->setFaviconRequests(true); }
-        if ($topRequests && empty($this->listeners[$event])) { $this->web->setTopColorRequests(true); }
+        if ($pipRequests && empty($this->listeners[$event])) {
+            $this->web->setPictureInPictureRequests(true);
+        }
+        if ($audibleRequests && empty($this->listeners[$event])) {
+            $this->web->setAudibleRequests(true);
+        }
+        if ($tabRequests && empty($this->listeners[$event])) {
+            $this->web->setTabRequests(true);
+        }
+        if ($downloadRequests && empty($this->listeners[$event])) {
+            $this->web->setDownloadRequests(true);
+        }
+        if ($faviconRequests && empty($this->listeners[$event])) {
+            $this->web->setFaviconRequests(true);
+        }
+        if ($topRequests && empty($this->listeners[$event])) {
+            $this->web->setTopColorRequests(true);
+        }
         $this->listeners[$event][$k] = $fn;
-        return function () use ($event, $k, $tabRequests, $downloadRequests, $faviconRequests, $topRequests, $audibleRequests, $pipRequests): void {
+        return function () use (
+            $event,
+            $k,
+            $tabRequests,
+            $downloadRequests,
+            $faviconRequests,
+            $topRequests,
+            $audibleRequests,
+            $pipRequests,
+        ): void {
             unset($this->listeners[$event][$k]);
             if (!$this->destroyed && empty($this->listeners[$event])) {
-                if ($tabRequests) { $this->web->setTabRequests(false); }
-                if ($downloadRequests) { $this->web->setDownloadRequests(false); }
-                if ($faviconRequests) { $this->web->setFaviconRequests(false); }
-                if ($topRequests) { $this->web->setTopColorRequests(false); }
-                if ($audibleRequests) { $this->web->setAudibleRequests(false); }
-                if ($pipRequests) { $this->web->setPictureInPictureRequests(false); }
+                if ($tabRequests) {
+                    $this->web->setTabRequests(false);
+                }
+                if ($downloadRequests) {
+                    $this->web->setDownloadRequests(false);
+                }
+                if ($faviconRequests) {
+                    $this->web->setFaviconRequests(false);
+                }
+                if ($topRequests) {
+                    $this->web->setTopColorRequests(false);
+                }
+                if ($audibleRequests) {
+                    $this->web->setAudibleRequests(false);
+                }
+                if ($pipRequests) {
+                    $this->web->setPictureInPictureRequests(false);
+                }
             }
         };
     }
@@ -277,7 +367,9 @@ final class Page
      */
     public function sessionState(): string
     {
-        if ($this->destroyed) { throw new RuntimeException('myphp: session state: the page is closed'); }
+        if ($this->destroyed) {
+            throw new RuntimeException('myphp: session state: the page is closed');
+        }
         return self::encodeSessionState(self::goos(), $this->web->url(), $this->web->sessionState());
     }
 
@@ -302,8 +394,10 @@ final class Page
     /** "#rrggbbaa", as the bridge tells a theme color, as [0xRRGGBB, alpha]; null for "" or what is no such color. @internal @return ?array{0: int, 1: float} */
     public static function parseThemeColor(string $v): ?array
     {
-        if (preg_match('/^#([0-9a-f]{6})([0-9a-f]{2})$/iD', $v, $m) !== 1) { return null; }
-        return [(int)hexdec($m[1]), hexdec($m[2]) / 255.0];
+        if (preg_match('/^#([0-9a-f]{6})([0-9a-f]{2})$/iD', $v, $m) !== 1) {
+            return null;
+        }
+        return [(int) hexdec($m[1]), hexdec($m[2]) / 255.0];
     }
 
     /**
@@ -321,7 +415,9 @@ final class Page
     private function setThemeColor(?array $c): void
     {
         $this->themeColorPending = false;
-        if ($c === $this->themeColor) { return; }
+        if ($c === $this->themeColor) {
+            return;
+        }
         $this->themeColor = $c;
         $this->emit('themeColorChanged', $c);
     }
@@ -350,7 +446,9 @@ final class Page
      */
     public function setAudioMuted(bool $muted): void
     {
-        if (!$this->destroyed) { $this->web->setAudioMuted($muted); }
+        if (!$this->destroyed) {
+            $this->web->setAudioMuted($muted);
+        }
     }
 
     /** Whether the page is muted (setAudioMuted): false where WebKit cannot mute, and once the page closed. */
@@ -385,7 +483,9 @@ final class Page
      */
     public function setCaptureState(CaptureKind $kind, CaptureState $state): void
     {
-        if (!$this->destroyed) { $this->web->setCaptureState($kind->value, $state->value); }
+        if (!$this->destroyed) {
+            $this->web->setCaptureState($kind->value, $state->value);
+        }
     }
 
     /**
@@ -410,11 +510,22 @@ final class Page
      */
     public function setAuthHandler(?Closure $fn): void
     {
-        $this->web->onAuth = $fn === null ? null : static function (string $host, int $port, string $realm, string $scheme, bool $proxy, string $origin = '') use ($fn): array {
-            $r = $fn(new AuthRequest($host, $port, $realm, $scheme, $proxy, $origin));
-            return [$r->username, $r->password];
-        };
-        if ($this->web instanceof Plugins\Chromium\LocalPage) { $this->web->setAuthRequests($fn !== null); }
+        $this->web->onAuth = $fn === null
+            ? null
+            : static function (
+                string $host,
+                int $port,
+                string $realm,
+                string $scheme,
+                bool $proxy,
+                string $origin = '',
+            ) use ($fn): array {
+                $r = $fn(new AuthRequest($host, $port, $realm, $scheme, $proxy, $origin));
+                return [$r->username, $r->password];
+            };
+        if ($this->web instanceof Plugins\Chromium\LocalPage) {
+            $this->web->setAuthRequests($fn !== null);
+        }
     }
 
     /** Opt in to Chromium's user file-input chooser. The trusted application
@@ -423,7 +534,9 @@ final class Page
      * @param ?Closure(FileSelectionRequest): (?array) $fn */
     public function setFileSelectionHandler(?Closure $fn): void
     {
-        if (!$this->web instanceof Plugins\Chromium\LocalPage) { throw new Platform\Unsupported('Custom file selection handler requires Chromium'); }
+        if (!$this->web instanceof Plugins\Chromium\LocalPage) {
+            throw new Platform\Unsupported('Custom file selection handler requires Chromium');
+        }
         $this->web->onFiles = $fn;
         $this->web->setFileSelectionRequests($fn !== null);
     }
@@ -450,8 +563,14 @@ final class Page
      */
     public function setCertificateErrorHandler(?Closure $fn): void
     {
-        if ($this->web instanceof Plugins\Chromium\LocalPage && $fn !== null) { throw new Platform\Unsupported('Chromium preview does not allow certificate exceptions'); }
-        $this->web->onCertificate = $fn === null ? null : static fn(string $url, string $host, string $error, string $der): bool => $fn(new CertificateError($url, $host, $error, $der)) === true;
+        if ($this->web instanceof Plugins\Chromium\LocalPage && $fn !== null) {
+            throw new Platform\Unsupported('Chromium preview does not allow certificate exceptions');
+        }
+        $this->web->onCertificate = $fn === null
+            ? null
+            : static fn(string $url, string $host, string $error, string $der): bool => (
+                $fn(new CertificateError($url, $host, $error, $der)) === true
+            );
     }
 
     /** The ID of the page's web content process (WebKit's com.apple.WebKit.WebContent), 0 when WebKit does not tell it or runs none yet, or the page closed. WebKit may give a page another as it goes to another site or after its process crashed: ask again rather than keep it. */
@@ -465,10 +584,16 @@ final class Page
     {
         if ($state !== null && ($s = self::decodeSessionState($state)) !== null) {
             [$os, $u, $native] = $s;
-            if ($os === self::goos() && $native !== '' && $this->web->restoreSessionState($native)) { return; } // only the system that saved it reads WebKit's own
-            if ($u !== '') { $url = $u; }
+            if ($os === self::goos() && $native !== '' && $this->web->restoreSessionState($native)) {
+                return;
+            } // only the system that saved it reads WebKit's own
+            if ($u !== '') {
+                $url = $u;
+            }
         }
-        if ($url !== '') { $this->loadURL($url); }
+        if ($url !== '') {
+            $this->loadURL($url);
+        }
     }
 
     /** Session states, as the reference implementation's version 1: the magic, the version byte, the system that saved it and the URL each ended by a NUL, then WebKit's own. */
@@ -484,7 +609,9 @@ final class Page
     public static function decodeSessionState(string $b): ?array
     {
         $head = self::SESSION_MAGIC . chr(self::SESSION_VERSION);
-        if (!str_starts_with($b, $head)) { return null; }
+        if (!str_starts_with($b, $head)) {
+            return null;
+        }
         $parts = explode("\0", substr($b, strlen($head)), 3);
         return count($parts) === 3 ? [$parts[0], $parts[1], $parts[2]] : null;
     }
@@ -498,6 +625,7 @@ final class Page
 
     /** The data: documents standing for the entries restoreNavigationHistory() put back, by the start of their URL. */
     private const HISTORY_STUB = 'data:text/html;charset=utf-8,%3C!--myphp-history%3A';
+
     /** @var list<string> what restoreNavigationHistory() still loads: the documents of the entries left, then the page at its index */
     private array $restoreQueue = [];
     /** The URL the history document shown stands for, null while a page of its own shows. */
@@ -511,10 +639,17 @@ final class Page
      */
     public function navigationHistory(): array
     {
-        if (!$this->web instanceof Plugins\Chromium\LocalPage) { throw new Platform\Unsupported('Navigation history requires Chromium'); }
+        if (!$this->web instanceof Plugins\Chromium\LocalPage) {
+            throw new Platform\Unsupported('Navigation history requires Chromium');
+        }
         $h = json_decode($this->web->navigationHistoryJson(), true, 8, JSON_THROW_ON_ERROR);
-        $entries = array_map(static fn(array $e): array => self::historyStub($e['url']) ?? ['url' => (string)$e['url'], 'title' => (string)$e['title']], $h['entries']);
-        return ['entries' => array_values($entries), 'index' => (int)$h['index']];
+        $entries = array_map(
+            static fn(array $e): array => (
+                self::historyStub($e['url']) ?? ['url' => (string) $e['url'], 'title' => (string) $e['title']]
+            ),
+            $h['entries'],
+        );
+        return ['entries' => array_values($entries), 'index' => (int) $h['index']];
     }
 
     /**
@@ -526,12 +661,19 @@ final class Page
      */
     public function restoreNavigationHistory(array $entries, int $index): void
     {
-        if (!$this->web instanceof Plugins\Chromium\LocalPage) { throw new Platform\Unsupported('Navigation history requires Chromium'); }
-        if (!is_string($entries[$index]['url'] ?? null)) { throw new \InvalidArgumentException("restoreNavigationHistory: no entry at index $index"); }
+        if (!$this->web instanceof Plugins\Chromium\LocalPage) {
+            throw new Platform\Unsupported('Navigation history requires Chromium');
+        }
+        if (!is_string($entries[$index]['url'] ?? null)) {
+            throw new \InvalidArgumentException("restoreNavigationHistory: no entry at index $index");
+        }
         $queue = [];
         foreach (array_slice($entries, 0, $index) as $e) {
-            if (is_string($e['url'] ?? null) && in_array(strtolower((string)parse_url($e['url'], PHP_URL_SCHEME)), ['http', 'https'], true)) {
-                $queue[] = self::historyStubURL($e['url'], (string)($e['title'] ?? ''));
+            if (
+                is_string($e['url'] ?? null)
+                && in_array(strtolower((string) parse_url($e['url'], PHP_URL_SCHEME)), ['http', 'https'], true)
+            ) {
+                $queue[] = self::historyStubURL($e['url'], (string) ($e['title'] ?? ''));
             }
         }
         $queue[] = Frontend::resolve($entries[$index]['url']);
@@ -543,23 +685,46 @@ final class Page
     /** The data: document standing for $url in a restored history: back at it, it loads $url in its place. */
     private static function historyStubURL(string $url, string $title): string
     {
-        $data = rtrim(strtr(base64_encode(json_encode(['url' => $url, 'title' => $title], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)), '+/', '-_'), '=');
-        $target = json_encode($url, JSON_THROW_ON_ERROR | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES);
+        $data = rtrim(
+            strtr(
+                base64_encode(json_encode(
+                    ['url' => $url, 'title' => $title],
+                    JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+                )),
+                '+/',
+                '-_',
+            ),
+            '=',
+        );
+        $target = json_encode(
+            $url,
+            JSON_THROW_ON_ERROR | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES,
+        );
         // Loaded by a restore it stays; reached by Back or Forward, or shown again from the back/forward cache, it goes to its page.
-        $html = '--><!doctype html><meta charset="utf-8"><title>' . htmlspecialchars($title, ENT_QUOTES) . '</title><script>function go(){location.replace('
-            . $target . ')}addEventListener("pageshow",function(e){if(e.persisted)go()});var n=performance.getEntriesByType("navigation")[0];if(n&&n.type==="back_forward")go();</script>';
+        $html =
+            '--><!doctype html><meta charset="utf-8"><title>'
+            . htmlspecialchars($title, ENT_QUOTES)
+            . '</title><script>function go(){location.replace('
+            . $target
+            . ')}addEventListener("pageshow",function(e){if(e.persisted)go()});var n=performance.getEntriesByType("navigation")[0];if(n&&n.type==="back_forward")go();</script>';
         return self::HISTORY_STUB . $data . rawurlencode($html);
     }
 
     /** What the history document at $url stands for, null for any other URL. @return ?array{url: string, title: string} */
     private static function historyStub(string $url): ?array
     {
-        if (!str_starts_with($url, self::HISTORY_STUB)) { return null; }
+        if (!str_starts_with($url, self::HISTORY_STUB)) {
+            return null;
+        }
         $rest = substr($url, strlen(self::HISTORY_STUB));
         $end = strpos($rest, '--%3E');
         $json = $end === false ? false : base64_decode(strtr(substr($rest, 0, $end), '-_', '+/'), true);
         $e = $json === false ? null : json_decode($json, true);
-        return is_array($e) && is_string($e['url'] ?? null) ? ['url' => $e['url'], 'title' => (string)($e['title'] ?? '')] : null;
+        return (
+            is_array($e) && is_string($e['url'] ?? null)
+                ? ['url' => $e['url'], 'title' => (string) ($e['title'] ?? '')]
+                : null
+        );
     }
 
     /**
@@ -584,28 +749,77 @@ final class Page
         $this->web->loadHTML($html, $baseURL);
     }
 
-    public function reload(): void { $this->web->reload(false); }
+    public function reload(): void
+    {
+        $this->web->reload(false);
+    }
+
     /** Reloads the page, the cache bypassed. */
-    public function reloadIgnoringCache(): void { $this->web->reload(true); }
+    public function reloadIgnoringCache(): void
+    {
+        $this->web->reload(true);
+    }
+
     /** Stops loading. */
-    public function stop(): void { $this->web->stop(); }
+    public function stop(): void
+    {
+        $this->web->stop();
+    }
 
     /** Chromium native download control by DownloadProgress::$id. */
-    public function cancelDownload(int $id): bool { return $this->controlDownload($id, 0); }
-    public function pauseDownload(int $id): bool { return $this->controlDownload($id, 1); }
-    public function resumeDownload(int $id): bool { return $this->controlDownload($id, 2); }
+    public function cancelDownload(int $id): bool
+    {
+        return $this->controlDownload($id, 0);
+    }
+
+    public function pauseDownload(int $id): bool
+    {
+        return $this->controlDownload($id, 1);
+    }
+
+    public function resumeDownload(int $id): bool
+    {
+        return $this->controlDownload($id, 2);
+    }
+
     private function controlDownload(int $id, int $action): bool
     {
-        if (!$this->web instanceof Plugins\Chromium\LocalPage) { throw new Platform\Unsupported('Download progress controls require Chromium'); }
+        if (!$this->web instanceof Plugins\Chromium\LocalPage) {
+            throw new Platform\Unsupported('Download progress controls require Chromium');
+        }
         return !$this->destroyed && $this->web->controlDownload($id, $action);
     }
-    public function goBack(): void { $this->web->goBack(); }
-    public function goForward(): void { $this->web->goForward(); }
-    public function canGoBack(): bool { return $this->web->canGoBack(); }
-    public function canGoForward(): bool { return $this->web->canGoForward(); }
+
+    public function goBack(): void
+    {
+        $this->web->goBack();
+    }
+
+    public function goForward(): void
+    {
+        $this->web->goForward();
+    }
+
+    public function canGoBack(): bool
+    {
+        return $this->web->canGoBack();
+    }
+
+    public function canGoForward(): bool
+    {
+        return $this->web->canGoForward();
+    }
+
     /** The URL of the page shown, '' before any; about:blank for HTML loaded without a base URL. */
-    public function url(): string { return $this->web->url(); }
-    public function isLoading(): bool { return $this->web->isLoading(); }
+    public function url(): string
+    {
+        return $this->web->url();
+    }
+
+    public function isLoading(): bool
+    {
+        return $this->web->isLoading();
+    }
 
     /** Zooms the page; 1 is its own size. The title bar's room follows, in the page's pixels. */
     public function setZoomFactor(float $f): void
@@ -618,26 +832,53 @@ final class Page
         $this->sendTitleBar();
         if (($fit = $this->fitContent()) !== null) { // its limits in its new CSS pixels; the content keeps its size in CSS pixels, which are other points now
             $this->event('myphp:fit-content', $fit->limits($f));
-            if ($fit->content !== null) { $this->window->fitContentSize($fit->content, $f); }
+            if ($fit->content !== null) {
+                $this->window->fitContentSize($fit->content, $f);
+            }
         }
     }
 
-    public function zoomFactor(): float { return $this->web->zoom(); }
+    public function zoomFactor(): float
+    {
+        return $this->web->zoom();
+    }
 
-    public function zoomIn(): void { $this->stepZoom(1); }
-    public function zoomOut(): void { $this->stepZoom(-1); }
-    public function resetZoom(): void { $this->stepZoom(0); }
+    public function zoomIn(): void
+    {
+        $this->stepZoom(1);
+    }
+
+    public function zoomOut(): void
+    {
+        $this->stepZoom(-1);
+    }
+
+    public function resetZoom(): void
+    {
+        $this->stepZoom(0);
+    }
 
     private function stepZoom(int $direction): void
     {
         // Chromium owns its zoom command/history; do not read a potentially
         // stale factor and write the same step on rapid consecutive commands.
-        if ($this->web instanceof Plugins\Chromium\LocalPage) { $this->web->zoomStep($direction); }
-        else { $this->setZoomFactor($direction === 0 ? 1.0 : Menu::nextZoom($this->zoomFactor(), $direction)); }
+        if ($this->web instanceof Plugins\Chromium\LocalPage) {
+            $this->web->zoomStep($direction);
+        } else {
+            $this->setZoomFactor($direction === 0 ? 1.0 : Menu::nextZoom($this->zoomFactor(), $direction));
+        }
     }
+
     /** Overrides the user agent; '' restores WebKit's. */
-    public function setUserAgent(string $ua): void { $this->web->setUserAgent($ua); }
-    public function userAgent(): string { return $this->web->userAgent(); }
+    public function setUserAgent(string $ua): void
+    {
+        $this->web->setUserAgent($ua);
+    }
+
+    public function userAgent(): string
+    {
+        return $this->web->userAgent();
+    }
 
     /**
      * Replaces the content rules the page applies, which
@@ -654,9 +895,20 @@ final class Page
     // Developer tools.
 
     /** Opens the web inspector, docked in the window; nothing unless PageOptions::$devTools turns it on. */
-    public function openDevTools(): void { $this->web->openDevTools(); }
-    public function closeDevTools(): void { $this->web->closeDevTools(); }
-    public function isDevToolsOpened(): bool { return $this->web->isDevToolsOpened(); }
+    public function openDevTools(): void
+    {
+        $this->web->openDevTools();
+    }
+
+    public function closeDevTools(): void
+    {
+        $this->web->closeDevTools();
+    }
+
+    public function isDevToolsOpened(): bool
+    {
+        return $this->web->isDevToolsOpened();
+    }
 
     public function toggleDevTools(): void
     {
@@ -688,7 +940,10 @@ final class Page
     private function evalRaw(string $code): string
     {
         $result = null;
-        $this->web->callAsync(sprintf(self::EVAL_EXPR, rtrim($code, " \t\r\n;")), function (?string $r, ?string $e) use (&$result, $code): void {
+        $this->web->callAsync(sprintf(self::EVAL_EXPR, rtrim($code, " \t\r\n;")), function (
+            ?string $r,
+            ?string $e,
+        ) use (&$result, $code): void {
             if ($e === null || !str_starts_with($e, 'SyntaxError')) {
                 $result = [$r, $e]; // one that ran, and threw afterwards or went with the page, is not run twice
                 return;
@@ -697,9 +952,15 @@ final class Page
                 $result = [null, 'myphp: the page is gone'];
                 return;
             }
-            $this->web->callAsync(sprintf(self::EVAL_BODY, $code), function (?string $r, ?string $e) use (&$result): void { $result = [$r, $e]; });
+            $this->web->callAsync(sprintf(self::EVAL_BODY, $code), function (?string $r, ?string $e) use (
+                &$result,
+            ): void {
+                $result = [$r, $e];
+            });
         });
-        App::wait(function () use (&$result): bool { return $result !== null || $this->destroyed; });
+        App::wait(function () use (&$result): bool {
+            return $result !== null || $this->destroyed;
+        });
         if ($result === null) {
             throw new RuntimeException('myphp: the page is gone');
         }
@@ -707,14 +968,16 @@ final class Page
         if ($e !== null) {
             throw new RuntimeException($e);
         }
-        $out = json_decode((string)$r, true);
+        $out = json_decode((string) $r, true);
         if (!is_array($out) || !array_key_exists('ok', $out)) {
             throw new RuntimeException("myphp: unexpected eval result \"$r\"");
         }
         if (!$out['ok']) {
-            throw new EvalError((string)($out['e'] ?? ''));
+            throw new EvalError((string) ($out['e'] ?? ''));
         }
-        return array_key_exists('v', $out) ? json_encode($out['v'], JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION) : '';
+        return array_key_exists('v', $out)
+            ? json_encode($out['v'], JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION)
+            : '';
     }
 
     /**
@@ -731,7 +994,9 @@ final class Page
     public function setWindowOpenHandler(?Closure $fn): void
     {
         $this->openHandler = $fn;
-        if ($this->web instanceof Plugins\Chromium\LocalPage) { $this->web->setWindowOpenRequests($fn !== null); }
+        if ($this->web instanceof Plugins\Chromium\LocalPage) {
+            $this->web->setWindowOpenRequests($fn !== null);
+        }
     }
 
     /**
@@ -747,7 +1012,9 @@ final class Page
     public function setPermissionHandler(?Closure $fn): void
     {
         $this->permissionHandler = $fn;
-        if ($this->web instanceof Plugins\Chromium\LocalPage) { $this->web->setPermissionRequests($fn !== null); }
+        if ($this->web instanceof Plugins\Chromium\LocalPage) {
+            $this->web->setPermissionRequests($fn !== null);
+        }
     }
 
     /**
@@ -758,7 +1025,9 @@ final class Page
      */
     public function downloadURL(string $url): void
     {
-        if (!$this->web instanceof Plugins\Chromium\LocalPage) { throw new Platform\Unsupported('Downloading an address requires Chromium'); }
+        if (!$this->web instanceof Plugins\Chromium\LocalPage) {
+            throw new Platform\Unsupported('Downloading an address requires Chromium');
+        }
         $this->web->downloadURL($url);
     }
 
@@ -766,7 +1035,9 @@ final class Page
      * @return array<string,SitePermissionState> */
     public function sitePermissions(string $confirmedURL): array
     {
-        if (!$this->web instanceof Plugins\Chromium\LocalPage) { throw new Platform\Unsupported('Site permission settings require Chromium'); }
+        if (!$this->web instanceof Plugins\Chromium\LocalPage) {
+            throw new Platform\Unsupported('Site permission settings require Chromium');
+        }
         return $this->web->sitePermissions($confirmedURL);
     }
 
@@ -774,7 +1045,9 @@ final class Page
      * the confirmed current origin. Does not revoke an already active stream. */
     public function resetSitePermissions(string $confirmedURL): void
     {
-        if (!$this->web instanceof Plugins\Chromium\LocalPage) { throw new Platform\Unsupported('Site permission settings require Chromium'); }
+        if (!$this->web instanceof Plugins\Chromium\LocalPage) {
+            throw new Platform\Unsupported('Site permission settings require Chromium');
+        }
         $this->web->resetSitePermissions($confirmedURL);
     }
 
@@ -785,11 +1058,19 @@ final class Page
      * go to the next match. Text split by markup, as "my<b>go</b>", is not
      * found.
      */
-    public function findInPage(string $text, FindOptions $opts = new FindOptions): FindResult
+    public function findInPage(string $text, FindOptions $opts = new FindOptions()): FindResult
     {
-        if ($this->web instanceof Plugins\Chromium\LocalPage) { throw new Platform\Unsupported('Chromium find is asynchronous; use findInPageAsync'); }
-        $r = $this->eval('window.__myphp.find(' . json_encode($text, JSON_THROW_ON_ERROR) . ', ' . json_encode(['matchCase' => $opts->matchCase, 'backward' => $opts->backward, 'next' => $opts->findNext]) . ')');
-        return new FindResult((int)($r['matches'] ?? 0), (int)($r['active'] ?? 0));
+        if ($this->web instanceof Plugins\Chromium\LocalPage) {
+            throw new Platform\Unsupported('Chromium find is asynchronous; use findInPageAsync');
+        }
+        $r = $this->eval(
+            'window.__myphp.find('
+            . json_encode($text, JSON_THROW_ON_ERROR)
+            . ', '
+            . json_encode(['matchCase' => $opts->matchCase, 'backward' => $opts->backward, 'next' => $opts->findNext])
+            . ')',
+        );
+        return new FindResult((int) ($r['matches'] ?? 0), (int) ($r['active'] ?? 0));
     }
 
     private int $findSequence = 0;
@@ -798,7 +1079,7 @@ final class Page
      * stop or document replacement invalidate earlier pending completions.
      * On Chromium, wait for the final result before a findNext command;
      * no webpage JavaScript or PHP bridge is used. */
-    public function findInPageAsync(string $text, Closure $completion, FindOptions $opts = new FindOptions): void
+    public function findInPageAsync(string $text, Closure $completion, FindOptions $opts = new FindOptions()): void
     {
         if ($this->web instanceof Plugins\Chromium\LocalPage) {
             $this->web->findAsync($text, $completion, $opts);
@@ -806,9 +1087,13 @@ final class Page
         }
         $sequence = ++$this->findSequence;
         App::go(function () use ($sequence, $text, $completion, $opts): void {
-            if ($this->destroyed || $sequence !== $this->findSequence) { return; }
+            if ($this->destroyed || $sequence !== $this->findSequence) {
+                return;
+            }
             $result = $this->findInPage($text, $opts);
-            if (!$this->destroyed && $sequence === $this->findSequence) { $completion($result); }
+            if (!$this->destroyed && $sequence === $this->findSequence) {
+                $completion($result);
+            }
         });
     }
 
@@ -816,7 +1101,10 @@ final class Page
     public function stopFindInPage(): void
     {
         ++$this->findSequence;
-        if ($this->web instanceof Plugins\Chromium\LocalPage) { $this->web->stopFind(); return; }
+        if ($this->web instanceof Plugins\Chromium\LocalPage) {
+            $this->web->stopFind();
+            return;
+        }
         $this->web->evaluate('window.__myphp && window.__myphp.stopFind()');
     }
 
@@ -827,7 +1115,9 @@ final class Page
      * System engines are not supported by this preview API. */
     public function clearSiteData(string $url, Closure $completion): void
     {
-        if (!$this->web instanceof Plugins\Chromium\LocalPage) { throw new Platform\Unsupported('Site data clearing requires Chromium'); }
+        if (!$this->web instanceof Plugins\Chromium\LocalPage) {
+            throw new Platform\Unsupported('Site data clearing requires Chromium');
+        }
         $this->web->clearSiteData($url, $completion);
     }
 
@@ -848,7 +1138,11 @@ final class Page
     /** Captures the live page surface to a PNG file at $path (Chromium). */
     public function captureToFile(string $path): bool
     {
-        return !$this->destroyed && $this->web instanceof Plugins\Chromium\LocalPage && $this->web->captureToFile($path);
+        return (
+            !$this->destroyed
+            && $this->web instanceof Plugins\Chromium\LocalPage
+            && $this->web->captureToFile($path)
+        );
     }
 
     /** Clears cookies for a single URL/origin or the entire RequestContext when $url is empty (Chromium). */
@@ -860,7 +1154,11 @@ final class Page
     /** Deletes a single named cookie for $url in this page's RequestContext (Chromium). */
     public function deleteCookie(string $url, string $name): bool
     {
-        return !$this->destroyed && $this->web instanceof Plugins\Chromium\LocalPage && $this->web->deleteCookie($url, $name);
+        return (
+            !$this->destroyed
+            && $this->web instanceof Plugins\Chromium\LocalPage
+            && $this->web->deleteCookie($url, $name)
+        );
     }
 
     /** Starts an async cookie snapshot for $url in this page's RequestContext (Chromium). */
@@ -873,7 +1171,9 @@ final class Page
      * @return list<array{name:string,domain:string,path:string,secure:bool,httponly:bool}> */
     public function cookiesSnapshot(): array
     {
-        if ($this->destroyed || !$this->web instanceof Plugins\Chromium\LocalPage) { return []; }
+        if ($this->destroyed || !$this->web instanceof Plugins\Chromium\LocalPage) {
+            return [];
+        }
         $raw = json_decode($this->web->cookiesJson(), true);
         return is_array($raw) ? array_values($raw) : [];
     }
@@ -881,13 +1181,21 @@ final class Page
     /** Enables or disables interactive Boost Zap element picker on the page (zero native bridge). */
     public function setZapMode(bool $enabled): bool
     {
-        return !$this->destroyed && $this->web instanceof Plugins\Chromium\LocalPage && $this->web->setZapMode($enabled);
+        return (
+            !$this->destroyed
+            && $this->web instanceof Plugins\Chromium\LocalPage
+            && $this->web->setZapMode($enabled)
+        );
     }
 
     /** Controls HTML5 media playback on the page: 0 = play/pause, 1 = next, -1 = previous. */
     public function mediaControl(int $action): bool
     {
-        return !$this->destroyed && $this->web instanceof Plugins\Chromium\LocalPage && $this->web->mediaControl($action);
+        return (
+            !$this->destroyed
+            && $this->web instanceof Plugins\Chromium\LocalPage
+            && $this->web->mediaControl($action)
+        );
     }
 
     /**
@@ -897,14 +1205,25 @@ final class Page
      *
      *     $pdf = $win->page()->printToPDF(new PDFOptions(PageSize::a4(), background: true));
      */
-    public function printToPDF(PDFOptions $opts = new PDFOptions): string
+    public function printToPDF(PDFOptions $opts = new PDFOptions()): string
     {
         $size = $opts->pageSize ?? PageSize::letter();
         $m = $opts->margins ?? new Margins(0.4, 0.4, 0.4, 0.4);
         $result = null;
-        $this->web->printToPDF($this->window->nativeHandle(), $size->width, $size->height, $opts->landscape, [$m->top, $m->right, $m->bottom, $m->left], $opts->background,
-            function (?string $pdf, ?string $error) use (&$result): void { $result = [$pdf, $error]; });
-        App::wait(function () use (&$result): bool { return $result !== null || $this->destroyed; });
+        $this->web->printToPDF(
+            $this->window->nativeHandle(),
+            $size->width,
+            $size->height,
+            $opts->landscape,
+            [$m->top, $m->right, $m->bottom, $m->left],
+            $opts->background,
+            function (?string $pdf, ?string $error) use (&$result): void {
+                $result = [$pdf, $error];
+            },
+        );
+        App::wait(function () use (&$result): bool {
+            return $result !== null || $this->destroyed;
+        });
         if ($result === null) {
             throw new RuntimeException('myphp: the page went away while it printed');
         }
@@ -915,8 +1234,12 @@ final class Page
     public function capture(): string
     {
         $result = null;
-        $this->web->capture(function (?string $png, ?string $error) use (&$result): void { $result = [$png, $error]; });
-        App::wait(function () use (&$result): bool { return $result !== null || $this->destroyed; });
+        $this->web->capture(function (?string $png, ?string $error) use (&$result): void {
+            $result = [$png, $error];
+        });
+        App::wait(function () use (&$result): bool {
+            return $result !== null || $this->destroyed;
+        });
         if ($result === null) {
             throw new RuntimeException('myphp: the page went away');
         }
@@ -959,14 +1282,22 @@ final class Page
      */
     public function togglePictureInPicture(?bool $on = null, bool $automatic = false): void
     {
-        if (!$this->pip || $this->destroyed) { return; }
+        if (!$this->pip || $this->destroyed) {
+            return;
+        }
         // Chromium's (CEF's, WebView2's) runs the script, which knows the video's state; WebKit's picks its video itself.
         if ($this->web instanceof Plugins\Chromium\LocalPage || $this->web instanceof Platform\Windows\WebView) {
             $this->web->togglePictureInPicture(self::pipScript($on, $automatic));
             return;
         }
-        if ($automatic) { throw new Platform\Unsupported('Automatic picture in picture needs Chromium: WebKit picks its video itself'); }
-        if ($on !== null && $on === $this->isPictureInPictureActive()) { return; }
+        if ($automatic) {
+            throw new Platform\Unsupported(
+                'Automatic picture in picture needs Chromium: WebKit picks its video itself',
+            );
+        }
+        if ($on !== null && $on === $this->isPictureInPictureActive()) {
+            return;
+        }
         $this->web->togglePictureInPicture(self::pipScript(null, false));
     }
 
@@ -992,7 +1323,9 @@ final class Page
         if ($u === false) {
             return '';
         }
-        return strtolower(($u['scheme'] ?? '') . '://' . ($u['host'] ?? '') . (isset($u['port']) ? ":{$u['port']}" : ''));
+        return strtolower(
+            ($u['scheme'] ?? '') . '://' . ($u['host'] ?? '') . (isset($u['port']) ? ":{$u['port']}" : ''),
+        );
     }
 
     // The bridge.
@@ -1000,7 +1333,9 @@ final class Page
     /** @internal sends an event to the page, held until its DOM is ready */
     public function event(string $name, mixed $payload): void
     {
-        if (!$this->bridgeEnabled) { return; } // the restricted alternate backend has no document bridge
+        if (!$this->bridgeEnabled) {
+            return;
+        } // the restricted alternate backend has no document bridge
         $msg = ['t' => 'event', 'n' => $name, 'p' => $payload];
         if (!$this->domReady) {
             if (count($this->held) === self::MAX_HELD) {
@@ -1029,7 +1364,14 @@ final class Page
     /** @internal a channel the page passed to a call, by its id */
     public function openChannel(int $id, string $secret): Channel
     {
-        return $this->channels[$id] = new Channel(fn(array $m) => $this->deliver($m), function () use ($id): void { unset($this->channels[$id]); }, $id, $secret);
+        return $this->channels[$id] = new Channel(
+            fn(array $m) => $this->deliver($m),
+            function () use ($id): void {
+                unset($this->channels[$id]);
+            },
+            $id,
+            $secret,
+        );
     }
 
     /** @internal */
@@ -1079,22 +1421,36 @@ final class Page
     public function filesDropped(array $paths, float $x, float $y): void
     {
         if ($this->isTrusted()) { // local paths are none of other pages' business
-            $this->event('myphp:file-drop', ['paths' => $paths, 'x' => (int)$x, 'y' => (int)$y]);
+            $this->event('myphp:file-drop', ['paths' => $paths, 'x' => (int) $x, 'y' => (int) $y]);
         }
     }
 
     /** The scripts pages get at document start: the bridge, the preferences, the room of the title bar, the preload script. @return list<string> */
     private function scripts(): array
     {
-        $config = ['platform' => self::jsPlatform(), 'windowId' => $this->window->id, 'version' => App::VERSION, 'secret' => $this->secret] + self::locale();
+        $config =
+            [
+                'platform' => self::jsPlatform(),
+                'windowId' => $this->window->id,
+                'version' => App::VERSION,
+                'secret' => $this->secret,
+            ] + self::locale();
         if ($this->pip) {
             $config['pip'] = true; // the bridge tells whether the document has a video in picture in picture
         }
         if (($fit = $this->fitContent()) !== null) {
             $config['fit'] = $fit->limits($this->zoomNow()); // the bridge lays the root out within them, in the page's CSS pixels
         }
-        $tell = fn(string $name, mixed $p) => 'window.myphp&&window.myphp.__deliver(' . json_encode(['t' => 'event', 'n' => $name, 'p' => $p], JSON_THROW_ON_ERROR) . ');';
-        $scripts = [str_replace('__CONFIG__', json_encode($config, JSON_THROW_ON_ERROR), (string)file_get_contents(__DIR__ . '/Native/bridge.js'))];
+        $tell = fn(string $name, mixed $p) => (
+            'window.myphp&&window.myphp.__deliver('
+            . json_encode(['t' => 'event', 'n' => $name, 'p' => $p], JSON_THROW_ON_ERROR)
+            . ');'
+        );
+        $scripts = [str_replace(
+            '__CONFIG__',
+            json_encode($config, JSON_THROW_ON_ERROR),
+            (string) file_get_contents(__DIR__ . '/Native/bridge.js'),
+        )];
         $scripts[] = $tell('myphp:preferences', Theme::preferences());
         if ($this->webView === null && $this->window->hasHiddenTitleBar()) {
             $scripts[] = $tell('myphp:title-bar', $this->titleBar());
@@ -1181,10 +1537,14 @@ final class Page
                 $this->pipActive = $raw === '{"t":"pip","v":true}';
                 return;
             case '{"t":"drag"}':
-                if (!$this->untrusted) { $this->window->pageDrag(1); }
+                if (!$this->untrusted) {
+                    $this->window->pageDrag(1);
+                }
                 return;
             case '{"t":"dblclick"}':
-                if (!$this->untrusted) { $this->window->pageDrag(2); }
+                if (!$this->untrusted) {
+                    $this->window->pageDrag(2);
+                }
                 return;
         }
         if (str_starts_with($raw, '{"t":"context-menu",')) {
@@ -1195,17 +1555,23 @@ final class Page
             return;
         }
         if (str_starts_with($raw, '{"t":"content-size",')) {
-            $c = ($fit = $this->fitContent()) === null ? null : Native\FitContent::told((array)json_decode($raw, true));
-            if ($c !== null) { $this->window->fitContentSize($c, $this->zoomNow()); }
+            $c = ($fit = $this->fitContent()) === null
+                ? null
+                : Native\FitContent::told((array) json_decode($raw, true));
+            if ($c !== null) {
+                $this->window->fitContentSize($c, $this->zoomNow());
+            }
             return;
         }
         if (str_starts_with($raw, '{"t":"post",')) { // a message the page posted to the app, its listeners' alone
             $m = json_decode($raw, true);
-            if (is_array($m) && is_string($m['n'] ?? null)) { $this->emit('message', $m['n'], $m['d'] ?? null); }
+            if (is_array($m) && is_string($m['n'] ?? null)) {
+                $this->emit('message', $m['n'], $m['d'] ?? null);
+            }
             return;
         }
         if (str_starts_with($raw, '{"t":"theme-color","v":"#')) {
-            $this->setThemeColor(self::parseThemeColor((string)(json_decode($raw, true)['v'] ?? '')));
+            $this->setThemeColor(self::parseThemeColor((string) (json_decode($raw, true)['v'] ?? '')));
             return;
         }
         $reply = Ipc::handle($raw, $this->secret, $this);
@@ -1228,13 +1594,19 @@ final class Page
     /** Whether the page's main frame goes to $url: the reload of HTML loadHTML loaded loads it again; the app's own loads go; an untrusted page's no further than its origin without listeners; else 'willNavigate' listeners decide. */
     private function decideNavigation(string $url, bool $user, bool $reload, bool $unasked): bool
     {
-        if (self::historyStub($url) !== null || ($this->stubFor !== null && in_array(strtolower((string)parse_url($url, PHP_URL_SCHEME)), ['http', 'https'], true))) {
+        if (
+            self::historyStub($url) !== null
+            || $this->stubFor !== null
+            && in_array(strtolower((string) parse_url($url, PHP_URL_SCHEME)), ['http', 'https'], true)
+        ) {
             return true; // a restored history's own documents, and the page one stands for, which it goes to in its place
         }
         $doc = $this->html;
         if ($reload && $doc !== null && $doc[2]) {
             App::later(function () use ($doc): void {
-                if ($this->html === $doc && !$this->destroyed) { $this->loadHTML($doc[0], $doc[1]); }
+                if ($this->html === $doc && !$this->destroyed) {
+                    $this->loadHTML($doc[0], $doc[1]);
+                }
             });
             return false;
         }
@@ -1259,23 +1631,39 @@ final class Page
         $popup = $runtime->popup($id);
         $refuse = static fn() => $runtime->closePage($popup, static fn() => null);
         try {
-            $opts = $this->openHandler === null ? null : ($this->openHandler)(new WindowOpenRequest($url, '', $width, $height, true));
+            $opts = $this->openHandler === null
+                ? null
+                : ($this->openHandler)(new WindowOpenRequest($url, '', $width, $height, true));
         } catch (\Throwable $e) {
             $refuse();
             throw $e;
         }
-        if ($opts === null) { $refuse(); return; }
+        if ($opts === null) {
+            $refuse();
+            return;
+        }
         $o = clone $opts;
-        if ($width > 0 && $height > 0) { [$o->width, $o->height] = [$width, $height]; }
+        if ($width > 0 && $height > 0) {
+            [$o->width, $o->height] = [$width, $height];
+        }
         [$o->url, $o->html] = [null, null];
         $view = null;
-        $o->content = UI\Content::view(static function () use (&$view) { return $view === null ? \EmptyView() : \WebView($view); });
+        $o->content = UI\Content::view(static function () use (&$view) {
+            return $view === null ? \EmptyView() : \WebView($view);
+        });
         try {
             $child = new Window($o);
-            $view = Plugins\Chromium\Preview::adopting($popup, static fn() => $child->newWebView(new WebViewOptions(page: new PageOptions(untrusted: true), engine: WebEngine::Chromium)));
+            $view = Plugins\Chromium\Preview::adopting($popup, static fn() => $child->newWebView(new WebViewOptions(
+                page: new PageOptions(untrusted: true),
+                engine: WebEngine::Chromium,
+            )));
         } catch (\Throwable $e) {
-            if (isset($child)) { $child->close(); }
-            if ($view === null) { $refuse(); }
+            if (isset($child)) {
+                $child->close();
+            }
+            if ($view === null) {
+                $refuse();
+            }
             throw $e;
         }
         $view->page()->closesWindow = true;
@@ -1286,13 +1674,26 @@ final class Page
     {
         $w = $this->web;
         if ($w instanceof Plugins\Chromium\LocalPage) {
-            $w->onLoading = fn(bool $loading, bool $back, bool $forward) => $this->emit('loadingChanged', $loading, $back, $forward);
+            $w->onLoading = fn(bool $loading, bool $back, bool $forward) => $this->emit(
+                'loadingChanged',
+                $loading,
+                $back,
+                $forward,
+            );
             // An address notification is not a document commit: fragments and
             // history.pushState must not reset DOM readiness or document state.
-            $w->onAddress = function (string $url): void { if (self::historyStub($url) === null) { $this->emit('addressChanged', $url); } };
+            $w->onAddress = function (string $url): void {
+                if (self::historyStub($url) === null) {
+                    $this->emit('addressChanged', $url);
+                }
+            };
             $w->onNewTab = fn(string $url, bool $background) => $this->emit('newTabRequested', $url, $background);
             $w->onWindowOpen = $this->chromiumPopup(...);
-            $w->onPictureInPicture = fn(bool $active, bool $playing) => $this->emit('pictureInPictureChanged', $active, $playing);
+            $w->onPictureInPicture = fn(bool $active, bool $playing) => $this->emit(
+                'pictureInPictureChanged',
+                $active,
+                $playing,
+            );
             $w->onFavicon = fn(string $url, string $png) => $this->emit('faviconChanged', $url, $png);
             $w->onDownloadProgress = fn(DownloadProgress $progress) => $this->emit('downloadProgress', $progress);
         }
@@ -1308,7 +1709,11 @@ final class Page
                 $this->stubFor = $stub['url'];
                 if ($this->restoreQueue !== []) {
                     $next = array_shift($this->restoreQueue);
-                    App::later(function () use ($w, $next): void { if (!$this->destroyed) { $w->loadURL($next); } });
+                    App::later(function () use ($w, $next): void {
+                        if (!$this->destroyed) {
+                            $w->loadURL($next);
+                        }
+                    });
                 }
                 return;
             }
@@ -1325,7 +1730,9 @@ final class Page
             }
             $this->domReady = false;
             $this->themeColorPending = true;
-            if ($this->untrusted) { $this->origin = self::origin($url); }
+            if ($this->untrusted) {
+                $this->origin = self::origin($url);
+            }
             $this->endDocument();
             $this->emit('didNavigate', $url);
         };
@@ -1346,12 +1753,16 @@ final class Page
             }
         };
         $w->onFinish = function (): void {
-            if ($this->themeColorPending) { $this->setThemeColor(null); } // no bridge told one
+            if ($this->themeColorPending) {
+                $this->setThemeColor(null);
+            } // no bridge told one
             $this->emit('didFinishLoad');
             $this->window->pageReady($this); // pages without the bridge, as images, never tell their DOM is ready
         };
         $w->onFail = function (string $url, int $code, string $desc): void {
-            if ($this->themeColorPending) { $this->setThemeColor(null); }
+            if ($this->themeColorPending) {
+                $this->setThemeColor(null);
+            }
             $this->emit('didFailLoad', new LoadError($url, $code, $desc));
         };
         $w->onGone = fn(string $reason) => $this->emit('renderProcessGone', $reason);
@@ -1360,8 +1771,12 @@ final class Page
             $w->onFocus = fn() => $this->emit('focus');
             $w->onMouseDown = fn() => $this->emit('mouseDown');
             $w->onTopColor = function (string $hex): void {
-                if (preg_match('/^#([0-9a-f]{6})$/iD', $hex, $m) !== 1) { throw new RuntimeException("myphp: the page's top color, \"$hex\", is no color"); }
-                if (($c = (int)hexdec($m[1])) === $this->topColor) { return; }
+                if (preg_match('/^#([0-9a-f]{6})$/iD', $hex, $m) !== 1) {
+                    throw new RuntimeException("myphp: the page's top color, \"$hex\", is no color");
+                }
+                if (($c = (int) hexdec($m[1])) === $this->topColor) {
+                    return;
+                }
                 $this->topColor = $c;
                 $this->emit('topColorChanged', $c);
             };
@@ -1386,7 +1801,7 @@ final class Page
                 if ($this->untrusted) {
                     return null; // neither a window nor the browser, unless the app decides
                 }
-                $scheme = strtolower((string)parse_url($url, PHP_URL_SCHEME));
+                $scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
                 if ($scheme === 'http' || $scheme === 'https') {
                     App::later(fn() => Shell::openExternal($url));
                 }
@@ -1408,21 +1823,44 @@ final class Page
             $w->showContextMenu($menu, $event, function (Menu $m, ?array $at): ContextMenuEvent {
                 $r = $this->contextTarget;
                 $this->contextTarget = null;
-                if ($r !== null && !Native\ContextMenus::recordOf((float)($r['x'] ?? 0), (float)($r['y'] ?? 0), $at !== null, $at[0] ?? 0.0, $at[1] ?? 0.0, $this->zoomNow())) {
+                if (
+                    $r !== null
+                    && !Native\ContextMenus::recordOf(
+                        (float) ($r['x'] ?? 0),
+                        (float) ($r['y'] ?? 0),
+                        $at !== null,
+                        $at[0] ?? 0.0,
+                        $at[1] ?? 0.0,
+                        $this->zoomNow(),
+                    )
+                ) {
                     $r = null; // another click's: the page's own document hears none of a click in a frame, and one it cancelled opened no menu
                 }
                 $s = fn(string $k): string => is_string($r[$k] ?? null) ? $r[$k] : '';
-                $e = new ContextMenuEvent($s('l'), $s('lt'), $s('i'), $s('m'), $s('s'), (bool)($r['e'] ?? false), '', $m);
+                $e = new ContextMenuEvent(
+                    $s('l'),
+                    $s('lt'),
+                    $s('i'),
+                    $s('m'),
+                    $s('s'),
+                    (bool) ($r['e'] ?? false),
+                    '',
+                    $m,
+                );
                 $this->emit('contextMenu', $e);
                 return $e;
             });
         };
         $w->onPermission = function (array $kinds, string $origin): bool|PermissionDecision {
             $chromium = $this->web instanceof Plugins\Chromium\LocalPage;
-            if ($this->permissionHandler === null) { return !$chromium && ($origin === '://' || $this->trusts($origin)); }
+            if ($this->permissionHandler === null) {
+                return !$chromium && ($origin === '://' || $this->trusts($origin));
+            }
             $answer = ($this->permissionHandler)(new PermissionRequest($kinds, $origin));
-            if ($answer instanceof PermissionDecision) { return $chromium ? $answer : $answer === PermissionDecision::Allow; }
-            return $chromium ? $answer === true : (bool)$answer;
+            if ($answer instanceof PermissionDecision) {
+                return $chromium ? $answer : $answer === PermissionDecision::Allow;
+            }
+            return $chromium ? $answer === true : (bool) $answer;
         };
         $w->onDownload = function (string $url, string $suggested): ?string {
             if ($this->untrusted && ($this->listeners['willDownload'] ?? []) === []) {
@@ -1440,13 +1878,25 @@ final class Page
             $this->emit('willDownload', $e);
             return $e->prevented || $e->path === '' ? null : $e->path;
         };
-        $w->onDownloadDone = fn(string $url, string $path, ?string $error) => $this->emit('downloadDone', new Download($url, $path, $error));
+        $w->onDownloadDone = fn(string $url, string $path, ?string $error) => $this->emit(
+            'downloadDone',
+            new Download($url, $path, $error),
+        );
         $w->onScheme = function (array $r, Native\SchemeTask $task): void {
             [$method, $url, $headers, $body] = $r;
-            Native\Scheme::serve(new ProtocolRequest($method, $url, $headers, $body, $this->window, $this), $task, $this->trusts(...));
+            Native\Scheme::serve(
+                new ProtocolRequest($method, $url, $headers, $body, $this->window, $this),
+                $task,
+                $this->trusts(...),
+            );
         };
         $w->onSchemeDownload = function (string $url) use ($w): void {
-            App::later(fn() => Native\Scheme::download($url, new ProtocolRequest('GET', $url, [], '', $this->window, $this), $w->onDownload, $w->onDownloadDone));
+            App::later(fn() => Native\Scheme::download(
+                $url,
+                new ProtocolRequest('GET', $url, [], '', $this->window, $this),
+                $w->onDownload,
+                $w->onDownloadDone,
+            ));
         };
     }
 
@@ -1459,7 +1909,16 @@ final class Page
                 Dialog::message(new MessageOptions($this->window, message: $args[0], buttons: [$t->get('ok')]));
                 return null;
             case 'confirm':
-                return Dialog::message(new MessageOptions($this->window, message: $args[0], buttons: [$t->get('ok'), $t->get('cancel')], cancelButton: 1))->button === 0;
+                return (
+                    Dialog::message(
+                        new MessageOptions(
+                            $this->window,
+                            message: $args[0],
+                            buttons: [$t->get('ok'), $t->get('cancel')],
+                            cancelButton: 1,
+                        ),
+                    )->button === 0
+                );
             case 'prompt':
                 return Dialog::prompt($this->window, $args[0], $args[1]);
             default: // 'files'
@@ -1476,7 +1935,7 @@ final class Page
             }
             return $path;
         }
-        $dirs = [(string)getcwd(), dirname((string)realpath($_SERVER['argv'][0] ?? '.'))];
+        $dirs = [(string) getcwd(), dirname((string) realpath($_SERVER['argv'][0] ?? '.'))];
         if (($res = Native\Bundle::resources()) !== null) {
             $dirs[] = $res;
         }

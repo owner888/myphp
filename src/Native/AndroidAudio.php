@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -6,7 +7,9 @@ namespace MyPHP\Native;
 use FFI;
 use FFI\CData;
 use MyPHP\App;
-use MyPHP\Audio\{Device, Mixer, Output};
+use MyPHP\Audio\Device;
+use MyPHP\Audio\Mixer;
+use MyPHP\Audio\Output;
 use MyPHP\Logger;
 
 /** AAudio's nonblocking PCM output. PHP mixes only on the app loop, never on an audio callback thread. @internal */
@@ -17,6 +20,7 @@ final class AndroidAudio implements Device
     private const LOW_LATENCY = 12; // AAUDIO_PERFORMANCE_MODE_LOW_LATENCY
     private const DISCONNECTED = 13; // AAUDIO_STREAM_STATE_DISCONNECTED
     private const FRAME_BYTES = 8; // stereo float32
+
     private static ?FFI $ffi = null;
     private ?CData $stream = null;
     private int $capacity;
@@ -50,7 +54,9 @@ final class AndroidAudio implements Device
 
     private static function check(int $result): int
     {
-        if ($result < 0) { throw new \RuntimeException("AAudio failed ($result)"); }
+        if ($result < 0) {
+            throw new \RuntimeException("AAudio failed ($result)");
+        }
         return $result;
     }
 
@@ -73,18 +79,27 @@ final class AndroidAudio implements Device
             $c->AAudioStreamBuilder_delete($builder);
         }
         try {
-            if ($c->AAudioStream_getSampleRate($stream) !== Mixer::RATE || $c->AAudioStream_getChannelCount($stream) !== Mixer::CHANNELS || $c->AAudioStream_getFormat($stream) !== self::PCM_FLOAT) {
+            if (
+                $c->AAudioStream_getSampleRate($stream) !== Mixer::RATE
+                || $c->AAudioStream_getChannelCount($stream) !== Mixer::CHANNELS
+                || $c->AAudioStream_getFormat($stream) !== self::PCM_FLOAT
+            ) {
                 throw new \RuntimeException('AAudio did not provide stereo float PCM at the mixer rate');
             }
             $this->capacity = self::check($c->AAudioStream_setBufferSizeInFrames($stream, $frames));
-            if ($this->capacity === 0) { throw new \RuntimeException('AAudio returned an empty output buffer'); }
+            if ($this->capacity === 0) {
+                throw new \RuntimeException('AAudio returned an empty output buffer');
+            }
         } catch (\Throwable $e) {
             $this->close();
             throw $e;
         }
     }
 
-    public function held(): int { return $this->capacity; }
+    public function held(): int
+    {
+        return $this->capacity;
+    }
 
     public function start(): void
     {
@@ -97,7 +112,9 @@ final class AndroidAudio implements Device
 
     private function fill(): void
     {
-        if ($this->stream === null) { return; }
+        if ($this->stream === null) {
+            return;
+        }
         try {
             $this->writeAvailable();
         } catch (\Throwable $e) {
@@ -111,19 +128,33 @@ final class AndroidAudio implements Device
     private function writeAvailable(): void
     {
         $c = self::c();
-        if ($c->AAudioStream_getState($this->stream) === self::DISCONNECTED) { throw new \RuntimeException('AAudio output disconnected'); }
-        $queued = max(0, $c->AAudioStream_getFramesWritten($this->stream) - $c->AAudioStream_getFramesRead($this->stream));
+        if ($c->AAudioStream_getState($this->stream) === self::DISCONNECTED) {
+            throw new \RuntimeException('AAudio output disconnected');
+        }
+        $queued = max(
+            0,
+            $c->AAudioStream_getFramesWritten($this->stream) - $c->AAudioStream_getFramesRead($this->stream),
+        );
         $room = max(0, $this->capacity - $queued);
-        if ($this->pending === '' && $room > 0) { $this->pending = Output::render($room); }
+        if ($this->pending === '' && $room > 0) {
+            $this->pending = Output::render($room);
+        }
         if ($this->pending !== '') {
-            $n = self::check($c->AAudioStream_write($this->stream, $this->pending, intdiv(strlen($this->pending), self::FRAME_BYTES), 0));
+            $n = self::check($c->AAudioStream_write(
+                $this->stream,
+                $this->pending,
+                intdiv(strlen($this->pending), self::FRAME_BYTES),
+                0,
+            ));
             $this->pending = substr($this->pending, $n * self::FRAME_BYTES);
         }
     }
 
     public function close(): void
     {
-        if ($this->stream === null) { return; }
+        if ($this->stream === null) {
+            return;
+        }
         self::c()->AAudioStream_close($this->stream);
         $this->stream = null;
         $this->pending = '';

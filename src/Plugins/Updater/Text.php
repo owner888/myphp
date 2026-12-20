@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Updater;
@@ -15,7 +16,12 @@ final class Text
     /** The languages written from right to left, for which the window is mirrored: the plugin has none, but apps may add them. */
     private const RIGHT_TO_LEFT = ['ar', 'fa', 'he', 'ps', 'ur', 'yi'];
 
-    private function __construct(public readonly Strings $s, public readonly string $lang, private readonly bool $comma, public readonly bool $rtl) {}
+    private function __construct(
+        public readonly Strings $s,
+        public readonly string $lang,
+        private readonly bool $comma,
+        public readonly bool $rtl,
+    ) {}
 
     /**
      * The strings of the language the plugin has, or the app gives, that
@@ -25,17 +31,25 @@ final class Text
      */
     public static function for(string $locale, array $extra): self
     {
-        $available = [...array_map('strval', array_keys(Translations::LANGUAGES)), ...array_map('strval', array_keys($extra))];
+        $available = [
+            ...array_map('strval', array_keys(Translations::LANGUAGES)),
+            ...array_map('strval', array_keys($extra)),
+        ];
         sort($available, SORT_STRING);
         $lang = self::match($locale, $available);
-        $s = new Strings;
+        $s = new Strings();
         foreach ($extra as $l => $x) {
-            if (strcasecmp((string)$l, $lang) === 0) {
+            if (strcasecmp((string) $l, $lang) === 0) {
                 $s = $x;
             }
         }
         $s = $s->merged(Translations::LANGUAGES[$lang] ?? [])->merged(Translations::ENGLISH);
-        return new self($s, $lang, in_array($lang, Translations::DECIMAL_COMMA, true), in_array(self::base($lang), self::RIGHT_TO_LEFT, true));
+        return new self(
+            $s,
+            $lang,
+            in_array($lang, Translations::DECIMAL_COMMA, true),
+            in_array(self::base($lang), self::RIGHT_TO_LEFT, true),
+        );
     }
 
     /**

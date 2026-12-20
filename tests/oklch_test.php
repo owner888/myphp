@@ -1,4 +1,5 @@
 <?php
+
 // CSS's oklch() as a color myphp draws (the reference implementation's widecolor_test.go, the parts
 // of an sRGB renderer: TestOklchInsideSRGBHasNoWideColor,
 // TestOklchOutsideSRGBKeepsWideColor's sRGB fallback, TestOklchOddInput):
@@ -20,5 +21,8 @@ same(0x000000, Oklch::rgb(NAN, 0.3, 145), 'a NaN lightness is black');
 check($r === $g && $g === $b, 'a negative chroma is 0, as in CSS: a gray');
 $at = hrtime(true);
 $c = Oklch::rgb(0.5, INF, 30);
-check((hrtime(true) - $at) / 1e9 < 5, 'an infinite chroma is the most vivid color of the hue, at once: ' . dechex($c));
+check(
+    ((hrtime(true) - $at) / 1e9) < 5,
+    'an infinite chroma is the most vivid color of the hue, at once: ' . dechex($c),
+);
 check(Oklch::rgb(0.5, 0.2, INF) >= 0, 'an infinite hue is a color');

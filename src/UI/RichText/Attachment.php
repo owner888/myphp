@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\RichText;
@@ -48,8 +49,14 @@ final class Attachment
     /** How far below the baseline the box goes, as $bounds say. @internal */
     public function descent(?Closure $measure = null): float
     {
-        if ($this->bounds === null) { return 0.0; }
-        return (float)(($this->bounds)($measure ?? static fn(string $text, float $size): float => mb_strlen($text) * $size * 0.55)[2] ?? 0.0);
+        if ($this->bounds === null) {
+            return 0.0;
+        }
+        return (float) (
+            ($this->bounds)(
+                $measure ?? static fn(string $text, float $size): float => mb_strlen($text) * $size * 0.55,
+            )[2] ?? 0.0
+        );
     }
 
     /** The size of the box; $bounds answer it, measuring with $measure, the editor's. @internal @param ?Closure(string, float): float $measure @return array{0: float, 1: float} */
@@ -58,17 +65,20 @@ final class Attachment
         if ($this->bounds !== null) {
             $measure ??= static fn(string $text, float $size): float => mb_strlen($text) * $size * 0.55; // out of an editor (copied, written as HTML): no font to measure in, an average glyph's width
             [$w, $h] = ($this->bounds)($measure);
-            return [max((float)$w, 1.0), max((float)$h, 1.0)];
+            return [max((float) $w, 1.0), max((float) $h, 1.0)];
         }
-        $w = $this->width; $h = $this->height;
+        $w = $this->width;
+        $h = $this->height;
         if ($this->image !== null && ($w <= 0 || $h <= 0)) {
-            $iw = (float)$this->image->w; $ih = (float)$this->image->h;
+            $iw = (float) $this->image->w;
+            $ih = (float) $this->image->h;
             if ($w <= 0 && $h <= 0) {
-                $w = $iw; $h = $ih;
+                $w = $iw;
+                $h = $ih;
             } elseif ($w <= 0 && $ih > 0) {
-                $w = $h * $iw / $ih;
+                $w = ($h * $iw) / $ih;
             } elseif ($h <= 0 && $iw > 0) {
-                $h = $w * $ih / $iw;
+                $h = ($w * $ih) / $iw;
             }
         }
         return [max($w, 1.0), max($h, 1.0)];

@@ -1,4 +1,5 @@
 <?php
+
 // Copyright 2020 The Ebiten Authors
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
@@ -28,7 +29,7 @@ final class Func
         public array $inParams = [],
         /** @var list<Type> */
         public array $outParams = [],
-        public Type $return = new Type,
+        public Type $return = new Type(),
         public ?Block $block = null,
     ) {}
 }

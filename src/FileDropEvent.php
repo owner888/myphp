@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -7,5 +8,10 @@ namespace MyPHP;
 final class FileDropEvent
 {
     /** @param list<string> $paths */
-    public function __construct(public readonly Window $window, public readonly array $paths, public readonly float $x, public readonly float $y) {}
+    public function __construct(
+        public readonly Window $window,
+        public readonly array $paths,
+        public readonly float $x,
+        public readonly float $y,
+    ) {}
 }

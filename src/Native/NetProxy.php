@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -29,7 +30,17 @@ use FFI\CData;
 final class NetProxy
 {
     private const TTL = 5.0, CURLOPT_PROXY = 10004;
-    private const ENV = ['HTTP_PROXY', 'http_proxy', 'HTTPS_PROXY', 'https_proxy', 'ALL_PROXY', 'all_proxy', 'NO_PROXY', 'no_proxy'];
+    private const ENV = [
+        'HTTP_PROXY',
+        'http_proxy',
+        'HTTPS_PROXY',
+        'https_proxy',
+        'ALL_PROXY',
+        'all_proxy',
+        'NO_PROXY',
+        'no_proxy',
+    ];
+
     /** @var array<string, array{0: ?string, 1: float}> the system's answers by scheme://host: the proxy, until when */
     private static array $cache = [];
     /** What asks the system: SystemProxy::forURL; tests replace it, and the environment's variables and the clock. @var ?Closure(string): list<string> */
@@ -49,23 +60,37 @@ final class NetProxy
     }
 
     /** The proxy of $url: a URL, null to go direct, false when the environment decides. */
-    public static function decide(string $url): string|null|false
+    public static function decide(string $url): string|false|null
     {
         $u = parse_url($url);
-        $host = strtolower(trim((string)($u['host'] ?? ''), '[]'));
-        if (self::loopback($host)) { return null; }
+        $host = strtolower(trim((string) ($u['host'] ?? ''), '[]'));
+        if (self::loopback($host)) {
+            return null;
+        }
         $env = self::$env ?? getenv(...);
         foreach (self::ENV as $name) {
-            if ((string)$env($name) !== '') { return false; }
+            if ((string) $env($name) !== '') {
+                return false;
+            }
         }
-        $scheme = strtolower((string)($u['scheme'] ?? 'http'));
-        $scheme = match ($scheme) { 'wss' => 'https', 'ws' => 'http', default => $scheme }; // WebSockets go as their HTTP
-        $key = $scheme . '://' . (str_contains($host, ':') ? "[$host]" : $host) . (isset($u['port']) ? ':' . $u['port'] : '');
+        $scheme = strtolower((string) ($u['scheme'] ?? 'http'));
+        $scheme = match ($scheme) {
+            'wss' => 'https',
+            'ws' => 'http',
+            default => $scheme,
+        }; // WebSockets go as their HTTP
+        $key =
+            $scheme
+            . '://'
+            . (str_contains($host, ':') ? "[$host]" : $host)
+            . (isset($u['port']) ? ':' . $u['port'] : '');
         $now = (self::$clock ?? microtime(...))(true);
         [$proxy, $until] = self::$cache[$key] ?? [null, -1.0];
         if ($now >= $until) {
             $proxy = self::first((self::$system ?? SystemProxy::forURL(...))("$key/"));
-            if (count(self::$cache) >= 256) { self::$cache = []; }
+            if (count(self::$cache) >= 256) {
+                self::$cache = [];
+            }
             self::$cache[$key] = [$proxy, $now + self::TTL];
         }
         return $proxy;
@@ -76,12 +101,20 @@ final class NetProxy
     {
         foreach ($list as $s) {
             $s = trim($s);
-            if (strcasecmp($s, 'direct://') === 0 || strcasecmp($s, 'direct') === 0) { return null; }
+            if (strcasecmp($s, 'direct://') === 0 || strcasecmp($s, 'direct') === 0) {
+                return null;
+            }
             $u = parse_url($s);
-            if ($u === false || ($u['host'] ?? '') === '' || !isset($u['scheme'])) { continue; }
+            if ($u === false || ($u['host'] ?? '') === '' || !isset($u['scheme'])) {
+                continue;
+            }
             $scheme = strtolower($u['scheme']);
-            if ($scheme === 'socks') { $scheme = 'socks5'; } // a SOCKS proxy of no stated version
-            if (!in_array($scheme, ['http', 'https', 'socks5', 'socks5h'], true)) { continue; } // socks4, ftp…
+            if ($scheme === 'socks') {
+                $scheme = 'socks5';
+            } // a SOCKS proxy of no stated version
+            if (!in_array($scheme, ['http', 'https', 'socks5', 'socks5h'], true)) {
+                continue;
+            } // socks4, ftp…
             $auth = isset($u['user']) ? $u['user'] . (isset($u['pass']) ? ':' . $u['pass'] : '') . '@' : '';
             $host = str_contains($u['host'], ':') && $u['host'][0] !== '[' ? "[{$u['host']}]" : $u['host'];
             return "$scheme://$auth$host" . (isset($u['port']) ? ':' . $u['port'] : '');
@@ -91,7 +124,9 @@ final class NetProxy
 
     private static function loopback(string $host): bool
     {
-        if ($host === 'localhost' || str_ends_with($host, '.localhost') || $host === '::1') { return true; }
+        if ($host === 'localhost' || str_ends_with($host, '.localhost') || $host === '::1') {
+            return true;
+        }
         return filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false && str_starts_with($host, '127.');
     }
 

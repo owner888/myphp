@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\WebSocket;
@@ -28,10 +29,12 @@ final class PhpTransport implements Transport
     public function __construct(string $url)
     {
         $u = parse_url($url);
-        $tls = strtolower((string)($u['scheme'] ?? '')) === 'https';
-        !$tls || extension_loaded('openssl') || throw new RuntimeException('websocket: https over the php transport needs PHP\'s openssl extension');
-        $host = trim((string)($u['host'] ?? ''), '[]');
-        $port = isset($u['port']) ? (int)$u['port'] : ($tls ? 443 : 80);
+        $tls = strtolower((string) ($u['scheme'] ?? '')) === 'https';
+        !$tls
+            || extension_loaded('openssl')
+            || throw new RuntimeException('websocket: https over the php transport needs PHP\'s openssl extension');
+        $host = trim((string) ($u['host'] ?? ''), '[]');
+        $port = isset($u['port']) ? (int) $u['port'] : ($tls ? 443 : 80);
         $proxy = match ($p = NetProxy::decide($url)) {
             null => null,
             false => Proxy::fromEnvironment(getenv()),
@@ -41,7 +44,7 @@ final class PhpTransport implements Transport
         new Fiber(function () use ($direct, $proxy, $host, $port, $tls): void {
             try {
                 $socket = $direct ? Socket::connect($host, $port, $tls) : $proxy->open($host, $port, $tls);
-                $stream = (new \ReflectionProperty(Socket::class, 'stream'))->getValue($socket);
+                $stream = new \ReflectionProperty(Socket::class, 'stream')->getValue($socket);
                 if ($this->closed) {
                     $socket->close();
                     return;

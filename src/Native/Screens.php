@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -16,12 +17,19 @@ final class Screens
     public static function primaryHeight(): float
     {
         $screens = ObjC::msg('p:', ObjC::cls('NSScreen'), 'screens');
-        return ObjC::msg('L:', $screens, 'count') === 0 ? 0.0 : ObjC::msg('r:', ObjC::msg('p:L', $screens, 'objectAtIndex:', 0), 'frame')->h;
+        return ObjC::msg('L:', $screens, 'count') === 0
+            ? 0.0
+            : ObjC::msg('r:', ObjC::msg('p:L', $screens, 'objectAtIndex:', 0), 'frame')->h;
     }
 
     public static function fromMac($r): Rectangle
     {
-        return new Rectangle((int)round($r->x), (int)round(self::primaryHeight() - $r->y - $r->h), (int)round($r->w), (int)round($r->h));
+        return new Rectangle(
+            (int) round($r->x),
+            (int) round(self::primaryHeight() - $r->y - $r->h),
+            (int) round($r->w),
+            (int) round($r->h),
+        );
     }
 
     public static function toMac(Rectangle $r)
@@ -39,20 +47,31 @@ final class Screens
      */
     public static function displays(): array
     {
-        self::$cg ??= \FFI::cdef('double CGDisplayRotation(uint32_t); int CGDisplayIsBuiltin(uint32_t);', '/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics');
+        self::$cg ??= \FFI::cdef(
+            'double CGDisplayRotation(uint32_t); int CGDisplayIsBuiltin(uint32_t);',
+            '/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics',
+        );
         $screens = ObjC::msg('p:', ObjC::cls('NSScreen'), 'screens');
         $key = ObjC::str('NSScreenNumber');
         $out = [];
         for ($i = 0, $n = ObjC::msg('L:', $screens, 'count'); $i < $n; $i++) {
             $s = ObjC::msg('p:L', $screens, 'objectAtIndex:', $i);
-            $id = ObjC::msg('i:', ObjC::msg('p:p', ObjC::msg('p:', $s, 'deviceDescription'), 'objectForKey:', $key), 'unsignedIntValue');
+            $id = ObjC::msg(
+                'i:',
+                ObjC::msg('p:p', ObjC::msg('p:', $s, 'deviceDescription'), 'objectForKey:', $key),
+                'unsignedIntValue',
+            );
             $id &= 0xffffffff;
             $out[] = [
                 'id' => $id,
-                'label' => ObjC::msg('b:p', $s, 'respondsToSelector:', ObjC::sel('localizedName')) ? ObjC::phpStr(ObjC::msg('p:', $s, 'localizedName')) : '',
-                'bounds' => self::fromMac(ObjC::msg('r:', $s, 'frame')), 'workArea' => self::fromMac(ObjC::msg('r:', $s, 'visibleFrame')),
+                'label' => ObjC::msg('b:p', $s, 'respondsToSelector:', ObjC::sel('localizedName'))
+                    ? ObjC::phpStr(ObjC::msg('p:', $s, 'localizedName'))
+                    : '',
+                'bounds' => self::fromMac(ObjC::msg('r:', $s, 'frame')),
+                'workArea' => self::fromMac(ObjC::msg('r:', $s, 'visibleFrame')),
                 'scale' => ObjC::msg('d:', $s, 'backingScaleFactor'),
-                'rotation' => (int)round(self::$cg->CGDisplayRotation($id)), 'internal' => self::$cg->CGDisplayIsBuiltin($id) !== 0,
+                'rotation' => (int) round(self::$cg->CGDisplayRotation($id)),
+                'internal' => self::$cg->CGDisplayIsBuiltin($id) !== 0,
                 'primary' => $i === 0,
             ];
         }

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -54,7 +55,12 @@ final class Channel
      * @param \Closure(array<string, mixed>): void $deliver
      * @param \Closure(): void $forget
      */
-    public function __construct(private readonly \Closure $deliver, private readonly \Closure $forget, public readonly int $id, private readonly string $secret) {}
+    public function __construct(
+        private readonly \Closure $deliver,
+        private readonly \Closure $forget,
+        public readonly int $id,
+        private readonly string $secret,
+    ) {}
 
     /** What a streaming generator yields to send nothing now and go on $seconds later. */
     public static function wait(float $seconds): ChannelWait
@@ -71,7 +77,7 @@ final class Channel
         $m = ['t' => 'chan', 'c' => $this->id, 'k' => $this->secret, 'p' => $value];
         $this->seq++;
         $this->sent += strlen(json_encode($m, JSON_THROW_ON_ERROR)); // the whole message
-        if ($this->sent - $this->asked >= self::WINDOW / 2) {
+        if (($this->sent - $this->asked) >= (self::WINDOW / 2)) {
             $this->asked = $this->sent;
             $this->asks[] = [$this->seq, $this->sent];
             $m['a'] = 1;
@@ -99,7 +105,7 @@ final class Channel
     /** @internal whether the page is a window behind, so that a generator waits */
     public function full(): bool
     {
-        return !$this->closed && $this->sent - $this->taken >= self::WINDOW;
+        return !$this->closed && ($this->sent - $this->taken) >= self::WINDOW;
     }
 
     /** @internal runs $fn once the channel is no longer full(), at once if it isn't */

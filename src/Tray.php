@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -95,14 +96,18 @@ final class Tray implements Platform\TrayHandler
     public function onClick(Closure $fn): Closure
     {
         $this->onClick[] = $fn;
-        return function () use ($fn) { $this->onClick = array_values(array_filter($this->onClick, fn($f) => $f !== $fn)); };
+        return function () use ($fn) {
+            $this->onClick = array_values(array_filter($this->onClick, fn($f) => $f !== $fn));
+        };
     }
 
     /** Called on a right-click, or a Control-click, when the tray has no menu. Returns a function that removes the listener. */
     public function onRightClick(Closure $fn): Closure
     {
         $this->onRightClick[] = $fn;
-        return function () use ($fn) { $this->onRightClick = array_values(array_filter($this->onRightClick, fn($f) => $f !== $fn)); };
+        return function () use ($fn) {
+            $this->onRightClick = array_values(array_filter($this->onRightClick, fn($f) => $f !== $fn));
+        };
     }
 
     /**
@@ -120,7 +125,9 @@ final class Tray implements Platform\TrayHandler
     public function onAppearanceChange(Closure $fn): Closure
     {
         $this->onAppearance[] = $fn;
-        return function () use ($fn) { $this->onAppearance = array_values(array_filter($this->onAppearance, fn($f) => $f !== $fn)); };
+        return function () use ($fn) {
+            $this->onAppearance = array_values(array_filter($this->onAppearance, fn($f) => $f !== $fn));
+        };
     }
 
     /** @internal Window: highlights the icon while a flyout's popover shows from it, as the system's status items are while their menus show. */
@@ -162,21 +169,27 @@ final class Tray implements Platform\TrayHandler
     /** @internal Platform\TrayHandler */
     public function clicked(): void
     {
-        foreach ($this->onClick as $fn) { $fn(); }
+        foreach ($this->onClick as $fn) {
+            $fn();
+        }
         UI\Reactive\Observer::sync(); // what the listeners changed shows, as after a timer
     }
 
     /** @internal Platform\TrayHandler */
     public function rightClicked(): void
     {
-        foreach ($this->onRightClick as $fn) { $fn(); }
+        foreach ($this->onRightClick as $fn) {
+            $fn();
+        }
         UI\Reactive\Observer::sync(); // what the listeners changed shows, as after a timer
     }
 
     /** @internal Platform\TrayHandler */
     public function appearanceChanged(): void
     {
-        foreach ($this->onAppearance as $fn) { $fn(); }
+        foreach ($this->onAppearance as $fn) {
+            $fn();
+        }
         UI\Reactive\Observer::sync(); // what the listeners changed shows, as after a timer
     }
 }

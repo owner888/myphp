@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -49,7 +50,10 @@ final class URLRequest
 
     public function value(string $forHTTPHeaderField): ?string
     {
-        return array_find($this->allHTTPHeaderFields, fn(string $v, string $k) => strcasecmp($k, $forHTTPHeaderField) === 0);
+        return array_find(
+            $this->allHTTPHeaderFields,
+            fn(string $v, string $k) => strcasecmp($k, $forHTTPHeaderField) === 0,
+        );
     }
 
     public function setBearerToken(string $token): static

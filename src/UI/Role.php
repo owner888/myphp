@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -15,9 +16,35 @@ final class Role
 {
     /** AUTO finds the role from what the node does; NONE leaves the node out, but not its children. */
     public const AUTO = 0, NONE = 1;
-    public const GROUP = 2, TEXT = 3, BUTTON = 4, LINK = 5, CHECK_BOX = 6, RADIO = 7, SWITCH = 8, SLIDER = 9, PROGRESS = 10, TEXT_FIELD = 11,
-        IMAGE = 12, LIST = 13, SCROLL = 14, DIALOG = 15, POPUP = 16, TOOLTIP = 17, POP_UP_BUTTON = 18, TAB_LIST = 19, TAB = 20, SPLITTER = 21,
-        STATUS = 22, TABLE = 23, ROW = 24, CELL = 25, COLUMN_HEADER = 26, TREE = 27, TREE_ITEM = 28;
+    public const
+        GROUP = 2,
+        TEXT = 3,
+        BUTTON = 4,
+        LINK = 5,
+        CHECK_BOX = 6,
+        RADIO = 7,
+        SWITCH = 8,
+        SLIDER = 9,
+        PROGRESS = 10,
+        TEXT_FIELD = 11,
+        IMAGE = 12,
+        LIST = 13,
+        SCROLL = 14,
+        DIALOG = 15,
+        POPUP = 16,
+        TOOLTIP = 17,
+        POP_UP_BUTTON = 18,
+        TAB_LIST = 19,
+        TAB = 20,
+        SPLITTER = 21,
+        STATUS = 22,
+        TABLE = 23,
+        ROW = 24,
+        CELL = 25,
+        COLUMN_HEADER = 26,
+        TREE = 27,
+        TREE_ITEM = 28
+    ;
     /** An item of a list: the rows of a list are. */
     public const LIST_ITEM = 29;
     /** A button opening a menu (Context::menuButton). */
@@ -48,7 +75,28 @@ final class Role
     /** Whether nodes of a role take the text inside them as their name, rather than showing it as nodes of its own. */
     public static function leaf(int $r): bool
     {
-        return !in_array($r, [self::GROUP, self::LIST, self::SCROLL, self::DIALOG, self::ALERT_DIALOG, self::POPUP, self::STATUS, self::TAB_LIST, self::TABLE,
-            self::ROW, self::CELL, self::TREE, self::LIST_ITEM, self::TOOLBAR, self::RADIO_GROUP, self::MENU, self::MENU_BAR], true);
+        return !in_array(
+            $r,
+            [
+                self::GROUP,
+                self::LIST,
+                self::SCROLL,
+                self::DIALOG,
+                self::ALERT_DIALOG,
+                self::POPUP,
+                self::STATUS,
+                self::TAB_LIST,
+                self::TABLE,
+                self::ROW,
+                self::CELL,
+                self::TREE,
+                self::LIST_ITEM,
+                self::TOOLBAR,
+                self::RADIO_GROUP,
+                self::MENU,
+                self::MENU_BAR,
+            ],
+            true,
+        );
     }
 }

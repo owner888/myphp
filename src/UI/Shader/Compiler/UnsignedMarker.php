@@ -1,4 +1,5 @@
 <?php
+
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
 // You may obtain a copy of the License at
@@ -18,7 +19,13 @@ declare(strict_types=1);
 namespace MyPHP\UI\Shader\Compiler;
 
 use Closure;
-use MyPHP\UI\Shader\Ir\{BasicType, BuiltinFunc, Constant, Expr, ExprType, Op, TypeOf};
+use MyPHP\UI\Shader\Ir\BasicType;
+use MyPHP\UI\Shader\Ir\BuiltinFunc;
+use MyPHP\UI\Shader\Ir\Constant;
+use MyPHP\UI\Shader\Ir\Expr;
+use MyPHP\UI\Shader\Ir\ExprType;
+use MyPHP\UI\Shader\Ir\Op;
+use MyPHP\UI\Shader\Ir\TypeOf;
 
 /** Marks the expressions of type uint or uvecN (unsigned.go's unsignedMarker). @internal */
 final class UnsignedMarker
@@ -120,8 +127,14 @@ final class UnsignedMarker
         $kind = match ($callee->builtinFunc) {
             BuiltinFunc::UINT_F, BuiltinFunc::UVEC2_F, BuiltinFunc::UVEC3_F, BuiltinFunc::UVEC4_F => BasicType::UINT,
             BuiltinFunc::INT_F, BuiltinFunc::IVEC2_F, BuiltinFunc::IVEC3_F, BuiltinFunc::IVEC4_F => BasicType::INT,
-            BuiltinFunc::FLOAT_F, BuiltinFunc::VEC2_F, BuiltinFunc::VEC3_F, BuiltinFunc::VEC4_F,
-            BuiltinFunc::MAT2_F, BuiltinFunc::MAT3_F, BuiltinFunc::MAT4_F => BasicType::FLOAT,
+            BuiltinFunc::FLOAT_F,
+            BuiltinFunc::VEC2_F,
+            BuiltinFunc::VEC3_F,
+            BuiltinFunc::VEC4_F,
+            BuiltinFunc::MAT2_F,
+            BuiltinFunc::MAT3_F,
+            BuiltinFunc::MAT4_F,
+                => BasicType::FLOAT,
             BuiltinFunc::BOOL_F => BasicType::BOOL,
             default => null,
         };

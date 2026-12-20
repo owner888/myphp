@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Media;
@@ -17,6 +18,7 @@ final class Playlist
     public const FILMS = ['mkv', 'webm', 'mp4', 'm4v', 'mov', 'ts', 'm2ts', 'mts'];
     /** And of the audio files, after the films, as IINA's (its videos, then its audio): those AVFoundation or Matroska reads here. */
     public const AUDIO = ['mp3', 'm4a', 'm4b', 'aac', 'flac', 'wav', 'aif', 'aiff', 'caf', 'mka'];
+
     /** @var list<string> */
     private array $files = [];
     /** @var array<string, ?float> the durations read, by path; null for a file that is no film the player reads */
@@ -34,7 +36,9 @@ final class Playlist
     /** @param list<string> $files @param array<string, string> $titles the films' titles, by path, for those not named by their file (a web playlist's) */
     public function __construct(array $files = [], array $titles = [])
     {
-        foreach ($files as $f) { $this->add($f); }
+        foreach ($files as $f) {
+            $this->add($f);
+        }
         $this->titles = $titles;
         $this->index = $this->files === [] ? -1 : 0;
     }
@@ -45,7 +49,9 @@ final class Playlist
         if (isset($this->titles[$path])) {
             return $this->titles[$path];
         }
-        return preg_match('~^https?://~i', $path) === 1 ? rawurldecode(basename((string)parse_url($path, PHP_URL_PATH))) : basename($path);
+        return preg_match('~^https?://~i', $path) === 1
+            ? rawurldecode(basename((string) parse_url($path, PHP_URL_PATH)))
+            : basename($path);
     }
 
     /** The films of the folder of $path, by name as Finder sorts them, then its audio files so, as IINA's: $path the one playing. */
@@ -54,7 +60,11 @@ final class Playlist
         $dir = dirname($path);
         $all = array_values(array_filter(scandir($dir) ?: [], fn(string $f) => $f[0] !== '.'));
         $of = function (array $exts) use ($all): array {
-            $names = array_values(array_filter($all, fn(string $f) => in_array(strtolower(pathinfo($f, PATHINFO_EXTENSION)), $exts, true)));
+            $names = array_values(array_filter($all, fn(string $f) => in_array(
+                strtolower(pathinfo($f, PATHINFO_EXTENSION)),
+                $exts,
+                true,
+            )));
             usort($names, 'strnatcasecmp');
             return $names;
         };
@@ -131,17 +141,21 @@ final class Playlist
         $paths = array_values(array_unique(array_filter($paths, fn(string $p) => !in_array($p, $this->files, true))));
         $at = $at < 0 || $at > count($this->files) ? count($this->files) : $at;
         array_splice($this->files, $at, 0, $paths);
-        if ($this->index >= $at) { $this->index += count($paths); }
+        if ($this->index >= $at) {
+            $this->index += count($paths);
+        }
     }
 
     /** Moves the $from-th film to the $to-th place; the one playing stays the one playing. */
     public function move(int $from, int $to): void
     {
-        if (!isset($this->files[$from]) || !isset($this->files[$to]) || $from === $to) { return; }
+        if (!isset($this->files[$from]) || !isset($this->files[$to]) || $from === $to) {
+            return;
+        }
         $playing = $this->files[$this->index] ?? null;
         $f = array_splice($this->files, $from, 1)[0];
         array_splice($this->files, $to, 0, [$f]);
-        $this->index = $playing === null ? -1 : (int)array_search($playing, $this->files, true);
+        $this->index = $playing === null ? -1 : (int) array_search($playing, $this->files, true);
     }
 
     /** Takes the $i-th film out; the one playing stays the one playing, or none if it was it. */
@@ -162,7 +176,10 @@ final class Playlist
     public function shuffle(): void
     {
         $this->unshuffled ??= $this->files;
-        $this->reorder(function (array $files): array { shuffle($files); return $files; });
+        $this->reorder(function (array $files): array {
+            shuffle($files);
+            return $files;
+        });
     }
 
     /** Goes back to the order before shuffle(), those added since after them; what was taken out stays out. */
@@ -173,7 +190,10 @@ final class Playlist
         }
         $before = $this->unshuffled;
         $this->unshuffled = null;
-        $this->reorder(fn(array $files): array => [...array_values(array_intersect($before, $files)), ...array_values(array_diff($files, $before))]);
+        $this->reorder(fn(array $files): array => [
+            ...array_values(array_intersect($before, $files)),
+            ...array_values(array_diff($files, $before)),
+        ]);
     }
 
     /** Whether the films are in the order shuffle() put them in. */
@@ -186,7 +206,10 @@ final class Playlist
     public function sortByName(bool $ascending = true): void
     {
         $this->reorder(function (array $files) use ($ascending): array {
-            usort($files, fn(string $a, string $b): int => ($ascending ? 1 : -1) * strcmp($this->title($a), $this->title($b)));
+            usort(
+                $files,
+                fn(string $a, string $b): int => ($ascending ? 1 : -1) * strcmp($this->title($a), $this->title($b)),
+            );
             return $files;
         });
     }
@@ -205,7 +228,7 @@ final class Playlist
     {
         $current = $this->current();
         $this->files = $order($this->files);
-        $this->index = $current === null ? -1 : (int)array_search($current, $this->files, true);
+        $this->index = $current === null ? -1 : (int) array_search($current, $this->files, true);
     }
 
     /** How long the $i-th film lasts, in seconds, read once; null for one the player does not read. */
@@ -218,7 +241,11 @@ final class Playlist
     public function tags(int $i): ?array
     {
         $path = $this->files[$i] ?? null;
-        if ($path === null || !in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), self::AUDIO, true) || preg_match('~^https?://~i', $path) === 1) {
+        if (
+            $path === null
+            || !in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), self::AUDIO, true)
+            || preg_match('~^https?://~i', $path) === 1
+        ) {
             return null;
         }
         if (!array_key_exists($path, $this->tags)) {

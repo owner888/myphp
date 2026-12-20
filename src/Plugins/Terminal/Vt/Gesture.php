@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Terminal\Vt;
@@ -18,7 +19,16 @@ final class Gesture
 {
     // Selection gesture events, options and data (GhosttySelectionGesture*).
     public const PRESS = 0, RELEASE = 1, DRAG = 2, AUTO_TICK = 3;
-    private const OPT_REF = 0, OPT_POSITION = 1, OPT_REPEAT_DISTANCE = 2, OPT_TIME = 3, OPT_REPEAT_INTERVAL = 4, OPT_RECTANGLE = 7, OPT_GEOMETRY = 8, OPT_VIEWPORT = 9;
+    private const
+        OPT_REF = 0,
+        OPT_POSITION = 1,
+        OPT_REPEAT_DISTANCE = 2,
+        OPT_TIME = 3,
+        OPT_REPEAT_INTERVAL = 4,
+        OPT_RECTANGLE = 7,
+        OPT_GEOMETRY = 8,
+        OPT_VIEWPORT = 9
+    ;
     private const DATA_DRAGGED = 1, DATA_AUTOSCROLL = 2;
 
     private ?CData $h;
@@ -44,9 +54,13 @@ final class Gesture
     public function free(?Terminal $t): void
     {
         $f = Lib::ffi();
-        foreach ($this->events as $e) { $f->ghostty_selection_gesture_event_free($e); }
+        foreach ($this->events as $e) {
+            $f->ghostty_selection_gesture_event_free($e);
+        }
         $this->events = [];
-        if ($this->h !== null) { $f->ghostty_selection_gesture_free($this->h, $t?->h); }
+        if ($this->h !== null) {
+            $f->ghostty_selection_gesture_free($this->h, $t?->h);
+        }
         $this->h = null;
     }
 
@@ -65,7 +79,8 @@ final class Gesture
     private function position(float $x, float $y): CData
     {
         $p = Lib::ffi()->new('GhosttySurfacePosition');
-        $p->x = $x; $p->y = $y;
+        $p->x = $x;
+        $p->y = $y;
         return $p;
     }
 
@@ -73,7 +88,10 @@ final class Gesture
     private function geometry(array $geo): CData
     {
         $g = Lib::ffi()->new('GhosttySelectionGestureGeometry');
-        $g->columns = max($geo[0], 1); $g->cell_width = max($geo[1], 1); $g->padding_left = max($geo[2], 0); $g->screen_height = max($geo[3], 1);
+        $g->columns = max($geo[0], 1);
+        $g->cell_width = max($geo[1], 1);
+        $g->padding_left = max($geo[2], 0);
+        $g->screen_height = max($geo[3], 1);
         return $g;
     }
 
@@ -82,7 +100,9 @@ final class Gesture
         $f = Lib::ffi();
         $s = $f->new('GhosttySelection');
         $s->size = FFI::sizeof($s);
-        return $f->ghostty_selection_gesture_event($this->h, $t->h, $this->events[$ev], FFI::addr($s)) === Lib::SUCCESS ? $s : null;
+        return $f->ghostty_selection_gesture_event($this->h, $t->h, $this->events[$ev], FFI::addr($s)) === Lib::SUCCESS
+            ? $s
+            : null;
     }
 
     /** Presses the pointer on cell $ref at ($x, $y) pixels, at $ns of a monotonic clock. A double or triple click selects at once. */
@@ -108,7 +128,8 @@ final class Gesture
     public function tick(Terminal $t, int $col, int $row, float $x, float $y, array $geo, bool $rect): ?CData
     {
         $vp = Lib::ffi()->new('GhosttyViewportCoordinate');
-        $vp->x = max($col, 0); $vp->y = max($row, 0);
+        $vp->x = max($col, 0);
+        $vp->y = max($row, 0);
         $this->setStruct(self::AUTO_TICK, self::OPT_POSITION, $this->position($x, $y));
         $this->setStruct(self::AUTO_TICK, self::OPT_GEOMETRY, $this->geometry($geo));
         $this->setStruct(self::AUTO_TICK, self::OPT_VIEWPORT, $vp);
@@ -128,7 +149,10 @@ final class Gesture
     {
         $f = Lib::ffi();
         $v = $f->new('bool');
-        return $f->ghostty_selection_gesture_get($this->h, $t->h, self::DATA_DRAGGED, FFI::addr($v)) === Lib::SUCCESS && $v->cdata;
+        return (
+            $f->ghostty_selection_gesture_get($this->h, $t->h, self::DATA_DRAGGED, FFI::addr($v)) === Lib::SUCCESS
+            && $v->cdata
+        );
     }
 
     /** Whether a drag past an edge asks to scroll up (-1) or down (1). */
@@ -137,9 +161,16 @@ final class Gesture
         $f = Lib::ffi();
         $v = $f->new('int32_t');
         $f->ghostty_selection_gesture_get($this->h, $t->h, self::DATA_AUTOSCROLL, FFI::addr($v));
-        return match ($v->cdata) { 1 => -1, 2 => 1, default => 0 };
+        return match ($v->cdata) {
+            1 => -1,
+            2 => 1,
+            default => 0,
+        };
     }
 
     /** Forgets the gesture's clicks. */
-    public function reset(Terminal $t): void { Lib::ffi()->ghostty_selection_gesture_reset($this->h, $t->h); }
+    public function reset(Terminal $t): void
+    {
+        Lib::ffi()->ghostty_selection_gesture_reset($this->h, $t->h);
+    }
 }

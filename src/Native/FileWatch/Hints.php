@@ -1,10 +1,13 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native\FileWatch;
 
 use Closure;
-use MyPHP\{ErrWatchLimit, FileEvent, FileOp};
+use MyPHP\ErrWatchLimit;
+use MyPHP\FileEvent;
+use MyPHP\FileOp;
 use RuntimeException;
 use Throwable;
 
@@ -141,7 +144,7 @@ final class Hints implements Looker
     private function enrollTree(string $p, ?array $want, ?array &$seen = null): void
     {
         if (($this->closed)()) {
-            throw new Canceled;
+            throw new Canceled();
         }
         try {
             $info = Fs::lstat($this->path($p));
@@ -191,7 +194,7 @@ final class Hints implements Looker
             $this->unenroll($p);
         }
         if (count($this->targets) >= $this->maxEntries) {
-            throw new ErrWatchLimit;
+            throw new ErrWatchLimit();
         }
         try {
             $this->add($p, $info);
@@ -332,7 +335,7 @@ final class Hints implements Looker
             }
             $this->walks[$child] = true;
         }
-        if (count($this->walks) + count($this->checks) > $this->maxEntries) {
+        if ((count($this->walks) + count($this->checks)) > $this->maxEntries) {
             $this->all = true;
             $this->walks = $this->checks = [];
         }
@@ -346,7 +349,7 @@ final class Hints implements Looker
     public function update(): array
     {
         if (($this->closed)()) {
-            throw new Canceled;
+            throw new Canceled();
         }
         $info = Fs::lstat($this->dir);
         if (!Fs::isDir($info) || !Fs::same($info, $this->identity)) {
@@ -417,7 +420,10 @@ final class Hints implements Looker
     private static function shallowFirst(array $m): array
     {
         $paths = self::keys($m);
-        usort($paths, fn(string $a, string $b): int => substr_count($a, '/') <=> substr_count($b, '/') ?: strcmp($a, $b));
+        usort(
+            $paths,
+            fn(string $a, string $b): int => substr_count($a, '/') <=> substr_count($b, '/') ?: strcmp($a, $b),
+        );
         return $paths;
     }
 

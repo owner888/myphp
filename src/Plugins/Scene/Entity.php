@@ -1,10 +1,12 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Scene;
 
 use MyPHP\Native\ObjC;
-use MyPHP\Plugins\Scene\Math\{Mat4, Vec3};
+use MyPHP\Plugins\Scene\Math\Mat4;
+use MyPHP\Plugins\Scene\Math\Vec3;
 use RuntimeException;
 
 /**
@@ -50,7 +52,7 @@ final class Entity
         ?Vec3 $position = null,
         ?Vec3 $rotation = null,
         ?Vec3 $scale = null,
-        string $name = ''
+        string $name = '',
     ) {
         $this->mesh = $mesh;
         $this->material = $material ?? new Material();
@@ -118,9 +120,9 @@ final class Entity
     public function worldBoundingRadius(): float
     {
         $m = $this->modelMatrix()->m;
-        $sx = sqrt($m[0] * $m[0] + $m[1] * $m[1] + $m[2] * $m[2]);
-        $sy = sqrt($m[4] * $m[4] + $m[5] * $m[5] + $m[6] * $m[6]);
-        $sz = sqrt($m[8] * $m[8] + $m[9] * $m[9] + $m[10] * $m[10]);
+        $sx = sqrt(($m[0] * $m[0]) + ($m[1] * $m[1]) + ($m[2] * $m[2]));
+        $sy = sqrt(($m[4] * $m[4]) + ($m[5] * $m[5]) + ($m[6] * $m[6]));
+        $sz = sqrt(($m[8] * $m[8]) + ($m[9] * $m[9]) + ($m[10] * $m[10]));
         return $this->mesh->boundingRadius * max($sx, $sy, $sz);
     }
 
@@ -176,8 +178,14 @@ final class Entity
             ObjC::msg('v:', $this->nativeInstanceBuffer, 'release');
         }
         $len = strlen($this->instanceData);
-        $this->nativeInstanceBuffer = ObjC::msg('p:pLL', $device, 'newBufferWithBytes:length:options:', $this->instanceData, $len, 0)
-            ?? throw new RuntimeException('Scene: failed to allocate Metal instance buffer');
+        $this->nativeInstanceBuffer = ObjC::msg(
+            'p:pLL',
+            $device,
+            'newBufferWithBytes:length:options:',
+            $this->instanceData,
+            $len,
+            0,
+        ) ?? throw new RuntimeException('Scene: failed to allocate Metal instance buffer');
         $this->instancesDirty = false;
     }
 
@@ -215,7 +223,12 @@ final class Entity
         $srvDesc->u[1] = $numFloat4;
 
         $srvOut = $f->new('void *');
-        $hr = ($device->v->CreateShaderResourceView)($device, $this->nativeInstanceBuffer, \FFI::addr($srvDesc), \FFI::addr($srvOut));
+        $hr = ($device->v->CreateShaderResourceView)(
+            $device,
+            $this->nativeInstanceBuffer,
+            \FFI::addr($srvDesc),
+            \FFI::addr($srvOut),
+        );
         \MyPHP\Native\Com::check($hr, 'Scene: CreateShaderResourceView (instances)');
         $this->nativeInstanceSrv = \MyPHP\Native\Com::typed($f, $srvOut, 'void *');
 
@@ -234,7 +247,7 @@ final class Entity
 
         $ids = $g->new('unsigned int[1]');
         ($g->epoxy_glGenBuffers)(1, $ids);
-        $vbo = (int)$ids[0];
+        $vbo = (int) $ids[0];
 
         // GL_ARRAY_BUFFER = 0x8892, GL_STATIC_DRAW = 0x88E4
         ($g->epoxy_glBindBuffer)(0x8892, $vbo);
@@ -282,41 +295,68 @@ final class Entity
         $s = $this->scale;
 
         if (
-            $this->cachedLocal !== null &&
-            $p->x === $this->lastPx && $p->y === $this->lastPy && $p->z === $this->lastPz &&
-            $r->x === $this->lastRx && $r->y === $this->lastRy && $r->z === $this->lastRz &&
-            $s->x === $this->lastSx && $s->y === $this->lastSy && $s->z === $this->lastSz
+            $this->cachedLocal !== null
+            && $p->x === $this->lastPx
+            && $p->y === $this->lastPy
+            && $p->z === $this->lastPz
+            && $r->x === $this->lastRx
+            && $r->y === $this->lastRy
+            && $r->z === $this->lastRz
+            && $s->x === $this->lastSx
+            && $s->y === $this->lastSy
+            && $s->z === $this->lastSz
         ) {
             return $this->cachedLocal;
         }
 
         // Direct analytic TRS matrix construction (T * Rz * Ry * Rx * S) with zero intermediate Mat4 allocations
-        $cx = cos($r->x); $sx = sin($r->x);
-        $cy = cos($r->y); $sy = sin($r->y);
-        $cz = cos($r->z); $sz = sin($r->z);
+        $cx = cos($r->x);
+        $sx = sin($r->x);
+        $cy = cos($r->y);
+        $sy = sin($r->y);
+        $cz = cos($r->z);
+        $sz = sin($r->z);
 
         $m00 = $cz * $cy * $s->x;
         $m01 = $sz * $cy * $s->x;
         $m02 = -$sy * $s->x;
 
-        $m10 = ($cz * $sy * $sx - $sz * $cx) * $s->y;
-        $m11 = ($sz * $sy * $sx + $cz * $cx) * $s->y;
+        $m10 = (($cz * $sy * $sx) - ($sz * $cx)) * $s->y;
+        $m11 = (($sz * $sy * $sx) + ($cz * $cx)) * $s->y;
         $m12 = $cy * $sx * $s->y;
 
-        $m20 = ($cz * $sy * $cx + $sz * $sx) * $s->z;
-        $m21 = ($sz * $sy * $cx - $cz * $sx) * $s->z;
+        $m20 = (($cz * $sy * $cx) + ($sz * $sx)) * $s->z;
+        $m21 = (($sz * $sy * $cx) - ($cz * $sx)) * $s->z;
         $m22 = $cy * $cx * $s->z;
 
         $this->cachedLocal = new Mat4([
-            $m00, $m01, $m02, 0.0,
-            $m10, $m11, $m12, 0.0,
-            $m20, $m21, $m22, 0.0,
-            $p->x, $p->y, $p->z, 1.0,
+            $m00,
+            $m01,
+            $m02,
+            0.0,
+            $m10,
+            $m11,
+            $m12,
+            0.0,
+            $m20,
+            $m21,
+            $m22,
+            0.0,
+            $p->x,
+            $p->y,
+            $p->z,
+            1.0,
         ]);
 
-        $this->lastPx = $p->x; $this->lastPy = $p->y; $this->lastPz = $p->z;
-        $this->lastRx = $r->x; $this->lastRy = $r->y; $this->lastRz = $r->z;
-        $this->lastSx = $s->x; $this->lastSy = $s->y; $this->lastSz = $s->z;
+        $this->lastPx = $p->x;
+        $this->lastPy = $p->y;
+        $this->lastPz = $p->z;
+        $this->lastRx = $r->x;
+        $this->lastRy = $r->y;
+        $this->lastRz = $r->z;
+        $this->lastSx = $s->x;
+        $this->lastSy = $s->y;
+        $this->lastSz = $s->z;
 
         return $this->cachedLocal;
     }

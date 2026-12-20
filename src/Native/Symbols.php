@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -16,6 +17,7 @@ use RuntimeException;
 final class Symbols
 {
     private const RGBA_PREMULTIPLIED_BIG = 1 | (4 << 12); // R G B A in memory
+
     private static ?FFI $c = null;
     private static $space = null;
 
@@ -38,7 +40,15 @@ final class Symbols
     public static function exists(string $name): bool
     {
         self::c();
-        return ObjC::msg('p:pp', ObjC::cls('NSImage'), 'imageWithSystemSymbolName:accessibilityDescription:', ObjC::str($name), null) !== null;
+        return (
+            ObjC::msg(
+                'p:pp',
+                ObjC::cls('NSImage'),
+                'imageWithSystemSymbolName:accessibilityDescription:',
+                ObjC::str($name),
+                null,
+            ) !== null
+        );
     }
 
     /**
@@ -51,17 +61,51 @@ final class Symbols
     public static function draw(string $name, float $size, float $weight, int $rgb, float $scale): array
     {
         $c = self::c();
-        $img = ObjC::msg('p:pp', ObjC::cls('NSImage'), 'imageWithSystemSymbolName:accessibilityDescription:', ObjC::str($name), null)
-            ?? throw new RuntimeException("myphp: no SF Symbol \"$name\"");
-        $config = ObjC::msg('p:dd', ObjC::cls('NSImageSymbolConfiguration'), 'configurationWithPointSize:weight:', $size, $weight);
+        $img = ObjC::msg(
+            'p:pp',
+            ObjC::cls('NSImage'),
+            'imageWithSystemSymbolName:accessibilityDescription:',
+            ObjC::str($name),
+            null,
+        ) ?? throw new RuntimeException("myphp: no SF Symbol \"$name\"");
+        $config = ObjC::msg(
+            'p:dd',
+            ObjC::cls('NSImageSymbolConfiguration'),
+            'configurationWithPointSize:weight:',
+            $size,
+            $weight,
+        );
         $img = ObjC::msg('p:p', $img, 'imageWithSymbolConfiguration:', $config);
         $s = ObjC::msg('z:', $img, 'size');
-        $w = max(1, (int)ceil($s->w * $scale)); $h = max(1, (int)ceil($s->h * $scale));
-        $ctx = $c->CGBitmapContextCreate(null, $w, $h, 8, $w * 4, self::$space, self::RGBA_PREMULTIPLIED_BIG) ?? throw new RuntimeException('CGBitmapContextCreate');
-        $g = ObjC::msg('p:pb', ObjC::cls('NSGraphicsContext'), 'graphicsContextWithCGContext:flipped:', ObjC::import($ctx), false);
+        $w = max(1, (int) ceil($s->w * $scale));
+        $h = max(1, (int) ceil($s->h * $scale));
+        $ctx = $c->CGBitmapContextCreate(
+            null,
+            $w,
+            $h,
+            8,
+            $w * 4,
+            self::$space,
+            self::RGBA_PREMULTIPLIED_BIG,
+        ) ?? throw new RuntimeException('CGBitmapContextCreate');
+        $g = ObjC::msg(
+            'p:pb',
+            ObjC::cls('NSGraphicsContext'),
+            'graphicsContextWithCGContext:flipped:',
+            ObjC::import($ctx),
+            false,
+        );
         ObjC::msg('v:', ObjC::cls('NSGraphicsContext'), 'saveGraphicsState');
         ObjC::msg('v:p', ObjC::cls('NSGraphicsContext'), 'setCurrentContext:', $g);
-        ObjC::msg('v:rrld', $img, 'drawInRect:fromRect:operation:fraction:', ObjC::rect(0, 0, $w, $h), ObjC::rect(0, 0, 0, 0), 2, 1.0); // NSCompositingOperationSourceOver; the zero rect is all of it
+        ObjC::msg(
+            'v:rrld',
+            $img,
+            'drawInRect:fromRect:operation:fraction:',
+            ObjC::rect(0, 0, $w, $h),
+            ObjC::rect(0, 0, 0, 0),
+            2,
+            1.0,
+        ); // NSCompositingOperationSourceOver; the zero rect is all of it
         ObjC::msg('v:', ObjC::cls('NSGraphicsContext'), 'restoreGraphicsState');
         $px = FFI::string($c->CGBitmapContextGetData($ctx), $w * $h * 4);
         $c->CGContextRelease($ctx);
@@ -70,7 +114,11 @@ final class Symbols
         $out = '';
         for ($i = 3, $n = strlen($px); $i < $n; $i += 4) {
             $a = ord($px[$i]);
-            $out .= chr(intdiv($r * $a + 127, 255)) . chr(intdiv($gr * $a + 127, 255)) . chr(intdiv($b * $a + 127, 255)) . chr($a);
+            $out .=
+                chr(intdiv(($r * $a) + 127, 255))
+                . chr(intdiv(($gr * $a) + 127, 255))
+                . chr(intdiv(($b * $a) + 127, 255))
+                . chr($a);
         }
         return [$w, $h, $out];
     }

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -40,7 +41,12 @@ final class FitContent
     public function limits(float $zoom): array
     {
         $zoom = $zoom > 0 ? $zoom : 1.0;
-        return ['minWidth' => $this->minWidth / $zoom, 'minHeight' => $this->minHeight / $zoom, 'maxWidth' => $this->maxWidth / $zoom, 'maxHeight' => $this->maxHeight / $zoom];
+        return [
+            'minWidth' => $this->minWidth / $zoom,
+            'minHeight' => $this->minHeight / $zoom,
+            'maxWidth' => $this->maxWidth / $zoom,
+            'maxHeight' => $this->maxHeight / $zoom,
+        ];
     }
 
     /**
@@ -59,22 +65,31 @@ final class FitContent
             return null;
         }
         $zoom = $zoom > 0 ? $zoom : 1.0;
-        $points = fn(float $css): int => max((int)ceil(min($css * $zoom, self::MAX_POINTS) - 1 / 128), 1);
+        $points = fn(float $css): int => max((int) ceil(min($css * $zoom, self::MAX_POINTS) - (1 / 128)), 1);
         $within = fn(int $v, int $lo, int $hi): int => $hi > 0 ? min(max($v, $lo), $hi) : max($v, $lo);
-        $maxH = $maxHeight > 0 && ($this->maxHeight === 0 || $maxHeight < $this->maxHeight) ? $maxHeight : $this->maxHeight;
+        $maxH =
+            $maxHeight > 0 && ($this->maxHeight === 0 || $maxHeight < $this->maxHeight) ? $maxHeight : $this->maxHeight;
         $room = fn(float $v): float => $v > 0 ? $v : 0.0; // NaN and below 0 are none
         [$width, $height] = [$c['w'], $c['h'] + $room($c['sh'])];
         if ($points($height) > $within($points($height), $this->minHeight, $maxH)) {
             $width += $room($c['sw']);
         }
-        return [$within($points($width), $this->minWidth, $this->maxWidth), $within($points($height), $this->minHeight, $maxH)];
+        return [
+            $within($points($width), $this->minWidth, $this->maxWidth),
+            $within($points($height), $this->minHeight, $maxH),
+        ];
     }
 
     /** A message of the bridge, {"t":"content-size",…}, as a content's size; null for one that is none. @return ?array{w: float, h: float, sw: float, sh: float} */
     public static function told(array $m): ?array
     {
-        $num = fn(mixed $v): float => is_int($v) || is_float($v) ? (float)$v : NAN;
-        $c = ['w' => $num($m['w'] ?? null), 'h' => $num($m['h'] ?? null), 'sw' => $num($m['sw'] ?? 0), 'sh' => $num($m['sh'] ?? 0)];
+        $num = fn(mixed $v): float => is_int($v) || is_float($v) ? (float) $v : NAN;
+        $c = [
+            'w' => $num($m['w'] ?? null),
+            'h' => $num($m['h'] ?? null),
+            'sw' => $num($m['sw'] ?? 0),
+            'sh' => $num($m['sh'] ?? 0),
+        ];
         return is_nan($c['w']) || is_nan($c['h']) ? null : $c;
     }
 }

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Markdown\Parser;
@@ -36,7 +37,22 @@ final class Block
     /** Display math, whose lines are its TeX. */
     public const MATH_BLOCK = 13;
 
-    private const NAMES = ['root', 'paragraph', 'heading', 'thematic break', 'code block', 'HTML block', 'quote', 'list', 'item', 'table', 'table row', 'table cell', 'footnote definition', 'math block'];
+    private const NAMES = [
+        'root',
+        'paragraph',
+        'heading',
+        'thematic break',
+        'code block',
+        'HTML block',
+        'quote',
+        'list',
+        'item',
+        'table',
+        'table row',
+        'table cell',
+        'footnote definition',
+        'math block',
+    ];
 
     // The check box of a task list item.
     public const NO_TASK = 0, UNCHECKED = 1, CHECKED = 2;
@@ -92,7 +108,11 @@ final class Block
 
     public function __construct(int $kind, int $parent, int $next, int $start = 0, int $end = 0)
     {
-        $this->kind = $kind; $this->parent = $parent; $this->next = $next; $this->start = $start; $this->end = $end;
+        $this->kind = $kind;
+        $this->parent = $parent;
+        $this->next = $next;
+        $this->start = $start;
+        $this->end = $end;
         $this->parse = new BlockState();
     }
 
@@ -132,8 +152,14 @@ final class Block
      * reference defined later in the document resolves its links: views
      * keep what they made of a block while it stays the same.
      */
-    public function revision(): int { return $this->rev; }
+    public function revision(): int
+    {
+        return $this->rev;
+    }
 
     /** Whether the block's inlines were completed as the tail of a streaming document: their closers are not in the source, and change as it grows. */
-    public function healed(): bool { return $this->healed; }
+    public function healed(): bool
+    {
+        return $this->healed;
+    }
 }

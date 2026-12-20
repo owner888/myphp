@@ -1,10 +1,14 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
 
 use Closure;
-use MyPHP\UI\{Context, ListState, Node, Selection};
+use MyPHP\UI\Context;
+use MyPHP\UI\ListState;
+use MyPHP\UI\Node;
+use MyPHP\UI\Selection;
 
 /**
  * ListView, SwiftUI's List (list is PHP's): rows one under the other,
@@ -31,8 +35,11 @@ final class ListView extends View
     /** The choice into the Binding given as the selection, when it changed. @internal */
     public function commitBinding(): void
     {
-        if ($this->binding !== null && $this->selection !== $this->binding->get()) { $this->binding->set($this->selection); }
+        if ($this->binding !== null && $this->selection !== $this->binding->get()) {
+            $this->binding->set($this->selection);
+        }
     }
+
     private ?Closure $menu = null, $primaryAction = null, $move = null;
 
     /**
@@ -40,15 +47,31 @@ final class ListView extends View
      * onMove of the ForEach of a List's rows: $perform(array $rows, int $to) moves the items at the offsets $rows before
      * the one at $to, as the app keeps them. The choice follows its rows by their ids.
      */
-    public function onMove(Closure $perform): static { $this->move = $perform; return $this; }
+    public function onMove(Closure $perform): static
+    {
+        $this->move = $perform;
+        return $this;
+    }
 
     /**
      * @param array<mixed>|int|RandomAccessCollection<mixed>|null $items an int $n for the rows 0 to $n - 1, as SwiftUI's List(0..<n)
      * @param mixed $selection the id of the row chosen, or an array of the ids chosen, bound; the tag chosen in a NavigationSplitView's sidebar
      */
-    public function __construct(public readonly array|int|RandomAccessCollection|null $items = null, public readonly string|Closure|null $id = null, mixed &$selection = null, bool $selects = false)
-    {
-        if ($selects) { if ($selection instanceof Binding) { $this->binding = $selection; $this->selection = $selection->get(); } else { $this->selection = &$selection; } $this->selects = true; } // a variable, or a Binding(get:set:)
+    public function __construct(
+        public readonly array|int|RandomAccessCollection|null $items = null,
+        public readonly string|Closure|null $id = null,
+        mixed &$selection = null,
+        bool $selects = false,
+    ) {
+        if ($selects) {
+            if ($selection instanceof Binding) {
+                $this->binding = $selection;
+                $this->selection = $selection->get();
+            } else {
+                $this->selection = &$selection;
+            }
+            $this->selects = true;
+        } // a variable, or a Binding(get:set:)
     }
 
     /** Whether it was given a selection to bind. @internal */
@@ -60,7 +83,11 @@ final class ListView extends View
     /** The binding of the row chosen, which a sidebar writes. @internal */
     public function &selection(): mixed
     {
-        if (!$this->selects) { throw new \LogicException("a NavigationSplitView's sidebar is a ListView(selection: …): ListView(selection: \$this->page)( Label('Inbox', systemImage: 'tray')->tag('inbox'), … )"); }
+        if (!$this->selects) {
+            throw new \LogicException(
+                "a NavigationSplitView's sidebar is a ListView(selection: …): ListView(selection: \$this->page)( Label('Inbox', systemImage: 'tray')->tag('inbox'), … )",
+            );
+        }
         return $this->selection;
     }
 
@@ -71,23 +98,36 @@ final class ListView extends View
      * chosen, as SwiftUI's contextMenu(forSelectionType:menu:primaryAction:).
      * Otherwise, the view's menu of $items.
      */
-    public function contextMenu(View|array|null|Closure ...$items): static
+    public function contextMenu(View|array|Closure|null ...$items): static
     {
-        if (!isset($items['menu']) && !isset($items['primaryAction'])) { return parent::contextMenu(...$items); }
-        if (!$this->selects || $this->items === null) { throw new \LogicException('contextMenu(menu:, primaryAction:) acts on the rows chosen of a ListView($items, selection: $this->chosen)'); }
+        if (!isset($items['menu']) && !isset($items['primaryAction'])) {
+            return parent::contextMenu(...$items);
+        }
+        if (!$this->selects || $this->items === null) {
+            throw new \LogicException(
+                'contextMenu(menu:, primaryAction:) acts on the rows chosen of a ListView($items, selection: $this->chosen)',
+            );
+        }
         $this->menu = $items['menu'] ?? null;
         $this->primaryAction = $items['primaryAction'] ?? null;
         return $this;
     }
 
     /** Its views. @internal @return array<mixed> */
-    public function content(): array { return $this->content; }
+    public function content(): array
+    {
+        return $this->content;
+    }
 
     /** The sections and rows; or, of data, the row of an item: fn($item) => …. */
     public function __invoke(View|array|Closure|null ...$content): static
     {
         if ($this->items !== null) {
-            $this->row = $content[0] instanceof Closure ? $content[0] : throw new \LogicException('ListView($items) takes the row of an item: ListView($items, id: \'id\')(fn($item) => …)');
+            $this->row = $content[0] instanceof Closure
+                ? $content[0]
+                : throw new \LogicException(
+                    'ListView($items) takes the row of an item: ListView($items, id: \'id\')(fn($item) => …)',
+                );
         } else {
             $this->content = $content;
         }
@@ -96,7 +136,9 @@ final class ListView extends View
 
     protected function build(Context $c, Env $env): ?Node
     {
-        if ($this->items === null && $this->selects && $env->inSidebar) { return $this->sidebarRows($c, $env); }
+        if ($this->items === null && $this->selects && $env->inSidebar) {
+            return $this->sidebarRows($c, $env);
+        }
         return $this->items !== null ? $this->dataRows($c, $env) : self::grouped($c, $env, $this->content);
     }
 
@@ -112,21 +154,38 @@ final class ListView extends View
         $sections = [];
         foreach (self::flat($this->content) as $v) {
             if ($v instanceof Section) {
-                if ($loose !== []) { $sections[] = ['', $loose]; $loose = []; }
+                if ($loose !== []) {
+                    $sections[] = ['', $loose];
+                    $loose = [];
+                }
                 $sections[] = [$v->header, self::flat($v->content())];
-            } else { $loose[] = $v; }
+            } else {
+                $loose[] = $v;
+            }
         }
-        if ($loose !== []) { $sections[] = ['', $loose]; }
+        if ($loose !== []) {
+            $sections[] = ['', $loose];
+        }
         foreach ($sections as $k => [$header, $views]) {
-            if ($views === []) { continue; }
-            if ($rows !== [] || $header !== '') { $rows[] = [false, $header]; }
+            if ($views === []) {
+                continue;
+            }
+            if ($rows !== [] || $header !== '') {
+                $rows[] = [false, $header];
+            }
             foreach ($views as $v) {
-                if (!$v->hasTag) { throw new \LogicException('a sidebar row takes a tag(), what it chooses: HStack(…)->tag(\'general\')'); }
+                if (!$v->hasTag) {
+                    throw new \LogicException(
+                        'a sidebar row takes a tag(), what it chooses: HStack(…)->tag(\'general\')',
+                    );
+                }
                 $rows[] = [true, $v];
             }
         }
         $rt = $c->runtime;
-        $state = $rt === null ? new ListState() : $rt->local($c->upcomingId(), static fn() => new ListState(), ListState::class);
+        $state = $rt === null
+            ? new ListState()
+            : $rt->local($c->upcomingId(), static fn() => new ListState(), ListState::class);
         $count = count($rows);
         $idOf = static fn(int $i): mixed => $rows[$i][0] ? $rows[$i][1]->tagValue : "\0section$i";
         $state->header = static fn(int $i): bool => !$rows[$i][0]; // a section's space or header is not chosen
@@ -134,10 +193,19 @@ final class ListView extends View
         $rowEnv = $env->along(Node::COLUMN)->with(['inList' => true]);
         $n = $c->list($state, $count, function (int $i) use ($c, $env, $rowEnv, $rows): void {
             [$isRow, $v] = $rows[$i];
-            if ($isRow) { self::row($c, $rowEnv, $v); return; }
-            if ($v === '') { $c->box(0, 13, 0)->color = null; return; } // the space between groups, System Settings' (91 points from row to row where its rows are 64 apart, at 2x)
+            if ($isRow) {
+                self::row($c, $rowEnv, $v);
+                return;
+            }
+            if ($v === '') {
+                $c->box(0, 13, 0)->color = null;
+                return;
+            } // the space between groups, System Settings' (91 points from row to row where its rows are 64 apart, at 2x)
             $h = $c->open(new Node(Node::CONTAINER, Node::ROW))->alignSelf(Node::STRETCH)->padding(10, 10, 4, 10);
-              (new Text($v))->font(\Font::system(11, \Weight::semibold))->foregroundStyle(\Color::secondary)->render($c, $env->along(Node::ROW));
+            new Text($v)
+                ->font(\Font::system(11, \Weight::semibold))
+                ->foregroundStyle(\Color::secondary)
+                ->render($c, $env->along(Node::ROW));
             $c->end();
             $h->color = null;
         });
@@ -153,9 +221,15 @@ final class ListView extends View
     private function dataRows(Context $c, Env $env): Node
     {
         $rt = $c->runtime;
-        $state = $rt === null ? new ListState() : $rt->local($c->upcomingId(), static fn() => new ListState(), ListState::class);
+        $state = $rt === null
+            ? new ListState()
+            : $rt->local($c->upcomingId(), static fn() => new ListState(), ListState::class);
         $count = is_int($this->items) ? $this->items : count($this->items);
-        $items = match (true) { is_int($this->items) => null, is_array($this->items) => array_values($this->items), default => $this->items }; // a collection read by its offsets: those of the rows built
+        $items = match (true) {
+            is_int($this->items) => null,
+            is_array($this->items) => array_values($this->items),
+            default => $this->items,
+        }; // a collection read by its offsets: those of the rows built
         $keys = is_array($this->items) ? array_keys($this->items) : null;
         $idOf = function (int $i) use ($items, $keys): int|string|null {
             if ($items instanceof RandomAccessCollection && is_string($this->id)) {
@@ -175,36 +249,86 @@ final class ListView extends View
         $title = $top === 1 ? Localized::string($env->title ?? '', $env) : '';
         $inset = !$this->selects && $this->move === null ? $c->takeBottomInset() : 0.0; // a bar floating over the page's bottom: a last row of its height, the rows scrolling under it
         $foot = $inset > 0 ? 1 : 0;
-        if ($inset > 0) { $c->insetScroll = $state; } // the tab bar follows it
+        if ($inset > 0) {
+            $c->insetScroll = $state;
+        } // the tab bar follows it
         $itemId = $idOf;
-        if ($top + $foot > 0) { $idOf = static fn(int $i): int|string|null => match (true) { $i < $top => "\0largeTitle", $i - $top >= $count => "\0bottomInset", default => $itemId($i - $top) }; }
-        if ($this->selects) { self::bind($state, $count, $idOf, $this->selection); }
-        if ($this->move !== null) { $state->reorder = $this->move; $state->key = static fn(int $i) => $idOf($i); } // the choice following the rows dragged by their ids
-        if ($env->scrollProxy !== null) { $env->scrollProxy->list = self::scroller($state, $count + $top + $foot, $idOf); }
+        if (($top + $foot) > 0) {
+            $idOf = static fn(int $i): int|string|null => match (true) {
+                $i < $top => "\0largeTitle",
+                ($i - $top) >= $count => "\0bottomInset",
+                default => $itemId($i - $top),
+            };
+        }
+        if ($this->selects) {
+            self::bind($state, $count, $idOf, $this->selection);
+        }
+        if ($this->move !== null) {
+            $state->reorder = $this->move;
+            $state->key = static fn(int $i) => $idOf($i);
+        } // the choice following the rows dragged by their ids
+        if ($env->scrollProxy !== null) {
+            $env->scrollProxy->list = self::scroller($state, $count + $top + $foot, $idOf);
+        }
         $row = $this->row;
         $menu = $this->menu;
         $rowEnv = $env->along(Node::COLUMN)->with(['inList' => true]);
         $prev = null; // the row built before, whose separator one that hides the separator above it hides
-        $n = $c->list($state, $count + $top + $foot, function (int $i) use ($c, $env, $rowEnv, $items, $keys, $row, $idOf, $itemId, $state, $menu, $top, $title, $count, $inset, &$prev): void {
-            if ($i < $top) { $c->largeTitle($title); return; }
-            if ($i - $top >= $count) { $c->box(0, $inset, 0)->color = null; return; }
+        $n = $c->list($state, $count + $top + $foot, function (int $i) use (
+            $c,
+            $env,
+            $rowEnv,
+            $items,
+            $keys,
+            $row,
+            $idOf,
+            $itemId,
+            $state,
+            $menu,
+            $top,
+            $title,
+            $count,
+            $inset,
+            &$prev,
+        ): void {
+            if ($i < $top) {
+                $c->largeTitle($title);
+                return;
+            }
+            if (($i - $top) >= $count) {
+                $c->box(0, $inset, 0)->color = null;
+                return;
+            }
             $at = $i - $top; // the item's index; $i the state's row
             $v = $row($items === null ? $at : $items[$at], $keys === null ? $at : $keys[$at]);
-            if ($v === null) { return; }
-            if ($v instanceof View) { $v->identity ??= $items === null && !$this->id instanceof Closure ? $at : $itemId($at); }
+            if ($v === null) {
+                return;
+            }
+            if ($v instanceof View) {
+                $v->identity ??= $items === null && !$this->id instanceof Closure ? $at : $itemId($at);
+            }
             $r = self::row($c, $rowEnv, $v, $env->listStyle !== \ListStyle::plain || ($c->runtime?->touch ?? false)); // separated, but in a Mac's plain list
-            if ($r === null) { return; }
-            if ($prev !== null && ($r->hideSeparators & Node::SEPARATOR_ABOVE) !== 0) { $prev->hideSeparators |= Node::SEPARATOR_BELOW; }
+            if ($r === null) {
+                return;
+            }
+            if ($prev !== null && ($r->hideSeparators & Node::SEPARATOR_ABOVE) !== 0) {
+                $prev->hideSeparators |= Node::SEPARATOR_BELOW;
+            }
             $prev = $r;
-            if ($env->alternatingRows && $at & 1) { $r->background($env->theme->surface); }
+            if ($env->alternatingRows && $at & 1) {
+                $r->background($env->theme->surface);
+            }
             if ($menu !== null) {
                 $r->contextMenu(static function (\MyPHP\UI\Menu $m) use ($menu, $state, $i, $idOf, $rowEnv): void {
                     $ids = $state->chosen($i) ? self::chosenIds($state, $idOf) : [$idOf($i)];
-                    Menu::items($m, (array)$menu($ids), $rowEnv);
+                    Menu::items($m, (array) $menu($ids), $rowEnv);
                 });
             }
         });
-        if ($this->selects) { self::chose($state, $idOf, $this->selection, $this->primaryAction); $this->commitBinding(); }
+        if ($this->selects) {
+            self::chose($state, $idOf, $this->selection, $this->primaryAction);
+            $this->commitBinding();
+        }
         View::scrollTraits($c, $env, $n);
         $n->alignSelf(Node::STRETCH);
         $n->grow = max($n->grow, 1); // the room it is given, along the stack it is in and across it
@@ -216,8 +340,14 @@ final class ListView extends View
     {
         return static function (int|string $id, ?\UnitPoint $anchor) use ($state, $count, $idOf): void {
             for ($i = 0; $i < $count && $idOf($i) !== $id; $i++);
-            if ($i === $count) { throw new \OutOfRangeException("scrollTo(): no row of id $id"); }
-            $anchor === null ? $state->scrollIntoView($i) : $state->scrollTo($i, true, match ($anchor) { \UnitPoint::top => Node::START, \UnitPoint::center => Node::CENTER, \UnitPoint::bottom => Node::END });
+            if ($i === $count) {
+                throw new \OutOfRangeException("scrollTo(): no row of id $id");
+            }
+            $anchor === null ? $state->scrollIntoView($i) : $state->scrollTo($i, true, match ($anchor) {
+                    \UnitPoint::top => Node::START,
+                    \UnitPoint::center => Node::CENTER,
+                    \UnitPoint::bottom => Node::END,
+                });
         };
     }
 
@@ -225,20 +355,29 @@ final class ListView extends View
     public static function bind(ListState $state, int $count, Closure $idOf, mixed &$selection): void
     {
         $several = is_array($selection);
-        if ($state->selected === null) { $state->selected = -1; } // rows can be chosen: click, Up/Down; double click or Return is the primary action
-        if ($several && $state->selection === null) { $state->selection = new Selection(); }
+        if ($state->selected === null) {
+            $state->selected = -1;
+        } // rows can be chosen: click, Up/Down; double click or Return is the primary action
+        if ($several && $state->selection === null) {
+            $state->selection = new Selection();
+        }
         $state->key = $idOf; // the selection keeps the rows' ids
         if ($state->changed()) { // chosen by the keys since the last build, before it: the user's choice, not the app's old one to put back
-            $selection = $several ? self::chosenIds($state, $idOf) : ($state->selected >= 0 && $state->selected < $count ? $idOf($state->selected) : null);
+            $selection = $several
+                ? self::chosenIds($state, $idOf)
+                : ($state->selected >= 0 && $state->selected < $count ? $idOf($state->selected) : null);
             return;
         }
         if ($several) {
             $want = array_keys(array_flip($selection)); // as the selection keeps them, keys of an array
             $have = $state->selection->all();
-            sort($want); sort($have);
+            sort($want);
+            sort($have);
             if ($want !== $have) { // set by the app
                 $state->selection->clear();
-                foreach ($want as $id) { $state->selection->add($id); }
+                foreach ($want as $id) {
+                    $state->selection->add($id);
+                }
             }
             return;
         }
@@ -252,14 +391,22 @@ final class ListView extends View
     /** After the rows are built: the user's choice into $selection, and $primaryAction run on a double click or Return. @internal */
     public static function chose(ListState $state, Closure $idOf, mixed &$selection, ?Closure $primaryAction): void
     {
-        if ($state->changed()) { $selection = is_array($selection) ? self::chosenIds($state, $idOf) : ($state->selected >= 0 ? $idOf($state->selected) : null); }
-        if ($state->submitted() && $primaryAction !== null) { $primaryAction(self::chosenIds($state, $idOf)); }
+        if ($state->changed()) {
+            $selection = is_array($selection)
+                ? self::chosenIds($state, $idOf)
+                : ($state->selected >= 0 ? $idOf($state->selected) : null);
+        }
+        if ($state->submitted() && $primaryAction !== null) {
+            $primaryAction(self::chosenIds($state, $idOf));
+        }
     }
 
     /** The ids of the rows chosen. @return list<int|string> */
     private static function chosenIds(ListState $state, Closure $idOf): array
     {
-        if ($state->selection !== null) { return $state->selection->all(); }
+        if ($state->selection !== null) {
+            return $state->selection->all();
+        }
         return $state->selected !== null && $state->selected >= 0 ? [$idOf($state->selected)] : [];
     }
 
@@ -277,38 +424,81 @@ final class ListView extends View
             // A title-only Button is rendered as a cell here, bypassing View::render().
             // Respect both its own disabled modifier and the inherited environment.
             $disabled = $env->disabled || ($v->sets['disabled'] ?? false);
-            if ($disabled) { $n->disabled(); }
-            elseif ($c->clicked($n)) { $v->run(); }
-            if ($v->role !== \ButtonRole::destructive) { $n->kids[0]?->textColor($env->tint?->rgb($env) ?? $env->theme->accent); } else { $n->kids[0]?->textColor($env->theme->danger); }
+            if ($disabled) {
+                $n->disabled();
+            } elseif ($c->clicked($n)) {
+                $v->run();
+            }
+            if ($v->role !== \ButtonRole::destructive) {
+                $n->kids[0]?->textColor($env->tint?->rgb($env) ?? $env->theme->accent);
+            } else {
+                $n->kids[0]?->textColor($env->theme->danger);
+            }
         } elseif ($env->listStyle === \ListStyle::plain && !($c->runtime?->touch ?? false)) { // a macOS list's row: its content's height, rounded (a phone's plain list's rows are UIKit's cells, as a grouped one's)
-            $n = $c->open(new Node(Node::CONTAINER, Node::ROW, 0, 8))->alignSelf(Node::STRETCH)->padding(6, 10)->radius(8)->alignItems(Node::CENTER);
-              View::renderAll($c, $env->along(Node::ROW)->with(['inList' => false]), is_array($v) ? $v : [$v]);
+            $n = $c
+                ->open(new Node(Node::CONTAINER, Node::ROW, 0, 8))
+                ->alignSelf(Node::STRETCH)
+                ->padding(6, 10)
+                ->radius(8)
+                ->alignItems(Node::CENTER);
+            View::renderAll($c, $env->along(Node::ROW)->with(['inList' => false]), is_array($v) ? $v : [$v]);
             $c->end();
         } else {
-            $n = $c->open(new Node(Node::CONTAINER, Node::ROW, 0, 8))->alignSelf(Node::STRETCH)->minHeight($env->theme->rowHeight)->padding(11, 16)->alignItems(Node::CENTER);
-              View::renderAll($c, $env->along(Node::ROW)->with(['inList' => false, 'formRow' => true, 'directFormRow' => true]), is_array($v) ? $v : [$v]);
-              if ($v instanceof View && $v->badgeValue !== null) { $c->attach(new Node(Node::CONTAINER, Node::ROW, 0, 0, 0, 0, 1)); (new Text((string)$v->badgeValue, true))->foregroundStyle(\Color::secondary)->render($c, $env->along(Node::ROW)); }
+            $n = $c
+                ->open(new Node(Node::CONTAINER, Node::ROW, 0, 8))
+                ->alignSelf(Node::STRETCH)
+                ->minHeight($env->theme->rowHeight)
+                ->padding(11, 16)
+                ->alignItems(Node::CENTER);
+            View::renderAll(
+                $c,
+                $env->along(Node::ROW)->with(['inList' => false, 'formRow' => true, 'directFormRow' => true]),
+                is_array($v) ? $v : [$v],
+            );
+            if ($v instanceof View && $v->badgeValue !== null) {
+                $c->attach(new Node(Node::CONTAINER, Node::ROW, 0, 0, 0, 0, 1));
+                new Text((string) $v->badgeValue, true)
+                    ->foregroundStyle(\Color::secondary)
+                    ->render($c, $env->along(Node::ROW));
+            }
             $c->end();
             foreach ($n->kids as $k) { // a switch (31 high) or segments (32) centered in a row 44 high, as UIKit's cells, not padded 11 as a line of text
-                if ($k->kind === Node::SWITCH || $k->role === \MyPHP\UI\Role::RADIO_GROUP) { $n->padding(6, 16); break; }
+                if ($k->kind === Node::SWITCH || $k->role === \MyPHP\UI\Role::RADIO_GROUP) {
+                    $n->padding(6, 16);
+                    break;
+                }
                 foreach ($k->kids as $kk) {
-                    if ($kk->kind === Node::SWITCH || $kk->role === \MyPHP\UI\Role::RADIO_GROUP) { $n->padding(6, 16); break 2; }
+                    if ($kk->kind === Node::SWITCH || $kk->role === \MyPHP\UI\Role::RADIO_GROUP) {
+                        $n->padding(6, 16);
+                        break 2;
+                    }
                 }
             }
-            if ($v instanceof View) { self::rowInsets($n, $v->rowInsets); } // before the padding goes to a control across the cell
+            if ($v instanceof View) {
+                self::rowInsets($n, $v->rowInsets);
+            } // before the padding goes to a control across the cell
             self::fillWithControl($n);
             $inset = true;
         }
-        if (!isset($inset) && $n !== null && $v instanceof View) { self::rowInsets($n, $v->rowInsets); } // a cell of its own's, a Mac's plain list's row
-        if ($n !== null) { $n->contextPreview = true; } // a context menu inside lifts the whole cell, as SwiftUI's in a List
+        if (!isset($inset) && $n !== null && $v instanceof View) {
+            self::rowInsets($n, $v->rowInsets);
+        } // a cell of its own's, a Mac's plain list's row
+        if ($n !== null) {
+            $n->contextPreview = true;
+        } // a context menu inside lifts the whole cell, as SwiftUI's in a List
         if ($n !== null && $v instanceof View) {
             $n->hideSeparators = $v->rowSeparatorsHidden;
-            if ($v->rowBackground !== null) { self::rowBackground($c, $env, $n, $v->rowBackground); }
+            if ($v->rowBackground !== null) {
+                self::rowBackground($c, $env, $n, $v->rowBackground);
+            }
         }
         if ($separator && $n !== null) { // UIKit's separator: a hairline under the row from 16 in to its end, unless hidden (listRowSeparator, of the row or the one under it)
             $n->drawOver(static function (\MyPHP\UI\Painter $p, array $r, Node $n): void {
-                if (($n->hideSeparators & Node::SEPARATOR_BELOW) !== 0) { return; }
-                $hair = 1 / max($p->scale(), 1.0); $p->fill([$r[0] + 16, $r[1] + $r[3] - $hair, $r[2] - 16, $hair], $p->theme()->border); // one pixel
+                if (($n->hideSeparators & Node::SEPARATOR_BELOW) !== 0) {
+                    return;
+                }
+                $hair = 1 / max($p->scale(), 1.0);
+                $p->fill([$r[0] + 16, $r[1] + $r[3] - $hair, $r[2] - 16, $hair], $p->theme()->border); // one pixel
             });
         }
         return $n;
@@ -317,7 +507,9 @@ final class ListView extends View
     /** $insets (listRowInsets) in place of the cell $n's padding; null keeps it. */
     private static function rowInsets(Node $n, ?\EdgeInsets $insets): void
     {
-        if ($insets === null) { return; }
+        if ($insets === null) {
+            return;
+        }
         $n->padding($insets->top, 0, $insets->bottom, 0)->paddingStart($insets->leading)->paddingEnd($insets->trailing);
     }
 
@@ -334,7 +526,9 @@ final class ListView extends View
         }
         $c->into($n, static function () use ($c, $env, $view, $n): void {
             $bg = $view->render($c, $env->along(Node::COLUMN)->with(['inList' => false]));
-            if ($bg === null) { return; }
+            if ($bg === null) {
+                return;
+            }
             $bg->absolute()->top(0)->bottom(0)->start(0)->end(0);
             array_unshift($n->kids, array_pop($n->kids)); // first: under the content
         });
@@ -350,13 +544,18 @@ final class ListView extends View
     private static function fillWithControl(Node $cell): void
     {
         $chain = [];
-        for ($k = $cell; count($flow = array_values(array_filter($k->kids, static fn(Node $x) => !$x->absolute))) === 1;) {
+        for (
+            $k = $cell;
+            count($flow = array_values(array_filter($k->kids, static fn(Node $x) => !$x->absolute))) === 1;
+        ) {
             $k = $flow[0];
             $chain[] = $k;
         }
         $at = null;
         foreach ($chain as $i => $k) {
-            if ($k->contextMenu || $k->draggable || ($k->focusable && $k->role === \MyPHP\UI\Role::BUTTON)) { $at = $i; }
+            if ($k->contextMenu || $k->draggable || $k->focusable && $k->role === \MyPHP\UI\Role::BUTTON) {
+                $at = $i;
+            }
         }
         if ($at === null) {
             return;
@@ -365,7 +564,9 @@ final class ListView extends View
         for ($i = 0; $i <= $at; $i++) {
             $chain[$i]->grow(1)->alignSelf(Node::STRETCH);
         }
-        if ($chain[$at]->role === \MyPHP\UI\Role::BUTTON) { $chain[$at]->justify(Node::START); } // its label at the row's start, as a List's button's, not centered in it
+        if ($chain[$at]->role === \MyPHP\UI\Role::BUTTON) {
+            $chain[$at]->justify(Node::START);
+        } // its label at the row's start, as a List's button's, not centered in it
         $own = $chain[$at]->sides();
         $chain[$at]->padding($own[0] + $pads[0], $own[1] + $pads[1], $own[2] + $pads[2], $own[3] + $pads[3]);
         $cell->padding(0);
@@ -379,17 +580,31 @@ final class ListView extends View
         $loose = [];
         foreach (self::flat($content) as $v) {
             if ($v instanceof Section) {
-                if ($loose !== []) { $sections[] = Section()(...$loose); $loose = []; }
+                if ($loose !== []) {
+                    $sections[] = Section()(...$loose);
+                    $loose = [];
+                }
                 $sections[] = $v;
             } else {
                 $loose[] = $v;
             }
         }
-        if ($loose !== []) { $sections[] = Section()(...$loose); }
-        $n = ScrollView::scroller($c, $env, function (Env $e) use ($c, $sections): void {
-            foreach ($sections as $s) { $s->render($c, $e->along(Node::COLUMN)); }
-            $c->attach(new Node(Node::CONTAINER, Node::COLUMN))->size(0, 24); // room under the last section
-        }, false, 0, $env->scrollContentBackground === \Visibility::hidden ? null : $t->groupBackground ?? $t->background); // hidden: what is behind the list shows (scrollContentBackground)
+        if ($loose !== []) {
+            $sections[] = Section()(...$loose);
+        }
+        $n = ScrollView::scroller(
+            $c,
+            $env,
+            function (Env $e) use ($c, $sections): void {
+                foreach ($sections as $s) {
+                    $s->render($c, $e->along(Node::COLUMN));
+                }
+                $c->attach(new Node(Node::CONTAINER, Node::COLUMN))->size(0, 24); // room under the last section
+            },
+            false,
+            0,
+            $env->scrollContentBackground === \Visibility::hidden ? null : $t->groupBackground ?? $t->background,
+        ); // hidden: what is behind the list shows (scrollContentBackground)
         return $n;
     }
 
@@ -398,9 +613,16 @@ final class ListView extends View
     {
         $out = [];
         foreach ($content as $v) {
-            if ($v instanceof Each) { array_push($out, ...$v->views()); } // each item a row
-            elseif ($v instanceof Closure) { $out[] = new Computed($v); }
-            elseif ($v instanceof View) { $out[] = $v; } elseif (is_array($v)) { array_push($out, ...self::flat($v)); }
+            if ($v instanceof Each) {
+                array_push($out, ...$v->views());
+            } // each item a row
+            elseif ($v instanceof Closure) {
+                $out[] = new Computed($v);
+            } elseif ($v instanceof View) {
+                $out[] = $v;
+            } elseif (is_array($v)) {
+                array_push($out, ...self::flat($v));
+            }
         }
         return $out;
     }

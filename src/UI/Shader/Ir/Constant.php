@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Shader\Ir;
@@ -27,11 +28,20 @@ final class Constant
         private readonly ?array $rat = null,
     ) {}
 
-    public static function unknown(): self { return new self(self::UNKNOWN, null); }
+    public static function unknown(): self
+    {
+        return new self(self::UNKNOWN, null);
+    }
 
-    public static function bool(bool $b): self { return new self(self::BOOL, $b); }
+    public static function bool(bool $b): self
+    {
+        return new self(self::BOOL, $b);
+    }
 
-    public static function string(string $s): self { return new self(self::STRING, $s); }
+    public static function string(string $s): self
+    {
+        return new self(self::STRING, $s);
+    }
 
     /** An integer: a float beyond 64 bits, which stays an integer of that size. */
     public static function int(int|float $i): self
@@ -40,9 +50,9 @@ final class Constant
             if (!is_finite($i)) {
                 return self::unknown();
             }
-            $i = floor($i) === $i ? $i : (float)(int)$i;
+            $i = floor($i) === $i ? $i : (float) (int) $i;
             if ($i >= -9.2233720368547758E18 && $i < 9.2233720368547758E18) {
-                $i = (int)$i;
+                $i = (int) $i;
             }
         }
         return new self(self::INT, $i);
@@ -61,11 +71,13 @@ final class Constant
             return $d == 0 ? self::unknown() : self::float($n / $d);
         }
         if ($d < 0) {
-            $n = -$n; $d = -$d;
+            $n = -$n;
+            $d = -$d;
         }
         $g = self::gcd(abs($n), $d);
-        $n = intdiv($n, $g); $d = intdiv($d, $g);
-        $f = (float)$n / (float)$d;
+        $n = intdiv($n, $g);
+        $d = intdiv($d, $g);
+        $f = (float) $n / (float) $d;
         return is_finite($f) ? new self(self::FLOAT, $f, [$n, $d]) : self::unknown();
     }
 
@@ -82,15 +94,16 @@ final class Constant
     {
         $d = 1;
         while (floor($f) !== $f) {
-            if ($d > 1 << 61) {
+            if ($d > (1 << 61)) {
                 return null;
             }
-            $f *= 2; $d *= 2;
+            $f *= 2;
+            $d *= 2;
         }
         if (abs($f) >= 9.2233720368547758E18) {
             return null;
         }
-        $n = (int)$f;
+        $n = (int) $f;
         $g = self::gcd(abs($n), $d);
         return [intdiv($n, $g), intdiv($d, $g)];
     }
@@ -139,17 +152,31 @@ final class Constant
             strlen($d) > 1 && $d[0] === '0' => [8, substr($d, 1)],
             default => [10, $d],
         };
-        if ($body === '' || !preg_match($base === 16 ? '/^[0-9a-fA-F]+$/' : ($base === 10 ? '/^[0-9]+$/' : ($base === 8 ? '/^[0-7]+$/' : '/^[01]+$/')), $body)) {
+        if (
+            $body === ''
+            || !preg_match(
+                $base === 16
+                    ? '/^[0-9a-fA-F]+$/'
+                    : ($base === 10 ? '/^[0-9]+$/' : ($base === 8 ? '/^[0-7]+$/' : '/^[01]+$/')),
+                $body,
+            )
+        ) {
             return null;
         }
-        $v = 0; $big = false; $f = 0.0;
+        $v = 0;
+        $big = false;
+        $f = 0.0;
         foreach (str_split(strtolower($body)) as $c) {
-            $x = (int)hexdec($c);
+            $x = (int) hexdec($c);
             if (!$big && $v > intdiv(PHP_INT_MAX - $x, $base)) {
                 $big = true;
-                $f = (float)$v;
+                $f = (float) $v;
             }
-            if ($big) { $f = $f * $base + $x; } else { $v = $v * $base + $x; }
+            if ($big) {
+                $f = ($f * $base) + $x;
+            } else {
+                $v = ($v * $base) + $x;
+            }
         }
         return self::int($big ? $f : $v);
     }
@@ -161,14 +188,14 @@ final class Constant
             return null;
         }
         $digits = ltrim($m[1] . ($m[2] ?? ''), '0');
-        $exp = (int)($m[3] ?? 0) - strlen($m[2] ?? '');
+        $exp = (int) ($m[3] ?? 0) - strlen($m[2] ?? '');
         if ($digits === '') {
             return self::ratio(0, 1);
         }
-        if (strlen($digits) > 18 || abs($exp) > 18 || $exp > 0 && strlen($digits) + $exp > 18) {
+        if (strlen($digits) > 18 || abs($exp) > 18 || $exp > 0 && (strlen($digits) + $exp) > 18) {
             return null;
         }
-        return $exp >= 0 ? self::ratio((int)$digits * 10 ** $exp, 1) : self::ratio((int)$digits, 10 ** -$exp);
+        return $exp >= 0 ? self::ratio((int) $digits * (10 ** $exp), 1) : self::ratio((int) $digits, 10 ** (-$exp));
     }
 
     private static function parseFloat(string $d): ?float
@@ -176,14 +203,16 @@ final class Constant
         if (preg_match('/^0[xX]([0-9a-fA-F]*)(?:\.([0-9a-fA-F]*))?[pP]([+-]?[0-9]+)$/', $d, $m)) {
             $mant = 0.0;
             foreach (str_split($m[1] . ($m[2] ?? '')) as $c) {
-                if ($c !== '') { $mant = $mant * 16 + hexdec($c); }
+                if ($c !== '') {
+                    $mant = ($mant * 16) + hexdec($c);
+                }
             }
-            return $mant * 2 ** ((int)$m[3] - 4 * strlen($m[2] ?? ''));
+            return $mant * (2 ** ((int) $m[3] - (4 * strlen($m[2] ?? ''))));
         }
         if (!is_numeric($d) && !preg_match('/^[0-9]*\.?[0-9]*([eE][+-]?[0-9]+)?$/', $d)) {
             return null;
         }
-        return (float)$d;
+        return (float) $d;
     }
 
     /** The text of a quoted Go string or rune, its escapes read, or null. */
@@ -206,19 +235,50 @@ final class Constant
             }
             $e = $body[++$i] ?? '';
             switch ($e) {
-                case 'a': $out .= "\x07"; break;
-                case 'b': $out .= "\x08"; break;
-                case 'f': $out .= "\f"; break;
-                case 'n': $out .= "\n"; break;
-                case 'r': $out .= "\r"; break;
-                case 't': $out .= "\t"; break;
-                case 'v': $out .= "\v"; break;
-                case '\\': case "'": case '"': $out .= $e; break;
-                case 'x': $out .= chr((int)hexdec(substr($body, $i + 1, 2))); $i += 2; break;
-                case 'u': $out .= mb_chr((int)hexdec(substr($body, $i + 1, 4)), 'UTF-8'); $i += 4; break;
-                case 'U': $out .= mb_chr((int)hexdec(substr($body, $i + 1, 8)), 'UTF-8'); $i += 8; break;
+                case 'a':
+                    $out .= "\x07";
+                    break;
+                case 'b':
+                    $out .= "\x08";
+                    break;
+                case 'f':
+                    $out .= "\f";
+                    break;
+                case 'n':
+                    $out .= "\n";
+                    break;
+                case 'r':
+                    $out .= "\r";
+                    break;
+                case 't':
+                    $out .= "\t";
+                    break;
+                case 'v':
+                    $out .= "\v";
+                    break;
+                case '\\':
+                case "'":
+                case '"':
+                    $out .= $e;
+                    break;
+                case 'x':
+                    $out .= chr((int) hexdec(substr($body, $i + 1, 2)));
+                    $i += 2;
+                    break;
+                case 'u':
+                    $out .= mb_chr((int) hexdec(substr($body, $i + 1, 4)), 'UTF-8');
+                    $i += 4;
+                    break;
+                case 'U':
+                    $out .= mb_chr((int) hexdec(substr($body, $i + 1, 8)), 'UTF-8');
+                    $i += 8;
+                    break;
                 default:
-                    if ($e >= '0' && $e <= '7') { $out .= chr((int)octdec(substr($body, $i, 3)) & 255); $i += 2; break; }
+                    if ($e >= '0' && $e <= '7') {
+                        $out .= chr((int) octdec(substr($body, $i, 3)) & 255);
+                        $i += 2;
+                        break;
+                    }
                     return null;
             }
         }
@@ -243,7 +303,7 @@ final class Constant
         }
         // Rounding errors of earlier computations, as Go allows a few bits.
         $r = round($f);
-        if (abs($f - $r) <= abs($f) * 3.552713678800501E-15) {
+        if (abs($f - $r) <= (abs($f) * 3.552713678800501E-15)) {
             return self::int($r);
         }
         return self::unknown();
@@ -265,7 +325,10 @@ final class Constant
         if (is_int($x->value)) {
             return [$x->value, true];
         }
-        return [is_float($x->value) ? (int)max(min($x->value, 4.6116860184273879E18), -4.6116860184273879E18) : 0, false];
+        return [
+            is_float($x->value) ? (int) max(min($x->value, 4.6116860184273879E18), -4.6116860184273879E18) : 0,
+            false,
+        ];
     }
 
     /** $x's uint64 (as an int, the same bits) and whether it is exact (go/constant's Uint64Val). @return array{0: int, 1: bool} */
@@ -275,7 +338,7 @@ final class Constant
             return [$x->value, $x->value >= 0];
         }
         if (is_float($x->value) && $x->value >= 0 && $x->value < 1.8446744073709552E19) {
-            return [(int)($x->value - 9.2233720368547758E18) ^ PHP_INT_MIN, true]; // 2^63 and above, in two's complement
+            return [(int) ($x->value - 9.2233720368547758E18) ^ PHP_INT_MIN, true]; // 2^63 and above, in two's complement
         }
         return [0, false];
     }
@@ -284,7 +347,7 @@ final class Constant
     public static function float64Val(self $x): array
     {
         return match ($x->kind) {
-            self::INT => [(float)$x->value, is_int($x->value) ? abs($x->value) <= 2 ** 53 : true],
+            self::INT => [(float) $x->value, is_int($x->value) ? abs($x->value) <= (2 ** 53) : true],
             self::FLOAT => [$x->value, true],
             default => [0.0, false],
         };
@@ -298,7 +361,7 @@ final class Constant
     /** -1, 0 or 1, as $x is below, at or above 0 (go/constant's Sign). */
     public static function sign(self $x): int
     {
-        return is_int($x->value) || is_float($x->value) ? ($x->value <=> 0) : 0;
+        return is_int($x->value) || is_float($x->value) ? $x->value <=> 0 : 0;
     }
 
     /** The kind both of $x and $y become in an operation: the larger (go/constant's match). */
@@ -328,10 +391,15 @@ final class Constant
         if ($x->kind !== $y->kind || $x->kind === self::UNKNOWN) {
             return self::unknown();
         }
-        $a = $x->value; $b = $y->value;
+        $a = $x->value;
+        $b = $y->value;
         switch ($x->kind) {
             case self::BOOL:
-                return match ($op) { '&&' => self::bool($a && $b), '||' => self::bool($a || $b), default => self::unknown() };
+                return match ($op) {
+                    '&&' => self::bool($a && $b),
+                    '||' => self::bool($a || $b),
+                    default => self::unknown(),
+                };
             case self::STRING:
                 return $op === '+' ? self::string($a . $b) : self::unknown();
             case self::INT:
@@ -340,27 +408,35 @@ final class Constant
                 }
                 if (is_float($a) || is_float($b)) { // beyond 64 bits
                     return match ($op) {
-                        '+' => self::int($a + $b), '-' => self::int($a - $b), '*' => self::int($a * $b),
+                        '+' => self::int($a + $b),
+                        '-' => self::int($a - $b),
+                        '*' => self::int($a * $b),
                         '/=' => $b == 0 ? self::unknown() : self::int(self::trunc($a / $b)),
-                        '%' => $b == 0 ? self::unknown() : self::int(fmod((float)$a, (float)$b)),
+                        '%' => $b == 0 ? self::unknown() : self::int(fmod((float) $a, (float) $b)),
                         default => self::unknown(),
                     };
                 }
                 return match ($op) {
-                    '+' => self::int(self::overflows($a + $b) ? (float)$a + $b : $a + $b),
-                    '-' => self::int(self::overflows($a - $b) ? (float)$a - $b : $a - $b),
-                    '*' => self::int(self::overflows($a * $b) ? (float)$a * $b : $a * $b),
-                    '/=' => $b === 0 ? self::unknown() : ($a === PHP_INT_MIN && $b === -1 ? self::int(-(float)$a) : self::int(intdiv($a, $b))),
+                    '+' => self::int(self::overflows($a + $b) ? (float) $a + $b : $a + $b),
+                    '-' => self::int(self::overflows($a - $b) ? (float) $a - $b : $a - $b),
+                    '*' => self::int(self::overflows($a * $b) ? (float) $a * $b : $a * $b),
+                    '/=' => $b === 0
+                        ? self::unknown()
+                        : ($a === PHP_INT_MIN && $b === -1 ? self::int(-(float) $a) : self::int(intdiv($a, $b))),
                     '%' => $b === 0 ? self::unknown() : ($b === -1 ? self::int(0) : self::int($a % $b)),
-                    '&' => self::int($a & $b), '|' => self::int($a | $b), '^' => self::int($a ^ $b), '&^' => self::int($a & ~$b),
+                    '&' => self::int($a & $b),
+                    '|' => self::int($a | $b),
+                    '^' => self::int($a ^ $b),
+                    '&^' => self::int($a & ~$b),
                     default => self::unknown(),
                 };
             case self::FLOAT:
                 if ($x->rat !== null && $y->rat !== null) {
-                    [$p, $q] = $x->rat; [$r, $t] = $y->rat;
+                    [$p, $q] = $x->rat;
+                    [$r, $t] = $y->rat;
                     [$n, $d] = match ($op) {
-                        '+' => [$p * $t + $r * $q, $q * $t],
-                        '-' => [$p * $t - $r * $q, $q * $t],
+                        '+' => [($p * $t) + ($r * $q), $q * $t],
+                        '-' => [($p * $t) - ($r * $q), $q * $t],
                         '*' => [$p * $r, $q * $t],
                         '/' => [$p * $t, $q * $r],
                         default => [null, null],
@@ -371,7 +447,9 @@ final class Constant
                     }
                 }
                 return match ($op) {
-                    '+' => self::float($a + $b), '-' => self::float($a - $b), '*' => self::float($a * $b),
+                    '+' => self::float($a + $b),
+                    '-' => self::float($a - $b),
+                    '*' => self::float($a * $b),
                     '/' => $b == 0 ? self::unknown() : self::float($a / $b),
                     default => self::unknown(),
                 };
@@ -402,8 +480,15 @@ final class Constant
                 return in_array($x->kind, [self::INT, self::FLOAT], true) ? $x : self::unknown();
             case '-':
                 return match ($x->kind) {
-                    self::INT => self::int(is_int($x->value) && $x->value !== PHP_INT_MIN ? -$x->value : -(float)$x->value),
-                    self::FLOAT => $x->rat !== null && $x->rat[0] !== PHP_INT_MIN ? new self(self::FLOAT, -$x->value, [-$x->rat[0], $x->rat[1]]) : self::float(-$x->value),
+                    self::INT => self::int(
+                        is_int($x->value) && $x->value !== PHP_INT_MIN ? -$x->value : -(float) $x->value,
+                    ),
+                    self::FLOAT => $x->rat !== null && $x->rat[0] !== PHP_INT_MIN
+                        ? new self(self::FLOAT, -$x->value, [
+                            -$x->rat[0],
+                            $x->rat[1],
+                        ])
+                        : self::float(-$x->value),
                     default => self::unknown(),
                 };
             case '!':
@@ -429,7 +514,7 @@ final class Constant
         $a = $x->value;
         if ($op === '>>') {
             if (is_float($a)) {
-                return self::int(floor($a / 2 ** $s));
+                return self::int(floor($a / (2 ** $s)));
             }
             return self::int($s >= 64 ? ($a < 0 ? -1 : 0) : $a >> $s);
         }
@@ -442,20 +527,28 @@ final class Constant
         if (is_int($a) && $s < 63 && abs($a) <= (PHP_INT_MAX >> $s)) {
             return self::int($a << $s);
         }
-        return self::int((float)$a * 2 ** $s);
+        return self::int((float) $a * (2 ** $s));
     }
 
     /** $x $op $y, $op one of == != < <= > >= (go/constant's Compare). */
     public static function compare(self $x, string $op, self $y): bool
     {
         [$x, $y] = self::match($x, $y);
-        $a = $x->value; $b = $y->value;
-        $l = self::ratOf($x); $r = self::ratOf($y);
+        $a = $x->value;
+        $b = $y->value;
+        $l = self::ratOf($x);
+        $r = self::ratOf($y);
         if ($l !== null && $r !== null && !is_float($p = $l[0] * $r[1]) && !is_float($q = $r[0] * $l[1])) {
-            $a = $p; $b = $q; // the fractions compared exactly, their denominators above 0
+            $a = $p;
+            $b = $q; // the fractions compared exactly, their denominators above 0
         }
         return match ($op) {
-            '==' => $a == $b, '!=' => $a != $b, '<' => $a < $b, '<=' => $a <= $b, '>' => $a > $b, '>=' => $a >= $b,
+            '==' => $a == $b,
+            '!=' => $a != $b,
+            '<' => $a < $b,
+            '<=' => $a <= $b,
+            '>' => $a > $b,
+            '>=' => $a >= $b,
             default => false,
         };
     }
@@ -466,7 +559,7 @@ final class Constant
         return match ($this->kind) {
             self::BOOL => $this->value ? 'true' : 'false',
             self::STRING => json_encode($this->value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
-            self::INT => is_int($this->value) ? (string)$this->value : sprintf('%.0f', $this->value),
+            self::INT => is_int($this->value) ? (string) $this->value : sprintf('%.0f', $this->value),
             self::FLOAT => self::g($this->value),
             self::COMPLEX => "({$this->value}i)",
             default => 'unknown',
@@ -489,7 +582,7 @@ final class Constant
         $r = var_export($f, true); // the shortest round trip, as 1.0E+25 or 0.1
         if (preg_match('/^(-?[0-9.]+)E([+-])([0-9]+)$/', $r, $m)) {
             $mant = str_contains($m[1], '.') ? rtrim(rtrim($m[1], '0'), '.') : $m[1];
-            return sprintf('%se%s%02d', $mant, $m[2], (int)$m[3]);
+            return sprintf('%se%s%02d', $mant, $m[2], (int) $m[3]);
         }
         return str_contains($r, '.') ? rtrim(rtrim($r, '0'), '.') : $r;
     }
@@ -501,11 +594,11 @@ final class Constant
             return '0';
         }
         $e = sprintf('%.' . ($p - 1) . 'e', $f);
-        $exp = (int)substr($e, strpos($e, 'e') + 1); // as rounded
+        $exp = (int) substr($e, strpos($e, 'e') + 1); // as rounded
         if ($exp < -4 || $exp >= $p) {
             [$m, $x] = explode('e', $e);
             $m = str_contains($m, '.') ? rtrim(rtrim($m, '0'), '.') : $m;
-            return sprintf('%se%s%02d', $m, $x[0] === '-' ? '-' : '+', abs((int)$x));
+            return sprintf('%se%s%02d', $m, $x[0] === '-' ? '-' : '+', abs((int) $x));
         }
         $s = sprintf('%.' . max(0, $p - 1 - $exp) . 'f', $f);
         return str_contains($s, '.') ? rtrim(rtrim($s, '0'), '.') : $s;

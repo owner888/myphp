@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\PlayerPlugins;
@@ -15,8 +16,14 @@ final class MenuApi extends Api
     /** An item titled $title, $action called with it as it is chosen; $options: enabled, selected, keyBinding. @param array<string, mixed> $options */
     public function item(string $title, ?Closure $action = null, array $options = []): PluginMenuItem
     {
-        return new PluginMenuItem($title, $action, (bool)($options['selected'] ?? false), (bool)($options['enabled'] ?? true),
-            isset($options['keyBinding']) ? (string)$options['keyBinding'] : null, $this->instance);
+        return new PluginMenuItem(
+            $title,
+            $action,
+            (bool) ($options['selected'] ?? false),
+            (bool) ($options['enabled'] ?? true),
+            isset($options['keyBinding']) ? (string) $options['keyBinding'] : null,
+            $this->instance,
+        );
     }
 
     public function separator(): PluginMenuItem
@@ -40,7 +47,9 @@ final class MenuApi extends Api
 
     public function removeAt(int $index): bool
     {
-        if (!isset($this->instance->menuItems[$index])) { return false; }
+        if (!isset($this->instance->menuItems[$index])) {
+            return false;
+        }
         array_splice($this->instance->menuItems, $index, 1);
         Plugins::menuChanged();
         return true;

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Media;
@@ -48,10 +49,34 @@ final class Track
     public static function primaryLanguage(string $code): string
     {
         $code = strtolower(str_replace('_', '-', trim($code)));
-        if ($code === '' || $code === 'und') { return ''; }
+        if ($code === '' || $code === 'und') {
+            return '';
+        }
         $first = explode('-', $code)[0];
         // The bibliographic codes of ISO 639-2, which ICU does not take, as their terminology ones.
-        $first = ['chi' => 'zh', 'fre' => 'fr', 'ger' => 'de', 'dut' => 'nl', 'cze' => 'cs', 'gre' => 'el', 'per' => 'fa', 'rum' => 'ro', 'slo' => 'sk', 'wel' => 'cy', 'arm' => 'hy', 'baq' => 'eu', 'bur' => 'my', 'geo' => 'ka', 'ice' => 'is', 'mac' => 'mk', 'mao' => 'mi', 'may' => 'ms', 'alb' => 'sq', 'tib' => 'bo'][$first] ?? $first;
+        $first =
+            [
+                'chi' => 'zh',
+                'fre' => 'fr',
+                'ger' => 'de',
+                'dut' => 'nl',
+                'cze' => 'cs',
+                'gre' => 'el',
+                'per' => 'fa',
+                'rum' => 'ro',
+                'slo' => 'sk',
+                'wel' => 'cy',
+                'arm' => 'hy',
+                'baq' => 'eu',
+                'bur' => 'my',
+                'geo' => 'ka',
+                'ice' => 'is',
+                'mac' => 'mk',
+                'mao' => 'mi',
+                'may' => 'ms',
+                'alb' => 'sq',
+                'tib' => 'bo',
+            ][$first] ?? $first;
         $primary = \Locale::getPrimaryLanguage(\Locale::canonicalize($first));
         return $primary === null || $primary === '' ? $first : strtolower($primary);
     }

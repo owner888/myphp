@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -34,8 +35,9 @@ final class VideoPlayer
     private ?Throwable $err = null;
 
     /** A player of $d's frames, playing: it decodes the first frame at once, which the node shows, and which throws for a video that does not decode. Closing the player closes $d when it has close(). */
-    public function __construct(private readonly VideoDecoder $d)
-    {
+    public function __construct(
+        private readonly VideoDecoder $d,
+    ) {
         $f = $d->next() ?? throw new RuntimeException('myphp: a video of no frames');
         $this->first = $this->cur = $this->shows = $f;
         $this->end = self::duration($f);
@@ -91,9 +93,13 @@ final class VideoPlayer
     /** Stops decoding, and closes the decoder when it has close(); it shows the frame it was at. */
     public function close(): void
     {
-        if ($this->closed) { return; }
+        if ($this->closed) {
+            return;
+        }
         [$this->closed, $this->ended] = [true, true];
-        if (method_exists($this->d, 'close')) { $this->d->close(); }
+        if (method_exists($this->d, 'close')) {
+            $this->d->close();
+        }
     }
 
     /**
@@ -109,12 +115,16 @@ final class VideoPlayer
     public function advance(Context $c): Image
     {
         $rt = $c->runtime;
-        if ($rt === null) { return $this->image; }
+        if ($rt === null) {
+            return $this->image;
+        }
         $now = $rt->now;
         $same = $this->rt?->get() === $rt;
-        if ($same && $this->frame === $rt->frameNumber) { return $this->image; } // another pass of the frame
+        if ($same && $this->frame === $rt->frameNumber) {
+            return $this->image;
+        } // another pass of the frame
         $from = max($this->at, $rt->shownAt);
-        if ($this->moved && $same && $this->frame + 1 === $rt->frameNumber && $now > $from) {
+        if ($this->moved && $same && ($this->frame + 1) === $rt->frameNumber && $now > $from) {
             $this->pos += ($now - $from) / 1e9;
         }
         [$this->rt, $this->frame, $this->at] = [WeakReference::create($rt), $rt->frameNumber, $now];
@@ -125,7 +135,9 @@ final class VideoPlayer
         }
         $this->moved = !$this->paused && !$this->ended && !$rt->occluded;
         if (!$this->moved) {
-            if (!$this->paused && !$this->ended) { $c->after(max($this->end - $this->pos, 0.0)); } // out of sight: the frame waits for the window to show
+            if (!$this->paused && !$this->ended) {
+                $c->after(max($this->end - $this->pos, 0.0));
+            } // out of sight: the frame waits for the window to show
             $this->show($this->cur);
             return $this->image;
         }
@@ -144,7 +156,9 @@ final class VideoPlayer
             $this->end += self::duration($f);
         }
         $this->show($this->cur);
-        if ($this->moved && $this->pos < $this->end) { $c->after($this->end - $this->pos); }
+        if ($this->moved && $this->pos < $this->end) {
+            $c->after($this->end - $this->pos);
+        }
         return $this->image;
     }
 
@@ -166,7 +180,9 @@ final class VideoPlayer
 
     private function show(VideoFrame $f): void
     {
-        if ($f === $this->shows) { return; }
+        if ($f === $this->shows) {
+            return;
+        }
         $this->shows = $f;
         $this->image->update($f->w, $f->h, $f->rgba);
     }

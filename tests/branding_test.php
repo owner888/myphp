@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Tests;
@@ -12,11 +13,30 @@ foreach ([
     'README.md' => 'Originally inspired by [mygo](https://github.com/egoist/mygo); see `LICENSE` for copyright attribution.',
 ] as $file => $attribution) {
     $lines = file("$root/$file", FILE_IGNORE_NEW_LINES);
-    same([$attribution], array_values(array_filter($lines, static fn(string $line): bool => preg_match($pattern, $line) === 1)), "$file only retains the required attribution");
+    same(
+        [$attribution],
+        array_values(array_filter($lines, static fn(string $line): bool => preg_match($pattern, $line) === 1)),
+        "$file only retains the required attribution",
+    );
 }
 
 if (file_exists("$root/.git")) {
-    $command = ['git', '-C', $root, 'grep', '-I', '-n', '-i', '-E', 'mygo|egoist', '--', '.', ':!LICENSE', ':!README.md', ':!tests/branding_test.php'];
+    $command = [
+        'git',
+        '-C',
+        $root,
+        'grep',
+        '-I',
+        '-n',
+        '-i',
+        '-E',
+        'mygo|egoist',
+        '--',
+        '.',
+        ':!LICENSE',
+        ':!README.md',
+        ':!tests/branding_test.php',
+    ];
     $process = proc_open($command, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
     if (!is_resource($process)) {
         check(false, 'Git branding scan could not start');
@@ -32,5 +52,8 @@ if (file_exists("$root/.git")) {
 
 foreach (glob("$root/tests/testdata/shader/*.gz") ?: [] as $file) {
     $contents = gzdecode(file_get_contents($file));
-    check(is_string($contents) && preg_match($pattern, $contents) === 0, basename($file) . ' contains no legacy diagnostics');
+    check(
+        is_string($contents) && preg_match($pattern, $contents) === 0,
+        basename($file) . ' contains no legacy diagnostics',
+    );
 }

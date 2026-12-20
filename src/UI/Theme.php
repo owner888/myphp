@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -71,23 +72,64 @@ final class Theme
     public static function phone(bool $dark): self
     {
         $t = $dark
-            ? new self(dark: true,
-                background: 0x000000, surface: 0x1c1c1e, surfaceHover: 0x2c2c2e, surfacePressed: 0x3a3a3c,
-                border: 0x38383a, text: 0xffffff, textMuted: 0x8e8e93,
-                accent: 0x0a84ff, accentHover: 0x409cff, accentPressed: 0x0a6fd6, accentText: 0xffffff,
-                danger: 0xff453a, warning: 0xff9f0a, success: 0x30d158,
-                selection: 0x0a84ff, selectionAlpha: 0.4, focus: 0x409cff, focusAlpha: 0.6,
-                scrollbar: 0xffffff, scrollbarAlpha: 0.35, scrollbarWidth: 3, radius: 12, fontSize: 17)
+            ? new self(
+                dark: true,
+                background: 0x000000,
+                surface: 0x1c1c1e,
+                surfaceHover: 0x2c2c2e,
+                surfacePressed: 0x3a3a3c,
+                border: 0x38383a,
+                text: 0xffffff,
+                textMuted: 0x8e8e93,
+                accent: 0x0a84ff,
+                accentHover: 0x409cff,
+                accentPressed: 0x0a6fd6,
+                accentText: 0xffffff,
+                danger: 0xff453a,
+                warning: 0xff9f0a,
+                success: 0x30d158,
+                selection: 0x0a84ff,
+                selectionAlpha: 0.4,
+                focus: 0x409cff,
+                focusAlpha: 0.6,
+                scrollbar: 0xffffff,
+                scrollbarAlpha: 0.35,
+                scrollbarWidth: 3,
+                radius: 12,
+                fontSize: 17,
+            )
             : new self(
-                background: 0xffffff, surface: 0xf2f2f7, surfaceHover: 0xe5e5ea, surfacePressed: 0xd1d1d6,
-                border: 0xc6c6c8, text: 0x000000, textMuted: 0x8e8e93,
-                accent: 0x007aff, accentHover: 0x0a84ff, accentPressed: 0x0060df, accentText: 0xffffff,
-                danger: 0xff3b30, warning: 0xff9500, success: 0x34c759,
-                selection: 0x007aff, selectionAlpha: 0.25, focus: 0x007aff, focusAlpha: 0.55,
-                scrollbar: 0x000000, scrollbarAlpha: 0.35, scrollbarWidth: 3, radius: 12, fontSize: 17);
+                background: 0xffffff,
+                surface: 0xf2f2f7,
+                surfaceHover: 0xe5e5ea,
+                surfacePressed: 0xd1d1d6,
+                border: 0xc6c6c8,
+                text: 0x000000,
+                textMuted: 0x8e8e93,
+                accent: 0x007aff,
+                accentHover: 0x0a84ff,
+                accentPressed: 0x0060df,
+                accentText: 0xffffff,
+                danger: 0xff3b30,
+                warning: 0xff9500,
+                success: 0x34c759,
+                selection: 0x007aff,
+                selectionAlpha: 0.25,
+                focus: 0x007aff,
+                focusAlpha: 0.55,
+                scrollbar: 0x000000,
+                scrollbarAlpha: 0.35,
+                scrollbarWidth: 3,
+                radius: 12,
+                fontSize: 17,
+            );
         $t->baseFontSize = 17.0;
-        $t->controlHeight = 44.0; $t->switchWidth = 63.0; $t->switchHeight = 28.0; $t->segmentedHeight = 32.0; // iOS 26's UISwitch, 63 × 28 with a knob 37 wide
-        $t->rowHeight = 52.0; $t->groupRadius = 26.0; // iOS 26's cells and the round corners of their groups
+        $t->controlHeight = 44.0;
+        $t->switchWidth = 63.0;
+        $t->switchHeight = 28.0;
+        $t->segmentedHeight = 32.0; // iOS 26's UISwitch, 63 × 28 with a knob 37 wide
+        $t->rowHeight = 52.0;
+        $t->groupRadius = 26.0; // iOS 26's cells and the round corners of their groups
         // the grouped page is the gray in the light, black in the dark; the sections white in the light, the dark gray in the dark: UIKit's inversion
         [$t->groupBackground, $t->groupSurface] = $dark ? [0x000000, 0x1c1c1e] : [0xf2f2f7, 0xffffff];
         return $t;
@@ -123,12 +165,26 @@ final class Theme
     {
         return new self(
             dark: true,
-            background: 0x18181b, surface: 0x27272a, surfaceHover: 0x323236, surfacePressed: 0x3c3c41,
-            border: 0x3f3f46, text: 0xf4f4f5, textMuted: 0xa1a1aa,
-            accent: 0x3b82f6, accentHover: 0x60a5fa, accentPressed: 0x2563eb, accentText: 0xffffff,
-            danger: 0xef4444, warning: 0xf59e0b, success: 0x22c55e,
-            selection: 0x3b82f6, selectionAlpha: 0.4, focus: 0x60a5fa, focusAlpha: 0.6,
-            scrollbar: 0xffffff, scrollbarAlpha: 0.35,
+            background: 0x18181b,
+            surface: 0x27272a,
+            surfaceHover: 0x323236,
+            surfacePressed: 0x3c3c41,
+            border: 0x3f3f46,
+            text: 0xf4f4f5,
+            textMuted: 0xa1a1aa,
+            accent: 0x3b82f6,
+            accentHover: 0x60a5fa,
+            accentPressed: 0x2563eb,
+            accentText: 0xffffff,
+            danger: 0xef4444,
+            warning: 0xf59e0b,
+            success: 0x22c55e,
+            selection: 0x3b82f6,
+            selectionAlpha: 0.4,
+            focus: 0x60a5fa,
+            focusAlpha: 0.6,
+            scrollbar: 0xffffff,
+            scrollbarAlpha: 0.35,
         );
     }
 
@@ -182,9 +238,11 @@ final class Theme
     /** The shades a control filled with $rgb shows hovered and pressed, as the accent's (withAccent). @return array{0: int, 1: int} */
     public function shades(int $rgb): array
     {
-        return $this->dark
-            ? [self::mix($rgb, 0xffffff, 0.2), self::mix($rgb, 0x000000, 0.15)]
-            : [self::mix($rgb, 0x000000, 0.12), self::mix($rgb, 0x000000, 0.25)];
+        return (
+            $this->dark
+                ? [self::mix($rgb, 0xffffff, 0.2), self::mix($rgb, 0x000000, 0.15)]
+                : [self::mix($rgb, 0x000000, 0.12), self::mix($rgb, 0x000000, 0.25)]
+        );
     }
 
     /** Uses the system's accent color, as the reference implementation's follow: hover and pressed shades, the selection and the focus ring of it, and text on it black where white would not stand out, as on yellow. */
@@ -194,7 +252,12 @@ final class Theme
         $t->accent = $rgb;
         [$t->accentHover, $t->accentPressed] = $this->shades($rgb);
         if ($this->dark) {
-            [$t->selection, $t->selectionAlpha, $t->focus, $t->focusAlpha] = [$rgb, 0.4, self::mix($rgb, 0xffffff, 0.2), 0.6];
+            [$t->selection, $t->selectionAlpha, $t->focus, $t->focusAlpha] = [
+                $rgb,
+                0.4,
+                self::mix($rgb, 0xffffff, 0.2),
+                0.6,
+            ];
         } else {
             [$t->selection, $t->selectionAlpha, $t->focus, $t->focusAlpha] = [$rgb, 0.25, $rgb, 0.55];
         }
@@ -205,8 +268,8 @@ final class Theme
     /** The gray of the same lightness as $rgb (BT.709 luminance), for what is drawn in shades of gray. */
     public static function luminance(int $rgb): int
     {
-        $l = (int)round(0.2126 * ($rgb >> 16 & 255) + 0.7152 * ($rgb >> 8 & 255) + 0.0722 * ($rgb & 255));
-        return $l << 16 | $l << 8 | $l;
+        $l = (int) round((0.2126 * (($rgb >> 16) & 255)) + (0.7152 * (($rgb >> 8) & 255)) + (0.0722 * ($rgb & 255)));
+        return ($l << 16) | ($l << 8) | $l;
     }
 
     /** $a mixed with $b by $k (0 all $a, 1 all $b), as the reference implementation's Color.Mix: by their wide colors when one is (WideColor::mix). */
@@ -215,7 +278,11 @@ final class Theme
         if (WideColor::isWide($a) || WideColor::isWide($b)) {
             return WideColor::mix($a, $b, max(0.0, min($k, 1.0)));
         }
-        $ch = fn(int $x, int $y) => max(0, min(255, (int)round($x + ($y - $x) * $k)));
-        return ($ch(($a >> 16) & 255, ($b >> 16) & 255) << 16) | ($ch(($a >> 8) & 255, ($b >> 8) & 255) << 8) | $ch($a & 255, $b & 255);
+        $ch = fn(int $x, int $y) => max(0, min(255, (int) round($x + (($y - $x) * $k))));
+        return (
+            ($ch(($a >> 16) & 255, ($b >> 16) & 255) << 16)
+            | ($ch(($a >> 8) & 255, ($b >> 8) & 255) << 8)
+            | $ch($a & 255, $b & 255)
+        );
     }
 }

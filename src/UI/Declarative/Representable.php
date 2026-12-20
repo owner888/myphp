@@ -1,10 +1,12 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
 
 use Closure;
-use MyPHP\UI\{Context, Node};
+use MyPHP\UI\Context;
+use MyPHP\UI\Node;
 
 /**
  * SwiftUI's NSViewRepresentable: a view another part of myphp builds into
@@ -16,14 +18,21 @@ use MyPHP\UI\{Context, Node};
 final class Representable extends View
 {
     /** @param Closure(Context): Node $make */
-    public function __construct(public readonly Closure $make, public readonly bool $fills = false) {}
+    public function __construct(
+        public readonly Closure $make,
+        public readonly bool $fills = false,
+    ) {}
 
     protected function build(Context $c, Env $env): ?Node
     {
         $n = ($this->make)($c);
         $env->font?->apply($n);
-        if ($env->mono) { $n->font('monospace'); }
-        if ($this->fills) { View::takeRoom($n, $env->axis, View::FLEX_X | View::FLEX_Y); }
+        if ($env->mono) {
+            $n->font('monospace');
+        }
+        if ($this->fills) {
+            View::takeRoom($n, $env->axis, View::FLEX_X | View::FLEX_Y);
+        }
         return $n;
     }
 }

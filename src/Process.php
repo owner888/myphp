@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -16,6 +17,7 @@ use RuntimeException;
 final class Process
 {
     private const POLL = 0.016;
+
     /** @var resource */
     private $proc;
     /** @var array{0: resource, 1: resource, 2: resource} */
@@ -29,14 +31,19 @@ final class Process
         return new self($argv, $stdin, $done);
     }
 
-    private function __construct(array $argv, string $stdin, private Closure $done)
-    {
+    private function __construct(
+        array $argv,
+        string $stdin,
+        private Closure $done,
+    ) {
         Platform\Unsupported::requireProcesses('Process::run');
         $proc = proc_open($argv, [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']], $pipes);
         if ($proc === false) {
             throw new RuntimeException('cannot start ' . $argv[0]);
         }
-        $this->proc = $proc; $this->pipes = $pipes; $this->stdin = $stdin;
+        $this->proc = $proc;
+        $this->pipes = $pipes;
+        $this->stdin = $stdin;
         foreach ($pipes as $p) {
             stream_set_blocking($p, false);
         }

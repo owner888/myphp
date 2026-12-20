@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\PlayerPlugins;
@@ -34,12 +35,14 @@ final class Instance
     /** Told what its code throws (its developer tool's, IINA's exceptionHandler). @var ?Closure(Throwable): void */
     public ?Closure $exceptionHandler = null;
 
-    public function __construct(public readonly Plugin $plugin, public readonly ?MediaPlayerState $player)
-    {
+    public function __construct(
+        public readonly Plugin $plugin,
+        public readonly ?MediaPlayerState $player,
+    ) {
         $this->isGlobal = $player === null;
         $this->subsystem = ($player === null ? 'global' : $player->logName()) . " - {$plugin->name}";
         $this->context = new PlayerContext($this);
-        $this->evaluate($player === null ? (string)$plugin->globalEntryURL : $plugin->entryURL);
+        $this->evaluate($player === null ? (string) $plugin->globalEntryURL : $plugin->entryURL);
     }
 
     /** Runs entry file $file: the function it returns called with the Iina; what is wrong logged. */
@@ -48,7 +51,9 @@ final class Instance
         $this->call(function () use ($file): void {
             $fn = (static fn(string $f): mixed => include $f)($file);
             if (!$fn instanceof Closure) {
-                throw new PluginError("The entry file " . basename($file) . " should return a function of a PlayerContext");
+                throw new PluginError(
+                    'The entry file ' . basename($file) . ' should return a function of a PlayerContext',
+                );
             }
             $fn($this->context);
         });
@@ -63,7 +68,9 @@ final class Instance
      */
     public function call(Closure $fn, mixed ...$args): mixed
     {
-        if ($this->gone) { return null; }
+        if ($this->gone) {
+            return null;
+        }
         $run = function () use ($fn, $args): mixed {
             try {
                 return $fn(...$args);
@@ -73,7 +80,9 @@ final class Instance
             }
         };
         if (App::running() && \Fiber::getCurrent() === null) {
-            App::go(function () use ($run): void { $run(); });
+            App::go(function () use ($run): void {
+                $run();
+            });
             return null;
         }
         return $run();
@@ -82,7 +91,9 @@ final class Instance
     /** Calls $fn of the plugin's with $args at once, what it returns returned (an input listener's, which says whether it took the input); what it throws logged, null. */
     public function callNow(Closure $fn, mixed ...$args): mixed
     {
-        if ($this->gone) { return null; }
+        if ($this->gone) {
+            return null;
+        }
         try {
             return $fn(...$args);
         } catch (Throwable $e) {
@@ -94,15 +105,23 @@ final class Instance
     /** What its code threw: logged as IINA logs an exception of a plugin's (its message and its trace), its developer tool told. */
     private function thrown(Throwable $e): void
     {
-        if ($this->exceptionHandler !== null) { ($this->exceptionHandler)($e); }
-        Logger::log(Logger::ERROR, "{$e->getMessage()}\n---Stack Trace---\n{$e->getFile()}:{$e->getLine()}\n{$e->getTraceAsString()}\n-----------------", $this->subsystem);
+        if ($this->exceptionHandler !== null) {
+            ($this->exceptionHandler)($e);
+        }
+        Logger::log(
+            Logger::ERROR,
+            "{$e->getMessage()}\n---Stack Trace---\n{$e->getFile()}:{$e->getLine()}\n{$e->getTraceAsString()}\n-----------------",
+            $this->subsystem,
+        );
     }
 
     /** Logs $message under its subsystem. */
     public function log(string $message, int $level = Logger::DEBUG): void
     {
         Logger::log($level, $message, $this->subsystem);
-        if ($this->logHandler !== null) { ($this->logHandler)($message, $level); }
+        if ($this->logHandler !== null) {
+            ($this->logHandler)($message, $level);
+        }
     }
 
     /** Has $fn run as it goes (an API's cleanUp). */
@@ -117,8 +136,14 @@ final class Instance
         $id = bin2hex(random_bytes(8));
         $this->timers[$id] = true;
         $fire = function () use ($id, $fn, $ms, $repeats, &$fire): void {
-            if (!($this->timers[$id] ?? false) || $this->gone) { return; }
-            if ($repeats) { App::after($ms / 1000, $fire); } else { unset($this->timers[$id]); }
+            if (!($this->timers[$id] ?? false) || $this->gone) {
+                return;
+            }
+            if ($repeats) {
+                App::after($ms / 1000, $fire);
+            } else {
+                unset($this->timers[$id]);
+            }
             $this->call($fn);
         };
         App::after(max(0.0, $ms) / 1000, $fire);
@@ -140,11 +165,17 @@ final class Instance
     /** Unloads it (IINA's deinit): its timers, listeners and the rest of what its APIs did undone. */
     public function cleanUp(): void
     {
-        if ($this->gone) { return; }
+        if ($this->gone) {
+            return;
+        }
         $this->gone = true;
         $this->timers = [];
         foreach (array_reverse($this->cleanUps) as $fn) {
-            try { $fn(); } catch (Throwable $e) { $this->log($e->getMessage(), Logger::ERROR); }
+            try {
+                $fn();
+            } catch (Throwable $e) {
+                $this->log($e->getMessage(), Logger::ERROR);
+            }
         }
         $this->cleanUps = [];
         $this->menuItems = [];

@@ -1,10 +1,13 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
 
 use Closure;
-use MyPHP\UI\{Context, Node, Track};
+use MyPHP\UI\Context;
+use MyPHP\UI\Node;
+use MyPHP\UI\Track;
 
 /**
  * Grid and GridRow, as SwiftUI's 2D Grid: rows of cells aligned across columns,
@@ -40,7 +43,10 @@ final class Grid extends View
                 $maxCols = max($maxCols, $cols);
             }
         }
-        $n = $c->open(new Node(Node::CONTAINER, Node::ROW))->grid(array_fill(0, $maxCols, Track::fit()))->gap($this->horizontalSpacing, $this->verticalSpacing);
+        $n = $c->open(new Node(Node::CONTAINER, Node::ROW))->grid(array_fill(0, $maxCols, Track::fit()))->gap(
+            $this->horizontalSpacing,
+            $this->verticalSpacing,
+        );
         $cellEnv = $env->along(Node::ROW);
         $rowIdx = 1;
         foreach ($rows as $r) {

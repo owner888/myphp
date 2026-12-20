@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Media;
@@ -26,9 +27,24 @@ final class Https
      * @param array<string, string> $headers
      * @return array{0: int, 1: string, 2: array<string, string>}
      */
-    public static function request(string $verb, string $url, array $headers, ?string $body, string $who, bool $plain = false): array
-    {
-        $r = \MyPHP\Http::send($verb, $url, $headers, $body, self::TIMEOUT, $plain ? 'http,https' : 'https', self::USER_AGENT, $who);
+    public static function request(
+        string $verb,
+        string $url,
+        array $headers,
+        ?string $body,
+        string $who,
+        bool $plain = false,
+    ): array {
+        $r = \MyPHP\Http::send(
+            $verb,
+            $url,
+            $headers,
+            $body,
+            self::TIMEOUT,
+            $plain ? 'http,https' : 'https',
+            self::USER_AGENT,
+            $who,
+        );
         return [$r->status, $r->body, $r->headers];
     }
 }

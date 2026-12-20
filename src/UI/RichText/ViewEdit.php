@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\RichText;
@@ -21,7 +22,8 @@ trait ViewEdit
     {
         $d = $this->doc;
         if ($d->anchor !== $this->selAnchor || $d->caret !== $this->caret) {
-            $d->anchor = $this->selAnchor; $d->caret = $this->caret;
+            $d->anchor = $this->selAnchor;
+            $d->caret = $this->caret;
             $d->typing = null;
             $d->coalesce = false;
         }
@@ -89,7 +91,8 @@ trait ViewEdit
         $this->editInStep($fn);
         $this->mode = self::NEW_STEP;
         $this->coalesce = false;
-        $this->selAnchor = $d->anchor; $this->caret = $d->caret;
+        $this->selAnchor = $d->anchor;
+        $this->caret = $d->caret;
         $this->selVersion = $d->selVersion;
         $this->reveal = true;
     }
@@ -100,9 +103,12 @@ trait ViewEdit
         $this->publish();
         $before = $this->doc->version;
         $fn($this->doc);
-        if ($this->doc->version !== $before) { $this->changed = true; }
+        if ($this->doc->version !== $before) {
+            $this->changed = true;
+        }
         $this->sync();
-        $this->mode = self::NEW_STEP; $this->coalesce = false;
+        $this->mode = self::NEW_STEP;
+        $this->coalesce = false;
     }
 
     /** Undoes the document's last step, or redoes the last undone. */
@@ -115,7 +121,9 @@ trait ViewEdit
     /** Replaces the selection with $s, as typing does. */
     private function insert(string $s): void
     {
-        if ($this->opts->readOnly) { return; }
+        if ($this->opts->readOnly) {
+            return;
+        }
         $s = self::normalizeNewlines($s);
         [$a, $z] = $this->sel();
         $this->record($a === $z && mb_strlen($s, 'UTF-8') === 1 && $s !== "\n");
@@ -125,7 +133,9 @@ trait ViewEdit
     /** Deletes the runes from $a to $z. */
     private function deleteRange(int $a, int $z, bool $typing): void
     {
-        if ($a === $z || $this->opts->readOnly) { return; }
+        if ($a === $z || $this->opts->readOnly) {
+            return;
+        }
         $this->record($typing);
         $this->replace(min($a, $z), max($a, $z), '');
     }
@@ -133,7 +143,9 @@ trait ViewEdit
     /** Makes the next edit join the step of the edit before it, unless the action started a step no edit made yet: a composition at a caret starts one that its commit makes. */
     private function joinStep(): void
     {
-        if ($this->mode !== self::NEW_STEP) { $this->mode = self::SAME_STEP; }
+        if ($this->mode !== self::NEW_STEP) {
+            $this->mode = self::SAME_STEP;
+        }
     }
 
     /** Puts the composition into the text, in the typing attributes, as part of the step its start made. */
@@ -145,14 +157,17 @@ trait ViewEdit
             $this->joinStep();
             $this->replace($this->caret, $this->caret, $s);
         }
-        $this->composeCaret = 0; $this->composeSelected = new TextInputRange(0, 0);
+        $this->composeCaret = 0;
+        $this->composeSelected = new TextInputRange(0, 0);
         $this->composing = false;
     }
 
     /** The newlines of other systems as "\n". */
     private static function normalizeNewlines(string $s): string
     {
-        if (!str_contains($s, "\r") && !str_contains($s, "\u{2029}")) { return $s; }
+        if (!str_contains($s, "\r") && !str_contains($s, "\u{2029}")) {
+            return $s;
+        }
         return strtr($s, ["\r\n" => "\n", "\r" => "\n", "\u{2029}" => "\n"]);
     }
 
@@ -168,7 +183,8 @@ trait ViewEdit
         if ($s->list !== ListKind::NoList && $s->indent > 0) {
             $s->indent--;
         } elseif ($s->list !== ListKind::NoList) {
-            $s->list = ListKind::NoList; $s->checked = false;
+            $s->list = ListKind::NoList;
+            $s->checked = false;
         } elseif ($s->heading > 0) {
             $s->heading = 0;
         } elseif ($s->quote) {
@@ -193,7 +209,8 @@ trait ViewEdit
                 if ($s->list !== ListKind::NoList && $s->indent > 0) {
                     $s->indent--;
                 } elseif ($s->list !== ListKind::NoList) {
-                    $s->list = ListKind::NoList; $s->checked = false;
+                    $s->list = ListKind::NoList;
+                    $s->checked = false;
                 } elseif ($s->quote) {
                     $s->quote = false;
                 } elseif ($s->codeBlock && $p > 0 && $this->para($p - 1)->style->codeBlock) {
@@ -204,7 +221,9 @@ trait ViewEdit
                 return true;
             };
             if ($exit(clone $st)) {
-                $this->command(fn(Document $d) => $d->formatParagraphs(function (ParagraphStyle $s) use ($exit): void { $exit($s); }));
+                $this->command(fn(Document $d) => $d->formatParagraphs(function (ParagraphStyle $s) use ($exit): void {
+                    $exit($s);
+                }));
                 return;
             }
         }
@@ -212,10 +231,16 @@ trait ViewEdit
             $line = $this->lineOf($p);
             if (str_starts_with($line, '```') && !str_contains(substr($line, 3), '`')) {
                 $this->editStep(function (Edit $e) use ($ps, $pe): void {
-                    $e->replaceString($ps, $pe, '', new Attributes);
+                    $e->replaceString($ps, $pe, '', new Attributes());
                     $e->formatParagraphs($ps, $ps, function (ParagraphStyle $s): void {
                         $indent = $s->indent;
-                        foreach (get_object_vars(new ParagraphStyle(codeBlock: true, indent: $indent, id: $s->id)) as $k => $v) { $s->$k = $v; }
+                        foreach (get_object_vars(new ParagraphStyle(
+                            codeBlock: true,
+                            indent: $indent,
+                            id: $s->id,
+                        )) as $k => $v) {
+                            $s->$k = $v;
+                        }
                     });
                     $e->select($ps, $ps);
                 });
@@ -233,7 +258,9 @@ trait ViewEdit
             // The new paragraph: after the caret's, or before it at its start, as Notes keeps the item it moves down checked.
             $at = $atStart ? $this->caret - 1 : $this->caret;
             $e->formatParagraphs($at, $at, function (ParagraphStyle $s) use ($atEnd): void {
-                if ($atEnd && $s->heading > 0) { $s->heading = 0; }
+                if ($atEnd && $s->heading > 0) {
+                    $s->heading = 0;
+                }
                 $s->checked = false;
             });
         });
@@ -245,17 +272,25 @@ trait ViewEdit
     /** Runs the Markdown shortcuts after $s was typed at the caret. */
     private function typed(string $s): void
     {
-        if ($this->opts->noMarkdown || $this->opts->readOnly || mb_strlen($s, 'UTF-8') !== 1) { return; }
+        if ($this->opts->noMarkdown || $this->opts->readOnly || mb_strlen($s, 'UTF-8') !== 1) {
+            return;
+        }
         $p = $this->shown->paraAt($this->caret);
         $ps = $this->shown->paraStart($p);
-        if ($this->para($p)->style->codeBlock) { return; }
+        if ($this->para($p)->style->codeBlock) {
+            return;
+        }
         $before = mb_str_split($this->shown->slice($ps, $this->caret)->string(), 1, 'UTF-8');
-        if ($before === []) { return; }
+        if ($before === []) {
+            return;
+        }
         if ($s === ' ') {
             $this->blockShortcut($ps, implode('', array_slice($before, 0, -1)));
             return;
         }
-        if ($s === '*' || $s === '_' || $s === '`' || $s === '~') { $this->inlineShortcut($ps, $before); }
+        if ($s === '*' || $s === '_' || $s === '`' || $s === '~') {
+            $this->inlineShortcut($ps, $before);
+        }
     }
 
     /** Turns what was typed before a space at the start of a paragraph into its style: "# " a heading, "- " a list, "> " a quotation. */
@@ -264,22 +299,48 @@ trait ViewEdit
         $set = null;
         $n = strlen($prefix);
         if ($prefix !== '' && trim($prefix, '#') === '' && $n <= 6) {
-            $set = function (ParagraphStyle $s) use ($n): void { $s->heading = $n; $s->list = ListKind::NoList; $s->checked = false; };
+            $set = function (ParagraphStyle $s) use ($n): void {
+                $s->heading = $n;
+                $s->list = ListKind::NoList;
+                $s->checked = false;
+            };
         } elseif ($prefix === '-' || $prefix === '*' || $prefix === '+') {
-            $set = function (ParagraphStyle $s): void { $s->list = ListKind::Bullets; $s->heading = 0; };
+            $set = function (ParagraphStyle $s): void {
+                $s->list = ListKind::Bullets;
+                $s->heading = 0;
+            };
         } elseif (in_array($prefix, ['[]', '[ ]', '- [ ]', '-[ ]'], true)) {
-            $set = function (ParagraphStyle $s): void { $s->list = ListKind::Tasks; $s->heading = 0; $s->checked = false; };
+            $set = function (ParagraphStyle $s): void {
+                $s->list = ListKind::Tasks;
+                $s->heading = 0;
+                $s->checked = false;
+            };
         } elseif (in_array($prefix, ['[x]', '- [x]', '[X]'], true)) {
-            $set = function (ParagraphStyle $s): void { $s->list = ListKind::Tasks; $s->heading = 0; $s->checked = true; };
+            $set = function (ParagraphStyle $s): void {
+                $s->list = ListKind::Tasks;
+                $s->heading = 0;
+                $s->checked = true;
+            };
         } elseif ($prefix === '>') {
-            $set = function (ParagraphStyle $s): void { $s->quote = true; };
-        } elseif ($n >= 2 && ($prefix[$n - 1] === '.' || $prefix[$n - 1] === ')') && trim(substr($prefix, 0, -1), '0123456789') === '') {
-            $set = function (ParagraphStyle $s): void { $s->list = ListKind::Numbers; $s->heading = 0; };
+            $set = function (ParagraphStyle $s): void {
+                $s->quote = true;
+            };
+        } elseif (
+            $n >= 2
+            && ($prefix[$n - 1] === '.' || $prefix[$n - 1] === ')')
+            && trim(substr($prefix, 0, -1), '0123456789') === ''
+        ) {
+            $set = function (ParagraphStyle $s): void {
+                $s->list = ListKind::Numbers;
+                $s->heading = 0;
+            };
         }
-        if ($set === null) { return; }
+        if ($set === null) {
+            return;
+        }
         $len = mb_strlen($prefix, 'UTF-8') + 1;
         $this->editStep(function (Edit $e) use ($ps, $len, $set): void {
-            $e->replaceString($ps, $ps + $len, '', new Attributes);
+            $e->replaceString($ps, $ps + $len, '', new Attributes());
             $e->formatParagraphs($ps, $ps, $set);
             $e->select($ps, $ps);
         });
@@ -291,24 +352,36 @@ trait ViewEdit
         $n = count($before);
         $last = $before[$n - 1];
         $mark = $last;
-        if (($last === '*' || $last === '~' || $last === '_') && $n >= 2 && $before[$n - 2] === $last) { $mark .= $mark; }
-        if ($last === '~' && strlen($mark) === 1) { return; }
+        if (($last === '*' || $last === '~' || $last === '_') && $n >= 2 && $before[$n - 2] === $last) {
+            $mark .= $mark;
+        }
+        if ($last === '~' && strlen($mark) === 1) {
+            return;
+        }
         $m = strlen($mark);
         $closeAt = $n - $m;
         $space = fn(string $r): bool => MarkdownWriter::isSpace($r);
-        if ($closeAt <= 0 || $space($before[$closeAt - 1])) { return; }
+        if ($closeAt <= 0 || $space($before[$closeAt - 1])) {
+            return;
+        }
         $open = -1;
         for ($i = $closeAt - 1; $i >= 0; $i--) {
-            if (implode('', array_slice($before, $i, min($i + $m, $n) - $i)) === $mark && $i + $m < $closeAt) {
+            if (implode('', array_slice($before, $i, min($i + $m, $n) - $i)) === $mark && ($i + $m) < $closeAt) {
                 // Not the inside of a longer mark, and words right after it.
-                if (($i > 0 && $before[$i - 1] === $last) || $before[$i + $m] === $last || $space($before[$i + $m])) { continue; }
+                if ($i > 0 && $before[$i - 1] === $last || $before[$i + $m] === $last || $space($before[$i + $m])) {
+                    continue;
+                }
                 // An underscore inside a word, as snake_case, is no mark.
-                if ($last === '_' && $i > 0 && preg_match('/^[\pL\pN]$/u', $before[$i - 1]) === 1) { continue; }
+                if ($last === '_' && $i > 0 && preg_match('/^[\pL\pN]$/u', $before[$i - 1]) === 1) {
+                    continue;
+                }
                 $open = $i;
                 break;
             }
         }
-        if ($open < 0) { return; }
+        if ($open < 0) {
+            return;
+        }
         $set = function (Attributes $a) use ($mark): void {
             match ($mark) {
                 '**', '__' => $a->weight = 700,
@@ -317,23 +390,28 @@ trait ViewEdit
                 '~~' => $a->strikethrough = true,
             };
         };
-        $start = $ps + $open; $end = $ps + $closeAt;
+        $start = $ps + $open;
+        $end = $ps + $closeAt;
         $this->editStep(function (Edit $e) use ($start, $end, $m, $set): void {
-            $e->replaceString($end, $end + $m, '', new Attributes);
-            $e->replaceString($start, $start + $m, '', new Attributes);
+            $e->replaceString($end, $end + $m, '', new Attributes());
+            $e->replaceString($start, $start + $m, '', new Attributes());
             $e->format($start, $end - $m, $set);
             $e->select($end - $m, $end - $m);
         });
         // What is typed next is outside the format, as after a closing mark.
-        $this->doc->typing = $start > $ps ? clone $this->doc->text->attrsAt($start - 1)->extending() : new Attributes;
+        $this->doc->typing = $start > $ps ? clone $this->doc->text->attrsAt($start - 1)->extending() : new Attributes();
     }
 
     /** Whether $s is a URL, as ⌘K links one to itself. */
     private static function looksLikeURL(string $s): bool
     {
-        if (strpbrk($s, " \n\t") !== false) { return false; }
+        if (strpbrk($s, " \n\t") !== false) {
+            return false;
+        }
         foreach (['http://', 'https://', 'mailto:', 'www.'] as $prefix) {
-            if (str_starts_with($s, $prefix)) { return true; }
+            if (str_starts_with($s, $prefix)) {
+                return true;
+            }
         }
         return false;
     }
@@ -360,7 +438,9 @@ trait ViewEdit
             default => null,
         };
         if ($cmd === 'link') {
-            if ($this->opts->readOnly) { return false; }
+            if ($this->opts->readOnly) {
+                return false;
+            }
             if ($this->opts->onLinkCommand !== null) {
                 $this->publish();
                 ($this->opts->onLinkCommand)();
@@ -368,14 +448,20 @@ trait ViewEdit
             }
             [$a, $z] = $this->sel();
             $url = trim($this->shown->slice($a, $z)->string());
-            if ($a === $z || !self::looksLikeURL($url)) { return true; }
+            if ($a === $z || !self::looksLikeURL($url)) {
+                return true;
+            }
             $fn = fn(Document $d) => $d->setLink($url);
         } elseif ($fn === null && preg_match('/^heading([0-6])$/', $cmd, $m) === 1) {
-            $level = (int)$m[1];
+            $level = (int) $m[1];
             $fn = fn(Document $d) => $d->setHeading($level);
         }
-        if ($fn === null) { return false; }
-        if ($this->opts->readOnly) { return true; }
+        if ($fn === null) {
+            return false;
+        }
+        if ($this->opts->readOnly) {
+            return true;
+        }
         $this->command($fn);
         return true;
     }

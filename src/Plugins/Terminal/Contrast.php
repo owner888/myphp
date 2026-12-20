@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Terminal;
@@ -41,13 +42,15 @@ final class Contrast
             $f = $v / 255;
             return $f <= 0.04045 ? $f / 12.92 : (($f + 0.055) / 1.055) ** 2.4;
         };
-        return 0.2126 * $lin(($rgb >> 16) & 255) + 0.7152 * $lin(($rgb >> 8) & 255) + 0.0722 * $lin($rgb & 255);
+        return (0.2126 * $lin(($rgb >> 16) & 255)) + (0.7152 * $lin(($rgb >> 8) & 255)) + (0.0722 * $lin($rgb & 255));
     }
 
     /** The contrast ratio of two luminances, from 1 to 21. */
     public static function ratio(float $a, float $b): float
     {
-        if ($a < $b) { [$a, $b] = [$b, $a]; }
+        if ($a < $b) {
+            [$a, $b] = [$b, $a];
+        }
         return ($a + 0.05) / ($b + 0.05);
     }
 }

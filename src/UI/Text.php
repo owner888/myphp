@@ -1,11 +1,13 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
 
 use MyPHP\Native\Mem;
 use MyPHP\Platform\Fonts;
-use MyPHP\Text\{Layout, System};
+use MyPHP\Text\Layout;
+use MyPHP\Text\System;
 
 /**
  * Shaped lines, cached by size and string, painted as glyph quads from the
@@ -50,8 +52,11 @@ final class Text implements TextPainter
 
     private System $system;
 
-    public function __construct(private Fonts $ct, public Atlas $atlas, public ImageAtlas $images)
-    {
+    public function __construct(
+        private Fonts $ct,
+        public Atlas $atlas,
+        public ImageAtlas $images,
+    ) {
         $this->system = new System($ct->engine());
     }
 
@@ -60,29 +65,57 @@ final class Text implements TextPainter
         return $this->system;
     }
 
-    public function paintLayout(DisplayList $list, Layout $l, float $x, float $y, \Closure $colorAt, float $stroke = 0.0, float $blur = 0.0, bool $cutOut = false): void
-    {
+    public function paintLayout(
+        DisplayList $list,
+        Layout $l,
+        float $x,
+        float $y,
+        \Closure $colorAt,
+        float $stroke = 0.0,
+        float $blur = 0.0,
+        bool $cutOut = false,
+    ): void {
         $s = $this->ct->scale();
         $stroke = round($stroke * 4) / 4; // the outlines of a few widths in the atlas, a quarter point apart
         $blur = round($blur * 8) / 8; // and blurs an eighth of a point apart
         foreach ($l->lines as $line) {
-            $lastC = -2; $rgb = 0; $alpha = 1.0; $shade = 0;
+            $lastC = -2;
+            $rgb = 0;
+            $alpha = 1.0;
+            $shade = 0;
             foreach ($line->glyphs as $g) {
                 if ($g->object || $g->font === null) {
                     continue;
                 }
-                if ($g->cluster !== $lastC) { [$rgb, $alpha] = $colorAt($g->cluster); $lastC = $g->cluster; $shade = self::shadeOf($rgb); }
+                if ($g->cluster !== $lastC) {
+                    [$rgb, $alpha] = $colorAt($g->cluster);
+                    $lastC = $g->cluster;
+                    $shade = self::shadeOf($rgb);
+                }
                 if ($alpha <= 0) {
                     continue; // clear: nothing to draw
                 }
                 // Placed as Core Graphics places it: at the position within its pixel left of the pen, on the whole pixel at or below the baseline.
-                $pen = ($x + $g->x) * $s; $ix = floor($pen); $n = $this->ct->positions($g->size * $s);
-                $glyph = $this->glyph($g->font->id, $g->id, $shade, $stroke, $blur, $cutOut && $stroke > 0, min((int)(($pen - $ix) * $n), $n - 1), $n);
+                $pen = ($x + $g->x) * $s;
+                $ix = floor($pen);
+                $n = $this->ct->positions($g->size * $s);
+                $glyph = $this->glyph(
+                    $g->font->id,
+                    $g->id,
+                    $shade,
+                    $stroke,
+                    $blur,
+                    $cutOut && $stroke > 0,
+                    min((int) (($pen - $ix) * $n), $n - 1),
+                    $n,
+                );
                 if ($glyph === null) {
                     continue; // no ink, as a space
                 }
                 [$slot, $color, $ox, $oy, $w, $h] = $glyph;
-                if ($slot !== null) { $this->drawn[] = ['a', $glyph[6], $slot['u'], $slot['v']]; }
+                if ($slot !== null) {
+                    $this->drawn[] = ['a', $glyph[6], $slot['u'], $slot['v']];
+                }
                 $px = ($ix + $ox) / $s;
                 $py = ($this->ct->baseline(($y + $g->y) * $s) - $oy - $h) / $s;
                 if ($color !== null) {
@@ -101,8 +134,10 @@ final class Text implements TextPainter
             if ($g->object || $g->font === null) {
                 continue;
             }
-            $pen = ($x + $g->x) * $scale; $ix = floor($pen); $n = $this->ct->positions($g->size * $scale);
-            $b = $this->ct->rasterize($g->font->id, $g->id, $scale, dx: min((int)(($pen - $ix) * $n), $n - 1) / $n);
+            $pen = ($x + $g->x) * $scale;
+            $ix = floor($pen);
+            $n = $this->ct->positions($g->size * $scale);
+            $b = $this->ct->rasterize($g->font->id, $g->id, $scale, dx: min((int) (($pen - $ix) * $n), $n - 1) / $n);
             if ($b === null) {
                 continue; // no ink, as a space
             }
@@ -112,16 +147,16 @@ final class Text implements TextPainter
                 $mask = implode('', array_map(static fn(string $px): string => $px[3], str_split($mask, 4)));
             }
             // Placed as paintLayout places it: from the pixel the pen is in, the bitmap's bottom oy pixels below the baseline's pixel.
-            $left = (int)$ix + $b['ox'];
-            $top = (int)$this->ct->baseline(($y + $g->y) * $scale) - $b['oy'] - $b['h'];
-            for ($r = max(0, -$top); $r < $b['h'] && $top + $r < $h; $r++) {
+            $left = (int) $ix + $b['ox'];
+            $top = (int) $this->ct->baseline(($y + $g->y) * $scale) - $b['oy'] - $b['h'];
+            for ($r = max(0, -$top); $r < $b['h'] && ($top + $r) < $h; $r++) {
                 $row = ($top + $r) * $w;
-                for ($c = max(0, -$left); $c < $b['w'] && $left + $c < $w; $c++) {
-                    $v = ord($mask[$r * $b['w'] + $c]);
+                for ($c = max(0, -$left); $c < $b['w'] && ($left + $c) < $w; $c++) {
+                    $v = ord($mask[($r * $b['w']) + $c]);
                     if ($v > 0) {
                         $i = $row + $left + $c;
                         $o = ord($out[$i]);
-                        $out[$i] = chr($o + intdiv($v * (255 - $o) + 127, 255)); // one glyph over another, as their quads blend
+                        $out[$i] = chr($o + intdiv(($v * (255 - $o)) + 127, 255)); // one glyph over another, as their quads blend
                     }
                 }
             }
@@ -137,9 +172,11 @@ final class Text implements TextPainter
         }
         $this->ct->setScale($scale);
         $this->atlas->reset();
-        $this->lines = []; $this->users = [];
+        $this->lines = [];
+        $this->users = [];
         $this->offsets = [];
-        $this->colors = []; $this->colorIndex = [];
+        $this->colors = [];
+        $this->colorIndex = [];
         $this->repaint = true;
     }
 
@@ -171,30 +208,55 @@ final class Text implements TextPainter
     public function iconQuad(SVG $svg, float $x, float $y, float $w, float $h, float $rotate = 0.0): ?array
     {
         $s = $this->ct->scale();
-        $dx = round($x * $s) / $s; $dy = round($y * $s) / $s; // snapped to the device grid
-        $pw = (int)round($w * $s); $ph = (int)round($h * $s);
-        if ($pw <= 0 || $ph <= 0 || $pw >= $this->atlas->w || $ph >= $this->atlas->h) { return null; }
+        $dx = round($x * $s) / $s;
+        $dy = round($y * $s) / $s; // snapped to the device grid
+        $pw = (int) round($w * $s);
+        $ph = (int) round($h * $s);
+        if ($pw <= 0 || $ph <= 0 || $pw >= $this->atlas->w || $ph >= $this->atlas->h) {
+            return null;
+        }
         // Turned by a sixteenth of a degree at the finest, in a mask as large as it then covers, around the same center.
-        $rotate = fmod($rotate, 360); if ($rotate < 0) { $rotate += 360; }
-        $rotate = round($rotate * 16) / 16; if ($rotate == 360) { $rotate = 0.0; }
-        $cw = $pw; $ch = $ph;
+        $rotate = fmod($rotate, 360);
+        if ($rotate < 0) {
+            $rotate += 360;
+        }
+        $rotate = round($rotate * 16) / 16;
+        if ($rotate == 360) {
+            $rotate = 0.0;
+        }
+        $cw = $pw;
+        $ch = $ph;
         if ($rotate != 0) {
-            $sin = abs(sin($rotate * M_PI / 180)); $cos = abs(cos($rotate * M_PI / 180));
-            $cw = (int)ceil($pw * $cos + $ph * $sin) + 2; $ch = (int)ceil($pw * $sin + $ph * $cos) + 2;
-            $cw += ($cw - $pw) & 1; $ch += ($ch - $ph) & 1; // of the same parity, so that the center stays on the grid
-            if ($cw >= $this->atlas->w || $ch >= $this->atlas->h) { return null; }
+            $sin = abs(sin(($rotate * M_PI) / 180));
+            $cos = abs(cos(($rotate * M_PI) / 180));
+            $cw = (int) ceil(($pw * $cos) + ($ph * $sin)) + 2;
+            $ch = (int) ceil(($pw * $sin) + ($ph * $cos)) + 2;
+            $cw += ($cw - $pw) & 1;
+            $ch += ($ch - $ph) & 1; // of the same parity, so that the center stays on the grid
+            if ($cw >= $this->atlas->w || $ch >= $this->atlas->h) {
+                return null;
+            }
         }
         $key = "s{$svg->id}/{$pw}x{$ph}/$rotate";
         $slot = $this->atlas->get($key);
         if ($slot === null) {
-            $mask = $rotate != 0 ? $svg->doc->rotatedAlphaBytes($pw, $ph, $cw, $ch, $rotate) : $svg->doc->alphaBytes($pw, $ph);
+            $mask = $rotate != 0
+                ? $svg->doc->rotatedAlphaBytes($pw, $ph, $cw, $ch, $rotate)
+                : $svg->doc->alphaBytes($pw, $ph);
             $rows = Mem::alloc($cw * $ch);
             \FFI::memcpy($rows, $mask, $cw * $ch);
             $slot = $this->place($key, $cw, $ch, Mem::addr($rows));
             Mem::free($rows);
         }
         $this->drawn[] = ['a', $key, $slot['u'], $slot['v']];
-        return [$dx - ($cw - $pw) / 2 / $s, $dy - ($ch - $ph) / 2 / $s, $cw / $s, $ch / $s, $slot['u'], $slot['v']];
+        return [
+            $dx - ((($cw - $pw) / 2) / $s),
+            $dy - ((($ch - $ph) / 2) / $s),
+            $cw / $s,
+            $ch / $s,
+            $slot['u'],
+            $slot['v'],
+        ];
     }
 
     public function svgSlot(SVG $svg, int $w, int $h, int $current): array
@@ -203,7 +265,7 @@ final class Text implements TextPainter
         $pic = $this->pictures[$key] ?? null;
         if ($pic === null) {
             $doc = $svg->doc;
-            $rgba = [($current >> 16 & 255) / 255, ($current >> 8 & 255) / 255, ($current & 255) / 255, 1.0];
+            $rgba = [(($current >> 16) & 255) / 255, (($current >> 8) & 255) / 255, ($current & 255) / 255, 1.0];
             $pic = Image::decoded(static fn(): array => $doc->decodePixels($w, $h, $rgba, true));
             $pic->releasePixels(); // freed from CPU RAM as soon as imageSlot() uploads it to the GPU atlas
             $this->pictures[$key] = $pic;
@@ -233,34 +295,63 @@ final class Text implements TextPainter
     public function pathQuad(Path $path, float $width, ?\Closure $visible = null): array
     {
         $b = $path->bounds();
-        if ($b === null) { return []; }
-        $s = $this->ct->scale(); $hw = $path->reach($width); // past half the width where square caps and miters reach
-        $x0 = floor(($b[0] - $hw) * $s) / $s; $y0 = floor(($b[1] - $hw) * $s) / $s; // on the device grid
-        $w = (int)ceil(($b[2] + $hw - $x0) * $s) + 1; $h = (int)ceil(($b[3] + $hw - $y0) * $s) + 1;
-        $key = 'p' . max($width, 0) / 2;
+        if ($b === null) {
+            return [];
+        }
+        $s = $this->ct->scale();
+        $hw = $path->reach($width); // past half the width where square caps and miters reach
+        $x0 = floor(($b[0] - $hw) * $s) / $s;
+        $y0 = floor(($b[1] - $hw) * $s) / $s; // on the device grid
+        $w = (int) ceil(($b[2] + $hw - $x0) * $s) + 1;
+        $h = (int) ceil(($b[3] + $hw - $y0) * $s) + 1;
+        $key = 'p' . (max($width, 0) / 2);
         if ($width > 0 && ($path->cap !== Path::CAP_ROUND || $path->join !== Path::JOIN_ROUND || $path->dash !== [])) {
-            $key .= "|$path->cap,$path->join," . ($path->join === Path::JOIN_MITER ? $path->miter : '') . '|' . implode(',', $path->dash);
+            $key .=
+                "|$path->cap,$path->join,"
+                . ($path->join === Path::JOIN_MITER ? $path->miter : '')
+                . '|'
+                . implode(',', $path->dash);
             if ($path->dash !== []) { // where each subpath starts in the dashes, within one pattern, to a quarter of a pixel: an offset going around it again draws the same masks
                 $total = array_sum($path->dash);
-                foreach ($path->phases ?? [0.0] as $ph) { $o = fmod($path->dashOffset + $ph, $total); $key .= '@' . (int)round(($o < 0 ? $o + $total : $o) * $s * 4); }
+                foreach ($path->phases ?? [0.0] as $ph) {
+                    $o = fmod($path->dashOffset + $ph, $total);
+                    $key .= '@' . (int) round(($o < 0 ? $o + $total : $o) * $s * 4);
+                }
             }
         }
         foreach ($path->cmds as $c) {
             $key .= chr($c[0]);
-            $n = match ($c[0]) { Path::MOVE, Path::LINE => 1, Path::QUAD => 2, Path::CUBE => 3, default => 0 };
-            for ($i = 0; $i < $n; $i++) { $key .= pack('VV', (int)round(($c[1 + 2 * $i] - $x0) * $s * 4) & 0xffffffff, (int)round(($c[2 + 2 * $i] - $y0) * $s * 4) & 0xffffffff); }
+            $n = match ($c[0]) {
+                Path::MOVE, Path::LINE => 1,
+                Path::QUAD => 2,
+                Path::CUBE => 3,
+                default => 0,
+            };
+            for ($i = 0; $i < $n; $i++) {
+                $key .= pack(
+                    'VV',
+                    (int) round(($c[1 + (2 * $i)] - $x0) * $s * 4) & 0xffffffff,
+                    (int) round(($c[2 + (2 * $i)] - $y0) * $s * 4) & 0xffffffff,
+                );
+            }
         }
         if ($w < $this->atlas->w && $h < $this->atlas->h) { // the atlas keeps a pixel of padding beside each bitmap
             return [$this->pathMask($key, $path, $width, $x0, $y0, $w, $h)];
         }
-        $t = self::PATH_TILE; $quads = [];
+        $t = self::PATH_TILE;
+        $quads = [];
         for ($ty = 0; $ty < $h; $ty += $t) {
             for ($tx = 0; $tx < $w; $tx += $t) {
                 [$tw, $th] = [min($t, $w - $tx), min($t, $h - $ty)];
-                $qx = $x0 + $tx / $s; $qy = $y0 + $ty / $s;
-                if ($visible !== null && !$visible($qx, $qy, $tw / $s, $th / $s)) { continue; }
+                $qx = $x0 + ($tx / $s);
+                $qy = $y0 + ($ty / $s);
+                if ($visible !== null && !$visible($qx, $qy, $tw / $s, $th / $s)) {
+                    continue;
+                }
                 $q = $this->pathMask($key . "/$tx,$ty", $path, $width, $qx, $qy, $tw, $th);
-                if ($q !== null) { $quads[] = $q; }
+                if ($q !== null) {
+                    $quads[] = $q;
+                }
             }
         }
         return $quads;
@@ -270,12 +361,19 @@ final class Text implements TextPainter
     private function pathMask(string $key, Path $path, float $width, float $x0, float $y0, int $w, int $h): ?array
     {
         $s = $this->ct->scale();
-        if (isset($this->emptyTiles[$key])) { return null; }
+        if (isset($this->emptyTiles[$key])) {
+            return null;
+        }
         $slot = $this->atlas->get($this->sharedTiles[$key] ?? $key);
         if ($slot === null) {
             $mask = Svg\Mask::of($path, $width, $s, $x0, $y0, $w, $h);
-            if (strspn($mask, "\0") === strlen($mask)) { $this->emptyTiles[$key] = true; return null; }
-            if ($w === self::PATH_TILE && $h === self::PATH_TILE && strspn($mask, "\xff") === strlen($mask)) { $key = $this->sharedTiles[$key] = 'full-tile'; } // covered whole: one mask for all such
+            if (strspn($mask, "\0") === strlen($mask)) {
+                $this->emptyTiles[$key] = true;
+                return null;
+            }
+            if ($w === self::PATH_TILE && $h === self::PATH_TILE && strspn($mask, "\xff") === strlen($mask)) {
+                $key = $this->sharedTiles[$key] = 'full-tile';
+            } // covered whole: one mask for all such
             $slot = $this->atlas->get($key);
             if ($slot === null) {
                 $rows = Mem::alloc($w * $h);
@@ -296,13 +394,23 @@ final class Text implements TextPainter
      * atlas; with its offsets and size in pixels; null without ink.
      * @return ?array{0: ?array{u: int, v: int, w: int, h: int}, 1: ?Image, 2: int, 3: int, 4: int, 5: int, 6?: string} 6: the mask's key
      */
-    private function glyph(int $font, int $id, int $shade, float $stroke = 0.0, float $blur = 0.0, bool $cutOut = false, int $q = 0, int $n = 1): ?array
-    {
+    private function glyph(
+        int $font,
+        int $id,
+        int $shade,
+        float $stroke = 0.0,
+        float $blur = 0.0,
+        bool $cutOut = false,
+        int $q = 0,
+        int $n = 1,
+    ): ?array {
         $base = $q === 0 ? "$font:$id" : "$font:$id/$q"; // drawn at position $q of the $n within a pixel (Fonts::positions)
         if ($stroke > 0 || $blur > 0) { // its outline (a mask of the glyph grown by it, the glyph cut out of it or not), or it blurred: unsmoothed, of no shade
             $key = "$base:o$stroke" . ($blur > 0 ? ":b$blur" : '') . ($cutOut ? ':c' : '');
             $slot = $this->atlas->get($key);
-            $b = $slot !== null || isset($this->colorIndex[$base]) ? null : $this->ct->rasterize($font, $id, null, -1, $stroke, $blur, $cutOut, $q / $n);
+            $b = $slot !== null || isset($this->colorIndex[$base])
+                ? null
+                : $this->ct->rasterize($font, $id, null, -1, $stroke, $blur, $cutOut, $q / $n);
             if ($b !== null) {
                 $slot = $this->place($key, $b['w'], $b['h'], $b['addr']);
                 Mem::free($b['rows']);
@@ -315,6 +423,7 @@ final class Text implements TextPainter
             if ($stroke > 0 || !$this->ct->isColor($font)) {
                 return null; // no ink, or a color glyph's outline: it has none
             }
+
             // a color glyph blurred: it is its own picture, drawn as it is
         }
         if (isset($this->colorIndex[$base])) {
@@ -360,7 +469,10 @@ final class Text implements TextPainter
             foreach ($this->atlas->evict($w, $h) as $k) { // the lines drawn from it made again from what is left
                 unset($this->offsets[$k]);
                 foreach ($this->users[$k] ?? [] as $line => $_) {
-                    if (isset($this->lines[$line])) { $this->lines[$line]['quads'] = []; unset($this->lines[$line]['hot'], $this->lines[$line]['marked'], $this->lines[$line]['made']); }
+                    if (isset($this->lines[$line])) {
+                        $this->lines[$line]['quads'] = [];
+                        unset($this->lines[$line]['hot'], $this->lines[$line]['marked'], $this->lines[$line]['made']);
+                    }
                 }
                 unset($this->users[$k]);
             }
@@ -368,7 +480,9 @@ final class Text implements TextPainter
         }
         if ($slot === null) {
             $this->resetAtlas();
-            $slot = $this->atlas->add($key, $w, $h, $src) ?? throw new \RuntimeException("myphp: a bitmap of {$w}x{$h} is larger than the glyph atlas");
+            $slot = $this->atlas->add($key, $w, $h, $src) ?? throw new \RuntimeException(
+                "myphp: a bitmap of {$w}x{$h} is larger than the glyph atlas",
+            );
         }
         return $slot;
     }
@@ -376,7 +490,11 @@ final class Text implements TextPainter
     /** Starts the atlas over: every cached line refers to slots that are gone; the color glyphs, in the image atlas, keep theirs. */
     private function resetAtlas(): void
     {
-        $this->atlas->reset(); $this->lines = []; $this->users = []; $this->resets++; $this->repaint = true;
+        $this->atlas->reset();
+        $this->lines = [];
+        $this->users = [];
+        $this->resets++;
+        $this->repaint = true;
         $this->offsets = array_intersect_key($this->offsets, $this->colorIndex);
     }
 
@@ -385,7 +503,18 @@ final class Text implements TextPainter
     {
         $s = $this->ct->scale();
         $slot = $this->imageSlot($img);
-        $list->image($x, $y, $img->w / $s, $img->h / $s, $slot['u'], $slot['v'], $img->w, $img->h, $slot['page'], $alpha);
+        $list->image(
+            $x,
+            $y,
+            $img->w / $s,
+            $img->h / $s,
+            $slot['u'],
+            $slot['v'],
+            $img->w,
+            $img->h,
+            $slot['page'],
+            $alpha,
+        );
     }
 
     /** Call once per frame: ages the cache and sweeps stale lines now and then. */
@@ -396,21 +525,27 @@ final class Text implements TextPainter
         $this->atlas->frame = $this->gen; // what this frame draws from stays
         $this->system->endFrame();
         $this->images->beginFrame();
-        if ($this->gen % self::SWEEP_EVERY === 0) {
+        if (($this->gen % self::SWEEP_EVERY) === 0) {
             $limit = $this->gen - self::KEEP_FRAMES;
             foreach ($this->lines as $key => $l) {
                 if ($l['gen'] < $limit) {
                     unset($this->lines[$key]);
-                } elseif ($l['gen'] < $this->gen - 1 && isset($l['hot'])) {
+                } elseif ($l['gen'] < ($this->gen - 1) && isset($l['hot'])) {
                     unset($this->lines[$key]['hot']); // out of view: the packed quads are enough until it shows again
                 }
             }
             foreach ($this->users as $k => $lines) { // the lines gone let go of the slots they drew from
                 $lines = array_intersect_key($lines, $this->lines);
-                if ($lines === []) { unset($this->users[$k]); } else { $this->users[$k] = $lines; }
+                if ($lines === []) {
+                    unset($this->users[$k]);
+                } else {
+                    $this->users[$k] = $lines;
+                }
             }
             foreach ($this->pictureUsed as $key => $used) { // the pictures no frame drew for a while are forgotten
-                if ($used < $limit) { unset($this->pictures[$key], $this->pictureUsed[$key]); }
+                if ($used < $limit) {
+                    unset($this->pictures[$key], $this->pictureUsed[$key]);
+                }
             }
         }
     }
@@ -424,7 +559,9 @@ final class Text implements TextPainter
     {
         $out = [];
         foreach (array_slice($this->drawn, $mark) as $d) {
-            if ($d[0] === 'l') { $d[] = $this->lines[$d[1]]['made'][$d[2]] ?? 0; } // the make of its quads drawn
+            if ($d[0] === 'l') {
+                $d[] = $this->lines[$d[1]]['made'][$d[2]] ?? 0;
+            } // the make of its quads drawn
             $out[] = $d;
         }
         return $out;
@@ -435,22 +572,36 @@ final class Text implements TextPainter
         foreach ($drawn as $d) {
             switch ($d[0]) {
                 case 'l':
-                    if (($this->lines[$d[1]]['made'][$d[2]] ?? -1) !== $d[3]) { return false; } // its quads made again since, or gone with a slot evicted
+                    if (($this->lines[$d[1]]['made'][$d[2]] ?? -1) !== $d[3]) {
+                        return false;
+                    } // its quads made again since, or gone with a slot evicted
                     $this->lines[$d[1]]['gen'] = $this->gen;
                     $this->quads($d[1], $d[2]); // its slots kept for this frame, its quads hot
                     break;
                 case 'a':
                     $slot = $this->atlas->get($d[1]);
-                    if ($slot === null || $slot['u'] !== $d[2] || $slot['v'] !== $d[3]) { return false; }
+                    if ($slot === null || $slot['u'] !== $d[2] || $slot['v'] !== $d[3]) {
+                        return false;
+                    }
                     $this->drawn[] = $d;
                     break;
                 case 'i':
                     $slot = $this->images->get($d[1]);
-                    if ($slot === null || $slot['u'] !== $d[2] || $slot['v'] !== $d[3] || $slot['page'] !== $d[4] || $d[5]->updated) { return false; }
+                    if (
+                        $slot === null
+                        || $slot['u'] !== $d[2]
+                        || $slot['v'] !== $d[3]
+                        || $slot['page'] !== $d[4]
+                        || $d[5]->updated
+                    ) {
+                        return false;
+                    }
                     $this->drawn[] = $d;
                     break;
                 case 'p':
-                    if (!isset($this->pictures[$d[1]])) { return false; }
+                    if (!isset($this->pictures[$d[1]])) {
+                        return false;
+                    }
                     $this->pictureUsed[$d[1]] = $this->gen;
                     $this->drawn[] = $d;
                     break;
@@ -499,58 +650,114 @@ final class Text implements TextPainter
 
     public function indexForX(string $text, float $size, float $x, int $style = 0): int
     {
-        $best = 0; $bestD = INF;
+        $best = 0;
+        $bestD = INF;
         foreach ($this->carets($text, $size, $style) as $u => $cx) {
             if (($d = abs($cx - $x)) < $bestD) {
-                $bestD = $d; $best = $u;
+                $bestD = $d;
+                $best = $u;
             }
         }
         return TextState::byteIndex($text, $best);
     }
 
     /** Paints $text with its top-left corner at ($x, $y), in points. */
-    public function paint(DisplayList $list, string $text, float $size, float $x, float $y, int $rgb, float $alpha = 1.0, int $style = 0): void
-    {
+    public function paint(
+        DisplayList $list,
+        string $text,
+        float $size,
+        float $x,
+        float $y,
+        int $rgb,
+        float $alpha = 1.0,
+        int $style = 0,
+    ): void {
         $l = $this->line($text, $size, $style);
-        if ($l['glyphs'] === '') { return; }
+        if ($l['glyphs'] === '') {
+            return;
+        }
         [$x, $baseline, $phase] = $this->origin($x, $y + $l['ascent']);
         $q = $this->quads($l['key'], self::shadeOf($rgb) . "|$phase");
         for ($i = 1, $n = count($q); $i <= $n; $i += 7) {
             if ($q[$i + 4] < 0) { // a color glyph: v is its picture
-                $this->paintColor($list, $this->colors[(int)$q[$i + 5]], $x + $q[$i], $baseline + $q[$i + 1], $alpha);
+                $this->paintColor($list, $this->colors[(int) $q[$i + 5]], $x + $q[$i], $baseline + $q[$i + 1], $alpha);
                 continue;
             }
-            $list->glyph($x + $q[$i], $baseline + $q[$i + 1], $q[$i + 2], $q[$i + 3], $rgb, $alpha, (int)$q[$i + 4], (int)$q[$i + 5]);
+            $list->glyph(
+                $x + $q[$i],
+                $baseline + $q[$i + 1],
+                $q[$i + 2],
+                $q[$i + 3],
+                $rgb,
+                $alpha,
+                (int) $q[$i + 4],
+                (int) $q[$i + 5],
+            );
         }
     }
 
-    public function paintRuns(DisplayList $list, string $text, float $size, float $x, float $y, int $style, \Closure $colorAt): void
-    {
+    public function paintRuns(
+        DisplayList $list,
+        string $text,
+        float $size,
+        float $x,
+        float $y,
+        int $style,
+        \Closure $colorAt,
+    ): void {
         $l = $this->line($text, $size, $style);
-        if ($l['glyphs'] === '') { return; }
+        if ($l['glyphs'] === '') {
+            return;
+        }
         [$x, $baseline, $phase] = $this->origin($x, $y + $l['ascent']);
         $bytes = null; // the byte each UTF-16 index starts at, for text beyond ASCII
         if (preg_match('/[\x80-\xFF]/', $text) === 1) {
-            $bytes = []; $b = 0;
-            foreach (mb_str_split($text, 1, 'UTF-8') as $r) { $bytes[] = $b; if (strlen($r) === 4) { $bytes[] = $b; } $b += strlen($r); }
+            $bytes = [];
+            $b = 0;
+            foreach (mb_str_split($text, 1, 'UTF-8') as $r) {
+                $bytes[] = $b;
+                if (strlen($r) === 4) {
+                    $bytes[] = $b;
+                }
+                $b += strlen($r);
+            }
             $bytes[] = $b;
         }
         $key = $l['key'];
         $q = $this->quads($key, "0|$phase"); // the glyphs are alike in every shade's quads: the indexes are read from these
         $qs = [];
-        $lastU = -1; $rgb = 0; $alpha = 1.0; $shown = $q;
+        $lastU = -1;
+        $rgb = 0;
+        $alpha = 1.0;
+        $shown = $q;
         for ($i = 1, $n = count($q); $i <= $n; $i += 7) {
-            $u = (int)$q[$i + 6];
+            $u = (int) $q[$i + 6];
             if ($u !== $lastU) {
-                [$rgb, $alpha] = $colorAt($bytes === null ? $u : $bytes[$u]); $lastU = $u;
+                [$rgb, $alpha] = $colorAt($bytes === null ? $u : $bytes[$u]);
+                $lastU = $u;
                 $shade = self::shadeOf($rgb);
                 $shown = $qs[$shade] ??= $shade === 0 ? $q : $this->quads($key, "$shade|$phase");
             }
             if ($shown[$i + 4] < 0) {
-                $this->paintColor($list, $this->colors[(int)$shown[$i + 5]], $x + $shown[$i], $baseline + $shown[$i + 1], $alpha);
+                $this->paintColor(
+                    $list,
+                    $this->colors[(int) $shown[$i + 5]],
+                    $x + $shown[$i],
+                    $baseline + $shown[$i + 1],
+                    $alpha,
+                );
                 continue;
             }
-            $list->glyph($x + $shown[$i], $baseline + $shown[$i + 1], $shown[$i + 2], $shown[$i + 3], $rgb, $alpha, (int)$shown[$i + 4], (int)$shown[$i + 5]);
+            $list->glyph(
+                $x + $shown[$i],
+                $baseline + $shown[$i + 1],
+                $shown[$i + 2],
+                $shown[$i + 3],
+                $rgb,
+                $alpha,
+                (int) $shown[$i + 4],
+                (int) $shown[$i + 5],
+            );
         }
     }
 
@@ -564,7 +771,7 @@ final class Text implements TextPainter
     {
         $s = $this->ct->scale();
         $ix = floor($x * $s);
-        return [$ix / $s, $this->ct->baseline($baseline * $s) / $s, $x * $s - $ix];
+        return [$ix / $s, $this->ct->baseline($baseline * $s) / $s, ($x * $s) - $ix];
     }
 
     /**
@@ -580,24 +787,42 @@ final class Text implements TextPainter
     {
         $this->drawn[] = ['l', $key, $v];
         if (($this->lines[$key]['marked'][$v] ?? -1) !== $this->gen && isset($this->lines[$key]['slots'][$v])) { // its glyphs drawn from this frame: kept in the atlas (Atlas::evict)
-            foreach ($this->lines[$key]['slots'][$v] as $k) { $this->atlas->mark($k); }
+            foreach ($this->lines[$key]['slots'][$v] as $k) {
+                $this->atlas->mark($k);
+            }
             $this->lines[$key]['marked'][$v] = $this->gen;
         }
-        if (isset($this->lines[$key]['hot'][$v])) { return $this->lines[$key]['hot'][$v]; }
+        if (isset($this->lines[$key]['hot'][$v])) {
+            return $this->lines[$key]['hot'][$v];
+        }
         $packed = $this->lines[$key]['quads'][$v] ?? null;
         if ($packed === null) {
             $s = $this->ct->scale();
-            [$shade, $phase] = explode('|', $v); $shade = (int)$shade; $phase = (float)$phase;
+            [$shade, $phase] = explode('|', $v);
+            $shade = (int) $shade;
+            $phase = (float) $phase;
             $n = $this->lines[$key]['n'];
-            $packed = ''; $slots = [];
+            $packed = '';
+            $slots = [];
             foreach (str_split($this->lines[$key]['glyphs'], self::GLYPH_BYTES) as $g) {
-                ['x' => $px, 'y' => $py, 'font' => $font, 'id' => $id, 'index' => $index] = unpack('ex/ey/qfont/Vid/Vindex', $g);
-                $pen = $phase + $px; $ix = floor($pen); $q = min((int)(($pen - $ix) * $n), $n - 1);
+                ['x' => $px, 'y' => $py, 'font' => $font, 'id' => $id, 'index' => $index] = unpack(
+                    'ex/ey/qfont/Vid/Vindex',
+                    $g,
+                );
+                $pen = $phase + $px;
+                $ix = floor($pen);
+                $q = min((int) (($pen - $ix) * $n), $n - 1);
                 $glyph = $this->glyph($font, $id, $shade, q: $q, n: $n);
-                if ($glyph === null) { continue; } // no ink, as a space, in every shade
+                if ($glyph === null) {
+                    continue;
+                } // no ink, as a space, in every shade
                 [$slot, $color, $ox, $oy, $w, $h] = $glyph;
-                if ($color === null) { $slots[$glyph[6]] = true; }
-                [$u, $uv] = $color === null ? [$slot['u'], $slot['v']] : [-1, $this->colorIndex[$q === 0 ? "$font:$id" : "$font:$id/$q"]]; // a color glyph's u is -1, its v the index of its picture
+                if ($color === null) {
+                    $slots[$glyph[6]] = true;
+                }
+                [$u, $uv] = $color === null
+                    ? [$slot['u'], $slot['v']]
+                    : [-1, $this->colorIndex[$q === 0 ? "$font:$id" : "$font:$id/$q"]]; // a color glyph's u is -1, its v the index of its picture
                 $packed .= pack('g7', ($ix + $ox) / $s, ($py - $oy - $h) / $s, $w / $s, $h / $s, $u, $uv, $index);
             }
             if (!isset($this->lines[$key])) { // the atlas started over meanwhile: the frame paints again
@@ -606,7 +831,9 @@ final class Text implements TextPainter
             $this->lines[$key]['quads'][$v] = $packed;
             $this->lines[$key]['made'][$v] = ++$this->makes;
             $this->lines[$key]['slots'][$v] = array_keys($slots);
-            foreach ($slots as $k => $_) { $this->users[$k][$key] = true; }
+            foreach ($slots as $k => $_) {
+                $this->users[$k][$key] = true;
+            }
             $this->lines[$key]['marked'][$v] = $this->gen;
         }
         return $this->lines[$key]['hot'][$v] = $packed === '' ? [] : unpack('g*', $packed);
@@ -644,8 +871,16 @@ final class Text implements TextPainter
             $glyphs .= pack('eeqVV', $g['x'] * $s, round(-$g['y'] * $s), $g['font'], $g['glyph'], $g['index']); // in device pixels, the pen where it is: placed as painted (quads)
         }
         return [
-            'key' => "$size:$style\0$text", 'w' => $shaped['width'], 'min' => self::minOf($text, $shaped['carets']), 'h' => $shaped['ascent'] + $shaped['descent'],
-            'ascent' => $shaped['ascent'], 'n' => $this->ct->positions($size * $s), 'glyphs' => $glyphs, 'quads' => [], 'carets' => $carets ? $shaped['carets'] : null, 'gen' => $this->gen,
+            'key' => "$size:$style\0$text",
+            'w' => $shaped['width'],
+            'min' => self::minOf($text, $shaped['carets']),
+            'h' => $shaped['ascent'] + $shaped['descent'],
+            'ascent' => $shaped['ascent'],
+            'n' => $this->ct->positions($size * $s),
+            'glyphs' => $glyphs,
+            'quads' => [],
+            'carets' => $carets ? $shaped['carets'] : null,
+            'gen' => $this->gen,
         ];
     }
 
@@ -653,7 +888,9 @@ final class Text implements TextPainter
     private static function minOf(string $text, array $carets): float
     {
         $runes = \MyPHP\Text\System::runes($text);
-        $x = []; $u = 0; $last = 0.0;
+        $x = [];
+        $u = 0;
+        $last = 0.0;
         foreach ($runes as $i => $r) {
             $last = $carets[$u] ?? $last;
             $x[$i] = $last;
@@ -671,8 +908,17 @@ final class Text implements TextPainter
     public static function shadeOf(int $rgb): int
     {
         static $linear = null;
-        $linear ??= array_map(static function (int $i): float { $v = $i / 255; return $v <= 0.04045 ? $v / 12.92 : (($v + 0.055) / 1.055) ** 2.4; }, range(0, 255));
-        $y = 0.2126 * $linear[$rgb >> 16 & 255] + 0.7152 * $linear[$rgb >> 8 & 255] + 0.0722 * $linear[$rgb & 255];
-        return (int)min($y * 4 + 0.5, 3);
+        $linear ??= array_map(
+            static function (int $i): float {
+                $v = $i / 255;
+                return $v <= 0.04045 ? $v / 12.92 : (($v + 0.055) / 1.055) ** 2.4;
+            },
+            range(0, 255),
+        );
+        $y =
+            (0.2126 * $linear[($rgb >> 16) & 255])
+            + (0.7152 * $linear[($rgb >> 8) & 255])
+            + (0.0722 * $linear[$rgb & 255]);
+        return (int) min(($y * 4) + 0.5, 3);
     }
 }

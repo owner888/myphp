@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -21,8 +22,12 @@ final class KeyframeSequence
      * $from is the first value the first time through, which interrupting
      * a sequence starts from.
      */
-    public function __construct(array $frames, public KeyframeOptions $options, public int $start, public float $from)
-    {
+    public function __construct(
+        array $frames,
+        public KeyframeOptions $options,
+        public int $start,
+        public float $from,
+    ) {
         foreach ($frames as $f) {
             $this->frames[] = [Motion::ns($f->at), $f->value, $f->ease];
         }
@@ -37,7 +42,7 @@ final class KeyframeSequence
 
     public function final(): float
     {
-        if ($this->options->alternate && $this->plays() % 2 === 0) {
+        if ($this->options->alternate && ($this->plays() % 2) === 0) {
             return $this->frames[0][1];
         }
         return array_last($this->frames)[1];
@@ -54,7 +59,13 @@ final class KeyframeSequence
             return [$this->from, false]; // delayed
         }
         $d = array_last($this->frames)[0];
-        [$at, $iteration, $done] = Motion::playhead($elapsed, $d, $this->options->repeat, $this->options->alternate, Motion::ns($this->options->repeatDelay));
+        [$at, $iteration, $done] = Motion::playhead(
+            $elapsed,
+            $d,
+            $this->options->repeat,
+            $this->options->alternate,
+            Motion::ns($this->options->repeatDelay),
+        );
         if ($done) {
             return [$this->final(), true];
         }
@@ -69,7 +80,7 @@ final class KeyframeSequence
             }
             $t = ($at - $aAt) / ($bAt - $aAt);
             $e = $ease === null ? $t : $ease($t);
-            return [$aValue + ($bValue - $aValue) * $e, false];
+            return [$aValue + (($bValue - $aValue) * $e), false];
         }
         return [$this->final(), false];
     }

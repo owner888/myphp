@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -44,16 +45,25 @@ final class URLSession
      * didSendBodyData is told how the request's body goes and its didReceive each piece of the answer.
      * @return array{0: string, 1: HTTPURLResponse} [$data, $response]
      */
-    public function data(URLRequest|string|null $from = null, URLRequest|string|null $for = null, ?URLSessionTaskDelegate $delegate = null): array
-    {
+    public function data(
+        URLRequest|string|null $from = null,
+        URLRequest|string|null $for = null,
+        ?URLSessionTaskDelegate $delegate = null,
+    ): array {
         $target = $for ?? $from ?? throw new \InvalidArgumentException('URLSession::data requires a URL or URLRequest');
         $req = is_string($target) ? new URLRequest($target) : $target;
         $headers = array_merge($this->defaultHeaders, $req->allHTTPHeaderFields);
         $timeout = $req->timeoutInterval > 0 ? $req->timeoutInterval : $this->timeoutInterval;
         $task = new URLSessionTask($req);
-        $r = Http::request($req->httpMethod, $req->url, $headers, $req->httpBody, $timeout,
+        $r = Http::request(
+            $req->httpMethod,
+            $req->url,
+            $headers,
+            $req->httpBody,
+            $timeout,
             $this->told($delegate, $task),
-            onData: $delegate === null ? null : fn(string $chunk) => $delegate->didReceive($this, $task, $chunk));
+            onData: $delegate === null ? null : fn(string $chunk) => $delegate->didReceive($this, $task, $chunk),
+        );
         return [$r->body, new HTTPURLResponse($req->url, $r->status, $r->headers)];
     }
 
@@ -63,8 +73,12 @@ final class URLSession
      * @param array<string, mixed>|string|null $from
      * @return array{0: string, 1: HTTPURLResponse}
      */
-    public function upload(URLRequest|string $for, array|string|null $from = null, ?string $fromFile = null, ?URLSessionTaskDelegate $delegate = null): array
-    {
+    public function upload(
+        URLRequest|string $for,
+        array|string|null $from = null,
+        ?string $fromFile = null,
+        ?URLSessionTaskDelegate $delegate = null,
+    ): array {
         $req = is_string($for) ? new URLRequest($for, 'POST') : clone $for;
         if ($req->httpMethod === 'GET') {
             $req->httpMethod = 'POST';
@@ -90,17 +104,28 @@ final class URLSession
      * `$task->cancel()` ends the download (URLError cancelled; no file is left).
      * @return array{0: string, 1: HTTPURLResponse} [$tempFilePath, $response]
      */
-    public function download(URLRequest|string|null $from = null, URLRequest|string|null $for = null, ?URLSessionTaskDelegate $delegate = null): array
-    {
-        $target = $for ?? $from ?? throw new \InvalidArgumentException('URLSession::download requires a URL or URLRequest');
+    public function download(
+        URLRequest|string|null $from = null,
+        URLRequest|string|null $for = null,
+        ?URLSessionTaskDelegate $delegate = null,
+    ): array {
+        $target =
+            $for ?? $from ?? throw new \InvalidArgumentException('URLSession::download requires a URL or URLRequest');
         $req = is_string($target) ? new URLRequest($target) : $target;
         $headers = array_merge($this->defaultHeaders, $req->allHTTPHeaderFields);
         $timeout = $req->timeoutInterval > 0 ? $req->timeoutInterval : $this->timeoutInterval;
-        $tmp = tempnam(sys_get_temp_dir(), 'myphp-dl-') ?: (sys_get_temp_dir() . '/myphp-dl-' . bin2hex(random_bytes(6)));
+        $tmp = tempnam(sys_get_temp_dir(), 'myphp-dl-') ?: sys_get_temp_dir() . '/myphp-dl-' . bin2hex(random_bytes(6));
         $task = new URLSessionTask($req);
         try {
-            $r = Http::request($req->httpMethod, $req->url, $headers, $req->httpBody, $timeout,
-                $this->told($delegate, $task, download: true), saveTo: $tmp);
+            $r = Http::request(
+                $req->httpMethod,
+                $req->url,
+                $headers,
+                $req->httpBody,
+                $timeout,
+                $this->told($delegate, $task, download: true),
+                saveTo: $tmp,
+            );
         } catch (\Throwable $e) {
             @unlink($tmp);
             throw $e;
@@ -119,7 +144,13 @@ final class URLSession
             return null;
         }
         $sent = $written = 0;
-        return function (int $uploadTotal, int $uploadNow, int $downloadTotal, int $downloadNow) use ($delegate, $task, $download, &$sent, &$written): bool {
+        return function (int $uploadTotal, int $uploadNow, int $downloadTotal, int $downloadNow) use (
+            $delegate,
+            $task,
+            $download,
+            &$sent,
+            &$written,
+        ): bool {
             $task->update($uploadTotal, $uploadNow, $downloadTotal, $downloadNow);
             if ($uploadTotal > 0 && $uploadNow !== $sent) {
                 $delegate->didSendBodyData($this, $task, $uploadNow - $sent, $uploadNow, $uploadTotal);
@@ -149,8 +180,11 @@ final class URLSession
      * @param class-string<T> $type
      * @return T|list<T>
      */
-    public function decode(string $type, URLRequest|string|null $from = null, URLRequest|string|null $for = null): object|array
-    {
+    public function decode(
+        string $type,
+        URLRequest|string|null $from = null,
+        URLRequest|string|null $for = null,
+    ): object|array {
         $decoded = $this->json($from, $for);
         if (!is_array($decoded)) {
             throw new \RuntimeException("URLSession::decode: expected JSON object or array for $type");
@@ -188,8 +222,8 @@ final class URLSession
             $obj = $ref->newInstance();
         }
         foreach ($data as $k => $v) {
-            if ($ref->hasProperty((string)$k)) {
-                $prop = $ref->getProperty((string)$k);
+            if ($ref->hasProperty((string) $k)) {
+                $prop = $ref->getProperty((string) $k);
                 if ($prop->isPublic() && !$prop->isReadOnly()) {
                     $prop->setValue($obj, $v);
                 }

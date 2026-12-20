@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -23,10 +24,16 @@ final class NowPlaying
 {
     /** The commands, by the name a handler takes: MPRemoteCommandCenter's of each, and what its event carries ('d' a double, 'f' a float), if anything. */
     private const COMMANDS = [
-        'play' => ['playCommand', null, null], 'pause' => ['pauseCommand', null, null], 'toggle' => ['togglePlayPauseCommand', null, null],
-        'stop' => ['stopCommand', null, null], 'next' => ['nextTrackCommand', null, null], 'previous' => ['previousTrackCommand', null, null],
-        'skipForward' => ['skipForwardCommand', 'interval', 'd'], 'skipBackward' => ['skipBackwardCommand', 'interval', 'd'],
-        'loop' => ['changeRepeatModeCommand', null, null], 'rate' => ['changePlaybackRateCommand', 'playbackRate', 'f'],
+        'play' => ['playCommand', null, null],
+        'pause' => ['pauseCommand', null, null],
+        'toggle' => ['togglePlayPauseCommand', null, null],
+        'stop' => ['stopCommand', null, null],
+        'next' => ['nextTrackCommand', null, null],
+        'previous' => ['previousTrackCommand', null, null],
+        'skipForward' => ['skipForwardCommand', 'interval', 'd'],
+        'skipBackward' => ['skipBackwardCommand', 'interval', 'd'],
+        'loop' => ['changeRepeatModeCommand', null, null],
+        'rate' => ['changePlaybackRateCommand', 'playbackRate', 'f'],
         'position' => ['changePlaybackPositionCommand', 'positionTime', 'd'],
     ];
     /** IINA's: the skips' interval, the rates offered. */
@@ -34,12 +41,31 @@ final class NowPlaying
     /** MPNowPlayingPlaybackState's playing, paused and stopped; MPNowPlayingInfoMediaType's video. */
     private const PLAYING = 1, PAUSED = 2, STOPPED = 3, AUDIO = 1, VIDEO = 2;
     /** MyPHP\NowPlaying's commands (MediaCommand's bits), by the name of the handler of each. */
-    private const MEDIA = ['play' => 1, 'pause' => 2, 'toggle' => 4, 'stop' => 8, 'next' => 16, 'previous' => 32, 'position' => 64];
+    private const MEDIA = [
+        'play' => 1,
+        'pause' => 2,
+        'toggle' => 4,
+        'stop' => 8,
+        'next' => 16,
+        'previous' => 32,
+        'position' => 64,
+    ];
     /** The info's keys, MediaPlayer's constants by their names. */
-    private const KEYS = ['MPMediaItemPropertyTitle', 'MPMediaItemPropertyArtist', 'MPMediaItemPropertyAlbumTitle', 'MPMediaItemPropertyPlaybackDuration', 'MPNowPlayingInfoPropertyElapsedPlaybackTime',
-        'MPNowPlayingInfoPropertyPlaybackRate', 'MPNowPlayingInfoPropertyDefaultPlaybackRate', 'MPNowPlayingInfoPropertyMediaType',
-        'MPNowPlayingInfoPropertyAssetURL', 'MPNowPlayingInfoPropertyPlaybackQueueCount', 'MPNowPlayingInfoPropertyPlaybackQueueIndex',
-        'MPNowPlayingInfoPropertyChapterCount', 'MPNowPlayingInfoPropertyChapterNumber'];
+    private const KEYS = [
+        'MPMediaItemPropertyTitle',
+        'MPMediaItemPropertyArtist',
+        'MPMediaItemPropertyAlbumTitle',
+        'MPMediaItemPropertyPlaybackDuration',
+        'MPNowPlayingInfoPropertyElapsedPlaybackTime',
+        'MPNowPlayingInfoPropertyPlaybackRate',
+        'MPNowPlayingInfoPropertyDefaultPlaybackRate',
+        'MPNowPlayingInfoPropertyMediaType',
+        'MPNowPlayingInfoPropertyAssetURL',
+        'MPNowPlayingInfoPropertyPlaybackQueueCount',
+        'MPNowPlayingInfoPropertyPlaybackQueueIndex',
+        'MPNowPlayingInfoPropertyChapterCount',
+        'MPNowPlayingInfoPropertyChapterNumber',
+    ];
 
     /** What showed it last (and its id, which its destructor ends it by), and its handlers by command. */
     private static ?\WeakReference $owner = null;
@@ -65,8 +91,19 @@ final class NowPlaying
      * seconds, a rate's rate, a position's time.
      * @param array<string, Closure> $handlers
      */
-    public static function show(object $owner, array $handlers, string $path, float $duration, float $time, float $rate, bool $paused, int $index, int $count, int $chapter, int $chapters): void
-    {
+    public static function show(
+        object $owner,
+        array $handlers,
+        string $path,
+        float $duration,
+        float $time,
+        float $rate,
+        bool $paused,
+        int $index,
+        int $count,
+        int $chapter,
+        int $chapters,
+    ): void {
         self::boot();
         self::$owner = \WeakReference::create($owner);
         self::$ownerId = spl_object_id($owner);
@@ -78,7 +115,12 @@ final class NowPlaying
         $long = fn(int $v) => ObjC::msg('p:l', ObjC::cls('NSNumber'), 'numberWithLong:', $v);
         $set('MPNowPlayingInfoPropertyMediaType', $long(self::VIDEO));
         $set('MPMediaItemPropertyTitle', ObjC::str(pathinfo($path, PATHINFO_FILENAME)));
-        $set('MPNowPlayingInfoPropertyAssetURL', ObjC::msg('p:p', ObjC::cls('NSURL'), 'fileURLWithPath:', ObjC::str($path)));
+        $set('MPNowPlayingInfoPropertyAssetURL', ObjC::msg(
+            'p:p',
+            ObjC::cls('NSURL'),
+            'fileURLWithPath:',
+            ObjC::str($path),
+        ));
         if ($index >= 0) {
             $set('MPNowPlayingInfoPropertyPlaybackQueueCount', $long($count));
             $set('MPNowPlayingInfoPropertyPlaybackQueueIndex', $long($index));
@@ -120,11 +162,17 @@ final class NowPlaying
         }
         self::boot();
         $enabled = $info['commands'];
-        if ($enabled & (self::MEDIA['play'] | self::MEDIA['pause'])) { $enabled |= self::MEDIA['toggle']; }
-        if ($info['duration'] <= 0) { $enabled &= ~self::MEDIA['position']; }
+        if ($enabled & (self::MEDIA['play'] | self::MEDIA['pause'])) {
+            $enabled |= self::MEDIA['toggle'];
+        }
+        if ($info['duration'] <= 0) {
+            $enabled &= ~self::MEDIA['position'];
+        }
         $handlers = [];
         foreach (self::MEDIA as $name => $bit) {
-            if ($enabled & $bit) { $handlers[$name] = static fn(object $o, float $at = 0.0) => $command($bit, $at); }
+            if ($enabled & $bit) {
+                $handlers[$name] = static fn(object $o, float $at = 0.0) => $command($bit, $at);
+            }
         }
         self::$owner = \WeakReference::create($owner);
         self::$ownerId = spl_object_id($owner);
@@ -134,18 +182,35 @@ final class NowPlaying
         $d = ObjC::msg('p:', ObjC::cls('NSMutableDictionary'), 'dictionary');
         $set = fn(string $key, $value) => ObjC::msg('v:pp', $d, 'setObject:forKey:', $value, $k[$key]);
         $double = fn(float $v) => ObjC::msg('p:d', ObjC::cls('NSNumber'), 'numberWithDouble:', $v);
-        foreach (['title' => 'MPMediaItemPropertyTitle', 'artist' => 'MPMediaItemPropertyArtist', 'album' => 'MPMediaItemPropertyAlbumTitle'] as $field => $key) {
-            if ($info[$field] !== '') { $set($key, ObjC::str($info[$field])); }
+        foreach ([
+            'title' => 'MPMediaItemPropertyTitle',
+            'artist' => 'MPMediaItemPropertyArtist',
+            'album' => 'MPMediaItemPropertyAlbumTitle',
+        ] as $field => $key) {
+            if ($info[$field] !== '') {
+                $set($key, ObjC::str($info[$field]));
+            }
         }
-        if ($info['duration'] > 0) { $set('MPMediaItemPropertyPlaybackDuration', $double($info['duration'])); }
-        $set('MPNowPlayingInfoPropertyMediaType', ObjC::msg('p:l', ObjC::cls('NSNumber'), 'numberWithLong:', self::AUDIO));
+        if ($info['duration'] > 0) {
+            $set('MPMediaItemPropertyPlaybackDuration', $double($info['duration']));
+        }
+        $set('MPNowPlayingInfoPropertyMediaType', ObjC::msg(
+            'p:l',
+            ObjC::cls('NSNumber'),
+            'numberWithLong:',
+            self::AUDIO,
+        ));
         $set('MPNowPlayingInfoPropertyElapsedPlaybackTime', $double($info['position']));
         $set('MPNowPlayingInfoPropertyDefaultPlaybackRate', $double(1.0));
         $set('MPNowPlayingInfoPropertyPlaybackRate', $double($info['state'] === 'playing' ? $info['rate'] : 0.0));
         $center = self::center();
         ObjC::msg('v:p', $center, 'setNowPlayingInfo:', $d);
         self::enable();
-        ObjC::msg('v:L', $center, 'setPlaybackState:', match ($info['state']) { 'playing' => self::PLAYING, 'stopped' => self::STOPPED, default => self::PAUSED });
+        ObjC::msg('v:L', $center, 'setPlaybackState:', match ($info['state']) {
+            'playing' => self::PLAYING,
+            'stopped' => self::STOPPED,
+            default => self::PAUSED,
+        });
     }
 
     /** Ends what $owner showed, if it showed it last: nothing in Now Playing, the commands let go. */
@@ -179,20 +244,34 @@ final class NowPlaying
             return;
         }
         self::$enabled = true;
-        $numbers = fn(array $vs) => self::array(array_map(fn(float $v) => ObjC::msg('p:d', ObjC::cls('NSNumber'), 'numberWithDouble:', $v), $vs));
+        $numbers = fn(array $vs) => self::array(array_map(fn(float $v) => ObjC::msg(
+            'p:d',
+            ObjC::cls('NSNumber'),
+            'numberWithDouble:',
+            $v,
+        ), $vs));
         foreach (self::COMMANDS as $name => [$getter, $field, $type]) {
             $command = ObjC::msg('p:', $commands, $getter);
-            if ($name === 'skipForward' || $name === 'skipBackward') { ObjC::msg('v:p', $command, 'setPreferredIntervals:', $numbers([self::SKIP])); }
-            if ($name === 'rate') { ObjC::msg('v:p', $command, 'setSupportedPlaybackRates:', $numbers(self::RATES)); }
-            self::$blocks[$name] ??= ObjC::block('p', function ($event) use ($name, $field, $type): int {
-                $fn = self::$handlers[$name] ?? null;
-                $owner = self::$owner?->get();
-                if ($fn === null || $owner === null) {
-                    return 1; // MPRemoteCommandHandlerStatusNoSuchContent
-                }
-                $field === null ? $fn($owner) : $fn($owner, (float)ObjC::msg("$type:", $event, $field));
-                return 0; // MPRemoteCommandHandlerStatusSuccess
-            }, false, 'l');
+            if ($name === 'skipForward' || $name === 'skipBackward') {
+                ObjC::msg('v:p', $command, 'setPreferredIntervals:', $numbers([self::SKIP]));
+            }
+            if ($name === 'rate') {
+                ObjC::msg('v:p', $command, 'setSupportedPlaybackRates:', $numbers(self::RATES));
+            }
+            self::$blocks[$name] ??= ObjC::block(
+                'p',
+                function ($event) use ($name, $field, $type): int {
+                    $fn = self::$handlers[$name] ?? null;
+                    $owner = self::$owner?->get();
+                    if ($fn === null || $owner === null) {
+                        return 1; // MPRemoteCommandHandlerStatusNoSuchContent
+                    }
+                    $field === null ? $fn($owner) : $fn($owner, (float) ObjC::msg("$type:", $event, $field));
+                    return 0; // MPRemoteCommandHandlerStatusSuccess
+                },
+                false,
+                'l',
+            );
             ObjC::msg('p:p', $command, 'addTargetWithHandler:', self::$blocks[$name]);
         }
     }
@@ -201,7 +280,9 @@ final class NowPlaying
     private static function array(array $items)
     {
         $a = ObjC::msg('p:', ObjC::cls('NSMutableArray'), 'array');
-        foreach ($items as $it) { ObjC::msg('v:p', $a, 'addObject:', $it); }
+        foreach ($items as $it) {
+            ObjC::msg('v:p', $a, 'addObject:', $it);
+        }
         return $a;
     }
 

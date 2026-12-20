@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native\Update;
@@ -63,7 +64,14 @@ final class Archive
                 }
             }
         } elseif ($type === 0o120000) {
-            $emit(self::header($rel, '2', $perm, 0, $st['mtime'], readlink($p) ?: throw new RuntimeException("readlink $p failed")));
+            $emit(self::header(
+                $rel,
+                '2',
+                $perm,
+                0,
+                $st['mtime'],
+                readlink($p) ?: throw new RuntimeException("readlink $p failed"),
+            ));
         } elseif ($type === 0o100000) {
             $emit(self::header($rel, '0', $perm, $st['size'], $st['mtime'], ''));
             $f = fopen($p, 'rb') ?: throw new RuntimeException("cannot open $p");
@@ -76,8 +84,8 @@ final class Archive
             if ($n !== $st['size']) {
                 throw new RuntimeException("$p changed while it was archived");
             }
-            if ($n % self::BLOCK !== 0) {
-                $emit(str_repeat("\0", self::BLOCK - $n % self::BLOCK));
+            if (($n % self::BLOCK) !== 0) {
+                $emit(str_repeat("\0", self::BLOCK - ($n % self::BLOCK)));
             }
         } else {
             throw new RuntimeException("$p is not a file, directory or link");
@@ -99,8 +107,16 @@ final class Archive
         }
         $out = '';
         if ($pax !== '') {
-            $out .= self::block('PaxHeaders/' . substr(basename(rtrim($name, '/')), 0, 80), 'x', 0o644, strlen($pax), $mtime, '', '');
-            $out .= $pax . str_repeat("\0", (self::BLOCK - strlen($pax) % self::BLOCK) % self::BLOCK);
+            $out .= self::block(
+                'PaxHeaders/' . substr(basename(rtrim($name, '/')), 0, 80),
+                'x',
+                0o644,
+                strlen($pax),
+                $mtime,
+                '',
+                '',
+            );
+            $out .= $pax . str_repeat("\0", (self::BLOCK - (strlen($pax) % self::BLOCK)) % self::BLOCK);
         }
         return $out . self::block($short, $type, $mode, $size, $mtime, $link, $prefix);
     }
@@ -112,7 +128,7 @@ final class Archive
             return ['', $name];
         }
         for ($i = strpos($name, '/'); $i !== false; $i = strpos($name, '/', $i + 1)) {
-            if ($i <= 155 && strlen($name) - $i - 1 <= 100 && $i > 0) {
+            if ($i <= 155 && (strlen($name) - $i - 1) <= 100 && $i > 0) {
                 return [substr($name, 0, $i), substr($name, $i + 1)];
             }
         }
@@ -124,18 +140,39 @@ final class Archive
     {
         $body = " $key=$value\n";
         $n = strlen($body) + 1;
-        while (strlen((string)$n) + strlen($body) !== $n) {
-            $n = strlen((string)$n) + strlen($body);
+        while ((strlen((string) $n) + strlen($body)) !== $n) {
+            $n = strlen((string) $n) + strlen($body);
         }
         return $n . $body;
     }
 
-    private static function block(string $name, string $type, int $mode, int $size, int $mtime, string $link, string $prefix): string
-    {
+    private static function block(
+        string $name,
+        string $type,
+        int $mode,
+        int $size,
+        int $mtime,
+        string $link,
+        string $prefix,
+    ): string {
         $oct = fn(int $v, int $width): string => str_pad(decoct($v), $width - 1, '0', STR_PAD_LEFT) . "\0";
-        $h = str_pad($name, 100, "\0") . $oct($mode, 8) . $oct(0, 8) . $oct(0, 8) . $oct($size, 12) . $oct($mtime, 12)
-            . '        ' . $type . str_pad($link, 100, "\0") . "ustar\00000" . str_repeat("\0", 32) . str_repeat("\0", 32)
-            . $oct(0, 8) . $oct(0, 8) . str_pad($prefix, 155, "\0") . str_repeat("\0", 12);
+        $h =
+            str_pad($name, 100, "\0")
+            . $oct($mode, 8)
+            . $oct(0, 8)
+            . $oct(0, 8)
+            . $oct($size, 12)
+            . $oct($mtime, 12)
+            . '        '
+            . $type
+            . str_pad($link, 100, "\0")
+            . "ustar\00000"
+            . str_repeat("\0", 32)
+            . str_repeat("\0", 32)
+            . $oct(0, 8)
+            . $oct(0, 8)
+            . str_pad($prefix, 155, "\0")
+            . str_repeat("\0", 12);
         $sum = array_sum(unpack('C*', $h));
         return substr_replace($h, str_pad(decoct($sum), 6, '0', STR_PAD_LEFT) . "\0 ", 148, 8);
     }
@@ -157,13 +194,13 @@ final class Archive
         $done = false;
         try {
             while (!$done) {
-                $chunk = feof($in) ? '' : (string)fread($in, 1 << 16);
+                $chunk = feof($in) ? '' : (string) fread($in, 1 << 16);
                 $buf .= $chunk === '' ? $z->finish() : $z->update($chunk);
                 $eof = $chunk === '';
                 while (true) {
                     if ($left > 0) {
                         $take = substr($buf, 0, $left);
-                        $buf = (string)substr($buf, strlen($take));
+                        $buf = (string) substr($buf, strlen($take));
                         $left -= strlen($take);
                         fwrite($file, $take);
                         if ($left > 0) {
@@ -176,7 +213,7 @@ final class Archive
                         if (strlen($buf) < $pad) {
                             break;
                         }
-                        $buf = (string)substr($buf, $pad);
+                        $buf = (string) substr($buf, $pad);
                         $pad = 0;
                     }
                     if (strlen($buf) < self::BLOCK) {
@@ -192,11 +229,11 @@ final class Archive
                     $data = $size;
                     $padTo = ($data + self::BLOCK - 1) & ~(self::BLOCK - 1);
                     if ($type === 'x' || $type === 'g' || $type === 'L' || $type === 'K') {
-                        if (strlen($buf) < self::BLOCK + $padTo) {
+                        if (strlen($buf) < (self::BLOCK + $padTo)) {
                             break; // the whole of it first
                         }
                         $body = substr($buf, self::BLOCK, $data);
-                        $buf = (string)substr($buf, self::BLOCK + $padTo);
+                        $buf = (string) substr($buf, self::BLOCK + $padTo);
                         if ($type === 'x') {
                             $pax = self::parsePax($body);
                         } elseif ($type === 'L') {
@@ -206,7 +243,7 @@ final class Archive
                         }
                         continue;
                     }
-                    $buf = (string)substr($buf, self::BLOCK);
+                    $buf = (string) substr($buf, self::BLOCK);
                     $name = rtrim(substr($h, 0, 100), "\0");
                     $prefix = substr($h, 257, 6) === "ustar\0" ? rtrim(substr($h, 345, 155), "\0") : '';
                     if ($prefix !== '') {
@@ -240,7 +277,9 @@ final class Archive
                         case '2':
                             $resolved = self::clean(self::dirOf($clean) . '/' . $link);
                             if (str_starts_with($link, '/') || !self::validPath($resolved)) {
-                                throw new RuntimeException('update archive link ' . json_encode($name) . ' points outside the app');
+                                throw new RuntimeException(
+                                    'update archive link ' . json_encode($name) . ' points outside the app',
+                                );
                             }
                             self::mkdirAll(dirname($target));
                             if (!@symlink($link, $target)) {
@@ -272,14 +311,14 @@ final class Archive
         $out = [];
         while ($body !== '') {
             $sp = strpos($body, ' ');
-            $n = $sp === false ? 0 : (int)substr($body, 0, $sp);
+            $n = $sp === false ? 0 : (int) substr($body, 0, $sp);
             if ($n <= $sp || $n > strlen($body)) {
                 throw new RuntimeException('invalid PAX header in update archive');
             }
             $rec = substr($body, $sp + 1, $n - $sp - 2);
             [$k, $v] = array_pad(explode('=', $rec, 2), 2, '');
             $out[$k] = $v;
-            $body = (string)substr($body, $n);
+            $body = (string) substr($body, $n);
         }
         return $out;
     }

@@ -1,11 +1,18 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\RichText;
 
-use MyPHP\Text\{Boundaries, Layout};
-use MyPHP\UI\{Context, InputEvent, Key, Menu, Scrollbar};
-use MyPHP\UI\Editor\{Rope, RopeText};
+use MyPHP\Text\Boundaries;
+use MyPHP\Text\Layout;
+use MyPHP\UI\Context;
+use MyPHP\UI\Editor\Rope;
+use MyPHP\UI\Editor\RopeText;
+use MyPHP\UI\InputEvent;
+use MyPHP\UI\Key;
+use MyPHP\UI\Menu;
+use MyPHP\UI\Scrollbar;
 
 /**
  * The editor's input as it comes: keys, text, edit commands, the pointer
@@ -16,7 +23,14 @@ use MyPHP\UI\Editor\{Rope, RopeText};
 trait ViewInput
 {
     /** The Control keys of macOS text views that act as other keys. */
-    private const EMACS_KEYS = [Key::B => Key::LEFT, Key::F => Key::RIGHT, Key::P => Key::UP, Key::N => Key::DOWN, Key::H => Key::DELETE, Key::D => Key::FORWARD_DELETE];
+    private const EMACS_KEYS = [
+        Key::B => Key::LEFT,
+        Key::F => Key::RIGHT,
+        Key::P => Key::UP,
+        Key::N => Key::DOWN,
+        Key::H => Key::DELETE,
+        Key::D => Key::FORWARD_DELETE,
+    ];
     private const SCROLLBAR_WIDTH = 10;
 
     /** Takes the editor's input as it comes. */
@@ -32,7 +46,9 @@ trait ViewInput
                     }
                     return false;
                 case InputEvent::TEXT:
-                    if ($this->opts->readOnly || $ev->text === '') { return false; }
+                    if ($this->opts->readOnly || $ev->text === '') {
+                        return false;
+                    }
                     $this->compose = '';
                     $this->insert($ev->text);
                     $this->typed($ev->text);
@@ -53,7 +69,10 @@ trait ViewInput
                     return true;
                 case InputEvent::SCROLL:
                     $before = $this->scroll;
-                    $this->setScroll(max(0.0, min($this->scroll + $ev->dy, $this->hs->top(count($this->paras)) - $this->viewH)));
+                    $this->setScroll(max(0.0, min(
+                        $this->scroll + $ev->dy,
+                        $this->hs->top(count($this->paras)) - $this->viewH,
+                    )));
                     // At an end, the wheel goes on to the containers around.
                     return $this->scroll !== $before;
             }
@@ -64,14 +83,20 @@ trait ViewInput
     }
 
     /** The runtime's clock, nanoseconds. */
-    private function now(): int { return $this->services?->now ?? hrtime(true); }
+    private function now(): int
+    {
+        return $this->services?->now ?? hrtime(true);
+    }
 
     /** Puts the caret at $i, extending the selection or not. */
     private function moveTo(int $i, int $affinity, bool $extend): void
     {
         $i = max(0, min($i, $this->shown->len()));
-        $this->caret = $i; $this->affinity = $affinity;
-        if (!$extend) { $this->selAnchor = $i; }
+        $this->caret = $i;
+        $this->affinity = $affinity;
+        if (!$extend) {
+            $this->selAnchor = $i;
+        }
         $this->coalesce = false;
         $this->reveal = true;
     }
@@ -84,16 +109,24 @@ trait ViewInput
     }
 
     /** The rune as a code point, for Text\Boundaries ('' as none). */
-    private static function cp(string $r): int { return $r === '' ? 0 : mb_ord($r, 'UTF-8'); }
+    private static function cp(string $r): int
+    {
+        return $r === '' ? 0 : mb_ord($r, 'UTF-8');
+    }
 
     /** The end of the word after $i: each ideograph and kana is a word (Text\Boundaries::wordBoundary, the reference implementation's 5a134b4). */
     private function nextWord(int $i): int
     {
-        $n = $this->shown->len(); $word = false; $prev = 0;
+        $n = $this->shown->len();
+        $word = false;
+        $prev = 0;
         for (; $i < $n; $i++) {
             $r = self::cp($this->runeAt($i));
-            if ($word && Boundaries::wordBoundary($prev, $r)) { break; }
-            $word = $word || Boundaries::isWordRune($r); $prev = $r;
+            if ($word && Boundaries::wordBoundary($prev, $r)) {
+                break;
+            }
+            $word = $word || Boundaries::isWordRune($r);
+            $prev = $r;
         }
         return $i;
     }
@@ -101,11 +134,15 @@ trait ViewInput
     /** The start of the word before $i. */
     private function prevWord(int $i): int
     {
-        $word = false; $next = 0;
+        $word = false;
+        $next = 0;
         for (; $i > 0; $i--) {
             $r = self::cp($this->runeAt($i - 1));
-            if ($word && Boundaries::wordBoundary($r, $next)) { break; }
-            $word = $word || Boundaries::isWordRune($r); $next = $r;
+            if ($word && Boundaries::wordBoundary($r, $next)) {
+                break;
+            }
+            $word = $word || Boundaries::isWordRune($r);
+            $next = $r;
         }
         return $i;
     }
@@ -114,18 +151,24 @@ trait ViewInput
     private function wordAt(int $i): array
     {
         $n = $this->shown->len();
-        if ($n === 0) { return [0, 0]; }
+        if ($n === 0) {
+            return [0, 0];
+        }
         $i = max(0, min($i, $n - 1));
         $at = self::cp($this->runeAt($i));
         $a = $z = $i;
         for ($next = $at; $a > 0; $a--) {
             $r = self::cp($this->runeAt($a - 1));
-            if ($r === 0x0A || Boundaries::wordBoundary($r, $next)) { break; }
+            if ($r === 0x0A || Boundaries::wordBoundary($r, $next)) {
+                break;
+            }
             $next = $r;
         }
         for ($prev = $at; $z < $n; $z++) {
             $r = self::cp($this->runeAt($z));
-            if ($r === 0x0A || $z > $i && Boundaries::wordBoundary($prev, $r)) { break; }
+            if ($r === 0x0A || $z > $i && Boundaries::wordBoundary($prev, $r)) {
+                break;
+            }
             $prev = $r;
         }
         return [$a, $z];
@@ -138,8 +181,12 @@ trait ViewInput
         $p = $this->shown->paraAt($i);
         $ps = $this->shown->paraStart($p);
         $pe = $ps + $this->para($p)->n;
-        if ($dir < 0 && $i === $ps) { return max($i - 1, 0); }
-        if ($dir > 0 && $i >= $pe) { return min($i + 1, $n); }
+        if ($dir < 0 && $i === $ps) {
+            return max($i - 1, 0);
+        }
+        if ($dir > 0 && $i >= $pe) {
+            return min($i + 1, $n);
+        }
         $pv = $this->paraLayout($p);
         $u = min($this->local($p, $i), $pv->layout->len());
         $u = $dir < 0 ? $pv->layout->previousBoundary($u) : $pv->layout->nextBoundary($u);
@@ -154,7 +201,9 @@ trait ViewInput
         $l = min($this->local($p, $this->caret), $pv->layout->len());
         [$i, $aff] = $pv->layout->moveCaret($l, $this->affinity, $dir);
         if ($i === $l) {
-            if ($dir < 0) { return [max($this->shown->paraStart($p) - 1, 0), Layout::DOWNSTREAM]; }
+            if ($dir < 0) {
+                return [max($this->shown->paraStart($p) - 1, 0), Layout::DOWNSTREAM];
+            }
             return [min($this->shown->paraStart($p) + $this->para($p)->n + 1, $this->shown->len()), Layout::DOWNSTREAM];
         }
         return [$this->global($p, $i), $aff];
@@ -164,8 +213,11 @@ trait ViewInput
     private function vertical(int $lines, bool $extend): void
     {
         [$x, $y, $h] = $this->caretAt($this->caret, 0, $this->affinity);
-        if (!$this->hasDesired) { $this->desiredX = $x; $this->hasDesired = true; }
-        $target = $y + $h / 2 + $lines * $h;
+        if (!$this->hasDesired) {
+            $this->desiredX = $x;
+            $this->hasDesired = true;
+        }
+        $target = $y + ($h / 2) + ($lines * $h);
         if ($target < 0) {
             $this->moveTo(0, Layout::DOWNSTREAM, $extend);
         } elseif ($target > $this->hs->top(count($this->paras))) {
@@ -180,12 +232,15 @@ trait ViewInput
     /** Handles a key pressed, and reports whether it took it. */
     private function key(int $key, int $mods): bool
     {
-        if (($cmd = self::shortcut($key, $mods)) !== null) { return $this->run($cmd); }
+        if (($cmd = self::shortcut($key, $mods)) !== null) {
+            return $this->run($cmd);
+        }
         $shift = ($mods & Key::SHIFT) !== 0;
         $m = $mods & ~Key::SHIFT;
         if ($m === Key::CONTROL) {
             if (isset(self::EMACS_KEYS[$key])) {
-                $key = self::EMACS_KEYS[$key]; $m = 0;
+                $key = self::EMACS_KEYS[$key];
+                $m = 0;
             } else {
                 $p = $this->shown->paraAt($this->caret);
                 $ps = $this->shown->paraStart($p);
@@ -198,8 +253,12 @@ trait ViewInput
                         $this->moveTo($pe, Layout::DOWNSTREAM, $shift);
                         return true;
                     case Key::K:
-                        if ($this->opts->readOnly) { return true; }
-                        if ($pe === $this->caret && $pe < $this->shown->len()) { $pe++; }
+                        if ($this->opts->readOnly) {
+                            return true;
+                        }
+                        if ($pe === $this->caret && $pe < $this->shown->len()) {
+                            $pe++;
+                        }
                         $this->deleteRange($this->caret, $pe, false);
                         return true;
                 }
@@ -213,13 +272,18 @@ trait ViewInput
         [$a, $z] = $this->sel();
         $n = $this->shown->len();
         switch ($key) {
-            case Key::LEFT: case Key::RIGHT:
+            case Key::LEFT:
+            case Key::RIGHT:
                 $left = $key === Key::LEFT;
                 if ($m === Key::COMMAND) {
                     [$s, $e] = $this->lineEdges($this->caret);
                     $left ? $this->moveTo($s, Layout::DOWNSTREAM, $shift) : $this->moveTo($e, Layout::UPSTREAM, $shift);
                 } elseif ($word) {
-                    $this->moveTo($left ? $this->prevWord($this->caret) : $this->nextWord($this->caret), Layout::DOWNSTREAM, $shift);
+                    $this->moveTo(
+                        $left ? $this->prevWord($this->caret) : $this->nextWord($this->caret),
+                        Layout::DOWNSTREAM,
+                        $shift,
+                    );
                 } elseif ($a !== $z && !$shift) {
                     $this->moveTo($left ? $a : $z, Layout::DOWNSTREAM, false);
                 } else {
@@ -228,7 +292,8 @@ trait ViewInput
                 }
                 $this->hasDesired = false;
                 return true;
-            case Key::UP: case Key::DOWN:
+            case Key::UP:
+            case Key::DOWN:
                 if ($m === Key::COMMAND) {
                     $this->moveTo($key === Key::UP ? 0 : $n, Layout::DOWNSTREAM, $shift);
                     return true;
@@ -250,29 +315,42 @@ trait ViewInput
                     $this->hasDesired = false;
                     return true;
                 }
-                if ($m !== 0) { return false; }
+                if ($m !== 0) {
+                    return false;
+                }
                 $this->vertical($key === Key::UP ? -1 : 1, $shift);
                 return true;
-            case Key::PAGE_UP: case Key::PAGE_DOWN:
-                $lines = max((int)($this->viewH / ($this->look->size * 1.3)) - 1, 1);
+            case Key::PAGE_UP:
+            case Key::PAGE_DOWN:
+                $lines = max((int) ($this->viewH / ($this->look->size * 1.3)) - 1, 1);
                 $this->vertical($key === Key::PAGE_UP ? -$lines : $lines, $shift);
                 return true;
-            case Key::HOME: case Key::END:
+            case Key::HOME:
+            case Key::END:
                 if ($m === Key::CONTROL) {
                     $this->moveTo($key === Key::HOME ? 0 : $n, Layout::DOWNSTREAM, $shift);
                     return true;
                 }
                 [$s, $e] = $this->lineEdges($this->caret);
-                $key === Key::HOME ? $this->moveTo($s, Layout::DOWNSTREAM, $shift) : $this->moveTo($e, Layout::UPSTREAM, $shift);
+                $key === Key::HOME
+                    ? $this->moveTo($s, Layout::DOWNSTREAM, $shift)
+                    : $this->moveTo($e, Layout::UPSTREAM, $shift);
                 return true;
             case Key::A:
                 if ($m === Key::COMMAND) {
-                    $this->selAnchor = 0; $this->caret = $n;
+                    $this->selAnchor = 0;
+                    $this->caret = $n;
                     return true;
                 }
                 break;
-            case Key::C: case Key::X: case Key::V: case Key::Z: case Key::Y:
-                if ($m !== Key::COMMAND) { break; }
+            case Key::C:
+            case Key::X:
+            case Key::V:
+            case Key::Z:
+            case Key::Y:
+                if ($m !== Key::COMMAND) {
+                    break;
+                }
                 return match ($key) {
                     Key::C => $this->editCommand('copy'),
                     Key::X => $this->editCommand('cut'),
@@ -281,7 +359,9 @@ trait ViewInput
                     Key::Y => $this->editCommand('redo'),
                 };
         }
-        if ($this->opts->readOnly) { return false; }
+        if ($this->opts->readOnly) {
+            return false;
+        }
         $p = $this->shown->paraAt($this->caret);
         $st = $this->para($p)->style;
         $ps = $this->shown->paraStart($p);
@@ -310,13 +390,20 @@ trait ViewInput
                     $this->deleteRange($this->caret, $this->grapheme($this->caret, 1), false);
                 }
                 return true;
-            case Key::RETURN: case Key::ENTER:
-                if ($m !== 0) { return false; }
+            case Key::RETURN:
+            case Key::ENTER:
+                if ($m !== 0) {
+                    return false;
+                }
                 $this->enter();
                 return true;
             case Key::TAB:
-                if ($m !== 0) { return false; }
-                if ($st->list !== ListKind::NoList) { return $this->run($shift ? 'outdent' : 'indent'); }
+                if ($m !== 0) {
+                    return false;
+                }
+                if ($st->list !== ListKind::NoList) {
+                    return $this->run($shift ? 'outdent' : 'indent');
+                }
                 if ($st->codeBlock && !$shift) {
                     $this->insert("\t");
                     return true;
@@ -335,21 +422,41 @@ trait ViewInput
     {
         if ($mods === Key::COMMAND) {
             return match ($key) {
-                Key::B => 'bold', Key::I => 'italic', Key::U => 'underline', Key::K => 'link',
-                Key::BRACKET_RIGHT => 'indent', Key::BRACKET_LEFT => 'outdent', Key::E => 'code',
+                Key::B => 'bold',
+                Key::I => 'italic',
+                Key::U => 'underline',
+                Key::K => 'link',
+                Key::BRACKET_RIGHT => 'indent',
+                Key::BRACKET_LEFT => 'outdent',
+                Key::E => 'code',
                 default => null,
             };
         }
         if ($mods === (Key::COMMAND | Key::SHIFT)) {
             return match ($key) {
-                Key::X => 'strikethrough', Key::N7 => 'numbers', Key::N8 => 'bullets', Key::L => 'tasks',
-                Key::BRACKET_LEFT => 'alignLeft', Key::BRACKET_RIGHT => 'alignRight', Key::BACKSLASH => 'alignCenter',
+                Key::X => 'strikethrough',
+                Key::N7 => 'numbers',
+                Key::N8 => 'bullets',
+                Key::L => 'tasks',
+                Key::BRACKET_LEFT => 'alignLeft',
+                Key::BRACKET_RIGHT => 'alignRight',
+                Key::BACKSLASH => 'alignCenter',
                 default => null,
             };
         }
         if ($mods === (Key::COMMAND | Key::OPTION)) {
-            $digits = [Key::N0 => 0, Key::N1 => 1, Key::N2 => 2, Key::N3 => 3, Key::N4 => 4, Key::N5 => 5, Key::N6 => 6];
-            if (isset($digits[$key])) { return 'heading' . $digits[$key]; }
+            $digits = [
+                Key::N0 => 0,
+                Key::N1 => 1,
+                Key::N2 => 2,
+                Key::N3 => 3,
+                Key::N4 => 4,
+                Key::N5 => 5,
+                Key::N6 => 6,
+            ];
+            if (isset($digits[$key])) {
+                return 'heading' . $digits[$key];
+            }
         }
         return null;
     }
@@ -360,7 +467,9 @@ trait ViewInput
         [$a, $z] = $this->sel();
         switch ($name) {
             case 'copy':
-                if ($a !== $z) { $this->copySelection(); }
+                if ($a !== $z) {
+                    $this->copySelection();
+                }
                 return true;
             case 'cut':
                 if ($a !== $z && !$this->opts->readOnly) {
@@ -368,16 +477,23 @@ trait ViewInput
                     $this->deleteRange($a, $z, false);
                 }
                 return true;
-            case 'paste': case 'pasteAndMatchStyle':
-                if (!$this->opts->readOnly) { $this->paste($name === 'pasteAndMatchStyle'); }
+            case 'paste':
+            case 'pasteAndMatchStyle':
+                if (!$this->opts->readOnly) {
+                    $this->paste($name === 'pasteAndMatchStyle');
+                }
                 return true;
             case 'selectAll':
-                $this->selAnchor = 0; $this->caret = $this->shown->len();
+                $this->selAnchor = 0;
+                $this->caret = $this->shown->len();
                 return true;
             case 'delete':
-                if ($a !== $z && !$this->opts->readOnly) { $this->deleteRange($a, $z, false); }
+                if ($a !== $z && !$this->opts->readOnly) {
+                    $this->deleteRange($a, $z, false);
+                }
                 return true;
-            case 'undo': case 'redo':
+            case 'undo':
+            case 'redo':
                 if (!$this->opts->readOnly) {
                     $this->commitCompose();
                     $this->takeBack($name === 'redo');
@@ -390,12 +506,14 @@ trait ViewInput
     /** Handles a press of the pointer. */
     private function press(InputEvent $ev): bool
     {
-        if ($ev->button !== 0) { return false; }
+        if ($ev->button !== 0) {
+            return false;
+        }
         $this->pressLink = '';
         if ($this->overScrollbar($ev->x)) {
             $this->thumb = true;
             [$top, $size] = $this->thumbBox();
-            if ($ev->y >= $top && $ev->y < $top + $size) {
+            if ($ev->y >= $top && $ev->y < ($top + $size)) {
                 $this->thumbGrab = $ev->y - $top;
             } else {
                 $this->thumbGrab = $size / 2;
@@ -425,7 +543,8 @@ trait ViewInput
             [$this->selAnchor, $this->caret] = $this->wordAt($i);
         } else {
             [$pa, $pz] = $this->shown->paragraphRange($i);
-            $this->selAnchor = $pa; $this->caret = min($pz + 1, $this->shown->len());
+            $this->selAnchor = $pa;
+            $this->caret = min($pz + 1, $this->shown->len());
         }
         $this->dragStart = [$this->selAnchor, $this->caret];
         $this->coalesce = false;
@@ -446,7 +565,9 @@ trait ViewInput
                 $cursor = \MyPHP\UI\Cursor::Default;
             } else {
                 [$i] = $this->positionAt($x, $y);
-                if ($i < $this->shown->len() && $this->shown->attrsAt($i)->link !== '') { $cursor = \MyPHP\UI\Cursor::Pointer; }
+                if ($i < $this->shown->len() && $this->shown->attrsAt($i)->link !== '') {
+                    $cursor = \MyPHP\UI\Cursor::Pointer;
+                }
             }
             if ($cursor !== $this->cursor) {
                 $this->cursor = $cursor;
@@ -457,28 +578,35 @@ trait ViewInput
         // Near the edges, a drag scrolls.
         if ($ev->y < $this->padY) {
             $this->setScroll(max(0.0, $this->scroll - ($this->padY - $ev->y)));
-        } elseif ($ev->y > $this->padY + $this->viewH) {
+        } elseif ($ev->y > ($this->padY + $this->viewH)) {
             $this->setScroll($this->scroll + ($ev->y - $this->padY - $this->viewH));
         }
         [$i, $aff] = $this->positionAt($x, $y);
         if ($this->dragUnit === 2) {
             [$s, $e] = $this->wordAt($i);
             if ($i < $this->dragStart[0]) {
-                $this->selAnchor = $this->dragStart[1]; $this->caret = $s;
+                $this->selAnchor = $this->dragStart[1];
+                $this->caret = $s;
             } else {
-                $this->selAnchor = $this->dragStart[0]; $this->caret = max($e, $this->dragStart[1]);
+                $this->selAnchor = $this->dragStart[0];
+                $this->caret = max($e, $this->dragStart[1]);
             }
         } elseif ($this->dragUnit === 3) {
             [$pa, $pz] = $this->shown->paragraphRange($i);
             if ($i < $this->dragStart[0]) {
-                $this->selAnchor = $this->dragStart[1]; $this->caret = $pa;
+                $this->selAnchor = $this->dragStart[1];
+                $this->caret = $pa;
             } else {
-                $this->selAnchor = $this->dragStart[0]; $this->caret = min($pz + 1, $this->shown->len());
+                $this->selAnchor = $this->dragStart[0];
+                $this->caret = min($pz + 1, $this->shown->len());
             }
         } else {
-            $this->caret = $i; $this->affinity = $aff;
+            $this->caret = $i;
+            $this->affinity = $aff;
         }
-        if ($i !== $this->dragStart[0] || $this->dragUnit !== 1) { $this->pressLink = ''; }
+        if ($i !== $this->dragStart[0] || $this->dragUnit !== 1) {
+            $this->pressLink = '';
+        }
         $this->reveal = true;
         return true;
     }
@@ -490,7 +618,9 @@ trait ViewInput
             $this->thumb = false;
             return true;
         }
-        if (!$this->dragging) { return false; }
+        if (!$this->dragging) {
+            return false;
+        }
         $this->dragging = false;
         $link = $this->pressLink;
         $this->pressLink = '';
@@ -507,27 +637,39 @@ trait ViewInput
     /** Whether ($x, $y), in the content, is on the check box of a task, and which paragraph's. @return array{0: int, 1: bool} */
     private function taskBox(float $x, float $y): array
     {
-        if ($this->paras === []) { return [0, false]; }
+        if ($this->paras === []) {
+            return [0, false];
+        }
         $p = $this->hs->at($y);
         $st = $this->para($p)->style;
-        if ($st->list !== ListKind::Tasks) { return [0, false]; }
+        if ($st->list !== ListKind::Tasks) {
+            return [0, false];
+        }
         [$left] = $this->insets($st);
-        if ($x < $left - $this->look->indent || $x >= $left - 2) { return [$p, false]; }
+        if ($x < ($left - $this->look->indent) || $x >= ($left - 2)) {
+            return [$p, false];
+        }
         // Beside the first line, where the box is.
         [, $top, $h] = $this->caretAt($this->shown->paraStart($p), 0, Layout::DOWNSTREAM);
-        return [$p, $y >= $top && $y < $top + $h];
+        return [$p, $y >= $top && $y < ($top + $h)];
     }
 
     /** Whether $x of the element is on the scroll bar. */
     private function overScrollbar(float $x): bool
     {
-        return $this->hs->top(count($this->paras)) > $this->viewH && $x >= $this->rect[2] - self::SCROLLBAR_WIDTH;
+        return $this->hs->top(count($this->paras)) > $this->viewH && $x >= ($this->rect[2] - self::SCROLLBAR_WIDTH);
     }
 
     /** The scroll bar, in the element. */
     private function bar(): Scrollbar
     {
-        return new Scrollbar([0.0, 0.0, $this->rect[2], $this->rect[3]], false, $this->viewH, $this->hs->top(count($this->paras)), $this->scroll);
+        return new Scrollbar(
+            [0.0, 0.0, $this->rect[2], $this->rect[3]],
+            false,
+            $this->viewH,
+            $this->hs->top(count($this->paras)),
+            $this->scroll,
+        );
     }
 
     /** The top and the height of the scroll bar's thumb, in the element. @return array{0: float, 1: float} */

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Markdown\Parser;
@@ -72,11 +73,15 @@ final class Document
         $this->refs = [];
         $this->defs = [];
         $this->notes = [];
-        $this->restart = 0; $this->restartAt = 1;
+        $this->restart = 0;
+        $this->restartAt = 1;
     }
 
     /** The text of the document. */
-    public function source(): string { return $this->src; }
+    public function source(): string
+    {
+        return $this->src;
+    }
 
     /** The FOOTNOTE_DEFINITION block of a label, as a footnote reference's text holds it, or null. */
     public function footnote(string $label): ?int
@@ -85,13 +90,22 @@ final class Document
     }
 
     /** What the document reads beyond CommonMark. */
-    public function extensions(): int { return $this->ext; }
+    public function extensions(): int
+    {
+        return $this->ext;
+    }
 
     /** The number of blocks, the root's included. */
-    public function len(): int { return count($this->blocks); }
+    public function len(): int
+    {
+        return count($this->blocks);
+    }
 
     /** Block $i, 0 being the root. */
-    public function block(int $i): Block { return $this->blocks[$i]; }
+    public function block(int $i): Block
+    {
+        return $this->blocks[$i];
+    }
 
     /** The indices of the children of block $i. @return \Generator<int> */
     public function children(int $i): \Generator
@@ -103,7 +117,10 @@ final class Document
     }
 
     /** Whether the document completes unclosed syntax at its end (setStreaming). */
-    public function streaming(): bool { return $this->streaming; }
+    public function streaming(): bool
+    {
+        return $this->streaming;
+    }
 
     /**
      * Sets whether the document is text still being written, as a language
@@ -144,11 +161,17 @@ final class Document
             return;
         }
         // The common prefix and suffix bound the change.
-        $p = 0; $lo = strlen($old); $ls = strlen($src);
+        $p = 0;
+        $lo = strlen($old);
+        $ls = strlen($src);
         $max = min($lo, $ls);
-        while ($p < $max && $old[$p] === $src[$p]) { $p++; }
+        while ($p < $max && $old[$p] === $src[$p]) {
+            $p++;
+        }
         $s = 0;
-        while ($s < $lo - $p && $s < $ls - $p && $old[$lo - 1 - $s] === $src[$ls - 1 - $s]) { $s++; }
+        while ($s < ($lo - $p) && $s < ($ls - $p) && $old[$lo - 1 - $s] === $src[$ls - 1 - $s]) {
+            $s++;
+        }
         $this->edit($p, $lo - $s, substr($src, $p, $ls - $s - $p));
     }
 
@@ -181,7 +204,10 @@ final class Document
     }
 
     /** The source of the document. */
-    public function __toString(): string { return $this->src; }
+    public function __toString(): string
+    {
+        return $this->src;
+    }
 
     /** Adds a definition, which defines its label unless one before it did. @internal */
     public function define(string $key, string $dest, string $title, int $at): void
@@ -197,7 +223,8 @@ final class Document
     /** Parses the source again from the restart point. */
     private function parseTail(): void
     {
-        $at = $this->restartAt; $off = $this->restart;
+        $at = $this->restartAt;
+        $off = $this->restart;
         $removed = $this->truncate($at, $off);
         $this->parseShown(null);
         $this->refsChanged($removed, $at, $off);
@@ -213,7 +240,10 @@ final class Document
         }
         $b = $this->blocks[$h];
         if ($b->healed) {
-            $b->inlOK = false; $b->inl = null; $b->labels = null; $b->healed = false;
+            $b->inlOK = false;
+            $b->inl = null;
+            $b->labels = null;
+            $b->healed = false;
             $b->rev++;
         }
         $this->healedAt = -1;
@@ -254,28 +284,43 @@ final class Document
             if ($this->blocks[$j]->parse->firstLine > $from) {
                 break;
             }
-            $prev = $k; $k = $j;
+            $prev = $k;
+            $k = $j;
         }
-        $at = 1; $off = 0;
+        $at = 1;
+        $off = 0;
         if ($prev > 0) {
             [$at, $off] = $this->restartOf($prev);
         }
         $tail = array_map(fn(Block $b) => clone $b, array_slice($this->blocks, $at));
         $oldSegs = $this->segs;
         $oldDefs = $this->defs;
-        $oldRestart = $this->restart; $oldRestartAt = $this->restartAt; $oldTail = $this->tail; $oldCut = $this->cut;
+        $oldRestart = $this->restart;
+        $oldRestartAt = $this->restartAt;
+        $oldTail = $this->tail;
+        $oldCut = $this->cut;
         $removed = $this->truncate($at, $off);
         $this->src = substr($old, 0, $from) . $text . substr($old, $to);
-        $this->restart = $off; $this->restartAt = $at;
+        $this->restart = $off;
+        $this->restartAt = $at;
         $editEnd = $from + strlen($text);
-        $j = 0; $met = -1;
+        $j = 0;
+        $met = -1;
         $resync = function (int $line) use (&$j, &$met, $tail, $editEnd, $delta, $to): bool {
             if ($line < $editEnd) {
                 return false;
             }
             $n = count($tail);
-            while ($j < $n && ($tail[$j]->parent !== 0 || $tail[$j]->parse->firstLine + $delta < $line)) { $j++; }
-            if ($j < $n && $tail[$j]->parse->quiet && $tail[$j]->parse->joined === 0 && $tail[$j]->parse->firstLine >= $to && $tail[$j]->parse->firstLine + $delta === $line) {
+            while ($j < $n && ($tail[$j]->parent !== 0 || ($tail[$j]->parse->firstLine + $delta) < $line)) {
+                $j++;
+            }
+            if (
+                $j < $n
+                && $tail[$j]->parse->quiet
+                && $tail[$j]->parse->joined === 0
+                && $tail[$j]->parse->firstLine >= $to
+                && ($tail[$j]->parse->firstLine + $delta) === $line
+            ) {
                 $met = $j;
                 return true;
             }
@@ -309,9 +354,15 @@ final class Document
                     $b->textS += $delta;
                 }
                 if ($b->inlOK && $b->inl !== null && $b->inl !== []) {
-                    $b->inl = array_map(function (Inline $x) use ($delta) { $x = clone $x; $x->start += $delta; $x->end += $delta; return $x; }, $b->inl);
+                    $b->inl = array_map(function (Inline $x) use ($delta) {
+                        $x = clone $x;
+                        $x->start += $delta;
+                        $x->end += $delta;
+                        return $x;
+                    }, $b->inl);
                 }
-                $b->parse->lastChild = -1; $b->parse->prev = -1;
+                $b->parse->lastChild = -1;
+                $b->parse->prev = -1;
                 $i = count($this->blocks);
                 $this->blocks[] = $b;
                 if ($b->parent === 0) {
@@ -332,9 +383,10 @@ final class Document
                 }
             }
             if ($oldRestart >= $splitAt) {
-                $this->restart = $oldRestart + $delta; $this->restartAt = $oldRestartAt + $shift;
+                $this->restart = $oldRestart + $delta;
+                $this->restartAt = $oldRestartAt + $shift;
             }
-            if ($oldTail >= $at + $met) {
+            if ($oldTail >= ($at + $met)) {
                 $this->tail = $oldTail + $shift;
             }
             $this->cut = $oldCut + $delta;
@@ -356,7 +408,15 @@ final class Document
         for ($i = $at, $n = count($this->blocks); $i < $n; $i++) {
             $b = $this->blocks[$i];
             if ($b->inlOK && $b->segB > $b->segA) {
-                $this->oldInl[] = ['at' => $this->segs[$b->segA]['start'], 'rev' => $b->rev, 'text' => $b->text, 'segs' => $this->segsOf($b), 'inl' => $b->inl, 'labels' => $b->labels, 'healed' => $b->healed];
+                $this->oldInl[] = [
+                    'at' => $this->segs[$b->segA]['start'],
+                    'rev' => $b->rev,
+                    'text' => $b->text,
+                    'segs' => $this->segsOf($b),
+                    'inl' => $b->inl,
+                    'labels' => $b->labels,
+                    'healed' => $b->healed,
+                ];
             }
         }
         $root = $this->blocks[0];
@@ -388,12 +448,16 @@ final class Document
     {
         $changed = [];
         foreach ($removed as $k => $r) {
-            $k = (string)$k;
+            $k = (string) $k;
             if (str_starts_with($k, '^')) {
                 if (!isset($this->notes[substr($k, 1)])) {
                     $changed[] = $k;
                 }
-            } elseif (!isset($this->refs[$k]) || $this->refs[$k]['dest'] !== $r['dest'] || $this->refs[$k]['title'] !== $r['title']) {
+            } elseif (
+                !isset($this->refs[$k])
+                || $this->refs[$k]['dest'] !== $r['dest']
+                || $this->refs[$k]['title'] !== $r['title']
+            ) {
                 $changed[] = $k;
             }
         }
@@ -401,7 +465,7 @@ final class Document
             if ($r['at'] >= $off) {
                 $o = $removed[$k] ?? null;
                 if ($o === null || $o['dest'] !== $r['dest'] || $o['title'] !== $r['title']) {
-                    $changed[] = (string)$k;
+                    $changed[] = (string) $k;
                 }
             }
         }
@@ -427,7 +491,9 @@ final class Document
             }
             foreach ($b->labels as $l) {
                 if (in_array($l, $changed, true)) {
-                    $b->inlOK = false; $b->inl = null; $b->labels = null;
+                    $b->inlOK = false;
+                    $b->inl = null;
+                    $b->labels = null;
                     $b->rev++;
                     break;
                 }
@@ -499,7 +565,7 @@ final class Document
     /** Parses the source from $off, a line's start, to $end, with no block open but the root, adding blocks after those there are. */
     private function parseRange(int $off, int $end, ?\Closure $resync): bool
     {
-        return (new BlockParser($this, substr($this->src, 0, $end), $resync))->run($off);
+        return new BlockParser($this, substr($this->src, 0, $end), $resync)->run($off);
     }
 
     /** The block parsing anew starts with to give top-level block $i again, and the offset of its first line: a table made of a paragraph's last line starts with the paragraph. @internal @return array{0: int, 1: int} */
@@ -543,21 +609,27 @@ final class Document
         if ($segs[0]['cell']) {
             $s = substr($this->src, $segs[0]['start'], $segs[0]['end'] - $segs[0]['start']);
             if (str_contains($s, '\|')) {
-                $b->text = str_replace('\|', '|', $s); $b->textS = -1;
+                $b->text = str_replace('\|', '|', $s);
+                $b->textS = -1;
             } else {
-                $b->text = $s; $b->textS = $segs[0]['start'];
+                $b->text = $s;
+                $b->textS = $segs[0]['start'];
             }
             return [$b->text, $b->textS];
         }
         // A slice of the source when the lines follow each other with \n.
         $contiguous = true;
-        $n = count($segs); $len = strlen($this->src);
+        $n = count($segs);
+        $len = strlen($this->src);
         foreach ($segs as $k => $s) {
             if ($s['pad'] !== 0) {
                 $contiguous = false;
                 break;
             }
-            if ($k < $n - 1 && ($s['end'] >= $len || $this->src[$s['end']] !== "\n" || $segs[$k + 1]['start'] !== $s['end'] + 1)) {
+            if (
+                $k < ($n - 1)
+                && ($s['end'] >= $len || $this->src[$s['end']] !== "\n" || $segs[$k + 1]['start'] !== ($s['end'] + 1))
+            ) {
                 $contiguous = false;
                 break;
             }
@@ -565,17 +637,19 @@ final class Document
         $last = $segs[$n - 1];
         if ($contiguous) {
             // Without the final newline, which nothing needs.
-            $b->text = substr($this->src, $segs[0]['start'], $last['end'] - $segs[0]['start']); $b->textS = $segs[0]['start'];
+            $b->text = substr($this->src, $segs[0]['start'], $last['end'] - $segs[0]['start']);
+            $b->textS = $segs[0]['start'];
             return [$b->text, $b->textS];
         }
         $sb = '';
         foreach ($segs as $k => $s) {
             $sb .= str_repeat(' ', $s['pad']) . substr($this->src, $s['start'], $s['end'] - $s['start']);
-            if ($k < $n - 1) {
+            if ($k < ($n - 1)) {
                 $sb .= "\n";
             }
         }
-        $b->text = $sb; $b->textS = -1;
+        $b->text = $sb;
+        $b->textS = -1;
         return [$b->text, $b->textS];
     }
 
@@ -592,7 +666,7 @@ final class Document
             // The offsets in the content of each | written \|.
             $src = substr($this->src, $segs[0]['start'], $segs[0]['end'] - $segs[0]['start']);
             for ($j = 0, $o = 0, $sl = strlen($src); $j < $sl; $j++, $o++) {
-                if ($src[$j] === '\\' && $j + 1 < $sl && $src[$j + 1] === '|') {
+                if ($src[$j] === '\\' && ($j + 1) < $sl && $src[$j + 1] === '|') {
                     $j++;
                     $marks[] = $o;
                 }
@@ -649,7 +723,9 @@ final class Document
             $segs = $this->segsOf($b);
             foreach ($this->oldInl as $o) {
                 if ($o['at'] === $at && $o['text'] === $text && !$o['healed'] && $o['segs'] === $segs) {
-                    $b->inl = $o['inl']; $b->labels = $o['labels']; $b->rev = $o['rev'];
+                    $b->inl = $o['inl'];
+                    $b->labels = $o['labels'];
+                    $b->rev = $o['rev'];
                     return $b->inl;
                 }
             }
@@ -667,7 +743,8 @@ final class Document
     /** $s normalized as CommonMark matches link references and footnotes: whitespace collapsed and case folded. */
     public static function normalizeLabel(string $s): string
     {
-        $b = ''; $space = false;
+        $b = '';
+        $space = false;
         for ($i = 0, $n = strlen($s); $i < $n; $i++) {
             $c = $s[$i];
             if ($c === ' ' || $c === "\t" || $c === "\n" || $c === "\r") {

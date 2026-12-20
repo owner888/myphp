@@ -2,7 +2,7 @@
 
 Generated for MyPHP 1.217.1. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
 
-## `MyPHP\App` (`src/App.php:15`)
+## `MyPHP\App` (`src/App.php:19`)
 The application: one per process. run() starts the native event loop on the main thread and blocks; windows are created from whenReady() callbacks, which run once the app has finished launching.
 - `public static function activationPolicy(): ActivationPolicy;` — How the app shows in the Dock and the app switcher: Regular unless setActivationPolicy() changed it.
 - `public static function addRecentDocument(string $path): void;`
@@ -80,7 +80,7 @@ The application: one per process. run() starts the native event loop on the main
 - `public static function setVersion(string $version): void;` — Overrides the version of the app.
 - `public static function setWindowStateStore(?WindowStateStore $store): void;`
 - `public static function show(): void;` — Shows the app's windows again after hide().
-- `public static function showAboutPanel(AboutPanelOptions $opts = new AboutPanelOptions): void;` — Shows the standard about panel, with what $opts says in place of the bundle's.
+- `public static function showAboutPanel(AboutPanelOptions $opts = new AboutPanelOptions()): void;` — Shows the standard about panel, with what $opts says in place of the bundle's.
 - `public static function sleep(float $seconds): void;`
 - `public static function text(): Text;` — The text engine every window measures and paints with, rasterizing at the main display's scale to begin with.
 - `public static function theme(): Theme;` — The theme windows draw with: light or dark after the system's appearance, with its accent color, unless setTheme() fixed one.
@@ -90,11 +90,11 @@ The application: one per process. run() starts the native event loop on the main
 - `public static function version(): string;` — The version of the app: that of the bundle it runs from (myphp.json's "version", which `myphp build` writes in Info.plist), or what setVersion() set; "" when neither says.
 - `public static function wait(Closure $until): void;` — Runs the event loop until $until() is true, for a call that must return a result an asynchronous API delivers later (a sheet's completion handler). Events keep flowing meanwhile.
 - `public static function wasOpenedAtLogin(): bool;` — Whether the system started the app because the user logged in, as to start it in the background.
-- `public static function watchFiles(string $path, FileWatchOptions $opts = new FileWatchOptions): FileWatcher;`
+- `public static function watchFiles(string $path, FileWatchOptions $opts = new FileWatchOptions()): FileWatcher;`
 - `public static function webViewAvailable(): bool;` — Whether windows can show web pages: WKWebView is part of macOS, so wherever the app runs.
 - `public static function whenReady(Closure $fn): void;`
 
-## `MyPHP\Window` (`src/Window.php:21`)
+## `MyPHP\Window` (`src/Window.php:35`)
 - `public function __construct(WindowOptions $o);`
 - `public static function all(): array;`
 - `public function back(): void;`
@@ -134,7 +134,7 @@ The application: one per process. run() starts the native event loop on the main
 - `public function maximize(): void;` — Zooms the window to fill the screen (macOS's maximize).
 - `public function minimize(): void;`
 - `public function nativeHandle();` — The native window (NSWindow), for native code that needs it.
-- `public function newWebView(WebViewOptions $o = new WebViewOptions): WebView;` — Creates a web view for the window's native UI, which shows it where its view places it with Context::webView; it closes with the window. Throws for a window showing a page.
+- `public function newWebView(WebViewOptions $o = new WebViewOptions()): WebView;` — Creates a web view for the window's native UI, which shows it where its view places it with Context::webView; it closes with the window. Throws for a window showing a page.
 - `public function on(string $event, \Closure $fn): \Closure;`
 - `public function opacity(): float;`
 - `public function page(): ?Page;` — The web page the window shows, or null for a window showing native UI.
@@ -185,6 +185,6 @@ The application: one per process. run() starts the native event loop on the main
 - `public function unmaximize(): void;`
 - `public function update(\Closure $fn): void;` — Runs $fn, which changes the state the view shows, and asks for a frame that shows it.
 
-## `MyPHP\WindowOptions` (`src/WindowOptions.php:9`)
+## `MyPHP\WindowOptions` (`src/WindowOptions.php:10`)
 Cross-platform window creation options;  Window::flyout() takes FlyoutOptions.
 - `public function __construct(  public ?string $title = null,  public int $width = 800, public int $height = 600, public bool $useContentSize = false,  public int $x = 0, public int $y = 0,  public int $minWidth = 0, public int $minHeight = 0, public int $maxWidth = 0, public int $maxHeight = 0,  public bool $hidden = false,  public bool $frameless = false, public bool $disableResize = false, public bool $disableMove = false, public bool $disableMinimize = false, public bool $disableMaximize = false, public bool $disableClose = false, public bool $disableFullScreen = false, public bool $disableShadow = false, public bool $alwaysOnTop = false, public bool $fullScreen = false,  public bool $maximized = false,  public bool $transparent = false,  public string $backgroundColor = '',  public string $vibrancy = '',  public float $opacity = 1.0,  public ?Window $parent = null, public bool $modal = false,  public bool $panel = false,  public ?Content $content = null,  public ?string $html = null, public ?string $url = null,  public PageOptions $page = new PageOptions(),  public bool $fitContent = false,  public string $stateKey = '',  public string $titleBarStyle = 'default',  public ?array $trafficLightPosition = null,  public bool $hideWindowButtons = false,  public ?\Closure $onAndroidFrame = null, );`

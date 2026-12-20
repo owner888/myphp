@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform;
@@ -16,18 +17,48 @@ final class FileTypes
     private const VIDEOS = ['mp4', 'm4v', 'mov', 'webm', 'mkv', '3gp'];
 
     private const MIME = [
-        'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'gif' => 'image/gif', 'webp' => 'image/webp',
-        'heic' => 'image/heic', 'heif' => 'image/heif', 'bmp' => 'image/bmp', 'tif' => 'image/tiff', 'tiff' => 'image/tiff',
-        'avif' => 'image/avif', 'dng' => 'image/x-adobe-dng', 'svg' => 'image/svg+xml',
-        'mp4' => 'video/mp4', 'm4v' => 'video/x-m4v', 'mov' => 'video/quicktime', 'webm' => 'video/webm',
-        'mkv' => 'video/x-matroska', '3gp' => 'video/3gpp',
-        'mp3' => 'audio/mpeg', 'm4a' => 'audio/mp4', 'aac' => 'audio/aac', 'wav' => 'audio/wav', 'ogg' => 'audio/ogg', 'flac' => 'audio/flac',
-        'pdf' => 'application/pdf', 'txt' => 'text/plain', 'md' => 'text/markdown', 'csv' => 'text/csv', 'json' => 'application/json',
-        'xml' => 'text/xml', 'html' => 'text/html', 'zip' => 'application/zip', 'gz' => 'application/gzip',
-        'doc' => 'application/msword', 'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        'xls' => 'application/vnd.ms-excel', 'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        'ppt' => 'application/vnd.ms-powerpoint', 'pptx' => 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-        'apk' => 'application/vnd.android.package-archive', 'ipa' => 'application/octet-stream',
+        'jpg' => 'image/jpeg',
+        'jpeg' => 'image/jpeg',
+        'png' => 'image/png',
+        'gif' => 'image/gif',
+        'webp' => 'image/webp',
+        'heic' => 'image/heic',
+        'heif' => 'image/heif',
+        'bmp' => 'image/bmp',
+        'tif' => 'image/tiff',
+        'tiff' => 'image/tiff',
+        'avif' => 'image/avif',
+        'dng' => 'image/x-adobe-dng',
+        'svg' => 'image/svg+xml',
+        'mp4' => 'video/mp4',
+        'm4v' => 'video/x-m4v',
+        'mov' => 'video/quicktime',
+        'webm' => 'video/webm',
+        'mkv' => 'video/x-matroska',
+        '3gp' => 'video/3gpp',
+        'mp3' => 'audio/mpeg',
+        'm4a' => 'audio/mp4',
+        'aac' => 'audio/aac',
+        'wav' => 'audio/wav',
+        'ogg' => 'audio/ogg',
+        'flac' => 'audio/flac',
+        'pdf' => 'application/pdf',
+        'txt' => 'text/plain',
+        'md' => 'text/markdown',
+        'csv' => 'text/csv',
+        'json' => 'application/json',
+        'xml' => 'text/xml',
+        'html' => 'text/html',
+        'zip' => 'application/zip',
+        'gz' => 'application/gzip',
+        'doc' => 'application/msword',
+        'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'xls' => 'application/vnd.ms-excel',
+        'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'ppt' => 'application/vnd.ms-powerpoint',
+        'pptx' => 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        'apk' => 'application/vnd.android.package-archive',
+        'ipa' => 'application/octet-stream',
     ];
 
     /** The extensions of $filters, lower case, without dots and duplicates; empty for any file ("*"). @param list<FileFilter> $filters @return list<string> */

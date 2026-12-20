@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Updater;
@@ -14,5 +15,9 @@ use Closure;
 final class Release
 {
     /** @param Closure(?Closure(int, int): void, Closure(): bool): void $install installs it, with its progress, until canceled */
-    public function __construct(public readonly string $version, public readonly string $notes, public readonly Closure $install) {}
+    public function __construct(
+        public readonly string $version,
+        public readonly string $notes,
+        public readonly Closure $install,
+    ) {}
 }

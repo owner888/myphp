@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Windows;
@@ -7,7 +8,9 @@ use Closure;
 use FFI;
 use FFI\CData;
 use MyPHP\Logger;
-use MyPHP\Native\{Com, ContentRuleList, Mem};
+use MyPHP\Native\Com;
+use MyPHP\Native\ContentRuleList;
+use MyPHP\Native\Mem;
 use MyPHP\Platform;
 
 /**
@@ -25,12 +28,28 @@ use MyPHP\Platform;
  */
 final class WebView implements Platform\Page
 {
-    private const IID_CONTROLLER2 = 'c979903e-d4ca-4228-92eb-47ee3fa96eab', IID_SETTINGS2 = 'ee9a0f68-f46c-4e32-ac23-ef8cac224d2a';
-    private const IID_VIEW4 = '20d02d59-6df2-42dc-bd06-f98a694b1302', IID_ENV10 = 'ee0eb9df-6f12-46ce-b53f-3f47b9c928e0', IID_VIEW8 = 'e9632730-6e1e-43ab-b7b8-7b2c9e62e094';
+    private const
+        IID_CONTROLLER2 = 'c979903e-d4ca-4228-92eb-47ee3fa96eab',
+        IID_SETTINGS2 = 'ee9a0f68-f46c-4e32-ac23-ef8cac224d2a'
+    ;
+    private const
+        IID_VIEW4 = '20d02d59-6df2-42dc-bd06-f98a694b1302',
+        IID_ENV10 = 'ee0eb9df-6f12-46ce-b53f-3f47b9c928e0',
+        IID_VIEW8 = 'e9632730-6e1e-43ab-b7b8-7b2c9e62e094'
+    ;
     /** How long a put of IsMuted holds the next back while its IsMutedChanged does not come, in seconds. */
     private const MUTE_PUT_TIMEOUT = 1.0;
-    private const IID_SETTINGS3 = 'fdb5ab74-af33-4854-84f0-0a631deb5eba', IID_SETTINGS5 = '183e7052-1d03-43a0-ab99-98e043b66b39', IID_SETTINGS6 = '11cb3acd-9bc8-43b8-83bf-f40753714f87';
-    private const CHANNELS = ['{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', '{2CD8A007-E189-409D-A2C8-9AF4EF3C72AA}', '{0D50BFEC-CD6A-4F9A-964C-C7416E3ACB10}', '{65C35B14-6C1D-4122-AC46-7148CC9D6497}']; // Stable, Beta, Dev, Canary
+    private const
+        IID_SETTINGS3 = 'fdb5ab74-af33-4854-84f0-0a631deb5eba',
+        IID_SETTINGS5 = '183e7052-1d03-43a0-ab99-98e043b66b39',
+        IID_SETTINGS6 = '11cb3acd-9bc8-43b8-83bf-f40753714f87'
+    ;
+    private const CHANNELS = [
+        '{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}',
+        '{2CD8A007-E189-409D-A2C8-9AF4EF3C72AA}',
+        '{0D50BFEC-CD6A-4F9A-964C-C7416E3ACB10}',
+        '{65C35B14-6C1D-4122-AC46-7148CC9D6497}',
+    ]; // Stable, Beta, Dev, Canary
     /** What hands the bridge's posts to WebView2's channel, before any script of the page. */
     private const SHIM = 'window.webkit=window.webkit||{};window.webkit.messageHandlers=window.webkit.messageHandlers||{};window.webkit.messageHandlers.myphp={postMessage:function(s){window.chrome.webview.postMessage(s)}};';
 
@@ -83,170 +102,189 @@ final class WebView implements Platform\Page
     /** The page called window.close(). @var ?Closure(): void */
     public ?Closure $onClosedByPage = null;
     /** The core's hooks the next stage of WebView2 tells (Linux's): kept so that the core may set them. */
-    public ?Closure $onChange = null, $onOpen = null, $onScheme = null, $onDownload = null, $onDownloadDone = null, $onSchemeDownload = null, $onAuth = null, $onCertificate = null, $onPermission = null, $onPanel = null, $onContextMenu = null;
+    public ?Closure
+        $onChange = null,
+        $onOpen = null,
+        $onScheme = null,
+        $onDownload = null,
+        $onDownloadDone = null,
+        $onSchemeDownload = null,
+        $onAuth = null,
+        $onCertificate = null,
+        $onPermission = null,
+        $onPanel = null,
+        $onContextMenu = null
+    ;
 
     /** @param list<string|array{0: string, 1: bool}> $scripts */
-    public function __construct(private array $scripts, private readonly Closure $onMessage, private readonly bool $devTools, private string $userAgent, float $zoom, private readonly bool $pinch, private readonly bool $swipe,
+    public function __construct(
+        private array $scripts,
+        private readonly Closure $onMessage,
+        private readonly bool $devTools,
+        private string $userAgent,
+        float $zoom,
+        private readonly bool $pinch,
+        private readonly bool $swipe,
         /** The session's profile, null for the default one. */
-        public readonly ?DataStore $store = null)
-    {
+        public readonly ?DataStore $store = null,
+    ) {
         $this->zoomFactor = $zoom > 0 ? $zoom : 1.0;
     }
 
     private static function f(): FFI
     {
         return self::$f ??= FFI::cdef(<<<'C'
-            typedef struct { int32_t left, top, right, bottom; } RECT;
-            typedef struct { uint8_t A, R, G, B; } COREWEBVIEW2_COLOR;
-            typedef struct { int64_t value; } Token;
-            typedef struct HandlerVtbl HandlerVtbl;
-            typedef struct { HandlerVtbl *v; int64_t id; } Handler;
-            struct HandlerVtbl {
-                int32_t (*QueryInterface)(void *self, const void *iid, void **out);
-                uint32_t (*AddRef)(void *self);
-                uint32_t (*Release)(void *self);
-                int32_t (*Invoke)(void *self, uintptr_t a, void *b);
-            };
-            typedef struct { void *r0[3]; int32_t (*CreateCoreWebView2Controller)(void *self, void *hwnd, void *handler); int32_t (*CreateWebResourceResponse)(void *self, void *content, int32_t status, const void *reason, const void *headers, void **response); } EnvVtbl;
-            typedef struct { EnvVtbl *v; } Env;
-            typedef struct { void *r0[20]; int32_t (*CreateCoreWebView2ControllerOptions)(void *self, void **options); int32_t (*CreateCoreWebView2ControllerWithOptions)(void *self, void *hwnd, void *options, void *handler); } Env10Vtbl;
-            typedef struct { Env10Vtbl *v; } Env10;
-            typedef struct { void *r0[4]; int32_t (*put_ProfileName)(void *self, const void *name); void *r5; int32_t (*put_IsInPrivateModeEnabled)(void *self, int32_t on); } ControllerOptionsVtbl;
-            typedef struct { ControllerOptionsVtbl *v; } ControllerOptions;
-            typedef struct {
-                void *r0[4];
-                int32_t (*put_IsVisible)(void *self, int32_t visible);
-                void *r5;
-                int32_t (*put_Bounds)(void *self, RECT bounds);
-                int32_t (*get_ZoomFactor)(void *self, double *zoom);
-                int32_t (*put_ZoomFactor)(void *self, double zoom);
-                void *r9[3];
-                int32_t (*MoveFocus)(void *self, int32_t reason);
-                void *r13[10];
-                int32_t (*NotifyParentWindowPositionChanged)(void *self);
-                int32_t (*Close)(void *self);
-                int32_t (*get_CoreWebView2)(void *self, void **view);
-                void *r26;
-                int32_t (*put_DefaultBackgroundColor)(void *self, COREWEBVIEW2_COLOR color);
-            } ControllerVtbl;
-            typedef struct { ControllerVtbl *v; } Controller;
-            typedef struct {
-                void *r0[3];
-                int32_t (*get_Settings)(void *self, void **settings);
-                int32_t (*get_Source)(void *self, uint16_t **uri);
-                int32_t (*Navigate)(void *self, const void *uri);
-                int32_t (*NavigateToString)(void *self, const void *html);
-                int32_t (*add_NavigationStarting)(void *self, void *handler, Token *token);
-                void *r8;
-                int32_t (*add_ContentLoading)(void *self, void *handler, Token *token);
-                void *r10[5];
-                int32_t (*add_NavigationCompleted)(void *self, void *handler, Token *token);
-                void *r16[7];
-                int32_t (*add_PermissionRequested)(void *self, void *handler, Token *token);
-                void *r24;
-                int32_t (*add_ProcessFailed)(void *self, void *handler, Token *token);
-                void *r26;
-                int32_t (*AddScriptToExecuteOnDocumentCreated)(void *self, const void *script, void *handler);
-                int32_t (*RemoveScriptToExecuteOnDocumentCreated)(void *self, const void *id);
-                int32_t (*ExecuteScript)(void *self, const void *script, void *handler);
-                int32_t (*CapturePreview)(void *self, int32_t format, void *stream, void *handler);
-                int32_t (*Reload)(void *self);
-                void *r32[2];
-                int32_t (*add_WebMessageReceived)(void *self, void *handler, Token *token);
-                void *r35;
-                int32_t (*CallDevToolsProtocolMethod)(void *self, const void *method, const void *params, void *handler);
-                int32_t (*get_BrowserProcessId)(void *self, uint32_t *pid);
-                int32_t (*get_CanGoBack)(void *self, int32_t *can);
-                int32_t (*get_CanGoForward)(void *self, int32_t *can);
-                int32_t (*GoBack)(void *self);
-                int32_t (*GoForward)(void *self);
-                void *r42;
-                int32_t (*Stop)(void *self);
-                int32_t (*add_NewWindowRequested)(void *self, void *handler, Token *token);
-                void *r45;
-                int32_t (*add_DocumentTitleChanged)(void *self, void *handler, Token *token);
-                void *r47;
-                int32_t (*get_DocumentTitle)(void *self, uint16_t **title);
-                void *r49[2];
-                int32_t (*OpenDevToolsWindow)(void *self);
-                void *r52[3];
-                int32_t (*add_WebResourceRequested)(void *self, void *handler, Token *token);
-                void *r56;
-                int32_t (*AddWebResourceRequestedFilter)(void *self, const void *uri, int32_t context);
-                void *r58;
-                int32_t (*add_WindowCloseRequested)(void *self, void *handler, Token *token);
-            } ViewVtbl;
-            typedef struct { void *r0[75]; int32_t (*add_DownloadStarting)(void *self, void *handler, Token *token); } View4Vtbl;
-            typedef struct { View4Vtbl *v; } View4;
-            typedef struct {
-                void *r0[81];
-                int32_t (*add_IsMutedChanged)(void *self, void *handler, Token *token);
-                void *r82;
-                int32_t (*get_IsMuted)(void *self, int32_t *muted);
-                int32_t (*put_IsMuted)(void *self, int32_t muted);
-                int32_t (*add_IsDocumentPlayingAudioChanged)(void *self, void *handler, Token *token);
-                void *r86;
-                int32_t (*get_IsDocumentPlayingAudio)(void *self, int32_t *playing);
-            } View8Vtbl;
-            typedef struct { View8Vtbl *v; } View8;
-            typedef struct { void *r0[3]; int32_t (*get_Request)(void *self, void **request); void *r4; int32_t (*put_Response)(void *self, void *response); int32_t (*GetDeferral)(void *self, void **deferral); int32_t (*get_ResourceContext)(void *self, int32_t *context); } ResourceRequestedVtbl;
-            typedef struct { ResourceRequestedVtbl *v; } ResourceRequested;
-            typedef struct { void *r0[3]; int32_t (*get_Uri)(void *self, uint16_t **uri); void *r4; int32_t (*get_Method)(void *self, uint16_t **method); void *r6; int32_t (*get_Content)(void *self, void **stream); void *r8; int32_t (*get_Headers)(void *self, void **headers); } RequestVtbl;
-            typedef struct { RequestVtbl *v; } Request;
-            typedef struct { void *r0[7]; int32_t (*RemoveHeader)(void *self, const void *name); int32_t (*GetIterator)(void *self, void **iterator); } HeadersVtbl;
-            typedef struct { HeadersVtbl *v; } Headers;
-            typedef struct { void *r0[3]; int32_t (*GetCurrentHeader)(void *self, uint16_t **name, uint16_t **value); int32_t (*get_HasCurrentHeader)(void *self, int32_t *has); int32_t (*MoveNext)(void *self, int32_t *more); } HeaderIteratorVtbl;
-            typedef struct { HeaderIteratorVtbl *v; } HeaderIterator;
-            typedef struct { void *r0[3]; int32_t (*Read)(void *self, void *buf, uint32_t n, uint32_t *read); } StreamVtbl;
-            typedef struct { StreamVtbl *v; } Stream;
-            typedef struct { void *r0[3]; int32_t (*Complete)(void *self); } DeferralVtbl;
-            typedef struct { DeferralVtbl *v; } Deferral;
-            typedef struct { void *r0[3]; int32_t (*get_Uri)(void *self, uint16_t **uri); void *r4; void *r5; int32_t (*put_Handled)(void *self, int32_t handled); void *r7; int32_t (*get_IsUserInitiated)(void *self, int32_t *on); } NewWindowVtbl;
-            typedef struct { NewWindowVtbl *v; } NewWindow;
-            typedef struct { void *r0[3]; int32_t (*get_Uri)(void *self, uint16_t **uri); int32_t (*get_PermissionKind)(void *self, int32_t *kind); void *r5[2]; int32_t (*put_State)(void *self, int32_t state); } PermissionVtbl;
-            typedef struct { PermissionVtbl *v; } Permission;
-            typedef struct { void *r0[3]; int32_t (*get_DownloadOperation)(void *self, void **op); void *r4; int32_t (*put_Cancel)(void *self, int32_t cancel); int32_t (*get_ResultFilePath)(void *self, uint16_t **path); int32_t (*put_ResultFilePath)(void *self, const void *path); void *r8; int32_t (*put_Handled)(void *self, int32_t handled); } DownloadStartingVtbl;
-            typedef struct { DownloadStartingVtbl *v; } DownloadStarting;
-            typedef struct { void *r0[7]; int32_t (*add_StateChanged)(void *self, void *handler, Token *token); void *r8; int32_t (*get_Uri)(void *self, uint16_t **uri); void *r10[6]; int32_t (*get_State)(void *self, int32_t *state); int32_t (*get_InterruptReason)(void *self, int32_t *reason); } DownloadVtbl;
-            typedef struct { DownloadVtbl *v; } Download;
-            typedef struct { ViewVtbl *v; } View;
-            typedef struct {
-                void *r0[4];
-                int32_t (*put_IsScriptEnabled)(void *self, int32_t on);
-                void *r5;
-                int32_t (*put_IsWebMessageEnabled)(void *self, int32_t on);
-                void *r7;
-                int32_t (*put_AreDefaultScriptDialogsEnabled)(void *self, int32_t on);
-                void *r9;
-                int32_t (*put_IsStatusBarEnabled)(void *self, int32_t on);
-                void *r11;
-                int32_t (*put_AreDevToolsEnabled)(void *self, int32_t on);
-                void *r13;
-                int32_t (*put_AreDefaultContextMenusEnabled)(void *self, int32_t on);
-                void *r15[3];
-                int32_t (*put_IsZoomControlEnabled)(void *self, int32_t on);
-                void *r19[2];
-                int32_t (*get_UserAgent)(void *self, uint16_t **ua);
-                int32_t (*put_UserAgent)(void *self, const void *ua);
-                int32_t (*get_AreBrowserAcceleratorKeysEnabled)(void *self, int32_t *on);
-                int32_t (*put_AreBrowserAcceleratorKeysEnabled)(void *self, int32_t on);
-                void *r25[5];
-                int32_t (*put_IsPinchZoomEnabled)(void *self, int32_t on);
-                void *r31;
-                int32_t (*put_IsSwipeNavigationEnabled)(void *self, int32_t on);
-            } SettingsVtbl;
-            typedef struct { SettingsVtbl *v; } Settings;
-            typedef struct { void *r0[3]; int32_t (*get_Uri)(void *self, uint16_t **uri); int32_t (*get_IsUserInitiated)(void *self, int32_t *on); int32_t (*get_IsRedirected)(void *self, int32_t *on); void *r6[2]; int32_t (*put_Cancel)(void *self, int32_t cancel); } NavStartingVtbl;
-            typedef struct { NavStartingVtbl *v; } NavStarting;
-            typedef struct { void *r0[3]; int32_t (*get_IsSuccess)(void *self, int32_t *ok); int32_t (*get_WebErrorStatus)(void *self, int32_t *status); } NavCompletedVtbl;
-            typedef struct { NavCompletedVtbl *v; } NavCompleted;
-            typedef struct { void *r0[5]; int32_t (*TryGetWebMessageAsString)(void *self, uint16_t **message); } MessageVtbl;
-            typedef struct { MessageVtbl *v; } Message;
-            typedef struct { void *r0[3]; int32_t (*get_ProcessFailedKind)(void *self, int32_t *kind); } ProcessFailedVtbl;
-            typedef struct { ProcessFailedVtbl *v; } ProcessFailed;
-            typedef struct { int32_t (*fn)(int32_t check, int32_t runtimeType, const void *userData, void *options, void *handler); } CreateEnv;
-            void CoTaskMemFree(void *p);
-            C, 'ole32.dll');
+        typedef struct { int32_t left, top, right, bottom; } RECT;
+        typedef struct { uint8_t A, R, G, B; } COREWEBVIEW2_COLOR;
+        typedef struct { int64_t value; } Token;
+        typedef struct HandlerVtbl HandlerVtbl;
+        typedef struct { HandlerVtbl *v; int64_t id; } Handler;
+        struct HandlerVtbl {
+            int32_t (*QueryInterface)(void *self, const void *iid, void **out);
+            uint32_t (*AddRef)(void *self);
+            uint32_t (*Release)(void *self);
+            int32_t (*Invoke)(void *self, uintptr_t a, void *b);
+        };
+        typedef struct { void *r0[3]; int32_t (*CreateCoreWebView2Controller)(void *self, void *hwnd, void *handler); int32_t (*CreateWebResourceResponse)(void *self, void *content, int32_t status, const void *reason, const void *headers, void **response); } EnvVtbl;
+        typedef struct { EnvVtbl *v; } Env;
+        typedef struct { void *r0[20]; int32_t (*CreateCoreWebView2ControllerOptions)(void *self, void **options); int32_t (*CreateCoreWebView2ControllerWithOptions)(void *self, void *hwnd, void *options, void *handler); } Env10Vtbl;
+        typedef struct { Env10Vtbl *v; } Env10;
+        typedef struct { void *r0[4]; int32_t (*put_ProfileName)(void *self, const void *name); void *r5; int32_t (*put_IsInPrivateModeEnabled)(void *self, int32_t on); } ControllerOptionsVtbl;
+        typedef struct { ControllerOptionsVtbl *v; } ControllerOptions;
+        typedef struct {
+            void *r0[4];
+            int32_t (*put_IsVisible)(void *self, int32_t visible);
+            void *r5;
+            int32_t (*put_Bounds)(void *self, RECT bounds);
+            int32_t (*get_ZoomFactor)(void *self, double *zoom);
+            int32_t (*put_ZoomFactor)(void *self, double zoom);
+            void *r9[3];
+            int32_t (*MoveFocus)(void *self, int32_t reason);
+            void *r13[10];
+            int32_t (*NotifyParentWindowPositionChanged)(void *self);
+            int32_t (*Close)(void *self);
+            int32_t (*get_CoreWebView2)(void *self, void **view);
+            void *r26;
+            int32_t (*put_DefaultBackgroundColor)(void *self, COREWEBVIEW2_COLOR color);
+        } ControllerVtbl;
+        typedef struct { ControllerVtbl *v; } Controller;
+        typedef struct {
+            void *r0[3];
+            int32_t (*get_Settings)(void *self, void **settings);
+            int32_t (*get_Source)(void *self, uint16_t **uri);
+            int32_t (*Navigate)(void *self, const void *uri);
+            int32_t (*NavigateToString)(void *self, const void *html);
+            int32_t (*add_NavigationStarting)(void *self, void *handler, Token *token);
+            void *r8;
+            int32_t (*add_ContentLoading)(void *self, void *handler, Token *token);
+            void *r10[5];
+            int32_t (*add_NavigationCompleted)(void *self, void *handler, Token *token);
+            void *r16[7];
+            int32_t (*add_PermissionRequested)(void *self, void *handler, Token *token);
+            void *r24;
+            int32_t (*add_ProcessFailed)(void *self, void *handler, Token *token);
+            void *r26;
+            int32_t (*AddScriptToExecuteOnDocumentCreated)(void *self, const void *script, void *handler);
+            int32_t (*RemoveScriptToExecuteOnDocumentCreated)(void *self, const void *id);
+            int32_t (*ExecuteScript)(void *self, const void *script, void *handler);
+            int32_t (*CapturePreview)(void *self, int32_t format, void *stream, void *handler);
+            int32_t (*Reload)(void *self);
+            void *r32[2];
+            int32_t (*add_WebMessageReceived)(void *self, void *handler, Token *token);
+            void *r35;
+            int32_t (*CallDevToolsProtocolMethod)(void *self, const void *method, const void *params, void *handler);
+            int32_t (*get_BrowserProcessId)(void *self, uint32_t *pid);
+            int32_t (*get_CanGoBack)(void *self, int32_t *can);
+            int32_t (*get_CanGoForward)(void *self, int32_t *can);
+            int32_t (*GoBack)(void *self);
+            int32_t (*GoForward)(void *self);
+            void *r42;
+            int32_t (*Stop)(void *self);
+            int32_t (*add_NewWindowRequested)(void *self, void *handler, Token *token);
+            void *r45;
+            int32_t (*add_DocumentTitleChanged)(void *self, void *handler, Token *token);
+            void *r47;
+            int32_t (*get_DocumentTitle)(void *self, uint16_t **title);
+            void *r49[2];
+            int32_t (*OpenDevToolsWindow)(void *self);
+            void *r52[3];
+            int32_t (*add_WebResourceRequested)(void *self, void *handler, Token *token);
+            void *r56;
+            int32_t (*AddWebResourceRequestedFilter)(void *self, const void *uri, int32_t context);
+            void *r58;
+            int32_t (*add_WindowCloseRequested)(void *self, void *handler, Token *token);
+        } ViewVtbl;
+        typedef struct { void *r0[75]; int32_t (*add_DownloadStarting)(void *self, void *handler, Token *token); } View4Vtbl;
+        typedef struct { View4Vtbl *v; } View4;
+        typedef struct {
+            void *r0[81];
+            int32_t (*add_IsMutedChanged)(void *self, void *handler, Token *token);
+            void *r82;
+            int32_t (*get_IsMuted)(void *self, int32_t *muted);
+            int32_t (*put_IsMuted)(void *self, int32_t muted);
+            int32_t (*add_IsDocumentPlayingAudioChanged)(void *self, void *handler, Token *token);
+            void *r86;
+            int32_t (*get_IsDocumentPlayingAudio)(void *self, int32_t *playing);
+        } View8Vtbl;
+        typedef struct { View8Vtbl *v; } View8;
+        typedef struct { void *r0[3]; int32_t (*get_Request)(void *self, void **request); void *r4; int32_t (*put_Response)(void *self, void *response); int32_t (*GetDeferral)(void *self, void **deferral); int32_t (*get_ResourceContext)(void *self, int32_t *context); } ResourceRequestedVtbl;
+        typedef struct { ResourceRequestedVtbl *v; } ResourceRequested;
+        typedef struct { void *r0[3]; int32_t (*get_Uri)(void *self, uint16_t **uri); void *r4; int32_t (*get_Method)(void *self, uint16_t **method); void *r6; int32_t (*get_Content)(void *self, void **stream); void *r8; int32_t (*get_Headers)(void *self, void **headers); } RequestVtbl;
+        typedef struct { RequestVtbl *v; } Request;
+        typedef struct { void *r0[7]; int32_t (*RemoveHeader)(void *self, const void *name); int32_t (*GetIterator)(void *self, void **iterator); } HeadersVtbl;
+        typedef struct { HeadersVtbl *v; } Headers;
+        typedef struct { void *r0[3]; int32_t (*GetCurrentHeader)(void *self, uint16_t **name, uint16_t **value); int32_t (*get_HasCurrentHeader)(void *self, int32_t *has); int32_t (*MoveNext)(void *self, int32_t *more); } HeaderIteratorVtbl;
+        typedef struct { HeaderIteratorVtbl *v; } HeaderIterator;
+        typedef struct { void *r0[3]; int32_t (*Read)(void *self, void *buf, uint32_t n, uint32_t *read); } StreamVtbl;
+        typedef struct { StreamVtbl *v; } Stream;
+        typedef struct { void *r0[3]; int32_t (*Complete)(void *self); } DeferralVtbl;
+        typedef struct { DeferralVtbl *v; } Deferral;
+        typedef struct { void *r0[3]; int32_t (*get_Uri)(void *self, uint16_t **uri); void *r4; void *r5; int32_t (*put_Handled)(void *self, int32_t handled); void *r7; int32_t (*get_IsUserInitiated)(void *self, int32_t *on); } NewWindowVtbl;
+        typedef struct { NewWindowVtbl *v; } NewWindow;
+        typedef struct { void *r0[3]; int32_t (*get_Uri)(void *self, uint16_t **uri); int32_t (*get_PermissionKind)(void *self, int32_t *kind); void *r5[2]; int32_t (*put_State)(void *self, int32_t state); } PermissionVtbl;
+        typedef struct { PermissionVtbl *v; } Permission;
+        typedef struct { void *r0[3]; int32_t (*get_DownloadOperation)(void *self, void **op); void *r4; int32_t (*put_Cancel)(void *self, int32_t cancel); int32_t (*get_ResultFilePath)(void *self, uint16_t **path); int32_t (*put_ResultFilePath)(void *self, const void *path); void *r8; int32_t (*put_Handled)(void *self, int32_t handled); } DownloadStartingVtbl;
+        typedef struct { DownloadStartingVtbl *v; } DownloadStarting;
+        typedef struct { void *r0[7]; int32_t (*add_StateChanged)(void *self, void *handler, Token *token); void *r8; int32_t (*get_Uri)(void *self, uint16_t **uri); void *r10[6]; int32_t (*get_State)(void *self, int32_t *state); int32_t (*get_InterruptReason)(void *self, int32_t *reason); } DownloadVtbl;
+        typedef struct { DownloadVtbl *v; } Download;
+        typedef struct { ViewVtbl *v; } View;
+        typedef struct {
+            void *r0[4];
+            int32_t (*put_IsScriptEnabled)(void *self, int32_t on);
+            void *r5;
+            int32_t (*put_IsWebMessageEnabled)(void *self, int32_t on);
+            void *r7;
+            int32_t (*put_AreDefaultScriptDialogsEnabled)(void *self, int32_t on);
+            void *r9;
+            int32_t (*put_IsStatusBarEnabled)(void *self, int32_t on);
+            void *r11;
+            int32_t (*put_AreDevToolsEnabled)(void *self, int32_t on);
+            void *r13;
+            int32_t (*put_AreDefaultContextMenusEnabled)(void *self, int32_t on);
+            void *r15[3];
+            int32_t (*put_IsZoomControlEnabled)(void *self, int32_t on);
+            void *r19[2];
+            int32_t (*get_UserAgent)(void *self, uint16_t **ua);
+            int32_t (*put_UserAgent)(void *self, const void *ua);
+            int32_t (*get_AreBrowserAcceleratorKeysEnabled)(void *self, int32_t *on);
+            int32_t (*put_AreBrowserAcceleratorKeysEnabled)(void *self, int32_t on);
+            void *r25[5];
+            int32_t (*put_IsPinchZoomEnabled)(void *self, int32_t on);
+            void *r31;
+            int32_t (*put_IsSwipeNavigationEnabled)(void *self, int32_t on);
+        } SettingsVtbl;
+        typedef struct { SettingsVtbl *v; } Settings;
+        typedef struct { void *r0[3]; int32_t (*get_Uri)(void *self, uint16_t **uri); int32_t (*get_IsUserInitiated)(void *self, int32_t *on); int32_t (*get_IsRedirected)(void *self, int32_t *on); void *r6[2]; int32_t (*put_Cancel)(void *self, int32_t cancel); } NavStartingVtbl;
+        typedef struct { NavStartingVtbl *v; } NavStarting;
+        typedef struct { void *r0[3]; int32_t (*get_IsSuccess)(void *self, int32_t *ok); int32_t (*get_WebErrorStatus)(void *self, int32_t *status); } NavCompletedVtbl;
+        typedef struct { NavCompletedVtbl *v; } NavCompleted;
+        typedef struct { void *r0[5]; int32_t (*TryGetWebMessageAsString)(void *self, uint16_t **message); } MessageVtbl;
+        typedef struct { MessageVtbl *v; } Message;
+        typedef struct { void *r0[3]; int32_t (*get_ProcessFailedKind)(void *self, int32_t *kind); } ProcessFailedVtbl;
+        typedef struct { ProcessFailedVtbl *v; } ProcessFailed;
+        typedef struct { int32_t (*fn)(int32_t check, int32_t runtimeType, const void *userData, void *options, void *handler); } CreateEnv;
+        void CoTaskMemFree(void *p);
+        C, 'ole32.dll');
     }
 
     // The handlers: COM objects of PHP's.
@@ -268,12 +306,22 @@ final class WebView implements Platform\Page
             $vt = self::$handlerVtbl = $f->new('HandlerVtbl', false);
             // IMarshal, IAgileObject and INoMarshal refused: a handler claiming them would be called
             // beyond its vtable; IUnknown and the handler's own interface are what remains.
-            $refused = array_map(self::iidBytes(...), ['00000003-0000-0000-c000-000000000046', '94ea2b94-e9cc-49e0-c0ff-ee64ca8f5b90', 'ecc8691b-c1db-4dc0-855e-65f6c551af49']);
+            $refused = array_map(
+                self::iidBytes(...),
+                [
+                    '00000003-0000-0000-c000-000000000046',
+                    '94ea2b94-e9cc-49e0-c0ff-ee64ca8f5b90',
+                    'ecc8691b-c1db-4dc0-855e-65f6c551af49',
+                ],
+            );
             $unknown = self::iidBytes('00000000-0000-0000-c000-000000000046');
             $vt->QueryInterface = function ($self, $iid, $out) use ($refused, $unknown, $f): int {
                 $asked = Mem::read(Mem::addr($iid), 16);
                 $only = self::$only[$f->cast('Handler *', $self)->id] ?? null;
-                if (in_array($asked, $refused, true) || $only !== null && $asked !== $unknown && !in_array($asked, $only, true)) {
+                if (
+                    in_array($asked, $refused, true)
+                    || $only !== null && $asked !== $unknown && !in_array($asked, $only, true)
+                ) {
                     $out[0] = null;
                     return Com::E_NOINTERFACE;
                 }
@@ -306,7 +354,10 @@ final class WebView implements Platform\Page
     /** The 16 bytes of the GUID of text $g, as they are in memory. */
     private static function iidBytes(string $g): string
     {
-        return pack('Vvv', hexdec(substr($g, 0, 8)), hexdec(substr($g, 9, 4)), hexdec(substr($g, 14, 4))) . hex2bin(substr($g, 19, 4) . substr($g, 24));
+        return (
+            pack('Vvv', hexdec(substr($g, 0, 8)), hexdec(substr($g, 9, 4)), hexdec(substr($g, 14, 4)))
+            . hex2bin(substr($g, 19, 4) . substr($g, 24))
+        );
     }
 
     /** @internal An HRESULT passed in a register of 64 bits, its upper half undefined, as a signed 32-bit one. */
@@ -338,18 +389,32 @@ final class WebView implements Platform\Page
      */
     public static function runtime(): ?array
     {
-        $client = fn(string $dir): ?string => is_file("$dir\\msedgewebview2.exe") && is_file($dll = "$dir\\EBWebView\\x64\\EmbeddedBrowserWebView.dll") ? $dll : null;
-        if (($fixed = (string)getenv('WEBVIEW2_BROWSER_EXECUTABLE_FOLDER')) !== '') {
+        $client = fn(string $dir): ?string => is_file("$dir\\msedgewebview2.exe")
+            && is_file($dll = "$dir\\EBWebView\\x64\\EmbeddedBrowserWebView.dll")
+                ? $dll
+                : null;
+        if (($fixed = (string) getenv('WEBVIEW2_BROWSER_EXECUTABLE_FOLDER')) !== '') {
             return ($dll = $client($fixed)) === null ? null : [$dll, true];
         }
         $a = Win32::advapi32();
         foreach (self::CHANNELS as $channel) {
-            $best = null; $version = '';
+            $best = null;
+            $version = '';
             foreach ([0x80000002, 0x80000001] as $root) { // HKEY_LOCAL_MACHINE, HKEY_CURRENT_USER
                 $size = $a->new('uint32_t');
                 $size->cdata = 1024;
                 $buf = $a->new('uint16_t[512]');
-                if ($a->RegGetValueW($root, Win32::wide("SOFTWARE\\Microsoft\\EdgeUpdate\\ClientState\\$channel"), Win32::wide('EBWebView'), 0x2 | 0x20000, null, $buf, FFI::addr($size)) !== 0) { // RRF_RT_REG_SZ, RRF_SUBKEY_WOW6432KEY
+                if (
+                    $a->RegGetValueW(
+                        $root,
+                        Win32::wide("SOFTWARE\\Microsoft\\EdgeUpdate\\ClientState\\$channel"),
+                        Win32::wide('EBWebView'),
+                        0x2 | 0x20000,
+                        null,
+                        $buf,
+                        FFI::addr($size),
+                    ) !== 0
+                ) { // RRF_RT_REG_SZ, RRF_SUBKEY_WOW6432KEY
                     continue;
                 }
                 $dir = Win32::str($a->cast('uint16_t *', FFI::addr($buf[0])));
@@ -384,18 +449,28 @@ final class WebView implements Platform\Page
             self::$making = false;
             $waiting = self::$waiting;
             self::$waiting = [];
-            foreach ($waiting as $fn) { $fn(); }
+            foreach ($waiting as $fn) {
+                $fn();
+            }
         };
         $rt = self::runtime();
         if ($rt === null) {
             self::$env = false;
-            Logger::warn('the Microsoft Edge WebView2 Runtime is not installed; get it from https://go.microsoft.com/fwlink/p/?LinkId=2124703', 'windows');
+            Logger::warn(
+                'the Microsoft Edge WebView2 Runtime is not installed; get it from https://go.microsoft.com/fwlink/p/?LinkId=2124703',
+                'windows',
+            );
             $done();
             return;
         }
         [$dll, $fixed] = $rt;
-        $k = FFI::cdef('void *LoadLibraryW(const void *name); void *GetProcAddress(void *module, const char *name);', 'kernel32.dll');
-        $proc = ($lib = $k->LoadLibraryW(Win32::wide($dll))) === null ? null : $k->GetProcAddress($lib, 'CreateWebViewEnvironmentWithOptionsInternal');
+        $k = FFI::cdef(
+            'void *LoadLibraryW(const void *name); void *GetProcAddress(void *module, const char *name);',
+            'kernel32.dll',
+        );
+        $proc = ($lib = $k->LoadLibraryW(Win32::wide($dll))) === null
+            ? null
+            : $k->GetProcAddress($lib, 'CreateWebViewEnvironmentWithOptionsInternal');
         if ($proc === null) {
             self::$env = false;
             Logger::warn("an unsupported WebView2 Runtime at $dll", 'windows');
@@ -408,7 +483,10 @@ final class WebView implements Platform\Page
         FFI::memcpy($createFns, pack('P', Mem::addr($proc)), 8);
         $create = Com::typed($f, FFI::addr($createFns), 'CreateEnv *');
         $base = getenv('LOCALAPPDATA') ?: sys_get_temp_dir();
-        $userData = (string)(getenv('WEBVIEW2_USER_DATA_FOLDER') ?: $base . '\\' . preg_replace('/[<>:"\/\\\\|?*]/', '_', \MyPHP\App::name()) . '\\WebView2');
+        $userData = (string) (
+            getenv('WEBVIEW2_USER_DATA_FOLDER')
+            ?: $base . '\\' . preg_replace('/[<>:"\/\\\\|?*]/', '_', \MyPHP\App::name()) . '\\WebView2'
+        );
         @mkdir($userData, 0o755, true);
         $handler = self::handler(function (int $a, $env) use ($done): void {
             if (self::hr($a) < 0 || $env === null) {
@@ -424,7 +502,10 @@ final class WebView implements Platform\Page
         });
         Logger::debug("making the WebView2 environment of $dll", 'windows');
         $hr = ($create->fn)(1, $fixed ? 1 : 0, Win32::wide($userData), null, $handler);
-        Logger::debug(sprintf('CreateWebViewEnvironmentWithOptionsInternal: 0x%08X, its data in %s', $hr & 0xFFFFFFFF, $userData), 'windows');
+        Logger::debug(
+            sprintf('CreateWebViewEnvironmentWithOptionsInternal: 0x%08X, its data in %s', $hr & 0xFFFFFFFF, $userData),
+            'windows',
+        );
         if ($hr < 0) {
             self::$env = false;
             Logger::warn(sprintf('creating the WebView2 environment failed (0x%08X)', $hr & 0xFFFFFFFF), 'windows');
@@ -474,7 +555,9 @@ final class WebView implements Platform\Page
             }
             return $hr < 0 ? $hr : ($e->v->CreateCoreWebView2ControllerWithOptions)($e, $hwnd, $o, $handler);
         } finally {
-            if (!FFI::isNull($out)) { Com::release($out); }
+            if (!FFI::isNull($out)) {
+                Com::release($out);
+            }
             Com::release($e10);
         }
     }
@@ -545,7 +628,10 @@ final class WebView implements Platform\Page
                     return;
                 }
                 if (self::hr($a) < 0 || $controller === null) {
-                    Logger::warn(sprintf('creating the WebView2 controller failed (0x%08X)', $a & 0xFFFFFFFF), 'windows');
+                    Logger::warn(
+                        sprintf('creating the WebView2 controller failed (0x%08X)', $a & 0xFFFFFFFF),
+                        'windows',
+                    );
                     return;
                 }
                 $c = Com::typed(self::f(), $controller, 'Controller *');
@@ -598,55 +684,91 @@ final class WebView implements Platform\Page
         }
         $this->addScripts();
         $tok = $f->new('Token');
-        ($v->v->add_NavigationStarting)($v, self::handler(function (int $sender, $args) use ($f): void {
-            $a = Com::typed($f, $args, 'NavStarting *');
-            $p = $f->new('uint16_t *');
-            ($a->v->get_Uri)($a, FFI::addr($p));
-            $uri = self::appURL(self::take($p));
-            $user = $f->new('int32_t');
-            ($a->v->get_IsUserInitiated)($a, FFI::addr($user));
-            $this->loading = true;
-            $this->navigating = $uri;
-            if ($this->onNavigate !== null && !($this->onNavigate)($uri, $user->cdata !== 0, false, false)) {
-                ($a->v->put_Cancel)($a, 1);
+        ($v->v->add_NavigationStarting)(
+            $v,
+            self::handler(function (int $sender, $args) use ($f): void {
+                $a = Com::typed($f, $args, 'NavStarting *');
+                $p = $f->new('uint16_t *');
+                ($a->v->get_Uri)($a, FFI::addr($p));
+                $uri = self::appURL(self::take($p));
+                $user = $f->new('int32_t');
+                ($a->v->get_IsUserInitiated)($a, FFI::addr($user));
+                $this->loading = true;
+                $this->navigating = $uri;
+                if ($this->onNavigate !== null && !($this->onNavigate)($uri, $user->cdata !== 0, false, false)) {
+                    ($a->v->put_Cancel)($a, 1);
+                    $this->loading = false;
+                }
+            }),
+            FFI::addr($tok),
+        );
+        ($v->v->add_ContentLoading)(
+            $v,
+            self::handler(function (int $sender, $args): void {
+                $this->onCommit?->__invoke($this->url());
+            }),
+            FFI::addr($tok),
+        );
+        ($v->v->add_NavigationCompleted)(
+            $v,
+            self::handler(function (int $sender, $args) use ($f): void {
                 $this->loading = false;
-            }
-        }), FFI::addr($tok));
-        ($v->v->add_ContentLoading)($v, self::handler(function (int $sender, $args): void {
-            ($this->onCommit)?->__invoke($this->url());
-        }), FFI::addr($tok));
-        ($v->v->add_NavigationCompleted)($v, self::handler(function (int $sender, $args) use ($f): void {
-            $this->loading = false;
-            $a = Com::typed($f, $args, 'NavCompleted *');
-            $ok = $f->new('int32_t'); $status = $f->new('int32_t');
-            ($a->v->get_IsSuccess)($a, FFI::addr($ok));
-            if ($ok->cdata !== 0) {
-                ($this->onFinish)?->__invoke();
-                return;
-            }
-            ($a->v->get_WebErrorStatus)($a, FFI::addr($status));
-            ($this->onFail)?->__invoke($this->url(), $status->cdata, "WebView2's web error status {$status->cdata}");
-        }), FFI::addr($tok));
-        ($v->v->add_DocumentTitleChanged)($v, self::handler(function (int $sender, $args) use ($f): void {
-            $p = $f->new('uint16_t *');
-            ($this->view->v->get_DocumentTitle)($this->view, FFI::addr($p));
-            ($this->onTitle)?->__invoke(self::take($p));
-        }), FFI::addr($tok));
-        ($v->v->add_WebMessageReceived)($v, self::handler(function (int $sender, $args) use ($f): void {
-            $a = Com::typed($f, $args, 'Message *');
-            $p = $f->new('uint16_t *');
-            if (($a->v->TryGetWebMessageAsString)($a, FFI::addr($p)) >= 0) { // not a string otherwise
-                ($this->onMessage)(self::take($p));
-            }
-        }), FFI::addr($tok));
-        ($v->v->add_WindowCloseRequested)($v, self::handler(fn(int $sender, $args) => ($this->onClosedByPage)?->__invoke()), FFI::addr($tok));
-        ($v->v->add_ProcessFailed)($v, self::handler(function (int $sender, $args) use ($f): void {
-            $a = Com::typed($f, $args, 'ProcessFailed *');
-            $kind = $f->new('int32_t');
-            ($a->v->get_ProcessFailedKind)($a, FFI::addr($kind));
-            $why = match ($kind->cdata) { 0 => 'browser-exited', 1, 3 => 'crashed', 2 => 'unresponsive', default => null };
-            if ($why !== null) { ($this->onGone)?->__invoke($why); }
-        }), FFI::addr($tok));
+                $a = Com::typed($f, $args, 'NavCompleted *');
+                $ok = $f->new('int32_t');
+                $status = $f->new('int32_t');
+                ($a->v->get_IsSuccess)($a, FFI::addr($ok));
+                if ($ok->cdata !== 0) {
+                    $this->onFinish?->__invoke();
+                    return;
+                }
+                ($a->v->get_WebErrorStatus)($a, FFI::addr($status));
+                $this->onFail?->__invoke($this->url(), $status->cdata, "WebView2's web error status {$status->cdata}");
+            }),
+            FFI::addr($tok),
+        );
+        ($v->v->add_DocumentTitleChanged)(
+            $v,
+            self::handler(function (int $sender, $args) use ($f): void {
+                $p = $f->new('uint16_t *');
+                ($this->view->v->get_DocumentTitle)($this->view, FFI::addr($p));
+                $this->onTitle?->__invoke(self::take($p));
+            }),
+            FFI::addr($tok),
+        );
+        ($v->v->add_WebMessageReceived)(
+            $v,
+            self::handler(function (int $sender, $args) use ($f): void {
+                $a = Com::typed($f, $args, 'Message *');
+                $p = $f->new('uint16_t *');
+                if (($a->v->TryGetWebMessageAsString)($a, FFI::addr($p)) >= 0) { // not a string otherwise
+                    ($this->onMessage)(self::take($p));
+                }
+            }),
+            FFI::addr($tok),
+        );
+        ($v->v->add_WindowCloseRequested)(
+            $v,
+            self::handler(fn(int $sender, $args) => $this->onClosedByPage?->__invoke()),
+            FFI::addr($tok),
+        );
+        ($v->v->add_ProcessFailed)(
+            $v,
+            self::handler(function (int $sender, $args) use ($f): void {
+                $a = Com::typed($f, $args, 'ProcessFailed *');
+                $kind = $f->new('int32_t');
+                ($a->v->get_ProcessFailedKind)($a, FFI::addr($kind));
+                $why = match ($kind->cdata) {
+                    0 => 'browser-exited',
+                    1, 3 => 'crashed',
+                    2 => 'unresponsive',
+                    default => null,
+                };
+                if ($why !== null) {
+                    $this->onGone?->__invoke($why);
+                }
+            }),
+            FFI::addr($tok),
+        );
         $this->addStageTwoHandlers($v);
         $this->addAudioHandlers($v);
         $this->filterAllRequests();
@@ -659,7 +781,9 @@ final class WebView implements Platform\Page
         self::$shown[spl_object_id($this)] = $this;
         $queued = $this->queued;
         $this->queued = [];
-        foreach ($queued as $fn) { $fn(); }
+        foreach ($queued as $fn) {
+            $fn();
+        }
     }
 
     /** Runs $fn now when the view is made, or once it is. */
@@ -692,7 +816,9 @@ final class WebView implements Platform\Page
     /** @internal the window moved: WebView2's popups (its menus, a select's list) follow */
     public function moved(): void
     {
-        if ($this->controller !== null) { ($this->controller->v->NotifyParentWindowPositionChanged)($this->controller); }
+        if ($this->controller !== null) {
+            ($this->controller->v->NotifyParentWindowPositionChanged)($this->controller);
+        }
     }
 
     /** @internal the window took the keyboard: the page has it; $reason a Tab's, next (1) or previous (2), which puts it on the page's first or last element */
@@ -727,11 +853,15 @@ final class WebView implements Platform\Page
         $this->scriptIds = [];
         foreach ([self::SHIM, ...$this->scripts, ...($this->hiding === '' ? [] : [$this->hiding])] as $s) {
             $src = is_array($s) ? $s[0] : $s;
-            ($v->v->AddScriptToExecuteOnDocumentCreated)($v, Win32::wide($src), self::handler(function (int $a, $id): void {
-                if (self::hr($a) >= 0 && $id !== null) {
-                    $this->scriptIds[] = Win32::str(self::f()->cast('uint16_t *', $id));
-                }
-            }));
+            ($v->v->AddScriptToExecuteOnDocumentCreated)(
+                $v,
+                Win32::wide($src),
+                self::handler(function (int $a, $id): void {
+                    if (self::hr($a) >= 0 && $id !== null) {
+                        $this->scriptIds[] = Win32::str(self::f()->cast('uint16_t *', $id));
+                    }
+                }),
+            );
         }
     }
 
@@ -757,7 +887,10 @@ final class WebView implements Platform\Page
     public static function webURL(string $url): string
     {
         $schemes = \MyPHP\Protocol::schemes();
-        if (preg_match('~^([a-z][a-z0-9+.-]*)://([^/?#]*)(.*)$~i', $url, $m) !== 1 || !in_array(strtolower($m[1]), $schemes, true)) {
+        if (
+            preg_match('~^([a-z][a-z0-9+.-]*)://([^/?#]*)(.*)$~i', $url, $m) !== 1
+            || !in_array(strtolower($m[1]), $schemes, true)
+        ) {
             return $url;
         }
         [$scheme, $host] = [strtolower($m[1]), strtolower($m[2])];
@@ -785,10 +918,12 @@ final class WebView implements Platform\Page
             return null;
         }
         $schemes = \MyPHP\Protocol::schemes();
-        for ($i = 0; ; ) {
+        for ($i = 0;;) {
             $scheme = substr($rest, $i);
             if (in_array($scheme, $schemes, true)) {
-                if ($i === 0) { return [$scheme, 'localhost']; }
+                if ($i === 0) {
+                    return [$scheme, 'localhost'];
+                }
                 $host = substr($rest, 0, $i - 1);
                 return self::validHost($host) ? [$scheme, $host] : null;
             }
@@ -802,7 +937,12 @@ final class WebView implements Platform\Page
 
     private static function validHost(string $host): bool
     {
-        return $host !== '' && strlen($host) <= 253 && preg_match('/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$/', $host) === 1;
+        return (
+            $host !== ''
+            && strlen($host) <= 253
+            && preg_match('/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$/', $host)
+            === 1
+        );
     }
 
     /** The handlers of the app's schemes, window.open(), devices and downloads (the reference implementation's setUp's). */
@@ -810,38 +950,57 @@ final class WebView implements Platform\Page
     {
         $f = self::f();
         $tok = $f->new('Token');
-        ($v->v->add_WebResourceRequested)($v, self::handler(fn(int $sender, $args) => $this->resourceRequested($args)), FFI::addr($tok));
+        ($v->v->add_WebResourceRequested)(
+            $v,
+            self::handler(fn(int $sender, $args) => $this->resourceRequested($args)),
+            FFI::addr($tok),
+        );
         foreach (\MyPHP\Protocol::schemes() as $scheme) {
             ($v->v->AddWebResourceRequestedFilter)($v, Win32::wide("http://$scheme.localhost/*"), 0); // COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL
             ($v->v->AddWebResourceRequestedFilter)($v, Win32::wide("http://*.$scheme.localhost/*"), 0); // its other hosts
         }
-        ($v->v->add_NewWindowRequested)($v, self::handler(function (int $sender, $args) use ($f): void {
-            $a = Com::typed($f, $args, 'NewWindow *');
-            $p = $f->new('uint16_t *');
-            ($a->v->get_Uri)($a, FFI::addr($p));
-            $url = self::appURL(self::take($p));
-            $user = $f->new('int32_t');
-            ($a->v->get_IsUserInitiated)($a, FFI::addr($user));
-            ($a->v->put_Handled)($a, 1); // the core opens what it opens: a window of its own, or the browser
-            ($this->onOpen)?->__invoke($url, '', 0, 0, null, $user->cdata !== 0);
-        }), FFI::addr($tok));
-        ($v->v->add_PermissionRequested)($v, self::handler(function (int $sender, $args) use ($f): void {
-            $a = Com::typed($f, $args, 'Permission *');
-            $kind = $f->new('int32_t');
-            ($a->v->get_PermissionKind)($a, FFI::addr($kind));
-            $name = [1 => 'microphone', 2 => 'camera', 3 => 'geolocation', 4 => 'notifications'][$kind->cdata] ?? null;
-            if ($name === null || $this->onPermission === null) {
-                return; // WebView2's own answer
-            }
-            $p = $f->new('uint16_t *');
-            ($a->v->get_Uri)($a, FFI::addr($p));
-            $origin = self::appURL(self::take($p));
-            if (preg_match('~^[a-z][a-z0-9+.-]*://[^/?#]*~i', $origin, $m) === 1) { $origin = $m[0]; }
-            ($a->v->put_State)($a, ($this->onPermission)([$name], $origin) ? 1 : 2); // ALLOW, DENY
-        }), FFI::addr($tok));
+        ($v->v->add_NewWindowRequested)(
+            $v,
+            self::handler(function (int $sender, $args) use ($f): void {
+                $a = Com::typed($f, $args, 'NewWindow *');
+                $p = $f->new('uint16_t *');
+                ($a->v->get_Uri)($a, FFI::addr($p));
+                $url = self::appURL(self::take($p));
+                $user = $f->new('int32_t');
+                ($a->v->get_IsUserInitiated)($a, FFI::addr($user));
+                ($a->v->put_Handled)($a, 1); // the core opens what it opens: a window of its own, or the browser
+                $this->onOpen?->__invoke($url, '', 0, 0, null, $user->cdata !== 0);
+            }),
+            FFI::addr($tok),
+        );
+        ($v->v->add_PermissionRequested)(
+            $v,
+            self::handler(function (int $sender, $args) use ($f): void {
+                $a = Com::typed($f, $args, 'Permission *');
+                $kind = $f->new('int32_t');
+                ($a->v->get_PermissionKind)($a, FFI::addr($kind));
+                $name =
+                    [1 => 'microphone', 2 => 'camera', 3 => 'geolocation', 4 => 'notifications'][$kind->cdata] ?? null;
+                if ($name === null || $this->onPermission === null) {
+                    return; // WebView2's own answer
+                }
+                $p = $f->new('uint16_t *');
+                ($a->v->get_Uri)($a, FFI::addr($p));
+                $origin = self::appURL(self::take($p));
+                if (preg_match('~^[a-z][a-z0-9+.-]*://[^/?#]*~i', $origin, $m) === 1) {
+                    $origin = $m[0];
+                }
+                ($a->v->put_State)($a, ($this->onPermission)([$name], $origin) ? 1 : 2); // ALLOW, DENY
+            }),
+            FFI::addr($tok),
+        );
         if (($v4 = Com::query($v, self::IID_VIEW4)) !== null) {
             $x = Com::typed($f, $v4, 'View4 *');
-            ($x->v->add_DownloadStarting)($x, self::handler(fn(int $sender, $args) => $this->downloadStarting($args)), FFI::addr($tok));
+            ($x->v->add_DownloadStarting)(
+                $x,
+                self::handler(fn(int $sender, $args) => $this->downloadStarting($args)),
+                FFI::addr($tok),
+            );
             Com::release($v4);
         }
     }
@@ -882,8 +1041,13 @@ final class WebView implements Platform\Page
             if (($hs->v->GetIterator)($hs, FFI::addr($it)) >= 0 && !FFI::isNull($it)) {
                 $i = Com::typed($f, $it, 'HeaderIterator *');
                 $has = $f->new('int32_t');
-                for (($i->v->get_HasCurrentHeader)($i, FFI::addr($has)); $has->cdata !== 0; ($i->v->MoveNext)($i, FFI::addr($has))) {
-                    $n = $f->new('uint16_t *'); $val = $f->new('uint16_t *');
+                for (
+                    ($i->v->get_HasCurrentHeader)($i, FFI::addr($has));
+                    $has->cdata !== 0;
+                    ($i->v->MoveNext)($i, FFI::addr($has))
+                ) {
+                    $n = $f->new('uint16_t *');
+                    $val = $f->new('uint16_t *');
                     ($i->v->GetCurrentHeader)($i, FFI::addr($n), FFI::addr($val));
                     $headers[self::take($n)] = self::take($val);
                 }
@@ -924,19 +1088,36 @@ final class WebView implements Platform\Page
     {
         $f = self::f();
         $raw = '';
-        foreach ($headers as $k => $v) { $raw .= "$k: $v\r\n"; }
+        foreach ($headers as $k => $v) {
+            $raw .= "$k: $v\r\n";
+        }
         static $shlwapi = null;
         $shlwapi ??= FFI::cdef('void *SHCreateMemStream(const void *init, uint32_t size);', 'shlwapi.dll');
         $buf = $f->new('uint8_t[' . max(1, strlen($body)) . ']');
-        if ($body !== '') { FFI::memcpy($buf, $body, strlen($body)); }
+        if ($body !== '') {
+            FFI::memcpy($buf, $body, strlen($body));
+        }
         $stream = $shlwapi->SHCreateMemStream($buf, strlen($body));
         $resp = $f->new('void *');
         $env = self::$env;
-        if ($env !== false && $env !== null && ($env->v->CreateWebResourceResponse)($env, $stream, $status, Win32::wide(self::reason($status)), Win32::wide($raw), FFI::addr($resp)) >= 0) {
+        if (
+            $env !== false
+            && $env !== null
+            && ($env->v->CreateWebResourceResponse)(
+                $env,
+                $stream,
+                $status,
+                Win32::wide(self::reason($status)),
+                Win32::wide($raw),
+                FFI::addr($resp),
+            ) >= 0
+        ) {
             ($args->v->put_Response)($args, $resp);
             Com::release($resp);
         }
-        if ($stream !== null) { Com::release($stream); }
+        if ($stream !== null) {
+            Com::release($stream);
+        }
         if ($deferral !== null) {
             ($deferral->v->Complete)($deferral);
             Com::release($deferral);
@@ -946,7 +1127,23 @@ final class WebView implements Platform\Page
 
     private static function reason(int $status): string
     {
-        return [200 => 'OK', 204 => 'No Content', 206 => 'Partial Content', 301 => 'Moved Permanently', 302 => 'Found', 304 => 'Not Modified', 307 => 'Temporary Redirect', 400 => 'Bad Request', 403 => 'Forbidden', 404 => 'Not Found', 405 => 'Method Not Allowed', 500 => 'Internal Server Error', 503 => 'Service Unavailable'][$status] ?? 'Status';
+        return (
+            [
+                200 => 'OK',
+                204 => 'No Content',
+                206 => 'Partial Content',
+                301 => 'Moved Permanently',
+                302 => 'Found',
+                304 => 'Not Modified',
+                307 => 'Temporary Redirect',
+                400 => 'Bad Request',
+                403 => 'Forbidden',
+                404 => 'Not Found',
+                405 => 'Method Not Allowed',
+                500 => 'Internal Server Error',
+                503 => 'Service Unavailable',
+            ][$status] ?? 'Status'
+        );
     }
 
     /** A download: where it goes the core's onDownload says (null cancels it), and it is told as it ends. */
@@ -976,21 +1173,25 @@ final class WebView implements Platform\Page
         ($a->v->put_Handled)($a, 1); // no download bubble
         Com::addRef($d);
         $tok = $f->new('Token');
-        ($d->v->add_StateChanged)($d, self::handler(function (int $sender, $x) use ($d, $f, $url, $path): void {
-            $state = $f->new('int32_t');
-            ($d->v->get_State)($d, FFI::addr($state));
-            if ($state->cdata === 0) {
-                return; // in progress
-            }
-            $error = null;
-            if ($state->cdata === 1) { // interrupted
-                $reason = $f->new('int32_t');
-                ($d->v->get_InterruptReason)($d, FFI::addr($reason));
-                $error = "the download was interrupted (reason {$reason->cdata})";
-            }
-            ($this->onDownloadDone)?->__invoke($url, $path, $error);
-            Com::release($d);
-        }), FFI::addr($tok));
+        ($d->v->add_StateChanged)(
+            $d,
+            self::handler(function (int $sender, $x) use ($d, $f, $url, $path): void {
+                $state = $f->new('int32_t');
+                ($d->v->get_State)($d, FFI::addr($state));
+                if ($state->cdata === 0) {
+                    return; // in progress
+                }
+                $error = null;
+                if ($state->cdata === 1) { // interrupted
+                    $reason = $f->new('int32_t');
+                    ($d->v->get_InterruptReason)($d, FFI::addr($reason));
+                    $error = "the download was interrupted (reason {$reason->cdata})";
+                }
+                $this->onDownloadDone?->__invoke($url, $path, $error);
+                Com::release($d);
+            }),
+            FFI::addr($tok),
+        );
     }
 
     // Platform\Page.
@@ -1016,7 +1217,9 @@ final class WebView implements Platform\Page
     public function setUserScripts(array $scripts): void
     {
         $this->scripts = $scripts;
-        if ($this->ready) { $this->addScripts(); }
+        if ($this->ready) {
+            $this->addScripts();
+        }
     }
 
     /** Applies the lists (ContentRuleList, App::compileContentRules's) to the loads from now on, and their hiding to the documents. */
@@ -1043,9 +1246,16 @@ final class WebView implements Platform\Page
     private static function resourceType(int $context): int
     {
         return match ($context) {
-            1 => ContentRuleList::DOCUMENT, 2 => ContentRuleList::STYLE_SHEET, 3 => ContentRuleList::IMAGE, 4 => ContentRuleList::MEDIA,
-            5 => ContentRuleList::FONT, 6 => ContentRuleList::SCRIPT, 7 => ContentRuleList::RAW, 8 => ContentRuleList::RAW | ContentRuleList::FETCH,
-            11 => ContentRuleList::RAW | ContentRuleList::WEBSOCKET, 14 => ContentRuleList::PING,
+            1 => ContentRuleList::DOCUMENT,
+            2 => ContentRuleList::STYLE_SHEET,
+            3 => ContentRuleList::IMAGE,
+            4 => ContentRuleList::MEDIA,
+            5 => ContentRuleList::FONT,
+            6 => ContentRuleList::SCRIPT,
+            7 => ContentRuleList::RAW,
+            8 => ContentRuleList::RAW | ContentRuleList::FETCH,
+            11 => ContentRuleList::RAW | ContentRuleList::WEBSOCKET,
+            14 => ContentRuleList::PING,
             default => ContentRuleList::RAW | ContentRuleList::OTHER,
         };
     }
@@ -1071,11 +1281,23 @@ final class WebView implements Platform\Page
         }
         $r = ContentRuleList::match($this->rules, $target, $top, self::resourceType($ctx->cdata));
         if ($r['block']) {
-            $ctx->cdata === 1 ? $this->respond($a, null, 403, [], '') : $this->respond($a, null, 307, ['Location' => 'data:,'], '');
+            $ctx->cdata === 1
+                ? $this->respond($a, null, 403, [], '')
+                : $this->respond($a, null, 307, ['Location' => 'data:,'], '');
             return true;
         }
         if ($r['makeHTTPS'] && $target === $uri) {
-            $this->respond($a, null, 307, ['Location' => str_starts_with(strtolower($uri), 'ws:') ? 'wss:' . substr($uri, 3) : 'https:' . substr($uri, 5)], '');
+            $this->respond(
+                $a,
+                null,
+                307,
+                [
+                    'Location' => str_starts_with(strtolower($uri), 'ws:')
+                        ? 'wss:' . substr($uri, 3)
+                        : 'https:' . substr($uri, 5),
+                ],
+                '',
+            );
             return true;
         }
         if ($r['blockCookies']) {
@@ -1094,7 +1316,9 @@ final class WebView implements Platform\Page
     /** The view's ICoreWebView2_8, held, or null. */
     private function view8(): ?CData
     {
-        return $this->view === null || ($v8 = Com::query($this->view, self::IID_VIEW8)) === null ? null : Com::typed(self::f(), $v8, 'View8 *');
+        return $this->view === null || ($v8 = Com::query($this->view, self::IID_VIEW8)) === null
+            ? null
+            : Com::typed(self::f(), $v8, 'View8 *');
     }
 
     /** IsDocumentPlayingAudioChanged told as onChange's '_isPlayingAudio', as WebKit's; IsMutedChanged puts the state asked again where it differs; a mute asked before the view was made applied. */
@@ -1104,8 +1328,16 @@ final class WebView implements Platform\Page
             return;
         }
         $tok = self::f()->new('Token');
-        ($v8->v->add_IsDocumentPlayingAudioChanged)($v8, self::handler(fn(int $sender, $args) => ($this->onChange)?->__invoke('_isPlayingAudio')), FFI::addr($tok));
-        ($v8->v->add_IsMutedChanged)($v8, self::handler(fn(int $sender, $args) => $this->mutedChanged()), FFI::addr($tok));
+        ($v8->v->add_IsDocumentPlayingAudioChanged)(
+            $v8,
+            self::handler(fn(int $sender, $args) => $this->onChange?->__invoke('_isPlayingAudio')),
+            FFI::addr($tok),
+        );
+        ($v8->v->add_IsMutedChanged)(
+            $v8,
+            self::handler(fn(int $sender, $args) => $this->mutedChanged()),
+            FFI::addr($tok),
+        );
         Com::release($v8);
         if ($this->muted) {
             $this->putMuted();
@@ -1141,7 +1373,7 @@ final class WebView implements Platform\Page
     public function setAudioMuted(bool $muted): void
     {
         $this->muted = $muted;
-        if ($this->mutePut === 0.0 || microtime(true) - $this->mutePut >= self::MUTE_PUT_TIMEOUT) {
+        if ($this->mutePut === 0.0 || (microtime(true) - $this->mutePut) >= self::MUTE_PUT_TIMEOUT) {
             $this->putMuted();
         }
     }
@@ -1314,31 +1546,50 @@ final class WebView implements Platform\Page
     public function callAsync(string $body, Closure $done): void
     {
         $expr = '(async () => {' . $body . "\n})().then(v => v == null ? '' : String(v))";
-        $params = json_encode(['expression' => $expr, 'awaitPromise' => true, 'returnByValue' => true], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
-        $this->run(fn() => $this->devToolsCall('Runtime.evaluate', $params, function (?string $json, ?string $error) use ($done): void {
+        $params = json_encode([
+            'expression' => $expr,
+            'awaitPromise' => true,
+            'returnByValue' => true,
+        ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+        $this->run(fn() => $this->devToolsCall('Runtime.evaluate', $params, function (
+            ?string $json,
+            ?string $error,
+        ) use ($done): void {
             if ($json === null) {
                 $done(null, $error);
                 return;
             }
             $r = json_decode($json, true);
             if (isset($r['exceptionDetails'])) {
-                $done(null, (string)($r['exceptionDetails']['exception']['description'] ?? $r['exceptionDetails']['text'] ?? 'an exception'));
+                $done(
+                    null,
+                    (string) (
+                        $r['exceptionDetails']['exception']['description']
+                        ?? $r['exceptionDetails']['text']
+                        ?? 'an exception'
+                    ),
+                );
                 return;
             }
-            $done((string)($r['result']['value'] ?? ''), null);
+            $done((string) ($r['result']['value'] ?? ''), null);
         }));
     }
 
     /** Calls a method of the DevTools protocol, $done getting its result's JSON or an error. @param Closure(?string, ?string): void $done */
     private function devToolsCall(string $method, string $params, Closure $done): void
     {
-        ($this->view->v->CallDevToolsProtocolMethod)($this->view, Win32::wide($method), Win32::wide($params), self::handler(function (int $a, $json) use ($done, $method): void {
-            if (self::hr($a) < 0 || $json === null) {
-                $done(null, sprintf('%s failed (0x%08X)', $method, $a & 0xFFFFFFFF));
-                return;
-            }
-            $done(Win32::str(self::f()->cast('uint16_t *', $json)), null);
-        }));
+        ($this->view->v->CallDevToolsProtocolMethod)(
+            $this->view,
+            Win32::wide($method),
+            Win32::wide($params),
+            self::handler(function (int $a, $json) use ($done, $method): void {
+                if (self::hr($a) < 0 || $json === null) {
+                    $done(null, sprintf('%s failed (0x%08X)', $method, $a & 0xFFFFFFFF));
+                    return;
+                }
+                $done(Win32::str(self::f()->cast('uint16_t *', $json)), null);
+            }),
+        );
     }
 
     /** A PNG of the page as it shows (CapturePreview into a stream of memory, the reference implementation's CapturePage); $done gets it or the error. @param Closure(?string, ?string): void $done */
@@ -1348,14 +1599,22 @@ final class WebView implements Platform\Page
             [$ole] = self::memory();
             $out = $ole->new('void *');
             if (($hr = $ole->CreateStreamOnHGlobal(null, 1, FFI::addr($out))) < 0) {
-                $done(null, sprintf('myphp: capturing the page: CreateStreamOnHGlobal failed (0x%08X)', $hr & 0xFFFFFFFF));
+                $done(null, sprintf(
+                    'myphp: capturing the page: CreateStreamOnHGlobal failed (0x%08X)',
+                    $hr & 0xFFFFFFFF,
+                ));
                 return;
             }
             $stream = Com::typed($ole, $out, 'void *');
-            $hr = ($this->view->v->CapturePreview)($this->view, 0, $stream, self::handler(function (int $a, $b) use ($stream, $done): void { // COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_PNG
+            $hr = ($this->view->v->CapturePreview)($this->view, 0, $stream, self::handler(function (int $a, $b) use (
+                $stream,
+                $done,
+            ): void { // COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_PNG
                 $png = self::hr($a) >= 0 ? self::streamBytes($stream) : '';
                 Com::release($stream);
-                $png === '' ? $done(null, sprintf('myphp: capturing the page failed (0x%08X)', $a & 0xFFFFFFFF)) : $done($png, null);
+                $png === ''
+                    ? $done(null, sprintf('myphp: capturing the page failed (0x%08X)', $a & 0xFFFFFFFF))
+                    : $done($png, null);
             }));
             if ($hr < 0) {
                 Com::release($stream);
@@ -1369,8 +1628,14 @@ final class WebView implements Platform\Page
     {
         static $m = null;
         return $m ??= [
-            FFI::cdef('int32_t CreateStreamOnHGlobal(void *global, int32_t deleteOnRelease, void **stream); int32_t GetHGlobalFromStream(void *stream, void **global);', 'ole32.dll'),
-            FFI::cdef('size_t GlobalSize(void *mem); void *GlobalLock(void *mem); int32_t GlobalUnlock(void *mem);', 'kernel32.dll'),
+            FFI::cdef(
+                'int32_t CreateStreamOnHGlobal(void *global, int32_t deleteOnRelease, void **stream); int32_t GetHGlobalFromStream(void *stream, void **global);',
+                'ole32.dll',
+            ),
+            FFI::cdef(
+                'size_t GlobalSize(void *mem); void *GlobalLock(void *mem); int32_t GlobalUnlock(void *mem);',
+                'kernel32.dll',
+            ),
         ];
     }
 
@@ -1423,14 +1688,37 @@ final class WebView implements Platform\Page
      * inches, margins in inches; $done gets the bytes or the error.
      * @param Closure(?string, ?string): void $done
      */
-    public function printToPDF($window, float $width, float $height, bool $landscape, array $margins, bool $background, Closure $done): void
-    {
+    public function printToPDF(
+        $window,
+        float $width,
+        float $height,
+        bool $landscape,
+        array $margins,
+        bool $background,
+        Closure $done,
+    ): void {
         [$top, $right, $bottom, $left] = $margins;
-        $params = json_encode(['landscape' => $landscape, 'printBackground' => $background, 'paperWidth' => $width, 'paperHeight' => $height,
-            'marginTop' => $top, 'marginRight' => $right, 'marginBottom' => $bottom, 'marginLeft' => $left, 'preferCSSPageSize' => false], JSON_THROW_ON_ERROR);
-        $this->run(fn() => $this->devToolsCall('Page.printToPDF', $params, function (?string $json, ?string $error) use ($done): void {
-            $pdf = $error === null ? base64_decode((string)(json_decode((string)$json, true)['data'] ?? ''), true) : false;
-            $pdf === false || $pdf === '' ? $done(null, 'myphp: printing to PDF: ' . ($error ?? 'no PDF came')) : $done($pdf, null);
+        $params = json_encode([
+            'landscape' => $landscape,
+            'printBackground' => $background,
+            'paperWidth' => $width,
+            'paperHeight' => $height,
+            'marginTop' => $top,
+            'marginRight' => $right,
+            'marginBottom' => $bottom,
+            'marginLeft' => $left,
+            'preferCSSPageSize' => false,
+        ], JSON_THROW_ON_ERROR);
+        $this->run(fn() => $this->devToolsCall('Page.printToPDF', $params, function (
+            ?string $json,
+            ?string $error,
+        ) use ($done): void {
+            $pdf = $error === null
+                ? base64_decode((string) (json_decode((string) $json, true)['data'] ?? ''), true)
+                : false;
+            $pdf === false || $pdf === ''
+                ? $done(null, 'myphp: printing to PDF: ' . ($error ?? 'no PDF came'))
+                : $done($pdf, null);
         }));
     }
 
@@ -1444,8 +1732,13 @@ final class WebView implements Platform\Page
     public function togglePictureInPicture(string $script): void
     {
         $params = json_encode(['expression' => $script, 'userGesture' => true], JSON_THROW_ON_ERROR);
-        $this->run(fn() => $this->devToolsCall('Runtime.evaluate', $params, function (?string $json, ?string $error): void {
-            if ($error !== null) { Logger::warn("picture in picture: $error", 'windows'); }
+        $this->run(fn() => $this->devToolsCall('Runtime.evaluate', $params, function (
+            ?string $json,
+            ?string $error,
+        ): void {
+            if ($error !== null) {
+                Logger::warn("picture in picture: $error", 'windows');
+            }
         }));
     }
 
@@ -1456,11 +1749,17 @@ final class WebView implements Platform\Page
             return false;
         }
         $answer = null;
-        $this->devToolsCall('Runtime.evaluate', '{"expression":"!!document.pictureInPictureElement","returnByValue":true}', function (?string $json, ?string $error) use (&$answer): void {
-            $answer = $error === null && (json_decode((string)$json, true)['result']['value'] ?? false) === true;
-        });
+        $this->devToolsCall(
+            'Runtime.evaluate',
+            '{"expression":"!!document.pictureInPictureElement","returnByValue":true}',
+            function (?string $json, ?string $error) use (&$answer): void {
+                $answer = $error === null && (json_decode((string) $json, true)['result']['value'] ?? false) === true;
+            },
+        );
         $deadline = microtime(true) + 2.0;
-        \MyPHP\App::wait(function () use (&$answer, $deadline): bool { return $answer !== null || microtime(true) > $deadline; });
+        \MyPHP\App::wait(function () use (&$answer, $deadline): bool {
+            return $answer !== null || microtime(true) > $deadline;
+        });
         return $answer === true;
     }
 
@@ -1469,9 +1768,17 @@ final class WebView implements Platform\Page
     /** Runs $js in the page (ExecuteScript); a completion gets its result's JSON. */
     public function evaluate(string $js, $completion = null): void
     {
-        $this->run(fn() => ($this->view->v->ExecuteScript)($this->view, Win32::wide($js), self::handler(function (int $a, $json) use ($completion): void {
-            if ($completion !== null) { $completion(self::hr($a) >= 0 && $json !== null ? Win32::str(self::f()->cast('uint16_t *', $json)) : null); }
-        })));
+        $this->run(fn() => ($this->view->v->ExecuteScript)(
+            $this->view,
+            Win32::wide($js),
+            self::handler(function (int $a, $json) use ($completion): void {
+                if ($completion !== null) {
+                    $completion(
+                        self::hr($a) >= 0 && $json !== null ? Win32::str(self::f()->cast('uint16_t *', $json)) : null,
+                    );
+                }
+            }),
+        ));
     }
 
     /** Hands a bridge message (reply or event) to the page. */

@@ -1,4 +1,5 @@
 <?php
+
 // The window's view, $this the state app.php makes (Content::file). Saved
 // under myphp dev or myphp run, it hot reloads: the window shows the new
 // code with the state as it was. Keep it a file of closures: a named class
@@ -13,4 +14,5 @@ return fn() => Form()(
             Button('Reset', action: $this->reset(...))->disabled($this->count === 0),
         ),
     ),
-)->navigationTitle('Counter');
+)
+    ->navigationTitle('Counter');

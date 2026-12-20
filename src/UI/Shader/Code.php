@@ -1,11 +1,13 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Shader;
 
-use MyPHP\UI\Shader\Ir\{BasicType, Program};
 use MyPHP\UI\Shader\Glsl\Glsl;
 use MyPHP\UI\Shader\Hlsl\Hlsl;
+use MyPHP\UI\Shader\Ir\BasicType;
+use MyPHP\UI\Shader\Ir\Program;
 use MyPHP\UI\Shader\Msl\Msl;
 
 /**
@@ -41,8 +43,10 @@ final class Code
     /** Whether the source is HLSL, the Direct3D 11 renderer's (on Windows): its uniforms the cbuffer in b2, its images in t6 to t9, as the reference implementation's. */
     public readonly bool $hlsl;
 
-    public function __construct(Program $p, public readonly bool $backdrop)
-    {
+    public function __construct(
+        Program $p,
+        public readonly bool $backdrop,
+    ) {
         $this->hlsl = PHP_OS_FAMILY === 'Windows';
         $this->glsl = PHP_OS_FAMILY !== 'Darwin' && !$this->hlsl;
         if ($this->hlsl) {
@@ -50,24 +54,32 @@ final class Code
             [$this->lanes, $this->size] = Hlsl::uniformLanes($p);
         } elseif ($this->glsl) {
             // The renderer's flip (uFlip, 1 drawing to a window, whose rows go up) negates dFdy; the rows of the textures that go up, the backdrop's, flip their texel reads.
-            $this->source = Glsl::fragment($p, 'shaderFragment', ['flipY' => '(uFlip > 0.0)', 'block' => 'Uniforms', 'flipRows' => 'myphpFlipRows']);
+            $this->source = Glsl::fragment($p, 'shaderFragment', [
+                'flipY' => '(uFlip > 0.0)',
+                'block' => 'Uniforms',
+                'flipRows' => 'myphpFlipRows',
+            ]);
             [$this->lanes, $this->size] = Glsl::uniformLanes($p);
         } else {
             $this->source = Msl::fragment($p, 'shaderFragment') . "\n" . self::TAIL;
             [$this->lanes, $this->size] = Msl::uniformLanes($p);
         }
-        $bools = []; $word = 0;
+        $bools = [];
+        $word = 0;
         // std140 and a cbuffer give a bool a word; Metal a byte
         foreach ($this->glsl || $this->hlsl ? [] : $p->uniforms as $t) {
             $n = $t->dwordCount();
             $scalar = $t->main === BasicType::ARRAY ? $t->sub[0]->main : $t->main;
             if ($scalar === BasicType::BOOL) {
-                for ($i = 0; $i < $n; $i++) { $bools[$word + $i] = true; }
+                for ($i = 0; $i < $n; $i++) {
+                    $bools[$word + $i] = true;
+                }
             }
             $word += $n;
         }
         // The lanes rise word by word: the words whose lanes follow each other pack together, a gap of zeros between.
-        $runs = []; $end = 0;
+        $runs = [];
+        $end = 0;
         foreach ($this->lanes as $i => $at) {
             $bool = isset($bools[$i]);
             $last = count($runs) - 1;
@@ -87,7 +99,13 @@ final class Code
     {
         $b = '';
         foreach ($this->runs as [$from, $n, $gap, $bool]) {
-            $b .= $gap . ($bool ? ($words[$from] !== 0 ? "\1" : "\0") : ($n === 1 ? pack('V', $words[$from]) : pack('V*', ...array_slice($words, $from, $n))));
+            $b .=
+                $gap
+                . (
+                    $bool
+                        ? ($words[$from] !== 0 ? "\1" : "\0")
+                        : ($n === 1 ? pack('V', $words[$from]) : pack('V*', ...array_slice($words, $from, $n)))
+                );
         }
         return $b . $this->tail;
     }

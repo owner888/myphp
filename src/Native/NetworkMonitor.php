@@ -1,10 +1,12 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
 
 use FFI;
-use MyPHP\{App, NetworkStatus};
+use MyPHP\App;
+use MyPHP\NetworkStatus;
 
 /**
  * The app's one path monitor of Network.framework (the reference implementation's darwin
@@ -18,6 +20,7 @@ final class NetworkMonitor
 {
     /** nw_path_status_satisfied: the path has a usable route to send and receive data on. */
     private const SATISFIED = 1;
+
     private static ?FFI $c = null;
     private static ?NetworkStatus $status = null;
     /** @var ?\Closure(NetworkStatus): void what hears the paths after the first */
@@ -41,29 +44,33 @@ final class NetworkMonitor
         ', '/System/Library/Frameworks/Network.framework/Network');
         $m = $c->nw_path_monitor_create();
         if ($m === null) {
-            self::$status = new NetworkStatus;
+            self::$status = new NetworkStatus();
             return;
         }
-        $block = ObjC::block('p', function ($path) use ($c): void {
-            $online = $c->nw_path_get_status($path) === self::SATISFIED;
-            $metered = $c->nw_path_is_expensive($path) || $c->nw_path_is_constrained($path);
-            $type = 'other';
-            if (!$online) {
-                $type = 'none';
-            } elseif ($c->nw_path_uses_interface_type($path, 1)) {
-                $type = 'wifi';
-            } elseif ($c->nw_path_uses_interface_type($path, 2)) {
-                $type = 'cellular';
-            } elseif ($c->nw_path_uses_interface_type($path, 3)) {
-                $type = 'wired';
-            }
-            $s = new NetworkStatus($online, $metered, $type);
-            $first = self::$status === null;
-            self::$status = $s;
-            if (!$first && self::$onPath !== null) {
-                (self::$onPath)($s);
-            }
-        }, once: false);
+        $block = ObjC::block(
+            'p',
+            function ($path) use ($c): void {
+                $online = $c->nw_path_get_status($path) === self::SATISFIED;
+                $metered = $c->nw_path_is_expensive($path) || $c->nw_path_is_constrained($path);
+                $type = 'other';
+                if (!$online) {
+                    $type = 'none';
+                } elseif ($c->nw_path_uses_interface_type($path, 1)) {
+                    $type = 'wifi';
+                } elseif ($c->nw_path_uses_interface_type($path, 2)) {
+                    $type = 'cellular';
+                } elseif ($c->nw_path_uses_interface_type($path, 3)) {
+                    $type = 'wired';
+                }
+                $s = new NetworkStatus($online, $metered, $type);
+                $first = self::$status === null;
+                self::$status = $s;
+                if (!$first && self::$onPath !== null) {
+                    (self::$onPath)($s);
+                }
+            },
+            once: false,
+        );
         $c->nw_path_monitor_set_update_handler($m, $block); // the monitor copies the handler
         $c->nw_path_monitor_set_queue($m, FFI::addr($c->_dispatch_main_q));
         $c->nw_path_monitor_start($m); // the monitor lives as long as the app
@@ -75,6 +82,6 @@ final class NetworkMonitor
         $end = microtime(true) + 1;
         // The first path comes within milliseconds; never hang the app on a monitor that does not answer.
         App::wait(fn(): bool => self::$status !== null || microtime(true) >= $end);
-        return self::$status ?? new NetworkStatus;
+        return self::$status ?? new NetworkStatus();
     }
 }

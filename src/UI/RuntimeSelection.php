@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -37,7 +38,14 @@ trait RuntimeSelection
     /** The scope of node $n's text for a selection, 0 for none: its own when Selectable alone, its container's, or none for text a control owns or Unselectable text. */
     private static function textScope(Node $n, ?Node $parent): int
     {
-        if (($n->kind !== Node::TEXT && $n->kind !== Node::RICH) || $parent?->kind === Node::RICH || $n->unselectable || $n->focusable || $n->url !== null || $n->isDisabled()) {
+        if (
+            $n->kind !== Node::TEXT && $n->kind !== Node::RICH
+            || $parent?->kind === Node::RICH
+            || $n->unselectable
+            || $n->focusable
+            || $n->url !== null
+            || $n->isDisabled()
+        ) {
             return 0;
         }
         return $n->scope !== 0 ? $n->scope : ($n->selectable ? $n->id : 0);
@@ -65,7 +73,10 @@ trait RuntimeSelection
 
     private function forgetSelectable(): void
     {
-        $this->texts = []; $this->textIndex = []; $this->selectScopes = []; $this->unselectables = [];
+        $this->texts = [];
+        $this->textIndex = [];
+        $this->selectScopes = [];
+        $this->unselectables = [];
     }
 
     /** The rune count of paragraph $n's text. */
@@ -84,7 +95,8 @@ trait RuntimeSelection
     /** @param array{0: int, 1: int} $a @param array{0: int, 1: int} $b */
     private function comparePoints(array $a, array $b): int
     {
-        $i = $this->pointIndex($a); $j = $this->pointIndex($b);
+        $i = $this->pointIndex($a);
+        $j = $this->pointIndex($b);
         return $i !== $j ? $i - $j : $a[1] - $b[1];
     }
 
@@ -108,7 +120,8 @@ trait RuntimeSelection
     private function selectedParts(array $a, array $b): array
     {
         $out = [];
-        $first = $this->pointIndex($a); $last = $this->pointIndex($b);
+        $first = $this->pointIndex($a);
+        $last = $this->pointIndex($b);
         for ($i = $first; $i <= $last; $i++) {
             $p = $this->texts[$i];
             if ($p->textScope !== $this->selection->scope) {
@@ -116,7 +129,9 @@ trait RuntimeSelection
             }
             $to = self::runeCount($p);
             $from = $i === $first ? min($a[1], $to) : 0;
-            if ($i === $last) { $to = min($b[1], $to); }
+            if ($i === $last) {
+                $to = min($b[1], $to);
+            }
             $out[] = [$p, $from, $to];
         }
         return $out;
@@ -128,8 +143,12 @@ trait RuntimeSelection
         if (!$this->windowFocus || $n->isDisabled()) {
             return false;
         }
-        $f = $this->focus === null ? null : ($this->textIndex[$this->focus] ?? null);
-        return $f !== null && $this->texts[$f]->textScope === $n->textScope && $n->textScope === $this->selection->scope;
+        $f = $this->focus === null ? null : $this->textIndex[$this->focus] ?? null;
+        return (
+            $f !== null
+            && $this->texts[$f]->textScope === $n->textScope
+            && $n->textScope === $this->selection->scope
+        );
     }
 
     /** The runes of paragraph $id the selection holds and shows, for the painter; null for none. @return ?array{0: int, 1: int} */
@@ -173,14 +192,17 @@ trait RuntimeSelection
     private function clearSelection(): void
     {
         $this->selection = new TextSelection();
-        $this->selectedRunes = []; $this->selectedSources = [];
+        $this->selectedRunes = [];
+        $this->selectedSources = [];
     }
 
     /** The point of paragraph $n nearest to (x, y): above its text its start, below its end. @return array{0: int, 1: int} */
     private function textHit(Node $n, float $x, float $y): array
     {
         [$lx, $ly] = $this->toLocal($n->id, $x, $y) ?? [0.0, 0.0];
-        [$ox, $oy] = $n->textOrigin(); $lx -= $ox - $n->x; $ly -= $oy - $n->y; // from its lines' start, inside its padding
+        [$ox, $oy] = $n->textOrigin();
+        $lx -= $ox - $n->x;
+        $ly -= $oy - $n->y; // from its lines' start, inside its padding
         $l = $n->textLayout();
         if ($ly < 0) {
             return [$n->id, 0];
@@ -196,14 +218,20 @@ trait RuntimeSelection
     {
         $top = null;
         foreach ($this->texts as $n) {
-            if ($n->textScope === $scope && !$n->isDisabled() && $this->under($n->id, $x, $y) && ($top === null || $this->order[$n->id] > $this->order[$top->id])) {
+            if (
+                $n->textScope === $scope
+                && !$n->isDisabled()
+                && $this->under($n->id, $x, $y)
+                && ($top === null || $this->order[$n->id] > $this->order[$top->id])
+            ) {
                 $top = $n; // the topmost paragraph under the point
             }
         }
         if ($top !== null) {
             return $this->textHit($top, $x, $y);
         }
-        $nearest = null; $distance = INF;
+        $nearest = null;
+        $distance = INF;
         foreach ($this->texts as $n) {
             [$vx, $vy, $vw, $vh] = $this->visible[$n->id] ?? [0, 0, 0, 0];
             if ($n->textScope !== $scope || $vw <= 0 || $vh <= 0) {
@@ -212,13 +240,18 @@ trait RuntimeSelection
             foreach ($n->textLayout()->lines as $line) {
                 [$ox, $oy] = $n->textOrigin();
                 [$bx, $by, $bw, $bh] = $n->world->bounds($ox + $line->x, $oy + $line->y, $line->width, $line->height);
-                $x0 = max($bx, $vx); $y0 = max($by, $vy); $x1 = min($bx + $bw, $vx + $vw); $y1 = min($by + $bh, $vy + $vh);
+                $x0 = max($bx, $vx);
+                $y0 = max($by, $vy);
+                $x1 = min($bx + $bw, $vx + $vw);
+                $y1 = min($by + $bh, $vy + $vh);
                 if ($x1 <= $x0 || $y1 <= $y0) {
                     continue;
                 }
-                $dx = max($x0 - $x, $x - $x1, 0); $dy = max($y0 - $y, $y - $y1, 0);
-                if ($nearest === null || $dx * $dx + $dy * $dy < $distance) {
-                    $nearest = $n; $distance = $dx * $dx + $dy * $dy;
+                $dx = max($x0 - $x, $x - $x1, 0);
+                $dy = max($y0 - $y, $y - $y1, 0);
+                if ($nearest === null || (($dx * $dx) + ($dy * $dy)) < $distance) {
+                    $nearest = $n;
+                    $distance = ($dx * $dx) + ($dy * $dy);
                 }
             }
         }
@@ -263,16 +296,19 @@ trait RuntimeSelection
         if ($target !== null && !isset($this->textIndex[$target])) {
             return false; // a control keeps its press
         }
-        $scope = 0; $at = -1;
+        $scope = 0;
+        $at = -1;
         foreach ($this->texts as $n) {
             if ($this->under($n->id, $x, $y) && $this->order[$n->id] > $at) {
-                $scope = $n->isDisabled() ? 0 : $n->textScope; $at = $this->order[$n->id];
+                $scope = $n->isDisabled() ? 0 : $n->textScope;
+                $at = $this->order[$n->id];
             }
         }
         if ($at < 0) { // in a container, around its paragraphs: the innermost
             foreach ($this->selectScopes as $id => $_) {
                 if ($this->under($id, $x, $y) && $this->order[$id] > $at) {
-                    $scope = $id; $at = $this->order[$id];
+                    $scope = $id;
+                    $at = $this->order[$id];
                 }
             }
         }
@@ -292,10 +328,14 @@ trait RuntimeSelection
         if ($t->scope !== $scope || ($mods & Key::SHIFT) === 0 || $this->pointIndex($t->anchor) < 0) {
             $t = $this->selection = new TextSelection($scope, $p);
         }
-        $t->caret = $p; $t->unit = min($clicks, 3); $t->dragging = true; $t->desiredX = null;
+        $t->caret = $p;
+        $t->unit = min($clicks, 3);
+        $t->dragging = true;
+        $t->desiredX = null;
         if ($t->unit > 1) {
             [$a, $b] = $this->textUnit($p[0], $p[1], $t->unit);
-            $t->anchor = [$p[0], $a]; $t->caret = [$p[0], $b];
+            $t->anchor = [$p[0], $a];
+            $t->caret = [$p[0], $b];
         }
         $t->start = [$t->anchor, $t->caret];
         $this->focus = $p[0]; // the paragraph pressed, or the nearest one to a press around them
@@ -314,9 +354,11 @@ trait RuntimeSelection
         if ($t->unit > 1) {
             [$a, $b] = $this->textUnit($p[0], $p[1], $t->unit);
             if ($this->comparePoints($p, $t->start[0]) < 0) {
-                $t->anchor = $t->start[1]; $t->caret = [$p[0], $a];
+                $t->anchor = $t->start[1];
+                $t->caret = [$p[0], $a];
             } else {
-                $t->anchor = $t->start[0]; $t->caret = [$p[0], $b];
+                $t->anchor = $t->start[0];
+                $t->caret = [$p[0], $b];
                 if ($this->comparePoints($t->caret, $t->start[1]) < 0) {
                     $t->caret = $t->start[1];
                 }
@@ -340,7 +382,9 @@ trait RuntimeSelection
                 continue;
             }
             [, $y] = $this->toLocal($id, $this->input->mouseX, $this->input->mouseY) ?? [0.0, 0.0];
-            $top = $y; $bottom = $this->rects[$id][3] - $y; $dy = 0.0;
+            $top = $y;
+            $bottom = $this->rects[$id][3] - $y;
+            $dy = 0.0;
             if ($top < $edge) {
                 $dy = -min($edge - $top, $edge) / 2;
             } elseif ($bottom < $edge) {
@@ -366,9 +410,13 @@ trait RuntimeSelection
         }
         switch ($name) {
             case 'selectAll':
-                $first = null; $last = null;
+                $first = null;
+                $last = null;
                 foreach ($this->texts as $p) {
-                    if ($p->textScope === $s->textScope) { $first ??= $p; $last = $p; }
+                    if ($p->textScope === $s->textScope) {
+                        $first ??= $p;
+                        $last = $p;
+                    }
                 }
                 if ($first !== null) {
                     $this->selection = new TextSelection($s->textScope, [$first->id, 0]);
@@ -400,7 +448,7 @@ trait RuntimeSelection
     /** The paragraph that has the focus, in a selection's container; null for none. */
     private function focusedText(): ?Node
     {
-        $i = $this->focus === null ? null : ($this->textIndex[$this->focus] ?? null);
+        $i = $this->focus === null ? null : $this->textIndex[$this->focus] ?? null;
         return $i === null ? null : $this->texts[$i];
     }
 
@@ -466,30 +514,39 @@ trait RuntimeSelection
         $at = $t->caret[1];
         $n = count($l->runes);
         switch ($base) {
-            case 'moveToBeginningOfDocument:': case 'moveToEndOfDocument:':
+            case 'moveToBeginningOfDocument:':
+            case 'moveToEndOfDocument:':
                 if (in_array($this->keys[array_key_last($this->keys) ?? 0][1] ?? -1, [Key::HOME, Key::END], true)) { // Home and End: the line's edges, as the reference implementation's keys; Cmd and the arrows the container's
                     $line = $l->lines === [] ? null : $l->lines[$l->lineAt($at)];
-                    $t->caret = [$s->id, $base === 'moveToEndOfDocument:' ? ($line?->end ?? $n) : ($line?->start ?? 0)]; $t->desiredX = null;
+                    $t->caret = [$s->id, $base === 'moveToEndOfDocument:' ? $line?->end ?? $n : $line?->start ?? 0];
+                    $t->desiredX = null;
                     return true;
                 }
                 $direction = $base === 'moveToEndOfDocument:' ? 1 : -1;
-                for ($next = $this->neighboringText([$s->id, 0], $direction); $next !== null; $next = $this->neighboringText([$s->id, 0], $direction)) {
+                for (
+                    $next = $this->neighboringText([$s->id, 0], $direction);
+                    $next !== null;
+                    $next = $this->neighboringText([$s->id, 0], $direction)
+                ) {
                     $s = $next;
                 }
-                $t->caret = [$s->id, $direction < 0 ? 0 : self::runeCount($s)]; $t->desiredX = null;
+                $t->caret = [$s->id, $direction < 0 ? 0 : self::runeCount($s)];
+                $t->desiredX = null;
                 return true;
-            case 'moveUp:': case 'moveDown:':
+            case 'moveUp:':
+            case 'moveDown:':
                 $direction = $base === 'moveUp:' ? -1 : 1;
                 [$x, $y, $h] = $l->caret($at);
                 $t->desiredX ??= $s->textOrigin()[0] + $x;
-                $y += $h / 2 + $direction * $h;
+                $y += ($h / 2) + ($direction * $h);
                 if ($y < 0 || $y >= $l->height) {
                     $next = $this->neighboringText($t->caret, $direction);
                     if ($next === null) {
                         $t->caret = [$s->id, $direction < 0 ? 0 : $n];
                         return true;
                     }
-                    $s = $next; $l = $s->textLayout();
+                    $s = $next;
+                    $l = $s->textLayout();
                     $y = $direction < 0 ? $l->height - 1 : 0.0;
                 }
                 $t->caret = [$s->id, $l->indexAt($t->desiredX - $s->textOrigin()[0], $y)];
@@ -498,7 +555,10 @@ trait RuntimeSelection
         $t->desiredX = null;
         if ($base === 'moveLeft:' || $base === 'moveRight:') { // along the line as it shows, the other way through right-to-left runs
             $dir = $base === 'moveLeft:' ? -1 : 1;
-            $aff = $t->affinity !== null && $t->affinity[0] === $t->caret ? $t->affinity[1] : \MyPHP\Text\Layout::DOWNSTREAM;
+            $aff =
+                $t->affinity !== null && $t->affinity[0] === $t->caret
+                    ? $t->affinity[1]
+                    : \MyPHP\Text\Layout::DOWNSTREAM;
             [$to, $toAff] = $l->moveCaret($at, $aff, $dir);
             if ($to !== $at || $toAff !== $aff) {
                 $t->caret = [$s->id, $to];

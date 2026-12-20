@@ -1,11 +1,16 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Chromium;
 
-use MyPHP\{Autoplay, BackgroundThrottling, DevTools, WebViewOptions, Window};
+use MyPHP\Autoplay;
+use MyPHP\BackgroundThrottling;
+use MyPHP\DevTools;
 use MyPHP\Platform\Darwin\Window as DarwinWindow;
 use MyPHP\Platform\Unsupported;
+use MyPHP\WebViewOptions;
+use MyPHP\Window;
 
 /** @internal The explicitly restricted first integration with the public WebView shape. */
 final class Preview
@@ -17,13 +22,20 @@ final class Preview
     public static function adopting(PageHandle $popup, \Closure $make): mixed
     {
         self::$adopting = $popup;
-        try { return $make(); } finally { self::$adopting = null; }
+        try {
+            return $make();
+        } finally {
+            self::$adopting = null;
+        }
     }
 
     public static function validate(WebViewOptions $o, bool $remote = false): void
     {
         $p = $o->page;
-        if ($o->chromiumPrivate !== null && (!$remote || $o->chromiumProfile !== null || $o->chromiumPrivate->isClosed())) {
+        if (
+            $o->chromiumPrivate !== null
+            && (!$remote || $o->chromiumProfile !== null || $o->chromiumPrivate->isClosed())
+        ) {
             throw new Unsupported('Private Chromium contexts require remote mode and cannot share a named profile');
         }
         if ($o->chromiumProfile !== null && (!$remote || !Profile::validId($o->chromiumProfile))) {
@@ -32,12 +44,25 @@ final class Preview
         if (!$p->untrusted || $p->trustedOrigins !== [] || $p->preloadScript !== '' || $p->preloadAllFrames) {
             throw new Unsupported('Chromium preview requires untrusted pages and no PHP bridge or preload');
         }
-        if ($o->url !== '' && !Runtime::allowsDocumentURL($o->url, $remote)) { throw new Unsupported('Chromium preview URL is outside the enabled local fixture/HTTP(S) policy'); }
+        if ($o->url !== '' && !Runtime::allowsDocumentURL($o->url, $remote)) {
+            throw new Unsupported('Chromium preview URL is outside the enabled local fixture/HTTP(S) policy');
+        }
         // pictureInPicture is taken: Page::togglePictureInPicture runs its script through DevTools (UI-51).
-        if ($p->session !== null || $p->sessionState !== null || $p->contentRules !== []
-            || $p->devTools === DevTools::Enabled || $p->zoomFactor !== 1.0 || $p->userAgent !== '' || $p->userAgentSuffix !== ''
-            || $p->swipeNavigation || $p->pinchZoom || $p->autoplay !== Autoplay::UserGesture || $p->backgroundThrottling !== BackgroundThrottling::On
-            || $o->transparent || $o->scrollToContainer) {
+        if (
+            $p->session !== null
+            || $p->sessionState !== null
+            || $p->contentRules !== []
+            || $p->devTools === DevTools::Enabled
+            || $p->zoomFactor !== 1.0
+            || $p->userAgent !== ''
+            || $p->userAgentSuffix !== ''
+            || $p->swipeNavigation
+            || $p->pinchZoom
+            || $p->autoplay !== Autoplay::UserGesture
+            || $p->backgroundThrottling !== BackgroundThrottling::On
+            || $o->transparent
+            || $o->scrollToContainer
+        ) {
             throw new Unsupported('Chromium preview does not support these page/view options yet');
         }
     }
@@ -48,11 +73,23 @@ final class Preview
         $runtime = Runtime::current();
         self::validate($o, $runtime->remoteEnabled());
         $host = $window->native();
-        if (!$host instanceof DarwinWindow) { throw new Unsupported('Chromium preview requires macOS arm64'); }
+        if (!$host instanceof DarwinWindow) {
+            throw new Unsupported('Chromium preview requires macOS arm64');
+        }
         $page = self::$adopting;
         self::$adopting = null;
-        if ($page !== null) { $runtime->adopt($page, $host->container, $host->contentView()); }
-        else { $page = $runtime->open($host->container, $host->contentView(), 0, 'about:blank', $o->chromiumProfile, $o->chromiumPrivate); }
+        if ($page !== null) {
+            $runtime->adopt($page, $host->container, $host->contentView());
+        } else {
+            $page = $runtime->open(
+                $host->container,
+                $host->contentView(),
+                0,
+                'about:blank',
+                $o->chromiumProfile,
+                $o->chromiumPrivate,
+            );
+        }
         return [new LocalPage($page, $window), new LocalSurface($host, $page)];
     }
 }

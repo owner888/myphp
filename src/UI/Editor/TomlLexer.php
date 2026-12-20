@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
@@ -10,13 +11,17 @@ final class TomlLexer extends Lexer
     {
         $n0 = count($tokens);
         [$tokens, $next] = parent::tokenize($line, $state, $tokens);
-        if ($state !== 0) { return [$tokens, $next]; }
+        if ($state !== 0) {
+            return [$tokens, $next];
+        }
         $toks = array_slice($tokens, $n0);
         $trimmed = ltrim($line, " \t");
         $start = strlen($line) - strlen($trimmed);
         if (str_starts_with($trimmed, '[')) {
             $end = strrpos($line, ']');
-            if ($end !== false && $end > $start) { $toks = Token::relabel($toks, $start, $end + 1, Token::TYPE); }
+            if ($end !== false && $end > $start) {
+                $toks = Token::relabel($toks, $start, $end + 1, Token::TYPE);
+            }
         } else {
             $eq = strpos($line, '=');
             if ($eq !== false && $eq > $start && strpbrk(substr($line, $start, $eq - $start), "\"'#") === false) {

@@ -1,4 +1,5 @@
 <?php
+
 // The HLSL backend (UI\Shader\Hlsl): what it writes of the oracle's
 // programs is what the reference implementation's hlsl.Fragment wrote, byte for byte, with
 // ui/shader's registers (the cbuffer b2, the textures from t6), and the
@@ -14,16 +15,34 @@ use MyPHP\UI\Shader\Hlsl\Hlsl;
 
 require_once __DIR__ . '/ShaderOracle.php';
 
-$sets = ['oracle' => shaderOracle(), 'fragment' => json_decode(gzdecode((string)file_get_contents(__DIR__ . '/testdata/shader/fragment.json.gz')), true, 512, JSON_THROW_ON_ERROR)];
-$want = json_decode(gzdecode((string)file_get_contents(__DIR__ . '/testdata/shader/hlsl.json.gz')), true, 512, JSON_THROW_ON_ERROR);
+$sets = [
+    'oracle' => shaderOracle(),
+    'fragment' => json_decode(
+        gzdecode((string) file_get_contents(__DIR__ . '/testdata/shader/fragment.json.gz')),
+        true,
+        512,
+        JSON_THROW_ON_ERROR,
+    ),
+];
+$want = json_decode(
+    gzdecode((string) file_get_contents(__DIR__ . '/testdata/shader/hlsl.json.gz')),
+    true,
+    512,
+    JSON_THROW_ON_ERROR,
+);
 
 $shown = 0;
 $firstDiff = function (string $want, string $got): string { // the first line where they differ, both ways
     $w = explode("\n", $want);
     $g = explode("\n", $got);
-    for ($i = 0; ; $i++) {
+    for ($i = 0;; $i++) {
         if (($w[$i] ?? null) !== ($g[$i] ?? null)) {
-            return sprintf("line %d: expected %s, got %s", $i + 1, json_encode($w[$i] ?? null), json_encode($g[$i] ?? null));
+            return sprintf(
+                'line %d: expected %s, got %s',
+                $i + 1,
+                json_encode($w[$i] ?? null),
+                json_encode($g[$i] ?? null),
+            );
         }
     }
 };
@@ -35,7 +54,10 @@ $compare = function (string $what, string $at, mixed $want, mixed $got) use (&$c
         return;
     }
     if ($shown++ < 5) {
-        echo "  $at $what: ", is_string($want) && is_string($got) ? $firstDiff($want, $got) : json_encode([$want, $got]), "\n";
+        echo
+            "  $at $what: ",
+            is_string($want) && is_string($got) ? $firstDiff($want, $got) : json_encode([$want, $got]),
+            "\n";
     }
 };
 

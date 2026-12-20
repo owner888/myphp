@@ -1,11 +1,14 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
 
-use FFI;
-use MyPHP\Native\{Curl, CurlLoop, NetProxy};
 use Closure;
+use FFI;
+use MyPHP\Native\Curl;
+use MyPHP\Native\CurlLoop;
+use MyPHP\Native\NetProxy;
 use RuntimeException;
 
 /**
@@ -46,7 +49,10 @@ final class Http
      */
     public static function useTransport(?string $transport): void
     {
-        $transport === null || $transport === 'curl' || $transport === 'php' || throw new \InvalidArgumentException("Http::useTransport: \"$transport\" is neither curl nor php");
+        $transport === null
+            || $transport === 'curl'
+            || $transport === 'php'
+            || throw new \InvalidArgumentException("Http::useTransport: \"$transport\" is neither curl nor php");
         self::$transport = $transport;
     }
 
@@ -70,8 +76,13 @@ final class Http
      * @param array<string, mixed>|string|null $body
      * @param array<string, string> $headers
      */
-    public static function post(string $url, array|string|null $body = null, array $headers = [], float $timeout = 0.0, ?Closure $progress = null): HttpResponse
-    {
+    public static function post(
+        string $url,
+        array|string|null $body = null,
+        array $headers = [],
+        float $timeout = 0.0,
+        ?Closure $progress = null,
+    ): HttpResponse {
         if (is_array($body)) {
             [$body, $headers] = self::encodeBody($body, $headers);
         }
@@ -79,8 +90,12 @@ final class Http
     }
 
     /** PUT $url with $body and $headers. @param array<string, mixed>|string|null $body @param array<string, string> $headers */
-    public static function put(string $url, array|string|null $body = null, array $headers = [], float $timeout = 0.0): HttpResponse
-    {
+    public static function put(
+        string $url,
+        array|string|null $body = null,
+        array $headers = [],
+        float $timeout = 0.0,
+    ): HttpResponse {
         if (is_array($body)) {
             [$body, $headers] = self::encodeBody($body, $headers);
         }
@@ -88,8 +103,12 @@ final class Http
     }
 
     /** PATCH $url with $body and $headers. @param array<string, mixed>|string|null $body @param array<string, string> $headers */
-    public static function patch(string $url, array|string|null $body = null, array $headers = [], float $timeout = 0.0): HttpResponse
-    {
+    public static function patch(
+        string $url,
+        array|string|null $body = null,
+        array $headers = [],
+        float $timeout = 0.0,
+    ): HttpResponse {
         if (is_array($body)) {
             [$body, $headers] = self::encodeBody($body, $headers);
         }
@@ -97,8 +116,12 @@ final class Http
     }
 
     /** DELETE $url with $headers. @param array<string, string> $headers */
-    public static function delete(string $url, array $headers = [], ?string $body = null, float $timeout = 0.0): HttpResponse
-    {
+    public static function delete(
+        string $url,
+        array $headers = [],
+        ?string $body = null,
+        float $timeout = 0.0,
+    ): HttpResponse {
         return self::request('DELETE', $url, $headers, $body, $timeout);
     }
 
@@ -115,25 +138,39 @@ final class Http
     {
         foreach ($headers as $k => $v) {
             if (strcasecmp($k, 'content-type') === 0 && stripos($v, 'application/json') !== false) {
-                return [json_encode($fields, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), $headers];
+                return [
+                    json_encode($fields, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+                    $headers,
+                ];
             }
         }
         $boundary = '----MyPHPFormBoundary' . bin2hex(random_bytes(12));
         $parts = '';
         foreach ($fields as $name => $val) {
-            $qName = str_replace('"', '%22', (string)$name);
+            $qName = str_replace('"', '%22', (string) $name);
             if ($val instanceof \CURLFile) {
                 $file = $val->getFilename();
-                $postName = str_replace('"', '%22', $val->getPostFilename() !== '' ? $val->getPostFilename() : basename($file));
+                $postName = str_replace(
+                    '"',
+                    '%22',
+                    $val->getPostFilename() !== '' ? $val->getPostFilename() : basename($file),
+                );
                 $mime = $val->getMimeType() !== '' ? $val->getMimeType() : 'application/octet-stream';
-                $data = (string)@file_get_contents($file);
+                $data = (string) @file_get_contents($file);
                 $parts .= "--$boundary\r\nContent-Disposition: form-data; name=\"$qName\"; filename=\"$postName\"\r\nContent-Type: $mime\r\n\r\n$data\r\n";
-            } elseif (is_string($val) && ($val !== '' && ($val[0] === '/' || str_starts_with($val, 'file://') || preg_match('/^[A-Za-z]:[\\\/]/', $val) === 1)) && is_file($val)) {
+            } elseif (
+                is_string($val)
+                && $val !== ''
+                && ($val[0] === '/' || str_starts_with($val, 'file://') || preg_match('/^[A-Za-z]:[\\\/]/', $val) === 1)
+                && is_file($val)
+            ) {
                 $postName = str_replace('"', '%22', basename($val));
-                $data = (string)@file_get_contents($val);
+                $data = (string) @file_get_contents($val);
                 $parts .= "--$boundary\r\nContent-Disposition: form-data; name=\"$qName\"; filename=\"$postName\"\r\nContent-Type: application/octet-stream\r\n\r\n$data\r\n";
             } else {
-                $str = is_scalar($val) || $val === null ? (string)$val : json_encode($val, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+                $str = is_scalar($val) || $val === null
+                    ? (string) $val
+                    : json_encode($val, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
                 $parts .= "--$boundary\r\nContent-Disposition: form-data; name=\"$qName\"\r\n\r\n$str\r\n";
             }
         }
@@ -156,9 +193,29 @@ final class Http
      * $onData(string $chunk) gets each piece of the body as it comes. @internal $saveTo and $onData: URLSession
      * @param array<string, string> $headers
      */
-    public static function request(string $method, string $url, array $headers = [], ?string $body = null, float $timeout = 0.0, ?Closure $progress = null, ?string $saveTo = null, ?Closure $onData = null): HttpResponse
-    {
-        return self::send($method, $url, $headers, $body, $timeout, 'http,https', 'MyPHP', 'http', $progress, $saveTo, $onData);
+    public static function request(
+        string $method,
+        string $url,
+        array $headers = [],
+        ?string $body = null,
+        float $timeout = 0.0,
+        ?Closure $progress = null,
+        ?string $saveTo = null,
+        ?Closure $onData = null,
+    ): HttpResponse {
+        return self::send(
+            $method,
+            $url,
+            $headers,
+            $body,
+            $timeout,
+            'http,https',
+            'MyPHP',
+            'http',
+            $progress,
+            $saveTo,
+            $onData,
+        );
     }
 
     /**
@@ -167,17 +224,46 @@ final class Http
      * $who before curl's reason when it fails. @internal Media\Https
      * @param array<string, string> $headers
      */
-    public static function send(string $method, string $url, array $headers, ?string $body, float $timeout, string $protocols, string $agent, string $who, ?Closure $progress = null, ?string $saveTo = null, ?Closure $onData = null, bool $followRedirects = true): HttpResponse
-    {
+    public static function send(
+        string $method,
+        string $url,
+        array $headers,
+        ?string $body,
+        float $timeout,
+        string $protocols,
+        string $agent,
+        string $who,
+        ?Closure $progress = null,
+        ?string $saveTo = null,
+        ?Closure $onData = null,
+        bool $followRedirects = true,
+    ): HttpResponse {
         if (preg_match('/^[!#$%&\'*+.^_`|~0-9A-Za-z-]+$/', $method) !== 1) {
             throw new RuntimeException("$who: invalid method \"$method\"");
         }
         if (self::transport() === 'php') {
-            return Net\PhpHttp::send($method, $url, $headers, $body, $timeout, explode(',', $protocols), $agent, $who, $progress, $saveTo, $onData, $followRedirects);
+            return Net\PhpHttp::send(
+                $method,
+                $url,
+                $headers,
+                $body,
+                $timeout,
+                explode(',', $protocols),
+                $agent,
+                $who,
+                $progress,
+                $saveTo,
+                $onData,
+                $followRedirects,
+            );
         }
         $f = Curl::ffi();
         $h = $f->curl_easy_init();
-        $state = new class { public int $status = 0; public string $body = ''; public array $headers = []; };
+        $state = new class {
+            public int $status = 0;
+            public string $body = '';
+            public array $headers = [];
+        };
         $out = null; // the file $saveTo names, open
         if ($saveTo !== null) {
             $out = @fopen($saveTo, 'wb') ?: throw new RuntimeException("$who: cannot write $saveTo");
@@ -187,21 +273,33 @@ final class Http
         $cbs->header = function ($ptr, $size, $n, $user) use ($state, &$out): int {
             $line = FFI::string($ptr, $size * $n);
             if (preg_match('~^HTTP/\S+\s+(\d{3})~', $line, $m) === 1) { // the last response's, after redirects
-                [$state->status, $state->body, $state->headers] = [(int)$m[1], '', []];
-                if ($out !== null) { ftruncate($out, 0); rewind($out); }
+                [$state->status, $state->body, $state->headers] = [(int) $m[1], '', []];
+                if ($out !== null) {
+                    ftruncate($out, 0);
+                    rewind($out);
+                }
+            } elseif (($at = strpos($line, ':')) !== false) {
+                $state->headers[strtolower(substr($line, 0, $at))] = trim(substr($line, $at + 1));
             }
-            elseif (($at = strpos($line, ':')) !== false) { $state->headers[strtolower(substr($line, 0, $at))] = trim(substr($line, $at + 1)); }
             return $size * $n;
         };
         $cbs->write = function ($ptr, $size, $n, $user) use ($state, &$out, $onData, &$thrown): int {
             $chunk = FFI::string($ptr, $size * $n);
             if ($out !== null) {
-                if (fwrite($out, $chunk) !== strlen($chunk)) { return 0; } // curl ends the transfer: a write error
+                if (fwrite($out, $chunk) !== strlen($chunk)) {
+                    return 0;
+                } // curl ends the transfer: a write error
             } else {
                 $state->body .= $chunk;
             }
             if ($onData !== null) {
-                try { $onData($chunk); UI\Reactive\Observer::sync(); } catch (\Throwable $e) { $thrown = $e; return 0; }
+                try {
+                    $onData($chunk);
+                    UI\Reactive\Observer::sync();
+                } catch (\Throwable $e) {
+                    $thrown = $e;
+                    return 0;
+                }
             }
             return $size * $n;
         };
@@ -220,14 +318,28 @@ final class Http
             }
         };
         if ($progress !== null) {
-            $cbs->xfer = function ($user, $dlTotal, $dlNow, $ulTotal, $ulNow) use (&$latest, &$told, &$toldAt, &$finished, $tell): int {
-                $v = $latest = [(int)$ulTotal, (int)$ulNow, (int)$dlTotal, (int)$dlNow];
-                if ($v === $told) { return 0; }
+            $cbs->xfer = function ($user, $dlTotal, $dlNow, $ulTotal, $ulNow) use (
+                &$latest,
+                &$told,
+                &$toldAt,
+                &$finished,
+                $tell,
+            ): int {
+                $v = $latest = [(int) $ulTotal, (int) $ulNow, (int) $dlTotal, (int) $dlNow];
+                if ($v === $told) {
+                    return 0;
+                }
                 $upDone = $v[0] > 0 && $v[1] >= $v[0] && !$finished[0];
                 $downDone = $v[2] > 0 && $v[3] >= $v[2] && !$finished[1];
-                if ($upDone) { $finished[0] = true; }
-                if ($downDone) { $finished[1] = true; }
-                if (!$upDone && !$downDone && hrtime(true) / 1e9 - $toldAt < self::PROGRESS_INTERVAL) { return 0; }
+                if ($upDone) {
+                    $finished[0] = true;
+                }
+                if ($downDone) {
+                    $finished[1] = true;
+                }
+                if (!$upDone && !$downDone && ((hrtime(true) / 1e9) - $toldAt) < self::PROGRESS_INTERVAL) {
+                    return 0;
+                }
                 return $tell($v);
             };
         }
@@ -245,14 +357,18 @@ final class Http
             $set(Curl::OPT_MAXREDIRS, 10); // as Go's client
             $set(Curl::OPT_ACCEPT_ENCODING, ''); // what the server compresses, undone
             $set(Curl::OPT_USERAGENT, $agent);
-            if ($timeout > 0) { $set(self::OPT_TIMEOUT_MS, (int)ceil($timeout * 1000)); }
+            if ($timeout > 0) {
+                $set(self::OPT_TIMEOUT_MS, (int) ceil($timeout * 1000));
+            }
             $set(Curl::OPT_HEADERFUNCTION, $cbs->header);
             $set(Curl::OPT_WRITEFUNCTION, $cbs->write);
             if ($progress !== null) {
                 $set(Curl::OPT_NOPROGRESS, 0);
                 $set(Curl::OPT_XFERINFOFUNCTION, $cbs->xfer);
             }
-            if ($list !== null) { $set(Curl::OPT_HTTPHEADER, $list); }
+            if ($list !== null) {
+                $set(Curl::OPT_HTTPHEADER, $list);
+            }
             if ($body !== null) {
                 $set(Curl::OPT_POSTFIELDSIZE_LARGE, strlen($body));
                 $set(self::OPT_COPYPOSTFIELDS, $body === '' ? "\0" : $body);
@@ -262,8 +378,12 @@ final class Http
             } elseif ($method !== 'GET' && !($method === 'POST' && $body !== null)) { // a body posts; another method is said
                 $set(Curl::OPT_CUSTOMREQUEST, $method);
             }
-            CurlLoop::start($h, function (int $code) use (&$done): void { $done = $code; });
-            CurlLoop::waitUntil(function () use (&$done): bool { return $done !== null; }); // by reference: an arrow function would keep the null
+            CurlLoop::start($h, function (int $code) use (&$done): void {
+                $done = $code;
+            });
+            CurlLoop::waitUntil(function () use (&$done): bool {
+                return $done !== null;
+            }); // by reference: an arrow function would keep the null
             if ($thrown !== null) {
                 throw $thrown;
             }
@@ -278,10 +398,16 @@ final class Http
             }
             return new HttpResponse($state->status, $state->body, $state->headers);
         } finally {
-            if ($out !== null) { fclose($out); }
-            if ($done === null) { CurlLoop::stop($h); }
+            if ($out !== null) {
+                fclose($out);
+            }
+            if ($done === null) {
+                CurlLoop::stop($h);
+            }
             $f->curl_easy_cleanup($h);
-            if ($list !== null) { $f->curl_slist_free_all($list); }
+            if ($list !== null) {
+                $f->curl_slist_free_all($list);
+            }
         }
     }
 }

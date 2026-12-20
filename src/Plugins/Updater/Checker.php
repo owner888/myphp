@@ -1,12 +1,16 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Updater;
 
 use Closure;
 use DateTimeImmutable;
-use MyPHP\{App, PathName, Power, Updater as Core};
+use MyPHP\App;
 use MyPHP\Native\Bundle;
+use MyPHP\PathName;
+use MyPHP\Power;
+use MyPHP\Updater as Core;
 use Throwable;
 
 /**
@@ -52,7 +56,12 @@ final class Checker
     /** "" when the state cannot be saved. */
     private string $file = '';
     /** @var array{automaticChecks: ?bool, automaticDownloads: bool, skippedVersion: string, lastCheck: ?DateTimeImmutable} */
-    public array $state = ['automaticChecks' => null, 'automaticDownloads' => false, 'skippedVersion' => '', 'lastCheck' => null];
+    public array $state = [
+        'automaticChecks' => null,
+        'automaticDownloads' => false,
+        'skippedVersion' => '',
+        'lastCheck' => null,
+    ];
     /** @var array<int, Closure> the functions of onChange */
     private array $changes = [];
     private int $nextChange = 0;
@@ -83,12 +92,15 @@ final class Checker
         $this->enabled = fn(): bool => Core::enabled();
         $this->check = function (Closure $canceled): ?Release {
             $up = Core::check($canceled);
-            return $up === null ? null : new Release($up->version, $up->notes, fn(?Closure $progress, Closure $canceled) => $up->install($progress, $canceled));
+            return $up === null ? null : new Release($up->version, $up->notes, fn(
+                    ?Closure $progress,
+                    Closure $canceled,
+                ) => $up->install($progress, $canceled));
         };
         $this->relaunch = fn() => App::relaunch();
         $this->appVersion = fn(): string => App::version();
         $this->locale = fn(): string => App::locale();
-        $this->now = fn(): DateTimeImmutable => new DateTimeImmutable;
+        $this->now = fn(): DateTimeImmutable => new DateTimeImmutable();
         $this->stateDir = fn(): string => App::path(PathName::UserData);
         $this->after = fn(float $s, Closure $fn) => App::after($s, $fn);
         $this->go = fn(Closure $fn) => App::go($fn);
@@ -163,7 +175,7 @@ final class Checker
             'automaticChecks' => is_bool($j['automaticChecks'] ?? null) ? $j['automaticChecks'] : null,
             'automaticDownloads' => ($j['automaticDownloads'] ?? false) === true,
             'skippedVersion' => is_string($j['skippedVersion'] ?? null) ? $j['skippedVersion'] : '',
-            'lastCheck' => is_string($j['lastCheck'] ?? null) ? (self::time($j['lastCheck']) ?? null) : null,
+            'lastCheck' => is_string($j['lastCheck'] ?? null) ? self::time($j['lastCheck']) ?? null : null,
         ];
     }
 
@@ -211,7 +223,7 @@ final class Checker
         if ($s['lastCheck'] !== null) {
             $out['lastCheck'] = $s['lastCheck']->format(DATE_RFC3339_EXTENDED);
         }
-        if (@file_put_contents("{$this->file}.tmp", json_encode((object)$out)) !== false) {
+        if (@file_put_contents("{$this->file}.tmp", json_encode((object) $out)) !== false) {
             @rename("{$this->file}.tmp", $this->file);
         }
     }
@@ -221,7 +233,9 @@ final class Checker
     {
         $k = $this->nextChange++;
         $this->changes[$k] = $fn;
-        return function () use ($k): void { unset($this->changes[$k]); };
+        return function () use ($k): void {
+            unset($this->changes[$k]);
+        };
     }
 
     public function automaticChecks(): bool
@@ -237,7 +251,13 @@ final class Checker
             return;
         }
         $now = ($this->now)();
-        $wait = $this->launchChecked ? max(self::nextCheck($this->state['lastCheck'], $this->failed, $this->opts->interval, $now) - self::seconds($now), $this->firstCheckWait) : $this->firstCheckWait;
+        $wait = $this->launchChecked
+            ? max(
+                self::nextCheck($this->state['lastCheck'], $this->failed, $this->opts->interval, $now)
+                - self::seconds($now),
+                $this->firstCheckWait,
+            )
+            : $this->firstCheckWait;
         $gen = $this->timer = ++$this->timers;
         ($this->after)($wait, function () use ($gen): void {
             if ($this->timer === $gen) {
@@ -252,8 +272,12 @@ final class Checker
      * when there was none), and when a check failed since, an hour after
      * that at most.
      */
-    public static function nextCheck(?DateTimeImmutable $last, ?DateTimeImmutable $failed, float $interval, DateTimeImmutable $now): float
-    {
+    public static function nextCheck(
+        ?DateTimeImmutable $last,
+        ?DateTimeImmutable $failed,
+        float $interval,
+        DateTimeImmutable $now,
+    ): float {
         $at = $last === null ? self::ZERO_TIME : self::seconds($last);
         if ($at > self::seconds($now)) { // the clock was set back
             $at = self::seconds($now);
@@ -270,7 +294,7 @@ final class Checker
 
     public static function seconds(DateTimeImmutable $t): float
     {
-        return (float)$t->format('U.u');
+        return (float) $t->format('U.u');
     }
 
     /** Records the outcome of a check: its error, or the version it found ("" for none), which an automatic check does not report when the user skipped it. @internal tests */
@@ -278,7 +302,10 @@ final class Checker
     {
         if ($err !== null) {
             $this->failed = ($this->now)();
-            $this->update(function (array $s): array { $this->available = ''; return $s; });
+            $this->update(function (array $s): array {
+                $this->available = '';
+                return $s;
+            });
             return;
         }
         $this->failed = null;
@@ -327,7 +354,10 @@ final class Checker
     {
         $t = $s->t;
         if (!($this->enabled)()) {
-            $this->update(function (array $st): array { $this->available = ''; return $st; });
+            $this->update(function (array $st): array {
+                $this->available = '';
+                return $st;
+            });
             $s->set($this->unavailableView($t));
             $s->show();
             $s->wait();
@@ -337,7 +367,12 @@ final class Checker
             $this->offerRelaunch($s, $this->installed);
             return;
         }
-        $s->set(['title' => $t->s->checking, 'bar' => true, 'progress' => -1, 'buttons' => $this->cancelButton($t, false)]);
+        $s->set([
+            'title' => $t->s->checking,
+            'bar' => true,
+            'progress' => -1,
+            'buttons' => $this->cancelButton($t, false),
+        ]);
         if ($s->user) {
             $s->show();
         }
@@ -361,7 +396,11 @@ final class Checker
         }
         if ($r === null) {
             if ($s->user) {
-                $s->set(['title' => $t->s->upToDate, 'message' => sprintf($t->s->upToDateMessage, App::name(), ($this->appVersion)()), 'buttons' => $this->okButton($t)]);
+                $s->set([
+                    'title' => $t->s->upToDate,
+                    'message' => sprintf($t->s->upToDateMessage, App::name(), ($this->appVersion)()),
+                    'buttons' => $this->okButton($t),
+                ]);
                 $s->wait();
             }
             return;
@@ -403,13 +442,21 @@ final class Checker
         $s->set($this->downloadingView($t, 0, 0));
         $err = null;
         try {
-            ($r->install)(function (int $downloaded, int $total) use ($s, $t): void {
-                if ($downloaded < $total) {
-                    $s->set($this->downloadingView($t, $downloaded, $total));
-                } else {
-                    $s->set(['title' => $t->s->installing, 'bar' => true, 'progress' => -1, 'buttons' => $this->cancelButton($t, true)]);
-                }
-            }, fn(): bool => $s->canceled);
+            ($r->install)(
+                function (int $downloaded, int $total) use ($s, $t): void {
+                    if ($downloaded < $total) {
+                        $s->set($this->downloadingView($t, $downloaded, $total));
+                    } else {
+                        $s->set([
+                            'title' => $t->s->installing,
+                            'bar' => true,
+                            'progress' => -1,
+                            'buttons' => $this->cancelButton($t, true),
+                        ]);
+                    }
+                },
+                fn(): bool => $s->canceled,
+            );
         } catch (Throwable $e) {
             $err = $e;
         }
@@ -436,7 +483,10 @@ final class Checker
         $s->set([
             'title' => $t->s->ready,
             'message' => sprintf($t->s->readyMessage, App::name(), $r->version),
-            'buttons' => [['action' => 'later', 'label' => $t->s->later, 'cancel' => true], ['action' => 'relaunch', 'label' => $t->s->relaunch, 'default' => true]],
+            'buttons' => [
+                ['action' => 'later', 'label' => $t->s->later, 'cancel' => true],
+                ['action' => 'relaunch', 'label' => $t->s->relaunch, 'default' => true],
+            ],
         ]);
         $s->show();
         if ($s->wait()[0] === 'relaunch') {
@@ -453,7 +503,10 @@ final class Checker
     /** @return list<array<string, mixed>> */
     private function cancelButton(Text $t, bool $disabled): array
     {
-        return [['action' => 'cancel', 'label' => $t->s->cancel, 'cancel' => true] + ($disabled ? ['disabled' => true] : [])];
+        return [
+            ['action' => 'cancel', 'label' => $t->s->cancel, 'cancel' => true]
+                + ($disabled ? ['disabled' => true] : []),
+        ];
     }
 
     /** @return array<string, mixed> */
@@ -466,7 +519,12 @@ final class Checker
     /** @return array<string, mixed> */
     private function errorView(Text $t, string $msg, Throwable $err): array
     {
-        return ['title' => $t->s->error, 'message' => $msg, 'detail' => $err->getMessage(), 'buttons' => $this->okButton($t)];
+        return [
+            'title' => $t->s->error,
+            'message' => $msg,
+            'detail' => $err->getMessage(),
+            'buttons' => $this->okButton($t),
+        ];
     }
 
     /** @return array<string, mixed> */
@@ -492,7 +550,12 @@ final class Checker
     /** @return array<string, mixed> */
     private function downloadingView(Text $t, int $downloaded, int $total): array
     {
-        $v = ['title' => $t->s->downloading, 'bar' => true, 'progress' => -1, 'buttons' => $this->cancelButton($t, false)];
+        $v = [
+            'title' => $t->s->downloading,
+            'bar' => true,
+            'progress' => -1,
+            'buttons' => $this->cancelButton($t, false),
+        ];
         if ($total > 0) {
             $v['progress'] = $downloaded / $total;
             $v['message'] = sprintf($t->s->progress, $t->megabytes($downloaded), $t->megabytes($total));

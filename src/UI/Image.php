@@ -1,11 +1,13 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
 
 use Closure;
 use FFI\CData;
-use MyPHP\Native\{CoreImage, ImageDecoder};
+use MyPHP\Native\CoreImage;
+use MyPHP\Native\ImageDecoder;
 use MyPHP\Native\Mem;
 use RuntimeException;
 
@@ -49,8 +51,10 @@ final class Image
     private function __construct(array $decoded)
     {
         $this->key = 'img' . ++self::$next;
-        $this->w = $decoded['w']; $this->h = $decoded['h'];
-        $this->pix = $decoded['pix']; $this->addr = $decoded['addr'];
+        $this->w = $decoded['w'];
+        $this->h = $decoded['h'];
+        $this->pix = $decoded['pix'];
+        $this->addr = $decoded['addr'];
     }
 
     /**
@@ -110,7 +114,7 @@ final class Image
         [$w, $h] = [$g->gdk_pixbuf_get_width($pb), $g->gdk_pixbuf_get_height($pb)];
         if (max($w, $h) > $max) {
             $k = $max / max($w, $h);
-            [$w, $h] = [max(1, (int)round($w * $k)), max(1, (int)round($h * $k))];
+            [$w, $h] = [max(1, (int) round($w * $k)), max(1, (int) round($h * $k))];
             $pb = $owned[] = $g->gdk_pixbuf_scale_simple($pb, $w, $h, 2); // GDK_INTERP_BILINEAR
         }
         if ($g->gdk_pixbuf_get_n_channels($pb) !== 4) {
@@ -127,18 +131,23 @@ final class Image
             for ($x = 0; $x < $w; $x++, $si += 4, $di += 4) {
                 $a = $src[$si + 3];
                 if ($a === 255) {
-                    $dst[$di] = $src[$si]; $dst[$di + 1] = $src[$si + 1]; $dst[$di + 2] = $src[$si + 2]; $dst[$di + 3] = 255;
+                    $dst[$di] = $src[$si];
+                    $dst[$di + 1] = $src[$si + 1];
+                    $dst[$di + 2] = $src[$si + 2];
+                    $dst[$di + 3] = 255;
                 } elseif ($a === 0) {
                     $dst[$di] = $dst[$di + 1] = $dst[$di + 2] = $dst[$di + 3] = 0;
                 } else {
-                    $dst[$di]     = ($src[$si]     * $a + 127) >> 8;
-                    $dst[$di + 1] = ($src[$si + 1] * $a + 127) >> 8;
-                    $dst[$di + 2] = ($src[$si + 2] * $a + 127) >> 8;
+                    $dst[$di] = (($src[$si] * $a) + 127) >> 8;
+                    $dst[$di + 1] = (($src[$si + 1] * $a) + 127) >> 8;
+                    $dst[$di + 2] = (($src[$si + 2] * $a) + 127) >> 8;
                     $dst[$di + 3] = $a;
                 }
             }
         }
-        foreach ($owned as $o) { $g->g_object_unref($o); }
+        foreach ($owned as $o) {
+            $g->g_object_unref($o);
+        }
         $g->g_object_unref($loader);
         return ['w' => $w, 'h' => $h, 'pix' => $raw, 'addr' => Mem::addr($raw)];
     }
@@ -152,7 +161,7 @@ final class Image
         [$ow, $oh] = $info !== false ? [$info[0], $info[1]] : [1, 1];
         if (max($ow, $oh) > $max) {
             $k = $max / max($ow, $oh);
-            [$w, $h] = [max(1, (int)round($ow * $k)), max(1, (int)round($oh * $k))];
+            [$w, $h] = [max(1, (int) round($ow * $k)), max(1, (int) round($oh * $k))];
         } else {
             [$w, $h] = [$ow, $oh];
         }
@@ -163,9 +172,9 @@ final class Image
         for ($i = 0; $i < $n; $i += 4) {
             $a = $dst[$i + 3];
             if ($a < 255 && $a > 0) {
-                $dst[$i]     = ($dst[$i]     * $a + 127) >> 8;
-                $dst[$i + 1] = ($dst[$i + 1] * $a + 127) >> 8;
-                $dst[$i + 2] = ($dst[$i + 2] * $a + 127) >> 8;
+                $dst[$i] = (($dst[$i] * $a) + 127) >> 8;
+                $dst[$i + 1] = (($dst[$i + 1] * $a) + 127) >> 8;
+                $dst[$i + 2] = (($dst[$i + 2] * $a) + 127) >> 8;
             } elseif ($a === 0) {
                 $dst[$i] = $dst[$i + 1] = $dst[$i + 2] = 0;
             }
@@ -190,7 +199,9 @@ final class Image
     public static function fromPixels(int $w, int $h, string $rgba): self
     {
         $n = $w * $h * 4;
-        if (strlen($rgba) !== $n) { throw new RuntimeException("image {$w}x{$h} needs $n bytes, got " . strlen($rgba)); }
+        if (strlen($rgba) !== $n) {
+            throw new RuntimeException("image {$w}x{$h} needs $n bytes, got " . strlen($rgba));
+        }
         $pix = Mem::alloc($n);
         \FFI::memcpy($pix, $rgba, $n);
         return new self(['w' => $w, 'h' => $h, 'pix' => $pix, 'addr' => Mem::addr($pix)]);
@@ -222,8 +233,13 @@ final class Image
     /** @var array<string, self> cached file images by path/mtime/max */
     private static array $fileCache = [];
 
-    public static function symbol(string $name, float $size, int $rgb = 0xffffff, float $weight = 0.0, float $scale = 2.0): self
-    {
+    public static function symbol(
+        string $name,
+        float $size,
+        int $rgb = 0xffffff,
+        float $weight = 0.0,
+        float $scale = 2.0,
+    ): self {
         $key = sprintf('%s/%.2f/%d/%.2f/%.2f', $name, $size, $rgb, $weight, $scale);
         if (isset(self::$symbolCache[$key])) {
             return self::$symbolCache[$key];
@@ -270,18 +286,22 @@ final class Image
             throw new RuntimeException("myphp: a canvas's bitmap is drawn by Canvas::draw");
         }
         $n = $w * $h * 4;
-        if (strlen($rgba) !== $n) { throw new RuntimeException("image {$w}x{$h} needs $n bytes, got " . strlen($rgba)); }
+        if (strlen($rgba) !== $n) {
+            throw new RuntimeException("image {$w}x{$h} needs $n bytes, got " . strlen($rgba));
+        }
         // The pixels are no longer what it decoded: it keeps them.
         [$this->decode, $this->released] = [null, false];
         if ($w !== $this->w || $h !== $this->h) {
             $this->drop();
-            $this->w = $w; $this->h = $h;
+            $this->w = $w;
+            $this->h = $h;
             $this->key = 'img' . ++self::$next; // a slot of its new size
         } else {
             $this->updated = true;
         }
         if ($this->pix === null) {
-            $this->pix = Mem::alloc($n); $this->addr = Mem::addr($this->pix);
+            $this->pix = Mem::alloc($n);
+            $this->addr = Mem::addr($this->pix);
         }
         \FFI::memcpy($this->pix, $rgba, $n);
         $this->version++;
@@ -309,7 +329,9 @@ final class Image
         }
         $this->restore();
         $s = \FFI::string($this->pix, $this->w * $this->h * 4);
-        if ($this->released) { $this->drop(); }
+        if ($this->released) {
+            $this->drop();
+        }
         return $s;
     }
 
@@ -325,7 +347,9 @@ final class Image
      */
     public function releasePixels(): void
     {
-        if ($this->decode === null || $this->canvas !== null || $this->released) { return; }
+        if ($this->decode === null || $this->canvas !== null || $this->released) {
+            return;
+        }
         $this->released = true;
         $this->drop();
         foreach ($this->levels as $i => $lvl) {
@@ -348,19 +372,25 @@ final class Image
     /** The atlas or a texture took the pixels: a released image lets them go again. @internal */
     public function uploaded(): void
     {
-        if ($this->released) { $this->drop(); }
+        if ($this->released) {
+            $this->drop();
+        }
     }
 
     private function restore(): void
     {
-        if ($this->pix !== null || $this->decode === null) { return; }
+        if ($this->pix !== null || $this->decode === null) {
+            return;
+        }
         $d = ($this->decode)();
         [$this->pix, $this->addr] = [$d['pix'], $d['addr']];
     }
 
     private function drop(): void
     {
-        if ($this->pix === null) { return; }
+        if ($this->pix === null) {
+            return;
+        }
         Mem::free($this->pix);
         [$this->pix, $this->addr] = [null, 0];
     }
@@ -371,7 +401,9 @@ final class Image
         $decode = $this->decode;
         return static function () use ($decode, $i): array {
             $img = new self($decode());
-            for ($j = 0; $j <= $i; $j++) { $img = $img->halved(); }
+            for ($j = 0; $j <= $i; $j++) {
+                $img = $img->halved();
+            }
             $d = ['w' => $img->w, 'h' => $img->h, 'pix' => $img->pix, 'addr' => $img->addr];
             [$img->pix, $img->addr] = [null, 0]; // its pixels the level's now
             return $d;
@@ -386,14 +418,20 @@ final class Image
      */
     public function smaller(float $shrink): self
     {
-        if ($shrink < 2 || $this->canvas !== null) { return $this; } // a canvas has no pixels here to halve
-        $k = (int)log($shrink, 2); // halvings that stay as large
+        if ($shrink < 2 || $this->canvas !== null) {
+            return $this;
+        } // a canvas has no pixels here to halve
+        $k = (int) log($shrink, 2); // halvings that stay as large
         $img = $this;
         for ($i = 0; $i < $k; $i++) {
             if ($i === count($this->levels)) {
-                if ($img->w < 2 && $img->h < 2) { return $img; }
+                if ($img->w < 2 && $img->h < 2) {
+                    return $img;
+                }
                 $lvl = $img->halved();
-                if ($this->released) { [$lvl->decode, $lvl->released] = [$this->levelDecode($i), true]; }
+                if ($this->released) {
+                    [$lvl->decode, $lvl->released] = [$this->levelDecode($i), true];
+                }
                 $this->levels[] = $lvl;
             }
             $img = $this->levels[$i];
@@ -404,7 +442,8 @@ final class Image
     /** This image half as large, each pixel the average of the 2 × 2 it covers, of premultiplied colors; an odd last row or column counts twice. */
     private function halved(): self
     {
-        $w = max(1, intdiv($this->w + 1, 2)); $h = max(1, intdiv($this->h + 1, 2));
+        $w = max(1, intdiv($this->w + 1, 2));
+        $h = max(1, intdiv($this->h + 1, 2));
         $this->restore();
         $f = Svg\Layer::ffi();
         $src = $f->cast('uint8_t*', $this->pix);
@@ -413,16 +452,23 @@ final class Image
         $stride = 4 * $this->w;
         $di = 0;
         for ($y = 0; $y < $h; $y++) {
-            $r0 = 2 * $y * $stride; $r1 = min(2 * $y + 1, $this->h - 1) * $stride;
+            $r0 = 2 * $y * $stride;
+            $r1 = min((2 * $y) + 1, $this->h - 1) * $stride;
             for ($x = 0; $x < $w; $x++, $di += 4) {
-                $x0 = 8 * $x; $x1 = 4 * min(2 * $x + 1, $this->w - 1);
-                $dst[$di]     = ($src[$r0 + $x0]     + $src[$r0 + $x1]     + $src[$r1 + $x0]     + $src[$r1 + $x1]     + 2) >> 2;
-                $dst[$di + 1] = ($src[$r0 + $x0 + 1] + $src[$r0 + $x1 + 1] + $src[$r1 + $x0 + 1] + $src[$r1 + $x1 + 1] + 2) >> 2;
-                $dst[$di + 2] = ($src[$r0 + $x0 + 2] + $src[$r0 + $x1 + 2] + $src[$r1 + $x0 + 2] + $src[$r1 + $x1 + 2] + 2) >> 2;
-                $dst[$di + 3] = ($src[$r0 + $x0 + 3] + $src[$r0 + $x1 + 3] + $src[$r1 + $x0 + 3] + $src[$r1 + $x1 + 3] + 2) >> 2;
+                $x0 = 8 * $x;
+                $x1 = 4 * min((2 * $x) + 1, $this->w - 1);
+                $dst[$di] = ($src[$r0 + $x0] + $src[$r0 + $x1] + $src[$r1 + $x0] + $src[$r1 + $x1] + 2) >> 2;
+                $dst[$di + 1] =
+                    ($src[$r0 + $x0 + 1] + $src[$r0 + $x1 + 1] + $src[$r1 + $x0 + 1] + $src[$r1 + $x1 + 1] + 2) >> 2;
+                $dst[$di + 2] =
+                    ($src[$r0 + $x0 + 2] + $src[$r0 + $x1 + 2] + $src[$r1 + $x0 + 2] + $src[$r1 + $x1 + 2] + 2) >> 2;
+                $dst[$di + 3] =
+                    ($src[$r0 + $x0 + 3] + $src[$r0 + $x1 + 3] + $src[$r1 + $x0 + 3] + $src[$r1 + $x1 + 3] + 2) >> 2;
             }
         }
-        if ($this->released) { $this->drop(); }
+        if ($this->released) {
+            $this->drop();
+        }
         return new self(['w' => $w, 'h' => $h, 'pix' => $raw, 'addr' => Mem::addr($raw)]);
     }
 

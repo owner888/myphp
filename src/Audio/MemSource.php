@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Audio;
@@ -16,8 +17,10 @@ final class MemSource implements Source
     private int $start = 0, $end = 0;
     private int $count;
 
-    public function __construct(private readonly string $samples, private readonly int $channels)
-    {
+    public function __construct(
+        private readonly string $samples,
+        private readonly int $channels,
+    ) {
         $this->count = intdiv(strlen($samples), 4);
     }
 
@@ -27,15 +30,23 @@ final class MemSource implements Source
         $out = [];
         while (count($out) < $want) {
             $limit = $this->count;
-            if ($this->loop && $this->end > 0) { $limit = min($limit, $this->end * $this->channels); }
+            if ($this->loop && $this->end > 0) {
+                $limit = min($limit, $this->end * $this->channels);
+            }
             if ($this->pos >= $limit) {
-                if (!$this->loop || $limit === 0) { return [$out, true]; }
+                if (!$this->loop || $limit === 0) {
+                    return [$out, true];
+                }
                 $this->pos = $this->start * $this->channels;
-                if ($this->pos >= $limit) { $this->pos = 0; }
+                if ($this->pos >= $limit) {
+                    $this->pos = 0;
+                }
             }
             $c = min($want - count($out), $limit - $this->pos);
             $c -= $c % $this->channels;
-            if ($c <= 0) { break; }
+            if ($c <= 0) {
+                break;
+            }
             array_push($out, ...unpack('g' . $c, $this->samples, $this->pos * 4));
             $this->pos += $c;
         }
@@ -49,7 +60,9 @@ final class MemSource implements Source
 
     public function setLoop(bool $loop, int $start, int $end): void
     {
-        $this->loop = $loop; $this->start = $start; $this->end = $end;
+        $this->loop = $loop;
+        $this->start = $start;
+        $this->end = $end;
     }
 
     public function close(): void {}

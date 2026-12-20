@@ -1,21 +1,45 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
 
-use MyPHP\UI\Editor\{Rope, RopeNode};
+use MyPHP\UI\Editor\Rope;
+use MyPHP\UI\Editor\RopeNode;
 
 /** An unchanging view of a TextBuffer at one version, sharing the chunks the buffer did not change since. Offsets are runes, as TextBuffer's; utf16Offset and runeOffset bridge native input's. */
 final class TextSnapshot
 {
     /** @internal */
-    public function __construct(public readonly ?RopeNode $root = null, public readonly int $version = 0) {}
+    public function __construct(
+        public readonly ?RopeNode $root = null,
+        public readonly int $version = 0,
+    ) {}
 
-    public function len(): int { return Rope::sum($this->root)->runes; }
-    public function byteLen(): int { return Rope::sum($this->root)->bytes; }
-    public function utf16Len(): int { return Rope::sum($this->root)->units; }
-    public function lineCount(): int { return Rope::sum($this->root)->lines + 1; }
-    public function version(): int { return $this->version; }
+    public function len(): int
+    {
+        return Rope::sum($this->root)->runes;
+    }
+
+    public function byteLen(): int
+    {
+        return Rope::sum($this->root)->bytes;
+    }
+
+    public function utf16Len(): int
+    {
+        return Rope::sum($this->root)->units;
+    }
+
+    public function lineCount(): int
+    {
+        return Rope::sum($this->root)->lines + 1;
+    }
+
+    public function version(): int
+    {
+        return $this->version;
+    }
 
     /** The whole text, for export: controls read slices instead. */
     public function string(): string
@@ -27,7 +51,8 @@ final class TextSnapshot
     public function slice(int $start, int $end): string
     {
         $n = $this->len();
-        $a = max(0, min($start, $end, $n)); $z = max(0, min(max($start, $end), $n));
+        $a = max(0, min($start, $end, $n));
+        $z = max(0, min(max($start, $end), $n));
         $out = '';
         Rope::read($this->root, Rope::byteOfRune($this->root, $a), Rope::byteOfRune($this->root, $z), $out);
         return $out;
@@ -48,8 +73,10 @@ final class TextSnapshot
     /** The text of $r, its ends brought to whole runes, and the range it covers then. @return array{0: string, 1: TextInputRange} */
     public function textForRange(TextInputRange $r): array
     {
-        $a = $this->runeOffset(min($r->start, $r->end)); $z = $this->runeOffset(max($r->start, $r->end));
-        $was = mb_substitute_character(); mb_substitute_character(0xFFFD); // a malformed byte to native input as U+FFFD, a unit as the summaries count it
+        $a = $this->runeOffset(min($r->start, $r->end));
+        $z = $this->runeOffset(max($r->start, $r->end));
+        $was = mb_substitute_character();
+        mb_substitute_character(0xFFFD); // a malformed byte to native input as U+FFFD, a unit as the summaries count it
         $text = mb_scrub($this->slice($a, $z), 'UTF-8');
         mb_substitute_character($was);
         return [$text, new TextInputRange($this->utf16Offset($a), $this->utf16Offset($z))];
@@ -60,7 +87,9 @@ final class TextSnapshot
     {
         $line = max(0, min($line, $this->lineCount() - 1));
         $a = Rope::prefix($this->root, Rope::lineStart($this->root, $line))->runes;
-        $z = $line + 1 < $this->lineCount() ? Rope::prefix($this->root, Rope::lineStart($this->root, $line + 1))->runes - 1 : $this->len();
+        $z = ($line + 1) < $this->lineCount()
+            ? Rope::prefix($this->root, Rope::lineStart($this->root, $line + 1))->runes - 1
+            : $this->len();
         return [$a, $z];
     }
 
@@ -83,7 +112,9 @@ final class TextSnapshot
         $n = 0;
         Rope::chunks($this->root, 0, $this->byteLen(), function (string $s) use ($stream, &$n): bool {
             $w = fwrite($stream, $s);
-            if ($w === false) { throw new \RuntimeException('cannot write the text'); }
+            if ($w === false) {
+                throw new \RuntimeException('cannot write the text');
+            }
             $n += $w;
             return true; // on to the next chunk
         });

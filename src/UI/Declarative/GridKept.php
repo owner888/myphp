@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
@@ -11,5 +12,9 @@ final class GridKept
     public GridState $grid;
     public int $first = 0;
 
-    public function __construct(public float $height) { $this->grid = new GridState(); }
+    public function __construct(
+        public float $height,
+    ) {
+        $this->grid = new GridState();
+    }
 }

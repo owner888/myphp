@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Reactive;
@@ -22,7 +23,7 @@ final class ClosureSource
     public static function tokens(string $file): array
     {
         return self::$tokens[$file] ??= array_values(array_filter(
-            PhpToken::tokenize((string)file_get_contents($file)),
+            PhpToken::tokenize((string) file_get_contents($file)),
             static fn(PhpToken $t): bool => !$t->is([T_WHITESPACE, T_COMMENT, T_DOC_COMMENT]),
         ));
     }
@@ -42,7 +43,12 @@ final class ClosureSource
      */
     public static function at(string $file, int $start, int $end): array
     {
-        if ($file === '' || str_contains($file, "eval()'d code") || str_contains($file, 'Command line code') || !is_file($file)) {
+        if (
+            $file === ''
+            || str_contains($file, "eval()'d code")
+            || str_contains($file, 'Command line code')
+            || !is_file($file)
+        ) {
             return [];
         }
         $tokens = self::tokens($file);
@@ -56,7 +62,7 @@ final class ClosureSource
             if ($t->line > $start) {
                 break;
             }
-            if ($t->is(T_FN) || ($t->is(T_FUNCTION) && self::isAnonymousFunction($tokens, $i))) {
+            if ($t->is(T_FN) || $t->is(T_FUNCTION) && self::isAnonymousFunction($tokens, $i)) {
                 [$bodyStart, $bodyEnd, $endLine] = self::bounds($tokens, $i);
                 if ($bodyStart !== null && ($endLine === $end || $start === $end)) {
                     $found[] = [$i, $bodyStart, $bodyEnd];
@@ -88,22 +94,36 @@ final class ClosureSource
         $n = count($tokens);
         $isArrow = $tokens[$i]->is(T_FN);
         $j = $i + 1;
-        if ($j < $n && $tokens[$j]->text === '&') { $j++; }
+        if ($j < $n && $tokens[$j]->text === '&') {
+            $j++;
+        }
         if ($j >= $n || $tokens[$j]->text !== '(') {
             return [null, $i, $tokens[$i]->line];
         }
         for ($d = 0; $j < $n; $j++) {
-            if ($tokens[$j]->text === '(') { $d++; }
-            elseif ($tokens[$j]->text === ')' && --$d === 0) { $j++; break; }
+            if ($tokens[$j]->text === '(') {
+                $d++;
+            } elseif ($tokens[$j]->text === ')' && --$d === 0) {
+                $j++;
+                break;
+            }
         }
         if ($isArrow) {
-            while ($j < $n && !$tokens[$j]->is(T_DOUBLE_ARROW)) { $j++; }
-            if ($j >= $n) { return [null, $i, $tokens[$i]->line]; }
+            while ($j < $n && !$tokens[$j]->is(T_DOUBLE_ARROW)) {
+                $j++;
+            }
+            if ($j >= $n) {
+                return [null, $i, $tokens[$i]->line];
+            }
             $bodyStart = $j + 1;
             $d = 0;
             for ($k = $bodyStart; $k < $n; $k++) {
                 $tk = $tokens[$k];
-                if (in_array($tk->text, ['(', '['], true) || $tk->id === 123 || $tk->is([T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES])) {
+                if (
+                    in_array($tk->text, ['(', '['], true)
+                    || $tk->id === 123
+                    || $tk->is([T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES])
+                ) {
                     $d++;
                 } elseif (in_array($tk->text, [')', ']'], true) || $tk->id === 125) {
                     if ($d === 0) {
@@ -116,8 +136,12 @@ final class ClosureSource
             }
             return [$bodyStart, $n - 1, $tokens[$n - 1]->line];
         }
-        while ($j < $n && $tokens[$j]->id !== 123) { $j++; }
-        if ($j >= $n) { return [null, $i, $tokens[$i]->line]; }
+        while ($j < $n && $tokens[$j]->id !== 123) {
+            $j++;
+        }
+        if ($j >= $n) {
+            return [null, $i, $tokens[$i]->line];
+        }
         $bodyStart = $j + 1;
         $d = 1;
         for ($k = $bodyStart; $k < $n; $k++) {

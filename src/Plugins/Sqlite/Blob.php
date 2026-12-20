@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Sqlite;
@@ -10,5 +11,7 @@ namespace MyPHP\Plugins\Sqlite;
  */
 final class Blob
 {
-    public function __construct(public readonly string $bytes) {}
+    public function __construct(
+        public readonly string $bytes,
+    ) {}
 }

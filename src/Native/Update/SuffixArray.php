@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native\Update;
@@ -39,7 +40,7 @@ final class SuffixArray
         }
         $V[$n] = 0;
         for ($i = 1; $i < 256; $i++) {
-            if ($buckets[$i] === $buckets[$i - 1] + 1) {
+            if ($buckets[$i] === ($buckets[$i - 1] + 1)) {
                 $I[$buckets[$i]] = -1;
             }
         }
@@ -50,7 +51,7 @@ final class SuffixArray
         for ($h = 1; $I[0] !== -($n + 1); $h += $h) {
             $run = 0;
             $i = 0;
-            while ($i < $n + 1) {
+            while ($i < ($n + 1)) {
                 if ($I[$i] < 0) {
                     $run -= $I[$i];
                     $i -= $I[$i];
@@ -68,7 +69,7 @@ final class SuffixArray
                 $I[$i - $run] = -$run;
             }
         }
-        for ($i = 0; $i < $n + 1; $i++) {
+        for ($i = 0; $i < ($n + 1); $i++) {
             $I[$V[$i]] = $i;
         }
         return $I;
@@ -81,7 +82,7 @@ final class SuffixArray
             // Three-way partition around the middle key.
             $x = $V[$I[$start + intdiv($size, 2)] + $h];
             $jj = $kk = 0;
-            for ($i = $start; $i < $start + $size; $i++) {
+            for ($i = $start; $i < ($start + $size); $i++) {
                 $v = $V[$I[$i] + $h];
                 if ($v < $x) {
                     $jj++;
@@ -105,7 +106,7 @@ final class SuffixArray
                     $k++;
                 }
             }
-            while ($jj + $j < $kk) {
+            while (($jj + $j) < $kk) {
                 if ($V[$I[$jj + $j] + $h] === $x) {
                     $j++;
                 } else {
@@ -116,10 +117,10 @@ final class SuffixArray
             if ($jj > $start) {
                 self::split($I, $V, $start, $jj - $start, $h);
             }
-            for ($i = 0; $i < $kk - $jj; $i++) {
+            for ($i = 0; $i < ($kk - $jj); $i++) {
                 $V[$I[$jj + $i]] = $kk - 1;
             }
-            if ($jj === $kk - 1) {
+            if ($jj === ($kk - 1)) {
                 $I[$jj] = -1;
             }
             // The greater keys, iteratively.
@@ -130,10 +131,10 @@ final class SuffixArray
             return;
         }
         // Selection sort for small groups.
-        for ($k = $start, $j = 0; $k < $start + $size; $k += $j) {
+        for ($k = $start, $j = 0; $k < ($start + $size); $k += $j) {
             $j = 1;
             $x = $V[$I[$k] + $h];
-            for ($i = 1; $k + $i < $start + $size; $i++) {
+            for ($i = 1; ($k + $i) < ($start + $size); $i++) {
                 $v = $V[$I[$k + $i] + $h];
                 if ($v < $x) {
                     $x = $v;

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Audio\Vorbis;
@@ -24,19 +25,25 @@ final class Ogg
     public bool $eos = false;
 
     /** @param resource $r */
-    public function __construct(private $r, private readonly int $base) {}
+    public function __construct(
+        private $r,
+        private readonly int $base,
+    ) {}
 
     /** Reads from the page at byte $offset of the file, dropping a packet that began before it. */
     public function seekPage(int $offset): void
     {
         fseek($this->r, $this->base + $offset);
-        $this->ready = []; $this->partial = ''; $this->skipContinued = true; $this->eos = false;
+        $this->ready = [];
+        $this->partial = '';
+        $this->skipContinued = true;
+        $this->eos = false;
     }
 
     /** Where the next page is read from, in bytes of the file. */
     public function tell(): int
     {
-        return (int)ftell($this->r) - $this->base;
+        return (int) ftell($this->r) - $this->base;
     }
 
     /**
@@ -47,8 +54,10 @@ final class Ogg
      */
     private function header(): ?array
     {
-        $h = (string)fread($this->r, 27);
-        if (strlen($h) < 27) { return null; }
+        $h = (string) fread($this->r, 27);
+        if (strlen($h) < 27) {
+            return null;
+        }
         if (substr($h, 0, 4) !== 'OggS') {
             throw new \RuntimeException('vorbis: lost the Ogg pages');
         }
@@ -56,9 +65,11 @@ final class Ogg
         $granule = unpack('P', $h, 6)[1]; // -1 (all ones) for a page on which no packet ends
         $serial = unpack('V', $h, 14)[1];
         $n = ord($h[26]);
-        $lacing = $n > 0 ? (string)fread($this->r, $n) : '';
+        $lacing = $n > 0 ? (string) fread($this->r, $n) : '';
         $len = 0;
-        for ($i = 0; $i < $n; $i++) { $len += ord($lacing[$i]); }
+        for ($i = 0; $i < $n; $i++) {
+            $len += ord($lacing[$i]);
+        }
         return [$granule, $serial, $flags, $len, 27 + $n, $lacing];
     }
 
@@ -72,12 +83,18 @@ final class Ogg
         fseek($this->r, $this->base + $from);
         $out = [];
         while (true) {
-            $at = (int)ftell($this->r) - $this->base;
+            $at = (int) ftell($this->r) - $this->base;
             $h = $this->header();
-            if ($h === null) { break; }
-            if ($this->serial === null || $h[1] === $this->serial) { $out[] = [$at, $h[0]]; }
+            if ($h === null) {
+                break;
+            }
+            if ($this->serial === null || $h[1] === $this->serial) {
+                $out[] = [$at, $h[0]];
+            }
             fseek($this->r, $h[3], SEEK_CUR);
-            if (($h[2] & 4) !== 0 && $h[1] === $this->serial) { break; }
+            if (($h[2] & 4) !== 0 && $h[1] === $this->serial) {
+                break;
+            }
         }
         return $out;
     }
@@ -85,19 +102,28 @@ final class Ogg
     /** The granule position of the stream's last page: its length in frames, or -1. */
     public function lastGranule(): int
     {
-        $size = (int)(fstat($this->r)['size'] ?? 0) - $this->base;
+        $size = (int) (fstat($this->r)['size'] ?? 0) - $this->base;
         $last = -1;
-        for ($back = 65536; $last < 0 && $back < 4 * 1048576; $back *= 4) {
+        for ($back = 65536; $last < 0 && $back < (4 * 1048576); $back *= 4) {
             $from = max(0, $size - $back);
             fseek($this->r, $this->base + $from);
-            $tail = (string)fread($this->r, $size - $from);
-            for ($i = strrpos($tail, 'OggS'); $i !== false; $i = $i > 0 ? strrpos(substr($tail, 0, $i), 'OggS') : false) {
-                if (strlen($tail) - $i >= 27 && unpack('V', $tail, $i + 14)[1] === $this->serial) {
+            $tail = (string) fread($this->r, $size - $from);
+            for (
+                $i = strrpos($tail, 'OggS');
+                $i !== false;
+                $i = $i > 0 ? strrpos(substr($tail, 0, $i), 'OggS') : false
+            ) {
+                if ((strlen($tail) - $i) >= 27 && unpack('V', $tail, $i + 14)[1] === $this->serial) {
                     $g = unpack('P', $tail, $i + 6)[1];
-                    if ($g >= 0) { $last = $g; break; }
+                    if ($g >= 0) {
+                        $last = $g;
+                        break;
+                    }
                 }
             }
-            if ($from === 0) { break; }
+            if ($from === 0) {
+                break;
+            }
         }
         return $last;
     }
@@ -109,31 +135,50 @@ final class Ogg
     public function packet(): ?array
     {
         while ($this->ready === []) {
-            if ($this->eos) { return null; }
+            if ($this->eos) {
+                return null;
+            }
             $h = $this->header();
-            if ($h === null) { return null; }
+            if ($h === null) {
+                return null;
+            }
             [$granule, $serial, $flags, $len, , $lacing] = $h;
-            $body = $len > 0 ? (string)fread($this->r, $len) : '';
+            $body = $len > 0 ? (string) fread($this->r, $len) : '';
             $this->serial ??= $serial;
-            if ($serial !== $this->serial) { continue; } // another stream's
+            if ($serial !== $this->serial) {
+                continue;
+            } // another stream's
             $continued = ($flags & 1) !== 0;
-            if (!$continued) { $this->partial = ''; }
+            if (!$continued) {
+                $this->partial = '';
+            }
             $skip = $this->skipContinued && $continued; // a packet begun before where reading started
             $this->skipContinued = false;
-            $at = 0; $ends = [];
+            $at = 0;
+            $ends = [];
             for ($i = 0, $n = strlen($lacing); $i < $n; $i++) {
                 $seg = ord($lacing[$i]);
                 $this->partial .= substr($body, $at, $seg);
                 $at += $seg;
                 if ($seg < 255) {
-                    if ($skip) { $skip = false; } else { $ends[] = $this->partial; }
+                    if ($skip) {
+                        $skip = false;
+                    } else {
+                        $ends[] = $this->partial;
+                    }
                     $this->partial = '';
                 }
             }
-            if ($skip) { $this->partial = ''; } // still the packet begun before
+            if ($skip) {
+                $this->partial = '';
+            } // still the packet begun before
             $last = count($ends) - 1;
-            foreach ($ends as $k => $p) { $this->ready[] = [$p, $k === $last ? $granule : -1, $k === $last && ($flags & 4) !== 0]; }
-            if (($flags & 4) !== 0) { $this->eos = true; }
+            foreach ($ends as $k => $p) {
+                $this->ready[] = [$p, $k === $last ? $granule : -1, $k === $last && ($flags & 4) !== 0];
+            }
+            if (($flags & 4) !== 0) {
+                $this->eos = true;
+            }
         }
         return array_shift($this->ready);
     }

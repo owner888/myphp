@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Audio;
@@ -17,19 +18,25 @@ final class Player implements \MyPHP\MediaPlayer
     /** @internal */
     public function __construct(Source $src, int $rate, int $channels, int $length)
     {
-        $this->v = new Voice($src, (float)$rate, min($channels, 2), $length);
+        $this->v = new Voice($src, (float) $rate, min($channels, 2), $length);
     }
 
     public function __destruct()
     {
-        if ($this->v->active) { $this->v->orphan = true; } else { $this->v->close(); }
+        if ($this->v->active) {
+            $this->v->orphan = true;
+        } else {
+            $this->v->close();
+        }
     }
 
     /** Plays from where it is, or from the start if it ended. */
     public function play(): void
     {
         $v = $this->v;
-        if ($v->closed || $v->playing) { return; }
+        if ($v->closed || $v->playing) {
+            return;
+        }
         if ($v->ended()) {
             $v->src->seek(0);
             $v->reset(0);
@@ -37,7 +44,7 @@ final class Player implements \MyPHP\MediaPlayer
         $v->playing = true;
         if (!$v->active) {
             // A sound starting at its start starts at once; one resuming in the middle fades in, as one pausing fades out, without a click. One still fading out ramps back from where it is.
-            $v->snap = $v->idx + 3 <= 0;
+            $v->snap = ($v->idx + 3) <= 0;
             $v->fadeIn = !$v->snap;
             $v->active = true;
             Mixer::$voices[] = $v;
@@ -56,7 +63,9 @@ final class Player implements \MyPHP\MediaPlayer
         $v = $this->v;
         $id = $v->nextEnd++;
         $v->onEnd[$id] = $fn;
-        return function () use ($v, $id): void { unset($v->onEnd[$id]); };
+        return function () use ($v, $id): void {
+            unset($v->onEnd[$id]);
+        };
     }
 
     /** Pauses it where it is. */
@@ -69,7 +78,9 @@ final class Player implements \MyPHP\MediaPlayer
     public function stop(): void
     {
         $v = $this->v;
-        if ($v->closed) { return; }
+        if ($v->closed) {
+            return;
+        }
         $v->playing = false;
         $v->src->seek(0);
         $v->reset(0);
@@ -85,9 +96,13 @@ final class Player implements \MyPHP\MediaPlayer
     public function seek(float $seconds): void
     {
         $v = $this->v;
-        if ($v->closed) { return; }
-        $f = max((int)round($seconds * $v->rate), 0);
-        if ($v->length >= 0) { $f = min($f, $v->length); }
+        if ($v->closed) {
+            return;
+        }
+        $f = max((int) round($seconds * $v->rate), 0);
+        if ($v->length >= 0) {
+            $f = min($f, $v->length);
+        }
         $v->src->seek($f);
         $v->reset($f);
     }
@@ -135,7 +150,9 @@ final class Player implements \MyPHP\MediaPlayer
     /** Sets how fast it plays, which changes its pitch with it, as a record's speed does: 1 (the default) as decoded, 2 twice as fast and an octave higher. */
     public function setSpeed(float $s): self
     {
-        if ($s > 0 && is_finite($s)) { $this->v->speed = min($s, 16.0); }
+        if ($s > 0 && is_finite($s)) {
+            $this->v->speed = min($s, 16.0);
+        }
         return $this;
     }
 
@@ -159,12 +176,21 @@ final class Player implements \MyPHP\MediaPlayer
     public function setLoopRange(float $start, float $end): self
     {
         $v = $this->v;
-        if ($v->closed) { return $this; }
-        $s = max((int)round($start * $v->rate), 0);
-        $e = max((int)round($end * $v->rate), 0);
-        if ($v->length >= 0) { $s = min($s, $v->length); $e = min($e, $v->length); }
-        if ($e !== 0 && $e <= $s) { $s = $e = 0; } // nothing to loop: all of it
-        $v->loopStart = $s; $v->loopEnd = $e; $v->loop = true;
+        if ($v->closed) {
+            return $this;
+        }
+        $s = max((int) round($start * $v->rate), 0);
+        $e = max((int) round($end * $v->rate), 0);
+        if ($v->length >= 0) {
+            $s = min($s, $v->length);
+            $e = min($e, $v->length);
+        }
+        if ($e !== 0 && $e <= $s) {
+            $s = $e = 0;
+        } // nothing to loop: all of it
+        $v->loopStart = $s;
+        $v->loopEnd = $e;
+        $v->loop = true;
         $v->src->setLoop(true, $s, $e);
         return $this;
     }

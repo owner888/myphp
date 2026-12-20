@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -15,7 +16,14 @@ final class Plist
 {
     public static function parse(string $xml): mixed
     {
-        if (preg_match_all('~<(/?)(dict|array|key|string|integer|real|true|false|date|data)(\s*/)?>|([^<]+)~', $xml, $tokens, PREG_SET_ORDER) === false) {
+        if (
+            preg_match_all(
+                '~<(/?)(dict|array|key|string|integer|real|true|false|date|data)(\s*/)?>|([^<]+)~',
+                $xml,
+                $tokens,
+                PREG_SET_ORDER,
+            ) === false
+        ) {
             throw new RuntimeException('not a property list');
         }
         $i = 0;
@@ -33,9 +41,16 @@ final class Plist
         $self = ($t[$i][3] ?? '') !== '';
         $i++;
         switch ($tag) {
-            case 'true': return true;
-            case 'false': return false;
-            case 'string': case 'integer': case 'real': case 'date': case 'data': case 'key':
+            case 'true':
+                return true;
+            case 'false':
+                return false;
+            case 'string':
+            case 'integer':
+            case 'real':
+            case 'date':
+            case 'data':
+            case 'key':
                 if ($self) {
                     return $tag === 'string' ? '' : throw new RuntimeException("<$tag/> has no value");
                 }
@@ -45,10 +60,16 @@ final class Plist
                     $i++;
                 }
                 $i++; // the closing tag
-                return match ($tag) { 'integer' => (int)$text, 'real' => (float)$text, default => $text };
+                return match ($tag) {
+                    'integer' => (int) $text,
+                    'real' => (float) $text,
+                    default => $text,
+                };
             case 'array':
                 $out = [];
-                if ($self) { return $out; }
+                if ($self) {
+                    return $out;
+                }
                 while (self::skip($t, $i) && $t[$i][1] !== '/') {
                     $out[] = self::value($t, $i);
                 }
@@ -56,7 +77,9 @@ final class Plist
                 return $out;
             case 'dict':
                 $out = [];
-                if ($self) { return $out; }
+                if ($self) {
+                    return $out;
+                }
                 while (self::skip($t, $i) && $t[$i][1] !== '/') {
                     $k = self::value($t, $i);
                     self::skip($t, $i);

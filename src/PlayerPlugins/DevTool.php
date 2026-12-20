@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\PlayerPlugins;
@@ -28,10 +29,15 @@ final class DevTool
     /** @var \WeakMap<Instance, DevTool>|null */
     private static ?\WeakMap $tools = null;
 
-    private function __construct(public readonly Instance $instance)
-    {
-        $instance->logHandler = function (string $message, int $level): void { $this->add(['kind' => 'log', 'message' => $message, 'level' => $level]); };
-        $instance->exceptionHandler = function (Throwable $e): void { $this->add(['kind' => 'exception', 'message' => $e->getMessage(), 'stack' => self::stack($e)]); };
+    private function __construct(
+        public readonly Instance $instance,
+    ) {
+        $instance->logHandler = function (string $message, int $level): void {
+            $this->add(['kind' => 'log', 'message' => $message, 'level' => $level]);
+        };
+        $instance->exceptionHandler = function (Throwable $e): void {
+            $this->add(['kind' => 'exception', 'message' => $e->getMessage(), 'stack' => self::stack($e)]);
+        };
     }
 
     /** The developer tool of $instance, made once (IINA's windows[ctx]). */
@@ -50,7 +56,9 @@ final class DevTool
     public function run(string $source): void
     {
         $source = trim($source);
-        if ($source === '') { return; }
+        if ($source === '') {
+            return;
+        }
         $this->counter++;
         $this->add(['kind' => 'prompt', 'text' => $source]);
         if ($source === '$global') {
@@ -72,13 +80,18 @@ final class DevTool
     public function clear(): void
     {
         $this->entries = [];
-        if ($this->changed !== null) { ($this->changed)(); }
+        if ($this->changed !== null) {
+            ($this->changed)();
+        }
     }
 
     /** The prompts run, the last first (what the up arrow recalls). @return list<string> */
     public function history(): array
     {
-        return array_reverse(array_values(array_map(fn(array $e) => (string)$e['text'], array_filter($this->entries, fn(array $e) => $e['kind'] === 'prompt'))));
+        return array_reverse(array_values(array_map(
+            fn(array $e) => (string) $e['text'],
+            array_filter($this->entries, fn(array $e) => $e['kind'] === 'prompt'),
+        )));
     }
 
     /** $source as a function of the variables kept and the Iina: an expression returning its value, else statements. */
@@ -87,7 +100,9 @@ final class DevTool
         $body = rtrim($source, "; \t\n");
         foreach (["return ($body);", "$source\n;"] as $code) {
             try {
-                return eval('return static function (array &$__vars, $iina) { extract($__vars, EXTR_REFS); try { ' . $code . ' } finally { $__vars = array_diff_key(get_defined_vars(), [\'__vars\' => true, \'iina\' => true]); } };');
+                return eval('return static function (array &$__vars, $iina) { extract($__vars, EXTR_REFS); try { '
+                    . $code
+                    . ' } finally { $__vars = array_diff_key(get_defined_vars(), [\'__vars\' => true, \'iina\' => true]); } };');
             } catch (\ParseError $e) {
                 $last = $e;
             }
@@ -99,7 +114,9 @@ final class DevTool
     private function add(array $entry): void
     {
         $this->entries[] = ['id' => ++$this->ids, 'index' => $this->counter] + $entry;
-        if ($this->changed !== null) { ($this->changed)(); }
+        if ($this->changed !== null) {
+            ($this->changed)();
+        }
     }
 
     private static function stack(Throwable $e): string
@@ -116,12 +133,23 @@ final class DevTool
     public static function describe(mixed $value): array
     {
         return match (true) {
-            is_int($value), is_float($value) => ['number', (string)$value, []],
+            is_int($value), is_float($value) => ['number', (string) $value, []],
             is_string($value) => ['string', $value, []],
             is_bool($value) => ['boolean', $value ? 'true' : 'false', []],
             $value === null => ['null', 'null', []],
-            is_array($value) => ['array', 'Array (' . count($value) . ')', array_map(fn($k) => [(string)$k, self::short($value[$k])], array_keys($value))],
-            default => ['object', $value::class, array_map(fn($k) => [(string)$k, self::short($value->$k ?? null)], array_keys(get_object_vars($value)))],
+            is_array($value) => [
+                'array',
+                'Array (' . count($value) . ')',
+                array_map(fn($k) => [(string) $k, self::short($value[$k])], array_keys($value)),
+            ],
+            default => [
+                'object',
+                $value::class,
+                array_map(fn($k) => [
+                    (string) $k,
+                    self::short($value->$k ?? null),
+                ], array_keys(get_object_vars($value))),
+            ],
         };
     }
 
@@ -139,6 +167,11 @@ final class DevTool
     /** The log level's color of IINA's (error and fault red, debug and verbose gray, warning orange), else none (info). */
     public static function levelColor(int $level): ?int
     {
-        return match ($level) { Logger::ERROR, Logger::FAULT => 0xff3b30, Logger::WARNING => 0xff9500, Logger::DEBUG, Logger::VERBOSE => 0x8e8e93, default => null };
+        return match ($level) {
+            Logger::ERROR, Logger::FAULT => 0xff3b30,
+            Logger::WARNING => 0xff9500,
+            Logger::DEBUG, Logger::VERBOSE => 0x8e8e93,
+            default => null,
+        };
     }
 }

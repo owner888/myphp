@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Terminal;
@@ -51,7 +52,9 @@ final class Font
             } elseif (str_starts_with($f, '+')) {
                 $f = trim(substr($f, 1));
             }
-            if ($f !== '' && $f !== '=0') { $out[] = $f; }
+            if ($f !== '' && $f !== '=0') {
+                $out[] = $f;
+            }
         }
         return implode(',', $out);
     }

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Linux;
@@ -29,8 +30,14 @@ final class Shell implements Platform\Shell
     /** Shows the file selected in the file manager, else opens its folder. */
     public function showItemInFolder(string $path): void
     {
-        $reply = DBus::call(DBus::SESSION, 'org.freedesktop.FileManager1', '/org/freedesktop/FileManager1', 'org.freedesktop.FileManager1', 'ShowItems',
-            '([' . DBus::str(self::fileURI($path)) . "], '')");
+        $reply = DBus::call(
+            DBus::SESSION,
+            'org.freedesktop.FileManager1',
+            '/org/freedesktop/FileManager1',
+            'org.freedesktop.FileManager1',
+            'ShowItems',
+            '([' . DBus::str(self::fileURI($path)) . "], '')",
+        );
         if ($reply !== null) {
             Gtk::ffi()->g_variant_unref($reply);
             return;
@@ -45,7 +52,9 @@ final class Shell implements Platform\Shell
         $error = $f->new('void*[1]');
         $ok = $f->g_file_trash($file, null, $error);
         $f->g_object_unref($file);
-        if (!$ok) { Gtk::fail($error, "cannot move $path to the trash"); }
+        if (!$ok) {
+            Gtk::fail($error, "cannot move $path to the trash");
+        }
     }
 
     /** Linux has no haptics API for a desktop: nothing plays, as on a Mac without a trackpad. */
@@ -91,13 +100,17 @@ final class Shell implements Platform\Shell
     public function openApplication(string $path): void
     {
         $f = Gtk::ffi();
-        $info = $f->g_desktop_app_info_new_from_filename($path) ?? throw new RuntimeException("myphp: \"$path\" is not a desktop entry of an application");
+        $info = $f->g_desktop_app_info_new_from_filename($path) ?? throw new RuntimeException(
+            "myphp: \"$path\" is not a desktop entry of an application",
+        );
         $ctx = $f->gdk_display_get_app_launch_context($f->gdk_display_get_default());
         $error = $f->new('void*[1]');
         $ok = $f->g_app_info_launch($info, null, $ctx, $error);
         $f->g_object_unref($ctx);
         $f->g_object_unref($info);
-        if (!$ok) { Gtk::fail($error, "cannot start $path"); }
+        if (!$ok) {
+            Gtk::fail($error, "cannot start $path");
+        }
     }
 
     /** Whether the file's file system is not a remote one (GIO's filesystem::remote). */
@@ -126,15 +139,24 @@ final class Shell implements Platform\Shell
         if ($png !== '') {
             return $png;
         }
-        if (($bundle = \MyPHP\Native\Bundle::path()) !== null && ($name = \MyPHP\Native\Bundle::info('MyPHPIcon')) !== null && ($bytes = @file_get_contents("$bundle/$name")) !== false) {
+        if (
+            ($bundle = \MyPHP\Native\Bundle::path()) !== null
+            && ($name = \MyPHP\Native\Bundle::info('MyPHPIcon')) !== null
+            && ($bytes = @file_get_contents("$bundle/$name")) !== false
+        ) {
             $loader = $f->gdk_pixbuf_loader_new();
             $ok = $bytes !== '' && $f->gdk_pixbuf_loader_write($loader, $bytes, strlen($bytes), null);
             $ok = $f->gdk_pixbuf_loader_close($loader, null) && $ok;
             $pix = $ok ? $f->gdk_pixbuf_loader_get_pixbuf($loader) : null;
             if ($pix !== null) {
-                $scaled = $f->gdk_pixbuf_get_width($pix) === $size && $f->gdk_pixbuf_get_height($pix) === $size ? null : $f->gdk_pixbuf_scale_simple($pix, $size, $size, 2);
+                $scaled =
+                    $f->gdk_pixbuf_get_width($pix) === $size && $f->gdk_pixbuf_get_height($pix) === $size
+                        ? null
+                        : $f->gdk_pixbuf_scale_simple($pix, $size, $size, 2);
                 $png = Clipboard::png($scaled ?? $pix);
-                if ($scaled !== null) { $f->g_object_unref($scaled); }
+                if ($scaled !== null) {
+                    $f->g_object_unref($scaled);
+                }
             }
             $f->g_object_unref($loader);
             if ($png !== '') {
@@ -156,8 +178,16 @@ final class Shell implements Platform\Shell
         $list = $f->g_app_info_get_all();
         for ($node = $list; $node !== null; $node = $node->next) {
             $info = $node->data;
-            if ($f->g_app_info_should_show($info) && ($path = $f->g_desktop_app_info_get_filename($info)) !== null && $path !== '') {
-                $apps[] = new InstalledApp((string)$f->g_app_info_get_display_name($info), (string)$f->g_app_info_get_id($info), $path);
+            if (
+                $f->g_app_info_should_show($info)
+                && ($path = $f->g_desktop_app_info_get_filename($info)) !== null
+                && $path !== ''
+            ) {
+                $apps[] = new InstalledApp(
+                    (string) $f->g_app_info_get_display_name($info),
+                    (string) $f->g_app_info_get_id($info),
+                    $path,
+                );
             }
             $f->g_object_unref($info);
         }

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -36,12 +37,21 @@ final class Zlib
     private \DeflateContext|\InflateContext|null $ext = null;
     private int $given = 0;
 
-    private function __construct(private readonly bool $deflate, int $window, int $level)
-    {
+    private function __construct(
+        private readonly bool $deflate,
+        int $window,
+        int $level,
+    ) {
         if (PHP_OS_FAMILY === 'Windows') {
-            $encoding = match ($window) { self::RAW => ZLIB_ENCODING_RAW, self::GZIP => ZLIB_ENCODING_GZIP, default => ZLIB_ENCODING_DEFLATE };
+            $encoding = match ($window) {
+                self::RAW => ZLIB_ENCODING_RAW,
+                self::GZIP => ZLIB_ENCODING_GZIP,
+                default => ZLIB_ENCODING_DEFLATE,
+            };
             $opts = ['window' => min(15, abs($window) & 15 ?: 15)];
-            $this->ext = ($deflate ? deflate_init($encoding, $opts + ['level' => $level]) : inflate_init($encoding, $opts)) ?: throw new RuntimeException('zlib: init failed');
+            $this->ext = (
+                $deflate ? deflate_init($encoding, $opts + ['level' => $level]) : inflate_init($encoding, $opts)
+            ) ?: throw new RuntimeException('zlib: init failed');
             return;
         }
         $c = self::c();
@@ -136,7 +146,9 @@ final class Zlib
                 }
                 $this->s->next_out = $c->cast('unsigned char *', $this->out);
                 $this->s->avail_out = self::CHUNK;
-                $rc = $this->deflate ? $c->deflate(FFI::addr($this->s), $flush) : $c->inflate(FFI::addr($this->s), $flush);
+                $rc = $this->deflate
+                    ? $c->deflate(FFI::addr($this->s), $flush)
+                    : $c->inflate(FFI::addr($this->s), $flush);
                 $made = self::CHUNK - $this->s->avail_out;
                 if ($made > 0) {
                     $out .= FFI::string($this->out, $made);
@@ -168,7 +180,9 @@ final class Zlib
     private function runExt(string $data, int $flush): string
     {
         if ($this->ended) {
-            if ($data !== '') { throw new RuntimeException('zlib: data after the end of the stream'); }
+            if ($data !== '') {
+                throw new RuntimeException('zlib: data after the end of the stream');
+            }
             return '';
         }
         if ($this->ext instanceof \DeflateContext) {
@@ -179,11 +193,15 @@ final class Zlib
         $this->given += strlen($data);
         $out = @inflate_add($this->ext, $data, ZLIB_SYNC_FLUSH);
         if ($out === false) {
-            throw new RuntimeException('zlib: ' . preg_replace('/^inflate_add\(\): /', '', error_get_last()['message'] ?? 'inflate failed'));
+            throw new RuntimeException(
+                'zlib: ' . preg_replace('/^inflate_add\(\): /', '', error_get_last()['message'] ?? 'inflate failed'),
+            );
         }
         if (inflate_get_status($this->ext) === ZLIB_STREAM_END) {
             $this->ended = true;
-            if (inflate_get_read_len($this->ext) < $this->given) { throw new RuntimeException('zlib: data after the end of the stream'); }
+            if (inflate_get_read_len($this->ext) < $this->given) {
+                throw new RuntimeException('zlib: data after the end of the stream');
+            }
         }
         return $out;
     }

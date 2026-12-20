@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
@@ -19,9 +20,17 @@ final class FontSpec
     /** Gives $n this font. @internal */
     public function apply(Node $n): void
     {
-        if ($this->style !== null) { $n->preferredFont($this->style); }
-        if ($this->size !== null) { $n->fontSize($this->size); }
-        if ($this->weight !== null) { $n->fontWeight($this->weight->value); }
-        if ($this->mono) { $n->font('monospace'); }
+        if ($this->style !== null) {
+            $n->preferredFont($this->style);
+        }
+        if ($this->size !== null) {
+            $n->fontSize($this->size);
+        }
+        if ($this->weight !== null) {
+            $n->fontWeight($this->weight->value);
+        }
+        if ($this->mono) {
+            $n->font('monospace');
+        }
     }
 }

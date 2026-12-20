@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\WebSocket;
@@ -13,8 +14,9 @@ use RuntimeException;
 final class StreamTransport implements Transport
 {
     /** @param resource $stream */
-    public function __construct(private $stream)
-    {
+    public function __construct(
+        private $stream,
+    ) {
         stream_set_blocking($stream, false);
     }
 

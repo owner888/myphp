@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -46,7 +47,7 @@ final class Scrollbar
     /** Whether the bar has anywhere to scroll, and so shows. */
     public function scrolls(): bool
     {
-        return $this->content > $this->view + 0.5;
+        return $this->content > ($this->view + 0.5);
     }
 
     /** Where the track starts along the bar, and its length. @return array{0: float, 1: float} */
@@ -61,9 +62,11 @@ final class Scrollbar
         [$pos, $track] = $this->along();
         $inner = $track - 4;
         $content = max($this->content, $this->view);
-        $len = min(max($content > 0 ? $inner * $this->view / $content : $inner, self::MIN_THUMB), $inner);
+        $len = min(max($content > 0 ? ($inner * $this->view) / $content : $inner, self::MIN_THUMB), $inner);
         $travel = $inner - $len;
-        $at = $content > $this->view ? max(0.0, min($travel * $this->offset / ($content - $this->view), $travel)) : 0.0;
+        $at = $content > $this->view
+            ? max(0.0, min(($travel * $this->offset) / ($content - $this->view), $travel))
+            : 0.0;
         return [$pos + 2 + $at, $len];
     }
 
@@ -74,7 +77,9 @@ final class Scrollbar
         [, $len] = $this->thumb();
         $travel = $track - 4 - $len;
         $reach = $this->content - $this->view;
-        if ($travel <= 0 || $reach <= 0) { return 0.0; }
+        if ($travel <= 0 || $reach <= 0) {
+            return 0.0;
+        }
         return max(0.0, min(($start - $pos - 2) / $travel, 1.0)) * $reach;
     }
 
@@ -82,15 +87,22 @@ final class Scrollbar
     public function thumbBox(float $width): array
     {
         [$start, $len] = $this->thumb();
-        return $this->horizontal
-            ? [$start, $this->box[1] + $this->box[3] - $width - 3, $len, $width]
-            : [$this->box[0] + $this->box[2] - $width - 3, $start, $width, $len];
+        return (
+            $this->horizontal
+                ? [$start, $this->box[1] + $this->box[3] - $width - 3, $len, $width]
+                : [$this->box[0] + $this->box[2] - $width - 3, $start, $width, $len]
+        );
     }
 
     /** The box a scroll container's bars run along: $r less its bars' insets (Node::scrollbarInsets), top, right, bottom and left. @param array{0: float, 1: float, 2: float, 3: float} $r @param array{0: float, 1: float, 2: float, 3: float} $inset @return array{0: float, 1: float, 2: float, 3: float} */
     public static function track(array $r, array $inset): array
     {
-        return [$r[0] + $inset[3], $r[1] + $inset[0], max(0.0, $r[2] - $inset[1] - $inset[3]), max(0.0, $r[3] - $inset[0] - $inset[2])];
+        return [
+            $r[0] + $inset[3],
+            $r[1] + $inset[0],
+            max(0.0, $r[2] - $inset[1] - $inset[3]),
+            max(0.0, $r[3] - $inset[0] - $inset[2]),
+        ];
     }
 
     /**
@@ -100,19 +112,26 @@ final class Scrollbar
      * right, where the offset counts from.
      * @return array{0: float, 1: float, 2: float, 3: float}|null
      */
-    public static function thumbOf(array $r, array $extent, float $width, bool $horizontal = false, bool $rtl = false): ?array
-    {
+    public static function thumbOf(
+        array $r,
+        array $extent,
+        float $width,
+        bool $horizontal = false,
+        bool $rtl = false,
+    ): ?array {
         [$offset, $range, $view] = $extent;
         if ($range <= 0 || $view <= 0) {
             return null;
         }
         $inner = ($horizontal ? $r[2] : $r[3]) - 4;
-        $thumb = min(max($inner * $view / ($view + $range), self::MIN_THUMB), $inner);
+        $thumb = min(max(($inner * $view) / ($view + $range), self::MIN_THUMB), $inner);
         $travel = $inner - $thumb;
-        $at = max(0.0, min($travel, $travel * $offset / $range));
-        return $horizontal
-            ? [$r[0] + 2 + ($rtl ? $travel - $at : $at), $r[1] + $r[3] - $width - 3, $thumb, $width] // three points in from the edge, two from the ends
-            : [$rtl ? $r[0] + 3 : $r[0] + $r[2] - $width - 3, $r[1] + 2 + $at, $width, $thumb];
+        $at = max(0.0, min($travel, ($travel * $offset) / $range));
+        return (
+            $horizontal
+                ? [$r[0] + 2 + ($rtl ? $travel - $at : $at), $r[1] + $r[3] - $width - 3, $thumb, $width] // three points in from the edge, two from the ends
+                : [$rtl ? $r[0] + 3 : $r[0] + $r[2] - $width - 3, $r[1] + 2 + $at, $width, $thumb]
+        );
     }
 
     /** How far the content moves when the thumb moves one point. */
@@ -120,7 +139,7 @@ final class Scrollbar
     {
         [, $range, $view] = $extent;
         $inner = ($horizontal ? $r[2] : $r[3]) - 4;
-        $thumb = min(max($inner * $view / ($view + $range), self::MIN_THUMB), $inner);
+        $thumb = min(max(($inner * $view) / ($view + $range), self::MIN_THUMB), $inner);
         $travel = $inner - $thumb;
         return $travel > 0 ? $range / $travel : 0.0;
     }

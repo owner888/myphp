@@ -1,11 +1,13 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
 
 use Closure;
 use MyPHP\App;
-use MyPHP\UI\{Context, Node};
+use MyPHP\UI\Context;
+use MyPHP\UI\Node;
 
 /**
  * A view's onAppear, onDisappear and task: kept by the runtime with its
@@ -46,14 +48,14 @@ final class Lifecycle
     public static function of(Context $c, Node $node): ?self
     {
         $rt = $c->runtime;
-        return $rt === null ? null : $rt->lifecycles[$node->id] ??= new self();
+        return $rt === null ? null : ($rt->lifecycles[$node->id] ??= new self());
     }
 
     /** The lifecycle of the node to be built with id $id (Context::upcomingId), before it is: what a view keeps of itself without taking the node's local state. @internal */
     public static function ofId(Context $c, int $id): ?self
     {
         $rt = $c->runtime;
-        return $rt === null ? null : $rt->lifecycles[$id] ??= new self();
+        return $rt === null ? null : ($rt->lifecycles[$id] ??= new self());
     }
 
     private bool $animatedSeen = false;
@@ -71,7 +73,9 @@ final class Lifecycle
     public static function note(Context $c, Node $node, array $events): void
     {
         $self = self::of($c, $node);
-        if ($self === null || $self->noted) { return; }
+        if ($self === null || $self->noted) {
+            return;
+        }
         $self->noted = true;
         foreach ($events as [$kind, $action]) {
             match ($kind) {
@@ -103,8 +107,14 @@ final class Lifecycle
     public function hoverMoved(int $i, ?array $at): ?HoverPhase
     {
         $was = $this->hoverAt[$i] ?? null;
-        if ($at === null) { unset($this->hoverAt[$i]); } else { $this->hoverAt[$i] = $at; }
-        if ($at === $was) { return null; }
+        if ($at === null) {
+            unset($this->hoverAt[$i]);
+        } else {
+            $this->hoverAt[$i] = $at;
+        }
+        if ($at === $was) {
+            return null;
+        }
         return $at === null ? HoverPhase::ended() : HoverPhase::active(new CGPoint($at[0], $at[1]));
     }
 
@@ -112,7 +122,9 @@ final class Lifecycle
     public function focus(bool $wanted, bool $has, ?\Closure $change): bool
     {
         if ($wanted !== $this->focusWas) { // the app set it (or the first frame): the focus follows
-            if ($wanted || $has) { $change?->__invoke($wanted); }
+            if ($wanted || $has) {
+                $change?->__invoke($wanted);
+            }
             $now = $wanted;
         } else {
             $now = $has; // the user moved it
@@ -131,6 +143,8 @@ final class Lifecycle
 
     public function __destruct()
     {
-        foreach ($this->gone as $fn) { $fn(); }
+        foreach ($this->gone as $fn) {
+            $fn();
+        }
     }
 }

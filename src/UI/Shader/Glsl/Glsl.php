@@ -1,4 +1,5 @@
 <?php
+
 // Copyright 2020 The Ebiten Authors
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
@@ -20,7 +21,17 @@ declare(strict_types=1);
 namespace MyPHP\UI\Shader\Glsl;
 
 use LogicException;
-use MyPHP\UI\Shader\Ir\{BasicType, Block, BuiltinFunc, Constant, Expr, ExprType, Func, Op, Program, StmtType, Type};
+use MyPHP\UI\Shader\Ir\BasicType;
+use MyPHP\UI\Shader\Ir\Block;
+use MyPHP\UI\Shader\Ir\BuiltinFunc;
+use MyPHP\UI\Shader\Ir\Constant;
+use MyPHP\UI\Shader\Ir\Expr;
+use MyPHP\UI\Shader\Ir\ExprType;
+use MyPHP\UI\Shader\Ir\Func;
+use MyPHP\UI\Shader\Ir\Op;
+use MyPHP\UI\Shader\Ir\Program;
+use MyPHP\UI\Shader\Ir\StmtType;
+use MyPHP\UI\Shader\Ir\Type;
 
 /**
  * The GLSL backend (shaderir's glsl), as far as fragment libraries go:
@@ -50,7 +61,10 @@ final class Glsl
      * for each texture, the height of an image whose rows go up, which
      * texel reads flip, or 0, or "".
      */
-    private function __construct(private readonly string $flipY = '', private readonly string $flipRows = '') {}
+    private function __construct(
+        private readonly string $flipY = '',
+        private readonly string $flipRows = '',
+    ) {}
 
     private function structName(Type $t): string
     {
@@ -106,10 +120,19 @@ final class Glsl
                 return '0';
             case BasicType::UINT:
                 return '0u';
-            case BasicType::FLOAT: case BasicType::VEC2: case BasicType::VEC3: case BasicType::VEC4:
-            case BasicType::IVEC2: case BasicType::IVEC3: case BasicType::IVEC4:
-            case BasicType::UVEC2: case BasicType::UVEC3: case BasicType::UVEC4:
-            case BasicType::MAT2: case BasicType::MAT3: case BasicType::MAT4:
+            case BasicType::FLOAT:
+            case BasicType::VEC2:
+            case BasicType::VEC3:
+            case BasicType::VEC4:
+            case BasicType::IVEC2:
+            case BasicType::IVEC3:
+            case BasicType::IVEC4:
+            case BasicType::UVEC2:
+            case BasicType::UVEC3:
+            case BasicType::UVEC4:
+            case BasicType::MAT2:
+            case BasicType::MAT3:
+            case BasicType::MAT4:
                 return self::basicTypeString($t->main) . '(0)';
         }
         [$t0, $t1] = $this->typ($t);
@@ -151,15 +174,15 @@ final class Glsl
                 return Constant::boolVal($v) ? 'true' : 'false';
             case Constant::INT:
                 [$x] = Constant::int64Val($v);
-                return $unsigned ? sprintf('%du', $x & 0xFFFFFFFF) : (string)$x;
+                return $unsigned ? sprintf('%du', $x & 0xFFFFFFFF) : (string) $x;
             case Constant::FLOAT:
                 [$x] = Constant::float64Val($v);
-                if (floor($x) === $x && abs($x) < 2 ** 63) {
-                    return sprintf('%d.0', (int)$x);
+                if (floor($x) === $x && abs($x) < (2 ** 63)) {
+                    return sprintf('%d.0', (int) $x);
                 }
                 // PHP writes the exponent with as few digits as it takes, Go with two at least.
                 [$m, $e] = explode('e', sprintf('%.10e', $x));
-                return sprintf('%se%s%02d', $m, $e[0], (int)substr($e, 1));
+                return sprintf('%se%s%02d', $m, $e[0], (int) substr($e, 1));
         }
         return sprintf('?(unexpected literal: %s)', $v);
     }
@@ -227,9 +250,19 @@ final class Glsl
                 if ($e->op === Op::AND_NOT) {
                     return sprintf('(%s) & ~(%s)', $this->expr($e->exprs[0]), $this->expr($e->exprs[1]));
                 }
-                return sprintf('(%s) %s (%s)', $this->expr($e->exprs[0]), self::opString($e->op), $this->expr($e->exprs[1]));
+                return sprintf(
+                    '(%s) %s (%s)',
+                    $this->expr($e->exprs[0]),
+                    self::opString($e->op),
+                    $this->expr($e->exprs[1]),
+                );
             case ExprType::SELECTION:
-                return sprintf('(%s) ? (%s) : (%s)', $this->expr($e->exprs[0]), $this->expr($e->exprs[1]), $this->expr($e->exprs[2]));
+                return sprintf(
+                    '(%s) ? (%s) : (%s)',
+                    $this->expr($e->exprs[0]),
+                    $this->expr($e->exprs[1]),
+                    $this->expr($e->exprs[2]),
+                );
             case ExprType::CALL:
                 $args = [];
                 foreach (array_slice($e->exprs, 1) as $exp) {
@@ -241,11 +274,19 @@ final class Glsl
                     switch ($callee->builtinFunc) {
                         case BuiltinFunc::TEXEL_AT:
                             if ($this->flipRows !== '' && $e->exprs[1]->type === ExprType::TEXTURE_VARIABLE) {
-                                return sprintf('%s(%s, flipRows(ivec2(floor(%s)), %s[%d]), 0)', $f, $args[0], $args[1], $this->flipRows, $e->exprs[1]->index);
+                                return sprintf(
+                                    '%s(%s, flipRows(ivec2(floor(%s)), %s[%d]), 0)',
+                                    $f,
+                                    $args[0],
+                                    $args[1],
+                                    $this->flipRows,
+                                    $e->exprs[1]->index,
+                                );
                             }
                             // Floor the position so that a negative position is out of the texture.
                             return sprintf('%s(%s, ivec2(floor(%s)), 0)', $f, $args[0], $args[1]);
-                        case BuiltinFunc::MIN: case BuiltinFunc::MAX:
+                        case BuiltinFunc::MIN:
+                        case BuiltinFunc::MAX:
                             $result = $args[0];
                             for ($i = 1; $i < count($args); $i++) {
                                 $result = "$f($result, {$args[$i]})";
@@ -276,7 +317,14 @@ final class Glsl
     {
         $lines = [];
         foreach ($block->localVars as $i => $_) {
-            array_push($lines, ...$this->initVariable($p, $topBlock, $block, $block->localVarIndexOffset + $i, true, $level));
+            array_push($lines, ...$this->initVariable(
+                $p,
+                $topBlock,
+                $block,
+                $block->localVarIndexOffset + $i,
+                true,
+                $level,
+            ));
         }
 
         $idt = str_repeat("\t", $level + 1);
@@ -328,7 +376,13 @@ final class Glsl
                         default => "$v -= " . self::numberLiteral(Constant::unaryOp('-', $s->forDelta, 0), $unsigned),
                     };
                     $op = match ($s->forOp) {
-                        Op::LESS_THAN_OP, Op::LESS_THAN_EQUAL_OP, Op::GREATER_THAN_OP, Op::GREATER_THAN_EQUAL_OP, Op::EQUAL_OP, Op::NOT_EQUAL_OP => self::opString($s->forOp),
+                        Op::LESS_THAN_OP,
+                        Op::LESS_THAN_EQUAL_OP,
+                        Op::GREATER_THAN_OP,
+                        Op::GREATER_THAN_EQUAL_OP,
+                        Op::EQUAL_OP,
+                        Op::NOT_EQUAL_OP,
+                            => self::opString($s->forOp),
                         default => "?(unexpected op: $s->forOp)",
                     };
                     if (count($s->exprs) === 2) {
@@ -350,7 +404,9 @@ final class Glsl
                     $lines[] = $idt . 'break;';
                     break;
                 case StmtType::RETURN:
-                    $lines[] = $s->exprs === [] ? $idt . 'return;' : sprintf('%sreturn %s;', $idt, $this->expr($s->exprs[0]));
+                    $lines[] = $s->exprs === []
+                        ? $idt . 'return;'
+                        : sprintf('%sreturn %s;', $idt, $this->expr($s->exprs[0]));
                     break;
                 case StmtType::DISCARD:
                     // 'discard' is invoked only in the fragment shader entry point.
@@ -476,19 +532,19 @@ final class Glsl
                 [$s] = self::std140($t->sub[0]);
                 $stride = self::roundUp($s, 16);
                 for ($i = 0; $i < $t->length; $i++) {
-                    $walk($t->sub[0], $base + $i * $stride);
+                    $walk($t->sub[0], $base + ($i * $stride));
                 }
             } elseif ($t->isMatrix()) {
                 $n = $t->matrixSize();
                 for ($col = 0; $col < $n; $col++) {
                     for ($row = 0; $row < $n; $row++) {
-                        $lanes[] = $base + $col * 16 + $row * 4;
+                        $lanes[] = $base + ($col * 16) + ($row * 4);
                     }
                 }
             } else {
                 $n = max($t->vectorElementCount(), 1);
                 for ($i = 0; $i < $n; $i++) {
-                    $lanes[] = $base + 4 * $i;
+                    $lanes[] = $base + (4 * $i);
                 }
             }
         };
@@ -507,15 +563,26 @@ final class Glsl
     private static function std140(Type $t): array
     {
         switch ($t->main) {
-            case BasicType::BOOL: case BasicType::INT: case BasicType::UINT: case BasicType::FLOAT:
+            case BasicType::BOOL:
+            case BasicType::INT:
+            case BasicType::UINT:
+            case BasicType::FLOAT:
                 return [4, 4];
-            case BasicType::VEC2: case BasicType::IVEC2: case BasicType::UVEC2:
+            case BasicType::VEC2:
+            case BasicType::IVEC2:
+            case BasicType::UVEC2:
                 return [8, 8];
-            case BasicType::VEC3: case BasicType::IVEC3: case BasicType::UVEC3:
+            case BasicType::VEC3:
+            case BasicType::IVEC3:
+            case BasicType::UVEC3:
                 return [12, 16];
-            case BasicType::VEC4: case BasicType::IVEC4: case BasicType::UVEC4:
+            case BasicType::VEC4:
+            case BasicType::IVEC4:
+            case BasicType::UVEC4:
                 return [16, 16];
-            case BasicType::MAT2: case BasicType::MAT3: case BasicType::MAT4:
+            case BasicType::MAT2:
+            case BasicType::MAT3:
+            case BasicType::MAT4:
                 return [$t->matrixSize() * 16, 16];
             case BasicType::ARRAY:
                 [$s] = self::std140($t->sub[0]);
@@ -577,10 +644,14 @@ final class Glsl
             $lines[] = "uniform sampler2D T$i;";
         }
         if ($flipRows !== '') {
-            array_push($lines, "uniform ivec4 $flipRows;", '',
+            array_push(
+                $lines,
+                "uniform ivec4 $flipRows;",
+                '',
                 'ivec2 flipRows(ivec2 p, int h) {',
                 "\treturn h > 0 ? ivec2(p.x, h - 1 - p.y) : p;",
-                '}');
+                '}',
+            );
         }
         $lines[] = '';
         foreach ($funcs as $f) {
@@ -596,7 +667,13 @@ final class Glsl
             $params[] = $c->varDecl($t, $n);
             $args[] = $n;
         }
-        array_push($lines, '', sprintf('vec4 %s(%s) {', $name, implode(', ', $params)), sprintf("\treturn F%d(%s);", $entry->index, implode(', ', $args)), '}');
+        array_push(
+            $lines,
+            '',
+            sprintf('vec4 %s(%s) {', $name, implode(', ', $params)),
+            sprintf("\treturn F%d(%s);", $entry->index, implode(', ', $args)),
+            '}',
+        );
 
         // Struct types are determined after converting the program.
         $st = [];
@@ -608,6 +685,6 @@ final class Glsl
             $st[] = '};';
         }
         $ls = str_replace('{{.Structs}}', implode("\n", $st), implode("\n", $lines));
-        return trim((string)preg_replace('/\n\n+/', "\n\n", $ls)) . "\n";
+        return trim((string) preg_replace('/\n\n+/', "\n\n", $ls)) . "\n";
     }
 }

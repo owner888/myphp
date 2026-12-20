@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Media;
@@ -61,7 +62,7 @@ final class Filter
         $format = self::FORMATS[$name] ?? null;
         $named = [];
         foreach ($params as $k => $v) {
-            $named[$format !== null && is_int($k) ? $format[$k] : (string)$k] = (string)$v;
+            $named[$format !== null && is_int($k) ? $format[$k] : (string) $k] = (string) $v;
         }
         return new self($name, $label, $named === [] ? null : $named);
     }
@@ -69,7 +70,9 @@ final class Filter
     /** A filter of FFmpeg's, mpv's lavfi of the graph `[name=params]`, the parameters by place (a list) or by name. @param array<int|string, string> $params */
     public static function lavfi(string $name, array $params, ?string $label = null): self
     {
-        $p = array_is_list($params) ? implode(':', $params) : implode(':', array_map(fn($k, $v) => "$k=$v", array_keys($params), $params));
+        $p = array_is_list($params)
+            ? implode(':', $params)
+            : implode(':', array_map(fn($k, $v) => "$k=$v", array_keys($params), $params));
         return new self('lavfi', $label, null, "[$name" . ($p !== '' ? "=$p" : '') . ']');
     }
 
@@ -94,7 +97,9 @@ final class Filter
         if ($format !== null) {
             return $s . '=' . implode(':', array_map(fn(string $k) => $this->params[$k] ?? '', $format));
         }
-        return $s . '=' . implode(':', array_map(fn($k, $v) => "$k=" . self::quoted($v), array_keys($this->params), $this->params));
+        return $s
+        . '='
+        . implode(':', array_map(fn($k, $v) => "$k=" . self::quoted($v), array_keys($this->params), $this->params));
     }
 
     /** Whether $o is this filter: of the same label and name, and parameters by name where both have them, else the same string (MPVFilter.isEqual). */
@@ -104,8 +109,10 @@ final class Filter
             return false;
         }
         if ($this->params !== null && $o->params !== null) {
-            $a = $this->params; $b = $o->params;
-            ksort($a); ksort($b);
+            $a = $this->params;
+            $b = $o->params;
+            ksort($a);
+            ksort($b);
             return $a === $b;
         }
         return $this->string() === $o->string();
@@ -119,7 +126,11 @@ final class Filter
      */
     public function graph(): ?array
     {
-        if ($this->name !== 'lavfi' || $this->raw === null || preg_match('/^\[([^\[\],;]+)\]$/', $this->raw, $m) !== 1) {
+        if (
+            $this->name !== 'lavfi'
+            || $this->raw === null
+            || preg_match('/^\[([^\[\],;]+)\]$/', $this->raw, $m) !== 1
+        ) {
             return null;
         }
         $at = explode('=', $m[1], 2);
@@ -160,7 +171,7 @@ final class Filter
             if (count($kv) === 2 && preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $kv[0]) === 1) {
                 $out[$kv[0]] = self::unquoted($kv[1]);
             } else {
-                $out[$format[$i] ?? (string)$i] = self::unquoted($p);
+                $out[$format[$i] ?? (string) $i] = self::unquoted($p);
             }
         }
         return $out;
@@ -169,19 +180,30 @@ final class Filter
     /** $s split at its colons, but within mpv's %n% quotes and FFmpeg's '…' and [ ]. @return list<string> */
     private static function split(string $s): array
     {
-        $out = []; $cur = ''; $depth = 0; $quote = false;
+        $out = [];
+        $cur = '';
+        $depth = 0;
+        $quote = false;
         for ($i = 0, $n = strlen($s); $i < $n; $i++) {
             $ch = $s[$i];
             if (!$quote && $ch === '%' && preg_match('/\G%(\d+)%/', $s, $m, 0, $i) === 1) { // %n%: n bytes as they are
-                $len = (int)$m[1];
+                $len = (int) $m[1];
                 $cur .= substr($s, $i, strlen($m[0]) + $len);
                 $i += strlen($m[0]) + $len - 1;
                 continue;
             }
-            if ($ch === "'") { $quote = !$quote; }
-            elseif (!$quote && $ch === '[') { $depth++; }
-            elseif (!$quote && $ch === ']') { $depth--; }
-            if ($ch === ':' && !$quote && $depth === 0) { $out[] = $cur; $cur = ''; continue; }
+            if ($ch === "'") {
+                $quote = !$quote;
+            } elseif (!$quote && $ch === '[') {
+                $depth++;
+            } elseif (!$quote && $ch === ']') {
+                $depth--;
+            }
+            if ($ch === ':' && !$quote && $depth === 0) {
+                $out[] = $cur;
+                $cur = '';
+                continue;
+            }
             $cur .= $ch;
         }
         $out[] = $cur;
@@ -192,7 +214,7 @@ final class Filter
     private static function unquoted(string $v): string
     {
         if (preg_match('/^%(\d+)%(.*)$/s', $v, $m) === 1) {
-            return substr($m[2], 0, (int)$m[1]);
+            return substr($m[2], 0, (int) $m[1]);
         }
         return strlen($v) >= 2 && $v[0] === "'" && $v[-1] === "'" ? substr($v, 1, -1) : $v;
     }
@@ -213,7 +235,7 @@ final class Filter
             if (count($kv) !== 2) {
                 return null;
             }
-            $out[$kv[0]] = (string)preg_replace('/^%\d+%/', '', $kv[1]);
+            $out[$kv[0]] = (string) preg_replace('/^%\d+%/', '', $kv[1]);
         }
         return $out;
     }

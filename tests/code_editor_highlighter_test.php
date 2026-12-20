@@ -1,4 +1,5 @@
 <?php
+
 // A code editor with a highlighter of its own, as a parser's (the reference implementation's
 // highlighter_test.go): its tokens, and the structure it knows, which
 // Select Larger, brackets, folds and indentation take.
@@ -6,8 +7,24 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\{Context, Key};
-use MyPHP\UI\Editor\{BracketMatcher, Buffer, Change, Command, Folder, Highlighter, Indenter, IndentStyle, Language, Languages, Range, Snapshot, State, SyntaxSelector, Token, TokenHighlighter};
+use MyPHP\UI\Context;
+use MyPHP\UI\Editor\BracketMatcher;
+use MyPHP\UI\Editor\Buffer;
+use MyPHP\UI\Editor\Change;
+use MyPHP\UI\Editor\Command;
+use MyPHP\UI\Editor\Folder;
+use MyPHP\UI\Editor\Highlighter;
+use MyPHP\UI\Editor\Indenter;
+use MyPHP\UI\Editor\IndentStyle;
+use MyPHP\UI\Editor\Language;
+use MyPHP\UI\Editor\Languages;
+use MyPHP\UI\Editor\Range;
+use MyPHP\UI\Editor\Snapshot;
+use MyPHP\UI\Editor\State;
+use MyPHP\UI\Editor\SyntaxSelector;
+use MyPHP\UI\Editor\Token;
+use MyPHP\UI\Editor\TokenHighlighter;
+use MyPHP\UI\Key;
 
 require_once __DIR__ . '/EditorTest.php';
 
@@ -20,18 +37,23 @@ final class ParserHighlighter implements Highlighter, SyntaxSelector, Folder, Br
     /** Calls to highlight until it is ready. */
     public int $pending = 0;
 
-    public function __construct(public Snapshot $text) {}
+    public function __construct(
+        public Snapshot $text,
+    ) {}
 
     public function edit(Snapshot $old, Snapshot $new, array $changes): void
     {
         // The changes and the texts give back the new text.
-        $b = ''; $at = 0;
+        $b = '';
+        $at = 0;
         foreach ($changes as $c) {
             $b .= $old->slice($at, $c->oldStart) . $new->slice($c->newStart, $c->newEnd);
             $at = $c->oldEnd;
         }
         $b .= $old->slice($at, $old->len());
-        if ($b !== (string)$new) { throw new \RuntimeException("changes do not make the new text: $b"); }
+        if ($b !== (string) $new) {
+            throw new \RuntimeException("changes do not make the new text: $b");
+        }
         $this->text = $new;
         $this->edits++;
         $this->pending = 2;
@@ -39,7 +61,10 @@ final class ParserHighlighter implements Highlighter, SyntaxSelector, Folder, Br
 
     public function highlight(int $last, float $budget): bool
     {
-        if ($this->pending > 0) { $this->pending--; return false; }
+        if ($this->pending > 0) {
+            $this->pending--;
+            return false;
+        }
         return true;
     }
 
@@ -48,34 +73,60 @@ final class ParserHighlighter implements Highlighter, SyntaxSelector, Folder, Br
     {
         $from = 0;
         while (($k = strpos($text, 'fn', $from)) !== false) {
-            if ($k > 0) { $dst[] = [$k, Token::TEXT]; }
+            if ($k > 0) {
+                $dst[] = [$k, Token::TEXT];
+            }
             $dst[] = [$k + 2, Token::KEYWORD];
             $from = $k + 2;
         }
-        if ($from < strlen($text)) { $dst[] = [strlen($text), Token::TEXT]; }
+        if ($from < strlen($text)) {
+            $dst[] = [strlen($text), Token::TEXT];
+        }
         return [$dst, $this->pending === 0];
     }
 
     /** The whole text is the node around anything. */
-    public function enclosing(int $start, int $end): ?Range { return new Range(0, $this->text->len()); }
+    public function enclosing(int $start, int $end): ?Range
+    {
+        return new Range(0, $this->text->len());
+    }
 
     /** Line 0 folds to the end. */
-    public function foldEnd(int $line): ?int { return $line === 0 ? $this->text->lineCount() - 1 : null; }
+    public function foldEnd(int $line): ?int
+    {
+        return $line === 0 ? $this->text->lineCount() - 1 : null;
+    }
 
     /** The first and last bytes are brackets around everything. */
-    public function enclosingBrackets(int $start, int $end): ?array { return [new Range(0, 2), new Range($this->text->len() - 3, $this->text->len())]; }
+    public function enclosingBrackets(int $start, int $end): ?array
+    {
+        return [new Range(0, 2), new Range($this->text->len() - 3, $this->text->len())];
+    }
 
     /** Return indents two levels. */
-    public function indentAfter(int $offset): ?int { return 2; }
+    public function indentAfter(int $offset): ?int
+    {
+        return 2;
+    }
 }
 
 $made = null;
-$lang = new Language('Parsed', highlighter: function (Snapshot $text) use (&$made) { return $made = new ParserHighlighter($text); });
+$lang = new Language('Parsed', highlighter: function (Snapshot $text) use (&$made) {
+    return $made = new ParserHighlighter($text);
+});
 $st = new State(new Buffer("fn a() do\n  body\nend"));
-$st->indent = IndentStyle::IndentSpaces; $st->tabSize = 2;
+$st->indent = IndentStyle::IndentSpaces;
+$st->tabSize = 2;
 $st->buffer->setLanguage($lang);
 $node = null;
-$h = new Headless(function (Context $c) use ($st, &$node) { $node = $st->view($c); $node->grow = 1; }, 500, 300);
+$h = new Headless(
+    function (Context $c) use ($st, &$node) {
+        $node = $st->view($c);
+        $node->grow = 1;
+    },
+    500,
+    300,
+);
 $h->paints = true;
 $h->frame(1);
 $h->rt->focusOn($node->id);
@@ -101,7 +152,7 @@ same([0], $st->folded(), 'folding takes its folds');
 $st->run(Command::UNFOLD_ALL);
 $st->select($st->buffer->len(), $st->buffer->len());
 $st->run(Command::NEWLINE);
-check(str_ends_with((string)$st->buffer, "end\n    "), 'Return takes its indentation');
+check(str_ends_with((string) $st->buffer, "end\n    "), 'Return takes its indentation');
 
 // The tokenizer of a language is its default highlighter; a language without one leaves text plain.
 $b = new Buffer("x := `a\nb`");
@@ -130,13 +181,28 @@ final class SnapshotHighlighter implements Highlighter
     /** @var list<string> */
     public array $behind = [];
 
-    public function __construct(public Snapshot $text) {}
-    public function edit(Snapshot $old, Snapshot $new, array $changes): void { $this->text = $new; }
-    public function highlight(int $last, float $budget): bool { return true; }
+    public function __construct(
+        public Snapshot $text,
+    ) {}
+
+    public function edit(Snapshot $old, Snapshot $new, array $changes): void
+    {
+        $this->text = $new;
+    }
+
+    public function highlight(int $last, float $budget): bool
+    {
+        return true;
+    }
 
     public function tokens(int $i, string $text, array $dst): array
     {
-        if ($i >= $this->text->lineCount() || $this->text->slice($this->text->lineStart($i), $this->text->lineEnd($i)) !== $text) { $this->behind[] = $text; }
+        if (
+            $i >= $this->text->lineCount()
+            || $this->text->slice($this->text->lineStart($i), $this->text->lineEnd($i)) !== $text
+        ) {
+            $this->behind[] = $text;
+        }
         $dst[] = [strlen($text), Token::KEYWORD];
         return [$dst, true];
     }
@@ -144,10 +210,19 @@ final class SnapshotHighlighter implements Highlighter
 
 // An edit reaches the highlighter before a line of its text is laid out, as when the selection is set before the next frame.
 $sh = null;
-$lang = new Language('Snapshot', highlighter: function (Snapshot $text) use (&$sh) { return $sh = new SnapshotHighlighter($text); });
+$lang = new Language('Snapshot', highlighter: function (Snapshot $text) use (&$sh) {
+    return $sh = new SnapshotHighlighter($text);
+});
 $st = new State(new Buffer(''));
 $st->buffer->setLanguage($lang);
-$h = new Headless(function (Context $c) use ($st, &$node) { $node = $st->view($c); $node->grow = 1; }, 500, 300);
+$h = new Headless(
+    function (Context $c) use ($st, &$node) {
+        $node = $st->view($c);
+        $node->grow = 1;
+    },
+    500,
+    300,
+);
 $h->paints = true;
 $h->frame();
 $st->buffer->set('SELECT 1');

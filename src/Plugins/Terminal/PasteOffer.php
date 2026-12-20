@@ -1,9 +1,12 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Terminal;
 
-use MyPHP\Transfer\{Data, Format, FormatUnavailable};
+use MyPHP\Transfer\Data;
+use MyPHP\Transfer\Format;
+use MyPHP\Transfer\FormatUnavailable;
 
 /** What a paste offered a program that reads the clipboard itself. @internal */
 final class PasteOffer
@@ -11,10 +14,13 @@ final class PasteOffer
     /** @var list<string> the MIME types offered */
     public array $mimes = [];
 
-    public function __construct(public Data $data)
-    {
+    public function __construct(
+        public Data $data,
+    ) {
         foreach ($data->formats() as $f) {
-            if (($m = self::mime($f)) !== '' && !in_array($m, $this->mimes, true)) { $this->mimes[] = $m; }
+            if (($m = self::mime($f)) !== '' && !in_array($m, $this->mimes, true)) {
+                $this->mimes[] = $m;
+            }
         }
     }
 
@@ -24,7 +30,11 @@ final class PasteOffer
         if ($format === Format::FILE_LIST) {
             return Format::URI_LIST;
         }
-        if (!str_contains($format, '/') || strpbrk($format, " \t") !== false || str_starts_with($format, 'application/x-myphp-')) {
+        if (
+            !str_contains($format, '/')
+            || strpbrk($format, " \t") !== false
+            || str_starts_with($format, 'application/x-myphp-')
+        ) {
             return '';
         }
         return $format;
@@ -42,7 +52,9 @@ final class PasteOffer
         try {
             return $d->read($mime);
         } catch (FormatUnavailable) {
-            if ($mime !== Format::URI_LIST) { return ''; }
+            if ($mime !== Format::URI_LIST) {
+                return '';
+            }
         } catch (\Throwable) {
             return '';
         }

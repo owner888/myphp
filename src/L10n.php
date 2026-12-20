@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -20,11 +21,14 @@ final class L10n
 {
     /** The namespace of the keys with which apps change MyPHP's strings: "myphp.<key>". */
     public const string CATALOG_NAMESPACE = 'myphp';
+
     private static ?Catalog $catalog = null;
     /** @var array<string, L10n> */
     private static array $in = [];
 
-    private function __construct(private readonly string $locale) {}
+    private function __construct(
+        private readonly string $locale,
+    ) {}
 
     /** The catalog of MyPHP's strings, which `myphp generate` checks the keys "myphp.<key>" of apps against. */
     public static function catalog(): Catalog

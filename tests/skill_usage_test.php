@@ -1,10 +1,13 @@
 <?php
+
 // Run the usage reference's actual view.php snippets, not copies of their implementation.
 declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\{AccessNode, Content, Role};
+use MyPHP\UI\AccessNode;
+use MyPHP\UI\Content;
+use MyPHP\UI\Role;
 
 $usage = (string) file_get_contents(dirname(__DIR__) . '/bin/skills/myphp-app/references/usage.md');
 $dir = sys_get_temp_dir() . '/myphp-skill-usage-' . getmypid();
@@ -21,81 +24,141 @@ try {
         return $h;
     };
 
-    $state = new class { public string $units = 'metric'; public array $changes = []; };
+    $state = new class {
+        public string $units = 'metric';
+        public array $changes = [];
+    };
     $h = $view('observation', $state);
     same([], $state->changes, 'onChange does not fire initially');
-    $h->clickText('Imperial'); $h->frame(3);
+    $h->clickText('Imperial');
+    $h->frame(3);
     same('imperial', $state->units, 'Picker writes actual property');
     same([['metric', 'imperial']], $state->changes, 'old/new change');
-    $h->clickText('Imperial'); $h->frame(3);
+    $h->clickText('Imperial');
+    $h->frame(3);
     same(1, count($state->changes), 'same selection has no change event');
-    $state->units = 'metric'; $h->frame(3);
-    same([['metric', 'imperial'], ['imperial', 'metric']], $state->changes, 'external state observed');
+    $state->units = 'metric';
+    $h->frame(3);
+    same(
+        [
+            ['metric',   'imperial'],
+            ['imperial', 'metric'],
+        ],
+        $state->changes,
+        'external state observed',
+    );
 
     // Desktop push buttons infer their role; touch cells set it explicitly. Check the role
     // and disabled state exposed to accessibility, and exercise hit testing in both layouts.
     $disabled = static function (Headless $h): ?bool {
         foreach ($h->rt->accessTree->nodes as $n) {
-            if ($n->role === Role::BUTTON && $n->label === 'Export') { return ($n->states & AccessNode::DISABLED) !== 0; }
+            if ($n->role === Role::BUTTON && $n->label === 'Export') {
+                return ($n->states & AccessNode::DISABLED) !== 0;
+            }
         }
         return null;
     };
     foreach (['desktop' => false, 'touch' => true] as $layout => $touch) {
-        $state = new class { public bool $available = false, $locked = false; public int $exports = 0; };
+        $state = new class {
+            public bool $available = false, $locked = false;
+            public int $exports = 0;
+        };
         $h = $view('disabled-form', $state);
         $h->rt->touch = $touch;
         $h->input->push(['accessOn']);
         $h->frame(3);
         same(true, $disabled($h), "$layout: disabled direct Form Button is disabled to accessibility");
-        $h->clickText('Export'); $h->frame(3);
+        $h->clickText('Export');
+        $h->frame(3);
         same(0, $state->exports, "$layout: disabled direct Form Button action never runs");
-        $state->available = true; $h->frame(3);
+        $state->available = true;
+        $h->frame(3);
         same(false, $disabled($h), "$layout: enabled Form Button");
-        $h->clickText('Export'); $h->frame(3);
+        $h->clickText('Export');
+        $h->frame(3);
         same(1, $state->exports, "$layout: enabled Form Button runs");
-        $state->locked = true; $h->frame(3);
+        $state->locked = true;
+        $h->frame(3);
         same(true, $disabled($h), "$layout: inherited disabled state");
-        $h->clickText('Export'); $h->frame(3);
+        $h->clickText('Export');
+        $h->frame(3);
         same(1, $state->exports, "$layout: inherited disabled prevents action");
-        $state->locked = false; $state->available = false; $h->frame(3);
-        $h->clickText('Export'); $h->frame(3);
+        $state->locked = false;
+        $state->available = false;
+        $h->frame(3);
+        $h->clickText('Export');
+        $h->frame(3);
         same(1, $state->exports, "$layout: disabled again");
     }
 
-    $state = new class { public bool $show = false; public string $draft = '', $saved = ''; };
+    $state = new class {
+        public bool $show = false;
+        public string $draft = '', $saved = '';
+    };
     $h = $view('finite-sheet', $state);
-    $h->clickText('Edit message'); $h->frame(3); usleep(700000); $h->frame(3);
+    $h->clickText('Edit message');
+    $h->frame(3);
+    usleep(700000);
+    $h->frame(3);
     check($state->show && $h->byLabel('Text') !== null, 'finite Form sheet presents text field');
-    $h->clickLabel('Text'); $h->type(' Hello '); $h->frame(3);
-    $h->click(10, 10); $h->frame(3);
+    $h->clickLabel('Text');
+    $h->type(' Hello ');
+    $h->frame(3);
+    $h->click(10, 10);
+    $h->frame(3);
     check($state->show, 'outside click cannot dismiss content with interactiveDismissDisabled');
-    $h->clickText('Done'); $h->frame(3); usleep(700000); $h->frame(3);
+    $h->clickText('Done');
+    $h->frame(3);
+    usleep(700000);
+    $h->frame(3);
     same('Hello', $state->saved, 'reachable sheet action commits typed draft');
     check(!$state->show && $h->byText('Message: Hello') !== null, 'closed and root observes change');
 
-    $state = new class { public \NavigationPath $path; public function __construct() { $this->path = new \NavigationPath(); } };
+    $state = new class {
+        public \NavigationPath $path;
+
+        public function __construct()
+        {
+            $this->path = new \NavigationPath();
+        }
+    };
     $h = $view('navigation', $state);
     check($h->byText('Help library') !== null, 'root page title');
-    $h->clickText('Setup'); $h->frame(3);
+    $h->clickText('Setup');
+    $h->frame(3);
     same('/manual/setup', $state->path->path(), 'native route');
     check($h->byText('Manual: setup') !== null, 'typed destination param');
-    $h->clickLabel('Back'); $h->frame(3);
+    $h->clickLabel('Back');
+    $h->frame(3);
     check($state->path->isEmpty() && $h->byText('Help library') !== null, 'native back and root title');
-    $state->path->append('/manual/maintenance'); $h->frame(3);
+    $state->path->append('/manual/maintenance');
+    $h->frame(3);
     check($h->byText('Manual: maintenance') !== null, 'programmatic route');
 
-    $state = new class { public array $rows = ['Mon' => 18, 'Tue' => 23]; public ?string $day = null; };
+    $state = new class {
+        public array $rows = ['Mon' => 18, 'Tue' => 23];
+        public ?string $day = null;
+    };
     $h = $view('chart', $state);
     $mark = $h->byLabel('Day: Tue, High: 23');
     check($mark !== null, 'accessible native chart mark');
-    [$x, $y] = $h->middle($mark); $h->hover($x, $y); $h->frame(3);
+    [$x, $y] = $h->middle($mark);
+    $h->hover($x, $y);
+    $h->frame(3);
     same('Tue', $state->day, 'chart selection binding');
     check($h->byText('Selected: Tue 23') !== null, 'derived selection details');
-    $state->rows = []; $h->frame(3);
-    check($h->byText('No weather') !== null && $h->byText('Selected: none') !== null, 'empty data never shows stale selected date');
-    $state->rows = ['Fri' => 31]; $h->frame(3);
+    $state->rows = [];
+    $h->frame(3);
+    check(
+        $h->byText('No weather') !== null && $h->byText('Selected: none') !== null,
+        'empty data never shows stale selected date',
+    );
+    $state->rows = ['Fri' => 31];
+    $h->frame(3);
     check($h->byLabel('Day: Fri, High: 31') !== null, 'single-point native chart');
 } finally {
-    foreach (glob("$dir/*.php") ?: [] as $file) { unlink($file); }
+    foreach (glob("$dir/*.php") ?: [] as $file) {
+        unlink($file);
+    }
     rmdir($dir);
 }

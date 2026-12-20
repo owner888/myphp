@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Automation;
@@ -23,7 +24,11 @@ final class Server
     /**
      * @param resource $server
      */
-    private function __construct(private $server, public readonly string $path, private readonly ?int $inode) {}
+    private function __construct(
+        private $server,
+        public readonly string $path,
+        private readonly ?int $inode,
+    ) {}
 
     /**
      * Listens at $path. A socket left there by an app that ended without
@@ -34,7 +39,7 @@ final class Server
     {
         if (!in_array('unix', stream_get_transports(), true)) {
             if (is_file($path)) {
-                $addr = trim((string)@file_get_contents($path));
+                $addr = trim((string) @file_get_contents($path));
                 if ($addr !== '' && ($c = @stream_socket_client("tcp://$addr", $errno, $err, 0.2)) !== false) {
                     fclose($c);
                     throw new RuntimeException("another app listens on $path");
@@ -95,7 +100,15 @@ final class Server
         }
         while (($c = @stream_socket_accept($this->server, 0)) !== false) {
             stream_set_blocking($c, false);
-            $this->conns[] = ['conn' => $c, 'in' => '', 'lines' => [], 'waiting' => null, 'out' => '', 'eof' => false, 'tooLong' => false];
+            $this->conns[] = [
+                'conn' => $c,
+                'in' => '',
+                'lines' => [],
+                'waiting' => null,
+                'out' => '',
+                'eof' => false,
+                'tooLong' => false,
+            ];
         }
         foreach ($this->conns as $i => &$c) {
             $this->read($c);
@@ -105,7 +118,9 @@ final class Server
             }
             $this->write($c);
             if ($c['eof'] && $c['lines'] === [] && $c['waiting'] === null && $c['out'] === '' || $c['conn'] === null) {
-                if ($c['conn'] !== null) { fclose($c['conn']); }
+                if ($c['conn'] !== null) {
+                    fclose($c['conn']);
+                }
                 unset($this->conns[$i]);
             }
         }
@@ -120,7 +135,9 @@ final class Server
         while (!$c['eof']) {
             $b = @fread($c['conn'], 1 << 16);
             if ($b === false || $b === '') {
-                if (feof($c['conn'])) { $c['eof'] = true; }
+                if (feof($c['conn'])) {
+                    $c['eof'] = true;
+                }
                 break;
             }
             $c['in'] .= $b;
@@ -146,7 +163,7 @@ final class Server
     {
         while (true) {
             if ($c['waiting'] !== null) {
-                $r = ($c['waiting'])();
+                $r = $c['waiting']();
                 if ($r === null) {
                     return;
                 }
@@ -155,7 +172,10 @@ final class Server
             }
             if ($c['lines'] === []) {
                 if ($c['tooLong']) {
-                    $c['out'] .= Protocol::encode(Protocol::error(null, new Failure(Failure::PARSE, 'a request is longer than ' . Protocol::MAX_LINE . ' bytes')));
+                    $c['out'] .= Protocol::encode(Protocol::error(
+                        null,
+                        new Failure(Failure::PARSE, 'a request is longer than ' . Protocol::MAX_LINE . ' bytes'),
+                    ));
                     $c['tooLong'] = false;
                 }
                 return;
@@ -186,7 +206,7 @@ final class Server
             if ($n === 0) {
                 return;
             }
-            $c['out'] = (string)substr($c['out'], $n);
+            $c['out'] = (string) substr($c['out'], $n);
         }
     }
 
@@ -197,7 +217,9 @@ final class Server
             return;
         }
         foreach ($this->conns as $c) {
-            if ($c['conn'] !== null) { fclose($c['conn']); }
+            if ($c['conn'] !== null) {
+                fclose($c['conn']);
+            }
         }
         $this->conns = [];
         fclose($this->server);

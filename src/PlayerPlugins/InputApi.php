@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\PlayerPlugins;
@@ -28,7 +29,9 @@ final class InputApi extends Api
     public function __construct(Instance $instance)
     {
         parent::__construct($instance);
-        $instance->onCleanUp(function (): void { $this->listeners = []; });
+        $instance->onCleanUp(function (): void {
+            $this->listeners = [];
+        });
     }
 
     /** mpv's key $code in its one form (IINA's KeyCodeHelper.normalizeMpv). */
@@ -42,7 +45,11 @@ final class InputApi extends Api
     {
         $out = [];
         foreach (MediaPlayerKeys::current($this->player()->settings()) as $m) {
-            $out[$m['normal']] = ['key' => $m['normal'], 'action' => implode(' ', $m['action']), 'isIINACommand' => $m['iina']];
+            $out[$m['normal']] = [
+                'key' => $m['normal'],
+                'action' => implode(' ', $m['action']),
+                'isIINACommand' => $m['iina'],
+            ];
         }
         return $out;
     }
@@ -76,7 +83,9 @@ final class InputApi extends Api
     {
         $this->player();
         unset($this->listeners[$input][$event]);
-        if ($callback !== null) { $this->listeners[$input][$event] = [$callback, $priority ?? self::PRIORITY_LOW]; }
+        if ($callback !== null) {
+            $this->listeners[$input][$event] = [$callback, $priority ?? self::PRIORITY_LOW];
+        }
     }
 
     /**
@@ -87,20 +96,31 @@ final class InputApi extends Api
      * (else the input goes on, IINA's defaultHandler).
      * @param array<string, mixed> $args @param ?Closure(): bool $handler
      */
-    public static function handle(MediaPlayerState $s, string $input, int $event, array $args, ?Closure $handler = null): bool
-    {
+    public static function handle(
+        MediaPlayerState $s,
+        string $input,
+        int $event,
+        array $args,
+        ?Closure $handler = null,
+    ): bool {
         $found = [];
         foreach ($s->plugins() as $i) {
             $l = $i->context->input?->listeners[$input][$event] ?? null;
-            if ($l !== null) { $found[] = [$i, $l[0], $l[1]]; }
+            if ($l !== null) {
+                $found[] = [$i, $l[0], $l[1]];
+            }
         }
         usort($found, fn(array $a, array $b) => $b[2] <=> $a[2]);
         foreach ($found as [$i, $fn, $priority]) {
-            if ($priority >= self::PRIORITY_HIGH && $i->callNow($fn, $args) === true) { return true; }
+            if ($priority >= self::PRIORITY_HIGH && $i->callNow($fn, $args) === true) {
+                return true;
+            }
         }
         $handled = $handler !== null && $handler();
         foreach ($found as [$i, $fn, $priority]) {
-            if ($priority < self::PRIORITY_HIGH && $i->callNow($fn, $args) === true) { return true; }
+            if ($priority < self::PRIORITY_HIGH && $i->callNow($fn, $args) === true) {
+                return true;
+            }
         }
         return $handled;
     }
@@ -109,7 +129,9 @@ final class InputApi extends Api
     public static function listened(MediaPlayerState $s, string $input, int $event): bool
     {
         foreach ($s->plugins() as $i) {
-            if (isset($i->context->input?->listeners[$input][$event])) { return true; }
+            if (isset($i->context->input?->listeners[$input][$event])) {
+                return true;
+            }
         }
         return false;
     }

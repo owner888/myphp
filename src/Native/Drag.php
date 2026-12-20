@@ -1,11 +1,19 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
 
 use Closure;
-use MyPHP\Transfer\{Data, Format, Item, Offer, Operation, Representation, Result};
-use MyPHP\{Point, Screen};
+use MyPHP\Point;
+use MyPHP\Screen;
+use MyPHP\Transfer\Data;
+use MyPHP\Transfer\Format;
+use MyPHP\Transfer\Item;
+use MyPHP\Transfer\Offer;
+use MyPHP\Transfer\Operation;
+use MyPHP\Transfer\Representation;
+use MyPHP\Transfer\Result;
 use MyPHP\UI\DataDragEvent;
 
 /**
@@ -19,7 +27,12 @@ use MyPHP\UI\DataDragEvent;
 final class Drag
 {
     private const UT_STRING = 'public.utf8-plain-text', UT_HTML = 'public.html', UT_PNG = 'public.png';
-    private const FILE_URL = 'public.file-url', URL = 'public.url', URI_LIST = 'dev.myphp.uri-list', MIME = 'dev.myphp.mime.';
+    private const
+        FILE_URL = 'public.file-url',
+        URL = 'public.url',
+        URI_LIST = 'dev.myphp.uri-list',
+        MIME = 'dev.myphp.mime.'
+    ;
     private const OPTION = 1 << 19, COMMAND = 1 << 20; // NSEventModifierFlags
 
     /** @var array<string, string> the system's types of formats found so far, and back */
@@ -51,11 +64,16 @@ final class Drag
     public static function macType(string $format): string
     {
         switch ($format) {
-            case Format::TEXT: return self::UT_STRING;
-            case Format::HTML: return self::UT_HTML;
-            case Format::PNG: return self::UT_PNG;
-            case Format::FILE_LIST: return self::FILE_URL;
-            case Format::URI_LIST: return self::URI_LIST; // public.url holds one URL: the whole list goes in a type of its own, public.url beside it for other apps
+            case Format::TEXT:
+                return self::UT_STRING;
+            case Format::HTML:
+                return self::UT_HTML;
+            case Format::PNG:
+                return self::UT_PNG;
+            case Format::FILE_LIST:
+                return self::FILE_URL;
+            case Format::URI_LIST:
+                return self::URI_LIST; // public.url holds one URL: the whole list goes in a type of its own, public.url beside it for other apps
         }
         if (isset(self::$types[$format])) {
             return self::$types[$format];
@@ -68,7 +86,8 @@ final class Drag
         if ($t === '') {
             $t = self::MIME . bin2hex($format);
         }
-        self::$types[$format] = $t; self::$formats[$t] = $format;
+        self::$types[$format] = $t;
+        self::$formats[$t] = $format;
         return $t;
     }
 
@@ -76,11 +95,19 @@ final class Drag
     public static function macFormat(string $type): string
     {
         switch ($type) {
-            case self::UT_STRING: case 'public.plain-text': case 'NSStringPboardType': return Format::TEXT;
-            case self::UT_HTML: return Format::HTML;
-            case self::UT_PNG: return Format::PNG;
-            case self::FILE_URL: return Format::FILE_LIST;
-            case self::URL: case self::URI_LIST: return Format::URI_LIST;
+            case self::UT_STRING:
+            case 'public.plain-text':
+            case 'NSStringPboardType':
+                return Format::TEXT;
+            case self::UT_HTML:
+                return Format::HTML;
+            case self::UT_PNG:
+                return Format::PNG;
+            case self::FILE_URL:
+                return Format::FILE_LIST;
+            case self::URL:
+            case self::URI_LIST:
+                return Format::URI_LIST;
         }
         if (isset(self::$formats[$type])) {
             return self::$formats[$type];
@@ -92,7 +119,11 @@ final class Drag
             }
         }
         $ut = ObjC::msg('p:p', ObjC::cls('UTType'), 'typeWithIdentifier:', ObjC::str($type));
-        if ($ut !== null && ($mime = ObjC::msg('p:', $ut, 'preferredMIMEType')) !== null && ($m = ObjC::phpStr($mime)) !== '') {
+        if (
+            $ut !== null
+            && ($mime = ObjC::msg('p:', $ut, 'preferredMIMEType')) !== null
+            && ($m = ObjC::phpStr($mime)) !== ''
+        ) {
             return $m;
         }
         return $type;
@@ -132,19 +163,41 @@ final class Drag
     public static function start($view, $lastDown, array $r): void
     {
         if ($lastDown === null) {
-            ($r['done'])(new Result(error: new \RuntimeException('myphp: native drag needs a pointer gesture')));
+            $r['done'](new Result(error: new \RuntimeException('myphp: native drag needs a pointer gesture')));
             return;
         }
         self::define();
         $obj = ObjC::msg('p:', ObjC::alloc('MyPHPDragSource'), 'init');
         $key = Mem::addr($obj);
-        self::$sources[$key] = ['request' => $r, 'view' => Mem::addr($view), 'providers' => [], 'session' => null, 'error' => null, 'obj' => $obj, 'escaped' => false, 'end' => null];
+        self::$sources[$key] = [
+            'request' => $r,
+            'view' => Mem::addr($view),
+            'providers' => [],
+            'session' => null,
+            'error' => null,
+            'obj' => $obj,
+            'escaped' => false,
+            'end' => null,
+        ];
         self::$viewDrags[Mem::addr($view)] = $key;
         [$width, $height] = [$r['width'], $r['height']];
         if ($r['preview'] !== null) {
-            $rep = ObjC::msg('p:pllllbbpLll', ObjC::alloc('NSBitmapImageRep'), 'initWithBitmapDataPlanes:pixelsWide:pixelsHigh:bitsPerSample:samplesPerPixel:hasAlpha:isPlanar:colorSpaceName:bitmapFormat:bytesPerRow:bitsPerPixel:',
-                null, $width, $height, 8, 4, true, false, ObjC::str('NSDeviceRGBColorSpace'), 0 /* RGBA, premultiplied */, $width * 4, 32)
-                ?? throw new \RuntimeException('drag image');
+            $rep = ObjC::msg(
+                'p:pllllbbpLll',
+                ObjC::alloc('NSBitmapImageRep'),
+                'initWithBitmapDataPlanes:pixelsWide:pixelsHigh:bitsPerSample:samplesPerPixel:hasAlpha:isPlanar:colorSpaceName:bitmapFormat:bytesPerRow:bitsPerPixel:',
+                null,
+                $width,
+                $height,
+                8,
+                4,
+                true,
+                false,
+                ObjC::str('NSDeviceRGBColorSpace'),
+                0 /* RGBA, premultiplied */,
+                $width * 4,
+                32,
+            ) ?? throw new \RuntimeException('drag image');
             // RGBA, as the reference implementation's PNG of it: the rep took BGRA's alpha-first little-endian format as ARGB, the gray of a card showing a saturated blue.
             $pix = $r['preview'];
             for ($i = 0, $n = strlen($pix); $i < $n; $i += 4) {
@@ -152,7 +205,8 @@ final class Drag
             }
             \FFI::memcpy(ObjC::$c->cast('char*', ObjC::msg('p:', $rep, 'bitmapData')), $pix, strlen($pix));
             $size = ObjC::$c->new('CGSize');
-            $size->w = $width; $size->h = $height;
+            $size->w = $width;
+            $size->h = $height;
             $img = ObjC::msg('p:', ObjC::msg('p:z', ObjC::alloc('NSImage'), 'initWithSize:', $size), 'autorelease');
             ObjC::msg('v:p', $img, 'addRepresentation:', $rep);
             ObjC::msg('v:', $rep, 'release');
@@ -162,13 +216,29 @@ final class Drag
         }
         [$x, $y] = [$r['x'], $r['y']];
         if ($x < 0 || $y < 0) {
-            $p = ObjC::msg('q:qp', $view, 'convertPoint:fromView:', ObjC::msg('q:', $lastDown, 'locationInWindow'), null);
+            $p = ObjC::msg(
+                'q:qp',
+                $view,
+                'convertPoint:fromView:',
+                ObjC::msg('q:', $lastDown, 'locationInWindow'),
+                null,
+            );
             [$x, $y] = [$p->x, $p->y];
         }
         $dragging = ObjC::msg('p:', ObjC::cls('NSMutableArray'), 'array');
         foreach (self::pasteboardItems($key) as $n => $pb) {
-            $di = ObjC::msg('p:', ObjC::msg('p:p', ObjC::alloc('NSDraggingItem'), 'initWithPasteboardWriter:', $pb), 'autorelease');
-            ObjC::msg('v:rp', $di, 'setDraggingFrame:contents:', ObjC::rect($x - $r['hotX'] + $n * 3, $y - $r['hotY'] + $n * 3, $width, $height), $img);
+            $di = ObjC::msg(
+                'p:',
+                ObjC::msg('p:p', ObjC::alloc('NSDraggingItem'), 'initWithPasteboardWriter:', $pb),
+                'autorelease',
+            );
+            ObjC::msg(
+                'v:rp',
+                $di,
+                'setDraggingFrame:contents:',
+                ObjC::rect($x - $r['hotX'] + ($n * 3), $y - $r['hotY'] + ($n * 3), $width, $height),
+                $img,
+            );
             ObjC::msg('v:p', $dragging, 'addObject:', $di);
         }
         $session = ObjC::msg('p:ppp', $view, 'beginDraggingSessionWithItems:event:source:', $dragging, $lastDown, $obj);
@@ -190,9 +260,28 @@ final class Drag
         }
         self::$sources[self::$viewDrags[Mem::addr($view)]]['escaped'] = true;
         $escape = ObjC::str("\e");
-        $e = ObjC::msg('p:LqLdlpppbS', ObjC::cls('NSEvent'), 'keyEventWithType:location:modifierFlags:timestamp:windowNumber:context:characters:charactersIgnoringModifiers:isARepeat:keyCode:',
-            10 /* key down */, ObjC::point(0, 0), 0, 0.0, ObjC::msg('l:', ObjC::msg('p:', $view, 'window'), 'windowNumber'), null, $escape, $escape, false, 53);
-        ObjC::msg('v:pb', ObjC::msg('p:', ObjC::cls('NSApplication'), 'sharedApplication'), 'postEvent:atStart:', $e, true);
+        $e = ObjC::msg(
+            'p:LqLdlpppbS',
+            ObjC::cls('NSEvent'),
+            'keyEventWithType:location:modifierFlags:timestamp:windowNumber:context:characters:charactersIgnoringModifiers:isARepeat:keyCode:',
+            10 /* key down */,
+            ObjC::point(0, 0),
+            0,
+            0.0,
+            ObjC::msg('l:', ObjC::msg('p:', $view, 'window'), 'windowNumber'),
+            null,
+            $escape,
+            $escape,
+            false,
+            53,
+        );
+        ObjC::msg(
+            'v:pb',
+            ObjC::msg('p:', ObjC::cls('NSApplication'), 'sharedApplication'),
+            'postEvent:atStart:',
+            $e,
+            true,
+        );
     }
 
     /** The view's NSDraggingDestination methods (the reference implementation's surface view's). */
@@ -202,9 +291,19 @@ final class Drag
         return [
             'draggingEntered:' => ['Q@:@', 'L(ppp)', $dragged],
             'draggingUpdated:' => ['Q@:@', 'L(ppp)', $dragged],
-            'draggingExited:' => ['v@:@', 'v(ppp)', function ($self, $cmd, $info) { self::dataEvent($self, $info, 'leave'); }],
+            'draggingExited:' => [
+                'v@:@',
+                'v(ppp)',
+                function ($self, $cmd, $info) {
+                    self::dataEvent($self, $info, 'leave');
+                },
+            ],
             'prepareForDragOperation:' => ['B@:@', 'b(ppp)', fn($self, $cmd, $info) => true],
-            'performDragOperation:' => ['B@:@', 'b(ppp)', fn($self, $cmd, $info) => self::dataEvent($self, $info, 'drop')],
+            'performDragOperation:' => [
+                'B@:@',
+                'b(ppp)',
+                fn($self, $cmd, $info) => self::dataEvent($self, $info, 'drop'),
+            ],
         ];
     }
 
@@ -212,7 +311,13 @@ final class Drag
     public static function paths($pasteboard): array
     {
         $classes = ObjC::msg('p:p', ObjC::cls('NSArray'), 'arrayWithObject:', ObjC::cls('NSURL'));
-        $options = ObjC::msg('p:pp', ObjC::cls('NSDictionary'), 'dictionaryWithObject:forKey:', ObjC::msg('p:b', ObjC::cls('NSNumber'), 'numberWithBool:', true), ObjC::str('NSPasteboardURLReadingFileURLsOnlyKey'));
+        $options = ObjC::msg(
+            'p:pp',
+            ObjC::cls('NSDictionary'),
+            'dictionaryWithObject:forKey:',
+            ObjC::msg('p:b', ObjC::cls('NSNumber'), 'numberWithBool:', true),
+            ObjC::str('NSPasteboardURLReadingFileURLsOnlyKey'),
+        );
         $urls = ObjC::msg('p:pp', $pasteboard, 'readObjectsForClasses:options:', $classes, $options);
         $paths = [];
         for ($i = 0, $n = $urls === null ? 0 : ObjC::msg('L:', $urls, 'count'); $i < $n; $i++) {
@@ -235,7 +340,8 @@ final class Drag
     private static function dataEvent($view, $info, string $kind, ?DataDragEvent &$out = null): bool
     {
         $pb = ObjC::msg('p:', $info, 'draggingPasteboard');
-        $formats = []; $hasFiles = false;
+        $formats = [];
+        $hasFiles = false;
         $items = self::array(ObjC::msg('p:', $pb, 'pasteboardItems'));
         foreach ($items as $item) {
             foreach (self::array(ObjC::msg('p:', $item, 'types')) as $t) {
@@ -243,18 +349,28 @@ final class Drag
                 if ($f === Format::DRAG_SESSION) {
                     continue;
                 }
-                if (!in_array($f, $formats, true)) { $formats[] = $f; }
+                if (!in_array($f, $formats, true)) {
+                    $formats[] = $f;
+                }
                 if ($f === Format::FILE_LIST) {
                     $hasFiles = true;
-                    if (!in_array(Format::URI_LIST, $formats, true)) { $formats[] = Format::URI_LIST; }
+                    if (!in_array(Format::URI_LIST, $formats, true)) {
+                        $formats[] = Format::URI_LIST;
+                    }
                 }
             }
         }
         $event = ObjC::msg('p:', ObjC::msg('p:', ObjC::cls('NSApplication'), 'sharedApplication'), 'currentEvent');
         $mods = $event === null ? 0 : ObjC::msg('L:', $event, 'modifierFlags');
-        $suggested = ($mods & self::OPTION) !== 0 ? Operation::COPY : (($mods & self::COMMAND) !== 0 ? Operation::MOVE : Operation::NONE);
+        $suggested = ($mods & self::OPTION) !== 0
+            ? Operation::COPY
+            : (($mods & self::COMMAND) !== 0 ? Operation::MOVE : Operation::NONE);
         $session = ObjC::msg('p:p', $pb, 'stringForType:', ObjC::str(self::macType(Format::DRAG_SESSION)));
-        $d = new DataDragEvent(new Offer($formats, self::operations(ObjC::msg('L:', $info, 'draggingSourceOperationMask')), $suggested), $session === null ? '' : ObjC::phpStr($session), $hasFiles);
+        $d = new DataDragEvent(
+            new Offer($formats, self::operations(ObjC::msg('L:', $info, 'draggingSourceOperationMask')), $suggested),
+            $session === null ? '' : ObjC::phpStr($session),
+            $hasFiles,
+        );
         $out = $d;
         $p = ObjC::msg('q:qp', $view, 'convertPoint:fromView:', ObjC::msg('q:', $info, 'draggingLocation'), null);
         if ($kind === 'leave') {
@@ -288,7 +404,9 @@ final class Drag
                     $reps[] = Representation::bytes($f, $b);
                 }
             }
-            if ($reps !== []) { $dataItems[] = new Item(...$reps); }
+            if ($reps !== []) {
+                $dataItems[] = new Item(...$reps);
+            }
         }
         $d->data = new Data(...$dataItems);
         return (self::$onEvent)($view, 'drop', $d, $p->x, $p->y);
@@ -343,11 +461,13 @@ final class Drag
             unset(self::$providers[Mem::addr($p)]);
             ObjC::msg('v:', $p, 'release');
         }
-        if ($src['session'] !== null) { ObjC::msg('v:', $src['session'], 'release'); }
+        if ($src['session'] !== null) {
+            ObjC::msg('v:', $src['session'], 'release');
+        }
         ObjC::msg('v:', $src['obj'], 'autorelease'); // the callback still uses it: let it go once AppKit returns
         $op = $src['error'] !== null ? Operation::NONE : self::operations($operation);
         $canceled = $op === Operation::NONE && $src['error'] === null;
-        ($src['request']['done'])(new Result($op, $canceled, $src['error'], $canceled && $src['escaped'], $src['end']));
+        $src['request']['done'](new Result($op, $canceled, $src['error'], $canceled && $src['escaped'], $src['end']));
     }
 
     /** The objects of an NSArray. @internal @return list<mixed> */
@@ -373,44 +493,85 @@ final class Drag
             return;
         }
         self::$defined = true;
-        ObjC::defineClass('MyPHPDragSource', 'NSObject', [
-            'draggingSession:sourceOperationMaskForDraggingContext:' => ['Q@:@q', 'L(pppl)', function ($self, $cmd, $session, $context) {
-                $src = self::$sources[Mem::addr($self)] ?? null;
-                return $src === null ? 0 : self::macOperations($src['request']['operations']);
-            }],
-            'draggingSession:endedAtPoint:operation:' => ['v@:@{CGPoint=dd}Q', 'v(pppqL)', function ($self, $cmd, $session, $point, $operation) {
-                if (isset(self::$sources[$key = Mem::addr($self)])) {
-                    // AppKit's tracking loop takes Escape itself: the event that ended the session tells it from letting go.
-                    $ev = ObjC::msg('p:', ObjC::msg('p:', ObjC::cls('NSApplication'), 'sharedApplication'), 'currentEvent');
-                    if ($ev !== null && ObjC::msg('L:', $ev, 'type') === 10 && ObjC::msg('S:', $ev, 'keyCode') === 53) { self::$sources[$key]['escaped'] = true; }
-                    self::$sources[$key]['end'] = new Point((int)round($point->x), (int)round(Screens::primaryHeight() - $point->y));
-                    self::finish($key, $operation);
-                }
-            }],
-        ], ['NSDraggingSource']);
-        ObjC::defineClass('MyPHPDragProvider', 'NSObject', [
-            'pasteboard:item:provideDataForType:' => ['v@:@@@', 'v(ppppp)', function ($self, $cmd, $board, $item, $type) {
-                [$key, $it] = self::$providers[Mem::addr($self)] ?? [null, null];
-                if ($key === null || !isset(self::$sources[$key])) {
-                    return;
-                }
-                $name = ObjC::phpStr($type);
-                if ($name === self::macType(Format::DRAG_SESSION)) {
-                    $b = self::$sources[$key]['request']['session'];
-                } else {
-                    $f = self::macFormat($name);
-                    try {
-                        $b = $it->read($f);
-                    } catch (\Throwable $e) {
-                        self::$sources[$key]['error'] = $e;
-                        return;
-                    }
-                    if ($f === Format::FILE_LIST || $name === self::URL) {
-                        $b = trim(explode("\n", $b)[0]); // one URL
-                    }
-                }
-                ObjC::msg('b:pp', $item, 'setData:forType:', ObjC::msg('p:sL', ObjC::cls('NSData'), 'dataWithBytes:length:', $b, strlen($b)), $type);
-            }],
-        ], ['NSPasteboardItemDataProvider']);
+        ObjC::defineClass(
+            'MyPHPDragSource',
+            'NSObject',
+            [
+                'draggingSession:sourceOperationMaskForDraggingContext:' => [
+                    'Q@:@q',
+                    'L(pppl)',
+                    function ($self, $cmd, $session, $context) {
+                        $src = self::$sources[Mem::addr($self)] ?? null;
+                        return $src === null ? 0 : self::macOperations($src['request']['operations']);
+                    },
+                ],
+                'draggingSession:endedAtPoint:operation:' => [
+                    'v@:@{CGPoint=dd}Q',
+                    'v(pppqL)',
+                    function ($self, $cmd, $session, $point, $operation) {
+                        if (isset(self::$sources[$key = Mem::addr($self)])) {
+                            // AppKit's tracking loop takes Escape itself: the event that ended the session tells it from letting go.
+                            $ev = ObjC::msg(
+                                'p:',
+                                ObjC::msg('p:', ObjC::cls('NSApplication'), 'sharedApplication'),
+                                'currentEvent',
+                            );
+                            if (
+                                $ev !== null
+                                && ObjC::msg('L:', $ev, 'type') === 10
+                                && ObjC::msg('S:', $ev, 'keyCode') === 53
+                            ) {
+                                self::$sources[$key]['escaped'] = true;
+                            }
+                            self::$sources[$key]['end'] = new Point(
+                                (int) round($point->x),
+                                (int) round(Screens::primaryHeight() - $point->y),
+                            );
+                            self::finish($key, $operation);
+                        }
+                    },
+                ],
+            ],
+            ['NSDraggingSource'],
+        );
+        ObjC::defineClass(
+            'MyPHPDragProvider',
+            'NSObject',
+            [
+                'pasteboard:item:provideDataForType:' => [
+                    'v@:@@@',
+                    'v(ppppp)',
+                    function ($self, $cmd, $board, $item, $type) {
+                        [$key, $it] = self::$providers[Mem::addr($self)] ?? [null, null];
+                        if ($key === null || !isset(self::$sources[$key])) {
+                            return;
+                        }
+                        $name = ObjC::phpStr($type);
+                        if ($name === self::macType(Format::DRAG_SESSION)) {
+                            $b = self::$sources[$key]['request']['session'];
+                        } else {
+                            $f = self::macFormat($name);
+                            try {
+                                $b = $it->read($f);
+                            } catch (\Throwable $e) {
+                                self::$sources[$key]['error'] = $e;
+                                return;
+                            }
+                            if ($f === Format::FILE_LIST || $name === self::URL) {
+                                $b = trim(explode("\n", $b)[0]); // one URL
+                            }
+                        }
+                        ObjC::msg(
+                            'b:pp',
+                            $item,
+                            'setData:forType:',
+                            ObjC::msg('p:sL', ObjC::cls('NSData'), 'dataWithBytes:length:', $b, strlen($b)),
+                            $type,
+                        );
+                    },
+                ],
+            ],
+            ['NSPasteboardItemDataProvider'],
+        );
     }
 }

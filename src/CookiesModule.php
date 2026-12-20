@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -15,19 +16,27 @@ use InvalidArgumentException;
 final class CookiesModule
 {
     /** @internal Session makes it */
-    public function __construct(private readonly Session $session) {}
+    public function __construct(
+        private readonly Session $session,
+    ) {}
 
     /**
      * The cookies $f chooses, sorted by domain, path and name.
      * @return list<Cookie>
      */
-    public function list(CookieFilter $f = new CookieFilter): array
+    public function list(CookieFilter $f = new CookieFilter()): array
     {
         $url = null;
         if ($f->url !== '') {
             $u = parse_url($f->url);
-            if ($u === false || !in_array(strtolower($u['scheme'] ?? ''), ['http', 'https'], true) || ($u['host'] ?? '') === '') {
-                throw new InvalidArgumentException("myphp: cookies: list needs an http or https URL, not \"{$f->url}\"");
+            if (
+                $u === false
+                || !in_array(strtolower($u['scheme'] ?? ''), ['http', 'https'], true)
+                || ($u['host'] ?? '') === ''
+            ) {
+                throw new InvalidArgumentException(
+                    "myphp: cookies: list needs an http or https URL, not \"{$f->url}\"",
+                );
             }
             $url = $u;
         }
@@ -36,14 +45,20 @@ final class CookiesModule
         foreach (Session::controller()->listCookies($this->session->dataStore()) as $c) {
             $c->domain = strtolower($c->domain);
             $host = str_starts_with($c->domain, '.') ? substr($c->domain, 1) : $c->domain;
-            if ($f->name !== '' && $c->name !== $f->name || $f->path !== '' && $c->path !== $f->path
+            if (
+                $f->name !== '' && $c->name !== $f->name
+                || $f->path !== '' && $c->path !== $f->path
                 || $domain !== '' && $host !== $domain && !str_ends_with($host, ".$domain")
-                || $url !== null && !Cookies::matchesURL($c, $url)) {
+                || $url !== null && !Cookies::matchesURL($c, $url)
+            ) {
                 continue;
             }
             $out[] = $c;
         }
-        usort($out, fn(Cookie $a, Cookie $b): int => [$a->domain, $a->path, $a->name] <=> [$b->domain, $b->path, $b->name]);
+        usort(
+            $out,
+            fn(Cookie $a, Cookie $b): int => [$a->domain, $a->path, $a->name] <=> [$b->domain, $b->path, $b->name],
+        );
         return $out;
     }
 
@@ -51,7 +66,7 @@ final class CookiesModule
     public function set(Cookie $c): void
     {
         $c = Cookies::normalize($c);
-        if ($c->expires !== null && $c->expires <= new DateTimeImmutable) {
+        if ($c->expires !== null && $c->expires <= new DateTimeImmutable()) {
             $this->delete($c);
             return;
         }

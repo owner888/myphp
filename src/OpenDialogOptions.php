@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -22,12 +23,20 @@ final class OpenDialogOptions
         public ?bool $files = null,
         public ?bool $directories = null,
     ) {
-        if (!$this->choosesFiles() && !$this->choosesDirectories()) { throw new \InvalidArgumentException('OpenDialogOptions: files and directories cannot both be false'); }
+        if (!$this->choosesFiles() && !$this->choosesDirectories()) {
+            throw new \InvalidArgumentException('OpenDialogOptions: files and directories cannot both be false');
+        }
     }
 
     /** Whether files can be chosen: $files, else not when $directory. */
-    public function choosesFiles(): bool { return $this->files ?? !$this->directory; }
+    public function choosesFiles(): bool
+    {
+        return $this->files ?? !$this->directory;
+    }
 
     /** Whether directories can be chosen: $directories, else $directory. */
-    public function choosesDirectories(): bool { return $this->directories ?? $this->directory; }
+    public function choosesDirectories(): bool
+    {
+        return $this->directories ?? $this->directory;
+    }
 }

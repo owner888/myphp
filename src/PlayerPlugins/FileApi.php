@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\PlayerPlugins;
@@ -21,14 +22,20 @@ final class FileApi extends Api
     public function list(string $path, array $options = []): ?array
     {
         $dir = rtrim($this->parsePath($path)[0], '/');
-        if (!is_dir($dir)) { return null; }
+        if (!is_dir($dir)) {
+            return null;
+        }
         $out = [];
         $walk = function (string $d) use (&$walk, &$out, $dir, $options): void {
             foreach (scandir($d) ?: [] as $f) {
-                if ($f === '.' || $f === '..') { continue; }
+                if ($f === '.' || $f === '..') {
+                    continue;
+                }
                 $full = "$d/$f";
                 $out[] = ['filename' => $f, 'path' => substr($full, strlen($dir)), 'isDir' => is_dir($full)];
-                if (($options['includeSubDir'] ?? false) === true && is_dir($full) && !is_link($full)) { $walk($full); }
+                if (($options['includeSubDir'] ?? false) === true && is_dir($full) && !is_link($full)) {
+                    $walk($full);
+                }
             }
         };
         $walk($dir);
@@ -40,9 +47,13 @@ final class FileApi extends Api
         $this->log("file.write $path: " . mb_strlen($content));
         [$file, $local] = $this->parsePath($path);
         if (!$local && file_exists($file)) {
-            $this->fail("Cannot overwrite existing file at $path. Overwriting is only supported for @tmp and @data files.");
+            $this->fail(
+                "Cannot overwrite existing file at $path. Overwriting is only supported for @tmp and @data files.",
+            );
         }
-        if (@file_put_contents($file, $content) === false) { $this->fail("Cannot write file: $file"); }
+        if (@file_put_contents($file, $content) === false) {
+            $this->fail("Cannot write file: $file");
+        }
     }
 
     /** Its text, of $options' encoding (iconv's names), UTF-8 by default. @param array<string, mixed> $options */
@@ -50,11 +61,15 @@ final class FileApi extends Api
     {
         $file = $this->parsePath($path)[0];
         $s = @file_get_contents($file);
-        if ($s === false) { $this->fail("Cannot read file: $file"); }
+        if ($s === false) {
+            $this->fail("Cannot read file: $file");
+        }
         $enc = $options['encoding'] ?? null;
         if (is_string($enc) && strcasecmp($enc, 'utf-8') !== 0 && strcasecmp($enc, 'utf8') !== 0) {
             $t = @iconv($enc, 'UTF-8', $s);
-            if ($t === false) { $this->fail("Unknown encoding \"$enc\""); }
+            if ($t === false) {
+                $this->fail("Unknown encoding \"$enc\"");
+            }
             return $t;
         }
         return $s;
@@ -70,14 +85,20 @@ final class FileApi extends Api
     {
         $this->log("file.delete $path");
         [$file, $local] = $this->parsePath($path);
-        if (!$local) { $this->fail('file.delete can only be called for @tmp and @data files.'); }
-        if (is_dir($file) ? !@rmdir($file) : !@unlink($file)) { $this->fail("Cannot delete file: $file"); }
+        if (!$local) {
+            $this->fail('file.delete can only be called for @tmp and @data files.');
+        }
+        if (is_dir($file) ? !@rmdir($file) : !@unlink($file)) {
+            $this->fail("Cannot delete file: $file");
+        }
     }
 
     public function move(string $source, string $dest): void
     {
         $this->log("file.move $source -> $dest");
-        if (!@rename($this->parsePath($source)[0], $this->parsePath($dest)[0])) { $this->fail("Cannot move file: $source"); }
+        if (!@rename($this->parsePath($source)[0], $this->parsePath($dest)[0])) {
+            $this->fail("Cannot move file: $source");
+        }
     }
 
     public function showInFinder(string $path): void
@@ -89,9 +110,13 @@ final class FileApi extends Api
     public function handle(string $path, string $mode): FileHandle
     {
         $file = $this->parsePath($path)[0];
-        if ($mode !== 'read' && $mode !== 'write') { $this->fail('file.handle: mode should be "read" or "write".'); }
+        if ($mode !== 'read' && $mode !== 'write') {
+            $this->fail('file.handle: mode should be "read" or "write".');
+        }
         $h = @fopen($file, $mode === 'read' ? 'rb' : 'r+b');
-        if ($h === false) { $this->fail('file.handle: cannot create file handle'); }
+        if ($h === false) {
+            $this->fail('file.handle: cannot create file handle');
+        }
         return new FileHandle($h, $mode === 'read');
     }
 }

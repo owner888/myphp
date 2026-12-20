@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -6,7 +7,9 @@ namespace MyPHP;
 use Closure;
 use DateTimeImmutable;
 use MyPHP\Native\Bundle;
-use MyPHP\Native\Update\{Feed, Format, Http};
+use MyPHP\Native\Update\Feed;
+use MyPHP\Native\Update\Format;
+use MyPHP\Native\Update\Http;
 use RuntimeException;
 
 /**
@@ -105,15 +108,21 @@ final class Updater
     public static function check(?Closure $canceled = null): ?Update
     {
         if (!self::enabled()) {
-            throw new ErrUpdatesDisabled;
+            throw new ErrUpdatesDisabled();
         }
-        return self::$source !== null ? self::checkSource(self::$source, self::key(), App::version(), $canceled, self::$prereleases)
+        return self::$source !== null
+            ? self::checkSource(self::$source, self::key(), App::version(), $canceled, self::$prereleases)
             : self::checkFeed(self::feed(), self::key(), App::version(), $canceled, self::$prereleases);
     }
 
     /** @internal what check() asks of a source of setSource() */
-    public static function checkSource(UpdateSource $s, string $key, string $current, ?Closure $canceled = null, bool $prereleases = false): ?Update
-    {
+    public static function checkSource(
+        UpdateSource $s,
+        string $key,
+        string $current,
+        ?Closure $canceled = null,
+        bool $prereleases = false,
+    ): ?Update {
         try {
             $json = $s->manifest($prereleases, $canceled);
             if (strlen($json) > Format::MAX_MANIFEST_SIZE) {
@@ -127,8 +136,13 @@ final class Updater
     }
 
     /** @internal what check() asks */
-    public static function checkFeed(string $feed, string $key, string $current, ?Closure $canceled = null, bool $prereleases = false): ?Update
-    {
+    public static function checkFeed(
+        string $feed,
+        string $key,
+        string $current,
+        ?Closure $canceled = null,
+        bool $prereleases = false,
+    ): ?Update {
         // Not the app's name: GitHub's release assets come from a store that answers 400 to a User-Agent
         // with bytes outside ASCII, as 云音乐's, for every file its CDN has not cached yet.
         Http::$userAgent = 'myphp-updater';
@@ -148,8 +162,8 @@ final class Updater
         if (Format::compare($m['version'], $current) <= 0) {
             return null;
         }
-        $date = DateTimeImmutable::createFromFormat(DATE_RFC3339, (string)($m['date'] ?? '')) ?: null;
-        return new Update($m['version'], (string)($m['notes'] ?? ''), $date, $m, $key, $current, $source);
+        $date = DateTimeImmutable::createFromFormat(DATE_RFC3339, (string) ($m['date'] ?? '')) ?: null;
+        return new Update($m['version'], (string) ($m['notes'] ?? ''), $date, $m, $key, $current, $source);
     }
 
     /** @internal what an update replaces: the app bundle */

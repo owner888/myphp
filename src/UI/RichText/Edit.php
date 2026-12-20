@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\RichText;
@@ -13,16 +14,28 @@ use Closure;
 final class Edit
 {
     /** @internal */
-    public function __construct(private readonly Document $d, private readonly ?UndoStep $step) {}
+    public function __construct(
+        private readonly Document $d,
+        private readonly ?UndoStep $step,
+    ) {}
 
     /** The text as the edit's changes so far left it. */
-    public function text(): Text { return $this->d->text; }
+    public function text(): Text
+    {
+        return $this->d->text;
+    }
 
     /** The selection as the edit's changes so far moved it. @return array{0: int, 1: int} [anchor, caret] */
-    public function selection(): array { return [$this->d->anchor, $this->d->caret]; }
+    public function selection(): array
+    {
+        return [$this->d->anchor, $this->d->caret];
+    }
 
     /** Selects the runes between $anchor and $caret. */
-    public function select(int $anchor, int $caret): void { $this->d->setSelection($anchor, $caret); }
+    public function select(int $anchor, int $caret): void
+    {
+        $this->d->setSelection($anchor, $caret);
+    }
 
     /** Replaces the runes from $start to $end with $text. */
     public function replace(int $start, int $end, Text $text): void

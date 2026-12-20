@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -32,8 +33,10 @@ final class MotionChannel
     /** That Context::jump set the value at $at. */
     public bool $jumped = false;
 
-    public function __construct(public float $value, public int $at)
-    {
+    public function __construct(
+        public float $value,
+        public int $at,
+    ) {
         $this->target = $value;
     }
 
@@ -47,14 +50,22 @@ final class MotionChannel
     public function retarget(float $target, Animation $a): void
     {
         $change = $target - $this->target; // how far the target moves: what an interpolating spring's initial velocity is a rate of
-        $this->target = $target; $this->moving = true; $this->jumped = false;
+        $this->target = $target;
+        $this->moving = true;
+        $this->jumped = false;
         if ($a->duration > 0 && $a->duration <= Animation::NONE) { // none: there in this frame, not the one after, as what follows a finger must be
-            $this->value = $target; $this->velocity = 0.0; $this->moving = false; $this->curve = false;
+            $this->value = $target;
+            $this->velocity = 0.0;
+            $this->moving = false;
+            $this->curve = false;
             return;
         }
         if ($a->duration > 0) {
-            $this->curve = true; $this->from = $this->value; $this->start = $this->at;
-            $this->duration = Motion::ns($a->duration); $this->ease = $a->ease ?? Easing::easeOut(...);
+            $this->curve = true;
+            $this->from = $this->value;
+            $this->start = $this->at;
+            $this->duration = Motion::ns($a->duration);
+            $this->ease = $a->ease ?? Easing::easeOut(...);
             return;
         }
         $this->curve = false;
@@ -75,7 +86,10 @@ final class MotionChannel
             return;
         }
         if ($a->delay > 0) {
-            $this->pending = true; $this->pendingTo = $to; $this->pendingAt = $now + Motion::ns($a->delay); $this->pendingAnim = $a;
+            $this->pending = true;
+            $this->pendingTo = $to;
+            $this->pendingAt = $now + Motion::ns($a->delay);
+            $this->pendingAnim = $a;
         } else {
             $this->pending = false;
             $this->retarget($to, $a);
@@ -85,17 +99,20 @@ final class MotionChannel
     /** Moves the value, and where it goes, by $d, as what it is relative to moves: it goes on as it went. */
     public function shift(float $d): void
     {
-        $this->value += $d; $this->target += $d; $this->from += $d; $this->pendingTo += $d;
+        $this->value += $d;
+        $this->target += $d;
+        $this->from += $d;
+        $this->pendingTo += $d;
     }
 
     /** Scales the value, where it goes and how fast, from $was to $to, as what it is a part of grows or shrinks: it goes on as it went, in proportion; a value at $was goes exactly to $to. */
     public function scale(float $was, float $to): void
     {
-        $this->value = $this->value * $to / $was;
-        $this->velocity = $this->velocity * $to / $was;
-        $this->target = $this->target * $to / $was;
-        $this->from = $this->from * $to / $was;
-        $this->pendingTo = $this->pendingTo * $to / $was;
+        $this->value = ($this->value * $to) / $was;
+        $this->velocity = ($this->velocity * $to) / $was;
+        $this->target = ($this->target * $to) / $was;
+        $this->from = ($this->from * $to) / $was;
+        $this->pendingTo = ($this->pendingTo * $to) / $was;
     }
 
     /** Moves the value to $now, heading for a pending target when its delay is over on the way. */
@@ -129,25 +146,38 @@ final class MotionChannel
         }
         if ($this->curve) {
             $d = $this->duration / 1e9;
-            $t = ($now - $this->start) / 1e9 / $d;
+            $t = (($now - $this->start) / 1e9) / $d;
             if ($t >= 1) {
-                $this->value = $this->target; $this->velocity = 0.0; $this->moving = false;
+                $this->value = $this->target;
+                $this->velocity = 0.0;
+                $this->moving = false;
                 return;
             }
             $t = max($t, 0.0);
             $span = $this->target - $this->from;
             $ease = $this->ease;
-            $this->value = $this->from + $span * $ease($t);
+            $this->value = $this->from + ($span * $ease($t));
             // The slope of the easing, for a spring taking over.
             $h = 1e-3;
-            $lo = max($t - $h, 0.0); $hi = min($t + $h, 1.0);
-            $this->velocity = $span * ($ease($hi) - $ease($lo)) / ($hi - $lo) / $d;
+            $lo = max($t - $h, 0.0);
+            $hi = min($t + $h, 1.0);
+            $this->velocity = (($span * ($ease($hi) - $ease($lo))) / ($hi - $lo)) / $d;
             return;
         }
-        [$x, $v] = Motion::solveSpring($this->value - $this->target, $this->velocity, $this->m, $this->k, $this->c, $dt);
-        $this->value = $this->target + $x; $this->velocity = $v;
-        if (abs($x) <= $this->eps && abs($v) <= $this->eps * sqrt($this->k / $this->m)) {
-            $this->value = $this->target; $this->velocity = 0.0; $this->moving = false;
+        [$x, $v] = Motion::solveSpring(
+            $this->value - $this->target,
+            $this->velocity,
+            $this->m,
+            $this->k,
+            $this->c,
+            $dt,
+        );
+        $this->value = $this->target + $x;
+        $this->velocity = $v;
+        if (abs($x) <= $this->eps && abs($v) <= ($this->eps * sqrt($this->k / $this->m))) {
+            $this->value = $this->target;
+            $this->velocity = 0.0;
+            $this->moving = false;
         }
     }
 }

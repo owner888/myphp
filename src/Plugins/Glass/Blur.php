@@ -1,9 +1,12 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Glass;
 
-use MyPHP\UI\{LinearGradient, Material, Painter};
+use MyPHP\UI\LinearGradient;
+use MyPHP\UI\Material;
+use MyPHP\UI\Painter;
 
 /**
  * A backdrop blur, a material: what was painted under
@@ -95,7 +98,7 @@ final class Blur implements Material
         }
         // The levels' his, from the most down, halving.
         $his = [$most];
-        for ($h = $most; $h > self::FINEST_LEVEL && $h / 2 > $least;) {
+        for ($h = $most; $h > self::FINEST_LEVEL && ($h / 2) > $least;) {
             $h /= 2;
             $his[] = $h;
         }
@@ -103,7 +106,7 @@ final class Blur implements Material
         $lo = $least;
         for ($i = count($his) - 1; $i >= 0; $i--) {
             $hi = $his[$i];
-            $levels[] = [sqrt($hi * $hi - $lo * $lo), $lo, $hi];
+            $levels[] = [sqrt(($hi * $hi) - ($lo * $lo)), $lo, $hi];
             $lo = $hi;
         }
         return $levels;
@@ -120,19 +123,23 @@ final class Blur implements Material
     public static function maskLine(array $r, LinearGradient $g): array
     {
         $a = deg2rad($g->angle);
-        $dx = sin($a); $dy = -cos($a);
+        $dx = sin($a);
+        $dy = -cos($a);
         $half = (abs($r[2] * $dx) + abs($r[3] * $dy)) / 2;
-        $cx = $r[0] + $r[2] / 2; $cy = $r[1] + $r[3] / 2;
-        [$x0, $y0, $x1, $y1] = [$cx - $dx * $half, $cy - $dy * $half, $cx + $dx * $half, $cy + $dy * $half];
+        $cx = $r[0] + ($r[2] / 2);
+        $cy = $r[1] + ($r[3] / 2);
+        [$x0, $y0, $x1, $y1] = [$cx - ($dx * $half), $cy - ($dy * $half), $cx + ($dx * $half), $cy + ($dy * $half)];
         [$start, $end] = [$g->start, $g->end];
         if ($start == 0 && $end == 0) {
             $end = 1;
         }
-        $sx = $x0 + ($x1 - $x0) * $start; $sy = $y0 + ($y1 - $y0) * $start;
-        $ex = $x0 + ($x1 - $x0) * $end; $ey = $y0 + ($y1 - $y0) * $end;
-        if ($end - $start < 0.5 / max(2 * $half, 1)) {
+        $sx = $x0 + (($x1 - $x0) * $start);
+        $sy = $y0 + (($y1 - $y0) * $start);
+        $ex = $x0 + (($x1 - $x0) * $end);
+        $ey = $y0 + (($y1 - $y0) * $end);
+        if (($end - $start) < (0.5 / max(2 * $half, 1))) {
             // Stops at one place: a hard edge, half a pixel wide.
-            [$ex, $ey] = [$sx + $dx * 0.5, $sy + $dy * 0.5];
+            [$ex, $ey] = [$sx + ($dx * 0.5), $sy + ($dy * 0.5)];
         }
         return [$sx, $sy, $ex, $ey];
     }
@@ -152,25 +159,28 @@ final class Blur implements Material
         }
         // Along the line, the blur is lo at tc, and more on one side of it:
         // the side of the half-plane n·p > c.
-        $dx = $line[2] - $line[0]; $dy = $line[3] - $line[1];
+        $dx = $line[2] - $line[0];
+        $dy = $line[3] - $line[1];
         $tc = ($lo - $at0) / ($at1 - $at0);
         [$nx, $ny] = [$dx, $dy];
-        $c = $line[0] * $dx + $line[1] * $dy + $tc * ($dx * $dx + $dy * $dy);
+        $c = ($line[0] * $dx) + ($line[1] * $dy) + ($tc * (($dx * $dx) + ($dy * $dy)));
         if ($at1 < $at0) {
             [$nx, $ny, $c] = [-$nx, -$ny, -$c];
         }
         $corners = [[$r[0], $r[1]], [$r[0] + $r[2], $r[1]], [$r[0] + $r[2], $r[1] + $r[3]], [$r[0], $r[1] + $r[3]]];
-        $x0 = $y0 = INF; $x1 = $y1 = -INF;
+        $x0 = $y0 = INF;
+        $x1 = $y1 = -INF;
         foreach ($corners as $i => $a) {
             $b = $corners[($i + 1) % 4];
-            $fa = $nx * $a[0] + $ny * $a[1] - $c; $fb = $nx * $b[0] + $ny * $b[1] - $c;
+            $fa = ($nx * $a[0]) + ($ny * $a[1]) - $c;
+            $fb = ($nx * $b[0]) + ($ny * $b[1]) - $c;
             $add = [];
             if ($fa > 0) {
                 $add[] = $a;
             }
-            if (($fa > 0) !== ($fb > 0)) {
+            if ($fa > 0 !== $fb > 0) {
                 $k = $fa / ($fa - $fb);
-                $add[] = [$a[0] + ($b[0] - $a[0]) * $k, $a[1] + ($b[1] - $a[1]) * $k];
+                $add[] = [$a[0] + (($b[0] - $a[0]) * $k), $a[1] + (($b[1] - $a[1]) * $k)];
             }
             foreach ($add as [$x, $y]) {
                 [$x0, $y0, $x1, $y1] = [min($x0, $x), min($y0, $y), max($x1, $x), max($y1, $y)];

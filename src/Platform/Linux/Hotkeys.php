@@ -1,11 +1,13 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Linux;
 
 use FFI;
 use FFI\CData;
-use MyPHP\Platform\{Accelerator, AppHandler};
+use MyPHP\Platform\Accelerator;
+use MyPHP\Platform\AppHandler;
 use RuntimeException;
 
 /**
@@ -29,7 +31,9 @@ final class Hotkeys
     /** @var array<int, array{0: int, 1: int}> the keycode and modifiers grabbed, by the shortcut's id */
     private array $grabs = [];
 
-    public function __construct(private readonly AppHandler $h) {}
+    public function __construct(
+        private readonly AppHandler $h,
+    ) {}
 
     /**
      * Makes global shortcuts bind through the XDG desktop portal, as on
@@ -95,8 +99,15 @@ final class Hotkeys
             throw new RuntimeException("myphp: the keyboard has no key for \"$accelerator\"");
         }
         $mods = 0;
-        foreach ([Accelerator::SHIFT => self::SHIFT, Accelerator::CTRL => self::CONTROL, Accelerator::ALT => self::MOD1, Accelerator::SUPER => self::MOD4] as $m => $xm) {
-            if ($a->has($m)) { $mods |= $xm; }
+        foreach ([
+            Accelerator::SHIFT => self::SHIFT,
+            Accelerator::CTRL => self::CONTROL,
+            Accelerator::ALT => self::MOD1,
+            Accelerator::SUPER => self::MOD4,
+        ] as $m => $xm) {
+            if ($a->has($m)) {
+                $mods |= $xm;
+            }
         }
         $root = $x->XDefaultRootWindow($dpy);
         $f->gdk_x11_display_error_trap_push($display);

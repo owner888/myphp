@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native\Build;
@@ -21,14 +22,19 @@ final class Cmd
     {
         // Into a file, read once it exited: a pipe stays open while a process it started holds it, as adb's server, which
         // `adb devices` starts and which on Windows inherits the pipe, so reading it to its end never ended.
-        $file = (string)tempnam(sys_get_temp_dir(), 'myphp-cmd');
-        $p = proc_open($cmd, [0 => ['file', self::NULL, 'r'], 1 => ['file', $file, 'w'], 2 => ['redirect', 1]], $pipes, $cwd);
+        $file = (string) tempnam(sys_get_temp_dir(), 'myphp-cmd');
+        $p = proc_open(
+            $cmd,
+            [0 => ['file', self::NULL, 'r'], 1 => ['file', $file, 'w'], 2 => ['redirect', 1]],
+            $pipes,
+            $cwd,
+        );
         if ($p === false) {
             @unlink($file);
             throw new RuntimeException("cannot run {$cmd[0]}");
         }
         $code = proc_close($p);
-        $out = (string)file_get_contents($file);
+        $out = (string) file_get_contents($file);
         @unlink($file); // on Windows not while a process it started still holds it: the temporary folder's then
         return [$code, $out];
     }
@@ -46,10 +52,20 @@ final class Cmd
     /** The path of $name on PATH, or '': on Windows with each extension of PATHEXT (.exe, .cmd), as cmd looks. */
     public static function look(string $name): string
     {
-        $exts = PHP_OS_FAMILY === 'Windows' ? ['', ...explode(';', strtolower((string)(getenv('PATHEXT') ?: '.com;.exe;.bat;.cmd')))] : [''];
-        foreach (explode(PATH_SEPARATOR, (string)getenv('PATH')) as $dir) {
+        $exts = PHP_OS_FAMILY === 'Windows'
+            ? ['', ...explode(';', strtolower((string) (getenv('PATHEXT') ?: '.com;.exe;.bat;.cmd')))]
+            : [''];
+        foreach (explode(PATH_SEPARATOR, (string) getenv('PATH')) as $dir) {
             foreach ($exts as $ext) {
-                if ($dir !== '' && is_file("$dir/$name$ext") && (PHP_OS_FAMILY === 'Windows' ? $ext !== '' || str_contains($name, '.') : is_executable("$dir/$name"))) {
+                if (
+                    $dir !== ''
+                    && is_file("$dir/$name$ext")
+                    && (
+                        PHP_OS_FAMILY === 'Windows'
+                            ? $ext !== '' || str_contains($name, '.')
+                            : is_executable("$dir/$name")
+                    )
+                ) {
                     return "$dir/$name$ext";
                 }
             }

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\RichText;
@@ -30,7 +31,7 @@ final class RtfState
 
     public function __construct()
     {
-        $this->a = new Attributes;
-        $this->para = new ParagraphStyle;
+        $this->a = new Attributes();
+        $this->para = new ParagraphStyle();
     }
 }

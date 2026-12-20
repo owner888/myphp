@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Text;
@@ -35,7 +36,9 @@ final class Style
         $out = [];
         foreach (explode(',', $family) as $f) {
             $f = trim(trim($f), '"\'');
-            if ($f !== '') { $out[] = $f; }
+            if ($f !== '') {
+                $out[] = $f;
+            }
         }
         return $out;
     }
@@ -61,7 +64,23 @@ final class Style
     /** What tells styles apart, for caches. */
     public function key(): string
     {
-        return $this->family . "\0" . $this->size . "\0" . $this->weight . "\0" . (int)$this->italic . "\0" . $this->lineHeight . "\0" . $this->letterSpacing . "\0" . $this->features . "\0" . $this->lang;
+        return (
+            $this->family
+            . "\0"
+            . $this->size
+            . "\0"
+            . $this->weight
+            . "\0"
+            . (int) $this->italic
+            . "\0"
+            . $this->lineHeight
+            . "\0"
+            . $this->letterSpacing
+            . "\0"
+            . $this->features
+            . "\0"
+            . $this->lang
+        );
     }
 
     /** A copy with what $with sets. @param array<string, mixed> $with */

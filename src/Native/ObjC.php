@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -37,18 +38,52 @@ final class ObjC
 
     /** Objective-C type encodings of the MAP letters, for block signatures. */
     private const ENCODING = [
-        'p' => '@', 'd' => 'd', 'f' => 'f', 'l' => 'q', 'L' => 'Q', 'i' => 'i', 'S' => 'S', 'b' => 'B',
-        's' => '*', 'v' => 'v', 'r' => '{CGRect={CGPoint=dd}{CGSize=dd}}', 'q' => '{CGPoint=dd}', 'z' => '{CGSize=dd}',
-        'k' => '{MTLClearColor=dddd}', 'R' => '{MTLRegion={MTLOrigin=QQQ}{MTLSize=QQQ}}', 'n' => '{_NSRange=QQ}',
-        'o' => '{MTLOrigin=QQQ}', 'Z' => '{MTLSize=QQQ}', 'T' => '{?=qiIq}', 'X' => '{?={?=qiIq}{?=qiIq}}',
+        'p' => '@',
+        'd' => 'd',
+        'f' => 'f',
+        'l' => 'q',
+        'L' => 'Q',
+        'i' => 'i',
+        'S' => 'S',
+        'b' => 'B',
+        's' => '*',
+        'v' => 'v',
+        'r' => '{CGRect={CGPoint=dd}{CGSize=dd}}',
+        'q' => '{CGPoint=dd}',
+        'z' => '{CGSize=dd}',
+        'k' => '{MTLClearColor=dddd}',
+        'R' => '{MTLRegion={MTLOrigin=QQQ}{MTLSize=QQQ}}',
+        'n' => '{_NSRange=QQ}',
+        'o' => '{MTLOrigin=QQQ}',
+        'Z' => '{MTLSize=QQQ}',
+        'T' => '{?=qiIq}',
+        'X' => '{?={?=qiIq}{?=qiIq}}',
         'F' => '{CAFrameRateRange=fff}',
     ];
 
     private const MAP = [
-        'p' => 'void*', 'd' => 'double', 'f' => 'float', 'l' => 'long', 'L' => 'unsigned long',
-        'i' => 'int', 'S' => 'unsigned short', 'b' => 'bool', 'r' => 'NSRect', 'q' => 'NSPoint', 'z' => 'CGSize',
-        'k' => 'MTLClearColor', 'R' => 'MTLRegion', 'n' => 'NSRange', 'o' => 'MTLOrigin', 'Z' => 'MTLSize',
-        's' => 'const char*', 'v' => 'void', 'T' => 'CMTime', 'X' => 'CMTimeRange', 'F' => 'CAFrameRateRange', 'M' => 'CATransform3D',
+        'p' => 'void*',
+        'd' => 'double',
+        'f' => 'float',
+        'l' => 'long',
+        'L' => 'unsigned long',
+        'i' => 'int',
+        'S' => 'unsigned short',
+        'b' => 'bool',
+        'r' => 'NSRect',
+        'q' => 'NSPoint',
+        'z' => 'CGSize',
+        'k' => 'MTLClearColor',
+        'R' => 'MTLRegion',
+        'n' => 'NSRange',
+        'o' => 'MTLOrigin',
+        'Z' => 'MTLSize',
+        's' => 'const char*',
+        'v' => 'void',
+        'T' => 'CMTime',
+        'X' => 'CMTimeRange',
+        'F' => 'CAFrameRateRange',
+        'M' => 'CATransform3D',
     ];
 
     /**
@@ -64,10 +99,10 @@ final class ObjC
         }
         // Intel Macs return NSRect through objc_msgSend_stret, which this bridge does not map. An iPhone's machine is its
         // model ("iPhone17,1"), not arm64: iOS is arm64 only, so its launcher's word (App::isIOS) is enough there.
-        if (PHP_OS_FAMILY !== 'Darwin' || (php_uname('m') !== 'arm64' && !App::isIOS())) {
+        if (PHP_OS_FAMILY !== 'Darwin' || php_uname('m') !== 'arm64' && !App::isIOS()) {
             throw new RuntimeException('MyPHP\Native\ObjC needs macOS on Apple Silicon, or iOS');
         }
-        self::$c = FFI::cdef("
+        self::$c = FFI::cdef('
             typedef struct { double x, y, w, h; } NSRect;
             typedef struct { double x, y; } NSPoint;
             typedef struct { double w, h; } CGSize;
@@ -93,12 +128,14 @@ final class ObjC
             bool  class_addMethod(void*, void*, void*, const char*);
             void* objc_getProtocol(const char*);
             bool  class_addProtocol(void*, void*);
-        ", '/usr/lib/libobjc.A.dylib');
+        ', '/usr/lib/libobjc.A.dylib');
         self::load($frameworks);
         self::$msgSend = self::$c->dlsym(self::$c->dlopen('/usr/lib/libobjc.A.dylib', 2), 'objc_msgSend');
         self::$msgSendSuper = self::$c->dlsym(self::$c->dlopen('/usr/lib/libobjc.A.dylib', 2), 'objc_msgSendSuper');
-        self::$globalBlockIsa = self::$c->dlsym(self::$c->dlopen('/usr/lib/libSystem.B.dylib', 2), '_NSConcreteGlobalBlock')
-            ?? throw new RuntimeException('_NSConcreteGlobalBlock');
+        self::$globalBlockIsa = self::$c->dlsym(
+            self::$c->dlopen('/usr/lib/libSystem.B.dylib', 2),
+            '_NSConcreteGlobalBlock',
+        ) ?? throw new RuntimeException('_NSConcreteGlobalBlock');
     }
 
     /** @param list<string> $frameworks system frameworks to dlopen: their classes register with the runtime */
@@ -113,8 +150,9 @@ final class ObjC
 
     public static function cls(string $name)
     {
-        return self::$cls[$name] ??= self::$c->objc_getClass($name)
-            ?? throw new RuntimeException("no Objective-C class $name");
+        return self::$cls[$name] ??= self::$c->objc_getClass($name) ?? throw new RuntimeException(
+            "no Objective-C class $name",
+        );
     }
 
     public static function sel(string $name)
@@ -130,7 +168,8 @@ final class ObjC
     public static function range(int $location, int $length)
     {
         $r = self::$c->new('NSRange');
-        $r->location = $location; $r->length = $length;
+        $r->location = $location;
+        $r->length = $length;
         return $r;
     }
 
@@ -145,7 +184,8 @@ final class ObjC
     {
         $fn = self::$sendSuper[$sig] ??= self::sender($sig, true);
         $s = self::$c->new('objc_super');
-        $s->receiver = $recv; $s->super_class = self::cls($super);
+        $s->receiver = $recv;
+        $s->super_class = self::cls($super);
         return $fn(FFI::addr($s), self::sel($sel), ...$args);
     }
 
@@ -156,7 +196,10 @@ final class ObjC
         foreach (str_split($args) as $ch) {
             $params[] = self::MAP[$ch];
         }
-        return self::$c->cast(self::MAP[$ret] . '(*)(' . implode(',', $params) . ')', $super ? self::$msgSendSuper : self::$msgSend);
+        return self::$c->cast(
+            self::MAP[$ret] . '(*)(' . implode(',', $params) . ')',
+            $super ? self::$msgSendSuper : self::$msgSend,
+        );
     }
 
     /**
@@ -247,14 +290,18 @@ final class ObjC
     public static function point(float $x, float $y)
     {
         $p = self::$c->new('NSPoint');
-        $p->x = $x; $p->y = $y;
+        $p->x = $x;
+        $p->y = $y;
         return $p;
     }
 
     public static function rect(float $x, float $y, float $w, float $h)
     {
         $r = self::$c->new('NSRect');
-        $r->x = $x; $r->y = $y; $r->w = $w; $r->h = $h;
+        $r->x = $x;
+        $r->y = $y;
+        $r->w = $w;
+        $r->h = $h;
         return $r;
     }
 
@@ -282,14 +329,18 @@ final class ObjC
      */
     public static function textOf($obj): string
     {
-        if ($obj === null) { return ''; }
+        if ($obj === null) {
+            return '';
+        }
         $responds = fn(string $sel): bool => self::msg('b:p', $obj, 'respondsToSelector:', self::sel($sel));
         if ($responds('string')) {
             $obj = self::msg('p:', $obj, 'string');
         } elseif (!$responds('UTF8String') && $responds('stringValue')) {
             $obj = self::msg('p:', $obj, 'stringValue');
         }
-        return $obj !== null && self::msg('b:p', $obj, 'respondsToSelector:', self::sel('UTF8String')) ? self::phpStr($obj) : '';
+        return $obj !== null && self::msg('b:p', $obj, 'respondsToSelector:', self::sel('UTF8String'))
+            ? self::phpStr($obj)
+            : '';
     }
 
     public static function phpStr($nsString): string

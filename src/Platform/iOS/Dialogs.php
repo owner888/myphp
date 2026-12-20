@@ -1,14 +1,19 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\iOS;
 
 use Closure;
+use MyPHP\MessageOptions;
+use MyPHP\MessageResult;
 use MyPHP\Native\iOS;
+use MyPHP\OpenDialogOptions;
 use MyPHP\Platform;
 use MyPHP\Platform\FileTypes;
 use MyPHP\Platform\Unsupported;
-use MyPHP\{MessageOptions, MessageResult, OpenDialogOptions, SaveDialogOptions, Window};
+use MyPHP\SaveDialogOptions;
+use MyPHP\Window;
 
 /**
  * iOS's dialogs: UIAlertController; for files UIDocumentPickerViewController, or PHPickerViewController
@@ -20,9 +25,9 @@ final class Dialogs implements Platform\Dialogs
 {
     private static int $nextCallbackId = 1;
 
-    public function __construct(private readonly Backend $b)
-    {
-    }
+    public function __construct(
+        private readonly Backend $b,
+    ) {}
 
     public function message(MessageOptions $o, array $buttons, int $cancel): MessageResult
     {
@@ -51,7 +56,7 @@ final class Dialogs implements Platform\Dialogs
             $detail,
             $btnArray !== null ? \FFI::addr($btnArray[0]) : null,
             $btnCount,
-            $id
+            $id,
         );
 
         // Spin run loop until user taps a button in UIAlertController
@@ -62,12 +67,17 @@ final class Dialogs implements Platform\Dialogs
 
         return new MessageResult(
             response: max(0, $result),
-            checkbox: false
+            checkbox: false,
         );
     }
 
-    public function prompt(?Window $window, string $prompt, string $default, string $detail = '', ?Closure $check = null): ?string
-    {
+    public function prompt(
+        ?Window $window,
+        string $prompt,
+        string $default,
+        string $detail = '',
+        ?Closure $check = null,
+    ): ?string {
         throw new Unsupported('Dialog::prompt is not supported on iOS: ask in the window, with an input');
     }
 

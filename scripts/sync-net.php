@@ -1,4 +1,5 @@
 <?php
+
 // Copies the pure-PHP network stack MyPHP carries in src/Net from the pig checkout it is developed in
 // (github.com/owner888/pig: packages/async, the event loop over stream_select and fibers, and packages/ai/src/Http,
 // HTTP/1.1 and HTTP/2 over it), its namespaces made MyPHP's; and updates the standalone Composer packages
@@ -18,7 +19,12 @@ const ROOT = __DIR__ . '/..';
 const PACKAGES = [
     'packages/async/src' => ['Async', 'MyPHP\\Net\\Async', 'Pig\\Async', []],
     // The parser of server-sent events needs pig's JSON, and nothing here reads them yet; the retries are pig's providers'.
-    'packages/ai/src/Http' => ['Http', 'MyPHP\\Net\\Http', 'Pig\\Ai\\Http', ['SseParser.php', 'SseEvent.php', 'Retrying.php']],
+    'packages/ai/src/Http' => [
+        'Http',
+        'MyPHP\\Net\\Http',
+        'Pig\\Ai\\Http',
+        ['SseParser.php', 'SseEvent.php', 'Retrying.php'],
+    ],
 ];
 
 /** What src/Net holds, as pig has it now: path under src/Net => contents. @return array<string, string> */
@@ -32,8 +38,10 @@ function wanted(string $pig, string $asyncNs = 'MyPHP\\Net\\Async', string $http
         $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS));
         foreach ($files as $f) {
             $rel = substr($f->getPathname(), strlen($dir) + 1);
-            if ($f->getExtension() !== 'php' || in_array($rel, $skip, true)) { continue; }
-            $text = (string)file_get_contents($f->getPathname());
+            if ($f->getExtension() !== 'php' || in_array($rel, $skip, true)) {
+                continue;
+            }
+            $text = (string) file_get_contents($f->getPathname());
             foreach ($map as $theirs => $ours) {
                 $text = str_replace($theirs, $ours, $text);
             }
@@ -49,9 +57,13 @@ function have(string $dir = ROOT . '/src/Net'): array
 {
     $out = [];
     foreach (PACKAGES as [$to]) {
-        if (!is_dir("$dir/$to")) { continue; }
-        foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator("$dir/$to", FilesystemIterator::SKIP_DOTS)) as $f) {
-            $out[substr($f->getPathname(), strlen($dir) + 1)] = (string)file_get_contents($f->getPathname());
+        if (!is_dir("$dir/$to")) {
+            continue;
+        }
+        foreach (new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator("$dir/$to", FilesystemIterator::SKIP_DOTS),
+        ) as $f) {
+            $out[substr($f->getPathname(), strlen($dir) + 1)] = (string) file_get_contents($f->getPathname());
         }
     }
     ksort($out);
@@ -64,7 +76,14 @@ $have = have();
 $differ = array_merge(
     array_map(fn(string $p) => "missing: $p", array_keys(array_diff_key($wanted, $have))),
     array_map(fn(string $p) => "not pig's: $p", array_keys(array_diff_key($have, $wanted))),
-    array_map(fn(string $p) => "differs: $p", array_keys(array_filter($wanted, fn(string $text, string $p) => isset($have[$p]) && $have[$p] !== $text, ARRAY_FILTER_USE_BOTH))),
+    array_map(
+        fn(string $p) => "differs: $p",
+        array_keys(array_filter(
+            $wanted,
+            fn(string $text, string $p) => isset($have[$p]) && $have[$p] !== $text,
+            ARRAY_FILTER_USE_BOTH,
+        )),
+    ),
 );
 $libWanted = wanted($pig, 'Owner888\\Async', 'Owner888\\Http');
 $standalone = [];
@@ -72,9 +91,13 @@ foreach ([
     'Async/' => [getenv('PHP_ASYNC_HOME') ?: ROOT . '/../php-async', 'src/', 'php-async'],
     'Http/' => [getenv('PHP_HTTP_HOME') ?: ROOT . '/../php-http', 'src/Http/', 'php-http'],
 ] as $prefix => [$root, $directory, $name]) {
-    if (!is_dir("$root/src")) { continue; }
+    if (!is_dir("$root/src")) {
+        continue;
+    }
     foreach ($libWanted as $relative => $text) {
-        if (!str_starts_with($relative, $prefix)) { continue; }
+        if (!str_starts_with($relative, $prefix)) {
+            continue;
+        }
         $destination = $directory . substr($relative, strlen($prefix));
         $path = "$root/$destination";
         $standalone[$path] = $text;
@@ -84,7 +107,10 @@ foreach ([
     }
 }
 if (in_array('--check', $argv, true)) {
-    echo $differ === [] ? 'src/Net and available standalone packages match pig, ' . count($wanted) . " source files\n" : implode("\n", $differ) . "\n";
+    echo
+        $differ === []
+            ? 'src/Net and available standalone packages match pig, ' . count($wanted) . " source files\n"
+            : implode("\n", $differ) . "\n";
     exit($differ === [] ? 0 : 1);
 }
 foreach (array_keys(array_diff_key($have, $wanted)) as $p) {

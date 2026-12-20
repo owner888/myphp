@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Android;
@@ -6,7 +7,10 @@ namespace MyPHP\Platform\Android;
 use FFI;
 use MyPHP\Native\Android;
 use MyPHP\Platform;
-use MyPHP\Platform\{AppHandler, Menu, MenuItem, TrayHandler};
+use MyPHP\Platform\AppHandler;
+use MyPHP\Platform\Menu;
+use MyPHP\Platform\MenuItem;
+use MyPHP\Platform\TrayHandler;
 
 final class Backend implements Platform\Backend
 {
@@ -40,9 +44,7 @@ final class Backend implements Platform\Backend
 
     private bool $readyCalled = false;
 
-    public function init(\MyPHP\ActivationPolicy $policy): void
-    {
-    }
+    public function init(\MyPHP\ActivationPolicy $policy): void {}
 
     public function run(): void
     {
@@ -70,7 +72,7 @@ final class Backend implements Platform\Backend
 
     public function timer(float $seconds, \Closure $fn): void
     {
-        $this->timers[] = ['at' => hrtime(true) / 1e9 + $seconds, 'fn' => $fn];
+        $this->timers[] = ['at' => (hrtime(true) / 1e9) + $seconds, 'fn' => $fn];
     }
 
     public function step(): void
@@ -115,7 +117,7 @@ final class Backend implements Platform\Backend
                         $win?->destroySurface();
                         break;
                     case Android::EVENT_TOUCH:
-                        $win?->onTouch((int)$ev->action, (float)$ev->x, (float)$ev->y, (int)$ev->time_ms);
+                        $win?->onTouch((int) $ev->action, (float) $ev->x, (float) $ev->y, (int) $ev->time_ms);
                         break;
                     case Android::EVENT_IME_COMMIT:
                         $win?->onImeCommit(\FFI::string($ev->text));
@@ -127,11 +129,11 @@ final class Backend implements Platform\Backend
                         $win?->onImeDelete();
                         break;
                     case Android::EVENT_KEY:
-                        $win?->onKeyEvent((int)$ev->width, (int)$ev->action, (int)$ev->height);
+                        $win?->onKeyEvent((int) $ev->width, (int) $ev->action, (int) $ev->height);
                         break;
                     case Android::EVENT_CHOREOGRAPHER:
                         $needsRender = true;
-                        $choreoTimeMs = (int)$ev->time_ms;
+                        $choreoTimeMs = (int) $ev->time_ms;
                         break;
                     case Android::EVENT_PAUSE:
                         $win?->onPause();
@@ -142,26 +144,42 @@ final class Backend implements Platform\Backend
                         $this->h->didBecomeActive();
                         break;
                     case Android::EVENT_CONFIGURATION:
-                        $this->lastInsetsPx = [(int)$ev->insets[0], (int)$ev->insets[1], (int)$ev->insets[2], (int)$ev->insets[3], (int)$ev->keyboard];
-                        $this->theme()->setConfiguration((bool)$ev->night_mode, (float)$ev->font_scale, (bool)$ev->reduce_motion);
+                        $this->lastInsetsPx = [
+                            (int) $ev->insets[0],
+                            (int) $ev->insets[1],
+                            (int) $ev->insets[2],
+                            (int) $ev->insets[3],
+                            (int) $ev->keyboard,
+                        ];
+                        $this->theme()->setConfiguration(
+                            (bool) $ev->night_mode,
+                            (float) $ev->font_scale,
+                            (bool) $ev->reduce_motion,
+                        );
                         $this->h->themeChanged(); // App::systemChanged: the theme follows night mode, the font size and animations anew, unless the app set its own
-                        $win?->setInsets((int)$ev->insets[0], (int)$ev->insets[1], (int)$ev->insets[2], (int)$ev->insets[3], (int)$ev->keyboard);
+                        $win?->setInsets(
+                            (int) $ev->insets[0],
+                            (int) $ev->insets[1],
+                            (int) $ev->insets[2],
+                            (int) $ev->insets[3],
+                            (int) $ev->keyboard,
+                        );
                         break;
                     case Android::EVENT_DIALOG_RESULT:
-                        Dialogs::onDialogResult((int)$ev->width, (int)$ev->action);
+                        Dialogs::onDialogResult((int) $ev->width, (int) $ev->action);
                         break;
                     case Android::EVENT_BACK:
                         $win?->onBack();
                         break;
                     case Android::EVENT_ACCESS:
-                        $win?->onAccessAction((int)$ev->time_ms, (int)$ev->action, (int)$ev->width);
+                        $win?->onAccessAction((int) $ev->time_ms, (int) $ev->action, (int) $ev->width);
                         break;
                     case Android::EVENT_FILES_RESULT:
-                        Dialogs::onFilesResult((int)$ev->width);
+                        Dialogs::onFilesResult((int) $ev->width);
                         break;
                     case Android::EVENT_WEB_MESSAGE:
                         $msg = $f->myphp_take_web_message(); // whole, however long
-                        Page::onWebMessage((int)$ev->action, \FFI::string($msg));
+                        Page::onWebMessage((int) $ev->action, \FFI::string($msg));
                         $f->myphp_free_web_message($msg);
                         break;
                     case Android::EVENT_SIGNAL:
@@ -170,7 +188,10 @@ final class Backend implements Platform\Backend
                         break;
                 }
             } catch (\Throwable $e) {
-                \MyPHP\Logger::error("Exception in event dispatch: " . $e->getMessage() . "\n" . $e->getTraceAsString(), "android");
+                \MyPHP\Logger::error(
+                    'Exception in event dispatch: ' . $e->getMessage() . "\n" . $e->getTraceAsString(),
+                    'android',
+                );
                 throw $e;
             }
         }
@@ -185,7 +206,10 @@ final class Backend implements Platform\Backend
                 $win = Window::instance();
                 $win?->onFrame($choreoTimeMs);
             } catch (\Throwable $e) {
-                \MyPHP\Logger::error("Exception in onFrame: " . $e->getMessage() . "\n" . $e->getTraceAsString(), "android");
+                \MyPHP\Logger::error(
+                    'Exception in onFrame: ' . $e->getMessage() . "\n" . $e->getTraceAsString(),
+                    'android',
+                );
                 throw $e;
             }
         }
@@ -207,6 +231,7 @@ final class Backend implements Platform\Backend
     }
 
     public function updateMenuItem(MenuItem $it): void {}
+
     public function replaceSubmenu(int $id, Menu $m): void {}
 
     public function newWindow(\MyPHP\Window $w, \MyPHP\WindowOptions $o, bool $panel): Platform\Window
@@ -214,8 +239,23 @@ final class Backend implements Platform\Backend
         return $this->mainWindow ??= new Window($this, $w, $o, $panel);
     }
 
-    public function newPage(int $width, int $height, array $scripts, \Closure $onMessage, bool $devTools = false, $configuration = null, string $userAgent = '', float $zoom = 1.0, string $suffix = '', bool $swipe = false, bool $pinch = false, bool $autoplay = false, bool $throttle = true, bool $pip = false, $dataStore = null): Platform\Page
-    {
+    public function newPage(
+        int $width,
+        int $height,
+        array $scripts,
+        \Closure $onMessage,
+        bool $devTools = false,
+        $configuration = null,
+        string $userAgent = '',
+        float $zoom = 1.0,
+        string $suffix = '',
+        bool $swipe = false,
+        bool $pinch = false,
+        bool $autoplay = false,
+        bool $throttle = true,
+        bool $pip = false,
+        $dataStore = null,
+    ): Platform\Page {
         return new Page($onMessage, $scripts);
     }
 
@@ -293,7 +333,7 @@ final class Backend implements Platform\Backend
 
     public function symbols(): Platform\Symbols
     {
-        return $this->symbols ??= new Symbols; // Material Symbols for SF Symbol names
+        return $this->symbols ??= new Symbols(); // Material Symbols for SF Symbol names
     }
 
     private ?Secrets $secrets = null;
@@ -327,6 +367,7 @@ final class Backend implements Platform\Backend
     }
 
     public function removeNotification(string $id): void {}
+
     public function removeAllNotifications(): void {}
 
     public function webViewAvailable(): bool
@@ -335,6 +376,7 @@ final class Backend implements Platform\Backend
     }
 
     public function destroySession(string $id): void {}
+
     public function defaultDataStore(): ?Platform\DataStore
     {
         return null;

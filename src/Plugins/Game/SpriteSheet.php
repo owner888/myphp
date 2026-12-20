@@ -1,9 +1,12 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Game;
 
-use MyPHP\UI\{Image, ImageOptions, Painter};
+use MyPHP\UI\Image;
+use MyPHP\UI\ImageOptions;
+use MyPHP\UI\Painter;
 
 /**
  * Slices a texture atlas / sprite sheet Image into a uniform grid of tiles or frames
@@ -27,8 +30,8 @@ final class SpriteSheet
     ) {
         $tw = max(1, $this->tileWidth + $this->spacing);
         $th = max(1, $this->tileHeight + $this->spacing);
-        $this->columns = max(1, intdiv(max(0, $this->image->w - $this->margin * 2 + $this->spacing), $tw));
-        $this->rows = max(1, intdiv(max(0, $this->image->h - $this->margin * 2 + $this->spacing), $th));
+        $this->columns = max(1, intdiv(max(0, $this->image->w - ($this->margin * 2) + $this->spacing), $tw));
+        $this->rows = max(1, intdiv(max(0, $this->image->h - ($this->margin * 2) + $this->spacing), $th));
     }
 
     /**
@@ -38,9 +41,9 @@ final class SpriteSheet
      */
     public function rect(int $col, int $row): array
     {
-        $sx = $this->margin + $col * ($this->tileWidth + $this->spacing);
-        $sy = $this->margin + $row * ($this->tileHeight + $this->spacing);
-        return [(float)$sx, (float)$sy, (float)$this->tileWidth, (float)$this->tileHeight];
+        $sx = $this->margin + ($col * ($this->tileWidth + $this->spacing));
+        $sy = $this->margin + ($row * ($this->tileHeight + $this->spacing));
+        return [(float) $sx, (float) $sy, (float) $this->tileWidth, (float) $this->tileHeight];
     }
 
     /**
@@ -60,16 +63,26 @@ final class SpriteSheet
      *
      * @param array{0: float, 1: float, 2: float, 3: float} $dst
      */
-    public function drawTile(Painter $p, int $col, int $row, array $dst, ImageOptions $options = new ImageOptions): void
-    {
+    public function drawTile(
+        Painter $p,
+        int $col,
+        int $row,
+        array $dst,
+        ImageOptions $options = new ImageOptions(),
+    ): void {
         $p->imageRegion($this->image, $this->rect($col, $row), $dst, $options);
     }
 
     /**
      * Creates a sequenced SpriteAnimation from $count frames starting at ($fromCol, $row).
      */
-    public function animation(int $row, int $fromCol, int $count, float $stepTime = 0.1, bool $loop = true): SpriteAnimation
-    {
+    public function animation(
+        int $row,
+        int $fromCol,
+        int $count,
+        float $stepTime = 0.1,
+        bool $loop = true,
+    ): SpriteAnimation {
         $frames = [];
         for ($i = 0; $i < $count; $i++) {
             $col = $fromCol + $i;

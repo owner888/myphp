@@ -1,4 +1,5 @@
 <?php
+
 // A WebSocket from a web page, through the PHP plugin: the page talks to
 // "plugin:websocket" as the plugin's TypeScript client does
 // (src/Plugins/WebSocket/client/index.ts), here in plain JavaScript over
@@ -8,11 +9,13 @@
 // Run: myphp run -d macos examples/websocket [wss://url]
 declare(strict_types=1);
 
-use MyPHP\{App, Window, WindowOptions};
+use MyPHP\App;
 use MyPHP\Plugins\WebSocket\WebSocket;
+use MyPHP\Window;
+use MyPHP\WindowOptions;
 
 // MyPHP, and its declarative views (VStack, Text…): loaded already in a phone's app, whose launcher loads them
-class_exists(\MyPHP\App::class) || require __DIR__ . '/../../src/autoload.php';
+class_exists(\MyPHP\App::class) || (require __DIR__ . '/../../src/autoload.php');
 
 App::use(WebSocket::plugin());
 $url = $argv[1] ?? 'wss://ws.postman-echo.com/raw';
@@ -58,6 +61,11 @@ HTML;
 
 App::setName('WebSocket');
 App::whenReady(function () use ($html, $url) {
-    new Window(new WindowOptions(title: 'MyPHP — a WebSocket from a page', width: 620, height: 520, html: str_replace('__URL__', json_encode($url), $html)));
+    new Window(new WindowOptions(
+        title: 'MyPHP — a WebSocket from a page',
+        width: 620,
+        height: 520,
+        html: str_replace('__URL__', json_encode($url), $html),
+    ));
 });
 App::run();

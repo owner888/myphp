@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Media;
@@ -31,7 +32,14 @@ final class FilterPresets
         }
         return [
             'crop' => ['w' => ['text', ''], 'h' => ['text', ''], 'x' => ['text', ''], 'y' => ['text', '']],
-            'expand' => ['w' => ['text', ''], 'h' => ['text', ''], 'x' => ['text', ''], 'y' => ['text', ''], 'aspect' => ['text', '0'], 'round' => ['text', '1']],
+            'expand' => [
+                'w' => ['text', ''],
+                'h' => ['text', ''],
+                'x' => ['text', ''],
+                'y' => ['text', ''],
+                'aspect' => ['text', '0'],
+                'round' => ['text', '1'],
+            ],
             'sharpen' => ['msize' => ['int', 3, 13, 2, 5], 'amount' => ['float', 0.0, 1.5, 0.0]],
             'blur' => ['msize' => ['int', 3, 13, 2, 5], 'amount' => ['float', 0.0, 1.5, 0.0]],
             'delogo' => ['x' => ['text', '1'], 'y' => ['text', '1'], 'w' => ['text', '1'], 'h' => ['text', '1']],
@@ -45,7 +53,12 @@ final class FilterPresets
     /** The default value of parameter $p (all()'s). @param array<int, mixed> $p */
     public static function default(array $p): string|int|float
     {
-        return match ($p[0]) { 'text' => $p[1], 'int' => $p[4], 'float' => $p[3], 'choose' => $p[1][0] };
+        return match ($p[0]) {
+            'text' => $p[1],
+            'int' => $p[4],
+            'float' => $p[3],
+            'choose' => $p[1][0],
+        };
     }
 
     /**
@@ -58,12 +71,19 @@ final class FilterPresets
      */
     public static function filter(string $name, array $values): ?Filter
     {
-        $v = fn(string $k): string => (string)($values[$k] ?? '');
+        $v = fn(string $k): string => (string) ($values[$k] ?? '');
         return match ($name) {
             'crop' => Filter::of('crop', ['w' => $v('w'), 'h' => $v('h'), 'x' => $v('x'), 'y' => $v('y')]),
-            'expand' => Filter::of('expand', ['w' => $v('w'), 'h' => $v('h'), 'x' => $v('x'), 'y' => $v('y'), 'aspect' => $v('aspect'), 'round' => $v('round')]),
-            'sharpen' => Filter::unsharp((float)$values['amount'], (int)$values['msize']),
-            'blur' => Filter::unsharp(-(float)$values['amount'], (int)$values['msize']),
+            'expand' => Filter::of('expand', [
+                'w' => $v('w'),
+                'h' => $v('h'),
+                'x' => $v('x'),
+                'y' => $v('y'),
+                'aspect' => $v('aspect'),
+                'round' => $v('round'),
+            ]),
+            'sharpen' => Filter::unsharp((float) $values['amount'], (int) $values['msize']),
+            'blur' => Filter::unsharp(-(float) $values['amount'], (int) $values['msize']),
             'delogo' => Filter::lavfi('delogo', ['x' => $v('x'), 'y' => $v('y'), 'w' => $v('w'), 'h' => $v('h')]),
             'negative' => Filter::lavfi('lutrgb', ['r' => 'negval', 'g' => 'negval', 'b' => 'negval']),
             'vflip', 'hflip' => Filter::of($name),

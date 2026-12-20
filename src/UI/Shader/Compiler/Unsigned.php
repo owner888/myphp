@@ -1,4 +1,5 @@
 <?php
+
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
 // You may obtain a copy of the License at
@@ -18,7 +19,14 @@ declare(strict_types=1);
 namespace MyPHP\UI\Shader\Compiler;
 
 use Closure;
-use MyPHP\UI\Shader\Ir\{BasicType, Constant, Expr, ExprType, Stmt, StmtType, Type, TypeOf};
+use MyPHP\UI\Shader\Ir\BasicType;
+use MyPHP\UI\Shader\Ir\Constant;
+use MyPHP\UI\Shader\Ir\Expr;
+use MyPHP\UI\Shader\Ir\ExprType;
+use MyPHP\UI\Shader\Ir\Stmt;
+use MyPHP\UI\Shader\Ir\StmtType;
+use MyPHP\UI\Shader\Ir\Type;
+use MyPHP\UI\Shader\Ir\TypeOf;
 
 /** The typing of a block's integer constants, uint or int (unsigned.go). @internal */
 trait Unsigned
@@ -43,7 +51,7 @@ trait Unsigned
                 }
                 $index -= count($chain[$i]->vars);
             }
-            return new Type;
+            return new Type();
         };
     }
 
@@ -127,7 +135,7 @@ trait Unsigned
             }
         }
         if (!$ok) {
-            throw new Abort;
+            throw new Abort();
         }
     }
 }

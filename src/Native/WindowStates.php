@@ -1,9 +1,15 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
 
-use MyPHP\{App, Logger, PathName, Rectangle, WindowState, WindowStateStore};
+use MyPHP\App;
+use MyPHP\Logger;
+use MyPHP\PathName;
+use MyPHP\Rectangle;
+use MyPHP\WindowState;
+use MyPHP\WindowStateStore;
 
 /**
  * The states windows' state keys remember, loaded

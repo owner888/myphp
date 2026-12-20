@@ -1,10 +1,15 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
 
 use Closure;
-use MyPHP\Transfer\{Data, Drop, DragOptions, DropOptions, Offer};
+use MyPHP\Transfer\Data;
+use MyPHP\Transfer\DragOptions;
+use MyPHP\Transfer\Drop;
+use MyPHP\Transfer\DropOptions;
+use MyPHP\Transfer\Offer;
 
 /**
  * Drags the system carries: data dragged

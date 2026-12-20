@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -17,6 +18,7 @@ use Closure;
 final class MediaTicker
 {
     public const INTERVAL = 0.25;
+
     /** @var array<int, Closure(): void> what each player does at a tick, by its object id */
     private static array $ticks = [];
     private static $timer = null, $target = null;
@@ -29,16 +31,39 @@ final class MediaTicker
         }
         if (self::$target === null) {
             ObjC::defineClass('MyPHPMediaTicker', 'NSObject', [
-                'tick:' => ['v@:@', 'v(ppp)', function ($self, $cmd, $timer) {
-                    foreach (self::$ticks as $fn) {
-                        $fn();
-                    }
-                }],
+                'tick:' => [
+                    'v@:@',
+                    'v(ppp)',
+                    function ($self, $cmd, $timer) {
+                        foreach (self::$ticks as $fn) {
+                            $fn();
+                        }
+                    },
+                ],
             ]);
             self::$target = ObjC::msg('p:', ObjC::alloc('MyPHPMediaTicker'), 'init');
         }
-        self::$timer = ObjC::msg('p:', ObjC::msg('p:dpppb', ObjC::cls('NSTimer'), 'timerWithTimeInterval:target:selector:userInfo:repeats:', self::INTERVAL, self::$target, ObjC::sel('tick:'), null, true), 'retain');
-        ObjC::msg('v:pp', ObjC::msg('p:', ObjC::cls('NSRunLoop'), 'mainRunLoop'), 'addTimer:forMode:', self::$timer, Metal::commonMode());
+        self::$timer = ObjC::msg(
+            'p:',
+            ObjC::msg(
+                'p:dpppb',
+                ObjC::cls('NSTimer'),
+                'timerWithTimeInterval:target:selector:userInfo:repeats:',
+                self::INTERVAL,
+                self::$target,
+                ObjC::sel('tick:'),
+                null,
+                true,
+            ),
+            'retain',
+        );
+        ObjC::msg(
+            'v:pp',
+            ObjC::msg('p:', ObjC::cls('NSRunLoop'), 'mainRunLoop'),
+            'addTimer:forMode:',
+            self::$timer,
+            Metal::commonMode(),
+        );
     }
 
     public static function remove(object $player): void

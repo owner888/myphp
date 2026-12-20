@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -21,7 +22,10 @@ final class Mem
     {
         if (!isset(self::$c)) {
             // The C library's: the process's own elsewhere, the UCRT on Windows, whose FFI finds no function in the process at large.
-            self::$c = FFI::cdef('void* calloc(size_t, size_t); void free(void*);', PHP_OS_FAMILY === 'Windows' ? 'ucrtbase.dll' : null);
+            self::$c = FFI::cdef(
+                'void* calloc(size_t, size_t); void free(void*);',
+                PHP_OS_FAMILY === 'Windows' ? 'ucrtbase.dll' : null,
+            );
             self::$slot = self::$c->new('void*[1]');
             self::$slotInt = self::$c->cast('int64_t[1]', self::$slot); // a pointer's bytes (long is 32 bits on Windows)
         }
@@ -59,7 +63,9 @@ final class Mem
     /** Writes $s at integer address $addr. */
     public static function write(int $addr, string $s): void
     {
-        if ($s !== '') { FFI::memcpy(self::c()->cast('unsigned char*', $addr), $s, strlen($s)); }
+        if ($s !== '') {
+            FFI::memcpy(self::c()->cast('unsigned char*', $addr), $s, strlen($s));
+        }
     }
 
     /** The $n bytes at integer address $addr. */

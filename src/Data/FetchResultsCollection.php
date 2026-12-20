@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Data;
@@ -98,11 +99,15 @@ final class FetchResultsCollection implements RandomAccessCollection
         $from = $b * $this->batchSize;
         $ids = [];
         foreach (array_slice($this->entries, $from, $this->batchSize, true) as $i => $e) {
-            if (!is_object($e)) { $ids[$i] = $e; }
+            if (!is_object($e)) {
+                $ids[$i] = $e;
+            }
         }
         $made = $this->context->models($this->model, array_values($ids));
         foreach ($ids as $i => $id) {
-            $this->entries[$i] = $made[$id] ?? throw new \RuntimeException("data: the {$this->model} $id is gone from the store since it was fetched");
+            $this->entries[$i] = $made[$id] ?? throw new \RuntimeException(
+                "data: the {$this->model} $id is gone from the store since it was fetched",
+            );
         }
     }
 }

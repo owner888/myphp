@@ -1,11 +1,13 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
 
 use FFI;
 use FFI\CData;
-use MyPHP\Media\{Packet, Track};
+use MyPHP\Media\Packet;
+use MyPHP\Media\Track;
 use RuntimeException;
 
 /**
@@ -24,11 +26,23 @@ final class CoreMedia
      * VP9's vpcC is made from its first keyframe). VP9 and AV1 play where
      * the Mac decodes them in hardware (VP9 on Apple silicon, AV1 from M3).
      */
-    public const VIDEO = ['V_MPEG4/ISO/AVC' => ['avc1', 'avcC'], 'V_MPEGH/ISO/HEVC' => ['hvc1', 'hvcC'], 'V_VP9' => ['vp09', 'vpcC'], 'V_AV1' => ['av01', 'av1C']];
+    public const VIDEO = [
+        'V_MPEG4/ISO/AVC' => ['avc1', 'avcC'],
+        'V_MPEGH/ISO/HEVC' => ['hvc1', 'hvcC'],
+        'V_VP9' => ['vp09', 'vpcC'],
+        'V_AV1' => ['av01', 'av1C'],
+    ];
     /** Those the system decodes only with the decoders it adds (VTRegisterSupplementalVideoDecoderIfAvailable), in hardware. */
     private const SUPPLEMENTAL = ['vp09', 'av01'];
     /** Its audio codecs: their CoreAudio format and the frames a packet holds, 0 for as many as each packet says (Opus's, by its TOC byte). */
-    public const AUDIO = ['A_AAC' => ['aac ', 1024], 'A_AC3' => ['ac-3', 1536], 'A_EAC3' => ['ec-3', 1536], 'A_MPEG/L3' => ['.mp3', 1152], 'A_OPUS' => ['opus', 0], 'A_FLAC' => ['flac', 0]];
+    public const AUDIO = [
+        'A_AAC' => ['aac ', 1024],
+        'A_AC3' => ['ac-3', 1536],
+        'A_EAC3' => ['ec-3', 1536],
+        'A_MPEG/L3' => ['.mp3', 1152],
+        'A_OPUS' => ['opus', 0],
+        'A_FLAC' => ['flac', 0],
+    ];
 
     private static ?FFI $c = null, $vt = null;
 
@@ -123,7 +137,11 @@ final class CoreMedia
     public static function playable(Track $t): bool
     {
         return match ($t->type) {
-            Track::VIDEO => isset(self::VIDEO[$t->codec]) && (!in_array($type = self::VIDEO[$t->codec][0], self::SUPPLEMENTAL, true) || self::vt()->VTIsHardwareDecodeSupported(self::fourcc($type)) !== 0),
+            Track::VIDEO => isset(self::VIDEO[$t->codec])
+                && (
+                    !in_array($type = self::VIDEO[$t->codec][0], self::SUPPLEMENTAL, true)
+                    || self::vt()->VTIsHardwareDecodeSupported(self::fourcc($type)) !== 0
+                ),
             Track::AUDIO => self::audio($t) !== null,
             default => false,
         };
@@ -152,32 +170,84 @@ final class CoreMedia
                 throw new RuntimeException("myphp: track {$t->number} ({$t->codec}) has no $atom");
             }
             $data = ObjC::msg('p:sL', ObjC::cls('NSData'), 'dataWithBytes:length:', $record, strlen($record));
-            $atoms = ObjC::msg('p:pp', ObjC::cls('NSDictionary'), 'dictionaryWithObject:forKey:', $data, ObjC::str($atom));
+            $atoms = ObjC::msg(
+                'p:pp',
+                ObjC::cls('NSDictionary'),
+                'dictionaryWithObject:forKey:',
+                $data,
+                ObjC::str($atom),
+            );
             $ext = ObjC::msg('p:', ObjC::cls('NSMutableDictionary'), 'dictionary');
-            ObjC::msg('v:pp', $ext, 'setObject:forKey:', $atoms, ObjC::import($c->kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms));
+            ObjC::msg(
+                'v:pp',
+                $ext,
+                'setObject:forKey:',
+                $atoms,
+                ObjC::import($c->kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms),
+            );
             // The colors the container says, as AVFoundation's format of an MP4's colr says them: without them the layer takes
             // a Matroska AV1's PQ and BT.2020 for BT.709's (VideoToolbox's AV1 reads none of the sequence header's).
             $said = $t->colors;
             [$pri, $trc, $mtrx] = [$said['primaries'] ?? 2, $said['transfer'] ?? 2, $said['matrix'] ?? 2];
             [$m, $p, $tr] = self::colorNames($mtrx, $pri, $trc, $t->width, $t->height);
-            foreach ([['ColorPrimaries', $pri, $p], ['TransferFunction', $trc, $tr], ['YCbCrMatrix', $mtrx, $m]] as [$key, $code, $name]) {
-                if ($code === 2) { continue; } // none said: the decoder's own
-                ObjC::msg('v:pp', $ext, 'setObject:forKey:', ObjC::import($c->{"kCMFormatDescription{$key}_$name"}), ObjC::import($c->{"kCMFormatDescriptionExtension_$key"}));
+            foreach ([
+                ['ColorPrimaries',   $pri,  $p],
+                ['TransferFunction', $trc,  $tr],
+                ['YCbCrMatrix',      $mtrx, $m],
+            ] as [$key, $code, $name]) {
+                if ($code === 2) {
+                    continue;
+                } // none said: the decoder's own
+                ObjC::msg(
+                    'v:pp',
+                    $ext,
+                    'setObject:forKey:',
+                    ObjC::import($c->{"kCMFormatDescription{$key}_$name"}),
+                    ObjC::import($c->{"kCMFormatDescriptionExtension_$key"}),
+                );
             }
-            foreach (['MasteringDisplayColorVolume' => isset($said['mastering']) ? self::masteringDisplay($said['mastering']) : null, 'ContentLightLevelInfo' => isset($said['light']) ? self::contentLight($said['light']) : null] as $key => $bytes) {
-                if ($bytes === null) { continue; } // an HDR film's, for the system's tone mapping, as AVFoundation's format of an mdcv and a clli says them
+            foreach ([
+                'MasteringDisplayColorVolume' => isset($said['mastering'])
+                    ? self::masteringDisplay($said['mastering'])
+                    : null,
+                'ContentLightLevelInfo' => isset($said['light']) ? self::contentLight($said['light']) : null,
+            ] as $key => $bytes) {
+                if ($bytes === null) {
+                    continue;
+                } // an HDR film's, for the system's tone mapping, as AVFoundation's format of an mdcv and a clli says them
                 $data = ObjC::msg('p:sL', ObjC::cls('NSData'), 'dataWithBytes:length:', $bytes, strlen($bytes));
-                ObjC::msg('v:pp', $ext, 'setObject:forKey:', $data, ObjC::import($c->{"kCMFormatDescriptionExtension_$key"}));
+                ObjC::msg(
+                    'v:pp',
+                    $ext,
+                    'setObject:forKey:',
+                    $data,
+                    ObjC::import($c->{"kCMFormatDescriptionExtension_$key"}),
+                );
             }
             if (isset($said['full'])) {
-                ObjC::msg('v:pp', $ext, 'setObject:forKey:', ObjC::import($said['full'] ? $c->kCFBooleanTrue : $c->kCFBooleanFalse), ObjC::import($c->kCMFormatDescriptionExtension_FullRangeVideo));
+                ObjC::msg(
+                    'v:pp',
+                    $ext,
+                    'setObject:forKey:',
+                    ObjC::import($said['full'] ? $c->kCFBooleanTrue : $c->kCFBooleanFalse),
+                    ObjC::import($c->kCMFormatDescriptionExtension_FullRangeVideo),
+                );
             }
-            $st = $c->CMVideoFormatDescriptionCreate(null, self::fourcc($type), $t->width, $t->height, self::ptr($ext), FFI::addr($out));
+            $st = $c->CMVideoFormatDescriptionCreate(
+                null,
+                self::fourcc($type),
+                $t->width,
+                $t->height,
+                self::ptr($ext),
+                FFI::addr($out),
+            );
         } else {
             [$format, $frames] = self::audio($t) ?? throw new RuntimeException("myphp: no decoder for {$t->codec}");
             $asbd = $c->new('ASBD');
-            $asbd->rate = $t->sampleRate; $asbd->channels = $t->channels;
-            $asbd->format = self::fourcc($format); $asbd->framesPerPacket = $format === 'flac' ? self::flacBlock($t) : $frames;
+            $asbd->rate = $t->sampleRate;
+            $asbd->channels = $t->channels;
+            $asbd->format = self::fourcc($format);
+            $asbd->framesPerPacket = $format === 'flac' ? self::flacBlock($t) : $frames;
             $cookie = match ($format) {
                 'aac ' => $t->private !== '' ? $t->private : self::audioSpecificConfig($t),
                 'opus' => $t->private, // its OpusHead: the channels, their mapping, the pre-skip
@@ -189,7 +259,16 @@ final class CoreMedia
                 $buf = $c->new('unsigned char[' . strlen($cookie) . ']');
                 FFI::memcpy($buf, $cookie, strlen($cookie));
             }
-            $st = $c->CMAudioFormatDescriptionCreate(null, FFI::addr($asbd), 0, null, strlen($cookie), $buf === null ? null : FFI::addr($buf[0]), null, FFI::addr($out));
+            $st = $c->CMAudioFormatDescriptionCreate(
+                null,
+                FFI::addr($asbd),
+                0,
+                null,
+                strlen($cookie),
+                $buf === null ? null : FFI::addr($buf[0]),
+                null,
+                FFI::addr($out),
+            );
         }
         if ($st !== 0) {
             throw new RuntimeException("myphp: the format of {$t->codec} (track {$t->number}): CoreMedia error $st");
@@ -208,12 +287,28 @@ final class CoreMedia
     public static function colorNames(int $mtrx, int $pri, int $trc, int $w, int $h): array
     {
         $hd = $w >= 1280 || $h > 576;
-        if ($mtrx === 2) { $mtrx = $hd ? 1 : 6; }
-        if ($pri === 2) { $pri = $hd ? 1 : 6; }
+        if ($mtrx === 2) {
+            $mtrx = $hd ? 1 : 6;
+        }
+        if ($pri === 2) {
+            $pri = $hd ? 1 : 6;
+        }
         return [
-            match ($mtrx) { 5, 6 => 'ITU_R_601_4', 9, 10 => 'ITU_R_2020', default => 'ITU_R_709_2' },
-            match ($pri) { 9 => 'ITU_R_2020', 5, 6 => 'SMPTE_C', default => 'ITU_R_709_2' },
-            match ($trc) { 16 => 'SMPTE_ST_2084_PQ', 18 => 'ITU_R_2100_HLG', default => 'ITU_R_709_2' },
+            match ($mtrx) {
+                5, 6 => 'ITU_R_601_4',
+                9, 10 => 'ITU_R_2020',
+                default => 'ITU_R_709_2',
+            },
+            match ($pri) {
+                9 => 'ITU_R_2020',
+                5, 6 => 'SMPTE_C',
+                default => 'ITU_R_709_2',
+            },
+            match ($trc) {
+                16 => 'SMPTE_ST_2084_PQ',
+                18 => 'ITU_R_2100_HLG',
+                default => 'ITU_R_709_2',
+            },
         ];
     }
 
@@ -227,8 +322,20 @@ final class CoreMedia
     public static function masteringDisplay(array $m): string
     {
         [$rx, $ry, $gx, $gy, $bx, $by, $wx, $wy, $max, $min] = $m;
-        $xy = fn(float $v): int => max(0, min(50000, (int)round($v / 0.00002)));
-        return pack('n8N2', $xy($gx), $xy($gy), $xy($bx), $xy($by), $xy($rx), $xy($ry), $xy($wx), $xy($wy), (int)round($max * 10000), (int)round($min * 10000));
+        $xy = fn(float $v): int => max(0, min(50000, (int) round($v / 0.00002)));
+        return pack(
+            'n8N2',
+            $xy($gx),
+            $xy($gy),
+            $xy($bx),
+            $xy($by),
+            $xy($rx),
+            $xy($ry),
+            $xy($wx),
+            $xy($wy),
+            (int) round($max * 10000),
+            (int) round($min * 10000),
+        );
     }
 
     /** @internal SoftVideo: MaxCLL and MaxFALL as ContentLightLevelInfo takes them (an MP4's clli): 4 bytes, big-endian. @param array{0: int, 1: int} $l */
@@ -273,13 +380,21 @@ final class CoreMedia
             throw new RuntimeException('myphp: a FLAC packet of no frame header');
         }
         $code = ord($b[2]) >> 4;
-        if ($code === 1) { return 192; }
-        if ($code >= 2 && $code <= 5) { return 576 << ($code - 2); }
-        if ($code >= 8) { return 256 << ($code - 8); }
+        if ($code === 1) {
+            return 192;
+        }
+        if ($code >= 2 && $code <= 5) {
+            return 576 << ($code - 2);
+        }
+        if ($code >= 8) {
+            return 256 << ($code - 8);
+        }
         if ($code === 6 || $code === 7) {
             $lead = ord($b[4]);
             $n = 1; // the bytes of the frame's number: as many as its first byte's leading ones, else one
-            for ($bit = 0x80; $lead & $bit && $bit > 1; $bit >>= 1) { $n++; }
+            for ($bit = 0x80; $lead & $bit && $bit > 1; $bit >>= 1) {
+                $n++;
+            }
             $n = $n === 1 ? 1 : $n - 1;
             $at = 4 + $n;
             return $code === 6 ? ord($b[$at] ?? "\0") + 1 : unpack('n', $b, $at)[1] + 1;
@@ -291,7 +406,7 @@ final class CoreMedia
     private static function audioSpecificConfig(Track $t): string
     {
         $rates = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350];
-        $i = array_search((int)$t->sampleRate, $rates, true);
+        $i = array_search((int) $t->sampleRate, $rates, true);
         if ($i === false) {
             throw new RuntimeException("myphp: AAC at {$t->sampleRate} Hz");
         }
@@ -302,7 +417,9 @@ final class CoreMedia
     public static function time(float $seconds, int $scale = 90000): CData
     {
         $t = self::c()->new('CMTime');
-        $t->value = (int)round($seconds * $scale); $t->timescale = $scale; $t->flags = 1;
+        $t->value = (int) round($seconds * $scale);
+        $t->timescale = $scale;
+        $t->flags = 1;
         return $t;
     }
 
@@ -322,10 +439,22 @@ final class CoreMedia
         $c = self::c();
         $bb = self::block($p->data);
         $timing = $c->new('CMSampleTimingInfo');
-        $timing->duration = self::time($p->duration); $timing->pts = self::time($p->time);
-        $size = $c->new('size_t'); $size->cdata = strlen($p->data);
+        $timing->duration = self::time($p->duration);
+        $timing->pts = self::time($p->time);
+        $size = $c->new('size_t');
+        $size->cdata = strlen($p->data);
         $sb = $c->new('void*');
-        $st = $c->CMSampleBufferCreateReady(null, $bb, $format, 1, 1, FFI::addr($timing), 1, FFI::addr($size), FFI::addr($sb));
+        $st = $c->CMSampleBufferCreateReady(
+            null,
+            $bb,
+            $format,
+            1,
+            1,
+            FFI::addr($timing),
+            1,
+            FFI::addr($size),
+            FFI::addr($sb),
+        );
         $c->CFRelease($bb);
         if ($st !== 0) {
             throw new RuntimeException("myphp: a video sample buffer: CoreMedia error $st");
@@ -354,8 +483,11 @@ final class CoreMedia
         if ($read(2) !== 2) {
             throw new RuntimeException("myphp: track {$t->number} starts with no VP9 frame");
         }
-        $profile = $read(1); $profile |= $read(1) << 1;
-        if ($profile === 3) { $read(1); }
+        $profile = $read(1);
+        $profile |= $read(1) << 1;
+        if ($profile === 3) {
+            $read(1);
+        }
         if ($read(1) === 1 || $read(1) !== 0) { // show_existing_frame, frame_type: a keyframe is 0
             throw new RuntimeException("myphp: track {$t->number}'s first VP9 frame is no keyframe");
         }
@@ -372,19 +504,59 @@ final class CoreMedia
             $full = 1;
             [$sx, $sy] = [0, 0];
         }
-        $chroma = match (true) { $sx === 1 && $sy === 1 => 1, $sx === 1 => 2, default => 3 }; // 4:2:0 at the luma's first sample, 4:2:2, 4:4:4
+        $chroma = match (true) {
+            $sx === 1 && $sy === 1 => 1,
+            $sx === 1 => 2,
+            default => 3,
+        }; // 4:2:0 at the luma's first sample, 4:2:2, 4:4:4
         // The color space's matrix (ISO/IEC 23091-2): BT.601 and SMPTE 170 are 6, BT.709 1, SMPTE 240 7, BT.2020 9, RGB 0; unknown 2.
         $matrix = [0 => 2, 1 => 6, 2 => 1, 3 => 6, 4 => 7, 5 => 9, 6 => 2, 7 => 0][$space];
-        [$primaries, $transfer] = match ($space) { 2 => [1, 1], 5 => [9, 14], 1, 3 => [6, 6], 4 => [7, 7], default => [2, 2] };
+        [$primaries, $transfer] = match ($space) {
+            2 => [1, 1],
+            5 => [9, 14],
+            1, 3 => [6, 6],
+            4 => [7, 7],
+            default => [2, 2],
+        };
         // The container's where it says them: a VP9 frame has no transfer, an HDR film's PQ or HLG (YouTube's VP9.2) only there.
         $said = fn(string $k, int $own): int => ($t->colors[$k] ?? 2) !== 2 ? $t->colors[$k] : $own;
-        [$primaries, $transfer, $matrix] = [$said('primaries', $primaries), $said('transfer', $transfer), $said('matrix', $matrix)];
+        [$primaries, $transfer, $matrix] = [
+            $said('primaries', $primaries),
+            $said('transfer', $transfer),
+            $said('matrix', $matrix),
+        ];
         $area = $t->width * $t->height;
         $level = 62;
-        foreach ([10 => 36864, 11 => 73728, 20 => 122880, 21 => 245760, 30 => 552960, 31 => 983040, 40 => 2228224, 50 => 8912896, 60 => 35651584] as $l => $max) {
-            if ($area <= $max) { $level = $l; break; }
+        foreach ([
+            10 => 36864,
+            11 => 73728,
+            20 => 122880,
+            21 => 245760,
+            30 => 552960,
+            31 => 983040,
+            40 => 2228224,
+            50 => 8912896,
+            60 => 35651584,
+        ] as $l => $max) {
+            if ($area <= $max) {
+                $level = $l;
+                break;
+            }
         }
-        return pack('CC3CCCCCCn', 1, 0, 0, 0, $profile, $level, $depth << 4 | $chroma << 1 | $full, $primaries, $transfer, $matrix, 0);
+        return pack(
+            'CC3CCCCCCn',
+            1,
+            0,
+            0,
+            0,
+            $profile,
+            $level,
+            ($depth << 4) | ($chroma << 1) | $full,
+            $primaries,
+            $transfer,
+            $matrix,
+            0,
+        );
     }
 
     /**
@@ -404,8 +576,16 @@ final class CoreMedia
         }
         $toc = ord($p->data[0] ?? "\0");
         $config = $toc >> 3;
-        $size = match (true) { $config < 12 => [480, 960, 1920, 2880][$config % 4], $config < 16 => [480, 960][$config % 2], default => [120, 240, 480, 960][$config % 4] }; // SILK, hybrid, CELT
-        $count = match ($toc & 3) { 0 => 1, 1, 2 => 2, 3 => ord($p->data[1] ?? "\0") & 0x3f };
+        $size = match (true) {
+            $config < 12 => [480, 960, 1920, 2880][$config % 4],
+            $config < 16 => [480, 960][$config % 2],
+            default => [120, 240, 480, 960][$config % 4],
+        }; // SILK, hybrid, CELT
+        $count = match ($toc & 3) {
+            0 => 1,
+            1, 2 => 2,
+            3 => ord($p->data[1] ?? "\0") & 0x3f,
+        };
         return $size * $count;
     }
 
@@ -419,15 +599,29 @@ final class CoreMedia
     {
         $c = self::c();
         $asbd = $c->new('ASBD');
-        $asbd->rate = $rate; $asbd->format = self::fourcc('lpcm'); $asbd->flags = 9; // kAudioFormatFlagIsFloat | IsPacked
-        $asbd->bytesPerPacket = $asbd->bytesPerFrame = 4 * $channels; $asbd->framesPerPacket = 1; $asbd->channels = $channels; $asbd->bits = 32;
+        $asbd->rate = $rate;
+        $asbd->format = self::fourcc('lpcm');
+        $asbd->flags = 9; // kAudioFormatFlagIsFloat | IsPacked
+        $asbd->bytesPerPacket = $asbd->bytesPerFrame = 4 * $channels;
+        $asbd->framesPerPacket = 1;
+        $asbd->channels = $channels;
+        $asbd->bits = 32;
         $buf = null;
         if ($layout !== '') {
             $buf = $c->new('unsigned char[' . strlen($layout) . ']');
             FFI::memcpy($buf, $layout, strlen($layout));
         }
         $out = $c->new('void*');
-        $st = $c->CMAudioFormatDescriptionCreate(null, FFI::addr($asbd), strlen($layout), $buf === null ? null : FFI::addr($buf[0]), 0, null, null, FFI::addr($out));
+        $st = $c->CMAudioFormatDescriptionCreate(
+            null,
+            FFI::addr($asbd),
+            strlen($layout),
+            $buf === null ? null : FFI::addr($buf[0]),
+            0,
+            null,
+            null,
+            FFI::addr($out),
+        );
         if ($st !== 0) {
             throw new RuntimeException("myphp: the format of PCM of $channels channels: CoreMedia error $st");
         }
@@ -445,9 +639,20 @@ final class CoreMedia
     {
         $c = self::c();
         $bb = self::block($pcm);
-        $pts = $c->new('CMTime'); $pts->value = $at; $pts->timescale = $rate; $pts->flags = 1;
+        $pts = $c->new('CMTime');
+        $pts->value = $at;
+        $pts->timescale = $rate;
+        $pts->flags = 1;
         $sb = $c->new('void*');
-        $st = $c->CMAudioSampleBufferCreateReadyWithPacketDescriptions(null, $bb, $format, $frames, $pts, null, FFI::addr($sb));
+        $st = $c->CMAudioSampleBufferCreateReadyWithPacketDescriptions(
+            null,
+            $bb,
+            $format,
+            $frames,
+            $pts,
+            null,
+            FFI::addr($sb),
+        );
         $c->CFRelease($bb);
         if ($st !== 0) {
             throw new RuntimeException("myphp: a PCM sample buffer: CoreMedia error $st");
@@ -460,13 +665,25 @@ final class CoreMedia
     {
         $c = self::c();
         $bb = self::block($p->data);
-        $desc = $c->new('ASPD'); $desc->size = strlen($p->data);
+        $desc = $c->new('ASPD');
+        $desc->size = strlen($p->data);
         if ($c->CMAudioFormatDescriptionGetStreamBasicDescription($format)->framesPerPacket === 0) {
             $desc->variableFrames = $frames; // a format of packets of their own lengths (Opus)
         }
-        $pts = $c->new('CMTime'); $pts->value = $at; $pts->timescale = $rate; $pts->flags = 1;
+        $pts = $c->new('CMTime');
+        $pts->value = $at;
+        $pts->timescale = $rate;
+        $pts->flags = 1;
         $sb = $c->new('void*');
-        $st = $c->CMAudioSampleBufferCreateReadyWithPacketDescriptions(null, $bb, $format, 1, $pts, FFI::addr($desc), FFI::addr($sb));
+        $st = $c->CMAudioSampleBufferCreateReadyWithPacketDescriptions(
+            null,
+            $bb,
+            $format,
+            1,
+            $pts,
+            FFI::addr($desc),
+            FFI::addr($sb),
+        );
         $c->CFRelease($bb);
         if ($st !== 0) {
             throw new RuntimeException("myphp: an audio sample buffer: CoreMedia error $st");
@@ -482,8 +699,12 @@ final class CoreMedia
         }
         $c = self::c();
         $att = $c->CFArrayGetValueAtIndex($c->CMSampleBufferGetSampleAttachmentsArray($sb, true), 0);
-        if ($notSync) { $c->CFDictionarySetValue($att, $c->kCMSampleAttachmentKey_NotSync, $c->kCFBooleanTrue); }
-        if ($hidden) { $c->CFDictionarySetValue($att, $c->kCMSampleAttachmentKey_DoNotDisplay, $c->kCFBooleanTrue); }
+        if ($notSync) {
+            $c->CFDictionarySetValue($att, $c->kCMSampleAttachmentKey_NotSync, $c->kCFBooleanTrue);
+        }
+        if ($hidden) {
+            $c->CFDictionarySetValue($att, $c->kCMSampleAttachmentKey_DoNotDisplay, $c->kCFBooleanTrue);
+        }
     }
 
     /** Whether the sample of $sb is a keyframe: no NotSync attachment says it is not. */
@@ -503,7 +724,7 @@ final class CoreMedia
     {
         $c = self::c();
         $bb = $c->CMSampleBufferGetDataBuffer($sb);
-        return $bb === null ? 0 : (int)$c->CMBlockBufferGetDataLength($bb);
+        return $bb === null ? 0 : (int) $c->CMBlockBufferGetDataLength($bb);
     }
 
     /** The bytes of sample buffer $sb, as stored. */

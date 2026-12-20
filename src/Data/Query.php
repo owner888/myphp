@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Data;
@@ -37,9 +38,18 @@ final class Query implements IteratorAggregate, Countable
     public array|FetchResultsCollection $results {
         get {
             Observer::track($this->context, $this->model);
-            $key = [$this->filter === null ? null : Predicate::sql($this->filter, Schema::of($this->model)), array_map(fn(SortDescriptor $s) => [$s->keyPath, $s->order], $this->sort), $this->fetchLimit, $this->batchSize, $this->context->generation($this->model)];
+            $key = [
+                $this->filter === null ? null : Predicate::sql($this->filter, Schema::of($this->model)),
+                array_map(fn(SortDescriptor $s) => [$s->keyPath, $s->order], $this->sort),
+                $this->fetchLimit,
+                $this->batchSize,
+                $this->context->generation($this->model),
+            ];
             if ($key !== $this->fetched) {
-                $this->models = $this->context->fetch(new FetchDescriptor($this->model, $this->filter, $this->sort, $this->fetchLimit), $this->batchSize);
+                $this->models = $this->context->fetch(
+                    new FetchDescriptor($this->model, $this->filter, $this->sort, $this->fetchLimit),
+                    $this->batchSize,
+                );
                 $this->fetched = $key;
             }
             return $this->models;

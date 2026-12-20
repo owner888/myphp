@@ -1,13 +1,29 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Terminal;
 
 use MyPHP\L10n;
-use MyPHP\Plugins\Terminal\Vt\{Colors, Cursor, Gesture, KeyEncoder, MouseEncoder, Terminal as VtTerminal};
+use MyPHP\Plugins\Terminal\Vt\Colors;
+use MyPHP\Plugins\Terminal\Vt\Cursor;
+use MyPHP\Plugins\Terminal\Vt\Gesture;
+use MyPHP\Plugins\Terminal\Vt\KeyEncoder;
+use MyPHP\Plugins\Terminal\Vt\MouseEncoder;
+use MyPHP\Plugins\Terminal\Vt\Terminal as VtTerminal;
 use MyPHP\Text\System;
 use MyPHP\Transfer\Format;
-use MyPHP\UI\{Context, Menu, MenuItem, Node, Painter, Role, Runtime, TextInputClient, TextInputRange, TextInputSelection, TextState};
+use MyPHP\UI\Context;
+use MyPHP\UI\Menu;
+use MyPHP\UI\MenuItem;
+use MyPHP\UI\Node;
+use MyPHP\UI\Painter;
+use MyPHP\UI\Role;
+use MyPHP\UI\Runtime;
+use MyPHP\UI\TextInputClient;
+use MyPHP\UI\TextInputRange;
+use MyPHP\UI\TextInputSelection;
+use MyPHP\UI\TextState;
 
 /**
  * What a frame of the terminal needs from frame to frame:
@@ -37,7 +53,8 @@ use MyPHP\UI\{Context, Menu, MenuItem, Node, Painter, Role, Runtime, TextInputCl
  */
 final class View implements TextInputClient
 {
-    use ViewInput, ViewPaint;
+    use ViewInput;
+    use ViewPaint;
 
     /** The cursor blinks at this interval while the terminal has the focus. */
     private const BLINK = 0.6;
@@ -71,8 +88,10 @@ final class View implements TextInputClient
      */
     public bool $barHeld = false, $overBar = false, $barHover = false, $inView = false;
     public float $barGrab = 0.0;
+
     /** How wide the strip at the right edge is over which the scroll bar takes the pointer, in points. */
     private const SCROLLBAR_STRIP = 12;
+
     /** @var list<?RowCache> */
     public array $lines = [];
     /** @var array<string, list<\MyPHP\Text\Glyph>> shaped text, the most recent last */
@@ -107,8 +126,10 @@ final class View implements TextInputClient
     public \MyPHP\UI\Cursor $pointerAt = \MyPHP\UI\Cursor::Text;
     private bool $tracking = false;
     private int $modeShape = self::SHAPE_TEXT, $modeOsc = 0;
+
     /** Ghostty's pointer shapes (GhosttyMouseShape) the view picks itself: the arrow and the I-beam. */
     private const SHAPE_DEFAULT = 0, SHAPE_TEXT = 8;
+
     /** The link a click asked to open, and whether it is a file path, which the system does not open. */
     public string $opening = '';
     public bool $openingPath = false;
@@ -126,9 +147,10 @@ final class View implements TextInputClient
     private ?ClipboardRequest $clipPrompt = null;
     private bool $clipOpen = false, $prompted = false;
 
-    public function __construct(public Terminal $t)
-    {
-        $this->cursor = new Cursor;
+    public function __construct(
+        public Terminal $t,
+    ) {
+        $this->cursor = new Cursor();
         $this->preeditSelected = new TextInputRange(0, 0);
         $this->blinkStart = hrtime(true);
     }
@@ -140,7 +162,11 @@ final class View implements TextInputClient
         $rt = $c->runtime;
         if ($v->services !== $rt) {
             $v->services = $rt;
-            $t->draw = $rt === null ? null : function () use ($rt): void { $rt->changed(); };
+            $t->draw = $rt === null
+                ? null
+                : function () use ($rt): void {
+                    $rt->changed();
+                };
         }
         $v->sys = $c->metrics()->textSystem();
         // A terminal's grid is left to right in a right-to-left interface too.
@@ -155,7 +181,9 @@ final class View implements TextInputClient
         }
         $e->handleInput($v->input(...));
         $e->handleTextInput($v);
-        $e->draw(static function (Painter $p, array $r) use ($v): void { $v->paint($p->displayList(), $p->textPainter(), $r, $p->theme()); });
+        $e->draw(static function (Painter $p, array $r) use ($v): void {
+            $v->paint($p->displayList(), $p->textPainter(), $r, $p->theme());
+        });
         $e->contextMenu($v->menu(...));
         return $e;
     }
@@ -185,10 +213,40 @@ final class View implements TextInputClient
     {
         static $shapes = null;
         $shapes ??= array_map(fn(string $c) => \MyPHP\UI\Cursor::from($c), [
-            'default', 'context-menu', 'default' /* help */, 'pointer', 'default' /* progress */, 'default' /* wait */, 'crosshair' /* cell */, 'crosshair',
-            'text', 'vertical-text', 'alias', 'copy', 'move', 'not-allowed' /* no-drop */, 'not-allowed', 'grab', 'grabbing', 'move' /* all-scroll */,
-            'col-resize', 'row-resize', 'n-resize', 'e-resize', 's-resize', 'w-resize', 'nesw-resize' /* ne */, 'nwse-resize' /* nw */, 'nwse-resize' /* se */,
-            'nesw-resize' /* sw */, 'ew-resize', 'ns-resize', 'nesw-resize', 'nwse-resize', 'default' /* zoom-in */, 'default' /* zoom-out */,
+            'default',
+            'context-menu',
+            'default' /* help */,
+            'pointer',
+            'default' /* progress */,
+            'default' /* wait */,
+            'crosshair' /* cell */,
+            'crosshair',
+            'text',
+            'vertical-text',
+            'alias',
+            'copy',
+            'move',
+            'not-allowed' /* no-drop */,
+            'not-allowed',
+            'grab',
+            'grabbing',
+            'move' /* all-scroll */,
+            'col-resize',
+            'row-resize',
+            'n-resize',
+            'e-resize',
+            's-resize',
+            'w-resize',
+            'nesw-resize' /* ne */,
+            'nwse-resize' /* nw */,
+            'nwse-resize' /* se */,
+            'nesw-resize' /* sw */,
+            'ew-resize',
+            'ns-resize',
+            'nesw-resize',
+            'nwse-resize',
+            'default' /* zoom-in */,
+            'default' /* zoom-out */,
         ]);
         return $shapes[$shape] ?? \MyPHP\UI\Cursor::Default;
     }
@@ -217,7 +275,9 @@ final class View implements TextInputClient
                 $t->push(KeyEncoder::encodeFocus($focused));
             }
             // The hand over a link, and its underline, follow Command as it is pressed and let go of, with the pointer still.
-            [$this->hoverLink, $this->hoverPath, $this->hover] = $hovered ? $this->linkUnder($c->modifiers(), $this->pointer[0], $this->pointer[1]) : ['', false, null];
+            [$this->hoverLink, $this->hoverPath, $this->hover] = $hovered
+                ? $this->linkUnder($c->modifiers(), $this->pointer[0], $this->pointer[1])
+                : ['', false, null];
             $this->pointerAt = $this->pointerShape($t->term, $c->modifiers());
             $this->inView = $hovered;
             $this->barHover = $hovered && $this->overScrollbar($this->pointer[0], $this->pointer[1]);
@@ -272,7 +332,9 @@ final class View implements TextInputClient
     {
         $this->prompted = false;
         while ($this->reads !== [] && $this->answerRead($c, $term, $this->reads[0])) {
-            if ($this->clipPrompt === $this->reads[0]) { [$this->clipPrompt, $this->clipOpen] = [null, false]; }
+            if ($this->clipPrompt === $this->reads[0]) {
+                [$this->clipPrompt, $this->clipOpen] = [null, false];
+            }
             array_shift($this->reads);
         }
     }
@@ -305,7 +367,13 @@ final class View implements TextInputClient
             [$this->clipPrompt, $this->clipOpen] = [$r, true];
         }
         $tx = L10n::in(\MyPHP\App::locale());
-        $chosen = $c->alertDialog($this->clipOpen, $tx->get('clipboardRead'), $this->readMessage($r), $tx->get('clipboardReadDeny'), $tx->get('clipboardReadAllow'));
+        $chosen = $c->alertDialog(
+            $this->clipOpen,
+            $tx->get('clipboardRead'),
+            $this->readMessage($r),
+            $tx->get('clipboardReadDeny'),
+            $tx->get('clipboardReadAllow'),
+        );
         if ($chosen === -1) {
             return false;
         }
@@ -324,13 +392,19 @@ final class View implements TextInputClient
         $d = ($this->services->readClipboardData)(...$formats);
         $contents = [];
         foreach ([...$r->mimes, Format::TEXT] as $mime) {
-            if (!isset($contents[$mime]) && ($b = PasteOffer::readFormat($d, $mime)) !== '') { $contents[$mime] = $b; }
+            if (!isset($contents[$mime]) && ($b = PasteOffer::readFormat($d, $mime)) !== '') {
+                $contents[$mime] = $b;
+            }
         }
         $available = [];
         foreach (($this->services->clipboardFormats)() as $f) {
-            if (($m = PasteOffer::mime($f)) !== '' && !in_array($m, $available, true)) { $available[] = $m; }
+            if (($m = PasteOffer::mime($f)) !== '' && !in_array($m, $available, true)) {
+                $available[] = $m;
+            }
         }
-        if ($this->t->term === $term) { $term->answerClipboard($r->deferred, true, $contents, $available); } // a terminal closed since says nothing
+        if ($this->t->term === $term) {
+            $term->answerClipboard($r->deferred, true, $contents, $available);
+        } // a terminal closed since says nothing
     }
 
     /** What the prompt says a read asks for: the text it would read as one line of 200 characters at most, the types it asked for when the clipboard holds no text, or that the clipboard is empty. */
@@ -368,8 +442,12 @@ final class View implements TextInputClient
     /** Writes $s to the clipboard, and tells Options::$onCopy, by what copied it. */
     private function writeClipboard(string $s, CopySource $by): void
     {
-        if ($this->services !== null) { ($this->services->writeClipboard)($s); }
-        if (($on = $this->t->opts->onCopy) !== null) { $on($s, $by); }
+        if ($this->services !== null) {
+            ($this->services->writeClipboard)($s);
+        }
+        if (($on = $this->t->opts->onCopy) !== null) {
+            $on($s, $by);
+        }
     }
 
     /** The terminal's context menu. */
@@ -378,8 +456,9 @@ final class View implements TextInputClient
         $t = $this->t;
         $text = $t->term?->selectionText();
         $tx = L10n::in(\MyPHP\App::locale());
-        if ($this->menuItem($m, $tx->get('copy'), Action::ActionCopy)->disabled($text === null || $text === '')->chosen()) {
-            $this->writeClipboard((string)$text, CopySource::CopyUser);
+        if ($this->menuItem($m, $tx->get('copy'), Action::ActionCopy)->disabled($text === null
+        || $text === '')->chosen()) {
+            $this->writeClipboard((string) $text, CopySource::CopyUser);
         }
         if ($this->menuItem($m, $tx->get('paste'), Action::ActionPaste)->chosen()) {
             $this->paste();
@@ -389,7 +468,9 @@ final class View implements TextInputClient
         }
         $m->separator();
         // Clear clears as Command-K does, as Ghostty's: clearing the scrollback alone would change nothing on the screen.
-        if ($this->menuItem($m, $tx->get('clearTerminal'), Action::ActionClearScreen)->disabled($t->term?->altScreen() ?? false)->chosen()) {
+        if ($this->menuItem($m, $tx->get('clearTerminal'), Action::ActionClearScreen)->disabled(
+            $t->term?->altScreen() ?? false,
+        )->chosen()) {
             $this->clearScreen();
         }
     }
@@ -410,21 +491,34 @@ final class View implements TextInputClient
         if ($this->scale == 0) {
             return [0.0, 0.0, 0.0, 0.0];
         }
-        $cw = $this->cellW / $this->scale; $ch = $this->cellH / $this->scale;
-        return [$this->ox / $this->scale + $this->caretCell[0] * $cw, $this->oy / $this->scale + $this->caretCell[1] * $ch, $cw, $ch];
+        $cw = $this->cellW / $this->scale;
+        $ch = $this->cellH / $this->scale;
+        return [
+            ($this->ox / $this->scale) + ($this->caretCell[0] * $cw),
+            ($this->oy / $this->scale) + ($this->caretCell[1] * $ch),
+            $cw,
+            $ch,
+        ];
     }
 
     // The terminal as the client of the system's input methods: the text is the composition alone, at the cursor; what they commit goes to the program as typed (the reference implementation's TextCaret, InputText and InputCompose).
 
-    private static function units(string $s): int { return TextState::utf16Index($s, strlen($s)); }
+    private static function units(string $s): int
+    {
+        return TextState::utf16Index($s, strlen($s));
+    }
 
     public function textForRange(TextInputRange $r): array
     {
         $n = self::units($this->preedit);
         $r = $r->normalized();
-        $a = min($r->start, $n); $z = min($r->end, $n);
+        $a = min($r->start, $n);
+        $z = min($r->end, $n);
         $from = TextState::byteIndex($this->preedit, $a);
-        return [substr($this->preedit, $from, TextState::byteIndex($this->preedit, $z) - $from), new TextInputRange($a, $z)];
+        return [
+            substr($this->preedit, $from, TextState::byteIndex($this->preedit, $z) - $from),
+            new TextInputRange($a, $z),
+        ];
     }
 
     public function selection(): TextInputSelection
@@ -442,7 +536,9 @@ final class View implements TextInputClient
 
     public function replaceText(?TextInputRange $r, string $s): void
     {
-        if ($s !== '') { $this->typed($s); }
+        if ($s !== '') {
+            $this->typed($s);
+        }
         $this->preedit = '';
         $this->invalidate();
     }
@@ -472,5 +568,8 @@ final class View implements TextInputClient
         return [$this->caret(), new TextInputRange(0, 0)];
     }
 
-    public function indexForPoint(float $x, float $y): ?int { return null; }
+    public function indexForPoint(float $x, float $y): ?int
+    {
+        return null;
+    }
 }

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -13,34 +14,46 @@ final class MenuItem
     public ?NativeItem $p = null;
 
     /** @internal */
-    public function __construct(private MenuRun $run, public readonly int $seq, public readonly string $label) {}
+    public function __construct(
+        private MenuRun $run,
+        public readonly int $seq,
+        public readonly string $label,
+    ) {}
 
     /** Shows the item grayed out when $d is true: it cannot be chosen. */
     public function disabled(bool $d): static
     {
         $this->disabled = $d;
-        if ($this->p !== null) { $this->p->disabled = $d; }
+        if ($this->p !== null) {
+            $this->p->disabled = $d;
+        }
         return $this;
     }
 
     /** Shows the item as one that destroys (in red on a phone, as UIMenu's destructive attribute; SwiftUI's Button role .destructive). */
     public function destructive(bool $on = true): static
     {
-        if ($this->p !== null && $on) { $this->p->role = 'destructive'; }
+        if ($this->p !== null && $on) {
+            $this->p->role = 'destructive';
+        }
         return $this;
     }
 
     /** Shows SF Symbol $name at the item's start in a phone's context menu, as UIMenu's image (a SwiftUI Button's systemImage); null for none. */
     public function systemImage(?string $name): static
     {
-        if ($this->p !== null) { $this->p->systemImage = $name ?? ''; }
+        if ($this->p !== null) {
+            $this->p->systemImage = $name ?? '';
+        }
         return $this;
     }
 
     /** Shows $icon beside the label, as an NSMenuItem's image (the Share submenu's service icons); null for none. */
     public function icon(?\MyPHP\MenuIcon $icon): static
     {
-        if ($this->p !== null) { $this->p->icon = $icon; }
+        if ($this->p !== null) {
+            $this->p->icon = $icon;
+        }
         return $this;
     }
 
@@ -75,7 +88,9 @@ final class MenuItem
     /** Shows a key with modifiers (Key::COMMAND…, a Key code) by the item, as the shortcut that does the same; the view handles the key itself, as with Context::shortcut. */
     public function shortcut(int $mods, int $key): static
     {
-        if ($this->p !== null) { $this->p->accelerator = Runtime::accelerator($mods, $key); }
+        if ($this->p !== null) {
+            $this->p->accelerator = Runtime::accelerator($mods, $key);
+        }
         return $this;
     }
 

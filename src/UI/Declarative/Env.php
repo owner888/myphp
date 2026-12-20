@@ -1,9 +1,13 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
 
-use MyPHP\UI\{Context, Node, Route, Theme};
+use MyPHP\UI\Context;
+use MyPHP\UI\Node;
+use MyPHP\UI\Route;
+use MyPHP\UI\Theme;
 
 /**
  * What the views inside a view inherit, as SwiftUI's environment: the font,
@@ -79,7 +83,9 @@ final class Env
     /** Whether the scroll views inside leave their content unclipped at their edges (scrollClipDisabled). */
     public bool $scrollClipDisabled = false;
 
-    public function __construct(public Theme $theme) {}
+    public function __construct(
+        public Theme $theme,
+    ) {}
 
     /** The environment of a window's root view. */
     public static function root(Context $c): self
@@ -91,14 +97,18 @@ final class Env
     public function with(array $sets): self
     {
         $e = clone $this;
-        foreach ($sets as $k => $v) { $e->$k = $v; }
+        foreach ($sets as $k => $v) {
+            $e->$k = $v;
+        }
         return $e;
     }
 
     /** This environment inside a stack along $axis. */
     public function along(int $axis): self
     {
-        if ($axis === $this->axis && $axis === $this->stackAxis) { return $this; }
+        if ($axis === $this->axis && $axis === $this->stackAxis) {
+            return $this;
+        }
         $e = clone $this;
         $e->axis = $e->stackAxis = $axis;
         return $e;
@@ -109,15 +119,31 @@ final class Env
      * title), made anew each frame, and the theme, which Context::reactiveMemo compares itself. Every other property is
      * in memoKey(), so one added to Env is compared with no list to update (reactive_test checks this list).
      */
-    public const NOT_IN_MEMO_KEY = ['theme', 'route', 'stack', 'toolbarTaken', 'title', 'titleMode', 'backdrop', 'toolbar', 'scrollProxy', 'animation', 'refresh'];
+    public const NOT_IN_MEMO_KEY = [
+        'theme',
+        'route',
+        'stack',
+        'toolbarTaken',
+        'title',
+        'titleMode',
+        'backdrop',
+        'toolbar',
+        'scrollProxy',
+        'animation',
+        'refresh',
+    ];
 
     /** What of the environment a kept subtree (Computed, a stack told by value) is built again for when it changes. @internal @return array<string, mixed> */
     public function memoKey(): array
     {
         $key = get_object_vars($this);
-        foreach (self::NOT_IN_MEMO_KEY as $name) { unset($key[$name]); }
+        foreach (self::NOT_IN_MEMO_KEY as $name) {
+            unset($key[$name]);
+        }
         foreach ($key as $name => $v) {
-            if (is_object($v) && !$v instanceof \UnitEnum) { $key[$name] = [$v::class, (array)$v]; } // a font, a color: made anew each frame, compared by what it is
+            if (is_object($v) && !$v instanceof \UnitEnum) {
+                $key[$name] = [$v::class, (array) $v];
+            } // a font, a color: made anew each frame, compared by what it is
         }
         return $key;
     }
@@ -137,15 +163,19 @@ final class Env
     /** Extra sizing applies to controls' default labels, not to the surrounding text or an explicit font. @internal */
     public function controlLabel(): self
     {
-        return $this->font !== null || $this->controlSize === \ControlSize::regular
-            ? $this
-            : $this->with(['font' => new FontSpec(size: $this->theme->fontSize * $this->controlScale())]);
+        return (
+            $this->font !== null || $this->controlSize === \ControlSize::regular
+                ? $this
+                : $this->with(['font' => new FontSpec(size: $this->theme->fontSize * $this->controlScale())])
+        );
     }
 
     /** The environment inside a frame's box, a column, the stack's axis kept. @internal */
     public function inBox(): self
     {
-        if ($this->axis === Node::COLUMN) { return $this; }
+        if ($this->axis === Node::COLUMN) {
+            return $this;
+        }
         $e = clone $this;
         $e->axis = Node::COLUMN;
         return $e;

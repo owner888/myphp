@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Shader\Syntax;
@@ -24,8 +25,9 @@ final class Parser
     /** How deep in parentheses or brackets the parser is, below 0 in the header of a control clause, where T{ starts its block, not a literal (Go's exprLev). */
     private int $exprLev = 0;
 
-    private function __construct(private readonly string $src)
-    {
+    private function __construct(
+        private readonly string $src,
+    ) {
         $s = new Scanner($src);
         if ($s->errors !== []) {
             [$at, $msg] = $s->errors[0];
@@ -75,7 +77,12 @@ final class Parser
         return match (true) {
             $this->tok === ';' && $this->lit === "\n" => 'newline',
             $this->tok === Token::EOF => "'EOF'",
-            in_array($this->tok, [Token::IDENT, Token::INT, Token::FLOAT, Token::IMAG, Token::CHAR, Token::STRING], true) => $this->lit,
+            in_array(
+                $this->tok,
+                [Token::IDENT, Token::INT, Token::FLOAT, Token::IMAG, Token::CHAR, Token::STRING],
+                true,
+            )
+                => $this->lit,
             default => "'{$this->tok}'",
         };
     }
@@ -181,7 +188,8 @@ final class Parser
             $this->next();
             $names[] = $this->ident();
         }
-        $type = null; $values = [];
+        $type = null;
+        $values = [];
         if ($this->tok !== '=' && $this->tok !== ';' && $this->tok !== ')') {
             $type = $this->type();
         }
@@ -230,7 +238,11 @@ final class Parser
     /** Whether the token starts a type. */
     private function startsType(): bool
     {
-        return in_array($this->tok, [Token::IDENT, '[', 'struct', '*', 'func', 'interface', 'map', 'chan', '(', '<-'], true);
+        return in_array(
+            $this->tok,
+            [Token::IDENT, '[', 'struct', '*', 'func', 'interface', 'map', 'chan', '(', '<-'],
+            true,
+        );
     }
 
     /**
@@ -271,9 +283,13 @@ final class Parser
         if (!$named) {
             return array_map(fn(array $it): Field => new Field($it[2], [], $it[1]), $items);
         }
-        $fields = []; $names = []; $start = -1;
+        $fields = [];
+        $names = [];
+        $start = -1;
         foreach ($items as [$name, $type, $at]) {
-            if ($start < 0) { $start = $at; }
+            if ($start < 0) {
+                $start = $at;
+            }
             if ($name === null) {
                 if (!$type instanceof Ident) {
                     throw new SyntaxError($at, 'mixed named and unnamed parameters');
@@ -283,7 +299,8 @@ final class Parser
             }
             $names[] = $name;
             $fields[] = new Field($start, $names, $type);
-            $names = []; $start = -1;
+            $names = [];
+            $start = -1;
         }
         if ($names !== []) {
             throw new SyntaxError(array_last($names)->pos, 'mixed named and unnamed parameters');
@@ -347,7 +364,9 @@ final class Parser
                         }
                     }
                     $fields[] = new Field($fat, $names, $this->type());
-                    if ($this->tok === Token::STRING) { $this->next(); } // a tag
+                    if ($this->tok === Token::STRING) {
+                        $this->next();
+                    } // a tag
                     $this->semi();
                 }
                 $this->expect('}');
@@ -371,7 +390,9 @@ final class Parser
             case 'chan':
             case '<-':
                 $this->next();
-                if ($this->tok === 'chan' || $this->tok === '<-') { $this->next(); }
+                if ($this->tok === 'chan' || $this->tok === '<-') {
+                    $this->next();
+                }
                 $this->type();
                 return new Unsupported($at, 'ChanType');
             case 'func':
@@ -394,8 +415,12 @@ final class Parser
             if ($this->tok === Token::EOF) {
                 $this->fail("'}'");
             }
-            if ($this->tok === '{') { $depth++; }
-            if ($this->tok === '}') { $depth--; }
+            if ($this->tok === '{') {
+                $depth++;
+            }
+            if ($this->tok === '}') {
+                $depth--;
+            }
         }
     }
 
@@ -421,7 +446,9 @@ final class Parser
     {
         $at = $this->pos;
         switch ($this->tok) {
-            case 'const': case 'var': case 'type':
+            case 'const':
+            case 'var':
+            case 'type':
                 return new DeclStmt($at, $this->genDecl());
             case '{':
                 $b = $this->block();
@@ -436,7 +463,10 @@ final class Parser
                 $results = $this->tok !== ';' && $this->tok !== '}' ? $this->exprList() : [];
                 $this->semi();
                 return new ReturnStmt($at, $results);
-            case 'break': case 'continue': case 'goto': case 'fallthrough':
+            case 'break':
+            case 'continue':
+            case 'goto':
+            case 'fallthrough':
                 $tok = $this->tok;
                 $this->next();
                 $label = $tok !== 'fallthrough' && $this->tok === Token::IDENT ? $this->ident() : null;
@@ -447,23 +477,53 @@ final class Parser
                 return new EmptyStmt($at);
             case '}':
                 return new EmptyStmt($at);
-            case 'switch': case 'select':
+            case 'switch':
+            case 'select':
                 $what = $this->tok === 'switch' ? 'SwitchStmt' : 'SelectStmt';
                 $this->next();
                 $this->exprLev = -1;
-                while ($this->tok !== '{' && $this->tok !== Token::EOF) { $this->next(); } // its header, whatever it is
+                while ($this->tok !== '{' && $this->tok !== Token::EOF) {
+                    $this->next();
+                } // its header, whatever it is
                 $this->exprLev = 0;
                 $this->skipBraces();
                 $this->semi();
                 return new UnsupportedStmt($at, $what);
-            case 'go': case 'defer':
+            case 'go':
+            case 'defer':
                 $what = $this->tok === 'go' ? 'GoStmt' : 'DeferStmt';
                 $this->next();
                 $this->expr();
                 $this->semi();
                 return new UnsupportedStmt($at, $what);
         }
-        if (!in_array($this->tok, [Token::IDENT, Token::INT, Token::FLOAT, Token::IMAG, Token::CHAR, Token::STRING, '(', '[', 'struct', 'map', 'chan', 'interface', 'func', '+', '-', '!', '^', '*', '&', '<-', '~'], true)) {
+        if (!in_array(
+            $this->tok,
+            [
+                Token::IDENT,
+                Token::INT,
+                Token::FLOAT,
+                Token::IMAG,
+                Token::CHAR,
+                Token::STRING,
+                '(',
+                '[',
+                'struct',
+                'map',
+                'chan',
+                'interface',
+                'func',
+                '+',
+                '-',
+                '!',
+                '^',
+                '*',
+                '&',
+                '<-',
+                '~',
+            ],
+            true,
+        )) {
             $this->fail('statement');
         }
         $s = $this->simpleStmt(true, false);
@@ -483,8 +543,19 @@ final class Parser
         }
         $lhs = $this->exprList();
         switch ($this->tok) {
-            case ':=': case '=':
-            case '+=': case '-=': case '*=': case '/=': case '%=': case '&=': case '|=': case '^=': case '<<=': case '>>=': case '&^=':
+            case ':=':
+            case '=':
+            case '+=':
+            case '-=':
+            case '*=':
+            case '/=':
+            case '%=':
+            case '&=':
+            case '|=':
+            case '^=':
+            case '<<=':
+            case '>>=':
+            case '&^=':
                 $tok = $this->tok;
                 $this->next();
                 if ($rangeOk && $this->tok === 'range' && ($tok === ':=' || $tok === '=')) {
@@ -492,7 +563,14 @@ final class Parser
                     if (count($lhs) > 2) {
                         throw new SyntaxError($lhs[2]->pos, 'range clause permits at most two iteration variables');
                     }
-                    return new RangeStmt($at, $lhs[0], $lhs[1] ?? null, $tok, $this->expr(), new BlockStmt($at, [], $at));
+                    return new RangeStmt(
+                        $at,
+                        $lhs[0],
+                        $lhs[1] ?? null,
+                        $tok,
+                        $this->expr(),
+                        new BlockStmt($at, [], $at),
+                    );
                 }
                 return new AssignStmt($at, $lhs, $tok, $this->exprList());
             case ':':
@@ -508,16 +586,17 @@ final class Parser
                 $this->next();
                 $this->expr();
                 return new UnsupportedStmt($at, 'SendStmt');
-            case '++': case '--':
+            case '++':
+            case '--':
                 $tok = $this->tok;
                 $this->next();
                 if (count($lhs) > 1) {
-                    $this->fail("1 expression");
+                    $this->fail('1 expression');
                 }
                 return new IncDecStmt($at, $lhs[0], $tok);
         }
         if (count($lhs) > 1) {
-            $this->fail("1 expression", $lhs[1]->pos);
+            $this->fail('1 expression', $lhs[1]->pos);
         }
         return new ExprStmt($at, $lhs[0]);
     }
@@ -532,7 +611,11 @@ final class Parser
             $this->next();
             $else = match ($this->tok) {
                 'if' => $this->ifStmt(),
-                '{' => (function (): BlockStmt { $b = $this->block(); $this->semi(); return $b; })(),
+                '{' => (function (): BlockStmt {
+                    $b = $this->block();
+                    $this->semi();
+                    return $b;
+                })(),
                 default => $this->fail('if statement or block'),
             };
             return new IfStmt($at, $init, $cond, $body, $else);
@@ -549,16 +632,21 @@ final class Parser
         }
         $old = $this->exprLev;
         $this->exprLev = -1;
-        $init = null; $cond = null;
+        $init = null;
+        $cond = null;
         if ($this->tok !== ';') {
             $init = $this->simpleStmt(false, false);
         }
         if ($this->tok === ';') {
-            $semiAt = $this->pos; $newline = $this->lit === "\n";
+            $semiAt = $this->pos;
+            $newline = $this->lit === "\n";
             $this->next();
             if ($this->tok === '{') {
                 $this->exprLev = $old;
-                throw new SyntaxError($newline ? $semiAt : $this->pos, $newline ? 'unexpected newline, expected { after if clause' : 'missing condition in if statement');
+                throw new SyntaxError(
+                    $newline ? $semiAt : $this->pos,
+                    $newline ? 'unexpected newline, expected { after if clause' : 'missing condition in if statement',
+                );
             }
             $c = $this->simpleStmt(false, false);
             $cond = $this->condOf($c);
@@ -577,7 +665,13 @@ final class Parser
     private function condOf(Stmt $s): Expr
     {
         if (!$s instanceof ExprStmt) {
-            throw new SyntaxError($s->pos, sprintf('cannot use %s as value', $s instanceof AssignStmt && $s->tok === ':=' ? 'short variable declaration' : 'assignment'));
+            throw new SyntaxError(
+                $s->pos,
+                sprintf(
+                    'cannot use %s as value',
+                    $s instanceof AssignStmt && $s->tok === ':=' ? 'short variable declaration' : 'assignment',
+                ),
+            );
         }
         return $s->x;
     }
@@ -644,7 +738,8 @@ final class Parser
     {
         $x = $this->unary();
         while (($p = Token::PRECEDENCE[$this->tok] ?? 0) >= $prec) {
-            $op = $this->tok; $opAt = $this->pos;
+            $op = $this->tok;
+            $opAt = $this->pos;
             $this->next();
             $y = $this->binary($p + 1);
             $x = new BinaryExpr($x->pos, $x, $op, $y, $opAt);
@@ -656,7 +751,12 @@ final class Parser
     {
         $at = $this->pos;
         switch ($this->tok) {
-            case '+': case '-': case '!': case '^': case '&': case '~':
+            case '+':
+            case '-':
+            case '!':
+            case '^':
+            case '&':
+            case '~':
                 $op = $this->tok;
                 $this->next();
                 return new UnaryExpr($at, $op, $this->unary());
@@ -678,7 +778,11 @@ final class Parser
         switch ($this->tok) {
             case Token::IDENT:
                 return $this->ident();
-            case Token::INT: case Token::FLOAT: case Token::IMAG: case Token::CHAR: case Token::STRING:
+            case Token::INT:
+            case Token::FLOAT:
+            case Token::IMAG:
+            case Token::CHAR:
+            case Token::STRING:
                 $x = new BasicLit($at, $this->tok, $this->lit);
                 $this->next();
                 return $x;
@@ -699,7 +803,12 @@ final class Parser
                     return new Unsupported($at, 'FuncLit');
                 }
                 return new Unsupported($at, 'FuncType');
-            case '[': case 'struct': case 'map': case 'chan': case 'interface': case '*':
+            case '[':
+            case 'struct':
+            case 'map':
+            case 'chan':
+            case 'interface':
+            case '*':
                 return $this->type();
         }
         $this->fail('operand');
@@ -722,7 +831,11 @@ final class Parser
                         $x = new SelectorExpr($x->pos, $x, $this->ident());
                     } elseif ($this->tok === '(') { // a type assertion
                         $this->next();
-                        if ($this->tok === 'type') { $this->next(); } else { $this->type(); }
+                        if ($this->tok === 'type') {
+                            $this->next();
+                        } else {
+                            $this->type();
+                        }
                         $this->expect(')');
                         $x = new Unsupported($x->pos, 'TypeAssertExpr');
                     } else {
@@ -732,7 +845,8 @@ final class Parser
                 case '[':
                     $this->next();
                     $this->exprLev++;
-                    $index = [null, null, null]; $colons = 0;
+                    $index = [null, null, null];
+                    $colons = 0;
                     if ($this->tok !== ':') {
                         $index[0] = $this->exprOrType();
                     }
@@ -747,7 +861,9 @@ final class Parser
                     while ($colons === 0 && $this->tok === ',') { // instantiation of a generic
                         $more = true;
                         $this->next();
-                        if ($this->tok !== ']') { $this->exprOrType(); }
+                        if ($this->tok !== ']') {
+                            $this->exprOrType();
+                        }
                     }
                     $this->exprLev--;
                     $this->expect(']');
@@ -764,7 +880,8 @@ final class Parser
                 case '(':
                     $this->next();
                     $this->exprLev++;
-                    $args = []; $ellipsis = -1;
+                    $args = [];
+                    $ellipsis = -1;
                     while ($this->tok !== ')' && $this->tok !== Token::EOF) {
                         $args[] = $this->exprOrType();
                         if ($this->tok === '...') {
@@ -788,7 +905,10 @@ final class Parser
                     $x = new CallExpr($x->pos, $x, $args, $ellipsis, $rparen);
                     break;
                 case '{':
-                    if ($this->literalType($x) && ($this->exprLev >= 0 || !($x instanceof Ident || $x instanceof SelectorExpr))) {
+                    if (
+                        $this->literalType($x)
+                        && ($this->exprLev >= 0 || !($x instanceof Ident || $x instanceof SelectorExpr))
+                    ) {
                         $x = $this->compositeLit($x);
                         break;
                     }
@@ -802,9 +922,15 @@ final class Parser
     /** Whether $x can be the type of a composite literal. */
     private function literalType(Expr $x): bool
     {
-        return $x instanceof Ident || $x instanceof ArrayType || $x instanceof StructType
-            || $x instanceof SelectorExpr && $x->x instanceof Ident
-            || $x instanceof Unsupported && $x->what === 'MapType';
+        return (
+            $x instanceof Ident
+            || $x instanceof ArrayType
+            || $x instanceof StructType
+            || $x instanceof SelectorExpr
+            && $x->x instanceof Ident
+            || $x instanceof Unsupported
+            && $x->what === 'MapType'
+        );
     }
 
     private function compositeLit(?Expr $type): CompositeLit

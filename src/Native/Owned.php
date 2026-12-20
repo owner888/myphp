@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -12,7 +13,9 @@ namespace MyPHP\Native;
  */
 final class Owned
 {
-    public function __construct(public readonly mixed $id) {}
+    public function __construct(
+        public readonly mixed $id,
+    ) {}
 
     public function __destruct()
     {

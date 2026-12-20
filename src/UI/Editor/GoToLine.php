@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
@@ -19,12 +20,18 @@ final class GoToLine
     public float $savedY = 0.0, $savedX = 0.0;
     public int $preview = -1;
 
-    public function __construct() { $this->field = new TextState; }
+    public function __construct()
+    {
+        $this->field = new TextState();
+    }
 
     public function show(Editor $ed): void
     {
-        $this->open = true; $this->field = new TextState; $this->focus = true;
-        $this->savedY = $ed->scrollY; $this->savedX = $ed->scrollX;
+        $this->open = true;
+        $this->field = new TextState();
+        $this->focus = true;
+        $this->savedY = $ed->scrollY;
+        $this->savedX = $ed->scrollX;
         $this->preview = -1;
         $ed->needsBuild = true;
     }
@@ -42,7 +49,9 @@ final class GoToLine
     public function target(Editor $ed): ?array
     {
         $s = trim($this->field->text);
-        if ($s === '') { return null; }
+        if ($s === '') {
+            return null;
+        }
         $t = $ed->view->text;
         $cur = $t->lineOf($ed->primary()->head);
         $rel = 0;
@@ -52,11 +61,15 @@ final class GoToLine
         }
         $parts = explode(':', $s, 2);
         $ls = trim($parts[0]);
-        if (preg_match('/^[+-]?\d+$/', $ls) !== 1) { return null; }
-        $line = (int)$ls;
+        if (preg_match('/^[+-]?\d+$/', $ls) !== 1) {
+            return null;
+        }
+        $line = (int) $ls;
         $col = 0;
-        if (count($parts) === 2 && preg_match('/^[+-]?\d+$/', trim($parts[1])) === 1 && (int)trim($parts[1]) > 0) { $col = (int)trim($parts[1]) - 1; }
-        $line = $rel !== 0 ? $cur + $rel * $line : $line - 1;
+        if (count($parts) === 2 && preg_match('/^[+-]?\d+$/', trim($parts[1])) === 1 && (int) trim($parts[1]) > 0) {
+            $col = (int) trim($parts[1]) - 1;
+        }
+        $line = $rel !== 0 ? $cur + ($rel * $line) : $line - 1;
         $line = max(0, min($line, $t->lineCount() - 1));
         // The column counts characters, the position bytes.
         return [$line, Editor::byteOfRuneIn($t->line($line), $col)];

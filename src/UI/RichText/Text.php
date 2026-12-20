@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\RichText;
@@ -41,7 +42,10 @@ final class Text
     /** @internal the paragraphs, those of the empty text for the zero value */
     public function seq(): Seq
     {
-        return $this->paras ?? (self::$emptyParas ??= Seq::leaf([new RichPara(0, new ParagraphStyle, 0, [[1, new Attributes]])]));
+        return $this->paras ?? (self::$emptyParas ??= Seq::leaf([new RichPara(0, new ParagraphStyle(), 0, [[
+            1,
+            new Attributes(),
+        ]])]));
     }
 
     /** $s as a Text, without attributes. */
@@ -61,13 +65,15 @@ final class Text
      */
     public static function of(Paragraph ...$paragraphs): Text
     {
-        if ($paragraphs === []) { return new Text; }
+        if ($paragraphs === []) {
+            return new Text();
+        }
         $lines = [];
         $paras = [];
         foreach ($paragraphs as $p) {
             $line = '';
             $runs = [];
-            $last = new Attributes;
+            $last = new Attributes();
             $style = null; // the paragraph's, with its ID, until a newline starts another
             foreach ($p->runs as $r) {
                 $last = $r->attributes;
@@ -75,7 +81,10 @@ final class Text
                 foreach ($parts as $k => $part) {
                     if ($k > 0) {
                         $lines[] = $line;
-                        $paras[] = RichPara::new($style ?? $p->style, RichPara::appendRun($runs, 1, $r->attributes->extending()));
+                        $paras[] = RichPara::new(
+                            $style ?? $p->style,
+                            RichPara::appendRun($runs, 1, $r->attributes->extending()),
+                        );
                         $line = '';
                         $runs = [];
                         $style = $p->style->withID('');
@@ -91,24 +100,47 @@ final class Text
     }
 
     /** The number of runes of the text, newlines included. */
-    public function len(): int { return Rope::sum($this->text)->runes; }
+    public function len(): int
+    {
+        return Rope::sum($this->text)->runes;
+    }
 
     /** The text without its attributes. */
-    public function string(): string { return (string)new RopeText($this->text); }
+    public function string(): string
+    {
+        return (string) new RopeText($this->text);
+    }
 
-    public function __toString(): string { return $this->string(); }
+    public function __toString(): string
+    {
+        return $this->string();
+    }
 
     /** The number of paragraphs: one more than the newlines. */
-    public function paragraphCount(): int { return Rope::sum($this->text)->lines + 1; }
+    public function paragraphCount(): int
+    {
+        return Rope::sum($this->text)->lines + 1;
+    }
 
     /** Whether $u is the same version of a text, without comparing them: a text is the same as what it was copied from. */
-    public function same(Text $u): bool { return $this->text === $u->text && $this->paras === $u->paras; }
+    public function same(Text $u): bool
+    {
+        return $this->text === $u->text && $this->paras === $u->paras;
+    }
 
     /** Whether $u holds the same text with the same attributes and paragraph styles. */
     public function equal(Text $u): bool
     {
-        if ($this->same($u)) { return true; }
-        if ($this->len() !== $u->len() || $this->paragraphCount() !== $u->paragraphCount() || $this->string() !== $u->string()) { return false; }
+        if ($this->same($u)) {
+            return true;
+        }
+        if (
+            $this->len() !== $u->len()
+            || $this->paragraphCount() !== $u->paragraphCount()
+            || $this->string() !== $u->string()
+        ) {
+            return false;
+        }
         $equal = true;
         $us = $u->seq();
         Seq::each($this->seq(), 0, function (int $i, RichPara $p) use ($us, &$equal): bool {
@@ -129,12 +161,17 @@ final class Text
     /** @internal the rune paragraph $p starts at */
     public function paraStart(int $p): int
     {
-        if ($p <= 0) { return 0; }
+        if ($p <= 0) {
+            return 0;
+        }
         return Rope::prefix($this->text, Rope::lineStart($this->text, $p))->runes;
     }
 
     /** @internal paragraph $p */
-    public function para(int $p): RichPara { return Seq::at($this->seq(), $p); }
+    public function para(int $p): RichPara
+    {
+        return Seq::at($this->seq(), $p);
+    }
 
     /** Where the paragraph holding rune $i starts and ends, before its newline. @return array{0: int, 1: int} */
     public function paragraphRange(int $i): array
@@ -179,7 +216,9 @@ final class Text
             $par = new Paragraph(clone $p->style);
             $off = 0;
             foreach ($p->runs as $r) {
-                if ($off >= $p->n) { break; }
+                if ($off >= $p->n) {
+                    break;
+                }
                 $k = min($r[0], $p->n - $off);
                 $par->runs[] = new Run(mb_substr($line, $off, $k, 'UTF-8'), clone $r[1]);
                 $off += $k;
@@ -199,20 +238,29 @@ final class Text
     public function runs(int $start, int $end): Generator
     {
         $n = $this->len();
-        $start = max(0, min($start, $n)); $end = max(0, min($end, $n));
-        if ($start >= $end) { return; }
+        $start = max(0, min($start, $n));
+        $end = max(0, min($end, $n));
+        if ($start >= $end) {
+            return;
+        }
         $tx = new RopeText($this->text);
         $s = $this->seq();
         $pa = $this->paraAt($start);
         $at = $this->paraStart($pa);
         for ($i = $pa, $count = Seq::len($s); $i < $count; $i++) {
             foreach (Seq::at($s, $i)->runs as $r) {
-                $a = max($at, $start); $z = min($at + $r[0], $end, $n);
+                $a = max($at, $start);
+                $z = min($at + $r[0], $end, $n);
                 if ($a < $z) {
-                    yield $a => new Run($tx->slice(Rope::byteOfRune($this->text, $a), Rope::byteOfRune($this->text, $z)), clone $r[1]);
+                    yield $a => new Run(
+                        $tx->slice(Rope::byteOfRune($this->text, $a), Rope::byteOfRune($this->text, $z)),
+                        clone $r[1],
+                    );
                 }
                 $at += $r[0];
-                if ($at >= $end) { return; }
+                if ($at >= $end) {
+                    return;
+                }
             }
         }
     }
@@ -221,16 +269,34 @@ final class Text
     public function slice(int $start, int $end): Text
     {
         $n = $this->len();
-        $start = max(0, min($start, $n)); $end = max(0, min($end, $n));
-        if ($start >= $end) { return new Text; }
-        $pa = $this->paraAt($start); $pz = $this->paraAt($end);
-        $sa = $this->paraStart($pa); $sz = $this->paraStart($pz);
+        $start = max(0, min($start, $n));
+        $end = max(0, min($end, $n));
+        if ($start >= $end) {
+            return new Text();
+        }
+        $pa = $this->paraAt($start);
+        $pz = $this->paraAt($end);
+        $sa = $this->paraStart($pa);
+        $sz = $this->paraStart($pz);
         $paras = [];
-        Seq::each($this->seq(), $pa, function (int $i, RichPara $p) use ($pa, $pz, $start, $end, $sa, $sz, &$paras): bool {
-            $from = 0; $to = $p->n + 1;
-            if ($i === $pa) { $from = $start - $sa; }
+        Seq::each($this->seq(), $pa, function (int $i, RichPara $p) use (
+            $pa,
+            $pz,
+            $start,
+            $end,
+            $sa,
+            $sz,
+            &$paras,
+        ): bool {
+            $from = 0;
+            $to = $p->n + 1;
+            if ($i === $pa) {
+                $from = $start - $sa;
+            }
             $last = $i === $pz;
-            if ($last) { $to = $end - $sz; }
+            if ($last) {
+                $to = $end - $sz;
+            }
             $runs = RichPara::cutRuns([], $p->runs, $from, $to);
             $k = $to - $from - 1;
             if ($last) {
@@ -256,13 +322,17 @@ final class Text
     {
         $n = $this->len();
         [$start, $end] = [max(0, min($start, $end, $n)), max(0, min(max($start, $end), $n))];
-        $pa = $this->paraAt($start); $pz = $this->paraAt($end);
-        $sa = $this->paraStart($pa); $sz = $this->paraStart($pz);
+        $pa = $this->paraAt($start);
+        $pz = $this->paraAt($end);
+        $sa = $this->paraStart($pa);
+        $sz = $this->paraStart($pz);
         $s = $this->seq();
-        $first = Seq::at($s, $pa); $last = Seq::at($s, $pz);
+        $first = Seq::at($s, $pa);
+        $last = Seq::at($s, $pz);
         $head = RichPara::cutRuns([], $first->runs, 0, $start - $sa);
         $tail = RichPara::cutRuns([], $last->runs, $end - $sz, $last->n + 1);
-        $headN = $start - $sa; $tailN = $last->n - ($end - $sz);
+        $headN = $start - $sa;
+        $tailN = $last->n - ($end - $sz);
 
         $frag = [];
         Seq::each($with->seq(), 0, function (int $i, RichPara $p) use (&$frag): bool {
@@ -291,9 +361,13 @@ final class Text
                 $out[] = new RichPara(RichPara::nextID(), $frag[$k]->style->withID(''), $frag[$k]->n, $frag[$k]->runs);
             }
             $f = array_last($frag);
-            $style = ($f->n > 0 ? $f->style : $last->style)->withID($pz !== $pa ? $last->style->id : ($moved ? $first->style->id : ''));
+            $style = ($f->n > 0 ? $f->style : $last->style)->withID(
+                $pz !== $pa ? $last->style->id : ($moved ? $first->style->id : ''),
+            );
             $id = RichPara::nextID();
-            if ($pz !== $pa) { $id = $last->id; }
+            if ($pz !== $pa) {
+                $id = $last->id;
+            }
             $runs = RichPara::cutRuns([], $f->runs, 0, $f->n);
             $runs = RichPara::cutRuns($runs, $tail, 0, $tailN + 1);
             $out[] = new RichPara($id, $style, $f->n + $tailN, $runs);
@@ -314,16 +388,27 @@ final class Text
         $frag = [];
         foreach (explode("\n", $s) as $line) {
             $runs = RichPara::appendRuns([], $line, $a);
-            $frag[] = new RichPara(0, $style, mb_strlen($line, 'UTF-8'), RichPara::appendRun($runs, 1, $a->extending()));
+            $frag[] = new RichPara(
+                0,
+                $style,
+                mb_strlen($line, 'UTF-8'),
+                RichPara::appendRun($runs, 1, $a->extending()),
+            );
         }
         return $this->replace($start, $end, new Text(Rope::build($s), Seq::build($frag)));
     }
 
     /** The text with $with inserted at rune $i. */
-    public function insert(int $i, Text $with): Text { return $this->replace($i, $i, $with); }
+    public function insert(int $i, Text $with): Text
+    {
+        return $this->replace($i, $i, $with);
+    }
 
     /** The text without the runes from $start to $end. */
-    public function delete(int $start, int $end): Text { return $this->replace($start, $end, new Text); }
+    public function delete(int $start, int $end): Text
+    {
+        return $this->replace($start, $end, new Text());
+    }
 
     /** The text followed by $s with attributes $a. */
     public function append(string $s, Attributes $a): Text
@@ -343,17 +428,31 @@ final class Text
     public function format(int $start, int $end, Closure $fn): Text
     {
         $n = $this->len();
-        $start = max(0, min($start, $n)); $end = max(0, min($end, $n));
-        if ($start >= $end) { return $this; }
-        $pa = $this->paraAt($start); $pz = $this->paraAt($end);
+        $start = max(0, min($start, $n));
+        $end = max(0, min($end, $n));
+        if ($start >= $end) {
+            return $this;
+        }
+        $pa = $this->paraAt($start);
+        $pz = $this->paraAt($end);
         if ($end === $this->paraStart($pz) && $pz > $pa && $end < $n) {
             $pz--; // up to the newline ending the paragraph before
         }
         $at = $this->paraStart($pa);
         $out = [];
         $changed = false;
-        Seq::each($this->seq(), $pa, function (int $i, RichPara $p) use ($start, $end, $n, $pz, $fn, &$at, &$out, &$changed): bool {
-            $from = max($start - $at, 0); $to = min($end - $at, $p->n + 1);
+        Seq::each($this->seq(), $pa, function (int $i, RichPara $p) use (
+            $start,
+            $end,
+            $n,
+            $pz,
+            $fn,
+            &$at,
+            &$out,
+            &$changed,
+        ): bool {
+            $from = max($start - $at, 0);
+            $to = min($end - $at, $p->n + 1);
             if ($end === $n && $i === $pz) {
                 $to = $p->n + 1; // to the end of the text: what typing gets there too
             }
@@ -374,7 +473,9 @@ final class Text
             $at += $p->n + 1;
             return $i < $pz;
         });
-        if (!$changed) { return $this; }
+        if (!$changed) {
+            return $this;
+        }
         return new Text($this->text, Seq::replace($this->seq(), $pa, $pz + 1, $out));
     }
 
@@ -409,7 +510,9 @@ final class Text
             $out[] = new RichPara($p->id, $st, $p->n, $p->runs);
             return $i < $pz;
         });
-        if (!$changed) { return $this; }
+        if (!$changed) {
+            return $this;
+        }
         return new Text($this->text, Seq::replace($this->seq(), $pa, $pz + 1, $out));
     }
 
@@ -424,8 +527,11 @@ final class Text
     {
         $n = $this->len();
         [$start, $end] = [max(0, min($start, $end, $n)), max(0, min(max($start, $end), $n))];
-        $pa = $this->paraAt($start); $pz = $this->paraAt($end);
-        if ($end > $start && $pz > $pa && $end === $this->paraStart($pz)) { $pz--; }
+        $pa = $this->paraAt($start);
+        $pz = $this->paraAt($end);
+        if ($end > $start && $pz > $pa && $end === $this->paraStart($pz)) {
+            $pz--;
+        }
         return [$pa, $pz];
     }
 
@@ -439,11 +545,18 @@ final class Text
     public function linkRange(int $i): array
     {
         $url = $this->attrsAt($i)->link;
-        if ($url === '' || $i >= $this->len()) { return [$i, $i]; }
+        if ($url === '' || $i >= $this->len()) {
+            return [$i, $i];
+        }
         [$ps, $pe] = $this->paragraphRange($i);
-        $a = $i; $z = $i;
-        while ($a > $ps && $this->attrsAt($a - 1)->link === $url) { $a--; }
-        while ($z < $pe && $this->attrsAt($z)->link === $url) { $z++; }
+        $a = $i;
+        $z = $i;
+        while ($a > $ps && $this->attrsAt($a - 1)->link === $url) {
+            $a--;
+        }
+        while ($z < $pe && $this->attrsAt($z)->link === $url) {
+            $z++;
+        }
         return [$a, $z];
     }
 
@@ -455,17 +568,26 @@ final class Text
      * so that they stay paragraphs; alignment, fonts and colors have no
      * Markdown and are left out.
      */
-    public function markdown(): string { return MarkdownWriter::write($this); }
+    public function markdown(): string
+    {
+        return MarkdownWriter::write($this);
+    }
 
     /**
      * The text as HTML: paragraphs, headings, lists (task lists with check
      * boxes), quotations and blocks of code, and runs in the tags and styles
      * of their attributes, as browsers, mail and word processors paste it.
      */
-    public function html(): string { return HtmlWriter::write($this); }
+    public function html(): string
+    {
+        return HtmlWriter::write($this);
+    }
 
     /** The text as plain text, its attachments left out. */
-    public function plainText(): string { return str_replace(self::OBJECT_REPLACEMENT, '', $this->string()); }
+    public function plainText(): string
+    {
+        return str_replace(self::OBJECT_REPLACEMENT, '', $this->string());
+    }
 
     /**
      * The text as JSON, as the clipboard's RichText::FORMAT holds it, to
@@ -475,13 +597,16 @@ final class Text
      */
     public function marshalJSON(): string
     {
-        return json_encode(Clip::of($this, true), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        return json_encode(
+            Clip::of($this, true),
+            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR,
+        );
     }
 
     /** The text marshalJSON() wrote; throws JsonException on what is not JSON. */
     public static function unmarshalJSON(string $b): Text
     {
         $c = json_decode($b, true, 64, JSON_THROW_ON_ERROR);
-        return is_array($c) ? Clip::text($c) : new Text;
+        return is_array($c) ? Clip::text($c) : new Text();
     }
 }

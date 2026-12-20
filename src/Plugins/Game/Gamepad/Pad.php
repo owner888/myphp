@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Game\Gamepad;
@@ -10,7 +11,10 @@ final class Pad
     public bool $connected = true;
 
     /** @internal */
-    public function __construct(public readonly Device $dev, private readonly string $name) {}
+    public function __construct(
+        public readonly Device $dev,
+        private readonly string $name,
+    ) {}
 
     /** The pad's name, as its maker gives it. */
     public function name(): string
@@ -28,12 +32,12 @@ final class Pad
     public function state(): State
     {
         if (!$this->connected) {
-            return new State;
+            return new State();
         }
         $s = $this->dev->read();
         if ($s === null) {
             Gamepad::disconnect($this);
-            return new State;
+            return new State();
         }
         return $s;
     }

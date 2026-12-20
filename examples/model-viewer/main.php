@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 // 3D Model Viewer & Studio built with MyPHP Declarative UI + 5-Platform Native 3D Scene:
@@ -8,12 +9,23 @@ declare(strict_types=1);
 // - Trigger 3D GPU-instanced Particle Bursts and export high-res Offscreen 3D PNG snapshots
 // Run: myphp run -d macos|windows|linux|ios|android examples/model-viewer
 
-use MyPHP\{App, FileDropEvent, Window, WindowOptions};
-use MyPHP\Plugins\Scene\{Animator3D, Camera3D, Entity, Material, Mesh, ParticleEmitter3D, PointLight, Scene, Tween3D};
+use MyPHP\App;
+use MyPHP\FileDropEvent;
+use MyPHP\Plugins\Scene\Animator3D;
+use MyPHP\Plugins\Scene\Camera3D;
+use MyPHP\Plugins\Scene\Entity;
+use MyPHP\Plugins\Scene\Material;
 use MyPHP\Plugins\Scene\Math\Vec3;
+use MyPHP\Plugins\Scene\Mesh;
+use MyPHP\Plugins\Scene\ParticleEmitter3D;
+use MyPHP\Plugins\Scene\PointLight;
+use MyPHP\Plugins\Scene\Scene;
+use MyPHP\Plugins\Scene\Tween3D;
 use MyPHP\UI\Content;
+use MyPHP\Window;
+use MyPHP\WindowOptions;
 
-class_exists(\MyPHP\App::class) || require __DIR__ . '/../../src/autoload.php';
+class_exists(\MyPHP\App::class) || (require __DIR__ . '/../../src/autoload.php');
 
 const STUDIO_CRYSTAL_OBJ = <<<'OBJ'
 v  0.0  1.35  0.0
@@ -67,16 +79,16 @@ final class ModelViewerApp
         $this->scene = new Scene(new Camera3D(
             position: new Vec3(2.4, 2.2, 4.8),
             target: new Vec3(0.0, 0.0, 0.0),
-            fovYDegrees: 50.0
+            fovYDegrees: 50.0,
         ));
         $this->scene->clearColor = [0.07, 0.08, 0.11, 1.0];
         $this->scene->shadowsEnabled = true;
         $this->scene->fogEnabled = true;
         $this->scene->fogDensity = 0.035;
         $this->scene->addSkyDome(
-            zenithColor:  [0.10, 0.22, 0.44, 1.0],
+            zenithColor: [0.10, 0.22, 0.44, 1.0],
             horizonColor: [0.32, 0.48, 0.68, 1.0],
-            groundColor:  [0.09, 0.11, 0.15, 1.0],
+            groundColor: [0.09, 0.11, 0.15, 1.0],
         );
 
         // 1. Floor (for receiving PCF shadows)
@@ -84,7 +96,7 @@ final class ModelViewerApp
             Mesh::plane(16.0, 16.0),
             new Material([0.16, 0.18, 0.22, 1.0], shininess: 16.0),
             position: new Vec3(0.0, -1.35, 0.0),
-            name: 'StudioFloor'
+            name: 'StudioFloor',
         );
         $this->floorEntity->pickable = false;
         $this->floorEntity->castShadow = false;
@@ -101,7 +113,11 @@ final class ModelViewerApp
         $this->emitter = $this->scene->addEmitter(new ParticleEmitter3D(Mesh::cube(1.0), maxParticles: 256));
 
         // 5. Initial 3D Model
-        $this->modelEntity = new Entity(Mesh::torus(1.0, 0.38, 36, 20), new Material([0.35, 0.78, 1.0, 1.0], shininess: 64.0), name: 'Torus');
+        $this->modelEntity = new Entity(
+            Mesh::torus(1.0, 0.38, 36, 20),
+            new Material([0.35, 0.78, 1.0, 1.0], shininess: 64.0),
+            name: 'Torus',
+        );
         $this->scene->add($this->modelEntity);
         $this->updateStats();
     }
@@ -116,7 +132,15 @@ final class ModelViewerApp
         $this->modelEntity->scale = new Vec3(1.0, 1.0, 1.0);
 
         if ($name === 'Terrain') {
-            $this->modelEntity->mesh = Mesh::terrain(4.2, 4.2, 32, 32, static fn(float $x, float $z): float => sin($x * 1.6) * cos($z * 1.6) * 0.65 + cos(hypot($x, $z) * 2.4) * 0.25);
+            $this->modelEntity->mesh = Mesh::terrain(
+                4.2,
+                4.2,
+                32,
+                32,
+                static fn(float $x, float $z): float => (
+                    (sin($x * 1.6) * cos($z * 1.6) * 0.65) + (cos(hypot($x, $z) * 2.4) * 0.25)
+                ),
+            );
             $this->modelEntity->material = new Material([1.0, 1.0, 1.0, 1.0], shininess: 16.0);
             $this->modelEntity->rotation = Vec3::zero();
             $this->modelEntity->name = 'Terrain';
@@ -128,15 +152,37 @@ final class ModelViewerApp
             $this->modelEntity->rotation = Vec3::zero();
             $this->modelEntity->name = 'Creature';
 
-            $head = new Entity(Mesh::sphere(0.38, 18, 12, $bodyCol), new Material($bodyCol, shininess: 48.0), position: new Vec3(0.0, 0.52, 0.42));
+            $head = new Entity(
+                Mesh::sphere(0.38, 18, 12, $bodyCol),
+                new Material($bodyCol, shininess: 48.0),
+                position: new Vec3(0.0, 0.52, 0.42),
+            );
             // Self-illuminated glowing golden eyes (Material::unlit)
-            $eyeL = new Entity(Mesh::sphere(0.08, 10, 8), Material::unlit([1.0, 0.92, 0.25, 1.0], emissive: 1.5), position: new Vec3(-0.16, 0.08, 0.33));
-            $eyeR = new Entity(Mesh::sphere(0.08, 10, 8), Material::unlit([1.0, 0.92, 0.25, 1.0], emissive: 1.5), position: new Vec3(0.16, 0.08, 0.33));
+            $eyeL = new Entity(
+                Mesh::sphere(0.08, 10, 8),
+                Material::unlit([1.0, 0.92, 0.25, 1.0], emissive: 1.5),
+                position: new Vec3(-0.16, 0.08, 0.33),
+            );
+            $eyeR = new Entity(
+                Mesh::sphere(0.08, 10, 8),
+                Material::unlit([1.0, 0.92, 0.25, 1.0], emissive: 1.5),
+                position: new Vec3(0.16, 0.08, 0.33),
+            );
             $head->addChild($eyeL);
             $head->addChild($eyeR);
 
-            $wingL = new Entity(Mesh::cube(1.0, $wingCol), new Material($wingCol), position: new Vec3(-0.72, 0.15, -0.05), scale: new Vec3(0.75, 0.08, 0.42));
-            $wingR = new Entity(Mesh::cube(1.0, $wingCol), new Material($wingCol), position: new Vec3(0.72, 0.15, -0.05), scale: new Vec3(0.75, 0.08, 0.42));
+            $wingL = new Entity(
+                Mesh::cube(1.0, $wingCol),
+                new Material($wingCol),
+                position: new Vec3(-0.72, 0.15, -0.05),
+                scale: new Vec3(0.75, 0.08, 0.42),
+            );
+            $wingR = new Entity(
+                Mesh::cube(1.0, $wingCol),
+                new Material($wingCol),
+                position: new Vec3(0.72, 0.15, -0.05),
+                scale: new Vec3(0.75, 0.08, 0.42),
+            );
             $this->modelEntity->addChild($head);
             $this->modelEntity->addChild($wingL);
             $this->modelEntity->addChild($wingR);
@@ -148,24 +194,24 @@ final class ModelViewerApp
             $this->animator->play(Animator3D::IDLE);
         } else {
             $mesh = match ($name) {
-                'Torus'    => Mesh::torus(1.0, 0.38, 36, 20),
-                'Capsule'  => Mesh::capsule(0.55, 1.1, 28, 16),
+                'Torus' => Mesh::torus(1.0, 0.38, 36, 20),
+                'Capsule' => Mesh::capsule(0.55, 1.1, 28, 16),
                 'Cylinder' => Mesh::cylinder(0.8, 0.8, 1.8, 28),
-                'Cone'     => Mesh::cone(0.95, 1.9, 28),
-                'Sphere'   => Mesh::sphere(1.1, 32, 20),
-                'Cube'     => Mesh::cube(1.5),
-                'Crystal'  => Mesh::fromObj(STUDIO_CRYSTAL_OBJ),
-                default    => Mesh::torus(1.0, 0.38, 36, 20),
+                'Cone' => Mesh::cone(0.95, 1.9, 28),
+                'Sphere' => Mesh::sphere(1.1, 32, 20),
+                'Cube' => Mesh::cube(1.5),
+                'Crystal' => Mesh::fromObj(STUDIO_CRYSTAL_OBJ),
+                default => Mesh::torus(1.0, 0.38, 36, 20),
             };
             $color = match ($name) {
-                'Torus'    => [0.35, 0.78, 1.0, 1.0],
-                'Capsule'  => [0.35, 0.95, 0.62, 1.0],
+                'Torus' => [0.35, 0.78, 1.0, 1.0],
+                'Capsule' => [0.35, 0.95, 0.62, 1.0],
                 'Cylinder' => [0.95, 0.65, 0.32, 1.0],
-                'Cone'     => [0.98, 0.42, 0.48, 1.0],
-                'Sphere'   => [0.75, 0.52, 1.0, 1.0],
-                'Cube'     => [0.92, 0.85, 0.40, 1.0],
-                'Crystal'  => [0.25, 0.92, 0.95, 1.0],
-                default    => [0.8, 0.8, 0.9, 1.0],
+                'Cone' => [0.98, 0.42, 0.48, 1.0],
+                'Sphere' => [0.75, 0.52, 1.0, 1.0],
+                'Cube' => [0.92, 0.85, 0.40, 1.0],
+                'Crystal' => [0.25, 0.92, 0.95, 1.0],
+                default => [0.8, 0.8, 0.9, 1.0],
             };
 
             $this->modelEntity->mesh = $mesh;
@@ -175,8 +221,8 @@ final class ModelViewerApp
         }
 
         $this->scene->addTween(
-            (new Tween3D($this->modelEntity, duration: 0.25, easing: Tween3D::EASE_OUT_CUBIC))
-                ->toScale(new Vec3(1.0, 1.0, 1.0), new Vec3(0.6, 0.6, 0.6))
+            new Tween3D($this->modelEntity, duration: 0.25, easing: Tween3D::EASE_OUT_CUBIC)
+                ->toScale(new Vec3(1.0, 1.0, 1.0), new Vec3(0.6, 0.6, 0.6)),
         );
         $this->updateStats();
         $this->statusMessage = "Loaded preset: $name";
@@ -229,9 +275,9 @@ final class ModelViewerApp
     {
         $this->emitter->burst(new Vec3(0.0, 0.2, 0.0), count: 56, color: [0.35, 0.9, 1.0, 1.0]);
         $this->scene->addTween(
-            (new Tween3D($this->modelEntity, duration: 0.2, easing: Tween3D::EASE_OUT_CUBIC))
+            new Tween3D($this->modelEntity, duration: 0.2, easing: Tween3D::EASE_OUT_CUBIC)
                 ->toScale(new Vec3(1.22, 1.22, 1.22), new Vec3(1.0, 1.0, 1.0))
-                ->yoyo(true)
+                ->yoyo(true),
         );
     }
 
@@ -279,7 +325,7 @@ final class ModelViewerApp
 
         if ($this->autoRotate) {
             $this->modelEntity->rotation->y += $dt * 0.85;
-            $this->modelEntity->rotation->x = sin(hrtime(true) / 1e9 * 1.2) * 0.22;
+            $this->modelEntity->rotation->x = sin((hrtime(true) / 1e9) * 1.2) * 0.22;
         }
     }
 }
@@ -291,7 +337,7 @@ App::whenReady(function () use ($app) {
         title: 'MyPHP 3D Model Viewer & Studio',
         width: 1080,
         height: 740,
-        content: Content::file(__DIR__ . '/view.php', $app)
+        content: Content::file(__DIR__ . '/view.php', $app),
     ));
     $app->window->on('fileDrop', function (FileDropEvent $ev) use ($app): void {
         if ($ev->paths !== []) {

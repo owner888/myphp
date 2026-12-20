@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\PlayerPlugins;
@@ -37,6 +38,8 @@ final class PluginMenuItem
     /** Calls its action with it, as the plugin's (IINA's callAction): none does nothing. */
     public function callAction(): void
     {
-        if ($this->action !== null) { $this->instance?->call($this->action, $this); }
+        if ($this->action !== null) {
+            $this->instance?->call($this->action, $this);
+        }
     }
 }

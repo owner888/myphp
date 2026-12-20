@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Data;
@@ -69,8 +70,8 @@ final class Predicate
     public static function sql(Closure $fn, Schema $schema): array
     {
         $rf = new ReflectionFunction($fn);
-        $file = (string)$rf->getFileName();
-        $line = (int)$rf->getStartLine();
+        $file = (string) $rf->getFileName();
+        $line = (int) $rf->getStartLine();
         $at = "$file:$line";
         $params = $rf->getParameters();
         if (count($params) !== 1) {
@@ -80,15 +81,24 @@ final class Predicate
         if ($type !== null && !($type instanceof ReflectionNamedType && is_a($schema->class, $type->getName(), true))) {
             throw new InvalidArgumentException("data: the predicate at $at takes a $type, not a {$schema->class}");
         }
-        $found = ClosureSource::at($file, $line, (int)$rf->getEndLine());
+        $found = ClosureSource::at($file, $line, (int) $rf->getEndLine());
         if (count($found) !== 1) {
-            throw new InvalidArgumentException("data: the predicate at $at " . ($found === [] ? 'has no source to read' : 'shares its line with another closure: give it a line of its own'));
+            throw new InvalidArgumentException(
+                "data: the predicate at $at "
+                . (
+                    $found === []
+                        ? 'has no source to read'
+                        : 'shares its line with another closure: give it a line of its own'
+                ),
+            );
         }
         [$i, $from, $to] = $found[0];
         $tokens = ClosureSource::tokens($file);
         if ($tokens[$i]->is(T_FUNCTION)) { // function (Note $n) use (…) { return …; }
             if (!$tokens[$from]->is(T_RETURN) || $tokens[$to]->text !== ';') {
-                throw new InvalidArgumentException("data: the predicate at $at is a function whose body is not one return");
+                throw new InvalidArgumentException(
+                    "data: the predicate at $at is a function whose body is not one return",
+                );
             }
             $from++;
             $to--;
@@ -145,7 +155,10 @@ final class Predicate
     {
         $l = $this->concat();
         $t = $this->peek();
-        if ($t !== null && ($t->is([T_IS_SMALLER_OR_EQUAL, T_IS_GREATER_OR_EQUAL]) || $t->text === '<' || $t->text === '>')) {
+        if (
+            $t !== null
+            && ($t->is([T_IS_SMALLER_OR_EQUAL, T_IS_GREATER_OR_EQUAL]) || $t->text === '<' || $t->text === '>')
+        ) {
             $this->pos++;
             $l = $this->binary($t->text, $l, $this->concat());
         }
@@ -200,7 +213,9 @@ final class Predicate
 
     private function primary(): array
     {
-        $t = $this->peek() ?? throw new InvalidArgumentException("data: the predicate at {$this->at} ends where an expression should be");
+        $t = $this->peek() ?? throw new InvalidArgumentException(
+            "data: the predicate at {$this->at} ends where an expression should be",
+        );
         if ($t->text === '(') {
             $this->pos++;
             $x = $this->or();
@@ -217,7 +232,7 @@ final class Predicate
         }
         if ($t->is(T_DNUMBER)) {
             $this->pos++;
-            return ['v', (float)str_replace('_', '', $t->text)];
+            return ['v', (float) str_replace('_', '', $t->text)];
         }
         if ($t->is(T_CONSTANT_ENCAPSED_STRING)) {
             $this->pos++;
@@ -233,7 +248,12 @@ final class Predicate
                 'true' => ['v', true],
                 'false' => ['v', false],
                 'null' => ['v', null],
-                default => throw $this->error($t, $this->peek()?->is(T_DOUBLE_COLON) ? 'capture the constant in a variable, as #Predicate does an enum case' : ''),
+                default => throw $this->error(
+                    $t,
+                    $this->peek()?->is(T_DOUBLE_COLON)
+                        ? 'capture the constant in a variable, as #Predicate does an enum case'
+                        : '',
+                ),
             };
         }
         if ($t->is(T_VARIABLE)) {
@@ -248,14 +268,23 @@ final class Predicate
     {
         $op = $this->peek();
         $name = $this->tokens[$this->pos + 1] ?? null;
-        if ($op === null || !$op->is([T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR]) || $name === null || !$name->is(T_STRING) || ($this->tokens[$this->pos + 2] ?? null)?->text === '(') {
+        if (
+            $op === null
+            || !$op->is([T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR])
+            || $name === null
+            || !$name->is(T_STRING)
+            || ($this->tokens[$this->pos + 2] ?? null)?->text === '('
+        ) {
             throw $this->error($var, 'the model is read by its properties');
         }
         if ($name->text !== 'id' && !isset($this->schema->columns[$name->text])) {
             throw $this->error($name, "{$this->schema->class} has no column {$name->text}");
         }
         $this->pos += 2;
-        if ($this->peek()?->is([T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR, T_DOUBLE_COLON]) || $this->peek()?->text === '[') {
+        if (
+            $this->peek()?->is([T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR, T_DOUBLE_COLON])
+            || $this->peek()?->text === '['
+        ) {
             throw $this->error($this->peek(), 'a column is compared as it is, not read into');
         }
         return ['s', Schema::quote($name->text), []];
@@ -277,7 +306,10 @@ final class Predicate
                 }
                 $this->pos += 2;
                 if ($v === null && $t->is(T_NULLSAFE_OBJECT_OPERATOR)) {
-                    if ($this->peek()?->text === '(') { $this->pos++; $this->values(')'); }
+                    if ($this->peek()?->text === '(') {
+                        $this->pos++;
+                        $this->values(')');
+                    }
                     continue;
                 }
                 if ($this->peek()?->text === '(') {
@@ -307,7 +339,10 @@ final class Predicate
         $this->pos++; // (
         $args = [];
         while ($this->peek()?->text !== ')') {
-            if ($this->peek()?->is(T_ELLIPSIS) || ($this->peek()?->is(T_STRING) && ($this->tokens[$this->pos + 1] ?? null)?->text === ':')) {
+            if (
+                $this->peek()?->is(T_ELLIPSIS)
+                || $this->peek()?->is(T_STRING) && ($this->tokens[$this->pos + 1] ?? null)?->text === ':'
+            ) {
                 throw $this->error($this->peek(), 'arguments are given in order');
             }
             $args[] = $this->or();
@@ -321,12 +356,21 @@ final class Predicate
         if (array_filter($args, fn(array $a) => $a[0] !== 'v') === []) {
             return ['v', $name(...array_column($args, 1))];
         }
-        if ($name === 'in_array' && (count($args) === 2 || count($args) === 3) && $args[1][0] === 'v' && is_array($args[1][1])) {
+        if (
+            $name === 'in_array'
+            && (count($args) === 2 || count($args) === 3)
+            && $args[1][0] === 'v'
+            && is_array($args[1][1])
+        ) {
             if ($args[1][1] === []) {
                 return ['v', false];
             }
             $params = array_map(self::param(...), array_values($args[1][1]));
-            return ['s', self::wrap($args[0][1]) . ' IN (' . implode(', ', array_fill(0, count($params), '?')) . ')', [...$args[0][2], ...$params]];
+            return [
+                's',
+                self::wrap($args[0][1]) . ' IN (' . implode(', ', array_fill(0, count($params), '?')) . ')',
+                [...$args[0][2], ...$params],
+            ];
         }
         [$arity, $sql] = self::FUNCTIONS[$name] ?? throw $this->error($t, "$name has no SQL");
         if (count($args) !== $arity) {
@@ -334,11 +378,15 @@ final class Predicate
         }
         $parts = array_map($this->sqlOf(...), $args);
         $out = [];
-        $text = preg_replace_callback('/%(\d)/', function (array $m) use ($parts, &$out): string {
-            [$s, $a] = $parts[(int)$m[1] - 1];
-            array_push($out, ...$a);
-            return self::wrap($s);
-        }, $sql);
+        $text = preg_replace_callback(
+            '/%(\d)/',
+            function (array $m) use ($parts, &$out): string {
+                [$s, $a] = $parts[(int) $m[1] - 1];
+                array_push($out, ...$a);
+                return self::wrap($s);
+            },
+            $sql,
+        );
         return ['s', $text, $out];
     }
 
@@ -347,10 +395,10 @@ final class Predicate
     {
         foreach ([[$l, $r], [$r, $l]] as [$a, $b]) {
             if ($a[0] === 'v') {
-                if ($op === 'OR' ? (bool)$a[1] : !$a[1]) {
+                if ($op === 'OR' ? (bool) $a[1] : !$a[1]) {
                     return ['v', $op === 'OR'];
                 }
-                return $b[0] === 'v' ? ['v', (bool)$b[1]] : $b;
+                return $b[0] === 'v' ? ['v', (bool) $b[1]] : $b;
             }
         }
         return ['s', self::wrap($l[1]) . " $op " . self::wrap($r[1]), [...$l[2], ...$r[2]]];
@@ -360,16 +408,33 @@ final class Predicate
     {
         if ($l[0] === 'v' && $r[0] === 'v') {
             [$a, $b] = [$l[1], $r[1]];
-            return ['v', match ($op) {
-                '===' => $a === $b, '!==' => $a !== $b, '==' => $a == $b, '!=' => $a != $b,
-                '<' => $a < $b, '<=' => $a <= $b, '>' => $a > $b, '>=' => $a >= $b,
-                '+' => $a + $b, '-' => $a - $b, '*' => $a * $b, '/' => $a / $b, '%' => $a % $b, '.' => $a . $b,
-            }];
+            return [
+                'v',
+                match ($op) {
+                    '===' => $a === $b,
+                    '!==' => $a !== $b,
+                    '==' => $a == $b,
+                    '!=' => $a != $b,
+                    '<' => $a < $b,
+                    '<=' => $a <= $b,
+                    '>' => $a > $b,
+                    '>=' => $a >= $b,
+                    '+' => $a + $b,
+                    '-' => $a - $b,
+                    '*' => $a * $b,
+                    '/' => $a / $b,
+                    '%' => $a % $b,
+                    '.' => $a . $b,
+                },
+            ];
         }
         [$ls, $la] = $this->sqlOf($l);
         [$rs, $ra] = $this->sqlOf($r);
         $sql = match ($op) {
-            '===', '==' => 'IS', '!==', '!=' => 'IS NOT', '.' => '||', default => $op,
+            '===', '==' => 'IS',
+            '!==', '!=' => 'IS NOT',
+            '.' => '||',
+            default => $op,
         };
         return ['s', self::wrap($ls) . " $sql " . self::wrap($rs), [...$la, ...$ra]];
     }
@@ -389,12 +454,16 @@ final class Predicate
         return match (true) {
             $v instanceof DateTimeInterface => Schema::date($v),
             $v instanceof BackedEnum => $v->value,
-            is_bool($v) => (int)$v,
+            is_bool($v) => (int) $v,
             $v === null, is_int($v), is_float($v), is_string($v) => $v,
             // A model not saved yet has no row a key names: an empty BLOB, which no key's INTEGER or NULL is. One object,
             // as a Query compares the arguments of its last fetch with !==.
-            is_object($v) && (new \ReflectionClass($v))->getAttributes(Model::class) !== [] => Schema::of($v::class)->idOf($v) ?? (self::$unsaved ??= new Blob('')),
-            default => throw new InvalidArgumentException('data: a predicate compares a column with ' . get_debug_type($v) . ', which the store does not keep'),
+            is_object($v) && new \ReflectionClass($v)->getAttributes(Model::class) !== [] => Schema::of(
+                $v::class,
+            )->idOf($v) ?? (self::$unsaved ??= new Blob('')),
+            default => throw new InvalidArgumentException(
+                'data: a predicate compares a column with ' . get_debug_type($v) . ', which the store does not keep',
+            ),
         };
     }
 
@@ -425,7 +494,9 @@ final class Predicate
             return strtr($body, ['\\\\' => '\\', "\\'" => "'"]);
         }
         if (str_contains($body, '\\u{')) {
-            throw new InvalidArgumentException("data: a predicate's \\u{…} escape on line {$t->line}: write the character");
+            throw new InvalidArgumentException(
+                "data: a predicate's \\u{…} escape on line {$t->line}: write the character",
+            );
         }
         return stripcslashes($body);
     }
@@ -445,7 +516,9 @@ final class Predicate
     {
         $t = $this->peek();
         if ($t?->text !== $text) {
-            throw $t === null ? new InvalidArgumentException("data: the predicate at {$this->at} ends where $text should be") : $this->error($t, "$text should be here");
+            throw $t === null
+                ? new InvalidArgumentException("data: the predicate at {$this->at} ends where $text should be")
+                : $this->error($t, "$text should be here");
         }
         $this->pos++;
     }
@@ -453,6 +526,8 @@ final class Predicate
     private function error(?PhpToken $t, string $why = ''): InvalidArgumentException
     {
         $what = $t === null ? 'its end' : "'{$t->text}' on line {$t->line}";
-        return new InvalidArgumentException("data: the predicate at {$this->at} cannot become SQL at $what" . ($why === '' ? '' : ": $why"));
+        return new InvalidArgumentException(
+            "data: the predicate at {$this->at} cannot become SQL at $what" . ($why === '' ? '' : ": $why"),
+        );
     }
 }

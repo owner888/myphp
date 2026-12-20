@@ -1,4 +1,5 @@
 <?php
+
 // Painting skips the nodes whose ink shows nowhere:
 // a long column scrolled by a translation in a clip paints only the rows that
 // show, and every frame of trees changing and moving, styled to paint past
@@ -7,23 +8,30 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\{Context, DisplayList, Node, Painter};
+use MyPHP\UI\Context;
+use MyPHP\UI\DisplayList;
+use MyPHP\UI\Node;
+use MyPHP\UI\Painter;
 
 // The rows of a long column scrolled by a translation in a clip are painted only where they show.
 $dy = 0.0;
-$h = new Headless(function (Context $c) use (&$dy): void {
-    $c->column()->fill()->clip();
-      $c->column()->translate(0, $dy);
+$h = new Headless(
+    function (Context $c) use (&$dy): void {
+        $c->column()->fill()->clip();
+        $c->column()->translate(0, $dy);
         for ($i = 0; $i < 200; $i++) {
             $c->row(0, 8)->height(28);
-              $c->text("Row $i");
-              $c->spacer();
-              $c->text((string)($i * 7 % 100));
+            $c->text("Row $i");
+            $c->spacer();
+            $c->text((string) (($i * 7) % 100));
             $c->end();
         }
-      $c->end();
-    $c->end();
-}, 400, 300);
+        $c->end();
+        $c->end();
+    },
+    400,
+    300,
+);
 foreach ([0.0, -1000.0, -4000.0] as $d) {
     $dy = $d;
     $h->frame();
@@ -54,19 +62,32 @@ $extras = [
 $shown = function (DisplayList $l): array {
     $out = [];
     for ($i = 0; $i < $l->n; $i++) {
-        $q = []; for ($j = 0; $j < 16; $j++) { $q[] = $l->buf[$i * 16 + $j]; }
-        $e = (int)floor($q[9] / DisplayList::KIND_STRIDE) * DisplayList::FLOATS_PER_TRANSFORM;
-        if ($q[9] < 0) { continue; } // hidden
-        $xs = $ys = [];
-        foreach ([[$q[0], $q[1]], [$q[0] + $q[2], $q[1]], [$q[0], $q[1] + $q[3]], [$q[0] + $q[2], $q[1] + $q[3]]] as [$x, $y]) {
-            $t = $l->xforms; // a, b, c, d, x, y, g, h
-            $w = $t[$e + 6] * $x + $t[$e + 7] * $y + 1;
-            $xs[] = ($t[$e] * $x + $t[$e + 2] * $y + $t[$e + 4]) / $w; $ys[] = ($t[$e + 1] * $x + $t[$e + 3] * $y + $t[$e + 5]) / $w;
+        $q = [];
+        for ($j = 0; $j < 16; $j++) {
+            $q[] = $l->buf[($i * 16) + $j];
         }
-        if (min($xs) < $q[12] + $q[14] && max($xs) > $q[12] && min($ys) < $q[13] + $q[15] && max($ys) > $q[13]) {
+        $e = (int) floor($q[9] / DisplayList::KIND_STRIDE) * DisplayList::FLOATS_PER_TRANSFORM;
+        if ($q[9] < 0) {
+            continue;
+        } // hidden
+        $xs = $ys = [];
+        foreach ([[$q[0], $q[1]], [$q[0] + $q[2], $q[1]], [$q[0], $q[1] + $q[3]], [$q[0] + $q[2], $q[1] + $q[3]]] as [
+            $x,
+            $y,
+        ]) {
+            $t = $l->xforms; // a, b, c, d, x, y, g, h
+            $w = ($t[$e + 6] * $x) + ($t[$e + 7] * $y) + 1;
+            $xs[] = (($t[$e] * $x) + ($t[$e + 2] * $y) + $t[$e + 4]) / $w;
+            $ys[] = (($t[$e + 1] * $x) + ($t[$e + 3] * $y) + $t[$e + 5]) / $w;
+        }
+        if (min($xs) < ($q[12] + $q[14]) && max($xs) > $q[12] && min($ys) < ($q[13] + $q[15]) && max($ys) > $q[13]) {
             $q[9] = fmod($q[9], DisplayList::KIND_STRIDE); // its transform by what it is, not where it is in the table, which nodes skipped leave shorter
-            if ($q[9] == 0.0) { $q[10] = $q[11] = 0.0; } // a rectangle's, which it leaves as they were
-            for ($j = 0; $j < 8; $j++) { $q[] = $l->xforms[$e + $j]; }
+            if ($q[9] == 0.0) {
+                $q[10] = $q[11] = 0.0;
+            } // a rectangle's, which it leaves as they were
+            for ($j = 0; $j < 8; $j++) {
+                $q[] = $l->xforms[$e + $j];
+            }
             $out[] = $q;
         }
     }
@@ -81,22 +102,40 @@ for ($seed = 1; $seed <= 6; $seed++) {
         $kids = $depth >= 3 ? 0 : mt_rand(1, 4);
         for ($i = 0; $i < $kids; $i++) {
             $p = "$path.$i";
-            $n = $i % 2 === 0 ? $c->column(4, 4) : $c->row(4, 4);
-            if (isset($style[$p]) && ($f = $extras[$style[$p]]) !== null) { $f($n); }
-            if ($depth === 2) { $c->text("t$p"); $c->box(30, 12, 0x3366cc)->shadow(0, 2, 4, 0, 0x000000, 0.3); }
+            $n = ($i % 2) === 0 ? $c->column(4, 4) : $c->row(4, 4);
+            if (isset($style[$p]) && ($f = $extras[$style[$p]]) !== null) {
+                $f($n);
+            }
+            if ($depth === 2) {
+                $c->text("t$p");
+                $c->box(30, 12, 0x3366cc)->shadow(0, 2, 4, 0, 0x000000, 0.3);
+            }
             $build($c, $depth + 1, $p);
             $c->end();
         }
     };
-    $h = new Headless(function (Context $c) use ($build, &$shift): void {
-        $c->column()->fill()->clip();
-          $c->column(0, 6)->translate(0, $shift);
-            for ($s = 0; $s < 6; $s++) { $c->column(8, 8); $build($c, 0, (string)$s); $c->end(); }
-          $c->end();
-        $c->end();
-    }, 400, 300);
+    $h = new Headless(
+        function (Context $c) use ($build, &$shift): void {
+            $c->column()->fill()->clip();
+            $c->column(0, 6)->translate(0, $shift);
+            for ($s = 0; $s < 6; $s++) {
+                $c->column(8, 8);
+                $build($c, 0, (string) $s);
+                $c->end();
+            }
+            $c->end();
+            $c->end();
+        },
+        400,
+        300,
+    );
     for ($f = 0; $f < 12; $f++) {
-        foreach (range(0, 24) as $_) { $style[mt_rand(0, 5) . '.' . mt_rand(0, 3) . (mt_rand(0, 1) ? '.' . mt_rand(0, 3) : '')] = mt_rand(0, count($extras) - 1); }
+        foreach (range(0, 24) as $_) {
+            $style[mt_rand(0, 5) . '.' . mt_rand(0, 3) . (mt_rand(0, 1) ? '.' . mt_rand(0, 3) : '')] = mt_rand(
+                0,
+                count($extras) - 1,
+            );
+        }
         $shift = -mt_rand(0, 1200);
         $h->frame();
         $was = $h->rt->culled;
@@ -106,7 +145,13 @@ for ($seed = 1; $seed <= 6; $seed++) {
         $b = $shown($h->paint());
         $h->noCull = false;
         if ($a !== $b) {
-            check(false, sprintf('seed %d, frame %d: %d quads show with the skipping, %d without', $seed, $f, count($a), count($b)));
+            check(false, sprintf(
+                'seed %d, frame %d: %d quads show with the skipping, %d without',
+                $seed,
+                $f,
+                count($a),
+                count($b),
+            ));
             break 2;
         }
     }

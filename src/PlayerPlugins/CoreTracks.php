@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\PlayerPlugins;
@@ -15,8 +16,10 @@ use MyPHP\Media\Track;
  */
 final class CoreTracks extends Api
 {
-    public function __construct(Instance $instance, private readonly string $type)
-    {
+    public function __construct(
+        Instance $instance,
+        private readonly string $type,
+    ) {
         parent::__construct($instance);
     }
 
@@ -55,7 +58,9 @@ final class CoreTracks extends Api
         return [
             'id' => $this->id($t),
             'title' => $title,
-            'formattedTitle' => trim(($title ?? '') . ($t->language !== '' && $t->language !== 'und' ? " ({$t->language})" : '')) ?: "#{$this->id($t)}",
+            'formattedTitle' => trim(
+                ($title ?? '') . ($t->language !== '' && $t->language !== 'und' ? " ({$t->language})" : ''),
+            ) ?: "#{$this->id($t)}",
             'lang' => $t->language !== '' && $t->language !== 'und' ? $t->language : null,
             'codec' => $t->codec,
             'isDefault' => $t->isDefault,
@@ -92,29 +97,50 @@ final class CoreTracks extends Api
     {
         $s = $this->player();
         $p = $s->player;
-        if ($p === null) { return; }
+        if ($p === null) {
+            return;
+        }
         $tag = ['audio' => 'audio', 'subtitle' => 'subtitle', 'video' => 'video'][$this->type];
         switch (true) {
-            case $prop === 'id' || ($prop === 'secondID' && $this->type === Track::SUBTITLE):
-                if (!is_int($value) && $value !== null) { $this->log("$tag.id: Should be a number", \MyPHP\Logger::ERROR); return; }
-                $t = $value === null || $value === 0 ? null : ($this->tracks()[$value - 1] ?? null);
+            case $prop === 'id' || $prop === 'secondID' && $this->type === Track::SUBTITLE:
+                if (!is_int($value) && $value !== null) {
+                    $this->log("$tag.id: Should be a number", \MyPHP\Logger::ERROR);
+                    return;
+                }
+                $t = $value === null || $value === 0 ? null : $this->tracks()[$value - 1] ?? null;
                 match ($this->type) {
                     Track::AUDIO => $t !== null ? $p->setAudioTrack($t) : null,
-                    Track::SUBTITLE => $prop === 'secondID' ? $p->setSecondarySubtitleTrack($t) : $p->setSubtitleTrack($t),
-                    default => $this->log('core.video.id: the player shows its one video track', \MyPHP\Logger::WARNING),
+                    Track::SUBTITLE => $prop === 'secondID'
+                        ? $p->setSecondarySubtitleTrack($t)
+                        : $p->setSubtitleTrack($t),
+                    default => $this->log(
+                        'core.video.id: the player shows its one video track',
+                        \MyPHP\Logger::WARNING,
+                    ),
                 };
                 return;
             case $prop === 'delay' && $this->type !== Track::VIDEO:
-                if (!is_int($value) && !is_float($value)) { $this->log("core.$tag.delay: Should be a number", \MyPHP\Logger::ERROR); return; }
-                $this->type === Track::AUDIO ? $s->setAudioDelay((float)$value) : $s->setSubtitleDelay((float)$value);
+                if (!is_int($value) && !is_float($value)) {
+                    $this->log("core.$tag.delay: Should be a number", \MyPHP\Logger::ERROR);
+                    return;
+                }
+                $this->type === Track::AUDIO ? $s->setAudioDelay((float) $value) : $s->setSubtitleDelay((float) $value);
                 return;
             case $prop === 'volume' && $this->type === Track::AUDIO:
-                if (!is_int($value) && !is_float($value)) { $this->log('core.audio.volume: Should be a number', \MyPHP\Logger::ERROR); return; }
+                if (!is_int($value) && !is_float($value)) {
+                    $this->log('core.audio.volume: Should be a number', \MyPHP\Logger::ERROR);
+                    return;
+                }
                 $s->setVolume($value / 100);
                 return;
             case $prop === 'muted' && $this->type === Track::AUDIO:
-                if (!is_bool($value)) { $this->log('core.audio.muted: Should be a boolean value', \MyPHP\Logger::ERROR); return; }
-                if ($value !== $p->muted()) { $s->toggleMute(); }
+                if (!is_bool($value)) {
+                    $this->log('core.audio.muted: Should be a boolean value', \MyPHP\Logger::ERROR);
+                    return;
+                }
+                if ($value !== $p->muted()) {
+                    $s->toggleMute();
+                }
                 return;
         }
     }
@@ -122,7 +148,10 @@ final class CoreTracks extends Api
     /** Loads the file at $url as a track of the type (IINA's loadTrack): its permission as opening it. */
     public function loadTrack(mixed $url): void
     {
-        if (!is_string($url)) { $this->log('loadTrack: the url must be a string', \MyPHP\Logger::ERROR); return; }
+        if (!is_string($url)) {
+            $this->log('loadTrack: the url must be a string', \MyPHP\Logger::ERROR);
+            return;
+        }
         $path = $this->shouldOpenURL($url);
         $s = $this->player();
         match ($this->type) {

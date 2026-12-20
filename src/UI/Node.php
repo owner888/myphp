@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -10,7 +11,22 @@ namespace MyPHP\UI;
  */
 final class Node
 {
-    public const CONTAINER = 0, TEXT = 1, BUTTON = 2, BOX = 3, INPUT = 4, TEXTAREA = 5, IMAGE = 6, RICH = 7, CHECKBOX = 8, RADIO = 9, SLIDER = 10, PROGRESS = 12, SWITCH = 13, SPINNER = 14;
+    public const
+        CONTAINER = 0,
+        TEXT = 1,
+        BUTTON = 2,
+        BOX = 3,
+        INPUT = 4,
+        TEXTAREA = 5,
+        IMAGE = 6,
+        RICH = 7,
+        CHECKBOX = 8,
+        RADIO = 9,
+        SLIDER = 10,
+        PROGRESS = 12,
+        SWITCH = 13,
+        SPINNER = 14
+    ;
     public const ROW = 0, COLUMN = 1;
     /** Alignments for align(), alignSelf() and justify(); AUTO is a row's CENTER and a column's STRETCH across, START along. */
     public const AUTO = -1, START = 0, CENTER = 1, END = 2, STRETCH = 3;
@@ -23,6 +39,7 @@ final class Node
      * aligned by its baseline); one without text lines up its bottom. Across a column it lines up the starts, as Chrome.
      */
     public const BASELINE = 7;
+
     /** How this container places its children across its axis (align) and along it when none grows (justify), and how it sits across its parent's (self). */
     public int $align = self::AUTO, $self = self::AUTO, $justify = self::START;
     /** How a grid places its children in their cells across (Node::justifyItems), and how this child is placed over that (justifySelf): STRETCH unless said. */
@@ -51,7 +68,9 @@ final class Node
     public bool $groupSelects = false;
     /** A list's header pinned at its top (ListState::$header), which paints over its rows, and the header row after it that pushes it away; Context::list sets them, Layout places it. */
     public ?Node $pinned = null, $pinStop = null;
+
     public const HORIZONTAL = 1, VERTICAL = 2;
+
     /** The least width and height this node measures to (the reference implementation's MinWidth, MinHeight); 0 for none. */
     public float $minW = 0, $minH = 0;
     /** That min() set $minW, which is then the least width a row shrinks the container to, rather than its content's (CSS's min-width, as the reference implementation's MinWidth). */
@@ -233,7 +252,9 @@ final class Node
     public bool $accessHidden = false;
     /** Which separators of a list's row do not show (SwiftUI's listRowSeparator): SEPARATOR_ABOVE, SEPARATOR_BELOW. */
     public int $hideSeparators = 0;
+
     public const SEPARATOR_ABOVE = 1, SEPARATOR_BELOW = 2;
+
     /** A gradient filling the node in place of its color (gradient, linearGradient, radialGradient, conicGradient), or stripes over its color (stripes): [color, alpha, width, gap, angle]. */
     public LinearGradient|RadialGradient|ConicGradient|null $gradient = null;
     /** The gradient painting the node's border in place of its color (borderLinearGradient, borderConicGradient), or null. */
@@ -293,6 +314,7 @@ final class Node
 
     /** How an image or SVG fills its box (Node::fit): CONTAIN scales it to fit inside, keeping its aspect ratio; COVER scales it to cover the box, cropping it; FILL_BOX stretches it; SCALE_DOWN shows it at its own size, or as CONTAIN does where that is smaller; NATURAL_SIZE shows it at its own size, centered and cropped. the reference implementation's Fit. */
     public const CONTAIN = 0, COVER = 1, FILL_BOX = 2, SCALE_DOWN = 3, NATURAL_SIZE = 4;
+
     public int $fit = self::CONTAIN;
     /** An image or icon drawn in shades of gray. */
     public bool $gray = false;
@@ -321,7 +343,9 @@ final class Node
     public int $leaving = 0;
     /** What of the node's children the node cuts off at its edges: CLIP_X, CLIP_Y or both (clip(), clipY()). */
     public int $clip = 0;
+
     public const CLIP_X = 1, CLIP_Y = 2;
+
     /** Whether a control changed its value this frame: Context::changed(); whether Escape or a press outside closed this dialog or popover: Context::dismissed(). */
     public bool $changed = false, $dismissed = false;
     /** Shown in a tip when the pointer rests on the node: tooltip(). */
@@ -339,8 +363,19 @@ final class Node
     public bool $rtl = false, $dirSet = false;
     /** Which of the horizontal edges were set by their start or end (LOG_*), which move to the other side when the direction changes. */
     public int $logical = 0;
-    private const LOG_PAD_START = 1, LOG_PAD_END = 2, LOG_MARGIN_START = 4, LOG_MARGIN_END = 8, LOG_BORDER_START = 16, LOG_BORDER_END = 32, LOG_INSET_START = 64, LOG_INSET_END = 128;
+
+    private const
+        LOG_PAD_START = 1,
+        LOG_PAD_END = 2,
+        LOG_MARGIN_START = 4,
+        LOG_MARGIN_END = 8,
+        LOG_BORDER_START = 16,
+        LOG_BORDER_END = 32,
+        LOG_INSET_START = 64,
+        LOG_INSET_END = 128
+    ;
     private const LOG_PAD = 3, LOG_MARGIN = 12, LOG_BORDER = 48, LOG_INSET = 192;
+
     /**
      * The insets from the sides of the parent, top, right, bottom and left
      * (the reference implementation's Top, Right, Bottom, Left and their percentages): [points,
@@ -351,7 +386,15 @@ final class Node
      */
     public array $insets = [null, null, null, null];
     /** Width and height as fractions of the parent's content box (widthPercent(), fill()), null for their own; and the least and largest sizes so (min/maxWidthPercent…), and the basis (basisPercent). */
-    public ?float $wPct = null, $hPct = null, $minWPct = null, $minHPct = null, $maxWPct = null, $maxHPct = null, $basisPct = null;
+    public ?float
+        $wPct = null,
+        $hPct = null,
+        $minWPct = null,
+        $minHPct = null,
+        $maxWPct = null,
+        $maxHPct = null,
+        $basisPct = null
+    ;
     /** The largest width and height, in points (maxWidth, maxHeight); INF for none. */
     public float $maxW = INF, $maxH = INF;
     /** Width over height, which sets the side not given (aspectRatio); 0 for none. */
@@ -423,7 +466,8 @@ final class Node
     public function at(float $x, float $y): static
     {
         $this->absolute = true;
-        $this->ax = $x; $this->ay = $y;
+        $this->ax = $x;
+        $this->ay = $y;
         return $this;
     }
 
@@ -442,19 +486,78 @@ final class Node
     }
 
     /** The insets (the reference implementation's Top, Right, Bottom, Left, and their percentages of the parent's padding box). */
-    public function top(float $v): static { $this->insets[0] = [$v, false]; return $this; }
-    public function right(float $v): static { $this->insets[1] = [$v, false]; $this->logical &= ~self::LOG_INSET; return $this; }
-    public function bottom(float $v): static { $this->insets[2] = [$v, false]; return $this; }
-    public function left(float $v): static { $this->insets[3] = [$v, false]; $this->logical &= ~self::LOG_INSET; return $this; }
-    public function topPercent(float $p): static { $this->insets[0] = [$p / 100, true]; return $this; }
-    public function rightPercent(float $p): static { $this->insets[1] = [$p / 100, true]; $this->logical &= ~self::LOG_INSET; return $this; }
-    public function bottomPercent(float $p): static { $this->insets[2] = [$p / 100, true]; return $this; }
-    public function leftPercent(float $p): static { $this->insets[3] = [$p / 100, true]; $this->logical &= ~self::LOG_INSET; return $this; }
+    public function top(float $v): static
+    {
+        $this->insets[0] = [$v, false];
+        return $this;
+    }
+
+    public function right(float $v): static
+    {
+        $this->insets[1] = [$v, false];
+        $this->logical &= ~self::LOG_INSET;
+        return $this;
+    }
+
+    public function bottom(float $v): static
+    {
+        $this->insets[2] = [$v, false];
+        return $this;
+    }
+
+    public function left(float $v): static
+    {
+        $this->insets[3] = [$v, false];
+        $this->logical &= ~self::LOG_INSET;
+        return $this;
+    }
+
+    public function topPercent(float $p): static
+    {
+        $this->insets[0] = [$p / 100, true];
+        return $this;
+    }
+
+    public function rightPercent(float $p): static
+    {
+        $this->insets[1] = [$p / 100, true];
+        $this->logical &= ~self::LOG_INSET;
+        return $this;
+    }
+
+    public function bottomPercent(float $p): static
+    {
+        $this->insets[2] = [$p / 100, true];
+        return $this;
+    }
+
+    public function leftPercent(float $p): static
+    {
+        $this->insets[3] = [$p / 100, true];
+        $this->logical &= ~self::LOG_INSET;
+        return $this;
+    }
+
     /** The inset on the side lines start, or end: the left and the right, or the reverse right to left (the reference implementation's Start, End and their percentages). */
-    public function start(float $v): static { return $this->logicalInset($this->startSide(), [$v, false], self::LOG_INSET_START); }
-    public function end(float $v): static { return $this->logicalInset(4 - $this->startSide(), [$v, false], self::LOG_INSET_END); }
-    public function startPercent(float $p): static { return $this->logicalInset($this->startSide(), [$p / 100, true], self::LOG_INSET_START); }
-    public function endPercent(float $p): static { return $this->logicalInset(4 - $this->startSide(), [$p / 100, true], self::LOG_INSET_END); }
+    public function start(float $v): static
+    {
+        return $this->logicalInset($this->startSide(), [$v, false], self::LOG_INSET_START);
+    }
+
+    public function end(float $v): static
+    {
+        return $this->logicalInset(4 - $this->startSide(), [$v, false], self::LOG_INSET_END);
+    }
+
+    public function startPercent(float $p): static
+    {
+        return $this->logicalInset($this->startSide(), [$p / 100, true], self::LOG_INSET_START);
+    }
+
+    public function endPercent(float $p): static
+    {
+        return $this->logicalInset(4 - $this->startSide(), [$p / 100, true], self::LOG_INSET_END);
+    }
 
     private function logicalInset(int $side, array $v, int $bit): static
     {
@@ -472,7 +575,8 @@ final class Node
     public function attach(Anchor $at, Anchor $self): static
     {
         $this->absolute = true;
-        $this->attach = [$at, $self]; $this->attachTarget = null;
+        $this->attach = [$at, $self];
+        $this->attachTarget = null;
         return $this;
     }
 
@@ -487,43 +591,163 @@ final class Node
     public function attachTo(Node $target, Anchor $at, Anchor $self): static
     {
         $this->absolute = true;
-        $this->attach = [$at, $self]; $this->attachTarget = $target;
+        $this->attach = [$at, $self];
+        $this->attachTarget = $target;
         return $this;
     }
 
     /** Sets the width and the height, in points (the reference implementation's Width, Height); 0 leaves one to the content. */
-    public function width(float $v): static { $this->fw = $v; $this->wPct = null; $this->sizedW = $v > 0; return $this; }
-    public function height(float $v): static { $this->fh = $v; $this->hPct = null; $this->sizedH = $v > 0; return $this; }
+    public function width(float $v): static
+    {
+        $this->fw = $v;
+        $this->wPct = null;
+        $this->sizedW = $v > 0;
+        return $this;
+    }
+
+    public function height(float $v): static
+    {
+        $this->fh = $v;
+        $this->hPct = null;
+        $this->sizedH = $v > 0;
+        return $this;
+    }
+
     /** Sets the width or height as a percentage of the parent's content box (the reference implementation's WidthPercent, HeightPercent); fill() is both at 100, fillWidth() and fillHeight() one. */
-    public function widthPercent(float $p): static { $this->wPct = $p / 100; return $this; }
-    public function heightPercent(float $p): static { $this->hPct = $p / 100; return $this; }
-    public function fill(): static { $this->wPct = $this->hPct = 1.0; return $this; }
-    public function fillWidth(): static { $this->wPct = 1.0; return $this; }
-    public function fillHeight(): static { $this->hPct = 1.0; return $this; }
+    public function widthPercent(float $p): static
+    {
+        $this->wPct = $p / 100;
+        return $this;
+    }
+
+    public function heightPercent(float $p): static
+    {
+        $this->hPct = $p / 100;
+        return $this;
+    }
+
+    public function fill(): static
+    {
+        $this->wPct = $this->hPct = 1.0;
+        return $this;
+    }
+
+    public function fillWidth(): static
+    {
+        $this->wPct = 1.0;
+        return $this;
+    }
+
+    public function fillHeight(): static
+    {
+        $this->hPct = 1.0;
+        return $this;
+    }
+
     /** The least width and height (the reference implementation's MinWidth, MinHeight); min() sets both. */
-    public function minWidth(float $v): static { $this->minW = $v; $this->minSet = true; return $this; }
-    public function minHeight(float $v): static { $this->minH = $v; return $this; }
+    public function minWidth(float $v): static
+    {
+        $this->minW = $v;
+        $this->minSet = true;
+        return $this;
+    }
+
+    public function minHeight(float $v): static
+    {
+        $this->minH = $v;
+        return $this;
+    }
+
     /** The largest width and height, which growing, stretching and the content stop at (the reference implementation's MaxWidth, MaxHeight). */
-    public function maxWidth(float $v): static { $this->maxW = $v; return $this; }
-    public function maxHeight(float $v): static { $this->maxH = $v; return $this; }
+    public function maxWidth(float $v): static
+    {
+        $this->maxW = $v;
+        return $this;
+    }
+
+    public function maxHeight(float $v): static
+    {
+        $this->maxH = $v;
+        return $this;
+    }
+
     /** The least and largest sizes as percentages of the parent's content box (the reference implementation's MinWidthPercent…). */
-    public function minWidthPercent(float $p): static { $this->minWPct = $p / 100; return $this; }
-    public function minHeightPercent(float $p): static { $this->minHPct = $p / 100; return $this; }
-    public function maxWidthPercent(float $p): static { $this->maxWPct = $p / 100; return $this; }
-    public function maxHeightPercent(float $p): static { $this->maxHPct = $p / 100; return $this; }
+    public function minWidthPercent(float $p): static
+    {
+        $this->minWPct = $p / 100;
+        return $this;
+    }
+
+    public function minHeightPercent(float $p): static
+    {
+        $this->minHPct = $p / 100;
+        return $this;
+    }
+
+    public function maxWidthPercent(float $p): static
+    {
+        $this->maxWPct = $p / 100;
+        return $this;
+    }
+
+    public function maxHeightPercent(float $p): static
+    {
+        $this->maxHPct = $p / 100;
+        return $this;
+    }
+
     /** The basis as a percentage of the parent's content box along its axis. */
-    public function basisPercent(float $p): static { $this->basisPct = $p / 100; $this->basis = null; return $this; }
+    public function basisPercent(float $p): static
+    {
+        $this->basisPct = $p / 100;
+        $this->basis = null;
+        return $this;
+    }
+
     /** Keeps width over height at $r, the side not given following the other: 16/9 for a video. */
-    public function aspectRatio(float $r): static { $this->aspect = max($r, 0.0); return $this; }
+    public function aspectRatio(float $r): static
+    {
+        $this->aspect = max($r, 0.0);
+        return $this;
+    }
+
     /** The gap between columns (a row's children, a grid's columns, the lines of a wrapping column) and between rows (the reference implementation's GapX, GapY); gap() sets both. */
-    public function gap(float $v): static { $this->gap = $v; $this->gapX = $this->gapY = null; return $this; }
-    public function gapX(float $v): static { $this->gapX = $v; return $this; }
-    public function gapY(float $v): static { $this->gapY = $v; return $this; }
+    public function gap(float $v): static
+    {
+        $this->gap = $v;
+        $this->gapX = $this->gapY = null;
+        return $this;
+    }
+
+    public function gapX(float $v): static
+    {
+        $this->gapX = $v;
+        return $this;
+    }
+
+    public function gapY(float $v): static
+    {
+        $this->gapY = $v;
+        return $this;
+    }
+
     /** The gap along the container's axis, and across it, between its lines. */
-    public function mainGap(): float { return ($this->dir === self::ROW ? $this->gapX : $this->gapY) ?? $this->gap; }
-    public function crossGap(): float { return ($this->dir === self::ROW ? $this->gapY : $this->gapX) ?? $this->gap; }
+    public function mainGap(): float
+    {
+        return ($this->dir === self::ROW ? $this->gapX : $this->gapY) ?? $this->gap;
+    }
+
+    public function crossGap(): float
+    {
+        return ($this->dir === self::ROW ? $this->gapY : $this->gapX) ?? $this->gap;
+    }
+
     /** How the lines of a wrapping row share the room across it: START, CENTER, END, STRETCH or SPACE_*. */
-    public function alignContent(int $a): static { $this->alignContent = $a; return $this; }
+    public function alignContent(int $a): static
+    {
+        $this->alignContent = $a;
+        return $this;
+    }
 
     /** Sets how much of the room left along its parent's axis this node takes, against its siblings: fractions share as numbers do. */
     public function grow(float $g): static
@@ -570,14 +794,17 @@ final class Node
         if ($rt !== null && !$rt->systemMaterials) {
             if (\MyPHP\App::isAndroid() && !($androidBarGlass && $material === 'glass')) {
                 // Even a local copy can force a tile resolve. Only opted-in bars pay for live glass.
-                $isDark = $dark ?? ($this->context?->theme->dark ?? false);
+                $isDark = $dark ?? $this->context?->theme->dark ?? false;
                 $this->shadow(0, 4, 16, 0, 0x000000, $isDark ? 0.35 : 0.12);
                 $this->border(1 / max($this->context?->scale ?? 1.0, 1.0), $isDark ? 0x38383a : 0xd1d1d6);
                 return $this->background($isDark ? 0x1c1c1e : 0xf2f2f7, 0.94);
             }
             if (!$rt->ownMaterialsTold) {
                 $rt->ownMaterialsTold = true;
-                \MyPHP\Logger::verbose("the system has no materials: myphp's own draw \"$material\" and the others (Glass, Blur)", 'ui');
+                \MyPHP\Logger::verbose(
+                    "the system has no materials: myphp's own draw \"$material\" and the others (Glass, Blur)",
+                    'ui',
+                );
             }
             $this->color = null;
             if ($material === 'glass' || $material === 'clear-glass') {
@@ -597,9 +824,16 @@ final class Node
     /** Rounds the corners: one radius for all, or top left, top right, bottom right and bottom left; $radius is then the top left's. Containers are square by default. */
     public function radius(float ...$r): static
     {
-        if (count($r) === 1) { $this->radius = (float)$r[0]; $this->radii = null; return $this; }
-        if (count($r) !== 4) { throw new \InvalidArgumentException('Node::radius takes one radius or four, not ' . count($r)); }
-        $this->radii = [(float)$r[0], (float)$r[1], (float)$r[2], (float)$r[3]]; $this->radius = $this->radii[0];
+        if (count($r) === 1) {
+            $this->radius = (float) $r[0];
+            $this->radii = null;
+            return $this;
+        }
+        if (count($r) !== 4) {
+            throw new \InvalidArgumentException('Node::radius takes one radius or four, not ' . count($r));
+        }
+        $this->radii = [(float) $r[0], (float) $r[1], (float) $r[2], (float) $r[3]];
+        $this->radius = $this->radii[0];
         return $this;
     }
 
@@ -618,14 +852,16 @@ final class Node
     /** Fills the node with $g, in place of its color. */
     public function linearGradient(LinearGradient $g): static
     {
-        $this->gradient = $g; $this->stripes = null;
+        $this->gradient = $g;
+        $this->stripes = null;
         return $this;
     }
 
     /** Fills the node with $g, its colors spreading out from a point, as a glow (the reference implementation's RadialGradient, CSS's radial-gradient()), in place of its color. */
     public function radialGradient(RadialGradient $g): static
     {
-        $this->gradient = $g; $this->stripes = null;
+        $this->gradient = $g;
+        $this->stripes = null;
         return $this;
     }
 
@@ -640,7 +876,8 @@ final class Node
      */
     public function conicGradient(ConicGradient $g): static
     {
-        $this->gradient = $g; $this->stripes = null;
+        $this->gradient = $g;
+        $this->stripes = null;
         return $this;
     }
 
@@ -734,7 +971,9 @@ final class Node
     {
         $m = 4.0;
         foreach ($this->shadows as [$sx, $sy, $blur, $spread, , , $inset]) {
-            if (!$inset) { $m = max($m, abs($sx) + abs($sy) + $blur + $spread + 4); }
+            if (!$inset) {
+                $m = max($m, abs($sx) + abs($sy) + $blur + $spread + 4);
+            }
         }
         return $m;
     }
@@ -742,7 +981,8 @@ final class Node
     /** Draws stripes of $rgb at $alpha over the background, $width points wide with $gap points between them, at $angle degrees clockwise from upwards: 0 vertical, 90 horizontal, 45 slanting like slashes. */
     public function stripes(int $rgb, float $width, float $gap, float $angle, float $alpha = 1.0): static
     {
-        $this->stripes = [$rgb, $alpha, $width, $gap, $angle]; $this->gradient = null;
+        $this->stripes = [$rgb, $alpha, $width, $gap, $angle];
+        $this->gradient = null;
         return $this;
     }
 
@@ -791,7 +1031,9 @@ final class Node
     public function hidden(bool $on = true): static
     {
         $this->hidden = $on;
-        if ($on) { $this->invisible = true; }
+        if ($on) {
+            $this->invisible = true;
+        }
         return $this;
     }
 
@@ -905,35 +1147,61 @@ final class Node
     {
         $rt = $this->context?->runtime;
         $b = $h->binding($rt, true);
-        if ($b === null) { return $this; }
+        if ($b === null) {
+            return $this;
+        }
         if ($b->frame === $rt->frameNumber && $b->pass === $rt->pass && $b->node !== $this) {
             throw new \LogicException('a Handle bound to two nodes in one build');
         }
-        $b->node = $this; $b->id = $this->id; $b->frame = $rt->frameNumber; $b->pass = $rt->pass;
+        $b->node = $this;
+        $b->id = $this->id;
+        $b->frame = $rt->frameNumber;
+        $b->pass = $rt->pass;
         return $this;
     }
 
     /** Binds the focus to $value of the app's field $field, which holds the value of the member that should have it, null for none: setting the field asks for that control's focus, waiting while it is not built; the user moving the focus sets the field. Values are unique per field, and each window takes a field of its own. */
     public function focusBind(mixed &$field, mixed $value): static
     {
-        if ($value === null) { throw new \InvalidArgumentException('focusBind: null is no member, but the focus on none'); }
-        if ($this->focusTo !== null) { $this->focusTo->focusBind($field, $value); return $this; }
+        if ($value === null) {
+            throw new \InvalidArgumentException('focusBind: null is no member, but the focus on none');
+        }
+        if ($this->focusTo !== null) {
+            $this->focusTo->focusBind($field, $value);
+            return $this;
+        }
         $this->focusable = true;
         $this->context?->runtime?->focusBind($field, $value, $this);
         return $this;
     }
 
     /** Runs $fn after the build when the node is clicked: Context::clicked() without the if. */
-    public function onClick(\Closure $fn): static { $this->context?->runtime?->addAction($this, 'click', $fn); return $this; }
+    public function onClick(\Closure $fn): static
+    {
+        $this->context?->runtime?->addAction($this, 'click', $fn);
+        return $this;
+    }
 
     /** Runs $fn after the build when the control's input changed its value, before the view builds again. */
-    public function onChange(\Closure $fn): static { $this->context?->runtime?->addAction($this, 'change', $fn); return $this; }
+    public function onChange(\Closure $fn): static
+    {
+        $this->context?->runtime?->addAction($this, 'change', $fn);
+        return $this;
+    }
 
     /** Runs $fn after the build when the input or list was submitted, Enter or a double click. */
-    public function onSubmit(\Closure $fn): static { $this->context?->runtime?->addAction($this, 'submit', $fn); return $this; }
+    public function onSubmit(\Closure $fn): static
+    {
+        $this->context?->runtime?->addAction($this, 'submit', $fn);
+        return $this;
+    }
 
     /** Runs $fn when $key with exactly $mods is pressed while the node, or one inside it, has the keyboard focus. */
-    public function onShortcut(int|string $key, int $mods, \Closure $fn): static { $this->context?->runtime?->addAction($this, 'shortcut', $fn, $key, $mods); return $this; }
+    public function onShortcut(int|string $key, int $mods, \Closure $fn): static
+    {
+        $this->context?->runtime?->addAction($this, 'shortcut', $fn, $key, $mods);
+        return $this;
+    }
 
     /** Whether the node is an option the pointer or the arrows are on. */
     public function highlighted(): bool
@@ -966,7 +1234,9 @@ final class Node
     /** Keeps in $l where the text area lays out its lines. */
     public function trackLines(TextLines $l): static
     {
-        if ($this->edit !== null) { $l->state = $this->edit; }
+        if ($this->edit !== null) {
+            $l->state = $this->edit;
+        }
         return $this;
     }
 
@@ -974,7 +1244,9 @@ final class Node
     public function textRanges(TextRange ...$ranges): static
     {
         foreach ($ranges as $r) {
-            if ($r->end > $r->start) { $this->ranges[] = $r; }
+            if ($r->end > $r->start) {
+                $this->ranges[] = $r;
+            }
         }
         return $this;
     }
@@ -1036,16 +1308,25 @@ final class Node
     /** The children in the order they paint and take the pointer: by their zIndex, in their order where it is equal (a stable sort); a list's pinned header last, over its rows. @return list<Node> */
     public function paintOrder(): array
     {
-        if ($this->pinned === null && !$this->zOrdered) { return $this->kids; }
-        $kids = $this->pinned === null ? $this->kids : array_values(array_filter($this->kids, fn(Node $k): bool => $k !== $this->pinned));
-        if ($this->zOrdered) { usort($kids, static fn(Node $a, Node $b): int => $a->zIndex <=> $b->zIndex); }
-        if ($this->pinned !== null) { $kids[] = $this->pinned; }
+        if ($this->pinned === null && !$this->zOrdered) {
+            return $this->kids;
+        }
+        $kids = $this->pinned === null
+            ? $this->kids
+            : array_values(array_filter($this->kids, fn(Node $k): bool => $k !== $this->pinned));
+        if ($this->zOrdered) {
+            usort($kids, static fn(Node $a, Node $b): int => $a->zIndex <=> $b->zIndex);
+        }
+        if ($this->pinned !== null) {
+            $kids[] = $this->pinned;
+        }
         return $kids;
     }
 
     public function focusGroup(int $orientation, bool $selects = false): static
     {
-        $this->focusGroup = $orientation; $this->groupSelects = $selects;
+        $this->focusGroup = $orientation;
+        $this->groupSelects = $selects;
         return $this;
     }
 
@@ -1136,7 +1417,8 @@ final class Node
         if (!is_finite($x) || !is_finite($y)) {
             throw new \InvalidArgumentException('transform values must be finite');
         }
-        $this->originX = $x; $this->originY = $y;
+        $this->originX = $x;
+        $this->originY = $y;
         return $this;
     }
 
@@ -1190,7 +1472,8 @@ final class Node
         if ($a->duration == 0) {
             $a->spring->physics(); // throws now for invalid options
         }
-        $this->pose = $p; $this->poseAnim = $a;
+        $this->pose = $p;
+        $this->poseAnim = $a;
         return $this;
     }
 
@@ -1211,7 +1494,8 @@ final class Node
         if (!$m->set) {
             return $m;
         }
-        $x = $this->x + $this->originX * $this->w; $y = $this->y + $this->originY * $this->h;
+        $x = $this->x + ($this->originX * $this->w);
+        $y = $this->y + ($this->originY * $this->h);
         return Affine::translation($x, $y)->mul($m)->mul(Affine::translation(-$x, -$y));
     }
 
@@ -1257,22 +1541,43 @@ final class Node
      */
     public function preferredFont(string $style): static
     {
-        [$size, $weight] = Font::preferred($style, $this->context?->runtime?->touch ?? false, $this->context?->theme?->textScale() ?? 1.0);
-        $t = $this->ts(); $t->size = $size; $t->weight = $weight;
+        [$size, $weight] = Font::preferred(
+            $style,
+            $this->context?->runtime?->touch ?? false,
+            $this->context?->theme?->textScale() ?? 1.0,
+        );
+        $t = $this->ts();
+        $t->size = $size;
+        $t->weight = $weight;
         return $this;
     }
 
     /** Sets the size of text in points, for the node's text and its descendants'. */
-    public function fontSize(float $v): static { $this->ts()->size = $v; return $this; }
+    public function fontSize(float $v): static
+    {
+        $this->ts()->size = $v;
+        return $this;
+    }
 
     /** Sets the weight of text from 100 (thin) to 900 (black). */
-    public function fontWeight(int $w): static { $this->ts()->weight = $w; return $this; }
+    public function fontWeight(int $w): static
+    {
+        $this->ts()->weight = $w;
+        return $this;
+    }
 
     /** Sets a bold font weight. */
-    public function bold(): static { return $this->fontWeight(700); }
+    public function bold(): static
+    {
+        return $this->fontWeight(700);
+    }
 
     /** Sets an italic font. */
-    public function italic(): static { $this->ts()->italic = true; return $this; }
+    public function italic(): static
+    {
+        $this->ts()->italic = true;
+        return $this;
+    }
 
     /**
      * Sets the font family, a comma-separated list: the first family the
@@ -1280,44 +1585,102 @@ final class Node
      * before the system's choice. "monospace" and "system-ui" are the
      * system's own fonts.
      */
-    public function font(string $family): static { $this->ts()->family = $family; return $this; }
+    public function font(string $family): static
+    {
+        $this->ts()->family = $family;
+        return $this;
+    }
 
     /** Sets the color of text, 0xRRGGBB, at $alpha. */
     public function textColor(int $rgb, float $alpha = 1.0): static
     {
-        $t = $this->ts(); $t->color = $rgb; $t->alpha = $alpha;
+        $t = $this->ts();
+        $t->color = $rgb;
+        $t->alpha = $alpha;
         return $this;
     }
 
     /** Sets the height of lines of text as a multiple of the font size. */
-    public function lineHeight(float $m): static { $t = $this->ts(); $t->lineHeight = $m; $t->fixedLine = false; return $this; }
+    public function lineHeight(float $m): static
+    {
+        $t = $this->ts();
+        $t->lineHeight = $m;
+        $t->fixedLine = false;
+        return $this;
+    }
 
     /** Sets the height of lines of text in points, whatever the font size, as for rows of text that line up with a grid. */
-    public function fixedLineHeight(float $v): static { $t = $this->ts(); $t->lineHeight = $v; $t->fixedLine = true; return $this; }
+    public function fixedLineHeight(float $v): static
+    {
+        $t = $this->ts();
+        $t->lineHeight = $v;
+        $t->fixedLine = true;
+        return $this;
+    }
 
     /** Aligns the lines of text: Node::START, CENTER or END. */
-    public function textAlign(int $a): static { $this->ts()->align = $a; return $this; }
+    public function textAlign(int $a): static
+    {
+        $this->ts()->align = $a;
+        return $this;
+    }
 
     /** Underlines text. */
-    public function underline(): static { $t = $this->ts(); $t->underline = true; $t->wavy = $t->dotted = false; return $this; }
+    public function underline(): static
+    {
+        $t = $this->ts();
+        $t->underline = true;
+        $t->wavy = $t->dotted = false;
+        return $this;
+    }
 
     /** Underlines text with a wave, as spell checkers mark words. */
-    public function wavyUnderline(): static { $t = $this->ts(); $t->underline = true; $t->wavy = true; $t->dotted = false; return $this; }
+    public function wavyUnderline(): static
+    {
+        $t = $this->ts();
+        $t->underline = true;
+        $t->wavy = true;
+        $t->dotted = false;
+        return $this;
+    }
 
     /** Underlines text with a line of dots, as links mark hover. */
-    public function dottedUnderline(): static { $t = $this->ts(); $t->underline = true; $t->wavy = false; $t->dotted = true; return $this; }
+    public function dottedUnderline(): static
+    {
+        $t = $this->ts();
+        $t->underline = true;
+        $t->wavy = false;
+        $t->dotted = true;
+        return $this;
+    }
 
     /** Sets the color of underlines and strikethroughs, the text's otherwise. */
-    public function decorationColor(int $rgb): static { $this->ts()->decoColor = $rgb; return $this; }
+    public function decorationColor(int $rgb): static
+    {
+        $this->ts()->decoColor = $rgb;
+        return $this;
+    }
 
     /** Sets the thickness of underlines and strikethroughs in points, which follows the font size otherwise. */
-    public function decorationThickness(float $v): static { $this->ts()->decoThick = $v; return $this; }
+    public function decorationThickness(float $v): static
+    {
+        $this->ts()->decoThick = $v;
+        return $this;
+    }
 
     /** Fills the lines of text behind it with $rgb, as a highlight. */
-    public function textBackground(int $rgb): static { $this->ts()->background = $rgb; return $this; }
+    public function textBackground(int $rgb): static
+    {
+        $this->ts()->background = $rgb;
+        return $this;
+    }
 
     /** Strikes text through. */
-    public function strikethrough(): static { $this->ts()->strike = true; return $this; }
+    public function strikethrough(): static
+    {
+        $this->ts()->strike = true;
+        return $this;
+    }
 
     /**
      * Outlines text: its glyphs grown by $width points all round, in $rgb at
@@ -1326,7 +1689,9 @@ final class Node
      */
     public function textOutline(float $width, int $rgb, float $alpha = 1.0): static
     {
-        if (!is_finite($width) || $width < 0) { throw new \InvalidArgumentException('an outline of a width of 0 or more'); }
+        if (!is_finite($width) || $width < 0) {
+            throw new \InvalidArgumentException('an outline of a width of 0 or more');
+        }
         $this->ts()->outline = $width > 0 ? [$width, $rgb, max(0.0, min(1.0, $alpha))] : null;
         return $this;
     }
@@ -1346,7 +1711,9 @@ final class Node
      */
     public function textBlur(float $sigma): static
     {
-        if (!is_finite($sigma) || $sigma < 0) { throw new \InvalidArgumentException('a blur of a sigma of 0 or more'); }
+        if (!is_finite($sigma) || $sigma < 0) {
+            throw new \InvalidArgumentException('a blur of a sigma of 0 or more');
+        }
         $this->ts()->blur = $sigma > 0 ? $sigma : null;
         return $this;
     }
@@ -1363,25 +1730,58 @@ final class Node
     }
 
     /** Adds $v points after every character of text, or tightens it with a negative $v, as for labels in capitals. */
-    public function letterSpacing(float $v): static { $this->ts()->spacing = $v; return $this; }
+    public function letterSpacing(float $v): static
+    {
+        $this->ts()->spacing = $v;
+        return $this;
+    }
 
     /** Turns on OpenType features of the font, by tag, or sets them with tag=value, as "tnum" (digits of one width) or "liga=0"; a font without a feature ignores it. */
-    public function fontFeatures(string ...$features): static { $this->ts()->features = implode(',', $features); return $this; }
+    public function fontFeatures(string ...$features): static
+    {
+        $this->ts()->features = implode(',', $features);
+        return $this;
+    }
 
     /** Sets the language of the node's text, and of the text inside it, as a BCP 47 tag, as HTML's lang attribute does; "" takes that of the nodes around it. */
-    public function lang(string $tag): static { $this->ts()->lang = $tag === '' ? null : $tag; return $this; }
+    public function lang(string $tag): static
+    {
+        $this->ts()->lang = $tag === '' ? null : $tag;
+        return $this;
+    }
 
     /** Sets the highlight of selected text in the node and the text inside it, $rgb at $alpha; the theme's selection otherwise. */
-    public function selectionColor(int $rgb, float $alpha = 1.0): static { $t = $this->ts(); $t->selection = $rgb; $t->selectionAlpha = $alpha; return $this; }
+    public function selectionColor(int $rgb, float $alpha = 1.0): static
+    {
+        $t = $this->ts();
+        $t->selection = $rgb;
+        $t->selectionAlpha = $alpha;
+        return $this;
+    }
 
     /** Shows at most $n lines of the node's text, ending it with an ellipsis. */
-    public function maxLines(int $n): static { $this->maxLines = $n; $this->layout = null; return $this; }
+    public function maxLines(int $n): static
+    {
+        $this->maxLines = $n;
+        $this->layout = null;
+        return $this;
+    }
 
     /** Keeps each line of the node's text whole, breaking it only at newlines, even where it overflows the node. */
-    public function noWrap(): static { $this->noWrap = true; $this->layout = null; return $this; }
+    public function noWrap(): static
+    {
+        $this->noWrap = true;
+        $this->layout = null;
+        return $this;
+    }
 
     /** Sets what ends text that maxLines() cuts, "…" by default. */
-    public function ellipsis(string $s): static { $this->ellipsis = $s; $this->layout = null; return $this; }
+    public function ellipsis(string $s): static
+    {
+        $this->ellipsis = $s;
+        $this->layout = null;
+        return $this;
+    }
 
     /**
      * Makes a text a rich text of one span, its text in what text() was
@@ -1393,7 +1793,9 @@ final class Node
         $this->spans = [$this->given($this->text ?? '')];
         $this->kind = self::RICH;
         $this->text = null;
-        if ($this->single) { $this->maxLines = 1; }
+        if ($this->single) {
+            $this->maxLines = 1;
+        }
         $this->layout = null;
     }
 
@@ -1411,8 +1813,12 @@ final class Node
     private function given(string $text): Span
     {
         $s = new Span($text, style: $this->style & ~self::fontBits($this->inherit), underline: $this->underline);
-        if (($this->ts?->size) === null && $this->fontSize != $this->inherit?->size) { $s->size = $this->fontSize; }
-        if (($this->ts?->color) === null && $this->fg !== $this->inherit?->color) { $s->color = $this->fg; }
+        if ($this->ts?->size === null && $this->fontSize != $this->inherit?->size) {
+            $s->size = $this->fontSize;
+        }
+        if ($this->ts?->color === null && $this->fg !== $this->inherit?->color) {
+            $s->color = $this->fg;
+        }
         return $s;
     }
 
@@ -1422,7 +1828,11 @@ final class Node
         if ($t === null) {
             return 0;
         }
-        return (($t->weight ?? 0) >= 600 ? Font::BOLD : 0) | ($t->italic ? Font::ITALIC : 0) | ($t->family !== null && str_starts_with($t->family, 'monospace') ? Font::MONO : 0);
+        return (
+            (($t->weight ?? 0) >= 600 ? Font::BOLD : 0)
+            | ($t->italic ? Font::ITALIC : 0)
+            | ($t->family !== null && str_starts_with($t->family, 'monospace') ? Font::MONO : 0)
+        );
     }
 
     /**
@@ -1438,19 +1848,33 @@ final class Node
             $this->spans = $this->inlineSpans();
             $this->merged = true;
         }
-        $text = ''; $runes = 0; $spans = [];
+        $text = '';
+        $runes = 0;
+        $spans = [];
         foreach ($this->spans as $sp) {
             $text .= $sp->text;
             $runes += mb_strlen($sp->text, 'UTF-8');
             $spans[] = $sp->textSpan($runes);
         }
         $t = $this->textStyle();
-        if ($this->ts?->size === null) { $t->size = null; } // in the size it was given (text()'s), not the size around it: its lines as high as that size's
+        if ($this->ts?->size === null) {
+            $t->size = null;
+        } // in the size it was given (text()'s), not the size around it: its lines as high as that size's
         $align = $t->align ?? self::START;
         if ($this->rtl && $align !== self::CENTER) { // lines start at the right of a node laid out right to left, whatever they read, as in CSS and AppKit's cells
             $align = $align === self::END ? \MyPHP\Text\Params::LEFT : \MyPHP\Text\Params::RIGHT;
         }
-        $p = new \MyPHP\Text\Params($text, $t->style($this->fontSize), $this->wrapWidth ?? $this->alignWidth, $this->maxLines, $this->ellipsis, $this->noWrap, $align, rtl: $this->rtl, spans: $spans);
+        $p = new \MyPHP\Text\Params(
+            $text,
+            $t->style($this->fontSize),
+            $this->wrapWidth ?? $this->alignWidth,
+            $this->maxLines,
+            $this->ellipsis,
+            $this->noWrap,
+            $align,
+            rtl: $this->rtl,
+            spans: $spans,
+        );
         return $this->layout = $this->metrics->textSystem()->layout($p);
     }
 
@@ -1461,14 +1885,22 @@ final class Node
      */
     public function wrapsAtWidth(): bool
     {
-        if (($this->kind !== self::TEXT && $this->kind !== self::RICH) || $this->single || $this->noWrap || $this->inline || $this->metrics === null || $this->wrapLast || ($this->wrapWidth !== null && !$this->autoWrap)) {
+        if (
+            $this->kind !== self::TEXT && $this->kind !== self::RICH
+            || $this->single
+            || $this->noWrap
+            || $this->inline
+            || $this->metrics === null
+            || $this->wrapLast
+            || $this->wrapWidth !== null && !$this->autoWrap
+        ) {
             return false;
         }
         if ($this->breaks !== null) {
             return $this->breaks;
         }
-        $s = $this->kind === self::TEXT ? (string)$this->text : $this->plainText();
-        return $this->breaks = (strpbrk($s, " \t\n\r") !== false || !mb_check_encoding($s, 'ASCII'));
+        $s = $this->kind === self::TEXT ? (string) $this->text : $this->plainText();
+        return $this->breaks = strpbrk($s, " \t\n\r") !== false || !mb_check_encoding($s, 'ASCII');
     }
 
     /** Whether a line may break in the node's text, once known (wrapsAtWidth). */
@@ -1477,19 +1909,36 @@ final class Node
     /** The width of the widest part of the text no line breaks in (CSS's min-content): laid out by the text system at no width. */
     public function minContentWidth(): float
     {
-        return $this->kind === self::TEXT ? $this->metrics->minContentWidth((string)$this->text, $this->fontSize, $this->style) : $this->measureMinContent(); // a text by what measured it, the line kept shaped; rich text by the text system
+        return $this->kind === self::TEXT
+            ? $this->metrics->minContentWidth((string) $this->text, $this->fontSize, $this->style)
+            : $this->measureMinContent(); // a text by what measured it, the line kept shaped; rich text by the text system
     }
 
     private function measureMinContent(): float
     {
-        $spans = []; $runes = 0; $text = '';
-        if ($this->kind === self::RICH) { $this->plainText(); } // a paragraph's spans those of the text inside it too, merged once
-        foreach ($this->kind === self::TEXT ? [$this->given((string)$this->text)] : $this->spans as $sp) {
+        $spans = [];
+        $runes = 0;
+        $text = '';
+        if ($this->kind === self::RICH) {
+            $this->plainText();
+        } // a paragraph's spans those of the text inside it too, merged once
+        foreach ($this->kind === self::TEXT ? [$this->given((string) $this->text)] : $this->spans as $sp) {
             $text .= $sp->text;
             $runes += mb_strlen($sp->text, 'UTF-8');
             $spans[] = $sp->textSpan($runes);
         }
-        $p = new \MyPHP\Text\Params($text, $this->textStyle()->style($this->fontSize), 0.001, 0, '', false, \MyPHP\Text\Params::START, rtl: $this->rtl, noBreakWords: true, spans: $spans); // broken only between words, as the reference implementation's (p.NoBreakWords): else at every glyph, a min-content of one glyph
+        $p = new \MyPHP\Text\Params(
+            $text,
+            $this->textStyle()->style($this->fontSize),
+            0.001,
+            0,
+            '',
+            false,
+            \MyPHP\Text\Params::START,
+            rtl: $this->rtl,
+            noBreakWords: true,
+            spans: $spans,
+        ); // broken only between words, as the reference implementation's (p.NoBreakWords): else at every glyph, a min-content of one glyph
         $l = $this->metrics->textSystem()->layout($p);
         return count($l->lines) > 1 ? $l->width : $this->fw; // one piece: as wide as it measured
     }
@@ -1609,7 +2058,9 @@ final class Node
     {
         if ($this->context !== null && !in_array($this->id, $this->context->reveal, true)) {
             $this->context->reveal[] = $this->id;
-            if ($animated) { $this->context->revealAnimated[$this->id] = true; }
+            if ($animated) {
+                $this->context->revealAnimated[$this->id] = true;
+            }
         }
         return $this;
     }
@@ -1657,7 +2108,9 @@ final class Node
      */
     public function browse(): static
     {
-        if ($this->calendar !== null) { $this->calendar->now = true; }
+        if ($this->calendar !== null) {
+            $this->calendar->now = true;
+        }
         return $this;
     }
 
@@ -1685,7 +2138,9 @@ final class Node
         $this->contextMenu = true;
         $rt = $this->context?->runtime;
         $rt?->buildMenu($this->id, $this->disabled, false, $build, true);
-        if ($this->context !== null) { $rt?->drawMenu($this, $this->context, $build); }
+        if ($this->context !== null) {
+            $rt?->drawMenu($this, $this->context, $build);
+        }
         return $this;
     }
 
@@ -1708,7 +2163,9 @@ final class Node
         }
         $rt = $this->context?->runtime;
         $rt?->buildMenu($this->id, $this->disabled, true, $build, true);
-        if ($this->context !== null) { $rt?->drawMenu($this, $this->context, $build); }
+        if ($this->context !== null) {
+            $rt?->drawMenu($this, $this->context, $build);
+        }
         return $this;
     }
 
@@ -1768,7 +2225,9 @@ final class Node
     {
         $out = $this->kind === self::TEXT ? [new Span($this->text ?? '')] : $this->spans;
         $n = 0;
-        foreach ($out as $sp) { $n += mb_strlen($sp->text, 'UTF-8'); }
+        foreach ($out as $sp) {
+            $n += mb_strlen($sp->text, 'UTF-8');
+        }
         foreach ($this->kids as $k) {
             $spans = $k->inlineSpans();
             $base = $k->spanStyle();
@@ -1787,8 +2246,26 @@ final class Node
     private function spanStyle(): Span
     {
         $t = $this->ts ?? new TextStyle();
-        $s = new Span('', $t->size, 0, $t->color, $t->underline ?? false, $t->strike ?? false, $t->background, $t->family, $t->weight, $t->italic ?? false, $t->alpha,
-            wavyUnderline: $t->wavy ?? false, dottedUnderline: $t->dotted ?? false, decorationColor: $t->decoColor, decorationThickness: $t->decoThick, letterSpacing: $t->spacing, features: $t->features, lang: $t->lang);
+        $s = new Span(
+            '',
+            $t->size,
+            0,
+            $t->color,
+            $t->underline ?? false,
+            $t->strike ?? false,
+            $t->background,
+            $t->family,
+            $t->weight,
+            $t->italic ?? false,
+            $t->alpha,
+            wavyUnderline: $t->wavy ?? false,
+            dottedUnderline: $t->dotted ?? false,
+            decorationColor: $t->decoColor,
+            decorationThickness: $t->decoThick,
+            letterSpacing: $t->spacing,
+            features: $t->features,
+            lang: $t->lang,
+        );
         if ($this->kind === self::TEXT || $this->kind === self::RICH) { // what text() or a link was given, as a link's color
             $s = $s->over($this->given(''));
         }
@@ -1804,7 +2281,8 @@ final class Node
     /** Keeps $left and $right points at a field's ends clear of its text, for what is drawn over them. */
     public function inset(float $left, float $right = 0): static
     {
-        $this->insetL = $left; $this->insetR = $right;
+        $this->insetL = $left;
+        $this->insetR = $right;
         return $this;
     }
 
@@ -1840,18 +2318,38 @@ final class Node
     }
 
     /** Puts this node in column $n of its grid, counting from 1. */
-    public function columnStart(int $n): static { $this->cellCol = max($n, 1); return $this; }
+    public function columnStart(int $n): static
+    {
+        $this->cellCol = max($n, 1);
+        return $this;
+    }
+
     /** Puts this node in row $n of its grid, counting from 1. */
-    public function rowStart(int $n): static { $this->cellRow = max($n, 1); return $this; }
+    public function rowStart(int $n): static
+    {
+        $this->cellRow = max($n, 1);
+        return $this;
+    }
+
     /** Makes this node span $n columns of its grid, or, for a negative $n, to the last column. */
-    public function columnSpan(int $n): static { $this->colSpan = $n; return $this; }
+    public function columnSpan(int $n): static
+    {
+        $this->colSpan = $n;
+        return $this;
+    }
+
     /** Makes this node span $n rows of its grid, or, for a negative $n, to the last row set. */
-    public function rowSpan(int $n): static { $this->rowSpan = $n; return $this; }
+    public function rowSpan(int $n): static
+    {
+        $this->rowSpan = $n;
+        return $this;
+    }
 
     /** Lays this container's children out in a grid, as the reference implementation's Grid: cell by cell, row by row, in columns sized by $cols and rows by $rows (those beyond fit their content); gap between tracks. @param list<Track> $cols @param list<Track> $rows */
     public function grid(array $cols, array $rows = []): static
     {
-        $this->gridCols = $cols; $this->gridRows = $rows;
+        $this->gridCols = $cols;
+        $this->gridRows = $rows;
         return $this;
     }
 
@@ -1874,8 +2372,11 @@ final class Node
         $gap = $this->gapX ?? $this->gap;
         $tracks = [];
         foreach ($this->gridAdaptive ?? [] as $t) {
-            if ($t instanceof Track) { $tracks[] = $t; continue; }
-            array_push($tracks, ...array_fill(0, max(1, (int)floor(($width + $gap) / ($t + $gap))), Track::fr()));
+            if ($t instanceof Track) {
+                $tracks[] = $t;
+                continue;
+            }
+            array_push($tracks, ...array_fill(0, max(1, (int) floor(($width + $gap) / ($t + $gap))), Track::fr()));
         }
         return $tracks;
     }
@@ -1895,13 +2396,21 @@ final class Node
     }
 
     /** Gives a grid $n columns of equal width, Track::fr() each; rows() $n rows of equal height. */
-    public function columns(int $n): static { return $this->columnTracks(...array_fill(0, max($n, 0), Track::fr())); }
-    public function rows(int $n): static { return $this->rowTracks(...array_fill(0, max($n, 0), Track::fr())); }
+    public function columns(int $n): static
+    {
+        return $this->columnTracks(...array_fill(0, max($n, 0), Track::fr()));
+    }
+
+    public function rows(int $n): static
+    {
+        return $this->rowTracks(...array_fill(0, max($n, 0), Track::fr()));
+    }
 
     /** Wraps this row's children onto more lines where they overflow $width, the width it had last frame (Runtime::rectOf); a frame follows when its width differs. */
     public function wrap(float $width): static
     {
-        $this->wraps = true; $this->wrapWidth = $width;
+        $this->wraps = true;
+        $this->wrapWidth = $width;
         return $this;
     }
 
@@ -1915,7 +2424,10 @@ final class Node
     /** Draws a border $width points wide inside this container's edges, in $color or the theme's border color at $alpha, over its background if it has one: it takes room within the node's size, the padding and the children inside it. */
     public function border(float $width = 1.0, ?int $color = null, float $alpha = 1.0): static
     {
-        $this->bordered = true; $this->borderColor = $color; $this->borderWidth = $width; $this->borderAlpha = $alpha;
+        $this->bordered = true;
+        $this->borderColor = $color;
+        $this->borderWidth = $width;
+        $this->borderAlpha = $alpha;
         $this->borders = [0.0, 0.0, 0.0, 0.0]; // one border all round, in place of borderWidth()'s
         return $this;
     }
@@ -1946,19 +2458,35 @@ final class Node
     {
         $this->logical &= ~self::LOG_PAD;
         $this->pads = self::edges($v);
-        $this->padY = ($this->pads[0] + $this->pads[2]) / 2; $this->padX = ($this->pads[1] + $this->pads[3]) / 2;
+        $this->padY = ($this->pads[0] + $this->pads[2]) / 2;
+        $this->padX = ($this->pads[1] + $this->pads[3]) / 2;
         return $this;
     }
 
     /** Sets the left and right padding. */
-    public function paddingX(float $v): static { $p = $this->sides(); return $this->padding($p[0], $v, $p[2], $v); }
+    public function paddingX(float $v): static
+    {
+        $p = $this->sides();
+        return $this->padding($p[0], $v, $p[2], $v);
+    }
 
     /** Sets the top and bottom padding. */
-    public function paddingY(float $v): static { $p = $this->sides(); return $this->padding($v, $p[1], $v, $p[3]); }
+    public function paddingY(float $v): static
+    {
+        $p = $this->sides();
+        return $this->padding($v, $p[1], $v, $p[3]);
+    }
 
     /** Sets the padding on the side lines start: the left, or the right of a node laid out right to left, as CSS's padding-inline-start; paddingEnd() the other side's. */
-    public function paddingStart(float $v): static { return $this->logicalPad($this->startSide(), $v, self::LOG_PAD_START); }
-    public function paddingEnd(float $v): static { return $this->logicalPad(4 - $this->startSide(), $v, self::LOG_PAD_END); }
+    public function paddingStart(float $v): static
+    {
+        return $this->logicalPad($this->startSide(), $v, self::LOG_PAD_START);
+    }
+
+    public function paddingEnd(float $v): static
+    {
+        return $this->logicalPad(4 - $this->startSide(), $v, self::LOG_PAD_END);
+    }
 
     private function logicalPad(int $side, float $v, int $bit): static
     {
@@ -2024,7 +2552,14 @@ final class Node
     /** The padding of each side, top, right, bottom and left. @return array{0: float, 1: float, 2: float, 3: float} */
     public function sides(): array
     {
-        return $this->pads ?? [$this->padY ?? $this->pad, $this->padX ?? $this->pad, $this->padY ?? $this->pad, $this->padX ?? $this->pad];
+        return (
+            $this->pads ?? [
+                $this->padY ?? $this->pad,
+                $this->padX ?? $this->pad,
+                $this->padY ?? $this->pad,
+                $this->padX ?? $this->pad,
+            ]
+        );
     }
 
     /** Four sides CSS style from one to four values: all, vertical and horizontal, top, horizontal and bottom, or top, right, bottom and left. @param list<float> $v @return array{0: float, 1: float, 2: float, 3: float} */
@@ -2040,20 +2575,42 @@ final class Node
     }
 
     /** The padding at the top and bottom, and at the left and right, the border inside the node's edges included: the mean of the two sides where they differ. */
-    public function padY(): float { return ($this->padT() + $this->padB()) / 2; }
+    public function padY(): float
+    {
+        return ($this->padT() + $this->padB()) / 2;
+    }
+
     /** Where a text's lines start: inside its padding and border, a paragraph's text inside it at the paragraph's. @return array{0: float, 1: float} */
     public function textOrigin(): array
     {
         return $this->inline ? [$this->x, $this->y] : [$this->x + $this->padL(), $this->y + $this->padT()];
     }
 
-    public function padX(): float { return ($this->padL() + $this->padR()) / 2; }
+    public function padX(): float
+    {
+        return ($this->padL() + $this->padR()) / 2;
+    }
 
     /** The room between the node's edge and its content on each side: its border and its padding; border()'s takes room as the reference implementation's (its layout's border box). */
-    public function padT(): float { return ($this->pads[0] ?? $this->padY ?? $this->pad) + $this->borderSide(0); }
-    public function padR(): float { return ($this->pads[1] ?? $this->padX ?? $this->pad) + $this->borderSide(1); }
-    public function padB(): float { return ($this->pads[2] ?? $this->padY ?? $this->pad) + $this->borderSide(2); }
-    public function padL(): float { return ($this->pads[3] ?? $this->padX ?? $this->pad) + $this->borderSide(3); }
+    public function padT(): float
+    {
+        return ($this->pads[0] ?? $this->padY ?? $this->pad) + $this->borderSide(0);
+    }
+
+    public function padR(): float
+    {
+        return ($this->pads[1] ?? $this->padX ?? $this->pad) + $this->borderSide(1);
+    }
+
+    public function padB(): float
+    {
+        return ($this->pads[2] ?? $this->padY ?? $this->pad) + $this->borderSide(2);
+    }
+
+    public function padL(): float
+    {
+        return ($this->pads[3] ?? $this->padX ?? $this->pad) + $this->borderSide(3);
+    }
 
     /** @internal A text area's room between its edge and its lines, its padding and border: textarea()'s, or what the app set; none for textAreaBase(). @return array{0: float, 1: float, 2: float, 3: float} top, right, bottom, left */
     public function areaInsets(): array
@@ -2066,13 +2623,21 @@ final class Node
     {
         if ($this->pads !== null) {
             [$t, $r, $b, $l] = $this->pads;
-            $w = $r + $l; $h = $t + $b;
+            $w = $r + $l;
+            $h = $t + $b;
         } else {
-            $w = 2 * ($this->padX ?? $this->pad); $h = 2 * ($this->padY ?? $this->pad);
+            $w = 2 * ($this->padX ?? $this->pad);
+            $h = 2 * ($this->padY ?? $this->pad);
         }
-        $bs = $this->borders; $all = $this->bordered ? $this->borderWidth : 0.0;
-        if ($all == 0.0 && $bs[0] == 0.0 && $bs[1] == 0.0 && $bs[2] == 0.0 && $bs[3] == 0.0) { return [$w, $h]; }
-        return [$w + ($bs[1] > 0 ? $bs[1] : $all) + ($bs[3] > 0 ? $bs[3] : $all), $h + ($bs[0] > 0 ? $bs[0] : $all) + ($bs[2] > 0 ? $bs[2] : $all)];
+        $bs = $this->borders;
+        $all = $this->bordered ? $this->borderWidth : 0.0;
+        if ($all == 0.0 && $bs[0] == 0.0 && $bs[1] == 0.0 && $bs[2] == 0.0 && $bs[3] == 0.0) {
+            return [$w, $h];
+        }
+        return [
+            $w + ($bs[1] > 0 ? $bs[1] : $all) + ($bs[3] > 0 ? $bs[3] : $all),
+            $h + ($bs[0] > 0 ? $bs[0] : $all) + ($bs[2] > 0 ? $bs[2] : $all),
+        ];
     }
 
     /** @internal Layout: the width of the border on side $i (top, right, bottom, left): borderWidth()'s, else border()'s all round. */
@@ -2091,19 +2656,43 @@ final class Node
     public function margin(int|float ...$v): static
     {
         $this->logical &= ~self::LOG_MARGIN;
-        $this->margins = self::edges(array_map(static fn(int|float $m): float => $m === self::AUTO ? INF : (float)$m, $v));
+        $this->margins = self::edges(array_map(static fn(int|float $m): float => $m === self::AUTO
+            ? INF
+            : (float) $m, $v));
         return $this;
     }
 
     /** Sets the left and right margins. */
-    public function marginX(int|float $v): static { $m = $v === self::AUTO ? INF : (float)$v; $this->margins[1] = $this->margins[3] = $m; $this->logical &= ~self::LOG_MARGIN; return $this; }
+    public function marginX(int|float $v): static
+    {
+        $m = $v === self::AUTO ? INF : (float) $v;
+        $this->margins[1] = $this->margins[3] = $m;
+        $this->logical &= ~self::LOG_MARGIN;
+        return $this;
+    }
 
     /** Sets the margin on the side lines start: Node::AUTO takes the free space there, so that a row's child with marginStart(Node::AUTO) goes to its end; marginEnd() the other side's. */
-    public function marginStart(int|float $v): static { $this->margins[$this->startSide()] = $v === self::AUTO ? INF : (float)$v; $this->logical |= self::LOG_MARGIN_START; return $this; }
-    public function marginEnd(int|float $v): static { $this->margins[4 - $this->startSide()] = $v === self::AUTO ? INF : (float)$v; $this->logical |= self::LOG_MARGIN_END; return $this; }
+    public function marginStart(int|float $v): static
+    {
+        $this->margins[$this->startSide()] = $v === self::AUTO ? INF : (float) $v;
+        $this->logical |= self::LOG_MARGIN_START;
+        return $this;
+    }
+
+    public function marginEnd(int|float $v): static
+    {
+        $this->margins[4 - $this->startSide()] = $v === self::AUTO ? INF : (float) $v;
+        $this->logical |= self::LOG_MARGIN_END;
+        return $this;
+    }
 
     /** Sets the top and bottom margins. */
-    public function marginY(int|float $v): static { $m = $v === self::AUTO ? INF : (float)$v; $this->margins[0] = $this->margins[2] = $m; return $this; }
+    public function marginY(int|float $v): static
+    {
+        $m = $v === self::AUTO ? INF : (float) $v;
+        $this->margins[0] = $this->margins[2] = $m;
+        return $this;
+    }
 
     /** Sets the widths of the border on each side, as padding() does, inside which the content is, in borderColor(). */
     public function borderWidth(float ...$v): static
@@ -2113,27 +2702,50 @@ final class Node
         if ($this->bordered) { // these widths replace border()'s, a control's own included: borderWidth(0) takes a field's away
             [$a, $b, $c, $d] = $this->borders;
             $this->borderWidth = $a === $b && $b === $c && $c === $d ? $a : 0.0;
-            if ($a === $b && $b === $c && $c === $d) { $this->borders = [0.0, 0.0, 0.0, 0.0]; }
+            if ($a === $b && $b === $c && $c === $d) {
+                $this->borders = [0.0, 0.0, 0.0, 0.0];
+            }
         }
         return $this;
     }
 
     /** Sets the width of the border on the side lines start, and on the other: a line between a sidebar and the content is borderEndWidth(1) on the sidebar. */
-    public function borderStartWidth(float $v): static { $this->borders[$this->startSide()] = $v; $this->logical |= self::LOG_BORDER_START; return $this; }
-    public function borderEndWidth(float $v): static { $this->borders[4 - $this->startSide()] = $v; $this->logical |= self::LOG_BORDER_END; return $this; }
+    public function borderStartWidth(float $v): static
+    {
+        $this->borders[$this->startSide()] = $v;
+        $this->logical |= self::LOG_BORDER_START;
+        return $this;
+    }
+
+    public function borderEndWidth(float $v): static
+    {
+        $this->borders[4 - $this->startSide()] = $v;
+        $this->logical |= self::LOG_BORDER_END;
+        return $this;
+    }
 
     /** Sets the color of the border. */
-    public function borderColor(int $rgb): static { $this->borderColor = $rgb; return $this; }
+    public function borderColor(int $rgb): static
+    {
+        $this->borderColor = $rgb;
+        return $this;
+    }
 
     /** Fills the node's box with $rgb at $alpha. */
     public function background(int $rgb, float $alpha = 1.0): static
     {
-        $this->color = $rgb; $this->bgAlpha = $alpha; $this->gradient = null;
+        $this->color = $rgb;
+        $this->bgAlpha = $alpha;
+        $this->gradient = null;
         return $this;
     }
 
     /** Sets how much the node gives up of its width when its row overflows, against the others: 0 keeps its width. */
-    public function shrink(float $s): static { $this->shrink = $s; return $this; }
+    public function shrink(float $s): static
+    {
+        $this->shrink = $s;
+        return $this;
+    }
 
     /** Places this container's children across its axis: a row's vertically, a column's horizontally; rows center by default, columns stretch. */
     public function alignItems(int $align): static
@@ -2173,7 +2785,8 @@ final class Node
     /** Centers this container's children along and across its axis. */
     public function center(): static
     {
-        $this->justify = self::CENTER; $this->align = self::CENTER;
+        $this->justify = self::CENTER;
+        $this->align = self::CENTER;
         return $this;
     }
 
@@ -2203,9 +2816,14 @@ final class Node
     {
         // A text's or button's measured side stays where 0 is given, as the reference implementation's Width() leaves the height (a primary button of size(44, 0) took its row's height).
         $measured = $this->kind === self::TEXT || $this->kind === self::RICH || $this->kind === self::BUTTON;
-        if ($w > 0 || !$measured) { $this->fw = $w; }
-        if ($h > 0 || !$measured) { $this->fh = $h; }
-        $this->sizedW = $w > 0; $this->sizedH = $h > 0;
+        if ($w > 0 || !$measured) {
+            $this->fw = $w;
+        }
+        if ($h > 0 || !$measured) {
+            $this->fh = $h;
+        }
+        $this->sizedW = $w > 0;
+        $this->sizedH = $h > 0;
         return $this;
     }
 
@@ -2228,7 +2846,10 @@ final class Node
     /** Gives the node the keyboard focus in the frame it appears, as the first field of a dialog; it makes it focusable. */
     public function autoFocus(): static
     {
-        if ($this->focusTo !== null) { $this->focusTo->autoFocus(); return $this; } // a field's box: its input (combobox, tokenField)
+        if ($this->focusTo !== null) {
+            $this->focusTo->autoFocus();
+            return $this;
+        } // a field's box: its input (combobox, tokenField)
         $this->focusable = true;
         $rt = $this->context?->runtime;
         if ($rt !== null && $rt->rectOf($this->id) === null) {
@@ -2337,7 +2958,7 @@ final class Node
     /** Names the node when it has no label of its own, or before it ($nameJoin): a range slider names its knobs "minimum" and "maximum" of its own name. */
     public ?Node $nameFrom = null;
     public bool $nameJoin = false;
-        /** @var array<int, int> for a list's node: the rows its children start, child index => row index, which assistive technology sees a node of each around (RuntimeAccess) */
+    /** @var array<int, int> for a list's node: the rows its children start, child index => row index, which assistive technology sees a node of each around (RuntimeAccess) */
     public array $rowStarts = [];
     /** The role of those rows: LIST_ITEM, or a table's ROW. */
     public int $rowRole = Role::LIST_ITEM;
@@ -2390,7 +3011,9 @@ final class Node
     public function range(float $lo, float $hi, float $value, float $step = 0.0): static
     {
         $this->accRange = [$lo, $hi, $value];
-        if ($step > 0) { $this->accStep = $step; }
+        if ($step > 0) {
+            $this->accStep = $step;
+        }
         return $this;
     }
 

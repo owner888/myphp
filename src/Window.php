@@ -1,11 +1,25 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
 
-use MyPHP\Native\{FitContent, WindowStates};
-use MyPHP\Transfer\{Data, DragOptions, Format, Operation, Result};
-use MyPHP\UI\{Context, DataDragEvent, DisplayList, Image, Input, Key, Layout, Painter, Runtime};
+use MyPHP\Native\FitContent;
+use MyPHP\Native\WindowStates;
+use MyPHP\Transfer\Data;
+use MyPHP\Transfer\DragOptions;
+use MyPHP\Transfer\Format;
+use MyPHP\Transfer\Operation;
+use MyPHP\Transfer\Result;
+use MyPHP\UI\Context;
+use MyPHP\UI\DataDragEvent;
+use MyPHP\UI\DisplayList;
+use MyPHP\UI\Image;
+use MyPHP\UI\Input;
+use MyPHP\UI\Key;
+use MyPHP\UI\Layout;
+use MyPHP\UI\Painter;
+use MyPHP\UI\Runtime;
 use RuntimeException;
 
 /**
@@ -90,12 +104,44 @@ final class Window
     private string $stateKey = '';
     /** The last change of the window's state captured, which stateChanged() waits to settle for. */
     private int $stateChange = 0;
-    public const EVENTS = ['close', 'closed', 'focus', 'blur', 'show', 'hide', 'readyToShow', 'resize', 'move', 'maximize', 'unmaximize', 'minimize', 'restore', 'enterFullScreen', 'leaveFullScreen', 'fileDrop'];
+
+    public const EVENTS = [
+        'close',
+        'closed',
+        'focus',
+        'blur',
+        'show',
+        'hide',
+        'readyToShow',
+        'resize',
+        'move',
+        'maximize',
+        'unmaximize',
+        'minimize',
+        'restore',
+        'enterFullScreen',
+        'leaveFullScreen',
+        'fileDrop',
+    ];
     /** The NSVisualEffectView materials of WindowOptions::$vibrancy, as the reference implementation's (Windows 11's backdrops as their nearest), and Node::systemMaterial's. */
     public const MATERIALS = [
-        'titlebar' => 3, 'selection' => 4, 'menu' => 5, 'popover' => 6, 'sidebar' => 7, 'header' => 10,
-        'sheet' => 11, 'window' => 12, 'hud' => 13, 'fullscreen-ui' => 15, 'tooltip' => 17, 'content' => 18,
-        'under-window' => 21, 'under-page' => 22, 'mica' => 21, 'tabbed' => 21, 'acrylic' => 13,
+        'titlebar' => 3,
+        'selection' => 4,
+        'menu' => 5,
+        'popover' => 6,
+        'sidebar' => 7,
+        'header' => 10,
+        'sheet' => 11,
+        'window' => 12,
+        'hud' => 13,
+        'fullscreen-ui' => 15,
+        'tooltip' => 17,
+        'content' => 18,
+        'under-window' => 21,
+        'under-page' => 22,
+        'mica' => 21,
+        'tabbed' => 21,
+        'acrylic' => 13,
     ];
 
     public function __construct(WindowOptions $o)
@@ -103,7 +149,13 @@ final class Window
         if (!App::isReady()) {
             throw new RuntimeException('create windows from App::whenReady()');
         }
-        if ($o->content === null && $o->html === null && $o->url === null && $o->page->sessionState === null && self::$opening === null) {
+        if (
+            $o->content === null
+            && $o->html === null
+            && $o->url === null
+            && $o->page->sessionState === null
+            && self::$opening === null
+        ) {
             throw new RuntimeException('WindowOptions needs content, html, url or a page session state');
         }
         $this->id = self::$nextId++;
@@ -122,20 +174,44 @@ final class Window
             $this->runtime->doubleClickInterval = App::backend()->doubleClickInterval();
             $this->runtime->dragWindow = fn(int $clicks) => $this->native->dragWindow($clicks);
             $this->runtime->writeClipboard = fn(string $text) => App::backend()->clipboard()->writeText($text);
-            $this->runtime->writeClipboardData = fn(Data $data, ?\Closure $onRelease = null) => App::backend()->clipboard()->writeData($data, $onRelease);
-            $this->runtime->readClipboardData = fn(string ...$formats): Data => $formats === [] ? new Data : App::backend()->clipboard()->readData($formats);
+            $this->runtime->writeClipboardData = fn(Data $data, ?\Closure $onRelease = null) => App::backend()
+                ->clipboard()
+                ->writeData($data, $onRelease);
+            $this->runtime->readClipboardData = fn(string ...$formats): Data => $formats === []
+                ? new Data()
+                : App::backend()->clipboard()->readData($formats);
             $this->runtime->clipboardFormats = fn() => App::backend()->clipboard()->formats();
-            $this->runtime->popupMenu = function (array $items, float $x, float $y, bool $rtl, \Closure $chosen, ?int $button = null): void {
+            $this->runtime->popupMenu = function (
+                array $items,
+                float $x,
+                float $y,
+                bool $rtl,
+                \Closure $chosen,
+                ?int $button = null,
+            ): void {
                 if ($this->runtime->touch) { // a phone's: the view builds it (Context::touchMenu), as UIKit's context menu over a dimmed window
-                    $this->runtime->touchMenu = ['items' => $items, 'x' => $x / $this->runtime->frameZoom, 'y' => $y / $this->runtime->frameZoom, 'chosen' => $chosen] + ($button !== null ? ['target' => $button, 'button' => true] : []); // a menu button's: anchored to it, which stays where it is
+                    $this->runtime->touchMenu =
+                        [
+                            'items' => $items,
+                            'x' => $x / $this->runtime->frameZoom,
+                            'y' => $y / $this->runtime->frameZoom,
+                            'chosen' => $chosen,
+                        ] + ($button !== null ? ['target' => $button, 'button' => true] : []); // a menu button's: anchored to it, which stays where it is
                     $this->invalidate();
                     return;
                 }
                 $wire = function (array $items) use (&$wire, $chosen): void { // each item reports its place
                     foreach ($items as $it) {
-                        if ($it->type === MenuItem::SEPARATOR || $it->type === MenuItem::HEADER) { continue; }
-                        if ($it->submenu !== []) { $wire($it->submenu); continue; }
-                        $it->click = function (MenuItem $chosenItem) use ($chosen) { $chosen((int)$chosenItem->id); };
+                        if ($it->type === MenuItem::SEPARATOR || $it->type === MenuItem::HEADER) {
+                            continue;
+                        }
+                        if ($it->submenu !== []) {
+                            $wire($it->submenu);
+                            continue;
+                        }
+                        $it->click = function (MenuItem $chosenItem) use ($chosen) {
+                            $chosen((int) $chosenItem->id);
+                        };
                     }
                 };
                 $wire($items);
@@ -147,13 +223,24 @@ final class Window
             $this->runtime->touch = App::isAndroid() || App::isIOS(); // a tap beside a field closes the keyboard
             $this->runtime->requestFrame = $this->invalidate(...); // a router's page changed from outside a frame
             $this->runtime->showWindow = function (bool $on): void {
-                if (!$on) { $this->hide(); return; }
+                if (!$on) {
+                    $this->hide();
+                    return;
+                }
                 $this->show();
                 $this->native->placeVideos(); // a video given back (picture in picture) in its place now, as the last frame placed it: the system animates into it before a frame comes
             };
             $this->runtime->window = \WeakReference::create($this);
-            $this->runtime->minimizeWindow = function (bool $on): void { $on ? $this->minimize() : $this->restore(); }; // a player's window going to the Dock as its film goes to picture in picture, IINA's
-            $this->runtime->startDataDrag = function (Data $data, mixed $local, DragOptions $o, float $x, float $y): ?\Throwable {
+            $this->runtime->minimizeWindow = function (bool $on): void {
+                $on ? $this->minimize() : $this->restore();
+            }; // a player's window going to the Dock as its film goes to picture in picture, IINA's
+            $this->runtime->startDataDrag = function (
+                Data $data,
+                mixed $local,
+                DragOptions $o,
+                float $x,
+                float $y,
+            ): ?\Throwable {
                 try {
                     $this->dragData($data, $local, $o, $x, $y);
                     return null;
@@ -163,25 +250,42 @@ final class Window
             };
             $this->runtime->cancelDataDrag = $this->cancelDataDrag(...);
             $this->runtime->setDropFormats = fn(array $formats) => $this->native->setDropFormats($formats);
-            $this->runtime->snapshot = fn(float $x, float $y, int $w, int $h): Image => $this->native->snapshot($x, $y, $w, $h);
+            $this->runtime->snapshot = fn(float $x, float $y, int $w, int $h): Image => $this->native->snapshot(
+                $x,
+                $y,
+                $w,
+                $h,
+            );
             $this->runtime->underFrame = fn(): ?array => $this->native->underFrame(); // a player's subtitles, for its screenshots
         }
 
-        $this->defaultChrome = $this->flyout === null && !$this->panel && $o->content !== null
-            && $o->titleBarStyle === 'default' && $o->vibrancy === '' && !$o->frameless
-            && !$o->transparent && !$o->hideWindowButtons && $o->backgroundColor === '';
+        $this->defaultChrome =
+            $this->flyout === null
+            && !$this->panel
+            && $o->content !== null
+            && $o->titleBarStyle === 'default'
+            && $o->vibrancy === ''
+            && !$o->frameless
+            && !$o->transparent
+            && !$o->hideWindowButtons
+            && $o->backgroundColor === '';
         $this->stateKey = $o->stateKey;
         if ($this->runtime !== null && $o->page->devTools->on()) {
             $this->runtime->inspector = new UI\Inspector(); // F12, Alt+Cmd+I and the menu's Toggle Developer Tools open it
         }
-        $this->parent = $o->parent; $this->modal = $o->modal;
+        $this->parent = $o->parent;
+        $this->modal = $o->modal;
         $saved = $o->stateKey !== '' ? WindowStates::get($o->stateKey) : null;
-        if ($saved !== null && ($saved->width <= 0 || $saved->height <= 0)) { $saved = null; }
+        if ($saved !== null && ($saved->width <= 0 || $saved->height <= 0)) {
+            $saved = null;
+        }
         $this->native = App::backend()->newWindow($this, $o, $this->panel);
         $this->setTitle($o->title ?? App::name());
 
         if ($o->content === null) {
-            $this->fit = $this->flyout !== null ? $this->flyout['fit'] : ($o->fitContent ? new FitContent($o->minWidth, $o->minHeight, $o->maxWidth, $o->maxHeight) : null);
+            $this->fit = $this->flyout !== null
+                ? $this->flyout['fit']
+                : ($o->fitContent ? new FitContent($o->minWidth, $o->minHeight, $o->maxWidth, $o->maxHeight) : null);
             $opening = self::$opening;
             self::$opening = null;
             $this->page = new Page($this, null, $o->width, $o->height, $o->page, $opening);
@@ -197,11 +301,19 @@ final class Window
             if (($this->frameStats = UI\FrameStats::fromEnv()) !== null) {
                 $after = function (): void {
                     $this->frameStats->lap(UI\FrameStats::PRESENT);
-                    $this->frameStats->end($this->runtime->frameNumber, App::text()->textSystem()->made, $this->native->lastDraw());
+                    $this->frameStats->end(
+                        $this->runtime->frameNumber,
+                        App::text()->textSystem()->made,
+                        $this->native->lastDraw(),
+                    );
                 };
             }
             $this->runtime->underLayer = true; // nodes belowMaterials() painted in a view of their own, under the materials
-            $this->native->createSurface($o, fn(DisplayList $list, float $w, float $h) => $this->frame($content, $list, $w, $h), $after);
+            $this->native->createSurface(
+                $o,
+                fn(DisplayList $list, float $w, float $h) => $this->frame($content, $list, $w, $h),
+                $after,
+            );
         }
         if (!$o->transparent && $o->backgroundColor !== '') {
             $this->setBackgroundColor($o->backgroundColor);
@@ -213,7 +325,10 @@ final class Window
                 $this->placeFlyout();
             } elseif ($saved !== null) { // where the state key left it, as long as it shows on a display; else at its size, as far as the display allows, centered
                 $r = new Rectangle($saved->x, $saved->y, $saved->width, $saved->height);
-                $this->native->restoreFrame($r, WindowStates::onDisplay($r, array_map(fn(Display $d) => $d->workArea, Screen::displays())));
+                $this->native->restoreFrame($r, WindowStates::onDisplay($r, array_map(
+                    fn(Display $d) => $d->workArea,
+                    Screen::displays(),
+                )));
                 [$fullScreen, $maximized] = [$saved->fullScreen, $saved->maximized];
             } else {
                 if ($o->x === 0 && $o->y === 0) {
@@ -224,7 +339,10 @@ final class Window
                 }
                 if ($this->stateKey !== '') { // the bounds it asked for, which a window that starts maximized or full screen has not shown yet
                     $b = $this->bounds();
-                    WindowStates::set($this->stateKey, new WindowState($b->x, $b->y, $b->width, $b->height, $maximized, $fullScreen));
+                    WindowStates::set(
+                        $this->stateKey,
+                        new WindowState($b->x, $b->y, $b->width, $b->height, $maximized, $fullScreen),
+                    );
                 }
             }
             if ($fullScreen) {
@@ -263,7 +381,9 @@ final class Window
         $this->runtime->rightToLeft = I18n::direction(App::locale()) === Dir::RightToLeft; // the direction of the language the app shows
         $this->runtime->setWindowFocus($n->isKey()); // a selection shows in the key window
         $in = $this->runtime->inspector;
-        if ($in !== null && $in->open) { $in->hz = $n->refreshRate(); }
+        if ($in !== null && $in->open) {
+            $in->hz = $n->refreshRate();
+        }
         $this->runtime->fullScreen = $this->isFullScreen();
         $this->runtime->occluded = !$n->showing();
         $at = [$width, $height, App::scale()];
@@ -273,36 +393,54 @@ final class Window
             $root = $this->drawnRoot;
         } else {
             $stage = $this->backStage;
-            $root = $this->drawnRoot = $this->runtime->frame(function () use ($content, $text, $width, $height, $in) {
-                $in?->startPass();
-                $z = $this->runtime->frameZoom; // zoomed (Context::setZoom), laid out in a window 1/z its size
-                [$w, $h] = [$width / $z, $height / $z];
-                $make = function () use ($text, $in, $w, $h, $z): Context {
-                    $c = new Context($text, $this->runtime, $in?->contentWidth($w) ?? $w, $h, App::theme(), App::scale());
-                    $c->titleBar = array_map(fn(float $v): float => $v / $z, $this->titleBar()); // the room the controls take, in the content's points
-                    $c->windowSafeArea = $c->safeArea = array_map(fn(float $v): float => $v / $z, $this->native->safeAreaInsets()); $c->keyboard = $this->native->keyboardHeight() / $z; // the mobile platforms' bars and keyboard
-                    $c->vibrancy = $this->native->hasVibrancy(); // a popover draws its material
-                    return $c;
-                };
-                $this->runtime->systemMaterials = $this->native->hasSystemMaterials(); // else Node::systemMaterial draws myphp's
-                $this->runtime->quickLookViews = App::isMacOS(); // else Context::quickLook's box is empty
-                if (App::isDev()) { // a view that throws shows its error, the app and its state kept, until a hot reload fixes it (UI\ViewError)
-                    $c = UI\ViewError::guard($make, $content->view);
-                } else {
-                    $c = $make();
-                    ($content->view)($c);
-                }
-                $c->toasts(); // over everything the view built
-                $c->touchMenu(); // a phone's context menu, over that too
-                if ($in !== null && $in->open) { UI\InspectorPanel::build($c, $this->runtime, $in, $w, $h); $in->lap(0); } // beside the content
-                $this->frameStats?->lap(UI\FrameStats::BUILD);
-                Layout::layout($c, $w, $h);
-                $this->frameStats?->lap(UI\FrameStats::LAYOUT);
-                if ($in !== null && $in->open) { $in->lap(1); $in->snapshot($this->runtime, $c->root); }
-                return $c->root;
-            });
+            $root =
+                $this->drawnRoot = $this->runtime->frame(function () use ($content, $text, $width, $height, $in) {
+                    $in?->startPass();
+                    $z = $this->runtime->frameZoom; // zoomed (Context::setZoom), laid out in a window 1/z its size
+                    [$w, $h] = [$width / $z, $height / $z];
+                    $make = function () use ($text, $in, $w, $h, $z): Context {
+                        $c = new Context(
+                            $text,
+                            $this->runtime,
+                            $in?->contentWidth($w) ?? $w,
+                            $h,
+                            App::theme(),
+                            App::scale(),
+                        );
+                        $c->titleBar = array_map(fn(float $v): float => $v / $z, $this->titleBar()); // the room the controls take, in the content's points
+                        $c->windowSafeArea =
+                            $c->safeArea = array_map(fn(float $v): float => $v / $z, $this->native->safeAreaInsets());
+                        $c->keyboard = $this->native->keyboardHeight() / $z; // the mobile platforms' bars and keyboard
+                        $c->vibrancy = $this->native->hasVibrancy(); // a popover draws its material
+                        return $c;
+                    };
+                    $this->runtime->systemMaterials = $this->native->hasSystemMaterials(); // else Node::systemMaterial draws myphp's
+                    $this->runtime->quickLookViews = App::isMacOS(); // else Context::quickLook's box is empty
+                    if (App::isDev()) { // a view that throws shows its error, the app and its state kept, until a hot reload fixes it (UI\ViewError)
+                        $c = UI\ViewError::guard($make, $content->view);
+                    } else {
+                        $c = $make();
+                        ($content->view)($c);
+                    }
+                    $c->toasts(); // over everything the view built
+                    $c->touchMenu(); // a phone's context menu, over that too
+                    if ($in !== null && $in->open) {
+                        UI\InspectorPanel::build($c, $this->runtime, $in, $w, $h);
+                        $in->lap(0);
+                    } // beside the content
+                    $this->frameStats?->lap(UI\FrameStats::BUILD);
+                    Layout::layout($c, $w, $h);
+                    $this->frameStats?->lap(UI\FrameStats::LAYOUT);
+                    if ($in !== null && $in->open) {
+                        $in->lap(1);
+                        $in->snapshot($this->runtime, $c->root);
+                    }
+                    return $c->root;
+                });
             $this->runtime->builtAt($at);
-            if ($this->backStage === $stage) { $this->backStage = 0; } // the frame moved it on neither way: its key was taken, the Back is answered
+            if ($this->backStage === $stage) {
+                $this->backStage = 0;
+            } // the frame moved it on neither way: its key was taken, the Back is answered
         }
         $z = $this->runtime->frameZoom;
         if ($z !== $this->zoomDrawn) { // glyphs rasterized at the screen's scale times the zoom: as sharp as at that size
@@ -312,7 +450,12 @@ final class Window
         $list->zoom = $z; // drawn at the window's scale times it, in a viewport 1/z the window's
         $list->pixels = $n->backingScale(); // its fills on whole pixels
         $paint = function () use ($root, $list, $text, $width, $height, $in, $z): void {
-            $this->runtime->webPlaces = []; $this->runtime->videoPlaces = []; $this->runtime->materialPlaces = []; $this->runtime->previewPlaces = []; $this->runtime->underPaints = []; $this->runtime->overPaints = [];
+            $this->runtime->webPlaces = [];
+            $this->runtime->videoPlaces = [];
+            $this->runtime->materialPlaces = [];
+            $this->runtime->previewPlaces = [];
+            $this->runtime->underPaints = [];
+            $this->runtime->overPaints = [];
             $list->pushClip(0, 0, $width / $z, $height / $z); // what lies outside the window is not painted
             $list->cull = true; // where the nodes are where the runtime recorded them
             $this->runtime->painting = true; // what drawings ask for now are frames that only paint again
@@ -323,10 +466,16 @@ final class Window
                 $list->cull = false;
                 $this->runtime->painting = false;
             }
-            if ($in !== null && $in->open) { UI\InspectorOverlay::paint($list, $text, $this->runtime, $in, $height / $z); }
+            if ($in !== null && $in->open) {
+                UI\InspectorOverlay::paint($list, $text, $this->runtime, $in, $height / $z);
+            }
             Painter::dragCopy($list, $text, App::theme(), $this->runtime); // a value dragged: its source's copy under the pointer
-            if ($this->native instanceof Platform\NativeTips) { $this->native->setToolTip($this->runtime->hoverTip()); } // the system's tips, as SwiftUI's help()
-            else { Painter::tooltip($root, $list, $text, App::theme(), $this->runtime); }
+            if ($this->native instanceof Platform\NativeTips) {
+                $this->native->setToolTip($this->runtime->hoverTip());
+            } // the system's tips, as SwiftUI's help()
+            else {
+                Painter::tooltip($root, $list, $text, App::theme(), $this->runtime);
+            }
             Painter::endParts($this->runtime, $list);
         };
         $parts = false;
@@ -348,21 +497,33 @@ final class Window
             $paint();
         }
         $in?->lap(2);
-        if ($this->frameStats !== null) { $this->frameStats->passes = $this->runtime->passes; $this->frameStats->lap(UI\FrameStats::PAINT); }
-        if ($this->runtime->previewPlaces !== [] && !$this->pointerPasses) { $this->passPointer(); } // a first Quick Look view: the pointer reaches it
+        if ($this->frameStats !== null) {
+            $this->frameStats->passes = $this->runtime->passes;
+            $this->frameStats->lap(UI\FrameStats::PAINT);
+        }
+        if ($this->runtime->previewPlaces !== [] && !$this->pointerPasses) {
+            $this->passPointer();
+        } // a first Quick Look view: the pointer reaches it
         $n->placeWebViews();
         if (!$repaint) {
             $n->showCursor($this->runtime->cursor);
             $this->answer($this->runtime->windowAsks);
         }
-        if ($this->destroyed) { return; } // closed by its own frame (its view opened a film elsewhere, and its window went): no frame after it
+        if ($this->destroyed) {
+            return;
+        } // closed by its own frame (its view opened a film elsewhere, and its window went): no frame after it
         $every = $this->runtime->pace($n->displayRate());
         $wake = $this->runtime->nextWake();
         if (($every !== null || $wake !== null) && !$n->showing()) {
             // Nothing of the window shows (covered, minimized, on another space): what moves waits until some of it
             // does (shownAgain) rather than draw frames nobody sees, as browsers pause the
             // animation frames of windows out of sight. It goes on from where the time puts it.
-            if (!$this->held && $this->frameStats !== null) { Logger::debug('frames held: none of the window shows (its occlusion state), until some of it does', 'frames'); }
+            if (!$this->held && $this->frameStats !== null) {
+                Logger::debug(
+                    'frames held: none of the window shows (its occlusion state), until some of it does',
+                    'frames',
+                );
+            }
             $this->held = true;
         } elseif ($every !== null) {
             $n->requestFrame($every, $this->runtime->repaints()); // at a drawing's rate (Painter::animationFrameRate), every so many refreshes; painting again alone when only drawings asked
@@ -439,7 +600,9 @@ final class Window
             $this->fullScreenChanged($event);
         }
         $this->emit($event);
-        foreach ($this->runtime?->windowListeners ?? [] as $listen) { $listen($event); } // the view's own (a player pausing as its window is minimized, IINA's)
+        foreach ($this->runtime?->windowListeners ?? [] as $listen) {
+            $listen($event);
+        } // the view's own (a player pausing as its window is minimized, IINA's)
         if (in_array($event, ['resize', 'move', 'minimize', 'restore', 'enterFullScreen', 'leaveFullScreen'], true)) {
             $this->stateChanged();
         }
@@ -454,7 +617,9 @@ final class Window
     /** @internal some of the window shows again: what moves goes on from now, and what was held draws */
     public function shownAgain(): void
     {
-        if ($this->runtime !== null) { $this->runtime->shownAt = hrtime(true); } // what moves goes on from now
+        if ($this->runtime !== null) {
+            $this->runtime->shownAt = hrtime(true);
+        } // what moves goes on from now
         if ($this->held) {
             $this->held = false; // some of it shows again: what moved goes on
             $this->invalidate();
@@ -466,7 +631,9 @@ final class Window
     {
         if ($this->native->isLegacyFullScreen() || $event === 'leaveFullScreen') {
             $this->emit($event);
-            foreach ($this->runtime?->windowListeners ?? [] as $listen) { $listen($event); }
+            foreach ($this->runtime?->windowListeners ?? [] as $listen) {
+                $listen($event);
+            }
             $this->stateChanged();
             $this->invalidate();
         }
@@ -486,7 +653,10 @@ final class Window
     /** @internal asks the 'close' listeners whether the window closes, as the user closing it */
     public function shouldClose(): bool
     {
-        if ($this->deferredChromiumClose) { $this->resumeQuit = $this->resumeQuit || App::quitting(); return false; }
+        if ($this->deferredChromiumClose) {
+            $this->resumeQuit = $this->resumeQuit || App::quitting();
+            return false;
+        }
         $e = new CloseEvent($this);
         foreach ($this->listeners['close'] ?? [] as $fn) {
             $fn($e);
@@ -496,20 +666,32 @@ final class Window
     }
 
     /** @internal Chromium must acknowledge page closes before native window teardown. */
-    public function chromiumPageClosing(): void { $this->chromiumPending++; }
+    public function chromiumPageClosing(): void
+    {
+        $this->chromiumPending++;
+    }
 
     /** @internal Called on the later PHP event turn when CEF closed and released a child page. */
     public function chromiumPageClosed(): void
     {
         $this->chromiumPending--;
-        if ($this->deferredChromiumClose) { App::later($this->completeChromiumClose(...)); }
+        if ($this->deferredChromiumClose) {
+            App::later($this->completeChromiumClose(...));
+        }
     }
 
     private function deferChromiumClose(): bool
     {
-        if ($this->deferredChromiumClose) { $this->resumeQuit = $this->resumeQuit || App::quitting(); return true; }
-        $hasPages = $this->chromiumPending > 0 || array_any($this->webViews, static fn(WebView $v) => $v->engine() === WebEngine::Chromium);
-        if (!$hasPages) { return false; }
+        if ($this->deferredChromiumClose) {
+            $this->resumeQuit = $this->resumeQuit || App::quitting();
+            return true;
+        }
+        $hasPages =
+            $this->chromiumPending > 0
+            || array_any($this->webViews, static fn(WebView $v) => $v->engine() === WebEngine::Chromium);
+        if (!$hasPages) {
+            return false;
+        }
         $this->deferredChromiumClose = true;
         $this->resumeQuit = App::quitting();
         // The close is accepted: the window goes at once, as Chrome's does, while its pages close. Keys no longer
@@ -519,17 +701,29 @@ final class Window
         // CEF's native close must run on ordinary Cocoa turns, not nested waits.
         App::later(function (): void {
             try {
-                foreach ($this->webViews as $v) { if ($v->engine() === WebEngine::Chromium) { $v->destroy(); } }
+                foreach ($this->webViews as $v) {
+                    if ($v->engine() === WebEngine::Chromium) {
+                        $v->destroy();
+                    }
+                }
                 $this->completeChromiumClose();
-            } catch (\Throwable $e) { Logger::error($e->getMessage(), 'chromium'); }
+            } catch (\Throwable $e) {
+                Logger::error($e->getMessage(), 'chromium');
+            }
         });
         return true;
     }
 
     private function completeChromiumClose(): void
     {
-        if ($this->destroyed || !$this->deferredChromiumClose || $this->chromiumPending !== 0
-            || array_any($this->webViews, static fn(WebView $v) => $v->engine() === WebEngine::Chromium)) { return; }
+        if (
+            $this->destroyed
+            || !$this->deferredChromiumClose
+            || $this->chromiumPending !== 0
+            || array_any($this->webViews, static fn(WebView $v) => $v->engine() === WebEngine::Chromium)
+        ) {
+            return;
+        }
         $this->deferredChromiumClose = false;
         $this->native->close(); // the accepted close request has already run its listeners
     }
@@ -544,23 +738,36 @@ final class Window
         $this->destroyed = true;
         self::$closingParents++; // its children close with it; the last window is reported once they all are
         foreach (self::all() as $child) {
-            if ($child->parent === $this) { $child->destroy(); }
+            if ($child->parent === $this) {
+                $child->destroy();
+            }
         }
         self::$closingParents--;
-        foreach ($this->runtime?->windowListeners ?? [] as $listen) { $listen('closed'); } // the view's own (a player's plugins unloaded)
-        if ($this->runtime !== null) { $this->cancelDataDrag(); }
+        foreach ($this->runtime?->windowListeners ?? [] as $listen) {
+            $listen('closed');
+        } // the view's own (a player's plugins unloaded)
+        if ($this->runtime !== null) {
+            $this->cancelDataDrag();
+        }
         // Normal Chromium close paths defer native teardown until children
         // acknowledge. An externally closed window still queues any remaining
         // CEF children before releasing its host. System views keep their order.
-        foreach ($this->webViews as $v) { if ($v->engine() === WebEngine::Chromium) { $v->destroy(); } }
+        foreach ($this->webViews as $v) {
+            if ($v->engine() === WebEngine::Chromium) {
+                $v->destroy();
+            }
+        }
         $this->native->release();
         $this->page?->destroy(); // the page goes with the window, its web views' too
-        foreach ($this->webViews as $v) { $v->destroy(); }
+        foreach ($this->webViews as $v) {
+            $v->destroy();
+        }
         $this->captureState();
         WindowStates::save();
         $this->emit('closed');
-        if ($this->resumeQuit) { App::later(App::quit(...)); }
-        elseif (self::$closingParents === 0 && self::$open === []) {
+        if ($this->resumeQuit) {
+            App::later(App::quit(...));
+        } elseif (self::$closingParents === 0 && self::$open === []) {
             App::lastWindowClosed();
         }
     }
@@ -622,28 +829,38 @@ final class Window
     private function answer(array $asks): void
     {
         if (($asks['close'] ?? false) === true) { // the view's own window closing (a player at its film's end, IINA's)
-            App::later(function (): void { if (!$this->destroyed) { $this->close(); } });
+            App::later(function (): void {
+                if (!$this->destroyed) {
+                    $this->close();
+                }
+            });
         }
         if (array_key_exists('title', $asks) && $asks['title'] !== $this->title) {
             $this->setTitle($asks['title']);
         }
         if (($asks['splitChrome'] ?? false) === true && $this->defaultChrome && !$this->splitChromeApplied) {
             $this->splitChromeApplied = true;
-            App::later(function (): void { if (!$this->destroyed) { $this->native->enableSplitChrome(); } });
+            App::later(function (): void {
+                if (!$this->destroyed) {
+                    $this->native->enableSplitChrome();
+                }
+            });
         }
         if (array_key_exists('buttons', $asks) && $asks['buttons'] !== $this->buttonsAsked) {
             $this->buttonsAsked = $asks['buttons'];
             $this->setWindowButtonVisibility($asks['buttons']);
         }
         if (array_key_exists('fixedSize', $asks) && $asks['fixedSize'] !== $this->fixedAsked) { // a player's interactive mode, IINA's windowWillResize: the size it has, kept; its limits given back after
-            $on = $this->fixedAsked = (bool)$asks['fixedSize'];
+            $on = $this->fixedAsked = (bool) $asks['fixedSize'];
             App::later(function () use ($on): void {
-                if ($this->destroyed) { return; }
+                if ($this->destroyed) {
+                    return;
+                }
                 if ($on) {
                     $this->beforeFixed ??= $this->native->sizeLimits();
                     [$fw, $fh] = $this->native->frameSize(); // the limits are of the frame
-                    $this->setMinimumSize((int)round($fw), (int)round($fh));
-                    $this->setMaximumSize((int)round($fw), (int)round($fh));
+                    $this->setMinimumSize((int) round($fw), (int) round($fh));
+                    $this->setMaximumSize((int) round($fw), (int) round($fh));
                 } elseif ($this->beforeFixed !== null) {
                     [$min, $max] = $this->beforeFixed;
                     $this->beforeFixed = null;
@@ -655,20 +872,26 @@ final class Window
         if (array_key_exists('aspect', $asks) && $asks['aspect'] !== $this->aspectAsked) {
             $a = $this->aspectAsked = $asks['aspect'];
             App::later(function () use ($a): void {
-                if ($this->destroyed) { return; }
+                if ($this->destroyed) {
+                    return;
+                }
                 $this->setAspectRatio($a ?? 0.0);
                 if ($a !== null && !$this->isFullScreen()) {
                     $w = $this->contentSize()[0];
-                    $this->setContentSize($w, (int)round($w / $a));
+                    $this->setContentSize($w, (int) round($w / $a));
                 }
             });
         }
         if (array_key_exists('compact', $asks) && $asks['compact'] !== $this->compactAsked) { // a player's music mode, IINA's mini player: its own size, the window's before it given back
             $to = $this->compactAsked = $asks['compact'];
             App::later(function () use ($to): void {
-                if ($this->destroyed) { return; }
+                if ($this->destroyed) {
+                    return;
+                }
                 if ($to === null) {
-                    if ($this->beforeCompact === null) { return; }
+                    if ($this->beforeCompact === null) {
+                        return;
+                    }
                     [$bounds, $min, $max] = $this->beforeCompact;
                     $this->beforeCompact = null;
                     $this->setMinimumSize(...$min);
@@ -683,26 +906,38 @@ final class Window
                 $this->setMinimumSize($w, $least);
                 $this->setMaximumSize($w, $most);
                 $b = $this->contentBounds();
-                if ($b->width != $w || $b->height != $h) { $this->setContentBounds(new Rectangle($b->x, $b->y, $w, $h)); } // its top left where it is
+                if ($b->width != $w || $b->height != $h) {
+                    $this->setContentBounds(new Rectangle($b->x, $b->y, $w, $h));
+                } // its top left where it is
             });
         }
         if (isset($asks['fitVideo'])) { // a film opened: the window to its size, as IINA's settings say
             $fit = $asks['fitVideo'];
-            App::later(function () use ($fit): void { if (!$this->destroyed && !$this->isFullScreen()) { $this->native->fitVideo($fit); } });
+            App::later(function () use ($fit): void {
+                if (!$this->destroyed && !$this->isFullScreen()) {
+                    $this->native->fitVideo($fit);
+                }
+            });
         }
-        if (isset($asks['magnify']) && !$this->isFullScreen()) { $this->native->magnify((float)$asks['magnify']); } // a player pinched: its size by the pinch
-        if (array_key_exists('firstMouse', $asks)) { $this->native->setAcceptsFirstMouse((bool)$asks['firstMouse']); } // a player's: the click that brings the window forward clicks too, as IINA's setting says
+        if (isset($asks['magnify']) && !$this->isFullScreen()) {
+            $this->native->magnify((float) $asks['magnify']);
+        } // a player pinched: its size by the pinch
+        if (array_key_exists('firstMouse', $asks)) {
+            $this->native->setAcceptsFirstMouse((bool) $asks['firstMouse']);
+        } // a player's: the click that brings the window forward clicks too, as IINA's setting says
         if (array_key_exists('onTop', $asks) && $asks['onTop'] !== $this->onTopAsked) { // a player floating on top as it plays, IINA's
-            $this->onTopAsked = (bool)$asks['onTop'];
+            $this->onTopAsked = (bool) $asks['onTop'];
             $this->setAlwaysOnTop($this->onTopAsked);
         }
-        $this->legacyAsked = (bool)($asks['legacyFullScreen'] ?? $this->legacyAsked);
-        $this->blackOutAsked = (bool)($asks['blackOut'] ?? $this->blackOutAsked);
+        $this->legacyAsked = (bool) ($asks['legacyFullScreen'] ?? $this->legacyAsked);
+        $this->blackOutAsked = (bool) ($asks['blackOut'] ?? $this->blackOutAsked);
         if (array_key_exists('fullScreen', $asks) && $asks['fullScreen'] !== $this->isFullScreen()) {
             $on = $asks['fullScreen'];
             $legacy = $this->legacyAsked || $this->native->isLegacyFullScreen(); // the way it went in, it comes out
             App::later(function () use ($on, $legacy): void {
-                if ($this->destroyed) { return; }
+                if ($this->destroyed) {
+                    return;
+                }
                 $legacy ? $this->native->setLegacyFullScreen($on) : $this->setFullScreen($on);
             });
         }
@@ -719,7 +954,9 @@ final class Window
     /** Closes the window without asking its 'close' listeners. */
     public function destroy(): void
     {
-        if ($this->destroyed || $this->deferChromiumClose()) { return; }
+        if ($this->destroyed || $this->deferChromiumClose()) {
+            return;
+        }
         $this->native->close();
     }
 
@@ -770,32 +1007,65 @@ final class Window
     }
 
     /** Sends the window behind the others. */
-    public function blur(): void { $this->native->blur(); }
+    public function blur(): void
+    {
+        $this->native->blur();
+    }
 
     /** Whether the window has the keyboard. */
-    public function isFocused(): bool { return $this->native->isFocused(); }
+    public function isFocused(): bool
+    {
+        return $this->native->isFocused();
+    }
 
-    public function minimize(): void { $this->native->minimize(); }
+    public function minimize(): void
+    {
+        $this->native->minimize();
+    }
 
-    public function isMinimized(): bool { return $this->native->isMinimized(); }
+    public function isMinimized(): bool
+    {
+        return $this->native->isMinimized();
+    }
 
     /** Zooms the window to fill the screen (macOS's maximize). */
-    public function maximize(): void { $this->native->maximize(); }
+    public function maximize(): void
+    {
+        $this->native->maximize();
+    }
 
-    public function unmaximize(): void { $this->native->unmaximize(); }
+    public function unmaximize(): void
+    {
+        $this->native->unmaximize();
+    }
 
     /** Whether the window is zoomed to fill the screen, not in full screen. */
-    public function isMaximized(): bool { return $this->native->isMaximized(); }
+    public function isMaximized(): bool
+    {
+        return $this->native->isMaximized();
+    }
 
     /** Brings a minimized window back. */
-    public function restore(): void { $this->native->restore(); }
+    public function restore(): void
+    {
+        $this->native->restore();
+    }
 
-    public function setFullScreen(bool $on): void { $this->native->setFullScreen($on); }
+    public function setFullScreen(bool $on): void
+    {
+        $this->native->setFullScreen($on);
+    }
 
-    public function isFullScreen(): bool { return $this->native->isFullScreen(); }
+    public function isFullScreen(): bool
+    {
+        return $this->native->isFullScreen();
+    }
 
     /** Moves the window to the center of its screen. */
-    public function center(): void { $this->native->center(); }
+    public function center(): void
+    {
+        $this->native->center();
+    }
 
     public function setTitle(string $title): void
     {
@@ -826,75 +1096,181 @@ final class Window
     }
 
     /** Moves and resizes the window. */
-    public function setBounds(Rectangle $r): void { $this->native->setBounds($r); }
+    public function setBounds(Rectangle $r): void
+    {
+        $this->native->setBounds($r);
+    }
 
     /** Where the window is, and its size. */
-    public function bounds(): Rectangle { return $this->native->bounds(); }
+    public function bounds(): Rectangle
+    {
+        return $this->native->bounds();
+    }
 
     /** Moves and resizes the window so that its content has bounds $r. */
-    public function setContentBounds(Rectangle $r): void { $this->native->setContentBounds($r); }
+    public function setContentBounds(Rectangle $r): void
+    {
+        $this->native->setContentBounds($r);
+    }
 
     /** Where the window's content is, and its size. */
-    public function contentBounds(): Rectangle { return $this->native->contentBounds(); }
+    public function contentBounds(): Rectangle
+    {
+        return $this->native->contentBounds();
+    }
 
     /** How small the user can make the window; 0 for no limit. */
-    public function setMinimumSize(int $width, int $height): void { $this->native->setMinimumSize($width, $height); }
+    public function setMinimumSize(int $width, int $height): void
+    {
+        $this->native->setMinimumSize($width, $height);
+    }
 
     /** How large the user can make the window; 0 for no limit. */
-    public function setMaximumSize(int $width, int $height): void { $this->native->setMaximumSize($width, $height); }
+    public function setMaximumSize(int $width, int $height): void
+    {
+        $this->native->setMaximumSize($width, $height);
+    }
 
     /** Keeps the content's width over its height at $ratio as the user resizes the window (Electron's setAspectRatio); 0 lets it go. */
-    public function setAspectRatio(float $ratio): void { $this->native->setAspectRatio($ratio); }
+    public function setAspectRatio(float $ratio): void
+    {
+        $this->native->setAspectRatio($ratio);
+    }
 
-    public function setResizable(bool $on): void { $this->native->setResizable($on); }
-    public function isResizable(): bool { return $this->native->isResizable(); }
-    public function setMovable(bool $on): void { $this->native->setMovable($on); }
-    public function isMovable(): bool { return $this->native->isMovable(); }
+    public function setResizable(bool $on): void
+    {
+        $this->native->setResizable($on);
+    }
+
+    public function isResizable(): bool
+    {
+        return $this->native->isResizable();
+    }
+
+    public function setMovable(bool $on): void
+    {
+        $this->native->setMovable($on);
+    }
+
+    public function isMovable(): bool
+    {
+        return $this->native->isMovable();
+    }
+
     /** Whether the view fills the window under its title bar (NSWindow's fullSizeContentView): a player's plugin's standalone window's property. */
-    public function setFullSizeContentView(bool $on): void { $this->native->setFullSizeContentView($on); }
+    public function setFullSizeContentView(bool $on): void
+    {
+        $this->native->setFullSizeContentView($on);
+    }
+
     /** Hides the title bar's look and title, the window moved by its background, or shows them again (IINA's hideTitleBar of a plugin's standalone window). */
-    public function setTitleBarHidden(bool $on): void { $this->native->setTitleBarHidden($on); }
-    public function setMinimizable(bool $on): void { $this->native->setMinimizable($on); }
-    public function isMinimizable(): bool { return $this->native->isMinimizable(); }
+    public function setTitleBarHidden(bool $on): void
+    {
+        $this->native->setTitleBarHidden($on);
+    }
+
+    public function setMinimizable(bool $on): void
+    {
+        $this->native->setMinimizable($on);
+    }
+
+    public function isMinimizable(): bool
+    {
+        return $this->native->isMinimizable();
+    }
+
     /** Whether the zoom button can maximize the window. */
-    public function setMaximizable(bool $on): void { $this->native->setMaximizable($on); }
+    public function setMaximizable(bool $on): void
+    {
+        $this->native->setMaximizable($on);
+    }
+
     /** How opaque the window buttons (traffic lights) are, 0...1, as an app fades them with its own chrome (Arc's Library). */
-    public function setWindowButtonAlpha(float $alpha): void { $this->native->setWindowButtonAlpha(max(0.0, min(1.0, $alpha))); }
-    public function isMaximizable(): bool { return $this->native->isMaximizable(); }
-    public function setClosable(bool $on): void { $this->native->setClosable($on); }
-    public function isClosable(): bool { return $this->native->isClosable(); }
+    public function setWindowButtonAlpha(float $alpha): void
+    {
+        $this->native->setWindowButtonAlpha(max(0.0, min(1.0, $alpha)));
+    }
+
+    public function isMaximizable(): bool
+    {
+        return $this->native->isMaximizable();
+    }
+
+    public function setClosable(bool $on): void
+    {
+        $this->native->setClosable($on);
+    }
+
+    public function isClosable(): bool
+    {
+        return $this->native->isClosable();
+    }
 
     /** Keeps the window above the other windows. */
-    public function setAlwaysOnTop(bool $on): void { $this->native->setAlwaysOnTop($on); }
+    public function setAlwaysOnTop(bool $on): void
+    {
+        $this->native->setAlwaysOnTop($on);
+    }
 
-    public function isAlwaysOnTop(): bool { return $this->native->isAlwaysOnTop(); }
+    public function isAlwaysOnTop(): bool
+    {
+        return $this->native->isAlwaysOnTop();
+    }
 
     /** The window's opacity, from 0 to 1. */
-    public function setOpacity(float $v): void { $this->native->setOpacity($v); }
+    public function setOpacity(float $v): void
+    {
+        $this->native->setOpacity($v);
+    }
 
-    public function opacity(): float { return $this->native->opacity(); }
+    public function opacity(): float
+    {
+        return $this->native->opacity();
+    }
 
-    public function setHasShadow(bool $on): void { $this->native->setHasShadow($on); }
-    public function hasShadow(): bool { return $this->native->hasShadow(); }
+    public function setHasShadow(bool $on): void
+    {
+        $this->native->setHasShadow($on);
+    }
+
+    public function hasShadow(): bool
+    {
+        return $this->native->hasShadow();
+    }
 
     /** Shows or hides the traffic lights (Electron's setWindowButtonVisibility): a player hides them with its controls. */
-    public function setWindowButtonVisibility(bool $visible): void { $this->native->setWindowButtonVisibility($visible); }
+    public function setWindowButtonVisibility(bool $visible): void
+    {
+        $this->native->setWindowButtonVisibility($visible);
+    }
 
     /** Lets the pointer through the window, to what is under it. */
-    public function setIgnoreMouseEvents(bool $on): void { $this->native->setIgnoreMouseEvents($on); }
+    public function setIgnoreMouseEvents(bool $on): void
+    {
+        $this->native->setIgnoreMouseEvents($on);
+    }
 
     /** Keeps the window's content out of screenshots and screen recordings. */
-    public function setContentProtection(bool $on): void { $this->native->setContentProtection($on); }
+    public function setContentProtection(bool $on): void
+    {
+        $this->native->setContentProtection($on);
+    }
 
     /** Draws the user's attention to the window, or stops: the Dock icon bounces while the app is not active. */
-    public function flashFrame(bool $flash): void { $this->native->flashFrame($flash); }
+    public function flashFrame(bool $flash): void
+    {
+        $this->native->flashFrame($flash);
+    }
 
     /**
      * Shows the window on every Space, or on the current one only. A
      * window that cannot go full screen (WindowOptions::$disableFullScreen)
      * shows over other apps' full-screen Spaces too, as an auxiliary.
      */
-    public function setVisibleOnAllWorkspaces(bool $on): void { $this->native->setVisibleOnAllWorkspaces($on); }
+    public function setVisibleOnAllWorkspaces(bool $on): void
+    {
+        $this->native->setVisibleOnAllWorkspaces($on);
+    }
 
     /** The native window (NSWindow), for native code that needs it. */
     public function nativeHandle()
@@ -925,8 +1301,15 @@ final class Window
             $this->native->command($cmd);
             return;
         }
-        $exec = ['bold' => 'bold', 'italic' => 'italic', 'underline' => 'underline', 'strikethrough' => 'strikeThrough',
-            'alignLeft' => 'justifyLeft', 'alignCenter' => 'justifyCenter', 'alignRight' => 'justifyRight'][$cmd];
+        $exec = [
+            'bold' => 'bold',
+            'italic' => 'italic',
+            'underline' => 'underline',
+            'strikethrough' => 'strikeThrough',
+            'alignLeft' => 'justifyLeft',
+            'alignCenter' => 'justifyCenter',
+            'alignRight' => 'justifyRight',
+        ][$cmd];
         $this->page->web->evaluate("document.execCommand(\"$exec\")");
     }
 
@@ -958,14 +1341,26 @@ final class Window
         if ($f['tray'] !== null) {
             $anchor = $f['tray']->bounds();
             if ($anchor->width === 0 || $anchor->height === 0) { // the icon shows in no menu bar: in the middle of the primary display
-                $this->native->setBounds(Flyout::centered($f['width'], $f['height'], Flyout::primaryWorkArea($displays)));
+                $this->native->setBounds(Flyout::centered(
+                    $f['width'],
+                    $f['height'],
+                    Flyout::primaryWorkArea($displays),
+                ));
                 return;
             }
         } elseif ($this->parent !== null && !$this->parent->destroyed) {
             $c = $this->parent->contentBounds();
             $anchor = new Rectangle($anchor->x + $c->x, $anchor->y + $c->y, $anchor->width, $anchor->height);
         }
-        [$r] = Flyout::place($f['side'], $f['align'], $f['gap'], $anchor, $f['width'], $f['height'], Flyout::workAreaFor($anchor, $displays));
+        [$r] = Flyout::place(
+            $f['side'],
+            $f['align'],
+            $f['gap'],
+            $anchor,
+            $f['width'],
+            $f['height'],
+            Flyout::workAreaFor($anchor, $displays),
+        );
         $this->native->setBounds($r);
     }
 
@@ -1019,7 +1414,9 @@ final class Window
         }
         $n = ++$this->stateChange;
         App::after(0.3, function () use ($n): void {
-            if ($n === $this->stateChange && !$this->destroyed) { $this->captureState(); }
+            if ($n === $this->stateChange && !$this->destroyed) {
+                $this->captureState();
+            }
         });
     }
 
@@ -1092,7 +1489,11 @@ final class Window
     /** @internal the pages of the window: its own, or its web views' @return list<Page> */
     public function pages(): array
     {
-        return $this->page !== null ? [$this->page] : array_values(array_map(fn(WebView $v) => $v->page(), $this->webViews));
+        return (
+            $this->page !== null
+                ? [$this->page]
+                : array_values(array_map(fn(WebView $v) => $v->page(), $this->webViews))
+        );
     }
 
     /** @internal opens or closes the developer tools, as the menu's Toggle Developer Tools does: a page's web inspector, or the inspector of native UI */
@@ -1127,14 +1528,44 @@ final class Window
         if (($o->parent === null) === ($o->tray === null)) {
             throw new \InvalidArgumentException('Window::flyout needs a parent or a tray');
         }
-        [$side, $align] = Flyout::PLACEMENTS[$o->placement] ?? throw new \InvalidArgumentException("unknown flyout placement \"{$o->placement}\"");
-        $width = $o->width ?: 200; $height = $o->height ?: 200;
-        self::$creating = ['side' => $side, 'align' => $align, 'gap' => $o->gap, 'anchor' => $o->anchor ?? new Rectangle(0, 0, 0, 0), 'tray' => $o->tray, 'focusable' => $o->focusable, 'popover' => $o->popover, 'width' => $width, 'height' => $height, 'radius' => $o->cornerRadius,
-            'fit' => $o->fitContent ? new FitContent($o->minWidth, $o->minHeight, $o->maxWidth, $o->maxHeight) : null];
+        [$side, $align] = Flyout::PLACEMENTS[$o->placement] ?? throw new \InvalidArgumentException(
+            "unknown flyout placement \"{$o->placement}\"",
+        );
+        $width = $o->width ?: 200;
+        $height = $o->height ?: 200;
+        self::$creating = [
+            'side' => $side,
+            'align' => $align,
+            'gap' => $o->gap,
+            'anchor' => $o->anchor ?? new Rectangle(0, 0, 0, 0),
+            'tray' => $o->tray,
+            'focusable' => $o->focusable,
+            'popover' => $o->popover,
+            'width' => $width,
+            'height' => $height,
+            'radius' => $o->cornerRadius,
+            'fit' => $o->fitContent ? new FitContent($o->minWidth, $o->minHeight, $o->maxWidth, $o->maxHeight) : null,
+        ];
         try {
-            return new self(new WindowOptions(width: $width, height: $height, useContentSize: true, hidden: $o->hidden, frameless: true,
-                disableResize: true, disableMinimize: true, disableMaximize: true, disableFullScreen: true, disableShadow: !$o->shadow, transparent: true, vibrancy: $o->vibrancy,
-                parent: $o->parent, content: $o->content, html: $o->html, url: $o->url, page: $o->page));
+            return new self(new WindowOptions(
+                width: $width,
+                height: $height,
+                useContentSize: true,
+                hidden: $o->hidden,
+                frameless: true,
+                disableResize: true,
+                disableMinimize: true,
+                disableMaximize: true,
+                disableFullScreen: true,
+                disableShadow: !$o->shadow,
+                transparent: true,
+                vibrancy: $o->vibrancy,
+                parent: $o->parent,
+                content: $o->content,
+                html: $o->html,
+                url: $o->url,
+                page: $o->page,
+            ));
         } finally {
             self::$creating = null;
         }
@@ -1176,14 +1607,21 @@ final class Window
         }
         if ($this->flyout !== null) {
             $s = $f->fit($c, $zoom);
-            if ($s === null) { return; }
+            if ($s === null) {
+                return;
+            }
             $f->content = $c;
-            if ($s === $f->size) { return; }
+            if ($s === $f->size) {
+                return;
+            }
             $f->size = $s;
-            if ($s !== [$this->flyout['width'], $this->flyout['height']]) { $this->setFlyoutSize(...$s); }
+            if ($s !== [$this->flyout['width'], $this->flyout['height']]) {
+                $this->setFlyoutSize(...$s);
+            }
             return;
         }
-        $bounds = $this->bounds(); $content = $this->contentBounds();
+        $bounds = $this->bounds();
+        $content = $this->contentBounds();
         [$maxW, $maxH] = [0, 0];
         $wa = Flyout::workAreaFor($bounds, self::displays());
         if ($wa->width > 0 && $wa->height > 0) {
@@ -1191,10 +1629,16 @@ final class Window
             $maxH = max($wa->height - ($bounds->height - $content->height), 1);
         }
         $s = $f->fit($c, $zoom, $maxH);
-        if ($s === null) { return; }
+        if ($s === null) {
+            return;
+        }
         $f->content = $c;
-        if ($maxW > 0) { $s[0] = min($s[0], $maxW); }
-        if ($s === $f->size || $this->isMaximized() || $this->isFullScreen()) { return; }
+        if ($maxW > 0) {
+            $s[0] = min($s[0], $maxW);
+        }
+        if ($s === $f->size || $this->isMaximized() || $this->isFullScreen()) {
+            return;
+        }
         [$w, $h] = [$s[0] !== $f->size[0] ? $s[0] : $content->width, $s[1] !== $f->size[1] ? $s[1] : $content->height];
         $f->size = $s;
         if ($w !== $content->width || $h !== $content->height) {
@@ -1275,14 +1719,31 @@ final class Window
             throw new RuntimeException('myphp: a data drag requires native UI');
         }
         [$pix, $width, $height] = self::dragImage($o->preview);
-        DataDrag::start($this, $data, $local, $o->done, $o->operations, function (DataDrag $src) use ($o, $x, $y, $pix, $width, $height) {
+        DataDrag::start($this, $data, $local, $o->done, $o->operations, function (DataDrag $src) use (
+            $o,
+            $x,
+            $y,
+            $pix,
+            $width,
+            $height,
+        ) {
             if ($this->destroyed) {
                 $src->finish(new Result(canceled: true, escaped: true, point: Screen::cursorScreenPoint()));
                 return;
             }
-            $this->native->startDrag(['data' => $src->data(), 'session' => $src->token, 'operations' => $src->operations,
-                'x' => $x, 'y' => $y, 'preview' => $pix, 'width' => $width, 'height' => $height,
-                'hotX' => $o->hotspot[0], 'hotY' => $o->hotspot[1], 'done' => $src->finish(...)]);
+            $this->native->startDrag([
+                'data' => $src->data(),
+                'session' => $src->token,
+                'operations' => $src->operations,
+                'x' => $x,
+                'y' => $y,
+                'preview' => $pix,
+                'width' => $width,
+                'height' => $height,
+                'hotX' => $o->hotspot[0],
+                'hotY' => $o->hotspot[1],
+                'done' => $src->finish(...),
+            ]);
         });
     }
 
@@ -1413,22 +1874,40 @@ final class Window
     {
         $t1 = hrtime(true);
         $s = &$this->stats;
-        if ($s['since'] === 0) { $s['since'] = $t0; }
-        $s['frames']++; $s['ms'] += ($t1 - $t0) / 1e6;
+        if ($s['since'] === 0) {
+            $s['since'] = $t0;
+        }
+        $s['frames']++;
+        $s['ms'] += ($t1 - $t0) / 1e6;
         $elapsed = ($t1 - $s['since']) / 1e9;
         if ($elapsed >= $interval) {
             $text = App::text();
             $gc = gc_status();
             $cache = function_exists('opcache_get_status') ? opcache_get_status(false) : false;
-            Logger::info('Frame summary: ' . json_encode([
-                'window' => $this->id, 'elapsed_s' => $elapsed, 'frames' => $s['frames'],
-                'draw_fps' => $s['frames'] / $elapsed, 'mean_draw_ms' => $s['ms'] / $s['frames'],
-                'passes' => $this->runtime->passes, 'quads' => $list->n,
-                'lines' => $text->lineCount(), 'glyphs' => $text->glyphCount(), 'atlas_resets' => $text->resets,
-                'heap_bytes' => memory_get_usage(), 'allocated_bytes' => memory_get_usage(true), 'peak_bytes' => memory_get_peak_usage(true),
-                'gc_runs' => $gc['runs'], 'gc_collected' => $gc['collected'], 'locals' => $this->runtime->localCount(),
-                'opcache' => $cache['memory_usage'] ?? null, 'jit' => $cache['jit'] ?? null,
-            ], JSON_THROW_ON_ERROR), 'frames');
+            Logger::info(
+                'Frame summary: '
+                    . json_encode([
+                        'window' => $this->id,
+                        'elapsed_s' => $elapsed,
+                        'frames' => $s['frames'],
+                        'draw_fps' => $s['frames'] / $elapsed,
+                        'mean_draw_ms' => $s['ms'] / $s['frames'],
+                        'passes' => $this->runtime->passes,
+                        'quads' => $list->n,
+                        'lines' => $text->lineCount(),
+                        'glyphs' => $text->glyphCount(),
+                        'atlas_resets' => $text->resets,
+                        'heap_bytes' => memory_get_usage(),
+                        'allocated_bytes' => memory_get_usage(true),
+                        'peak_bytes' => memory_get_peak_usage(true),
+                        'gc_runs' => $gc['runs'],
+                        'gc_collected' => $gc['collected'],
+                        'locals' => $this->runtime->localCount(),
+                        'opcache' => $cache['memory_usage'] ?? null,
+                        'jit' => $cache['jit'] ?? null,
+                    ], JSON_THROW_ON_ERROR),
+                'frames',
+            );
             $s = ['frames' => 0, 'ms' => 0, 'since' => $t1];
         }
     }
@@ -1536,7 +2015,7 @@ final class Window
      * its view places it with Context::webView; it
      * closes with the window. Throws for a window showing a page.
      */
-    public function newWebView(WebViewOptions $o = new WebViewOptions): WebView
+    public function newWebView(WebViewOptions $o = new WebViewOptions()): WebView
     {
         $this->mayHoldWebViews();
         $v = new WebView($this, $o);
@@ -1600,7 +2079,17 @@ final class Window
     {
         $value = min(max($p->value, 0.0), 1.0);
         $state = $p->state ?? ($p->value > 0 ? ProgressBar::NORMAL : ProgressBar::NONE);
-        if (!in_array($state, [ProgressBar::NONE, ProgressBar::NORMAL, ProgressBar::INDETERMINATE, ProgressBar::PAUSED, ProgressBar::ERROR], true)) {
+        if (!in_array(
+            $state,
+            [
+                ProgressBar::NONE,
+                ProgressBar::NORMAL,
+                ProgressBar::INDETERMINATE,
+                ProgressBar::PAUSED,
+                ProgressBar::ERROR,
+            ],
+            true,
+        )) {
             throw new \InvalidArgumentException("no progress state \"$state\"");
         }
         $this->native->setProgressBar($state, $value);
@@ -1641,6 +2130,10 @@ final class Window
     /** The displays as Flyout's placements take them. @return list<array{bounds: Rectangle, workArea: Rectangle, primary: bool}> */
     private static function displays(): array
     {
-        return array_map(fn(Display $d) => ['bounds' => $d->bounds, 'workArea' => $d->workArea, 'primary' => $d->primary], Screen::displays());
+        return array_map(fn(Display $d) => [
+            'bounds' => $d->bounds,
+            'workArea' => $d->workArea,
+            'primary' => $d->primary,
+        ], Screen::displays());
     }
 }

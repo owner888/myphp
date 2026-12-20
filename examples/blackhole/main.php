@@ -1,4 +1,5 @@
 <?php
+
 // Black hole is a black hole and its accretion disk (the reference implementation's
 // examples/blackhole), drawn by shaders written in PHP (UI\Shader)
 // on the GPU: every pixel's ray of light is traced back through the hole's
@@ -14,25 +15,52 @@
 // Run: myphp run -d macos examples/blackhole
 declare(strict_types=1);
 
-use MyPHP\{App, Window, WindowOptions};
-use MyPHP\UI\{Canvas, Content, InputEvent, Painter};
-use MyPHP\UI\Shader\{Options, Shader, Uniform, Values};
+use MyPHP\App;
+use MyPHP\UI\Canvas;
+use MyPHP\UI\Content;
+use MyPHP\UI\InputEvent;
+use MyPHP\UI\Painter;
+use MyPHP\UI\Shader\Options;
+use MyPHP\UI\Shader\Shader;
+use MyPHP\UI\Shader\Uniform;
+use MyPHP\UI\Shader\Values;
+use MyPHP\Window;
+use MyPHP\WindowOptions;
 
 // MyPHP, and its declarative views (VStack, Text…): loaded already in a phone's app, whose launcher loads them
-class_exists(\MyPHP\App::class) || require __DIR__ . '/../../src/autoload.php';
+class_exists(\MyPHP\App::class) || (require __DIR__ . '/../../src/autoload.php');
 
 /** A point or a direction of the scene, y up, in radii of the hole. */
 final class Vec3
 {
-    public function __construct(public readonly float $x, public readonly float $y, public readonly float $z) {}
+    public function __construct(
+        public readonly float $x,
+        public readonly float $y,
+        public readonly float $z,
+    ) {}
 
-    public function mul(float $k): self { return new self($this->x * $k, $this->y * $k, $this->z * $k); }
-    public function dot(self $b): float { return $this->x * $b->x + $this->y * $b->y + $this->z * $b->z; }
-    public function norm(): self { return $this->mul(1 / sqrt($this->dot($this))); }
+    public function mul(float $k): self
+    {
+        return new self($this->x * $k, $this->y * $k, $this->z * $k);
+    }
+
+    public function dot(self $b): float
+    {
+        return ($this->x * $b->x) + ($this->y * $b->y) + ($this->z * $b->z);
+    }
+
+    public function norm(): self
+    {
+        return $this->mul(1 / sqrt($this->dot($this)));
+    }
 
     public function cross(self $b): self
     {
-        return new self($this->y * $b->z - $this->z * $b->y, $this->z * $b->x - $this->x * $b->z, $this->x * $b->y - $this->y * $b->x);
+        return new self(
+            ($this->y * $b->z) - ($this->z * $b->y),
+            ($this->z * $b->x) - ($this->x * $b->z),
+            ($this->x * $b->y) - ($this->y * $b->x),
+        );
     }
 }
 
@@ -58,7 +86,7 @@ final class Camera
     public function axes(): array
     {
         $cp = cos($this->pitch);
-        $eye = (new Vec3($cp * sin($this->yaw), sin($this->pitch), $cp * cos($this->yaw)))->mul($this->dist);
+        $eye = new Vec3($cp * sin($this->yaw), sin($this->pitch), $cp * cos($this->yaw))->mul($this->dist);
         $forward = $eye->mul(-1)->norm();
         $right = $forward->cross(new Vec3(0, 1, 0))->norm();
         $up = $right->cross($forward);
@@ -76,25 +104,36 @@ final class Camera
 // farthest (within the shader's escape, 42); and its pitch's bounds, short
 // of the poles.
 const NEAR = 8;
+
 const REST = 22;
+
 const FAR = 36;
+
 const MAX_PITCH = 1.4;
+
 // ORBIT_SPEED is how fast the camera circles on its own, in radians a
 // second, and SETTLE how quickly a throw slows to it, a second.
 const ORBIT_SPEED = 0.025;
+
 const SETTLE = 1.2;
+
 // The scene's resolution, a fraction of the window's pixels across, from
 // MIN_QUALITY up: it drops by a step while frames come later than
 // SLOW_FRAME, and rises once they come sooner than FAST_FRAME for a while.
 // The glow renders at 1/GLOW_SCALE of it.
 const MIN_QUALITY = 0.5;
+
 const QUALITY_STEP = 0.125;
+
 const SLOW_FRAME = 1.0 / 50;
+
 const FAST_FRAME = 1.0 / 90;
+
 const GLOW_SCALE = 4;
 
 // The text: white, and muted, in their opacities.
 const WHITE_ALPHA = 0.92;
+
 const MUTED_ALPHA = 0.5;
 
 /** The shaders: the scene, its glow, and the pass that shows both. */
@@ -139,12 +178,21 @@ final class BlackHole
     public Values $values, $postValues;
     public Uniform $timeVar, $eyeVar, $rightVar, $upVar, $fwdVar, $focVar, $postTime;
 
-    public function __construct(public readonly Shaders $sh)
-    {
+    public function __construct(
+        public readonly Shaders $sh,
+    ) {
         $this->cam = new Camera(yaw: 0.6, pitch: 0.1, dist: REST, spinYaw: ORBIT_SPEED);
         $this->values = $sh->hole->newValues();
-        [$this->timeVar, $this->eyeVar, $this->rightVar] = [$sh->hole->uniform('Time'), $sh->hole->uniform('Eye'), $sh->hole->uniform('Right')];
-        [$this->upVar, $this->fwdVar, $this->focVar] = [$sh->hole->uniform('Up'), $sh->hole->uniform('Forward'), $sh->hole->uniform('Focal')];
+        [$this->timeVar, $this->eyeVar, $this->rightVar] = [
+            $sh->hole->uniform('Time'),
+            $sh->hole->uniform('Eye'),
+            $sh->hole->uniform('Right'),
+        ];
+        [$this->upVar, $this->fwdVar, $this->focVar] = [
+            $sh->hole->uniform('Up'),
+            $sh->hole->uniform('Forward'),
+            $sh->hole->uniform('Focal'),
+        ];
         $this->postValues = $sh->post->newValues();
         $this->postTime = $sh->post->uniform('Time');
     }
@@ -168,15 +216,22 @@ final class BlackHole
         // A canvas is at most Canvas::MAX pixels on a side, what every GPU's
         // textures allow: a window larger renders the scene at that, as at
         // a lower quality.
-        $fit = min(1.0, Canvas::MAX / ($r[2] * $scale * $this->quality), Canvas::MAX / ($r[3] * $scale * $this->quality));
-        $w = max(1, (int)round($r[2] * $scale * $this->quality * $fit));
-        $h = max(1, (int)round($r[3] * $scale * $this->quality * $fit));
+        $fit = min(
+            1.0,
+            Canvas::MAX / ($r[2] * $scale * $this->quality),
+            Canvas::MAX / ($r[3] * $scale * $this->quality),
+        );
+        $w = max(1, (int) round($r[2] * $scale * $this->quality * $fit));
+        $h = max(1, (int) round($r[3] * $scale * $this->quality * $fit));
         $this->scene = self::sized($this->scene, $w, $h);
         $this->glow = self::sized($this->glow, max(1, intdiv($w, GLOW_SCALE)), max(1, intdiv($h, GLOW_SCALE)));
 
         [$eye, $right, $up, $forward] = $this->cam->axes();
         $this->values->float($this->timeVar, $this->time)->float($this->focVar, FOCAL);
-        foreach ([[$this->eyeVar, $eye], [$this->rightVar, $right], [$this->upVar, $up], [$this->fwdVar, $forward]] as [$u, $d]) {
+        foreach ([[$this->eyeVar, $eye], [$this->rightVar, $right], [$this->upVar, $up], [$this->fwdVar, $forward]] as [
+            $u,
+            $d,
+        ]) {
             $this->values->vec3($u, $d->x, $d->y, $d->z);
         }
         $hole = new Options(values: $this->values);
@@ -188,7 +243,7 @@ final class BlackHole
             values: $this->postValues->float($this->postTime, $this->time),
             images: [$this->scene->bitmap(), $this->glow->bitmap()],
         ));
-        if (!$reduce || $this->down || $this->cam->spinning() || ($this->touched && $this->hint > 0)) {
+        if (!$reduce || $this->down || $this->cam->spinning() || $this->touched && $this->hint > 0) {
             $p->animationFrame();
         }
     }
@@ -212,10 +267,10 @@ final class BlackHole
             $cam->spinYaw += ($goal - $cam->spinYaw) * $k;
             $cam->spinPitch -= $cam->spinPitch * min(1, 2 * $k);
             $cam->yaw += $cam->spinYaw * $dt;
-            $cam->pitch = self::clamp($cam->pitch + $cam->spinPitch * $dt, -MAX_PITCH, MAX_PITCH);
+            $cam->pitch = self::clamp($cam->pitch + ($cam->spinPitch * $dt), -MAX_PITCH, MAX_PITCH);
         }
         if ($this->touched) {
-            $this->hint = max(0, $this->hint - $dt / 0.6);
+            $this->hint = max(0, $this->hint - ($dt / 0.6));
         }
 
         if ($dt <= 0) {
@@ -261,8 +316,8 @@ final class BlackHole
                 $cam->pitch = self::clamp($cam->pitch + $dpitch, -MAX_PITCH, MAX_PITCH);
                 // The throw: the drag's speed, smoothed over its last moves.
                 $k = min(1, $dt / 0.06);
-                $cam->spinYaw += ($dyaw / $dt - $cam->spinYaw) * $k;
-                $cam->spinPitch += ($dpitch / $dt - $cam->spinPitch) * $k;
+                $cam->spinYaw += (($dyaw / $dt) - $cam->spinYaw) * $k;
+                $cam->spinPitch += (($dpitch / $dt) - $cam->spinPitch) * $k;
                 [$this->lastX, $this->lastY, $this->lastMove] = [$ev->x, $ev->y, $now];
                 return true;
             case InputEvent::POINTER_UP:
@@ -270,7 +325,7 @@ final class BlackHole
                     return false;
                 }
                 $this->down = false;
-                if ($now - $this->lastMove > 80_000_000) {
+                if (($now - $this->lastMove) > 80_000_000) {
                     // Held still before letting go: no throw.
                     [$cam->spinYaw, $cam->spinPitch] = [0, 0];
                 }
@@ -292,7 +347,13 @@ final class BlackHole
 $s = new BlackHole(new Shaders());
 App::setName('Black Hole');
 App::whenReady(function () use ($s): void {
-    new Window(new WindowOptions(title: 'Black Hole', width: 1200, height: 760, titleBarStyle: 'hiddenInset', backgroundColor: '#000000',
-        content: Content::file(__DIR__ . '/view.php', $s)));
+    new Window(new WindowOptions(
+        title: 'Black Hole',
+        width: 1200,
+        height: 760,
+        titleBarStyle: 'hiddenInset',
+        backgroundColor: '#000000',
+        content: Content::file(__DIR__ . '/view.php', $s),
+    ));
 });
 App::run();

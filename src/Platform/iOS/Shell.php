@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\iOS;
@@ -34,7 +35,17 @@ final class Shell implements Platform\Shell
     }
 
     /** The launcher's codes for myphp_ios_haptic_feedback: UIImpactFeedbackGenerator's styles 0–4, UISelectionFeedbackGenerator 10, UINotificationFeedbackGenerator's types 20–22. */
-    public const CODES = ['light' => 0, 'medium' => 1, 'heavy' => 2, 'soft' => 3, 'rigid' => 4, 'selection' => 10, 'success' => 20, 'warning' => 21, 'error' => 22];
+    public const CODES = [
+        'light' => 0,
+        'medium' => 1,
+        'heavy' => 2,
+        'soft' => 3,
+        'rigid' => 4,
+        'selection' => 10,
+        'success' => 20,
+        'warning' => 21,
+        'error' => 22,
+    ];
 
     public function haptic(string $kind): void
     {
@@ -46,9 +57,7 @@ final class Shell implements Platform\Shell
         return '';
     }
 
-    public function openApplication(string $path): void
-    {
-    }
+    public function openApplication(string $path): void {}
 
     public function isLocal(string $path): bool
     {

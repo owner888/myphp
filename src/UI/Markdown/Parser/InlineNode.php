@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Markdown\Parser;
@@ -14,5 +15,10 @@ final class InlineNode
     /** A plain node merged into whose $text is not yet the subject's bytes it spans, which InlineParser::text() makes it: PHP copies a substring, which Go slices. */
     public bool $lazy = false;
 
-    public function __construct(public int $kind, public string $text, public int $start, public int $end) {}
+    public function __construct(
+        public int $kind,
+        public string $text,
+        public int $start,
+        public int $end,
+    ) {}
 }

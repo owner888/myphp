@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -42,8 +43,10 @@ final class CurlLoop
     private static array $done = [];
     /** @var array<int, int> GLib's source watching each socket (Linux), by the socket */
     private static array $sources = [];
+
     /** G_IO_IN, G_IO_OUT, G_IO_ERR, G_IO_HUP; CURL_CSELECT_ERR. */
     private const G_IN = 1, G_OUT = 4, G_ERR = 8, G_HUP = 16, CSELECT_ERR = 4;
+
     /** @var array<int, int> what curl waits for of each socket it watches (CURL_POLL_*), by the socket */
     private static array $sockets = [];
     /**
@@ -62,7 +65,7 @@ final class CurlLoop
     /** Whether the run loop drives the transfers (macOS; on iOS, Android, Linux and Windows once the app is running), else pump(). */
     private static function driven(): bool
     {
-        return (PHP_OS_FAMILY === 'Darwin' && !App::isIOS()) || App::running();
+        return PHP_OS_FAMILY === 'Darwin' && !App::isIOS() || App::running();
     }
 
     /** The multi handle of transfers started now: the loop's, or pump()'s. */
@@ -76,7 +79,9 @@ final class CurlLoop
         }
         $f = Curl::ffi();
         self::$multi = $f->curl_multi_init();
-        self::$holders = $f->new('struct { int (*socket)(void*, int, int, void*, void*); int (*timer)(void*, long, void*); }');
+        self::$holders = $f->new(
+            'struct { int (*socket)(void*, int, int, void*, void*); int (*timer)(void*, long, void*); }',
+        );
         self::$holders->socket = static function ($easy, int $fd, int $what, $user, $socketp): int {
             self::watch($fd, $what);
             return 0;
@@ -84,7 +89,11 @@ final class CurlLoop
         self::$holders->timer = static function ($multi, int $ms, $user): int {
             $id = ++self::$timer;
             if ($ms >= 0) {
-                $run = static function () use ($id): void { if (self::$timer === $id) { self::act(self::SOCKET_TIMEOUT, 0); } };
+                $run = static function () use ($id): void {
+                    if (self::$timer === $id) {
+                        self::act(self::SOCKET_TIMEOUT, 0);
+                    }
+                };
                 $ms === 0 ? App::later($run) : App::after($ms / 1000, $run);
             }
             return 0;
@@ -116,7 +125,11 @@ final class CurlLoop
     private static function watch(int $fd, int $what): void
     {
         if (App::isAndroid() || App::isIOS()) { // no loop of the system's runs PHP's callbacks there: the backend polls
-            if ($what === self::POLL_REMOVE) { unset(self::$sockets[$fd]); } else { self::$sockets[$fd] = $what; }
+            if ($what === self::POLL_REMOVE) {
+                unset(self::$sockets[$fd]);
+            } else {
+                self::$sockets[$fd] = $what;
+            }
             return;
         }
         if (PHP_OS_FAMILY !== 'Darwin') {
@@ -125,7 +138,9 @@ final class CurlLoop
         }
         $cf = self::cf();
         if ($what === self::POLL_REMOVE) {
-            if (isset(self::$descriptors[$fd])) { $cf->CFFileDescriptorDisableCallBacks(self::$descriptors[$fd], self::CF_READ | self::CF_WRITE); }
+            if (isset(self::$descriptors[$fd])) {
+                $cf->CFFileDescriptorDisableCallBacks(self::$descriptors[$fd], self::CF_READ | self::CF_WRITE);
+            }
             unset(self::$sockets[$fd]);
             return;
         }
@@ -147,7 +162,9 @@ final class CurlLoop
     public static function pollSockets(): void
     {
         foreach (array_keys(self::$sockets) as $fd) { // act may take a socket off the list, or watch it anew
-            if (isset(self::$sockets[$fd]) && ($events = self::ready($fd, self::$sockets[$fd])) !== 0) { self::act($fd, $events); }
+            if (isset(self::$sockets[$fd]) && ($events = self::ready($fd, self::$sockets[$fd])) !== 0) {
+                self::act($fd, $events);
+            }
         }
     }
 
@@ -174,24 +191,36 @@ final class CurlLoop
             $h = $g->new('HFd', false); // for the process
             $h->fn = static function (int $fd, int $cond, $data): int {
                 $id = self::$sources[$fd] ?? null;
-                if ($id === null) { return 0; }
-                self::act($fd, (($cond & (self::G_IN | self::G_HUP)) ? self::CSELECT_IN : 0) | (($cond & self::G_OUT) ? self::CSELECT_OUT : 0) | (($cond & self::G_ERR) ? self::CSELECT_ERR : 0));
+                if ($id === null) {
+                    return 0;
+                }
+                self::act(
+                    $fd,
+                    ($cond & (self::G_IN | self::G_HUP) ? self::CSELECT_IN : 0)
+                    | ($cond & self::G_OUT ? self::CSELECT_OUT : 0)
+                    | ($cond & self::G_ERR ? self::CSELECT_ERR : 0),
+                );
                 return (self::$sources[$fd] ?? null) === $id ? 1 : 0; // G_SOURCE_CONTINUE, unless curl let it go or watches it anew
             };
             self::$glibCallback = $h;
         }
-        $cond = (($what & self::POLL_IN) ? self::G_IN | self::G_HUP | self::G_ERR : 0) | (($what & self::POLL_OUT) ? self::G_OUT | self::G_ERR : 0);
+        $cond =
+            ($what & self::POLL_IN ? self::G_IN | self::G_HUP | self::G_ERR : 0)
+            | ($what & self::POLL_OUT ? self::G_OUT | self::G_ERR : 0);
         self::$sources[$fd] = $g->g_unix_fd_add_full(0, $fd, $cond, self::$glibCallback->fn, null, null); // G_PRIORITY_DEFAULT
     }
 
     /** Enables the callbacks of $fd's descriptor for what curl waits for: they fire once each. */
     private static function arm(int $fd): void
     {
-        $d = self::$descriptors[$fd]; $what = self::$sockets[$fd];
-        $flags = (($what & self::POLL_IN) ? self::CF_READ : 0) | (($what & self::POLL_OUT) ? self::CF_WRITE : 0);
+        $d = self::$descriptors[$fd];
+        $what = self::$sockets[$fd];
+        $flags = ($what & self::POLL_IN ? self::CF_READ : 0) | ($what & self::POLL_OUT ? self::CF_WRITE : 0);
         $cf = self::cf();
         $cf->CFFileDescriptorDisableCallBacks($d, (self::CF_READ | self::CF_WRITE) & ~$flags);
-        if ($flags !== 0) { $cf->CFFileDescriptorEnableCallBacks($d, $flags); }
+        if ($flags !== 0) {
+            $cf->CFFileDescriptorEnableCallBacks($d, $flags);
+        }
     }
 
     private static mixed $cfCallback = null;
@@ -214,8 +243,13 @@ final class CurlLoop
             $holder = self::$cf->new('struct { callout fn; }', false); // for the process
             $holder->fn = static function ($d, int $types, $info): void { // on the main run loop: a socket ready
                 $fd = self::$cf->CFFileDescriptorGetNativeDescriptor($d);
-                if (!isset(self::$sockets[$fd])) { return; } // a socket curl let go, its number's next not yet watched
-                self::drain($fd, (($types & self::CF_READ) ? self::CSELECT_IN : 0) | (($types & self::CF_WRITE) ? self::CSELECT_OUT : 0));
+                if (!isset(self::$sockets[$fd])) {
+                    return;
+                } // a socket curl let go, its number's next not yet watched
+                self::drain(
+                    $fd,
+                    ($types & self::CF_READ ? self::CSELECT_IN : 0) | ($types & self::CF_WRITE ? self::CSELECT_OUT : 0),
+                );
             };
             self::$cfCallback = $holder->fn;
         }
@@ -251,7 +285,9 @@ final class CurlLoop
             }
         }
         App::later(static function () use ($fd): void {
-            if (isset(self::$sockets[$fd])) { self::drain($fd, self::ready($fd, self::$sockets[$fd])); }
+            if (isset(self::$sockets[$fd])) {
+                self::drain($fd, self::ready($fd, self::$sockets[$fd]));
+            }
         });
     }
 
@@ -260,15 +296,24 @@ final class CurlLoop
     /** What socket $fd is ready for now of what curl waits for ($what, CURL_POLL_*), as CURL_CSELECT_* bits; 0 for nothing. */
     private static function ready(int $fd, int $what): int
     {
-        $c = self::$libc ??= FFI::cdef('struct pollfd { int fd; short events; short revents; }; int poll(struct pollfd*, ' . (PHP_OS_FAMILY === 'Darwin' ? 'unsigned int' : 'unsigned long') . ', int);'); // nfds_t: Linux's is a long
+        $c =
+            self::$libc ??= FFI::cdef(
+                'struct pollfd { int fd; short events; short revents; }; int poll(struct pollfd*, '
+                . (PHP_OS_FAMILY === 'Darwin' ? 'unsigned int' : 'unsigned long')
+                . ', int);',
+            ); // nfds_t: Linux's is a long
         $p = $c->new('struct pollfd');
         $p->fd = $fd;
-        $p->events = (($what & self::POLL_IN) ? self::POLLIN : 0) | (($what & self::POLL_OUT) ? self::POLLOUT : 0);
+        $p->events = ($what & self::POLL_IN ? self::POLLIN : 0) | ($what & self::POLL_OUT ? self::POLLOUT : 0);
         if ($p->events === 0 || $c->poll(FFI::addr($p), 1, 0) <= 0) {
             return 0;
         }
         // a hangup reads as ready to read (the end of the data), an error is told as one
-        return (($p->revents & (self::POLLIN | self::POLLHUP)) ? self::CSELECT_IN : 0) | (($p->revents & self::POLLOUT) ? self::CSELECT_OUT : 0) | (($p->revents & self::POLLERR) ? self::CSELECT_ERR : 0);
+        return (
+            ($p->revents & (self::POLLIN | self::POLLHUP) ? self::CSELECT_IN : 0)
+            | ($p->revents & self::POLLOUT ? self::CSELECT_OUT : 0)
+            | ($p->revents & self::POLLERR ? self::CSELECT_ERR : 0)
+        );
     }
 
     /** Tells curl socket $fd is ready for $events (or its timeout came), then what ended. */
@@ -284,6 +329,7 @@ final class CurlLoop
 
     /** Seconds between looks at the fibers' waits while there are any. */
     private const POLL = 0.05;
+
     private static bool $polling = false;
 
     /** Looks at the fibers' waits every POLL seconds while there are any. */
@@ -297,7 +343,9 @@ final class CurlLoop
             self::$polling = false;
             self::look();
             self::wake();
-            if (self::$waiters !== []) { self::poll(); }
+            if (self::$waiters !== []) {
+                self::poll();
+            }
         });
     }
 
@@ -310,9 +358,16 @@ final class CurlLoop
      */
     private static function look(): void
     {
-        if (self::$descriptors === []) { return; }
+        if (self::$descriptors === []) {
+            return;
+        }
         foreach (array_keys(self::$sockets) as $fd) { // drain may take a socket off the list, or watch it anew
-            if (isset(self::$sockets[$fd], self::$descriptors[$fd]) && ($events = self::ready($fd, self::$sockets[$fd])) !== 0) { self::drain($fd, $events); }
+            if (
+                isset(self::$sockets[$fd], self::$descriptors[$fd])
+                && ($events = self::ready($fd, self::$sockets[$fd])) !== 0
+            ) {
+                self::drain($fd, $events);
+            }
         }
     }
 
@@ -339,7 +394,9 @@ final class CurlLoop
         $left = $f->new('int');
         $ended = [];
         while (($msg = $f->curl_multi_info_read($m, FFI::addr($left))) !== null && !FFI::isNull($msg)) {
-            if ($msg->msg === Curl::MSG_DONE) { $ended[] = [$msg->easy_handle, $msg->data->result]; }
+            if ($msg->msg === Curl::MSG_DONE) {
+                $ended[] = [$msg->easy_handle, $msg->data->result];
+            }
         }
         foreach ($ended as [$easy, $result]) {
             $fn = self::$done[$key = Mem::addr($easy)][0] ?? null;
@@ -378,12 +435,15 @@ final class CurlLoop
         }
         $now = microtime(true);
         foreach (self::$later as $k => [$at, $fn]) {
-            if ($at <= $now) { unset(self::$later[$k]); $fn(); }
+            if ($at <= $now) {
+                unset(self::$later[$k]);
+                $fn();
+            }
         }
         $f = Curl::ffi();
         $n = $f->new('int');
         $m = self::multi();
-        $f->curl_multi_poll($m, null, 0, (int)($seconds * 1000), FFI::addr($n));
+        $f->curl_multi_poll($m, null, 0, (int) ($seconds * 1000), FFI::addr($n));
         $running = $f->new('int');
         $f->curl_multi_perform($m, FFI::addr($running));
         self::$running = $running->cdata;
@@ -409,7 +469,9 @@ final class CurlLoop
         } elseif (App::running()) {
             App::wait($done);
         } else {
-            while (!$done()) { self::pump(0.02); }
+            while (!$done()) {
+                self::pump(0.02);
+            }
         }
     }
 }

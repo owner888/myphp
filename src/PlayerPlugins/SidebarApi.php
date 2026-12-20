@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\PlayerPlugins;
@@ -25,13 +26,22 @@ final class SidebarApi extends Api
 
     private function window(string $call): \MyPHP\Window
     {
-        return $this->player()->window() ?? $this->fail("sidebar.$call called when window is not available. Please call it after receiving the \"iina.window-loaded\" event.");
+        return $this->player()->window() ?? $this->fail(
+            "sidebar.$call called when window is not available. Please call it after receiving the \"iina.window-loaded\" event.",
+        );
     }
 
     public function loadFile(string $path): void
     {
         $s = $this->player();
-        $this->pane ??= new WebPane($this->instance, $this->hub, $this->window('loadFile'), '', false, fn() => $s->emitForPlugins('iina.plugin-overlay-loaded'));
+        $this->pane ??= new WebPane(
+            $this->instance,
+            $this->hub,
+            $this->window('loadFile'),
+            '',
+            false,
+            fn() => $s->emitForPlugins('iina.plugin-overlay-loaded'),
+        );
         $this->pane->loadFile($path);
     }
 

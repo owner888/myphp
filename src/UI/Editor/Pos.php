@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
@@ -6,7 +7,10 @@ namespace MyPHP\UI\Editor;
 /** A place in a text: a line, from 0, and a column in bytes from the start of the line. */
 final class Pos
 {
-    public function __construct(public int $line = 0, public int $col = 0) {}
+    public function __construct(
+        public int $line = 0,
+        public int $col = 0,
+    ) {}
 
     /** Whether this comes before $q. */
     public function less(Pos $q): bool

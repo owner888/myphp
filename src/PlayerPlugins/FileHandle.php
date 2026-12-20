@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\PlayerPlugins;
@@ -7,11 +8,14 @@ namespace MyPHP\PlayerPlugins;
 final class FileHandle
 {
     /** @param resource $h */
-    public function __construct(private $h, private readonly bool $reading) {}
+    public function __construct(
+        private $h,
+        private readonly bool $reading,
+    ) {}
 
     public function offset(): int
     {
-        return (int)ftell($this->h);
+        return (int) ftell($this->h);
     }
 
     public function seekTo(int $offset): void
@@ -27,23 +31,27 @@ final class FileHandle
     /** At most $length bytes (null for a handle of writing). */
     public function read(int $length): ?string
     {
-        return $this->reading ? (string)fread($this->h, max(1, $length)) : null;
+        return $this->reading ? (string) fread($this->h, max(1, $length)) : null;
     }
 
     public function readToEnd(): ?string
     {
-        return $this->reading ? (string)stream_get_contents($this->h) : null;
+        return $this->reading ? (string) stream_get_contents($this->h) : null;
     }
 
     /** Writes $data: a string's bytes, or a list of byte values. @param string|list<int> $data */
     public function write(string|array $data): void
     {
-        if (is_array($data)) { $data = pack('C*', ...$data); }
+        if (is_array($data)) {
+            $data = pack('C*', ...$data);
+        }
         fwrite($this->h, $data);
     }
 
     public function close(): void
     {
-        if (is_resource($this->h)) { fclose($this->h); }
+        if (is_resource($this->h)) {
+            fclose($this->h);
+        }
     }
 }

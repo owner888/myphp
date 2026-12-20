@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
@@ -14,22 +15,48 @@ trait EditorCommands
         switch ($cmd) {
             case Command::MOVE_LEFT:
             case Command::SELECT_LEFT:
-                return $this->move($cmd === Command::SELECT_LEFT, fn(Sel $s) => $s->empty() || $cmd === Command::SELECT_LEFT ? Chars::graphemeLeft($r, $s->head) : $s->start());
+                return $this->move($cmd === Command::SELECT_LEFT, fn(Sel $s) => $s->empty()
+                    || $cmd === Command::SELECT_LEFT
+                        ? Chars::graphemeLeft($r, $s->head)
+                        : $s->start());
             case Command::MOVE_RIGHT:
             case Command::SELECT_RIGHT:
-                return $this->move($cmd === Command::SELECT_RIGHT, fn(Sel $s) => $s->empty() || $cmd === Command::SELECT_RIGHT ? Chars::graphemeRight($r, $s->head) : $s->end());
+                return $this->move($cmd === Command::SELECT_RIGHT, fn(Sel $s) => $s->empty()
+                    || $cmd === Command::SELECT_RIGHT
+                        ? Chars::graphemeRight($r, $s->head)
+                        : $s->end());
             case Command::MOVE_WORD_LEFT:
             case Command::SELECT_WORD_LEFT:
-                return $this->move($cmd === Command::SELECT_WORD_LEFT, fn(Sel $s) => Chars::wordLeft($r, $s->head, $extra, false));
+                return $this->move($cmd === Command::SELECT_WORD_LEFT, fn(Sel $s) => Chars::wordLeft(
+                    $r,
+                    $s->head,
+                    $extra,
+                    false,
+                ));
             case Command::MOVE_WORD_RIGHT:
             case Command::SELECT_WORD_RIGHT:
-                return $this->move($cmd === Command::SELECT_WORD_RIGHT, fn(Sel $s) => Chars::wordRight($r, $s->head, $extra, false));
+                return $this->move($cmd === Command::SELECT_WORD_RIGHT, fn(Sel $s) => Chars::wordRight(
+                    $r,
+                    $s->head,
+                    $extra,
+                    false,
+                ));
             case Command::MOVE_SUBWORD_LEFT:
             case Command::SELECT_SUBWORD_LEFT:
-                return $this->move($cmd === Command::SELECT_SUBWORD_LEFT, fn(Sel $s) => Chars::wordLeft($r, $s->head, $extra, true));
+                return $this->move($cmd === Command::SELECT_SUBWORD_LEFT, fn(Sel $s) => Chars::wordLeft(
+                    $r,
+                    $s->head,
+                    $extra,
+                    true,
+                ));
             case Command::MOVE_SUBWORD_RIGHT:
             case Command::SELECT_SUBWORD_RIGHT:
-                return $this->move($cmd === Command::SELECT_SUBWORD_RIGHT, fn(Sel $s) => Chars::wordRight($r, $s->head, $extra, true));
+                return $this->move($cmd === Command::SELECT_SUBWORD_RIGHT, fn(Sel $s) => Chars::wordRight(
+                    $r,
+                    $s->head,
+                    $extra,
+                    true,
+                ));
             case Command::MOVE_UP:
             case Command::SELECT_UP:
             case Command::MOVE_DOWN:
@@ -42,23 +69,36 @@ trait EditorCommands
                     $this->complete->step(self::direction($cmd === Command::MOVE_UP));
                     return true;
                 }
-                $page = max(1, (int)($this->viewH / $this->view->lineHeight) - 2);
+                $page = max(1, (int) ($this->viewH / $this->view->lineHeight) - 2);
                 $rows = match ($cmd) {
                     Command::MOVE_UP, Command::SELECT_UP => -1,
                     Command::MOVE_PAGE_UP, Command::SELECT_PAGE_UP => -$page,
                     Command::MOVE_PAGE_DOWN, Command::SELECT_PAGE_DOWN => $page,
                     default => 1,
                 };
-                $extend = in_array($cmd, [Command::SELECT_UP, Command::SELECT_DOWN, Command::SELECT_PAGE_UP, Command::SELECT_PAGE_DOWN], true);
+                $extend = in_array(
+                    $cmd,
+                    [Command::SELECT_UP, Command::SELECT_DOWN, Command::SELECT_PAGE_UP, Command::SELECT_PAGE_DOWN],
+                    true,
+                );
                 $sels = self::cloneSels($this->sels);
                 foreach ($sels as $s) {
                     $from = $s->head;
-                    if (!$extend && !$s->empty()) { $from = $rows < 0 ? $s->start() : $s->end(); }
+                    if (!$extend && !$s->empty()) {
+                        $from = $rows < 0 ? $s->start() : $s->end();
+                    }
                     [$to, $goal] = $this->verticalMove($from, $s->goal, $rows);
-                    if ($extend) { $s->head = $to; } else { $s->anchor = $to; $s->head = $to; }
+                    if ($extend) {
+                        $s->head = $to;
+                    } else {
+                        $s->anchor = $to;
+                        $s->head = $to;
+                    }
                     $s->goal = $goal;
                 }
-                if ($rows !== 1 && $rows !== -1) { $this->scrollBy($rows * $this->view->lineHeight); }
+                if ($rows !== 1 && $rows !== -1) {
+                    $this->scrollBy($rows * $this->view->lineHeight);
+                }
                 $this->setSels($sels, self::REVEAL_FIT);
                 $this->endGroup();
                 return true;
@@ -79,18 +119,29 @@ trait EditorCommands
                 return $this->move($cmd === Command::SELECT_PARAGRAPH_UP, fn(Sel $s) => $this->paragraph($s->head, -1));
             case Command::MOVE_PARAGRAPH_DOWN:
             case Command::SELECT_PARAGRAPH_DOWN:
-                return $this->move($cmd === Command::SELECT_PARAGRAPH_DOWN, fn(Sel $s) => $this->paragraph($s->head, 1));
+                return $this->move($cmd === Command::SELECT_PARAGRAPH_DOWN, fn(Sel $s) => $this->paragraph(
+                    $s->head,
+                    1,
+                ));
             case Command::MOVE_TO_BRACKET:
             case Command::SELECT_TO_BRACKET:
                 // As Zed's: from either side of a bracket to the same side of the other, inside or outside the pair.
                 return $this->move($cmd === Command::SELECT_TO_BRACKET, function (Sel $s): int {
                     $pair = $this->enclosingBrackets($s->head);
-                    if ($pair === null) { return $s->head; }
+                    if ($pair === null) {
+                        return $s->head;
+                    }
                     [$a, $b] = $pair;
                     $inside = $s->head >= $a->end && $s->head <= $b->start;
-                    if ($s->head >= $b->start && $s->head <= $b->end && $inside) { return $a->end; }
-                    if ($s->head >= $b->start && $s->head <= $b->end) { return $a->start; }
-                    if ($inside) { return $b->start; }
+                    if ($s->head >= $b->start && $s->head <= $b->end && $inside) {
+                        return $a->end;
+                    }
+                    if ($s->head >= $b->start && $s->head <= $b->end) {
+                        return $a->start;
+                    }
+                    if ($inside) {
+                        return $b->start;
+                    }
                     return $b->end;
                 });
             case Command::SELECT_ALL:
@@ -100,9 +151,10 @@ trait EditorCommands
                 // The lines of the selections, and the line a selection of whole lines ends at the start of, as pressing it again extends.
                 $sels = self::cloneSels($this->sels);
                 foreach ($sels as $s) {
-                    $a = $r->lineOf($s->start()); $z = $r->lineOf($s->end());
+                    $a = $r->lineOf($s->start());
+                    $z = $r->lineOf($s->end());
                     $s->anchor = $r->lineStart($a);
-                    $s->head = $z + 1 >= $r->lineCount() ? $r->len() : min($r->lineStart($z + 1), $r->len());
+                    $s->head = ($z + 1) >= $r->lineCount() ? $r->len() : min($r->lineStart($z + 1), $r->len());
                 }
                 $this->setSels($sels, self::REVEAL_FIT);
                 return true;
@@ -142,7 +194,10 @@ trait EditorCommands
                 foreach ($this->sels as $s) {
                     [$a, $z] = $this->lineSpanOf($s);
                     for ($line = $a; $line <= $z; $line++) {
-                        $sels[] = $this->newSel(max($s->start(), $r->lineStart($line)), min($s->end(), $r->lineEnd($line)));
+                        $sels[] = $this->newSel(
+                            max($s->start(), $r->lineStart($line)),
+                            min($s->end(), $r->lineEnd($line)),
+                        );
                     }
                 }
                 $this->setSels($sels, self::REVEAL_NONE);
@@ -191,15 +246,21 @@ trait EditorCommands
             case Command::DELETE_SUBWORD_RIGHT:
                 return $this->deleteMove(fn(Sel $s) => Chars::wordRight($r, $s->head, $extra, true));
             case Command::DELETE_TO_LINE_START:
-                return $this->deleteMove(fn(Sel $s) => $s->head === $r->lineStart($r->lineOf($s->head)) ? Chars::graphemeLeft($r, $s->head) : $this->smartHome($s->head));
+                return $this->deleteMove(fn(Sel $s) => $s->head === $r->lineStart($r->lineOf($s->head))
+                    ? Chars::graphemeLeft($r, $s->head)
+                    : $this->smartHome($s->head));
             case Command::DELETE_TO_LINE_END:
-                return $this->deleteMove(fn(Sel $s) => $s->head === $r->lineEnd($r->lineOf($s->head)) ? Chars::graphemeRight($r, $s->head) : $r->lineEnd($r->lineOf($s->head)));
+                return $this->deleteMove(fn(Sel $s) => $s->head === $r->lineEnd($r->lineOf($s->head))
+                    ? Chars::graphemeRight($r, $s->head)
+                    : $r->lineEnd($r->lineOf($s->head)));
             case Command::CUT_TO_LINE_END:
                 // As Emacs: the rest of the line, or its newline.
                 $cut = [];
                 foreach ($this->sels as $s) {
                     $end = $r->lineEnd($r->lineOf($s->head));
-                    if ($end === $s->head) { $end = min($r->len(), $end + 1); }
+                    if ($end === $s->head) {
+                        $end = min($r->len(), $end + 1);
+                    }
                     $cut[] = $r->slice($s->head, $end);
                 }
                 ($this->services->writeClipboard)(implode("\n", $cut));
@@ -210,7 +271,9 @@ trait EditorCommands
             case Command::DELETE_LINE:
                 return $this->deleteLines();
             case Command::NEWLINE:
-                if ($this->complete->open()) { return $this->acceptCompletion(); }
+                if ($this->complete->open()) {
+                    return $this->acceptCompletion();
+                }
                 return $this->newline();
             case Command::NEWLINE_ABOVE:
             case Command::NEWLINE_BELOW:
@@ -222,7 +285,11 @@ trait EditorCommands
             case Command::DUPLICATE_LINES_DOWN:
                 return $this->duplicateLines($cmd === Command::DUPLICATE_LINES_UP);
             case Command::DUPLICATE_SELECTION:
-                foreach ($this->sels as $s) { if ($s->empty()) { return $this->duplicateLines(false); } }
+                foreach ($this->sels as $s) {
+                    if ($s->empty()) {
+                        return $this->duplicateLines(false);
+                    }
+                }
                 return $this->replaceEach(Transaction::OTHER, true, function (int $i, Sel $s) use ($r): string {
                     $t = $r->slice($s->start(), $s->end());
                     return $t . $t;
@@ -237,8 +304,12 @@ trait EditorCommands
             case Command::BACKTAB:
                 return $this->indentLines(-1);
             case Command::TAB:
-                if ($this->complete->open()) { return $this->acceptCompletion(); }
-                if ($this->acceptSuggestion()) { return true; }
+                if ($this->complete->open()) {
+                    return $this->acceptCompletion();
+                }
+                if ($this->acceptSuggestion()) {
+                    return true;
+                }
                 return $this->tab();
             case Command::TOGGLE_COMMENT:
                 return $this->toggleComment();
@@ -273,7 +344,9 @@ trait EditorCommands
             case Command::UNFOLD:
                 return $this->unfoldAt($this->primary()->head, false);
             case Command::TOGGLE_FOLD:
-                if (!$this->unfoldAt($this->primary()->head, false)) { return $this->foldAt($this->primary()->head); }
+                if (!$this->unfoldAt($this->primary()->head, false)) {
+                    return $this->foldAt($this->primary()->head);
+                }
                 return true;
             case Command::FOLD_ALL:
                 return $this->foldLevel(0);
@@ -288,7 +361,9 @@ trait EditorCommands
             case Command::FOLD_SELECTION:
                 foreach ($this->sels as $s) {
                     [$a, $z] = $this->lineSpanOf($s);
-                    if ($z > $a) { $this->folds[] = [$a, $z]; }
+                    if ($z > $a) {
+                        $this->folds[] = [$a, $z];
+                    }
                 }
                 $this->moveOutOfFolds();
                 $this->needsBuild = true;
@@ -318,7 +393,7 @@ trait EditorCommands
                 return true;
             case Command::SCROLL_CURSOR_CENTER:
                 if (($cr = $this->caretRect($this->primary()->head)) !== null) {
-                    $this->setScroll($cr[1] - ($this->viewH - $this->view->lineHeight) / 2);
+                    $this->setScroll($cr[1] - (($this->viewH - $this->view->lineHeight) / 2));
                 }
                 return true;
             case Command::SCROLL_LINE_UP:
@@ -350,7 +425,9 @@ trait EditorCommands
                 $this->needsBuild = true;
                 return true;
         }
-        if ($cmd >= Command::FOLD_LEVEL1 && $cmd <= Command::FOLD_LEVEL9) { return $this->foldLevel($cmd - Command::FOLD_LEVEL1 + 1); }
+        if ($cmd >= Command::FOLD_LEVEL1 && $cmd <= Command::FOLD_LEVEL9) {
+            return $this->foldLevel($cmd - Command::FOLD_LEVEL1 + 1);
+        }
         return false;
     }
 
@@ -360,7 +437,12 @@ trait EditorCommands
         $sels = self::cloneSels($this->sels);
         foreach ($sels as $s) {
             $to = $this->overFolds($s->head, $fn(clone $s));
-            if ($extend) { $s->head = $to; } else { $s->anchor = $to; $s->head = $to; }
+            if ($extend) {
+                $s->head = $to;
+            } else {
+                $s->anchor = $to;
+                $s->head = $to;
+            }
             $s->goal = -1.0;
         }
         $this->setSels($sels, self::REVEAL_FIT);
@@ -380,7 +462,10 @@ trait EditorCommands
     {
         $n = $this->view->text->len();
         $out = self::cloneSels($sels);
-        foreach ($out as $s) { $s->anchor = min($s->anchor, $n); $s->head = min($s->head, $n); }
+        foreach ($out as $s) {
+            $s->anchor = min($s->anchor, $n);
+            $s->head = min($s->head, $n);
+        }
         return $out;
     }
 
@@ -395,7 +480,9 @@ trait EditorCommands
         $ri = $l->rowOf($d, false);
         if ($ri > 0) {
             $start = $l->start + $l->fromDisp($l->rows[$ri]['from']);
-            if ($off !== $start) { return $start; }
+            if ($off !== $start) {
+                return $start;
+            }
         }
         $a = $r->lineStart($line);
         $first = $a + strlen(Chars::indentOf($l->text));
@@ -410,10 +497,12 @@ trait EditorCommands
         $l = $v->line($line);
         $d = $l->toDisp($off - $l->start, true);
         $ri = $l->rowOf($d, false);
-        if ($ri < count($l->rows) - 1) {
+        if ($ri < (count($l->rows) - 1)) {
             $end = $l->start + $l->fromDisp($l->rows[$ri]['to']);
             // Before the space a row ends with.
-            if ($end > $off && $end > $l->start && $l->text[$end - $l->start - 1] === ' ') { return $end - 1; }
+            if ($end > $off && $end > $l->start && $l->text[$end - $l->start - 1] === ' ') {
+                return $end - 1;
+            }
             return $end;
         }
         return $v->text->lineEnd($line);
@@ -428,17 +517,29 @@ trait EditorCommands
         $blank = fn(int $i) => trim($r->line($i)) === '';
         for (;;) {
             $line += $dir;
-            if ($line <= 0) { return 0; }
-            if ($line >= $n) { return $r->len(); }
-            if ($blank($line) && !$blank($line - $dir)) { return $r->lineStart($line); }
+            if ($line <= 0) {
+                return 0;
+            }
+            if ($line >= $n) {
+                return $r->len();
+            }
+            if ($blank($line) && !$blank($line - $dir)) {
+                return $r->lineStart($line);
+            }
         }
     }
 
     /** Scrolls by $dy points, down for positive. */
-    public function scrollBy(float $dy): void { $this->setScroll($this->scrollY + $dy); }
+    public function scrollBy(float $dy): void
+    {
+        $this->setScroll($this->scrollY + $dy);
+    }
 
     /** -1 going back, up or left, and 1 the other way. */
-    public static function direction(bool $back): int { return $back ? -1 : 1; }
+    public static function direction(bool $back): int
+    {
+        return $back ? -1 : 1;
+    }
 
     /**
      * Moves a caret going from $off to $to over the lines a fold hides
@@ -452,10 +553,16 @@ trait EditorCommands
         $hidden = $this->hiddenSpans();
         $h = self::hiddenHeights($hidden);
         $line = $r->lineOf($to);
-        if (!$h->isHidden($line)) { return $to; }
+        if (!$h->isHidden($line)) {
+            return $to;
+        }
         foreach ($hidden as [$from, $end]) {
-            if ($line < $from || $line > $end) { continue; }
-            if ($to > $off && $end + 1 < $r->lineCount()) { return $r->lineStart($end + 1); }
+            if ($line < $from || $line > $end) {
+                continue;
+            }
+            if ($to > $off && ($end + 1) < $r->lineCount()) {
+                return $r->lineStart($end + 1);
+            }
             return $r->lineEnd($from - 1);
         }
         return $to;

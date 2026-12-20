@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Text;
@@ -45,7 +46,8 @@ final class Line
             return $this->carets;
         }
         $clusters = [];
-        $gs = $this->glyphs; $ng = count($gs);
+        $gs = $this->glyphs;
+        $ng = count($gs);
         for ($g = 0; $g < $ng;) {
             $first = $gs[$g];
             $c = [$first->x, $first->x + $first->advance, $first->cluster, $first->runes, $first->rtl];
@@ -61,7 +63,7 @@ final class Line
         }
         $pos = static function (array $c, int $k): float {
             $f = $k / $c[3];
-            return $c[4] ? $c[1] - ($c[1] - $c[0]) * $f : $c[0] + ($c[1] - $c[0]) * $f;
+            return $c[4] ? $c[1] - (($c[1] - $c[0]) * $f) : $c[0] + (($c[1] - $c[0]) * $f);
         };
         $n = $this->end - $this->start + 1;
         $carets = array_fill(0, $n, 0.0);
@@ -71,21 +73,23 @@ final class Line
             for ($k = 0; $k < $c[3]; $k++) {
                 $i = $c[2] + $k - $this->start;
                 if ($i >= 0 && $i < $n) {
-                    $carets[$i] = $pos($c, $k); $set[$i] = true;
+                    $carets[$i] = $pos($c, $k);
+                    $set[$i] = true;
                 }
             }
         }
         foreach ($clusters as $c) {
             $i = $c[2] + $c[3] - $this->start;
             if ($i >= 0 && $i < $n && !$set[$i]) {
-                $carets[$i] = $pos($c, $c[3]); $set[$i] = true;
+                $carets[$i] = $pos($c, $c[3]);
+                $set[$i] = true;
             }
         }
         $end = $this->rtl ? $this->x : $this->x + $this->width;
         for ($i = $n - 1; $i >= 0; $i--) {
             if (!$set[$i]) {
                 $carets[$i] = $end;
-                if ($i + 1 < $n && $set[$i + 1]) {
+                if (($i + 1) < $n && $set[$i + 1]) {
                     $carets[$i] = $carets[$i + 1]; // a trimmed space before the next cluster
                 }
                 $set[$i] = true;

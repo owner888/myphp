@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -24,12 +25,28 @@ final class Appearance
         $prev = ObjC::msg('p:', $cls, 'currentDrawingAppearance');
         ObjC::msg('v:p', $cls, 'setCurrentAppearance:', ObjC::msg('p:', $nsApp, 'effectiveAppearance'));
         $color = ObjC::msg('p:', ObjC::cls('NSColor'), 'controlAccentColor');
-        $srgb = ObjC::msg('p:p', $color, 'colorUsingColorSpace:', ObjC::msg('p:', ObjC::cls('NSColorSpace'), 'sRGBColorSpace'));
+        $srgb = ObjC::msg(
+            'p:p',
+            $color,
+            'colorUsingColorSpace:',
+            ObjC::msg('p:', ObjC::cls('NSColorSpace'), 'sRGBColorSpace'),
+        );
         ObjC::msg('v:p', $cls, 'setCurrentAppearance:', $prev);
         $c = ObjC::$c;
-        $r = $c->new('double'); $g = $c->new('double'); $b = $c->new('double'); $a = $c->new('double');
-        ObjC::msg('v:pppp', $srgb, 'getRed:green:blue:alpha:', \FFI::addr($r), \FFI::addr($g), \FFI::addr($b), \FFI::addr($a));
-        $byte = fn(float $v) => (int)round(max(0, min(1, $v)) * 255);
+        $r = $c->new('double');
+        $g = $c->new('double');
+        $b = $c->new('double');
+        $a = $c->new('double');
+        ObjC::msg(
+            'v:pppp',
+            $srgb,
+            'getRed:green:blue:alpha:',
+            \FFI::addr($r),
+            \FFI::addr($g),
+            \FFI::addr($b),
+            \FFI::addr($a),
+        );
+        $byte = fn(float $v) => (int) round(max(0, min(1, $v)) * 255);
         return ($byte($r->cdata) << 16) | ($byte($g->cdata) << 8) | $byte($b->cdata);
     }
 }

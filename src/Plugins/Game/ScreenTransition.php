@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Game;
@@ -111,11 +112,11 @@ final class ScreenTransition
         [$ox, $oy, $w, $h] = $r;
         $t = $this->progress();
         // Envelope: 0 -> 1 at midpoint (0.5), then 1 -> 0 at end (1.0)
-        $cover = $t <= 0.5 ? ($t * 2.0) : ((1.0 - $t) * 2.0);
+        $cover = $t <= 0.5 ? $t * 2.0 : (1.0 - $t) * 2.0;
 
         switch ($this->kind) {
             case self::SHUTTER:
-                $halfH = ($h * 0.5) * $cover;
+                $halfH = $h * 0.5 * $cover;
                 if ($halfH > 0.5) {
                     $p->fill([$ox, $oy, $w, $halfH], $this->color);
                     $p->fill([$ox, $oy + $h - $halfH, $w, $halfH], $this->color);
@@ -133,14 +134,14 @@ final class ScreenTransition
                 }
                 // Remaining 78%: horizontal blinds closing and opening
                 $bt = ($t - 0.22) / 0.78;
-                $bCover = $bt <= 0.45 ? ($bt / 0.45) : ((1.0 - $bt) / 0.55);
+                $bCover = $bt <= 0.45 ? $bt / 0.45 : (1.0 - $bt) / 0.55;
                 $bCover = min(1.0, max(0.0, $bCover));
                 $stripes = 8;
                 $stripeH = $h / $stripes;
                 for ($i = 0; $i < $stripes; $i++) {
                     $fillH = $stripeH * $bCover;
                     if ($fillH > 0.5) {
-                        $p->fill([$ox, $oy + $i * $stripeH, $w, $fillH + 0.5], $this->color);
+                        $p->fill([$ox, $oy + ($i * $stripeH), $w, $fillH + 0.5], $this->color);
                     }
                 }
                 break;

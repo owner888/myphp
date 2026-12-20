@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -10,7 +11,12 @@ final class SelectParts
     private array $next = [];
 
     /** @param object $local what the trigger keeps across frames: open, highlight, values, pointer, shown */
-    public function __construct(public readonly Node $trigger, private readonly Context $c, private mixed &$selected, private readonly object $local) {}
+    public function __construct(
+        public readonly Node $trigger,
+        private readonly Context $c,
+        private mixed &$selected,
+        private readonly object $local,
+    ) {}
 
     /** Whether the popup shows. */
     public function open(): bool
@@ -51,22 +57,31 @@ final class SelectParts
             $fn($panel);
             $this->local->values = $this->next;
         });
-        if (!$open && $this->local->open) { $this->local->open = false; } // dismissed
+        if (!$open && $this->local->open) {
+            $this->local->open = false;
+        } // dismissed
         return $panel;
     }
 
     /** An option choosing $value: a row that is highlighted() while the pointer or the arrows are on it and chooses $value when clicked; build in it until end(). The option the highlight moves to scrolls into view, once. */
     public function item(mixed $value): Node
     {
-        $c = $this->c; $rt = $c->runtime; $l = $this->local;
+        $c = $this->c;
+        $rt = $c->runtime;
+        $l = $this->local;
         $i = count($this->next);
         $this->next[] = $value;
         $item = $c->row()->role(Role::MENU_ITEM);
-        if ($l->highlight < 0 && $value === $this->selected) { $l->highlight = $i; }
+        if ($l->highlight < 0 && $value === $this->selected) {
+            $l->highlight = $i;
+        }
         $p = [$rt?->input->mouseX ?? 0.0, $rt?->input->mouseY ?? 0.0];
         if ($c->hovered($item) && $p !== $l->pointer) { // the pointer moved onto it
             $l->pointer = $p;
-            if ($l->highlight !== $i) { $l->highlight = $i; $rt?->changed(); }
+            if ($l->highlight !== $i) {
+                $l->highlight = $i;
+                $rt?->changed();
+            }
         }
         $item->highlighted = $l->highlight === $i;
         if ($item->highlighted && $l->shown !== $value) {
@@ -74,7 +89,9 @@ final class SelectParts
             $item->scrollIntoView();
         }
         $item->checked($value === $this->selected);
-        if ($c->clicked($item)) { $this->choose($value); }
+        if ($c->clicked($item)) {
+            $this->choose($value);
+        }
         return $item;
     }
 }

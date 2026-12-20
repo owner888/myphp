@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -27,7 +28,10 @@ final class MenuIcon
     private bool $decoded = false;
     private ?\Closure $free = null;
 
-    private function __construct(public readonly string $png, public readonly bool $template) {}
+    private function __construct(
+        public readonly string $png,
+        public readonly bool $template,
+    ) {}
 
     /**
      * The icon of PNG image $png: in its own colors,
@@ -71,12 +75,24 @@ final class MenuIcon
             $row = substr($rgba, $y * $stride, $stride);
             for ($x = 0; $x < $stride; $x += 4) {
                 $a = ord($row[$x + 3]);
-                if ($a > 0 && $a < 255) { for ($k = 0; $k < 3; $k++) { $row[$x + $k] = chr(min(255, intdiv(ord($row[$x + $k]) * 255, $a))); } }
+                if ($a > 0 && $a < 255) {
+                    for ($k = 0; $k < 3; $k++) {
+                        $row[$x + $k] = chr(min(255, intdiv(ord($row[$x + $k]) * 255, $a)));
+                    }
+                }
             }
             $raw .= "\0" . $row;
         }
-        $chunk = fn(string $type, string $data): string => pack('N', strlen($data)) . $type . $data . pack('N', crc32($type . $data));
-        return self::of("\x89PNG\r\n\x1a\n" . $chunk('IHDR', pack('NNCCCCC', $w, $h, 8, 6, 0, 0, 0)) . $chunk('IDAT', \MyPHP\Native\Zlib::deflate($raw, 15, 6)) . $chunk('IEND', ''), $mac);
+        $chunk = fn(string $type, string $data): string => (
+            pack('N', strlen($data)) . $type . $data . pack('N', crc32($type . $data))
+        );
+        return self::of(
+            "\x89PNG\r\n\x1a\n"
+                . $chunk('IHDR', pack('NNCCCCC', $w, $h, 8, 6, 0, 0, 0))
+                . $chunk('IDAT', \MyPHP\Native\Zlib::deflate($raw, 15, 6))
+                . $chunk('IEND', ''),
+            $mac,
+        );
     }
 
     /**

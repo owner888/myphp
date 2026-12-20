@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Media;
@@ -16,7 +17,14 @@ use MyPHP\Native\ImageIO;
 final class Screenshot
 {
     /** The formats by IINA's numbers: their extension and their type's UTI. */
-    public const FORMATS = [0 => ['png', 'public.png'], 1 => ['jpg', 'public.jpeg'], 2 => ['jpeg', 'public.jpeg'], 3 => ['webp', 'org.webmproject.webp'], 4 => ['jxl', 'public.jpeg-xl'], 5 => ['avif', 'public.avif']];
+    public const FORMATS = [
+        0 => ['png', 'public.png'],
+        1 => ['jpg', 'public.jpeg'],
+        2 => ['jpeg', 'public.jpeg'],
+        3 => ['webp', 'org.webmproject.webp'],
+        4 => ['jxl', 'public.jpeg-xl'],
+        5 => ['avif', 'public.avif'],
+    ];
 
     /** The formats of FORMATS this system writes, as the settings offer them (IINA's in the order of their names). @return list<int> */
     public static function formats(): array
@@ -31,6 +39,11 @@ final class Screenshot
     /** The frame $png in format $format (FORMATS'). */
     public static function encode(string $png, int $format): string
     {
-        return $format === 0 ? $png : ImageIO::convert($png, self::FORMATS[$format][1] ?? throw new \InvalidArgumentException("no screenshot format $format"));
+        return $format === 0
+            ? $png
+            : ImageIO::convert(
+                $png,
+                self::FORMATS[$format][1] ?? throw new \InvalidArgumentException("no screenshot format $format"),
+            );
     }
 }

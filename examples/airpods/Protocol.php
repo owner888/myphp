@@ -1,4 +1,5 @@
 <?php
+
 // AirPods BLE Proximity Pairing (0x004C) & AACP (L2CAP PSM 0x1001) protocol
 // stack in pure PHP, following the LibrePods specification with first-class
 // defaults for standard AirPods 4 (model A3053 / BLE 0x1920).
@@ -52,7 +53,10 @@ final class AirPodsBleBroadcast
         return match ($modelId) {
             self::MODEL_AIRPODS_4 => ['name' => 'AirPods 4', 'anc' => false],
             self::MODEL_AIRPODS_4_ANC => ['name' => 'AirPods 4 (ANC)', 'anc' => true],
-            self::MODEL_AIRPODS_PRO_2_LIGHTNING, self::MODEL_AIRPODS_PRO_2_USBC => ['name' => 'AirPods Pro 2', 'anc' => true],
+            self::MODEL_AIRPODS_PRO_2_LIGHTNING, self::MODEL_AIRPODS_PRO_2_USBC => [
+                'name' => 'AirPods Pro 2',
+                'anc' => true,
+            ],
             self::MODEL_AIRPODS_PRO => ['name' => 'AirPods Pro', 'anc' => true],
             self::MODEL_AIRPODS_MAX => ['name' => 'AirPods Max', 'anc' => true],
             self::MODEL_AIRPODS_3 => ['name' => 'AirPods 3', 'anc' => false],
@@ -166,20 +170,22 @@ final class AirPodsBleBroadcast
         $flagsCaseByte = ($chargeFlags << 4) | $cNib;
         $lidByte = ($lidOpen ? 0x00 : 0x08) | ($lidCounter & 0x07);
 
-        return pack(
-            'CCCCCCCCCCC',
-            self::PROXIMITY_PAIRING_TYPE,
-            0x19,
-            0x01,
-            ($modelId >> 8) & 0xFF,
-            $modelId & 0xFF,
-            $status,
-            $podsByte,
-            $flagsCaseByte,
-            $lidByte,
-            $color & 0xFF,
-            0x00,
-        ) . str_repeat("\x00", 16);
+        return (
+            pack(
+                'CCCCCCCCCCC',
+                self::PROXIMITY_PAIRING_TYPE,
+                0x19,
+                0x01,
+                ($modelId >> 8) & 0xFF,
+                $modelId & 0xFF,
+                $status,
+                $podsByte,
+                $flagsCaseByte,
+                $lidByte,
+                $color & 0xFF,
+                0x00,
+            ) . str_repeat("\x00", 16)
+        );
     }
 }
 
@@ -241,26 +247,26 @@ final class AacpProtocol
     public const EAR_IN_CASE = 0x02;
 
     // Control Command Identifiers (Opcode 0x0009)
-    public const CMD_MIC_MODE = 0x01;               // 0=Auto, 1=Always Right, 2=Always Left
-    public const CMD_OWNS_CONNECTION = 0x06;        // 1=Own, 0=Release
-    public const CMD_EAR_DETECTION = 0x0A;          // 1=Enabled, 2=Disabled
-    public const CMD_LISTENING_MODE = 0x0D;         // 1=Off, 2=ANC, 3=Transparency, 4=Adaptive
-    public const CMD_VOICE_TRIGGER_SIRI = 0x12;     // 1=Enabled, 2=Disabled
-    public const CMD_CLICK_HOLD_MODE = 0x16;        // [right, left]: 1=Noise Control, 5=Siri
-    public const CMD_DOUBLE_CLICK_INTERVAL = 0x17;  // 0=Default, 1=Slower, 2=Slowest
-    public const CMD_CLICK_HOLD_INTERVAL = 0x18;    // 0=Default, 1=Shorter, 2=Shortest
+    public const CMD_MIC_MODE = 0x01; // 0=Auto, 1=Always Right, 2=Always Left
+    public const CMD_OWNS_CONNECTION = 0x06; // 1=Own, 0=Release
+    public const CMD_EAR_DETECTION = 0x0A; // 1=Enabled, 2=Disabled
+    public const CMD_LISTENING_MODE = 0x0D; // 1=Off, 2=ANC, 3=Transparency, 4=Adaptive
+    public const CMD_VOICE_TRIGGER_SIRI = 0x12; // 1=Enabled, 2=Disabled
+    public const CMD_CLICK_HOLD_MODE = 0x16; // [right, left]: 1=Noise Control, 5=Siri
+    public const CMD_DOUBLE_CLICK_INTERVAL = 0x17; // 0=Default, 1=Slower, 2=Slowest
+    public const CMD_CLICK_HOLD_INTERVAL = 0x18; // 0=Default, 1=Shorter, 2=Shortest
     public const CMD_LISTENING_MODE_CONFIGS = 0x1A; // Bitmask: 1=Off, 2=ANC, 4=Trans, 8=Adaptive
-    public const CMD_ONE_BUD_ANC = 0x1B;            // 1=Enabled, 2=Disabled
-    public const CMD_CONNECT_AUTOMATICALLY = 0x20;  // 1=Enabled, 2=Disabled
-    public const CMD_VOLUME_SWIPE_INTERVAL = 0x23;  // 0=Default, 1=Longer, 2=Longest
-    public const CMD_CALL_MANAGEMENT = 0x24;        // End call: 1=Single press, 2=Double press
-    public const CMD_VOLUME_SWIPE_MODE = 0x25;      // 1=Enabled, 2=Disabled
-    public const CMD_ADAPTIVE_VOLUME = 0x26;        // 1=Enabled, 2=Disabled
-    public const CMD_CONVERSATION_DETECT = 0x28;    // 1=Enabled, 2=Disabled
-    public const CMD_AUTO_ANC_STRENGTH = 0x2E;      // 0..100
-    public const CMD_IN_CASE_TONE = 0x31;           // 1=Enabled, 2=Disabled
-    public const CMD_ALLOW_OFF_LISTENING = 0x34;    // 1=Enabled, 2=Disabled
-    public const CMD_SLEEP_DETECTION = 0x35;        // 1=Enabled (pause media when asleep), 2=Disabled
+    public const CMD_ONE_BUD_ANC = 0x1B; // 1=Enabled, 2=Disabled
+    public const CMD_CONNECT_AUTOMATICALLY = 0x20; // 1=Enabled, 2=Disabled
+    public const CMD_VOLUME_SWIPE_INTERVAL = 0x23; // 0=Default, 1=Longer, 2=Longest
+    public const CMD_CALL_MANAGEMENT = 0x24; // End call: 1=Single press, 2=Double press
+    public const CMD_VOLUME_SWIPE_MODE = 0x25; // 1=Enabled, 2=Disabled
+    public const CMD_ADAPTIVE_VOLUME = 0x26; // 1=Enabled, 2=Disabled
+    public const CMD_CONVERSATION_DETECT = 0x28; // 1=Enabled, 2=Disabled
+    public const CMD_AUTO_ANC_STRENGTH = 0x2E; // 0..100
+    public const CMD_IN_CASE_TONE = 0x31; // 1=Enabled, 2=Disabled
+    public const CMD_ALLOW_OFF_LISTENING = 0x34; // 1=Enabled, 2=Disabled
+    public const CMD_SLEEP_DETECTION = 0x35; // 1=Enabled (pause media when asleep), 2=Disabled
 
     // Listening modes (CMD_LISTENING_MODE = 0x0D)
     public const MODE_OFF = 0x01;
@@ -301,16 +307,21 @@ final class AacpProtocol
     /** Encodes an Opcode 0x0031 Proximity Keys response containing 16-byte IRK and ENC_KEY. */
     public static function encodeProximityKeysPacket(string $irk, string $encKey): string
     {
-        return self::HEADER
+        return (
+            self::HEADER
             . pack('vC', self::OPCODE_PROXIMITY_KEYS_RSP, 2)
-            . pack('CCCC', self::KEY_TYPE_IRK, 0x00, strlen($irk), 0x00) . $irk
-            . pack('CCCC', self::KEY_TYPE_ENC, 0x00, strlen($encKey), 0x00) . $encKey;
+            . pack('CCCC', self::KEY_TYPE_IRK, 0x00, strlen($irk), 0x00)
+            . $irk
+            . pack('CCCC', self::KEY_TYPE_ENC, 0x00, strlen($encKey), 0x00)
+            . $encKey
+        );
     }
 
     /** Builds an 11-byte Opcode 0x0009 control command packet. */
     public static function controlPacket(int $identifier, int $d1, int $d2 = 0, int $d3 = 0, int $d4 = 0): string
     {
-        return self::HEADER . pack('vCCCCC', self::OPCODE_CONTROL, $identifier & 0xFF, $d1 & 0xFF, $d2 & 0xFF, $d3 & 0xFF, $d4 & 0xFF);
+        return self::HEADER
+        . pack('vCCCCC', self::OPCODE_CONTROL, $identifier & 0xFF, $d1 & 0xFF, $d2 & 0xFF, $d3 & 0xFF, $d4 & 0xFF);
     }
 
     /** Builds a packet to rename the AirPods in NVRAM. */
@@ -342,7 +353,7 @@ final class AacpProtocol
         if (count($parts) !== 6) {
             throw new InvalidArgumentException('Invalid MAC address: ' . $mac);
         }
-        $bytes = array_map(static fn(string $hex): int => (int)hexdec($hex), array_reverse($parts));
+        $bytes = array_map(static fn(string $hex): int => (int) hexdec($hex), array_reverse($parts));
         return pack('CCCCCC', ...$bytes);
     }
 
@@ -368,13 +379,27 @@ final class AacpProtocol
      */
     public static function mediaInfoNewDevicePacket(string $selfMac, string $targetMac): string
     {
-        $body = self::macToReversedBytes($targetMac)
+        $body =
+            self::macToReversedBytes($targetMac)
             . "\x6c\x00\x01\xe5\x4a"
-            . 'playingApp' . "\x42" . 'NA'
-            . "\x52" . 'hostStreamingState' . "\x42" . 'NO'
-            . "\x49" . 'btAddress' . "\x51" . strtoupper($selfMac)
-            . "\x46" . 'btName' . "\x47" . 'Android'
-            . "\x58" . 'otherDeviceAudioCategory' . "\x30\x64";
+            . 'playingApp'
+            . "\x42"
+            . 'NA'
+            . "\x52"
+            . 'hostStreamingState'
+            . "\x42"
+            . 'NO'
+            . "\x49"
+            . 'btAddress'
+            . "\x51"
+            . strtoupper($selfMac)
+            . "\x46"
+            . 'btName'
+            . "\x47"
+            . 'Android'
+            . "\x58"
+            . 'otherDeviceAudioCategory'
+            . "\x30\x64";
         return self::HEADER . pack('v', self::OPCODE_SMART_ROUTING) . str_pad($body, 116, "\x00");
     }
 
@@ -384,13 +409,29 @@ final class AacpProtocol
      */
     public static function addTiPiDevicePacket(string $selfMac, string $targetMac): string
     {
-        $opack = "\xe6"
-            . "\x48" . 'idleTime' . "\x08"
-            . "\x47" . 'newTipi' . "\x01"
-            . "\x49" . 'btAddress' . "\x51" . strtoupper($selfMac)
-            . "\x46" . 'btName' . "\x46" . 'iPhone'
-            . "\x47" . 'version' . "\x43" . '2.0'
-            . "\x50" . 'nearbyAudioScore' . "\x0e";
+        $opack =
+            "\xe6"
+            . "\x48"
+            . 'idleTime'
+            . "\x08"
+            . "\x47"
+            . 'newTipi'
+            . "\x01"
+            . "\x49"
+            . 'btAddress'
+            . "\x51"
+            . strtoupper($selfMac)
+            . "\x46"
+            . 'btName'
+            . "\x46"
+            . 'iPhone'
+            . "\x47"
+            . 'version'
+            . "\x43"
+            . '2.0'
+            . "\x50"
+            . 'nearbyAudioScore'
+            . "\x0e";
         $body = self::macToReversedBytes($targetMac) . pack('nC', strlen($opack), 0x01) . $opack;
         return self::HEADER . pack('v', self::OPCODE_SMART_ROUTING) . str_pad($body, 102, "\x00");
     }
@@ -402,13 +443,31 @@ final class AacpProtocol
     public static function mediaInformationPacket(string $selfMac, string $targetMac, bool $streaming = true): string
     {
         $stateStr = $streaming ? 'YES' : 'NO';
-        $opack = "\xe6"
-            . "\x4a" . 'playingApp' . "\x56" . 'com.google.ios.youtube'
-            . "\x52" . 'hostStreamingState' . chr(0x40 | strlen($stateStr)) . $stateStr
-            . "\x49" . 'btAddress' . "\x51" . strtoupper($selfMac)
-            . "\x46" . 'btName' . "\x46" . 'iPhone'
-            . "\x47" . 'version' . "\x43" . '2.0'
-            . "\x58" . 'otherDeviceAudioCategory' . ($streaming ? "\x31\x2d\x01" : "\x30\x64");
+        $opack =
+            "\xe6"
+            . "\x4a"
+            . 'playingApp'
+            . "\x56"
+            . 'com.google.ios.youtube'
+            . "\x52"
+            . 'hostStreamingState'
+            . chr(0x40 | strlen($stateStr))
+            . $stateStr
+            . "\x49"
+            . 'btAddress'
+            . "\x51"
+            . strtoupper($selfMac)
+            . "\x46"
+            . 'btName'
+            . "\x46"
+            . 'iPhone'
+            . "\x47"
+            . 'version'
+            . "\x43"
+            . '2.0'
+            . "\x58"
+            . 'otherDeviceAudioCategory'
+            . ($streaming ? "\x31\x2d\x01" : "\x30\x64");
         $body = self::macToReversedBytes($targetMac) . pack('nC', strlen($opack), 0x01) . $opack;
         return self::HEADER . pack('v', self::OPCODE_SMART_ROUTING) . str_pad($body, 148, "\x00");
     }
@@ -419,13 +478,27 @@ final class AacpProtocol
      */
     public static function smartRoutingShowUiPacket(string $targetMac): string
     {
-        $opack = "\xe6"
-            . "\x5b" . 'SmartRoutingKeyShowNearbyUI' . "\x01"
-            . "\x4a" . 'localscore' . "\x31\x2d\x01"
-            . "\x46" . 'reason' . "\x48" . 'Hijackv2'
-            . "\x51" . 'audioRoutingScore' . "\x31\x2d\x01"
-            . "\x5f" . 'audioRoutingSetOwnershipToFalse' . "\x01"
-            . "\x4b" . 'remotescore' . "\x31\x2d\x01";
+        $opack =
+            "\xe6"
+            . "\x5b"
+            . 'SmartRoutingKeyShowNearbyUI'
+            . "\x01"
+            . "\x4a"
+            . 'localscore'
+            . "\x31\x2d\x01"
+            . "\x46"
+            . 'reason'
+            . "\x48"
+            . 'Hijackv2'
+            . "\x51"
+            . 'audioRoutingScore'
+            . "\x31\x2d\x01"
+            . "\x5f"
+            . 'audioRoutingSetOwnershipToFalse'
+            . "\x01"
+            . "\x4b"
+            . 'remotescore'
+            . "\x31\x2d\x01";
         $body = self::macToReversedBytes($targetMac) . pack('nC', strlen($opack), 0x01) . $opack;
         return self::HEADER . pack('v', self::OPCODE_SMART_ROUTING) . str_pad($body, 138, "\x00");
     }
@@ -436,12 +509,24 @@ final class AacpProtocol
      */
     public static function hijackRequestPacket(string $targetMac): string
     {
-        $opack = "\xe5"
-            . "\x4a" . 'localscore' . "\x30\x64"
-            . "\x46" . 'reason' . "\x48" . 'Hijackv2'
-            . "\x51" . 'audioRoutingScore' . "\x31\x2d\x01"
-            . "\x5f" . 'audioRoutingSetOwnershipToFalse' . "\x01"
-            . "\x4b" . 'remotescore' . "\x31\x2d\x01";
+        $opack =
+            "\xe5"
+            . "\x4a"
+            . 'localscore'
+            . "\x30\x64"
+            . "\x46"
+            . 'reason'
+            . "\x48"
+            . 'Hijackv2'
+            . "\x51"
+            . 'audioRoutingScore'
+            . "\x31\x2d\x01"
+            . "\x5f"
+            . 'audioRoutingSetOwnershipToFalse'
+            . "\x01"
+            . "\x4b"
+            . 'remotescore'
+            . "\x31\x2d\x01";
         $body = self::macToReversedBytes($targetMac) . pack('nC', strlen($opack), 0x01) . $opack;
         return self::HEADER . pack('v', self::OPCODE_SMART_ROUTING) . str_pad($body, 112, "\x00");
     }
@@ -452,10 +537,18 @@ final class AacpProtocol
      */
     public static function hijackReversedPacket(string $targetMac): string
     {
-        $opack = "\xe3"
-            . "\x5f" . 'audioRoutingSetOwnershipToFalse' . "\x01"
-            . "\x59" . 'audioRoutingShowReverseUI' . "\x01"
-            . "\x46" . 'reason' . "\x53" . 'ReverseBannerTapped';
+        $opack =
+            "\xe3"
+            . "\x5f"
+            . 'audioRoutingSetOwnershipToFalse'
+            . "\x01"
+            . "\x59"
+            . 'audioRoutingShowReverseUI'
+            . "\x01"
+            . "\x46"
+            . 'reason'
+            . "\x53"
+            . 'ReverseBannerTapped';
         $body = self::macToReversedBytes($targetMac) . pack('nC', strlen($opack), 0x01) . $opack;
         return self::HEADER . pack('v', self::OPCODE_SMART_ROUTING) . str_pad($body, 98, "\x00");
     }
@@ -468,8 +561,18 @@ final class AacpProtocol
     {
         $out = self::HEADER . pack('vCCC', self::OPCODE_CONNECTED_DEVICES, 0x00, 0x00, count($devices));
         foreach ($devices as $d) {
-            $parts = array_map(static fn(string $h): int => (int)hexdec($h), explode(':', $d['mac']));
-            $out .= pack('CCCCCCCC', $parts[0], $parts[1], $parts[2], $parts[3], $parts[4], $parts[5], $d['info1'] & 0xFF, $d['info2'] & 0xFF);
+            $parts = array_map(static fn(string $h): int => (int) hexdec($h), explode(':', $d['mac']));
+            $out .= pack(
+                'CCCCCCCC',
+                $parts[0],
+                $parts[1],
+                $parts[2],
+                $parts[3],
+                $parts[4],
+                $parts[5],
+                $d['info1'] & 0xFF,
+                $d['info2'] & 0xFF,
+            );
         }
         return $out;
     }
@@ -477,7 +580,12 @@ final class AacpProtocol
     /** Encodes an Opcode 0x000E audio source notification packet. */
     public static function encodeAudioSourcePacket(string $mac, int $audioType): string
     {
-        return self::HEADER . pack('v', self::OPCODE_AUDIO_SOURCE_RESP) . self::macToReversedBytes($mac) . pack('C', $audioType & 0xFF);
+        return (
+            self::HEADER
+            . pack('v', self::OPCODE_AUDIO_SOURCE_RESP)
+            . self::macToReversedBytes($mac)
+            . pack('C', $audioType & 0xFF)
+        );
     }
 
     /**
@@ -522,7 +630,9 @@ final class AacpProtocol
             $leftSerial,
             $rightSerial,
         ];
-        return self::HEADER . pack('v', self::OPCODE_METADATA) . "\x02\xd5\x00\x04\x00" . implode("\x00", $fields) . "\x00";
+        return (
+            self::HEADER . pack('v', self::OPCODE_METADATA) . "\x02\xd5\x00\x04\x00" . implode("\x00", $fields) . "\x00"
+        );
     }
 
     /** Encodes an Opcode 0x0017 head-tracking sensor packet (55 bytes). */
@@ -569,7 +679,7 @@ final class AacpProtocol
         if ($len < 6) {
             throw new InvalidArgumentException('AACP packet too short: ' . $len . ' bytes');
         }
-        if ( str_starts_with($raw, "\x00\x00\x04\x00\x01\x00")) {
+        if (str_starts_with($raw, "\x00\x00\x04\x00\x01\x00")) {
             return ['type' => 'handshake', 'opcode' => self::OPCODE_HANDSHAKE];
         }
         $opcode = unpack('v', substr($raw, 4, 2))[1];
@@ -581,7 +691,7 @@ final class AacpProtocol
                 $count = ord($raw[6]);
                 $batteries = [];
                 $offset = 7;
-                for ($i = 0; $i < $count && $offset + 4 < $len; $i++, $offset += 5) {
+                for ($i = 0; $i < $count && ($offset + 4) < $len; $i++, $offset += 5) {
                     $comp = ord($raw[$offset]);
                     $level = ord($raw[$offset + 2]);
                     $status = ord($raw[$offset + 3]);
@@ -640,7 +750,7 @@ final class AacpProtocol
 
             case self::OPCODE_METADATA:
                 // Header (4) + opcode (2) + 5-byte preamble (02 xx 00 04 00) = offset 11
-                $payloadOffset = ($len > 11 && $raw[11] === "\x00") ? 12 : min(11, $len);
+                $payloadOffset = $len > 11 && $raw[11] === "\x00" ? 12 : min(11, $len);
                 $parts = explode("\x00", substr($raw, $payloadOffset));
                 return [
                     'type' => 'metadata',
@@ -688,7 +798,7 @@ final class AacpProtocol
                 $devCount = ord($raw[8]);
                 $devices = [];
                 $off = 9;
-                for ($i = 0; $i < $devCount && $off + 7 < $len; $i++, $off += 8) {
+                for ($i = 0; $i < $devCount && ($off + 7) < $len; $i++, $off += 8) {
                     $macHex = [];
                     for ($b = 0; $b < 6; $b++) {
                         $macHex[] = sprintf('%02X', ord($raw[$off + $b]));
@@ -751,11 +861,11 @@ final class AacpProtocol
                 $keyCount = ord($raw[6]);
                 $keys = [];
                 $off = 7;
-                for ($i = 0; $i < $keyCount && $off + 3 < $len; $i++) {
+                for ($i = 0; $i < $keyCount && ($off + 3) < $len; $i++) {
                     $kType = ord($raw[$off]);
                     $kLen = ord($raw[$off + 2]);
                     $off += 4;
-                    if ($off + $kLen <= $len) {
+                    if (($off + $kLen) <= $len) {
                         $keys[$kType] = substr($raw, $off, $kLen);
                     }
                     $off += $kLen;
@@ -787,42 +897,522 @@ final class AacpProtocol
 final class AirPodsCrypto
 {
     private const SBOX = [
-        0x63,0x7c,0x77,0x7b,0xf2,0x6b,0x6f,0xc5,0x30,0x01,0x67,0x2b,0xfe,0xd7,0xab,0x76,
-        0xca,0x82,0xc9,0x7d,0xfa,0x59,0x47,0xf0,0xad,0xd4,0xa2,0xaf,0x9c,0xa4,0x72,0xc0,
-        0xb7,0xfd,0x93,0x26,0x36,0x3f,0xf7,0xcc,0x34,0xa5,0xe5,0xf1,0x71,0xd8,0x31,0x15,
-        0x04,0xc7,0x23,0xc3,0x18,0x96,0x05,0x9a,0x07,0x12,0x80,0xe2,0xeb,0x27,0xb2,0x75,
-        0x09,0x83,0x2c,0x1a,0x1b,0x6e,0x5a,0xa0,0x52,0x3b,0xd6,0xb3,0x29,0xe3,0x2f,0x84,
-        0x53,0xd1,0x00,0xed,0x20,0xfc,0xb1,0x5b,0x6a,0xcb,0xbe,0x39,0x4a,0x4c,0x58,0xcf,
-        0xd0,0xef,0xaa,0xfb,0x43,0x4d,0x33,0x85,0x45,0xf9,0x02,0x7f,0x50,0x3c,0x9f,0xa8,
-        0x51,0xa3,0x40,0x8f,0x92,0x9d,0x38,0xf5,0xbc,0xb6,0xda,0x21,0x10,0xff,0xf3,0xd2,
-        0xcd,0x0c,0x13,0xec,0x5f,0x97,0x44,0x17,0xc4,0xa7,0x7e,0x3d,0x64,0x5d,0x19,0x73,
-        0x60,0x81,0x4f,0xdc,0x22,0x2a,0x90,0x88,0x46,0xee,0xb8,0x14,0xde,0x5e,0x0b,0xdb,
-        0xe0,0x32,0x3a,0x0a,0x49,0x06,0x24,0x5c,0xc2,0xd3,0xac,0x62,0x91,0x95,0xe4,0x79,
-        0xe7,0xc8,0x37,0x6d,0x8d,0xd5,0x4e,0xa9,0x6c,0x56,0xf4,0xea,0x65,0x7a,0xae,0x08,
-        0xba,0x78,0x25,0x2e,0x1c,0xa6,0xb4,0xc6,0xe8,0xdd,0x74,0x1f,0x4b,0xbd,0x8b,0x8a,
-        0x70,0x3e,0xb5,0x66,0x48,0x03,0xf6,0x0e,0x61,0x35,0x57,0xb9,0x86,0xc1,0x1d,0x9e,
-        0xe1,0xf8,0x98,0x11,0x69,0xd9,0x8e,0x94,0x9b,0x1e,0x87,0xe9,0xce,0x55,0x28,0xdf,
-        0x8c,0xa1,0x89,0x0d,0xbf,0xe6,0x42,0x68,0x41,0x99,0x2d,0x0f,0xb0,0x54,0xbb,0x16,
+        0x63,
+        0x7c,
+        0x77,
+        0x7b,
+        0xf2,
+        0x6b,
+        0x6f,
+        0xc5,
+        0x30,
+        0x01,
+        0x67,
+        0x2b,
+        0xfe,
+        0xd7,
+        0xab,
+        0x76,
+        0xca,
+        0x82,
+        0xc9,
+        0x7d,
+        0xfa,
+        0x59,
+        0x47,
+        0xf0,
+        0xad,
+        0xd4,
+        0xa2,
+        0xaf,
+        0x9c,
+        0xa4,
+        0x72,
+        0xc0,
+        0xb7,
+        0xfd,
+        0x93,
+        0x26,
+        0x36,
+        0x3f,
+        0xf7,
+        0xcc,
+        0x34,
+        0xa5,
+        0xe5,
+        0xf1,
+        0x71,
+        0xd8,
+        0x31,
+        0x15,
+        0x04,
+        0xc7,
+        0x23,
+        0xc3,
+        0x18,
+        0x96,
+        0x05,
+        0x9a,
+        0x07,
+        0x12,
+        0x80,
+        0xe2,
+        0xeb,
+        0x27,
+        0xb2,
+        0x75,
+        0x09,
+        0x83,
+        0x2c,
+        0x1a,
+        0x1b,
+        0x6e,
+        0x5a,
+        0xa0,
+        0x52,
+        0x3b,
+        0xd6,
+        0xb3,
+        0x29,
+        0xe3,
+        0x2f,
+        0x84,
+        0x53,
+        0xd1,
+        0x00,
+        0xed,
+        0x20,
+        0xfc,
+        0xb1,
+        0x5b,
+        0x6a,
+        0xcb,
+        0xbe,
+        0x39,
+        0x4a,
+        0x4c,
+        0x58,
+        0xcf,
+        0xd0,
+        0xef,
+        0xaa,
+        0xfb,
+        0x43,
+        0x4d,
+        0x33,
+        0x85,
+        0x45,
+        0xf9,
+        0x02,
+        0x7f,
+        0x50,
+        0x3c,
+        0x9f,
+        0xa8,
+        0x51,
+        0xa3,
+        0x40,
+        0x8f,
+        0x92,
+        0x9d,
+        0x38,
+        0xf5,
+        0xbc,
+        0xb6,
+        0xda,
+        0x21,
+        0x10,
+        0xff,
+        0xf3,
+        0xd2,
+        0xcd,
+        0x0c,
+        0x13,
+        0xec,
+        0x5f,
+        0x97,
+        0x44,
+        0x17,
+        0xc4,
+        0xa7,
+        0x7e,
+        0x3d,
+        0x64,
+        0x5d,
+        0x19,
+        0x73,
+        0x60,
+        0x81,
+        0x4f,
+        0xdc,
+        0x22,
+        0x2a,
+        0x90,
+        0x88,
+        0x46,
+        0xee,
+        0xb8,
+        0x14,
+        0xde,
+        0x5e,
+        0x0b,
+        0xdb,
+        0xe0,
+        0x32,
+        0x3a,
+        0x0a,
+        0x49,
+        0x06,
+        0x24,
+        0x5c,
+        0xc2,
+        0xd3,
+        0xac,
+        0x62,
+        0x91,
+        0x95,
+        0xe4,
+        0x79,
+        0xe7,
+        0xc8,
+        0x37,
+        0x6d,
+        0x8d,
+        0xd5,
+        0x4e,
+        0xa9,
+        0x6c,
+        0x56,
+        0xf4,
+        0xea,
+        0x65,
+        0x7a,
+        0xae,
+        0x08,
+        0xba,
+        0x78,
+        0x25,
+        0x2e,
+        0x1c,
+        0xa6,
+        0xb4,
+        0xc6,
+        0xe8,
+        0xdd,
+        0x74,
+        0x1f,
+        0x4b,
+        0xbd,
+        0x8b,
+        0x8a,
+        0x70,
+        0x3e,
+        0xb5,
+        0x66,
+        0x48,
+        0x03,
+        0xf6,
+        0x0e,
+        0x61,
+        0x35,
+        0x57,
+        0xb9,
+        0x86,
+        0xc1,
+        0x1d,
+        0x9e,
+        0xe1,
+        0xf8,
+        0x98,
+        0x11,
+        0x69,
+        0xd9,
+        0x8e,
+        0x94,
+        0x9b,
+        0x1e,
+        0x87,
+        0xe9,
+        0xce,
+        0x55,
+        0x28,
+        0xdf,
+        0x8c,
+        0xa1,
+        0x89,
+        0x0d,
+        0xbf,
+        0xe6,
+        0x42,
+        0x68,
+        0x41,
+        0x99,
+        0x2d,
+        0x0f,
+        0xb0,
+        0x54,
+        0xbb,
+        0x16,
     ];
     private const INV_SBOX = [
-        0x52,0x09,0x6a,0xd5,0x30,0x36,0xa5,0x38,0xbf,0x40,0xa3,0x9e,0x81,0xf3,0xd7,0xfb,
-        0x7c,0xe3,0x39,0x82,0x9b,0x2f,0xff,0x87,0x34,0x8e,0x43,0x44,0xc4,0xde,0xe9,0xcb,
-        0x54,0x7b,0x94,0x32,0xa6,0xc2,0x23,0x3d,0xee,0x4c,0x95,0x0b,0x42,0xfa,0xc3,0x4e,
-        0x08,0x2e,0xa1,0x66,0x28,0xd9,0x24,0xb2,0x76,0x5b,0xa2,0x49,0x6d,0x8b,0xd1,0x25,
-        0x72,0xf8,0xf6,0x64,0x86,0x68,0x98,0x16,0xd4,0xa4,0x5c,0xcc,0x5d,0x65,0xb6,0x92,
-        0x6c,0x70,0x48,0x50,0xfd,0xed,0xb9,0xda,0x5e,0x15,0x46,0x57,0xa7,0x8d,0x9d,0x84,
-        0x90,0xd8,0xab,0x00,0x8c,0xbc,0xd3,0x0a,0xf7,0xe4,0x58,0x05,0xb8,0xb3,0x45,0x06,
-        0xd0,0x2c,0x1e,0x8f,0xca,0x3f,0x0f,0x02,0xc1,0xaf,0xbd,0x03,0x01,0x13,0x8a,0x6b,
-        0x3a,0x91,0x11,0x41,0x4f,0x67,0xdc,0xea,0x97,0xf2,0xcf,0xce,0xf0,0xb4,0xe6,0x73,
-        0x96,0xac,0x74,0x22,0xe7,0xad,0x35,0x85,0xe2,0xf9,0x37,0xe8,0x1c,0x75,0xdf,0x6e,
-        0x47,0xf1,0x1a,0x71,0x1d,0x29,0xc5,0x89,0x6f,0xb7,0x62,0x0e,0xaa,0x18,0xbe,0x1b,
-        0xfc,0x56,0x3e,0x4b,0xc6,0xd2,0x79,0x20,0x9a,0xdb,0xc0,0xfe,0x78,0xcd,0x5a,0xf4,
-        0x1f,0xdd,0xa8,0x33,0x88,0x07,0xc7,0x31,0xb1,0x12,0x10,0x59,0x27,0x80,0xec,0x5f,
-        0x60,0x51,0x7f,0xa9,0x19,0xb5,0x4a,0x0d,0x2d,0xe5,0x7a,0x9f,0x93,0xc9,0x9c,0xef,
-        0xa0,0xe0,0x3b,0x4d,0xae,0x2a,0xf5,0xb0,0xc8,0xeb,0xbb,0x3c,0x83,0x53,0x99,0x61,
-        0x17,0x2b,0x04,0x7e,0xba,0x77,0xd6,0x26,0xe1,0x69,0x14,0x63,0x55,0x21,0x0c,0x7d,
+        0x52,
+        0x09,
+        0x6a,
+        0xd5,
+        0x30,
+        0x36,
+        0xa5,
+        0x38,
+        0xbf,
+        0x40,
+        0xa3,
+        0x9e,
+        0x81,
+        0xf3,
+        0xd7,
+        0xfb,
+        0x7c,
+        0xe3,
+        0x39,
+        0x82,
+        0x9b,
+        0x2f,
+        0xff,
+        0x87,
+        0x34,
+        0x8e,
+        0x43,
+        0x44,
+        0xc4,
+        0xde,
+        0xe9,
+        0xcb,
+        0x54,
+        0x7b,
+        0x94,
+        0x32,
+        0xa6,
+        0xc2,
+        0x23,
+        0x3d,
+        0xee,
+        0x4c,
+        0x95,
+        0x0b,
+        0x42,
+        0xfa,
+        0xc3,
+        0x4e,
+        0x08,
+        0x2e,
+        0xa1,
+        0x66,
+        0x28,
+        0xd9,
+        0x24,
+        0xb2,
+        0x76,
+        0x5b,
+        0xa2,
+        0x49,
+        0x6d,
+        0x8b,
+        0xd1,
+        0x25,
+        0x72,
+        0xf8,
+        0xf6,
+        0x64,
+        0x86,
+        0x68,
+        0x98,
+        0x16,
+        0xd4,
+        0xa4,
+        0x5c,
+        0xcc,
+        0x5d,
+        0x65,
+        0xb6,
+        0x92,
+        0x6c,
+        0x70,
+        0x48,
+        0x50,
+        0xfd,
+        0xed,
+        0xb9,
+        0xda,
+        0x5e,
+        0x15,
+        0x46,
+        0x57,
+        0xa7,
+        0x8d,
+        0x9d,
+        0x84,
+        0x90,
+        0xd8,
+        0xab,
+        0x00,
+        0x8c,
+        0xbc,
+        0xd3,
+        0x0a,
+        0xf7,
+        0xe4,
+        0x58,
+        0x05,
+        0xb8,
+        0xb3,
+        0x45,
+        0x06,
+        0xd0,
+        0x2c,
+        0x1e,
+        0x8f,
+        0xca,
+        0x3f,
+        0x0f,
+        0x02,
+        0xc1,
+        0xaf,
+        0xbd,
+        0x03,
+        0x01,
+        0x13,
+        0x8a,
+        0x6b,
+        0x3a,
+        0x91,
+        0x11,
+        0x41,
+        0x4f,
+        0x67,
+        0xdc,
+        0xea,
+        0x97,
+        0xf2,
+        0xcf,
+        0xce,
+        0xf0,
+        0xb4,
+        0xe6,
+        0x73,
+        0x96,
+        0xac,
+        0x74,
+        0x22,
+        0xe7,
+        0xad,
+        0x35,
+        0x85,
+        0xe2,
+        0xf9,
+        0x37,
+        0xe8,
+        0x1c,
+        0x75,
+        0xdf,
+        0x6e,
+        0x47,
+        0xf1,
+        0x1a,
+        0x71,
+        0x1d,
+        0x29,
+        0xc5,
+        0x89,
+        0x6f,
+        0xb7,
+        0x62,
+        0x0e,
+        0xaa,
+        0x18,
+        0xbe,
+        0x1b,
+        0xfc,
+        0x56,
+        0x3e,
+        0x4b,
+        0xc6,
+        0xd2,
+        0x79,
+        0x20,
+        0x9a,
+        0xdb,
+        0xc0,
+        0xfe,
+        0x78,
+        0xcd,
+        0x5a,
+        0xf4,
+        0x1f,
+        0xdd,
+        0xa8,
+        0x33,
+        0x88,
+        0x07,
+        0xc7,
+        0x31,
+        0xb1,
+        0x12,
+        0x10,
+        0x59,
+        0x27,
+        0x80,
+        0xec,
+        0x5f,
+        0x60,
+        0x51,
+        0x7f,
+        0xa9,
+        0x19,
+        0xb5,
+        0x4a,
+        0x0d,
+        0x2d,
+        0xe5,
+        0x7a,
+        0x9f,
+        0x93,
+        0xc9,
+        0x9c,
+        0xef,
+        0xa0,
+        0xe0,
+        0x3b,
+        0x4d,
+        0xae,
+        0x2a,
+        0xf5,
+        0xb0,
+        0xc8,
+        0xeb,
+        0xbb,
+        0x3c,
+        0x83,
+        0x53,
+        0x99,
+        0x61,
+        0x17,
+        0x2b,
+        0x04,
+        0x7e,
+        0xba,
+        0x77,
+        0xd6,
+        0x26,
+        0xe1,
+        0x69,
+        0x14,
+        0x63,
+        0x55,
+        0x21,
+        0x0c,
+        0x7d,
     ];
-    private const RCON = [0x01,0x02,0x04,0x08,0x10,0x20,0x40,0x80,0x1b,0x36];
+    private const RCON = [0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80, 0x1b, 0x36];
 
     private static function xtime(int $x): int
     {
@@ -848,7 +1438,7 @@ final class AirPodsCrypto
         $w = array_values(unpack('C16', $key));
         for ($i = 16; $i < 176; $i += 4) {
             $t = [$w[$i - 4], $w[$i - 3], $w[$i - 2], $w[$i - 1]];
-            if ($i % 16 === 0) {
+            if (($i % 16) === 0) {
                 $t = [
                     self::SBOX[$t[1]] ^ self::RCON[intdiv($i, 16) - 1],
                     self::SBOX[$t[2]],
@@ -874,7 +1464,24 @@ final class AirPodsCrypto
             for ($i = 0; $i < 16; $i++) {
                 $s[$i] = self::SBOX[$s[$i]];
             }
-            $s = [$s[0],$s[5],$s[10],$s[15], $s[4],$s[9],$s[14],$s[3], $s[8],$s[13],$s[2],$s[7], $s[12],$s[1],$s[6],$s[11]];
+            $s = [
+                $s[0],
+                $s[5],
+                $s[10],
+                $s[15],
+                $s[4],
+                $s[9],
+                $s[14],
+                $s[3],
+                $s[8],
+                $s[13],
+                $s[2],
+                $s[7],
+                $s[12],
+                $s[1],
+                $s[6],
+                $s[11],
+            ];
             if ($round < 10) {
                 for ($c = 0; $c < 16; $c += 4) {
                     [$a0, $a1, $a2, $a3] = [$s[$c], $s[$c + 1], $s[$c + 2], $s[$c + 3]];
@@ -900,7 +1507,24 @@ final class AirPodsCrypto
             $s[$i] ^= $w[160 + $i];
         }
         for ($round = 9; $round >= 0; $round--) {
-            $s = [$s[0],$s[13],$s[10],$s[7], $s[4],$s[1],$s[14],$s[11], $s[8],$s[5],$s[2],$s[15], $s[12],$s[9],$s[6],$s[3]];
+            $s = [
+                $s[0],
+                $s[13],
+                $s[10],
+                $s[7],
+                $s[4],
+                $s[1],
+                $s[14],
+                $s[11],
+                $s[8],
+                $s[5],
+                $s[2],
+                $s[15],
+                $s[12],
+                $s[9],
+                $s[6],
+                $s[3],
+            ];
             for ($i = 0; $i < 16; $i++) {
                 $s[$i] = self::INV_SBOX[$s[$i]];
             }
@@ -982,7 +1606,7 @@ final class AirPodsCrypto
         return [
             'leftBattery' => $lByte & 0x7F,
             'rightBattery' => $rByte & 0x7F,
-            'caseBattery' => ($cByte === 0xFF || $cByte === 0x7F) ? null : ($cByte & 0x7F),
+            'caseBattery' => $cByte === 0xFF || $cByte === 0x7F ? null : $cByte & 0x7F,
             'leftCharging' => ($lByte & 0x80) !== 0,
             'rightCharging' => ($rByte & 0x80) !== 0,
             'caseCharging' => ($cByte & 0x80) !== 0,
@@ -1112,7 +1736,13 @@ final class L2capProbeResult
                     bleBeaconSeen: false,
                     l2capSocketOpened: false,
                     handshakeAcked: false,
-                    detail: sprintf('Android %s (SDK %d · %s) detected [%s]. Grant Bluetooth permission & turn on Bluetooth to connect AirPods 4.', $release, $sdkInt, $buildId, $ctorSig),
+                    detail: sprintf(
+                        'Android %s (SDK %d · %s) detected [%s]. Grant Bluetooth permission & turn on Bluetooth to connect AirPods 4.',
+                        $release,
+                        $sdkInt,
+                        $buildId,
+                        $ctorSig,
+                    ),
                     sdkInt: $sdkInt,
                     androidRelease: $release,
                     buildId: $buildId,
@@ -1125,7 +1755,13 @@ final class L2capProbeResult
                     bleBeaconSeen: false,
                     l2capSocketOpened: false,
                     handshakeAcked: false,
-                    detail: sprintf('Android %s (SDK %d · %s) L2CAP ctor [%s] is Rootless-Ready! Turn ON Bluetooth & open AirPods 4 lid to connect.', $release, $sdkInt, $buildId, $ctorSig),
+                    detail: sprintf(
+                        'Android %s (SDK %d · %s) L2CAP ctor [%s] is Rootless-Ready! Turn ON Bluetooth & open AirPods 4 lid to connect.',
+                        $release,
+                        $sdkInt,
+                        $buildId,
+                        $ctorSig,
+                    ),
                     sdkInt: $sdkInt,
                     androidRelease: $release,
                     buildId: $buildId,
@@ -1139,7 +1775,12 @@ final class L2capProbeResult
                     bleBeaconSeen: $ble,
                     l2capSocketOpened: false,
                     handshakeAcked: false,
-                    detail: sprintf('Android %s (SDK %d) L2CAP ctor [%s] is Rootless-Ready! Pair AirPods 4 in system Bluetooth first.', $release, $sdkInt, $ctorSig),
+                    detail: sprintf(
+                        'Android %s (SDK %d) L2CAP ctor [%s] is Rootless-Ready! Pair AirPods 4 in system Bluetooth first.',
+                        $release,
+                        $sdkInt,
+                        $ctorSig,
+                    ),
                     sdkInt: $sdkInt,
                     androidRelease: $release,
                     buildId: $buildId,
@@ -1240,11 +1881,16 @@ final class L2capProbeResult
 interface AirPodsTransport
 {
     public function connect(string $macAddress): void;
+
     public function disconnect(): void;
+
     public function isConnected(): bool;
+
     public function send(string $packet): void;
+
     /** @return list<string> Raw binary AACP packets received since last poll. */
     public function poll(): array;
+
     /** Latest 27-byte BLE 0x004C Proximity Pairing broadcast payload, if any. */
     public function scanBle(): ?string;
 }
@@ -1286,7 +1932,9 @@ final class SimulatedAirPods4Transport implements AirPodsTransport
     {
         if ($this->simulateStackBlocked) {
             $this->connected = false;
-            throw new \RuntimeException('BluetoothSocket: L2CAP PSM 0x1001 rejected by Fluoride stack (pre-Android 16 QPR3)');
+            throw new \RuntimeException(
+                'BluetoothSocket: L2CAP PSM 0x1001 rejected by Fluoride stack (pre-Android 16 QPR3)',
+            );
         }
         $this->connected = true;
         $this->handshakeDone = false;
@@ -1333,7 +1981,10 @@ final class SimulatedAirPods4Transport implements AirPodsTransport
                         ['mac' => $this->localMac, 'info1' => 1, 'info2' => 0],
                         ['mac' => $this->peerIphoneMac, 'info1' => 2, 'info2' => 6],
                     ]);
-                    $this->rxQueue[] = AacpProtocol::encodeAudioSourcePacket($this->peerIphoneMac, AacpProtocol::AUDIO_MEDIA);
+                    $this->rxQueue[] = AacpProtocol::encodeAudioSourcePacket(
+                        $this->peerIphoneMac,
+                        AacpProtocol::AUDIO_MEDIA,
+                    );
                 }
                 break;
 
@@ -1341,15 +1992,24 @@ final class SimulatedAirPods4Transport implements AirPodsTransport
                 // AirPods echo back the 0x0009 control packet once applied.
                 if ($this->handshakeDone) {
                     $this->rxQueue[] = $packet;
-                    if (($decoded['identifier'] ?? 0) === AacpProtocol::CMD_OWNS_CONNECTION && ($decoded['data'][0] ?? 0) === 0x01) {
-                        $this->rxQueue[] = AacpProtocol::encodeAudioSourcePacket($this->localMac, AacpProtocol::AUDIO_MEDIA);
+                    if (
+                        ($decoded['identifier'] ?? 0) === AacpProtocol::CMD_OWNS_CONNECTION
+                        && ($decoded['data'][0] ?? 0) === 0x01
+                    ) {
+                        $this->rxQueue[] = AacpProtocol::encodeAudioSourcePacket(
+                            $this->localMac,
+                            AacpProtocol::AUDIO_MEDIA,
+                        );
                     }
                 }
                 break;
 
             case 'smart_routing':
                 if ($this->handshakeDone && str_contains($packet, 'ReverseBannerTapped')) {
-                    $this->rxQueue[] = AacpProtocol::encodeAudioSourcePacket($this->peerIphoneMac, AacpProtocol::AUDIO_MEDIA);
+                    $this->rxQueue[] = AacpProtocol::encodeAudioSourcePacket(
+                        $this->peerIphoneMac,
+                        AacpProtocol::AUDIO_MEDIA,
+                    );
                 }
                 break;
 
@@ -1471,7 +2131,7 @@ final class AndroidBluetoothTransport implements AirPodsTransport
             }
         }
         return [
-            'sdk' => (int)($kv['sdk'] ?? 0),
+            'sdk' => (int) ($kv['sdk'] ?? 0),
             'release' => $kv['release'] ?? '',
             'build' => $kv['build'] ?? '',
             'perm' => ($kv['perm'] ?? '0') === '1',
@@ -1482,11 +2142,11 @@ final class AndroidBluetoothTransport implements AirPodsTransport
             'mac' => $kv['mac'] ?? '',
             'name' => $kv['name'] ?? '',
             'bleMac' => $kv['bleMac'] ?? '',
-            'rssi' => (int)($kv['rssi'] ?? -100),
+            'rssi' => (int) ($kv['rssi'] ?? -100),
             'audio' => ($kv['audio'] ?? '0') === '1',
-            'audioSeq' => (int)($kv['audioSeq'] ?? 0),
+            'audioSeq' => (int) ($kv['audioSeq'] ?? 0),
             'acl' => ($kv['acl'] ?? '0') === '1',
-            'aclSeq' => (int)($kv['aclSeq'] ?? 0),
+            'aclSeq' => (int) ($kv['aclSeq'] ?? 0),
             'connecting' => ($kv['connecting'] ?? '0') === '1',
             'pair' => $kv['pair'] ?? 'idle',
             'err' => $kv['err'] ?? '',
@@ -1551,4 +2211,3 @@ final class AndroidBluetoothTransport implements AirPodsTransport
         return \FFI::string(\FFI::addr($buf[0]), 27);
     }
 }
-

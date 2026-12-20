@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\RichText;
@@ -48,14 +49,25 @@ final class ParagraphStyle
 
     public function equals(ParagraphStyle $b): bool
     {
-        return $this === $b || ($this->heading === $b->heading && $this->list === $b->list && $this->checked === $b->checked
-            && $this->indent === $b->indent && $this->align === $b->align && $this->quote === $b->quote && $this->codeBlock === $b->codeBlock && $this->id === $b->id);
+        return (
+            $this === $b
+            || $this->heading === $b->heading
+            && $this->list === $b->list
+            && $this->checked === $b->checked
+            && $this->indent === $b->indent
+            && $this->align === $b->align
+            && $this->quote === $b->quote
+            && $this->codeBlock === $b->codeBlock
+            && $this->id === $b->id
+        );
     }
 
     /** The style with ID $id: itself when it has it. @internal */
     public function withID(string $id): ParagraphStyle
     {
-        if ($id === $this->id) { return $this; }
+        if ($id === $this->id) {
+            return $this;
+        }
         $s = clone $this;
         $s->id = $id;
         return $s;
@@ -67,7 +79,9 @@ final class ParagraphStyle
         $s = clone $this;
         $s->heading = max(0, min($s->heading, 6));
         $s->indent = max(0, min($s->indent, self::MAX_INDENT));
-        if ($s->list !== ListKind::Tasks) { $s->checked = false; }
+        if ($s->list !== ListKind::Tasks) {
+            $s->checked = false;
+        }
         return $s->equals($this) ? $this : $s;
     }
 }

@@ -1,4 +1,5 @@
 <?php
+
 // Chat-glow is an assistant's window, lit as Apple Intelligence lights its
 // own: while the assistant works, the window's
 // edges glow in flowing colors, the field to write in glows in its ring,
@@ -16,37 +17,57 @@
 // Run: myphp run -d macos examples/chat-glow
 declare(strict_types=1);
 
-use MyPHP\{App, Window, WindowOptions};
-use MyPHP\UI\{Content, GradientStop, Painter, Span, Theme};
-use MyPHP\UI\Shader\{Options, Shader, Uniform, Values};
+use MyPHP\App;
+use MyPHP\UI\Content;
+use MyPHP\UI\GradientStop;
+use MyPHP\UI\Painter;
+use MyPHP\UI\Shader\Options;
+use MyPHP\UI\Shader\Shader;
+use MyPHP\UI\Shader\Uniform;
+use MyPHP\UI\Shader\Values;
+use MyPHP\UI\Span;
+use MyPHP\UI\Theme;
+use MyPHP\Window;
+use MyPHP\WindowOptions;
 
 // MyPHP, and its declarative views (VStack, Text…): loaded already in a phone's app, whose launcher loads them
-class_exists(\MyPHP\App::class) || require __DIR__ . '/../../src/autoload.php';
+class_exists(\MyPHP\App::class) || (require __DIR__ . '/../../src/autoload.php');
 
 // THINK_TIME is how long the assistant thinks before it writes, in
 // seconds, and WORDS_PER_SECOND how fast it writes.
 const THINK_TIME = 1.6;
+
 const WORDS_PER_SECOND = 28;
+
 // The glow comes up over FADE_IN seconds and goes over FADE_OUT; the orb's
 // liveliness follows the work over LIVEN.
 const FADE_IN = 0.35;
+
 const FADE_OUT = 0.9;
+
 const LIVEN = 0.5;
+
 // The composer's ring: RING_PADDING DIPs of glow around the field, whose
 // corners are FIELD_RADIUS.
 const RING_PADDING = 12;
+
 const FIELD_RADIUS = 16;
+
 // MAX_WIDTH is the conversation's width at most.
 const MAX_WIDTH = 660;
+
 // JUMP_WORDS is how many words coming in one frame make the conversation
 // jump to its end rather than glide there: a reply writes a word or so a
 // frame.
 const JUMP_WORDS = 12;
+
 // REPLY_SIZE is the size of the replies' text and REPLY_LEADING its line
 // height, which "Thinking…" takes too, so that the row keeps its height as
 // the first words replace it.
 const REPLY_SIZE = 15;
+
 const REPLY_LEADING = 1.5;
+
 // CORNER is the radius of the window's corners, which the edges' glow
 // follows: macOS's.
 const CORNER = 16;
@@ -65,7 +86,9 @@ const REPLIES = [
 // SHUFFLE_TIME, easing in and out, as the SwiftUI recreations of Apple
 // Intelligence's glow move theirs.
 const GLOW_COLORS = [0xBC82F3, 0xF5B9EA, 0x8D9FFF, 0xFF6778, 0xFFBA71, 0xC686FF];
+
 const SHUFFLE_EVERY = 0.5;
+
 const SHUFFLE_TIME = 1.0;
 
 // The edge glow's layers, as the SwiftUI recreation of Apple
@@ -81,7 +104,12 @@ const GLOW_LAYERS = [[6, 0], [9, 4], [11, 12], [15, 15]];
  */
 final class Stop
 {
-    public function __construct(public readonly float $l, public readonly float $a, public readonly float $b, public readonly float $at) {}
+    public function __construct(
+        public readonly float $l,
+        public readonly float $a,
+        public readonly float $b,
+        public readonly float $at,
+    ) {}
 }
 
 /** The gradient's stops as they move from where they were ($from) to where they head ($to), since when ($since), the next move due at $next. */
@@ -92,8 +120,9 @@ final class Stops
     public float $since = 0, $next = 0;
 
     /** @param Closure(): float $random numbers from 0 to 1 */
-    public function __construct(private readonly Closure $random)
-    {
+    public function __construct(
+        private readonly Closure $random,
+    ) {
         $this->to = $this->shuffle();
         $this->from = $this->to;
     }
@@ -132,7 +161,12 @@ final class Stops
         $out = [];
         foreach ($this->to as $i => $t) {
             $f = $this->from[$i];
-            $out[] = new Stop($f->l + ($t->l - $f->l) * $k, $f->a + ($t->a - $f->a) * $k, $f->b + ($t->b - $f->b) * $k, $f->at + ($t->at - $f->at) * $k);
+            $out[] = new Stop(
+                $f->l + (($t->l - $f->l) * $k),
+                $f->a + (($t->a - $f->a) * $k),
+                $f->b + (($t->b - $f->b) * $k),
+                $f->at + (($t->at - $f->at) * $k),
+            );
         }
         return $out;
     }
@@ -149,7 +183,11 @@ final class Stops
         $st = $this->show($now);
         [$first, $last] = [$st[0], $st[count($st) - 1]];
         $k = (1 - $last->at) / max($first->at + 1 - $last->at, 1e-6);
-        $seam = srgb($last->l + ($first->l - $last->l) * $k, $last->a + ($first->a - $last->a) * $k, $last->b + ($first->b - $last->b) * $k);
+        $seam = srgb(
+            $last->l + (($first->l - $last->l) * $k),
+            $last->a + (($first->a - $last->a) * $k),
+            $last->b + (($first->b - $last->b) * $k),
+        );
         $out = [new GradientStop($seam, 0)];
         foreach ($st as $x) {
             $out[] = new GradientStop(srgb($x->l, $x->a, $x->b), $x->at);
@@ -162,18 +200,20 @@ final class Stops
 /** The color of Oklab's ($l, $a, $b) in sRGB. */
 function srgb(float $l, float $a, float $b): int
 {
-    $lc = $l + 0.3963377774 * $a + 0.2158037573 * $b;
-    $mc = $l - 0.1055613458 * $a - 0.0638541728 * $b;
-    $sc = $l - 0.0894841775 * $a - 1.2914855480 * $b;
+    $lc = $l + (0.3963377774 * $a) + (0.2158037573 * $b);
+    $mc = $l - (0.1055613458 * $a) - (0.0638541728 * $b);
+    $sc = $l - (0.0894841775 * $a) - (1.2914855480 * $b);
     [$lc, $mc, $sc] = [$lc * $lc * $lc, $mc * $mc * $mc, $sc * $sc * $sc];
     $enc = static function (float $v): int {
         $v = min(max($v, 0.0), 1.0);
-        $v = $v <= 0.0031308 ? $v * 12.92 : 1.055 * $v ** (1 / 2.4) - 0.055;
-        return (int)round($v * 255);
+        $v = $v <= 0.0031308 ? $v * 12.92 : (1.055 * ($v ** (1 / 2.4))) - 0.055;
+        return (int) round($v * 255);
     };
-    return $enc(4.0767416621 * $lc - 3.3077115913 * $mc + 0.2309699292 * $sc) << 16
-        | $enc(-1.2684380046 * $lc + 2.6097574011 * $mc - 0.3413193965 * $sc) << 8
-        | $enc(-0.0041960863 * $lc - 0.7034186147 * $mc + 1.7076147010 * $sc);
+    return (
+        ($enc((4.0767416621 * $lc) - (3.3077115913 * $mc) + (0.2309699292 * $sc)) << 16)
+        | ($enc((-1.2684380046 * $lc) + (2.6097574011 * $mc) - (0.3413193965 * $sc)) << 8)
+        | $enc((-0.0041960863 * $lc) - (0.7034186147 * $mc) + (1.7076147010 * $sc))
+    );
 }
 
 /** $rgb, in sRGB, in Oklab. @return array{0: float, 1: float, 2: float} */
@@ -183,15 +223,15 @@ function oklab(int $rgb): array
         $x = $v / 255;
         return $x <= 0.04045 ? $x / 12.92 : (($x + 0.055) / 1.055) ** 2.4;
     };
-    [$r, $g, $bl] = [$lin($rgb >> 16 & 0xff), $lin($rgb >> 8 & 0xff), $lin($rgb & 0xff)];
+    [$r, $g, $bl] = [$lin(($rgb >> 16) & 0xff), $lin(($rgb >> 8) & 0xff), $lin($rgb & 0xff)];
     // The cube roots of sums of linear channels, none below zero.
-    $lc = (0.4122214708 * $r + 0.5363325363 * $g + 0.0514459929 * $bl) ** (1 / 3);
-    $mc = (0.2119034982 * $r + 0.6806995451 * $g + 0.1073969566 * $bl) ** (1 / 3);
-    $sc = (0.0883024619 * $r + 0.2817188376 * $g + 0.6299787005 * $bl) ** (1 / 3);
+    $lc = ((0.4122214708 * $r) + (0.5363325363 * $g) + (0.0514459929 * $bl)) ** (1 / 3);
+    $mc = ((0.2119034982 * $r) + (0.6806995451 * $g) + (0.1073969566 * $bl)) ** (1 / 3);
+    $sc = ((0.0883024619 * $r) + (0.2817188376 * $g) + (0.6299787005 * $bl)) ** (1 / 3);
     return [
-        0.2104542553 * $lc + 0.7936177850 * $mc - 0.0040720468 * $sc,
-        1.9779984951 * $lc - 2.4285922050 * $mc + 0.4505937099 * $sc,
-        0.0259040371 * $lc + 0.7827717662 * $mc - 0.8086757660 * $sc,
+        (0.2104542553 * $lc) + (0.7936177850 * $mc) - (0.0040720468 * $sc),
+        (1.9779984951 * $lc) - (2.4285922050 * $mc) + (0.4505937099 * $sc),
+        (0.0259040371 * $lc) + (0.7827717662 * $mc) - (0.8086757660 * $sc),
     ];
 }
 
@@ -202,7 +242,17 @@ function oklab(int $rgb): array
 final class Shaders
 {
     public readonly Shader $orb, $ring, $shimmer;
-    public readonly Uniform $orbPhase, $orbEnergy, $ringTime, $ringStrength, $ringPad, $ringRadius, $shimmerTime, $shimmerBase, $shimmerShine;
+    public readonly Uniform
+        $orbPhase,
+        $orbEnergy,
+        $ringTime,
+        $ringStrength,
+        $ringPad,
+        $ringRadius,
+        $shimmerTime,
+        $shimmerBase,
+        $shimmerShine
+    ;
 
     public function __construct()
     {
@@ -211,8 +261,17 @@ final class Shaders
         $this->ring = Shader::compile("package main\n" . $palette . file_get_contents(__DIR__ . '/ring.kage'));
         $this->shimmer = Shader::compile("package main\n" . file_get_contents(__DIR__ . '/shimmer.kage'));
         [$this->orbPhase, $this->orbEnergy] = [$this->orb->uniform('Phase'), $this->orb->uniform('Energy')];
-        [$this->ringTime, $this->ringStrength, $this->ringPad, $this->ringRadius] = [$this->ring->uniform('Time'), $this->ring->uniform('Strength'), $this->ring->uniform('Pad'), $this->ring->uniform('Radius')];
-        [$this->shimmerTime, $this->shimmerBase, $this->shimmerShine] = [$this->shimmer->uniform('Time'), $this->shimmer->uniform('Base'), $this->shimmer->uniform('Shine')];
+        [$this->ringTime, $this->ringStrength, $this->ringPad, $this->ringRadius] = [
+            $this->ring->uniform('Time'),
+            $this->ring->uniform('Strength'),
+            $this->ring->uniform('Pad'),
+            $this->ring->uniform('Radius'),
+        ];
+        [$this->shimmerTime, $this->shimmerBase, $this->shimmerShine] = [
+            $this->shimmer->uniform('Time'),
+            $this->shimmer->uniform('Base'),
+            $this->shimmer->uniform('Shine'),
+        ];
     }
 }
 
@@ -220,7 +279,13 @@ final class Shaders
 final class Message
 {
     /** @param list<string> $words */
-    public function __construct(public int $id, public bool $mine, public string $text, public array $words = [], public int $shown = 0) {}
+    public function __construct(
+        public int $id,
+        public bool $mine,
+        public string $text,
+        public array $words = [],
+        public int $shown = 0,
+    ) {}
 }
 
 /** The window's state. */
@@ -251,10 +316,16 @@ final class ChatGlow
     /** The values of the shaders' uniforms: the orb's, an earlier reply's orb's, the ring's and the shimmer's. */
     public Values $orb, $stillOrb, $ring, $shimmer;
 
-    public function __construct(public readonly Shaders $sh)
-    {
+    public function __construct(
+        public readonly Shaders $sh,
+    ) {
         $this->stops = new Stops(fn(): float => mt_rand() / (mt_getrandmax() + 1));
-        [$this->orb, $this->stillOrb, $this->ring, $this->shimmer] = [$sh->orb->newValues(), $sh->orb->newValues(), $sh->ring->newValues(), $sh->shimmer->newValues()];
+        [$this->orb, $this->stillOrb, $this->ring, $this->shimmer] = [
+            $sh->orb->newValues(),
+            $sh->orb->newValues(),
+            $sh->ring->newValues(),
+            $sh->shimmer->newValues(),
+        ];
     }
 
     /** Asks the assistant $text, which it answers after thinking. */
@@ -298,24 +369,24 @@ final class ChatGlow
         $this->now += $dt;
         if ($this->busy) {
             $m = $this->messages[count($this->messages) - 1];
-            if ($this->writing == 0 && $this->now - $this->asked >= THINK_TIME) {
+            if ($this->writing == 0 && ($this->now - $this->asked) >= THINK_TIME) {
                 // It began to write as it stopped thinking, however late the clock tells.
                 $this->writing = $this->asked + THINK_TIME;
             }
             if ($this->writing > 0) {
-                $m->shown = min(count($m->words), (int)(($this->now - $this->writing) * WORDS_PER_SECOND) + 1);
+                $m->shown = min(count($m->words), (int) (($this->now - $this->writing) * WORDS_PER_SECOND) + 1);
                 if ($m->shown === count($m->words)) {
                     $this->busy = false;
                 }
             }
         }
-        $this->glow = $this->busy ? min(1, $this->glow + $dt / FADE_IN) : max(0, $this->glow - $dt / FADE_OUT);
+        $this->glow = $this->busy ? min(1, $this->glow + ($dt / FADE_IN)) : max(0, $this->glow - ($dt / FADE_OUT));
         $this->energy += (($this->busy ? 1 : 0) - $this->energy) * (1 - exp(-$dt / LIVEN));
         if ($this->glow > 0 && !$this->still) {
             $this->stops->step($this->now);
         }
         if (!$this->still) {
-            $this->orbPhase += $dt * (0.5 + 1.8 * $this->energy);
+            $this->orbPhase += $dt * (0.5 + (1.8 * $this->energy));
         }
     }
 
@@ -326,26 +397,46 @@ final class ChatGlow
      */
     public function moving(): bool
     {
-        return $this->busy || $this->glow > 0 || $this->energy > 0.01 || ($this->messages === [] && !$this->still);
+        return $this->busy || $this->glow > 0 || $this->energy > 0.01 || $this->messages === [] && !$this->still;
     }
 
     /** Draws the orb in $r. @param array{0: float, 1: float, 2: float, 3: float} $r */
     public function drawOrb(Painter $p, array $r): void
     {
-        $this->sh->orb->draw($p, $r, new Options(values: $this->orb->float($this->sh->orbPhase, $this->orbPhase)->float($this->sh->orbEnergy, $this->energy)));
+        $this->sh->orb->draw(
+            $p,
+            $r,
+            new Options(values: $this->orb->float($this->sh->orbPhase, $this->orbPhase)->float(
+                $this->sh->orbEnergy,
+                $this->energy,
+            )),
+        );
     }
 
     /** Draws an earlier reply's orb, at rest, its colors where the reply's id leaves them. @param array{0: float, 1: float, 2: float, 3: float} $r */
     public function drawStillOrb(Painter $p, array $r, int $id): void
     {
-        $this->sh->orb->draw($p, $r, new Options(values: $this->stillOrb->float($this->sh->orbPhase, $id * 1.7)->float($this->sh->orbEnergy, 0)));
+        $this->sh->orb->draw(
+            $p,
+            $r,
+            new Options(values: $this->stillOrb->float($this->sh->orbPhase, $id * 1.7)->float($this->sh->orbEnergy, 0)),
+        );
     }
 
     /** Draws the composer's ring, faint at rest and bright while the assistant works. @param array{0: float, 1: float, 2: float, 3: float} $r */
     public function drawRing(Painter $p, array $r): void
     {
-        $this->sh->ring->draw($p, $r, new Options(values: $this->ring->float($this->sh->ringTime, $this->now)
-            ->float($this->sh->ringStrength, 0.25 + 0.75 * ease($this->glow))->float($this->sh->ringPad, RING_PADDING)->float($this->sh->ringRadius, FIELD_RADIUS)));
+        $this->sh->ring->draw(
+            $p,
+            $r,
+            new Options(
+                values: $this->ring
+                    ->float($this->sh->ringTime, $this->now)
+                    ->float($this->sh->ringStrength, 0.25 + (0.75 * ease($this->glow)))
+                    ->float($this->sh->ringPad, RING_PADDING)
+                    ->float($this->sh->ringRadius, FIELD_RADIUS),
+            ),
+        );
     }
 
     /** Draws "Thinking…" with a shine sweeping across it. @param array{0: float, 1: float, 2: float, 3: float} $r */
@@ -353,15 +444,26 @@ final class ChatGlow
     {
         $text = 'Thinking…';
         [, $h] = $p->measureText(0, new Span($text, size: REPLY_SIZE));
-        $this->sh->shimmer->text($p, $r[0], $r[1] + ($r[3] - $h) / 2, $text, REPLY_SIZE, new Options(values: $this->shimmer->float($this->sh->shimmerTime, $this->now)
-            ->color($this->sh->shimmerBase, $t->textMuted)->color($this->sh->shimmerShine, $t->text)));
+        $this->sh->shimmer->text(
+            $p,
+            $r[0],
+            $r[1] + (($r[3] - $h) / 2),
+            $text,
+            REPLY_SIZE,
+            new Options(
+                values: $this->shimmer
+                    ->float($this->sh->shimmerTime, $this->now)
+                    ->color($this->sh->shimmerBase, $t->textMuted)
+                    ->color($this->sh->shimmerShine, $t->text),
+            ),
+        );
     }
 }
 
 /** CSS's ease-in-out, for the glow's fades. */
 function ease(float $x): float
 {
-    return $x * $x * (3 - 2 * $x);
+    return $x * $x * (3 - (2 * $x));
 }
 
 /** $text split into words with the spaces after them, which joined give it back. @return list<string> */
@@ -383,6 +485,12 @@ function splitWords(string $text): array
 $s = new ChatGlow(new Shaders());
 App::setName('Chat Glow');
 App::whenReady(function () use ($s): void {
-    new Window(new WindowOptions(title: 'Chat Glow', width: 860, height: 700, titleBarStyle: 'hiddenInset', content: Content::file(__DIR__ . '/view.php', $s)));
+    new Window(new WindowOptions(
+        title: 'Chat Glow',
+        width: 860,
+        height: 700,
+        titleBarStyle: 'hiddenInset',
+        content: Content::file(__DIR__ . '/view.php', $s),
+    ));
 });
 App::run();

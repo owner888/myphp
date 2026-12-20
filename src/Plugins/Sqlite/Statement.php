@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Sqlite;
@@ -7,5 +8,8 @@ namespace MyPHP\Plugins\Sqlite;
 final class Statement
 {
     /** @param list<mixed> $args */
-    public function __construct(public readonly string $sql, public readonly array $args = []) {}
+    public function __construct(
+        public readonly string $sql,
+        public readonly array $args = [],
+    ) {}
 }

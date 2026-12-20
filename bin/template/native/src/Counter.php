@@ -1,4 +1,5 @@
 <?php
+
 // The app's state and its actions: view.php shows it and calls them, as $this.
 // Keep the view out of here, and changes to the state out of the view.
 declare(strict_types=1);

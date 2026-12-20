@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native\Update;
@@ -38,15 +39,15 @@ final class Bsdiff
             $scan += $length;
             for ($scsc = $scan; $scan < $newLen; $scan++) {
                 [$length, $pos] = self::search($sa, $old, $new, $scan);
-                for (; $scsc < $scan + $length; $scsc++) {
-                    if ($scsc + $lastOffset < $oldLen && $old[$scsc + $lastOffset] === $new[$scsc]) {
+                for (; $scsc < ($scan + $length); $scsc++) {
+                    if (($scsc + $lastOffset) < $oldLen && $old[$scsc + $lastOffset] === $new[$scsc]) {
                         $oldScore++;
                     }
                 }
-                if ($length === $oldScore && $length !== 0 || $length > $oldScore + 8) {
+                if ($length === $oldScore && $length !== 0 || $length > ($oldScore + 8)) {
                     break;
                 }
-                if ($scan + $lastOffset < $oldLen && $old[$scan + $lastOffset] === $new[$scan]) {
+                if (($scan + $lastOffset) < $oldLen && $old[$scan + $lastOffset] === $new[$scan]) {
                     $oldScore--;
                 }
             }
@@ -55,23 +56,23 @@ final class Bsdiff
             }
             // Extend the previous match forwards and this one backwards, as long as at least half of the bytes match.
             $lenF = 0;
-            for ($i = 0, $s = 0, $best = 0; $lastScan + $i < $scan && $lastPos + $i < $oldLen;) {
+            for ($i = 0, $s = 0, $best = 0; ($lastScan + $i) < $scan && ($lastPos + $i) < $oldLen;) {
                 if ($old[$lastPos + $i] === $new[$lastScan + $i]) {
                     $s++;
                 }
                 $i++;
-                if ($s * 2 - $i > $best * 2 - $lenF) {
+                if ((($s * 2) - $i) > (($best * 2) - $lenF)) {
                     $best = $s;
                     $lenF = $i;
                 }
             }
             $lenB = 0;
             if ($scan < $newLen) {
-                for ($i = 1, $s = 0, $best = 0; $scan >= $lastScan + $i && $pos >= $i; $i++) {
+                for ($i = 1, $s = 0, $best = 0; $scan >= ($lastScan + $i) && $pos >= $i; $i++) {
                     if ($old[$pos - $i] === $new[$scan - $i]) {
                         $s++;
                     }
-                    if ($s * 2 - $i > $best * 2 - $lenB) {
+                    if ((($s * 2) - $i) > (($best * 2) - $lenB)) {
                         $best = $s;
                         $lenB = $i;
                     }
@@ -145,7 +146,7 @@ final class Bsdiff
         $end = min(strlen($new), $at + self::MAX_MATCH);
         $lo = 0;
         $hi = count($sa) - 1;
-        while ($hi - $lo >= 2) {
+        while (($hi - $lo) >= 2) {
             $mid = $lo + intdiv($hi - $lo, 2);
             if (self::less($old, $sa[$mid], $new, $at, $end)) {
                 $lo = $mid;
@@ -163,7 +164,7 @@ final class Bsdiff
     {
         $n = min(strlen($old) - $i, $end - $j);
         $c = $n > 0 ? strncmp(substr($old, $i, $n), substr($new, $j, $n), $n) : 0;
-        return $c < 0 || $c === 0 && strlen($old) - $i < $end - $j;
+        return $c < 0 || $c === 0 && (strlen($old) - $i) < ($end - $j);
     }
 
     /** How many bytes of $a from $i match $b's [$j, $end). */
@@ -179,7 +180,7 @@ final class Bsdiff
         if (substr_compare($a, substr($b, $j, $n), $i, $n) === 0) {
             return $n;
         }
-        while ($hi - $lo > 1) {
+        while (($hi - $lo) > 1) {
             $mid = intdiv($lo + $hi, 2);
             if (substr_compare($a, substr($b, $j, $mid), $i, $mid) === 0) {
                 $lo = $mid;
@@ -204,20 +205,27 @@ final class Bsdiff
     public static function patch(\Closure $write, int $size, $old, int $oldSize, $patch, int $at, int $patchSize): void
     {
         fseek($patch, $at);
-        $head = (string)fread($patch, (int)min($patchSize, 30));
+        $head = (string) fread($patch, (int) min($patchSize, 30));
         $o = 0;
         $blocks = Varint::readU($head, $o);
         $ctrlLen = Varint::readU($head, $o);
         $diffLen = Varint::readU($head, $o);
-        if ($blocks === null || $ctrlLen === null || $diffLen === null || $size < 0 || $blocks > $size + 1
-            || $ctrlLen > $patchSize - $o || $diffLen > $patchSize - $o - $ctrlLen) {
-            throw new DamagedPatch;
+        if (
+            $blocks === null
+            || $ctrlLen === null
+            || $diffLen === null
+            || $size < 0
+            || $blocks > ($size + 1)
+            || $ctrlLen > ($patchSize - $o)
+            || $diffLen > ($patchSize - $o - $ctrlLen)
+        ) {
+            throw new DamagedPatch();
         }
         $start = $at + $o;
         try {
             $ctrl = Zlib::inflate(self::section($patch, $start, $ctrlLen), Zlib::RAW);
         } catch (RuntimeException) {
-            throw new DamagedPatch;
+            throw new DamagedPatch();
         }
         $diff = new InflateReader($patch, $start + $ctrlLen, $diffLen);
         $extra = new InflateReader($patch, $start + $ctrlLen + $diffLen, $patchSize - $o - $ctrlLen - $diffLen);
@@ -228,15 +236,15 @@ final class Bsdiff
             $d = Varint::readU($ctrl, $c);
             $e = Varint::readU($ctrl, $c);
             $seek = Varint::readS($ctrl, $c);
-            if ($d === null || $e === null || $seek === null || $d > $left || $e > $left - $d) {
-                throw new DamagedPatch;
+            if ($d === null || $e === null || $seek === null || $d > $left || $e > ($left - $d)) {
+                throw new DamagedPatch();
             }
             $left -= $d + $e;
             while ($d > 0) {
                 $n = min($d, 1 << 15);
                 $bytes = $diff->read($n);
                 if (strlen($bytes) !== $n) {
-                    throw new DamagedPatch;
+                    throw new DamagedPatch();
                 }
                 // Only the part of the block inside old is read.
                 $from = max($oldPos, 0);
@@ -244,7 +252,7 @@ final class Bsdiff
                 $base = str_repeat("\0", $n);
                 if ($from < $to) {
                     fseek($old, $from);
-                    $base = substr_replace($base, (string)fread($old, $to - $from), $from - $oldPos, $to - $from);
+                    $base = substr_replace($base, (string) fread($old, $to - $from), $from - $oldPos, $to - $from);
                 }
                 $write(self::add($bytes, $base));
                 $oldPos += $n;
@@ -254,18 +262,18 @@ final class Bsdiff
                 $n = min($e, 1 << 16);
                 $bytes = $extra->read($n);
                 if (strlen($bytes) !== $n) {
-                    throw new DamagedPatch;
+                    throw new DamagedPatch();
                 }
                 $write($bytes);
                 $e -= $n;
             }
             $oldPos += $seek;
-            if ($oldPos < -(1 << 40) || $oldPos > 1 << 40) {
-                throw new DamagedPatch;
+            if ($oldPos < -(1 << 40) || $oldPos > (1 << 40)) {
+                throw new DamagedPatch();
             }
         }
         if ($left !== 0) {
-            throw new DamagedPatch;
+            throw new DamagedPatch();
         }
     }
 
@@ -284,9 +292,9 @@ final class Bsdiff
     public static function section($f, int $at, int $n): string
     {
         fseek($f, $at);
-        $s = $n > 0 ? (string)fread($f, $n) : '';
+        $s = $n > 0 ? (string) fread($f, $n) : '';
         if (strlen($s) !== $n) {
-            throw new DamagedPatch;
+            throw new DamagedPatch();
         }
         return $s;
     }

@@ -24,7 +24,7 @@ Generated for MyPHP 1.217.1. Do not edit generated declarations. `D\` = `MyPHP\U
 - `Edge`: all, horizontal, vertical, top, bottom, leading, trailing
 - `EventModifiers`: command, shift, option, control
 - `Font`: largeTitle, title, title2, title3, headline, subheadline, body, callout, footnote, caption, caption2
-- `public static function system(float $size, Weight $weight = Weight::regular, FontDesign $design = FontDesign::default): D\FontSpec;` — A font of $size points, of $weight; monospaced with $design.
+- `public static function system( float $size, Weight $weight = Weight::regular, FontDesign $design = FontDesign::default, ): D\FontSpec;` — A font of $size points, of $weight; monospaced with $design.
 - `FontDesign`: default, monospaced
 - `HorizontalAlignment`: leading, center, trailing
 - `ImageResizingMode`: stretch, tile

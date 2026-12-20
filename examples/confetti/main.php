@@ -1,4 +1,5 @@
 <?php
+
 // Confetti in native UI, as canvas-confetti throws it on a web page (the reference implementation's
 // examples/confetti): bursts of squares, circles, stars, hearts and emoji
 // that fly out, slow down, fall, tumble and fade. Pick one of
@@ -13,31 +14,49 @@
 // Run: myphp run -d macos examples/confetti
 declare(strict_types=1);
 
-use MyPHP\{App, Window, WindowOptions};
-use MyPHP\UI\{Content, Easing, Path, Pose};
+use MyPHP\App;
+use MyPHP\UI\Content;
+use MyPHP\UI\Easing;
+use MyPHP\UI\Path;
+use MyPHP\UI\Pose;
+use MyPHP\Window;
+use MyPHP\WindowOptions;
 
 // MyPHP, and its declarative views (VStack, Text…): loaded already in a phone's app, whose launcher loads them
-class_exists(\MyPHP\App::class) || require __DIR__ . '/../../src/autoload.php';
+class_exists(\MyPHP\App::class) || (require __DIR__ . '/../../src/autoload.php');
 
 const WINDOW_W = 980;
+
 const WINDOW_H = 700;
+
 /** How long canvas-confetti moves its pieces once, in seconds. */
 const TICK = 1 / 60;
+
 /** How many pieces can be in the air: every piece costs each frame that paints, so a button pressed again and again lets the oldest, most faded pieces go first. */
 const MAX_PIECES = 1500;
+
 /** canvas-confetti's colors. */
 const DEFAULT_COLORS = [0x26ccff, 0xa25afd, 0xff5e7e, 0x88ff5a, 0xfcff42, 0xffa62d, 0xff36ff];
 
-function rnd(): float { return mt_rand() / mt_getrandmax(); }
+function rnd(): float
+{
+    return mt_rand() / mt_getrandmax();
+}
 
 /** How a piece of confetti looks: a square, a circle, a star, a heart, or an emoji. */
 final class Shape
 {
     public const SQUARE = 0, CIRCLE = 1, STAR = 2, HEART = 3, TEXT = 4;
 
-    public function __construct(public readonly int $kind, public readonly string $text = '') {}
+    public function __construct(
+        public readonly int $kind,
+        public readonly string $text = '',
+    ) {}
 
-    public static function text(string $s): self { return new self(self::TEXT, $s); }
+    public static function text(string $s): self
+    {
+        return new self(self::TEXT, $s);
+    }
 }
 
 /** How a burst flies, as canvas-confetti's options: speeds and distances in points per tick, a sixtieth of a second. */
@@ -65,7 +84,10 @@ final class Options
     public bool $flat = false;
 
     /** canvas-confetti's defaults: 50 squares and circles thrown up from the middle of the window. */
-    public function __construct() { $this->shapes = [new Shape(Shape::SQUARE), new Shape(Shape::CIRCLE)]; }
+    public function __construct()
+    {
+        $this->shapes = [new Shape(Shape::SQUARE), new Shape(Shape::CIRCLE)];
+    }
 }
 
 /** A piece of confetti in a burst. */
@@ -75,7 +97,12 @@ final class Piece
     /** How many degrees it turns in its plane, which $tilt turns away from the viewer around an axis turned by $turn degrees. */
     public float $spin = 0, $tilt = 0, $turn = 0;
 
-    public function __construct(public int $id, public int $color, public Shape $shape, public Pose $to) {}
+    public function __construct(
+        public int $id,
+        public int $color,
+        public Shape $shape,
+        public Pose $to,
+    ) {}
 }
 
 /**
@@ -99,9 +126,13 @@ final class Burst
     /** When it headed off, in nanoseconds of the frames' time. */
     public int $at = 0;
 
-    public function __construct(Options $o, public float $x, public float $y, public int $id)
-    {
-        $ticks = (float)max($o->ticks, 1);
+    public function __construct(
+        Options $o,
+        public float $x,
+        public float $y,
+        public int $id,
+    ) {
+        $ticks = (float) max($o->ticks, 1);
         $this->life = $ticks * TICK;
         $this->fall = new Pose($o->drift * $ticks, 3 * $o->gravity * $ticks, fade: 1);
         $this->ease = self::decayEase($o->decay, $ticks);
@@ -111,17 +142,28 @@ final class Burst
         $shapes = $o->shapes ?: [new Shape(Shape::SQUARE), new Shape(Shape::CIRCLE)];
         $colors = $o->colors ?: DEFAULT_COLORS;
         for ($i = 0; $i < $o->count; $i++) {
-            $dir = -$angle + $spread / 2 - rnd() * $spread;
-            $speed = $o->startVelocity * 0.5 + rnd() * $o->startVelocity;
-            $p = new Piece($i, $colors[array_rand($colors)], $shape = $shapes[array_rand($shapes)], new Pose(cos($dir) * $speed * $reach, sin($dir) * $speed * $reach));
+            $dir = -$angle + ($spread / 2) - (rnd() * $spread);
+            $speed = ($o->startVelocity * 0.5) + (rnd() * $o->startVelocity);
+            $p = new Piece(
+                $i,
+                $colors[array_rand($colors)],
+                $shape = $shapes[array_rand($shapes)],
+                new Pose(cos($dir) * $speed * $reach, sin($dir) * $speed * $reach),
+            );
             $s = $o->scalar;
-            [$p->w, $p->h] = match ($shape->kind) { Shape::CIRCLE => [8 * $s, 8 * $s], Shape::STAR => [16 * $s, 16 * $s], Shape::HEART => [14 * $s, 13 * $s], Shape::TEXT => [12 * $s, 12 * $s], default => [10 * $s, 10 * $s * (0.5 + 0.4 * rnd())] };
+            [$p->w, $p->h] = match ($shape->kind) {
+                Shape::CIRCLE => [8 * $s, 8 * $s],
+                Shape::STAR => [16 * $s, 16 * $s],
+                Shape::HEART => [14 * $s, 13 * $s],
+                Shape::TEXT => [12 * $s, 12 * $s],
+                default => [10 * $s, 10 * $s * (0.5 + (0.4 * rnd()))],
+            };
             if (!$o->flat) {
-                $p->tilt = 45 + 40 * rnd();
+                $p->tilt = 45 + (40 * rnd());
                 $p->turn = 360 * rnd();
                 if ($shape->kind !== Shape::CIRCLE) { // a circle looks the same however it spins
                     // About a turn a second, either way, as canvas-confetti turns its pieces' tilt 0.1 radians a tick.
-                    $turns = (0.6 + 0.8 * rnd()) * $this->life;
+                    $turns = (0.6 + (0.8 * rnd())) * $this->life;
                     $p->spin = (mt_rand(0, 1) === 0 ? -$turns : $turns) * 360;
                 }
             }
@@ -132,7 +174,9 @@ final class Burst
     /** How far a burst has gone, as a fraction of how far it goes, $t of the way through $ticks ticks, its speed keeping $decay of itself every tick. */
     public static function decayEase(float $decay, float $ticks): Closure
     {
-        if ($decay == 1) { return Easing::linear(...); }
+        if ($decay == 1) {
+            return Easing::linear(...);
+        }
         $k = log($decay) * $ticks; // decay^(t ticks), as an exponential, which is cheaper every frame
         $total = 1 - exp($k);
         return fn(float $t): float => (1 - exp($k * $t)) / $total;
@@ -149,13 +193,19 @@ final class Burst
         $l = $this->launched;
         $linear = Animation::linear(duration: $this->life);
         $out = new Animation($this->life, $this->ease);
-        return ZStack(alignment: Alignment::topLeading)(Each($this->pieces, id: fn(Piece $p) => $p->id)(fn(Piece $p) => self::shape($p)
-            ->frame(width: $p->w, height: $p->h)
-            ->rotationEffect($l ? $p->spin : 0)->animation($linear, value: $l) // it spins in its plane
-            ->rotation3DEffect($p->tilt, axis: [cos(deg2rad($p->turn)), sin(deg2rad($p->turn)), 0]) // which tips away: seen edge on as it spins, it tumbles
-            ->offset(x: -$p->w / 2 + ($l ? $p->to->x : 0), y: -$p->h / 2 + ($l ? $p->to->y : 0))->animation($out, value: $l))) // and bursts out
+        return ZStack(alignment: Alignment::topLeading)(Each($this->pieces, id: fn(Piece $p) => $p->id)(
+            fn(Piece $p) => self::shape($p)
+                ->frame(width: $p->w, height: $p->h)
+                ->rotationEffect($l ? $p->spin : 0)
+                ->animation($linear, value: $l) // it spins in its plane
+                ->rotation3DEffect($p->tilt, axis: [cos(deg2rad($p->turn)), sin(deg2rad($p->turn)), 0]) // which tips away: seen edge on as it spins, it tumbles
+                ->offset(x: (-$p->w / 2) + ($l ? $p->to->x : 0), y: (-$p->h / 2) + ($l ? $p->to->y : 0))
+                ->animation($out, value: $l),
+        )) // and bursts out
             ->frame(width: 1, height: 1, alignment: Alignment::topLeading)
-            ->offset(x: $this->x + ($l ? $this->fall->x : 0), y: $this->y + ($l ? $this->fall->y : 0))->opacity($l ? 0 : 1)->animation($linear, value: $l) // falling, fading
+            ->offset(x: $this->x + ($l ? $this->fall->x : 0), y: $this->y + ($l ? $this->fall->y : 0))
+            ->opacity($l ? 0 : 1)
+            ->animation($linear, value: $l) // falling, fading
             ->allowsHitTesting(false);
     }
 
@@ -165,8 +215,14 @@ final class Burst
         $color = Color::rgb($p->color);
         return match ($p->shape->kind) {
             Shape::CIRCLE => Circle()->fill($color),
-            Shape::STAR => Canvas(fn(GraphicsContext $g, CGSize $s) => $g->fill(starPath(0, 0, $s->width, $s->height), with: $color)),
-            Shape::HEART => Canvas(fn(GraphicsContext $g, CGSize $s) => $g->fill(heartPath(0, 0, $s->width, $s->height), with: $color)),
+            Shape::STAR => Canvas(fn(GraphicsContext $g, CGSize $s) => $g->fill(
+                starPath(0, 0, $s->width, $s->height),
+                with: $color,
+            )),
+            Shape::HEART => Canvas(fn(GraphicsContext $g, CGSize $s) => $g->fill(
+                heartPath(0, 0, $s->width, $s->height),
+                with: $color,
+            )),
             Shape::TEXT => Text(verbatim: $p->shape->text)->font(Font::system(size: $p->h)),
             default => Rectangle()->fill($color),
         };
@@ -176,12 +232,14 @@ final class Burst
 /** A star of five points filling the box at ($x, $y). */
 function starPath(float $x, float $y, float $w, float $h): Path
 {
-    [$cx, $cy, $outer] = [$x + $w / 2, $y + $h / 2, $w / 2];
+    [$cx, $cy, $outer] = [$x + ($w / 2), $y + ($h / 2), $w / 2];
     $path = new Path();
     for ($i = 0; $i < 10; $i++) {
-        $rad = $i % 2 === 1 ? $outer * 0.45 : $outer;
-        $a = -M_PI / 2 + $i * M_PI / 5;
-        $i === 0 ? $path->moveTo($cx + $rad * cos($a), $cy + $rad * sin($a)) : $path->lineTo($cx + $rad * cos($a), $cy + $rad * sin($a));
+        $rad = ($i % 2) === 1 ? $outer * 0.45 : $outer;
+        $a = (-M_PI / 2) + (($i * M_PI) / 5);
+        $i === 0
+            ? $path->moveTo($cx + ($rad * cos($a)), $cy + ($rad * sin($a)))
+            : $path->lineTo($cx + ($rad * cos($a)), $cy + ($rad * sin($a)));
     }
     return $path->close();
 }
@@ -189,9 +247,11 @@ function starPath(float $x, float $y, float $w, float $h): Path
 /** A heart filling the box at ($x, $y). */
 function heartPath(float $x, float $y, float $w, float $h): Path
 {
-    return (new Path())->moveTo($x + $w / 2, $y + $h)
-        ->cubeTo($x - $w * 0.15, $y + $h * 0.55, $x + $w * 0.05, $y - $h * 0.1, $x + $w / 2, $y + $h * 0.22)
-        ->cubeTo($x + $w * 0.95, $y - $h * 0.1, $x + $w * 1.15, $y + $h * 0.55, $x + $w / 2, $y + $h)->close();
+    return new Path()
+        ->moveTo($x + ($w / 2), $y + $h)
+        ->cubeTo($x - ($w * 0.15), $y + ($h * 0.55), $x + ($w * 0.05), $y - ($h * 0.1), $x + ($w / 2), $y + ($h * 0.22))
+        ->cubeTo($x + ($w * 0.95), $y - ($h * 0.1), $x + ($w * 1.15), $y + ($h * 0.55), $x + ($w / 2), $y + $h)
+        ->close();
 }
 
 /** The window's state: the bursts in the air, those still to come, and the options of the stage's bursts. */
@@ -211,7 +271,10 @@ final class Confetti
     /** The stage's options, as its sliders set them. */
     public float $count, $angle, $spread, $velocity, $decay, $gravity, $drift, $scalar;
 
-    public function __construct() { $this->resetOptions(); }
+    public function __construct()
+    {
+        $this->resetOptions();
+    }
 
     /** The stage's options as they start: a ring of canvas-confetti's default pieces. */
     public function resetOptions(): void
@@ -227,7 +290,10 @@ final class Confetti
         $this->bursts[] = new Burst($o, $o->x * $this->w, $o->y * $this->h, $this->nextId++);
         for ($over = $this->inAir() - MAX_PIECES; $over > 0;) {
             $b = $this->bursts[0];
-            if (count($b->pieces) > $over) { $b->pieces = array_slice($b->pieces, $over); break; }
+            if (count($b->pieces) > $over) {
+                $b->pieces = array_slice($b->pieces, $over);
+                break;
+            }
             $over -= count($b->pieces);
             array_shift($this->bursts);
         }
@@ -241,23 +307,36 @@ final class Confetti
     /** Calls $fire($i, $n) $n times, now and every $every seconds after, as the frames come (tick). */
     public function repeat(float $every, int $n, Closure $fire): void
     {
-        $this->emitters[] = ['next' => 0, 'every' => (int)($every * 1e9), 'i' => 0, 'n' => $n, 'fire' => $fire];
+        $this->emitters[] = ['next' => 0, 'every' => (int) ($every * 1e9), 'i' => 0, 'n' => $n, 'fire' => $fire];
     }
 
     /** Moves things on to the frame at $now: the demos throw what is due; the bursts a frame showed where they start head off; those that faded go. */
     public function tick(int $now): void
     {
         foreach ($this->emitters as $k => &$e) {
-            if ($e['next'] === 0) { $e['next'] = $now; }
-            for (; $e['i'] < $e['n'] && $now >= $e['next']; $e['i']++, $e['next'] += $e['every']) { ($e['fire'])($e['i'], $e['n']); }
-            if ($e['i'] >= $e['n']) { unset($this->emitters[$k]); }
+            if ($e['next'] === 0) {
+                $e['next'] = $now;
+            }
+            for (; $e['i'] < $e['n'] && $now >= $e['next']; $e['i']++, $e['next'] += $e['every']) {
+                $e['fire']($e['i'], $e['n']);
+            }
+            if ($e['i'] >= $e['n']) {
+                unset($this->emitters[$k]);
+            }
         }
         unset($e);
         $this->emitters = array_values($this->emitters);
-        $this->bursts = array_values(array_filter($this->bursts, fn(Burst $b) => !$b->launched || ($now - $b->at) / 1e9 < $b->life));
+        $this->bursts = array_values(array_filter(
+            $this->bursts,
+            fn(Burst $b) => !$b->launched || (($now - $b->at) / 1e9) < $b->life,
+        ));
         foreach ($this->bursts as $b) {
-            if (!$b->shown) { $b->shown = true; } // shown where it starts: the next frame launches it
-            elseif (!$b->launched) { [$b->launched, $b->at] = [true, $now]; }
+            if (!$b->shown) {
+                $b->shown = true;
+            } // shown where it starts: the next frame launches it
+            elseif (!$b->launched) {
+                [$b->launched, $b->at] = [true, $now];
+            }
         }
     }
 
@@ -265,7 +344,9 @@ final class Confetti
     public function due(): array
     {
         $times = array_map(fn(array $e) => $e['next'], $this->emitters);
-        foreach ($this->bursts as $b) { $times[] = $b->launched ? $b->at + (int)($b->life * 1e9) + 1 : 0; } // 0: at once
+        foreach ($this->bursts as $b) {
+            $times[] = $b->launched ? $b->at + (int) ($b->life * 1e9) + 1 : 0;
+        } // 0: at once
         return $times;
     }
 
@@ -273,8 +354,13 @@ final class Confetti
     public function custom(float $x, float $y): Options
     {
         $o = new Options();
-        $o->count = (int)$this->count;
-        [$o->angle, $o->spread, $o->startVelocity, $o->decay] = [$this->angle, $this->spread, $this->velocity, $this->decay];
+        $o->count = (int) $this->count;
+        [$o->angle, $o->spread, $o->startVelocity, $o->decay] = [
+            $this->angle,
+            $this->spread,
+            $this->velocity,
+            $this->decay,
+        ];
         [$o->gravity, $o->drift, $o->scalar] = [$this->gravity, $this->drift, $this->scalar];
         [$o->x, $o->y] = [$x / $this->w, $y / $this->h];
         return $o;
@@ -284,6 +370,11 @@ final class Confetti
 $s = new Confetti();
 App::setName('Confetti');
 App::whenReady(function () use ($s) {
-    $s->win = new Window(new WindowOptions(title: 'Confetti', width: WINDOW_W, height: WINDOW_H, content: Content::file(__DIR__ . '/view.php', $s)));
+    $s->win = new Window(new WindowOptions(
+        title: 'Confetti',
+        width: WINDOW_W,
+        height: WINDOW_H,
+        content: Content::file(__DIR__ . '/view.php', $s),
+    ));
 });
 App::run();

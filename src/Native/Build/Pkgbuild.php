@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native\Build;
@@ -65,14 +66,15 @@ final class Pkgbuild
      */
     public static function depends(array $debDepends): array
     {
-        $depends = []; $unknown = [];
+        $depends = [];
+        $unknown = [];
         foreach ($debDepends as $dep) {
             $found = '';
             foreach (explode('|', $dep) as $alt) {
                 $deb = explode(' ', trim($alt))[0];
                 $deb = explode(':', explode('(', $deb)[0])[0];
                 $deb = str_ends_with($deb, 't64') ? substr($deb, 0, -3) : $deb;
-                $found = preg_match('/^php\d+\.\d+-[a-z]+$/', $deb) === 1 ? 'php' : (self::PACKAGES[$deb] ?? '');
+                $found = preg_match('/^php\d+\.\d+-[a-z]+$/', $deb) === 1 ? 'php' : self::PACKAGES[$deb] ?? '';
                 if ($found !== '') {
                     break;
                 }
@@ -89,7 +91,7 @@ final class Pkgbuild
     /** The slug as an Arch Linux package name. */
     public static function pkgname(string $slug): string
     {
-        $name = ltrim((string)preg_replace('/[^a-z0-9@._+-]+/', '-', strtolower($slug)), '-.');
+        $name = ltrim((string) preg_replace('/[^a-z0-9@._+-]+/', '-', strtolower($slug)), '-.');
         return $name === '' ? 'app' : $name;
     }
 
@@ -105,7 +107,7 @@ final class Pkgbuild
         if ($build !== '') {
             $v .= "_$build";
         }
-        $v = (string)preg_replace('/[^A-Za-z0-9._]+/', '_', $v);
+        $v = (string) preg_replace('/[^A-Za-z0-9._]+/', '_', $v);
         return $v === '' ? '0' : $v;
     }
 
@@ -121,8 +123,12 @@ final class Pkgbuild
     public static function license(string $root): string
     {
         $l = self::packageJson($root, 'license');
-        if (str_starts_with($l, '(')) { $l = substr($l, 1); }
-        if (str_ends_with($l, ')')) { $l = substr($l, 0, -1); }
+        if (str_starts_with($l, '(')) {
+            $l = substr($l, 1);
+        }
+        if (str_ends_with($l, ')')) {
+            $l = substr($l, 0, -1);
+        }
         return $l === '' || $l === 'UNLICENSED' || str_starts_with($l, 'SEE LICENSE IN') ? 'LicenseRef-custom' : $l;
     }
 
@@ -168,23 +174,49 @@ final class Pkgbuild
      * @param \Closure(string): void $warn
      * @return list<string>
      */
-    public static function write(string $root, array $c, string $stage, string $name, string $goarch, array $app, string $archive, array $debDepends, array $icons, array $langs, \Closure $warn): array
-    {
+    public static function write(
+        string $root,
+        array $c,
+        string $stage,
+        string $name,
+        string $goarch,
+        array $app,
+        string $archive,
+        array $debDepends,
+        array $icons,
+        array $langs,
+        \Closure $warn,
+    ): array {
         $written = [];
         $sources = [basename($archive)];
         foreach ($icons as $px => $png) {
             $source = "$name-{$px}x$px.png";
-            file_put_contents("$stage/$source", $png) !== false || throw new RuntimeException("cannot write $stage/$source");
+            file_put_contents("$stage/$source", $png) !== false
+                || throw new RuntimeException("cannot write $stage/$source");
             $written[] = "$stage/$source";
             $sources[] = $source;
         }
         $sums = array_map(fn(string $s) => hash_file('sha256', "$stage/$s"), $sources);
         [$depends, $unknown] = self::depends($debDepends);
         foreach ($unknown as $dep) {
-            $warn("Leaving $dep out of the PKGBUILD's dependencies: it is a Debian package with no Arch Linux package known for it");
+            $warn(
+                "Leaving $dep out of the PKGBUILD's dependencies: it is a Debian package with no Arch Linux package known for it",
+            );
         }
         $path = "$stage/" . self::NAME;
-        file_put_contents($path, self::text($root, $c, $name, $goarch, $app, $sources, $sums, $depends, array_keys($icons), $langs)) !== false || throw new RuntimeException("cannot write $path");
+        file_put_contents($path, self::text(
+            $root,
+            $c,
+            $name,
+            $goarch,
+            $app,
+            $sources,
+            $sums,
+            $depends,
+            array_keys($icons),
+            $langs,
+        )) !== false
+            || throw new RuntimeException("cannot write $path");
         $written[] = $path;
         return $written;
     }
@@ -200,19 +232,45 @@ final class Pkgbuild
      * @param list<int> $sizes
      * @param list<array{0: string, 1: string, 2: string}> $langs
      */
-    public static function text(string $root, array $c, string $name, string $goarch, array $app, array $sources, array $sums, array $depends, array $sizes, array $langs = []): string
-    {
+    public static function text(
+        string $root,
+        array $c,
+        string $name,
+        string $goarch,
+        array $app,
+        array $sources,
+        array $sums,
+        array $depends,
+        array $sizes,
+        array $langs = [],
+    ): string {
         $arch = self::ARCH[$goarch] ?? throw new RuntimeException("no Arch Linux architecture for $goarch");
-        $description = (string)($c['linux']['comment'] ?? '');
+        $description = (string) ($c['linux']['comment'] ?? '');
         if ($description === '') {
             $description = $c['name'];
         }
         $b = '';
-        if (($m = implode(' ', preg_split('/\s+/', trim((string)($c['linux']['maintainer'] ?? '')), -1, PREG_SPLIT_NO_EMPTY))) !== '') {
+        if (
+            ($m = implode(' ', preg_split(
+                '/\s+/',
+                trim((string) ($c['linux']['maintainer'] ?? '')),
+                -1,
+                PREG_SPLIT_NO_EMPTY,
+            ))) !== ''
+        ) {
             $b .= "# Maintainer: $m\n";
         }
         $b .= "# Written by myphp build next to the app's archive: makepkg -si packages\n# the app for Arch Linux and installs it.\n";
-        $b .= 'pkgname=' . self::quote(self::pkgname($name)) . "\npkgver=" . self::quote(self::version($c['version'])) . "\npkgrel=1\npkgdesc=" . self::quote($description) . "\narch=" . self::shArray([$arch]) . "\n";
+        $b .=
+            'pkgname='
+            . self::quote(self::pkgname($name))
+            . "\npkgver="
+            . self::quote(self::version($c['version']))
+            . "\npkgrel=1\npkgdesc="
+            . self::quote($description)
+            . "\narch="
+            . self::shArray([$arch])
+            . "\n";
         if (($u = self::url($root, $c)) !== '') {
             $b .= 'url=' . self::quote($u) . "\n";
         }
@@ -233,17 +291,37 @@ final class Pkgbuild
             $b .= "\tinstall -d \"\$pkgdir\"/usr/bin\n";
         }
         foreach ($commands as $command) {
-            $b .= "\tln -s " . self::word("../../opt/$name/$name") . ' "$pkgdir"/' . self::word("usr/bin/$command") . "\n";
+            $b .=
+                "\tln -s "
+                . self::word("../../opt/$name/$name")
+                . ' "$pkgdir"/'
+                . self::word("usr/bin/$command")
+                . "\n";
         }
         if (Linux::mimePackage($c) !== '') {
             // Types the app defines, as the archive has them.
-            $b .= "\tinstall -Dm644 " . self::word("$name.xml") . ' "$pkgdir"/' . self::word("usr/share/mime/packages/$name.xml") . "\n";
+            $b .=
+                "\tinstall -Dm644 "
+                . self::word("$name.xml")
+                . ' "$pkgdir"/'
+                . self::word("usr/share/mime/packages/$name.xml")
+                . "\n";
         }
         // The entry runs the app by its path, as the Debian package's does.
         $desktop = Linux::desktopEntry($c, "/opt/$name/$name", $name, $langs);
-        $b .= "\tprintf '%s' " . self::quote($desktop) . " |\n\t\tinstall -Dm644 /dev/stdin \"\$pkgdir\"/" . self::word("usr/share/applications/$name.desktop") . "\n";
+        $b .=
+            "\tprintf '%s' "
+            . self::quote($desktop)
+            . " |\n\t\tinstall -Dm644 /dev/stdin \"\$pkgdir\"/"
+            . self::word("usr/share/applications/$name.desktop")
+            . "\n";
         foreach ($sizes as $i => $px) {
-            $b .= "\tinstall -Dm644 " . self::word($sources[$i + 1]) . ' "$pkgdir"/' . self::word(Linux::iconDir($px) . "/$name.png") . "\n";
+            $b .=
+                "\tinstall -Dm644 "
+                . self::word($sources[$i + 1])
+                . ' "$pkgdir"/'
+                . self::word(Linux::iconDir($px) . "/$name.png")
+                . "\n";
         }
         return "$b}\n";
     }

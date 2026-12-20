@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\PlayerPlugins;
@@ -78,7 +79,10 @@ final class CoreApi extends Api
     /** @return list<array{title: string, start: float}> */
     public function getChapters(): array
     {
-        return array_map(fn($ch) => ['title' => $ch->title, 'start' => $ch->start], $this->player()->player?->chapters() ?? []);
+        return array_map(fn($ch) => [
+            'title' => $ch->title,
+            'start' => $ch->start,
+        ], $this->player()->player?->chapters() ?? []);
     }
 
     public function playChapter(int $index): void
@@ -101,7 +105,13 @@ final class CoreApi extends Api
     /** @return list<array{name: string, url: string}> */
     public function getRecentDocuments(): array
     {
-        return array_map(fn(string $p) => ['name' => basename($p), 'url' => preg_match('~^[a-z]+://~i', $p) === 1 ? $p : 'file://' . $p], App::running() ? App::recentDocuments() : []);
+        return array_map(
+            fn(string $p) => [
+                'name' => basename($p),
+                'url' => preg_match('~^[a-z]+://~i', $p) === 1 ? $p : 'file://' . $p,
+            ],
+            App::running() ? App::recentDocuments() : [],
+        );
     }
 
     /** The app's version and build, and what plays the films ("mpv" IINA's mpv's: MyPHP's player). @return array<string, string> */

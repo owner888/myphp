@@ -1,12 +1,23 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
 
 use Closure;
-use MyPHP\{App, I18n, L10n, NumberOptions, PathName};
-use MyPHP\Plugins\Updater\{Checker, Updater as UpdaterPlugin};
-use MyPHP\UI\{Context, Cursor, Key, Node, Role, Theme};
+use MyPHP\App;
+use MyPHP\I18n;
+use MyPHP\L10n;
+use MyPHP\NumberOptions;
+use MyPHP\PathName;
+use MyPHP\Plugins\Updater\Checker;
+use MyPHP\Plugins\Updater\Updater as UpdaterPlugin;
+use MyPHP\UI\Context;
+use MyPHP\UI\Cursor;
+use MyPHP\UI\Key;
+use MyPHP\UI\Node;
+use MyPHP\UI\Role;
+use MyPHP\UI\Theme;
 use Throwable;
 
 /**
@@ -73,9 +84,11 @@ final class UpdateCapsule extends View
         $isDownloading = $this->status === 'downloading';
         $isFailed = $this->status === 'failed';
         $waits = $this->status === 'available';
-        $color = $isFailed ? \Color::rgb(0xED2020) : ($this->tint ?? \Color::accentColor);
+        $color = $isFailed ? \Color::rgb(0xED2020) : $this->tint ?? \Color::accentColor;
         $title = match ($this->status) {
-            'downloading' => $words->get('updateDownloading', ['percent' => (int) round(max(0.0, min(1.0, $this->progress)) * 100)]),
+            'downloading' => $words->get('updateDownloading', [
+                'percent' => (int) round(max(0.0, min(1.0, $this->progress)) * 100),
+            ]),
             'installing' => $words->get('updateNow'),
             'failed' => $words->get('updateFailed'),
             default => $this->actionTitle ?? match ($this->store) {
@@ -85,7 +98,11 @@ final class UpdateCapsule extends View
             },
         };
         $end = $this->size > 0
-            ? I18n::formatNumber($locale, $this->size / 1048576 >= 1 ? round($this->size / 1048576, 1) : round($this->size / 1024, 1), new NumberOptions(maxFractionDigits: 1)) . ($this->size >= 1048576 ? ' MB' : ' KB')
+            ? I18n::formatNumber(
+                $locale,
+                ($this->size / 1048576) >= 1 ? round($this->size / 1048576, 1) : round($this->size / 1024, 1),
+                new NumberOptions(maxFractionDigits: 1),
+            ) . ($this->size >= 1048576 ? ' MB' : ' KB')
             : ltrim($this->version, 'vV');
 
         $bar = \HStack(alignment: \VerticalAlignment::center, spacing: 8)(
@@ -101,11 +118,13 @@ final class UpdateCapsule extends View
                 ->bold()
                 ->foregroundStyle(\Color::white)
                 ->lineLimit(1),
-            $waits ? \Text(verbatim: $end)
-                ->font(\Font::footnote)
-                ->bold()
-                ->foregroundStyle(\Color::rgb(0xFFFFFF, 0.8))
-                ->lineLimit(1) : null,
+            $waits
+                ? \Text(verbatim: $end)
+                    ->font(\Font::footnote)
+                    ->bold()
+                    ->foregroundStyle(\Color::rgb(0xFFFFFF, 0.8))
+                    ->lineLimit(1)
+                : null,
         )
             ->padding(\Edge::horizontal, 14)
             ->frame(height: 40, alignment: \Alignment::center)
@@ -147,7 +166,8 @@ final class UpdateCapsule extends View
         $collapsedH = 28.0;
         $expandedH = $showAuto ? 96.0 : 73.0;
 
-        $slot = $c->open(new Node(Node::CONTAINER, Node::COLUMN))
+        $slot = $c
+            ->open(new Node(Node::CONTAINER, Node::COLUMN))
             ->alignSelf(Node::STRETCH)
             ->size($env->axis === Node::ROW ? 216.0 : 0.0, $collapsedH)
             ->minWidth(180.0)
@@ -159,16 +179,20 @@ final class UpdateCapsule extends View
         }, null, 'cardId');
 
         if ($kept !== null && $rt !== null) {
-            $overCard = ($kept->cardId !== 0 && $rt->hovered($kept->cardId)) || $rt->hovered($slot->id);
+            $overCard = $kept->cardId !== 0 && $rt->hovered($kept->cardId) || $rt->hovered($slot->id);
             if ($overCard) {
                 $kept->hovered = true;
             } elseif ($kept->hovered) {
                 [$sx, $sy, $sw, $sh] = $rt->rectOf($slot->id) ?? [0.0, 0.0, 0.0, 0.0];
                 $mx = $rt->input->mouseX;
                 $my = $rt->input->mouseY;
-                $inTarget = $rt->input->mouseInside && $sw > 0
-                    && $mx >= $sx - 2.0 && $mx <= $sx + $sw + 2.0
-                    && $my >= $sy + $sh - $expandedH - 2.0 && $my <= $sy + $sh + 2.0
+                $inTarget =
+                    $rt->input->mouseInside
+                    && $sw > 0
+                    && $mx >= ($sx - 2.0)
+                    && $mx <= ($sx + $sw + 2.0)
+                    && $my >= ($sy + $sh - $expandedH - 2.0)
+                    && $my <= ($sy + $sh + 2.0)
                     && ($kept->cardId === 0 || $rt->reachable($kept->cardId));
                 if (!$inTarget) {
                     $kept->hovered = false;
@@ -181,29 +205,35 @@ final class UpdateCapsule extends View
 
         $isOpen = ($kept?->hovered ?? false) || ($kept?->pinned ?? false);
         $open = $c->animate($slot, 'expand', $isOpen ? 1.0 : 0.0, 0.18);
-        $h = $collapsedH + ($expandedH - $collapsedH) * $open;
-        $radius = 14.0 - 3.0 * $open;
+        $h = $collapsedH + (($expandedH - $collapsedH) * $open);
+        $radius = 14.0 - (3.0 * $open);
 
         $accentRgb = $isFailed ? 0xED2020 : $this->resolveTint($env, $t);
         if ($t->dark) {
-            $pillBg = $isFailed ? Theme::mix($t->background, 0xED2020, 0.22) : Theme::mix($t->background, 0xFFFFFF, 0.10);
+            $pillBg = $isFailed
+                ? Theme::mix($t->background, 0xED2020, 0.22)
+                : Theme::mix($t->background, 0xFFFFFF, 0.10);
             $cardBg = Theme::mix($t->background, 0x000000, 0.50);
             $bg = Theme::mix($pillBg, $cardBg, $open);
-            $bgAlpha = 0.72 + 0.25 * $open;
+            $bgAlpha = 0.72 + (0.25 * $open);
             $borderRgb = $isFailed && $open < 0.5 ? 0xED2020 : 0xFFFFFF;
-            $borderAlpha = $isFailed && $open < 0.5 ? 0.38 : (0.15 + 0.05 * $open);
+            $borderAlpha = $isFailed && $open < 0.5 ? 0.38 : 0.15 + (0.05 * $open);
         } else {
             $pillBg = $isFailed ? Theme::mix($t->surface, 0xED2020, 0.12) : Theme::mix($t->surface, 0x000000, 0.05);
             $cardBg = $t->background;
             $bg = Theme::mix($pillBg, $cardBg, $open);
-            $bgAlpha = 0.80 + 0.19 * $open;
+            $bgAlpha = 0.80 + (0.19 * $open);
             $borderRgb = $isFailed && $open < 0.5 ? 0xED2020 : 0x000000;
-            $borderAlpha = $isFailed && $open < 0.5 ? 0.28 : (0.11 + 0.03 * $open);
+            $borderAlpha = $isFailed && $open < 0.5 ? 0.28 : 0.11 + (0.03 * $open);
         }
 
         $c->key('card');
-        $card = $c->open(new Node(Node::CONTAINER, Node::COLUMN))
-            ->absolute()->bottom(0)->start(0)->end(0)
+        $card = $c
+            ->open(new Node(Node::CONTAINER, Node::COLUMN))
+            ->absolute()
+            ->bottom(0)
+            ->start(0)
+            ->end(0)
             ->size(0, $h)
             ->radius($radius)
             ->background($bg, $bgAlpha)
@@ -229,84 +259,123 @@ final class UpdateCapsule extends View
             $card->role(Role::GROUP)->label($headerTitle);
         }
 
-          // Collapsed downloading progress fill behind the pill text
-          if ($isDownloading && $pct > 0 && $open < 0.25) {
-              $prog = $c->box(0, 0, $accentRgb)->absolute()->top(0)->bottom(0)->start(0)->widthPercent($pct * 100)->role(Role::NONE);
-              $prog->bgAlpha = 0.20 * (1.0 - $open * 4.0);
-          }
+        // Collapsed downloading progress fill behind the pill text
+        if ($isDownloading && $pct > 0 && $open < 0.25) {
+            $prog = $c
+                ->box(0, 0, $accentRgb)
+                ->absolute()
+                ->top(0)
+                ->bottom(0)
+                ->start(0)
+                ->widthPercent($pct * 100)
+                ->role(Role::NONE);
+            $prog->bgAlpha = 0.20 * (1.0 - ($open * 4.0));
+        }
 
-          // Top header band (26pt inner + 2pt border = 28pt collapsed pill)
-          $c->key('header');
-          $c->open(new Node(Node::CONTAINER, Node::ROW))
-              ->size(0, 26.0)->shrink(0)->alignSelf(Node::STRETCH)->padding(0, 10)
-              ->justify(Node::CENTER)->alignItems(Node::CENTER);
-            $c->text($headerTitle, 12, $isFailed && $open < 0.3 ? ($t->dark ? 0xFF7B7B : 0xC91C1C) : $t->text)
-                ->fontWeight(600)->singleLine();
-          $c->end();
+        // Top header band (26pt inner + 2pt border = 28pt collapsed pill)
+        $c->key('header');
+        $c
+            ->open(new Node(Node::CONTAINER, Node::ROW))
+            ->size(0, 26.0)
+            ->shrink(0)
+            ->alignSelf(Node::STRETCH)
+            ->padding(0, 10)
+            ->justify(Node::CENTER)
+            ->alignItems(Node::CENTER);
+        $c
+            ->text($headerTitle, 12, $isFailed && $open < 0.3 ? ($t->dark ? 0xFF7B7B : 0xC91C1C) : $t->text)
+            ->fontWeight(600)
+            ->singleLine();
+        $c->end();
 
-          if ($isOpen || $open > 0.01) {
-              $reveal = max(0.0, min(1.0, ($open - 0.12) / 0.88));
-              $div = $c->box(0, 1, $t->dark ? 0xFFFFFF : 0x000000)->shrink(0)->fillWidth()->role(Role::NONE);
-              $div->bgAlpha = ($t->dark ? 0.10 : 0.08) * $reveal;
+        if ($isOpen || $open > 0.01) {
+            $reveal = max(0.0, min(1.0, ($open - 0.12) / 0.88));
+            $div = $c
+                ->box(0, 1, $t->dark ? 0xFFFFFF : 0x000000)
+                ->shrink(0)
+                ->fillWidth()
+                ->role(Role::NONE);
+            $div->bgAlpha = ($t->dark ? 0.10 : 0.08) * $reveal;
 
-              $c->key('body');
-              $body = $c->open(new Node(Node::CONTAINER, Node::COLUMN))
-                  ->alignSelf(Node::STRETCH)->shrink(0)
-                  ->padding($showAuto ? 0 : 8, 8, 8, 8)
-                  ->opacity($reveal);
-              if (!$isOpen) {
-                  $body->inert = true;
-              }
+            $c->key('body');
+            $body = $c
+                ->open(new Node(Node::CONTAINER, Node::COLUMN))
+                ->alignSelf(Node::STRETCH)
+                ->shrink(0)
+                ->padding($showAuto ? 0 : 8, 8, 8, 8)
+                ->opacity($reveal);
+            if (!$isOpen) {
+                $body->inert = true;
+            }
 
-                if ($showAuto) {
-                    $autoChecked = $this->readAuto();
-                    $wasAuto = $autoChecked;
-                    $c->key('auto');
-                    $c->open(new Node(Node::CONTAINER, Node::ROW))
-                        ->size(0, 31.0)->shrink(0)->alignSelf(Node::STRETCH)
-                        ->justify(Node::CENTER)->alignItems(Node::CENTER);
-                      $cb = $c->checkbox($words->get('updateAutomatic'), $autoChecked, 12.0);
-                      $cb->fg = $t->textMuted;
-                      $cb->cursor(Cursor::Pointer);
-                    $c->end();
-                    if ($autoChecked !== $wasAuto) {
-                        $this->writeAuto($autoChecked);
-                    }
-                }
-
-                $c->key('cta');
-                $cta = $c->open(new Node(Node::CONTAINER, Node::ROW))
-                    ->size(0, 28.0)->shrink(0)->alignSelf(Node::STRETCH)->padding(0, 10)
-                    ->radius(7.0)->justify(Node::CENTER)->alignItems(Node::CENTER)
-                    ->clip();
-                $canAct = !$isDownloading && $this->onAction !== null;
-                if ($isDownloading) {
-                    $cta->background($accentRgb, 0.24)->role(Role::PROGRESS)->label($ctaTitle);
-                    if ($pct > 0) {
-                        $barFill = $c->box(0, 0, $accentRgb)->absolute()->top(0)->bottom(0)->start(0)->widthPercent($pct * 100)->role(Role::NONE);
-                        $barFill->bgAlpha = 0.65;
-                    }
-                } else {
-                    $ctaHovered = $canAct && $c->hovered($cta);
-                    $ctaPressed = $ctaHovered && ($rt?->input->mouseDown ?? false);
-                    $btnBg = $ctaPressed
-                        ? Theme::mix($accentRgb, 0x000000, 0.14)
-                        : ($ctaHovered ? Theme::mix($accentRgb, 0xFFFFFF, 0.12) : $accentRgb);
-                    $cta->background($btnBg, $canAct ? 1.0 : 0.55)
-                        ->border(1.0, 0xFFFFFF, 0.16)
-                        ->role(Role::BUTTON)->label($ctaTitle);
-                    if ($canAct) {
-                        $cta->focusable()->cursor(Cursor::Pointer);
-                    }
-                }
-                  $c->text($ctaTitle, 12, 0xFFFFFF)->fontWeight(600)->singleLine();
+            if ($showAuto) {
+                $autoChecked = $this->readAuto();
+                $wasAuto = $autoChecked;
+                $c->key('auto');
+                $c
+                    ->open(new Node(Node::CONTAINER, Node::ROW))
+                    ->size(0, 31.0)
+                    ->shrink(0)
+                    ->alignSelf(Node::STRETCH)
+                    ->justify(Node::CENTER)
+                    ->alignItems(Node::CENTER);
+                $cb = $c->checkbox($words->get('updateAutomatic'), $autoChecked, 12.0);
+                $cb->fg = $t->textMuted;
+                $cb->cursor(Cursor::Pointer);
                 $c->end();
-                if ($canAct && $isOpen && $c->clicked($cta)) {
-                    ($this->onAction)();
+                if ($autoChecked !== $wasAuto) {
+                    $this->writeAuto($autoChecked);
                 }
+            }
 
-              $c->end();
-          }
+            $c->key('cta');
+            $cta = $c
+                ->open(new Node(Node::CONTAINER, Node::ROW))
+                ->size(0, 28.0)
+                ->shrink(0)
+                ->alignSelf(Node::STRETCH)
+                ->padding(0, 10)
+                ->radius(7.0)
+                ->justify(Node::CENTER)
+                ->alignItems(Node::CENTER)
+                ->clip();
+            $canAct = !$isDownloading && $this->onAction !== null;
+            if ($isDownloading) {
+                $cta->background($accentRgb, 0.24)->role(Role::PROGRESS)->label($ctaTitle);
+                if ($pct > 0) {
+                    $barFill = $c
+                        ->box(0, 0, $accentRgb)
+                        ->absolute()
+                        ->top(0)
+                        ->bottom(0)
+                        ->start(0)
+                        ->widthPercent($pct * 100)
+                        ->role(Role::NONE);
+                    $barFill->bgAlpha = 0.65;
+                }
+            } else {
+                $ctaHovered = $canAct && $c->hovered($cta);
+                $ctaPressed = $ctaHovered && ($rt?->input->mouseDown ?? false);
+                $btnBg = $ctaPressed
+                    ? Theme::mix($accentRgb, 0x000000, 0.14)
+                    : ($ctaHovered ? Theme::mix($accentRgb, 0xFFFFFF, 0.12) : $accentRgb);
+                $cta
+                    ->background($btnBg, $canAct ? 1.0 : 0.55)
+                    ->border(1.0, 0xFFFFFF, 0.16)
+                    ->role(Role::BUTTON)
+                    ->label($ctaTitle);
+                if ($canAct) {
+                    $cta->focusable()->cursor(Cursor::Pointer);
+                }
+            }
+            $c->text($ctaTitle, 12, 0xFFFFFF)->fontWeight(600)->singleLine();
+            $c->end();
+            if ($canAct && $isOpen && $c->clicked($cta)) {
+                ($this->onAction)();
+            }
+
+            $c->end();
+        }
 
         $c->end();
         $c->end();

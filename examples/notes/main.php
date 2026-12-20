@@ -1,4 +1,5 @@
 <?php
+
 // Notes is a notes app in native UI: notes in a
 // sidebar, each edited as rich text (MyPHP\UI\RichText), with a toolbar of
 // its formats, the Format menu, links, Markdown shortcuts and export, and
@@ -8,11 +9,16 @@
 // Run: myphp run -d macos examples/notes
 declare(strict_types=1);
 
-use MyPHP\{App, Menu, MenuItem, PathName, Window, WindowOptions};
+use MyPHP\App;
+use MyPHP\Menu;
+use MyPHP\MenuItem;
+use MyPHP\PathName;
 use MyPHP\UI\Content;
+use MyPHP\Window;
+use MyPHP\WindowOptions;
 
 // MyPHP, and its declarative views (VStack, Text…): loaded already in a phone's app, whose launcher loads them
-class_exists(\MyPHP\App::class) || require __DIR__ . '/../../src/autoload.php';
+class_exists(\MyPHP\App::class) || (require __DIR__ . '/../../src/autoload.php');
 require __DIR__ . '/src/Note.php';
 require __DIR__ . '/src/Notes.php';
 
@@ -26,7 +32,14 @@ App::whenReady(function () use ($s) {
         new MenuItem(role: 'formatMenu'),
         new MenuItem(role: 'windowMenu'),
     ]));
-    new Window(new WindowOptions(title: 'Notes', width: 900, height: 640, minWidth: 560, minHeight: 400, stateKey: 'notes',
-        content: Content::file(__DIR__ . '/view.php', $s)));
+    new Window(new WindowOptions(
+        title: 'Notes',
+        width: 900,
+        height: 640,
+        minWidth: 560,
+        minHeight: 400,
+        stateKey: 'notes',
+        content: Content::file(__DIR__ . '/view.php', $s),
+    ));
 });
 App::run();

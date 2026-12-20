@@ -1,11 +1,23 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\RichText;
 
-use MyPHP\Text\{Layout, Params, System};
-use MyPHP\UI\{AccessNode, Context, Node, Painter, Role, Runtime, TextInputClient, TextInputRange, Theme as UITheme};
-use MyPHP\UI\Editor\{Rope, RopeText};
+use MyPHP\Text\Layout;
+use MyPHP\Text\Params;
+use MyPHP\Text\System;
+use MyPHP\UI\AccessNode;
+use MyPHP\UI\Context;
+use MyPHP\UI\Editor\Rope;
+use MyPHP\UI\Editor\RopeText;
+use MyPHP\UI\Node;
+use MyPHP\UI\Painter;
+use MyPHP\UI\Role;
+use MyPHP\UI\Runtime;
+use MyPHP\UI\TextInputClient;
+use MyPHP\UI\TextInputRange;
+use MyPHP\UI\Theme as UITheme;
 
 /**
  * The state of an editor: the text it shows, which
@@ -17,7 +29,11 @@ use MyPHP\UI\Editor\{Rope, RopeText};
  */
 final class View implements TextInputClient
 {
-    use ViewEdit, ViewInput, ViewPaint, ViewIme, ViewClipboard;
+    use ViewEdit;
+    use ViewInput;
+    use ViewPaint;
+    use ViewIme;
+    use ViewClipboard;
 
     /** How the next edit joins the steps of undo. */
     public const NEW_STEP = 0, TYPING_STEP = 1, SAME_STEP = 2;
@@ -90,11 +106,12 @@ final class View implements TextInputClient
     public function __construct(Document $doc)
     {
         $this->doc = $doc;
-        $this->opts = new EditorOptions;
-        $this->shown = new Text;
-        $this->hs = new Heights;
+        $this->opts = new EditorOptions();
+        $this->shown = new Text();
+        $this->hs = new Heights();
         $this->composeSelected = new TextInputRange(0, 0);
-        $this->selAnchor = $doc->anchor; $this->caret = $doc->caret;
+        $this->selAnchor = $doc->anchor;
+        $this->caret = $doc->caret;
         $this->selVersion = $doc->selVersion;
     }
 
@@ -108,9 +125,11 @@ final class View implements TextInputClient
         /** @var View $v */
         $v = $rt?->local($e->id, fn() => new View($doc)) ?? new View($doc);
         if ($v->doc !== $doc) {
-            foreach (get_object_vars(new View($doc)) as $k => $val) { $v->$k = $val; } // another document: all anew
+            foreach (get_object_vars(new View($doc)) as $k => $val) {
+                $v->$k = $val;
+            } // another document: all anew
         }
-        $v->opts = $options ?? new EditorOptions;
+        $v->opts = $options ?? new EditorOptions();
         $v->services = $rt;
         $doc->shownIn = \WeakReference::create($v);
         $v->sys = $c->metrics()->textSystem();
@@ -124,31 +143,50 @@ final class View implements TextInputClient
         if ($focused !== $v->focused) {
             $v->focused = $focused;
             $v->blinkStart = $now;
-            if (!$focused) { $v->dragging = $v->thumb = false; }
+            if (!$focused) {
+                $v->dragging = $v->thumb = false;
+            }
         }
         if ($v->changed) {
             $v->changed = false;
             $e->changed = true;
         }
-        $e->role(Role::TEXT_FIELD)->label($v->opts->label !== '' ? $v->opts->label : $c->texts()->get('richText'))->access($v->access(...));
-        if (!$v->opts->readOnly) { $e->handleTextInput($v); }
+        $e
+            ->role(Role::TEXT_FIELD)
+            ->label($v->opts->label !== '' ? $v->opts->label : $c->texts()->get('richText'))
+            ->access($v->access(...));
+        if (!$v->opts->readOnly) {
+            $e->handleTextInput($v);
+        }
         $e->handleInput($v->input(...));
         $e->cursor($v->cursor);
-        $e->draw(static function (Painter $p, array $r) use ($v): void { $v->paint($p->displayList(), $p->textPainter(), $r, $p->theme()); });
+        $e->draw(static function (Painter $p, array $r) use ($v): void {
+            $v->paint($p->displayList(), $p->textPainter(), $r, $p->theme());
+        });
         $e->contextMenu($v->menu(...));
-        if ($styled) { $e->ownRing = true; } // FocusRing(false): the border shows it has the keyboard
+        if ($styled) {
+            $e->ownRing = true;
+        } // FocusRing(false): the border shows it has the keyboard
         if (($r = $rt?->rectOf($e->id)) !== null) {
             // Lay out at last frame's size, for the input before this frame paints.
             $v->rect = $r;
-            $v->layout(max($r[2] - 2 * $v->padX, 1), max($r[3] - 2 * $v->padY, 1));
+            $v->layout(max($r[2] - (2 * $v->padX), 1), max($r[3] - (2 * $v->padY), 1));
         }
         if ($focused && !$v->opts->readOnly) {
             // The caret blinks for half a minute after the last change.
             $phase = ($now - $v->blinkStart) / 1e9;
-            if ($phase < 30) { $rt?->after(self::BLINK - fmod($phase, self::BLINK)); }
+            if ($phase < 30) {
+                $rt?->after(self::BLINK - fmod($phase, self::BLINK));
+            }
         }
         if ($styled) {
-            $e->radius($t->radius)->background($t->surface)->borderWidth(1)->borderColor($focused ? $t->accent : $t->border)->minWidth(0)->minHeight($t->space(30));
+            $e
+                ->radius($t->radius)
+                ->background($t->surface)
+                ->borderWidth(1)
+                ->borderColor($focused ? $t->accent : $t->border)
+                ->minWidth(0)
+                ->minHeight($t->space(30));
         }
         return $e;
     }
@@ -176,26 +214,45 @@ final class View implements TextInputClient
             } else {
                 $this->shown = $d->text;
                 $this->paras = [];
-                for ($i = $d->text->paragraphCount(); $i > 0; $i--) { $this->paras[] = new ParaView; }
+                for ($i = $d->text->paragraphCount(); $i > 0; $i--) {
+                    $this->paras[] = new ParaView();
+                }
                 $this->laid = 0;
                 $this->resetHeights();
                 $c = null;
             }
-            $this->shown = $d->text; $this->version = $d->version;
+            $this->shown = $d->text;
+            $this->version = $d->version;
             $n = $this->shown->len();
             if ($c !== null) {
-                $this->selAnchor = Change::mapPosition($this->selAnchor, $c->start, $c->oldEnd - $c->start, $c->newEnd - $c->start, $this->selAnchor > $this->caret);
-                $this->caret = Change::mapPosition($this->caret, $c->start, $c->oldEnd - $c->start, $c->newEnd - $c->start, $this->caret > $this->selAnchor);
+                $this->selAnchor = Change::mapPosition(
+                    $this->selAnchor,
+                    $c->start,
+                    $c->oldEnd - $c->start,
+                    $c->newEnd - $c->start,
+                    $this->selAnchor > $this->caret,
+                );
+                $this->caret = Change::mapPosition(
+                    $this->caret,
+                    $c->start,
+                    $c->oldEnd - $c->start,
+                    $c->newEnd - $c->start,
+                    $this->caret > $this->selAnchor,
+                );
             }
-            $this->selAnchor = min($this->selAnchor, $n); $this->caret = min($this->caret, $n);
+            $this->selAnchor = min($this->selAnchor, $n);
+            $this->caret = min($this->caret, $n);
         }
         if ($d->selVersion !== $this->selVersion) {
             $this->selVersion = $d->selVersion;
-            $this->selAnchor = $d->anchor; $this->caret = $d->caret;
+            $this->selAnchor = $d->anchor;
+            $this->caret = $d->caret;
             $this->affinity = Layout::DOWNSTREAM;
             $this->hasDesired = false;
-            $this->compose = ''; $this->composing = false;
-            $this->composeCaret = 0; $this->composeSelected = new TextInputRange(0, 0);
+            $this->compose = '';
+            $this->composing = false;
+            $this->composeCaret = 0;
+            $this->composeSelected = new TextInputRange(0, 0);
             $this->reveal = true;
         }
         return $c;
@@ -204,20 +261,27 @@ final class View implements TextInputClient
     /** Takes a change of the text: the paragraphs from the one holding $c->start to the one holding $c->oldEnd of the text shown give way to those of $now, without layouts. */
     private function replaced(Change $c, Text $now): void
     {
-        $pa = $this->shown->paraAt($c->start); $pz = $this->shown->paraAt($c->oldEnd);
+        $pa = $this->shown->paraAt($c->start);
+        $pz = $this->shown->paraAt($c->oldEnd);
         $npz = $now->paraAt($c->newEnd);
         for ($p = $pa; $p <= $pz; $p++) {
-            if ($this->paras[$p]->layout !== null) { $this->laid--; }
+            if ($this->paras[$p]->layout !== null) {
+                $this->laid--;
+            }
         }
         if ($npz === $pz) {
             // As many paragraphs: they give up their heights in place, as a keystroke's does, rather than summing all the others again.
             for ($p = $pa; $p <= $pz; $p++) {
-                if (($h = $this->paras[$p]->h) > 0) { $this->hs->add($p, -$h, 1); }
-                $this->paras[$p] = new ParaView;
+                if (($h = $this->paras[$p]->h) > 0) {
+                    $this->hs->add($p, -$h, 1);
+                }
+                $this->paras[$p] = new ParaView();
             }
         } else {
             $added = [];
-            for ($i = $npz - $pa + 1; $i > 0; $i--) { $added[] = new ParaView; }
+            for ($i = $npz - $pa + 1; $i > 0; $i--) {
+                $added[] = new ParaView();
+            }
             array_splice($this->paras, $pa, $pz + 1 - $pa, $added);
             $this->resetHeights();
         }
@@ -225,7 +289,8 @@ final class View implements TextInputClient
         if ($this->anchor > $pz) {
             $this->anchor += $npz - $pz;
         } elseif ($this->anchor > $pa) {
-            $this->anchor = $pa; $this->anchorOff = 0;
+            $this->anchor = $pa;
+            $this->anchorOff = 0;
         }
         $this->numbersOf = null;
     }
@@ -246,7 +311,10 @@ final class View implements TextInputClient
     }
 
     /** Paragraph $p of the text shown. */
-    public function para(int $p): RichPara { return $this->shown->para($p); }
+    public function para(int $p): RichPara
+    {
+        return $this->shown->para($p);
+    }
 
     /** The font of a paragraph of style $st: [family, size, weight]. @return array{0: string, 1: float, 2: int} */
     public function paraFont(ParagraphStyle $st): array
@@ -266,16 +334,29 @@ final class View implements TextInputClient
     /** What of the look the layouts of paragraphs are made of. */
     private function lookKey(): string
     {
-        return $this->family . "\0" . $this->size . "\0" . $this->look->theme->key() . "\0" . ($this->look->tagStyle !== null ? 't' : '');
+        return (
+            $this->family
+            . "\0"
+            . $this->size
+            . "\0"
+            . $this->look->theme->key()
+            . "\0"
+            . ($this->look->tagStyle !== null ? 't' : '')
+        );
     }
 
     /** The room left and right of a paragraph of style $st: its indentation, its list's marker, a quotation's bar, a block of code's padding. @return array{0: float, 1: float} */
     public function insets(ParagraphStyle $st): array
     {
         $look = $this->look;
-        $left = $st->indent * $look->indent; $right = 0.0;
-        if ($st->list !== ListKind::NoList) { $left += $look->indent; }
-        if ($st->quote) { $left += $look->indent * 0.75; }
+        $left = $st->indent * $look->indent;
+        $right = 0.0;
+        if ($st->list !== ListKind::NoList) {
+            $left += $look->indent;
+        }
+        if ($st->quote) {
+            $left += $look->indent * 0.75;
+        }
         if ($st->codeBlock) {
             $left += $look->size * $look->theme->codeBlockPadding[0];
             $right += $look->size * $look->theme->codeBlockPadding[0];
@@ -305,7 +386,13 @@ final class View implements TextInputClient
         }
         $prev = $this->para($p - 1);
         $ps = $prev->style;
-        if ($prev->n === 0 || !self::body($ps) || $ps->align !== \MyPHP\Text\Params::START || $ps->quote !== $st->quote || $ps->indent !== $st->indent) {
+        if (
+            $prev->n === 0
+            || !self::body($ps)
+            || $ps->align !== \MyPHP\Text\Params::START
+            || $ps->quote !== $st->quote
+            || $ps->indent !== $st->indent
+        ) {
             return 0.0;
         }
         return $this->look->size * $th->firstLineIndent;
@@ -317,38 +404,58 @@ final class View implements TextInputClient
         $look = $this->look;
         $above = $below = 0.0;
         if (self::body($st)) {
-            if ($look->theme->paragraphSpacing > 0 && $p > 0 && self::body($this->para($p - 1)->style)) { $above = $look->size * $look->theme->paragraphSpacing; }
+            if ($look->theme->paragraphSpacing > 0 && $p > 0 && self::body($this->para($p - 1)->style)) {
+                $above = $look->size * $look->theme->paragraphSpacing;
+            }
         } elseif ($st->heading > 0) {
             $h = $look->heading($st->heading);
-            if ($p > 0) { $above = $look->size * $h->size * $h->top; }
+            if ($p > 0) {
+                $above = $look->size * $h->size * $h->top;
+            }
             $below = $look->size * $h->bottom;
         } elseif ($st->codeBlock) {
-            if ($p === 0 || !$this->para($p - 1)->style->codeBlock) { $above = $look->size * $look->theme->codeBlockPadding[1]; }
-            if ($p + 1 >= count($this->paras) || !$this->para($p + 1)->style->codeBlock) { $below = $look->size * $look->theme->codeBlockPadding[1]; }
+            if ($p === 0 || !$this->para($p - 1)->style->codeBlock) {
+                $above = $look->size * $look->theme->codeBlockPadding[1];
+            }
+            if (($p + 1) >= count($this->paras) || !$this->para($p + 1)->style->codeBlock) {
+                $below = $look->size * $look->theme->codeBlockPadding[1];
+            }
         }
         return [$above, $below];
     }
 
     /** The text of paragraph $p, without its newline. */
-    public function lineOf(int $p): string { return new RopeText($this->shown->text)->line($p); }
+    public function lineOf(int $p): string
+    {
+        return new RopeText($this->shown->text)->line($p);
+    }
 
     /** Paragraph $p laid out, with the composition at the caret: it keeps the layout until the paragraph or its style change. */
     public function paraLayout(int $p): ParaView
     {
         $pv = $this->paras[$p];
         $para = $this->para($p);
-        $compose = ''; $at = 0;
+        $compose = '';
+        $at = 0;
         if ($this->compose !== '' && $this->shown->paraAt($this->caret) === $p) {
-            $compose = $this->compose; $at = $this->caret - $this->shown->paraStart($p);
+            $compose = $this->compose;
+            $at = $this->caret - $this->shown->paraStart($p);
         }
         $indent = $this->firstLine($p, $para->style);
-        if ($pv->layout !== null && $pv->para === $para && $pv->compose === $compose && $pv->at === $at && $pv->indent == $indent) {
+        if (
+            $pv->layout !== null
+            && $pv->para === $para
+            && $pv->compose === $compose
+            && $pv->at === $at
+            && $pv->indent == $indent
+        ) {
             // The space around it follows its neighbours, which may have changed without it: a code block's last line, the first heading, a body paragraph after one that became a heading.
             [$above, $below] = $this->space($p, $para->style);
-            if ($above + $below != $pv->space) {
+            if (($above + $below) != $pv->space) {
                 $h = $pv->h - $pv->space + $above + $below;
                 $this->hs->add($p, $h - $pv->h, 0);
-                $pv->h = $h; $pv->space = $above + $below;
+                $pv->h = $h;
+                $pv->space = $above + $below;
             }
             return $pv;
         }
@@ -361,14 +468,16 @@ final class View implements TextInputClient
         $off = 0;
         $add = function (int $n, Attributes $a) use (&$spans, &$off, $chars, $para): void {
             $end = min($off + $n, count($chars));
-            if ($end > $off) { $spans[] = $this->look->span(implode('', array_slice($chars, $off, $end - $off)), $a, $para->style); }
+            if ($end > $off) {
+                $spans[] = $this->look->span(implode('', array_slice($chars, $off, $end - $off)), $a, $para->style);
+            }
             $off = $end;
         };
         $done = 0;
         $pending = $compose;
         foreach ($para->runs as [$rn, $ra]) {
             $n = min($rn, $para->n - $done);
-            if ($pending !== '' && $done <= $at && $at < $done + $n) {
+            if ($pending !== '' && $done <= $at && $at < ($done + $n)) {
                 $add($at - $done, $ra);
                 $spans[] = $this->look->span($pending, $typing, $para->style);
                 $add($done + $n - $at, $ra);
@@ -377,22 +486,44 @@ final class View implements TextInputClient
                 $add($n, $ra);
             }
             $done += $n;
-            if ($done >= $para->n) { break; }
+            if ($done >= $para->n) {
+                break;
+            }
         }
-        if ($pending !== '') { $spans[] = $this->look->span($pending, $typing, $para->style); }
+        if ($pending !== '') {
+            $spans[] = $this->look->span($pending, $typing, $para->style);
+        }
         [$family, $size, $weight] = $this->paraFont($para->style);
-        $l = ParaLayout::shape($this->sys, $spans, $family, $size, $weight, $this->look->width, $para->style->align, $indent);
+        $l = ParaLayout::shape(
+            $this->sys,
+            $spans,
+            $family,
+            $size,
+            $weight,
+            $this->look->width,
+            $para->style->align,
+            $indent,
+        );
         [$above, $below] = $this->space($p, $para->style);
         [, $lh] = $l->size();
         $h = $above + $lh + $below;
-        if ($pv->layout === null) { $this->laid++; }
+        if ($pv->layout === null) {
+            $this->laid++;
+        }
         if ($pv->h > 0) {
             $this->hs->add($p, $h - $pv->h, 0);
         } else {
             $this->hs->add($p, $h, -1);
         }
-        $pv->layout = $l; $pv->para = $para; $pv->compose = $compose; $pv->at = $at; $pv->h = $h; $pv->space = $above + $below; $pv->indent = $indent;
-        $pv->marker = ''; $pv->markerLayout = null;
+        $pv->layout = $l;
+        $pv->para = $para;
+        $pv->compose = $compose;
+        $pv->at = $at;
+        $pv->h = $h;
+        $pv->space = $above + $below;
+        $pv->indent = $indent;
+        $pv->marker = '';
+        $pv->markerLayout = null;
         return $pv;
     }
 
@@ -420,8 +551,9 @@ final class View implements TextInputClient
     {
         $start = $this->shown->paraStart($p);
         if ($this->compose !== '' && $this->shown->paraAt($this->caret) === $p) {
-            $n = mb_strlen($this->compose, 'UTF-8'); $c = $this->caret - $start;
-            if ($l > $c + $n) {
+            $n = mb_strlen($this->compose, 'UTF-8');
+            $c = $this->caret - $start;
+            if ($l > ($c + $n)) {
                 $l -= $n;
             } elseif ($l > $c) {
                 $l = $c;
@@ -445,7 +577,9 @@ final class View implements TextInputClient
     public function positionAt(float $x, float $y): array
     {
         [$p, $l, $aff] = $this->layoutPositionAt($x, $y);
-        if ($p < 0) { return [$this->shown->len(), Layout::UPSTREAM]; }
+        if ($p < 0) {
+            return [$this->shown->len(), Layout::UPSTREAM];
+        }
         return [$this->global($p, $l), $aff];
     }
 
@@ -460,7 +594,7 @@ final class View implements TextInputClient
             $top = $this->hs->top($p);
             if ($y < $top && $p > 0) {
                 $p--;
-            } elseif ($y >= $top + $pv->h && $p < $n - 1) {
+            } elseif ($y >= ($top + $pv->h) && $p < ($n - 1)) {
                 $p++;
             } else {
                 [$ox, $oy] = $this->origin($p);
@@ -477,10 +611,11 @@ final class View implements TextInputClient
         $p = $this->shown->paraAt($i);
         $pv = $this->paraLayout($p);
         [, $cy, $ch] = $pv->layout->caretAt(min($this->local($p, $i), $pv->layout->len()), $this->affinity);
-        $mid = $cy + $ch / 2;
+        $mid = $cy + ($ch / 2);
         [$a] = $pv->layout->positionAt(-1e6, $mid);
         [$z] = $pv->layout->positionAt(1e6, $mid);
-        $s = $this->global($p, $a); $e = $this->global($p, $z);
+        $s = $this->global($p, $a);
+        $e = $this->global($p, $z);
         return $s > $e ? [$e, $s] : [$s, $e];
     }
 
@@ -499,7 +634,9 @@ final class View implements TextInputClient
         if ($w != $this->width || $key !== $this->laidLook) {
             // Another width, font or theme: every paragraph anew.
             $this->laidLook = $key;
-            foreach ($this->paras as $i => $_) { $this->paras[$i] = new ParaView; }
+            foreach ($this->paras as $i => $_) {
+                $this->paras[$i] = new ParaView();
+            }
             $this->laid = 0;
             $this->width = $w;
             $this->resetHeights();
@@ -512,7 +649,7 @@ final class View implements TextInputClient
             [, $y, $ch] = $this->caretAt($this->caret, $this->composeCaret, $this->affinity);
             if ($y < $this->scroll) {
                 $this->setScroll($y);
-            } elseif ($y + $ch > $this->scroll + $h) {
+            } elseif (($y + $ch) > ($this->scroll + $h)) {
                 $p = $this->shown->paraAt($this->caret);
                 for ($q = $p - 1, $room = $y + $ch - $this->hs->top($p); $q >= 0 && $room < $h; $q--) {
                     $room += $this->paraLayout($q)->h;
@@ -527,7 +664,9 @@ final class View implements TextInputClient
             $this->setScroll($s);
             $this->place($h);
         }
-        if ($this->laid > self::MAX_LAID + $this->last - $this->first) { $this->forget(); }
+        if ($this->laid > (self::MAX_LAID + $this->last - $this->first)) {
+            $this->forget();
+        }
     }
 
     /** Lays out the paragraphs in view, from the anchor down, and keeps the view where the anchor is. */
@@ -537,7 +676,10 @@ final class View implements TextInputClient
         $this->anchor = max(0, min($this->anchor, $n - 1));
         $this->paraLayout($this->anchor);
         $this->first = $this->anchor;
-        while ($this->first > 0 && $this->hs->top($this->anchor) + $this->anchorOff - $this->hs->top($this->first) < 0) {
+        while (
+            $this->first > 0
+            && ($this->hs->top($this->anchor) + $this->anchorOff - $this->hs->top($this->first)) < 0
+        ) {
             $this->first--;
             $this->paraLayout($this->first);
         }
@@ -545,7 +687,9 @@ final class View implements TextInputClient
         $y = $this->hs->top($this->first);
         for ($p = $this->first; $p < $n; $p++) {
             $y += $this->paraLayout($p)->h;
-            if ($y >= $this->scroll + $h) { break; }
+            if ($y >= ($this->scroll + $h)) {
+                break;
+            }
         }
         $this->last = min($p, $n - 1);
     }
@@ -565,7 +709,12 @@ final class View implements TextInputClient
         for ($i = $this->first; $i <= $this->last && $i < count($this->paras); $i++) {
             $pv = $this->paraLayout($i);
             [, $y] = $this->origin($i);
-            $out[] = new ParagraphBox($i, $this->shown->paraStart($i), $this->padY + $y - $this->scroll, $pv->h - $pv->space);
+            $out[] = new ParagraphBox(
+                $i,
+                $this->shown->paraStart($i),
+                $this->padY + $y - $this->scroll,
+                $pv->h - $pv->space,
+            );
         }
         return $out;
     }
@@ -587,20 +736,28 @@ final class View implements TextInputClient
     /** Drops the layouts of the paragraphs far from view, keeping their heights. */
     private function forget(): void
     {
-        $lo = $this->first - intdiv(self::MAX_LAID, 4); $hi = $this->last + intdiv(self::MAX_LAID, 4);
+        $lo = $this->first - intdiv(self::MAX_LAID, 4);
+        $hi = $this->last + intdiv(self::MAX_LAID, 4);
         foreach ($this->paras as $i => $pv) {
             if (($i < $lo || $i > $hi) && $pv->layout !== null) {
-                $pv->layout = null; $pv->para = null;
+                $pv->layout = null;
+                $pv->para = null;
                 $this->laid--;
             }
         }
     }
 
     /** The point of the content at ($x, $y) of the element. @return array{0: float, 1: float} */
-    public function contentPoint(float $x, float $y): array { return [$x - $this->padX, $y - $this->padY + $this->scroll]; }
+    public function contentPoint(float $x, float $y): array
+    {
+        return [$x - $this->padX, $y - $this->padY + $this->scroll];
+    }
 
     /** The selection, in order. @return array{0: int, 1: int} */
-    public function sel(): array { return [min($this->selAnchor, $this->caret), max($this->selAnchor, $this->caret)]; }
+    public function sel(): array
+    {
+        return [min($this->selAnchor, $this->caret), max($this->selAnchor, $this->caret)];
+    }
 
     /** Describes the editor to assistive technology: its text, and the selection. */
     public function access(AccessNode $n): void
@@ -608,7 +765,11 @@ final class View implements TextInputClient
         $n->value = $this->shown->string();
         [$n->selStart, $n->selEnd] = $this->sel();
         $n->states |= AccessNode::MULTILINE;
-        if ($this->opts->readOnly) { $n->states |= AccessNode::READ_ONLY; }
-        if ($this->shown->len() === 0) { $n->placeholder = $this->opts->placeholder; }
+        if ($this->opts->readOnly) {
+            $n->states |= AccessNode::READ_ONLY;
+        }
+        if ($this->shown->len() === 0) {
+            $n->placeholder = $this->opts->placeholder;
+        }
     }
 }

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Terminal\Vt;
@@ -8,5 +9,9 @@ final class Color
 {
     public const NONE = 0, PALETTE = 1, RGB = 2;
 
-    public function __construct(public int $kind = self::NONE, public int $index = 0, public int $rgb = 0) {}
+    public function __construct(
+        public int $kind = self::NONE,
+        public int $index = 0,
+        public int $rgb = 0,
+    ) {}
 }

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Markdown;
@@ -26,17 +27,21 @@ final class RevealState
         $edited = $this->shown > strlen($src) || !str_starts_with($src, substr($this->src, 0, $this->shown));
         $pending = $this->revealing && $this->shown < strlen($this->src) && !$edited;
         $this->src = $src;
-        if ((!$streaming && !$pending) || $r->unit === RevealUnit::AtOnce || $edited) {
-            $this->shown = strlen($src); $this->last = $now; $this->revealing = $streaming;
+        if (!$streaming && !$pending || $r->unit === RevealUnit::AtOnce || $edited) {
+            $this->shown = strlen($src);
+            $this->last = $now;
+            $this->revealing = $streaming;
             return [$this->shown, false];
         }
         $this->revealing = true;
         $target = strlen($src);
         if ($streaming && $r->unit !== RevealUnit::ByWord && $r->unit !== RevealUnit::ByCharacter) { // only complete sentences, lines or paragraphs, while more is coming
             $target = $this->shown;
-            for ($i = $this->shown; ;) {
+            for ($i = $this->shown;;) {
                 $e = self::unitEnd($src, $i, strlen($src), $r->unit);
-                if ($e < 0) { break; }
+                if ($e < 0) {
+                    break;
+                }
                 $target = $i = $e;
             }
         }
@@ -53,8 +58,8 @@ final class RevealState
         $backlog = $target - $this->shown;
         // As many bytes a second as show the backlog within catchUp, and at least a few hundred, so that a trickle does not crawl.
         $rate = max($backlog / $catchUp, 240.0);
-        $this->carry += $rate * $dt / 1e9;
-        $n = (int)$this->carry;
+        $this->carry += ($rate * $dt) / 1e9;
+        $n = (int) $this->carry;
         if ($n === 0) {
             return [$this->shown, true];
         }
@@ -73,24 +78,34 @@ final class RevealState
         switch ($u) {
             case RevealUnit::ByWord: // up to a space, or to an ideograph or a kana, each a word: past the one $i is at or inside, else up to the next
                 $at = $i;
-                while ($i > 0 && $i < strlen($src) && (ord($src[$i]) & 0xC0) === 0x80) { $i--; }
+                while ($i > 0 && $i < strlen($src) && (ord($src[$i]) & 0xC0) === 0x80) {
+                    $i--;
+                }
                 while ($i < $target && $src[$i] !== ' ' && $src[$i] !== "\n") {
                     $n = ord($src[$i]) < 0x80 ? 1 : (ord($src[$i]) < 0xE0 ? 2 : (ord($src[$i]) < 0xF0 ? 3 : 4));
                     if ($n >= 3 && \MyPHP\Text\Boundaries::standsAlone(mb_ord(substr($src, $i, $n), 'UTF-8'))) {
-                        if ($i <= $at) { $i += $n; }
+                        if ($i <= $at) {
+                            $i += $n;
+                        }
                         break;
                     }
                     $i += $n;
                 }
                 $i = min($i, $target);
-                while ($i < $target && ($src[$i] === ' ' || $src[$i] === "\n")) { $i++; }
+                while ($i < $target && ($src[$i] === ' ' || $src[$i] === "\n")) {
+                    $i++;
+                }
                 break;
-            case RevealUnit::BySentence: case RevealUnit::ByLine: case RevealUnit::ByParagraph:
+            case RevealUnit::BySentence:
+            case RevealUnit::ByLine:
+            case RevealUnit::ByParagraph:
                 $e = self::unitEnd($src, $i, $target, $u);
                 $i = $e >= 0 ? $e : $target;
                 break;
         }
-        while ($i < $target && (ord($src[$i]) & 0xC0) === 0x80) { $i++; }
+        while ($i < $target && (ord($src[$i]) & 0xC0) === 0x80) {
+            $i++;
+        }
         return $i;
     }
 
@@ -109,17 +124,26 @@ final class RevealState
                     $b = ord($src[$j]);
                     $r = substr($src, $j, $b < 0x80 ? 1 : ($b < 0xE0 ? 2 : ($b < 0xF0 ? 3 : 4)));
                     $j += strlen($r);
-                    if ($j > $limit) { break; }
+                    if ($j > $limit) {
+                        break;
+                    }
                     switch ($r) {
                         case "\n":
                             return $j;
-                        case '.': case '!': case '?': case '…':
-                            while ($j < $limit && str_contains("\"')]*_", $src[$j])) { $j++; } // closing quotes and brackets go with it, then a space
+                        case '.':
+                        case '!':
+                        case '?':
+                        case '…':
+                            while ($j < $limit && str_contains("\"')]*_", $src[$j])) {
+                                $j++;
+                            } // closing quotes and brackets go with it, then a space
                             if ($j < $limit && ($src[$j] === ' ' || $src[$j] === "\n")) {
                                 return $j + 1;
                             }
                             break;
-                        case '。': case '！': case '？':
+                        case '。':
+                        case '！':
+                        case '？':
                             return $j;
                     }
                 }
@@ -133,7 +157,9 @@ final class RevealState
         $r ??= new Reveal();
         $fade = $r->fade == 0 ? 0.3 : $r->fade;
         $k = 0; // marks done fading are gone
-        while ($k < count($this->marks) && ($fade < 0 || ($now - $this->marks[$k][1]) / 1e9 >= $fade)) { $k++; }
+        while ($k < count($this->marks) && ($fade < 0 || (($now - $this->marks[$k][1]) / 1e9) >= $fade)) {
+            $k++;
+        }
         $this->marks = array_slice($this->marks, $k);
         if ($this->marks === [] || $fade < 0 || $reduceMotion) {
             $this->marks = [];
@@ -145,13 +171,18 @@ final class RevealState
             if ($src < $marks[0][0]) {
                 return 1.0;
             }
-            $lo = 0; $hi = count($marks); // the last mark at or before src
+            $lo = 0;
+            $hi = count($marks); // the last mark at or before src
             while ($lo < $hi) {
                 $m = intdiv($lo + $hi, 2);
-                if ($marks[$m][0] <= $src) { $lo = $m + 1; } else { $hi = $m; }
+                if ($marks[$m][0] <= $src) {
+                    $lo = $m + 1;
+                } else {
+                    $hi = $m;
+                }
             }
-            $a = ($now - $marks[$lo - 1][1]) / 1e9 / $fade;
-            return min(1.0, (int)(self::easeOut($a) * 16) / 16); // quantized, so that the spans of text alike stay one
+            $a = (($now - $marks[$lo - 1][1]) / 1e9) / $fade;
+            return min(1.0, (int) (self::easeOut($a) * 16) / 16); // quantized, so that the spans of text alike stay one
         };
     }
 
@@ -159,9 +190,12 @@ final class RevealState
     {
         $t = min(max($t, 0.0), 1.0);
         $u = 1 - $t;
-        return 1 - $u * $u * $u;
+        return 1 - ($u * $u * $u);
     }
 
     /** Whether text still fades in. */
-    public function fading(): bool { return $this->marks !== []; }
+    public function fading(): bool
+    {
+        return $this->marks !== [];
+    }
 }

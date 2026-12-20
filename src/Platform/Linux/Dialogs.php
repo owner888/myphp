@@ -1,11 +1,17 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Linux;
 
 use FFI\CData;
-use MyPHP\{App, L10n, MessageOptions, MessageResult, OpenDialogOptions, SaveDialogOptions};
+use MyPHP\App;
+use MyPHP\L10n;
+use MyPHP\MessageOptions;
+use MyPHP\MessageResult;
+use MyPHP\OpenDialogOptions;
 use MyPHP\Platform;
+use MyPHP\SaveDialogOptions;
 
 /**
  * GTK's dialogs: the file chooser through
@@ -25,9 +31,16 @@ final class Dialogs implements Platform\Dialogs
     {
         $f = Gtk::ffi();
         $t = L10n::in(App::locale());
-        [$action, $title] = $o->directory ? [self::ACTION_SELECT_FOLDER, $t->get('selectFolder')] : [self::ACTION_OPEN, $t->get('open')];
-        $fc = $f->gtk_file_chooser_native_new($o->title !== '' ? $o->title : $title, self::parent($o->parent), $action,
-            $o->buttonLabel !== '' ? $o->buttonLabel : '_' . $t->get('open'), '_' . $t->get('cancel'));
+        [$action, $title] = $o->directory
+            ? [self::ACTION_SELECT_FOLDER, $t->get('selectFolder')]
+            : [self::ACTION_OPEN, $t->get('open')];
+        $fc = $f->gtk_file_chooser_native_new(
+            $o->title !== '' ? $o->title : $title,
+            self::parent($o->parent),
+            $action,
+            $o->buttonLabel !== '' ? $o->buttonLabel : '_' . $t->get('open'),
+            '_' . $t->get('cancel'),
+        );
         $f->gtk_file_chooser_set_select_multiple($fc, $o->multiple ? 1 : 0);
         $f->gtk_file_chooser_set_create_folders($fc, $o->createDirectories ? 1 : 0);
         self::setup($fc, $o->defaultPath, $o->filters, $o->showHiddenFiles, false);
@@ -48,8 +61,13 @@ final class Dialogs implements Platform\Dialogs
     {
         $f = Gtk::ffi();
         $t = L10n::in(App::locale());
-        $fc = $f->gtk_file_chooser_native_new($o->title !== '' ? $o->title : $t->get('save'), self::parent($o->parent), self::ACTION_SAVE,
-            $o->buttonLabel !== '' ? $o->buttonLabel : '_' . $t->get('save'), '_' . $t->get('cancel'));
+        $fc = $f->gtk_file_chooser_native_new(
+            $o->title !== '' ? $o->title : $t->get('save'),
+            self::parent($o->parent),
+            self::ACTION_SAVE,
+            $o->buttonLabel !== '' ? $o->buttonLabel : '_' . $t->get('save'),
+            '_' . $t->get('cancel'),
+        );
         $f->gtk_file_chooser_set_do_overwrite_confirmation($fc, 1);
         $f->gtk_file_chooser_set_create_folders($fc, $o->createDirectories ? 1 : 0);
         self::setup($fc, $o->defaultPath, $o->filters, $o->showHiddenFiles, true);
@@ -75,12 +93,17 @@ final class Dialogs implements Platform\Dialogs
                 $f->gtk_file_chooser_set_current_folder($fc, $defaultPath);
             } else {
                 $f->gtk_file_chooser_set_current_folder($fc, dirname($defaultPath));
-                if ($save) { $f->gtk_file_chooser_set_current_name($fc, basename($defaultPath)); }
+                if ($save) {
+                    $f->gtk_file_chooser_set_current_name($fc, basename($defaultPath));
+                }
             }
         }
         foreach ($filters as $filter) {
             $ff = $f->gtk_file_filter_new();
-            $f->gtk_file_filter_set_name($ff, $filter->name !== '' ? $filter->name : implode(', ', $filter->extensions));
+            $f->gtk_file_filter_set_name(
+                $ff,
+                $filter->name !== '' ? $filter->name : implode(', ', $filter->extensions),
+            );
             foreach ($filter->extensions as $e) {
                 $e = ltrim($e, '.');
                 if ($e === '*') {
@@ -88,7 +111,9 @@ final class Dialogs implements Platform\Dialogs
                     continue;
                 }
                 $f->gtk_file_filter_add_pattern($ff, "*.$e");
-                if (strtoupper($e) !== $e) { $f->gtk_file_filter_add_pattern($ff, '*.' . strtoupper($e)); }
+                if (strtoupper($e) !== $e) {
+                    $f->gtk_file_filter_add_pattern($ff, '*.' . strtoupper($e));
+                }
             }
             $f->gtk_file_chooser_add_filter($fc, $ff);
         }
@@ -99,7 +124,9 @@ final class Dialogs implements Platform\Dialogs
     {
         $f = Gtk::ffi();
         $dlg = self::dialog($o->parent, $o->type, $o->message !== '' ? $o->message : $o->title, $o->detail);
-        if ($o->title !== '') { $f->gtk_window_set_title($dlg, $o->title); }
+        if ($o->title !== '') {
+            $f->gtk_window_set_title($dlg, $o->title);
+        }
         foreach ($buttons as $i => $label) {
             $b = $f->gtk_dialog_add_button($dlg, $label, $i);
             if (in_array($i, $o->destructiveButtons, true)) {
@@ -115,7 +142,10 @@ final class Dialogs implements Platform\Dialogs
             $f->gtk_widget_show($check);
         }
         $response = $f->gtk_dialog_run($dlg);
-        $result = new MessageResult($response < 0 ? $cancel : $response, $check !== null && $f->gtk_toggle_button_get_active($check)); // below 0: Escape or the window's close button
+        $result = new MessageResult(
+            $response < 0 ? $cancel : $response,
+            $check !== null && $f->gtk_toggle_button_get_active($check),
+        ); // below 0: Escape or the window's close button
         $f->gtk_widget_destroy($dlg);
         return $result;
     }
@@ -125,8 +155,13 @@ final class Dialogs implements Platform\Dialogs
      * wrong with the text, as $check says while it is typed, shows under
      * the field with OK disabled.
      */
-    public function prompt(?\MyPHP\Window $window, string $prompt, string $default, string $detail = '', ?\Closure $check = null): ?string
-    {
+    public function prompt(
+        ?\MyPHP\Window $window,
+        string $prompt,
+        string $default,
+        string $detail = '',
+        ?\Closure $check = null,
+    ): ?string {
         $f = Gtk::ffi();
         $dlg = $this->okCancel($window, $prompt, $detail);
         $area = $f->gtk_message_dialog_get_message_area($dlg);
@@ -156,8 +191,13 @@ final class Dialogs implements Platform\Dialogs
     }
 
     /** A user's name and password (IINA's), the fields' placeholders $user and $password. @return ?array{0: string, 1: string} */
-    public function login(?\MyPHP\Window $window, string $prompt, string $detail, string $user, string $password): ?array
-    {
+    public function login(
+        ?\MyPHP\Window $window,
+        string $prompt,
+        string $detail,
+        string $user,
+        string $password,
+    ): ?array {
         $f = Gtk::ffi();
         $dlg = $this->okCancel($window, $prompt, $detail);
         $area = $f->gtk_message_dialog_get_message_area($dlg);
@@ -166,12 +206,16 @@ final class Dialogs implements Platform\Dialogs
             $entry = $f->gtk_entry_new();
             $f->gtk_entry_set_placeholder_text($entry, $placeholder);
             $f->gtk_entry_set_activates_default($entry, 1);
-            if ($i === 1) { $f->gtk_entry_set_visibility($entry, 0); }
+            if ($i === 1) {
+                $f->gtk_entry_set_visibility($entry, 0);
+            }
             $f->gtk_container_add($area, $entry);
             $f->gtk_widget_show($entry);
             $fields[] = $entry;
         }
-        $got = $f->gtk_dialog_run($dlg) === self::RESPONSE_OK ? [$f->gtk_entry_get_text($fields[0]), $f->gtk_entry_get_text($fields[1])] : null;
+        $got = $f->gtk_dialog_run($dlg) === self::RESPONSE_OK
+            ? [$f->gtk_entry_get_text($fields[0]), $f->gtk_entry_get_text($fields[1])]
+            : null;
         $f->gtk_widget_destroy($dlg);
         return $got;
     }
@@ -199,7 +243,14 @@ final class Dialogs implements Platform\Dialogs
     private static function dialog(?\MyPHP\Window $parent, string $type, string $message, string $detail): CData
     {
         $f = Gtk::ffi();
-        $dlg = $f->gtk_message_dialog_new(self::parent($parent), self::MODAL | self::DESTROY_WITH_PARENT, self::TYPES[$type] ?? 4, 0, '%s', $message); // GTK_MESSAGE_OTHER, GTK_BUTTONS_NONE
+        $dlg = $f->gtk_message_dialog_new(
+            self::parent($parent),
+            self::MODAL | self::DESTROY_WITH_PARENT,
+            self::TYPES[$type] ?? 4,
+            0,
+            '%s',
+            $message,
+        ); // GTK_MESSAGE_OTHER, GTK_BUTTONS_NONE
         if ($detail !== '') {
             $f->gtk_message_dialog_format_secondary_text($dlg, '%s', $detail);
         }

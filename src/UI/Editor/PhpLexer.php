@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
@@ -16,13 +17,16 @@ namespace MyPHP\UI\Editor;
 final class PhpLexer implements Tokenizer
 {
     private const HEREDOC = 0xf0, NOWDOC = 0xf1;
+
     /** The labels of the heredocs met, by number, and their numbers: the same label is the same state. @var list<string> */
     private static array $labels = [];
     /** @var array<string, int> */
     private static array $numbers = [];
 
     /** $code lexes the rest: its line comments are //, not #, which this finds. */
-    public function __construct(private readonly Lexer $code) {}
+    public function __construct(
+        private readonly Lexer $code,
+    ) {}
 
     public function tokenize(string $line, int $state, array $tokens): array
     {
@@ -32,15 +36,31 @@ final class PhpLexer implements Tokenizer
         }
         $label = self::$labels[$state >> 8];
         if (preg_match('/^([ \t]*)' . preg_quote($label, '/') . '(?![A-Za-z0-9_\x80-\xff])/', $line, $m)) {
-            if ($m[1] !== '') { Token::add($tokens, strlen($m[1]), Token::TEXT); }
+            if ($m[1] !== '') {
+                Token::add($tokens, strlen($m[1]), Token::TEXT);
+            }
             Token::add($tokens, strlen($m[0]), Token::STRING);
             return $this->code($line, strlen($m[0]), 0, $tokens);
         }
         $n = strlen($line);
         for ($i = 0; $mode === self::HEREDOC && $i < $n; $i++) { // a heredoc's $name, {$expression} and ${name} stand out, as in a "string"
-            if ($line[$i] === '\\' && $i + 1 < $n) { Token::add($tokens, $i, Token::STRING); Token::add($tokens, $i + 2, Token::ESCAPE); $i++; continue; }
-            $brace = $line[$i] === '{' && $i + 1 < $n && $line[$i + 1] === '$';
-            if (!$brace && ($line[$i] !== '$' || $i + 1 >= $n || !(Lexer::isIdentByte($line[$i + 1]) || $line[$i + 1] === '{'))) { continue; }
+            if ($line[$i] === '\\' && ($i + 1) < $n) {
+                Token::add($tokens, $i, Token::STRING);
+                Token::add($tokens, $i + 2, Token::ESCAPE);
+                $i++;
+                continue;
+            }
+            $brace = $line[$i] === '{' && ($i + 1) < $n && $line[$i + 1] === '$';
+            if (
+                !$brace
+                && (
+                    $line[$i] !== '$'
+                    || ($i + 1) >= $n
+                    || !(Lexer::isIdentByte($line[$i + 1]) || $line[$i + 1] === '{')
+                )
+            ) {
+                continue;
+            }
             Token::add($tokens, $i, Token::STRING);
             $e = $brace ? (($c = strpos($line, '}', $i)) === false ? $n : $c + 1) : Lexer::dollarEnd($line, $i);
             Token::add($tokens, $e, Token::VARIABLE);
@@ -73,7 +93,7 @@ final class PhpLexer implements Tokenizer
                 Token::add($tokens, $at + strlen($m[0]), Token::STRING);
                 Token::add($tokens, $n, Token::TEXT);
                 $number = self::$numbers[$m[2]] ??= array_push(self::$labels, $m[2]) - 1;
-                return [$tokens, ($m[1] === "'" ? self::NOWDOC : self::HEREDOC) | $number << 8];
+                return [$tokens, ($m[1] === "'" ? self::NOWDOC : self::HEREDOC) | ($number << 8)];
             default: // a tag, or an attribute's #[
                 Token::add($tokens, $at + strlen($what), Token::META);
                 return $this->code($line, $at + strlen($what), $state, $tokens);
@@ -92,10 +112,25 @@ final class PhpLexer implements Tokenizer
         foreach ($toks as [$end, $kind]) {
             if (!in_array($kind, [Token::STRING, Token::ESCAPE, Token::COMMENT, Token::VARIABLE], true)) {
                 for ($i = $start; $i < $end; $i++) {
-                    if ($line[$i] === '#') { return ($line[$i + 1] ?? '') === '[' ? [$i, '#['] : [$i, '#']; }
-                    if (substr_compare($line, '<<<', $i, 3) === 0 && preg_match('/\G<<<[ \t]*(["\']?)[A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff]*\1[ \t]*$/', $line, $m, 0, $i)) { return [$i, '<<<']; }
+                    if ($line[$i] === '#') {
+                        return ($line[$i + 1] ?? '') === '[' ? [$i, '#['] : [$i, '#'];
+                    }
+                    if (
+                        substr_compare($line, '<<<', $i, 3) === 0
+                        && preg_match(
+                            '/\G<<<[ \t]*(["\']?)[A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff]*\1[ \t]*$/',
+                            $line,
+                            $m,
+                            0,
+                            $i,
+                        )
+                    ) {
+                        return [$i, '<<<'];
+                    }
                     foreach (['<?php', '<?=', '?>'] as $tag) {
-                        if (substr_compare($line, $tag, $i, strlen($tag)) === 0) { return [$i, $tag]; }
+                        if (substr_compare($line, $tag, $i, strlen($tag)) === 0) {
+                            return [$i, $tag];
+                        }
                     }
                 }
             }
@@ -110,7 +145,13 @@ final class PhpLexer implements Tokenizer
         $start = $from;
         foreach ($toks as [$end, $kind]) {
             $end += $from;
-            if ($kind === Token::VARIABLE && $line[$start] !== '$' && preg_match('/\??->$/', rtrim(substr($line, 0, $start)))) { $kind = Token::PROPERTY; }
+            if (
+                $kind === Token::VARIABLE
+                && $line[$start] !== '$'
+                && preg_match('/\??->$/', rtrim(substr($line, 0, $start)))
+            ) {
+                $kind = Token::PROPERTY;
+            }
             Token::add($tokens, $end, $kind);
             $start = $end;
         }

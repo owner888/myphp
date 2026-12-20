@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Scene\Native;
@@ -21,20 +22,20 @@ use WeakMap;
  */
 final class MetalRenderPass
 {
-    private const PIXEL_FORMAT_RGBA8 = 70;      // MTLPixelFormatRGBA8Unorm
-    private const PIXEL_FORMAT_DEPTH32F = 252;  // MTLPixelFormatDepth32Float
-    private const PRIMITIVE_TRIANGLE = 3;       // MTLPrimitiveTypeTriangle
-    private const INDEX_TYPE_UINT32 = 1;        // MTLIndexTypeUInt32
-    private const CULL_MODE_NONE = 0;           // MTLCullModeNone
-    private const CULL_MODE_BACK = 2;           // MTLCullModeBack
-    private const WINDING_CCW = 1;              // MTLWindingCounterClockwise (0 is Clockwise)
-    private const FILL_MODE_FILL = 0;           // MTLTriangleFillModeFill
-    private const FILL_MODE_LINES = 1;          // MTLTriangleFillModeLines
-    private const LOAD_CLEAR = 2;               // MTLLoadActionClear
-    private const STORE_STORE = 1;              // MTLStoreActionStore
-    private const STORE_DONT_CARE = 0;          // MTLStoreActionDontCare
-    private const TEXTURE_SHADER_READ = 1;      // MTLTextureUsageShaderRead
-    private const TEXTURE_RENDER_TARGET = 4;    // MTLTextureUsageRenderTarget
+    private const PIXEL_FORMAT_RGBA8 = 70; // MTLPixelFormatRGBA8Unorm
+    private const PIXEL_FORMAT_DEPTH32F = 252; // MTLPixelFormatDepth32Float
+    private const PRIMITIVE_TRIANGLE = 3; // MTLPrimitiveTypeTriangle
+    private const INDEX_TYPE_UINT32 = 1; // MTLIndexTypeUInt32
+    private const CULL_MODE_NONE = 0; // MTLCullModeNone
+    private const CULL_MODE_BACK = 2; // MTLCullModeBack
+    private const WINDING_CCW = 1; // MTLWindingCounterClockwise (0 is Clockwise)
+    private const FILL_MODE_FILL = 0; // MTLTriangleFillModeFill
+    private const FILL_MODE_LINES = 1; // MTLTriangleFillModeLines
+    private const LOAD_CLEAR = 2; // MTLLoadActionClear
+    private const STORE_STORE = 1; // MTLStoreActionStore
+    private const STORE_DONT_CARE = 0; // MTLStoreActionDontCare
+    private const TEXTURE_SHADER_READ = 1; // MTLTextureUsageShaderRead
+    private const TEXTURE_RENDER_TARGET = 4; // MTLTextureUsageRenderTarget
     private const SHADOW_MAP_SIZE = 1024;
 
     private static ?self $instance = null;
@@ -307,9 +308,14 @@ final class MetalRenderPass
     private function initPipeline(): void
     {
         $err = ObjC::$c->new('void*');
-        $lib = ObjC::msg('p:ppp', $this->device, 'newLibraryWithSource:options:error:',
-            ObjC::str(self::SHADER_MSL), null, FFI::addr($err))
-            ?? throw new RuntimeException('Metal 3D shader compile error');
+        $lib = ObjC::msg(
+            'p:ppp',
+            $this->device,
+            'newLibraryWithSource:options:error:',
+            ObjC::str(self::SHADER_MSL),
+            null,
+            FFI::addr($err),
+        ) ?? throw new RuntimeException('Metal 3D shader compile error');
 
         $vfn = ObjC::msg('p:p', $lib, 'newFunctionWithName:', ObjC::str('v_scene'));
         $ffn = ObjC::msg('p:p', $lib, 'newFunctionWithName:', ObjC::str('f_scene'));
@@ -321,13 +327,21 @@ final class MetalRenderPass
         $layouts = ObjC::msg('p:', $vdesc, 'layouts');
 
         $a0 = ObjC::msg('p:L', $attrs, 'objectAtIndexedSubscript:', 0);
-        ObjC::msg('v:L', $a0, 'setFormat:', 30); ObjC::msg('v:L', $a0, 'setOffset:', 0); ObjC::msg('v:L', $a0, 'setBufferIndex:', 0);
+        ObjC::msg('v:L', $a0, 'setFormat:', 30);
+        ObjC::msg('v:L', $a0, 'setOffset:', 0);
+        ObjC::msg('v:L', $a0, 'setBufferIndex:', 0);
         $a1 = ObjC::msg('p:L', $attrs, 'objectAtIndexedSubscript:', 1);
-        ObjC::msg('v:L', $a1, 'setFormat:', 30); ObjC::msg('v:L', $a1, 'setOffset:', 12); ObjC::msg('v:L', $a1, 'setBufferIndex:', 0);
+        ObjC::msg('v:L', $a1, 'setFormat:', 30);
+        ObjC::msg('v:L', $a1, 'setOffset:', 12);
+        ObjC::msg('v:L', $a1, 'setBufferIndex:', 0);
         $a2 = ObjC::msg('p:L', $attrs, 'objectAtIndexedSubscript:', 2);
-        ObjC::msg('v:L', $a2, 'setFormat:', 29); ObjC::msg('v:L', $a2, 'setOffset:', 24); ObjC::msg('v:L', $a2, 'setBufferIndex:', 0);
+        ObjC::msg('v:L', $a2, 'setFormat:', 29);
+        ObjC::msg('v:L', $a2, 'setOffset:', 24);
+        ObjC::msg('v:L', $a2, 'setBufferIndex:', 0);
         $a3 = ObjC::msg('p:L', $attrs, 'objectAtIndexedSubscript:', 3);
-        ObjC::msg('v:L', $a3, 'setFormat:', 31); ObjC::msg('v:L', $a3, 'setOffset:', 32); ObjC::msg('v:L', $a3, 'setBufferIndex:', 0);
+        ObjC::msg('v:L', $a3, 'setFormat:', 31);
+        ObjC::msg('v:L', $a3, 'setOffset:', 32);
+        ObjC::msg('v:L', $a3, 'setBufferIndex:', 0);
 
         $l0 = ObjC::msg('p:L', $layouts, 'objectAtIndexedSubscript:', 0);
         ObjC::msg('v:L', $l0, 'setStride:', Mesh::VERTEX_STRIDE);
@@ -342,8 +356,13 @@ final class MetalRenderPass
         ObjC::msg('v:L', $desc, 'setDepthAttachmentPixelFormat:', self::PIXEL_FORMAT_DEPTH32F);
         ObjC::msg('v:p', $desc, 'setVertexDescriptor:', $vdesc);
 
-        $this->pipelineState = ObjC::msg('p:pp', $this->device, 'newRenderPipelineStateWithDescriptor:error:', $desc, FFI::addr($err))
-            ?? throw new RuntimeException('Metal 3D pipeline state creation failed');
+        $this->pipelineState = ObjC::msg(
+            'p:pp',
+            $this->device,
+            'newRenderPipelineStateWithDescriptor:error:',
+            $desc,
+            FFI::addr($err),
+        ) ?? throw new RuntimeException('Metal 3D pipeline state creation failed');
 
         // 2. Shadow Depth-Only Pipeline
         $sDesc = ObjC::msg('p:', ObjC::alloc('MTLRenderPipelineDescriptor'), 'init');
@@ -352,8 +371,13 @@ final class MetalRenderPass
         ObjC::msg('v:L', $sDesc, 'setDepthAttachmentPixelFormat:', self::PIXEL_FORMAT_DEPTH32F);
         ObjC::msg('v:p', $sDesc, 'setVertexDescriptor:', $vdesc);
 
-        $this->shadowPipelineState = ObjC::msg('p:pp', $this->device, 'newRenderPipelineStateWithDescriptor:error:', $sDesc, FFI::addr($err))
-            ?? throw new RuntimeException('Metal shadow pipeline state creation failed');
+        $this->shadowPipelineState = ObjC::msg(
+            'p:pp',
+            $this->device,
+            'newRenderPipelineStateWithDescriptor:error:',
+            $sDesc,
+            FFI::addr($err),
+        ) ?? throw new RuntimeException('Metal shadow pipeline state creation failed');
     }
 
     private function initDepthStencil(): void
@@ -362,31 +386,63 @@ final class MetalRenderPass
         ObjC::msg('v:L', $desc, 'setDepthCompareFunction:', 1); // MTLCompareFunctionLess
         ObjC::msg('v:b', $desc, 'setDepthWriteEnabled:', true);
 
-        $this->depthStencilState = ObjC::msg('p:p', $this->device, 'newDepthStencilStateWithDescriptor:', $desc)
-            ?? throw new RuntimeException('Metal depth stencil state creation failed');
+        $this->depthStencilState = ObjC::msg(
+            'p:p',
+            $this->device,
+            'newDepthStencilStateWithDescriptor:',
+            $desc,
+        ) ?? throw new RuntimeException('Metal depth stencil state creation failed');
     }
 
     private function initWhiteTexture(): void
     {
-        $desc = ObjC::msg('p:LLLb', ObjC::cls('MTLTextureDescriptor'), 'texture2DDescriptorWithPixelFormat:width:height:mipmapped:',
-            self::PIXEL_FORMAT_RGBA8, 1, 1, false);
+        $desc = ObjC::msg(
+            'p:LLLb',
+            ObjC::cls('MTLTextureDescriptor'),
+            'texture2DDescriptorWithPixelFormat:width:height:mipmapped:',
+            self::PIXEL_FORMAT_RGBA8,
+            1,
+            1,
+            false,
+        );
         ObjC::msg('v:L', $desc, 'setUsage:', self::TEXTURE_SHADER_READ);
         $this->whiteTexture = ObjC::msg('p:p', $this->device, 'newTextureWithDescriptor:', $desc);
 
         $region = ObjC::$c->new('MTLRegion');
-        $region->w = 1; $region->h = 1; $region->d = 1;
+        $region->w = 1;
+        $region->h = 1;
+        $region->d = 1;
         $white = "\xff\xff\xff\xff";
-        ObjC::msg('v:RLpL', $this->whiteTexture, 'replaceRegion:mipmapLevel:withBytes:bytesPerRow:', $region, 0, $white, 4);
+        ObjC::msg(
+            'v:RLpL',
+            $this->whiteTexture,
+            'replaceRegion:mipmapLevel:withBytes:bytesPerRow:',
+            $region,
+            0,
+            $white,
+            4,
+        );
     }
 
     private function initShadowMap(): void
     {
-        $desc = ObjC::msg('p:LLLb', ObjC::cls('MTLTextureDescriptor'), 'texture2DDescriptorWithPixelFormat:width:height:mipmapped:',
-            self::PIXEL_FORMAT_DEPTH32F, self::SHADOW_MAP_SIZE, self::SHADOW_MAP_SIZE, false);
+        $desc = ObjC::msg(
+            'p:LLLb',
+            ObjC::cls('MTLTextureDescriptor'),
+            'texture2DDescriptorWithPixelFormat:width:height:mipmapped:',
+            self::PIXEL_FORMAT_DEPTH32F,
+            self::SHADOW_MAP_SIZE,
+            self::SHADOW_MAP_SIZE,
+            false,
+        );
         ObjC::msg('v:L', $desc, 'setUsage:', self::TEXTURE_SHADER_READ | self::TEXTURE_RENDER_TARGET);
         ObjC::msg('v:L', $desc, 'setStorageMode:', 2); // private
-        $this->shadowMapTexture = ObjC::msg('p:p', $this->device, 'newTextureWithDescriptor:', $desc)
-            ?? throw new RuntimeException('Metal shadow map allocation failed');
+        $this->shadowMapTexture = ObjC::msg(
+            'p:p',
+            $this->device,
+            'newTextureWithDescriptor:',
+            $desc,
+        ) ?? throw new RuntimeException('Metal shadow map allocation failed');
     }
 
     private function textureFor(?Image $img): mixed
@@ -404,17 +460,34 @@ final class MetalRenderPass
             ObjC::msg('v:', $tex, 'release');
         }
 
-        $desc = ObjC::msg('p:LLLb', ObjC::cls('MTLTextureDescriptor'), 'texture2DDescriptorWithPixelFormat:width:height:mipmapped:',
-            self::PIXEL_FORMAT_RGBA8, $img->w, $img->h, false);
+        $desc = ObjC::msg(
+            'p:LLLb',
+            ObjC::cls('MTLTextureDescriptor'),
+            'texture2DDescriptorWithPixelFormat:width:height:mipmapped:',
+            self::PIXEL_FORMAT_RGBA8,
+            $img->w,
+            $img->h,
+            false,
+        );
         ObjC::msg('v:L', $desc, 'setUsage:', self::TEXTURE_SHADER_READ);
-        $newTex = ObjC::msg('p:p', $this->device, 'newTextureWithDescriptor:', $desc)
-            ?? throw new RuntimeException('Scene: failed to allocate 3D texture');
+        $newTex = ObjC::msg('p:p', $this->device, 'newTextureWithDescriptor:', $desc) ?? throw new RuntimeException(
+            'Scene: failed to allocate 3D texture',
+        );
 
         $region = $this->region ??= ObjC::$c->new('MTLRegion');
         $region->x = $region->y = $region->z = 0;
-        $region->w = $img->w; $region->h = $img->h; $region->d = 1;
-        ObjC::msg('v:RLpL', $newTex, 'replaceRegion:mipmapLevel:withBytes:bytesPerRow:',
-            $region, 0, ObjC::$c->cast('void*', $img->address()), $img->w * 4);
+        $region->w = $img->w;
+        $region->h = $img->h;
+        $region->d = 1;
+        ObjC::msg(
+            'v:RLpL',
+            $newTex,
+            'replaceRegion:mipmapLevel:withBytes:bytesPerRow:',
+            $region,
+            0,
+            ObjC::$c->cast('void*', $img->address()),
+            $img->w * 4,
+        );
         $img->uploaded();
 
         $this->gpuTextures[$img] = [$newTex, $img->version];
@@ -428,13 +501,21 @@ final class MetalRenderPass
             return $this->depthTextures[$key];
         }
 
-        $desc = ObjC::msg('p:LLLb', ObjC::cls('MTLTextureDescriptor'), 'texture2DDescriptorWithPixelFormat:width:height:mipmapped:',
-            self::PIXEL_FORMAT_DEPTH32F, $w, $h, false);
+        $desc = ObjC::msg(
+            'p:LLLb',
+            ObjC::cls('MTLTextureDescriptor'),
+            'texture2DDescriptorWithPixelFormat:width:height:mipmapped:',
+            self::PIXEL_FORMAT_DEPTH32F,
+            $w,
+            $h,
+            false,
+        );
         ObjC::msg('v:L', $desc, 'setUsage:', self::TEXTURE_RENDER_TARGET);
         ObjC::msg('v:L', $desc, 'setStorageMode:', 2);
 
-        $tex = ObjC::msg('p:p', $this->device, 'newTextureWithDescriptor:', $desc)
-            ?? throw new RuntimeException('Metal depth texture allocation failed');
+        $tex = ObjC::msg('p:p', $this->device, 'newTextureWithDescriptor:', $desc) ?? throw new RuntimeException(
+            'Metal depth texture allocation failed',
+        );
 
         if (count($this->depthTextures) > 8) {
             foreach ($this->depthTextures as $old) {
@@ -451,7 +532,7 @@ final class MetalRenderPass
      */
     public function render(Scene $scene, int $width, int $height, mixed $targetColorTexture, mixed $commandBuffer): void
     {
-        $aspect = (float)$width / max(1.0, (float)$height);
+        $aspect = (float) $width / max(1.0, (float) $height);
         $view = $scene->camera->viewMatrix();
         $proj = $scene->camera->projectionMatrix($aspect);
         $viewProj = $proj->multiply($view);
@@ -489,7 +570,8 @@ final class MetalRenderPass
                 $model = $entity->modelMatrix();
                 $mvp = $isInstanced ? $viewProj : $viewProj->multiply($model);
 
-                $uniformBinary = $mvp->toBinary()
+                $uniformBinary =
+                    $mvp->toBinary()
                     . $model->toBinary()
                     . pack('f4', $lDir->x, $lDir->y, $lDir->z, 0.0)
                     . pack('f4', $lc[0], $lc[1], $lc[2], $isInstanced ? 1.0 : 0.0)
@@ -504,12 +586,29 @@ final class MetalRenderPass
                 if ($isInstanced) {
                     $entity->uploadInstancesMetal($this->device);
                     ObjC::msg('v:pLL', $sEnc, 'setVertexBuffer:offset:atIndex:', $entity->nativeInstanceBuffer, 0, 2);
-                    ObjC::msg('v:LLLpLL', $sEnc, 'drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffset:instanceCount:',
-                        self::PRIMITIVE_TRIANGLE, $mesh->indexCount, self::INDEX_TYPE_UINT32, $mesh->nativeIndexBuffer, 0, $entity->instanceCount);
+                    ObjC::msg(
+                        'v:LLLpLL',
+                        $sEnc,
+                        'drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffset:instanceCount:',
+                        self::PRIMITIVE_TRIANGLE,
+                        $mesh->indexCount,
+                        self::INDEX_TYPE_UINT32,
+                        $mesh->nativeIndexBuffer,
+                        0,
+                        $entity->instanceCount,
+                    );
                 } else {
                     ObjC::msg('v:pLL', $sEnc, 'setVertexBuffer:offset:atIndex:', $mesh->nativeVertexBuffer, 0, 2);
-                    ObjC::msg('v:LLLpL', $sEnc, 'drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffset:',
-                        self::PRIMITIVE_TRIANGLE, $mesh->indexCount, self::INDEX_TYPE_UINT32, $mesh->nativeIndexBuffer, 0);
+                    ObjC::msg(
+                        'v:LLLpL',
+                        $sEnc,
+                        'drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffset:',
+                        self::PRIMITIVE_TRIANGLE,
+                        $mesh->indexCount,
+                        self::INDEX_TYPE_UINT32,
+                        $mesh->nativeIndexBuffer,
+                        0,
+                    );
                 }
             }
             ObjC::msg('v:', $sEnc, 'endEncoding');
@@ -548,7 +647,7 @@ final class MetalRenderPass
 
             $mat = $entity->material;
             $tex = $this->textureFor($mat->texture);
-            $pixelated = ($mat->texture?->pixelated ?? false) ? 1.0 : 0.0;
+            $pixelated = $mat->texture?->pixelated ?? false ? 1.0 : 0.0;
 
             $isInstanced = $entity->instanceCount > 0;
             $model = $entity->modelMatrix();
@@ -556,7 +655,8 @@ final class MetalRenderPass
 
             // Pack 352-byte Uniforms (ambientColor.w carries material->rimStrength)
             $ac = $scene->ambientColor;
-            $uniformBinary = $mvp->toBinary()
+            $uniformBinary =
+                $mvp->toBinary()
                 . $model->toBinary()
                 . pack('f4', $lDir->x, $lDir->y, $lDir->z, $pixelated)
                 . pack('f4', $lc[0], $lc[1], $lc[2], $isInstanced ? 1.0 : 0.0)
@@ -565,7 +665,12 @@ final class MetalRenderPass
                 . pack('f4', $camPos->x, $camPos->y, $camPos->z, $mat->packedSpecularParam())
                 . $lightingExt;
 
-            ObjC::msg('v:L', $enc, 'setTriangleFillMode:', $mat->wireframe ? self::FILL_MODE_LINES : self::FILL_MODE_FILL);
+            ObjC::msg(
+                'v:L',
+                $enc,
+                'setTriangleFillMode:',
+                $mat->wireframe ? self::FILL_MODE_LINES : self::FILL_MODE_FILL,
+            );
             ObjC::msg('v:L', $enc, 'setCullMode:', $mat->wireframe ? self::CULL_MODE_NONE : self::CULL_MODE_BACK);
 
             ObjC::msg('v:pLL', $enc, 'setVertexBytes:length:atIndex:', $uniformBinary, 352, 1);
@@ -576,12 +681,29 @@ final class MetalRenderPass
             if ($isInstanced) {
                 $entity->uploadInstancesMetal($this->device);
                 ObjC::msg('v:pLL', $enc, 'setVertexBuffer:offset:atIndex:', $entity->nativeInstanceBuffer, 0, 2);
-                ObjC::msg('v:LLLpLL', $enc, 'drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffset:instanceCount:',
-                    self::PRIMITIVE_TRIANGLE, $mesh->indexCount, self::INDEX_TYPE_UINT32, $mesh->nativeIndexBuffer, 0, $entity->instanceCount);
+                ObjC::msg(
+                    'v:LLLpLL',
+                    $enc,
+                    'drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffset:instanceCount:',
+                    self::PRIMITIVE_TRIANGLE,
+                    $mesh->indexCount,
+                    self::INDEX_TYPE_UINT32,
+                    $mesh->nativeIndexBuffer,
+                    0,
+                    $entity->instanceCount,
+                );
             } else {
                 ObjC::msg('v:pLL', $enc, 'setVertexBuffer:offset:atIndex:', $mesh->nativeVertexBuffer, 0, 2);
-                ObjC::msg('v:LLLpL', $enc, 'drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffset:',
-                    self::PRIMITIVE_TRIANGLE, $mesh->indexCount, self::INDEX_TYPE_UINT32, $mesh->nativeIndexBuffer, 0);
+                ObjC::msg(
+                    'v:LLLpL',
+                    $enc,
+                    'drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffset:',
+                    self::PRIMITIVE_TRIANGLE,
+                    $mesh->indexCount,
+                    self::INDEX_TYPE_UINT32,
+                    $mesh->nativeIndexBuffer,
+                    0,
+                );
             }
         }
 

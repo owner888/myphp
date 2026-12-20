@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -26,7 +27,7 @@ final class Paths
         if (self::isAbsolute($path)) {
             return $path;
         }
-        $base ??= (string)getcwd();
+        $base ??= (string) getcwd();
         return rtrim($base, PHP_OS_FAMILY === 'Windows' ? '\\/' : '/') . DIRECTORY_SEPARATOR . $path;
     }
 }

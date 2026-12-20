@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native\FileWatch;
@@ -27,7 +28,7 @@ final class Fs
     /** @return array{0: int, 1: int, 2: int, 3: int, 4: int} */
     public static function lstat(string $path): array
     {
-        for ($attempt = 0; ; $attempt++) {
+        for ($attempt = 0;; $attempt++) {
             clearstatcache();
             $st = @lstat($path);
             if ($st !== false) {
@@ -43,6 +44,7 @@ final class Fs
             if (self::c()->lstat($path, FFI::addr($buf)) !== 0 || $attempt === 2) {
                 throw self::error('lstat', $path);
             }
+
             // It appeared in between: look again.
         }
     }
@@ -50,7 +52,7 @@ final class Fs
     /** The names in directory $path, without "." and "..". @return list<string> */
     public static function readDir(string $path): array
     {
-        for ($attempt = 0; ; $attempt++) {
+        for ($attempt = 0;; $attempt++) {
             $names = @scandir($path, SCANDIR_SORT_NONE);
             if ($names !== false) {
                 return array_values(array_filter($names, fn(string $n): bool => $n !== '.' && $n !== '..'));
@@ -78,7 +80,9 @@ final class Fs
             $names = [];
             foreach (self::readDir($path) as $name) {
                 try {
-                    if (self::isDir(self::lstat("$path/$name"))) { $names[] = $name; }
+                    if (self::isDir(self::lstat("$path/$name"))) {
+                        $names[] = $name;
+                    }
                 } catch (FsError) {
                     // gone in between
                 }
@@ -173,7 +177,13 @@ final class Fs
     public static function strerror(int $errno): string
     {
         if (PHP_OS_FAMILY === 'Windows') {
-            return [self::ENOENT => 'no such file or directory', self::EACCES => 'permission denied', self::ENOTDIR => 'not a directory'][$errno] ?? 'input/output error';
+            return (
+                [
+                    self::ENOENT => 'no such file or directory',
+                    self::EACCES => 'permission denied',
+                    self::ENOTDIR => 'not a directory',
+                ][$errno] ?? 'input/output error'
+            );
         }
         return lcfirst(FFI::string(self::c()->strerror($errno)));
     }
@@ -197,7 +207,13 @@ final class Fs
      */
     public static function same(?array $a, ?array $b): bool
     {
-        return $a !== null && $b !== null && $a[0] === $b[0] && $a[1] === $b[1] && ($a[2] & self::S_IFMT) === ($b[2] & self::S_IFMT);
+        return (
+            $a !== null
+            && $b !== null
+            && $a[0] === $b[0]
+            && $a[1] === $b[1]
+            && ($a[2] & self::S_IFMT) === ($b[2] & self::S_IFMT)
+        );
     }
 
     /** What same() compares, as a key: device, inode and type. @param array{0: int, 1: int, 2: int, 3: int, 4: int} $st */
@@ -216,8 +232,16 @@ final class Fs
     {
         // struct dirent: macOS's of 64-bit inodes, glibc's otherwise.
         [$errno, $dirent] = PHP_OS_FAMILY === 'Darwin'
-            ? ['int *__error(void);', 'typedef struct { uint64_t d_ino; uint64_t d_seekoff; uint16_t d_reclen; uint16_t d_namlen; uint8_t d_type; char d_name[1024]; } dirent;']
-            : ['int *__errno_location(void);', 'typedef struct { uint64_t d_ino; int64_t d_off; uint16_t d_reclen; uint8_t d_type; char d_name[256]; } dirent;'];
-        return self::$c ??= FFI::cdef("$dirent int lstat(const char *, void *); void *opendir(const char *); dirent *readdir(void *); int closedir(void *); char *strerror(int); $errno");
+            ? [
+                'int *__error(void);',
+                'typedef struct { uint64_t d_ino; uint64_t d_seekoff; uint16_t d_reclen; uint16_t d_namlen; uint8_t d_type; char d_name[1024]; } dirent;',
+            ]
+            : [
+                'int *__errno_location(void);',
+                'typedef struct { uint64_t d_ino; int64_t d_off; uint16_t d_reclen; uint8_t d_type; char d_name[256]; } dirent;',
+            ];
+        return self::$c ??= FFI::cdef(
+            "$dirent int lstat(const char *, void *); void *opendir(const char *); dirent *readdir(void *); int closedir(void *); char *strerror(int); $errno",
+        );
     }
 }

@@ -1,9 +1,14 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\RichText;
 
-use MyPHP\Transfer\{Data, Format, FormatUnavailable, Item, Representation};
+use MyPHP\Transfer\Data;
+use MyPHP\Transfer\Format;
+use MyPHP\Transfer\FormatUnavailable;
+use MyPHP\Transfer\Item;
+use MyPHP\Transfer\Representation;
 
 /**
  * Copying and pasting rich text: the
@@ -28,26 +33,48 @@ trait ViewClipboard
     private function copySelection(): void
     {
         [$a, $z] = $this->sel();
-        if ($a === $z || $this->services === null) { return; }
+        if ($a === $z || $this->services === null) {
+            return;
+        }
         ($this->services->writeClipboardData)(self::clipboardData($this->shown->slice($a, $z)));
     }
 
     /** Replaces the selection with what the clipboard holds: the richest format the editor reads, or its plain text in the typing attributes when matching the style. */
     private function paste(bool $matchStyle): void
     {
-        if ($this->services === null) { return; }
+        if ($this->services === null) {
+            return;
+        }
         $t = null;
         if (!$matchStyle) {
-            $d = ($this->services->readClipboardData)(RichText::FORMAT, Format::HTML, RichText::RTF, Format::MARKDOWN, Format::TEXT);
+            $d = ($this->services->readClipboardData)(
+                RichText::FORMAT,
+                Format::HTML,
+                RichText::RTF,
+                Format::MARKDOWN,
+                Format::TEXT,
+            );
             $read = function (string $f) use ($d): string {
-                try { return $d->read($f); } catch (FormatUnavailable) { return ''; }
+                try {
+                    return $d->read($f);
+                } catch (FormatUnavailable) {
+                    return '';
+                }
             };
-            if (($b = $read(RichText::FORMAT)) !== '') { $t = Clip::decode($b); }
-            if ($t === null && ($b = $read(Format::HTML)) !== '') { $t = RichText::parseHTML($b); }
+            if (($b = $read(RichText::FORMAT)) !== '') {
+                $t = Clip::decode($b);
+            }
+            if ($t === null && ($b = $read(Format::HTML)) !== '') {
+                $t = RichText::parseHTML($b);
+            }
             // TextEdit, Pages and WordPad copy RTF without HTML.
-            if ($t === null && ($b = $read(RichText::RTF)) !== '') { $t = RichText::parseRTF($b); }
+            if ($t === null && ($b = $read(RichText::RTF)) !== '') {
+                $t = RichText::parseRTF($b);
+            }
             // Markdown apps and Markdown views copy it.
-            if ($t === null && ($b = $read(Format::MARKDOWN)) !== '') { $t = RichText::parseMarkdown($b); }
+            if ($t === null && ($b = $read(Format::MARKDOWN)) !== '') {
+                $t = RichText::parseMarkdown($b);
+            }
             if ($t === null && ($b = $read(Format::TEXT)) !== '') {
                 $this->insert($b);
                 return;
@@ -55,7 +82,9 @@ trait ViewClipboard
         }
         if ($t === null) {
             $s = ($this->services->readClipboard)();
-            if ($s !== '') { $this->insert($s); }
+            if ($s !== '') {
+                $this->insert($s);
+            }
             return;
         }
         $this->record(false);
@@ -67,7 +96,8 @@ trait ViewClipboard
         $caret = $a + $t->len();
         $this->selAnchor = $this->caret = $caret;
         $d->anchor = $d->caret = $caret;
-        $this->mode = self::NEW_STEP; $this->coalesce = false;
+        $this->mode = self::NEW_STEP;
+        $this->coalesce = false;
         $this->reveal = true;
     }
 }

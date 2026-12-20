@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Terminal;
@@ -35,7 +36,7 @@ final class Options
         /** Connects the terminal to something other than a program, as a remote shell; $command, $dir and $env are then ignored. */
         public ?Conn $conn = null,
         /** The font of the text: the system's monospaced font at 13 points when unset. */
-        public Font $font = new Font,
+        public Font $font = new Font(),
         /** The colors, and those in dark windows when $darkTheme is set, as Ghostty's theme = light:…,dark:…; without either, the terminal follows the window's light or dark appearance, with Terminal::lightTheme() and Terminal::darkTheme(). Until a view shows the terminal, or useTheme() gives it other colors, programs asking its colors get $theme's. */
         public ?Theme $theme = null,
         public ?Theme $darkTheme = null,
@@ -49,7 +50,7 @@ final class Options
         /** Copies what the pointer selects as the selection ends, and what Select All selects, as Ghostty's copy-on-select; Terminal::setCopyOnSelect changes it. */
         public CopyOnSelect $copyOnSelect = CopyOnSelect::CopyOnSelectNone,
         /** Scales how far the wheel and the touchpad scroll, as Ghostty's mouse-scroll-multiplier; Terminal::setScrollMultiplier changes it. */
-        public ScrollMultiplier $scrollMultiplier = new ScrollMultiplier,
+        public ScrollMultiplier $scrollMultiplier = new ScrollMultiplier(),
         /** Bind keys to actions over Terminal::defaultKeybinds(), as Ghostty's keybind option: a binding replaces the defaults of its key and modifiers, and one to ActionNone unbinds them. $noDefaultKeybinds starts from none. */
         public array $keybinds = [],
         public bool $noDefaultKeybinds = false,
@@ -69,7 +70,7 @@ final class Options
         /** Leaves the terminal's background undrawn, so that what is under the view shows through, as Ghostty's background-opacity; cells with a background of their own still draw it. */
         public bool $transparent = false,
         /** The room around the grid, in points, across ($x) and down ($y), as Ghostty's window-padding-x and window-padding-y: 6 across and 4 down when both are zero; a negative value leaves none. */
-        public Padding $padding = new Padding,
+        public Padding $padding = new Padding(),
         /** What the padding shows, as Ghostty's window-padding-color: the background, or the backgrounds of the cells nearest to it, so that a full-screen program's colors reach the edges of the view. */
         public PaddingColor $paddingColor = PaddingColor::PaddingBackground,
         /** The least contrast text has with its background, as Ghostty's minimum-contrast: a WCAG ratio from 1 (none, as when 0) to 21 (black on white). Text with less, as a program's light gray on a light theme, darkens or lightens as little as reaches it, keeping its hue; shapes (box drawing, blocks, Powerline's) keep their colors. Terminal::setMinimumContrast changes it. */
@@ -120,7 +121,7 @@ final class Options
          */
         public NotifyOnCommandFinish $notifyOnCommandFinish = NotifyOnCommandFinish::Never,
         /** How: the bell, a desktop notification through $onNotify, or both, as Ghostty's notify-on-command-finish-action. */
-        public CommandFinishAction $notifyOnCommandFinishAction = new CommandFinishAction,
+        public CommandFinishAction $notifyOnCommandFinishAction = new CommandFinishAction(),
         /** How long, in seconds, a command must have run to tell of its end, as Ghostty's notify-on-command-finish-after. */
         public float $notifyOnCommandFinishAfter = 5.0,
         /** Starts zsh and bash, run alone as the user's shell is, with myphp's shell integration (ShellIntegration), which marks their prompts and commands (OSC 133), as Ghostty's shell-integration; false starts them as they are. */

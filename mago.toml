@@ -2,10 +2,11 @@ php-version = "8.5.0"
 
 [source]
 paths = ["."]
-excludes = ["vendor", "build", "dist", ".myphp", "node_modules"]
+excludes = ["vendor", "**/vendor/**", "build", "**/build/**", "dist", "**/dist/**", ".myphp", "**/.myphp/**", "node_modules", "**/node_modules/**", "src/Net"]
 
 [formatter]
 print-width = 120
 preserve-breaking-argument-list = true
 preserve-breaking-conditional-expression = true
 preserve-breaking-member-access-chain = true
+indent-heredoc = false

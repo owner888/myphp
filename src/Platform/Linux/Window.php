@@ -1,16 +1,32 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Linux;
 
 use FFI;
 use FFI\CData;
-use MyPHP\{App, Logger, Rectangle, WindowOptions};
+use MyPHP\App;
+use MyPHP\Logger;
 use MyPHP\Native\Gl;
-use MyPHP\Platform;
-use MyPHP\UI\{DataDragEvent, DisplayList, Image, Key, TextInputRange, TextInputTraits, TextState};
-use MyPHP\Transfer\{Data, Format, Item, Offer, Operation, Representation, Result};
 use MyPHP\Native\Mem;
+use MyPHP\Platform;
+use MyPHP\Rectangle;
+use MyPHP\Transfer\Data;
+use MyPHP\Transfer\Format;
+use MyPHP\Transfer\Item;
+use MyPHP\Transfer\Offer;
+use MyPHP\Transfer\Operation;
+use MyPHP\Transfer\Representation;
+use MyPHP\Transfer\Result;
+use MyPHP\UI\DataDragEvent;
+use MyPHP\UI\DisplayList;
+use MyPHP\UI\Image;
+use MyPHP\UI\Key;
+use MyPHP\UI\TextInputRange;
+use MyPHP\UI\TextInputTraits;
+use MyPHP\UI\TextState;
+use MyPHP\WindowOptions;
 
 /**
  * A GtkWindow: native UI draws in a GtkGLArea filling
@@ -29,9 +45,28 @@ final class Window implements Platform\Window
     private const HINT_MIN_SIZE = 1 << 1, HINT_MAX_SIZE = 1 << 2, HINT_ASPECT = 1 << 4;
     private const STATE_ICONIFIED = 1 << 1, STATE_MAXIMIZED = 1 << 2, STATE_FULLSCREEN = 1 << 4, STATE_ABOVE = 1 << 5;
     private const BUTTON_PRESS = 4, BUTTON_RELEASE = 7;
-    private const EVENTS = (1 << 2) | (1 << 3) | (1 << 4) | (1 << 8) | (1 << 9) | (1 << 10) | (1 << 12) | (1 << 13) | (1 << 21) | (1 << 23) | (1 << 24) | (1 << 11);
+    private const EVENTS =
+        (1 << 2)
+            | (1 << 3)
+            | (1 << 4)
+            | (1 << 8)
+            | (1 << 9)
+            | (1 << 10)
+            | (1 << 12)
+            | (1 << 13)
+            | (1 << 21)
+            | (1 << 23)
+            | (1 << 24)
+            | (1 << 11);
     // pointer motion, button motion, button 1 motion, button press, release, key press, release, enter, leave, focus change, scroll, smooth scroll
-    private const SHIFT_MASK = 1, CONTROL_MASK = 1 << 2, MOD1_MASK = 1 << 3, BUTTON1_MASK = 1 << 8, SUPER_MASK = 1 << 26, META_MASK = 1 << 28;
+    private const
+        SHIFT_MASK = 1,
+        CONTROL_MASK = 1 << 2,
+        MOD1_MASK = 1 << 3,
+        BUTTON1_MASK = 1 << 8,
+        SUPER_MASK = 1 << 26,
+        META_MASK = 1 << 28
+    ;
 
     /** @var array<int, self> the windows open, by their GtkWindow's address */
     private static array $open = [];
@@ -83,7 +118,15 @@ final class Window implements Platform\Window
     private bool $keepAbove = false, $resizable = true;
     private \MyPHP\UI\Cursor $cursorShown = \MyPHP\UI\Cursor::Default;
     /** The last press: its button, where in the window and on the screen, when, and its count of clicks; and the keys held, for repeats. */
-    private array $lastPress = ['button' => 0, 'x' => 0.0, 'y' => 0.0, 'rx' => 0.0, 'ry' => 0.0, 'time' => 0, 'clicks' => 0];
+    private array $lastPress = [
+        'button' => 0,
+        'x' => 0.0,
+        'y' => 0.0,
+        'rx' => 0.0,
+        'ry' => 0.0,
+        'time' => 0,
+        'clicks' => 0,
+    ];
     /** @var array<int, true> */
     private array $held = [];
     /** @var array<int, true> the keys held as the window sees them, before the accelerators (menuKey) */
@@ -97,25 +140,47 @@ final class Window implements Platform\Window
     /** @var ?array{0: float, 1: float, 2: float, 3: float} the background set: what native UI clears to before the theme's */
     private ?array $background = null;
 
-    public function __construct(private readonly Backend $b, public readonly \MyPHP\Window $w, WindowOptions $o, bool $panel)
-    {
+    public function __construct(
+        private readonly Backend $b,
+        public readonly \MyPHP\Window $w,
+        WindowOptions $o,
+        bool $panel,
+    ) {
         $f = Gtk::ffi();
         $this->panel = $panel;
         $flyout = $w->flyoutState() !== null;
         $this->win = $f->g_object_ref($f->gtk_window_new($flyout ? self::POPUP : self::TOPLEVEL)); // held past its destroy, which the core hears of and asks things of after (its state), until release() lets it go
         $f->gtk_window_set_default_size($this->win, max(1, $o->width), max(1, $o->height));
-        if ($o->frameless || $flyout) { $f->gtk_window_set_decorated($this->win, 0); }
-        if ($o->disableResize) { $this->setResizable(false); }
-        if ($o->disableClose) { $f->gtk_window_set_deletable($this->win, 0); }
-        if ($panel) { $f->gtk_window_set_type_hint($this->win, self::HINT_UTILITY); }
-        if ($o->minWidth > 0 || $o->minHeight > 0) { $this->setMinimumSize($o->minWidth, $o->minHeight); }
-        if ($o->maxWidth > 0 || $o->maxHeight > 0) { $this->setMaximumSize($o->maxWidth, $o->maxHeight); }
-        if ($o->alwaysOnTop) { $this->setAlwaysOnTop(true); }
-        if ($o->opacity > 0 && $o->opacity < 1) { $this->setOpacity($o->opacity); }
+        if ($o->frameless || $flyout) {
+            $f->gtk_window_set_decorated($this->win, 0);
+        }
+        if ($o->disableResize) {
+            $this->setResizable(false);
+        }
+        if ($o->disableClose) {
+            $f->gtk_window_set_deletable($this->win, 0);
+        }
+        if ($panel) {
+            $f->gtk_window_set_type_hint($this->win, self::HINT_UTILITY);
+        }
+        if ($o->minWidth > 0 || $o->minHeight > 0) {
+            $this->setMinimumSize($o->minWidth, $o->minHeight);
+        }
+        if ($o->maxWidth > 0 || $o->maxHeight > 0) {
+            $this->setMaximumSize($o->maxWidth, $o->maxHeight);
+        }
+        if ($o->alwaysOnTop) {
+            $this->setAlwaysOnTop(true);
+        }
+        if ($o->opacity > 0 && $o->opacity < 1) {
+            $this->setOpacity($o->opacity);
+        }
         $parent = $w->parent();
         if ($parent !== null && $parent->native() instanceof self) {
             $f->gtk_window_set_transient_for($this->win, $parent->native()->win);
-            if ($w->isModal()) { $f->gtk_window_set_modal($this->win, 1); }
+            if ($w->isModal()) {
+                $f->gtk_window_set_modal($this->win, 1);
+            }
         }
         self::$open[Mem::addr($this->win)] = $this;
         $this->box = $f->gtk_box_new(1, 0); // vertical: the menu bar, then the content
@@ -128,22 +193,33 @@ final class Window implements Platform\Window
             $this->installMenu($b->menus()->appMenu);
         }
         foreach (['key-press-event', 'key-release-event'] as $signal) {
-            Gtk::connect($this->win, $signal, 'event', fn($widget, $event, $data): int => $this->menuKey($f->cast('GdkEventKey*', $event), $event));
+            Gtk::connect($this->win, $signal, 'event', fn($widget, $event, $data): int => $this->menuKey(
+                $f->cast('GdkEventKey*', $event),
+                $event,
+            ));
         }
-        Gtk::connect($this->win, 'delete-event', 'event', fn($widget, $event, $data): int => $this->w->shouldClose() ? 0 : 1); // TRUE keeps it
+        Gtk::connect($this->win, 'delete-event', 'event', fn($widget, $event, $data): int => $this->w->shouldClose()
+            ? 0
+            : 1); // TRUE keeps it
         Gtk::connect($this->win, 'destroy', 'widget', function ($widget, $data): void {
             $this->dead = true;
             unset(self::$open[Mem::addr($this->win)]);
-            if ($this->area !== null) { Access::destroy($this->area); }
+            if ($this->area !== null) {
+                Access::destroy($this->area);
+            }
             $this->w->closed();
         });
         Gtk::connect($this->win, 'focus-in-event', 'event', function ($widget, $event, $data): int {
-            if ($this->im !== null) { Gtk::ffi()->gtk_im_context_focus_in($this->im); }
+            if ($this->im !== null) {
+                Gtk::ffi()->gtk_im_context_focus_in($this->im);
+            }
             $this->w->nativeEvent('focus');
             return 0;
         });
         Gtk::connect($this->win, 'focus-out-event', 'event', function ($widget, $event, $data): int {
-            if ($this->im !== null) { Gtk::ffi()->gtk_im_context_focus_out($this->im); }
+            if ($this->im !== null) {
+                Gtk::ffi()->gtk_im_context_focus_out($this->im);
+            }
             $this->held = [];
             $this->w->nativeEvent('blur');
             return 0;
@@ -153,20 +229,30 @@ final class Window implements Platform\Window
             $was = $this->state;
             $this->state = $e->new_window_state;
             $changed = $was ^ $this->state;
-            if ($changed & self::STATE_ICONIFIED) { $this->w->nativeEvent($this->state & self::STATE_ICONIFIED ? 'minimize' : 'restore'); }
+            if ($changed & self::STATE_ICONIFIED) {
+                $this->w->nativeEvent($this->state & self::STATE_ICONIFIED ? 'minimize' : 'restore');
+            }
             if ($changed & self::STATE_FULLSCREEN) {
-                if ($this->menubar !== null) { Gtk::ffi()->gtk_widget_set_visible($this->menubar, $this->menuHides() ? 0 : 1); }
+                if ($this->menubar !== null) {
+                    Gtk::ffi()->gtk_widget_set_visible($this->menubar, $this->menuHides() ? 0 : 1);
+                }
                 $this->w->nativeEvent($this->state & self::STATE_FULLSCREEN ? 'enterFullScreen' : 'leaveFullScreen');
             }
-            if ($changed & self::STATE_MAXIMIZED) { $this->w->nativeEvent('resize'); }
+            if ($changed & self::STATE_MAXIMIZED) {
+                $this->w->nativeEvent('resize');
+            }
             return 0;
         });
         Gtk::connect($this->win, 'configure-event', 'event', function ($widget, $event, $data): int {
             $e = Gtk::ffi()->cast('GdkEventConfigure*', $event);
             [$x, $y, $width, $height] = $this->geometry;
             $this->geometry = [$e->x, $e->y, $e->width, $e->height];
-            if ($e->width !== $width || $e->height !== $height) { $this->w->nativeEvent('resize'); }
-            if ($e->x !== $x || $e->y !== $y) { $this->w->nativeEvent('move'); }
+            if ($e->width !== $width || $e->height !== $height) {
+                $this->w->nativeEvent('resize');
+            }
+            if ($e->x !== $x || $e->y !== $y) {
+                $this->w->nativeEvent('move');
+            }
             return 0;
         });
         if ($flyout) {
@@ -178,17 +264,28 @@ final class Window implements Platform\Window
                 }
                 $e = Gtk::ffi()->cast('GdkEventButton*', $event);
                 $r = $this->contentBounds(); // where the press is on the screen, as GtkMenu looks
-                if ($e->x_root >= $r->x && $e->y_root >= $r->y && $e->x_root < $r->x + $r->width && $e->y_root < $r->y + $r->height) {
+                if (
+                    $e->x_root >= $r->x
+                    && $e->y_root >= $r->y
+                    && $e->x_root < ($r->x + $r->width)
+                    && $e->y_root < ($r->y + $r->height)
+                ) {
                     return 0;
                 }
-                if ($this->w->shouldClose()) { $this->close(); }
+                if ($this->w->shouldClose()) {
+                    $this->close();
+                }
                 return 1;
             });
             Gtk::connect($this->win, 'grab-broken-event', 'event', function ($widget, $event, $data): int {
                 if ($this->grabbed) {
                     $this->grabbed = false;
                     Gtk::ffi()->gtk_grab_remove($this->win);
-                    if ($this->w->shouldClose()) { $this->close(); } else { $this->hide(); }
+                    if ($this->w->shouldClose()) {
+                        $this->close();
+                    } else {
+                        $this->hide();
+                    }
                 }
                 return 0;
             });
@@ -225,23 +322,31 @@ final class Window implements Platform\Window
 
     public static function hideAll(): void
     {
-        foreach (self::$open as $w) { Gtk::ffi()->gtk_widget_hide($w->win); }
+        foreach (self::$open as $w) {
+            Gtk::ffi()->gtk_widget_hide($w->win);
+        }
     }
 
     public static function showAll(): void
     {
-        foreach (self::$open as $w) { Gtk::ffi()->gtk_widget_show($w->win); }
+        foreach (self::$open as $w) {
+            Gtk::ffi()->gtk_widget_show($w->win);
+        }
     }
 
     public static function urgent(bool $on): void
     {
-        foreach (self::$open as $w) { Gtk::ffi()->gtk_window_set_urgency_hint($w->win, $on ? 1 : 0); }
+        foreach (self::$open as $w) {
+            Gtk::ffi()->gtk_window_set_urgency_hint($w->win, $on ? 1 : 0);
+        }
     }
 
     /** @internal the text rasterizes at $scale now: each renderer's atlas scale */
     public static function rescaled(float $scale): void
     {
-        foreach (self::$open as $w) { $w->gl?->setAtlasScale($scale); }
+        foreach (self::$open as $w) {
+            $w->gl?->setAtlasScale($scale);
+        }
     }
 
     public function handle(): mixed
@@ -293,12 +398,23 @@ final class Window implements Platform\Window
         });
         Gtk::connect($this->area, 'render', 'event', fn($area, $context, $data): int => $this->render());
         Gtk::connect($this->area, 'resize', 'size', fn($area, $width, $height, $data) => $this->requestFrame());
-        foreach (['button-press-event', 'button-release-event', 'motion-notify-event', 'scroll-event', 'key-press-event', 'key-release-event', 'leave-notify-event'] as $signal) {
-            Gtk::connect($this->area, $signal, 'event', fn($widget, $event, $data): int => $this->event($signal, $event));
+        foreach ([
+            'button-press-event',
+            'button-release-event',
+            'motion-notify-event',
+            'scroll-event',
+            'key-press-event',
+            'key-release-event',
+            'leave-notify-event',
+        ] as $signal) {
+            Gtk::connect($this->area, $signal, 'event', fn($widget, $event, $data): int => $this->event(
+                $signal,
+                $event,
+            ));
         }
         $this->connectDrags();
         $this->im = $f->gtk_im_multicontext_new();
-        Gtk::connect($this->im, 'commit', 'string', fn($im, $text, $data) => $this->commit((string)$text));
+        Gtk::connect($this->im, 'commit', 'string', fn($im, $text, $data) => $this->commit((string) $text));
         Gtk::connect($this->im, 'preedit-changed', 'widget', fn($im, $data) => $this->preedit());
         Gtk::connect($this->im, 'preedit-end', 'widget', fn($im, $data) => $this->preedit());
         $this->w->runtime->onAccess = fn(\MyPHP\UI\AccessTree $t) => Access::update($this->area, $t); // Orca reads each frame once it asked
@@ -367,8 +483,8 @@ final class Window implements Platform\Window
         }
         $f = Gtk::ffi();
         $scale = $this->backingScale();
-        $pw = (int)round($f->gtk_widget_get_allocated_width($this->area) * $scale);
-        $ph = (int)round($f->gtk_widget_get_allocated_height($this->area) * $scale);
+        $pw = (int) round($f->gtk_widget_get_allocated_width($this->area) * $scale);
+        $ph = (int) round($f->gtk_widget_get_allocated_height($this->area) * $scale);
         $this->gl->draw($this->gl->lastList(), max(1, $pw), max(1, $ph), $this->drawn[2], $this->clearColor());
         return 1;
     }
@@ -377,15 +493,16 @@ final class Window implements Platform\Window
     {
         $f = Gtk::ffi();
         $scale = $this->backingScale();
-        $wpt = (float)$f->gtk_widget_get_allocated_width($this->area);
-        $hpt = (float)$f->gtk_widget_get_allocated_height($this->area);
+        $wpt = (float) $f->gtk_widget_get_allocated_width($this->area);
+        $hpt = (float) $f->gtk_widget_get_allocated_height($this->area);
         $list = $this->gl->nextList();
         $this->gl->setDark(App::theme()->dark);
         ($this->frame)($list, $wpt, $hpt);
         if ($this->dead) {
             return;
         }
-        $pw = (int)round($wpt * $scale); $ph = (int)round($hpt * $scale);
+        $pw = (int) round($wpt * $scale);
+        $ph = (int) round($hpt * $scale);
         $clear = $this->clearColor();
         $this->gl->draw($list, max(1, $pw), max(1, $ph), $scale * $list->zoom, $clear);
         $this->drawn = [max(1, $pw), max(1, $ph), $scale * $list->zoom, $clear];
@@ -411,12 +528,20 @@ final class Window implements Platform\Window
     private function placeCaret(): void
     {
         $input = $this->w->input;
-        if ($input !== null && $this->im !== null && ($key = TextInputTraits::key($input->focus)) !== $this->traitsKey) {
+        if (
+            $input !== null
+            && $this->im !== null
+            && ($key = TextInputTraits::key($input->focus)) !== $this->traitsKey
+        ) {
             $this->traitsKey = $key;
             [$purpose, $hints] = self::inputPurpose($input->focus);
             Gtk::ffi()->g_object_set($this->im, 'input-purpose', $purpose, 'input-hints', $hints, null);
         }
-        if ($input === null || $this->im === null || ($input->focus === null && $input->client === null && $input->textCaret === null)) {
+        if (
+            $input === null
+            || $this->im === null
+            || $input->focus === null && $input->client === null && $input->textCaret === null
+        ) {
             return;
         }
         if ($input->client !== null) {
@@ -427,7 +552,12 @@ final class Window implements Platform\Window
             [$x, $y, $w, $h] = $input->caretRect($f === null ? 0 : TextState::utf16Index($f->text, $f->cursor));
         }
         $rect = Gtk::ffi()->new('GdkRectangle');
-        [$rect->x, $rect->y, $rect->width, $rect->height] = [(int)round($x), (int)round($y), max(1, (int)round($w)), max(1, (int)round($h))];
+        [$rect->x, $rect->y, $rect->width, $rect->height] = [
+            (int) round($x),
+            (int) round($y),
+            max(1, (int) round($w)),
+            max(1, (int) round($h)),
+        ];
         Gtk::ffi()->gtk_im_context_set_cursor_location($this->im, FFI::addr($rect));
     }
 
@@ -450,7 +580,12 @@ final class Window implements Platform\Window
             \KeyboardType::phonePad => 4,
             \KeyboardType::namePhonePad => 7, // NAME
             \KeyboardType::emailAddress => 6,
-            null, \KeyboardType::default, \KeyboardType::asciiCapable, \KeyboardType::twitter, \KeyboardType::webSearch => match ($t?->contentType) {
+            null,
+            \KeyboardType::default,
+            \KeyboardType::asciiCapable,
+            \KeyboardType::twitter,
+            \KeyboardType::webSearch,
+                => match ($t?->contentType) {
                 \TextContentType::emailAddress => 6,
                 \TextContentType::URL => 5,
                 \TextContentType::telephoneNumber => 4,
@@ -469,15 +604,21 @@ final class Window implements Platform\Window
             \TextInputAutocapitalization::words => 1 << 5, // UPPERCASE_WORDS
             \TextInputAutocapitalization::sentences => 1 << 6, // UPPERCASE_SENTENCES
         };
-        if ($t?->autocorrectionDisabled ?? false) { $hints |= 1 << 1; } // NO_SPELLCHECK
+        if ($t?->autocorrectionDisabled ?? false) {
+            $hints |= 1 << 1;
+        } // NO_SPELLCHECK
         return [$purpose, $hints];
     }
 
     /** The modifiers of a GDK state as macOS's flags: Control is the shortcut modifier (Command), Super is Control. */
     private static function mods(int $state): int
     {
-        return (($state & self::SHIFT_MASK) ? Key::SHIFT : 0) | (($state & self::CONTROL_MASK) ? Key::COMMAND : 0)
-            | (($state & self::MOD1_MASK) ? Key::OPTION : 0) | (($state & (self::SUPER_MASK | self::META_MASK)) ? Key::CONTROL : 0);
+        return (
+            ($state & self::SHIFT_MASK ? Key::SHIFT : 0)
+            | ($state & self::CONTROL_MASK ? Key::COMMAND : 0)
+            | ($state & self::MOD1_MASK ? Key::OPTION : 0)
+            | ($state & (self::SUPER_MASK | self::META_MASK) ? Key::CONTROL : 0)
+        );
     }
 
     /** One of GDK's events on the area, into the core window's Input. */
@@ -489,7 +630,8 @@ final class Window implements Platform\Window
         }
         $f = Gtk::ffi();
         switch ($signal) {
-            case 'button-press-event': case 'button-release-event':
+            case 'button-press-event':
+            case 'button-release-event':
                 $e = $f->cast('GdkEventButton*', $event);
                 if ($e->type !== self::BUTTON_PRESS && $e->type !== self::BUTTON_RELEASE) {
                     return 1; // GDK's double and triple presses: the clicks are counted here
@@ -497,24 +639,46 @@ final class Window implements Platform\Window
                 if ($e->type === self::BUTTON_PRESS) {
                     $f->gtk_widget_grab_focus($this->area);
                     $this->keepTrigger($event);
-                    if ($this->pressed !== null) { $f->gdk_event_free($this->pressed); }
+                    if ($this->pressed !== null) {
+                        $f->gdk_event_free($this->pressed);
+                    }
                     $this->pressed = $f->gdk_event_copy($event);
                 }
                 $time = hrtime(true);
                 if ($e->button === 8 || $e->button === 9) { // a mouse's back and forward buttons are keys (the reference implementation's KeyBack, KeyForward)
-                    if ($e->type === self::BUTTON_PRESS) { $input->push(['key', '', $e->button === 8 ? Key::BACK : Key::FORWARD, self::mods($e->state)]); }
+                    if ($e->type === self::BUTTON_PRESS) {
+                        $input->push(['key', '', $e->button === 8 ? Key::BACK : Key::FORWARD, self::mods($e->state)]);
+                    }
                     $this->requestFrame();
                     return 1;
                 }
-                $button = match ($e->button) { 1 => 0, 3 => 1, default => 2 };
+                $button = match ($e->button) {
+                    1 => 0,
+                    3 => 1,
+                    default => 2,
+                };
                 $mods = self::mods($e->state);
                 $input->mouse($e->x, $e->y);
                 $input->mods = $mods & Key::MODIFIERS;
                 if ($e->type === self::BUTTON_PRESS) {
                     $p = $this->lastPress;
-                    $interval = (int)($this->b->doubleClickInterval() * 1000);
-                    $clicks = $p['button'] === $e->button && $e->time - $p['time'] <= $interval && abs($e->x - $p['x']) <= 4 && abs($e->y - $p['y']) <= 4 ? $p['clicks'] + 1 : 1;
-                    $this->lastPress = ['button' => $e->button, 'x' => $e->x, 'y' => $e->y, 'rx' => $e->x_root, 'ry' => $e->y_root, 'time' => $e->time, 'clicks' => $clicks];
+                    $interval = (int) ($this->b->doubleClickInterval() * 1000);
+                    $clicks =
+                        $p['button'] === $e->button
+                        && ($e->time - $p['time']) <= $interval
+                        && abs($e->x - $p['x']) <= 4
+                        && abs($e->y - $p['y']) <= 4
+                            ? $p['clicks'] + 1
+                            : 1;
+                    $this->lastPress = [
+                        'button' => $e->button,
+                        'x' => $e->x,
+                        'y' => $e->y,
+                        'rx' => $e->x_root,
+                        'ry' => $e->y_root,
+                        'time' => $e->time,
+                        'clicks' => $clicks,
+                    ];
                     $input->push(['down', $e->x, $e->y, $button, $clicks, $mods, $time]);
                 } else {
                     $input->push(['up', $e->x, $e->y, $button, $this->lastPress['clicks'], $mods, $time]);
@@ -524,7 +688,9 @@ final class Window implements Platform\Window
                 $e = $f->cast('GdkEventMotion*', $event);
                 $input->mouse($e->x, $e->y);
                 $input->mods = self::mods($e->state) & Key::MODIFIERS;
-                $input->push(($e->state & self::BUTTON1_MASK) ? ['drag', $e->x, $e->y, hrtime(true)] : ['move', $e->x, $e->y]);
+                $input->push(
+                    $e->state & self::BUTTON1_MASK ? ['drag', $e->x, $e->y, hrtime(true)] : ['move', $e->x, $e->y],
+                );
                 break;
             case 'leave-notify-event':
                 $input->mouseInside = false;
@@ -533,8 +699,15 @@ final class Window implements Platform\Window
                 $e = $f->cast('GdkEventScroll*', $event);
                 $step = 50.0; // a wheel's notch, as upstream's
                 [$dx, $dy, $precise] = match ($e->direction) {
-                    0 => [0.0, $step, false], 1 => [0.0, -$step, false], 2 => [$step, 0.0, false], 3 => [-$step, 0.0, false],
-                    default => [-$e->delta_x * $step, -$e->delta_y * $step, $e->delta_x != (int)$e->delta_x || $e->delta_y != (int)$e->delta_y],
+                    0 => [0.0, $step, false],
+                    1 => [0.0, -$step, false],
+                    2 => [$step, 0.0, false],
+                    3 => [-$step, 0.0, false],
+                    default => [
+                        -$e->delta_x * $step,
+                        -$e->delta_y * $step,
+                        $e->delta_x != (int) $e->delta_x || $e->delta_y != (int) $e->delta_y,
+                    ],
                 };
                 $input->mouse($e->x, $e->y);
                 $input->mods = self::mods($e->state) & Key::MODIFIERS;
@@ -543,7 +716,9 @@ final class Window implements Platform\Window
             case 'key-press-event':
                 $this->keepTrigger($event);
                 if (in_array($f->cast('GdkEventKey*', $event)->keyval, [0xff09, 0xfe20, 0xff89], true)) { // GDK_KEY_Tab, ISO_Left_Tab, KP_Tab
-                    if ($this->tabPress !== null) { $f->gdk_event_free($this->tabPress); }
+                    if ($this->tabPress !== null) {
+                        $f->gdk_event_free($this->tabPress);
+                    }
                     $this->tabPress = $f->gdk_event_copy($event);
                 }
                 $this->keyDown($f->cast('GdkEventKey*', $event), $event);
@@ -605,7 +780,9 @@ final class Window implements Platform\Window
             return; // a node taking its input as it comes took it
         }
         if ($input->client !== null && !$input->inputMethod) {
-            if ($event !== null && Keys::types($chars) && ($mods & (Key::COMMAND | Key::CONTROL)) === 0) { $input->client->replaceText(null, $chars); }
+            if ($event !== null && Keys::types($chars) && ($mods & (Key::COMMAND | Key::CONTROL)) === 0) {
+                $input->client->replaceText(null, $chars);
+            }
             return;
         }
         if ($event !== null && $this->im !== null && $f->gtk_im_context_filter_keypress($this->im, $event)) {
@@ -648,10 +825,13 @@ final class Window implements Platform\Window
             return;
         }
         $f = Gtk::ffi();
-        $str = $f->new('char*[1]'); $cursor = $f->new('int[1]');
+        $str = $f->new('char*[1]');
+        $cursor = $f->new('int[1]');
         $f->gtk_im_context_get_preedit_string($this->im, $str, null, $cursor);
         $s = $str[0] === null ? '' : FFI::string($str[0]);
-        if ($str[0] !== null) { $f->g_free($str[0]); }
+        if ($str[0] !== null) {
+            $f->g_free($str[0]);
+        }
         $caret = mb_strlen($s, 'UTF-8') === 0 ? 0 : min($cursor[0], mb_strlen($s, 'UTF-8'));
         $byte = strlen(mb_substr($s, 0, $caret, 'UTF-8'));
         if ($input->client !== null) {
@@ -663,7 +843,9 @@ final class Window implements Platform\Window
                 $input->push(['compose', $s, $caret]);
             }
         } elseif ($s === '') {
-            if ($input->focus->marked !== null) { $input->focus->setMarked('', 0); }
+            if ($input->focus->marked !== null) {
+                $input->focus->setMarked('', 0);
+            }
         } else {
             $input->focus->setMarked($s, $byte);
         }
@@ -719,19 +901,30 @@ final class Window implements Platform\Window
         $holes = [];
         foreach ($this->w->webViewList() as $v) {
             $p = $places[spl_object_id($v)] ?? null;
-            $v->place($p === null ? null : $rt->windowRect($p['frame']), $p === null ? null : $rt->windowRect($p['clip']), 0.0);
+            $v->place(
+                $p === null ? null : $rt->windowRect($p['frame']),
+                $p === null ? null : $rt->windowRect($p['clip']),
+                0.0,
+            );
             if ($p !== null) {
-                $holes[] = [$rt->windowRect($p['clip']), array_map($rt->windowRect(...), $rt->webViewCovers($p['id'], $p['clip']))];
+                $holes[] = [
+                    $rt->windowRect($p['clip']),
+                    array_map($rt->windowRect(...), $rt->webViewCovers($p['id'], $p['clip'])),
+                ];
             }
         }
         $this->shapeWebLayer($holes);
         $focus = $rt->focus;
         $node = null;
         foreach ($places as $p) {
-            if ($p['id'] === $focus) { $node = $p; }
+            if ($p['id'] === $focus) {
+                $node = $p;
+            }
         }
         if ($node !== null && $focus !== $this->webFocus) { // tabbed into, or focused: the page takes the keyboard
-            $rt->focusFromKeyboard() ? $node['view']->tabInto(($this->w->input->mods & Key::SHIFT) !== 0) : $node['view']->focus();
+            $rt->focusFromKeyboard()
+                ? $node['view']->tabInto(($this->w->input->mods & Key::SHIFT) !== 0)
+                : $node['view']->focus();
         }
         $this->webFocus = $node === null ? null : $focus;
         if ($this->tabPress !== null) {
@@ -748,7 +941,9 @@ final class Window implements Platform\Window
      */
     public function passTab(CData $web): void
     {
-        if ($this->tabPress !== null) { Gtk::ffi()->gtk_widget_event($web, $this->tabPress); }
+        if ($this->tabPress !== null) {
+            Gtk::ffi()->gtk_widget_event($web, $this->tabPress);
+        }
     }
 
     /**
@@ -770,16 +965,21 @@ final class Window implements Platform\Window
             return;
         }
         $r = $f->new('GdkRectangle');
-        [$r->x, $r->y, $r->width, $r->height] = [0, 0, $f->gtk_widget_get_allocated_width($this->area), $f->gtk_widget_get_allocated_height($this->area)];
+        [$r->x, $r->y, $r->width, $r->height] = [
+            0,
+            0,
+            $f->gtk_widget_get_allocated_width($this->area),
+            $f->gtk_widget_get_allocated_height($this->area),
+        ];
         $region = $f->cairo_region_create_rectangle(\FFI::addr($r));
         foreach ($holes as [$clip, $covers]) {
             [$x, $y, $w, $h] = $clip; // the pixels it covers wholly
-            [$r->x, $r->y] = [(int)ceil($x), (int)ceil($y)];
-            [$r->width, $r->height] = [max((int)floor($x + $w) - $r->x, 0), max((int)floor($y + $h) - $r->y, 0)];
+            [$r->x, $r->y] = [(int) ceil($x), (int) ceil($y)];
+            [$r->width, $r->height] = [max((int) floor($x + $w) - $r->x, 0), max((int) floor($y + $h) - $r->y, 0)];
             $f->cairo_region_subtract_rectangle($region, \FFI::addr($r));
             foreach ($covers as [$x, $y, $w, $h]) { // the pixels they cover at all
-                [$r->x, $r->y] = [(int)floor($x), (int)floor($y)];
-                [$r->width, $r->height] = [max((int)ceil($x + $w) - $r->x, 0), max((int)ceil($y + $h) - $r->y, 0)];
+                [$r->x, $r->y] = [(int) floor($x), (int) floor($y)];
+                [$r->width, $r->height] = [max((int) ceil($x + $w) - $r->x, 0), max((int) ceil($y + $h) - $r->y, 0)];
                 $f->cairo_region_union_rectangle($region, \FFI::addr($r));
             }
         }
@@ -819,9 +1019,13 @@ final class Window implements Platform\Window
         $f->gtk_gl_area_set_has_alpha($this->area, 1);
         $f->gtk_overlay_add_overlay($this->layers, $this->area);
         $f->gtk_box_pack_start($this->box, $this->layers, 1, 1, 0);
-        if ($this->menubar !== null) { $f->gtk_box_reorder_child($this->box, $this->layers, 1); } // under the menu bar
+        if ($this->menubar !== null) {
+            $f->gtk_box_reorder_child($this->box, $this->layers, 1);
+        } // under the menu bar
         $f->gtk_widget_show_all($this->layers);
-        if ($focused) { $f->gtk_widget_grab_focus($this->area); }
+        if ($focused) {
+            $f->gtk_widget_grab_focus($this->area);
+        }
         $this->requestFrame(); // which places the web views
     }
 
@@ -836,7 +1040,9 @@ final class Window implements Platform\Window
     /** @internal gives the content the keyboard back from a web view */
     public function focusContent(): void
     {
-        if ($this->area !== null) { Gtk::ffi()->gtk_widget_grab_focus($this->area); }
+        if ($this->area !== null) {
+            Gtk::ffi()->gtk_widget_grab_focus($this->area);
+        }
     }
 
     /** @internal the wheel over web view $web, which gives it to the content: the event is in its window, at its allocation in the layout, which is where the area is */
@@ -848,7 +1054,8 @@ final class Window implements Platform\Window
         $f = Gtk::ffi();
         $copy = $f->gdk_event_copy($event);
         $e = $f->cast('GdkEventScroll*', $copy);
-        $x = $f->new('int[1]'); $y = $f->new('int[1]');
+        $x = $f->new('int[1]');
+        $y = $f->new('int[1]');
         $f->gtk_widget_translate_coordinates($web, $this->area, 0, 0, $x, $y);
         $e->x += $x[0];
         $e->y += $y[0];
@@ -896,17 +1103,28 @@ final class Window implements Platform\Window
 
     public function release(): void
     {
-        if ($this->wakeSource !== 0) { Gtk::cancel($this->wakeSource); }
+        if ($this->wakeSource !== 0) {
+            Gtk::cancel($this->wakeSource);
+        }
         $this->wakeSource = 0; // the handlers stay held: GTK still sends the destroyed window's last signals
-        if ($this->trigger !== null) { Gtk::ffi()->gdk_event_free($this->trigger); }
+        if ($this->trigger !== null) {
+            Gtk::ffi()->gdk_event_free($this->trigger);
+        }
         $this->trigger = null;
-        if ($this->pressed !== null) { Gtk::ffi()->gdk_event_free($this->pressed); }
+        if ($this->pressed !== null) {
+            Gtk::ffi()->gdk_event_free($this->pressed);
+        }
         $this->pressed = null;
         $this->b->menus()->dropOwner($this->menuOwner);
-        unset($this->b->menus()->roleKeys[Mem::addr($this->accel)], $this->b->menus()->onceKeys[Mem::addr($this->accel)]);
+        unset(
+            $this->b->menus()->roleKeys[Mem::addr($this->accel)],
+            $this->b->menus()->onceKeys[Mem::addr($this->accel)],
+        );
         [$win, $area] = [$this->win, $this->area];
         Gtk::idle(function () use ($win, $area): void { // once the core is done with them
-            if ($area !== null) { Gtk::ffi()->g_object_unref($area); }
+            if ($area !== null) {
+                Gtk::ffi()->g_object_unref($area);
+            }
             Gtk::ffi()->g_object_unref($win);
         });
     }
@@ -919,17 +1137,23 @@ final class Window implements Platform\Window
             $f->gtk_widget_show($this->win);
             if ($flyout['focusable'] && !$this->grabbed) {
                 $seat = $f->gdk_display_get_default_seat($f->gdk_display_get_default());
-                if ($f->gdk_seat_grab($seat, $f->gtk_widget_get_window($this->win), 15, 1, null, null, null, null) === 0) { // GDK_SEAT_CAPABILITY_ALL, its events its own
+                if (
+                    $f->gdk_seat_grab($seat, $f->gtk_widget_get_window($this->win), 15, 1, null, null, null, null) === 0
+                ) { // GDK_SEAT_CAPABILITY_ALL, its events its own
                     $this->grabbed = true;
                     $f->gtk_grab_add($this->win);
                 }
             }
-            if ($this->area !== null) { $f->gtk_widget_grab_focus($this->area); }
+            if ($this->area !== null) {
+                $f->gtk_widget_grab_focus($this->area);
+            }
             return;
         }
         $f->gtk_widget_show($this->win);
         $f->gtk_window_present($this->win);
-        if (($content = $this->area ?? $this->web) !== null) { $f->gtk_widget_grab_focus($content); }
+        if (($content = $this->area ?? $this->web) !== null) {
+            $f->gtk_widget_grab_focus($content);
+        }
     }
 
     /** Lets a focusable flyout's grab go. */
@@ -959,10 +1183,16 @@ final class Window implements Platform\Window
     }
 
     /** @internal Access's: whether the window is gone. */
-    public function isDead(): bool { return $this->dead; }
+    public function isDead(): bool
+    {
+        return $this->dead;
+    }
 
     /** @internal Access's: assistive technology asked for the content, which describes its last frame now. */
-    public function accessibilityOn(): void { $this->w->runtime?->accessibilityOn(); }
+    public function accessibilityOn(): void
+    {
+        $this->w->runtime?->accessibilityOn();
+    }
 
     /** @internal Access's: an action of assistive technology on node $id, an AccessNode action. */
     public function accessAction(int $id, int $action, string $text, int $from, int $to): void
@@ -972,13 +1202,22 @@ final class Window implements Platform\Window
     }
 
     /** @internal Access's: the overlay putting the area over the web views, null before the first. */
-    public function layers(): ?CData { return $this->layers; }
+    public function layers(): ?CData
+    {
+        return $this->layers;
+    }
 
     /** @internal Access's: whether the area is in the overlay of web views. */
-    public function layered(): bool { return $this->layers !== null; }
+    public function layered(): bool
+    {
+        return $this->layers !== null;
+    }
 
     /** @internal Access's @return list<SurfaceWebView> */
-    public function surfaceWebViews(): array { return $this->webViews; }
+    public function surfaceWebViews(): array
+    {
+        return $this->webViews;
+    }
 
     /** @internal Access's: the web view of the window that $v is, or null. */
     public function surfaceWebView(\MyPHP\WebView $v): ?SurfaceWebView
@@ -1059,7 +1298,9 @@ final class Window implements Platform\Window
 
     public function wake(float $seconds, bool $repaint): void
     {
-        if ($this->wakeSource !== 0) { Gtk::cancel($this->wakeSource); }
+        if ($this->wakeSource !== 0) {
+            Gtk::cancel($this->wakeSource);
+        }
         $this->wakeSource = Gtk::timeout($seconds, function () use ($repaint): void {
             $this->wakeSource = 0;
             $this->requestFrame(1, $repaint);
@@ -1085,12 +1326,12 @@ final class Window implements Platform\Window
 
     public function backingScale(): float
     {
-        return (float)max(1, Gtk::ffi()->gtk_widget_get_scale_factor($this->win));
+        return (float) max(1, Gtk::ffi()->gtk_widget_get_scale_factor($this->win));
     }
 
     public function isKey(): bool
     {
-        return (bool)Gtk::ffi()->gtk_window_is_active($this->win);
+        return (bool) Gtk::ffi()->gtk_window_is_active($this->win);
     }
 
     public function setAcceptsFirstMouse(bool $on): void {}
@@ -1118,14 +1359,42 @@ final class Window implements Platform\Window
         $this->setDropFormats([Format::URI_LIST]);
         Gtk::connect($this->area, 'drag-motion', 'dragAt', function ($widget, $context, $x, $y, $time, $data): int {
             [$d] = $this->offer($context);
-            $taken = $this->w->dataEvent('over', $d, (float)$x, (float)$y);
+            $taken = $this->w->dataEvent('over', $d, (float) $x, (float) $y);
             Gtk::ffi()->gdk_drag_status($context, self::gdkOperations($d->operation), $time);
             return $taken ? 1 : 0;
         });
-        Gtk::connect($this->area, 'drag-leave', 'dragLeave', fn($widget, $context, $time, $data) => $this->w->dataEvent('leave', new DataDragEvent(new Offer), 0.0, 0.0));
-        Gtk::connect($this->area, 'drag-drop', 'dragAt', fn($widget, $context, $x, $y, $time, $data): int => $this->dropped($context, (float)$x, (float)$y, $time));
-        Gtk::connect($this->area, 'drag-data-received', 'dragReceived', fn($widget, $context, $x, $y, $sel, $info, $time, $data) => $this->received($context, $sel));
-        Gtk::connect($this->area, 'drag-data-get', 'dragGet', function ($widget, $context, $sel, $info, $time, $data): void {
+        Gtk::connect($this->area, 'drag-leave', 'dragLeave', fn($widget, $context, $time, $data) => $this->w->dataEvent(
+            'leave',
+            new DataDragEvent(new Offer()),
+            0.0,
+            0.0,
+        ));
+        Gtk::connect($this->area, 'drag-drop', 'dragAt', fn(
+            $widget,
+            $context,
+            $x,
+            $y,
+            $time,
+            $data,
+        ): int => $this->dropped($context, (float) $x, (float) $y, $time));
+        Gtk::connect($this->area, 'drag-data-received', 'dragReceived', fn(
+            $widget,
+            $context,
+            $x,
+            $y,
+            $sel,
+            $info,
+            $time,
+            $data,
+        ) => $this->received($context, $sel));
+        Gtk::connect($this->area, 'drag-data-get', 'dragGet', function (
+            $widget,
+            $context,
+            $sel,
+            $info,
+            $time,
+            $data,
+        ): void {
             if ($this->drag === null) {
                 return;
             }
@@ -1148,7 +1417,9 @@ final class Window implements Platform\Window
             $explicit = $this->drag['canceled'];
             $this->drag['canceled'] = true;
             $this->drag['escaped'] = $this->drag['escaped'] || $result === 2;
-            if (!$explicit && $result > 2) { $this->drag['error'] = new \RuntimeException('myphp: GTK drag failed'); }
+            if (!$explicit && $result > 2) {
+                $this->drag['error'] = new \RuntimeException('myphp: GTK drag failed');
+            }
             return $explicit ? 1 : 0;
         });
         Gtk::connect($this->area, 'drag-end', 'event', function ($widget, $context, $data): int {
@@ -1157,9 +1428,13 @@ final class Window implements Platform\Window
             }
             $r = $this->drag;
             $this->drag = null;
-            $op = $r['canceled'] || $r['error'] !== null ? Operation::NONE : self::operations(Gtk::ffi()->gdk_drag_context_get_selected_action($context));
+            $op = $r['canceled'] || $r['error'] !== null
+                ? Operation::NONE
+                : self::operations(Gtk::ffi()->gdk_drag_context_get_selected_action($context));
             $canceled = $op === Operation::NONE && $r['error'] === null;
-            ($r['done'])(new Result($op, $canceled, $r['error'], $canceled && $r['escaped'], \MyPHP\Screen::cursorScreenPoint()));
+            $r['done'](
+                new Result($op, $canceled, $r['error'], $canceled && $r['escaped'], \MyPHP\Screen::cursorScreenPoint()),
+            );
             return 0;
         });
         Gtk::connect($this->area, 'drag-data-delete', 'event', fn($widget, $context, $data): int => 0); // the app's done removes what moved
@@ -1169,26 +1444,43 @@ final class Window implements Platform\Window
     private function offer(CData $context): array
     {
         $f = Gtk::ffi();
-        $formats = []; $targets = []; $hasFiles = false;
+        $formats = [];
+        $targets = [];
+        $hasFiles = false;
         for ($l = $f->gdk_drag_context_list_targets($context); $l !== null; $l = $l->next) {
             $format = Clipboard::format(Clipboard::atomName($l->data));
             if ($format === Format::DRAG_SESSION) {
                 continue;
             }
-            if (!in_array($format, $formats, true)) { $formats[] = $format; }
+            if (!in_array($format, $formats, true)) {
+                $formats[] = $format;
+            }
             $targets[$format] = $l->data;
             if ($format === Format::URI_LIST) { // a file drop offers a URI list
                 $hasFiles = true;
-                if (!in_array(Format::FILE_LIST, $formats, true)) { $formats[] = Format::FILE_LIST; }
+                if (!in_array(Format::FILE_LIST, $formats, true)) {
+                    $formats[] = Format::FILE_LIST;
+                }
                 $targets[Format::FILE_LIST] = $l->data;
             }
         }
         $session = '';
         $source = $f->gtk_drag_get_source_widget($context);
         foreach (self::$open as $w) {
-            if ($source !== null && $w->area !== null && Mem::addr($w->area) === Mem::addr($source) && $w->drag !== null) { $session = $w->drag['session']; }
+            if (
+                $source !== null
+                && $w->area !== null
+                && Mem::addr($w->area) === Mem::addr($source)
+                && $w->drag !== null
+            ) {
+                $session = $w->drag['session'];
+            }
         }
-        $offer = new Offer($formats, self::operations($f->gdk_drag_context_get_actions($context)), self::operations($f->gdk_drag_context_get_suggested_action($context)));
+        $offer = new Offer(
+            $formats,
+            self::operations($f->gdk_drag_context_get_actions($context)),
+            self::operations($f->gdk_drag_context_get_suggested_action($context)),
+        );
         return [new DataDragEvent($offer, $session, $hasFiles), $targets];
     }
 
@@ -1218,7 +1510,16 @@ final class Window implements Platform\Window
             $f->gtk_drag_finish($context, 0, 0, $time);
             return 1;
         }
-        $this->drop = ['context' => $f->g_object_ref($context), 'event' => $d, 'x' => $x, 'y' => $y, 'time' => $time, 'pending' => $pending, 'reps' => [], 'failed' => false];
+        $this->drop = [
+            'context' => $f->g_object_ref($context),
+            'event' => $d,
+            'x' => $x,
+            'y' => $y,
+            'time' => $time,
+            'pending' => $pending,
+            'reps' => [],
+            'failed' => false,
+        ];
         foreach ($pending as [$atom]) {
             $f->gtk_drag_get_data($this->area, $context, $atom, $time);
         }
@@ -1241,12 +1542,15 @@ final class Window implements Platform\Window
         unset($drop['pending'][$a]);
         $n = $f->gtk_selection_data_get_length($sel);
         $p = $f->gtk_selection_data_get_data($sel);
-        if ($n < 0 || $n > 64 << 20 || ($n > 0 && $p === null)) {
+        if ($n < 0 || $n > (64 << 20) || $n > 0 && $p === null) {
             $drop['failed'] = true;
         } else {
             $b = $n > 0 ? \FFI::string($p, $n) : '';
             foreach ($formats as $format) {
-                if ($format === Format::FILE_LIST && (new Data(new Item(Representation::bytes(Format::URI_LIST, $b))))->paths() === []) {
+                if (
+                    $format === Format::FILE_LIST
+                    && new Data(new Item(Representation::bytes(Format::URI_LIST, $b)))->paths() === []
+                ) {
                     continue;
                 }
                 $drop['reps'][] = Representation::bytes($format, $b);
@@ -1262,7 +1566,12 @@ final class Window implements Platform\Window
             $done['event']->data = new Data(new Item(...$done['reps']));
             $taken = $this->w->dataEvent('drop', $done['event'], $done['x'], $done['y']);
         }
-        $f->gtk_drag_finish($context, $taken ? 1 : 0, $taken && $done['event']->operation === Operation::MOVE ? 1 : 0, $done['time']);
+        $f->gtk_drag_finish(
+            $context,
+            $taken ? 1 : 0,
+            $taken && $done['event']->operation === Operation::MOVE ? 1 : 0,
+            $done['time'],
+        );
         $f->g_object_unref($done['context']);
     }
 
@@ -1320,7 +1629,9 @@ final class Window implements Platform\Window
         $f->gtk_widget_set_no_show_all($this->menubar, 1); // shown as menuHides() says, whatever shows the window
         $f->gtk_widget_set_visible($this->menubar, $this->menuHides() ? 0 : 1);
         Gtk::connect($this->menubar, 'deactivate', 'widget', function ($shell, $data): void {
-            if ($this->menuHides()) { Gtk::ffi()->gtk_widget_hide($shell); }
+            if ($this->menuHides()) {
+                Gtk::ffi()->gtk_widget_hide($shell);
+            }
         });
     }
 
@@ -1343,12 +1654,30 @@ final class Window implements Platform\Window
         $press = $e->type === 8; // GDK_KEY_PRESS
         // A key held repeats its presses, no release between them: an item that does not repeat (MenuItem::$repeats) has the first.
         $repeat = $press && isset($this->windowHeld[$e->hardware_keycode]);
-        if ($press) { $this->windowHeld[$e->hardware_keycode] = true; } else { unset($this->windowHeld[$e->hardware_keycode]); }
-        if ($repeat && isset($this->b->menus()->onceKeys[Mem::addr($this->accel)][$f->gdk_keyval_to_lower($e->keyval) . ':' . ($e->state & Menus::MODIFIER_MASK)])) {
+        if ($press) {
+            $this->windowHeld[$e->hardware_keycode] = true;
+        } else {
+            unset($this->windowHeld[$e->hardware_keycode]);
+        }
+        if (
+            $repeat
+            && isset(
+                $this->b->menus()->onceKeys[Mem::addr($this->accel)][$f->gdk_keyval_to_lower($e->keyval)
+                    . ':'
+                    . ($e->state & Menus::MODIFIER_MASK)],
+            )
+        ) {
             return 1; // taken before the accelerators
         }
-        if ($press && isset($this->b->menus()->roleKeys[Mem::addr($this->accel)][$f->gdk_keyval_to_lower($e->keyval) . ':' . ($e->state & Menus::MODIFIER_MASK)])
-            && $f->gtk_window_propagate_key_event($this->win, $event)) {
+        if (
+            $press
+            && isset(
+                $this->b->menus()->roleKeys[Mem::addr($this->accel)][$f->gdk_keyval_to_lower($e->keyval)
+                    . ':'
+                    . ($e->state & Menus::MODIFIER_MASK)],
+            )
+            && $f->gtk_window_propagate_key_event($this->win, $event)
+        ) {
             return 1;
         }
         if (!$this->menuHides() || $this->menubar === null || $f->gtk_widget_get_visible($this->menubar)) {
@@ -1380,7 +1709,10 @@ final class Window implements Platform\Window
         $list = $f->gtk_container_get_children($this->menubar);
         $first = null;
         for ($node = $list; $node !== null; $node = $node->next) {
-            if ($f->gtk_widget_get_visible($node->data) && $f->gtk_widget_is_sensitive($node->data)) { $first = $node->data; break; }
+            if ($f->gtk_widget_get_visible($node->data) && $f->gtk_widget_is_sensitive($node->data)) {
+                $first = $node->data;
+                break;
+            }
         }
         $f->g_list_free($list);
         if ($first !== null) {
@@ -1394,7 +1726,9 @@ final class Window implements Platform\Window
     private function keepTrigger(CData $event): void
     {
         $f = Gtk::ffi();
-        if ($this->trigger !== null) { $f->gdk_event_free($this->trigger); }
+        if ($this->trigger !== null) {
+            $f->gdk_event_free($this->trigger);
+        }
         $this->trigger = $f->gdk_event_copy($event);
     }
 
@@ -1415,7 +1749,8 @@ final class Window implements Platform\Window
         if (Mem::addr($gw) !== Mem::addr($f->gtk_widget_get_window($this->win))) {
             return [$gw, 0, 0]; // a window of the area's own
         }
-        $x = $f->new('int[1]'); $y = $f->new('int[1]');
+        $x = $f->new('int[1]');
+        $y = $f->new('int[1]');
         $f->gtk_widget_translate_coordinates($this->area, $this->win, 0, 0, $x, $y); // below the menu bar
         return [$gw, $x[0], $y[0]];
     }
@@ -1458,7 +1793,7 @@ final class Window implements Platform\Window
             if ($f->cairo_surface_write_to_png($surface, $path) !== 0) {
                 throw new \RuntimeException('myphp: capturePage: no PNG');
             }
-            return (string)file_get_contents($path);
+            return (string) file_get_contents($path);
         } finally {
             $f->cairo_surface_destroy($surface);
             @unlink($path);
@@ -1468,7 +1803,14 @@ final class Window implements Platform\Window
     /** A frame asked for and not drawn yet; or the first, of a window that shows, while GTK has not made the area's context (realize asks for it). */
     public function framePending(): bool
     {
-        return $this->asked || $this->rendering || ($this->area !== null && $this->gl === null && !$this->dead && $this->isVisible());
+        return (
+            $this->asked
+            || $this->rendering
+            || $this->area !== null
+            && $this->gl === null
+            && !$this->dead
+            && $this->isVisible()
+        );
     }
 
     /** The automation plugin's key, as keyDown and the release take GDK's, without the input method: it types nothing. */
@@ -1506,7 +1848,9 @@ final class Window implements Platform\Window
     private static function rgba(string $bgra): string
     {
         $out = '';
-        for ($i = 0, $n = strlen($bgra); $i < $n; $i += 4) { $out .= $bgra[$i + 2] . $bgra[$i + 1] . $bgra[$i] . $bgra[$i + 3]; }
+        for ($i = 0, $n = strlen($bgra); $i < $n; $i += 4) {
+            $out .= $bgra[$i + 2] . $bgra[$i + 1] . $bgra[$i] . $bgra[$i + 3];
+        }
         return $out;
     }
 
@@ -1529,9 +1873,10 @@ final class Window implements Platform\Window
 
     public function frameSize(): array
     {
-        $w = Gtk::ffi()->new('int[1]'); $h = Gtk::ffi()->new('int[1]');
+        $w = Gtk::ffi()->new('int[1]');
+        $h = Gtk::ffi()->new('int[1]');
         Gtk::ffi()->gtk_window_get_size($this->win, $w, $h);
-        return [(float)$w[0], (float)$h[0]];
+        return [(float) $w[0], (float) $h[0]];
     }
 
     /**
@@ -1542,18 +1887,34 @@ final class Window implements Platform\Window
     public function startDrag(array $o): void
     {
         if ($this->drag !== null || $this->pressed === null || $this->area === null) {
-            ($o['done'])(new Result(error: new \RuntimeException('myphp: GTK drag needs a pointer gesture')));
+            $o['done'](new Result(error: new \RuntimeException('myphp: GTK drag needs a pointer gesture')));
             return;
         }
         $f = Gtk::ffi();
         [$targets, $n] = Clipboard::entries([...$o['data']->formats(), Format::DRAG_SESSION]);
         $list = $f->gtk_target_list_new($targets, $n);
-        $this->drag = ['data' => $o['data'], 'session' => $o['session'], 'done' => $o['done'], 'context' => null, 'error' => null, 'canceled' => false, 'escaped' => false];
-        $context = $f->gtk_drag_begin_with_coordinates($this->area, $list, self::gdkOperations($o['operations']), 1, $this->pressed, (int)$o['x'], (int)$o['y']);
+        $this->drag = [
+            'data' => $o['data'],
+            'session' => $o['session'],
+            'done' => $o['done'],
+            'context' => null,
+            'error' => null,
+            'canceled' => false,
+            'escaped' => false,
+        ];
+        $context = $f->gtk_drag_begin_with_coordinates(
+            $this->area,
+            $list,
+            self::gdkOperations($o['operations']),
+            1,
+            $this->pressed,
+            (int) $o['x'],
+            (int) $o['y'],
+        );
         $f->gtk_target_list_unref($list);
         if ($context === null) {
             $this->drag = null;
-            ($o['done'])(new Result(error: new \RuntimeException('myphp: GTK failed to start drag')));
+            $o['done'](new Result(error: new \RuntimeException('myphp: GTK failed to start drag')));
             return;
         }
         $this->drag['context'] = $context;
@@ -1564,7 +1925,7 @@ final class Window implements Platform\Window
             $pix = $f->gdk_pixbuf_get_from_surface($surface, 0, 0, $o['width'], $o['height']);
             $f->cairo_surface_destroy($surface);
             if ($pix !== null) {
-                $f->gtk_drag_set_icon_pixbuf($context, $pix, (int)$o['hotX'], (int)$o['hotY']);
+                $f->gtk_drag_set_icon_pixbuf($context, $pix, (int) $o['hotX'], (int) $o['hotY']);
                 $f->g_object_unref($pix);
             }
         }
@@ -1588,12 +1949,14 @@ final class Window implements Platform\Window
     {
         $f = Gtk::ffi();
         if ($clicks === 2) {
-            $f->gtk_window_is_maximized($this->win) ? $f->gtk_window_unmaximize($this->win) : $f->gtk_window_maximize($this->win);
+            $f->gtk_window_is_maximized($this->win)
+                ? $f->gtk_window_unmaximize($this->win)
+                : $f->gtk_window_maximize($this->win);
             return;
         }
         $p = $this->lastPress;
         if ($p['button'] !== 0) {
-            $f->gtk_window_begin_move_drag($this->win, $p['button'], (int)$p['rx'], (int)$p['ry'], $p['time']);
+            $f->gtk_window_begin_move_drag($this->win, $p['button'], (int) $p['rx'], (int) $p['ry'], $p['time']);
         }
     }
 
@@ -1618,7 +1981,12 @@ final class Window implements Platform\Window
             return;
         }
         $this->cursorShown = $cursor;
-        $f->gdk_window_set_cursor($gw, $cursor === \MyPHP\UI\Cursor::Default ? null : $f->gdk_cursor_new_from_name($f->gdk_display_get_default(), $cursor->value));
+        $f->gdk_window_set_cursor(
+            $gw,
+            $cursor === \MyPHP\UI\Cursor::Default
+                ? null
+                : $f->gdk_cursor_new_from_name($f->gdk_display_get_default(), $cursor->value),
+        );
     }
 
     public function setVibrancy(string $material): void {}
@@ -1626,12 +1994,12 @@ final class Window implements Platform\Window
     /** Whether the window shows: mapped, and not minimized. */
     public function showing(): bool
     {
-        return (bool)Gtk::ffi()->gtk_widget_get_mapped($this->win) && ($this->state & self::STATE_ICONIFIED) === 0;
+        return (bool) Gtk::ffi()->gtk_widget_get_mapped($this->win) && ($this->state & self::STATE_ICONIFIED) === 0;
     }
 
     public function isVisible(): bool
     {
-        return (bool)Gtk::ffi()->gtk_widget_get_visible($this->win);
+        return (bool) Gtk::ffi()->gtk_widget_get_visible($this->win);
     }
 
     public function focus(): void
@@ -1668,7 +2036,7 @@ final class Window implements Platform\Window
 
     public function isMaximized(): bool
     {
-        return (bool)Gtk::ffi()->gtk_window_is_maximized($this->win);
+        return (bool) Gtk::ffi()->gtk_window_is_maximized($this->win);
     }
 
     public function restore(): void
@@ -1696,7 +2064,9 @@ final class Window implements Platform\Window
     {
         $f = Gtk::ffi();
         $display = $f->gdk_display_get_default();
-        $m = $display === null ? null : ($f->gdk_display_get_primary_monitor($display) ?? $f->gdk_display_get_monitor($display, 0));
+        $m = $display === null
+            ? null
+            : $f->gdk_display_get_primary_monitor($display) ?? $f->gdk_display_get_monitor($display, 0);
         if ($m === null) {
             $f->gtk_window_set_position($this->win, self::WIN_POS_CENTER);
             return;
@@ -1704,7 +2074,11 @@ final class Window implements Platform\Window
         $wa = $f->new('GdkRectangle');
         $f->gdk_monitor_get_workarea($m, FFI::addr($wa));
         [$w, $h] = $this->frameSize();
-        $f->gtk_window_move($this->win, (int)($wa->x + ($wa->width - $w) / 2), (int)($wa->y + ($wa->height - $h) / 2));
+        $f->gtk_window_move(
+            $this->win,
+            (int) ($wa->x + (($wa->width - $w) / 2)),
+            (int) ($wa->y + (($wa->height - $h) / 2)),
+        );
     }
 
     public function setBounds(Rectangle $r): void
@@ -1720,10 +2094,11 @@ final class Window implements Platform\Window
         $f = Gtk::ffi();
         $gw = $f->gtk_widget_get_window($this->win);
         if ($gw === null) {
-            $x = $f->new('int[1]'); $y = $f->new('int[1]');
+            $x = $f->new('int[1]');
+            $y = $f->new('int[1]');
             $f->gtk_window_get_position($this->win, $x, $y);
             [$w, $h] = $this->frameSize();
-            return new Rectangle($x[0], $y[0], (int)$w, (int)$h);
+            return new Rectangle($x[0], $y[0], (int) $w, (int) $h);
         }
         $r = $f->new('GdkRectangle');
         $f->gdk_window_get_frame_extents($gw, FFI::addr($r));
@@ -1742,7 +2117,8 @@ final class Window implements Platform\Window
         if ($this->menubar === null || !$f->gtk_widget_get_visible($this->menubar)) {
             return 0;
         }
-        $min = $f->new('int[1]'); $natural = $f->new('int[1]');
+        $min = $f->new('int[1]');
+        $natural = $f->new('int[1]');
         $f->gtk_widget_get_preferred_height($this->menubar, $min, $natural);
         return $natural[0];
     }
@@ -1756,10 +2132,11 @@ final class Window implements Platform\Window
         if ($gw === null) {
             return $this->bounds();
         }
-        $x = $f->new('int[1]'); $y = $f->new('int[1]');
+        $x = $f->new('int[1]');
+        $y = $f->new('int[1]');
         $f->gdk_window_get_origin($gw, $x, $y);
         $top = $this->contentInset();
-        return new Rectangle($x[0], $y[0] + $top, (int)$w, (int)$h - $top);
+        return new Rectangle($x[0], $y[0] + $top, (int) $w, (int) $h - $top);
     }
 
     public function magnify(float $by): void {}
@@ -1777,43 +2154,57 @@ final class Window implements Platform\Window
      */
     public function fitVideo(array $o): void
     {
-        if ($o['w'] <= 0 || $o['h'] <= 0) { return; }
+        if ($o['w'] <= 0 || $o['h'] <= 0) {
+            return;
+        }
         $f = Gtk::ffi();
         $display = $f->gdk_display_get_default();
         $gw = $f->gtk_widget_get_window($this->win);
-        $m = $display === null ? null : (($gw === null ? null : $f->gdk_display_get_monitor_at_window($display, $gw)) ?? $f->gdk_display_get_primary_monitor($display) ?? $f->gdk_display_get_monitor($display, 0));
+        $m = $display === null
+            ? null
+            : ($gw === null ? null : $f->gdk_display_get_monitor_at_window($display, $gw))
+            ?? $f->gdk_display_get_primary_monitor($display)
+            ?? $f->gdk_display_get_monitor($display, 0);
         if ($m === null) {
             Logger::warn('no monitor to fit the window to the film on', 'linux');
             return;
         }
         $wa = $f->new('GdkRectangle');
         $f->gdk_monitor_get_workarea($m, FFI::addr($wa));
-        $sf = [(float)$wa->x, (float)$wa->y, (float)$wa->width, (float)$wa->height - $this->contentInset()];
+        $sf = [(float) $wa->x, (float) $wa->y, (float) $wa->width, (float) $wa->height - $this->contentInset()];
         $cur = $this->contentBounds();
-        [$w, $h] = [(float)$o['w'], (float)$o['h']];
+        [$w, $h] = [(float) $o['w'], (float) $o['h']];
         $geometry = $o['geometry'] === null || $o['geometry'] === '' ? null : $o['geometry'];
         if ($o['resize']) {
-            if ($o['physical']) { $k = $this->backingScale(); [$w, $h] = [$w / $k, $h / $k]; }
+            if ($o['physical']) {
+                $k = $this->backingScale();
+                [$w, $h] = [$w / $k, $h / $k];
+            }
             if ($o['ratio'] < 0) {
-                $k = min($sf[2] / $w, $sf[3] / $h); [$w, $h] = [$w * $k, $h * $k];
+                $k = min($sf[2] / $w, $sf[3] / $h);
+                [$w, $h] = [$w * $k, $h * $k];
             } else {
                 [$w, $h] = [$w * $o['ratio'], $h * $o['ratio']];
             }
         }
-        $k = min(1.0, $sf[2] / $w, $sf[3] / $h); [$w, $h] = [$w * $k, $h * $k]; // no larger than the work area
-        $k = max(1.0, $this->minSize[0] / $w, $this->minSize[1] / $h); [$w, $h] = [$w * $k, $h * $k]; // no smaller than the window may be
+        $k = min(1.0, $sf[2] / $w, $sf[3] / $h);
+        [$w, $h] = [$w * $k, $h * $k]; // no larger than the work area
+        $k = max(1.0, $this->minSize[0] / $w, $this->minSize[1] / $h);
+        [$w, $h] = [$w * $k, $h * $k]; // no smaller than the window may be
         if ($geometry !== null) {
             $r = self::geometryFrame($geometry, $w, $h, $sf);
         } elseif (!$o['resize']) {
             return;
         } elseif ($o['ratio'] < 0) {
-            $r = [$sf[0] + ($sf[2] - $w) / 2, $sf[1] + ($sf[3] - $h) / 2, $w, $h];
+            $r = [$sf[0] + (($sf[2] - $w) / 2), $sf[1] + (($sf[3] - $h) / 2), $w, $h];
         } else {
-            $r = [$cur->x + ($cur->width - $w) / 2, $cur->y + ($cur->height - $h) / 2, $w, $h];
+            $r = [$cur->x + (($cur->width - $w) / 2), $cur->y + (($cur->height - $h) / 2), $w, $h];
         }
         $r[0] = max($sf[0], min($sf[0] + $sf[2] - $r[2], $r[0])); // kept in the work area
         $r[1] = max($sf[1], min($sf[1] + $sf[3] - $r[3], $r[1]));
-        $this->setContentBounds(new Rectangle((int)round($r[0]), (int)round($r[1]), (int)round($r[2]), (int)round($r[3])));
+        $this->setContentBounds(
+            new Rectangle((int) round($r[0]), (int) round($r[1]), (int) round($r[2]), (int) round($r[3])),
+        );
     }
 
     /**
@@ -1832,13 +2223,18 @@ final class Window implements Platform\Window
         $aspect = $w / $h;
         $sized = ($m[2] ?? '') !== '';
         if ($sized && $m[1] === '') {
-            $w = $m[3] === '%' ? (float)$m[2] / 100 * $sf[2] : (float)$m[2]; $h = $w / $aspect;
+            $w = $m[3] === '%' ? ((float) $m[2] / 100) * $sf[2] : (float) $m[2];
+            $h = $w / $aspect;
         } elseif ($sized) {
-            $h = $m[3] === '%' ? (float)$m[2] / 100 * $sf[3] : (float)$m[2]; $w = $h * $aspect;
+            $h = $m[3] === '%' ? ((float) $m[2] / 100) * $sf[3] : (float) $m[2];
+            $w = $h * $aspect;
         }
-        $x = ($sf[2] - $w) / 2; $up = ($sf[3] - $h) / 2; // from the left, and from the bottom as IINA's
+        $x = ($sf[2] - $w) / 2;
+        $up = ($sf[3] - $h) / 2; // from the left, and from the bottom as IINA's
         if (($m[4] ?? '') !== '') {
-            $off = fn(string $v, bool $pct, float $span, float $size): float => $pct ? (float)$v / 100 * $span - $size / 2 : (float)$v;
+            $off = fn(string $v, bool $pct, float $span, float $size): float => $pct
+                ? (((float) $v / 100) * $span) - ($size / 2)
+                : (float) $v;
             $ox = $off($m[5], $m[6] === '%', $sf[2], $w);
             $x = $m[4] === '+' ? $ox : $sf[2] - $ox - $w;
             $oy = $off($m[8], $m[9] === '%', $sf[3], $h);
@@ -1895,7 +2291,7 @@ final class Window implements Platform\Window
 
     public function isResizable(): bool
     {
-        return (bool)Gtk::ffi()->gtk_window_get_resizable($this->win);
+        return (bool) Gtk::ffi()->gtk_window_get_resizable($this->win);
     }
 
     public function setMovable(bool $on): void {}
@@ -1919,6 +2315,7 @@ final class Window implements Platform\Window
     }
 
     public function setMaximizable(bool $on): void {}
+
     public function setWindowButtonAlpha(float $alpha): void {} // the system or GTK header bar draws them
 
     public function isMaximizable(): bool
@@ -1933,7 +2330,7 @@ final class Window implements Platform\Window
 
     public function isClosable(): bool
     {
-        return (bool)Gtk::ffi()->gtk_window_get_deletable($this->win);
+        return (bool) Gtk::ffi()->gtk_window_get_deletable($this->win);
     }
 
     public function setAlwaysOnTop(bool $on): void
@@ -1987,11 +2384,19 @@ final class Window implements Platform\Window
     {
         [$bgra, $pw, $ph] = $this->lastFrame();
         $s = $this->drawn[2];
-        [$x0, $y0, $cw, $ch] = [(int)round($x * $s), (int)round($y * $s), max(1, (int)round($w * $s)), max(1, (int)round($h * $s))];
+        [$x0, $y0, $cw, $ch] = [
+            (int) round($x * $s),
+            (int) round($y * $s),
+            max(1, (int) round($w * $s)),
+            max(1, (int) round($h * $s)),
+        ];
         $out = '';
         for ($r = 0; $r < $ch; $r++) {
             $row = $y0 + $r;
-            $line = $row >= 0 && $row < $ph ? substr($bgra, ($row * $pw + max(0, $x0)) * 4, max(0, min($cw, $pw - max(0, $x0))) * 4) : '';
+            $line =
+                $row >= 0 && $row < $ph
+                    ? substr($bgra, (($row * $pw) + max(0, $x0)) * 4, max(0, min($cw, $pw - max(0, $x0))) * 4)
+                    : '';
             $out .= str_pad($line, $cw * 4, "\0");
         }
         return Image::fromPixels($cw, $ch, self::rgba($out));

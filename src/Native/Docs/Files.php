@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native\Docs;
@@ -75,7 +76,9 @@ final class Files
             if ($st !== false) {
                 return self::writeInPlace($path, $bytes);
             }
-            throw is_writable(dirname($path)) ? new RuntimeException('myphp: cannot create a temporary file next to ' . $path) : new NotWritable(dirname($path));
+            throw is_writable(dirname($path))
+                ? new RuntimeException('myphp: cannot create a temporary file next to ' . $path)
+                : new NotWritable(dirname($path));
         }
         try {
             self::put($tmp, $bytes);
@@ -111,7 +114,9 @@ final class Files
         $f = @fopen($path, 'w');
         if ($f === false) {
             clearstatcache(true, $path);
-            throw file_exists($path) && !is_writable($path) ? new NotWritable($path) : new RuntimeException("myphp: cannot write $path: " . (error_get_last()['message'] ?? 'failed'));
+            throw file_exists($path) && !is_writable($path)
+                ? new NotWritable($path)
+                : new RuntimeException("myphp: cannot write $path: " . (error_get_last()['message'] ?? 'failed'));
         }
         try {
             if (fwrite($f, $bytes) !== strlen($bytes) || !fflush($f) || !fsync($f)) {
@@ -146,21 +151,33 @@ final class Files
             return;
         }
         if (PHP_OS_FAMILY === 'Windows') {
-            $k = \FFI::cdef('int32_t ReplaceFileW(const uint16_t *replaced, const uint16_t *replacement, const uint16_t *backup, uint32_t flags, void *exclude, void *reserved); uint32_t GetLastError(void);', 'kernel32.dll');
+            $k = \FFI::cdef(
+                'int32_t ReplaceFileW(const uint16_t *replaced, const uint16_t *replacement, const uint16_t *backup, uint32_t flags, void *exclude, void *reserved); uint32_t GetLastError(void);',
+                'kernel32.dll',
+            );
             $wide = function (string $s) use ($k): \FFI\CData {
-                $u = (string)iconv('UTF-8', 'UTF-16LE', $s) . "\0\0";
+                $u = (string) iconv('UTF-8', 'UTF-16LE', $s) . "\0\0";
                 $buf = $k->new('uint16_t[' . (strlen($u) >> 1) . ']');
                 \FFI::memcpy($buf, $u, strlen($u));
                 return $buf;
             };
-            if (!$k->ReplaceFileW($wide($path), $wide($tmp), null, 0x2 /* REPLACEFILE_IGNORE_MERGE_ERRORS */, null, null)) {
+            if (!$k->ReplaceFileW(
+                $wide($path),
+                $wide($tmp),
+                null,
+                0x2 /* REPLACEFILE_IGNORE_MERGE_ERRORS */,
+                null,
+                null,
+            )) {
                 throw new RuntimeException("myphp: cannot replace $path (error {$k->GetLastError()})");
             }
             return;
         }
         if (PHP_OS_FAMILY !== 'Darwin') {
             $mode = fileperms($path);
-            if ($mode !== false) { chmod($tmp, $mode & 07777); }
+            if ($mode !== false) {
+                chmod($tmp, $mode & 07777);
+            }
             if (!@rename($tmp, $path)) {
                 throw new RuntimeException("myphp: cannot write $path");
             }
@@ -169,7 +186,17 @@ final class Files
         $fm = ObjC::msg('p:', ObjC::cls('NSFileManager'), 'defaultManager');
         $url = fn(string $p) => ObjC::msg('p:p', ObjC::cls('NSURL'), 'fileURLWithPath:', ObjC::str($p));
         $err = ObjC::$c->new('void*[1]');
-        if (!ObjC::msg('b:ppplpp', $fm, 'replaceItemAtURL:withItemAtURL:backupItemName:options:resultingItemURL:error:', $url($path), $url($tmp), null, 0, null, $err)) {
+        if (!ObjC::msg(
+            'b:ppplpp',
+            $fm,
+            'replaceItemAtURL:withItemAtURL:backupItemName:options:resultingItemURL:error:',
+            $url($path),
+            $url($tmp),
+            null,
+            0,
+            null,
+            $err,
+        )) {
             throw new RuntimeException('myphp: ' . ObjC::phpStr(ObjC::msg('p:', $err[0], 'localizedDescription')));
         }
     }

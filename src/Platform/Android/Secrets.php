@@ -1,10 +1,13 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Android;
 
-use MyPHP\{App, PathName, SecretNotFound};
+use MyPHP\App;
+use MyPHP\PathName;
 use MyPHP\Platform;
+use MyPHP\SecretNotFound;
 use RuntimeException;
 
 /**
@@ -20,7 +23,9 @@ final class Secrets implements Platform\Secrets
     private static function dir(): string
     {
         $dir = App::path(PathName::UserData);
-        if (!is_dir($dir)) { @mkdir($dir, 0700, true); }
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0700, true);
+        }
         return $dir;
     }
 
@@ -28,7 +33,7 @@ final class Secrets implements Platform\Secrets
     {
         $path = self::dir() . '/' . self::KEY_FILE;
         if (is_file($path)) {
-            $k = (string)@file_get_contents($path);
+            $k = (string) @file_get_contents($path);
             if (strlen($k) === 32) {
                 return $k;
             }
@@ -46,7 +51,7 @@ final class Secrets implements Platform\Secrets
         if (!is_file($path)) {
             return [];
         }
-        $raw = (string)@file_get_contents($path);
+        $raw = (string) @file_get_contents($path);
         if (strlen($raw) < 28) {
             return [];
         }
@@ -72,7 +77,8 @@ final class Secrets implements Platform\Secrets
         if ($ct === false) {
             throw new RuntimeException('myphp: secrets: failed to encrypt secrets store');
         }
-        @file_put_contents("$path.tmp", $iv . $tag . $ct) !== false || throw new RuntimeException("myphp: secrets: cannot write $path");
+        @file_put_contents("$path.tmp", $iv . $tag . $ct) !== false
+            || throw new RuntimeException("myphp: secrets: cannot write $path");
         @chmod("$path.tmp", 0600);
         @rename("$path.tmp", $path);
     }

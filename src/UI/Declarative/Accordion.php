@@ -1,9 +1,11 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
 
-use MyPHP\UI\{Context, Node};
+use MyPHP\UI\Context;
+use MyPHP\UI\Node;
 
 /**
  * Accordion (Flutter's ExpansionPanelList / bordered DisclosureGroup stack):
@@ -41,17 +43,23 @@ final class Accordion extends View
     {
         $items = array_values(array_filter(ListView::flat($this->content), fn($v) => $v instanceof DisclosureGroup));
         $id = $c->upcomingId();
-        $make = static fn() => new class { public array $heads = [], $open = []; };
+        $make = static fn() => new class {
+            public array $heads = [], $open = [];
+        };
         $kept = $c->runtime?->local($id, $make, null, 'heads') ?? $make();
 
         $n = $c->accordion(function () use ($c, $env, $items, $kept): void {
             foreach ($items as $i => $item) {
-                $tag = $item->hasTag ? $item->tagValue : ($item->identity ?? $i);
+                $tag = $item->hasTag ? $item->tagValue : $item->identity ?? $i;
                 $isOpen = $this->hasSelection
-                    ? ($this->selection === $tag)
-                    : (bool)($kept->open[$tag] ?? false);
+                    ? $this->selection === $tag
+                    : (bool) ($kept->open[$tag] ?? false);
                 $wasOpen = $isOpen;
-                $c->accordionItem(Localized::string($item->title, $env), $isOpen, function () use ($c, $env, $item): void {
+                $c->accordionItem(Localized::string($item->title, $env), $isOpen, function () use (
+                    $c,
+                    $env,
+                    $item,
+                ): void {
                     View::renderAll($c, $env->along(Node::COLUMN), $item->children());
                 });
                 if ($isOpen !== $wasOpen) {

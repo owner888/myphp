@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -44,6 +45,7 @@ final class Input
     {
         $this->world = Affine::identity();
     }
+
     /** Whether the input methods compose text for the client (Node::inputMethod); without them, keys type their characters. */
     public bool $inputMethod = true;
     /** Delivers an event at once to the node taking its input as it comes, reporting whether it took it: set by the runtime. */
@@ -64,14 +66,21 @@ final class Input
             // the application's arrow/Return/Escape key handlers.
             return false;
         }
-        $types = ($mods & (Key::COMMAND | Key::CONTROL)) === 0 && $chars !== '' && ord($chars[0]) >= 0x20 && ord($chars[0]) !== 0x7f && preg_match('/^[\x{F700}-\x{F8FF}]/u', $chars) !== 1; // function keys come as Unicode's private use
-        return !$types && (bool)($f->onTextKey)($code, $chars, $mods & Key::MODIFIERS, $f);
+        $types =
+            ($mods & (Key::COMMAND | Key::CONTROL)) === 0
+            && $chars !== ''
+            && ord($chars[0]) >= 0x20
+            && ord($chars[0]) !== 0x7f
+            && preg_match('/^[\x{F700}-\x{F8FF}]/u', $chars) !== 1; // function keys come as Unicode's private use
+        return !$types && (bool) ($f->onTextKey)($code, $chars, $mods & Key::MODIFIERS, $f);
     }
 
     /** The pointer at ($x, $y), in the window's points. */
     public function mouse(float $x, float $y): void
     {
-        $this->mouseX = $x / $this->zoom; $this->mouseY = $y / $this->zoom; $this->mouseInside = true;
+        $this->mouseX = $x / $this->zoom;
+        $this->mouseY = $y / $this->zoom;
+        $this->mouseInside = true;
     }
 
     /**
@@ -93,17 +102,33 @@ final class Input
             $z = $this->zoom;
             switch ($event[0]) {
                 case 'scroll':
-                    if ($event[5]) { $event[3] /= $z; $event[4] /= $z; }
+                    if ($event[5]) {
+                        $event[3] /= $z;
+                        $event[4] /= $z;
+                    }
                     // and where
-                case 'down': case 'up': case 'move': case 'drag': case 'magnify': case 'pressure':
-                    $event[1] /= $z; $event[2] /= $z;
+                case 'down':
+                case 'up':
+                case 'move':
+                case 'drag':
+                case 'magnify':
+                case 'pressure':
+                    $event[1] /= $z;
+                    $event[2] /= $z;
             }
         }
-        if ($this->direct !== null && ($this->direct)($event)) { return true; } // which may count a press's clicks again (Runtime::deliver)
+        if ($this->direct !== null && ($this->direct)($event)) {
+            return true;
+        } // which may count a press's clicks again (Runtime::deliver)
         if ($event[0] === 'scroll' && $this->events !== []) {
             $lastIdx = count($this->events) - 1;
             $last = $this->events[$lastIdx];
-            if ($last[0] === 'scroll' && $last[1] === $event[1] && $last[2] === $event[2] && ($last[5] ?? true) === ($event[5] ?? true)) {
+            if (
+                $last[0] === 'scroll'
+                && $last[1] === $event[1]
+                && $last[2] === $event[2]
+                && ($last[5] ?? true) === ($event[5] ?? true)
+            ) {
                 $this->events[$lastIdx][3] += $event[3];
                 $this->events[$lastIdx][4] += $event[4];
                 return false;
@@ -128,7 +153,19 @@ final class Input
         if ($this->caretAt !== null) {
             return $this->shown(($this->caretAt)($byte));
         }
-        return $this->shown([$x + ($this->focus->multiline ? 0.0 : $this->focus->offsetX) + $this->metrics->xForIndex($this->focus->shown(), $size, $this->focus->shownIndex($byte), $this->focus->style), $y, 1.0, $h]);
+        return $this->shown([
+            $x
+                + ($this->focus->multiline ? 0.0 : $this->focus->offsetX)
+                + $this->metrics->xForIndex(
+                    $this->focus->shown(),
+                    $size,
+                    $this->focus->shownIndex($byte),
+                    $this->focus->style,
+                ),
+            $y,
+            1.0,
+            $h,
+        ]);
     }
 
     /** The rectangle of range $r of the client's text in view points, as it shows through the node's transforms, and the range it is of; the node's corner where the client gives none. @return array{0: array{0: float, 1: float, 2: float, 3: float}, 1: ?TextInputRange} */
@@ -136,7 +173,11 @@ final class Input
     {
         [$ox, $oy] = $this->clientOrigin;
         $b = $this->client?->boundsForRange($r);
-        return $b === null ? [$this->shown([$ox, $oy, 0.0, 0.0]), null] : [$this->shown([$ox + $b[0][0], $oy + $b[0][1], $b[0][2], $b[0][3]]), $b[1]];
+        return (
+            $b === null
+                ? [$this->shown([$ox, $oy, 0.0, 0.0]), null]
+                : [$this->shown([$ox + $b[0][0], $oy + $b[0][1], $b[0][2], $b[0][3]]), $b[1]]
+        );
     }
 
     /** The index, in UTF-16 units, of the client's text at view point ($x, $y), through the node's transforms; null where none shows, as a node collapsed to nothing. */

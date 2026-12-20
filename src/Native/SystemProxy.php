@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -19,6 +20,7 @@ use FFI\CData;
 final class SystemProxy
 {
     private const UTF8 = 0x08000100, SINT32 = 3, RUN_FINISHED = 1, PAC_TIMEOUT = 5.0;
+
     private static ?FFI $cf = null, $net = null;
     private static ?CData $mode = null;
     /** @var ?array{0: bool, 1: list<string>} what the PAC callback got: done, the proxies */
@@ -26,8 +28,12 @@ final class SystemProxy
 
     private static function load(): bool
     {
-        if (self::$cf !== null) { return true; }
-        if (PHP_OS_FAMILY !== 'Darwin') { return false; }
+        if (self::$cf !== null) {
+            return true;
+        }
+        if (PHP_OS_FAMILY !== 'Darwin') {
+            return false;
+        }
         self::$cf = FFI::cdef('
             typedef struct { long version; void *info; void *retain, *release, *copyDescription; } CFStreamClientContext;
             void CFRelease(void*);
@@ -71,13 +77,20 @@ final class SystemProxy
     /** The proxies the system gives $url, in order; [] for none known (not macOS, or no answer). @return list<string> */
     public static function forURL(string $url): array
     {
-        if (!self::load()) { return []; }
-        $cf = self::$cf; $net = self::$net;
+        if (!self::load()) {
+            return [];
+        }
+        $cf = self::$cf;
+        $net = self::$net;
         $s = $cf->CFStringCreateWithCString(null, $url, self::UTF8);
-        if ($s === null) { return []; }
+        if ($s === null) {
+            return [];
+        }
         $u = $cf->CFURLCreateWithString(null, $s, null);
         $cf->CFRelease($s);
-        if ($u === null) { return []; }
+        if ($u === null) {
+            return [];
+        }
         $settings = $net->CFNetworkCopySystemProxySettings();
         $out = [];
         if ($settings !== null) {
@@ -95,14 +108,19 @@ final class SystemProxy
     /** The proxies of a CFNetwork list, setup scripts run against $target (none: not run). @return list<string> */
     private static function proxies(CData $list, ?CData $target): array
     {
-        $cf = self::$cf; $net = self::$net;
+        $cf = self::$cf;
+        $net = self::$net;
         $is = fn(CData $a, string $const): bool => $cf->CFEqual($a, $net->$const);
         $out = [];
         for ($i = 0, $n = $cf->CFArrayGetCount($list); $i < $n; $i++) {
             $d = $cf->CFArrayGetValueAtIndex($list, $i);
-            if ($d === null || $cf->CFGetTypeID($d) !== $cf->CFDictionaryGetTypeID()) { continue; }
+            if ($d === null || $cf->CFGetTypeID($d) !== $cf->CFDictionaryGetTypeID()) {
+                continue;
+            }
             $type = $cf->CFDictionaryGetValue($d, $net->kCFProxyTypeKey);
-            if ($type === null) { continue; }
+            if ($type === null) {
+                continue;
+            }
             if ($is($type, 'kCFProxyTypeNone')) {
                 $out[] = 'direct://';
             } elseif ($is($type, 'kCFProxyTypeHTTP') || $is($type, 'kCFProxyTypeHTTPS')) {
@@ -110,9 +128,17 @@ final class SystemProxy
             } elseif ($is($type, 'kCFProxyTypeSOCKS')) {
                 $out[] = self::server('socks5', $d);
             } elseif ($target !== null && $is($type, 'kCFProxyTypeAutoConfigurationURL')) {
-                array_push($out, ...self::runPAC($cf->CFDictionaryGetValue($d, $net->kCFProxyAutoConfigurationURLKey), $target, false));
+                array_push($out, ...self::runPAC(
+                    $cf->CFDictionaryGetValue($d, $net->kCFProxyAutoConfigurationURLKey),
+                    $target,
+                    false,
+                ));
             } elseif ($target !== null && $is($type, 'kCFProxyTypeAutoConfigurationJavaScript')) {
-                array_push($out, ...self::runPAC($cf->CFDictionaryGetValue($d, $net->kCFProxyAutoConfigurationJavaScriptKey), $target, true));
+                array_push($out, ...self::runPAC(
+                    $cf->CFDictionaryGetValue($d, $net->kCFProxyAutoConfigurationJavaScriptKey),
+                    $target,
+                    true,
+                ));
             }
         }
         return $out;
@@ -122,8 +148,12 @@ final class SystemProxy
     {
         $cf = self::$cf;
         $host = self::string($cf->CFDictionaryGetValue($d, self::$net->kCFProxyHostNameKey));
-        if ($host === '') { return ''; }
-        if (str_contains($host, ':')) { $host = "[$host]"; }
+        if ($host === '') {
+            return '';
+        }
+        if (str_contains($host, ':')) {
+            $host = "[$host]";
+        }
         $port = 0;
         $n = $cf->CFDictionaryGetValue($d, self::$net->kCFProxyPortNumberKey);
         if ($n !== null && $cf->CFGetTypeID($n) === $cf->CFNumberGetTypeID()) {
@@ -137,7 +167,9 @@ final class SystemProxy
     private static function string(?CData $s): string
     {
         $cf = self::$cf;
-        if ($s === null || $cf->CFGetTypeID($s) !== $cf->CFStringGetTypeID()) { return ''; }
+        if ($s === null || $cf->CFGetTypeID($s) !== $cf->CFStringGetTypeID()) {
+            return '';
+        }
         $n = $cf->CFStringGetMaximumSizeForEncoding($cf->CFStringGetLength($s), self::UTF8) + 1;
         $buf = $cf->new("char[$n]");
         return $cf->CFStringGetCString($s, $buf, $n, self::UTF8) ? FFI::string($buf) : '';
@@ -146,22 +178,30 @@ final class SystemProxy
     /** Runs a setup script, of its URL or its text, for $target on this thread's run loop, in a mode of its own, for at most PAC_TIMEOUT. @return list<string> */
     private static function runPAC(?CData $script, CData $target, bool $isScript): array
     {
-        if ($script === null) { return []; }
-        $cf = self::$cf; $net = self::$net;
+        if ($script === null) {
+            return [];
+        }
+        $cf = self::$cf;
+        $net = self::$net;
         self::$pac = [false, []];
         $done = static function ($client, $list, $err): void {
             self::$pac = [true, $err === null && $list !== null ? self::proxies($list, null) : []];
             self::$cf->CFRunLoopStop(self::$cf->CFRunLoopGetCurrent());
         };
         $ctx = $net->new('CFStreamClientContext');
-        $source = $isScript ? $net->CFNetworkExecuteProxyAutoConfigurationScript($script, $target, $done, FFI::addr($ctx))
+        $source = $isScript
+            ? $net->CFNetworkExecuteProxyAutoConfigurationScript($script, $target, $done, FFI::addr($ctx))
             : $net->CFNetworkExecuteProxyAutoConfigurationURL($script, $target, $done, FFI::addr($ctx));
-        if ($source === null) { return []; }
+        if ($source === null) {
+            return [];
+        }
         $rl = $cf->CFRunLoopGetCurrent();
         $cf->CFRunLoopAddSource($rl, $source, self::$mode);
         $deadline = microtime(true) + self::PAC_TIMEOUT;
         while (!self::$pac[0] && ($left = $deadline - microtime(true)) > 0) {
-            if ($cf->CFRunLoopRunInMode(self::$mode, $left, false) === self::RUN_FINISHED) { break; }
+            if ($cf->CFRunLoopRunInMode(self::$mode, $left, false) === self::RUN_FINISHED) {
+                break;
+            }
         }
         $cf->CFRunLoopSourceInvalidate($source);
         $cf->CFRunLoopRemoveSource($rl, $source, self::$mode);

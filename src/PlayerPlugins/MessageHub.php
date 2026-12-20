@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\PlayerPlugins;
@@ -11,7 +12,9 @@ final class MessageHub
     /** @var array<string, Closure> */
     private array $listeners = [];
 
-    public function __construct(private readonly Instance $instance) {}
+    public function __construct(
+        private readonly Instance $instance,
+    ) {}
 
     public function add(string $name, Closure $fn): void
     {
@@ -27,6 +30,8 @@ final class MessageHub
     public function call(string $name, mixed $data, mixed $userInfo = null): void
     {
         $fn = $this->listeners[$name] ?? null;
-        if ($fn !== null) { $this->instance->call($fn, $data, $userInfo); }
+        if ($fn !== null) {
+            $this->instance->call($fn, $data, $userInfo);
+        }
     }
 }

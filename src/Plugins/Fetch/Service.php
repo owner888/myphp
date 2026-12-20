@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Fetch;
@@ -6,7 +7,8 @@ namespace MyPHP\Plugins\Fetch;
 use FFI;
 use FFI\CData;
 use Generator;
-use MyPHP\{CallContext, Channel};
+use MyPHP\CallContext;
+use MyPHP\Channel;
 use MyPHP\Native\Curl;
 use RuntimeException;
 
@@ -26,7 +28,9 @@ final class Service
     private const POLL_BUSY = 0.002, POLL_IDLE = 0.05;
     private const OPT_COPYPOSTFIELDS = 10165;
 
-    public function __construct(private readonly Options $opts) {}
+    public function __construct(
+        private readonly Options $opts,
+    ) {}
 
     /**
      * Makes the request and streams the response to the page. $req is
@@ -45,29 +49,35 @@ final class Service
     /** The parts of the response, with waits between them while nothing came (Channel::wait). @param array<string, mixed> $req */
     private function run(CallContext $ctx, array $req): Generator
     {
-        $url = (string)($req['url'] ?? '');
-        $method = (string)($req['method'] ?? '');
-        if ($method === '') { $method = 'GET'; }
+        $url = (string) ($req['url'] ?? '');
+        $method = (string) ($req['method'] ?? '');
+        if ($method === '') {
+            $method = 'GET';
+        }
         if (preg_match('/^[!#$%&\'*+.^_`|~0-9A-Za-z-]+$/', $method) !== 1) {
             throw new RuntimeException("net/http: invalid method \"$method\"");
         }
-        $scheme = strtolower((string)(parse_url($url, PHP_URL_SCHEME) ?? ''));
+        $scheme = strtolower((string) (parse_url($url, PHP_URL_SCHEME) ?? ''));
         if ($scheme !== 'http' && $scheme !== 'https') {
             throw new RuntimeException("unsupported URL scheme \"$scheme\"");
         }
         $headers = [];
         foreach ($req['headers'] ?? [] as $h) {
-            $headers[] = [(string)$h[0], (string)$h[1]];
+            $headers[] = [(string) $h[0], (string) $h[1]];
         }
         $body = null;
         if (isset($req['body'])) {
-            $body = base64_decode((string)$req['body'], true);
-            if ($body === false) { throw new RuntimeException('fetch: the body is not base64'); }
+            $body = base64_decode((string) $req['body'], true);
+            if ($body === false) {
+                throw new RuntimeException('fetch: the body is not base64');
+            }
         }
         if ($this->opts->allow !== null && !($this->opts->allow)(new Request($method, $url, $headers))) {
-            throw new RuntimeException('the app does not allow requests to ' . new Request($method, $url, $headers)->redacted());
+            throw new RuntimeException(
+                'the app does not allow requests to ' . new Request($method, $url, $headers)->redacted(),
+            );
         }
-        $redirect = (string)($req['redirect'] ?? 'follow');
+        $redirect = (string) ($req['redirect'] ?? 'follow');
 
         $f = Curl::ffi();
         $h = $f->curl_easy_init();
@@ -81,12 +91,19 @@ final class Service
             $len = $size * $n;
             $line = rtrim(FFI::string($ptr, $len), "\r\n");
             if (preg_match('~^HTTP/\S+\s+(\d{3})\s*(.*)$~', $line, $mm) === 1) {
-                $state['status'] = (int)$mm[1]; $state['reason'] = trim($mm[2]); $state['headers'] = []; // a response's head starts
+                $state['status'] = (int) $mm[1];
+                $state['reason'] = trim($mm[2]);
+                $state['headers'] = []; // a response's head starts
             } elseif ($line === '') {
                 $s = $state['status'];
                 $location = false;
-                foreach ($state['headers'] as [$k]) { if ($k === 'location') { $location = true; } }
-                $interim = $s >= 100 && $s < 200 || $follow && $location && in_array($s, [301, 302, 303, 307, 308], true);
+                foreach ($state['headers'] as [$k]) {
+                    if ($k === 'location') {
+                        $location = true;
+                    }
+                }
+                $interim =
+                    $s >= 100 && $s < 200 || $follow && $location && in_array($s, [301, 302, 303, 307, 308], true);
                 if (!$interim && $state['final'] === null) {
                     $state['final'] = [$s, $state['reason'], $state['headers']];
                 }
@@ -127,16 +144,24 @@ final class Service
             $has = fn(string $name): bool => array_filter($headers, fn($x) => strcasecmp($x[0], $name) === 0) !== [];
             $lines = [];
             foreach ($headers as [$k, $v]) {
-                if (strcasecmp($k, 'content-length') === 0) { continue; } // the body's
+                if (strcasecmp($k, 'content-length') === 0) {
+                    continue;
+                } // the body's
                 $lines[] = $v === '' ? "$k;" : "$k: $v";
             }
-            if (!$has('accept')) { $lines[] = 'Accept:'; }
-            if (!$has('expect')) { $lines[] = 'Expect:'; }
+            if (!$has('accept')) {
+                $lines[] = 'Accept:';
+            }
+            if (!$has('expect')) {
+                $lines[] = 'Expect:';
+            }
             if (!$has('accept-encoding')) {
                 $set(Curl::OPT_ACCEPT_ENCODING, 'gzip');
                 $state['gzip'] = true;
             }
-            foreach ($lines as $l) { $list = $f->curl_slist_append($list, $l); }
+            foreach ($lines as $l) {
+                $list = $f->curl_slist_append($list, $l);
+            }
             $set(Curl::OPT_HTTPHEADER, $list);
             $f->curl_multi_add_handle($m, $h);
 
@@ -151,12 +176,22 @@ final class Service
                 }
                 $f->curl_multi_perform($m, FFI::addr($running));
                 while (($msg = $f->curl_multi_info_read($m, FFI::addr($left))) !== null && !FFI::isNull($msg)) {
-                    if ($msg->msg === Curl::MSG_DONE) { $result = $msg->data->result; }
+                    if ($msg->msg === Curl::MSG_DONE) {
+                        $result = $msg->data->result;
+                    }
                 }
                 $progress = false;
                 if (!$sentHead && ($state['final'] !== null || $result === 0)) {
-                    [$status, $reason, $hs] = $state['final'] ?? [$state['status'], $state['reason'], $state['headers']];
-                    if ($redirect === 'error' && in_array($status, [301, 302, 303, 307, 308], true) && array_filter($hs, fn($x) => $x[0] === 'location') !== []) {
+                    [$status, $reason, $hs] = $state['final'] ?? [
+                        $state['status'],
+                        $state['reason'],
+                        $state['headers'],
+                    ];
+                    if (
+                        $redirect === 'error'
+                        && in_array($status, [301, 302, 303, 307, 308], true)
+                        && array_filter($hs, fn($x) => $x[0] === 'location') !== []
+                    ) {
                         throw new RuntimeException('redirected with redirect mode "error"');
                     }
                     $sentHead = true;
@@ -165,13 +200,17 @@ final class Service
                 }
                 if ($sentHead && $state['body'] !== '') {
                     $chunk = substr($state['body'], 0, self::CHUNK_SIZE);
-                    $state['body'] = (string)substr($state['body'], strlen($chunk));
+                    $state['body'] = (string) substr($state['body'], strlen($chunk));
                     $progress = true;
                     yield ['chunk' => base64_encode($chunk)];
                 }
                 if ($result !== null && $state['body'] === '') {
                     if ($result !== 0) {
-                        throw new RuntimeException($result === Curl::E_TOO_MANY_REDIRECTS ? 'stopped after 20 redirects' : (string)$f->curl_easy_strerror($result));
+                        throw new RuntimeException(
+                            $result === Curl::E_TOO_MANY_REDIRECTS
+                                ? 'stopped after 20 redirects'
+                                : (string) $f->curl_easy_strerror($result),
+                        );
                     }
                     return;
                 }
@@ -185,7 +224,9 @@ final class Service
             $f->curl_multi_remove_handle($m, $h);
             $f->curl_easy_cleanup($h);
             $f->curl_multi_cleanup($m);
-            if ($list !== null) { $f->curl_slist_free_all($list); }
+            if ($list !== null) {
+                $f->curl_slist_free_all($list);
+            }
         }
     }
 
@@ -196,9 +237,15 @@ final class Service
         $f->curl_easy_getinfo($h, Curl::INFO_REDIRECT_COUNT, FFI::addr($count));
         $url = $f->new('char*');
         $f->curl_easy_getinfo($h, Curl::INFO_EFFECTIVE_URL, FFI::addr($url));
-        if ($gzip && array_filter($headers, fn($x) => $x[0] === 'content-encoding' && strcasecmp($x[1], 'gzip') === 0) !== []) {
+        if (
+            $gzip
+            && array_filter($headers, fn($x) => $x[0] === 'content-encoding' && strcasecmp($x[1], 'gzip') === 0) !== []
+        ) {
             // As Go's transport undoes the gzip it asked for: the body comes decoded, without its encoding and length.
-            $headers = array_values(array_filter($headers, fn($x) => $x[0] !== 'content-encoding' && $x[0] !== 'content-length'));
+            $headers = array_values(array_filter(
+                $headers,
+                fn($x) => $x[0] !== 'content-encoding' && $x[0] !== 'content-length',
+            ));
         }
         return [
             'status' => $status,
@@ -212,22 +259,71 @@ final class Service
     /** The text of a status, for HTTP/2's lines, which have none (Go's http.StatusText). */
     private static function statusText(int $code): string
     {
-        return [
-            100 => 'Continue', 101 => 'Switching Protocols', 102 => 'Processing', 103 => 'Early Hints',
-            200 => 'OK', 201 => 'Created', 202 => 'Accepted', 203 => 'Non-Authoritative Information', 204 => 'No Content', 205 => 'Reset Content',
-            206 => 'Partial Content', 207 => 'Multi-Status', 208 => 'Already Reported', 226 => 'IM Used',
-            300 => 'Multiple Choices', 301 => 'Moved Permanently', 302 => 'Found', 303 => 'See Other', 304 => 'Not Modified', 305 => 'Use Proxy',
-            307 => 'Temporary Redirect', 308 => 'Permanent Redirect',
-            400 => 'Bad Request', 401 => 'Unauthorized', 402 => 'Payment Required', 403 => 'Forbidden', 404 => 'Not Found', 405 => 'Method Not Allowed',
-            406 => 'Not Acceptable', 407 => 'Proxy Authentication Required', 408 => 'Request Timeout', 409 => 'Conflict', 410 => 'Gone',
-            411 => 'Length Required', 412 => 'Precondition Failed', 413 => 'Request Entity Too Large', 414 => 'Request URI Too Long',
-            415 => 'Unsupported Media Type', 416 => 'Requested Range Not Satisfiable', 417 => 'Expectation Failed', 418 => "I'm a teapot",
-            421 => 'Misdirected Request', 422 => 'Unprocessable Entity', 423 => 'Locked', 424 => 'Failed Dependency', 425 => 'Too Early',
-            426 => 'Upgrade Required', 428 => 'Precondition Required', 429 => 'Too Many Requests', 431 => 'Request Header Fields Too Large',
-            451 => 'Unavailable For Legal Reasons',
-            500 => 'Internal Server Error', 501 => 'Not Implemented', 502 => 'Bad Gateway', 503 => 'Service Unavailable', 504 => 'Gateway Timeout',
-            505 => 'HTTP Version Not Supported', 506 => 'Variant Also Negotiates', 507 => 'Insufficient Storage', 508 => 'Loop Detected',
-            510 => 'Not Extended', 511 => 'Network Authentication Required',
-        ][$code] ?? '';
+        return (
+            [
+                100 => 'Continue',
+                101 => 'Switching Protocols',
+                102 => 'Processing',
+                103 => 'Early Hints',
+                200 => 'OK',
+                201 => 'Created',
+                202 => 'Accepted',
+                203 => 'Non-Authoritative Information',
+                204 => 'No Content',
+                205 => 'Reset Content',
+                206 => 'Partial Content',
+                207 => 'Multi-Status',
+                208 => 'Already Reported',
+                226 => 'IM Used',
+                300 => 'Multiple Choices',
+                301 => 'Moved Permanently',
+                302 => 'Found',
+                303 => 'See Other',
+                304 => 'Not Modified',
+                305 => 'Use Proxy',
+                307 => 'Temporary Redirect',
+                308 => 'Permanent Redirect',
+                400 => 'Bad Request',
+                401 => 'Unauthorized',
+                402 => 'Payment Required',
+                403 => 'Forbidden',
+                404 => 'Not Found',
+                405 => 'Method Not Allowed',
+                406 => 'Not Acceptable',
+                407 => 'Proxy Authentication Required',
+                408 => 'Request Timeout',
+                409 => 'Conflict',
+                410 => 'Gone',
+                411 => 'Length Required',
+                412 => 'Precondition Failed',
+                413 => 'Request Entity Too Large',
+                414 => 'Request URI Too Long',
+                415 => 'Unsupported Media Type',
+                416 => 'Requested Range Not Satisfiable',
+                417 => 'Expectation Failed',
+                418 => "I'm a teapot",
+                421 => 'Misdirected Request',
+                422 => 'Unprocessable Entity',
+                423 => 'Locked',
+                424 => 'Failed Dependency',
+                425 => 'Too Early',
+                426 => 'Upgrade Required',
+                428 => 'Precondition Required',
+                429 => 'Too Many Requests',
+                431 => 'Request Header Fields Too Large',
+                451 => 'Unavailable For Legal Reasons',
+                500 => 'Internal Server Error',
+                501 => 'Not Implemented',
+                502 => 'Bad Gateway',
+                503 => 'Service Unavailable',
+                504 => 'Gateway Timeout',
+                505 => 'HTTP Version Not Supported',
+                506 => 'Variant Also Negotiates',
+                507 => 'Insufficient Storage',
+                508 => 'Loop Detected',
+                510 => 'Not Extended',
+                511 => 'Network Authentication Required',
+            ][$code] ?? ''
+        );
     }
 }

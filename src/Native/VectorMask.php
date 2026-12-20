@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -19,6 +20,7 @@ use RuntimeException;
 final class VectorMask
 {
     private static ?FFI $cg = null, $v = null;
+
     private const ALPHA_ONLY = 7; // kCGImageAlphaOnly
 
     /**
@@ -28,8 +30,16 @@ final class VectorMask
      * premultiplied RGBA, four bytes a pixel, top row first.
      * @param list<list<string|float>> $cmds
      */
-    public static function rgba(array $cmds, float $dx, float $dy, int $w, int $h, float $grow, float $sigma, bool $cutOut = false): string
-    {
+    public static function rgba(
+        array $cmds,
+        float $dx,
+        float $dy,
+        int $w,
+        int $h,
+        float $grow,
+        float $sigma,
+        bool $cutOut = false,
+    ): string {
         $cg = self::$cg ??= FFI::cdef('
             void* CGBitmapContextCreate(void*, unsigned long, unsigned long, unsigned long, unsigned long, void*, unsigned int);
             void* CGBitmapContextGetData(void*);
@@ -53,7 +63,9 @@ final class VectorMask
             typedef struct { void* data; unsigned long height, width; size_t rowBytes; } vImage_Buffer;
             long vImageConvert_Planar8toARGB8888(const vImage_Buffer*, const vImage_Buffer*, const vImage_Buffer*, const vImage_Buffer*, const vImage_Buffer*, unsigned int);
         ', '/System/Library/Frameworks/Accelerate.framework/Accelerate');
-        $ctx = $cg->CGBitmapContextCreate(null, $w, $h, 8, $w, null, self::ALPHA_ONLY) ?? throw new RuntimeException('CGBitmapContextCreate');
+        $ctx = $cg->CGBitmapContextCreate(null, $w, $h, 8, $w, null, self::ALPHA_ONLY) ?? throw new RuntimeException(
+            'CGBitmapContextCreate',
+        );
         $cg->CGContextTranslateCTM($ctx, 0, $h); // y down, as the drawing's
         $cg->CGContextScaleCTM($ctx, 1, -1);
         $path = $cg->CGPathCreateMutable();
@@ -61,7 +73,16 @@ final class VectorMask
             match ($c[0]) {
                 'm' => $cg->CGPathMoveToPoint($path, null, $c[1] + $dx, $c[2] + $dy),
                 'l' => $cg->CGPathAddLineToPoint($path, null, $c[1] + $dx, $c[2] + $dy),
-                'b' => $cg->CGPathAddCurveToPoint($path, null, $c[1] + $dx, $c[2] + $dy, $c[3] + $dx, $c[4] + $dy, $c[5] + $dx, $c[6] + $dy),
+                'b' => $cg->CGPathAddCurveToPoint(
+                    $path,
+                    null,
+                    $c[1] + $dx,
+                    $c[2] + $dy,
+                    $c[3] + $dx,
+                    $c[4] + $dy,
+                    $c[5] + $dx,
+                    $c[6] + $dy,
+                ),
                 'c' => $cg->CGPathCloseSubpath($path),
             };
         }
@@ -79,9 +100,19 @@ final class VectorMask
         try {
             Mem::copy(Mem::addr($mask), Mem::addr($cg->CGBitmapContextGetData($ctx)), $w * $h);
             $cg->CGContextRelease($ctx);
-            if ($sigma > 0) { Gaussian::blur(Mem::addr($mask), $w, $h, $sigma); }
+            if ($sigma > 0) {
+                Gaussian::blur(Mem::addr($mask), $w, $h, $sigma);
+            }
             if ($cutOut) { // the fill drawn over it so as to clear it
-                $cut = $cg->CGBitmapContextCreate($cg->cast('void*', Mem::addr($mask)), $w, $h, 8, $w, null, self::ALPHA_ONLY) ?? throw new RuntimeException('CGBitmapContextCreate');
+                $cut = $cg->CGBitmapContextCreate(
+                    $cg->cast('void*', Mem::addr($mask)),
+                    $w,
+                    $h,
+                    8,
+                    $w,
+                    null,
+                    self::ALPHA_ONLY,
+                ) ?? throw new RuntimeException('CGBitmapContextCreate');
                 $cg->CGContextTranslateCTM($cut, 0, $h);
                 $cg->CGContextScaleCTM($cut, 1, -1);
                 $cg->CGContextSetBlendMode($cut, 23); // kCGBlendModeDestinationOut
@@ -89,9 +120,16 @@ final class VectorMask
                 $cg->CGContextDrawPath($cut, 0);
                 $cg->CGContextRelease($cut);
             }
-            $plane = $v->new('vImage_Buffer'); $out = $v->new('vImage_Buffer');
-            $plane->data = $mask; $plane->width = $w; $plane->height = $h; $plane->rowBytes = $w;
-            $out->data = $rgba; $out->width = $w; $out->height = $h; $out->rowBytes = 4 * $w;
+            $plane = $v->new('vImage_Buffer');
+            $out = $v->new('vImage_Buffer');
+            $plane->data = $mask;
+            $plane->width = $w;
+            $plane->height = $h;
+            $plane->rowBytes = $w;
+            $out->data = $rgba;
+            $out->width = $w;
+            $out->height = $h;
+            $out->rowBytes = 4 * $w;
             $p = FFI::addr($plane);
             $err = $v->vImageConvert_Planar8toARGB8888($p, $p, $p, $p, FFI::addr($out), 0); // white, premultiplied: every channel the coverage
             if ($err < 0) {

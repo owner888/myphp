@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Scene;
@@ -27,7 +28,7 @@ final class Material
         public array $rimColor = [0.35, 0.9, 1.0],
         public float $metallic = 0.0,
         public float $roughness = 0.5,
-        public float $emissive = 0.0
+        public float $emissive = 0.0,
     ) {}
 
     /**
@@ -36,8 +37,11 @@ final class Material
      *
      * @param array{0: float, 1: float, 2: float, 3: float} $color
      */
-    public static function unlit(array $color = [1.0, 1.0, 1.0, 1.0], ?Image $texture = null, float $emissive = 1.0): self
-    {
+    public static function unlit(
+        array $color = [1.0, 1.0, 1.0, 1.0],
+        ?Image $texture = null,
+        float $emissive = 1.0,
+    ): self {
         return new self(color: $color, texture: $texture, emissive: max(0.0, $emissive));
     }
 
@@ -46,14 +50,14 @@ final class Material
         float $metallic = 0.5,
         float $roughness = 0.3,
         ?Image $texture = null,
-        float $rimStrength = 0.0
+        float $rimStrength = 0.0,
     ): self {
         return new self(
             color: $color,
             texture: $texture,
             rimStrength: $rimStrength,
             metallic: max(0.0, min(1.0, $metallic)),
-            roughness: max(0.04, min(1.0, $roughness))
+            roughness: max(0.04, min(1.0, $roughness)),
         );
     }
 
@@ -70,7 +74,7 @@ final class Material
             return -(1000.0 + min(10.0, $this->emissive));
         }
         if ($this->metallic > 0.001 || abs($this->roughness - 0.5) > 0.001) {
-            $m = (float)round(max(0.0, min(1.0, $this->metallic)) * 100.0);
+            $m = (float) round(max(0.0, min(1.0, $this->metallic)) * 100.0);
             $r = max(0.04, min(0.99, $this->roughness));
             return -(1.0 + $m + $r);
         }

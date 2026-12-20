@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\RichText;
@@ -54,17 +55,23 @@ final class Document
     public array $boxes = [];
 
     /** A document of $text, its caret at the end. */
-    public function __construct(Text $text = new Text)
+    public function __construct(Text $text = new Text())
     {
         $this->text = $text;
         $this->anchor = $this->caret = $text->len();
     }
 
     /** The text of the document, which later edits leave as it is. */
-    public function text(): Text { return $this->text; }
+    public function text(): Text
+    {
+        return $this->text;
+    }
 
     /** Counts the changes of the document's text. */
-    public function version(): int { return $this->version; }
+    public function version(): int
+    {
+        return $this->version;
+    }
 
     /**
      * Replaces the text, as when the app opens another note: it is not a
@@ -82,7 +89,10 @@ final class Document
     }
 
     /** The selection: the anchor is where it started, the caret where it ends, equal for a caret. @return array{0: int, 1: int} */
-    public function selection(): array { return [$this->anchor, $this->caret]; }
+    public function selection(): array
+    {
+        return [$this->anchor, $this->caret];
+    }
 
     /** Selects the runes between $anchor and $caret, or puts the caret at $caret when they are equal; the editor scrolls it into view. */
     public function setSelection(int $anchor, int $caret): void
@@ -96,7 +106,10 @@ final class Document
     }
 
     /** @internal the selection's start and end @return array{0: int, 1: int} */
-    public function span(): array { return [min($this->anchor, $this->caret), max($this->anchor, $this->caret)]; }
+    public function span(): array
+    {
+        return [min($this->anchor, $this->caret), max($this->anchor, $this->caret)];
+    }
 
     /**
      * The attributes typing gets at the caret: those a command set at the
@@ -106,7 +119,9 @@ final class Document
      */
     public function typingAttributes(): Attributes
     {
-        if ($this->typing !== null) { return clone $this->typing; }
+        if ($this->typing !== null) {
+            return clone $this->typing;
+        }
         [$a, $z] = $this->span();
         return self::typingAttributesOf($this->text, $a, $z);
     }
@@ -114,21 +129,31 @@ final class Document
     /** @internal the attributes typing gets in place of the runes from $start to $end of $t */
     public static function typingAttributesOf(Text $t, int $start, int $end): Attributes
     {
-        if ($start < $end) { return $t->attrsAt($start)->plain(); }
+        if ($start < $end) {
+            return $t->attrsAt($start)->plain();
+        }
         [$ps, $pe] = $t->paragraphRange($start);
-        if ($start === $ps) { return clone $t->attrsAt($start)->extending(); }
+        if ($start === $ps) {
+            return clone $t->attrsAt($start)->extending();
+        }
         $before = $t->attrsAt($start - 1);
         $after = $t->attrsAt($start);
         if ($start === $pe) {
             // The newline: a link or code ends with the line, as a selection
             // of whole lines formats newlines too.
-            $after = new Attributes;
+            $after = new Attributes();
         }
         $a = clone $before->extending();
         // What does not extend holds inside: between two runes of a link.
-        if ($before->link === $after->link) { $a->link = $before->link; }
-        if ($before->code && $after->code) { $a->code = true; }
-        if ($before->tag === $after->tag) { $a->tag = $before->tag; }
+        if ($before->link === $after->link) {
+            $a->link = $before->link;
+        }
+        if ($before->code && $after->code) {
+            $a->code = true;
+        }
+        if ($before->tag === $after->tag) {
+            $a->tag = $before->tag;
+        }
         return $a;
     }
 
@@ -173,7 +198,9 @@ final class Document
             return $t;
         }
         return $t->formatParas($pa, $pz, function (ParagraphStyle $p): void {
-            if ($p->id === '') { $p->id = ($this->newID)(); }
+            if ($p->id === '') {
+                $p->id = ($this->newID)();
+            }
         });
     }
 
@@ -213,12 +240,18 @@ final class Document
     /** @internal the change from version $v to the document's, as one region, or null when the log does not hold all of it */
     public function since(int $v): ?Change
     {
-        if ($v === $this->version) { return new Change($v); }
+        if ($v === $this->version) {
+            return new Change($v);
+        }
         $c = null;
         foreach ($this->log as $l) {
-            if ($l->version <= $v) { continue; }
+            if ($l->version <= $v) {
+                continue;
+            }
             if ($c === null) {
-                if ($l->version !== $v + 1) { return null; }
+                if ($l->version !== ($v + 1)) {
+                    return null;
+                }
                 $c = $l;
                 continue;
             }
@@ -239,15 +272,24 @@ final class Document
         $this->text = $t;
         if ($step !== null) {
             if ($step->start < 0) {
-                $step->start = $start; $step->oldEnd = $start + $removed; $step->newEnd = $start + $inserted;
+                $step->start = $start;
+                $step->oldEnd = $start + $removed;
+                $step->newEnd = $start + $inserted;
             } else {
-                $c = Change::compose(new Change(0, $step->start, $step->oldEnd, $step->newEnd), new Change(0, $start, $start + $removed, $start + $inserted));
-                $step->start = $c->start; $step->oldEnd = $c->oldEnd; $step->newEnd = $c->newEnd;
+                $c = Change::compose(
+                    new Change(0, $step->start, $step->oldEnd, $step->newEnd),
+                    new Change(0, $start, $start + $removed, $start + $inserted),
+                );
+                $step->start = $c->start;
+                $step->oldEnd = $c->oldEnd;
+                $step->newEnd = $c->newEnd;
             }
             $step->after = $t;
         }
         $this->changed($start, $start + $removed, $start + $inserted);
-        if ($formatted) { return; }
+        if ($formatted) {
+            return;
+        }
         [$a, $z] = $this->span();
         if ($a === $z) {
             $a = $z = Change::mapPosition($a, $start, $removed, $inserted, false);
@@ -256,9 +298,11 @@ final class Document
             $z = Change::mapPosition($z, $start, $removed, $inserted, true);
         }
         if ($this->caret >= $this->anchor) {
-            $this->anchor = $a; $this->caret = $z;
+            $this->anchor = $a;
+            $this->caret = $z;
         } else {
-            $this->anchor = $z; $this->caret = $a;
+            $this->anchor = $z;
+            $this->caret = $a;
         }
         $this->typing = null;
     }
@@ -274,7 +318,10 @@ final class Document
      *
      * @param Closure(Edit): void $fn
      */
-    public function edit(Closure $fn): void { $this->editStep(false, $fn); }
+    public function edit(Closure $fn): void
+    {
+        $this->editStep(false, $fn);
+    }
 
     /**
      * @internal runs $fn as a step of undo, joined to the last one when
@@ -286,7 +333,7 @@ final class Document
     public function editStep(bool $join, Closure $fn): void
     {
         $now = hrtime(true);
-        if ($join && $this->coalesce && $now - $this->lastEdit < 1_000_000_000 && $this->undo !== []) {
+        if ($join && $this->coalesce && ($now - $this->lastEdit) < 1_000_000_000 && $this->undo !== []) {
             $step = array_last($this->undo);
         } else {
             $step = new UndoStep($this->text, $this->text, [$this->anchor, $this->caret]);
@@ -297,7 +344,9 @@ final class Document
             array_pop($this->undo); // nothing changed
             return;
         }
-        if (count($this->undo) > 200) { array_shift($this->undo); }
+        if (count($this->undo) > 200) {
+            array_shift($this->undo);
+        }
         $step->selAfter = [$this->anchor, $this->caret];
         $this->redo = [];
         $this->coalesce = $join;
@@ -305,21 +354,35 @@ final class Document
     }
 
     /** Whether there is a step to undo. */
-    public function canUndo(): bool { return $this->undo !== []; }
+    public function canUndo(): bool
+    {
+        return $this->undo !== [];
+    }
 
     /** Whether there is a step to redo. */
-    public function canRedo(): bool { return $this->redo !== []; }
+    public function canRedo(): bool
+    {
+        return $this->redo !== [];
+    }
 
     /** Takes back the last step of undo, restoring the text, its attributes and the selection. */
-    public function undo(): void { $this->takeBack(false); }
+    public function undo(): void
+    {
+        $this->takeBack(false);
+    }
 
     /** Takes back the last step undone. */
-    public function redo(): void { $this->takeBack(true); }
+    public function redo(): void
+    {
+        $this->takeBack(true);
+    }
 
     private function takeBack(bool $redo): void
     {
         $s = $redo ? array_pop($this->redo) : array_pop($this->undo);
-        if ($s === null) { return; }
+        if ($s === null) {
+            return;
+        }
         if ($redo) {
             $this->text = $s->after;
             $this->changed($s->start, $s->oldEnd, $s->newEnd);
@@ -334,5 +397,8 @@ final class Document
     }
 
     /** Ends the step typing adds to, as at a save, so that what is typed next undoes on its own. */
-    public function breakUndoCoalescing(): void { $this->coalesce = false; }
+    public function breakUndoCoalescing(): void
+    {
+        $this->coalesce = false;
+    }
 }

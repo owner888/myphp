@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Text;
@@ -21,7 +22,11 @@ final class Hyphens
     private ?array $opps = null;
 
     /** @param list<Span> $spans */
-    public function __construct(private readonly Engine $e, private readonly Style $style, private readonly array $spans) {}
+    public function __construct(
+        private readonly Engine $e,
+        private readonly Style $style,
+        private readonly array $spans,
+    ) {}
 
     /** Whether a line of paragraph $text may break before rune $i (LineBreaks). @param list<int> $text */
     public function opportunity(array $text, int $i): bool
@@ -35,7 +40,10 @@ final class Hyphens
     {
         $k = count($this->spans);
         foreach ($this->spans as $j => $sp) {
-            if ($i < $sp->end) { $k = $j; break; }
+            if ($i < $sp->end) {
+                $k = $j;
+                break;
+            }
         }
         if (isset($this->glyphs[$k])) {
             return $this->glyphs[$k];
@@ -45,7 +53,9 @@ final class Hyphens
         $out = [];
         foreach ($this->e->shape([0x2D], $style, [], 0, false, false) as $l) {
             foreach ($l['runs'] as $r) {
-                foreach ($r['glyphs'] as $g) { $out[] = $g; }
+                foreach ($r['glyphs'] as $g) {
+                    $out[] = $g;
+                }
             }
         }
         return $this->glyphs[$k] = $out;
@@ -55,7 +65,9 @@ final class Hyphens
     public function width(int $i): float
     {
         $w = 0.0;
-        foreach ($this->at($i) as $g) { $w += $g->advance; }
+        foreach ($this->at($i) as $g) {
+            $w += $g->advance;
+        }
         return $w;
     }
 
@@ -65,7 +77,9 @@ final class Hyphens
         $w = $this->width($c);
         foreach ($l['runs'] as $r) {
             foreach ($r['glyphs'] as $g) {
-                if ($g->cluster < 0 || $g->cluster >= count($text) || $text[$g->cluster] !== self::SOFT) { $w += $g->advance; }
+                if ($g->cluster < 0 || $g->cluster >= count($text) || $text[$g->cluster] !== self::SOFT) {
+                    $w += $g->advance;
+                }
             }
         }
         return $w;
@@ -93,12 +107,17 @@ final class Hyphens
                 }
                 // Its cluster's glyphs, as the empty glyph and the hyphen an engine gives one it breaks at.
                 $k = $j + 1;
-                while ($k < count($gs) && $gs[$k]->cluster === $c) { $k++; }
+                while ($k < count($gs) && $gs[$k]->cluster === $c) {
+                    $k++;
+                }
                 [$left, $was] = [$gs[$j]->x, 0.0];
-                for ($q = $j; $q < $k; $q++) { $left = min($left, $gs[$q]->x); $was += $gs[$q]->advance; }
+                for ($q = $j; $q < $k; $q++) {
+                    $left = min($left, $gs[$q]->x);
+                    $was += $gs[$q]->advance;
+                }
                 $glyphRTL = $gs[$j]->rtl;
                 [$now, $with] = [0.0, []];
-                if ($broken && $c === $l['end'] - 1) {
+                if ($broken && $c === ($l['end'] - 1)) {
                     [$with, $now] = [$this->glyphsAt($c, $left, $glyphRTL), $this->width($c)];
                     $placed = true;
                 }
@@ -109,7 +128,9 @@ final class Hyphens
                     $mine = array_slice($gs, $j, $k - $j);
                     foreach ($l['runs'] as $rk => $other) {
                         foreach ($rk === $ri ? $gs : $other['glyphs'] as $g) {
-                            if (!in_array($g, $mine, true) && $g->x >= $left + $was / 2) { $g->x += $d; }
+                            if (!in_array($g, $mine, true) && $g->x >= ($left + ($was / 2))) {
+                                $g->x += $d;
+                            }
                         }
                     }
                 }
@@ -122,12 +143,17 @@ final class Hyphens
             $c = $l['end'] - 1;
             [$x0, $x1] = [INF, -INF];
             foreach ($l['runs'] as $r) {
-                foreach ($r['glyphs'] as $g) { $x0 = min($x0, $g->x); $x1 = max($x1, $g->x + $g->advance); }
+                foreach ($r['glyphs'] as $g) {
+                    $x0 = min($x0, $g->x);
+                    $x1 = max($x1, $g->x + $g->advance);
+                }
             }
             $x = $x0 > $x1 ? 0.0 : ($rtl ? $x0 - $this->width($c) : $x1);
             $ri = count($l['runs']) - 1; // in the run of the soft hyphen, whose clusters end at it
             foreach ($l['runs'] as $i => $r) {
-                if ($r['start'] <= $c && $c < $r['end']) { $ri = $i; }
+                if ($r['start'] <= $c && $c < $r['end']) {
+                    $ri = $i;
+                }
             }
             array_push($l['runs'][$ri]['glyphs'], ...$this->glyphsAt($c, $x, $rtl));
         }
@@ -140,7 +166,9 @@ final class Hyphens
         $out = [];
         foreach ($this->at($i) as $g) {
             $h = clone $g;
-            $h->x += $x; $h->cluster = $i; $h->rtl = $rtl;
+            $h->x += $x;
+            $h->cluster = $i;
+            $h->rtl = $rtl;
             $out[] = $h;
         }
         return $out;
@@ -149,6 +177,8 @@ final class Hyphens
     /** The soft hyphen shaped line $l of paragraph $text breaks after, or -1 when it ends otherwise. @param list<int> $text */
     public static function softBreak(array $l, array $text): int
     {
-        return $l['end'] > $l['start'] && $l['end'] < count($text) && $text[$l['end'] - 1] === self::SOFT ? $l['end'] - 1 : -1;
+        return $l['end'] > $l['start'] && $l['end'] < count($text) && $text[$l['end'] - 1] === self::SOFT
+            ? $l['end'] - 1
+            : -1;
     }
 }

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Media;
@@ -50,16 +51,23 @@ final class HlsStream
     private ?Download $reloading = null;
 
     /** The media playlist at $url ($text, read from it, $url the address it came from) of $hls. */
-    public function __construct(private readonly Hls $hls, private string $url, string $text)
-    {
+    public function __construct(
+        private readonly Hls $hls,
+        private string $url,
+        string $text,
+    ) {
         $this->merge($text, true);
         if ($this->segments === []) {
             throw new RuntimeException("myphp: $url: a playlist of no segments");
         }
-        $this->seq = $this->live ? max(array_key_first($this->segments), array_key_last($this->segments) - self::LIVE_START + 1) : array_key_first($this->segments);
+        $this->seq = $this->live
+            ? max(array_key_first($this->segments), array_key_last($this->segments) - self::LIVE_START + 1)
+            : array_key_first($this->segments);
         if ($this->live) { // the line's 0 where it starts: what plays first
             $shift = $this->segments[$this->seq]['start'];
-            foreach ($this->segments as &$s) { $s['start'] -= $shift; }
+            foreach ($this->segments as &$s) {
+                $s['start'] -= $shift;
+            }
             unset($s);
             $this->reloadLater($this->target);
         }
@@ -72,7 +80,12 @@ final class HlsStream
             return $ref;
         }
         $b = parse_url($base);
-        $origin = ($b['scheme'] ?? 'http') . '://' . (isset($b['user']) ? $b['user'] . (isset($b['pass']) ? ":{$b['pass']}" : '') . '@' : '') . ($b['host'] ?? '') . (isset($b['port']) ? ":{$b['port']}" : '');
+        $origin =
+            ($b['scheme'] ?? 'http')
+            . '://'
+            . (isset($b['user']) ? $b['user'] . (isset($b['pass']) ? ":{$b['pass']}" : '') . '@' : '')
+            . ($b['host'] ?? '')
+            . (isset($b['port']) ? ":{$b['port']}" : '');
         if (str_starts_with($ref, '//')) {
             return ($b['scheme'] ?? 'http') . ':' . $ref;
         }
@@ -86,10 +99,17 @@ final class HlsStream
         [$path, $rest] = array_pad(preg_split('~(?=[?#])~', $path, 2), 2, '');
         $out = [];
         foreach (explode('/', $path) as $i => $part) { // the dot segments taken out
-            if ($part === '..') { if (count($out) > 1) { array_pop($out); } }
-            elseif ($part !== '.') { $out[] = $part; }
+            if ($part === '..') {
+                if (count($out) > 1) {
+                    array_pop($out);
+                }
+            } elseif ($part !== '.') {
+                $out[] = $part;
+            }
         }
-        if (in_array(basename($path), ['.', '..'], true)) { $out[] = ''; }
+        if (in_array(basename($path), ['.', '..'], true)) {
+            $out[] = '';
+        }
         return $origin . implode('/', $out) . $rest;
     }
 
@@ -98,7 +118,9 @@ final class HlsStream
     {
         preg_match_all('~([A-Z0-9-]+)=("[^"]*"|[^,]*)~', $s, $m, PREG_SET_ORDER);
         $out = [];
-        foreach ($m as [, $k, $v]) { $out[$k] = trim($v, '"'); }
+        foreach ($m as [, $k, $v]) {
+            $out[$k] = trim($v, '"');
+        }
         return $out;
     }
 
@@ -112,61 +134,107 @@ final class HlsStream
         if (!str_starts_with(ltrim($text, "\xEF\xBB\xBF \t\r\n"), '#EXTM3U')) {
             throw new RuntimeException("myphp: {$this->url}: no playlist (#EXTM3U)");
         }
-        $seq = 0; $dseq = 0; $duration = null; $range = null; $key = null; $map = null;
+        $seq = 0;
+        $dseq = 0;
+        $duration = null;
+        $range = null;
+        $key = null;
+        $map = null;
         $ends = []; // where each URI's last range ended: a range of no offset starts there
         $parsed = [];
         $ended = false;
         foreach (preg_split('~\r?\n~', $text) as $line) {
             $line = trim($line);
-            if ($line === '') { continue; }
+            if ($line === '') {
+                continue;
+            }
             if ($line[0] !== '#') {
                 $uri = self::resolve($this->url, $line);
                 [$len, $off] = $range ?? [null, null];
-                $off ??= $len === null ? 0 : ($ends[$uri] ?? 0);
-                if ($len !== null) { $ends[$uri] = $off + $len; }
-                $parsed[$seq] = ['uri' => $uri, 'duration' => $duration ?? $this->target, 'start' => 0.0, 'offset' => $off, 'length' => $len, 'dseq' => $dseq,
-                    'key' => $key === null ? null : [$key[0], $key[1] ?? pack('N4', 0, 0, 0, $seq)], 'map' => $map];
-                $seq++; $duration = null; $range = null;
+                $off ??= $len === null ? 0 : $ends[$uri] ?? 0;
+                if ($len !== null) {
+                    $ends[$uri] = $off + $len;
+                }
+                $parsed[$seq] = [
+                    'uri' => $uri,
+                    'duration' => $duration ?? $this->target,
+                    'start' => 0.0,
+                    'offset' => $off,
+                    'length' => $len,
+                    'dseq' => $dseq,
+                    'key' => $key === null ? null : [$key[0], $key[1] ?? pack('N4', 0, 0, 0, $seq)],
+                    'map' => $map,
+                ];
+                $seq++;
+                $duration = null;
+                $range = null;
                 continue;
             }
             [$tag, $value] = array_pad(explode(':', $line, 2), 2, '');
             switch ($tag) {
-                case '#EXT-X-TARGETDURATION': $this->target = max(0.1, (float)$value); break;
-                case '#EXT-X-MEDIA-SEQUENCE': $seq = (int)$value; break;
-                case '#EXT-X-DISCONTINUITY-SEQUENCE': $dseq = (int)$value; break;
-                case '#EXT-X-DISCONTINUITY': $dseq++; break;
-                case '#EXT-X-ENDLIST': $ended = true; break;
-                case '#EXTINF': $duration = (float)$value; break;
+                case '#EXT-X-TARGETDURATION':
+                    $this->target = max(0.1, (float) $value);
+                    break;
+                case '#EXT-X-MEDIA-SEQUENCE':
+                    $seq = (int) $value;
+                    break;
+                case '#EXT-X-DISCONTINUITY-SEQUENCE':
+                    $dseq = (int) $value;
+                    break;
+                case '#EXT-X-DISCONTINUITY':
+                    $dseq++;
+                    break;
+                case '#EXT-X-ENDLIST':
+                    $ended = true;
+                    break;
+                case '#EXTINF':
+                    $duration = (float) $value;
+                    break;
                 case '#EXT-X-BYTERANGE':
                     [$n, $o] = array_pad(explode('@', $value, 2), 2, null);
-                    $range = [(int)$n, $o === null ? null : (int)$o];
+                    $range = [(int) $n, $o === null ? null : (int) $o];
                     break;
                 case '#EXT-X-KEY':
                     $a = self::attributes($value);
                     $method = $a['METHOD'] ?? 'NONE';
-                    if ($method === 'NONE') { $key = null; break; }
-                    if ($method !== 'AES-128') {
-                        throw new RuntimeException("myphp: {$this->url}: segments encrypted with $method (only AES-128 plays)");
+                    if ($method === 'NONE') {
+                        $key = null;
+                        break;
                     }
-                    $iv = isset($a['IV']) ? hex2bin(str_pad(substr(preg_replace('~^0x~i', '', $a['IV']), -32), 32, '0', STR_PAD_LEFT)) : null;
+                    if ($method !== 'AES-128') {
+                        throw new RuntimeException(
+                            "myphp: {$this->url}: segments encrypted with $method (only AES-128 plays)",
+                        );
+                    }
+                    $iv = isset($a['IV'])
+                        ? hex2bin(str_pad(substr(preg_replace('~^0x~i', '', $a['IV']), -32), 32, '0', STR_PAD_LEFT))
+                        : null;
                     $key = [self::resolve($this->url, $a['URI'] ?? ''), $iv === false ? null : $iv];
                     break;
                 case '#EXT-X-MAP':
                     $a = self::attributes($value);
-                    [$n, $o] = isset($a['BYTERANGE']) ? array_pad(explode('@', $a['BYTERANGE'], 2), 2, '0') : [null, '0'];
-                    $map = [self::resolve($this->url, $a['URI'] ?? ''), (int)$o, $n === null ? null : (int)$n];
+                    [$n, $o] = isset($a['BYTERANGE'])
+                        ? array_pad(explode('@', $a['BYTERANGE'], 2), 2, '0')
+                        : [null, '0'];
+                    $map = [self::resolve($this->url, $a['URI'] ?? ''), (int) $o, $n === null ? null : (int) $n];
                     break;
             }
         }
         $this->live = !$ended;
         if ($first) {
             $start = 0.0;
-            foreach ($parsed as $s => $seg) { $seg['start'] = $start; $start += $seg['duration']; $this->segments[$s] = $seg; }
+            foreach ($parsed as $s => $seg) {
+                $seg['start'] = $start;
+                $start += $seg['duration'];
+                $this->segments[$s] = $seg;
+            }
             return;
         }
         $last = array_key_last($this->segments);
         foreach ($parsed as $s => $seg) {
-            if ($s <= $last) { continue; }
+            if ($s <= $last) {
+                continue;
+            }
             $prev = $this->segments[$s - 1] ?? $this->segments[$last];
             $seg['start'] = $prev['start'] + $prev['duration'];
             $this->segments[$s] = $seg;
@@ -174,7 +242,9 @@ final class HlsStream
         }
         $oldest = array_key_first($parsed);
         foreach (array_keys($this->segments) as $s) {
-            if ($oldest !== null && $s < $oldest && $s < $this->seq) { unset($this->segments[$s]); }
+            if ($oldest !== null && $s < $oldest && $s < $this->seq) {
+                unset($this->segments[$s]);
+            }
         }
     }
 
@@ -182,7 +252,9 @@ final class HlsStream
     private function reloadLater(float $seconds): void
     {
         $self = \WeakReference::create($this);
-        CurlLoop::after($seconds, static function () use ($self): void { $self->get()?->reload(); });
+        CurlLoop::after($seconds, static function () use ($self): void {
+            $self->get()?->reload();
+        });
     }
 
     /** Reads the live playlist again: what it added goes after what there is. */
@@ -192,7 +264,13 @@ final class HlsStream
             return;
         }
         $self = \WeakReference::create($this);
-        $this->reloading = new Download($this->url, finished: static function () use ($self): void { $self->get()?->reloaded(); }, headers: $this->hls->headers);
+        $this->reloading = new Download(
+            $this->url,
+            finished: static function () use ($self): void {
+                $self->get()?->reloaded();
+            },
+            headers: $this->hls->headers,
+        );
     }
 
     /** The playlist read again came: merged, the next reading set (half the target duration when it added nothing). */
@@ -222,7 +300,9 @@ final class HlsStream
     public function duration(): float
     {
         $d = 0.0;
-        foreach ($this->segments as $s) { $d += $s['duration']; }
+        foreach ($this->segments as $s) {
+            $d += $s['duration'];
+        }
         return $d;
     }
 
@@ -251,8 +331,12 @@ final class HlsStream
         $d = $this->downloads[$this->seq];
         $mp4 = $seg['map'] === null ? null : $this->init($seg['map'], true);
         $reader = null;
-        CurlLoop::waitUntil(function () use (&$reader, $d, $seg): bool { return $d->over() || ($reader = $this->reader($d, $seg['map'])) !== null; });
-        $reader ??= $this->reader($d, $seg['map']) ?? throw new RuntimeException("myphp: {$seg['uri']}: an empty segment");
+        CurlLoop::waitUntil(function () use (&$reader, $d, $seg): bool {
+            return $d->over() || ($reader = $this->reader($d, $seg['map'])) !== null;
+        });
+        $reader ??= $this->reader($d, $seg['map']) ?? throw new RuntimeException(
+            "myphp: {$seg['uri']}: an empty segment",
+        );
         $tracks = $mp4?->tracks() ?? [];
         $first = [];
         // Until a frame of each track came (of a TS, each stream of its program's track made). Not an arrow function: it
@@ -263,11 +347,19 @@ final class HlsStream
             default => $first === [],
         }) {
             // Until the next frame is here: what fails is thrown by ready() after, not in the loop's callback.
-            CurlLoop::waitUntil(function () use ($reader, $d): bool { try { return $d->over() || $reader->ready(); } catch (RuntimeException) { return true; } });
+            CurlLoop::waitUntil(function () use ($reader, $d): bool {
+                try {
+                    return $d->over() || $reader->ready();
+                } catch (RuntimeException) {
+                    return true;
+                }
+            });
             if (!$reader->ready() || ($p = $reader->next()) === null) {
                 break; // the segment's end
             }
-            if ($mp4 === null) { $tracks[$p->track->number] ??= $p->track; }
+            if ($mp4 === null) {
+                $tracks[$p->track->number] ??= $p->track;
+            }
             $first[$p->track->number] = min($first[$p->track->number] ?? INF, $p->time);
         }
         if ($tracks === [] || $first === []) {
@@ -286,8 +378,13 @@ final class HlsStream
     private function init(array $map, bool $wait = false): ?Mp4
     {
         $id = "{$map[0]}@{$map[1]}";
-        $this->inits[$id] ??= [new Download($map[0], $map[1], $map[2], null, null, $this->pumper(), $this->hls->headers), null];
-        if ($wait) { $this->inits[$id][0]->wait(); }
+        $this->inits[$id] ??= [
+            new Download($map[0], $map[1], $map[2], null, null, $this->pumper(), $this->hls->headers),
+            null,
+        ];
+        if ($wait) {
+            $this->inits[$id][0]->wait();
+        }
         if ($this->inits[$id][1] === null && $this->inits[$id][0]->done()) {
             $this->inits[$id][1] = new Mp4($this->inits[$id][0]);
         }
@@ -315,7 +412,9 @@ final class HlsStream
     private function pumper(): \Closure
     {
         $self = \WeakReference::create($this);
-        return static function () use ($self): void { $self->get()?->pumpQuietly(); };
+        return static function () use ($self): void {
+            $self->get()?->pumpQuietly();
+        };
     }
 
     /** Downloads on, the film's cache having room again (another reader read). @internal Media\Hls */
@@ -339,7 +438,9 @@ final class HlsStream
     {
         $this->active = $on;
         if (!$on) {
-            $this->downloads = []; $this->reader = null; $this->head = null;
+            $this->downloads = [];
+            $this->reader = null;
+            $this->head = null;
         }
     }
 
@@ -354,28 +455,63 @@ final class HlsStream
         if (!$this->active) {
             return;
         }
-        foreach ($this->downloads as $d) { if (!$d->over()) { return; } }
+        foreach ($this->downloads as $d) {
+            if (!$d->over()) {
+                return;
+            }
+        }
         $next = $this->downloads === [] ? $this->seq : array_key_last($this->downloads) + 1;
-        if (!isset($this->segments[$next]) || ($this->downloads !== [] && ($this->hls->shared() >= CacheBudget::$max * 0.9 || $this->segments[$next]['start'] - ($this->segments[$this->seq]['start'] ?? $this->segments[$next]['start']) >= CacheBudget::$seconds))) {
+        if (
+            !isset($this->segments[$next])
+            || $this->downloads !== []
+            && (
+                $this->hls->shared() >= (CacheBudget::$max * 0.9)
+                || (
+                    $this->segments[$next]['start']
+                    - ($this->segments[$this->seq]['start'] ?? $this->segments[$next]['start'])
+                ) >= CacheBudget::$seconds
+            )
+        ) {
             return;
         }
         $seg = $this->segments[$next];
         $key = null;
         if ($seg['key'] !== null) {
-            $k = $this->keys[$seg['key'][0]] ??= new Download($seg['key'][0], finished: $this->pumper(), headers: $this->hls->headers);
-            if (!$k->done()) { return; }
+            $k =
+                $this->keys[$seg['key'][0]] ??= new Download(
+                    $seg['key'][0],
+                    finished: $this->pumper(),
+                    headers: $this->hls->headers,
+                );
+            if (!$k->done()) {
+                return;
+            }
             $key = [$k->text(), $seg['key'][1]];
         }
-        if ($seg['map'] !== null) { $this->init($seg['map']); }
+        if ($seg['map'] !== null) {
+            $this->init($seg['map']);
+        }
         $hls = $this->hls;
-        $this->downloads[$next] = new Download($seg['uri'], $seg['offset'], $seg['length'], $key, static function (int $n) use ($hls): void { $hls->count($n); }, $this->pumper(), $hls->headers);
+        $this->downloads[$next] = new Download(
+            $seg['uri'],
+            $seg['offset'],
+            $seg['length'],
+            $key,
+            static function (int $n) use ($hls): void {
+                $hls->count($n);
+            },
+            $this->pumper(),
+            $hls->headers,
+        );
     }
 
     /** The bytes its segments hold from the one read on. */
     public function held(): int
     {
         $n = 0;
-        foreach ($this->downloads as $d) { $n += $d->cached(); }
+        foreach ($this->downloads as $d) {
+            $n += $d->cached();
+        }
         return $n;
     }
 
@@ -384,11 +520,20 @@ final class HlsStream
     {
         $at = array_key_first($this->segments);
         foreach ($this->segments as $s => $seg) {
-            if ($seg['start'] <= $seconds + 1e-6) { $at = $s; } else { break; }
+            if ($seg['start'] <= ($seconds + 1e-6)) {
+                $at = $s;
+            } else {
+                break;
+            }
         }
         $this->seq = $at;
-        $this->reader = null; $this->head = null;
-        foreach (array_keys($this->downloads) as $s) { if ($s !== $at) { unset($this->downloads[$s]); } }
+        $this->reader = null;
+        $this->head = null;
+        foreach (array_keys($this->downloads) as $s) {
+            if ($s !== $at) {
+                unset($this->downloads[$s]);
+            }
+        }
         $this->pump();
     }
 
@@ -415,7 +560,9 @@ final class HlsStream
                     return null;
                 }
                 $this->reader = $this->reader($d, $this->segments[$this->seq]['map']);
-                if ($this->reader === null) { return null; }
+                if ($this->reader === null) {
+                    return null;
+                }
             }
             if (!$this->reader->ready()) {
                 return null;
@@ -430,12 +577,20 @@ final class HlsStream
                 continue;
             }
             $track = $this->tracks[$p->track->number] ?? null;
-            if ($track === null) { continue; }
+            if ($track === null) {
+                continue;
+            }
             $seg = $this->segments[$this->seq];
             // A segment's last frame lasts as the one before (a segment of one frame says nothing of it): of the segment before.
-            $duration = $p->duration > 0 ? $p->duration : ($this->durations[$p->track->number] ?? 0.0);
+            $duration = $p->duration > 0 ? $p->duration : $this->durations[$p->track->number] ?? 0.0;
             $this->durations[$p->track->number] = $duration;
-            $time = $this->hls->align($seg['dseq'], $seg['start'], $p->time, $duration, $this->reader instanceof Fragment ? 0.0 : Ts::WRAP / Ts::CLOCK);
+            $time = $this->hls->align(
+                $seg['dseq'],
+                $seg['start'],
+                $p->time,
+                $duration,
+                $this->reader instanceof Fragment ? 0.0 : Ts::WRAP / Ts::CLOCK,
+            );
             $this->head = new Packet($track, $time, $duration, $p->keyframe, $p->data);
         }
         return $this->head;

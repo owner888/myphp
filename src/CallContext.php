@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -21,7 +22,10 @@ final class CallContext
     private int $next = 0;
 
     /** @internal pages make them, one per document */
-    public function __construct(private readonly ?Window $window, private readonly ?Page $page = null) {}
+    public function __construct(
+        private readonly ?Window $window,
+        private readonly ?Page $page = null,
+    ) {}
 
     /** The window whose page called, the one a web view is in for a web view's page: where it is now, once moved (WebView::moveTo). */
     public function window(): ?Window

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -48,13 +49,21 @@ final class Bundle
     public static function resources(): ?string
     {
         $app = self::path();
-        return $app === null ? null : (self::flat() || \MyPHP\App::isIOS() || \MyPHP\App::isAndroid() ? $app : "$app/Contents/Resources");
+        return (
+            $app === null
+                ? null
+                : (self::flat() || \MyPHP\App::isIOS() || \MyPHP\App::isAndroid() ? $app : "$app/Contents/Resources")
+        );
     }
 
     /** Whether the bundle is a directory of the launcher, app/ and info.json (Build\Linux::INFO), as Linux's and Windows's are, rather than a .app. */
     private static function flat(): bool
     {
-        return !\MyPHP\App::isIOS() && !\MyPHP\App::isAndroid() && (PHP_OS_FAMILY === 'Linux' || PHP_OS_FAMILY === 'Windows');
+        return (
+            !\MyPHP\App::isIOS()
+            && !\MyPHP\App::isAndroid()
+            && (PHP_OS_FAMILY === 'Linux' || PHP_OS_FAMILY === 'Windows')
+        );
     }
 
     /** The string $key of the bundle's Info.plist, as `myphp build` writes it, or null. */
@@ -71,8 +80,12 @@ final class Bundle
             $app = self::path();
             if ($app !== null && self::flat()) {
                 $json = @file_get_contents("$app/info.json");
-                $info = $json === false ? throw new \RuntimeException("myphp: $app has no info.json: build the app with myphp build") : json_decode($json, true);
-                return self::$info = is_array($info) ? $info : throw new \RuntimeException("$app/info.json is no object");
+                $info = $json === false
+                    ? throw new \RuntimeException("myphp: $app has no info.json: build the app with myphp build")
+                    : json_decode($json, true);
+                return self::$info = is_array($info)
+                    ? $info
+                    : throw new \RuntimeException("$app/info.json is no object");
             }
             if ($app !== null && \MyPHP\App::isAndroid()) {
                 return self::$info = getenv('MYPHP_PRODUCTION') === '1' ? ['MyPHPProduction' => true] : [];

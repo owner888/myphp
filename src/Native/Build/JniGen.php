@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native\Build;
@@ -35,7 +36,7 @@ final class JniGen
     public static function fromJavaClass(
         string $javaClass,
         string $namespace = 'App\\Native\\Android',
-        ?string $classpath = null
+        ?string $classpath = null,
     ): string {
         $javap = Cmd::look('javap') ?: '/opt/homebrew/opt/openjdk@17/bin/javap';
         if (!is_executable($javap)) {
@@ -63,10 +64,10 @@ final class JniGen
     public static function fromJavapOutput(
         string $javapOutput,
         string $javaClass,
-        string $namespace = 'App\\Native\\Android'
+        string $namespace = 'App\\Native\\Android',
     ): string {
         $slashClass = str_replace('.', '/', $javaClass);
-        $shortName  = substr(strrchr('.' . str_replace('$', '_', $javaClass), '.'), 1);
+        $shortName = substr(strrchr('.' . str_replace('$', '_', $javaClass), '.'), 1);
 
         $lines = explode("\n", str_replace("\r\n", "\n", $javapOutput));
         $methods = [];
@@ -97,11 +98,14 @@ final class JniGen
                 continue;
             }
 
-            $isCtor = ($mName === $javaClass || str_ends_with($javaClass, '.' . $mName) || str_ends_with($javaClass, '$' . $mName));
+            $isCtor =
+                $mName === $javaClass
+                || str_ends_with($javaClass, '.' . $mName)
+                || str_ends_with($javaClass, '$' . $mName);
             $methods[] = [
-                'name'       => $isCtor ? '<init>' : $mName,
-                'isCtor'     => $isCtor,
-                'isStatic'   => $isStatic,
+                'name' => $isCtor ? '<init>' : $mName,
+                'isCtor' => $isCtor,
+                'isStatic' => $isStatic,
                 'descriptor' => $descriptor,
             ];
         }
@@ -117,9 +121,9 @@ final class JniGen
         }
         $out[] = 'use MyPHP\Native\Jni;';
         $out[] = '';
-        $out[] = "/**";
+        $out[] = '/**';
         $out[] = " * Type-safe JNI wrapper for `$javaClass` over `MyPHP\\Native\\Jni`.";
-        $out[] = " */";
+        $out[] = ' */';
         $out[] = "final class $shortName";
         $out[] = '{';
         $out[] = "    public const JAVA_CLASS = '$slashClass';";
@@ -143,7 +147,7 @@ final class JniGen
         foreach ($methods as $m) {
             $desc = $m['descriptor'];
             $argDescs = Jni::parseArgDescriptors($desc);
-            $retDesc  = substr($desc, (int)strrpos($desc, ')') + 1);
+            $retDesc = substr($desc, (int) strrpos($desc, ')') + 1);
 
             $baseName = $m['isCtor'] ? 'create' : $m['name'];
             if (($nameCounts[$baseName] ?? 0) > 1) {
@@ -171,7 +175,7 @@ final class JniGen
             if ($m['isCtor']) {
                 $out[] = '';
                 $out[] = "    /** JNI constructor: `$desc` */";
-                $out[] = "    public static function $phpName(" . implode(', ', $paramDecls) . "): self";
+                $out[] = "    public static function $phpName(" . implode(', ', $paramDecls) . '): self';
                 $out[] = '    {';
                 $out[] = "        return new self(Jni::newObject(self::JAVA_CLASS, '$desc'$argsTail));";
                 $out[] = '    }';

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Chart;
@@ -20,24 +21,32 @@ final class Ticks
         }
         $step = ($hi - $lo) / $count;
         $power = floor(log10($step));
-        $e = $step / 10 ** $power;
+        $e = $step / (10 ** $power);
         $factor = $e >= sqrt(50) ? 10 : ($e >= sqrt(10) ? 5 : ($e >= sqrt(2) ? 2 : 1));
         if ($power < 0) {
-            $inc = 10 ** -$power / $factor;
+            $inc = (10 ** (-$power)) / $factor;
             [$i1, $i2] = [round($lo * $inc), round($hi * $inc)];
-            if ($i1 / $inc < $lo) { $i1++; }
-            if ($i2 / $inc > $hi) { $i2--; }
+            if (($i1 / $inc) < $lo) {
+                $i1++;
+            }
+            if (($i2 / $inc) > $hi) {
+                $i2--;
+            }
             $inc = -$inc;
         } else {
-            $inc = 10 ** $power * $factor;
+            $inc = (10 ** $power) * $factor;
             [$i1, $i2] = [round($lo / $inc), round($hi / $inc)];
-            if ($i1 * $inc < $lo) { $i1++; }
-            if ($i2 * $inc > $hi) { $i2--; }
+            if (($i1 * $inc) < $lo) {
+                $i1++;
+            }
+            if (($i2 * $inc) > $hi) {
+                $i2--;
+            }
         }
         if ($i2 < $i1 && 0.5 <= $count && $count < 2) {
             return self::spec($lo, $hi, $count * 2);
         }
-        return [(float)$i1, (float)$i2, (float)$inc];
+        return [(float) $i1, (float) $i2, (float) $inc];
     }
 
     /** The round values between $lo and $hi, in their order. @return list<float> */
@@ -57,7 +66,7 @@ final class Ticks
         if (!($i2 >= $i1) || is_infinite($inc) || is_nan($inc)) {
             return [];
         }
-        $n = (int)($i2 - $i1) + 1;
+        $n = (int) ($i2 - $i1) + 1;
         $out = [];
         for ($i = 0; $i < $n; $i++) {
             $k = $reverse ? $n - 1 - $i : $i;

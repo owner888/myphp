@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
@@ -21,6 +22,8 @@ final class Gesture
 
     public function __construct(bool $active = false, int $mode = self::CHARS, ?Sel $origin = null)
     {
-        $this->active = $active; $this->mode = $mode; $this->origin = $origin ?? new Sel;
+        $this->active = $active;
+        $this->mode = $mode;
+        $this->origin = $origin ?? new Sel();
     }
 }

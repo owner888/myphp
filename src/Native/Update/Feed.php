@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native\Update;
@@ -22,13 +23,20 @@ final class Feed
 {
     public const VERSION_PLACEHOLDER = '{version}';
     private const RELEASES_PER_PAGE = 100, MAX_RELEASE_PAGES = 10;
+
     /** The GitHub REST API, which tests replace. */
     public static string $githubApi = 'https://api.github.com';
 
     /** The feed of the manifest $name in the newest release of $repo ("owner/name") tagged $prefix and a version. */
     public static function tagged(string $repo, string $prefix, string $name): string
     {
-        return "https://github.com/$repo/releases/download/" . rawurlencode($prefix) . self::VERSION_PLACEHOLDER . '/' . rawurlencode($name);
+        return (
+            "https://github.com/$repo/releases/download/"
+            . rawurlencode($prefix)
+            . self::VERSION_PLACEHOLDER
+            . '/'
+            . rawurlencode($name)
+        );
     }
 
     /**
@@ -46,7 +54,11 @@ final class Feed
         }
         [$repo, $prefix] = self::parse($feed);
         $tag = self::latestTagged($get, $repo, $prefix);
-        return str_replace('/' . rawurlencode($prefix) . self::VERSION_PLACEHOLDER . '/', '/' . rawurlencode($tag) . '/', $feed);
+        return str_replace(
+            '/' . rawurlencode($prefix) . self::VERSION_PLACEHOLDER . '/',
+            '/' . rawurlencode($tag) . '/',
+            $feed,
+        );
     }
 
     /**
@@ -63,18 +75,29 @@ final class Feed
     {
         $g = self::parseGitHub($feed);
         if ($g === null) {
-            if (str_contains($feed, self::VERSION_PLACEHOLDER)) { throw new RuntimeException("$feed is not a feed of GitHub releases"); }
+            if (str_contains($feed, self::VERSION_PLACEHOLDER)) {
+                throw new RuntimeException("$feed is not a feed of GitHub releases");
+            }
             return $feed;
         }
         [$repo, $prefix, $name] = $g;
-        return "https://github.com/$repo/releases/download/" . rawurlencode(self::highestTagged($get, $repo, $prefix)) . '/' . rawurlencode($name);
+        return (
+            "https://github.com/$repo/releases/download/"
+            . rawurlencode(self::highestTagged($get, $repo, $prefix))
+            . '/'
+            . rawurlencode($name)
+        );
     }
 
     /** The repository, the tag prefix and the manifest's name of a feed of GitHub releases, tagged or of the latest release; null for another feed. @return ?array{0: string, 1: string, 2: string} */
     private static function parseGitHub(string $feed): ?array
     {
-        $parts = str_starts_with($feed, 'https://github.com/') ? explode('/', substr($feed, strlen('https://github.com/')), 6) : [];
-        if (count($parts) !== 6 || $parts[2] !== 'releases') { return null; }
+        $parts = str_starts_with($feed, 'https://github.com/')
+            ? explode('/', substr($feed, strlen('https://github.com/')), 6)
+            : [];
+        if (count($parts) !== 6 || $parts[2] !== 'releases') {
+            return null;
+        }
         if ($parts[3] === 'latest' && $parts[4] === 'download') {
             $prefix = 'v';
         } elseif ($parts[3] === 'download' && str_ends_with($parts[4], self::VERSION_PLACEHOLDER)) {
@@ -95,7 +118,8 @@ final class Feed
      */
     private static function highestTagged(\Closure $get, string $repo, string $prefix): string
     {
-        $best = ''; $bestVersion = '';
+        $best = '';
+        $bestVersion = '';
         for ($page = 1; $page <= self::MAX_RELEASE_PAGES; $page++) {
             $u = self::$githubApi . "/repos/$repo/releases?per_page=" . self::RELEASES_PER_PAGE . "&page=$page";
             $releases = json_decode($get($u), true, 64);
@@ -104,24 +128,41 @@ final class Feed
             }
             $stable = false;
             foreach ($releases as $r) {
-                $tag = is_array($r) ? (string)($r['tag_name'] ?? '') : '';
-                if (!is_array($r) || !empty($r['draft']) || !str_starts_with($tag, $prefix)) { continue; }
+                $tag = is_array($r) ? (string) ($r['tag_name'] ?? '') : '';
+                if (!is_array($r) || !empty($r['draft']) || !str_starts_with($tag, $prefix)) {
+                    continue;
+                }
                 $v = substr($tag, strlen($prefix));
-                if ($v === '' || !ctype_digit($v[0])) { continue; }
+                if ($v === '' || !ctype_digit($v[0])) {
+                    continue;
+                }
                 $stable = $stable || empty($r['prerelease']);
-                if ($best === '' || Format::compare($v, $bestVersion) > 0) { [$best, $bestVersion] = [$tag, $v]; }
+                if ($best === '' || Format::compare($v, $bestVersion) > 0) {
+                    [$best, $bestVersion] = [$tag, $v];
+                }
             }
-            if ($stable || count($releases) < self::RELEASES_PER_PAGE) { break; }
+            if ($stable || count($releases) < self::RELEASES_PER_PAGE) {
+                break;
+            }
         }
-        if ($best === '') { throw new NotPublished("no release is published in $repo tagged $prefix"); }
+        if ($best === '') {
+            throw new NotPublished("no release is published in $repo tagged $prefix");
+        }
         return $best;
     }
 
     /** @return array{0: string, 1: string} the repository and the tag prefix */
     private static function parse(string $feed): array
     {
-        $parts = str_starts_with($feed, 'https://github.com/') ? explode('/', substr($feed, strlen('https://github.com/')), 6) : [];
-        if (count($parts) !== 6 || $parts[2] !== 'releases' || $parts[3] !== 'download' || !str_ends_with($parts[4], self::VERSION_PLACEHOLDER)) {
+        $parts = str_starts_with($feed, 'https://github.com/')
+            ? explode('/', substr($feed, strlen('https://github.com/')), 6)
+            : [];
+        if (
+            count($parts) !== 6
+            || $parts[2] !== 'releases'
+            || $parts[3] !== 'download'
+            || !str_ends_with($parts[4], self::VERSION_PLACEHOLDER)
+        ) {
             throw new RuntimeException("$feed is not a feed of GitHub releases");
         }
         return ["$parts[0]/$parts[1]", rawurldecode(substr($parts[4], 0, -strlen(self::VERSION_PLACEHOLDER)))];
@@ -136,8 +177,13 @@ final class Feed
                 throw new RuntimeException("reading the releases of $u: " . json_last_error_msg());
             }
             foreach ($releases as $r) {
-                if (is_array($r) && empty($r['draft']) && empty($r['prerelease']) && str_starts_with((string)($r['tag_name'] ?? ''), $prefix)) {
-                    return (string)$r['tag_name'];
+                if (
+                    is_array($r)
+                    && empty($r['draft'])
+                    && empty($r['prerelease'])
+                    && str_starts_with((string) ($r['tag_name'] ?? ''), $prefix)
+                ) {
+                    return (string) $r['tag_name'];
                 }
             }
             if (count($releases) < self::RELEASES_PER_PAGE) {

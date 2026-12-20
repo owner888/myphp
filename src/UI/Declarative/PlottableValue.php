@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
@@ -11,10 +12,19 @@ namespace MyPHP\UI\Declarative;
  */
 final class PlottableValue
 {
-    private function __construct(public readonly string $label, public readonly string|int|float|\DateTimeInterface $value) {}
+    private function __construct(
+        public readonly string $label,
+        public readonly string|int|float|\DateTimeInterface $value,
+    ) {}
 
-    public static function value(string $label, string|int|float|\DateTimeInterface $value): self { return new self($label, $value); }
+    public static function value(string $label, string|int|float|\DateTimeInterface $value): self
+    {
+        return new self($label, $value);
+    }
 
     /** $v as a PlottableValue: itself, or a bare value with no label. @internal */
-    public static function of(self|string|int|float|\DateTimeInterface|null $v): ?self { return $v === null || $v instanceof self ? $v : new self('', $v); }
+    public static function of(self|string|int|float|\DateTimeInterface|null $v): ?self
+    {
+        return $v === null || $v instanceof self ? $v : new self('', $v);
+    }
 }

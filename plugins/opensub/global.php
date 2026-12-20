@@ -1,4 +1,5 @@
 <?php
+
 // The app's instance (IINA's plugin-opensub global.js).
 use MyPHP\PlayerPlugins\PlayerContext;
 

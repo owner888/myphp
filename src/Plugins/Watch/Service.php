@@ -1,12 +1,21 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Watch;
 
 use Closure;
 use Generator;
-use MyPHP\{App, CallContext, Channel, ChannelClosed, ErrWatchLimit, FileWatcher, FileWatchOptions};
-use MyPHP\Native\FileWatch\{Fs, FsError, Unsupported};
+use MyPHP\App;
+use MyPHP\CallContext;
+use MyPHP\Channel;
+use MyPHP\ChannelClosed;
+use MyPHP\ErrWatchLimit;
+use MyPHP\FileWatcher;
+use MyPHP\FileWatchOptions;
+use MyPHP\Native\FileWatch\Fs;
+use MyPHP\Native\FileWatch\FsError;
+use MyPHP\Native\FileWatch\Unsupported;
 use RuntimeException;
 use Throwable;
 
@@ -36,8 +45,12 @@ final class Service
     public function __construct(Options $opts)
     {
         $this->opts = clone $opts; // the app's own stay as they are
-        if ($opts->maxWatchesPerPage === 0) { $this->opts->maxWatchesPerPage = 8; }
-        if ($opts->maxWatches === 0) { $this->opts->maxWatches = 128; }
+        if ($opts->maxWatchesPerPage === 0) {
+            $this->opts->maxWatchesPerPage = 8;
+        }
+        if ($opts->maxWatches === 0) {
+            $this->opts->maxWatches = 128;
+        }
         $this->factory = fn(string $path, FileWatchOptions $o): FileWatcher => App::watchFiles($path, $o);
     }
 
@@ -48,7 +61,7 @@ final class Service
             throw new RuntimeException('watch: negative quota');
         }
         foreach ($this->opts->roots as $name => $root) {
-            $name = (string)$name;
+            $name = (string) $name;
             if (preg_match(self::ALIAS, $name) !== 1) {
                 throw new RuntimeException("watch: invalid root alias \"$name\"");
             }
@@ -78,7 +91,7 @@ final class Service
         if (!\MyPHP\Native\Paths::isAbsolute($path)) {
             throw new RuntimeException('root must be absolute');
         }
-        for ($p = $path; ; $p = dirname($p)) {
+        for ($p = $path;; $p = dirname($p)) {
             $info = Fs::lstat($p);
             if (!Fs::isDir($info) && ($p !== $path || !Fs::isRegular($info))) {
                 throw new RuntimeException('root components must be ordinary directories');
@@ -116,7 +129,7 @@ final class Service
         $parts = explode('/', $p);
         foreach ($parts as $i => $_) {
             $info = Fs::lstat($root->path . '/' . implode('/', array_slice($parts, 0, $i + 1)));
-            if (!Fs::isDir($info) && ($i < count($parts) - 1 || !Fs::isRegular($info))) {
+            if (!Fs::isDir($info) && ($i < (count($parts) - 1) || !Fs::isRegular($info))) {
                 throw new Failure(Failure::DENIED);
             }
         }
@@ -159,10 +172,10 @@ final class Service
         } catch (Throwable $e) {
             if (!$ctx->done()) {
                 $code = self::codeFor($e);
-                return (object)['code' => $code, 'message' => new Failure($code)->getMessage()];
+                return (object) ['code' => $code, 'message' => new Failure($code)->getMessage()];
             }
         }
-        return (object)[];
+        return (object) [];
     }
 
     /** The root named $name, which it checks is still what it was. */
@@ -191,12 +204,12 @@ final class Service
     /** @param array<string, mixed> $req */
     private function stream(CallContext $ctx, array $req): Generator
     {
-        $path = (string)($req['path'] ?? '');
+        $path = (string) ($req['path'] ?? '');
         if ($path === '') {
             $path = '.';
         }
-        $name = (string)($req['root'] ?? '');
-        $recursive = (bool)($req['recursive'] ?? false);
+        $name = (string) ($req['root'] ?? '');
+        $recursive = (bool) ($req['recursive'] ?? false);
         $debounceMs = $req['debounceMs'] ?? 0;
         if (!is_int($debounceMs)) {
             throw new Failure(Failure::DENIED);
@@ -210,7 +223,10 @@ final class Service
         $root = $this->root($ctx, $name);
         [$target, $isDir] = self::resolve($root, $path);
         // A root that isn't recursive lets pages watch itself and the files in it, not the directories.
-        if ($recursive && !$root->recursive || !$root->recursive && $path !== '.' && ($isDir || str_contains($path, '/'))) {
+        if (
+            $recursive && !$root->recursive
+            || !$root->recursive && $path !== '.' && ($isDir || str_contains($path, '/'))
+        ) {
             throw new Failure(Failure::DENIED);
         }
         if ($this->opts->allow !== null && !($this->opts->allow)($ctx, new Request($name, $path, $recursive))) {
@@ -234,7 +250,9 @@ final class Service
             $ignore = $root->ignore;
             $opts = new FileWatchOptions(
                 recursive: $recursive,
-                ignore: $ignore === null ? null : fn(string $p, bool $dir): bool => $ignore($path === '.' ? $p : "$path/$p", $dir), // relative to the root
+                ignore: $ignore === null
+                    ? null
+                    : fn(string $p, bool $dir): bool => $ignore($path === '.' ? $p : "$path/$p", $dir), // relative to the root
                 debounce: $debounceMs / 1000,
             );
             $w = ($this->factory)($target, $opts);

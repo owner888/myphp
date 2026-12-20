@@ -1,10 +1,15 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
 
-use MyPHP\{App, Dialog, FileFilter, OpenDialogOptions};
-use MyPHP\UI\{Context, Node};
+use MyPHP\App;
+use MyPHP\Dialog;
+use MyPHP\FileFilter;
+use MyPHP\OpenDialogOptions;
+use MyPHP\UI\Context;
+use MyPHP\UI\Node;
 
 /**
  * PhotosPicker, as SwiftUI's PhotosUI PhotosPicker: opens the system photo
@@ -32,18 +37,23 @@ final class PhotosPicker extends View
         $multiple = is_array($this->selection) && ($this->maxSelectionCount === null || $this->maxSelectionCount > 1);
         $exts = $this->matching;
         $rt = $c->runtime;
-        $btn = new Button($this->title, action: function () use ($multiple, $exts, $rt): void {
-            App::go(function () use ($multiple, $exts, $rt): void {
-                $files = Dialog::open(new OpenDialogOptions(
-                    filters: [new FileFilter('Photos', $exts)],
-                    multiple: $multiple,
-                ));
-                if ($files !== []) {
-                    $this->selection = is_array($this->selection) ? $files : $files[0];
-                    $rt?->requestFrame?->__invoke();
-                }
-            });
-        }, label: $this->label, systemImage: $this->label === null ? $this->systemImage : null);
+        $btn = new Button(
+            $this->title,
+            action: function () use ($multiple, $exts, $rt): void {
+                App::go(function () use ($multiple, $exts, $rt): void {
+                    $files = Dialog::open(new OpenDialogOptions(
+                        filters: [new FileFilter('Photos', $exts)],
+                        multiple: $multiple,
+                    ));
+                    if ($files !== []) {
+                        $this->selection = is_array($this->selection) ? $files : $files[0];
+                        $rt?->requestFrame?->__invoke();
+                    }
+                });
+            },
+            label: $this->label,
+            systemImage: $this->label === null ? $this->systemImage : null,
+        );
         return $btn->render($c, $env);
     }
 }

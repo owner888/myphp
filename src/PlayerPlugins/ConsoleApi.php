@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\PlayerPlugins;
@@ -10,7 +11,15 @@ final class ConsoleApi extends Api
 {
     public function log(mixed ...$args): void
     {
-        $this->instance->log(count($args) === 1 ? self::text($args[0]) : implode('', array_map(fn($a) => self::text($a) . (is_array($a) || is_object($a) ? "\n" : ' '), $args)), Logger::DEBUG);
+        $this->instance->log(
+            count($args) === 1
+                ? self::text($args[0])
+                : implode('', array_map(
+                    fn($a) => self::text($a) . (is_array($a) || is_object($a) ? "\n" : ' '),
+                    $args,
+                )),
+            Logger::DEBUG,
+        );
     }
 
     public function warn(mixed $message): void
@@ -29,9 +38,12 @@ final class ConsoleApi extends Api
             is_string($v) => $v,
             $v === null => '<null>',
             is_bool($v) => $v ? 'true' : 'false',
-            is_int($v), is_float($v) => (string)$v,
-            $v instanceof \Stringable => (string)$v,
-            default => (string)json_encode($v, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR),
+            is_int($v), is_float($v) => (string) $v,
+            $v instanceof \Stringable => (string) $v,
+            default => (string) json_encode(
+                $v,
+                JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR,
+            ),
         };
     }
 }

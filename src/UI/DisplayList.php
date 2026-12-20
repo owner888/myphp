@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -55,13 +56,24 @@ final class DisplayList
      * gradient of stops, linear, conic or radial, each mixed in sRGB or in
      * Oklab.
      */
-    public const PAINT_COLOR = 0, PAINT_LINEAR = 1, PAINT_OKLAB = 2, PAINT_STRIPES = 3, PAINT_LINEAR_STOPS = 4, PAINT_LINEAR_STOPS_OKLAB = 5,
-        PAINT_CONIC = 6, PAINT_CONIC_OKLAB = 7, PAINT_RADIAL = 8, PAINT_RADIAL_OKLAB = 9;
+    public const
+        PAINT_COLOR = 0,
+        PAINT_LINEAR = 1,
+        PAINT_OKLAB = 2,
+        PAINT_STRIPES = 3,
+        PAINT_LINEAR_STOPS = 4,
+        PAINT_LINEAR_STOPS_OKLAB = 5,
+        PAINT_CONIC = 6,
+        PAINT_CONIC_OKLAB = 7,
+        PAINT_RADIAL = 8,
+        PAINT_RADIAL_OKLAB = 9
+    ;
     /** What a box's slot flags with its paint: its border dashed, a path's mask, its border painted with the gradient (the inside with plain color). */
     public const DASHED = 16, MASK = 32, BORDER_PAINT = 64;
     /** How many stops a gradient takes at most. */
     public const MAX_STOPS = 32;
     private const NO_CLIP = [-1e6, -1e6, 2e6, 2e6];
+
     public int $n = 0;
     /** The zoom of the content it draws (Context::setZoom, the reference implementation's scene Zoom): its points are this many of the view's, drawn at its scale times it. Set by the window. */
     public float $zoom = 1.0;
@@ -86,10 +98,12 @@ final class DisplayList
     private array $occluders = [];
     /** How many quads the last cull() left out. */
     public int $culled = 0;
+
     /** The least area of an opaque fill that cull() looks under, in points, a panel's, a sheet's or a popover's: what a smaller one hides saves the GPU less than the look costs PHP (measured on the gallery, 0.3 ms a frame for 14 quads under its cards). */
     private const OCCLUDER_AREA = 40000.0;
     /** How many occluders cull() keeps as it goes back, the largest. */
     private const OCCLUDERS = 8;
+
     /** @var list<array{0: int, 1: float, 2: float, 3: float, 4: float, 5: float, 6: float}> the quads drawn in a wide color (WideColor): their first float, their sRGB components and their wide ones */
     public array $wide = [];
     private array $clip = self::NO_CLIP;
@@ -119,8 +133,12 @@ final class DisplayList
     /** @internal Context::memo: how many times what is drawn went through a map or a mask, which a quad then names the entry of. */
     public int $throughs = 0;
 
-    public function __construct(public CData $buf, public int $capacity, public CData $xforms, public int $xformCapacity)
-    {
+    public function __construct(
+        public CData $buf,
+        public int $capacity,
+        public CData $xforms,
+        public int $xformCapacity,
+    ) {
         $this->world = $this->given = Affine::identity();
         $this->writeEntry(0, $this->world);
     }
@@ -254,18 +272,37 @@ final class DisplayList
     /** @param ?array{0: float, 1: float, 2: float, 3: float, 4: int, 5: int, 6: int, 7: int, 8: int, 9: bool} $mask */
     private function writeEntry(int $entry, Affine $m, ?array $mask = null): void
     {
-        $x = $this->xforms; $k = $entry * self::FLOATS_PER_TRANSFORM;
-        $x[$k] = $m->a; $x[$k + 1] = $m->b; $x[$k + 2] = $m->c; $x[$k + 3] = $m->d;
-        $x[$k + 4] = $m->x; $x[$k + 5] = $m->y; $x[$k + 6] = $m->g; $x[$k + 7] = $m->h;
+        $x = $this->xforms;
+        $k = $entry * self::FLOATS_PER_TRANSFORM;
+        $x[$k] = $m->a;
+        $x[$k + 1] = $m->b;
+        $x[$k + 2] = $m->c;
+        $x[$k + 3] = $m->d;
+        $x[$k + 4] = $m->x;
+        $x[$k + 5] = $m->y;
+        $x[$k + 6] = $m->g;
+        $x[$k + 7] = $m->h;
         [$mx, $my, $mw, $mh, $u, $v, $sw, $sh, $page, $inverted] = $mask ?? [0.0, 0.0, 0.0, 0.0, 0, 0, 0, 0, 0, false];
-        $x[$k + 8] = $mx; $x[$k + 9] = $my; $x[$k + 10] = $inverted ? -$mw : $mw; $x[$k + 11] = $mh;
-        $x[$k + 12] = $u + 4096 * $page; $x[$k + 13] = $v; $x[$k + 14] = $sw; $x[$k + 15] = $sh;
+        $x[$k + 8] = $mx;
+        $x[$k + 9] = $my;
+        $x[$k + 10] = $inverted ? -$mw : $mw;
+        $x[$k + 11] = $mh;
+        $x[$k + 12] = $u + (4096 * $page);
+        $x[$k + 13] = $v;
+        $x[$k + 14] = $sw;
+        $x[$k + 15] = $sh;
     }
 
     /** Fills $path in $rgb (non-zero winding), or with $width > 0 strokes it that wide with round joins and caps, as the reference implementation's FillPath and StrokePath: drawn as a glyph from a cached mask. */
     public function path(Path $path, int $rgb, float $alpha = 1.0, float $width = 0.0): void
     {
-        foreach ($this->pathQuad === null ? [] : ($this->pathQuad)($path, $width, fn(float $x, float $y, float $w, float $h): bool => !$this->clipped($x, $y, $w, $h)) as $q) {
+        foreach ($this->pathQuad === null
+            ? []
+            : ($this->pathQuad)(
+                $path,
+                $width,
+                fn(float $x, float $y, float $w, float $h): bool => !$this->clipped($x, $y, $w, $h),
+            ) as $q) {
             if (!$this->clipped($q[0], $q[1], $q[2], $q[3])) {
                 $this->glyph($q[0], $q[1], $q[2], $q[3], $rgb, $alpha, $q[4], $q[5]);
             }
@@ -288,10 +325,12 @@ final class DisplayList
     public function copyIn(string $quads): void
     {
         $n = intdiv(strlen($quads), 64);
-        if ($this->n + $n > $this->capacity) {
+        if (($this->n + $n) > $this->capacity) {
             throw new RuntimeException("display list full ({$this->capacity} quads)");
         }
-        if ($n > 0) { \FFI::memcpy(\FFI::addr($this->buf[$this->n * 16]), $quads, strlen($quads)); }
+        if ($n > 0) {
+            \FFI::memcpy(\FFI::addr($this->buf[$this->n * 16]), $quads, strlen($quads));
+        }
         $this->n += $n;
     }
 
@@ -302,21 +341,47 @@ final class DisplayList
      */
     public function state(): array
     {
-        return ['world' => $this->world, 'given' => $this->given, 'base' => $this->base, 'based' => $this->based, 'xk' => $this->xk, 'mask' => $this->mask, 'maskKey' => $this->maskKey,
-            'opacity' => $this->opacity, 'clip' => $this->clip, 'clips' => $this->clips];
+        return [
+            'world' => $this->world,
+            'given' => $this->given,
+            'base' => $this->base,
+            'based' => $this->based,
+            'xk' => $this->xk,
+            'mask' => $this->mask,
+            'maskKey' => $this->maskKey,
+            'opacity' => $this->opacity,
+            'clip' => $this->clip,
+            'clips' => $this->clips,
+        ];
     }
 
     /** @internal Painter::repaintParts: draws through what state() gave, the transforms written since kept @param array<string, mixed> $s */
     public function setState(array $s): void
     {
-        ['world' => $this->world, 'given' => $this->given, 'base' => $this->base, 'based' => $this->based, 'xk' => $this->xk, 'mask' => $this->mask, 'maskKey' => $this->maskKey,
-            'opacity' => $this->opacity, 'clip' => $this->clip, 'clips' => $this->clips] = $s;
+        [
+            'world' => $this->world,
+            'given' => $this->given,
+            'base' => $this->base,
+            'based' => $this->based,
+            'xk' => $this->xk,
+            'mask' => $this->mask,
+            'maskKey' => $this->maskKey,
+            'opacity' => $this->opacity,
+            'clip' => $this->clip,
+            'clips' => $this->clips,
+        ] = $s;
     }
 
     /** @internal Painter::repaintParts: the list as painted, its quads and the transforms they go through, or null for one with what the renderer reads apart (glass, holes, shaders, wide colors), which a frame painting in parts paints whole @return ?array{0: string, 1: string, 2: int, 3: array} */
     public function snapshot(): ?array
     {
-        if ($this->glass !== [] || $this->holes !== [] || $this->shaders !== [] || $this->shaderRuns !== [] || $this->wide !== []) {
+        if (
+            $this->glass !== []
+            || $this->holes !== []
+            || $this->shaders !== []
+            || $this->shaderRuns !== []
+            || $this->wide !== []
+        ) {
             return null;
         }
         return [$this->copyOut(0, $this->n), $this->transformBytes(), $this->transforms, $this->entries];
@@ -326,8 +391,12 @@ final class DisplayList
     public function loadTransforms(array $s): void
     {
         $this->reset();
-        if ($s[2] > $this->xformCapacity) { throw new RuntimeException("display list full ({$this->xformCapacity} transforms)"); }
-        if ($s[1] !== '') { \FFI::memcpy(\FFI::addr($this->xforms[0]), $s[1], strlen($s[1])); }
+        if ($s[2] > $this->xformCapacity) {
+            throw new RuntimeException("display list full ({$this->xformCapacity} transforms)");
+        }
+        if ($s[1] !== '') {
+            \FFI::memcpy(\FFI::addr($this->xforms[0]), $s[1], strlen($s[1]));
+        }
         [$this->transforms, $this->entries] = [$s[2], $s[3]];
     }
 
@@ -337,14 +406,20 @@ final class DisplayList
         $this->pixels = 0.0; // until the window drawing it says
         $this->glass = [];
         $this->holes = [];
-        $this->shaders = []; $this->shaderRuns = [];
+        $this->shaders = [];
+        $this->shaderRuns = [];
         $this->occluders = [];
         $this->wide = [];
         $this->clip = self::NO_CLIP;
         $this->clips = [];
-        $this->transforms = 1; $this->entries = [];
-        $this->world = $this->given = Affine::identity(); $this->xk = 0.0; $this->mask = null; $this->maskKey = '';
-        $this->base = null; $this->based = [];
+        $this->transforms = 1;
+        $this->entries = [];
+        $this->world = $this->given = Affine::identity();
+        $this->xk = 0.0;
+        $this->mask = null;
+        $this->maskKey = '';
+        $this->base = null;
+        $this->based = [];
         $this->opacity = 1.0;
     }
 
@@ -352,12 +427,16 @@ final class DisplayList
     public function pushClip(float $x, float $y, float $w, float $h): void
     {
         $this->clips[] = $c = $this->clip;
-        if ($this->pixels > 0) { [$x, $y, $w, $h] = $this->snap($x, $y, $w, $h); }
+        if ($this->pixels > 0) {
+            [$x, $y, $w, $h] = $this->snap($x, $y, $w, $h);
+        }
         if ($this->world->set) {
             [$x, $y, $w, $h] = $this->world->bounds($x, $y, $w, $h); // as the reference implementation's, the bounds of the clip as it shows
         }
-        $x0 = max($c[0], $x); $y0 = max($c[1], $y);
-        $x1 = min($c[0] + $c[2], $x + $w); $y1 = min($c[1] + $c[3], $y + $h);
+        $x0 = max($c[0], $x);
+        $y0 = max($c[1], $y);
+        $x1 = min($c[0] + $c[2], $x + $w);
+        $y1 = min($c[1] + $c[3], $y + $h);
         $this->clip = [$x0, $y0, max(0, $x1 - $x0), max(0, $y1 - $y0)];
     }
 
@@ -365,7 +444,8 @@ final class DisplayList
     private function snap(float $x, float $y, float $w, float $h): array
     {
         $s = $this->pixels * $this->zoom;
-        $x0 = round($x * $s); $y0 = round($y * $s);
+        $x0 = round($x * $s);
+        $y0 = round($y * $s);
         return [$x0 / $s, $y0 / $s, (round(($x + $w) * $s) - $x0) / $s, (round(($y + $h) * $s) - $y0) / $s];
     }
 
@@ -394,7 +474,7 @@ final class DisplayList
     public function outOfClip(array $r): bool
     {
         $c = $this->clip;
-        return $r[0] >= $c[0] + $c[2] || $r[1] >= $c[1] + $c[3] || $r[2] <= $c[0] || $r[3] <= $c[1];
+        return $r[0] >= ($c[0] + $c[2]) || $r[1] >= ($c[1] + $c[3]) || $r[2] <= $c[0] || $r[3] <= $c[1];
     }
 
     public function clipped(float $x, float $y, float $w, float $h): bool
@@ -403,25 +483,54 @@ final class DisplayList
             [$x, $y, $w, $h] = $this->world->bounds($x, $y, $w, $h);
         }
         $c = $this->clip;
-        return $x >= $c[0] + $c[2] || $y >= $c[1] + $c[3] || $x + $w <= $c[0] || $y + $h <= $c[1];
+        return $x >= ($c[0] + $c[2]) || $y >= ($c[1] + $c[3]) || ($x + $w) <= $c[0] || ($y + $h) <= $c[1];
     }
 
-    public function rect(float $x, float $y, float $w, float $h, int $rgb, float $alpha = 1.0, float $radius = 0.0): void
-    {
+    public function rect(
+        float $x,
+        float $y,
+        float $w,
+        float $h,
+        int $rgb,
+        float $alpha = 1.0,
+        float $radius = 0.0,
+    ): void {
         if ($this->n === $this->capacity) {
             throw new RuntimeException("display list full ({$this->capacity} rects)");
         }
-        if ($this->pixels > 0) { [$x, $y, $w, $h] = $this->snap($x, $y, $w, $h); }
-        if ($radius * 2 > $w || $radius * 2 > $h) { $radius = max(0.0, min($w, $h) / 2); } // a capsule's ends round at most, as CSS's radii do: past half a side the shader's corners point
-        $b = $this->buf; $k = $this->n * 16; $c = $this->clip;
-        $b[$k] = $x; $b[$k + 1] = $y; $b[$k + 2] = $w; $b[$k + 3] = $h;
-        $b[$k + 4] = (($rgb >> 16) & 255) / 255; $b[$k + 5] = (($rgb >> 8) & 255) / 255; $b[$k + 6] = ($rgb & 255) / 255; $b[$k + 7] = $alpha * $this->opacity;
-        if ($rgb > 0xffffff && $b[$k + 7] > 0) { $this->noteWide($k, $rgb); } // a wide color that shows
-        $b[$k + 8] = $radius; $b[$k + 9] = $this->xk;
-        $b[$k + 12] = $c[0]; $b[$k + 13] = $c[1]; $b[$k + 14] = $c[2]; $b[$k + 15] = $c[3];
-        if ($w * $h >= self::OCCLUDER_AREA && $this->xk == 0.0 && $alpha * $this->opacity >= 1.0) { $this->occluder($this->n, $x, $y, $w, $h, $radius, 0.0); }
+        if ($this->pixels > 0) {
+            [$x, $y, $w, $h] = $this->snap($x, $y, $w, $h);
+        }
+        if (($radius * 2) > $w || ($radius * 2) > $h) {
+            $radius = max(0.0, min($w, $h) / 2);
+        } // a capsule's ends round at most, as CSS's radii do: past half a side the shader's corners point
+        $b = $this->buf;
+        $k = $this->n * 16;
+        $c = $this->clip;
+        $b[$k] = $x;
+        $b[$k + 1] = $y;
+        $b[$k + 2] = $w;
+        $b[$k + 3] = $h;
+        $b[$k + 4] = (($rgb >> 16) & 255) / 255;
+        $b[$k + 5] = (($rgb >> 8) & 255) / 255;
+        $b[$k + 6] = ($rgb & 255) / 255;
+        $b[$k + 7] = $alpha * $this->opacity;
+        if ($rgb > 0xffffff && $b[$k + 7] > 0) {
+            $this->noteWide($k, $rgb);
+        } // a wide color that shows
+        $b[$k + 8] = $radius;
+        $b[$k + 9] = $this->xk;
+        $b[$k + 12] = $c[0];
+        $b[$k + 13] = $c[1];
+        $b[$k + 14] = $c[2];
+        $b[$k + 15] = $c[3];
+        if (($w * $h) >= self::OCCLUDER_AREA && $this->xk == 0.0 && ($alpha * $this->opacity) >= 1.0) {
+            $this->occluder($this->n, $x, $y, $w, $h, $radius, 0.0);
+        }
         $this->n++;
-        if ($radius > 0 && $rgb <= 0xffffff) { $this->betweenCorners($x, $y, $w, $h, $radius); }
+        if ($radius > 0 && $rgb <= 0xffffff) {
+            $this->betweenCorners($x, $y, $w, $h, $radius);
+        }
     }
 
     /** How far along an edge a corner's curve reaches, in radii: the shaders' contExtent. */
@@ -441,26 +550,42 @@ final class DisplayList
      */
     private function betweenCorners(float $x, float $y, float $w, float $h, float $radius): void
     {
-        if ($this->xk != 0.0 || $this->noBands || $this->pixels <= 0) { return; }
+        if ($this->xk != 0.0 || $this->noBands || $this->pixels <= 0) {
+            return;
+        }
         $s = $this->pixels * $this->zoom;
         $e = ceil(self::CORNER_EXTENT * $radius * $s) / $s;
-        if ($w < 2 * $e || $h < 2 * $e || $w * $h - 4 * $e * $e <= 6 * Bands::COST) { return; } // corners that meet are flattened into each other: left whole
-        $b = $this->buf; $k = ($this->n - 1) * 16;
+        if ($w < (2 * $e) || $h < (2 * $e) || (($w * $h) - (4 * $e * $e)) <= (6 * Bands::COST)) {
+            return;
+        } // corners that meet are flattened into each other: left whole
+        $b = $this->buf;
+        $k = ($this->n - 1) * 16;
         $clip = [$b[$k + 12], $b[$k + 13], $b[$k + 12] + $b[$k + 14], $b[$k + 13] + $b[$k + 15]];
         $run = $this->copyOut($this->n - 1, $this->n);
-        $b[$k + 1] = $y + $e; $b[$k + 3] = $h - 2 * $e; $b[$k + 8] = 0.0; // the rows between the corners
+        $b[$k + 1] = $y + $e;
+        $b[$k + 3] = $h - (2 * $e);
+        $b[$k + 8] = 0.0; // the rows between the corners
         foreach ([$y, $y + $h - $e] as $py) { // the columns between them, above and below
             $at = $this->n * 16;
             $this->copyIn($run);
-            $b[$at] = $x + $e; $b[$at + 1] = $py; $b[$at + 2] = $w - 2 * $e; $b[$at + 3] = $e; $b[$at + 8] = 0.0;
+            $b[$at] = $x + $e;
+            $b[$at + 1] = $py;
+            $b[$at + 2] = $w - (2 * $e);
+            $b[$at + 3] = $e;
+            $b[$at + 8] = 0.0;
         }
         foreach ([[$x, $y], [$x + $w - $e, $y], [$x, $y + $h - $e], [$x + $w - $e, $y + $h - $e]] as [$px, $py]) {
             [$cx, $cy] = [max($px, $clip[0]), max($py, $clip[1])];
             [$cw, $ch] = [min($px + $e, $clip[2]) - $cx, min($py + $e, $clip[3]) - $cy];
-            if ($cw <= 0 || $ch <= 0) { continue; } // clipped out
+            if ($cw <= 0 || $ch <= 0) {
+                continue;
+            } // clipped out
             $at = $this->n * 16;
             $this->copyIn($run);
-            $b[$at + 12] = $cx; $b[$at + 13] = $cy; $b[$at + 14] = $cw; $b[$at + 15] = $ch;
+            $b[$at + 12] = $cx;
+            $b[$at + 13] = $cy;
+            $b[$at + 14] = $cw;
+            $b[$at + 15] = $ch;
         }
     }
 
@@ -474,12 +599,18 @@ final class DisplayList
      */
     private function occluder(int $i, float $x, float $y, float $w, float $h, float $radius, float $border): void
     {
-        $m = $radius <= 0.0 && $border <= 0.0 && $this->pixels > 0 ? 0.0 // square, on whole pixels: it covers each of its pixels whole, so another fill of the same rect over it hides it (a page's background over the window's)
-            : 0.3 * $radius + 0.5 + $border; // a rounded corner's curve stays outside the rect in by 0.29 of its radius
+        $m =
+            $radius <= 0.0 && $border <= 0.0 && $this->pixels > 0
+                ? 0.0 // square, on whole pixels: it covers each of its pixels whole, so another fill of the same rect over it hides it (a page's background over the window's)
+                : (0.3 * $radius) + 0.5 + $border; // a rounded corner's curve stays outside the rect in by 0.29 of its radius
         $c = $this->clip;
-        $x0 = max($x + $m, $c[0]); $y0 = max($y + $m, $c[1]);
-        $x1 = min($x + $w - $m, $c[0] + $c[2]); $y1 = min($y + $h - $m, $c[1] + $c[3]);
-        if ($x1 > $x0 && $y1 > $y0) { $this->occluders[] = [$i, $x0, $y0, $x1, $y1]; }
+        $x0 = max($x + $m, $c[0]);
+        $y0 = max($y + $m, $c[1]);
+        $x1 = min($x + $w - $m, $c[0] + $c[2]);
+        $y1 = min($y + $h - $m, $c[1] + $c[3]);
+        if ($x1 > $x0 && $y1 > $y0) {
+            $this->occluders[] = [$i, $x0, $y0, $x1, $y1];
+        }
     }
 
     /**
@@ -500,7 +631,9 @@ final class DisplayList
         if ($this->occluders === []) {
             return 0;
         }
-        $b = $this->buf; $occ = $this->occluders; $next = count($occ) - 1;
+        $b = $this->buf;
+        $occ = $this->occluders;
+        $next = count($occ) - 1;
         $active = [];
         for ($i = $occ[$next][0]; $i >= 0; $i--) {
             $k = $i * 16;
@@ -509,12 +642,24 @@ final class DisplayList
                 if ($kind > 4.5 && $kind < 8.5 && $kind != 6.0 || $kind > 15.5) { // glass (5), a backdrop blur's level (7), the hard scroll edge (8), a shader's, which may read its backdrop: a barrier
                     $active = [];
                 } elseif ($active !== []) {
-                    $x0 = $b[$k] - 1; $y0 = $b[$k + 1] - 1; $x1 = $x0 + $b[$k + 2] + 2; $y1 = $y0 + $b[$k + 3] + 2;
-                    $cx = $b[$k + 12]; $cy = $b[$k + 13];
-                    if ($x0 < $cx) { $x0 = $cx; }
-                    if ($y0 < $cy) { $y0 = $cy; }
-                    if ($x1 > ($cx += $b[$k + 14])) { $x1 = $cx; }
-                    if ($y1 > ($cy += $b[$k + 15])) { $y1 = $cy; }
+                    $x0 = $b[$k] - 1;
+                    $y0 = $b[$k + 1] - 1;
+                    $x1 = $x0 + $b[$k + 2] + 2;
+                    $y1 = $y0 + $b[$k + 3] + 2;
+                    $cx = $b[$k + 12];
+                    $cy = $b[$k + 13];
+                    if ($x0 < $cx) {
+                        $x0 = $cx;
+                    }
+                    if ($y0 < $cy) {
+                        $y0 = $cy;
+                    }
+                    if ($x1 > ($cx += $b[$k + 14])) {
+                        $x1 = $cx;
+                    }
+                    if ($y1 > ($cy += $b[$k + 15])) {
+                        $y1 = $cy;
+                    }
                     foreach ($active as $o) {
                         if ($x0 >= $o[1] && $y0 >= $o[2] && $x1 <= $o[3] && $y1 <= $o[4]) {
                             $b[$k + 9] = -1.0;
@@ -531,12 +676,20 @@ final class DisplayList
                     $active[] = $o;
                 } else {
                     $small = 0;
-                    foreach ($active as $j => $a) { if ($a[0] < $active[$small][0]) { $small = $j; } }
-                    if ($o[0] > $active[$small][0]) { $active[$small] = $o; }
+                    foreach ($active as $j => $a) {
+                        if ($a[0] < $active[$small][0]) {
+                            $small = $j;
+                        }
+                    }
+                    if ($o[0] > $active[$small][0]) {
+                        $active[$small] = $o;
+                    }
                 }
             }
             if ($active === []) {
-                if ($next < 0) { break; }
+                if ($next < 0) {
+                    break;
+                }
                 $i = min($i, $occ[$next][0] + 1); // nothing to hide under until the next one
             }
         }
@@ -567,26 +720,76 @@ final class DisplayList
      * which the shader reads: clear glass takes its bezel and rim alone.
      * @param array{0: float, 1: float, 2: float, 3: float, 4: float} $tone
      */
-    public function glass(float $x, float $y, float $w, float $h, float $radius, int $style, int $tint, float $tintAlpha, float $sigma, array $tone = self::GLASS_TONE): void
-    {
-        if ($this->pixels > 0) { [$x, $y, $w, $h] = $this->snap($x, $y, $w, $h); }
+    public function glass(
+        float $x,
+        float $y,
+        float $w,
+        float $h,
+        float $radius,
+        int $style,
+        int $tint,
+        float $tintAlpha,
+        float $sigma,
+        array $tone = self::GLASS_TONE,
+    ): void {
+        if ($this->pixels > 0) {
+            [$x, $y, $w, $h] = $this->snap($x, $y, $w, $h);
+        }
         $this->glass[] = [$this->n, $sigma];
-        $this->quad($x, $y, $w, $h, $tint, $tintAlpha, min($radius, $w / 2, $h / 2), 5.0, (float)$style, 0.0, 2); // a capsule's ends round at most, as rect()'s
-        $this->slot([$tone[0], $tone[1], $tone[2], 0.0], [$tone[3], $tone[4], 0.0, 0.0], 0.0, 0.0, 0.0, [0.0, 0.0, 0.0, 0.0]);
+        $this->quad($x, $y, $w, $h, $tint, $tintAlpha, min($radius, $w / 2, $h / 2), 5.0, (float) $style, 0.0, 2); // a capsule's ends round at most, as rect()'s
+        $this->slot([$tone[0], $tone[1], $tone[2], 0.0], [$tone[3], $tone[4], 0.0, 0.0], 0.0, 0.0, 0.0, [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+        ]);
     }
 
     /** A vertical gradient of $rgb from $alphaTop to $alphaBottom. */
-    public function gradient(float $x, float $y, float $w, float $h, int $rgb, float $alphaTop, float $alphaBottom, float $radius = 0.0): void
-    {
-        if ($this->pixels > 0) { [$x, $y, $w, $h] = $this->snap($x, $y, $w, $h); }
+    public function gradient(
+        float $x,
+        float $y,
+        float $w,
+        float $h,
+        int $rgb,
+        float $alphaTop,
+        float $alphaBottom,
+        float $radius = 0.0,
+    ): void {
+        if ($this->pixels > 0) {
+            [$x, $y, $w, $h] = $this->snap($x, $y, $w, $h);
+        }
         $this->quad($x, $y, $w, $h, $rgb, $alphaTop, min($radius, $w / 2, $h / 2), 6.0, $alphaBottom);
     }
 
     /** A gradient from $from at $fromAlpha to $to at $toAlpha, across the quad, or down it when $vertical. */
-    public function gradient2(float $x, float $y, float $w, float $h, int $from, float $fromAlpha, int $to, float $toAlpha, bool $vertical = false, float $radius = 0.0): void
-    {
-        if ($this->pixels > 0) { [$x, $y, $w, $h] = $this->snap($x, $y, $w, $h); }
-        $this->quad($x, $y, $w, $h, $from, $fromAlpha, $radius, $vertical ? 11.0 : 10.0, (float)($to & 0xffffff), $toAlpha);
+    public function gradient2(
+        float $x,
+        float $y,
+        float $w,
+        float $h,
+        int $from,
+        float $fromAlpha,
+        int $to,
+        float $toAlpha,
+        bool $vertical = false,
+        float $radius = 0.0,
+    ): void {
+        if ($this->pixels > 0) {
+            [$x, $y, $w, $h] = $this->snap($x, $y, $w, $h);
+        }
+        $this->quad(
+            $x,
+            $y,
+            $w,
+            $h,
+            $from,
+            $fromAlpha,
+            $radius,
+            $vertical ? 11.0 : 10.0,
+            (float) ($to & 0xffffff),
+            $toAlpha,
+        );
     }
 
     /**
@@ -596,47 +799,120 @@ final class DisplayList
      * top left: how far along the blur's mask, and how far that is into
      * the level's band.
      */
-    public function blurLevel(float $x, float $y, float $w, float $h, float $radius, float $sigma, float $a, float $b, float $t0, float $tx, float $ty): void
-    {
+    public function blurLevel(
+        float $x,
+        float $y,
+        float $w,
+        float $h,
+        float $radius,
+        float $sigma,
+        float $a,
+        float $b,
+        float $t0,
+        float $tx,
+        float $ty,
+    ): void {
         if ($this->n === $this->capacity) {
             throw new RuntimeException("display list full ({$this->capacity} quads)");
         }
         $this->glass[] = [$this->n, $sigma];
-        $buf = $this->buf; $k = $this->n * 16; $c = $this->clip;
-        $buf[$k] = $x; $buf[$k + 1] = $y; $buf[$k + 2] = $w; $buf[$k + 3] = $h;
-        $buf[$k + 4] = $tx; $buf[$k + 5] = $ty; $buf[$k + 6] = $t0; $buf[$k + 7] = $this->opacity;
-        $buf[$k + 8] = $radius; $buf[$k + 9] = 7.0 + $this->xk; $buf[$k + 10] = $a; $buf[$k + 11] = $b;
-        $buf[$k + 12] = $c[0]; $buf[$k + 13] = $c[1]; $buf[$k + 14] = $c[2]; $buf[$k + 15] = $c[3];
+        $buf = $this->buf;
+        $k = $this->n * 16;
+        $c = $this->clip;
+        $buf[$k] = $x;
+        $buf[$k + 1] = $y;
+        $buf[$k + 2] = $w;
+        $buf[$k + 3] = $h;
+        $buf[$k + 4] = $tx;
+        $buf[$k + 5] = $ty;
+        $buf[$k + 6] = $t0;
+        $buf[$k + 7] = $this->opacity;
+        $buf[$k + 8] = $radius;
+        $buf[$k + 9] = 7.0 + $this->xk;
+        $buf[$k + 10] = $a;
+        $buf[$k + 11] = $b;
+        $buf[$k + 12] = $c[0];
+        $buf[$k + 13] = $c[1];
+        $buf[$k + 14] = $c[2];
+        $buf[$k + 15] = $c[3];
         $this->n++;
     }
 
     /** What was drawn before, blurred by $sigma pixels, toned as macOS's hard scroll edge (saturated by 1.25, lightened by 0.03), under $rgb by $mix. */
-    public function hardBlur(float $x, float $y, float $w, float $h, float $radius, float $sigma, int $rgb, float $mix): void
-    {
+    public function hardBlur(
+        float $x,
+        float $y,
+        float $w,
+        float $h,
+        float $radius,
+        float $sigma,
+        int $rgb,
+        float $mix,
+    ): void {
         $this->glass[] = [$this->n, $sigma];
         $this->quad($x, $y, $w, $h, $rgb, $mix, $radius, 8.0, 0.0);
     }
 
     /** A soft shadow of a rounded rect, offset by (dx, dy), its edge feathered over $blur points each way. */
-    public function shadow(float $x, float $y, float $w, float $h, int $rgb, float $alpha, float $radius, float $blur, float $dx = 0, float $dy = 0): void
-    {
-        if ($this->pixels > 0) { [$x, $y, $w, $h] = $this->snap($x + $dx, $y + $dy, $w, $h); $dx = $dy = 0.0; }
-        $this->quad($x + $dx - $blur, $y + $dy - $blur, $w + 2 * $blur, $h + 2 * $blur, $rgb, $alpha, $radius, 3.0, $blur);
+    public function shadow(
+        float $x,
+        float $y,
+        float $w,
+        float $h,
+        int $rgb,
+        float $alpha,
+        float $radius,
+        float $blur,
+        float $dx = 0,
+        float $dy = 0,
+    ): void {
+        if ($this->pixels > 0) {
+            [$x, $y, $w, $h] = $this->snap($x + $dx, $y + $dy, $w, $h);
+            $dx = $dy = 0.0;
+        }
+        $this->quad(
+            $x + $dx - $blur,
+            $y + $dy - $blur,
+            $w + (2 * $blur),
+            $h + (2 * $blur),
+            $rgb,
+            $alpha,
+            $radius,
+            3.0,
+            $blur,
+        );
     }
 
     /** A ring: the rounded rect's outline, $thickness points wide inside its edge. */
-    public function ring(float $x, float $y, float $w, float $h, int $rgb, float $alpha, float $radius, float $thickness): void
-    {
+    public function ring(
+        float $x,
+        float $y,
+        float $w,
+        float $h,
+        int $rgb,
+        float $alpha,
+        float $radius,
+        float $thickness,
+    ): void {
         if ($this->pixels > 0) {
             [$x, $y, $w, $h] = $this->snap($x, $y, $w, $h);
             $s = $this->pixels * $this->zoom;
-            if ($thickness > 0) { $thickness = max(round($thickness * $s), 1.0) / $s; } // whole pixels, as a border's
+            if ($thickness > 0) {
+                $thickness = max(round($thickness * $s), 1.0) / $s;
+            } // whole pixels, as a border's
         }
         $r = min($radius, $w / 2, $h / 2);
         $this->quad($x, $y, $w, $h, $rgb, $alpha, $r, 4.0, $thickness);
         if ($r > 0 && $thickness > 0) { // in bands that follow its round corners, inside and out (Bands)
             $ri = max($r - $thickness, 0.0);
-            $this->inBands(1, [[$x, $y, $w, $h], [$r, $r, $r, $r]], [[[$x + $thickness, $y + $thickness, $w - 2 * $thickness, $h - 2 * $thickness], [$ri, $ri, $ri, $ri]]]);
+            $this->inBands(
+                1,
+                [[$x, $y, $w, $h], [$r, $r, $r, $r]],
+                [[
+                    [$x + $thickness, $y + $thickness, $w - (2 * $thickness), $h - (2 * $thickness)],
+                    [$ri, $ri, $ri, $ri],
+                ]],
+            );
         }
     }
 
@@ -651,20 +927,41 @@ final class DisplayList
      */
     private function inBands(int $slots, ?array $outer, array $holes): void
     {
-        if ($this->xk != 0.0 || $this->noBands) { return; }
-        $first = $this->n - $slots; $b = $this->buf; $k = $first * 16;
-        [$x0, $y0, $x1, $y1] = [max($b[$k], $b[$k + 12]), max($b[$k + 1], $b[$k + 13]), min($b[$k] + $b[$k + 2], $b[$k + 12] + $b[$k + 14]), min($b[$k + 1] + $b[$k + 3], $b[$k + 13] + $b[$k + 15])];
-        if ($x1 <= $x0 || $y1 <= $y0) { return; }
+        if ($this->xk != 0.0 || $this->noBands) {
+            return;
+        }
+        $first = $this->n - $slots;
+        $b = $this->buf;
+        $k = $first * 16;
+        [$x0, $y0, $x1, $y1] = [
+            max($b[$k], $b[$k + 12]),
+            max($b[$k + 1], $b[$k + 13]),
+            min($b[$k] + $b[$k + 2], $b[$k + 12] + $b[$k + 14]),
+            min($b[$k + 1] + $b[$k + 3], $b[$k + 13] + $b[$k + 15]),
+        ];
+        if ($x1 <= $x0 || $y1 <= $y0) {
+            return;
+        }
         $pieces = Bands::plan([$x0, $y0, $x1, $y1], $outer, $holes);
-        if ($pieces === null) { return; }
-        if ($pieces === []) { $this->n = $first; return; } // nothing of it shows
+        if ($pieces === null) {
+            return;
+        }
+        if ($pieces === []) {
+            $this->n = $first;
+            return;
+        } // nothing of it shows
         $run = $this->copyOut($first, $this->n);
         $this->n = $first;
         foreach ($pieces as [$px0, $py0, $px1, $py1]) {
             $at = $this->n * 16;
             $this->copyIn($run);
             [$cx0, $cy0] = [max($px0, $x0), max($py0, $y0)];
-            [$b[$at + 12], $b[$at + 13], $b[$at + 14], $b[$at + 15]] = [$cx0, $cy0, max(0.0, min($px1, $x1) - $cx0), max(0.0, min($py1, $y1) - $cy0)];
+            [$b[$at + 12], $b[$at + 13], $b[$at + 14], $b[$at + 15]] = [
+                $cx0,
+                $cy0,
+                max(0.0, min($px1, $x1) - $cx0),
+                max(0.0, min($py1, $y1) - $cy0),
+            ];
         }
     }
 
@@ -675,20 +972,58 @@ final class DisplayList
     public function line(float $x0, float $y0, float $x1, float $y1, int $rgb, float $alpha, float $thickness): void
     {
         $r = $thickness / 2;
-        $this->quad(min($x0, $x1) - $r, min($y0, $y1) - $r, abs($x1 - $x0) + $thickness, abs($y1 - $y0) + $thickness, $rgb, $alpha, $r, 9.0, $x1 >= $x0 ? 1.0 : -1.0, $y1 >= $y0 ? 1.0 : -1.0);
+        $this->quad(
+            min($x0, $x1) - $r,
+            min($y0, $y1) - $r,
+            abs($x1 - $x0) + $thickness,
+            abs($y1 - $y0) + $thickness,
+            $rgb,
+            $alpha,
+            $r,
+            9.0,
+            $x1 >= $x0 ? 1.0 : -1.0,
+            $y1 >= $y0 ? 1.0 : -1.0,
+        );
     }
 
-    private function quad(float $x, float $y, float $w, float $h, int $rgb, float $alpha, float $radius, float $kind, float $u, float $v = 0.0, int $slots = 1): void
-    {
-        if ($this->n + $slots > $this->capacity) {
+    private function quad(
+        float $x,
+        float $y,
+        float $w,
+        float $h,
+        int $rgb,
+        float $alpha,
+        float $radius,
+        float $kind,
+        float $u,
+        float $v = 0.0,
+        int $slots = 1,
+    ): void {
+        if (($this->n + $slots) > $this->capacity) {
             throw new RuntimeException("display list full ({$this->capacity} quads)");
         }
-        $b = $this->buf; $k = $this->n * 16; $c = $this->clip;
-        $b[$k] = $x; $b[$k + 1] = $y; $b[$k + 2] = $w; $b[$k + 3] = $h;
-        $b[$k + 4] = (($rgb >> 16) & 255) / 255; $b[$k + 5] = (($rgb >> 8) & 255) / 255; $b[$k + 6] = ($rgb & 255) / 255; $b[$k + 7] = $alpha * $this->opacity;
-        if ($rgb > 0xffffff && $b[$k + 7] > 0) { $this->noteWide($k, $rgb); } // a wide color that shows
-        $b[$k + 8] = $radius; $b[$k + 9] = $kind + $this->xk; $b[$k + 10] = $u; $b[$k + 11] = $v;
-        $b[$k + 12] = $c[0]; $b[$k + 13] = $c[1]; $b[$k + 14] = $c[2]; $b[$k + 15] = $c[3];
+        $b = $this->buf;
+        $k = $this->n * 16;
+        $c = $this->clip;
+        $b[$k] = $x;
+        $b[$k + 1] = $y;
+        $b[$k + 2] = $w;
+        $b[$k + 3] = $h;
+        $b[$k + 4] = (($rgb >> 16) & 255) / 255;
+        $b[$k + 5] = (($rgb >> 8) & 255) / 255;
+        $b[$k + 6] = ($rgb & 255) / 255;
+        $b[$k + 7] = $alpha * $this->opacity;
+        if ($rgb > 0xffffff && $b[$k + 7] > 0) {
+            $this->noteWide($k, $rgb);
+        } // a wide color that shows
+        $b[$k + 8] = $radius;
+        $b[$k + 9] = $kind + $this->xk;
+        $b[$k + 10] = $u;
+        $b[$k + 11] = $v;
+        $b[$k + 12] = $c[0];
+        $b[$k + 13] = $c[1];
+        $b[$k + 14] = $c[2];
+        $b[$k + 15] = $c[3];
         $this->n++;
     }
 
@@ -712,31 +1047,86 @@ final class DisplayList
      * @param array{0: float, 1: float, 2: float, 3: float} $g
      * @param list<array{0: int, 1: float, 2: float}> $stops
      */
-    public function box(float $x, float $y, float $w, float $h, array $radii, int $rgb, float $alpha, array $borders = [0.0, 0.0, 0.0, 0.0], int $borderRgb = 0, float $borderAlpha = 0.0, bool $dashed = false,
-                        int $paint = self::PAINT_COLOR, int $rgb2 = 0, float $alpha2 = 0.0, array $g = [0.0, 0.0, 0.0, 0.0], array $stops = [], bool $borderPaint = false): void
-    {
+    public function box(
+        float $x,
+        float $y,
+        float $w,
+        float $h,
+        array $radii,
+        int $rgb,
+        float $alpha,
+        array $borders = [0.0, 0.0, 0.0, 0.0],
+        int $borderRgb = 0,
+        float $borderAlpha = 0.0,
+        bool $dashed = false,
+        int $paint = self::PAINT_COLOR,
+        int $rgb2 = 0,
+        float $alpha2 = 0.0,
+        array $g = [0.0, 0.0, 0.0, 0.0],
+        array $stops = [],
+        bool $borderPaint = false,
+    ): void {
         if ($this->pixels > 0) {
             [$x, $y, $w, $h] = $this->snap($x, $y, $w, $h);
             $s = $this->pixels * $this->zoom;
-            foreach ($borders as $i => $bw) { if ($bw > 0) { $borders[$i] = max(round($bw * $s), 1.0) / $s; } } // whole pixels, one at least
+            foreach ($borders as $i => $bw) {
+                if ($bw > 0) {
+                    $borders[$i] = max(round($bw * $s), 1.0) / $s;
+                }
+            } // whole pixels, one at least
         }
         $n = $paint >= self::PAINT_LINEAR_STOPS ? min(count($stops), self::MAX_STOPS) : 0;
         if ($n > 0) { // u: how many stops follow the slot
-            $this->quad($x, $y, $w, $h, $rgb, $alpha, 0.0, 14.0, (float)$n, 0.0, 2 + $n);
+            $this->quad($x, $y, $w, $h, $rgb, $alpha, 0.0, 14.0, (float) $n, 0.0, 2 + $n);
         } else {
-            $this->quad($x, $y, $w, $h, $rgb, $alpha, 0.0, 14.0, (float)($rgb2 & 0xffffff), $alpha2 * $this->opacity, 2); // a gradient's or stripes' second color and the border's are packed: they draw their sRGB twins
+            $this->quad(
+                $x,
+                $y,
+                $w,
+                $h,
+                $rgb,
+                $alpha,
+                0.0,
+                14.0,
+                (float) ($rgb2 & 0xffffff),
+                $alpha2 * $this->opacity,
+                2,
+            ); // a gradient's or stripes' second color and the border's are packed: they draw their sRGB twins
         }
         $r = self::fitRadii($w, $h, $radii);
-        if ($paint === self::PAINT_COLOR && $w * $h >= self::OCCLUDER_AREA && $this->xk == 0.0 && $alpha * $this->opacity >= 1.0) {
+        if (
+            $paint === self::PAINT_COLOR
+            && ($w * $h) >= self::OCCLUDER_AREA
+            && $this->xk == 0.0
+            && ($alpha * $this->opacity) >= 1.0
+        ) {
             $this->occluder($this->n - 1, $x, $y, $w, $h, max($r), $borderAlpha > 0 ? max($borders) : 0.0);
         }
-        $this->slot($r, $borders, (float)($borderRgb & 0xffffff), $borderAlpha * $this->opacity, $paint + ($dashed ? self::DASHED : 0) + ($borderPaint ? self::BORDER_PAINT : 0), $g);
+        $this->slot(
+            $r,
+            $borders,
+            (float) ($borderRgb & 0xffffff),
+            $borderAlpha * $this->opacity,
+            $paint + ($dashed ? self::DASHED : 0) + ($borderPaint ? self::BORDER_PAINT : 0),
+            $g,
+        );
         $this->stops($stops, $n, $borderPaint ? 1.0 : $this->opacity); // a border's color, at the opacity, times the gradient
-        if ($n === 0 && $paint === self::PAINT_COLOR && $alpha * $this->opacity <= 0.0 && max($borders) > 0) {
+        if ($n === 0 && $paint === self::PAINT_COLOR && ($alpha * $this->opacity) <= 0.0 && max($borders) > 0) {
             // A border alone (a focus ring, an outline, a card's border, a circle): in bands that leave out what lies inside it and outside it.
             [$iw, $ih] = [$w - $borders[1] - $borders[3], $h - $borders[0] - $borders[2]];
-            $ir = [max($r[0] - max($borders[0], $borders[3]), 0.0), max($r[1] - max($borders[0], $borders[1]), 0.0), max($r[2] - max($borders[2], $borders[1]), 0.0), max($r[3] - max($borders[2], $borders[3]), 0.0)];
-            $this->inBands(2, [[$x, $y, $w, $h], $r], $iw > 0 && $ih > 0 ? [[[$x + $borders[3], $y + $borders[0], $iw, $ih], self::fitRadii($iw, $ih, $ir)]] : []);
+            $ir = [
+                max($r[0] - max($borders[0], $borders[3]), 0.0),
+                max($r[1] - max($borders[0], $borders[1]), 0.0),
+                max($r[2] - max($borders[2], $borders[1]), 0.0),
+                max($r[3] - max($borders[2], $borders[3]), 0.0),
+            ];
+            $this->inBands(
+                2,
+                [[$x, $y, $w, $h], $r],
+                $iw > 0 && $ih > 0
+                    ? [[[$x + $borders[3], $y + $borders[0], $iw, $ih], self::fitRadii($iw, $ih, $ir)]]
+                    : [],
+            );
         }
     }
 
@@ -749,7 +1139,14 @@ final class DisplayList
             $last = $at = max($at, $last); // in order, as CSS puts them
             [$l, $a, $b] = self::oklab($rgb);
             $c = $rgb & 0xffffff;
-            $this->slot([(($c >> 16) & 255) / 255, (($c >> 8) & 255) / 255, ($c & 255) / 255, $alpha * $opacity], [$at, $l, $a, $b], 0.0, 0.0, 0.0, [0.0, 0.0, 0.0, 0.0]);
+            $this->slot(
+                [(($c >> 16) & 255) / 255, (($c >> 8) & 255) / 255, ($c & 255) / 255, $alpha * $opacity],
+                [$at, $l, $a, $b],
+                0.0,
+                0.0,
+                0.0,
+                [0.0, 0.0, 0.0, 0.0],
+            );
         }
     }
 
@@ -761,11 +1158,14 @@ final class DisplayList
             return $c <= 0.04045 ? $c / 12.92 : (($c + 0.055) / 1.055) ** 2.4;
         };
         [$r, $g, $b] = [$lin(($rgb >> 16) & 255), $lin(($rgb >> 8) & 255), $lin($rgb & 255)];
-        $l = (0.4122214708 * $r + 0.5363325363 * $g + 0.0514459929 * $b) ** (1 / 3);
-        $m = (0.2119034982 * $r + 0.6806995451 * $g + 0.1073969566 * $b) ** (1 / 3);
-        $s = (0.0883024619 * $r + 0.2817188376 * $g + 0.6299787005 * $b) ** (1 / 3);
-        return [0.2104542553 * $l + 0.7936177850 * $m - 0.0040720468 * $s, 1.9779984951 * $l - 2.4285922050 * $m + 0.4505937099 * $s,
-            0.0259040371 * $l + 0.7827717662 * $m - 0.8086757660 * $s];
+        $l = ((0.4122214708 * $r) + (0.5363325363 * $g) + (0.0514459929 * $b)) ** (1 / 3);
+        $m = ((0.2119034982 * $r) + (0.6806995451 * $g) + (0.1073969566 * $b)) ** (1 / 3);
+        $s = ((0.0883024619 * $r) + (0.2817188376 * $g) + (0.6299787005 * $b)) ** (1 / 3);
+        return [
+            (0.2104542553 * $l) + (0.7936177850 * $m) - (0.0040720468 * $s),
+            (1.9779984951 * $l) - (2.4285922050 * $m) + (0.4505937099 * $s),
+            (0.0259040371 * $l) + (0.7827717662 * $m) - (0.8086757660 * $s),
+        ];
     }
 
     /**
@@ -779,14 +1179,39 @@ final class DisplayList
      * @param array{0: float, 1: float, 2: float, 3: float} $cut
      * @param array{0: float, 1: float, 2: float, 3: float} $cutRadii
      */
-    public function boxShadow(float $x, float $y, float $w, float $h, array $radii, int $rgb, float $alpha, float $sigma, bool $inset, array $cut, array $cutRadii): void
-    {
+    public function boxShadow(
+        float $x,
+        float $y,
+        float $w,
+        float $h,
+        array $radii,
+        int $rgb,
+        float $alpha,
+        float $sigma,
+        bool $inset,
+        array $cut,
+        array $cutRadii,
+    ): void {
         if ($this->pixels > 0) {
             [$x, $y, $w, $h] = $this->snap($x, $y, $w, $h);
-            if ($cut[2] > 0 && $cut[3] > 0) { $cut = $this->snap(...$cut); }
+            if ($cut[2] > 0 && $cut[3] > 0) {
+                $cut = $this->snap(...$cut);
+            }
         }
         $e = $inset ? 0.0 : 3 * $sigma; // the quad takes in the blur
-        $this->quad($x - $e, $y - $e, $w + 2 * $e, $h + 2 * $e, $rgb, $alpha, 0.0, 15.0, $sigma, $inset ? 1.0 : 0.0, 2);
+        $this->quad(
+            $x - $e,
+            $y - $e,
+            $w + (2 * $e),
+            $h + (2 * $e),
+            $rgb,
+            $alpha,
+            0.0,
+            15.0,
+            $sigma,
+            $inset ? 1.0 : 0.0,
+            2,
+        );
         $c = $cut[2] > 0 && $cut[3] > 0 ? self::fitRadii($cut[2], $cut[3], $cutRadii) : [0.0, 0.0, 0.0, 0.0];
         $this->slot(self::fitRadii($w, $h, $radii), $cut, $c[0], $c[1], $c[2], [$c[3], 0.0, 0.0, 0.0]);
         if (!$inset && $cut[2] > 0 && $cut[3] > 0) { // in bands that leave out the box casting it, where it writes nothing
@@ -804,28 +1229,65 @@ final class DisplayList
      * @param \Closure(float, float): array{0: float, 1: float, 2: float, 3: float} $line
      * @param list<array{0: int, 1: float, 2: float}> $stops
      */
-    public function pathGradient(Path $path, float $width, int $paint, int $rgb, float $alpha, int $rgb2, float $alpha2, \Closure $line, array $stops = []): void
-    {
-        $quads = $this->pathQuad === null ? [] : ($this->pathQuad)($path, $width, fn(float $x, float $y, float $w, float $h): bool => !$this->clipped($x, $y, $w, $h));
+    public function pathGradient(
+        Path $path,
+        float $width,
+        int $paint,
+        int $rgb,
+        float $alpha,
+        int $rgb2,
+        float $alpha2,
+        \Closure $line,
+        array $stops = [],
+    ): void {
+        $quads = $this->pathQuad === null
+            ? []
+            : ($this->pathQuad)(
+                $path,
+                $width,
+                fn(float $x, float $y, float $w, float $h): bool => !$this->clipped($x, $y, $w, $h),
+            );
         if ($quads === []) {
             return;
         }
         // The gradient spans the path's bounds, which its tiles cut: its line from the first's corner, moved to each tile's.
         [$bx, $by] = [min(array_column($quads, 0)), min(array_column($quads, 1))];
         $bounds = $this->pathQuad !== null && count($quads) > 1 ? $path->bounds() : null;
-        $l = $bounds !== null ? $line($bounds[2] - $bounds[0] + $width, $bounds[3] - $bounds[1] + $width) : $line($quads[0][2], $quads[0][3]);
-        $ox = $bounds !== null ? $bounds[0] - $width / 2 : $bx; $oy = $bounds !== null ? $bounds[1] - $width / 2 : $by;
+        $l = $bounds !== null
+            ? $line($bounds[2] - $bounds[0] + $width, $bounds[3] - $bounds[1] + $width)
+            : $line($quads[0][2], $quads[0][3]);
+        $ox = $bounds !== null ? $bounds[0] - ($width / 2) : $bx;
+        $oy = $bounds !== null ? $bounds[1] - ($width / 2) : $by;
         $n = $paint >= self::PAINT_LINEAR_STOPS ? min(count($stops), self::MAX_STOPS) : 0;
         $around = $paint >= self::PAINT_CONIC; // conic and radial: a center, which alone moves
         foreach ($quads as $q) {
-            if ($this->clipped($q[0], $q[1], $q[2], $q[3])) { continue; }
+            if ($this->clipped($q[0], $q[1], $q[2], $q[3])) {
+                continue;
+            }
             if ($n > 0) {
-                $this->quad($q[0], $q[1], $q[2], $q[3], $rgb, $alpha, 0.0, 14.0, (float)$n, 0.0, 2 + $n);
+                $this->quad($q[0], $q[1], $q[2], $q[3], $rgb, $alpha, 0.0, 14.0, (float) $n, 0.0, 2 + $n);
             } else {
-                $this->quad($q[0], $q[1], $q[2], $q[3], $rgb, $alpha, 0.0, 14.0, (float)($rgb2 & 0xffffff), $alpha2 * $this->opacity, 2);
+                $this->quad(
+                    $q[0],
+                    $q[1],
+                    $q[2],
+                    $q[3],
+                    $rgb,
+                    $alpha,
+                    0.0,
+                    14.0,
+                    (float) ($rgb2 & 0xffffff),
+                    $alpha2 * $this->opacity,
+                    2,
+                );
             }
             [$dx, $dy] = [$ox - $q[0], $oy - $q[1]];
-            $this->slot([(float)$q[4], (float)$q[5], 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], 0.0, 0.0, $paint + self::MASK, [$l[0] + $dx, $l[1] + $dy, $around ? $l[2] : $l[2] + $dx, $around ? $l[3] : $l[3] + $dy]);
+            $this->slot([(float) $q[4], (float) $q[5], 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], 0.0, 0.0, $paint + self::MASK, [
+                $l[0] + $dx,
+                $l[1] + $dy,
+                $around ? $l[2] : $l[2] + $dx,
+                $around ? $l[3] : $l[3] + $dy,
+            ]);
             $this->stops($stops, $n, $this->opacity);
         }
     }
@@ -834,8 +1296,13 @@ final class DisplayList
     public static function fitRadii(float $w, float $h, array $r): array
     {
         $f = 1.0;
-        foreach ([[$r[0] + $r[1], $w], [$r[3] + $r[2], $w], [$r[0] + $r[3], $h], [$r[1] + $r[2], $h]] as [$sum, $side]) {
-            if ($sum > $side && $sum > 0) { $f = min($f, $side / $sum); }
+        foreach ([[$r[0] + $r[1], $w], [$r[3] + $r[2], $w], [$r[0] + $r[3], $h], [$r[1] + $r[2], $h]] as [
+            $sum,
+            $side,
+        ]) {
+            if ($sum > $side && $sum > 0) {
+                $f = min($f, $side / $sum);
+            }
         }
         return [max($r[0] * $f, 0.0), max($r[1] * $f, 0.0), max($r[2] * $f, 0.0), max($r[3] * $f, 0.0)];
     }
@@ -843,29 +1310,72 @@ final class DisplayList
     /** The slot after a box or a box shadow: 16 floats, the 10th the kind -1 that has it draw nothing. @param array{0: float, 1: float, 2: float, 3: float} $a @param array{0: float, 1: float, 2: float, 3: float} $b @param array{0: float, 1: float, 2: float, 3: float} $d */
     private function slot(array $a, array $b, float $c0, float $c2, float $c3, array $d): void
     {
-        $buf = $this->buf; $k = $this->n * 16;
-        $buf[$k] = $a[0]; $buf[$k + 1] = $a[1]; $buf[$k + 2] = $a[2]; $buf[$k + 3] = $a[3];
-        $buf[$k + 4] = $b[0]; $buf[$k + 5] = $b[1]; $buf[$k + 6] = $b[2]; $buf[$k + 7] = $b[3];
-        $buf[$k + 8] = $c0; $buf[$k + 9] = -1.0; $buf[$k + 10] = $c2; $buf[$k + 11] = $c3;
-        $buf[$k + 12] = $d[0]; $buf[$k + 13] = $d[1]; $buf[$k + 14] = $d[2]; $buf[$k + 15] = $d[3];
+        $buf = $this->buf;
+        $k = $this->n * 16;
+        $buf[$k] = $a[0];
+        $buf[$k + 1] = $a[1];
+        $buf[$k + 2] = $a[2];
+        $buf[$k + 3] = $a[3];
+        $buf[$k + 4] = $b[0];
+        $buf[$k + 5] = $b[1];
+        $buf[$k + 6] = $b[2];
+        $buf[$k + 7] = $b[3];
+        $buf[$k + 8] = $c0;
+        $buf[$k + 9] = -1.0;
+        $buf[$k + 10] = $c2;
+        $buf[$k + 11] = $c3;
+        $buf[$k + 12] = $d[0];
+        $buf[$k + 13] = $d[1];
+        $buf[$k + 14] = $d[2];
+        $buf[$k + 15] = $d[3];
         $this->n++;
     }
 
     /** The part of an image atlas slot at (u, v), sw × sh pixels on $page (negative to mirror it), drawn into the rect, rounded by $radius at $alpha, or tinted: its colors multiplied by $tint (0xRRGGBB, not rounded); $gray in shades of gray (kind 12 instead of 2), else $pixelated sampled at the nearest pixel (kind 13). */
-    public function image(float $x, float $y, float $w, float $h, int $u, int $v, int $sw, int $sh, int $page, float $alpha = 1.0, float $radius = 0.0, bool $gray = false, bool $pixelated = false, ?int $tint = null): void
-    {
-        if ($this->pixels > 0 && !$this->world->set) { [$x, $y, $w, $h] = $this->snap($x, $y, $w, $h); } // where a transform places it, not snapped: a part moving through a zoom would move in steps
+    public function image(
+        float $x,
+        float $y,
+        float $w,
+        float $h,
+        int $u,
+        int $v,
+        int $sw,
+        int $sh,
+        int $page,
+        float $alpha = 1.0,
+        float $radius = 0.0,
+        bool $gray = false,
+        bool $pixelated = false,
+        ?int $tint = null,
+    ): void {
+        if ($this->pixels > 0 && !$this->world->set) {
+            [$x, $y, $w, $h] = $this->snap($x, $y, $w, $h);
+        } // where a transform places it, not snapped: a part moving through a zoom would move in steps
         if ($tint !== null) {
             $radius = -1.0 - ($tint & 0xffffff); // a tinted image is not rounded: its radius carries the tint, as -1 - rgb, exact in a float32
         }
         if ($this->n === $this->capacity) {
             throw new RuntimeException("display list full ({$this->capacity} quads)");
         }
-        $b = $this->buf; $k = $this->n * 16; $c = $this->clip;
-        $b[$k] = $x; $b[$k + 1] = $y; $b[$k + 2] = $w; $b[$k + 3] = $h;
-        $b[$k + 4] = $sw; $b[$k + 5] = $sh; $b[$k + 6] = $page; $b[$k + 7] = $alpha * $this->opacity;
-        $b[$k + 8] = $radius; $b[$k + 9] = ($gray ? 12.0 : ($pixelated ? 13.0 : 2.0)) + $this->xk; $b[$k + 10] = $u; $b[$k + 11] = $v;
-        $b[$k + 12] = $c[0]; $b[$k + 13] = $c[1]; $b[$k + 14] = $c[2]; $b[$k + 15] = $c[3];
+        $b = $this->buf;
+        $k = $this->n * 16;
+        $c = $this->clip;
+        $b[$k] = $x;
+        $b[$k + 1] = $y;
+        $b[$k + 2] = $w;
+        $b[$k + 3] = $h;
+        $b[$k + 4] = $sw;
+        $b[$k + 5] = $sh;
+        $b[$k + 6] = $page;
+        $b[$k + 7] = $alpha * $this->opacity;
+        $b[$k + 8] = $radius;
+        $b[$k + 9] = ($gray ? 12.0 : ($pixelated ? 13.0 : 2.0)) + $this->xk;
+        $b[$k + 10] = $u;
+        $b[$k + 11] = $v;
+        $b[$k + 12] = $c[0];
+        $b[$k + 13] = $c[1];
+        $b[$k + 14] = $c[2];
+        $b[$k + 15] = $c[3];
         $this->n++;
     }
 
@@ -894,12 +1404,28 @@ final class DisplayList
         if ($this->n === $this->capacity) {
             throw new RuntimeException("display list full ({$this->capacity} quads)");
         }
-        $b = $this->buf; $k = $this->n * 16; $c = $this->clip;
-        $b[$k] = $x; $b[$k + 1] = $y; $b[$k + 2] = $w; $b[$k + 3] = $h;
-        $b[$k + 4] = (($rgb >> 16) & 255) / 255; $b[$k + 5] = (($rgb >> 8) & 255) / 255; $b[$k + 6] = ($rgb & 255) / 255; $b[$k + 7] = $alpha * $this->opacity;
-        if ($rgb > 0xffffff && $b[$k + 7] > 0) { $this->noteWide($k, $rgb); } // a wide color that shows
-        $b[$k + 8] = 0.0; $b[$k + 9] = 1.0 + $this->xk; $b[$k + 10] = $u; $b[$k + 11] = $v;
-        $b[$k + 12] = $c[0]; $b[$k + 13] = $c[1]; $b[$k + 14] = $c[2]; $b[$k + 15] = $c[3];
+        $b = $this->buf;
+        $k = $this->n * 16;
+        $c = $this->clip;
+        $b[$k] = $x;
+        $b[$k + 1] = $y;
+        $b[$k + 2] = $w;
+        $b[$k + 3] = $h;
+        $b[$k + 4] = (($rgb >> 16) & 255) / 255;
+        $b[$k + 5] = (($rgb >> 8) & 255) / 255;
+        $b[$k + 6] = ($rgb & 255) / 255;
+        $b[$k + 7] = $alpha * $this->opacity;
+        if ($rgb > 0xffffff && $b[$k + 7] > 0) {
+            $this->noteWide($k, $rgb);
+        } // a wide color that shows
+        $b[$k + 8] = 0.0;
+        $b[$k + 9] = 1.0 + $this->xk;
+        $b[$k + 10] = $u;
+        $b[$k + 11] = $v;
+        $b[$k + 12] = $c[0];
+        $b[$k + 13] = $c[1];
+        $b[$k + 14] = $c[2];
+        $b[$k + 15] = $c[3];
         $this->n++;
     }
 
@@ -911,7 +1437,7 @@ final class DisplayList
     public function shader(float $x, float $y, float $w, float $h, float $radius, int $draw, float $alpha = 1.0): void
     {
         $this->shaderRuns[] = [$this->n, 1, $draw];
-        $this->quad($x, $y, $w, $h, 0xffffff, $alpha, $radius, (float)self::KIND_SHADER, (float)$draw);
+        $this->quad($x, $y, $w, $h, 0xffffff, $alpha, $radius, (float) self::KIND_SHADER, (float) $draw);
     }
 
     /**
@@ -923,16 +1449,21 @@ final class DisplayList
      */
     public function shaderGlyphs(int $from, int $draw, float $ox, float $oy): int
     {
-        $b = $this->buf; $taken = 0; $run = -1;
+        $b = $this->buf;
+        $taken = 0;
+        $run = -1;
         for ($i = $from; $i < $this->n; $i++) {
             $k = $i * 16;
-            $kind = $b[$k + 9]; $entry = floor($kind / self::KIND_STRIDE) * self::KIND_STRIDE;
-            if ($kind - $entry != 1.0) {
+            $kind = $b[$k + 9];
+            $entry = floor($kind / self::KIND_STRIDE) * self::KIND_STRIDE;
+            if (($kind - $entry) != 1.0) {
                 $run = -1;
                 continue;
             }
             $b[$k + 9] = self::KIND_SHADER_GLYPH + $entry;
-            $b[$k + 4] = (float)$draw; $b[$k + 5] = $ox; $b[$k + 6] = $oy; // its alpha (color.a) stays: the painter's opacity
+            $b[$k + 4] = (float) $draw;
+            $b[$k + 5] = $ox;
+            $b[$k + 6] = $oy; // its alpha (color.a) stays: the painter's opacity
             if ($run >= 0) {
                 $this->shaderRuns[$run][1]++;
             } else {

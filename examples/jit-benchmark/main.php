@@ -1,10 +1,14 @@
 <?php
+
 declare(strict_types=1);
 
-use MyPHP\{App, Logger, Window, WindowOptions};
+use MyPHP\App;
+use MyPHP\Logger;
 use MyPHP\UI\Content;
+use MyPHP\Window;
+use MyPHP\WindowOptions;
 
-class_exists(App::class) || require __DIR__ . '/../../src/autoload.php';
+class_exists(App::class) || (require __DIR__ . '/../../src/autoload.php');
 require_once __DIR__ . '/Benchmark.php';
 
 final class JitBenchmarkState
@@ -21,7 +25,9 @@ final class JitBenchmarkState
     {
         ++$this->generation;
         $this->monitoring = !$this->monitoring;
-        if (!$this->monitoring) { return; }
+        if (!$this->monitoring) {
+            return;
+        }
         $this->samples = 0;
         $this->started = hrtime(true);
         $this->tick($this->generation);
@@ -29,10 +35,16 @@ final class JitBenchmarkState
 
     private function tick(int $generation): void
     {
-        if (!$this->monitoring || $generation !== $this->generation) { return; }
+        if (!$this->monitoring || $generation !== $this->generation) {
+            return;
+        }
         $this->run(false);
-        if ($this->error !== '') { $this->monitoring = false; return; }
-        $this->sample = JitBenchmark::sample() + [
+        if ($this->error !== '') {
+            $this->monitoring = false;
+            return;
+        }
+        $this->sample = JitBenchmark::sample()
+        + [
             'elapsed_s' => (hrtime(true) - $this->started) / 1e9,
             'sample' => ++$this->samples,
             'median_total_ms' => array_sum(array_column($this->report['rows'], 'median_ms')),
@@ -48,9 +60,14 @@ final class JitBenchmarkState
             $this->report = JitBenchmark::run();
             $this->error = '';
             if ($log) {
-                Logger::info('Android JIT benchmark status: ' . json_encode(array_diff_key($this->report, ['rows' => true]), JSON_THROW_ON_ERROR), 'jit-benchmark');
+                Logger::info('Android JIT benchmark status: ' . json_encode(array_diff_key($this->report, [
+                    'rows' => true,
+                ]), JSON_THROW_ON_ERROR), 'jit-benchmark');
                 foreach ($this->report['rows'] as $row) {
-                    Logger::info('Android JIT benchmark row: ' . json_encode($row, JSON_THROW_ON_ERROR), 'jit-benchmark');
+                    Logger::info(
+                        'Android JIT benchmark row: ' . json_encode($row, JSON_THROW_ON_ERROR),
+                        'jit-benchmark',
+                    );
                 }
             }
         } catch (Throwable $e) {
@@ -67,7 +84,11 @@ App::whenReady(static function () use ($state): void {
     // This diagnostic app deliberately emits measurements even in Release.
     Logger::setLevel(Logger::INFO);
     App::setIdleTimerDisabled(true);
-    new Window(new WindowOptions(title: 'JIT Benchmark', width: 450, height: 700,
-        content: Content::file(__DIR__ . '/view.php', $state)));
+    new Window(new WindowOptions(
+        title: 'JIT Benchmark',
+        width: 450,
+        height: 700,
+        content: Content::file(__DIR__ . '/view.php', $state),
+    ));
 });
 App::run();

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -58,11 +59,12 @@ final class Route
             }
             $name = substr($p, 1, -1);
             if (str_ends_with($name, '...')) {
-                if ($i !== count($parts) - 1) {
-                    throw new \LogicException("{" . $name . "} does not end the pattern $pattern");
+                if ($i !== (count($parts) - 1)) {
+                    throw new \LogicException('{' . $name . "} does not end the pattern $pattern");
                 }
                 $params[] = [substr($name, 0, -3), implode('/', array_slice($this->segments, min($i, $n)))];
-                $this->params = $params; $this->rest = min($i, $n);
+                $this->params = $params;
+                $this->rest = min($i, $n);
                 return true;
             }
             if ($i >= $n) {
@@ -73,7 +75,8 @@ final class Route
         if (count($parts) !== $n) {
             return false;
         }
-        $this->params = $params; $this->rest = -1;
+        $this->params = $params;
+        $this->rest = -1;
         return true;
     }
 
@@ -81,7 +84,9 @@ final class Route
     public function params(): array
     {
         $out = [];
-        foreach ([...$this->base, ...$this->params] as [$name, $value]) { $out[$name] = $value; }
+        foreach ([...$this->base, ...$this->params] as [$name, $value]) {
+            $out[$name] = $value;
+        }
         return $out;
     }
 
@@ -136,7 +141,7 @@ final class Route
             $e->layouts[] = -1;
         }
         $e->layouts[$this->level] = $this->offset + $this->rest;
-        $v = $c->runtime?->local($box->id, fn() => new RouteView) ?? new RouteView;
+        $v = $c->runtime?->local($box->id, fn() => new RouteView()) ?? new RouteView();
         $this->router->build($c, $box, $v, $this, $fn);
         $c->end();
         return $box;

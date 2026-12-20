@@ -1,10 +1,12 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
 
 use Closure;
-use MyPHP\UI\{Context, Node};
+use MyPHP\UI\Context;
+use MyPHP\UI\Node;
 use MyPHP\UI\Reactive\Observer;
 
 /**
@@ -31,23 +33,33 @@ final class Computed extends View
             View::renderAll($c, $env, $res);
             return null;
         }
-        $memoKey = $this->key ?? $this->identity ?? ('__computed_' . $c->upcomingId());
-        return $c->reactiveMemo($memoKey, $env, function () use ($c, $env): void {
-            $res = ($this->body)();
-            if ($res instanceof View && !$res instanceof Group && !$res instanceof Each && $res->identity === null) {
-                $n = $res->render($c, $env);
-                if ($n !== null) {
-                    return;
+        $memoKey = $this->key ?? $this->identity ?? '__computed_' . $c->upcomingId();
+        return $c->reactiveMemo(
+            $memoKey,
+            $env,
+            function () use ($c, $env): void {
+                $res = ($this->body)();
+                if (
+                    $res instanceof View
+                    && !$res instanceof Group
+                    && !$res instanceof Each
+                    && $res->identity === null
+                ) {
+                    $n = $res->render($c, $env);
+                    if ($n !== null) {
+                        return;
+                    }
                 }
-            }
-            $box = $c->open(new Node(Node::CONTAINER, $env->axis));
-            if ($res === null || $res === false || $res === []) {
-                $box->hidden();
-            } else {
-                View::renderAll($c, $env, $res);
-                View::takeRoom($box, $env->axis, View::flexOfKids($box));
-            }
-            $c->end();
-        }, $this->body);
+                $box = $c->open(new Node(Node::CONTAINER, $env->axis));
+                if ($res === null || $res === false || $res === []) {
+                    $box->hidden();
+                } else {
+                    View::renderAll($c, $env, $res);
+                    View::takeRoom($box, $env->axis, View::flexOfKids($box));
+                }
+                $c->end();
+            },
+            $this->body,
+        );
     }
 }

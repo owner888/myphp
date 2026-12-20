@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform;
@@ -17,13 +18,42 @@ final class Accelerator
     public const SUPER = 1, CTRL = 2, ALT = 4, SHIFT = 8;
 
     private const NAMED = [
-        'plus' => '+', 'space' => 'Space', 'tab' => 'Tab', 'capslock' => 'CapsLock', 'numlock' => 'NumLock', 'scrolllock' => 'ScrollLock',
-        'backspace' => 'Backspace', 'delete' => 'Delete', 'del' => 'Delete', 'insert' => 'Insert', 'ins' => 'Insert',
-        'return' => 'Enter', 'enter' => 'Enter', 'up' => 'Up', 'down' => 'Down', 'left' => 'Left', 'right' => 'Right',
-        'home' => 'Home', 'end' => 'End', 'pageup' => 'PageUp', 'pagedown' => 'PageDown', 'escape' => 'Escape', 'esc' => 'Escape',
-        'volumeup' => 'VolumeUp', 'volumedown' => 'VolumeDown', 'volumemute' => 'VolumeMute',
-        'medianexttrack' => 'MediaNextTrack', 'mediaprevioustrack' => 'MediaPreviousTrack', 'mediastop' => 'MediaStop', 'mediaplaypause' => 'MediaPlayPause',
-        'printscreen' => 'PrintScreen', 'numdec' => 'NumDec', 'numadd' => 'NumAdd', 'numsub' => 'NumSub', 'nummult' => 'NumMult', 'numdiv' => 'NumDiv',
+        'plus' => '+',
+        'space' => 'Space',
+        'tab' => 'Tab',
+        'capslock' => 'CapsLock',
+        'numlock' => 'NumLock',
+        'scrolllock' => 'ScrollLock',
+        'backspace' => 'Backspace',
+        'delete' => 'Delete',
+        'del' => 'Delete',
+        'insert' => 'Insert',
+        'ins' => 'Insert',
+        'return' => 'Enter',
+        'enter' => 'Enter',
+        'up' => 'Up',
+        'down' => 'Down',
+        'left' => 'Left',
+        'right' => 'Right',
+        'home' => 'Home',
+        'end' => 'End',
+        'pageup' => 'PageUp',
+        'pagedown' => 'PageDown',
+        'escape' => 'Escape',
+        'esc' => 'Escape',
+        'volumeup' => 'VolumeUp',
+        'volumedown' => 'VolumeDown',
+        'volumemute' => 'VolumeMute',
+        'medianexttrack' => 'MediaNextTrack',
+        'mediaprevioustrack' => 'MediaPreviousTrack',
+        'mediastop' => 'MediaStop',
+        'mediaplaypause' => 'MediaPlayPause',
+        'printscreen' => 'PrintScreen',
+        'numdec' => 'NumDec',
+        'numadd' => 'NumAdd',
+        'numsub' => 'NumSub',
+        'nummult' => 'NumMult',
+        'numdiv' => 'NumDiv',
     ];
 
     /**
@@ -36,7 +66,10 @@ final class Accelerator
      *     Num0-Num9, NumDec, NumAdd, NumSub, NumMult, NumDiv, CapsLock,
      *     NumLock, ScrollLock
      */
-    public function __construct(public readonly int $modifiers, public readonly string $key) {}
+    public function __construct(
+        public readonly int $modifiers,
+        public readonly string $key,
+    ) {}
 
     /** Whether all of $m are held. */
     public function has(int $m): bool
@@ -48,8 +81,15 @@ final class Accelerator
     public function __toString(): string
     {
         $parts = [];
-        foreach ([self::SUPER => 'Super', self::CTRL => 'Ctrl', self::ALT => 'Alt', self::SHIFT => 'Shift'] as $m => $name) {
-            if ($this->has($m)) { $parts[] = $name; }
+        foreach ([
+            self::SUPER => 'Super',
+            self::CTRL => 'Ctrl',
+            self::ALT => 'Alt',
+            self::SHIFT => 'Shift',
+        ] as $m => $name) {
+            if ($this->has($m)) {
+                $parts[] = $name;
+            }
         }
         $parts[] = mb_strlen($this->key) === 1 ? mb_strtoupper($this->key) : $this->key;
         return implode('+', $parts);
@@ -57,22 +97,69 @@ final class Accelerator
 
     /** X11's keysym names of the keys that are not their own. */
     private const KEYSYMS = [
-        '!' => 'exclam', '"' => 'quotedbl', '#' => 'numbersign', '$' => 'dollar', '%' => 'percent',
-        '&' => 'ampersand', "'" => 'apostrophe', '(' => 'parenleft', ')' => 'parenright', '*' => 'asterisk',
-        '+' => 'plus', ',' => 'comma', '-' => 'minus', '.' => 'period', '/' => 'slash', ':' => 'colon',
-        ';' => 'semicolon', '<' => 'less', '=' => 'equal', '>' => 'greater', '?' => 'question', '@' => 'at',
-        '[' => 'bracketleft', '\\' => 'backslash', ']' => 'bracketright', '^' => 'asciicircum',
-        '_' => 'underscore', '`' => 'grave', '{' => 'braceleft', '|' => 'bar', '}' => 'braceright', '~' => 'asciitilde',
-        'Enter' => 'Return', 'Tab' => 'Tab', 'Space' => 'space', 'Backspace' => 'BackSpace',
-        'Delete' => 'Delete', 'Insert' => 'Insert', 'Escape' => 'Escape',
-        'Up' => 'Up', 'Down' => 'Down', 'Left' => 'Left', 'Right' => 'Right',
-        'Home' => 'Home', 'End' => 'End', 'PageUp' => 'Page_Up', 'PageDown' => 'Page_Down',
-        'VolumeUp' => 'XF86AudioRaiseVolume', 'VolumeDown' => 'XF86AudioLowerVolume', 'VolumeMute' => 'XF86AudioMute',
-        'MediaNextTrack' => 'XF86AudioNext', 'MediaPreviousTrack' => 'XF86AudioPrev',
-        'MediaStop' => 'XF86AudioStop', 'MediaPlayPause' => 'XF86AudioPlay',
-        'PrintScreen' => 'Print', 'CapsLock' => 'Caps_Lock', 'NumLock' => 'Num_Lock', 'ScrollLock' => 'Scroll_Lock',
-        'NumDec' => 'KP_Decimal', 'NumAdd' => 'KP_Add', 'NumSub' => 'KP_Subtract',
-        'NumMult' => 'KP_Multiply', 'NumDiv' => 'KP_Divide',
+        '!' => 'exclam',
+        '"' => 'quotedbl',
+        '#' => 'numbersign',
+        '$' => 'dollar',
+        '%' => 'percent',
+        '&' => 'ampersand',
+        "'" => 'apostrophe',
+        '(' => 'parenleft',
+        ')' => 'parenright',
+        '*' => 'asterisk',
+        '+' => 'plus',
+        ',' => 'comma',
+        '-' => 'minus',
+        '.' => 'period',
+        '/' => 'slash',
+        ':' => 'colon',
+        ';' => 'semicolon',
+        '<' => 'less',
+        '=' => 'equal',
+        '>' => 'greater',
+        '?' => 'question',
+        '@' => 'at',
+        '[' => 'bracketleft',
+        '\\' => 'backslash',
+        ']' => 'bracketright',
+        '^' => 'asciicircum',
+        '_' => 'underscore',
+        '`' => 'grave',
+        '{' => 'braceleft',
+        '|' => 'bar',
+        '}' => 'braceright',
+        '~' => 'asciitilde',
+        'Enter' => 'Return',
+        'Tab' => 'Tab',
+        'Space' => 'space',
+        'Backspace' => 'BackSpace',
+        'Delete' => 'Delete',
+        'Insert' => 'Insert',
+        'Escape' => 'Escape',
+        'Up' => 'Up',
+        'Down' => 'Down',
+        'Left' => 'Left',
+        'Right' => 'Right',
+        'Home' => 'Home',
+        'End' => 'End',
+        'PageUp' => 'Page_Up',
+        'PageDown' => 'Page_Down',
+        'VolumeUp' => 'XF86AudioRaiseVolume',
+        'VolumeDown' => 'XF86AudioLowerVolume',
+        'VolumeMute' => 'XF86AudioMute',
+        'MediaNextTrack' => 'XF86AudioNext',
+        'MediaPreviousTrack' => 'XF86AudioPrev',
+        'MediaStop' => 'XF86AudioStop',
+        'MediaPlayPause' => 'XF86AudioPlay',
+        'PrintScreen' => 'Print',
+        'CapsLock' => 'Caps_Lock',
+        'NumLock' => 'Num_Lock',
+        'ScrollLock' => 'Scroll_Lock',
+        'NumDec' => 'KP_Decimal',
+        'NumAdd' => 'KP_Add',
+        'NumSub' => 'KP_Subtract',
+        'NumMult' => 'KP_Multiply',
+        'NumDiv' => 'KP_Divide',
     ];
 
     /** The key's X11 keysym name, as XStringToKeysym takes it. */
@@ -94,8 +181,15 @@ final class Accelerator
     public function xdgTrigger(): string
     {
         $parts = [];
-        foreach ([self::CTRL => 'CTRL', self::ALT => 'ALT', self::SHIFT => 'SHIFT', self::SUPER => 'LOGO'] as $m => $name) {
-            if ($this->has($m)) { $parts[] = $name; }
+        foreach ([
+            self::CTRL => 'CTRL',
+            self::ALT => 'ALT',
+            self::SHIFT => 'SHIFT',
+            self::SUPER => 'LOGO',
+        ] as $m => $name) {
+            if ($this->has($m)) {
+                $parts[] = $name;
+            }
         }
         $parts[] = $this->keysym();
         return implode('+', $parts);
@@ -113,13 +207,14 @@ final class Accelerator
         } elseif ($s === '+') {
             $parts = ['+'];
         }
-        $mods = 0; $key = '';
+        $mods = 0;
+        $key = '';
         foreach ($parts as $i => $raw) {
             $p = trim($raw);
             if ($p === '') {
                 throw new UnexpectedValueException("accelerator: invalid accelerator \"$s\"");
             }
-            $last = $i === count($parts) - 1;
+            $last = $i === (count($parts) - 1);
             $m = self::modifier($p, $os);
             if ($m !== null && !$last) {
                 $mods |= $m;
@@ -154,7 +249,7 @@ final class Accelerator
         if (isset(self::NAMED[$lower])) {
             return self::NAMED[$lower];
         }
-        if (preg_match('/^f([1-9][0-9]?)$/', $lower, $m) === 1 && (int)$m[1] <= 24) {
+        if (preg_match('/^f([1-9][0-9]?)$/', $lower, $m) === 1 && (int) $m[1] <= 24) {
             return 'F' . $m[1];
         }
         if (preg_match('/^num([0-9])$/', $lower, $m) === 1) {

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Windows;
@@ -8,7 +9,10 @@ use FFI;
 use MyPHP\Native\Build\Png;
 use MyPHP\Native\Zlib;
 use MyPHP\Platform;
-use MyPHP\Transfer\{Data, Format, Item, Representation};
+use MyPHP\Transfer\Data;
+use MyPHP\Transfer\Format;
+use MyPHP\Transfer\Item;
+use MyPHP\Transfer\Representation;
 
 /**
  * The clipboard of Windows, opened by the app's
@@ -26,14 +30,18 @@ final class Clipboard implements Platform\Clipboard
 {
     private const CF_UNICODETEXT = 13, CF_DIB = 8, CF_DIBV5 = 17;
 
-    public function __construct(private readonly Backend $b) {}
+    public function __construct(
+        private readonly Backend $b,
+    ) {}
 
     /** Runs $fn with the clipboard open, waiting a little for another app that has it. */
     private function open(Closure $fn): mixed
     {
         $u = Win32::user32();
         for ($i = 0; !$u->OpenClipboard($this->b->hwnd()); $i++) {
-            if ($i === 10) { throw new \RuntimeException('myphp: another app keeps the clipboard open'); }
+            if ($i === 10) {
+                throw new \RuntimeException('myphp: another app keeps the clipboard open');
+            }
             usleep(10000);
         }
         try {
@@ -64,9 +72,11 @@ final class Clipboard implements Platform\Clipboard
     {
         $this->open(function (FFI $u) use ($text): void {
             $u->EmptyClipboard();
-            $wide = (string)iconv('UTF-8', 'UTF-16LE', $text) . "\0\0";
+            $wide = (string) iconv('UTF-8', 'UTF-16LE', $text) . "\0\0";
             $k = Win32::kernel32();
-            $h = $k->GlobalAlloc(0x0002 /* GMEM_MOVEABLE */, strlen($wide)) ?? throw new \RuntimeException('myphp: no memory for the clipboard');
+            $h = $k->GlobalAlloc(0x0002 /* GMEM_MOVEABLE */, strlen($wide)) ?? throw new \RuntimeException(
+                'myphp: no memory for the clipboard',
+            );
             FFI::memcpy($k->GlobalLock($h), $wide, strlen($wide));
             $k->GlobalUnlock($h);
             if ($u->SetClipboardData(self::CF_UNICODETEXT, $h) === null) {
@@ -85,12 +95,21 @@ final class Clipboard implements Platform\Clipboard
     public function availableFormats(): array
     {
         return $this->open(function (FFI $u): array {
-            $names = [1 => 'CF_TEXT', 2 => 'CF_BITMAP', 7 => 'CF_OEMTEXT', 8 => 'CF_DIB', 13 => 'CF_UNICODETEXT', 15 => 'CF_HDROP', 16 => 'CF_LOCALE', 17 => 'CF_DIBV5'];
+            $names = [
+                1 => 'CF_TEXT',
+                2 => 'CF_BITMAP',
+                7 => 'CF_OEMTEXT',
+                8 => 'CF_DIB',
+                13 => 'CF_UNICODETEXT',
+                15 => 'CF_HDROP',
+                16 => 'CF_LOCALE',
+                17 => 'CF_DIBV5',
+            ];
             $out = [];
             $buf = $u->new('uint16_t[256]');
             for ($f = $u->EnumClipboardFormats(0); $f !== 0; $f = $u->EnumClipboardFormats($f)) {
                 $n = $u->GetClipboardFormatNameW($f, $buf, 256);
-                $out[] = $n > 0 ? Win32::str($u->cast('uint16_t *', FFI::addr($buf[0])), $n) : ($names[$f] ?? "CF_$f");
+                $out[] = $n > 0 ? Win32::str($u->cast('uint16_t *', FFI::addr($buf[0])), $n) : $names[$f] ?? "CF_$f";
             }
             return $out;
         });
@@ -110,7 +129,10 @@ final class Clipboard implements Platform\Clipboard
                     continue;
                 }
                 $bytes = self::bytes($h, $id === self::CF_UNICODETEXT);
-                $name = $id === self::CF_UNICODETEXT || $id === self::CF_DIB || $id === self::CF_DIBV5 ? '' : $this->name($u, $id);
+                $name =
+                    $id === self::CF_UNICODETEXT || $id === self::CF_DIB || $id === self::CF_DIBV5
+                        ? ''
+                        : $this->name($u, $id);
                 if ($name === 'HTML Format') {
                     $bytes = self::fragment($bytes);
                 } elseif ($id === self::CF_DIB || $id === self::CF_DIBV5) {
@@ -134,7 +156,9 @@ final class Clipboard implements Platform\Clipboard
                 if ($id === 0) {
                     throw new \RuntimeException("myphp: cannot register the clipboard format $format");
                 }
-                $h = $k->GlobalAlloc(0x0002 /* GMEM_MOVEABLE */, max(1, strlen($bytes))) ?? throw new \RuntimeException('myphp: no memory for the clipboard');
+                $h = $k->GlobalAlloc(0x0002 /* GMEM_MOVEABLE */, max(1, strlen($bytes))) ?? throw new \RuntimeException(
+                    'myphp: no memory for the clipboard',
+                );
                 if ($bytes !== '') {
                     FFI::memcpy($k->GlobalLock($h), $bytes, strlen($bytes));
                     $k->GlobalUnlock($h);
@@ -148,7 +172,7 @@ final class Clipboard implements Platform\Clipboard
             foreach ($data->formats() as $format) {
                 $bytes = $data->read($format);
                 if ($format === Format::TEXT) {
-                    $put(self::CF_UNICODETEXT, (string)iconv('UTF-8', 'UTF-16LE', $bytes) . "\0\0", $format);
+                    $put(self::CF_UNICODETEXT, (string) iconv('UTF-8', 'UTF-16LE', $bytes) . "\0\0", $format);
                     continue;
                 }
                 $put($named($format), $bytes, $format);
@@ -253,7 +277,7 @@ final class Clipboard implements Platform\Clipboard
     public static function fragment(string $data): ?string
     {
         $data = rtrim($data, "\0");
-        $at = fn(string $key): int => preg_match('/' . $key . '(-?\d+)\s*[\r\n]/', $data, $m) === 1 ? (int)$m[1] : -1;
+        $at = fn(string $key): int => preg_match('/' . $key . '(-?\d+)\s*[\r\n]/', $data, $m) === 1 ? (int) $m[1] : -1;
         [$start, $end] = [$at('StartFragment:'), $at('EndFragment:')];
         return $start < 0 || $end < $start || $end > strlen($data) ? null : substr($data, $start, $end - $start);
     }
@@ -270,31 +294,45 @@ final class Clipboard implements Platform\Clipboard
         }
         $v = unpack('Vsize/lw/lh/vplanes/vbits/Vcompression', $dib);
         [$size, $w, $h, $bits, $comp] = [$v['size'], $v['w'], $v['h'], $v['bits'], $v['compression']];
-        if ($w <= 0 || $h === 0 || ($bits !== 24 && $bits !== 32) || ($comp !== 0 && $comp !== 3) || $size < 40 || $size > strlen($dib)) {
+        if (
+            $w <= 0
+            || $h === 0
+            || $bits !== 24 && $bits !== 32
+            || $comp !== 0 && $comp !== 3
+            || $size < 40
+            || $size > strlen($dib)
+        ) {
             return null;
         }
         $offset = $size + ($comp === 3 && $size === 40 ? 12 : 0); // BI_BITFIELDS' masks
         $up = $h > 0;
         $h = abs($h);
-        if ($w > (64 << 20) / 4 || $h > (64 << 20) / (4 * $w)) {
+        if ($w > ((64 << 20) / 4) || $h > ((64 << 20) / (4 * $w))) {
             return null; // the clipboard's sizes are untrusted
         }
-        $stride = intdiv($w * $bits + 31, 32) * 4;
+        $stride = intdiv(($w * $bits) + 31, 32) * 4;
         if ($offset > strlen($dib) || $h > intdiv(strlen($dib) - $offset, $stride)) {
             return null;
         }
         [$px, $alpha] = [intdiv($bits, 8), $bits === 32 && $size > 40];
         $raw = '';
         for ($y = 0; $y < $h; $y++) {
-            $line = substr($dib, $offset + ($up ? $h - 1 - $y : $y) * $stride, $stride);
+            $line = substr($dib, $offset + (($up ? $h - 1 - $y : $y) * $stride), $stride);
             $raw .= "\0";
             for ($x = 0; $x < $w; $x++) {
                 $p = $x * $px;
                 $raw .= $line[$p + 2] . $line[$p + 1] . $line[$p] . ($alpha ? $line[$p + 3] : "\xff");
             }
         }
-        $chunk = fn(string $type, string $data): string => pack('N', strlen($data)) . $type . $data . pack('N', crc32($type . $data));
-        return "\x89PNG\r\n\x1a\n" . $chunk('IHDR', pack('NNCCCCC', $w, $h, 8, 6, 0, 0, 0)) . $chunk('IDAT', Zlib::deflate($raw, 15, 6)) . $chunk('IEND', '');
+        $chunk = fn(string $type, string $data): string => (
+            pack('N', strlen($data)) . $type . $data . pack('N', crc32($type . $data))
+        );
+        return (
+            "\x89PNG\r\n\x1a\n"
+            . $chunk('IHDR', pack('NNCCCCC', $w, $h, 8, 6, 0, 0, 0))
+            . $chunk('IDAT', Zlib::deflate($raw, 15, 6))
+            . $chunk('IEND', '')
+        );
     }
 
     /** A top-down 32-bit BITMAPINFOHEADER bitmap of a PNG, its colors straight, null for no PNG. */
@@ -308,8 +346,8 @@ final class Clipboard implements Platform\Clipboard
         $out = pack('VllvvVVllVV', 40, $w, -$h, 1, 32, 0, 4 * $w * $h, 0, 0, 0, 0);
         for ($i = 0, $n = $w * $h * 4; $i < $n; $i += 4) {
             $a = $f[$i + 3];
-            $c = fn(float|int $v): int => $a > 0 ? min(255, (int)round($v * 255 / $a)) : 0; // unpremultiplied
-            $out .= chr($c($f[$i + 2])) . chr($c($f[$i + 1])) . chr($c($f[$i])) . chr((int)round($a));
+            $c = fn(float|int $v): int => $a > 0 ? min(255, (int) round(($v * 255) / $a)) : 0; // unpremultiplied
+            $out .= chr($c($f[$i + 2])) . chr($c($f[$i + 1])) . chr($c($f[$i])) . chr((int) round($a));
         }
         return $out;
     }
@@ -325,7 +363,7 @@ final class Clipboard implements Platform\Clipboard
                 return $bytes;
             }
             $cf = $u->RegisterClipboardFormatW(Win32::wide('HTML Format'));
-            return ($bytes = self::data($u, $cf)) === null ? '' : (self::fragment($bytes) ?? '');
+            return ($bytes = self::data($u, $cf)) === null ? '' : self::fragment($bytes) ?? '';
         });
     }
 
@@ -340,7 +378,7 @@ final class Clipboard implements Platform\Clipboard
                 }
             }
             $dib = self::data($u, self::CF_DIB);
-            return $dib === null ? '' : (self::png($dib) ?? '');
+            return $dib === null ? '' : self::png($dib) ?? '';
         });
     }
 

@@ -1,9 +1,13 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
 
-use MyPHP\Transfer\{Data, Format, Item, Representation};
+use MyPHP\Transfer\Data;
+use MyPHP\Transfer\Format;
+use MyPHP\Transfer\Item;
+use MyPHP\Transfer\Representation;
 
 /**
  * The system's clipboard: data in several formats, as
@@ -22,7 +26,7 @@ final class Clipboard
      * clipboard, even after the window that copied it closed: keep what
      * they read until $opts->onRelease. Data of no formats clears it.
      */
-    public static function write(Data $data, ClipboardOptions $opts = new ClipboardOptions): void
+    public static function write(Data $data, ClipboardOptions $opts = new ClipboardOptions()): void
     {
         self::guard();
         if (in_array(Format::DRAG_SESSION, $data->formats(), true)) {
@@ -42,7 +46,9 @@ final class Clipboard
                     }
                 });
             }
-            if ($reps !== []) { $items[] = new Item(...$reps); }
+            if ($reps !== []) {
+                $items[] = new Item(...$reps);
+            }
         }
         App::backend()->clipboard()->writeData(new Data(...$items), $opts->onRelease);
     }
@@ -103,7 +109,9 @@ final class Clipboard
     /** Puts HTML on the clipboard, which apps that paste plain text get as it is. */
     public static function writeHTML(string $markup): void
     {
-        self::write(new Data(new Item(Representation::bytes(Format::HTML, $markup), Representation::bytes(Format::TEXT, $markup))));
+        self::write(new Data(
+            new Item(Representation::bytes(Format::HTML, $markup), Representation::bytes(Format::TEXT, $markup)),
+        ));
     }
 
     /** The image on the clipboard as PNG, '' without one. */

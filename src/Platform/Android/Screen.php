@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Android;
@@ -13,9 +14,9 @@ final class Screen implements Platform\Screen
     {
         $f = Android::ffi();
         $scale = max(1.0, $f->myphp_get_density());
-        $w = (float)$f->myphp_get_surface_width() / $scale;
-        $h = (float)$f->myphp_get_surface_height() / $scale;
-        $r = new Rectangle(0, 0, (int)round($w), (int)round($h));
+        $w = (float) $f->myphp_get_surface_width() / $scale;
+        $h = (float) $f->myphp_get_surface_height() / $scale;
+        $r = new Rectangle(0, 0, (int) round($w), (int) round($h));
 
         return [
             new \MyPHP\Display(

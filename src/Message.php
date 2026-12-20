@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -33,7 +34,15 @@ use MyPHP\Native\Pseudo;
 final class Message implements \Stringable
 {
     private const TEXT = 0, ARG = 1, POUND = 2, NUMBER = 3, DATE = 4, TIME = 5, PLURAL = 6, ORDINAL = 7, SELECT = 8;
-    private const KINDS = [self::ARG => '', self::NUMBER => 'number', self::DATE => 'date', self::TIME => 'time', self::PLURAL => 'plural', self::ORDINAL => 'selectordinal', self::SELECT => 'select'];
+    private const KINDS = [
+        self::ARG => '',
+        self::NUMBER => 'number',
+        self::DATE => 'date',
+        self::TIME => 'time',
+        self::PLURAL => 'plural',
+        self::ORDINAL => 'selectordinal',
+        self::SELECT => 'select',
+    ];
     /** Unicode's Pattern_White_Space. */
     private const SPACE = "[\t\n\v\f\r \u{85}\u{200E}\u{200F}\u{2028}\u{2029}]";
     /** Unicode's Pattern_Syntax, which ends a name. */
@@ -47,7 +56,9 @@ final class Message implements \Stringable
     private array $args = [];
     private ?Pseudo $pseudo = null;
 
-    private function __construct(private readonly string $source) {}
+    private function __construct(
+        private readonly string $source,
+    ) {}
 
     /** Parses a message of ICU MessageFormat; throws a SyntaxError for one that does not parse. */
     public static function parse(string $s): self
@@ -72,16 +83,25 @@ final class Message implements \Stringable
         $out = [];
         $walk = function (array $nodes) use (&$walk, &$out): void {
             foreach ($nodes as $n) {
-                if ($n[0] === self::TEXT || $n[0] === self::POUND) { continue; }
+                if ($n[0] === self::TEXT || $n[0] === self::POUND) {
+                    continue;
+                }
                 $kind = self::KINDS[$n[0]];
-                if (!isset($out[$n[1]])) { $out[$n[1]] = $kind; }
-                elseif ($out[$n[1]] === '') { $out[$n[1]] = $kind; }
-                foreach ($n[4] as $c) { $walk($c[2]); }
+                if (!isset($out[$n[1]])) {
+                    $out[$n[1]] = $kind;
+                } elseif ($out[$n[1]] === '') {
+                    $out[$n[1]] = $kind;
+                }
+                foreach ($n[4] as $c) {
+                    $walk($c[2]);
+                }
             }
         };
         $walk($this->nodes);
         $args = [];
-        foreach ($out as $name => $kind) { $args[] = new Arg((string)$name, $kind); }
+        foreach ($out as $name => $kind) {
+            $args[] = new Arg((string) $name, $kind);
+        }
         return $args;
     }
 
@@ -92,7 +112,9 @@ final class Message implements \Stringable
         $walk = function (array $nodes) use (&$walk, &$out, $name): void {
             foreach ($nodes as $n) {
                 foreach ($n[4] ?? [] as $c) {
-                    if ($n[1] === $name && !in_array($c[0], $out, true)) { $out[] = $c[0]; }
+                    if ($n[1] === $name && !in_array($c[0], $out, true)) {
+                        $out[] = $c[0];
+                    }
                     $walk($c[2]);
                 }
             }
@@ -123,7 +145,11 @@ final class Message implements \Stringable
     {
         $f = clone $this;
         $f->pseudo = Pseudo::for($locale);
-        [$f->locale, $f->pluralLocale, $f->args] = [$f->pseudo !== null ? $pluralLocale : $locale, $pluralLocale, $args];
+        [$f->locale, $f->pluralLocale, $f->args] = [
+            $f->pseudo !== null ? $pluralLocale : $locale,
+            $pluralLocale,
+            $args,
+        ];
         $s = $f->write($f->nodes, null);
         return $f->pseudo !== null ? $f->pseudo->wrap($s) : $s;
     }
@@ -140,8 +166,15 @@ final class Message implements \Stringable
                     $out .= $this->pseudo !== null ? $this->pseudo->text($n[1]) : $n[1];
                     break;
                 case self::POUND:
-                    if ($pound === null) { $out .= '#'; break; }
-                    $out .= $this->placeholder(count($pound) === 2 ? self::number($this->locale, $pound, '') : self::valueString($this->locale, $pound[0]));
+                    if ($pound === null) {
+                        $out .= '#';
+                        break;
+                    }
+                    $out .= $this->placeholder(
+                        count($pound) === 2
+                            ? self::number($this->locale, $pound, '')
+                            : self::valueString($this->locale, $pound[0]),
+                    );
                     break;
                 default:
                     $out .= $this->argument($n, $pound);
@@ -166,10 +199,16 @@ final class Message implements \Stringable
                 return $this->placeholder(self::valueString($this->locale, $v));
             case self::NUMBER:
                 $num = self::toNumber($v);
-                return $this->placeholder($num !== null ? self::number($this->locale, $num, $n[2]) : self::valueString($this->locale, $v));
+                return $this->placeholder(
+                    $num !== null ? self::number($this->locale, $num, $n[2]) : self::valueString($this->locale, $v),
+                );
             case self::DATE:
             case self::TIME:
-                return $this->placeholder($v instanceof DateTimeInterface ? self::date($this->locale, $v, $n[0] === self::TIME ? 'time' : 'date', $n[2]) : self::valueString($this->locale, $v));
+                return $this->placeholder(
+                    $v instanceof DateTimeInterface
+                        ? self::date($this->locale, $v, $n[0] === self::TIME ? 'time' : 'date', $n[2])
+                        : self::valueString($this->locale, $v),
+                );
             case self::SELECT:
                 return $this->write(self::findCase($n[4], self::selectKey($v))[2], $pound);
         }
@@ -182,14 +221,19 @@ final class Message implements \Stringable
         if (!str_starts_with($num[0], '-')) {
             $exact = Operands::of($num[0]);
             foreach ($n[4] as $c) {
-                if ($c[1] !== null && $c[1]->i === $exact->i && $c[1]->t === $exact->t && $c[1]->w === $exact->w) { $chosen = $c; break; }
+                if ($c[1] !== null && $c[1]->i === $exact->i && $c[1]->t === $exact->t && $c[1]->w === $exact->w) {
+                    $chosen = $c;
+                    break;
+                }
             }
         }
         $shown = self::minus($num, $n[3]);
         if ($chosen === null) {
             // The category of the number as # writes it, as ICU picks it: 1.0004 is written "1", whose category is one.
             $o = self::shownOperands($shown);
-            $cat = $n[0] === self::PLURAL ? I18n::pluralCategory($this->pluralLocale, $o) : I18n::ordinalCategory($this->pluralLocale, $o);
+            $cat = $n[0] === self::PLURAL
+                ? I18n::pluralCategory($this->pluralLocale, $o)
+                : I18n::ordinalCategory($this->pluralLocale, $o);
             $chosen = self::findCase($n[4], $cat->value);
         }
         return $this->write($chosen[2], $shown);
@@ -200,8 +244,12 @@ final class Message implements \Stringable
     {
         $other = null;
         foreach ($cases as $c) {
-            if ($c[0] === $key) { return $c; }
-            if ($c[0] === 'other') { $other = $c; }
+            if ($c[0] === $key) {
+                return $c;
+            }
+            if ($c[0] === 'other') {
+                $other = $c;
+            }
         }
         return $other;
     }
@@ -212,8 +260,8 @@ final class Message implements \Stringable
         return match (true) {
             is_string($v) => $v,
             is_bool($v) => $v ? 'true' : 'false',
-            $v instanceof \Stringable => (string)$v,
-            $v instanceof \BackedEnum => (string)$v->value,
+            $v instanceof \Stringable => (string) $v,
+            $v instanceof \BackedEnum => (string) $v->value,
             $v instanceof \UnitEnum => $v->name,
             default => self::toNumber($v)[0] ?? self::valueString('', $v),
         };
@@ -222,17 +270,21 @@ final class Message implements \Stringable
     /** @return ?array{string, bool} $v as a decimal number, and whether it is exact (a string, or Operands): an int, a finite float, a string of a decimal number, Operands; null when it is none */
     private static function toNumber(mixed $v): ?array
     {
-        if (is_int($v)) { return [(string)$v, false]; }
-        if (is_float($v)) { return is_finite($v) ? [Operands::shortest($v), false] : null; }
+        if (is_int($v)) {
+            return [(string) $v, false];
+        }
+        if (is_float($v)) {
+            return is_finite($v) ? [Operands::shortest($v), false] : null;
+        }
         if (is_string($v)) {
             $s = trim($v);
             return preg_match('/^-?\d+(\.\d+)?$/', $s) ? [$s, true] : null;
         }
         if ($v instanceof Operands) {
             $big = 1_000_000_000_000_000_000;
-            $s = (string)($v->i >= $big ? $v->i - $big : $v->i);
+            $s = (string) ($v->i >= $big ? $v->i - $big : $v->i);
             if ($v->v > 0) {
-                $f = (string)($v->f % $big);
+                $f = (string) ($v->f % $big);
                 $s .= '.' . str_repeat('0', max($v->v - strlen($f), 0)) . $f;
             }
             return [$s, true];
@@ -243,18 +295,26 @@ final class Message implements \Stringable
     /** @return array{string, bool} the number less $offset, with as many fraction digits as it has */
     private static function minus(array $n, int $offset): array
     {
-        if ($offset === 0) { return $n; }
-        if (!str_contains($n[0], '.') && is_int($i = filter_var($n[0], FILTER_VALIDATE_INT)) && $i >= PHP_INT_MIN + $offset) {
-            return [(string)($i - $offset), $n[1]];
+        if ($offset === 0) {
+            return $n;
+        }
+        if (
+            !str_contains($n[0], '.')
+            && is_int($i = filter_var($n[0], FILTER_VALIDATE_INT))
+            && $i >= (PHP_INT_MIN + $offset)
+        ) {
+            return [(string) ($i - $offset), $n[1]];
         }
         $frac = strlen(explode('.', $n[0] . '.')[1]);
-        return [sprintf('%.' . $frac . 'F', (float)$n[0] - $offset), $n[1]];
+        return [sprintf('%.' . $frac . 'F', (float) $n[0] - $offset), $n[1]];
     }
 
     /** The operands of a number as a message writes it by default: its own fraction digits when exact, else rounded to three without trailing zeros, as Intl.PluralRules reads it. */
     private static function shownOperands(array $n): Operands
     {
-        if ($n[1]) { return Operands::of($n[0]); }
+        if ($n[1]) {
+            return Operands::of($n[0]);
+        }
         $s = I18n::numberFormatter('en', new NumberOptions(noGrouping: true))->formatDecimal(ltrim($n[0], '-'));
         return Operands::of($s);
     }
@@ -266,12 +326,17 @@ final class Message implements \Stringable
             is_string($v) => $v,
             $v instanceof DateTimeInterface => self::date($locale, $v, 'datetime', 'short'),
             $v instanceof \Throwable => $v->getMessage(),
-            $v instanceof \Stringable => (string)$v,
-            $v instanceof \BackedEnum => (string)$v->value,
+            $v instanceof \Stringable => (string) $v,
+            $v instanceof \BackedEnum => (string) $v->value,
             $v instanceof \UnitEnum => $v->name,
             is_bool($v) => $v ? 'true' : 'false',
             $v === null => '',
-            default => ($num = self::toNumber($v)) !== null ? self::number($locale, $num, '') : (string)json_encode($v, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION),
+            default => ($num = self::toNumber($v)) !== null
+                ? self::number($locale, $num, '')
+                : (string) json_encode(
+                    $v,
+                    JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION,
+                ),
         };
     }
 
@@ -287,17 +352,27 @@ final class Message implements \Stringable
     private static function number(string $locale, array $n, string $style): string
     {
         [$percent, $integer, $halfEven, $noGrouping, $min, $max, $fraction] = [false, false, false, false, 0, 0, false];
-        $stems = str_starts_with($style, '::') ? preg_split('/\s+/', trim(substr($style, 2)), -1, PREG_SPLIT_NO_EMPTY) : [$style];
+        $stems = str_starts_with($style, '::')
+            ? preg_split('/\s+/', trim(substr($style, 2)), -1, PREG_SPLIT_NO_EMPTY)
+            : [$style];
         foreach ($stems as $stem) {
-            if ($stem === 'integer' || $stem === 'precision-integer') { [$integer, $halfEven] = [true, true]; }
-            elseif ($stem === 'percent') { [$percent, $halfEven] = [true, true]; }
-            elseif ($stem === 'group-off') { $noGrouping = true; }
-            elseif (strlen($stem) > 1 && $stem[0] === '.' && trim(substr($stem, 1), '0#') === '') { [$min, $max, $fraction] = [substr_count($stem, '0'), strlen($stem) - 1, true]; }
+            if ($stem === 'integer' || $stem === 'precision-integer') {
+                [$integer, $halfEven] = [true, true];
+            } elseif ($stem === 'percent') {
+                [$percent, $halfEven] = [true, true];
+            } elseif ($stem === 'group-off') {
+                $noGrouping = true;
+            } elseif (strlen($stem) > 1 && $stem[0] === '.' && trim(substr($stem, 1), '0#') === '') {
+                [$min, $max, $fraction] = [substr_count($stem, '0'), strlen($stem) - 1, true];
+            }
         }
         if ($n[1] && !$fraction && !$integer && !$percent) {
             $min = $max = min(strlen(explode('.', $n[0] . '.')[1]), 100);
         }
-        return I18n::numberFormatter($locale, new NumberOptions($percent, $integer, $min, $max, 0, $noGrouping, $halfEven))->formatDecimal($n[0]);
+        return I18n::numberFormatter(
+            $locale,
+            new NumberOptions($percent, $integer, $min, $max, 0, $noGrouping, $halfEven),
+        )->formatDecimal($n[0]);
     }
 
     /** A time written for $locale: its date, its time, or both ("datetime"), in an ICU style, "short", "medium", "long" or "full" ('' is "medium"), or a skeleton ("::yMMMd"). */
@@ -306,8 +381,17 @@ final class Message implements \Stringable
         if (str_starts_with($style, '::')) {
             return I18n::formatDate($locale, $t, new DateOptions(skeleton: trim(substr($style, 2))));
         }
-        $s = match ($style) { 'short' => Style::Short, 'long' => Style::Long, 'full' => Style::Full, default => Style::Medium };
-        return I18n::formatDate($locale, $t, match ($kind) { 'time' => new DateOptions(time: $s), 'datetime' => new DateOptions(Style::Short, Style::Short), default => new DateOptions($s) });
+        $s = match ($style) {
+            'short' => Style::Short,
+            'long' => Style::Long,
+            'full' => Style::Full,
+            default => Style::Medium,
+        };
+        return I18n::formatDate($locale, $t, match ($kind) {
+            'time' => new DateOptions(time: $s),
+            'datetime' => new DateOptions(Style::Short, Style::Short),
+            default => new DateOptions($s),
+        });
     }
 
     // Parsing.
@@ -320,11 +404,18 @@ final class Message implements \Stringable
     /** Text and arguments up to a } that it leaves, or the end; in a case of a plural argument, # is the number. */
     private function message(int $depth, bool $inPlural): array
     {
-        if ($depth > 32) { throw $this->error('arguments nest too deep'); }
-        $s = $this->source; $len = strlen($s);
-        $nodes = []; $text = '';
+        if ($depth > 32) {
+            throw $this->error('arguments nest too deep');
+        }
+        $s = $this->source;
+        $len = strlen($s);
+        $nodes = [];
+        $text = '';
         $flush = function () use (&$nodes, &$text): void {
-            if ($text !== '') { $nodes[] = [self::TEXT, $text, '', 0, []]; $text = ''; }
+            if ($text !== '') {
+                $nodes[] = [self::TEXT, $text, '', 0, []];
+                $text = '';
+            }
         };
         while ($this->i < $len) {
             $c = $s[$this->i];
@@ -352,14 +443,24 @@ final class Message implements \Stringable
     /** An apostrophe at $i: two write one, one before a brace (or a # in a plural case) quotes up to the next lone apostrophe or the end, any other is itself. */
     private function quoted(bool $inPlural): string
     {
-        $s = $this->source; $len = strlen($s);
+        $s = $this->source;
+        $len = strlen($s);
         $this->i++;
-        if ($this->i < $len && $s[$this->i] === "'") { $this->i++; return "'"; }
-        if ($this->i >= $len || !($s[$this->i] === '{' || $s[$this->i] === '}' || $s[$this->i] === '#' && $inPlural)) { return "'"; }
+        if ($this->i < $len && $s[$this->i] === "'") {
+            $this->i++;
+            return "'";
+        }
+        if ($this->i >= $len || !($s[$this->i] === '{' || $s[$this->i] === '}' || $s[$this->i] === '#' && $inPlural)) {
+            return "'";
+        }
         $out = '';
         while ($this->i < $len) {
             if ($s[$this->i] === "'") {
-                if ($this->i + 1 < $len && $s[$this->i + 1] === "'") { $out .= "'"; $this->i += 2; continue; }
+                if (($this->i + 1) < $len && $s[$this->i + 1] === "'") {
+                    $out .= "'";
+                    $this->i += 2;
+                    continue;
+                }
                 $this->i++;
                 return $out;
             }
@@ -370,7 +471,9 @@ final class Message implements \Stringable
 
     private function space(): void
     {
-        if (preg_match('/\G' . self::SPACE . '+/u', $this->source, $m, 0, $this->i)) { $this->i += strlen($m[0]); }
+        if (preg_match('/\G' . self::SPACE . '+/u', $this->source, $m, 0, $this->i)) {
+            $this->i += strlen($m[0]);
+        }
     }
 
     /** A name or a keyword: characters other than white space and syntax. */
@@ -392,36 +495,59 @@ final class Message implements \Stringable
         $this->i++; // {
         $this->space();
         $name = $this->word();
-        if ($name === '') { throw $this->error('an argument has no name'); }
-        if (!self::validName($name)) { throw $this->error(json_encode($name, JSON_UNESCAPED_UNICODE) . ' is not an argument name'); }
+        if ($name === '') {
+            throw $this->error('an argument has no name');
+        }
+        if (!self::validName($name)) {
+            throw $this->error(json_encode($name, JSON_UNESCAPED_UNICODE) . ' is not an argument name');
+        }
         $this->space();
-        if ($this->i >= strlen($this->source)) { throw $this->error("unclosed argument {{$name}"); }
-        if ($this->at('}')) { $this->i++; return [self::ARG, $name, '', 0, []]; }
-        if (!$this->at(',')) { throw $this->error('expected , or } after the argument name ' . json_encode($name, JSON_UNESCAPED_UNICODE)); }
+        if ($this->i >= strlen($this->source)) {
+            throw $this->error("unclosed argument {{$name}");
+        }
+        if ($this->at('}')) {
+            $this->i++;
+            return [self::ARG, $name, '', 0, []];
+        }
+        if (!$this->at(',')) {
+            throw $this->error('expected , or } after the argument name ' . json_encode($name, JSON_UNESCAPED_UNICODE));
+        }
         $this->i++;
         $this->space();
         $type = $this->word();
         $this->space();
         switch ($type) {
-            case 'number': case 'date': case 'time':
+            case 'number':
+            case 'date':
+            case 'time':
                 $kind = ['number' => self::NUMBER, 'date' => self::DATE, 'time' => self::TIME][$type];
                 $style = '';
                 if ($this->at(',')) {
                     $this->i++;
                     $style = $this->style();
-                    if ($style === '') { throw $this->error("the $type argument \"$name\" has an empty style"); }
+                    if ($style === '') {
+                        throw $this->error("the $type argument \"$name\" has an empty style");
+                    }
                 }
-                if (!$this->at('}')) { throw $this->error("unclosed argument {{$name}, $type"); }
+                if (!$this->at('}')) {
+                    throw $this->error("unclosed argument {{$name}, $type");
+                }
                 $this->i++;
                 return [$kind, $name, $style, 0, []];
-            case 'plural': case 'selectordinal': case 'select':
+            case 'plural':
+            case 'selectordinal':
+            case 'select':
                 break;
             case '':
                 throw $this->error("the argument \"$name\" has no type");
             default:
-                throw $this->error("unknown argument type \"$type\" (want number, date, time, plural, selectordinal or select)");
+                throw $this->error(
+                    "unknown argument type \"$type\" (want number, date, time, plural, selectordinal or select)",
+                );
         }
-        if (!$this->at(',')) { throw $this->error("expected , after $type"); }
+        if (!$this->at(',')) {
+            throw $this->error("expected , after $type");
+        }
         $this->i++;
         $kind = ['plural' => self::PLURAL, 'selectordinal' => self::ORDINAL, 'select' => self::SELECT][$type];
         $plural = $kind !== self::SELECT;
@@ -431,60 +557,96 @@ final class Message implements \Stringable
             $this->i += 7;
             $this->space();
             preg_match('/\G\d*/', $this->source, $m, 0, $this->i);
-            if ($m[0] === '' || strlen($m[0]) > 15) { throw $this->error('offset: needs a number'); }
+            if ($m[0] === '' || strlen($m[0]) > 15) {
+                throw $this->error('offset: needs a number');
+            }
             $this->i += strlen($m[0]);
-            $offset = (int)$m[0];
+            $offset = (int) $m[0];
         }
         $cases = [];
         while (true) {
             $this->space();
-            if ($this->i >= strlen($this->source)) { throw $this->error("unclosed $type argument \"$name\""); }
-            if ($this->at('}')) { $this->i++; break; }
+            if ($this->i >= strlen($this->source)) {
+                throw $this->error("unclosed $type argument \"$name\"");
+            }
+            if ($this->at('}')) {
+                $this->i++;
+                break;
+            }
             $exact = null;
             if ($plural && $this->at('=')) {
                 $this->i++;
                 preg_match('/\G[\d.]*/', $this->source, $m, 0, $this->i);
                 $this->i += strlen($m[0]);
                 $value = $m[0];
-                try { $exact = $value === '' || $value[0] === '.' || str_ends_with($value, '.') ? null : Operands::of($value); } catch (\InvalidArgumentException) {}
-                if ($exact === null) { throw $this->error("=$value is not a number"); }
+                try {
+                    $exact = $value === '' || $value[0] === '.' || str_ends_with($value, '.')
+                        ? null
+                        : Operands::of($value);
+                } catch (\InvalidArgumentException) {
+                }
+                if ($exact === null) {
+                    throw $this->error("=$value is not a number");
+                }
                 $key = "=$value";
             } else {
                 $key = $this->word();
-                if ($key === '') { throw $this->error("expected a case of the $type argument \"$name\""); }
-                if ($plural && Plural::tryFrom($key) === null) { throw $this->error("\"$key\" is not a plural category (zero, one, two, few, many, other)"); }
+                if ($key === '') {
+                    throw $this->error("expected a case of the $type argument \"$name\"");
+                }
+                if ($plural && Plural::tryFrom($key) === null) {
+                    throw $this->error("\"$key\" is not a plural category (zero, one, two, few, many, other)");
+                }
             }
             foreach ($cases as $prev) {
-                if ($prev[0] === $key) { throw $this->error("the $type argument \"$name\" has the case $key twice"); }
+                if ($prev[0] === $key) {
+                    throw $this->error("the $type argument \"$name\" has the case $key twice");
+                }
             }
             $this->space();
-            if (!$this->at('{')) { throw $this->error("expected { after the case $key"); }
+            if (!$this->at('{')) {
+                throw $this->error("expected { after the case $key");
+            }
             $this->i++;
             $nodes = $this->message($depth + 1, $plural);
-            if ($this->i >= strlen($this->source)) { throw $this->error("unclosed case $key"); }
+            if ($this->i >= strlen($this->source)) {
+                throw $this->error("unclosed case $key");
+            }
             $this->i++; // }
             $cases[] = [$key, $exact, $nodes];
         }
-        if (!in_array('other', array_column($cases, 0), true)) { throw $this->error("the $type argument \"$name\" has no other case"); }
+        if (!in_array('other', array_column($cases, 0), true)) {
+            throw $this->error("the $type argument \"$name\" has no other case");
+        }
         return [$kind, $name, '', $offset, $cases];
     }
 
     /** The style of a number, date or time argument up to its }: a keyword, as "short", or a skeleton, as "::currency/EUR", in which quoted text and nested braces may be. */
     private function style(): string
     {
-        $s = $this->source; $start = $this->i; $depth = 0;
+        $s = $this->source;
+        $start = $this->i;
+        $depth = 0;
         while ($this->i < strlen($s)) {
             switch ($s[$this->i]) {
                 case "'":
                     $end = strpos($s, "'", $this->i + 1);
-                    if ($end === false) { throw $this->error('unclosed quote in a style'); }
+                    if ($end === false) {
+                        throw $this->error('unclosed quote in a style');
+                    }
                     $this->i = $end + 1;
                     continue 2;
                 case '{':
                     $depth++;
                     break;
                 case '}':
-                    if ($depth === 0) { return (string)preg_replace('/^' . self::SPACE . '+|' . self::SPACE . '+$/u', '', substr($s, $start, $this->i - $start)); }
+                    if ($depth === 0) {
+                        return (string) preg_replace(
+                            '/^' . self::SPACE . '+|' . self::SPACE . '+$/u',
+                            '',
+                            substr($s, $start, $this->i - $start),
+                        );
+                    }
                     $depth--;
             }
             $this->i++;
@@ -498,6 +660,6 @@ final class Message implements \Stringable
         if (ctype_digit($name[0])) {
             return ctype_digit($name) && !(strlen($name) > 1 && $name[0] === '0');
         }
-        return (bool)preg_match('/^[_\p{L}]/u', $name);
+        return (bool) preg_match('/^[_\p{L}]/u', $name);
     }
 }

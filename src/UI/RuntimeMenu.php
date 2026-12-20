@@ -1,10 +1,12 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
 
 use Closure;
-use MyPHP\{App, L10n};
+use MyPHP\App;
+use MyPHP\L10n;
 use MyPHP\MenuItem as NativeItem;
 
 /**
@@ -80,7 +82,9 @@ trait RuntimeMenu
     public function menuAnchorOf(int $id): ?int
     {
         for ($a = $this->parents[$id] ?? 0, $i = 0; $a !== 0 && $i < 64; $a = $this->parents[$a] ?? 0, $i++) {
-            if (isset($this->menuAnchors[$a])) { return $a; }
+            if (isset($this->menuAnchors[$a])) {
+                return $a;
+            }
         }
         return null;
     }
@@ -88,8 +92,12 @@ trait RuntimeMenu
     /** Notes the menus of $n for this frame's presses and keys. */
     private function recordMenus(Node $n): void
     {
-        if ($n->rtl) { $this->menuRtl[$n->id] = true; }
-        if ($n->menuAnchor) { $this->menuAnchors[$n->id] = true; }
+        if ($n->rtl) {
+            $this->menuRtl[$n->id] = true;
+        }
+        if ($n->menuAnchor) {
+            $this->menuAnchors[$n->id] = true;
+        }
         $f = ($n->contextMenu ? 1 : 0) | ($n->menuButton ? 2 : 0);
         if ($f !== 0 && !$n->isDisabled()) {
             $this->menuNodes[$n->id] = $f;
@@ -148,7 +156,11 @@ trait RuntimeMenu
     /** Tab, or Shift-Tab, while a drawn menu has the focus: it closes, the focus going back where it came from, as the overlay goes. Whether it did. */
     private function tabOutOfMenu(): bool
     {
-        if ($this->drawnMenu === null || $this->focus === null || !in_array($this->focus, $this->drawnMenu->panelIds, true)) {
+        if (
+            $this->drawnMenu === null
+            || $this->focus === null
+            || !in_array($this->focus, $this->drawnMenu->panelIds, true)
+        ) {
             return false;
         }
         $this->drawnMenu = null;
@@ -162,7 +174,16 @@ trait RuntimeMenu
         if ($r === null) {
             return;
         }
-        $this->drawnMenu = new DrawnMenu($id, $this->menuBelow, $this->menuX - $r[0], $this->menuY - $r[1], $this->menuText, $this->frameNumber, $this->menuByKey, [$this->input->mouseX, $this->input->mouseY]);
+        $this->drawnMenu = new DrawnMenu(
+            $id,
+            $this->menuBelow,
+            $this->menuX - $r[0],
+            $this->menuY - $r[1],
+            $this->menuText,
+            $this->frameNumber,
+            $this->menuByKey,
+            [$this->input->mouseX, $this->input->mouseY],
+        );
     }
 
     /** Builds the drawn menu of $e, which $build fills, while it shows: an overlay holding a panel for the menu and each submenu open, as popovers of $e. @internal Node @param Closure(Menu): void $build */
@@ -181,7 +202,12 @@ trait RuntimeMenu
     private function textMenu(int $s): int
     {
         $scope = isset($this->textIndex[$s]) ? $this->texts[$this->textIndex[$s]]->textScope : 0;
-        if ((($this->menuNodes[$s] ?? 0) & 1) === 0 && $scope !== 0 && $scope !== $s && (($this->menuNodes[$scope] ?? 0) & 1) !== 0) {
+        if (
+            (($this->menuNodes[$s] ?? 0) & 1) === 0
+            && $scope !== 0
+            && $scope !== $s
+            && (($this->menuNodes[$scope] ?? 0) & 1) !== 0
+        ) {
             return $scope;
         }
         return $s;
@@ -196,7 +222,9 @@ trait RuntimeMenu
     /** The ids of last frame's nodes under (x, y) that menus look at, innermost first (the reference implementation's hit chain, as far as menus go). @return list<int> */
     private function menuChain(float $x, float $y): array
     {
-        $ids = array_keys($this->menuNodes + $this->fields + $this->textIndex + $this->selectScopes + $this->unselectables);
+        $ids = array_keys(
+            $this->menuNodes + $this->fields + $this->textIndex + $this->selectScopes + $this->unselectables,
+        );
         $ids = array_values(array_filter($ids, fn(int $id) => $this->under($id, $x, $y)));
         usort($ids, fn(int $a, int $b) => $this->order[$b] <=> $this->order[$a]);
         return $ids;
@@ -219,7 +247,11 @@ trait RuntimeMenu
     /** Has the next frame build the context menu of node $id, or its menu button's, to show at (x, y). */
     private function askMenu(int $id, float $x, float $y, bool $button): void
     {
-        $this->menuAsked = $id; $this->menuX = $x; $this->menuY = $y; $this->menuButton = $button; $this->menuText = 0;
+        $this->menuAsked = $id;
+        $this->menuX = $x;
+        $this->menuY = $y;
+        $this->menuButton = $button;
+        $this->menuText = 0;
         $this->menuByKey = $this->menuBelow = false;
         $this->needsFrame = true;
     }
@@ -280,7 +312,13 @@ trait RuntimeMenu
         $n = $this->texts[$i];
         $p = $this->textHit($n, $x, $y);
         $bounds = $this->selectionBounds();
-        if (!$this->selectionVisible($n) || $bounds === null || !$bounds[2] || $this->comparePoints($p, $bounds[0]) < 0 || $this->comparePoints($p, $bounds[1]) > 0) {
+        if (
+            !$this->selectionVisible($n)
+            || $bounds === null
+            || !$bounds[2]
+            || $this->comparePoints($p, $bounds[0]) < 0
+            || $this->comparePoints($p, $bounds[1]) > 0
+        ) {
             $this->selection = new TextSelection($n->textScope, $p);
         }
         $this->focus = $s;
@@ -308,11 +346,16 @@ trait RuntimeMenu
             return false;
         }
         [$vx, $vy, $vw, $vh] = $this->visible[$s] ?? $this->rects[$s];
-        $x = isset($this->menuRtl[$s]) ? $vx + $vw : $vx; $y = $vy + min($vh, 32); // at its start, the right right to left
+        $x = isset($this->menuRtl[$s]) ? $vx + $vw : $vx;
+        $y = $vy + min($vh, 32); // at its start, the right right to left
         $text = 0;
         if (isset($this->fields[$s]) && $this->input->focus !== null && $s === $this->focus) {
-            [$cx, $cy, $cw, $ch] = $this->input->caretRect(TextState::utf16Index($this->input->focus->display(), $this->input->focus->displayCaret()));
-            $x = $cx / $this->input->zoom; $y = ($cy + $ch) / $this->input->zoom; // the window's points, as input methods take them: the content's
+            [$cx, $cy, $cw, $ch] = $this->input->caretRect(TextState::utf16Index(
+                $this->input->focus->display(),
+                $this->input->focus->displayCaret(),
+            ));
+            $x = $cx / $this->input->zoom;
+            $y = ($cy + $ch) / $this->input->zoom; // the window's points, as input methods take them: the content's
         }
         if ($this->editable($s)) {
             $text = $s;
@@ -338,7 +381,17 @@ trait RuntimeMenu
         if ($items === []) {
             return;
         }
-        $this->menuPending = ['id' => $id, 'button' => $button, 'items' => $items, 'labels' => $labels, 'commands' => $commands, 'x' => $this->menuX, 'y' => $this->menuY, 'text' => $this->menuText, 'rtl' => isset($this->menuRtl[$id])];
+        $this->menuPending = [
+            'id' => $id,
+            'button' => $button,
+            'items' => $items,
+            'labels' => $labels,
+            'commands' => $commands,
+            'x' => $this->menuX,
+            'y' => $this->menuY,
+            'text' => $this->menuText,
+            'rtl' => isset($this->menuRtl[$id]),
+        ];
     }
 
     /** Opens the menu asked for that no context menu built, after the frame's build: a text input's or selectable text's, with its editing commands. */
@@ -361,8 +414,12 @@ trait RuntimeMenu
     private static function symbolIcons(array $items): void
     {
         foreach ($items as $it) {
-            if ($it->icon === null && $it->systemImage !== '') { $it->setIcon(\MyPHP\MenuIcon::symbol($it->systemImage)); }
-            if ($it->submenu !== []) { self::symbolIcons($it->submenu); }
+            if ($it->icon === null && $it->systemImage !== '') {
+                $it->setIcon(\MyPHP\MenuIcon::symbol($it->systemImage));
+            }
+            if ($it->submenu !== []) {
+                self::symbolIcons($it->submenu);
+            }
         }
     }
 
@@ -374,8 +431,17 @@ trait RuntimeMenu
             return;
         }
         $this->menuPending = null;
-        if (!$this->touch) { self::symbolIcons($p['items']); } // a phone's own menu draws them (Context::touchMenu)
-        ($this->popupMenu)($p['items'], $p['x'] * $this->frameZoom, $p['y'] * $this->frameZoom, $p['rtl'], fn(int $choice) => $this->menuChosen($p, $choice), $p['button'] ? $p['id'] : null); // in the window's points; the menu button it is the menu of, if one
+        if (!$this->touch) {
+            self::symbolIcons($p['items']);
+        } // a phone's own menu draws them (Context::touchMenu)
+        ($this->popupMenu)(
+            $p['items'],
+            $p['x'] * $this->frameZoom,
+            $p['y'] * $this->frameZoom,
+            $p['rtl'],
+            fn(int $choice) => $this->menuChosen($p, $choice),
+            $p['button'] ? $p['id'] : null,
+        ); // in the window's points; the menu button it is the menu of, if one
     }
 
     /** The item $choice (from 1) chosen from menu $p: the next frame reports it to its function, or the text does the editing command. @param array{id: int, button: bool, items: list<NativeItem>, labels: list<string>, commands: ?list<string>, x: float, y: float, text: int} $p */
@@ -388,8 +454,11 @@ trait RuntimeMenu
             $target = $p['text'] !== 0 ? $p['text'] : $p['id'];
             $this->editCommand($target, $p['commands'][$choice - 1]);
         } else {
-            $this->menuChosen = $p['id']; $this->menuChosenButton = $p['button']; $this->menuChoice = $choice;
-            $this->menuLabel = $p['labels'][$choice - 1]; $this->menuChosenText = $p['text'];
+            $this->menuChosen = $p['id'];
+            $this->menuChosenButton = $p['button'];
+            $this->menuChoice = $choice;
+            $this->menuLabel = $p['labels'][$choice - 1];
+            $this->menuChosenText = $p['text'];
         }
         $this->needsFrame = true;
         if ($this->requestFrame !== null) {
@@ -416,13 +485,33 @@ trait RuntimeMenu
             return;
         }
         switch ($name) {
-            case 'copy': if ($state->copyable()) { ($this->writeClipboard)($state->selectedText()); } break; // a password copies nothing
-            case 'cut': if ($state->copyable()) { ($this->writeClipboard)($state->selectedText()); $state->insert(''); } break;
-            case 'delete': if ($state->hasSelection()) { $state->insert(''); } break;
-            case 'selectAll': $state->selectAll(); break;
-            case 'undo': $state->undo(); break;
-            case 'redo': $state->redo(); break;
-            case 'paste': case 'pasteAndMatchStyle': // plain text: pasted as it is
+            case 'copy':
+                if ($state->copyable()) {
+                    ($this->writeClipboard)($state->selectedText());
+                }
+                break; // a password copies nothing
+            case 'cut':
+                if ($state->copyable()) {
+                    ($this->writeClipboard)($state->selectedText());
+                    $state->insert('');
+                }
+                break;
+            case 'delete':
+                if ($state->hasSelection()) {
+                    $state->insert('');
+                }
+                break;
+            case 'selectAll':
+                $state->selectAll();
+                break;
+            case 'undo':
+                $state->undo();
+                break;
+            case 'redo':
+                $state->redo();
+                break;
+            case 'paste':
+            case 'pasteAndMatchStyle': // plain text: pasted as it is
                 $s = str_replace(["\r\n", "\r"], "\n", $pasted ?? ($this->readClipboard)());
                 if ($state->onPaste === null || !($state->onPaste)($s)) { // the app may take the paste
                     $state->insert($state->multiline ? $s : str_replace("\n", ' ', $s));
@@ -434,10 +523,15 @@ trait RuntimeMenu
     /** Opens the menu of text input or selectable text $id, with the editing commands macOS's text fields have in theirs. */
     private function editMenu(int $id): void
     {
-        $items = []; $labels = []; $names = [];
+        $items = [];
+        $labels = [];
+        $names = [];
         foreach ($this->editCommands($id) as $i => [$label, $name, $on]) {
-            $items[] = $name === '' ? NativeItem::separator() : new NativeItem($label, disabled: !$on, id: (string)($i + 1));
-            $labels[] = $label; $names[] = $name;
+            $items[] = $name === ''
+                ? NativeItem::separator()
+                : new NativeItem($label, disabled: !$on, id: (string) ($i + 1));
+            $labels[] = $label;
+            $names[] = $name;
         }
         $this->openMenu($id, false, $items, $labels, $names);
     }
@@ -454,13 +548,22 @@ trait RuntimeMenu
         $t = L10n::in(App::locale());
         $separator = ['', '', false];
         if (isset($this->textIndex[$id])) {
-            return [[$t->get('menuCopy'), 'copy', $this->editCommandOn($id, 'copy')], $separator, [$t->get('menuSelectAll'), 'selectAll', $this->editCommandOn($id, 'selectAll')]];
+            return [
+                [$t->get('menuCopy'), 'copy', $this->editCommandOn($id, 'copy')],
+                $separator,
+                [$t->get('menuSelectAll'), 'selectAll', $this->editCommandOn($id, 'selectAll')],
+            ];
         }
         if (!isset($this->fields[$id])) {
             return [];
         }
-        return [[$t->get('menuCut'), 'cut', $this->editCommandOn($id, 'cut')], [$t->get('menuCopy'), 'copy', $this->editCommandOn($id, 'copy')], [$t->get('menuPaste'), 'paste', $this->editCommandOn($id, 'paste')],
-            $separator, [$t->get('menuSelectAll'), 'selectAll', $this->editCommandOn($id, 'selectAll')]];
+        return [
+            [$t->get('menuCut'), 'cut', $this->editCommandOn($id, 'cut')],
+            [$t->get('menuCopy'), 'copy', $this->editCommandOn($id, 'copy')],
+            [$t->get('menuPaste'), 'paste', $this->editCommandOn($id, 'paste')],
+            $separator,
+            [$t->get('menuSelectAll'), 'selectAll', $this->editCommandOn($id, 'selectAll')],
+        ];
     }
 
     /**
@@ -477,11 +580,22 @@ trait RuntimeMenu
     private function editCommandOn(int $id, string $name): bool
     {
         $text = isset($this->textIndex[$id]) ? $this->texts[$this->textIndex[$id]] : null;
-        $state = $text === null ? ($this->fields[$id][0] ?? null) : null;
+        $state = $text === null ? $this->fields[$id][0] ?? null : null;
         if ($text === null && $state === null) {
             return false;
         }
-        if (isset($this->disabledIds[$id]) || ($text !== null ? !in_array($name, ['copy', 'selectAll'], true) : ($state->readOnly && $name !== 'copy' && $name !== 'selectAll') || ($state->password && ($name === 'cut' || $name === 'copy')))) {
+        if (
+            isset($this->disabledIds[$id])
+            || (
+                $text !== null
+                    ? !in_array($name, ['copy', 'selectAll'], true)
+                    : $state->readOnly
+                    && $name !== 'copy'
+                    && $name !== 'selectAll'
+                    || $state->password
+                    && ($name === 'cut' || $name === 'copy')
+            )
+        ) {
             return false;
         }
         foreach ($this->input->events as $e) {
@@ -496,8 +610,12 @@ trait RuntimeMenu
             }
             $paragraphs = 0; // Select All selects the newlines between the paragraphs too
             foreach ($this->texts as $p) {
-                if ($p->textScope !== $text->textScope) { continue; }
-                if (self::runeCount($p) > 0) { return true; }
+                if ($p->textScope !== $text->textScope) {
+                    continue;
+                }
+                if (self::runeCount($p) > 0) {
+                    return true;
+                }
                 $paragraphs++;
             }
             return $paragraphs > 1;
@@ -527,13 +645,18 @@ trait RuntimeMenu
             return true; // it tells what it does with a command only by doing it
         }
         if ($f !== null && isset($this->fields[$f])) {
-            if ($this->fields[$f][0]->readOnly && in_array($name, ['paste', 'pasteAndMatchStyle', 'cut', 'undo', 'redo'], true)) {
+            if (
+                $this->fields[$f][0]->readOnly
+                && in_array($name, ['paste', 'pasteAndMatchStyle', 'cut', 'undo', 'redo'], true)
+            ) {
                 return $this->commandShortcut($name);
             }
             return $this->editCommandOn($f, $name);
         }
         if ($f !== null && isset($this->textIndex[$f])) {
-            return in_array($name, ['copy', 'selectAll'], true) ? $this->editCommandOn($f, $name) : $this->undoCommand($name, false) || $this->commandShortcut($name);
+            return in_array($name, ['copy', 'selectAll'], true)
+                ? $this->editCommandOn($f, $name)
+                : $this->undoCommand($name, false) || $this->commandShortcut($name);
         }
         return $this->undoCommand($name, false) || $this->commandShortcut($name);
     }
@@ -547,8 +670,15 @@ trait RuntimeMenu
         }
         $out = '';
         $mac = PHP_OS_FAMILY === 'Darwin'; // elsewhere Control comes as Command, the shortcut modifier, and Super as Control (Platform\Linux\Keys)
-        foreach ([[Key::COMMAND, $mac ? 'Super' : 'Ctrl'], [Key::CONTROL, $mac ? 'Ctrl' : 'Super'], [Key::OPTION, 'Alt'], [Key::SHIFT, 'Shift']] as [$m, $s]) {
-            if (($mods & $m) !== 0) { $out .= $s . '+'; }
+        foreach ([
+            [Key::COMMAND, $mac ? 'Super' : 'Ctrl'],
+            [Key::CONTROL, $mac ? 'Ctrl' : 'Super'],
+            [Key::OPTION, 'Alt'],
+            [Key::SHIFT, 'Shift'],
+        ] as [$m, $s]) {
+            if (($mods & $m) !== 0) {
+                $out .= $s . '+';
+            }
         }
         return $out . $name;
     }
@@ -559,14 +689,44 @@ trait RuntimeMenu
         static $names = null;
         if ($names === null) {
             $names = [];
-            foreach (str_split('abcdefghijklmnopqrstuvwxyz') as $ch) { $names[constant(Key::class . '::' . strtoupper($ch))] = $ch; }
-            for ($i = 0; $i <= 9; $i++) { $names[constant(Key::class . '::N' . $i)] = (string)$i; }
-            for ($i = 1; $i <= 12; $i++) { $names[constant(Key::class . '::F' . $i)] = 'F' . $i; }
-            $names += [Key::RETURN => 'Enter', Key::ENTER => 'Enter', Key::ESCAPE => 'Escape', Key::DELETE => 'Backspace', Key::TAB => 'Tab', Key::SPACE => 'Space',
-                Key::FORWARD_DELETE => 'Delete', Key::INSERT => 'Insert', Key::HOME => 'Home', Key::END => 'End', Key::PAGE_UP => 'PageUp', Key::PAGE_DOWN => 'PageDown',
-                Key::LEFT => 'Left', Key::RIGHT => 'Right', Key::UP => 'Up', Key::DOWN => 'Down', Key::MINUS => '-', Key::EQUAL => '=', Key::COMMA => ',',
-                Key::PERIOD => '.', Key::SLASH => '/', Key::SEMICOLON => ';', Key::QUOTE => "'", Key::BRACKET_LEFT => '[', Key::BRACKET_RIGHT => ']',
-                Key::BACKSLASH => '\\', Key::GRAVE => '`'];
+            foreach (str_split('abcdefghijklmnopqrstuvwxyz') as $ch) {
+                $names[constant(Key::class . '::' . strtoupper($ch))] = $ch;
+            }
+            for ($i = 0; $i <= 9; $i++) {
+                $names[constant(Key::class . '::N' . $i)] = (string) $i;
+            }
+            for ($i = 1; $i <= 12; $i++) {
+                $names[constant(Key::class . '::F' . $i)] = 'F' . $i;
+            }
+            $names += [
+                Key::RETURN => 'Enter',
+                Key::ENTER => 'Enter',
+                Key::ESCAPE => 'Escape',
+                Key::DELETE => 'Backspace',
+                Key::TAB => 'Tab',
+                Key::SPACE => 'Space',
+                Key::FORWARD_DELETE => 'Delete',
+                Key::INSERT => 'Insert',
+                Key::HOME => 'Home',
+                Key::END => 'End',
+                Key::PAGE_UP => 'PageUp',
+                Key::PAGE_DOWN => 'PageDown',
+                Key::LEFT => 'Left',
+                Key::RIGHT => 'Right',
+                Key::UP => 'Up',
+                Key::DOWN => 'Down',
+                Key::MINUS => '-',
+                Key::EQUAL => '=',
+                Key::COMMA => ',',
+                Key::PERIOD => '.',
+                Key::SLASH => '/',
+                Key::SEMICOLON => ';',
+                Key::QUOTE => "'",
+                Key::BRACKET_LEFT => '[',
+                Key::BRACKET_RIGHT => ']',
+                Key::BACKSLASH => '\\',
+                Key::GRAVE => '`',
+            ];
         }
         return $names[$k] ?? '';
     }

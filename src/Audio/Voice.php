@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Audio;
@@ -44,8 +45,12 @@ final class Voice
     public int $nextEnd = 0;
 
     /** @param int $length frames, or -1 */
-    public function __construct(public Source $src, public float $rate, int $channels, public int $length)
-    {
+    public function __construct(
+        public Source $src,
+        public float $rate,
+        int $channels,
+        public int $length,
+    ) {
         $this->mono = $channels === 1;
         $this->reset(0);
     }
@@ -78,10 +83,16 @@ final class Voice
     {
         $m = [$out, $this->at()];
         $n = count($this->marks);
-        if ($n > 0 && $this->marks[$n - 1] === $m) { return; }
+        if ($n > 0 && $this->marks[$n - 1] === $m) {
+            return;
+        }
         $k = 0;
-        while ($k + 1 < $n && $this->marks[$k + 1][0] <= $heard) { $k++; }
-        if ($k > 0) { $this->marks = array_slice($this->marks, $k); }
+        while (($k + 1) < $n && $this->marks[$k + 1][0] <= $heard) {
+            $k++;
+        }
+        if ($k > 0) {
+            $this->marks = array_slice($this->marks, $k);
+        }
         $this->marks[] = $m;
     }
 
@@ -94,10 +105,14 @@ final class Voice
     {
         $h = Mixer::heard();
         foreach ($this->marks as $k => [$out, $pos]) {
-            if ($out <= $h) { continue; }
-            if ($k === 0) { return $pos; }
+            if ($out <= $h) {
+                continue;
+            }
+            if ($k === 0) {
+                return $pos;
+            }
             [$aOut, $aPos] = $this->marks[$k - 1];
-            return $aPos + ($pos - $aPos) * ($h - $aOut) / ($out - $aOut);
+            return $aPos + ((($pos - $aPos) * ($h - $aOut)) / ($out - $aOut));
         }
         return $this->at();
     }
@@ -106,19 +121,25 @@ final class Voice
     public function position(float $p): float
     {
         $p = max($p, 0.0);
-        if ($this->length === 0) { return 0.0; }
+        if ($this->length === 0) {
+            return 0.0;
+        }
         if ($this->loop) {
-            $end = $this->loopEnd > 0 ? (float)$this->loopEnd : (float)$this->length;
-            $start = (float)$this->loopStart;
-            if ($end > $start && $p >= $end) { $p = $start + fmod($p - $start, $end - $start); }
+            $end = $this->loopEnd > 0 ? (float) $this->loopEnd : (float) $this->length;
+            $start = (float) $this->loopStart;
+            if ($end > $start && $p >= $end) {
+                $p = $start + fmod($p - $start, $end - $start);
+            }
             return $p;
         }
-        return $this->length > 0 ? min($p, (float)$this->length) : $p;
+        return $this->length > 0 ? min($p, (float) $this->length) : $p;
     }
 
     public function close(): void
     {
-        if ($this->closed) { return; }
+        if ($this->closed) {
+            return;
+        }
         $this->closed = true;
         $this->playing = false;
         $this->src->close();
@@ -134,9 +155,12 @@ final class Voice
                 return true;
             }
             [$this->in, $ended] = $this->src->read(256);
-            $this->inPos = 0; $this->inLen = count($this->in);
+            $this->inPos = 0;
+            $this->inLen = count($this->in);
             if ($this->inLen === 0) {
-                if (!$ended) { return false; }
+                if (!$ended) {
+                    return false;
+                }
                 $this->end = $this->idx + 3; // the frame coming in would be at idx+3
                 $this->shift(0.0, 0.0);
                 return true;
@@ -151,10 +175,14 @@ final class Voice
 
     private function shift(float $l, float $r): void
     {
-        $this->h0l = $this->h1l; $this->h0r = $this->h1r;
-        $this->h1l = $this->h2l; $this->h1r = $this->h2r;
-        $this->h2l = $this->h3l; $this->h2r = $this->h3r;
-        $this->h3l = $l; $this->h3r = $r;
+        $this->h0l = $this->h1l;
+        $this->h0r = $this->h1r;
+        $this->h1l = $this->h2l;
+        $this->h1r = $this->h2r;
+        $this->h2l = $this->h3l;
+        $this->h2r = $this->h3r;
+        $this->h3l = $l;
+        $this->h3r = $r;
         $this->idx++;
     }
 
@@ -163,14 +191,14 @@ final class Voice
     {
         $g = $this->playing ? $this->volume * $master : 0.0;
         if ($this->mono) { // equal power, the middle as decoded
-            $x = ($this->pan + 1) / 2 * M_PI / 2;
+            $x = ((($this->pan + 1) / 2) * M_PI) / 2;
             return [$g * M_SQRT2 * cos($x), 0.0, 0.0, $g * M_SQRT2 * sin($x)];
         }
         if ($this->pan <= 0) { // Web Audio's StereoPannerNode for stereo input
-            $x = ($this->pan + 1) * M_PI / 2;
+            $x = (($this->pan + 1) * M_PI) / 2;
             return [$g, 0.0, $g * cos($x), $g * sin($x)];
         }
-        $x = $this->pan * M_PI / 2;
+        $x = ($this->pan * M_PI) / 2;
         return [$g * cos($x), $g * sin($x), 0.0, $g];
     }
 
@@ -179,7 +207,8 @@ final class Voice
     {
         if ($this->snap) {
             $this->snap = $this->fadeIn = false;
-            $this->gain = $this->target = $t; $this->rampLeft = 0;
+            $this->gain = $this->target = $t;
+            $this->rampLeft = 0;
             return;
         }
         if ($this->fadeIn) {
@@ -189,7 +218,9 @@ final class Voice
             return;
         }
         $this->target = $t;
-        for ($i = 0; $i < 4; $i++) { $this->step[$i] = ($t[$i] - $this->gain[$i]) / Mixer::RAMP; }
+        for ($i = 0; $i < 4; $i++) {
+            $this->step[$i] = ($t[$i] - $this->gain[$i]) / Mixer::RAMP;
+        }
         $this->rampLeft = Mixer::RAMP;
     }
 
@@ -215,7 +246,7 @@ final class Voice
     private function play(array &$out, int $frames, float $master, ?int &$n): bool
     {
         $this->retarget($this->gains($master));
-        $step = $this->rate / Mixer::RATE * $this->speed;
+        $step = ($this->rate / Mixer::RATE) * $this->speed;
         [$g0, $g1, $g2, $g3] = $this->gain;
         for ($i = 0, $e = 2 * $frames; $i < $e; $i += 2) {
             $n = $i >> 1;
@@ -233,24 +264,53 @@ final class Voice
                 return false;
             }
             if ($this->rampLeft > 0) {
-                $g0 += $this->step[0]; $g1 += $this->step[1]; $g2 += $this->step[2]; $g3 += $this->step[3];
-                if (--$this->rampLeft === 0) { [$g0, $g1, $g2, $g3] = $this->target; }
+                $g0 += $this->step[0];
+                $g1 += $this->step[1];
+                $g2 += $this->step[2];
+                $g3 += $this->step[3];
+                if (--$this->rampLeft === 0) {
+                    [$g0, $g1, $g2, $g3] = $this->target;
+                }
             } elseif (!$this->playing) {
                 $this->gain = [$g0, $g1, $g2, $g3];
                 return false; // faded out
             }
             // Between the second and third frames, a Catmull-Rom spline.
             $t = $this->phase;
-            $p0 = $this->h0l; $p1 = $this->h1l; $p2 = $this->h2l; $p3 = $this->h3l;
-            $l = $p1 + 0.5 * $t * ($p2 - $p0 + $t * (2 * $p0 - 5 * $p1 + 4 * $p2 - $p3 + $t * (3 * ($p1 - $p2) + $p3 - $p0)));
+            $p0 = $this->h0l;
+            $p1 = $this->h1l;
+            $p2 = $this->h2l;
+            $p3 = $this->h3l;
+            $l =
+                $p1
+                + (
+                    0.5
+                    * $t
+                    * (
+                        $p2 - $p0
+                        + ($t * ((2 * $p0) - (5 * $p1) + (4 * $p2) - $p3 + ($t * ((3 * ($p1 - $p2)) + $p3 - $p0))))
+                    )
+                );
             if ($this->mono) {
                 $out[$i] += $l * $g0;
                 $out[$i + 1] += $l * $g3;
             } else {
-                $p0 = $this->h0r; $p1 = $this->h1r; $p2 = $this->h2r; $p3 = $this->h3r;
-                $r = $p1 + 0.5 * $t * ($p2 - $p0 + $t * (2 * $p0 - 5 * $p1 + 4 * $p2 - $p3 + $t * (3 * ($p1 - $p2) + $p3 - $p0)));
-                $out[$i] += $l * $g0 + $r * $g2;
-                $out[$i + 1] += $l * $g1 + $r * $g3;
+                $p0 = $this->h0r;
+                $p1 = $this->h1r;
+                $p2 = $this->h2r;
+                $p3 = $this->h3r;
+                $r =
+                    $p1
+                    + (
+                        0.5
+                        * $t
+                        * (
+                            $p2 - $p0
+                            + ($t * ((2 * $p0) - (5 * $p1) + (4 * $p2) - $p3 + ($t * ((3 * ($p1 - $p2)) + $p3 - $p0))))
+                        )
+                    );
+                $out[$i] += ($l * $g0) + ($r * $g2);
+                $out[$i + 1] += ($l * $g1) + ($r * $g3);
             }
             $this->phase += $step;
         }

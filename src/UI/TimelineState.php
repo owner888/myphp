@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -43,6 +44,6 @@ final class TimelineState
             return null;
         }
         $plays = $o->repeat + 1;
-        return $plays * $this->duration + ($plays - 1) * Motion::ns($o->repeatDelay);
+        return ($plays * $this->duration) + (($plays - 1) * Motion::ns($o->repeatDelay));
     }
 }

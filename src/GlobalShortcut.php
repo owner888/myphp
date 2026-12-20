@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -26,7 +27,7 @@ final class GlobalShortcut
         if (!App::running()) {
             throw new RuntimeException('myphp: GlobalShortcut::register needs the running app (App::whenReady)');
         }
-        $key = (string)Accelerator::parse($accelerator);
+        $key = (string) Accelerator::parse($accelerator);
         if (isset(self::$byKey[$key])) {
             throw new RuntimeException("myphp: shortcut $key is already registered");
         }
@@ -38,7 +39,7 @@ final class GlobalShortcut
     public static function isRegistered(string $accelerator): bool
     {
         try {
-            return isset(self::$byKey[(string)Accelerator::parse($accelerator)]);
+            return isset(self::$byKey[(string) Accelerator::parse($accelerator)]);
         } catch (\UnexpectedValueException) {
             return false;
         }
@@ -47,7 +48,7 @@ final class GlobalShortcut
     public static function unregister(string $accelerator): void
     {
         try {
-            $key = (string)Accelerator::parse($accelerator);
+            $key = (string) Accelerator::parse($accelerator);
         } catch (\UnexpectedValueException) {
             return;
         }
@@ -71,7 +72,7 @@ final class GlobalShortcut
     public static function pressed(int $id): void
     {
         if (isset(self::$byId[$id])) {
-            (self::$byId[$id])();
+            self::$byId[$id]();
             UI\Reactive\Observer::sync();
         }
     }

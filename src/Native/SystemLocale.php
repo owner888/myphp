@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -19,7 +20,9 @@ final class SystemLocale
     public static function preferredLanguages(): array
     {
         $langs = self::appleLanguages(false);
-        if ($langs !== []) { return $langs; }
+        if ($langs !== []) {
+            return $langs;
+        }
         return self::strings(ObjC::msg('p:', ObjC::cls('NSLocale'), 'preferredLanguages'));
     }
 
@@ -33,8 +36,17 @@ final class SystemLocale
     public static function saveLocale(string $tag): void
     {
         $defaults = ObjC::msg('p:', ObjC::cls('NSUserDefaults'), 'standardUserDefaults');
-        if ($tag === '') { ObjC::msg('v:p', $defaults, 'removeObjectForKey:', ObjC::str('AppleLanguages')); }
-        else { ObjC::msg('v:pp', $defaults, 'setObject:forKey:', ObjC::msg('p:p', ObjC::cls('NSArray'), 'arrayWithObject:', ObjC::str($tag)), ObjC::str('AppleLanguages')); }
+        if ($tag === '') {
+            ObjC::msg('v:p', $defaults, 'removeObjectForKey:', ObjC::str('AppleLanguages'));
+        } else {
+            ObjC::msg(
+                'v:pp',
+                $defaults,
+                'setObject:forKey:',
+                ObjC::msg('p:p', ObjC::cls('NSArray'), 'arrayWithObject:', ObjC::str($tag)),
+                ObjC::str('AppleLanguages'),
+            );
+        }
         ObjC::msg('b:', $defaults, 'synchronize');
     }
 
@@ -42,8 +54,15 @@ final class SystemLocale
     private static function appleLanguages(bool $own): array
     {
         $defaults = ObjC::msg('p:', ObjC::cls('NSUserDefaults'), 'standardUserDefaults');
-        $domain = ObjC::msg('p:p', $defaults, 'persistentDomainForName:', ObjC::str($own ? self::ownDomain() : 'NSGlobalDomain'));
-        if ($domain === null) { return []; }
+        $domain = ObjC::msg(
+            'p:p',
+            $defaults,
+            'persistentDomainForName:',
+            ObjC::str($own ? self::ownDomain() : 'NSGlobalDomain'),
+        );
+        if ($domain === null) {
+            return [];
+        }
         $v = ObjC::msg('p:p', $domain, 'objectForKey:', ObjC::str('AppleLanguages'));
         return $v === null || !ObjC::msg('b:p', $v, 'isKindOfClass:', ObjC::cls('NSArray')) ? [] : self::strings($v);
     }
@@ -52,7 +71,9 @@ final class SystemLocale
     private static function ownDomain(): string
     {
         $id = ObjC::msg('p:', ObjC::msg('p:', ObjC::cls('NSBundle'), 'mainBundle'), 'bundleIdentifier');
-        return $id !== null ? ObjC::phpStr($id) : ObjC::phpStr(ObjC::msg('p:', ObjC::msg('p:', ObjC::cls('NSProcessInfo'), 'processInfo'), 'processName'));
+        return $id !== null
+            ? ObjC::phpStr($id)
+            : ObjC::phpStr(ObjC::msg('p:', ObjC::msg('p:', ObjC::cls('NSProcessInfo'), 'processInfo'), 'processName'));
     }
 
     /** The current locale, which macOS makes of the region and the formats the user chose, its calendar's first weekday and its hour cycle (the hour of the skeleton "j" in its date formats). */
@@ -62,7 +83,14 @@ final class SystemLocale
         $id = ObjC::phpStr(ObjC::msg('p:', $locale, 'localeIdentifier'));
         $calendar = ObjC::msg('p:', ObjC::cls('NSCalendar'), 'autoupdatingCurrentCalendar');
         $d = ObjC::msg('L:', $calendar, 'firstWeekday');
-        $format = ObjC::phpStr(ObjC::msg('p:pLp', ObjC::cls('NSDateFormatter'), 'dateFormatFromTemplate:options:locale:', ObjC::str('j'), 0, $locale));
+        $format = ObjC::phpStr(ObjC::msg(
+            'p:pLp',
+            ObjC::cls('NSDateFormatter'),
+            'dateFormatFromTemplate:options:locale:',
+            ObjC::str('j'),
+            0,
+            $locale,
+        ));
         return new Region(self::regionLocale($id), $d >= 1 && $d <= 7 ? $d - 1 : -1, I18n::hourCycleOf($format));
     }
 
@@ -72,12 +100,17 @@ final class SystemLocale
         if (($i = strpos($locale, '@')) !== false) {
             $rg = '';
             foreach (explode(';', substr($locale, $i + 1)) as $kw) { // keywords, as "@calendar=japanese;rg=gbzzzz"
-                if (str_contains($kw, '=') && strcasecmp(strstr($kw, '=', true), 'rg') === 0) { $rg = substr(strstr($kw, '='), 1); }
+                if (str_contains($kw, '=') && strcasecmp(strstr($kw, '=', true), 'rg') === 0) {
+                    $rg = substr(strstr($kw, '='), 1);
+                }
             }
             $base = I18n::normalize(substr($locale, 0, $i));
             if (strlen($rg) >= 2 && $base !== '') {
-                $parts = \Locale::parseLocale($base) ?? []; $parts['region'] = strtoupper(substr($rg, 0, 2));
-                if (($n = I18n::normalize(\Locale::composeLocale($parts) ?: '')) !== '') { return $n; }
+                $parts = \Locale::parseLocale($base) ?? [];
+                $parts['region'] = strtoupper(substr($rg, 0, 2));
+                if (($n = I18n::normalize(\Locale::composeLocale($parts) ?: '')) !== '') {
+                    return $n;
+                }
             }
             $locale = substr($locale, 0, $i);
         }
@@ -90,7 +123,9 @@ final class SystemLocale
         $out = [];
         for ($i = 0, $n = ObjC::msg('L:', $array, 'count'); $i < $n; $i++) {
             $s = ObjC::msg('p:L', $array, 'objectAtIndex:', $i);
-            if (ObjC::msg('b:p', $s, 'isKindOfClass:', ObjC::cls('NSString'))) { $out[] = ObjC::phpStr($s); }
+            if (ObjC::msg('b:p', $s, 'isKindOfClass:', ObjC::cls('NSString'))) {
+                $out[] = ObjC::phpStr($s);
+            }
         }
         return $out;
     }

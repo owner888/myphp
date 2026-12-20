@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -35,15 +36,21 @@ final class GridState
 
     public function __construct()
     {
-        $this->rows = new ListState;
+        $this->rows = new ListState();
     }
 
     /** The items a drag from item $i moves: those chosen when it is one of them, else item $i. @return list<int> */
     public function draggedItems(int $i, int $n): array
     {
-        if ($this->selection === null || !$this->chosen($i)) { return [$i]; }
+        if ($this->selection === null || !$this->chosen($i)) {
+            return [$i];
+        }
         $items = [];
-        for ($j = 0; $j < $n; $j++) { if ($this->chosen($j)) { $items[] = $j; } }
+        for ($j = 0; $j < $n; $j++) {
+            if ($this->chosen($j)) {
+                $items[] = $j;
+            }
+        }
         return $items;
     }
 

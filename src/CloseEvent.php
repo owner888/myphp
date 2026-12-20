@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -8,7 +9,9 @@ final class CloseEvent
 {
     public bool $canceled = false;
 
-    public function __construct(public readonly Window $window) {}
+    public function __construct(
+        public readonly Window $window,
+    ) {}
 
     public function cancel(): void
     {

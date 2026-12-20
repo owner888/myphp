@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
@@ -17,13 +18,29 @@ final class Block
      * @param bool $sticky keeps the block when its line is hidden, as the separator of the lines a diff collapses does
      */
     public function __construct(
-        public int $line, public bool $below, public float $height, public int $kind = self::SPACER,
-        public int $from = 0, public int $to = 0, public mixed $id = null, public int $hunk = 0, public bool $sticky = false,
+        public int $line,
+        public bool $below,
+        public float $height,
+        public int $kind = self::SPACER,
+        public int $from = 0,
+        public int $to = 0,
+        public mixed $id = null,
+        public int $hunk = 0,
+        public bool $sticky = false,
     ) {}
 
     public function equals(Block $b): bool
     {
-        return $this->line === $b->line && $this->below === $b->below && $this->height === $b->height && $this->kind === $b->kind
-            && $this->from === $b->from && $this->to === $b->to && $this->id === $b->id && $this->hunk === $b->hunk && $this->sticky === $b->sticky;
+        return (
+            $this->line === $b->line
+            && $this->below === $b->below
+            && $this->height === $b->height
+            && $this->kind === $b->kind
+            && $this->from === $b->from
+            && $this->to === $b->to
+            && $this->id === $b->id
+            && $this->hunk === $b->hunk
+            && $this->sticky === $b->sticky
+        );
     }
 }

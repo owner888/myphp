@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Android;
@@ -70,7 +71,9 @@ final class Page implements Platform\Page
     /** Main pages are ordinary browser content, without the embedded native message bridge. */
     public function showMain(bool $visible): void
     {
-        if ($this->closed) { return; }
+        if ($this->closed) {
+            return;
+        }
         $this->main = true;
         $id = $this->id;
         App::later(static fn() => Android::ffi()->myphp_main_web_view($id, $visible ? 1 : 0));
@@ -78,8 +81,15 @@ final class Page implements Platform\Page
 
     private function checkMainURL(string $url): void
     {
-        if ($this->main && $url !== '' && $url !== 'about:blank' && !in_array(strtolower((string)parse_url($url, PHP_URL_SCHEME)), ['http', 'https'], true)) {
-            throw new Platform\Unsupported('Android main WebView supports inline HTML and HTTP(S) URLs; local file loading is not implemented');
+        if (
+            $this->main
+            && $url !== ''
+            && $url !== 'about:blank'
+            && !in_array(strtolower((string) parse_url($url, PHP_URL_SCHEME)), ['http', 'https'], true)
+        ) {
+            throw new Platform\Unsupported(
+                'Android main WebView supports inline HTML and HTTP(S) URLs; local file loading is not implemented',
+            );
         }
     }
 
@@ -89,18 +99,51 @@ final class Page implements Platform\Page
     }
 
     public function openDevTools(): void {}
+
     public function closeDevTools(): void {}
-    public function isDevToolsOpened(): bool { return false; }
+
+    public function isDevToolsOpened(): bool
+    {
+        return false;
+    }
+
     public function setUserScripts(array $scripts): void {}
+
     public function setContentRules(array $lists): void {}
-    public function isAudible(): bool { return false; }
+
+    public function isAudible(): bool
+    {
+        return false;
+    }
+
     public function setAudioMuted(bool $muted): void {}
-    public function isAudioMuted(): bool { return false; }
-    public function captureState(int $kind): int { return 0; }
+
+    public function isAudioMuted(): bool
+    {
+        return false;
+    }
+
+    public function captureState(int $kind): int
+    {
+        return 0;
+    }
+
     public function setCaptureState(int $kind, int $state): void {}
-    public function processID(): int { return getmypid(); }
-    public function sessionState(): string { return ''; }
-    public function restoreSessionState(string $state): bool { return false; }
+
+    public function processID(): int
+    {
+        return getmypid();
+    }
+
+    public function sessionState(): string
+    {
+        return '';
+    }
+
+    public function restoreSessionState(string $state): bool
+    {
+        return false;
+    }
 
     public function reload(bool $ignoreCache): void
     {
@@ -122,13 +165,35 @@ final class Page implements Platform\Page
         $this->evaluate('history.forward();');
     }
 
-    public function canGoBack(): bool { return false; }
-    public function canGoForward(): bool { return false; }
-    public function isLoading(): bool { return false; }
+    public function canGoBack(): bool
+    {
+        return false;
+    }
+
+    public function canGoForward(): bool
+    {
+        return false;
+    }
+
+    public function isLoading(): bool
+    {
+        return false;
+    }
+
     public function setZoom(float $f): void {}
-    public function zoom(): float { return 1.0; }
+
+    public function zoom(): float
+    {
+        return 1.0;
+    }
+
     public function setUserAgent(string $ua): void {}
-    public function userAgent(): string { return ''; }
+
+    public function userAgent(): string
+    {
+        return '';
+    }
+
     public function loadFile(string $path, string $readAccessDir): void
     {
         $this->loadURL('file://' . $path);
@@ -170,14 +235,31 @@ final class Page implements Platform\Page
     }
 
     public function print($window): void {}
-    public function printToPDF($window, float $width, float $height, bool $landscape, array $margins, bool $background, Closure $done): void
-    {
+
+    public function printToPDF(
+        $window,
+        float $width,
+        float $height,
+        bool $landscape,
+        array $margins,
+        bool $background,
+        Closure $done,
+    ): void {
         $done(null, 'myphp: printToPDF is not supported on Android');
     }
 
-    public function allowsPictureInPicture(): ?bool { return false; }
+    public function allowsPictureInPicture(): ?bool
+    {
+        return false;
+    }
+
     public function togglePictureInPicture(string $script): void {}
-    public function pictureInPictureActive(): bool { return false; }
+
+    public function pictureInPictureActive(): bool
+    {
+        return false;
+    }
+
     public function leavingPage(bool $pip): void {}
 
     public function evaluate(string $js, $completion = null): void

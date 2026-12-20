@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Windows;
@@ -7,10 +8,12 @@ use Closure;
 use DateTimeImmutable;
 use FFI;
 use FFI\CData;
-use MyPHP\{App, Cookie, SiteData};
+use MyPHP\App;
+use MyPHP\Cookie;
 use MyPHP\Native\Com;
 use MyPHP\Platform;
 use MyPHP\Platform\Unsupported;
+use MyPHP\SiteData;
 use RuntimeException;
 
 /**
@@ -28,13 +31,18 @@ use RuntimeException;
  */
 final class WebsiteData
 {
-    private const IID_VIEW2 = '9e8f0cf8-e670-4b5e-b2bc-73e061e3184c', IID_VIEW13 = 'f75f09a8-667e-4983-88d6-c8773f315e84', IID_PROFILE2 = 'fa740d4b-5eae-4344-a8ad-74be31925397';
+    private const
+        IID_VIEW2 = '9e8f0cf8-e670-4b5e-b2bc-73e061e3184c',
+        IID_VIEW13 = 'f75f09a8-667e-4983-88d6-c8773f315e84',
+        IID_PROFILE2 = 'fa740d4b-5eae-4344-a8ad-74be31925397'
+    ;
     /** COREWEBVIEW2_COOKIE_SAME_SITE_KIND by Cookie's names. */
     private const SAME_SITE = [Cookie::SAME_SITE_NONE => 0, Cookie::SAME_SITE_LAX => 1, Cookie::SAME_SITE_STRICT => 2];
     /** How long a change may take to show in GetCookies, in seconds. */
     private const SETTLE = 2.0;
     /** Seconds WebView2 is waited for to answer a call, after which the call fails: one that never answers (a runtime gone wrong) holds no app. */
     private const ANSWER = 15;
+
     /** The calls waiting for WebView2's answer, in App::wait's nested loops. */
     private static int $waiting = 0;
 
@@ -46,44 +54,44 @@ final class WebsiteData
     private static function f(): FFI
     {
         return self::$f ??= FFI::cdef(<<<'C'
-            typedef struct { void *r0[66]; int32_t (*get_CookieManager)(void *self, void **manager); } View2Vtbl;
-            typedef struct { View2Vtbl *v; } View2;
-            typedef struct { void *r0[105]; int32_t (*get_Profile)(void *self, void **profile); } View13Vtbl;
-            typedef struct { View13Vtbl *v; } View13;
-            typedef struct { void *r0[10]; int32_t (*ClearBrowsingData)(void *self, int32_t kinds, void *handler); void *r11; int32_t (*ClearBrowsingDataAll)(void *self, void *handler); } Profile2Vtbl;
-            typedef struct { Profile2Vtbl *v; } Profile2;
-            typedef struct {
-                void *r0[3];
-                int32_t (*CreateCookie)(void *self, const void *name, const void *value, const void *domain, const void *path, void **cookie);
-                void *r4;
-                int32_t (*GetCookies)(void *self, const void *uri, void *handler);
-                int32_t (*AddOrUpdateCookie)(void *self, void *cookie);
-                void *r7[2];
-                int32_t (*DeleteCookiesWithDomainAndPath)(void *self, const void *name, const void *domain, const void *path);
-                int32_t (*DeleteAllCookies)(void *self);
-            } ManagerVtbl;
-            typedef struct { ManagerVtbl *v; } Manager;
-            typedef struct { void *r0[3]; int32_t (*get_Count)(void *self, uint32_t *count); int32_t (*GetValueAtIndex)(void *self, uint32_t index, void **cookie); } ListVtbl;
-            typedef struct { ListVtbl *v; } CookieList;
-            typedef struct {
-                void *r0[3];
-                int32_t (*get_Name)(void *self, uint16_t **s);
-                int32_t (*get_Value)(void *self, uint16_t **s);
-                void *r5;
-                int32_t (*get_Domain)(void *self, uint16_t **s);
-                int32_t (*get_Path)(void *self, uint16_t **s);
-                int32_t (*get_Expires)(void *self, double *seconds);
-                int32_t (*put_Expires)(void *self, double seconds);
-                int32_t (*get_IsHttpOnly)(void *self, int32_t *on);
-                int32_t (*put_IsHttpOnly)(void *self, int32_t on);
-                int32_t (*get_SameSite)(void *self, int32_t *kind);
-                int32_t (*put_SameSite)(void *self, int32_t kind);
-                int32_t (*get_IsSecure)(void *self, int32_t *on);
-                int32_t (*put_IsSecure)(void *self, int32_t on);
-                int32_t (*get_IsSession)(void *self, int32_t *on);
-            } CookieVtbl;
-            typedef struct { CookieVtbl *v; } NativeCookie;
-            C);
+        typedef struct { void *r0[66]; int32_t (*get_CookieManager)(void *self, void **manager); } View2Vtbl;
+        typedef struct { View2Vtbl *v; } View2;
+        typedef struct { void *r0[105]; int32_t (*get_Profile)(void *self, void **profile); } View13Vtbl;
+        typedef struct { View13Vtbl *v; } View13;
+        typedef struct { void *r0[10]; int32_t (*ClearBrowsingData)(void *self, int32_t kinds, void *handler); void *r11; int32_t (*ClearBrowsingDataAll)(void *self, void *handler); } Profile2Vtbl;
+        typedef struct { Profile2Vtbl *v; } Profile2;
+        typedef struct {
+            void *r0[3];
+            int32_t (*CreateCookie)(void *self, const void *name, const void *value, const void *domain, const void *path, void **cookie);
+            void *r4;
+            int32_t (*GetCookies)(void *self, const void *uri, void *handler);
+            int32_t (*AddOrUpdateCookie)(void *self, void *cookie);
+            void *r7[2];
+            int32_t (*DeleteCookiesWithDomainAndPath)(void *self, const void *name, const void *domain, const void *path);
+            int32_t (*DeleteAllCookies)(void *self);
+        } ManagerVtbl;
+        typedef struct { ManagerVtbl *v; } Manager;
+        typedef struct { void *r0[3]; int32_t (*get_Count)(void *self, uint32_t *count); int32_t (*GetValueAtIndex)(void *self, uint32_t index, void **cookie); } ListVtbl;
+        typedef struct { ListVtbl *v; } CookieList;
+        typedef struct {
+            void *r0[3];
+            int32_t (*get_Name)(void *self, uint16_t **s);
+            int32_t (*get_Value)(void *self, uint16_t **s);
+            void *r5;
+            int32_t (*get_Domain)(void *self, uint16_t **s);
+            int32_t (*get_Path)(void *self, uint16_t **s);
+            int32_t (*get_Expires)(void *self, double *seconds);
+            int32_t (*put_Expires)(void *self, double seconds);
+            int32_t (*get_IsHttpOnly)(void *self, int32_t *on);
+            int32_t (*put_IsHttpOnly)(void *self, int32_t on);
+            int32_t (*get_SameSite)(void *self, int32_t *kind);
+            int32_t (*put_SameSite)(void *self, int32_t kind);
+            int32_t (*get_IsSecure)(void *self, int32_t *on);
+            int32_t (*put_IsSecure)(void *self, int32_t on);
+            int32_t (*get_IsSession)(void *self, int32_t *on);
+        } CookieVtbl;
+        typedef struct { CookieVtbl *v; } NativeCookie;
+        C);
     }
 
     /** The profile of $store: a session's (DataStore), null for the default one. */
@@ -98,7 +106,11 @@ final class WebsiteData
         return self::withManager($store, function (CData $m): array {
             $out = [];
             foreach (self::nativeCookies($m) as $c) {
-                try { $out[] = self::read($c); } finally { Com::release($c); }
+                try {
+                    $out[] = self::read($c);
+                } finally {
+                    Com::release($c);
+                }
             }
             return $out;
         });
@@ -110,10 +122,23 @@ final class WebsiteData
         self::withManager($store, function (CData $m) use ($c): void {
             $f = self::f();
             $out = $f->new('void *');
-            Com::check(($m->v->CreateCookie)($m, Win32::wide($c->name), Win32::wide($c->value), Win32::wide($c->domain), Win32::wide($c->path === '' ? '/' : $c->path), FFI::addr($out)), 'cookies: CreateCookie');
+            Com::check(
+                ($m->v->CreateCookie)(
+                    $m,
+                    Win32::wide($c->name),
+                    Win32::wide($c->value),
+                    Win32::wide($c->domain),
+                    Win32::wide($c->path === '' ? '/' : $c->path),
+                    FFI::addr($out),
+                ),
+                'cookies: CreateCookie',
+            );
             $n = Com::typed($f, $out, 'NativeCookie *');
             try {
-                Com::check(($n->v->put_Expires)($n, $c->expires === null ? -1.0 : (float)$c->expires->getTimestamp()), 'cookies: put_Expires');
+                Com::check(
+                    ($n->v->put_Expires)($n, $c->expires === null ? -1.0 : (float) $c->expires->getTimestamp()),
+                    'cookies: put_Expires',
+                );
                 Com::check(($n->v->put_IsSecure)($n, $c->secure ? 1 : 0), 'cookies: put_IsSecure');
                 Com::check(($n->v->put_IsHttpOnly)($n, $c->httpOnly ? 1 : 0), 'cookies: put_IsHttpOnly');
                 Com::check(($n->v->put_SameSite)($n, self::SAME_SITE[$c->sameSite] ?? 1), 'cookies: put_SameSite');
@@ -135,7 +160,15 @@ final class WebsiteData
             if ($old === []) {
                 return;
             }
-            Com::check(($m->v->DeleteCookiesWithDomainAndPath)($m, Win32::wide($name), Win32::wide($domain), Win32::wide($path)), 'cookies: DeleteCookiesWithDomainAndPath');
+            Com::check(
+                ($m->v->DeleteCookiesWithDomainAndPath)(
+                    $m,
+                    Win32::wide($name),
+                    Win32::wide($domain),
+                    Win32::wide($path),
+                ),
+                'cookies: DeleteCookiesWithDomainAndPath',
+            );
             self::settle($m, false, fn(array $k) => in_array($k, $old, true), 'the cookie is still there');
         });
     }
@@ -155,7 +188,9 @@ final class WebsiteData
     {
         self::withView($store, function (CData $view) use ($types): void {
             $f = self::f();
-            $v13 = Com::query($view, self::IID_VIEW13) ?? throw new RuntimeException('clearing browsing data needs a newer WebView2 Runtime');
+            $v13 = Com::query($view, self::IID_VIEW13) ?? throw new RuntimeException(
+                'clearing browsing data needs a newer WebView2 Runtime',
+            );
             $out = $f->new('void *');
             $x = Com::typed($f, $v13, 'View13 *');
             ($x->v->get_Profile)($x, FFI::addr($out));
@@ -172,9 +207,16 @@ final class WebsiteData
                         return ($p->v->ClearBrowsingDataAll)($p, $handler);
                     }
                     $kinds = 0;
-                    foreach ([SiteData::COOKIES => 0x40, SiteData::LOCAL_STORAGE => 0x4, SiteData::INDEXED_DB => 0x2 | 0x8,
-                        SiteData::CACHES => 0x10 | 0x100, SiteData::SERVICE_WORKERS => 0x8000] as $bit => $k) {
-                        if ($types & $bit) { $kinds |= $k; }
+                    foreach ([
+                        SiteData::COOKIES => 0x40,
+                        SiteData::LOCAL_STORAGE => 0x4,
+                        SiteData::INDEXED_DB => 0x2 | 0x8,
+                        SiteData::CACHES => 0x10 | 0x100,
+                        SiteData::SERVICE_WORKERS => 0x8000,
+                    ] as $bit => $k) {
+                        if ($types & $bit) {
+                            $kinds |= $k;
+                        }
                     }
                     return ($p->v->ClearBrowsingData)($p, $kinds, $handler);
                 }, 'clearing browsing data');
@@ -193,7 +235,9 @@ final class WebsiteData
      */
     private static function await(Closure $start, string $what): mixed
     {
-        $done = false; $result = null; $failed = null;
+        $done = false;
+        $result = null;
+        $failed = null;
         $handler = WebView::handler(function (int $a, $b) use (&$done, &$result, &$failed, $what): void {
             if (WebView::hr($a) < 0) {
                 $failed = sprintf('%s failed (HRESULT 0x%08X)', $what, $a & 0xFFFFFFFF);
@@ -210,7 +254,9 @@ final class WebsiteData
                 throw new RuntimeException(sprintf('%s failed (HRESULT 0x%08X)', $what, $hr & 0xFFFFFFFF));
             }
             $deadline = microtime(true) + self::ANSWER;
-            App::wait(function () use (&$done, $deadline): bool { return $done || microtime(true) > $deadline; }); // by reference: an arrow function keeps the false it was made with
+            App::wait(function () use (&$done, $deadline): bool {
+                return $done || microtime(true) > $deadline;
+            }); // by reference: an arrow function keeps the false it was made with
         } finally {
             self::$waiting--;
         }
@@ -271,13 +317,24 @@ final class WebsiteData
         }
         if ($view === null && !isset(self::$hidden[$key])) {
             $hwnd = App::backend()->hwnd() ?? throw new RuntimeException('cookies need the running app');
-            $done = false; $why = null; $made = null;
-            \MyPHP\Logger::debug('cookies: making a hidden web view' . ($store === null ? '' : " of the profile {$store->profile}"), 'windows');
-            WebView::hiddenView($hwnd, $store, function (?CData $c, ?CData $v, ?string $error = null) use (&$done, &$why, &$made): void {
+            $done = false;
+            $why = null;
+            $made = null;
+            \MyPHP\Logger::debug(
+                'cookies: making a hidden web view' . ($store === null ? '' : " of the profile {$store->profile}"),
+                'windows',
+            );
+            WebView::hiddenView($hwnd, $store, function (?CData $c, ?CData $v, ?string $error = null) use (
+                &$done,
+                &$why,
+                &$made,
+            ): void {
                 [$made, $why, $done] = [$c === null ? null : [$c, $v], $error, true];
             });
             $deadline = microtime(true) + self::ANSWER;
-            App::wait(function () use (&$done, $deadline): bool { return $done || microtime(true) > $deadline; });
+            App::wait(function () use (&$done, $deadline): bool {
+                return $done || microtime(true) > $deadline;
+            });
             $why = $done ? $why : 'WebView2 did not answer in ' . self::ANSWER . ' s';
             \MyPHP\Logger::debug('cookies: the hidden web view ' . ($why ?? 'made'), 'windows');
             if ($made === null) {
@@ -292,13 +349,18 @@ final class WebsiteData
     {
         return self::withView($store, function (CData $view) use ($fn): mixed {
             $f = self::f();
-            $v2 = Com::query($view, self::IID_VIEW2) ?? throw new Unsupported('myphp: cookies need WebView2 ICoreWebView2_2 (a runtime of SDK 1.0.705.50 or newer)');
+            $v2 = Com::query($view, self::IID_VIEW2) ?? throw new Unsupported(
+                'myphp: cookies need WebView2 ICoreWebView2_2 (a runtime of SDK 1.0.705.50 or newer)',
+            );
             $out = $f->new('void *');
             $x = Com::typed($f, $v2, 'View2 *');
             $hr = ($x->v->get_CookieManager)($x, FFI::addr($out));
             Com::release($v2);
             if ($hr < 0 || FFI::isNull($out)) {
-                throw new RuntimeException(sprintf('cookies: get_CookieManager failed (HRESULT 0x%08X)', $hr & 0xFFFFFFFF));
+                throw new RuntimeException(sprintf(
+                    'cookies: get_CookieManager failed (HRESULT 0x%08X)',
+                    $hr & 0xFFFFFFFF,
+                ));
             }
             try {
                 return $fn(Com::typed($f, $out, 'Manager *'));
@@ -363,11 +425,19 @@ final class WebsiteData
             if (!is_finite($s->cdata) || $s->cdata < 0 || $s->cdata > 253402300799) {
                 throw new RuntimeException('cookies: an invalid expiration');
             }
-            $expires = new DateTimeImmutable('@' . (int)$s->cdata);
+            $expires = new DateTimeImmutable('@' . (int) $s->cdata);
         }
         $same = array_search(self::flag($c, 'get_SameSite'), self::SAME_SITE, true);
-        return new Cookie(self::string($c, 'get_Name'), self::string($c, 'get_Value'), strtolower(self::string($c, 'get_Domain')), self::string($c, 'get_Path'),
-            $expires, self::flag($c, 'get_IsSecure') !== 0, self::flag($c, 'get_IsHttpOnly') !== 0, $same === false ? '' : $same);
+        return new Cookie(
+            self::string($c, 'get_Name'),
+            self::string($c, 'get_Value'),
+            strtolower(self::string($c, 'get_Domain')),
+            self::string($c, 'get_Path'),
+            $expires,
+            self::flag($c, 'get_IsSecure') !== 0,
+            self::flag($c, 'get_IsHttpOnly') !== 0,
+            $same === false ? '' : $same,
+        );
     }
 
     /** @return list<array{0: string, 1: string, 2: string, 3: string}> the [name, domain, path, value] of the cookies that $match takes */
@@ -376,11 +446,18 @@ final class WebsiteData
         $out = [];
         foreach (self::nativeCookies($m) as $c) {
             try {
-                $k = [self::string($c, 'get_Name'), strtolower(self::string($c, 'get_Domain')), self::string($c, 'get_Path'), self::string($c, 'get_Value')];
+                $k = [
+                    self::string($c, 'get_Name'),
+                    strtolower(self::string($c, 'get_Domain')),
+                    self::string($c, 'get_Path'),
+                    self::string($c, 'get_Value'),
+                ];
             } finally {
                 Com::release($c);
             }
-            if ($match($k)) { $out[] = $k; }
+            if ($match($k)) {
+                $out[] = $k;
+            }
         }
         return $out;
     }

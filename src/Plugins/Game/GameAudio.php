@@ -1,9 +1,12 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Game;
 
-use MyPHP\Audio\{Audio, Player, Sound};
+use MyPHP\Audio\Audio;
+use MyPHP\Audio\Player;
+use MyPHP\Audio\Sound;
 
 /**
  * Game Audio Manager with BGM cross-fading and low-latency in-memory SFX pool
@@ -77,16 +80,16 @@ final class GameAudio
         float $endFreq = 880.0,
         float $duration = 0.12,
         bool $square = false,
-        float $gain = 0.35
+        float $gain = 0.35,
     ): Sound {
         $rate = 44100;
-        $frames = max(1, (int)round($duration * $rate));
+        $frames = max(1, (int) round($duration * $rate));
         $samples = [];
         $phase = 0.0;
         for ($i = 0; $i < $frames; $i++) {
             $t = $i / $frames;
-            $freq = $startFreq + ($endFreq - $startFreq) * $t;
-            $phase += 2.0 * M_PI * $freq / $rate;
+            $freq = $startFreq + (($endFreq - $startFreq) * $t);
+            $phase += (2.0 * M_PI * $freq) / $rate;
             $raw = sin($phase);
             if ($square) {
                 $raw = $raw >= 0.0 ? 0.85 : -0.85;
@@ -116,7 +119,7 @@ final class GameAudio
             $player->setPan($pan);
         }
         if ($pitchVariance > 0.0) {
-            $r = (mt_rand(0, 2000) / 1000.0 - 1.0) * $pitchVariance;
+            $r = ((mt_rand(0, 2000) / 1000.0) - 1.0) * $pitchVariance;
             $player->setSpeed(max(0.25, 1.0 + $r));
         }
         $player->play();

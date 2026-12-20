@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -19,7 +20,9 @@ final readonly class CrashReporterOptions
         public string $shareEndpoint = '',
     ) {
         if ($upload && (!$enabled || $token === null || !self::safeEndpoint($endpoint))) {
-            throw new \InvalidArgumentException('Crash upload requires enabled capture, verified consent, an HTTPS endpoint and runtime token provider');
+            throw new \InvalidArgumentException(
+                'Crash upload requires enabled capture, verified consent, an HTTPS endpoint and runtime token provider',
+            );
         }
         if ($shareEndpoint !== '' && (!$enabled || !self::safeEndpoint($shareEndpoint))) {
             throw new \InvalidArgumentException('Crash sharing requires enabled capture and an HTTPS endpoint');
@@ -29,7 +32,14 @@ final readonly class CrashReporterOptions
     private static function safeEndpoint(string $endpoint): bool
     {
         $url = parse_url($endpoint);
-        return is_array($url) && ($url['scheme'] ?? '') === 'https' && !empty($url['host'])
-            && !isset($url['user']) && !isset($url['pass']) && !isset($url['query']) && !isset($url['fragment']);
+        return (
+            is_array($url)
+            && ($url['scheme'] ?? '') === 'https'
+            && !empty($url['host'])
+            && !isset($url['user'])
+            && !isset($url['pass'])
+            && !isset($url['query'])
+            && !isset($url['fragment'])
+        );
     }
 }

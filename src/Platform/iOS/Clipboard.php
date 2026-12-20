@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\iOS;
@@ -29,24 +30,28 @@ final class Clipboard implements Platform\Clipboard
     {
         try {
             $this->writeText($data->read(Format::TEXT));
-        } catch (FormatUnavailable) {}
+        } catch (FormatUnavailable) {
+        }
         try {
             $this->writeImage($data->read(Format::PNG));
-        } catch (FormatUnavailable) {}
+        } catch (FormatUnavailable) {
+        }
         $released?->__invoke();
     }
 
     public function formats(): array
     {
         $out = [];
-        if ($this->readText() !== '') { $out[] = Format::TEXT; }
-        if ($this->readImage() !== '') { $out[] = Format::PNG; }
+        if ($this->readText() !== '') {
+            $out[] = Format::TEXT;
+        }
+        if ($this->readImage() !== '') {
+            $out[] = Format::PNG;
+        }
         return $out ?: [Format::TEXT];
     }
 
-    public function flush(): void
-    {
-    }
+    public function flush(): void {}
 
     public function readText(): string
     {
@@ -75,10 +80,10 @@ final class Clipboard implements Platform\Clipboard
         $f = iOS::ffi();
         $len = $f->new('int');
         $p = $f->myphp_ios_clipboard_get_image(\FFI::addr($len));
-        if ($p === null || \FFI::isNull($p) || (int)$len->cdata <= 0) {
+        if ($p === null || \FFI::isNull($p) || (int) $len->cdata <= 0) {
             return '';
         }
-        $png = \FFI::string($p, (int)$len->cdata);
+        $png = \FFI::string($p, (int) $len->cdata);
         $f->myphp_ios_free_string($f->cast('char*', $p));
         return $png;
     }
@@ -115,7 +120,5 @@ final class Clipboard implements Platform\Clipboard
         return [];
     }
 
-    public function writeFiles(array $paths): void
-    {
-    }
+    public function writeFiles(array $paths): void {}
 }

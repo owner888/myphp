@@ -1,12 +1,23 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Linux;
 
 use Closure;
 use MyPHP\Audio\Device;
-use MyPHP\Media\{Player, Track};
-use MyPHP\Native\{Av, AvDecoder, AvReader, AvRenderers, AvThumbnails, MediaHost, MediaTicker, Pcm, Sound, SoundDevice};
+use MyPHP\Media\Player;
+use MyPHP\Media\Track;
+use MyPHP\Native\Av;
+use MyPHP\Native\AvDecoder;
+use MyPHP\Native\AvReader;
+use MyPHP\Native\AvRenderers;
+use MyPHP\Native\AvThumbnails;
+use MyPHP\Native\MediaHost;
+use MyPHP\Native\MediaTicker;
+use MyPHP\Native\Pcm;
+use MyPHP\Native\Sound;
+use MyPHP\Native\SoundDevice;
 use MyPHP\Platform;
 
 /**
@@ -26,7 +37,9 @@ final class Media implements Platform\Media, MediaHost
     private array $ticks = [];
     private int $timer = 0;
 
-    public function __construct(private readonly Backend $b) {}
+    public function __construct(
+        private readonly Backend $b,
+    ) {}
 
     public function reader(string $path): Platform\MediaReader
     {
@@ -92,7 +105,9 @@ final class Media implements Platform\Media, MediaHost
     public function addTicker(object $player, Closure $tick): void
     {
         $this->ticks[spl_object_id($player)] = $tick;
-        if ($this->timer === 0) { $this->tick(); }
+        if ($this->timer === 0) {
+            $this->tick();
+        }
     }
 
     private function tick(): void
@@ -102,8 +117,12 @@ final class Media implements Platform\Media, MediaHost
             if ($this->ticks === []) {
                 return;
             }
-            foreach ($this->ticks as $fn) { $fn(); }
-            if ($this->timer === 0 && $this->ticks !== []) { $this->tick(); }
+            foreach ($this->ticks as $fn) {
+                $fn();
+            }
+            if ($this->timer === 0 && $this->ticks !== []) {
+                $this->tick();
+            }
         });
     }
 
@@ -130,19 +149,41 @@ final class Media implements Platform\Media, MediaHost
     /** GdkPixbuf's JPEG, its alpha left out. */
     public function jpeg(string $rgba, int $w, int $h, float $quality): string
     {
-        if (strlen($rgba) !== $w * $h * 4) {
+        if (strlen($rgba) !== ($w * $h * 4)) {
             throw new \RuntimeException("myphp: $w by $h pixels are not " . strlen($rgba) . ' bytes');
         }
         $g = self::pixbuf();
         $pix = \MyPHP\Native\Mem::alloc($w * $h * 4);
         \FFI::memcpy($pix, $rgba, $w * $h * 4);
-        $pb = $g->gdk_pixbuf_new_from_data($g->cast('unsigned char*', \MyPHP\Native\Mem::addr($pix)), 0, 1, 8, $w, $h, $w * 4, null, null); // GDK_COLORSPACE_RGB, alpha: the pixels stay ours
-        $buf = $g->new('char*'); $size = $g->new('size_t');
-        $keys = $g->new('char*[2]'); $values = $g->new('char*[2]');
-        $key = self::cstr($g, 'quality'); $value = self::cstr($g, (string)max(0, min(100, (int)round($quality * 100))));
-        $keys[0] = $g->cast('char*', \FFI::addr($key[0])); $values[0] = $g->cast('char*', \FFI::addr($value[0]));
+        $pb = $g->gdk_pixbuf_new_from_data(
+            $g->cast('unsigned char*', \MyPHP\Native\Mem::addr($pix)),
+            0,
+            1,
+            8,
+            $w,
+            $h,
+            $w * 4,
+            null,
+            null,
+        ); // GDK_COLORSPACE_RGB, alpha: the pixels stay ours
+        $buf = $g->new('char*');
+        $size = $g->new('size_t');
+        $keys = $g->new('char*[2]');
+        $values = $g->new('char*[2]');
+        $key = self::cstr($g, 'quality');
+        $value = self::cstr($g, (string) max(0, min(100, (int) round($quality * 100))));
+        $keys[0] = $g->cast('char*', \FFI::addr($key[0]));
+        $values[0] = $g->cast('char*', \FFI::addr($value[0]));
         try {
-            if (!$g->gdk_pixbuf_save_to_bufferv($pb, \FFI::addr($buf), \FFI::addr($size), 'jpeg', $keys, $values, null)) {
+            if (!$g->gdk_pixbuf_save_to_bufferv(
+                $pb,
+                \FFI::addr($buf),
+                \FFI::addr($size),
+                'jpeg',
+                $keys,
+                $values,
+                null,
+            )) {
                 throw new \RuntimeException('myphp: GdkPixbuf made no JPEG');
             }
             $out = \FFI::string($buf, $size->cdata);
@@ -170,17 +211,21 @@ final class Media implements Platform\Media, MediaHost
         $owned = [];
         if (max($w, $h) > $max) {
             $k = $max / max($w, $h);
-            [$w, $h] = [max(1, (int)round($w * $k)), max(1, (int)round($h * $k))];
+            [$w, $h] = [max(1, (int) round($w * $k)), max(1, (int) round($h * $k))];
             $pb = $owned[] = $g->gdk_pixbuf_scale_simple($pb, $w, $h, 2); // GDK_INTERP_BILINEAR
         }
         if ($g->gdk_pixbuf_get_n_channels($pb) !== 4) {
             $pb = $owned[] = $g->gdk_pixbuf_add_alpha($pb, 0, 0, 0, 0);
         }
         $stride = $g->gdk_pixbuf_get_rowstride($pb);
-        $all = \FFI::string($g->gdk_pixbuf_get_pixels($pb), $stride * ($h - 1) + $w * 4);
+        $all = \FFI::string($g->gdk_pixbuf_get_pixels($pb), ($stride * ($h - 1)) + ($w * 4));
         $rgba = '';
-        for ($y = 0; $y < $h; $y++) { $rgba .= substr($all, $y * $stride, $w * 4); }
-        foreach ($owned as $o) { $g->g_object_unref($o); }
+        for ($y = 0; $y < $h; $y++) {
+            $rgba .= substr($all, $y * $stride, $w * 4);
+        }
+        foreach ($owned as $o) {
+            $g->g_object_unref($o);
+        }
         $g->g_object_unref($loader);
         return $rgba;
     }

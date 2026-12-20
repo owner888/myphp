@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -17,8 +18,9 @@ final class URLSessionTask
     /** The overall progress: the bytes sent and received over those expected to go and to come. */
     public readonly Progress $progress;
 
-    public function __construct(public readonly URLRequest $originalRequest)
-    {
+    public function __construct(
+        public readonly URLRequest $originalRequest,
+    ) {
         $this->progress = new Progress();
     }
 

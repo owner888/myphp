@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Terminal\Pty;
@@ -35,18 +36,27 @@ final class Pty
             typedef struct { uint16_t row, col, xpixel, ypixel; } winsize;');
     }
 
-    private static function mac(): bool { return PHP_OS_FAMILY === 'Darwin'; }
+    private static function mac(): bool
+    {
+        return PHP_OS_FAMILY === 'Darwin';
+    }
 
     /** Starts a process in a pseudo-terminal. */
     public static function start(Options $o): self
     {
-        if ($o->cols <= 0 || $o->rows <= 0) { [$o->cols, $o->rows] = [80, 24]; }
-        if ($o->args === []) { $o->args = [$o->path]; }
+        if ($o->cols <= 0 || $o->rows <= 0) {
+            [$o->cols, $o->rows] = [80, 24];
+        }
+        if ($o->args === []) {
+            $o->args = [$o->path];
+        }
         $c = self::c();
         $noctty = self::mac() ? 0x20000 : 0x100;
         $fd = $c->posix_openpt(2 | $noctty); // O_RDWR
         if ($fd < 0 || $c->grantpt($fd) !== 0 || $c->unlockpt($fd) !== 0) {
-            if ($fd >= 0) { $c->close($fd); }
+            if ($fd >= 0) {
+                $c->close($fd);
+            }
             throw new RuntimeException('pty: cannot open a pseudo-terminal');
         }
         $c->fcntl($fd, 2, 1); // F_SETFD, FD_CLOEXEC: no child keeps the master
@@ -58,10 +68,17 @@ final class Pty
         }
         self::setSize($fd, $o->cols, $o->rows, $o->width, $o->height);
         $s = fopen("php://fd/$slave", 'r+');
-        $arg = base64_encode(json_encode(['path' => $o->path, 'args' => $o->args, 'dir' => $o->dir, 'env' => $o->env], JSON_THROW_ON_ERROR));
+        $arg = base64_encode(json_encode([
+            'path' => $o->path,
+            'args' => $o->args,
+            'dir' => $o->dir,
+            'env' => $o->env,
+        ], JSON_THROW_ON_ERROR));
         // A static app (phpmicro) runs its own stub whatever it is given, which runs spawn.php on --myphp-pty-spawn (bin/myphp's micro launcher).
         $php = \MyPHP\Native\Bundle::executable(); // a static app's PHP constant of its binary is empty: the shell got nothing to run and the window closed at once
-        $argv = PHP_SAPI === 'micro' ? [$php, '--myphp-pty-spawn', $arg] : [$php, '-d', 'ffi.enable=1', __DIR__ . '/spawn.php', $arg];
+        $argv = PHP_SAPI === 'micro'
+            ? [$php, '--myphp-pty-spawn', $arg]
+            : [$php, '-d', 'ffi.enable=1', __DIR__ . '/spawn.php', $arg];
         \MyPHP\Platform\Unsupported::requireProcesses('The terminal');
         $proc = proc_open($argv, [$s, $s, $s], $pipes);
         fclose($s);
@@ -70,7 +87,7 @@ final class Pty
             $c->close($fd);
             throw new RuntimeException("pty: cannot start {$o->path}");
         }
-        $p = new self;
+        $p = new self();
         $p->fd = $fd;
         $p->master = fopen("php://fd/$fd", 'r+');
         stream_set_blocking($p->master, false);
@@ -82,9 +99,11 @@ final class Pty
     /** What the process wrote that is there to read: '' for nothing yet, null once no process has the terminal open any more, or after close(). */
     public function read(int $max = 65536): ?string
     {
-        if ($this->closed) { return null; }
+        if ($this->closed) {
+            return null;
+        }
         $s = @fread($this->master, $max);
-        if ($s === false || ($s === '' && feof($this->master))) {
+        if ($s === false || $s === '' && feof($this->master)) {
             return null; // Linux reports EIO when the last process with the terminal open closes it
         }
         return $s;
@@ -93,7 +112,9 @@ final class Pty
     /** Types $b into the terminal, as much as it takes now; returns how many bytes it took. */
     public function write(string $b): int
     {
-        if ($this->closed) { throw new RuntimeException('pty: closed'); }
+        if ($this->closed) {
+            throw new RuntimeException('pty: closed');
+        }
         $n = @fwrite($this->master, $b);
         return $n === false ? 0 : $n;
     }
@@ -101,7 +122,9 @@ final class Pty
     /** Sets the size of the terminal, which sends the process SIGWINCH. */
     public function resize(int $cols, int $rows, int $width, int $height): void
     {
-        if (!$this->closed) { self::setSize($this->fd, $cols, $rows, $width, $height); }
+        if (!$this->closed) {
+            self::setSize($this->fd, $cols, $rows, $width, $height);
+        }
     }
 
     private static function setSize(int $fd, int $cols, int $rows, int $width, int $height): void
@@ -109,12 +132,18 @@ final class Pty
         $c = self::c();
         $ws = $c->new('winsize');
         $clamp = fn(int $v): int => max(0, min($v, 0xFFFF));
-        $ws->row = $clamp($rows); $ws->col = $clamp($cols); $ws->xpixel = $clamp($width); $ws->ypixel = $clamp($height);
+        $ws->row = $clamp($rows);
+        $ws->col = $clamp($cols);
+        $ws->xpixel = $clamp($width);
+        $ws->ypixel = $clamp($height);
         $c->ioctl($fd, self::mac() ? 0x80087467 : 0x5414, FFI::addr($ws)); // TIOCSWINSZ
     }
 
     /** The process's ID. */
-    public function pid(): int { return $this->pid; }
+    public function pid(): int
+    {
+        return $this->pid;
+    }
 
     /** The exit code once the process exited, 128 plus the signal's number for one a signal killed; null while it runs. */
     public function exited(): ?int
@@ -131,7 +160,9 @@ final class Pty
     /** Closes the terminal, which hangs up the processes that have it: they get SIGHUP. It does not wait for them to exit. */
     public function close(): void
     {
-        if ($this->closed) { return; }
+        if ($this->closed) {
+            return;
+        }
         $this->closed = true;
         fclose($this->master);
         self::c()->close($this->fd);
@@ -140,6 +171,8 @@ final class Pty
     /** Kills the process and those of its process group, which it leads. */
     public function kill(): void
     {
-        if (self::c()->kill(-$this->pid, 9) !== 0) { self::c()->kill($this->pid, 9); }
+        if (self::c()->kill(-$this->pid, 9) !== 0) {
+            self::c()->kill($this->pid, 9);
+        }
     }
 }

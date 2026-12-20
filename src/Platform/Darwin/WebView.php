@@ -1,11 +1,12 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Darwin;
 
+use MyPHP\Native\Mem;
 use MyPHP\Native\ObjC;
 use MyPHP\Platform;
-use MyPHP\Native\Mem;
 
 /**
  * A web view in native UI on macOS: the page's WKWebView in a flipped clip
@@ -19,8 +20,12 @@ final class WebView implements Platform\WebView
     private bool $shown = false, $closed = false, $scrollToContainer;
     private static bool $defined = false;
 
-    public function __construct(private Window $host, private readonly Platform\Page $page, bool $scrollToContainer, bool $transparent)
-    {
+    public function __construct(
+        private Window $host,
+        private readonly Platform\Page $page,
+        bool $scrollToContainer,
+        bool $transparent,
+    ) {
         $this->scrollToContainer = $scrollToContainer;
         if (!self::$defined) {
             self::$defined = true;
@@ -30,7 +35,9 @@ final class WebView implements Platform\WebView
         }
         $web = $page->handle();
         $below = $host->contentView();
-        if ($scrollToContainer) { $page->scrollTo = $below; }
+        if ($scrollToContainer) {
+            $page->scrollTo = $below;
+        }
         ObjC::msg('v:L', $web, 'setAutoresizingMask:', 0);
         $this->clip = ObjC::msg('p:r', ObjC::alloc('MyPHPClipView'), 'initWithFrame:', ObjC::rect(0, 0, 0, 0));
         ObjC::msg('v:b', $this->clip, 'setWantsLayer:', true);
@@ -40,7 +47,13 @@ final class WebView implements Platform\WebView
         ObjC::msg('v:p', $this->clip, 'addSubview:', $web);
         ObjC::msg('v:plp', $host->container, 'addSubview:positioned:relativeTo:', $this->clip, -1, $below); // NSWindowBelow: under the native view
         if ($transparent) {
-            ObjC::msg('v:pp', $web, 'setValue:forKey:', ObjC::msg('p:b', ObjC::cls('NSNumber'), 'numberWithBool:', false), ObjC::str('drawsBackground'));
+            ObjC::msg(
+                'v:pp',
+                $web,
+                'setValue:forKey:',
+                ObjC::msg('p:b', ObjC::cls('NSNumber'), 'numberWithBool:', false),
+                ObjC::str('drawsBackground'),
+            );
         }
     }
 
@@ -76,16 +89,34 @@ final class WebView implements Platform\WebView
     public function hasKeyboard(): bool
     {
         $first = ObjC::msg('p:', $this->host->ns, 'firstResponder');
-        return $first !== null && ObjC::msg('b:p', $first, 'isKindOfClass:', ObjC::cls('NSView')) && $this->holds($first);
+        return (
+            $first !== null
+            && ObjC::msg('b:p', $first, 'isKindOfClass:', ObjC::cls('NSView'))
+            && $this->holds($first)
+        );
     }
 
     public function setBackgroundColor(array $rgba): void
     {
         [$r, $g, $b, $a] = $rgba;
-        $c = ObjC::msg('p:dddd', ObjC::cls('NSColor'), 'colorWithSRGBRed:green:blue:alpha:', $r / 255, $g / 255, $b / 255, $a / 255);
+        $c = ObjC::msg(
+            'p:dddd',
+            ObjC::cls('NSColor'),
+            'colorWithSRGBRed:green:blue:alpha:',
+            $r / 255,
+            $g / 255,
+            $b / 255,
+            $a / 255,
+        );
         ObjC::msg('v:p', ObjC::msg('p:', $this->clip, 'layer'), 'setBackgroundColor:', ObjC::msg('p:', $c, 'CGColor'));
         $web = $this->page->handle();
-        ObjC::msg('v:pp', $web, 'setValue:forKey:', ObjC::msg('p:b', ObjC::cls('NSNumber'), 'numberWithBool:', false), ObjC::str('drawsBackground'));
+        ObjC::msg(
+            'v:pp',
+            $web,
+            'setValue:forKey:',
+            ObjC::msg('p:b', ObjC::cls('NSNumber'), 'numberWithBool:', false),
+            ObjC::str('drawsBackground'),
+        );
         if (ObjC::msg('b:p', $web, 'respondsToSelector:', ObjC::sel('setUnderPageBackgroundColor:'))) {
             ObjC::msg('v:p', $web, 'setUnderPageBackgroundColor:', $c);
         }
@@ -129,14 +160,22 @@ final class WebView implements Platform\WebView
     /** Into $host's container, under its native view as in a window it was made for; the clip view keeps the WKWebView, which AppKit moves with it. */
     public function moveTo(Platform\Window $host): void
     {
-        if (!$host instanceof Window) { throw new \InvalidArgumentException('myphp: a web view moves to a window of macOS'); }
-        if ($this->closed) { return; }
-        if ($this->hasKeyboard()) { ObjC::msg('b:p', $this->host->ns, 'makeFirstResponder:', $this->host->contentView()); } // the keyboard stays in the window it was in
+        if (!$host instanceof Window) {
+            throw new \InvalidArgumentException('myphp: a web view moves to a window of macOS');
+        }
+        if ($this->closed) {
+            return;
+        }
+        if ($this->hasKeyboard()) {
+            ObjC::msg('b:p', $this->host->ns, 'makeFirstResponder:', $this->host->contentView());
+        } // the keyboard stays in the window it was in
         ObjC::msg('v:b', $this->clip, 'setHidden:', true);
         $this->shown = false;
         ObjC::msg('v:', $this->clip, 'removeFromSuperview'); // this object holds the clip view, which keeps it
         ObjC::msg('v:plp', $host->container, 'addSubview:positioned:relativeTo:', $this->clip, -1, $host->contentView()); // NSWindowBelow: under the native view
-        if ($this->scrollToContainer) { $this->page->scrollTo = $host->contentView(); }
+        if ($this->scrollToContainer) {
+            $this->page->scrollTo = $host->contentView();
+        }
         $this->host = $host;
     }
 

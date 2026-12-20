@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\PlayerPlugins;
@@ -35,7 +36,9 @@ final class SubtitleApi extends Api
     /** $provider's function $name, null for none. */
     private static function fn(object|array $provider, string $name): ?Closure
     {
-        if (is_array($provider)) { return ($provider[$name] ?? null) instanceof Closure ? $provider[$name] : null; }
+        if (is_array($provider)) {
+            return ($provider[$name] ?? null) instanceof Closure ? $provider[$name] : null;
+        }
         return method_exists($provider, $name) ? Closure::fromCallable([$provider, $name]) : null;
     }
 
@@ -49,14 +52,22 @@ final class SubtitleApi extends Api
     {
         $p = $this->providers[$id] ?? throw new PluginError("The provider with id \"$id\" is not registered.");
         foreach (['search', 'download'] as $name) {
-            if (self::fn($p, $name) === null) { throw new PluginError("provider.$name doesn't exist or is not a function."); }
+            if (self::fn($p, $name) === null) {
+                throw new PluginError("provider.$name doesn't exist or is not a function.");
+            }
         }
         $subs = self::fn($p, 'search')();
-        if ($subs === self::CUSTOM_IMPLEMENTATION) { return null; }
-        if (!is_array($subs) || array_filter($subs, fn($s) => !$s instanceof SubtitleItem) !== []) { throw new PluginError('provider.search should return an array of subtitle items.'); }
+        if ($subs === self::CUSTOM_IMPLEMENTATION) {
+            return null;
+        }
+        if (!is_array($subs) || array_filter($subs, fn($s) => !$s instanceof SubtitleItem) !== []) {
+            throw new PluginError('provider.search should return an array of subtitle items.');
+        }
         $describe = self::fn($p, 'description');
         foreach ($subs as $sub) {
-            if ($describe !== null && $sub->desc === null) { $sub->desc = $describe($sub); }
+            if ($describe !== null && $sub->desc === null) {
+                $sub->desc = $describe($sub);
+            }
         }
         return array_values($subs);
     }
@@ -70,7 +81,9 @@ final class SubtitleApi extends Api
     {
         $p = $this->providers[$id] ?? throw new PluginError("The provider with id \"$id\" is not registered.");
         $urls = self::fn($p, 'download')?->__invoke($item);
-        if (!is_array($urls) || array_filter($urls, fn($u) => !is_string($u)) !== []) { throw new PluginError('provider.download should return an array of strings.'); }
+        if (!is_array($urls) || array_filter($urls, fn($u) => !is_string($u)) !== []) {
+            throw new PluginError('provider.download should return an array of strings.');
+        }
         return array_map(fn(string $u) => $this->parsePath($u)[0], array_values($urls));
     }
 }

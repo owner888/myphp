@@ -1,9 +1,11 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
 
-use MyPHP\{App, PathName};
+use MyPHP\App;
+use MyPHP\PathName;
 use RuntimeException;
 
 /**
@@ -19,6 +21,7 @@ final class RecentDocuments
 {
     /** How many the list keeps, as NSDocumentController's maximumRecentDocumentCount. */
     public const MAX = 10;
+
     /** @var ?list<string> */
     private static ?array $paths = null;
     /** The file the list is kept in; tests set it. @internal */
@@ -76,7 +79,11 @@ final class RecentDocuments
     {
         $file = self::file();
         $tmp = "$file.tmp";
-        if (@file_put_contents($tmp, json_encode(self::$paths, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)) === false || !@rename($tmp, $file)) {
+        if (
+            @file_put_contents($tmp, json_encode(self::$paths, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE))
+                === false
+            || !@rename($tmp, $file)
+        ) {
             throw new RuntimeException("myphp: cannot write $file");
         }
     }

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -18,6 +19,7 @@ final class FrameStats
 {
     /** The parts of a frame. */
     public const BUILD = 0, LAYOUT = 1, PAINT = 2, PRESENT = 3;
+
     /** Writes the line of a frame; tests replace it. Null writes it to the standard error. */
     public static ?Closure $log = null;
     /** How many passes built the frame, which the window sets. */
@@ -28,7 +30,9 @@ final class FrameStats
     private int $memory = 0, $runs = 0, $layouts = 0;
 
     /** $threshold: how long, in seconds, a frame takes before it is logged. */
-    public function __construct(public readonly float $threshold) {}
+    public function __construct(
+        public readonly float $threshold,
+    ) {}
 
     /**
      * The threshold MYPHP_FRAME_STATS sets, in seconds, and whether it is
@@ -44,9 +48,12 @@ final class FrameStats
             in_array($v, ['', '0', 'false', 'off', 'no'], true) => [0.0, false],
             in_array($v, ['1', 'true', 'on', 'yes'], true) => [0.008, true],
             $v === 'all' => [0.0, true],
-            is_numeric($v) && (float)$v >= 0 => [(float)$v / 1000, true],
+            is_numeric($v) && (float) $v >= 0 => [(float) $v / 1000, true],
             default => (function () use ($v): array {
-                Logger::warn("MYPHP_FRAME_STATS=\"$v\" is not a number of milliseconds: logging frames over 8 ms", 'frames');
+                Logger::warn(
+                    "MYPHP_FRAME_STATS=\"$v\" is not a number of milliseconds: logging frames over 8 ms",
+                    'frames',
+                );
                 return [0.008, true];
             })(),
         };
@@ -55,14 +62,14 @@ final class FrameStats
     /** The statistics MYPHP_FRAME_STATS asks for, or null while it is unset. */
     public static function fromEnv(): ?self
     {
-        [$threshold, $on] = self::setting((string)getenv('MYPHP_FRAME_STATS'));
+        [$threshold, $on] = self::setting((string) getenv('MYPHP_FRAME_STATS'));
         return $on ? new self($threshold) : null;
     }
 
     /** MYPHP_STATS=1 (or a truthy word) is one second; a larger number is seconds. */
     public static function summaryInterval(string $value): float
     {
-        return is_numeric($value) && is_finite((float)$value) ? max(1.0, (float)$value) : 1.0;
+        return is_numeric($value) && is_finite((float) $value) ? max(1.0, (float) $value) : 1.0;
     }
 
     /** Starts measuring a frame; $layouts is how many layouts the text system made so far. */
@@ -87,7 +94,7 @@ final class FrameStats
     /** Logs frame $frame when it took the threshold or longer, and returns the line, or null; $path says what drew it. */
     public function end(int $frame, int $layouts, string $path): ?string
     {
-        $total = hrtime(true) / 1e9 - $this->start;
+        $total = (hrtime(true) / 1e9) - $this->start;
         if ($total < $this->threshold) {
             return null;
         }
@@ -96,9 +103,21 @@ final class FrameStats
         $passes = $this->passes > 1 ? " ({$this->passes} passes)" : '';
         $runs = gc_status()['runs'] - $this->runs;
         $gc = $runs > 0 ? "GC: $runs runs" : 'no GC';
-        $line = sprintf('frame %d took %s ms: build %s%s, layout %s, paint %s, present %s (%s), other %s; meanwhile the process came to hold %+.1f KB, %d text layouts; %s',
-            $frame, $ms($total), $ms($this->laps[self::BUILD]), $passes, $ms($this->laps[self::LAYOUT]), $ms($this->laps[self::PAINT]), $ms($this->laps[self::PRESENT]), $path, $ms($other),
-            (memory_get_usage() - $this->memory) / 1024, $layouts - $this->layouts, $gc);
+        $line = sprintf(
+            'frame %d took %s ms: build %s%s, layout %s, paint %s, present %s (%s), other %s; meanwhile the process came to hold %+.1f KB, %d text layouts; %s',
+            $frame,
+            $ms($total),
+            $ms($this->laps[self::BUILD]),
+            $passes,
+            $ms($this->laps[self::LAYOUT]),
+            $ms($this->laps[self::PAINT]),
+            $ms($this->laps[self::PRESENT]),
+            $path,
+            $ms($other),
+            (memory_get_usage() - $this->memory) / 1024,
+            $layouts - $this->layouts,
+            $gc,
+        );
         self::$log !== null ? (self::$log)($line) : Logger::debug($line, 'frames');
         return $line;
     }

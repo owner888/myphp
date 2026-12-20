@@ -1,9 +1,11 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Automation;
 
-use MyPHP\{App, Plugin};
+use MyPHP\App;
+use MyPHP\Plugin;
 
 /**
  * The automation plugin: another process, an
@@ -39,7 +41,7 @@ final class Automation
 
     private static function setup(): void
     {
-        $path = (string)getenv('MYPHP_AUTOMATION');
+        $path = (string) getenv('MYPHP_AUTOMATION');
         if ($path === '') {
             return;
         }
@@ -49,7 +51,7 @@ final class Automation
             fwrite(STDERR, "myphp: automation: {$e->getMessage()}\n");
             return;
         }
-        $driver = new AppDriver;
+        $driver = new AppDriver();
         $poll = function () use ($server, $driver, &$poll): void {
             if ($server->poll($driver)) {
                 App::after(self::POLL, $poll);

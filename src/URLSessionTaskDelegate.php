@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -22,17 +23,23 @@ namespace MyPHP;
 abstract class URLSessionTaskDelegate
 {
     /** The body is going out: $bytesSent since the last call, $totalBytesSent so far, $totalBytesExpectedToSend in all. */
-    public function didSendBodyData(URLSession $session, URLSessionTask $task, int $bytesSent, int $totalBytesSent, int $totalBytesExpectedToSend): void
-    {
-    }
+    public function didSendBodyData(
+        URLSession $session,
+        URLSessionTask $task,
+        int $bytesSent,
+        int $totalBytesSent,
+        int $totalBytesExpectedToSend,
+    ): void {}
 
     /** A download's file is being written (URLSessionDownloadDelegate): $totalBytesExpectedToWrite is 0 when the server did not say. */
-    public function didWriteData(URLSession $session, URLSessionTask $downloadTask, int $bytesWritten, int $totalBytesWritten, int $totalBytesExpectedToWrite): void
-    {
-    }
+    public function didWriteData(
+        URLSession $session,
+        URLSessionTask $downloadTask,
+        int $bytesWritten,
+        int $totalBytesWritten,
+        int $totalBytesExpectedToWrite,
+    ): void {}
 
     /** A data task's piece of the body has come (URLSessionDataDelegate), each piece, not throttled. */
-    public function didReceive(URLSession $session, URLSessionTask $dataTask, string $data): void
-    {
-    }
+    public function didReceive(URLSession $session, URLSessionTask $dataTask, string $data): void {}
 }

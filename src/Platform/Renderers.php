@@ -1,9 +1,12 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform;
 
-use MyPHP\Media\{AudioFilters, Packet, Track};
+use MyPHP\Media\AudioFilters;
+use MyPHP\Media\Packet;
+use MyPHP\Media\Track;
 
 /**
  * What decodes and plays a Player's packets on one clock (Media::output):
@@ -70,7 +73,13 @@ interface Renderers
      * @param array{brightness: int, contrast: int, saturation: int, gamma: int, hue: int} $eq
      * @param list<array<int, mixed>> $effects
      */
-    public function setPictureFilters(array $eq, array $effects = [], float $px = 1.0, float $w = 0.0, float $h = 0.0): void;
+    public function setPictureFilters(
+        array $eq,
+        array $effects = [],
+        float $px = 1.0,
+        float $w = 0.0,
+        float $h = 0.0,
+    ): void;
 
     /** Decodes the video here and deinterlaces it ($on). Flush and feed again after. */
     public function setDeinterlace(bool $on): void;

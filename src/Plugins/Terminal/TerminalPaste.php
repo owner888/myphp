@@ -1,10 +1,18 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Terminal;
 
-use MyPHP\Plugins\Terminal\Vt\{ClipboardRead, ClipboardReply, DeferredClipboardRead, KeyEncoder, Terminal as VtTerminal};
-use MyPHP\Transfer\{Data, Format, Item, Representation};
+use MyPHP\Plugins\Terminal\Vt\ClipboardRead;
+use MyPHP\Plugins\Terminal\Vt\ClipboardReply;
+use MyPHP\Plugins\Terminal\Vt\DeferredClipboardRead;
+use MyPHP\Plugins\Terminal\Vt\KeyEncoder;
+use MyPHP\Plugins\Terminal\Vt\Terminal as VtTerminal;
+use MyPHP\Transfer\Data;
+use MyPHP\Transfer\Format;
+use MyPHP\Transfer\Item;
+use MyPHP\Transfer\Representation;
 
 /**
  * Pasting: bracketed when the program asks, or offered
@@ -29,7 +37,9 @@ trait TerminalPaste
      */
     public function paste(string $text): void
     {
-        if ($text !== '') { $this->pasteData(Data::text($text)); }
+        if ($text !== '') {
+            $this->pasteData(Data::text($text));
+        }
     }
 
     /**
@@ -44,7 +54,10 @@ trait TerminalPaste
      * of $d until the program reads it or another paste comes, and answers
      * only that read.
      */
-    public function pasteData(Data $d): void { $this->pasteHeld($d, null); }
+    public function pasteData(Data $d): void
+    {
+        $this->pasteHeld($d, null);
+    }
 
     /**
      * @internal pastes the paths of files dropped on the terminal, as
@@ -60,7 +73,10 @@ trait TerminalPaste
         if ($paths === []) {
             return;
         }
-        $text = Representation::bytes(Format::TEXT, implode(' ', array_map(fn(string $p): string => ShellQuote::quote($this->quoting, $p), $paths)));
+        $text = Representation::bytes(Format::TEXT, implode(' ', array_map(fn(string $p): string => ShellQuote::quote(
+            $this->quoting,
+            $p,
+        ), $paths)));
         try {
             $items = Data::files(...$paths)->items;
         } catch (\InvalidArgumentException) { // no absolute paths, which make no file list: the text alone
@@ -68,7 +84,11 @@ trait TerminalPaste
             return;
         }
         $first = $items[0]->read(Format::FILE_LIST);
-        $items[0] = new Item(Representation::bytes(Format::FILE_LIST, $first), Representation::bytes(Format::URI_LIST, $first), $text);
+        $items[0] = new Item(
+            Representation::bytes(Format::FILE_LIST, $first),
+            Representation::bytes(Format::URI_LIST, $first),
+            $text,
+        );
         $this->pasteData(new Data(...$items));
     }
 
@@ -116,14 +136,18 @@ trait TerminalPaste
                 return;
             }
             self::schedule(self::$notTakenAfter, function () use ($o): void {
-                if ($this->offer === $o) { $this->pasteStatus(new PasteProgress(PasteStatus::PasteNotTaken)); }
+                if ($this->offer === $o) {
+                    $this->pasteStatus(new PasteProgress(PasteStatus::PasteNotTaken));
+                }
             });
         });
     }
 
     private function pasteStatus(PasteProgress $p): void
     {
-        if ($this->opts->onPasteStatus !== null) { ($this->opts->onPasteStatus)($p); }
+        if ($this->opts->onPasteStatus !== null) {
+            ($this->opts->onPasteStatus)($p);
+        }
     }
 
     /**
@@ -142,21 +166,31 @@ trait TerminalPaste
                 return null; // another window's paste follow-up, which the terminal that pasted answers
             }
             if ($this->opts->clipboardRead === ClipboardAccess::ClipboardDeny) {
-                return new ClipboardReply; // the refusal is the answer: an empty OSC 52 reply, EPERM for OSC 5522
+                return new ClipboardReply(); // the refusal is the answer: an empty OSC 52 reply, EPERM for OSC 5522
             }
-            $d = new DeferredClipboardRead;
+            $d = new DeferredClipboardRead();
             // A read of the types available alone is served without asking, as Kitty does.
-            $this->clipReads[] = new ClipboardRequest($req->mimes, $req->list, $req->primary, $d,
-                $this->opts->clipboardRead === ClipboardAccess::ClipboardAsk && !($req->list && $req->mimes === []), $this);
+            $this->clipReads[] = new ClipboardRequest(
+                $req->mimes,
+                $req->list,
+                $req->primary,
+                $d,
+                $this->opts->clipboardRead === ClipboardAccess::ClipboardAsk && !($req->list && $req->mimes === []),
+                $this,
+            );
             $this->redraw();
             return new ClipboardReply(deferred: $d);
         }
         $this->offer = null;
-        $reply = new ClipboardReply;
+        $reply = new ClipboardReply();
         foreach ($req->mimes as $mime) {
-            if (($b = $o->read($mime)) !== '') { $reply->contents[$mime] = $b; }
+            if (($b = $o->read($mime)) !== '') {
+                $reply->contents[$mime] = $b;
+            }
         }
-        if ($req->list) { $reply->available = $o->mimes; }
+        if ($req->list) {
+            $reply->available = $o->mimes;
+        }
         // The reply, encoded, comes to writePTY as this returns.
         $this->replying = $reply->contents !== [];
         return $reply;
@@ -166,15 +200,19 @@ trait TerminalPaste
     private function sendReply(string $p): void
     {
         $total = strlen($p);
-        $this->push('', function () use ($total): void { $this->pasteStatus(new PasteProgress(PasteStatus::PasteSending, 0, $total)); });
+        $this->push('', function () use ($total): void {
+            $this->pasteStatus(new PasteProgress(PasteStatus::PasteSending, 0, $total));
+        });
         $sent = 0;
         while ($p !== '') {
             $piece = substr($p, 0, 1 << 16);
-            $p = (string)substr($p, strlen($piece));
+            $p = (string) substr($p, strlen($piece));
             $sent += strlen($piece);
             $status = $p === '' ? PasteStatus::PasteSent : PasteStatus::PasteSending;
             $done = $sent;
-            $this->push($piece, function () use ($status, $done, $total): void { $this->pasteStatus(new PasteProgress($status, $done, $total)); });
+            $this->push($piece, function () use ($status, $done, $total): void {
+                $this->pasteStatus(new PasteProgress($status, $done, $total));
+            });
         }
     }
 

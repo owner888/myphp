@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -29,7 +30,10 @@ final class Logger
      */
     public const VERBOSE = 0, DEBUG = 1, INFO = 2, WARNING = 3, ERROR = 4, FAULT = 5;
     /** The levels' names, and their letters in a line and in `myphp run`'s output (Android's). */
-    public const NAMES = ['verbose', 'debug', 'info', 'warning', 'error', 'fault'], SHORT = ['V', 'D', 'I', 'W', 'E', 'F'];
+    public const
+        NAMES = ['verbose', 'debug', 'info', 'warning', 'error', 'fault'],
+        SHORT = ['V', 'D', 'I', 'W', 'E', 'F']
+    ;
     /** IINA's log levels (its settings' logLevel: verbose, debug, warning, error) as these. */
     public const IINA = [self::VERBOSE, self::DEBUG, self::WARNING, self::ERROR];
     /** The subsystem of the messages that name none. */
@@ -50,17 +54,35 @@ final class Logger
     private static $file = null;
     private static ?string $dir = null;
 
-    public static function verbose(string $message, string $subsystem = self::APP): void { self::log(self::VERBOSE, $message, $subsystem); }
+    public static function verbose(string $message, string $subsystem = self::APP): void
+    {
+        self::log(self::VERBOSE, $message, $subsystem);
+    }
 
-    public static function debug(string $message, string $subsystem = self::APP): void { self::log(self::DEBUG, $message, $subsystem); }
+    public static function debug(string $message, string $subsystem = self::APP): void
+    {
+        self::log(self::DEBUG, $message, $subsystem);
+    }
 
-    public static function info(string $message, string $subsystem = self::APP): void { self::log(self::INFO, $message, $subsystem); }
+    public static function info(string $message, string $subsystem = self::APP): void
+    {
+        self::log(self::INFO, $message, $subsystem);
+    }
 
-    public static function warn(string $message, string $subsystem = self::APP): void { self::log(self::WARNING, $message, $subsystem); }
+    public static function warn(string $message, string $subsystem = self::APP): void
+    {
+        self::log(self::WARNING, $message, $subsystem);
+    }
 
-    public static function error(string $message, string $subsystem = self::APP): void { self::log(self::ERROR, $message, $subsystem); }
+    public static function error(string $message, string $subsystem = self::APP): void
+    {
+        self::log(self::ERROR, $message, $subsystem);
+    }
 
-    public static function fault(string $message, string $subsystem = self::APP): void { self::log(self::FAULT, $message, $subsystem); }
+    public static function fault(string $message, string $subsystem = self::APP): void
+    {
+        self::log(self::FAULT, $message, $subsystem);
+    }
 
     /** Logs $message at $level (VERBOSE to FAULT) of $subsystem, unless it is under the level set. */
     public static function log(int $level, string $message, string $subsystem = self::APP): void
@@ -78,18 +100,28 @@ final class Logger
             self::$subsystems = [self::APP => true] + $rest;
         }
         $t = microtime(true);
-        $e = ['time' => date('H:i:s', (int)$t) . sprintf('.%03d', (int)(fmod($t, 1) * 1000)), 'level' => $level, 'subsystem' => $subsystem, 'message' => $message];
+        $e = [
+            'time' => date('H:i:s', (int) $t) . sprintf('.%03d', (int) (fmod($t, 1) * 1000)),
+            'level' => $level,
+            'subsystem' => $subsystem,
+            'message' => $message,
+        ];
         self::$entries[] = $e;
-        if (count(self::$entries) > self::KEEP) { array_shift(self::$entries); }
+        if (count(self::$entries) > self::KEEP) {
+            array_shift(self::$entries);
+        }
         self::$count++;
         $line = self::line($e);
         if (App::isIOS()) { // a phone's standard error goes nowhere: the system log, where `myphp run` shows it
             Native\iOS::ffi()->myphp_ios_log($level, rtrim($line));
         } elseif (App::isAndroid()) {
             Native\Android::ffi()->myphp_android_log($level, rtrim($line));
-        } elseif (self::$console ??= App::isDev()) { fwrite(defined('STDERR') ? STDERR : (defined('STDOUT') ? STDOUT : fopen('php://stderr', 'w')), $line); }
+        } elseif (self::$console ??= App::isDev()) {
+            fwrite(defined('STDERR') ? STDERR : (defined('STDOUT') ? STDOUT : fopen('php://stderr', 'w')), $line);
+        }
         if (self::$toFile) {
-            self::$file ??= fopen($path = self::directory() . '/' . App::name() . '.log', 'a') ?: throw new RuntimeException("Logger: cannot write $path");
+            self::$file ??= fopen($path = self::directory() . '/' . App::name() . '.log', 'a')
+            ?: throw new RuntimeException("Logger: cannot write $path");
             fwrite(self::$file, $line);
         }
     }
@@ -118,7 +150,10 @@ final class Logger
     public static function logToFile(bool $on): void
     {
         self::$toFile = $on;
-        if (!$on && self::$file !== null) { fclose(self::$file); self::$file = null; }
+        if (!$on && self::$file !== null) {
+            fclose(self::$file);
+            self::$file = null;
+        }
     }
 
     /** Whether the messages are printed to the standard error too: in development (App::isDev) by default. */
@@ -131,7 +166,12 @@ final class Logger
     public static function directory(): string
     {
         if (self::$dir === null) {
-            $dir = App::path(PathName::Logs) . '/' . date('Y-m-d-H-i-s') . '_' . substr(str_shuffle('ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'), 0, 6);
+            $dir =
+                App::path(PathName::Logs)
+                . '/'
+                . date('Y-m-d-H-i-s')
+                . '_'
+                . substr(str_shuffle('ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'), 0, 6);
             if (!is_dir($dir) && !mkdir($dir, 0777, true)) {
                 throw new RuntimeException("Logger: cannot make the log folder $dir");
             }

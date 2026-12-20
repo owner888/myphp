@@ -1,9 +1,11 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Game;
 
-use MyPHP\UI\{Key, Painter};
+use MyPHP\UI\Key;
+use MyPHP\UI\Painter;
 
 /**
  * On-screen virtual handheld controller (D-Pad / Analog Stick + A, B, Start, Select buttons)
@@ -88,18 +90,18 @@ final class VirtualPad
         $dx = $px - $dpadCx;
         $dy = $py - $dpadCy;
         $dist = hypot($dx, $dy);
-        if ($dist <= $this->dpadRadius * 1.45 && $dist >= 10.0) {
+        if ($dist <= ($this->dpadRadius * 1.45) && $dist >= 10.0) {
             $norm = min(1.0, $dist / $this->dpadRadius);
             $this->axisX = ($dx / $dist) * $norm;
             $this->axisY = ($dy / $dist) * $norm;
-            if (abs($dx) >= abs($dy) * 0.55) {
+            if (abs($dx) >= (abs($dy) * 0.55)) {
                 if ($dx > 0) {
                     $this->right = true;
                 } else {
                     $this->left = true;
                 }
             }
-            if (abs($dy) >= abs($dx) * 0.55) {
+            if (abs($dy) >= (abs($dx) * 0.55)) {
                 if ($dy > 0) {
                     $this->down = true;
                 } else {
@@ -109,17 +111,17 @@ final class VirtualPad
         }
 
         // 2. Check A button (Confirm: Space / Return)
-        if (hypot($px - $ax, $py - $ay) <= $this->buttonRadius * 1.25) {
+        if (hypot($px - $ax, $py - $ay) <= ($this->buttonRadius * 1.25)) {
             $this->buttonA = true;
         }
 
         // 3. Check B button (Cancel: Escape / X)
-        if (hypot($px - $bx, $py - $by) <= $this->buttonRadius * 1.25) {
+        if (hypot($px - $bx, $py - $by) <= ($this->buttonRadius * 1.25)) {
             $this->buttonB = true;
         }
 
         // 4. Check Start / Menu pill button
-        if ($px >= $sx && $px <= $sx + $sw && $py >= $sy && $py <= $sy + $sh) {
+        if ($px >= $sx && $px <= ($sx + $sw) && $py >= $sy && $py <= ($sy + $sh)) {
             $this->buttonStart = true;
         }
 
@@ -163,9 +165,9 @@ final class VirtualPad
         $dpadCy = $h - 32.0 - $r;
 
         $ax = $w - 28.0 - $br;
-        $ay = $h - 48.0 - $br * 2.1;
+        $ay = $h - 48.0 - ($br * 2.1);
 
-        $bx = $ax - $br * 2.25;
+        $bx = $ax - ($br * 2.25);
         $by = $h - 32.0 - $br;
 
         $sw = 68.0;
@@ -202,37 +204,52 @@ final class VirtualPad
 
         $arm = $rad * 0.56;
         if ($this->up) {
-            $p->fill([$ox + $dpadCx - $arm * 0.5, $oy + $dpadCy - $rad + 4, $arm, $arm], $activeBg, 8.0, 0.78);
+            $p->fill([$ox + $dpadCx - ($arm * 0.5), $oy + $dpadCy - $rad + 4, $arm, $arm], $activeBg, 8.0, 0.78);
         }
         if ($this->down) {
-            $p->fill([$ox + $dpadCx - $arm * 0.5, $oy + $dpadCy + $rad - $arm - 4, $arm, $arm], $activeBg, 8.0, 0.78);
+            $p->fill([$ox + $dpadCx - ($arm * 0.5), $oy + $dpadCy + $rad - $arm - 4, $arm, $arm], $activeBg, 8.0, 0.78);
         }
         if ($this->left) {
-            $p->fill([$ox + $dpadCx - $rad + 4, $oy + $dpadCy - $arm * 0.5, $arm, $arm], $activeBg, 8.0, 0.78);
+            $p->fill([$ox + $dpadCx - $rad + 4, $oy + $dpadCy - ($arm * 0.5), $arm, $arm], $activeBg, 8.0, 0.78);
         }
         if ($this->right) {
-            $p->fill([$ox + $dpadCx + $rad - $arm - 4, $oy + $dpadCy - $arm * 0.5, $arm, $arm], $activeBg, 8.0, 0.78);
+            $p->fill([$ox + $dpadCx + $rad - $arm - 4, $oy + $dpadCy - ($arm * 0.5), $arm, $arm], $activeBg, 8.0, 0.78);
         }
 
         // Thumb knob
         $knobR = $rad * 0.36;
-        $kx = $ox + $dpadCx + $this->axisX * ($rad - $knobR - 4);
-        $ky = $oy + $dpadCy + $this->axisY * ($rad - $knobR - 4);
+        $kx = $ox + $dpadCx + ($this->axisX * ($rad - $knobR - 4));
+        $ky = $oy + $dpadCy + ($this->axisY * ($rad - $knobR - 4));
         $p->fill([$kx - $knobR, $ky - $knobR, $knobR * 2, $knobR * 2], 0xffffff, $knobR, 0.55);
 
         // 2. A Button
-        $p->fill([$ox + $ax - $br, $oy + $ay - $br, $br * 2, $br * 2], $this->buttonA ? 0x34d399 : $baseBg, $br, $this->buttonA ? 0.85 : 0.45);
+        $p->fill(
+            [$ox + $ax - $br, $oy + $ay - $br, $br * 2, $br * 2],
+            $this->buttonA ? 0x34d399 : $baseBg,
+            $br,
+            $this->buttonA ? 0.85 : 0.45,
+        );
         $p->stroke([$ox + $ax - $br, $oy + $ay - $br, $br * 2, $br * 2], $borderCol, $br, 1.5, 0.35);
         $p->text($ox + $ax - 5, $oy + $ay - 8, $this->labelA, 15.0, $textCol, 0.9);
 
         // 3. B Button
-        $p->fill([$ox + $bx - $br, $oy + $by - $br, $br * 2, $br * 2], $this->buttonB ? 0xfb7185 : $baseBg, $br, $this->buttonB ? 0.85 : 0.45);
+        $p->fill(
+            [$ox + $bx - $br, $oy + $by - $br, $br * 2, $br * 2],
+            $this->buttonB ? 0xfb7185 : $baseBg,
+            $br,
+            $this->buttonB ? 0.85 : 0.45,
+        );
         $p->stroke([$ox + $bx - $br, $oy + $by - $br, $br * 2, $br * 2], $borderCol, $br, 1.5, 0.35);
         $p->text($ox + $bx - 5, $oy + $by - 8, $this->labelB, 15.0, $textCol, 0.9);
 
         // 4. Start / Menu Pill Button
         if ($this->labelStart !== '') {
-            $p->fill([$ox + $sx, $oy + $sy, $sw, $sh], $this->buttonStart ? $activeBg : $baseBg, $sh * 0.5, $this->buttonStart ? 0.85 : 0.45);
+            $p->fill(
+                [$ox + $sx, $oy + $sy, $sw, $sh],
+                $this->buttonStart ? $activeBg : $baseBg,
+                $sh * 0.5,
+                $this->buttonStart ? 0.85 : 0.45,
+            );
             $p->stroke([$ox + $sx, $oy + $sy, $sw, $sh], $borderCol, $sh * 0.5, 1.2, 0.35);
             $p->text($ox + $sx + 15, $oy + $sy + 7, $this->labelStart, 12.0, $textCol, 0.9);
         }

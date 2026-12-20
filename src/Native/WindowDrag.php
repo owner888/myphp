@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -52,19 +53,28 @@ final class WindowDrag
     /** The press that may move a window. */
     public static function the(): self
     {
-        return self::$the ??= new self;
+        return self::$the ??= new self();
     }
 
     /** A press of the left button in window $win at $at. */
     public function down(int $win, array $at): void
     {
-        [$this->phase, $this->win, $this->press, $this->at, $this->clicks, $this->released] = [self::PRESSED, $win, $at, $at, 1, false];
+        [$this->phase, $this->win, $this->press, $this->at, $this->clicks, $this->released] = [
+            self::PRESSED,
+            $win,
+            $at,
+            $at,
+            1,
+            false,
+        ];
     }
 
     /** The press in window $win is a drag region's, its $clicks counted: NONE to wait, DRAG when it has already gone past the threshold with the button down, DOUBLE when a double click was already released. */
     public function arm(int $win, int $clicks): int
     {
-        if ($this->phase !== self::PRESSED || $this->win !== $win) { return self::NONE; }
+        if ($this->phase !== self::PRESSED || $this->win !== $win) {
+            return self::NONE;
+        }
         $this->clicks = $clicks;
         if ($this->released) {
             $this->phase = self::IDLE;
@@ -87,7 +97,9 @@ final class WindowDrag
                 return [false, false];
             case self::ARMED:
                 $this->at = $at;
-                if (self::distance($at, $this->press) < self::THRESHOLD) { return [true, false]; } // still a click
+                if (self::distance($at, $this->press) < self::THRESHOLD) {
+                    return [true, false];
+                } // still a click
                 $this->phase = self::DRAGGED;
                 return [true, true];
             case self::DRAGGED:
@@ -127,7 +139,9 @@ final class WindowDrag
     {
         self::watch();
         self::$window = $window;
-        if (self::$down !== null) { ObjC::msg('v:', self::$down, 'release'); }
+        if (self::$down !== null) {
+            ObjC::msg('v:', self::$down, 'release');
+        }
         self::$down = ObjC::msg('p:', $event, 'retain');
         self::the()->down(Mem::addr($window), self::point());
     }
@@ -155,35 +169,52 @@ final class WindowDrag
     /** The window server moves $window with the press, unless it is full screen: a full screen window dragged leaves its Space blank. */
     private static function perform($window): void
     {
-        if (self::$down === null || !ObjC::msg('b:', $window, 'isMovable') || (ObjC::msg('L:', $window, 'styleMask') & self::FULL_SCREEN)) { return; }
+        if (
+            self::$down === null
+            || !ObjC::msg('b:', $window, 'isMovable')
+            || ObjC::msg('L:', $window, 'styleMask') & self::FULL_SCREEN
+        ) {
+            return;
+        }
         ObjC::msg('v:p', $window, 'performWindowDragWithEvent:', self::$down);
     }
 
     /** Nook's performDoubleClick: what macOS is set to do on a double click of a title bar, none for a full screen window. */
     private static function doubleClick($window): void
     {
-        if (ObjC::msg('L:', $window, 'styleMask') & self::FULL_SCREEN) { return; }
+        if (ObjC::msg('L:', $window, 'styleMask') & self::FULL_SCREEN) {
+            return;
+        }
         $defaults = ObjC::msg('p:', ObjC::cls('NSUserDefaults'), 'standardUserDefaults');
         $set = ObjC::msg('p:p', $defaults, 'stringForKey:', ObjC::str('AppleActionOnDoubleClick'));
-        $action = self::doubleClickAction($set === null ? null : ObjC::phpStr($set), ObjC::msg('b:p', $defaults, 'boolForKey:', ObjC::str('AppleMiniaturizeOnDoubleClick')));
+        $action = self::doubleClickAction(
+            $set === null ? null : ObjC::phpStr($set),
+            ObjC::msg('b:p', $defaults, 'boolForKey:', ObjC::str('AppleMiniaturizeOnDoubleClick')),
+        );
         switch (strtolower($action)) {
-            case 'minimize': case 'miniaturize':
+            case 'minimize':
+            case 'miniaturize':
                 ObjC::msg('v:p', $window, 'performMiniaturize:', null);
                 return;
             case 'fill':
                 $screen = ObjC::msg('p:', $window, 'screen');
-                if ($screen === null || !(ObjC::msg('L:', $window, 'styleMask') & self::RESIZABLE)) { return; }
-                $f = ObjC::msg('r:', $window, 'frame'); $v = ObjC::msg('r:', $screen, 'visibleFrame');
+                if ($screen === null || !(ObjC::msg('L:', $window, 'styleMask') & self::RESIZABLE)) {
+                    return;
+                }
+                $f = ObjC::msg('r:', $window, 'frame');
+                $v = ObjC::msg('r:', $screen, 'visibleFrame');
                 $key = Mem::addr($window);
                 if (isset(self::$beforeFill[$key]) && [$f->x, $f->y, $f->w, $f->h] == [$v->x, $v->y, $v->w, $v->h]) {
-                    [$x, $y, $w, $h] = self::$beforeFill[$key]; unset(self::$beforeFill[$key]);
+                    [$x, $y, $w, $h] = self::$beforeFill[$key];
+                    unset(self::$beforeFill[$key]);
                 } else {
                     self::$beforeFill[$key] = [$f->x, $f->y, $f->w, $f->h];
                     [$x, $y, $w, $h] = [$v->x, $v->y, $v->w, $v->h];
                 }
                 ObjC::msg('v:rbb', $window, 'setFrame:display:animate:', ObjC::rect($x, $y, $w, $h), true, true);
                 return;
-            case 'zoom': case 'maximize':
+            case 'zoom':
+            case 'maximize':
                 ObjC::msg('v:p', $window, 'performZoom:', null);
                 return;
         }
@@ -201,24 +232,46 @@ final class WindowDrag
     /** Sees the drags and the release of a press before the window does: made once. */
     private static function watch(): void
     {
-        if (self::$monitor !== null) { return; }
-        $mask = 1 << 1 | 1 << 2 | 1 << 6; // left mouse down, up and dragged
-        self::$monitor = ObjC::msg('p:Lp', ObjC::cls('NSEvent'), 'addLocalMonitorForEventsMatchingMask:handler:', $mask, ObjC::block('p', function ($ev) {
-            $d = self::the();
-            if ($d->phase === self::IDLE) { return $ev; }
-            $type = ObjC::msg('L:', $ev, 'type');
-            if ($type === 6) { // NSEventTypeLeftMouseDragged
-                $w = ObjC::msg('p:', $ev, 'window');
-                if ($w === null || Mem::addr($w) !== $d->win) { return $ev; }
-                [$eat, $start] = $d->dragged(self::point());
-                if ($start) { self::perform($w); }
-                return $eat ? null : $ev;
-            }
-            if ($type === 1) { [$d->phase, $d->win] = [self::IDLE, 0]; return $ev; } // a press the window has yet to see, which notes itself if it may drag
-            if ($type === 2 && $d->up() && self::$window !== null) { // NSEventTypeLeftMouseUp of a region's double click that did not drag
-                self::doubleClick(self::$window);
-            }
-            return $ev;
-        }, false, 'p'));
+        if (self::$monitor !== null) {
+            return;
+        }
+        $mask = (1 << 1) | (1 << 2) | (1 << 6); // left mouse down, up and dragged
+        self::$monitor = ObjC::msg(
+            'p:Lp',
+            ObjC::cls('NSEvent'),
+            'addLocalMonitorForEventsMatchingMask:handler:',
+            $mask,
+            ObjC::block(
+                'p',
+                function ($ev) {
+                    $d = self::the();
+                    if ($d->phase === self::IDLE) {
+                        return $ev;
+                    }
+                    $type = ObjC::msg('L:', $ev, 'type');
+                    if ($type === 6) { // NSEventTypeLeftMouseDragged
+                        $w = ObjC::msg('p:', $ev, 'window');
+                        if ($w === null || Mem::addr($w) !== $d->win) {
+                            return $ev;
+                        }
+                        [$eat, $start] = $d->dragged(self::point());
+                        if ($start) {
+                            self::perform($w);
+                        }
+                        return $eat ? null : $ev;
+                    }
+                    if ($type === 1) {
+                        [$d->phase, $d->win] = [self::IDLE, 0];
+                        return $ev;
+                    } // a press the window has yet to see, which notes itself if it may drag
+                    if ($type === 2 && $d->up() && self::$window !== null) { // NSEventTypeLeftMouseUp of a region's double click that did not drag
+                        self::doubleClick(self::$window);
+                    }
+                    return $ev;
+                },
+                false,
+                'p',
+            ),
+        );
     }
 }

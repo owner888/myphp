@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Scene\Math;
@@ -34,22 +35,22 @@ final class Frustum
         // row 3: m[3], m[7], m[11], m[15]
         $rawPlanes = [
             // Left:   row3 + row0
-            [$m[3] + $m[0], $m[7] + $m[4], $m[11] + $m[8],  $m[15] + $m[12]],
+            [$m[3] + $m[0], $m[7] + $m[4], $m[11] + $m[8], $m[15] + $m[12]],
             // Right:  row3 - row0
-            [$m[3] - $m[0], $m[7] - $m[4], $m[11] - $m[8],  $m[15] - $m[12]],
+            [$m[3] - $m[0], $m[7] - $m[4], $m[11] - $m[8], $m[15] - $m[12]],
             // Bottom: row3 + row1
-            [$m[3] + $m[1], $m[7] + $m[5], $m[11] + $m[9],  $m[15] + $m[13]],
+            [$m[3] + $m[1], $m[7] + $m[5], $m[11] + $m[9], $m[15] + $m[13]],
             // Top:    row3 - row1
-            [$m[3] - $m[1], $m[7] - $m[5], $m[11] - $m[9],  $m[15] - $m[13]],
+            [$m[3] - $m[1], $m[7] - $m[5], $m[11] - $m[9], $m[15] - $m[13]],
             // Near:   row2 (for [0, 1] depth convention)
-            [$m[2],         $m[6],         $m[10],          $m[14]],
+            [$m[2], $m[6], $m[10], $m[14]],
             // Far:    row3 - row2
             [$m[3] - $m[2], $m[7] - $m[6], $m[11] - $m[10], $m[15] - $m[14]],
         ];
 
         $planes = [];
         foreach ($rawPlanes as [$a, $b, $c, $d]) {
-            $len = sqrt($a * $a + $b * $b + $c * $c);
+            $len = sqrt(($a * $a) + ($b * $b) + ($c * $c));
             if ($len > 1e-6) {
                 $inv = 1.0 / $len;
                 $planes[] = [$a * $inv, $b * $inv, $c * $inv, $d * $inv];
@@ -69,7 +70,7 @@ final class Frustum
         $z = $center->z;
 
         foreach ($this->planes as [$nx, $ny, $nz, $d]) {
-            if ($nx * $x + $ny * $y + $nz * $z + $d < -$radius) {
+            if ((($nx * $x) + ($ny * $y) + ($nz * $z) + $d) < -$radius) {
                 return false;
             }
         }

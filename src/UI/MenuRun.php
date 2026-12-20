@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -18,5 +19,9 @@ final class MenuRun
     /** That an item reported the choice. */
     public bool $chosen = false;
 
-    public function __construct(public bool $collect = false, public int $choice = 0, public string $label = '') {}
+    public function __construct(
+        public bool $collect = false,
+        public int $choice = 0,
+        public string $label = '',
+    ) {}
 }

@@ -1,4 +1,5 @@
 <?php
+
 // Copyright 2020 The Ebiten Authors
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
@@ -22,5 +23,16 @@ namespace MyPHP\UI\Shader\Ir;
 /** The kinds of a statement (shaderir's StmtType), as Go's values. @internal */
 final class StmtType
 {
-    public const EXPR_STMT = 0, BLOCK_STMT = 1, ASSIGN = 2, INIT = 3, IF = 4, FOR = 5, CONTINUE = 6, BREAK = 7, RETURN = 8, DISCARD = 9;
+    public const
+        EXPR_STMT = 0,
+        BLOCK_STMT = 1,
+        ASSIGN = 2,
+        INIT = 3,
+        IF = 4,
+        FOR = 5,
+        CONTINUE = 6,
+        BREAK = 7,
+        RETURN = 8,
+        DISCARD = 9
+    ;
 }

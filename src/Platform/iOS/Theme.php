@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\iOS;
@@ -15,7 +16,11 @@ final class Theme implements Platform\Theme
     public function setSource(\MyPHP\ThemeSource $source): void
     {
         $this->source = $source;
-        iOS::ffi()->myphp_ios_set_interface_style(match ($source) { \MyPHP\ThemeSource::Light => 1, \MyPHP\ThemeSource::Dark => 2, \MyPHP\ThemeSource::System => 0 }); // UIUserInterfaceStyle, on the main queue (UIKit asserts otherwise)
+        iOS::ffi()->myphp_ios_set_interface_style(match ($source) {
+            \MyPHP\ThemeSource::Light => 1,
+            \MyPHP\ThemeSource::Dark => 2,
+            \MyPHP\ThemeSource::System => 0,
+        }); // UIUserInterfaceStyle, on the main queue (UIKit asserts otherwise)
     }
 
     public function isDark(): bool
@@ -41,5 +46,4 @@ final class Theme implements Platform\Theme
             textScale: $f->myphp_ios_text_scale(),
         );
     }
-
 }

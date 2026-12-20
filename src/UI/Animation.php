@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -72,8 +73,11 @@ final class Animation
      *
      * SwiftUI's Spring(response:dampingRatio:) is duration: response, bounce: 1 - dampingRatio.
      */
-    public static function interpolatingSpring(float $duration = SpringOptions::DEFAULT_DURATION, float $bounce = 0.0, float $initialVelocity = 0.0): self
-    {
+    public static function interpolatingSpring(
+        float $duration = SpringOptions::DEFAULT_DURATION,
+        float $bounce = 0.0,
+        float $initialVelocity = 0.0,
+    ): self {
         Motion::finite('animation', $initialVelocity);
         return new self(spring: new SpringOptions($duration, $bounce), initialVelocity: $initialVelocity);
     }

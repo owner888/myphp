@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Linux;
@@ -6,8 +7,8 @@ namespace MyPHP\Platform\Linux;
 use Closure;
 use FFI;
 use FFI\CData;
-use RuntimeException;
 use MyPHP\Native\Mem;
+use RuntimeException;
 
 /**
  * GTK 3, GDK, GLib and GObject over one FFI instance:
@@ -27,7 +28,7 @@ final class Gtk
             return self::$f;
         }
         try {
-        self::$f = FFI::cdef('
+            self::$f = FFI::cdef('
             typedef int gboolean; typedef unsigned int guint; typedef unsigned long gulong; typedef void* gpointer;
             typedef int (*CbEvent)(void*, void*, void*);
             typedef void (*CbWidget)(void*, void*);
@@ -331,7 +332,13 @@ final class Gtk
             void cairo_region_destroy(void*);
         ', 'libgtk-3.so.0');
         } catch (FFI\Exception $e) { // the system's GTK 3 missing: say what to install, not only that a library did not load
-            throw new RuntimeException('native UI on Linux needs GTK 3, which is not installed: sudo apt install libgtk-3-0 (Debian, Ubuntu) or sudo dnf install gtk3 (Fedora); myphp doctor checks it (' . $e->getMessage() . ')', 0, $e);
+            throw new RuntimeException(
+                'native UI on Linux needs GTK 3, which is not installed: sudo apt install libgtk-3-0 (Debian, Ubuntu) or sudo dnf install gtk3 (Fedora); myphp doctor checks it ('
+                . $e->getMessage()
+                . ')',
+                0,
+                $e,
+            );
         }
         return self::$f;
     }
@@ -344,7 +351,9 @@ final class Gtk
     {
         $e = self::ffi()->cast('GError*', $error[0]);
         $message = $e === null ? 'failed' : \FFI::string($e->message);
-        if ($e !== null) { self::ffi()->g_error_free($e); }
+        if ($e !== null) {
+            self::ffi()->g_error_free($e);
+        }
         throw new RuntimeException("myphp: $what: $message");
     }
 
@@ -363,17 +372,21 @@ final class Gtk
     {
         $f = self::ffi();
         $h = match ($kind) {
-            'event' => $f->new('HEvent', false), 'widget' => $f->new('HWidget', false),
-            'size' => $f->new('HSize', false), 'string' => $f->new('HString', false),
-            'dragAt' => $f->new('HDragAt', false), 'dragLeave' => $f->new('HDragLeave', false), 'dragReceived' => $f->new('HDragReceived', false),
-            'dragGet' => $f->new('HDragGet', false), 'dragFailed' => $f->new('HDragFailed', false),
+            'event' => $f->new('HEvent', false),
+            'widget' => $f->new('HWidget', false),
+            'size' => $f->new('HSize', false),
+            'string' => $f->new('HString', false),
+            'dragAt' => $f->new('HDragAt', false),
+            'dragLeave' => $f->new('HDragLeave', false),
+            'dragReceived' => $f->new('HDragReceived', false),
+            'dragGet' => $f->new('HDragGet', false),
+            'dragFailed' => $f->new('HDragFailed', false),
             'focus' => $f->new('HFocus', false),
         };
         $h->fn = $fn;
         self::$kept[Mem::addr($obj)][] = $h;
         $f->g_signal_connect_data($obj, $signal, $f->cast('void*', $h->fn), null, null, 0);
     }
-
 
     /**
      * Connects the C function of holder $fn, made once and kept by its
@@ -431,7 +444,13 @@ final class Gtk
         $f = self::ffi();
         $key = ++self::$nextKey;
         self::$sources[$key] = $fn;
-        self::$ids[$key] = $f->g_timeout_add_full(0, max(0, (int)round($seconds * 1000)), self::sourceFn(), $f->cast('void*', $key), null); // G_PRIORITY_DEFAULT
+        self::$ids[$key] = $f->g_timeout_add_full(
+            0,
+            max(0, (int) round($seconds * 1000)),
+            self::sourceFn(),
+            $f->cast('void*', $key),
+            null,
+        ); // G_PRIORITY_DEFAULT
         return $key;
     }
 

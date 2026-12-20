@@ -1,9 +1,11 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Glass;
 
-use MyPHP\UI\{Material, Painter};
+use MyPHP\UI\Material;
+use MyPHP\UI\Painter;
 
 /**
  * A system material of WindowOptions::$vibrancy's names (titlebar,
@@ -22,8 +24,10 @@ final class Vibrancy implements Material
 
     private Blur $blur;
 
-    public function __construct(public readonly string $name, public readonly bool $dark)
-    {
+    public function __construct(
+        public readonly string $name,
+        public readonly bool $dark,
+    ) {
         $this->blur = new Blur(self::BLUR);
     }
 

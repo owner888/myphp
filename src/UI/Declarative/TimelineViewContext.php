@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
@@ -8,8 +9,9 @@ final class TimelineViewContext
 {
     public readonly \DateTimeImmutable $date;
 
-    public function __construct(public readonly int $nanoseconds)
-    {
+    public function __construct(
+        public readonly int $nanoseconds,
+    ) {
         $this->date = new \DateTimeImmutable();
     }
 }

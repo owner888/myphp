@@ -1,11 +1,15 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
 
 use FFI;
 use FFI\CData;
-use MyPHP\Text\{Font, Glyph, Span, Style};
+use MyPHP\Text\Font;
+use MyPHP\Text\Glyph;
+use MyPHP\Text\Span;
+use MyPHP\Text\Style;
 use RuntimeException;
 
 /**
@@ -46,8 +50,9 @@ final class DWriteEngine implements \MyPHP\Text\Engine
     /** @var list<array{x: float, face: CData, size: float, rtl: bool, pos: int, n: int, glyphs: list<int>, advances: list<float>, offsets: list<array{0: float, 1: float}>, clusters: list<int>}> */
     private array $drawing = [];
 
-    public function __construct(private DWrite $d)
-    {
+    public function __construct(
+        private DWrite $d,
+    ) {
         $this->f = $d->f;
     }
 
@@ -56,9 +61,12 @@ final class DWriteEngine implements \MyPHP\Text\Engine
     {
         $key = strtolower($family);
         if (!isset($this->exists[$key])) {
-            $index = $this->f->new('uint32_t'); $exists = $this->f->new('int32_t');
+            $index = $this->f->new('uint32_t');
+            $exists = $this->f->new('int32_t');
             $c = $this->d->system;
-            $this->exists[$key] = ($c->v->FindFamilyName)($c, $this->d->wide($family), FFI::addr($index), FFI::addr($exists)) >= 0 && $exists->cdata !== 0;
+            $this->exists[$key] =
+                ($c->v->FindFamilyName)($c, $this->d->wide($family), FFI::addr($index), FFI::addr($exists)) >= 0
+                && $exists->cdata !== 0;
         }
         return $this->exists[$key];
     }
@@ -69,14 +77,20 @@ final class DWriteEngine implements \MyPHP\Text\Engine
         foreach (Style::familyList($list) as $f) {
             if (($g = Style::generic($f)) !== '') {
                 foreach (self::GENERIC[$g] as $name) {
-                    if ($this->hasSystem($name)) { return $name; }
+                    if ($this->hasSystem($name)) {
+                        return $name;
+                    }
                 }
                 continue;
             }
-            if ($this->hasSystem($f)) { return $f; }
+            if ($this->hasSystem($f)) {
+                return $f;
+            }
         }
         foreach (self::GENERIC['system-ui'] as $name) {
-            if ($this->hasSystem($name)) { return $name; }
+            if ($this->hasSystem($name)) {
+                return $name;
+            }
         }
         return 'Segoe UI';
     }
@@ -91,17 +105,29 @@ final class DWriteEngine implements \MyPHP\Text\Engine
     private function format(Style $style): ?CData
     {
         $family = $this->family($style->family);
-        $key = "$family\0{$style->weight()}\0" . (int)$style->italic . "\0{$style->fontSize()}\0{$style->lang}";
+        $key = "$family\0{$style->weight()}\0" . (int) $style->italic . "\0{$style->fontSize()}\0{$style->lang}";
         if (isset($this->formats[$key])) {
             return $this->formats[$key];
         }
         if (count($this->formats) >= 256) {
-            foreach ($this->formats as $fmt) { Com::release($fmt); }
+            foreach ($this->formats as $fmt) {
+                Com::release($fmt);
+            }
             $this->formats = [];
         }
         $out = $this->f->new('void *');
         $fac = $this->d->factory;
-        $hr = ($fac->v->CreateTextFormat)($fac, $this->d->wide($family), $this->d->system, $style->weight(), $style->italic ? 2 : 0, 5, $style->fontSize(), $this->locale($style->lang), FFI::addr($out));
+        $hr = ($fac->v->CreateTextFormat)(
+            $fac,
+            $this->d->wide($family),
+            $this->d->system,
+            $style->weight(),
+            $style->italic ? 2 : 0,
+            5,
+            $style->fontSize(),
+            $this->locale($style->lang),
+            FFI::addr($out),
+        );
         if ($hr < 0 || FFI::isNull($out)) {
             return null;
         }
@@ -111,7 +137,7 @@ final class DWriteEngine implements \MyPHP\Text\Engine
     public function font(Style $style): ?Font
     {
         $family = $this->family($style->family);
-        $key = "$family\0{$style->weight()}\0" . (int)$style->italic;
+        $key = "$family\0{$style->weight()}\0" . (int) $style->italic;
         if (!array_key_exists($key, $this->faces)) {
             $this->faces[$key] = $this->matchFace($family, $style->weight(), $style->italic);
         }
@@ -124,11 +150,17 @@ final class DWriteEngine implements \MyPHP\Text\Engine
     {
         $f = $this->f;
         $c = $this->d->system;
-        $index = $f->new('uint32_t'); $exists = $f->new('int32_t');
-        if (($c->v->FindFamilyName)($c, $this->d->wide($family), FFI::addr($index), FFI::addr($exists)) < 0 || $exists->cdata === 0) {
+        $index = $f->new('uint32_t');
+        $exists = $f->new('int32_t');
+        if (
+            ($c->v->FindFamilyName)($c, $this->d->wide($family), FFI::addr($index), FFI::addr($exists)) < 0
+            || $exists->cdata === 0
+        ) {
             return null;
         }
-        $fam = $f->new('void *'); $font = $f->new('void *'); $face = $f->new('void *');
+        $fam = $f->new('void *');
+        $font = $f->new('void *');
+        $face = $f->new('void *');
         if (($c->v->GetFontFamily)($c, $index->cdata, FFI::addr($fam)) < 0) {
             return null;
         }
@@ -159,9 +191,22 @@ final class DWriteEngine implements \MyPHP\Text\Engine
         ($fc->v->GetMetrics)($fc, FFI::addr($m));
         $em = $size / max($m->designUnitsPerEm, 1);
         // DirectWrite's underline and strikethrough positions are their tops, above the baseline; Font's centers are below it.
-        $uTop = $m->underlinePosition * $em; $uThick = $m->underlineThickness * $em;
-        $sTop = $m->strikethroughPosition * $em; $sThick = $m->strikethroughThickness * $em;
-        return $this->byId[$id] = $this->fonts[$key] = new Font($size, $m->ascent * $em, $m->descent * $em, $m->lineGap * $em, $id, -$uTop + $uThick / 2, $uThick, -$sTop + $sThick / 2, $sThick);
+        $uTop = $m->underlinePosition * $em;
+        $uThick = $m->underlineThickness * $em;
+        $sTop = $m->strikethroughPosition * $em;
+        $sThick = $m->strikethroughThickness * $em;
+        return $this->byId[$id] =
+            $this->fonts[$key] = new Font(
+                $size,
+                $m->ascent * $em,
+                $m->descent * $em,
+                $m->lineGap * $em,
+                $id,
+                -$uTop + ($uThick / 2),
+                $uThick,
+                -$sTop + ($sThick / 2),
+                $sThick,
+            );
     }
 
     /** @internal DWrite's: the last Font of face $id, whose size rasterize() takes */
@@ -190,7 +235,9 @@ final class DWriteEngine implements \MyPHP\Text\Engine
             $english = $this->d->wide('en-us');
             for ($i = 0, $n = ($c->v->GetFontFamilyCount)($c); $i < $n; $i++) {
                 $fam = $f->new('void *');
-                if (($c->v->GetFontFamily)($c, $i, FFI::addr($fam)) < 0) { continue; }
+                if (($c->v->GetFontFamily)($c, $i, FFI::addr($fam)) < 0) {
+                    continue;
+                }
                 $family = $f->cast('IDWriteFontFamily *', $fam);
                 $names = $f->new('void *');
                 $name = '';
@@ -209,7 +256,9 @@ final class DWriteEngine implements \MyPHP\Text\Engine
                     Com::release($font);
                 }
                 Com::release($fam);
-                if ($name !== '') { $out[] = [$name, $mono]; }
+                if ($name !== '') {
+                    $out[] = [$name, $mono];
+                }
             }
             usort($out, fn(array $a, array $b): int => strcasecmp($a[0], $b[0]));
             $this->systemFamilies = $out;
@@ -221,8 +270,13 @@ final class DWriteEngine implements \MyPHP\Text\Engine
     private function localized(CData $strs, CData $english): string
     {
         $f = $this->f;
-        $index = $f->new('uint32_t'); $exists = $f->new('int32_t');
-        $i = ($strs->v->FindLocaleName)($strs, $english, FFI::addr($index), FFI::addr($exists)) >= 0 && $exists->cdata !== 0 ? $index->cdata : 0;
+        $index = $f->new('uint32_t');
+        $exists = $f->new('int32_t');
+        $i =
+            ($strs->v->FindLocaleName)($strs, $english, FFI::addr($index), FFI::addr($exists)) >= 0
+            && $exists->cdata !== 0
+                ? $index->cdata
+                : 0;
         $len = $f->new('uint32_t');
         if (($strs->v->GetStringLength)($strs, $i, FFI::addr($len)) < 0) {
             return '';
@@ -231,7 +285,7 @@ final class DWriteEngine implements \MyPHP\Text\Engine
         if (($strs->v->GetString)($strs, $i, $buf, $len->cdata + 1) < 0) {
             return '';
         }
-        return (string)iconv('UTF-16LE', 'UTF-8', FFI::string($buf, $len->cdata * 2));
+        return (string) iconv('UTF-16LE', 'UTF-8', FFI::string($buf, $len->cdata * 2));
     }
 
     /** The renderer of PHP's the layouts draw to: each glyph run copied as it comes (the reference implementation's textRenderer, collect). */
@@ -245,7 +299,15 @@ final class DWriteEngine implements \MyPHP\Text\Engine
         // IUnknown, IDWritePixelSnapping and IDWriteTextRenderer are itself; no other, as IDWriteTextRenderer1, whose
         // methods past these DirectWrite would call.
         $vt->QueryInterface = function ($self, $iid, $out) {
-            if (in_array(Com::iid($iid), ['00000000-0000-0000-c000-000000000046', 'eaf3a2da-ecf4-4d24-b644-b34f6842024b', 'ef8a8135-5cc6-45fe-8825-c5a0724eb819'], true)) {
+            if (in_array(
+                Com::iid($iid),
+                [
+                    '00000000-0000-0000-c000-000000000046',
+                    'eaf3a2da-ecf4-4d24-b644-b34f6842024b',
+                    'ef8a8135-5cc6-45fe-8825-c5a0724eb819',
+                ],
+                true,
+            )) {
                 $out[0] = $self;
                 return 0;
             }
@@ -254,20 +316,45 @@ final class DWriteEngine implements \MyPHP\Text\Engine
         };
         $vt->AddRef = fn($self) => 1;
         $vt->Release = fn($self) => 1;
-        $vt->IsPixelSnappingDisabled = function ($self, $context, $disabled) { $disabled[0] = 1; return 0; };
-        $vt->GetCurrentTransform = function ($self, $context, $m) { foreach ([1.0, 0.0, 0.0, 1.0, 0.0, 0.0] as $i => $v) { $m[$i] = $v; } return 0; };
-        $vt->GetPixelsPerDip = function ($self, $context, $ppd) { $ppd[0] = 1.0; return 0; };
+        $vt->IsPixelSnappingDisabled = function ($self, $context, $disabled) {
+            $disabled[0] = 1;
+            return 0;
+        };
+        $vt->GetCurrentTransform = function ($self, $context, $m) {
+            foreach ([1.0, 0.0, 0.0, 1.0, 0.0, 0.0] as $i => $v) {
+                $m[$i] = $v;
+            }
+            return 0;
+        };
+        $vt->GetPixelsPerDip = function ($self, $context, $ppd) {
+            $ppd[0] = 1.0;
+            return 0;
+        };
         $vt->DrawGlyphRun = function ($self, $context, $x, $y, $measuring, $run, $desc, $effect) {
             $n = $run->glyphCount;
             // The face a pointer of its own: the run is DirectWrite's, gone once Draw returns.
-            $r = ['x' => (float)$x, 'face' => $this->d->typed($run->fontFace, 'void *'), 'size' => $run->fontEmSize, 'rtl' => ($run->bidiLevel & 1) !== 0,
-                'pos' => $desc->textPosition, 'n' => $desc->stringLength, 'glyphs' => [], 'advances' => [], 'offsets' => [], 'clusters' => []];
+            $r = [
+                'x' => (float) $x,
+                'face' => $this->d->typed($run->fontFace, 'void *'),
+                'size' => $run->fontEmSize,
+                'rtl' => ($run->bidiLevel & 1) !== 0,
+                'pos' => $desc->textPosition,
+                'n' => $desc->stringLength,
+                'glyphs' => [],
+                'advances' => [],
+                'offsets' => [],
+                'clusters' => [],
+            ];
             for ($i = 0; $i < $n; $i++) {
                 $r['glyphs'][] = $run->glyphIndices[$i];
                 $r['advances'][] = $run->glyphAdvances[$i];
-                $r['offsets'][] = FFI::isNull($run->glyphOffsets) ? [0.0, 0.0] : [$run->glyphOffsets[$i]->advanceOffset, $run->glyphOffsets[$i]->ascenderOffset];
+                $r['offsets'][] = FFI::isNull($run->glyphOffsets)
+                    ? [0.0, 0.0]
+                    : [$run->glyphOffsets[$i]->advanceOffset, $run->glyphOffsets[$i]->ascenderOffset];
             }
-            for ($i = 0; $i < $desc->stringLength && !FFI::isNull($desc->clusterMap); $i++) { $r['clusters'][] = $desc->clusterMap[$i]; }
+            for ($i = 0; $i < $desc->stringLength && !FFI::isNull($desc->clusterMap); $i++) {
+                $r['clusters'][] = $desc->clusterMap[$i];
+            }
             $this->drawing[] = $r;
             return 0;
         };
@@ -287,12 +374,16 @@ final class DWriteEngine implements \MyPHP\Text\Engine
         }
         $f = $this->f;
         // The text in UTF-16, the rune of each code unit and of the end, and the code unit of each rune.
-        $utf16 = ''; $index = []; $units = [0];
+        $utf16 = '';
+        $index = [];
+        $units = [0];
         foreach ($runes as $i => $r) {
             $r = $r >= 0xD800 && $r < 0xE000 || $r > 0x10FFFF ? 0xFFFD : $r;
-            $utf16 .= (string)iconv('UTF-8', 'UTF-16LE', mb_chr($r, 'UTF-8'));
+            $utf16 .= (string) iconv('UTF-8', 'UTF-16LE', mb_chr($r, 'UTF-8'));
             $index[] = $i;
-            if ($r >= 0x10000) { $index[] = $i; }
+            if ($r >= 0x10000) {
+                $index[] = $i;
+            }
             $units[] = $units[$i] + ($r >= 0x10000 ? 2 : 1);
         }
         $n = strlen($utf16) >> 1;
@@ -302,7 +393,18 @@ final class DWriteEngine implements \MyPHP\Text\Engine
         // A line as wide as the width fits it: the layout that gave the width may come out a rounding under it.
         $out = $f->new('void *');
         $fac = $this->d->factory;
-        if (($fac->v->CreateTextLayout)($fac, $text, $n, $format, $width > 0 ? $width + 1e-3 : 0.0, (float)(1 << 24), FFI::addr($out)) < 0 || FFI::isNull($out)) {
+        if (
+            ($fac->v->CreateTextLayout)(
+                $fac,
+                $text,
+                $n,
+                $format,
+                $width > 0 ? $width + 1e-3 : 0.0,
+                (float) (1 << 24),
+                FFI::addr($out),
+            ) < 0
+            || FFI::isNull($out)
+        ) {
             return [];
         }
         $layout = $f->cast('IDWriteTextLayout *', $out);
@@ -329,7 +431,9 @@ final class DWriteEngine implements \MyPHP\Text\Engine
         } finally {
             Com::release($out);
         }
-        $lines = []; $ends = []; $pos = 0;
+        $lines = [];
+        $ends = [];
+        $pos = 0;
         for ($i = 0; $i < $count->cdata; $i++) {
             $start = $index[min($pos, $n)];
             $pos += $metrics[$i]->length;
@@ -338,8 +442,12 @@ final class DWriteEngine implements \MyPHP\Text\Engine
         }
         foreach ($runs as $r) {
             $li = 0;
-            while ($li < count($ends) && $ends[$li] <= $r['pos']) { $li++; }
-            if ($li >= count($lines) || $r['pos'] + $r['n'] > $n) { continue; }
+            while ($li < count($ends) && $ends[$li] <= $r['pos']) {
+                $li++;
+            }
+            if ($li >= count($lines) || ($r['pos'] + $r['n']) > $n) {
+                continue;
+            }
             $lines[$li]['runs'][] = $this->run($r, $index);
         }
         return $lines;
@@ -365,15 +473,25 @@ final class DWriteEngine implements \MyPHP\Text\Engine
             $to = max($from, min($sp->end, $count));
             $r = $range($from, $to);
             $from = $to;
-            if ($r->length === 0) { continue; }
+            if ($r->length === 0) {
+                continue;
+            }
             if ($sp->family !== '') {
                 ($layout->v->SetFontCollection)($layout, $this->d->system, $r);
                 ($layout->v->SetFontFamilyName)($layout, $this->d->wide($this->family($sp->family)), $r);
             }
-            if ($sp->weight > 0) { ($layout->v->SetFontWeight)($layout, min($sp->weight, 999), $r); }
-            if ($sp->italic) { ($layout->v->SetFontStyle)($layout, 2, $r); }
-            if ($sp->size > 0) { ($layout->v->SetFontSize)($layout, $sp->size, $r); }
-            if ($sp->lang !== '') { ($layout->v->SetLocaleName)($layout, $this->d->wide($sp->lang), $r); }
+            if ($sp->weight > 0) {
+                ($layout->v->SetFontWeight)($layout, min($sp->weight, 999), $r);
+            }
+            if ($sp->italic) {
+                ($layout->v->SetFontStyle)($layout, 2, $r);
+            }
+            if ($sp->size > 0) {
+                ($layout->v->SetFontSize)($layout, $sp->size, $r);
+            }
+            if ($sp->lang !== '') {
+                ($layout->v->SetLocaleName)($layout, $this->d->wide($sp->lang), $r);
+            }
             $this->spacing($layout, $sp->letterSpacing, $r);
         }
     }
@@ -407,9 +525,13 @@ final class DWriteEngine implements \MyPHP\Text\Engine
         for ($k = 0; $k < $nc;) {
             $g0 = $r['clusters'][$k];
             $k1 = $k + 1;
-            while ($k1 < $nc && $r['clusters'][$k1] === $g0) { $k1++; }
+            while ($k1 < $nc && $r['clusters'][$k1] === $g0) {
+                $k1++;
+            }
             $g1 = $k1 < $nc ? $r['clusters'][$k1] : $ng;
-            for ($g = $g0; $g < min($g1, $ng); $g++) { $first[$g] = $k; }
+            for ($g = $g0; $g < min($g1, $ng); $g++) {
+                $first[$g] = $k;
+            }
             $k = $k1;
         }
         $pen = $r['x'];
@@ -423,7 +545,17 @@ final class DWriteEngine implements \MyPHP\Text\Engine
                 $x = $pen + $dx;
                 $pen += $advance;
             }
-            $out['glyphs'][] = new Glyph($font, $id, $font->size, $x, -$up, $advance, $index[$r['pos'] + $first[$i]], 0, $r['rtl']);
+            $out['glyphs'][] = new Glyph(
+                $font,
+                $id,
+                $font->size,
+                $x,
+                -$up,
+                $advance,
+                $index[$r['pos'] + $first[$i]],
+                0,
+                $r['rtl'],
+            );
         }
         return $out;
     }

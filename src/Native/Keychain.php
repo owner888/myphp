@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -21,6 +22,7 @@ final class Keychain
 {
     private const ITEM_NOT_FOUND = -25300, DUPLICATE_ITEM = -25299;
     private const UTF8 = 0x08000100;
+
     private static ?FFI $c = null;
 
     private static function c(): FFI
@@ -57,7 +59,12 @@ final class Keychain
     private static function dict(array $kv)
     {
         $c = self::c();
-        $d = $c->CFDictionaryCreateMutable(null, 0, FFI::addr($c->kCFTypeDictionaryKeyCallBacks), FFI::addr($c->kCFTypeDictionaryValueCallBacks));
+        $d = $c->CFDictionaryCreateMutable(
+            null,
+            0,
+            FFI::addr($c->kCFTypeDictionaryKeyCallBacks),
+            FFI::addr($c->kCFTypeDictionaryValueCallBacks),
+        );
         foreach ($kv as [$k, $v]) {
             $c->CFDictionarySetValue($d, $k, $v);
         }
@@ -82,7 +89,11 @@ final class Keychain
     private static function query($service, $account): array
     {
         $c = self::c();
-        return [[$c->kSecClass, $c->kSecClassGenericPassword], [$c->kSecAttrService, $service], [$c->kSecAttrAccount, $account]];
+        return [
+            [$c->kSecClass, $c->kSecClassGenericPassword],
+            [$c->kSecAttrService, $service],
+            [$c->kSecAttrAccount, $account],
+        ];
     }
 
     /** The error of status $s, with the system's message; SecretNotFound for no item. */
@@ -98,7 +109,7 @@ final class Keychain
         $msg = 'unknown error';
         $str = $c->SecCopyErrorMessageString($s, null);
         if ($str !== null) {
-            $size = 4 * $c->CFStringGetLength($str) + 1;
+            $size = (4 * $c->CFStringGetLength($str)) + 1;
             $buf = $c->new("char[$size]");
             if ($c->CFStringGetCString($str, $buf, $size, self::UTF8)) {
                 $msg = FFI::string($buf);
@@ -145,7 +156,11 @@ final class Keychain
     {
         $c = self::c();
         return self::with([$service, $account], function ($svc, $acc) use ($c): string {
-            $q = self::dict([...self::query($svc, $acc), [$c->kSecReturnData, $c->kCFBooleanTrue], [$c->kSecMatchLimit, $c->kSecMatchLimitOne]]);
+            $q = self::dict([
+                ...self::query($svc, $acc),
+                [$c->kSecReturnData, $c->kCFBooleanTrue],
+                [$c->kSecMatchLimit, $c->kSecMatchLimitOne],
+            ]);
             $out = $c->new('CFTypeRef[1]');
             try {
                 self::status('read', $c->SecItemCopyMatching($q, $out));

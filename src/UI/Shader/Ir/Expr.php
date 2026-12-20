@@ -1,4 +1,5 @@
 <?php
+
 // Copyright 2020 The Ebiten Authors
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
@@ -43,7 +44,11 @@ final class Expr
     /** The swizzle of a SWIZZLING_EXPR spelled in its set (shaderir's SourceSwizzling). */
     public function sourceSwizzling(): string
     {
-        $names = match ($this->swizzlingSet) { SwizzlingSet::RGBA => 'rgba', SwizzlingSet::STPQ => 'stpq', default => null };
+        $names = match ($this->swizzlingSet) {
+            SwizzlingSet::RGBA => 'rgba',
+            SwizzlingSet::STPQ => 'stpq',
+            default => null,
+        };
         return $names === null ? $this->swizzling : strtr($this->swizzling, 'xyzw', $names);
     }
 }

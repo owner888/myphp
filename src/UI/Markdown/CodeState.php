@@ -1,9 +1,11 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Markdown;
 
-use MyPHP\UI\Editor\{Languages, Tokenizer};
+use MyPHP\UI\Editor\Languages;
+use MyPHP\UI\Editor\Tokenizer;
 use MyPHP\UI\ScrollState;
 
 /**
@@ -29,8 +31,9 @@ final class CodeState
     public int $copiedAt = 0;
     public ScrollState $scroll;
 
-    public function __construct(public readonly string $lang)
-    {
+    public function __construct(
+        public readonly string $lang,
+    ) {
         $l = $lang !== '' ? Languages::named($lang) : null;
         $this->tok = $l?->tokenizer;
         $this->scroll = new ScrollState();

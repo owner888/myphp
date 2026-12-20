@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -35,7 +36,10 @@ final class Handle
             $this->bindings[$rt] = new class($this->pending) {
                 public int $id = 0, $frame = -1, $pass = -1;
                 public ?Node $node = null;
-                public function __construct(public bool $requested) {}
+
+                public function __construct(
+                    public bool $requested,
+                ) {}
             };
             $this->pending = false;
             $rt->addHandle($this);
@@ -46,12 +50,15 @@ final class Handle
     /** Asks for the focus, waiting while the control is not built; $c selects the window, which a handle bound in several needs. */
     public function focus(?Context $c = null): void
     {
-        $rt = $c?->runtime; $b = null;
+        $rt = $c?->runtime;
+        $b = null;
         if ($c !== null) {
             $b = $this->binding($rt, true);
         } else {
             foreach ($this->bindings as $r => $candidate) {
-                if ($b !== null) { throw new \LogicException('Handle::focus needs a Context when bound in several windows'); }
+                if ($b !== null) {
+                    throw new \LogicException('Handle::focus needs a Context when bound in several windows');
+                }
                 [$rt, $b] = [$r, $candidate];
             }
             if ($b === null) {
@@ -75,11 +82,15 @@ final class Handle
     public function cancelFocus(?Context $c = null): void
     {
         if ($c !== null) {
-            if (($b = $this->binding($c->runtime, false)) !== null) { $b->requested = false; }
+            if (($b = $this->binding($c->runtime, false)) !== null) {
+                $b->requested = false;
+            }
             return;
         }
         $this->pending = false;
-        foreach ($this->bindings as $b) { $b->requested = false; }
+        foreach ($this->bindings as $b) {
+            $b->requested = false;
+        }
     }
 
     /** Whether the control has the keyboard focus in $c's window, as the last frame committed it. */
@@ -107,7 +118,9 @@ final class Handle
     public function resolve(Context $c): ?Node
     {
         $b = $this->binding($c->runtime, false);
-        return $b !== null && $b->frame === $c->runtime->frameNumber && $b->pass === $c->runtime->pass ? $b->node : null;
+        return $b !== null && $b->frame === $c->runtime->frameNumber && $b->pass === $c->runtime->pass
+            ? $b->node
+            : null;
     }
 
     /** Runs $fn when $key with exactly $mods is pressed while the control bound in this pass, or one inside it, has the focus; bound before or after. */

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Markdown;
@@ -33,10 +34,15 @@ final class Para
         if ($this->marks === []) {
             return 0;
         }
-        $lo = 0; $hi = count($this->marks);
+        $lo = 0;
+        $hi = count($this->marks);
         while ($lo < $hi) {
             $m = intdiv($lo + $hi, 2);
-            if ($this->marks[$m][0] <= $r) { $lo = $m + 1; } else { $hi = $m; }
+            if ($this->marks[$m][0] <= $r) {
+                $lo = $m + 1;
+            } else {
+                $hi = $m;
+            }
         }
         $k = max($lo - 1, 0);
         [$rune, $at, $to, $exact] = $this->marks[$k];

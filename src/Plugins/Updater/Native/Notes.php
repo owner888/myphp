@@ -1,9 +1,14 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Updater\Native;
 
-use MyPHP\UI\{Context, Font, Node, ScrollState, Theme};
+use MyPHP\UI\Context;
+use MyPHP\UI\Font;
+use MyPHP\UI\Node;
+use MyPHP\UI\ScrollState;
+use MyPHP\UI\Theme;
 
 /**
  * Release notes in native UI, in the manner of the web page's (the reference implementation's
@@ -19,7 +24,10 @@ final class Notes
     /** The sizes of headings of levels 1, 2 and the others, relative to the text. */
     private const HEADING_SIZES = [16 / 13, 14 / 13, 1];
 
-    private function __construct(private readonly Theme $t, private readonly bool $rtl) {}
+    private function __construct(
+        private readonly Theme $t,
+        private readonly bool $rtl,
+    ) {}
 
     /** Builds $blocks, Markdown::parse's. @param list<array<string, mixed>> $blocks */
     public static function build(Context $c, Theme $t, array $blocks): void
@@ -36,7 +44,11 @@ final class Notes
         $found = null;
         $text = function (string $s) use (&$found): void {
             if ($found === null && preg_match('/\p{L}/u', $s, $m) === 1) {
-                $found = preg_match('/[\p{Hebrew}\p{Arabic}\p{Syriac}\p{Thaana}\p{Nko}\p{Samaritan}\p{Mandaic}\p{Adlam}]/u', $m[0]) === 1;
+                $found =
+                    preg_match(
+                        '/[\p{Hebrew}\p{Arabic}\p{Syriac}\p{Thaana}\p{Nko}\p{Samaritan}\p{Mandaic}\p{Adlam}]/u',
+                        $m[0],
+                    ) === 1;
             }
         };
         $inlines = function (array $ins) use (&$inlines, $text): void {
@@ -90,7 +102,10 @@ final class Notes
                         $row->reverse();
                     }
                     // The marker ends next to the item.
-                    $marker = $c->text(!empty($b['ordered']) ? ($i + 1) . '.' : self::bullet($depth))->size(14, 0)->shrink(0);
+                    $marker = $c
+                        ->text(!empty($b['ordered']) ? ($i + 1) . '.' : self::bullet($depth))
+                        ->size(14, 0)
+                        ->shrink(0);
                     if ($this->rtl) {
                         $marker->margin(0, 0, 0, 6);
                     } else {
@@ -115,9 +130,16 @@ final class Notes
                 return;
             case 'code':
                 $box = $c->column()->margin($gap, 0, 0, 0)->background(...self::track($t))->radius(3);
-                $box->scroll($c->runtime?->local($box->id, fn() => new ScrollState) ?? new ScrollState, horizontal: true, vertical: false);
+                $box->scroll(
+                    $c->runtime?->local($box->id, fn() => new ScrollState()) ?? new ScrollState(),
+                    horizontal: true,
+                    vertical: false,
+                );
                 $c->column()->padding(6, 8);
-                $c->text($b['text'], $t->fontSize * 12 / 13, style: Font::MONO)->noWrap()->selectable();
+                $c
+                    ->text($b['text'], ($t->fontSize * 12) / 13, style: Font::MONO)
+                    ->noWrap()
+                    ->selectable();
                 $c->end();
                 $c->end();
                 return;
@@ -141,7 +163,11 @@ final class Notes
     /** The marker of the items of a list in $depth lists, as browsers draw them. */
     private static function bullet(int $depth): string
     {
-        return match ($depth) { 0 => '•', 1 => '◦', default => '▪' };
+        return match ($depth) {
+            0 => '•',
+            1 => '◦',
+            default => '▪',
+        };
     }
 
     /** Builds the text of a paragraph inside it: links open in the browser. @param list<array<string, mixed>> $inlines */
@@ -155,13 +181,23 @@ final class Notes
                     break;
                 case 'code':
                     [$rgb, $alpha] = self::track($t);
-                    $c->text($in['text'], $t->fontSize * 12 / 13, style: Font::MONO)->textBackground(Theme::mix(self::panel($t), $rgb, $alpha));
+                    $c->text($in['text'], ($t->fontSize * 12) / 13, style: Font::MONO)->textBackground(Theme::mix(
+                        self::panel($t),
+                        $rgb,
+                        $alpha,
+                    ));
                     break;
                 case 'em':
-                    $c->richText([])->italic()->children(fn() => $this->inlines($c, $in['children']));
+                    $c
+                        ->richText([])
+                        ->italic()
+                        ->children(fn() => $this->inlines($c, $in['children']));
                     break;
                 case 'strong':
-                    $c->richText([])->bold()->children(fn() => $this->inlines($c, $in['children']));
+                    $c
+                        ->richText([])
+                        ->bold()
+                        ->children(fn() => $this->inlines($c, $in['children']));
                     break;
                 case 'link':
                     $c->link(self::plain($in['children']), $in['url']);

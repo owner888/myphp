@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Terminal;
@@ -35,8 +36,13 @@ trait TerminalGhostty
         }
         $found = null;
         foreach (GhosttyThemes::THEMES as $t) {
-            if ($t[0] === $name) { $found = $t; break; }
-            if ($found === null && strcasecmp($t[0], $name) === 0) { $found = $t; }
+            if ($t[0] === $name) {
+                $found = $t;
+                break;
+            }
+            if ($found === null && strcasecmp($t[0], $name) === 0) {
+                $found = $t;
+            }
         }
         if ($found === null) {
             throw new RuntimeException("terminal: Ghostty has no theme \"$name\"");
@@ -51,12 +57,16 @@ trait TerminalGhostty
         $names = array_map(fn(array $t) => $t[0], GhosttyThemes::THEMES);
         $dir = self::ghosttyThemesDir();
         foreach (is_dir($dir) ? (scandir($dir) ?: []) : [] as $e) {
-            if (!str_starts_with($e, '.') && !is_dir("$dir/$e")) { $names[] = $e; }
+            if (!str_starts_with($e, '.') && !is_dir("$dir/$e")) {
+                $names[] = $e;
+            }
         }
         usort($names, fn(string $a, string $b) => strcmp(strtolower($a), strtolower($b)) ?: strcmp($a, $b));
         $out = [];
         foreach ($names as $n) {
-            if ($out === [] || array_last($out) !== $n) { $out[] = $n; }
+            if ($out === [] || array_last($out) !== $n) {
+                $out[] = $n;
+            }
         }
         return $out;
     }
@@ -64,8 +74,10 @@ trait TerminalGhostty
     /** The directory of the user's themes of Ghostty, as Ghostty finds it. */
     private static function ghosttyThemesDir(): string
     {
-        $dir = (string)getenv('XDG_CONFIG_HOME');
-        if ($dir === '') { $dir = getenv('HOME') . '/.config'; }
+        $dir = (string) getenv('XDG_CONFIG_HOME');
+        if ($dir === '') {
+            $dir = getenv('HOME') . '/.config';
+        }
         return "$dir/ghostty/themes";
     }
 
@@ -105,33 +117,53 @@ trait TerminalGhostty
      */
     public static function parseGhosttyTheme(string $data): Theme
     {
-        $th = new Theme;
+        $th = new Theme();
         $th->palette = array_fill(0, 16, 0);
         $set = [];
         foreach (preg_split('/\r?\n/', $data) as $i => $line) {
             $n = $i + 1;
             $line = trim($line);
-            if ($line === '' || $line[0] === '#') { continue; }
+            if ($line === '' || $line[0] === '#') {
+                continue;
+            }
             if (!str_contains($line, '=')) {
                 throw new RuntimeException("terminal: line $n of the theme sets nothing");
             }
             [$key, $value] = array_map('trim', explode('=', $line, 2));
-            if (strlen($value) >= 2 && $value[0] === '"' && $value[-1] === '"') { $value = substr($value, 1, -1); }
+            if (strlen($value) >= 2 && $value[0] === '"' && $value[-1] === '"') {
+                $value = substr($value, 1, -1);
+            }
             $index = null;
             switch ($key) {
-                case 'background': $field = 'background'; break;
-                case 'foreground': $field = 'foreground'; break;
-                case 'cursor-color': $field = 'cursor'; break;
-                case 'cursor-text': $field = 'cursorText'; break;
-                case 'selection-background': $field = 'selection'; break;
-                case 'selection-foreground': $field = 'selectionText'; break;
+                case 'background':
+                    $field = 'background';
+                    break;
+                case 'foreground':
+                    $field = 'foreground';
+                    break;
+                case 'cursor-color':
+                    $field = 'cursor';
+                    break;
+                case 'cursor-text':
+                    $field = 'cursorText';
+                    break;
+                case 'selection-background':
+                    $field = 'selection';
+                    break;
+                case 'selection-foreground':
+                    $field = 'selectionText';
+                    break;
                 case 'palette':
                     $parts = explode('=', $value, 2);
                     $index = count($parts) === 2 ? self::parseUint(trim($parts[0])) : null;
                     if ($index === null || $index > 255) {
-                        throw new RuntimeException("terminal: line $n of the theme: \"$value\" is no palette entry, as 0=#000000");
+                        throw new RuntimeException(
+                            "terminal: line $n of the theme: \"$value\" is no palette entry, as 0=#000000",
+                        );
                     }
-                    if ($index >= 16) { continue 2; }
+                    if ($index >= 16) {
+                        continue 2;
+                    }
                     $field = 'palette';
                     $value = trim($parts[1]);
                     $key = "palette$index";
@@ -152,10 +184,16 @@ trait TerminalGhostty
             $set[$key] = true;
         }
         $def = ($set['background'] ?? false) && !$th->isDark() ? self::lightTheme() : self::darkTheme();
-        if (!($set['background'] ?? false)) { $th->background = $def->background; }
-        if (!($set['foreground'] ?? false)) { $th->foreground = $def->foreground; }
+        if (!($set['background'] ?? false)) {
+            $th->background = $def->background;
+        }
+        if (!($set['foreground'] ?? false)) {
+            $th->foreground = $def->foreground;
+        }
         for ($i = 0; $i < 16; $i++) {
-            if (!($set["palette$i"] ?? false)) { $th->palette[$i] = $def->palette[$i]; }
+            if (!($set["palette$i"] ?? false)) {
+                $th->palette[$i] = $def->palette[$i];
+            }
         }
         return $th;
     }
@@ -180,10 +218,10 @@ trait TerminalGhostty
             preg_match('/^0[xX][0-9a-fA-F]+$/', $s) === 1 => hexdec(substr($s, 2)),
             preg_match('/^0[bB][01]+$/', $s) === 1 => bindec(substr($s, 2)),
             preg_match('/^0[oO]?[0-7]+$/', $s) === 1 => octdec(ltrim(substr($s, 1), 'oO')),
-            preg_match('/^[0-9]+$/', $s) === 1 => (int)$s,
+            preg_match('/^[0-9]+$/', $s) === 1 => (int) $s,
             default => null,
         };
-        return $v === null ? null : (int)$v;
+        return $v === null ? null : (int) $v;
     }
 
     /** A color as Ghostty reads one in hex: #rgb, #rrggbb, #rrrgggbbb or #rrrrggggbbbb, or the first two without #. */
@@ -196,14 +234,14 @@ trait TerminalGhostty
             return null;
         }
         $n = strlen($hex);
-        if ($n === 0 || $n % 3 !== 0 || $n > 12 || preg_match('/^[0-9a-fA-F]+$/', $hex) !== 1) {
+        if ($n === 0 || ($n % 3) !== 0 || $n > 12 || preg_match('/^[0-9a-fA-F]+$/', $hex) !== 1) {
             return null;
         }
         $w = intdiv($n, 3);
         $rgb = 0;
         for ($i = 0; $i < 3; $i++) {
             $v = hexdec(substr($hex, $i * $w, $w));
-            $rgb = ($rgb << 8) | intdiv((int)$v * 255, (1 << (4 * $w)) - 1);
+            $rgb = ($rgb << 8) | intdiv((int) $v * 255, (1 << (4 * $w)) - 1);
         }
         return $rgb;
     }

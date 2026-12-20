@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -45,9 +46,15 @@ enum Anchor
     public function fractions(): array
     {
         return match ($this) {
-            self::TopLeft => [0.0, 0.0], self::Top => [0.5, 0.0], self::TopRight => [1.0, 0.0],
-            self::Left => [0.0, 0.5], self::Center => [0.5, 0.5], self::Right => [1.0, 0.5],
-            self::BottomLeft => [0.0, 1.0], self::Bottom => [0.5, 1.0], self::BottomRight => [1.0, 1.0],
+            self::TopLeft => [0.0, 0.0],
+            self::Top => [0.5, 0.0],
+            self::TopRight => [1.0, 0.0],
+            self::Left => [0.0, 0.5],
+            self::Center => [0.5, 0.5],
+            self::Right => [1.0, 0.5],
+            self::BottomLeft => [0.0, 1.0],
+            self::Bottom => [0.5, 1.0],
+            self::BottomRight => [1.0, 1.0],
             default => $this->physical(false)->fractions(),
         };
     }

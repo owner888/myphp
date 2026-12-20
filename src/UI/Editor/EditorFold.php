@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
@@ -16,19 +17,31 @@ trait EditorFold
     public function foldEnd(int $line): ?int
     {
         $f = $this->highlighter();
-        if ($f instanceof Folder) { return $f->foldEnd($line); }
+        if ($f instanceof Folder) {
+            return $f->foldEnd($line);
+        }
         $r = $this->view->text;
         $n = $r->lineCount();
-        if ($line >= $n - 1) { return null; }
-        if (($end = $this->importsEnd($line)) !== null) { return $end; }
+        if ($line >= ($n - 1)) {
+            return null;
+        }
+        if (($end = $this->importsEnd($line)) !== null) {
+            return $end;
+        }
         $s = $r->line($line);
-        if (trim($s) === '') { return null; }
+        if (trim($s) === '') {
+            return null;
+        }
         // An opening bracket at the end of the line.
         if (($open = $this->trailingOpener($line, $s)) !== null) {
             if (($m = $this->matchBracket($r->lineStart($line) + $open)) !== null) {
                 $cl = $r->lineOf($m[1]);
-                if ($cl > $line + 1) { return $cl - 1; }
-                if ($cl === $line + 1) { return null; }
+                if ($cl > ($line + 1)) {
+                    return $cl - 1;
+                }
+                if ($cl === ($line + 1)) {
+                    return null;
+                }
             }
         }
         $tab = $this->tabSize();
@@ -36,8 +49,12 @@ trait EditorFold
         $end = $line;
         for ($i = $line + 1; $i < $n; $i++) {
             $t = $r->line($i);
-            if (trim($t) === '') { continue; }
-            if (Chars::indentWidth($t, $tab) <= $in) { break; }
+            if (trim($t) === '') {
+                continue;
+            }
+            if (Chars::indentWidth($t, $tab) <= $in) {
+                break;
+            }
             $end = $i;
         }
         return $end > $line ? $end : null;
@@ -61,15 +78,28 @@ trait EditorFold
         for ($p = $line - 1; $p >= 0; $p--) {
             $s = $r->line($p);
             $t = ltrim($s, " \t");
-            if ($t === '') { continue; }
-            if ($this->isImport($l, $p)) { return null; }
-            if (($m = $this->matchBracket($r->lineStart($p) + strlen($s) - strlen($t))) !== null && $this->isImport($l, $r->lineOf($m[0]))) { return null; }
+            if ($t === '') {
+                continue;
+            }
+            if ($this->isImport($l, $p)) {
+                return null;
+            }
+            if (
+                ($m = $this->matchBracket($r->lineStart($p) + strlen($s) - strlen($t))) !== null
+                && $this->isImport($l, $r->lineOf($m[0]))
+            ) {
+                return null;
+            }
             break;
         }
         $end = $first = $this->importEnd($line);
         for ($i = $end + 1; $i < $r->lineCount(); $i++) {
-            if (trim($r->line($i)) === '') { continue; }
-            if (!$this->isImport($l, $i)) { break; }
+            if (trim($r->line($i)) === '') {
+                continue;
+            }
+            if (!$this->isImport($l, $i)) {
+                break;
+            }
             $end = $i = $this->importEnd($i);
         }
         return $end > $first ? $end : null;
@@ -79,7 +109,9 @@ trait EditorFold
     public function isImport(Language $l, int $line): bool
     {
         $s = $this->view->text->line($line);
-        if (preg_match($l->imports, $s) !== 1) { return false; }
+        if (preg_match($l->imports, $s) !== 1) {
+            return false;
+        }
         $k = self::kindAt($this->view->lineTokens($line, $s), 0);
         return $k !== Token::STRING && $k !== Token::COMMENT;
     }
@@ -88,7 +120,10 @@ trait EditorFold
     private function importEnd(int $line): int
     {
         $r = $this->view->text;
-        if (($open = $this->trailingOpener($line, $r->line($line))) !== null && ($m = $this->matchBracket($r->lineStart($line) + $open)) !== null) {
+        if (
+            ($open = $this->trailingOpener($line, $r->line($line))) !== null
+            && ($m = $this->matchBracket($r->lineStart($line) + $open)) !== null
+        ) {
             return $r->lineOf($m[1]);
         }
         return $line;
@@ -97,18 +132,28 @@ trait EditorFold
     /** Whether $line starts a fold, cheaply, for the gutter: by indentation, an opening bracket at its end, or a run of imports. */
     public function foldable(int $line): bool
     {
-        if ($this->view->hl instanceof Folder) { return $this->view->hl->foldEnd($line) !== null; }
+        if ($this->view->hl instanceof Folder) {
+            return $this->view->hl->foldEnd($line) !== null;
+        }
         $r = $this->view->text;
         $n = $r->lineCount();
-        if ($line >= $n - 1) { return false; }
+        if ($line >= ($n - 1)) {
+            return false;
+        }
         $s = $r->line($line);
-        if (trim($s) === '') { return false; }
-        if ($this->importsEnd($line) !== null) { return true; }
+        if (trim($s) === '') {
+            return false;
+        }
+        if ($this->importsEnd($line) !== null) {
+            return true;
+        }
         $tab = $this->tabSize();
         $in = Chars::indentWidth($s, $tab);
         for ($i = $line + 1; $i < min($n, $line + 50); $i++) {
             $t = $r->line($i);
-            if (trim($t) === '') { continue; }
+            if (trim($t) === '') {
+                continue;
+            }
             return Chars::indentWidth($t, $tab) > $in;
         }
         return false;
@@ -118,15 +163,23 @@ trait EditorFold
     public function trailingOpener(int $line, string $s): ?int
     {
         $l = $this->language();
-        if ($l === null) { return null; }
+        if ($l === null) {
+            return null;
+        }
         $t = rtrim($s, " \t");
         if ($l->lineComment !== '' && ($i = strrpos($t, $l->lineComment)) !== false) {
-            if (self::kindAt($this->view->lineTokens($line, $s), $i) === Token::COMMENT) { $t = rtrim(substr($t, 0, $i), " \t"); }
+            if (self::kindAt($this->view->lineTokens($line, $s), $i) === Token::COMMENT) {
+                $t = rtrim(substr($t, 0, $i), " \t");
+            }
         }
-        if ($t === '') { return null; }
+        if ($t === '') {
+            return null;
+        }
         $c = $t[strlen($t) - 1];
         foreach ($l->brackets as $p) {
-            if (strlen($p->open) === 1 && $p->open === $c && $c !== '<') { return strlen($t) - 1; }
+            if (strlen($p->open) === 1 && $p->open === $c && $c !== '<') {
+                return strlen($t) - 1;
+            }
         }
         return null;
     }
@@ -134,7 +187,11 @@ trait EditorFold
     /** The kind of the token holding byte $i of a line, its tokens $toks (null: all code). @param ?list<array{0: int, 1: int}> $toks */
     public static function kindAt(?array $toks, int $i): int
     {
-        foreach ($toks ?? [] as [$end, $kind]) { if ($i < $end) { return $kind; } }
+        foreach ($toks ?? [] as [$end, $kind]) {
+            if ($i < $end) {
+                return $kind;
+            }
+        }
         return Token::TEXT;
     }
 
@@ -148,8 +205,10 @@ trait EditorFold
     public function foldAt(int $off): bool
     {
         $line = $this->view->text->lineOf($off);
-        for ($l = $line; $l >= 0 && $line - $l < 10000; $l--) {
-            if ($this->isFolded($l) && $l !== $line) { continue; }
+        for ($l = $line; $l >= 0 && ($line - $l) < 10000; $l--) {
+            if ($this->isFolded($l) && $l !== $line) {
+                continue;
+            }
             $end = $this->foldEnd($l);
             if ($end !== null && $end >= $line && !$this->isFolded($l)) {
                 $this->folds[] = [$l, $end];
@@ -174,7 +233,9 @@ trait EditorFold
                 $moved = true;
             }
         }
-        if ($moved) { $this->sels = Sel::merge($sels); }
+        if ($moved) {
+            $this->sels = Sel::merge($sels);
+        }
     }
 
     /** Unfolds the folds starting at the line of $off or holding it, and those inside them when $recursive. */
@@ -184,10 +245,18 @@ trait EditorFold
         $before = count($this->folds);
         $outer = [0, 0];
         foreach ($this->folds as $f) {
-            if (($f[0] === $line || $line > $f[0] && $line <= $f[1]) && $f[1] - $f[0] > $outer[1] - $outer[0]) { $outer = $f; }
+            if (($f[0] === $line || $line > $f[0] && $line <= $f[1]) && ($f[1] - $f[0]) > ($outer[1] - $outer[0])) {
+                $outer = $f;
+            }
         }
-        $this->folds = array_values(array_filter($this->folds, function (array $f) use ($line, $recursive, $outer): bool {
-            if ($f[0] === $line || $line > $f[0] && $line <= $f[1]) { return false; }
+        $this->folds = array_values(array_filter($this->folds, function (array $f) use (
+            $line,
+            $recursive,
+            $outer,
+        ): bool {
+            if ($f[0] === $line || $line > $f[0] && $line <= $f[1]) {
+                return false;
+            }
             return !($recursive && $outer[1] > $outer[0] && $f[0] >= $outer[0] && $f[1] <= $outer[1]);
         }));
         $this->needsBuild = true;
@@ -198,10 +267,16 @@ trait EditorFold
     public function foldRanges(): array
     {
         $r = $this->view->text;
-        $stack = []; $folds = []; $depths = [];
-        for ($line = 0; $line < $r->lineCount() - 1; $line++) {
-            while ($stack !== [] && array_last($stack)[1] < $line) { array_pop($stack); }
-            if (!$this->foldable($line) && $this->trailingOpener($line, $r->line($line)) === null) { continue; }
+        $stack = [];
+        $folds = [];
+        $depths = [];
+        for ($line = 0; $line < ($r->lineCount() - 1); $line++) {
+            while ($stack !== [] && array_last($stack)[1] < $line) {
+                array_pop($stack);
+            }
+            if (!$this->foldable($line) && $this->trailingOpener($line, $r->line($line)) === null) {
+                continue;
+            }
             if (($end = $this->foldEnd($line)) !== null) {
                 $f = [$line, $end];
                 $folds[] = $f;
@@ -218,7 +293,9 @@ trait EditorFold
         [$folds, $depths] = $this->foldRanges();
         $this->folds = [];
         foreach ($folds as $i => $f) {
-            if ($level === 0 || $depths[$i] === $level) { $this->folds[] = $f; }
+            if ($level === 0 || $depths[$i] === $level) {
+                $this->folds[] = $f;
+            }
         }
         $this->needsBuild = true;
         $this->moveOutOfFolds();
@@ -228,11 +305,15 @@ trait EditorFold
     /** Folds the fold at $off and those inside it. */
     public function foldRecursive(int $off): bool
     {
-        if (!$this->foldAt($off)) { return false; }
+        if (!$this->foldAt($off)) {
+            return false;
+        }
         $outer = array_last($this->folds);
         [$folds] = $this->foldRanges();
         foreach ($folds as $f) {
-            if ($f[0] > $outer[0] && $f[1] <= $outer[1] && !$this->isFolded($f[0])) { $this->folds[] = $f; }
+            if ($f[0] > $outer[0] && $f[1] <= $outer[1] && !$this->isFolded($f[0])) {
+                $this->folds[] = $f;
+            }
         }
         return true;
     }
@@ -245,8 +326,12 @@ trait EditorFold
         $sels = self::cloneSels($this->sels);
         foreach ($sels as $s) {
             $l = $r->lineOf($s->head);
-            while ($l > 0 && $h->isHidden($l)) { $l--; }
-            if ($l !== $r->lineOf($s->head)) { $s->collapse($r->lineEnd($l)); }
+            while ($l > 0 && $h->isHidden($l)) {
+                $l--;
+            }
+            if ($l !== $r->lineOf($s->head)) {
+                $s->collapse($r->lineEnd($l));
+            }
         }
         $this->sels = Sel::merge($sels);
     }

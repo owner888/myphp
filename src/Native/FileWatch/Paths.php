@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native\FileWatch;
@@ -31,7 +32,9 @@ trait Paths
     /** $e as the error of watching $path (Go's &os.PathError{Op: "watch"}), which FsError's checks see through. */
     private static function wrap(string $path, Throwable $e): Throwable
     {
-        return $e instanceof FsError ? new FsError("watch $path: " . self::reason($e), $e->errno, $e) : new RuntimeException("watch $path: {$e->getMessage()}", 0, $e);
+        return $e instanceof FsError
+            ? new FsError("watch $path: " . self::reason($e), $e->errno, $e)
+            : new RuntimeException("watch $path: {$e->getMessage()}", 0, $e);
     }
 
     /** What an FsError says, without the path it names. */

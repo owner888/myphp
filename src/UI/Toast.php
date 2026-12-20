@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -30,6 +31,10 @@ final class Toast
     /** How long the toast shows, in seconds, 0 until it is closed. */
     public function life(): float
     {
-        return match (true) { $this->timeout < 0 => 0.0, $this->timeout == 0.0 => Runtime::TOAST_FOR, default => $this->timeout };
+        return match (true) {
+            $this->timeout < 0 => 0.0,
+            $this->timeout == 0.0 => Runtime::TOAST_FOR,
+            default => $this->timeout,
+        };
     }
 }

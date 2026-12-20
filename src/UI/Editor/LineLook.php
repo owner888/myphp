@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
@@ -7,7 +8,9 @@ namespace MyPHP\UI\Editor;
 final class LineLook
 {
     public function __construct(
-        public array $bg = [0, 0.0], public array $gutter = [0, 0.0], public array $number = [0, 0.0],
+        public array $bg = [0, 0.0],
+        public array $gutter = [0, 0.0],
+        public array $number = [0, 0.0],
         public array $bar = [0, 0.0],
         /** The bar is striped, as deletions' are. */
         public bool $stripes = false,

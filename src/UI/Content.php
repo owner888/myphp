@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -17,7 +18,10 @@ use Closure;
  */
 final class Content
 {
-    private function __construct(public readonly Closure $view, public readonly ?object $state = null) {}
+    private function __construct(
+        public readonly Closure $view,
+        public readonly ?object $state = null,
+    ) {}
 
     /** A window's view: fn() => VStack()(…), as a view file returns it. @param Closure(): mixed $view */
     public static function view(Closure $view): self
@@ -65,16 +69,25 @@ final class Content
         }
         Declarative\Transaction::frame($c);
         $c->root->alignItems(Node::CENTER)->justify(Node::CENTER);
-        if ($c->vibrancy()) { $c->root->color = null; } // a window of a material: it shows through, a SwiftUI view having no background of its own
+        if ($c->vibrancy()) {
+            $c->root->color = null;
+        } // a window of a material: it shows through, a SwiftUI view having no background of its own
         $root = $view();
-        if ($root instanceof Declarative\NavigationStack || $root instanceof Declarative\TabView || ($c->safeArea === [0.0, 0.0, 0.0, 0.0] && $c->keyboard == 0.0)) {
+        if (
+            $root instanceof Declarative\NavigationStack
+            || $root instanceof Declarative\TabView
+            || $c->safeArea === [0.0, 0.0, 0.0, 0.0] && $c->keyboard == 0.0
+        ) {
             Declarative\View::renderAll($c, Declarative\Env::root($c), $root);
             return;
         }
-        $c->safeArea(function () use ($c, $root): void {
-            // what it builds is inside: a NavigationStack in it keeps out of nothing more
-            $c->safeArea = [0.0, 0.0, 0.0, 0.0];
-            Declarative\View::renderAll($c, Declarative\Env::root($c), $root);
-        })->alignItems(Node::CENTER)->justify(Node::CENTER);
+        $c
+            ->safeArea(function () use ($c, $root): void {
+                // what it builds is inside: a NavigationStack in it keeps out of nothing more
+                $c->safeArea = [0.0, 0.0, 0.0, 0.0];
+                Declarative\View::renderAll($c, Declarative\Env::root($c), $root);
+            })
+            ->alignItems(Node::CENTER)
+            ->justify(Node::CENTER);
     }
 }

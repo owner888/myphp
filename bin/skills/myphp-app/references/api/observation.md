@@ -17,13 +17,13 @@ Global aliases: `Binding` = `MyPHP\UI\Declarative\Binding`, `Observer` = `MyPHP\
 - `public function id(string|int $id): static;` — The view's identity across frames, as SwiftUI's .id(): it keeps its state, focus and animations by it.
 - `public function disabled(bool $disabled = true): static;`
 
-## `MyPHP\UI\Declarative\Binding` (`src/UI/Declarative/Binding.php:14`)
-- `public function __construct(public readonly Closure $get, public readonly Closure $set);`
+## `MyPHP\UI\Declarative\Binding` (`src/UI/Declarative/Binding.php:15`)
+- `public function __construct( public readonly Closure $get, public readonly Closure $set, );`
 - `public function get(): mixed;`
 - `public static function of(object $target, string $property): self;` — A two-way binding to a property (including PHP 8.4 hooked properties) of $target.
 - `public function set(mixed $value): void;`
 
-## `MyPHP\UI\Reactive\Observer` (`src/UI/Reactive/Observer.php:25`)
+## `MyPHP\UI\Reactive\Observer` (`src/UI/Reactive/Observer.php:26`)
 Fine-grained reactive dependency tracker for MyPHP.
 - `public static function batch(Closure $fn): mixed;` — Batches multiple state mutations inside $fn and invalidates affected scopes once at the end.
 - `public static function current(): ?Scope;` — The currently active reactive scope, or null outside a reactive build.
@@ -36,8 +36,8 @@ Fine-grained reactive dependency tracker for MyPHP.
 - `public static function trigger(object $target, string|int $property): void;` — Notifies all scopes subscribed to $target::$property that its value changed.
 - `public static function untrack(Closure $fn): mixed;` — Runs $fn without recording any reactive dependencies.
 
-## `MyPHP\UI\Reactive\State` (`src/UI/Reactive/State.php:18`)
-- `public function __construct(private mixed $raw = null);`
+## `MyPHP\UI\Reactive\State` (`src/UI/Reactive/State.php:19`)
+- `public function __construct( private mixed $raw = null, );`
 - `public function binding(): Binding;` — A two-way Binding for declarative controls.
 - `public function peek(): mixed;` — Reads the current value without recording a reactive dependency. @return T
 - `public function update(Closure $fn): void;` — Updates the value by applying $fn to the current value. @param Closure(T): T $fn

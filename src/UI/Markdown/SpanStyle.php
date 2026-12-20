@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Markdown;
@@ -22,5 +23,8 @@ final class SpanStyle
         public bool $pendingLink = false,
     ) {}
 
-    public function key(): string { return serialize($this); }
+    public function key(): string
+    {
+        return serialize($this);
+    }
 }

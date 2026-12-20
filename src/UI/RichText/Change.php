@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\RichText;
@@ -47,9 +48,15 @@ final class Change
     public static function mapPosition(int $p, int $start, int $removed, int $inserted, bool $upper): int
     {
         $end = $start + $removed;
-        if ($p < $start) { return $p; }
-        if ($removed === 0 && $p === $start) { return $upper ? $p : $p + $inserted; }
-        if ($p < $end) { return $upper ? $start + $inserted : $start; }
+        if ($p < $start) {
+            return $p;
+        }
+        if ($removed === 0 && $p === $start) {
+            return $upper ? $p : $p + $inserted;
+        }
+        if ($p < $end) {
+            return $upper ? $start + $inserted : $start;
+        }
         return $p + $inserted - $removed;
     }
 }

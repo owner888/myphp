@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -7,7 +8,9 @@ namespace MyPHP;
 final class AuthResponse
 {
     public function __construct(
-        #[\SensitiveParameter] public readonly string $username = '',
-        #[\SensitiveParameter] public readonly string $password = '',
+        #[\SensitiveParameter]
+        public readonly string $username = '',
+        #[\SensitiveParameter]
+        public readonly string $password = '',
     ) {}
 }

@@ -1,12 +1,27 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Darwin;
 
 use Closure;
 use MyPHP\Audio\Device;
-use MyPHP\Media\{Player, Track};
-use MyPHP\Native\{AssetReader, AudioDevices, AudioQueue, Awake, CoreMedia, ImageIO, MediaTicker, Mem, NowPlaying, PictureInPicture, Renderers, SoftAudio, SoftVideo, ThumbnailDecoder};
+use MyPHP\Media\Player;
+use MyPHP\Media\Track;
+use MyPHP\Native\AssetReader;
+use MyPHP\Native\AudioDevices;
+use MyPHP\Native\AudioQueue;
+use MyPHP\Native\Awake;
+use MyPHP\Native\CoreMedia;
+use MyPHP\Native\ImageIO;
+use MyPHP\Native\MediaTicker;
+use MyPHP\Native\Mem;
+use MyPHP\Native\NowPlaying;
+use MyPHP\Native\PictureInPicture;
+use MyPHP\Native\Renderers;
+use MyPHP\Native\SoftAudio;
+use MyPHP\Native\SoftVideo;
+use MyPHP\Native\ThumbnailDecoder;
 use MyPHP\Platform;
 
 /**
@@ -82,9 +97,32 @@ final class Media implements Platform\Media
         return PictureInPicture::supported() ? new PictureInPicture($p, $changed) : null;
     }
 
-    public function showNowPlaying(object $owner, array $handlers, string $path, float $duration, float $time, float $rate, bool $paused, int $index, int $count, int $chapter, int $chapters): void
-    {
-        NowPlaying::show($owner, $handlers, $path, $duration, $time, $rate, $paused, $index, $count, $chapter, $chapters);
+    public function showNowPlaying(
+        object $owner,
+        array $handlers,
+        string $path,
+        float $duration,
+        float $time,
+        float $rate,
+        bool $paused,
+        int $index,
+        int $count,
+        int $chapter,
+        int $chapters,
+    ): void {
+        NowPlaying::show(
+            $owner,
+            $handlers,
+            $path,
+            $duration,
+            $time,
+            $rate,
+            $paused,
+            $index,
+            $count,
+            $chapter,
+            $chapters,
+        );
     }
 
     public function endNowPlaying(object $owner): void
@@ -113,7 +151,9 @@ final class Media implements Platform\Media
     public function audioOutputs(): array
     {
         $out = [];
-        foreach (AudioDevices::outputs() as $uid => $name) { $out["coreaudio/$uid"] = $name; }
+        foreach (AudioDevices::outputs() as $uid => $name) {
+            $out["coreaudio/$uid"] = $name;
+        }
         return $out;
     }
 

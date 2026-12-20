@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native\Update;
@@ -39,8 +40,14 @@ final class Delta
      *
      * @param ?list<string> $entries
      */
-    public static function write(string $path, string $from, string $to, string $oldDir, string $newDir, ?array $entries): string
-    {
+    public static function write(
+        string $path,
+        string $from,
+        string $to,
+        string $oldDir,
+        string $newDir,
+        ?array $entries,
+    ): string {
         // The files of the old app, and the first of each content.
         $old = [];
         $bySum = [];
@@ -59,15 +66,21 @@ final class Delta
         $index = ['from' => $from, 'version' => $to, 'entries' => []];
         $data = [];
         foreach ($entries as $top) {
-            self::walk($newDir, $top, function (string $rel, string $p, array $st) use (&$index, &$data, $old, $bySum, $oldDir): void {
+            self::walk($newDir, $top, function (string $rel, string $p, array $st) use (
+                &$index,
+                &$data,
+                $old,
+                $bySum,
+                $oldDir,
+            ): void {
                 $e = ['path' => $rel];
                 $type = $st['mode'] & 0o170000;
                 if ($type === 0o040000) {
                     $e['dir'] = true;
                 } elseif ($type === 0o120000) {
-                    $e['link'] = (string)readlink($p);
+                    $e['link'] = (string) readlink($p);
                 } elseif ($type === 0o100000) {
-                    $b = (string)file_get_contents($p);
+                    $b = (string) file_get_contents($p);
                     $sum = hash('sha256', $b);
                     $e += ['mode' => $st['mode'] & 0o777, 'size' => strlen($b), 'sha256' => $sum];
                     $o = $old[$rel] ?? null;
@@ -78,7 +91,7 @@ final class Delta
                     } else {
                         $blob = Zlib::deflate($b, Zlib::RAW);
                         if ($o !== null && $o[1] > 0 && $o[1] <= self::MAX_DIFF && strlen($b) <= self::MAX_DIFF) {
-                            $patch = Bsdiff::diff((string)file_get_contents("$oldDir/$rel"), $b);
+                            $patch = Bsdiff::diff((string) file_get_contents("$oldDir/$rel"), $b);
                             if (strlen($patch) < strlen($blob)) {
                                 $e['from'] = $rel;
                                 $blob = $patch;
@@ -93,7 +106,10 @@ final class Delta
                 $index['entries'][] = $e;
             });
         }
-        $js = Zlib::deflate(json_encode($index, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), Zlib::RAW);
+        $js = Zlib::deflate(
+            json_encode($index, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+            Zlib::RAW,
+        );
         $out = fopen($path, 'wb') ?: throw new RuntimeException("cannot create $path");
         $sum = hash_init('sha256');
         foreach ([self::MAGIC . Varint::u(strlen($js)) . $js, ...$data] as $chunk) {
@@ -128,18 +144,24 @@ final class Delta
      * update version $from to version $to, and every file it makes must
      * have the size and SHA-256 its index gives.
      */
-    public static function apply(string $path, int $size, string $from, string $to, string $oldDir, string $newDir): void
-    {
+    public static function apply(
+        string $path,
+        int $size,
+        string $from,
+        string $to,
+        string $oldDir,
+        string $newDir,
+    ): void {
         $f = fopen($path, 'rb') ?: throw new RuntimeException("cannot open $path");
         try {
-            $head = (string)fread($f, strlen(self::MAGIC) + 10);
+            $head = (string) fread($f, strlen(self::MAGIC) + 10);
             if (!str_starts_with($head, self::MAGIC)) {
                 throw new RuntimeException('not a delta update');
             }
             $o = strlen(self::MAGIC);
             $indexLen = Varint::readU($head, $o);
             $start = $o;
-            if ($indexLen === null || $indexLen > $size - $start) {
+            if ($indexLen === null || $indexLen > ($size - $start)) {
                 throw new DamagedPatch('damaged delta update');
             }
             try {
@@ -152,7 +174,9 @@ final class Delta
                 throw new DamagedPatch('damaged delta update');
             }
             if (($index['from'] ?? '') !== $from || ($index['version'] ?? '') !== $to) {
-                throw new RuntimeException("the delta updates {$index['from']} to {$index['version']}, not $from to $to");
+                throw new RuntimeException(
+                    "the delta updates {$index['from']} to {$index['version']}, not $from to $to",
+                );
             }
             // Check the index before making anything.
             $offset = $start + $indexLen;
@@ -160,20 +184,36 @@ final class Delta
             $entries = [];
             foreach ($index['entries'] as $e) {
                 $e = [
-                    'path' => (string)($e['path'] ?? ''), 'dir' => (bool)($e['dir'] ?? false), 'link' => (string)($e['link'] ?? ''),
-                    'mode' => (int)($e['mode'] ?? 0), 'size' => (int)($e['size'] ?? 0), 'sha256' => (string)($e['sha256'] ?? ''),
-                    'from' => (string)($e['from'] ?? ''), 'data' => (int)($e['data'] ?? 0),
+                    'path' => (string) ($e['path'] ?? ''),
+                    'dir' => (bool) ($e['dir'] ?? false),
+                    'link' => (string) ($e['link'] ?? ''),
+                    'mode' => (int) ($e['mode'] ?? 0),
+                    'size' => (int) ($e['size'] ?? 0),
+                    'sha256' => (string) ($e['sha256'] ?? ''),
+                    'from' => (string) ($e['from'] ?? ''),
+                    'data' => (int) ($e['data'] ?? 0),
                 ];
                 $file = !$e['dir'] && $e['link'] === '';
-                if (!Archive::validPath($e['path']) || $e['path'] === '.' || isset($seen[$e['path']]) || $e['size'] < 0 || $e['data'] < 0 || $e['data'] > $size - $offset
-                    || $e['dir'] && $e['link'] !== '' || !$file && ($e['size'] !== 0 || $e['data'] !== 0 || $e['from'] !== '')
-                    || $e['from'] !== '' && !Archive::validPath($e['from']) || $file && $e['from'] === '' && $e['data'] === 0) {
+                if (
+                    !Archive::validPath($e['path'])
+                    || $e['path'] === '.'
+                    || isset($seen[$e['path']])
+                    || $e['size'] < 0
+                    || $e['data'] < 0
+                    || $e['data'] > ($size - $offset)
+                    || $e['dir'] && $e['link'] !== ''
+                    || !$file && ($e['size'] !== 0 || $e['data'] !== 0 || $e['from'] !== '')
+                    || $e['from'] !== '' && !Archive::validPath($e['from'])
+                    || $file && $e['from'] === '' && $e['data'] === 0
+                ) {
                     throw new DamagedPatch('damaged delta update');
                 }
                 if ($e['link'] !== '') {
                     $dir = str_contains($e['path'], '/') ? substr($e['path'], 0, strrpos($e['path'], '/')) : '.';
                     if (str_starts_with($e['link'], '/') || !Archive::validPath(Archive::clean("$dir/{$e['link']}"))) {
-                        throw new RuntimeException('delta update link ' . json_encode($e['path']) . ' points outside the app');
+                        throw new RuntimeException(
+                            'delta update link ' . json_encode($e['path']) . ' points outside the app',
+                        );
                     }
                 }
                 $seen[$e['path']] = true;
@@ -247,7 +287,7 @@ final class Delta
                             $write($b);
                         }
                     } else {
-                        Bsdiff::patch($write, $e['size'], $old, (int)filesize($src), $f, $e['at'], $e['data']);
+                        Bsdiff::patch($write, $e['size'], $old, (int) filesize($src), $f, $e['at'], $e['data']);
                     }
                 } finally {
                     fclose($old);

@@ -1,4 +1,5 @@
 <?php
+
 // Native tours the desktop integration from a web page (the reference implementation's
 // examples/native): application and context menus, a tray icon, dialogs,
 // notifications, a global shortcut, the clipboard and dark mode. The page
@@ -7,10 +8,30 @@
 // Run: myphp run -d macos examples/native
 declare(strict_types=1);
 
-use MyPHP\{App, CallContext, Clipboard, Dialog, Event, GlobalShortcut, Ipc, Logger, Menu, MenuItem, MessageOptions, Notification, NotificationOptions, OpenDialogOptions, Screen, Theme, ThemeSource, Tray, TrayOptions, Window, WindowOptions};
+use MyPHP\App;
+use MyPHP\CallContext;
+use MyPHP\Clipboard;
+use MyPHP\Dialog;
+use MyPHP\Event;
+use MyPHP\GlobalShortcut;
+use MyPHP\Ipc;
+use MyPHP\Logger;
+use MyPHP\Menu;
+use MyPHP\MenuItem;
+use MyPHP\MessageOptions;
+use MyPHP\Notification;
+use MyPHP\NotificationOptions;
+use MyPHP\OpenDialogOptions;
+use MyPHP\Screen;
+use MyPHP\Theme;
+use MyPHP\ThemeSource;
+use MyPHP\Tray;
+use MyPHP\TrayOptions;
+use MyPHP\Window;
+use MyPHP\WindowOptions;
 
 // MyPHP, and its declarative views (VStack, Text…): loaded already in a phone's app, whose launcher loads them
-class_exists(\MyPHP\App::class) || require __DIR__ . '/../../src/autoload.php';
+class_exists(\MyPHP\App::class) || (require __DIR__ . '/../../src/autoload.php');
 
 /** Called from the page. */
 final class Native
@@ -24,8 +45,15 @@ final class Native
     /** Asks a yes/no question. */
     public function confirm(CallContext $ctx, string $question): bool
     {
-        return Dialog::message(new MessageOptions(parent: $ctx->window(), type: 'question', message: $question,
-            detail: 'This dialog is native.', buttons: ['Yes', 'No']))->button === 0;
+        return (
+            Dialog::message(new MessageOptions(
+                parent: $ctx->window(),
+                type: 'question',
+                message: $question,
+                detail: 'This dialog is native.',
+                buttons: ['Yes', 'No'],
+            ))->button === 0
+        );
     }
 
     /** Puts text on the clipboard. */
@@ -46,21 +74,23 @@ final class Native
         if (!Notification::supported()) {
             throw new RuntimeException('notifications need a packaged app (myphp dev or myphp build)');
         }
-        (new Notification(new NotificationOptions(title: $title, body: $body)))->show();
+        new Notification(new NotificationOptions(title: $title, body: $body))->show();
     }
 
     /** Pops up a native context menu at the mouse. */
     public function showContextMenu(CallContext $ctx): void
     {
         $win = $ctx->window();
-        if ($win === null) { return; }
-        (new Menu([
+        if ($win === null) {
+            return;
+        }
+        new Menu([
             new MenuItem('Reload', fn() => $win->page()?->reload()),
             new MenuItem('Toggle Developer Tools', fn() => $win->page()?->toggleDevTools()),
             MenuItem::separator(),
             new MenuItem(role: 'copy'),
             new MenuItem(role: 'paste'),
-        ]))->popup($win);
+        ])->popup($win);
     }
 
     /** Switches between the light and the dark appearance. */
@@ -116,12 +146,20 @@ function trayIcon(): string
     for ($y = 0; $y < 32; $y++) {
         $rows .= "\0"; // no filter
         for ($x = 0; $x < 32; $x++) {
-            $dx = $x - 16; $dy = $y - 16;
-            $rows .= "\0\0\0" . ($dx * $dx + $dy * $dy <= 12 * 12 ? "\xff" : "\0");
+            $dx = $x - 16;
+            $dy = $y - 16;
+            $rows .= "\0\0\0" . ((($dx * $dx) + ($dy * $dy)) <= (12 * 12) ? "\xff" : "\0");
         }
     }
-    $chunk = fn(string $type, string $data) => pack('N', strlen($data)) . $type . $data . pack('N', crc32($type . $data));
-    return "\x89PNG\r\n\x1a\n" . $chunk('IHDR', pack('NNCCCCC', 32, 32, 8, 6, 0, 0, 0)) . $chunk('IDAT', gzcompress($rows)) . $chunk('IEND', '');
+    $chunk = fn(string $type, string $data) => (
+        pack('N', strlen($data)) . $type . $data . pack('N', crc32($type . $data))
+    );
+    return (
+        "\x89PNG\r\n\x1a\n"
+        . $chunk('IHDR', pack('NNCCCCC', 32, 32, 8, 6, 0, 0, 0))
+        . $chunk('IDAT', gzcompress($rows))
+        . $chunk('IEND', '')
+    );
 }
 
 Ipc::bind(new Native());
@@ -137,7 +175,9 @@ App::whenReady(function () use ($log) {
         $win->show();
     };
     $logf = function (string $format, mixed ...$args) use (&$win, $log): void {
-        if ($win !== null && !$win->isDestroyed()) { $log->emit($win, sprintf($format, ...$args)); }
+        if ($win !== null && !$win->isDestroyed()) {
+            $log->emit($win, sprintf($format, ...$args));
+        }
     };
 
     App::setMenu(new Menu([
@@ -145,9 +185,19 @@ App::whenReady(function () use ($log) {
         new MenuItem(role: 'editMenu'),
         new MenuItem('Demo', submenu: [
             new MenuItem('Say Hi', fn() => $logf('Hi from the menu!'), 'CmdOrCtrl+Shift+H'),
-            new MenuItem('Always on Top', fn(MenuItem $item, ?Window $w) => $w?->setAlwaysOnTop($item->checked), type: MenuItem::CHECKBOX, id: 'always-on-top'),
+            new MenuItem(
+                'Always on Top',
+                fn(MenuItem $item, ?Window $w) => $w?->setAlwaysOnTop($item->checked),
+                type: MenuItem::CHECKBOX,
+                id: 'always-on-top',
+            ),
             MenuItem::separator(),
-            new MenuItem('Small', fn(MenuItem $item, ?Window $w) => $w?->setSize(720, 520), type: MenuItem::RADIO, checked: true),
+            new MenuItem(
+                'Small',
+                fn(MenuItem $item, ?Window $w) => $w?->setSize(720, 520),
+                type: MenuItem::RADIO,
+                checked: true,
+            ),
             new MenuItem('Large', fn(MenuItem $item, ?Window $w) => $w?->setSize(1000, 720), type: MenuItem::RADIO),
         ]),
         new MenuItem(role: 'viewMenu'),

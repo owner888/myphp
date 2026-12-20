@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -81,14 +82,22 @@ final class DragRec
     /** Where the pointer takes the node to $p: as $from along the axes it does not move along, and past its bounds less and less far, as on a rubber band $w × $h (its parent's), unless they are rigid. @return array{0: float, 1: float} */
     public function band(array $p, float $w, float $h): array
     {
-        if (($this->axes & Node::HORIZONTAL) === 0) { $p[0] = $this->from[0]; }
-        if (($this->axes & Node::VERTICAL) === 0) { $p[1] = $this->from[1]; }
+        if (($this->axes & Node::HORIZONTAL) === 0) {
+            $p[0] = $this->from[0];
+        }
+        if (($this->axes & Node::VERTICAL) === 0) {
+            $p[1] = $this->from[1];
+        }
         if (!$this->bounded || $this->rigid) {
             return $this->clamp($p, $p);
         }
         [$bx, $by, $bw, $bh] = $this->bounds;
-        if (($this->axes & Node::HORIZONTAL) !== 0) { $p[0] = Motion::rubberband($p[0], $bx, $bx + $bw, $w); }
-        if (($this->axes & Node::VERTICAL) !== 0) { $p[1] = Motion::rubberband($p[1], $by, $by + $bh, $h); }
+        if (($this->axes & Node::HORIZONTAL) !== 0) {
+            $p[0] = Motion::rubberband($p[0], $bx, $bx + $bw, $w);
+        }
+        if (($this->axes & Node::VERTICAL) !== 0) {
+            $p[1] = Motion::rubberband($p[1], $by, $by + $bh, $h);
+        }
         return $p;
     }
 
@@ -105,7 +114,19 @@ final class DragRec
                 continue;
             }
             $s = $a->spring;
-            $b = new Animation($a->duration, $a->ease, new SpringOptions($s->duration, $s->bounce, $s->mass, $s->stiffness, $s->damping, $s->precision, $v[$i]));
+            $b = new Animation(
+                $a->duration,
+                $a->ease,
+                new SpringOptions(
+                    $s->duration,
+                    $s->bounce,
+                    $s->mass,
+                    $s->stiffness,
+                    $s->damping,
+                    $s->precision,
+                    $v[$i],
+                ),
+            );
             $ch->at = $now;
             $ch->retarget($t, $b);
         }

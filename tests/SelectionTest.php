@@ -1,17 +1,19 @@
 <?php
+
 // Helpers of the tests of selectable text and its menus.
 declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\{Key, Node};
+use MyPHP\UI\Key;
+use MyPHP\UI\Node;
 
 /** The window point of rune $at of the paragraph whose text is $text, in the middle of its line. */
 function selectableAt(Headless $h, string $text, int $at): array
 {
     $found = selectableNode($h->root, $text) ?? throw new \RuntimeException("no selectable paragraph \"$text\"");
     [$x, $y, $lh] = $found->textLayout()->caret($at);
-    return [$found->x + $x, $found->y + $y + $lh / 2];
+    return [$found->x + $x, $found->y + $y + ($lh / 2)];
 }
 
 function selectableNode(Node $n, string $text): ?Node
@@ -20,7 +22,9 @@ function selectableNode(Node $n, string $text): ?Node
         return $n;
     }
     foreach ($n->kids as $k) {
-        if (($f = selectableNode($k, $text)) !== null) { return $f; }
+        if (($f = selectableNode($k, $text)) !== null) {
+            return $f;
+        }
     }
     return null;
 }
@@ -37,7 +41,17 @@ function selectBetween(Headless $h, string $first, int $from, string $last, int 
     $h->release($x1, $y1);
 }
 
-function clip(Headless $h): string { return ($h->rt->readClipboard)(); }
-function setClip(Headless $h, string $s): void { ($h->rt->writeClipboard)($s); }
-function cmdKey(Headless $h, string $c): void { $h->shortcut($c, Key::COMMAND); }
+function clip(Headless $h): string
+{
+    return ($h->rt->readClipboard)();
+}
 
+function setClip(Headless $h, string $s): void
+{
+    ($h->rt->writeClipboard)($s);
+}
+
+function cmdKey(Headless $h, string $c): void
+{
+    $h->shortcut($c, Key::COMMAND);
+}

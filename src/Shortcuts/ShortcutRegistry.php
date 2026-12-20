@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Shortcuts;
@@ -10,9 +11,13 @@ final class ShortcutRegistry
     public static function normalize(string $input): ?string
     {
         $raw = trim($input);
-        if ($raw === '' || strlen($raw) > 40) { return null; }
+        if ($raw === '' || strlen($raw) > 40) {
+            return null;
+        }
         $parts = array_values(array_filter(array_map('trim', explode('+', $raw)), static fn(string $p) => $p !== ''));
-        if (count($parts) < 2) { return null; }
+        if (count($parts) < 2) {
+            return null;
+        }
         $key = array_pop($parts);
         $mods = [];
         foreach ($parts as $m) {
@@ -23,17 +28,23 @@ final class ShortcutRegistry
                 'shift' => 'Shift',
                 default => null,
             };
-            if ($canon === null) { return null; }
+            if ($canon === null) {
+                return null;
+            }
             $mods[$canon] = true;
         }
-        if ($mods === []) { return null; }
+        if ($mods === []) {
+            return null;
+        }
         $keyNorm = strlen($key) === 1 ? strtoupper($key) : ucfirst(strtolower($key));
         if (preg_match('/^(?:[A-Z0-9.,\/\[\]\-;=]|Tab|Escape|Return|Space|Up|Down|Left|Right)$/', $keyNorm) !== 1) {
             return null;
         }
         $ordered = [];
         foreach (['CmdOrCtrl', 'Ctrl', 'Alt', 'Shift'] as $ord) {
-            if (isset($mods[$ord])) { $ordered[] = $ord; }
+            if (isset($mods[$ord])) {
+                $ordered[] = $ord;
+            }
         }
         $ordered[] = $keyNorm;
         return implode('+', $ordered);
@@ -45,11 +56,17 @@ final class ShortcutRegistry
     public static function conflict(string $actionId, string $accel, array $actions, array $overrides): ?string
     {
         $norm = self::normalize($accel);
-        if ($norm === null) { return null; }
+        if ($norm === null) {
+            return null;
+        }
         foreach ($actions as $id => $meta) {
-            if ($id === $actionId) { continue; }
+            if ($id === $actionId) {
+                continue;
+            }
             $effective = $overrides[$id] ?? $meta['default'];
-            if (strcasecmp($effective, $norm) === 0) { return $id; }
+            if (strcasecmp($effective, $norm) === 0) {
+                return $id;
+            }
         }
         return null;
     }
@@ -58,6 +75,6 @@ final class ShortcutRegistry
      * @param array<string, string> $overrides */
     public static function resolve(string $actionId, array $actions, array $overrides): string
     {
-        return $overrides[$actionId] ?? ($actions[$actionId]['default'] ?? '');
+        return $overrides[$actionId] ?? $actions[$actionId]['default'] ?? '';
     }
 }

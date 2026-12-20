@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -79,7 +80,7 @@ trait RuntimeMemo
         $this->memoKeyed = false;
         foreach ($events as $e) {
             if (in_array($e[0], ['down', 'up', 'drag', 'scroll', 'magnify', 'pressure'], true)) {
-                $pt = [(float)$e[1], (float)$e[2]];
+                $pt = [(float) $e[1], (float) $e[2]];
                 $this->memoPoints[] = $pt;
                 $this->reactivePoints[] = $pt;
             } elseif (in_array($e[0], ['key', 'edit', 'command', 'insert', 'access', 'accessOn'], true)) {
@@ -101,11 +102,35 @@ trait RuntimeMemo
         }
         $this->memoPointer = $pointer;
         // What only the nodes it names show (the focus and its ring, the press), apart from what every node may read.
-        $local = [$this->focus, $this->focusVisible, $this->pointerPress['id'] ?? null, $this->pointerPress['down'] ?? null];
-        $global = [$this->tip, $this->tipAnchor, $this->tipByFocus,
-            $this->sliding, $this->valueDrag !== null, $this->drag !== null, $this->dataOver, $this->fileOver, $this->menuAsked, $this->menuChosen, $this->modal, $this->windowFocus,
-            $this->fullScreen, $this->captured, $this->reduceMotion, $this->rightToLeft, $this->dirOverride, $this->inspector?->open ?? false,
-            $this->selection->scope, $this->selection->anchor, $this->selection->caret];
+        $local = [
+            $this->focus,
+            $this->focusVisible,
+            $this->pointerPress['id'] ?? null,
+            $this->pointerPress['down'] ?? null,
+        ];
+        $global = [
+            $this->tip,
+            $this->tipAnchor,
+            $this->tipByFocus,
+            $this->sliding,
+            $this->valueDrag !== null,
+            $this->drag !== null,
+            $this->dataOver,
+            $this->fileOver,
+            $this->menuAsked,
+            $this->menuChosen,
+            $this->modal,
+            $this->windowFocus,
+            $this->fullScreen,
+            $this->captured,
+            $this->reduceMotion,
+            $this->rightToLeft,
+            $this->dirOverride,
+            $this->inspector?->open ?? false,
+            $this->selection->scope,
+            $this->selection->anchor,
+            $this->selection->caret,
+        ];
         $seen = [$local, $global];
         $last = $this->memoSeen;
         $this->memoStale = $seen !== $last;
@@ -113,7 +138,9 @@ trait RuntimeMemo
         $this->reactiveTouched = [];
         if (!$this->reactiveStale && $local !== $last[0]) { // the focus or the press moved: the nodes it left and the ones it went to
             foreach ([$last[0][0], $local[0], $last[0][2], $local[2]] as $id) {
-                if ($id !== null && $id !== 0) { $this->reactiveTouched[$id] = true; }
+                if ($id !== null && $id !== 0) {
+                    $this->reactiveTouched[$id] = true;
+                }
             }
         }
         $this->memoSeen = $seen;
@@ -126,6 +153,7 @@ trait RuntimeMemo
     /** Frames in a row that built BUILT_MANY nodes or more anew, and whether that was told. */
     private int $builtRun = 0;
     private bool $builtTold = false;
+
     /** How many nodes built anew, over how many frames in a row, tell of a view that builds all of itself each frame. */
     public const BUILT_MANY = 1000, BUILT_FRAMES = 30;
 
@@ -140,25 +168,40 @@ trait RuntimeMemo
         $declarative = $this->declarative;
         $this->builtNodes = 0;
         $this->declarative = false;
-        if ($this->builtTold || !$declarative) { $this->builtRun = 0; return; }
+        if ($this->builtTold || !$declarative) {
+            $this->builtRun = 0;
+            return;
+        }
         $this->builtRun = $built >= self::BUILT_MANY ? $this->builtRun + 1 : 0;
-        if ($this->builtRun < self::BUILT_FRAMES) { return; }
+        if ($this->builtRun < self::BUILT_FRAMES) {
+            return;
+        }
         $this->builtTold = true;
-        $msg = sprintf('ui: %d frames in a row each built %d nodes or more anew (%d the last): split the view into closure children'
+        $msg = sprintf(
+            'ui: %d frames in a row each built %d nodes or more anew (%d the last): split the view into closure children'
             . ' (VStack()(fn() => …, fn() => …)) along the state each part reads, so that a change builds only its part (docs/ui/performance.md)',
-            self::BUILT_FRAMES, self::BUILT_MANY, $built);
+            self::BUILT_FRAMES,
+            self::BUILT_MANY,
+            $built,
+        );
         $this->warn($msg);
-        if (\MyPHP\App::isDev()) { \MyPHP\Logger::warn($msg, 'ui'); }
+        if (\MyPHP\App::isDev()) {
+            \MyPHP\Logger::warn($msg, 'ui');
+        }
     }
 
     /** Whether Computed memo $id holds a node the focus or the press moved from or to, or sits inside one (a row of the list that took the focus). */
     private function touchedByFocus(int $id, array $ids): bool
     {
         foreach ($this->reactiveTouched as $t => $_) {
-            if (isset($ids[$t])) { return true; }
+            if (isset($ids[$t])) {
+                return true;
+            }
         }
         for ($a = $this->parents[$id] ?? 0, $n = 0; $a !== 0 && $n < 1024; $a = $this->parents[$a] ?? 0, $n++) {
-            if (isset($this->reactiveTouched[$a])) { return true; }
+            if (isset($this->reactiveTouched[$a])) {
+                return true;
+            }
         }
         return false;
     }
@@ -170,23 +213,41 @@ trait RuntimeMemo
     public function memoHit(int $id, array $deps, array $ctx, TextStyle $style): ?Node
     {
         $m = $this->memos[$id] ?? null;
-        if ($m === null || $this->pass !== 0 || $this->memoStale || $m['deps'] !== $deps || $m['ctx'] !== $ctx || $m['style'] != $style || $m['area'] === null && $m['ids'] === []) {
+        if (
+            $m === null
+            || $this->pass !== 0
+            || $this->memoStale
+            || $m['deps'] !== $deps
+            || $m['ctx'] !== $ctx
+            || $m['style'] != $style
+            || $m['area'] === null && $m['ids'] === []
+        ) {
             return null;
         }
-        if ($this->memoKeyed && ($m['keys'] || ($this->focus !== null && isset($m['ids'][$this->focus])))) {
+        if ($this->memoKeyed && ($m['keys'] || $this->focus !== null && isset($m['ids'][$this->focus]))) {
             return null;
         }
         if ($m['area'] !== null) {
             [$x0, $y0, $x1, $y1] = $m['area'];
             foreach ($this->memoPoints as [$x, $y]) {
-                if ($x >= $x0 - 2 && $x <= $x1 + 2 && $y >= $y0 - 2 && $y <= $y1 + 2) { return null; }
+                if ($x >= ($x0 - 2) && $x <= ($x1 + 2) && $y >= ($y0 - 2) && $y <= ($y1 + 2)) {
+                    return null;
+                }
             }
         }
         foreach ($m['states'] as [$state, $was]) {
-            if (self::stateSeen($state) !== $was) { return null; }
+            if (self::stateSeen($state) !== $was) {
+                return null;
+            }
         }
         foreach ($m['adds'] as $prop => [$list, $added]) { // what its build registered, again
-            if ($list) { array_push($this->$prop, ...$added); } else { foreach ($added as $k => $v) { $this->$prop[$k] = $v; } } // not +=, which copies a typed property's array whole
+            if ($list) {
+                array_push($this->$prop, ...$added);
+            } else {
+                foreach ($added as $k => $v) {
+                    $this->$prop[$k] = $v;
+                }
+            } // not +=, which copies a typed property's array whole
         }
         $this->memos[$id]['frame'] = $this->frameNumber;
         $n = $m['node'];
@@ -200,7 +261,10 @@ trait RuntimeMemo
         $vars = get_object_vars($this);
         unset($vars['memos'], $vars['memoMarks'], $vars['scopes'], $vars['rootScope'], $vars['reactivePoints']);
         $this->memoMarks[] = [$vars, $this->readsKeys, $this->animating, $this->wakeAt, $this->unmeasuredRect];
-        $this->readsKeys = false; $this->animating = false; $this->wakeAt = null; $this->unmeasuredRect = false;
+        $this->readsKeys = false;
+        $this->animating = false;
+        $this->wakeAt = null;
+        $this->unmeasuredRect = false;
     }
 
     /**
@@ -213,12 +277,34 @@ trait RuntimeMemo
         [$before, $keys, $animating, $wake, $unmeasured] = array_pop($this->memoMarks);
         $asked = $this->animating || $this->wakeAt !== null;
         $readKeys = $this->readsKeys;
-        $this->readsKeys = $keys || $readKeys; $this->animating = $animating || $this->animating; $this->unmeasuredRect = $unmeasured || $this->unmeasuredRect;
+        $this->readsKeys = $keys || $readKeys;
+        $this->animating = $animating || $this->animating;
+        $this->unmeasuredRect = $unmeasured || $this->unmeasuredRect;
         $this->wakeAt = $wake === null ? $this->wakeAt : ($this->wakeAt === null ? $wake : min($wake, $this->wakeAt));
-        $adds = $clean && !$asked && $this->pass === 0 ? self::memoAdds($before, get_object_vars($this), ['memos', 'memoMarks', 'readsKeys', 'animating', 'wakeAt', 'unmeasuredRect', 'scopes', 'rootScope', 'reactivePoints', 'builtNodes', 'declarative']) : null;
+        $adds =
+            $clean && !$asked && $this->pass === 0
+                ? self::memoAdds($before, get_object_vars($this), [
+                    'memos',
+                    'memoMarks',
+                    'readsKeys',
+                    'animating',
+                    'wakeAt',
+                    'unmeasuredRect',
+                    'scopes',
+                    'rootScope',
+                    'reactivePoints',
+                    'builtNodes',
+                    'declarative',
+                ]) : null;
         $n->memo = 1;
         if ($adds === null) {
-            if (($old = $this->memos[$id]['node'] ?? null) !== null && $old !== $n && $old->placed === $this->frameNumber) { self::detach($old, -1); }
+            if (
+                ($old = $this->memos[$id]['node'] ?? null) !== null
+                && $old !== $n
+                && $old->placed === $this->frameNumber
+            ) {
+                self::detach($old, -1);
+            }
             unset($this->memos[$id]);
             return false;
         }
@@ -226,8 +312,18 @@ trait RuntimeMemo
         if ($old !== null && $old['node'] !== $n && $old['node']->placed === $this->frameNumber) {
             self::detach($old['node'], -1); // placed in a pass before this one, which detach() passed over
         }
-        $this->memos[$id] = ['deps' => $deps, 'ctx' => $ctx, 'style' => $style, 'node' => $n, 'adds' => $adds, 'ids' => $old['ids'] ?? [], 'area' => $old['area'] ?? null,
-            'states' => [], 'frame' => $this->frameNumber, 'keys' => $readKeys];
+        $this->memos[$id] = [
+            'deps' => $deps,
+            'ctx' => $ctx,
+            'style' => $style,
+            'node' => $n,
+            'adds' => $adds,
+            'ids' => $old['ids'] ?? [],
+            'area' => $old['area'] ?? null,
+            'states' => [],
+            'frame' => $this->frameNumber,
+            'keys' => $readKeys,
+        ];
         return true;
     }
 
@@ -240,25 +336,39 @@ trait RuntimeMemo
     public function reactiveMemoHit(int $id, array $deps, array $ctx, TextStyle $style): ?Node
     {
         $m = $this->memos[$id] ?? null;
-        if ($m === null || $m['deps'] !== $deps || $m['ctx'] !== $ctx || $m['style'] != $style || ($m['area'] === null && $m['ids'] === [])) {
+        if (
+            $m === null
+            || $m['deps'] !== $deps
+            || $m['ctx'] !== $ctx
+            || $m['style'] != $style
+            || $m['area'] === null && $m['ids'] === []
+        ) {
             return null;
         }
-        if ($this->memoKeyed && ($m['keys'] || ($this->focus !== null && isset($m['ids'][$this->focus])))) {
+        if ($this->memoKeyed && ($m['keys'] || $this->focus !== null && isset($m['ids'][$this->focus]))) {
             return null;
         }
         if ($m['interactive'] ?? true) {
-            if ($this->pass !== 0 || $this->reactiveStale || ($this->reactiveTouched !== [] && $this->touchedByFocus($id, $m['ids']))) {
+            if (
+                $this->pass !== 0
+                || $this->reactiveStale
+                || $this->reactiveTouched !== [] && $this->touchedByFocus($id, $m['ids'])
+            ) {
                 return null;
             }
             if ($m['area'] !== null) {
                 [$x0, $y0, $x1, $y1] = $m['area'];
                 foreach ($this->reactivePoints as [$x, $y]) {
-                    if ($x >= $x0 - 2 && $x <= $x1 + 2 && $y >= $y0 - 2 && $y <= $y1 + 2) { return null; }
+                    if ($x >= ($x0 - 2) && $x <= ($x1 + 2) && $y >= ($y0 - 2) && $y <= ($y1 + 2)) {
+                        return null;
+                    }
                 }
             }
         }
         foreach ($m['states'] as [$state, $was]) {
-            if (self::stateSeen($state) !== $was) { return null; }
+            if (self::stateSeen($state) !== $was) {
+                return null;
+            }
         }
         $sameFrame = $m['frame'] === $this->frameNumber;
         foreach ($m['adds'] as $prop => [$list, $added]) {
@@ -267,7 +377,9 @@ trait RuntimeMemo
                     array_push($this->$prop, ...$added);
                 }
             } elseif (!$sameFrame) {
-                foreach ($added as $k => $v) { $this->$prop[$k] = $v; }
+                foreach ($added as $k => $v) {
+                    $this->$prop[$k] = $v;
+                }
             }
         }
         if (isset($this->scopes[$id])) {
@@ -285,14 +397,34 @@ trait RuntimeMemo
         [$before, $keys, $animating, $wake, $unmeasured] = array_pop($this->memoMarks);
         $asked = $this->animating || $this->wakeAt !== null || $this->unmeasuredRect;
         $readKeys = $this->readsKeys;
-        $this->readsKeys = $keys || $readKeys; $this->animating = $animating || $this->animating; $this->unmeasuredRect = $unmeasured || $this->unmeasuredRect;
+        $this->readsKeys = $keys || $readKeys;
+        $this->animating = $animating || $this->animating;
+        $this->unmeasuredRect = $unmeasured || $this->unmeasuredRect;
         $this->wakeAt = $wake === null ? $this->wakeAt : ($this->wakeAt === null ? $wake : min($wake, $this->wakeAt));
         $adds = $clean && !$asked && !$this->consumed
-            ? self::memoAdds($before, get_object_vars($this), ['memos', 'memoMarks', 'readsKeys', 'animating', 'wakeAt', 'unmeasuredRect', 'scopes', 'rootScope', 'reactivePoints', 'builtNodes', 'declarative'])
+            ? self::memoAdds($before, get_object_vars($this), [
+                'memos',
+                'memoMarks',
+                'readsKeys',
+                'animating',
+                'wakeAt',
+                'unmeasuredRect',
+                'scopes',
+                'rootScope',
+                'reactivePoints',
+                'builtNodes',
+                'declarative',
+            ])
             : null;
         $n->memo = 1;
         if ($adds === null) {
-            if (($old = $this->memos[$id]['node'] ?? null) !== null && $old !== $n && $old->placed === $this->frameNumber) { self::detach($old, -1); }
+            if (
+                ($old = $this->memos[$id]['node'] ?? null) !== null
+                && $old !== $n
+                && $old->placed === $this->frameNumber
+            ) {
+                self::detach($old, -1);
+            }
             unset($this->memos[$id]);
             return false;
         }
@@ -300,13 +432,30 @@ trait RuntimeMemo
         if ($old !== null && $old['node'] !== $n && $old['node']->placed === $this->frameNumber) {
             self::detach($old['node'], -1);
         }
-        $interactive = isset($adds['clickable']) || isset($adds['focusables']) || isset($adds['scrolls']) || isset($adds['listRows'])
-            || isset($adds['tips']) || isset($adds['sliders']) || isset($adds['steppers'])
-            || isset($adds['fields']) || isset($adds['draggables']) || isset($adds['menuNodes']) || isset($adds['toggles']);
+        $interactive =
+            isset($adds['clickable'])
+            || isset($adds['focusables'])
+            || isset($adds['scrolls'])
+            || isset($adds['listRows'])
+            || isset($adds['tips'])
+            || isset($adds['sliders'])
+            || isset($adds['steppers'])
+            || isset($adds['fields'])
+            || isset($adds['draggables'])
+            || isset($adds['menuNodes'])
+            || isset($adds['toggles']);
         $this->memos[$id] = [
-            'deps' => $deps, 'ctx' => $ctx, 'style' => $style, 'node' => $n, 'adds' => $adds,
-            'ids' => $old['ids'] ?? [], 'area' => $old['area'] ?? null, 'states' => [],
-            'frame' => $this->frameNumber, 'keys' => $readKeys, 'interactive' => $interactive,
+            'deps' => $deps,
+            'ctx' => $ctx,
+            'style' => $style,
+            'node' => $n,
+            'adds' => $adds,
+            'ids' => $old['ids'] ?? [],
+            'area' => $old['area'] ?? null,
+            'states' => [],
+            'frame' => $this->frameNumber,
+            'keys' => $readKeys,
+            'interactive' => $interactive,
         ];
         return true;
     }
@@ -321,18 +470,28 @@ trait RuntimeMemo
         $skipMap = array_flip($skip);
         $adds = [];
         foreach ($after as $prop => $v) {
-            if (isset($skipMap[$prop])) { continue; }
+            if (isset($skipMap[$prop])) {
+                continue;
+            }
             $b = $before[$prop] ?? null;
-            if ($v === $b) { continue; }
-            if (!is_array($v) || !is_array($b) || ($lenB = count($b)) > count($v)) { return null; }
+            if ($v === $b) {
+                continue;
+            }
+            if (!is_array($v) || !is_array($b) || ($lenB = count($b)) > count($v)) {
+                return null;
+            }
             if (array_is_list($b) && array_is_list($v)) {
-                if ($lenB > 0 && array_slice($v, 0, $lenB) !== $b) { return null; }
+                if ($lenB > 0 && array_slice($v, 0, $lenB) !== $b) {
+                    return null;
+                }
                 $adds[$prop] = [true, array_slice($v, $lenB)];
                 continue;
             }
             if ($lenB > 0 && array_slice($v, 0, $lenB, true) !== $b) {
                 $added = array_diff_key($v, $b);
-                if ($lenB + count($added) !== count($v) || array_intersect_key($v, $b) !== $b) { return null; }
+                if (($lenB + count($added)) !== count($v) || array_intersect_key($v, $b) !== $b) {
+                    return null;
+                }
                 $adds[$prop] = [false, $added];
                 continue;
             }
@@ -344,29 +503,60 @@ trait RuntimeMemo
     /** Notes, as the frame is recorded, the ids under memo node $n and the room they show in, the states inside it, from $from on in the order of the frame's nodes. */
     private function memoRecorded(Node $n, int $from): void
     {
-        if (!isset($this->memos[$n->id])) { return; }
+        if (!isset($this->memos[$n->id])) {
+            return;
+        }
         $m = &$this->memos[$n->id];
-        $ids = []; $x0 = $y0 = INF; $x1 = $y1 = -INF; $states = [];
+        $ids = [];
+        $x0 = $y0 = INF;
+        $x1 = $y1 = -INF;
+        $states = [];
         foreach (array_slice($this->order, $from, null, true) as $id => $_) {
             $ids[$id] = true;
             $v = $this->visible[$id];
             if ($v[2] > 0 && $v[3] > 0) {
-                $x0 = min($x0, $v[0]); $y0 = min($y0, $v[1]); $x1 = max($x1, $v[0] + $v[2]); $y1 = max($y1, $v[1] + $v[3]);
+                $x0 = min($x0, $v[0]);
+                $y0 = min($y0, $v[1]);
+                $x1 = max($x1, $v[0] + $v[2]);
+                $y1 = max($y1, $v[1] + $v[3]);
             }
-            if (isset($this->scrolls[$id])) { $states[] = $this->scrolls[$id]; }
-            if (isset($this->fields[$id])) { $states[] = $this->fields[$id][0]; }
-            if (isset($this->areas[$id])) { $states[] = $this->areas[$id]; }
-            if (!($m['interactive'] ?? false) && (isset($this->clickable[$id]) || isset($this->lists[$id]) || isset($this->listRows[$id]) || isset($this->scrolls[$id]) || isset($this->fields[$id]) || isset($this->areas[$id]))) {
+            if (isset($this->scrolls[$id])) {
+                $states[] = $this->scrolls[$id];
+            }
+            if (isset($this->fields[$id])) {
+                $states[] = $this->fields[$id][0];
+            }
+            if (isset($this->areas[$id])) {
+                $states[] = $this->areas[$id];
+            }
+            if (
+                !($m['interactive'] ?? false)
+                && (
+                    isset($this->clickable[$id])
+                    || isset($this->lists[$id])
+                    || isset($this->listRows[$id])
+                    || isset($this->scrolls[$id])
+                    || isset($this->fields[$id])
+                    || isset($this->areas[$id])
+                )
+            ) {
                 $m['interactive'] = true;
             }
         }
         $area = $x0 === INF ? null : [$x0, $y0, $x1, $y1];
-        if ($n->memo === 2 && $area !== null && $this->memoPointer !== null && ($m['area'] === null || !self::inArea($m['area'], $this->memoPointer)) && self::inArea($area, $this->memoPointer)) {
+        if (
+            $n->memo === 2
+            && $area !== null
+            && $this->memoPointer !== null
+            && ($m['area'] === null || !self::inArea($m['area'], $this->memoPointer))
+            && self::inArea($area, $this->memoPointer)
+        ) {
             unset($this->memos[$n->id]); // it moved under the pointer as it was placed again: built again in the next frame, hovered
             $this->needsFrame = true;
             return;
         }
-        $m['ids'] = $ids; $m['area'] = $area;
+        $m['ids'] = $ids;
+        $m['area'] = $area;
         $m['states'] = array_map(fn(object $s): array => [$s, self::stateSeen($s)], $states);
         $m['frame'] = $this->frameNumber;
         unset($m);
@@ -374,7 +564,7 @@ trait RuntimeMemo
 
     private static function inArea(array $a, array $p): bool
     {
-        return $p[0] >= $a[0] - 2 && $p[0] <= $a[2] + 2 && $p[1] >= $a[1] - 2 && $p[1] <= $a[3] + 2;
+        return $p[0] >= ($a[0] - 2) && $p[0] <= ($a[2] + 2) && $p[1] >= ($a[1] - 2) && $p[1] <= ($a[3] + 2);
     }
 
     /** How a state inside a memo is: what of it the build and the layout read. */
@@ -383,7 +573,13 @@ trait RuntimeMemo
         return match (true) {
             $s instanceof ListState => [$s->offset, $s->row, $s->first, $s->x, $s->lag, $s->count, $s->aligning],
             $s instanceof ScrollState => [$s->x, $s->y],
-            default => [$s->text ?? null, $s->cursor ?? null, $s->anchor ?? null, $s->marked ?? null, $s->scrollY ?? null],
+            default => [
+                $s->text ?? null,
+                $s->cursor ?? null,
+                $s->anchor ?? null,
+                $s->marked ?? null,
+                $s->scrollY ?? null,
+            ],
         };
     }
 
@@ -394,7 +590,14 @@ trait RuntimeMemo
     private function memoRecordBegin(): array
     {
         $vars = get_object_vars($this);
-        unset($vars['memos'], $vars['memoMarks'], $vars['scopes'], $vars['rootScope'], $vars['reactivePoints'], $vars['recordTaint']);
+        unset(
+            $vars['memos'],
+            $vars['memoMarks'],
+            $vars['scopes'],
+            $vars['rootScope'],
+            $vars['reactivePoints'],
+            $vars['recordTaint'],
+        );
         $mark = [$vars, $this->recordTaint];
         $this->recordTaint = false;
         return $mark;
@@ -410,50 +613,109 @@ trait RuntimeMemo
         [$before, $taint] = $mark;
         $tainted = $this->recordTaint;
         $this->recordTaint = $taint || $tainted;
-        if (!isset($this->memos[$n->id])) { return; }
-        if ($tainted) { unset($this->memos[$n->id]['rec']); return; }
-        $adds = []; $cursor = null; $inner = [];
+        if (!isset($this->memos[$n->id])) {
+            return;
+        }
+        if ($tainted) {
+            unset($this->memos[$n->id]['rec']);
+            return;
+        }
+        $adds = [];
+        $cursor = null;
+        $inner = [];
         foreach (get_object_vars($this) as $prop => $v) {
-            if ($prop === 'memos' || $prop === 'memoMarks' || $prop === 'scopes' || $prop === 'rootScope' || $prop === 'reactivePoints' || $prop === 'recordTaint') { continue; }
+            if (
+                $prop === 'memos'
+                || $prop === 'memoMarks'
+                || $prop === 'scopes'
+                || $prop === 'rootScope'
+                || $prop === 'reactivePoints'
+                || $prop === 'recordTaint'
+            ) {
+                continue;
+            }
             $b = $before[$prop];
-            if ($v === $b) { continue; }
-            if ($prop === 'counter') { continue; }
-            if ($prop === 'cursor') { $cursor = $v; continue; }
-            if (!is_array($v) || !is_array($b) || count($v) <= count($b)) { unset($this->memos[$n->id]['rec']); return; } // changed, not added to
+            if ($v === $b) {
+                continue;
+            }
+            if ($prop === 'counter') {
+                continue;
+            }
+            if ($prop === 'cursor') {
+                $cursor = $v;
+                continue;
+            }
+            if (!is_array($v) || !is_array($b) || count($v) <= count($b)) {
+                unset($this->memos[$n->id]['rec']);
+                return;
+            } // changed, not added to
             $adds[$prop] = array_slice($v, count($b), null, !array_is_list($v)); // what came after: these arrays were empty of its ids
         }
         foreach ($this->memos[$n->id]['ids'] as $id => $_) {
-            if ($id !== $n->id && isset($this->memos[$id])) { $inner[] = $id; } // memos inside it, kept with it
+            if ($id !== $n->id && isset($this->memos[$id])) {
+                $inner[] = $id;
+            } // memos inside it, kept with it
         }
-        $this->memos[$n->id]['rec'] = ['args' => $args, 'adds' => $adds, 'cursor' => $cursor, 'counter' => $before['counter'], 'nodes' => $this->counter - $before['counter'],
-            'texts' => count($before['texts']), 'inner' => $inner];
+        $this->memos[$n->id]['rec'] = [
+            'args' => $args,
+            'adds' => $adds,
+            'cursor' => $cursor,
+            'counter' => $before['counter'],
+            'nodes' => $this->counter - $before['counter'],
+            'texts' => count($before['texts']),
+            'inner' => $inner,
+        ];
     }
 
     /** Records memo node $n, placed again, as it was recorded, when it is with the same $args; whether it was. */
     private function memoReplay(Node $n, array $args): bool
     {
         $r = $this->memos[$n->id]['rec'] ?? null;
-        if ($r === null || $r['args'] !== $args) { return false; }
-        $dOrder = $this->counter - $r['counter']; $dText = count($this->texts) - $r['texts'];
+        if ($r === null || $r['args'] !== $args) {
+            return false;
+        }
+        $dOrder = $this->counter - $r['counter'];
+        $dText = count($this->texts) - $r['texts'];
         foreach ($r['adds'] as $prop => $added) {
             if (($prop === 'order' || $prop === 'overlays') && $dOrder === 0 || $prop === 'textIndex' && $dText === 0) {
-                if ($prop === 'overlays') { array_push($this->overlays, ...$added); } else { foreach ($added as $k => $v) { $this->$prop[$k] = $v; } } // where it was in the frame's order: as it was
+                if ($prop === 'overlays') {
+                    array_push($this->overlays, ...$added);
+                } else {
+                    foreach ($added as $k => $v) {
+                        $this->$prop[$k] = $v;
+                    }
+                } // where it was in the frame's order: as it was
             } elseif ($prop === 'order') {
-                foreach ($added as $id => $o) { $this->order[$id] = $o + $dOrder; }
+                foreach ($added as $id => $o) {
+                    $this->order[$id] = $o + $dOrder;
+                }
             } elseif ($prop === 'textIndex') {
-                foreach ($added as $id => $i) { $this->textIndex[$id] = $i + $dText; }
+                foreach ($added as $id => $i) {
+                    $this->textIndex[$id] = $i + $dText;
+                }
             } elseif ($prop === 'overlays') {
-                foreach ($added as $o) { $o[0] += $dOrder; $this->overlays[] = $o; }
+                foreach ($added as $o) {
+                    $o[0] += $dOrder;
+                    $this->overlays[] = $o;
+                }
             } elseif (array_is_list($added)) {
                 array_push($this->$prop, ...$added);
             } else {
-                foreach ($added as $k => $v) { $this->$prop[$k] = $v; } // not +=, which copies a typed property's array whole
+                foreach ($added as $k => $v) {
+                    $this->$prop[$k] = $v;
+                } // not +=, which copies a typed property's array whole
             }
         }
         $this->counter += $r['nodes'];
-        if ($r['cursor'] !== null) { $this->cursor = $r['cursor']; }
+        if ($r['cursor'] !== null) {
+            $this->cursor = $r['cursor'];
+        }
         $this->memos[$n->id]['frame'] = $this->frameNumber;
-        foreach ($r['inner'] as $id) { if (isset($this->memos[$id])) { $this->memos[$id]['frame'] = $this->frameNumber; } }
+        foreach ($r['inner'] as $id) {
+            if (isset($this->memos[$id])) {
+                $this->memos[$id]['frame'] = $this->frameNumber;
+            }
+        }
         return true;
     }
 
@@ -464,7 +726,15 @@ trait RuntimeMemo
     public function memoPaintArgs(Node $n, DisplayList $list, Theme $t): ?array
     {
         $m = $this->memos[$n->id] ?? null;
-        if ($m === null || !isset($m['rec']) || ($this->focus !== null && isset($m['ids'][$this->focus])) || $list->world()->set || $list->mask() !== null) { return null; }
+        if (
+            $m === null
+            || !isset($m['rec'])
+            || $this->focus !== null && isset($m['ids'][$this->focus])
+            || $list->world()->set
+            || $list->mask() !== null
+        ) {
+            return null;
+        }
         return [$n->x, $n->y, $n->w, $n->h, $list->clip(), $list->opacity(), $t];
     }
 
@@ -472,7 +742,9 @@ trait RuntimeMemo
     public function memoRepaint(Node $n, array $args, DisplayList $list, TextPainter $text): bool
     {
         $p = $this->memos[$n->id]['paint'] ?? null;
-        if ($p === null || $p['args'] !== $args || !$text->drawnAgain($p['drawn'])) { return false; }
+        if ($p === null || $p['args'] !== $args || !$text->drawnAgain($p['drawn'])) {
+            return false;
+        }
         $list->copyIn($p['quads']);
         return true;
     }
@@ -480,7 +752,16 @@ trait RuntimeMemo
     /** Before memo node $n is painted: where the display list and the painter are, to tell what painting it drew. @return array{0: int, 1: int, 2: int, 3: int, 4: int, 5: int, 6: array{0: ?float, 1: ?float}, 7: bool} */
     public function memoPaintBegin(DisplayList $list, TextPainter $text): array
     {
-        return [$list->n, $list->throughs + $list->transforms, self::specials($list), $text->drawnMark(), $this->places(), $this->frameAsks, [$this->wakeAt, $this->repaintAt], $this->needsFrame];
+        return [
+            $list->n,
+            $list->throughs + $list->transforms,
+            self::specials($list),
+            $text->drawnMark(),
+            $this->places(),
+            $this->frameAsks,
+            [$this->wakeAt, $this->repaintAt],
+            $this->needsFrame,
+        ];
     }
 
     /** After memo node $n is painted with $args: its quads kept, when they drew through nothing else, asked for no frame, and drew nothing the window places. */
@@ -488,11 +769,23 @@ trait RuntimeMemo
     {
         [$from, $throughs, $specials, $drawn, $places, $asks, $wake, $needs] = $mark;
         unset($this->memos[$n->id]['paint']);
-        if (!isset($this->memos[$n->id]) || $list->throughs + $list->transforms !== $throughs || self::specials($list) !== $specials || $this->places() !== $places
-            || $this->frameAsks !== $asks || [$this->wakeAt, $this->repaintAt] !== $wake || ($this->needsFrame && !$needs) || ($text instanceof Text && $text->repaint)) {
+        if (
+            !isset($this->memos[$n->id])
+            || ($list->throughs + $list->transforms) !== $throughs
+            || self::specials($list) !== $specials
+            || $this->places() !== $places
+            || $this->frameAsks !== $asks
+            || [$this->wakeAt, $this->repaintAt] !== $wake
+            || $this->needsFrame && !$needs
+            || $text instanceof Text && $text->repaint
+        ) {
             return;
         }
-        $this->memos[$n->id]['paint'] = ['args' => $args, 'quads' => $list->copyOut($from, $list->n), 'drawn' => $text->drawnSince($drawn)];
+        $this->memos[$n->id]['paint'] = [
+            'args' => $args,
+            'quads' => $list->copyOut($from, $list->n),
+            'drawn' => $text->drawnSince($drawn),
+        ];
     }
 
     /** The quads of the list the renderer reads apart (glass, holes, wide colors, shaders), which it counts by their index. */
@@ -504,7 +797,12 @@ trait RuntimeMemo
     /** The places of native views and of what is painted under the materials, which the window reads. */
     private function places(): int
     {
-        return count($this->webPlaces) + count($this->videoPlaces) + count($this->materialPlaces) + count($this->underPaints);
+        return (
+            count($this->webPlaces)
+            + count($this->videoPlaces)
+            + count($this->materialPlaces)
+            + count($this->underPaints)
+        );
     }
 
     /** What memo $id's build added to the context's state (Context::memo), given back as it is placed again. @return array<string, array{0: bool, 1: array}> */

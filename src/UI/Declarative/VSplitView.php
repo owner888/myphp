@@ -1,10 +1,12 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
 
 use Closure;
-use MyPHP\UI\{Context, Node};
+use MyPHP\UI\Context;
+use MyPHP\UI\Node;
 
 /**
  * VSplitView, as SwiftUI's: its views one above the other, a horizontal
@@ -27,15 +29,28 @@ final class VSplitView extends View
     {
         $panes = array_values(array_filter(ListView::flat($this->content), fn($v) => $v !== null));
         $wrap = $c->open(new Node(Node::CONTAINER, Node::COLUMN));
-          $kept = $c->runtime?->local($wrap->id, static fn() => new SplitKept(), SplitKept::class) ?? new SplitKept();
-          $paneEnv = $env->along(Node::COLUMN);
-          $build = function (int $i) use (&$build, $c, $panes, $kept, $paneEnv): void {
-              if ($i === count($panes) - 1) { View::fillPane($c, $paneEnv, $panes[$i]); return; }
-              $kept->widths[$i] ??= $panes[$i]->idealHeight() ?? 200.0;
-              $c->split($kept->widths[$i], fn() => View::fillPane($c, $paneEnv, $panes[$i]), fn() => $build($i + 1), true)->grow(1)->alignSelf(Node::STRETCH);
-          };
-          if ($panes !== []) { $build(0); }
-          $build = null;
+        $kept = $c->runtime?->local($wrap->id, static fn() => new SplitKept(), SplitKept::class) ?? new SplitKept();
+        $paneEnv = $env->along(Node::COLUMN);
+        $build = function (int $i) use (&$build, $c, $panes, $kept, $paneEnv): void {
+            if ($i === (count($panes) - 1)) {
+                View::fillPane($c, $paneEnv, $panes[$i]);
+                return;
+            }
+            $kept->widths[$i] ??= $panes[$i]->idealHeight() ?? 200.0;
+            $c
+                ->split(
+                    $kept->widths[$i],
+                    fn() => View::fillPane($c, $paneEnv, $panes[$i]),
+                    fn() => $build($i + 1),
+                    true,
+                )
+                ->grow(1)
+                ->alignSelf(Node::STRETCH);
+        };
+        if ($panes !== []) {
+            $build(0);
+        }
+        $build = null;
         $c->end();
         View::takeRoom($wrap, $env->axis, View::FLEX_X | View::FLEX_Y);
         return $wrap;

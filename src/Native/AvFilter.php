@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -22,8 +23,9 @@ final class AvFilter
     private ?CData $graph;
     private CData $in, $out;
 
-    public function __construct(public readonly string $text)
-    {
+    public function __construct(
+        public readonly string $text,
+    ) {
         $f = Av::ffi();
         $g = $f->avfilter_graph_alloc() ?? throw new RuntimeException('myphp: libavfilter made no graph');
         $this->graph = $g;
@@ -31,9 +33,13 @@ final class AvFilter
             Av::check($f->avfilter_graph_parse_ptr($g, $text, null, null, null), "the filters \"$text\"");
             Av::check($f->avfilter_graph_config($g, null), "the filters \"$text\"");
             [$kind] = explode('=', $text, 2);
-            $this->in = $f->avfilter_graph_get_filter($g, "$kind") ?? throw new RuntimeException("myphp: no source named $kind in \"$text\"");
+            $this->in = $f->avfilter_graph_get_filter($g, "$kind") ?? throw new RuntimeException(
+                "myphp: no source named $kind in \"$text\"",
+            );
             $sink = str_starts_with($kind, 'a') ? 'abuffersink@out' : 'buffersink@out';
-            $this->out = $f->avfilter_graph_get_filter($g, $sink) ?? throw new RuntimeException("myphp: no sink named $sink in \"$text\"");
+            $this->out = $f->avfilter_graph_get_filter($g, $sink) ?? throw new RuntimeException(
+                "myphp: no sink named $sink in \"$text\"",
+            );
         } catch (RuntimeException $e) {
             $this->free();
             throw $e;

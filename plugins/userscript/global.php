@@ -1,7 +1,10 @@
 <?php
+
 // The app's instance (IINA's plugin-userscript global.js): Manage User Scripts… opens the window of the scripts (standalone/index.html), whose messages keep the list and the scripts' code.
 use MyPHP\PlayerPlugins\PlayerContext;
-use function MyPHPPlugins\UserScript\{load, save};
+
+use function MyPHPPlugins\UserScript\load;
+use function MyPHPPlugins\UserScript\save;
 
 require_once __DIR__ . '/scripts.php';
 
@@ -14,7 +17,9 @@ return function (PlayerContext $iina) {
 
     $window->onMessage('load-scripts', fn() => $window->postMessage('load-scripts-done', load($iina)));
     $window->onMessage('save-scripts', function ($scripts) use ($iina, $window) {
-        if (!is_array($scripts)) { throw new InvalidArgumentException('saveUserScripts: scripts should be an array'); }
+        if (!is_array($scripts)) {
+            throw new InvalidArgumentException('saveUserScripts: scripts should be an array');
+        }
         save($iina, $scripts);
         $window->postMessage('save-scripts-done', null);
     });
@@ -24,11 +29,15 @@ return function (PlayerContext $iina) {
             $iina->console->log("File $path doesn't exist; creating.");
             $file->write($path, '');
         }
-        $window->postMessage('get-script-content-done', ['content' => (string)$file->read($path)]);
+        $window->postMessage('get-script-content-done', ['content' => (string) $file->read($path)]);
     });
     $window->onMessage('get-script-info', function ($m) use ($iina, $window) {
         $found = null;
-        foreach (load($iina) as $s) { if ($s['id'] === $m['id']) { $found = $s; } }
+        foreach (load($iina) as $s) {
+            if ($s['id'] === $m['id']) {
+                $found = $s;
+            }
+        }
         $window->postMessage('get-script-info-done', $found);
     });
     $window->onMessage('set-script-info', function ($m) use ($iina, $window) {
@@ -43,10 +52,11 @@ return function (PlayerContext $iina) {
             $iina->console->log("File $path doesn't exist; creating.");
             $file->write($path, '');
         }
-        $file->write($path, (string)$m['content']);
+        $file->write($path, (string) $m['content']);
         $window->postMessage('set-script-content-done', []);
     });
 
-
-    $iina->menu->addItem($iina->menu->item($iina->strings->get('Manage User Scripts...'), fn() => $window->open(), ['keyBinding' => 'Meta+Shift+U']));
+    $iina->menu->addItem($iina->menu->item($iina->strings->get('Manage User Scripts...'), fn() => $window->open(), [
+        'keyBinding' => 'Meta+Shift+U',
+    ]));
 };

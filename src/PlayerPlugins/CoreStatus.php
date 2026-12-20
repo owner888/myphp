@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\PlayerPlugins;
@@ -23,8 +24,12 @@ final class CoreStatus extends Api
             'videoWidth' => $p?->videoTrack() === null ? null : $p->size()[0],
             'videoHeight' => $p?->videoTrack() === null ? null : $p->size()[1],
             'isNetworkResource' => $p?->remote() ?? false,
-            'url' => $p === null ? null : (preg_match('~^[a-z]+://~i', $p->path()) === 1 ? rawurldecode($p->path()) : 'file://' . $p->path()),
-            'title' => $p === null ? '' : ($p->title() === basename($p->path()) ? pathinfo($p->title(), PATHINFO_FILENAME) : $p->title()), // without the file's extension
+            'url' => $p === null
+                ? null
+                : (preg_match('~^[a-z]+://~i', $p->path()) === 1 ? rawurldecode($p->path()) : 'file://' . $p->path()),
+            'title' => $p === null
+                ? ''
+                : ($p->title() === basename($p->path()) ? pathinfo($p->title(), PATHINFO_FILENAME) : $p->title()), // without the file's extension
             default => null,
         };
     }

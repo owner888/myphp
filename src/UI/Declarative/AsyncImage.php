@@ -1,11 +1,15 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
 
 use Closure;
-use MyPHP\{App, Http};
-use MyPHP\UI\{Context, Image, Node};
+use MyPHP\App;
+use MyPHP\Http;
+use MyPHP\UI\Context;
+use MyPHP\UI\Image;
+use MyPHP\UI\Node;
 
 /**
  * AsyncImage, as SwiftUI's: loads a picture from $url over HTTP(S) in a
@@ -15,6 +19,7 @@ use MyPHP\UI\{Context, Image, Node};
 final class AsyncImage extends View
 {
     private const MAX_CACHE = 64;
+
     /** @var array<string, Image> */
     private static array $cache = [];
     /** @var array<string, true> */
@@ -32,9 +37,26 @@ final class AsyncImage extends View
         public readonly int $maxSize = 1024,
     ) {}
 
-    public function resizable(): static { $this->resizable = true; return $this; }
-    public function scaledToFit(): static { $this->fit = true; $this->fill = false; return $this; }
-    public function scaledToFill(): static { $this->fill = true; $this->fit = false; return $this; }
+    public function resizable(): static
+    {
+        $this->resizable = true;
+        return $this;
+    }
+
+    public function scaledToFit(): static
+    {
+        $this->fit = true;
+        $this->fill = false;
+        return $this;
+    }
+
+    public function scaledToFill(): static
+    {
+        $this->fill = true;
+        $this->fit = false;
+        return $this;
+    }
+
     public function aspectRatio(\ContentMode $contentMode = \ContentMode::fit): static
     {
         return $contentMode === \ContentMode::fill ? $this->scaledToFill() : $this->scaledToFit();
@@ -49,14 +71,20 @@ final class AsyncImage extends View
 
     protected function build(Context $c, Env $env): ?Node
     {
-        $url = trim((string)$this->url);
+        $url = trim((string) $this->url);
         if ($url !== '' && isset(self::$cache[$url])) {
             $img = self::$cache[$url];
             $view = $this->content !== null ? ($this->content)(new ImageView($img)) : new ImageView($img);
             if ($view instanceof ImageView) {
-                if ($this->resizable) { $view->resizable(); }
-                if ($this->fit) { $view->scaledToFit(); }
-                if ($this->fill) { $view->scaledToFill(); }
+                if ($this->resizable) {
+                    $view->resizable();
+                }
+                if ($this->fit) {
+                    $view->scaledToFit();
+                }
+                if ($this->fill) {
+                    $view->scaledToFill();
+                }
             }
             return $view instanceof View ? $view->render($c, $env) : null;
         }
@@ -88,9 +116,9 @@ final class AsyncImage extends View
             return $p instanceof View ? $p->render($c, $env) : null;
         }
         $box = $c->column(0, 0)->center();
-          if ($url !== '' && !isset(self::$failed[$url])) {
-              $c->spinner();
-          }
+        if ($url !== '' && !isset(self::$failed[$url])) {
+            $c->spinner();
+        }
         $c->end();
         if ($this->resizable) {
             View::takeRoom($box, $env->axis, View::FLEX_X | View::FLEX_Y);

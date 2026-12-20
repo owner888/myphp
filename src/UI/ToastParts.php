@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -6,7 +7,13 @@ namespace MyPHP\UI;
 /** The parts of a toast without a look, which Context::toastBase makes: $root, a status Escape closes while the focus is in it, to build in until end(). */
 final class ToastParts
 {
-    public function __construct(public readonly Node $root, private readonly Context $c, private readonly string $id, private readonly float $age, private readonly float $left) {}
+    public function __construct(
+        public readonly Node $root,
+        private readonly Context $c,
+        private readonly string $id,
+        private readonly float $age,
+        private readonly float $left,
+    ) {}
 
     /** How long the toast shows still, in seconds, to count down; 0 for one that shows until it is closed. It does not move while the time of the toasts stops. */
     public function left(): float

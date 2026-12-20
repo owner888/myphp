@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Linux;
@@ -64,14 +65,18 @@ final class SchemeTask implements \MyPHP\Native\SchemeTask
         $stream = $f->g_unix_input_stream_new($fds[0], 1); // closes the read end as it goes
         $length = -1;
         foreach ($headers as $k => $v) {
-            if (strcasecmp((string)$k, 'Content-Length') === 0 && ctype_digit($v)) { $length = (int)$v; }
+            if (strcasecmp((string) $k, 'Content-Length') === 0 && ctype_digit($v)) {
+                $length = (int) $v;
+            }
         }
         $resp = $f->webkit_uri_scheme_response_new($stream, $length);
         $f->webkit_uri_scheme_response_set_status($resp, $status, null);
         $h = $f->soup_message_headers_new(self::MESSAGE_HEADERS_RESPONSE);
         foreach ($headers as $k => $v) {
-            if (strcasecmp((string)$k, 'Content-Type') === 0) { $f->webkit_uri_scheme_response_set_content_type($resp, $v); }
-            $f->soup_message_headers_append($h, (string)$k, $v);
+            if (strcasecmp((string) $k, 'Content-Type') === 0) {
+                $f->webkit_uri_scheme_response_set_content_type($resp, $v);
+            }
+            $f->soup_message_headers_append($h, (string) $k, $v);
         }
         $f->webkit_uri_scheme_response_set_http_headers($resp, $h); // takes them
         $f->webkit_uri_scheme_request_finish_with_response($this->req, $resp);
@@ -134,7 +139,7 @@ final class SchemeTask implements \MyPHP\Native\SchemeTask
         while ($this->pending !== '' && $this->fd >= 0) {
             $n = $f->write($this->fd, $this->pending, strlen($this->pending));
             if ($n > 0) {
-                $this->pending = (string)substr($this->pending, $n);
+                $this->pending = (string) substr($this->pending, $n);
                 continue;
             }
             $errno = $f->__errno_location()[0];
@@ -175,7 +180,14 @@ final class SchemeTask implements \MyPHP\Native\SchemeTask
             };
         }
         self::$writing[$this->fd] = $this;
-        $this->watch = $f->g_unix_fd_add_full(0, $this->fd, self::IO_OUT | self::IO_ERR | self::IO_HUP, self::$onWritable->fn, null, null);
+        $this->watch = $f->g_unix_fd_add_full(
+            0,
+            $this->fd,
+            self::IO_OUT | self::IO_ERR | self::IO_HUP,
+            self::$onWritable->fn,
+            null,
+            null,
+        );
     }
 
     private function closeFd(): void
@@ -205,13 +217,15 @@ final class SchemeTask implements \MyPHP\Native\SchemeTask
     public static function request(CData $req): array
     {
         $f = WebKit::ffi();
-        $method = (string)$f->webkit_uri_scheme_request_get_http_method($req);
-        $url = (string)$f->webkit_uri_scheme_request_get_uri($req);
+        $method = (string) $f->webkit_uri_scheme_request_get_http_method($req);
+        $url = (string) $f->webkit_uri_scheme_request_get_uri($req);
         $headers = [];
         if (($h = $f->webkit_uri_scheme_request_get_http_headers($req)) !== null) {
             if (self::$onHeader === null) {
                 self::$onHeader = $f->new('HHeader', false);
-                self::$onHeader->fn = function ($name, $value, $data): void { self::$headers[(string)$name] = (string)$value; };
+                self::$onHeader->fn = function ($name, $value, $data): void {
+                    self::$headers[(string) $name] = (string) $value;
+                };
             }
             self::$headers = [];
             $f->soup_message_headers_foreach($h, self::$onHeader->fn, null);

@@ -1,4 +1,5 @@
 <?php
+
 // Idempotent loader shim so Composer's `require` ("autoload.files") and
 // `src/autoload.php` (`require_once`) share PHP 8.4 polyfills and never
 // redeclare global enums/functions at compile time.

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\WebSocket;
@@ -26,15 +27,23 @@ final class Client
      */
     public function poll(): array
     {
-        if ($this->closed) { return []; }
+        if ($this->closed) {
+            return [];
+        }
         $events = [];
         try {
             if ($this->dial !== null) {
-                if (hrtime(true) < $this->nextStep) { return []; }
-                if ($this->started) { $this->dial->next(); } else { $this->started = true; }
+                if (hrtime(true) < $this->nextStep) {
+                    return [];
+                }
+                if ($this->started) {
+                    $this->dial->next();
+                } else {
+                    $this->started = true;
+                }
                 if ($this->dial->valid()) {
                     $wait = $this->dial->current();
-                    $this->nextStep = hrtime(true) + (int)(($wait instanceof ChannelWait ? $wait->seconds : 0) * 1e9);
+                    $this->nextStep = hrtime(true) + (int) (($wait instanceof ChannelWait ? $wait->seconds : 0) * 1e9);
                     return [];
                 }
                 [$this->connection, $protocol] = $this->dial->getReturn();
@@ -47,7 +56,9 @@ final class Client
                 [$op, $data] = $message;
                 if ($op === Conn::OP_CLOSE) {
                     [$code] = Conn::parseClose($data);
-                    if (!$c->closing()) { $c->writeClose($code); }
+                    if (!$c->closing()) {
+                        $c->writeClose($code);
+                    }
                     $this->close();
                     $events[] = ['type' => 'close', 'code' => $code];
                     break;
@@ -67,25 +78,51 @@ final class Client
         $c->writeFrame($opcode, $bytes);
     }
 
-    public function sendText(string $text): void { $this->send(Conn::OP_TEXT, $text); }
-    public function sendBinary(string $bytes): void { $this->send(Conn::OP_BINARY, $bytes); }
-    public function pendingBytes(): int { return $this->connection?->pendingBytes() ?? 0; }
-    public function closed(): bool { return $this->closed; }
+    public function sendText(string $text): void
+    {
+        $this->send(Conn::OP_TEXT, $text);
+    }
+
+    public function sendBinary(string $bytes): void
+    {
+        $this->send(Conn::OP_BINARY, $bytes);
+    }
+
+    public function pendingBytes(): int
+    {
+        return $this->connection?->pendingBytes() ?? 0;
+    }
+
+    public function closed(): bool
+    {
+        return $this->closed;
+    }
 
     /** Stop dialing or send a normal close and release the transport immediately. */
     public function close(): void
     {
-        if ($this->closed) { return; }
+        if ($this->closed) {
+            return;
+        }
         $this->closed = true;
         $this->dial = null;
         $c = $this->connection;
         $this->connection = null;
         if ($c !== null) {
-            try { if (!$c->closing()) { $c->writeClose(Conn::CLOSE_NORMAL); } }
-            catch (Throwable) {} // connection may have already failed
-            finally { $c->terminate(); }
+            try {
+                if (!$c->closing()) {
+                    $c->writeClose(Conn::CLOSE_NORMAL);
+                }
+            } catch (Throwable) {
+            } // connection may have already failed
+            finally {
+                $c->terminate();
+            }
         }
     }
 
-    public function __destruct() { $this->close(); }
+    public function __destruct()
+    {
+        $this->close();
+    }
 }

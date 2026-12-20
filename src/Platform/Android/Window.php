@@ -1,13 +1,28 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Android;
 
 use FFI;
-use MyPHP\{App, L10n, Logger, Rectangle, WindowOptions};
-use MyPHP\Native\{Android, Gl};
+use MyPHP\App;
+use MyPHP\L10n;
+use MyPHP\Logger;
+use MyPHP\Native\Android;
+use MyPHP\Native\Gl;
 use MyPHP\Platform;
-use MyPHP\UI\{AccessElements, AccessTree, DisplayList, Image, Input, Key, Node, TextInputRange, TextInputTraits, TextState};
+use MyPHP\Rectangle;
+use MyPHP\UI\AccessElements;
+use MyPHP\UI\AccessTree;
+use MyPHP\UI\DisplayList;
+use MyPHP\UI\Image;
+use MyPHP\UI\Input;
+use MyPHP\UI\Key;
+use MyPHP\UI\Node;
+use MyPHP\UI\TextInputRange;
+use MyPHP\UI\TextInputTraits;
+use MyPHP\UI\TextState;
+use MyPHP\WindowOptions;
 
 /**
  * Android Window backed by Activity SurfaceView, rendered via EGL & GLES 3.2.
@@ -44,10 +59,12 @@ final class Window implements Platform\Window
         private readonly Backend $b,
         public readonly \MyPHP\Window $w,
         WindowOptions $o,
-        bool $panel
+        bool $panel,
     ) {
         if (self::$instance !== null) {
-            throw new Platform\Unsupported('Android platform only supports a single full-screen window in this version');
+            throw new Platform\Unsupported(
+                'Android platform only supports a single full-screen window in this version',
+            );
         }
         self::$instance = $this;
 
@@ -73,7 +90,9 @@ final class Window implements Platform\Window
 
     public function setContent(Platform\Page $page, WindowOptions $o): void
     {
-        if (!$page instanceof Page) { throw new \InvalidArgumentException('Expected Android Page'); }
+        if (!$page instanceof Page) {
+            throw new \InvalidArgumentException('Expected Android Page');
+        }
         $this->mainPage = $page;
         $page->showMain(false);
     }
@@ -86,7 +105,9 @@ final class Window implements Platform\Window
         // TalkBack reads the frames' elements, once a screen reader is on (onAccessOn): the activity's virtual views (MyphpAccess)
         $this->access = new AccessElements();
         $this->w->runtime->onAccess = function (AccessTree $t): void {
-            if (($json = $this->access?->encode($t, L10n::in(App::locale())->get('showMenu'))) !== null) { Android::ffi()->myphp_access_update($json); }
+            if (($json = $this->access?->encode($t, L10n::in(App::locale())->get('showMenu'))) !== null) {
+                Android::ffi()->myphp_access_update($json);
+            }
         };
 
         $this->initEgl();
@@ -95,7 +116,9 @@ final class Window implements Platform\Window
 
     public function initEgl(): bool
     {
-        if ($this->frame === null) { return false; }
+        if ($this->frame === null) {
+            return false;
+        }
         if ($this->eglSurface !== null) {
             return true;
         }
@@ -205,7 +228,9 @@ final class Window implements Platform\Window
 
     public function onSurfaceChanged(): void
     {
-        if ($this->frame === null) { return; }
+        if ($this->frame === null) {
+            return;
+        }
         if ($this->eglDisplay === null || $this->eglContext === null) {
             $this->initEgl();
             $this->requestFrame();
@@ -263,8 +288,10 @@ final class Window implements Platform\Window
 
     public function requestFrame(int $every = 1, bool $repaint = false): void
     {
-        if ($this->frame === null) { return; }
-        $this->repaintOnly = $this->asked ? ($this->repaintOnly && $repaint) : $repaint;
+        if ($this->frame === null) {
+            return;
+        }
+        $this->repaintOnly = $this->asked ? $this->repaintOnly && $repaint : $repaint;
         $this->asked = true;
         Android::ffi()->myphp_request_frame();
     }
@@ -347,7 +374,10 @@ final class Window implements Platform\Window
             $this->keyboardVisible = true;
             $this->keyboardDismissed = false;
         }
-        Logger::verbose("Window insets updated (pt): top={$this->insets[0]}, bottom={$this->insets[1]}, left={$this->insets[2]}, right={$this->insets[3]}, keyboard={$this->keyboard}", 'android');
+        Logger::verbose(
+            "Window insets updated (pt): top={$this->insets[0]}, bottom={$this->insets[1]}, left={$this->insets[2]}, right={$this->insets[3]}, keyboard={$this->keyboard}",
+            'android',
+        );
         $this->requestFrame();
     }
 
@@ -387,13 +417,13 @@ final class Window implements Platform\Window
         }
 
         $density = max(1.0, $f->myphp_get_density());
-        $widthPts = (int)round($wPx / $density);
-        $heightPts = (int)round($hPx / $density);
+        $widthPts = (int) round($wPx / $density);
+        $heightPts = (int) round($hPx / $density);
 
         if ($this->flingActive && ($inp = $this->w->input) !== null) {
             $nowNs = $frameTimeMs > 0 ? $frameTimeMs * 1_000_000 : hrtime(true);
             $rawDt = $this->flingLastTime > 0 ? ($nowNs - $this->flingLastTime) / 1e9 : 0.008333;
-            $dt = ($rawDt >= 0.004 && $rawDt <= 0.050) ? $rawDt : 0.008333;
+            $dt = $rawDt >= 0.004 && $rawDt <= 0.050 ? $rawDt : 0.008333;
             $this->flingLastTime = $nowNs;
             // Native mobile scroll deceleration time constant (~0.55s, matching UIScrollView/SplineOverScroller glide)
             $decay = exp(-$dt / 0.55);
@@ -402,7 +432,15 @@ final class Window implements Platform\Window
             if (hypot($this->flingVx, $this->flingVy) < 8.0) {
                 $this->flingActive = false;
             } else {
-                $inp->push(['scroll', $this->touchStartX, $this->touchStartY, $this->flingVx * $dt, $this->flingVy * $dt, true, true]);
+                $inp->push([
+                    'scroll',
+                    $this->touchStartX,
+                    $this->touchStartY,
+                    $this->flingVx * $dt,
+                    $this->flingVy * $dt,
+                    true,
+                    true,
+                ]);
                 $this->requestFrame();
             }
         }
@@ -411,15 +449,21 @@ final class Window implements Platform\Window
         $this->gl->setDark(App::theme()->dark);
 
         try {
-            ($this->frame)($list, (float)$widthPts, (float)$heightPts);
+            ($this->frame)($list, (float) $widthPts, (float) $heightPts);
             $views = $this->w->webViewList();
             if ($views !== []) {
                 $rt = $this->w->runtime;
                 $places = [];
-                foreach ($rt->webPlaces as $p) { $places[spl_object_id($p['view'])] = $p; }
+                foreach ($rt->webPlaces as $p) {
+                    $places[spl_object_id($p['view'])] = $p;
+                }
                 foreach ($views as $v) {
                     $p = $places[spl_object_id($v)] ?? null;
-                    $v->place($p === null ? null : $rt->windowRect($p['frame']), $p === null ? null : $rt->windowRect($p['clip']), 0.0);
+                    $v->place(
+                        $p === null ? null : $rt->windowRect($p['frame']),
+                        $p === null ? null : $rt->windowRect($p['clip']),
+                        0.0,
+                    );
                 }
             }
 
@@ -433,7 +477,7 @@ final class Window implements Platform\Window
             $t2 = hrtime(true);
             $this->drawn = [$list->n, $this->gl->backdropBlurs, ($t1 - $t0) / 1e6, ($t2 - $t1) / 1e6];
             if (!$ret) {
-                Logger::error("eglSwapBuffers failed: " . $egl->eglGetError(), "android");
+                Logger::error('eglSwapBuffers failed: ' . $egl->eglGetError(), 'android');
             } else {
                 $this->onAndroidFrame?->__invoke($t2, $this->drawn[2], $this->drawn[3]);
                 if ($this->touchActive && ($this->w->input?->mouseDown ?? false)) {
@@ -444,7 +488,7 @@ final class Window implements Platform\Window
             $this->afterPresent?->__invoke();
             $this->w->runtime?->framePresented();
         } catch (\Throwable $e) {
-            Logger::error("drawFrame exception: " . $e->getMessage() . "\n" . $e->getTraceAsString(), "android");
+            Logger::error('drawFrame exception: ' . $e->getMessage() . "\n" . $e->getTraceAsString(), 'android');
             throw $e;
         }
 
@@ -455,7 +499,7 @@ final class Window implements Platform\Window
             [$inputType, $imeOptions] = self::editorInfo($focus);
             Android::ffi()->myphp_set_text_input_traits($inputType, $imeOptions);
         }
-        $hasInputFocus = ($this->w->input?->focus !== null || $this->w->input?->client !== null);
+        $hasInputFocus = $this->w->input?->focus !== null || $this->w->input?->client !== null;
         if ($hasInputFocus && !$this->keyboardVisible && !$this->keyboardDismissed) {
             $this->keyboardVisible = true;
             Android::ffi()->myphp_show_keyboard();
@@ -490,20 +534,38 @@ final class Window implements Platform\Window
             \KeyboardType::namePhonePad => [self::TYPE_TEXT, self::TEXT_PERSON_NAME],
             \KeyboardType::emailAddress => [self::TYPE_TEXT, self::TEXT_EMAIL],
             \KeyboardType::decimalPad => [self::TYPE_NUMBER, self::NUMBER_DECIMAL],
-            null, \KeyboardType::default, \KeyboardType::asciiCapable, \KeyboardType::twitter, \KeyboardType::webSearch => match ($t?->contentType) {
+            null,
+            \KeyboardType::default,
+            \KeyboardType::asciiCapable,
+            \KeyboardType::twitter,
+            \KeyboardType::webSearch,
+                => match ($t?->contentType) {
                 \TextContentType::emailAddress => [self::TYPE_TEXT, self::TEXT_EMAIL],
                 \TextContentType::URL => [self::TYPE_TEXT, self::TEXT_URI],
                 \TextContentType::telephoneNumber => [self::TYPE_PHONE, 0],
                 \TextContentType::oneTimeCode => [self::TYPE_NUMBER, 0],
-                \TextContentType::name, \TextContentType::givenName, \TextContentType::familyName => [self::TYPE_TEXT, self::TEXT_PERSON_NAME],
-                \TextContentType::streetAddressLine1, \TextContentType::streetAddressLine2, \TextContentType::addressCity, \TextContentType::addressState, \TextContentType::postalCode => [self::TYPE_TEXT, self::TEXT_POSTAL_ADDRESS],
-                \TextContentType::password, \TextContentType::newPassword => [self::TYPE_TEXT, self::TEXT_VISIBLE_PASSWORD], // shown, as a TextField's is: no suggestions learned from it
+                \TextContentType::name, \TextContentType::givenName, \TextContentType::familyName => [
+                    self::TYPE_TEXT,
+                    self::TEXT_PERSON_NAME,
+                ],
+                \TextContentType::streetAddressLine1,
+                \TextContentType::streetAddressLine2,
+                \TextContentType::addressCity,
+                \TextContentType::addressState,
+                \TextContentType::postalCode,
+                    => [self::TYPE_TEXT, self::TEXT_POSTAL_ADDRESS],
+                \TextContentType::password, \TextContentType::newPassword => [
+                    self::TYPE_TEXT,
+                    self::TEXT_VISIBLE_PASSWORD,
+                ], // shown, as a TextField's is: no suggestions learned from it
                 null, \TextContentType::username => [self::TYPE_TEXT, 0],
             },
         };
         $secure = $f?->password ?? false;
         if ($secure) { // a SecureField's: a PIN on a number pad, else a password
-            [$class, $variation] = $class === self::TYPE_NUMBER ? [self::TYPE_NUMBER, self::NUMBER_PASSWORD] : [self::TYPE_TEXT, self::TEXT_PASSWORD];
+            [$class, $variation] = $class === self::TYPE_NUMBER
+                ? [self::TYPE_NUMBER, self::NUMBER_PASSWORD]
+                : [self::TYPE_TEXT, self::TEXT_PASSWORD];
         }
         $flags = 0;
         if ($class === self::TYPE_TEXT && !$secure) {
@@ -513,11 +575,15 @@ final class Window implements Platform\Window
                 \TextInputAutocapitalization::sentences => self::TEXT_CAP_SENTENCES,
                 \TextInputAutocapitalization::characters => self::TEXT_CAP_CHARACTERS,
             };
-            if ($t?->autocorrectionDisabled ?? false) { $flags |= self::TEXT_NO_SUGGESTIONS; }
-            if ($f?->multiline ?? false) { $flags |= self::TEXT_MULTI_LINE; }
+            if ($t?->autocorrectionDisabled ?? false) {
+                $flags |= self::TEXT_NO_SUGGESTIONS;
+            }
+            if ($f?->multiline ?? false) {
+                $flags |= self::TEXT_MULTI_LINE;
+            }
         }
         $action = match ($t?->submitLabel) {
-            null => ($f?->multiline ?? false) ? self::IME_FLAG_NO_ENTER_ACTION : self::IME_ACTION_DONE,
+            null => $f?->multiline ?? false ? self::IME_FLAG_NO_ENTER_ACTION : self::IME_ACTION_DONE,
             \SubmitLabel::return => 0, // IME_ACTION_UNSPECIFIED: the keyboard's Enter
             \SubmitLabel::go, \SubmitLabel::join, \SubmitLabel::route => 2,
             \SubmitLabel::search => 3,
@@ -525,15 +591,36 @@ final class Window implements Platform\Window
             \SubmitLabel::next, \SubmitLabel::continue => 5,
             \SubmitLabel::done => self::IME_ACTION_DONE,
         };
-        return [$class | $variation | $flags, $action | self::IME_FLAG_NO_FULLSCREEN | ($secure ? self::IME_FLAG_NO_PERSONALIZED_LEARNING : 0)];
+        return [
+            $class | $variation | $flags,
+            $action | self::IME_FLAG_NO_FULLSCREEN | ($secure ? self::IME_FLAG_NO_PERSONALIZED_LEARNING : 0),
+        ];
     }
 
     /** Android's InputType and EditorInfo constants, editorInfo()'s. */
     private const TYPE_TEXT = 0x1, TYPE_NUMBER = 0x2, TYPE_PHONE = 0x3;
-    private const TEXT_URI = 0x10, TEXT_EMAIL = 0x20, TEXT_PERSON_NAME = 0x60, TEXT_POSTAL_ADDRESS = 0x70, TEXT_PASSWORD = 0x80, TEXT_VISIBLE_PASSWORD = 0x90;
-    private const TEXT_CAP_CHARACTERS = 0x1000, TEXT_CAP_WORDS = 0x2000, TEXT_CAP_SENTENCES = 0x4000, TEXT_MULTI_LINE = 0x20000, TEXT_NO_SUGGESTIONS = 0x80000;
+    private const
+        TEXT_URI = 0x10,
+        TEXT_EMAIL = 0x20,
+        TEXT_PERSON_NAME = 0x60,
+        TEXT_POSTAL_ADDRESS = 0x70,
+        TEXT_PASSWORD = 0x80,
+        TEXT_VISIBLE_PASSWORD = 0x90
+    ;
+    private const
+        TEXT_CAP_CHARACTERS = 0x1000,
+        TEXT_CAP_WORDS = 0x2000,
+        TEXT_CAP_SENTENCES = 0x4000,
+        TEXT_MULTI_LINE = 0x20000,
+        TEXT_NO_SUGGESTIONS = 0x80000
+    ;
     private const NUMBER_SIGNED = 0x1000, NUMBER_DECIMAL = 0x2000, NUMBER_PASSWORD = 0x10;
-    private const IME_ACTION_DONE = 6, IME_FLAG_NO_PERSONALIZED_LEARNING = 0x1000000, IME_FLAG_NO_FULLSCREEN = 0x2000000, IME_FLAG_NO_ENTER_ACTION = 0x40000000;
+    private const
+        IME_ACTION_DONE = 6,
+        IME_FLAG_NO_PERSONALIZED_LEARNING = 0x1000000,
+        IME_FLAG_NO_FULLSCREEN = 0x2000000,
+        IME_FLAG_NO_ENTER_ACTION = 0x40000000
+    ;
 
     public function onTouch(int $action, float $x, float $y, int $timeMs): void
     {
@@ -576,7 +663,13 @@ final class Window implements Platform\Window
                 $rt = $this->w->runtime;
                 if ($input->focus !== null && $rt !== null && $rt->focus !== null) {
                     $r = $rt->rectOf($rt->focus);
-                    if ($r !== null && $ptX >= $r[0] && $ptX < $r[0] + $r[2] && $ptY >= $r[1] && $ptY < $r[1] + $r[3]) {
+                    if (
+                        $r !== null
+                        && $ptX >= $r[0]
+                        && $ptX < ($r[0] + $r[2])
+                        && $ptY >= $r[1]
+                        && $ptY < ($r[1] + $r[3])
+                    ) {
                         $this->touchInField = true;
                     }
                 }
@@ -584,7 +677,7 @@ final class Window implements Platform\Window
                 // Push pointer down immediately so all controls (buttons, checkboxes, switches, sliders, steppers) enter their native pressed/dragging state
                 $input->push(['down', $ptX, $ptY, 0, 1, 0, $time]);
                 $hitId = $rt?->pressTarget($ptX, $ptY);
-                $this->touchDragAxes = $this->touchInField ? 0 : ($rt?->dragAxesAt($ptX, $ptY) ?? 0);
+                $this->touchDragAxes = $this->touchInField ? 0 : $rt?->dragAxesAt($ptX, $ptY) ?? 0;
                 if ($hitId !== null) {
                     $rt->flashTouch($hitId, 2.0);
                 }
@@ -592,7 +685,12 @@ final class Window implements Platform\Window
 
                 $pressId = ++$this->longPressId;
                 \MyPHP\App::after(0.5, function () use ($pressId, $ptX, $ptY, $time) {
-                    if ($this->touchActive && !$this->touchIsScrolling && !$this->touchAxisTaken && $this->longPressId === $pressId) {
+                    if (
+                        $this->touchActive
+                        && !$this->touchIsScrolling
+                        && !$this->touchAxisTaken
+                        && $this->longPressId === $pressId
+                    ) {
                         $input = $this->w->input;
                         if ($input !== null && $this->w->runtime?->hasContextMenuAt($ptX, $ptY)) { // a node with a menu: it opens on the long press, which is no tap
                             $this->w->runtime->cancelTouchPress();
@@ -618,7 +716,9 @@ final class Window implements Platform\Window
                     break;
                 }
                 if ($this->touchMenuHeld) { // the finger that opened a context menu: the menu's (Context::touchMenu)
-                    if ($this->w->runtime !== null) { $this->w->runtime->touchMenuFinger = [$ptX, $ptY, false]; }
+                    if ($this->w->runtime !== null) {
+                        $this->w->runtime->touchMenuFinger = [$ptX, $ptY, false];
+                    }
                     $this->requestFrame();
                     break;
                 }
@@ -626,17 +726,28 @@ final class Window implements Platform\Window
                 if (hypot($ptX - $this->touchStartX, $ptY - $this->touchStartY) > 10.0) { // moved off: no long press (UILongPressGestureRecognizer's allowableMovement)
                     ++$this->longPressId;
                 }
-                if ($this->touchInField || ($rt !== null && !$this->touchIsScrolling && ($rt->isDraggingControl() || $this->touchDragAxes !== 0))) {
+                if (
+                    $this->touchInField
+                    || $rt !== null
+                    && !$this->touchIsScrolling
+                    && ($rt->isDraggingControl() || $this->touchDragAxes !== 0)
+                ) {
                     // A node dragged along one axis alone (a row swiped sideways, a sheet pulled down) takes the finger
                     // once it moved 8 points along that axis; moved across it first, the container scrolls instead, as
                     // UIScrollView's directional lock; until either, nothing moves (the slop).
                     $axes = $this->touchInField ? 0 : ($rt->pressDragAxes() ?: $this->touchDragAxes);
                     $undecided = ($axes === Node::HORIZONTAL || $axes === Node::VERTICAL) && !$this->touchAxisTaken;
                     if ($undecided) {
-                        $along = abs($axes === Node::HORIZONTAL ? $ptX - $this->touchStartX : $ptY - $this->touchStartY);
-                        $across = abs($axes === Node::HORIZONTAL ? $ptY - $this->touchStartY : $ptX - $this->touchStartX);
+                        $along = abs(
+                            $axes === Node::HORIZONTAL ? $ptX - $this->touchStartX : $ptY - $this->touchStartY,
+                        );
+                        $across = abs(
+                            $axes === Node::HORIZONTAL ? $ptY - $this->touchStartY : $ptX - $this->touchStartX,
+                        );
                         if ($along > 8.0) {
-                            $this->touchAxisTaken = true; $undecided = false; ++$this->longPressId; // the swipe took the touch: no long press
+                            $this->touchAxisTaken = true;
+                            $undecided = false;
+                            ++$this->longPressId; // the swipe took the touch: no long press
                         } elseif ($across > 8.0) {
                             $rt->cancelTouchPress(); // the move is the scroll's: below, as any touch moving on a container
                         } else {
@@ -681,8 +792,11 @@ final class Window implements Platform\Window
                     break;
                 }
                 if ($this->touchMenuHeld) { // the finger that opened a context menu: the menu's (Context::touchMenu)
-                    if ($this->w->runtime !== null) { $this->w->runtime->touchMenuFinger = [$ptX, $ptY, true]; }
-                    $this->touchMenuHeld = false; $this->touchActive = false;
+                    if ($this->w->runtime !== null) {
+                        $this->w->runtime->touchMenuFinger = [$ptX, $ptY, true];
+                    }
+                    $this->touchMenuHeld = false;
+                    $this->touchActive = false;
                     $this->requestFrame();
                     break;
                 }
@@ -810,15 +924,15 @@ final class Window implements Platform\Window
         }
         // Map Android KeyEvent codes (DPAD / TV remote / hardware keyboard) to MyPHP\UI\Key codes
         $mapped = match ($keyCode) {
-            19 => [Key::UP, ''],            // KEYCODE_DPAD_UP
-            20 => [Key::DOWN, ''],          // KEYCODE_DPAD_DOWN
-            21 => [Key::LEFT, ''],          // KEYCODE_DPAD_LEFT
-            22 => [Key::RIGHT, ''],         // KEYCODE_DPAD_RIGHT
+            19 => [Key::UP, ''], // KEYCODE_DPAD_UP
+            20 => [Key::DOWN, ''], // KEYCODE_DPAD_DOWN
+            21 => [Key::LEFT, ''], // KEYCODE_DPAD_LEFT
+            22 => [Key::RIGHT, ''], // KEYCODE_DPAD_RIGHT
             23, 66, 160 => [Key::RETURN, "\r"], // KEYCODE_DPAD_CENTER, KEYCODE_ENTER, KEYCODE_NUMPAD_ENTER
-            61 => [Key::TAB, "\t"],         // KEYCODE_TAB
-            62 => [Key::SPACE, ' '],        // KEYCODE_SPACE
-            67 => [Key::DELETE, ''],        // KEYCODE_DEL
-            111 => [Key::ESCAPE, ''],       // KEYCODE_ESCAPE
+            61 => [Key::TAB, "\t"], // KEYCODE_TAB
+            62 => [Key::SPACE, ' '], // KEYCODE_SPACE
+            67 => [Key::DELETE, ''], // KEYCODE_DEL
+            111 => [Key::ESCAPE, ''], // KEYCODE_ESCAPE
             default => null,
         };
         if ($mapped !== null) {
@@ -837,28 +951,41 @@ final class Window implements Platform\Window
     /** @internal Android KeyEvent META_SHIFT_ON, META_ALT_ON, META_CTRL_ON and META_META_ON. */
     public static function keyModifiers(int $metaState): int
     {
-        return (($metaState & 1) ? Key::SHIFT : 0) | (($metaState & 2) ? Key::OPTION : 0)
-            | (($metaState & 0x1000) ? Key::CONTROL : 0) | (($metaState & 0x10000) ? Key::COMMAND : 0);
+        return (
+            ($metaState & 1 ? Key::SHIFT : 0)
+            | ($metaState & 2 ? Key::OPTION : 0)
+            | ($metaState & 0x1000 ? Key::CONTROL : 0)
+            | ($metaState & 0x10000 ? Key::COMMAND : 0)
+        );
     }
 
     /** @internal Deliver a hardware key and its editing command, as the desktop text systems do. */
     public static function keyDown(Input $input, int $key, string $text, int $mods = 0): void
     {
-        if ($input->textKey($key, $text, $mods)) { return; }
-        if ($input->push(['key', $text, $key, $mods, false]) || $input->client !== null) { return; }
+        if ($input->textKey($key, $text, $mods)) {
+            return;
+        }
+        if ($input->push(['key', $text, $key, $mods, false]) || $input->client !== null) {
+            return;
+        }
         if ($key === Key::RETURN && $input->focus !== null && $input->focus->multiline) {
             $input->focus->insert("\n");
             return;
         }
         $selector = match ($key) {
-            Key::LEFT => 'moveLeft:', Key::RIGHT => 'moveRight:',
-            Key::UP => 'moveUp:', Key::DOWN => 'moveDown:',
-            Key::RETURN => 'insertNewline:', Key::TAB => ($mods & Key::SHIFT) ? 'insertBacktab:' : 'insertTab:',
+            Key::LEFT => 'moveLeft:',
+            Key::RIGHT => 'moveRight:',
+            Key::UP => 'moveUp:',
+            Key::DOWN => 'moveDown:',
+            Key::RETURN => 'insertNewline:',
+            Key::TAB => $mods & Key::SHIFT ? 'insertBacktab:' : 'insertTab:',
             Key::ESCAPE => 'cancelOperation:',
             default => null,
         };
-        if ($selector === null) { return; }
-        if (($mods & Key::SHIFT) && in_array($key, [Key::LEFT, Key::RIGHT, Key::UP, Key::DOWN], true)) {
+        if ($selector === null) {
+            return;
+        }
+        if ($mods & Key::SHIFT && in_array($key, [Key::LEFT, Key::RIGHT, Key::UP, Key::DOWN], true)) {
             $selector = substr($selector, 0, -1) . 'AndModifySelection:';
         }
         if ($input->focus === null || !$input->focus->command($selector)) {
@@ -883,17 +1010,33 @@ final class Window implements Platform\Window
     /** The system's Back (the button, the gesture): the window's chain, Window::back. */
     public function onBack(): void
     {
-        if ($this->mainPage !== null) { App::later(App::quit(...)); return; }
+        if ($this->mainPage !== null) {
+            App::later(App::quit(...));
+            return;
+        }
         $this->w->back();
     }
 
     public function restoreFrame(Rectangle $r, bool $onDisplay): void {}
+
     public function startFullScreen(): void {}
+
     public function startMaximized(): void {}
-    public function isLegacyFullScreen(): bool { return false; }
-    public function hasPopover(): bool { return false; }
+
+    public function isLegacyFullScreen(): bool
+    {
+        return false;
+    }
+
+    public function hasPopover(): bool
+    {
+        return false;
+    }
+
     public function placeWebViews(): void {}
+
     public function placeVideos(): void {}
+
     public function newWebView(Platform\Page $page, bool $scrollToContainer, bool $transparent): Platform\WebView
     {
         if (!$page instanceof Page) {
@@ -901,28 +1044,62 @@ final class Window implements Platform\Window
         }
         return new WebView($this, $page, $scrollToContainer, $transparent);
     }
-    public function contentView(): mixed { return null; }
+
+    public function contentView(): mixed
+    {
+        return null;
+    }
+
     public function release(): void {}
+
     public function show(): void
     {
-        if ($this->mainPage !== null && !$this->mainVisible) { $this->mainVisible = true; $this->mainPage->showMain(true); }
+        if ($this->mainPage !== null && !$this->mainVisible) {
+            $this->mainVisible = true;
+            $this->mainPage->showMain(true);
+        }
     }
-    public function showInactive(): void { $this->show(); }
+
+    public function showInactive(): void
+    {
+        $this->show();
+    }
+
     public function hide(): void
     {
-        if ($this->mainPage !== null && $this->mainVisible) { $this->mainVisible = false; $this->mainPage->showMain(false); }
+        if ($this->mainPage !== null && $this->mainVisible) {
+            $this->mainVisible = false;
+            $this->mainPage->showMain(false);
+        }
     }
+
     public function close(): void
     {
-        if ($this->mainPage !== null) { $this->w->closed(); }
+        if ($this->mainPage !== null) {
+            $this->w->closed();
+        }
     }
+
     public function setTitle(string $title): void {}
+
     public function setRepresentedFile(string $path): void {}
+
     public function setDocumentEdited(bool $edited): void {}
+
     public function setBackgroundColor(array $rgba): void {}
+
     public function themeChanged(): void {}
-    public function hasVibrancy(): bool { return false; }
-    public function hasSystemMaterials(): bool { return false; }
+
+    public function hasVibrancy(): bool
+    {
+        return false;
+    }
+
+    public function hasSystemMaterials(): bool
+    {
+        return false;
+    }
+
     private int $wakeId = 0;
 
     public function wake(float $seconds, bool $repaint): void
@@ -934,97 +1111,289 @@ final class Window implements Platform\Window
             }
         });
     }
-    public function repaintAsked(): bool { return $this->repaintOnly; }
-    public function displayRate(): float { return 120.0; }
+
+    public function repaintAsked(): bool
+    {
+        return $this->repaintOnly;
+    }
+
+    public function displayRate(): float
+    {
+        return 120.0;
+    }
+
     public function setProgressBar(string $state, float $value): void {}
+
     /** How the last frame was drawn, for FrameStats: its quads, the backdrops blurred for it, and how long the GL calls and the swap took. */
     public function lastDraw(): string
     {
         return sprintf('GLES, %d quads, %d backdrop blurs, draw %.1f, swap %.1f', ...$this->drawn);
     }
-    public function backingScale(): float { return $this->density; }
-    public function isKey(): bool { return true; }
+
+    public function backingScale(): float
+    {
+        return $this->density;
+    }
+
+    public function isKey(): bool
+    {
+        return true;
+    }
+
     public function setAcceptsFirstMouse(bool $on): void {}
+
     public function setDropFormats(array $formats): void {}
+
     public function command(string $cmd): void {}
+
     public function passThrough(\Closure $at): void {}
-    public function lastFrame(): array { return []; }
-    public function capture(): string { return ''; }
-    public function underFrame(): ?array { return null; }
+
+    public function lastFrame(): array
+    {
+        return [];
+    }
+
+    public function capture(): string
+    {
+        return '';
+    }
+
+    public function underFrame(): ?array
+    {
+        return null;
+    }
+
     public function pageDrag(): void {}
-    public function hasHiddenTitleBar(): bool { return true; }
-    public function sizeLimits(): array { return [0, 0, 0, 0]; }
-    public function frameSize(): array { return [$this->surfaceWidth, $this->surfaceHeight]; }
+
+    public function hasHiddenTitleBar(): bool
+    {
+        return true;
+    }
+
+    public function sizeLimits(): array
+    {
+        return [0, 0, 0, 0];
+    }
+
+    public function frameSize(): array
+    {
+        return [$this->surfaceWidth, $this->surfaceHeight];
+    }
+
     public function startDrag(array $o): void {}
+
     public function cancelDrag(): void {}
-    public function titleBar(): array { return ['height' => 0.0, 'left' => 0.0, 'right' => 0.0]; }
+
+    public function titleBar(): array
+    {
+        return ['height' => 0.0, 'left' => 0.0, 'right' => 0.0];
+    }
+
     public function dragWindow(int $clicks): void {}
-    public function refreshRate(): float { return 120.0; }
+
+    public function refreshRate(): float
+    {
+        return 120.0;
+    }
+
     public function showCursor(\MyPHP\UI\Cursor $cursor): void {}
+
     public function setVibrancy(string $material): void {}
-    public function showing(): bool { return true; }
-    public function isVisible(): bool { return $this->mainPage === null || $this->mainVisible; }
+
+    public function showing(): bool
+    {
+        return true;
+    }
+
+    public function isVisible(): bool
+    {
+        return $this->mainPage === null || $this->mainVisible;
+    }
+
     public function focus(): void {}
+
     public function blur(): void {}
-    public function isFocused(): bool { return true; }
-    public function minimize(): void { throw new Platform\Unsupported('window placement is not supported on Android'); }
-    public function isMinimized(): bool { return false; }
-    public function maximize(): void { throw new Platform\Unsupported('window placement is not supported on Android'); }
-    public function unmaximize(): void { throw new Platform\Unsupported('window placement is not supported on Android'); }
-    public function isMaximized(): bool { return true; }
-    public function restore(): void { throw new Platform\Unsupported('window placement is not supported on Android'); }
-    public function setFullScreen(bool $on): void { throw new Platform\Unsupported('window placement is not supported on Android'); }
-    public function isFullScreen(): bool { return true; }
-    public function setLegacyFullScreen(bool $on): void { throw new Platform\Unsupported('window placement is not supported on Android'); }
-    public function center(): void { throw new Platform\Unsupported('window placement is not supported on Android'); }
-    public function setBounds(Rectangle $r): void { throw new Platform\Unsupported('window placement is not supported on Android'); }
+
+    public function isFocused(): bool
+    {
+        return true;
+    }
+
+    public function minimize(): void
+    {
+        throw new Platform\Unsupported('window placement is not supported on Android');
+    }
+
+    public function isMinimized(): bool
+    {
+        return false;
+    }
+
+    public function maximize(): void
+    {
+        throw new Platform\Unsupported('window placement is not supported on Android');
+    }
+
+    public function unmaximize(): void
+    {
+        throw new Platform\Unsupported('window placement is not supported on Android');
+    }
+
+    public function isMaximized(): bool
+    {
+        return true;
+    }
+
+    public function restore(): void
+    {
+        throw new Platform\Unsupported('window placement is not supported on Android');
+    }
+
+    public function setFullScreen(bool $on): void
+    {
+        throw new Platform\Unsupported('window placement is not supported on Android');
+    }
+
+    public function isFullScreen(): bool
+    {
+        return true;
+    }
+
+    public function setLegacyFullScreen(bool $on): void
+    {
+        throw new Platform\Unsupported('window placement is not supported on Android');
+    }
+
+    public function center(): void
+    {
+        throw new Platform\Unsupported('window placement is not supported on Android');
+    }
+
+    public function setBounds(Rectangle $r): void
+    {
+        throw new Platform\Unsupported('window placement is not supported on Android');
+    }
+
     public function bounds(): Rectangle
     {
         $density = max(1.0, $this->density);
-        return new Rectangle(0, 0, (int)round($this->surfaceWidth / $density), (int)round($this->surfaceHeight / $density));
+        return new Rectangle(
+            0,
+            0,
+            (int) round($this->surfaceWidth / $density),
+            (int) round($this->surfaceHeight / $density),
+        );
     }
-    public function setContentBounds(Rectangle $r): void { throw new Platform\Unsupported('window placement is not supported on Android'); }
+
+    public function setContentBounds(Rectangle $r): void
+    {
+        throw new Platform\Unsupported('window placement is not supported on Android');
+    }
+
     public function contentBounds(): Rectangle
     {
         return $this->bounds();
     }
+
     public function magnify(float $by): void {}
+
     public function fitVideo(array $o): void {}
+
     public function setMinimumSize(int $width, int $height): void {}
+
     public function setMaximumSize(int $width, int $height): void {}
+
     public function setAspectRatio(float $ratio): void {}
+
     public function setResizable(bool $on): void {}
-    public function isResizable(): bool { return false; }
+
+    public function isResizable(): bool
+    {
+        return false;
+    }
+
     public function setMovable(bool $on): void {}
-    public function isMovable(): bool { return false; }
+
+    public function isMovable(): bool
+    {
+        return false;
+    }
+
     public function setFullSizeContentView(bool $on): void {}
+
     public function setTitleBarHidden(bool $on): void {}
+
     public function enableSplitChrome(): void {}
+
     public function setMinimizable(bool $on): void {}
-    public function isMinimizable(): bool { return false; }
+
+    public function isMinimizable(): bool
+    {
+        return false;
+    }
+
     public function setMaximizable(bool $on): void {}
+
     public function setWindowButtonAlpha(float $alpha): void {} // no window buttons on Android
-    public function isMaximizable(): bool { return false; }
+
+    public function isMaximizable(): bool
+    {
+        return false;
+    }
+
     public function setClosable(bool $on): void {}
-    public function isClosable(): bool { return false; }
+
+    public function isClosable(): bool
+    {
+        return false;
+    }
+
     public function setAlwaysOnTop(bool $on): void {}
-    public function isAlwaysOnTop(): bool { return false; }
+
+    public function isAlwaysOnTop(): bool
+    {
+        return false;
+    }
+
     public function setOpacity(float $v): void {}
-    public function opacity(): float { return 1.0; }
+
+    public function opacity(): float
+    {
+        return 1.0;
+    }
+
     public function setHasShadow(bool $on): void {}
-    public function hasShadow(): bool { return false; }
+
+    public function hasShadow(): bool
+    {
+        return false;
+    }
+
     public function setWindowButtonVisibility(bool $visible): void {}
+
     public function setIgnoreMouseEvents(bool $on): void {}
+
     public function setContentProtection(bool $on): void {}
+
     public function flashFrame(bool $flash): void {}
+
     public function setVisibleOnAllWorkspaces(bool $on): void {}
+
     public function placePopover(): void {}
+
     public function snapshot(float $x, float $y, int $w, int $h): Image
     {
         throw new Platform\Unsupported('snapshot not implemented on Android yet');
     }
-    public function framePending(): bool { return $this->asked; }
+
+    public function framePending(): bool
+    {
+        return $this->asked;
+    }
+
     public function automatedKey(bool $down, int $code, string $chars, string $plain, int $mods): void {}
+
     public function automatedText(string $text): void {}
+
     public function chooseMenuItem(array $path): void {}
 }

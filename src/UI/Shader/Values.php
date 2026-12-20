@@ -1,11 +1,13 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Shader;
 
 use Closure;
 use InvalidArgumentException;
-use MyPHP\UI\Shader\Ir\{BasicType, Type};
+use MyPHP\UI\Shader\Ir\BasicType;
+use MyPHP\UI\Shader\Ir\Type;
 
 /**
  * The values of a shader's uniform variables, which Options::$values
@@ -23,8 +25,10 @@ final class Values
     public array $colors = [];
 
     /** @internal Shader::newValues makes them */
-    public function __construct(public readonly Shader $shader, int $words)
-    {
+    public function __construct(
+        public readonly Shader $shader,
+        int $words,
+    ) {
         $this->words = array_fill(0, $words, 0);
     }
 
@@ -67,7 +71,9 @@ final class Values
     private function setFloats(Uniform $u, array $xs): void
     {
         $this->fits($u, count($xs));
-        foreach ($xs as $i => $x) { $this->words[$u->word + $i] = self::bits($x); }
+        foreach ($xs as $i => $x) {
+            $this->words[$u->word + $i] = self::bits($x);
+        }
         unset($this->colors[$u->word]);
     }
 
@@ -119,7 +125,9 @@ final class Values
     {
         $this->check($u, 'of ints', self::lanesOf(BasicType::INT));
         $this->fits($u, count($xs));
-        foreach (array_values($xs) as $i => $x) { $this->words[$u->word + $i] = $x & 0xffffffff; }
+        foreach (array_values($xs) as $i => $x) {
+            $this->words[$u->word + $i] = $x & 0xffffffff;
+        }
         return $this;
     }
 
@@ -135,7 +143,9 @@ final class Values
     {
         $this->check($u, 'of uints', self::lanesOf(BasicType::UINT));
         $this->fits($u, count($xs));
-        foreach (array_values($xs) as $i => $x) { $this->words[$u->word + $i] = $x & 0xffffffff; }
+        foreach (array_values($xs) as $i => $x) {
+            $this->words[$u->word + $i] = $x & 0xffffffff;
+        }
         return $this;
     }
 
@@ -154,7 +164,11 @@ final class Values
      */
     public function color(Uniform $u, int $rgb, float $alpha = 1.0): self
     {
-        $this->check($u, 'a vec3 or vec4', fn(Type $t): bool => $t->main === BasicType::VEC3 || $t->main === BasicType::VEC4);
+        $this->check(
+            $u,
+            'a vec3 or vec4',
+            fn(Type $t): bool => $t->main === BasicType::VEC3 || $t->main === BasicType::VEC4,
+        );
         $this->colors[$u->word] = [$u->words, $rgb, $alpha];
         return $this;
     }

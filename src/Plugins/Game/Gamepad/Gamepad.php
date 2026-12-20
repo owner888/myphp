@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Game\Gamepad;
@@ -39,7 +40,7 @@ final class Gamepad
     public static function pads(): array
     {
         $now = microtime(true);
-        if (self::$scanned === null || $now - self::$scanned >= self::$scanEach) {
+        if (self::$scanned === null || ($now - self::$scanned) >= self::$scanEach) {
             self::$scanned = $now;
             $known = [];
             foreach (self::$pads as $p) {

@@ -6,7 +6,7 @@ Generated for MyPHP 1.217.1. Do not edit generated declarations. `D\` = `MyPHP\U
 - `function WebView(MyPHP\WebView $page): D\Representable;`
 - `function WebLink(string $title, string $destination): D\WebLink;` — SwiftUI's Link, named WebLink (PHP has a link() of its own): WebLink('Docs', destination: 'https://…').
 
-## `MyPHP\Window` (`src/Window.php:21`)
+## `MyPHP\Window` (`src/Window.php:35`)
 - `public function __construct(WindowOptions $o);`
 - `public static function all(): array;`
 - `public function back(): void;`
@@ -46,7 +46,7 @@ Generated for MyPHP 1.217.1. Do not edit generated declarations. `D\` = `MyPHP\U
 - `public function maximize(): void;` — Zooms the window to fill the screen (macOS's maximize).
 - `public function minimize(): void;`
 - `public function nativeHandle();` — The native window (NSWindow), for native code that needs it.
-- `public function newWebView(WebViewOptions $o = new WebViewOptions): WebView;` — Creates a web view for the window's native UI, which shows it where its view places it with Context::webView; it closes with the window. Throws for a window showing a page.
+- `public function newWebView(WebViewOptions $o = new WebViewOptions()): WebView;` — Creates a web view for the window's native UI, which shows it where its view places it with Context::webView; it closes with the window. Throws for a window showing a page.
 - `public function on(string $event, \Closure $fn): \Closure;`
 - `public function opacity(): float;`
 - `public function page(): ?Page;` — The web page the window shows, or null for a window showing native UI.
@@ -97,11 +97,11 @@ Generated for MyPHP 1.217.1. Do not edit generated declarations. `D\` = `MyPHP\U
 - `public function unmaximize(): void;`
 - `public function update(\Closure $fn): void;` — Runs $fn, which changes the state the view shows, and asks for a frame that shows it.
 
-## `MyPHP\WindowOptions` (`src/WindowOptions.php:9`)
+## `MyPHP\WindowOptions` (`src/WindowOptions.php:10`)
 Cross-platform window creation options;  Window::flyout() takes FlyoutOptions.
 - `public function __construct(  public ?string $title = null,  public int $width = 800, public int $height = 600, public bool $useContentSize = false,  public int $x = 0, public int $y = 0,  public int $minWidth = 0, public int $minHeight = 0, public int $maxWidth = 0, public int $maxHeight = 0,  public bool $hidden = false,  public bool $frameless = false, public bool $disableResize = false, public bool $disableMove = false, public bool $disableMinimize = false, public bool $disableMaximize = false, public bool $disableClose = false, public bool $disableFullScreen = false, public bool $disableShadow = false, public bool $alwaysOnTop = false, public bool $fullScreen = false,  public bool $maximized = false,  public bool $transparent = false,  public string $backgroundColor = '',  public string $vibrancy = '',  public float $opacity = 1.0,  public ?Window $parent = null, public bool $modal = false,  public bool $panel = false,  public ?Content $content = null,  public ?string $html = null, public ?string $url = null,  public PageOptions $page = new PageOptions(),  public bool $fitContent = false,  public string $stateKey = '',  public string $titleBarStyle = 'default',  public ?array $trafficLightPosition = null,  public bool $hideWindowButtons = false,  public ?\Closure $onAndroidFrame = null, );`
 
-## `MyPHP\Page` (`src/Page.php:66`)
+## `MyPHP\Page` (`src/Page.php:67`)
 The web page a window shows: what it loads, the scripts it runs, its developer tools and its events; Window::page() returns it, null for a window showing native UI.
 - `public function applyStyle(string $styleId, string $css): void;` — Upserts or removes an isolated CSS stylesheet by ID in the main frame (zero native bridge).
 - `public function canGoBack(): bool;`
@@ -118,8 +118,8 @@ The web page a window shows: what it loads, the scripts it runs, its developer t
 - `public function downloadURL(string $url): void;`
 - `public function eval(string $code): mixed;`
 - `public function fetchCookies(string $url): bool;` — Starts an async cookie snapshot for $url in this page's RequestContext (Chromium).
-- `public function findInPage(string $text, FindOptions $opts = new FindOptions): FindResult;`
-- `public function findInPageAsync(string $text, Closure $completion, FindOptions $opts = new FindOptions): void;`
+- `public function findInPage(string $text, FindOptions $opts = new FindOptions()): FindResult;`
+- `public function findInPageAsync(string $text, Closure $completion, FindOptions $opts = new FindOptions()): void;`
 - `public function goBack(): void;`
 - `public function goForward(): void;`
 - `public function isAudible(): bool;`
@@ -137,7 +137,7 @@ The web page a window shows: what it loads, the scripts it runs, its developer t
 - `public function openDevTools(): void;` — Opens the web inspector, docked in the window; nothing unless PageOptions::$devTools turns it on.
 - `public function pauseDownload(int $id): bool;`
 - `public function print(): void;` — Shows the print panel for the page, as a sheet of its window.
-- `public function printToPDF(PDFOptions $opts = new PDFOptions): string;` — The page as a PDF document, laid out for printing (its print style sheets apply) on pages of the size $opts gives: the PDF's bytes.
+- `public function printToPDF(PDFOptions $opts = new PDFOptions()): string;` — The page as a PDF document, laid out for printing (its print style sheets apply) on pages of the size $opts gives: the PDF's bytes.
 - `public function processID(): int;`
 - `public function reload(): void;`
 - `public function reloadIgnoringCache(): void;` — Reloads the page, the cache bypassed.
@@ -172,11 +172,11 @@ The web page a window shows: what it loads, the scripts it runs, its developer t
 - `public function zoomIn(): void;`
 - `public function zoomOut(): void;`
 
-## `MyPHP\PageOptions` (`src/PageOptions.php:7`)
+## `MyPHP\PageOptions` (`src/PageOptions.php:8`)
 What a window's or a web view's page is made with.
 - `public function __construct(  public string $preloadScript = '',  public bool $preloadAllFrames = false,  public array $trustedOrigins = [],  public bool $untrusted = false,  public bool $pictureInPicture = false,  public ?Session $session = null,  public DevTools $devTools = DevTools::Auto,  public float $zoomFactor = 1.0,  public string $userAgent = '',  public string $userAgentSuffix = '',  public bool $swipeNavigation = false,  public bool $pinchZoom = false,  public array $contentRules = [],  public Autoplay $autoplay = Autoplay::UserGesture,  public BackgroundThrottling $backgroundThrottling = BackgroundThrottling::On,  public ?string $sessionState = null, );`
 
-## `MyPHP\WebView` (`src/WebView.php:28`)
+## `MyPHP\WebView` (`src/WebView.php:29`)
 A web page inside a window's native UI, which the window's view places with Context::webView: a document the web engine renders beside native controls, a page per tab, a preview of HTML the app makes.
 - `public function capturePage(): string;` — A PNG of the web view's page.
 - `public function destroy(): void;` — Closes the web view and its page; its window no longer shows it where the view still places it.
@@ -189,6 +189,6 @@ A web page inside a window's native UI, which the window's view places with Cont
 - `public function setBackgroundColor(string $color): void;` — Sets the color filling the web view until its page paints, as WebViewOptions::$backgroundColor says it; one of light-dark() follows the appearance.
 - `public function window(): Window;` — The window the web view is in.
 
-## `MyPHP\WebEngine` (`src/WebEngine.php:7`)
+## `MyPHP\WebEngine` (`src/WebEngine.php:8`)
 Engine of an embedded WebView. Chromium is an experimental restricted preview.
 Cases: System, Chromium

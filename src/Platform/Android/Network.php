@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Android;
@@ -20,7 +21,7 @@ final class Network implements Platform\Network
         return new NetworkStatus(
             online: $conn > 0,
             metered: false,
-            type: $conn > 0 ? 'wifi' : 'none'
+            type: $conn > 0 ? 'wifi' : 'none',
         );
     }
 }

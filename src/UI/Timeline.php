@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -30,8 +31,11 @@ final class Timeline
     private array $segs = [];
     private int $prevStart = 0, $prevEnd = 0;
 
-    public function __construct(private ?Runtime $rt, private ?TimelineState $st, TimelineOptions $o)
-    {
+    public function __construct(
+        private ?Runtime $rt,
+        private ?TimelineState $st,
+        TimelineOptions $o,
+    ) {
         if ($st !== null) {
             $this->begin($o);
         }
@@ -65,7 +69,8 @@ final class Timeline
                 $this->rt->animate();
             }
         }
-        $this->prevStart = $start; $this->prevEnd = $start + $dur;
+        $this->prevStart = $start;
+        $this->prevEnd = $start + $dur;
         return $this->show($seg);
     }
 
@@ -104,7 +109,7 @@ final class Timeline
             return 0.0;
         }
         $d = $this->durationNs();
-        if ($st->over || ($st->done && $d <= 0)) {
+        if ($st->over || $st->done && $d <= 0) {
             return $st->atStart ? 0.0 : 1.0;
         }
         if ($d <= 0) {
@@ -179,11 +184,11 @@ final class Timeline
         if ($now <= $start) {
             return $from;
         }
-        if ($now >= $start + $dur) {
+        if ($now >= ($start + $dur)) {
             return $to;
         }
         $k = ($now - $start) / $dur;
-        return $from + ($to - $from) * ($ease === null ? Easing::easeOut($k) : $ease($k));
+        return $from + (($to - $from) * ($ease === null ? Easing::easeOut($k) : $ease($k)));
     }
 
     /**
@@ -194,10 +199,13 @@ final class Timeline
      */
     private function begin(TimelineOptions $o): void
     {
-        $st = $this->st; $rt = $this->rt;
+        $st = $this->st;
+        $rt = $this->rt;
         if ($st->frame !== $rt->frameNumber) {
-            $st->frame = $rt->frameNumber; $st->pass = $rt->pass;
-            $st->duration = $st->build; $st->build = 0;
+            $st->frame = $rt->frameNumber;
+            $st->pass = $rt->pass;
+            $st->duration = $st->build;
+            $st->build = 0;
             $st->labels = [];
             $this->tick($o);
             return;
@@ -215,9 +223,12 @@ final class Timeline
     /** Moves the playhead on by this frame's time, once a frame, in the direction the last frame played it. */
     private function tick(TimelineOptions $o): void
     {
-        $st = $this->st; $now = $this->rt->now;
+        $st = $this->st;
+        $now = $this->rt->now;
         if (!$st->started) {
-            $st->started = true; $st->at = $now; $st->run = $o->run;
+            $st->started = true;
+            $st->at = $now;
+            $st->run = $o->run;
             $this->cue($o);
             return;
         }
@@ -239,11 +250,16 @@ final class Timeline
     /** Puts the playhead where this pass's options ask, and asks for the frame that goes on as long as the timeline moves. */
     private function cue(TimelineOptions $o): void
     {
-        $st = $this->st; $rt = $this->rt;
+        $st = $this->st;
+        $rt = $this->rt;
         $delay = Motion::ns($o->delay);
         if ($st->run !== $o->run) {
             // The run plays the timeline over, in the frame it changes in: from its start, or back from its end.
-            $st->run = $o->run; $st->raw = 0; $st->done = false; $st->over = false; $st->rested = 0;
+            $st->run = $o->run;
+            $st->raw = 0;
+            $st->done = false;
+            $st->over = false;
+            $st->rested = 0;
             if ($o->reverse) {
                 $st->raw = $delay + ($st->end($o) ?? $st->duration);
             }
@@ -251,10 +267,12 @@ final class Timeline
         $st->reverse = $o->reverse;
         $held = false;
         if ($o->seek !== null) {
-            $st->raw = $delay + Motion::ns($o->seek); $held = true;
+            $st->raw = $delay + Motion::ns($o->seek);
+            $held = true;
         }
         if ($o->progress !== null) {
-            $st->raw = $delay + (int)($o->progress * $st->duration); $held = true;
+            $st->raw = $delay + (int) ($o->progress * $st->duration);
+            $held = true;
         }
         if ($held) {
             $st->over = false; // a scrubber puts the playhead where it asks, also on a timeline that less motion put at once where it comes to rest
@@ -265,9 +283,11 @@ final class Timeline
         }
         if ($st->over) {
             // Where keyframes end: back at the start when it plays back to it, or alternates an even number of times.
-            $st->atStart = $o->reverse || ($o->alternate && ($o->repeat + 1) % 2 === 0);
+            $st->atStart = $o->reverse || $o->alternate && (($o->repeat + 1) % 2) === 0;
             $st->t = $st->atStart ? 0 : $st->duration;
-            $st->done = true; $st->moving = false; $st->holding = true;
+            $st->done = true;
+            $st->moving = false;
+            $st->holding = true;
             if ($st->rested === 0) {
                 $st->rested = $rt->frameNumber;
             }
@@ -279,7 +299,13 @@ final class Timeline
         }
         $st->raw = max($st->raw, 0);
         $raw = $st->raw - $delay;
-        [$st->t, , $st->done] = Motion::playhead($raw, $st->duration, $o->repeat, $o->alternate, Motion::ns($o->repeatDelay));
+        [$st->t, , $st->done] = Motion::playhead(
+            $raw,
+            $st->duration,
+            $o->repeat,
+            $o->alternate,
+            Motion::ns($o->repeatDelay),
+        );
         if ($raw > 0 && $st->duration <= 0) {
             // A timeline whose tweens take no time is over as soon as a frame has gone by: the frame it is first built in has no duration yet.
             $st->done = $st->built;

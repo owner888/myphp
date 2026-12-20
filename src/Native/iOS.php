@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -11,7 +12,7 @@ final class iOS
 
     public static function ffi(): FFI
     {
-        return self::$ffi ??= FFI::cdef("
+        return self::$ffi ??= FFI::cdef('
             typedef struct {
                 int type;
                 float x;
@@ -107,6 +108,6 @@ int myphp_ios_poll_memory_warning(void);
             void myphp_ios_set_text_document(int on, const char *text, int from, int to, int acked);
             void myphp_ios_show_keyboard(void);
             void myphp_ios_hide_keyboard(void);
-        ");
+        ');
     }
 }

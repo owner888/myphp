@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
@@ -21,8 +22,15 @@ enum CompletionKind: int
     public function icon(): string
     {
         return match ($this) {
-            self::CompletionKeyword => 'k', self::CompletionFunction, self::CompletionMethod => 'ƒ', self::CompletionVariable => 'x', self::CompletionField => '·',
-            self::CompletionType => 'T', self::CompletionModule => '{}', self::CompletionConstant => 'π', self::CompletionSnippet => '⌘', default => '≡',
+            self::CompletionKeyword => 'k',
+            self::CompletionFunction, self::CompletionMethod => 'ƒ',
+            self::CompletionVariable => 'x',
+            self::CompletionField => '·',
+            self::CompletionType => 'T',
+            self::CompletionModule => '{}',
+            self::CompletionConstant => 'π',
+            self::CompletionSnippet => '⌘',
+            default => '≡',
         };
     }
 
@@ -30,8 +38,12 @@ enum CompletionKind: int
     public function token(): int
     {
         return match ($this) {
-            self::CompletionKeyword => Token::KEYWORD, self::CompletionFunction, self::CompletionMethod => Token::FUNCTION, self::CompletionField => Token::PROPERTY,
-            self::CompletionType, self::CompletionModule => Token::TYPE, self::CompletionConstant => Token::CONSTANT, default => Token::TEXT,
+            self::CompletionKeyword => Token::KEYWORD,
+            self::CompletionFunction, self::CompletionMethod => Token::FUNCTION,
+            self::CompletionField => Token::PROPERTY,
+            self::CompletionType, self::CompletionModule => Token::TYPE,
+            self::CompletionConstant => Token::CONSTANT,
+            default => Token::TEXT,
         };
     }
 }

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Linux;
@@ -49,7 +50,15 @@ final class Secrets implements Platform\Secrets
         } catch (FFI\Exception $e) {
             throw new Unsupported('myphp: secrets need libsecret 0.19 or later: ' . $e->getMessage());
         }
-        self::$schema = self::$f->secret_schema_new('org.freedesktop.Secret.Generic', 0, 'service', 0, 'account', 0, null); // SECRET_SCHEMA_NONE, SECRET_SCHEMA_ATTRIBUTE_STRING
+        self::$schema = self::$f->secret_schema_new(
+            'org.freedesktop.Secret.Generic',
+            0,
+            'service',
+            0,
+            'account',
+            0,
+            null,
+        ); // SECRET_SCHEMA_NONE, SECRET_SCHEMA_ATTRIBUTE_STRING
         return self::$f;
     }
 
@@ -58,7 +67,19 @@ final class Secrets implements Platform\Secrets
         $f = self::lib();
         $value = $f->secret_value_new($secret, strlen($secret), 'application/octet-stream');
         $error = $f->new('GError*[1]');
-        $ok = $f->secret_password_store_binary_sync(self::$schema, null, "$service/$account", $value, null, $error, 'service', $service, 'account', $account, null);
+        $ok = $f->secret_password_store_binary_sync(
+            self::$schema,
+            null,
+            "$service/$account",
+            $value,
+            null,
+            $error,
+            'service',
+            $service,
+            'account',
+            $account,
+            null,
+        );
         $f->secret_value_unref($value);
         self::check($error);
         if (!$ok) {
@@ -70,11 +91,22 @@ final class Secrets implements Platform\Secrets
     {
         $f = self::lib();
         $error = $f->new('GError*[1]');
-        $value = $f->secret_password_lookup_binary_sync(self::$schema, null, $error, 'service', $service, 'account', $account, null);
+        $value = $f->secret_password_lookup_binary_sync(
+            self::$schema,
+            null,
+            $error,
+            'service',
+            $service,
+            'account',
+            $account,
+            null,
+        );
         try {
             self::check($error);
         } catch (\Throwable $e) {
-            if ($value !== null) { $f->secret_value_unref($value); }
+            if ($value !== null) {
+                $f->secret_value_unref($value);
+            }
             throw $e;
         }
         if ($value === null) {

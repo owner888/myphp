@@ -1,9 +1,11 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Scene;
 
-use MyPHP\Plugins\Scene\Math\{Mat4, Vec3};
+use MyPHP\Plugins\Scene\Math\Mat4;
+use MyPHP\Plugins\Scene\Math\Vec3;
 
 /**
  * High-performance 3D GPU-instanced Particle Emitter.
@@ -43,7 +45,12 @@ final class ParticleEmitter3D
     {
         $this->maxParticles = max(1, $maxParticles);
         $mesh = $particleMesh ?? Mesh::cube(1.0);
-        $this->entity = new Entity($mesh, new Material(color: [1.0, 1.0, 1.0, 1.0], shininess: 64.0), scale: new Vec3(0.0, 0.0, 0.0), name: 'particle_emitter');
+        $this->entity = new Entity(
+            $mesh,
+            new Material(color: [1.0, 1.0, 1.0, 1.0], shininess: 64.0),
+            scale: new Vec3(0.0, 0.0, 0.0),
+            name: 'particle_emitter',
+        );
         $this->entity->pickable = false;
         $this->entity->castShadow = false;
     }
@@ -66,7 +73,7 @@ final class ParticleEmitter3D
         float $speedMax = 6.5,
         float $lifeMin = 0.35,
         float $lifeMax = 0.85,
-        float $size = 0.14
+        float $size = 0.14,
     ): void {
         for ($i = 0; $i < $count; $i++) {
             if ($this->activeCount >= $this->maxParticles) {
@@ -77,18 +84,18 @@ final class ParticleEmitter3D
             // Random spherical direction biased slightly upward
             $theta = (mt_rand(0, 10000) / 10000.0) * 2.0 * M_PI;
             $phi = (mt_rand(1500, 9500) / 10000.0) * M_PI * 0.5;
-            $spd = $speedMin + (mt_rand(0, 10000) / 10000.0) * ($speedMax - $speedMin);
+            $spd = $speedMin + ((mt_rand(0, 10000) / 10000.0) * ($speedMax - $speedMin));
 
             $this->px[$idx] = $origin->x;
             $this->py[$idx] = $origin->y;
             $this->pz[$idx] = $origin->z;
 
             $this->vx[$idx] = cos($phi) * cos($theta) * $spd;
-            $this->vy[$idx] = sin($phi) * $spd + 1.2;
+            $this->vy[$idx] = (sin($phi) * $spd) + 1.2;
             $this->vz[$idx] = cos($phi) * sin($theta) * $spd;
 
             $this->age[$idx] = 0.0;
-            $this->life[$idx] = $lifeMin + (mt_rand(0, 10000) / 10000.0) * ($lifeMax - $lifeMin);
+            $this->life[$idx] = $lifeMin + ((mt_rand(0, 10000) / 10000.0) * ($lifeMax - $lifeMin));
             $this->size[$idx] = $size * (0.7 + (mt_rand(0, 600) / 1000.0));
             $this->color[$idx] = $color;
         }
@@ -119,9 +126,9 @@ final class ParticleEmitter3D
             $vy = ($this->vy[$i] + $g) * $d;
             $vz = $this->vz[$i] * $d;
 
-            $px = $this->px[$i] + $vx * $dt;
-            $py = $this->py[$i] + $vy * $dt;
-            $pz = $this->pz[$i] + $vz * $dt;
+            $px = $this->px[$i] + ($vx * $dt);
+            $py = $this->py[$i] + ($vy * $dt);
+            $pz = $this->pz[$i] + ($vz * $dt);
 
             // Floor bounce
             if ($py < 0.05) {
@@ -147,11 +154,26 @@ final class ParticleEmitter3D
             // Fast inline scale + translation column-major Mat4 + RGBA color (80 bytes)
             $chunks[] = pack(
                 'f20',
-                $s,  0.0, 0.0, 0.0,
-                0.0, $s,  0.0, 0.0,
-                0.0, 0.0, $s,  0.0,
-                $px, $py, $pz, 1.0,
-                $col[0], $col[1], $col[2], $col[3] * $t
+                $s,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                $s,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                $s,
+                0.0,
+                $px,
+                $py,
+                $pz,
+                1.0,
+                $col[0],
+                $col[1],
+                $col[2],
+                $col[3] * $t,
             );
 
             $writeIdx++;

@@ -1,10 +1,12 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native\Docs;
 
 use IntlChar;
-use MyPHP\{App, L10n};
+use MyPHP\App;
+use MyPHP\L10n;
 
 /**
  * The names of untitled documents, in the language the app shows:
@@ -38,7 +40,11 @@ final class Untitled
             [$two, $three] = [$t->get('untitledNumbered', ['n' => 2]), $t->get('untitledNumbered', ['n' => 3])];
             $before = self::common($two, $three);
             $after = strrev(self::common(strrev($two), strrev($three)));
-            if (!str_starts_with($name, $before) || !str_ends_with($name, $after) || strlen($name) <= strlen($before) + strlen($after)) {
+            if (
+                !str_starts_with($name, $before)
+                || !str_ends_with($name, $after)
+                || strlen($name) <= (strlen($before) + strlen($after))
+            ) {
                 continue;
             }
             $n = self::decimal(substr($name, strlen($before), strlen($name) - strlen($before) - strlen($after)));
@@ -67,11 +73,13 @@ final class Untitled
         }
         $n = 0;
         foreach (mb_str_split($s) as $ch) {
-            $d = IntlChar::charType($ch) === IntlChar::CHAR_CATEGORY_DECIMAL_DIGIT_NUMBER ? IntlChar::charDigitValue($ch) : -1;
+            $d = IntlChar::charType($ch) === IntlChar::CHAR_CATEGORY_DECIMAL_DIGIT_NUMBER
+                ? IntlChar::charDigitValue($ch)
+                : -1;
             if ($d < 0 || $n > intdiv(1 << 31, 10)) {
                 return null;
             }
-            $n = $n * 10 + $d;
+            $n = ($n * 10) + $d;
         }
         return $n;
     }

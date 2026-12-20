@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Linux;
@@ -16,7 +17,9 @@ final class DataStore implements Platform\DataStore
 {
     private bool $closed = false;
 
-    public function __construct(public readonly CData $ctx) {}
+    public function __construct(
+        public readonly CData $ctx,
+    ) {}
 
     /** Drops the backend's reference to the context: an ephemeral one's data goes with the last of its web views. */
     public function close(): void

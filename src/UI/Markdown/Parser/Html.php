@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Markdown\Parser;
@@ -10,7 +11,9 @@ final class Html
     /** @var list<string> footnote labels in the order of their first reference */
     private array $notes = [];
 
-    public function __construct(private Document $d) {}
+    public function __construct(
+        private Document $d,
+    ) {}
 
     public function render(): string
     {
@@ -216,7 +219,12 @@ final class Html
                     $this->b .= '</a>';
                     break;
                 case Inline::IMAGE:
-                    $this->b .= '<img src="' . self::escapeHref($n->dest) . '" alt="' . self::escape(Inline::plainText(array_slice($in, $k + 1, $n->next - $k - 1))) . '"';
+                    $this->b .=
+                        '<img src="'
+                        . self::escapeHref($n->dest)
+                        . '" alt="'
+                        . self::escape(Inline::plainText(array_slice($in, $k + 1, $n->next - $k - 1)))
+                        . '"';
                     if ($n->title !== '') {
                         $this->b .= ' title="' . self::escape($n->title) . '"';
                     }
@@ -226,11 +234,21 @@ final class Html
                     $this->b .= $n->text;
                     break;
                 case Inline::MATH:
-                    $this->b .= ($n->display ? '<span class="math display">' : '<span class="math inline">') . self::escape($n->text) . '</span>';
+                    $this->b .=
+                        ($n->display ? '<span class="math display">' : '<span class="math inline">')
+                        . self::escape($n->text)
+                        . '</span>';
                     break;
                 case Inline::FOOTNOTE_REF:
-                    $id = (string)$this->note($n->text);
-                    $this->b .= '<sup class="footnote-ref"><a href="#fn-' . $id . '" id="fnref-' . $id . '" data-footnote-ref>' . $id . '</a></sup>';
+                    $id = (string) $this->note($n->text);
+                    $this->b .=
+                        '<sup class="footnote-ref"><a href="#fn-'
+                        . $id
+                        . '" id="fnref-'
+                        . $id
+                        . '" data-footnote-ref>'
+                        . $id
+                        . '</a></sup>';
                     break;
             }
         }
@@ -257,7 +275,7 @@ final class Html
         $this->b .= "<section class=\"footnotes\" data-footnotes>\n<ol>\n";
         for ($k = 0; $k < count($this->notes); $k++) {
             $i = $this->d->notes[$this->notes[$k]];
-            $id = (string)($k + 1);
+            $id = (string) ($k + 1);
             $this->b .= '<li id="fn-' . $id . "\">\n";
             $this->blocks($i);
             $this->cr();

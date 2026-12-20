@@ -1,11 +1,13 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
 
 use FFI;
 use FFI\CData;
-use MyPHP\Media\{Packet, Track};
+use MyPHP\Media\Packet;
+use MyPHP\Media\Track;
 use RuntimeException;
 
 /**
@@ -38,21 +40,29 @@ final class ThumbnailDecoder implements \MyPHP\Platform\Thumbnails
     private ?Dav1d $dav1d = null;
 
     /** A decoder of $track's keyframes into pictures $width wide, as tall as the track's shape has it; in software as the player decodes it ($hardware off: Renderers'). */
-    public function __construct(private readonly Track $track, int $width, bool $hardware = true)
-    {
+    public function __construct(
+        private readonly Track $track,
+        int $width,
+        bool $hardware = true,
+    ) {
         $this->width = max(1, $width);
-        $this->height = max(1, (int)round($this->width * $track->height / max(1, $track->width)));
+        $this->height = max(1, (int) round(($this->width * $track->height) / max(1, $track->width)));
         if (SoftVideo::wanted($track, $hardware)) {
             $this->dav1d = new Dav1d(1, 1);
             return;
         }
         $vt = self::vt();
-        $out = $this->out = new class { public int $status = 0; public mixed $image = null; };
+        $out = $this->out = new class {
+            public int $status = 0;
+            public mixed $image = null;
+        };
         $this->holder = $vt->new('struct { void (*fn)(void*, void*, int, unsigned int, void*); }');
         // On VideoToolbox's thread, the main one waiting: the frame kept, nothing more.
         $this->holder->fn = static function ($ref, $frameRef, int $status, int $flags, $image) use ($vt, $out): void {
             $out->status = $status;
-            if ($status === 0 && $image !== null) { $out->image = $vt->CVPixelBufferRetain($image); }
+            if ($status === 0 && $image !== null) {
+                $out->image = $vt->CVPixelBufferRetain($image);
+            }
         };
         $this->record = $vt->new('Rec');
         $this->record->cb = $vt->cast('void*', $this->holder->fn);
@@ -119,46 +129,92 @@ final class ThumbnailDecoder implements \MyPHP\Platform\Thumbnails
             throw new RuntimeException(sprintf('myphp: libdav1d decoded no picture of the frame at %.3f s', $p->time));
         }
         $y = self::yuv();
-        $w = $pic->p->w; $h = $pic->p->h;
+        $w = $pic->p->w;
+        $h = $pic->p->h;
         $full = $y->new('char[' . ($w * $h * 4) . ']');
         $small = $y->new('char[' . ($this->width * $this->height * 4) . ']');
         try {
-            if ($pic->p->layout !== 1 || ($pic->p->bpc !== 8 && $pic->p->bpc !== 10)) {
-                throw new RuntimeException("myphp: AV1 of {$pic->p->bpc}-bit samples, layout {$pic->p->layout}: only 4:2:0 of 8 or 10 bits decodes in software");
+            if ($pic->p->layout !== 1 || $pic->p->bpc !== 8 && $pic->p->bpc !== 10) {
+                throw new RuntimeException(
+                    "myphp: AV1 of {$pic->p->bpc}-bit samples, layout {$pic->p->layout}: only 4:2:0 of 8 or 10 bits decodes in software",
+                );
             }
             $seq = FFI::isNull($pic->seq_hdr) ? null : $pic->seq_hdr;
             $wholeRange = $seq !== null && $seq->color_range === 1;
             $mtrx = $seq?->mtrx ?? 2;
             $sd = $mtrx === 5 || $mtrx === 6 || $mtrx === 2 && $w < 1280 && $h <= 576;
             $range = $y->new('vImage_YpCbCrPixelRange');
-            [$range->Yp_bias, $range->CbCr_bias, $range->YpRangeMax, $range->CbCrRangeMax, $range->YpMax, $range->YpMin, $range->CbCrMax, $range->CbCrMin]
-                = $wholeRange ? [0, 128, 255, 255, 255, 0, 255, 0] : [16, 128, 235, 240, 235, 16, 240, 16];
+            [
+                $range->Yp_bias,
+                $range->CbCr_bias,
+                $range->YpRangeMax,
+                $range->CbCrRangeMax,
+                $range->YpMax,
+                $range->YpMin,
+                $range->CbCrMax,
+                $range->CbCrMin,
+            ] = $wholeRange ? [0, 128, 255, 255, 255, 0, 255, 0] : [16, 128, 235, 240, 235, 16, 240, 16];
             $info = $y->new('vImage_YpCbCrToARGB');
-            $y->vImageConvert_YpCbCrToARGB_GenerateConversion($sd ? $y->kvImage_YpCbCrToARGBMatrix_ITU_R_601_4 : $y->kvImage_YpCbCrToARGBMatrix_ITU_R_709_2, FFI::addr($range), FFI::addr($info), 3, 0, 0); // kvImage420Yp8_Cb8_Cr8, kvImageARGB8888
-            $cw = ($w + 1) >> 1; $ch = ($h + 1) >> 1;
+            $y->vImageConvert_YpCbCrToARGB_GenerateConversion(
+                $sd ? $y->kvImage_YpCbCrToARGBMatrix_ITU_R_601_4 : $y->kvImage_YpCbCrToARGBMatrix_ITU_R_709_2,
+                FFI::addr($range),
+                FFI::addr($info),
+                3,
+                0,
+                0,
+            ); // kvImage420Yp8_Cb8_Cr8, kvImageARGB8888
+            $cw = ($w + 1) >> 1;
+            $ch = ($h + 1) >> 1;
             // The planes as they are, of 8 bits; of 10, a quarter of each in 8 (SoftVideo::eightBits), a row as long as the plane is wide.
-            [$planes, $strides] = [[Mem::addr($pic->data[0]), Mem::addr($pic->data[1]), Mem::addr($pic->data[2])], [$pic->stride[0], $pic->stride[1], $pic->stride[1]]];
+            [$planes, $strides] = [
+                [Mem::addr($pic->data[0]), Mem::addr($pic->data[1]), Mem::addr($pic->data[2])],
+                [$pic->stride[0], $pic->stride[1], $pic->stride[1]],
+            ];
             if ($pic->p->bpc === 10) {
-                $eight = Mem::alloc($w * $h + 2 * $cw * $ch);
+                $eight = Mem::alloc(($w * $h) + (2 * $cw * $ch));
                 $at = Mem::addr($eight);
-                foreach ([[$w, $h, 0], [$cw, $ch, $w * $h], [$cw, $ch, $w * $h + $cw * $ch]] as $k => [$pw, $ph, $off]) {
+                foreach ([[$w, $h, 0], [$cw, $ch, $w * $h], [$cw, $ch, ($w * $h) + ($cw * $ch)]] as $k => [
+                    $pw,
+                    $ph,
+                    $off,
+                ]) {
                     SoftVideo::eightBits($planes[$k], $pw, $ph, $strides[$k], $at + $off);
                     [$planes[$k], $strides[$k]] = [$at + $off, $pw];
                 }
             }
             $plane = function (int $k, int $pw, int $ph) use ($y, $planes, $strides) {
                 $b = $y->new('vImage_Buffer');
-                $b->data = $y->cast('void*', $planes[$k]); $b->width = $pw; $b->height = $ph; $b->rowBytes = $strides[$k];
+                $b->data = $y->cast('void*', $planes[$k]);
+                $b->width = $pw;
+                $b->height = $ph;
+                $b->rowBytes = $strides[$k];
                 return $b;
             };
-            $yp = $plane(0, $w, $h); $cb = $plane(1, $cw, $ch); $cr = $plane(2, $cw, $ch);
+            $yp = $plane(0, $w, $h);
+            $cb = $plane(1, $cw, $ch);
+            $cr = $plane(2, $cw, $ch);
             $argb = $y->new('vImage_Buffer');
-            $argb->data = $y->cast('void*', FFI::addr($full)); $argb->width = $w; $argb->height = $h; $argb->rowBytes = $w * 4;
+            $argb->data = $y->cast('void*', FFI::addr($full));
+            $argb->width = $w;
+            $argb->height = $h;
+            $argb->rowBytes = $w * 4;
             $map = $y->new('unsigned char[4]');
             [$map[0], $map[1], $map[2], $map[3]] = [0, 1, 2, 3];
-            $st = $y->vImageConvert_420Yp8_Cb8_Cr8ToARGB8888(FFI::addr($yp), FFI::addr($cb), FFI::addr($cr), FFI::addr($argb), FFI::addr($info), $map, 255, 0);
+            $st = $y->vImageConvert_420Yp8_Cb8_Cr8ToARGB8888(
+                FFI::addr($yp),
+                FFI::addr($cb),
+                FFI::addr($cr),
+                FFI::addr($argb),
+                FFI::addr($info),
+                $map,
+                255,
+                0,
+            );
             $out = $y->new('vImage_Buffer');
-            $out->data = $y->cast('void*', FFI::addr($small)); $out->width = $this->width; $out->height = $this->height; $out->rowBytes = $this->width * 4;
+            $out->data = $y->cast('void*', FFI::addr($small));
+            $out->width = $this->width;
+            $out->height = $this->height;
+            $out->rowBytes = $this->width * 4;
             $st = $st ?: $y->vImageScale_ARGB8888(FFI::addr($argb), FFI::addr($out), null, 0x10); // kvImageHighQualityResampling
             [$map[0], $map[1], $map[2], $map[3]] = [1, 2, 3, 0]; // A R G B to R G B A
             $st = $st ?: $y->vImagePermuteChannels_ARGB8888(FFI::addr($out), FFI::addr($out), $map, 0);
@@ -168,7 +224,9 @@ final class ThumbnailDecoder implements \MyPHP\Platform\Thumbnails
             return FFI::string($small, $this->width * $this->height * 4);
         } finally {
             Dav1d::release($pic);
-            if (isset($eight)) { Mem::free($eight); }
+            if (isset($eight)) {
+                Mem::free($eight);
+            }
         }
     }
 
@@ -180,7 +238,13 @@ final class ThumbnailDecoder implements \MyPHP\Platform\Thumbnails
         $a = ObjC::msg('p:', ObjC::cls('NSMutableDictionary'), 'dictionary');
         ObjC::msg('v:pp', $a, 'setObject:forKey:', $num($this->width), ObjC::import($vt->kCVPixelBufferWidthKey));
         ObjC::msg('v:pp', $a, 'setObject:forKey:', $num($this->height), ObjC::import($vt->kCVPixelBufferHeightKey));
-        ObjC::msg('v:pp', $a, 'setObject:forKey:', $num(CoreMedia::fourcc('BGRA')), ObjC::import($vt->kCVPixelBufferPixelFormatTypeKey));
+        ObjC::msg(
+            'v:pp',
+            $a,
+            'setObject:forKey:',
+            $num(CoreMedia::fourcc('BGRA')),
+            ObjC::import($vt->kCVPixelBufferPixelFormatTypeKey),
+        );
         return $a;
     }
 
@@ -203,23 +267,51 @@ final class ThumbnailDecoder implements \MyPHP\Platform\Thumbnails
         }
         if ($this->session === null) {
             $session = $vt->new('void*');
-            $st = $vt->VTDecompressionSessionCreate(null, $vt->cast('void*', Mem::addr($format)), null, $vt->cast('void*', Mem::addr($this->attributes())), FFI::addr($this->record), FFI::addr($session));
+            $st = $vt->VTDecompressionSessionCreate(
+                null,
+                $vt->cast('void*', Mem::addr($format)),
+                null,
+                $vt->cast('void*', Mem::addr($this->attributes())),
+                FFI::addr($this->record),
+                FFI::addr($session),
+            );
             if ($st !== 0) {
                 throw new RuntimeException("myphp: a decoder of {$this->track->codec}: VideoToolbox error $st");
             }
             $this->session = $session;
         }
         $info = $vt->new('unsigned int');
-        $st = $vt->VTDecompressionSessionDecodeFrame($this->session, $vt->cast('void*', Mem::addr($sb)), 0, null, FFI::addr($info)); // synchronous: the callback has run
-        if ($owned !== null) { $cm->CFRelease($owned); }
+        $st = $vt->VTDecompressionSessionDecodeFrame(
+            $this->session,
+            $vt->cast('void*', Mem::addr($sb)),
+            0,
+            null,
+            FFI::addr($info),
+        ); // synchronous: the callback has run
+        if ($owned !== null) {
+            $cm->CFRelease($owned);
+        }
         $image = $this->out->image;
         $this->out->image = null;
         if ($st !== 0 || $this->out->status !== 0 || $image === null) {
-            throw new RuntimeException(sprintf('myphp: decoding the frame at %.3f s: VideoToolbox error %d', $p->time, $st !== 0 ? $st : $this->out->status));
+            throw new RuntimeException(sprintf(
+                'myphp: decoding the frame at %.3f s: VideoToolbox error %d',
+                $p->time,
+                $st !== 0 ? $st : $this->out->status,
+            ));
         }
         try {
-            if ($vt->CVPixelBufferGetWidth($image) !== $this->width || $vt->CVPixelBufferGetHeight($image) !== $this->height) {
-                throw new RuntimeException(sprintf('myphp: VideoToolbox decoded %dx%d, not the %dx%d asked', $vt->CVPixelBufferGetWidth($image), $vt->CVPixelBufferGetHeight($image), $this->width, $this->height));
+            if (
+                $vt->CVPixelBufferGetWidth($image) !== $this->width
+                || $vt->CVPixelBufferGetHeight($image) !== $this->height
+            ) {
+                throw new RuntimeException(sprintf(
+                    'myphp: VideoToolbox decoded %dx%d, not the %dx%d asked',
+                    $vt->CVPixelBufferGetWidth($image),
+                    $vt->CVPixelBufferGetHeight($image),
+                    $this->width,
+                    $this->height,
+                ));
             }
             return $this->rgba($image);
         } finally {
@@ -230,16 +322,20 @@ final class ThumbnailDecoder implements \MyPHP\Platform\Thumbnails
     /** The BGRA pixels of $image, its rows padded as it has them, as RGBA rows of the width. */
     private function rgba(CData $image): string
     {
-        $vt = self::vt(); $vi = self::vimage();
+        $vt = self::vt();
+        $vi = self::vimage();
         $n = $this->width * $this->height * 4;
         $dst = Mem::alloc($n);
         $vt->CVPixelBufferLockBaseAddress($image, 1); // read only
         try {
-            $from = $vi->new('vImage_Buffer'); $to = $vi->new('vImage_Buffer');
+            $from = $vi->new('vImage_Buffer');
+            $to = $vi->new('vImage_Buffer');
             $from->data = $vi->cast('void*', Mem::addr($vt->CVPixelBufferGetBaseAddress($image)));
-            $from->height = $to->height = $this->height; $from->width = $to->width = $this->width;
+            $from->height = $to->height = $this->height;
+            $from->width = $to->width = $this->width;
             $from->rowBytes = $vt->CVPixelBufferGetBytesPerRow($image);
-            $to->data = $vi->cast('void*', Mem::addr($dst)); $to->rowBytes = $this->width * 4;
+            $to->data = $vi->cast('void*', Mem::addr($dst));
+            $to->rowBytes = $this->width * 4;
             $map = $vi->new('unsigned char[4]');
             [$map[0], $map[1], $map[2], $map[3]] = [2, 1, 0, 3]; // B G R A to R G B A
             $st = $vi->vImagePermuteChannels_ARGB8888(FFI::addr($from), FFI::addr($to), $map, 0);
@@ -259,6 +355,8 @@ final class ThumbnailDecoder implements \MyPHP\Platform\Thumbnails
             self::vt()->VTDecompressionSessionInvalidate($this->session);
             self::vt()->CFRelease($this->session);
         }
-        if ($this->format !== null) { CoreMedia::c()->CFRelease($this->format); }
+        if ($this->format !== null) {
+            CoreMedia::c()->CFRelease($this->format);
+        }
     }
 }

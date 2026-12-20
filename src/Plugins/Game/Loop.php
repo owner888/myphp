@@ -1,9 +1,12 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Game;
 
-use MyPHP\UI\{InputEvent, Key, Painter};
+use MyPHP\UI\InputEvent;
+use MyPHP\UI\Key;
+use MyPHP\UI\Painter;
 
 /**
  * What a game's view keeps from frame to frame: its input,
@@ -21,7 +24,7 @@ final class Loop
 
     public function __construct()
     {
-        $this->in = new Input;
+        $this->in = new Input();
     }
 
     public function input(InputEvent $ev): bool
@@ -81,7 +84,7 @@ final class Loop
         $now = $p->now();
         if ($this->last !== null) {
             // Painting twice a frame, at its one time, runs no step twice.
-            $this->lag += min(max($now - $this->last, 0), (int)(Game::MAX_CATCH_UP * 1e9));
+            $this->lag += min(max($now - $this->last, 0), (int) (Game::MAX_CATCH_UP * 1e9));
         }
         $this->last = $now;
         while ($this->lag >= $step) {

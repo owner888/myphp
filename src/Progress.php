@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -10,9 +11,10 @@ namespace MyPHP;
  */
 final class Progress
 {
-    public function __construct(public int $totalUnitCount = 0, public int $completedUnitCount = 0)
-    {
-    }
+    public function __construct(
+        public int $totalUnitCount = 0,
+        public int $completedUnitCount = 0,
+    ) {}
 
     private bool $cancelled = false;
 

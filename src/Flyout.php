@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -15,10 +16,18 @@ final class Flyout
     /** The sides and alignments of FlyoutOptions' placements. */
     public const PLACEMENTS = [
         '' => [self::BOTTOM, self::START],
-        FlyoutOptions::BOTTOM_START => [self::BOTTOM, self::START], FlyoutOptions::BOTTOM => [self::BOTTOM, self::CENTER], FlyoutOptions::BOTTOM_END => [self::BOTTOM, self::END],
-        FlyoutOptions::TOP_START => [self::TOP, self::START], FlyoutOptions::TOP => [self::TOP, self::CENTER], FlyoutOptions::TOP_END => [self::TOP, self::END],
-        FlyoutOptions::RIGHT_START => [self::RIGHT, self::START], FlyoutOptions::RIGHT => [self::RIGHT, self::CENTER], FlyoutOptions::RIGHT_END => [self::RIGHT, self::END],
-        FlyoutOptions::LEFT_START => [self::LEFT, self::START], FlyoutOptions::LEFT => [self::LEFT, self::CENTER], FlyoutOptions::LEFT_END => [self::LEFT, self::END],
+        FlyoutOptions::BOTTOM_START => [self::BOTTOM, self::START],
+        FlyoutOptions::BOTTOM => [self::BOTTOM, self::CENTER],
+        FlyoutOptions::BOTTOM_END => [self::BOTTOM, self::END],
+        FlyoutOptions::TOP_START => [self::TOP, self::START],
+        FlyoutOptions::TOP => [self::TOP, self::CENTER],
+        FlyoutOptions::TOP_END => [self::TOP, self::END],
+        FlyoutOptions::RIGHT_START => [self::RIGHT, self::START],
+        FlyoutOptions::RIGHT => [self::RIGHT, self::CENTER],
+        FlyoutOptions::RIGHT_END => [self::RIGHT, self::END],
+        FlyoutOptions::LEFT_START => [self::LEFT, self::START],
+        FlyoutOptions::LEFT => [self::LEFT, self::CENTER],
+        FlyoutOptions::LEFT_END => [self::LEFT, self::END],
     ];
 
     /**
@@ -47,8 +56,15 @@ final class Flyout
      * and down.
      * @return array{0: Rectangle, 1: bool, 2: bool}
      */
-    public static function place(int $side, int $align, int $gap, Rectangle $anchor, int $width, int $height, Rectangle $work): array
-    {
+    public static function place(
+        int $side,
+        int $align,
+        int $gap,
+        Rectangle $anchor,
+        int $width,
+        int $height,
+        Rectangle $work,
+    ): array {
         [$ra, $wa, $dx, $dy] = self::gravities($side, $align, $gap);
         [$x, $fx] = self::flip($work->x, $work->width, $anchor->x, $anchor->width, $width, $ra[0], $wa[0], $dx);
         [$y, $fy] = self::flip($work->y, $work->height, $anchor->y, $anchor->height, $height, $ra[1], $wa[1], $dy);
@@ -58,9 +74,17 @@ final class Flyout
     }
 
     /** GDK's maybe_flip_position on one axis. @return array{0: int, 1: bool} */
-    private static function flip(int $boundsPos, int $boundsSize, int $rectPos, int $rectSize, int $size, int $rectSign, int $windowSign, int $offset): array
-    {
-        $fits = fn(int $p) => $p >= $boundsPos && $p + $size <= $boundsPos + $boundsSize;
+    private static function flip(
+        int $boundsPos,
+        int $boundsSize,
+        int $rectPos,
+        int $rectSize,
+        int $size,
+        int $rectSign,
+        int $windowSign,
+        int $offset,
+    ): array {
+        $fits = fn(int $p) => $p >= $boundsPos && ($p + $size) <= ($boundsPos + $boundsSize);
         $primary = $rectPos + intdiv((1 + $rectSign) * $rectSize, 2) + $offset - intdiv((1 + $windowSign) * $size, 2);
         if ($fits($primary)) {
             return [$primary, false];
@@ -75,9 +99,15 @@ final class Flyout
     /** Moves a span back into bounds, its start first when it is longer, then cuts what still sticks out. @return array{0: int, 1: int} */
     private static function slide(int $boundsPos, int $boundsSize, int $pos, int $size): array
     {
-        if ($pos + $size > $boundsPos + $boundsSize) { $pos = $boundsPos + $boundsSize - $size; }
-        if ($pos < $boundsPos) { $pos = $boundsPos; }
-        if ($pos + $size > $boundsPos + $boundsSize) { $size = $boundsPos + $boundsSize - $pos; }
+        if (($pos + $size) > ($boundsPos + $boundsSize)) {
+            $pos = $boundsPos + $boundsSize - $size;
+        }
+        if ($pos < $boundsPos) {
+            $pos = $boundsPos;
+        }
+        if (($pos + $size) > ($boundsPos + $boundsSize)) {
+            $size = $boundsPos + $boundsSize - $pos;
+        }
         return [$pos, max($size, 1)];
     }
 
@@ -89,17 +119,26 @@ final class Flyout
      */
     public static function workAreaFor(Rectangle $r, array $displays): Rectangle
     {
-        $best = -1; $bestArea = 0;
+        $best = -1;
+        $bestArea = 0;
         foreach ($displays as $i => $d) {
-            if (($a = self::overlap($d['workArea'], $r)) > $bestArea) { $best = $i; $bestArea = $a; }
+            if (($a = self::overlap($d['workArea'], $r)) > $bestArea) {
+                $best = $i;
+                $bestArea = $a;
+            }
         }
         if ($best < 0) {
-            $cx = $r->x + intdiv($r->width, 2); $cy = $r->y + intdiv($r->height, 2); $bestDist = -1;
+            $cx = $r->x + intdiv($r->width, 2);
+            $cy = $r->y + intdiv($r->height, 2);
+            $bestDist = -1;
             foreach ($displays as $i => $d) {
                 $b = $d['bounds'];
                 $dx = max($b->x - $cx, 0, $cx - ($b->x + $b->width - 1));
                 $dy = max($b->y - $cy, 0, $cy - ($b->y + $b->height - 1));
-                if (($dist = $dx * $dx + $dy * $dy) < $bestDist || $bestDist < 0) { $best = $i; $bestDist = $dist; }
+                if (($dist = ($dx * $dx) + ($dy * $dy)) < $bestDist || $bestDist < 0) {
+                    $best = $i;
+                    $bestDist = $dist;
+                }
             }
         }
         return $best < 0 ? new Rectangle(0, 0, 0, 0) : $displays[$best]['workArea'];
@@ -115,7 +154,8 @@ final class Flyout
     /** Where a flyout goes without an anchor: in the middle of the work area, as large as it fits. */
     public static function centered(int $width, int $height, Rectangle $work): Rectangle
     {
-        $w = min($width, $work->width); $h = min($height, $work->height);
+        $w = min($width, $work->width);
+        $h = min($height, $work->height);
         return new Rectangle($work->x + intdiv($work->width - $w, 2), $work->y + intdiv($work->height - $h, 2), $w, $h);
     }
 
@@ -123,7 +163,9 @@ final class Flyout
     public static function primaryWorkArea(array $displays): Rectangle
     {
         foreach ($displays as $d) {
-            if ($d['primary']) { return $d['workArea']; }
+            if ($d['primary']) {
+                return $d['workArea'];
+            }
         }
         return $displays[0]['workArea'] ?? new Rectangle(0, 0, 0, 0);
     }

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Terminal\Vt;
@@ -7,5 +8,9 @@ namespace MyPHP\Plugins\Terminal\Vt;
 final class ClipboardReply
 {
     /** @param array<string, string> $contents @param list<string> $available */
-    public function __construct(public array $contents = [], public array $available = [], public ?DeferredClipboardRead $deferred = null) {}
+    public function __construct(
+        public array $contents = [],
+        public array $available = [],
+        public ?DeferredClipboardRead $deferred = null,
+    ) {}
 }

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
@@ -28,25 +29,41 @@ final class TokenHighlighter implements Highlighter
     /** The last line an edit changed, -1 for none. */
     private int $dirty = -1;
 
-    public function __construct(private readonly Tokenizer $t, private Snapshot $text) {}
+    public function __construct(
+        private readonly Tokenizer $t,
+        private Snapshot $text,
+    ) {}
 
     public function edit(Snapshot $old, Snapshot $new, array $changes): void
     {
         $this->text = $new;
         foreach ($changes as $c) {
-            $oldLine = $old->lineOf($c->oldStart); $oldEndLine = $old->lineOf($c->oldEnd);
-            $newLine = $new->lineOf($c->newStart); $newEndLine = $new->lineOf($c->newEnd);
-            $removed = $oldEndLine - $oldLine; $added = $newEndLine - $newLine;
+            $oldLine = $old->lineOf($c->oldStart);
+            $oldEndLine = $old->lineOf($c->oldEnd);
+            $newLine = $new->lineOf($c->newStart);
+            $newEndLine = $new->lineOf($c->newEnd);
+            $removed = $oldEndLine - $oldLine;
+            $added = $newEndLine - $newLine;
             // The states of the lines after the change move with them.
             $from = $newLine + 1;
             if ($from < count($this->states)) {
-                array_splice($this->states, $from, min(count($this->states) - $from, $removed), array_fill(0, $added, 0));
+                array_splice(
+                    $this->states,
+                    $from,
+                    min(count($this->states) - $from, $removed),
+                    array_fill(0, $added, 0),
+                );
             }
             // Line newLine starts as it did; those after it may not, and those after a change within the lines confirmed move with them.
             $this->frontier = min($this->frontier, $newLine + 1);
-            if ($oldEndLine < $this->confirmed) { $this->confirmed += $added - $removed; }
-            else { $this->confirmed = min($this->confirmed, $newLine + 1); }
-            if ($this->dirty > $oldEndLine) { $this->dirty += $added - $removed; }
+            if ($oldEndLine < $this->confirmed) {
+                $this->confirmed += $added - $removed;
+            } else {
+                $this->confirmed = min($this->confirmed, $newLine + 1);
+            }
+            if ($this->dirty > $oldEndLine) {
+                $this->dirty += $added - $removed;
+            }
             $this->dirty = max($this->dirty, $newEndLine);
         }
     }
@@ -55,19 +72,31 @@ final class TokenHighlighter implements Highlighter
     {
         $n = $this->text->lineCount();
         $last = min($last, $n - 1);
-        if (count($this->states) > $n) { $this->states = array_slice($this->states, 0, $n); }
-        if ($this->states === []) { $this->states[] = 0; }
+        if (count($this->states) > $n) {
+            $this->states = array_slice($this->states, 0, $n);
+        }
+        if ($this->states === []) {
+            $this->states[] = 0;
+        }
         $this->frontier = max(1, min($this->frontier, count($this->states)));
         $this->confirmed = min($this->confirmed, count($this->states));
         $start = hrtime(true);
         $count = 0;
         $stopped = false;
         while ($this->frontier <= $last && !$stopped) {
-            $this->text->t->eachLine($this->frontier - 1, $last, function (int $i, int $_, string $line) use (&$count, $start, $budget, &$stopped): bool {
-                if ((++$count & 63) === 0 && (hrtime(true) - $start) / 1e9 > $budget) { $stopped = true; return false; }
+            $this->text->t->eachLine($this->frontier - 1, $last, function (int $i, int $_, string $line) use (
+                &$count,
+                $start,
+                $budget,
+                &$stopped,
+            ): bool {
+                if ((++$count & 63) === 0 && ((hrtime(true) - $start) / 1e9) > $budget) {
+                    $stopped = true;
+                    return false;
+                }
                 [, $end] = $this->t->tokenize($line, $this->states[$i], []);
-                if ($i + 1 < count($this->states)) {
-                    if ($this->states[$i + 1] === $end && $i + 1 > $this->dirty && $this->confirmed > $i + 2) {
+                if (($i + 1) < count($this->states)) {
+                    if ($this->states[$i + 1] === $end && ($i + 1) > $this->dirty && $this->confirmed > ($i + 2)) {
                         // The lines after start as they did, up to those confirmed before the edits.
                         $this->frontier = $this->confirmed;
                         return false;
@@ -82,14 +111,18 @@ final class TokenHighlighter implements Highlighter
         }
         // Whatever way the pass ends, the lines it leaves known are those confirmed: those past where it stopped wait for the next.
         $this->confirmed = $this->frontier;
-        if ($this->frontier > $this->dirty) { $this->dirty = -1; }
+        if ($this->frontier > $this->dirty) {
+            $this->dirty = -1;
+        }
         return !$stopped;
     }
 
     public function tokens(int $i, string $text, array $dst): array
     {
         [$state, $ok] = $this->stateOf($i);
-        if (strlen($text) > self::MAX_TOKENIZE) { return [$dst, $ok]; }
+        if (strlen($text) > self::MAX_TOKENIZE) {
+            return [$dst, $ok];
+        }
         [$dst] = $this->t->tokenize($text, $state, $dst);
         return [$dst, $ok];
     }
@@ -97,7 +130,9 @@ final class TokenHighlighter implements Highlighter
     /** The state $line starts in, which highlight may not have confirmed yet: then the line is tokenized from the state it had before the edits since, which is usually right. @return array{0: int, 1: bool} */
     public function stateOf(int $line): array
     {
-        if ($line < count($this->states)) { return [$this->states[$line], $line < $this->frontier]; }
+        if ($line < count($this->states)) {
+            return [$this->states[$line], $line < $this->frontier];
+        }
         return [0, false];
     }
 }

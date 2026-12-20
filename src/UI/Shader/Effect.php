@@ -1,15 +1,20 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Shader;
 
-use MyPHP\UI\{Image, Painter};
+use MyPHP\UI\Image;
+use MyPHP\UI\Painter;
 
 /** A shader drawing an element in place of the element as it is (Node::effect), as Shader::effect returns. */
 final class Effect
 {
     /** @internal Shader::effect makes it */
-    public function __construct(private readonly Shader $shader, private readonly Options $options) {}
+    public function __construct(
+        private readonly Shader $shader,
+        private readonly Options $options,
+    ) {}
 
     /** How far the effect reads its content beyond the element's box, in points: its Options::$maxSampleOffset. @return array{0: float, 1: float} */
     public function effectMargin(): array

@@ -1,9 +1,12 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Glass;
 
-use MyPHP\UI\{LinearGradient, Material, Painter};
+use MyPHP\UI\LinearGradient;
+use MyPHP\UI\Material;
+use MyPHP\UI\Painter;
 
 /**
  * The scroll edge effect of macOS 26 and later, a material (the reference implementation's
@@ -45,7 +48,11 @@ final class ScrollEdge implements Material
             // The background, its alpha 0.85 at the bar's edge, falling
             // linearly to 0 at the other, as AppKit's soft pocket replays the
             // window's background under a gradient mask, in sRGB.
-            $p->fillGradient($box, new LinearGradient($bg, self::SOFT_EDGE, $bg, 0.0, $this->bottom ? 0 : 180), $radius);
+            $p->fillGradient(
+                $box,
+                new LinearGradient($bg, self::SOFT_EDGE, $bg, 0.0, $this->bottom ? 0 : 180),
+                $radius,
+            );
             return;
         }
         // Under a hard edge, the content blurred, saturated by 1.25 and
@@ -57,17 +64,17 @@ final class ScrollEdge implements Material
         // at 10% in light mode, white at 7% in dark mode.
         $h = max(0.5, 1 / $p->scale());
         $y = $this->bottom ? $box[1] - $h : $box[1] + $box[3];
-        $p->fill([$box[0], $y, $box[2], $h], $t->dark ? 0xffffff : 0x000000, 0, ($t->dark ? 0.07 : 0.1) * 0.5 / $h);
+        $p->fill([$box[0], $y, $box[2], $h], $t->dark ? 0xffffff : 0x000000, 0, (($t->dark ? 0.07 : 0.1) * 0.5) / $h);
     }
 
     /** $rgb saturated by $saturation around its luminance, with $offset added, clamped, as AppKit's color matrices tone. */
     public static function toned(int $rgb, float $saturation, float $offset): int
     {
         $c = [(($rgb >> 16) & 255) / 255, (($rgb >> 8) & 255) / 255, ($rgb & 255) / 255];
-        $l = 0.2126 * $c[0] + 0.7152 * $c[1] + 0.0722 * $c[2];
+        $l = (0.2126 * $c[0]) + (0.7152 * $c[1]) + (0.0722 * $c[2]);
         $out = 0;
         foreach ($c as $v) {
-            $out = ($out << 8) | (int)round(min(max($l + ($v - $l) * $saturation + $offset, 0), 1) * 255);
+            $out = ($out << 8) | (int) round(min(max($l + (($v - $l) * $saturation) + $offset, 0), 1) * 255);
         }
         return $out;
     }

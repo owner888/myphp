@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Scene;
@@ -13,7 +14,7 @@ use MyPHP\Plugins\Scene\Math\Vec3;
 final class Collider3D
 {
     public const SPHERE = 'sphere';
-    public const BOX    = 'box';
+    public const BOX = 'box';
 
     public string $shape;
     public float $radius;
@@ -36,7 +37,7 @@ final class Collider3D
         float $radius = 0.5,
         bool $isStatic = false,
         bool $isTrigger = false,
-        ?Closure $onCollide = null
+        ?Closure $onCollide = null,
     ): self {
         $c = new self(self::SPHERE, max(0.001, $radius), new Vec3($radius, $radius, $radius));
         $c->isStatic = $isStatic;
@@ -49,7 +50,7 @@ final class Collider3D
         Vec3 $halfExtents,
         bool $isStatic = false,
         bool $isTrigger = false,
-        ?Closure $onCollide = null
+        ?Closure $onCollide = null,
     ): self {
         $r = max($halfExtents->x, $halfExtents->y, $halfExtents->z);
         $c = new self(self::BOX, $r, $halfExtents);
@@ -90,20 +91,34 @@ final class Collider3D
         }
 
         if ($ca->shape === self::BOX && $cb->shape === self::BOX) {
-            $ha = new Vec3($ca->halfExtents->x * $a->scale->x, $ca->halfExtents->y * $a->scale->y, $ca->halfExtents->z * $a->scale->z);
-            $hb = new Vec3($cb->halfExtents->x * $b->scale->x, $cb->halfExtents->y * $b->scale->y, $cb->halfExtents->z * $b->scale->z);
+            $ha = new Vec3(
+                $ca->halfExtents->x * $a->scale->x,
+                $ca->halfExtents->y * $a->scale->y,
+                $ca->halfExtents->z * $a->scale->z,
+            );
+            $hb = new Vec3(
+                $cb->halfExtents->x * $b->scale->x,
+                $cb->halfExtents->y * $b->scale->y,
+                $cb->halfExtents->z * $b->scale->z,
+            );
 
             $dx = $pa->x - $pb->x;
-            $px = ($ha->x + $hb->x) - abs($dx);
-            if ($px <= 0.0) { return null; }
+            $px = $ha->x + $hb->x - abs($dx);
+            if ($px <= 0.0) {
+                return null;
+            }
 
             $dy = $pa->y - $pb->y;
-            $py = ($ha->y + $hb->y) - abs($dy);
-            if ($py <= 0.0) { return null; }
+            $py = $ha->y + $hb->y - abs($dy);
+            if ($py <= 0.0) {
+                return null;
+            }
 
             $dz = $pa->z - $pb->z;
-            $pz = ($ha->z + $hb->z) - abs($dz);
-            if ($pz <= 0.0) { return null; }
+            $pz = $ha->z + $hb->z - abs($dz);
+            if ($pz <= 0.0) {
+                return null;
+            }
 
             if ($px <= $py && $px <= $pz) {
                 return [new Vec3($dx < 0.0 ? -1.0 : 1.0, 0.0, 0.0), $px];
@@ -119,14 +134,14 @@ final class Collider3D
             return self::sphereVsBox($pa, $ca->radius * max($a->scale->x, $a->scale->y, $a->scale->z), $pb, new Vec3(
                 $cb->halfExtents->x * $b->scale->x,
                 $cb->halfExtents->y * $b->scale->y,
-                $cb->halfExtents->z * $b->scale->z
+                $cb->halfExtents->z * $b->scale->z,
             ));
         }
 
         $res = self::sphereVsBox($pb, $cb->radius * max($b->scale->x, $b->scale->y, $b->scale->z), $pa, new Vec3(
             $ca->halfExtents->x * $a->scale->x,
             $ca->halfExtents->y * $a->scale->y,
-            $ca->halfExtents->z * $a->scale->z
+            $ca->halfExtents->z * $a->scale->z,
         ));
         if ($res === null) {
             return null;
@@ -147,9 +162,9 @@ final class Collider3D
         $dx = $sphereCenter->x - $cx;
         $dy = $sphereCenter->y - $cy;
         $dz = $sphereCenter->z - $cz;
-        $distSq = $dx * $dx + $dy * $dy + $dz * $dz;
+        $distSq = ($dx * $dx) + ($dy * $dy) + ($dz * $dz);
 
-        if ($distSq >= $radius * $radius) {
+        if ($distSq >= ($radius * $radius)) {
             return null;
         }
 

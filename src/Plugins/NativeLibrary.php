@@ -1,10 +1,11 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins;
 
-use RuntimeException;
 use MyPHP\Logger;
+use RuntimeException;
 
 /**
  * Finds a plugin's native library (the reference implementation's terminal/internal/library and
@@ -19,13 +20,22 @@ final class NativeLibrary
     /** The build of library $name for this platform that the manifest at $manifest names, checked as the reference implementation checks it: a SHA-256 and a plain file name. @return array{name: string, url: string, sha256: string} */
     public static function file(string $manifest, string $name, string $plugin): array
     {
-        $n = json_decode((string)file_get_contents($manifest), true, flags: JSON_THROW_ON_ERROR);
+        $n = json_decode((string) file_get_contents($manifest), true, flags: JSON_THROW_ON_ERROR);
         $target = self::target();
         foreach ($n['libraries'] ?? [] as $l) {
             if (($l['name'] ?? '') === $name && isset($l['files'][$target])) {
                 $f = $l['files'][$target];
-                $f = ['name' => (string)($f['name'] ?? ''), 'url' => (string)($f['url'] ?? ''), 'sha256' => (string)($f['sha256'] ?? '')];
-                if (preg_match('/^[0-9a-f]{64}$/', $f['sha256']) !== 1 || $f['url'] === '' || in_array($f['name'], ['', '.', '..'], true) || strpbrk($f['name'], '/\\') !== false) {
+                $f = [
+                    'name' => (string) ($f['name'] ?? ''),
+                    'url' => (string) ($f['url'] ?? ''),
+                    'sha256' => (string) ($f['sha256'] ?? ''),
+                ];
+                if (
+                    preg_match('/^[0-9a-f]{64}$/', $f['sha256']) !== 1
+                    || $f['url'] === ''
+                    || in_array($f['name'], ['', '.', '..'], true)
+                    || strpbrk($f['name'], '/\\') !== false
+                ) {
                     throw new RuntimeException("$plugin: no valid $name for $target in $manifest");
                 }
                 return $f;
@@ -37,8 +47,17 @@ final class NativeLibrary
     /** The platform as myphp-plugin.json names it, Go's GOOS-GOARCH. */
     private static function target(): string
     {
-        $os = match (PHP_OS_FAMILY) { 'Darwin' => 'darwin', 'Linux' => 'linux', 'Windows' => 'windows', default => strtolower(PHP_OS_FAMILY) };
-        $arch = match (strtolower(php_uname('m'))) { 'x86_64', 'amd64' => 'amd64', 'arm64', 'aarch64' => 'arm64', default => strtolower(php_uname('m')) };
+        $os = match (PHP_OS_FAMILY) {
+            'Darwin' => 'darwin',
+            'Linux' => 'linux',
+            'Windows' => 'windows',
+            default => strtolower(PHP_OS_FAMILY),
+        };
+        $arch = match (strtolower(php_uname('m'))) {
+            'x86_64', 'amd64' => 'amd64',
+            'arm64', 'aarch64' => 'arm64',
+            default => strtolower(php_uname('m')),
+        };
         return "$os-$arch";
     }
 
@@ -61,7 +80,9 @@ final class NativeLibrary
         $f = self::file($manifest, $name, $plugin);
         $resources = self::resources();
         $dirs = [];
-        if ($resources !== null) { $dirs[] = $resources; }
+        if ($resources !== null) {
+            $dirs[] = $resources;
+        }
         $dirs[] = dirname(\MyPHP\Native\Bundle::executable());
         $cached = self::cachePath($f);
         $dirs[] = dirname($cached);
@@ -78,7 +99,9 @@ final class NativeLibrary
             // A phone's app may not download code and run it: iOS's code signing refuses a library that is not the app's own, and
             // App Store (guideline 2.5.2) and Google Play (the Developer Distribution Agreement, 4.9) both bar it; the build
             // here is the desktop's anyway. The library comes with the app, or MYPHP's env names it.
-            throw new RuntimeException("$plugin: {$f['name']} is not in the app, and an app of a phone does not download a native library: ship it with the app, or name it with $env");
+            throw new RuntimeException(
+                "$plugin: {$f['name']} is not in the app, and an app of a phone does not download a native library: ship it with the app, or name it with $env",
+            );
         }
         self::download($f, $cached, $plugin);
         return $cached;
@@ -109,14 +132,23 @@ final class NativeLibrary
             throw new RuntimeException("$plugin: no download of {$f['name']} for " . self::target());
         }
         Logger::debug("downloading {$f['url']} into " . dirname($path), $plugin);
-        $ctx = stream_context_create(['http' => ['timeout' => 120, 'follow_location' => 1, 'max_redirects' => 10, 'ignore_errors' => true]]);
+        $ctx = stream_context_create(['http' => [
+            'timeout' => 120,
+            'follow_location' => 1,
+            'max_redirects' => 10,
+            'ignore_errors' => true,
+        ]]);
         $in = @fopen($f['url'], 'rb', false, $ctx);
         if ($in === false) {
-            throw new RuntimeException("$plugin: downloading {$f['name']}: " . (error_get_last()['message'] ?? 'cannot open'));
+            throw new RuntimeException(
+                "$plugin: downloading {$f['name']}: " . (error_get_last()['message'] ?? 'cannot open'),
+            );
         }
         $status = '';
         foreach (stream_get_meta_data($in)['wrapper_data'] ?? [] as $h) {
-            if (is_string($h) && str_starts_with($h, 'HTTP/')) { $status = $h; } // the last, after redirects
+            if (is_string($h) && str_starts_with($h, 'HTTP/')) {
+                $status = $h;
+            } // the last, after redirects
         }
         if (preg_match('~^HTTP/\S+ 200~', $status) !== 1) {
             fclose($in);
@@ -133,9 +165,13 @@ final class NativeLibrary
         $n = 0;
         while (!feof($in)) {
             $b = fread($in, 1 << 16);
-            if ($b === false) { break; }
+            if ($b === false) {
+                break;
+            }
             $n += strlen($b);
-            if ($n > 64 << 20) { break; }
+            if ($n > (64 << 20)) {
+                break;
+            }
             hash_update($h, $b);
             fwrite($out, $b);
         }
@@ -148,11 +184,15 @@ final class NativeLibrary
             chmod($tmp, 0755);
             if (!rename($tmp, $path)) {
                 // Another process downloaded it meanwhile.
-                if (is_file($path) && hash_file('sha256', $path) === $f['sha256']) { return; }
+                if (is_file($path) && hash_file('sha256', $path) === $f['sha256']) {
+                    return;
+                }
                 throw new RuntimeException("$plugin: cannot move the download to $path");
             }
         } finally {
-            if (is_file($tmp)) { unlink($tmp); }
+            if (is_file($tmp)) {
+                unlink($tmp);
+            }
         }
     }
 

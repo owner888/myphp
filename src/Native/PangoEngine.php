@@ -1,11 +1,16 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
 
 use FFI;
 use FFI\CData;
-use MyPHP\Text\{Engine, Font, Glyph, Span, Style};
+use MyPHP\Text\Engine;
+use MyPHP\Text\Font;
+use MyPHP\Text\Glyph;
+use MyPHP\Text\Span;
+use MyPHP\Text\Style;
 use RuntimeException;
 
 /**
@@ -37,8 +42,9 @@ final class PangoEngine implements Engine
     /** The desktop's interface font, which system-ui stands for before fontconfig's default; '' for none known. */
     private string $uiFamily = '';
 
-    public function __construct(private Pango $p)
-    {
+    public function __construct(
+        private Pango $p,
+    ) {
         $this->f = $p->f;
     }
 
@@ -54,7 +60,9 @@ final class PangoEngine implements Engine
 
     private function forgetDescs(): void
     {
-        foreach ($this->descs as $d) { $this->f->pango_font_description_free($d); }
+        foreach ($this->descs as $d) {
+            $this->f->pango_font_description_free($d);
+        }
         $this->descs = [];
     }
 
@@ -72,7 +80,9 @@ final class PangoEngine implements Engine
         $insert = function (string $generic) use (&$before, &$out): void {
             if ($before !== null) {
                 $f = $before($generic);
-                if ($f !== '') { $out[] = $f; }
+                if ($f !== '') {
+                    $out[] = $f;
+                }
                 $before = null;
             }
         };
@@ -100,7 +110,29 @@ final class PangoEngine implements Engine
     private static function writesHan(string $lang): bool
     {
         $base = strtolower(preg_split('/[-_]/', $lang)[0]);
-        return in_array($base, ['zh', 'ja', 'ko', 'yue', 'cmn', 'wuu', 'hak', 'nan', 'gan', 'hsn', 'lzh', 'cjy', 'cpx', 'czh', 'czo', 'mnp', 'cdo'], true);
+        return in_array(
+            $base,
+            [
+                'zh',
+                'ja',
+                'ko',
+                'yue',
+                'cmn',
+                'wuu',
+                'hak',
+                'nan',
+                'gan',
+                'hsn',
+                'lzh',
+                'cjy',
+                'cpx',
+                'czh',
+                'czo',
+                'mnp',
+                'cdo',
+            ],
+            true,
+        );
     }
 
     /** Whether $r is a Han character, or punctuation or a full-width form the languages writing Han draw apart. */
@@ -127,7 +159,11 @@ final class PangoEngine implements Engine
         }
         $script = $region = '';
         foreach (array_slice($parts, 1) as $p) {
-            if (strlen($p) === 4 && $script === '') { $script = $p; } elseif (strlen($p) === 2 && $region === '') { $region = $p; }
+            if (strlen($p) === 4 && $script === '') {
+                $script = $p;
+            } elseif (strlen($p) === 2 && $region === '') {
+                $region = $p;
+            }
         }
         return match (true) {
             in_array($region, ['tw', 'hk', 'mo'], true) && $script !== 'hans' => "zh-$region",
@@ -142,7 +178,9 @@ final class PangoEngine implements Engine
     private function hanFamily(string $lang, string $generic): string
     {
         $lang = self::fcHanLang($lang);
-        if ($generic === 'system-ui') { $generic = 'sans-serif'; }
+        if ($generic === 'system-ui') {
+            $generic = 'sans-serif';
+        }
         $key = "$lang\0$generic";
         if (isset($this->hanFamilies[$key])) {
             return $this->hanFamilies[$key];
@@ -159,8 +197,11 @@ final class PangoEngine implements Engine
         if ($m !== null) {
             $name = $f->new('char*[1]');
             $langs = $f->new('void*[1]');
-            if ($f->FcPatternGetString($m, 'family', 0, $name) === self::RESULT_MATCH && $f->FcPatternGetLangSet($m, 'lang', 0, $langs) === self::RESULT_MATCH
-                && $f->FcLangSetHasLang($langs[0], $lang) === self::LANG_EQUAL) {
+            if (
+                $f->FcPatternGetString($m, 'family', 0, $name) === self::RESULT_MATCH
+                && $f->FcPatternGetLangSet($m, 'lang', 0, $langs) === self::RESULT_MATCH
+                && $f->FcLangSetHasLang($langs[0], $lang) === self::LANG_EQUAL
+            ) {
                 $family = FFI::string($name[0]);
             }
             $f->FcPatternDestroy($m);
@@ -172,7 +213,7 @@ final class PangoEngine implements Engine
     /** The font description of a style. */
     private function desc(Style $style): CData
     {
-        $key = $style->family . "\0" . $style->fontSize() . "\0" . $style->weight() . "\0" . (int)$style->italic;
+        $key = $style->family . "\0" . $style->fontSize() . "\0" . $style->weight() . "\0" . (int) $style->italic;
         if (isset($this->descs[$key])) {
             return $this->descs[$key];
         }
@@ -216,7 +257,7 @@ final class PangoEngine implements Engine
         if (($m = $f->pango_font_get_metrics($font, null)) !== null) {
             $asc = $f->pango_font_metrics_get_ascent($m) / Pango::SCALE;
             $desc = $f->pango_font_metrics_get_descent($m) / Pango::SCALE;
-            $gap = max($f->pango_font_metrics_get_height($m) / Pango::SCALE - $asc - $desc, 0.0);
+            $gap = max(($f->pango_font_metrics_get_height($m) / Pango::SCALE) - $asc - $desc, 0.0);
             $uPos = $f->pango_font_metrics_get_underline_position($m) / Pango::SCALE; // the top of the line, above the baseline
             $uThick = $f->pango_font_metrics_get_underline_thickness($m) / Pango::SCALE;
             $sPos = $f->pango_font_metrics_get_strikethrough_position($m) / Pango::SCALE;
@@ -224,7 +265,17 @@ final class PangoEngine implements Engine
             $f->pango_font_metrics_unref($m);
         }
         // Font's centers are below the baseline: Pango's positions are the lines' tops, above it.
-        return $this->fonts[$id] = new Font($size, $asc, $desc, $gap, $id, -$uPos + $uThick / 2, $uThick, -$sPos + $sThick / 2, $sThick);
+        return $this->fonts[$id] = new Font(
+            $size,
+            $asc,
+            $desc,
+            $gap,
+            $id,
+            -$uPos + ($uThick / 2),
+            $uThick,
+            -$sPos + ($sThick / 2),
+            $sThick,
+        );
     }
 
     public function outline(Font $font, int $glyph): array
@@ -248,11 +299,14 @@ final class PangoEngine implements Engine
         }
         $f = $this->f;
         // The text in UTF-8, with the rune of each byte and of the end.
-        $utf8 = ''; $index = [];
+        $utf8 = '';
+        $index = [];
         foreach ($runes as $i => $r) {
             $c = mb_chr($r >= 0xD800 && $r < 0xE000 || $r > 0x10FFFF ? 0xFFFD : $r, 'UTF-8');
             $utf8 .= $c;
-            for ($k = strlen($c); $k > 0; $k--) { $index[] = $i; }
+            for ($k = strlen($c); $k > 0; $k--) {
+                $index[] = $i;
+            }
         }
         $index[] = count($runes);
         $bytes = strlen($utf8);
@@ -271,8 +325,10 @@ final class PangoEngine implements Engine
         if ($width > 0) {
             // Whole Pango units, rounded up; and the letter spacing Pango applies after the last glyph when wrapping but trims from the measured line.
             $w = ceil($width * Pango::SCALE);
-            if ($style->letterSpacing > 0) { $w += round($style->letterSpacing * Pango::SCALE); }
-            $f->pango_layout_set_width($layout, (int)min($w, 0x7FFFFFFF));
+            if ($style->letterSpacing > 0) {
+                $w += round($style->letterSpacing * Pango::SCALE);
+            }
+            $f->pango_layout_set_width($layout, (int) min($w, 0x7FFFFFFF));
             $f->pango_layout_set_wrap($layout, $wholeWords ? self::WRAP_WORD : self::WRAP_WORD_CHAR);
         }
         $at = fn(int $b): int => $index[max(0, min($b, $bytes))];
@@ -286,19 +342,40 @@ final class PangoEngine implements Engine
             $x = 0;
             for ($r = $line->runs; $r !== null; $r = $r->next) { // the runs in visual order, each with its glyphs
                 $run = $f->cast('PangoGlyphItem*', $r->data);
-                $item = $run->item; $gs = $run->glyphs;
+                $item = $run->item;
+                $gs = $run->glyphs;
                 $font = $this->fontOf($item->analysis->font);
                 $isRtl = ($item->analysis->level & 1) !== 0;
-                $sr = ['font' => $font, 'start' => $at($item->offset), 'end' => $at($item->offset + $item->length), 'glyphs' => []];
+                $sr = [
+                    'font' => $font,
+                    'start' => $at($item->offset),
+                    'end' => $at($item->offset + $item->length),
+                    'glyphs' => [],
+                ];
                 for ($j = 0; $j < $gs->num_glyphs; $j++) {
                     $g = $gs->glyphs[$j];
                     $cluster = $at($item->offset + $gs->log_clusters[$j]);
-                    $id = $g->glyph; $advance = $g->width;
+                    $id = $g->glyph;
+                    $advance = $g->width;
                     // Pango empties the space ending a wrapped line; the other engines keep it, as editors need.
-                    if ($id === Pango::GLYPH_EMPTY && $cluster < count($runes) && \IntlChar::isUWhiteSpace($runes[$cluster])) {
+                    if (
+                        $id === Pango::GLYPH_EMPTY
+                        && $cluster < count($runes)
+                        && \IntlChar::isUWhiteSpace($runes[$cluster])
+                    ) {
                         [$id, $advance] = $this->space($item->analysis->font, $runes[$cluster]);
                     }
-                    $sr['glyphs'][] = new Glyph($font, $id, $font->size, ($x + $g->x_offset) / Pango::SCALE, $g->y_offset / Pango::SCALE, $advance / Pango::SCALE, $cluster, 0, $isRtl);
+                    $sr['glyphs'][] = new Glyph(
+                        $font,
+                        $id,
+                        $font->size,
+                        ($x + $g->x_offset) / Pango::SCALE,
+                        $g->y_offset / Pango::SCALE,
+                        $advance / Pango::SCALE,
+                        $cluster,
+                        0,
+                        $isRtl,
+                    );
                     $x += $advance;
                 }
                 $sl['runs'][] = $sr;
@@ -347,18 +424,24 @@ final class PangoEngine implements Engine
             $out = [];
             foreach (explode(',', $list) as $item) { // HarfBuzz's syntax, which Pango hands over
                 [$tag, $value] = array_pad(explode('=', trim($item), 2), 2, null);
-                $tag = trim((string)$tag);
+                $tag = trim((string) $tag);
                 $v = 1;
                 if ($value !== null) {
-                    if (!ctype_digit(trim($value))) { continue; }
-                    $v = (int)trim($value);
+                    if (!ctype_digit(trim($value))) {
+                        continue;
+                    }
+                    $v = (int) trim($value);
                 }
-                if (strlen($tag) !== 4 || preg_match('/[^\x20-\x7e]/', $tag) === 1) { continue; }
+                if (strlen($tag) !== 4 || preg_match('/[^\x20-\x7e]/', $tag) === 1) {
+                    continue;
+                }
                 $out[] = "$tag=$v";
             }
             return $out === [] ? null : $f->pango_attr_font_features_new(implode(',', $out));
         };
-        $spacing = fn(float $v): ?CData => $v == 0 ? null : $f->pango_attr_letter_spacing_new((int)round($v * Pango::SCALE));
+        $spacing = fn(float $v): ?CData => $v == 0
+            ? null
+            : $f->pango_attr_letter_spacing_new((int) round($v * Pango::SCALE));
         $add($spacing($style->letterSpacing));
         $add($style->features === '' ? null : $features($style->features));
         if ($style->lang !== '') {
@@ -370,7 +453,9 @@ final class PangoEngine implements Engine
             return $list;
         }
         $at = [0]; // the byte each rune starts at
-        foreach ($runes as $i => $r) { $at[] = $at[$i] + strlen(mb_chr($r >= 0xD800 && $r < 0xE000 || $r > 0x10FFFF ? 0xFFFD : $r, 'UTF-8')); }
+        foreach ($runes as $i => $r) {
+            $at[] = $at[$i] + strlen(mb_chr($r >= 0xD800 && $r < 0xE000 || $r > 0x10FFFF ? 0xFFFD : $r, 'UTF-8'));
+        }
         $n = count($runes);
         $from = 0;
         foreach ($spans as $sp) {
@@ -381,17 +466,25 @@ final class PangoEngine implements Engine
             if ($b1 === $b0) {
                 continue;
             }
-            if ($sp->family !== '') { $add($f->pango_attr_family_new($this->pangoFamily($sp->family)), $b0, $b1); }
-            if ($sp->size > 0) { $add($f->pango_attr_size_new_absolute((int)round($sp->size * Pango::SCALE)), $b0, $b1); }
-            if ($sp->weight > 0) { $add($f->pango_attr_weight_new(min($sp->weight, 999)), $b0, $b1); }
-            if ($sp->italic) { $add($f->pango_attr_style_new(self::STYLE_ITALIC), $b0, $b1); }
+            if ($sp->family !== '') {
+                $add($f->pango_attr_family_new($this->pangoFamily($sp->family)), $b0, $b1);
+            }
+            if ($sp->size > 0) {
+                $add($f->pango_attr_size_new_absolute((int) round($sp->size * Pango::SCALE)), $b0, $b1);
+            }
+            if ($sp->weight > 0) {
+                $add($f->pango_attr_weight_new(min($sp->weight, 999)), $b0, $b1);
+            }
+            if ($sp->italic) {
+                $add($f->pango_attr_style_new(self::STYLE_ITALIC), $b0, $b1);
+            }
             $add($spacing($sp->letterSpacing), $b0, $b1);
             $add($sp->features === '' ? null : $features($sp->features), $b0, $b1);
             if ($sp->objectWidth > 0) { // each rune an inline object: a shape of its size on the baseline, its descent below it
                 $box = $f->new('PangoRectangle');
-                $box->y = -(int)round($sp->objectHeight * Pango::SCALE);
-                $box->width = (int)round($sp->objectWidth * Pango::SCALE);
-                $box->height = (int)round(($sp->objectHeight + $sp->objectDescent) * Pango::SCALE);
+                $box->y = -(int) round($sp->objectHeight * Pango::SCALE);
+                $box->width = (int) round($sp->objectWidth * Pango::SCALE);
+                $box->height = (int) round(($sp->objectHeight + $sp->objectDescent) * Pango::SCALE);
                 for ($k = $start; $k < $to; $k++) {
                     $add($f->pango_attr_shape_new(FFI::addr($box), FFI::addr($box)), $at[$k], $at[$k + 1]);
                 }
@@ -402,7 +495,14 @@ final class PangoEngine implements Engine
         }
         // Pango gives punctuation its neighbours' script, and so the first font for Latin that has it: the font the language picks goes before the generic families.
         foreach ($han as [$s, $e, $lang, $family]) {
-            $add($f->pango_attr_family_new($this->pangoFamily($family, fn(string $generic): string => $this->hanFamily($lang, $generic))), $at[$s], $at[$e]);
+            $add(
+                $f->pango_attr_family_new($this->pangoFamily($family, fn(string $generic): string => $this->hanFamily(
+                    $lang,
+                    $generic,
+                ))),
+                $at[$s],
+                $at[$e],
+            );
         }
         return $list;
     }
@@ -416,23 +516,34 @@ final class PangoEngine implements Engine
     private function langRuns(array $text, string $base, array $spans): array
     {
         $any = false;
-        foreach ($spans as $sp) { $any = $any || $sp->lang !== ''; }
+        foreach ($spans as $sp) {
+            $any = $any || $sp->lang !== '';
+        }
         if (($base === '' || self::writesHan($base)) && !$any) {
             return [];
         }
         $out = [];
-        $span = 0; $from = 0;
+        $span = 0;
+        $from = 0;
         foreach ($text as $i => $r) {
             $lang = $base;
             while ($span < count($spans) && max($spans[$span]->end, $from) <= $i) {
                 $from = max($spans[$span]->end, $from);
                 $span++;
             }
-            if ($span < count($spans) && $spans[$span]->lang !== '') { $lang = $spans[$span]->lang; }
-            if ($lang !== '' && self::isCJK($r) && !self::writesHan($lang)) { $lang = ''; }
+            if ($span < count($spans) && $spans[$span]->lang !== '') {
+                $lang = $spans[$span]->lang;
+            }
+            if ($lang !== '' && self::isCJK($r) && !self::writesHan($lang)) {
+                $lang = '';
+            }
             if ($lang !== $base) {
                 $k = count($out) - 1;
-                if ($k >= 0 && $out[$k][1] === $i && $out[$k][2] === $lang) { $out[$k][1] = $i + 1; } else { $out[] = [$i, $i + 1, $lang]; }
+                if ($k >= 0 && $out[$k][1] === $i && $out[$k][2] === $lang) {
+                    $out[$k][1] = $i + 1;
+                } else {
+                    $out[] = [$i, $i + 1, $lang];
+                }
             }
         }
         return $out;
@@ -446,12 +557,15 @@ final class PangoEngine implements Engine
     private function hanPunctRuns(array $text, Style $style, array $spans): array
     {
         $any = self::writesHan($style->lang);
-        foreach ($spans as $sp) { $any = $any || self::writesHan($sp->lang); }
+        foreach ($spans as $sp) {
+            $any = $any || self::writesHan($sp->lang);
+        }
         if (!$any) {
             return [];
         }
         $out = [];
-        $span = 0; $from = 0;
+        $span = 0;
+        $from = 0;
         foreach ($text as $i => $r) {
             if (($r < 0x3000 || $r > 0x303F) && ($r < 0xFF00 || $r > 0xFFEF)) {
                 continue;
@@ -462,14 +576,21 @@ final class PangoEngine implements Engine
             }
             [$lang, $family] = [$style->lang, $style->family];
             if ($span < count($spans)) {
-                if ($spans[$span]->lang !== '') { $lang = $spans[$span]->lang; }
-                if ($spans[$span]->family !== '') { $family = $spans[$span]->family; }
+                if ($spans[$span]->lang !== '') {
+                    $lang = $spans[$span]->lang;
+                }
+                if ($spans[$span]->family !== '') {
+                    $family = $spans[$span]->family;
+                }
             }
             if (!self::writesHan($lang)) {
                 continue;
             }
             $k = count($out) - 1;
-            if ($k >= 0 && $out[$k][1] === $i && $out[$k][2] === $lang && $out[$k][3] === $family) { $out[$k][1] = $i + 1; continue; }
+            if ($k >= 0 && $out[$k][1] === $i && $out[$k][2] === $lang && $out[$k][3] === $family) {
+                $out[$k][1] = $i + 1;
+                continue;
+            }
             $out[] = [$i, $i + 1, $lang, $family];
         }
         return $out;
@@ -492,8 +613,15 @@ final class PangoEngine implements Engine
         $path = $dir . '/' . substr(hash('sha256', $data), 0, 32) . '.font';
         if (!is_file($path)) { // through a file of its own renamed into place, so that processes writing it at once leave it whole
             $tmp = tempnam($dir, 'font');
-            if ($tmp === false || file_put_contents($tmp, $data) !== strlen($data) || !chmod($tmp, 0o644) || !rename($tmp, $path)) {
-                if ($tmp !== false) { @unlink($tmp); }
+            if (
+                $tmp === false
+                || file_put_contents($tmp, $data) !== strlen($data)
+                || !chmod($tmp, 0o644)
+                || !rename($tmp, $path)
+            ) {
+                if ($tmp !== false) {
+                    @unlink($tmp);
+                }
                 if (!is_file($path)) {
                     throw new RuntimeException("myphp: cannot add font: cannot write $path");
                 }
@@ -513,8 +641,12 @@ final class PangoEngine implements Engine
             }
             if (strcasecmp($names[0], $family) !== 0) {
                 $esc = fn(string $s): string => htmlspecialchars($s, ENT_QUOTES | ENT_XML1);
-                $xml = '<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "fonts.dtd"><fontconfig><alias binding="same"><family>' . $esc($family)
-                    . '</family><prefer><family>' . $esc($names[0]) . '</family></prefer></alias></fontconfig>';
+                $xml =
+                    '<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "fonts.dtd"><fontconfig><alias binding="same"><family>'
+                    . $esc($family)
+                    . '</family><prefer><family>'
+                    . $esc($names[0])
+                    . '</family></prefer></alias></fontconfig>';
                 if ($f->FcConfigParseAndLoadFromMemory($config, $xml, 1) === 0) {
                     throw new RuntimeException('myphp: cannot add font under another family name');
                 }
@@ -564,22 +696,29 @@ final class PangoEngine implements Engine
         $out = [];
         for ($i = 0; $i < $n[0]; $i++) {
             $fam = $arr[0][$i];
-            $name = (string)$f->pango_font_family_get_name($fam);
+            $name = (string) $f->pango_font_family_get_name($fam);
             if (in_array(strtolower($name), ['', 'sans', 'serif', 'monospace', 'system-ui'], true)) {
                 continue;
             }
             $out[] = [$name, $f->pango_font_family_is_monospace($fam) !== 0];
         }
-        if ($arr[0] !== null) { $f->g_free($arr[0]); }
+        if ($arr[0] !== null) {
+            $f->g_free($arr[0]);
+        }
         return $out;
     }
 
     public function fontFamilies(): array
     {
         $all = $this->mapFamilies();
-        $mono = []; $own = [];
-        foreach ($all as [$name, $m]) { $mono[strtolower($name)] = $m; }
-        foreach ($this->appFamily as $o) { $own[strtolower($o)] = true; }
+        $mono = [];
+        $own = [];
+        foreach ($all as [$name, $m]) {
+            $mono[strtolower($name)] = $m;
+        }
+        foreach ($this->appFamily as $o) {
+            $own[strtolower($o)] = true;
+        }
         $app = [];
         foreach ($this->names as $name) {
             $app[] = [$name, $mono[strtolower($this->appFamily[strtolower($name)] ?? $name)] ?? false];

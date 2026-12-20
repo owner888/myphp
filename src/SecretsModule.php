@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -13,14 +14,21 @@ use MyPHP\Native\Bundle;
 final class SecretsModule
 {
     /** @param string $service the store's service, "" for the app's identifier */
-    public function __construct(private readonly string $service = '') {}
+    public function __construct(
+        private readonly string $service = '',
+    ) {}
 
     /** Stores $value under $key, replacing what it had: the key not empty nor longer than 256 bytes, the value at most Secrets::MAX_SECRET_SIZE bytes. */
     public function set(string $key, string $value): void
     {
         $service = $this->check($key);
         if (strlen($value) > Secrets::MAX_SECRET_SIZE) {
-            throw new InvalidArgumentException(sprintf('myphp: secret "%s" has %d bytes, more than MAX_SECRET_SIZE (%d)', $key, strlen($value), Secrets::MAX_SECRET_SIZE));
+            throw new InvalidArgumentException(sprintf(
+                'myphp: secret "%s" has %d bytes, more than MAX_SECRET_SIZE (%d)',
+                $key,
+                strlen($value),
+                Secrets::MAX_SECRET_SIZE,
+            ));
         }
         App::backend()->secrets()->setSecret($service, $key, $value);
     }
@@ -55,7 +63,12 @@ final class SecretsModule
     {
         $err = match (true) {
             $name === '' => "myphp: empty secret $what",
-            strlen($name) > Secrets::MAX_KEY_LEN => sprintf('myphp: secret %s has %d bytes, more than %d', $what, strlen($name), Secrets::MAX_KEY_LEN),
+            strlen($name) > Secrets::MAX_KEY_LEN => sprintf(
+                'myphp: secret %s has %d bytes, more than %d',
+                $what,
+                strlen($name),
+                Secrets::MAX_KEY_LEN,
+            ),
             str_contains($name, "\0") => "myphp: secret $what \"" . addcslashes($name, "\0") . '" contains NUL',
             default => null,
         };

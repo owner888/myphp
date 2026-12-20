@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Media;
@@ -32,6 +33,7 @@ final class OpenSubtitles
     private const KEY = 'bcfBKSz8jkLSdYRDgKnoZqIGNcGMVYVn';
     /** OpenSubtitles' sizes of a film it hashes (its wiki's HashSourceCodes: more than 131072 bytes), and the hash's chunks at each end. */
     private const LEAST = 131072, CHUNK = 65536;
+
     /** @var ?list<string> the languages' codes it has, read once a process (IINA's Fetcher.supportedLanguages) */
     private static ?array $languages = null;
     /** The token of the account logged in, '' for none; the host its requests go to (a VIP's own, the login's base_url). */
@@ -57,15 +59,20 @@ final class OpenSubtitles
      */
     public function login(string $user, string $password): int
     {
-        $r = $this->json('POST', 'login', json_encode(['username' => $user, 'password' => $password], JSON_THROW_ON_ERROR));
+        $r = $this->json('POST', 'login', json_encode([
+            'username' => $user,
+            'password' => $password,
+        ], JSON_THROW_ON_ERROR));
         $token = $r['token'] ?? null;
         if (!is_string($token) || $token === '') {
             throw new RuntimeException('OpenSubtitles: the login gave no token');
         }
         $this->token = $token;
         $host = $r['base_url'] ?? '';
-        if (is_string($host) && preg_match('~^[a-z0-9.-]+$~i', $host) === 1) { $this->host = $host; } // IINA's formBaseURL: a hostname, the API's path after it
-        return (int)($r['user']['allowed_downloads'] ?? 0);
+        if (is_string($host) && preg_match('~^[a-z0-9.-]+$~i', $host) === 1) {
+            $this->host = $host;
+        } // IINA's formBaseURL: a hostname, the API's path after it
+        return (int) ($r['user']['allowed_downloads'] ?? 0);
     }
 
     /** Logs out (the logout method), the token dropped, as IINA does when its app quits. */
@@ -98,11 +105,12 @@ final class OpenSubtitles
             [$lo, $hi] = [$size & 0xFFFFFFFF, $size >> 32]; // two halves of 32 bits: PHP's ints have no 64-bit unsigned sum
             foreach ([0, $size - self::CHUNK] as $at) {
                 fseek($f, $at);
-                $words = unpack('V*', (string)fread($f, self::CHUNK)) ?: [];
+                $words = unpack('V*', (string) fread($f, self::CHUNK)) ?: [];
                 for ($i = 1, $n = count($words); $i < $n; $i += 2) {
                     $lo += $words[$i];
                     $hi += $words[$i + 1] + ($lo >> 32);
-                    $lo &= 0xFFFFFFFF; $hi &= 0xFFFFFFFF;
+                    $lo &= 0xFFFFFFFF;
+                    $hi &= 0xFFFFFFFF;
                 }
             }
         } finally {
@@ -132,7 +140,9 @@ final class OpenSubtitles
                 'pt' => in_array('br', $parts, true) ? 'pt-br' : 'pt-pt',
                 default => $parts[0],
             };
-            if (in_array($code, $supported, true) && !in_array($code, $out, true)) { $out[] = $code; }
+            if (in_array($code, $supported, true) && !in_array($code, $out, true)) {
+                $out[] = $code;
+            }
         }
         return $out === [] ? ['en'] : $out;
     }
@@ -143,7 +153,9 @@ final class OpenSubtitles
         if (self::$languages === null) {
             $codes = [];
             foreach ($this->json('GET', 'infos/languages')['data'] ?? [] as $l) {
-                if (is_string($l['language_code'] ?? null)) { $codes[] = $l['language_code']; }
+                if (is_string($l['language_code'] ?? null)) {
+                    $codes[] = $l['language_code'];
+                }
             }
             self::$languages = $codes;
         }
@@ -162,7 +174,9 @@ final class OpenSubtitles
     {
         sort($languages);
         $params = ['languages' => implode(',', $languages)]; // in the order of their names, the API's best practice (others redirect)
-        if ($hash !== null) { $params['moviehash'] = $hash; }
+        if ($hash !== null) {
+            $params['moviehash'] = $hash;
+        }
         $params['query'] = strtolower($query);
         return self::results($this->json('GET', 'subtitles?' . http_build_query($params, '', '&', PHP_QUERY_RFC3986)));
     }
@@ -178,7 +192,15 @@ final class OpenSubtitles
     {
         sort($languages);
         $params = $tv
-            ? array_filter(['episode_number' => $episode, 'languages' => implode(',', $languages), 'parent_tmdb_id' => $tmdb, 'season_number' => $season], fn($v) => $v !== null)
+            ? array_filter(
+                [
+                    'episode_number' => $episode,
+                    'languages' => implode(',', $languages),
+                    'parent_tmdb_id' => $tmdb,
+                    'season_number' => $season,
+                ],
+                fn($v) => $v !== null,
+            )
             : ['languages' => implode(',', $languages), 'tmdb_id' => $tmdb]; // in the order of their names, as search()'s
         return self::results($this->json('GET', 'subtitles?' . http_build_query($params, '', '&', PHP_QUERY_RFC3986)));
     }
@@ -198,9 +220,13 @@ final class OpenSubtitles
                 continue; // IINA's: what is no subtitle, or has no file, left out
             }
             $out[] = [
-                'file' => $file['file_id'], 'name' => (string)($file['file_name'] ?? ''), 'language' => (string)($a['language'] ?? ''),
-                'year' => (int)($a['feature_details']['year'] ?? 0), 'fps' => (float)($a['fps'] ?? 0), 'downloads' => (int)($a['download_count'] ?? 0),
-                'uploaded' => (string)($a['upload_date'] ?? ''),
+                'file' => $file['file_id'],
+                'name' => (string) ($file['file_name'] ?? ''),
+                'language' => (string) ($a['language'] ?? ''),
+                'year' => (int) ($a['feature_details']['year'] ?? 0),
+                'fps' => (float) ($a['fps'] ?? 0),
+                'downloads' => (int) ($a['download_count'] ?? 0),
+                'uploaded' => (string) ($a['upload_date'] ?? ''),
             ];
         }
         return $out;
@@ -216,9 +242,12 @@ final class OpenSubtitles
         }
         [$status, $data] = $this->request('GET', $link, null, false);
         if ($status !== 200 || $data === '') {
-            throw new RuntimeException("OpenSubtitles: the subtitle file \"{$r['file_name']}\" " . ($status !== 200 ? "came with HTTP $status" : 'is empty'));
+            throw new RuntimeException(
+                "OpenSubtitles: the subtitle file \"{$r['file_name']}\" "
+                . ($status !== 200 ? "came with HTTP $status" : 'is empty'),
+            );
         }
-        return [(string)($r['file_name'] ?? "$file.srt"), $data];
+        return [(string) ($r['file_name'] ?? "$file.srt"), $data];
     }
 
     /**
@@ -231,12 +260,12 @@ final class OpenSubtitles
     {
         [$status, $data] = $this->request($verb, "https://{$this->host}/api/v1/$method", $body, true);
         $r = json_decode($data, true);
-        if ($status === 406 || (is_array($r) && ($r['remaining'] ?? 0) === -1)) {
+        if ($status === 406 || is_array($r) && ($r['remaining'] ?? 0) === -1) {
             $reset = is_array($r) && is_string($r['reset_time_utc'] ?? null) ? strtotime($r['reset_time_utc']) : false;
             throw new OpenSubtitlesQuota($reset === false ? null : $reset);
         }
         if ($status < 200 || $status >= 300 || !is_array($r)) {
-            $why = is_array($r) ? (string)($r['message'] ?? $r['errors'][0] ?? '') : '';
+            $why = is_array($r) ? (string) ($r['message'] ?? $r['errors'][0] ?? '') : '';
             throw new RuntimeException("OpenSubtitles: HTTP $status" . ($why !== '' ? ": $why" : ''));
         }
         return $r;
@@ -245,7 +274,9 @@ final class OpenSubtitles
     /** $verb of $url, the API's headers with it ($api), $body as JSON: its status and body. @return array{0: int, 1: string} */
     private function request(string $verb, string $url, ?string $body, bool $api): array
     {
-        $headers = $api ? ['Api-Key' => $this->key, 'Accept' => 'application/json', 'Content-Type' => 'application/json'] + ($this->token !== '' ? ['Authorization' => "Bearer {$this->token}"] : []) : [];
+        $headers = $api
+            ? ['Api-Key' => $this->key, 'Accept' => 'application/json', 'Content-Type' => 'application/json']
+            + ($this->token !== '' ? ['Authorization' => "Bearer {$this->token}"] : []) : [];
         return Https::request($verb, $url, $headers, $body, 'OpenSubtitles');
     }
 }

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Media;
@@ -25,7 +26,15 @@ final class Ts implements Source
     /** The TS packets read at once, when they are here. */
     private const BATCH = 512;
     /** The stream types FFmpeg's mpegts maps to what the player decodes: Matroska's codec ids (AC-3's of DVB by descriptors). */
-    private const TYPES = [0x1B => 'V_MPEG4/ISO/AVC', 0x24 => 'V_MPEGH/ISO/HEVC', 0x0F => 'A_AAC', 0x03 => 'A_MPEG/L3', 0x04 => 'A_MPEG/L3', 0x81 => 'A_AC3', 0x87 => 'A_EAC3'];
+    private const TYPES = [
+        0x1B => 'V_MPEG4/ISO/AVC',
+        0x24 => 'V_MPEGH/ISO/HEVC',
+        0x0F => 'A_AAC',
+        0x03 => 'A_MPEG/L3',
+        0x04 => 'A_MPEG/L3',
+        0x81 => 'A_AC3',
+        0x87 => 'A_EAC3',
+    ];
 
     private Bytes $bytes;
     /** The size of a packet (188, 192 of a Blu-ray's .m2ts with its 4-byte timecode first) and where its sync byte is. */
@@ -67,8 +76,10 @@ final class Ts implements Source
     private int $wraps = 0;
 
     /** Reads the file at $path, or $bytes; a $segment of HLS keeps its stream's times, and reads on as it comes, never waiting. */
-    public function __construct(string|Bytes $source, private readonly bool $segment = false)
-    {
+    public function __construct(
+        string|Bytes $source,
+        private readonly bool $segment = false,
+    ) {
         $this->bytes = $source instanceof Bytes ? $source : new FileBytes($source);
         if ($segment) {
             return;
@@ -80,14 +91,20 @@ final class Ts implements Source
             throw new RuntimeException('myphp: no MPEG transport stream (its packets\' sync byte is missing)');
         }
         // Until each stream of the program has its track, and a frame: their tracks, and the time the file starts at.
-        while (!$this->end && ($this->streams === [] || count($this->tracks) < count($this->streams) || $this->queue === []) && $this->pos < 8 << 20) {
+        while (
+            !$this->end
+            && ($this->streams === [] || count($this->tracks) < count($this->streams) || $this->queue === [])
+            && $this->pos < (8 << 20)
+        ) {
             $this->parse(true);
         }
         if ($this->tracks === []) {
             throw new RuntimeException('myphp: no stream in the transport stream the player reads');
         }
         $first = null;
-        foreach ($this->queue as [, $pts]) { $first = $first === null ? $pts : min($first, $pts); }
+        foreach ($this->queue as [, $pts]) {
+            $first = $first === null ? $pts : min($first, $pts);
+        }
         $this->origin = $first ?? 0;
         $this->duration = max(0.0, ($this->lastTime() - $this->origin) / self::CLOCK);
     }
@@ -100,20 +117,28 @@ final class Ts implements Source
         $from -= ($from - $this->sync) % $this->size;
         $last = $this->origin ?? 0;
         $s = $this->bytes->read($from, $total - $from);
-        for ($p = $this->sync; $p + 188 <= strlen($s); $p += $this->size) {
+        for ($p = $this->sync; ($p + 188) <= strlen($s); $p += $this->size) {
             $h = $this->header($s, $p);
-            if ($h === null || !$h['pusi'] || !isset($this->streams[$h['pid']])) { continue; }
+            if ($h === null || !$h['pusi'] || !isset($this->streams[$h['pid']])) {
+                continue;
+            }
             $pes = self::pesHeader(substr($s, $h['payload'], $p + 188 - $h['payload']));
-            if ($pes !== null && $pes['pts'] !== null) { $last = max($last, $this->unwrapNear($pes['pts'], $last)); }
+            if ($pes !== null && $pes['pts'] !== null) {
+                $last = max($last, $this->unwrapNear($pes['pts'], $last));
+            }
         }
-        return $last + (int)round(self::CLOCK / 25);
+        return $last + (int) round(self::CLOCK / 25);
     }
 
     /** $pts as near $near as its 33 bits allow (a wrap's). */
     private function unwrapNear(int $pts, int $near): int
     {
-        while ($pts - $near < -self::WRAP / 2) { $pts += self::WRAP; }
-        while ($pts - $near > self::WRAP / 2) { $pts -= self::WRAP; }
+        while (($pts - $near) < (-self::WRAP / 2)) {
+            $pts += self::WRAP;
+        }
+        while (($pts - $near) > (self::WRAP / 2)) {
+            $pts -= self::WRAP;
+        }
         return $pts;
     }
 
@@ -134,13 +159,20 @@ final class Ts implements Source
         $rai = false;
         if ($afc & 2) {
             $alen = ord($s[$q]);
-            if ($alen > 0) { $rai = (ord($s[$q + 1]) & 0x40) !== 0; }
+            if ($alen > 0) {
+                $rai = (ord($s[$q + 1]) & 0x40) !== 0;
+            }
             $q += 1 + $alen;
         }
-        if (!($afc & 1) || $q >= $p + 188) {
+        if (!($afc & 1) || $q >= ($p + 188)) {
             return null;
         }
-        return ['pid' => (($b1 & 0x1f) << 8) | ord($s[$p + 2]), 'pusi' => ($b1 & 0x40) !== 0, 'rai' => $rai, 'payload' => $q];
+        return [
+            'pid' => (($b1 & 0x1f) << 8) | ord($s[$p + 2]),
+            'pusi' => ($b1 & 0x40) !== 0,
+            'rai' => $rai,
+            'payload' => $q,
+        ];
     }
 
     /**
@@ -162,7 +194,7 @@ final class Ts implements Source
             return true;
         }
         $n = intdiv(strlen($s), $this->size) * $this->size;
-        for ($p = $this->sync; $p + 188 <= $n; $p += $this->size) {
+        for ($p = $this->sync; ($p + 188) <= $n; $p += $this->size) {
             if ($s[$p] !== 'G') { // lost: on a byte, until a packet starts again
                 $this->pos += $p - $this->sync + 1;
                 return true;
@@ -183,9 +215,13 @@ final class Ts implements Source
         $pid = $h['pid'];
         $payload = substr($s, $h['payload'], $p + 188 - $h['payload']);
         if ($pid === 0) {
-            if ($h['pusi']) { $this->pat($payload); }
+            if ($h['pusi']) {
+                $this->pat($payload);
+            }
         } elseif (isset($this->pmts[$pid])) {
-            if ($h['pusi']) { $this->pmt($payload); }
+            if ($h['pusi']) {
+                $this->pmt($payload);
+            }
         } elseif (isset($this->streams[$pid])) {
             $this->payload($pid, $payload, $h['pusi'], $h['rai']);
         }
@@ -195,7 +231,7 @@ final class Ts implements Source
     private static function section(string $payload): ?array
     {
         $p = 1 + ord($payload[0]);
-        if ($p + 3 > strlen($payload)) {
+        if (($p + 3) > strlen($payload)) {
             return null;
         }
         $len = ((ord($payload[$p + 1]) & 0x0f) << 8) | ord($payload[$p + 2]);
@@ -209,8 +245,10 @@ final class Ts implements Source
         if ($sec === null || $sec[0] !== 0) {
             return;
         }
-        for ($p = 5, $d = $sec[1]; $p + 4 <= strlen($d); $p += 4) {
-            if (unpack('n', $d, $p)[1] !== 0) { $this->pmts[unpack('n', $d, $p + 2)[1] & 0x1fff] = true; } // program 0 is the network's
+        for ($p = 5, $d = $sec[1]; ($p + 4) <= strlen($d); $p += 4) {
+            if (unpack('n', $d, $p)[1] !== 0) {
+                $this->pmts[unpack('n', $d, $p + 2)[1] & 0x1fff] = true;
+            } // program 0 is the network's
         }
     }
 
@@ -223,7 +261,7 @@ final class Ts implements Source
         }
         $d = $sec[1];
         $p = 9 + (unpack('n', $d, 7)[1] & 0x0fff); // past the program's descriptors
-        while ($p + 5 <= strlen($d)) {
+        while (($p + 5) <= strlen($d)) {
             $type = ord($d[$p]);
             $pid = unpack('n', $d, $p + 1)[1] & 0x1fff;
             $len = unpack('n', $d, $p + 3)[1] & 0x0fff;
@@ -231,12 +269,18 @@ final class Ts implements Source
             $p += 5 + $len;
             $codec = self::TYPES[$type] ?? null;
             $language = 'und';
-            for ($q = 0; $q + 2 <= strlen($desc); $q += 2 + ord($desc[$q + 1])) {
+            for ($q = 0; ($q + 2) <= strlen($desc); $q += 2 + ord($desc[$q + 1])) {
                 $tag = ord($desc[$q]);
                 $body = substr($desc, $q + 2, ord($desc[$q + 1]));
-                if ($tag === 0x0A && strlen($body) >= 3) { $language = substr($body, 0, 3); }
-                if ($type === 0x06 && ($tag === 0x6A || $tag === 0x05 && $body === 'AC-3')) { $codec = 'A_AC3'; }
-                if ($type === 0x06 && ($tag === 0x7A || $tag === 0x05 && $body === 'EAC3')) { $codec = 'A_EAC3'; }
+                if ($tag === 0x0A && strlen($body) >= 3) {
+                    $language = substr($body, 0, 3);
+                }
+                if ($type === 0x06 && ($tag === 0x6A || $tag === 0x05 && $body === 'AC-3')) {
+                    $codec = 'A_AC3';
+                }
+                if ($type === 0x06 && ($tag === 0x7A || $tag === 0x05 && $body === 'EAC3')) {
+                    $codec = 'A_EAC3';
+                }
             }
             if ($codec !== null && !isset($this->streams[$pid])) {
                 $this->streams[$pid] = ['codec' => $codec, 'language' => $language];
@@ -248,12 +292,20 @@ final class Ts implements Source
     private function payload(int $pid, string $s, bool $start, bool $rai): void
     {
         if ($start) {
-            if (isset($this->pes[$pid])) { $this->complete($pid); }
+            if (isset($this->pes[$pid])) {
+                $this->complete($pid);
+            }
             $h = self::pesHeader($s);
             if ($h === null) {
                 return;
             }
-            $this->pes[$pid] = ['data' => substr($s, $h['data']), 'pts' => $h['pts'], 'dts' => $h['dts'], 'want' => $h['length'], 'rai' => $rai];
+            $this->pes[$pid] = [
+                'data' => substr($s, $h['data']),
+                'pts' => $h['pts'],
+                'dts' => $h['dts'],
+                'want' => $h['length'],
+                'rai' => $rai,
+            ];
         } elseif (isset($this->pes[$pid])) {
             $this->pes[$pid]['data'] .= $s;
         } else {
@@ -273,9 +325,15 @@ final class Ts implements Source
         $len = unpack('n', $s, 4)[1];
         $flags = ord($s[7]);
         $hlen = ord($s[8]);
-        $ts = fn(int $p): int => (((ord($s[$p]) >> 1) & 7) << 30) | (ord($s[$p + 1]) << 22) | ((ord($s[$p + 2]) >> 1) << 15) | (ord($s[$p + 3]) << 7) | (ord($s[$p + 4]) >> 1);
-        $pts = ($flags & 0x80) && strlen($s) >= 14 ? $ts(9) : null;
-        $dts = ($flags & 0x40) && strlen($s) >= 19 ? $ts(14) : $pts;
+        $ts = fn(int $p): int => (
+            (((ord($s[$p]) >> 1) & 7) << 30)
+            | (ord($s[$p + 1]) << 22)
+            | ((ord($s[$p + 2]) >> 1) << 15)
+            | (ord($s[$p + 3]) << 7)
+            | (ord($s[$p + 4]) >> 1)
+        );
+        $pts = $flags & 0x80 && strlen($s) >= 14 ? $ts(9) : null;
+        $dts = $flags & 0x40 && strlen($s) >= 19 ? $ts(14) : $pts;
         return ['pts' => $pts, 'dts' => $dts, 'data' => 9 + $hlen, 'length' => $len > 0 ? $len - 3 - $hlen : 0];
     }
 
@@ -309,12 +367,16 @@ final class Ts implements Source
     {
         $this->es[$pid] ??= ['buf' => '', 'at' => 0, 'times' => [], 'au' => [], 'auAt' => 0, 'slice' => false];
         $e = &$this->es[$pid];
-        if ($pes['pts'] !== null) { $e['times'][] = [$e['at'] + strlen($e['buf']), $pes['pts'], $pes['dts'] ?? $pes['pts']]; }
+        if ($pes['pts'] !== null) {
+            $e['times'][] = [$e['at'] + strlen($e['buf']), $pes['pts'], $pes['dts'] ?? $pes['pts']];
+        }
         $e['buf'] .= $pes['data'];
         $start = strpos($e['buf'], "\0\0\1");
         while ($start !== false && ($next = strpos($e['buf'], "\0\0\1", $start + 3)) !== false) {
             $nal = rtrim(substr($e['buf'], $start + 3, $next - $start - 3), "\0"); // the next one's 4-byte start code's zero, trailing zeros
-            if ($nal !== '') { $this->nal($pid, $nal, $e['at'] + ($start > 0 && $e['buf'][$start - 1] === "\0" ? $start - 1 : $start)); } // where it starts: a 4-byte start code's zero, where its PES starts
+            if ($nal !== '') {
+                $this->nal($pid, $nal, $e['at'] + ($start > 0 && $e['buf'][$start - 1] === "\0" ? $start - 1 : $start));
+            } // where it starts: a 4-byte start code's zero, where its PES starts
             $start = $next;
         }
         $keep = $start === false ? max(0, strlen($e['buf']) - 2) : $start; // the last NAL unit, not whole yet (or a start code's first bytes)
@@ -330,11 +392,15 @@ final class Ts implements Source
         $type = $hevc ? Elementary::hevcType($nal) : Elementary::avcType($nal);
         $slice = $hevc ? $type <= 31 : $type === 1 || $type === 5;
         $firstSlice = $slice && (ord($nal[$hevc ? 2 : 1] ?? "\0") & 0x80) !== 0; // first_slice_segment_in_pic_flag; first_mb_in_slice 0 (ue's single 1)
-        $starts = $hevc ? in_array($type, [35, 32, 33, 34, 39], true) : in_array($type, [9, 7, 8, 6, 14, 15, 16, 17, 18], true);
+        $starts = $hevc
+            ? in_array($type, [35, 32, 33, 34, 39], true)
+            : in_array($type, [9, 7, 8, 6, 14, 15, 16, 17, 18], true);
         if ($e['slice'] && ($starts || $firstSlice)) {
             $this->frame($pid, $at);
         }
-        if ($e['au'] === []) { $e['auAt'] = $at; }
+        if ($e['au'] === []) {
+            $e['auAt'] = $at;
+        }
         $e['au'][] = $nal;
         $e['slice'] = $e['slice'] || $slice;
     }
@@ -349,7 +415,8 @@ final class Ts implements Source
     {
         $e = &$this->es[$pid];
         $au = $e['au'];
-        $e['au'] = []; $e['slice'] = false;
+        $e['au'] = [];
+        $e['slice'] = false;
         $time = null;
         while ($e['times'] !== [] && $e['times'][0][0] < $end) { // the PES that started in it: the first's its time
             $t = array_shift($e['times']);
@@ -360,17 +427,27 @@ final class Ts implements Source
         $key = false;
         foreach ($au as $nal) {
             $type = $hevc ? Elementary::hevcType($nal) : Elementary::avcType($nal);
-            if ($hevc ? $type === 35 : $type === 9) { continue; } // access unit delimiters: left out, as of MP4's
-            if ($hevc ? in_array($type, [32, 33, 34], true) : in_array($type, [7, 8], true)) { $this->params[$pid][$type] = $nal; }
-            if ($hevc ? $type >= 16 && $type <= 23 : $type === 5) { $key = true; }
-            if (!$hevc && $type === 6 && ord($nal[1] ?? "\0") === 6) { $key = true; } // a recovery point (SEI 6): where decoding can start, as FFmpeg's h264 parser has it
+            if ($hevc ? $type === 35 : $type === 9) {
+                continue;
+            } // access unit delimiters: left out, as of MP4's
+            if ($hevc ? in_array($type, [32, 33, 34], true) : in_array($type, [7, 8], true)) {
+                $this->params[$pid][$type] = $nal;
+            }
+            if ($hevc ? $type >= 16 && $type <= 23 : $type === 5) {
+                $key = true;
+            }
+            if (!$hevc && $type === 6 && ord($nal[1] ?? "\0") === 6) {
+                $key = true;
+            } // a recovery point (SEI 6): where decoding can start, as FFmpeg's h264 parser has it
             $nals[] = $nal;
         }
         if ($nals === []) {
             return;
         }
         if ($time === null) { // no PES of its own: after the one before, by a frame
-            if (!isset($this->previous[$pid])) { return; }
+            if (!isset($this->previous[$pid])) {
+                return;
+            }
             [$pts, $dts] = $this->previous[$pid];
             $d = $this->last[$pid] ?? 0;
             [$pts, $dts] = [$pts + $d, $dts + $d];
@@ -389,10 +466,25 @@ final class Ts implements Source
             } else {
                 [$private, [$w, $h]] = [Elementary::avcC($ps[7], $ps[8]), Elementary::avcSize($ps[7])];
             }
-            $this->tracks[$pid] = new Track($pid, Track::VIDEO, $this->streams[$pid]['codec'], $private, $this->streams[$pid]['language'], '', true, 0.0, $w, $h, 0.0, 0);
+            $this->tracks[$pid] = new Track(
+                $pid,
+                Track::VIDEO,
+                $this->streams[$pid]['codec'],
+                $private,
+                $this->streams[$pid]['language'],
+                '',
+                true,
+                0.0,
+                $w,
+                $h,
+                0.0,
+                0,
+            );
         }
         if (isset($this->waitKey[$pid])) {
-            if (!$key) { return; }
+            if (!$key) {
+                return;
+            }
             unset($this->waitKey[$pid]);
         }
         $this->release($pid, $dts);
@@ -408,7 +500,11 @@ final class Ts implements Source
         [$pts, $from, $key, $data] = $this->held[$pid];
         unset($this->held[$pid]);
         $d = $dts === null ? 0 : $this->unwrapNear($dts, $from) - $from;
-        if ($d > 0 && $d < self::CLOCK) { $this->last[$pid] = $d; } else { $d = $this->last[$pid] ?? 0; }
+        if ($d > 0 && $d < self::CLOCK) {
+            $this->last[$pid] = $d;
+        } else {
+            $d = $this->last[$pid] ?? 0;
+        }
         $this->queue[] = [$this->tracks[$pid], $pts, $d, $key, $data];
     }
 
@@ -417,10 +513,14 @@ final class Ts implements Source
     {
         $codec = $this->streams[$pid]['codec'];
         $s = $pes['data'];
-        $t = (float)$pes['pts'];
+        $t = (float) $pes['pts'];
         for ($p = 0, $n = strlen($s); $p < $n;) {
-            $f = match ($codec) { 'A_AAC' => Elementary::adts($s, $p), 'A_MPEG/L3' => Elementary::mpa($s, $p), default => Elementary::ac3($s, $p) };
-            if ($f === null || $f['len'] <= 0 || $p + $f['len'] > $n) {
+            $f = match ($codec) {
+                'A_AAC' => Elementary::adts($s, $p),
+                'A_MPEG/L3' => Elementary::mpa($s, $p),
+                default => Elementary::ac3($s, $p),
+            };
+            if ($f === null || $f['len'] <= 0 || ($p + $f['len']) > $n) {
                 $p++; // not at a frame: on to the next sync
                 continue;
             }
@@ -440,12 +540,27 @@ final class Ts implements Source
                 unset($this->streams[$pid]);
                 return;
             }
-            if ($rate <= 0) { continue; }
-            if (!isset($this->tracks[$pid])) {
-                $this->tracks[$pid] = new Track($pid, Track::AUDIO, ($f['eac3'] ?? false) ? 'A_EAC3' : $codec, $private, $this->streams[$pid]['language'], '', true, 0.0, 0, 0, (float)$rate, $f['channels']);
+            if ($rate <= 0) {
+                continue;
             }
-            $d = $samples * self::CLOCK / $rate;
-            $this->queue[] = [$this->tracks[$pid], (int)round($t), (int)round($d), true, $data];
+            if (!isset($this->tracks[$pid])) {
+                $this->tracks[$pid] = new Track(
+                    $pid,
+                    Track::AUDIO,
+                    $f['eac3'] ?? false ? 'A_EAC3' : $codec,
+                    $private,
+                    $this->streams[$pid]['language'],
+                    '',
+                    true,
+                    0.0,
+                    0,
+                    0,
+                    (float) $rate,
+                    $f['channels'],
+                );
+            }
+            $d = ($samples * self::CLOCK) / $rate;
+            $this->queue[] = [$this->tracks[$pid], (int) round($t), (int) round($d), true, $data];
             $t += $d;
         }
     }
@@ -454,15 +569,23 @@ final class Ts implements Source
     private function finish(): void
     {
         $this->end = true;
-        foreach (array_keys($this->pes) as $pid) { $this->complete($pid); }
+        foreach (array_keys($this->pes) as $pid) {
+            $this->complete($pid);
+        }
         foreach ($this->es as $pid => $e) { // the last NAL unit, and its access unit
             $start = strpos($e['buf'], "\0\0\1");
             $nal = $start === false ? '' : rtrim(substr($e['buf'], $start + 3), "\0");
-            if ($nal !== '') { $this->nal($pid, $nal, $e['at'] + $start); }
-            if ($this->es[$pid]['au'] !== []) { $this->frame($pid, INF); }
+            if ($nal !== '') {
+                $this->nal($pid, $nal, $e['at'] + $start);
+            }
+            if ($this->es[$pid]['au'] !== []) {
+                $this->frame($pid, INF);
+            }
         }
         $this->es = [];
-        foreach (array_keys($this->held) as $pid) { $this->release($pid, null); }
+        foreach (array_keys($this->held) as $pid) {
+            $this->release($pid, null);
+        }
     }
 
     /** Whether each stream of the program has its track (the parameter sets, the first frame came). @internal Media\HlsStream */
@@ -474,7 +597,12 @@ final class Ts implements Source
     public function tracks(): array
     {
         $t = array_values($this->tracks);
-        usort($t, fn(Track $a, Track $b) => [$a->type !== Track::VIDEO, $a->number] <=> [$b->type !== Track::VIDEO, $b->number]);
+        usort(
+            $t,
+            fn(Track $a, Track $b) => (
+                [$a->type !== Track::VIDEO, $a->number] <=> [$b->type !== Track::VIDEO, $b->number]
+            ),
+        );
         return $t;
     }
 
@@ -524,32 +652,61 @@ final class Ts implements Source
         if ($this->origin === null) {
             throw new RuntimeException('myphp: a segment of HLS is read from its start');
         }
-        $want = $this->origin + (int)round($seconds * self::CLOCK);
+        $want = $this->origin + (int) round($seconds * self::CLOCK);
         $video = null;
-        foreach ($this->tracks as $pid => $t) { if ($t->type === Track::VIDEO) { $video = $pid; break; } }
+        foreach ($this->tracks as $pid => $t) {
+            if ($t->type === Track::VIDEO) {
+                $video = $pid;
+                break;
+            }
+        }
         $ref = $video ?? array_key_first($this->tracks);
         $packets = intdiv($this->bytes->size(), $this->size);
         [$lo, $hi] = [0, $packets - 1];
-        while ($hi - $lo > 64) { // the PES of the reference stream starting at or after a place: its time
+        while (($hi - $lo) > 64) { // the PES of the reference stream starting at or after a place: its time
             $mid = intdiv($lo + $hi, 2);
             $found = $this->startAt($mid, $ref, false);
-            if ($found === null || $found[1] > $want) { $hi = $mid; } else { $lo = $mid; }
+            if ($found === null || $found[1] > $want) {
+                $hi = $mid;
+            } else {
+                $lo = $mid;
+            }
         }
         // Back from there to a keyframe of the video (a random access point) whose time is at or before it.
         $at = $lo;
         if ($video !== null) {
             for ($from = $lo, $tries = 0; $tries < 64; $tries++) {
                 $k = $this->startAt($from, $video, true, $lo + 64);
-                if ($k !== null && $k[1] <= $want) { $at = $k[0]; break; }
-                if ($from === 0) { $at = 0; break; }
+                if ($k !== null && $k[1] <= $want) {
+                    $at = $k[0];
+                    break;
+                }
+                if ($from === 0) {
+                    $at = 0;
+                    break;
+                }
                 $from = max(0, $from - 4096); // half a megabyte back
             }
             // The last random access point between that one and where the time passes.
-            for ($k = $this->startAt($at + 1, $video, true, $hi + 1); $k !== null && $k[1] <= $want; $k = $this->startAt($k[0] + 1, $video, true, $hi + 1)) { $at = $k[0]; }
+            for (
+                $k = $this->startAt($at + 1, $video, true, $hi + 1);
+                $k !== null && $k[1] <= $want;
+                $k = $this->startAt($k[0] + 1, $video, true, $hi + 1)
+            ) {
+                $at = $k[0];
+            }
         }
         $this->pos = $at * $this->size;
-        $this->pes = []; $this->es = []; $this->previous = []; $this->held = []; $this->queue = []; $this->end = false; $this->lastPts = null;
-        if ($video !== null) { $this->waitKey[$video] = true; }
+        $this->pes = [];
+        $this->es = [];
+        $this->previous = [];
+        $this->held = [];
+        $this->queue = [];
+        $this->end = false;
+        $this->lastPts = null;
+        if ($video !== null) {
+            $this->waitKey[$video] = true;
+        }
     }
 
     /**
@@ -564,23 +721,34 @@ final class Ts implements Source
         $hevc = ($this->streams[$pid]['codec'] ?? '') === 'V_MPEGH/ISO/HEVC';
         for ($i = $from; $i < $to; $i += self::BATCH) {
             $s = $this->bytes->read($i * $this->size, min(self::BATCH, $to - $i) * $this->size);
-            for ($p = $this->sync, $j = $i; $p + 188 <= strlen($s); $p += $this->size, $j++) {
+            for ($p = $this->sync, $j = $i; ($p + 188) <= strlen($s); $p += $this->size, $j++) {
                 $h = $this->header($s, $p);
-                if ($h === null || $h['pid'] !== $pid || !$h['pusi']) { continue; }
+                if ($h === null || $h['pid'] !== $pid || !$h['pusi']) {
+                    continue;
+                }
                 $pay = substr($s, $h['payload'], $p + 188 - $h['payload']);
                 $pes = self::pesHeader($pay);
-                if ($pes === null || $pes['pts'] === null) { continue; }
+                if ($pes === null || $pes['pts'] === null) {
+                    continue;
+                }
                 if ($key && !$h['rai']) {
                     $idr = false;
                     foreach (Elementary::nals(substr($pay, $pes['data'])) as $nal) {
                         $t = $hevc ? Elementary::hevcType($nal) : Elementary::avcType($nal);
-                        if ($hevc ? $t >= 16 && $t <= 23 : $t === 5) { $idr = true; break; }
+                        if ($hevc ? $t >= 16 && $t <= 23 : $t === 5) {
+                            $idr = true;
+                            break;
+                        }
                     }
-                    if (!$idr) { continue; }
+                    if (!$idr) {
+                        continue;
+                    }
                 }
                 return [$j, $this->unwrapNear($pes['pts'], $this->origin ?? $pes['pts'])];
             }
-            if (strlen($s) < $this->size) { break; }
+            if (strlen($s) < $this->size) {
+                break;
+            }
         }
         return null;
     }

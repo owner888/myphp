@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -30,8 +31,10 @@ final class ThemePreferences implements \JsonSerializable
     {
         return [
             'accent' => $this->accent === null ? null : sprintf('#%06x', $this->accent),
-            'reduceMotion' => $this->reduceMotion, 'reduceTransparency' => $this->reduceTransparency,
-            'highContrast' => $this->highContrast, 'textScale' => $this->textScale,
+            'reduceMotion' => $this->reduceMotion,
+            'reduceTransparency' => $this->reduceTransparency,
+            'highContrast' => $this->highContrast,
+            'textScale' => $this->textScale,
         ];
     }
 
@@ -43,10 +46,18 @@ final class ThemePreferences implements \JsonSerializable
             throw new \InvalidArgumentException('myphp: theme preferences: not an object');
         }
         $accent = $v['accent'] ?? null;
-        if ($accent !== null && (!is_string($accent) || preg_match('/^#([0-9a-f]{6})([0-9a-f]{2})?$/i', $accent, $m) !== 1)) {
+        if (
+            $accent !== null
+            && (!is_string($accent) || preg_match('/^#([0-9a-f]{6})([0-9a-f]{2})?$/i', $accent, $m) !== 1)
+        ) {
             throw new \InvalidArgumentException('myphp: theme preferences: bad accent');
         }
-        return new self($accent === null ? null : (int)hexdec($m[1]), (bool)($v['reduceMotion'] ?? false), (bool)($v['reduceTransparency'] ?? false),
-            (bool)($v['highContrast'] ?? false), (float)($v['textScale'] ?? 0) ?: 1.0);
+        return new self(
+            $accent === null ? null : (int) hexdec($m[1]),
+            (bool) ($v['reduceMotion'] ?? false),
+            (bool) ($v['reduceTransparency'] ?? false),
+            (bool) ($v['highContrast'] ?? false),
+            (float) ($v['textScale'] ?? 0) ?: 1.0,
+        );
     }
 }

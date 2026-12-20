@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Markdown\Parser;
@@ -32,7 +33,20 @@ final class Inline
     /** A reference to the footnote labelled $text. */
     public const FOOTNOTE_REF = 11;
 
-    private const NAMES = ['text', 'soft break', 'line break', 'code', 'emphasis', 'strong', 'strikethrough', 'link', 'image', 'HTML', 'math', 'footnote reference'];
+    private const NAMES = [
+        'text',
+        'soft break',
+        'line break',
+        'code',
+        'emphasis',
+        'strong',
+        'strikethrough',
+        'link',
+        'image',
+        'HTML',
+        'math',
+        'footnote reference',
+    ];
 
     public function __construct(
         public int $kind,

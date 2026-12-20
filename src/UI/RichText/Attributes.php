@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\RichText;
@@ -42,15 +43,29 @@ final class Attributes
     ) {}
 
     /** Whether the run is bold: its weight is 600 or more. */
-    public function bold(): bool { return $this->weight >= 600; }
+    public function bold(): bool
+    {
+        return $this->weight >= 600;
+    }
 
     /** Whether $b has the same attributes; attachments are the same object. */
     public function equals(Attributes $b): bool
     {
-        return $this === $b || ($this->weight === $b->weight && $this->italic === $b->italic && $this->underline === $b->underline
-            && $this->strikethrough === $b->strikethrough && $this->code === $b->code && $this->size === $b->size
-            && $this->font === $b->font && $this->link === $b->link && $this->tag === $b->tag
-            && $this->color === $b->color && $this->background === $b->background && $this->attachment === $b->attachment);
+        return (
+            $this === $b
+            || $this->weight === $b->weight
+            && $this->italic === $b->italic
+            && $this->underline === $b->underline
+            && $this->strikethrough === $b->strikethrough
+            && $this->code === $b->code
+            && $this->size === $b->size
+            && $this->font === $b->font
+            && $this->link === $b->link
+            && $this->tag === $b->tag
+            && $this->color === $b->color
+            && $this->background === $b->background
+            && $this->attachment === $b->attachment
+        );
     }
 
     /**
@@ -63,16 +78,23 @@ final class Attributes
      */
     public function extending(): Attributes
     {
-        if ($this->link === '' && !$this->code && $this->tag === '' && $this->attachment === null) { return $this; }
+        if ($this->link === '' && !$this->code && $this->tag === '' && $this->attachment === null) {
+            return $this;
+        }
         $a = clone $this;
-        $a->link = ''; $a->code = false; $a->tag = ''; $a->attachment = null;
+        $a->link = '';
+        $a->code = false;
+        $a->tag = '';
+        $a->attachment = null;
         return $a;
     }
 
     /** @internal the attributes without an attachment */
     public function plain(): Attributes
     {
-        if ($this->attachment === null) { return $this; }
+        if ($this->attachment === null) {
+            return $this;
+        }
         $a = clone $this;
         $a->attachment = null;
         return $a;

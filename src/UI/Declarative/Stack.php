@@ -1,10 +1,12 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
 
 use Closure;
-use MyPHP\UI\{Context, Node};
+use MyPHP\UI\Context;
+use MyPHP\UI\Node;
 
 /**
  * VStack and HStack, as SwiftUI's: the views given (the second
@@ -17,7 +19,11 @@ final class Stack extends View
     /** @var list<mixed> */
     private array $content = [];
 
-    public function __construct(public readonly int $axis, public readonly int $align, public readonly ?float $spacing) {}
+    public function __construct(
+        public readonly int $axis,
+        public readonly int $align,
+        public readonly ?float $spacing,
+    ) {}
 
     /** The views of the stack. */
     public function __invoke(View|Closure|array|null ...$content): static
@@ -30,7 +36,11 @@ final class Stack extends View
     {
         $n = $c->open(new Node(Node::CONTAINER, $this->axis, 0, $this->spacing ?? 8.0));
         $n->alignItems($this->align);
-        View::renderAll($c, $env->directFormRow ? $env->along($this->axis)->with(['directFormRow' => false]) : $env->along($this->axis), $this->content);
+        View::renderAll(
+            $c,
+            $env->directFormRow ? $env->along($this->axis)->with(['directFormRow' => false]) : $env->along($this->axis),
+            $this->content,
+        );
         $c->end();
         View::takeRoom($n, $env->axis, View::flexOfKids($n)); // as SwiftUI's: a Spacer, a list or a stack inside that takes the room makes the stack take it
         return $n;

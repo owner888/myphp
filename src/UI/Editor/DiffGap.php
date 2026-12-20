@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
@@ -10,5 +11,11 @@ final class DiffGap
     public int $hideA = 0, $hideB = 0, $hidden = 0;
 
     /** @param bool $before before the first hunk @param bool $after after the last */
-    public function __construct(public int $a, public int $b, public int $n, public bool $before, public bool $after) {}
+    public function __construct(
+        public int $a,
+        public int $b,
+        public int $n,
+        public bool $before,
+        public bool $after,
+    ) {}
 }

@@ -1,4 +1,5 @@
 <?php
+
 // Builds the view headless, with no window or display, and drives it as a
 // user would: myphp test
 declare(strict_types=1);
@@ -8,7 +9,9 @@ require __DIR__ . '/../src/Counter.php';
 
 use MyPHP\Tests\Headless;
 use MyPHP\UI\Content;
-use function MyPHP\Tests\{check, same};
+
+use function MyPHP\Tests\check;
+use function MyPHP\Tests\same;
 
 $state = new Counter();
 $h = new Headless(Content::file(__DIR__ . '/../view.php', $state)->view, 420, 260);

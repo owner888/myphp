@@ -1,4 +1,5 @@
 <?php
+
 // Copyright 2020 The Ebiten Authors
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
@@ -26,6 +27,4 @@ use Exception;
  * reported are in the compiler's list. Never leaves the compiler.
  * @internal
  */
-final class Abort extends Exception
-{
-}
+final class Abort extends Exception {}

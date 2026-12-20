@@ -1,10 +1,15 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Chart;
 
 use Closure;
-use MyPHP\UI\{Context, Key, Node, Path, Track};
+use MyPHP\UI\Context;
+use MyPHP\UI\Key;
+use MyPHP\UI\Node;
+use MyPHP\UI\Path;
+use MyPHP\UI\Track;
 
 /**
  * Charts in native UI without a look of their own, as
@@ -63,13 +68,25 @@ final class Chart
             $rows[] = Track::fit();
         }
         $grid = $c->grid($cols, 0, $rows);
-          $area = $c->column()->columnStart($col)->rowStart($row);
-            $build($area);
-          $c->end();
-          if ($axes->left !== []) { self::axis($c, Side::Left, $axes->left, $label)->columnStart(1)->rowStart($row); }
-          if ($axes->right !== []) { self::axis($c, Side::Right, $axes->right, $label)->columnStart($col + 1)->rowStart($row); }
-          if ($axes->top !== []) { self::axis($c, Side::Top, $axes->top, $label)->columnStart($col)->rowStart(1); }
-          if ($axes->bottom !== []) { self::axis($c, Side::Bottom, $axes->bottom, $label)->columnStart($col)->rowStart($row + 1); }
+        $area = $c->column()->columnStart($col)->rowStart($row);
+        $build($area);
+        $c->end();
+        if ($axes->left !== []) {
+            self::axis($c, Side::Left, $axes->left, $label)->columnStart(1)->rowStart($row);
+        }
+        if ($axes->right !== []) {
+            self::axis($c, Side::Right, $axes->right, $label)
+                ->columnStart($col + 1)
+                ->rowStart($row);
+        }
+        if ($axes->top !== []) {
+            self::axis($c, Side::Top, $axes->top, $label)->columnStart($col)->rowStart(1);
+        }
+        if ($axes->bottom !== []) {
+            self::axis($c, Side::Bottom, $axes->bottom, $label)
+                ->columnStart($col)
+                ->rowStart($row + 1);
+        }
         $c->end();
         return $grid;
     }
@@ -88,25 +105,33 @@ final class Chart
         $pos = fn(Tick $t): float => $vertical ? 1 - $t->at : $t->at; // from the axis's start: the left, or the top
         usort($ticks, fn(Tick $a, Tick $b): int => $pos($a) <=> $pos($b)); // stable, as PHP's sort is
         $e = $vertical ? $c->column() : $c->row();
-          $prev = 0.0;
-          foreach ($ticks as $t) {
-              $p = $pos($t);
-              if ($p < -1e-4 || $p > 1 + 1e-4) {
-                  continue;
-              }
-              $p = max($prev, min(1.0, $p));
-              $c->column()->basis(0)->grow($p - $prev); $c->end();
-              $slot = match ($side) {
-                  Side::Left => $c->row()->size(0, self::NONE)->alignItems(Node::CENTER)->justify(Node::END),
-                  Side::Right => $c->row()->size(0, self::NONE)->alignItems(Node::CENTER),
-                  Side::Top => $c->column()->size(self::NONE, 0)->alignItems(Node::CENTER)->justify(Node::END),
-                  Side::Bottom => $c->column()->size(self::NONE, 0)->alignItems(Node::CENTER),
-              };
-                $label($side, $t);
-              $c->end();
-              $prev = $p;
-          }
-          $c->column()->basis(0)->grow(1 - $prev); $c->end();
+        $prev = 0.0;
+        foreach ($ticks as $t) {
+            $p = $pos($t);
+            if ($p < -1e-4 || $p > (1 + 1e-4)) {
+                continue;
+            }
+            $p = max($prev, min(1.0, $p));
+            $c
+                ->column()
+                ->basis(0)
+                ->grow($p - $prev);
+            $c->end();
+            $slot = match ($side) {
+                Side::Left => $c->row()->size(0, self::NONE)->alignItems(Node::CENTER)->justify(Node::END),
+                Side::Right => $c->row()->size(0, self::NONE)->alignItems(Node::CENTER),
+                Side::Top => $c->column()->size(self::NONE, 0)->alignItems(Node::CENTER)->justify(Node::END),
+                Side::Bottom => $c->column()->size(self::NONE, 0)->alignItems(Node::CENTER),
+            };
+            $label($side, $t);
+            $c->end();
+            $prev = $p;
+        }
+        $c
+            ->column()
+            ->basis(0)
+            ->grow(1 - $prev);
+        $c->end();
         $c->end();
         return $e;
     }
@@ -123,7 +148,13 @@ final class Chart
     {
         [$x0, $x1] = [min($x->lo, $x->hi), max($x->lo, $x->hi)];
         [$y0, $y1] = [min($y->lo, $y->hi), max($y->lo, $y->hi)];
-        $n = $c->column()->absolute()->leftPercent(100 * $x0)->widthPercent(100 * ($x1 - $x0))->topPercent(100 * (1 - $y1))->heightPercent(100 * ($y1 - $y0));
+        $n = $c
+            ->column()
+            ->absolute()
+            ->leftPercent(100 * $x0)
+            ->widthPercent(100 * ($x1 - $x0))
+            ->topPercent(100 * (1 - $y1))
+            ->heightPercent(100 * ($y1 - $y0));
         $c->end();
         return $n;
     }
@@ -131,7 +162,13 @@ final class Chart
     /** Places a mark of $w by $h points centered on the point at $x along the plot and $y up it, as a dot of a scatter plot or the point a selection is on. */
     public static function point(Context $c, float $x, float $y, float $w, float $h): Node
     {
-        $n = $c->column()->absolute()->leftPercent(100 * $x)->topPercent(100 * (1 - $y))->size($w, $h)->margin(-$h / 2, 0, 0, -$w / 2);
+        $n = $c
+            ->column()
+            ->absolute()
+            ->leftPercent(100 * $x)
+            ->topPercent(100 * (1 - $y))
+            ->size($w, $h)
+            ->margin(-$h / 2, 0, 0, -$w / 2);
         $c->end();
         return $n;
     }
@@ -139,7 +176,14 @@ final class Chart
     /** Places a vertical line of $width points across the plot at $x along it, as a threshold or the selection of a line chart. Color it with background(). */
     public static function ruleX(Context $c, float $x, float $width): Node
     {
-        $n = $c->column()->absolute()->leftPercent(100 * $x)->topPercent(0)->heightPercent(100)->size($width, 0)->margin(0, 0, 0, -$width / 2);
+        $n = $c
+            ->column()
+            ->absolute()
+            ->leftPercent(100 * $x)
+            ->topPercent(0)
+            ->heightPercent(100)
+            ->size($width, 0)
+            ->margin(0, 0, 0, -$width / 2);
         $c->end();
         return $n;
     }
@@ -147,7 +191,14 @@ final class Chart
     /** Places a horizontal line of $height points across the plot at $y up it. */
     public static function ruleY(Context $c, float $y, float $height): Node
     {
-        $n = $c->column()->absolute()->topPercent(100 * (1 - $y))->leftPercent(0)->widthPercent(100)->size(0, $height)->margin(-$height / 2, 0, 0, 0);
+        $n = $c
+            ->column()
+            ->absolute()
+            ->topPercent(100 * (1 - $y))
+            ->leftPercent(0)
+            ->widthPercent(100)
+            ->size(0, $height)
+            ->margin(-$height / 2, 0, 0, 0);
         $c->end();
         return $n;
     }
@@ -162,10 +213,16 @@ final class Chart
      */
     public static function anchor(Context $c, float $x, float $y, int $h, int $v, Closure $build): Node
     {
-        $n = $c->row()->absolute()->leftPercent(100 * $x)->topPercent(100 * (1 - $y))->size(self::NONE, self::NONE)->alignItems($v);
-          $c->column()->size(self::NONE, 0)->alignItems($h);
-            $build();
-          $c->end();
+        $n = $c
+            ->row()
+            ->absolute()
+            ->leftPercent(100 * $x)
+            ->topPercent(100 * (1 - $y))
+            ->size(self::NONE, self::NONE)
+            ->alignItems($v);
+        $c->column()->size(self::NONE, 0)->alignItems($h);
+        $build();
+        $c->end();
         $c->end();
         return $n;
     }
@@ -189,7 +246,11 @@ final class Chart
     {
         $area->focusable();
         $rt = $c->runtime;
-        $fresh = static fn() => new class { public bool $hovering = false, $focused = false; public float $x = 0.0; public int $last = -1; };
+        $fresh = static fn() => new class {
+            public bool $hovering = false, $focused = false;
+            public float $x = 0.0;
+            public int $last = -1;
+        };
         $st = $rt?->local($area->id, $fresh) ?? $fresh();
         $old = $index;
         $n = count($xs);
@@ -203,10 +264,15 @@ final class Chart
         };
         $focused = $rt !== null && $rt->focus === $area->id;
         if ($n > 0 && $focused) {
-            if ($c->shortcut(Key::RIGHT)) { $move($index < 0 ? 0 : $index + 1); }
-            elseif ($c->shortcut(Key::LEFT)) { $move($index < 0 ? $n - 1 : $index - 1); }
-            elseif ($c->shortcut(Key::HOME)) { $move(0); }
-            elseif ($c->shortcut(Key::END)) { $move($n - 1); }
+            if ($c->shortcut(Key::RIGHT)) {
+                $move($index < 0 ? 0 : $index + 1);
+            } elseif ($c->shortcut(Key::LEFT)) {
+                $move($index < 0 ? $n - 1 : $index - 1);
+            } elseif ($c->shortcut(Key::HOME)) {
+                $move(0);
+            } elseif ($c->shortcut(Key::END)) {
+                $move($n - 1);
+            }
         }
         if ($index >= 0 && ($focused || $st->focused) && $c->shortcut(Key::ESCAPE)) {
             $index = -1; // Escape lets the focus go too, as of every control's
@@ -238,13 +304,13 @@ final class Chart
     /** The x of $f, a fraction along a plot's width, in $r, the plot's box a draw function gets. @param array{0: float, 1: float, 2: float, 3: float} $r */
     public static function x(array $r, float $f): float
     {
-        return $r[0] + $f * $r[2];
+        return $r[0] + ($f * $r[2]);
     }
 
     /** The y of $f, a fraction up a plot's height, in $r: 0 is its bottom and 1 its top. @param array{0: float, 1: float, 2: float, 3: float} $r */
     public static function y(array $r, float $f): float
     {
-        return $r[1] + (1 - $f) * $r[3];
+        return $r[1] + ((1 - $f) * $r[3]);
     }
 
     /**
@@ -261,7 +327,7 @@ final class Chart
         if ($k === Curve::Monotone && $n >= 3) {
             // Each point's slope, as d3's curveMonotoneX: Steffen's inside, and at the ends one from the last segment's slope and the neighbor's.
             $m = array_fill(0, $n, 0.0);
-            for ($i = 1; $i < $n - 1; $i++) {
+            for ($i = 1; $i < ($n - 1); $i++) {
                 $m[$i] = self::monotoneSlope($pts[$i - 1], $pts[$i], $pts[$i + 1]);
             }
             $m[0] = self::endSlope($pts[0], $pts[1], $m[1]);
@@ -269,7 +335,11 @@ final class Chart
             for ($i = 1; $i < $n; $i++) {
                 [$p0, $p1] = [$pts[$i - 1], $pts[$i]];
                 $dx = ($p1[0] - $p0[0]) / 3;
-                $segs[] = ['to' => $p1, 'c1' => [$p0[0] + $dx, $p0[1] + $dx * $m[$i - 1]], 'c2' => [$p1[0] - $dx, $p1[1] - $dx * $m[$i]]];
+                $segs[] = [
+                    'to' => $p1,
+                    'c1' => [$p0[0] + $dx, $p0[1] + ($dx * $m[$i - 1])],
+                    'c2' => [$p1[0] - $dx, $p1[1] - ($dx * $m[$i])],
+                ];
             }
             return $segs;
         }
@@ -303,8 +373,8 @@ final class Chart
             return 0.0;
         }
         [$s0, $s1] = [($b[1] - $a[1]) / $h0, ($c[1] - $b[1]) / $h1];
-        $p = ($s0 * $h1 + $s1 * $h0) / ($h0 + $h1);
-        if (($s0 < 0) !== ($s1 < 0) || $s0 == 0 || $s1 == 0) {
+        $p = (($s0 * $h1) + ($s1 * $h0)) / ($h0 + $h1);
+        if ($s0 < 0 !== $s1 < 0 || $s0 == 0 || $s1 == 0) {
             return 0.0;
         }
         $m = min(abs($s0), abs($s1), 0.5 * abs($p));
@@ -315,7 +385,7 @@ final class Chart
     private static function endSlope(array $a, array $b, float $t): float
     {
         $h = $b[0] - $a[0];
-        return $h == 0 ? $t : (3 * ($b[1] - $a[1]) / $h - $t) / 2;
+        return $h == 0 ? $t : (((3 * ($b[1] - $a[1])) / $h) - $t) / 2;
     }
 
     /** Calls $fn(from, to) with each run of indexes below $n for which $ok holds. */
@@ -324,7 +394,9 @@ final class Chart
         $from = -1;
         for ($i = 0; $i <= $n; $i++) {
             if ($i < $n && $ok($i)) {
-                if ($from < 0) { $from = $i; }
+                if ($from < 0) {
+                    $from = $i;
+                }
                 continue;
             }
             if ($from >= 0) {
@@ -338,7 +410,9 @@ final class Chart
     private static function addSegments(Path $path, array $segs): void
     {
         foreach ($segs as $s) {
-            isset($s['c1']) ? $path->cubeTo($s['c1'][0], $s['c1'][1], $s['c2'][0], $s['c2'][1], $s['to'][0], $s['to'][1]) : $path->lineTo($s['to'][0], $s['to'][1]);
+            isset($s['c1'])
+                ? $path->cubeTo($s['c1'][0], $s['c1'][1], $s['c2'][0], $s['c2'][1], $s['to'][0], $s['to'][1])
+                : $path->lineTo($s['to'][0], $s['to'][1]);
         }
     }
 
@@ -352,7 +426,7 @@ final class Chart
      */
     public static function line(array $r, array $xs, array $ys, Curve $k = Curve::Linear): Path
     {
-        return self::lineInto(new Path, $r, $xs, $ys, $k);
+        return self::lineInto(new Path(), $r, $xs, $ys, $k);
     }
 
     /**
@@ -366,12 +440,18 @@ final class Chart
     {
         $path->reset();
         $n = min(count($xs), count($ys));
-        self::runs($n, fn(int $i): bool => !is_nan($xs[$i]) && !is_nan($ys[$i]), function (int $from, int $to) use ($path, $r, $xs, $ys, $k): void {
+        self::runs($n, fn(int $i): bool => !is_nan($xs[$i]) && !is_nan($ys[$i]), function (int $from, int $to) use (
+            $path,
+            $r,
+            $xs,
+            $ys,
+            $k,
+        ): void {
             if ($k === Curve::Linear) { // straight to the path, without the points of a curve
                 [$x0, $y0, $w, $h] = $r; // as x() and y()
-                $path->moveTo($x0 + $xs[$from] * $w, $y0 + (1 - $ys[$from]) * $h);
+                $path->moveTo($x0 + ($xs[$from] * $w), $y0 + ((1 - $ys[$from]) * $h));
                 for ($i = $from + 1; $i < $to; $i++) {
-                    $path->lineTo($x0 + $xs[$i] * $w, $y0 + (1 - $ys[$i]) * $h);
+                    $path->lineTo($x0 + ($xs[$i] * $w), $y0 + ((1 - $ys[$i]) * $h));
                 }
                 return;
             }
@@ -397,10 +477,13 @@ final class Chart
      */
     public static function area(array $r, array $xs, ?array $lo, array $hi, Curve $k = Curve::Linear): Path
     {
-        $path = new Path;
+        $path = new Path();
         $n = min(count($xs), count($hi), $lo === null ? PHP_INT_MAX : count($lo));
         $low = fn(int $i): float => $lo === null ? 0.0 : $lo[$i];
-        self::runs($n, fn(int $i): bool => !is_nan($xs[$i]) && !is_nan($hi[$i]) && !is_nan($low($i)), function (int $from, int $to) use ($path, $r, $xs, $hi, $low, $k): void {
+        self::runs($n, fn(int $i): bool => !is_nan($xs[$i]) && !is_nan($hi[$i]) && !is_nan($low($i)), function (
+            int $from,
+            int $to,
+        ) use ($path, $r, $xs, $hi, $low, $k): void {
             $top = $bottom = [];
             for ($i = $from; $i < $to; $i++) {
                 $top[] = [self::x($r, $xs[$i]), self::y($r, $hi[$i])];
@@ -415,7 +498,9 @@ final class Chart
             for ($i = count($segs) - 1; $i >= 0; $i--) {
                 $at = $i > 0 ? $segs[$i - 1]['to'] : $bottom[0];
                 $s = $segs[$i];
-                isset($s['c1']) ? $path->cubeTo($s['c2'][0], $s['c2'][1], $s['c1'][0], $s['c1'][1], $at[0], $at[1]) : $path->lineTo($at[0], $at[1]);
+                isset($s['c1'])
+                    ? $path->cubeTo($s['c2'][0], $s['c2'][1], $s['c1'][0], $s['c1'][1], $at[0], $at[1])
+                    : $path->lineTo($at[0], $at[1]);
             }
             $path->close();
         });
@@ -446,7 +531,10 @@ final class Chart
         $n = min(count($xs), count($ys));
         // The runs of defined points, without runs()' closures: a live chart reduces tens of thousands a frame.
         for ($from = 0; $from < $n;) {
-            if (!is_finite($xs[$from]) || !is_finite($ys[$from])) { $from++; continue; }
+            if (!is_finite($xs[$from]) || !is_finite($ys[$from])) {
+                $from++;
+                continue;
+            }
             for ($to = $from + 1; $to < $n && is_finite($xs[$to]) && is_finite($ys[$to]); $to++);
             self::extremes($xs, $ys, $from, $to, $pixelWidth, $ox, $oy);
             $from = $to;
@@ -462,27 +550,54 @@ final class Chart
      * @param list<float> $ox
      * @param list<float> $oy
      */
-    private static function extremes(array $xs, array $ys, int $from, int $to, int $pixelWidth, array &$ox, array &$oy): void
-    {
+    private static function extremes(
+        array $xs,
+        array $ys,
+        int $from,
+        int $to,
+        int $pixelWidth,
+        array &$ox,
+        array &$oy,
+    ): void {
         // The first at or past each edge, found by halves: at most one point beyond either is kept.
         [$a, $b] = [$from, $to];
-        while ($a < $b) { $m = ($a + $b) >> 1; if ($xs[$m] >= 0) { $b = $m; } else { $a = $m + 1; } }
+        while ($a < $b) {
+            $m = ($a + $b) >> 1;
+            if ($xs[$m] >= 0) {
+                $b = $m;
+            } else {
+                $a = $m + 1;
+            }
+        }
         $lo = $a;
         if ($lo === $to) {
             return;
         }
         [$a, $b] = [$lo, $to];
-        while ($a < $b) { $m = ($a + $b) >> 1; if ($xs[$m] > 1) { $b = $m; } else { $a = $m + 1; } }
+        while ($a < $b) {
+            $m = ($a + $b) >> 1;
+            if ($xs[$m] > 1) {
+                $b = $m;
+            } else {
+                $a = $m + 1;
+            }
+        }
         $hi = $a;
         if ($lo === $from && $lo === $hi) {
             return;
         }
-        if ($lo > $from) { $lo--; }
-        if ($hi < $to) { $hi++; }
-        if ($ox !== []) {
-            $ox[] = NAN; $oy[] = NAN;
+        if ($lo > $from) {
+            $lo--;
         }
-        $ox[] = $xs[$lo]; $oy[] = $ys[$lo];
+        if ($hi < $to) {
+            $hi++;
+        }
+        if ($ox !== []) {
+            $ox[] = NAN;
+            $oy[] = NAN;
+        }
+        $ox[] = $xs[$lo];
+        $oy[] = $ys[$lo];
         $last = $lo;
         for ($i = $lo; $i < $hi;) {
             $bucket = floor($xs[$i] * $pixelWidth); // a float: a point beyond the plot may be far beyond an int
@@ -490,15 +605,34 @@ final class Chart
             $yl = $yh = $ys[$i];
             for ($i++; $i < $hi; $i++) {
                 $x = $xs[$i];
-                if ($x < 0 || $x > 1 || floor($x * $pixelWidth) != $bucket) { break; }
+                if ($x < 0 || $x > 1 || floor($x * $pixelWidth) != $bucket) {
+                    break;
+                }
                 $y = $ys[$i];
-                if ($y < $yl) { $low = $i; $yl = $y; } elseif ($y > $yh) { $high = $i; $yh = $y; }
+                if ($y < $yl) {
+                    $low = $i;
+                    $yl = $y;
+                } elseif ($y > $yh) {
+                    $high = $i;
+                    $yh = $y;
+                }
             }
             [$p, $q] = $low < $high ? [$low, $high] : [$high, $low];
-            if ($p !== $last) { $ox[] = $xs[$p]; $oy[] = $ys[$p]; $last = $p; }
-            if ($q !== $last) { $ox[] = $xs[$q]; $oy[] = $ys[$q]; $last = $q; }
+            if ($p !== $last) {
+                $ox[] = $xs[$p];
+                $oy[] = $ys[$p];
+                $last = $p;
+            }
+            if ($q !== $last) {
+                $ox[] = $xs[$q];
+                $oy[] = $ys[$q];
+                $last = $q;
+            }
         }
-        if ($hi - 1 !== $last) { $ox[] = $xs[$hi - 1]; $oy[] = $ys[$hi - 1]; }
+        if (($hi - 1) !== $last) {
+            $ox[] = $xs[$hi - 1];
+            $oy[] = $ys[$hi - 1];
+        }
     }
 
     /** The index of the value of $xs, in ascending order, nearest $f, or -1 for none: the point of a line under the pointer. @param list<float> $xs */
@@ -511,12 +645,16 @@ final class Chart
         [$lo, $hi] = [0, $n];
         while ($lo < $hi) { // the first at or after $f
             $m = intdiv($lo + $hi, 2);
-            if ($xs[$m] < $f) { $lo = $m + 1; } else { $hi = $m; }
+            if ($xs[$m] < $f) {
+                $lo = $m + 1;
+            } else {
+                $hi = $m;
+            }
         }
         if ($lo === $n) {
             return $lo - 1;
         }
-        return $lo > 0 && $f - $xs[$lo - 1] <= $xs[$lo] - $f ? $lo - 1 : $lo;
+        return $lo > 0 && ($f - $xs[$lo - 1]) <= ($xs[$lo] - $f) ? $lo - 1 : $lo;
     }
 
     /** The smallest and the largest of $values, the domain of a scale showing them, and 0, 1 for none; NaN is left out. Include 0 for bars and areas. @return array{0: float, 1: float} */
@@ -542,9 +680,13 @@ final class Chart
     public static function stack(array $series, Stacking $how = Stacking::Standard): array
     {
         $n = 0;
-        foreach ($series as $s) { $n = max($n, count($s)); }
+        foreach ($series as $s) {
+            $n = max($n, count($s));
+        }
         $out = array_fill(0, count($series), []);
-        $value = fn(int $s, int $i): float => $i >= count($series[$s]) || is_nan($series[$s][$i]) ? 0.0 : $series[$s][$i];
+        $value = fn(int $s, int $i): float => $i >= count($series[$s]) || is_nan($series[$s][$i])
+            ? 0.0
+            : $series[$s][$i];
         for ($i = 0; $i < $n; $i++) {
             [$up, $down, $total] = [0.0, 0.0, 0.0];
             $segs = [];
@@ -575,10 +717,14 @@ final class Chart
     public static function pie(array $values, float $pad = 0.0): array
     {
         $sum = 0.0;
-        foreach ($values as $v) { if ($v > 0) { $sum += $v; } }
+        foreach ($values as $v) {
+            if ($v > 0) {
+                $sum += $v;
+            }
+        }
         $n = count($values);
-        $pad = max(0.0, min($pad, 2 * M_PI / max($n, 1)));
-        $k = $sum > 0 ? (2 * M_PI - $n * $pad) / $sum : 0.0;
+        $pad = max(0.0, min($pad, (2 * M_PI) / max($n, 1)));
+        $k = $sum > 0 ? ((2 * M_PI) - ($n * $pad)) / $sum : 0.0;
         $out = [];
         $a = 0.0;
         foreach ($values as $v) {
@@ -592,23 +738,23 @@ final class Chart
     /** The point at the angle $a, $r from the center ($cx, $cy), as where a slice's label goes. @return array{0: float, 1: float} */
     public static function polar(float $cx, float $cy, float $r, float $a): array
     {
-        return [$cx + $r * sin($a), $cy - $r * cos($a)];
+        return [$cx + ($r * sin($a)), $cy - ($r * cos($a))];
     }
 
     /** The path of a slice between the radii $inner and $outer around ($cx, $cy): a wedge of a pie with $inner 0, of a donut otherwise; the slice's pad keeps a gap of the same width along it, as d3's arcs do. */
     public static function sector(float $cx, float $cy, float $inner, float $outer, Slice $s): Path
     {
-        $path = new Path;
+        $path = new Path();
         if ($outer <= 0 || $s->end <= $s->start) {
             return $path;
         }
         $inner = max(0.0, min($inner, $outer));
-        $gap = $s->pad * sqrt($inner * $inner + $outer * $outer); // at the radius between the two, as d3's padRadius
+        $gap = $s->pad * sqrt(($inner * $inner) + ($outer * $outer)); // at the radius between the two, as d3's padRadius
         $angles = function (float $r) use ($s, $gap): array {
             [$a0, $a1] = [$s->start, $s->end];
             if ($gap > 0 && $r > 0) {
-                $d = asin(min(1.0, $gap / 2 / $r));
-                if ($a1 - $a0 > 2 * $d) {
+                $d = asin(min(1.0, ($gap / 2) / $r));
+                if (($a1 - $a0) > (2 * $d)) {
                     return [$a0 + $d, $a1 - $d];
                 }
                 $m = ($a0 + $a1) / 2;
@@ -634,18 +780,25 @@ final class Chart
     /** Adds an arc of radius $r around ($cx, $cy) from the angle $a0 to $a1, in cubic curves of up to a quarter turn. */
     private static function arc(Path $path, float $cx, float $cy, float $r, float $a0, float $a1): void
     {
-        $n = (int)ceil(abs($a1 - $a0) / (M_PI / 2));
+        $n = (int) ceil(abs($a1 - $a0) / (M_PI / 2));
         if ($n === 0) {
             return;
         }
         $step = ($a1 - $a0) / $n;
-        $k = 4.0 / 3 * tan($step / 4);
+        $k = (4.0 / 3) * tan($step / 4);
         for ($i = 0; $i < $n; $i++) {
-            [$b0, $b1] = [$a0 + $i * $step, $a0 + ($i + 1) * $step];
+            [$b0, $b1] = [$a0 + ($i * $step), $a0 + (($i + 1) * $step)];
             [$x0, $y0] = self::polar($cx, $cy, $r, $b0);
             [$x1, $y1] = self::polar($cx, $cy, $r, $b1);
             // The tangent at angle a, going clockwise, is (cos a, sin a).
-            $path->cubeTo($x0 + $k * $r * cos($b0), $y0 + $k * $r * sin($b0), $x1 - $k * $r * cos($b1), $y1 - $k * $r * sin($b1), $x1, $y1);
+            $path->cubeTo(
+                $x0 + ($k * $r * cos($b0)),
+                $y0 + ($k * $r * sin($b0)),
+                $x1 - ($k * $r * cos($b1)),
+                $y1 - ($k * $r * sin($b1)),
+                $x1,
+                $y1,
+            );
         }
     }
 

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Markdown\Parser;
@@ -28,8 +29,11 @@ final class BlockParser
     private int $current = 0, $lastMatchedContainer = 0;
     private bool $lineQuiet = false;
 
-    public function __construct(private Document $d, private string $src, private ?\Closure $resync)
-    {
+    public function __construct(
+        private Document $d,
+        private string $src,
+        private ?\Closure $resync,
+    ) {
         $this->ext = $d->ext;
     }
 
@@ -39,29 +43,41 @@ final class BlockParser
         return $this->ln[$i] ?? "\n";
     }
 
-    private function b(int $i): Block { return $this->d->blocks[$i]; }
+    private function b(int $i): Block
+    {
+        return $this->d->blocks[$i];
+    }
 
     /** Parses from $off, a line's start, to the end of the source given; whether it met the blocks parsed before ($resync). */
     public function run(int $off): bool
     {
         $d = $this->d;
         $d->tail = -1;
-        $d->restart = $off; $d->restartAt = count($d->blocks);
-        $src = $this->src; $n = strlen($src); $full = strlen($d->src);
+        $d->restart = $off;
+        $d->restartAt = count($d->blocks);
+        $src = $this->src;
+        $n = strlen($src);
+        $full = strlen($d->src);
         $pos = $off;
         // The next \n and \r, found once each, so that lines ending in one of them alone take linear time.
-        $nl = -1; $cr = -1;
+        $nl = -1;
+        $cr = -1;
         while ($pos < $n) {
             // The line ends at the first \n, \r or \r\n.
             if ($nl < $pos) {
                 $nl = strpos($src, "\n", $pos);
-                if ($nl === false) { $nl = $n; }
+                if ($nl === false) {
+                    $nl = $n;
+                }
             }
             if ($cr < $pos) {
                 $cr = strpos($src, "\r", $pos);
-                if ($cr === false) { $cr = $n; }
+                if ($cr === false) {
+                    $cr = $n;
+                }
             }
-            $lineEnd = $nl; $next = $nl + 1;
+            $lineEnd = $nl;
+            $next = $nl + 1;
             if ($cr < $nl) {
                 $lineEnd = $cr;
                 $next = $lineEnd + 1;
@@ -140,8 +156,10 @@ final class BlockParser
     {
         $this->ln = substr($this->src, $start, $end - $start);
         $this->lineStart = $start;
-        $this->offset = 0; $this->column = 0;
-        $this->firstNonspace = 0; $this->firstNonspaceColumn = 0;
+        $this->offset = 0;
+        $this->column = 0;
+        $this->firstNonspace = 0;
+        $this->firstNonspaceColumn = 0;
         $this->thematicBreakKillPos = 0;
         $this->indent = 0;
         $this->blank = false;
@@ -164,7 +182,11 @@ final class BlockParser
     private function addChild(int $parent, int $kind, int $start): int
     {
         // The blocks the line did not match close first, as a block starting leaves no lazy continuation: blocks stay in document order.
-        while ($this->current !== $parent && $this->b($this->current)->parse->open && $this->isBelow($this->current, $parent)) {
+        while (
+            $this->current !== $parent
+            && $this->b($this->current)->parse->open
+            && $this->isBelow($this->current, $parent)
+        ) {
             $this->current = $this->finalize($this->current);
         }
         while (!self::canContain($this->b($parent)->kind, $kind)) {
@@ -174,7 +196,9 @@ final class BlockParser
         $i = count($d->blocks);
         $n = count($d->segs);
         $b = new Block($kind, $parent, $i + 1, $start, $start);
-        $b->segA = $n; $b->segB = $n; $b->segMark = $n;
+        $b->segA = $n;
+        $b->segB = $n;
+        $b->segMark = $n;
         $d->blocks[] = $b;
         $b->parse->open = true;
         $b->parse->lastChild = -1;
@@ -209,9 +233,12 @@ final class BlockParser
             case Block::ITEM:
             case Block::FOOTNOTE_DEFINITION:
                 return $child !== Block::ITEM && $child !== Block::TABLE_ROW && $child !== Block::TABLE_CELL;
-            case Block::LIST: return $child === Block::ITEM;
-            case Block::TABLE: return $child === Block::TABLE_ROW;
-            case Block::TABLE_ROW: return $child === Block::TABLE_CELL;
+            case Block::LIST:
+                return $child === Block::ITEM;
+            case Block::TABLE:
+                return $child === Block::TABLE_ROW;
+            case Block::TABLE_ROW:
+                return $child === Block::TABLE_CELL;
         }
         return false;
     }
@@ -257,7 +284,17 @@ final class BlockParser
             case Block::CODE_BLOCK:
                 if (!$b->fenced) {
                     // Blank lines at the end are not the code's.
-                    while ($b->segB > $b->segA && trim(substr($d->src, $d->segs[$b->segB - 1]['start'], $d->segs[$b->segB - 1]['end'] - $d->segs[$b->segB - 1]['start']), " \t") === '') {
+                    while (
+                        $b->segB > $b->segA
+                        && trim(
+                            substr(
+                                $d->src,
+                                $d->segs[$b->segB - 1]['start'],
+                                $d->segs[$b->segB - 1]['end'] - $d->segs[$b->segB - 1]['start'],
+                            ),
+                            " \t",
+                        ) === ''
+                    ) {
                         $b->segB--;
                     }
                     if ($b->segB > $b->segA) {
@@ -273,7 +310,10 @@ final class BlockParser
                         break;
                     }
                     for ($sub = $this->firstChild($item); $sub >= 0; $sub = $this->nextSibling($sub)) {
-                        if (($this->nextSibling($item) >= 0 || $this->nextSibling($sub) >= 0) && $this->endsWithBlankLine($sub)) {
+                        if (
+                            ($this->nextSibling($item) >= 0 || $this->nextSibling($sub) >= 0)
+                            && $this->endsWithBlankLine($sub)
+                        ) {
                             $b->tight = false;
                             break;
                         }
@@ -335,7 +375,8 @@ final class BlockParser
             return true;
         }
         [$text] = $d->contentOf($i);
-        $pos = 0; $tn = strlen($text);
+        $pos = 0;
+        $tn = strlen($text);
         $m = $d->sourceMap($i);
         while ($pos < $tn && $text[$pos] === '[') {
             $n = $d->inp->parseReference($d, substr($text, $pos), $m->source($pos));
@@ -363,7 +404,8 @@ final class BlockParser
             $d->segs[$b->segA]['pad'] = 0;
             $d->segs[$b->segA]['start'] += max($take, 0);
         }
-        $b->text = ''; $b->textS = -1;
+        $b->text = '';
+        $b->textS = -1;
         if (!$this->hasText($d->segsOf($b))) {
             $b->segA = $b->segB;
             return false;
@@ -385,11 +427,16 @@ final class BlockParser
     /** Adds the rest of the line to the content of block $i. */
     private function addLine(int $i): void
     {
-        $s = ['start' => $this->lineStart + $this->offset, 'end' => $this->lineStart + strlen($this->ln), 'pad' => 0, 'cell' => false];
+        $s = [
+            'start' => $this->lineStart + $this->offset,
+            'end' => $this->lineStart + strlen($this->ln),
+            'pad' => 0,
+            'cell' => false,
+        ];
         if ($this->partiallyConsumedTab) {
             $this->offset++;
             $s['start']++;
-            $s['pad'] = self::TAB_STOP - $this->column % self::TAB_STOP;
+            $s['pad'] = self::TAB_STOP - ($this->column % self::TAB_STOP);
         }
         if ($s['start'] > $s['end']) {
             $s['start'] = $s['end'];
@@ -400,7 +447,7 @@ final class BlockParser
 
     private function findFirstNonspace(): void
     {
-        $charsToTab = self::TAB_STOP - $this->column % self::TAB_STOP;
+        $charsToTab = self::TAB_STOP - ($this->column % self::TAB_STOP);
         if ($this->firstNonspace <= $this->offset) {
             $this->firstNonspace = $this->offset;
             $this->firstNonspaceColumn = $this->column;
@@ -433,7 +480,7 @@ final class BlockParser
         while ($count > 0 && $this->offset < $n) {
             $c = $this->ln[$this->offset];
             if ($c === "\t") {
-                $charsToTab = self::TAB_STOP - $this->column % self::TAB_STOP;
+                $charsToTab = self::TAB_STOP - ($this->column % self::TAB_STOP);
                 if ($columns) {
                     $this->partiallyConsumedTab = $charsToTab > $count;
                     $adv = min($count, $charsToTab);
@@ -514,7 +561,11 @@ final class BlockParser
                             $d->blocks[$container]->end = $this->lineStart + strlen($this->ln);
                             return null;
                         }
-                        for ($k = $b->parse->fenceOffset; $k > 0 && Scan::isSpaceOrTab($this->peek($this->offset)); $k--) {
+                        for (
+                            $k = $b->parse->fenceOffset;
+                            $k > 0 && Scan::isSpaceOrTab($this->peek($this->offset));
+                            $k--
+                        ) {
                             $this->advanceOffset(1, true);
                         }
                     }
@@ -581,11 +632,17 @@ final class BlockParser
             } elseif (!$indented && $c === '#' && ($n = Scan::atxStart($this->ln, $this->firstNonspace)) > 0) {
                 $start = $this->lineStart + $this->firstNonspace;
                 $level = 0;
-                while ($this->peek($this->firstNonspace + $level) === '#') { $level++; }
+                while ($this->peek($this->firstNonspace + $level) === '#') {
+                    $level++;
+                }
                 $this->advanceOffset($this->firstNonspace + $n - $this->offset, false);
                 $container = $this->addChild($cont, Block::HEADING, $start);
                 $d->blocks[$container]->level = $level;
-            } elseif (!$indented && ($c === '`' || $c === '~') && ($n = Scan::openFence($this->ln, $this->firstNonspace)) > 0) {
+            } elseif (
+                !$indented
+                && ($c === '`' || $c === '~')
+                && ($n = Scan::openFence($this->ln, $this->firstNonspace)) > 0
+            ) {
                 $start = $this->lineStart + $this->firstNonspace;
                 $container = $this->addChild($cont, Block::CODE_BLOCK, $start);
                 $b = $d->blocks[$container];
@@ -599,7 +656,12 @@ final class BlockParser
             } elseif (!$indented && $c === '<' && ($n = $this->htmlStart($contKind, $allMatched)) > 0) {
                 $container = $this->addChild($cont, Block::HTML_BLOCK, $this->lineStart + $this->firstNonspace);
                 $d->blocks[$container]->parse->htmlType = $n;
-            } elseif (!$indented && $contKind === Block::PARAGRAPH && ($c === '=' || $c === '-') && ($n = Scan::setextLine($this->ln, $this->firstNonspace)) > 0) {
+            } elseif (
+                !$indented
+                && $contKind === Block::PARAGRAPH
+                && ($c === '=' || $c === '-')
+                && ($n = Scan::setextLine($this->ln, $this->firstNonspace)) > 0
+            ) {
                 if ($this->resolveDefinitionsOpen($cont)) {
                     $b = $d->blocks[$cont];
                     $b->kind = Block::HEADING;
@@ -607,12 +669,28 @@ final class BlockParser
                     $b->end = $this->lineStart + strlen($this->ln);
                     $this->advanceOffset(strlen($this->ln) - $this->offset, false);
                 }
-            } elseif (!$indented && !($contKind === Block::PARAGRAPH && !$allMatched) && $this->thematicBreakKillPos <= $this->firstNonspace && ($n = $this->scanThematicBreak($this->firstNonspace)) > 0) {
+            } elseif (
+                !$indented
+                && !($contKind === Block::PARAGRAPH && !$allMatched)
+                && $this->thematicBreakKillPos <= $this->firstNonspace
+                && ($n = $this->scanThematicBreak($this->firstNonspace)) > 0
+            ) {
                 $container = $this->addChild($cont, Block::THEMATIC_BREAK, $this->lineStart + $this->firstNonspace);
                 $d->blocks[$container]->end = $this->lineStart + strlen($this->ln);
                 $this->advanceOffset(strlen($this->ln) - $this->offset, false);
-            } elseif (!$indented && ($this->ext & Extensions::MATH) !== 0 && ($c === '$' || $c === '\\') && $this->mathStart($container)) {
-            } elseif (!$indented && ($this->ext & Extensions::FOOTNOTES) !== 0 && $c === '[' && $depth < self::MAX_DEPTH && ($n = Scan::footnoteDef($this->ln, $this->firstNonspace)) > 0) {
+            } elseif (
+                !$indented
+                && ($this->ext & Extensions::MATH) !== 0
+                && ($c === '$' || $c === '\\')
+                && $this->mathStart($container)
+            ) {
+            } elseif (
+                !$indented
+                && ($this->ext & Extensions::FOOTNOTES) !== 0
+                && $c === '['
+                && $depth < self::MAX_DEPTH
+                && ($n = Scan::footnoteDef($this->ln, $this->firstNonspace)) > 0
+            ) {
                 $label = substr($this->ln, $this->firstNonspace + 2);
                 $label = substr($label, 0, strpos($label, ']'));
                 $start = $this->lineStart + $this->firstNonspace;
@@ -623,12 +701,27 @@ final class BlockParser
                 if (($d->notes[$key] ?? 0) === 0) {
                     $d->notes[$key] = $container;
                 }
-            } elseif ((!$indented || $contKind === Block::LIST) && $this->indent < 4 && $depth < self::MAX_DEPTH && $this->listItemStart($container)) {
+            } elseif (
+                (!$indented || $contKind === Block::LIST)
+                && $this->indent < 4
+                && $depth < self::MAX_DEPTH
+                && $this->listItemStart($container)
+            ) {
             } elseif ($indented && !$maybeLazy && !$this->blank) {
                 $this->advanceOffset(self::CODE_INDENT, true);
                 $container = $this->addChild($cont, Block::CODE_BLOCK, $this->lineStart + $this->offset);
-            } elseif (!$indented && ($this->ext & Extensions::TABLES) !== 0 && $contKind === Block::PARAGRAPH && $this->tableStart($container)) {
-            } elseif (!$indented && ($this->ext & Extensions::TABLES) !== 0 && $contKind === Block::TABLE && !$this->blank) {
+            } elseif (
+                !$indented
+                && ($this->ext & Extensions::TABLES) !== 0
+                && $contKind === Block::PARAGRAPH
+                && $this->tableStart($container)
+            ) {
+            } elseif (
+                !$indented
+                && ($this->ext & Extensions::TABLES) !== 0
+                && $contKind === Block::TABLE
+                && !$this->blank
+            ) {
                 $this->tableRow($cont);
                 $container = $cont;
             } else {
@@ -645,7 +738,11 @@ final class BlockParser
     private function htmlStart(int $contKind, bool $allMatched): int
     {
         $n = Scan::htmlBlockStart($this->ln, $this->firstNonspace);
-        if ($n === 0 && $contKind !== Block::PARAGRAPH && !(!$allMatched && $this->d->blocks[$this->current]->kind === Block::PARAGRAPH)) {
+        if (
+            $n === 0
+            && $contKind !== Block::PARAGRAPH
+            && !(!$allMatched && $this->d->blocks[$this->current]->kind === Block::PARAGRAPH)
+        ) {
             $n = Scan::htmlBlockStart7($this->ln, $this->firstNonspace);
         }
         return $n;
@@ -692,7 +789,9 @@ final class BlockParser
             }
             if ($interrupts) {
                 $i = $pos;
-                while (Scan::isSpaceOrTab($this->peek($i))) { $i++; }
+                while (Scan::isSpaceOrTab($this->peek($i))) {
+                    $i++;
+                }
                 if (Scan::isLineEnd($this->peek($i))) {
                     return false;
                 }
@@ -701,7 +800,7 @@ final class BlockParser
         } elseif (Scan::isDigit($c)) {
             $digits = 0;
             while ($digits < 9 && Scan::isDigit($this->peek($pos))) {
-                $number = $number * 10 + (ord($this->peek($pos)) - 0x30);
+                $number = ($number * 10) + (ord($this->peek($pos)) - 0x30);
                 $pos++;
                 $digits++;
             }
@@ -718,12 +817,15 @@ final class BlockParser
             }
             if ($interrupts) {
                 $i = $pos;
-                while (Scan::isSpaceOrTab($this->peek($i))) { $i++; }
+                while (Scan::isSpaceOrTab($this->peek($i))) {
+                    $i++;
+                }
                 if (Scan::isLineEnd($this->peek($i))) {
                     return false;
                 }
             }
-            $ordered = true; $marker = $c;
+            $ordered = true;
+            $marker = $c;
         } else {
             return false;
         }
@@ -731,15 +833,19 @@ final class BlockParser
         $start = $this->lineStart + $this->firstNonspace;
         $markerOffset = $this->indent;
         $this->advanceOffset($this->firstNonspace + $matched - $this->offset, false);
-        $savedTab = $this->partiallyConsumedTab; $savedOffset = $this->offset; $savedColumn = $this->column;
-        while ($this->column - $savedColumn <= 5 && Scan::isSpaceOrTab($this->peek($this->offset))) {
+        $savedTab = $this->partiallyConsumedTab;
+        $savedOffset = $this->offset;
+        $savedColumn = $this->column;
+        while (($this->column - $savedColumn) <= 5 && Scan::isSpaceOrTab($this->peek($this->offset))) {
             $this->advanceOffset(1, true);
         }
         $i = $this->column - $savedColumn;
         $padding = $matched + $i;
         if ($i >= 5 || $i < 1 || Scan::isLineEnd($this->peek($this->offset))) {
             $padding = $matched + 1;
-            $this->offset = $savedOffset; $this->column = $savedColumn; $this->partiallyConsumedTab = $savedTab;
+            $this->offset = $savedOffset;
+            $this->column = $savedColumn;
+            $this->partiallyConsumedTab = $savedTab;
             if ($i > 0) {
                 $this->advanceOffset(1, true);
             }
@@ -748,13 +854,19 @@ final class BlockParser
         if ($cb->kind !== Block::LIST || $cb->ordered !== $ordered || $cb->marker !== $marker) {
             $cont = $this->addChild($cont, Block::LIST, $start);
             $l = $d->blocks[$cont];
-            $l->ordered = $ordered; $l->marker = $marker; $l->number = $number;
-            $l->parse->markerOffset = $markerOffset; $l->parse->padding = $padding;
+            $l->ordered = $ordered;
+            $l->marker = $marker;
+            $l->number = $number;
+            $l->parse->markerOffset = $markerOffset;
+            $l->parse->padding = $padding;
         }
         $item = $this->addChild($cont, Block::ITEM, $start);
         $it = $d->blocks[$item];
-        $it->ordered = $ordered; $it->marker = $marker; $it->number = $number;
-        $it->parse->markerOffset = $markerOffset; $it->parse->padding = $padding;
+        $it->ordered = $ordered;
+        $it->marker = $marker;
+        $it->number = $number;
+        $it->parse->markerOffset = $markerOffset;
+        $it->parse->padding = $padding;
         $it->end = $this->lineStart + $this->offset;
         if (($this->ext & Extensions::TASK_LISTS) !== 0) {
             $this->taskMarker($item);
@@ -779,7 +891,9 @@ final class BlockParser
         }
         // Text must follow, as GitHub asks.
         $j = $i + 3;
-        while (Scan::isSpaceOrTab($this->peek($j))) { $j++; }
+        while (Scan::isSpaceOrTab($this->peek($j))) {
+            $j++;
+        }
         if (Scan::isLineEnd($this->peek($j))) {
             return;
         }
@@ -796,9 +910,11 @@ final class BlockParser
     {
         $rest = substr($this->ln, $this->firstNonspace);
         if (str_starts_with($rest, '$$')) {
-            $open = '$$'; $close = '$$';
+            $open = '$$';
+            $close = '$$';
         } elseif (str_starts_with($rest, '\[')) {
-            $open = '\['; $close = '\]';
+            $open = '\[';
+            $close = '\]';
         } else {
             return false;
         }
@@ -819,7 +935,8 @@ final class BlockParser
         $b->parse->mathDone = $done;
         $bs = $start + strlen($open);
         while ($body !== '' && ($body[0] === ' ' || $body[0] === "\t")) {
-            $body = substr($body, 1); $bs++;
+            $body = substr($body, 1);
+            $bs++;
         }
         $body = rtrim($body, " \t");
         if ($body !== '') {
@@ -855,7 +972,7 @@ final class BlockParser
             return false;
         }
         $parent = $b->parent;
-        if ($b->segB - $b->segA > 1) {
+        if (($b->segB - $b->segA) > 1) {
             $b->segB--;
             $first = $b->parse->firstLine;
             $this->current = $this->finalize($cont);
@@ -863,7 +980,8 @@ final class BlockParser
             $table = $this->addChild($parent, Block::TABLE, $h['start']);
             // Its header was the paragraph's last line: parsing anew starts with the paragraph.
             $t = $d->blocks[$table];
-            $t->parse->firstLine = $first; $t->parse->quiet = false;
+            $t->parse->firstLine = $first;
+            $t->parse->quiet = false;
             if ($kept) {
                 $t->parse->joined = $cont;
             }
@@ -871,7 +989,8 @@ final class BlockParser
             $table = $cont;
             $b->kind = Block::TABLE;
             $b->segA = $b->segB;
-            $b->text = ''; $b->textS = -1;
+            $b->text = '';
+            $b->textS = -1;
         }
         $t = $d->blocks[$table];
         $t->align = $aligns;
@@ -910,7 +1029,12 @@ final class BlockParser
             }
             $c = $this->addChild($row, Block::TABLE_CELL, $at);
             if ($k < count($cells) && $cells[$k][1] > $cells[$k][0]) {
-                $this->d->appendSeg($c, ['start' => $base + $cells[$k][0], 'end' => $base + $cells[$k][1], 'pad' => 0, 'cell' => true]);
+                $this->d->appendSeg($c, [
+                    'start' => $base + $cells[$k][0],
+                    'end' => $base + $cells[$k][1],
+                    'pad' => 0,
+                    'cell' => true,
+                ]);
                 $this->b($c)->end = $base + $cells[$k][1];
             }
             $this->finalize($c);
@@ -927,14 +1051,24 @@ final class BlockParser
             $d->blocks[$cb->parse->lastChild]->parse->lastLineBlank = true;
         }
         $ck = $cb->kind;
-        $lastLineBlank = $this->blank && $ck !== Block::QUOTE && $ck !== Block::HEADING && $ck !== Block::THEMATIC_BREAK
-            && !($ck === Block::CODE_BLOCK && $cb->fenced) && $ck !== Block::MATH_BLOCK
+        $lastLineBlank =
+            $this->blank
+            && $ck !== Block::QUOTE
+            && $ck !== Block::HEADING
+            && $ck !== Block::THEMATIC_BREAK
+            && !($ck === Block::CODE_BLOCK && $cb->fenced)
+            && $ck !== Block::MATH_BLOCK
             && !($ck === Block::ITEM && $cb->parse->lastChild < 0 && $cb->parse->startLine === $this->lineNum);
         $cb->parse->lastLineBlank = $lastLineBlank;
         for ($t = $cb->parent; $t >= 0; $t = $d->blocks[$t]->parent) {
             $d->blocks[$t]->parse->lastLineBlank = false;
         }
-        if ($this->current !== $this->lastMatchedContainer && $container === $this->lastMatchedContainer && !$this->blank && $d->blocks[$this->current]->kind === Block::PARAGRAPH) {
+        if (
+            $this->current !== $this->lastMatchedContainer
+            && $container === $this->lastMatchedContainer
+            && !$this->blank
+            && $d->blocks[$this->current]->kind === Block::PARAGRAPH
+        ) {
             // A lazy continuation line.
             $this->addLine($this->current);
             return;
@@ -989,17 +1123,29 @@ final class BlockParser
     private function addHeadingText(int $h): void
     {
         $this->advanceOffset($this->firstNonspace - $this->offset, false);
-        $start = $this->offset; $end = strlen($this->ln);
-        while ($end > $start && Scan::isSpaceOrTab($this->ln[$end - 1])) { $end--; }
+        $start = $this->offset;
+        $end = strlen($this->ln);
+        while ($end > $start && Scan::isSpaceOrTab($this->ln[$end - 1])) {
+            $end--;
+        }
         $k = $end;
-        while ($k > $start && $this->ln[$k - 1] === '#') { $k--; }
+        while ($k > $start && $this->ln[$k - 1] === '#') {
+            $k--;
+        }
         if ($k === $start) {
             $end = $start;
         } elseif ($k < $end && Scan::isSpaceOrTab($this->ln[$k - 1])) {
             $end = $k;
-            while ($end > $start && Scan::isSpaceOrTab($this->ln[$end - 1])) { $end--; }
+            while ($end > $start && Scan::isSpaceOrTab($this->ln[$end - 1])) {
+                $end--;
+            }
         }
-        $this->d->appendSeg($h, ['start' => $this->lineStart + $start, 'end' => $this->lineStart + $end, 'pad' => 0, 'cell' => false]);
+        $this->d->appendSeg($h, [
+            'start' => $this->lineStart + $start,
+            'end' => $this->lineStart + $end,
+            'pad' => 0,
+            'cell' => false,
+        ]);
         $this->b($h)->end = $this->lineStart + strlen($this->ln);
     }
 

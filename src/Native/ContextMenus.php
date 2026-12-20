@@ -1,9 +1,13 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
 
-use MyPHP\{App, ContextMenuEvent, Menu, MenuItem};
+use MyPHP\App;
+use MyPHP\ContextMenuEvent;
+use MyPHP\Menu;
+use MyPHP\MenuItem;
 
 /**
  * A page's context menu (the reference implementation's context_menu.go and darwin
@@ -35,24 +39,60 @@ final class ContextMenus
 
     /** MyPHP's names of the items WebKit identifies (WKMenuItemIdentifiers.h, macOS 11) that other platforms have too. */
     private const IDENTIFIERS = [
-        'WKMenuItemIdentifierCopy' => 'copy', 'WKMenuItemIdentifierCopyImage' => 'copyImage', 'WKMenuItemIdentifierCopyLink' => 'copyLink',
-        'WKMenuItemIdentifierCopyMediaLink' => 'copyMediaURL', 'WKMenuItemIdentifierDownloadImage' => 'downloadImage',
-        'WKMenuItemIdentifierDownloadLinkedFile' => 'downloadLink', 'WKMenuItemIdentifierDownloadMedia' => 'downloadMedia',
-        'WKMenuItemIdentifierGoBack' => 'back', 'WKMenuItemIdentifierGoForward' => 'forward', 'WKMenuItemIdentifierInspectElement' => 'inspect',
-        'WKMenuItemIdentifierLookUp' => 'lookUp', 'WKMenuItemIdentifierOpenFrameInNewWindow' => 'openFrameInNewWindow',
-        'WKMenuItemIdentifierOpenImageInNewWindow' => 'openImageInNewWindow', 'WKMenuItemIdentifierOpenLink' => 'openLink',
-        'WKMenuItemIdentifierOpenLinkInNewWindow' => 'openLinkInNewWindow', 'WKMenuItemIdentifierOpenMediaInNewWindow' => 'openMediaInNewWindow',
-        'WKMenuItemIdentifierPaste' => 'paste', 'WKMenuItemIdentifierReload' => 'reload', 'WKMenuItemIdentifierSearchWeb' => 'searchWeb',
-        'WKMenuItemIdentifierShowHideMediaControls' => 'mediaControls', 'WKMenuItemIdentifierToggleFullScreen' => 'mediaFullScreen',
+        'WKMenuItemIdentifierCopy' => 'copy',
+        'WKMenuItemIdentifierCopyImage' => 'copyImage',
+        'WKMenuItemIdentifierCopyLink' => 'copyLink',
+        'WKMenuItemIdentifierCopyMediaLink' => 'copyMediaURL',
+        'WKMenuItemIdentifierDownloadImage' => 'downloadImage',
+        'WKMenuItemIdentifierDownloadLinkedFile' => 'downloadLink',
+        'WKMenuItemIdentifierDownloadMedia' => 'downloadMedia',
+        'WKMenuItemIdentifierGoBack' => 'back',
+        'WKMenuItemIdentifierGoForward' => 'forward',
+        'WKMenuItemIdentifierInspectElement' => 'inspect',
+        'WKMenuItemIdentifierLookUp' => 'lookUp',
+        'WKMenuItemIdentifierOpenFrameInNewWindow' => 'openFrameInNewWindow',
+        'WKMenuItemIdentifierOpenImageInNewWindow' => 'openImageInNewWindow',
+        'WKMenuItemIdentifierOpenLink' => 'openLink',
+        'WKMenuItemIdentifierOpenLinkInNewWindow' => 'openLinkInNewWindow',
+        'WKMenuItemIdentifierOpenMediaInNewWindow' => 'openMediaInNewWindow',
+        'WKMenuItemIdentifierPaste' => 'paste',
+        'WKMenuItemIdentifierReload' => 'reload',
+        'WKMenuItemIdentifierSearchWeb' => 'searchWeb',
+        'WKMenuItemIdentifierShowHideMediaControls' => 'mediaControls',
+        'WKMenuItemIdentifierToggleFullScreen' => 'mediaFullScreen',
         'WKMenuItemIdentifierShareMenu' => 'share',
     ];
     /** WebKit's items without an identifier, by their tags, WebCore's ContextMenuAction values, which hold for the first of them. */
-    private const TAGS = [1 => 'openLinkInNewWindow', 2 => 'downloadLink', 3 => 'copyLink', 4 => 'openImageInNewWindow', 5 => 'downloadImage',
-        6 => 'copyImage', 7 => 'openFrameInNewWindow', 8 => 'copy', 9 => 'back', 10 => 'forward', 11 => 'stop', 12 => 'reload',
-        13 => 'cut', 14 => 'paste', 15 => 'spellingGuess', 21 => 'searchWeb', 22 => 'lookUp'];
+    private const TAGS = [
+        1 => 'openLinkInNewWindow',
+        2 => 'downloadLink',
+        3 => 'copyLink',
+        4 => 'openImageInNewWindow',
+        5 => 'downloadImage',
+        6 => 'copyImage',
+        7 => 'openFrameInNewWindow',
+        8 => 'copy',
+        9 => 'back',
+        10 => 'forward',
+        11 => 'stop',
+        12 => 'reload',
+        13 => 'cut',
+        14 => 'paste',
+        15 => 'spellingGuess',
+        21 => 'searchWeb',
+        22 => 'lookUp',
+    ];
     /** AppKit's items by their actions, as the editing items of a text field's menu. */
-    private const SELECTORS = ['cut:' => 'cut', 'copy:' => 'copy', 'paste:' => 'paste', 'pasteAsPlainText:' => 'pasteAndMatchStyle',
-        'delete:' => 'delete', 'selectAll:' => 'selectAll', 'undo:' => 'undo', 'redo:' => 'redo'];
+    private const SELECTORS = [
+        'cut:' => 'cut',
+        'copy:' => 'copy',
+        'paste:' => 'paste',
+        'pasteAsPlainText:' => 'pasteAndMatchStyle',
+        'delete:' => 'delete',
+        'selectAll:' => 'selectAll',
+        'undo:' => 'undo',
+        'redo:' => 'redo',
+    ];
 
     /**
      * The name of an item of WebKit's menu: MyPHP's for the items other
@@ -62,9 +102,15 @@ final class ContextMenus
      */
     public static function name(string $identifier, string $action, int $tag): string
     {
-        if (isset(self::IDENTIFIERS[$identifier])) { return self::IDENTIFIERS[$identifier]; }
-        if (str_starts_with($identifier, 'WKMenuItemIdentifier')) { return $identifier; }
-        if ($action === 'forwardContextMenuAction:') { return self::TAGS[$tag] ?? ''; } // AppKit names an item WebKit gave no identifier by this action, which tells nothing
+        if (isset(self::IDENTIFIERS[$identifier])) {
+            return self::IDENTIFIERS[$identifier];
+        }
+        if (str_starts_with($identifier, 'WKMenuItemIdentifier')) {
+            return $identifier;
+        }
+        if ($action === 'forwardContextMenuAction:') {
+            return self::TAGS[$tag] ?? '';
+        } // AppKit names an item WebKit gave no identifier by this action, which tells nothing
         return self::SELECTORS[$action] ?? '';
     }
 
@@ -76,19 +122,25 @@ final class ContextMenus
      */
     public static function tidy(array $items): array
     {
-        $kept = []; $after = false; // a visible item other than a separator came last
+        $kept = [];
+        $after = false; // a visible item other than a separator came last
         foreach ($items as $it) {
             $it->submenu = self::tidy(array_values($it->submenu));
             if (!$it->hidden) {
                 $sep = $it->type === MenuItem::SEPARATOR;
-                if ($sep && !$after) { continue; }
+                if ($sep && !$after) {
+                    continue;
+                }
                 $after = !$sep;
             }
             $kept[] = $it;
         }
         if (!$after) { // a separator came last
             for ($i = count($kept) - 1; $i >= 0; $i--) {
-                if (!$kept[$i]->hidden) { array_splice($kept, $i, 1); break; }
+                if (!$kept[$i]->hidden) {
+                    array_splice($kept, $i, 1);
+                    break;
+                }
             }
         }
         return $kept;
@@ -102,14 +154,28 @@ final class ContextMenus
      */
     public static function same(array $items, array $numbers, array $was): bool
     {
-        if (count($items) !== count($numbers)) { return false; }
+        if (count($items) !== count($numbers)) {
+            return false;
+        }
         foreach (array_values($items) as $i => $it) {
             $w = $was[$numbers[$i]] ?? null;
-            if ($it->webKit === 0 || $it->webKit !== $numbers[$i] || $w === null || $it->hidden || $it->click !== null || $it->label !== $w[0] || $it->disabled === $w[1]
-                || $it->checked !== $w[2] || $it->accelerator !== $w[3] || ($it->submenu !== []) !== ($w[4] !== null && $w[4] !== [])) {
+            if (
+                $it->webKit === 0
+                || $it->webKit !== $numbers[$i]
+                || $w === null
+                || $it->hidden
+                || $it->click !== null
+                || $it->label !== $w[0]
+                || $it->disabled === $w[1]
+                || $it->checked !== $w[2]
+                || $it->accelerator !== $w[3]
+                || ($it->submenu !== []) !== ($w[4] !== null && $w[4] !== [])
+            ) {
                 return false;
             }
-            if ($w[4] !== null && $w[4] !== [] && !self::same(array_values($it->submenu), $w[4], $was)) { return false; }
+            if ($w[4] !== null && $w[4] !== [] && !self::same(array_values($it->submenu), $w[4], $was)) {
+                return false;
+            }
         }
         return true;
     }
@@ -120,7 +186,9 @@ final class ContextMenus
         $kept = [];
         foreach ($items as $it) {
             if ($it->webKit !== 0) {
-                if (isset($shown[$it->webKit])) { continue; }
+                if (isset($shown[$it->webKit])) {
+                    continue;
+                }
                 $shown[$it->webKit] = true;
             }
             $it->submenu = self::onceEach(array_values($it->submenu), $shown);
@@ -138,10 +206,12 @@ final class ContextMenus
      */
     public static function recordOf(float $x, float $y, bool $pointer, float $px, float $py, float $zoom): bool
     {
-        if (!$pointer) { return true; }
+        if (!$pointer) {
+            return true;
+        }
         $zoom = $zoom > 0 ? $zoom : 1.0;
         $near = 2 * max($zoom, 1.0);
-        return abs($x * $zoom - $px) <= $near && abs($y * $zoom - $py) <= $near;
+        return abs(($x * $zoom) - $px) <= $near && abs(($y * $zoom) - $py) <= $near;
     }
 
     // WebKit's NSMenu.
@@ -153,7 +223,10 @@ final class ContextMenus
         for ($i = 0, $n = ObjC::msg('l:', $menu, 'numberOfItems'); $i < $n; $i++) {
             $item = ObjC::msg('p:l', $menu, 'itemAtIndex:', $i);
             $action = ObjC::msg('p:', $item, 'action');
-            if ($action !== null && Mem::addr($action) === $forward || str_starts_with(self::identifier($item), 'WKMenuItemIdentifier')) {
+            if (
+                $action !== null && Mem::addr($action) === $forward
+                || str_starts_with(self::identifier($item), 'WKMenuItemIdentifier')
+            ) {
                 return true;
             }
         }
@@ -162,7 +235,9 @@ final class ContextMenus
 
     private static function identifier($item): string
     {
-        if (!ObjC::msg('b:p', $item, 'respondsToSelector:', ObjC::sel('identifier'))) { return ''; }
+        if (!ObjC::msg('b:p', $item, 'respondsToSelector:', ObjC::sel('identifier'))) {
+            return '';
+        }
         $s = ObjC::msg('p:', $item, 'identifier');
         return $s === null ? '' : ObjC::phpStr($s);
     }
@@ -176,7 +251,8 @@ final class ContextMenus
      */
     public static function describe($menu, array &$natives, array &$was): array
     {
-        $items = []; $numbers = [];
+        $items = [];
+        $numbers = [];
         for ($i = 0, $n = ObjC::msg('l:', $menu, 'numberOfItems'); $i < $n; $i++) {
             $ns = ObjC::msg('p:l', $menu, 'itemAtIndex:', $i);
             $natives[] = ObjC::msg('p:', $ns, 'retain');
@@ -190,14 +266,26 @@ final class ContextMenus
                 $action = ObjC::msg('p:', $ns, 'action');
                 $label = ObjC::phpStr(ObjC::msg('p:', $ns, 'title'));
                 $checked = ObjC::msg('l:', $ns, 'state') === 1; // NSControlStateValueOn
-                $it = new MenuItem($label, type: $checked ? MenuItem::CHECKBOX : '', disabled: !$enabled, checked: $checked,
-                    id: self::name(self::identifier($ns), $action === null ? '' : ObjC::selName($action), ObjC::msg('l:', $ns, 'tag')), hidden: ObjC::msg('b:', $ns, 'isHidden'));
+                $it = new MenuItem(
+                    $label,
+                    type: $checked ? MenuItem::CHECKBOX : '',
+                    disabled: !$enabled,
+                    checked: $checked,
+                    id: self::name(
+                        self::identifier($ns),
+                        $action === null ? '' : ObjC::selName($action),
+                        ObjC::msg('l:', $ns, 'tag'),
+                    ),
+                    hidden: ObjC::msg('b:', $ns, 'isHidden'),
+                );
                 $sub = ObjC::msg('p:', $ns, 'submenu');
                 $subNumbers = null;
                 if ($sub !== null) {
                     [$kids, $subNumbers] = self::describe($sub, $natives, $was);
                     $it->submenu = $kids;
-                    foreach ($kids as $kid) { $kid->parent = $it; }
+                    foreach ($kids as $kid) {
+                        $kid->parent = $it;
+                    }
                 }
                 $was[$k] = [$label, $enabled, $checked, '', $subNumbers];
             }
@@ -216,7 +304,9 @@ final class ContextMenus
     public static function fill($menu, array $items, array $natives, array $was): void
     {
         foreach ($items as $it) {
-            if ($it->hidden) { continue; }
+            if ($it->hidden) {
+                continue;
+            }
             if ($it->webKit !== 0 && $it->click === null && isset($natives[$it->webKit - 1])) {
                 ObjC::msg('v:p', $menu, 'addItem:', self::native($natives[$it->webKit - 1], $it, $natives, $was));
             } else {
@@ -229,10 +319,16 @@ final class ContextMenus
     private static function native($ns, MenuItem $it, array $natives, array $was)
     {
         $w = $was[$it->webKit] ?? null;
-        if ($it->type === MenuItem::SEPARATOR || $w === null) { return $ns; }
-        if ($it->label !== $w[0]) { ObjC::msg('v:p', $ns, 'setTitle:', ObjC::str($it->label)); }
+        if ($it->type === MenuItem::SEPARATOR || $w === null) {
+            return $ns;
+        }
+        if ($it->label !== $w[0]) {
+            ObjC::msg('v:p', $ns, 'setTitle:', ObjC::str($it->label));
+        }
         ObjC::msg('v:b', $ns, 'setEnabled:', !$it->disabled);
-        if ($it->checked !== $w[2]) { ObjC::msg('v:l', $ns, 'setState:', $it->checked ? 1 : 0); }
+        if ($it->checked !== $w[2]) {
+            ObjC::msg('v:l', $ns, 'setState:', $it->checked ? 1 : 0);
+        }
         if ($it->accelerator !== $w[3]) {
             [$key, $mask] = \MyPHP\Platform\Darwin\Menus::keyEquivalent($it->accelerator);
             ObjC::msg('v:p', $ns, 'setKeyEquivalent:', ObjC::str($key));
@@ -260,7 +356,11 @@ final class ContextMenus
             $it->submenu = $kids;
         }
         if ($kids !== []) {
-            $sub = ObjC::msg('p:', ObjC::msg('p:p', ObjC::alloc('NSMenu'), 'initWithTitle:', ObjC::str($it->label)), 'autorelease');
+            $sub = ObjC::msg(
+                'p:',
+                ObjC::msg('p:p', ObjC::alloc('NSMenu'), 'initWithTitle:', ObjC::str($it->label)),
+                'autorelease',
+            );
             ObjC::msg('v:b', $sub, 'setAutoenablesItems:', false);
             self::fill($sub, $kids, $natives, $was);
             ObjC::msg('v:p', $ns, 'setSubmenu:', $sub);
@@ -278,19 +378,28 @@ final class ContextMenus
      */
     public static function show($view, $menu, $event, \Closure $listen): void
     {
-        if (!self::isWebKits($menu)) { return; }
+        if (!self::isWebKits($menu)) {
+            return;
+        }
         if (self::$owner !== null) { // the items of the menu shown before, which closed
             self::menus()->dropOwner(self::$owner);
             self::$owner = null;
         }
-        $natives = []; $was = [];
+        $natives = [];
+        $was = [];
         try {
             [$items, $numbers] = self::describe($menu, $natives, $was);
             $at = null;
             if ($event !== null && in_array(ObjC::msg('l:', $event, 'type'), [1, 2, 3, 4, 25, 26], true)) { // a right or Control-click
-                $p = ObjC::msg('q:qp', $view, 'convertPoint:fromView:', ObjC::msg('q:', $event, 'locationInWindow'), null);
+                $p = ObjC::msg(
+                    'q:qp',
+                    $view,
+                    'convertPoint:fromView:',
+                    ObjC::msg('q:', $event, 'locationInWindow'),
+                    null,
+                );
                 $y = ObjC::msg('b:', $view, 'isFlipped') ? $p->y : ObjC::msg('r:', $view, 'bounds')->h - $p->y;
-                $at = [(float)$p->x, (float)$y];
+                $at = [(float) $p->x, (float) $y];
             }
             $m = new Menu($items);
             $m->transient = true;
@@ -316,7 +425,9 @@ final class ContextMenus
                 });
             }
         } finally {
-            foreach ($natives as $ns) { ObjC::msg('v:', $ns, 'release'); }
+            foreach ($natives as $ns) {
+                ObjC::msg('v:', $ns, 'release');
+            }
         }
     }
 }

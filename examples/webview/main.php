@@ -1,4 +1,5 @@
 <?php
+
 // A web page that calls PHP: Notes is a bound service, its methods are
 // `Notes.add` and `Notes.list` in the page, and PHP pushes an "added" event.
 // Clock.ticks streams through a Channel (a generator: the window stays live
@@ -8,15 +9,26 @@
 // TypeScript client: myphp generate examples/webview
 declare(strict_types=1);
 
-use MyPHP\{App, Channel, ChannelClosed, Event, Ipc, PageOptions, Window, WindowOptions};
+use MyPHP\App;
+use MyPHP\Channel;
+use MyPHP\ChannelClosed;
+use MyPHP\Event;
+use MyPHP\Ipc;
+use MyPHP\PageOptions;
+use MyPHP\Window;
+use MyPHP\WindowOptions;
 
 // MyPHP, and its declarative views (VStack, Text…): loaded already in a phone's app, whose launcher loads them
-class_exists(\MyPHP\App::class) || require __DIR__ . '/../../src/autoload.php';
+class_exists(\MyPHP\App::class) || (require __DIR__ . '/../../src/autoload.php');
 
 /** Note is a note. */
 final class Note
 {
-    public function __construct(public int $id, public string $title, public ?string $body = null) {}
+    public function __construct(
+        public int $id,
+        public string $title,
+        public ?string $body = null,
+    ) {}
 }
 
 /** Notes stores the user's notes. */
@@ -123,12 +135,22 @@ HTML;
 
 App::setName('Notes');
 App::whenReady(function () use ($html) {
-    $w = new Window(new WindowOptions(title: 'MyPHP + WKWebView — Notes', width: 640, height: 480, html: $html,
-        page: new PageOptions(preloadScript: 'window.PRELOADED = "v' . App::VERSION . '";')));
+    $w = new Window(new WindowOptions(
+        title: 'MyPHP + WKWebView — Notes',
+        width: 640,
+        height: 480,
+        html: $html,
+        page: new PageOptions(preloadScript: 'window.PRELOADED = "v' . App::VERSION . '";'),
+    ));
     $w->on('fileDrop', fn($e) => printf("[PHP] dropped: %s\n", implode(', ', $e->paths))); // files dropped on the page reach PHP, not the page
     // PHP -> page -> PHP: run a script once the DOM is ready and read its value back.
     $w->page()->on('domReady', function () use ($w): void {
-        printf("[PHP] page says: %s\n", $w->page()->eval('document.querySelector("h2").firstChild.textContent.trim() + " / " + navigator.userAgent.split(" ").pop()'));
+        printf(
+            "[PHP] page says: %s\n",
+            $w->page()->eval(
+                'document.querySelector("h2").firstChild.textContent.trim() + " / " + navigator.userAgent.split(" ").pop()',
+            ),
+        );
     });
 });
 App::run();

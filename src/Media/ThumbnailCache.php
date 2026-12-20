@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Media;
@@ -27,9 +28,13 @@ final class ThumbnailCache
     /** IINA's maxThumbnailPreviewCacheSize, 500 MiB; its JPEG's quality. */
     public const MAX = 500 << 20, QUALITY = 0.75;
     private const MAGIC = 'MTC';
+
     private static ?self $default = null;
 
-    public function __construct(private readonly string $dir, private readonly int $max = self::MAX) {}
+    public function __construct(
+        private readonly string $dir,
+        private readonly int $max = self::MAX,
+    ) {}
 
     /** The app's: thumb_cache in its caches. */
     public static function default(): self
@@ -48,7 +53,9 @@ final class ThumbnailCache
     {
         $n = 0;
         foreach (is_dir($this->dir) ? (scandir($this->dir) ?: []) : [] as $name) {
-            if ($name[0] !== '.' && is_file("{$this->dir}/$name")) { $n += (int)filesize("{$this->dir}/$name"); }
+            if ($name[0] !== '.' && is_file("{$this->dir}/$name")) {
+                $n += (int) filesize("{$this->dir}/$name");
+            }
         }
         return $n;
     }
@@ -81,17 +88,22 @@ final class ThumbnailCache
         if ([$size, $mtime] !== $this->stamp($path) || $w !== $width) {
             return null;
         }
-        @touch($file, (int)filemtime($file), time()); // used now: its access time, which eviction goes by
+        @touch($file, (int) filemtime($file), time()); // used now: its access time, which eviction goes by
         $out = [];
         for ($p = 28, $n = strlen($s); $p < $n;) {
-            if ($p + 16 > $n) { @unlink($file); return null; }
+            if (($p + 16) > $n) {
+                @unlink($file);
+                return null;
+            }
             ['t' => $t, 'w' => $tw, 'h' => $th, 'n' => $len] = unpack('et/vw/vh/Vn', $s, $p);
             $jpeg = substr($s, $p + 16, $len);
             if (strlen($jpeg) !== $len) { // cut short (a disk's fault: it is written whole, through a temporary file): gone, made again
                 @unlink($file);
                 return null;
             }
-            $out[] = new Thumbnail($t, $tw, $th, static fn(): string => App::backend()->media()->jpegPixels($jpeg, max($tw, $th)));
+            $out[] = new Thumbnail($t, $tw, $th, static fn(): string => App::backend()
+                ->media()
+                ->jpegPixels($jpeg, max($tw, $th)));
             $p += 16 + $len;
         }
         return $out;
@@ -139,7 +151,9 @@ final class ThumbnailCache
         $total = $bytes;
         foreach (scandir($this->dir) ?: [] as $name) {
             $f = "{$this->dir}/$name";
-            if ($name[0] === '.' || !is_file($f)) { continue; }
+            if ($name[0] === '.' || !is_file($f)) {
+                continue;
+            }
             $st = stat($f);
             $files[] = [$st['atime'], $st['size'], $f];
             $total += $st['size'];
@@ -150,7 +164,9 @@ final class ThumbnailCache
         sort($files);
         $freed = 0;
         foreach ($files as [, $size, $f]) {
-            if ($freed >= $this->max / 2) { break; }
+            if ($freed >= ($this->max / 2)) {
+                break;
+            }
             @unlink($f);
             $freed += $size;
         }
@@ -160,7 +176,8 @@ final class ThumbnailCache
     private function stamp(string $path): array
     {
         clearstatcache(true, $path);
-        $size = @filesize($path); $mtime = @filemtime($path);
+        $size = @filesize($path);
+        $mtime = @filemtime($path);
         if ($size === false || $mtime === false) {
             throw new RuntimeException("myphp: no film at $path");
         }

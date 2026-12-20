@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native\Build;
@@ -71,7 +72,7 @@ final class MachO
             $size = $magic === 0xcafebabf ? 32 : 20; // fat_arch_64, fat_arch
             $signed = $n > 0;
             for ($i = 0; $i < $n; $i++) {
-                fseek($f, 8 + $i * $size);
+                fseek($f, 8 + ($i * $size));
                 $arch = fread($f, $size);
                 if ($arch === false || strlen($arch) < $size) {
                     return [true, false];
@@ -100,12 +101,17 @@ final class MachO
             $magic = unpack('N', $h)[1];
         }
         $u32 = fn(string $b, int $at): int => unpack($le ? 'V' : 'N', $b, $at)[1];
-        $size = match ($magic) { 0xfeedface => 28, 0xfeedfacf => 32, default => 0 };
+        $size = match ($magic) {
+            0xfeedface => 28,
+            0xfeedfacf => 32,
+            default => 0,
+        };
         if ($size === 0) {
             return false;
         }
-        $ncmds = $u32($h, 16); $sizeofcmds = $u32($h, 20);
-        if ($sizeofcmds > 1 << 24) {
+        $ncmds = $u32($h, 16);
+        $sizeofcmds = $u32($h, 20);
+        if ($sizeofcmds > (1 << 24)) {
             return false;
         }
         fseek($f, $offset + $size);
@@ -114,14 +120,15 @@ final class MachO
             return false;
         }
         for ($i = 0, $at = 0; $i < $ncmds; $i++) {
-            if (strlen($cmds) - $at < 8) {
+            if ((strlen($cmds) - $at) < 8) {
                 break;
             }
-            $cmd = $u32($cmds, $at); $cmdsize = $u32($cmds, $at + 4);
+            $cmd = $u32($cmds, $at);
+            $cmdsize = $u32($cmds, $at + 4);
             if ($cmd === 0x1d) { // LC_CODE_SIGNATURE
                 return true;
             }
-            if ($cmdsize < 8 || $cmdsize > strlen($cmds) - $at) {
+            if ($cmdsize < 8 || $cmdsize > (strlen($cmds) - $at)) {
                 break;
             }
             $at += $cmdsize;
@@ -186,36 +193,50 @@ final class MachO
         }
         [$cpu, $ncmds, $sizeofcmds, $linkedit, $section, $signature] = self::microLayout($sfx);
         if ($section === null || $section['size'] < 16) {
-            throw new RuntimeException('micro.sfx has no __DATA,' . self::MICRO_SECTION . ' section of 16 bytes, which `myphp micro` links into it');
+            throw new RuntimeException(
+                'micro.sfx has no __DATA,'
+                . self::MICRO_SECTION
+                . ' section of 16 bytes, which `myphp micro` links into it',
+            );
         }
         if ($linkedit === null) {
             throw new RuntimeException('micro.sfx has no __LINKEDIT segment');
         }
         ['fileoff' => $fileoff, 'filesize' => $filesize] = unpack('Pfileoff/Pfilesize', $sfx, $linkedit + 40);
-        if ($fileoff + $filesize !== strlen($sfx)) {
+        if (($fileoff + $filesize) !== strlen($sfx)) {
             throw new RuntimeException('micro.sfx has data after its __LINKEDIT segment');
         }
         $head = substr($sfx, 0, 32 + $sizeofcmds);
         $end = strlen($sfx); // where what is kept of micro.sfx ends
         if ($signature !== null) { // the signature, at the end of __LINKEDIT, comes off with its load command, the last
             [$cmdAt, $off, $sigSize] = $signature;
-            if ($off < $fileoff || $off + $sigSize !== strlen($sfx)) {
+            if ($off < $fileoff || ($off + $sigSize) !== strlen($sfx)) {
                 throw new RuntimeException('micro.sfx has its code signature elsewhere than at its end');
             }
-            if ($cmdAt + 16 !== 32 + $sizeofcmds) {
+            if (($cmdAt + 16) !== (32 + $sizeofcmds)) {
                 throw new RuntimeException('micro.sfx has load commands after its code signature');
             }
-            $head = substr_replace(substr_replace($head, str_repeat("\0", 16), $cmdAt, 16), pack('VV', $ncmds - 1, $sizeofcmds - 16), 16, 8);
+            $head = substr_replace(
+                substr_replace($head, str_repeat("\0", 16), $cmdAt, 16),
+                pack('VV', $ncmds - 1, $sizeofcmds - 16),
+                16,
+                8,
+            );
             $end = $off;
             $filesize = $off - $fileoff;
         }
         $at = $section['offset'];
-        if ($at < strlen($head) || $at + 16 > $end) {
+        if ($at < strlen($head) || ($at + 16) > $end) {
             throw new RuntimeException('micro.sfx has its ' . self::MICRO_SECTION . ' section outside its data');
         }
         $filesize += strlen($payload) + $more;
         $page = $cpu === self::CPU_ARM64 ? 0x4000 : 0x1000;
-        $head = substr_replace($head, pack('PPP', intdiv($filesize + $page - 1, $page) * $page, $fileoff, $filesize), $linkedit + 32, 24);
+        $head = substr_replace(
+            $head,
+            pack('PPP', intdiv($filesize + $page - 1, $page) * $page, $fileoff, $filesize),
+            $linkedit + 32,
+            24,
+        );
         $f = @fopen($out, 'wb') ?: throw new RuntimeException("cannot write $out");
         try {
             $put = function (int $from, int $to) use ($f, $sfx): void {
@@ -252,27 +273,44 @@ final class MachO
     {
         $f = @fopen($path, 'r+b') ?: throw new RuntimeException("cannot write $path");
         try {
-            $head = (string)fread($f, 32);
+            $head = (string) fread($f, 32);
             if (strlen($head) < 32 || unpack('V', $head)[1] !== 0xfeedfacf) {
                 throw new RuntimeException("$path is not a 64-bit Mach-O executable");
             }
-            ['ncmds' => $ncmds, 'sizeofcmds' => $sizeofcmds] = unpack('Vmagic/Vcpu/Vsub/Vtype/Vncmds/Vsizeofcmds', $head);
-            $cmds = (string)fread($f, $sizeofcmds);
-            for ($i = 0, $at = 0; $i < $ncmds && $at + 8 <= strlen($cmds); $i++) {
+            ['ncmds' => $ncmds, 'sizeofcmds' => $sizeofcmds] = unpack(
+                'Vmagic/Vcpu/Vsub/Vtype/Vncmds/Vsizeofcmds',
+                $head,
+            );
+            $cmds = (string) fread($f, $sizeofcmds);
+            for ($i = 0, $at = 0; $i < $ncmds && ($at + 8) <= strlen($cmds); $i++) {
                 ['cmd' => $cmd, 'size' => $size] = unpack('Vcmd/Vsize', $cmds, $at);
-                if ($size < 8) { break; }
-                if ($cmd === 0x1b && $size >= 24 && $at + 24 <= strlen($cmds)) { // LC_UUID
+                if ($size < 8) {
+                    break;
+                }
+                if ($cmd === 0x1b && $size >= 24 && ($at + 24) <= strlen($cmds)) { // LC_UUID
                     $b = substr(hash('sha256', "myphp app $identifier " . hash_file('sha256', $path), true), 0, 16);
-                    $b[6] = chr(ord($b[6]) & 0x0f | 0x80);
-                    $b[8] = chr(ord($b[8]) & 0x3f | 0x80);
+                    $b[6] = chr((ord($b[6]) & 0x0f) | 0x80);
+                    $b[8] = chr((ord($b[8]) & 0x3f) | 0x80);
                     fseek($f, 32 + $at + 8);
                     fwrite($f, $b) === 16 || throw new RuntimeException("cannot write $path");
                     $h = strtoupper(bin2hex($b));
-                    return substr($h, 0, 8) . '-' . substr($h, 8, 4) . '-' . substr($h, 12, 4) . '-' . substr($h, 16, 4) . '-' . substr($h, 20);
+                    return (
+                        substr($h, 0, 8)
+                        . '-'
+                        . substr($h, 8, 4)
+                        . '-'
+                        . substr($h, 12, 4)
+                        . '-'
+                        . substr($h, 16, 4)
+                        . '-'
+                        . substr($h, 20)
+                    );
                 }
                 $at += $size;
             }
-            throw new RuntimeException("$path has no UUID (an LC_UUID load command), which macOS tells an app's main executable by");
+            throw new RuntimeException(
+                "$path has no UUID (an LC_UUID load command), which macOS tells an app's main executable by",
+            );
         } finally {
             fclose($f);
         }
@@ -313,22 +351,27 @@ final class MachO
         if (strlen($sfx) < 32 || unpack('V', $sfx)[1] !== 0xfeedfacf) {
             throw new RuntimeException('micro.sfx is not a 64-bit Mach-O executable');
         }
-        ['cpu' => $cpu, 'ncmds' => $ncmds, 'sizeofcmds' => $sizeofcmds] = unpack('Vmagic/Vcpu/Vsub/Vtype/Vncmds/Vsizeofcmds', $sfx);
+        ['cpu' => $cpu, 'ncmds' => $ncmds, 'sizeofcmds' => $sizeofcmds] = unpack(
+            'Vmagic/Vcpu/Vsub/Vtype/Vncmds/Vsizeofcmds',
+            $sfx,
+        );
         $linkedit = $section = $signature = null;
         for ($i = 0, $at = 32; $i < $ncmds; $i++) {
-            if ($at + 8 > 32 + $sizeofcmds || 32 + $sizeofcmds > strlen($sfx)) {
+            if (($at + 8) > (32 + $sizeofcmds) || (32 + $sizeofcmds) > strlen($sfx)) {
                 throw new RuntimeException('micro.sfx has load commands past its header');
             }
             ['cmd' => $cmd, 'size' => $size] = unpack('Vcmd/Vsize', $sfx, $at);
-            if ($size < 8 || $at + $size > 32 + $sizeofcmds) {
+            if ($size < 8 || ($at + $size) > (32 + $sizeofcmds)) {
                 throw new RuntimeException('micro.sfx has a load command past its header');
             }
             if ($cmd === 0x19) { // LC_SEGMENT_64
                 $seg = rtrim(substr($sfx, $at + 8, 16), "\0");
-                if ($seg === '__LINKEDIT') { $linkedit = $at; }
+                if ($seg === '__LINKEDIT') {
+                    $linkedit = $at;
+                }
                 $nsects = $size >= 72 ? unpack('V', $sfx, $at + 64)[1] : 0;
-                for ($k = 0; $k < $nsects && 72 + ($k + 1) * 80 <= $size; $k++) {
-                    $s = $at + 72 + $k * 80;
+                for ($k = 0; $k < $nsects && (72 + (($k + 1) * 80)) <= $size; $k++) {
+                    $s = $at + 72 + ($k * 80);
                     if ($seg === '__DATA' && rtrim(substr($sfx, $s, 16), "\0") === self::MICRO_SECTION) {
                         $section = unpack('Psize/Voffset', $sfx, $s + 40);
                     }

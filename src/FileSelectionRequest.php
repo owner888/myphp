@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -10,5 +11,9 @@ namespace MyPHP;
 final readonly class FileSelectionRequest
 {
     /** @param list<string> $extensions Literal extension hints, without dots. */
-    public function __construct(public string $origin, public bool $multiple, public array $extensions = []) {}
+    public function __construct(
+        public string $origin,
+        public bool $multiple,
+        public array $extensions = [],
+    ) {}
 }

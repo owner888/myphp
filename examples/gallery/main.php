@@ -1,4 +1,5 @@
 <?php
+
 // Gallery tours MyPHP's own user interface toolkit (the reference implementation's
 // examples/gallery): a window drawn on the GPU from PHP, without a web page.
 // It shows layout, the widgets, text editing, a list of ten thousand rows
@@ -10,33 +11,71 @@
 // Run: myphp run -d macos examples/gallery
 declare(strict_types=1);
 
-use MyPHP\{App, Window, WindowOptions};
-use MyPHP\UI\{Content, Router, SVG};
-use MyPHP\UI\Markdown\{Options as MarkdownOptions, RevealUnit};
-use MyPHP\UI\RichText\{Attributes, Document, ListKind, Paragraph, ParagraphStyle, Run, Text as RichTextText};
+use MyPHP\App;
+use MyPHP\UI\Content;
+use MyPHP\UI\Markdown\Options as MarkdownOptions;
+use MyPHP\UI\Markdown\RevealUnit;
+use MyPHP\UI\RichText\Attributes;
+use MyPHP\UI\RichText\Document;
+use MyPHP\UI\RichText\ListKind;
+use MyPHP\UI\RichText\Paragraph;
+use MyPHP\UI\RichText\ParagraphStyle;
+use MyPHP\UI\RichText\Run;
+use MyPHP\UI\RichText\Text as RichTextText;
+use MyPHP\UI\Router;
+use MyPHP\UI\SVG;
+use MyPHP\Window;
+use MyPHP\WindowOptions;
 
 // MyPHP, and its declarative views (VStack, Text…): loaded already in a phone's app, whose launcher loads them
-class_exists(\MyPHP\App::class) || require __DIR__ . '/../../src/autoload.php';
+class_exists(\MyPHP\App::class) || (require __DIR__ . '/../../src/autoload.php');
 
-const PAGES = ['Overview', 'Controls', 'Text', 'Rich Text', 'List', 'Charts', 'Markdown', 'Styling', 'Drawing', 'Glass', 'Overlays', 'Motion', 'Languages'];
+const PAGES = [
+    'Overview',
+    'Controls',
+    'Text',
+    'Rich Text',
+    'List',
+    'Charts',
+    'Markdown',
+    'Styling',
+    'Drawing',
+    'Glass',
+    'Overlays',
+    'Motion',
+    'Languages',
+];
+
 const SIZES = ['Small', 'Medium', 'Large', 'Extra large'];
 
 /** A task of the Drag and drop card. */
 final class GalleryTask
 {
-    public function __construct(public string $name, public bool $done = false) {}
+    public function __construct(
+        public string $name,
+        public bool $done = false,
+    ) {}
 }
 
 /** A file of the table on the List page. */
 final class TableFile
 {
-    public function __construct(public int $id, public string $name, public string $kind, public int $size) {}
+    public function __construct(
+        public int $id,
+        public string $name,
+        public string $kind,
+        public int $size,
+    ) {}
 }
 
 /** A message of the chat on the List page; ids grow with time, below zero for those loaded later from before. */
 final class Message
 {
-    public function __construct(public readonly int $id, public readonly string $text, public readonly bool $mine) {}
+    public function __construct(
+        public readonly int $id,
+        public readonly string $text,
+        public readonly bool $mine,
+    ) {}
 
     /** The day of the message, 12 a day, 0 for today's. */
     public function day(): int
@@ -69,14 +108,19 @@ function makeMessage(int $id): Message
 {
     $r = ($id * 2654435761) & 0xffffffff;
     $lines = [];
-    for ($k = 0; $k < 1 + intdiv(($r >> 3) % 5, 2); $k++) { $lines[] = CHAT_LINES[(($r >> 9) + $k * 4) % count(CHAT_LINES)]; }
-    return new Message($id, implode(' ', $lines), $r % 3 === 0);
+    for ($k = 0; $k < (1 + intdiv(($r >> 3) % 5, 2)); $k++) {
+        $lines[] = CHAT_LINES[(($r >> 9) + ($k * 4)) % count(CHAT_LINES)];
+    }
+    return new Message($id, implode(' ', $lines), ($r % 3) === 0);
 }
 
 /** An item of the Motion page's list. */
 final class MotionItem
 {
-    public function __construct(public readonly int $id, public readonly string $name) {}
+    public function __construct(
+        public readonly int $id,
+        public readonly string $name,
+    ) {}
 }
 
 /** The colors that tint the items of the Motion page. */
@@ -85,7 +129,11 @@ const MOTION_COLORS = [0x2563eb, 0x16a34a, 0xd97706, 0xdb2777, 0x7c3aed];
 /** The shapes of a 24×24 stroked icon, drawn in currentColor as icon sets draw them. */
 function icon(string $shapes): SVG
 {
-    return SVG::parse('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' . $shapes . '</svg>');
+    return SVG::parse(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+        . $shapes
+        . '</svg>',
+    );
 }
 
 /** The icon of a page, parsed once. */
@@ -93,19 +141,24 @@ function pageIcon(string $page): SVG
 {
     static $icons = [];
     return $icons[$page] ??= icon(match ($page) {
-        'Overview' => '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
-        'Controls' => '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
+        'Overview'
+            => '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+        'Controls'
+            => '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
         'Text' => '<path d="M5 6V5h14v1M12 5v14M9 19h6"/>',
         'Rich Text' => '<path d="M6 4h6a4 4 0 0 1 0 8H6zM6 12h7a4 4 0 0 1 0 8H6z"/>',
         'List' => '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',
         'Charts' => '<path d="M3 3v18h18"/><path d="M8 17v-5M13 17V8M18 17v-8"/>',
-        'Markdown' => '<rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M6 15V9l2.5 3L11 9v6M15.5 9v6M13.5 13l2 2 2-2"/>',
-        'Styling' => '<path d="M12 21a9 9 0 1 1 9-9c0 2.5-2 3.5-3.5 3.5H16a2 2 0 0 0-1.5 3.3c.4.5.4 2.2-2.5 2.2z"/><circle cx="7.5" cy="11" r="1"/><circle cx="11" cy="7" r="1"/><circle cx="16" cy="8.5" r="1"/>',
+        'Markdown'
+            => '<rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M6 15V9l2.5 3L11 9v6M15.5 9v6M13.5 13l2 2 2-2"/>',
+        'Styling'
+            => '<path d="M12 21a9 9 0 1 1 9-9c0 2.5-2 3.5-3.5 3.5H16a2 2 0 0 0-1.5 3.3c.4.5.4 2.2-2.5 2.2z"/><circle cx="7.5" cy="11" r="1"/><circle cx="11" cy="7" r="1"/><circle cx="16" cy="8.5" r="1"/>',
         'Drawing' => '<path d="M15 5l4 4M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 3L8 18.5z"/>',
         'Glass' => '<rect x="3" y="6" width="18" height="12" rx="6"/><path d="M7 10.5a3 3 0 0 1 2.5-1.5"/>',
         'Overlays' => '<path d="M12 3 3 8l9 5 9-5z"/><path d="m3 13 9 5 9-5"/>',
         'Motion' => '<path d="M3 12h4M5 7h6M5 17h6"/><circle cx="16" cy="12" r="5"/>',
-        'Languages' => '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+        'Languages'
+            => '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
     });
 }
 
@@ -133,12 +186,17 @@ function glyph(string $name): SVG
 }
 
 /** The path of a page, and the page of a path. */
-function pagePath(string $page): string { return '/' . str_replace(' ', '-', strtolower($page)); }
+function pagePath(string $page): string
+{
+    return '/' . str_replace(' ', '-', strtolower($page));
+}
 
 function pageOf(string $path): string
 {
     foreach (PAGES as $p) {
-        if ($path === pagePath($p) || str_starts_with($path, pagePath($p) . '/')) { return $p; }
+        if ($path === pagePath($p) || str_starts_with($path, pagePath($p) . '/')) {
+            return $p;
+        }
     }
     return '';
 }
@@ -146,12 +204,21 @@ function pageOf(string $path): string
 /** $order with the items at $items moved before $to, as GridState::$reorder asks. @param list<int> $order @param list<int> $items @return list<int> */
 function reorder(array $order, array $items, int $to): array
 {
-    $moved = $rest = []; $at = -1;
+    $moved = $rest = [];
+    $at = -1;
     foreach ($order as $i => $v) {
-        if ($i === $to) { $at = count($rest); }
-        if (in_array($i, $items, true)) { $moved[] = $v; } else { $rest[] = $v; }
+        if ($i === $to) {
+            $at = count($rest);
+        }
+        if (in_array($i, $items, true)) {
+            $moved[] = $v;
+        } else {
+            $rest[] = $v;
+        }
     }
-    if ($at < 0) { $at = count($rest); }
+    if ($at < 0) {
+        $at = count($rest);
+    }
     array_splice($rest, $at, 0, $moved);
     return $rest;
 }
@@ -159,28 +226,37 @@ function reorder(array $order, array $items, int $to): array
 /** The color of hue $h in degrees, saturation $s and lightness $l. */
 function hsl(float $h, float $s, float $l): int
 {
-    $c = (1 - abs(2 * $l - 1)) * $s;
+    $c = (1 - abs((2 * $l) - 1)) * $s;
     $x = $c * (1 - abs(fmod($h / 60, 2) - 1));
-    $m = $l - $c / 2;
+    $m = $l - ($c / 2);
     [$r, $g, $b] = match (true) {
-        $h < 60 => [$c, $x, 0], $h < 120 => [$x, $c, 0], $h < 180 => [0, $c, $x],
-        $h < 240 => [0, $x, $c], $h < 300 => [$x, 0, $c], default => [$c, 0, $x],
+        $h < 60 => [$c, $x, 0],
+        $h < 120 => [$x, $c, 0],
+        $h < 180 => [0, $c, $x],
+        $h < 240 => [0, $x, $c],
+        $h < 300 => [$x, 0, $c],
+        default => [$c, 0, $x],
     };
-    return (int)(($r + $m) * 255) << 16 | (int)(($g + $m) * 255) << 8 | (int)(($b + $m) * 255);
+    return ((int) (($r + $m) * 255) << 16) | ((int) (($g + $m) * 255) << 8) | (int) (($b + $m) * 255);
 }
 
 // The charts of the Charts page.
 const CHART_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
 /** The series' colors, in light and dark windows alike. */
 const CHART_COLORS = [0x3b82f6, 0x10b981, 0xf59e0b, 0xec4899];
+
 /** The visits of the stacked areas, by week, from three sources. */
 const CHART_SOURCES = ['Search', 'Social', 'Direct'];
+
 const CHART_VISITS = [
     [30, 34, 38, 36, 42, 47, 45, 52, 58, 55, 61, 66],
     [12, 15, 13, 19, 24, 22, 28, 31, 27, 35, 38, 36],
     [20, 19, 22, 21, 23, 22, 25, 24, 27, 26, 28, 30],
 ];
+
 const CHART_PLATFORMS = ['macOS', 'Windows', 'Linux', 'Browsers'];
+
 const CHART_SHARES = [46, 31, 14, 9];
 
 /** The state of the Charts page: the sales of the bar chart, how the areas stack, and the points of the scatter plot. */
@@ -201,18 +277,21 @@ final class GalleryCharts
     {
         $r = new \Random\Randomizer(new \Random\Engine\Xoshiro256StarStar(12));
         $normal = fn(): float => sqrt(-2 * log(max(1e-12, $r->nextFloat()))) * cos(2 * M_PI * $r->nextFloat());
-        foreach (CHART_MONTHS as $i => $_) { $this->sales[] = 40 + 50 * sin($i / 3.5) + 20 * $r->nextFloat(); }
+        foreach (CHART_MONTHS as $i => $_) {
+            $this->sales[] = 40 + (50 * sin($i / 3.5)) + (20 * $r->nextFloat());
+        }
         foreach ($this->scatter as $k => $_) {
             for ($i = 0; $i < 24; $i++) {
-                $w = 1100 + 450 * $k + 170 * $normal();
-                $this->scatter[$k][] = [$w, 3 + $w / 420 + 0.9 * $normal()];
+                $w = 1100 + (450 * $k) + (170 * $normal());
+                $this->scatter[$k][] = [$w, 3 + ($w / 420) + (0.9 * $normal())];
             }
         }
     }
 }
 
 // The Markdown page.
-const MARKDOWN_SAMPLE = "## Streaming Markdown\n\n"
+const MARKDOWN_SAMPLE =
+    "## Streaming Markdown\n\n"
     . "MyPHP parses **CommonMark** and *GitHub Flavored Markdown* as it streams in: only the block being written is parsed again, and the end shows what its half-written syntax will become, so `**bol` is already **bold**.\n\n"
     . "### What it shows\n\n"
     . "1. Headings, paragraphs, *emphasis*, **strong**, ~~strikethrough~~ and `code`\n"
@@ -234,8 +313,17 @@ const MARKDOWN_SAMPLE = "## Streaming Markdown\n\n"
     . "Math such as \$\$e^{i\\pi} + 1 = 0\$\$ shows as its TeX unless the app renders it, and footnotes[^1] are listed at the end.\n\n"
     . "---\n\n"
     . "[^1]: Like this one.\n";
+
 const REVEAL_NAMES = ['Word', 'Character', 'Sentence', 'Line', 'Paragraph', 'At once'];
-const REVEAL_UNITS = [RevealUnit::ByWord, RevealUnit::ByCharacter, RevealUnit::BySentence, RevealUnit::ByLine, RevealUnit::ByParagraph, RevealUnit::AtOnce];
+
+const REVEAL_UNITS = [
+    RevealUnit::ByWord,
+    RevealUnit::ByCharacter,
+    RevealUnit::BySentence,
+    RevealUnit::ByLine,
+    RevealUnit::ByParagraph,
+    RevealUnit::AtOnce,
+];
 
 /** The state of the Markdown page. */
 final class MarkdownDemo
@@ -247,7 +335,10 @@ final class MarkdownDemo
     /** The stream going on, so that a new one stops it. */
     public int $stream = 0;
 
-    public function __construct() { $this->opts = new MarkdownOptions(); }
+    public function __construct()
+    {
+        $this->opts = new MarkdownOptions();
+    }
 }
 
 // The languages the gallery declares, its own first: those MyPHP's controls are translated to, and others whose formats and layout show. Its own text is English in every one.
@@ -260,19 +351,40 @@ function sampleNote(): RichTextText
     $code = new Attributes(code: true);
     return RichTextText::of(
         new Paragraph(new ParagraphStyle(heading: 1), [new Run('Trip to Lisbon')]),
-        new Paragraph(runs: [new Run('Flights land at '), new Run('10:40', $bold), new Run(' on Friday. The hotel is in '),
-            new Run('Alfama', new Attributes(italic: true)), new Run(', near the '),
-            new Run('castle', new Attributes(link: 'https://en.wikipedia.org/wiki/S%C3%A3o_Jorge_Castle')), new Run('.')]),
+        new Paragraph(runs: [
+            new Run('Flights land at '),
+            new Run('10:40', $bold),
+            new Run(' on Friday. The hotel is in '),
+            new Run('Alfama', new Attributes(italic: true)),
+            new Run(', near the '),
+            new Run('castle', new Attributes(link: 'https://en.wikipedia.org/wiki/S%C3%A3o_Jorge_Castle')),
+            new Run('.'),
+        ]),
         new Paragraph(new ParagraphStyle(heading: 2), [new Run('Pack')]),
         new Paragraph(new ParagraphStyle(list: ListKind::Tasks, checked: true), [new Run('Passport')]),
         new Paragraph(new ParagraphStyle(list: ListKind::Tasks), [new Run('Walking shoes')]),
-        new Paragraph(new ParagraphStyle(list: ListKind::Tasks), [new Run('Adapter for '), new Run('type F', $code), new Run(' sockets')]),
+        new Paragraph(new ParagraphStyle(list: ListKind::Tasks), [
+            new Run('Adapter for '),
+            new Run('type F', $code),
+            new Run(' sockets'),
+        ]),
         new Paragraph(new ParagraphStyle(heading: 2), [new Run('Eat')]),
-        new Paragraph(new ParagraphStyle(list: ListKind::Numbers), [new Run('Pastéis de nata', $bold), new Run(' at Manteigaria')]),
+        new Paragraph(new ParagraphStyle(list: ListKind::Numbers), [
+            new Run('Pastéis de nata', $bold),
+            new Run(' at Manteigaria'),
+        ]),
         new Paragraph(new ParagraphStyle(list: ListKind::Numbers, indent: 1), [new Run('Warm, with cinnamon')]),
         new Paragraph(new ParagraphStyle(list: ListKind::Numbers), [new Run('Grilled sardines')]),
         new Paragraph(new ParagraphStyle(quote: true), [new Run('Lisbon is a city to walk, slowly, uphill.')]),
-        new Paragraph(runs: [new Run('Type '), new Run('# ', $code), new Run(', '), new Run('- ', $code), new Run(' or '), new Run('**bold**', $code), new Run(' to format as you write.')]),
+        new Paragraph(runs: [
+            new Run('Type '),
+            new Run('# ', $code),
+            new Run(', '),
+            new Run('- ', $code),
+            new Run(' or '),
+            new Run('**bold**', $code),
+            new Run(' to format as you write.'),
+        ]),
     );
 }
 
@@ -395,12 +507,24 @@ App::setName('Gallery');
 // The languages of the Languages page's menu.
 App::setLanguages(...GALLERY_LANGUAGES);
 App::whenReady(function () use ($s) {
-    $s->win = new Window(new WindowOptions(title: 'MyPHP UI Gallery', width: 980, height: 720, minWidth: 640, minHeight: 480, stateKey: 'gallery',
-        content: Content::file(__DIR__ . '/view.php', $s)));
+    $s->win = new Window(new WindowOptions(
+        title: 'MyPHP UI Gallery',
+        width: 980,
+        height: 720,
+        minWidth: 640,
+        minHeight: 480,
+        stateKey: 'gallery',
+        content: Content::file(__DIR__ . '/view.php', $s),
+    ));
     // A minute of samples to start with, then one a second, when the clock changes: the window draws nothing in between.
     $x = 0.0;
-    $sample = function () use (&$x): float { $x += 0.35; return 0.5 + 0.35 * sin($x) + 0.1 * sin($x * 3.1); };
-    for ($i = 0; $i < 60; $i++) { $s->samples[] = $sample(); }
+    $sample = function () use (&$x): float {
+        $x += 0.35;
+        return 0.5 + (0.35 * sin($x)) + (0.1 * sin($x * 3.1));
+    };
+    for ($i = 0; $i < 60; $i++) {
+        $s->samples[] = $sample();
+    }
     $tick = function () use (&$tick, $s, $sample): void {
         $s->now = new DateTimeImmutable();
         $s->samples = [...array_slice($s->samples, 1), $sample()];

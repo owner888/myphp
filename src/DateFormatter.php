@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -19,11 +20,18 @@ final class DateFormatter
     private readonly string $pattern;
     private readonly IntlDateFormatter $icu;
 
-    public function __construct(string $locale, DateOptions $o = new DateOptions)
+    public function __construct(string $locale, DateOptions $o = new DateOptions())
     {
         $locale = $locale === '' ? 'en' : $locale;
         $this->pattern = self::patternOf($locale, $o);
-        $this->icu = new IntlDateFormatter($locale, IntlDateFormatter::NONE, IntlDateFormatter::NONE, null, IntlDateFormatter::GREGORIAN, $this->pattern);
+        $this->icu = new IntlDateFormatter(
+            $locale,
+            IntlDateFormatter::NONE,
+            IntlDateFormatter::NONE,
+            null,
+            IntlDateFormatter::GREGORIAN,
+            $this->pattern,
+        );
     }
 
     /** The pattern of CLDR the formatter writes, as "MMM d, y". */
@@ -36,14 +44,18 @@ final class DateFormatter
     public function format(DateTimeInterface $t): string
     {
         $this->icu->setTimeZone($t->getTimezone());
-        return str_replace("\u{202F}", ' ', (string)$this->icu->format($t));
+        return str_replace("\u{202F}", ' ', (string) $this->icu->format($t));
     }
 
     /** The pattern of $o in $locale, as the reference implementation's datePattern. */
     private static function patternOf(string $locale, DateOptions $o): string
     {
         $gen = new IntlDatePatternGenerator($locale);
-        $hc = match ($o->hourCycle) { 12 => 'h', 24 => 'H', default => self::extensionHour($locale) };
+        $hc = match ($o->hourCycle) {
+            12 => 'h',
+            24 => 'H',
+            default => self::extensionHour($locale),
+        };
         if ($o->date === Style::None && $o->time === Style::None) {
             $skel = $o->skeleton === '' ? 'yMd' : $o->skeleton;
             // An hour letter of the skeleton is an hour cycle, as V8 reads
@@ -57,7 +69,13 @@ final class DateFormatter
             }
             return self::replaceHours($gen->getBestPattern($skel), $hc);
         }
-        $p = (new IntlDateFormatter($locale, $o->date->icu(), $o->time->icu(), 'UTC', IntlDateFormatter::GREGORIAN))->getPattern();
+        $p = new IntlDateFormatter(
+            $locale,
+            $o->date->icu(),
+            $o->time->icu(),
+            'UTC',
+            IntlDateFormatter::GREGORIAN,
+        )->getPattern();
         if ($hc === '' || $o->time === Style::None || self::hourLetter($p) === $hc) {
             return $p;
         }
@@ -67,7 +85,13 @@ final class DateFormatter
     /** The hour letter the locale's extension names ("-u-hc-h23" is H), or ''. */
     private static function extensionHour(string $locale): string
     {
-        return match (\Locale::getKeywords($locale)['hours'] ?? '') { 'h11' => 'K', 'h12' => 'h', 'h23' => 'H', 'h24' => 'k', default => '' };
+        return match (\Locale::getKeywords($locale)['hours'] ?? '') {
+            'h11' => 'K',
+            'h12' => 'h',
+            'h23' => 'H',
+            'h24' => 'k',
+            default => '',
+        };
     }
 
     /** $p with its hour fields, outside quotes, in the letter $hc; $p as it is for none. */
@@ -92,12 +116,12 @@ final class DateFormatter
     /** The first hour letter of a pattern, outside quotes, or ''. */
     private static function hourLetter(string $p): string
     {
-        return preg_match('/[hHkK]/', (string)preg_replace("/'[^']*'/", '', $p), $m) ? $m[0] : '';
+        return preg_match('/[hHkK]/', (string) preg_replace("/'[^']*'/", '', $p), $m) ? $m[0] : '';
     }
 
     /** The fields of a pattern, its letters outside quotes, as a skeleton. */
     private static function skeletonOf(string $p): string
     {
-        return (string)preg_replace('/[^A-Za-z]/', '', (string)preg_replace("/'[^']*'/", '', $p));
+        return (string) preg_replace('/[^A-Za-z]/', '', (string) preg_replace("/'[^']*'/", '', $p));
     }
 }

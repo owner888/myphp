@@ -1,10 +1,12 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
 
 use Closure;
-use MyPHP\UI\{Context, Node};
+use MyPHP\UI\Context;
+use MyPHP\UI\Node;
 
 /**
  * FlowLayout, a wrapping horizontal container for tags, chips and filters:
@@ -33,14 +35,15 @@ final class FlowLayout extends View
         $n = $c->open(new Node(Node::CONTAINER, Node::ROW, 0, $this->spacing));
         $rect = $c->runtime?->rectOf($n->id);
         $w = $rect !== null && $rect[2] > 0 ? $rect[2] : 360.0;
-        $n->wrap($w)
+        $n
+            ->wrap($w)
             ->gap($this->spacing, $this->lineSpacing ?? $this->spacing)
             ->justify(match ($this->alignment) {
                 \HorizontalAlignment::leading => Node::START,
                 \HorizontalAlignment::center => Node::CENTER,
                 \HorizontalAlignment::trailing => Node::END,
             });
-          View::renderAll($c, $env->along(Node::ROW), $this->content);
+        View::renderAll($c, $env->along(Node::ROW), $this->content);
         $c->end();
         View::takeRoom($n, $env->axis, View::FLEX_X);
         return $n;

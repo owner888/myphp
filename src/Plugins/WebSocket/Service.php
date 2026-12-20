@@ -1,10 +1,13 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\WebSocket;
 
 use Generator;
-use MyPHP\{CallContext, Channel, ChannelClosed};
+use MyPHP\CallContext;
+use MyPHP\Channel;
+use MyPHP\ChannelClosed;
 use RuntimeException;
 use Throwable;
 
@@ -28,7 +31,9 @@ final class Service
     public function __construct(Options $opts)
     {
         $this->opts = clone $opts;
-        if ($this->opts->closeTimeout <= 0) { $this->opts->closeTimeout = 5.0; }
+        if ($this->opts->closeTimeout <= 0) {
+            $this->opts->closeTimeout = 5.0;
+        }
     }
 
     /** Identifies a connection: each page chooses ids for itself. */
@@ -64,19 +69,19 @@ final class Service
      */
     public function send(CallContext $ctx, string $id, int $seq, array $m): Generator
     {
-        $c = $this->conns[self::key($ctx, $id)] ?? throw new ErrClosed;
+        $c = $this->conns[self::key($ctx, $id)] ?? throw new ErrClosed();
         while ($c->next !== $seq && !$c->done()) {
             yield Channel::wait(self::POLL_BUSY);
         }
         if ($c->done()) {
-            throw new ErrClosed;
+            throw new ErrClosed();
         }
         try {
             $end = match ($m['type'] ?? '') {
-                'text' => $c->writeFrame(Conn::OP_TEXT, (string)($m['text'] ?? '')),
+                'text' => $c->writeFrame(Conn::OP_TEXT, (string) ($m['text'] ?? '')),
                 'binary' => $c->writeFrame(Conn::OP_BINARY, self::bytes($m['data'] ?? '')),
                 'skip' => null,
-                'close' => $this->close($c, (int)($m['code'] ?? 0), (string)($m['reason'] ?? '')),
+                'close' => $this->close($c, (int) ($m['code'] ?? 0), (string) ($m['reason'] ?? '')),
                 default => throw new RuntimeException('unknown message type "' . ($m['type'] ?? '') . '"'),
             };
         } finally {
@@ -85,7 +90,7 @@ final class Service
         // Written once the connection took it.
         while ($end !== null && $c->written() < $end) {
             if ($c->done()) {
-                throw new ErrClosed;
+                throw new ErrClosed();
             }
             yield Channel::wait(self::POLL_BUSY);
             $c->flush();
@@ -109,7 +114,7 @@ final class Service
     /** Bytes the page sent as base64, as Go's JSON carries []byte. */
     private static function bytes(mixed $data): string
     {
-        $bytes = base64_decode((string)$data, true);
+        $bytes = base64_decode((string) $data, true);
         if ($bytes === false) {
             throw new RuntimeException('websocket: data is not base64');
         }
@@ -119,10 +124,15 @@ final class Service
     /** @param array<string, mixed> $opts */
     private function run(CallContext $ctx, array $opts): Generator
     {
-        $id = (string)($opts['id'] ?? '');
+        $id = (string) ($opts['id'] ?? '');
         $k = self::key($ctx, $id);
         try {
-            [$c, $protocol] = yield from Dialer::connect($this->opts, (string)($opts['url'] ?? ''), array_map('strval', $opts['protocols'] ?? []), $opts['headers'] ?? []);
+            [$c, $protocol] = yield from Dialer::connect(
+                $this->opts,
+                (string) ($opts['url'] ?? ''),
+                array_map('strval', $opts['protocols'] ?? []),
+                $opts['headers'] ?? [],
+            );
             if (isset($this->conns[$k])) {
                 $c->terminate();
                 throw new RuntimeException("connection \"$id\" is already open");
@@ -158,7 +168,8 @@ final class Service
                     return;
                 } catch (Throwable $e) {
                     // Not the server missing the closing handshake the page started.
-                    yield ['type' => 'close', 'code' => Conn::CLOSE_ABNORMAL] + ($c->closing() ? [] : ['error' => $e->getMessage()]);
+                    yield ['type' => 'close', 'code' => Conn::CLOSE_ABNORMAL]
+                        + ($c->closing() ? [] : ['error' => $e->getMessage()]);
                     return;
                 }
                 if ($msg === null) {
@@ -188,7 +199,9 @@ final class Service
                         $c->writeClose($code);
                     } catch (ErrClosed) {
                     }
-                    yield ['type' => 'close', 'code' => $code] + ($reason !== '' ? ['reason' => $reason] : []) + ['clean' => true];
+                    yield ['type' => 'close', 'code' => $code]
+                        + ($reason !== '' ? ['reason' => $reason] : [])
+                        + ['clean' => true];
                     return;
                 }
             }
@@ -199,5 +212,4 @@ final class Service
             $c->terminate();
         }
     }
-
 }

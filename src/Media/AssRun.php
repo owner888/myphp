@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Media;
@@ -63,10 +64,15 @@ final class AssRun
     /** The box of drawing commands $cmds as drawingBounds() gives it (a clip's drawing too, AssLine::clipDrawing). @param list<list<string|float>> $cmds @return ?array{0: float, 1: float, 2: float, 3: float} */
     public static function bounds(array $cmds): ?array
     {
-        $xs = []; $ys = []; $draws = false;
+        $xs = [];
+        $ys = [];
+        $draws = false;
         foreach ($cmds as $c) {
             $draws = $draws || $c[0] === 'l' || $c[0] === 'b';
-            for ($i = 1; $i + 1 < count($c); $i += 2) { $xs[] = $c[$i]; $ys[] = $c[$i + 1]; }
+            for ($i = 1; ($i + 1) < count($c); $i += 2) {
+                $xs[] = $c[$i];
+                $ys[] = $c[$i + 1];
+            }
         }
         return $draws ? [min($xs), min($ys), max($xs), max($ys)] : null;
     }

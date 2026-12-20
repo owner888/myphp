@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Media;
@@ -14,8 +15,12 @@ use RuntimeException;
 final class OpenSubtitlesQuota extends RuntimeException
 {
     /** @param ?int $reset when the downloads come again (Unix time), null where the server does not say */
-    public function __construct(public readonly ?int $reset)
-    {
-        parent::__construct('OpenSubtitles: the downloads allowed are spent' . ($reset === null ? '' : ' until ' . gmdate('Y-m-d H:i', $reset) . ' UTC'));
+    public function __construct(
+        public readonly ?int $reset,
+    ) {
+        parent::__construct(
+            'OpenSubtitles: the downloads allowed are spent'
+            . ($reset === null ? '' : ' until ' . gmdate('Y-m-d H:i', $reset) . ' UTC'),
+        );
     }
 }

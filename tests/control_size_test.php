@@ -1,30 +1,40 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
 use MyPHP\UI\Theme;
 
-$app = new class { public int $presses = 0; public \ControlSize $size = \ControlSize::small; };
-$h = new Headless(fn() => VStack(alignment: \HorizontalAlignment::leading)(
-    HStack()(
-        Button('Regular action'),
-        ProgressView()->accessibilityLabel('Regular spinner'),
-        ProgressView(value: 0.45)->frame(width: 90)->accessibilityLabel('Regular bar'),
+$app = new class {
+    public int $presses = 0;
+    public \ControlSize $size = \ControlSize::small;
+};
+$h = new Headless(
+    fn() => VStack(alignment: \HorizontalAlignment::leading)(
+        HStack()(
+            Button('Regular action'),
+            ProgressView()->accessibilityLabel('Regular spinner'),
+            ProgressView(value: 0.45)->frame(width: 90)->accessibilityLabel('Regular bar'),
+        ),
+        HStack()(
+            Button('Small action', action: fn() => $app->presses++),
+            ProgressView()->accessibilityLabel('Small spinner'),
+            ProgressView(value: 0.45)->frame(width: 90)->accessibilityLabel('Small bar'),
+        )->controlSize($app->size),
+        HStack()(
+            Button('Reset action')->controlSize(\ControlSize::regular),
+            Button('Small labeled', label: Text('Small labeled'))->accessibilityLabel('Small labeled'),
+            Button('Explicit font', label: Text('Explicit font')->font(\Font::system(21)))->accessibilityLabel(
+                'Explicit font',
+            ),
+        )->controlSize(\ControlSize::small),
+        Text('Unstyled text'),
+        Text('Ordinary text')->controlSize(\ControlSize::mini),
     ),
-    HStack()(
-        Button('Small action', action: fn() => $app->presses++),
-        ProgressView()->accessibilityLabel('Small spinner'),
-        ProgressView(value: 0.45)->frame(width: 90)->accessibilityLabel('Small bar'),
-    )->controlSize($app->size),
-    HStack()(
-        Button('Reset action')->controlSize(\ControlSize::regular),
-        Button('Small labeled', label: Text('Small labeled'))->accessibilityLabel('Small labeled'),
-        Button('Explicit font', label: Text('Explicit font')->font(\Font::system(21)))->accessibilityLabel('Explicit font'),
-    )->controlSize(\ControlSize::small),
-    Text('Unstyled text'),
-    Text('Ordinary text')->controlSize(\ControlSize::mini),
-), 705, 360);
+    705,
+    360,
+);
 $h->frame();
 $height = static fn(string $s): float => $h->rect($h->byLabel($s) ?? throw new \RuntimeException("No control: $s"))[3];
 check($height('Small action') < $height('Regular action'), 'inherited small size makes a desktop button compact');
@@ -42,8 +52,10 @@ $h->clickText('Small action');
 same(1, $app->presses, 'a compact button still dispatches a click at its actual bounds');
 $app->size = \ControlSize::large;
 $h->frame();
-check($height('Small action') > $height('Regular action') && $height('Small spinner') > $height('Regular spinner'),
-    'updating the environment invalidates retained controls');
+check(
+    $height('Small action') > $height('Regular action') && $height('Small spinner') > $height('Regular spinner'),
+    'updating the environment invalidates retained controls',
+);
 
 $phone = new Headless(fn() => HStack()(Button('Tap'))->controlSize(\ControlSize::mini), 350, 180);
 $phone->rt->touch = true;

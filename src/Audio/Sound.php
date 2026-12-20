@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Audio;
@@ -11,7 +12,11 @@ namespace MyPHP\Audio;
 final class Sound
 {
     /** @internal $samples: interleaved 32-bit floats, little-endian */
-    public function __construct(public readonly string $samples, public readonly int $channels, public readonly int $rate) {}
+    public function __construct(
+        public readonly string $samples,
+        public readonly int $channels,
+        public readonly int $rate,
+    ) {}
 
     /** The frames it holds. */
     public function frames(): int
@@ -28,7 +33,12 @@ final class Sound
     /** A paused player of the sound. */
     public function newPlayer(): Player
     {
-        return new Player(new MemSource($this->samples, $this->channels), $this->rate, $this->channels, $this->frames());
+        return new Player(
+            new MemSource($this->samples, $this->channels),
+            $this->rate,
+            $this->channels,
+            $this->frames(),
+        );
     }
 
     /** Plays the sound from its start, over any other of its players, and returns the player playing it. */

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -21,14 +22,14 @@ final class Detached
     private static function k(): FFI
     {
         return self::$k ??= FFI::cdef(<<<'C'
-            typedef struct { uint32_t cb; void *lpReserved, *lpDesktop, *lpTitle; uint32_t dwX, dwY, dwXSize, dwYSize, dwXCountChars, dwYCountChars, dwFillAttribute, dwFlags; uint16_t wShowWindow, cbReserved2; void *lpReserved2, *hStdInput, *hStdOutput, *hStdError; } STARTUPINFOW;
-            typedef struct { void *hProcess, *hThread; uint32_t dwProcessId, dwThreadId; } PROCESS_INFORMATION;
-            int32_t CreateProcessW(const void *app, uint16_t *cmd, void *pa, void *ta, int32_t inherit, uint32_t flags, void *env, const void *dir, STARTUPINFOW *si, PROCESS_INFORMATION *pi);
-            int32_t CloseHandle(void *h);
-            void *OpenProcess(uint32_t access, int32_t inherit, uint32_t pid);
-            int32_t TerminateProcess(void *h, uint32_t code);
-            uint32_t GetLastError(void);
-            C, 'kernel32.dll');
+        typedef struct { uint32_t cb; void *lpReserved, *lpDesktop, *lpTitle; uint32_t dwX, dwY, dwXSize, dwYSize, dwXCountChars, dwYCountChars, dwFillAttribute, dwFlags; uint16_t wShowWindow, cbReserved2; void *lpReserved2, *hStdInput, *hStdOutput, *hStdError; } STARTUPINFOW;
+        typedef struct { void *hProcess, *hThread; uint32_t dwProcessId, dwThreadId; } PROCESS_INFORMATION;
+        int32_t CreateProcessW(const void *app, uint16_t *cmd, void *pa, void *ta, int32_t inherit, uint32_t flags, void *env, const void *dir, STARTUPINFOW *si, PROCESS_INFORMATION *pi);
+        int32_t CloseHandle(void *h);
+        void *OpenProcess(uint32_t access, int32_t inherit, uint32_t pid);
+        int32_t TerminateProcess(void *h, uint32_t code);
+        uint32_t GetLastError(void);
+        C, 'kernel32.dll');
     }
 
     /** $arg quoted for a command line as CommandLineToArgvW and the C runtime read it: in quotes, the backslashes before a quote and at the end doubled. */
@@ -41,12 +42,17 @@ final class Detached
         $n = strlen($arg);
         for ($i = 0; $i < $n; $i++) {
             $slashes = 0;
-            while ($i < $n && $arg[$i] === '\\') { $i++; $slashes++; }
+            while ($i < $n && $arg[$i] === '\\') {
+                $i++;
+                $slashes++;
+            }
             if ($i === $n) {
                 $out .= str_repeat('\\', $slashes * 2);
                 break;
             }
-            $out .= $arg[$i] === '"' ? str_repeat('\\', $slashes * 2 + 1) . '"' : str_repeat('\\', $slashes) . $arg[$i];
+            $out .= $arg[$i] === '"'
+                ? str_repeat('\\', ($slashes * 2) + 1) . '"'
+                : str_repeat('\\', $slashes) . $arg[$i];
         }
         return $out . '"';
     }
@@ -55,16 +61,29 @@ final class Detached
     public static function start(array $cmd): int
     {
         $k = self::k();
-        $line = (string)iconv('UTF-8', 'UTF-16LE', implode(' ', array_map(self::quote(...), $cmd))) . "\0\0";
+        $line = (string) iconv('UTF-8', 'UTF-16LE', implode(' ', array_map(self::quote(...), $cmd))) . "\0\0";
         $buf = $k->new('uint16_t[' . (strlen($line) >> 1) . ']');
         FFI::memcpy($buf, $line, strlen($line));
-        $app = (string)iconv('UTF-8', 'UTF-16LE', $cmd[0]) . "\0\0";
+        $app = (string) iconv('UTF-8', 'UTF-16LE', $cmd[0]) . "\0\0";
         $appBuf = $k->new('uint16_t[' . (strlen($app) >> 1) . ']');
         FFI::memcpy($appBuf, $app, strlen($app));
         $si = $k->new('STARTUPINFOW');
         $si->cb = FFI::sizeof($si);
         $pi = $k->new('PROCESS_INFORMATION');
-        if ($k->CreateProcessW(FFI::addr($appBuf[0]), FFI::addr($buf[0]), null, null, 0, 0x08000000 /* CREATE_NO_WINDOW */, null, null, FFI::addr($si), FFI::addr($pi)) === 0) {
+        if (
+            $k->CreateProcessW(
+                FFI::addr($appBuf[0]),
+                FFI::addr($buf[0]),
+                null,
+                null,
+                0,
+                0x08000000 /* CREATE_NO_WINDOW */,
+                null,
+                null,
+                FFI::addr($si),
+                FFI::addr($pi),
+            ) === 0
+        ) {
             throw new RuntimeException("cannot start {$cmd[0]} (error " . $k->GetLastError() . ')');
         }
         $k->CloseHandle($pi->hThread);

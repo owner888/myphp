@@ -1,4 +1,5 @@
 <?php
+
 // The server of fetch_test.php, run by php -S.
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 switch ($path) {
@@ -12,7 +13,7 @@ switch ($path) {
         echo $_SERVER['REQUEST_METHOD'] . ' ' . file_get_contents('php://input');
         break;
     case '/big':
-        echo str_repeat('x', 3 * 65536 / 2);
+        echo str_repeat('x', (3 * 65536) / 2);
         break;
     case '/redirect':
         header('Location: /echo', true, 302);
@@ -22,7 +23,9 @@ switch ($path) {
         echo gzencode('unzipped');
         break;
     case '/slow':
-        while (ob_get_level() > 0) { ob_end_flush(); } // the CLI server buffers what is echoed
+        while (ob_get_level() > 0) {
+            ob_end_flush();
+        } // the CLI server buffers what is echoed
         echo 'first';
         flush();
         sleep(5);

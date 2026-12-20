@@ -1,9 +1,20 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native\Docs;
 
-use MyPHP\{App, Document, DocumentCanceled, Documents, L10n, Logger, MenuItem, MessageOptions, OpenDialogOptions, QuitEvent, Window};
+use MyPHP\App;
+use MyPHP\Document;
+use MyPHP\DocumentCanceled;
+use MyPHP\Documents;
+use MyPHP\L10n;
+use MyPHP\Logger;
+use MyPHP\MenuItem;
+use MyPHP\MessageOptions;
+use MyPHP\OpenDialogOptions;
+use MyPHP\QuitEvent;
+use MyPHP\Window;
 use WeakMap;
 
 /**
@@ -119,7 +130,7 @@ final class Registry
                 break;
             }
         }
-        $kind ??= $any ? (self::$kinds[0] ?? null) : null;
+        $kind ??= $any ? self::$kinds[0] ?? null : null;
         if ($kind === null) {
             return;
         }
@@ -145,7 +156,7 @@ final class Registry
     {
         foreach (self::all() as $d) {
             $p = $d->path();
-            if ($p === $path || ($p !== '' && Files::same($p, $path))) {
+            if ($p === $path || $p !== '' && Files::same($p, $path)) {
                 return $d;
             }
         }
@@ -160,10 +171,10 @@ final class Registry
 
     public static function attach(Document $d, Frame $f, ?Window $w): void
     {
-        self::$byFrame ??= new WeakMap;
+        self::$byFrame ??= new WeakMap();
         self::$byFrame[$f] = $d;
         if ($w !== null) {
-            self::$frames ??= new WeakMap;
+            self::$frames ??= new WeakMap();
             self::$frames[$w] = $f;
         }
     }
@@ -183,7 +194,7 @@ final class Registry
 
     public static function documentOf(?Frame $f): ?Document
     {
-        return $f === null ? null : (self::$byFrame[$f] ?? null);
+        return $f === null ? null : self::$byFrame[$f] ?? null;
     }
 
     /** MyPHP's strings in the language the app shows. */
@@ -207,7 +218,12 @@ final class Registry
     {
         $message = self::text()->get('documentFailed', ['action' => $action, 'name' => $name]);
         try {
-            Host::message(new MessageOptions(parent: $parent, type: 'error', message: $message, detail: preg_replace('/^myphp: /', '', $e->getMessage())));
+            Host::message(new MessageOptions(
+                parent: $parent,
+                type: 'error',
+                message: $message,
+                detail: preg_replace('/^myphp: /', '', $e->getMessage()),
+            ));
         } catch (\Throwable) {
             Logger::warn("$message {$e->getMessage()}", 'documents');
         }
@@ -266,8 +282,13 @@ final class Registry
             return $ask[0]->askToSave();
         }
         $t = self::text();
-        $r = Host::message(new MessageOptions(type: 'warning', buttons: [$t->get('reviewChanges'), $t->get('cancel'), $t->get('discardChanges')], cancelButton: 1,
-            message: $t->get('reviewBeforeQuitting', ['n' => count($ask), 'app' => App::name()]), detail: $t->get('reviewBeforeQuittingDetail')));
+        $r = Host::message(new MessageOptions(
+            type: 'warning',
+            buttons: [$t->get('reviewChanges'), $t->get('cancel'), $t->get('discardChanges')],
+            cancelButton: 1,
+            message: $t->get('reviewBeforeQuitting', ['n' => count($ask), 'app' => App::name()]),
+            detail: $t->get('reviewBeforeQuittingDetail'),
+        ));
         if ($r->button === 0) {
             foreach ($ask as $d) {
                 $d->focus();
@@ -325,7 +346,12 @@ final class Registry
         } catch (DocumentCanceled) {
             // the user said no
         } catch (\Throwable $e) {
-            self::showError($d->window(), ['rename' => 'renamed', 'moveTo' => 'moved', 'revert' => 'reverted'][$role] ?? 'saved', $d->name(), $e);
+            self::showError(
+                $d->window(),
+                ['rename' => 'renamed', 'moveTo' => 'moved', 'revert' => 'reverted'][$role] ?? 'saved',
+                $d->name(),
+                $e,
+            );
         }
     }
 
@@ -336,7 +362,11 @@ final class Registry
         foreach (self::$kinds as $k) {
             array_push($filters, ...$k->filters());
         }
-        foreach (Host::open(new OpenDialogOptions(parent: Window::focused(), filters: $filters, multiple: true)) as $p) {
+        foreach (Host::open(new OpenDialogOptions(
+            parent: Window::focused(),
+            filters: $filters,
+            multiple: true,
+        )) as $p) {
             self::openOfKind($p, true);
         }
     }
@@ -346,14 +376,20 @@ final class Registry
     {
         $items = [];
         foreach (App::recentDocuments() as $p) {
-            $items[] = new MenuItem(label: basename($p), click: fn() => Host::later(fn() => self::openOfKind($p, true)));
+            $items[] = new MenuItem(label: basename($p), click: fn() => Host::later(
+                fn() => self::openOfKind($p, true),
+            ));
         }
         if ($items !== []) {
             $items[] = MenuItem::separator();
         }
-        $items[] = new MenuItem(label: self::text()->get('menuClearRecent'), disabled: $items === [], click: function (): void {
-            App::clearRecentDocuments();
-        });
+        $items[] = new MenuItem(
+            label: self::text()->get('menuClearRecent'),
+            disabled: $items === [],
+            click: function (): void {
+                App::clearRecentDocuments();
+            },
+        );
         return $items;
     }
 
@@ -362,9 +398,32 @@ final class Registry
     {
         $r = fn(string $role) => new MenuItem(role: $role);
         if (PHP_OS_FAMILY !== 'Darwin') { // KStandardAction's and Notepad's
-            return [$r('new'), $r('open'), $r('openRecent'), MenuItem::separator(), $r('save'), $r('saveAs'), $r('revert'), MenuItem::separator(), $r('close'), MenuItem::separator(), $r('quit')];
+            return [
+                $r('new'),
+                $r('open'),
+                $r('openRecent'),
+                MenuItem::separator(),
+                $r('save'),
+                $r('saveAs'),
+                $r('revert'),
+                MenuItem::separator(),
+                $r('close'),
+                MenuItem::separator(),
+                $r('quit'),
+            ];
         }
-        return [$r('new'), $r('open'), $r('openRecent'), MenuItem::separator(), $r('close'), $r('save'), $r('duplicate'), $r('rename'), $r('moveTo'), $r('revert')];
+        return [
+            $r('new'),
+            $r('open'),
+            $r('openRecent'),
+            MenuItem::separator(),
+            $r('close'),
+            $r('save'),
+            $r('duplicate'),
+            $r('rename'),
+            $r('moveTo'),
+            $r('revert'),
+        ];
     }
 
     /** Enables the document roles of the menu bar for the document of the window that has the keyboard. */

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -25,7 +26,7 @@ final class Fibers
     /** Runs $fn in a fiber of its own, at once, until its first wait. */
     public static function go(Closure $fn): void
     {
-        (new Fiber($fn))->start();
+        new Fiber($fn)->start();
         \MyPHP\UI\Reactive\Observer::sync();
     }
 
@@ -39,7 +40,7 @@ final class Fibers
                 $at = microtime(true) + $seconds;
                 App::wait(fn(): bool => microtime(true) >= $at);
             } else {
-                usleep((int)($seconds * 1e6));
+                usleep((int) ($seconds * 1e6));
             }
             return;
         }
@@ -78,7 +79,7 @@ final class Fibers
             [$at, $fiber] = array_shift(self::$queue);
             $wait = min($at, $end) - microtime(true);
             if ($wait > 0) {
-                usleep((int)($wait * 1e6));
+                usleep((int) ($wait * 1e6));
             }
             if ($at > microtime(true)) {
                 array_unshift(self::$queue, [$at, $fiber]); // not due yet: the time is up

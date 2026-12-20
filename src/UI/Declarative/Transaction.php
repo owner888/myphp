@@ -1,9 +1,12 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
 
-use MyPHP\UI\{Animation, Context, Runtime};
+use MyPHP\UI\Animation;
+use MyPHP\UI\Context;
+use MyPHP\UI\Runtime;
 
 /**
  * What withAnimation() changes the state under, as SwiftUI's transaction:
@@ -42,7 +45,9 @@ final class Transaction
             return $body();
         } finally {
             $rt?->invalidate(); // the next frame builds what it changed, animated
-            if ($rt === null) { [self::$animation, self::$set, self::$until] = [$was, $wasSet, $wasUntil]; }
+            if ($rt === null) {
+                [self::$animation, self::$set, self::$until] = [$was, $wasSet, $wasUntil];
+            }
         }
     }
 
@@ -50,8 +55,13 @@ final class Transaction
     public static function current(Context $c): ?Animation
     {
         $rt = $c->runtime;
-        if (self::$animation === null || $rt === null || self::$set !== $rt) { return null; }
-        if ($rt->frameNumber > self::$until) { self::$animation = null; return null; }
+        if (self::$animation === null || $rt === null || self::$set !== $rt) {
+            return null;
+        }
+        if ($rt->frameNumber > self::$until) {
+            self::$animation = null;
+            return null;
+        }
         return self::$animation;
     }
 }

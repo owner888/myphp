@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\RichText;
@@ -8,7 +9,7 @@ final class Paragraph
 {
     /** @param list<Run> $runs */
     public function __construct(
-        public ParagraphStyle $style = new ParagraphStyle,
+        public ParagraphStyle $style = new ParagraphStyle(),
         public array $runs = [],
     ) {}
 }

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Media;
@@ -27,14 +28,21 @@ final class Picture
      * @param ?array{0: float, 1: float, 2: float, 3: float} $part
      * @return array{0: array{0: float, 1: float, 2: float, 3: float}, 1: array{0: float, 1: float}, 2: array{0: float, 1: float, 2: float, 3: float}}
      */
-    public static function fit(float $w, float $h, float $aspect, ?float $crop, int $rotation, ?array $part = null): array
-    {
+    public static function fit(
+        float $w,
+        float $h,
+        float $aspect,
+        ?float $crop,
+        int $rotation,
+        ?array $part = null,
+    ): array {
         $shown = $crop ?? $aspect;
         $turned = $rotation === 90 || $rotation === 270;
         $a = $turned ? 1 / $shown : $shown; // the aspect of what shows, as it shows
-        [$vw, $vh] = $w / $h > $a ? [$h * $a, $h] : [$w, $w / $a];
+        [$vw, $vh] = ($w / $h) > $a ? [$h * $a, $h] : [$w, $w / $a];
         [$uw, $uh] = $turned ? [$vh, $vw] : [$vw, $vh]; // the part shown, before it turns
-        $pw = $uw; $ph = $uh;
+        $pw = $uw;
+        $ph = $uh;
         if ($crop !== null) { // the picture as wide as the part and taller (a crop wider than it), or as tall and wider
             [$pw, $ph] = $crop > $aspect ? [$uw, $uw / $aspect] : [$uh * $aspect, $uh];
         }
@@ -51,6 +59,6 @@ final class Picture
     {
         [$x, $y, $pw2, $ph2] = $part ?? [0.0, 0.0, 1.0, 1.0];
         [$rw, $rh] = [$pw / $pw2, $ph / $ph2];
-        return [$rw, $rh, (0.5 - ($x + $pw2 / 2)) * $rw, (0.5 - ($y + $ph2 / 2)) * $rh];
+        return [$rw, $rh, (0.5 - ($x + ($pw2 / 2))) * $rw, (0.5 - ($y + ($ph2 / 2))) * $rh];
     }
 }

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
@@ -9,9 +10,17 @@ namespace MyPHP\UI\Declarative;
  */
 final class HoverPhase
 {
-    private function __construct(public readonly ?CGPoint $location) {}
+    private function __construct(
+        public readonly ?CGPoint $location,
+    ) {}
 
-    public static function active(CGPoint $location): self { return new self($location); }
+    public static function active(CGPoint $location): self
+    {
+        return new self($location);
+    }
 
-    public static function ended(): self { return new self(null); }
+    public static function ended(): self
+    {
+        return new self(null);
+    }
 }

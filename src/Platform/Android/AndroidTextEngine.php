@@ -1,10 +1,15 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Android;
 
 use MyPHP\Native\Android;
-use MyPHP\Text\{Engine, Font, Glyph, Span, Style};
+use MyPHP\Text\Engine;
+use MyPHP\Text\Font;
+use MyPHP\Text\Glyph;
+use MyPHP\Text\Span;
+use MyPHP\Text\Style;
 
 /**
  * Text Engine for Android using minSdk 31 TextRunShaper & system fonts.
@@ -20,7 +25,9 @@ final class AndroidTextEngine implements Engine
     private mixed $shapeBuf = null;
     private int $nextFontId = 1;
 
-    public function __construct(private Fonts $fontsPlatform) {}
+    public function __construct(
+        private Fonts $fontsPlatform,
+    ) {}
 
     public function register(string $data, string $family): void {}
 
@@ -43,7 +50,7 @@ final class AndroidTextEngine implements Engine
     public function font(Style $style): ?Font
     {
         $size = $style->fontSize();
-        $weight = (int)max(100, min(900, round($style->weight() / 100) * 100));
+        $weight = (int) max(100, min(900, round($style->weight() / 100) * 100));
         $fontStyle = ($weight >= 700 ? 1 : 0) | ($style->italic ? 2 : 0) | ($weight << 2); // the weight itself to the shaper (Roboto's 600, a semibold, too), bold and italic as before
         $key = "{$size}:{$fontStyle}";
         if (isset($this->fonts[$key])) {
@@ -88,25 +95,40 @@ final class AndroidTextEngine implements Engine
         while ($start < $n) {
             $end = $start; // the furthest break whose line fits
             for ($i = $start + 1; $i <= $n; $i++) {
-                if ($i < $n && !self::breaksBefore($runes, $i)) { continue; }
-                if ($this->widthOf(self::trimmed(array_slice($runes, $start, $i - $start)), $style, $rtl) > $width) { break; }
+                if ($i < $n && !self::breaksBefore($runes, $i)) {
+                    continue;
+                }
+                if ($this->widthOf(self::trimmed(array_slice($runes, $start, $i - $start)), $style, $rtl) > $width) {
+                    break;
+                }
                 $end = $i;
             }
             if ($end === $start) { // a word longer than the line: overflowing it whole, or broken where it no longer fits
                 $next = $start + 1; // the word's end
-                while ($next < $n && !self::breaksBefore($runes, $next)) { $next++; }
+                while ($next < $n && !self::breaksBefore($runes, $next)) {
+                    $next++;
+                }
                 $end = $start + 1;
                 if ($wholeWords) {
                     $end = $next;
                 } else {
-                    while ($end < $next && $this->widthOf(array_slice($runes, $start, $end + 1 - $start), $style, $rtl) <= $width) { $end++; }
+                    while (
+                        $end < $next
+                        && $this->widthOf(array_slice($runes, $start, $end + 1 - $start), $style, $rtl) <= $width
+                    ) {
+                        $end++;
+                    }
                 }
             }
             foreach ($this->line(array_slice($runes, $start, $end - $start), $style, $rtl) as $l) {
-                $l['start'] += $start; $l['end'] += $start;
+                $l['start'] += $start;
+                $l['end'] += $start;
                 foreach ($l['runs'] as &$r) {
-                    $r['start'] += $start; $r['end'] += $start;
-                    foreach ($r['glyphs'] as $g) { $g->cluster += $start; } // the paragraph's rune, as the Engine's lines give it
+                    $r['start'] += $start;
+                    $r['end'] += $start;
+                    foreach ($r['glyphs'] as $g) {
+                        $g->cluster += $start;
+                    } // the paragraph's rune, as the Engine's lines give it
                 }
                 unset($r);
                 $lines[] = $l;
@@ -119,21 +141,39 @@ final class AndroidTextEngine implements Engine
     /** Whether a line may break before rune $i: after a space or a hyphen, or beside a CJK character (UAX #14's main cases). */
     private static function breaksBefore(array $runes, int $i): bool
     {
-        $prev = $runes[$i - 1]; $at = $runes[$i];
-        if ($at === 0x20 || $at === 0x3000) { return false; } // spaces stay with the line before them
-        if ($prev === 0x20 || $prev === 0x3000 || $prev === 0x2d || $prev === 0x2010) { return true; }
+        $prev = $runes[$i - 1];
+        $at = $runes[$i];
+        if ($at === 0x20 || $at === 0x3000) {
+            return false;
+        } // spaces stay with the line before them
+        if ($prev === 0x20 || $prev === 0x3000 || $prev === 0x2d || $prev === 0x2010) {
+            return true;
+        }
         return self::cjk($prev) || self::cjk($at);
     }
 
     private static function cjk(int $r): bool
     {
-        return ($r >= 0x2e80 && $r <= 0x9fff) || ($r >= 0xac00 && $r <= 0xd7af) || ($r >= 0xf900 && $r <= 0xfaff) || ($r >= 0xff00 && $r <= 0xffef) || ($r >= 0x20000 && $r <= 0x2fa1f);
+        return (
+            $r >= 0x2e80
+            && $r <= 0x9fff
+            || $r >= 0xac00
+            && $r <= 0xd7af
+            || $r >= 0xf900
+            && $r <= 0xfaff
+            || $r >= 0xff00
+            && $r <= 0xffef
+            || $r >= 0x20000
+            && $r <= 0x2fa1f
+        );
     }
 
     /** $runes without the spaces ending them, which hang past a line's end. */
     private static function trimmed(array $runes): array
     {
-        while ($runes !== [] && (array_last($runes) === 0x20 || array_last($runes) === 0x3000)) { array_pop($runes); }
+        while ($runes !== [] && (array_last($runes) === 0x20 || array_last($runes) === 0x3000)) {
+            array_pop($runes);
+        }
         return $runes;
     }
 
@@ -142,7 +182,11 @@ final class AndroidTextEngine implements Engine
     {
         $w = 0.0;
         foreach ($this->line($runes, $style, $rtl) as $l) {
-            foreach ($l['runs'] as $r) { foreach ($r['glyphs'] as $g) { $w = max($w, $g->x + $g->advance); } }
+            foreach ($l['runs'] as $r) {
+                foreach ($r['glyphs'] as $g) {
+                    $w = max($w, $g->x + $g->advance);
+                }
+            }
         }
         return $w;
     }
@@ -185,11 +229,13 @@ final class AndroidTextEngine implements Engine
                 $pen += $adv;
             }
             $run = ['font' => $font, 'start' => 0, 'end' => count($runes), 'glyphs' => $glyphs];
-            return self::copied($this->shapeCache[$cacheKey] = [['start' => 0, 'end' => count($runes), 'runs' => [$run]]]);
+            return self::copied(
+                $this->shapeCache[$cacheKey] = [['start' => 0, 'end' => count($runes), 'runs' => [$run]]],
+            );
         }
 
-        $ascent = (float)$buf[1];
-        $descent = (float)$buf[2];
+        $ascent = (float) $buf[1];
+        $descent = (float) $buf[2];
         if ($ascent > 0 && $descent >= 0) {
             $font = new Font(
                 size: $size,
@@ -205,14 +251,14 @@ final class AndroidTextEngine implements Engine
             $this->fonts["{$size}:{$fontStyle}"] = $font;
         }
 
-        $count = min((int)$buf[3], intdiv($n - 4, 3));
+        $count = min((int) $buf[3], intdiv($n - 4, 3));
         $glyphs = [];
 
         for ($i = 0; $i < $count; $i++) {
-            $gid = (int)$buf[4 + $i * 3];
-            $gx = (float)$buf[4 + $i * 3 + 1];
-            $gy = (float)$buf[4 + $i * 3 + 2];
-            $nextX = ($i + 1 < $count) ? (float)$buf[4 + ($i + 1) * 3 + 1] : (float)$buf[0];
+            $gid = (int) $buf[4 + ($i * 3)];
+            $gx = (float) $buf[4 + ($i * 3) + 1];
+            $gy = (float) $buf[4 + ($i * 3) + 2];
+            $nextX = ($i + 1) < $count ? (float) $buf[4 + (($i + 1) * 3) + 1] : (float) $buf[0];
             $adv = max(0.0, $nextX - $gx);
 
             $glyphs[] = new Glyph($font, $gid, $size, $gx, $gy, $adv, $i, 0, $rtl);
@@ -225,9 +271,11 @@ final class AndroidTextEngine implements Engine
             'glyphs' => $glyphs,
         ];
 
-        return self::copied($this->shapeCache[$cacheKey] = [
-            ['start' => 0, 'end' => count($runes), 'runs' => [$run]],
-        ]);
+        return self::copied(
+            $this->shapeCache[$cacheKey] = [
+                ['start' => 0, 'end' => count($runes), 'runs' => [$run]],
+            ],
+        );
     }
 
     /**
@@ -239,7 +287,9 @@ final class AndroidTextEngine implements Engine
     private static function copied(array $lines): array
     {
         foreach ($lines as &$line) {
-            foreach ($line['runs'] as &$run) { $run['glyphs'] = array_map(static fn(Glyph $g) => clone $g, $run['glyphs']); }
+            foreach ($line['runs'] as &$run) {
+                $run['glyphs'] = array_map(static fn(Glyph $g) => clone $g, $run['glyphs']);
+            }
             unset($run);
         }
         unset($line);

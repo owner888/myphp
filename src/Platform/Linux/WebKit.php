@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Linux;
@@ -17,6 +18,7 @@ use MyPHP\Platform\Unsupported;
 final class WebKit
 {
     private const LIBRARY = 'libwebkit2gtk-4.1.so.0';
+
     private static ?FFI $f = null;
     private static ?string $error = null;
 
@@ -36,7 +38,9 @@ final class WebKit
             self::$f = FFI::cdef(self::CDEF, self::LIBRARY);
             WebsiteData::persistCookies();
         } catch (FFI\Exception $e) {
-            self::$error = 'myphp: web pages need WebKitGTK 4.1 (libwebkit2gtk-4.1-0 on Debian/Ubuntu, webkit2gtk4.1 on Fedora): ' . $e->getMessage();
+            self::$error =
+                'myphp: web pages need WebKitGTK 4.1 (libwebkit2gtk-4.1-0 on Debian/Ubuntu, webkit2gtk4.1 on Fedora): '
+                . $e->getMessage();
             throw new Unsupported(self::$error);
         }
         return self::$f;

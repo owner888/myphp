@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\PlayerPlugins;
@@ -14,7 +15,9 @@ use MyPHP\UI\MediaPlayerState;
  */
 abstract class Api
 {
-    public function __construct(protected readonly Instance $instance) {}
+    public function __construct(
+        protected readonly Instance $instance,
+    ) {}
 
     /** The player of the instance (none for a global one's: its APIs have none). */
     protected function player(): MediaPlayerState
@@ -55,16 +58,24 @@ abstract class Api
     protected function shouldOpenURL(string $url): string
     {
         $this->log("Attempting to open URL: $url");
-        $scheme = strtolower((string)parse_url($url, PHP_URL_SCHEME));
-        if (preg_match('~^[a-z][a-z0-9+.-]*:~i', $url) !== 1) { $scheme = ''; }
+        $scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
+        if (preg_match('~^[a-z][a-z0-9+.-]*:~i', $url) !== 1) {
+            $scheme = '';
+        }
         switch ($scheme) {
-            case 'data': case 'memory':
+            case 'data':
+            case 'memory':
                 return $url;
-            case 'http': case 'https': case 'smb':
+            case 'http':
+            case 'https':
+            case 'smb':
                 $this->require(Plugin::NETWORK);
-                if (!$this->instance->plugin->canAccess($url)) { $this->fail("URL $url is not allowed."); }
+                if (!$this->instance->plugin->canAccess($url)) {
+                    $this->fail("URL $url is not allowed.");
+                }
                 return $url;
-            case '': case 'file':
+            case '':
+            case 'file':
                 return $this->parsePath($url, false)[0] ?? $this->fail("Cannot open $url");
             default:
                 $this->require(Plugin::FILE_SYSTEM);
@@ -84,7 +95,9 @@ abstract class Api
     {
         $p = $this->instance->plugin;
         foreach (['tmp' => $p->tmpDir(...), 'data' => $p->dataDir(...)] as $name => $dir) {
-            if (str_starts_with($path, "@$name/")) { return [$this->expand($path, $name, $dir()), true]; }
+            if (str_starts_with($path, "@$name/")) {
+                return [$this->expand($path, $name, $dir()), true];
+            }
         }
         if ($this->instance->player !== null && preg_match('~^@(video|audio|sub)/~', $path, $m) === 1) {
             return [$this->trackPath($path, $m[1]), false];
@@ -93,12 +106,22 @@ abstract class Api
         $abs = $path;
         if (str_starts_with($path, '@current/')) {
             $film = $this->instance->player?->player;
-            if ($film === null || $film->remote()) { $this->fail('@current is unavailable when no file playing'); }
+            if ($film === null || $film->remote()) {
+                $this->fail('@current is unavailable when no file playing');
+            }
             $abs = $this->expand($path, 'current', dirname($film->path()), false);
         }
-        if (str_starts_with($path, '~/')) { $abs = rtrim((string)getenv('HOME'), '/') . substr($path, 1); }
-        if ($absolute && !\MyPHP\Native\Paths::isAbsolute($abs)) { $this->fail("The path should be an absolute path: $path"); }
-        return [$abs, str_starts_with(Plugin::normalize($abs), Plugin::normalize($p->dataDir())) || str_starts_with(Plugin::normalize($abs), Plugin::normalize($p->tmpDir()))];
+        if (str_starts_with($path, '~/')) {
+            $abs = rtrim((string) getenv('HOME'), '/') . substr($path, 1);
+        }
+        if ($absolute && !\MyPHP\Native\Paths::isAbsolute($abs)) {
+            $this->fail("The path should be an absolute path: $path");
+        }
+        return [
+            $abs,
+            str_starts_with(Plugin::normalize($abs), Plugin::normalize($p->dataDir()))
+                || str_starts_with(Plugin::normalize($abs), Plugin::normalize($p->tmpDir())),
+        ];
     }
 
     private function expand(string $path, string $name, string $dir, bool $validate = true): string
@@ -113,11 +136,17 @@ abstract class Api
     /** The file of the track "@<type>/<id>" (mpv's ids, 1 the first), an external one alone. */
     private function trackPath(string $path, string $type): string
     {
-        $id = (int)basename($path);
+        $id = (int) basename($path);
         $p = $this->player()->player;
-        $tracks = match ($type) { 'video' => [$p?->videoTrack()], 'audio' => $p?->audioTracks() ?? [], default => $p?->subtitleTracks() ?? [] };
+        $tracks = match ($type) {
+            'video' => [$p?->videoTrack()],
+            'audio' => $p?->audioTracks() ?? [],
+            default => $p?->subtitleTracks() ?? [],
+        };
         $t = array_values(array_filter($tracks))[$id - 1] ?? null;
         $file = $t !== null && $t->type === \MyPHP\Media\Track::SUBTITLE ? $p?->subtitlePath($t) : null; // the subtitle files loaded: MyPHP keeps no file of another track's
-        return is_string($file) ? $file : $this->fail("Cannot find the file path of track $path. Perhaps it's an internal stream?");
+        return is_string($file)
+            ? $file
+            : $this->fail("Cannot find the file path of track $path. Perhaps it's an internal stream?");
     }
 }

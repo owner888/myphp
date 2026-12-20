@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Windows;
@@ -25,15 +26,28 @@ final class EmbeddedWebView implements Platform\WebView
     /** @var ?array{0: int, 1: int, 2: int, 3: int} where it was placed last, in pixels, which places it again only as it moves */
     private ?array $at = null;
 
-    public function __construct(private Window $w, private readonly WebView $page)
-    {
+    public function __construct(
+        private Window $w,
+        private readonly WebView $page,
+    ) {
         Win32::registerClass('MyPHPWebHost', 0);
-        $this->hwnd = Win32::createWindow('MyPHPWebHost', '', self::WS_CHILD | self::WS_CLIPSIBLINGS | self::WS_CLIPCHILDREN, 0, function (int $m, int $wp, int $lp): ?int {
-            if ($m === 0x0005) { // WM_SIZE: the page fills it
-                $this->page->fit();
-            }
-            return null;
-        }, 0, 0, 1, 1, $w->hwnd);
+        $this->hwnd = Win32::createWindow(
+            'MyPHPWebHost',
+            '',
+            self::WS_CHILD | self::WS_CLIPSIBLINGS | self::WS_CLIPCHILDREN,
+            0,
+            function (int $m, int $wp, int $lp): ?int {
+                if ($m === 0x0005) { // WM_SIZE: the page fills it
+                    $this->page->fit();
+                }
+                return null;
+            },
+            0,
+            0,
+            1,
+            1,
+            $w->hwnd,
+        );
         $page->attach($w, $this->hwnd);
     }
 
@@ -79,7 +93,7 @@ final class EmbeddedWebView implements Platform\WebView
             return;
         }
         $s = $this->w->backingScale();
-        $px = fn(float $v): int => (int)round($v * $s);
+        $px = fn(float $v): int => (int) round($v * $s);
         $at = [$px($frame[0]), $px($frame[1]), max(1, $px($frame[2])), max(1, $px($frame[3]))];
         if ($at !== $this->at) {
             $this->at = $at;
@@ -88,8 +102,24 @@ final class EmbeddedWebView implements Platform\WebView
         }
         // What of it shows: its clip, in its own pixels; all of it, no region.
         $g = FFI::cdef('void *CreateRectRgn(int32_t l, int32_t t, int32_t r, int32_t b);', 'gdi32.dll');
-        $whole = $clip === null || ($clip[0] <= $frame[0] && $clip[1] <= $frame[1] && $clip[0] + $clip[2] >= $frame[0] + $frame[2] && $clip[1] + $clip[3] >= $frame[1] + $frame[3]);
-        $u->SetWindowRgn($this->hwnd, $whole ? null : $g->CreateRectRgn($px($clip[0] - $frame[0]), $px($clip[1] - $frame[1]), $px($clip[0] + $clip[2] - $frame[0]), $px($clip[1] + $clip[3] - $frame[1])), 1); // the system owns the region
+        $whole =
+            $clip === null
+            || $clip[0] <= $frame[0]
+            && $clip[1] <= $frame[1]
+            && ($clip[0] + $clip[2]) >= ($frame[0] + $frame[2])
+            && ($clip[1] + $clip[3]) >= ($frame[1] + $frame[3]);
+        $u->SetWindowRgn(
+            $this->hwnd,
+            $whole
+                ? null
+                : $g->CreateRectRgn(
+                    $px($clip[0] - $frame[0]),
+                    $px($clip[1] - $frame[1]),
+                    $px($clip[0] + $clip[2] - $frame[0]),
+                    $px($clip[1] + $clip[3] - $frame[1]),
+                ),
+            1,
+        ); // the system owns the region
         if (!$this->shown) {
             $u->ShowWindow($this->hwnd, 8); // SW_SHOWNA
             $this->shown = true;
@@ -113,13 +143,19 @@ final class EmbeddedWebView implements Platform\WebView
     /** The child window that holds the page's controller becomes $host's, hidden until $host places it; the controller moves with it. */
     public function moveTo(Platform\Window $host): void
     {
-        if (!$host instanceof Window) { throw new \InvalidArgumentException('myphp: a web view moves to a window of Windows'); }
-        if ($this->closed) { return; }
+        if (!$host instanceof Window) {
+            throw new \InvalidArgumentException('myphp: a web view moves to a window of Windows');
+        }
+        if ($this->closed) {
+            return;
+        }
         $u = Win32::user32();
         $u->ShowWindow($this->hwnd, 0); // SW_HIDE
         $this->shown = false;
         $this->at = null;
-        if ($u->SetParent($this->hwnd, $host->hwnd) === null) { throw new \RuntimeException('myphp: SetParent failed moving a web view'); }
+        if ($u->SetParent($this->hwnd, $host->hwnd) === null) {
+            throw new \RuntimeException('myphp: SetParent failed moving a web view');
+        }
         $this->w = $host;
         $this->page->rehost($host);
     }

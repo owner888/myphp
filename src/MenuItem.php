@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -17,7 +18,14 @@ use Closure;
 final class MenuItem
 {
     /** HEADER: the title of the group of items under it (NSMenuItem's section header, macOS 14), chosen by none; left out before macOS 14, which has none. */
-    public const SEPARATOR = 'separator', CHECKBOX = 'checkbox', RADIO = 'radio', NORMAL = 'normal', SUBMENU = 'submenu', HEADER = 'header';
+    public const
+        SEPARATOR = 'separator',
+        CHECKBOX = 'checkbox',
+        RADIO = 'radio',
+        NORMAL = 'normal',
+        SUBMENU = 'submenu',
+        HEADER = 'header'
+    ;
 
     /** @internal identifies the item to the backend, which reports its clicks by it */
     public readonly int $uid;
@@ -119,7 +127,9 @@ final class MenuItem
     {
         if ($checked && $this->type === self::RADIO) {
             foreach ($this->radioGroup() as $s) {
-                if ($s !== $this) { $s->check(false); }
+                if ($s !== $this) {
+                    $s->check(false);
+                }
             }
         }
         $this->check($checked);
@@ -156,7 +166,7 @@ final class MenuItem
             $child->parent = $this;
         }
         if ($this->shown && App::running()) {
-            App::backend()->replaceSubmenu($this->uid, Menu::snapshotItem($this)->submenu ?? new Platform\Menu);
+            App::backend()->replaceSubmenu($this->uid, Menu::snapshotItem($this)->submenu ?? new Platform\Menu());
         }
     }
 
@@ -196,15 +206,19 @@ final class MenuItem
     /** The run of adjacent radio items the item is in. @return list<MenuItem> */
     private function radioGroup(): array
     {
-        $items = $this->parent instanceof Menu ? $this->parent->items : ($this->parent?->submenu ?? [$this]);
+        $items = $this->parent instanceof Menu ? $this->parent->items : $this->parent?->submenu ?? [$this];
         $items = array_values($items);
         $i = array_search($this, $items, true);
         if ($i === false) {
             return [$this];
         }
         [$a, $z] = [$i, $i];
-        while ($a > 0 && $items[$a - 1]->type === self::RADIO) { $a--; }
-        while ($z < count($items) - 1 && $items[$z + 1]->type === self::RADIO) { $z++; }
+        while ($a > 0 && $items[$a - 1]->type === self::RADIO) {
+            $a--;
+        }
+        while ($z < (count($items) - 1) && $items[$z + 1]->type === self::RADIO) {
+            $z++;
+        }
         return array_slice($items, $a, $z - $a + 1);
     }
 }

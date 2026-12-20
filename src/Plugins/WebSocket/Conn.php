@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\WebSocket;
@@ -19,8 +20,15 @@ final class Conn
     // Opcodes (RFC 6455, section 5.2).
     public const OP_CONTINUATION = 0x0, OP_TEXT = 0x1, OP_BINARY = 0x2, OP_CLOSE = 0x8, OP_PING = 0x9, OP_PONG = 0xa;
     // Close codes (RFC 6455, section 7.4.1).
-    public const CLOSE_NORMAL = 1000, CLOSE_GOING_AWAY = 1001, CLOSE_PROTOCOL_ERROR = 1002, CLOSE_NO_STATUS = 1005,
-        CLOSE_ABNORMAL = 1006, CLOSE_INVALID_DATA = 1007, CLOSE_TOO_BIG = 1009;
+    public const
+        CLOSE_NORMAL = 1000,
+        CLOSE_GOING_AWAY = 1001,
+        CLOSE_PROTOCOL_ERROR = 1002,
+        CLOSE_NO_STATUS = 1005,
+        CLOSE_ABNORMAL = 1006,
+        CLOSE_INVALID_DATA = 1007,
+        CLOSE_TOO_BIG = 1009
+    ;
 
     /** What arrived and is not read yet, and what is written but not taken by the transport. */
     private string $in;
@@ -39,8 +47,12 @@ final class Conn
     /** The sequence number of the page's next message: messages are written in the order the page sent them. */
     public int $next = 1;
 
-    public function __construct(private readonly Transport $t, private readonly bool $server, private readonly int $max, string $buffered = '')
-    {
+    public function __construct(
+        private readonly Transport $t,
+        private readonly bool $server,
+        private readonly int $max,
+        string $buffered = '',
+    ) {
         $this->in = $buffered;
     }
 
@@ -81,7 +93,7 @@ final class Conn
             if ($n === 0) {
                 return;
             }
-            $this->out = (string)substr($this->out, $n);
+            $this->out = (string) substr($this->out, $n);
             $this->written += $n;
         }
     }
@@ -93,7 +105,10 @@ final class Conn
     }
 
     /** Bytes still waiting for the nonblocking transport. */
-    public function pendingBytes(): int { return strlen($this->out); }
+    public function pendingBytes(): int
+    {
+        return strlen($this->out);
+    }
 
     public function done(): bool
     {
@@ -142,7 +157,7 @@ final class Conn
                 default:
                     throw Failure::protocol("unknown opcode $op");
             }
-            if (strlen($this->msg) + strlen($p) > $this->max) {
+            if ((strlen($this->msg) + strlen($p)) > $this->max) {
                 throw new Failure(self::CLOSE_TOO_BIG, "message over {$this->max} bytes");
             }
             $this->msg .= $p;
@@ -204,17 +219,17 @@ final class Conn
         }
         $mask = '';
         if ($this->server) {
-            if ($have < $at + 4) {
+            if ($have < ($at + 4)) {
                 return $this->more('unexpected EOF');
             }
             $mask = substr($this->in, $at, 4);
             $at += 4;
         }
-        if ($have < $at + $n) {
+        if ($have < ($at + $n)) {
             return $this->more('unexpected EOF');
         }
         $payload = substr($this->in, $at, $n);
-        $this->in = (string)substr($this->in, $at + $n);
+        $this->in = (string) substr($this->in, $at + $n);
         if ($mask !== '') {
             $payload = self::mask($payload, $mask);
         }
@@ -243,7 +258,7 @@ final class Conn
     public function writeFrame(int $op, string $p): int
     {
         if ($this->closeSent || $this->done) {
-            throw new ErrClosed;
+            throw new ErrClosed();
         }
         if ($op === self::OP_CLOSE) {
             $this->closeSent = true;

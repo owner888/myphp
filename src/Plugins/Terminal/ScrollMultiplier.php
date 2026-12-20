@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Terminal;
@@ -19,6 +20,6 @@ final class ScrollMultiplier
         if ($precise) {
             return ($this->precision > 0 ? $dy * $this->precision : $dy) / $ch;
         }
-        return $dy / $line * ($this->discrete > 0 ? $this->discrete : 3.0);
+        return ($dy / $line) * ($this->discrete > 0 ? $this->discrete : 3.0);
     }
 }

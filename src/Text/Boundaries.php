@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Text;
@@ -25,7 +26,10 @@ final class Boundaries
     }
 
     /** The grapheme starts and the text's end. @return list<int> */
-    public function graphemeOffsets(): array { return $this->graphemes; }
+    public function graphemeOffsets(): array
+    {
+        return $this->graphemes;
+    }
 
     /** The end of the grapheme starting at or containing $i. */
     public function nextGrapheme(int $i): int
@@ -100,7 +104,9 @@ final class Boundaries
     public static function wordEnd(array $runes, int $i): int
     {
         $n = count($runes);
-        while ($i < $n && !self::isWordRune($runes[$i])) { $i++; }
+        while ($i < $n && !self::isWordRune($runes[$i])) {
+            $i++;
+        }
         if ($i < $n) {
             for ($i++; $i < $n && !self::wordBoundary($runes[$i - 1], $runes[$i]); $i++);
         }
@@ -110,7 +116,9 @@ final class Boundaries
     /** The start of the word before rune $i of $runes. @param list<int> $runes */
     public static function wordStart(array $runes, int $i): int
     {
-        while ($i > 0 && !self::isWordRune($runes[$i - 1])) { $i--; }
+        while ($i > 0 && !self::isWordRune($runes[$i - 1])) {
+            $i--;
+        }
         if ($i > 0) {
             for ($i--; $i > 0 && !self::wordBoundary($runes[$i - 1], $runes[$i]); $i--);
         }
@@ -131,10 +139,17 @@ final class Boundaries
             return [0, 0];
         }
         $i = min($i, $n - 1);
-        $start = $i; $end = $i;
-        while ($start > 0 && $runes[$start - 1] !== 0x0A && !self::wordBoundary($runes[$start - 1], $runes[$start])) { $start--; }
+        $start = $i;
+        $end = $i;
+        while ($start > 0 && $runes[$start - 1] !== 0x0A && !self::wordBoundary($runes[$start - 1], $runes[$start])) {
+            $start--;
+        }
         if ($runes[$i] !== 0x0A) {
-            for ($end = $i + 1; $end < $n && $runes[$end] !== 0x0A && !self::wordBoundary($runes[$end - 1], $runes[$end]); $end++);
+            for (
+                $end = $i + 1;
+                $end < $n && $runes[$end] !== 0x0A && !self::wordBoundary($runes[$end - 1], $runes[$end]);
+                $end++
+            );
         }
         return [$start, $end];
     }

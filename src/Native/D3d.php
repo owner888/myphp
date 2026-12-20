@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -6,8 +7,14 @@ namespace MyPHP\Native;
 use FFI;
 use FFI\CData;
 use MyPHP\Logger;
-use MyPHP\UI\{Atlas, Canvas, CanvasAtlas, DisplayList, Image, ImageAtlas};
-use MyPHP\UI\Shader\{Code, Shader};
+use MyPHP\UI\Atlas;
+use MyPHP\UI\Canvas;
+use MyPHP\UI\CanvasAtlas;
+use MyPHP\UI\DisplayList;
+use MyPHP\UI\Image;
+use MyPHP\UI\ImageAtlas;
+use MyPHP\UI\Shader\Code;
+use MyPHP\UI\Shader\Shader;
 use RuntimeException;
 
 /**
@@ -64,7 +71,19 @@ final class D3d
         self::start();
         return self::$context;
     }
-    private static CData $quadVS, $quadPS, $blurVS, $blurPS, $shaderVS, $sampler, $rasterizer, $frameBuffer, $blurBuffer, $noBackdrop;
+
+    private static CData
+        $quadVS,
+        $quadPS,
+        $blurVS,
+        $blurPS,
+        $shaderVS,
+        $sampler,
+        $rasterizer,
+        $frameBuffer,
+        $blurBuffer,
+        $noBackdrop
+    ;
     /** @var ?\WeakMap<Code, CData> each shader's pixel stage, compiled the first time it draws */
     private static ?\WeakMap $pixelShaders = null;
     /** The shaders' uniforms' cbuffer (b2), of $uniformSize bytes, made larger as a shader asks. */
@@ -108,17 +127,31 @@ final class D3d
     private array $target = [1.0, 1.0, 1.0, 1.0];
     /** @var array<string, bool> what this renderer does not draw yet and has said so */
     private array $warned = [];
-    private ?CData $bindViews = null, $bindSamplers = null, $bindBuffers = null, $frameBuf = null, $mapSub = null, $clearFloats = null, $nullViews = null, $copyBox = null;
+    private ?CData
+        $bindViews = null,
+        $bindSamplers = null,
+        $bindBuffers = null,
+        $frameBuf = null,
+        $mapSub = null,
+        $clearFloats = null,
+        $nullViews = null,
+        $copyBox = null
+    ;
 
-    public function __construct(public int $capacity = 65536)
-    {
+    public function __construct(
+        public int $capacity = 65536,
+    ) {
         self::start();
         $f = self::$f;
         [$this->quads, $this->quadsView] = $this->floatBuffer($capacity * DisplayList::FLOATS_PER_RECT);
         [$this->xforms, $this->xformsView] = $this->floatBuffer(self::TRANSFORMS * DisplayList::FLOATS_PER_TRANSFORM);
         for ($i = 0; $i < 2; $i++) {
-            $this->lists[] = new DisplayList($f->new('float[' . ($capacity * DisplayList::FLOATS_PER_RECT) . ']', false), $capacity,
-                $f->new('float[' . (self::TRANSFORMS * DisplayList::FLOATS_PER_TRANSFORM) . ']', false), self::TRANSFORMS);
+            $this->lists[] = new DisplayList(
+                $f->new('float[' . ($capacity * DisplayList::FLOATS_PER_RECT) . ']', false),
+                $capacity,
+                $f->new('float[' . (self::TRANSFORMS * DisplayList::FLOATS_PER_TRANSFORM) . ']', false),
+                self::TRANSFORMS,
+            );
         }
     }
 
@@ -129,105 +162,105 @@ final class D3d
             return self::$f;
         }
         $f = FFI::cdef(<<<'C'
-            typedef struct { void *r0[3]; void *(*GetBufferPointer)(void *self); size_t (*GetBufferSize)(void *self); } ID3DBlobVtbl;
-            typedef struct { ID3DBlobVtbl *v; } ID3DBlob;
+        typedef struct { void *r0[3]; void *(*GetBufferPointer)(void *self); size_t (*GetBufferSize)(void *self); } ID3DBlobVtbl;
+        typedef struct { ID3DBlobVtbl *v; } ID3DBlob;
 
-            typedef struct { uint32_t Count, Quality; } DXGI_SAMPLE_DESC;
-            typedef struct { uint32_t ByteWidth, Usage, BindFlags, CPUAccessFlags, MiscFlags, StructureByteStride; } D3D11_BUFFER_DESC;
-            typedef struct { uint32_t Width, Height, MipLevels, ArraySize, Format; DXGI_SAMPLE_DESC SampleDesc; uint32_t Usage, BindFlags, CPUAccessFlags, MiscFlags; } D3D11_TEXTURE2D_DESC;
-            typedef struct { uint32_t Format, ViewDimension; uint32_t u[4]; } D3D11_SHADER_RESOURCE_VIEW_DESC;
-            typedef struct { const void *pSysMem; uint32_t SysMemPitch, SysMemSlicePitch; } D3D11_SUBRESOURCE_DATA;
-            typedef struct { void *pData; uint32_t RowPitch, DepthPitch; } D3D11_MAPPED_SUBRESOURCE;
-            typedef struct { const char *SemanticName; uint32_t SemanticIndex, Format, InputSlot, AlignedByteOffset, InputSlotClass, InstanceDataStepRate; } D3D11_INPUT_ELEMENT_DESC;
-            typedef struct { int32_t DepthWritingOp0, DepthWritingOp1, DepthWritingOp2, DepthCompareFunc; } D3D11_DEPTH_STENCILOP_DESC;
-            typedef struct { int32_t DepthEnable; uint32_t DepthWriteMask, DepthFunc; int32_t StencilEnable; uint8_t StencilReadMask, StencilWriteMask; D3D11_DEPTH_STENCILOP_DESC FrontFace, BackFace; } D3D11_DEPTH_STENCIL_DESC;
-            typedef struct { int32_t BlendEnable; uint32_t SrcBlend, DestBlend, BlendOp, SrcBlendAlpha, DestBlendAlpha, BlendOpAlpha; uint8_t RenderTargetWriteMask; } D3D11_RENDER_TARGET_BLEND_DESC;
-            typedef struct { int32_t AlphaToCoverageEnable, IndependentBlendEnable; D3D11_RENDER_TARGET_BLEND_DESC RenderTarget[8]; } D3D11_BLEND_DESC;
-            typedef struct { uint32_t Filter, AddressU, AddressV, AddressW; float MipLODBias; uint32_t MaxAnisotropy, ComparisonFunc; float BorderColor[4]; float MinLOD, MaxLOD; } D3D11_SAMPLER_DESC;
-            typedef struct { uint32_t FillMode, CullMode; int32_t FrontCounterClockwise, DepthBias; float DepthBiasClamp, SlopeScaledDepthBias; int32_t DepthClipEnable, ScissorEnable, MultisampleEnable, AntialiasedLineEnable; } D3D11_RASTERIZER_DESC;
-            typedef struct { float TopLeftX, TopLeftY, Width, Height, MinDepth, MaxDepth; } D3D11_VIEWPORT;
-            typedef struct { uint32_t left, top, front, right, bottom, back; } D3D11_BOX;
-            typedef struct { uint32_t Width, Height, Format; int32_t Stereo; DXGI_SAMPLE_DESC SampleDesc; uint32_t BufferUsage, BufferCount, Scaling, SwapEffect, AlphaMode, Flags; } DXGI_SWAP_CHAIN_DESC1;
-            typedef struct { float viewport[2], atlas[2]; float scale, atlasScale, dark, flip, targetH; int32_t from; float pad[2]; } FRAME;
-            typedef struct { float dir[2]; float sigma, dstWidth; } BLUR;
+        typedef struct { uint32_t Count, Quality; } DXGI_SAMPLE_DESC;
+        typedef struct { uint32_t ByteWidth, Usage, BindFlags, CPUAccessFlags, MiscFlags, StructureByteStride; } D3D11_BUFFER_DESC;
+        typedef struct { uint32_t Width, Height, MipLevels, ArraySize, Format; DXGI_SAMPLE_DESC SampleDesc; uint32_t Usage, BindFlags, CPUAccessFlags, MiscFlags; } D3D11_TEXTURE2D_DESC;
+        typedef struct { uint32_t Format, ViewDimension; uint32_t u[4]; } D3D11_SHADER_RESOURCE_VIEW_DESC;
+        typedef struct { const void *pSysMem; uint32_t SysMemPitch, SysMemSlicePitch; } D3D11_SUBRESOURCE_DATA;
+        typedef struct { void *pData; uint32_t RowPitch, DepthPitch; } D3D11_MAPPED_SUBRESOURCE;
+        typedef struct { const char *SemanticName; uint32_t SemanticIndex, Format, InputSlot, AlignedByteOffset, InputSlotClass, InstanceDataStepRate; } D3D11_INPUT_ELEMENT_DESC;
+        typedef struct { int32_t DepthWritingOp0, DepthWritingOp1, DepthWritingOp2, DepthCompareFunc; } D3D11_DEPTH_STENCILOP_DESC;
+        typedef struct { int32_t DepthEnable; uint32_t DepthWriteMask, DepthFunc; int32_t StencilEnable; uint8_t StencilReadMask, StencilWriteMask; D3D11_DEPTH_STENCILOP_DESC FrontFace, BackFace; } D3D11_DEPTH_STENCIL_DESC;
+        typedef struct { int32_t BlendEnable; uint32_t SrcBlend, DestBlend, BlendOp, SrcBlendAlpha, DestBlendAlpha, BlendOpAlpha; uint8_t RenderTargetWriteMask; } D3D11_RENDER_TARGET_BLEND_DESC;
+        typedef struct { int32_t AlphaToCoverageEnable, IndependentBlendEnable; D3D11_RENDER_TARGET_BLEND_DESC RenderTarget[8]; } D3D11_BLEND_DESC;
+        typedef struct { uint32_t Filter, AddressU, AddressV, AddressW; float MipLODBias; uint32_t MaxAnisotropy, ComparisonFunc; float BorderColor[4]; float MinLOD, MaxLOD; } D3D11_SAMPLER_DESC;
+        typedef struct { uint32_t FillMode, CullMode; int32_t FrontCounterClockwise, DepthBias; float DepthBiasClamp, SlopeScaledDepthBias; int32_t DepthClipEnable, ScissorEnable, MultisampleEnable, AntialiasedLineEnable; } D3D11_RASTERIZER_DESC;
+        typedef struct { float TopLeftX, TopLeftY, Width, Height, MinDepth, MaxDepth; } D3D11_VIEWPORT;
+        typedef struct { uint32_t left, top, front, right, bottom, back; } D3D11_BOX;
+        typedef struct { uint32_t Width, Height, Format; int32_t Stereo; DXGI_SAMPLE_DESC SampleDesc; uint32_t BufferUsage, BufferCount, Scaling, SwapEffect, AlphaMode, Flags; } DXGI_SWAP_CHAIN_DESC1;
+        typedef struct { float viewport[2], atlas[2]; float scale, atlasScale, dark, flip, targetH; int32_t from; float pad[2]; } FRAME;
+        typedef struct { float dir[2]; float sigma, dstWidth; } BLUR;
 
-            typedef struct { void *r0[3];
-                int32_t (*CreateBuffer)(void *self, const D3D11_BUFFER_DESC *desc, const D3D11_SUBRESOURCE_DATA *init, void **out);
-                void *r4;
-                int32_t (*CreateTexture2D)(void *self, const D3D11_TEXTURE2D_DESC *desc, const D3D11_SUBRESOURCE_DATA *init, void **out);
-                void *r6;
-                int32_t (*CreateShaderResourceView)(void *self, void *resource, const D3D11_SHADER_RESOURCE_VIEW_DESC *desc, void **out);
-                void *r8;
-                int32_t (*CreateRenderTargetView)(void *self, void *resource, const void *desc, void **out);
-                int32_t (*CreateDepthStencilView)(void *self, void *resource, const void *desc, void **out);
-                int32_t (*CreateInputLayout)(void *self, const D3D11_INPUT_ELEMENT_DESC *elements, uint32_t n, const void *code, size_t codeLen, void **out);
-                int32_t (*CreateVertexShader)(void *self, const void *code, size_t n, void *linkage, void **out);
-                void *r13[2];
-                int32_t (*CreatePixelShader)(void *self, const void *code, size_t n, void *linkage, void **out);
-                void *r16[4];
-                int32_t (*CreateBlendState)(void *self, const D3D11_BLEND_DESC *desc, void **out);
-                int32_t (*CreateDepthStencilState)(void *self, const D3D11_DEPTH_STENCIL_DESC *desc, void **out);
-                int32_t (*CreateRasterizerState)(void *self, const D3D11_RASTERIZER_DESC *desc, void **out);
-                int32_t (*CreateSamplerState)(void *self, const D3D11_SAMPLER_DESC *desc, void **out);
-            } ID3D11DeviceVtbl;
-            typedef struct { ID3D11DeviceVtbl *v; } ID3D11Device;
-            typedef struct { void *r0[7];
-                void (*VSSetConstantBuffers)(void *self, uint32_t start, uint32_t n, void **buffers);
-                void (*PSSetShaderResources)(void *self, uint32_t start, uint32_t n, void **views);
-                void (*PSSetShader)(void *self, void *shader, void **instances, uint32_t n);
-                void (*PSSetSamplers)(void *self, uint32_t start, uint32_t n, void **samplers);
-                void (*VSSetShader)(void *self, void *shader, void **instances, uint32_t n);
-                void (*DrawIndexed)(void *self, uint32_t indices, uint32_t startIndex, int32_t baseVertex);
-                void (*Draw)(void *self, uint32_t vertices, uint32_t start);
-                int32_t (*Map)(void *self, void *resource, uint32_t sub, uint32_t type, uint32_t flags, D3D11_MAPPED_SUBRESOURCE *out);
-                void (*Unmap)(void *self, void *resource, uint32_t sub);
-                void (*PSSetConstantBuffers)(void *self, uint32_t start, uint32_t n, void **buffers);
-                void (*IASetInputLayout)(void *self, void *layout);
-                void (*IASetVertexBuffers)(void *self, uint32_t start, uint32_t n, void **buffers, const uint32_t *strides, const uint32_t *offsets);
-                void (*IASetIndexBuffer)(void *self, void *buffer, uint32_t format, uint32_t offset);
-                void (*DrawIndexedInstanced)(void *self, uint32_t indexCountPerInstance, uint32_t instanceCount, uint32_t startIndexLocation, int32_t baseVertexLocation, uint32_t startInstanceLocation);
-                void (*DrawInstanced)(void *self, uint32_t vertices, uint32_t instances, uint32_t startVertex, uint32_t startInstance);
-                void *r22[2];
-                void (*IASetPrimitiveTopology)(void *self, uint32_t topology);
-                void (*VSSetShaderResources)(void *self, uint32_t start, uint32_t n, void **views);
-                void *r26[7];
-                void (*OMSetRenderTargets)(void *self, uint32_t n, void **views, void *depth);
-                void *r34;
-                void (*OMSetBlendState)(void *self, void *state, const float *factor, uint32_t mask);
-                void (*OMSetDepthStencilState)(void *self, void *state, uint32_t stencilRef);
-                void *r37[6];
-                void (*RSSetState)(void *self, void *state);
-                void (*RSSetViewports)(void *self, uint32_t n, const D3D11_VIEWPORT *viewports);
-                void *r45;
-                void (*CopySubresourceRegion)(void *self, void *dst, uint32_t dstSub, uint32_t x, uint32_t y, uint32_t z, void *src, uint32_t srcSub, const D3D11_BOX *box);
-                void (*CopyResource)(void *self, void *dst, void *src);
-                void (*UpdateSubresource)(void *self, void *dst, uint32_t sub, const D3D11_BOX *box, const void *data, uint32_t rowPitch, uint32_t depthPitch);
-                void *r49;
-                void (*ClearRenderTargetView)(void *self, void *view, const float *rgba);
-                void *r51[2];
-                void (*ClearDepthStencilView)(void *self, void *view, uint32_t flags, float depth, uint8_t stencil);
-            } ID3D11DeviceContextVtbl;
-            typedef struct { ID3D11DeviceContextVtbl *v; } ID3D11DeviceContext;
-            typedef struct { void *r0[7]; int32_t (*GetAdapter)(void *self, void **adapter); } IDXGIDeviceVtbl;
-            typedef struct { IDXGIDeviceVtbl *v; } IDXGIDevice;
-            typedef struct { void *r0[6]; int32_t (*GetParent)(void *self, const void *iid, void **parent); } IDXGIObjectVtbl;
-            typedef struct { IDXGIObjectVtbl *v; } IDXGIObject;
-            typedef struct { void *r0[15];
-                int32_t (*CreateSwapChainForHwnd)(void *self, void *device, void *hwnd, const DXGI_SWAP_CHAIN_DESC1 *desc, const void *fullscreen, void *output, void **out);
-                void *r16[8];
-                int32_t (*CreateSwapChainForComposition)(void *self, void *device, const DXGI_SWAP_CHAIN_DESC1 *desc, void *output, void **out);
-            } IDXGIFactory2Vtbl;
-            typedef struct { IDXGIFactory2Vtbl *v; } IDXGIFactory2;
-            typedef struct { void *r0[8];
-                int32_t (*Present)(void *self, uint32_t sync, uint32_t flags);
-                int32_t (*GetBuffer)(void *self, uint32_t i, const void *iid, void **out);
-                void *r10[3];
-                int32_t (*ResizeBuffers)(void *self, uint32_t n, uint32_t w, uint32_t h, uint32_t format, uint32_t flags);
-            } IDXGISwapChainVtbl;
-            typedef struct { IDXGISwapChainVtbl *v; } IDXGISwapChain;
+        typedef struct { void *r0[3];
+            int32_t (*CreateBuffer)(void *self, const D3D11_BUFFER_DESC *desc, const D3D11_SUBRESOURCE_DATA *init, void **out);
+            void *r4;
+            int32_t (*CreateTexture2D)(void *self, const D3D11_TEXTURE2D_DESC *desc, const D3D11_SUBRESOURCE_DATA *init, void **out);
+            void *r6;
+            int32_t (*CreateShaderResourceView)(void *self, void *resource, const D3D11_SHADER_RESOURCE_VIEW_DESC *desc, void **out);
+            void *r8;
+            int32_t (*CreateRenderTargetView)(void *self, void *resource, const void *desc, void **out);
+            int32_t (*CreateDepthStencilView)(void *self, void *resource, const void *desc, void **out);
+            int32_t (*CreateInputLayout)(void *self, const D3D11_INPUT_ELEMENT_DESC *elements, uint32_t n, const void *code, size_t codeLen, void **out);
+            int32_t (*CreateVertexShader)(void *self, const void *code, size_t n, void *linkage, void **out);
+            void *r13[2];
+            int32_t (*CreatePixelShader)(void *self, const void *code, size_t n, void *linkage, void **out);
+            void *r16[4];
+            int32_t (*CreateBlendState)(void *self, const D3D11_BLEND_DESC *desc, void **out);
+            int32_t (*CreateDepthStencilState)(void *self, const D3D11_DEPTH_STENCIL_DESC *desc, void **out);
+            int32_t (*CreateRasterizerState)(void *self, const D3D11_RASTERIZER_DESC *desc, void **out);
+            int32_t (*CreateSamplerState)(void *self, const D3D11_SAMPLER_DESC *desc, void **out);
+        } ID3D11DeviceVtbl;
+        typedef struct { ID3D11DeviceVtbl *v; } ID3D11Device;
+        typedef struct { void *r0[7];
+            void (*VSSetConstantBuffers)(void *self, uint32_t start, uint32_t n, void **buffers);
+            void (*PSSetShaderResources)(void *self, uint32_t start, uint32_t n, void **views);
+            void (*PSSetShader)(void *self, void *shader, void **instances, uint32_t n);
+            void (*PSSetSamplers)(void *self, uint32_t start, uint32_t n, void **samplers);
+            void (*VSSetShader)(void *self, void *shader, void **instances, uint32_t n);
+            void (*DrawIndexed)(void *self, uint32_t indices, uint32_t startIndex, int32_t baseVertex);
+            void (*Draw)(void *self, uint32_t vertices, uint32_t start);
+            int32_t (*Map)(void *self, void *resource, uint32_t sub, uint32_t type, uint32_t flags, D3D11_MAPPED_SUBRESOURCE *out);
+            void (*Unmap)(void *self, void *resource, uint32_t sub);
+            void (*PSSetConstantBuffers)(void *self, uint32_t start, uint32_t n, void **buffers);
+            void (*IASetInputLayout)(void *self, void *layout);
+            void (*IASetVertexBuffers)(void *self, uint32_t start, uint32_t n, void **buffers, const uint32_t *strides, const uint32_t *offsets);
+            void (*IASetIndexBuffer)(void *self, void *buffer, uint32_t format, uint32_t offset);
+            void (*DrawIndexedInstanced)(void *self, uint32_t indexCountPerInstance, uint32_t instanceCount, uint32_t startIndexLocation, int32_t baseVertexLocation, uint32_t startInstanceLocation);
+            void (*DrawInstanced)(void *self, uint32_t vertices, uint32_t instances, uint32_t startVertex, uint32_t startInstance);
+            void *r22[2];
+            void (*IASetPrimitiveTopology)(void *self, uint32_t topology);
+            void (*VSSetShaderResources)(void *self, uint32_t start, uint32_t n, void **views);
+            void *r26[7];
+            void (*OMSetRenderTargets)(void *self, uint32_t n, void **views, void *depth);
+            void *r34;
+            void (*OMSetBlendState)(void *self, void *state, const float *factor, uint32_t mask);
+            void (*OMSetDepthStencilState)(void *self, void *state, uint32_t stencilRef);
+            void *r37[6];
+            void (*RSSetState)(void *self, void *state);
+            void (*RSSetViewports)(void *self, uint32_t n, const D3D11_VIEWPORT *viewports);
+            void *r45;
+            void (*CopySubresourceRegion)(void *self, void *dst, uint32_t dstSub, uint32_t x, uint32_t y, uint32_t z, void *src, uint32_t srcSub, const D3D11_BOX *box);
+            void (*CopyResource)(void *self, void *dst, void *src);
+            void (*UpdateSubresource)(void *self, void *dst, uint32_t sub, const D3D11_BOX *box, const void *data, uint32_t rowPitch, uint32_t depthPitch);
+            void *r49;
+            void (*ClearRenderTargetView)(void *self, void *view, const float *rgba);
+            void *r51[2];
+            void (*ClearDepthStencilView)(void *self, void *view, uint32_t flags, float depth, uint8_t stencil);
+        } ID3D11DeviceContextVtbl;
+        typedef struct { ID3D11DeviceContextVtbl *v; } ID3D11DeviceContext;
+        typedef struct { void *r0[7]; int32_t (*GetAdapter)(void *self, void **adapter); } IDXGIDeviceVtbl;
+        typedef struct { IDXGIDeviceVtbl *v; } IDXGIDevice;
+        typedef struct { void *r0[6]; int32_t (*GetParent)(void *self, const void *iid, void **parent); } IDXGIObjectVtbl;
+        typedef struct { IDXGIObjectVtbl *v; } IDXGIObject;
+        typedef struct { void *r0[15];
+            int32_t (*CreateSwapChainForHwnd)(void *self, void *device, void *hwnd, const DXGI_SWAP_CHAIN_DESC1 *desc, const void *fullscreen, void *output, void **out);
+            void *r16[8];
+            int32_t (*CreateSwapChainForComposition)(void *self, void *device, const DXGI_SWAP_CHAIN_DESC1 *desc, void *output, void **out);
+        } IDXGIFactory2Vtbl;
+        typedef struct { IDXGIFactory2Vtbl *v; } IDXGIFactory2;
+        typedef struct { void *r0[8];
+            int32_t (*Present)(void *self, uint32_t sync, uint32_t flags);
+            int32_t (*GetBuffer)(void *self, uint32_t i, const void *iid, void **out);
+            void *r10[3];
+            int32_t (*ResizeBuffers)(void *self, uint32_t n, uint32_t w, uint32_t h, uint32_t format, uint32_t flags);
+        } IDXGISwapChainVtbl;
+        typedef struct { IDXGISwapChainVtbl *v; } IDXGISwapChain;
 
-            int32_t D3D11CreateDevice(void *adapter, int32_t type, void *software, uint32_t flags, const int32_t *levels, uint32_t n, uint32_t sdk, void **device, int32_t *level, void **context);
-            C, 'd3d11.dll');
+        int32_t D3D11CreateDevice(void *adapter, int32_t type, void *software, uint32_t flags, const int32_t *levels, uint32_t n, uint32_t sdk, void **device, int32_t *level, void **context);
+        C, 'd3d11.dll');
         return self::$f = $f;
     }
 
@@ -241,7 +274,20 @@ final class D3d
         $dev = $f->new('void *');
         $ctx = $f->new('void *');
         $level = $f->new('int32_t');
-        $hr = getenv('MYPHP_D3D_WARP') === '1' ? -1 : $f->D3D11CreateDevice(null, 1 /* hardware */, null, 0x20 /* BGRA */, null, 0, 7, FFI::addr($dev), FFI::addr($level), FFI::addr($ctx));
+        $hr = getenv('MYPHP_D3D_WARP') === '1'
+            ? -1
+            : $f->D3D11CreateDevice(
+                null,
+                1 /* hardware */,
+                null,
+                0x20 /* BGRA */,
+                null,
+                0,
+                7,
+                FFI::addr($dev),
+                FFI::addr($level),
+                FFI::addr($ctx),
+            );
         if ($hr >= 0 && $level->cdata < 0xb000) {
             // a GPU of feature level 10: shader model 5 is 11's, which WARP has
             Com::release($ctx);
@@ -250,22 +296,73 @@ final class D3d
         }
         if ($hr < 0) {
             self::$warp = true;
-            $hr = $f->D3D11CreateDevice(null, 5 /* WARP */, null, 0x20, null, 0, 7, FFI::addr($dev), FFI::addr($level), FFI::addr($ctx));
+            $hr = $f->D3D11CreateDevice(
+                null,
+                5 /* WARP */,
+                null,
+                0x20,
+                null,
+                0,
+                7,
+                FFI::addr($dev),
+                FFI::addr($level),
+                FFI::addr($ctx),
+            );
             self::hr($hr, 'D3D11CreateDevice');
         }
         self::$device = Com::typed(self::$f, $dev, 'ID3D11Device *');
         self::$context = Com::typed(self::$f, $ctx, 'ID3D11DeviceContext *');
         $d = self::$device;
-        [$vs, $ps] = [self::compile(D3dShader::COMMON . "\n" . D3dShader::QUAD, 'quad', 'vs', 'vs_5_0'), self::compile(D3dShader::COMMON . "\n" . D3dShader::QUAD, 'quad', 'ps', 'ps_5_0')];
-        self::$quadVS = self::make(fn($out) => ($d->v->CreateVertexShader)($d, $vs, strlen($vs), null, $out), 'CreateVertexShader');
-        self::$quadPS = self::make(fn($out) => ($d->v->CreatePixelShader)($d, $ps, strlen($ps), null, $out), 'CreatePixelShader');
+        [$vs, $ps] = [
+            self::compile(D3dShader::COMMON . "\n" . D3dShader::QUAD, 'quad', 'vs', 'vs_5_0'),
+            self::compile(D3dShader::COMMON . "\n" . D3dShader::QUAD, 'quad', 'ps', 'ps_5_0'),
+        ];
+        self::$quadVS = self::make(fn($out) => ($d->v->CreateVertexShader)(
+            $d,
+            $vs,
+            strlen($vs),
+            null,
+            $out,
+        ), 'CreateVertexShader');
+        self::$quadPS = self::make(fn($out) => ($d->v->CreatePixelShader)(
+            $d,
+            $ps,
+            strlen($ps),
+            null,
+            $out,
+        ), 'CreatePixelShader');
         $vs = self::compile(D3dShader::COMMON . "\n" . D3dShader::SHADER_VERTEX, 'shader', 'svs', 'vs_5_0');
-        self::$shaderVS = self::make(fn($out) => ($d->v->CreateVertexShader)($d, $vs, strlen($vs), null, $out), 'CreateVertexShader');
+        self::$shaderVS = self::make(fn($out) => ($d->v->CreateVertexShader)(
+            $d,
+            $vs,
+            strlen($vs),
+            null,
+            $out,
+        ), 'CreateVertexShader');
         self::$pixelShaders = new \WeakMap();
-        [$vs, $ps] = [self::compile(D3dShader::BLUR, 'blur', 'vs', 'vs_5_0'), self::compile(D3dShader::BLUR, 'blur', 'ps', 'ps_5_0')];
-        self::$blurVS = self::make(fn($out) => ($d->v->CreateVertexShader)($d, $vs, strlen($vs), null, $out), 'CreateVertexShader');
-        self::$blurPS = self::make(fn($out) => ($d->v->CreatePixelShader)($d, $ps, strlen($ps), null, $out), 'CreatePixelShader');
-        foreach (['blend' => [self::BLEND_SRC_ALPHA, self::BLEND_ONE], 'canvas' => [self::BLEND_SRC_ALPHA, self::BLEND_ONE], 'hole' => [self::BLEND_ZERO, self::BLEND_ZERO]] as $name => [$src, $srcAlpha]) {
+        [$vs, $ps] = [
+            self::compile(D3dShader::BLUR, 'blur', 'vs', 'vs_5_0'),
+            self::compile(D3dShader::BLUR, 'blur', 'ps', 'ps_5_0'),
+        ];
+        self::$blurVS = self::make(fn($out) => ($d->v->CreateVertexShader)(
+            $d,
+            $vs,
+            strlen($vs),
+            null,
+            $out,
+        ), 'CreateVertexShader');
+        self::$blurPS = self::make(fn($out) => ($d->v->CreatePixelShader)(
+            $d,
+            $ps,
+            strlen($ps),
+            null,
+            $out,
+        ), 'CreatePixelShader');
+        foreach ([
+            'blend' => [self::BLEND_SRC_ALPHA, self::BLEND_ONE],
+            'canvas' => [self::BLEND_SRC_ALPHA, self::BLEND_ONE],
+            'hole' => [self::BLEND_ZERO, self::BLEND_ZERO],
+        ] as $name => [$src, $srcAlpha]) {
             $b = $f->new('D3D11_BLEND_DESC');
             $t = $b->RenderTarget[0];
             $t->BlendEnable = 1;
@@ -276,7 +373,11 @@ final class D3d
             $t->DestBlendAlpha = self::BLEND_INV_SRC_ALPHA;
             $t->BlendOpAlpha = self::BLEND_OP_ADD;
             $t->RenderTargetWriteMask = 0xF;
-            self::$blends[$name] = self::make(fn($out) => ($d->v->CreateBlendState)($d, FFI::addr($b), $out), 'CreateBlendState');
+            self::$blends[$name] = self::make(fn($out) => ($d->v->CreateBlendState)(
+                $d,
+                FFI::addr($b),
+                $out,
+            ), 'CreateBlendState');
         }
         $s = $f->new('D3D11_SAMPLER_DESC');
         $s->Filter = 0x15;
@@ -284,31 +385,64 @@ final class D3d
         $s->MaxAnisotropy = 1;
         $s->ComparisonFunc = 1;
         $s->MaxLOD = 3.402823466e+38;
-        self::$sampler = self::make(fn($out) => ($d->v->CreateSamplerState)($d, FFI::addr($s), $out), 'CreateSamplerState');
+        self::$sampler = self::make(fn($out) => ($d->v->CreateSamplerState)(
+            $d,
+            FFI::addr($s),
+            $out,
+        ), 'CreateSamplerState');
         $r = $f->new('D3D11_RASTERIZER_DESC');
         $r->FillMode = 3;
         $r->CullMode = 1;
         $r->DepthClipEnable = 1;
-        self::$rasterizer = self::make(fn($out) => ($d->v->CreateRasterizerState)($d, FFI::addr($r), $out), 'CreateRasterizerState');
+        self::$rasterizer = self::make(fn($out) => ($d->v->CreateRasterizerState)(
+            $d,
+            FFI::addr($r),
+            $out,
+        ), 'CreateRasterizerState');
         $cb = $f->new('D3D11_BUFFER_DESC');
         $cb->ByteWidth = FFI::sizeof($f->type('FRAME'));
         $cb->Usage = self::USAGE_DYNAMIC;
         $cb->BindFlags = self::BIND_CONSTANT_BUFFER;
         $cb->CPUAccessFlags = self::CPU_WRITE;
-        self::$frameBuffer = self::make(fn($out) => ($d->v->CreateBuffer)($d, FFI::addr($cb), null, $out), 'CreateBuffer (constants)');
+        self::$frameBuffer = self::make(fn($out) => ($d->v->CreateBuffer)(
+            $d,
+            FFI::addr($cb),
+            null,
+            $out,
+        ), 'CreateBuffer (constants)');
         $cb->ByteWidth = FFI::sizeof($f->type('BLUR'));
-        self::$blurBuffer = self::make(fn($out) => ($d->v->CreateBuffer)($d, FFI::addr($cb), null, $out), 'CreateBuffer (blur constants)');
+        self::$blurBuffer = self::make(fn($out) => ($d->v->CreateBuffer)(
+            $d,
+            FFI::addr($cb),
+            null,
+            $out,
+        ), 'CreateBuffer (blur constants)');
         [, self::$noBackdrop] = self::texture(1, 1, self::R8G8B8A8_UNORM, 1, self::BIND_SHADER_RESOURCE, true);
     }
 
     /** HLSL $src's $entry compiled for $target: its bytecode. A compiler's errors, on one line, are the exception's. */
     public static function compile(string $src, string $name, string $entry, string $target): string
     {
-        $c = FFI::cdef('int32_t D3DCompile(const char *src, size_t n, const char *name, const void *defines, void *include, const char *entry, const char *target, uint32_t f1, uint32_t f2, void **code, void **errors);', 'd3dcompiler_47.dll');
+        $c = FFI::cdef(
+            'int32_t D3DCompile(const char *src, size_t n, const char *name, const void *defines, void *include, const char *entry, const char *target, uint32_t f1, uint32_t f2, void **code, void **errors);',
+            'd3dcompiler_47.dll',
+        );
         $f = self::ffi();
         $code = $c->new('void *');
         $errors = $c->new('void *');
-        $hr = $c->D3DCompile($src, strlen($src), $name, null, null, $entry, $target, 1 << 15 /* optimization level 3 */, 0, FFI::addr($code), FFI::addr($errors));
+        $hr = $c->D3DCompile(
+            $src,
+            strlen($src),
+            $name,
+            null,
+            null,
+            $entry,
+            $target,
+            1 << 15 /* optimization level 3 */,
+            0,
+            FFI::addr($code),
+            FFI::addr($errors),
+        );
         $text = static function (CData $p) use ($f): string {
             $b = $f->cast('ID3DBlob *', Mem::addr($p));
             $s = FFI::string(($b->v->GetBufferPointer)($b), ($b->v->GetBufferSize)($b));
@@ -317,7 +451,14 @@ final class D3d
         };
         $messages = FFI::isNull($errors) ? '' : $text($errors);
         if ($hr < 0) {
-            throw new RuntimeException(sprintf('myphp: HLSL %s %s (%s) failed (HRESULT 0x%08X): %s', $name, $entry, $target, $hr & 0xFFFFFFFF, trim(strtr($messages, ["\r" => '', "\n" => ' | ']), ' |')));
+            throw new RuntimeException(sprintf(
+                'myphp: HLSL %s %s (%s) failed (HRESULT 0x%08X): %s',
+                $name,
+                $entry,
+                $target,
+                $hr & 0xFFFFFFFF,
+                trim(strtr($messages, ["\r" => '', "\n" => ' | ']), ' |'),
+            ));
         }
         return $text($code);
     }
@@ -337,7 +478,16 @@ final class D3d
         self::$atlas = $atlas;
         Com::release(self::$atlasView);
         Com::release(self::$atlasTexture);
-        [self::$atlasTexture, self::$atlasView] = self::texture($atlas->w, $atlas->h, self::R8_UNORM, 1, self::BIND_SHADER_RESOURCE, false, $atlas->pix, $atlas->w);
+        [self::$atlasTexture, self::$atlasView] = self::texture(
+            $atlas->w,
+            $atlas->h,
+            self::R8_UNORM,
+            1,
+            self::BIND_SHADER_RESOURCE,
+            false,
+            $atlas->pix,
+            $atlas->w,
+        );
         $atlas->dirty = false;
     }
 
@@ -359,7 +509,14 @@ final class D3d
         self::$images = $images;
         Com::release(self::$imagesView);
         Com::release(self::$imagesTexture);
-        [self::$imagesTexture, self::$imagesView] = self::texture($images->w, $images->h, self::R8G8B8A8_UNORM, ImageAtlas::MAX + CanvasAtlas::PAGES, self::BIND_SHADER_RESOURCE, true);
+        [self::$imagesTexture, self::$imagesView] = self::texture(
+            $images->w,
+            $images->h,
+            self::R8G8B8A8_UNORM,
+            ImageAtlas::MAX + CanvasAtlas::PAGES,
+            self::BIND_SHADER_RESOURCE,
+            true,
+        );
         foreach ($images->pages as $i => $page) {
             self::uploadRows(self::$imagesTexture, ImageAtlas::slice("image:$i"), $page, 0, $page->h);
             $page->dirty = false;
@@ -393,7 +550,9 @@ final class D3d
     {
         $f = self::$f;
         $d = self::$device;
-        $dxgi = Com::query($d, self::IID_DXGIDEVICE) ?? throw new RuntimeException('myphp: Direct3D 11: the device is no IDXGIDevice');
+        $dxgi = Com::query($d, self::IID_DXGIDEVICE) ?? throw new RuntimeException(
+            'myphp: Direct3D 11: the device is no IDXGIDevice',
+        );
         $adapter = $f->new('void *');
         $dx = Com::typed(self::$f, $dxgi, 'IDXGIDevice *');
         $hr = ($dx->v->GetAdapter)($dx, FFI::addr($adapter));
@@ -439,15 +598,17 @@ final class D3d
     private function compose(CData $hwnd, CData $chain): void
     {
         $c = FFI::cdef(<<<'C'
-            typedef struct { void *r0[3]; int32_t (*Commit)(void *self); void *r4[2]; int32_t (*CreateTargetForHwnd)(void *self, void *hwnd, int32_t topmost, void **target); int32_t (*CreateVisual)(void *self, void **visual); } IDCompositionDeviceVtbl;
-            typedef struct { IDCompositionDeviceVtbl *v; } IDCompositionDevice;
-            typedef struct { void *r0[3]; int32_t (*SetRoot)(void *self, void *visual); } IDCompositionTargetVtbl;
-            typedef struct { IDCompositionTargetVtbl *v; } IDCompositionTarget;
-            typedef struct { void *r0[15]; int32_t (*SetContent)(void *self, void *content); } IDCompositionVisualVtbl;
-            typedef struct { IDCompositionVisualVtbl *v; } IDCompositionVisual;
-            int32_t DCompositionCreateDevice(void *dxgi, const void *iid, void **out);
-            C, 'dcomp.dll');
-        $dxgi = Com::query(self::$device, self::IID_DXGIDEVICE) ?? throw new RuntimeException('myphp: Direct3D 11: the device is no IDXGIDevice');
+        typedef struct { void *r0[3]; int32_t (*Commit)(void *self); void *r4[2]; int32_t (*CreateTargetForHwnd)(void *self, void *hwnd, int32_t topmost, void **target); int32_t (*CreateVisual)(void *self, void **visual); } IDCompositionDeviceVtbl;
+        typedef struct { IDCompositionDeviceVtbl *v; } IDCompositionDevice;
+        typedef struct { void *r0[3]; int32_t (*SetRoot)(void *self, void *visual); } IDCompositionTargetVtbl;
+        typedef struct { IDCompositionTargetVtbl *v; } IDCompositionTarget;
+        typedef struct { void *r0[15]; int32_t (*SetContent)(void *self, void *content); } IDCompositionVisualVtbl;
+        typedef struct { IDCompositionVisualVtbl *v; } IDCompositionVisual;
+        int32_t DCompositionCreateDevice(void *dxgi, const void *iid, void **out);
+        C, 'dcomp.dll');
+        $dxgi = Com::query(self::$device, self::IID_DXGIDEVICE) ?? throw new RuntimeException(
+            'myphp: Direct3D 11: the device is no IDXGIDevice',
+        );
         $out = $c->new('void *');
         $iid = Com::guid('c37ea93a-e7aa-450d-b16f-9746cb0407f3'); // IDCompositionDevice
         $hr = $c->DCompositionCreateDevice($dxgi, FFI::addr($iid), FFI::addr($out));
@@ -456,7 +617,10 @@ final class D3d
         $dev = Com::typed($c, $out, 'IDCompositionDevice *');
         $this->composition[] = Com::typed($c, $out, 'void *');
         $target = $c->new('void *');
-        self::hr(($dev->v->CreateTargetForHwnd)($dev, $hwnd, 0, FFI::addr($target)), 'IDCompositionDevice::CreateTargetForHwnd');
+        self::hr(
+            ($dev->v->CreateTargetForHwnd)($dev, $hwnd, 0, FFI::addr($target)),
+            'IDCompositionDevice::CreateTargetForHwnd',
+        );
         $this->composition[] = Com::typed($c, $target, 'void *');
         $visual = $c->new('void *');
         self::hr(($dev->v->CreateVisual)($dev, FFI::addr($visual)), 'IDCompositionDevice::CreateVisual');
@@ -534,7 +698,17 @@ final class D3d
         $f = self::$f;
         $d = self::$device;
         $c = self::$context;
-        [$tex, $view] = self::texture($pw, $ph, self::B8G8R8A8_UNORM, 1, self::BIND_RENDER_TARGET, false, null, 0, true);
+        [$tex, $view] = self::texture(
+            $pw,
+            $ph,
+            self::B8G8R8A8_UNORM,
+            1,
+            self::BIND_RENDER_TARGET,
+            false,
+            null,
+            0,
+            true,
+        );
         $this->drawList($list, $tex, $view, $pw, $ph, $scale, $clear);
         $desc = $f->new('D3D11_TEXTURE2D_DESC');
         $desc->Width = $pw;
@@ -545,14 +719,19 @@ final class D3d
         $desc->SampleDesc->Count = 1;
         $desc->Usage = self::USAGE_STAGING;
         $desc->CPUAccessFlags = self::CPU_READ;
-        $staging = self::make(fn($out) => ($d->v->CreateTexture2D)($d, FFI::addr($desc), null, $out), 'CreateTexture2D (staging)');
+        $staging = self::make(fn($out) => ($d->v->CreateTexture2D)(
+            $d,
+            FFI::addr($desc),
+            null,
+            $out,
+        ), 'CreateTexture2D (staging)');
         ($c->v->CopyResource)($c, $staging, $tex);
         $m = $f->new('D3D11_MAPPED_SUBRESOURCE');
         self::hr(($c->v->Map)($c, $staging, 0, self::MAP_READ, 0, FFI::addr($m)), 'Map (read back)');
         $at = Mem::addr($m->pData);
         $out = '';
         for ($y = 0; $y < $ph; $y++) {
-            $out .= FFI::string($f->cast('char *', $at + $y * $m->RowPitch), $pw * 4);
+            $out .= FFI::string($f->cast('char *', $at + ($y * $m->RowPitch)), $pw * 4);
         }
         ($c->v->Unmap)($c, $staging, 0);
         foreach ([$staging, $view, $tex] as $o) {
@@ -562,8 +741,15 @@ final class D3d
     }
 
     /** Draws $list into $texture through its render target's $view ($pw × $ph): one pass, split at each glass quad, which reads what is below it blurred. */
-    private function drawList(DisplayList $list, CData $texture, CData $view, int $pw, int $ph, float $scale, array $clear): void
-    {
+    private function drawList(
+        DisplayList $list,
+        CData $texture,
+        CData $view,
+        int $pw,
+        int $ph,
+        float $scale,
+        array $clear,
+    ): void {
         $f = self::$f;
         $c = self::$context;
         $list->showWide(false);
@@ -572,10 +758,15 @@ final class D3d
             $this->renderCanvas($canvas);
         }
         $this->prepareShaders($list);
-        $this->target = [$pw / $scale, $ph / $scale, $scale, (float)$ph];
+        $this->target = [$pw / $scale, $ph / $scale, $scale, (float) $ph];
         self::renderTo($view, $pw, $ph);
         $rgba = $f->new('float[4]');
-        [$rgba[0], $rgba[1], $rgba[2], $rgba[3]] = [$clear[0] * $clear[3], $clear[1] * $clear[3], $clear[2] * $clear[3], $clear[3]];
+        [$rgba[0], $rgba[1], $rgba[2], $rgba[3]] = [
+            $clear[0] * $clear[3],
+            $clear[1] * $clear[3],
+            $clear[2] * $clear[3],
+            $clear[3],
+        ];
         ($c->v->ClearRenderTargetView)($c, $view, $rgba);
         if ($list->n === 0) {
             return;
@@ -621,8 +812,19 @@ final class D3d
         if ($this->backdropSize !== [$pw, $ph]) {
             $this->releaseGlass();
             [$hw, $hh] = [max(1, intdiv($pw, 2)), max(1, intdiv($ph, 2))];
-            [$snapshot, $snapshotView] = self::texture($pw, $ph, self::B8G8R8A8_UNORM, 1, self::BIND_SHADER_RESOURCE, false);
-            $this->glass = ['snapshot' => [$snapshot, null, $snapshotView], 'temp' => self::targetTexture($hw, $hh), 'backdrop' => self::targetTexture($hw, $hh)];
+            [$snapshot, $snapshotView] = self::texture(
+                $pw,
+                $ph,
+                self::B8G8R8A8_UNORM,
+                1,
+                self::BIND_SHADER_RESOURCE,
+                false,
+            );
+            $this->glass = [
+                'snapshot' => [$snapshot, null, $snapshotView],
+                'temp' => self::targetTexture($hw, $hh),
+                'backdrop' => self::targetTexture($hw, $hh),
+            ];
             $this->backdropSize = [$pw, $ph];
         }
         // none of these read as the blur writes them: the shaders let go of the backdrop, the output of the target, first
@@ -647,7 +849,10 @@ final class D3d
         $b = $f->new('BLUR');
         [$b->dir[0], $b->dir[1], $b->sigma, $b->dstWidth] = [$dx, $dy, $sigma, $w];
         $m = $f->new('D3D11_MAPPED_SUBRESOURCE');
-        self::hr(($c->v->Map)($c, self::$blurBuffer, 0, self::MAP_WRITE_DISCARD, 0, FFI::addr($m)), 'Map (blur constants)');
+        self::hr(
+            ($c->v->Map)($c, self::$blurBuffer, 0, self::MAP_WRITE_DISCARD, 0, FFI::addr($m)),
+            'Map (blur constants)',
+        );
         FFI::memcpy($m->pData, $b, FFI::sizeof($b));
         ($c->v->Unmap)($c, self::$blurBuffer, 0);
         ($c->v->IASetPrimitiveTopology)($c, self::TRIANGLELIST);
@@ -678,7 +883,7 @@ final class D3d
     private function renderCanvas(Canvas $c): void
     {
         if ($c->loose()) {
-            $this->warnOnce("canvases larger than a page");
+            $this->warnOnce('canvases larger than a page');
             return;
         }
         $f = self::$f;
@@ -698,7 +903,7 @@ final class D3d
         $list = $c->list;
         if ($list !== null && $list->n > 0) {
             self::renderTo($target[1], $c->w, $c->h);
-            $this->target = [(float)$c->w, (float)$c->h, 1.0, (float)$c->h];
+            $this->target = [(float) $c->w, (float) $c->h, 1.0, (float) $c->h];
             $this->upload($this->quads, $list->buf, $list->n * DisplayList::FLOATS_PER_RECT * 4);
             $this->upload($this->xforms, $list->xforms, $list->transforms * DisplayList::FLOATS_PER_TRANSFORM * 4);
             $this->bind();
@@ -746,7 +951,13 @@ final class D3d
         foreach ($list->shaders as $d => [, , , $images]) {
             $ts = [];
             foreach ($images as $img) {
-                $ts[] = $img === null ? self::$noBackdrop : ($img->canvas !== null ? $copied[spl_object_id($img)] ??= $this->canvasTexture($img->canvas) : $this->imageTexture($img));
+                $ts[] = $img === null
+                    ? self::$noBackdrop
+                    : (
+                        $img->canvas !== null
+                            ? ($copied[spl_object_id($img)] ??= $this->canvasTexture($img->canvas))
+                            : $this->imageTexture($img)
+                    );
             }
             $this->shaderTextures[$d] = $ts;
         }
@@ -764,7 +975,16 @@ final class D3d
             Com::release($view);
             Com::release($tex);
         }
-        [$tex, $view] = self::texture($img->w, $img->h, self::R8G8B8A8_UNORM, 1, self::BIND_SHADER_RESOURCE, false, self::$f->cast('void *', $img->address()), $img->w * 4);
+        [$tex, $view] = self::texture(
+            $img->w,
+            $img->h,
+            self::R8G8B8A8_UNORM,
+            1,
+            self::BIND_SHADER_RESOURCE,
+            false,
+            self::$f->cast('void *', $img->address()),
+            $img->w * 4,
+        );
         $img->uploaded();
         $this->imageTextures[$img] = [$tex, $view, $img->version];
         return $view;
@@ -774,13 +994,27 @@ final class D3d
     private function canvasTexture(Canvas $c): CData
     {
         $this->canvasTextures ??= new \WeakMap();
-        $this->canvasTextures[$c] ??= self::texture($c->w, $c->h, self::R8G8B8A8_UNORM, 1, self::BIND_SHADER_RESOURCE, true);
+        $this->canvasTextures[$c] ??= self::texture(
+            $c->w,
+            $c->h,
+            self::R8G8B8A8_UNORM,
+            1,
+            self::BIND_SHADER_RESOURCE,
+            true,
+        );
         [$tex, $view] = $this->canvasTextures[$c];
         if ($c->slot !== null && self::$imagesTexture !== null) {
             [$u, $v, $page] = $c->slot;
             $f = self::$f;
             $box = $this->copyBox ??= $f->new('D3D11_BOX');
-            [$box->left, $box->top, $box->front, $box->right, $box->bottom, $box->back] = [$u, $v, 0, $u + $c->w, $v + $c->h, 1];
+            [$box->left, $box->top, $box->front, $box->right, $box->bottom, $box->back] = [
+                $u,
+                $v,
+                0,
+                $u + $c->w,
+                $v + $c->h,
+                1,
+            ];
             $ctx = self::$context;
             ($ctx->v->CopySubresourceRegion)($ctx, $tex, 0, 0, 0, 0, self::$imagesTexture, $page, FFI::addr($box));
         }
@@ -803,19 +1037,23 @@ final class D3d
         if ($code->backdrop) {
             $blur = 0.0;
             foreach ($list->glass as [$gAt, $sigma]) {
-                if ($gAt === $at) { $blur = $sigma; }
+                if ($gAt === $at) {
+                    $blur = $sigma;
+                }
             }
             if ($premultiplied || $this->glass === []) {
                 $textures[2] = self::$noBackdrop;
             } else {
                 $textures[2] = $blur > 0 ? $this->glass['backdrop'][2] : $this->glass['snapshot'][2];
                 [$w, $h] = $this->backdropSize;
-                if ($blur > 0) { [$w, $h] = [max(1, intdiv($w, 2)), max(1, intdiv($h, 2))]; }
+                if ($blur > 0) {
+                    [$w, $h] = [max(1, intdiv($w, 2)), max(1, intdiv($h, 2))];
+                }
                 $put = function (int $word, float $v) use (&$bytes, $code): void {
                     $bytes = substr_replace($bytes, pack('g', $v), $code->lanes[$word], 4);
                 };
-                $put(Shader::BACKDROP_SIZE_WORD, (float)$w);
-                $put(Shader::BACKDROP_SIZE_WORD + 1, (float)$h);
+                $put(Shader::BACKDROP_SIZE_WORD, (float) $w);
+                $put(Shader::BACKDROP_SIZE_WORD + 1, (float) $h);
                 $put(Shader::AREA_WORD, 0.0);
                 $put(Shader::AREA_WORD + 1, 0.0);
                 $put(Shader::AREA_WORD + 2, $blur > 0 ? 2.0 : 1.0);
@@ -832,11 +1070,19 @@ final class D3d
                 $desc->BindFlags = self::BIND_CONSTANT_BUFFER;
                 $desc->CPUAccessFlags = self::CPU_WRITE;
                 $d3 = self::$device;
-                self::$uniformBuffer = self::make(fn($out) => ($d3->v->CreateBuffer)($d3, FFI::addr($desc), null, $out), 'CreateBuffer (uniforms)');
+                self::$uniformBuffer = self::make(fn($out) => ($d3->v->CreateBuffer)(
+                    $d3,
+                    FFI::addr($desc),
+                    null,
+                    $out,
+                ), 'CreateBuffer (uniforms)');
                 self::$uniformSize = $desc->ByteWidth;
             }
             $m = $f->new('D3D11_MAPPED_SUBRESOURCE');
-            self::hr(($c->v->Map)($c, self::$uniformBuffer, 0, self::MAP_WRITE_DISCARD, 0, FFI::addr($m)), 'Map (uniforms)');
+            self::hr(
+                ($c->v->Map)($c, self::$uniformBuffer, 0, self::MAP_WRITE_DISCARD, 0, FFI::addr($m)),
+                'Map (uniforms)',
+            );
             FFI::memcpy($m->pData, $bytes, strlen($bytes));
             ($c->v->Unmap)($c, self::$uniformBuffer, 0);
             $one = $f->new('void *[1]');
@@ -857,9 +1103,26 @@ final class D3d
     private static function pixelShader(Code $code): CData
     {
         if (!isset(self::$pixelShaders[$code])) {
-            $ps = self::compile(D3dShader::COMMON . "\n" . D3dShader::SHADER_VERTEX . "\n" . $code->source . "\n" . D3dShader::SHADER_PIXEL, 'shader', 'sps', 'ps_5_0');
+            $ps = self::compile(
+                D3dShader::COMMON
+                . "\n"
+                . D3dShader::SHADER_VERTEX
+                . "\n"
+                . $code->source
+                . "\n"
+                . D3dShader::SHADER_PIXEL,
+                'shader',
+                'sps',
+                'ps_5_0',
+            );
             $d = self::$device;
-            self::$pixelShaders[$code] = self::make(fn($out) => ($d->v->CreatePixelShader)($d, $ps, strlen($ps), null, $out), 'CreatePixelShader (shader)');
+            self::$pixelShaders[$code] = self::make(fn($out) => ($d->v->CreatePixelShader)(
+                $d,
+                $ps,
+                strlen($ps),
+                null,
+                $out,
+            ), 'CreatePixelShader (shader)');
         }
         return self::$pixelShaders[$code];
     }
@@ -868,8 +1131,23 @@ final class D3d
     private static function targetTexture(int $w, int $h, int $format = self::B8G8R8A8_UNORM): array
     {
         $d = self::$device;
-        [$tex, $target] = self::texture($w, $h, $format, 1, self::BIND_RENDER_TARGET | self::BIND_SHADER_RESOURCE, false, null, 0, true);
-        $view = self::make(fn($out) => ($d->v->CreateShaderResourceView)($d, $tex, null, $out), 'CreateShaderResourceView');
+        [$tex, $target] = self::texture(
+            $w,
+            $h,
+            $format,
+            1,
+            self::BIND_RENDER_TARGET | self::BIND_SHADER_RESOURCE,
+            false,
+            null,
+            0,
+            true,
+        );
+        $view = self::make(fn($out) => ($d->v->CreateShaderResourceView)(
+            $d,
+            $tex,
+            null,
+            $out,
+        ), 'CreateShaderResourceView');
         return [$tex, $target, $view];
     }
 
@@ -889,10 +1167,14 @@ final class D3d
     {
         $runs = [];
         foreach ($list->holes as [$h, $slots]) {
-            if ($h >= $from && $h < $from + $count) { $runs[] = [$h, $slots, -1]; }
+            if ($h >= $from && $h < ($from + $count)) {
+                $runs[] = [$h, $slots, -1];
+            }
         }
         foreach ($list->shaderRuns as $r) {
-            if ($r[0] >= $from && $r[0] < $from + $count) { $runs[] = $r; }
+            if ($r[0] >= $from && $r[0] < ($from + $count)) {
+                $runs[] = $r;
+            }
         }
         usort($runs, fn(array $a, array $b): int => $a[0] <=> $b[0]);
         $at = $from;
@@ -918,7 +1200,13 @@ final class D3d
         ($c->v->PSSetShader)($c, self::$quadPS, null, 0);
         ($c->v->RSSetState)($c, self::$rasterizer);
         $views = $this->bindViews ??= $f->new('void *[5]');
-        foreach ([$this->quadsView, $this->xformsView, self::$atlasView, self::$imagesView, $this->glass['backdrop'][2] ?? self::$noBackdrop] as $i => $v) {
+        foreach ([
+            $this->quadsView,
+            $this->xformsView,
+            self::$atlasView,
+            self::$imagesView,
+            $this->glass['backdrop'][2] ?? self::$noBackdrop,
+        ] as $i => $v) {
             $views[$i] = $v;
         }
         ($c->v->VSSetShaderResources)($c, 0, 5, $views);
@@ -944,8 +1232,8 @@ final class D3d
         $frame = $this->frameBuf ??= $f->new('FRAME');
         $frame->viewport[0] = $vw;
         $frame->viewport[1] = $vh;
-        $frame->atlas[0] = (float)(self::$atlas?->w ?? 1);
-        $frame->atlas[1] = (float)(self::$atlas?->h ?? 1);
+        $frame->atlas[0] = (float) (self::$atlas?->w ?? 1);
+        $frame->atlas[1] = (float) (self::$atlas?->h ?? 1);
         $frame->scale = $scale;
         $frame->atlasScale = $this->atlasScale;
         $frame->dark = $this->dark;
@@ -983,7 +1271,13 @@ final class D3d
         }
         foreach (self::$images?->pages ?? [] as $i => $page) {
             if ($page->dirty) {
-                self::uploadRows(self::$imagesTexture, ImageAtlas::slice("image:$i"), $page, $page->dirtyFrom, $page->dirtyTo);
+                self::uploadRows(
+                    self::$imagesTexture,
+                    ImageAtlas::slice("image:$i"),
+                    $page,
+                    $page->dirtyFrom,
+                    $page->dirtyTo,
+                );
                 $page->dirty = false;
             }
         }
@@ -1003,7 +1297,15 @@ final class D3d
         $box->back = 1;
         $pitch = $a->w * $a->bpp;
         $c = self::$context;
-        ($c->v->UpdateSubresource)($c, $texture, $layer, FFI::addr($box), $f->cast('void *', Mem::addr($a->pix) + $from * $pitch), $pitch, 0);
+        ($c->v->UpdateSubresource)(
+            $c,
+            $texture,
+            $layer,
+            FFI::addr($box),
+            $f->cast('void *', Mem::addr($a->pix) + ($from * $pitch)),
+            $pitch,
+            0,
+        );
     }
 
     /** A dynamic buffer of $floats floats the shaders read as float4s, and its view. @return array{0: CData, 1: CData} */
@@ -1021,7 +1323,12 @@ final class D3d
         $v->Format = self::R32G32B32A32_FLOAT;
         $v->ViewDimension = self::SRV_BUFFER;
         $v->u[1] = intdiv($floats, 4);
-        $view = self::make(fn($out) => ($d->v->CreateShaderResourceView)($d, $buffer, FFI::addr($v), $out), 'CreateShaderResourceView (buffer)');
+        $view = self::make(fn($out) => ($d->v->CreateShaderResourceView)(
+            $d,
+            $buffer,
+            FFI::addr($v),
+            $out,
+        ), 'CreateShaderResourceView (buffer)');
         return [$buffer, $view];
     }
 
@@ -1031,8 +1338,17 @@ final class D3d
      * a row) or zeros ($zero), and its view: a render target's ($target) or
      * the shaders'. @return array{0: CData, 1: CData}
      */
-    private static function texture(int $w, int $h, int $format, int $layers, int $bind, bool $zero, ?CData $pixels = null, int $pitch = 0, bool $target = false): array
-    {
+    private static function texture(
+        int $w,
+        int $h,
+        int $format,
+        int $layers,
+        int $bind,
+        bool $zero,
+        ?CData $pixels = null,
+        int $pitch = 0,
+        bool $target = false,
+    ): array {
         $f = self::$f;
         $d = self::$device;
         $desc = $f->new('D3D11_TEXTURE2D_DESC');
@@ -1055,7 +1371,10 @@ final class D3d
             }
             $init = $f->new("D3D11_SUBRESOURCE_DATA[$layers]");
             for ($i = 0; $i < $layers; $i++) {
-                $init[$i]->pSysMem = $f->cast('void *', Mem::addr($pixels) + ($keep !== null ? $i * $w * $h * $bpp : 0));
+                $init[$i]->pSysMem = $f->cast(
+                    'void *',
+                    Mem::addr($pixels) + ($keep !== null ? $i * $w * $h * $bpp : 0),
+                );
                 $init[$i]->SysMemPitch = $pitch;
                 $init[$i]->SysMemSlicePitch = $pitch * $h;
             }
@@ -1063,7 +1382,12 @@ final class D3d
         $tex = self::make(fn($out) => ($d->v->CreateTexture2D)($d, FFI::addr($desc), $init, $out), 'CreateTexture2D');
         $view = $target
             ? self::make(fn($out) => ($d->v->CreateRenderTargetView)($d, $tex, null, $out), 'CreateRenderTargetView')
-            : self::make(fn($out) => ($d->v->CreateShaderResourceView)($d, $tex, null, $out), 'CreateShaderResourceView');
+            : self::make(fn($out) => ($d->v->CreateShaderResourceView)(
+                $d,
+                $tex,
+                null,
+                $out,
+            ), 'CreateShaderResourceView');
         return [$tex, $view];
     }
 
@@ -1087,7 +1411,15 @@ final class D3d
             }
         }
         $this->imageTextures = $this->canvasTextures = null;
-        foreach ([$this->backBuffer, $this->backTexture, $this->swapChain, $this->quadsView, $this->quads, $this->xformsView, $this->xforms] as $o) {
+        foreach ([
+            $this->backBuffer,
+            $this->backTexture,
+            $this->swapChain,
+            $this->quadsView,
+            $this->quads,
+            $this->xformsView,
+            $this->xforms,
+        ] as $o) {
             Com::release($o);
         }
         $this->backBuffer = $this->backTexture = $this->swapChain = null;

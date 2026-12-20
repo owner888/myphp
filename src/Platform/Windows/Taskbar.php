@@ -1,11 +1,13 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Windows;
 
 use FFI;
 use FFI\CData;
-use MyPHP\Native\{Com, Mem};
+use MyPHP\Native\Com;
+use MyPHP\Native\Mem;
 
 /**
  * The windows' taskbar buttons: their progress, through
@@ -18,7 +20,10 @@ use MyPHP\Native\{Com, Mem};
  */
 final class Taskbar
 {
-    private const CLSID_TASKBARLIST = '56fdf344-fd6d-11d0-958a-006097c9a090', IID_TASKBARLIST3 = 'ea1afb91-9e28-4b86-90e9-9e9f8a5eefaf';
+    private const
+        CLSID_TASKBARLIST = '56fdf344-fd6d-11d0-958a-006097c9a090',
+        IID_TASKBARLIST3 = 'ea1afb91-9e28-4b86-90e9-9e9f8a5eefaf'
+    ;
     private const WM_SETICON = 0x0080;
 
     private static ?FFI $f = null;
@@ -31,22 +36,25 @@ final class Taskbar
     private static function f(): FFI
     {
         return self::$f ??= FFI::cdef(<<<'C'
-            typedef struct {
-                void *r0[3];
-                int32_t (*HrInit)(void *self);
-                void *r4[5];
-                int32_t (*SetProgressValue)(void *self, void *hwnd, uint64_t completed, uint64_t total);
-                int32_t (*SetProgressState)(void *self, void *hwnd, uint32_t flags);
-            } ITaskbarList3Vtbl;
-            typedef struct { ITaskbarList3Vtbl *v; } ITaskbarList3;
-            int32_t CoCreateInstance(const void *clsid, void *outer, uint32_t context, const void *iid, void *out);
-            C, 'ole32.dll');
+        typedef struct {
+            void *r0[3];
+            int32_t (*HrInit)(void *self);
+            void *r4[5];
+            int32_t (*SetProgressValue)(void *self, void *hwnd, uint64_t completed, uint64_t total);
+            int32_t (*SetProgressState)(void *self, void *hwnd, uint32_t flags);
+        } ITaskbarList3Vtbl;
+        typedef struct { ITaskbarList3Vtbl *v; } ITaskbarList3;
+        int32_t CoCreateInstance(const void *clsid, void *outer, uint32_t context, const void *iid, void *out);
+        C, 'ole32.dll');
     }
 
     /** The message Explorer sends a window once its button is made (RegisterWindowMessage's TaskbarButtonCreated). */
     public static function created(): int
     {
-        return self::$created ??= FFI::cdef('uint32_t RegisterWindowMessageW(const void *name);', 'user32.dll')->RegisterWindowMessageW(Win32::wide('TaskbarButtonCreated'));
+        return self::$created ??= FFI::cdef(
+            'uint32_t RegisterWindowMessageW(const void *name);',
+            'user32.dll',
+        )->RegisterWindowMessageW(Win32::wide('TaskbarButtonCreated'));
     }
 
     private static function list(): ?CData
@@ -56,7 +64,10 @@ final class Taskbar
             $f = self::f();
             $out = $f->new('void *');
             [$c, $i] = [Com::guid(self::CLSID_TASKBARLIST), Com::guid(self::IID_TASKBARLIST3)];
-            if ($f->CoCreateInstance(FFI::addr($c), null, 1, FFI::addr($i), FFI::addr($out)) >= 0 && !FFI::isNull($out)) { // CLSCTX_INPROC_SERVER
+            if (
+                $f->CoCreateInstance(FFI::addr($c), null, 1, FFI::addr($i), FFI::addr($out)) >= 0
+                && !FFI::isNull($out)
+            ) { // CLSCTX_INPROC_SERVER
                 $l = Com::typed($f, $out, 'ITaskbarList3 *');
                 if (($l->v->HrInit)($l) >= 0) {
                     self::$list = $l;
@@ -77,7 +88,7 @@ final class Taskbar
         $flags = ['normal' => 2, 'indeterminate' => 1, 'paused' => 8, 'error' => 4][$state] ?? 0; // TBPF_
         ($l->v->SetProgressState)($l, $hwnd, $flags);
         if ($flags !== 0 && $flags !== 1) {
-            ($l->v->SetProgressValue)($l, $hwnd, (int)round(max(0.0, min(1.0, $value)) * 10000), 10000);
+            ($l->v->SetProgressValue)($l, $hwnd, (int) round(max(0.0, min(1.0, $value)) * 10000), 10000);
         }
     }
 
@@ -108,7 +119,9 @@ final class Taskbar
         foreach (Window::all() as $w) {
             self::applyIcon($w->hwnd);
         }
-        if ($old !== null) { $u->DestroyIcon($old); }
+        if ($old !== null) {
+            $u->DestroyIcon($old);
+        }
     }
 
     /** Puts the app's icon on $hwnd, the title bar's and the button's (none: its class's, the executable's). */

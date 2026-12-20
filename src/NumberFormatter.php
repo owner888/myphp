@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -24,16 +25,28 @@ final class NumberFormatter
     private string $prefix, $suffix, $negPrefix, $negSuffix;
     private int $primary = 0, $secondary = 0, $minInt, $min, $max;
 
-    public function __construct(string $locale, private readonly NumberOptions $o = new NumberOptions)
-    {
+    public function __construct(
+        string $locale,
+        private readonly NumberOptions $o = new NumberOptions(),
+    ) {
         $locale = $locale === '' ? 'en' : $locale;
         $icu = new \NumberFormatter($locale, $o->percent ? \NumberFormatter::PERCENT : \NumberFormatter::DECIMAL);
         $plain = new \NumberFormatter($locale, \NumberFormatter::DECIMAL);
-        $this->digits = array_map(fn(int $d) => (string)$plain->format($d), range(0, 9));
-        $sym = fn(int $s) => (string)$icu->getSymbol($s);
-        [$this->decimalSep, $this->group, $this->minus, $this->nan, $this->infinity] = [$sym(\NumberFormatter::DECIMAL_SEPARATOR_SYMBOL), $sym(\NumberFormatter::GROUPING_SEPARATOR_SYMBOL), $sym(\NumberFormatter::MINUS_SIGN_SYMBOL), $sym(\NumberFormatter::NAN_SYMBOL), $sym(\NumberFormatter::INFINITY_SYMBOL)];
+        $this->digits = array_map(fn(int $d) => (string) $plain->format($d), range(0, 9));
+        $sym = fn(int $s) => (string) $icu->getSymbol($s);
+        [$this->decimalSep, $this->group, $this->minus, $this->nan, $this->infinity] = [
+            $sym(\NumberFormatter::DECIMAL_SEPARATOR_SYMBOL),
+            $sym(\NumberFormatter::GROUPING_SEPARATOR_SYMBOL),
+            $sym(\NumberFormatter::MINUS_SIGN_SYMBOL),
+            $sym(\NumberFormatter::NAN_SYMBOL),
+            $sym(\NumberFormatter::INFINITY_SYMBOL),
+        ];
         $this->minGrouping = NumberTable::minGrouping($locale); // CLDR's, with ext-intl and without
-        $this->parsePattern((string)$icu->getPattern(), $sym(\NumberFormatter::PERCENT_SYMBOL), $sym(\NumberFormatter::PLUS_SIGN_SYMBOL));
+        $this->parsePattern(
+            (string) $icu->getPattern(),
+            $sym(\NumberFormatter::PERCENT_SYMBOL),
+            $sym(\NumberFormatter::PLUS_SIGN_SYMBOL),
+        );
         [$min, $max] = [max(0, $o->minFractionDigits), $o->maxFractionDigits];
         if ($o->integer) {
             [$min, $max] = [0, 0];
@@ -53,8 +66,14 @@ final class NumberFormatter
     public function format(int|float|string $n): string
     {
         if (is_float($n)) {
-            if (is_nan($n)) { return $this->prefix . $this->nan . $this->suffix; }
-            if (is_infinite($n)) { return $n > 0 ? $this->prefix . $this->infinity . $this->suffix : $this->negPrefix . $this->infinity . $this->negSuffix; }
+            if (is_nan($n)) {
+                return $this->prefix . $this->nan . $this->suffix;
+            }
+            if (is_infinite($n)) {
+                return $n > 0
+                    ? $this->prefix . $this->infinity . $this->suffix
+                    : $this->negPrefix . $this->infinity . $this->negSuffix;
+            }
         }
         return $this->formatDecimal(self::decimal($n));
     }
@@ -65,13 +84,19 @@ final class NumberFormatter
      */
     public static function decimal(int|float|string $n): string
     {
-        if (is_int($n)) { return (string)$n; }
+        if (is_int($n)) {
+            return (string) $n;
+        }
         if (is_float($n)) {
-            if (!is_finite($n)) { throw new \InvalidArgumentException('i18n: not a finite number'); }
+            if (!is_finite($n)) {
+                throw new \InvalidArgumentException('i18n: not a finite number');
+            }
             return Operands::shortest($n);
         }
         $s = trim($n);
-        if (!preg_match('/^-?\d+(\.\d+)?$/', $s)) { throw new \InvalidArgumentException("i18n: \"$n\" is not a decimal number"); }
+        if (!preg_match('/^-?\d+(\.\d+)?$/', $s)) {
+            throw new \InvalidArgumentException("i18n: \"$n\" is not a decimal number");
+        }
         return $s;
     }
 
@@ -81,36 +106,60 @@ final class NumberFormatter
         $neg = str_starts_with($decimal, '-');
         [$int, $frac] = array_pad(explode('.', ltrim($decimal, '-+'), 2), 2, '');
         $int = ltrim($int, '0');
-        if ($int === '') { $int = '0'; }
+        if ($int === '') {
+            $int = '0';
+        }
         if ($this->o->percent) {
             $int .= substr($frac . '00', 0, 2);
-            $frac = (string)substr($frac, 2);
+            $frac = (string) substr($frac, 2);
             $int = ltrim($int, '0');
-            if ($int === '') { $int = '0'; }
+            if ($int === '') {
+                $int = '0';
+            }
         }
         [$int, $frac] = self::round($int, $frac, $this->max, $this->o->halfEven);
-        while (strlen($frac) > $this->min && str_ends_with($frac, '0')) { $frac = substr($frac, 0, -1); }
+        while (strlen($frac) > $this->min && str_ends_with($frac, '0')) {
+            $frac = substr($frac, 0, -1);
+        }
         $frac = str_pad($frac, $this->min, '0');
         $out = $neg ? $this->negPrefix : $this->prefix;
         $out .= $this->integer($int);
-        if ($frac !== '') { $out .= $this->decimalSep . $this->inDigits($frac); }
+        if ($frac !== '') {
+            $out .= $this->decimalSep . $this->inDigits($frac);
+        }
         return $out . ($neg ? $this->negSuffix : $this->suffix);
     }
 
     /** @return array{string, string} the number rounded to $max fraction digits, half away from zero or half to even */
     private static function round(string $int, string $frac, int $max, bool $halfEven): array
     {
-        if (strlen($frac) <= $max) { return [$int, $frac]; }
+        if (strlen($frac) <= $max) {
+            return [$int, $frac];
+        }
         [$keep, $drop] = [substr($frac, 0, $max), substr($frac, $max)];
-        $up = $drop[0] > '5' || $drop[0] === '5' && (trim(substr($drop, 1), '0') !== '' || !$halfEven || (int)($keep !== '' ? $keep[-1] : $int[-1]) % 2 === 1);
-        if (!$up) { return [$int, $keep]; }
+        $up =
+            $drop[0] > '5'
+            || $drop[0] === '5'
+            && (
+                trim(substr($drop, 1), '0') !== ''
+                || !$halfEven
+                || ((int) ($keep !== '' ? $keep[-1] : $int[-1]) % 2) === 1
+            );
+        if (!$up) {
+            return [$int, $keep];
+        }
         $d = $int . $keep;
         for ($i = strlen($d) - 1; $i >= 0; $i--) {
-            if ($d[$i] === '9') { $d[$i] = '0'; continue; }
+            if ($d[$i] === '9') {
+                $d[$i] = '0';
+                continue;
+            }
             $d[$i] = chr(ord($d[$i]) + 1);
             break;
         }
-        if ($i < 0) { $d = '1' . $d; }
+        if ($i < 0) {
+            $d = '1' . $d;
+        }
         return [substr($d, 0, strlen($d) - strlen($keep)), substr($d, strlen($d) - strlen($keep))];
     }
 
@@ -119,7 +168,7 @@ final class NumberFormatter
     {
         $digits = str_pad($digits, max($this->minInt, $this->o->minIntegerDigits), '0', STR_PAD_LEFT);
         $n = strlen($digits);
-        if ($this->o->noGrouping || $this->primary === 0 || $n < $this->primary + $this->minGrouping) {
+        if ($this->o->noGrouping || $this->primary === 0 || $n < ($this->primary + $this->minGrouping)) {
             return $this->inDigits($digits);
         }
         $first = ($n - $this->primary) % $this->secondary;
@@ -128,15 +177,21 @@ final class NumberFormatter
         for ($pos = 0; $pos < $n;) {
             $out .= $this->inDigits(substr($digits, $pos, $size));
             $pos += $size;
-            if ($pos < $n) { $out .= $this->group; }
-            $size = $n - $pos === $this->primary ? $this->primary : $this->secondary;
+            if ($pos < $n) {
+                $out .= $this->group;
+            }
+            $size = ($n - $pos) === $this->primary ? $this->primary : $this->secondary;
         }
         return $out;
     }
 
     private function inDigits(string $ascii): string
     {
-        return $this->digits === ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'] ? $ascii : strtr($ascii, array_combine(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'], $this->digits));
+        return (
+            $this->digits === ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']
+                ? $ascii
+                : strtr($ascii, array_combine(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'], $this->digits))
+        );
     }
 
     /** Reads a pattern of CLDR's, "#,##,##0.###" or "#,##0 %": its affixes in the locale's symbols, its groups and its digits. */
@@ -153,7 +208,9 @@ final class NumberFormatter
         $this->max = strlen($frac);
         if (($i = strrpos($int, ',')) !== false) {
             $this->primary = $this->secondary = strlen($int) - $i - 1;
-            if (($j = strrpos(substr($int, 0, $i), ',')) !== false) { $this->secondary = $i - $j - 1; }
+            if (($j = strrpos(substr($int, 0, $i), ',')) !== false) {
+                $this->secondary = $i - $j - 1;
+            }
         }
         $this->minInt = substr_count($int, '0');
     }
@@ -163,25 +220,45 @@ final class NumberFormatter
     {
         [$start, $end, $quoted] = [-1, -1, false];
         for ($i = 0; $i < strlen($sub); $i++) {
-            if ($sub[$i] === "'") { $quoted = !$quoted; continue; }
+            if ($sub[$i] === "'") {
+                $quoted = !$quoted;
+                continue;
+            }
             if (!$quoted && strpbrk($sub[$i], '#0,.@') !== false) {
-                if ($start < 0) { $start = $i; }
+                if ($start < 0) {
+                    $start = $i;
+                }
                 $end = $i + 1;
             }
         }
         $affix = function (string $a) use ($percent, $plus): string {
-            $out = ''; $quoted = false;
+            $out = '';
+            $quoted = false;
             for ($i = 0; $i < strlen($a); $i++) {
                 $c = $a[$i];
                 if ($c === "'") {
-                    if (($a[$i + 1] ?? '') === "'") { $out .= "'"; $i++; continue; }
+                    if (($a[$i + 1] ?? '') === "'") {
+                        $out .= "'";
+                        $i++;
+                        continue;
+                    }
                     $quoted = !$quoted;
-                } elseif ($quoted) { $out .= $c; }
-                else { $out .= match ($c) { '%' => $percent, '-' => $this->minus, '+' => $plus, default => $c }; }
+                } elseif ($quoted) {
+                    $out .= $c;
+                } else {
+                    $out .= match ($c) {
+                        '%' => $percent,
+                        '-' => $this->minus,
+                        '+' => $plus,
+                        default => $c,
+                    };
+                }
             }
             return $out;
         };
-        if ($start < 0) { return [$affix($sub), '', '']; }
+        if ($start < 0) {
+            return [$affix($sub), '', ''];
+        }
         return [$affix(substr($sub, 0, $start)), substr($sub, $start, $end - $start), $affix(substr($sub, $end))];
     }
 }

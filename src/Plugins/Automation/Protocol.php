@@ -1,10 +1,14 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Automation;
 
 use Closure;
-use MyPHP\UI\{AccessNode, AccessTree, Key, Role};
+use MyPHP\UI\AccessNode;
+use MyPHP\UI\AccessTree;
+use MyPHP\UI\Key;
+use MyPHP\UI\Role;
 use stdClass;
 
 /**
@@ -25,21 +29,73 @@ final class Protocol
 
     /** The names of the roles, from Role::GROUP. */
     public const ROLES = [
-        'group', 'text', 'button', 'link', 'checkBox', 'radio', 'switch', 'slider',
-        'progress', 'textField', 'image', 'list', 'scroll', 'dialog', 'popup',
-        'tooltip', 'popUpButton', 'tabList', 'tab', 'splitter', 'status', 'table',
-        'row', 'cell', 'columnHeader', 'tree', 'treeItem', 'listItem', 'menuButton',
-        'toolbar', 'radioGroup', 'toggleButton', 'comboBox', 'disclosure', 'meter',
-        'stepper', 'colorWell', 'alertDialog', 'menu', 'menuBar', 'menuItem',
-        'menuItemCheckBox', 'menuItemRadio', 'heading',
+        'group',
+        'text',
+        'button',
+        'link',
+        'checkBox',
+        'radio',
+        'switch',
+        'slider',
+        'progress',
+        'textField',
+        'image',
+        'list',
+        'scroll',
+        'dialog',
+        'popup',
+        'tooltip',
+        'popUpButton',
+        'tabList',
+        'tab',
+        'splitter',
+        'status',
+        'table',
+        'row',
+        'cell',
+        'columnHeader',
+        'tree',
+        'treeItem',
+        'listItem',
+        'menuButton',
+        'toolbar',
+        'radioGroup',
+        'toggleButton',
+        'comboBox',
+        'disclosure',
+        'meter',
+        'stepper',
+        'colorWell',
+        'alertDialog',
+        'menu',
+        'menuBar',
+        'menuItem',
+        'menuItemCheckBox',
+        'menuItemRadio',
+        'heading',
     ];
 
     /** The names of AccessNode's states, by bit. */
     public const STATES = [
-        'focusable', 'disabled', 'checked', 'mixed', 'selected', 'expanded',
-        'multiline', 'password', 'readOnly', 'selectable', 'offscreen',
-        'multiselectable', 'segment', 'search', 'invalid', 'sortAscending',
-        'sortDescending', 'expandable', 'vertical',
+        'focusable',
+        'disabled',
+        'checked',
+        'mixed',
+        'selected',
+        'expanded',
+        'multiline',
+        'password',
+        'readOnly',
+        'selectable',
+        'offscreen',
+        'multiselectable',
+        'segment',
+        'search',
+        'invalid',
+        'sortAscending',
+        'sortDescending',
+        'expandable',
+        'vertical',
     ];
 
     /** The names of AccessNode's ACTION_ bits. */
@@ -47,28 +103,64 @@ final class Protocol
 
     /** act's actions: AccessNode's. */
     public const ACTION_KINDS = [
-        'press' => AccessNode::PRESS, 'focus' => AccessNode::FOCUS, 'increment' => AccessNode::INCREMENT,
-        'decrement' => AccessNode::DECREMENT, 'setValue' => AccessNode::SET_VALUE, 'scrollIntoView' => AccessNode::SCROLL_INTO_VIEW,
-        'expand' => AccessNode::EXPAND, 'collapse' => AccessNode::COLLAPSE, 'selectText' => AccessNode::SELECT_TEXT,
+        'press' => AccessNode::PRESS,
+        'focus' => AccessNode::FOCUS,
+        'increment' => AccessNode::INCREMENT,
+        'decrement' => AccessNode::DECREMENT,
+        'setValue' => AccessNode::SET_VALUE,
+        'scrollIntoView' => AccessNode::SCROLL_INTO_VIEW,
+        'expand' => AccessNode::EXPAND,
+        'collapse' => AccessNode::COLLAPSE,
+        'selectText' => AccessNode::SELECT_TEXT,
         'insertText' => AccessNode::INSERT_TEXT,
     ];
 
     /** The keys of accelerators that have no character of their own, by their lowercase names: their key codes and what they type, as AppKit's key events carry it. */
     private const NAMED_KEYS = [
-        'enter' => [Key::RETURN, "\r"], 'return' => [Key::RETURN, "\r"], 'escape' => [Key::ESCAPE, "\e"], 'esc' => [Key::ESCAPE, "\e"],
-        'backspace' => [Key::DELETE, "\x7f"], 'tab' => [Key::TAB, "\t"], 'space' => [Key::SPACE, ' '],
-        'delete' => [Key::FORWARD_DELETE, "\u{F728}"], 'insert' => [Key::INSERT, "\u{F727}"], 'home' => [Key::HOME, "\u{F729}"],
-        'end' => [Key::END, "\u{F72B}"], 'pageup' => [Key::PAGE_UP, "\u{F72C}"], 'pagedown' => [Key::PAGE_DOWN, "\u{F72D}"],
-        'left' => [Key::LEFT, "\u{F702}"], 'right' => [Key::RIGHT, "\u{F703}"], 'up' => [Key::UP, "\u{F700}"], 'down' => [Key::DOWN, "\u{F701}"],
-        'f1' => [Key::F1, "\u{F704}"], 'f2' => [Key::F2, "\u{F705}"], 'f3' => [Key::F3, "\u{F706}"], 'f4' => [Key::F4, "\u{F707}"],
-        'f5' => [Key::F5, "\u{F708}"], 'f6' => [Key::F6, "\u{F709}"], 'f7' => [Key::F7, "\u{F70A}"], 'f8' => [Key::F8, "\u{F70B}"],
-        'f9' => [Key::F9, "\u{F70C}"], 'f10' => [Key::F10, "\u{F70D}"], 'f11' => [Key::F11, "\u{F70E}"], 'f12' => [Key::F12, "\u{F70F}"],
+        'enter' => [Key::RETURN, "\r"],
+        'return' => [Key::RETURN, "\r"],
+        'escape' => [Key::ESCAPE, "\e"],
+        'esc' => [Key::ESCAPE, "\e"],
+        'backspace' => [Key::DELETE, "\x7f"],
+        'tab' => [Key::TAB, "\t"],
+        'space' => [Key::SPACE, ' '],
+        'delete' => [Key::FORWARD_DELETE, "\u{F728}"],
+        'insert' => [Key::INSERT, "\u{F727}"],
+        'home' => [Key::HOME, "\u{F729}"],
+        'end' => [Key::END, "\u{F72B}"],
+        'pageup' => [Key::PAGE_UP, "\u{F72C}"],
+        'pagedown' => [Key::PAGE_DOWN, "\u{F72D}"],
+        'left' => [Key::LEFT, "\u{F702}"],
+        'right' => [Key::RIGHT, "\u{F703}"],
+        'up' => [Key::UP, "\u{F700}"],
+        'down' => [Key::DOWN, "\u{F701}"],
+        'f1' => [Key::F1, "\u{F704}"],
+        'f2' => [Key::F2, "\u{F705}"],
+        'f3' => [Key::F3, "\u{F706}"],
+        'f4' => [Key::F4, "\u{F707}"],
+        'f5' => [Key::F5, "\u{F708}"],
+        'f6' => [Key::F6, "\u{F709}"],
+        'f7' => [Key::F7, "\u{F70A}"],
+        'f8' => [Key::F8, "\u{F70B}"],
+        'f9' => [Key::F9, "\u{F70C}"],
+        'f10' => [Key::F10, "\u{F70D}"],
+        'f11' => [Key::F11, "\u{F70E}"],
+        'f12' => [Key::F12, "\u{F70F}"],
     ];
 
     /** The fields of an event of input, and their types. */
     private const EVENT_FIELDS = [
-        'type' => 'string', 'x' => 'number', 'y' => 'number', 'button' => 'string', 'clicks' => 'int',
-        'dx' => 'number', 'dy' => 'number', 'precise' => 'bool', 'key' => 'string', 'mods' => 'strings', 'text' => 'string',
+        'type' => 'string',
+        'x' => 'number',
+        'y' => 'number',
+        'button' => 'string',
+        'clicks' => 'int',
+        'dx' => 'number',
+        'dy' => 'number',
+        'precise' => 'bool',
+        'key' => 'string',
+        'mods' => 'strings',
+        'text' => 'string',
     ];
 
     /**
@@ -112,7 +204,15 @@ final class Protocol
         try {
             return json_encode($response, $flags | JSON_THROW_ON_ERROR) . "\n";
         } catch (\JsonException $e) { // a value JSON has no number for, as NaN
-            return json_encode(self::error($response['id'] ?? null, new Failure(Failure::FAILED, 'the answer is no JSON: ' . $e->getMessage())), $flags) . "\n";
+            return (
+                json_encode(
+                    self::error(
+                        $response['id'] ?? null,
+                        new Failure(Failure::FAILED, 'the answer is no JSON: ' . $e->getMessage()),
+                    ),
+                    $flags,
+                ) . "\n"
+            );
         }
     }
 
@@ -143,26 +243,36 @@ final class Protocol
                 return self::treeJSON($res[0], $res[1], $res[2], $res[3] ?? []);
             case 'act':
                 return self::act($d, self::fields("params of $method", $params, [
-                    'window' => 'int', 'id' => 'id', 'key' => 'json', 'action' => 'string', 'text' => 'string', 'from' => 'int', 'to' => 'int',
+                    'window' => 'int',
+                    'id' => 'id',
+                    'key' => 'json',
+                    'action' => 'string',
+                    'text' => 'string',
+                    'from' => 'int',
+                    'to' => 'int',
                 ]));
             case 'input':
                 $p = self::fields("params of $method", $params, ['window' => 'int', 'events' => 'list']);
                 $d->input($p['window'], self::events($p['events']));
-                return new stdClass;
+                return new stdClass();
             case 'menu':
                 $p = self::fields("params of $method", $params, ['window' => 'int', 'path' => 'strings']);
                 if ($p['path'] === []) {
                     throw new Failure(Failure::INVALID, 'menu needs the path of the item, as ["File", "New"]');
                 }
                 $d->menu($p['window'], $p['path']);
-                return new stdClass;
+                return new stdClass();
             case 'resize':
-                $p = self::fields("params of $method", $params, ['window' => 'int', 'width' => 'int', 'height' => 'int']);
+                $p = self::fields("params of $method", $params, [
+                    'window' => 'int',
+                    'width' => 'int',
+                    'height' => 'int',
+                ]);
                 if ($p['width'] <= 0 || $p['height'] <= 0) {
                     throw new Failure(Failure::INVALID, 'resize needs a width and a height of at least 1 point');
                 }
                 $d->resize($p['window'], $p['width'], $p['height']);
-                return new stdClass;
+                return new stdClass();
             case 'capture':
                 $p = self::fields("params of $method", $params, ['window' => 'int']);
                 $png = $d->capture($p['window']);
@@ -179,11 +289,11 @@ final class Protocol
                 if ($p['timeout'] < 0) {
                     throw new Failure(Failure::INVALID, 'timeout is negative');
                 }
-                $deadline = $p['timeout'] > 0 ? hrtime(true) + $p['timeout'] * 1_000_000 : null;
+                $deadline = $p['timeout'] > 0 ? hrtime(true) + ($p['timeout'] * 1_000_000) : null;
                 return function () use ($d, $p, $deadline): ?stdClass {
                     [$w, $idle] = $d->idle($p['window']);
                     if ($idle) {
-                        return new stdClass;
+                        return new stdClass();
                     }
                     if ($deadline !== null && hrtime(true) > $deadline) {
                         throw new Failure(Failure::TIMEOUT, "window $w still draws after {$p['timeout']} ms");
@@ -191,7 +301,10 @@ final class Protocol
                     return null;
                 };
         }
-        throw new Failure(Failure::UNKNOWN_METHOD, 'no method ' . json_encode($method, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+        throw new Failure(
+            Failure::UNKNOWN_METHOD,
+            'no method ' . json_encode($method, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+        );
     }
 
     /**
@@ -214,9 +327,12 @@ final class Protocol
             throw new Failure(Failure::INVALID, "$what: not an object");
         }
         foreach (get_object_vars($raw) as $f => $v) {
-            $f = (string)$f;
+            $f = (string) $f;
             if (!isset($types[$f])) {
-                throw new Failure(Failure::INVALID, "$what: unknown field " . json_encode($f, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+                throw new Failure(
+                    Failure::INVALID,
+                    "$what: unknown field " . json_encode($f, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+                );
             }
             $out[$f] = $v === null ? self::zero($types[$f]) : self::value("$what: $f", $types[$f], $v);
         }
@@ -226,7 +342,12 @@ final class Protocol
     private static function zero(string $type): mixed
     {
         return match ($type) {
-            'int', 'id' => 0, 'number' => 0.0, 'bool' => false, 'string' => '', 'strings', 'list' => [], 'json' => null,
+            'int', 'id' => 0,
+            'number' => 0.0,
+            'bool' => false,
+            'string' => '',
+            'strings', 'list' => [],
+            'json' => null,
         };
     }
 
@@ -244,13 +365,21 @@ final class Protocol
             'json' => true,
         };
         if (!$ok) {
-            throw new Failure(Failure::INVALID, "$what is not " . match ($type) {
-                'int' => 'an integer', 'number' => 'a number', 'bool' => 'a boolean', 'string' => 'a string', 'list' => 'a list', 'strings' => 'a list of strings',
-                'id' => 'an element ID',
-            });
+            throw new Failure(
+                Failure::INVALID,
+                "$what is not " . match ($type) {
+                    'int' => 'an integer',
+                    'number' => 'a number',
+                    'bool' => 'a boolean',
+                    'string' => 'a string',
+                    'list' => 'a list',
+                    'strings' => 'a list of strings',
+                    'id' => 'an element ID',
+                },
+            );
         }
         return match ($type) {
-            'number' => (float)$v,
+            'number' => (float) $v,
             'id' => self::parseId($v),
             default => $v,
         };
@@ -259,21 +388,25 @@ final class Protocol
     /** An element's ID from its decimal digits, unsigned: the 64 bits of the int. */
     public static function parseId(int|string $v): int
     {
-        $s = (string)$v;
+        $s = (string) $v;
         if (preg_match('/^\d{1,20}$/', $s) !== 1) {
-            throw new Failure(Failure::INVALID, 'an element ID is a string of digits, not ' . json_encode($v, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+            throw new Failure(
+                Failure::INVALID,
+                'an element ID is a string of digits, not '
+                    . json_encode($v, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+            );
         }
         // In two halves of 32 bits, which PHP's ints hold whole: their products would turn to floats.
         $hi = $lo = 0;
         foreach (str_split($s) as $c) {
-            $lo = $lo * 10 + (int)$c;
-            $hi = $hi * 10 + ($lo >> 32);
+            $lo = ($lo * 10) + (int) $c;
+            $hi = ($hi * 10) + ($lo >> 32);
             $lo &= 0xFFFFFFFF;
             if ($hi > 0xFFFFFFFF) {
                 throw new Failure(Failure::INVALID, "an element ID has 64 bits, not $s");
             }
         }
-        return $hi << 32 | $lo;
+        return ($hi << 32) | $lo;
     }
 
     /** The decimal digits of an element's ID, unsigned. */
@@ -285,7 +418,10 @@ final class Protocol
     /** Performs an action of assistive technology on the element of the ID or the key. */
     private static function act(Driver $d, array $p): stdClass
     {
-        $kind = self::ACTION_KINDS[$p['action']] ?? throw new Failure(Failure::INVALID, 'no action ' . json_encode($p['action'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+        $kind = self::ACTION_KINDS[$p['action']] ?? throw new Failure(
+            Failure::INVALID,
+            'no action ' . json_encode($p['action'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+        );
         $hasKey = $p['key'] !== null;
         if ($p['id'] === 0 && !$hasKey) {
             throw new Failure(Failure::INVALID, 'act needs the id or the key of an element');
@@ -312,7 +448,7 @@ final class Protocol
             }
         }
         $d->act($p['window'], $id, $kind, $p['text'], $p['from'], $p['to']);
-        return new stdClass;
+        return new stdClass();
     }
 
     private static function json(mixed $v): string
@@ -343,11 +479,17 @@ final class Protocol
                 $j['key'] = $keys[$n->id];
             }
             foreach (['label', 'value', 'placeholder', 'description'] as $f) {
-                if ($n->$f !== '') { $j[$f] = $n->$f; }
+                if ($n->$f !== '') {
+                    $j[$f] = $n->$f;
+                }
             }
             $j['bounds'] = self::rect(...$n->bounds);
-            if (($s = self::names($n->states, self::STATES)) !== []) { $j['states'] = $s; }
-            if (($s = self::names($n->actions, self::ACTIONS)) !== []) { $j['actions'] = $s; }
+            if (($s = self::names($n->states, self::STATES)) !== []) {
+                $j['states'] = $s;
+            }
+            if (($s = self::names($n->actions, self::ACTIONS)) !== []) {
+                $j['actions'] = $s;
+            }
             if (Role::ranged($n->role)) {
                 [$j['min'], $j['max'], $j['now'], $j['step']] = [$n->min, $n->max, $n->now, $n->step];
             }
@@ -355,7 +497,9 @@ final class Protocol
                 $j['selection'] = [$n->selStart, $n->selEnd];
             }
             foreach (['level', 'posInSet', 'setSize'] as $f) {
-                if ($n->$f !== 0) { $j[$f] = $n->$f; }
+                if ($n->$f !== 0) {
+                    $j[$f] = $n->$f;
+                }
             }
             if ($n->webView !== null) {
                 $j['webView'] = true; // a web view's page, whose elements the tree leaves out
@@ -383,7 +527,9 @@ final class Protocol
     {
         $out = [];
         foreach ($of as $i => $name) {
-            if (($bits & 1 << $i) !== 0) { $out[] = $name; }
+            if (($bits & (1 << $i)) !== 0) {
+                $out[] = $name;
+            }
         }
         return $out;
     }
@@ -406,8 +552,13 @@ final class Protocol
             $e = self::fields("event $i", $raw, self::EVENT_FIELDS);
             $mods = self::modifiers($e['mods'], $i);
             $button = match ($e['button']) {
-                '', 'left' => 0, 'right' => 1, 'middle' => 2,
-                default => throw new Failure(Failure::INVALID, "event $i: no button " . self::json($e['button']) . ': left, right or middle'),
+                '', 'left' => 0,
+                'right' => 1,
+                'middle' => 2,
+                default => throw new Failure(
+                    Failure::INVALID,
+                    "event $i: no button " . self::json($e['button']) . ': left, right or middle',
+                ),
             };
             $clicks = max($e['clicks'], 1);
             [$x, $y] = [$e['x'], $e['y']];
@@ -433,8 +584,12 @@ final class Protocol
                 case 'keyDown':
                 case 'keyUp':
                     [$code, $chars, $keyMods] = self::key($e['key'], $i);
-                    if ($e['type'] !== 'keyUp') { $out[] = ['keyDown', $code, $chars, $keyMods | $mods]; }
-                    if ($e['type'] !== 'keyDown') { $out[] = ['keyUp', $code, $chars, $keyMods | $mods]; }
+                    if ($e['type'] !== 'keyUp') {
+                        $out[] = ['keyDown', $code, $chars, $keyMods | $mods];
+                    }
+                    if ($e['type'] !== 'keyDown') {
+                        $out[] = ['keyUp', $code, $chars, $keyMods | $mods];
+                    }
                     break;
                 case 'text':
                     if ($e['text'] === '') {
@@ -473,7 +628,10 @@ final class Protocol
     {
         $mods = 0;
         foreach ($names as $name) {
-            $mods |= self::modifier($name) ?? throw new Failure(Failure::INVALID, "event $i: no modifier " . self::json($name));
+            $mods |= self::modifier($name) ?? throw new Failure(
+                Failure::INVALID,
+                "event $i: no modifier " . self::json($name),
+            );
         }
         return $mods;
     }
@@ -489,7 +647,10 @@ final class Protocol
         $name = trim(array_pop($parts));
         $mods = 0;
         foreach ($parts as $m) {
-            $mods |= self::modifier(trim($m)) ?? throw new Failure(Failure::INVALID, "event $i: no modifier " . self::json(trim($m)) . ' in ' . self::json($accel));
+            $mods |= self::modifier(trim($m)) ?? throw new Failure(
+                Failure::INVALID,
+                "event $i: no modifier " . self::json(trim($m)) . ' in ' . self::json($accel),
+            );
         }
         if ($name === '') {
             throw new Failure(Failure::INVALID, 'event ' . $i . ': ' . self::json($accel) . ' names no key');
@@ -513,7 +674,9 @@ final class Protocol
         if ($codes === null) {
             $codes = [];
             for ($code = 0; $code < 128; $code++) {
-                if (($ch = Key::usChar($code)) !== null) { $codes[$ch] = $code; }
+                if (($ch = Key::usChar($code)) !== null) {
+                    $codes[$ch] = $code;
+                }
             }
         }
         return $codes[$c] ?? null;

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native\Build;
@@ -27,18 +28,23 @@ final class FfiGen
         string $headerContent,
         string $className,
         string $namespace = 'App\\Native',
-        ?string $library = null
+        ?string $library = null,
     ): string {
         // Strip C comments, extern "C" guards, and preprocessor directives for parsing
-        $clean = (string)preg_replace('~/\*.*?\*/~s', '', $headerContent);
-        $clean = (string)preg_replace('~//[^\r\n]*~', '', $clean);
-        $clean = (string)preg_replace('/^[ \t]*#ifdef\s+__cplusplus\s+extern\s+"C"\s*\{\s*#endif/m', '', $clean);
-        $clean = (string)preg_replace('/^[ \t]*#ifdef\s+__cplusplus\s+\}\s*#endif/m', '', $clean);
-        $clean = (string)preg_replace('/\bextern\s+"C"\s+/', '', $clean);
+        $clean = (string) preg_replace('~/\*.*?\*/~s', '', $headerContent);
+        $clean = (string) preg_replace('~//[^\r\n]*~', '', $clean);
+        $clean = (string) preg_replace('/^[ \t]*#ifdef\s+__cplusplus\s+extern\s+"C"\s*\{\s*#endif/m', '', $clean);
+        $clean = (string) preg_replace('/^[ \t]*#ifdef\s+__cplusplus\s+\}\s*#endif/m', '', $clean);
+        $clean = (string) preg_replace('/\bextern\s+"C"\s+/', '', $clean);
 
         // Extract #define integer/float/string constants before stripping directives
         $constants = [];
-        if (preg_match_all('/^[ \t]*#define\s+([A-Z_][A-Z0-9_]*)\s+(-?(?:0x[0-9a-fA-F]+|\d+(?:\.\d+)?))\b/m', $clean, $dm, PREG_SET_ORDER)) {
+        if (preg_match_all(
+            '/^[ \t]*#define\s+([A-Z_][A-Z0-9_]*)\s+(-?(?:0x[0-9a-fA-F]+|\d+(?:\.\d+)?))\b/m',
+            $clean,
+            $dm,
+            PREG_SET_ORDER,
+        )) {
             foreach ($dm as $m) {
                 $constants[$m[1]] = $m[2];
             }
@@ -56,7 +62,7 @@ final class FfiGen
 
         // Prepend standard Win32 typedefs if the header uses Win32 types (HANDLE, HWND, DWORD, BOOL, LPCWSTR, etc.)
         $win32Typedefs = self::win32PreambleFor($cdefSource);
-        $fullCdefSource = $win32Typedefs !== '' ? ($win32Typedefs . "\n" . $cdefSource) : $cdefSource;
+        $fullCdefSource = $win32Typedefs !== '' ? $win32Typedefs . "\n" . $cdefSource : $cdefSource;
 
         // Extract enum constants: enum Foo { A = 1, B = 2 };
         if (preg_match_all('/enum\s+\w*\s*\{([^}]+)\}/s', $cdefSource, $em)) {
@@ -64,13 +70,15 @@ final class FfiGen
                 $val = 0;
                 foreach (explode(',', $body) as $item) {
                     $item = trim($item);
-                    if ($item === '') { continue; }
+                    if ($item === '') {
+                        continue;
+                    }
                     if (preg_match('/^([A-Za-z_]\w*)\s*=\s*(-?(?:0x[0-9a-fA-F]+|\d+))$/', $item, $im)) {
-                        $val = str_starts_with($im[2], '0x') ? hexdec($im[2]) : (int)$im[2];
-                        $constants[$im[1]] = (string)$val;
+                        $val = str_starts_with($im[2], '0x') ? hexdec($im[2]) : (int) $im[2];
+                        $constants[$im[1]] = (string) $val;
                         $val++;
                     } elseif (preg_match('/^([A-Za-z_]\w*)$/', $item, $im)) {
-                        $constants[$im[1]] = (string)$val++;
+                        $constants[$im[1]] = (string) $val++;
                     }
                 }
             }
@@ -212,8 +220,12 @@ final class FfiGen
             [$retPhp, $retDoc] = self::cTypeToPhp($fn['return'], true);
             if ($paramDocs !== [] || $retDoc !== '') {
                 $out[] = '    /**';
-                foreach ($paramDocs as $pd) { $out[] = $pd; }
-                if ($retDoc !== '') { $out[] = "     * @return $retDoc"; }
+                foreach ($paramDocs as $pd) {
+                    $out[] = $pd;
+                }
+                if ($retDoc !== '') {
+                    $out[] = "     * @return $retDoc";
+                }
                 $out[] = '     */';
             }
             $retDecl = $retPhp !== '' ? ": $retPhp" : '';
@@ -248,7 +260,7 @@ final class FfiGen
         string $objcSource,
         string $targetClass,
         string $namespace = 'App\\Native\\Apple',
-        array $frameworks = ['Foundation']
+        array $frameworks = ['Foundation'],
     ): string {
         $methods = self::parseObjCMethods($objcSource, $targetClass);
         $fwExport = '[' . implode(', ', array_map(fn(string $f) => var_export($f, true), $frameworks)) . ']';
@@ -265,9 +277,9 @@ final class FfiGen
         $out[] = 'use FFI\CData;';
         $out[] = 'use MyPHP\Native\ObjC;';
         $out[] = '';
-        $out[] = "/**";
+        $out[] = '/**';
         $out[] = " * Type-safe Objective-C wrapper for `$targetClass` over `MyPHP\\Native\\ObjC`.";
-        $out[] = " */";
+        $out[] = ' */';
         $out[] = "final class $targetClass";
         $out[] = '{';
         $out[] = '    public function __construct(public readonly mixed $handle) {}';
@@ -308,7 +320,16 @@ final class FfiGen
                 if (self::isNSString($pType)) {
                     $callArgs[] = "is_string(\$$safeName) ? ObjC::str(\$$safeName) : \$$safeName";
                 } elseif ($letter === 'p') {
-                    $callArgs[] = "\$$safeName instanceof self ? \$$safeName" . '->handle : (is_object($' . $safeName . ') && !$' . $safeName . ' instanceof CData && property_exists($' . $safeName . ", 'handle') ? \$$safeName" . "->handle : \$$safeName)";
+                    $callArgs[] =
+                        "\$$safeName instanceof self ? \$$safeName"
+                        . '->handle : (is_object($'
+                        . $safeName
+                        . ') && !$'
+                        . $safeName
+                        . ' instanceof CData && property_exists($'
+                        . $safeName
+                        . ", 'handle') ? \$$safeName"
+                        . "->handle : \$$safeName)";
                 } else {
                     $callArgs[] = "\$$safeName";
                 }
@@ -356,26 +377,30 @@ final class FfiGen
     public static function parseCFunctions(string $cdefSource): array
     {
         // Remove struct/union/enum blocks so we only match top-level function prototypes
-        $stripped = (string)preg_replace('/\b(?:struct|union|enum)\s+\w*\s*\{[^}]*\}/s', 'struct_t', $cdefSource);
+        $stripped = (string) preg_replace('/\b(?:struct|union|enum)\s+\w*\s*\{[^}]*\}/s', 'struct_t', $cdefSource);
         $lines = explode(';', $stripped);
         $functions = [];
 
         foreach ($lines as $stmt) {
-            $stmt = trim((string)preg_replace('/\s+/', ' ', $stmt));
+            $stmt = trim((string) preg_replace('/\s+/', ' ', $stmt));
             if ($stmt === '' || str_starts_with($stmt, 'typedef ') || str_starts_with($stmt, 'extern void*')) {
                 continue;
             }
-            $stmt = (string)preg_replace('/^extern\s+/', '', $stmt);
-            if (!preg_match('/^([A-Za-z_][\w\s\*]+?)\s*\*\s*([A-Za-z_]\w*)\s*\(([^)]*)\)$|^([A-Za-z_][\w\s\*]*?)\s+([A-Za-z_]\w*)\s*\(([^)]*)\)$/', $stmt, $m)) {
+            $stmt = (string) preg_replace('/^extern\s+/', '', $stmt);
+            if (!preg_match(
+                '/^([A-Za-z_][\w\s\*]+?)\s*\*\s*([A-Za-z_]\w*)\s*\(([^)]*)\)$|^([A-Za-z_][\w\s\*]*?)\s+([A-Za-z_]\w*)\s*\(([^)]*)\)$/',
+                $stmt,
+                $m,
+            )) {
                 continue;
             }
             if ($m[1] !== '') {
                 $retType = trim($m[1]) . '*';
-                $fnName  = $m[2];
+                $fnName = $m[2];
                 $rawArgs = trim($m[3]);
             } else {
                 $retType = trim($m[4]);
-                $fnName  = $m[5];
+                $fnName = $m[5];
                 $rawArgs = trim($m[6]);
             }
 
@@ -383,7 +408,9 @@ final class FfiGen
             if ($rawArgs !== '' && $rawArgs !== 'void') {
                 foreach (explode(',', $rawArgs) as $idx => $part) {
                     $part = trim($part);
-                    if ($part === '' || $part === '...') { continue; }
+                    if ($part === '' || $part === '...') {
+                        continue;
+                    }
                     if (preg_match('/^(.*?)(\*+)\s*([A-Za-z_]\w*)?$/', $part, $pm)) {
                         $params[] = [trim($pm[1]) . $pm[2], $pm[3] ?? "arg$idx"];
                     } elseif (preg_match('/^(.*)\s+([A-Za-z_]\w*)$/', $part, $pm)) {
@@ -395,7 +422,7 @@ final class FfiGen
             }
 
             $functions[] = [
-                'name'   => $fnName,
+                'name' => $fnName,
                 'return' => $retType,
                 'params' => $params,
             ];
@@ -412,8 +439,8 @@ final class FfiGen
      */
     public static function parseObjCMethods(string $objcSource, string $targetClass): array
     {
-        $clean = (string)preg_replace('~/\*.*?\*/~s', '', $objcSource);
-        $clean = (string)preg_replace('~//[^\r\n]*~', '', $clean);
+        $clean = (string) preg_replace('~/\*.*?\*/~s', '', $objcSource);
+        $clean = (string) preg_replace('~//[^\r\n]*~', '', $clean);
 
         // Isolate @interface $targetClass ... @end if present
         if (preg_match('/@interface\s+' . preg_quote($targetClass, '/') . '\b(.*?)@end/s', $clean, $im)) {
@@ -429,9 +456,9 @@ final class FfiGen
             foreach ($pm as $p) {
                 $attrs = $p[1] ?? '';
                 $attrsLower = strtolower($attrs);
-                $decl  = trim($p[2]);
+                $decl = trim($p[2]);
                 // Strip trailing API_AVAILABLE(...) / NS_AVAILABLE(...) / UIKIT_AVAILABLE(...) macros
-                $decl  = trim((string)preg_replace('/\b(?:NS_|API_|UIKIT_|__)\w+(?:\s*\([^)]*\))?.*$/', '', $decl));
+                $decl = trim((string) preg_replace('/\b(?:NS_|API_|UIKIT_|__)\w+(?:\s*\([^)]*\))?.*$/', '', $decl));
                 if (preg_match('/^(.*?)(\*?\s*)([A-Za-z_]\w*)$/', $decl, $dm)) {
                     $propType = trim($dm[1] . $dm[2]);
                     $propName = $dm[3];
@@ -441,19 +468,19 @@ final class FfiGen
                     }
                     $methods[] = [
                         'isStatic' => str_contains($attrsLower, 'class'),
-                        'return'   => $propType,
+                        'return' => $propType,
                         'selector' => $getterSel,
-                        'phpName'  => $propName,
-                        'params'   => [],
+                        'phpName' => $propName,
+                        'params' => [],
                     ];
                     if (!str_contains($attrsLower, 'readonly')) {
                         $setter = 'set' . ucfirst($propName) . ':';
                         $methods[] = [
                             'isStatic' => str_contains($attrsLower, 'class'),
-                            'return'   => 'void',
+                            'return' => 'void',
                             'selector' => $setter,
-                            'phpName'  => 'set' . ucfirst($propName),
-                            'params'   => [[$propType, 'value']],
+                            'phpName' => 'set' . ucfirst($propName),
+                            'params' => [[$propType, 'value']],
                         ];
                     }
                 }
@@ -464,41 +491,48 @@ final class FfiGen
         if (preg_match_all('/([+-])\s*\(([^)]+)\)\s*([^;]+);/s', $body, $mm, PREG_SET_ORDER)) {
             foreach ($mm as $m) {
                 $isStatic = $m[1] === '+';
-                $retType  = trim($m[2]);
-                $rest     = trim((string)preg_replace('/\s+/', ' ', $m[3]));
+                $retType = trim($m[2]);
+                $rest = trim((string) preg_replace('/\s+/', ' ', $m[3]));
                 // Strip NS_AVAILABLE / API_AVAILABLE / NS_SWIFT_NAME macros at end
-                $rest     = trim((string)preg_replace('/\b(?:NS_|API_|__)\w+\s*(?:\([^)]*\))?.*$/', '', $rest));
+                $rest = trim((string) preg_replace('/\b(?:NS_|API_|__)\w+\s*(?:\([^)]*\))?.*$/', '', $rest));
 
                 if (!str_contains($rest, ':')) {
                     // Zero-arg selector
                     $sel = preg_replace('/[^A-Za-z0-9_]/', '', $rest);
-                    if ($sel === '') { continue; }
+                    if ($sel === '') {
+                        continue;
+                    }
                     $methods[] = [
                         'isStatic' => $isStatic,
-                        'return'   => $retType,
+                        'return' => $retType,
                         'selector' => $sel,
-                        'phpName'  => $sel,
-                        'params'   => [],
+                        'phpName' => $sel,
+                        'params' => [],
                     ];
                     continue;
                 }
 
                 // Multi-part selector: `part1:(Type1)arg1 part2:(Type2)arg2`
-                if (preg_match_all('/([A-Za-z_]\w*)\s*:\s*\(([^)]+)\)\s*([A-Za-z_]\w*)/', $rest, $parts, PREG_SET_ORDER)) {
+                if (preg_match_all(
+                    '/([A-Za-z_]\w*)\s*:\s*\(([^)]+)\)\s*([A-Za-z_]\w*)/',
+                    $rest,
+                    $parts,
+                    PREG_SET_ORDER,
+                )) {
                     $selParts = [];
                     $phpParts = [];
-                    $params   = [];
+                    $params = [];
                     foreach ($parts as $idx => $pt) {
                         $selParts[] = $pt[1] . ':';
                         $phpParts[] = $idx === 0 ? $pt[1] : ucfirst($pt[1]);
-                        $params[]   = [trim($pt[2]), $pt[3]];
+                        $params[] = [trim($pt[2]), $pt[3]];
                     }
                     $methods[] = [
                         'isStatic' => $isStatic,
-                        'return'   => $retType,
+                        'return' => $retType,
                         'selector' => implode('', $selParts),
-                        'phpName'  => implode('', $phpParts),
-                        'params'   => $params,
+                        'phpName' => implode('', $phpParts),
+                        'params' => $params,
                     ];
                 }
             }
@@ -514,7 +548,7 @@ final class FfiGen
      */
     private static function cTypeToPhp(string $cType, bool $isReturn): array
     {
-        $t = trim((string)preg_replace('/\bconst\b/', '', $cType));
+        $t = trim((string) preg_replace('/\bconst\b/', '', $cType));
         if ($t === 'void') {
             return [$isReturn ? 'void' : '', ''];
         }
@@ -530,10 +564,16 @@ final class FfiGen
         if (in_array($t, ['float', 'double', 'FLOAT', 'gfloat', 'gdouble'], true)) {
             return ['float', ''];
         }
-        if (preg_match('/^(?:u?int\d+_t|unsigned|signed|int|long|short|size_t|ssize_t|char|DWORD|WORD|BYTE|LONG|ULONG|UINT|INT|WPARAM|LPARAM|LRESULT|HRESULT|ATOM|gint|guint|glong|gulong|gshort|gushort|gint8|guint8|gint16|guint16|gint32|guint32|gint64|guint64|gsize|gssize|GType|GQuark)\b/', $t)) {
+        if (preg_match(
+            '/^(?:u?int\d+_t|unsigned|signed|int|long|short|size_t|ssize_t|char|DWORD|WORD|BYTE|LONG|ULONG|UINT|INT|WPARAM|LPARAM|LRESULT|HRESULT|ATOM|gint|guint|glong|gulong|gshort|gushort|gint8|guint8|gint16|guint16|gint32|guint32|gint64|guint64|gsize|gssize|GType|GQuark)\b/',
+            $t,
+        )) {
             return ['int', ''];
         }
-        if (preg_match('/^(?:HANDLE|HWND|HINSTANCE|HMODULE|HDC|HICON|HCURSOR|HBRUSH|HFONT|HMENU|LPVOID|LPCVOID|LPSTR|LPCSTR|LPWSTR|LPCWSTR|PVOID|gpointer|gconstpointer|GtkWidget|GdkWindow|GObject|GError)\b/', $t)) {
+        if (preg_match(
+            '/^(?:HANDLE|HWND|HINSTANCE|HMODULE|HDC|HICON|HCURSOR|HBRUSH|HFONT|HMENU|LPVOID|LPCVOID|LPSTR|LPCSTR|LPWSTR|LPCWSTR|PVOID|gpointer|gconstpointer|GtkWidget|GdkWindow|GObject|GError)\b/',
+            $t,
+        )) {
             return ['mixed', 'CData|string|null'];
         }
         return ['mixed', ''];
@@ -549,18 +589,34 @@ final class FfiGen
     public static function normalizeWin32Annotations(string $line): string
     {
         // Windows & cross-platform library export macros
-        $line = (string)preg_replace('/__declspec\s*\(\s*(?:dllexport|dllimport)\s*\)/i', '', $line);
-        $line = (string)preg_replace('/\b(?:WINAPI|APIENTRY|CALLBACK|WINBASEAPI|WINUSERAPI|__stdcall|__cdecl|__fastcall|[A-Z][A-Z0-9]*_(?:EXPORT|API|PUBLIC|EXTERN))\b/', '', $line);
-        $line = (string)preg_replace('/\b_(?:In|Out|Inout|Reserved)(?:_opt|_z|_reads|_writes|_bytes|_count|[A-Za-z0-9_])*\s*(?:\([^)]*\))?/', '', $line);
-        $line = (string)preg_replace('/\b(?:IN|OUT|OPTIONAL)\b(?=\s+[A-Za-z_])/', '', $line);
+        $line = (string) preg_replace('/__declspec\s*\(\s*(?:dllexport|dllimport)\s*\)/i', '', $line);
+        $line = (string) preg_replace(
+            '/\b(?:WINAPI|APIENTRY|CALLBACK|WINBASEAPI|WINUSERAPI|__stdcall|__cdecl|__fastcall|[A-Z][A-Z0-9]*_(?:EXPORT|API|PUBLIC|EXTERN))\b/',
+            '',
+            $line,
+        );
+        $line = (string) preg_replace(
+            '/\b_(?:In|Out|Inout|Reserved)(?:_opt|_z|_reads|_writes|_bytes|_count|[A-Za-z0-9_])*\s*(?:\([^)]*\))?/',
+            '',
+            $line,
+        );
+        $line = (string) preg_replace('/\b(?:IN|OUT|OPTIONAL)\b(?=\s+[A-Za-z_])/', '', $line);
 
         // Linux / GCC / glibc / GLib / GTK macros
-        $line = (string)preg_replace('/__attribute__\s*\(\s*\([^)]*\)\s*\)/', '', $line);
-        $line = (string)preg_replace('/\b(?:G_GNUC_[A-Z0-9_]+|__nonnull|__wur)\s*(?:\([^)]*\))?/', '', $line);
-        $line = (string)preg_replace('/\b(?:GDK|GTK|GLIB|GIO|PANGO|CAIRO)_(?:AVAILABLE|DEPRECATED)[A-Z0-9_]*\b/', '', $line);
-        $line = (string)preg_replace('/\b(?:G_BEGIN_DECLS|G_END_DECLS|__THROW|__NTH|__restrict|__extension__)\b/', '', $line);
+        $line = (string) preg_replace('/__attribute__\s*\(\s*\([^)]*\)\s*\)/', '', $line);
+        $line = (string) preg_replace('/\b(?:G_GNUC_[A-Z0-9_]+|__nonnull|__wur)\s*(?:\([^)]*\))?/', '', $line);
+        $line = (string) preg_replace(
+            '/\b(?:GDK|GTK|GLIB|GIO|PANGO|CAIRO)_(?:AVAILABLE|DEPRECATED)[A-Z0-9_]*\b/',
+            '',
+            $line,
+        );
+        $line = (string) preg_replace(
+            '/\b(?:G_BEGIN_DECLS|G_END_DECLS|__THROW|__NTH|__restrict|__extension__)\b/',
+            '',
+            $line,
+        );
 
-        return (string)preg_replace('/[ \t]{2,}/', ' ', $line);
+        return (string) preg_replace('/[ \t]{2,}/', ' ', $line);
     }
 
     /**
@@ -570,73 +626,76 @@ final class FfiGen
     {
         $map = [
             // Win32 types
-            'BOOL'      => 'typedef int BOOL;',
-            'BOOLEAN'   => 'typedef unsigned char BOOLEAN;',
-            'BYTE'      => 'typedef unsigned char BYTE;',
-            'WORD'      => 'typedef unsigned short WORD;',
-            'DWORD'     => 'typedef unsigned int DWORD;',
-            'UINT'      => 'typedef unsigned int UINT;',
-            'INT'       => 'typedef int INT;',
-            'LONG'      => 'typedef long LONG;',
-            'ULONG'     => 'typedef unsigned long ULONG;',
-            'LONGLONG'  => 'typedef long long LONGLONG;',
+            'BOOL' => 'typedef int BOOL;',
+            'BOOLEAN' => 'typedef unsigned char BOOLEAN;',
+            'BYTE' => 'typedef unsigned char BYTE;',
+            'WORD' => 'typedef unsigned short WORD;',
+            'DWORD' => 'typedef unsigned int DWORD;',
+            'UINT' => 'typedef unsigned int UINT;',
+            'INT' => 'typedef int INT;',
+            'LONG' => 'typedef long LONG;',
+            'ULONG' => 'typedef unsigned long ULONG;',
+            'LONGLONG' => 'typedef long long LONGLONG;',
             'ULONGLONG' => 'typedef unsigned long long ULONGLONG;',
-            'HRESULT'   => 'typedef int HRESULT;',
-            'WPARAM'    => 'typedef uintptr_t WPARAM;',
-            'LPARAM'    => 'typedef intptr_t LPARAM;',
-            'LRESULT'   => 'typedef intptr_t LRESULT;',
-            'HANDLE'    => 'typedef void* HANDLE;',
-            'HWND'      => 'typedef void* HWND;',
+            'HRESULT' => 'typedef int HRESULT;',
+            'WPARAM' => 'typedef uintptr_t WPARAM;',
+            'LPARAM' => 'typedef intptr_t LPARAM;',
+            'LRESULT' => 'typedef intptr_t LRESULT;',
+            'HANDLE' => 'typedef void* HANDLE;',
+            'HWND' => 'typedef void* HWND;',
             'HINSTANCE' => 'typedef void* HINSTANCE;',
-            'HMODULE'   => 'typedef void* HMODULE;',
-            'HDC'       => 'typedef void* HDC;',
-            'HICON'     => 'typedef void* HICON;',
-            'HCURSOR'   => 'typedef void* HCURSOR;',
-            'HBRUSH'    => 'typedef void* HBRUSH;',
-            'HFONT'     => 'typedef void* HFONT;',
-            'HMENU'     => 'typedef void* HMENU;',
-            'LPVOID'    => 'typedef void* LPVOID;',
-            'LPCVOID'   => 'typedef const void* LPCVOID;',
-            'PVOID'     => 'typedef void* PVOID;',
-            'LPSTR'     => 'typedef char* LPSTR;',
-            'LPCSTR'    => 'typedef const char* LPCSTR;',
-            'LPWSTR'    => 'typedef uint16_t* LPWSTR;',
-            'LPCWSTR'   => 'typedef const uint16_t* LPCWSTR;',
+            'HMODULE' => 'typedef void* HMODULE;',
+            'HDC' => 'typedef void* HDC;',
+            'HICON' => 'typedef void* HICON;',
+            'HCURSOR' => 'typedef void* HCURSOR;',
+            'HBRUSH' => 'typedef void* HBRUSH;',
+            'HFONT' => 'typedef void* HFONT;',
+            'HMENU' => 'typedef void* HMENU;',
+            'LPVOID' => 'typedef void* LPVOID;',
+            'LPCVOID' => 'typedef const void* LPCVOID;',
+            'PVOID' => 'typedef void* PVOID;',
+            'LPSTR' => 'typedef char* LPSTR;',
+            'LPCSTR' => 'typedef const char* LPCSTR;',
+            'LPWSTR' => 'typedef uint16_t* LPWSTR;',
+            'LPCWSTR' => 'typedef const uint16_t* LPCWSTR;',
             // Linux GLib / GTK / X11 types
-            'gboolean'      => 'typedef int gboolean;',
-            'gchar'         => 'typedef char gchar;',
-            'guchar'        => 'typedef unsigned char guchar;',
-            'gint'          => 'typedef int gint;',
-            'guint'         => 'typedef unsigned int guint;',
-            'gshort'        => 'typedef short gshort;',
-            'gushort'       => 'typedef unsigned short gushort;',
-            'glong'         => 'typedef long glong;',
-            'gulong'        => 'typedef unsigned long gulong;',
-            'gint8'         => 'typedef int8_t gint8;',
-            'guint8'        => 'typedef uint8_t guint8;',
-            'gint16'        => 'typedef int16_t gint16;',
-            'guint16'       => 'typedef uint16_t guint16;',
-            'gint32'        => 'typedef int32_t gint32;',
-            'guint32'       => 'typedef uint32_t guint32;',
-            'gint64'        => 'typedef int64_t gint64;',
-            'guint64'       => 'typedef uint64_t guint64;',
-            'gfloat'        => 'typedef float gfloat;',
-            'gdouble'       => 'typedef double gdouble;',
-            'gsize'         => 'typedef size_t gsize;',
-            'gssize'        => 'typedef ssize_t gssize;',
-            'gpointer'      => 'typedef void* gpointer;',
+            'gboolean' => 'typedef int gboolean;',
+            'gchar' => 'typedef char gchar;',
+            'guchar' => 'typedef unsigned char guchar;',
+            'gint' => 'typedef int gint;',
+            'guint' => 'typedef unsigned int guint;',
+            'gshort' => 'typedef short gshort;',
+            'gushort' => 'typedef unsigned short gushort;',
+            'glong' => 'typedef long glong;',
+            'gulong' => 'typedef unsigned long gulong;',
+            'gint8' => 'typedef int8_t gint8;',
+            'guint8' => 'typedef uint8_t guint8;',
+            'gint16' => 'typedef int16_t gint16;',
+            'guint16' => 'typedef uint16_t guint16;',
+            'gint32' => 'typedef int32_t gint32;',
+            'guint32' => 'typedef uint32_t guint32;',
+            'gint64' => 'typedef int64_t gint64;',
+            'guint64' => 'typedef uint64_t guint64;',
+            'gfloat' => 'typedef float gfloat;',
+            'gdouble' => 'typedef double gdouble;',
+            'gsize' => 'typedef size_t gsize;',
+            'gssize' => 'typedef ssize_t gssize;',
+            'gpointer' => 'typedef void* gpointer;',
             'gconstpointer' => 'typedef const void* gconstpointer;',
-            'GType'         => 'typedef size_t GType;',
-            'GQuark'        => 'typedef uint32_t GQuark;',
-            'GtkWidget'     => 'typedef struct _GtkWidget GtkWidget;',
-            'GtkWindow'     => 'typedef struct _GtkWindow GtkWindow;',
-            'GdkWindow'     => 'typedef struct _GdkWindow GdkWindow;',
-            'GObject'       => 'typedef struct _GObject GObject;',
-            'GError'        => 'typedef struct _GError GError;',
+            'GType' => 'typedef size_t GType;',
+            'GQuark' => 'typedef uint32_t GQuark;',
+            'GtkWidget' => 'typedef struct _GtkWidget GtkWidget;',
+            'GtkWindow' => 'typedef struct _GtkWindow GtkWindow;',
+            'GdkWindow' => 'typedef struct _GdkWindow GdkWindow;',
+            'GObject' => 'typedef struct _GObject GObject;',
+            'GError' => 'typedef struct _GError GError;',
         ];
         $needed = [];
         foreach ($map as $type => $def) {
-            if (preg_match('/\b' . $type . '\b/', $cdefSource) && !preg_match('/typedef\b[^;]*\b' . $type . '\s*;/', $cdefSource)) {
+            if (
+                preg_match('/\b' . $type . '\b/', $cdefSource)
+                && !preg_match('/typedef\b[^;]*\b' . $type . '\s*;/', $cdefSource)
+            ) {
                 $needed[] = $def;
             }
         }
@@ -648,13 +707,23 @@ final class FfiGen
      */
     public static function objcTypeToLetter(string $objcType): string
     {
-        $t = trim((string)preg_replace('/\b(?:nullable|nonnull|_Nullable|_Nonnull|__nullable|__nonnull|const)\b/', '', $objcType));
+        $t = trim((string) preg_replace(
+            '/\b(?:nullable|nonnull|_Nullable|_Nonnull|__nullable|__nonnull|const)\b/',
+            '',
+            $objcType,
+        ));
         return match (true) {
             $t === 'void' => 'v',
             $t === 'BOOL' || $t === 'bool' => 'b',
             $t === 'double' || $t === 'CGFloat' || $t === 'NSTimeInterval' => 'd',
             $t === 'float' => 'f',
-            $t === 'NSInteger' || $t === 'long' || $t === 'int64_t' || str_ends_with($t, 'State') || str_ends_with($t, 'Orientation') || str_ends_with($t, 'Idiom') => 'l',
+            $t === 'NSInteger'
+                || $t === 'long'
+                || $t === 'int64_t'
+                || str_ends_with($t, 'State')
+                || str_ends_with($t, 'Orientation')
+                || str_ends_with($t, 'Idiom')
+                => 'l',
             $t === 'NSUInteger' || $t === 'unsigned long' || $t === 'uint64_t' => 'L',
             $t === 'int' || $t === 'int32_t' => 'i',
             $t === 'uint16_t' || $t === 'unichar' => 'S',
@@ -677,8 +746,15 @@ final class FfiGen
 
     private static function objcTypeToPhp(string $objcType, bool $isReturn, string $selfClass): string
     {
-        $t = trim((string)preg_replace('/\b(?:nullable|nonnull|_Nullable|_Nonnull|__nullable|__nonnull|const)\b/', '', $objcType));
-        if ($isReturn && ($t === 'instancetype' || str_starts_with($t, "$selfClass*") || str_starts_with($t, "$selfClass *"))) {
+        $t = trim((string) preg_replace(
+            '/\b(?:nullable|nonnull|_Nullable|_Nonnull|__nullable|__nonnull|const)\b/',
+            '',
+            $objcType,
+        ));
+        if (
+            $isReturn
+            && ($t === 'instancetype' || str_starts_with($t, "$selfClass*") || str_starts_with($t, "$selfClass *"))
+        ) {
             return 'self';
         }
         if (self::isNSString($t)) {

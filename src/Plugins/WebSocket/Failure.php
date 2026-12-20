@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\WebSocket;
@@ -11,8 +12,10 @@ namespace MyPHP\Plugins\WebSocket;
  */
 final class Failure extends \RuntimeException
 {
-    public function __construct(public readonly int $closeCode, string $message)
-    {
+    public function __construct(
+        public readonly int $closeCode,
+        string $message,
+    ) {
         parent::__construct($message);
     }
 

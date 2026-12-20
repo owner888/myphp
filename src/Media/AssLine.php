@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Media;
@@ -70,7 +71,9 @@ final class AssLine
             return false;
         }
         foreach ($this->runs as $r) {
-            if ($r->drawingBounds() !== null) { return false; }
+            if ($r->drawingBounds() !== null) {
+                return false;
+            }
         }
         return true;
     }
@@ -102,7 +105,17 @@ final class AssLine
             return true;
         }
         foreach ($this->runs as $r) {
-            if ($r->rotation != 0 || $r->rotationX != 0 || $r->rotationY != 0 || $r->scaleX != 1 || $r->scaleY != 1 || $r->shearX != 0 || $r->shearY != 0) { return true; }
+            if (
+                $r->rotation != 0
+                || $r->rotationX != 0
+                || $r->rotationY != 0
+                || $r->scaleX != 1
+                || $r->scaleY != 1
+                || $r->shearX != 0
+                || $r->shearY != 0
+            ) {
+                return true;
+            }
         }
         return false;
     }

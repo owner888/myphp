@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -24,16 +25,43 @@ final class ContextMenuEvent
     public const BACK = 'back', FORWARD = 'forward', RELOAD = 'reload', STOP = 'stop';
     /** Inspect Element, with the developer tools. */
     public const INSPECT = 'inspect';
-    public const UNDO = 'undo', REDO = 'redo', CUT = 'cut', COPY = 'copy', PASTE = 'paste', PASTE_AND_MATCH_STYLE = 'pasteAndMatchStyle', DELETE = 'delete', SELECT_ALL = 'selectAll';
+    public const
+        UNDO = 'undo',
+        REDO = 'redo',
+        CUT = 'cut',
+        COPY = 'copy',
+        PASTE = 'paste',
+        PASTE_AND_MATCH_STYLE = 'pasteAndMatchStyle',
+        DELETE = 'delete',
+        SELECT_ALL = 'selectAll'
+    ;
     /** Each of the words suggested for a misspelled one. */
     public const SPELLING_GUESS = 'spellingGuess';
-    public const OPEN_LINK = 'openLink', OPEN_LINK_IN_NEW_WINDOW = 'openLinkInNewWindow', DOWNLOAD_LINK = 'downloadLink', COPY_LINK = 'copyLink';
-    public const OPEN_IMAGE_IN_NEW_WINDOW = 'openImageInNewWindow', DOWNLOAD_IMAGE = 'downloadImage', COPY_IMAGE = 'copyImage', COPY_IMAGE_URL = 'copyImageURL';
+    public const
+        OPEN_LINK = 'openLink',
+        OPEN_LINK_IN_NEW_WINDOW = 'openLinkInNewWindow',
+        DOWNLOAD_LINK = 'downloadLink',
+        COPY_LINK = 'copyLink'
+    ;
+    public const
+        OPEN_IMAGE_IN_NEW_WINDOW = 'openImageInNewWindow',
+        DOWNLOAD_IMAGE = 'downloadImage',
+        COPY_IMAGE = 'copyImage',
+        COPY_IMAGE_URL = 'copyImageURL'
+    ;
     public const OPEN_FRAME_IN_NEW_WINDOW = 'openFrameInNewWindow';
-    public const OPEN_MEDIA_IN_NEW_WINDOW = 'openMediaInNewWindow', DOWNLOAD_MEDIA = 'downloadMedia', COPY_MEDIA_URL = 'copyMediaURL';
+    public const
+        OPEN_MEDIA_IN_NEW_WINDOW = 'openMediaInNewWindow',
+        DOWNLOAD_MEDIA = 'downloadMedia',
+        COPY_MEDIA_URL = 'copyMediaURL'
+    ;
     /** Show or hide a video's controls. */
     public const MEDIA_CONTROLS = 'mediaControls';
-    public const MEDIA_LOOP = 'mediaLoop', MEDIA_FULL_SCREEN = 'mediaFullScreen', PICTURE_IN_PICTURE = 'pictureInPicture';
+    public const
+        MEDIA_LOOP = 'mediaLoop',
+        MEDIA_FULL_SCREEN = 'mediaFullScreen',
+        PICTURE_IN_PICTURE = 'pictureInPicture'
+    ;
     public const LOOK_UP = 'lookUp', SEARCH_WEB = 'searchWeb', SHARE = 'share', EMOJI = 'emoji', PRINT = 'print';
 
     public bool $prevented = false;

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -20,6 +21,12 @@ enum Style
     /** @internal IntlDateFormatter's constant */
     public function icu(): int
     {
-        return match ($this) { self::None => \IntlDateFormatter::NONE, self::Short => \IntlDateFormatter::SHORT, self::Medium => \IntlDateFormatter::MEDIUM, self::Long => \IntlDateFormatter::LONG, self::Full => \IntlDateFormatter::FULL };
+        return match ($this) {
+            self::None => \IntlDateFormatter::NONE,
+            self::Short => \IntlDateFormatter::SHORT,
+            self::Medium => \IntlDateFormatter::MEDIUM,
+            self::Long => \IntlDateFormatter::LONG,
+            self::Full => \IntlDateFormatter::FULL,
+        };
     }
 }

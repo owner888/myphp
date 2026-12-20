@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -36,6 +37,14 @@ final class TextInputTraits
             return '';
         }
         $t = $f->traits;
-        return implode(',', [$t?->keyboard?->name, $t?->contentType?->name, $t?->submitLabel?->name, $t?->autocapitalization?->name, (int)($t?->autocorrectionDisabled ?? false), (int)$f->password, (int)$f->multiline]);
+        return implode(',', [
+            $t?->keyboard?->name,
+            $t?->contentType?->name,
+            $t?->submitLabel?->name,
+            $t?->autocapitalization?->name,
+            (int) ($t?->autocorrectionDisabled ?? false),
+            (int) $f->password,
+            (int) $f->multiline,
+        ]);
     }
 }

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native\Build;
@@ -9,11 +10,10 @@ use RuntimeException;
 final class Emulator
 {
     public function __construct(
-        public readonly string $id,       // the AVD's name, or 'apple_ios_simulator'
-        public readonly string $name,     // as a person reads it: the AVD's display name, its device profile's
+        public readonly string $id, // the AVD's name, or 'apple_ios_simulator'
+        public readonly string $name, // as a person reads it: the AVD's display name, its device profile's
         public readonly string $platform, // 'android' or 'ios'
-    ) {
-    }
+    ) {}
 }
 
 /**
@@ -29,9 +29,16 @@ final class Emulators
     /** The Android SDK: ANDROID_HOME, ANDROID_SDK_ROOT, Android Studio's (~/Library/Android/sdk, ~/Android/Sdk), Homebrew's; '' for none. */
     public static function androidSdk(): string
     {
-        $home = (string)getenv('HOME');
-        $local = (string)getenv('LOCALAPPDATA'); // Android Studio's on Windows
-        foreach ([getenv('ANDROID_HOME') ?: '', getenv('ANDROID_SDK_ROOT') ?: '', "$home/Library/Android/sdk", "$home/Android/Sdk", '/opt/homebrew/share/android-commandlinetools', $local !== '' ? "$local/Android/Sdk" : ''] as $dir) {
+        $home = (string) getenv('HOME');
+        $local = (string) getenv('LOCALAPPDATA'); // Android Studio's on Windows
+        foreach ([
+            getenv('ANDROID_HOME') ?: '',
+            getenv('ANDROID_SDK_ROOT') ?: '',
+            "$home/Library/Android/sdk",
+            "$home/Android/Sdk",
+            '/opt/homebrew/share/android-commandlinetools',
+            $local !== '' ? "$local/Android/Sdk" : '',
+        ] as $dir) {
             if ($dir !== '' && is_dir($dir)) {
                 return rtrim($dir, '/');
             }
@@ -46,7 +53,10 @@ final class Emulators
         $in = match ($name) {
             'emulator' => ["$sdk/emulator/emulator"],
             'adb' => ["$sdk/platform-tools/adb"],
-            default => ["$sdk/cmdline-tools/latest/bin/$name", ...array_reverse(glob("$sdk/cmdline-tools/*/bin/$name") ?: [])],
+            default => [
+                "$sdk/cmdline-tools/latest/bin/$name",
+                ...array_reverse(glob("$sdk/cmdline-tools/*/bin/$name") ?: []),
+            ],
         };
         foreach ($in as $path) {
             foreach (PHP_OS_FAMILY === 'Windows' ? ["$path.exe", "$path.bat"] : [$path] as $p) {
@@ -65,7 +75,10 @@ final class Emulators
         $emulator = self::tool('emulator');
         if ($emulator !== '') {
             [, $avds] = Cmd::output([$emulator, '-list-avds']);
-            $ids = array_values(array_filter(array_map('trim', explode("\n", $avds)), fn(string $l) => $l !== '' && !str_contains($l, ' ')));
+            $ids = array_values(array_filter(
+                array_map('trim', explode("\n", $avds)),
+                fn(string $l) => $l !== '' && !str_contains($l, ' '),
+            ));
             sort($ids);
             foreach ($ids as $id) {
                 $out[] = new Emulator($id, self::avdName($id), 'android');
@@ -81,7 +94,7 @@ final class Emulators
     private static function avdName(string $id): string
     {
         $cfg = @parse_ini_file(self::avdDir($id) . '/config.ini', false, INI_SCANNER_RAW) ?: [];
-        return (string)($cfg['avd.ini.displayname'] ?? $cfg['hw.device.name'] ?? $id);
+        return (string) ($cfg['avd.ini.displayname'] ?? $cfg['hw.device.name'] ?? $id);
     }
 
     /**
@@ -97,7 +110,9 @@ final class Emulators
         }
         $emulator = self::tool('emulator');
         if ($emulator === '') {
-            throw new RuntimeException('no Android emulator: install it with the SDK Manager (the "Android Emulator" package)');
+            throw new RuntimeException(
+                'no Android emulator: install it with the SDK Manager (the "Android Emulator" package)',
+            );
         }
         $known = array_map(fn(Emulator $e) => $e->id, self::list());
         if (!in_array($id, $known, true)) {
@@ -114,9 +129,13 @@ final class Emulators
         while (time() < $until) {
             foreach (self::serials($adb) as $serial) {
                 [, $name] = Cmd::output([$adb, '-s', $serial, 'emu', 'avd', 'name']);
-                if (trim(explode("\n", $name)[0]) !== $id) { continue; }
+                if (trim(explode("\n", $name)[0]) !== $id) {
+                    continue;
+                }
                 [, $done] = Cmd::output([$adb, '-s', $serial, 'shell', 'getprop', 'sys.boot_completed']);
-                if (trim($done) === '1') { return; }
+                if (trim($done) === '1') {
+                    return;
+                }
             }
             sleep(2);
         }
@@ -139,39 +158,58 @@ final class Emulators
      * (the profile's id when ''). Returns its id. Throws without the SDK's command-line tools, or when the name is taken.
      * @param ?\Closure(string): void $say
      */
-    public static function create(string $name = '', string $device = '', string $image = '', ?\Closure $say = null): string
-    {
+    public static function create(
+        string $name = '',
+        string $device = '',
+        string $image = '',
+        ?\Closure $say = null,
+    ): string {
         $say ??= static function (string $m): void {};
         $avdmanager = self::tool('avdmanager');
         if ($avdmanager === '' || self::tool('sdkmanager') === '') {
-            throw new RuntimeException('no Android SDK Command-line Tools (sdkmanager, avdmanager): install them with Android Studio\'s SDK Manager, or brew install --cask android-commandlinetools');
+            throw new RuntimeException(
+                'no Android SDK Command-line Tools (sdkmanager, avdmanager): install them with Android Studio\'s SDK Manager, or brew install --cask android-commandlinetools',
+            );
         }
-        $missing = array_values(array_filter(['emulator', 'platform-tools'], fn(string $p) => self::tool($p === 'emulator' ? 'emulator' : 'adb') === ''));
+        $missing = array_values(array_filter(
+            ['emulator', 'platform-tools'],
+            fn(string $p) => self::tool($p === 'emulator' ? 'emulator' : 'adb') === '',
+        ));
         $installed = self::installedImages();
         if ($image === '') {
-            $image = self::newestImage($installed, self::abi()) ?? self::newestImage(self::availableImages(), self::abi())
+            $image =
+                self::newestImage($installed, self::abi())
+                ?? self::newestImage(self::availableImages(), self::abi())
                 ?? throw new RuntimeException('the SDK offers no ' . self::abi() . ' system image of API 31 or over');
         }
-        if (!in_array($image, $installed, true)) { $missing[] = $image; }
+        if (!in_array($image, $installed, true)) {
+            $missing[] = $image;
+        }
         if ($missing !== []) {
             $say('installing ' . implode(', ', $missing) . ' (a download of 1-2 GB for a system image)');
             self::install($missing);
         }
         if ($device === '') {
-            $device = self::newestPixel(self::profiles()) ?? throw new RuntimeException('no Pixel device profile: update the Android SDK Command-line Tools');
+            $device = self::newestPixel(self::profiles()) ?? throw new RuntimeException(
+                'no Pixel device profile: update the Android SDK Command-line Tools',
+            );
         }
         $name = $name !== '' ? $name : $device;
         if (in_array($name, array_map(fn(Emulator $e) => $e->id, self::list()), true)) {
             throw new RuntimeException("an emulator \"$name\" exists already: myphp emulators --launch $name");
         }
         $say("making $name: $device, $image");
-        $p = proc_open([$avdmanager, 'create', 'avd', '-n', $name, '-k', $image, '-d', $device], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes);
+        $p = proc_open(
+            [$avdmanager, 'create', 'avd', '-n', $name, '-k', $image, '-d', $device],
+            [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['redirect', 1]],
+            $pipes,
+        );
         fwrite($pipes[0], "no\n"); // no custom hardware profile
         fclose($pipes[0]);
-        $out = (string)stream_get_contents($pipes[1]);
+        $out = (string) stream_get_contents($pipes[1]);
         fclose($pipes[1]);
         if (proc_close($p) !== 0) {
-            throw new RuntimeException("avdmanager create avd: " . trim($out));
+            throw new RuntimeException('avdmanager create avd: ' . trim($out));
         }
         self::keyboard($name);
         return $name;
@@ -193,14 +231,19 @@ final class Emulators
             ? preg_replace('/^hw\.keyboard\s*=.*$/mi', 'hw.keyboard=yes', $text)
             : rtrim($text, "\n") . "\nhw.keyboard=yes\n";
         $f = fopen($file, 'r+') ?: throw new RuntimeException("cannot write $file");
-        ftruncate($f, 0); fwrite($f, $text); fclose($f); // in place: the file's permissions as they were
+        ftruncate($f, 0);
+        fwrite($f, $text);
+        fclose($f); // in place: the file's permissions as they were
         return true;
     }
 
     /** The folder of AVD $id: ANDROID_AVD_HOME's, else ANDROID_USER_HOME's avd, else ~/.android/avd. */
     private static function avdDir(string $id): string
     {
-        return (getenv('ANDROID_AVD_HOME') ?: ((getenv('ANDROID_USER_HOME') ?: getenv('HOME') . '/.android') . '/avd')) . "/$id.avd";
+        return (
+            (getenv('ANDROID_AVD_HOME') ?: (getenv('ANDROID_USER_HOME') ?: getenv('HOME') . '/.android') . '/avd')
+            . "/$id.avd"
+        );
     }
 
     /** Deletes AVD $id, its disk and snapshots with it; throws when there is none of that id, or it is running. */
@@ -230,10 +273,18 @@ final class Emulators
         }
         $users = [];
         foreach (self::list() as $e) {
-            if ($e->platform === 'android' && self::avdImage($e->id) === $image) { $users[] = $e->id; }
+            if ($e->platform === 'android' && self::avdImage($e->id) === $image) {
+                $users[] = $e->id;
+            }
         }
         if ($users !== []) {
-            throw new RuntimeException("$image is the image of " . implode(', ', $users) . ': delete ' . (count($users) === 1 ? 'it' : 'them') . ' first (myphp emulators --delete <id>)');
+            throw new RuntimeException(
+                "$image is the image of "
+                . implode(', ', $users)
+                . ': delete '
+                . (count($users) === 1 ? 'it' : 'them')
+                . ' first (myphp emulators --delete <id>)',
+            );
         }
         Cmd::run([self::tool('sdkmanager'), '--uninstall', $image]);
     }
@@ -242,7 +293,7 @@ final class Emulators
     private static function avdImage(string $id): string
     {
         $cfg = @parse_ini_file(self::avdDir($id) . '/config.ini', false, INI_SCANNER_RAW) ?: [];
-        $sys = trim(str_replace('\\', '/', (string)($cfg['image.sysdir.1'] ?? '')), '/'); // system-images/android-36/google_apis/arm64-v8a
+        $sys = trim(str_replace('\\', '/', (string) ($cfg['image.sysdir.1'] ?? '')), '/'); // system-images/android-36/google_apis/arm64-v8a
         return $sys === '' ? '' : str_replace('/', ';', $sys);
     }
 
@@ -254,7 +305,10 @@ final class Emulators
             return [];
         }
         [, $out] = Cmd::output([$avdmanager, 'list', 'device', '-c']);
-        return array_values(array_filter(array_map('trim', explode("\n", $out)), fn(string $l) => $l !== '' && !str_contains($l, ' ')));
+        return array_values(array_filter(
+            array_map('trim', explode("\n", $out)),
+            fn(string $l) => $l !== '' && !str_contains($l, ' '),
+        ));
     }
 
     /** @return list<string> the system images the SDK offers to download, as sdkmanager names them */
@@ -278,13 +332,20 @@ final class Emulators
     /** Installs SDK packages with sdkmanager, accepting their licenses; throws with its output when it fails. @param list<string> $packages */
     private static function install(array $packages): void
     {
-        $p = proc_open([self::tool('sdkmanager'), '--install', ...$packages], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes);
+        $p = proc_open(
+            [self::tool('sdkmanager'), '--install', ...$packages],
+            [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['redirect', 1]],
+            $pipes,
+        );
         fwrite($pipes[0], str_repeat("y\n", 50)); // the licenses' questions
         fclose($pipes[0]);
-        $out = (string)stream_get_contents($pipes[1]);
+        $out = (string) stream_get_contents($pipes[1]);
         fclose($pipes[1]);
         if (proc_close($p) !== 0) {
-            throw new RuntimeException("sdkmanager --install " . implode(' ', $packages) . ":\n" . implode("\n", array_slice(explode("\n", trim($out)), -20)));
+            throw new RuntimeException(
+                'sdkmanager --install ' . implode(' ', $packages) . ":\n"
+                    . implode("\n", array_slice(explode("\n", trim($out)), -20)),
+            );
         }
     }
 
@@ -314,12 +375,17 @@ final class Emulators
     public static function newestImage(array $images, string $abi): ?string
     {
         $rank = ['google_apis_playstore' => 3, 'google_apis' => 2, 'default' => 1];
-        $best = null; $key = null;
+        $best = null;
+        $key = null;
         foreach ($images as $img) {
             $p = explode(';', $img);
-            if (count($p) !== 4 || $p[3] !== $abi || !preg_match('/^android-(\d+)/', $p[1], $m) || (int)$m[1] < 31) { continue; }
-            $k = [(int)$m[1], $rank[$p[2]] ?? 0];
-            if ($key === null || $k > $key) { [$best, $key] = [$img, $k]; }
+            if (count($p) !== 4 || $p[3] !== $abi || !preg_match('/^android-(\d+)/', $p[1], $m) || (int) $m[1] < 31) {
+                continue;
+            }
+            $k = [(int) $m[1], $rank[$p[2]] ?? 0];
+            if ($key === null || $k > $key) {
+                [$best, $key] = [$img, $k];
+            }
         }
         return $best;
     }
@@ -331,11 +397,23 @@ final class Emulators
      */
     public static function newestPixel(array $profiles): ?string
     {
-        $best = null; $key = null;
+        $best = null;
+        $key = null;
         foreach ($profiles as $id) {
-            if (!preg_match('/^pixel_(\d+)(?:_(.+))?$/', $id, $m)) { continue; }
-            $k = [(int)$m[1], match ($m[2] ?? '') { 'pro' => 3, '' => 2, default => 1 }];
-            if ($key === null || $k > $key) { [$best, $key] = [$id, $k]; }
+            if (!preg_match('/^pixel_(\d+)(?:_(.+))?$/', $id, $m)) {
+                continue;
+            }
+            $k = [
+                (int) $m[1],
+                match ($m[2] ?? '') {
+                    'pro' => 3,
+                    '' => 2,
+                    default => 1,
+                },
+            ];
+            if ($key === null || $k > $key) {
+                [$best, $key] = [$id, $k];
+            }
         }
         return $best;
     }

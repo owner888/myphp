@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -23,6 +24,7 @@ final class Canvas
     public const MAX = 8192;
     /** How many quads one drawing of a canvas holds. */
     public const CAPACITY = 16384;
+
     public readonly int $w, $h;
     private readonly Image $bitmap;
     /** @internal what it was last drawn with, which renders it again when its place in the atlas moves; null before its first draw */
@@ -43,7 +45,9 @@ final class Canvas
         $this->w = max($w, 1);
         $this->h = max($h, 1);
         if ($this->w > self::MAX || $this->h > self::MAX) {
-            throw new InvalidArgumentException("myphp: a canvas of {$this->w}x{$this->h} is larger than " . self::MAX . ' pixels on a side');
+            throw new InvalidArgumentException(
+                "myphp: a canvas of {$this->w}x{$this->h} is larger than " . self::MAX . ' pixels on a side',
+            );
         }
         $this->bitmap = Image::ofCanvas($this);
     }
@@ -91,8 +95,12 @@ final class Canvas
     public static function newList(): DisplayList
     {
         $ffi = \MyPHP\Native\ObjC::$c ?? \FFI::cdef(); // the bridge's, whose pointers the renderer copies from; a test's without it
-        return new DisplayList($ffi->new('float[' . (self::CAPACITY * DisplayList::FLOATS_PER_RECT) . ']'), self::CAPACITY,
-            $ffi->new('float[' . (1024 * DisplayList::FLOATS_PER_TRANSFORM) . ']'), 1024);
+        return new DisplayList(
+            $ffi->new('float[' . (self::CAPACITY * DisplayList::FLOATS_PER_RECT) . ']'),
+            self::CAPACITY,
+            $ffi->new('float[' . (1024 * DisplayList::FLOATS_PER_TRANSFORM) . ']'),
+            1024,
+        );
     }
 
     /** @internal drawn anew: it renders this frame */

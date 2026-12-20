@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
@@ -37,12 +38,21 @@ final class Hover
     public float $shownAt = 0.0;
     public bool $focused = false;
 
-    public function open(): bool { return $this->shown; }
+    public function open(): bool
+    {
+        return $this->shown;
+    }
 
     public function close(): void
     {
-        $this->shown = false; $this->build = null; $this->text = ''; $this->diags = null; $this->byPointer = false;
-        $this->hideAt = 0.0; $this->focused = false; $this->shownAt = 0.0;
+        $this->shown = false;
+        $this->build = null;
+        $this->text = '';
+        $this->diags = null;
+        $this->byPointer = false;
+        $this->hideAt = 0.0;
+        $this->focused = false;
+        $this->shownAt = 0.0;
         $this->asked = -1;
         $this->pending = false;
     }

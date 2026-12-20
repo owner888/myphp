@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Markdown\Parser;
@@ -38,7 +39,7 @@ final class SourceMap
         $len = $s['end'] - $s['start'];
         if ($s['cell']) {
             // Each \| read as | shifts what follows by one.
-            if ($off > $len - count($this->marks)) {
+            if ($off > ($len - count($this->marks))) {
                 return $s['start'] + min($off, $len);
             }
             return $s['start'] + $off + $this->below($off);
@@ -55,7 +56,11 @@ final class SourceMap
         [$a, $b] = [0, count($this->marks)];
         while ($a < $b) {
             $m = ($a + $b) >> 1;
-            if ($this->marks[$m] < $v) { $a = $m + 1; } else { $b = $m; }
+            if ($this->marks[$m] < $v) {
+                $a = $m + 1;
+            } else {
+                $b = $m;
+            }
         }
         return $a;
     }

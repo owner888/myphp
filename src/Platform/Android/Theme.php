@@ -1,10 +1,12 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Android;
 
-use MyPHP\{ThemePreferences, ThemeSource};
 use MyPHP\Platform;
+use MyPHP\ThemePreferences;
+use MyPHP\ThemeSource;
 
 final class Theme implements Platform\Theme
 {

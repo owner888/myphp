@@ -1,4 +1,5 @@
 <?php
+
 // Every ```php block of the public guides, the bundled Skill and the
 // Chinese website docs is read against the API that ships: the classes,
 // static methods, constants and constructor arguments it names exist, with
@@ -62,7 +63,7 @@ function docApiClasses(): array
         if (!class_exists($name) && !interface_exists($name) && !enum_exists($name) && !trait_exists($name)) {
             continue;
         }
-        $map[(new \ReflectionClass($name))->getShortName()][] = new \ReflectionClass($name);
+        $map[new \ReflectionClass($name)->getShortName()][] = new \ReflectionClass($name);
     }
     foreach (array_merge(get_declared_classes(), get_declared_interfaces()) as $name) {
         if (!str_contains($name, '\\')) {
@@ -89,7 +90,14 @@ function docApiViews(): array
 function docApiTokens(string $code): array
 {
     $tokens = \PhpToken::tokenize('<?php ' . preg_replace('/^\s*<\?php\s*/', '', $code));
-    return array_values(array_filter($tokens, static fn(\PhpToken $t): bool => !in_array($t->id, [T_OPEN_TAG, T_CLOSE_TAG, T_COMMENT, T_DOC_COMMENT, T_WHITESPACE], true)));
+    return array_values(array_filter(
+        $tokens,
+        static fn(\PhpToken $t): bool => !in_array(
+            $t->id,
+            [T_OPEN_TAG, T_CLOSE_TAG, T_COMMENT, T_DOC_COMMENT, T_WHITESPACE],
+            true,
+        ),
+    ));
 }
 
 /** The index of the parenthesis closing the one at $start. */
@@ -223,9 +231,16 @@ $issues = [];
 $blocks = 0;
 foreach (docApiPages() as $page) {
     $text = (string) file_get_contents($page);
-    $short = str_starts_with($page, dirname(__DIR__)) ? substr($page, strlen(dirname(__DIR__)) + 1) : 'agc-server/' . basename(dirname($page)) . '/' . basename($page);
+    $short = str_starts_with($page, dirname(__DIR__))
+        ? substr($page, strlen(dirname(__DIR__)) + 1)
+        : 'agc-server/' . basename(dirname($page)) . '/' . basename($page);
     // The page's own classes are the app's, whichever block declares them.
-    preg_match_all('/\b(?:final\s+|abstract\s+|readonly\s+)*(?:class|interface|trait|enum)\s+(\w+)|\bfunction\s+(\w+)\s*\(/i', $text, $declared, PREG_SET_ORDER);
+    preg_match_all(
+        '/\b(?:final\s+|abstract\s+|readonly\s+)*(?:class|interface|trait|enum)\s+(\w+)|\bfunction\s+(\w+)\s*\(/i',
+        $text,
+        $declared,
+        PREG_SET_ORDER,
+    );
     $own = [];
     foreach ($declared as $d) {
         $own[$d[1] !== '' ? $d[1] : $d[2]] = true;
@@ -237,7 +252,12 @@ foreach (docApiPages() as $page) {
         $imports = [];
         preg_match_all('/^\s*use\s+([^;]+);/m', $code, $uses);
         foreach ($uses[1] as $use) {
-            $parts = str_contains($use, '{') ? array_map(static fn(string $p): string => trim(strstr($use, '{', true) . trim($p)), explode(',', rtrim(strstr($use, '{'), '}'))) : explode(',', $use);
+            $parts = str_contains($use, '{')
+                ? array_map(
+                    static fn(string $p): string => trim(strstr($use, '{', true) . trim($p)),
+                    explode(',', rtrim(strstr($use, '{'), '}')),
+                )
+                : explode(',', $use);
             foreach ($parts as $part) {
                 $part = trim($part);
                 if (preg_match('/^(.+)\s+as\s+(\w+)$/i', $part, $alias)) {
@@ -257,7 +277,12 @@ foreach (docApiPages() as $page) {
                 continue; // the app's own: a model, a service or the generated catalogs' accessors
             }
             // A view of the framework, called by name.
-            if ($next === '(' && isset($apiViews[strtolower($token->text)]) && !in_array($previous, ['->', '?->', '::', 'new', 'function', 'fn'], true) && ($token->id === T_STRING || $token->id === T_NAME_FULLY_QUALIFIED)) {
+            if (
+                $next === '('
+                && isset($apiViews[strtolower($token->text)])
+                && !in_array($previous, ['->', '?->', '::', 'new', 'function', 'fn'], true)
+                && ($token->id === T_STRING || $token->id === T_NAME_FULLY_QUALIFIED)
+            ) {
                 $fn = $apiViews[strtolower($token->text)];
                 foreach (docApiArgsError($fn, docApiArgs($t, $i + 1)) as $why) {
                     $issues[] = "$where {$token->text}(): $why";
@@ -267,9 +292,14 @@ foreach (docApiPages() as $page) {
             }
             // A class the pages name: its static methods, constants and constructor.
             $class = null;
-            if (isset($imports[$token->text]) && isset($apiClasses[substr(strrchr('\\' . $imports[$token->text], '\\'), 1)])) {
+            if (
+                isset($imports[$token->text])
+                && isset($apiClasses[substr(strrchr('\\' . $imports[$token->text], '\\'), 1)])
+            ) {
                 $class = $apiClasses[substr(strrchr('\\' . $imports[$token->text], '\\'), 1)];
-            } elseif (str_contains($token->text, '\\') && isset($apiClasses[substr(strrchr('\\' . $token->text, '\\'), 1)])) {
+            } elseif (
+                str_contains($token->text, '\\') && isset($apiClasses[substr(strrchr('\\' . $token->text, '\\'), 1)])
+            ) {
                 $class = $apiClasses[substr(strrchr('\\' . $token->text, '\\'), 1)];
             } else {
                 $class = $apiClasses[$token->text] ?? null;
@@ -319,7 +349,11 @@ foreach (docApiPages() as $page) {
             $error = [];
             foreach ($class as $candidate) {
                 if ($isCall) {
-                    if (!$candidate->hasMethod($member) || !$candidate->getMethod($member)->isStatic() || !$candidate->getMethod($member)->isPublic()) {
+                    if (
+                        !$candidate->hasMethod($member)
+                        || !$candidate->getMethod($member)->isStatic()
+                        || !$candidate->getMethod($member)->isPublic()
+                    ) {
                         $error[] = "{$candidate->getShortName()}::{$member}(): no such static method";
                         continue;
                     }
@@ -350,5 +384,9 @@ foreach (docApiPages() as $page) {
     }
 }
 
-same([], array_values(array_unique($issues)), "$blocks example blocks of the guides, the Skill and the website docs match the API");
+same(
+    [],
+    array_values(array_unique($issues)),
+    "$blocks example blocks of the guides, the Skill and the website docs match the API",
+);
 check($blocks > 200, "the docs' example blocks were read");

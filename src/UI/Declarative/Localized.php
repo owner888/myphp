@@ -1,9 +1,12 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
 
-use MyPHP\{Catalog, I18n, Message};
+use MyPHP\Catalog;
+use MyPHP\I18n;
+use MyPHP\Message;
 
 /**
  * SwiftUI's LocalizedStringKey: the text a view shows (Text('Submit'),
@@ -22,8 +25,12 @@ final class Localized
      */
     public static function string(string|Text $key, Env $env, array $args = []): string
     {
-        if (!$key instanceof Text) { return self::say($key, $env->locale, $args); }
-        if ($key->parts !== []) { return implode('', array_map(static fn(Text $part): string => self::string($part, $env), $key->parts)); }
+        if (!$key instanceof Text) {
+            return self::say($key, $env->locale, $args);
+        }
+        if ($key->parts !== []) {
+            return implode('', array_map(static fn(Text $part): string => self::string($part, $env), $key->parts));
+        }
         return $key->verbatim ? $key->text : self::say($key->text, $env->locale, $key->args);
     }
 
@@ -34,6 +41,8 @@ final class Localized
     public static function say(string $key, ?string $locale = null, array $args = []): string
     {
         $locale ??= I18n::locale();
-        return Catalog::say($locale, $key, $args) ?? ($args === [] ? $key : Message::parse($key)->format($locale, $args));
+        return (
+            Catalog::say($locale, $key, $args) ?? ($args === [] ? $key : Message::parse($key)->format($locale, $args))
+        );
     }
 }

@@ -1,10 +1,13 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
 
 use MyPHP\App;
-use MyPHP\Audio\{Device, Mixer, Output};
+use MyPHP\Audio\Device;
+use MyPHP\Audio\Mixer;
+use MyPHP\Audio\Output;
 use MyPHP\Logger;
 
 /**
@@ -22,12 +25,14 @@ final class SoundDevice implements Device
 {
     /** Seconds between the mixes, as the reference implementation writes 10 ms at a time. */
     private const TICK = 0.01;
+
     private Sound $pcm;
     private int $timer = 0;
     private bool $closed = false;
 
-    public function __construct(private readonly MediaHost $host)
-    {
+    public function __construct(
+        private readonly MediaHost $host,
+    ) {
         $this->pcm = $host->sound(Mixer::RATE, Mixer::CHANNELS, $this->held() / Mixer::RATE, null);
     }
 
@@ -44,14 +49,18 @@ final class SoundDevice implements Device
             return;
         }
         try {
-            if (($n = $this->pcm->room()) > 0) { $this->pcm->write(Output::render($n)); }
+            if (($n = $this->pcm->room()) > 0) {
+                $this->pcm->write(Output::render($n));
+            }
         } catch (\RuntimeException $e) {
             Logger::error($e->getMessage(), 'audio');
             App::later(fn() => Output::lost($this));
             return;
         }
         $self = \WeakReference::create($this);
-        $this->timer = $this->host->timeout(self::TICK, static function () use ($self): void { $self->get()?->fill(); });
+        $this->timer = $this->host->timeout(self::TICK, static function () use ($self): void {
+            $self->get()?->fill();
+        });
     }
 
     /** The frames it keeps ahead (Latency::buffers of Output::FRAMES), as it opened. */
@@ -66,7 +75,9 @@ final class SoundDevice implements Device
             return;
         }
         $this->closed = true;
-        if ($this->timer !== 0) { $this->host->cancel($this->timer); }
+        if ($this->timer !== 0) {
+            $this->host->cancel($this->timer);
+        }
         $this->pcm->close();
     }
 }

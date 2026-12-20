@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Svg;
@@ -7,6 +8,7 @@ namespace MyPHP\UI\Svg;
 final class Shape
 {
     public const NONE = 0, COLOR = 1, CURRENT = 2, GRADIENT = 3;
+
     public array $fill = [self::NONE, Style::BLACK, null], $stroke = [self::NONE, Style::BLACK, null];
     public float $fillOpacity = 1, $strokeOpacity = 1;
     public bool $evenOdd = false;
@@ -17,5 +19,7 @@ final class Shape
     public float $dashOffset = 0;
     public bool $strokeFirst = false;
 
-    public function __construct(public Path $path) {}
+    public function __construct(
+        public Path $path,
+    ) {}
 }

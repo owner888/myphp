@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Android;
@@ -6,7 +7,10 @@ namespace MyPHP\Platform\Android;
 use Closure;
 use MyPHP\Native\Android;
 use MyPHP\Platform;
-use MyPHP\Transfer\{Data, Format, FormatUnavailable, Representation};
+use MyPHP\Transfer\Data;
+use MyPHP\Transfer\Format;
+use MyPHP\Transfer\FormatUnavailable;
+use MyPHP\Transfer\Representation;
 
 /**
  * Android system clipboard via ClipboardManager over JNI.
@@ -27,7 +31,8 @@ final class Clipboard implements Platform\Clipboard
         try {
             $text = $data->read(Format::TEXT);
             $this->writeText($text);
-        } catch (FormatUnavailable) {}
+        } catch (FormatUnavailable) {
+        }
         $released?->__invoke();
     }
 

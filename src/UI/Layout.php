@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -19,18 +20,25 @@ final class Layout
         $l = $para->textLayout();
         [$px, $py] = $para->textOrigin();
         foreach ($e->kids as $k) {
-            $a = $offset + $k->runes[0]; $b = $offset + $k->runes[1];
+            $a = $offset + $k->runes[0];
+            $b = $offset + $k->runes[1];
             $k->frags = [];
-            $x0 = $y0 = INF; $x1 = $y1 = -INF;
+            $x0 = $y0 = INF;
+            $x1 = $y1 = -INF;
             foreach ($l->appendSelection([], $a, $b, false) as [$rx, $ry, $rw, $rh]) {
                 $k->frags[] = [$px + $rx, $py + $ry, $rw, $rh];
-                $x0 = min($x0, $px + $rx); $y0 = min($y0, $py + $ry);
-                $x1 = max($x1, $px + $rx + $rw); $y1 = max($y1, $py + $ry + $rh);
+                $x0 = min($x0, $px + $rx);
+                $y0 = min($y0, $py + $ry);
+                $x1 = max($x1, $px + $rx + $rw);
+                $y1 = max($y1, $py + $ry + $rh);
             }
             if ($k->frags === []) {
                 $k->x = $k->y = $k->w = $k->h = 0.0;
             } else {
-                $k->x = $x0; $k->y = $y0; $k->w = $x1 - $x0; $k->h = $y1 - $y0;
+                $k->x = $x0;
+                $k->y = $y0;
+                $k->w = $x1 - $x0;
+                $k->h = $y1 - $y0;
             }
             self::placeInline($para, $k, $a);
         }
@@ -45,7 +53,8 @@ final class Layout
     {
         self::$window = [$w, $h];
         self::$metrics = $c->metrics();
-        self::$aligned = []; self::$scrolled = [];
+        self::$aligned = [];
+        self::$scrolled = [];
         self::measure($c->root, false);
         self::arrange($c->root, 0, 0, $w, $h);
         // Texts arranged narrower than their lines wrap at the width they got, as high as their lines then (the reference implementation's text wrapping at its width), and wrapping rows at theirs.
@@ -56,10 +65,14 @@ final class Layout
                 [$s->aligning, $s->shownRow, $s->shownTop, $s->lag, $s->grew] = [$aligning, $row, $top, $lag, $grew];
             }
             // A scroll container where it was asked to scroll, which the content grown by the wrapping may let it (its offset kept within the first pass's content).
-            foreach (self::$scrolled as [$s, $x, $y]) { [$s->x, $s->y] = [$x, $y]; }
+            foreach (self::$scrolled as [$s, $x, $y]) {
+                [$s->x, $s->y] = [$x, $y];
+            }
             self::measure($c->root, false);
             self::arrange($c->root, 0, 0, $w, $h);
-            if (!self::$refitted) { break; }
+            if (!self::$refitted) {
+                break;
+            }
             self::$refitted = false;
         }
         $ids = $c->runtime?->takeReveals($c->reveal) ?? $c->reveal;
@@ -91,39 +104,58 @@ final class Layout
     /** Has the texts under $n arranged narrower than their lines wrap at the width they got, laid out by the text system; whether one did. */
     private static function wrapTexts(Node $n): bool
     {
-        if ($n->memo === 2) { return false; }
+        if ($n->memo === 2) {
+            return false;
+        }
         // A single-line label with a real medium/semibold face may have
         // become rich text. Its width-limited layout must still ellipsize.
-        if ($n->kind === Node::RICH && $n->single && $n->w > 0 && $n->w + 0.5 < max($n->mw, $n->natW)) {
+        if ($n->kind === Node::RICH && $n->single && $n->w > 0 && ($n->w + 0.5) < max($n->mw, $n->natW)) {
             $width = max(0.001, $n->w - $n->padL() - $n->padR());
             if ($n->wrapWidth !== $width || $n->maxLines !== 1) {
-                $n->maxLines = 1; $n->wrapWidth = $width; $n->autoWrap = true; $n->layout = null;
+                $n->maxLines = 1;
+                $n->wrapWidth = $width;
+                $n->autoWrap = true;
+                $n->layout = null;
                 return true;
             }
         }
-        if ($n->w > 0 && $n->w + 0.5 < max($n->mw, $n->natW) && $n->wrapsAtWidth()) { // narrower than its lines, also by its maxWidth()
+        if ($n->w > 0 && ($n->w + 0.5) < max($n->mw, $n->natW) && $n->wrapsAtWidth()) { // narrower than its lines, also by its maxWidth()
             // Its width stays the one it asked unwrapped (its max-content width, its flex base size in a row, as the reference implementation's
             // leafWidths), so the second pass shares the room as the first did and gives it the width it wraps at; only
             // its height follows its lines.
             if ($n->kind === Node::TEXT) {
                 [, $oh] = $n->metrics->measure($n->text ?? '', $n->fontSize, $n->style); // as text() measured it: a size given to it stays
                 $n->toRich();
-                if ($n->fh == $oh) { $n->fh = 0.0; }
+                if ($n->fh == $oh) {
+                    $n->fh = 0.0;
+                }
             } else {
-                if ($n->fh == $n->textLayout()->height) { $n->fh = 0.0; }
+                if ($n->fh == $n->textLayout()->height) {
+                    $n->fh = 0.0;
+                }
             }
-            $n->wrapWidth = $n->w - $n->padL() - $n->padR(); $n->autoWrap = true; $n->layout = null; // inside its padding
+            $n->wrapWidth = $n->w - $n->padL() - $n->padR();
+            $n->autoWrap = true;
+            $n->layout = null; // inside its padding
             return true;
         }
         if ($n->gridAdaptive !== null && $n->w > 0) { // built for another width than it is arranged at: the columns that fit this one, its cells arranged again before what is in them wraps
             $cols = $n->adaptiveTracks($n->w - $n->padL() - $n->padR());
-            if (count($cols) !== count($n->gridCols)) { $n->gridCols = $cols; self::$refitted = true; return true; }
+            if (count($cols) !== count($n->gridCols)) {
+                $n->gridCols = $cols;
+                self::$refitted = true;
+                return true;
+            }
         }
         // A wrapping row arranged at another width than it was measured at, as one given none (wrap(0)) or last frame's: its lines at this width, and so its height, in this frame.
         $wrapped = $n->wraps && $n->w > 0 && abs($n->w - $n->wrapWidth) > 0.5;
-        if ($wrapped) { $n->wrapWidth = $n->w; }
+        if ($wrapped) {
+            $n->wrapWidth = $n->w;
+        }
         if ($n->kids !== []) {
-            foreach ($n->kids as $k) { $wrapped = self::wrapTexts($k) || $wrapped; }
+            foreach ($n->kids as $k) {
+                $wrapped = self::wrapTexts($k) || $wrapped;
+            }
         }
         return $wrapped;
     }
@@ -169,14 +201,17 @@ final class Layout
         $e = array_last($chain);
         [$rx, $ry, $rw, $rh] = self::clientCaret($e) ?? [0.0, 0.0, $e->w, $e->h]; // what shows, from the node's corner
         for ($i = count($chain) - 2; $i >= 0; $i--) {
-            $p = $chain[$i]; $ch = $chain[$i + 1];
+            $p = $chain[$i];
+            $ch = $chain[$i + 1];
             if ($p->scroll instanceof ListState && !$ch->absolute) { // a list's rows: the place moves by as much, counted from the first row built
                 $l = $p->scroll;
                 $d = self::nearest(0.0, $e->y + $ry - $p->y - $p->padT() - $l->lag, $rh, $l->viewport);
                 if ($d != 0) {
                     $l->offset += $d;
                     $l->aligning = null;
-                    if ($l->offset < 0 && $l->first > 0) { $p->context?->runtime?->changed(); } // above the rows built: another pass builds them
+                    if ($l->offset < 0 && $l->first > 0) {
+                        $p->context?->runtime?->changed();
+                    } // above the rows built: another pass builds them
                     self::arrange($p, $p->x, $p->y, $p->w, $p->h);
                 }
                 continue;
@@ -185,18 +220,28 @@ final class Layout
                 continue;
             }
             $s = $p->scroll;
-            $sx = $s->x; $sy = $s->y;
+            $sx = $s->x;
+            $sy = $s->y;
             if ($p->scrollX) { // where the box is in the content, and the offset that shows it
-                $sx = max(0.0, min(self::nearest($s->x, $e->x + $rx - $p->x - $p->padL() + $s->x, $rw, $s->viewportW), $s->maxX));
+                $sx = max(0.0, min(
+                    self::nearest($s->x, $e->x + $rx - $p->x - $p->padL() + $s->x, $rw, $s->viewportW),
+                    $s->maxX,
+                ));
             }
             if ($p->scrollY) {
-                $sy = max(0.0, min(self::nearest($s->y, $e->y + $ry - $p->y - $p->padT() + $s->y, $rh, $s->viewport), $s->maxY));
+                $sy = max(0.0, min(
+                    self::nearest($s->y, $e->y + $ry - $p->y - $p->padT() + $s->y, $rh, $s->viewport),
+                    $s->maxY,
+                ));
             }
             if ($sx != $s->x || $sy != $s->y) {
                 $s->x = $sx;
                 $s->scrollTo($sy, $animated);
-                if ($animated && $rt !== null) { $rt->needsFrame = true; }
-                else { self::arrange($p, $p->x, $p->y, $p->w, $p->h); } // what is inside it moves with the offset
+                if ($animated && $rt !== null) {
+                    $rt->needsFrame = true;
+                } else {
+                    self::arrange($p, $p->x, $p->y, $p->w, $p->h);
+                } // what is inside it moves with the offset
             }
         }
     }
@@ -219,7 +264,8 @@ final class Layout
     /** The offset that shows what spans [pos, pos + size) of a container's content in its viewport [0, view), scrolled by off, moving as little as it can: what is larger than the viewport shows from its start. */
     private static function nearest(float $off, float $pos, float $size, float $view): float
     {
-        $start = $pos - $off; $end = $pos + $size - $off;
+        $start = $pos - $off;
+        $end = $pos + $size - $off;
         if ($start < 0) {
             return $off + $start;
         }
@@ -232,7 +278,9 @@ final class Layout
     /** Measures $n and what is inside it, bottom-up: the size it asks, its margins included, which its parent's arrange gives it back less them (margins()). */
     public static function measure(Node $n, bool $needsMinW = true): void
     {
-        if ($n->memo === 2) { return; } // a memo placed again: measured as it was (Context::memo)
+        if ($n->memo === 2) {
+            return;
+        } // a memo placed again: measured as it was (Context::memo)
         if ($n->colFit !== null) {
             $fit = $n->colFit;
             $n->colFit = null;
@@ -243,17 +291,30 @@ final class Layout
             $ph = $n->padH = 2.0 * ($n->padY ?? $n->pad);
         } else {
             [$pw, $ph] = $n->padSums();
-            $n->padW = $pw; $n->padH = $ph;
+            $n->padW = $pw;
+            $n->padH = $ph;
         }
         self::measureBox($n, $needsMinW);
-        if ($n->mw < $pw) { $n->mw = $pw; } // no smaller than its padding and border, whatever its size says, as in CSS
-        if ($n->mh < $ph) { $n->mh = $ph; }
-        if ($n->natW < $pw) { $n->natW = $pw; }
-        if ($n->natH < $ph) { $n->natH = $ph; }
+        if ($n->mw < $pw) {
+            $n->mw = $pw;
+        } // no smaller than its padding and border, whatever its size says, as in CSS
+        if ($n->mh < $ph) {
+            $n->mh = $ph;
+        }
+        if ($n->natW < $pw) {
+            $n->natW = $pw;
+        }
+        if ($n->natH < $ph) {
+            $n->natH = $ph;
+        }
         if ($n->aspect > 0 || $n->maxW < INF || $n->maxH < INF) { // the side its aspect ratio sets, and the largest sizes
-            if ($n->aspect > 0 && $n->fw > 0 && $n->fh <= 0) { $n->mh = max($n->fw / $n->aspect, $n->minH); }
-            elseif ($n->aspect > 0 && $n->fh > 0 && $n->fw <= 0) { $n->mw = max($n->fh * $n->aspect, $n->minW); }
-            $n->mw = max(min($n->mw, $n->maxW), $n->minW, $pw); $n->mh = max(min($n->mh, $n->maxH), $n->minH, $ph);
+            if ($n->aspect > 0 && $n->fw > 0 && $n->fh <= 0) {
+                $n->mh = max($n->fw / $n->aspect, $n->minH);
+            } elseif ($n->aspect > 0 && $n->fh > 0 && $n->fw <= 0) {
+                $n->mw = max($n->fh * $n->aspect, $n->minW);
+            }
+            $n->mw = max(min($n->mw, $n->maxW), $n->minW, $pw);
+            $n->mh = max(min($n->mh, $n->maxH), $n->minH, $ph);
             $n->minMw = min($n->minMw, $n->mw);
         }
         if ($n->margins === [0.0, 0.0, 0.0, 0.0]) {
@@ -261,7 +322,8 @@ final class Layout
         } else {
             [$mt, $mr, $mb, $ml] = $n->margins;
             $mx = $n->marW = (is_finite($ml) ? $ml : 0.0) + (is_finite($mr) ? $mr : 0.0);
-            $n->mw += $mx; $n->minMw += $mx;
+            $n->mw += $mx;
+            $n->minMw += $mx;
             $n->mh += $n->marH = (is_finite($mt) ? $mt : 0.0) + (is_finite($mb) ? $mb : 0.0);
         }
     }
@@ -270,57 +332,113 @@ final class Layout
     {
         if ($n->kind === Node::RICH) { // laid out at the width it wraps at, unless given a size
             $l = $n->textLayout();
-            if ($n->fw <= 0) { $n->fw = $n->autoWrap && $n->wrapWidth !== null ? max($l->width, $n->wrapWidth) : $l->width; } // wrapped at the width it was given: as wide as that, not its widest line, as a box of text in CSS
-            if ($n->fh <= 0) { $n->fh = $l->height; }
-        } elseif ($n->kind === Node::TEXT && $n->metrics !== null && ($n->ts !== null || $n->maxLines > 0 || $n->noWrap || ($selects = ($n->scope !== 0 || $n->selectable) && !$n->unselectable && !$n->focusable && $n->url === null))) {
+            if ($n->fw <= 0) {
+                $n->fw = $n->autoWrap && $n->wrapWidth !== null ? max($l->width, $n->wrapWidth) : $l->width;
+            } // wrapped at the width it was given: as wide as that, not its widest line, as a box of text in CSS
+            if ($n->fh <= 0) {
+                $n->fh = $l->height;
+            }
+        } elseif (
+            $n->kind === Node::TEXT
+            && $n->metrics !== null
+            && (
+                $n->ts !== null || $n->maxLines > 0 || $n->noWrap || ($selects =
+                    ($n->scope !== 0 || $n->selectable)
+                    && !$n->unselectable
+                    && !$n->focusable
+                    && $n->url === null)
+            )
+        ) {
             if ($n->maxLines > 0 || $n->noWrap || ($selects ?? false) || $n->textStyle()->needsLayout()) { // selected text is laid out to find its runes
                 [$ow, $oh] = $n->metrics->measure($n->text ?? '', $n->fontSize, $n->style); // as text() measured it
                 $n->toRich(); // laid out by the text system, as rich text is
                 $l = $n->textLayout();
-                if ($n->fw == $ow || $n->fw <= 0) { $n->fw = $l->width; } // a size given to it stays
-                if ($n->fh == $oh || $n->fh <= 0) { $n->fh = $l->height; }
+                if ($n->fw == $ow || $n->fw <= 0) {
+                    $n->fw = $l->width;
+                } // a size given to it stays
+                if ($n->fh == $oh || $n->fh <= 0) {
+                    $n->fh = $l->height;
+                }
             } else {
                 self::restyle($n);
             }
         } elseif ($n->kind === Node::BUTTON && $n->metrics !== null) {
-            if ($n->madePad !== null && $n->pads !== null) { self::repad($n); }
-            if ($n->ts !== null) { self::restyle($n); } // a label in a style of its own, as the reference implementation's B, I, U and S buttons
+            if ($n->madePad !== null && $n->pads !== null) {
+                self::repad($n);
+            }
+            if ($n->ts !== null) {
+                self::restyle($n);
+            } // a label in a style of its own, as the reference implementation's B, I, U and S buttons
             $n->metrics = null;
         } elseif (($n->kind === Node::INPUT || $n->kind === Node::TEXTAREA) && $n->metrics !== null) {
-            if ($n->ts !== null) { self::restyleField($n); } // a field in a style of its own: a launcher's query in 22 points
+            if ($n->ts !== null) {
+                self::restyleField($n);
+            } // a field in a style of its own: a launcher's query in 22 points
             if ($n->kind === Node::INPUT && $n->pads !== null && $n->bordered) { // its own padding: as high as its line and that
-                $n->fh = $n->metrics->measure('X', $n->fontSize, $n->edit?->style ?? $n->style)[1] + $n->padT() + $n->padB();
+                $n->fh =
+                    $n->metrics->measure('X', $n->fontSize, $n->edit?->style ?? $n->style)[1] + $n->padT() + $n->padB();
             }
             $n->metrics = null;
         }
         if ($n->kind !== Node::CONTAINER) {
             $n->mw = $n->fw;
             $n->mh = $n->fh;
-            $n->minMw = $n->single ? $n->minW : ($needsMinW && $n->wrapsAtWidth() ? min($n->fw, $n->minContentWidth()) : $n->fw); // a single-line text shrinks to its min width (and shows an ellipsis), one that wraps to its widest word; other leaves keep their size
+            $n->minMw = $n->single
+                ? $n->minW
+                : ($needsMinW && $n->wrapsAtWidth() ? min($n->fw, $n->minContentWidth()) : $n->fw); // a single-line text shrinks to its min width (and shows an ellipsis), one that wraps to its widest word; other leaves keep their size
             if (($n->kind === Node::TEXT || $n->kind === Node::RICH) && !$n->inline) { // a text's padding and border around its lines
-                $px = $n->padW; $py = $n->padH;
-                $n->mw += $px; $n->mh += $py; $n->minMw += $px;
+                $px = $n->padW;
+                $py = $n->padH;
+                $n->mw += $px;
+                $n->mh += $py;
+                $n->minMw += $px;
             }
-            $n->natW = $n->mw; $n->natH = $n->mh;
-            $n->mw = max($n->mw, $n->minW); $n->mh = max($n->mh, $n->minH); // a leaf's least size too, as a slider's
-            if ($n->minSet) { $n->minMw = max($n->minMw, $n->minW); }
+            $n->natW = $n->mw;
+            $n->natH = $n->mh;
+            $n->mw = max($n->mw, $n->minW);
+            $n->mh = max($n->mh, $n->minH); // a leaf's least size too, as a slider's
+            if ($n->minSet) {
+                $n->minMw = max($n->minMw, $n->minW);
+            }
             return;
         }
         if ($n->gridCols !== null) { // a grid: its tracks at the size their content asks
-            foreach ($n->kids as $k) { self::measure($k); }
+            foreach ($n->kids as $k) {
+                self::measure($k);
+            }
             [$cols, $rows] = self::gridTracks($n, INF, INF);
-            $n->mw = array_sum($cols) + ($n->gapX ?? $n->gap) * max(0, count($cols) - 1) + $n->padW;
-            $n->mh = array_sum($rows) + ($n->gapY ?? $n->gap) * max(0, count($rows) - 1) + $n->padH;
-            if ($n->fw > 0) { $n->mw = $n->fw; }
-            if ($n->fh > 0) { $n->mh = $n->fh; }
-            $n->natW = $n->mw; $n->natH = $n->mh;
-            $n->mw = max($n->mw, $n->minW); $n->mh = max($n->mh, $n->minH);
+            $n->mw = array_sum($cols) + (($n->gapX ?? $n->gap) * max(0, count($cols) - 1)) + $n->padW;
+            $n->mh = array_sum($rows) + (($n->gapY ?? $n->gap) * max(0, count($rows) - 1)) + $n->padH;
+            if ($n->fw > 0) {
+                $n->mw = $n->fw;
+            }
+            if ($n->fh > 0) {
+                $n->mh = $n->fh;
+            }
+            $n->natW = $n->mw;
+            $n->natH = $n->mh;
+            $n->mw = max($n->mw, $n->minW);
+            $n->mh = max($n->mh, $n->minH);
             return;
         }
-        $main = 0.0; $cross = 0.0; $cnt = 0; $least = 0.0; // least: the min-content width, the automatic minimum a row shrinks this node to
-        $childNeedsMinW = $n->dir === Node::ROW || ($needsMinW && $n->fw <= 0 && !$n->scrollX && !$n->wraps && !$n->minSet);
+        $main = 0.0;
+        $cross = 0.0;
+        $cnt = 0;
+        $least = 0.0; // least: the min-content width, the automatic minimum a row shrinks this node to
+        $childNeedsMinW =
+            $n->dir === Node::ROW || $needsMinW && $n->fw <= 0 && !$n->scrollX && !$n->wraps && !$n->minSet;
         foreach ($n->kids as $k) {
-            self::measure($k, $childNeedsMinW || ($k->kind === Node::CONTAINER && (($k->self === Node::AUTO ? $n->align : $k->self) !== Node::STRETCH && ($k->self === Node::AUTO ? $n->align : $k->self) !== Node::AUTO || is_infinite($k->margins[1]) || is_infinite($k->margins[3]))));
+            self::measure(
+                $k,
+                $childNeedsMinW
+                || $k->kind === Node::CONTAINER
+                && (
+                    ($k->self === Node::AUTO ? $n->align : $k->self) !== Node::STRETCH
+                    && ($k->self === Node::AUTO ? $n->align : $k->self) !== Node::AUTO
+                    || is_infinite($k->margins[1])
+                    || is_infinite($k->margins[3])
+                ),
+            );
             if ($k->absolute || $k->hidden) {
                 continue; // out of the flow, or hidden: it takes no room
             }
@@ -330,13 +448,21 @@ final class Layout
                 if ($k->basis !== null) { // an item that cannot grow takes no more than its flex base size, one that cannot shrink no less, neither below its least (CSS flexbox §9.9.1, the reference implementation's 269e2f9)
                     $kmx = $k->marW;
                     $b = max(min($k->basis, $k->maxW), $k->minSet ? $k->minW : 0.0, $k->padW) + $kmx; // the basis, as arrangeFlex's, is the box's, without its margins
-                    if ($k->grow == 0) { $kw = max(min($kw, $b), $k->minMw); }
-                    if ($k->shrink == 0) { $kw = max($kw, $b); }
+                    if ($k->grow == 0) {
+                        $kw = max(min($kw, $b), $k->minMw);
+                    }
+                    if ($k->shrink == 0) {
+                        $kw = max($kw, $b);
+                    }
                 }
-                $main += $kw; if ($k->mh > $cross) $cross = $k->mh;
+                $main += $kw;
+                if ($k->mh > $cross)
+                    $cross = $k->mh;
                 $least += $k->shrink == 0 ? max($k->minMw, $kw) : $k->minMw; // one that cannot shrink takes no less than its size here too, or what wraps it (a background, a padding) would squeeze it (CSS flexbox §9.9.1)
             } else {
-                $main += $k->basis ?? $k->mh; if ($k->mw > $cross) $cross = $k->mw;
+                $main += $k->basis ?? $k->mh;
+                if ($k->mw > $cross)
+                    $cross = $k->mw;
                 $least = max($least, $k->minMw);
             }
         }
@@ -344,15 +470,17 @@ final class Layout
             $cross = max($cross, self::baselineCross($n, $n->kids));
         }
         $gap = $n->mainGap();
-        $n->minMw = ($n->dir === Node::ROW ? $least + $gap * max(0, $cnt - 1) : $least) + $n->padW;
+        $n->minMw = ($n->dir === Node::ROW ? $least + ($gap * max(0, $cnt - 1)) : $least) + $n->padW;
         [$padMain, $padCross] = $n->dir === Node::ROW ? [$n->padW, $n->padH] : [$n->padH, $n->padW];
-        $main += $gap * max(0, $cnt - 1) + $padMain;
+        $main += ($gap * max(0, $cnt - 1)) + $padMain;
         $cross += $padCross;
         if ($n->wraps && $n->wrapWidth > 0) { // a wrapping row: as high as its lines; as wide as its children in one line (its max-content width, the reference implementation's measureIntrinsic), so its width never follows where it wrapped
             $cross = $padCross;
             foreach (self::lines($n, $n->wrapWidth - $padMain) as $i => $line) {
                 $lh = 0.0;
-                foreach (self::lineMain($n, $line, $n->wrapWidth - $padMain) as $j => $kw) { $lh = max($lh, self::lineHeight($line[$j], $kw)); } // within the largest each takes, its height following its width
+                foreach (self::lineMain($n, $line, $n->wrapWidth - $padMain) as $j => $kw) {
+                    $lh = max($lh, self::lineHeight($line[$j], $kw));
+                } // within the largest each takes, its height following its width
                 $lh = max($lh, self::baselineCross($n, $line));
                 $cross += $lh + ($i > 0 ? $n->crossGap() : 0);
             }
@@ -362,15 +490,34 @@ final class Layout
             $l = $n->scroll;
             $main += max(0, $l->count - $l->first - $cnt) * ($l->estimate + $l->rowGap);
         } elseif ($n->scroll !== null && !($n->absolute && $n->attachTarget !== null)) { // a scrolling container takes the room it is given on the axes it scrolls; a popover's is as large as its content, then cut to the window's room (roomAlong)
-            if ($n->dir === Node::COLUMN ? $n->scrollY : $n->scrollX) { $main = $padMain; }
-            if ($n->dir === Node::COLUMN ? $n->scrollX : $n->scrollY) { $cross = $padCross; }
+            if ($n->dir === Node::COLUMN ? $n->scrollY : $n->scrollX) {
+                $main = $padMain;
+            }
+            if ($n->dir === Node::COLUMN ? $n->scrollX : $n->scrollY) {
+                $cross = $padCross;
+            }
         }
-        if ($n->dir === Node::ROW) { $n->mw = $main; $n->mh = $cross; } else { $n->mw = $cross; $n->mh = $main; }
-        if ($n->fw > 0) { $n->mw = $n->fw; $n->minMw = $n->shrink == 0 ? $n->fw : min($n->minMw, $n->fw); } // a container given a size (Node::size) takes it over its content's; one that cannot shrink, as SwiftUI's frame(width:), keeps it as its least too
-        if ($n->fh > 0) { $n->mh = $n->fh; }
-        if ($n->scrollX || $n->wraps) { $n->minMw = $n->padW; } // what scrolls or wraps across has no least width
-        $n->natW = $n->mw; $n->natH = $n->mh;
-        $n->mw = max($n->mw, $n->minW); $n->mh = max($n->mh, $n->minH);
+        if ($n->dir === Node::ROW) {
+            $n->mw = $main;
+            $n->mh = $cross;
+        } else {
+            $n->mw = $cross;
+            $n->mh = $main;
+        }
+        if ($n->fw > 0) {
+            $n->mw = $n->fw;
+            $n->minMw = $n->shrink == 0 ? $n->fw : min($n->minMw, $n->fw);
+        } // a container given a size (Node::size) takes it over its content's; one that cannot shrink, as SwiftUI's frame(width:), keeps it as its least too
+        if ($n->fh > 0) {
+            $n->mh = $n->fh;
+        }
+        if ($n->scrollX || $n->wraps) {
+            $n->minMw = $n->padW;
+        } // what scrolls or wraps across has no least width
+        $n->natW = $n->mw;
+        $n->natH = $n->mh;
+        $n->mw = max($n->mw, $n->minW);
+        $n->mh = max($n->mh, $n->minH);
         $n->minMw = $n->minSet ? $n->minW : max(min($n->minMw, $n->mw), $n->minW); // a least width set replaces its content's
     }
 
@@ -379,8 +526,12 @@ final class Layout
     {
         [[$t, $r, $b, $l], [$w, $h]] = $n->madePad;
         $p = $n->pads;
-        if (!$n->sizedW && $n->fw == $w) { $n->fw += $p[1] + $p[3] - $r - $l; }
-        if ($n->fh == $h) { $n->fh += $p[0] + $p[2] - $t - $b; }
+        if (!$n->sizedW && $n->fw == $w) {
+            $n->fw += $p[1] + $p[3] - $r - $l;
+        }
+        if ($n->fh == $h) {
+            $n->fh += $p[0] + $p[2] - $t - $b;
+        }
     }
 
     /**
@@ -393,20 +544,38 @@ final class Layout
     {
         $own = $n->ts;
         [$ow, $oh] = $n->metrics->measure($n->text ?? '', $n->fontSize, $n->style); // as text() measured it
-        if ($own->size !== null) { $n->fontSize = $own->size; }
-        if ($own->color !== null) { $n->fg = $own->color; }
+        if ($own->size !== null) {
+            $n->fontSize = $own->size;
+        }
+        if ($own->color !== null) {
+            $n->fg = $own->color;
+        }
         $n->style |= Node::fontBits($own);
-        if ($own->underline) { $n->underline = true; }
-        if ($own->strike) { $n->strike = true; }
+        if ($own->underline) {
+            $n->underline = true;
+        }
+        if ($own->strike) {
+            $n->strike = true;
+        }
         [$w, $h] = $n->metrics->measure($n->text ?? '', $n->fontSize, $n->style);
         if ($n->kind === Node::BUTTON) { // its padding around the label as it measures now
-            if (!$n->sizedW) { $n->fw += $w - $ow; }
-            if ($n->fh > 0) { $n->fh += $h - $oh; }
+            if (!$n->sizedW) {
+                $n->fw += $w - $ow;
+            }
+            if ($n->fh > 0) {
+                $n->fh += $h - $oh;
+            }
         } else {
-            if ($n->fw == $ow) { $n->fw = $w; } // a size given to it stays
-            if ($n->fh == $oh) { $n->fh = $h; }
+            if ($n->fw == $ow) {
+                $n->fw = $w;
+            } // a size given to it stays
+            if ($n->fh == $oh) {
+                $n->fh = $h;
+            }
         }
-        if ($n->kind === Node::BUTTON) { $n->metrics = null; } // once; a text keeps its metrics to wrap at the width it gets (wrapsAtWidth), measured again the same
+        if ($n->kind === Node::BUTTON) {
+            $n->metrics = null;
+        } // once; a text keeps its metrics to wrap at the width it gets (wrapsAtWidth), measured again the same
     }
 
     /** A text field given a text style of its own: exact system font weight, size and color, with its line measured in that same font. */
@@ -414,12 +583,20 @@ final class Layout
     {
         $own = $n->ts;
         [, $oh] = $n->metrics->measure('X', $n->fontSize, $n->style); // as the field measured its line
-        if ($own->size !== null) { $n->fontSize = $own->size; }
-        if ($own->color !== null) { $n->fg = $own->color; }
+        if ($own->size !== null) {
+            $n->fontSize = $own->size;
+        }
+        if ($own->color !== null) {
+            $n->fg = $own->color;
+        }
         $n->style |= Node::fontBits($own);
-        if ($own->weight !== null) { $n->style = Font::withWeight($n->style, $own->weight); }
+        if ($own->weight !== null) {
+            $n->style = Font::withWeight($n->style, $own->weight);
+        }
         [, $h] = $n->metrics->measure('X', $n->fontSize, $n->style);
-        if ($n->kind === Node::INPUT && $n->fh > 0) { $n->fh += $h - $oh; }
+        if ($n->kind === Node::INPUT && $n->fh > 0) {
+            $n->fh += $h - $oh;
+        }
     }
 
     /**
@@ -436,7 +613,9 @@ final class Layout
         }
         if ($n->memo === 2) {
             if ($w == $n->w && $h == $n->h) { // a memo placed again at its size: as it was laid out, moved
-                if ($x != $n->x || $y != $n->y) { self::move($n, $x - $n->x, $y - $n->y); }
+                if ($x != $n->x || $y != $n->y) {
+                    self::move($n, $x - $n->x, $y - $n->y);
+                }
                 return;
             }
             $n->context?->runtime?->memoForget($n->id); // at another size: built again, in another pass
@@ -444,12 +623,25 @@ final class Layout
         }
         if ($n->ignoresSafeArea !== null) {
             [$t, $r, $b, $l] = self::intoSafeArea($n->ignoresSafeArea, $x, $y, $w, $h);
-            $x -= $l; $y -= $t; $w += $l + $r; $h += $t + $b;
+            $x -= $l;
+            $y -= $t;
+            $w += $l + $r;
+            $h += $t + $b;
         }
-        $n->x = $x; $n->y = $y; $n->w = $w; $n->h = $h;
+        $n->x = $x;
+        $n->y = $y;
+        $n->w = $w;
+        $n->h = $h;
         $n->laid = true;
-        if ($n->bleed !== null) { $n->bleedBy = self::intoSafeArea($n->bleed, $x, $y, $w, $h); }
-        if ($n->kind === Node::RICH && $n->wrapWidth === null && ($n->rtl || ($n->textStyle()->align ?? Node::START) !== Node::START) && $w - $n->padL() - $n->padR() > $n->textLayout()->width + 0.5) {
+        if ($n->bleed !== null) {
+            $n->bleedBy = self::intoSafeArea($n->bleed, $x, $y, $w, $h);
+        }
+        if (
+            $n->kind === Node::RICH
+            && $n->wrapWidth === null
+            && ($n->rtl || ($n->textStyle()->align ?? Node::START) !== Node::START)
+            && ($w - $n->padL() - $n->padR()) > ($n->textLayout()->width + 0.5)
+        ) {
             $n->alignWidth = $w - $n->padL() - $n->padR(); // stretched wider than its lines: laid out across the box, so that they go where the alignment and the direction put them (the reference implementation lays a text out at its width)
             $n->layout = null;
         }
@@ -457,7 +649,8 @@ final class Layout
             self::placeInline($n, $n, 0);
             return;
         }
-        if ($n->kind !== Node::CONTAINER) return;
+        if ($n->kind !== Node::CONTAINER)
+            return;
         $kids = [];
         foreach ($n->kids as $k) {
             if ($k->hidden) {
@@ -466,48 +659,87 @@ final class Layout
                 $kids[] = $k;
             } elseif ($k === $n->pinned) {
                 // a list's header built out of the flow: placed with the rows
-            } elseif ($k->attach === null && $k->insets === [null, null, null, null] && $k->wPct === null && $k->hPct === null) {
+            } elseif (
+                $k->attach === null
+                && $k->insets === [null, null, null, null]
+                && $k->wPct === null
+                && $k->hPct === null
+            ) {
                 self::arrange($k, $x + $n->padL() + $k->ax, $y + $n->padT() + $k->ay, $k->mw, $k->mh); // at(): from the content box, at its own size
             } else {
                 $absolute[] = $k; // after the flow, which a node it is attached to may be in
             }
         }
         $cnt = count($kids);
-        $px = $n->pads === null && !$n->bordered && $n->borders === [0.0, 0.0, 0.0, 0.0] ? ($n->padX ?? $n->pad) : $n->padL();
-        $py = $n->pads === null && !$n->bordered && $n->borders === [0.0, 0.0, 0.0, 0.0] ? ($n->padY ?? $n->pad) : $n->padT();
-        $pw = $n->padW; $ph = $n->padH; // the content's left and top, and the room the edges take
-        $cw = $w - $pw; $ch = $h - $ph;
+        $px =
+            $n->pads === null && !$n->bordered && $n->borders === [0.0, 0.0, 0.0, 0.0]
+                ? $n->padX ?? $n->pad
+                : $n->padL();
+        $py =
+            $n->pads === null && !$n->bordered && $n->borders === [0.0, 0.0, 0.0, 0.0]
+                ? $n->padY ?? $n->pad
+                : $n->padT();
+        $pw = $n->padW;
+        $ph = $n->padH; // the content's left and top, and the room the edges take
+        $cw = $w - $pw;
+        $ch = $h - $ph;
         if ($cnt === 0) {
             if ($n->scroll instanceof ScrollState) { // nothing to scroll: at the start (the reference implementation's TrackScroll keeps the offset within the content)
                 $s = $n->scroll;
                 $s->x = $s->y = $s->maxX = $s->maxY = 0.0;
-                $s->viewport = $ch; $s->viewportW = $cw;
+                $s->viewport = $ch;
+                $s->viewportW = $cw;
             }
         } elseif ($n->gridCols !== null) { // a grid: the tracks sized in the room there is, each child stretched over its area or placed in it as justifyItems/justifySelf (across) and alignSelf (down) say
             [$cols, $rows, $items] = self::gridTracks($n, $cw, $ch);
-            $gx = $n->gapX ?? $n->gap; $gy = $n->gapY ?? $n->gap;
-            $colAt = []; $rowAt = []; // where each track starts
-            for ($c = 0, $p = $x + $px; $c < count($cols); $c++) { $colAt[$c] = $p; $p += $cols[$c] + $gx; }
-            for ($r = 0, $p = $y + $py; $r < count($rows); $r++) { $rowAt[$r] = $p; $p += $rows[$r] + $gy; }
+            $gx = $n->gapX ?? $n->gap;
+            $gy = $n->gapY ?? $n->gap;
+            $colAt = [];
+            $rowAt = []; // where each track starts
+            for ($c = 0, $p = $x + $px; $c < count($cols); $c++) {
+                $colAt[$c] = $p;
+                $p += $cols[$c] + $gx;
+            }
+            for ($r = 0, $p = $y + $py; $r < count($rows); $r++) {
+                $rowAt[$r] = $p;
+                $p += $rows[$r] + $gy;
+            }
             $size = function (array $it) use ($n, $cols, $rows, $gx, $gy): array { // an item's area, and its size there: its percentages of the area, as in CSS
                 [$k, $c, $r, $cs, $rs] = $it;
-                $aw = $gx * ($cs - 1); for ($j = $c; $j < $c + $cs; $j++) { $aw += $cols[$j]; }
-                $ah = $gy * ($rs - 1); for ($j = $r; $j < $r + $rs; $j++) { $ah += $rows[$j]; }
+                $aw = $gx * ($cs - 1);
+                for ($j = $c; $j < ($c + $cs); $j++) {
+                    $aw += $cols[$j];
+                }
+                $ah = $gy * ($rs - 1);
+                for ($j = $r; $j < ($r + $rs); $j++) {
+                    $ah += $rows[$j];
+                }
                 $a = $k->self !== Node::AUTO ? $k->self : ($n->align !== Node::AUTO ? $n->align : Node::STRETCH); // alignSelf, else the grid's align, else stretched
-                $j = $k->justifySelf !== Node::AUTO ? $k->justifySelf : ($n->justifyItems !== Node::AUTO ? $n->justifyItems : Node::STRETCH); // the reference implementation's gridJustify
+                $j = $k->justifySelf !== Node::AUTO
+                    ? $k->justifySelf
+                    : ($n->justifyItems !== Node::AUTO ? $n->justifyItems : Node::STRETCH); // the reference implementation's gridJustify
                 // Automatic margins take the room the child leaves in its area, which it is not stretched over, before alignment does; right to left, the columns mirror the area, so its sides swap.
                 [$ml, $mr] = $n->rtl ? [$k->margins[1], $k->margins[3]] : [$k->margins[3], $k->margins[1]];
-                if (is_infinite($ml) || is_infinite($mr)) { $j = self::autoPlace($ml, $mr); }
-                if (is_infinite($k->margins[0]) || is_infinite($k->margins[2])) { $a = self::autoPlace($k->margins[0], $k->margins[2]); }
+                if (is_infinite($ml) || is_infinite($mr)) {
+                    $j = self::autoPlace($ml, $mr);
+                }
+                if (is_infinite($k->margins[0]) || is_infinite($k->margins[2])) {
+                    $a = self::autoPlace($k->margins[0], $k->margins[2]);
+                }
                 $kh = $k->hPct !== null ? $k->hPct * $ah : ($a === Node::STRETCH && $k->fh <= 0 ? $ah : $k->mh); // a size of its own is kept (the reference implementation: an explicit size is not stretched)
-                $kw = $k->wPct !== null ? $k->wPct * $aw : ($j === Node::STRETCH && ($k->fw <= 0 || $k->kind === Node::TEXT) ? $aw : $k->mw); // a text's fw is what it measured, not a size given
+                $kw = $k->wPct !== null
+                    ? $k->wPct * $aw
+                    : ($j === Node::STRETCH && ($k->fw <= 0 || $k->kind === Node::TEXT) ? $aw : $k->mw); // a text's fw is what it measured, not a size given
                 return [$aw, $ah, $a, $j, self::clampW($k, $kw, $aw), self::clampH($k, $kh, $ah)];
             };
             // The items of a row lined up by their baselines, laid out first to find them: how far below the row's top each goes.
             $align = $n->align !== Node::AUTO ? $n->align : Node::STRETCH;
-            $base = []; $rowBase = [];
+            $base = [];
+            $rowBase = [];
             foreach (self::asksBaseline($align, $n->kids) ? $items : [] as $i => $it) {
-                if ($it[4] !== 1 || !self::byBaseline($it[0], $align, $n)) { continue; }
+                if ($it[4] !== 1 || !self::byBaseline($it[0], $align, $n)) {
+                    continue;
+                }
                 [, , , , $kw, $kh] = $size($it);
                 self::arrange($it[0], 0.0, 0.0, $kw, $kh);
                 $base[$i] = $it[0]->y + (self::boxBaseline($it[0]) ?? $it[0]->h);
@@ -517,7 +749,9 @@ final class Layout
                 [$k, $c, $r] = $it;
                 [$aw, $ah, $a, $j, $kw, $kh] = $size($it);
                 $kx = $colAt[$c] + self::across($j, $aw, $kw);
-                if ($n->rtl) { $kx = 2 * ($x + $px) + $cw - $kx - $kw; } // right to left, the columns go from the right
+                if ($n->rtl) {
+                    $kx = (2 * ($x + $px)) + $cw - $kx - $kw;
+                } // right to left, the columns go from the right
                 [$dx, $dy] = self::relative($k, $aw, $ah);
                 if (isset($base[$i])) {
                     self::move($k, $kx + $dx, $rowAt[$r] + $rowBase[$r] - $base[$i] + $dy);
@@ -528,25 +762,34 @@ final class Layout
         } elseif ($n->wraps) { // each line is arranged as a row of its own, the lines stacked as alignContent says, from the bottom in reverse
             $lines = self::lines($n, $cw);
             $heights = [];
-            foreach ($lines as $i => $line) { $heights[$i] = 0.0; foreach (self::lineMain($n, $line, $cw) as $j => $kw) { $heights[$i] = max($heights[$i], self::lineHeight($line[$j], $kw)); } }
+            foreach ($lines as $i => $line) {
+                $heights[$i] = 0.0;
+                foreach (self::lineMain($n, $line, $cw) as $j => $kw) {
+                    $heights[$i] = max($heights[$i], self::lineHeight($line[$j], $kw));
+                }
+            }
             $gap = $n->crossGap();
-            $free = $ch - array_sum($heights) - $gap * max(0, count($lines) - 1);
+            $free = $ch - array_sum($heights) - ($gap * max(0, count($lines) - 1));
             [$start, $between] = [0.0, 0.0];
             if ($n->alignContent === Node::STRETCH && $free > 0) {
-                foreach ($heights as $i => $lh) { $heights[$i] = $lh + $free / count($lines); }
+                foreach ($heights as $i => $lh) {
+                    $heights[$i] = $lh + ($free / count($lines));
+                }
             } elseif ($n->alignContent !== Node::AUTO && $n->alignContent !== Node::STRETCH) {
                 [$start, $between] = self::justifyOffsets($n->alignContent, max($free, 0.0), count($lines));
             }
             $cy = $y + $py + $start;
             foreach ($lines as $i => $line) {
-                $ly = $n->wrapReverse ? 2 * ($y + $py) + $ch - $cy - $heights[$i] : $cy;
+                $ly = $n->wrapReverse ? (2 * ($y + $py)) + $ch - $cy - $heights[$i] : $cy;
                 self::arrangeRow($n, $line, $x + $px, $ly, $cw, $heights[$i]);
                 $cy += $heights[$i] + $gap + $between;
             }
         } else {
             self::arrangeFlex($n, $kids, $x, $y, $w, $h);
         }
-        if ($n->baselines) { self::alignBaselines($n); }
+        if ($n->baselines) {
+            self::alignBaselines($n);
+        }
         foreach ($absolute ?? [] as $k) {
             self::arrangeAbsolute($n, $k);
         }
@@ -555,17 +798,28 @@ final class Layout
     /** Gives $n, hidden, and what is inside it no room, at ($x, $y). */
     private static function gone(Node $n, float $x, float $y): void
     {
-        $n->x = $x; $n->y = $y; $n->w = $n->h = 0.0;
-        $n->gone = true; $n->laid = true;
-        foreach ($n->kids as $k) { self::gone($k, $x, $y); }
+        $n->x = $x;
+        $n->y = $y;
+        $n->w = $n->h = 0.0;
+        $n->gone = true;
+        $n->laid = true;
+        foreach ($n->kids as $k) {
+            self::gone($k, $x, $y);
+        }
     }
 
     /** Moves $n and what is inside it, laid out, by ($dx, $dy). */
     private static function move(Node $n, float $dx, float $dy): void
     {
-        $n->x += $dx; $n->y += $dy;
-        foreach ($n->frags as $i => $f) { $n->frags[$i][0] += $dx; $n->frags[$i][1] += $dy; }
-        foreach ($n->kids as $k) { self::move($k, $dx, $dy); }
+        $n->x += $dx;
+        $n->y += $dy;
+        foreach ($n->frags as $i => $f) {
+            $n->frags[$i][0] += $dx;
+            $n->frags[$i][1] += $dy;
+        }
+        foreach ($n->kids as $k) {
+            self::move($k, $dx, $dy);
+        }
     }
 
     /** Arranges the children of a row or column that does not wrap, $kids those in the flow: CSS flexbox's within myphp's measures. @param list<Node> $kids */
@@ -574,65 +828,111 @@ final class Layout
         $cnt = count($kids);
         $row = $n->dir === Node::ROW;
         $gap = $n->mainGap();
-        $px = $n->pads === null && !$n->bordered && $n->borders === [0.0, 0.0, 0.0, 0.0] ? ($n->padX ?? $n->pad) : $n->padL();
-        $py = $n->pads === null && !$n->bordered && $n->borders === [0.0, 0.0, 0.0, 0.0] ? ($n->padY ?? $n->pad) : $n->padT();
-        $pw = $n->padW; $ph = $n->padH;
-        $cw = $w - $pw; $ch = $h - $ph;
+        $px =
+            $n->pads === null && !$n->bordered && $n->borders === [0.0, 0.0, 0.0, 0.0]
+                ? $n->padX ?? $n->pad
+                : $n->padL();
+        $py =
+            $n->pads === null && !$n->bordered && $n->borders === [0.0, 0.0, 0.0, 0.0]
+                ? $n->padY ?? $n->pad
+                : $n->padT();
+        $pw = $n->padW;
+        $ph = $n->padH;
+        $cw = $w - $pw;
+        $ch = $h - $ph;
         $viewW = $cw; // the box a right-to-left node mirrors its children in
         $wide = $n->scroll instanceof ListState && $n->rowMinW > 0;
-        if ($wide) { $cw = max($cw, $n->rowMinW); } // rows wider than the list scroll sideways
-        $avail = ($row ? $cw : $ch) - $gap * ($cnt - 1);
+        if ($wide) {
+            $cw = max($cw, $n->rowMinW);
+        } // rows wider than the list scroll sideways
+        $avail = ($row ? $cw : $ch) - ($gap * ($cnt - 1));
         $align = $n->align === Node::AUTO ? ($row ? Node::CENTER : Node::STRETCH) : $n->align;
         // Each child's size along the axis to start from, its margins included, and the least and largest it may take.
-        $base = []; $lo = []; $hi = []; $pads = []; $used = 0.0; $grow = 0.0; $crossMax = 0.0; $cross = []; $colShrinks = false;
+        $base = [];
+        $lo = [];
+        $hi = [];
+        $pads = [];
+        $used = 0.0;
+        $grow = 0.0;
+        $crossMax = 0.0;
+        $cross = [];
+        $colShrinks = false;
         foreach ($kids as $i => $k) {
             [$mx, $my] = [$k->marW, $k->marH];
             $a = $k->self === Node::AUTO ? $align : $k->self;
             // The flex base size, before the least and largest, which only its hypothetical size is clamped by (CSS flexbox §9.2, the reference implementation's 269e2f9); its margins included.
             if ($row) {
-                $b = ($k->basisPct !== null ? $k->basisPct * $cw : ($k->basis ?? ($k->wPct !== null ? $k->wPct * $cw : $k->natW))) + $mx;
-                $lo[$i] = $k->minWPct !== null ? $k->minWPct * $cw + $mx : $k->minMw;
+                $b =
+                    (
+                        $k->basisPct !== null
+                            ? $k->basisPct * $cw
+                            : $k->basis ?? ($k->wPct !== null ? $k->wPct * $cw : $k->natW)
+                    ) + $mx;
+                $lo[$i] = $k->minWPct !== null ? ($k->minWPct * $cw) + $mx : $k->minMw;
                 $hi[$i] = ($k->maxWPct !== null ? min($k->maxWPct * $cw, $k->maxW) : $k->maxW) + $mx;
                 // The content's least width was measured where a maximum that is a percentage of this row does not resolve: it binds here, as CSS clamps the content-based minimum by the max size; a least width the node asked for itself still wins.
-                if ($k->minWPct === null && !$k->minSet) { $lo[$i] = min($lo[$i], $hi[$i]); }
+                if ($k->minWPct === null && !$k->minSet) {
+                    $lo[$i] = min($lo[$i], $hi[$i]);
+                }
                 $pads[$i] = $k->padW + $mx;
             } else {
                 // A column's child is as wide as it is across first: its height may follow from its width (aspectRatio).
                 $cross[$i] = self::crossWidth($k, $a, $cw);
-                $b = ($k->basisPct !== null ? $k->basisPct * $ch : ($k->basis ?? ($k->hPct !== null ? $k->hPct * $ch : ($k->aspect > 0 && $k->fh <= 0 ? ($cross[$i] - $mx) / $k->aspect : $k->natH)))) + $my;
+                $b =
+                    (
+                        $k->basisPct !== null
+                            ? $k->basisPct * $ch
+                            : $k->basis
+                            ?? (
+                                $k->hPct !== null
+                                    ? $k->hPct * $ch
+                                    : ($k->aspect > 0 && $k->fh <= 0 ? ($cross[$i] - $mx) / $k->aspect : $k->natH)
+                            )
+                    ) + $my;
                 $hi[$i] = ($k->maxHPct !== null ? min($k->maxHPct * $ch, $k->maxH) : $k->maxH) + $my;
                 // A column's children keep their heights where it overflows, within their largest, unless they ask for a least height, down to which they shrink (a split's pane); a least height wins over the largest, as in CSS.
                 $least = $k->minHPct !== null ? $k->minHPct * $ch : ($k->minH > 0 ? $k->minH : null);
                 $lo[$i] = $least !== null ? $least + $my : min($b, $hi[$i]);
-                if ($least !== null && $lo[$i] < $b) { $colShrinks = true; }
+                if ($least !== null && $lo[$i] < $b) {
+                    $colShrinks = true;
+                }
                 $pads[$i] = $k->padH + $my;
             }
             // No size along it goes below the padding and border, as in CSS.
             $p = $pads[$i];
             if ($p > 0) { // most nodes have none: max() three times a child was a hot spot
-                if ($b < $p) { $b = $p; }
-                if ($lo[$i] < $p) { $lo[$i] = $p; }
-                if ($hi[$i] < $p) { $hi[$i] = $p; }
+                if ($b < $p) {
+                    $b = $p;
+                }
+                if ($lo[$i] < $p) {
+                    $lo[$i] = $p;
+                }
+                if ($hi[$i] < $p) {
+                    $hi[$i] = $p;
+                }
             }
             $base[$i] = $b;
             $used += max($lo[$i], min($b, $hi[$i]));
             $crossMax = max($crossMax, $row ? $k->mh : $k->mw);
             $grow += $k->grow;
         }
-        $cx = $x + $px; $cy = $y + $py;
+        $cx = $x + $px;
+        $cy = $y + $py;
         $scrollRtl = null;
         $flexible = true;
         if ($n->scroll instanceof ScrollState) {
             $s = $n->scroll;
             self::$scrolled[spl_object_id($s)] ??= [$s, $s->x, $s->y]; // where it was asked to scroll, before this layout keeps it within its content
-            $contentMain = $used + $gap * ($cnt - 1);
+            $contentMain = $used + ($gap * ($cnt - 1));
             [$contentW, $contentH] = $row ? [$contentMain, $crossMax] : [$crossMax, $contentMain];
             if ($n->scrollY) {
                 $s->maxY = max(0.0, $contentH - $ch);
                 $s->viewport = $ch;
                 $s->y = max(0.0, min($s->y, $s->maxY));
                 $cy -= $s->y + $s->overscrollY;
-                if ($row) { $ch = max($ch, $contentH); } // children get their own height
+                if ($row) {
+                    $ch = max($ch, $contentH);
+                } // children get their own height
             }
             if ($n->scrollX) {
                 $s->maxX = max(0.0, $contentW - $cw);
@@ -643,10 +943,16 @@ final class Layout
                 } else {
                     $cx -= $s->x;
                 }
-                if (!$row) { $cw = max($cw, $contentW); }
+                if (!$row) {
+                    $cw = max($cw, $contentW);
+                }
             }
-            if (!$n->scrollY) { $s->y = $s->maxY = 0.0; } // the axis it does not scroll stays at its start
-            if (!$n->scrollX) { $s->x = $s->maxX = 0.0; }
+            if (!$n->scrollY) {
+                $s->y = $s->maxY = 0.0;
+            } // the axis it does not scroll stays at its start
+            if (!$n->scrollX) {
+                $s->x = $s->maxX = 0.0;
+            }
             if ($row ? $n->scrollX : $n->scrollY) {
                 $flexible = false; // nothing grows or shrinks along a scrolled axis
             }
@@ -659,7 +965,11 @@ final class Layout
                 $s->maxX = max(0.0, $cw - $viewW);
                 $s->viewportW = $viewW;
                 $s->x = min($s->x, $s->maxX);
-                if ($n->rtl) { $scrollRtl = $s->x; } else { $cx -= $s->x; }
+                if ($n->rtl) {
+                    $scrollRtl = $s->x;
+                } else {
+                    $cx -= $s->x;
+                }
             } else {
                 $s->x = 0.0;
             }
@@ -671,7 +981,9 @@ final class Layout
             if ($s->first !== $s->row) { // the place on a row below the first built (rows built above it, or a move after the build): it counts from the first, measured now
                 $k = $s->row - $s->first;
                 if ($k > 0 && $k < count($kids)) {
-                    for ($i = 0; $i < $k; $i++) { $s->offset += $kids[$i]->mh + $gap; }
+                    for ($i = 0; $i < $k; $i++) {
+                        $s->offset += $kids[$i]->mh + $gap;
+                    }
                     $s->row = $s->first;
                 } else {
                     $n->context?->runtime?->changed(); // moved past the rows built: another pass builds them
@@ -679,43 +991,68 @@ final class Layout
             }
             if ($s->aligning !== null && isset($kids[$k = $s->aligning[0] - $s->first])) { // a row to show in the middle or at the bottom, measured now
                 self::$aligned[] = [$s, $s->aligning, $s->shownRow, $s->shownTop, $s->lag, $s->grew];
-                $top = 0.0; $all = 0.0;
-                foreach ($kids as $i => $kid) { if ($i < $k) { $top += $kid->mh + $gap; } $all += $kid->mh + ($i > 0 ? $gap : 0); }
+                $top = 0.0;
+                $all = 0.0;
+                foreach ($kids as $i => $kid) {
+                    if ($i < $k) {
+                        $top += $kid->mh + $gap;
+                    }
+                    $all += $kid->mh + ($i > 0 ? $gap : 0);
+                }
                 if ($s->aligning[1] === Node::START) { // under the header of its section, pinned at the top
                     $hk = $s->headerAbove($s->aligning[0]) - $s->first;
                     $off = $top - ($kids[$hk]->mh ?? $n->pinned?->mh ?? 0.0);
                 } else {
-                    $off = $top - ($ch - $kids[$k]->mh) * ($s->aligning[1] === Node::CENTER ? 0.5 : 1.0);
+                    $off = $top - (($ch - $kids[$k]->mh) * ($s->aligning[1] === Node::CENTER ? 0.5 : 1.0));
                 }
-                if ($s->first + $cnt >= $s->count) { $off = min($off, $all - $ch); } // no room below the last row
-                if ($s->first === 0) { $off = max($off, 0.0); }
+                if (($s->first + $cnt) >= $s->count) {
+                    $off = min($off, $all - $ch);
+                } // no room below the last row
+                if ($s->first === 0) {
+                    $off = max($off, 0.0);
+                }
                 if ($s->glides && isset($kids[$j = $s->shownRow - $s->first])) { // the end moved: the rows stay where they showed, and glide up from there
                     $top2 = 0.0;
-                    for ($i = 0; $i < $j; $i++) { $top2 += $kids[$i]->mh + $gap; }
+                    for ($i = 0; $i < $j; $i++) {
+                        $top2 += $kids[$i]->mh + $gap;
+                    }
                     $d = $s->shownTop - ($top2 - $off) + ($wasViewport > 0 ? $ch - $wasViewport : 0.0); // the end moving in the list, not the list's bottom moving (the reference implementation's GlideOnShrink, GlideOnWindowResize)
-                    if (abs($d) > 0.01 && !$s->went) { $s->lag += $d; $s->grew = true; }
+                    if (abs($d) > 0.01 && !$s->went) {
+                        $s->lag += $d;
+                        $s->grew = true;
+                    }
                 }
                 [$s->offset, $s->row, $s->aligning] = [$off, $s->first, null];
-                if ($off < 0) { $n->context?->runtime?->changed(); } // rows above short of the estimates: another pass builds them
+                if ($off < 0) {
+                    $n->context?->runtime?->changed();
+                } // rows above short of the estimates: another pass builds them
             }
             [$s->shownRow, $s->shownTop] = [$s->first, -$s->offset];
             // The view's top lies $offset below the anchor's top; built rows
             // short of the view's bottom leave a gap this frame.
             $cy -= $s->offset - $s->lag; // a glide to the end on its way: below its place
-            $s->gap = max(0.0, $ch - ($used + $gap * ($cnt - 1) - $s->offset));
-            $s->atEnd = $s->first + $cnt >= $s->count && $used + $gap * ($cnt - 1) - $s->offset <= $ch + 0.5;
-            $top = -$s->offset; [$vf, $vl] = [0, -1]; // the rows some of which show
+            $s->gap = max(0.0, $ch - ($used + ($gap * ($cnt - 1)) - $s->offset));
+            $s->atEnd = ($s->first + $cnt) >= $s->count && ($used + ($gap * ($cnt - 1)) - $s->offset) <= ($ch + 0.5);
+            $top = -$s->offset;
+            [$vf, $vl] = [0, -1]; // the rows some of which show
             foreach ($s->count > 0 ? $kids : [] as $i => $k) {
-                if ($top + $k->mh > 0 && $top < $ch) { if ($vl < $vf) { $vf = $s->first + $i; } $vl = $s->first + $i; }
+                if (($top + $k->mh) > 0 && $top < $ch) {
+                    if ($vl < $vf) {
+                        $vf = $s->first + $i;
+                    }
+                    $vl = $s->first + $i;
+                }
                 $top += $k->mh + $gap;
             }
-            if ($s->showed($vf, $vl)) { $n->context?->runtime?->changed(); } // what read them builds again with these
-            if ($s->gap > 0 && $s->first + $cnt < $s->count) {
+            if ($s->showed($vf, $vl)) {
+                $n->context?->runtime?->changed();
+            } // what read them builds again with these
+            if ($s->gap > 0 && ($s->first + $cnt) < $s->count) {
                 $n->context?->runtime?->changed(); // rows far shorter than estimated fell short of the view: another pass builds more, so the frame shows no gap
             }
-            if ($s->first + $cnt >= $s->count && $s->first === 0) {
+            if (($s->first + $cnt) >= $s->count && $s->first === 0) {
                 $s->gap = 0.0; // every row is built and they are short of the view: nothing can fill it
-                $short = $ch - ($used + $gap * ($cnt - 1));
+                $short = $ch - ($used + ($gap * ($cnt - 1)));
                 if ($short > 0 && $s->count > 0 && ($n->justify === Node::END || $n->justify === Node::CENTER)) { // what shows without rows stays at the top, as the reference implementation's
                     $cy += $n->justify === Node::END ? $short : $short / 2; // rows short of the view at its end, as a chat's
                 }
@@ -725,53 +1062,81 @@ final class Layout
         [$rowX, $rowW] = [$cx, $cw]; // where a list's rows start across, and their width
         $f = $n->followX !== null ? $n->followX->scroll : null; // not `?->`: the tracing JIT once read `scroll` of a null `followX` here (docs/architecture.md, v1.56)
         if ($f instanceof ScrollState || $f instanceof ListState) { // the content goes sideways with another's
-            if ($n->rtl) { $scrollRtl = ($scrollRtl ?? 0.0) + $f->x; } else { $cx -= $f->x; }
+            if ($n->rtl) {
+                $scrollRtl = ($scrollRtl ?? 0.0) + $f->x;
+            } else {
+                $cx -= $f->x;
+            }
         }
         // The sizes along the axis: grown into the room left, or, in a row, shrunk where they overflow it, none past its least or largest.
         $main = [];
-        foreach ($kids as $i => $k) { $main[$i] = max($lo[$i], min($base[$i], $hi[$i])); }
+        foreach ($kids as $i => $k) {
+            $main[$i] = max($lo[$i], min($base[$i], $hi[$i]));
+        }
         $growing = $used < $avail;
-        if ($flexible && (($growing && $grow > 0) || (!$growing && ($row || $colShrinks) && $n->scroll === null))) {
+        if ($flexible && ($growing && $grow > 0 || !$growing && ($row || $colShrinks) && $n->scroll === null)) {
             $main = self::flexible($kids, $base, $lo, $hi, $pads, $avail, $growing);
         }
         $sum = array_sum($main);
         // The automatic margins along the axis take the free space, before justify does.
-        $autos = []; $autoCount = 0;
+        $autos = [];
+        $autoCount = 0;
         if ($n->scroll === null) {
             foreach ($kids as $i => $k) {
-                $a = $row ? (int)is_infinite($k->margins[3]) + (int)is_infinite($k->margins[1]) : (int)is_infinite($k->margins[0]) + (int)is_infinite($k->margins[2]);
-                if ($a > 0) { $autos[$i] = $a; $autoCount += $a; }
+                $a = $row
+                    ? (int) is_infinite($k->margins[3]) + (int) is_infinite($k->margins[1])
+                    : (int) is_infinite($k->margins[0]) + (int) is_infinite($k->margins[2]);
+                if ($a > 0) {
+                    $autos[$i] = $a;
+                    $autoCount += $a;
+                }
             }
         }
         $between = 0.0;
         $free = max(0.0, $avail - $sum);
         if ($autoCount > 0) {
-            foreach ($autos as $i => $a) { $autos[$i] = $a * $free / $autoCount; }
+            foreach ($autos as $i => $a) {
+                $autos[$i] = ($a * $free) / $autoCount;
+            }
         } elseif ($n->scroll === null) { // justify packs the children along the axis
             [$start, $between] = self::justifyOffsets($n->justify, $free, $cnt);
-            if ($row) { $cx += $start; } else { $cy += $start; }
+            if ($row) {
+                $cx += $start;
+            } else {
+                $cy += $start;
+            }
         }
         // The children lined up by their baselines, laid out first to find them: how far below the line's top each goes; a row's child's size, along it as resolved, across as its alignment and its own say.
-        $lift = $row && self::asksBaseline($align, $kids) ? self::lineUp($n, $kids, $align, function (int $i, Node $k) use ($main, $autos, $align, $ch): array {
-            $a = $k->self === Node::AUTO ? $align : $k->self;
-            if ($k->mh <= 0) { $a = Node::STRETCH; }
-            $autoCross = is_infinite($k->margins[0]) || is_infinite($k->margins[2]);
-            [$mx, $my] = [$k->marW, $k->marH];
-            $kw = $main[$i] + ($autos[$i] ?? 0.0);
-            if ($k->hPct !== null) {
-                $kh = $k->hPct * $ch + $my;
-            } elseif ($k->aspect > 0 && $k->fh <= 0) {
-                $kh = ($main[$i] - $mx) / $k->aspect + $my;
-            } else {
-                $kh = $autoCross || ($a === Node::STRETCH && ($k->fh <= 0 || ($k->kind === Node::BUTTON && !$k->sizedH))) ? $ch : $k->mh; // a size of its own is kept (the reference implementation: an explicit size is not stretched); a button's measured one is not its own
-            }
-            return [$kw, self::clampH($k, $kh, $ch)];
-        }) : [];
+        $lift = $row && self::asksBaseline($align, $kids)
+            ? self::lineUp($n, $kids, $align, function (int $i, Node $k) use ($main, $autos, $align, $ch): array {
+                $a = $k->self === Node::AUTO ? $align : $k->self;
+                if ($k->mh <= 0) {
+                    $a = Node::STRETCH;
+                }
+                $autoCross = is_infinite($k->margins[0]) || is_infinite($k->margins[2]);
+                [$mx, $my] = [$k->marW, $k->marH];
+                $kw = $main[$i] + ($autos[$i] ?? 0.0);
+                if ($k->hPct !== null) {
+                    $kh = ($k->hPct * $ch) + $my;
+                } elseif ($k->aspect > 0 && $k->fh <= 0) {
+                    $kh = (($main[$i] - $mx) / $k->aspect) + $my;
+                } else {
+                    $kh = $autoCross
+                    || $a === Node::STRETCH && ($k->fh <= 0 || $k->kind === Node::BUTTON && !$k->sizedH)
+                        ? $ch
+                        : $k->mh; // a size of its own is kept (the reference implementation: an explicit size is not stretched); a button's measured one is not its own
+                }
+                return [$kw, self::clampH($k, $kh, $ch)];
+            }) : [];
         // Across a column the children lined up by their baselines line up their left edges, as Chrome: right to left, as far from the right as the widest there reaches.
         $leftEdge = null;
         if (!$row && $n->rtl && self::asksBaseline($align, $kids)) {
             foreach ($kids as $i => $k) {
-                if (($k->self === Node::AUTO ? $align : $k->self) === Node::BASELINE && is_finite($k->margins[1]) && is_finite($k->margins[3])) {
+                if (
+                    ($k->self === Node::AUTO ? $align : $k->self) === Node::BASELINE
+                    && is_finite($k->margins[1])
+                    && is_finite($k->margins[3])
+                ) {
                     $leftEdge = max($leftEdge ?? -INF, $k->margins[1] + $cross[$i] - $k->marW);
                 }
             }
@@ -781,22 +1146,33 @@ final class Layout
             if ($row ? $k->mh <= 0 : $k->mw <= 0) {
                 $a = Node::STRETCH; // no size of its own across (a text area given 0, an empty box): it takes the room
             }
-            $autoCross = $row ? is_infinite($k->margins[0]) || is_infinite($k->margins[2]) : is_infinite($k->margins[1]) || is_infinite($k->margins[3]); // automatic margins across place it themselves, in all the room
+            $autoCross = $row
+                ? is_infinite($k->margins[0]) || is_infinite($k->margins[2])
+                : is_infinite($k->margins[1]) || is_infinite($k->margins[3]); // automatic margins across place it themselves, in all the room
             [$dx, $dy] = self::relative($k, $cw, $ch);
-            if (isset($autos[$i])) { if ($row) { $k->mw = $main[$i]; } else { $k->mh = $main[$i]; } } // its automatic margins share what its size along, as resolved (its largest, its least), leaves: not what it measured
+            if (isset($autos[$i])) {
+                if ($row) {
+                    $k->mw = $main[$i];
+                } else {
+                    $k->mh = $main[$i];
+                }
+            } // its automatic margins share what its size along, as resolved (its largest, its least), leaves: not what it measured
             if ($row) {
                 [$mx, $my] = [$k->marW, $k->marH];
                 $kw = $main[$i] + ($autos[$i] ?? 0.0);
                 if ($k->hPct !== null) {
-                    $kh = $k->hPct * $ch + $my;
+                    $kh = ($k->hPct * $ch) + $my;
                 } elseif ($k->aspect > 0 && $k->fh <= 0) {
-                    $kh = ($main[$i] - $mx) / $k->aspect + $my;
+                    $kh = (($main[$i] - $mx) / $k->aspect) + $my;
                 } else {
-                    $kh = $autoCross || ($a === Node::STRETCH && ($k->fh <= 0 || ($k->kind === Node::BUTTON && !$k->sizedH))) ? $ch : $k->mh; // a size of its own is kept (the reference implementation: an explicit size is not stretched); a button's measured one is not its own
+                    $kh = $autoCross
+                    || $a === Node::STRETCH && ($k->fh <= 0 || $k->kind === Node::BUTTON && !$k->sizedH)
+                        ? $ch
+                        : $k->mh; // a size of its own is kept (the reference implementation: an explicit size is not stretched); a button's measured one is not its own
                 }
                 $kh = self::clampH($k, $kh, $ch); // as $rowSize, inline: a closure call a child was a hot spot
                 // Reversed, or right to left (not both), the same place counted from the right.
-                $at = $n->reverse !== $n->rtl ? 2 * ($x + $px) + $viewW - $cx - $kw + ($scrollRtl ?? 0.0) : $cx;
+                $at = $n->reverse !== $n->rtl ? (2 * ($x + $px)) + $viewW - $cx - $kw + ($scrollRtl ?? 0.0) : $cx;
                 if (isset($lift[$i])) {
                     self::move($k, $at + $dx, $cy + $lift[$i] + $dy); // laid out at the origin already, at this size
                 } else {
@@ -806,11 +1182,13 @@ final class Layout
             } else {
                 $kh = $main[$i] + ($autos[$i] ?? 0.0);
                 $kw = $cross[$i];
-                $at = $n->reverse ? 2 * ($y + $py) + $ch - $cy - $kh : $cy; // from the bottom
+                $at = $n->reverse ? (2 * ($y + $py)) + $ch - $cy - $kh : $cy; // from the bottom
                 $kx = $cx + ($autoCross ? 0.0 : self::across($a, $cw, $kw));
                 if ($n->rtl && $leftEdge !== null && $a === Node::BASELINE && !$autoCross) {
                     $kx = $x + $px + $viewW - $leftEdge - $k->margins[3] + ($scrollRtl ?? 0.0); // its left edge where the others' are
-                } elseif ($n->rtl) { $kx = 2 * ($x + $px) + $viewW - $kx - $kw + ($scrollRtl ?? 0.0); } // right to left, across from the right
+                } elseif ($n->rtl) {
+                    $kx = (2 * ($x + $px)) + $viewW - $kx - $kw + ($scrollRtl ?? 0.0);
+                } // right to left, across from the right
                 self::arrange($k, $kx + $dx, $at + $dy, $kw, $kh);
                 $cy += $kh + $gap + $between;
             }
@@ -827,15 +1205,31 @@ final class Layout
     /** The width a column's child takes, its margins included: its percentage of the column, stretched across it, or its own, within its least and largest. */
     private static function crossWidth(Node $k, int $a, float $cw): float
     {
-        if ($k->mw <= 0) { $a = Node::STRETCH; }
+        if ($k->mw <= 0) {
+            $a = Node::STRETCH;
+        }
         $mx = $k->marW;
         $autoCross = is_infinite($k->margins[1]) || is_infinite($k->margins[3]);
         if ($k->wPct !== null) {
-            $kw = $k->wPct * $cw + $mx;
+            $kw = ($k->wPct * $cw) + $mx;
         } elseif ($k->aspect > 0 && $k->fw <= 0 && $k->fh > 0) {
-            $kw = $k->fh * $k->aspect + $mx;
+            $kw = ($k->fh * $k->aspect) + $mx;
         } else {
-            $kw = $autoCross || ($a === Node::STRETCH && ($k->fw <= 0 || $k->kind === Node::TEXT || $k->kind === Node::RICH || ($k->kind === Node::BUTTON && !$k->sizedW))) ? $cw : ($k->single || $k->wrapsAtWidth() ? min($k->mw, $cw) : ($k->kind === Node::CONTAINER && $k->fw <= 0 ? min($k->mw, max($k->minMw, $cw)) : $k->mw)); // a text that wraps no wider than the room; a container as wide as its content, within the room down to its least (CSS's fit-content)
+            $kw = $autoCross
+            || $a === Node::STRETCH
+            && (
+                $k->fw <= 0
+                || $k->kind === Node::TEXT
+                || $k->kind === Node::RICH
+                || $k->kind === Node::BUTTON
+                && !$k->sizedW
+            )
+                ? $cw
+                : (
+                    $k->single || $k->wrapsAtWidth()
+                        ? min($k->mw, $cw)
+                        : ($k->kind === Node::CONTAINER && $k->fw <= 0 ? min($k->mw, max($k->minMw, $cw)) : $k->mw)
+                ); // a text that wraps no wider than the room; a container as wide as its content, within the room down to its least (CSS's fit-content)
         }
         return self::clampW($k, $kw, $cw);
     }
@@ -844,7 +1238,9 @@ final class Layout
     private static function clampW(Node $k, float $kw, float $cw): float
     {
         $pad = $k->padW; // no narrower than its padding and border, as in CSS
-        if ($k->maxW === INF && $k->maxWPct === null && $k->minWPct === null) { return $pad == 0.0 ? $kw : max($kw, $pad + $k->marW); }
+        if ($k->maxW === INF && $k->maxWPct === null && $k->minWPct === null) {
+            return $pad == 0.0 ? $kw : max($kw, $pad + $k->marW);
+        }
         $mx = $k->marW;
         $max = min($k->maxW, $k->maxWPct !== null ? $k->maxWPct * $cw : INF);
         $min = max($k->minSet ? $k->minW : 0.0, $k->minWPct !== null ? $k->minWPct * $cw : 0.0, $pad);
@@ -854,7 +1250,9 @@ final class Layout
     private static function clampH(Node $k, float $kh, float $ch): float
     {
         $pad = $k->padH;
-        if ($k->maxH === INF && $k->maxHPct === null && $k->minHPct === null) { return $pad == 0.0 ? $kh : max($kh, $pad + $k->marH); }
+        if ($k->maxH === INF && $k->maxHPct === null && $k->minHPct === null) {
+            return $pad == 0.0 ? $kh : max($kh, $pad + $k->marH);
+        }
         $my = $k->marH;
         $max = min($k->maxH, $k->maxHPct !== null ? $k->maxHPct * $ch : INF);
         $min = max($k->minH, $k->minHPct !== null ? $k->minHPct * $ch : 0.0, $pad);
@@ -873,34 +1271,60 @@ final class Layout
      * @param list<Node> $kids @param array<int, float> $base @param array<int, float> $lo @param array<int, float> $hi @param array<int, float> $pads
      * @return array<int, float>
      */
-    private static function flexible(array $kids, array $base, array $lo, array $hi, array $pads, float $space, bool $growing): array
-    {
-        $main = []; $frozen = []; $inner = [];
+    private static function flexible(
+        array $kids,
+        array $base,
+        array $lo,
+        array $hi,
+        array $pads,
+        float $space,
+        bool $growing,
+    ): array {
+        $main = [];
+        $frozen = [];
+        $inner = [];
         foreach ($kids as $i => $k) {
             $inner[$i] = max($base[$i] - $pads[$i], 0.0);
             $hyp = max($lo[$i], min($base[$i], $hi[$i]));
             $factor = $growing ? $k->grow : $k->shrink * $inner[$i];
             $main[$i] = $hyp;
-            if ($factor == 0 || ($growing && $base[$i] > $hyp) || (!$growing && $base[$i] < $hyp)) { $frozen[$i] = true; }
+            if ($factor == 0 || $growing && $base[$i] > $hyp || !$growing && $base[$i] < $hyp) {
+                $frozen[$i] = true;
+            }
         }
         for ($round = 0, $n = count($kids); $round <= $n; $round++) {
-            $free = $space; $sum = 0.0;
+            $free = $space;
+            $sum = 0.0;
             foreach ($kids as $i => $k) {
-                if (isset($frozen[$i])) { $free -= $main[$i]; } else { $free -= $base[$i]; $sum += $growing ? $k->grow : $k->shrink * $inner[$i]; }
+                if (isset($frozen[$i])) {
+                    $free -= $main[$i];
+                } else {
+                    $free -= $base[$i];
+                    $sum += $growing ? $k->grow : $k->shrink * $inner[$i];
+                }
             }
-            if ($sum == 0) { break; }
-            $violation = 0.0; $moved = [];
+            if ($sum == 0) {
+                break;
+            }
+            $violation = 0.0;
+            $moved = [];
             foreach ($kids as $i => $k) {
-                if (isset($frozen[$i])) { continue; }
-                $v = $base[$i] + $free * ($growing ? $k->grow : $k->shrink * $inner[$i]) / $sum;
+                if (isset($frozen[$i])) {
+                    continue;
+                }
+                $v = $base[$i] + (($free * ($growing ? $k->grow : $k->shrink * $inner[$i])) / $sum);
                 $clamped = max($lo[$i], min($v, $hi[$i]));
                 $moved[$i] = $clamped - $v;
                 $violation += $moved[$i];
                 $main[$i] = $clamped;
             }
-            if (abs($violation) < 1e-9) { break; }
+            if (abs($violation) < 1e-9) {
+                break;
+            }
             foreach ($moved as $i => $d) {
-                if (($violation > 0 && $d > 0) || ($violation < 0 && $d < 0)) { $frozen[$i] = true; }
+                if ($violation > 0 && $d > 0 || $violation < 0 && $d < 0) {
+                    $frozen[$i] = true;
+                }
             }
         }
         return $main;
@@ -913,7 +1337,7 @@ final class Layout
             Node::CENTER => [$free / 2, 0.0],
             Node::END => [$free, 0.0],
             Node::SPACE_BETWEEN => $n > 1 ? [0.0, $free / ($n - 1)] : [0.0, 0.0],
-            Node::SPACE_AROUND => $n > 0 ? [$free / $n / 2, $free / $n] : [0.0, 0.0],
+            Node::SPACE_AROUND => $n > 0 ? [($free / $n) / 2, $free / $n] : [0.0, 0.0],
             Node::SPACE_EVENLY => [$free / ($n + 1), $free / ($n + 1)],
             default => [0.0, 0.0],
         };
@@ -922,7 +1346,9 @@ final class Layout
     /** How far the insets of a node in the flow move it from where the layout put it, in a content box $cw × $ch: left over right, unless right to left. @return array{0: float, 1: float} */
     private static function relative(Node $k, float $cw, float $ch): array
     {
-        if ($k->insets === [null, null, null, null]) { return [0.0, 0.0]; }
+        if ($k->insets === [null, null, null, null]) {
+            return [0.0, 0.0];
+        }
         [$t, $r, $b, $l] = $k->insets;
         $v = fn(?array $i, float $base): float => $i[1] ? $i[0] * $base : $i[0];
         $dx = $l !== null && !($r !== null && $k->rtl) ? $v($l, $cw) : ($r !== null ? -$v($r, $cw) : 0.0);
@@ -945,17 +1371,35 @@ final class Layout
             return;
         }
         [$bt, $br, $bb, $bl] = [$n->borderSide(0), $n->borderSide(1), $n->borderSide(2), $n->borderSide(3)]; // the padding box, inside the border all round as border() makes it too
-        $bx = $n->x + $bl; $by = $n->y + $bt;
-        $pw = $n->w - $br - $bl; $ph = $n->h - $bt - $bb;
-        if (($on = $k->placeOn) !== null) { [$bx, $by, $pw, $ph] = [$on->x, $on->y, $on->w, $on->h]; } // on a sibling, where this frame lays it out
+        $bx = $n->x + $bl;
+        $by = $n->y + $bt;
+        $pw = $n->w - $br - $bl;
+        $ph = $n->h - $bt - $bb;
+        if (($on = $k->placeOn) !== null) {
+            [$bx, $by, $pw, $ph] = [$on->x, $on->y, $on->w, $on->h];
+        } // on a sibling, where this frame lays it out
         [$mx, $my] = [$k->marW, $k->marH];
         $m = array_map(fn(float $v): float => is_finite($v) ? $v : 0.0, $k->margins);
         [$t, $r, $b, $l] = $k->insets;
         $v = fn(array $i, float $base): float => $i[1] ? $i[0] * $base : $i[0];
-        $iw = $k->wPct !== null ? $k->wPct * $pw : ($k->attach === null && $l !== null && $r !== null && $k->fw <= 0 ? $pw - $v($l, $pw) - $v($r, $pw) - $mx : $k->mw - $mx);
-        if ($k->aspect > 0 && $k->hPct !== null && $k->wPct === null && $k->fw <= 0) { $iw = $k->hPct * $ph * $k->aspect; }
+        $iw = $k->wPct !== null
+            ? $k->wPct * $pw
+            : (
+                $k->attach === null && $l !== null && $r !== null && $k->fw <= 0
+                    ? $pw - $v($l, $pw) - $v($r, $pw) - $mx
+                    : $k->mw - $mx
+            );
+        if ($k->aspect > 0 && $k->hPct !== null && $k->wPct === null && $k->fw <= 0) {
+            $iw = $k->hPct * $ph * $k->aspect;
+        }
         $iw = self::clampW($k, $iw + $mx, $pw) - $mx;
-        $ih = $k->hPct !== null ? $k->hPct * $ph : ($k->attach === null && $t !== null && $b !== null && $k->fh <= 0 ? $ph - $v($t, $ph) - $v($b, $ph) - $my : ($k->aspect > 0 && $k->fh <= 0 ? $iw / $k->aspect : $k->mh - $my));
+        $ih = $k->hPct !== null
+            ? $k->hPct * $ph
+            : (
+                $k->attach === null && $t !== null && $b !== null && $k->fh <= 0
+                    ? $ph - $v($t, $ph) - $v($b, $ph) - $my
+                    : ($k->aspect > 0 && $k->fh <= 0 ? $iw / $k->aspect : $k->mh - $my)
+            );
         $ih = self::clampH($k, $ih + $my, $ph) - $my;
         if ($k->attach !== null) {
             [$at, $self] = $k->attach;
@@ -964,13 +1408,29 @@ final class Layout
             [$dx, $dy] = self::relative($k, $pw, $ph);
             if ($k->attachTarget !== null) { // a popover of another node: on it, in the window
                 $tg = $k->attachTarget;
-                [$tx, $ty, $tw, $th] = $tg->laid ? self::shownIn($n, $tg) : ($tg->context?->runtime?->rectOf($tg->id) ?? [0.0, 0.0, 0.0, 0.0]); // as it shows, through its transforms, which the popover does not take
-                if ($k->scroll !== null && $k->scrollY) { $ih = min($ih, self::roomAlong($ty, $th, ($ay == 1 && $sy == 0) || ($ay == 0 && $sy == 1), $m[0] + $m[2], self::$window[1])); } // one that scrolls, as a select's long list, no longer than the room
+                [$tx, $ty, $tw, $th] = $tg->laid
+                    ? self::shownIn($n, $tg)
+                    : $tg->context?->runtime?->rectOf($tg->id) ?? [0.0, 0.0, 0.0, 0.0]; // as it shows, through its transforms, which the popover does not take
+                if ($k->scroll !== null && $k->scrollY) {
+                    $ih = min($ih, self::roomAlong(
+                        $ty,
+                        $th,
+                        $ay == 1 && $sy == 0 || $ay == 0 && $sy == 1,
+                        $m[0] + $m[2],
+                        self::$window[1],
+                    ));
+                } // one that scrolls, as a select's long list, no longer than the room
                 $kx = self::alongTarget($tx, $tw, $ax, $sx, $iw, $m[3] - $m[1], self::$window[0]);
                 $ky = self::alongTarget($ty, $th, $ay, $sy, $ih, $m[0] - $m[2], self::$window[1]);
                 self::arrange($k, $kx + $dx - $m[3], $ky + $dy - $m[0], $iw + $mx, $ih + $my);
             } else {
-                self::arrange($k, $bx + $ax * $pw - $sx * ($iw + $mx) + $dx, $by + $ay * $ph - $sy * ($ih + $my) + $dy, $iw + $mx, $ih + $my);
+                self::arrange(
+                    $k,
+                    $bx + ($ax * $pw) - ($sx * ($iw + $mx)) + $dx,
+                    $by + ($ay * $ph) - ($sy * ($ih + $my)) + $dy,
+                    $iw + $mx,
+                    $ih + $my,
+                );
             }
             return;
         }
@@ -979,16 +1439,28 @@ final class Layout
             $kx = $pw - ($r !== null ? $v($r, $pw) : 0.0) - $iw - $mx;
         } elseif ($l !== null && $r !== null) { // automatic margins share the room left between the insets
             $free = $pw - $v($l, $pw) - $v($r, $pw) - $iw - $mx;
-            $autoL = is_infinite($k->margins[3]); $autoR = is_infinite($k->margins[1]);
-            if ($autoL && $autoR) { $kx += max($free, 0.0) / 2; } elseif ($autoL) { $kx += max($free, 0.0); } elseif (!$autoR && $k->rtl) { $kx += $free; }
+            $autoL = is_infinite($k->margins[3]);
+            $autoR = is_infinite($k->margins[1]);
+            if ($autoL && $autoR) {
+                $kx += max($free, 0.0) / 2;
+            } elseif ($autoL) {
+                $kx += max($free, 0.0);
+            } elseif (!$autoR && $k->rtl) {
+                $kx += $free;
+            }
         }
         $ky = $t !== null ? $v($t, $ph) : 0.0;
         if ($t === null && $b !== null) {
             $ky = $ph - $v($b, $ph) - $ih - $my;
         } elseif ($t !== null && $b !== null) {
             $free = $ph - $v($t, $ph) - $v($b, $ph) - $ih - $my;
-            $autoT = is_infinite($k->margins[0]); $autoB = is_infinite($k->margins[2]);
-            if ($autoT && $autoB) { $ky += max($free, 0.0) / 2; } elseif ($autoT) { $ky += max($free, 0.0); }
+            $autoT = is_infinite($k->margins[0]);
+            $autoB = is_infinite($k->margins[2]);
+            if ($autoT && $autoB) {
+                $ky += max($free, 0.0) / 2;
+            } elseif ($autoT) {
+                $ky += max($free, 0.0);
+            }
         }
         self::arrange($k, $bx + $kx, $by + $ky, $iw + $mx, $ih + $my);
     }
@@ -997,22 +1469,35 @@ final class Layout
     private static function shownIn(Node $from, Node $tg): array
     {
         $world = self::worldTo($from, $tg, Affine::identity());
-        return $world !== null && $world->set ? $world->bounds($tg->x, $tg->y, $tg->w, $tg->h) : [$tg->x, $tg->y, $tg->w, $tg->h];
+        return (
+            $world !== null && $world->set
+                ? $world->bounds($tg->x, $tg->y, $tg->w, $tg->h)
+                : [$tg->x, $tg->y, $tg->w, $tg->h]
+        );
     }
 
     /** The map from $tg's layout to the window, found under $n whose ancestors' map is $above, or null when $tg is not under it. */
     private static function worldTo(Node $n, Node $tg, Affine $above): ?Affine
     {
         $t = $n->transformAt();
-        if ($n->draggable && ($rt = $n->context?->runtime) !== null && ($d = $rt->dragRecs[$n->id] ?? null) !== null && $d->frame === $rt->frameNumber) {
+        if (
+            $n->draggable
+            && ($rt = $n->context?->runtime) !== null
+            && ($d = $rt->dragRecs[$n->id] ?? null) !== null
+            && $d->frame === $rt->frameNumber
+        ) {
             if (($p = $d->shown()) !== [0.0, 0.0]) {
                 $t = Affine::translation($p[0], $p[1])->mul($t);
             }
         }
         $w = $above->mul($t);
-        if ($n === $tg) { return $w; }
+        if ($n === $tg) {
+            return $w;
+        }
         foreach ($n->kids as $k) {
-            if (($found = self::worldTo($k, $tg, $w)) !== null) { return $found; }
+            if (($found = self::worldTo($k, $tg, $w)) !== null) {
+                return $found;
+            }
         }
         return null;
     }
@@ -1073,18 +1558,29 @@ final class Layout
      * the other way along it, where that overflows the window less, then
      * moved into it, 4 points from its edges.
      */
-    private static function alongTarget(float $t0, float $tsize, float $at, float $self, float $size, float $off, float $limit): float
-    {
+    private static function alongTarget(
+        float $t0,
+        float $tsize,
+        float $at,
+        float $self,
+        float $size,
+        float $off,
+        float $limit,
+    ): float {
         $margin = 4.0;
-        $pos = fn(float $at, float $self, float $off): float => $t0 + $at * $tsize - $self * $size + $off;
+        $pos = fn(float $at, float $self, float $off): float => $t0 + ($at * $tsize) - ($self * $size) + $off;
         $over = fn(float $p): float => max(0.0, $margin - $p) + max(0.0, $p + $size - ($limit - $margin));
         $p = $pos($at, $self, $off);
         if ($over($p) > 0) {
             $q = $pos(1 - $at, 1 - $self, -$off);
-            if ($over($q) < $over($p)) { $p = $q; }
+            if ($over($q) < $over($p)) {
+                $p = $q;
+            }
         }
-        $beside = ($at == 1 && $self == 0) || ($at == 0 && $self == 1);
-        if (!$beside && $over($p) > 0) { $p = max($margin, min($p, $limit - $margin - $size)); }
+        $beside = $at == 1 && $self == 0 || $at == 0 && $self == 1;
+        if (!$beside && $over($p) > 0) {
+            $p = max($margin, min($p, $limit - $margin - $size));
+        }
         return $p;
     }
 
@@ -1099,16 +1595,28 @@ final class Layout
     private static function gridTracks(Node $n, float $availW, float $availH): array
     {
         [$items, $nc, $nr] = self::gridPlace($n);
-        $cols = self::sizeTracks($n->gridCols, $nc, $availW, $n->gapX ?? $n->gap, array_map(fn($it) => [$it[1], $it[3], max($it[0]->mw, $it[0]->minW)], $items)); // at least its least width
+        $cols = self::sizeTracks($n->gridCols, $nc, $availW, $n->gapX ?? $n->gap, array_map(fn($it) => [
+            $it[1],
+            $it[3],
+            max($it[0]->mw, $it[0]->minW),
+        ], $items)); // at least its least width
         // An item lined up by its baseline asks for the room above it that lines it up with its row's.
         $align = $n->align !== Node::AUTO ? $n->align : Node::STRETCH;
-        $lifts = []; $rowBase = [];
+        $lifts = [];
+        $rowBase = [];
         foreach (self::asksBaseline($align, $n->kids) ? $items : [] as $j => [$k, , $r, , $rs]) {
-            if ($rs !== 1 || !self::byBaseline($k, $align, $n)) { continue; }
-            $lifts[$j] = $k->margins[0] + (self::measuredBaseline($k) ?? $k->mh - $k->marH);
+            if ($rs !== 1 || !self::byBaseline($k, $align, $n)) {
+                continue;
+            }
+            $lifts[$j] = $k->margins[0] + (self::measuredBaseline($k) ?? ($k->mh - $k->marH));
             $rowBase[$r] = max($rowBase[$r] ?? 0.0, $lifts[$j]);
         }
-        $rows = self::sizeTracks($n->gridRows, $nr, $availH, $n->gapY ?? $n->gap, array_map(fn($j) => [$items[$j][2], $items[$j][4], max($items[$j][0]->mh, $items[$j][0]->minH) + (isset($lifts[$j]) ? $rowBase[$items[$j][2]] - $lifts[$j] : 0.0)], array_keys($items)));
+        $rows = self::sizeTracks($n->gridRows, $nr, $availH, $n->gapY ?? $n->gap, array_map(fn($j) => [
+            $items[$j][2],
+            $items[$j][4],
+            max($items[$j][0]->mh, $items[$j][0]->minH)
+                + (isset($lifts[$j]) ? $rowBase[$items[$j][2]] - $lifts[$j] : 0.0),
+        ], array_keys($items)));
         return [$cols, $rows, $items];
     }
 
@@ -1121,10 +1629,13 @@ final class Layout
      */
     private static function gridPlace(Node $n): array
     {
-        $nc = max(count($n->gridCols), 1); $nr = 0;
+        $nc = max(count($n->gridCols), 1);
+        $nr = 0;
         $items = [];
         foreach ($n->kids as $k) {
-            if ($k->absolute || $k->hidden) { continue; }
+            if ($k->absolute || $k->hidden) {
+                continue;
+            }
             $cs = $k->colSpan < 0 ? max(count($n->gridCols) - max($k->cellCol - 1, 0), 1) : max($k->colSpan, 1);
             $rs = $k->rowSpan < 0 ? max(count($n->gridRows) - max($k->cellRow - 1, 0), 1) : max($k->rowSpan, 1);
             $nc = max($nc, max($k->cellCol - 1, 0) + $cs);
@@ -1132,36 +1643,68 @@ final class Layout
         }
         $occ = [];
         $fits = function (array $it, int $r, int $c) use (&$occ, $nc): bool {
-            for ($rr = $r; $rr < $r + $it[4]; $rr++) { for ($cc = $c; $cc < $c + $it[3]; $cc++) { if (!empty($occ[$rr * $nc + $cc])) { return false; } } }
+            for ($rr = $r; $rr < ($r + $it[4]); $rr++) {
+                for ($cc = $c; $cc < ($c + $it[3]); $cc++) {
+                    if (!empty($occ[($rr * $nc) + $cc])) {
+                        return false;
+                    }
+                }
+            }
             return true;
         };
         $mark = function (array &$it, int $r, int $c) use (&$occ, &$nr, $nc): void {
-            $it[1] = $c; $it[2] = $r;
-            for ($rr = $r; $rr < $r + $it[4]; $rr++) { for ($cc = $c; $cc < $c + $it[3]; $cc++) { $occ[$rr * $nc + $cc] = true; } }
+            $it[1] = $c;
+            $it[2] = $r;
+            for ($rr = $r; $rr < ($r + $it[4]); $rr++) {
+                for ($cc = $c; $cc < ($c + $it[3]); $cc++) {
+                    $occ[($rr * $nc) + $cc] = true;
+                }
+            }
             $nr = max($nr, $r + $it[4]);
         };
-        foreach ($items as &$it) { if ($it[2] >= 0 && $it[1] >= 0) { $mark($it, $it[2], $it[1]); } }
+        foreach ($items as &$it) {
+            if ($it[2] >= 0 && $it[1] >= 0) {
+                $mark($it, $it[2], $it[1]);
+            }
+        }
         unset($it);
         foreach ($items as &$it) { // in a row given: the first column it fits in
-            if ($it[2] < 0 || $it[1] >= 0) { continue; }
-            $c = 0; while ($c + $it[3] < $nc && !$fits($it, $it[2], $c)) { $c++; }
+            if ($it[2] < 0 || $it[1] >= 0) {
+                continue;
+            }
+            $c = 0;
+            while (($c + $it[3]) < $nc && !$fits($it, $it[2], $c)) {
+                $c++;
+            }
             $mark($it, $it[2], $c);
         }
         unset($it);
-        $cr = 0; $cc = 0;
+        $cr = 0;
+        $cc = 0;
         foreach ($items as &$it) {
-            if ($it[2] >= 0) { continue; }
+            if ($it[2] >= 0) {
+                continue;
+            }
             if ($it[1] >= 0) { // a column given: the next row down it fits in
-                if ($it[1] < $cc) { $cr++; }
+                if ($it[1] < $cc) {
+                    $cr++;
+                }
                 $cc = $it[1];
-                while (!$fits($it, $cr, $cc)) { $cr++; }
+                while (!$fits($it, $cr, $cc)) {
+                    $cr++;
+                }
                 $mark($it, $cr, $cc);
                 continue;
             }
             while (true) {
-                while ($cc + $it[3] <= $nc && !$fits($it, $cr, $cc)) { $cc++; }
-                if ($cc + $it[3] <= $nc) { break; }
-                $cr++; $cc = 0;
+                while (($cc + $it[3]) <= $nc && !$fits($it, $cr, $cc)) {
+                    $cc++;
+                }
+                if (($cc + $it[3]) <= $nc) {
+                    break;
+                }
+                $cr++;
+                $cc = 0;
             }
             $mark($it, $cr, $cc);
             $cc += $it[3];
@@ -1184,33 +1727,90 @@ final class Layout
     private static function sizeTracks(array $tracks, int $count, float $avail, float $gap, array $asks): array
     {
         $kind = fn(int $i) => $i < count($tracks) ? $tracks[$i]->kind : Track::FIT;
-        $sizes = []; $frSum = 0.0;
-        for ($i = 0; $i < $count; $i++) { $sizes[$i] = $kind($i) === Track::FIXED ? $tracks[$i]->v : 0.0; if ($kind($i) === Track::FR) { $frSum += $tracks[$i]->v; } }
-        $spans = function (array $a, int $k) use ($kind): int { $n = 0; for ($i = $a[0]; $i < $a[0] + $a[1]; $i++) { if ($kind($i) === $k) { $n++; } } return $n; };
-        foreach ($asks as $a) { if ($a[1] === 1 && $kind($a[0]) === Track::FIT) { $sizes[$a[0]] = max($sizes[$a[0]], $a[2]); } }
+        $sizes = [];
+        $frSum = 0.0;
+        for ($i = 0; $i < $count; $i++) {
+            $sizes[$i] = $kind($i) === Track::FIXED ? $tracks[$i]->v : 0.0;
+            if ($kind($i) === Track::FR) {
+                $frSum += $tracks[$i]->v;
+            }
+        }
+        $spans = function (array $a, int $k) use ($kind): int {
+            $n = 0;
+            for ($i = $a[0]; $i < ($a[0] + $a[1]); $i++) {
+                if ($kind($i) === $k) {
+                    $n++;
+                }
+            }
+            return $n;
+        };
         foreach ($asks as $a) {
-            if ($a[1] === 1 || $spans($a, Track::FR) > 0) { continue; }
+            if ($a[1] === 1 && $kind($a[0]) === Track::FIT) {
+                $sizes[$a[0]] = max($sizes[$a[0]], $a[2]);
+            }
+        }
+        foreach ($asks as $a) {
+            if ($a[1] === 1 || $spans($a, Track::FR) > 0) {
+                continue;
+            }
             $fits = $spans($a, Track::FIT);
-            if ($fits === 0) { continue; }
-            $sum = $gap * ($a[1] - 1); for ($i = $a[0]; $i < $a[0] + $a[1]; $i++) { $sum += $sizes[$i]; }
-            if ($a[2] > $sum) { for ($i = $a[0]; $i < $a[0] + $a[1]; $i++) { if ($kind($i) === Track::FIT) { $sizes[$i] += ($a[2] - $sum) / $fits; } } }
+            if ($fits === 0) {
+                continue;
+            }
+            $sum = $gap * ($a[1] - 1);
+            for ($i = $a[0]; $i < ($a[0] + $a[1]); $i++) {
+                $sum += $sizes[$i];
+            }
+            if ($a[2] > $sum) {
+                for ($i = $a[0]; $i < ($a[0] + $a[1]); $i++) {
+                    if ($kind($i) === Track::FIT) {
+                        $sizes[$i] += ($a[2] - $sum) / $fits;
+                    }
+                }
+            }
         }
         if (!is_finite($avail)) { // as large as the content asks: fr tracks by the largest share any item asks
             $unit = 0.0;
             foreach ($asks as $a) {
-                $fr = 0.0; $other = 0.0;
-                for ($i = $a[0]; $i < $a[0] + $a[1]; $i++) { if ($kind($i) === Track::FR) { $fr += $tracks[$i]->v; } else { $other += $sizes[$i]; } }
-                if ($fr > 0) { $unit = max($unit, ($a[2] - $other - $gap * ($a[1] - 1)) / $fr); }
+                $fr = 0.0;
+                $other = 0.0;
+                for ($i = $a[0]; $i < ($a[0] + $a[1]); $i++) {
+                    if ($kind($i) === Track::FR) {
+                        $fr += $tracks[$i]->v;
+                    } else {
+                        $other += $sizes[$i];
+                    }
+                }
+                if ($fr > 0) {
+                    $unit = max($unit, ($a[2] - $other - ($gap * ($a[1] - 1))) / $fr);
+                }
             }
-            for ($i = 0; $i < $count; $i++) { if ($kind($i) === Track::FR) { $sizes[$i] = $unit * $tracks[$i]->v; } }
+            for ($i = 0; $i < $count; $i++) {
+                if ($kind($i) === Track::FR) {
+                    $sizes[$i] = $unit * $tracks[$i]->v;
+                }
+            }
             return $sizes;
         }
-        $free = max(0.0, $avail - $gap * max(0, $count - 1) - array_sum($sizes));
+        $free = max(0.0, $avail - ($gap * max(0, $count - 1)) - array_sum($sizes));
         if ($frSum > 0) {
-            for ($i = 0; $i < $count; $i++) { if ($kind($i) === Track::FR) { $sizes[$i] = $free / $frSum * $tracks[$i]->v; } }
+            for ($i = 0; $i < $count; $i++) {
+                if ($kind($i) === Track::FR) {
+                    $sizes[$i] = ($free / $frSum) * $tracks[$i]->v;
+                }
+            }
         } elseif ($free > 0) {
-            $fits = 0; for ($i = 0; $i < $count; $i++) { if ($kind($i) === Track::FIT) { $fits++; } }
-            for ($i = 0; $i < $count; $i++) { if ($fits > 0 && $kind($i) === Track::FIT) { $sizes[$i] += $free / $fits; } }
+            $fits = 0;
+            for ($i = 0; $i < $count; $i++) {
+                if ($kind($i) === Track::FIT) {
+                    $fits++;
+                }
+            }
+            for ($i = 0; $i < $count; $i++) {
+                if ($fits > 0 && $kind($i) === Track::FIT) {
+                    $sizes[$i] += $free / $fits;
+                }
+            }
         }
         return $sizes;
     }
@@ -1218,15 +1818,27 @@ final class Layout
     /** The children of a wrapping row by line: a child overflowing $avail starts the next. */
     private static function lines(Node $n, float $avail): array
     {
-        $lines = []; $line = []; $used = 0.0; $gap = $n->mainGap();
+        $lines = [];
+        $line = [];
+        $used = 0.0;
+        $gap = $n->mainGap();
         foreach ($n->kids as $k) {
-            if ($k->absolute || $k->hidden) { continue; }
+            if ($k->absolute || $k->hidden) {
+                continue;
+            }
             [$base, $lo, $hi] = self::lineSizes($k, $avail);
             $hyp = max($lo, min($base, $hi)); // its flex base size, its basis's or its content's, within its least and largest
-            if ($line !== [] && $used + $gap + $hyp > $avail) { $lines[] = $line; $line = []; $used = 0.0; }
-            $used += ($line === [] ? 0 : $gap) + $hyp; $line[] = $k;
+            if ($line !== [] && ($used + $gap + $hyp) > $avail) {
+                $lines[] = $line;
+                $line = [];
+                $used = 0.0;
+            }
+            $used += ($line === [] ? 0 : $gap) + $hyp;
+            $line[] = $k;
         }
-        if ($line !== []) { $lines[] = $line; }
+        if ($line !== []) {
+            $lines[] = $line;
+        }
         return $lines;
     }
 
@@ -1235,23 +1847,44 @@ final class Layout
     {
         $gap = $n->mainGap();
         $main = self::lineMain($n, $line, $w);
-        $avail = $w - $gap * (count($line) - 1);
+        $avail = $w - ($gap * (count($line) - 1));
         [$cx, $between] = self::justifyOffsets($n->justify, max(0.0, $avail - array_sum($main)), count($line));
         $cx += $x;
         $align = $n->align === Node::AUTO ? Node::CENTER : $n->align;
         $size = function (int $i, Node $k) use ($main, $align, $h): array {
             $a = $k->self === Node::AUTO ? $align : $k->self;
-            if ($k->mh <= 0) { $a = Node::STRETCH; }
-            return [$main[$i], self::clampH($k, $k->hPct !== null ? $k->hPct * $h : ($a === Node::STRETCH && $k->fh <= 0 && $k->aspect <= 0 ? $h : self::lineHeight($k, $main[$i])), $h)];
+            if ($k->mh <= 0) {
+                $a = Node::STRETCH;
+            }
+            return [
+                $main[$i],
+                self::clampH(
+                    $k,
+                    $k->hPct !== null
+                        ? $k->hPct * $h
+                        : (
+                            $a === Node::STRETCH && $k->fh <= 0 && $k->aspect <= 0
+                                ? $h
+                                : self::lineHeight($k, $main[$i])
+                        ),
+                    $h,
+                ),
+            ];
         };
         $lift = self::asksBaseline($align, $line) ? self::lineUp($n, $line, $align, $size) : [];
         foreach ($line as $i => $k) {
             $a = $k->self === Node::AUTO ? $align : $k->self;
-            if ($k->mh <= 0) { $a = Node::STRETCH; }
+            if ($k->mh <= 0) {
+                $a = Node::STRETCH;
+            }
             [$kw, $kh] = $size($i, $k);
             [$dx, $dy] = self::relative($k, $w, $h);
-            $kx = ($n->rtl !== $n->reverse ? 2 * $x + $w - $cx - $kw : $cx) + $dx; // right to left, or reversed, from the right
-            if (isset($lift[$i])) { self::move($k, $kx, $y + $lift[$i] + $dy); } else { self::arrange($k, $kx, $y + self::across($a, $h, $kh) + $dy, $kw, $kh); }
+            $kx = ($n->rtl !== $n->reverse ? (2 * $x) + $w - $cx - $kw : $cx) + $dx; // right to left, or reversed, from the right
+            if (isset($lift[$i])) {
+                self::move($k, $kx, $y + $lift[$i] + $dy);
+            } else {
+                self::arrange($k, $kx, $y + self::across($a, $h, $kh) + $dy, $kw, $kh);
+            }
             $cx += $kw + $gap + $between;
         }
     }
@@ -1260,32 +1893,46 @@ final class Layout
     private static function lineMain(Node $n, array $line, float $w): array
     {
         $gap = $n->mainGap();
-        $base = []; $lo = []; $hi = []; $pads = []; $used = 0.0; $grow = 0.0;
+        $base = [];
+        $lo = [];
+        $hi = [];
+        $pads = [];
+        $used = 0.0;
+        $grow = 0.0;
         foreach ($line as $i => $k) {
             [$base[$i], $lo[$i], $hi[$i]] = self::lineSizes($k, $w);
             $pads[$i] = $k->padW + $k->marW;
-            $used += max($lo[$i], min($base[$i], $hi[$i])); $grow += $k->grow;
+            $used += max($lo[$i], min($base[$i], $hi[$i]));
+            $grow += $k->grow;
         }
-        $avail = $w - $gap * (count($line) - 1);
+        $avail = $w - ($gap * (count($line) - 1));
         $growing = $used < $avail;
-        return ($growing && $grow > 0) || !$growing ? self::flexible($line, $base, $lo, $hi, $pads, $avail, $growing) : array_map(fn($i) => max($lo[$i], min($base[$i], $hi[$i])), array_keys($line));
+        return $growing && $grow > 0 || !$growing
+            ? self::flexible($line, $base, $lo, $hi, $pads, $avail, $growing)
+            : array_map(fn($i) => max($lo[$i], min($base[$i], $hi[$i])), array_keys($line));
     }
 
     /** The width a child of a wrapping row $w wide starts from, its basis's or its content's, and its least and largest, its margins in each. @return array{0: float, 1: float, 2: float} */
     private static function lineSizes(Node $k, float $w): array
     {
         $mx = $k->marW;
-        $base = $k->basisPct !== null ? $k->basisPct * $w : ($k->basis !== null ? $k->basis + $mx : ($k->wPct !== null ? $k->wPct * $w + $mx : $k->mw));
-        $lo = $k->minWPct !== null ? $k->minWPct * $w + $mx : $k->minMw;
+        $base = $k->basisPct !== null
+            ? $k->basisPct * $w
+            : ($k->basis !== null ? $k->basis + $mx : ($k->wPct !== null ? ($k->wPct * $w) + $mx : $k->mw));
+        $lo = $k->minWPct !== null ? ($k->minWPct * $w) + $mx : $k->minMw;
         $hi = ($k->maxWPct !== null ? min($k->maxWPct * $w, $k->maxW) : $k->maxW) + $mx;
-        if ($k->minWPct === null && !$k->minSet) { $lo = min($lo, $hi); } // the content's least width bound by the largest, as arrangeFlex's
+        if ($k->minWPct === null && !$k->minSet) {
+            $lo = min($lo, $hi);
+        } // the content's least width bound by the largest, as arrangeFlex's
         return [$base, $lo, $hi];
     }
 
     /** How high a child of a wrapping row's line is at width $main: as its aspect ratio makes it, when its height is not its own, else as it measured. */
     private static function lineHeight(Node $k, float $main): float
     {
-        return $k->aspect > 0 && $k->fh <= 0 && $k->hPct === null ? ($main - $k->marW) / $k->aspect + $k->marH : $k->mh;
+        return $k->aspect > 0 && $k->fh <= 0 && $k->hPct === null
+            ? (($main - $k->marW) / $k->aspect) + $k->marH
+            : $k->mh;
     }
 
     /**
@@ -1297,7 +1944,8 @@ final class Layout
      */
     private static function inMargins(float $at, float $room, float $a, float $b, float $measured): array
     {
-        $autoA = is_infinite($a); $autoB = is_infinite($b);
+        $autoA = is_infinite($a);
+        $autoB = is_infinite($b);
         $fixed = ($autoA ? 0 : $a) + ($autoB ? 0 : $b);
         if (!$autoA && !$autoB) {
             return [$at + $a, max(0.0, $room - $fixed)];
@@ -1322,7 +1970,12 @@ final class Layout
      */
     private static function byBaseline(Node $k, int $align, Node $n): bool
     {
-        return ($k->self === Node::AUTO ? $align : $k->self) === Node::BASELINE && !is_infinite($k->margins[0]) && !is_infinite($k->margins[2]) && !$n->wrapReverse;
+        return (
+            ($k->self === Node::AUTO ? $align : $k->self) === Node::BASELINE
+            && !is_infinite($k->margins[0])
+            && !is_infinite($k->margins[2])
+            && !$n->wrapReverse
+        );
     }
 
     /**
@@ -1335,12 +1988,16 @@ final class Layout
     {
         $base = [];
         foreach ($kids as $i => $k) {
-            if (!self::byBaseline($k, $align, $n)) { continue; }
+            if (!self::byBaseline($k, $align, $n)) {
+                continue;
+            }
             [$kw, $kh] = $size($i, $k);
             self::arrange($k, 0.0, 0.0, $kw, $kh);
             $base[$i] = $k->y + (self::boxBaseline($k) ?? $k->h); // its top margin and its baseline
         }
-        if ($base === []) { return []; }
+        if ($base === []) {
+            return [];
+        }
         $ascent = max($base);
         return array_map(fn(float $b): float => $ascent - $b, $base);
     }
@@ -1349,12 +2006,17 @@ final class Layout
     private static function baselineCross(Node $n, array $kids): float
     {
         $align = $n->align === Node::AUTO ? Node::CENTER : $n->align;
-        if (!self::asksBaseline($align, $kids)) { return 0.0; }
+        if (!self::asksBaseline($align, $kids)) {
+            return 0.0;
+        }
         $ascent = $descent = -INF;
         foreach ($kids as $k) {
-            if ($k->absolute || $k->hidden || !self::byBaseline($k, $align, $n)) { continue; }
-            $b = $k->margins[0] + (self::measuredBaseline($k) ?? $k->mh - $k->marH);
-            $ascent = max($ascent, $b); $descent = max($descent, $k->mh - $b);
+            if ($k->absolute || $k->hidden || !self::byBaseline($k, $align, $n)) {
+                continue;
+            }
+            $b = $k->margins[0] + (self::measuredBaseline($k) ?? ($k->mh - $k->marH));
+            $ascent = max($ascent, $b);
+            $descent = max($descent, $k->mh - $b);
         }
         return is_finite($ascent) ? $ascent + $descent : 0.0;
     }
@@ -1366,15 +2028,24 @@ final class Layout
      */
     private static function boxBaseline(Node $n): ?float
     {
-        if ($n->kind !== Node::CONTAINER) { return self::textBaseline($n, $n->h); }
+        if ($n->kind !== Node::CONTAINER) {
+            return self::textBaseline($n, $n->h);
+        }
         $first = null;
         $row = $n->dir === Node::ROW && $n->gridCols === null;
         $align = $n->align === Node::AUTO ? Node::STRETCH : $n->align;
         foreach ($n->kids as $k) {
-            if ($k->absolute || $k->invisible || $k->hidden) { continue; }
+            if ($k->absolute || $k->invisible || $k->hidden) {
+                continue;
+            }
             $first ??= $k;
-            if (!$row) { break; }
-            if (self::byBaseline($k, $align, $n)) { $first = $k; break; }
+            if (!$row) {
+                break;
+            }
+            if (self::byBaseline($k, $align, $n)) {
+                $first = $k;
+                break;
+            }
         }
         return $first === null ? null : $first->y - $n->y + (self::boxBaseline($first) ?? $first->h);
     }
@@ -1382,19 +2053,29 @@ final class Layout
     /** boxBaseline() as measured, before the node is laid out: its children taken at their measured sizes, at the top across. */
     private static function measuredBaseline(Node $n): ?float
     {
-        if ($n->kind !== Node::CONTAINER) { return self::textBaseline($n, $n->mh - $n->marH); }
+        if ($n->kind !== Node::CONTAINER) {
+            return self::textBaseline($n, $n->mh - $n->marH);
+        }
         $row = $n->dir === Node::ROW && $n->gridCols === null;
         if ($row && ($asc = self::baselineCross($n, $n->kids)) > 0) {
             $align = $n->align === Node::AUTO ? Node::CENTER : $n->align;
             $best = -INF;
             foreach ($n->kids as $k) {
-                if (!$k->absolute && !$k->hidden && self::byBaseline($k, $align, $n)) { $best = max($best, $k->margins[0] + (self::measuredBaseline($k) ?? $k->mh - $k->marH)); }
+                if (!$k->absolute && !$k->hidden && self::byBaseline($k, $align, $n)) {
+                    $best = max($best, $k->margins[0] + (self::measuredBaseline($k) ?? ($k->mh - $k->marH)));
+                }
             }
             return $n->padT() + $best;
         }
         foreach ($n->kids as $k) {
-            if ($k->absolute || $k->invisible || $k->hidden) { continue; }
-            return $n->padT() + (is_finite($k->margins[0]) ? $k->margins[0] : 0.0) + (self::measuredBaseline($k) ?? $k->mh - $k->marH);
+            if ($k->absolute || $k->invisible || $k->hidden) {
+                continue;
+            }
+            return (
+                $n->padT()
+                + (is_finite($k->margins[0]) ? $k->margins[0] : 0.0)
+                + (self::measuredBaseline($k) ?? ($k->mh - $k->marH))
+            );
         }
         return null;
     }
@@ -1407,14 +2088,20 @@ final class Layout
             return $l->lines === [] ? null : ($n->inline ? 0.0 : $n->padT()) + $l->lines[0]->baseline;
         }
         $m = self::$metrics;
-        if ($m === null) { return null; }
+        if ($m === null) {
+            return null;
+        }
         if ($n->kind === Node::TEXT && $n->text !== null) {
             return ($n->inline ? 0.0 : $n->padT()) + $m->ascent($n->fontSize, $n->style);
         }
-        if (($n->kind === Node::BUTTON && $n->text !== null) || $n->kind === Node::INPUT) { // a label, a field's line, centered in it (Painter)
+        if ($n->kind === Node::BUTTON && $n->text !== null || $n->kind === Node::INPUT) { // a label, a field's line, centered in it (Painter)
             $style = $n->kind === Node::INPUT && $n->edit !== null ? $n->edit->style : $n->style;
-            [, $th] = $m->measure($n->kind === Node::BUTTON ? $n->text : ($n->edit?->shown() ?: 'X'), $n->fontSize, $style);
-            return ($h - $th) / 2 + $m->ascent($n->fontSize, $style);
+            [, $th] = $m->measure(
+                $n->kind === Node::BUTTON ? $n->text : ($n->edit?->shown() ?: 'X'),
+                $n->fontSize,
+                $style,
+            );
+            return (($h - $th) / 2) + $m->ascent($n->fontSize, $style);
         }
         return null;
     }
@@ -1428,19 +2115,28 @@ final class Layout
     {
         $line = null;
         foreach ($n->kids as $k) {
-            if (!$k->absolute && ($line = self::firstLine($k)) !== null) { break; }
+            if (!$k->absolute && ($line = self::firstLine($k)) !== null) {
+                break;
+            }
         }
-        if ($line === null) { return; }
+        if ($line === null) {
+            return;
+        }
         [$ascent, $descent] = $line;
-        $top = -INF; $at = [];
+        $top = -INF;
+        $at = [];
         foreach ($n->kids as $i => $k) {
-            if ($k->absolute || ($b = self::anchor($k, $ascent, $descent)) === null) { continue; }
+            if ($k->absolute || ($b = self::anchor($k, $ascent, $descent)) === null) {
+                continue;
+            }
             $at[$i] = $b[0];
             $top = max($top, $k->y + $b[0]);
         }
         foreach ($at as $i => $b) {
             $k = $n->kids[$i];
-            if (($dy = $top - $b - $k->y) != 0) { self::move($k, 0.0, $dy); }
+            if (($dy = $top - $b - $k->y) != 0) {
+                self::move($k, 0.0, $dy);
+            }
         }
     }
 
@@ -1452,21 +2148,36 @@ final class Layout
      */
     private static function anchor(Node $e, float $ascent, float $descent): ?array
     {
-        if ($e->invisible || $e->hidden) { return null; }
-        if ($e->kind === Node::TEXT || $e->kind === Node::RICH || $e->kind === Node::INPUT || $e->kind === Node::TEXTAREA) {
+        if ($e->invisible || $e->hidden) {
+            return null;
+        }
+        if (
+            $e->kind === Node::TEXT
+            || $e->kind === Node::RICH
+            || $e->kind === Node::INPUT
+            || $e->kind === Node::TEXTAREA
+        ) {
             $b = self::firstBaseline($e);
             return $b === null ? null : [$b, true];
         }
         if ($e->kind !== Node::CONTAINER || $e->kids === [] || $e->focusable || $e->focusGroup !== 0) { // a control, or a leaf
-            if (($b = self::firstBaseline($e)) !== null) { return [$b, true]; }
-            return $e->h > 0 ? [$e->h / 2 + ($ascent - $descent) / 2, false] : null;
+            if (($b = self::firstBaseline($e)) !== null) {
+                return [$b, true];
+            }
+            return $e->h > 0 ? [($e->h / 2) + (($ascent - $descent) / 2), false] : null;
         }
         $row = $e->dir === Node::ROW && $e->gridCols === null;
         $first = null;
         foreach ($e->kids as $k) {
-            if ($k->absolute || $k->invisible) { continue; }
-            if (($b = self::anchor($k, $ascent, $descent)) === null) { continue; }
-            if ($b[1] || !$row) { return [$k->y - $e->y + $b[0], $b[1]]; }
+            if ($k->absolute || $k->invisible) {
+                continue;
+            }
+            if (($b = self::anchor($k, $ascent, $descent)) === null) {
+                continue;
+            }
+            if ($b[1] || !$row) {
+                return [$k->y - $e->y + $b[0], $b[1]];
+            }
             $first ??= [$k->y - $e->y + $b[0], false];
         }
         return $first;
@@ -1475,20 +2186,26 @@ final class Layout
     /** The ascent and descent of the first line of text in $e, as laid out, or null. @return ?array{0: float, 1: float} */
     private static function firstLine(Node $e): ?array
     {
-        if ($e->invisible || $e->hidden) { return null; }
+        if ($e->invisible || $e->hidden) {
+            return null;
+        }
         $m = self::$metrics;
         if ($e->kind === Node::RICH) {
             $l = $e->textLayout();
             return $l->lines === [] ? null : [$l->lines[0]->baseline, $l->lines[0]->height - $l->lines[0]->baseline];
         }
         if ($e->kind === Node::TEXT || $e->kind === Node::INPUT || $e->kind === Node::TEXTAREA) {
-            if ($m === null || ($e->kind === Node::TEXT && ($e->text === null || $e->text === ''))) { return null; }
+            if ($m === null || $e->kind === Node::TEXT && ($e->text === null || $e->text === '')) {
+                return null;
+            }
             $style = $e->edit !== null ? $e->edit->style : $e->style;
             $asc = $m->ascent($e->fontSize, $style);
             return [$asc, $m->measure('X', $e->fontSize, $style)[1] - $asc];
         }
         foreach ($e->kids as $k) {
-            if (!$k->absolute && ($l = self::firstLine($k)) !== null) { return $l; }
+            if (!$k->absolute && ($l = self::firstLine($k)) !== null) {
+                return $l;
+            }
         }
         return null;
     }
@@ -1496,15 +2213,25 @@ final class Layout
     /** How far below $e's top the baseline of its first line of text is, as laid out, or null for one without text. */
     private static function firstBaseline(Node $e): ?float
     {
-        if ($e->invisible || $e->hidden) { return null; }
+        if ($e->invisible || $e->hidden) {
+            return null;
+        }
         if ($e->kind === Node::TEXTAREA) { // its first line, inside its padding
             $m = self::$metrics;
-            return $m === null || $e->edit === null ? null : $e->areaInsets()[0] + $m->ascent($e->fontSize, $e->edit->style);
+            return $m === null || $e->edit === null
+                ? null
+                : $e->areaInsets()[0] + $m->ascent($e->fontSize, $e->edit->style);
         }
-        if ($e->kind !== Node::CONTAINER) { return self::textBaseline($e, $e->h); }
+        if ($e->kind !== Node::CONTAINER) {
+            return self::textBaseline($e, $e->h);
+        }
         foreach ($e->kids as $k) {
-            if ($k->absolute || $k->invisible) { continue; }
-            if (($b = self::firstBaseline($k)) !== null) { return $k->y - $e->y + $b; }
+            if ($k->absolute || $k->invisible) {
+                continue;
+            }
+            if (($b = self::firstBaseline($k)) !== null) {
+                return $k->y - $e->y + $b;
+            }
         }
         return null;
     }
@@ -1517,6 +2244,10 @@ final class Layout
 
     private static function across(int $align, float $room, float $size): float
     {
-        return match ($align) { Node::CENTER => ($room - $size) / 2, Node::END => $room - $size, default => 0.0 };
+        return match ($align) {
+            Node::CENTER => ($room - $size) / 2,
+            Node::END => $room - $size,
+            default => 0.0,
+        };
     }
 }

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Loading;
@@ -36,14 +37,18 @@ final class Drawing
     public function at(int $step, int $count): float
     {
         $t = $this->cycles;
-        if ($count > 0) { $t += ($count - $step) / $count; }
+        if ($count > 0) {
+            $t += ($count - $step) / $count;
+        }
         return $t - floor($t);
     }
 
     /** How much of a turn it has turned at $p of its cycle, the other way if $reverse, as Options::$easing says. */
     public function turn(float $p, bool $reverse): float
     {
-        if ($reverse) { $p = 1 - $p; }
+        if ($reverse) {
+            $p = 1 - $p;
+        }
         return match ($this->o->easing) {
             Easing::EaseInOut => self::easeInOut($p),
             Easing::Stacked => $p + self::easeInOut($p),
@@ -60,7 +65,7 @@ final class Drawing
     /** @return array{0: float, 1: float} the middle of the indicator's square */
     public function center(): array
     {
-        return [$this->x + $this->s / 2, $this->y + $this->s / 2];
+        return [$this->x + ($this->s / 2), $this->y + ($this->s / 2)];
     }
 
     /** The map from a viewBox of side $n, as loading.dev's SVGs draw in, to the indicator's square. */
@@ -87,7 +92,7 @@ final class Drawing
     /** The opacity of part $step of $count of the indicators whose parts fade in turn (loading.dev's fadeCss): from 1 down to $dim through each cycle; $rest at rest. */
     public function fade(int $step, int $count, float $dim, float $rest): float
     {
-        return $this->still ? $rest : 1 + ($dim - 1) * $this->at($step, $count);
+        return $this->still ? $rest : 1 + (($dim - 1) * $this->at($step, $count));
     }
 
     /**
@@ -99,12 +104,14 @@ final class Drawing
      */
     public function stroke(Matrix $m, float $cx, float $cy, float $r, float $w, float $a0, float $a1, float $a): void
     {
-        if ($a1 <= $a0) { return; }
+        if ($a1 <= $a0) {
+            return;
+        }
         $this->turned($m, $cx, $cy, $a0, function (Matrix $m) use ($cx, $cy, $r, $w, $a0, $a1, $a): void {
             $s = $this->begin($m);
             if ($this->o->cap === Cap::FlatCap) {
-                $s->arc($cx, $cy, $r + $w / 2, 0, $a1 - $a0, true);
-                $s->arc($cx, $cy, $r - $w / 2, $a1 - $a0, 0, false)->close();
+                $s->arc($cx, $cy, $r + ($w / 2), 0, $a1 - $a0, true);
+                $s->arc($cx, $cy, $r - ($w / 2), $a1 - $a0, 0, false)->close();
                 $this->fill($a);
                 return;
             }
@@ -125,9 +132,18 @@ final class Drawing
     public function turned(Matrix $m, float $cx, float $cy, float $angle, Closure $fn): void
     {
         [$px, $py] = $m->apply($cx, $cy);
-        $this->p->transform(Transform::scaling(0.5, 0.5)->then(Transform::rotation(rad2deg($angle))), $px, $py, function () use ($fn, $m, $px, $py): void {
-            $fn(new Matrix()->scale(2, 2, $px, $py)->then($m));
-        });
+        $this->p->transform(
+            Transform::scaling(0.5, 0.5)->then(Transform::rotation(rad2deg($angle))),
+            $px,
+            $py,
+            function () use ($fn, $m, $px, $py): void {
+                $fn(
+                    new Matrix()
+                        ->scale(2, 2, $px, $py)
+                        ->then($m),
+                );
+            },
+        );
     }
 
     /**
@@ -139,18 +155,32 @@ final class Drawing
     public function rounded(Matrix $m, float $x, float $y, float $w, float $h, float $r, float $bw, float $a): void
     {
         $t = $m->move($x, $y)->transform();
-        if ($t !== null) { $this->roundedIn($t, $w, $h, $r, $bw, $a); }
+        if ($t !== null) {
+            $this->roundedIn($t, $w, $h, $r, $bw, $a);
+        }
     }
 
     /** rounded() through $t, which maps the rectangle $w × $h at the origin to the indicator. */
     public function roundedIn(Transform $t, float $w, float $h, float $r, float $bw, float $a): void
     {
-        if ($w <= 0 || $h <= 0 || $a <= 0) { return; }
+        if ($w <= 0 || $h <= 0 || $a <= 0) {
+            return;
+        }
         // fill and stroke put a rectangle and its border on whole pixels: drawn ZOOM times as large and scaled back, they keep their sizes to a ZOOM-th of a pixel, as they move and grow.
         $zoom = 8;
         $box = [0.0, 0.0, $w * $zoom, $h * $zoom];
-        $this->p->transform(Transform::scaling(1 / $zoom, 1 / $zoom)->then($t), 0, 0, function () use ($box, $r, $bw, $a, $zoom): void {
-            if ($bw > 0) { $this->p->stroke($box, $this->color, $r * $zoom, $bw * $zoom, $a); } else { $this->p->fill($box, $this->color, $r * $zoom, $a); }
+        $this->p->transform(Transform::scaling(1 / $zoom, 1 / $zoom)->then($t), 0, 0, function () use (
+            $box,
+            $r,
+            $bw,
+            $a,
+            $zoom,
+        ): void {
+            if ($bw > 0) {
+                $this->p->stroke($box, $this->color, $r * $zoom, $bw * $zoom, $a);
+            } else {
+                $this->p->fill($box, $this->color, $r * $zoom, $a);
+            }
         });
     }
 
@@ -171,7 +201,7 @@ final class Drawing
     {
         [$dx, $dy] = [$x1 - $x0, $y1 - $y0];
         $m = $m->rotate(rad2deg(atan2($dy, $dx)), $x0, $y0);
-        $this->rounded($m, $x0 - $w / 2, $y0 - $w / 2, hypot($dx, $dy) + $w, $w, $w / 2, 0, $a);
+        $this->rounded($m, $x0 - ($w / 2), $y0 - ($w / 2), hypot($dx, $dy) + $w, $w, $w / 2, 0, $a);
     }
 
     /** CSS's ease-in-out. */
@@ -198,24 +228,38 @@ final class Drawing
     /** CSS's cubic-bezier($x1, $y1, $x2, $y2). @return Closure(float): float */
     public static function bezier(float $x1, float $y1, float $x2, float $y2): Closure
     {
-        $cx = 3 * $x1; $bx = 3 * ($x2 - $x1) - $cx; $ax = 1 - $cx - $bx;
-        $cy = 3 * $y1; $by = 3 * ($y2 - $y1) - $cy; $ay = 1 - $cy - $by;
-        $x = fn(float $s): float => (($ax * $s + $bx) * $s + $cx) * $s;
-        $y = fn(float $s): float => (($ay * $s + $by) * $s + $cy) * $s;
+        $cx = 3 * $x1;
+        $bx = (3 * ($x2 - $x1)) - $cx;
+        $ax = 1 - $cx - $bx;
+        $cy = 3 * $y1;
+        $by = (3 * ($y2 - $y1)) - $cy;
+        $ay = 1 - $cy - $by;
+        $x = fn(float $s): float => (((($ax * $s) + $bx) * $s) + $cx) * $s;
+        $y = fn(float $s): float => (((($ay * $s) + $by) * $s) + $cy) * $s;
         return static function (float $t) use ($x, $y, $ax, $bx, $cx): float {
-            if ($t <= 0 || $t >= 1) { return $t; }
+            if ($t <= 0 || $t >= 1) {
+                return $t;
+            }
             // Newton's method, then bisection where the slope is flat.
             $s = $t;
             for ($i = 0; $i < 8; $i++) {
                 $e = $x($s) - $t;
-                if (abs($e) < 1e-7) { return $y($s); }
-                $dx = (3 * $ax * $s + 2 * $bx) * $s + $cx;
-                if (abs($dx) < 1e-6) { break; }
+                if (abs($e) < 1e-7) {
+                    return $y($s);
+                }
+                $dx = (((3 * $ax * $s) + (2 * $bx)) * $s) + $cx;
+                if (abs($dx) < 1e-6) {
+                    break;
+                }
                 $s -= $e / $dx;
             }
             [$lo, $hi, $s] = [0.0, 1.0, $t];
             for ($i = 0; $i < 40; $i++) {
-                if ($x($s) < $t) { $lo = $s; } else { $hi = $s; }
+                if ($x($s) < $t) {
+                    $lo = $s;
+                } else {
+                    $hi = $s;
+                }
                 $s = ($lo + $hi) / 2;
             }
             return $y($s);
@@ -233,7 +277,7 @@ final class Drawing
         for ($i = 1; $i < count($ks); $i++) {
             [$a, $b] = [$ks[$i - 1], $ks[$i]];
             if ($p <= $b[0]) {
-                return $b[0] <= $a[0] ? $b[1] : $a[1] + ($b[1] - $a[1]) * $ease(($p - $a[0]) / ($b[0] - $a[0]));
+                return $b[0] <= $a[0] ? $b[1] : $a[1] + (($b[1] - $a[1]) * $ease(($p - $a[0]) / ($b[0] - $a[0])));
             }
         }
         return $ks[count($ks) - 1][1];
@@ -248,16 +292,20 @@ final class Drawing
     public static function dashes(float $length, float $dash, float $gap, float $offset, Closure $fn): void
     {
         $period = $dash + $gap;
-        if ($dash <= 0 || $period <= 0) { return; }
+        if ($dash <= 0 || $period <= 0) {
+            return;
+        }
         for ($at = fmod(-$offset, $period) - $period; $at < $length; $at += $period) { // from the last dash starting before the path
             [$from, $to] = [max($at, 0.0), min($at + $dash, $length)];
-            if ($to > $from) { $fn($from, $to); }
+            if ($to > $from) {
+                $fn($from, $to);
+            }
         }
     }
 
     /** @return array{0: float, 1: float} the point at radius $r and angle $a (radians clockwise from the right) around ($cx, $cy) */
     public static function polar(float $cx, float $cy, float $r, float $a): array
     {
-        return [$cx + $r * cos($a), $cy + $r * sin($a)];
+        return [$cx + ($r * cos($a)), $cy + ($r * sin($a))];
     }
 }

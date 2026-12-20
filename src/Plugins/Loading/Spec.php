@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Loading;
@@ -14,5 +15,9 @@ use Closure;
 final class Spec
 {
     /** @param Closure(Drawing): void $draw */
-    public function __construct(public readonly float $cycle, public readonly float $aspect, public readonly Closure $draw) {}
+    public function __construct(
+        public readonly float $cycle,
+        public readonly float $aspect,
+        public readonly Closure $draw,
+    ) {}
 }

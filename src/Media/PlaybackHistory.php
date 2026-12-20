@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Media;
@@ -22,7 +23,9 @@ final class PlaybackHistory
     /** @var ?list<array{path: string, name: string, title: string, duration: float, added: int}> read on first use */
     private ?array $entries = null;
 
-    public function __construct(private readonly string $file) {}
+    public function __construct(
+        private readonly string $file,
+    ) {}
 
     /** The app's: history.json in its user data. */
     public static function default(): self
@@ -36,15 +39,28 @@ final class PlaybackHistory
         if ($this->entries === null) {
             $entries = [];
             if (is_file($this->file)) {
-                $json = json_decode((string)file_get_contents($this->file), true, 512, JSON_THROW_ON_ERROR);
+                $json = json_decode((string) file_get_contents($this->file), true, 512, JSON_THROW_ON_ERROR);
                 if (!is_array($json) || !array_is_list($json)) {
                     throw new RuntimeException("{$this->file} is no playback history");
                 }
                 foreach ($json as $e) {
-                    if (!is_array($e) || !is_string($e['path'] ?? null) || !is_string($e['name'] ?? null) || !is_string($e['title'] ?? null) || !is_numeric($e['duration'] ?? null) || !is_int($e['added'] ?? null)) {
+                    if (
+                        !is_array($e)
+                        || !is_string($e['path'] ?? null)
+                        || !is_string($e['name'] ?? null)
+                        || !is_string($e['title'] ?? null)
+                        || !is_numeric($e['duration'] ?? null)
+                        || !is_int($e['added'] ?? null)
+                    ) {
                         throw new RuntimeException("{$this->file}: an entry is not a film played");
                     }
-                    $entries[] = ['path' => $e['path'], 'name' => $e['name'], 'title' => $e['title'], 'duration' => (float)$e['duration'], 'added' => $e['added']];
+                    $entries[] = [
+                        'path' => $e['path'],
+                        'name' => $e['name'],
+                        'title' => $e['title'],
+                        'duration' => (float) $e['duration'],
+                        'added' => $e['added'],
+                    ];
                 }
             }
             $this->entries = $entries;
@@ -55,7 +71,10 @@ final class PlaybackHistory
     /** Notes that $path was played now, named $name, titled $title, $duration long: first, its entry before gone. */
     public function add(string $path, string $name, string $title, float $duration): void
     {
-        $this->save([['path' => $path, 'name' => $name, 'title' => $title, 'duration' => $duration, 'added' => time()], ...array_values(array_filter($this->all(), fn(array $e) => $e['path'] !== $path))]);
+        $this->save([
+            ['path' => $path, 'name' => $name, 'title' => $title, 'duration' => $duration, 'added' => time()],
+            ...array_values(array_filter($this->all(), fn(array $e) => $e['path'] !== $path)),
+        ]);
     }
 
     /** Forgets the films $paths. @param list<string> $paths */
@@ -74,7 +93,13 @@ final class PlaybackHistory
     private function save(array $entries): void
     {
         $tmp = "{$this->file}.tmp";
-        if (file_put_contents($tmp, json_encode($entries, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION)) === false || !rename($tmp, $this->file)) {
+        if (
+            file_put_contents($tmp, json_encode(
+                $entries,
+                JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION,
+            )) === false
+            || !rename($tmp, $this->file)
+        ) {
             throw new RuntimeException("cannot write {$this->file}");
         }
         $this->entries = $entries;

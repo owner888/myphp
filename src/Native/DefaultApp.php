@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -17,6 +18,7 @@ use RuntimeException;
 final class DefaultApp
 {
     private const ROLES_ALL = 0xFFFFFFFF;
+
     private static ?FFI $ls = null;
 
     /**
@@ -27,7 +29,9 @@ final class DefaultApp
      */
     public static function set(array $extensions): array
     {
-        $id = Bundle::info('CFBundleIdentifier') ?? throw new RuntimeException('myphp: only an app bundle (myphp build) is made the default of files');
+        $id = Bundle::info('CFBundleIdentifier') ?? throw new RuntimeException(
+            'myphp: only an app bundle (myphp build) is made the default of files',
+        );
         $ls = self::$ls ??= FFI::cdef('
             extern void* kUTTagClassFilenameExtension;
             void* UTTypeCreateAllIdentifiersForTag(void* tagClass, void* tag, void* conformingTo);
@@ -38,17 +42,30 @@ final class DefaultApp
         $own = fn($o) => $ls->cast('void*', Mem::addr($o)); // ObjC's pointers as this instance's (ObjC::import's trap, the other way)
         $types = [];
         foreach ($extensions as $ext) {
-            $all = $ls->UTTypeCreateAllIdentifiersForTag($ls->kUTTagClassFilenameExtension, $own(ObjC::str($ext)), null);
-            if ($all === null || FFI::isNull($all)) { continue; }
+            $all = $ls->UTTypeCreateAllIdentifiersForTag(
+                $ls->kUTTagClassFilenameExtension,
+                $own(ObjC::str($ext)),
+                null,
+            );
+            if ($all === null || FFI::isNull($all)) {
+                continue;
+            }
             $arr = ObjC::import($all);
             for ($i = 0, $n = ObjC::msg('L:', $arr, 'count'); $i < $n; $i++) {
                 $types[ObjC::phpStr(ObjC::msg('p:L', $arr, 'objectAtIndex:', $i))] = true;
             }
             $ls->CFRelease($all);
         }
-        $ok = 0; $failed = 0;
+        $ok = 0;
+        $failed = 0;
         foreach (array_keys($types) as $type) {
-            $ls->LSSetDefaultRoleHandlerForContentType($own(ObjC::str((string)$type)), self::ROLES_ALL, $own(ObjC::str($id))) === 0 ? $ok++ : $failed++;
+            $ls->LSSetDefaultRoleHandlerForContentType(
+                $own(ObjC::str((string) $type)),
+                self::ROLES_ALL,
+                $own(ObjC::str($id)),
+            ) === 0
+                    ? $ok++
+                    : $failed++;
         }
         return [$ok, $failed];
     }

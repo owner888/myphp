@@ -1,4 +1,5 @@
 <?php
+
 // Builds the 3D view headless and tests its interactions: myphp test
 declare(strict_types=1);
 
@@ -7,7 +8,9 @@ require __DIR__ . '/../src/SceneState.php';
 
 use MyPHP\Tests\Headless;
 use MyPHP\UI\Content;
-use function MyPHP\Tests\{check, same};
+
+use function MyPHP\Tests\check;
+use function MyPHP\Tests\same;
 
 $state = new SceneState();
 $h = new Headless(Content::file(__DIR__ . '/../view.php', $state)->view, 800, 600);

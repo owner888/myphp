@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native\Build;
@@ -46,8 +47,8 @@ final class Slug
     /** The slug of config $c: its slug, or else its name as of() makes it. @param array<string, mixed> $c */
     public static function ofConfig(array $c): string
     {
-        $slug = (string)($c['slug'] ?? '');
-        return $slug !== '' ? $slug : self::of((string)($c['name'] ?? ''));
+        $slug = (string) ($c['slug'] ?? '');
+        return $slug !== '' ? $slug : self::of((string) ($c['name'] ?? ''));
     }
 
     /**
@@ -59,7 +60,9 @@ final class Slug
         $b = '';
         $gap = false; // a hyphen goes before the next word
         $word = function (string $w) use (&$b, &$gap): void {
-            if ($gap && $b !== '') { $b .= '-'; }
+            if ($gap && $b !== '') {
+                $b .= '-';
+            }
             $gap = false;
             $b .= $w;
         };
@@ -88,16 +91,20 @@ final class Slug
     /** The reading of a Chinese character without its tone, or "". */
     private static function mandarin(int $r): string
     {
-        if ($r < 0x4E00 || $r > 0x9FFF) { return ''; }
+        if ($r < 0x4E00 || $r > 0x9FFF) {
+            return '';
+        }
         if (self::$pinyin === null) {
             $data = file_get_contents(__DIR__ . '/pinyin.bin');
-            if ($data === false || !str_contains($data, "\n")) { throw new RuntimeException('myphp: pinyin.bin is missing'); }
+            if ($data === false || !str_contains($data, "\n")) {
+                throw new RuntimeException('myphp: pinyin.bin is missing');
+            }
             [$syllables, $table] = explode("\n", $data, 2);
             self::$pinyin = [preg_split('/\s+/', $syllables, -1, PREG_SPLIT_NO_EMPTY), $table];
         }
         [$syllables, $table] = self::$pinyin;
         $i = ($r - 0x4E00) * 2;
-        $k = ord($table[$i]) << 8 | ord($table[$i + 1]);
+        $k = (ord($table[$i]) << 8) | ord($table[$i + 1]);
         return $k > 0 ? $syllables[$k - 1] : '';
     }
 
@@ -110,8 +117,17 @@ final class Slug
     private static function hangul(int $r, int $next): string
     {
         $s = $r - 0xAC00;
-        $finals = explode(',', self::isHangul($next) && intdiv($next - 0xAC00, 588) === 11 ? self::HANGUL_FINALS_LINKED : self::HANGUL_FINALS);
-        return explode(',', self::HANGUL_INITIALS)[intdiv($s, 588)] . explode(',', self::HANGUL_VOWELS)[intdiv($s % 588, 28)] . $finals[$s % 28];
+        $finals = explode(
+            ',',
+            self::isHangul($next) && intdiv($next - 0xAC00, 588) === 11
+                ? self::HANGUL_FINALS_LINKED
+                : self::HANGUL_FINALS,
+        );
+        return (
+            explode(',', self::HANGUL_INITIALS)[intdiv($s, 588)]
+            . explode(',', self::HANGUL_VOWELS)[intdiv($s % 588, 28)]
+            . $finals[$s % 28]
+        );
     }
 
     /** The position of a kana in KANA_ROMAJI, or -1. */
@@ -133,20 +149,31 @@ final class Slug
         $double = false; // after っ
         for ($n = 0, $len = count($rs); $n < $len; $n++) {
             $r = $rs[$n];
-            if ($r === 0x30FC) { continue; } // ー, a long vowel, which the word leaves out, as ramen
+            if ($r === 0x30FC) {
+                continue;
+            } // ー, a long vowel, which the word leaves out, as ramen
             $i = self::kanaIndex($r);
-            if ($i < 0) { break; }
-            if ($r === 0x3063 || $r === 0x30C3) { $double = true; continue; } // っ ッ
+            if ($i < 0) {
+                break;
+            }
+            if ($r === 0x3063 || $r === 0x30C3) {
+                $double = true;
+                continue;
+            } // っ ッ
             $ro = $romaji[$i];
             $last = strlen($b) - 1;
             if (($i === 0x42 || $i === 0x44 || $i === 0x46) && $last > 0 && $b[$last] === 'i') {
                 // ゃ, ゅ and ょ after the i of a syllable: kya of きゃ, sha of しゃ.
                 $b = substr($b, 0, $last);
-                if (str_ends_with($b, 'sh') || str_ends_with($b, 'ch') || str_ends_with($b, 'j')) { $ro = substr($ro, 1); }
-            } elseif ($i <= 8 && $i % 2 === 0 && $last >= 0 && str_contains('aiueo', $b[$last])) {
+                if (str_ends_with($b, 'sh') || str_ends_with($b, 'ch') || str_ends_with($b, 'j')) {
+                    $ro = substr($ro, 1);
+                }
+            } elseif ($i <= 8 && ($i % 2) === 0 && $last >= 0 && str_contains('aiueo', $b[$last])) {
                 // A small vowel in place of the one before: fa of ファ, ti of ティ, wi of ウィ.
                 $b = substr($b, 0, $last);
-                if ($last === 0 || str_contains('aiueo', $b[$last - 1])) { $b .= 'w'; }
+                if ($last === 0 || str_contains('aiueo', $b[$last - 1])) {
+                    $b .= 'w';
+                }
             }
             if ($double && !str_contains('aiueon', $ro[0])) {
                 $b .= str_starts_with($ro, 'ch') ? 't' : $ro[0];

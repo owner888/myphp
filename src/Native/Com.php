@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -24,10 +25,10 @@ final class Com
     private static function f(): FFI
     {
         return self::$f ??= FFI::cdef(<<<'C'
-            typedef struct { uint32_t a; uint16_t b, c; uint8_t d[8]; } GUID;
-            typedef struct { int32_t (*QueryInterface)(void *self, const GUID *iid, void **out); uint32_t (*AddRef)(void *self); uint32_t (*Release)(void *self); } IUnknownVtbl;
-            typedef struct { IUnknownVtbl *v; } IUnknown;
-            C);
+        typedef struct { uint32_t a; uint16_t b, c; uint8_t d[8]; } GUID;
+        typedef struct { int32_t (*QueryInterface)(void *self, const GUID *iid, void **out); uint32_t (*AddRef)(void *self); uint32_t (*Release)(void *self); } IUnknownVtbl;
+        typedef struct { IUnknownVtbl *v; } IUnknown;
+        C);
     }
 
     /** A GUID of its text form (8-4-4-4-12 hexadecimal digits); hold it through the call it goes to: FFI::addr() of a temporary points at what is freed. */
@@ -35,8 +36,12 @@ final class Com
     {
         $h = str_replace('-', '', $s);
         $g = self::f()->new('GUID');
-        $g->a = hexdec(substr($h, 0, 8)); $g->b = hexdec(substr($h, 8, 4)); $g->c = hexdec(substr($h, 12, 4));
-        for ($i = 0; $i < 8; $i++) { $g->d[$i] = hexdec(substr($h, 16 + 2 * $i, 2)); }
+        $g->a = hexdec(substr($h, 0, 8));
+        $g->b = hexdec(substr($h, 8, 4));
+        $g->c = hexdec(substr($h, 12, 4));
+        for ($i = 0; $i < 8; $i++) {
+            $g->d[$i] = hexdec(substr($h, 16 + (2 * $i), 2));
+        }
         return $g;
     }
 

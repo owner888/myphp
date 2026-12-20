@@ -1,11 +1,14 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Linux;
 
-use MyPHP\{AboutPanelOptions, ActivationPolicy};
+use MyPHP\AboutPanelOptions;
+use MyPHP\ActivationPolicy;
 use MyPHP\Platform;
-use MyPHP\Platform\{Menu, Unsupported};
+use MyPHP\Platform\Menu;
+use MyPHP\Platform\Unsupported;
 
 /** What the app is on the desktop: GTK has no Dock, so what is the Dock's does nothing, as upstream's. */
 final class App implements Platform\AppController
@@ -111,7 +114,9 @@ final class App implements Platform\AppController
     public function addRecentDocument(string $path): void
     {
         $g = self::recent();
-        $uri = $g->g_filename_to_uri($path, null, null) ?? throw new \RuntimeException("myphp: cannot record $path as a recent document");
+        $uri = $g->g_filename_to_uri($path, null, null) ?? throw new \RuntimeException(
+            "myphp: cannot record $path as a recent document",
+        );
         try {
             if (!$g->gtk_recent_manager_add_item($g->gtk_recent_manager_get_default(), $uri)) {
                 throw new \RuntimeException("myphp: the recent files list refused $path");
@@ -134,11 +139,15 @@ final class App implements Platform\AppController
         $list = $g->gtk_recent_manager_get_items($m);
         for ($node = $list; $node !== null; $node = $node->next) {
             $info = $node->data;
-            if ($g->gtk_recent_info_has_application($info, $name)) { $uris[] = $g->gtk_recent_info_get_uri($info); }
+            if ($g->gtk_recent_info_has_application($info, $name)) {
+                $uris[] = $g->gtk_recent_info_get_uri($info);
+            }
             $g->gtk_recent_info_unref($info);
         }
         $g->g_list_free($list);
-        foreach ($uris as $uri) { $g->gtk_recent_manager_remove_item($m, $uri, null); }
+        foreach ($uris as $uri) {
+            $g->gtk_recent_manager_remove_item($m, $uri, null);
+        }
     }
 
     private static ?\FFI $recent = null;
@@ -174,7 +183,7 @@ final class App implements Platform\AppController
         if ($locale === '') {
             return [];
         }
-        $out = array_values(array_filter(explode(':', (string)getenv('LANGUAGE')), fn(string $l): bool => $l !== ''));
+        $out = array_values(array_filter(explode(':', (string) getenv('LANGUAGE')), fn(string $l): bool => $l !== ''));
         $out[] = $locale;
         return $out;
     }
@@ -183,7 +192,7 @@ final class App implements Platform\AppController
     private static function envLocale(string $category): string
     {
         foreach (['LC_ALL', $category, 'LANG'] as $env) {
-            $v = (string)getenv($env);
+            $v = (string) getenv($env);
             if ($v !== '') {
                 return $v === 'C' || $v === 'POSIX' || str_starts_with($v, 'C.') ? '' : $v;
             }
@@ -209,14 +218,20 @@ final class App implements Platform\AppController
         if ($locale === '') {
             return new \MyPHP\Region('', -1, 0);
         }
-        $libc = \FFI::cdef('void* newlocale(int, const char*, void*); void freelocale(void*); char* nl_langinfo_l(int, void*);');
+        $libc = \FFI::cdef(
+            'void* newlocale(int, const char*, void*); void freelocale(void*); char* nl_langinfo_l(int, void*);',
+        );
         $loc = $libc->newlocale(1 << 2, '', null); // LC_TIME_MASK, of the environment
         $cycle = 0;
         if ($loc !== null) {
-            $fmt = (string)$libc->nl_langinfo_l(0x2002A, $loc); // T_FMT
+            $fmt = (string) $libc->nl_langinfo_l(0x2002A, $loc); // T_FMT
             $libc->freelocale($loc);
             $cycle = preg_match('/%[IlrP]|%p/', $fmt) === 1 ? 12 : (preg_match('/%[HkRT]/', $fmt) === 1 ? 24 : 0);
         }
-        return new \MyPHP\Region(\MyPHP\Native\SystemLocale::regionLocale(preg_replace('/\..*$/', '', $locale)), -1, $cycle);
+        return new \MyPHP\Region(
+            \MyPHP\Native\SystemLocale::regionLocale(preg_replace('/\..*$/', '', $locale)),
+            -1,
+            $cycle,
+        );
     }
 }

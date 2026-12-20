@@ -1,4 +1,5 @@
 <?php
+
 // AirPods 4 companion for Xiaomi 14 Ultra in MyPHP native UI:
 // 1. Probes whether the Android Bluetooth stack has the Android 16 QPR3 / 17
 //    L2CAP PSM 0x1001 fix (direct rootless connection) or blocks 0x1001 in
@@ -13,17 +14,32 @@ if (PHP_OS_FAMILY === 'Windows') {
     exit(1);
 }
 
-if (!defined('STDIN')) { define('STDIN', fopen('php://stdin', 'r')); }
-if (!defined('STDOUT')) { define('STDOUT', fopen('php://stdout', 'w')); }
-if (!defined('STDERR')) { define('STDERR', fopen('php://stderr', 'w')); }
+if (!defined('STDIN')) {
+    define('STDIN', fopen('php://stdin', 'r'));
+}
+if (!defined('STDOUT')) {
+    define('STDOUT', fopen('php://stdout', 'w'));
+}
+if (!defined('STDERR')) {
+    define('STDERR', fopen('php://stderr', 'w'));
+}
 
 if (file_exists(__DIR__ . '/src/Native/LocalePolyfill.php')) {
     require_once __DIR__ . '/src/Native/LocalePolyfill.php';
 }
 
-use MyPHP\{App, Window, WindowOptions};
-use MyPHP\Examples\Airpods\{AacpProtocol, AirPodsBleBroadcast, AirPodsCrypto, AirPodsTransport, AndroidBluetoothTransport, HeadGestureDetector, L2capProbeResult, SimulatedAirPods4Transport, };
+use MyPHP\App;
+use MyPHP\Examples\Airpods\AacpProtocol;
+use MyPHP\Examples\Airpods\AirPodsBleBroadcast;
+use MyPHP\Examples\Airpods\AirPodsCrypto;
+use MyPHP\Examples\Airpods\AirPodsTransport;
+use MyPHP\Examples\Airpods\AndroidBluetoothTransport;
+use MyPHP\Examples\Airpods\HeadGestureDetector;
+use MyPHP\Examples\Airpods\L2capProbeResult;
+use MyPHP\Examples\Airpods\SimulatedAirPods4Transport;
 use MyPHP\UI\Content;
+use MyPHP\Window;
+use MyPHP\WindowOptions;
 
 spl_autoload_register(function ($c) {
     if (str_starts_with($c, 'MyPHP\\') && !str_starts_with($c, 'MyPHP\\Examples\\')) {
@@ -50,8 +66,18 @@ final class AirPodsApp
     public const SPEED_MODES = ['Default', 'Slower', 'Slowest'];
     public const HOLD_MODES = ['Default', 'Shorter', 'Shortest'];
     /** The text sizes the Settings tab offers, by DynamicTypeSize's case: the system's, then iOS's, the first accessibility sizes after. */
-    public const TEXT_SIZES = ['system' => 'System', 'xSmall' => 'Extra Small', 'small' => 'Small', 'medium' => 'Medium', 'large' => 'Default', 'xLarge' => 'Large',
-        'xxLarge' => 'Extra Large', 'xxxLarge' => 'Extra Extra Large', 'accessibility1' => 'Larger Accessibility Size', 'accessibility3' => 'Largest Accessibility Size'];
+    public const TEXT_SIZES = [
+        'system' => 'System',
+        'xSmall' => 'Extra Small',
+        'small' => 'Small',
+        'medium' => 'Medium',
+        'large' => 'Default',
+        'xLarge' => 'Large',
+        'xxLarge' => 'Extra Large',
+        'xxxLarge' => 'Extra Extra Large',
+        'accessibility1' => 'Larger Accessibility Size',
+        'accessibility3' => 'Largest Accessibility Size',
+    ];
 
     public SimulatedAirPods4Transport $sim;
     public ?AndroidBluetoothTransport $androidBt = null;
@@ -119,10 +145,10 @@ final class AirPodsApp
     public bool $earDetectionEnabled = true;
     public bool $autoConnectEnabled = true;
     public bool $sleepDetectionEnabled = false;
-    public int $micMode = 0;       // 0=Auto, 1=Right, 2=Left
-    public int $endCallMode = 0;   // 0=Single (0x01), 1=Double (0x02)
-    public int $pressSpeed = 0;    // 0..2
-    public int $holdDuration = 0;  // 0..2
+    public int $micMode = 0; // 0=Auto, 1=Right, 2=Left
+    public int $endCallMode = 0; // 0=Single (0x01), 1=Double (0x02)
+    public int $pressSpeed = 0; // 0..2
+    public int $holdDuration = 0; // 0..2
     public bool $headTrackingActive = false;
     public int $lastPitch = 0;
     public int $lastYaw = 0;
@@ -175,13 +201,21 @@ final class AirPodsApp
                 bleBeaconSeen: false,
                 l2capSocketOpened: false,
                 handshakeAcked: false,
-                detail: sprintf('Android %s (SDK %d) Ready · Auto-connecting L2CAP 0x1001…', $st['release'], $st['sdk']),
+                detail: sprintf(
+                    'Android %s (SDK %d) Ready · Auto-connecting L2CAP 0x1001…',
+                    $st['release'],
+                    $st['sdk'],
+                ),
                 sdkInt: $st['sdk'],
                 androidRelease: $st['release'],
                 buildId: $st['build'],
                 ctorSignature: $st['ctor'],
             );
-            $this->logPacket('SYS', sprintf('SDK %d (%s) ctor=%s', $st['sdk'], $st['release'], $st['ctor']), $st['build']);
+            $this->logPacket(
+                'SYS',
+                sprintf('SDK %d (%s) ctor=%s', $st['sdk'], $st['release'], $st['ctor']),
+                $st['build'],
+            );
             if ($this->isBonded && $this->macAddress !== '' && (($st['acl'] ?? false) || ($st['audio'] ?? false))) {
                 $this->runProbe();
             }
@@ -241,7 +275,19 @@ final class AirPodsApp
         $bleRaw = $this->transport->scanBle();
         if ($bleRaw !== null) {
             $ble = AirPodsBleBroadcast::decode($bleRaw);
-            $this->logPacket('BLE', sprintf('%s (0x%04X) Lid:%s L:%s%% R:%s%% C:%s%%', $ble->modelName, $ble->modelId, $ble->lidOpen ? 'Open' : 'Closed', (string)($ble->leftBattery ?? '-'), (string)($ble->rightBattery ?? '-'), (string)($ble->caseBattery ?? '-')), AacpProtocol::toHex($bleRaw));
+            $this->logPacket(
+                'BLE',
+                sprintf(
+                    '%s (0x%04X) Lid:%s L:%s%% R:%s%% C:%s%%',
+                    $ble->modelName,
+                    $ble->modelId,
+                    $ble->lidOpen ? 'Open' : 'Closed',
+                    (string) ($ble->leftBattery ?? '-'),
+                    (string) ($ble->rightBattery ?? '-'),
+                    (string) ($ble->caseBattery ?? '-'),
+                ),
+                AacpProtocol::toHex($bleRaw),
+            );
             $this->lidOpen = $ble->lidOpen;
             $this->blePairingMode = $ble->pairingMode;
             $this->leftBattery ??= $ble->leftBattery;
@@ -253,13 +299,34 @@ final class AirPodsApp
         $this->announcedPeers = [];
         $this->probe = L2capProbeResult::run($this->transport, $this->macAddress);
         if ($this->probe->ctorSignature !== '') {
-            $this->logPacket('SYS', sprintf('SDK %d (%s) ctor=%s', $this->probe->sdkInt, $this->probe->androidRelease ?: 'host', $this->probe->ctorSignature), $this->probe->buildId);
+            $this->logPacket(
+                'SYS',
+                sprintf(
+                    'SDK %d (%s) ctor=%s',
+                    $this->probe->sdkInt,
+                    $this->probe->androidRelease ?: 'host',
+                    $this->probe->ctorSignature,
+                ),
+                $this->probe->buildId,
+            );
         }
         if ($this->probe->l2capSocketOpened) {
             $this->logPacket('TX', 'Handshake (0x0001)', AacpProtocol::toHex(AacpProtocol::handshakePacket()));
-            $this->logPacket('TX', 'Host Capabilities (0x004D)', AacpProtocol::toHex(AacpProtocol::capabilitiesPacket()));
-            $this->logPacket('TX', 'Notification Register (0x000F)', AacpProtocol::toHex(AacpProtocol::requestNotificationsPacket()));
-            $this->logPacket('TX', 'Request Proximity Keys (0x0030)', AacpProtocol::toHex(AacpProtocol::requestProximityKeysPacket()));
+            $this->logPacket(
+                'TX',
+                'Host Capabilities (0x004D)',
+                AacpProtocol::toHex(AacpProtocol::capabilitiesPacket()),
+            );
+            $this->logPacket(
+                'TX',
+                'Notification Register (0x000F)',
+                AacpProtocol::toHex(AacpProtocol::requestNotificationsPacket()),
+            );
+            $this->logPacket(
+                'TX',
+                'Request Proximity Keys (0x0030)',
+                AacpProtocol::toHex(AacpProtocol::requestProximityKeysPacket()),
+            );
         }
         foreach ($this->probe->initialFrames as $frame) {
             $this->handleIncomingFrame($frame);
@@ -272,7 +339,11 @@ final class AirPodsApp
             return;
         }
         $pkt = AacpProtocol::controlPacket($identifier, $d1, $d2);
-        $this->logPacket('TX', sprintf('%s (0x09 id=0x%02X d1=0x%02X)', $label, $identifier, $d1), AacpProtocol::toHex($pkt));
+        $this->logPacket(
+            'TX',
+            sprintf('%s (0x09 id=0x%02X d1=0x%02X)', $label, $identifier, $d1),
+            AacpProtocol::toHex($pkt),
+        );
         $this->transport->send($pkt);
         $this->pollTransport();
     }
@@ -296,7 +367,11 @@ final class AirPodsApp
         }
         $this->headTrackingActive = $active;
         $pkt = $active ? AacpProtocol::startHeadTrackingPacket() : AacpProtocol::stopHeadTrackingPacket();
-        $this->logPacket('TX', $active ? 'Start Head Tracking (0x0017)' : 'Stop Head Tracking (0x0017)', AacpProtocol::toHex($pkt));
+        $this->logPacket(
+            'TX',
+            $active ? 'Start Head Tracking (0x0017)' : 'Stop Head Tracking (0x0017)',
+            AacpProtocol::toHex($pkt),
+        );
         $this->transport->send($pkt);
         if (!$active) {
             $this->gestures->reset();
@@ -448,7 +523,10 @@ final class AirPodsApp
 
     public function pollTransport(): void
     {
-        if ($this->transport instanceof AndroidBluetoothTransport && (hrtime(true) - $this->lastStatusPollNs) >= 250_000_000) {
+        if (
+            $this->transport instanceof AndroidBluetoothTransport
+            && (hrtime(true) - $this->lastStatusPollNs) >= 250_000_000
+        ) {
             $this->lastStatusPollNs = hrtime(true);
             $st = $this->transport->getStatus();
             $this->bleRssi = $st['rssi'];
@@ -497,7 +575,7 @@ final class AirPodsApp
 
             $wasPlaying = $this->localAudioPlaying;
             $this->localAudioPlaying = $st['audio'];
-            if (($st['audioSeq'] > $this->lastAudioSeq) || ($st['audio'] && !$wasPlaying)) {
+            if ($st['audioSeq'] > $this->lastAudioSeq || $st['audio'] && !$wasPlaying) {
                 $this->lastAudioSeq = $st['audioSeq'];
                 $this->onLocalAudioStarted();
             } elseif ($wasPlaying && !$this->localAudioPlaying) {
@@ -549,7 +627,7 @@ final class AirPodsApp
                         $this->runProbe();
                     }
                 }
-                $decBat = ($this->encKey !== null && !$ble->pairingMode)
+                $decBat = $this->encKey !== null && !$ble->pairingMode
                     ? AirPodsCrypto::decryptBleBattery($bleRaw, $this->encKey)
                     : null;
                 if ($decBat !== null) {
@@ -568,16 +646,38 @@ final class AirPodsApp
                     $this->primaryEar = $ble->leftInEar ? AacpProtocol::EAR_IN_EAR : AacpProtocol::EAR_OUT_OF_EAR;
                     $this->secondaryEar = $ble->rightInEar ? AacpProtocol::EAR_IN_EAR : AacpProtocol::EAR_OUT_OF_EAR;
                 }
-                $this->logPacket('BLE', sprintf('%s (0x%04X)%s Lid:%s L:%s%% R:%s%% C:%s%%', $ble->modelName, $ble->modelId, $ble->pairingMode ? ' [PAIRING]' : '', $ble->lidOpen ? 'Open' : 'Closed', (string)($this->leftBattery ?? '-'), (string)($this->rightBattery ?? '-'), (string)($this->caseBattery ?? '-')), AacpProtocol::toHex($bleRaw));
+                $this->logPacket(
+                    'BLE',
+                    sprintf(
+                        '%s (0x%04X)%s Lid:%s L:%s%% R:%s%% C:%s%%',
+                        $ble->modelName,
+                        $ble->modelId,
+                        $ble->pairingMode ? ' [PAIRING]' : '',
+                        $ble->lidOpen ? 'Open' : 'Closed',
+                        (string) ($this->leftBattery ?? '-'),
+                        (string) ($this->rightBattery ?? '-'),
+                        (string) ($this->caseBattery ?? '-'),
+                    ),
+                    AacpProtocol::toHex($bleRaw),
+                );
             }
 
             if ($this->isBonded && $this->macAddress !== '' && !$nowConnected && !$nowConnecting) {
                 $elapsedNs = hrtime(true) - $this->lastAutoProbeNs;
-                $budsAwake = ($st['acl'] ?? false)
-                    || ($this->bleRssi >= -82 && ($this->lidOpen || $this->primaryEar === AacpProtocol::EAR_IN_EAR || $this->secondaryEar === AacpProtocol::EAR_IN_EAR));
+                $budsAwake =
+                    ($st['acl'] ?? false)
+                    || $this->bleRssi >= -82
+                    && (
+                        $this->lidOpen
+                        || $this->primaryEar === AacpProtocol::EAR_IN_EAR
+                        || $this->secondaryEar === AacpProtocol::EAR_IN_EAR
+                    );
                 if (($this->pendingTakeover || $this->localAudioPlaying) && $elapsedNs >= 2_500_000_000) {
                     $this->runProbe();
-                } elseif ((($st['acl'] ?? false) || (!$this->evictedToStandby && $budsAwake)) && $elapsedNs >= 4_000_000_000) {
+                } elseif (
+                    (($st['acl'] ?? false) || !$this->evictedToStandby && $budsAwake)
+                    && $elapsedNs >= 4_000_000_000
+                ) {
                     $this->runProbe();
                 }
             }
@@ -604,9 +704,17 @@ final class AirPodsApp
                 $this->firmware = $d['firmware'] !== '' ? $d['firmware'] : $this->firmware;
                 $this->serial = $d['serial'] !== '' ? $d['serial'] : $this->serial;
                 $this->renameText = $this->deviceName;
-                $this->logPacket('RX', sprintf('Device Info: %s (%s fw %s)', $this->deviceName, $this->modelNumber, $this->firmware), $hex);
+                $this->logPacket(
+                    'RX',
+                    sprintf('Device Info: %s (%s fw %s)', $this->deviceName, $this->modelNumber, $this->firmware),
+                    $hex,
+                );
                 // Re-send notification & proximity key requests once 0x001D confirms handshake completion on real hardware
-                if ($this->transport instanceof AndroidBluetoothTransport && $this->irk === null && $this->transport->isConnected()) {
+                if (
+                    $this->transport instanceof AndroidBluetoothTransport
+                    && $this->irk === null
+                    && $this->transport->isConnected()
+                ) {
                     $this->transport->send(AacpProtocol::capabilitiesPacket());
                     $this->transport->send(AacpProtocol::requestNotificationsPacket());
                     $this->transport->send(AacpProtocol::extCapabilitiesPacket());
@@ -628,13 +736,30 @@ final class AirPodsApp
                     $this->caseBattery = $bats[AacpProtocol::COMP_CASE]['level'];
                     $this->caseStatus = $bats[AacpProtocol::COMP_CASE]['status'];
                 }
-                $this->logPacket('RX', sprintf('Battery L:%d%% R:%d%% Case:%d%%', $this->leftBattery ?? 0, $this->rightBattery ?? 0, $this->caseBattery ?? 0), $hex);
+                $this->logPacket(
+                    'RX',
+                    sprintf(
+                        'Battery L:%d%% R:%d%% Case:%d%%',
+                        $this->leftBattery ?? 0,
+                        $this->rightBattery ?? 0,
+                        $this->caseBattery ?? 0,
+                    ),
+                    $hex,
+                );
                 break;
 
             case 'ear_detection':
                 $this->primaryEar = $d['primaryEar'] ?? AacpProtocol::EAR_OUT_OF_EAR;
                 $this->secondaryEar = $d['secondaryEar'] ?? AacpProtocol::EAR_OUT_OF_EAR;
-                $this->logPacket('RX', sprintf('Ear Detection P:%s S:%s', self::earLabel($this->primaryEar), self::earLabel($this->secondaryEar)), $hex);
+                $this->logPacket(
+                    'RX',
+                    sprintf(
+                        'Ear Detection P:%s S:%s',
+                        self::earLabel($this->primaryEar),
+                        self::earLabel($this->secondaryEar),
+                    ),
+                    $hex,
+                );
                 break;
 
             case 'control':
@@ -647,10 +772,10 @@ final class AirPodsApp
                         }
                         break;
                     case AacpProtocol::CMD_CONVERSATION_DETECT:
-                        $this->conversationalAwareness = ($d1 === 0x01);
+                        $this->conversationalAwareness = $d1 === 0x01;
                         break;
                     case AacpProtocol::CMD_EAR_DETECTION:
-                        $this->earDetectionEnabled = ($d1 === 0x01);
+                        $this->earDetectionEnabled = $d1 === 0x01;
                         break;
                     case AacpProtocol::CMD_MIC_MODE:
                         if ($d1 >= 0 && $d1 <= 2) {
@@ -668,7 +793,7 @@ final class AirPodsApp
                         }
                         break;
                     case AacpProtocol::CMD_OWNS_CONNECTION:
-                        $this->ownsConnection = ($d1 === 0x01);
+                        $this->ownsConnection = $d1 === 0x01;
                         break;
                 }
                 $this->logPacket('RX', sprintf('Control ACK (id=0x%02X val=0x%02X)', $id, $d1), $hex);
@@ -686,19 +811,28 @@ final class AirPodsApp
                 $newList = [];
                 foreach ($devs as $dev) {
                     $mac = $dev['mac'];
-                    $isLocal = ($dev['info2'] === 0) || strcasecmp($mac, $this->localMac) === 0;
-                    $type = $isLocal ? 'Xiaomi 14U' : ($this->peerTypes[$mac] ?? 'Apple Peer');
+                    $isLocal = $dev['info2'] === 0 || strcasecmp($mac, $this->localMac) === 0;
+                    $type = $isLocal ? 'Xiaomi 14U' : $this->peerTypes[$mac] ?? 'Apple Peer';
                     $newList[] = [
                         'mac' => $mac,
                         'info1' => $dev['info1'],
                         'info2' => $dev['info2'],
                         'type' => $type,
                     ];
-                    if (!$isLocal && $dev['info1'] > 0 && !isset($this->announcedPeers[$mac]) && $this->transport->isConnected()) {
+                    if (
+                        !$isLocal
+                        && $dev['info1'] > 0
+                        && !isset($this->announcedPeers[$mac])
+                        && $this->transport->isConnected()
+                    ) {
                         $this->announcedPeers[$mac] = true;
                         $mPkt = AacpProtocol::mediaInfoNewDevicePacket($this->localMac, $mac);
                         $tPkt = AacpProtocol::addTiPiDevicePacket($this->localMac, $mac);
-                        $this->logPacket('TX', sprintf('TiPi Announce -> %s (0x0010)', $mac), AacpProtocol::toHex($tPkt));
+                        $this->logPacket(
+                            'TX',
+                            sprintf('TiPi Announce -> %s (0x0010)', $mac),
+                            AacpProtocol::toHex($tPkt),
+                        );
                         $this->transport->send($mPkt);
                         $this->transport->send($tPkt);
                         // When connecting as the 3rd device (count >= 3), claim slot within the 1.05s window before HCI 0x14 (LOW_RESOURCES)
@@ -711,7 +845,15 @@ final class AirPodsApp
                     }
                 }
                 $this->connectedDevices = $newList;
-                $this->logPacket('RX', sprintf('Connected Devices (%d): %s', count($newList), implode(', ', array_column($newList, 'mac'))), $hex);
+                $this->logPacket(
+                    'RX',
+                    sprintf(
+                        'Connected Devices (%d): %s',
+                        count($newList),
+                        implode(', ', array_column($newList, 'mac')),
+                    ),
+                    $hex,
+                );
                 if ($this->pendingTakeover || $this->localAudioPlaying) {
                     $this->pendingTakeover = false;
                     $this->takeOverFromPeer();
@@ -722,14 +864,24 @@ final class AirPodsApp
                 $this->audioSourceMac = $d['mac'] ?? '';
                 $this->audioSourceType = $d['audioType'] ?? AacpProtocol::AUDIO_NONE;
                 $inTakeoverGrace = $this->lastTakeoverNs > 0 && (hrtime(true) - $this->lastTakeoverNs) < 3_000_000_000;
-                if ($this->audioSourceMac !== '' && $this->localMac !== '' && strcasecmp($this->audioSourceMac, $this->localMac) !== 0 && $this->audioSourceType !== AacpProtocol::AUDIO_NONE && !$inTakeoverGrace && !$this->localAudioPlaying) {
+                if (
+                    $this->audioSourceMac !== ''
+                    && $this->localMac !== ''
+                    && strcasecmp($this->audioSourceMac, $this->localMac) !== 0
+                    && $this->audioSourceType !== AacpProtocol::AUDIO_NONE
+                    && !$inTakeoverGrace
+                    && !$this->localAudioPlaying
+                ) {
                     if ($this->ownsConnection) {
                         $this->ownsConnection = false;
                         if ($this->transport->isConnected()) {
                             $this->transport->send(AacpProtocol::ownsConnectionPacket(false));
                         }
                     }
-                } elseif (strcasecmp($this->audioSourceMac, $this->localMac) === 0 && $this->audioSourceType !== AacpProtocol::AUDIO_NONE) {
+                } elseif (
+                    strcasecmp($this->audioSourceMac, $this->localMac) === 0
+                    && $this->audioSourceType !== AacpProtocol::AUDIO_NONE
+                ) {
                     $this->ownsConnection = true;
                 }
                 $typeName = match ($this->audioSourceType) {
@@ -753,12 +905,17 @@ final class AirPodsApp
                 }
                 unset($cd);
                 $inTakeoverGrace = $this->lastTakeoverNs > 0 && (hrtime(true) - $this->lastTakeoverNs) < 3_000_000_000;
-                $shouldRelease = (!empty($d['setOwnershipFalse']) || !empty($d['reverseBannerTapped'])) && !$inTakeoverGrace;
+                $shouldRelease =
+                    (!empty($d['setOwnershipFalse']) || !empty($d['reverseBannerTapped'])) && !$inTakeoverGrace;
                 if ($shouldRelease && $this->transport->isConnected()) {
                     $this->ownsConnection = false;
                     $this->transport->send(AacpProtocol::ownsConnectionPacket(false));
                 }
-                $this->logPacket('RX', sprintf('SmartRouting from %s (%s)%s', $sender, $devType, $shouldRelease ? ' [Released]' : ''), $hex);
+                $this->logPacket(
+                    'RX',
+                    sprintf('SmartRouting from %s (%s)%s', $sender, $devType, $shouldRelease ? ' [Released]' : ''),
+                    $hex,
+                );
                 break;
 
             case 'proximity_keys':
@@ -773,7 +930,11 @@ final class AirPodsApp
                 }
                 $this->logPacket(
                     'RX',
-                    sprintf('Proximity Keys (0x0031): IRK=%s ENC=%s', $this->irk !== null ? '16B' : '-', $this->encKey !== null ? '16B' : '-'),
+                    sprintf(
+                        'Proximity Keys (0x0031): IRK=%s ENC=%s',
+                        $this->irk !== null ? '16B' : '-',
+                        $this->encKey !== null ? '16B' : '-',
+                    ),
                     $hex,
                 );
                 break;
@@ -782,7 +943,9 @@ final class AirPodsApp
                 $this->lastPitch = $d['pitch'] ?? 0;
                 $this->lastYaw = $d['yaw'] ?? 0;
                 $g = $this->gestures->push($this->lastPitch, $this->lastYaw);
-                $tag = $g === HeadGestureDetector::NOD_YES ? ' -> NOD (YES)' : ($g === HeadGestureDetector::SHAKE_NO ? ' -> SHAKE (NO)' : '');
+                $tag = $g === HeadGestureDetector::NOD_YES
+                    ? ' -> NOD (YES)'
+                    : ($g === HeadGestureDetector::SHAKE_NO ? ' -> SHAKE (NO)' : '');
                 $this->logPacket('RX', sprintf('IMU pitch=%d yaw=%d%s', $this->lastPitch, $this->lastYaw, $tag), $hex);
                 break;
         }

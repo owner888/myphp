@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Media;
@@ -39,7 +40,7 @@ final class Shooter
             }
             return implode(';', array_map(function (int $at) use ($f): string {
                 fseek($f, $at);
-                return md5((string)fread($f, self::CHUNK));
+                return md5((string) fread($f, self::CHUNK));
             }, [4096, intdiv($size, 3) * 2, intdiv($size, 3), $size - 8192]));
         } finally {
             fclose($f);
@@ -54,7 +55,13 @@ final class Shooter
      */
     public function search(string $hash, string $path): array
     {
-        [$status, $data] = Https::request('POST', self::API, [], http_build_query(['filehash' => $hash, 'pathinfo' => $path, 'format' => 'json']), 'shooter.cn');
+        [$status, $data] = Https::request(
+            'POST',
+            self::API,
+            [],
+            http_build_query(['filehash' => $hash, 'pathinfo' => $path, 'format' => 'json']),
+            'shooter.cn',
+        );
         if ($status !== 200) {
             throw new RuntimeException("shooter.cn: HTTP $status");
         }
@@ -73,9 +80,18 @@ final class Shooter
         }
         $out = [];
         foreach ($r as $sub) {
-            $files = array_map(fn(array $f): array => ['ext' => (string)($f['Ext'] ?? ''), 'link' => (string)($f['Link'] ?? '')], $sub['Files'] ?? []);
-            if ($files === []) { continue; }
-            $out[] = ['desc' => (string)($sub['Desc'] ?? ''), 'delay' => (int)($sub['Delay'] ?? 0), 'files' => $files];
+            $files = array_map(fn(array $f): array => [
+                'ext' => (string) ($f['Ext'] ?? ''),
+                'link' => (string) ($f['Link'] ?? ''),
+            ], $sub['Files'] ?? []);
+            if ($files === []) {
+                continue;
+            }
+            $out[] = [
+                'desc' => (string) ($sub['Desc'] ?? ''),
+                'delay' => (int) ($sub['Delay'] ?? 0),
+                'files' => $files,
+            ];
         }
         return $out;
     }
@@ -99,6 +115,6 @@ final class Shooter
         if (preg_match('~filename\s*=\s*"?([^";]+)"?~i', $disposition, $m) === 1) {
             return basename(trim($m[1]));
         }
-        return basename(rawurldecode((string)parse_url($link, PHP_URL_PATH)));
+        return basename(rawurldecode((string) parse_url($link, PHP_URL_PATH)));
     }
 }

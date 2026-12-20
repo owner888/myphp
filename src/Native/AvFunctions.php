@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -16,7 +17,11 @@ use FFI\CData;
 final class AvFunctions
 {
     /** @param CData $struct the struct of the pointers, kept: $fns reads it through a pointer */
-    public function __construct(private readonly FFI $ffi, private readonly CData $struct, private readonly CData $fns) {}
+    public function __construct(
+        private readonly FFI $ffi,
+        private readonly CData $struct,
+        private readonly CData $fns,
+    ) {}
 
     public function new(string|\FFI\CType $type, bool $owned = true, bool $persistent = false): CData
     {

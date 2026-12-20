@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -110,16 +111,22 @@ final class Inspector
         if (!$this->open) {
             return $this->appW = $w;
         }
-        if ($this->width == 0) { $this->width = self::WIDTH; }
+        if ($this->width == 0) {
+            $this->width = self::WIDTH;
+        }
         $pw = min(max($this->width, 260), $w - 160);
-        if ($w < 520) { $pw = $w / 2; }
+        if ($w < 520) {
+            $pw = $w / 2;
+        }
         return $this->appW = max($w - $pw, 0);
     }
 
     /** A frame starts: the keys of the last one go, and the times count from here. */
     public function startFrame(): void
     {
-        if (!$this->open) { return; }
+        if (!$this->open) {
+            return;
+        }
         $this->keys = [];
         $this->times = [0, 0, 0];
         $this->lapAt = hrtime(true);
@@ -128,13 +135,17 @@ final class Inspector
     /** A pass of the frame's build starts (Runtime::frame builds again when a click changed what it showed). */
     public function startPass(): void
     {
-        if ($this->open) { $this->lapAt = hrtime(true); }
+        if ($this->open) {
+            $this->lapAt = hrtime(true);
+        }
     }
 
     /** Adds how long the frame's $phase (0 building, 1 laying out, 2 painting) took since the last lap; once painted, the frame's times join the history. */
     public function lap(int $phase): void
     {
-        if (!$this->open) { return; }
+        if (!$this->open) {
+            return;
+        }
         $now = hrtime(true);
         $this->times[$phase] += $now - $this->lapAt;
         $this->lapAt = $now;
@@ -148,12 +159,19 @@ final class Inspector
     public function toggle(Runtime $rt): void
     {
         $this->open = !$this->open;
-        $this->picking = false; $this->hovered = null;
+        $this->picking = false;
+        $this->hovered = null;
         if (!$this->open) {
-            $this->nodes = []; $this->rows = []; $this->sel = null; $this->selElem = $this->hoverElem = null; $this->selChain = [];
+            $this->nodes = [];
+            $this->rows = [];
+            $this->sel = null;
+            $this->selElem = $this->hoverElem = null;
+            $this->selChain = [];
         }
         $rt->animationFrame();
-        if ($rt->requestFrame !== null) { ($rt->requestFrame)(); }
+        if ($rt->requestFrame !== null) {
+            ($rt->requestFrame)();
+        }
     }
 
     /**
@@ -167,16 +185,20 @@ final class Inspector
         if ($e[0] === 'key') {
             $mods = $e[3] & Key::MODIFIERS;
             if ($this->picking && $e[2] === Key::ESCAPE && $mods === 0) {
-                $this->picking = false; $this->hovered = null;
+                $this->picking = false;
+                $this->hovered = null;
                 return true;
             }
-            if (($e[2] === Key::F12 && $mods === 0) || ($e[2] === Key::I && $mods === (Key::OPTION | Key::COMMAND))) {
+            if ($e[2] === Key::F12 && $mods === 0 || $e[2] === Key::I && $mods === (Key::OPTION | Key::COMMAND)) {
                 $this->toggle($rt);
                 return true;
             }
             if ($e[2] === Key::C && $mods === (Key::SHIFT | Key::COMMAND)) {
-                if (!$this->open) { $this->toggle($rt); }
-                $this->picking = !$this->picking; $this->hovered = null;
+                if (!$this->open) {
+                    $this->toggle($rt);
+                }
+                $this->picking = !$this->picking;
+                $this->hovered = null;
                 $this->tab = self::ELEMENTS;
                 return true;
             }
@@ -194,7 +216,9 @@ final class Inspector
                 $this->choose($id);
                 $this->reveal = true;
             }
-            $this->picking = false; $this->hovered = null; $this->swallow = true;
+            $this->picking = false;
+            $this->hovered = null;
+            $this->swallow = true;
         }
         return true;
     }
@@ -214,7 +238,8 @@ final class Inspector
     public function choose(int $id): void
     {
         if ($id !== $this->selected) {
-            $this->selected = $id; $this->source = '';
+            $this->selected = $id;
+            $this->source = '';
             $this->crumbs->x = PHP_FLOAT_MAX; // the breadcrumbs show the node chosen, at their end
             $this->sideScroll->y = 0;
         }
@@ -242,11 +267,15 @@ final class Inspector
     public function snapshot(Runtime $rt, Node $root): void
     {
         $this->nodes = [];
-        $this->selElem = $this->hoverElem = null; $this->selChain = [];
-        $seen = []; $sum = [];
+        $this->selElem = $this->hoverElem = null;
+        $this->selChain = [];
+        $seen = [];
+        $sum = [];
         $this->walk($rt, $root, 0, -1, [], $seen, $sum);
         $this->elements = count($this->nodes);
-        $this->sel = $this->selElem === null ? null : InspectorDetails::describe($rt, $this, $this->selElem, $this->selChain);
+        $this->sel = $this->selElem === null
+            ? null
+            : InspectorDetails::describe($rt, $this, $this->selElem, $this->selChain);
         $sum[] = $this->sel === null ? '' : json_encode($this->sel);
         $sum[] = count($rt->warnings);
         $this->sum = hash('xxh64', implode("\0", $sum));
@@ -261,19 +290,40 @@ final class Inspector
         $i = count($this->nodes);
         $key = isset($seen[$n->id]) ? unpack('q', hash('xxh64', "$n->id/$i", true))[1] : $n->id; // a node with the id of another (a duplicate key) has a row of its own
         $seen[$key] = true;
-        $text = match ($n->kind) { Node::TEXT => $n->text ?? '', Node::RICH => $n->plainText(), default => '' };
+        $text = match ($n->kind) {
+            Node::TEXT => $n->text ?? '',
+            Node::RICH => $n->plainText(),
+            default => '',
+        };
         $tr = $rt->trans[$n->id] ?? null;
-        $this->nodes[] = ['id' => $n->id, 'key' => $key, 'depth' => $depth, 'parent' => $parent, 'kids' => false, 'name' => self::name($n, $depth),
-            'keyText' => isset($this->keys[$n->id]) ? (string)$this->keys[$n->id] : '', 'label' => $n->label, 'text' => $text,
-            'w' => $n->w, 'h' => $n->h, 'leaving' => $n->leaving !== 0, 'trans' => $tr !== null && $tr->built + 1 >= $rt->frameNumber];
+        $this->nodes[] = [
+            'id' => $n->id,
+            'key' => $key,
+            'depth' => $depth,
+            'parent' => $parent,
+            'kids' => false,
+            'name' => self::name($n, $depth),
+            'keyText' => isset($this->keys[$n->id]) ? (string) $this->keys[$n->id] : '',
+            'label' => $n->label,
+            'text' => $text,
+            'w' => $n->w,
+            'h' => $n->h,
+            'leaving' => $n->leaving !== 0,
+            'trans' => $tr !== null && ($tr->built + 1) >= $rt->frameNumber,
+        ];
         $sum[] = "$n->id/$depth/$n->x/$n->y/$n->w/$n->h/$text/$n->label/" . ($this->keys[$n->id] ?? '');
-        if ($n->id === $this->selected) { $this->selElem = $n; $this->selChain = $chain; }
-        if ($n->id === $this->hovered) { $this->hoverElem = $n; }
+        if ($n->id === $this->selected) {
+            $this->selElem = $n;
+            $this->selChain = $chain;
+        }
+        if ($n->id === $this->hovered) {
+            $this->hoverElem = $n;
+        }
         $chain[] = $n;
         foreach ($n->kids as $k) {
             $this->walk($rt, $k, $depth + 1, $i, $chain, $seen, $sum);
         }
-        $this->nodes[$i]['kids'] = count($this->nodes) - 1 > $i;
+        $this->nodes[$i]['kids'] = (count($this->nodes) - 1) > $i;
     }
 
     /** Whether the tree shows what is inside node $i: what the user chose, else whether it is near the root. */
@@ -286,7 +336,9 @@ final class Inspector
     public function expandTo(int $id): bool
     {
         $i = $this->nodeOf($id);
-        if ($i < 0) { return false; }
+        if ($i < 0) {
+            return false;
+        }
         $opened = false;
         for ($p = $this->nodes[$i]['parent']; $p >= 0; $p = $this->nodes[$p]['parent']) {
             if ($this->nodes[$p]['kids'] && !$this->isOpen($p)) {
@@ -300,9 +352,13 @@ final class Inspector
     /** The index of node $id, -1 for none. */
     public function nodeOf(?int $id): int
     {
-        if ($id === null) { return -1; }
+        if ($id === null) {
+            return -1;
+        }
         foreach ($this->nodes as $i => $n) {
-            if ($n['id'] === $id) { return $i; }
+            if ($n['id'] === $id) {
+                return $i;
+            }
         }
         return -1;
     }
@@ -311,9 +367,17 @@ final class Inspector
     public function setOpen(int $i, bool $open, bool $all): void
     {
         $this->opened[$this->nodes[$i]['id']] = $open;
-        if (!$all) { return; }
-        for ($j = $i + 1, $n = count($this->nodes); $j < $n && $this->nodes[$j]['depth'] > $this->nodes[$i]['depth']; $j++) {
-            if ($this->nodes[$j]['kids']) { $this->opened[$this->nodes[$j]['id']] = $open; }
+        if (!$all) {
+            return;
+        }
+        for (
+            $j = $i + 1, $n = count($this->nodes);
+            $j < $n && $this->nodes[$j]['depth'] > $this->nodes[$i]['depth'];
+            $j++
+        ) {
+            if ($this->nodes[$j]['kids']) {
+                $this->opened[$this->nodes[$j]['id']] = $open;
+            }
         }
     }
 
@@ -349,16 +413,50 @@ final class Inspector
     public static function roleName(int $r): string
     {
         return match ($r) {
-            Role::BUTTON => 'Button', Role::LINK => 'Link', Role::CHECK_BOX => 'Checkbox', Role::RADIO => 'Radio', Role::SWITCH => 'Switch',
-            Role::SLIDER => 'Slider', Role::PROGRESS => 'Progress', Role::TEXT_FIELD => 'TextField', Role::LIST => 'List', Role::DIALOG => 'Dialog',
-            Role::ALERT_DIALOG => 'AlertDialog', Role::POPUP => 'Popup', Role::TOOLTIP => 'Tooltip', Role::POP_UP_BUTTON => 'Select',
-            Role::TAB_LIST => 'Tabs', Role::TAB => 'Tab', Role::SPLITTER => 'Splitter', Role::STATUS => 'Status', Role::TABLE => 'Table',
-            Role::ROW => 'TableRow', Role::CELL => 'Cell', Role::COLUMN_HEADER => 'ColumnHeader', Role::TREE => 'Tree', Role::TREE_ITEM => 'TreeItem',
-            Role::LIST_ITEM => 'ListItem', Role::MENU_BUTTON => 'MenuButton', Role::TOOLBAR => 'Toolbar', Role::RADIO_GROUP => 'RadioGroup',
-            Role::TOGGLE_BUTTON => 'Toggle', Role::COMBO_BOX => 'Combobox', Role::DISCLOSURE => 'Disclosure', Role::METER => 'Meter',
-            Role::STEPPER => 'Stepper', Role::COLOR_WELL => 'ColorWell', Role::MENU => 'Menu', Role::MENU_BAR => 'MenuBar', Role::MENU_ITEM => 'MenuItem',
-            Role::MENU_ITEM_CHECK_BOX => 'MenuItemCheckbox', Role::MENU_ITEM_RADIO => 'MenuItemRadio', Role::HEADING => 'Heading',
-            Role::GROUP => 'Group', Role::TEXT => 'Text', Role::IMAGE => 'Image', Role::SCROLL => 'Scroll',
+            Role::BUTTON => 'Button',
+            Role::LINK => 'Link',
+            Role::CHECK_BOX => 'Checkbox',
+            Role::RADIO => 'Radio',
+            Role::SWITCH => 'Switch',
+            Role::SLIDER => 'Slider',
+            Role::PROGRESS => 'Progress',
+            Role::TEXT_FIELD => 'TextField',
+            Role::LIST => 'List',
+            Role::DIALOG => 'Dialog',
+            Role::ALERT_DIALOG => 'AlertDialog',
+            Role::POPUP => 'Popup',
+            Role::TOOLTIP => 'Tooltip',
+            Role::POP_UP_BUTTON => 'Select',
+            Role::TAB_LIST => 'Tabs',
+            Role::TAB => 'Tab',
+            Role::SPLITTER => 'Splitter',
+            Role::STATUS => 'Status',
+            Role::TABLE => 'Table',
+            Role::ROW => 'TableRow',
+            Role::CELL => 'Cell',
+            Role::COLUMN_HEADER => 'ColumnHeader',
+            Role::TREE => 'Tree',
+            Role::TREE_ITEM => 'TreeItem',
+            Role::LIST_ITEM => 'ListItem',
+            Role::MENU_BUTTON => 'MenuButton',
+            Role::TOOLBAR => 'Toolbar',
+            Role::RADIO_GROUP => 'RadioGroup',
+            Role::TOGGLE_BUTTON => 'Toggle',
+            Role::COMBO_BOX => 'Combobox',
+            Role::DISCLOSURE => 'Disclosure',
+            Role::METER => 'Meter',
+            Role::STEPPER => 'Stepper',
+            Role::COLOR_WELL => 'ColorWell',
+            Role::MENU => 'Menu',
+            Role::MENU_BAR => 'MenuBar',
+            Role::MENU_ITEM => 'MenuItem',
+            Role::MENU_ITEM_CHECK_BOX => 'MenuItemCheckbox',
+            Role::MENU_ITEM_RADIO => 'MenuItemRadio',
+            Role::HEADING => 'Heading',
+            Role::GROUP => 'Group',
+            Role::TEXT => 'Text',
+            Role::IMAGE => 'Image',
+            Role::SCROLL => 'Scroll',
             default => '',
         };
     }
@@ -379,14 +477,16 @@ final class Inspector
     /** $s cut to $n characters, on one line. */
     public static function clip(string $s, int $n): string
     {
-        if (($i = strpos($s, "\n")) !== false) { $s = substr($s, 0, $i) . '…'; }
+        if (($i = strpos($s, "\n")) !== false) {
+            $s = substr($s, 0, $i) . '…';
+        }
         return mb_strlen($s) <= $n ? $s : mb_substr($s, 0, $n) . '…';
     }
 
     /** A size: whole, or with one decimal. */
     public static function num(float $v): string
     {
-        return $v == round($v) ? (string)(int)round($v) : number_format($v, 1, '.', '');
+        return $v == round($v) ? (string) (int) round($v) : number_format($v, 1, '.', '');
     }
 
     /** A length in points as CSS writes pixels. */
@@ -406,9 +506,22 @@ final class Inspector
     {
         if (($wide = WideColor::wide($rgb)) !== null) {
             [$l, $c, $h] = Oklch::of(...$wide);
-            $dec = static fn(float $v, int $n): string => str_contains($s = number_format($v, $n, '.', ''), '.') ? rtrim(rtrim($s, '0'), '.') : $s;
-            return 'oklch(' . $dec($l, 3) . ' ' . $dec($c, 3) . ' ' . $dec($h, 1) . ($alpha < 1 ? ' / ' . $dec((float)(int)round($alpha * 255) / 255, 2) : '') . ')';
+            $dec = static fn(float $v, int $n): string => str_contains($s = number_format($v, $n, '.', ''), '.')
+                ? rtrim(rtrim($s, '0'), '.')
+                : $s;
+            return (
+                'oklch('
+                . $dec($l, 3)
+                . ' '
+                . $dec($c, 3)
+                . ' '
+                . $dec($h, 1)
+                . ($alpha < 1 ? ' / ' . $dec((float) (int) round($alpha * 255) / 255, 2) : '')
+                . ')'
+            );
         }
-        return $alpha >= 1 ? sprintf('#%06x', $rgb & 0xffffff) : sprintf('#%06x%02x', $rgb & 0xffffff, (int)round($alpha * 255));
+        return $alpha >= 1
+            ? sprintf('#%06x', $rgb & 0xffffff)
+            : sprintf('#%06x%02x', $rgb & 0xffffff, (int) round($alpha * 255));
     }
 }

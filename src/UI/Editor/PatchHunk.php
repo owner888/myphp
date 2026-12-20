@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
@@ -11,7 +12,11 @@ final class PatchHunk
      * @param list<string> $lines the hunk's lines with their first character: a space for a line of both, - for one deleted, + for one added; a line "\ No newline at end of file" follows the line it is about
      */
     public function __construct(
-        public int $oldStart = 0, public int $oldLines = 0, public int $newStart = 0, public int $newLines = 0,
-        public string $section = '', public array $lines = [],
+        public int $oldStart = 0,
+        public int $oldLines = 0,
+        public int $newStart = 0,
+        public int $newLines = 0,
+        public string $section = '',
+        public array $lines = [],
     ) {}
 }

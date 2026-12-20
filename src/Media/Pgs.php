@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Media;
@@ -33,8 +34,10 @@ final class Pgs
     public function displaySet(string $data): array
     {
         $len = strlen($data);
-        $composition = null; $palette = 0; $paletteOnly = false;
-        for ($p = 0; $p + 3 <= $len;) {
+        $composition = null;
+        $palette = 0;
+        $paletteOnly = false;
+        for ($p = 0; ($p + 3) <= $len;) {
             $type = ord($data[$p]);
             $size = unpack('n', $data, $p + 1)[1];
             $s = substr($data, $p + 3, $size);
@@ -68,8 +71,15 @@ final class Pgs
             }
             [$w, $h, $runs] = $this->objects[$id];
             [$cx, $cy, $cw, $ch] = $crop ?? [0, 0, $w, $h];
-            $out[] = new SubtitlePicture($x, $y, $cw, $ch, $this->planeWidth, $this->planeHeight,
-                fn(): string => self::crop(self::decode($w, $h, $runs, $colors), $w, $cx, $cy, $cw, $ch));
+            $out[] = new SubtitlePicture(
+                $x,
+                $y,
+                $cw,
+                $ch,
+                $this->planeWidth,
+                $this->planeHeight,
+                fn(): string => self::crop(self::decode($w, $h, $runs, $colors), $w, $cx, $cy, $cw, $ch),
+            );
         }
         return $out;
     }
@@ -80,7 +90,9 @@ final class Pgs
         [$this->planeWidth, $this->planeHeight] = [unpack('n', $s, 0)[1], unpack('n', $s, 2)[1]];
         $state = ord($s[7]);
         if ($state & 0x80) { // an epoch starts: what was before is gone
-            $this->objects = []; $this->palettes = []; $this->partial = [];
+            $this->objects = [];
+            $this->palettes = [];
+            $this->partial = [];
         }
         $paletteOnly = ord($s[8]) === 0x80;
         $palette = ord($s[9]);
@@ -89,11 +101,17 @@ final class Pgs
         for ($i = 0, $p = 11; $i < $n; $i++) {
             $id = unpack('n', $s, $p)[1];
             $cropped = (ord($s[$p + 3]) & 0x40) !== 0;
-            $x = unpack('n', $s, $p + 4)[1]; $y = unpack('n', $s, $p + 6)[1];
+            $x = unpack('n', $s, $p + 4)[1];
+            $y = unpack('n', $s, $p + 6)[1];
             $p += 8;
             $crop = null;
             if ($cropped) {
-                $crop = [unpack('n', $s, $p)[1], unpack('n', $s, $p + 2)[1], unpack('n', $s, $p + 4)[1], unpack('n', $s, $p + 6)[1]];
+                $crop = [
+                    unpack('n', $s, $p)[1],
+                    unpack('n', $s, $p + 2)[1],
+                    unpack('n', $s, $p + 4)[1],
+                    unpack('n', $s, $p + 6)[1],
+                ];
                 $p += 8;
             }
             $objects[] = [$id, $x, $y, $crop];
@@ -108,13 +126,15 @@ final class Pgs
         $hd = $this->planeHeight >= 720;
         [$kr, $kb] = $hd ? [0.2126, 0.0722] : [0.299, 0.114];
         $kg = 1 - $kr - $kb;
-        for ($p = 2, $n = strlen($s); $p + 5 <= $n; $p += 5) {
+        for ($p = 2, $n = strlen($s); ($p + 5) <= $n; $p += 5) {
             [$y, $cr, $cb, $a] = [ord($s[$p + 1]), ord($s[$p + 2]), ord($s[$p + 3]), ord($s[$p + 4])];
-            $yy = ($y - 16) * 255 / 219; $pr = ($cr - 128) * 255 / 224; $pb = ($cb - 128) * 255 / 224;
-            $r = $yy + 2 * (1 - $kr) * $pr;
-            $b = $yy + 2 * (1 - $kb) * $pb;
-            $g = $yy - (2 * $kb * (1 - $kb) * $pb + 2 * $kr * (1 - $kr) * $pr) / $kg;
-            $pm = fn(float $c): int => (int)round(max(0, min(255, $c)) * $a / 255);
+            $yy = (($y - 16) * 255) / 219;
+            $pr = (($cr - 128) * 255) / 224;
+            $pb = (($cb - 128) * 255) / 224;
+            $r = $yy + (2 * (1 - $kr) * $pr);
+            $b = $yy + (2 * (1 - $kb) * $pb);
+            $g = $yy - (((2 * $kb * (1 - $kb) * $pb) + (2 * $kr * (1 - $kr) * $pr)) / $kg);
+            $pm = fn(float $c): int => (int) round((max(0, min(255, $c)) * $a) / 255);
             $this->palettes[$id][ord($s[$p])] = chr($pm($r)) . chr($pm($g)) . chr($pm($b)) . chr($a);
         }
     }
@@ -127,7 +147,9 @@ final class Pgs
         if ($flags & 0x80) { // the first fragment: the length of all, the width and height, then runs
             $this->partial[$id] = substr($s, 7);
         } else {
-            $this->partial[$id] = ($this->partial[$id] ?? throw new RuntimeException("myphp: a PGS object $id continued, not begun")) . substr($s, 4);
+            $this->partial[$id] =
+                ($this->partial[$id] ?? throw new RuntimeException("myphp: a PGS object $id continued, not begun"))
+                . substr($s, 4);
         }
         if ($flags & 0x40) { // the last fragment
             $data = $this->partial[$id];
@@ -147,23 +169,31 @@ final class Pgs
     {
         $clear = "\0\0\0\0";
         $out = '';
-        $line = ''; $x = 0; $rows = 0;
+        $line = '';
+        $x = 0;
+        $rows = 0;
         for ($p = 0, $n = strlen($runs); $p < $n && $rows < $h;) {
             $b = ord($runs[$p++]);
             if ($b !== 0) {
-                $line .= $colors[$b] ?? $clear; $x++;
+                $line .= $colors[$b] ?? $clear;
+                $x++;
                 continue;
             }
             $f = ord($runs[$p++] ?? "\0");
             if ($f === 0) { // the line ends: as wide as the bitmap
                 $out .= $x < $w ? $line . str_repeat($clear, $w - $x) : substr($line, 0, $w * 4);
-                $line = ''; $x = 0; $rows++;
+                $line = '';
+                $x = 0;
+                $rows++;
                 continue;
             }
             $count = $f & 0x3f;
-            if ($f & 0x40) { $count = ($count << 8) | ord($runs[$p++] ?? "\0"); }
-            $color = $f & 0x80 ? ($colors[ord($runs[$p++] ?? "\0")] ?? $clear) : $clear;
-            $line .= str_repeat($color, $count); $x += $count;
+            if ($f & 0x40) {
+                $count = ($count << 8) | ord($runs[$p++] ?? "\0");
+            }
+            $color = $f & 0x80 ? $colors[ord($runs[$p++] ?? "\0")] ?? $clear : $clear;
+            $line .= str_repeat($color, $count);
+            $x += $count;
         }
         if ($rows < $h) { // runs that stop short: the rest clear
             $out .= substr($line . str_repeat($clear, $w), 0, $w * 4) . str_repeat($clear, $w * ($h - $rows - 1));
@@ -178,8 +208,8 @@ final class Pgs
             return substr($rgba, $cy * $w * 4, $ch * $w * 4);
         }
         $out = '';
-        for ($y = $cy; $y < $cy + $ch; $y++) {
-            $out .= substr($rgba, ($y * $w + $cx) * 4, $cw * 4);
+        for ($y = $cy; $y < ($cy + $ch); $y++) {
+            $out .= substr($rgba, (($y * $w) + $cx) * 4, $cw * 4);
         }
         return $out;
     }

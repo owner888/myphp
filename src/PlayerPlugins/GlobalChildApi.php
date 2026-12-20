@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\PlayerPlugins;
@@ -29,7 +30,9 @@ final class GlobalChildApi extends Api
     public function postMessage(string $name, mixed $data = null): void
     {
         $parent = $this->instance->plugin->globalInstance?->context->global;
-        if ($parent instanceof GlobalApi) { $parent->hub->call($name, $data, $this->player()->managedLabel ?? $this->player()->logName()); }
+        if ($parent instanceof GlobalApi) {
+            $parent->hub->call($name, $data, $this->player()->managedLabel ?? $this->player()->logName());
+        }
     }
 
     public function onMessage(string $name, Closure $fn): void

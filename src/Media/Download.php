@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Media;
@@ -6,7 +7,10 @@ namespace MyPHP\Media;
 use Closure;
 use FFI;
 use FFI\CData;
-use MyPHP\Native\{Aes, Curl, CurlLoop, Mem};
+use MyPHP\Native\Aes;
+use MyPHP\Native\Curl;
+use MyPHP\Native\CurlLoop;
+use MyPHP\Native\Mem;
 use RuntimeException;
 
 /**
@@ -56,11 +60,20 @@ final class Download implements Bytes
      * @param ?Closure(): void $finished
      * @param array<string, string> $headers
      */
-    public function __construct(public readonly string $url, private readonly int $offset = 0, private readonly ?int $range = null, ?array $key = null, private readonly ?Closure $counted = null, private readonly ?Closure $finished = null, private readonly array $headers = [])
-    {
+    public function __construct(
+        public readonly string $url,
+        private readonly int $offset = 0,
+        private readonly ?int $range = null,
+        ?array $key = null,
+        private readonly ?Closure $counted = null,
+        private readonly ?Closure $finished = null,
+        private readonly array $headers = [],
+    ) {
         $this->aes = $key === null ? null : new Aes($key[0], $key[1]);
         $this->effective = $url;
-        if ($range !== null && $key === null) { $this->total = $range; }
+        if ($range !== null && $key === null) {
+            $this->total = $range;
+        }
         $this->fetch();
     }
 
@@ -123,18 +136,18 @@ final class Download implements Bytes
     public function has(int $pos, int $n): bool
     {
         $this->fail();
-        return $this->done || $pos + $n <= $this->length;
+        return $this->done || ($pos + $n) <= $this->length;
     }
 
     public function read(int $pos, int $n): string
     {
-        CurlLoop::waitUntil(fn(): bool => $this->done || $this->error !== null || $pos + $n <= $this->length);
+        CurlLoop::waitUntil(fn(): bool => $this->done || $this->error !== null || ($pos + $n) <= $this->length);
         $this->fail();
         $n = max(0, min($n, $this->length - $pos));
         $out = '';
-        for ($b = intdiv($pos, self::BLOCK), $end = $pos + $n; $b * self::BLOCK < $end; $b++) {
-            $from = max($pos - $b * self::BLOCK, 0);
-            $out .= Mem::read($this->blocks[$b][1] + $from, min(self::BLOCK, $end - $b * self::BLOCK) - $from);
+        for ($b = intdiv($pos, self::BLOCK), $end = $pos + $n; ($b * self::BLOCK) < $end; $b++) {
+            $from = max($pos - ($b * self::BLOCK), 0);
+            $out .= Mem::read($this->blocks[$b][1] + $from, min(self::BLOCK, $end - ($b * self::BLOCK)) - $from);
         }
         return $out;
     }
@@ -151,17 +164,26 @@ final class Download implements Bytes
             $len = $size * $n;
             $line = rtrim(FFI::string($ptr, $len), "\r\n");
             if (preg_match('~^HTTP/\S+\s+(\d{3})~', $line, $m) === 1) {
-                $status = (int)$m[1];
-            } elseif ($status >= 200 && $status < 300 && preg_match('~^content-length:\s*(\d+)~i', $line, $m) === 1 && ($d = $self->get()) !== null) {
-                $d->sized((int)$m[1]);
+                $status = (int) $m[1];
+            } elseif (
+                $status >= 200
+                && $status < 300
+                && preg_match('~^content-length:\s*(\d+)~i', $line, $m) === 1
+                && ($d = $self->get()) !== null
+            ) {
+                $d->sized((int) $m[1]);
             }
             return $len;
         };
         $cbs->write = static function ($ptr, $size, $n, $user) use ($self, &$status): int {
             $len = $size * $n;
-            if ($status >= 300) { return $len; } // an error's page: read, not kept
+            if ($status >= 300) {
+                return $len;
+            } // an error's page: read, not kept
             $d = $self->get();
-            if ($d === null) { return 0; }
+            if ($d === null) {
+                return 0;
+            }
             $d->arrive(FFI::string($ptr, $len));
             return $len;
         };
@@ -184,10 +206,16 @@ final class Download implements Bytes
         $set(Curl::OPT_HEADERFUNCTION, $cbs->header);
         $set(Curl::OPT_WRITEFUNCTION, $cbs->write);
         $list = $this->list = Curl::headers($this->headers);
-        if ($list !== null) { $set(Curl::OPT_HTTPHEADER, $list); }
-        if (HttpBytes::$userAgent !== '') { $set(Curl::OPT_USERAGENT, HttpBytes::$userAgent); }
+        if ($list !== null) {
+            $set(Curl::OPT_HTTPHEADER, $list);
+        }
+        if (HttpBytes::$userAgent !== '') {
+            $set(Curl::OPT_USERAGENT, HttpBytes::$userAgent);
+        }
         CurlLoop::start($easy, static function (int $result) use ($self, $easy, $cbs, $list, &$status): void {
-            if ($list !== null) { Curl::ffi()->curl_slist_free_all($list); }
+            if ($list !== null) {
+                Curl::ffi()->curl_slist_free_all($list);
+            }
             $d = $self->get();
             if ($d !== null && $d->easy === $easy) {
                 $url = Curl::ffi()->new('char*');
@@ -211,11 +239,15 @@ final class Download implements Bytes
     {
         $this->got += strlen($s);
         $this->retries = 0;
-        if ($this->counted !== null) { ($this->counted)(strlen($s)); }
+        if ($this->counted !== null) {
+            ($this->counted)(strlen($s));
+        }
         if ($this->aes !== null) {
             $this->pending .= $s;
             $whole = (intdiv(strlen($this->pending), 16) - 1) * 16; // the last whole block kept back: it may be the padded one
-            if ($whole <= 0) { return; }
+            if ($whole <= 0) {
+                return;
+            }
             $s = $this->aes->update(substr($this->pending, 0, $whole));
             $this->pending = substr($this->pending, $whole);
         }
@@ -231,7 +263,7 @@ final class Download implements Bytes
                 $mem = Mem::alloc(self::BLOCK);
                 $this->blocks[$b] = [$mem, Mem::addr($mem)];
             }
-            $at = $this->length - $b * self::BLOCK;
+            $at = $this->length - ($b * self::BLOCK);
             $len = min(self::BLOCK - $at, $n - $p);
             Mem::write($this->blocks[$b][1] + $at, substr($s, $p, $len));
             $this->length += $len;
@@ -244,24 +276,30 @@ final class Download implements Bytes
     {
         $this->easy = null;
         $this->end($result, $status, $url);
-        if (($this->done || $this->error !== null) && $this->finished !== null) { ($this->finished)(); }
+        if (($this->done || $this->error !== null) && $this->finished !== null) {
+            ($this->finished)();
+        }
     }
 
     /** Done, gone on from where it broke, or failed. */
     private function end(int $result, int $status, string $url): void
     {
         if (in_array($result, self::BROKEN, true) && $status < 300 && $this->retries < self::RETRIES) {
-            $wait = 0.5 * 2 ** $this->retries++;
+            $wait = 0.5 * (2 ** ($this->retries++));
             $self = \WeakReference::create($this);
-            CurlLoop::after($wait, static function () use ($self): void { $self->get()?->fetch(); });
+            CurlLoop::after($wait, static function () use ($self): void {
+                $self->get()?->fetch();
+            });
             return;
         }
         if ($result !== 0 || $status >= 300) {
-            $this->error = "myphp: {$this->url}: " . ($status >= 300 ? "HTTP $status" : (string)Curl::ffi()->curl_easy_strerror($result));
+            $this->error =
+                "myphp: {$this->url}: "
+                . ($status >= 300 ? "HTTP $status" : (string) Curl::ffi()->curl_easy_strerror($result));
             return;
         }
         if ($this->aes !== null) {
-            if (strlen($this->pending) % 16 !== 0 || $this->pending === '') {
+            if ((strlen($this->pending) % 16) !== 0 || $this->pending === '') {
                 $this->error = "myphp: {$this->url}: an encrypted segment of no whole blocks";
                 return;
             }
@@ -291,8 +329,12 @@ final class Download implements Bytes
         if ($this->easy !== null) {
             CurlLoop::stop($this->easy);
             Curl::ffi()->curl_easy_cleanup($this->easy);
-            if ($this->list !== null) { Curl::ffi()->curl_slist_free_all($this->list); }
+            if ($this->list !== null) {
+                Curl::ffi()->curl_slist_free_all($this->list);
+            }
         }
-        foreach ($this->blocks as [$mem]) { Mem::free($mem); }
+        foreach ($this->blocks as [$mem]) {
+            Mem::free($mem);
+        }
     }
 }

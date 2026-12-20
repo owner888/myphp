@@ -1,4 +1,5 @@
 <?php
+
 // Video is an animated background in native UI (the reference implementation's examples/video,
 // here examples/wavelength, as examples/video is the film player): a
 // short GIF that loops behind the window's content, as a launcher's
@@ -10,11 +11,15 @@
 // Run: myphp run -d macos examples/wavelength
 declare(strict_types=1);
 
-use MyPHP\{App, Window, WindowOptions};
-use MyPHP\UI\{Content, GifDecoder, VideoPlayer};
+use MyPHP\App;
+use MyPHP\UI\Content;
+use MyPHP\UI\GifDecoder;
+use MyPHP\UI\VideoPlayer;
+use MyPHP\Window;
+use MyPHP\WindowOptions;
 
 // MyPHP, and its declarative views (VStack, Text…): loaded already in a phone's app, whose launcher loads them
-class_exists(\MyPHP\App::class) || require __DIR__ . '/../../src/autoload.php';
+class_exists(\MyPHP\App::class) || (require __DIR__ . '/../../src/autoload.php');
 
 /** The state the window shows. */
 final class Wavelength
@@ -23,13 +28,18 @@ final class Wavelength
 
     public function __construct()
     {
-        $this->waves = (new VideoPlayer(GifDecoder::fromFile(__DIR__ . '/waves.gif')))->setLoop(true);
+        $this->waves = new VideoPlayer(GifDecoder::fromFile(__DIR__ . '/waves.gif'))->setLoop(true);
     }
 }
 
 $s = new Wavelength();
 App::setName('Video');
 App::whenReady(function () use ($s) {
-    new Window(new WindowOptions(title: 'Video', width: 640, height: 360, content: Content::file(__DIR__ . '/view.php', $s)));
+    new Window(new WindowOptions(
+        title: 'Video',
+        width: 640,
+        height: 360,
+        content: Content::file(__DIR__ . '/view.php', $s),
+    ));
 });
 App::run();

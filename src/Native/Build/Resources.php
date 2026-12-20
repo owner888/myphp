@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native\Build;
@@ -33,17 +34,55 @@ final class Resources
 
     // Platform directories are named after a system apps are built for, alone or with an architecture: darwin, linux-arm64, windows-amd64.
     private const OS = ['darwin', 'linux', 'windows', 'android', 'ios'];
-    private const ARCH = ['386', 'amd64', 'arm', 'arm64', 'loong64', 'mips', 'mips64', 'mips64le', 'mipsle', 'ppc64', 'ppc64le', 'riscv64', 's390x'];
+    private const ARCH = [
+        '386',
+        'amd64',
+        'arm',
+        'arm64',
+        'loong64',
+        'mips',
+        'mips64',
+        'mips64le',
+        'mipsle',
+        'ppc64',
+        'ppc64le',
+        'riscv64',
+        's390x',
+    ];
     // What other tools call systems and architectures, to catch platform directories named like theirs, which would ship to every platform.
-    private const OS_ALIASES = ['darwin' => 'darwin', 'macos' => 'darwin', 'mac' => 'darwin', 'osx' => 'darwin', 'linux' => 'linux', 'windows' => 'windows', 'win' => 'windows', 'win32' => 'windows', 'win64' => 'windows', 'android' => 'android', 'ios' => 'ios', 'ipados' => 'ios'];
-    private const ARCH_ALIASES = ['x64' => 'amd64', 'x86_64' => 'amd64', 'aarch64' => 'arm64', 'x86' => '386', 'ia32' => '386', 'i386' => '386', 'i686' => '386'];
+    private const OS_ALIASES = [
+        'darwin' => 'darwin',
+        'macos' => 'darwin',
+        'mac' => 'darwin',
+        'osx' => 'darwin',
+        'linux' => 'linux',
+        'windows' => 'windows',
+        'win' => 'windows',
+        'win32' => 'windows',
+        'win64' => 'windows',
+        'android' => 'android',
+        'ios' => 'ios',
+        'ipados' => 'ios',
+    ];
+    private const ARCH_ALIASES = [
+        'x64' => 'amd64',
+        'x86_64' => 'amd64',
+        'aarch64' => 'arm64',
+        'x86' => '386',
+        'ia32' => '386',
+        'i386' => '386',
+        'i686' => '386',
+    ];
 
     /** @var list<array{name: string, src: string, nested: bool, lipo: string}> */
     private array $list = [];
     /** @var array<string, string> the packaging's own files, by lower-case name */
     private array $reserved = [];
 
-    private function __construct(private readonly string $root, private readonly string $configName) {}
+    private function __construct(
+        private readonly string $root,
+        private readonly string $configName,
+    ) {}
 
     /**
      * Whether $name, an entry of the resources directory, is a platform
@@ -99,8 +138,15 @@ final class Resources
      * @param list<string> $reserved
      * @return list<array{name: string, src: string, nested: bool, lipo: string}>
      */
-    public static function collect(string $root, string $configName, array $listed, string $goos, string $goarch, array $natives = [], array $reserved = []): array
-    {
+    public static function collect(
+        string $root,
+        string $configName,
+        array $listed,
+        string $goos,
+        string $goarch,
+        array $natives = [],
+        array $reserved = [],
+    ): array {
         $m = new self($root, $configName);
         foreach ($reserved as $name) {
             $m->reserved[strtolower($name)] = $name;
@@ -122,13 +168,19 @@ final class Resources
             }
             if (self::platformDir($name) !== null) {
                 if (!is_dir($path)) {
-                    throw new RuntimeException($m->rel($path) . ' is not a directory, but named like the resources of a platform');
+                    throw new RuntimeException(
+                        $m->rel($path) . ' is not a directory, but named like the resources of a platform',
+                    );
                 }
                 $platforms[$name] = true;
                 continue;
             }
             if (($want = self::platformDirTypo($name)) !== '') {
-                throw new RuntimeException($m->rel($path) . ' would ship to every platform: name the resources of one platform after its system and architecture, as in ' . $m->rel("$dir/$want"));
+                throw new RuntimeException(
+                    $m->rel($path)
+                        . ' would ship to every platform: name the resources of one platform after its system and architecture, as in '
+                        . $m->rel("$dir/$want"),
+                );
             }
             $top[] = self::source($name, $path);
         }
@@ -138,20 +190,31 @@ final class Resources
             }
         }
         if ($goos === 'darwin' && $goarch === 'universal') {
-            $arm = "$dir/darwin-arm64"; $amd = "$dir/darwin-amd64";
+            $arm = "$dir/darwin-arm64";
+            $amd = "$dir/darwin-amd64";
             if (isset($platforms['darwin-arm64'], $platforms['darwin-amd64'])) {
                 array_push($top, ...$m->children(self::source('', $arm, $amd), false));
             } elseif (isset($platforms['darwin-arm64']) || isset($platforms['darwin-amd64'])) {
                 if (isset($platforms['darwin-amd64'])) {
                     [$arm, $amd] = [$amd, $arm];
                 }
-                throw new RuntimeException('a universal app combines ' . $m->rel($arm) . ' with ' . $m->rel($amd) . ', which does not exist (files for both architectures go in ' . self::DIR . '/darwin)');
+                throw new RuntimeException(
+                    'a universal app combines '
+                    . $m->rel($arm)
+                    . ' with '
+                    . $m->rel($amd)
+                    . ', which does not exist (files for both architectures go in '
+                    . self::DIR
+                    . '/darwin)',
+                );
             }
         }
         foreach ($listed as $p) {
             $src = \MyPHP\Native\Paths::absolute($p, $root);
             if (rtrim(self::clean($src), '/') === self::clean($dir)) {
-                throw new RuntimeException("$configName: resources lists $p, whose contents are always included; list only extra files");
+                throw new RuntimeException(
+                    "$configName: resources lists $p, whose contents are always included; list only extra files",
+                );
             }
             if (!file_exists($src)) {
                 throw new RuntimeException("$configName: resource $p: no such file or directory");
@@ -198,8 +261,13 @@ final class Resources
     {
         $out = [];
         foreach (explode('/', $p) as $part) {
-            if ($part === '' || $part === '.') { continue; }
-            if ($part === '..') { array_pop($out); continue; }
+            if ($part === '' || $part === '.') {
+                continue;
+            }
+            if ($part === '..') {
+                array_pop($out);
+                continue;
+            }
             $out[] = $part;
         }
         return '/' . implode('/', $out);
@@ -227,7 +295,11 @@ final class Resources
         }
         foreach ($groups as $key => $group) {
             if (isset($this->reserved[$key])) {
-                throw new RuntimeException('resource ' . $this->rel($group[0]['path']) . " would replace the app's own {$this->reserved[$key]}");
+                throw new RuntimeException(
+                    'resource '
+                    . $this->rel($group[0]['path'])
+                    . " would replace the app's own {$this->reserved[$key]}",
+                );
             }
             $this->place($group);
         }
@@ -238,7 +310,12 @@ final class Resources
     {
         $first = $group[0];
         if (count($group) === 1 && $first['amd64'] === '') {
-            $this->list[] = ['name' => $first['name'], 'src' => $first['path'], 'nested' => $first['nested'], 'lipo' => ''];
+            $this->list[] = [
+                'name' => $first['name'],
+                'src' => $first['path'],
+                'nested' => $first['nested'],
+                'lipo' => '',
+            ];
             return;
         }
         $children = [];
@@ -250,7 +327,13 @@ final class Resources
             }
             if (!$dir || $s['name'] !== $first['name'] || $s['listed'] || $first['listed']) {
                 $other = $i > 0 ? $s : $group[1];
-                throw new RuntimeException('resources ' . $this->rel($first['path']) . ' and ' . $this->rel($other['path']) . " would both be installed as {$other['name']}");
+                throw new RuntimeException(
+                    'resources '
+                    . $this->rel($first['path'])
+                    . ' and '
+                    . $this->rel($other['path'])
+                    . " would both be installed as {$other['name']}",
+                );
             }
             array_push($children, ...$this->children($s, true));
         }
@@ -264,9 +347,16 @@ final class Resources
         $st = self::stat($s, $s['path']) ?? throw new RuntimeException("{$s['path']}: no such file or directory");
         $dir = ($st['mode'] & 0170000) === 0040000;
         if ($s['amd64'] !== '') {
-            $other = self::stat($s, $s['amd64']) ?? throw new RuntimeException("{$s['amd64']}: no such file or directory");
+            $other = self::stat($s, $s['amd64']) ?? throw new RuntimeException(
+                "{$s['amd64']}: no such file or directory",
+            );
             if ((($other['mode'] & 0170000) === 0040000) !== $dir) {
-                throw new RuntimeException($this->rel($s['path']) . ' and ' . $this->rel($s['amd64']) . ' differ: a universal app holds one of them');
+                throw new RuntimeException(
+                    $this->rel($s['path'])
+                    . ' and '
+                    . $this->rel($s['amd64'])
+                    . ' differ: a universal app holds one of them',
+                );
             }
         }
         return $dir;
@@ -293,7 +383,12 @@ final class Resources
         }
         $list = [];
         foreach ($names as $n) {
-            $list[] = self::source($s['name'] !== '' ? "{$s['name']}/$n" : $n, "{$s['path']}/$n", $s['amd64'] !== '' ? "{$s['amd64']}/$n" : '', $nested);
+            $list[] = self::source(
+                $s['name'] !== '' ? "{$s['name']}/$n" : $n,
+                "{$s['path']}/$n",
+                $s['amd64'] !== '' ? "{$s['amd64']}/$n" : '',
+                $nested,
+            );
         }
         return $list;
     }
@@ -305,7 +400,10 @@ final class Resources
         if ($names === false) {
             throw new RuntimeException("cannot read $dir");
         }
-        return array_values(array_filter($names, fn(string $n) => $n !== '.' && $n !== '..' && (!$visible || !self::hidden($n))));
+        return array_values(array_filter(
+            $names,
+            fn(string $n) => $n !== '.' && $n !== '..' && (!$visible || !self::hidden($n)),
+        ));
     }
 
     /**
@@ -323,27 +421,65 @@ final class Resources
             $armCpu = MachO::cpu($s['path']);
             $amdCpu = MachO::cpu($s['amd64']);
             if ($armCpu === MachO::CPU_ARM64 && $amdCpu === MachO::CPU_AMD64) {
-                $this->list[] = ['name' => $s['name'], 'src' => $s['path'], 'nested' => $s['nested'], 'lipo' => $s['amd64']];
+                $this->list[] = [
+                    'name' => $s['name'],
+                    'src' => $s['path'],
+                    'nested' => $s['nested'],
+                    'lipo' => $s['amd64'],
+                ];
                 return;
             }
-            if ($armCpu === null && filesize($s['path']) === filesize($s['amd64']) && sha1_file($s['path']) === sha1_file($s['amd64'])) { // the code of one architecture would not run on the other
+            if (
+                $armCpu === null
+                && filesize($s['path']) === filesize($s['amd64'])
+                && sha1_file($s['path']) === sha1_file($s['amd64'])
+            ) { // the code of one architecture would not run on the other
                 $this->list[] = ['name' => $s['name'], 'src' => $s['path'], 'nested' => $s['nested'], 'lipo' => ''];
                 return;
             }
-            $a = MachO::kind($s['path']); $b = MachO::kind($s['amd64']);
+            $a = MachO::kind($s['path']);
+            $b = MachO::kind($s['amd64']);
             if ($a !== '' || $b !== '') {
-                throw new RuntimeException('cannot make a universal binary of ' . $this->rel($s['path']) . ' (' . ($a ?: 'not code') . ') and ' . $this->rel($s['amd64']) . ' (' . ($b ?: 'not code') . '): it takes arm64 and x86_64 code');
+                throw new RuntimeException(
+                    'cannot make a universal binary of '
+                    . $this->rel($s['path'])
+                    . ' ('
+                    . ($a ?: 'not code')
+                    . ') and '
+                    . $this->rel($s['amd64'])
+                    . ' ('
+                    . ($b ?: 'not code')
+                    . '): it takes arm64 and x86_64 code',
+                );
             }
-        } elseif ($type($arm) === 0120000 && $type($amd) === 0120000 && readlink($s['path']) === readlink($s['amd64'])) {
+        } elseif (
+            $type($arm) === 0120000
+            && $type($amd) === 0120000
+            && readlink($s['path']) === readlink($s['amd64'])
+        ) {
             $this->list[] = ['name' => $s['name'], 'src' => $s['path'], 'nested' => $s['nested'], 'lipo' => ''];
             return;
         }
-        throw new RuntimeException($this->rel($s['path']) . ' and ' . $this->rel($s['amd64']) . ' differ: a universal app holds one of them (files for both architectures go in ' . self::DIR . '/darwin)');
+        throw new RuntimeException(
+            $this->rel($s['path'])
+            . ' and '
+            . $this->rel($s['amd64'])
+            . ' differ: a universal app holds one of them (files for both architectures go in '
+            . self::DIR
+            . '/darwin)',
+        );
     }
 
     private function unpaired(string $path, string $dir): RuntimeException
     {
-        return new RuntimeException($this->rel($path) . ' has no counterpart in ' . $this->rel($dir) . ' to make a universal app with (files for both architectures go in ' . self::DIR . '/darwin)');
+        return new RuntimeException(
+            $this->rel($path)
+            . ' has no counterpart in '
+            . $this->rel($dir)
+            . ' to make a universal app with (files for both architectures go in '
+            . self::DIR
+            . '/darwin)',
+        );
     }
 
     /** $path relative to the project, for messages. */
@@ -391,9 +527,11 @@ final class Resources
                 $target = $dst . substr($path, strlen($r['src']));
                 $type = $st['mode'] & 0170000;
                 if ($type === 0120000) {
-                    symlink((string)readlink($path), $target) || throw new RuntimeException("cannot link $target");
+                    symlink((string) readlink($path), $target) || throw new RuntimeException("cannot link $target");
                 } elseif ($type === 0040000) {
-                    is_dir($target) || mkdir($target, 0755, true) || throw new RuntimeException("cannot create $target");
+                    is_dir($target)
+                        || mkdir($target, 0755, true)
+                        || throw new RuntimeException("cannot create $target");
                 } elseif ($type === 0100000) {
                     copy($path, $target) || throw new RuntimeException("cannot copy $path");
                     chmod($target, $st['mode'] & 0777);

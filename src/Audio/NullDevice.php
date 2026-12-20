@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Audio;
@@ -16,6 +17,7 @@ final class NullDevice implements Device
 {
     /** 10 ms of frames at a time. */
     public const FRAMES = Mixer::RATE / 100;
+
     private float $next;
     private ?float $retryAt = null;
     private bool $closed = false;
@@ -24,20 +26,28 @@ final class NullDevice implements Device
     public function __construct(?float $now, bool $retry)
     {
         $this->next = $now ?? microtime(true);
-        if ($retry) { $this->retryAt = $this->next + 2.0; }
+        if ($retry) {
+            $this->retryAt = $this->next + 2.0;
+        }
     }
 
     public function start(): void
     {
-        if (App::running()) { $this->schedule(); }
+        if (App::running()) {
+            $this->schedule();
+        }
     }
 
     private function schedule(): void
     {
         App::after(self::FRAMES / Mixer::RATE, function (): void {
-            if ($this->closed) { return; }
+            if ($this->closed) {
+                return;
+            }
             $this->tick(microtime(true));
-            if (!$this->closed) { $this->schedule(); }
+            if (!$this->closed) {
+                $this->schedule();
+            }
         });
     }
 
@@ -48,8 +58,10 @@ final class NullDevice implements Device
             Output::lost($this); // try the device again
             return;
         }
-        if ($now - $this->next > 0.1) { $this->next = $now; } // behind, as after a sleep: don't hurry to catch up
-        while ($this->next + self::FRAMES / Mixer::RATE <= $now + 1e-9 && !$this->closed) {
+        if (($now - $this->next) > 0.1) {
+            $this->next = $now;
+        } // behind, as after a sleep: don't hurry to catch up
+        while (($this->next + (self::FRAMES / Mixer::RATE)) <= ($now + 1e-9) && !$this->closed) {
             Output::render(self::FRAMES);
             $this->next += self::FRAMES / Mixer::RATE;
         }

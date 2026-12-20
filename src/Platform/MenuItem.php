@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform;
@@ -11,7 +12,14 @@ namespace MyPHP\Platform;
 final class MenuItem
 {
     /** The kinds, as \MyPHP\MenuItem's. */
-    public const NORMAL = 'normal', SEPARATOR = 'separator', SUBMENU = 'submenu', CHECKBOX = 'checkbox', RADIO = 'radio', HEADER = 'header';
+    public const
+        NORMAL = 'normal',
+        SEPARATOR = 'separator',
+        SUBMENU = 'submenu',
+        CHECKBOX = 'checkbox',
+        RADIO = 'radio',
+        HEADER = 'header'
+    ;
 
     public function __construct(
         public int $id = 0,

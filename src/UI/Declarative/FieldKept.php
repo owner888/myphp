@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
@@ -12,9 +13,13 @@ final class FieldKept
 {
     public TextState $state;
 
-    public function __construct(public string $app = '', bool $selectAll = false)
-    {
+    public function __construct(
+        public string $app = '',
+        bool $selectAll = false,
+    ) {
         $this->state = new TextState($app);
-        if ($selectAll) { $this->state->selectAll(); }
+        if ($selectAll) {
+            $this->state->selectAll();
+        }
     }
 }

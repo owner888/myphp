@@ -1,12 +1,18 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\iOS;
 
 use Closure;
-use MyPHP\Native\{CoreText, iOS, ObjC};
+use MyPHP\Native\CoreText;
+use MyPHP\Native\iOS;
+use MyPHP\Native\ObjC;
 use MyPHP\Platform;
-use MyPHP\Platform\{AppHandler, Menu, MenuItem, TrayHandler};
+use MyPHP\Platform\AppHandler;
+use MyPHP\Platform\Menu;
+use MyPHP\Platform\MenuItem;
+use MyPHP\Platform\TrayHandler;
 
 final class Backend implements Platform\Backend
 {
@@ -29,8 +35,7 @@ final class Backend implements Platform\Backend
 
     public function __construct(
         public readonly AppHandler $h,
-    ) {
-    }
+    ) {}
 
     public function name(): string
     {
@@ -44,7 +49,11 @@ final class Backend implements Platform\Backend
     public function init(\MyPHP\ActivationPolicy $policy): void
     {
         ObjC::boot(['UIKit']);
-        date_default_timezone_set(ObjC::phpStr(ObjC::msg('p:', ObjC::msg('p:', ObjC::cls('NSTimeZone'), 'localTimeZone'), 'name')));
+        date_default_timezone_set(ObjC::phpStr(ObjC::msg(
+            'p:',
+            ObjC::msg('p:', ObjC::cls('NSTimeZone'), 'localTimeZone'),
+            'name',
+        )));
     }
 
     public function run(): void
@@ -74,7 +83,7 @@ final class Backend implements Platform\Backend
 
     public function timer(float $seconds, Closure $fn): void
     {
-        $this->timers[] = ['at' => hrtime(true) / 1e9 + $seconds, 'fn' => $fn];
+        $this->timers[] = ['at' => (hrtime(true) / 1e9) + $seconds, 'fn' => $fn];
     }
 
     public function step(): void
@@ -136,7 +145,7 @@ final class Backend implements Platform\Backend
         while (($msg = $f->myphp_ios_poll_web_message(\FFI::addr($pageId))) !== null) { // whole, however long
             $msgStr = \FFI::string($msg);
             $f->myphp_ios_free_web_message($msg);
-            Page::onWebMessage((int)$pageId->cdata, $msgStr);
+            Page::onWebMessage((int) $pageId->cdata, $msgStr);
         }
 
         // Process frame if requested (including the last edits before the app resigns active).
@@ -169,11 +178,14 @@ final class Backend implements Platform\Backend
     }
 
     public function setApplicationMenu(?Menu $m): void {}
+
     public function popupMenu(Menu $m, ?\MyPHP\Window $w, ?array $at): void
     {
         throw new Platform\Unsupported('Context menus are not supported on iOS: use a node\'s contextMenu()');
     }
+
     public function updateMenuItem(MenuItem $it): void {}
+
     public function replaceSubmenu(int $id, Menu $m): void {}
 
     public function newWindow(\MyPHP\Window $w, \MyPHP\WindowOptions $o, bool $panel): Platform\Window
@@ -183,8 +195,23 @@ final class Backend implements Platform\Backend
         return $win;
     }
 
-    public function newPage(int $width, int $height, array $scripts, Closure $onMessage, bool $devTools = false, $configuration = null, string $userAgent = '', float $zoom = 1.0, string $suffix = '', bool $swipe = false, bool $pinch = false, bool $autoplay = false, bool $throttle = true, bool $pip = false, $dataStore = null): Platform\Page
-    {
+    public function newPage(
+        int $width,
+        int $height,
+        array $scripts,
+        Closure $onMessage,
+        bool $devTools = false,
+        $configuration = null,
+        string $userAgent = '',
+        float $zoom = 1.0,
+        string $suffix = '',
+        bool $swipe = false,
+        bool $pinch = false,
+        bool $autoplay = false,
+        bool $throttle = true,
+        bool $pip = false,
+        $dataStore = null,
+    ): Platform\Page {
         return new Page($onMessage, $scripts);
     }
 
@@ -219,7 +246,7 @@ final class Backend implements Platform\Backend
 
     public function fonts(): Platform\Fonts
     {
-        return $this->fonts ??= new CoreText(max(1.0, (float)iOS::ffi()->myphp_ios_get_screen_scale()));
+        return $this->fonts ??= new CoreText(max(1.0, (float) iOS::ffi()->myphp_ios_get_screen_scale()));
     }
 
     public function rescaled(float $scale): void
@@ -299,6 +326,7 @@ final class Backend implements Platform\Backend
     {
         throw new Platform\Unsupported('Global shortcuts are not supported on iOS');
     }
+
     public function unregisterHotkey(int $id): void {}
 
     public function notificationsSupported(): bool
@@ -311,7 +339,7 @@ final class Backend implements Platform\Backend
         iOS::ffi()->myphp_ios_show_notification(
             $n->title,
             $n->body,
-            $n->id !== '' ? $n->id : null
+            $n->id !== '' ? $n->id : null,
         );
     }
 

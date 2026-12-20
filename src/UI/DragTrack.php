@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -21,9 +22,13 @@ final class DragTrack
     private float $px, $py;
 
     /** Starts tracking a press at the window's point ($ox, $oy), at $now. */
-    public function __construct(int $now, public readonly float $ox, public readonly float $oy)
-    {
-        $this->px = $ox; $this->py = $oy;
+    public function __construct(
+        int $now,
+        public readonly float $ox,
+        public readonly float $oy,
+    ) {
+        $this->px = $ox;
+        $this->py = $oy;
         $this->add($now);
     }
 
@@ -37,13 +42,18 @@ final class DragTrack
     /** Adds a move of the pointer to the window's point ($x, $y), at $now. */
     public function move(int $now, float $x, float $y): void
     {
-        $dx = $x - $this->px; $dy = $y - $this->py;
+        $dx = $x - $this->px;
+        $dy = $y - $this->py;
         if ($dx == 0 && $dy == 0) {
             return; // as with the release's position
         }
-        $this->px = $x; $this->py = $y;
-        $this->wx += $dx; $this->wy += $dy;
-        $this->far = $this->far || $this->wx * $this->wx + $this->wy * $this->wy >= Runtime::DRAG_START * Runtime::DRAG_START;
+        $this->px = $x;
+        $this->py = $y;
+        $this->wx += $dx;
+        $this->wy += $dy;
+        $this->far =
+            $this->far
+            || (($this->wx * $this->wx) + ($this->wy * $this->wy)) >= (Runtime::DRAG_START * Runtime::DRAG_START);
         $this->add($now);
     }
 
@@ -54,13 +64,13 @@ final class DragTrack
             return [0.0, 0.0];
         }
         $newest = $this->samples[$this->last];
-        if ($now - $newest[0] > 50_000_000) {
+        if (($now - $newest[0]) > 50_000_000) {
             return [0.0, 0.0];
         }
         $oldest = $newest;
         for ($i = 1; $i < $this->n; $i++) {
             $s = $this->samples[($this->last - $i + 8) % 8];
-            if ($newest[0] - $s[0] > 100_000_000) {
+            if (($newest[0] - $s[0]) > 100_000_000) {
                 break;
             }
             $oldest = $s;

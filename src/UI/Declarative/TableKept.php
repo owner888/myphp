@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
@@ -12,5 +13,8 @@ final class TableKept
     /** @var list<\MyPHP\UI\TableColumn> */
     public array $columns = [];
 
-    public function __construct() { $this->state = new ListState(); }
+    public function __construct()
+    {
+        $this->state = new ListState();
+    }
 }

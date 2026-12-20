@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Scene;
@@ -6,9 +7,17 @@ namespace MyPHP\Plugins\Scene;
 use Closure;
 use MyPHP\Native\Mem;
 use MyPHP\Native\ObjC;
-use MyPHP\Plugins\Scene\Math\{Frustum, Mat4, Ray, Vec3};
+use MyPHP\Plugins\Scene\Math\Frustum;
+use MyPHP\Plugins\Scene\Math\Mat4;
+use MyPHP\Plugins\Scene\Math\Ray;
+use MyPHP\Plugins\Scene\Math\Vec3;
 use MyPHP\Plugins\Scene\Native\MetalRenderPass;
-use MyPHP\UI\{Canvas, Context, Image, InputEvent, Node, Painter};
+use MyPHP\UI\Canvas;
+use MyPHP\UI\Context;
+use MyPHP\UI\Image;
+use MyPHP\UI\InputEvent;
+use MyPHP\UI\Node;
+use MyPHP\UI\Painter;
 use RuntimeException;
 
 /**
@@ -107,7 +116,7 @@ final class Scene
         array $zenithColor = [0.16, 0.36, 0.68, 1.0],
         array $horizonColor = [0.68, 0.82, 0.94, 1.0],
         array $groundColor = [0.22, 0.25, 0.28, 1.0],
-        float $radius = 450.0
+        float $radius = 450.0,
     ): Entity {
         if ($this->skyDome !== null) {
             $this->remove($this->skyDome);
@@ -116,7 +125,7 @@ final class Scene
             Mesh::skyDome($radius, $zenithColor, $horizonColor, $groundColor),
             Material::unlit([1.0, 1.0, 1.0, 1.0]),
             position: clone $this->camera->position,
-            name: 'SkyDome'
+            name: 'SkyDome',
         );
         $dome->castShadow = false;
         $dome->pickable = false;
@@ -203,8 +212,12 @@ final class Scene
     /**
      * Adds a hardware-instanced 3D reference grid and XYZ color-coded coordinate axes at $y.
      */
-    public function addGridHelper(float $size = 10.0, int $divisions = 10, float $y = 0.0, bool $showYAxis = true): Entity
-    {
+    public function addGridHelper(
+        float $size = 10.0,
+        int $divisions = 10,
+        float $y = 0.0,
+        bool $showYAxis = true,
+    ): Entity {
         $divisions = max(2, $divisions);
         $half = $size * 0.5;
         $step = $size / $divisions;
@@ -215,7 +228,7 @@ final class Scene
             Mesh::cube(1.0),
             new Material([1.0, 1.0, 1.0, 1.0], shininess: 16.0),
             scale: new Vec3(0.0, 0.0, 0.0),
-            name: 'GridHelper'
+            name: 'GridHelper',
         );
         $gridEnt->pickable = false;
         $gridEnt->castShadow = false;
@@ -224,22 +237,34 @@ final class Scene
         $colors = [];
 
         for ($i = 0; $i <= $divisions; $i++) {
-            $pos = -$half + $i * $step;
+            $pos = -$half + ($i * $step);
             $isCenter = abs($pos) < 1e-4;
 
             // Line parallel to X axis (at Z = $pos)
-            $transforms[] = Mat4::translation(0.0, $y, $pos)->multiply(Mat4::scaling($size, $isCenter ? $axisThickness : $lineThickness, $isCenter ? $axisThickness : $lineThickness));
+            $transforms[] = Mat4::translation(0.0, $y, $pos)->multiply(Mat4::scaling(
+                $size,
+                $isCenter ? $axisThickness : $lineThickness,
+                $isCenter ? $axisThickness : $lineThickness,
+            ));
             $colors[] = $isCenter ? [0.95, 0.28, 0.32, 1.0] : [0.32, 0.36, 0.44, 1.0]; // Red X-axis or gray grid line
 
             // Line parallel to Z axis (at X = $pos)
-            $transforms[] = Mat4::translation($pos, $y, 0.0)->multiply(Mat4::scaling($isCenter ? $axisThickness : $lineThickness, $isCenter ? $axisThickness : $lineThickness, $size));
+            $transforms[] = Mat4::translation($pos, $y, 0.0)->multiply(Mat4::scaling(
+                $isCenter ? $axisThickness : $lineThickness,
+                $isCenter ? $axisThickness : $lineThickness,
+                $size,
+            ));
             $colors[] = $isCenter ? [0.28, 0.58, 0.98, 1.0] : [0.32, 0.36, 0.44, 1.0]; // Blue Z-axis or gray grid line
         }
 
         // Vertical Y-axis indicator at origin (Green)
         if ($showYAxis) {
             $axisH = $size * 0.25;
-            $transforms[] = Mat4::translation(0.0, $y + $axisH * 0.5, 0.0)->multiply(Mat4::scaling($axisThickness, $axisH, $axisThickness));
+            $transforms[] = Mat4::translation(0.0, $y + ($axisH * 0.5), 0.0)->multiply(Mat4::scaling(
+                $axisThickness,
+                $axisH,
+                $axisThickness,
+            ));
             $colors[] = [0.28, 0.92, 0.45, 1.0];
         }
 
@@ -284,7 +309,12 @@ final class Scene
         $culled = 0;
 
         foreach ($all as $entity) {
-            if ($entity->scale->x === 0.0 && $entity->scale->y === 0.0 && $entity->scale->z === 0.0 && $entity->instanceCount === 0) {
+            if (
+                $entity->scale->x === 0.0
+                && $entity->scale->y === 0.0
+                && $entity->scale->z === 0.0
+                && $entity->instanceCount === 0
+            ) {
                 continue;
             }
             if (!$this->frustumCulling) {
@@ -292,7 +322,10 @@ final class Scene
                 continue;
             }
             // Instanced entities span wide areas; keep them always visible
-            if ($entity->instanceCount > 0 || $frustum->intersectsSphere($entity->worldPosition(), $entity->worldBoundingRadius())) {
+            if (
+                $entity->instanceCount > 0
+                || $frustum->intersectsSphere($entity->worldPosition(), $entity->worldBoundingRadius())
+            ) {
                 $visible[] = $entity;
             } else {
                 $culled++;
@@ -332,15 +365,23 @@ final class Scene
         $pl0 = $this->pointLights[0] ?? null;
         $pl1 = $this->pointLights[1] ?? null;
 
-        $p0Pos = $pl0 !== null ? pack('f4', $pl0->position->x, $pl0->position->y, $pl0->position->z, $pl0->radius) : pack('f4', 0.0, 0.0, 0.0, 1.0);
-        $p0Col = $pl0 !== null ? pack('f4', $pl0->color[0], $pl0->color[1], $pl0->color[2], $pl0->intensity) : pack('f4', 0.0, 0.0, 0.0, 0.0);
+        $p0Pos = $pl0 !== null
+            ? pack('f4', $pl0->position->x, $pl0->position->y, $pl0->position->z, $pl0->radius)
+            : pack('f4', 0.0, 0.0, 0.0, 1.0);
+        $p0Col = $pl0 !== null
+            ? pack('f4', $pl0->color[0], $pl0->color[1], $pl0->color[2], $pl0->intensity)
+            : pack('f4', 0.0, 0.0, 0.0, 0.0);
 
-        $p1Pos = $pl1 !== null ? pack('f4', $pl1->position->x, $pl1->position->y, $pl1->position->z, $pl1->radius) : pack('f4', 0.0, 0.0, 0.0, 1.0);
-        $p1Col = $pl1 !== null ? pack('f4', $pl1->color[0], $pl1->color[1], $pl1->color[2], $pl1->intensity) : pack('f4', 0.0, 0.0, 0.0, 0.0);
+        $p1Pos = $pl1 !== null
+            ? pack('f4', $pl1->position->x, $pl1->position->y, $pl1->position->z, $pl1->radius)
+            : pack('f4', 0.0, 0.0, 0.0, 1.0);
+        $p1Col = $pl1 !== null
+            ? pack('f4', $pl1->color[0], $pl1->color[1], $pl1->color[2], $pl1->intensity)
+            : pack('f4', 0.0, 0.0, 0.0, 0.0);
 
         $plCount = min(2, count($this->pointLights));
         $fogDensity = $this->fogEnabled ? max(0.0, $this->fogDensity) : 0.0;
-        $params = pack('f4', $this->shadowsEnabled ? 1.0 : 0.0, (float)$plCount, 0.004, $fogDensity);
+        $params = pack('f4', $this->shadowsEnabled ? 1.0 : 0.0, (float) $plCount, 0.004, $fogDensity);
 
         return $lvp . $p0Pos . $p0Col . $p1Pos . $p1Col . $params;
     }
@@ -380,9 +421,9 @@ final class Scene
         }
 
         return [
-            'entity'   => $closestEntity,
+            'entity' => $closestEntity,
             'distance' => $closestDist,
-            'point'    => $ray->at($closestDist),
+            'point' => $ray->at($closestDist),
         ];
     }
 
@@ -425,7 +466,7 @@ final class Scene
         ?Closure $onPick = null,
         ?Closure $overlay = null,
         int $canvasWidth = 800,
-        int $canvasHeight = 600
+        int $canvasHeight = 600,
     ): Node {
         $e = $c->column();
         $c->end();
@@ -434,14 +475,30 @@ final class Scene
         $rt = $c->runtime;
         $makeState = static fn() => new class(
             new Canvas($canvasWidth, $canvasHeight),
-            atan2($scene->camera->position->x - $scene->camera->target->x, $scene->camera->position->z - $scene->camera->target->z),
-            asin(max(-1.0, min(1.0, ($scene->camera->position->y - $scene->camera->target->y) / max(0.001, $scene->camera->position->sub($scene->camera->target)->length())))),
+            atan2(
+                $scene->camera->position->x - $scene->camera->target->x,
+                $scene->camera->position->z - $scene->camera->target->z,
+            ),
+            asin(max(-1.0, min(
+                1.0,
+                ($scene->camera->position->y - $scene->camera->target->y)
+                / max(0.001, $scene->camera->position->sub($scene->camera->target)->length()),
+            ))),
             max(0.5, $scene->camera->position->sub($scene->camera->target)->length()),
-            [0.0, 0.0, (float)$canvasWidth, (float)$canvasHeight],
+            [0.0, 0.0, (float) $canvasWidth, (float) $canvasHeight],
         ) {
             public bool $dragging = false;
             public float $downX = 0.0, $downY = 0.0, $lastX = 0.0, $lastY = 0.0, $lastTime;
-            public function __construct(public Canvas $canvas, public float $yaw, public float $pitch, public float $dist, public array $rect) { $this->lastTime = hrtime(true) / 1e9; }
+
+            public function __construct(
+                public Canvas $canvas,
+                public float $yaw,
+                public float $pitch,
+                public float $dist,
+                public array $rect,
+            ) {
+                $this->lastTime = hrtime(true) / 1e9;
+            }
         };
         $state = $rt?->local($e->id, $makeState) ?? $makeState();
 
@@ -464,12 +521,12 @@ final class Scene
                 $dx = $ev->x - $state->lastX;
                 $dy = $ev->y - $state->lastY;
                 $state->yaw -= $dx * 0.008;
-                $state->pitch = max(-1.45, min(1.45, $state->pitch + $dy * 0.008));
+                $state->pitch = max(-1.45, min(1.45, $state->pitch + ($dy * 0.008)));
                 [$state->lastX, $state->lastY] = [$ev->x, $ev->y];
                 return true;
             }
             if ($ev->kind === InputEvent::SCROLL && $orbitControls) {
-                $state->dist = max(1.5, min(50.0, $state->dist - $ev->dy * 0.05));
+                $state->dist = max(1.5, min(50.0, $state->dist - ($ev->dy * 0.05)));
                 return true;
             }
             if ($ev->kind === InputEvent::ZOOM && $orbitControls && $ev->scale > 0.0) {
@@ -479,7 +536,13 @@ final class Scene
             return false;
         });
 
-        $e->draw(static function (Painter $p, array $r) use ($scene, $state, $orbitControls, $onUpdate, $overlay): void {
+        $e->draw(static function (Painter $p, array $r) use (
+            $scene,
+            $state,
+            $orbitControls,
+            $onUpdate,
+            $overlay,
+        ): void {
             $state->rect = $r;
             $p->animationFrame();
 
@@ -489,9 +552,9 @@ final class Scene
 
             if ($orbitControls) {
                 $target = $scene->camera->target;
-                $cx = $target->x + $state->dist * cos($state->pitch) * sin($state->yaw);
-                $cy = $target->y + $state->dist * sin($state->pitch);
-                $cz = $target->z + $state->dist * cos($state->pitch) * cos($state->yaw);
+                $cx = $target->x + ($state->dist * cos($state->pitch) * sin($state->yaw));
+                $cy = $target->y + ($state->dist * sin($state->pitch));
+                $cz = $target->z + ($state->dist * cos($state->pitch) * cos($state->yaw));
                 $scene->camera->position = new Vec3($cx, $cy, $cz);
             }
 
@@ -526,12 +589,23 @@ final class Scene
         }
 
         ObjC::boot(['Metal']);
-        $mtl = \FFI::cdef('void* MTLCreateSystemDefaultDevice(void);', '/System/Library/Frameworks/Metal.framework/Metal');
+        $mtl = \FFI::cdef(
+            'void* MTLCreateSystemDefaultDevice(void);',
+            '/System/Library/Frameworks/Metal.framework/Metal',
+        );
         $device ??= ObjC::import($mtl->MTLCreateSystemDefaultDevice());
         $queue = ObjC::msg('p:', $device, 'newCommandQueue');
 
         // Color texture
-        $desc = ObjC::msg('p:LLLb', ObjC::cls('MTLTextureDescriptor'), 'texture2DDescriptorWithPixelFormat:width:height:mipmapped:', 70, $width, $height, false);
+        $desc = ObjC::msg(
+            'p:LLLb',
+            ObjC::cls('MTLTextureDescriptor'),
+            'texture2DDescriptorWithPixelFormat:width:height:mipmapped:',
+            70,
+            $width,
+            $height,
+            false,
+        );
         ObjC::msg('v:L', $desc, 'setUsage:', 1 | 4); // ShaderRead | RenderTarget
         $colorTex = ObjC::msg('p:p', $device, 'newTextureWithDescriptor:', $desc);
 
@@ -548,8 +622,18 @@ final class Scene
         $buf = Mem::alloc($totalBytes);
         try {
             $region = ObjC::$c->new('MTLRegion');
-            $region->w = $width; $region->h = $height; $region->d = 1;
-            ObjC::msg('v:pLRL', $colorTex, 'getBytes:bytesPerRow:fromRegion:mipmapLevel:', $buf, $bytesPerRow, $region, 0);
+            $region->w = $width;
+            $region->h = $height;
+            $region->d = 1;
+            ObjC::msg(
+                'v:pLRL',
+                $colorTex,
+                'getBytes:bytesPerRow:fromRegion:mipmapLevel:',
+                $buf,
+                $bytesPerRow,
+                $region,
+                0,
+            );
             $rawRgba = \FFI::string($buf, $totalBytes);
         } finally {
             Mem::free($buf);
@@ -574,15 +658,21 @@ final class Scene
         $desc->ArraySize = 1;
         $desc->Format = 28; // R8G8B8A8_UNORM
         $desc->SampleDesc->Count = 1;
-        $desc->Usage = 0;   // DEFAULT
+        $desc->Usage = 0; // DEFAULT
         $desc->BindFlags = 0x20; // BIND_RENDER_TARGET
 
         $texOut = $f->new('void *');
-        \MyPHP\Native\Com::check(($dev->v->CreateTexture2D)($dev, \FFI::addr($desc), null, \FFI::addr($texOut)), 'D3D11 offscreen texture');
+        \MyPHP\Native\Com::check(
+            ($dev->v->CreateTexture2D)($dev, \FFI::addr($desc), null, \FFI::addr($texOut)),
+            'D3D11 offscreen texture',
+        );
         $colorTex = \MyPHP\Native\Com::typed($f, $texOut, 'void *');
 
         $rtvOut = $f->new('void *');
-        \MyPHP\Native\Com::check(($dev->v->CreateRenderTargetView)($dev, $colorTex, null, \FFI::addr($rtvOut)), 'D3D11 offscreen RTV');
+        \MyPHP\Native\Com::check(
+            ($dev->v->CreateRenderTargetView)($dev, $colorTex, null, \FFI::addr($rtvOut)),
+            'D3D11 offscreen RTV',
+        );
         $rtv = \MyPHP\Native\Com::typed($f, $rtvOut, 'void *');
 
         \MyPHP\Plugins\Scene\Native\D3dRenderPass::instance()->render($this, $width, $height, $rtv);
@@ -592,17 +682,23 @@ final class Scene
         $desc->BindFlags = 0;
         $desc->CPUAccessFlags = 0x20000; // CPU_READ
         $stgOut = $f->new('void *');
-        \MyPHP\Native\Com::check(($dev->v->CreateTexture2D)($dev, \FFI::addr($desc), null, \FFI::addr($stgOut)), 'D3D11 staging texture');
+        \MyPHP\Native\Com::check(
+            ($dev->v->CreateTexture2D)($dev, \FFI::addr($desc), null, \FFI::addr($stgOut)),
+            'D3D11 staging texture',
+        );
         $staging = \MyPHP\Native\Com::typed($f, $stgOut, 'void *');
 
         ($ctx->v->CopyResource)($ctx, $staging, $colorTex);
 
         $map = $f->new('D3D11_MAPPED_SUBRESOURCE');
-        \MyPHP\Native\Com::check(($ctx->v->Map)($ctx, $staging, 0, 1 /* MAP_READ */, 0, \FFI::addr($map)), 'D3D11 Map readback');
+        \MyPHP\Native\Com::check(
+            ($ctx->v->Map)($ctx, $staging, 0, 1 /* MAP_READ */, 0, \FFI::addr($map)),
+            'D3D11 Map readback',
+        );
         $rawRgba = '';
         $baseAddr = Mem::addr($map->pData);
         for ($y = 0; $y < $height; $y++) {
-            $rawRgba .= \FFI::string($f->cast('char *', $baseAddr + $y * $map->RowPitch), $width * 4);
+            $rawRgba .= \FFI::string($f->cast('char *', $baseAddr + ($y * $map->RowPitch)), $width * 4);
         }
         ($ctx->v->Unmap)($ctx, $staging, 0);
 

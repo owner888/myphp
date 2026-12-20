@@ -1,4 +1,5 @@
 <?php
+
 // The app's view, $this the Mobile main.php makes (Content::file): three tabs, each a NavigationStack; the list's
 // rows go to pages/row.php. Saved, each file hot reloads.
 declare(strict_types=1);
@@ -6,15 +7,17 @@ declare(strict_types=1);
 use MyPHP\Haptics;
 
 /** The list: 200 000 rows, only those in view built, each a title over a subtitle as iOS's cells, swiped for Flag and Delete, tapped for its page. */
-$home = fn() => ListView(Mobile::ROWS)(fn(int $i) =>
-    NavigationLink(value: "/row/$i", label: VStack(alignment: HorizontalAlignment::leading, spacing: 2)(
-        Text("第 $i 行"),
-        Text(md5((string)$i))->font(Font::subheadline)->foregroundStyle(Color::secondary)->lineLimit(1),
-    ))->swipeActions(
-        Button('标记', action: fn() => $this->swiped($i, '标记')),
-        Button('删除', role: ButtonRole::destructive, action: fn() => $this->swiped($i, '删除')),
-    )
-)->navigationTitle(number_format(Mobile::ROWS) . ' 行');
+$home = fn() => ListView(Mobile::ROWS)(fn(int $i) => NavigationLink(value: "/row/$i", label: VStack(
+    alignment: HorizontalAlignment::leading,
+    spacing: 2,
+)(
+    Text("第 $i 行"),
+    Text(md5((string) $i))->font(Font::subheadline)->foregroundStyle(Color::secondary)->lineLimit(1),
+))->swipeActions(
+    Button('标记', action: fn() => $this->swiped($i, '标记')),
+    Button('删除', role: ButtonRole::destructive, action: fn() => $this->swiped($i, '删除')),
+))
+    ->navigationTitle(number_format(Mobile::ROWS) . ' 行');
 
 /** The form: a field, the system's pickers, an HTTPS request. */
 $form = fn() => Form()(
@@ -25,8 +28,10 @@ $form = fn() => Form()(
         Button('选图片', action: fn() => $this->pick(['jpg', 'jpeg', 'png', 'heic', 'webp'], true)),
         Button('选文件', action: fn() => $this->pick(['pdf', 'xlsx', 'docx', 'txt', 'csv'], false)),
         $this->photo !== null ? Image($this->photo)->resizable()->frame(height: 240)->cornerRadius(8) : null,
-        $this->photoPath !== '' ? LabeledContent(basename($this->photoPath), number_format((int)filesize($this->photoPath)) . ' B') : null,
-        Each($this->files)(fn(string $f) => LabeledContent(basename($f), number_format((int)filesize($f)) . ' B')),
+        $this->photoPath !== ''
+            ? LabeledContent(basename($this->photoPath), number_format((int) filesize($this->photoPath)) . ' B')
+            : null,
+        Each($this->files)(fn(string $f) => LabeledContent(basename($f), number_format((int) filesize($f)) . ' B')),
     ),
     Section(header: '网络', footer: $this->http)(
         Button('HTTPS GET example.com', action: fn() => $this->fetch()),
@@ -45,13 +50,19 @@ $me = fn() => ListView()(
         Button('读取系统电池状态 (BatteryManager)', action: fn() => $this->queryNativeBattery()),
     ),
     Section(header: '触感 Haptics', footer: 'iPhone 的 Taptic Engine、Android 的振动马达；Mac 的触控板要有手指放着。')(
-        Each(['light', 'medium', 'heavy', 'soft', 'rigid'])(fn(string $style) => Button("impact $style", action: fn() => Haptics::impact($style))),
+        Each(['light', 'medium', 'heavy', 'soft', 'rigid'])(fn(string $style) => Button(
+            "impact $style",
+            action: fn() => Haptics::impact($style),
+        )),
         Button('selection', action: fn() => Haptics::selection()),
         Button('success', action: fn() => Haptics::success()),
         Button('warning', action: fn() => Haptics::warning()),
         Button('error', action: fn() => Haptics::error()),
     ),
-    Section(header: '文字层级 Font', footer: '手机上是 iOS 的尺寸（body 17），桌面是 macOS 的（body 13），都随系统文字大小缩放。')(
+    Section(
+        header: '文字层级 Font',
+        footer: '手机上是 iOS 的尺寸（body 17），桌面是 macOS 的（body 13），都随系统文字大小缩放。',
+    )(
         Each(Font::cases(), id: fn(Font $f) => $f->name)(fn(Font $f) => Text($f->name)->font($f)),
     ),
 )
@@ -81,7 +92,12 @@ return fn() => TabView(selection: $this->tab)(
         Button('重命名', action: fn() => $this->lastAction = 'confirmationDialog: 重命名'),
         Button('删除', role: ButtonRole::destructive, action: fn() => $this->lastAction = 'confirmationDialog: 删除'),
     ])
-    ->alert('删除这一行？', isPresented: $this->alert, actions: [
-        Button('取消', role: ButtonRole::cancel, action: fn() => $this->lastAction = 'alert: 取消'),
-        Button('删除', role: ButtonRole::destructive, action: fn() => $this->lastAction = 'alert: 删除'),
-    ], message: '删除后不能恢复。');
+    ->alert(
+        '删除这一行？',
+        isPresented: $this->alert,
+        actions: [
+            Button('取消', role: ButtonRole::cancel, action: fn() => $this->lastAction = 'alert: 取消'),
+            Button('删除', role: ButtonRole::destructive, action: fn() => $this->lastAction = 'alert: 删除'),
+        ],
+        message: '删除后不能恢复。',
+    );

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native\FileWatch;
@@ -22,9 +23,17 @@ use RuntimeException;
  */
 final class DirectoryChanges implements Backend
 {
-    private const FILE_LIST_DIRECTORY = 0x1, FILE_READ_ATTRIBUTES = 0x80, SHARE_ALL = 0x7, OPEN_EXISTING = 3,
-        FILE_FLAG_BACKUP_SEMANTICS = 0x02000000, FILE_FLAG_OVERLAPPED = 0x40000000, FILE_FLAG_OPEN_REPARSE_POINT = 0x00200000,
-        FILE_ATTRIBUTE_DIRECTORY = 0x10, FILE_ATTRIBUTE_REPARSE_POINT = 0x400;
+    private const
+        FILE_LIST_DIRECTORY = 0x1,
+        FILE_READ_ATTRIBUTES = 0x80,
+        SHARE_ALL = 0x7,
+        OPEN_EXISTING = 3,
+        FILE_FLAG_BACKUP_SEMANTICS = 0x02000000,
+        FILE_FLAG_OVERLAPPED = 0x40000000,
+        FILE_FLAG_OPEN_REPARSE_POINT = 0x00200000,
+        FILE_ATTRIBUTE_DIRECTORY = 0x10,
+        FILE_ATTRIBUTE_REPARSE_POINT = 0x400
+    ;
     /** FILE_NOTIFY_CHANGE_FILE_NAME | DIR_NAME | SIZE | LAST_WRITE: not ATTRIBUTES, which antivirus and indexers change, and which would be taken for writes. */
     private const FILTER = 0x1b;
     /** 64 KiB, the most a network share takes. */
@@ -54,11 +63,18 @@ final class DirectoryChanges implements Backend
     public function add(Target $t): void
     {
         if (!$t->directory) {
-            throw new Unsupported; // files are watched through their directory
+            throw new Unsupported(); // files are watched through their directory
         }
         $k = self::k();
-        $h = $k->CreateFileW(Win32::wide($t->path), self::FILE_LIST_DIRECTORY, self::SHARE_ALL, null, self::OPEN_EXISTING,
-            self::FILE_FLAG_BACKUP_SEMANTICS | self::FILE_FLAG_OVERLAPPED | self::FILE_FLAG_OPEN_REPARSE_POINT, null);
+        $h = $k->CreateFileW(
+            Win32::wide($t->path),
+            self::FILE_LIST_DIRECTORY,
+            self::SHARE_ALL,
+            null,
+            self::OPEN_EXISTING,
+            self::FILE_FLAG_BACKUP_SEMANTICS | self::FILE_FLAG_OVERLAPPED | self::FILE_FLAG_OPEN_REPARSE_POINT,
+            null,
+        );
         if (self::bad($h)) {
             throw Fs::windowsError('watch', $t->path, $k->GetLastError());
         }
@@ -75,8 +91,15 @@ final class DirectoryChanges implements Backend
             $k->CloseHandle($h);
             throw new RuntimeException("CreateIoCompletionPort: error $err");
         }
-        $s = ['target' => $t->id, 'path' => $t->path, 'handle' => $h, 'subtree' => $t->subtree, 'removed' => false,
-            'buffer' => $k->new('uint8_t[' . self::BUFFER . ']', false), 'overlap' => $k->new('OVERLAPPED', false)];
+        $s = [
+            'target' => $t->id,
+            'path' => $t->path,
+            'handle' => $h,
+            'subtree' => $t->subtree,
+            'removed' => false,
+            'buffer' => $k->new('uint8_t[' . self::BUFFER . ']', false),
+            'overlap' => $k->new('OVERLAPPED', false),
+        ];
         if (!$this->arm($s)) {
             $err = $k->GetLastError();
             $k->CloseHandle($h);
@@ -119,7 +142,16 @@ final class DirectoryChanges implements Backend
     private function arm(array $s): bool
     {
         FFI::memset($s['overlap'], 0, FFI::sizeof($s['overlap']));
-        return (bool)self::k()->ReadDirectoryChangesW($s['handle'], $s['buffer'], self::BUFFER, $s['subtree'] ? 1 : 0, self::FILTER, null, FFI::addr($s['overlap']), null);
+        return (bool) self::k()->ReadDirectoryChangesW(
+            $s['handle'],
+            $s['buffer'],
+            self::BUFFER,
+            $s['subtree'] ? 1 : 0,
+            self::FILTER,
+            null,
+            FFI::addr($s['overlap']),
+            null,
+        );
     }
 
     /** Closes $s's handle, which cancels its I/O; it stays in sessions until that completes. */
@@ -152,7 +184,7 @@ final class DirectoryChanges implements Backend
     public function poll(float $timeout): array
     {
         $notices = [];
-        $wait = is_infinite($timeout) ? self::INFINITE : max(0, (int)ceil($timeout * 1000));
+        $wait = is_infinite($timeout) ? self::INFINITE : max(0, (int) ceil($timeout * 1000));
         while (true) {
             [$ok, $size, $key, $err] = $this->dequeue($notices === [] ? $wait : 0);
             if ($key === null) {
@@ -177,7 +209,7 @@ final class DirectoryChanges implements Backend
                 continue;
             }
             if (!$ok || $size === 0) {
-                $notices[] = new Notice(err: new Overflow); // more changed than the buffer held
+                $notices[] = new Notice(err: new Overflow()); // more changed than the buffer held
             } else {
                 try {
                     foreach (self::parse(FFI::string($s['buffer'], min($size, self::BUFFER)), $s['target']) as $n) {
@@ -186,7 +218,7 @@ final class DirectoryChanges implements Backend
                         }
                     }
                 } catch (RuntimeException) {
-                    $notices[] = new Notice(err: new Overflow);
+                    $notices[] = new Notice(err: new Overflow());
                 }
             }
             if (!$this->arm($s)) {
@@ -218,7 +250,7 @@ final class DirectoryChanges implements Backend
         $size = $k->new('uint32_t');
         $key = $k->new('uintptr_t');
         $ov = $k->new('OVERLAPPED *');
-        $ok = (bool)$k->GetQueuedCompletionStatus($this->port, FFI::addr($size), FFI::addr($key), FFI::addr($ov), $ms);
+        $ok = (bool) $k->GetQueuedCompletionStatus($this->port, FFI::addr($size), FFI::addr($key), FFI::addr($ov), $ms);
         $err = $ok ? 0 : $k->GetLastError();
         return [$ok, $size->cdata, FFI::isNull($ov) ? null : $key->cdata, $err];
     }
@@ -232,12 +264,12 @@ final class DirectoryChanges implements Backend
     public static function parse(string $data, int $target): array
     {
         $out = [];
-        for ($at = 0; ; ) {
-            if (strlen($data) - $at < 12) {
+        for ($at = 0;;) {
+            if ((strlen($data) - $at) < 12) {
                 throw new RuntimeException('truncated directory notification');
             }
             ['next' => $next, 'action' => $action, 'size' => $size] = unpack('Vnext/Vaction/Vsize', $data, $at);
-            if ($size === 0 || $size % 2 !== 0 || $size > strlen($data) - $at - 12) {
+            if ($size === 0 || ($size % 2) !== 0 || $size > (strlen($data) - $at - 12)) {
                 throw new RuntimeException('invalid directory notification name length');
             }
             $raw = substr($data, $at + 12, $size);
@@ -246,14 +278,18 @@ final class DirectoryChanges implements Backend
                 throw new RuntimeException('invalid UTF-16 directory notification');
             }
             $kind = match ($action) {
-                1 => Notice::CREATE, 2 => Notice::REMOVE, 3 => Notice::WRITE, 4 => Notice::MOVE_FROM, 5 => Notice::MOVE_TO,
+                1 => Notice::CREATE,
+                2 => Notice::REMOVE,
+                3 => Notice::WRITE,
+                4 => Notice::MOVE_FROM,
+                5 => Notice::MOVE_TO,
                 default => throw new RuntimeException('invalid directory notification action'),
             };
             $out[] = new Notice($target, $kind, str_replace('\\', '/', $name));
             if ($next === 0) {
                 return $out;
             }
-            if ($next % 4 !== 0 || $next < 12 + $size || $next > strlen($data) - $at - 12) {
+            if (($next % 4) !== 0 || $next < (12 + $size) || $next > (strlen($data) - $at - 12)) {
                 throw new RuntimeException('invalid directory notification offset');
             }
             $at += $next;
@@ -268,7 +304,7 @@ final class DirectoryChanges implements Backend
         // Wait for the canceled I/O, which still writes to the sessions' buffers.
         $deadline = microtime(true) + 5;
         while ($this->sessions !== [] && ($left = $deadline - microtime(true)) > 0) {
-            [$ok, , $key, $err] = $this->dequeue((int)ceil($left * 1000));
+            [$ok, , $key, $err] = $this->dequeue((int) ceil($left * 1000));
             if ($key === null) {
                 if (!$ok && $err !== self::WAIT_TIMEOUT) {
                     break;
@@ -302,15 +338,15 @@ final class DirectoryChanges implements Backend
     private static function k(): FFI
     {
         return self::$k ??= FFI::cdef(<<<'C'
-            typedef struct { uintptr_t Internal, InternalHigh; uint32_t Offset, OffsetHigh; void *hEvent; } OVERLAPPED;
-            typedef struct { uint32_t attributes; uint32_t created[2], accessed[2], written[2]; uint32_t volume, sizeHigh, sizeLow, links, indexHigh, indexLow; } BY_HANDLE_FILE_INFORMATION;
-            void *CreateIoCompletionPort(void *file, void *port, uintptr_t key, uint32_t threads);
-            void *CreateFileW(const void *name, uint32_t access, uint32_t share, void *sa, uint32_t disposition, uint32_t flags, void *tmpl);
-            int32_t GetFileInformationByHandle(void *file, BY_HANDLE_FILE_INFORMATION *info);
-            int32_t ReadDirectoryChangesW(void *dir, void *buffer, uint32_t length, int32_t subtree, uint32_t filter, uint32_t *returned, OVERLAPPED *overlapped, void *routine);
-            int32_t GetQueuedCompletionStatus(void *port, uint32_t *size, uintptr_t *key, OVERLAPPED **overlapped, uint32_t ms);
-            int32_t CloseHandle(void *h);
-            uint32_t GetLastError(void);
-            C, 'kernel32.dll');
+        typedef struct { uintptr_t Internal, InternalHigh; uint32_t Offset, OffsetHigh; void *hEvent; } OVERLAPPED;
+        typedef struct { uint32_t attributes; uint32_t created[2], accessed[2], written[2]; uint32_t volume, sizeHigh, sizeLow, links, indexHigh, indexLow; } BY_HANDLE_FILE_INFORMATION;
+        void *CreateIoCompletionPort(void *file, void *port, uintptr_t key, uint32_t threads);
+        void *CreateFileW(const void *name, uint32_t access, uint32_t share, void *sa, uint32_t disposition, uint32_t flags, void *tmpl);
+        int32_t GetFileInformationByHandle(void *file, BY_HANDLE_FILE_INFORMATION *info);
+        int32_t ReadDirectoryChangesW(void *dir, void *buffer, uint32_t length, int32_t subtree, uint32_t filter, uint32_t *returned, OVERLAPPED *overlapped, void *routine);
+        int32_t GetQueuedCompletionStatus(void *port, uint32_t *size, uintptr_t *key, OVERLAPPED **overlapped, uint32_t ms);
+        int32_t CloseHandle(void *h);
+        uint32_t GetLastError(void);
+        C, 'kernel32.dll');
     }
 }

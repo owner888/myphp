@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 return fn() => NavigationSplitView(
@@ -8,9 +9,15 @@ return fn() => NavigationSplitView(
         ->toolbar(
             Button(action: fn() => $this->web?->page()->goBack(), label: Label('Back', systemImage: 'chevron.left'))
                 ->disabled(!$this->web?->page()->canGoBack()),
-            Button(action: fn() => $this->web?->page()->goForward(), label: Label('Forward', systemImage: 'chevron.right'))
+            Button(
+                action: fn() => $this->web?->page()->goForward(),
+                label: Label('Forward', systemImage: 'chevron.right'),
+            )
                 ->disabled(!$this->web?->page()->canGoForward()),
-            Button(action: fn() => $this->web?->page()->reload(), label: Label('Reload', systemImage: 'arrow.clockwise'))
+            Button(
+                action: fn() => $this->web?->page()->reload(),
+                label: Label('Reload', systemImage: 'arrow.clockwise'),
+            )
                 ->disabled($this->web === null),
         ),
 );

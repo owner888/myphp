@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\PlayerPlugins;
@@ -11,5 +12,8 @@ namespace MyPHP\PlayerPlugins;
 final class SubtitleItem
 {
     /** @param array<string, string>|null $desc */
-    public function __construct(public readonly mixed $data, public ?array $desc = null) {}
+    public function __construct(
+        public readonly mixed $data,
+        public ?array $desc = null,
+    ) {}
 }

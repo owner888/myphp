@@ -1,4 +1,5 @@
 <?php
+
 // SQLite in a web page, through the PHP plugin: App::use(Sqlite::plugin())
 // binds "plugin:sqlite", and the page calls it as the plugin's TypeScript
 // client does (src/Plugins/Sqlite/client/index.ts), here in plain
@@ -8,11 +9,13 @@
 // Run: myphp run -d macos examples/sqlite
 declare(strict_types=1);
 
-use MyPHP\{App, Window, WindowOptions};
+use MyPHP\App;
 use MyPHP\Plugins\Sqlite\Sqlite;
+use MyPHP\Window;
+use MyPHP\WindowOptions;
 
 // MyPHP, and its declarative views (VStack, Text…): loaded already in a phone's app, whose launcher loads them
-class_exists(\MyPHP\App::class) || require __DIR__ . '/../../src/autoload.php';
+class_exists(\MyPHP\App::class) || (require __DIR__ . '/../../src/autoload.php');
 
 App::use(Sqlite::plugin());
 

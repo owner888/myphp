@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -20,7 +21,9 @@ final class Awake implements \MyPHP\Platform\Awake
     /** Whether the display stays awake, else only the system (IINA's SleepPreventer's allowScreenSaver). */
     private bool $display = true;
 
-    public function __construct(private readonly string $reason) {}
+    public function __construct(
+        private readonly string $reason,
+    ) {}
 
     /** Keeps the display awake until release(); held already, nothing more. */
     public function hold(): void
@@ -30,7 +33,17 @@ final class Awake implements \MyPHP\Platform\Awake
         }
         ObjC::boot(['Foundation']);
         $info = ObjC::msg('p:', ObjC::cls('NSProcessInfo'), 'processInfo');
-        $this->token = ObjC::msg('p:', ObjC::msg('p:Lp', $info, 'beginActivityWithOptions:reason:', $this->display ? self::IDLE_DISPLAY_SLEEP_DISABLED : self::IDLE_SYSTEM_SLEEP_DISABLED, ObjC::str($this->reason)), 'retain');
+        $this->token = ObjC::msg(
+            'p:',
+            ObjC::msg(
+                'p:Lp',
+                $info,
+                'beginActivityWithOptions:reason:',
+                $this->display ? self::IDLE_DISPLAY_SLEEP_DISABLED : self::IDLE_SYSTEM_SLEEP_DISABLED,
+                ObjC::str($this->reason),
+            ),
+            'retain',
+        );
     }
 
     /** Keeps the display awake ($display), its screen saver off, or only the system, the screen saver allowed; held, taken again so. */

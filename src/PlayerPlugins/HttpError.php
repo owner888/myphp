@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\PlayerPlugins;
@@ -11,8 +12,9 @@ namespace MyPHP\PlayerPlugins;
 final class HttpError extends PluginError
 {
     /** @param array{statusCode: int, reason: string, data: mixed, text: ?string} $response */
-    public function __construct(public readonly array $response)
-    {
+    public function __construct(
+        public readonly array $response,
+    ) {
         parent::__construct("HTTP {$response['statusCode']} {$response['reason']}");
     }
 }

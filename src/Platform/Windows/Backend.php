@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Windows;
@@ -6,7 +7,10 @@ namespace MyPHP\Platform\Windows;
 use Closure;
 use FFI\CData;
 use MyPHP\Platform;
-use MyPHP\Platform\{AppHandler, Menu, MenuItem, TrayHandler};
+use MyPHP\Platform\AppHandler;
+use MyPHP\Platform\Menu;
+use MyPHP\Platform\MenuItem;
+use MyPHP\Platform\TrayHandler;
 
 /**
  * The Windows backend: Win32 over FFI. Its event
@@ -20,7 +24,12 @@ use MyPHP\Platform\{AppHandler, Menu, MenuItem, TrayHandler};
  */
 final class Backend implements Platform\Backend
 {
-    private const WM_APP_READY = Win32::WM_APP, WM_APP_DISPATCH = Win32::WM_APP + 1, WM_APP_RUN = Win32::WM_APP + 2, WM_APP_TRAY_ADD = Win32::WM_APP + 4;
+    private const
+        WM_APP_READY = Win32::WM_APP,
+        WM_APP_DISPATCH = Win32::WM_APP + 1,
+        WM_APP_RUN = Win32::WM_APP + 2,
+        WM_APP_TRAY_ADD = Win32::WM_APP + 4
+    ;
     /** @internal the notification area's callback message for the trays */
     public const WM_APP_TRAY = Win32::WM_APP + 3;
 
@@ -81,11 +90,21 @@ final class Backend implements Platform\Backend
         }
         Win32::ole32()->CoInitializeEx(null, 2); // apartment threaded, as a UI thread's COM
         Win32::user32()->SetProcessDpiAwarenessContext(-4); // per monitor v2: the windows' sizes in pixels, scaled by their display's DPI
-        if (\MyPHP\Native\Bundle::path() !== null && ($id = \MyPHP\Native\Bundle::info('CFBundleIdentifier')) !== null) { // a built app's windows grouped on the taskbar as its own, not php.exe's
-            \FFI::cdef('int32_t SetCurrentProcessExplicitAppUserModelID(const void *id);', 'shell32.dll')->SetCurrentProcessExplicitAppUserModelID(Win32::wide($id));
+        if (
+            \MyPHP\Native\Bundle::path() !== null
+            && ($id = \MyPHP\Native\Bundle::info('CFBundleIdentifier')) !== null
+        ) { // a built app's windows grouped on the taskbar as its own, not php.exe's
+            \FFI::cdef(
+                'int32_t SetCurrentProcessExplicitAppUserModelID(const void *id);',
+                'shell32.dll',
+            )->SetCurrentProcessExplicitAppUserModelID(Win32::wide($id));
         }
         Win32::registerClass('MyPHPApp');
-        return $this->hwnd = Win32::createWindow('MyPHPApp', '', 0, 0, fn(int $msg, int $wp, int $lp): ?int => $this->message($msg, $wp, $lp));
+        return $this->hwnd = Win32::createWindow('MyPHPApp', '', 0, 0, fn(
+            int $msg,
+            int $wp,
+            int $lp,
+        ): ?int => $this->message($msg, $wp, $lp));
     }
 
     /** The app window's messages. */
@@ -102,10 +121,14 @@ final class Backend implements Platform\Backend
                 ($this->trays[$wp] ?? null)?->event($lp & 0xFFFF);
                 return 0;
             case self::WM_APP_TRAY_ADD:
-                foreach ($this->trays as $t) { $t->add(); }
+                foreach ($this->trays as $t) {
+                    $t->add();
+                }
                 return 0;
             case Win32::WM_INITMENUPOPUP:
-                if ((($lp >> 16) & 0xFFFF) === 0) { $this->menus?->opening($wp); }
+                if ((($lp >> 16) & 0xFFFF) === 0) {
+                    $this->menus?->opening($wp);
+                }
                 return null;
             case self::WM_APP_READY:
                 $this->h->ready();
@@ -117,7 +140,9 @@ final class Backend implements Platform\Backend
             case self::WM_APP_RUN:
                 $posted = $this->posted;
                 $this->posted = [];
-                foreach ($posted as $fn) { $fn(); }
+                foreach ($posted as $fn) {
+                    $fn();
+                }
                 return 0;
             case Win32::WM_TIMER:
                 $fn = $this->timers[$wp] ?? null;
@@ -129,9 +154,12 @@ final class Backend implements Platform\Backend
                 $what = Win32::strAt($lp);
                 if ($what === 'ImmersiveColorSet') {
                     $this->h->themeChanged();
-                    foreach ($this->trays as $t) { $t->appearance(); }
+                    foreach ($this->trays as $t) {
+                        $t->appearance();
+                    }
+                } elseif ($what === 'intl') {
+                    $this->h->localeChanged();
                 }
-                elseif ($what === 'intl') { $this->h->localeChanged(); }
                 return 0;
             case Win32::WM_DISPLAYCHANGE:
                 $this->h->displaysChanged();
@@ -190,7 +218,9 @@ final class Backend implements Platform\Backend
         $this->start();
         if ($seconds <= 0) {
             $this->posted[] = $fn;
-            if (count($this->posted) === 1) { Win32::user32()->PostMessageW($this->hwnd, self::WM_APP_RUN, 0, 0); }
+            if (count($this->posted) === 1) {
+                Win32::user32()->PostMessageW($this->hwnd, self::WM_APP_RUN, 0, 0);
+            }
             return;
         }
         $this->timeout($seconds, $fn);
@@ -202,7 +232,7 @@ final class Backend implements Platform\Backend
         $this->start();
         $id = ++$this->nextTimer;
         $this->timers[$id] = $fn;
-        Win32::user32()->SetTimer($this->hwnd, $id, max(10, (int)round($seconds * 1000)), null);
+        Win32::user32()->SetTimer($this->hwnd, $id, max(10, (int) round($seconds * 1000)), null);
         return $id;
     }
 
@@ -224,7 +254,7 @@ final class Backend implements Platform\Backend
         $m = $this->stepMsg ??= $u->new('MSG');
         while ($u->PeekMessageW(\FFI::addr($m), null, 0, 0, 1 /* PM_REMOVE */) !== 0) {
             if ($m->message === Win32::WM_QUIT) {
-                $u->PostQuitMessage((int)$m->wParam);
+                $u->PostQuitMessage((int) $m->wParam);
                 return;
             }
             $u->TranslateMessage(\FFI::addr($m));
@@ -234,7 +264,7 @@ final class Backend implements Platform\Backend
 
     public function app(): Platform\AppController
     {
-        return $this->app ??= new App;
+        return $this->app ??= new App();
     }
 
     public function menus(): Menus
@@ -242,7 +272,9 @@ final class Backend implements Platform\Backend
         if ($this->menus === null) {
             $this->menus = new Menus($this->h);
             $this->menus->trayMenus = function (MenuItem $it): void {
-                foreach ($this->trays as $t) { $t->menu()?->apply($it); }
+                foreach ($this->trays as $t) {
+                    $t->menu()?->apply($it);
+                }
             };
         }
         return $this->menus;
@@ -253,7 +285,9 @@ final class Backend implements Platform\Backend
     {
         $this->menus()->appMenu = $m;
         foreach (Window::all() as $w) {
-            if ($w->hasAppMenu()) { $w->installMenu($m); }
+            if ($w->hasAppMenu()) {
+                $w->installMenu($m);
+            }
         }
     }
 
@@ -288,9 +322,33 @@ final class Backend implements Platform\Backend
     }
 
     /** A page of WebView2, made as the window showing it does (WebView::attach). */
-    public function newPage(int $width, int $height, array $scripts, Closure $onMessage, bool $devTools = false, $configuration = null, string $userAgent = '', float $zoom = 1.0, string $suffix = '', bool $swipe = false, bool $pinch = false, bool $autoplay = false, bool $throttle = true, bool $pip = false, $dataStore = null): Platform\Page
-    {
-        return new WebView($scripts, $onMessage, $devTools, $userAgent, $zoom, $pinch, $swipe, $dataStore instanceof DataStore ? $dataStore : null);
+    public function newPage(
+        int $width,
+        int $height,
+        array $scripts,
+        Closure $onMessage,
+        bool $devTools = false,
+        $configuration = null,
+        string $userAgent = '',
+        float $zoom = 1.0,
+        string $suffix = '',
+        bool $swipe = false,
+        bool $pinch = false,
+        bool $autoplay = false,
+        bool $throttle = true,
+        bool $pip = false,
+        $dataStore = null,
+    ): Platform\Page {
+        return new WebView(
+            $scripts,
+            $onMessage,
+            $devTools,
+            $userAgent,
+            $zoom,
+            $pinch,
+            $swipe,
+            $dataStore instanceof DataStore ? $dataStore : null,
+        );
     }
 
     public function focusedWindow(): ?\MyPHP\Window
@@ -338,7 +396,8 @@ final class Backend implements Platform\Backend
     /** DirectWrite's fonts at the primary display's scale. */
     public function fonts(): Platform\Fonts
     {
-        $primary = array_values(array_filter($this->screen()->displays(), fn(\MyPHP\Display $d) => $d->primary))[0] ?? null;
+        $primary =
+            array_values(array_filter($this->screen()->displays(), fn(\MyPHP\Display $d) => $d->primary))[0] ?? null;
         return new \MyPHP\Native\DWrite($primary?->scaleFactor ?: 1.0);
     }
 
@@ -356,12 +415,12 @@ final class Backend implements Platform\Backend
 
     public function shell(): Platform\Shell
     {
-        return $this->shell ??= new Shell;
+        return $this->shell ??= new Shell();
     }
 
     public function screen(): Platform\Screen
     {
-        return $this->screen ??= new Screen;
+        return $this->screen ??= new Screen();
     }
 
     public function theme(): Platform\Theme
@@ -410,17 +469,28 @@ final class Backend implements Platform\Backend
         $a = Platform\Accelerator::parse($accelerator, 'Windows');
         $vk = Menus::virtualKey($a->key) ?? throw new \RuntimeException("myphp: unsupported key in \"$accelerator\"");
         $mods = 0x4000; // MOD_NOREPEAT
-        foreach ([Platform\Accelerator::ALT => 0x1, Platform\Accelerator::CTRL => 0x2, Platform\Accelerator::SHIFT => 0x4, Platform\Accelerator::SUPER => 0x8] as $m => $w) {
-            if ($a->has($m)) { $mods |= $w; }
+        foreach ([
+            Platform\Accelerator::ALT => 0x1,
+            Platform\Accelerator::CTRL => 0x2,
+            Platform\Accelerator::SHIFT => 0x4,
+            Platform\Accelerator::SUPER => 0x8,
+        ] as $m => $w) {
+            if ($a->has($m)) {
+                $mods |= $w;
+            }
         }
         if (Win32::user32()->RegisterHotKey($this->start(), $id, $mods, $vk) === 0) {
-            throw new \RuntimeException("myphp: cannot register \"$accelerator\" (error " . Win32::kernel32()->GetLastError() . ')');
+            throw new \RuntimeException(
+                "myphp: cannot register \"$accelerator\" (error " . Win32::kernel32()->GetLastError() . ')',
+            );
         }
     }
 
     public function unregisterHotkey(int $id): void
     {
-        if ($this->hwnd !== null) { Win32::user32()->UnregisterHotKey($this->hwnd, $id); }
+        if ($this->hwnd !== null) {
+            Win32::user32()->UnregisterHotKey($this->hwnd, $id);
+        }
     }
 
     /** Notifications are the notification area's balloons, which Windows 10 and later show as toasts. */
@@ -439,7 +509,10 @@ final class Backend implements Platform\Backend
         $this->start();
         $t = null;
         foreach ($this->trays as $x) {
-            if (!$x->temporary() && $x->notification === '' && $x->added()) { $t = $x; break; }
+            if (!$x->temporary() && $x->notification === '' && $x->added()) {
+                $t = $x;
+                break;
+            }
         }
         if ($t === null) {
             $t = new Tray($this, null, ++$this->nextTray);
@@ -458,12 +531,16 @@ final class Backend implements Platform\Backend
 
     public function removeNotification(string $id): void
     {
-        if (isset($this->notifications[$id])) { $this->finishNotification($this->notifications[$id]); }
+        if (isset($this->notifications[$id])) {
+            $this->finishNotification($this->notifications[$id]);
+        }
     }
 
     public function removeAllNotifications(): void
     {
-        foreach ($this->notifications as $t) { $this->finishNotification($t); }
+        foreach ($this->notifications as $t) {
+            $this->finishNotification($t);
+        }
     }
 
     /** @internal $t's balloon was clicked ($clicked) or timed out: the app told of a click, the notification finished */
@@ -474,7 +551,9 @@ final class Backend implements Platform\Backend
             return;
         }
         $this->finishNotification($t);
-        if ($clicked) { $this->h->notificationClicked($id); }
+        if ($clicked) {
+            $this->h->notificationClicked($id);
+        }
     }
 
     /** $t's notification gone: a temporary icon with it, another's balloon hidden (an empty one hides it; the reference implementation's finishNotification). */

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
@@ -22,12 +23,16 @@ final class Completions
     public bool $request = false;
     public bool $scrollTo = false;
 
-    public function open(): bool { return $this->shown && $this->filtered !== []; }
+    public function open(): bool
+    {
+        return $this->shown && $this->filtered !== [];
+    }
 
     public function close(): void
     {
         $this->shown = false;
-        $this->items = []; $this->filtered = [];
+        $this->items = [];
+        $this->filtered = [];
         $this->request = false;
     }
 
@@ -54,10 +59,14 @@ final class Completions
     public function filter(string $prefix): void
     {
         $this->prefix = $prefix;
-        $filtered = []; $scores = [];
+        $filtered = [];
+        $scores = [];
         foreach ($this->items as $i => $it) {
             $s = self::fuzzyScore($it->filterText !== '' ? $it->filterText : $it->label, $prefix);
-            if ($s !== null) { $filtered[] = $i; $scores[] = $s; }
+            if ($s !== null) {
+                $filtered[] = $i;
+                $scores[] = $s;
+            }
         }
         $idx = array_keys($filtered);
         usort($idx, fn(int $a, int $b) => $scores[$b] <=> $scores[$a]); // stable
@@ -70,8 +79,12 @@ final class Completions
     /** How well $query matches $text, by subsequence, or null when it does not. */
     public static function fuzzyScore(string $text, string $query): ?int
     {
-        if ($query === '') { return 0; }
-        $score = 0; $ti = 0; $prevMatch = -2;
+        if ($query === '') {
+            return 0;
+        }
+        $score = 0;
+        $ti = 0;
+        $prevMatch = -2;
         $tr = mb_str_split($text, 1, 'UTF-8');
         foreach (mb_str_split($query, 1, 'UTF-8') as $q) {
             $ql = mb_strtolower($q, 'UTF-8');
@@ -82,13 +95,15 @@ final class Completions
                     $pts = 1;
                     if ($ti === 0) {
                         $pts += 8;
-                    } elseif ($ti === $prevMatch + 1) {
+                    } elseif ($ti === ($prevMatch + 1)) {
                         $pts += 5;
                     } elseif (!View::isWordRune($tr[$ti - 1]) || Chars::isUpper($c) && Chars::isLower($tr[$ti - 1])) {
                         $pts += 4;
                     }
-                    if ($c === $q) { $pts++; }
-                    $score += $pts * 16 - $ti;
+                    if ($c === $q) {
+                        $pts++;
+                    }
+                    $score += ($pts * 16) - $ti;
                     $prevMatch = $ti;
                     $ti++;
                     $found = true;
@@ -96,7 +111,9 @@ final class Completions
                 }
                 $ti++;
             }
-            if (!$found) { return null; }
+            if (!$found) {
+                return null;
+            }
         }
         // Shorter labels win ties.
         return $score - (count($tr) - mb_strlen($query, 'UTF-8'));

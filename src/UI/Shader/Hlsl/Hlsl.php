@@ -1,4 +1,5 @@
 <?php
+
 // Copyright 2022 The Ebiten Authors
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
@@ -20,7 +21,17 @@ declare(strict_types=1);
 namespace MyPHP\UI\Shader\Hlsl;
 
 use LogicException;
-use MyPHP\UI\Shader\Ir\{BasicType, Block, BuiltinFunc, Constant, Expr, ExprType, Func, Op, Program, StmtType, Type};
+use MyPHP\UI\Shader\Ir\BasicType;
+use MyPHP\UI\Shader\Ir\Block;
+use MyPHP\UI\Shader\Ir\BuiltinFunc;
+use MyPHP\UI\Shader\Ir\Constant;
+use MyPHP\UI\Shader\Ir\Expr;
+use MyPHP\UI\Shader\Ir\ExprType;
+use MyPHP\UI\Shader\Ir\Func;
+use MyPHP\UI\Shader\Ir\Op;
+use MyPHP\UI\Shader\Ir\Program;
+use MyPHP\UI\Shader\Ir\StmtType;
+use MyPHP\UI\Shader\Ir\Type;
 
 /**
  * The HLSL backend (shaderir's hlsl), as far as fragment libraries go:
@@ -65,31 +76,31 @@ final class Hlsl
     // and a call to a function with output parameters is always a statement rather than a part
     // of an expression.
     private const UTIL_FUNCS = <<<'HLSL'
-        // mod and modInt are macros rather than functions. Some HLSL compilers cannot
-        // resolve overloads on the vector size, as a scalar argument is implicitly convertible
-        // to any vector type (#3356).
+    // mod and modInt are macros rather than functions. Some HLSL compilers cannot
+    // resolve overloads on the vector size, as a scalar argument is implicitly convertible
+    // to any vector type (#3356).
 
-        // mod is a floored modulo like GLSL's mod. HLSL's fmod is a truncated modulo.
-        #define mod(x, y) ((x) - (y) * floor((x) / (y)))
+    // mod is a floored modulo like GLSL's mod. HLSL's fmod is a truncated modulo.
+    #define mod(x, y) ((x) - (y) * floor((x) / (y)))
 
-        // modInt is a truncated modulo like the '%' operator. fxc emits warning X3556 for signed
-        // integer % and /, and suggests uints, so the magnitude is computed with unsigned modulo
-        // and the sign of the dividend is reapplied. This matches '%' except for the minimum
-        // integer, where abs overflows.
-        #define modInt(x, y) (sign(x) * asint(asuint(abs(x)) % asuint(abs(y))))
+    // modInt is a truncated modulo like the '%' operator. fxc emits warning X3556 for signed
+    // integer % and /, and suggests uints, so the magnitude is computed with unsigned modulo
+    // and the sign of the dividend is reapplied. This matches '%' except for the minimum
+    // integer, where abs overflows.
+    #define modInt(x, y) (sign(x) * asint(asuint(abs(x)) % asuint(abs(y))))
 
-        float2x2 float2x2FromScalar(float x) {
-        	return float2x2(x, 0, 0, x);
-        }
+    float2x2 float2x2FromScalar(float x) {
+    	return float2x2(x, 0, 0, x);
+    }
 
-        float3x3 float3x3FromScalar(float x) {
-        	return float3x3(x, 0, 0, 0, x, 0, 0, 0, x);
-        }
+    float3x3 float3x3FromScalar(float x) {
+    	return float3x3(x, 0, 0, 0, x, 0, 0, 0, x);
+    }
 
-        float4x4 float4x4FromScalar(float x) {
-        	return float4x4(x, 0, 0, 0, 0, x, 0, 0, 0, 0, x, 0, 0, 0, 0, x);
-        }
-        HLSL;
+    float4x4 float4x4FromScalar(float x) {
+    	return float4x4(x, 0, 0, 0, 0, x, 0, 0, 0, 0, x, 0, 0, 0, 0, x);
+    }
+    HLSL;
 
     /** @return array{0: string, 1: string} */
     private function typ(Type $t): array
@@ -126,12 +137,23 @@ final class Hlsl
                 throw new LogicException('not implemented');
             case BasicType::BOOL:
                 return 'false';
-            case BasicType::INT: case BasicType::IVEC2: case BasicType::IVEC3: case BasicType::IVEC4:
+            case BasicType::INT:
+            case BasicType::IVEC2:
+            case BasicType::IVEC3:
+            case BasicType::IVEC4:
                 return '0';
-            case BasicType::UINT: case BasicType::UVEC2: case BasicType::UVEC3: case BasicType::UVEC4:
+            case BasicType::UINT:
+            case BasicType::UVEC2:
+            case BasicType::UVEC3:
+            case BasicType::UVEC4:
                 return '0u';
-            case BasicType::FLOAT: case BasicType::VEC2: case BasicType::VEC3: case BasicType::VEC4:
-            case BasicType::MAT2: case BasicType::MAT3: case BasicType::MAT4:
+            case BasicType::FLOAT:
+            case BasicType::VEC2:
+            case BasicType::VEC3:
+            case BasicType::VEC4:
+            case BasicType::MAT2:
+            case BasicType::MAT3:
+            case BasicType::MAT4:
                 return '0.0';
         }
         [$t0, $t1] = $this->typ($t);
@@ -173,15 +195,15 @@ final class Hlsl
                 return Constant::boolVal($v) ? 'true' : 'false';
             case Constant::INT:
                 [$x] = Constant::int64Val($v);
-                return $unsigned ? sprintf('%du', $x & 0xFFFFFFFF) : (string)$x;
+                return $unsigned ? sprintf('%du', $x & 0xFFFFFFFF) : (string) $x;
             case Constant::FLOAT:
                 [$x] = Constant::float64Val($v);
-                if (floor($x) === $x && abs($x) < 2 ** 63) {
-                    return sprintf('%d.0', (int)$x);
+                if (floor($x) === $x && abs($x) < (2 ** 63)) {
+                    return sprintf('%d.0', (int) $x);
                 }
                 // PHP writes the exponent with as few digits as it takes, Go with two at least.
                 [$m, $e] = explode('e', sprintf('%.10e', $x));
-                return sprintf('%se%s%02d', $m, $e[0], (int)substr($e, 1));
+                return sprintf('%se%s%02d', $m, $e[0], (int) substr($e, 1));
         }
         return sprintf('?(unexpected literal: %s)', $v);
     }
@@ -267,7 +289,12 @@ final class Hlsl
                 }
                 return sprintf('(%s) %s (%s)', $this->expr($a), self::opString($e->op), $this->expr($b));
             case ExprType::SELECTION:
-                return sprintf('(%s) ? (%s) : (%s)', $this->expr($e->exprs[0]), $this->expr($e->exprs[1]), $this->expr($e->exprs[2]));
+                return sprintf(
+                    '(%s) ? (%s) : (%s)',
+                    $this->expr($e->exprs[0]),
+                    $this->expr($e->exprs[1]),
+                    $this->expr($e->exprs[2]),
+                );
             case ExprType::CALL:
                 $callee = $e->exprs[0];
                 $args = [];
@@ -276,9 +303,15 @@ final class Hlsl
                 }
                 if ($callee->type === ExprType::BUILTIN_FUNC_EXPR) {
                     switch ($callee->builtinFunc) {
-                        case BuiltinFunc::VEC2_F: case BuiltinFunc::VEC3_F: case BuiltinFunc::VEC4_F:
-                        case BuiltinFunc::IVEC2_F: case BuiltinFunc::IVEC3_F: case BuiltinFunc::IVEC4_F:
-                        case BuiltinFunc::UVEC2_F: case BuiltinFunc::UVEC3_F: case BuiltinFunc::UVEC4_F:
+                        case BuiltinFunc::VEC2_F:
+                        case BuiltinFunc::VEC3_F:
+                        case BuiltinFunc::VEC4_F:
+                        case BuiltinFunc::IVEC2_F:
+                        case BuiltinFunc::IVEC3_F:
+                        case BuiltinFunc::IVEC4_F:
+                        case BuiltinFunc::UVEC2_F:
+                        case BuiltinFunc::UVEC3_F:
+                        case BuiltinFunc::UVEC4_F:
                             if (count($args) === 1) {
                                 // Use casting. For example, `float4(1)` doesn't work.
                                 return sprintf('(%s)(%s)', $this->expr($callee), $args[0]);
@@ -304,8 +337,13 @@ final class Hlsl
                             break;
                         case BuiltinFunc::TEXEL_AT:
                             // Floor the position so that a negative position is out of the texture.
-                            return sprintf('%s.Load(int3(int2(floor(%s)), 0))', $args[0], implode(', ', array_slice($args, 1)));
-                        case BuiltinFunc::MIN: case BuiltinFunc::MAX:
+                            return sprintf(
+                                '%s.Load(int3(int2(floor(%s)), 0))',
+                                $args[0],
+                                implode(', ', array_slice($args, 1)),
+                            );
+                        case BuiltinFunc::MIN:
+                        case BuiltinFunc::MAX:
                             $f = $this->expr($callee);
                             $result = $args[0];
                             for ($i = 1; $i < count($args); $i++) {
@@ -331,7 +369,14 @@ final class Hlsl
     {
         $lines = [];
         foreach ($block->localVars as $i => $_) {
-            array_push($lines, ...$this->initVariable($p, $topBlock, $block, $block->localVarIndexOffset + $i, true, $level));
+            array_push($lines, ...$this->initVariable(
+                $p,
+                $topBlock,
+                $block,
+                $block->localVarIndexOffset + $i,
+                true,
+                $level,
+            ));
         }
 
         $idt = str_repeat("\t", $level + 1);
@@ -383,7 +428,13 @@ final class Hlsl
                         default => "$v -= " . self::numberLiteral(Constant::unaryOp('-', $s->forDelta, 0), $unsigned),
                     };
                     $op = match ($s->forOp) {
-                        Op::LESS_THAN_OP, Op::LESS_THAN_EQUAL_OP, Op::GREATER_THAN_OP, Op::GREATER_THAN_EQUAL_OP, Op::EQUAL_OP, Op::NOT_EQUAL_OP => self::opString($s->forOp),
+                        Op::LESS_THAN_OP,
+                        Op::LESS_THAN_EQUAL_OP,
+                        Op::GREATER_THAN_OP,
+                        Op::GREATER_THAN_EQUAL_OP,
+                        Op::EQUAL_OP,
+                        Op::NOT_EQUAL_OP,
+                            => self::opString($s->forOp),
                         default => "?(unexpected op: $s->forOp)",
                     };
                     if (count($s->exprs) === 2) {
@@ -405,7 +456,9 @@ final class Hlsl
                     $lines[] = $idt . 'break;';
                     break;
                 case StmtType::RETURN:
-                    $lines[] = $s->exprs === [] ? $idt . 'return;' : sprintf('%sreturn %s;', $idt, $this->expr($s->exprs[0]));
+                    $lines[] = $s->exprs === []
+                        ? $idt . 'return;'
+                        : sprintf('%sreturn %s;', $idt, $this->expr($s->exprs[0]));
                     break;
                 case StmtType::DISCARD:
                     // 'discard' is invoked only in the fragment shader entry point.
@@ -546,22 +599,37 @@ final class Hlsl
         $head = 0;
         foreach ($p->uniforms as $u) {
             switch ($u->main) {
-                case BasicType::BOOL: case BasicType::FLOAT: case BasicType::INT: case BasicType::UINT:
+                case BasicType::BOOL:
+                case BasicType::FLOAT:
+                case BasicType::INT:
+                case BasicType::UINT:
                     $offsets[] = $head;
                     $head += 1;
                     break;
-                case BasicType::VEC2: case BasicType::IVEC2: case BasicType::UVEC2:
-                    if ($head % $b >= 3) { $head = $align($head); }
+                case BasicType::VEC2:
+                case BasicType::IVEC2:
+                case BasicType::UVEC2:
+                    if (($head % $b) >= 3) {
+                        $head = $align($head);
+                    }
                     $offsets[] = $head;
                     $head += 2;
                     break;
-                case BasicType::VEC3: case BasicType::IVEC3: case BasicType::UVEC3:
-                    if ($head % $b >= 2) { $head = $align($head); }
+                case BasicType::VEC3:
+                case BasicType::IVEC3:
+                case BasicType::UVEC3:
+                    if (($head % $b) >= 2) {
+                        $head = $align($head);
+                    }
                     $offsets[] = $head;
                     $head += 3;
                     break;
-                case BasicType::VEC4: case BasicType::IVEC4: case BasicType::UVEC4:
-                    if ($head % $b >= 1) { $head = $align($head); }
+                case BasicType::VEC4:
+                case BasicType::IVEC4:
+                case BasicType::UVEC4:
+                    if (($head % $b) >= 1) {
+                        $head = $align($head);
+                    }
                     $offsets[] = $head;
                     $head += 4;
                     break;
@@ -629,13 +697,13 @@ final class Hlsl
                 };
                 $stride = intdiv($stride + 3, 4) * 4;
                 for ($i = 0; $i < $t->length; $i++) {
-                    $walk($t->sub[0], $dword + $i * $stride);
+                    $walk($t->sub[0], $dword + ($i * $stride));
                 }
             } elseif ($t->isMatrix()) {
                 $n = $t->matrixSize();
                 for ($col = 0; $col < $n; $col++) {
                     for ($row = 0; $row < $n; $row++) {
-                        $lanes[] = 4 * ($dword + $row * 4 + $col);
+                        $lanes[] = 4 * ($dword + ($row * 4) + $col);
                     }
                 }
             } else {
@@ -709,7 +777,13 @@ final class Hlsl
             $params[] = $c->varDecl($t, $n);
             $args[] = $n;
         }
-        array_push($lines, '', sprintf('float4 %s(%s) {', $name, implode(', ', $params)), sprintf("\treturn F%d(%s);", $entry->index, implode(', ', $args)), '}');
+        array_push(
+            $lines,
+            '',
+            sprintf('float4 %s(%s) {', $name, implode(', ', $params)),
+            sprintf("\treturn F%d(%s);", $entry->index, implode(', ', $args)),
+            '}',
+        );
 
         // Struct types are determined after converting the program.
         $st = [];
@@ -721,6 +795,6 @@ final class Hlsl
             $st[] = '};';
         }
         $ls = str_replace('{{.Structs}}', implode("\n", $st), implode("\n", $lines));
-        return trim((string)preg_replace('/\n\n+/', "\n\n", $ls)) . "\n";
+        return trim((string) preg_replace('/\n\n+/', "\n\n", $ls)) . "\n";
     }
 }

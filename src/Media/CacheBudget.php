@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Media;
@@ -36,7 +37,10 @@ final class CacheBudget
         $out = [];
         foreach ($this->members as $id => $ref) {
             $m = $ref->get();
-            if ($m === null) { unset($this->members[$id]); continue; }
+            if ($m === null) {
+                unset($this->members[$id]);
+                continue;
+            }
             $out[] = $m;
         }
         return $out;
@@ -64,11 +68,15 @@ final class CacheBudget
         }
         $all = [];
         foreach ($members as $m) {
-            foreach ($m->evictable() as [$when, $drop]) { $all[] = [$when, $drop]; }
+            foreach ($m->evictable() as [$when, $drop]) {
+                $all[] = [$when, $drop];
+            }
         }
         usort($all, fn(array $a, array $b) => $a[0] <=> $b[0]);
         foreach ($all as [, $drop]) {
-            if ($total <= self::$max * 0.9) { break; }
+            if ($total <= (self::$max * 0.9)) {
+                break;
+            }
             $total -= $drop();
         }
     }
@@ -77,7 +85,9 @@ final class CacheBudget
     public function resume(CacheMember $from): void
     {
         foreach ($this->live() as $m) {
-            if ($m !== $from) { $m->resume(); }
+            if ($m !== $from) {
+                $m->resume();
+            }
         }
     }
 }

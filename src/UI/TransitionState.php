@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -15,7 +16,15 @@ final class TransitionState
 {
     /** What moves each channel: where it is, its size, its opacity, its turn. */
     public const MOVE_POS = 1, MOVE_SIZE = 2, MOVE_ALPHA = 4, MOVE_TURN = 8, MOVE_ALL = 15;
-    public const GROUP = [self::MOVE_POS, self::MOVE_POS, self::MOVE_SIZE, self::MOVE_SIZE, self::MOVE_ALPHA, self::MOVE_TURN, self::MOVE_TURN];
+    public const GROUP = [
+        self::MOVE_POS,
+        self::MOVE_POS,
+        self::MOVE_SIZE,
+        self::MOVE_SIZE,
+        self::MOVE_ALPHA,
+        self::MOVE_TURN,
+        self::MOVE_TURN,
+    ];
     /** The axes a TransitionMotion collapses a node along. */
     public const COLLAPSE_WIDTH = 1, COLLAPSE_HEIGHT = 2;
     /** What a transition animates. */
@@ -29,7 +38,11 @@ final class TransitionState
     /** Where the node was among its parent's children the last frame it was built: the copies going under one parent go in that order. */
     public int $index = 0;
     /** Where the layout put the node in frame $laid, $next where it puts it in the frame being laid out, and $shown where it shows: $ch move the components of $moving there. */
-    public array $target = [0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0], $next = [0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0], $shown = [0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0];
+    public array
+        $target = [0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0],
+        $next = [0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0],
+        $shown = [0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0]
+    ;
     /** @var list<MotionChannel> */
     public array $ch = [];
     public int $moving = 0;
@@ -37,7 +50,11 @@ final class TransitionState
     /** The axis a TransitionMotion collapses the node along, while it does. */
     public int $collapse = 0;
     /** The background and border colors, each [rgb, alpha], which move k of the way from $colorFrom. */
-    public array $colorTarget = [[0, 0.0], [0, 0.0]], $colorFrom = [[0, 0.0], [0, 0.0]], $colorShown = [[0, 0.0], [0, 0.0]];
+    public array
+        $colorTarget = [[0, 0.0], [0, 0.0]],
+        $colorFrom = [[0, 0.0], [0, 0.0]],
+        $colorShown = [[0, 0.0], [0, 0.0]]
+    ;
     public ?MotionChannel $colorK = null;
     public bool $colorMoving = false, $colorSet = false;
     public int $colorFrame = 0;
@@ -63,9 +80,15 @@ final class TransitionState
     public function duration(): float
     {
         if (($a = $this->t->animation) !== null) {
-            if ($a->duration > 0) { return $a->duration; }
-            if ($a->spring->duration > 0) { return $a->spring->duration; }
-            if ($a->spring->stiffness == 0 && $a->spring->damping == 0) { return SpringOptions::DEFAULT_DURATION; }
+            if ($a->duration > 0) {
+                return $a->duration;
+            }
+            if ($a->spring->duration > 0) {
+                return $a->spring->duration;
+            }
+            if ($a->spring->stiffness == 0 && $a->spring->damping == 0) {
+                return SpringOptions::DEFAULT_DURATION;
+            }
             [$m, $k] = $a->spring->physics();
             return 2 * M_PI * sqrt($m / $k);
         }
@@ -92,7 +115,9 @@ final class TransitionState
      */
     public function follow(array $next, int $props): void
     {
-        $own = (($props & self::PROP_POSITION) !== 0 ? self::MOVE_POS : 0) | (($props & self::PROP_SIZE) !== 0 ? self::MOVE_SIZE : 0);
+        $own =
+            (($props & self::PROP_POSITION) !== 0 ? self::MOVE_POS : 0)
+            | (($props & self::PROP_SIZE) !== 0 ? self::MOVE_SIZE : 0);
         foreach ($this->ch as $i => $ch) {
             $g = self::GROUP[$i];
             if (($g & (self::MOVE_POS | self::MOVE_SIZE)) === 0 || ($own & $g) !== 0 || ($this->moving & $g) === 0) {
@@ -117,7 +142,8 @@ final class TransitionState
         foreach ($b as $v) {
             $this->ch[] = new MotionChannel($v, $now);
         }
-        $this->moving = 0; $this->collapse = 0;
+        $this->moving = 0;
+        $this->collapse = 0;
     }
 
     /**
@@ -127,7 +153,8 @@ final class TransitionState
      */
     public function sample(array $target, int $now): array
     {
-        $v = []; $still = self::MOVE_ALL;
+        $v = [];
+        $still = self::MOVE_ALL;
         foreach ($this->ch as $i => $ch) {
             if (($this->moving & self::GROUP[$i]) === 0) {
                 $ch = $this->ch[$i] = new MotionChannel($target[$i], $now);
@@ -153,7 +180,11 @@ final class TransitionState
         if (!$t->position && !$t->size && !$t->colors) {
             return self::PROP_POSITION | self::PROP_SIZE | self::PROP_COLORS;
         }
-        return ($t->position ? self::PROP_POSITION : 0) | ($t->size ? self::PROP_SIZE : 0) | ($t->colors ? self::PROP_COLORS : 0);
+        return (
+            ($t->position ? self::PROP_POSITION : 0)
+            | ($t->size ? self::PROP_SIZE : 0)
+            | ($t->colors ? self::PROP_COLORS : 0)
+        );
     }
 
     /** $b moved as $m says, collapsed along $axis, or, without motion ($still), only faded. */
@@ -163,11 +194,18 @@ final class TransitionState
         if ($still) {
             return $b;
         }
-        $b[0] += $m->x; $b[1] += $m->y;
-        if ($m->scale != 0) { $b[5] = $m->scale; }
+        $b[0] += $m->x;
+        $b[1] += $m->y;
+        if ($m->scale != 0) {
+            $b[5] = $m->scale;
+        }
         $b[6] = $m->rotate;
-        if ($axis === self::COLLAPSE_WIDTH) { $b[2] = 0.0; }
-        if ($axis === self::COLLAPSE_HEIGHT) { $b[3] = 0.0; }
+        if ($axis === self::COLLAPSE_WIDTH) {
+            $b[2] = 0.0;
+        }
+        if ($axis === self::COLLAPSE_HEIGHT) {
+            $b[3] = 0.0;
+        }
         return $b;
     }
 
@@ -186,6 +224,8 @@ final class TransitionState
         if (!$m->collapse) {
             return 0;
         }
-        return $parent->dir === Node::ROW && !($parent->scroll instanceof ListState) && $parent->gridCols === null ? self::COLLAPSE_WIDTH : self::COLLAPSE_HEIGHT;
+        return $parent->dir === Node::ROW && !$parent->scroll instanceof ListState && $parent->gridCols === null
+            ? self::COLLAPSE_WIDTH
+            : self::COLLAPSE_HEIGHT;
     }
 }

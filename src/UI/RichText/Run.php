@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\RichText;
@@ -8,6 +9,6 @@ final class Run
 {
     public function __construct(
         public string $text = '',
-        public Attributes $attributes = new Attributes,
+        public Attributes $attributes = new Attributes(),
     ) {}
 }

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Media;
@@ -23,11 +24,20 @@ final class Opening
     /** @var list<Chapter> */
     public array $chapters = [];
 
-    public function __construct(public readonly string $path, public string $url) {}
+    public function __construct(
+        public readonly string $path,
+        public string $url,
+    ) {}
 
     /** Whether the hooks made anything of it. */
     public function changed(): bool
     {
-        return $this->url !== $this->path || $this->audio !== [] || $this->subtitles !== [] || $this->title !== null || $this->headers !== [];
+        return (
+            $this->url !== $this->path
+            || $this->audio !== []
+            || $this->subtitles !== []
+            || $this->title !== null
+            || $this->headers !== []
+        );
     }
 }

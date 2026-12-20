@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Darwin;
@@ -19,7 +20,10 @@ final class Sharing
         for ($i = 0, $n = $list === null ? 0 : ObjC::msg('L:', $list, 'count'); $i < $n; $i++) {
             $service = ObjC::msg('p:L', $list, 'objectAtIndex:', $i);
             $image = ObjC::msg('p:', $service, 'image');
-            $services[] = ['title' => ObjC::phpStr(ObjC::msg('p:', $service, 'title')), 'png' => $image === null ? null : Shell::png($image, 32)];
+            $services[] = [
+                'title' => ObjC::phpStr(ObjC::msg('p:', $service, 'title')),
+                'png' => $image === null ? null : Shell::png($image, 32),
+            ];
         }
         return $services;
     }
@@ -41,8 +45,11 @@ final class Sharing
 
     private static function items(string $item): mixed
     {
-        $scheme = strtolower((string)parse_url($item, PHP_URL_SCHEME));
-        $url = $scheme === 'http' || $scheme === 'https' ? ObjC::msg('p:p', ObjC::cls('NSURL'), 'URLWithString:', ObjC::str($item)) : null;
+        $scheme = strtolower((string) parse_url($item, PHP_URL_SCHEME));
+        $url =
+            $scheme === 'http' || $scheme === 'https'
+                ? ObjC::msg('p:p', ObjC::cls('NSURL'), 'URLWithString:', ObjC::str($item))
+                : null;
         return ObjC::msg('p:p', ObjC::cls('NSArray'), 'arrayWithObject:', $url ?? ObjC::str($item));
     }
 }

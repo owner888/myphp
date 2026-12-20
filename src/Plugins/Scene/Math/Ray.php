@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Scene\Math;
@@ -33,8 +34,8 @@ final class Ray
     {
         $oc = $this->origin->sub($center);
         $b = $oc->dot($this->direction);
-        $c = $oc->dot($oc) - $radius * $radius;
-        $disc = $b * $b - $c;
+        $c = $oc->dot($oc) - ($radius * $radius);
+        $disc = ($b * $b) - $c;
 
         if ($disc < 0.0) {
             return null;
@@ -59,7 +60,7 @@ final class Ray
         $tMax = INF;
 
         $orig = [$this->origin->x, $this->origin->y, $this->origin->z];
-        $dir  = [$this->direction->x, $this->direction->y, $this->direction->z];
+        $dir = [$this->direction->x, $this->direction->y, $this->direction->z];
         $bMin = [$min->x, $min->y, $min->z];
         $bMax = [$max->x, $max->y, $max->z];
 
@@ -75,8 +76,12 @@ final class Ray
                 if ($invD < 0.0) {
                     [$t0, $t1] = [$t1, $t0];
                 }
-                if ($t0 > $tMin) { $tMin = $t0; }
-                if ($t1 < $tMax) { $tMax = $t1; }
+                if ($t0 > $tMin) {
+                    $tMin = $t0;
+                }
+                if ($t1 < $tMax) {
+                    $tMax = $t1;
+                }
                 if ($tMax < $tMin) {
                     return null;
                 }

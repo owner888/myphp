@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -31,13 +32,22 @@ final class NumberTable
         return self::$of[$locale] ??= (function () use ($locale): array {
             $from = self::inherits($locale);
             $system = self::first($from, CldrNumbers::SYSTEMS);
-            if (preg_match('/-u-(?:[a-z0-9]{2,8}-)*?nu-([a-z0-9]{3,8})(?:-|$)/', I18n::normalize($locale), $m) === 1 && $m[1] !== 'default') {
+            if (
+                preg_match('/-u-(?:[a-z0-9]{2,8}-)*?nu-([a-z0-9]{3,8})(?:-|$)/', I18n::normalize($locale), $m) === 1
+                && $m[1] !== 'default'
+            ) {
                 // A keyword names one of the locale's other systems; "traditio" is BCP 47's "traditional", cut to eight letters.
                 $keyword = ['native' => 'native', 'traditio' => 'traditional', 'finance' => 'finance'][$m[1]] ?? null;
                 $system = $keyword === null ? $m[1] : self::first($from, CldrNumbers::OTHER)[$keyword] ?? $system;
             }
-            $digits = CldrNumbers::DIGITS[$system] ?? throw new ValueError("NumberTable: \"$system\", the numbering system of $locale, writes no decimal digits");
-            $symbols = self::first($from, CldrNumbers::SYMBOLS, "/$system") ?? self::first($from, CldrNumbers::SYMBOLS, '/latn');
+            $digits = CldrNumbers::DIGITS[$system] ?? throw new ValueError(
+                "NumberTable: \"$system\", the numbering system of $locale, writes no decimal digits",
+            );
+            $symbols = self::first($from, CldrNumbers::SYMBOLS, "/$system") ?? self::first(
+                $from,
+                CldrNumbers::SYMBOLS,
+                '/latn',
+            );
             return [mb_str_split($digits), $symbols];
         })();
     }
@@ -58,7 +68,9 @@ final class NumberTable
     private static function first(array $tags, array $of, string $suffix = ''): mixed
     {
         foreach ($tags as $t) {
-            if (isset($of[$t . $suffix])) { return $of[$t . $suffix]; }
+            if (isset($of[$t . $suffix])) {
+                return $of[$t . $suffix];
+            }
         }
         return null;
     }

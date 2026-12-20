@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -23,8 +24,8 @@ final class OutlineState
 
     public function __construct()
     {
-        $this->list = new ListState;
-        $this->open = new Selection;
+        $this->list = new ListState();
+        $this->open = new Selection();
         $this->list->key = fn(int $i): int|string => $this->rows[$i]['item'];
     }
 
@@ -83,7 +84,9 @@ final class OutlineState
         $open ? $this->open->add($item) : $this->open->remove($item);
         if ($all) {
             foreach ($children($item) ?? [] as $kid) {
-                if ($children($kid) !== null) { $this->setOpen($kid, $open, true, $children); }
+                if ($children($kid) !== null) {
+                    $this->setOpen($kid, $open, true, $children);
+                }
             }
         }
     }
@@ -114,7 +117,7 @@ final class OutlineState
         $open = $r['branch'] && $this->open->has($r['item']);
         if ($forth && $r['branch'] && (!$open || $all)) {
             $this->setOpen($r['item'], true, $all, $children);
-        } elseif ($forth && $open && $i + 1 < count($this->rows) && $this->rows[$i + 1]['parent'] === $i) {
+        } elseif ($forth && $open && ($i + 1) < count($this->rows) && $this->rows[$i + 1]['parent'] === $i) {
             $this->list->choose($i + 1);
         } elseif ($back && $open) {
             $this->setOpen($r['item'], false, $all, $children);

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Transfer;
@@ -23,7 +24,9 @@ final class Data
         $out = [];
         foreach ($this->items as $i) {
             foreach ($i->formats() as $f) {
-                if (!in_array($f, $out, true)) { $out[] = $f; }
+                if (!in_array($f, $out, true)) {
+                    $out[] = $f;
+                }
             }
         }
         return $out;
@@ -39,7 +42,9 @@ final class Data
     public static function preferredFormat(array $offered, string ...$preferred): ?string
     {
         foreach ($preferred as $f) {
-            if (in_array($f, $offered, true)) { return $f; }
+            if (in_array($f, $offered, true)) {
+                return $f;
+            }
         }
         return null;
     }
@@ -47,7 +52,10 @@ final class Data
     /** A copy whose providers are called again, as each drag starts a new cache. */
     public function snapshot(): self
     {
-        return new self(...array_map(fn(Item $i) => new Item(...array_map(fn(Representation $r) => $r->fresh(), $i->reps)), $this->items));
+        return new self(...array_map(
+            fn(Item $i) => new Item(...array_map(fn(Representation $r) => $r->fresh(), $i->reps)),
+            $this->items,
+        ));
     }
 
     /** $format read as one: the texts of the items joined by newlines, URI lists by CRLF, other formats the first item's. */
@@ -64,7 +72,7 @@ final class Data
             }
         }
         if ($parts === []) {
-            throw new FormatUnavailable;
+            throw new FormatUnavailable();
         }
         return implode($format === Format::URI_LIST || $format === Format::FILE_LIST ? "\r\n" : "\n", $parts);
     }
@@ -80,10 +88,12 @@ final class Data
                     $reps[] = Representation::bytes($f, $i->read($f));
                 }
             }
-            if ($reps !== []) { $items[] = new Item(...$reps); }
+            if ($reps !== []) {
+                $items[] = new Item(...$reps);
+            }
         }
         if ($items === []) {
-            throw new FormatUnavailable;
+            throw new FormatUnavailable();
         }
         return new self(...$items);
     }
@@ -100,7 +110,9 @@ final class Data
         if (preg_match('~^[a-zA-Z][a-zA-Z0-9+.-]*:~', $url) !== 1 || strpbrk($url, "\r\n\0") !== false) {
             throw new \InvalidArgumentException("transfer: invalid URL \"$url\"");
         }
-        return new self(new Item(Representation::bytes(Format::URI_LIST, $url), Representation::bytes(Format::TEXT, $url)));
+        return new self(
+            new Item(Representation::bytes(Format::URI_LIST, $url), Representation::bytes(Format::TEXT, $url)),
+        );
     }
 
     /** Existing files, as file URLs, one item each: absolute paths; it neither reads nor deletes them. */
@@ -116,8 +128,20 @@ final class Data
                 $slashed = strtr($path, '\\', '/');
                 $slashed = str_starts_with($slashed, '/') ? $slashed : "/$slashed";
             }
-            $u = 'file://' . implode('/', array_map(fn(string $s) => strtr(rawurlencode($s), ['%24' => '$', '%26' => '&', '%2B' => '+', '%2C' => ',', '%3A' => ':', '%3B' => ';', '%3D' => '=', '%40' => '@']), explode('/', $slashed)));
-            $items[] = new Item(Representation::bytes(Format::FILE_LIST, $u), Representation::bytes(Format::URI_LIST, $u));
+            $u = 'file://' . implode('/', array_map(fn(string $s) => strtr(rawurlencode($s), [
+                '%24' => '$',
+                '%26' => '&',
+                '%2B' => '+',
+                '%2C' => ',',
+                '%3A' => ':',
+                '%3B' => ';',
+                '%3D' => '=',
+                '%40' => '@',
+            ]), explode('/', $slashed)));
+            $items[] = new Item(
+                Representation::bytes(Format::FILE_LIST, $u),
+                Representation::bytes(Format::URI_LIST, $u),
+            );
         }
         return new self(...$items);
     }
@@ -128,7 +152,9 @@ final class Data
         $out = [];
         foreach (explode("\n", str_replace("\r\n", "\n", $this->read(Format::URI_LIST))) as $line) {
             $line = trim($line);
-            if ($line !== '' && $line[0] !== '#') { $out[] = $line; }
+            if ($line !== '' && $line[0] !== '#') {
+                $out[] = $line;
+            }
         }
         return $out;
     }
@@ -144,14 +170,20 @@ final class Data
         $paths = [];
         foreach ($urls as $raw) {
             $u = parse_url(trim($raw));
-            if ($u === false || ($u['scheme'] ?? '') !== 'file' || !in_array($u['host'] ?? '', ['', 'localhost'], true)) {
+            if (
+                $u === false
+                || ($u['scheme'] ?? '') !== 'file'
+                || !in_array($u['host'] ?? '', ['', 'localhost'], true)
+            ) {
                 continue;
             }
             $p = rawurldecode($u['path'] ?? '');
             if (PHP_OS_FAMILY === 'Windows') { // C:\x for file:///C:/x (parse_url may drop the slash before the drive), \\server\share for file:////server/share
                 $p = strtr(preg_match('~^/[A-Za-z]:~', $p) === 1 ? substr($p, 1) : $p, '/', '\\');
             }
-            if (\MyPHP\Native\Paths::isAbsolute($p) && !str_contains($p, "\0")) { $paths[] = $p; }
+            if (\MyPHP\Native\Paths::isAbsolute($p) && !str_contains($p, "\0")) {
+                $paths[] = $p;
+            }
         }
         return $paths;
     }

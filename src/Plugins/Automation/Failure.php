@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Automation;
@@ -28,8 +29,10 @@ final class Failure extends \RuntimeException
     /** The app could not do it, as a script that threw. */
     public const FAILED = 'failed';
 
-    public function __construct(public readonly string $kind, string $message)
-    {
+    public function __construct(
+        public readonly string $kind,
+        string $message,
+    ) {
         parent::__construct($message);
     }
 }

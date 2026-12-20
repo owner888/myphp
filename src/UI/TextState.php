@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -68,7 +69,9 @@ final class TextState
     public int $style = 0;
     /** The caret the painter last brought into view, -1 before. */
     public int $caretSeen = -1;
+
     private const UNDO_DEPTH = 200;
+
     /** @var list<array{0: string, 1: int, 2: int}> */
     private array $undo = [];
     private array $redo = [];
@@ -76,8 +79,9 @@ final class TextState
     private float $lastEditAt = 0;
     private ?FieldLayout $layout = null;
 
-    public function __construct(public string $text = '')
-    {
+    public function __construct(
+        public string $text = '',
+    ) {
         $this->cursor = $this->anchor = strlen($text);
     }
 
@@ -107,7 +111,9 @@ final class TextState
     /** What the field shows: the text with the composition at the cursor. */
     public function display(): string
     {
-        return $this->marked === null ? $this->text : substr($this->text, 0, $this->cursor) . $this->marked . substr($this->text, $this->cursor);
+        return $this->marked === null
+            ? $this->text
+            : substr($this->text, 0, $this->cursor) . $this->marked . substr($this->text, $this->cursor);
     }
 
     /** What the field shows: display(), or a bullet for each of its characters in a password. */
@@ -149,17 +155,23 @@ final class TextState
     public function insert(string $s): void
     {
         $this->marked = null;
-        if ($this->readOnly) { return; }
+        if ($this->readOnly) {
+            return;
+        }
         [$a, $b] = $this->selection();
         $this->snapshot($s === '' ? 'delete' : ($a === $b && !str_contains($s, "\n") ? 'type' : 'edit'));
-        if ($a !== $b || $s !== '') { $this->edits++; }
+        if ($a !== $b || $s !== '') {
+            $this->edits++;
+        }
         $this->text = substr($this->text, 0, $a) . $s . substr($this->text, $b);
         $this->cursor = $this->anchor = $a + strlen($s);
     }
 
     public function setMarked(string $s, int $caretBytes): void
     {
-        if ($this->readOnly) { return; }
+        if ($this->readOnly) {
+            return;
+        }
         if ($this->hasSelection()) {
             [$a, $b] = $this->selection();
             $this->snapshot('edit');
@@ -187,8 +199,10 @@ final class TextState
     {
         $n = mb_strlen($this->text);
         $byte = fn(int $r): int => strlen(mb_substr($this->text, 0, max(0, min($r, $n))));
-        $this->marked = null; $this->lastEdit = '';
-        $this->anchor = $byte($start); $this->cursor = $byte($end);
+        $this->marked = null;
+        $this->lastEdit = '';
+        $this->anchor = $byte($start);
+        $this->cursor = $byte($end);
     }
 
     /** The selection as offsets in runes into the text, in order. @return array{0: int, 1: int} */
@@ -235,7 +249,7 @@ final class TextState
     private function snapshot(string $kind): void
     {
         $now = microtime(true);
-        if ($kind !== 'edit' && $kind === $this->lastEdit && $now - $this->lastEditAt < 1.0) {
+        if ($kind !== 'edit' && $kind === $this->lastEdit && ($now - $this->lastEditAt) < 1.0) {
             $this->lastEditAt = $now;
             return;
         }
@@ -249,9 +263,16 @@ final class TextState
     }
 
     /** @internal Runtime (an Edit menu's items): whether undo() and redo() have an edit to go to. */
-    public function canUndo(): bool { return $this->undo !== []; }
+    public function canUndo(): bool
+    {
+        return $this->undo !== [];
+    }
+
     /** @internal */
-    public function canRedo(): bool { return $this->redo !== []; }
+    public function canRedo(): bool
+    {
+        return $this->redo !== [];
+    }
 
     public function undo(): void
     {
@@ -282,7 +303,13 @@ final class TextState
     {
         $display = $this->display();
         $l = $this->layout;
-        if ($l === null || $l->text !== $display || $l->size !== $size || $l->width !== $width || $l->style !== $this->style) {
+        if (
+            $l === null
+            || $l->text !== $display
+            || $l->size !== $size
+            || $l->width !== $width
+            || $l->style !== $this->style
+        ) {
             $l = $this->layout = FieldLayout::wrap($m, $display, $size, $width, $l, $this->style); // an edit's keeps the lines of the paragraphs it left
         }
         return $l;
@@ -299,49 +326,101 @@ final class TextState
         switch ($base) {
             case 'moveToBeginningOfParagraph:':
                 $nl = strrpos(substr($this->text, 0, $this->cursor), "\n");
-                $this->setCursor($nl === false ? 0 : $nl + 1, $extend); return true;
+                $this->setCursor($nl === false ? 0 : $nl + 1, $extend);
+                return true;
             case 'moveToEndOfParagraph:':
                 $nl = strpos($this->text, "\n", $this->cursor);
-                $this->setCursor($nl === false ? strlen($this->text) : $nl, $extend); return true;
-            case 'moveLeft:': case 'moveBackward:':
-                if (!$extend && $this->hasSelection()) { $this->setCursor($this->selection()[0]); } else { $this->setCursor($this->prev($this->cursor), $extend); }
+                $this->setCursor($nl === false ? strlen($this->text) : $nl, $extend);
                 return true;
-            case 'moveRight:': case 'moveForward:':
-                if (!$extend && $this->hasSelection()) { $this->setCursor($this->selection()[1]); } else { $this->setCursor($this->next($this->cursor), $extend); }
+            case 'moveLeft:':
+            case 'moveBackward:':
+                if (!$extend && $this->hasSelection()) {
+                    $this->setCursor($this->selection()[0]);
+                } else {
+                    $this->setCursor($this->prev($this->cursor), $extend);
+                }
                 return true;
-            case 'moveWordLeft:': case 'moveWordRight:': case 'moveToLeftEndOfLine:': case 'moveToRightEndOfLine:': // the way the arrow points: back in a left-to-right paragraph, forward in a right-to-left one, as AppKit's
+            case 'moveRight:':
+            case 'moveForward:':
+                if (!$extend && $this->hasSelection()) {
+                    $this->setCursor($this->selection()[1]);
+                } else {
+                    $this->setCursor($this->next($this->cursor), $extend);
+                }
+                return true;
+            case 'moveWordLeft:':
+            case 'moveWordRight:':
+            case 'moveToLeftEndOfLine:':
+            case 'moveToRightEndOfLine:': // the way the arrow points: back in a left-to-right paragraph, forward in a right-to-left one, as AppKit's
                 $forward = str_contains($base, 'Right') !== $this->paragraphRTL();
-                $to = str_contains($base, 'Word') ? ($forward ? $this->wordRight($this->cursor) : $this->wordLeft($this->cursor)) : ($forward ? strlen($this->text) : 0);
-                $this->setCursor($to, $extend); return true;
-            case 'moveWordBackward:': $this->setCursor($this->wordLeft($this->cursor), $extend); return true;
-            case 'moveWordForward:': $this->setCursor($this->wordRight($this->cursor), $extend); return true;
-            case 'moveToBeginningOfLine:': case 'moveToBeginningOfDocument:': case 'moveUp:':
-                $this->setCursor(0, $extend); return true;
-            case 'moveToEndOfLine:': case 'moveToEndOfDocument:': case 'moveDown:':
-                $this->setCursor(strlen($this->text), $extend); return true;
+                $to = str_contains($base, 'Word')
+                    ? ($forward ? $this->wordRight($this->cursor) : $this->wordLeft($this->cursor))
+                    : ($forward ? strlen($this->text) : 0);
+                $this->setCursor($to, $extend);
+                return true;
+            case 'moveWordBackward:':
+                $this->setCursor($this->wordLeft($this->cursor), $extend);
+                return true;
+            case 'moveWordForward:':
+                $this->setCursor($this->wordRight($this->cursor), $extend);
+                return true;
+            case 'moveToBeginningOfLine:':
+            case 'moveToBeginningOfDocument:':
+            case 'moveUp:':
+                $this->setCursor(0, $extend);
+                return true;
+            case 'moveToEndOfLine:':
+            case 'moveToEndOfDocument:':
+            case 'moveDown:':
+                $this->setCursor(strlen($this->text), $extend);
+                return true;
             case 'deleteBackward:':
-                if ($this->leaveEmptyBackspace && $this->text === '') { return false; }
-                if (!$this->hasSelection()) { $this->anchor = $this->prev($this->cursor); }
-                $this->insert(''); return true;
+                if ($this->leaveEmptyBackspace && $this->text === '') {
+                    return false;
+                }
+                if (!$this->hasSelection()) {
+                    $this->anchor = $this->prev($this->cursor);
+                }
+                $this->insert('');
+                return true;
             case 'deleteForward:':
-                if (!$this->hasSelection()) { $this->anchor = $this->next($this->cursor); }
-                $this->insert(''); return true;
+                if (!$this->hasSelection()) {
+                    $this->anchor = $this->next($this->cursor);
+                }
+                $this->insert('');
+                return true;
             case 'deleteWordBackward:':
-                if (!$this->hasSelection()) { $this->anchor = $this->wordLeft($this->cursor); }
-                $this->insert(''); return true;
+                if (!$this->hasSelection()) {
+                    $this->anchor = $this->wordLeft($this->cursor);
+                }
+                $this->insert('');
+                return true;
             case 'deleteWordForward:':
-                if (!$this->hasSelection()) { $this->anchor = $this->wordRight($this->cursor); }
-                $this->insert(''); return true;
+                if (!$this->hasSelection()) {
+                    $this->anchor = $this->wordRight($this->cursor);
+                }
+                $this->insert('');
+                return true;
             case 'deleteToBeginningOfLine:':
-                if (!$this->hasSelection()) { $this->anchor = 0; }
-                $this->insert(''); return true;
-            case 'deleteToEndOfParagraph:': case 'deleteToEndOfLine:': // Control-K: to the paragraph's end, at its end joining the next
+                if (!$this->hasSelection()) {
+                    $this->anchor = 0;
+                }
+                $this->insert('');
+                return true;
+            case 'deleteToEndOfParagraph:':
+            case 'deleteToEndOfLine:': // Control-K: to the paragraph's end, at its end joining the next
                 $nl = strpos($this->text, "\n", $this->cursor);
                 $end = $nl === false ? strlen($this->text) : ($nl === $this->cursor ? $nl + 1 : $nl);
-                $this->anchor = $this->cursor; $this->cursor = $end;
-                $this->insert(''); return true;
-            case 'selectAll:': $this->selectAll(); return true;
-            case 'insertNewline:': $this->submitted = true; return true;
+                $this->anchor = $this->cursor;
+                $this->cursor = $end;
+                $this->insert('');
+                return true;
+            case 'selectAll:':
+                $this->selectAll();
+                return true;
+            case 'insertNewline:':
+                $this->submitted = true;
+                return true;
         }
         return false;
     }
@@ -357,23 +436,43 @@ final class TextState
     }
 
     /** Commands a text area leaves to Runtime, which knows its wrapped lines. */
-    public const BY_LINE = ['moveUp:', 'moveDown:', 'moveToBeginningOfLine:', 'moveToLeftEndOfLine:', 'moveToEndOfLine:', 'moveToRightEndOfLine:', 'deleteToBeginningOfLine:', 'deleteToEndOfLine:', 'insertNewline:', 'pageUp:', 'pageDown:'];
+    public const BY_LINE = [
+        'moveUp:',
+        'moveDown:',
+        'moveToBeginningOfLine:',
+        'moveToLeftEndOfLine:',
+        'moveToEndOfLine:',
+        'moveToRightEndOfLine:',
+        'deleteToBeginningOfLine:',
+        'deleteToEndOfLine:',
+        'insertNewline:',
+        'pageUp:',
+        'pageDown:',
+    ];
 
     /** Byte offset of the previous UTF-8 character boundary. */
     public function prev(int $i): int
     {
-        if ($i <= 0) { return 0; }
+        if ($i <= 0) {
+            return 0;
+        }
         $i--;
-        while ($i > 0 && (ord($this->text[$i]) & 0xC0) === 0x80) { $i--; }
+        while ($i > 0 && (ord($this->text[$i]) & 0xC0) === 0x80) {
+            $i--;
+        }
         return $i;
     }
 
     public function next(int $i): int
     {
         $n = strlen($this->text);
-        if ($i >= $n) { return $n; }
+        if ($i >= $n) {
+            return $n;
+        }
         $i++;
-        while ($i < $n && (ord($this->text[$i]) & 0xC0) === 0x80) { $i++; }
+        while ($i < $n && (ord($this->text[$i]) & 0xC0) === 0x80) {
+            $i++;
+        }
         return $i;
     }
 
@@ -381,8 +480,12 @@ final class TextState
     public function selectWord(): void
     {
         $runes = mb_str_split($this->text, 1, 'UTF-8');
-        [$a, $b] = \MyPHP\Text\Boundaries::wordAround(array_map('mb_ord', $runes), mb_strlen(substr($this->text, 0, $this->cursor), 'UTF-8')); // the word, or the run of other runes: an ideograph or a kana alone
-        $this->anchor = strlen(implode('', array_slice($runes, 0, $a))); $this->cursor = strlen(implode('', array_slice($runes, 0, $b)));
+        [$a, $b] = \MyPHP\Text\Boundaries::wordAround(
+            array_map('mb_ord', $runes),
+            mb_strlen(substr($this->text, 0, $this->cursor), 'UTF-8'),
+        ); // the word, or the run of other runes: an ideograph or a kana alone
+        $this->anchor = strlen(implode('', array_slice($runes, 0, $a)));
+        $this->cursor = strlen(implode('', array_slice($runes, 0, $b)));
     }
 
     /** Selects the line at the caret (between newlines), as a triple click does. */
@@ -390,21 +493,27 @@ final class TextState
     {
         $a = strrpos(substr($this->text, 0, $this->cursor), "\n");
         $b = strpos($this->text, "\n", $this->cursor);
-        $this->anchor = $a === false ? 0 : $a + 1; $this->cursor = $b === false ? strlen($this->text) : $b;
+        $this->anchor = $a === false ? 0 : $a + 1;
+        $this->cursor = $b === false ? strlen($this->text) : $b;
     }
 
     /** The start of the word before byte $i: letters, digits and underscores, each ideograph and kana a word alone (Text\Boundaries, as the reference implementation's buffer). */
     private function wordLeft(int $i): int
     {
         $runes = mb_str_split(substr($this->text, 0, $i), 1, 'UTF-8');
-        return strlen(implode('', array_slice($runes, 0, \MyPHP\Text\Boundaries::wordStart(array_map('mb_ord', $runes), count($runes)))));
+        return strlen(implode('', array_slice(
+            $runes,
+            0,
+            \MyPHP\Text\Boundaries::wordStart(array_map('mb_ord', $runes), count($runes)),
+        )));
     }
 
     /** The end of the word after byte $i. */
     private function wordRight(int $i): int
     {
         $runes = mb_str_split(substr($this->text, $i), 1, 'UTF-8');
-        return $i + strlen(implode('', array_slice($runes, 0, \MyPHP\Text\Boundaries::wordEnd(array_map('mb_ord', $runes), 0))));
+        return $i
+        + strlen(implode('', array_slice($runes, 0, \MyPHP\Text\Boundaries::wordEnd(array_map('mb_ord', $runes), 0))));
     }
 
     /** UTF-16 unit index of a byte offset in $s. */
@@ -416,7 +525,9 @@ final class TextState
     /** Byte offset of a UTF-16 unit index in $s. */
     public static function byteIndex(string $s, int $u16): int
     {
-        $units = 0; $i = 0; $n = strlen($s);
+        $units = 0;
+        $i = 0;
+        $n = strlen($s);
         while ($i < $n && $units < $u16) {
             $c = ord($s[$i]);
             $len = $c < 0x80 ? 1 : ($c < 0xE0 ? 2 : ($c < 0xF0 ? 3 : 4));

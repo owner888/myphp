@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -13,5 +14,8 @@ enum DownloadStatus: int
     case Canceled = 4;
     case Interrupted = 5;
 
-    public function active(): bool { return $this->value < self::Completed->value; }
+    public function active(): bool
+    {
+        return $this->value < self::Completed->value;
+    }
 }

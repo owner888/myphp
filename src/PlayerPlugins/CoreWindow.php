@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\PlayerPlugins;
@@ -19,8 +20,12 @@ final class CoreWindow extends Api
     {
         $s = $this->player();
         $w = $s->window();
-        if ($prop === 'loaded') { return $w !== null; }
-        if ($w === null) { return null; }
+        if ($prop === 'loaded') {
+            return $w !== null;
+        }
+        if ($w === null) {
+            return null;
+        }
         return match ($prop) {
             'frame' => self::rect($w->bounds()),
             'fullscreen' => $s->fullScreen(),
@@ -28,7 +33,11 @@ final class CoreWindow extends Api
             'ontop' => $s->onTop,
             'visible' => $w->isVisible(),
             'sidebar' => $s->sidebar === null || $s->sidebar === 'playlist' ? null : $s->sidebar,
-            'screens' => array_map(fn($d) => ['frame' => self::rect($d->bounds), 'main' => $d->primary, 'current' => $d->id === Screen::displayMatching($w->bounds())->id], Screen::displays()),
+            'screens' => array_map(fn($d) => [
+                'frame' => self::rect($d->bounds),
+                'main' => $d->primary,
+                'current' => $d->id === Screen::displayMatching($w->bounds())->id,
+            ], Screen::displays()),
             'miniaturized' => $w->isMinimized(),
             default => null,
         };
@@ -38,30 +47,47 @@ final class CoreWindow extends Api
     {
         $s = $this->player();
         $w = $s->window();
-        if ($w === null) { return; }
+        if ($w === null) {
+            return;
+        }
         switch ($prop) {
             case 'frame':
                 $f = is_array($value) ? $value : [];
-                if (!is_numeric($f['x'] ?? null) || !is_numeric($f['y'] ?? null) || !is_numeric($f['width'] ?? null) || !is_numeric($f['height'] ?? null) || $f['width'] <= 0 || $f['height'] <= 0) {
+                if (
+                    !is_numeric($f['x'] ?? null)
+                    || !is_numeric($f['y'] ?? null)
+                    || !is_numeric($f['width'] ?? null)
+                    || !is_numeric($f['height'] ?? null)
+                    || $f['width'] <= 0
+                    || $f['height'] <= 0
+                ) {
                     $this->log('core.window.frame: Invalid frame', \MyPHP\Logger::ERROR);
                     return;
                 }
-                $w->setBounds(new Rectangle((int)$f['x'], (int)$f['y'], (int)$f['width'], (int)$f['height']));
+                $w->setBounds(new Rectangle((int) $f['x'], (int) $f['y'], (int) $f['width'], (int) $f['height']));
                 return;
             case 'fullscreen':
-                if (is_bool($value) && $value !== $s->fullScreen()) { $s->perform(['cycle', 'fullscreen']); }
+                if (is_bool($value) && $value !== $s->fullScreen()) {
+                    $s->perform(['cycle', 'fullscreen']);
+                }
                 return;
             case 'pip':
-                if (is_bool($value) && $value !== $s->pictureInPicture) { $s->togglePictureInPicture(); }
+                if (is_bool($value) && $value !== $s->pictureInPicture) {
+                    $s->togglePictureInPicture();
+                }
                 return;
             case 'ontop':
-                if (is_bool($value)) { $s->setOnTop($value); }
+                if (is_bool($value)) {
+                    $s->setOnTop($value);
+                }
                 return;
             case 'sidebar':
                 $s->showSidebar(is_string($value) ? $value : null);
                 return;
             case 'miniaturized':
-                if (is_bool($value)) { $value ? $w->minimize() : $w->restore(); }
+                if (is_bool($value)) {
+                    $value ? $w->minimize() : $w->restore();
+                }
                 return;
             default:
                 $this->log("core.window: $prop is not accessible", \MyPHP\Logger::WARNING);

@@ -1,12 +1,19 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
 
-use MyPHP\Transfer\{Data, Drop, DragOptions, Format, FormatUnavailable, Offer, Operation, Result};
-
 use Closure;
 use MyPHP\Logger;
+use MyPHP\Transfer\Data;
+use MyPHP\Transfer\DragOptions;
+use MyPHP\Transfer\Drop;
+use MyPHP\Transfer\Format;
+use MyPHP\Transfer\FormatUnavailable;
+use MyPHP\Transfer\Offer;
+use MyPHP\Transfer\Operation;
+use MyPHP\Transfer\Result;
 
 /**
  * Frame-to-frame state for immediate mode: last frame's rectangles by node
@@ -45,7 +52,7 @@ final class Runtime
     private array $areas = [];
     /** Set by a frame that needs another one right after (a list left a gap). */
     public bool $needsFrame = false;
-    private array $clicks = [];     // [x, y, mods, takers] of left mouse-ups this frame (takers: clickTakers())
+    private array $clicks = []; // [x, y, mods, takers] of left mouse-ups this frame (takers: clickTakers())
     /** The modifiers of the click clicked() last took: Shift, Command. */
     public int $clickMods = 0;
     private array $rightClicks = []; // [x, y] of right mouse-ups this frame
@@ -58,8 +65,10 @@ final class Runtime
     private array $doubleClicks = []; // [x, y] of second presses this frame
     private bool $consumed = false;
     public int $passes = 0;
+
     /** The zooms setZoom takes; others are clamped to them (the reference implementation's minZoom, maxZoom). */
     public const MIN_ZOOM = 0.25, MAX_ZOOM = 5.0;
+
     /** The content's zoom (Context::setZoom), 1 for none; and the one the frame being built, or the last, was laid out at, which the window draws and maps the pointer by. @internal Window: $frameZoom */
     public float $zoom = 1.0, $frameZoom = 1.0;
     /** The theme's scroll bar width, for hit-testing thumbs; Window sets it. */
@@ -85,10 +94,16 @@ final class Runtime
      */
     public function haptic(string $kind): void
     {
-        if (!$this->touch) { return; }
-        if ($this->playHaptic !== null) { ($this->playHaptic)($kind); return; }
+        if (!$this->touch) {
+            return;
+        }
+        if ($this->playHaptic !== null) {
+            ($this->playHaptic)($kind);
+            return;
+        }
         $kind === 'selection' ? \MyPHP\Haptics::selection() : \MyPHP\Haptics::impact($kind);
     }
+
     /** Called after a frame in which a Back (Key::BACK) came that nothing took, no router with a page to go back to: the system's Back on Android ends the app (Window::back). */
     public ?Closure $back = null;
     /** The drag handles of last frame (id => rect), and the links (ids), which keep their presses from a handle. */
@@ -110,17 +125,47 @@ final class Runtime
      */
     private ?int $tipHover = null, $tipFocus = null, $tipDismissed = null;
     private float $tipHoverSince = 0.0, $tipFocusSince = 0.0, $tipLastShown = -INF;
+
     /** How long the pointer rests on a node before its tip shows, and how soon after a tip goes another shows at once, as the pointer moves along a toolbar: Base UI's (the reference implementation's tooltipDelay, tooltipWarm). */
     public const TIP_DELAY = 0.6, TIP_WARM = 0.4;
+
     /** The pointer the window should show over the hovered node. */
     public Cursor $cursor = Cursor::Default;
+
     /** The roles of what is clicked, where the cursor of what is around it stops. */
-    private const CLICKABLE_ROLES = [Role::BUTTON, Role::LINK, Role::CHECK_BOX, Role::RADIO, Role::SWITCH, Role::POP_UP_BUTTON, Role::MENU_BUTTON, Role::TOGGLE_BUTTON, Role::TAB, Role::DISCLOSURE, Role::COLOR_WELL, Role::MENU_ITEM, Role::MENU_ITEM_CHECK_BOX, Role::MENU_ITEM_RADIO];
-    private const CLICKABLE_ROLES_MAP = [
-        Role::BUTTON => true, Role::LINK => true, Role::CHECK_BOX => true, Role::RADIO => true, Role::SWITCH => true,
-        Role::POP_UP_BUTTON => true, Role::MENU_BUTTON => true, Role::TOGGLE_BUTTON => true, Role::TAB => true,
-        Role::DISCLOSURE => true, Role::COLOR_WELL => true, Role::MENU_ITEM => true, Role::MENU_ITEM_CHECK_BOX => true, Role::MENU_ITEM_RADIO => true,
+    private const CLICKABLE_ROLES = [
+        Role::BUTTON,
+        Role::LINK,
+        Role::CHECK_BOX,
+        Role::RADIO,
+        Role::SWITCH,
+        Role::POP_UP_BUTTON,
+        Role::MENU_BUTTON,
+        Role::TOGGLE_BUTTON,
+        Role::TAB,
+        Role::DISCLOSURE,
+        Role::COLOR_WELL,
+        Role::MENU_ITEM,
+        Role::MENU_ITEM_CHECK_BOX,
+        Role::MENU_ITEM_RADIO,
     ];
+    private const CLICKABLE_ROLES_MAP = [
+        Role::BUTTON => true,
+        Role::LINK => true,
+        Role::CHECK_BOX => true,
+        Role::RADIO => true,
+        Role::SWITCH => true,
+        Role::POP_UP_BUTTON => true,
+        Role::MENU_BUTTON => true,
+        Role::TOGGLE_BUTTON => true,
+        Role::TAB => true,
+        Role::DISCLOSURE => true,
+        Role::COLOR_WELL => true,
+        Role::MENU_ITEM => true,
+        Role::MENU_ITEM_CHECK_BOX => true,
+        Role::MENU_ITEM_RADIO => true,
+    ];
+
     private ?Transform $transformIdentity = null;
     private bool $animating = false;
     /** The time of frames for tests: nanoseconds, hrtime's when null. */
@@ -144,7 +189,9 @@ final class Runtime
     public ?Inspector $inspector = null;
     /** @var list<string> the mistakes found while building, the latest MAX_WARNINGS, which the inspector lists */
     public array $warnings = [];
+
     public const MAX_WARNINGS = 50;
+
     /** @var array<int, true> the ids of the duplicate keys told of */
     private array $dupKeys = [];
     /** A duplicate key throws, where it was given, rather than being told once: the tests'. */
@@ -161,13 +208,18 @@ final class Runtime
      */
     public function direction(): bool
     {
-        self::$envDirection ??= match (getenv('MYPHP_DIRECTION')) { 'ltr' => 1, 'rtl' => 2, default => 0 };
+        self::$envDirection ??= match (getenv('MYPHP_DIRECTION')) {
+            'ltr' => 1,
+            'rtl' => 2,
+            default => 0,
+        };
         return match (true) {
             self::$envDirection !== 0 => self::$envDirection === 2,
             $this->dirOverride !== 0 => $this->dirOverride === 2,
             default => $this->rightToLeft,
         };
     }
+
     /**
      * The values that move, by node id and key (the reference implementation's motions,
      * colorMotions, sequences and anims): kept while their node is built.
@@ -253,8 +305,10 @@ final class Runtime
     private array $lastOverlayIds = [];
     /** Whether a frame is being built: a change asks for another pass of it, else for a frame (changed()). */
     private bool $building = false;
+
     /** How far, in points, the pointer pressing a node moves before it drags it. */
     public const DRAG_START = 4;
+
     /**
      * The left press of the pointer: the node it
      * pressed, the innermost that takes the pointer under it last frame
@@ -328,9 +382,11 @@ final class Runtime
     private array $toasts = [];
     private int $nextToast = 0;
     private bool $toastsPaused = false;
+
     /** How long a toast shows, and one with an action, which the user needs time to reach; how many show at once (the reference implementation's toastTime, actionToastTime, toastLimit). */
     public const TOASTS = 3, TOAST_FOR = 4.0, ACTION_TOAST_FOR = 8.0;
     private const HOLD_DELAY = 0.4, HOLD_RATE = 0.08;
+
     /** A thumb being dragged: its state, the pointer's last y and content points per thumb point. */
     private ?array $drag = null;
     private int $lastFrame = 0;
@@ -370,38 +426,54 @@ final class Runtime
     /** Caret blinking: when it last restarted, and what the focused field looked like then. */
     private float $blinkStart = 0;
     private ?array $blinkSeen = null;
+
     public const BLINK = 0.5;
     /** After this long without edits the caret asks for no more frames, stopping on: it blinks on in the frames something else asks for. */
     public const BLINK_FOR = 30.0;
+
     private ?int $activated = null;
     /** The node the keys or assistive technology clicked this frame, whose tip goes. */
     private ?int $keyClicked = null;
     /** What was typed this frame at a focused control that is no field. */
     private string $typed = '';
     private float $typedAt = 0.0;
+
     /** Where a field's text starts from its edge: its border, a point, and the reference implementation's Padding(Space(1.5), Space(2.5)) inside it (a border takes room, as the reference implementation's): FIELD_INSET at the sides, FIELD_INSET_Y above and below the text of an area. */
     public const FIELD_INSET = 11.0, FIELD_INSET_Y = 7.0;
 
-    public function __construct(public Input $input, private ?TextMetrics $metrics = null)
-    {
+    public function __construct(
+        public Input $input,
+        private ?TextMetrics $metrics = null,
+    ) {
         $input->metrics = $metrics;
         $input->direct = $this->deliver(...);
         $input->commandEnabled = $this->commandEnabled(...);
         $this->openURL = fn(string $url) => null;
         $this->preferences = new Preferences();
         $clip = '';
-        $this->readClipboard = function () use (&$clip): string { return $clip; };
-        $data = new Data;
-        $this->writeClipboard = function (string $s) use (&$clip, &$data) { $clip = $s; $data = Data::text($s); };
+        $this->readClipboard = function () use (&$clip): string {
+            return $clip;
+        };
+        $data = new Data();
+        $this->writeClipboard = function (string $s) use (&$clip, &$data) {
+            $clip = $s;
+            $data = Data::text($s);
+        };
         $this->writeClipboardData = function (Data $d) use (&$clip, &$data) { // its text, and the data whole, as the reference implementation's headless host keeps
-            try { $clip = $d->read(Format::TEXT); } catch (FormatUnavailable) { $clip = ''; }
-            $data = $d->formats() === [] ? new Data : $d->materialize($d->formats());
+            try {
+                $clip = $d->read(Format::TEXT);
+            } catch (FormatUnavailable) {
+                $clip = '';
+            }
+            $data = $d->formats() === [] ? new Data() : $d->materialize($d->formats());
         };
         $this->readClipboardData = function (string ...$formats) use (&$data): Data {
             $have = array_values(array_intersect($data->formats(), $formats));
-            return $have === [] ? new Data : $data->materialize($have);
+            return $have === [] ? new Data() : $data->materialize($have);
         };
-        $this->clipboardFormats = function () use (&$data): array { return $data->formats(); };
+        $this->clipboardFormats = function () use (&$data): array {
+            return $data->formats();
+        };
         $this->selection = new TextSelection();
         $this->initMenus();
     }
@@ -425,13 +497,17 @@ final class Runtime
     /** Asks for a frame $seconds from now, for what changes then, as a caret's blink or a hover's delay: the earliest asked since the last frame began. */
     public function after(float $seconds): void
     {
-        $at = $this->clockNow() / 1e9 + max(0.0, $seconds);
+        $at = ($this->clockNow() / 1e9) + max(0.0, $seconds);
         if ($this->painting) { // a drawing's: a frame that paints again, unless something else changes before
-            if ($this->repaintAt === null || $at < $this->repaintAt) { $this->repaintAt = $at; }
+            if ($this->repaintAt === null || $at < $this->repaintAt) {
+                $this->repaintAt = $at;
+            }
             $this->paintAsked();
             return;
         }
-        if ($this->wakeAt === null || $at < $this->wakeAt) { $this->wakeAt = $at; }
+        if ($this->wakeAt === null || $at < $this->wakeAt) {
+            $this->wakeAt = $at;
+        }
     }
 
     /**
@@ -469,15 +545,22 @@ final class Runtime
     /** @internal Painter: whether a frame may paint parts again: no drag goes on, no inspector shows */
     public function mayPaintParts(): bool
     {
-        return $this->drag === null && $this->valueDrag === null && ($this->inspector === null || !$this->inspector->open);
+        return (
+            $this->drag === null
+            && $this->valueDrag === null
+            && ($this->inspector === null || !$this->inspector->open)
+        );
     }
 
     /** A drawing painting asked for frames: by itself, as its part, from a draw callback of the window's painting; else with the window whole. */
     private function paintAsked(): void
     {
         $this->paintAsks++;
-        if (!$this->inPart) { $this->untracked = true; }
+        if (!$this->inPart) {
+            $this->untracked = true;
+        }
     }
+
     /** Whether the next frame may paint the last one's nodes again rather than build the view, as only drawings asked for it; and the size, scale and zoom the view was built at. */
     private bool $redraw = false;
     private ?array $builtAt = null;
@@ -510,7 +593,9 @@ final class Runtime
     {
         $fns = $this->afterFrame;
         $this->afterFrame = [];
-        foreach ($fns as $fn) { $fn(); }
+        foreach ($fns as $fn) {
+            $fn();
+        }
     }
 
     /** Asks for the next frame as soon as the display can show it, for what moves (the reference implementation's AnimationFrame, Painter.AnimationFrame): while the frame is built (Context::animationFrame) or painted. */
@@ -550,11 +635,16 @@ final class Runtime
     public function pace(float $hz): ?int
     {
         // The next frame may only paint again while nothing but drawings asked for it: what else asks builds the view.
-        $this->redraw = !$this->needsFrame && ($this->repaintFull || $this->repaintRate > 0 || $this->repaintAt !== null);
+        $this->redraw =
+            !$this->needsFrame && ($this->repaintFull || $this->repaintRate > 0 || $this->repaintAt !== null);
         $this->pushedSeen = $this->input->pushed;
-        if ($this->needsFrame || $this->repaintFull) { return 1; }
-        if ($this->repaintRate <= 0) { return null; }
-        return $hz > 0 ? max(1, (int)($hz / $this->repaintRate + 0.05)) : 1; // a display of 59.94 Hz draws 30 frames a second every 2
+        if ($this->needsFrame || $this->repaintFull) {
+            return 1;
+        }
+        if ($this->repaintRate <= 0) {
+            return null;
+        }
+        return $hz > 0 ? max(1, (int) (($hz / $this->repaintRate) + 0.05)) : 1; // a display of 59.94 Hz draws 30 frames a second every 2
     }
 
     /** Whether the frame pace() asked for only paints again: the drawings alone asked for it. @internal Window */
@@ -572,8 +662,15 @@ final class Runtime
      */
     public function mayRepaint(array $at): bool
     {
-        return $this->redraw && !$this->needsFrame && $this->input->pushed === $this->pushedSeen && $this->input->events === [] && $this->builtAt === [...$at, $this->frameZoom]
-            && $this->opened === [] && ($this->inspector === null || !$this->inspector->open);
+        return (
+            $this->redraw
+            && !$this->needsFrame
+            && $this->input->pushed === $this->pushedSeen
+            && $this->input->events === []
+            && $this->builtAt === [...$at, $this->frameZoom]
+            && $this->opened === []
+            && ($this->inspector === null || !$this->inspector->open)
+        );
     }
 
     /**
@@ -587,7 +684,10 @@ final class Runtime
     {
         $this->now = $this->clockNow();
         $this->lastFrame = hrtime(true);
-        $this->repaintFull = false; $this->repaintAt = null; $this->repaintRate = 0.0; $this->redraw = false;
+        $this->repaintFull = false;
+        $this->repaintAt = null;
+        $this->repaintRate = 0.0;
+        $this->redraw = false;
         $this->windowAsks = [];
     }
 
@@ -600,7 +700,7 @@ final class Runtime
     /** Whether a refresh $elapsed seconds after the last frame began is when a frame that comes every $every refreshes of a display of $hz is due: half a refresh early at most, as refreshes come a little late or early. @internal Metal */
     public static function due(int $every, float $elapsed, float $hz): bool
     {
-        return $every <= 1 || $hz <= 0 || $elapsed >= ($every - 0.5) / $hz;
+        return $every <= 1 || $hz <= 0 || $elapsed >= (($every - 0.5) / $hz);
     }
 
     /**
@@ -611,16 +711,23 @@ final class Runtime
     public function frame(callable $build): Node
     {
         $this->inspector?->startFrame();
-        foreach (array_splice($this->opened, 0) as $fn) { $fn(); } // what came of the URLs opened
+        foreach (array_splice($this->opened, 0) as $fn) {
+            $fn();
+        } // what came of the URLs opened
         $this->clicks = [];
         $this->rightClicks = [];
-        $this->middleClicks = []; $this->magnifies = []; $this->forceClicks = [];
+        $this->middleClicks = [];
+        $this->magnifies = [];
+        $this->forceClicks = [];
         $this->doubleClicks = [];
         $this->slid = [];
         $this->steps = [];
         $this->jumps = [];
-        $this->keys = []; $this->keyUps = []; $this->buttonPresses = [];
-        $this->presses = []; $this->keyClicked = null;
+        $this->keys = [];
+        $this->keyUps = [];
+        $this->buttonPresses = [];
+        $this->presses = [];
+        $this->keyClicked = null;
         $this->wheeled = false;
         $this->windowAsks = [];
         [$this->overlayAskers, $this->overlayAsked] = [$this->overlayAsked, []];
@@ -638,7 +745,12 @@ final class Runtime
         foreach ($this->scrolls as $state) {
             $state->glide($dt, $this->now);
         }
-        $this->wakeAt = null; $this->animating = false; $this->repaintRate = 0.0; $this->repaintFull = false; $this->repaintAt = null; $this->redraw = false; // what this frame's build and paint ask for
+        $this->wakeAt = null;
+        $this->animating = false;
+        $this->repaintRate = 0.0;
+        $this->repaintFull = false;
+        $this->repaintAt = null;
+        $this->redraw = false; // what this frame's build and paint ask for
         $this->glideWheels();
         $events = $this->input->events;
         foreach ($this->input->events as $e) { // what a node taking its input as it comes took never came here (Input::push)
@@ -657,7 +769,11 @@ final class Runtime
                         $this->buttonPresses[] = [$e[3], $e[1], $e[2]];
                         break;
                     }
-                    if (($t = $this->pressTarget($e[1], $e[2])) !== null && isset($this->menuNodes[$t]) && ($this->menuNodes[$t] & 2) !== 0) {
+                    if (
+                        ($t = $this->pressTarget($e[1], $e[2])) !== null
+                        && isset($this->menuNodes[$t])
+                        && ($this->menuNodes[$t] & 2) !== 0
+                    ) {
                         $this->pressAt($e[1], $e[2]); // the focus as any press moves it, none inside what keeps it (Node::keepFocus), as the reference implementation's pointerDown
                         $this->openMenuButton($t); // a menu button's menu opens as it goes down, and takes the release
                         $this->menuRelease = true;
@@ -677,7 +793,9 @@ final class Runtime
                         break; // a selection starts: the paragraph pressed has the focus
                     }
                     $this->presses[] = [$e[1], $e[2]];
-                    if ($this->touchMode) { $this->touchPressAt = hrtime(true) / 1e9; } // its pressed look waits (touchSettling)
+                    if ($this->touchMode) {
+                        $this->touchPressAt = hrtime(true) / 1e9;
+                    } // its pressed look waits (touchSettling)
                     $this->pressMods = ($e[5] ?? 0) & Key::MODIFIERS;
                     $this->pressAt($e[1], $e[2], $e[4] < 2);
                     if ($e[4] >= 2 && $this->focus !== null && isset($this->fields[$this->focus])) {
@@ -685,13 +803,23 @@ final class Runtime
                     }
                     $this->hold = [$e[1], $e[2], $this->now / 1e9, 0, false, $e[1], $e[2]];
                     foreach ($this->steppers as $id => $_) { // a press on a stepper's half steps it at once, though released before the frame is built
-                        if (!isset($this->disabledIds[$id]) && ($dir = $this->holding($id)) !== 0) { $this->steps[$id] = ($this->steps[$id] ?? 0) + $dir; $this->hold[3] = 1; }
+                        if (!isset($this->disabledIds[$id]) && ($dir = $this->holding($id)) !== 0) {
+                            $this->steps[$id] = ($this->steps[$id] ?? 0) + $dir;
+                            $this->hold[3] = 1;
+                        }
                     }
-                    $this->pointerPress = ['id' => $this->pressTarget($e[1], $e[2]), 'track' => new DragTrack($e[6] ?? $this->now, $e[1], $e[2]), 'down' => true, 'released' => false, 'v' => [0.0, 0.0], 'chain' => $this->hitChain($e[1], $e[2])];
+                    $this->pointerPress = [
+                        'id' => $this->pressTarget($e[1], $e[2]),
+                        'track' => new DragTrack($e[6] ?? $this->now, $e[1], $e[2]),
+                        'down' => true,
+                        'released' => false,
+                        'v' => [0.0, 0.0],
+                        'chain' => $this->hitChain($e[1], $e[2]),
+                    ];
                     $this->pressDragger = $this->pressDragger($this->pointerPress['id']);
                     $this->pressDraggable = $this->draggableAround($this->pointerPress['id']);
                     foreach ($this->sliders as $id => $r) {
-                        if ($e[1] >= $r[0] && $e[1] < $r[0] + $r[2] && $e[2] >= $r[1] && $e[2] < $r[1] + $r[3]) {
+                        if ($e[1] >= $r[0] && $e[1] < ($r[0] + $r[2]) && $e[2] >= $r[1] && $e[2] < ($r[1] + $r[3])) {
                             $this->sliding = $id;
                             $this->slideTo($id, $e[1], $e[2]);
                         }
@@ -717,12 +845,16 @@ final class Runtime
                         $p['down'] = false;
                         $p['released'] = $p['track']->n > 1; // a press that moved ends a drag; a click does not
                         $p['v'] = $p['track']->velocity($e[6] ?? $this->now); // timed by the events, the frame's time for those without (a test's)
-                        $moved = $moved || ($p['id'] !== null && isset($this->draggables[$p['id']]) && $p['track']->far); // it moved the node (Context::draggable): no click
+                        $moved = $moved || $p['id'] !== null && isset($this->draggables[$p['id']]) && $p['track']->far; // it moved the node (Context::draggable): no click
                     }
                     unset($p);
                     if ($this->drag !== null) {
                         $this->drag = null; // releasing the thumb is not a click
-                    } elseif ($e[3] === 1) { $this->rightClicks[] = [$e[1], $e[2]]; } elseif ($e[3] === 2) { $this->middleClicks[] = [$e[1], $e[2]]; } elseif (!$moved && $pressedHere) {
+                    } elseif ($e[3] === 1) {
+                        $this->rightClicks[] = [$e[1], $e[2]];
+                    } elseif ($e[3] === 2) {
+                        $this->middleClicks[] = [$e[1], $e[2]];
+                    } elseif (!$moved && $pressedHere) {
                         if ($this->pendingTouchField !== null) {
                             [$fid, $fx, $fy] = $this->pendingTouchField;
                             if (isset($this->fields[$fid])) {
@@ -731,7 +863,12 @@ final class Runtime
                                 $this->placeCaret($fid, $fx, $fy, false);
                             }
                         }
-                        $this->clicks[] = [$e[1], $e[2], ($e[5] ?? 0) & Key::MODIFIERS, $this->clickTakers($e[1], $e[2])];
+                        $this->clicks[] = [
+                            $e[1],
+                            $e[2],
+                            ($e[5] ?? 0) & Key::MODIFIERS,
+                            $this->clickTakers($e[1], $e[2]),
+                        ];
                     }
                     $this->pendingTouchField = null;
                     break;
@@ -751,8 +888,13 @@ final class Runtime
                         if ($state instanceof ListState && !$horizontal) {
                             // As far through the rows as the thumb along its track, from where it started, though the rows measured
                             // meanwhile change how far they go; the end of the track shows the end.
-                            $along = ($reach > 0 ? $from / $reach : 0.0) + ($travel > 0 ? ($e[2] - $last) / $travel : 0.0);
-                            if ($along >= 1) { $state->scrollToEnd(); } else { $state->scrollToOffset(max(0.0, $along) * $state->extent()[1]); }
+                            $along =
+                                ($reach > 0 ? $from / $reach : 0.0) + ($travel > 0 ? ($e[2] - $last) / $travel : 0.0);
+                            if ($along >= 1) {
+                                $state->scrollToEnd();
+                            } else {
+                                $state->scrollToOffset(max(0.0, $along) * $state->extent()[1]);
+                            }
                         } elseif ($horizontal) {
                             $state->scrollByX(($e[1] - $last) * $ratio);
                             $this->drag[1] = $e[1];
@@ -767,39 +909,71 @@ final class Runtime
                     }
                     break;
                 case 'scroll':
-                    $this->scrollAt($e[1], $e[2], $e[3], $e[4], $e[5] ?? true, $e[6] ?? false, (int)($e[7] ?? 0));
+                    $this->scrollAt($e[1], $e[2], $e[3], $e[4], $e[5] ?? true, $e[6] ?? false, (int) ($e[7] ?? 0));
                     $this->wheeled = true;
                     if ($this->touchMode) {
                         $this->pendingTouchField = null;
-                        $this->touchScrollUntil = $this->now / 1e9 + 0.65;
+                        $this->touchScrollUntil = ($this->now / 1e9) + 0.65;
                     }
                     break; // ['scroll', x, y, dx, dy, precise]: a mouse wheel's notches are not precise
                 case 'scrollEnd': // a finger that scrolled lifted (the phone Windows): what it pulled past a top is let go (Context::refreshable)
                     $this->fingerScroll = null;
                     foreach ($this->scrolls as $state) {
-                        if ($state instanceof ScrollState && $state->pull > 0) { $state->released = true; $this->changed(); }
+                        if ($state instanceof ScrollState && $state->pull > 0) {
+                            $state->released = true;
+                            $this->changed();
+                        }
                     }
                     break;
-                case 'magnify': $this->magnifies[] = [$e[1], $e[2], (float)$e[3], (int)$e[4]]; break;
+                case 'magnify':
+                    $this->magnifies[] = [$e[1], $e[2], (float) $e[3], (int) $e[4]];
+                    break;
                 case 'pressure':
-                    if ($e[3] >= 2 && $this->pressureStage < 2) { $this->forceClicks[] = [$e[1], $e[2]]; } // once, as it goes deep
-                    $this->pressureStage = (int)$e[3];
+                    if ($e[3] >= 2 && $this->pressureStage < 2) {
+                        $this->forceClicks[] = [$e[1], $e[2]];
+                    } // once, as it goes deep
+                    $this->pressureStage = (int) $e[3];
                     break;
                 case 'key':
-                    if ($e[2] === Key::ESCAPE && ($e[3] & Key::MODIFIERS) === 0 && $this->valueDrag !== null && !$this->valueDrag['canceled']) {
+                    if (
+                        $e[2] === Key::ESCAPE
+                        && ($e[3] & Key::MODIFIERS) === 0
+                        && $this->valueDrag !== null
+                        && !$this->valueDrag['canceled']
+                    ) {
                         if ($this->valueDrag['native']) {
                             ($this->cancelDataDrag)(); // the system's: its end clears it
                         } else {
-                            $this->valueDrag['canceled'] = true; $this->valueDrag['over'] = null; // Escape gives up the drag
+                            $this->valueDrag['canceled'] = true;
+                            $this->valueDrag['over'] = null; // Escape gives up the drag
                         }
                         break;
                     }
-                    $this->keys[] = [$e[1], $e[2], $e[3] & Key::MODIFIERS, false, $e[5] ?? $e[1], (bool)($e[4] ?? false)]; // and what it types without its modifiers (charactersIgnoringModifiers), whether it repeats
-                    if ((($e[2] === Key::CONTEXT_MENU && ($e[3] & Key::MODIFIERS) === 0) || ($e[2] === Key::F10 && ($e[3] & Key::MODIFIERS) === Key::SHIFT)) && $this->menuKey()) {
+                    $this->keys[] = [
+                        $e[1],
+                        $e[2],
+                        $e[3] & Key::MODIFIERS,
+                        false,
+                        $e[5] ?? $e[1],
+                        (bool) ($e[4] ?? false),
+                    ]; // and what it types without its modifiers (charactersIgnoringModifiers), whether it repeats
+                    if (
+                        (
+                            $e[2] === Key::CONTEXT_MENU
+                            && ($e[3] & Key::MODIFIERS) === 0
+                            || $e[2] === Key::F10
+                            && ($e[3] & Key::MODIFIERS) === Key::SHIFT
+                        )
+                        && $this->menuKey()
+                    ) {
                         $this->keys[array_key_last($this->keys)][3] = true; // the menu key or Shift+F10 opens the focused node's context menu
                         break;
                     }
-                    if (($e[3] & Key::MODIFIERS) === Key::COMMAND && in_array(strtolower($e[1]), ['a', 'c'], true) && $this->textSelectionCommand(strtolower($e[1]) === 'a' ? 'selectAll' : 'copy')) {
+                    if (
+                        ($e[3] & Key::MODIFIERS) === Key::COMMAND
+                        && in_array(strtolower($e[1]), ['a', 'c'], true)
+                        && $this->textSelectionCommand(strtolower($e[1]) === 'a' ? 'selectAll' : 'copy')
+                    ) {
                         $this->keys[array_key_last($this->keys)][3] = true; // Cmd+A and Cmd+C on selectable text
                     }
                     break;
@@ -807,7 +981,14 @@ final class Runtime
                     $this->keyUps[] = [$e[1], $e[2], $e[3] & Key::MODIFIERS, $e[4] ?? $e[1]];
                     break;
                 case 'edit': // an editing command of the menus with no node taking its input: the focused field's, or Copy and Select All on selectable text
-                    if ($this->focus !== null && isset($this->fields[$this->focus]) && !($this->fields[$this->focus][0]->readOnly && in_array($e[1], ['paste', 'pasteAndMatchStyle', 'cut', 'undo', 'redo'], true))) {
+                    if (
+                        $this->focus !== null
+                        && isset($this->fields[$this->focus])
+                        && !(
+                            $this->fields[$this->focus][0]->readOnly
+                            && in_array($e[1], ['paste', 'pasteAndMatchStyle', 'cut', 'undo', 'redo'], true)
+                        )
+                    ) {
                         $this->editCommand($this->focus, $e[1], $e[2] ?? null);
                     } elseif (!$this->textSelectionCommand($e[1]) && !$this->undoCommand($e[1], true)) {
                         $this->commandKey($e[1]);
@@ -821,20 +1002,39 @@ final class Runtime
                 case 'insert':
                     if ($this->focus !== null && isset($this->fields[$this->focus]) && $this->keys !== []) {
                         $this->keys[array_key_last($this->keys)][3] = true; // typed into the field
-                    } elseif ($e[1] === ' ' && $this->focus !== null && (($this->menuNodes[$this->focus] ?? 0) & 2) !== 0) {
+                    } elseif (
+                        $e[1] === ' '
+                        && $this->focus !== null
+                        && (($this->menuNodes[$this->focus] ?? 0) & 2) !== 0
+                    ) {
                         $this->openMenuButton($this->focus, true); // and Space
-                        if ($this->keys !== []) { $this->keys[array_key_last($this->keys)][3] = true; }
-                    } elseif ($e[1] === ' ' && $this->focus !== null && !isset($this->fields[$this->focus]) && $this->now / 1e9 - $this->typedAt >= 1.0) {
+                        if ($this->keys !== []) {
+                            $this->keys[array_key_last($this->keys)][3] = true;
+                        }
+                    } elseif (
+                        $e[1] === ' '
+                        && $this->focus !== null
+                        && !isset($this->fields[$this->focus])
+                        && (($this->now / 1e9) - $this->typedAt) >= 1.0
+                    ) {
                         $this->activated = $this->focus; // space presses a focused button; within a second of letters typed at it, it is typed too
                         $this->focusVisible = true;
-                        if ($this->keys !== []) { $this->keys[array_key_last($this->keys)][3] = true; }
+                        if ($this->keys !== []) {
+                            $this->keys[array_key_last($this->keys)][3] = true;
+                        }
                     } elseif ($this->focus !== null && !isset($this->fields[$this->focus])) {
                         $this->typed .= $e[1]; // typed at a focused control: a time input's segment takes digits (typed())
-                        if ($this->keys !== []) { $this->keys[array_key_last($this->keys)][3] = true; }
+                        if ($this->keys !== []) {
+                            $this->keys[array_key_last($this->keys)][3] = true;
+                        }
                     }
                     break;
-                case 'accessOn': $this->accessibilityOn(); break; // assistive technology asked for the window
-                case 'access': $this->accessAction($e[1], $e[2], $e[3] ?? '', $e[4] ?? 0, $e[5] ?? 0); break; // ['access', id, AccessNode action, text, from, to]
+                case 'accessOn':
+                    $this->accessibilityOn();
+                    break; // assistive technology asked for the window
+                case 'access':
+                    $this->accessAction($e[1], $e[2], $e[3] ?? '', $e[4] ?? 0, $e[5] ?? 0);
+                    break; // ['access', id, AccessNode action, text, from, to]
             }
         }
         $this->input->events = [];
@@ -845,28 +1045,48 @@ final class Runtime
         $this->clickable = []; // this frame's build asks again
         $this->swipeActionsOf = [];
         $this->steppers = []; // the keys above used last frame's; this frame's build registers again
-        $wasFocus = $this->focus; $lastOverlays = $this->overlayIds; $this->overlayIds = [];
+        $wasFocus = $this->focus;
+        $lastOverlays = $this->overlayIds;
+        $this->overlayIds = [];
         $this->lastOverlayIds = $lastOverlays;
         $this->building = true;
         for ($pass = 0; $pass < 3; $pass++) {
             $this->consumed = false;
             $this->pass = $pass;
-            $this->kept = []; $this->routers = [];
+            $this->kept = [];
+            $this->routers = [];
             $this->uses = [];
             $this->actions = [];
-            if (isset($root)) { self::detach($root, $this->frameNumber); } // the pass before's tree, which this one replaces
+            if (isset($root)) {
+                self::detach($root, $this->frameNumber);
+            } // the pass before's tree, which this one replaces
             $this->frameZoom = $this->zoom; // the size the pass builds at: a zoom set in the one before builds again (setZoom)
-            $root = Reactive\Observer::run($this->rootScope(), $build instanceof Closure ? $build : Closure::fromCallable($build));
+            $root = Reactive\Observer::run(
+                $this->rootScope(),
+                $build instanceof Closure ? $build : Closure::fromCallable($build),
+            );
             if ($this->enterToggle !== null) { // Enter at a toggle no shortcut took presses it
                 foreach ($this->keys as $i => $k) {
-                    if (!$k[3] && ($k[1] === Key::RETURN || $k[1] === Key::ENTER) && $k[2] === 0) { $this->keys[$i][3] = true; $this->activated = $this->enterToggle; $this->consumed = true; }
+                    if (!$k[3] && ($k[1] === Key::RETURN || $k[1] === Key::ENTER) && $k[2] === 0) {
+                        $this->keys[$i][3] = true;
+                        $this->activated = $this->enterToggle;
+                        $this->consumed = true;
+                    }
                 }
                 $this->enterToggle = null;
             }
-            if ($this->applyFocusRequests()) { $this->consumed = true; }
-            if ($this->focusFields !== [] && $this->applyFocusBindings()) { $this->consumed = true; }
-            if ($this->runActions()) { $this->consumed = true; } // what they changed shows in another pass
-            if ($this->geometryChanged()) { $this->consumed = true; } // a GeometryReader built for a size it was not laid out to: built again with it, before the frame shows
+            if ($this->applyFocusRequests()) {
+                $this->consumed = true;
+            }
+            if ($this->focusFields !== [] && $this->applyFocusBindings()) {
+                $this->consumed = true;
+            }
+            if ($this->runActions()) {
+                $this->consumed = true;
+            } // what they changed shows in another pass
+            if ($this->geometryChanged()) {
+                $this->consumed = true;
+            } // a GeometryReader built for a size it was not laid out to: built again with it, before the frame shows
             $this->passes = $pass + 1;
             if (!$this->consumed) {
                 break;
@@ -875,20 +1095,28 @@ final class Runtime
             $this->rightClicks = [];
             $this->middleClicks = [];
             $this->doubleClicks = [];
-            $this->keyUps = []; $this->buttonPresses = []; // the pass told them
+            $this->keyUps = [];
+            $this->buttonPresses = []; // the pass told them
             if ($this->pointerPress !== null) {
                 $this->pointerPress['released'] = false; // the pass handled the release
             }
-            $this->dropped = []; $this->dataDropped = []; $this->filesDropped = [];
+            $this->dropped = [];
+            $this->dataDropped = [];
+            $this->filesDropped = [];
         }
         $this->building = false;
         $this->input->zoom = $this->frameZoom; // the pointer hits what the frame shows
         $this->commitFocusBindings();
         $this->revealIDs = []; // the frame's last pass showed them
         $this->resolveMenu();
-        $this->dropped = []; $this->dataDropped = []; $this->filesDropped = []; // dropped on nodes the frame did not build
+        $this->dropped = [];
+        $this->dataDropped = [];
+        $this->filesDropped = []; // dropped on nodes the frame did not build
         foreach ($this->keys as $i => $k) { // Escape hides the tip that shows, before what else takes it
-            if ($this->tip !== null && !$k[3] && $k[1] === Key::ESCAPE && $k[2] === 0) { $this->dismissTip(); $this->keys[$i][3] = true; }
+            if ($this->tip !== null && !$k[3] && $k[1] === Key::ESCAPE && $k[2] === 0) {
+                $this->dismissTip();
+                $this->keys[$i][3] = true;
+            }
         }
         if ($this->escape !== null) {
             foreach ($this->keys as $k) {
@@ -906,7 +1134,9 @@ final class Runtime
         }
         $keyScrolled = false;
         foreach ($this->keys as $k) { // a key nothing took scrolls, as browsers'
-            if (!$k[3] && $this->scrollKey($k[1], $k[2])) { $keyScrolled = true; }
+            if (!$k[3] && $this->scrollKey($k[1], $k[2])) {
+                $keyScrolled = true;
+            }
         }
         // What the frame moves under a pointer standing still hovers: a row taking the place of one
         // removed sends no event that would. The control under it, by last frame's rects and by this frame's: another
@@ -923,7 +1153,11 @@ final class Runtime
         $this->hitTestables = [];
         $this->clear = [];
         $this->order = [];
-        $this->barrier = 0; $this->counter = 0; $this->overlays = []; $this->handles = []; $this->links = [];
+        $this->barrier = 0;
+        $this->counter = 0;
+        $this->overlays = [];
+        $this->handles = [];
+        $this->links = [];
         $this->sliders = [];
         $this->scrolls = [];
         $this->scrollAxes = [];
@@ -931,45 +1165,88 @@ final class Runtime
         $this->areas = [];
         $this->tips = [];
         $this->cursor = Cursor::Default;
-        $this->focusables = []; $this->toggles = [];
-        $this->memberOf = []; $this->groups = [];
+        $this->focusables = [];
+        $this->toggles = [];
+        $this->memberOf = [];
+        $this->groups = [];
         $this->fields = [];
-        $this->inputs = []; $this->textClients = []; $this->keepers = [];
+        $this->inputs = [];
+        $this->textClients = [];
+        $this->keepers = [];
         $this->lists = [];
         $this->needsFrame = false;
-        $this->shown = []; $this->worlds = []; $this->visible = []; $this->clippedBy = []; $this->clipAxes = []; $this->carets = [];
-        $this->parents = []; $this->inertIds = []; $this->passing = []; $this->disabledIds = []; $this->attachedTo = []; $this->targets = []; $this->focusedViews = []; $this->draggables = []; $this->dragSources = []; $this->dropTargets = [];
-        $this->dataSources = []; $this->dataTargets = []; $this->fileTargets = [];
+        $this->shown = [];
+        $this->worlds = [];
+        $this->visible = [];
+        $this->clippedBy = [];
+        $this->clipAxes = [];
+        $this->carets = [];
+        $this->parents = [];
+        $this->inertIds = [];
+        $this->passing = [];
+        $this->disabledIds = [];
+        $this->attachedTo = [];
+        $this->targets = [];
+        $this->focusedViews = [];
+        $this->draggables = [];
+        $this->dragSources = [];
+        $this->dropTargets = [];
+        $this->dataSources = [];
+        $this->dataTargets = [];
+        $this->fileTargets = [];
         $this->forgetSelectable();
-        $this->menuNodes = []; $this->menuRtl = []; $this->menuAnchors = [];
+        $this->menuNodes = [];
+        $this->menuRtl = [];
+        $this->menuAnchors = [];
         $this->modal = null;
         $this->record($root);
         $this->memoSweep();
         if ($still && $this->pressTarget($this->input->mouseX, $this->input->mouseY) !== $wasUnder) {
             $this->needsFrame = true;
         }
-        if ($this->drag !== null || ($this->input->mouseInside && $this->overScrollbar($this->input->mouseX, $this->input->mouseY))) {
+        if (
+            $this->drag !== null
+            || $this->input->mouseInside && $this->overScrollbar($this->input->mouseX, $this->input->mouseY)
+        ) {
             $this->cursor = Cursor::Default; // a scroll bar's track, and its thumb dragged wherever the pointer goes, show the arrow, not the cursor of the text under it
         }
         $this->syncTextSelection();
         foreach ($this->locals as $id => $_) { // a node not built takes its state with it, but in a page a router keeps
-            if (!isset($this->rects[$id]) && !$this->keptAlive($id)) { unset($this->locals[$id]); }
+            if (!isset($this->rects[$id]) && !$this->keptAlive($id)) {
+                unset($this->locals[$id]);
+            }
         }
         foreach ($this->lifecycles as $id => $_) { // a view gone: its onDisappear (Declarative\Lifecycle's destructor)
-            if (!isset($this->rects[$id]) && !$this->keptAlive($id)) { unset($this->lifecycles[$id]); }
+            if (!isset($this->rects[$id]) && !$this->keptAlive($id)) {
+                unset($this->lifecycles[$id]);
+            }
         }
         foreach ($this->blurLayers as $id => $_) {
-            if (!isset($this->rects[$id])) { unset($this->blurLayers[$id]); }
+            if (!isset($this->rects[$id])) {
+                unset($this->blurLayers[$id]);
+            }
         }
         foreach ($this->pageOf as $id => $_) {
-            if (!isset($this->rects[$id]) && !$this->keptAlive($id)) { unset($this->pageOf[$id]); }
+            if (!isset($this->rects[$id]) && !$this->keptAlive($id)) {
+                unset($this->pageOf[$id]);
+            }
         }
         $this->lastRouters = array_flip($this->routers);
         if ($this->valueDrag !== null && $this->valueDrag['native'] && !isset($this->rects[$this->valueDrag['src']])) {
             ($this->cancelDataDrag)(); // its source went: its end clears it
         }
         $this->syncDropFormats();
-        foreach ([&$this->motions, &$this->colorMotions, &$this->given, &$this->sequences, &$this->loops, &$this->timelines, &$this->poses, &$this->contents, &$this->dragRecs] as &$moving) {
+        foreach ([
+            &$this->motions,
+            &$this->colorMotions,
+            &$this->given,
+            &$this->sequences,
+            &$this->loops,
+            &$this->timelines,
+            &$this->poses,
+            &$this->contents,
+            &$this->dragRecs,
+        ] as &$moving) {
             if ($moving !== []) {
                 $moving = array_intersect_key($moving, $this->rects); // a node not built takes its values with it
             }
@@ -978,17 +1255,31 @@ final class Runtime
         if ($this->focus !== null && !$this->reachable($this->focus)) { // the focus was behind what now blocks it: into its first control, or none
             $this->focus = array_find($this->focusables, $this->reachable(...));
         }
-        $this->needsFrame = $this->needsFrame || $this->zoom !== $this->frameZoom // zoomed in the last pass: built at the new size in the next frame
-            || $keyScrolled || $this->animating || ($this->hold[4] ?? false) // a held stepper keeps stepping
+        $this->needsFrame =
+            $this->needsFrame
+            || $this->zoom !== $this->frameZoom // zoomed in the last pass: built at the new size in the next frame
+            || $keyScrolled
+            || $this->animating
+            || ($this->hold[4] ?? false) // a held stepper keeps stepping
             || ($this->inspector?->stale() ?? false); // the inspector shows the nodes of this frame in the next
         $this->showTip();
         foreach ($this->overlayIds as $id => $_) { // an overlay born this frame notes who had the focus
-            if (!isset($lastOverlays[$id]) && !isset($this->openers[$id])) { $this->openers[$id] = $wasFocus; }
+            if (!isset($lastOverlays[$id]) && !isset($this->openers[$id])) {
+                $this->openers[$id] = $wasFocus;
+            }
         }
         foreach ($this->openers as $id => $opener) { // one gone with the focus inside gives it back
-            if (isset($this->overlayIds[$id])) { continue; }
+            if (isset($this->overlayIds[$id])) {
+                continue;
+            }
             unset($this->openers[$id]);
-            if (($this->focus === null || !isset($this->rects[$this->focus])) && $opener !== null && isset($this->rects[$opener])) { $this->focus = $opener; }
+            if (
+                ($this->focus === null || !isset($this->rects[$this->focus]))
+                && $opener !== null
+                && isset($this->rects[$opener])
+            ) {
+                $this->focus = $opener;
+            }
         }
         if ($this->focus !== null && !isset($this->rects[$this->focus])) {
             $this->focus = null; // the focused node was not built this frame
@@ -996,14 +1287,22 @@ final class Runtime
         $this->input->focus = null;
         $this->input->caretAt = null;
         $was = $this->input->client;
-        [$this->input->client, $this->input->inputMethod] = $this->focus !== null && isset($this->textClients[$this->focus]) ? $this->textClients[$this->focus] : [null, true];
+        [$this->input->client, $this->input->inputMethod] = $this->focus !== null
+        && isset($this->textClients[$this->focus])
+            ? $this->textClients[$this->focus]
+            : [null, true];
         if ($was !== null && $was !== $this->input->client && $was->markedRange() !== null) {
             $was->unmarkText(); // the focus left it composing: what was composed stays, no longer marked
         }
-        if ($this->input->client !== null) { $this->input->clientOrigin = [$this->rects[$this->focus][0], $this->rects[$this->focus][1]]; }
+        if ($this->input->client !== null) {
+            $this->input->clientOrigin = [$this->rects[$this->focus][0], $this->rects[$this->focus][1]];
+        }
         $this->input->world = $this->focus !== null ? $this->worldOf($this->focus) : Affine::identity(); // the caret and the client's rectangles show through the focused node's transforms
-        $this->input->textCaret = $this->input->client === null && $this->focus !== null ? ($this->carets[$this->focus] ?? null) : null;
-        if ($this->input->textCaret === null) { $this->input->composing = ''; }
+        $this->input->textCaret =
+            $this->input->client === null && $this->focus !== null ? $this->carets[$this->focus] ?? null : null;
+        if ($this->input->textCaret === null) {
+            $this->input->composing = '';
+        }
         if ($this->focus !== null && isset($this->fields[$this->focus])) {
             [$state, $tx, $ty, $lh, $size, $width] = $this->fields[$this->focus];
             $this->input->focus = $state;
@@ -1023,7 +1322,9 @@ final class Runtime
         } else {
             $this->blinkSeen = null;
         }
-        if ($this->root !== null && $this->root !== $root) { self::detach($this->root, $this->frameNumber); } // the frame before's, which nothing draws or asks again
+        if ($this->root !== null && $this->root !== $root) {
+            self::detach($this->root, $this->frameNumber);
+        } // the frame before's, which nothing draws or asks again
         $this->root = $root;
         $this->describe();
         $this->showMenu();
@@ -1040,17 +1341,21 @@ final class Runtime
     {
         $stack = [$root];
         while (($n = array_pop($stack)) !== null) {
-            if ($n->placed === $frame) { continue; } // a memo's, placed again in the tree that replaces this one (Context::memo)
+            if ($n->placed === $frame) {
+                continue;
+            } // a memo's, placed again in the tree that replaces this one (Context::memo)
             $n->context = null;
-            foreach ($n->kids as $k) { $stack[] = $k; }
+            foreach ($n->kids as $k) {
+                $stack[] = $k;
+            }
         }
     }
 
     /** Whether the focused field's caret is in the shown half of its blink: it blinks for as long as frames come, an animation's after it has rested too, as the reference implementation's and the Mac's. */
     public function caretVisible(): bool
     {
-        $phase = hrtime(true) / 1e9 - $this->blinkStart;
-        return ((int)floor($phase / self::BLINK)) % 2 === 0;
+        $phase = (hrtime(true) / 1e9) - $this->blinkStart;
+        return ((int) floor($phase / self::BLINK) % 2) === 0;
     }
 
     private bool $tipPending = false;
@@ -1067,28 +1372,36 @@ final class Runtime
                     $this->deliver($up);
                 }
                 $this->input->mouseDown = false;
-                if ($this->pointerPress !== null) { $this->pointerPress['down'] = false; }
-                $this->sliding = null; $this->hold = null; $this->captured = null;
+                if ($this->pointerPress !== null) {
+                    $this->pointerPress['down'] = false;
+                }
+                $this->sliding = null;
+                $this->hold = null;
+                $this->captured = null;
                 $this->needsFrame = true;
             }
         }
         $changed = $on !== $this->windowFocus;
         $this->windowFocus = $on;
-        if ($changed) { $this->pauseToasts(false); } // the toasts' time stops with the window in the background, from now
+        if ($changed) {
+            $this->pauseToasts(false);
+        } // the toasts' time stops with the window in the background, from now
     }
 
     /** The tip of the innermost node under the pointer, as a press left it ('' for none, or one of its own, which the view draws): what a window whose system shows tips gives it (Platform\NativeTips). */
     public function hoverTip(): string
     {
         $h = $this->tipHover;
-        return $h === null || $h === $this->tipDismissed || isset($this->disabledIds[$h]) ? '' : ($this->tips[$h] ?? '');
+        return $h === null || $h === $this->tipDismissed || isset($this->disabledIds[$h]) ? '' : $this->tips[$h] ?? '';
     }
 
     /** Hides the tip that shows until neither the pointer nor the focus is on its node. */
     public function dismissTip(): void
     {
         $this->tipDismissed = $this->tipAnchor;
-        $this->tip = null; $this->tipAnchor = null; $this->tipByFocus = false;
+        $this->tip = null;
+        $this->tipAnchor = null;
+        $this->tipByFocus = false;
     }
 
     /**
@@ -1102,45 +1415,86 @@ final class Runtime
     private function showTip(): void
     {
         $now = $this->now / 1e9; // the frame's time: a test's clock
-        if ($this->tip !== null) { $this->tipLastShown = $now; } // the tip of the last frame showed until now
+        if ($this->tip !== null) {
+            $this->tipLastShown = $now;
+        } // the tip of the last frame showed until now
         $hover = null;
         foreach ($this->tips as $id => $_) {
-            if ($this->hovered($id) && !isset($this->disabledIds[$id])) { $hover = $id; } // the innermost, built after those around it
+            if ($this->hovered($id) && !isset($this->disabledIds[$id])) {
+                $hover = $id;
+            } // the innermost, built after those around it
         }
-        if ($hover !== $this->tipHover) { $this->tipHover = $hover; $this->tipHoverSince = $now; }
-        $focus = $this->focusVisible && $this->windowFocus && $this->focus !== null && isset($this->tips[$this->focus]) && !isset($this->disabledIds[$this->focus]) ? $this->focus : null;
-        if ($focus !== $this->tipFocus) { $this->tipFocus = $focus; $this->tipFocusSince = $now; }
-        if ($this->tipDismissed !== $hover && $this->tipDismissed !== $focus) { $this->tipDismissed = null; }
-        if ($hover !== null && ($this->input->mouseDown || array_filter($this->presses, fn(array $p) => $this->under($hover, $p[0], $p[1])) !== [])) { $this->tipDismissed = $hover; } // a press hides it, as Base UI's closeOnClick
-        if ($this->keyClicked !== null && isset($this->tips[$this->keyClicked])) { $this->tipDismissed = $this->keyClicked; } // a click by the keys too
-        if ($hover === $this->tipDismissed) { $hover = null; }
-        if ($focus === $this->tipDismissed) { $focus = null; }
-        $shown = null; $this->tipByFocus = false; $this->tipPending = false;
+        if ($hover !== $this->tipHover) {
+            $this->tipHover = $hover;
+            $this->tipHoverSince = $now;
+        }
+        $focus = $this->focusVisible
+        && $this->windowFocus
+        && $this->focus !== null
+        && isset($this->tips[$this->focus])
+        && !isset($this->disabledIds[$this->focus])
+            ? $this->focus
+            : null;
+        if ($focus !== $this->tipFocus) {
+            $this->tipFocus = $focus;
+            $this->tipFocusSince = $now;
+        }
+        if ($this->tipDismissed !== $hover && $this->tipDismissed !== $focus) {
+            $this->tipDismissed = null;
+        }
+        if ($hover !== null && ($this->input->mouseDown || array_filter($this->presses, fn(array $p) => $this->under(
+            $hover,
+            $p[0],
+            $p[1],
+        )) !== [])) {
+            $this->tipDismissed = $hover;
+        } // a press hides it, as Base UI's closeOnClick
+        if ($this->keyClicked !== null && isset($this->tips[$this->keyClicked])) {
+            $this->tipDismissed = $this->keyClicked;
+        } // a click by the keys too
+        if ($hover === $this->tipDismissed) {
+            $hover = null;
+        }
+        if ($focus === $this->tipDismissed) {
+            $focus = null;
+        }
+        $shown = null;
+        $this->tipByFocus = false;
+        $this->tipPending = false;
         if ($focus !== null && ($hover === null || $this->tipFocusSince >= $this->tipHoverSince)) {
-            $shown = $focus; $this->tipByFocus = true;
+            $shown = $focus;
+            $this->tipByFocus = true;
         } elseif ($hover !== null) {
-            $warm = $this->tipHoverSince - $this->tipLastShown <= self::TIP_WARM;
-            if ($warm || $now - $this->tipHoverSince >= self::TIP_DELAY) { $shown = $hover; } else { $this->tipPending = true; }
+            $warm = ($this->tipHoverSince - $this->tipLastShown) <= self::TIP_WARM;
+            if ($warm || ($now - $this->tipHoverSince) >= self::TIP_DELAY) {
+                $shown = $hover;
+            } else {
+                $this->tipPending = true;
+            }
         }
         $this->tip = $shown === null ? null : [$this->tips[$shown], ...$this->rects[$shown]]; // the text and the anchor's rect
         $this->tipAnchor = $shown;
-        if ($shown !== null && $this->tips[$shown] === '') { $this->needsFrame = true; } // a tip of its own, which the next build makes
+        if ($shown !== null && $this->tips[$shown] === '') {
+            $this->needsFrame = true;
+        } // a tip of its own, which the next build makes
     }
 
     /** Seconds until the window should draw a frame of its own accord (a caret toggle, a tip due, a toast going), or null. */
     public function nextWake(): ?float
     {
         $build = $this->buildWake();
-        $paint = $this->repaintAt === null ? null : max(0.0, $this->repaintAt - $this->clockNow() / 1e9); // a drawing's
+        $paint = $this->repaintAt === null ? null : max(0.0, $this->repaintAt - ($this->clockNow() / 1e9)); // a drawing's
         return $build === null ? $paint : ($paint === null ? $build : min($build, $paint));
     }
 
     /** Whether the frame nextWake() asks for only paints again: a drawing's change comes first, and only drawings asked for frames. @internal Window */
     public function wakeRepaints(): bool
     {
-        if (!$this->redraw || $this->repaintAt === null) { return false; }
+        if (!$this->redraw || $this->repaintAt === null) {
+            return false;
+        }
         $build = $this->buildWake();
-        return $build === null || $this->repaintAt - $this->clockNow() / 1e9 < $build;
+        return $build === null || ($this->repaintAt - ($this->clockNow() / 1e9)) < $build;
     }
 
     /** Seconds until what the view builds changes of its own accord (a caret toggle, a tip due, a toast going, Context::after), or null. */
@@ -1148,16 +1502,18 @@ final class Runtime
     {
         $wake = $this->nextBlink();
         if ($this->wakeAt !== null) {
-            $at = max(0.0, $this->wakeAt - $this->clockNow() / 1e9);
+            $at = max(0.0, $this->wakeAt - ($this->clockNow() / 1e9));
             $wake = $wake === null ? $at : min($wake, $at);
         }
         if ($this->tipPending) {
-            $tip = max(0.0, self::TIP_DELAY - ($this->now / 1e9 - $this->tipHoverSince));
+            $tip = max(0.0, self::TIP_DELAY - (($this->now / 1e9) - $this->tipHoverSince));
             $wake = $wake === null ? $tip : min($wake, $tip);
         }
         foreach ($this->toastsPaused ? [] : $this->toasts as $e) { // the next toast whose time is over
             [, $left] = $this->toastTimes($e['t']->id);
-            if ($e['t']->life() > 0) { $wake = $wake === null ? $left : min($wake, $left); }
+            if ($e['t']->life() > 0) {
+                $wake = $wake === null ? $left : min($wake, $left);
+            }
         }
         return $wake;
     }
@@ -1172,7 +1528,10 @@ final class Runtime
     public function local(int $id, Closure $make, ?string $class = null, ?string $prop = null): mixed
     {
         $v = $this->locals[$id] ??= $make();
-        if (($class !== null && !$v instanceof $class) || ($prop !== null && (!is_object($v) || !property_exists($v, $prop)))) {
+        if (
+            $class !== null && !$v instanceof $class
+            || $prop !== null && (!is_object($v) || !property_exists($v, $prop))
+        ) {
             $v = $this->locals[$id] = $make(); // another kind of node was built at this id before (an if's other branch): its state is not this one's
         }
         return $v;
@@ -1245,7 +1604,7 @@ final class Runtime
         $top = $this->pressTarget($x, $y);
         foreach (array_reverse($this->webPlaces) as $p) {
             [$cx, $cy, $cw, $ch] = $p['clip'];
-            if ($p['id'] === $top && $x >= $cx && $x < $cx + $cw && $y >= $cy && $y < $cy + $ch) {
+            if ($p['id'] === $top && $x >= $cx && $x < ($cx + $cw) && $y >= $cy && $y < ($cy + $ch)) {
                 return $p['view'];
             }
         }
@@ -1258,7 +1617,7 @@ final class Runtime
         $top = $this->pressTarget($x, $y);
         foreach ($this->previewPlaces as $p) {
             [$cx, $cy, $cw, $ch] = $p['clip'];
-            if ($p['id'] === $top && $x >= $cx && $x < $cx + $cw && $y >= $cy && $y < $cy + $ch) {
+            if ($p['id'] === $top && $x >= $cx && $x < ($cx + $cw) && $y >= $cy && $y < ($cy + $ch)) {
                 return true;
             }
         }
@@ -1279,9 +1638,24 @@ final class Runtime
         $at = $this->order[$id] ?? -1;
         [$cx, $cy, $cw, $ch] = $clip;
         $ids = [];
-        foreach ([array_keys($this->clickable), $this->focusables, array_keys($this->draggables), array_keys($this->dragSources), array_keys($this->dataSources), array_keys($this->fields), $this->links, array_keys($this->sliders)] as $set) {
+        foreach ([
+            array_keys($this->clickable),
+            $this->focusables,
+            array_keys($this->draggables),
+            array_keys($this->dragSources),
+            array_keys($this->dataSources),
+            array_keys($this->fields),
+            $this->links,
+            array_keys($this->sliders),
+        ] as $set) {
             foreach ($set as $n) {
-                if ($n !== $id && ($this->order[$n] ?? -1) > $at && isset($this->rects[$n]) && !isset($this->passing[$n]) && $this->reachable($n)) {
+                if (
+                    $n !== $id
+                    && ($this->order[$n] ?? -1) > $at
+                    && isset($this->rects[$n])
+                    && !isset($this->passing[$n])
+                    && $this->reachable($n)
+                ) {
                     $ids[$n] = $this->order[$n];
                 }
             }
@@ -1290,12 +1664,20 @@ final class Runtime
         $out = [];
         foreach (array_keys($ids) as $n) {
             $r = $this->rects[$n];
-            if (isset($this->worlds[$n])) { $r = $this->worlds[$n]->bounds(...$r); }
-            $x0 = max($r[0], $cx); $y0 = max($r[1], $cy);
-            $x1 = min($r[0] + $r[2], $cx + $cw); $y1 = min($r[1] + $r[3], $cy + $ch);
-            if ($x1 <= $x0 || $y1 <= $y0) { continue; }
+            if (isset($this->worlds[$n])) {
+                $r = $this->worlds[$n]->bounds(...$r);
+            }
+            $x0 = max($r[0], $cx);
+            $y0 = max($r[1], $cy);
+            $x1 = min($r[0] + $r[2], $cx + $cw);
+            $y1 = min($r[1] + $r[3], $cy + $ch);
+            if ($x1 <= $x0 || $y1 <= $y0) {
+                continue;
+            }
             foreach ($out as [$ox, $oy, $ow, $oh]) {
-                if ($x0 >= $ox && $y0 >= $oy && $x1 <= $ox + $ow && $y1 <= $oy + $oh) { continue 2; }
+                if ($x0 >= $ox && $y0 >= $oy && $x1 <= ($ox + $ow) && $y1 <= ($oy + $oh)) {
+                    continue 2;
+                }
             }
             $out[] = [$x0, $y0, $x1 - $x0, $y1 - $y0];
         }
@@ -1305,11 +1687,22 @@ final class Runtime
     /** The innermost node under ($x, $y) last frame that takes the pointer: clickable, focusable, draggable, a field, a link or a slider; null for none. */
     public function pressTarget(float $x, float $y): ?int
     {
-        $best = null; $at = -1;
-        foreach ([array_keys($this->clickable), $this->focusables, array_keys($this->draggables), array_keys($this->dragSources), array_keys($this->dataSources), array_keys($this->fields), $this->links, array_keys($this->sliders)] as $ids) {
+        $best = null;
+        $at = -1;
+        foreach ([
+            array_keys($this->clickable),
+            $this->focusables,
+            array_keys($this->draggables),
+            array_keys($this->dragSources),
+            array_keys($this->dataSources),
+            array_keys($this->fields),
+            $this->links,
+            array_keys($this->sliders),
+        ] as $ids) {
             foreach ($ids as $id) {
                 if (($this->order[$id] ?? -1) > $at && $this->under($id, $x, $y)) {
-                    $best = $id; $at = $this->order[$id];
+                    $best = $id;
+                    $at = $this->order[$id];
                 }
             }
         }
@@ -1320,8 +1713,14 @@ final class Runtime
         // as SwiftUI's topmost view does: the views around it up to one taking clicks get it (clickTakers), the one covered none.
         $cover = $best;
         foreach ($this->hitTestables as $id => $_) {
-            if (($this->order[$id] ?? -1) > $at && $this->under($id, $x, $y) && !$this->within($id, $best) && !$this->cleared($id)) {
-                $cover = $id; $at = $this->order[$id];
+            if (
+                ($this->order[$id] ?? -1) > $at
+                && $this->under($id, $x, $y)
+                && !$this->within($id, $best)
+                && !$this->cleared($id)
+            ) {
+                $cover = $id;
+                $at = $this->order[$id];
             }
         }
         return $cover;
@@ -1331,7 +1730,9 @@ final class Runtime
     private function cleared(int $id): bool
     {
         for ($n = 0; $id !== 0 && $n < 1024; $id = $this->parents[$id] ?? 0, $n++) {
-            if (isset($this->clear[$id])) { return true; }
+            if (isset($this->clear[$id])) {
+                return true;
+            }
         }
         return false;
     }
@@ -1372,7 +1773,14 @@ final class Runtime
     /** The node around $target, the node pressed, that drags a value, as a row around a button, when $target only takes clicks: one taking the pointer's moves (a field, a slider, a draggable or a value of its own to drag) keeps them. */
     private function pressDragger(?int $target): ?int
     {
-        if ($target === null || $this->drags($target) || isset($this->fields[$target]) || isset($this->sliders[$target]) || isset($this->draggables[$target]) || isset($this->inputs[$target])) {
+        if (
+            $target === null
+            || $this->drags($target)
+            || isset($this->fields[$target])
+            || isset($this->sliders[$target])
+            || isset($this->draggables[$target])
+            || isset($this->inputs[$target])
+        ) {
             return null;
         }
         for ($id = $this->parents[$target] ?? 0, $n = 0; $id !== 0 && $n < 1024; $id = $this->parents[$id] ?? 0, $n++) {
@@ -1391,20 +1799,36 @@ final class Runtime
         if ($src === null || !$this->drags($src)) {
             // The press goes to the node around the one pressed that drags a value, once it moves as far as starts a drag: the node pressed has no click then.
             $a = $this->pressDragger;
-            $dx = $x - $p['track']->ox; $dy = $y - $p['track']->oy;
-            if ($a === null || $this->valueDrag !== null || $dx * $dx + $dy * $dy < self::DRAG_START * self::DRAG_START) {
+            $dx = $x - $p['track']->ox;
+            $dy = $y - $p['track']->oy;
+            if (
+                $a === null
+                || $this->valueDrag !== null
+                || (($dx * $dx) + ($dy * $dy)) < (self::DRAG_START * self::DRAG_START)
+            ) {
                 return;
             }
-            $p['id'] = $src = $a; $this->pressDragger = null;
+            $p['id'] = $src = $a;
+            $this->pressDragger = null;
         }
         if ($this->valueDrag === null) {
-            $dx = $x - $p['track']->ox; $dy = $y - $p['track']->oy;
-            if ($dx * $dx + $dy * $dy < self::DRAG_START * self::DRAG_START) {
+            $dx = $x - $p['track']->ox;
+            $dy = $y - $p['track']->oy;
+            if ((($dx * $dx) + ($dy * $dy)) < (self::DRAG_START * self::DRAG_START)) {
                 return;
             }
             [$lx, $ly] = $this->toLocal($src, $p['track']->ox, $p['track']->oy) ?? [0.0, 0.0]; // from its top left; a node turned singular took no press
             $native = $this->dataSources[$src] ?? null;
-            $this->valueDrag = ['src' => $src, 'value' => $this->dragSources[$src] ?? null, 'offX' => $lx, 'offY' => $ly, 'over' => null, 'canceled' => false, 'elem' => null, 'native' => $native !== null];
+            $this->valueDrag = [
+                'src' => $src,
+                'value' => $this->dragSources[$src] ?? null,
+                'offX' => $lx,
+                'offY' => $ly,
+                'over' => null,
+                'canceled' => false,
+                'elem' => null,
+                'native' => $native !== null,
+            ];
             if ($native !== null) {
                 $this->startNative($src, $native, $x, $y, $lx, $ly);
                 return;
@@ -1422,13 +1846,24 @@ final class Runtime
     /** The draggable (Context::draggable) around $target, the node pressed, when $target only takes clicks; null for none, or for a node taking the pointer's moves itself. */
     private function draggableAround(?int $target): ?int
     {
-        if ($target === null || isset($this->draggables[$target]) || isset($this->fields[$target]) || isset($this->sliders[$target]) || isset($this->inputs[$target]) || $this->drags($target)) {
+        if (
+            $target === null
+            || isset($this->draggables[$target])
+            || isset($this->fields[$target])
+            || isset($this->sliders[$target])
+            || isset($this->inputs[$target])
+            || $this->drags($target)
+        ) {
             return null;
         }
         $best = null;
         for ($id = $this->parents[$target] ?? 0, $n = 0; $id !== 0 && $n < 1024; $id = $this->parents[$id] ?? 0, $n++) {
-            if (isset($this->draggables[$id])) { $best = $id; }
-            if ($best !== null && isset($this->clickable[$id])) { break; }
+            if (isset($this->draggables[$id])) {
+                $best = $id;
+            }
+            if ($best !== null && isset($this->clickable[$id])) {
+                break;
+            }
         }
         return $best;
     }
@@ -1447,12 +1882,22 @@ final class Runtime
         $done = function (Result $r) use ($o): void {
             $this->valueDrag = null;
             $this->input->mouseDown = false;
-            if ($this->pointerPress !== null) { $this->pointerPress['down'] = false; } // the system took the press's release
+            if ($this->pointerPress !== null) {
+                $this->pointerPress['down'] = false;
+            } // the system took the press's release
             $this->clearDataOver();
             $this->changed();
-            if ($o->done !== null) { ($o->done)($r); }
+            if ($o->done !== null) {
+                ($o->done)($r);
+            }
         };
-        $error = ($this->startDataDrag)($make(), $this->valueDrag['value'], new DragOptions($o->operations, $preview, $hotspot, $done), $x * $this->frameZoom, $y * $this->frameZoom); // under the pointer, in the window's points
+        $error = ($this->startDataDrag)(
+            $make(),
+            $this->valueDrag['value'],
+            new DragOptions($o->operations, $preview, $hotspot, $done),
+            $x * $this->frameZoom,
+            $y * $this->frameZoom,
+        ); // under the pointer, in the window's points
         if ($error !== null) {
             $done(new Result(error: $error));
         }
@@ -1469,14 +1914,18 @@ final class Runtime
     private function dataPreview(int $id, float $lx, float $ly): array
     {
         [$vx, $vy, $vw, $vh] = $this->windowRect($this->visible[$id] ?? [0.0, 0.0, 0.0, 0.0]); // the window's points: as large as the zoom shows it
-        $w = min((int)$vw, 512); $h = min((int)$vh, 512);
+        $w = min((int) $vw, 512);
+        $h = min((int) $vh, 512);
         if ($w <= 0 || $h <= 0) {
             return [null, [0, 0]];
         }
         $r = $this->rects[$id];
         [$x, $y] = ($this->worlds[$id] ?? Affine::identity())->point($r[0] + $lx, $r[1] + $ly);
         [$x, $y] = [$x * $this->frameZoom, $y * $this->frameZoom];
-        return [($this->snapshot)($vx, $vy, $w, $h), [min(max((int)($x - $vx), 0), $w - 1), min(max((int)($y - $vy), 0), $h - 1)]];
+        return [
+            ($this->snapshot)($vx, $vy, $w, $h),
+            [min(max((int) ($x - $vx), 0), $w - 1), min(max((int) ($y - $vy), 0), $h - 1)],
+        ];
     }
 
     /**
@@ -1486,14 +1935,21 @@ final class Runtime
      */
     private function dataTargetAt(float $x, float $y, DataDragEvent $d): ?int
     {
-        $d->operation = Operation::NONE; $d->formats = [];
+        $d->operation = Operation::NONE;
+        $d->formats = [];
         $hits = [];
         foreach ([...array_keys($this->dropTargets), ...array_keys($this->dataTargets)] as $id) {
-            if (!isset($hits[$id]) && $this->under($id, $x, $y)) { $hits[$id] = $this->order[$id]; }
+            if (!isset($hits[$id]) && $this->under($id, $x, $y)) {
+                $hits[$id] = $this->order[$id];
+            }
         }
         arsort($hits); // innermost first
         foreach ($hits as $id => $_) {
-            if (isset($this->dropTargets[$id]) && $d->local !== null && self::isOf($d->local, $this->dropTargets[$id])) {
+            if (
+                isset($this->dropTargets[$id])
+                && $d->local !== null
+                && self::isOf($d->local, $this->dropTargets[$id])
+            ) {
                 $d->operation = Operation::negotiate($d->offer->operations, Operation::COPY, $d->offer->suggested);
                 if ($d->operation !== Operation::NONE) {
                     return $id;
@@ -1501,7 +1957,13 @@ final class Runtime
             }
             if (($o = $this->dataTargets[$id] ?? null) !== null) {
                 foreach ($o->formats as $f) {
-                    if ($f !== Format::DRAG_SESSION && in_array($f, $d->offer->formats, true) && !in_array($f, $d->formats, true)) { $d->formats[] = $f; }
+                    if (
+                        $f !== Format::DRAG_SESSION
+                        && in_array($f, $d->offer->formats, true)
+                        && !in_array($f, $d->formats, true)
+                    ) {
+                        $d->formats[] = $f;
+                    }
                 }
                 $d->operation = Operation::negotiate($d->offer->operations, $o->operations, $d->offer->suggested);
                 if ($d->formats !== [] && $d->operation !== Operation::NONE) {
@@ -1520,7 +1982,8 @@ final class Runtime
         $this->incoming = $d;
         $this->dataOver = $this->dataTargetAt($x, $y, $d);
         $this->input->mouse($x, $y);
-        $this->needsFrame = true; $this->changed();
+        $this->needsFrame = true;
+        $this->changed();
         return $this->dataOver !== null;
     }
 
@@ -1528,7 +1991,8 @@ final class Runtime
     public function clearDataOver(): void
     {
         if ($this->incoming !== null) {
-            $this->incoming = null; $this->dataOver = null;
+            $this->incoming = null;
+            $this->dataOver = null;
             $this->changed();
         }
     }
@@ -1580,9 +2044,13 @@ final class Runtime
     /** The innermost node at ($x, $y) taking files, or null. */
     private function fileTarget(float $x, float $y): ?int
     {
-        $best = null; $at = -1;
+        $best = null;
+        $at = -1;
         foreach ($this->fileTargets as $id => $_) {
-            if ($this->order[$id] > $at && $this->under($id, $x, $y)) { $best = $id; $at = $this->order[$id]; }
+            if ($this->order[$id] > $at && $this->under($id, $x, $y)) {
+                $best = $id;
+                $at = $this->order[$id];
+            }
         }
         return $best;
     }
@@ -1633,23 +2101,29 @@ final class Runtime
         $formats = [Format::FILE_LIST, Format::URI_LIST, Format::DRAG_SESSION];
         foreach ($this->dataTargets as $o) {
             foreach ($o->formats as $f) {
-                if (!in_array($f, $formats, true)) { $formats[] = $f; }
+                if (!in_array($f, $formats, true)) {
+                    $formats[] = $f;
+                }
             }
         }
         sort($formats);
         if ($formats !== $this->dropFormats) {
             $this->dropFormats = $formats;
-            if ($this->setDropFormats !== null) { ($this->setDropFormats)($formats); }
+            if ($this->setDropFormats !== null) {
+                ($this->setDropFormats)($formats);
+            }
         }
     }
 
     /** The innermost node at ($x, $y) taking $value, or null. */
     private function valueTarget(float $x, float $y, mixed $value): ?int
     {
-        $best = null; $at = -1;
+        $best = null;
+        $at = -1;
         foreach ($this->dropTargets as $id => $type) {
             if (($this->order[$id] ?? -1) > $at && self::isOf($value, $type) && $this->under($id, $x, $y)) {
-                $best = $id; $at = $this->order[$id];
+                $best = $id;
+                $at = $this->order[$id];
             }
         }
         return $best;
@@ -1679,15 +2153,21 @@ final class Runtime
         $d = $this->valueDrag;
         if ($this->incoming !== null) { // a native drag over the window, from another app or this one, tells of itself only by its destination events: its target follows the content that scrolled under a still pointer
             $over = $this->dataTargetAt($this->input->mouseX, $this->input->mouseY, $this->incoming);
-            if ($over !== $this->dataOver) { $this->dataOver = $over; $this->changed(); }
+            if ($over !== $this->dataOver) {
+                $this->dataOver = $over;
+                $this->changed();
+            }
         } elseif ($d === null || $d['canceled'] || $d['native']) {
             return;
         }
-        $x = $this->input->mouseX; $y = $this->input->mouseY;
-        $best = null; $at = -1;
+        $x = $this->input->mouseX;
+        $y = $this->input->mouseY;
+        $best = null;
+        $at = -1;
         foreach ($this->scrolls as $id => $_) {
             if ($this->scrollAxes[$id][1] && $this->order[$id] > $at && $this->under($id, $x, $y)) {
-                $best = $id; $at = $this->order[$id];
+                $best = $id;
+                $at = $this->order[$id];
             }
         }
         if ($best === null) {
@@ -1695,7 +2175,8 @@ final class Runtime
         }
         $edge = 32;
         $ly = ($this->toLocal($best, $x, $y) ?? [0.0, 0.0])[1]; // from its top
-        $top = $ly; $bottom = $this->rects[$best][3] - $ly;
+        $top = $ly;
+        $bottom = $this->rects[$best][3] - $ly;
         $dy = $top < $edge ? -($edge - $top) / 2 : ($bottom < $edge ? ($edge - $bottom) / 2 : 0.0);
         $st = $this->scrolls[$best];
         $was = $st->extent()[0];
@@ -1797,8 +2278,12 @@ final class Runtime
     /** Whether the pointer holds node $id down; the frame the press lands in builds again, so that what the press chose shows in it. */
     public function holds(int $id): bool
     {
-        if (($this->pressOf($id)['down'] ?? false) !== true) { return false; }
-        if ($this->presses !== [] && $this->pass === 0) { $this->consumed = true; }
+        if (($this->pressOf($id)['down'] ?? false) !== true) {
+            return false;
+        }
+        if ($this->presses !== [] && $this->pass === 0) {
+            $this->consumed = true;
+        }
         return true;
     }
 
@@ -1894,8 +2379,14 @@ final class Runtime
     private array $focusHandles = [];
 
     /** Runs $fn after this pass's build when $kind ('click', 'change', 'submit', 'shortcut') happens to $n, to the node $handle is bound to in the pass, or, with neither, a shortcut of the window. */
-    public function addAction(?Node $n, string $kind, Closure $fn, int|string $key = 0, int $mods = 0, ?Handle $handle = null): void
-    {
+    public function addAction(
+        ?Node $n,
+        string $kind,
+        Closure $fn,
+        int|string $key = 0,
+        int $mods = 0,
+        ?Handle $handle = null,
+    ): void {
         $this->actions[] = [$n, $kind, $fn, $key, $mods, $handle];
     }
 
@@ -1913,12 +2404,25 @@ final class Runtime
     {
         $key = \ReflectionReference::fromArrayElement([&$field], 0)->getId();
         if (!isset($this->focusFields[$key])) {
-            $this->focusFields[$key] = ['ref' => &$field, 'last' => $field, 'wanted' => $field, 'pending' => $field !== null, 'members' => [], 'committed' => [], 'pass' => -1];
+            $this->focusFields[$key] = [
+                'ref' => &$field,
+                'last' => $field,
+                'wanted' => $field,
+                'pending' => $field !== null,
+                'members' => [],
+                'committed' => [],
+                'pass' => -1,
+            ];
         }
         $f = &$this->focusFields[$key];
-        if ($f['pass'] !== $this->frameNumber * 8 + $this->pass) { $f['members'] = []; $f['pass'] = $this->frameNumber * 8 + $this->pass; } // a new pass binds anew
+        if ($f['pass'] !== (($this->frameNumber * 8) + $this->pass)) {
+            $f['members'] = [];
+            $f['pass'] = ($this->frameNumber * 8) + $this->pass;
+        } // a new pass binds anew
         foreach ($f['members'] as [$v]) {
-            if ($v === $value) { throw new \LogicException('focusBind: a value bound twice to one field in a window'); }
+            if ($v === $value) {
+                throw new \LogicException('focusBind: a value bound twice to one field in a window');
+            }
         }
         $f['members'][] = [$value, $n];
     }
@@ -1938,7 +2442,9 @@ final class Runtime
     {
         for ($id = $this->focus ?? 0, $seen = 0; $id !== 0 && $seen < 10000; $id = $this->parents[$id] ?? 0, $seen++) {
             foreach ($members as [$v, $mid]) {
-                if ($mid === $id) { return $v; }
+                if ($mid === $id) {
+                    return $v;
+                }
             }
         }
         return null;
@@ -1949,20 +2455,36 @@ final class Runtime
     {
         $changed = false;
         foreach ($this->focusFields as $key => &$f) {
-            if ($f['pass'] !== $this->frameNumber * 8 + $this->pass) { $f['members'] = []; } // none bound this pass
+            if ($f['pass'] !== (($this->frameNumber * 8) + $this->pass)) {
+                $f['members'] = [];
+            } // none bound this pass
             $members = array_map(static fn(array $m): array => [$m[0], $m[1]->id], $f['members']);
             $v = $f['ref'];
             if ($v !== $f['last']) { // the app asked for another
-                $f['wanted'] = $v; $f['last'] = $v; $f['pending'] = $v !== null;
-                if ($v === null && $this->memberWithFocus(array_map(static fn(array $m): array => [$m[0], $m[1]], $f['committed'])) !== null) {
-                    $this->focus = null; $changed = true;
+                $f['wanted'] = $v;
+                $f['last'] = $v;
+                $f['pending'] = $v !== null;
+                if (
+                    $v === null
+                    && $this->memberWithFocus(array_map(static fn(array $m): array => [$m[0], $m[1]], $f['committed']))
+                        !== null
+                ) {
+                    $this->focus = null;
+                    $changed = true;
                 }
             }
             if ($f['pending']) {
                 foreach ($f['members'] as [$mv, $node]) {
-                    if ($mv !== $f['wanted']) { continue; }
-                    if ($node->isDisabled()) { break; }
-                    if ($this->focus !== $node->id) { $this->focus = $node->id; $changed = true; }
+                    if ($mv !== $f['wanted']) {
+                        continue;
+                    }
+                    if ($node->isDisabled()) {
+                        break;
+                    }
+                    if ($this->focus !== $node->id) {
+                        $this->focus = $node->id;
+                        $changed = true;
+                    }
                     $f['pending'] = false;
                     break;
                 }
@@ -2000,11 +2522,26 @@ final class Runtime
         $took = false;
         foreach ($this->focusHandles as $i => $ref) {
             $h = $ref->get();
-            if ($h === null) { unset($this->focusHandles[$i]); continue; }
+            if ($h === null) {
+                unset($this->focusHandles[$i]);
+                continue;
+            }
             $b = $h->binding($this, false);
-            if ($b === null || !$b->requested || $b->frame !== $this->frameNumber || $b->pass !== $this->pass || $b->node === null || $b->node->isDisabled()) { continue; }
+            if (
+                $b === null
+                || !$b->requested
+                || $b->frame !== $this->frameNumber
+                || $b->pass !== $this->pass
+                || $b->node === null
+                || $b->node->isDisabled()
+            ) {
+                continue;
+            }
             $b->requested = false;
-            if ($this->focus !== $b->id) { $this->focus = $b->id; $took = true; }
+            if ($this->focus !== $b->id) {
+                $this->focus = $b->id;
+                $took = true;
+            }
         }
         $this->focusHandles = array_values($this->focusHandles);
         return $took;
@@ -2015,24 +2552,46 @@ final class Runtime
     {
         $ran = [];
         foreach ($this->actions as $i => [$n, $kind]) {
-            if ($n === null || $n->isDisabled() || ($kind !== 'change' && $kind !== 'submit')) { continue; }
-            if ($kind === 'change' ? $n->changed : ($n->edit?->submitted ?? false) || ($n->scroll instanceof ListState && $n->scroll->submitted())) { $ran[] = $i; }
+            if ($n === null || $n->isDisabled() || $kind !== 'change' && $kind !== 'submit') {
+                continue;
+            }
+            if (
+                $kind === 'change'
+                    ? $n->changed
+                    : ($n->edit?->submitted ?? false) || $n->scroll instanceof ListState && $n->scroll->submitted()
+            ) {
+                $ran[] = $i;
+            }
         }
-        foreach ($ran as $i) { if ($this->actions[$i][1] === 'submit' && $this->actions[$i][0]->edit !== null) { $this->actions[$i][0]->edit->submitted = false; } }
+        foreach ($ran as $i) {
+            if ($this->actions[$i][1] === 'submit' && $this->actions[$i][0]->edit !== null) {
+                $this->actions[$i][0]->edit->submitted = false;
+            }
+        }
         foreach ($this->actions as $i => [$n, $kind, , $key, $mods, $handle]) {
             if ($handle !== null) {
                 $b = $handle->binding($this, false);
                 $n = $b !== null && $b->frame === $this->frameNumber && $b->pass === $this->pass ? $b->node : null;
-                if ($n === null) { continue; } // a control left out of the pass takes no shortcut
+                if ($n === null) {
+                    continue;
+                } // a control left out of the pass takes no shortcut
             }
-            if ($kind === 'change' || $kind === 'submit' || $n?->isDisabled()) { continue; }
+            if ($kind === 'change' || $kind === 'submit' || $n?->isDisabled()) {
+                continue;
+            }
             $hit = match ($kind) {
                 'click' => $this->clicked($n->id),
-                'shortcut' => $n === null ? $this->shortcut($key, $mods) : $this->focusWithin($n->id) && $this->shortcut($key, $mods),
+                'shortcut' => $n === null
+                    ? $this->shortcut($key, $mods)
+                    : $this->focusWithin($n->id) && $this->shortcut($key, $mods),
             };
-            if ($hit) { $ran[] = $i; }
+            if ($hit) {
+                $ran[] = $i;
+            }
         }
-        foreach ($ran as $i) { ($this->actions[$i][2])(); }
+        foreach ($ran as $i) {
+            $this->actions[$i][2]();
+        }
         return $ran !== [];
     }
 
@@ -2052,7 +2611,11 @@ final class Runtime
             return;
         }
         $this->opened[] = static fn() => $done($err);
-        if ($this->building) { $this->animating = true; } elseif ($this->requestFrame !== null) { ($this->requestFrame)(); } // the next frame comes
+        if ($this->building) {
+            $this->animating = true;
+        } elseif ($this->requestFrame !== null) {
+            ($this->requestFrame)();
+        } // the next frame comes
     }
 
     /** Asks the window for $what (windowAsks) once this frame is built. */
@@ -2105,7 +2668,9 @@ final class Runtime
     {
         $this->nextToast++;
         $t = clone $t;
-        if ($t->id === '') { $t->id = 'toast-' . $this->nextToast; }
+        if ($t->id === '') {
+            $t->id = 'toast-' . $this->nextToast;
+        }
         $e = ['t' => $t, 'key' => $this->nextToast, 'spent' => 0.0, 'at' => $this->seconds()];
         $i = $this->toastIndex($t->id);
         if ($i >= 0) {
@@ -2115,7 +2680,9 @@ final class Runtime
             $this->toasts[] = $e;
         }
         $this->announce($t->title); // nothing else tells screen readers: the focus stays
-        if ($t->description !== '') { $this->announce($t->description); }
+        if ($t->description !== '') {
+            $this->announce($t->description);
+        }
         $this->changed();
         return $t->id;
     }
@@ -2126,13 +2693,17 @@ final class Runtime
         $closed = [];
         foreach ($this->toasts as $i => $e) {
             if ($id === '' || $e['t']->id === $id) {
-                if ($e['t']->onClose !== null) { $closed[] = $e['t']->onClose; }
+                if ($e['t']->onClose !== null) {
+                    $closed[] = $e['t']->onClose;
+                }
                 unset($this->toasts[$i]);
             }
         }
         $this->toasts = array_values($this->toasts);
         $this->changed();
-        foreach ($closed as $fn) { $fn(); }
+        foreach ($closed as $fn) {
+            $fn();
+        }
     }
 
     /** The toast of $id showing, or null. */
@@ -2145,7 +2716,9 @@ final class Runtime
     private function toastIndex(string $id): int
     {
         foreach ($this->toasts as $i => $e) {
-            if ($e['t']->id === $id) { return $i; }
+            if ($e['t']->id === $id) {
+                return $i;
+            }
         }
         return -1;
     }
@@ -2188,7 +2761,11 @@ final class Runtime
         }
         $now = $this->seconds();
         foreach ($this->toasts as $i => $e) {
-            if ($paused) { $this->toasts[$i]['spent'] += $now - $e['at']; } else { $this->toasts[$i]['at'] = $now; }
+            if ($paused) {
+                $this->toasts[$i]['spent'] += $now - $e['at'];
+            } else {
+                $this->toasts[$i]['at'] = $now;
+            }
         }
         $this->toastsPaused = $paused;
     }
@@ -2205,13 +2782,19 @@ final class Runtime
         foreach ($this->toasts as $i => $e) {
             [, $left] = $this->toastTimes($e['t']->id);
             if ($e['t']->life() > 0 && $left <= 0) {
-                if ($e['t']->onClose !== null) { $ended[] = $e['t']->onClose; }
+                if ($e['t']->onClose !== null) {
+                    $ended[] = $e['t']->onClose;
+                }
                 unset($this->toasts[$i]);
             }
         }
         $this->toasts = array_values($this->toasts);
-        foreach ($ended as $fn) { $fn(); }
-        if ($this->toasts === []) { $this->toastsPaused = false; }
+        foreach ($ended as $fn) {
+            $fn();
+        }
+        if ($this->toasts === []) {
+            $this->toastsPaused = false;
+        }
         return array_map(static fn(array $e): Toast => $e['t'], array_slice($this->toasts, -self::TOASTS));
     }
 
@@ -2221,18 +2804,42 @@ final class Runtime
         if ($this->blinkSeen === null) {
             return null;
         }
-        $phase = hrtime(true) / 1e9 - $this->blinkStart;
-        $shown = ((int)floor($phase / self::BLINK)) % 2 === 0;
+        $phase = (hrtime(true) / 1e9) - $this->blinkStart;
+        $shown = ((int) floor($phase / self::BLINK) % 2) === 0;
         return $phase >= self::BLINK_FOR && $shown ? null : self::BLINK - fmod($phase, self::BLINK); // rested: one frame more if it is off, so that it stops on
-
     }
 
-    private function record(Node $n, ?Node $parent = null, int $group = 0, ?array $clip = null, int $page = 0, bool $inert = false, bool $hidden = false, int $clipper = 0): void
-    {
+    private function record(
+        Node $n,
+        ?Node $parent = null,
+        int $group = 0,
+        ?array $clip = null,
+        int $page = 0,
+        bool $inert = false,
+        bool $hidden = false,
+        int $clipper = 0,
+    ): void {
         if ($n->memo !== 0 && $group === 0) { // a memo's: recorded as it was, when it is where it was in the same frame around it (RuntimeMemo)
             $w = $parent?->world;
-            $args = [$w !== null && $w->set ? [$w->a, $w->b, $w->c, $w->d, $w->x, $w->y, $w->g, $w->h] : null, $clip, $page, $inert, $hidden, $clipper, $parent !== null && ($this->order[$parent->id] ?? 0) === 1, $parent?->isDisabled(), $this->focus, $this->focusVisible, $n->x, $n->y, $n->w, $n->h];
-            if ($n->memo === 2 && $this->memoReplay($n, $args)) { return; }
+            $args = [
+                $w !== null && $w->set ? [$w->a, $w->b, $w->c, $w->d, $w->x, $w->y, $w->g, $w->h] : null,
+                $clip,
+                $page,
+                $inert,
+                $hidden,
+                $clipper,
+                $parent !== null && ($this->order[$parent->id] ?? 0) === 1,
+                $parent?->isDisabled(),
+                $this->focus,
+                $this->focusVisible,
+                $n->x,
+                $n->y,
+                $n->w,
+                $n->h,
+            ];
+            if ($n->memo === 2 && $this->memoReplay($n, $args)) {
+                return;
+            }
             $mark = $this->memoRecordBegin();
         }
         $hidden = $hidden || $n->invisible; // in its room, but showing nothing and taking neither the pointer nor the focus
@@ -2241,43 +2848,89 @@ final class Runtime
             $this->liftNode = $this->recordCell ?? $n;
             $this->liftColor = $n->color ?? $this->recordColor;
         }
-        if ($n->frags !== []) { $this->frags[$n->id] = $n->frags; } // text inside a paragraph: its words are its area
+        if ($n->frags !== []) {
+            $this->frags[$n->id] = $n->frags;
+        } // text inside a paragraph: its words are its area
         if ($n->hitAreas !== null) { // only where it says (Node::hitAreas), nowhere for none
-            if ($n->hitAreas === []) { $this->passing[$n->id] = true; }
-            else { $this->frags[$n->id] = array_map(fn(array $r) => [$n->x + $r[0], $n->y + $r[1], $r[2], $r[3]], $n->hitAreas); }
+            if ($n->hitAreas === []) {
+                $this->passing[$n->id] = true;
+            } else {
+                $this->frags[$n->id] = array_map(fn(array $r) => [
+                    $n->x + $r[0],
+                    $n->y + $r[1],
+                    $r[2],
+                    $r[3],
+                ], $n->hitAreas);
+            }
         }
         $this->parents[$n->id] = $parent?->id ?? 0;
-        if ($page !== 0) { $this->pageOf[$n->id] = $page; } elseif (isset($this->pageOf[$n->id])) { unset($this->pageOf[$n->id]); }
+        if ($page !== 0) {
+            $this->pageOf[$n->id] = $page;
+        } elseif (isset($this->pageOf[$n->id])) {
+            unset($this->pageOf[$n->id]);
+        }
         $inert = $inert || $n->inert || $hidden;
-        if ($inert) { $this->inertIds[$n->id] = true; }
-        if ($n->passThrough) { $this->passing[$n->id] = true; }
-        if ($n->attachTarget !== null) { $this->attachedTo[$n->id] = $n->attachTarget->id; }
+        if ($inert) {
+            $this->inertIds[$n->id] = true;
+        }
+        if ($n->passThrough) {
+            $this->passing[$n->id] = true;
+        }
+        if ($n->attachTarget !== null) {
+            $this->attachedTo[$n->id] = $n->attachTarget->id;
+        }
         if ($parent !== null) {
-            if ($parent->disabled || $parent->disabledIn) { $n->disabledIn = true; }
-            if ($parent->ignoreInput || $parent->ignoringIn) { $n->ignoringIn = true; }
+            if ($parent->disabled || $parent->disabledIn) {
+                $n->disabledIn = true;
+            }
+            if ($parent->ignoreInput || $parent->ignoringIn) {
+                $n->ignoringIn = true;
+            }
         }
         $disabled = $n->disabled || $n->disabledIn;
         $ignoring = $n->ignoreInput || $n->ignoringIn;
-        if ($disabled) { $this->disabledIds[$n->id] = true; }
+        if ($disabled) {
+            $this->disabledIds[$n->id] = true;
+        }
         if ($ignoring) { // it shows and reads to assistive technology, but takes neither the pointer nor the focus
             $this->passing[$n->id] = true;
-            if ($this->focus === $n->id) { $this->focus = null; }
+            if ($this->focus === $n->id) {
+                $this->focus = null;
+            }
         } elseif ($n->hitTestable && !$hidden) {
             $this->hitTestables[$n->id] = true;
         }
-        if ($n->focusTarget) { $this->targets[$n->id] = true; }
-        if ($n->focusedView) { $this->focusedViews[$n->id] = true; }
+        if ($n->focusTarget) {
+            $this->targets[$n->id] = true;
+        }
+        if ($n->focusedView) {
+            $this->focusedViews[$n->id] = true;
+        }
         if ($n->pose !== null) {
             $this->samplePose($n);
         }
-        if ($n->opacity <= 0 || $n->poseFade >= 1) { $this->clear[$n->id] = true; }
-        if ($n->pose !== null || $n->draggable || $n->blocks || $n->ghosts !== [] || $n->focusGroup !== 0) { $this->recordTaint = true; } // what records what changes in place: a memo around it is recorded every frame
-        if ($n->drags) { $this->dragSources[$n->id] = $n->dragValue; }
-        if ($n->dataSource !== null) { $this->dataSources[$n->id] = $n->dataSource; }
+        if ($n->opacity <= 0 || $n->poseFade >= 1) {
+            $this->clear[$n->id] = true;
+        }
+        if ($n->pose !== null || $n->draggable || $n->blocks || $n->ghosts !== [] || $n->focusGroup !== 0) {
+            $this->recordTaint = true;
+        } // what records what changes in place: a memo around it is recorded every frame
+        if ($n->drags) {
+            $this->dragSources[$n->id] = $n->dragValue;
+        }
+        if ($n->dataSource !== null) {
+            $this->dataSources[$n->id] = $n->dataSource;
+        }
         if (!$disabled) {
-            if ($n->accepts !== null) { $this->dropTargets[$n->id] = $n->accepts; }
-            if ($n->dataTarget !== null) { $this->dataTargets[$n->id] = $n->dataTarget; }
-            if ($n->takesFiles) { $this->fileTargets[$n->id] = true; }
+            if ($n->accepts !== null) {
+                $this->dropTargets[$n->id] = $n->accepts;
+            }
+            if ($n->dataTarget !== null) {
+                $this->dataTargets[$n->id] = $n->dataTarget;
+            }
+            if ($n->takesFiles) {
+                $this->fileTargets[$n->id] = true;
+            }
         }
         if ($n->draggable) {
             $this->draggables[$n->id] = true;
@@ -2291,16 +2944,20 @@ final class Runtime
             }
         }
         $tId = $this->transformIdentity ??= Transform::identity();
-        $tAt = ($n->pose === null && !$n->poseM->set && $n->transform === $tId) ? $n->poseM : $n->transformAt();
+        $tAt = $n->pose === null && !$n->poseM->set && $n->transform === $tId ? $n->poseM : $n->transformAt();
         $n->world = $parent === null ? $tAt : ($parent->world->set ? $parent->world->mul($tAt) : $tAt); // its transform after its ancestors'
         if ($n->world->set) {
             $this->worlds[$n->id] = $n->world;
             [$bx, $by, $bw, $bh] = $n->world->bounds($n->x, $n->y, $n->w, $n->h); // as it shows in the window
         } else {
-            $bx = $n->x; $by = $n->y; $bw = $n->w; $bh = $n->h;
+            $bx = $n->x;
+            $by = $n->y;
+            $bw = $n->w;
+            $bh = $n->h;
         }
         $clip ??= [$n->x, $n->y, $n->x + $n->w, $n->y + $n->h]; // the root: the window
-        $bx1 = $bx + $bw; $by1 = $by + $bh;
+        $bx1 = $bx + $bw;
+        $by1 = $by + $bh;
         $vx = $bx > $clip[0] ? $bx : $clip[0];
         $vy = $by > $clip[1] ? $by : $clip[1];
         $vx1 = $bx1 < $clip[2] ? $bx1 : $clip[2];
@@ -2309,7 +2966,9 @@ final class Runtime
             $this->shown[$n->id] = true;
         }
         $this->visible[$n->id] = [$vx, $vy, $vx1 > $vx ? $vx1 - $vx : 0.0, $vy1 > $vy ? $vy1 - $vy : 0.0]; // as it shows, clipped (the reference implementation's vx, vy, vw, vh)
-        if ($clipper !== 0) { $this->clippedBy[$n->id] = $clipper; }
+        if ($clipper !== 0) {
+            $this->clippedBy[$n->id] = $clipper;
+        }
         $scrollClips = $n->scroll !== null && !$n->scrollUnclipped;
         $axes = ($scrollClips ? Node::CLIP_X | Node::CLIP_Y : 0) | $n->clip;
         if ($axes !== 0 && $parent !== null) { // what is inside it takes the pointer only within it, in its own layout
@@ -2317,29 +2976,47 @@ final class Runtime
             $clipper = $n->id;
         }
         if ($scrollClips || ($n->clip & Node::CLIP_X) !== 0) {
-            if ($bx > $clip[0]) { $clip[0] = $bx; }
-            if ($bx1 < $clip[2]) { $clip[2] = $bx1; }
+            if ($bx > $clip[0]) {
+                $clip[0] = $bx;
+            }
+            if ($bx1 < $clip[2]) {
+                $clip[2] = $bx1;
+            }
         }
         if ($scrollClips || ($n->clip & Node::CLIP_Y) !== 0) {
-            if ($by > $clip[1]) { $clip[1] = $by; }
-            if ($by1 < $clip[3]) { $clip[3] = $by1; }
+            if ($by > $clip[1]) {
+                $clip[1] = $by;
+            }
+            if ($by1 < $clip[3]) {
+                $clip[3] = $by1;
+            }
         }
         $this->order[$n->id] = ++$this->counter;
-        if ($n->selectable || $n->unselectable || $n->scope !== 0 || ($parent !== null && $parent->textScope !== 0)) {
+        if ($n->selectable || $n->unselectable || $n->scope !== 0 || $parent !== null && $parent->textScope !== 0) {
             $this->recordSelectable($n, $parent);
         }
-        if ($n->rtl) { $this->menuRtl[$n->id] = true; }
-        if ($n->menuAnchor) { $this->menuAnchors[$n->id] = true; }
+        if ($n->rtl) {
+            $this->menuRtl[$n->id] = true;
+        }
+        if ($n->menuAnchor) {
+            $this->menuAnchors[$n->id] = true;
+        }
         if (($n->contextMenu || $n->menuButton) && !$disabled) {
             $this->menuNodes[$n->id] = ($n->contextMenu ? 1 : 0) | ($n->menuButton ? 2 : 0);
         }
         if ($n->dragsWindow) {
             $this->handles[$n->id] = [$n->x, $n->y, $n->w, $n->h];
         }
-        if ($n->absolute && $parent !== null && ($this->order[$parent->id] === 1 || $n->floats) && !$n->passThrough && !$hidden) { // placed at the root, or floating: over what was built before it
+        if (
+            $n->absolute
+            && $parent !== null
+            && ($this->order[$parent->id] === 1 || $n->floats)
+            && !$n->passThrough
+            && !$hidden
+        ) { // placed at the root, or floating: over what was built before it
             $this->overlays[] = [$this->counter, $bx, $by, $bw, $bh]; // as it shows, through its transform
         }
-        if ($n->blocks || ($n->absolute && $parent !== null && $this->order[$parent->id] === 1)) {
+        if ($n->blocks || $n->absolute && $parent !== null && $this->order[$parent->id] === 1) {
             $this->overlayIds[$n->id] = true;
         }
         if ($n->blocks) {
@@ -2348,14 +3025,28 @@ final class Runtime
         }
         if ($n->focusGroup !== 0 && $group === 0) { // groups inside a group are part of it
             $group = $n->id;
-            $this->groups[$group] = ['orient' => $n->focusGroup, 'selects' => $n->groupSelects, 'on' => null, 'rtl' => $n->rtl];
+            $this->groups[$group] = [
+                'orient' => $n->focusGroup,
+                'selects' => $n->groupSelects,
+                'on' => null,
+                'rtl' => $n->rtl,
+            ];
         }
-        if (($n->kind === Node::BUTTON || $n->kind === Node::INPUT || $n->kind === Node::TEXTAREA || $n->focusable) && !$inert && !$disabled && !$ignoring) {
+        if (
+            ($n->kind === Node::BUTTON || $n->kind === Node::INPUT || $n->kind === Node::TEXTAREA || $n->focusable)
+            && !$inert
+            && !$disabled
+            && !$ignoring
+        ) {
             $this->focusables[] = $n->id;
-            if ($n->role === Role::CHECK_BOX || $n->role === Role::RADIO || $n->role === Role::SWITCH) { $this->toggles[$n->id] = true; }
+            if ($n->role === Role::CHECK_BOX || $n->role === Role::RADIO || $n->role === Role::SWITCH) {
+                $this->toggles[$n->id] = true;
+            }
             if ($group !== 0) {
                 $this->memberOf[$n->id] = $group;
-                if ($n->on && $this->groups[$group]['on'] === null) { $this->groups[$group]['on'] = $n->id; }
+                if ($n->on && $this->groups[$group]['on'] === null) {
+                    $this->groups[$group]['on'] = $n->id;
+                }
             }
             if ($n->focusable && $n->id === $this->focus) {
                 $n->focused = true; // buttons and fields set this while building
@@ -2365,14 +3056,36 @@ final class Runtime
             $n->focusVisible = $this->focusVisible && !$n->ownRing; // the painter rings it, unless it rings itself
         }
         if ($n->kind === Node::SLIDER && !$disabled) { // a disabled slider takes no press
-            $this->sliders[$n->id] = [$n->x, $n->y, $n->w, $n->h, $n->rtl, $n->x + $n->padL(), max(1.0, $n->w - $n->padL() - $n->padR()), $n->y + $n->padT(), max(1.0, $n->h - $n->padT() - $n->padB()), $n->vertical]; // its box, and the content box its values span
+            $this->sliders[$n->id] = [
+                $n->x,
+                $n->y,
+                $n->w,
+                $n->h,
+                $n->rtl,
+                $n->x + $n->padL(),
+                max(1.0, $n->w - $n->padL() - $n->padR()),
+                $n->y + $n->padT(),
+                max(1.0, $n->h - $n->padT() - $n->padB()),
+                $n->vertical,
+            ]; // its box, and the content box its values span
         }
         if ($n->tooltip !== null) {
             $this->tips[$n->id] = $n->tooltip;
         }
-        if ($n->url !== null) { $this->links[] = $n->id; }
+        if ($n->url !== null) {
+            $this->links[] = $n->id;
+        }
         $field = $n->kind === Node::INPUT || $n->kind === Node::TEXTAREA;
-        if (($n->url !== null || $field || $n->cursor !== null || isset($this->clickable[$n->id]) || isset(self::CLICKABLE_ROLES_MAP[$n->role])) && $this->hovered($n->id)) {
+        if (
+            (
+                $n->url !== null
+                || $field
+                || $n->cursor !== null
+                || isset($this->clickable[$n->id])
+                || isset(self::CLICKABLE_ROLES_MAP[$n->role])
+            )
+            && $this->hovered($n->id)
+        ) {
             $this->cursor = match (true) {
                 $n->url !== null => Cursor::Pointer,
                 $field => Cursor::Text,
@@ -2380,26 +3093,55 @@ final class Runtime
                 default => Cursor::Default, // a cursor around stops at what is clicked, which has its own
             };
         }
-        if ($n->wraps ? abs($n->w - $n->wrapWidth) > 0.5 : ($n->wrapLast && $parent !== null && abs($parent->w - 2 * $parent->padX() - $n->wrapWidth) > 0.5)) {
+        if (
+            $n->wraps
+                ? abs($n->w - $n->wrapWidth) > 0.5
+                : $n->wrapLast && $parent !== null && abs($parent->w - (2 * $parent->padX()) - $n->wrapWidth) > 0.5
+        ) {
             $this->needsFrame = true; // wrapped at the width it, or its container, had last frame; this frame's differs
         }
-        if ($n->keepFocus) { $this->keepers[$n->id] = true; }
-        if ($n->input !== null) { $this->inputs[$n->id] = $n->input; }
-        if ($n->textClient !== null) { $this->textClients[$n->id] = [$n->textClient, $n->inputMethod]; }
-        if ($n->caret !== null) { $this->carets[$n->id] = [$n->x + $n->caret[0], $n->y + $n->caret[1], $n->caret[2], $n->caret[3]]; }
+        if ($n->keepFocus) {
+            $this->keepers[$n->id] = true;
+        }
+        if ($n->input !== null) {
+            $this->inputs[$n->id] = $n->input;
+        }
+        if ($n->textClient !== null) {
+            $this->textClients[$n->id] = [$n->textClient, $n->inputMethod];
+        }
+        if ($n->caret !== null) {
+            $this->carets[$n->id] = [$n->x + $n->caret[0], $n->y + $n->caret[1], $n->caret[2], $n->caret[3]];
+        }
         if (($n->kind === Node::INPUT || $n->kind === Node::TEXTAREA) && $n->edit !== null) {
             $n->edit->style = $n->style | Node::fontBits($n->ts);
-            if ($n->ts?->weight !== null) { $n->edit->style = Font::withWeight($n->edit->style, $n->ts->weight); } // same exact weight for caret, hit-testing and paint
+            if ($n->ts?->weight !== null) {
+                $n->edit->style = Font::withWeight($n->edit->style, $n->ts->weight);
+            } // same exact weight for caret, hit-testing and paint
         }
         if ($n->kind === Node::INPUT && $n->edit !== null) {
             [, $lh] = $this->metrics?->measure('X', $n->fontSize, $n->edit->style) ?? [0, $n->h];
             [$il, $ir] = $n->pads !== null ? [$n->padL(), $n->padR()] : [self::FIELD_INSET, self::FIELD_INSET]; // as paintField: the app's padding, else the theme's
-            $this->fields[$n->id] = [$n->edit, $n->x + $il + $n->insetL, $n->y + ($n->h - $lh) / 2, $lh, $n->fontSize, $n->w - $il - $ir - $n->insetL - $n->insetR];
+            $this->fields[$n->id] = [
+                $n->edit,
+                $n->x + $il + $n->insetL,
+                $n->y + (($n->h - $lh) / 2),
+                $lh,
+                $n->fontSize,
+                $n->w - $il - $ir - $n->insetL - $n->insetR,
+            ];
         } elseif ($n->kind === Node::TEXTAREA && $n->edit !== null) {
             $this->areas[$n->id] = $n->edit;
             [, $lh] = $this->metrics?->measure('X', $n->fontSize, $n->edit->style) ?? [0, $n->h];
             [$it, $ir, $ib, $il] = $n->areaInsets();
-            $this->fields[$n->id] = [$n->edit, $n->x + $il, $n->y + $it, $lh, $n->fontSize, $n->w - $il - $ir, $n->h - $it - $ib];
+            $this->fields[$n->id] = [
+                $n->edit,
+                $n->x + $il,
+                $n->y + $it,
+                $lh,
+                $n->fontSize,
+                $n->w - $il - $ir,
+                $n->h - $it - $ib,
+            ];
         }
         if ($n->scroll !== null) {
             if ($n->hideScrollbars && $this->drag !== null && $this->drag[0] === $n->scroll) {
@@ -2409,16 +3151,26 @@ final class Runtime
                 $this->barsShown[$n->id] = true; // its bars show this frame, as the painter draws them: a press on them is theirs next frame
             }
             $this->scrolls[$n->id] = $n->scroll;
-            if ($n->dismissesKeyboard < INF) { $this->keyboardDismissers[$n->id] = $n->dismissesKeyboard; }
-            $this->scrollAxes[$n->id] = [$n->scrollX, $n->scrollY, $n->rtl, $n->barInsets, $n->theme?->scrollbarWidth ?? $this->scrollbarWidth]; // its bars' width, its theme's (Context::themed)
-            if ($n->scroll->moving() || ($n->scroll instanceof ListState && $n->scroll->gap > 0)) {
+            if ($n->dismissesKeyboard < INF) {
+                $this->keyboardDismissers[$n->id] = $n->dismissesKeyboard;
+            }
+            $this->scrollAxes[$n->id] = [
+                $n->scrollX,
+                $n->scrollY,
+                $n->rtl,
+                $n->barInsets,
+                $n->theme?->scrollbarWidth ?? $this->scrollbarWidth,
+            ]; // its bars' width, its theme's (Context::themed)
+            if ($n->scroll->moving() || $n->scroll instanceof ListState && $n->scroll->gap > 0) {
                 $this->needsFrame = true;
             }
             if ($n->scroll instanceof ListState && $n->scroll->selected !== null) {
                 $this->focusables[] = $n->id;
                 $this->lists[$n->id] = $n->scroll;
                 if ($n->scroll->selection !== null) {
-                    foreach ($n->rowStarts as $k => $i) { $this->listRows[$n->kids[$k]->id] = [$n->scroll, $i]; }
+                    foreach ($n->rowStarts as $k => $i) {
+                        $this->listRows[$n->kids[$k]->id] = [$n->scroll, $i];
+                    }
                 }
             }
         }
@@ -2427,8 +3179,12 @@ final class Runtime
         }
         $from = $n->memo !== 0 ? count($this->order) - 1 : 0;
         [$cellWas, $colorWas] = [$this->recordCell, $this->recordColor];
-        if ($n->contextPreview) { $this->recordCell = $n; }
-        if ($n->color !== null && $n->bgAlpha >= 0.5) { $this->recordColor = $n->color; }
+        if ($n->contextPreview) {
+            $this->recordCell = $n;
+        }
+        if ($n->color !== null && $n->bgAlpha >= 0.5) {
+            $this->recordColor = $n->color;
+        }
         if ($n->kids !== []) {
             foreach ($n->pinned === null && !$n->zOrdered ? $n->kids : $n->paintOrder() as $k) {
                 $this->record($k, $n, $group, $clip, $n->page ? $n->id : $page, $inert, $hidden, $clipper);
@@ -2436,8 +3192,12 @@ final class Runtime
         }
         [$this->recordCell, $this->recordColor] = [$cellWas, $colorWas];
         $this->setInk($n);
-        if ($n->memo !== 0) { $this->memoRecorded($n, $from); }
-        if (isset($mark)) { $this->memoRecordEnd($n, $args, $mark); }
+        if ($n->memo !== 0) {
+            $this->memoRecorded($n, $from);
+        }
+        if (isset($mark)) {
+            $this->memoRecordEnd($n, $args, $mark);
+        }
     }
 
     /**
@@ -2460,20 +3220,47 @@ final class Runtime
     {
         $m = $n->shadows === [] ? 4.0 : $n->inkMargin();
         if ($n->world->set) {
-            [$x, $y, $w, $h] = $n->world->bounds($n->x - $m, $n->y - $m, $n->w + 2 * $m, $n->h + 2 * $m);
-            $x0 = $x; $y0 = $y; $x1 = $x + $w; $y1 = $y + $h;
+            [$x, $y, $w, $h] = $n->world->bounds($n->x - $m, $n->y - $m, $n->w + (2 * $m), $n->h + (2 * $m));
+            $x0 = $x;
+            $y0 = $y;
+            $x1 = $x + $w;
+            $y1 = $y + $h;
         } else {
-            $x0 = $n->x - $m; $y0 = $n->y - $m; $x1 = $n->x + $n->w + $m; $y1 = $n->y + $n->h + $m;
+            $x0 = $n->x - $m;
+            $y0 = $n->y - $m;
+            $x1 = $n->x + $n->w + $m;
+            $y1 = $n->y + $n->h + $m;
         }
-        $no = $n->frags !== [] || ($n->kind === Node::TEXT && $n->kids !== []) || $n->effect !== null || $n->blur > 0 || $n->dividers !== null || $n->debug
-            || $n->ghosts !== [] || $n->leaving !== 0 || $n->draw !== null || $n->drawOver !== null || $n->drawObjects !== null;
+        $no =
+            $n->frags !== []
+            || $n->kind === Node::TEXT && $n->kids !== []
+            || $n->effect !== null
+            || $n->blur > 0
+            || $n->dividers !== null
+            || $n->debug
+            || $n->ghosts !== []
+            || $n->leaving !== 0
+            || $n->draw !== null
+            || $n->drawOver !== null
+            || $n->drawObjects !== null;
         foreach ($n->kids as $k) {
             $ki = $k->ink;
-            if ($ki === null) { $no = true; continue; }
-            if ($ki[0] < $x0) { $x0 = $ki[0]; }
-            if ($ki[1] < $y0) { $y0 = $ki[1]; }
-            if ($ki[2] > $x1) { $x1 = $ki[2]; }
-            if ($ki[3] > $y1) { $y1 = $ki[3]; }
+            if ($ki === null) {
+                $no = true;
+                continue;
+            }
+            if ($ki[0] < $x0) {
+                $x0 = $ki[0];
+            }
+            if ($ki[1] < $y0) {
+                $y0 = $ki[1];
+            }
+            if ($ki[2] > $x1) {
+                $x1 = $ki[2];
+            }
+            if ($ki[3] > $y1) {
+                $y1 = $ki[3];
+            }
             $no = $no || $k->noCull;
         }
         $n->ink = [$x0, $y0, $x1, $y1];
@@ -2557,7 +3344,8 @@ final class Runtime
     private function deliver(array &$e): bool
     {
         Declarative\Transaction::input($this); // withAnimation in what takes this event is this window's
-        $id = null; $ev = null;
+        $id = null;
+        $ev = null;
         if ($e[0] === 'down') {
             $e[4] = $this->pressClicks[$e[3]] = $this->countPress($e[1], $e[2], max(1, $e[4]));
         } elseif ($e[0] === 'up' && isset($this->pressClicks[$e[3]])) {
@@ -2566,12 +3354,23 @@ final class Runtime
         switch ($e[0]) {
             case 'down':
                 $id = $this->inputAt($e[1], $e[2]);
-                if ($id === null) { return false; }
-                if ($e[3] === 0) { $this->focusAt($e[1], $e[2]); }
-                $ev = new InputEvent(InputEvent::POINTER_DOWN, mods: $e[5] & Key::MODIFIERS, button: $e[3], clicks: max(1, $e[4]));
+                if ($id === null) {
+                    return false;
+                }
+                if ($e[3] === 0) {
+                    $this->focusAt($e[1], $e[2]);
+                }
+                $ev = new InputEvent(
+                    InputEvent::POINTER_DOWN,
+                    mods: $e[5] & Key::MODIFIERS,
+                    button: $e[3],
+                    clicks: max(1, $e[4]),
+                );
                 break;
             case 'move':
-                if ($this->captured !== null) { return true; } // the press's node takes the moves, as drags
+                if ($this->captured !== null) {
+                    return true;
+                } // the press's node takes the moves, as drags
                 $id = $this->inputAt($e[1], $e[2]);
                 $ev = new InputEvent(InputEvent::POINTER_MOVE, mods: $this->input->mods, button: -1);
                 break;
@@ -2581,50 +3380,100 @@ final class Runtime
                 break;
             case 'up':
                 $id = $this->captured;
-                $ev = new InputEvent(InputEvent::POINTER_UP, mods: ($e[5] ?? 0) & Key::MODIFIERS, button: $e[3], clicks: max(1, $e[4] ?? 1));
+                $ev = new InputEvent(
+                    InputEvent::POINTER_UP,
+                    mods: ($e[5] ?? 0) & Key::MODIFIERS,
+                    button: $e[3],
+                    clicks: max(1, $e[4] ?? 1),
+                );
                 break;
             case 'scroll': // from the innermost node taking input out, the first to take it: one that leaves it passes it to those around it, as an editor scrolls under what shields its presses; scroll containers move only when none takes it
                 // A touchpad's swipe stays with the node that took it, to its end and through its momentum, as AppKit keeps a
                 // gesture's scrolling with the view it began over: what the swipe itself moves from under the pointer, or
                 // makes stop taking the pointer, still hears the rest of it. A swipe beginning, or a wheel's notch, starts over.
-                $phase = (int)($e[7] ?? 0); $momentum = (bool)($e[6] ?? false);
-                if ($phase === InputEvent::PHASE_BEGAN || $phase === InputEvent::PHASE_MAY_BEGIN || ($phase === 0 && !$momentum)) { $this->scrollTaker = null; }
+                $phase = (int) ($e[7] ?? 0);
+                $momentum = (bool) ($e[6] ?? false);
+                if (
+                    $phase === InputEvent::PHASE_BEGAN
+                    || $phase === InputEvent::PHASE_MAY_BEGIN
+                    || $phase === 0 && !$momentum
+                ) {
+                    $this->scrollTaker = null;
+                }
                 $held = $this->scrollTaker;
-                if ($held !== null && $momentum && !isset($this->inputs[$held])) { return true; } // its taker gone (a panel the swipe shut), the swipe's momentum is nobody's: it scrolls nothing that came under the pointer
+                if ($held !== null && $momentum && !isset($this->inputs[$held])) {
+                    return true;
+                } // its taker gone (a panel the swipe shut), the swipe's momentum is nobody's: it scrolls nothing that came under the pointer
                 $under = [];
-                if ($held !== null && isset($this->inputs[$held], $this->rects[$held]) && !isset($this->disabledIds[$held])) { $under[$held] = 0.0; } // first
+                if (
+                    $held !== null
+                    && isset($this->inputs[$held], $this->rects[$held])
+                    && !isset($this->disabledIds[$held])
+                ) {
+                    $under[$held] = 0.0;
+                } // first
                 foreach ($this->inputs as $id => $_) {
                     $r = $this->rects[$id] ?? null;
-                    if ($id !== $held && $r !== null && !isset($this->disabledIds[$id]) && $this->under($id, $e[1], $e[2])) { $under[$id] = $r[2] * $r[3]; }
+                    if (
+                        $id !== $held
+                        && $r !== null
+                        && !isset($this->disabledIds[$id])
+                        && $this->under($id, $e[1], $e[2])
+                    ) {
+                        $under[$id] = $r[2] * $r[3];
+                    }
                 }
                 asort($under);
                 foreach ($under as $id => $_) {
-                    $ev = new InputEvent(InputEvent::SCROLL, mods: $this->input->mods, dx: -$e[3], dy: -$e[4], precise: $e[5] ?? false, momentum: $momentum, phase: $phase);
+                    $ev = new InputEvent(
+                        InputEvent::SCROLL,
+                        mods: $this->input->mods,
+                        dx: -$e[3],
+                        dy: -$e[4],
+                        precise: $e[5] ?? false,
+                        momentum: $momentum,
+                        phase: $phase,
+                    );
                     [$ev->x, $ev->y] = $this->toLocal($id, $e[1], $e[2]) ?? [0.0, 0.0];
-                    if (($this->inputs[$id])($ev)) {
-                        if ($phase !== 0 && !$momentum) { $this->scrollTaker = $id; }
+                    if ($this->inputs[$id]($ev)) {
+                        if ($phase !== 0 && !$momentum) {
+                            $this->scrollTaker = $id;
+                        }
                         $this->needsFrame = true;
                         return true;
                     }
                 }
                 return false;
             case 'magnify': // a pinch, to the innermost node under the pointer taking input that takes it; what none takes goes on to Context::magnified
-                if ($e[3] == 0) { return false; }
+                if ($e[3] == 0) {
+                    return false;
+                }
                 $under = [];
                 foreach ($this->inputs as $id => $_) {
                     $r = $this->rects[$id] ?? null;
-                    if ($r !== null && !isset($this->disabledIds[$id]) && $this->under($id, $e[1], $e[2])) { $under[$id] = $r[2] * $r[3]; }
+                    if ($r !== null && !isset($this->disabledIds[$id]) && $this->under($id, $e[1], $e[2])) {
+                        $under[$id] = $r[2] * $r[3];
+                    }
                 }
                 asort($under);
                 foreach ($under as $id => $_) {
-                    $ev = new InputEvent(InputEvent::ZOOM, mods: $this->input->mods, scale: 1 + (float)$e[3]);
+                    $ev = new InputEvent(InputEvent::ZOOM, mods: $this->input->mods, scale: 1 + (float) $e[3]);
                     [$ev->x, $ev->y] = $this->toLocal($id, $e[1], $e[2]) ?? [0.0, 0.0];
-                    if (($this->inputs[$id])($ev)) { $this->needsFrame = true; return true; }
+                    if ($this->inputs[$id]($ev)) {
+                        $this->needsFrame = true;
+                        return true;
+                    }
                 }
                 return false;
             case 'key':
                 $id = $this->focus;
-                $ev = new InputEvent(InputEvent::KEY_DOWN, key: $e[2], mods: $e[3] & Key::MODIFIERS, text: $e[1], repeat: $e[4] ?? false);
+                $ev = new InputEvent(
+                    InputEvent::KEY_DOWN,
+                    key: $e[2],
+                    mods: $e[3] & Key::MODIFIERS,
+                    text: $e[1],
+                    repeat: $e[4] ?? false,
+                );
                 break;
             case 'keyup':
                 $id = $this->focus;
@@ -2636,31 +3485,45 @@ final class Runtime
                 break;
             case 'insert': // text typed or committed, to a node taking text (Node::textCaret)
                 $id = $this->focus !== null && isset($this->carets[$this->focus]) ? $this->focus : null;
-                if ($id === null) { return false; }
+                if ($id === null) {
+                    return false;
+                }
                 $ev = new InputEvent(InputEvent::TEXT, text: $e[1]);
                 break;
             case 'compose': // ['compose', text, caret]: an input method's composition
                 $id = $this->focus !== null && isset($this->carets[$this->focus]) ? $this->focus : null;
-                if ($id === null) { return true; }
+                if ($id === null) {
+                    return true;
+                }
                 $ev = new InputEvent(InputEvent::COMPOSE, text: $e[1], caret: $e[2]);
                 break;
             default:
                 return false;
         }
-        if ($id === null || !isset($this->inputs[$id])) { return $e[0] === 'move'; }
-        if (!in_array($ev->kind, [InputEvent::KEY_DOWN, InputEvent::KEY_UP, InputEvent::COMMAND, InputEvent::TEXT, InputEvent::COMPOSE], true)) {
+        if ($id === null || !isset($this->inputs[$id])) {
+            return $e[0] === 'move';
+        }
+        if (!in_array(
+            $ev->kind,
+            [InputEvent::KEY_DOWN, InputEvent::KEY_UP, InputEvent::COMMAND, InputEvent::TEXT, InputEvent::COMPOSE],
+            true,
+        )) {
             [$ev->x, $ev->y] = $this->toLocal($id, $e[1], $e[2]) ?? [0.0, 0.0];
         }
-        $took = (bool)($this->inputs[$id])($ev);
+        $took = (bool) $this->inputs[$id]($ev);
         if ($ev->kind === InputEvent::POINTER_DOWN) {
             $this->input->mouseDown = $took || $this->input->mouseDown;
             $this->captured = $took ? $id : ($ev->button === 0 ? null : $this->captured); // another button pressed meanwhile leaves the press it holds
-            if ($took) { $this->capturedButton = $ev->button; }
+            if ($took) {
+                $this->capturedButton = $ev->button;
+            }
         } elseif ($ev->kind === InputEvent::POINTER_UP) {
             $this->input->mouseDown = false;
             $this->captured = null;
         }
-        if ($took) { $this->needsFrame = true; }
+        if ($took) {
+            $this->needsFrame = true;
+        }
         // The release of a press the node took is its own, as its drags are; the pointer's moves go nowhere else.
         return $took || $e[0] === 'move' || $e[0] === 'drag' || $e[0] === 'up';
     }
@@ -2668,13 +3531,22 @@ final class Runtime
     /** A press at a point focuses the innermost focusable node under it, or nothing, as the reference implementation's pointerDown does before the node pressed hears of it. */
     private function focusAt(float $x, float $y): void
     {
-        if ($this->keepsFocus($x, $y)) { return; }
-        $best = null; $bestArea = INF;
+        if ($this->keepsFocus($x, $y)) {
+            return;
+        }
+        $best = null;
+        $bestArea = INF;
         foreach ($this->focusables as $fid) {
             $r = $this->rects[$fid];
-            if ($this->under($fid, $x, $y) && $r[2] * $r[3] < $bestArea) { $best = $fid; $bestArea = $r[2] * $r[3]; }
+            if ($this->under($fid, $x, $y) && ($r[2] * $r[3]) < $bestArea) {
+                $best = $fid;
+                $bestArea = $r[2] * $r[3];
+            }
         }
-        if ($best !== null && $best !== $this->focus) { $this->focus = $best; $this->focusVisible = false; }
+        if ($best !== null && $best !== $this->focus) {
+            $this->focus = $best;
+            $this->focusVisible = false;
+        }
     }
 
     /** Whether a press at a point leaves the focus where it is, being on a node that keeps it (Node::keepFocus). */
@@ -2691,7 +3563,8 @@ final class Runtime
      */
     private function countPress(float $x, float $y, int $n): int
     {
-        $target = $this->pressTarget($x, $y); $h = $this->inputAt($x, $y);
+        $target = $this->pressTarget($x, $y);
+        $h = $this->inputAt($x, $y);
         $id = $target === null ? $h : ($h === null || $this->within($target, $h) ? $target : $h);
         if ($id !== $this->clickNode || $n <= $this->clickBase) {
             $this->clickBase = $n - 1;
@@ -2703,14 +3576,26 @@ final class Runtime
     /** The innermost reachable node taking its input under a point. */
     private function inputAt(float $x, float $y): ?int
     {
-        $best = null; $bestArea = INF;
+        $best = null;
+        $bestArea = INF;
         foreach ($this->inputs as $id => $_) {
             $r = $this->rects[$id] ?? null;
-            if ($r !== null && $this->under($id, $x, $y) && $r[2] * $r[3] < $bestArea) { $best = $id; $bestArea = $r[2] * $r[3]; }
+            if ($r !== null && $this->under($id, $x, $y) && ($r[2] * $r[3]) < $bestArea) {
+                $best = $id;
+                $bestArea = $r[2] * $r[3];
+            }
         }
         if ($best !== null) { // a control over it, not inside it (a field over a canvas in a ZStack): the control's, as the topmost view takes the pointer
             foreach ($this->focusables as $f) {
-                if ($f !== $best && isset($this->rects[$f]) && $this->under($f, $x, $y) && !$this->within($f, $best) && !$this->within($best, $f)) { return null; }
+                if (
+                    $f !== $best
+                    && isset($this->rects[$f])
+                    && $this->under($f, $x, $y)
+                    && !$this->within($f, $best)
+                    && !$this->within($best, $f)
+                ) {
+                    return null;
+                }
             }
         }
         return $best;
@@ -2720,21 +3605,33 @@ final class Runtime
     private function pressAt(float $x, float $y, bool $deferTouchField = false): void
     {
         $this->pendingTouchField = null;
-        if ($this->keepsFocus($x, $y)) { return; }
-        $best = null; $bestArea = INF;
+        if ($this->keepsFocus($x, $y)) {
+            return;
+        }
+        $best = null;
+        $bestArea = INF;
         foreach ($this->focusables as $id) {
             $r = $this->rects[$id];
-            if ($this->under($id, $x, $y) && $r[2] * $r[3] < $bestArea) {
-                $best = $id; $bestArea = $r[2] * $r[3];
+            if ($this->under($id, $x, $y) && ($r[2] * $r[3]) < $bestArea) {
+                $best = $id;
+                $bestArea = $r[2] * $r[3];
             }
         }
         if ($best === null) {
-            if ($this->focusedText() !== null || ($this->touch && $this->focus !== null && isset($this->fields[$this->focus]))) {
+            if (
+                $this->focusedText() !== null
+                || $this->touch && $this->focus !== null && isset($this->fields[$this->focus])
+            ) {
                 $this->focus = null; // a press on nothing to focus takes it from selectable text, as the reference implementation's pointerDown; on a touch screen from a field too
             }
             return;
         }
-        if ($deferTouchField && ($this->touch || $this->touchMode) && isset($this->fields[$best]) && $best !== $this->focus) {
+        if (
+            $deferTouchField
+            && ($this->touch || $this->touchMode)
+            && isset($this->fields[$best])
+            && $best !== $this->focus
+        ) {
             // On touch screens, defer focusing an unfocused text field until pointer release so starting a scroll gesture on a field never pops the soft keyboard.
             $this->pendingTouchField = [$best, $x, $y];
             return;
@@ -2756,16 +3653,31 @@ final class Runtime
     private function overScrollbar(float $x, float $y): bool
     {
         foreach ($this->barsShown as $id => $_) {
-            if (!isset($this->scrollAxes[$id], $this->rects[$id])) { continue; }
+            if (!isset($this->scrollAxes[$id], $this->rects[$id])) {
+                continue;
+            }
             [$horizontal, $vertical, $rtl, $inset, $barW] = $this->scrollAxes[$id];
             $r = Scrollbar::track($this->rects[$id], $inset);
             $w = $barW + Scrollbar::GRAB;
             $right = $rtl ? $r[0] : $r[0] + $r[2] - $w;
             $state = $this->scrolls[$id] ?? null;
-            if ($state === null) { continue; }
-            $vertical = $vertical && $state->extent()[1] > 0; $horizontal = $horizontal && $state->extentX()[1] > 0; // a bar only where the content overflows
-            if ($vertical && $x >= $right && $x < $right + $w && $y >= $r[1] && $y < $r[1] + $r[3]) { return true; }
-            if ($horizontal && $y >= $r[1] + $r[3] - $w && $y < $r[1] + $r[3] && $x >= $r[0] && $x < $r[0] + $r[2]) { return true; }
+            if ($state === null) {
+                continue;
+            }
+            $vertical = $vertical && $state->extent()[1] > 0;
+            $horizontal = $horizontal && $state->extentX()[1] > 0; // a bar only where the content overflows
+            if ($vertical && $x >= $right && $x < ($right + $w) && $y >= $r[1] && $y < ($r[1] + $r[3])) {
+                return true;
+            }
+            if (
+                $horizontal
+                && $y >= ($r[1] + $r[3] - $w)
+                && $y < ($r[1] + $r[3])
+                && $x >= $r[0]
+                && $x < ($r[0] + $r[2])
+            ) {
+                return true;
+            }
         }
         return false;
     }
@@ -2785,13 +3697,27 @@ final class Runtime
                 }
                 $extent = $axis ? $state->extentX() : $state->extent();
                 $t = Scrollbar::thumbOf($r, $extent, $barW, $axis, $rtl);
-                if ($t === null || $x < $t[0] - $g || $x >= $t[0] + $t[2] + $g || $y < $t[1] - $g || $y >= $t[1] + $t[3] + $g) {
+                if (
+                    $t === null
+                    || $x < ($t[0] - $g)
+                    || $x >= ($t[0] + $t[2] + $g)
+                    || $y < ($t[1] - $g)
+                    || $y >= ($t[1] + $t[3] + $g)
+                ) {
                     continue;
                 }
                 $state->stop();
                 unset($this->wheels[spl_object_id($state)]); // the thumb takes over from the wheel
                 $ratio = Scrollbar::pointsPerThumbPoint($r, $extent, $axis);
-                $this->drag = [$state, $axis ? $x : $y, $ratio * ($axis && $rtl ? -1 : 1), $axis, $extent[0], $extent[1], $ratio > 0 ? $extent[1] / $ratio : 0.0]; // right to left, the thumb going right goes back to the start; where it started through the content, how far the content went then, and the track's travel
+                $this->drag = [
+                    $state,
+                    $axis ? $x : $y,
+                    $ratio * ($axis && $rtl ? -1 : 1),
+                    $axis,
+                    $extent[0],
+                    $extent[1],
+                    $ratio > 0 ? $extent[1] / $ratio : 0.0,
+                ]; // right to left, the thumb going right goes back to the start; where it started through the content, how far the content went then, and the track's travel
                 return true;
             }
         }
@@ -2811,9 +3737,18 @@ final class Runtime
             return;
         }
         if ($state->multiline) {
-            $byte = $state->layout($this->metrics, $size, $width)->hit($this->metrics, $x - $tx, $y - $ty + $state->scrollY);
+            $byte = $state->layout($this->metrics, $size, $width)->hit(
+                $this->metrics,
+                $x - $tx,
+                $y - $ty + $state->scrollY,
+            );
         } else {
-            $byte = $state->fromShown($this->metrics->indexForX($state->shown(), $size, $x - $tx - $state->offsetX, $state->style)); // a password's bullets; the text scrolled or aligned as painted
+            $byte = $state->fromShown($this->metrics->indexForX(
+                $state->shown(),
+                $size,
+                $x - $tx - $state->offsetX,
+                $state->style,
+            )); // a password's bullets; the text scrolled or aligned as painted
         }
         $state->setCursor($byte, $extend);
     }
@@ -2838,24 +3773,56 @@ final class Runtime
         $line = $layout->lineOf($state->cursor);
         [$a, $b] = $layout->line($line);
         $end = $b > $a && $state->text[$b - 1] === "\n" ? $b - 1 : $b;
-        $page = max(1, (int)($this->fields[$this->focus][6] / $lh) - 1); // the lines inside its padding
+        $page = max(1, (int) ($this->fields[$this->focus][6] / $lh) - 1); // the lines inside its padding
         $toLine = function (int $l) use ($state, $layout, $m, $extend) {
-            [$x, ] = $layout->caret($m, $state->cursor);
+            [$x] = $layout->caret($m, $state->cursor);
             $state->setCursor($layout->hit($m, $x, ($l + 0.5) * $layout->lineHeight), $extend);
         };
         switch ($base) {
-            case 'insertNewline:': $state->insert("\n"); break;
-            case 'moveUp:': if ($line === 0) { $state->setCursor(0, $extend); } else { $toLine($line - 1); } break;
-            case 'moveDown:': if ($line === $layout->count() - 1) { $state->setCursor(strlen($state->text), $extend); } else { $toLine($line + 1); } break;
-            case 'pageUp:': $toLine(max(0, $line - $page)); break;
-            case 'pageDown:': $toLine(min($layout->count() - 1, $line + $page)); break;
-            case 'moveToBeginningOfLine:': $state->setCursor($a, $extend); break;
-            case 'moveToEndOfLine:': $state->setCursor($end, $extend); break;
-            case 'moveToLeftEndOfLine:': case 'moveToRightEndOfLine:': $state->setCursor(($base === 'moveToRightEndOfLine:') !== $state->paragraphRTL() ? $end : $a, $extend); break; // the way the arrow points
-            case 'deleteToBeginningOfLine:': if (!$state->hasSelection()) { $state->anchor = $a; } $state->insert(''); break;
+            case 'insertNewline:':
+                $state->insert("\n");
+                break;
+            case 'moveUp:':
+                if ($line === 0) {
+                    $state->setCursor(0, $extend);
+                } else {
+                    $toLine($line - 1);
+                }
+                break;
+            case 'moveDown:':
+                if ($line === ($layout->count() - 1)) {
+                    $state->setCursor(strlen($state->text), $extend);
+                } else {
+                    $toLine($line + 1);
+                }
+                break;
+            case 'pageUp:':
+                $toLine(max(0, $line - $page));
+                break;
+            case 'pageDown:':
+                $toLine(min($layout->count() - 1, $line + $page));
+                break;
+            case 'moveToBeginningOfLine:':
+                $state->setCursor($a, $extend);
+                break;
+            case 'moveToEndOfLine:':
+                $state->setCursor($end, $extend);
+                break;
+            case 'moveToLeftEndOfLine:':
+            case 'moveToRightEndOfLine:':
+                $state->setCursor(($base === 'moveToRightEndOfLine:') !== $state->paragraphRTL() ? $end : $a, $extend);
+                break; // the way the arrow points
+            case 'deleteToBeginningOfLine:':
+                if (!$state->hasSelection()) {
+                    $state->anchor = $a;
+                }
+                $state->insert('');
+                break;
             case 'deleteToEndOfLine:': // to the end of the line as it wraps, at its end joining the next
-                $state->anchor = $state->cursor; $state->cursor = $state->cursor === $end && ($state->text[$end] ?? '') === "\n" ? $end + 1 : $end;
-                $state->insert(''); break;
+                $state->anchor = $state->cursor;
+                $state->cursor = $state->cursor === $end && ($state->text[$end] ?? '') === "\n" ? $end + 1 : $end;
+                $state->insert('');
+                break;
         }
         return true;
     }
@@ -2871,7 +3838,9 @@ final class Runtime
     private function commandKey(string $command): void
     {
         [$char, $code, $mods] = self::COMMAND_KEYS[$command] ?? [null, 0, 0];
-        if ($char !== null) { $this->keys[] = [$char, $code, $mods, false, $char]; }
+        if ($char !== null) {
+            $this->keys[] = [$char, $code, $mods, false, $char];
+        }
     }
 
     /**
@@ -2881,7 +3850,11 @@ final class Runtime
     private function undoCommand(string $name, bool $run): bool
     {
         $m = \MyPHP\App::undoManager();
-        $can = match ($name) { 'undo' => $m->canUndo, 'redo' => $m->canRedo, default => false };
+        $can = match ($name) {
+            'undo' => $m->canUndo,
+            'redo' => $m->canRedo,
+            default => false,
+        };
         if ($can && $run) {
             $name === 'undo' ? $m->undo() : $m->redo();
         }
@@ -2890,8 +3863,12 @@ final class Runtime
 
     /** The keys of the Edit menu's commands: character, key code, modifiers. */
     private const COMMAND_KEYS = [
-        'copy' => ['c', Key::C, Key::COMMAND], 'cut' => ['x', Key::X, Key::COMMAND], 'paste' => ['v', Key::V, Key::COMMAND],
-        'selectAll' => ['a', Key::A, Key::COMMAND], 'undo' => ['z', Key::Z, Key::COMMAND], 'redo' => ['z', Key::Z, Key::COMMAND | Key::SHIFT],
+        'copy' => ['c', Key::C, Key::COMMAND],
+        'cut' => ['x', Key::X, Key::COMMAND],
+        'paste' => ['v', Key::V, Key::COMMAND],
+        'selectAll' => ['a', Key::A, Key::COMMAND],
+        'undo' => ['z', Key::Z, Key::COMMAND],
+        'redo' => ['z', Key::Z, Key::COMMAND | Key::SHIFT],
     ];
 
     /** @var array<string, int> the shortcuts asked for ("c|mods", or "#code|mods"), by the frame that last asked: what the Edit menu's items go by (commandShortcut) */
@@ -2901,7 +3878,13 @@ final class Runtime
     private function commandShortcut(string $name): bool
     {
         [$char, $code, $mods] = self::COMMAND_KEYS[$name] ?? [null, 0, 0];
-        return $char !== null && (($this->askedKeys["$char|$mods"] ?? -1) === $this->frameNumber || ($this->askedKeys["#$code|$mods"] ?? -1) === $this->frameNumber);
+        return (
+            $char !== null
+            && (
+                ($this->askedKeys["$char|$mods"] ?? -1) === $this->frameNumber
+                || ($this->askedKeys["#$code|$mods"] ?? -1) === $this->frameNumber
+            )
+        );
     }
 
     private function command(string $selector): bool
@@ -2909,7 +3892,11 @@ final class Runtime
         if ($this->areaCommand($selector) || $this->textSelectionKey($selector)) {
             return true;
         }
-        if ($this->focus !== null && (($this->menuNodes[$this->focus] ?? 0) & 2) !== 0 && in_array($selector, ['insertNewline:', 'moveDown:'], true)) {
+        if (
+            $this->focus !== null
+            && (($this->menuNodes[$this->focus] ?? 0) & 2) !== 0
+            && in_array($selector, ['insertNewline:', 'moveDown:'], true)
+        ) {
             $this->openMenuButton($this->focus, true); // Enter and Down open a focused menu button's menu
             return true;
         }
@@ -2921,13 +3908,17 @@ final class Runtime
             $extend = $l->selection !== null && str_ends_with($selector, 'AndModifySelection:'); // Shift with the keys: the choice extends
             $base = $extend ? substr($selector, 0, -strlen('AndModifySelection:')) . ':' : $selector;
             $to = match ($base) {
-                'moveUp:' => max(0, $l->selected - 1), 'moveDown:' => $l->selected + 1,
-                'moveToBeginningOfDocument:', 'scrollToBeginningOfDocument:' => 0, 'moveToEndOfDocument:', 'scrollToEndOfDocument:' => $l->count - 1,
+                'moveUp:' => max(0, $l->selected - 1),
+                'moveDown:' => $l->selected + 1,
+                'moveToBeginningOfDocument:', 'scrollToBeginningOfDocument:' => 0,
+                'moveToEndOfDocument:', 'scrollToEndOfDocument:' => $l->count - 1,
                 default => null,
             };
             if ($to !== null) {
                 $extend ? $l->extendTo($to) : $l->choose($to);
-                if ($l->choosesCells()) { $l->cellKeys(0, $extend, !$extend, false, $this, $this->focus); } // one column, unless with Shift
+                if ($l->choosesCells()) {
+                    $l->cellKeys(0, $extend, !$extend, false, $this, $this->focus);
+                } // one column, unless with Shift
                 return true;
             }
             if ($l->choosesCells() && ($base === 'moveLeft:' || $base === 'moveRight:')) { // a table choosing cells: the cursor's column, as the screen shows them
@@ -2937,36 +3928,79 @@ final class Runtime
             }
             if ($selector === 'selectAll:' && $l->selection !== null) {
                 $l->selectAll();
-                if ($l->choosesCells()) { $l->cellKeys(0, false, false, true, $this, $this->focus); }
+                if ($l->choosesCells()) {
+                    $l->cellKeys(0, false, false, true, $this, $this->focus);
+                }
                 return true;
             }
             if ($selector === 'insertNewline:') { // Enter submits the chosen row, or edits its editable text
-                if ($l->selected >= 0) { if ($l->editables) { $l->editAsked = true; } else { $l->submit(); } }
+                if ($l->selected >= 0) {
+                    if ($l->editables) {
+                        $l->editAsked = true;
+                    } else {
+                        $l->submit();
+                    }
+                }
                 return true;
             }
         }
         if ($this->focus !== null && isset($this->sliders[$this->focus])) {
             switch ($selector) {
-                case 'moveLeft:': case 'moveRight:': // right to left, Left raises the value, which grows toward the left
-                    $this->steps[$this->focus] = ($this->steps[$this->focus] ?? 0) + (($selector === 'moveRight:') !== ($this->sliders[$this->focus][4] && !$this->sliders[$this->focus][9]) ? 1 : -1);
+                case 'moveLeft:':
+                case 'moveRight:': // right to left, Left raises the value, which grows toward the left
+                    $this->steps[$this->focus] =
+                        ($this->steps[$this->focus] ?? 0)
+                        + (
+                            ($selector === 'moveRight:')
+                            !== ($this->sliders[$this->focus][4] && !$this->sliders[$this->focus][9])
+                                ? 1
+                                : -1
+                        );
                     return true;
-                case 'moveUp:': $this->steps[$this->focus] = ($this->steps[$this->focus] ?? 0) + 1; return true;
-                case 'moveDown:': $this->steps[$this->focus] = ($this->steps[$this->focus] ?? 0) - 1; return true;
-                case 'moveToBeginningOfDocument:': case 'moveToBeginningOfLine:': $this->jumps[$this->focus] = -1; return true; // Home: the least
-                case 'moveToEndOfDocument:': case 'moveToEndOfLine:': $this->jumps[$this->focus] = 1; return true;
-                case 'pageUp:': case 'scrollPageUp:': $this->pages[$this->focus] = ($this->pages[$this->focus] ?? 0) + 1; return true; // a tenth of the range
-                case 'pageDown:': case 'scrollPageDown:': $this->pages[$this->focus] = ($this->pages[$this->focus] ?? 0) - 1; return true;
+                case 'moveUp:':
+                    $this->steps[$this->focus] = ($this->steps[$this->focus] ?? 0) + 1;
+                    return true;
+                case 'moveDown:':
+                    $this->steps[$this->focus] = ($this->steps[$this->focus] ?? 0) - 1;
+                    return true;
+                case 'moveToBeginningOfDocument:':
+                case 'moveToBeginningOfLine:':
+                    $this->jumps[$this->focus] = -1;
+                    return true; // Home: the least
+                case 'moveToEndOfDocument:':
+                case 'moveToEndOfLine:':
+                    $this->jumps[$this->focus] = 1;
+                    return true;
+                case 'pageUp:':
+                case 'scrollPageUp:':
+                    $this->pages[$this->focus] = ($this->pages[$this->focus] ?? 0) + 1;
+                    return true; // a tenth of the range
+                case 'pageDown:':
+                case 'scrollPageDown:':
+                    $this->pages[$this->focus] = ($this->pages[$this->focus] ?? 0) - 1;
+                    return true;
             }
         }
         if ($this->focus !== null && isset($this->steppers[$this->focus])) {
             switch ($selector) {
-                case 'moveLeft:': case 'moveRight:': // the way they point: right to left, Left steps up
-                    $this->steps[$this->focus] = ($this->steps[$this->focus] ?? 0) + (($selector === 'moveRight:') !== $this->steppers[$this->focus] ? 1 : -1);
+                case 'moveLeft:':
+                case 'moveRight:': // the way they point: right to left, Left steps up
+                    $this->steps[$this->focus] =
+                        ($this->steps[$this->focus] ?? 0)
+                        + (($selector === 'moveRight:') !== $this->steppers[$this->focus] ? 1 : -1);
                     return true;
-                case 'moveUp:': $this->steps[$this->focus] = ($this->steps[$this->focus] ?? 0) + 1; return true;
-                case 'moveDown:': $this->steps[$this->focus] = ($this->steps[$this->focus] ?? 0) - 1; return true;
-                case 'moveToBeginningOfDocument:': $this->jumps[$this->focus] = -1; return true;
-                case 'moveToEndOfDocument:': $this->jumps[$this->focus] = 1; return true;
+                case 'moveUp:':
+                    $this->steps[$this->focus] = ($this->steps[$this->focus] ?? 0) + 1;
+                    return true;
+                case 'moveDown:':
+                    $this->steps[$this->focus] = ($this->steps[$this->focus] ?? 0) - 1;
+                    return true;
+                case 'moveToBeginningOfDocument:':
+                    $this->jumps[$this->focus] = -1;
+                    return true;
+                case 'moveToEndOfDocument:':
+                    $this->jumps[$this->focus] = 1;
+                    return true;
             }
         }
         if ($this->focus !== null && $this->groupKey($selector)) {
@@ -2976,8 +4010,12 @@ final class Runtime
             return true;
         }
         switch ($selector) {
-            case 'insertTab:': $this->moveFocus(1); return true;
-            case 'insertBacktab:': $this->moveFocus(-1); return true;
+            case 'insertTab:':
+                $this->moveFocus(1);
+                return true;
+            case 'insertBacktab:':
+                $this->moveFocus(-1);
+                return true;
             case 'cancelOperation:': // Escape: a control lets the focus go once the frame is built, the key seen around it (a toast closing); a field keeps it; the window still gets the key
                 return false;
             case 'insertNewline:':
@@ -2985,7 +4023,11 @@ final class Runtime
                     $this->enterToggle = $this->focus;
                     return false;
                 }
-                if ($this->focus !== null && isset($this->focusedViews[$this->focus]) && !isset($this->clickable[$this->focus])) { // a view focused() gave the focus, no control: nothing to press, the window's shortcuts have Enter (a dialog's Return), as AppKit's default button
+                if (
+                    $this->focus !== null
+                    && isset($this->focusedViews[$this->focus])
+                    && !isset($this->clickable[$this->focus])
+                ) { // a view focused() gave the focus, no control: nothing to press, the window's shortcuts have Enter (a dialog's Return), as AppKit's default button
                     return false;
                 }
                 if ($this->focus !== null && !isset($this->fields[$this->focus])) {
@@ -3009,18 +4051,29 @@ final class Runtime
         // The stops of Tab: a focusable on its own, or a focus group as one at its first member's place.
         $stops = [];
         foreach ($reachable as $id) {
-            if (isset($this->targets[$id]) && $id !== $this->focus) { continue; } // Tab goes past a focus target, but from it, into it
+            if (isset($this->targets[$id]) && $id !== $this->focus) {
+                continue;
+            } // Tab goes past a focus target, but from it, into it
             $g = $this->memberOf[$id] ?? 0;
-            if ($g === 0) { $stops[] = $id; } elseif (!in_array($g, $stops, true)) { $stops[] = $g; }
+            if ($g === 0) {
+                $stops[] = $id;
+            } elseif (!in_array($g, $stops, true)) {
+                $stops[] = $g;
+            }
         }
-        $at = $this->focus === null ? 0 : ($this->memberOf[$this->focus] ?? $this->focus);
-        $i = (int)array_search($at, $stops, true);
-        if ($this->focus === null) { $i = -1; }
+        $at = $this->focus === null ? 0 : $this->memberOf[$this->focus] ?? $this->focus;
+        $i = (int) array_search($at, $stops, true);
+        if ($this->focus === null) {
+            $i = -1;
+        }
         $n = count($stops);
-        $to = $stops[(($i + $dir) % $n + $n) % $n];
+        $to = $stops[((($i + $dir) % $n) + $n) % $n];
         if (isset($this->groups[$to])) { // into a group: the member that had the focus last, else the one on, else the first
             $last = $this->groupLast[$to] ?? null;
-            $to = $last !== null && ($this->memberOf[$last] ?? 0) === $to ? $last : ($this->groups[$to]['on'] ?? $this->firstMember($to, $reachable));
+            $to =
+                $last !== null && ($this->memberOf[$last] ?? 0) === $to
+                    ? $last
+                    : $this->groups[$to]['on'] ?? $this->firstMember($to, $reachable);
         }
         $this->focusTo($to);
     }
@@ -3033,20 +4086,38 @@ final class Runtime
      */
     private function placePopovers(array $order): array
     {
-        $in = array_flip($order); $after = []; $top = [];
+        $in = array_flip($order);
+        $after = [];
+        $top = [];
         foreach ($order as $id) {
             $a = $this->popoverAnchor($id);
-            if ($a !== 0 && isset($in[$a])) { $after[$a][] = $id; } else { $top[] = $id; }
+            if ($a !== 0 && isset($in[$a])) {
+                $after[$a][] = $id;
+            } else {
+                $top[] = $id;
+            }
         }
-        if ($after === []) { return $order; }
-        $out = []; $placed = [];
+        if ($after === []) {
+            return $order;
+        }
+        $out = [];
+        $placed = [];
         $add = function (int $id) use (&$add, &$out, &$placed, $after): void {
-            if (isset($placed[$id])) { return; }
-            $placed[$id] = true; $out[] = $id;
-            foreach ($after[$id] ?? [] as $k) { $add($k); }
+            if (isset($placed[$id])) {
+                return;
+            }
+            $placed[$id] = true;
+            $out[] = $id;
+            foreach ($after[$id] ?? [] as $k) {
+                $add($k);
+            }
         };
-        foreach ($top as $id) { $add($id); }
-        foreach ($order as $id) { $add($id); } // popovers of anchors that cycle
+        foreach ($top as $id) {
+            $add($id);
+        }
+        foreach ($order as $id) {
+            $add($id);
+        } // popovers of anchors that cycle
         $add = null;
         return $out;
     }
@@ -3055,7 +4126,9 @@ final class Runtime
     private function popoverAnchor(int $id): int
     {
         for ($k = 0; $id !== 0 && $k < 1000; $k++) {
-            if (isset($this->attachedTo[$id])) { return $this->attachedTo[$id]; }
+            if (isset($this->attachedTo[$id])) {
+                return $this->attachedTo[$id];
+            }
             $id = $this->parents[$id] ?? 0;
         }
         return 0;
@@ -3063,7 +4136,11 @@ final class Runtime
 
     private function firstMember(int $group, array $reachable): int
     {
-        foreach ($reachable as $id) { if (($this->memberOf[$id] ?? 0) === $group) { return $id; } }
+        foreach ($reachable as $id) {
+            if (($this->memberOf[$id] ?? 0) === $group) {
+                return $id;
+            }
+        }
         return $group;
     }
 
@@ -3072,7 +4149,9 @@ final class Runtime
     {
         $this->focus = $id;
         $this->focusVisible = true;
-        if (isset($this->memberOf[$id])) { $this->groupLast[$this->memberOf[$id]] = $id; }
+        if (isset($this->memberOf[$id])) {
+            $this->groupLast[$this->memberOf[$id]] = $id;
+        }
         if (isset($this->fields[$id])) {
             $this->fields[$id][0]->selectAll();
         }
@@ -3103,7 +4182,9 @@ final class Runtime
     {
         $ids = $this->revealIDs;
         foreach ($asked as $id) {
-            if (!in_array($id, $ids, true)) { $ids[] = $id; }
+            if (!in_array($id, $ids, true)) {
+                $ids[] = $id;
+            }
         }
         $this->revealIDs = $asked;
         return $ids;
@@ -3113,19 +4194,33 @@ final class Runtime
     private function groupKey(string $selector): bool
     {
         $g = $this->memberOf[$this->focus] ?? 0;
-        if ($g === 0) { return false; }
+        if ($g === 0) {
+            return false;
+        }
         $o = $this->groups[$g]['orient'];
         $dir = match ($selector) {
-            'moveLeft:' => $o & Node::HORIZONTAL ? ($this->groups[$g]['rtl'] ? 1 : -1) : 0, 'moveRight:' => $o & Node::HORIZONTAL ? ($this->groups[$g]['rtl'] ? -1 : 1) : 0, // right to left, Left goes forward
-            'moveUp:' => $o & Node::VERTICAL ? -1 : 0, 'moveDown:' => $o & Node::VERTICAL ? 1 : 0,
-            'moveToBeginningOfDocument:' => -INF, 'moveToEndOfDocument:' => INF, default => 0,
+            'moveLeft:' => $o & Node::HORIZONTAL ? ($this->groups[$g]['rtl'] ? 1 : -1) : 0,
+            'moveRight:' => $o & Node::HORIZONTAL ? ($this->groups[$g]['rtl'] ? -1 : 1) : 0, // right to left, Left goes forward
+            'moveUp:' => $o & Node::VERTICAL ? -1 : 0,
+            'moveDown:' => $o & Node::VERTICAL ? 1 : 0,
+            'moveToBeginningOfDocument:' => -INF,
+            'moveToEndOfDocument:' => INF,
+            default => 0,
         };
-        if ($dir === 0) { return false; }
-        $members = array_values(array_filter($this->focusables, fn($id) => ($this->memberOf[$id] ?? 0) === $g && $this->reachable($id)));
-        $n = count($members); $i = (int)array_search($this->focus, $members, true);
-        $to = $members[is_infinite($dir) ? ($dir < 0 ? 0 : $n - 1) : (($i + $dir) % $n + $n) % $n];
+        if ($dir === 0) {
+            return false;
+        }
+        $members = array_values(array_filter(
+            $this->focusables,
+            fn($id) => ($this->memberOf[$id] ?? 0) === $g && $this->reachable($id),
+        ));
+        $n = count($members);
+        $i = (int) array_search($this->focus, $members, true);
+        $to = $members[is_infinite($dir) ? ($dir < 0 ? 0 : $n - 1) : ((($i + $dir) % $n) + $n) % $n];
         $this->focusTo($to);
-        if ($this->groups[$g]['selects']) { $this->activated = $to; }
+        if ($this->groups[$g]['selects']) {
+            $this->activated = $to;
+        }
         return true;
     }
 
@@ -3143,16 +4238,19 @@ final class Runtime
         }
         $this->clickable[$id] = true; // assistive technology presses it
         if ($this->activated === $id) {
-            $this->activated = null; $this->keyClicked = $id;
+            $this->activated = null;
+            $this->keyClicked = $id;
             $this->consumed = true;
-            $this->clickMods = 0; $this->clickModsOf[$id] = 0; // the keys click with none
+            $this->clickMods = 0;
+            $this->clickModsOf[$id] = 0; // the keys click with none
             return true;
         }
         foreach ($this->clicks as $i => [$x, $y, $mods, $takers]) {
             if ($takers !== null ? isset($takers[$id]) : $this->under($id, $x, $y)) {
                 unset($this->clicks[$i]);
                 $this->consumed = true;
-                $this->clickMods = $mods; $this->clickModsOf[$id] = $mods;
+                $this->clickMods = $mods;
+                $this->clickModsOf[$id] = $mods;
                 return true;
             }
         }
@@ -3170,11 +4268,16 @@ final class Runtime
         }
         $this->clickable[$outer] = true;
         foreach ($this->clicks as $i => [$x, $y, $mods, $takers]) {
-            if (!($takers !== null ? isset($takers[$outer]) : $this->under($outer, $x, $y))) { continue; }
-            if ($takers !== null ? isset($takers[$inner]) : $this->under($inner, $x, $y)) { continue; }
+            if (!($takers !== null ? isset($takers[$outer]) : $this->under($outer, $x, $y))) {
+                continue;
+            }
+            if ($takers !== null ? isset($takers[$inner]) : $this->under($inner, $x, $y)) {
+                continue;
+            }
             unset($this->clicks[$i]);
             $this->consumed = true;
-            $this->clickMods = $mods; $this->clickModsOf[$outer] = $mods;
+            $this->clickMods = $mods;
+            $this->clickModsOf[$outer] = $mods;
             return true;
         }
         return false;
@@ -3193,23 +4296,36 @@ final class Runtime
     public function submitMods(): int
     {
         $this->readsKeys = true; // a memo reading them is built again when keys come
-        foreach ($this->keys as $k) { if ($k[1] === Key::RETURN || $k[1] === Key::ENTER) { return $k[2]; } }
+        foreach ($this->keys as $k) {
+            if ($k[1] === Key::RETURN || $k[1] === Key::ENTER) {
+                return $k[2];
+            }
+        }
         return 0;
     }
 
     /** What was typed this frame while node $id had the focus, for a control that is no field (a time input's segment); nothing otherwise. */
     public function typed(int $id): string
     {
-        if ($this->focus !== $id || $this->typed === '') { return ''; }
+        if ($this->focus !== $id || $this->typed === '') {
+            return '';
+        }
         $this->consumed = true;
-        $typed = $this->typed; $this->typed = ''; $this->typedAt = $this->now / 1e9; // one taker, once; the pass that follows sees what it did
+        $typed = $this->typed;
+        $this->typed = '';
+        $this->typedAt = $this->now / 1e9; // one taker, once; the pass that follows sees what it did
         return $typed;
     }
 
     /** Whether Enter or Space pressed the focused node $id this frame (a click from the keyboard, not the mouse); clicked() reports both. */
     public function activated(int $id): bool
     {
-        if ($this->activated === $id) { $this->activated = null; $this->keyClicked = $id; $this->consumed = true; return true; }
+        if ($this->activated === $id) {
+            $this->activated = null;
+            $this->keyClicked = $id;
+            $this->consumed = true;
+            return true;
+        }
         return false;
     }
 
@@ -3217,7 +4333,9 @@ final class Runtime
     public function focusOn(int $id, bool $visible = false): void
     {
         $this->focus = $id;
-        if ($visible) { $this->focusVisible = true; }
+        if ($visible) {
+            $this->focusVisible = true;
+        }
     }
 
     /** Whether the mouse went down this frame on the node this id had last frame (the reference implementation's Pressed, at the press). */
@@ -3236,7 +4354,9 @@ final class Runtime
     {
         for ($i = count($this->presses) - 1; $i >= 0; $i--) {
             [$x, $y] = $this->presses[$i];
-            if ($this->under($id, $x, $y)) { return [$x, $y]; }
+            if ($this->under($id, $x, $y)) {
+                return [$x, $y];
+            }
         }
         return null;
     }
@@ -3251,10 +4371,14 @@ final class Runtime
     /** @internal Context::buttonPressed: where button $button (0 the left, on the node itself; 1 the right, 2 another) went down this frame on node $id (its last-frame rect), the last press there, or null; told in the frame's first pass alone, as its clicks. @return ?array{0: float, 1: float} */
     public function buttonPressOn(int $id, int $button): ?array
     {
-        if ($button === 0) { return $this->pass === 0 ? $this->pressOn($id) : null; }
+        if ($button === 0) {
+            return $this->pass === 0 ? $this->pressOn($id) : null;
+        }
         for ($i = count($this->buttonPresses) - 1; $i >= 0; $i--) {
             [$b, $x, $y] = $this->buttonPresses[$i];
-            if ($b === $button && $this->under($id, $x, $y)) { return [$x, $y]; }
+            if ($b === $button && $this->under($id, $x, $y)) {
+                return [$x, $y];
+            }
         }
         return null;
     }
@@ -3281,9 +4405,12 @@ final class Runtime
      */
     private function chooseRowAt(float $x, float $y): void
     {
-        $best = null; $at = -1;
+        $best = null;
+        $at = -1;
         foreach ($this->listRows as $id => $row) {
-            if (($this->order[$id] ?? -1) > $at && $this->under($id, $x, $y)) { [$best, $at] = [$row, $this->order[$id]]; }
+            if (($this->order[$id] ?? -1) > $at && $this->under($id, $x, $y)) {
+                [$best, $at] = [$row, $this->order[$id]];
+            }
         }
         if ($best === null) {
             return;
@@ -3300,7 +4427,9 @@ final class Runtime
     public function clickOver(int $id): bool
     {
         foreach ($this->clicks as [$x, $y, $mods]) {
-            if ($mods === 0 && $this->under($id, $x, $y)) { return true; }
+            if ($mods === 0 && $this->under($id, $x, $y)) {
+                return true;
+            }
         }
         return false;
     }
@@ -3309,7 +4438,9 @@ final class Runtime
     public function doubleClickOver(int $id): bool
     {
         foreach ($this->doubleClicks as [$x, $y]) {
-            if ($this->under($id, $x, $y)) { return true; }
+            if ($this->under($id, $x, $y)) {
+                return true;
+            }
         }
         return false;
     }
@@ -3360,9 +4491,14 @@ final class Runtime
      */
     public function magnified(int $id): ?array
     {
-        $m = 0.0; $began = false; $ended = false; $any = false;
+        $m = 0.0;
+        $began = false;
+        $ended = false;
+        $any = false;
         foreach ($this->magnifies as $i => [$x, $y, $by, $phase]) {
-            if (!$this->under($id, $x, $y)) { continue; }
+            if (!$this->under($id, $x, $y)) {
+                continue;
+            }
             $any = true;
             $m += $by;
             $began = $began || ($phase & 1) !== 0; // NSEventPhaseBegan
@@ -3400,7 +4536,10 @@ final class Runtime
     {
         $changed = false;
         foreach ($this->geometryReaders as [$n, $id, $size]) {
-            if (abs($n->w - $size[0]) > 0.5 || abs($n->h - $size[1]) > 0.5) { $this->geometrySizes[$id] = [$n->w, $n->h]; $changed = true; }
+            if (abs($n->w - $size[0]) > 0.5 || abs($n->h - $size[1]) > 0.5) {
+                $this->geometrySizes[$id] = [$n->w, $n->h];
+                $changed = true;
+            }
         }
         $this->geometryReaders = [];
         return $changed;
@@ -3463,8 +4602,8 @@ final class Runtime
         unset($this->steps[$id]); // given once, whatever passes the frame builds
         $dir = $this->holding($id);
         if ($dir !== 0) {
-            $held = $this->now / 1e9 - $this->hold[2]; // by the frame's clock, a test's
-            $due = 1 + ($held > self::HOLD_DELAY ? (int)(($held - self::HOLD_DELAY) / self::HOLD_RATE) : 0);
+            $held = ($this->now / 1e9) - $this->hold[2]; // by the frame's clock, a test's
+            $due = 1 + ($held > self::HOLD_DELAY ? (int) (($held - self::HOLD_DELAY) / self::HOLD_RATE) : 0);
             $n += ($due - $this->hold[3]) * $dir;
             $this->hold[3] = $due;
             $this->hold[4] = true;
@@ -3495,7 +4634,8 @@ final class Runtime
             $this->hold[7] = $id; // the drag stays this node's as it moves out from under the press
         }
         $d = [$this->input->mouseX - $this->hold[5], $this->input->mouseY - $this->hold[6]];
-        $this->hold[5] = $this->input->mouseX; $this->hold[6] = $this->input->mouseY;
+        $this->hold[5] = $this->input->mouseX;
+        $this->hold[6] = $this->input->mouseY;
         if ($d[0] != 0 || $d[1] != 0) {
             $this->consumed = true;
         }
@@ -3521,7 +4661,9 @@ final class Runtime
             $this->animating = true;
         } else {
             $this->needsFrame = true;
-            if ($this->requestFrame !== null) { ($this->requestFrame)(); }
+            if ($this->requestFrame !== null) {
+                ($this->requestFrame)();
+            }
         }
     }
 
@@ -3533,14 +4675,14 @@ final class Runtime
             return 0;
         }
         [$x, $y] = $this->hold;
-        if ($x < $r[0] || $x >= $r[0] + $r[2] || $y < $r[1] || $y >= $r[1] + $r[3]) {
+        if ($x < $r[0] || $x >= ($r[0] + $r[2]) || $y < $r[1] || $y >= ($r[1] + $r[3])) {
             return 0;
         }
-        if ($r[2] > $r[3] * 1.5) { // Horizontal [ − | + ] stepper
-            $right = $x >= $r[0] + $r[2] / 2;
-            return ($this->steppers[$id] ?? false) ? ($right ? -1 : 1) : ($right ? 1 : -1);
+        if ($r[2] > ($r[3] * 1.5)) { // Horizontal [ − | + ] stepper
+            $right = $x >= ($r[0] + ($r[2] / 2));
+            return $this->steppers[$id] ?? false ? ($right ? -1 : 1) : ($right ? 1 : -1);
         }
-        return $y < $r[1] + $r[3] / 2 ? 1 : -1;
+        return $y < ($r[1] + ($r[3] / 2)) ? 1 : -1;
     }
 
     /**
@@ -3562,7 +4704,9 @@ final class Runtime
         $this->readsKeys = true; // a memo reading them is built again when keys come
         $field = $this->focus !== null && isset($this->fields[$this->focus]);
         foreach ($this->keys as $i => $k) {
-            if ($k[3] || ($field && ($k[2] & (Key::COMMAND | Key::CONTROL)) === 0 && $k[1] !== Key::ESCAPE)) { continue; }
+            if ($k[3] || $field && ($k[2] & (Key::COMMAND | Key::CONTROL)) === 0 && $k[1] !== Key::ESCAPE) {
+                continue;
+            }
             if ($take($k[0], $k[1], $k[2], $k[4] ?? $k[0], $k[5] ?? false)) {
                 $this->keys[$i][3] = true;
                 $this->consumed = true;
@@ -3575,8 +4719,16 @@ final class Runtime
         $this->readsKeys = true; // a memo reading them is built again when keys come
         $this->askedKeys[(is_int($key) ? "#$key" : strtolower($key)) . "|$mods"] = $this->frameNumber; // for the Edit menu's items (commandShortcut)
         $field = $this->focus !== null && isset($this->fields[$this->focus]);
-        $free = $field && $this->fields[$this->focus][0]->multiline ? [Key::ESCAPE, Key::BACK, Key::FORWARD] : [Key::ESCAPE, Key::UP, Key::DOWN, Key::BACK, Key::FORWARD]; // what a focused field leaves: a single line has no use for Up and Down
-        if ($field && $this->fields[$this->focus][0]->leaveEmptyBackspace && $this->fields[$this->focus][0]->text === '') { $free[] = Key::DELETE; }
+        $free = $field && $this->fields[$this->focus][0]->multiline
+            ? [Key::ESCAPE, Key::BACK, Key::FORWARD]
+            : [Key::ESCAPE, Key::UP, Key::DOWN, Key::BACK, Key::FORWARD]; // what a focused field leaves: a single line has no use for Up and Down
+        if (
+            $field
+            && $this->fields[$this->focus][0]->leaveEmptyBackspace
+            && $this->fields[$this->focus][0]->text === ''
+        ) {
+            $free[] = Key::DELETE;
+        }
         foreach ($this->keys as $i => $k) {
             if ($k[3] || $k[2] !== $mods) {
                 continue;
@@ -3584,7 +4736,7 @@ final class Runtime
             if ($field && ($k[2] & (Key::COMMAND | Key::CONTROL)) === 0 && !in_array($k[1], $free, true)) {
                 continue; // the text system had it: typing, moves, deletes
             }
-            if (is_int($key) ? $k[1] === $key : (strtolower($k[0]) === strtolower($key) || $this->byPosition($k, $key))) {
+            if (is_int($key) ? $k[1] === $key : strtolower($k[0]) === strtolower($key) || $this->byPosition($k, $key)) {
                 $this->tookKey = [$i, $this->consumed];
                 $this->keys[$i][3] = true; // one taker, as a click has; what it changed shows in this frame's next pass
                 $this->consumed = true;
@@ -3600,7 +4752,9 @@ final class Runtime
     /** Gives back the key shortcut() just gave: its asker leaves it (an onKeyPress action answering ignored), and the next that asks has it, or what a key no one took does. */
     public function leaveShortcut(): void
     {
-        if ($this->tookKey === null) { return; }
+        if ($this->tookKey === null) {
+            return;
+        }
         [$i, $consumed] = $this->tookKey;
         $this->tookKey = null;
         $this->keys[$i][3] = false;
@@ -3665,11 +4819,13 @@ final class Runtime
     private function onHandle(float $x, float $y): bool
     {
         $under = fn(int $id): bool => $this->under($id, $x, $y);
-        return array_any(array_keys($this->handles), $under)
+        return (
+            array_any(array_keys($this->handles), $under)
             && !array_any($this->focusables, $under)
             && !array_any(array_keys($this->sliders), $under)
             && !array_any(array_keys($this->scrolls), $under)
-            && !array_any($this->links, $under);
+            && !array_any($this->links, $under)
+        );
     }
 
     /** Whether (x, y) is on the node this id had last frame: in its rect, reachable, and not under an overlay built after it. */
@@ -3688,11 +4844,17 @@ final class Runtime
      */
     public function duplicateKey(int $id, string|int $key, string $at): void
     {
-        $msg = 'ui: two nodes in one scope have the key ' . var_export($key, true) . ', and share one state: give each a key of its own' . ($at !== '' ? " ($at)" : '');
+        $msg =
+            'ui: two nodes in one scope have the key '
+            . var_export($key, true)
+            . ', and share one state: give each a key of its own'
+            . ($at !== '' ? " ($at)" : '');
         if ($this->strict) {
             throw new \LogicException($msg);
         }
-        if (isset($this->dupKeys[$id])) { return; }
+        if (isset($this->dupKeys[$id])) {
+            return;
+        }
         $this->dupKeys[$id] = true;
         Logger::warn($msg, 'ui');
         $this->warn($msg);
@@ -3702,8 +4864,12 @@ final class Runtime
     public function warn(string $msg): void
     {
         $this->warnings[] = $msg;
-        if (count($this->warnings) > self::MAX_WARNINGS) { array_shift($this->warnings); }
-        if ($this->inspector !== null) { $this->inspector->changed = true; }
+        if (count($this->warnings) > self::MAX_WARNINGS) {
+            array_shift($this->warnings);
+        }
+        if ($this->inspector !== null) {
+            $this->inspector->changed = true;
+        }
     }
 
     /** Whether window point ($x, $y) is inside each node clipping $id, in that node's own layout. */
@@ -3713,12 +4879,19 @@ final class Runtime
             [$px, $py] = [$x, $y];
             if (isset($this->worlds[$c])) {
                 $inv = $this->worlds[$c]->inverse();
-                if ($inv === null) { return false; }
+                if ($inv === null) {
+                    return false;
+                }
                 [$px, $py] = $inv->point($x, $y);
             }
-            $r = $this->rects[$c]; $axes = $this->clipAxes[$c];
-            if (($axes & Node::CLIP_X) !== 0 && ($px < $r[0] || $px >= $r[0] + $r[2])) { return false; }
-            if (($axes & Node::CLIP_Y) !== 0 && ($py < $r[1] || $py >= $r[1] + $r[3])) { return false; }
+            $r = $this->rects[$c];
+            $axes = $this->clipAxes[$c];
+            if (($axes & Node::CLIP_X) !== 0 && ($px < $r[0] || $px >= ($r[0] + $r[2]))) {
+                return false;
+            }
+            if (($axes & Node::CLIP_Y) !== 0 && ($py < $r[1] || $py >= ($r[1] + $r[3]))) {
+                return false;
+            }
         }
         return true;
     }
@@ -3727,7 +4900,12 @@ final class Runtime
     {
         [$wx, $wy] = [$x, $y];
         $r = $this->rects[$id] ?? null;
-        if ($r === null || isset($this->passing[$id]) || !$this->reachable($id) || !isset($this->shown[$id]) && isset($this->worlds[$id])) {
+        if (
+            $r === null
+            || isset($this->passing[$id])
+            || !$this->reachable($id)
+            || !isset($this->shown[$id]) && isset($this->worlds[$id])
+        ) {
             return false; // a node turned away from the viewer takes no pointer
         }
         if (isset($this->worlds[$id])) { // the point in the node's layout, through its transform
@@ -3741,30 +4919,48 @@ final class Runtime
         // On a touch screen, expand small interactive controls (buttons, switches, inputs, sliders, checkboxes)
         // invisibly up to 44x44 points (UIKit's pointInside hit slop) without changing their visual layout size,
         // unless another interactive sibling's actual rect already contains ($x, $y).
-        if ($this->touchMode && ($rw < 44.0 || $rh < 44.0) && ($rw > 0 && $rh > 0)
-            && (isset($this->clickable[$id]) || isset($this->fields[$id]) || isset($this->sliders[$id]) || in_array($id, $this->focusables, true))) {
+        if (
+            $this->touchMode
+            && ($rw < 44.0 || $rh < 44.0)
+            && $rw > 0
+            && $rh > 0
+            && (
+                isset($this->clickable[$id])
+                || isset($this->fields[$id])
+                || isset($this->sliders[$id])
+                || in_array($id, $this->focusables, true)
+            )
+        ) {
             $padX = max(0.0, min(8.0, (44.0 - $rw) / 2));
             $padY = max(0.0, min(8.0, (44.0 - $rh) / 2));
-            if ($x < $rx || $x >= $rx + $rw || $y < $ry || $y >= $ry + $rh) {
-                if ($x < $rx - $padX || $x >= $rx + $rw + $padX || $y < $ry - $padY || $y >= $ry + $rh + $padY) {
+            if ($x < $rx || $x >= ($rx + $rw) || $y < $ry || $y >= ($ry + $rh)) {
+                if (
+                    $x < ($rx - $padX)
+                    || $x >= ($rx + $rw + $padX)
+                    || $y < ($ry - $padY)
+                    || $y >= ($ry + $rh + $padY)
+                ) {
                     return false;
                 }
                 foreach ($this->focusables as $other) {
                     if ($other !== $id && isset($this->rects[$other])) {
                         $or = $this->rects[$other];
-                        if ($x >= $or[0] && $x < $or[0] + $or[2] && $y >= $or[1] && $y < $or[1] + $or[3]) {
+                        if ($x >= $or[0] && $x < ($or[0] + $or[2]) && $y >= $or[1] && $y < ($or[1] + $or[3])) {
                             return false; // never steal a direct hit from a neighboring control
                         }
                     }
                 }
             }
-        } elseif ($x < $rx || $x >= $rx + $rw || $y < $ry || $y >= $ry + $rh) {
+        } elseif ($x < $rx || $x >= ($rx + $rw) || $y < $ry || $y >= ($ry + $rh)) {
             return false;
         }
         if (isset($this->frags[$id])) {
             $on = false;
             foreach ($this->frags[$id] as [$fx, $fy, $fw, $fh]) {
-                if ($x >= $fx && $x < $fx + $fw && $y >= $fy && $y < $fy + $fh) { $on = true; break; }
+                if ($x >= $fx && $x < ($fx + $fw) && $y >= $fy && $y < ($fy + $fh)) {
+                    $on = true;
+                    break;
+                }
             }
             if (!$on) {
                 return false;
@@ -3775,7 +4971,7 @@ final class Runtime
         }
         $o = $this->order[$id];
         foreach ($this->overlays as [$at, $ox, $oy, $ow, $oh]) {
-            if ($at > $o && $x >= $ox && $x < $ox + $ow && $y >= $oy && $y < $oy + $oh) {
+            if ($at > $o && $x >= $ox && $x < ($ox + $ow) && $y >= $oy && $y < ($oy + $oh)) {
                 return false;
             }
         }
@@ -3784,14 +4980,19 @@ final class Runtime
 
     /** When the finger went down (seconds), and how long what it pressed waits to look pressed: a finger that sets off to scroll within it presses nothing that shows, as UIScrollView's delaysContentTouches. Not the reference implementation's. */
     private float $touchPressAt = 0.0;
+
     private const TOUCH_PRESS_DELAY = 0.1;
 
     /** Whether the finger is down too short a while for what it presses to look pressed (hovered() and the touch flash say no meanwhile); asks for the frame where it will. */
     private function touchSettling(): bool
     {
-        if (!$this->touchMode || !$this->input->mouseDown) { return false; }
-        $left = self::TOUCH_PRESS_DELAY - (hrtime(true) / 1e9 - $this->touchPressAt);
-        if ($left <= 0) { return false; }
+        if (!$this->touchMode || !$this->input->mouseDown) {
+            return false;
+        }
+        $left = self::TOUCH_PRESS_DELAY - ((hrtime(true) / 1e9) - $this->touchPressAt);
+        if ($left <= 0) {
+            return false;
+        }
         $this->after($left);
         return true;
     }
@@ -3809,7 +5010,7 @@ final class Runtime
 
     public function flashTouch(int $id, float $duration = 0.20): void
     {
-        $this->touchFlash[$id] = hrtime(true) / 1e9 + $duration;
+        $this->touchFlash[$id] = (hrtime(true) / 1e9) + $duration;
     }
 
     public function isTouchFlashing(int $id): bool
@@ -3817,7 +5018,7 @@ final class Runtime
         if (!isset($this->touchFlash[$id]) || $this->touchSettling()) {
             return false;
         }
-        if (hrtime(true) / 1e9 >= $this->touchFlash[$id]) {
+        if ((hrtime(true) / 1e9) >= $this->touchFlash[$id]) {
             unset($this->touchFlash[$id]);
             return false;
         }
@@ -3831,7 +5032,16 @@ final class Runtime
             return true;
         }
         $id = $this->pointerPress['id'] ?? null;
-        return $this->pressDraggable !== null || ($id !== null && (isset($this->draggables[$id]) || isset($this->dragSources[$id]) || isset($this->dataSources[$id]) || isset($this->inputs[$id])));
+        return (
+            $this->pressDraggable !== null
+            || $id !== null
+            && (
+                isset($this->draggables[$id])
+                || isset($this->dragSources[$id])
+                || isset($this->dataSources[$id])
+                || isset($this->inputs[$id])
+            )
+        );
     }
 
     /** The axes the pressed node is dragged along (Context::draggable's DraggableOptions::$axis): Node::HORIZONTAL, VERTICAL, both, or 0 for a press on nothing draggable. A touch screen lets a move across a node dragged along one axis scroll instead (Platform Window). */
@@ -3854,7 +5064,7 @@ final class Runtime
     {
         $id = $this->pressTarget($x, $y);
         $id = $id === null || isset($this->draggables[$id]) ? $id : $this->draggableAround($id);
-        return $id === null ? 0 : ($this->dragRecs[$id]->axes ?? 0);
+        return $id === null ? 0 : $this->dragRecs[$id]->axes ?? 0;
     }
 
     /** Cancels an active touch press when finger movement transitions into a container scroll, preventing accidental clicks on release. */
@@ -3887,7 +5097,7 @@ final class Runtime
             return true;
         }
         if ($this->touchMode) {
-            $rem = $this->touchScrollUntil - $this->now / 1e9;
+            $rem = $this->touchScrollUntil - ($this->now / 1e9);
             if ($rem > 0) {
                 $this->needsFrame = true;
                 return true;
@@ -3895,7 +5105,7 @@ final class Runtime
             return $this->wheeled || $n->scroll->moving();
         }
         if ($n->overlayScrollbars) {
-            $rem = ($this->scrollFadeUntil[$n->id] ?? 0.0) - $this->now / 1e9;
+            $rem = ($this->scrollFadeUntil[$n->id] ?? 0.0) - ($this->now / 1e9);
             if ($rem > 0) {
                 $this->animating = true;
                 return true;
@@ -3909,30 +5119,45 @@ final class Runtime
     public function scrollbarFadeAlpha(?Node $n = null): float
     {
         if ($this->touchMode) {
-            $rem = $this->touchScrollUntil - $this->now / 1e9;
+            $rem = $this->touchScrollUntil - ($this->now / 1e9);
             return $rem <= 0 ? 1.0 : ($rem >= 0.25 ? 1.0 : max(0.0, $rem / 0.25));
         }
         if ($n !== null && $n->overlayScrollbars && !$this->dragging($n->scroll)) {
-            $rem = ($this->scrollFadeUntil[$n->id] ?? 0.0) - $this->now / 1e9;
-            if ($rem > 0 && $rem < 0.25) { return max(0.0, $rem / 0.25); }
+            $rem = ($this->scrollFadeUntil[$n->id] ?? 0.0) - ($this->now / 1e9);
+            if ($rem > 0 && $rem < 0.25) {
+                return max(0.0, $rem / 0.25);
+            }
         }
         return 1.0;
     }
 
     public function hovered(int $id): bool
     {
-        if (!$this->input->mouseInside || $this->touchSettling() || !$this->under($id, $this->input->mouseX, $this->input->mouseY)) {
+        if (
+            !$this->input->mouseInside
+            || $this->touchSettling()
+            || !$this->under($id, $this->input->mouseX, $this->input->mouseY)
+        ) {
             return false;
         }
-        if ($this->scrollingContainer !== null && $this->now / 1e9 < $this->scrollingUntil && $id !== $this->scrollingContainer && $this->within($id, $this->scrollingContainer)) {
+        if (
+            $this->scrollingContainer !== null
+            && ($this->now / 1e9) < $this->scrollingUntil
+            && $id !== $this->scrollingContainer
+            && $this->within($id, $this->scrollingContainer)
+        ) {
             return false;
         }
-        $p = $this->input->mouseDown && ($this->pointerPress['down'] ?? false) ? ($this->pointerPress['id'] ?? null) : null;
+        $p = $this->input->mouseDown && ($this->pointerPress['down'] ?? false)
+            ? $this->pointerPress['id'] ?? null
+            : null;
         if ($p === null || $p === $id || !isset($this->rects[$p])) {
             return true; // no press held, or the node pressed gone: what is under the pointer
         }
         for ($a = $this->parents[$p] ?? 0, $n = 0; $a !== 0 && $n < 1024; $a = $this->parents[$a] ?? 0, $n++) {
-            if ($a === $id) { return true; } // around the node pressed
+            if ($a === $id) {
+                return true;
+            } // around the node pressed
         }
         return isset($this->pointerPress['chain'][$id]); // while a press is held, the nodes under the pointer as it began hover, the one pressed and those around it, a scroll container's bars staying, as long as the pointer is over them; the others hover no more
     }
@@ -3940,12 +5165,18 @@ final class Runtime
     /** The topmost node at ($x, $y) and those around it, by id: what hovers while a press that began there is held. @return array<int, true> */
     private function hitChain(float $x, float $y): array
     {
-        $top = null; $at = -1;
+        $top = null;
+        $at = -1;
         foreach ($this->rects as $id => $_) {
-            if (($this->order[$id] ?? -1) > $at && $this->under($id, $x, $y)) { $top = $id; $at = $this->order[$id]; }
+            if (($this->order[$id] ?? -1) > $at && $this->under($id, $x, $y)) {
+                $top = $id;
+                $at = $this->order[$id];
+            }
         }
         $chain = [];
-        for ($a = $top ?? 0, $n = 0; $a !== 0 && $n < 1024; $a = $this->parents[$a] ?? 0, $n++) { $chain[$a] = true; }
+        for ($a = $top ?? 0, $n = 0; $a !== 0 && $n < 1024; $a = $this->parents[$a] ?? 0, $n++) {
+            $chain[$a] = true;
+        }
         return $chain;
     }
 
@@ -3962,30 +5193,44 @@ final class Runtime
         if ($this->focus !== null && isset($this->fields[$this->focus])) {
             return false;
         }
-        $line = 40.0; $dx = 0.0; $dy = 0.0; $page = 0; $end = 0;
-        $plain = $mods === 0; $cmd = $mods === Key::COMMAND;
+        $line = 40.0;
+        $dx = 0.0;
+        $dy = 0.0;
+        $page = 0;
+        $end = 0;
+        $plain = $mods === 0;
+        $cmd = $mods === Key::COMMAND;
         match (true) {
             $plain && $code === Key::DOWN => $dy = $line,
             $plain && $code === Key::UP => $dy = -$line,
             $plain && $code === Key::RIGHT => $dx = $line,
             $plain && $code === Key::LEFT => $dx = -$line,
             $plain && ($code === Key::PAGE_DOWN || $code === Key::SPACE) => $page = 1,
-            ($plain && $code === Key::PAGE_UP) || ($mods === Key::SHIFT && $code === Key::SPACE) => $page = -1,
-            (($plain || $cmd) && $code === Key::HOME) || ($cmd && $code === Key::UP) => $end = -1,
-            (($plain || $cmd) && $code === Key::END) || ($cmd && $code === Key::DOWN) => $end = 1,
+            $plain && $code === Key::PAGE_UP || $mods === Key::SHIFT && $code === Key::SPACE => $page = -1,
+            ($plain || $cmd) && $code === Key::HOME || $cmd && $code === Key::UP => $end = -1,
+            ($plain || $cmd) && $code === Key::END || $cmd && $code === Key::DOWN => $end = 1,
             default => null,
         };
         if ($dx == 0 && $dy == 0 && $page === 0 && $end === 0) {
             return false;
         }
         $chain = []; // innermost first
-        for ($id = $this->focus, $n = 0; $id !== null && $id !== 0 && $n < 1024; $id = $this->parents[$id] ?? null, $n++) {
-            if (isset($this->scrolls[$id])) { $chain[] = $id; }
+        for (
+            $id = $this->focus, $n = 0;
+            $id !== null && $id !== 0 && $n < 1024;
+            $id = $this->parents[$id] ?? null, $n++
+        ) {
+            if (isset($this->scrolls[$id])) {
+                $chain[] = $id;
+            }
         }
         if ($chain === [] && $this->input->mouseInside) {
             $under = [];
             foreach ($this->scrolls as $id => $_) {
-                if ($this->under($id, $this->input->mouseX, $this->input->mouseY)) { $r = $this->rects[$id]; $under[$id] = $r[2] * $r[3]; }
+                if ($this->under($id, $this->input->mouseX, $this->input->mouseY)) {
+                    $r = $this->rects[$id];
+                    $under[$id] = $r[2] * $r[3];
+                }
             }
             asort($under);
             $chain = array_keys($under);
@@ -3996,11 +5241,17 @@ final class Runtime
             $was = [$s->extent()[0], $s->extentX()[0]];
             if ($end !== 0 && $down) {
                 $s->stop();
-                if ($s instanceof ListState) { $end < 0 ? $s->scrollTo(0, false) : $s->scrollToEnd(); } else { $s->scrollTo($end < 0 ? 0.0 : INF, false); }
+                if ($s instanceof ListState) {
+                    $end < 0 ? $s->scrollTo(0, false) : $s->scrollToEnd();
+                } else {
+                    $s->scrollTo($end < 0 ? 0.0 : INF, false);
+                }
             } elseif ($dy != 0 || $page !== 0) {
                 if ($down) {
                     $s->stop();
-                    $s->scrollBy($page !== 0 ? $page * max($this->rects[$id][3] - $line, $this->rects[$id][3] / 2) : $dy); // a page keeps a line of the last one in view
+                    $s->scrollBy(
+                        $page !== 0 ? $page * max($this->rects[$id][3] - $line, $this->rects[$id][3] / 2) : $dy,
+                    ); // a page keeps a line of the last one in view
                 }
             } elseif ($dx != 0 && $sideways) {
                 $s->stop();
@@ -4023,25 +5274,40 @@ final class Runtime
     /** A finger scrolling container $id at height $y takes the focus from a field, which closes the keyboard, where the container closes it from (scrollDismissesKeyboard). */
     private function dismissKeyboardAt(int $id, float $y): void
     {
-        if ($y >= ($this->keyboardDismissers[$id] ?? INF) && $this->focus !== null && isset($this->fields[$this->focus])) {
+        if (
+            $y >= ($this->keyboardDismissers[$id] ?? INF)
+            && $this->focus !== null
+            && isset($this->fields[$this->focus])
+        ) {
             $this->focus = null;
             $this->changed();
         }
     }
 
-    private function scrollAt(float $x, float $y, float $dx, float $dy, bool $precise = true, bool $momentum = false, int $phase = 0): void
-    {
+    private function scrollAt(
+        float $x,
+        float $y,
+        float $dx,
+        float $dy,
+        bool $precise = true,
+        bool $momentum = false,
+        int $phase = 0,
+    ): void {
         if ($this->touch && $precise && $this->fingerScroll !== null) { // the finger scrolling a container, wherever it is now: there it may close the keyboard
             $this->dismissKeyboardAt($this->fingerScroll, $y);
         }
         $under = [];
         foreach ($this->scrolls as $id => $state) {
             $r = $this->rects[$id];
-            if ($this->under($id, $x, $y)) { $under[] = [$r[2] * $r[3], $state, $this->scrollAxes[$id], $id]; }
+            if ($this->under($id, $x, $y)) {
+                $under[] = [$r[2] * $r[3], $state, $this->scrollAxes[$id], $id];
+            }
         }
         foreach ($this->areas as $id => $state) {
             $r = $this->rects[$id];
-            if ($this->under($id, $x, $y)) { $under[] = [$r[2] * $r[3], $state, [false, true], $id]; }
+            if ($this->under($id, $x, $y)) {
+                $under[] = [$r[2] * $r[3], $state, [false, true], $id];
+            }
         }
         usort($under, fn(array $a, array $b): int => $a[0] <=> $b[0]); // innermost first
         $glide = !$precise && !$this->reduceMotion;
@@ -4060,24 +5326,61 @@ final class Runtime
             }
             unset($this->wheels[spl_object_id($state)]);
             $state->stop();
-            if ($state instanceof ScrollState && $state->overscrolls && $this->touch && $sy != 0 && ($state->pull > 0 || ($sy < 0 && $state->y <= 0))) {
+            if (
+                $state instanceof ScrollState
+                && $state->overscrolls
+                && $this->touch
+                && $sy != 0
+                && ($state->pull > 0 || $sy < 0 && $state->y <= 0)
+            ) {
                 // a finger at the top pulls past it (Context::refreshable): down adds to the pull, up takes it back before the content scrolls
                 $back = $sy > 0 ? min($sy, $state->pull) : 0.0;
                 $state->pull = max(0.0, $state->pull - $sy);
                 $state->released = false;
                 $sy -= $sy > 0 ? $back : $sy;
                 $this->changed();
-                if ($sy == 0) { return; }
+                if ($sy == 0) {
+                    return;
+                }
             }
-            $elastic = PHP_OS_FAMILY === 'Darwin' && $precise && !$this->reduceMotion && $state instanceof ScrollState && $axes[1] && $state->maxY > 0.0 && ($phase !== 0 || $momentum);
-            if ($elastic && ($phase === 8 || $phase === 16)) { $state->releaseElastic(); if ($state->moving()) { $this->animating = true; } return; }
-            $was = [$state->extent()[0], $state instanceof ScrollState || $state instanceof ListState ? $state->extentX()[0] : 0.0, $state instanceof ScrollState ? $state->overscrollY : 0.0];
+            $elastic =
+                PHP_OS_FAMILY === 'Darwin'
+                && $precise
+                && !$this->reduceMotion
+                && $state instanceof ScrollState
+                && $axes[1]
+                && $state->maxY > 0.0
+                && ($phase !== 0 || $momentum);
+            if ($elastic && ($phase === 8 || $phase === 16)) {
+                $state->releaseElastic();
+                if ($state->moving()) {
+                    $this->animating = true;
+                }
+                return;
+            }
+            $was = [
+                $state->extent()[0],
+                $state instanceof ScrollState || $state instanceof ListState ? $state->extentX()[0] : 0.0,
+                $state instanceof ScrollState ? $state->overscrollY : 0.0,
+            ];
             if ($sy != 0) {
-                if ($elastic) { $state->scrollByElastic($sy, $momentum); if ($state->moving()) { $this->animating = true; } }
-                else { $state->scrollBy($sy); }
+                if ($elastic) {
+                    $state->scrollByElastic($sy, $momentum);
+                    if ($state->moving()) {
+                        $this->animating = true;
+                    }
+                } else {
+                    $state->scrollBy($sy);
+                }
             }
-            if ($sx != 0) { $state->scrollByX($sx); } // right to left as well: the offset counts from the right, so the content moves as the wheel does
-            if ($state->extent()[0] != $was[0] || (($state instanceof ScrollState || $state instanceof ListState) && $state->extentX()[0] != $was[1]) || ($state instanceof ScrollState && $state->overscrollY != $was[2])) {
+            if ($sx != 0) {
+                $state->scrollByX($sx);
+            } // right to left as well: the offset counts from the right, so the content moves as the wheel does
+            if (
+                $state->extent()[0] != $was[0]
+                || ($state instanceof ScrollState || $state instanceof ListState) && $state->extentX()[0] != $was[1]
+                || $state instanceof ScrollState && $state->overscrollY != $was[2]
+            ) {
                 $nowSec = $this->now / 1e9;
                 $this->scrollFadeUntil[$id] = $nowSec + 0.65;
                 $this->scrollingUntil = $nowSec + 0.14;
@@ -4110,12 +5413,16 @@ final class Runtime
         if ($dy != 0) {
             [$pos, $max] = $s->extent();
             $at = max(0.0, min($pos + $ay, $max));
-            if (max(0.0, min($at + $dy, $max)) != $at) { return true; }
+            if (max(0.0, min($at + $dy, $max)) != $at) {
+                return true;
+            }
         }
         if ($dx != 0 && ($s instanceof ScrollState || $s instanceof ListState)) {
             [$pos, $max] = $s->extentX();
             $at = max(0.0, min($pos + $ax, $max));
-            if (max(0.0, min($at + $dx, $max)) != $at) { return true; }
+            if (max(0.0, min($at + $dx, $max)) != $at) {
+                return true;
+            }
         }
         return false;
     }
@@ -4125,15 +5432,26 @@ final class Runtime
     {
         $k = spl_object_id($s);
         if (!isset($this->wheels[$k])) {
-            $this->wheels[$k] = ['state' => $s, 'x' => new MotionChannel(0.0, $this->now), 'y' => new MotionChannel(0.0, $this->now), 'doneX' => 0.0, 'doneY' => 0.0, 'at' => null];
+            $this->wheels[$k] = [
+                'state' => $s,
+                'x' => new MotionChannel(0.0, $this->now),
+                'y' => new MotionChannel(0.0, $this->now),
+                'doneX' => 0.0,
+                'doneY' => 0.0,
+                'at' => null,
+            ];
         }
         $s->stop(); // the user takes over from scrollTo
-        if ($s instanceof ListState) { $s->scrolled = false; } // and from the list's
+        if ($s instanceof ListState) {
+            $s->scrolled = false;
+        } // and from the list's
         $g = &$this->wheels[$k];
         $a = new Animation(self::WHEEL_SECONDS);
         foreach (['x' => $dx, 'y' => $dy] as $axis => $d) {
             $g[$axis]->advance($this->now);
-            if ($d != 0) { $g[$axis]->retarget($g[$axis]->goal() + $d, $a); }
+            if ($d != 0) {
+                $g[$axis]->retarget($g[$axis]->goal() + $d, $a);
+            }
         }
         unset($g);
         $this->animating = true;
@@ -4144,21 +5462,34 @@ final class Runtime
     {
         foreach ($this->wheels as $k => $g) {
             $s = $g['state'];
-            if ($s->moving() || ($s instanceof ListState && $s->scrolled) || ($s instanceof ScrollState && $g['at'] !== null && ($s->x != $g['at'][0] || $s->y != $g['at'][1]))) { // the app scrolled it, or a scrollTo: it takes over
+            if (
+                $s->moving()
+                || $s instanceof ListState && $s->scrolled
+                || $s instanceof ScrollState && $g['at'] !== null && ($s->x != $g['at'][0] || $s->y != $g['at'][1])
+            ) { // the app scrolled it, or a scrollTo: it takes over
                 unset($this->wheels[$k]);
                 continue;
             }
-            $g['x']->advance($this->now); $g['y']->advance($this->now);
-            $dx = $g['x']->value - $g['doneX']; $dy = $g['y']->value - $g['doneY'];
+            $g['x']->advance($this->now);
+            $g['y']->advance($this->now);
+            $dx = $g['x']->value - $g['doneX'];
+            $dy = $g['y']->value - $g['doneY'];
             $was = [$s->extent()[0], $s instanceof ScrollState || $s instanceof ListState ? $s->extentX()[0] : 0.0];
-            if ($dy != 0) { $s->scrollBy($dy); }
-            if ($dx != 0 && ($s instanceof ScrollState || $s instanceof ListState)) { $s->scrollByX($dx); }
-            $moved = $s->extent()[0] != $was[0] || (($s instanceof ScrollState || $s instanceof ListState) && $s->extentX()[0] != $was[1]);
-            if ((!$moved && ($dx != 0 || $dy != 0)) || (!$g['x']->moving && !$g['y']->moving)) { // at the end of the content, or there
+            if ($dy != 0) {
+                $s->scrollBy($dy);
+            }
+            if ($dx != 0 && ($s instanceof ScrollState || $s instanceof ListState)) {
+                $s->scrollByX($dx);
+            }
+            $moved =
+                $s->extent()[0] != $was[0]
+                || ($s instanceof ScrollState || $s instanceof ListState) && $s->extentX()[0] != $was[1];
+            if (!$moved && ($dx != 0 || $dy != 0) || !$g['x']->moving && !$g['y']->moving) { // at the end of the content, or there
                 unset($this->wheels[$k]);
                 continue;
             }
-            $this->wheels[$k]['doneX'] = $g['x']->value; $this->wheels[$k]['doneY'] = $g['y']->value;
+            $this->wheels[$k]['doneX'] = $g['x']->value;
+            $this->wheels[$k]['doneY'] = $g['y']->value;
             $this->wheels[$k]['at'] = $s instanceof ScrollState ? [$s->x, $s->y] : null;
             $this->animating = true;
         }

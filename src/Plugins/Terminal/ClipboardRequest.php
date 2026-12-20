@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Terminal;
@@ -36,10 +37,16 @@ final class ClipboardRequest
     ) {}
 
     /** Answers the request with what the clipboard holds. */
-    public function allow(): void { $this->answer(1); }
+    public function allow(): void
+    {
+        $this->answer(1);
+    }
 
     /** Refuses the request. */
-    public function deny(): void { $this->answer(2); }
+    public function deny(): void
+    {
+        $this->answer(2);
+    }
 
     private function answer(int $a): void
     {

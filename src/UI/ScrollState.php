@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -39,29 +40,41 @@ final class ScrollState implements Scrollable
     /** Apple NSScrollView / UIScrollView standard rubber-band curve (c = 0.55). */
     public static function rubberBand(float $raw, float $dim): float
     {
-        if ($raw == 0.0) { return 0.0; }
+        if ($raw == 0.0) {
+            return 0.0;
+        }
         $d = max(120.0, $dim);
-        return ($raw < 0.0 ? -1.0 : 1.0) * (1.0 - 1.0 / (abs($raw) * 0.55 / $d + 1.0)) * $d;
+        return ($raw < 0.0 ? -1.0 : 1.0) * (1.0 - (1.0 / (((abs($raw) * 0.55) / $d) + 1.0))) * $d;
     }
 
     /** Trackpad vertical scroll with macOS-style elastic rubber-band past top/bottom bounds. */
     public function scrollByElastic(float $dy, bool $momentum = false): void
     {
-        if ($dy == 0.0) { return; }
-        if (!$momentum) { $this->bouncingBack = false; }
+        if ($dy == 0.0) {
+            return;
+        }
+        if (!$momentum) {
+            $this->bouncingBack = false;
+        }
         if ($this->overscrollRaw != 0.0) {
             // Unwind existing overscroll before scrolling back inside bounds.
-            if (($this->overscrollRaw < 0.0 && $dy > 0.0) || ($this->overscrollRaw > 0.0 && $dy < 0.0)) {
+            if ($this->overscrollRaw < 0.0 && $dy > 0.0 || $this->overscrollRaw > 0.0 && $dy < 0.0) {
                 $unwind = min(abs($this->overscrollRaw), abs($dy));
                 $this->overscrollRaw += $this->overscrollRaw < 0.0 ? $unwind : -$unwind;
                 $dy += $dy > 0.0 ? -$unwind : $unwind;
-                if (abs($this->overscrollRaw) < 0.01) { $this->overscrollRaw = 0.0; }
+                if (abs($this->overscrollRaw) < 0.01) {
+                    $this->overscrollRaw = 0.0;
+                }
                 $this->overscrollY = self::rubberBand($this->overscrollRaw, $this->viewport);
-                if ($dy == 0.0) { return; }
+                if ($dy == 0.0) {
+                    return;
+                }
             } else {
                 $this->overscrollRaw += $momentum ? $dy * 0.35 : $dy;
                 $this->overscrollY = self::rubberBand($this->overscrollRaw, $this->viewport);
-                if ($momentum) { $this->bouncingBack = true; }
+                if ($momentum) {
+                    $this->bouncingBack = true;
+                }
                 return;
             }
         }
@@ -70,13 +83,17 @@ final class ScrollState implements Scrollable
             $this->y = 0.0;
             $this->overscrollRaw = $momentum ? $next * 0.35 : $next;
             $this->overscrollY = self::rubberBand($this->overscrollRaw, $this->viewport);
-            if ($momentum) { $this->bouncingBack = true; }
+            if ($momentum) {
+                $this->bouncingBack = true;
+            }
         } elseif ($next > $this->maxY) {
             $this->y = $this->maxY;
             $excess = $next - $this->maxY;
             $this->overscrollRaw = $momentum ? $excess * 0.35 : $excess;
             $this->overscrollY = self::rubberBand($this->overscrollRaw, $this->viewport);
-            if ($momentum) { $this->bouncingBack = true; }
+            if ($momentum) {
+                $this->bouncingBack = true;
+            }
         } else {
             $this->y = $next;
         }
@@ -85,7 +102,9 @@ final class ScrollState implements Scrollable
     /** Releases an elastic overscroll pull so glide() springs it smoothly back to bounds. */
     public function releaseElastic(): void
     {
-        if ($this->overscrollRaw != 0.0 || $this->overscrollY != 0.0) { $this->bouncingBack = true; }
+        if ($this->overscrollRaw != 0.0 || $this->overscrollY != 0.0) {
+            $this->bouncingBack = true;
+        }
     }
 
     public function scrollByX(float $dx): void
@@ -104,7 +123,8 @@ final class ScrollState implements Scrollable
     {
         $this->motion = null;
         if ($how === false) {
-            $this->target = null; $this->animation = null;
+            $this->target = null;
+            $this->animation = null;
             $this->y = max(0.0, min($this->maxY, $y));
             return;
         }
@@ -125,7 +145,9 @@ final class ScrollState implements Scrollable
             $this->overscrollRaw += (0.0 - $this->overscrollRaw) * $k;
             $this->overscrollY = self::rubberBand($this->overscrollRaw, $this->viewport);
             if (abs($this->overscrollY) < 0.25) {
-                $this->overscrollRaw = 0.0; $this->overscrollY = 0.0; $this->bouncingBack = false;
+                $this->overscrollRaw = 0.0;
+                $this->overscrollY = 0.0;
+                $this->bouncingBack = false;
             } else {
                 $active = true;
             }
@@ -167,6 +189,8 @@ final class ScrollState implements Scrollable
 
     public function stop(): void
     {
-        $this->target = null; $this->animation = null; $this->motion = null;
+        $this->target = null;
+        $this->animation = null;
+        $this->motion = null;
     }
 }

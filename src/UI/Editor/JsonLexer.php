@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
@@ -13,18 +14,29 @@ final class JsonLexer extends Lexer
         $toks = array_slice($tokens, $n0);
         $from = 0;
         for ($i = 0; $i < count($toks); $i++) {
-            if ($toks[$i][1] !== Token::STRING) { $from = $toks[$i][0]; continue; }
+            if ($toks[$i][1] !== Token::STRING) {
+                $from = $toks[$i][0];
+                continue;
+            }
             // A string, with its escapes.
             $start = $from;
             $k = $i;
-            while ($k + 1 < count($toks) && ($toks[$k + 1][1] === Token::STRING || $toks[$k + 1][1] === Token::ESCAPE)) { $k++; }
+            while (
+                ($k + 1) < count($toks)
+                && ($toks[$k + 1][1] === Token::STRING || $toks[$k + 1][1] === Token::ESCAPE)
+            ) {
+                $k++;
+            }
             $end = $toks[$k][0];
             $p = $end;
-            while ($p < strlen($line) && ($line[$p] === ' ' || $line[$p] === "\t")) { $p++; }
+            while ($p < strlen($line) && ($line[$p] === ' ' || $line[$p] === "\t")) {
+                $p++;
+            }
             if ($p < strlen($line) && $line[$p] === ':') {
                 $toks = Token::relabel($toks, $start, $end, Token::PROPERTY);
                 // Find where the relabeled run ends to go on from it.
-                for ($i = 0; $i < count($toks) && $toks[$i][0] < $end; $i++) {}
+                for ($i = 0; $i < count($toks) && $toks[$i][0] < $end; $i++) {
+                }
             } else {
                 $i = $k;
             }

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Audio\Vorbis;
@@ -27,16 +28,23 @@ final class Codebook
 
     public function __construct(Bits $b)
     {
-        if ($b->read(24) !== 0x564342) { throw new \RuntimeException('vorbis: a codebook out of sync'); }
+        if ($b->read(24) !== 0x564342) {
+            throw new \RuntimeException('vorbis: a codebook out of sync');
+        }
         $this->dims = $b->read(16);
         $this->entries = $n = $b->read(24);
         $lengths = array_fill(0, $n, 0);
         if ($b->flag()) { // ordered: runs of entries of each length
-            $entry = 0; $len = $b->read(5) + 1;
+            $entry = 0;
+            $len = $b->read(5) + 1;
             while ($entry < $n) {
                 $count = $b->read(Bits::ilog($n - $entry));
-                if ($entry + $count > $n) { throw new \RuntimeException('vorbis: a codebook of too many entries'); }
-                for ($i = 0; $i < $count; $i++) { $lengths[$entry++] = $len; }
+                if (($entry + $count) > $n) {
+                    throw new \RuntimeException('vorbis: a codebook of too many entries');
+                }
+                for ($i = 0; $i < $count; $i++) {
+                    $lengths[$entry++] = $len;
+                }
                 $len++;
             }
         } else {
@@ -54,14 +62,20 @@ final class Codebook
             $seq = $b->flag();
             $values = $type === 1 ? self::lookup1($n, $this->dims) : $n * $this->dims;
             $mult = [];
-            for ($i = 0; $i < $values; $i++) { $mult[] = $b->read($bits); }
+            for ($i = 0; $i < $values; $i++) {
+                $mult[] = $b->read($bits);
+            }
             for ($e = 0; $e < $n; $e++) {
-                $v = []; $last = 0.0; $div = 1;
+                $v = [];
+                $last = 0.0;
+                $div = 1;
                 for ($i = 0; $i < $this->dims; $i++) {
-                    $off = $type === 1 ? intdiv($e, $div) % $values : $e * $this->dims + $i;
-                    $x = $mult[$off] * $delta + $min + $last;
+                    $off = $type === 1 ? intdiv($e, $div) % $values : ($e * $this->dims) + $i;
+                    $x = ($mult[$off] * $delta) + $min + $last;
                     $v[] = $x;
-                    if ($seq) { $last = $x; }
+                    if ($seq) {
+                        $last = $x;
+                    }
                     $div *= $values;
                 }
                 $this->vectors[] = $v;
@@ -69,15 +83,21 @@ final class Codebook
         } elseif ($type !== 0) {
             throw new \RuntimeException("vorbis: codebook lookup type $type");
         }
-        if ($b->eop) { throw new \RuntimeException('vorbis: the setup header ends in a codebook'); }
+        if ($b->eop) {
+            throw new \RuntimeException('vorbis: the setup header ends in a codebook');
+        }
     }
 
     /** The largest r such that r to the power $dims is at most $entries (the spec's lookup1_values). */
     private static function lookup1(int $entries, int $dims): int
     {
-        $r = (int)floor($entries ** (1 / $dims));
-        while (($r + 1) ** $dims <= $entries) { $r++; }
-        while ($r > 0 && $r ** $dims > $entries) { $r--; }
+        $r = (int) floor($entries ** (1 / $dims));
+        while ((($r + 1) ** $dims) <= $entries) {
+            $r++;
+        }
+        while ($r > 0 && ($r ** $dims) > $entries) {
+            $r--;
+        }
         return $r;
     }
 
@@ -85,17 +105,26 @@ final class Codebook
     private function huffman(array $lengths): void
     {
         $used = [];
-        foreach ($lengths as $e => $l) { if ($l > 0) { $used[] = $e; } }
+        foreach ($lengths as $e => $l) {
+            if ($l > 0) {
+                $used[] = $e;
+            }
+        }
         if (count($used) === 1) { // one codeword: whatever its bits, that entry
-            $this->single = $used[0]; $this->singleLen = $lengths[$used[0]];
+            $this->single = $used[0];
+            $this->singleLen = $lengths[$used[0]];
             return;
         }
         $marker = array_fill(0, 33, 0);
         $codes = [];
         foreach ($lengths as $e => $len) {
-            if ($len === 0) { continue; }
+            if ($len === 0) {
+                continue;
+            }
             $entry = $marker[$len];
-            if ($len < 32 && ($entry >> $len) !== 0) { throw new \RuntimeException('vorbis: a codebook of too many codewords'); }
+            if ($len < 32 && ($entry >> $len) !== 0) {
+                throw new \RuntimeException('vorbis: a codebook of too many codewords');
+            }
             $codes[$e] = $entry;
             for ($j = $len; $j > 0; $j--) {
                 if (($marker[$j] & 1) !== 0) {
@@ -119,9 +148,13 @@ final class Codebook
         foreach ($codes as $e => $code) {
             $len = $lengths[$e];
             $rev = 0;
-            for ($i = 0; $i < $len; $i++) { $rev |= (($code >> ($len - 1 - $i)) & 1) << $i; } // the first bit read is the codeword's highest
+            for ($i = 0; $i < $len; $i++) {
+                $rev |= (($code >> ($len - 1 - $i)) & 1) << $i;
+            } // the first bit read is the codeword's highest
             if ($len <= $t) {
-                for ($fill = $rev; $fill < (1 << $t); $fill += 1 << $len) { $this->table[$fill] = ($e << 8) | $len; }
+                for ($fill = $rev; $fill < (1 << $t); $fill += 1 << $len) {
+                    $this->table[$fill] = ($e << 8) | $len;
+                }
             } else {
                 $this->long[] = [$rev, $len, $e];
             }
@@ -140,14 +173,19 @@ final class Codebook
         $hit = $this->table[$v] ?? -1;
         if ($hit >= 0) {
             $len = $hit & 0xff;
-            if ($len > $have) { $b->skip($len); return -1; }
+            if ($len > $have) {
+                $b->skip($len);
+                return -1;
+            }
             $b->skip($len);
             return $hit >> 8;
         }
         foreach ($this->long as [$rev, $len, $e]) {
             [$v, $have] = $b->peek($len);
             if ($v === $rev) {
-                if ($len > $have) { break; }
+                if ($len > $have) {
+                    break;
+                }
                 $b->skip($len);
                 return $e;
             }

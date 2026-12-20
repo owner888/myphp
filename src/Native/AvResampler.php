@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -26,8 +27,10 @@ final class AvResampler
     /** The frames' format, rate and channels it was made for. */
     private array $made = [];
 
-    public function __construct(public readonly int $rate, public readonly int $channels)
-    {
+    public function __construct(
+        public readonly int $rate,
+        public readonly int $channels,
+    ) {
         $f = Av::ffi();
         $this->out = $f->new('AVChannelLayout');
         $f->av_channel_layout_default(FFI::addr($this->out), $channels);
@@ -38,11 +41,30 @@ final class AvResampler
     public function convert(CData $frame): array
     {
         $f = Av::ffi();
-        $made = [$frame->format, $frame->sample_rate, $frame->ch_layout->nb_channels, $frame->ch_layout->order, $frame->ch_layout->mask];
+        $made = [
+            $frame->format,
+            $frame->sample_rate,
+            $frame->ch_layout->nb_channels,
+            $frame->ch_layout->order,
+            $frame->ch_layout->mask,
+        ];
         if ($made !== $this->made) {
             $this->free();
             $ctx = $f->new('void*');
-            Av::check($f->swr_alloc_set_opts2(FFI::addr($ctx), FFI::addr($this->out), Av::FLT, $this->rate, FFI::addr($frame->ch_layout), $frame->format, $frame->sample_rate, 0, null), 'a resampler');
+            Av::check(
+                $f->swr_alloc_set_opts2(
+                    FFI::addr($ctx),
+                    FFI::addr($this->out),
+                    Av::FLT,
+                    $this->rate,
+                    FFI::addr($frame->ch_layout),
+                    $frame->format,
+                    $frame->sample_rate,
+                    0,
+                    null,
+                ),
+                'a resampler',
+            );
             $this->ctx = $ctx;
             Av::check($f->swr_init($this->ctx), 'starting the resampler');
             $this->made = $made;
@@ -56,7 +78,10 @@ final class AvResampler
         if ($n <= 0) {
             return ['', 0];
         }
-        $got = Av::check($f->swr_convert($this->ctx, FFI::addr($this->plane[0]), $n, $frame->extended_data, $frame->nb_samples), 'resampling');
+        $got = Av::check(
+            $f->swr_convert($this->ctx, FFI::addr($this->plane[0]), $n, $frame->extended_data, $frame->nb_samples),
+            'resampling',
+        );
         return [FFI::string($this->plane[0], $got * $this->channels * 4), $got];
     }
 

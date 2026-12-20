@@ -1,9 +1,11 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
 
-use MyPHP\UI\{Image, SVG};
+use MyPHP\UI\Image;
+use MyPHP\UI\SVG;
 
 /**
  * What a view is, as a value to compare with the frame before's (SwiftUI's
@@ -18,18 +20,60 @@ use MyPHP\UI\{Image, SVG};
 final class ViewKey
 {
     /** The views told by value: none runs a closure or keeps state while it is built. */
-    private const VIEWS = [Stack::class => true, ZStack::class => true, Text::class => true, Label::class => true, ImageView::class => true,
-        Spacer::class => true, Divider::class => true, ColorView::class => true, Shape::class => true];
+    private const VIEWS = [
+        Stack::class => true,
+        ZStack::class => true,
+        Text::class => true,
+        Label::class => true,
+        ImageView::class => true,
+        Spacer::class => true,
+        Divider::class => true,
+        ColorView::class => true,
+        Shape::class => true,
+    ];
     /** The values compared by what they hold. */
-    private const VALUES = [ColorValue::class => true, FontSpec::class => true, CGSize::class => true, CGPoint::class => true, StrokeStyle::class => true, \EdgeInsets::class => true];
+    private const VALUES = [
+        ColorValue::class => true,
+        FontSpec::class => true,
+        CGSize::class => true,
+        CGPoint::class => true,
+        StrokeStyle::class => true,
+        \EdgeInsets::class => true,
+    ];
     /** The values compared by which one they are: a picture, an icon, loaded once and not changed. */
     private const SAME = [Image::class => true, SVG::class => true];
     /** The modifiers that only box, place or paint the view. */
-    private const MODS = ['background' => true, 'blur' => true, 'border' => true, 'clip' => true, 'direction' => true, 'drawingGroup' => true, 'fixedSize' => true,
-        'frame' => true, 'gray' => true, 'hidden' => true, 'ignoresSafeArea' => true, 'offset' => true, 'opacity' => true, 'overlay' => true, 'padding' => true,
-        'priority' => true, 'radius' => true, 'rotate' => true, 'rotate3d' => true, 'scale' => true, 'shadow' => true];
+    private const MODS = [
+        'background' => true,
+        'blur' => true,
+        'border' => true,
+        'clip' => true,
+        'direction' => true,
+        'drawingGroup' => true,
+        'fixedSize' => true,
+        'frame' => true,
+        'gray' => true,
+        'hidden' => true,
+        'ignoresSafeArea' => true,
+        'offset' => true,
+        'opacity' => true,
+        'overlay' => true,
+        'padding' => true,
+        'priority' => true,
+        'radius' => true,
+        'rotate' => true,
+        'rotate3d' => true,
+        'scale' => true,
+        'shadow' => true,
+    ];
     /** The events that only say something of the view: its tooltip, its accessibility. */
-    private const EVENTS = ['help' => true, 'label' => true, 'hint' => true, 'accValue' => true, 'accessHidden' => true];
+    private const EVENTS = [
+        'help' => true,
+        'label' => true,
+        'hint' => true,
+        'accValue' => true,
+        'accessHidden' => true,
+    ];
     /** The most values a view's key takes in (a Text's are about 25): past it, the view is built as before, a value it holds being too big to compare each frame. */
     private const LIMIT = 1 << 18;
     private const VIEW = "\0" . View::class . "\0";
@@ -70,25 +114,44 @@ final class ViewKey
     private static function viewOf(View $v, ?int &$views): ?array
     {
         $views = 1;
-        if (!isset(self::VIEWS[$v::class])) { return null; }
-        $props = (array)$v;
-        if ($props["\0*\0wraps"] !== [] || $props["\0*\0presentations"] !== [] || $props["\0*\0swipe"] !== null
-            || $props[self::VIEW . 'animated'] !== null || $props[self::VIEW . 'moves'] !== null || $props[self::VIEW . 'zIndex'] !== null) {
+        if (!isset(self::VIEWS[$v::class])) {
+            return null;
+        }
+        $props = (array) $v;
+        if (
+            $props["\0*\0wraps"] !== []
+            || $props["\0*\0presentations"] !== []
+            || $props["\0*\0swipe"] !== null
+            || $props[self::VIEW . 'animated'] !== null
+            || $props[self::VIEW . 'moves'] !== null
+            || $props[self::VIEW . 'zIndex'] !== null
+        ) {
             return null; // what it does to the page around it (a title, a toolbar, a sheet, its order), or what moves
         }
         foreach ($props["\0*\0mods"] as [$name]) {
-            if (!isset(self::MODS[$name])) { return null; }
+            if (!isset(self::MODS[$name])) {
+                return null;
+            }
         }
         foreach ($props["\0*\0events"] as [$name]) {
-            if (!isset(self::EVENTS[$name])) { return null; }
+            if (!isset(self::EVENTS[$name])) {
+                return null;
+            }
         }
         $out = [$v::class];
         $defaults = self::$defaults[$v::class] ??= self::defaults($v::class);
         foreach ($props as $name => $value) {
-            if (isset($defaults[$name]) && $value === $defaults[$name][0]) { continue; } // as every view of its class has it: left out, as in the other's
-            if ($value === null || is_scalar($value) || $value instanceof \UnitEnum) { $out[$name] = $value; continue; }
+            if (isset($defaults[$name]) && $value === $defaults[$name][0]) {
+                continue;
+            } // as every view of its class has it: left out, as in the other's
+            if ($value === null || is_scalar($value) || $value instanceof \UnitEnum) {
+                $out[$name] = $value;
+                continue;
+            }
             $kept = self::value($value, $views);
-            if ($kept === self::class) { return null; }
+            if ($kept === self::class) {
+                return null;
+            }
             $out[$name] = $kept;
         }
         return $out;
@@ -103,8 +166,12 @@ final class ViewKey
         $out = [];
         for ($c = new \ReflectionClass($class); $c !== false; $c = $c->getParentClass()) {
             foreach ($c->getProperties() as $p) {
-                if ($p->isStatic() || $p->getDeclaringClass()->name !== $c->name || !$p->hasDefaultValue()) { continue; }
-                $key = $p->isPrivate() ? "\0{$c->name}\0{$p->name}" : ($p->isProtected() ? "\0*\0{$p->name}" : $p->name);
+                if ($p->isStatic() || $p->getDeclaringClass()->name !== $c->name || !$p->hasDefaultValue()) {
+                    continue;
+                }
+                $key = $p->isPrivate()
+                    ? "\0{$c->name}\0{$p->name}"
+                    : ($p->isProtected() ? "\0*\0{$p->name}" : $p->name);
                 $out[$key] = [$p->getDefaultValue()];
             }
         }
@@ -114,13 +181,19 @@ final class ViewKey
     /** $x as compared, or self::class when it is not told by value. Arrays are copied by value: a reference in one (a binding) compares as what it held then. */
     private static function value(mixed $x, int &$views): mixed
     {
-        if (--self::$left < 0) { return self::class; }
-        if ($x === null || is_scalar($x) || $x instanceof \UnitEnum) { return $x; }
+        if (--self::$left < 0) {
+            return self::class;
+        }
+        if ($x === null || is_scalar($x) || $x instanceof \UnitEnum) {
+            return $x;
+        }
         if (is_array($x)) {
             $out = [];
             foreach ($x as $k => $item) {
                 $kept = self::value($item, $views);
-                if ($kept === self::class) { return self::class; }
+                if ($kept === self::class) {
+                    return self::class;
+                }
                 $out[$k] = $kept;
             }
             return $out;
@@ -130,9 +203,11 @@ final class ViewKey
         }
         if (isset(self::VALUES[$x::class])) {
             $out = [$x::class];
-            foreach ((array)$x as $k => $item) {
+            foreach ((array) $x as $k => $item) {
                 $kept = self::value($item, $views);
-                if ($kept === self::class) { return self::class; }
+                if ($kept === self::class) {
+                    return self::class;
+                }
                 $out[$k] = $kept;
             }
             return $out;

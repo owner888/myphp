@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
@@ -18,7 +19,9 @@ trait EditorLsp
         $a = $off;
         while ($a > 0) {
             [$c, $size] = $r->runeBefore($a);
-            if (Chars::classOf($c, $extra) !== Chars::WORD) { break; }
+            if (Chars::classOf($c, $extra) !== Chars::WORD) {
+                break;
+            }
             $a -= $size;
         }
         return $a;
@@ -27,9 +30,13 @@ trait EditorLsp
     /** Asks the app for completions at the newest caret. */
     public function requestCompletions(bool $explicit): bool
     {
-        if ($this->o->onCompletion === null || $this->o->readOnly) { return false; }
+        if ($this->o->onCompletion === null || $this->o->readOnly) {
+            return false;
+        }
         $p = $this->primary();
-        if (!$p->empty()) { return false; }
+        if (!$p->empty()) {
+            return false;
+        }
         $start = $this->wordStartBefore($p->head);
         $prefix = $this->slice($start, $p->head);
         $cc = $this->complete;
@@ -40,7 +47,9 @@ trait EditorLsp
         if ($cc->shown && $cc->at === $start && $cc->items !== []) {
             $cc->filter($prefix);
             if ($cc->filtered !== [] || !$explicit) {
-                if ($cc->filtered === []) { $cc->close(); }
+                if ($cc->filtered === []) {
+                    $cc->close();
+                }
                 return true;
             }
         }
@@ -61,10 +70,17 @@ trait EditorLsp
             return;
         }
         $start = $this->wordStartBefore($p->head);
-        if ($at >= 0 && $at <= $p->head) { $start = $at; }
-        $cc->shown = true; $cc->at = $start; $cc->items = $items; $cc->request = false;
+        if ($at >= 0 && $at <= $p->head) {
+            $start = $at;
+        }
+        $cc->shown = true;
+        $cc->at = $start;
+        $cc->items = $items;
+        $cc->request = false;
         $cc->filter($this->slice($start, $p->head));
-        if ($cc->filtered === []) { $cc->shown = false; }
+        if ($cc->filtered === []) {
+            $cc->shown = false;
+        }
         $this->needsBuild = true;
     }
 
@@ -72,7 +88,9 @@ trait EditorLsp
     public function acceptCompletion(): bool
     {
         $cc = $this->complete;
-        if (!$cc->open()) { return false; }
+        if (!$cc->open()) {
+            return false;
+        }
         $it = $cc->items[$cc->filtered[$cc->selected]];
         $ins = $it->insert !== '' ? $it->insert : $it->label;
         $p = $this->primary();
@@ -83,12 +101,16 @@ trait EditorLsp
         $edits = [];
         foreach ($this->sels as $s) {
             $a = $s->start();
-            if ($s->head - $n >= 0 && $this->slice($s->head - $n, $s->head) === $typed) { $a = $s->head - $n; }
+            if (($s->head - $n) >= 0 && $this->slice($s->head - $n, $s->head) === $typed) {
+                $a = $s->head - $n;
+            }
             $edits[] = new Edit($a, $s->end(), $ins);
         }
         $sels = self::cloneSels($this->sels);
         $this->apply($edits, Transaction::OTHER, function (\Closure $move) use ($sels): array {
-            foreach ($sels as $s) { $s->collapse($move($s->end(), Change::RIGHT)); }
+            foreach ($sels as $s) {
+                $s->collapse($move($s->end(), Change::RIGHT));
+            }
             return $sels;
         });
         return true;
@@ -97,7 +119,9 @@ trait EditorLsp
     /** Closes the hover, and gives the keyboard back to the editor when the hover had it. */
     public function closeHover(): void
     {
-        if ($this->hover->focused) { $this->refocus = true; }
+        if ($this->hover->focused) {
+            $this->refocus = true;
+        }
         $this->hover->close();
     }
 
@@ -112,7 +136,8 @@ trait EditorLsp
         }
         if ($h->diags !== []) {
             $h->shown = true;
-            $h->start = $h->diags[0]->start; $h->end = $h->diags[0]->end;
+            $h->start = $h->diags[0]->start;
+            $h->end = $h->diags[0]->end;
             $this->needsBuild = true;
         }
         return $this->o->onHover !== null || $h->diags !== [];
@@ -123,7 +148,9 @@ trait EditorLsp
     {
         $out = [];
         foreach ($this->diags as $d) {
-            if ($off >= $d->start && $off <= max($d->end, $d->start + 1)) { $out[] = $d; }
+            if ($off >= $d->start && $off <= max($d->end, $d->start + 1)) {
+                $out[] = $d;
+            }
         }
         return $out;
     }
@@ -132,7 +159,12 @@ trait EditorLsp
     public function acceptSuggestion(): bool
     {
         foreach ($this->view->inlays as $i => $in) {
-            if ($in['kind'] === 1 && count($this->sels) === 1 && $this->sels[0]->empty() && $this->sels[0]->head === $in['at']) {
+            if (
+                $in['kind'] === 1
+                && count($this->sels) === 1
+                && $this->sels[0]->empty()
+                && $this->sels[0]->head === $in['at']
+            ) {
                 $text = $this->suggestion;
                 array_splice($this->view->inlays, $i, 1);
                 $this->suggestion = '';
@@ -146,7 +178,9 @@ trait EditorLsp
     /** Takes the suggestion away, as an edit or a move of the caret does. */
     public function dropSuggestion(): void
     {
-        if ($this->suggestion === '') { return; }
+        if ($this->suggestion === '') {
+            return;
+        }
         $this->setSuggestion(0, '');
     }
 
@@ -157,7 +191,9 @@ trait EditorLsp
         $this->suggestion = $text;
         if ($text !== '') {
             $first = explode("\n", $text, 2)[0];
-            if ($first !== $text) { $first .= ' …'; }
+            if ($first !== $text) {
+                $first .= ' …';
+            }
             $this->view->inlays[] = ['at' => $off, 'text' => $first, 'kind' => 1];
             self::sortInlays($this->view->inlays);
         }
@@ -174,7 +210,9 @@ trait EditorLsp
     public function setInlays(array $hints): void
     {
         $this->view->inlays = array_values(array_filter($this->view->inlays, fn(array $in) => $in['kind'] !== 0));
-        foreach ($hints as $h) { $this->view->inlays[] = ['at' => $h->offset, 'text' => $h->text, 'kind' => 0]; }
+        foreach ($hints as $h) {
+            $this->view->inlays[] = ['at' => $h->offset, 'text' => $h->text, 'kind' => 0];
+        }
         self::sortInlays($this->view->inlays);
         $this->view->forgetLines();
     }

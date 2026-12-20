@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Media;
@@ -38,8 +39,9 @@ final class VideoFilters
     /** @param list<Filter> $filters */
     public function __construct(array $filters, int $w, int $h)
     {
-        $w = max(1, $w); $h = max(1, $h);
-        $r = [0.0, 0.0, (float)$w, (float)$h]; // what shows, in the decoded picture's pixels
+        $w = max(1, $w);
+        $h = max(1, $h);
+        $r = [0.0, 0.0, (float) $w, (float) $h]; // what shows, in the decoded picture's pixels
         foreach ($filters as $f) {
             $what = $f->what() ?? throw self::wrong($f, 'its graph is not one filter');
             [$name, $p] = $what;
@@ -49,25 +51,53 @@ final class VideoFilters
                     $ch = self::num($p, ['h', 'out_h', '1'], $r[3], $f);
                     $x = self::num($p, ['x', '2'], ($r[2] - $cw) / 2, $f);
                     $y = self::num($p, ['y', '3'], ($r[3] - $ch) / 2, $f);
-                    if ($cw <= 0 || $ch <= 0 || $x < 0 || $y < 0 || $x + $cw > $r[2] + 0.5 || $y + $ch > $r[3] + 0.5) {
+                    if (
+                        $cw <= 0
+                        || $ch <= 0
+                        || $x < 0
+                        || $y < 0
+                        || ($x + $cw) > ($r[2] + 0.5)
+                        || ($y + $ch) > ($r[3] + 0.5)
+                    ) {
                         throw self::wrong($f, 'the crop is not within the picture');
                     }
-                    $r = [$r[0] + ($this->mirror ? $r[2] - $x - $cw : $x), $r[1] + ($this->flip ? $r[3] - $y - $ch : $y), $cw, $ch];
+                    $r = [
+                        $r[0] + ($this->mirror ? $r[2] - $x - $cw : $x),
+                        $r[1] + ($this->flip ? $r[3] - $y - $ch : $y),
+                        $cw,
+                        $ch,
+                    ];
                     break;
                 case 'expand':
                 case 'pad':
                     $ew = self::num($p, ['w', 'width', '0'], $r[2], $f);
                     $eh = self::num($p, ['h', 'height', '1'], $r[3], $f);
                     $aspect = self::ratio($p['aspect'] ?? ($name === 'expand' ? $p['4'] ?? '0' : '0'), $f); // FFmpeg's pad has its color fifth
-                    if ($aspect > 0) { [$ew, $eh] = $ew / $eh < $aspect ? [$eh * $aspect, $eh] : [$ew, $ew / $aspect]; } // grown to the aspect
-                    $round = $name === 'expand' ? (int)self::num($p, ['round', '5'], 1, $f) : 1;
-                    if ($round > 1) { [$ew, $eh] = [ceil($ew / $round) * $round, ceil($eh / $round) * $round]; }
+                    if ($aspect > 0) {
+                        [$ew, $eh] = ($ew / $eh) < $aspect ? [$eh * $aspect, $eh] : [$ew, $ew / $aspect];
+                    } // grown to the aspect
+                    $round = $name === 'expand' ? (int) self::num($p, ['round', '5'], 1, $f) : 1;
+                    if ($round > 1) {
+                        [$ew, $eh] = [ceil($ew / $round) * $round, ceil($eh / $round) * $round];
+                    }
                     $x = self::num($p, ['x', '2'], ($ew - $r[2]) / 2, $f);
                     $y = self::num($p, ['y', '3'], ($eh - $r[3]) / 2, $f);
-                    if ($ew < $r[2] || $eh < $r[3] || $x < 0 || $y < 0 || $x + $r[2] > $ew + 0.5 || $y + $r[3] > $eh + 0.5) {
+                    if (
+                        $ew < $r[2]
+                        || $eh < $r[3]
+                        || $x < 0
+                        || $y < 0
+                        || ($x + $r[2]) > ($ew + 0.5)
+                        || ($y + $r[3]) > ($eh + 0.5)
+                    ) {
                         throw self::wrong($f, 'the picture is not within the expansion');
                     }
-                    $r = [$r[0] - ($this->mirror ? $ew - $x - $r[2] : $x), $r[1] - ($this->flip ? $eh - $y - $r[3] : $y), $ew, $eh];
+                    $r = [
+                        $r[0] - ($this->mirror ? $ew - $x - $r[2] : $x),
+                        $r[1] - ($this->flip ? $eh - $y - $r[3] : $y),
+                        $ew,
+                        $eh,
+                    ];
                     break;
                 case 'vflip':
                 case 'flip':
@@ -80,15 +110,21 @@ final class VideoFilters
                     $this->mirror = !$this->mirror;
                     break;
                 case 'unsharp':
-                    $size = (int)self::num($p, ['lx', 'luma_msize_x', '0'], 5, $f);
+                    $size = (int) self::num($p, ['lx', 'luma_msize_x', '0'], 5, $f);
                     $amount = self::num($p, ['la', 'luma_amount', '2'], 1, $f);
-                    if ($size < 3 || $size > 23 || $size % 2 === 0 || abs($amount) > 2) {
+                    if ($size < 3 || $size > 23 || ($size % 2) === 0 || abs($amount) > 2) {
                         throw self::wrong($f, 'its matrix is an odd size of 3 to 23, its amount -2 to 2');
                     }
-                    if ($amount != 0.0) { $this->effects[] = ['unsharp', $size, $amount]; }
+                    if ($amount != 0.0) {
+                        $this->effects[] = ['unsharp', $size, $amount];
+                    }
                     break;
                 case 'lutrgb':
-                    if (array_diff_key($p, ['r' => 1, 'g' => 1, 'b' => 1]) !== [] || count($p) !== 3 || array_unique(array_values($p)) !== ['negval']) {
+                    if (
+                        array_diff_key($p, ['r' => 1, 'g' => 1, 'b' => 1]) !== []
+                        || count($p) !== 3
+                        || array_unique(array_values($p)) !== ['negval']
+                    ) {
                         throw self::wrong($f, 'MyPHP\'s lutrgb is r=negval:g=negval:b=negval (IINA\'s Negative)');
                     }
                     $this->effects[] = ['negative'];
@@ -100,7 +136,9 @@ final class VideoFilters
                 case 'lut3d':
                     $file = $p['file'] ?? $p['0'] ?? '';
                     $interp = $p['interp'] ?? $p['1'] ?? 'tetrahedral';
-                    if (!in_array($interp, ['nearest', 'trilinear', 'tetrahedral', 'pyramid', 'prism'], true)) { throw self::wrong($f, "no interpolation \"$interp\""); }
+                    if (!in_array($interp, ['nearest', 'trilinear', 'tetrahedral', 'pyramid', 'prism'], true)) {
+                        throw self::wrong($f, "no interpolation \"$interp\"");
+                    }
                     $this->effects[] = ['lut3d', Lut3d::read($file), $interp];
                     break;
                 case 'delogo':
@@ -108,12 +146,19 @@ final class VideoFilters
                     $dy = self::num($p, ['y', '1'], null, $f);
                     $dw = self::num($p, ['w', '2'], null, $f);
                     $dh = self::num($p, ['h', '3'], null, $f);
-                    if ($dw <= 0 || $dh <= 0 || $dx < 0 || $dy < 0 || $dx + $dw > $r[2] + 0.5 || $dy + $dh > $r[3] + 0.5) {
+                    if (
+                        $dw <= 0
+                        || $dh <= 0
+                        || $dx < 0
+                        || $dy < 0
+                        || ($dx + $dw) > ($r[2] + 0.5)
+                        || ($dy + $dh) > ($r[3] + 0.5)
+                    ) {
                         throw self::wrong($f, 'the logo is not within the picture');
                     }
                     $ax = $r[0] + ($this->mirror ? $r[2] - $dx - $dw : $dx);
                     $ay = $r[1] + ($this->flip ? $r[3] - $dy - $dh : $dy);
-                    if ($ax < 0 || $ay < 0 || $ax + $dw > $w + 0.5 || $ay + $dh > $h + 0.5) {
+                    if ($ax < 0 || $ay < 0 || ($ax + $dw) > ($w + 0.5) || ($ay + $dh) > ($h + 0.5)) {
                         throw self::wrong($f, 'the logo is past the decoded picture');
                     }
                     $this->effects[] = ['delogo', $ax / $w, $ay / $h, $dw / $w, $dh / $h];
@@ -122,7 +167,7 @@ final class VideoFilters
                     throw self::wrong($f, 'MyPHP has no filter of this name');
             }
         }
-        if ($r !== [0.0, 0.0, (float)$w, (float)$h]) {
+        if ($r !== [0.0, 0.0, (float) $w, (float) $h]) {
             $this->part = [$r[0] / $w, $r[1] / $h, $r[2] / $w, $r[3] / $h];
         }
     }
@@ -141,7 +186,7 @@ final class VideoFilters
                 if (!is_numeric($p[$k])) {
                     throw self::wrong($f, "\"{$p[$k]}\" is no number (MyPHP takes no expressions)");
                 }
-                return (float)$p[$k];
+                return (float) $p[$k];
             }
         }
         return $default ?? throw self::wrong($f, $keys[0] . ' is needed');
@@ -151,15 +196,17 @@ final class VideoFilters
     private static function ratio(string $s, Filter $f): float
     {
         if (preg_match('~^\s*(\d+(?:\.\d+)?)\s*[/:]\s*(\d+(?:\.\d+)?)\s*$~', $s, $m) === 1) {
-            return (float)$m[2] > 0 ? (float)$m[1] / (float)$m[2] : 0.0;
+            return (float) $m[2] > 0 ? (float) $m[1] / (float) $m[2] : 0.0;
         }
-        return is_numeric($s) ? (float)$s : throw self::wrong($f, "\"$s\" is no aspect");
+        return is_numeric($s) ? (float) $s : throw self::wrong($f, "\"$s\" is no aspect");
     }
 
     /** @param array<string, string> $p */
     private static function none(array $p, Filter $f): void
     {
-        if ($p !== []) { throw self::wrong($f, 'it takes no parameters'); }
+        if ($p !== []) {
+            throw self::wrong($f, 'it takes no parameters');
+        }
     }
 
     private static function wrong(Filter $f, string $why): RuntimeException

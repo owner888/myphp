@@ -1,9 +1,14 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform;
 
-use MyPHP\{MessageOptions, MessageResult, OpenDialogOptions, SaveDialogOptions, Window};
+use MyPHP\MessageOptions;
+use MyPHP\MessageResult;
+use MyPHP\OpenDialogOptions;
+use MyPHP\SaveDialogOptions;
+use MyPHP\Window;
 
 /**
  * Native dialogs: with a parent window they
@@ -22,7 +27,13 @@ interface Dialogs
     public function message(MessageOptions $o, array $buttons, int $cancel): MessageResult;
 
     /** A message with a text field: the text, null when canceled; $check says what is wrong with it as it is typed (IINA's). */
-    public function prompt(?Window $window, string $prompt, string $default, string $detail = '', ?\Closure $check = null): ?string;
+    public function prompt(
+        ?Window $window,
+        string $prompt,
+        string $default,
+        string $detail = '',
+        ?\Closure $check = null,
+    ): ?string;
 
     /** A user's name and password, null when canceled (IINA's). @return ?array{0: string, 1: string} */
     public function login(?Window $window, string $prompt, string $detail, string $user, string $password): ?array;

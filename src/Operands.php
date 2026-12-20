@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -51,11 +52,13 @@ final class Operands
                 return new self(223_372_036_854_775_808 + self::BIG); // 2^63, which no int holds, as its last 18 digits
             }
             $a = abs($n);
-            return new self($a >= self::BIG ? $a % self::BIG + self::BIG : $a);
+            return new self($a >= self::BIG ? ($a % self::BIG) + self::BIG : $a);
         }
         if (is_float($n)) {
             if (!is_finite($n)) {
-                throw new InvalidArgumentException('i18n: ' . (is_nan($n) ? 'NAN' : ($n > 0 ? 'INF' : '-INF')) . ' is not a finite number'); // spelled out: PHP 8.5 warns of a NAN made a string
+                throw new InvalidArgumentException(
+                    'i18n: ' . (is_nan($n) ? 'NAN' : ($n > 0 ? 'INF' : '-INF')) . ' is not a finite number',
+                ); // spelled out: PHP 8.5 warns of a NAN made a string
             }
             return self::parse(self::shortest($n));
         }
@@ -69,8 +72,9 @@ final class Operands
         if (!preg_match('/^(-?)(\d+)(?:\.(\d+))?E([+-]\d+)$/i', $s, $m)) {
             return str_ends_with($s, '.0') ? substr($s, 0, -2) : $s;
         }
-        [$sign, $int, $frac, $exp] = [$m[1], $m[2], $m[3] ?? '', (int)$m[4]];
-        $digits = $int . $frac; $point = strlen($int) + $exp;
+        [$sign, $int, $frac, $exp] = [$m[1], $m[2], $m[3] ?? '', (int) $m[4]];
+        $digits = $int . $frac;
+        $point = strlen($int) + $exp;
         if ($point <= 0) {
             $out = '0.' . str_repeat('0', -$point) . $digits;
         } elseif ($point >= strlen($digits)) {
@@ -87,15 +91,19 @@ final class Operands
     private static function parse(string $s): self
     {
         $num = trim($s);
-        if (str_starts_with($num, '-')) { $num = substr($num, 1); }
-        if (str_starts_with($num, '+')) { $num = substr($num, 1); }
+        if (str_starts_with($num, '-')) {
+            $num = substr($num, 1);
+        }
+        if (str_starts_with($num, '+')) {
+            $num = substr($num, 1);
+        }
         $exp = 0;
         if (($i = strcspn($num, 'ceCE')) < strlen($num)) {
             $e = substr($num, $i + 1);
-            if (!ctype_digit($e) || (int)$e > 100) {
+            if (!ctype_digit($e) || (int) $e > 100) {
                 throw new InvalidArgumentException("i18n: \"$s\" is not a decimal number");
             }
-            [$num, $exp] = [substr($num, 0, $i), (int)$e];
+            [$num, $exp] = [substr($num, 0, $i), (int) $e];
         }
         $point = strpos($num, '.');
         [$int, $frac] = $point === false ? [$num, ''] : [substr($num, 0, $point), substr($num, $point + 1)];
@@ -109,7 +117,14 @@ final class Operands
             $frac = substr($frac, $shift);
         }
         $trimmed = rtrim($frac, '0');
-        return new self(self::value($int), strlen($frac), strlen($trimmed), self::value($frac), self::value($trimmed), $exp);
+        return new self(
+            self::value($int),
+            strlen($frac),
+            strlen($trimmed),
+            self::value($frac),
+            self::value($trimmed),
+            $exp,
+        );
     }
 
     /** The value of decimal digits, or of their last 18 plus 10^18 when they have more significant ones. */
@@ -117,8 +132,8 @@ final class Operands
     {
         $d = ltrim($d, '0');
         if (strlen($d) > 18) {
-            return (int)substr($d, -18) + self::BIG;
+            return (int) substr($d, -18) + self::BIG;
         }
-        return $d === '' ? 0 : (int)$d;
+        return $d === '' ? 0 : (int) $d;
     }
 }

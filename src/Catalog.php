@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -66,7 +67,9 @@ final class Catalog
         }
         $files = self::files($dir);
         if (!isset($files[$src])) {
-            throw new InvalidArgumentException("i18n: the catalog has no $src.json, the messages of its source language");
+            throw new InvalidArgumentException(
+                "i18n: the catalog has no $src.json, the messages of its source language",
+            );
         }
         $this->source = $src;
         $this->files = $files;
@@ -109,10 +112,14 @@ final class Catalog
             $tag = substr($name, 0, -5);
             $norm = I18n::normalize($tag);
             if ($norm === '' || $norm !== $tag) {
-                throw new InvalidArgumentException("i18n: $name is not named after a BCP 47 tag, as en.json or zh-Hant.json");
+                throw new InvalidArgumentException(
+                    "i18n: $name is not named after a BCP 47 tag, as en.json or zh-Hant.json",
+                );
             }
             if (I18n::isPseudo($norm)) {
-                throw new InvalidArgumentException("i18n: $name: the pseudo locales come from the source language and have no files");
+                throw new InvalidArgumentException(
+                    "i18n: $name: the pseudo locales come from the source language and have no files",
+                );
             }
             $files[$norm] = $path;
         }
@@ -247,7 +254,9 @@ final class Catalog
         $tags = [];
         $add = function (array $list) use (&$tags): void {
             foreach ($list as $t) {
-                if (!in_array($t, $tags, true)) { $tags[] = $t; }
+                if (!in_array($t, $tags, true)) {
+                    $tags[] = $t;
+                }
             }
         };
         $tag = I18n::stripExtensions(I18n::normalize($locale));
@@ -255,9 +264,13 @@ final class Catalog
             $add(I18n::chain($tag));
             // The language each catalog has that suits the locale best, as zh-Hant for zh-TW, whose chain (zh-TW, zh) has none of it.
             foreach ($sources as [$c]) {
-                if (in_array($tag, $c->langs, true)) { continue; }
+                if (in_array($tag, $c->langs, true)) {
+                    continue;
+                }
                 $m = I18n::match([$tag], $c->langs);
-                if ($m !== '') { $add(I18n::chain($m)); }
+                if ($m !== '') {
+                    $add(I18n::chain($m));
+                }
             }
         }
         // The source language of the app, then the library's.
@@ -284,15 +297,17 @@ final class Catalog
     /** @return array<string, Message> the messages of a language's file; one that does not parse is left out, and its key falls back */
     private static function load(string $path): array
     {
-        $raw = json_decode((string)@file_get_contents($path), true);
+        $raw = json_decode((string) @file_get_contents($path), true);
         if (!is_array($raw)) {
             return [];
         }
         $out = [];
         foreach ($raw as $key => $v) {
-            if (str_starts_with((string)$key, '@') || !is_string($v)) { continue; }
+            if (str_starts_with((string) $key, '@') || !is_string($v)) {
+                continue;
+            }
             try {
-                $out[(string)$key] = Message::parse($v);
+                $out[(string) $key] = Message::parse($v);
             } catch (SyntaxError) {
             }
         }
@@ -333,7 +348,9 @@ final class Catalog
     public static function say(string $locale, string $key, array $args = []): ?string
     {
         foreach (self::$registered as $c) {
-            if ($c->message($locale, $key) !== null) { return $c->format($locale, $key, $args); }
+            if ($c->message($locale, $key) !== null) {
+                return $c->format($locale, $key, $args);
+            }
         }
         if ($args === []) {
             foreach (self::$registered as $c) {
@@ -400,7 +417,9 @@ final class Catalog
                     $extracted = [];
                     foreach ($argNames as $i => $name) {
                         $val = $matches[$i + 1];
-                        $extracted[$name] = is_numeric($val) ? (str_contains($val, '.') ? (float)$val : (int)$val) : $val;
+                        $extracted[$name] = is_numeric($val)
+                            ? (str_contains($val, '.') ? (float) $val : (int) $val)
+                            : $val;
                     }
                     return $this->format($locale, $templateKey, $extracted);
                 }

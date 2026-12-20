@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -30,7 +31,45 @@ final class I18n
     /** ar-XB: the source's words shown right to left, with the layout of the app right to left too, to find what does not mirror. */
     public const PSEUDO_BIDI = 'ar-XB';
     /** The scripts of Unicode written right to left. */
-    private const RTL_SCRIPTS = ['Adlm', 'Arab', 'Aran', 'Armi', 'Avst', 'Chrs', 'Cprt', 'Elym', 'Hatr', 'Hebr', 'Hung', 'Khar', 'Lydi', 'Mand', 'Mani', 'Mend', 'Merc', 'Mero', 'Narb', 'Nbat', 'Nkoo', 'Orkh', 'Ougr', 'Palm', 'Phli', 'Phlp', 'Phnx', 'Prti', 'Rohg', 'Samr', 'Sarb', 'Sogd', 'Sogo', 'Syrc', 'Thaa', 'Yezi'];
+    private const RTL_SCRIPTS = [
+        'Adlm',
+        'Arab',
+        'Aran',
+        'Armi',
+        'Avst',
+        'Chrs',
+        'Cprt',
+        'Elym',
+        'Hatr',
+        'Hebr',
+        'Hung',
+        'Khar',
+        'Lydi',
+        'Mand',
+        'Mani',
+        'Mend',
+        'Merc',
+        'Mero',
+        'Narb',
+        'Nbat',
+        'Nkoo',
+        'Orkh',
+        'Ougr',
+        'Palm',
+        'Phli',
+        'Phlp',
+        'Phnx',
+        'Prti',
+        'Rohg',
+        'Samr',
+        'Sarb',
+        'Sogd',
+        'Sogo',
+        'Syrc',
+        'Thaa',
+        'Yezi',
+    ];
+
     /** @var array<string, DateFormatter> */
     private static array $dates = [];
     /** @var array<string, NumberFormatter> */
@@ -58,32 +97,69 @@ final class I18n
     private static function canonical(string $tag): string
     {
         // A POSIX locale: language[_territory][.codeset][@modifier], the modifier perhaps a script.
-        $tag = trim($tag); $modifier = '';
-        if (($i = strpos($tag, '@')) !== false) { [$tag, $modifier] = [substr($tag, 0, $i), strtolower(substr($tag, $i + 1))]; }
-        if (($i = strpos($tag, '.')) !== false) { $tag = substr($tag, 0, $i); }
-        if ($tag === '' || $tag === 'C' || $tag === 'POSIX' || !preg_match('/^[A-Za-z]{2,3}([-_][A-Za-z0-9]{1,8})*$/', $tag)) { return ''; }
+        $tag = trim($tag);
+        $modifier = '';
+        if (($i = strpos($tag, '@')) !== false) {
+            [$tag, $modifier] = [substr($tag, 0, $i), strtolower(substr($tag, $i + 1))];
+        }
+        if (($i = strpos($tag, '.')) !== false) {
+            $tag = substr($tag, 0, $i);
+        }
+        if (
+            $tag === ''
+            || $tag === 'C'
+            || $tag === 'POSIX'
+            || !preg_match('/^[A-Za-z]{2,3}([-_][A-Za-z0-9]{1,8})*$/', $tag)
+        ) {
+            return '';
+        }
         $parsed = Locale::parseLocale($tag);
-        if ($parsed === null || !isset($parsed['language']) || in_array(strtolower($parsed['language']), ['root', 'und'], true)) { return ''; }
+        if (
+            $parsed === null
+            || !isset($parsed['language'])
+            || in_array(strtolower($parsed['language']), ['root', 'und'], true)
+        ) {
+            return '';
+        }
         if (isset(self::MODIFIER_SCRIPTS[$modifier]) && !isset($parsed['script'])) {
-            $tag = $parsed['language'] . '-' . self::MODIFIER_SCRIPTS[$modifier] . (isset($parsed['region']) ? '-' . $parsed['region'] : '');
+            $tag =
+                $parsed['language']
+                . '-'
+                . self::MODIFIER_SCRIPTS[$modifier]
+                . (isset($parsed['region']) ? '-' . $parsed['region'] : '');
         }
         // ICU canonicalizes the language, script and region; extensions keep their BCP 47 form ("-u-hc-h23"), lowercase.
         $parts = preg_split('/[-_]/', $tag);
         $ext = '';
         foreach ($parts as $i => $p) {
-            if ($i > 0 && strlen($p) === 1) { $ext = '-' . strtolower(implode('-', array_slice($parts, $i))); $parts = array_slice($parts, 0, $i); break; }
+            if ($i > 0 && strlen($p) === 1) {
+                $ext = '-' . strtolower(implode('-', array_slice($parts, $i)));
+                $parts = array_slice($parts, 0, $i);
+                break;
+            }
         }
         // ICU writes variants in its own form, upper case and after an empty region where there is none ("be__TARASK"); BCP 47's is "be-tarask".
-        $base = array_values(array_filter(explode('_', Locale::canonicalize(implode('-', $parts))), fn(string $p) => $p !== ''));
+        $base = array_values(array_filter(
+            explode('_', Locale::canonicalize(implode('-', $parts))),
+            fn(string $p) => $p !== '',
+        ));
         foreach ($base as $i => $p) {
-            if ($i > 0 && preg_match('/^([A-Za-z0-9]{5,8}|\d[A-Za-z0-9]{3})$/', $p) === 1) { $base[$i] = strtolower($p); }
+            if ($i > 0 && preg_match('/^([A-Za-z0-9]{5,8}|\d[A-Za-z0-9]{3})$/', $p) === 1) {
+                $base[$i] = strtolower($p);
+            }
         }
         $base[0] = self::LEGACY_LANGUAGES[$base[0]] ?? $base[0];
         return implode('-', $base) . $ext;
     }
 
     /** The scripts the modifiers of POSIX locales name. */
-    private const MODIFIER_SCRIPTS = ['latin' => 'Latn', 'cyrillic' => 'Cyrl', 'arabic' => 'Arab', 'devanagari' => 'Deva', 'hebrew' => 'Hebr'];
+    private const MODIFIER_SCRIPTS = [
+        'latin' => 'Latn',
+        'cyrillic' => 'Cyrl',
+        'arabic' => 'Arab',
+        'devanagari' => 'Deva',
+        'hebrew' => 'Hebr',
+    ];
 
     /** The deprecated codes of languages and those that replaced them, as CLDR's aliases. */
     private const LEGACY_LANGUAGES = ['iw' => 'he', 'ji' => 'yi', 'in' => 'id', 'jw' => 'jv', 'mo' => 'ro'];
@@ -104,26 +180,40 @@ final class I18n
     {
         $kept = [];
         foreach ($supported as $s) {
-            $t = self::stripExtensions(self::normalize((string)$s));
-            if ($t !== '') { $kept[] = [$s, $t, self::chain($t)]; }
+            $t = self::stripExtensions(self::normalize((string) $s));
+            if ($t !== '') {
+                $kept[] = [$s, $t, self::chain($t)];
+            }
         }
         foreach ($preferred as $p) {
-            $want = self::stripExtensions(self::normalize((string)$p));
-            if ($want === '') { continue; }
+            $want = self::stripExtensions(self::normalize((string) $p));
+            if ($want === '') {
+                continue;
+            }
             $chain = self::chain($want);
             [$best, $score] = [null, 0];
             foreach ($kept as [$spelled, $t, $theirs]) {
-                if (self::sameLanguage($want, $t) === false) { continue; }
-                $sc = 1;
-                if ($t === $want) { $sc = 100; }
-                elseif (($i = array_search($t, $chain, true)) !== false) { $sc = 90 - $i; }
-                else {
-                    $shared = array_intersect(array_slice($chain, 1), $theirs);
-                    if ($shared !== []) { $sc = 50 - array_key_first($shared) + count($shared); }
+                if (self::sameLanguage($want, $t) === false) {
+                    continue;
                 }
-                if ($sc > $score) { [$best, $score] = [$spelled, $sc]; }
+                $sc = 1;
+                if ($t === $want) {
+                    $sc = 100;
+                } elseif (($i = array_search($t, $chain, true)) !== false) {
+                    $sc = 90 - $i;
+                } else {
+                    $shared = array_intersect(array_slice($chain, 1), $theirs);
+                    if ($shared !== []) {
+                        $sc = 50 - array_key_first($shared) + count($shared);
+                    }
+                }
+                if ($sc > $score) {
+                    [$best, $score] = [$spelled, $sc];
+                }
             }
-            if ($best !== null) { return (string)$best; }
+            if ($best !== null) {
+                return (string) $best;
+            }
         }
         return '';
     }
@@ -131,7 +221,10 @@ final class I18n
     /** Whether two normalized tags are of the same language in the same script (nb and no are one language). */
     private static function sameLanguage(string $a, string $b): bool
     {
-        $lang = fn(string $t) => match ($l = (string)Locale::getPrimaryLanguage($t)) { 'nb' => 'no', default => $l };
+        $lang = fn(string $t) => match ($l = (string) Locale::getPrimaryLanguage($t)) {
+            'nb' => 'no',
+            default => $l,
+        };
         return $lang($a) === $lang($b) && self::likelyScript($a) === self::likelyScript($b);
     }
 
@@ -139,7 +232,7 @@ final class I18n
     public static function base(string $tag): string
     {
         $t = self::normalize($tag);
-        return $t === '' ? '' : (string)Locale::getPrimaryLanguage($t);
+        return $t === '' ? '' : (string) Locale::getPrimaryLanguage($t);
     }
 
     /**
@@ -154,20 +247,30 @@ final class I18n
     public static function parent(string $tag): string
     {
         $t = self::stripExtensions(self::normalize($tag));
-        if ($t === '') { return ''; }
+        if ($t === '') {
+            return '';
+        }
         $i = self::search(CldrTables::PARENT_CHILDREN, $t);
-        if ($i >= 0) { return CldrTables::PARENT_LOCALES[$i]; }
-        if (($dash = strpos($t, '-')) === false) { return ''; }
+        if ($i >= 0) {
+            return CldrTables::PARENT_LOCALES[$i];
+        }
+        if (($dash = strpos($t, '-')) === false) {
+            return '';
+        }
         $rest = substr($t, $dash + 1);
-        if (strlen($rest) === 4 && ctype_alpha($rest) && self::likelyScript(substr($t, 0, $dash)) !== $rest) { return ''; }
-        return substr($t, 0, (int)strrpos($t, '-'));
+        if (strlen($rest) === 4 && ctype_alpha($rest) && self::likelyScript(substr($t, 0, $dash)) !== $rest) {
+            return '';
+        }
+        return substr($t, 0, (int) strrpos($t, '-'));
     }
 
     /** @internal a tag and its parents, nearest first, without the root. @return list<string> */
     public static function chain(string $tag): array
     {
         $out = [];
-        for ($t = self::stripExtensions(self::normalize($tag)); $t !== '' && count($out) < 8; $t = self::parent($t)) { $out[] = $t; }
+        for ($t = self::stripExtensions(self::normalize($tag)); $t !== '' && count($out) < 8; $t = self::parent($t)) {
+            $out[] = $t;
+        }
         return $out;
     }
 
@@ -188,9 +291,14 @@ final class I18n
     public static function likelyScript(string $tag): string
     {
         $script = Locale::getScript($tag);
-        if ($script !== '' && $script !== null) { return $script; }
-        $lang = Locale::getPrimaryLanguage($tag) ?? ''; $region = Locale::getRegion($tag) ?? '';
-        if ($lang === 'zh') { return in_array($region, ['TW', 'HK', 'MO'], true) ? 'Hant' : 'Hans'; }
+        if ($script !== '' && $script !== null) {
+            return $script;
+        }
+        $lang = Locale::getPrimaryLanguage($tag) ?? '';
+        $region = Locale::getRegion($tag) ?? '';
+        if ($lang === 'zh') {
+            return in_array($region, ['TW', 'HK', 'MO'], true) ? 'Hant' : 'Hans';
+        }
         return CldrScripts::LIKELY["$lang-$region"] ?? CldrScripts::LIKELY[$lang] ?? 'Latn';
     }
 
@@ -203,7 +311,9 @@ final class I18n
      */
     public static function direction(string $tag): Dir
     {
-        return self::normalize($tag) !== '' && in_array(self::likelyScript($tag), self::RTL_SCRIPTS, true) ? Dir::RightToLeft : Dir::LeftToRight;
+        return self::normalize($tag) !== '' && in_array(self::likelyScript($tag), self::RTL_SCRIPTS, true)
+            ? Dir::RightToLeft
+            : Dir::LeftToRight;
     }
 
     /** The day calendars start their weeks on in a locale, 0 Sunday to 6 Saturday, by CLDR's week data for its region (or the one "fw" of its extension names). */
@@ -215,7 +325,10 @@ final class I18n
     /** How a locale writes times: 12 for times with AM and PM, 24 for times without, by CLDR's time data for its region (or "hc" of its extension). */
     public static function hourCycle(string $locale): int
     {
-        return self::hourCycleOf(new IntlDatePatternGenerator($locale === '' ? 'en' : $locale)->getBestPattern('j')) === 12 ? 12 : 24;
+        return self::hourCycleOf(new IntlDatePatternGenerator($locale === '' ? 'en' : $locale)->getBestPattern('j'))
+        === 12
+            ? 12
+            : 24;
     }
 
     /** @internal The hour cycle of a date format pattern: 12 for h and K, 24 for H and k, 0 for none. Quoted text is not a field. */
@@ -223,10 +336,14 @@ final class I18n
     {
         $quoted = false;
         foreach (str_split($pattern) as $c) {
-            if ($c === "'") { $quoted = !$quoted; }
-            elseif ($quoted) {}
-            elseif ($c === 'h' || $c === 'K') { return 12; }
-            elseif ($c === 'H' || $c === 'k') { return 24; }
+            if ($c === "'") {
+                $quoted = !$quoted;
+            } elseif ($quoted) {
+            } elseif ($c === 'h' || $c === 'K') {
+                return 12;
+            } elseif ($c === 'H' || $c === 'k') {
+                return 24;
+            }
         }
         return 0;
     }
@@ -236,10 +353,20 @@ final class I18n
     {
         $tag = str_replace('_', '-', $locale);
         if (preg_match('/-u-(.*)$/', $tag, $m, PREG_OFFSET_CAPTURE)) {
-            $keys = []; $parts = explode('-', $m[1][0]);
-            for ($i = 0; $i < count($parts); $i += 2) { $keys[$parts[$i]] = $parts[$i + 1] ?? ''; }
-            $keys[$k] = $v; ksort($keys);
-            $ext = []; foreach ($keys as $kk => $vv) { $ext[] = $kk; if ($vv !== '') { $ext[] = $vv; } }
+            $keys = [];
+            $parts = explode('-', $m[1][0]);
+            for ($i = 0; $i < count($parts); $i += 2) {
+                $keys[$parts[$i]] = $parts[$i + 1] ?? '';
+            }
+            $keys[$k] = $v;
+            ksort($keys);
+            $ext = [];
+            foreach ($keys as $kk => $vv) {
+                $ext[] = $kk;
+                if ($vv !== '') {
+                    $ext[] = $vv;
+                }
+            }
             return substr($tag, 0, $m[0][1]) . '-u-' . implode('-', $ext);
         }
         return "$tag-u-$k-$v";
@@ -250,27 +377,49 @@ final class I18n
      * calendar: the locale's names, patterns and digits (DateOptions). The
      * names of time zones are ICU's.
      */
-    public static function formatDate(string $locale, DateTimeInterface $t, DateOptions $o = new DateOptions): string
+    public static function formatDate(string $locale, DateTimeInterface $t, DateOptions $o = new DateOptions()): string
     {
         $fkey = $locale . '/' . $o->date->name . '/' . $o->time->name . "/$o->skeleton/$o->hourCycle";
         $key = $fkey . '/' . $t->getTimestamp() . '/' . $t->getTimezone()->getName();
-        if (isset(self::$formatted[$key])) { return self::$formatted[$key]; }
-        if (count(self::$formatted) >= 1024) { self::$formatted = []; } // the controls write the same dates frame after frame; a bounded cache, as the reference implementation's fmtCache
-        if (count(self::$dates) > 512) { self::$dates = []; }
+        if (isset(self::$formatted[$key])) {
+            return self::$formatted[$key];
+        }
+        if (count(self::$formatted) >= 1024) {
+            self::$formatted = [];
+        } // the controls write the same dates frame after frame; a bounded cache, as the reference implementation's fmtCache
+        if (count(self::$dates) > 512) {
+            self::$dates = [];
+        }
         return self::$formatted[$key] = (self::$dates[$fkey] ??= new DateFormatter($locale, $o))->format($t);
     }
 
     /** $n written in the way of $locale (NumberFormatter, NumberOptions). */
-    public static function formatNumber(string $locale, int|float|string $n, NumberOptions $o = new NumberOptions): string
-    {
+    public static function formatNumber(
+        string $locale,
+        int|float|string $n,
+        NumberOptions $o = new NumberOptions(),
+    ): string {
         return self::numberFormatter($locale, $o)->format($n);
     }
 
     /** @internal the formatter of a locale and options, kept */
     public static function numberFormatter(string $locale, NumberOptions $o): NumberFormatter
     {
-        $key = $locale . '/' . serialize([$o->percent, $o->integer, $o->minFractionDigits, $o->maxFractionDigits, $o->minIntegerDigits, $o->noGrouping, $o->halfEven]);
-        if (count(self::$numbers) > 512) { self::$numbers = []; }
+        $key =
+            $locale
+            . '/'
+            . serialize([
+                $o->percent,
+                $o->integer,
+                $o->minFractionDigits,
+                $o->maxFractionDigits,
+                $o->minIntegerDigits,
+                $o->noGrouping,
+                $o->halfEven,
+            ]);
+        if (count(self::$numbers) > 512) {
+            self::$numbers = [];
+        }
         return self::$numbers[$key] ??= new NumberFormatter($locale, $o);
     }
 
@@ -283,23 +432,40 @@ final class I18n
      */
     public static function months(string $locale, Width $width = Width::Wide, bool $standAlone = false): array
     {
-        $letters = match ($width) { Width::Wide => 'MMMM', Width::Abbreviated, Width::Short => 'MMM', Width::Narrow => 'MMMMM' };
-        if ($standAlone) { $letters = str_replace('M', 'L', $letters); }
+        $letters = match ($width) {
+            Width::Wide => 'MMMM',
+            Width::Abbreviated, Width::Short => 'MMM',
+            Width::Narrow => 'MMMMM',
+        };
+        if ($standAlone) {
+            $letters = str_replace('M', 'L', $letters);
+        }
         return self::names($locale, $letters, array_map(fn(int $m) => sprintf('2023-%02d-15', $m), range(1, 12)));
     }
 
     /** The names of the days of the week in a locale, Sunday first, in a width, standing alone or inside a date as months() does. @return list<string> */
     public static function weekdays(string $locale, Width $width = Width::Wide, bool $standAlone = false): array
     {
-        $letters = match ($width) { Width::Wide => 'EEEE', Width::Abbreviated => 'EEE', Width::Short => 'EEEEEE', Width::Narrow => 'EEEEE' };
-        if ($standAlone) { $letters = str_replace('E', 'c', $letters); }
+        $letters = match ($width) {
+            Width::Wide => 'EEEE',
+            Width::Abbreviated => 'EEE',
+            Width::Short => 'EEEEEE',
+            Width::Narrow => 'EEEEE',
+        };
+        if ($standAlone) {
+            $letters = str_replace('E', 'c', $letters);
+        }
         return self::names($locale, $letters, array_map(fn(int $d) => '2023-01-0' . (1 + $d), range(0, 6))); // 2023-01-01 is a Sunday
     }
 
     /** The names of the halves of the day in a locale, before noon and after, in a width: ["AM", "PM"] in English, ["上午", "下午"] in Chinese. @return array{0: string, 1: string} */
     public static function dayPeriods(string $locale, Width $width = Width::Abbreviated): array
     {
-        $letters = match ($width) { Width::Wide => 'aaaa', Width::Abbreviated, Width::Short => 'a', Width::Narrow => 'aaaaa' };
+        $letters = match ($width) {
+            Width::Wide => 'aaaa',
+            Width::Abbreviated, Width::Short => 'a',
+            Width::Narrow => 'aaaaa',
+        };
         return self::names($locale, $letters, ['2023-01-01 09:00', '2023-01-01 15:00']);
     }
 
@@ -307,8 +473,18 @@ final class I18n
     private static function names(string $locale, string $letters, array $times): array
     {
         return self::$names["$locale/$letters"] ??= (function () use ($locale, $letters, $times) {
-            $f = new IntlDateFormatter($locale, IntlDateFormatter::NONE, IntlDateFormatter::NONE, 'UTC', IntlDateFormatter::GREGORIAN, $letters);
-            return array_map(fn(string $t) => (string)$f->format(new \DateTimeImmutable($t, new \DateTimeZone('UTC'))), $times);
+            $f = new IntlDateFormatter(
+                $locale,
+                IntlDateFormatter::NONE,
+                IntlDateFormatter::NONE,
+                'UTC',
+                IntlDateFormatter::GREGORIAN,
+                $letters,
+            );
+            return array_map(
+                fn(string $t) => (string) $f->format(new \DateTimeImmutable($t, new \DateTimeZone('UTC'))),
+                $times,
+            );
         })();
     }
 
@@ -326,24 +502,34 @@ final class I18n
     public static function autonym(string $tag): string
     {
         $t = self::stripExtensions(self::normalize($tag));
-        if ($t === '' || self::isPseudo($t)) { return $t; }
-        if (isset(CldrNames::AUTONYMS[$t])) { return CldrNames::AUTONYMS[$t]; }
+        if ($t === '' || self::isPseudo($t)) {
+            return $t;
+        }
+        if (isset(CldrNames::AUTONYMS[$t])) {
+            return CldrNames::AUTONYMS[$t];
+        }
         $key = str_replace('-', '_', $t);
         foreach ([...self::chain($t), 'root'] as $in) {
             $b = \ResourceBundle::create(str_replace('-', '_', $in), 'ICUDATA-lang', false);
             $name = $b?->get('Languages')?->get($key);
-            if (is_string($name)) { return $name; }
+            if (is_string($name)) {
+                return $name;
+            }
         }
-        $lang = (string)Locale::getPrimaryLanguage($t);
-        if (Locale::getDisplayLanguage($lang, $t) === $lang) { return ''; }
-        return (string)Locale::getDisplayName($t, $t);
+        $lang = (string) Locale::getPrimaryLanguage($t);
+        if (Locale::getDisplayLanguage($lang, $t) === $lang) {
+            return '';
+        }
+        return (string) Locale::getDisplayName($t, $t);
     }
 
     /** The locales ICU has formatting data of, as BCP 47 tags, sorted: "af", "ar", "ar-AE"... Where PHP has no ICU (the app a Mac
      * builds), the locales of CLDR, whose names, numbers and dates MyPHP carries in their place. @return list<string> */
     public static function formatLocales(): array
     {
-        $icu = extension_loaded('intl') ? array_map(fn(string $l) => str_replace('_', '-', $l), \ResourceBundle::getLocales('') ?: []) : array_keys(CldrNames::AUTONYMS);
+        $icu = extension_loaded('intl')
+            ? array_map(fn(string $l) => str_replace('_', '-', $l), \ResourceBundle::getLocales('') ?: [])
+            : array_keys(CldrNames::AUTONYMS);
         $out = array_values(array_filter($icu, fn(string $l) => $l !== 'root' && self::normalize($l) !== ''));
         sort($out, SORT_STRING);
         return $out;
@@ -381,25 +567,35 @@ final class I18n
      */
     public static function pluralCategory(string $tag, int|float|string|Operands $n): Plural
     {
-        return CldrTables::cardinal(self::ruleOf($tag, CldrTables::CARDINAL_LANGS, CldrTables::CARDINAL_RULES), Operands::of($n));
+        return CldrTables::cardinal(
+            self::ruleOf($tag, CldrTables::CARDINAL_LANGS, CldrTables::CARDINAL_RULES),
+            Operands::of($n),
+        );
     }
 
     /** The plural category of an ordinal number in the language of a tag, as "1st" and "2nd". */
     public static function ordinalCategory(string $tag, int|float|string|Operands $n): Plural
     {
-        return CldrTables::ordinal(self::ruleOf($tag, CldrTables::ORDINAL_LANGS, CldrTables::ORDINAL_RULES), Operands::of($n));
+        return CldrTables::ordinal(
+            self::ruleOf($tag, CldrTables::ORDINAL_LANGS, CldrTables::ORDINAL_RULES),
+            Operands::of($n),
+        );
     }
 
     /** The categories of cardinal numbers in the language of a tag, in the order of Plural: [One, Other] for English. @return list<Plural> */
     public static function pluralCategories(string $tag): array
     {
-        return Plural::ofMask(CldrTables::CARDINAL_CATEGORIES[self::ruleOf($tag, CldrTables::CARDINAL_LANGS, CldrTables::CARDINAL_RULES)]);
+        return Plural::ofMask(
+            CldrTables::CARDINAL_CATEGORIES[self::ruleOf($tag, CldrTables::CARDINAL_LANGS, CldrTables::CARDINAL_RULES)],
+        );
     }
 
     /** The categories of ordinal numbers in the language of a tag: [One, Two, Few, Other] for English. @return list<Plural> */
     public static function ordinalCategories(string $tag): array
     {
-        return Plural::ofMask(CldrTables::ORDINAL_CATEGORIES[self::ruleOf($tag, CldrTables::ORDINAL_LANGS, CldrTables::ORDINAL_RULES)]);
+        return Plural::ofMask(
+            CldrTables::ORDINAL_CATEGORIES[self::ruleOf($tag, CldrTables::ORDINAL_LANGS, CldrTables::ORDINAL_RULES)],
+        );
     }
 
     /** The rule set of a tag among $langs, which $rules index: the tag's, or its without its last subtag, down to its language, as ICU looks plural rules up; 0 has Other only. */
@@ -407,8 +603,12 @@ final class I18n
     {
         for ($t = self::stripExtensions(self::normalize($tag)); $t !== '';) {
             $i = self::search($langs, $t);
-            if ($i >= 0) { return $rules[$i]; }
-            if (($j = strrpos($t, '-')) === false) { break; }
+            if ($i >= 0) {
+                return $rules[$i];
+            }
+            if (($j = strrpos($t, '-')) === false) {
+                break;
+            }
             $t = substr($t, 0, $j);
         }
         return 0;
@@ -420,7 +620,11 @@ final class I18n
         [$lo, $hi] = [0, count($list)];
         while ($lo < $hi) {
             $m = ($lo + $hi) >> 1;
-            if (strcmp($list[$m], $s) < 0) { $lo = $m + 1; } else { $hi = $m; }
+            if (strcmp($list[$m], $s) < 0) {
+                $lo = $m + 1;
+            } else {
+                $hi = $m;
+            }
         }
         return $lo < count($list) && $list[$lo] === $s ? $lo : -1;
     }

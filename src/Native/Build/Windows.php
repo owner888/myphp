@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native\Build;
@@ -39,29 +40,41 @@ final class Windows
     {
         $w ??= [];
         is_array($w) && ($w === [] || !array_is_list($w)) || $bad('windows is an object');
-        foreach (['displayName', 'installDirName', 'publisher', 'certificate', 'signCommand', 'timestampUrl', 'installerInclude'] as $k) {
+        foreach ([
+            'displayName',
+            'installDirName',
+            'publisher',
+            'certificate',
+            'signCommand',
+            'timestampUrl',
+            'installerInclude',
+        ] as $k) {
             $w[$k] ??= '';
             is_string($w[$k]) || $bad("windows.$k is a string");
         }
         $w['displayName'] = $w['displayName'] !== '' ? $w['displayName'] : $name;
         $w['installDirName'] = $w['installDirName'] !== '' ? $w['installDirName'] : $name;
-        preg_match('/[<>:"\/\\|?*\x00-\x1f]/', $w['installDirName']) === 0 && !in_array(rtrim($w['installDirName'], '. '), ['', '.', '..'], true) || $bad('windows.installDirName ' . json_encode($w['installDirName']) . ' is not a folder name');
+        preg_match('/[<>:"\/\\|?*\x00-\x1f]/', $w['installDirName']) === 0
+        && !in_array(rtrim($w['installDirName'], '. '), ['', '.', '..'], true)
+            || $bad('windows.installDirName ' . json_encode($w['installDirName']) . ' is not a folder name');
         $w['publisher'] = $w['publisher'] !== '' ? $w['publisher'] : trim(explode('<', $author)[0]);
-        $w['certificate'] === '' || $w['signCommand'] === '' || $bad('windows has certificate or signCommand, not both');
+        $w['certificate'] === ''
+            || $w['signCommand'] === ''
+            || $bad('windows has certificate or signCommand, not both');
         return $w;
     }
 
     /** The launcher's file name: the app's name, its characters a file name cannot hold left out, ".exe". */
     public static function exeName(array $c): string
     {
-        $base = trim((string)preg_replace('/[<>:"\/\\|?*\x00-\x1f]/', '', $c['name']), '. ');
+        $base = trim((string) preg_replace('/[<>:"\/\\|?*\x00-\x1f]/', '', $c['name']), '. ');
         return ($base !== '' ? $base : Slug::ofConfig($c)) . '.exe';
     }
 
     /** The name of the app's shortcuts: windows.displayName, its characters a file name cannot hold left out (the launcher's name where none is left). */
     public static function shortcutName(array $c): string
     {
-        $name = trim((string)preg_replace('/[<>:"\/\\|?*\x00-\x1f]/', '', $c['windows']['displayName']), '. ');
+        $name = trim((string) preg_replace('/[<>:"\/\\|?*\x00-\x1f]/', '', $c['windows']['displayName']), '. ');
         return $name !== '' ? $name : pathinfo(self::exeName($c), PATHINFO_FILENAME);
     }
 
@@ -87,7 +100,7 @@ final class Windows
     /** The building PHP's extension directory, absolute. */
     public static function extensionDir(): string
     {
-        $dir = (string)ini_get('extension_dir');
+        $dir = (string) ini_get('extension_dir');
         if ($dir === '' || !\MyPHP\Native\Paths::isAbsolute($dir)) {
             $dir = dirname(PHP_BINARY) . DIRECTORY_SEPARATOR . ($dir === '' ? 'ext' : $dir);
         }
@@ -103,7 +116,9 @@ final class Windows
     /** The launcher's C source (see the class), running php.exe with $flags (PHP's, then the extensions') on app\$entry. @param list<string> $flags */
     public static function launcherSource(array $flags, string $entry): string
     {
-        $args = self::wide(implode(' ', array_map(fn(string $f): string => str_contains($f, ' ') ? "\"$f\"" : $f, $flags)));
+        $args = self::wide(implode(' ', array_map(fn(string $f): string => str_contains($f, ' ')
+            ? "\"$f\""
+            : $f, $flags)));
         $file = self::wide(str_replace('/', '\\', $entry));
         return <<<C
         #define UNICODE
@@ -163,7 +178,9 @@ final class Windows
         if (($cl = Cmd::look('cl')) !== '') {
             return [$cl, 'msvc'];
         }
-        throw new RuntimeException('no C compiler for the launcher: install MinGW-w64 (gcc, as MSYS2 or WinLibs have it) or build in a Visual Studio developer prompt (cl)');
+        throw new RuntimeException(
+            'no C compiler for the launcher: install MinGW-w64 (gcc, as MSYS2 or WinLibs have it) or build in a Visual Studio developer prompt (cl)',
+        );
     }
 
     /** The command that compiles $c into the GUI executable $exe, with icon resource $res (a compiled .res or .o, '' for none). @return list<string> */
@@ -171,7 +188,18 @@ final class Windows
     {
         [$cc, $kind] = $compiler;
         if ($kind === 'msvc') {
-            return [$cc, '/nologo', '/O2', '/W3', "/Fe:$exe", $c, ...($res !== '' ? [$res] : []), '/link', '/SUBSYSTEM:WINDOWS', 'user32.lib'];
+            return [
+                $cc,
+                '/nologo',
+                '/O2',
+                '/W3',
+                "/Fe:$exe",
+                $c,
+                ...($res !== '' ? [$res] : []),
+                '/link',
+                '/SUBSYSTEM:WINDOWS',
+                'user32.lib',
+            ];
         }
         return [$cc, '-O2', '-Wall', '-municode', '-mwindows', '-o', $exe, $c, ...($res !== '' ? [$res] : [])];
     }

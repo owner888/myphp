@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Chromium;
@@ -8,10 +9,19 @@ namespace MyPHP\Plugins\Chromium;
  * completed is true; acknowledge the token after its catalog is saved. */
 final readonly class NamedProfileResetResult
 {
-    public function __construct(public string $id, public string $token, public bool $deleteIdentity, public bool $completed)
-    {
-        if (!Profile::validId($id) || !Profile::validId($token)) { throw new \InvalidArgumentException('Invalid named profile reset identity'); }
+    public function __construct(
+        public string $id,
+        public string $token,
+        public bool $deleteIdentity,
+        public bool $completed,
+    ) {
+        if (!Profile::validId($id) || !Profile::validId($token)) {
+            throw new \InvalidArgumentException('Invalid named profile reset identity');
+        }
     }
 
-    public function complete(): self { return new self($this->id, $this->token, $this->deleteIdentity, true); }
+    public function complete(): self
+    {
+        return new self($this->id, $this->token, $this->deleteIdentity, true);
+    }
 }

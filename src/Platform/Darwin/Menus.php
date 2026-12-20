@@ -1,11 +1,13 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Darwin;
 
-use MyPHP\Native\ObjC;
-use MyPHP\Platform\{Menu, MenuItem};
 use MyPHP\Native\Mem;
+use MyPHP\Native\ObjC;
+use MyPHP\Platform\Menu;
+use MyPHP\Platform\MenuItem;
 
 /**
  * NSMenus built of menu snapshots. Native items are
@@ -22,19 +24,60 @@ final class Menus
 
     /** The roles AppKit performs, by the action sent down the responder chain. */
     private const ROLE_SELECTORS = [
-        'undo' => 'undo:', 'redo' => 'redo:', 'cut' => 'cut:', 'copy' => 'copy:', 'paste' => 'paste:', 'pasteAndMatchStyle' => 'pasteAsPlainText:',
-        'delete' => 'delete:', 'selectAll' => 'selectAll:', 'minimize' => 'performMiniaturize:', 'zoom' => 'performZoom:', 'close' => 'performClose:',
-        'front' => 'arrangeInFront:', 'togglefullscreen' => 'toggleFullScreen:', 'about' => 'orderFrontStandardAboutPanel:', 'hide' => 'hide:',
-        'hideOthers' => 'hideOtherApplications:', 'unhide' => 'unhideAllApplications:', 'quit' => 'terminate:', 'startSpeaking' => 'startSpeaking:',
+        'undo' => 'undo:',
+        'redo' => 'redo:',
+        'cut' => 'cut:',
+        'copy' => 'copy:',
+        'paste' => 'paste:',
+        'pasteAndMatchStyle' => 'pasteAsPlainText:',
+        'delete' => 'delete:',
+        'selectAll' => 'selectAll:',
+        'minimize' => 'performMiniaturize:',
+        'zoom' => 'performZoom:',
+        'close' => 'performClose:',
+        'front' => 'arrangeInFront:',
+        'togglefullscreen' => 'toggleFullScreen:',
+        'about' => 'orderFrontStandardAboutPanel:',
+        'hide' => 'hide:',
+        'hideOthers' => 'hideOtherApplications:',
+        'unhide' => 'unhideAllApplications:',
+        'quit' => 'terminate:',
+        'startSpeaking' => 'startSpeaking:',
         'stopSpeaking' => 'stopSpeaking:',
     ];
     /** The roles of the editing commands, which native UI answers whether it would take (UI\Runtime::commandEnabled), and the speech roles, which it never takes: a menu holding one has AppKit ask the first responder. */
-    private const VALIDATED = ['undo', 'redo', 'cut', 'copy', 'paste', 'pasteAndMatchStyle', 'delete', 'selectAll', 'startSpeaking', 'stopSpeaking'];
+    private const VALIDATED = [
+        'undo',
+        'redo',
+        'cut',
+        'copy',
+        'paste',
+        'pasteAndMatchStyle',
+        'delete',
+        'selectAll',
+        'startSpeaking',
+        'stopSpeaking',
+    ];
     private const KEYS = [
-        'enter' => "\r", 'return' => "\r", 'tab' => "\t", 'space' => ' ', 'escape' => "\e", 'esc' => "\e",
-        'backspace' => "\x7f", 'delete' => "\u{F728}", 'up' => "\u{F700}", 'down' => "\u{F701}",
-        'left' => "\u{F702}", 'right' => "\u{F703}", 'home' => "\u{F729}", 'end' => "\u{F72B}",
-        'pageup' => "\u{F72C}", 'pagedown' => "\u{F72D}", 'plus' => '+', 'insert' => "\u{F727}", 'printscreen' => "\u{F72E}",
+        'enter' => "\r",
+        'return' => "\r",
+        'tab' => "\t",
+        'space' => ' ',
+        'escape' => "\e",
+        'esc' => "\e",
+        'backspace' => "\x7f",
+        'delete' => "\u{F728}",
+        'up' => "\u{F700}",
+        'down' => "\u{F701}",
+        'left' => "\u{F702}",
+        'right' => "\u{F703}",
+        'home' => "\u{F729}",
+        'end' => "\u{F72B}",
+        'pageup' => "\u{F72C}",
+        'pagedown' => "\u{F72D}",
+        'plus' => '+',
+        'insert' => "\u{F727}",
+        'printscreen' => "\u{F72E}",
     ];
 
     private mixed $target = null;
@@ -54,13 +97,17 @@ final class Menus
     /** The local monitor taking those keys' repeats before the menu bar, made with the first such item. */
     private mixed $repeatMonitor = null;
 
-    public function __construct(private readonly Backend $b) {}
+    public function __construct(
+        private readonly Backend $b,
+    ) {}
 
     /** A new owner of items, gone with $parent's when given. */
     public function newOwner(?int $parent = null): int
     {
         $o = ++$this->owners;
-        if ($parent !== null) { $this->parents[$o] = $parent; }
+        if ($parent !== null) {
+            $this->parents[$o] = $parent;
+        }
         return $o;
     }
 
@@ -74,10 +121,14 @@ final class Menus
             }
         }
         foreach ($this->opening as $addr => [, $o]) {
-            if ($o === $owner) { unset($this->opening[$addr]); }
+            if ($o === $owner) {
+                unset($this->opening[$addr]);
+            }
         }
         foreach ($this->once as $id => [$o]) {
-            if ($o === $owner) { unset($this->once[$id]); }
+            if ($o === $owner) {
+                unset($this->once[$id]);
+            }
         }
         foreach ($this->items as $id => $list) {
             $kept = [];
@@ -88,7 +139,11 @@ final class Menus
                     $kept[] = $n;
                 }
             }
-            if ($kept === []) { unset($this->items[$id]); } else { $this->items[$id] = $kept; }
+            if ($kept === []) {
+                unset($this->items[$id]);
+            } else {
+                $this->items[$id] = $kept;
+            }
         }
     }
 
@@ -111,7 +166,9 @@ final class Menus
             ObjC::msg('v:', $this->dockMenu, 'release');
             $this->dockMenu = null;
         }
-        if ($this->dockOwner !== null) { $this->dropOwner($this->dockOwner); }
+        if ($this->dockOwner !== null) {
+            $this->dropOwner($this->dockOwner);
+        }
         $this->dockOwner = $this->newOwner();
         if ($m !== null) {
             $this->dockMenu = $this->build($m, '', $this->dockOwner);
@@ -129,9 +186,16 @@ final class Menus
                 $p = ObjC::msg('q:', ObjC::cls('NSEvent'), 'mouseLocation');
             } elseif ($at !== null) {
                 $p = ObjC::$c->new('NSPoint');
-                $p->x = $at[0]; $p->y = ObjC::msg('r:', $view, 'bounds')->h - $at[1]; // the content view is not flipped: y runs up from its bottom
+                $p->x = $at[0];
+                $p->y = ObjC::msg('r:', $view, 'bounds')->h - $at[1]; // the content view is not flipped: y runs up from its bottom
             } else {
-                $p = ObjC::msg('q:qp', $view, 'convertPoint:fromView:', ObjC::msg('q:', $window, 'mouseLocationOutsideOfEventStream'), null);
+                $p = ObjC::msg(
+                    'q:qp',
+                    $view,
+                    'convertPoint:fromView:',
+                    ObjC::msg('q:', $window, 'mouseLocationOutsideOfEventStream'),
+                    null,
+                );
             }
             $was = null;
             if ($m->rightToLeft) { // NSUserInterfaceLayoutDirectionRightToLeft: the items from the right, submenus to the left; a menu popped up in a view takes the view's direction, which it has only while the menu shows
@@ -142,7 +206,9 @@ final class Menus
                 }
             }
             ObjC::msg('b:pqp', $native, 'popUpMenuPositioningItem:atLocation:inView:', null, $p, $view);
-            if ($was !== null) { ObjC::msg('v:l', $view, 'setUserInterfaceLayoutDirection:', $was); }
+            if ($was !== null) {
+                ObjC::msg('v:l', $view, 'setUserInterfaceLayoutDirection:', $was);
+            }
         } finally {
             $this->dropOwner($owner);
             ObjC::msg('v:', $native, 'release');
@@ -161,14 +227,29 @@ final class Menus
     private function fill(mixed $menu, array $items, int $owner): void
     {
         // A menu of an editing role's item enables its items as the first responder can act on them, the app's items as the app set them (the target's validateMenuItem:); the others keep theirs.
-        ObjC::msg('v:b', $menu, 'setAutoenablesItems:', array_filter($items, fn(MenuItem $it): bool => in_array($it->role, self::VALIDATED, true)) !== []);
+        ObjC::msg('v:b', $menu, 'setAutoenablesItems:', array_filter($items, fn(MenuItem $it): bool => in_array(
+            $it->role,
+            self::VALIDATED,
+            true,
+        )) !== []);
         foreach ($items as $it) {
-            if ($it->type === MenuItem::HEADER && !ObjC::msg('b:p', ObjC::cls('NSMenuItem'), 'respondsToSelector:', ObjC::sel('sectionHeaderWithTitle:'))) {
+            if (
+                $it->type === MenuItem::HEADER
+                && !ObjC::msg(
+                    'b:p',
+                    ObjC::cls('NSMenuItem'),
+                    'respondsToSelector:',
+                    ObjC::sel('sectionHeaderWithTitle:'),
+                )
+            ) {
                 continue; // macOS 14's; before it menus have no headers, and the item is left out, as IINA leaves it
             }
             ObjC::msg('v:p', $menu, 'addItem:', $this->item($it, $owner));
             if ($it->role === 'zoomIn') { // Cmd+= too, without Shift, as other Mac apps take it: a hidden twin
-                $twin = $this->item(new MenuItem($it->id, MenuItem::NORMAL, $it->label, $it->role, 'CmdOrCtrl+=', $it->enabled), $owner);
+                $twin = $this->item(
+                    new MenuItem($it->id, MenuItem::NORMAL, $it->label, $it->role, 'CmdOrCtrl+=', $it->enabled),
+                    $owner,
+                );
                 ObjC::msg('v:b', $twin, 'setHidden:', true);
                 if (ObjC::msg('b:p', $twin, 'respondsToSelector:', ObjC::sel('setAllowsKeyEquivalentWhenHidden:'))) {
                     ObjC::msg('v:b', $twin, 'setAllowsKeyEquivalentWhenHidden:', true);
@@ -182,7 +263,8 @@ final class Menus
     public function item(MenuItem $it, int $owner): mixed
     {
         if ($it->type === MenuItem::SEPARATOR || $it->type === MenuItem::HEADER) {
-            $ns = $it->type === MenuItem::SEPARATOR ? ObjC::msg('p:', ObjC::cls('NSMenuItem'), 'separatorItem')
+            $ns = $it->type === MenuItem::SEPARATOR
+                ? ObjC::msg('p:', ObjC::cls('NSMenuItem'), 'separatorItem')
                 : ObjC::msg('p:p', ObjC::cls('NSMenuItem'), 'sectionHeaderWithTitle:', ObjC::str($it->label));
             ObjC::msg('v:b', $ns, 'setHidden:', !$it->visible);
             $this->track($owner, $it->id, ObjC::msg('p:', $ns, 'retain'));
@@ -192,7 +274,14 @@ final class Menus
         $selector = self::ROLE_SELECTORS[$it->role] ?? null;
         $action = $it->submenu !== null ? null : ObjC::sel($selector ?? 'menuClicked:');
         [$key, $mask] = self::keyEquivalent($it->accelerator);
-        $ns = ObjC::msg('p:ppp', ObjC::alloc('NSMenuItem'), 'initWithTitle:action:keyEquivalent:', ObjC::str($it->label), $action, ObjC::str($key));
+        $ns = ObjC::msg(
+            'p:ppp',
+            ObjC::alloc('NSMenuItem'),
+            'initWithTitle:action:keyEquivalent:',
+            ObjC::str($it->label),
+            $action,
+            ObjC::str($key),
+        );
         if ($key !== '') { // also a mask of 0 (F5 alone): NSMenuItem's default is Cmd
             ObjC::msg('v:L', $ns, 'setKeyEquivalentModifierMask:', $mask);
         } elseif ($it->alternate) { // Option shows it, of no key
@@ -251,7 +340,12 @@ final class Menus
             ObjC::msg('v:p', $ns, 'setTarget:', $it->enabled ? null : $this->target);
         }
         ObjC::msg('v:b', $ns, 'setHidden:', !$it->visible);
-        ObjC::msg('v:l', $ns, 'setState:', $it->checked && in_array($it->type, [MenuItem::CHECKBOX, MenuItem::RADIO], true) ? 1 : 0);
+        ObjC::msg(
+            'v:l',
+            $ns,
+            'setState:',
+            $it->checked && in_array($it->type, [MenuItem::CHECKBOX, MenuItem::RADIO], true) ? 1 : 0,
+        );
         if ($it->toolTip !== '') {
             ObjC::msg('v:p', $ns, 'setToolTip:', ObjC::str($it->toolTip));
         }
@@ -263,8 +357,12 @@ final class Menus
         [$key, $mask] = self::keyEquivalent($it->accelerator);
         foreach ($this->items[$it->id] ?? [] as [, $ns]) {
             // The hidden Cmd+= twin of Zoom In only follows the enabled state.
-            if ($it->role === 'zoomIn' && ObjC::msg('b:', $ns, 'isHidden') && ObjC::msg('b:p', $ns, 'respondsToSelector:', ObjC::sel('allowsKeyEquivalentWhenHidden'))
-                && ObjC::msg('b:', $ns, 'allowsKeyEquivalentWhenHidden')) {
+            if (
+                $it->role === 'zoomIn'
+                && ObjC::msg('b:', $ns, 'isHidden')
+                && ObjC::msg('b:p', $ns, 'respondsToSelector:', ObjC::sel('allowsKeyEquivalentWhenHidden'))
+                && ObjC::msg('b:', $ns, 'allowsKeyEquivalentWhenHidden')
+            ) {
                 ObjC::msg('v:b', $ns, 'setEnabled:', $it->enabled);
                 continue;
             }
@@ -277,10 +375,17 @@ final class Menus
                 ObjC::msg('v:p', $sub, 'setTitle:', ObjC::str($it->label));
             }
             ObjC::msg('v:p', $ns, 'setKeyEquivalent:', ObjC::str($key));
-            ObjC::msg('v:L', $ns, 'setKeyEquivalentModifierMask:', $key === '' && $it->alternate ? self::MOD_ALT : $mask);
+            ObjC::msg(
+                'v:L',
+                $ns,
+                'setKeyEquivalentModifierMask:',
+                $key === '' && $it->alternate ? self::MOD_ALT : $mask,
+            );
             $this->apply($ns, $it);
         }
-        if (isset($this->once[$it->id])) { $this->once[$it->id] = [$this->once[$it->id][0], $key, $mask]; }
+        if (isset($this->once[$it->id])) {
+            $this->once[$it->id] = [$this->once[$it->id][0], $key, $mask];
+        }
     }
 
     /**
@@ -291,10 +396,14 @@ final class Menus
      */
     public static function takesRepeat(array $once, bool $repeat, string $chars, int $flags): bool
     {
-        if (!$repeat || $chars === '') { return false; }
+        if (!$repeat || $chars === '') {
+            return false;
+        }
         $mods = $flags & (self::MOD_SHIFT | self::MOD_CTRL | self::MOD_ALT | self::MOD_CMD);
         foreach ($once as [, $key, $mask]) {
-            if ($mods === $mask && mb_strtolower($chars) === mb_strtolower($key)) { return true; }
+            if ($mods === $mask && mb_strtolower($chars) === mb_strtolower($key)) {
+                return true;
+            }
         }
         return false;
     }
@@ -302,12 +411,34 @@ final class Menus
     /** Takes the repeats of the keys of items that do not repeat before the menu bar sees them (MenuItem::$repeats): made once. */
     private function watchRepeats(): void
     {
-        if ($this->repeatMonitor !== null) { return; }
-        $this->repeatMonitor = ObjC::msg('p:Lp', ObjC::cls('NSEvent'), 'addLocalMonitorForEventsMatchingMask:handler:', 1 << 10, ObjC::block('p', function ($ev) { // NSEventMaskKeyDown
-            if ($this->once === [] || !ObjC::msg('b:', $ev, 'isARepeat')) { return $ev; }
-            $plain = ObjC::msg('p:', $ev, 'charactersIgnoringModifiers');
-            return self::takesRepeat($this->once, true, $plain === null ? '' : ObjC::phpStr($plain), ObjC::msg('L:', $ev, 'modifierFlags')) ? null : $ev;
-        }, false, 'p'));
+        if ($this->repeatMonitor !== null) {
+            return;
+        }
+        $this->repeatMonitor = ObjC::msg(
+            'p:Lp',
+            ObjC::cls('NSEvent'),
+            'addLocalMonitorForEventsMatchingMask:handler:',
+            1 << 10,
+            ObjC::block(
+                'p',
+                function ($ev) { // NSEventMaskKeyDown
+                    if ($this->once === [] || !ObjC::msg('b:', $ev, 'isARepeat')) {
+                        return $ev;
+                    }
+                    $plain = ObjC::msg('p:', $ev, 'charactersIgnoringModifiers');
+                    return self::takesRepeat(
+                        $this->once,
+                        true,
+                        $plain === null ? '' : ObjC::phpStr($plain),
+                        ObjC::msg('L:', $ev, 'modifierFlags'),
+                    )
+                        ? null
+                        : $ev;
+                },
+                false,
+                'p',
+            ),
+        );
     }
 
     /** Fills the submenus of the native items of $id with $m's items anew, those they had let go (myphp's, for a submenu brought up to date as it opens). */
@@ -321,11 +452,15 @@ final class Menus
             $addr = Mem::addr($sub);
             $was = $this->opening[$addr] ?? null;
             $prev = $this->subOwners[$addr] ?? null;
-            if ($prev !== null) { $this->dropOwner($prev); }
+            if ($prev !== null) {
+                $this->dropOwner($prev);
+            }
             $this->subOwners[$addr] = $o = $this->newOwner($owner);
             ObjC::msg('v:', $sub, 'removeAllItems');
             $this->fill($sub, $m->items, $o);
-            if ($was !== null) { $this->opening[$addr] = $was; }
+            if ($was !== null) {
+                $this->opening[$addr] = $was;
+            }
         }
     }
 
@@ -338,19 +473,35 @@ final class Menus
         if ($accel === '') {
             return ['', 0];
         }
-        $mask = 0; $key = '';
+        $mask = 0;
+        $key = '';
         foreach (explode('+', $accel) as $part) {
             $p = strtolower(trim($part));
             switch ($p) {
-                case 'cmd': case 'command': case 'super': case 'meta': case 'cmdorctrl': case 'commandorcontrol': $mask |= self::MOD_CMD; break;
-                case 'ctrl': case 'control': $mask |= self::MOD_CTRL; break;
-                case 'alt': case 'option': $mask |= self::MOD_ALT; break;
-                case 'shift': $mask |= self::MOD_SHIFT; break;
+                case 'cmd':
+                case 'command':
+                case 'super':
+                case 'meta':
+                case 'cmdorctrl':
+                case 'commandorcontrol':
+                    $mask |= self::MOD_CMD;
+                    break;
+                case 'ctrl':
+                case 'control':
+                    $mask |= self::MOD_CTRL;
+                    break;
+                case 'alt':
+                case 'option':
+                    $mask |= self::MOD_ALT;
+                    break;
+                case 'shift':
+                    $mask |= self::MOD_SHIFT;
+                    break;
                 default:
                     if (isset(self::KEYS[$p])) {
                         $key = self::KEYS[$p];
                     } elseif (preg_match('/^f(\d{1,2})$/', $p, $m)) {
-                        $key = mb_chr(0xF704 + (int)$m[1] - 1, 'UTF-8');
+                        $key = mb_chr(0xF704 + (int) $m[1] - 1, 'UTF-8');
                     } else {
                         $key = $p;
                     }
@@ -365,9 +516,13 @@ final class Menus
         ObjC::defineClass('MyPHPMenuTarget', 'NSObject', [
             // The app's items keep the state it gave them in a menu that validates its items.
             'validateMenuItem:' => ['B@:@', 'b(ppp)', fn($self, $cmd, $item) => ObjC::msg('b:', $item, 'isEnabled')],
-            'menuClicked:' => ['v@:@', 'v(ppp)', function ($self, $cmd, $sender) use ($h) {
-                $h->menuItemClicked(ObjC::msg('l:', $sender, 'tag'));
-            }],
+            'menuClicked:' => [
+                'v@:@',
+                'v(ppp)',
+                function ($self, $cmd, $sender) use ($h) {
+                    $h->menuItemClicked(ObjC::msg('l:', $sender, 'tag'));
+                },
+            ],
         ]);
         return ObjC::msg('p:', ObjC::alloc('MyPHPMenuTarget'), 'init');
     }
@@ -376,10 +531,16 @@ final class Menus
     {
         $h = $this->b->h;
         ObjC::defineClass('MyPHPMenuDelegate', 'NSObject', [
-            'menuWillOpen:' => ['v@:@', 'v(ppp)', function ($self, $cmd, $menu) use ($h) {
-                $o = $this->opening[Mem::addr($menu)] ?? null;
-                if ($o !== null) { $h->menuWillOpen($o[0]); }
-            }],
+            'menuWillOpen:' => [
+                'v@:@',
+                'v(ppp)',
+                function ($self, $cmd, $menu) use ($h) {
+                    $o = $this->opening[Mem::addr($menu)] ?? null;
+                    if ($o !== null) {
+                        $h->menuWillOpen($o[0]);
+                    }
+                },
+            ],
         ]);
         return ObjC::msg('p:', ObjC::alloc('MyPHPMenuDelegate'), 'init');
     }

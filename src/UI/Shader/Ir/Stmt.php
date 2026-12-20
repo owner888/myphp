@@ -1,4 +1,5 @@
 <?php
+
 // Copyright 2020 The Ebiten Authors
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
@@ -35,7 +36,7 @@ final class Stmt
         public array $exprs = [],
         /** @var list<Block> */
         public array $blocks = [],
-        public Type $forVarType = new Type,
+        public Type $forVarType = new Type(),
         public int $forVarIndex = 0,
         public ?Constant $forInit = null,
         public ?Constant $forEnd = null,

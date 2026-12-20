@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Windows;
@@ -17,7 +18,10 @@ final class DataStore implements Platform\DataStore
 {
     private bool $closed = false;
 
-    public function __construct(public readonly string $profile, public readonly bool $private) {}
+    public function __construct(
+        public readonly string $profile,
+        public readonly bool $private,
+    ) {}
 
     /** Lets the profile go: the hidden web view of its cookie calls closes once none needs it, and an InPrivate profile's data goes with its last web view. */
     public function close(): void

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
@@ -20,5 +21,8 @@ final class RopeNode
         public readonly int $height,
     ) {}
 
-    public function isLeaf(): bool { return $this->left === null; }
+    public function isLeaf(): bool
+    {
+        return $this->left === null;
+    }
 }

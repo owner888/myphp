@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -53,13 +54,17 @@ final class NowPlaying
     {
         self::$info ??= new NowPlayingInfo();
         [self::$info->state, self::$info->position, self::$at] = [$state, $position, hrtime(true)];
-        if (self::$showing) { self::apply(); }
+        if (self::$showing) {
+            self::apply();
+        }
     }
 
     /** Removes what it shows: the system's controls no longer show the app, and the media keys go to other apps. */
     public static function clear(): void
     {
-        if (!self::$showing) { return; }
+        if (!self::$showing) {
+            return;
+        }
         self::$showing = false;
         self::apply();
     }
@@ -67,7 +72,9 @@ final class NowPlaying
     /** What it shows, its position where playback is now, or null if it shows nothing. */
     public static function info(): ?NowPlayingInfo
     {
-        if (!self::$showing) { return null; }
+        if (!self::$showing) {
+            return null;
+        }
         $info = clone self::$info;
         $info->position = self::position();
         return $info;
@@ -88,7 +95,9 @@ final class NowPlaying
     {
         $k = self::$next++;
         self::$onCommand[$k] = $fn;
-        return function () use ($k): void { unset(self::$onCommand[$k]); };
+        return function () use ($k): void {
+            unset(self::$onCommand[$k]);
+        };
     }
 
     /**
@@ -112,11 +121,20 @@ final class NowPlaying
     {
         $off = self::onCommand(function (int $cmd, float $pos) use ($p): void {
             switch ($cmd) {
-                case MediaCommand::PLAY: $p->play(); break;
-                case MediaCommand::PAUSE: $p->pause(); break;
-                case MediaCommand::STOP: $p->stop(); break;
-                case MediaCommand::SEEK: $p->seek($pos); break;
-                default: return;
+                case MediaCommand::PLAY:
+                    $p->play();
+                    break;
+                case MediaCommand::PAUSE:
+                    $p->pause();
+                    break;
+                case MediaCommand::STOP:
+                    $p->stop();
+                    break;
+                case MediaCommand::SEEK:
+                    $p->seek($pos);
+                    break;
+                default:
+                    return;
             }
             self::sync();
         });
@@ -125,25 +143,35 @@ final class NowPlaying
         self::sync();
         $done = false;
         return function () use ($p, $off, $offEnd, &$done): void {
-            if ($done) { return; }
+            if ($done) {
+                return;
+            }
             $done = true;
             $off();
-            if ($offEnd !== null) { $offEnd(); }
-            if (self::$player === $p) { self::$player = null; }
+            if ($offEnd !== null) {
+                $offEnd();
+            }
+            if (self::$player === $p) {
+                self::$player = null;
+            }
         };
     }
 
     /** Shows the state, position and duration of the player control() drives, after the app played, paused, stopped or moved it itself. */
     public static function sync(): void
     {
-        if (self::syncPlayer() && self::$showing) { self::apply(); }
+        if (self::syncPlayer() && self::$showing) {
+            self::apply();
+        }
     }
 
     /** Takes the state of the player control() drives, if any. */
     private static function syncPlayer(): bool
     {
         $p = self::$player;
-        if ($p === null) { return false; }
+        if ($p === null) {
+            return false;
+        }
         self::$info ??= new NowPlayingInfo();
         [$pos, $dur] = [$p->position(), $p->duration()];
         self::$info->state = match (true) {
@@ -160,9 +188,11 @@ final class NowPlaying
     {
         $pos = self::$info->position;
         if (self::$info->state === PlaybackState::Playing) {
-            $pos += (hrtime(true) - self::$at) / 1e9 * self::rate();
+            $pos += ((hrtime(true) - self::$at) / 1e9) * self::rate();
         }
-        if (($d = self::$info->duration) > 0 && $pos > $d) { $pos = $d; }
+        if (($d = self::$info->duration) > 0 && $pos > $d) {
+            $pos = $d;
+        }
         return max($pos, 0.0);
     }
 
@@ -175,24 +205,40 @@ final class NowPlaying
     private static function commands(): int
     {
         $c = self::$info->commands;
-        if ($c === 0 || self::$player !== null) { $c |= MediaCommand::PLAY | MediaCommand::PAUSE | MediaCommand::STOP; }
-        if (self::$player !== null && self::$info->duration > 0) { $c |= MediaCommand::SEEK; }
+        if ($c === 0 || self::$player !== null) {
+            $c |= MediaCommand::PLAY | MediaCommand::PAUSE | MediaCommand::STOP;
+        }
+        if (self::$player !== null && self::$info->duration > 0) {
+            $c |= MediaCommand::SEEK;
+        }
         return $c;
     }
 
     /** Has the system show the latest info, once the app is ready; each reads the latest, so they may run in any number. */
     private static function apply(): void
     {
-        $show = self::$show ??= static function (Closure $info): void {
-            App::whenReady(static fn() => App::backend()->nowPlaying()->set($info()));
-        };
+        $show =
+            self::$show ??= static function (Closure $info): void {
+                App::whenReady(static fn() => App::backend()->nowPlaying()->set($info()));
+            };
         $show(static function (): ?array {
-            if (!self::$showing) { return null; }
+            if (!self::$showing) {
+                return null;
+            }
             $i = self::$info;
             return [
-                'title' => $i->title, 'artist' => $i->artist, 'album' => $i->album, 'artwork' => $i->artwork,
-                'duration' => max($i->duration, 0.0), 'position' => self::position(), 'rate' => self::rate(),
-                'state' => match ($i->state) { PlaybackState::Playing => 'playing', PlaybackState::Paused => 'paused', PlaybackState::Stopped => 'stopped' },
+                'title' => $i->title,
+                'artist' => $i->artist,
+                'album' => $i->album,
+                'artwork' => $i->artwork,
+                'duration' => max($i->duration, 0.0),
+                'position' => self::position(),
+                'rate' => self::rate(),
+                'state' => match ($i->state) {
+                    PlaybackState::Playing => 'playing',
+                    PlaybackState::Paused => 'paused',
+                    PlaybackState::Stopped => 'stopped',
+                },
                 'commands' => self::commands(),
             ];
         });
@@ -201,15 +247,25 @@ final class NowPlaying
     /** A command of the system's (MediaCommand's, TOGGLE the play/pause key's), and for SEEK where it moves to. @internal */
     public static function command(int $cmd, float $position): void
     {
-        if (!self::$showing) { return; }
+        if (!self::$showing) {
+            return;
+        }
         if ($cmd === MediaCommand::TOGGLE) {
             $cmd = self::$info->state === PlaybackState::Playing ? MediaCommand::PAUSE : MediaCommand::PLAY;
         }
-        if (($cmd & self::commands()) === 0) { return; }
-        if ($cmd !== MediaCommand::SEEK) { $position = self::position(); }
-        if (($d = self::$info->duration) > 0) { $position = min($position, $d); }
+        if (($cmd & self::commands()) === 0) {
+            return;
+        }
+        if ($cmd !== MediaCommand::SEEK) {
+            $position = self::position();
+        }
+        if (($d = self::$info->duration) > 0) {
+            $position = min($position, $d);
+        }
         $position = max($position, 0.0);
-        foreach (self::$onCommand as $fn) { $fn($cmd, $position); }
+        foreach (self::$onCommand as $fn) {
+            $fn($cmd, $position);
+        }
         UI\Reactive\Observer::sync();
     }
 }

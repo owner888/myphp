@@ -1,11 +1,15 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
 
 use Closure;
 use DateTimeImmutable;
-use MyPHP\Native\Update\{Archive, Delta, Format, Http};
+use MyPHP\Native\Update\Archive;
+use MyPHP\Native\Update\Delta;
+use MyPHP\Native\Update\Format;
+use MyPHP\Native\Update\Http;
 use RuntimeException;
 use Throwable;
 
@@ -83,22 +87,27 @@ final class Update
                 } catch (Native\Update\Canceled $e) {
                     throw $e;
                 } catch (Throwable $e) {
-                    Logger::warn("downloading the whole update, as its delta update failed: {$e->getMessage()}", 'update');
+                    Logger::warn(
+                        "downloading the whole update, as its delta update failed: {$e->getMessage()}",
+                        'update',
+                    );
                     self::removeAll($unpacked);
                 }
             }
-            $size = (int)($m['size'] ?? 0);
+            $size = (int) ($m['size'] ?? 0);
             if ($size <= 0 || $size > Format::MAX_ARCHIVE_SIZE) {
                 throw new RuntimeException("invalid size $size");
             }
             $archive = "$work/update.tar.gz";
-            $this->download((string)$m['url'], $size, (string)$m['signature'], $pub, $archive, $progress, $canceled);
+            $this->download((string) $m['url'], $size, (string) $m['signature'], $pub, $archive, $progress, $canceled);
             mkdir($unpacked, 0o755);
             Archive::extract($archive, $unpacked);
             self::stage($work, $unpacked, $target);
             $staged = true;
         } finally {
-            if (!$staged) { self::removeAll($work); } // a staged update's goes as the helper installs it
+            if (!$staged) {
+                self::removeAll($work);
+            } // a staged update's goes as the helper installs it
         }
     }
 
@@ -109,8 +118,15 @@ final class Update
      *
      * @param array{from: string, url: string, size: int, signature: string} $d
      */
-    private function applyDelta(array $d, string $pub, string $target, string $work, string $dir, ?Closure $progress, ?Closure $canceled): void
-    {
+    private function applyDelta(
+        array $d,
+        string $pub,
+        string $target,
+        string $work,
+        string $dir,
+        ?Closure $progress,
+        ?Closure $canceled,
+    ): void {
         if ($d['size'] <= 0 || $d['size'] > Format::MAX_ARCHIVE_SIZE) {
             throw new RuntimeException("invalid size {$d['size']}");
         }
@@ -127,9 +143,17 @@ final class Update
     }
 
     /** Fetches $url into $path, from the feed or the source the update came from, and checks its size and signature. */
-    private function download(string $url, int $size, string $signature, string $pub, string $path, ?Closure $progress, ?Closure $canceled): void
-    {
-        $digest = $this->source === null ? Http::download($url, $size, $path, $progress, $canceled)
+    private function download(
+        string $url,
+        int $size,
+        string $signature,
+        string $pub,
+        string $path,
+        ?Closure $progress,
+        ?Closure $canceled,
+    ): void {
+        $digest = $this->source === null
+            ? Http::download($url, $size, $path, $progress, $canceled)
             : Http::downloadStream($this->source->open($url, $canceled), $size, $path, $progress, $canceled);
         Format::verify($pub, $digest, $signature);
     }
@@ -166,15 +190,35 @@ final class Update
      */
     private static function stageFlat(string $work, string $dir, string $target): void
     {
-        if ((array_diff(scandir($dir) ?: [], ['.', '..'])) === []) {
+        if (array_diff(scandir($dir) ?: [], ['.', '..']) === []) {
             throw new RuntimeException('the update is empty');
         }
-        $exe = Native\Bundle::info('CFBundleExecutable') ?? throw new RuntimeException('the app names no executable (info.json)');
+        $exe = Native\Bundle::info('CFBundleExecutable') ?? throw new RuntimeException(
+            'the app names no executable (info.json)',
+        );
         $script = sys_get_temp_dir() . '/myphp-update-' . bin2hex(random_bytes(6)) . '.ps1';
         file_put_contents($script, self::SWAP_AFTER_EXIT);
-        $ps = rtrim((string)getenv('SystemRoot'), '\\/') . '\\System32\\WindowsPowerShell\\v1.0\\powershell.exe';
-        $args = [$ps, '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', $script, '-AppPid', (string)(self::$appPid ?: getmypid()),
-            '-Target', str_replace('/', '\\', $target), '-New', str_replace('/', '\\', $dir), '-Work', str_replace('/', '\\', $work), '-Exe', $exe, ...array_slice($_SERVER['argv'] ?? [], 1)];
+        $ps = rtrim((string) getenv('SystemRoot'), '\\/') . '\\System32\\WindowsPowerShell\\v1.0\\powershell.exe';
+        $args = [
+            $ps,
+            '-NoProfile',
+            '-NonInteractive',
+            '-ExecutionPolicy',
+            'Bypass',
+            '-File',
+            $script,
+            '-AppPid',
+            (string) (self::$appPid ?: getmypid()),
+            '-Target',
+            str_replace('/', '\\', $target),
+            '-New',
+            str_replace('/', '\\', $dir),
+            '-Work',
+            str_replace('/', '\\', $work),
+            '-Exe',
+            $exe,
+            ...array_slice($_SERVER['argv'] ?? [], 1),
+        ];
         $pid = Native\Detached::start($args);
         if (self::$staged !== null) { // the update staged before gives way
             Native\Detached::kill(self::$staged[1]);
@@ -185,44 +229,44 @@ final class Update
 
     /** The helper of stageFlat (the reference implementation's swapFiles, run once the app exited); it removes its own script. */
     private const SWAP_AFTER_EXIT = <<<'PS'
-        param([int]$AppPid, [string]$Target, [string]$New, [string]$Work, [string]$Exe)
-        $ErrorActionPreference = 'SilentlyContinue'
-        try { (Get-Process -Id $AppPid -ErrorAction Stop).WaitForExit() } catch {}
-        # The launcher, and whatever else runs from the app's folder, exits too.
-        $dir = $Target.TrimEnd('') + ''
-        for ($i = 0; $i -lt 300; $i++) {
-        	$left = @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and $_.ProcessId -ne $PID -and $_.ExecutablePath.StartsWith($dir, [StringComparison]::OrdinalIgnoreCase) })
-        	if ($left.Count -eq 0) { break }
-        	Start-Sleep -Milliseconds 100
-        }
-        $suffix = '.old-' + $PID
-        $moved = New-Object System.Collections.ArrayList
-        $ok = $true
-        foreach ($e in @(Get-ChildItem -LiteralPath $New -Force)) {
-        	$dst = Join-Path $Target $e.Name
-        	if (Test-Path -LiteralPath $dst) {
-        		$aside = Join-Path $Target ('.' + $e.Name + $suffix)
-        		try { Move-Item -LiteralPath $dst -Destination $aside -ErrorAction Stop } catch { $ok = $false; break }
-        		[void]$moved.Add(@($dst, $aside))
-        	}
-        	try { Move-Item -LiteralPath $e.FullName -Destination $dst -ErrorAction Stop } catch { $ok = $false; break }
-        }
-        if ($ok) {
-        	foreach ($m in $moved) { Remove-Item -LiteralPath $m[1] -Recurse -Force }
-        } else {
-        	for ($i = $moved.Count - 1; $i -ge 0; $i--) {
-        		$m = $moved[$i]
-        		Remove-Item -LiteralPath $m[0] -Recurse -Force
-        		Move-Item -LiteralPath $m[1] -Destination $m[0]
-        	}
-        }
-        $relaunch = Test-Path -LiteralPath (Join-Path $Work 'relaunch')
-        Remove-Item -LiteralPath $Work -Recurse -Force
-        Remove-Item -LiteralPath $PSCommandPath -Force
-        if ($relaunch) {
-        	if ($args.Count -gt 0) { Start-Process -FilePath (Join-Path $Target $Exe) -ArgumentList $args } else { Start-Process -FilePath (Join-Path $Target $Exe) }
-        }
-        PS;
+    param([int]$AppPid, [string]$Target, [string]$New, [string]$Work, [string]$Exe)
+    $ErrorActionPreference = 'SilentlyContinue'
+    try { (Get-Process -Id $AppPid -ErrorAction Stop).WaitForExit() } catch {}
+    # The launcher, and whatever else runs from the app's folder, exits too.
+    $dir = $Target.TrimEnd('') + ''
+    for ($i = 0; $i -lt 300; $i++) {
+    	$left = @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and $_.ProcessId -ne $PID -and $_.ExecutablePath.StartsWith($dir, [StringComparison]::OrdinalIgnoreCase) })
+    	if ($left.Count -eq 0) { break }
+    	Start-Sleep -Milliseconds 100
+    }
+    $suffix = '.old-' + $PID
+    $moved = New-Object System.Collections.ArrayList
+    $ok = $true
+    foreach ($e in @(Get-ChildItem -LiteralPath $New -Force)) {
+    	$dst = Join-Path $Target $e.Name
+    	if (Test-Path -LiteralPath $dst) {
+    		$aside = Join-Path $Target ('.' + $e.Name + $suffix)
+    		try { Move-Item -LiteralPath $dst -Destination $aside -ErrorAction Stop } catch { $ok = $false; break }
+    		[void]$moved.Add(@($dst, $aside))
+    	}
+    	try { Move-Item -LiteralPath $e.FullName -Destination $dst -ErrorAction Stop } catch { $ok = $false; break }
+    }
+    if ($ok) {
+    	foreach ($m in $moved) { Remove-Item -LiteralPath $m[1] -Recurse -Force }
+    } else {
+    	for ($i = $moved.Count - 1; $i -ge 0; $i--) {
+    		$m = $moved[$i]
+    		Remove-Item -LiteralPath $m[0] -Recurse -Force
+    		Move-Item -LiteralPath $m[1] -Destination $m[0]
+    	}
+    }
+    $relaunch = Test-Path -LiteralPath (Join-Path $Work 'relaunch')
+    Remove-Item -LiteralPath $Work -Recurse -Force
+    Remove-Item -LiteralPath $PSCommandPath -Force
+    if ($relaunch) {
+    	if ($args.Count -gt 0) { Start-Process -FilePath (Join-Path $Target $Exe) -ArgumentList $args } else { Start-Process -FilePath (Join-Path $Target $Exe) }
+    }
+    PS;
 
     /**
      * Leaves the bundle in $dir to replace the one at $target once the app
@@ -241,10 +285,18 @@ final class Update
         if (count($entries) !== 1 || !str_ends_with($entries[0], '.app')) {
             throw new RuntimeException('the update holds no app bundle');
         }
-        $args = [(string)(self::$appPid ?: getmypid()), $target, "$dir/{$entries[0]}", $work, $target];
+        $args = [(string) (self::$appPid ?: getmypid()), $target, "$dir/{$entries[0]}", $work, $target];
         $rest = array_slice($_SERVER['argv'] ?? [], 1);
-        if ($rest !== []) { array_push($args, '--args', ...$rest); }
-        $pid = (int)exec('nohup /bin/sh -c ' . escapeshellarg(self::INSTALL_AFTER_EXIT) . ' myphp-update ' . implode(' ', array_map('escapeshellarg', $args)) . ' > /dev/null 2>&1 & echo $!');
+        if ($rest !== []) {
+            array_push($args, '--args', ...$rest);
+        }
+        $pid = (int) exec(
+            'nohup /bin/sh -c '
+            . escapeshellarg(self::INSTALL_AFTER_EXIT)
+            . ' myphp-update '
+            . implode(' ', array_map('escapeshellarg', $args))
+            . ' > /dev/null 2>&1 & echo $!',
+        );
         if ($pid <= 0) {
             throw new RuntimeException('cannot start the helper that installs the update');
         }
@@ -263,18 +315,18 @@ final class Update
      * app has exited, and the Dock gives the new version the app's tile.
      */
     private const INSTALL_AFTER_EXIT = <<<'SH'
-        pid=$1 target=$2 new=$3 work=$4
-        shift 4
-        trap '' HUP
-        while kill -0 "$pid" 2>/dev/null; do sleep 0.05; done
-        if mv "$target" "$work/old"; then
-            mv "$new" "$target" || mv "$work/old" "$target"
-        fi
-        relaunch=
-        if [ -e "$work/relaunch" ]; then relaunch=1; fi
-        rm -rf "$work"
-        if [ -n "$relaunch" ]; then exec /usr/bin/open "$@"; fi
-        SH;
+    pid=$1 target=$2 new=$3 work=$4
+    shift 4
+    trap '' HUP
+    while kill -0 "$pid" 2>/dev/null; do sleep 0.05; done
+    if mv "$target" "$work/old"; then
+        mv "$new" "$target" || mv "$work/old" "$target"
+    fi
+    relaunch=
+    if [ -e "$work/relaunch" ]; then relaunch=1; fi
+    rm -rf "$work"
+    if [ -n "$relaunch" ]; then exec /usr/bin/open "$@"; fi
+    SH;
 
     /** @internal App::relaunch(): has the helper of the update staged open the app once it installed it; whether one is staged. */
     public static function relaunchStaged(): bool

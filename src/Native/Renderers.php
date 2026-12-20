@@ -1,10 +1,12 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
 
 use FFI\CData;
-use MyPHP\Media\{Packet, Track};
+use MyPHP\Media\Packet;
+use MyPHP\Media\Track;
 use RuntimeException;
 
 /**
@@ -56,6 +58,7 @@ final class Renderers implements \MyPHP\Platform\Renderers
     private static mixed $askBlock = null;
     /** libSystem's main queue, which the layer's block runs on. */
     private static ?\FFI $main = null;
+
     /** Seconds between looks at a software decoder whose threads decode what it refused more for (a seek's frames from its keyframe). */
     private const POLL = 0.004;
     /**
@@ -67,6 +70,7 @@ final class Renderers implements \MyPHP\Platform\Renderers
      * too; they go on after a POLL instead. When the slice started (hrtime).
      */
     private const SLICE = 0.010;
+
     private int $burst = 0;
     /** @var array<int, \WeakReference<self>> the renderers whose software decoder was full, for the poll timer; the timer, its target */
     private static array $pollers = [];
@@ -89,16 +93,27 @@ final class Renderers implements \MyPHP\Platform\Renderers
     private array $chains = [];
 
     /** Renderers whose video the system decodes, unless $hardware is off (IINA's hardware decoding, mpv's hwdec): then what libdav1d decodes (AV1) is decoded so. */
-    public function __construct(private bool $hardware = true)
-    {
+    public function __construct(
+        private bool $hardware = true,
+    ) {
         CoreMedia::c();
         ObjC::boot(['AppKit', 'QuartzCore']);
         $this->layer = ObjC::msg('p:', ObjC::alloc('AVSampleBufferDisplayLayer'), 'init');
-        ObjC::msg('v:p', $this->layer, 'setBackgroundColor:', ObjC::msg('p:', ObjC::msg('p:', ObjC::cls('NSColor'), 'blackColor'), 'CGColor')); // around the picture, which it fits in its bounds
+        ObjC::msg(
+            'v:p',
+            $this->layer,
+            'setBackgroundColor:',
+            ObjC::msg('p:', ObjC::msg('p:', ObjC::cls('NSColor'), 'blackColor'), 'CGColor'),
+        ); // around the picture, which it fits in its bounds
         $this->audio = ObjC::msg('p:', ObjC::alloc('AVSampleBufferAudioRenderer'), 'init');
         $this->sync = ObjC::msg('p:', ObjC::alloc('AVSampleBufferRenderSynchronizer'), 'init');
         // Off: it holds a rate change until both renderers have "enough", which a player keeping two seconds ahead of a clock that has not started never gives (a seek stalled 5 s); before macOS 11.3 it does not wait.
-        if (ObjC::msg('b:p', $this->sync, 'respondsToSelector:', ObjC::sel('setDelaysRateChangeUntilHasSufficientMediaData:'))) {
+        if (ObjC::msg(
+            'b:p',
+            $this->sync,
+            'respondsToSelector:',
+            ObjC::sel('setDelaysRateChangeUntilHasSufficientMediaData:'),
+        )) {
             ObjC::msg('v:b', $this->sync, 'setDelaysRateChangeUntilHasSufficientMediaData:', false);
         }
         ObjC::msg('v:p', $this->sync, 'addRenderer:', $this->layer);
@@ -118,7 +133,9 @@ final class Renderers implements \MyPHP\Platform\Renderers
         }
         $this->device = $uid;
         $uid ??= AudioDevices::defaultOutput();
-        if ($uid !== null) { ObjC::msg('v:p', $this->audio, 'setAudioOutputDeviceUniqueID:', ObjC::str($uid)); }
+        if ($uid !== null) {
+            ObjC::msg('v:p', $this->audio, 'setAudioOutputDeviceUniqueID:', ObjC::str($uid));
+        }
     }
 
     /** The unique ID of the output set (setAudioDevice), null for the system's default. */
@@ -128,8 +145,16 @@ final class Renderers implements \MyPHP\Platform\Renderers
     public function setDynamicRange(bool $high): void
     {
         static $qc = null;
-        $qc ??= \FFI::cdef('extern void* CADynamicRangeAutomatic; extern void* CADynamicRangeStandard;', '/System/Library/Frameworks/QuartzCore.framework/QuartzCore'); // CADynamicRange's, no k before them (macOS 15's)
-        ObjC::msg('v:p', $this->layer, 'setPreferredDynamicRange:', ObjC::import($high ? $qc->CADynamicRangeAutomatic : $qc->CADynamicRangeStandard));
+        $qc ??= \FFI::cdef(
+            'extern void* CADynamicRangeAutomatic; extern void* CADynamicRangeStandard;',
+            '/System/Library/Frameworks/QuartzCore.framework/QuartzCore',
+        ); // CADynamicRange's, no k before them (macOS 15's)
+        ObjC::msg(
+            'v:p',
+            $this->layer,
+            'setPreferredDynamicRange:',
+            ObjC::import($high ? $qc->CADynamicRangeAutomatic : $qc->CADynamicRangeStandard),
+        );
     }
 
     /**
@@ -151,38 +176,81 @@ final class Renderers implements \MyPHP\Platform\Renderers
      * @param array{brightness: int, contrast: int, saturation: int, gamma: int, hue: int} $eq
      * @param list<array<int, mixed>> $effects
      */
-    public function setPictureFilters(array $eq, array $effects = [], float $px = 1.0, float $w = 0.0, float $h = 0.0): void
-    {
+    public function setPictureFilters(
+        array $eq,
+        array $effects = [],
+        float $px = 1.0,
+        float $w = 0.0,
+        float $h = 0.0,
+    ): void {
         ObjC::boot(['CoreImage']);
         $own = ObjC::msg('p:', $this->layer, 'filters'); // the layer's own, which stay first
-        if ($this->ownFilters === false) { $this->ownFilters = $own === null ? null : ObjC::msg('p:', $own, 'retain'); }
-        $filters = $this->ownFilters === null ? ObjC::msg('p:', ObjC::cls('NSMutableArray'), 'array') : ObjC::msg('p:p', ObjC::cls('NSMutableArray'), 'arrayWithArray:', $this->ownFilters);
+        if ($this->ownFilters === false) {
+            $this->ownFilters = $own === null ? null : ObjC::msg('p:', $own, 'retain');
+        }
+        $filters = $this->ownFilters === null
+            ? ObjC::msg('p:', ObjC::cls('NSMutableArray'), 'array')
+            : ObjC::msg('p:p', ObjC::cls('NSMutableArray'), 'arrayWithArray:', $this->ownFilters);
         $filter = function (string $name, array $values) use ($filters): void {
             $f = ObjC::msg('p:p', ObjC::cls('CIFilter'), 'filterWithName:', ObjC::str($name));
             ObjC::msg('v:', $f, 'setDefaults');
             foreach ($values as $key => $v) {
-                ObjC::msg('v:pp', $f, 'setValue:forKey:', is_float($v) || is_int($v) ? ObjC::msg('p:d', ObjC::cls('NSNumber'), 'numberWithDouble:', (float)$v) : $v, ObjC::str($key));
+                ObjC::msg(
+                    'v:pp',
+                    $f,
+                    'setValue:forKey:',
+                    is_float($v) || is_int($v)
+                        ? ObjC::msg('p:d', ObjC::cls('NSNumber'), 'numberWithDouble:', (float) $v)
+                        : $v,
+                    ObjC::str($key),
+                );
             }
             ObjC::msg('v:p', $filters, 'addObject:', $f);
         };
         if ($eq['brightness'] !== 0 || $eq['contrast'] !== 0 || $eq['saturation'] !== 0) {
-            $filter('CIColorControls', ['inputBrightness' => $eq['brightness'] / 100, 'inputContrast' => 1 + $eq['contrast'] / 100, 'inputSaturation' => 1 + $eq['saturation'] / 100]);
+            $filter('CIColorControls', [
+                'inputBrightness' => $eq['brightness'] / 100,
+                'inputContrast' => 1 + ($eq['contrast'] / 100),
+                'inputSaturation' => 1 + ($eq['saturation'] / 100),
+            ]);
         }
         if ($eq['gamma'] !== 0) {
             $filter('CIGammaAdjust', ['inputPower' => 8 ** (-$eq['gamma'] / 100)]);
         }
         if ($eq['hue'] !== 0) {
-            $filter('CIHueAdjust', ['inputAngle' => $eq['hue'] / 100 * M_PI]);
+            $filter('CIHueAdjust', ['inputAngle' => ($eq['hue'] / 100) * M_PI]);
         }
         foreach ($effects as $e) {
             match ($e[0]) {
-                'unsharp' => $filter('CIUnsharpMask', ['inputRadius' => $e[1] / 4 * $px, 'inputIntensity' => (float)$e[2]]),
+                'unsharp' => $filter('CIUnsharpMask', [
+                    'inputRadius' => ($e[1] / 4) * $px,
+                    'inputIntensity' => (float) $e[2],
+                ]),
                 'negative' => $filter('CIColorInvert', []),
-                'lut3d' => $filter('CIColorCube', ['inputCubeDimension' => (float)$e[1]->size,
-                    'inputCubeData' => ObjC::msg('p:sL', ObjC::cls('NSData'), 'dataWithBytes:length:', $e[1]->data, strlen($e[1]->data))]),
-                'delogo' => $filter('CIMaskedVariableBlur', ['inputRadius' => max($e[3] * $w, $e[4] * $h) / 2,
-                    'inputMask' => ObjC::msg('p:r', ObjC::msg('p:p', ObjC::cls('CIImage'), 'imageWithColor:', ObjC::msg('p:', ObjC::cls('CIColor'), 'whiteColor')),
-                        'imageByCroppingToRect:', ObjC::rect($e[1] * $w, (1 - $e[2] - $e[4]) * $h, $e[3] * $w, $e[4] * $h))]), // Core Image's y up
+                'lut3d' => $filter('CIColorCube', [
+                    'inputCubeDimension' => (float) $e[1]->size,
+                    'inputCubeData' => ObjC::msg(
+                        'p:sL',
+                        ObjC::cls('NSData'),
+                        'dataWithBytes:length:',
+                        $e[1]->data,
+                        strlen($e[1]->data),
+                    ),
+                ]),
+                'delogo' => $filter('CIMaskedVariableBlur', [
+                    'inputRadius' => max($e[3] * $w, $e[4] * $h) / 2,
+                    'inputMask' => ObjC::msg(
+                        'p:r',
+                        ObjC::msg(
+                            'p:p',
+                            ObjC::cls('CIImage'),
+                            'imageWithColor:',
+                            ObjC::msg('p:', ObjC::cls('CIColor'), 'whiteColor'),
+                        ),
+                        'imageByCroppingToRect:',
+                        ObjC::rect($e[1] * $w, (1 - $e[2] - $e[4]) * $h, $e[3] * $w, $e[4] * $h),
+                    ),
+                ]), // Core Image's y up
             };
         }
         ObjC::msg('v:p', $this->layer, 'setFilters:', ObjC::msg('L:', $filters, 'count') === 0 ? null : $filters);
@@ -200,7 +268,7 @@ final class Renderers implements \MyPHP\Platform\Renderers
         }
         $soft = $this->soft[$t->number] ?? null;
         $ready = ObjC::msg('b:', $t->type === Track::VIDEO ? $this->layer : $this->audio, 'isReadyForMoreMediaData'); // asked once: the layer turns ready on its own thread
-        if ($t->type === Track::VIDEO && $ready && hrtime(true) - $this->burst > self::SLICE * 1e9) {
+        if ($t->type === Track::VIDEO && $ready && (hrtime(true) - $this->burst) > (self::SLICE * 1e9)) {
             $this->poll(); // the video's slice of the main thread spent: on soon, the window drawn meanwhile (a paused player has no tick)
             return false;
         }
@@ -208,7 +276,9 @@ final class Renderers implements \MyPHP\Platform\Renderers
             $this->poll(); // dav1d full, its threads at work: looked at again soon
             return false;
         }
-        if (!$ready && $t->type === Track::VIDEO && !$this->asking) { $this->ask(); } // the layer to say when it takes more: a paused player has no tick to give it the rest of a seek's frames
+        if (!$ready && $t->type === Track::VIDEO && !$this->asking) {
+            $this->ask();
+        } // the layer to say when it takes more: a paused player has no tick to give it the rest of a seek's frames
         return $ready;
     }
 
@@ -226,21 +296,46 @@ final class Renderers implements \MyPHP\Platform\Renderers
         }
         if (self::$pollTarget === null) {
             ObjC::defineClass('MyPHPSoftVideoPoll', 'NSObject', [
-                'poll:' => ['v@:@', 'v(ppp)', static function ($self, $cmd, $timer): void {
-                    $waiting = self::$pollers;
-                    self::$pollers = [];
-                    foreach ($waiting as $r) { $r->get()?->wanted(true); } // those still waiting ask again
-                    if (self::$pollers === [] && self::$pollTimer !== null) {
-                        ObjC::msg('v:', self::$pollTimer, 'invalidate');
-                        ObjC::msg('v:', self::$pollTimer, 'release');
-                        self::$pollTimer = null;
-                    }
-                }],
+                'poll:' => [
+                    'v@:@',
+                    'v(ppp)',
+                    static function ($self, $cmd, $timer): void {
+                        $waiting = self::$pollers;
+                        self::$pollers = [];
+                        foreach ($waiting as $r) {
+                            $r->get()?->wanted(true);
+                        } // those still waiting ask again
+                        if (self::$pollers === [] && self::$pollTimer !== null) {
+                            ObjC::msg('v:', self::$pollTimer, 'invalidate');
+                            ObjC::msg('v:', self::$pollTimer, 'release');
+                            self::$pollTimer = null;
+                        }
+                    },
+                ],
             ]);
             self::$pollTarget = ObjC::msg('p:', ObjC::alloc('MyPHPSoftVideoPoll'), 'init');
         }
-        self::$pollTimer = ObjC::msg('p:', ObjC::msg('p:dpppb', ObjC::cls('NSTimer'), 'timerWithTimeInterval:target:selector:userInfo:repeats:', self::POLL, self::$pollTarget, ObjC::sel('poll:'), null, true), 'retain');
-        ObjC::msg('v:pp', ObjC::msg('p:', ObjC::cls('NSRunLoop'), 'mainRunLoop'), 'addTimer:forMode:', self::$pollTimer, Metal::commonMode());
+        self::$pollTimer = ObjC::msg(
+            'p:',
+            ObjC::msg(
+                'p:dpppb',
+                ObjC::cls('NSTimer'),
+                'timerWithTimeInterval:target:selector:userInfo:repeats:',
+                self::POLL,
+                self::$pollTarget,
+                ObjC::sel('poll:'),
+                null,
+                true,
+            ),
+            'retain',
+        );
+        ObjC::msg(
+            'v:pp',
+            ObjC::msg('p:', ObjC::cls('NSRunLoop'), 'mainRunLoop'),
+            'addTimer:forMode:',
+            self::$pollTimer,
+            Metal::commonMode(),
+        );
     }
 
     /** @internal Player: what follows is a slice of the main thread of its own (ready()'s SLICE), its packets given while it lasts. */
@@ -252,13 +347,25 @@ final class Renderers implements \MyPHP\Platform\Renderers
     /** Has the layer say, on the main queue, when it takes more video. */
     private function ask(): void
     {
-        self::$askBlock ??= ObjC::block('', static function (): void { // every renderer asking given its video: each looks at its own layer
-            foreach (self::$askers as $r) { $r->get()?->wanted(); }
-        }, false);
+        self::$askBlock ??= ObjC::block(
+            '',
+            static function (): void { // every renderer asking given its video: each looks at its own layer
+                foreach (self::$askers as $r) {
+                    $r->get()?->wanted();
+                }
+            },
+            false,
+        );
         self::$askers[spl_object_id($this)] = \WeakReference::create($this);
         $this->asking = true;
         self::$main ??= \FFI::cdef('extern char _dispatch_main_q;', '/usr/lib/libSystem.B.dylib');
-        ObjC::msg('v:pp', $this->layer, 'requestMediaDataWhenReadyOnQueue:usingBlock:', \FFI::addr(self::$main->_dispatch_main_q), self::$askBlock);
+        ObjC::msg(
+            'v:pp',
+            $this->layer,
+            'requestMediaDataWhenReadyOnQueue:usingBlock:',
+            \FFI::addr(self::$main->_dispatch_main_q),
+            self::$askBlock,
+        );
     }
 
     /**
@@ -271,8 +378,12 @@ final class Renderers implements \MyPHP\Platform\Renderers
         if (!$polled && !ObjC::msg('b:', $this->layer, 'isReadyForMoreMediaData')) {
             return; // another's layer asked
         }
-        if ($this->videoWanted !== null) { ($this->videoWanted)(); } // its readiness asked again: a poll or the layer's asking again, as it is
-        if (!$polled && ObjC::msg('b:', $this->layer, 'isReadyForMoreMediaData')) { $this->stopAsking(); }
+        if ($this->videoWanted !== null) {
+            ($this->videoWanted)();
+        } // its readiness asked again: a poll or the layer's asking again, as it is
+        if (!$polled && ObjC::msg('b:', $this->layer, 'isReadyForMoreMediaData')) {
+            $this->stopAsking();
+        }
     }
 
     private function stopAsking(): void
@@ -312,8 +423,12 @@ final class Renderers implements \MyPHP\Platform\Renderers
         if (!$drain) {
             return;
         }
-        foreach ($this->soft as $s) { $s->take($this->layer, true); }
-        foreach ($this->deinterlacers as $d) { $d->drain($this->layer); }
+        foreach ($this->soft as $s) {
+            $s->take($this->layer, true);
+        }
+        foreach ($this->deinterlacers as $d) {
+            $d->drain($this->layer);
+        }
     }
 
     /** Gives $p to its renderer: a video frame shown unless $show is false (decoded for those after it). */
@@ -331,7 +446,11 @@ final class Renderers implements \MyPHP\Platform\Renderers
                 $d->send($p->sample->buffer, $p->time, $p->duration, $show, $this->layer);
             } else {
                 $sb = CoreMedia::videoSample($p, $this->formats[$t->number] ??= CoreMedia::format($t, $p->data), true);
-                try { $d->send($sb, $p->time, $p->duration, $show, $this->layer); } finally { CoreMedia::c()->CFRelease($sb); }
+                try {
+                    $d->send($sb, $p->time, $p->duration, $show, $this->layer);
+                } finally {
+                    CoreMedia::c()->CFRelease($sb);
+                }
             }
             return;
         }
@@ -353,14 +472,25 @@ final class Renderers implements \MyPHP\Platform\Renderers
             if ($frames === 0) {
                 return; // the first packet after a start: it only overlaps the next
             }
-            $format = $this->formats[$t->number] ??= CoreMedia::pcmFormat($soft->rate(), $soft->channels(), CoreMedia::bitmapLayout(SoftAudio::BITS[$soft->channels()]));
-            $sb = CoreMedia::pcmSample($pcm, $format, $this->audioAt($p, $soft->rate(), $frames), $soft->rate(), $frames);
+            $format =
+                $this->formats[$t->number] ??= CoreMedia::pcmFormat(
+                    $soft->rate(),
+                    $soft->channels(),
+                    CoreMedia::bitmapLayout(SoftAudio::BITS[$soft->channels()]),
+                );
+            $sb = CoreMedia::pcmSample(
+                $pcm,
+                $format,
+                $this->audioAt($p, $soft->rate(), $frames),
+                $soft->rate(),
+                $frames,
+            );
         } else {
             $format = $this->formats[$t->number] ??= CoreMedia::format($t, $p->data); // the first packet a keyframe: playing starts at one
             if ($video) {
                 $sb = CoreMedia::videoSample($p, $format, $show);
             } else {
-                $rate = (int)$t->sampleRate;
+                $rate = (int) $t->sampleRate;
                 $frames = CoreMedia::frames($p);
                 $sb = CoreMedia::audioSample($p, $format, $this->audioAt($p, $rate, $frames), $rate, $frames);
             }
@@ -405,23 +535,36 @@ final class Renderers implements \MyPHP\Platform\Renderers
         if (SoftAudio::wanted($t)) {
             $soft = $this->softAudio[$t->number] ??= new SoftAudio($t);
             [$pcm, $frames] = $soft->decode($p->data);
-            [$rate, $ch, $layout] = [$soft->rate(), $soft->channels(), CoreMedia::bitmapLayout(SoftAudio::BITS[$soft->channels()])];
+            [$rate, $ch, $layout] = [
+                $soft->rate(),
+                $soft->channels(),
+                CoreMedia::bitmapLayout(SoftAudio::BITS[$soft->channels()]),
+            ];
         } else {
-            $d = $this->decoders[$t->number] ??= new AudioDecoder($p->sample !== null
-                ? CoreMedia::c()->CMSampleBufferGetFormatDescription($p->sample->buffer) // AVFoundation's reader's
-                : ($this->formats[$t->number] ??= CoreMedia::format($t, $p->data)));
+            $d =
+                $this->decoders[$t->number] ??= new AudioDecoder(
+                    $p->sample !== null
+                        ? CoreMedia::c()->CMSampleBufferGetFormatDescription($p->sample->buffer) // AVFoundation's reader's
+                        : ($this->formats[$t->number] ??= CoreMedia::format($t, $p->data)),
+                );
             [$pcm, $frames] = $d->decode($p);
             [$rate, $ch, $layout] = [$d->rate, $d->channels, $d->layout];
         }
         if ($frames === 0) {
             return; // the codec holds them yet
         }
-        if ($this->gains !== null) { $pcm = ($this->eqs["$rate/$ch"] ??= new Equalizer($this->gains, $rate, $ch))->process($pcm, $frames); }
-        if ($this->gain != 1.0) { $pcm = AudioChain::amplify($pcm, $this->gain); }
+        if ($this->gains !== null) {
+            $pcm = ($this->eqs["$rate/$ch"] ??= new Equalizer($this->gains, $rate, $ch))->process($pcm, $frames);
+        }
+        if ($this->gain != 1.0) {
+            $pcm = AudioChain::amplify($pcm, $this->gain);
+        }
         if ($this->audioFilters !== null) {
             $chain = $this->chains["$rate/$ch"] ??= new AudioChain($this->audioFilters, $rate, $ch);
             $pcm = $chain->process($pcm, $frames);
-            if ($chain->channels !== $ch) { [$ch, $layout] = [$chain->channels, CoreMedia::bitmapLayout(SoftAudio::BITS[$chain->channels])]; } // panned to other channels
+            if ($chain->channels !== $ch) {
+                [$ch, $layout] = [$chain->channels, CoreMedia::bitmapLayout(SoftAudio::BITS[$chain->channels])];
+            } // panned to other channels
         }
         $format = $this->pcmFormats["$rate/$ch/" . bin2hex($layout)] ??= CoreMedia::pcmFormat($rate, $ch, $layout);
         $sb = CoreMedia::pcmSample($pcm, $format, $this->audioAt($p, $rate, $frames), $rate, $frames);
@@ -432,8 +575,8 @@ final class Renderers implements \MyPHP\Platform\Renderers
     /** The sample audio packet $p of $frames frames starts at, of $rate a second: right after the last, unless the file's time jumps (a gap), as its time says. */
     private function audioAt(Packet $p, int $rate, int $frames): int
     {
-        $at = (int)round(($p->time + $this->audioDelay) * $rate);
-        if ($this->nextAudio === null || abs($at - $this->nextAudio) > $rate / 10) { // the first, or the file's time jumping: its time again
+        $at = (int) round(($p->time + $this->audioDelay) * $rate);
+        if ($this->nextAudio === null || abs($at - $this->nextAudio) > ($rate / 10)) { // the first, or the file's time jumping: its time again
             $this->nextAudio = $at;
         }
         $at = $this->nextAudio;
@@ -459,8 +602,18 @@ final class Renderers implements \MyPHP\Platform\Renderers
         ObjC::boot(['CoreImage']);
         $pool = ObjC::msg('p:', ObjC::alloc('NSAutoreleasePool'), 'init');
         $image = ObjC::msg('p:p', ObjC::cls('CIImage'), 'imageWithCVPixelBuffer:', $pixels);
-        $rep = ObjC::msg('p:', ObjC::msg('p:p', ObjC::alloc('NSBitmapImageRep'), 'initWithCIImage:', $image), 'autorelease');
-        $png = ObjC::msg('p:Lp', $rep, 'representationUsingType:properties:', 4, ObjC::msg('p:', ObjC::cls('NSDictionary'), 'dictionary')); // NSBitmapImageFileTypePNG
+        $rep = ObjC::msg(
+            'p:',
+            ObjC::msg('p:p', ObjC::alloc('NSBitmapImageRep'), 'initWithCIImage:', $image),
+            'autorelease',
+        );
+        $png = ObjC::msg(
+            'p:Lp',
+            $rep,
+            'representationUsingType:properties:',
+            4,
+            ObjC::msg('p:', ObjC::cls('NSDictionary'), 'dictionary'),
+        ); // NSBitmapImageFileTypePNG
         $n = ObjC::msg('L:', $png, 'length');
         $bytes = \FFI::string(ObjC::$c->cast('char*', ObjC::msg('p:', $png, 'bytes')), $n);
         ObjC::msg('v:', $pool, 'drain');
@@ -489,12 +642,24 @@ final class Renderers implements \MyPHP\Platform\Renderers
         } else {
             ObjC::msg('v:', $this->audio, 'flush');
         }
-        foreach ($this->soft as $s) { $s->flush(); }
-        foreach ($this->softAudio as $s) { $s->reset(); }
-        foreach ($this->decoders as $d) { $d->reset(); }
-        foreach ($this->eqs as $e) { $e->reset(); }
-        foreach ($this->chains as $c) { $c->reset(); }
-        foreach ($this->deinterlacers as $d) { $d->flush(); }
+        foreach ($this->soft as $s) {
+            $s->flush();
+        }
+        foreach ($this->softAudio as $s) {
+            $s->reset();
+        }
+        foreach ($this->decoders as $d) {
+            $d->reset();
+        }
+        foreach ($this->eqs as $e) {
+            $e->reset();
+        }
+        foreach ($this->chains as $c) {
+            $c->reset();
+        }
+        foreach ($this->deinterlacers as $d) {
+            $d->flush();
+        }
         $this->nextAudio = null;
     }
 
@@ -520,14 +685,22 @@ final class Renderers implements \MyPHP\Platform\Renderers
         $t = null;
         if ($at !== null) {
             $t = ObjC::$c->new('CMTime');
-            $t->value = (int)round($at * 90000); $t->timescale = 90000; $t->flags = 1;
+            $t->value = (int) round($at * 90000);
+            $t->timescale = 90000;
+            $t->flags = 1;
         }
         if ($this->busy()) {
-            if ($at !== null) { $this->goingTo = $at; }
-            $at === null ? $this->later($this->sync, 'setRate:', $f) : $this->later($this->sync, 'setRate:time:', $f, $t);
+            if ($at !== null) {
+                $this->goingTo = $at;
+            }
+            $at === null
+                ? $this->later($this->sync, 'setRate:', $f)
+                : $this->later($this->sync, 'setRate:time:', $f, $t);
             return;
         }
-        $at === null ? ObjC::msg('v:f', $this->sync, 'setRate:', $rate) : ObjC::msg('v:fT', $this->sync, 'setRate:time:', $rate, $t);
+        $at === null
+            ? ObjC::msg('v:f', $this->sync, 'setRate:', $rate)
+            : ObjC::msg('v:fT', $this->sync, 'setRate:time:', $rate, $t);
     }
 
     /** Whether a change of the clock is under way on the queue; the last done, it is forgotten. */
@@ -557,14 +730,23 @@ final class Renderers implements \MyPHP\Platform\Renderers
             ObjC::msg('v:l', $this->queue, 'setMaxConcurrentOperationCount:', 1); // serial: the flush, then the clock's time
         }
         $sel = ObjC::sel($selector);
-        $inv = ObjC::msg('p:p', ObjC::cls('NSInvocation'), 'invocationWithMethodSignature:', ObjC::msg('p:p', $target, 'methodSignatureForSelector:', $sel));
+        $inv = ObjC::msg(
+            'p:p',
+            ObjC::cls('NSInvocation'),
+            'invocationWithMethodSignature:',
+            ObjC::msg('p:p', $target, 'methodSignatureForSelector:', $sel),
+        );
         ObjC::msg('v:p', $inv, 'setTarget:', $target);
         ObjC::msg('v:p', $inv, 'setSelector:', $sel);
-        foreach ($args as $i => $a) { ObjC::msg('v:pl', $inv, 'setArgument:atIndex:', ObjC::$c->cast('void*', \FFI::addr($a)), $i + 2); } // copied in as it is set
+        foreach ($args as $i => $a) {
+            ObjC::msg('v:pl', $inv, 'setArgument:atIndex:', ObjC::$c->cast('void*', \FFI::addr($a)), $i + 2);
+        } // copied in as it is set
         ObjC::msg('v:', $inv, 'retainArguments'); // the target kept while it waits
         $op = ObjC::msg('p:p', ObjC::alloc('NSInvocationOperation'), 'initWithInvocation:', $inv);
         ObjC::msg('v:p', $this->queue, 'addOperation:', $op);
-        if ($this->queued !== null) { ObjC::msg('v:', $this->queued, 'release'); } // the last is what busy() waits for: the queue is serial
+        if ($this->queued !== null) {
+            ObjC::msg('v:', $this->queued, 'release');
+        } // the last is what busy() waits for: the queue is serial
         $this->queued = $op;
     }
 
@@ -604,8 +786,12 @@ final class Renderers implements \MyPHP\Platform\Renderers
             ObjC::msg('v:', $this->queue, 'waitUntilAllOperationsAreFinished');
             ObjC::msg('v:', $this->queue, 'release');
         }
-        if ($this->queued !== null) { ObjC::msg('v:', $this->queued, 'release'); }
-        if ($this->ownFilters !== false && $this->ownFilters !== null) { ObjC::msg('v:', $this->ownFilters, 'release'); }
+        if ($this->queued !== null) {
+            ObjC::msg('v:', $this->queued, 'release');
+        }
+        if ($this->ownFilters !== false && $this->ownFilters !== null) {
+            ObjC::msg('v:', $this->ownFilters, 'release');
+        }
         ObjC::msg('v:f', $this->sync, 'setRate:', 0.0);
         foreach ([...$this->formats, ...$this->pcmFormats] as $f) {
             CoreMedia::c()->CFRelease($f);

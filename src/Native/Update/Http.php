@@ -1,10 +1,12 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native\Update;
 
 use FFI;
-use MyPHP\Native\{Curl, Fibers};
+use MyPHP\Native\Curl;
+use MyPHP\Native\Fibers;
 use RuntimeException;
 
 /**
@@ -25,10 +27,14 @@ final class Http
     public static function get(string $url, int $max, ?\Closure $stop = null): string
     {
         $body = '';
-        self::request($url, function (string $b) use (&$body, $max): bool {
-            $body .= $b;
-            return strlen($body) <= $max;
-        }, $stop);
+        self::request(
+            $url,
+            function (string $b) use (&$body, $max): bool {
+                $body .= $b;
+                return strlen($body) <= $max;
+            },
+            $stop,
+        );
         if (strlen($body) > $max) {
             throw new RuntimeException("$url is over $max bytes");
         }
@@ -43,8 +49,13 @@ final class Http
      * @param ?\Closure(int, int): void $progress
      * @param ?\Closure(): bool $stop
      */
-    public static function download(string $url, int $size, string $path, ?\Closure $progress, ?\Closure $stop = null): string
-    {
+    public static function download(
+        string $url,
+        int $size,
+        string $path,
+        ?\Closure $progress,
+        ?\Closure $stop = null,
+    ): string {
         return self::save(fn(\Closure $take) => self::request($url, $take, $stop), $size, $path, $progress);
     }
 
@@ -56,21 +67,39 @@ final class Http
      * @param ?\Closure(int, int): void $progress
      * @param ?\Closure(): bool $stop
      */
-    public static function downloadStream($in, int $size, string $path, ?\Closure $progress, ?\Closure $stop = null): string
-    {
+    public static function downloadStream(
+        $in,
+        int $size,
+        string $path,
+        ?\Closure $progress,
+        ?\Closure $stop = null,
+    ): string {
         if (!is_resource($in)) {
             throw new RuntimeException('the update source opened no stream');
         }
         try {
-            return self::save(function (\Closure $take) use ($in, $stop): void {
-                while (!feof($in)) {
-                    if ($stop !== null && $stop()) { throw new Canceled; }
-                    $b = fread($in, 1 << 16);
-                    if ($b === false) { throw new RuntimeException('reading the update source\'s file failed'); }
-                    if ($b !== '' && !$take($b)) { return; }
-                    if ($b === '') { Fibers::sleep(0.001); } // a stream that has nothing yet: the app runs meanwhile
-                }
-            }, $size, $path, $progress);
+            return self::save(
+                function (\Closure $take) use ($in, $stop): void {
+                    while (!feof($in)) {
+                        if ($stop !== null && $stop()) {
+                            throw new Canceled();
+                        }
+                        $b = fread($in, 1 << 16);
+                        if ($b === false) {
+                            throw new RuntimeException('reading the update source\'s file failed');
+                        }
+                        if ($b !== '' && !$take($b)) {
+                            return;
+                        }
+                        if ($b === '') {
+                            Fibers::sleep(0.001);
+                        } // a stream that has nothing yet: the app runs meanwhile
+                    }
+                },
+                $size,
+                $path,
+                $progress,
+            );
         } finally {
             fclose($in);
         }
@@ -97,7 +126,7 @@ final class Http
                 }
                 hash_update($sum, $b);
                 fwrite($out, $b);
-                if ($progress !== null && ($n === $size || microtime(true) - $last > 0.1)) {
+                if ($progress !== null && ($n === $size || (microtime(true) - $last) > 0.1)) {
                     $last = microtime(true);
                     $progress($n, $size);
                 }
@@ -120,9 +149,12 @@ final class Http
     private static function request(string $url, \Closure $take, ?\Closure $stop): void
     {
         $u = parse_url($url);
-        $scheme = strtolower((string)($u['scheme'] ?? ''));
-        $host = trim((string)($u['host'] ?? ''), '[]');
-        if ($scheme !== 'https' && !($scheme === 'http' && ($host === 'localhost' || $host === '::1' || str_starts_with($host, '127.')))) {
+        $scheme = strtolower((string) ($u['scheme'] ?? ''));
+        $host = trim((string) ($u['host'] ?? ''), '[]');
+        if (
+            $scheme !== 'https'
+            && !($scheme === 'http' && ($host === 'localhost' || $host === '::1' || str_starts_with($host, '127.')))
+        ) {
             throw new RuntimeException("refusing to download $url: updates need HTTPS");
         }
         if (\MyPHP\Http::transport() === 'php') {
@@ -139,7 +171,7 @@ final class Http
         $cbs->header = function ($ptr, $size, $n, $user) use (&$status): int {
             $line = FFI::string($ptr, $size * $n);
             if (preg_match('~^HTTP/\S+\s+(\d{3})~', $line, $mm) === 1) {
-                $status = (int)$mm[1]; // the last response's, after redirects
+                $status = (int) $mm[1]; // the last response's, after redirects
             }
             return $size * $n;
         };
@@ -176,18 +208,22 @@ final class Http
             $running = $f->new('int');
             $left = $f->new('int');
             $result = null;
-            Fibers::until(function () use ($f, $m, $running, $left, &$result, $stop): bool {
-                if ($stop !== null && $stop()) {
-                    throw new Canceled;
-                }
-                $f->curl_multi_perform($m, FFI::addr($running));
-                while (($msg = $f->curl_multi_info_read($m, FFI::addr($left))) !== null && !FFI::isNull($msg)) {
-                    if ($msg->msg === Curl::MSG_DONE) {
-                        $result = $msg->data->result;
+            Fibers::until(
+                function () use ($f, $m, $running, $left, &$result, $stop): bool {
+                    if ($stop !== null && $stop()) {
+                        throw new Canceled();
                     }
-                }
-                return $result !== null;
-            }, 0.002, 0.05);
+                    $f->curl_multi_perform($m, FFI::addr($running));
+                    while (($msg = $f->curl_multi_info_read($m, FFI::addr($left))) !== null && !FFI::isNull($msg)) {
+                        if ($msg->msg === Curl::MSG_DONE) {
+                            $result = $msg->data->result;
+                        }
+                    }
+                    return $result !== null;
+                },
+                0.002,
+                0.05,
+            );
             if ($refused) {
                 throw new RuntimeException("$url is longer than expected");
             }
@@ -216,12 +252,30 @@ final class Http
         }
         $refused = false;
         try {
-            $r = \MyPHP\Net\PhpHttp::send('GET', $url, $headers, null, 0.0, ['http', 'https'], self::$userAgent, "GET $url",
-                progress: $stop === null ? null : static function () use ($stop): void { if ($stop()) { throw new Canceled; } },
+            $r = \MyPHP\Net\PhpHttp::send(
+                'GET',
+                $url,
+                $headers,
+                null,
+                0.0,
+                ['http', 'https'],
+                self::$userAgent,
+                "GET $url",
+                progress: $stop === null
+                    ? null
+                    : static function () use ($stop): void {
+                        if ($stop()) {
+                            throw new Canceled();
+                        }
+                    },
                 saveTo: null,
                 onData: static function (string $chunk) use ($take, &$refused): void {
-                    if (!$take($chunk)) { $refused = true; throw new Canceled; }
-                });
+                    if (!$take($chunk)) {
+                        $refused = true;
+                        throw new Canceled();
+                    }
+                },
+            );
         } catch (Canceled $e) {
             if ($refused) {
                 throw new RuntimeException("$url is longer than expected");
@@ -235,6 +289,19 @@ final class Http
 
     private static function statusText(int $code): string
     {
-        return [301 => 'Moved Permanently', 302 => 'Found', 400 => 'Bad Request', 401 => 'Unauthorized', 403 => 'Forbidden', 404 => 'Not Found', 429 => 'Too Many Requests', 500 => 'Internal Server Error', 502 => 'Bad Gateway', 503 => 'Service Unavailable'][$code] ?? '';
+        return (
+            [
+                301 => 'Moved Permanently',
+                302 => 'Found',
+                400 => 'Bad Request',
+                401 => 'Unauthorized',
+                403 => 'Forbidden',
+                404 => 'Not Found',
+                429 => 'Too Many Requests',
+                500 => 'Internal Server Error',
+                502 => 'Bad Gateway',
+                503 => 'Service Unavailable',
+            ][$code] ?? ''
+        );
     }
 }

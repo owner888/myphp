@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 use MyPHP\Device;
@@ -20,22 +21,27 @@ $controls = fn() => ScrollView(Axis::vertical)(
 
         Text('Preset Geometry')->font(Font::subheadline)->bold(),
         FlowLayout(spacing: 5)(
-            Each($presets, id: fn(string $p) => $p)(fn(string $p) =>
-                Button($p, action: fn() => $this->selectPreset($p))
-                    ->buttonStyle($this->preset === $p ? ButtonStyle::borderedProminent : ButtonStyle::bordered)
-            ),
+            Each($presets, id: fn(string $p) => $p)(fn(string $p) => Button($p, action: fn() => $this->selectPreset($p))
+                ->buttonStyle($this->preset === $p ? ButtonStyle::borderedProminent : ButtonStyle::bordered)),
         ),
-        $this->animator !== null ? HStack(spacing: 6)(
-            Button('Walk', action: fn() => $this->animator?->play(\MyPHP\Plugins\Scene\Animator3D::WALK))->buttonStyle(ButtonStyle::bordered),
-            Button('Lunge', action: function (): void {
-                $this->animator?->play(\MyPHP\Plugins\Scene\Animator3D::LUNGE, duration: 0.42, direction: new Vec3(0.0, 0.0, 1.0));
-                $this->scene->camera->shake(0.16, 0.22);
-            })->buttonStyle(ButtonStyle::borderedProminent),
-            Button('Hurt', action: function (): void {
-                $this->animator?->play(\MyPHP\Plugins\Scene\Animator3D::HURT, duration: 0.35);
-                $this->scene->camera->shake(0.22, 0.25);
-            })->buttonStyle(ButtonStyle::bordered),
-        ) : null,
+        $this->animator !== null
+            ? HStack(spacing: 6)(
+                Button('Walk', action: fn() => $this->animator?->play(
+                    \MyPHP\Plugins\Scene\Animator3D::WALK,
+                ))->buttonStyle(ButtonStyle::bordered),
+                Button('Lunge', action: function (): void {
+                    $this->animator?->play(
+                        \MyPHP\Plugins\Scene\Animator3D::LUNGE,
+                        duration: 0.42,
+                        direction: new Vec3(0.0, 0.0, 1.0),
+                    );
+                    $this->scene->camera->shake(0.16, 0.22);
+                })->buttonStyle(ButtonStyle::borderedProminent),
+                Button('Hurt', action: function (): void {
+                    $this->animator?->play(\MyPHP\Plugins\Scene\Animator3D::HURT, duration: 0.35);
+                    $this->scene->camera->shake(0.22, 0.25);
+                })->buttonStyle(ButtonStyle::bordered),
+            ) : null,
 
         Divider(),
 
@@ -77,7 +83,8 @@ $controls = fn() => ScrollView(Axis::vertical)(
         HStack(spacing: 8)(
             Button('Export PNG', action: fn() => $this->exportSnapshot())->buttonStyle(ButtonStyle::bordered),
             Text('Vertices: {v} · Tris: {t}', v: $this->vertexCount, t: $this->triangleCount)
-                ->font(Font::caption)->foregroundStyle(Color::secondary),
+                ->font(Font::caption)
+                ->foregroundStyle(Color::secondary),
         ),
     )->padding(12),
 );
@@ -94,7 +101,18 @@ $viewport = fn() => SceneView(
     overlay: function (Painter $p, array $r): void {
         $p->fill([$r[0] + 14, $r[1] + 14, 295, 52], 0x000000, 8.0, 0.6);
         $p->text($r[0] + 24, $r[1] + 24, "Active Mesh: {$this->modelEntity->name}", 13, 0xffffff);
-        $p->text($r[0] + 24, $r[1] + 44, sprintf('%d verts · %d tris · %s', $this->vertexCount, $this->triangleCount, $this->wireframe ? 'Wireframe' : 'Solid + Rim'), 11, 0x80cbc4);
+        $p->text(
+            $r[0] + 24,
+            $r[1] + 44,
+            sprintf(
+                '%d verts · %d tris · %s',
+                $this->vertexCount,
+                $this->triangleCount,
+                $this->wireframe ? 'Wireframe' : 'Solid + Rim',
+            ),
+            11,
+            0x80cbc4,
+        );
 
         // Project 3D entity top anchor to 2D screen coordinates for floating 3D label!
         $topWorld = $this->modelEntity->worldPosition()->add(new Vec3(0.0, 1.35, 0.0));

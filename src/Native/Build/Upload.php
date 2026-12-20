@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native\Build;
@@ -48,7 +49,8 @@ final class Upload
      */
     public static function uploads(array $artifacts): array
     {
-        $files = []; $manifests = [];
+        $files = [];
+        $manifests = [];
         foreach ($artifacts as $a) {
             if (!is_file($a)) {
                 continue;
@@ -56,8 +58,15 @@ final class Upload
             $name = basename($a);
             if (str_starts_with($name, 'update-') && str_ends_with($name, '.json')) {
                 $manifests[] = $a;
-            } elseif (str_ends_with($name, '.dmg') || str_ends_with($name, '.tar.gz') || str_ends_with($name, '.delta') || str_contains($name, '-setup-') && str_ends_with($name, '.exe')
-                || str_ends_with($name, '.zip') || $name === InstallPs1::NAME || $name === Checksums::NAME) {
+            } elseif (
+                str_ends_with($name, '.dmg')
+                || str_ends_with($name, '.tar.gz')
+                || str_ends_with($name, '.delta')
+                || str_contains($name, '-setup-') && str_ends_with($name, '.exe')
+                || str_ends_with($name, '.zip')
+                || $name === InstallPs1::NAME
+                || $name === Checksums::NAME
+            ) {
                 $files[] = $a; // the Windows installers, the zips of the apps, install.ps1 and SHA256SUMS too
             }
         }
@@ -74,8 +83,15 @@ final class Upload
      * @param list<string> $artifacts
      * @param Closure(string): void $log
      */
-    public static function publish(array $c, string $version, array $artifacts, string $notes, string $userAgent, string $configName, Closure $log): void
-    {
+    public static function publish(
+        array $c,
+        string $version,
+        array $artifacts,
+        string $notes,
+        string $userAgent,
+        string $configName,
+        Closure $log,
+    ): void {
         $u = $c['updates'];
         if (isset($u['s3'])) {
             $bucket = S3::client($u['s3']);
@@ -107,18 +123,27 @@ final class Upload
      * @param list<string> $artifacts
      * @param Closure(string): void $log
      */
-    private static function github(array $u, string $version, array $artifacts, string $notes, string $configName, Closure $log): void
-    {
+    private static function github(
+        array $u,
+        string $version,
+        array $artifacts,
+        string $notes,
+        string $configName,
+        Closure $log,
+    ): void {
         if (($u['github'] ?? '') === '') {
             throw new RuntimeException("--upload needs updates.github in $configName");
         }
         $gh = Cmd::look('gh');
         if ($gh === '') {
-            throw new RuntimeException('--upload needs the GitHub CLI (https://cli.github.com), signed in with gh auth login or GH_TOKEN');
+            throw new RuntimeException(
+                '--upload needs the GitHub CLI (https://cli.github.com), signed in with gh auth login or GH_TOKEN',
+            );
         }
-        $prefix = (string)($u['tagPrefix'] ?? 'v');
+        $prefix = (string) ($u['tagPrefix'] ?? 'v');
         $prefix = $prefix === '' ? 'v' : $prefix;
-        $repo = $u['github']; $tag = $prefix . $version;
+        $repo = $u['github'];
+        $tag = $prefix . $version;
         [$files, $manifests] = self::uploads($artifacts);
         // With a tag prefix, the repository's latest release is another's, which the app's releases leave alone.
         $latest = $prefix !== 'v' ? ' --latest=false' : '';
@@ -137,8 +162,20 @@ final class Upload
             $log("Created the draft release $tag of $repo");
         }
         self::mergeChecksums($files, function (string $dir) use ($gh, $tag, $repo): ?string {
-            [$code] = Cmd::output([$gh, 'release', 'download', $tag, '--repo', $repo, '--pattern', Checksums::NAME, '--dir', $dir, '--clobber']);
-            return $code === 0 ? (string)@file_get_contents("$dir/" . Checksums::NAME) : null;
+            [$code] = Cmd::output([
+                $gh,
+                'release',
+                'download',
+                $tag,
+                '--repo',
+                $repo,
+                '--pattern',
+                Checksums::NAME,
+                '--dir',
+                $dir,
+                '--clobber',
+            ]);
+            return $code === 0 ? (string) @file_get_contents("$dir/" . Checksums::NAME) : null;
         });
         foreach ([$files, $manifests] as $batch) {
             if ($batch === []) {
@@ -150,7 +187,9 @@ final class Upload
             }
             $log('Uploaded ' . (count($batch) === 1 ? basename($batch[0]) : count($batch) . ' files'));
         }
-        $log("Uploaded to the release $tag of $repo; publish it when every platform is there:\n  gh release edit $tag --repo $repo --draft=false$latest");
+        $log(
+            "Uploaded to the release $tag of $repo; publish it when every platform is there:\n  gh release edit $tag --repo $repo --draft=false$latest",
+        );
     }
 
     /**
@@ -170,7 +209,7 @@ final class Upload
             try {
                 $old = $earlier($dir);
                 if ($old !== null && $old !== '') {
-                    file_put_contents($f, Checksums::merge((string)file_get_contents($f), $old));
+                    file_put_contents($f, Checksums::merge((string) file_get_contents($f), $old));
                 }
             } finally {
                 \MyPHP\Update::removeAll($dir);
@@ -182,7 +221,11 @@ final class Upload
     public static function headers(string $name): array
     {
         $h = ['Content-Type' => self::TYPES[pathinfo($name, PATHINFO_EXTENSION)] ?? 'application/octet-stream'];
-        if (str_starts_with($name, 'update-') && str_ends_with($name, '.json') || $name === InstallPs1::NAME || $name === Checksums::NAME) {
+        if (
+            str_starts_with($name, 'update-') && str_ends_with($name, '.json')
+            || $name === InstallPs1::NAME
+            || $name === Checksums::NAME
+        ) {
             $h['Cache-Control'] = 'no-cache';
         }
         return $h;

@@ -1,16 +1,17 @@
 <?php
+
 declare(strict_types=1);
 
 use MyPHP\Device;
 use MyPHP\UI\Painter;
 
 $moves = [
-    ['U (Top)',    'y',  1, -1],
-    ['D (Bottom)', 'y', -1,  1],
-    ['R (Right)',  'x',  1, -1],
-    ['L (Left)',   'x', -1,  1],
-    ['F (Front)',  'z',  1, -1],
-    ['B (Back)',   'z', -1,  1],
+    ['U (Top)', 'y', 1, -1],
+    ['D (Bottom)', 'y', -1, 1],
+    ['R (Right)', 'x', 1, -1],
+    ['L (Left)', 'x', -1, 1],
+    ['F (Front)', 'z', 1, -1],
+    ['B (Back)', 'z', -1, 1],
 ];
 
 $controls = fn() => ScrollView(Axis::vertical)(
@@ -30,14 +31,12 @@ $controls = fn() => ScrollView(Axis::vertical)(
 
         Text('Twist Faces (90° CW / CCW)')->font(Font::subheadline)->bold(),
         FlowLayout(spacing: 6)(
-            Each($moves, id: fn(array $m) => $m[0])(fn(array $m) =>
-                HStack(spacing: 4)(
-                    Button($m[0], action: fn() => $this->queueMove($m[1], $m[2], $m[3]))
-                        ->buttonStyle(ButtonStyle::bordered),
-                    Button($m[0][0] . "'", action: fn() => $this->queueMove($m[1], $m[2], -$m[3]))
-                        ->buttonStyle(ButtonStyle::bordered),
-                )
-            ),
+            Each($moves, id: fn(array $m) => $m[0])(fn(array $m) => HStack(spacing: 4)(
+                Button($m[0], action: fn() => $this->queueMove($m[1], $m[2], $m[3]))
+                    ->buttonStyle(ButtonStyle::bordered),
+                Button($m[0][0] . "'", action: fn() => $this->queueMove($m[1], $m[2], -$m[3]))
+                    ->buttonStyle(ButtonStyle::bordered),
+            )),
         ),
 
         Divider(),
@@ -56,7 +55,8 @@ $controls = fn() => ScrollView(Axis::vertical)(
         Divider(),
 
         Text('Tip: Click/tap any face on the 3D cube to twist it directly, or drag to orbit camera!')
-            ->font(Font::caption2)->foregroundStyle(Color::secondary),
+            ->font(Font::caption2)
+            ->foregroundStyle(Color::secondary),
     )->padding(14),
 );
 
@@ -68,7 +68,13 @@ $viewport = fn() => SceneView(
     overlay: function (Painter $p, array $r): void {
         $p->fill([$r[0] + 14, $r[1] + 14, 340, 54], 0x000000, 8.0, 0.65);
         $p->text($r[0] + 24, $r[1] + 24, 'MyPHP 3D Rubik\'s Cube + Audio Spectrum', 13, 0xffffff);
-        $p->text($r[0] + 24, $r[1] + 44, sprintf('27 Cubies · 64 Instanced Spectrum Bars · Queue: %d', count($this->moveQueue)), 11, 0x4dd0e1);
+        $p->text(
+            $r[0] + 24,
+            $r[1] + 44,
+            sprintf('27 Cubies · 64 Instanced Spectrum Bars · Queue: %d', count($this->moveQueue)),
+            11,
+            0x4dd0e1,
+        );
     },
 );
 

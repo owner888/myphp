@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -22,11 +23,17 @@ namespace MyPHP;
 final class DocumentService
 {
     /** @internal Documents::service() makes it */
-    public function __construct(private readonly Documents $docs) {}
+    public function __construct(
+        private readonly Documents $docs,
+    ) {}
 
     private function doc(CallContext $ctx): Document
     {
-        return $this->docs->forWindow($ctx->window()) ?? throw new \RuntimeException('myphp: the window shows no document of this kind');
+        return (
+            $this->docs->forWindow($ctx->window()) ?? throw new \RuntimeException(
+                'myphp: the window shows no document of this kind',
+            )
+        );
     }
 
     /** The content of the window's document. */

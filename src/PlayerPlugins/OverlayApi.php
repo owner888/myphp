@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\PlayerPlugins;
@@ -18,27 +19,27 @@ final class OverlayApi extends Api
 {
     /** IINA's simple mode's page of an overlay. */
     private const SIMPLE = <<<'HTML'
-<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Overlay</title>
-    <style>
-    body {
-        font-size: 13px;
-        font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
-        color: white;
-        text-shadow: 0 1px 0 black, 0 -1px 0 black, -1px 0 0 black, 1px 0 0 black;
-    }
-    </style>
-    <style id="style"></style>
-</head>
-<body>
-    <div id="content"></div>
-</body>
-</html>
-HTML;
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Overlay</title>
+        <style>
+        body {
+            font-size: 13px;
+            font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+            color: white;
+            text-shadow: 0 1px 0 black, 0 -1px 0 black, -1px 0 0 black, 1px 0 0 black;
+        }
+        </style>
+        <style id="style"></style>
+    </head>
+    <body>
+        <div id="content"></div>
+    </body>
+    </html>
+    HTML;
 
     /** @internal MediaPlayer: its web view, null till loaded; whether it shows, its opacity, whether its elements of data-clickable take the pointer. */
     public ?WebPane $pane = null;
@@ -50,8 +51,17 @@ HTML;
     {
         $this->require(Plugin::OVERLAY);
         $s = $this->player();
-        $w = $s->window() ?? $this->fail("overlay.$call called when window is not available. Please call it after receiving the \"iina.window-loaded\" event.");
-        return $this->pane ??= new WebPane($this->instance, new MessageHub($this->instance), $w, self::SIMPLE, true, fn() => $s->emitForPlugins('iina.plugin-overlay-loaded'));
+        $w = $s->window() ?? $this->fail(
+            "overlay.$call called when window is not available. Please call it after receiving the \"iina.window-loaded\" event.",
+        );
+        return $this->pane ??= new WebPane(
+            $this->instance,
+            new MessageHub($this->instance),
+            $w,
+            self::SIMPLE,
+            true,
+            fn() => $s->emitForPlugins('iina.plugin-overlay-loaded'),
+        );
     }
 
     /** Whether it may act: loaded, of the permission (IINA's guard of most of its calls). */
@@ -62,17 +72,26 @@ HTML;
 
     public function show(): void
     {
-        if ($this->loaded()) { $this->shown = true; $this->player()->refresh(); }
+        if ($this->loaded()) {
+            $this->shown = true;
+            $this->player()->refresh();
+        }
     }
 
     public function hide(): void
     {
-        if ($this->loaded()) { $this->shown = false; $this->player()->refresh(); }
+        if ($this->loaded()) {
+            $this->shown = false;
+            $this->player()->refresh();
+        }
     }
 
     public function setOpacity(float $opacity): void
     {
-        if ($this->loaded()) { $this->opacity = $opacity; $this->pane->view->setAlpha($opacity); }
+        if ($this->loaded()) {
+            $this->opacity = $opacity;
+            $this->pane->view->setAlpha($opacity);
+        }
     }
 
     public function loadFile(string $path): void
@@ -87,12 +106,16 @@ HTML;
 
     public function setStyle(string $style): void
     {
-        if ($this->loaded()) { $this->pane->setSimple('style', $style, 'overlay'); }
+        if ($this->loaded()) {
+            $this->pane->setSimple('style', $style, 'overlay');
+        }
     }
 
     public function setContent(string $content): void
     {
-        if ($this->loaded()) { $this->pane->setSimple('content', $content, 'overlay'); }
+        if ($this->loaded()) {
+            $this->pane->setSimple('content', $content, 'overlay');
+        }
     }
 
     /** Whether its page's elements of data-clickable take the pointer (none by default). */
@@ -104,11 +127,17 @@ HTML;
 
     public function postMessage(string $name, mixed $data = null): void
     {
-        if ($this->loaded()) { $this->pane->postMessage($name, $data); }
+        if ($this->loaded()) {
+            $this->pane->postMessage($name, $data);
+        }
     }
 
     public function onMessage(string $name, Closure $callback): void
     {
-        if ($this->loaded()) { $this->pane->hub->add($name, $callback); } else { $this->log('overlay.onMessage: called before overlay.loadFile or overlay.simpleMode', Logger::WARNING); }
+        if ($this->loaded()) {
+            $this->pane->hub->add($name, $callback);
+        } else {
+            $this->log('overlay.onMessage: called before overlay.loadFile or overlay.simpleMode', Logger::WARNING);
+        }
     }
 }

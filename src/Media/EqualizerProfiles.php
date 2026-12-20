@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Media;
@@ -22,7 +23,9 @@ final class EqualizerProfiles
     /** @var ?array<string, list<float>> by name; read on first use */
     private ?array $profiles = null;
 
-    public function __construct(private readonly string $file) {}
+    public function __construct(
+        private readonly string $file,
+    ) {}
 
     /** The app's: equalizer-profiles.json in its user data. */
     public static function default(): self
@@ -36,15 +39,22 @@ final class EqualizerProfiles
         if ($this->profiles === null) {
             $profiles = [];
             if (is_file($this->file)) {
-                $json = json_decode((string)file_get_contents($this->file), true, 512, JSON_THROW_ON_ERROR);
+                $json = json_decode((string) file_get_contents($this->file), true, 512, JSON_THROW_ON_ERROR);
                 if (!is_array($json)) {
                     throw new RuntimeException("{$this->file} is no object");
                 }
                 foreach ($json as $name => $gains) {
-                    if (!is_array($gains) || !array_is_list($gains) || count($gains) !== count(Player::EQUALIZER_BANDS) || array_filter($gains, fn($g) => !is_int($g) && !is_float($g)) !== []) {
-                        throw new RuntimeException("{$this->file}: the profile \"$name\" is not " . count(Player::EQUALIZER_BANDS) . ' gains');
+                    if (
+                        !is_array($gains)
+                        || !array_is_list($gains)
+                        || count($gains) !== count(Player::EQUALIZER_BANDS)
+                        || array_filter($gains, fn($g) => !is_int($g) && !is_float($g)) !== []
+                    ) {
+                        throw new RuntimeException(
+                            "{$this->file}: the profile \"$name\" is not " . count(Player::EQUALIZER_BANDS) . ' gains',
+                        );
                     }
-                    $profiles[(string)$name] = array_map('floatval', $gains);
+                    $profiles[(string) $name] = array_map('floatval', $gains);
                 }
             }
             $this->profiles = $profiles;
@@ -85,7 +95,13 @@ final class EqualizerProfiles
     private function save(array $all): void
     {
         $tmp = "{$this->file}.tmp";
-        if (file_put_contents($tmp, json_encode((object)$all, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION)) === false || !rename($tmp, $this->file)) {
+        if (
+            file_put_contents($tmp, json_encode(
+                (object) $all,
+                JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION,
+            )) === false
+            || !rename($tmp, $this->file)
+        ) {
             throw new RuntimeException("cannot write {$this->file}");
         }
         $this->profiles = $all;

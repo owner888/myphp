@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Terminal\Vt;
@@ -17,13 +18,50 @@ use RuntimeException;
 final class Terminal
 {
     // Terminal options and data (GhosttyTerminalOption, GhosttyTerminalData).
-    private const OPT_USERDATA = 0, OPT_WRITE_PTY = 1, OPT_BELL = 2, OPT_TITLE_CHANGED = 5, OPT_SIZE = 6, OPT_COLOR_SCHEME = 7,
-        OPT_DEVICE_ATTRIBUTES = 8, OPT_COLOR_FOREGROUND = 11, OPT_COLOR_BACKGROUND = 12, OPT_COLOR_CURSOR = 13, OPT_COLOR_PALETTE = 14,
-        OPT_KITTY_IMAGE_LIMIT = 15, OPT_SELECTION = 21, OPT_DEFAULT_CURSOR_STYLE = 22, OPT_DEFAULT_CURSOR_BLINK = 23, OPT_PWD_CHANGED = 25,
-        OPT_CLIPBOARD_WRITE = 26, OPT_SCROLLBACK_MAX_BYTES = 27, OPT_DESKTOP_NOTIFICATION = 29, OPT_PROGRESS_REPORT = 30,
-        OPT_MODE_DEFAULT = 33, OPT_MODE = 34, OPT_TERMINFO_NAME = 37, OPT_CLIPBOARD_READ = 38, OPT_RESIZE_PULL_BACK = 40, OPT_RENDER_HOLD = 41, OPT_SEMANTIC_PROMPT = 42;
-    private const DATA_COLS = 1, DATA_ROWS = 2, DATA_CURSOR_X = 3, DATA_CURSOR_Y = 4, DATA_ACTIVE_SCREEN = 6, DATA_SCROLLBAR = 9,
-        DATA_MOUSE_TRACKING = 11, DATA_TITLE = 12, DATA_PWD = 13, DATA_SELECTION = 31, DATA_VIEWPORT_ACTIVE = 32, DATA_MODE = 37, DATA_MOUSE_SHAPE = 41;
+    private const
+        OPT_USERDATA = 0,
+        OPT_WRITE_PTY = 1,
+        OPT_BELL = 2,
+        OPT_TITLE_CHANGED = 5,
+        OPT_SIZE = 6,
+        OPT_COLOR_SCHEME = 7,
+        OPT_DEVICE_ATTRIBUTES = 8,
+        OPT_COLOR_FOREGROUND = 11,
+        OPT_COLOR_BACKGROUND = 12,
+        OPT_COLOR_CURSOR = 13,
+        OPT_COLOR_PALETTE = 14,
+        OPT_KITTY_IMAGE_LIMIT = 15,
+        OPT_SELECTION = 21,
+        OPT_DEFAULT_CURSOR_STYLE = 22,
+        OPT_DEFAULT_CURSOR_BLINK = 23,
+        OPT_PWD_CHANGED = 25,
+        OPT_CLIPBOARD_WRITE = 26,
+        OPT_SCROLLBACK_MAX_BYTES = 27,
+        OPT_DESKTOP_NOTIFICATION = 29,
+        OPT_PROGRESS_REPORT = 30,
+        OPT_MODE_DEFAULT = 33,
+        OPT_MODE = 34,
+        OPT_TERMINFO_NAME = 37,
+        OPT_CLIPBOARD_READ = 38,
+        OPT_RESIZE_PULL_BACK = 40,
+        OPT_RENDER_HOLD = 41,
+        OPT_SEMANTIC_PROMPT = 42
+    ;
+    private const
+        DATA_COLS = 1,
+        DATA_ROWS = 2,
+        DATA_CURSOR_X = 3,
+        DATA_CURSOR_Y = 4,
+        DATA_ACTIVE_SCREEN = 6,
+        DATA_SCROLLBAR = 9,
+        DATA_MOUSE_TRACKING = 11,
+        DATA_TITLE = 12,
+        DATA_PWD = 13,
+        DATA_SELECTION = 31,
+        DATA_VIEWPORT_ACTIVE = 32,
+        DATA_MODE = 37,
+        DATA_MOUSE_SHAPE = 41
+    ;
 
     /** The steps of a command a shell reports with OSC 133 (GhosttySemanticPromptKind): its prompt drawn, its input started, its output started (it runs), it ended. */
     public const PROMPT_START = 1, INPUT_START = 2, OUTPUT_START = 3, COMMAND_END = 4;
@@ -32,11 +70,19 @@ final class Terminal
     public const CURSOR_BAR = 0, CURSOR_BLOCK = 1, CURSOR_UNDERLINE = 2, CURSOR_BLOCK_HOLLOW = 3;
 
     // Modes (GhosttyMode): DEC private modes, or ANSI ones with bit 15.
-    public const MODE_CURSOR_KEYS = 1, MODE_CURSOR_VISIBLE = 25, MODE_FOCUS_EVENT = 1004, MODE_ALT_SCROLL = 1007, MODE_BRACKETED_PASTE = 2004,
+    public const
+        MODE_CURSOR_KEYS = 1,
+        MODE_CURSOR_VISIBLE = 25,
+        MODE_FOCUS_EVENT = 1004,
+        MODE_ALT_SCROLL = 1007,
+        MODE_BRACKETED_PASTE = 2004,
         /** A paste tells the program what the clipboard holds, which it reads itself (the Kitty clipboard protocol). */
-        MODE_PASTE_EVENTS = 5522, MODE_SYNC_OUTPUT = 2026, MODE_GRAPHEMES = 2027,
+        MODE_PASTE_EVENTS = 5522,
+        MODE_SYNC_OUTPUT = 2026,
+        MODE_GRAPHEMES = 2027,
         /** Has the terminal tell the program when its colors turn light or dark (CSI ? 997 ; 1 or 2 n). */
-        MODE_COLOR_SCHEME = 2031;
+        MODE_COLOR_SCHEME = 2031
+    ;
 
     /** The formatter's format of text with escape sequences (GHOSTTY_FORMATTER_FORMAT_VT). */
     private const FORMAT_VT = 1;
@@ -53,8 +99,11 @@ final class Terminal
     private ?string $reply = null;
 
     /** A terminal of $cols columns and $rows rows. */
-    public function __construct(int $cols, int $rows, private readonly Effects $effects)
-    {
+    public function __construct(
+        int $cols,
+        int $rows,
+        private readonly Effects $effects,
+    ) {
         $f = Lib::ffi();
         $h = $f->new('void*');
         Lib::must($f->ghostty_terminal_new(null, FFI::addr($h), self::clamp16($cols), self::clamp16($rows)));
@@ -62,11 +111,15 @@ final class Terminal
         $cbs = $f->new('MyPHPTerminalCallbacks');
         $e = $effects;
         $cbs->write_pty = function ($t, $u, $data, int $n) use ($e): void {
-            if ($e->writePTY === null || $n <= 0) { return; }
+            if ($e->writePTY === null || $n <= 0) {
+                return;
+            }
             $p = FFI::string($data, $n);
             if (($d = $this->deferred) !== null) { // a deferred read: what the library writes now is its refusal, which the read's answer replaces
                 $this->deferred = null;
-                if ($d->setRefusal($p)) { return; }
+                if ($d->setRefusal($p)) {
+                    return;
+                }
             }
             if ($this->silent && str_starts_with($p, "\x1b]5522;type=read:status=EPERM")) {
                 // The refusal of a read that goes unanswered: the library writes it as the read's callback returns without a reply.
@@ -79,46 +132,93 @@ final class Terminal
             }
             ($e->writePTY)($p);
         };
-        $cbs->bell = function ($t, $u) use ($e): void { if ($e->bell !== null) { ($e->bell)(); } };
-        $cbs->title_changed = function ($t, $u) use ($e): void { if ($e->titleChanged !== null) { ($e->titleChanged)(); } };
-        $cbs->pwd_changed = function ($t, $u) use ($e): void { if ($e->pwdChanged !== null) { ($e->pwdChanged)(); } };
-        $cbs->render_hold = function ($t, $u, bool $held) use ($e): void { if ($e->renderHold !== null) { ($e->renderHold)($held); } };
-        $cbs->clipboard_write = function ($t, $u, CData $w): void { $this->clipboardWrite($w); };
-        $cbs->clipboard_read = function ($t, $u, CData $r): void { $this->clipboardRead($r); };
+        $cbs->bell = function ($t, $u) use ($e): void {
+            if ($e->bell !== null) {
+                ($e->bell)();
+            }
+        };
+        $cbs->title_changed = function ($t, $u) use ($e): void {
+            if ($e->titleChanged !== null) {
+                ($e->titleChanged)();
+            }
+        };
+        $cbs->pwd_changed = function ($t, $u) use ($e): void {
+            if ($e->pwdChanged !== null) {
+                ($e->pwdChanged)();
+            }
+        };
+        $cbs->render_hold = function ($t, $u, bool $held) use ($e): void {
+            if ($e->renderHold !== null) {
+                ($e->renderHold)($held);
+            }
+        };
+        $cbs->clipboard_write = function ($t, $u, CData $w): void {
+            $this->clipboardWrite($w);
+        };
+        $cbs->clipboard_read = function ($t, $u, CData $r): void {
+            $this->clipboardRead($r);
+        };
         $cbs->size = function ($t, $u, CData $out) use ($e): bool {
-            if ($e->size === null) { return false; }
+            if ($e->size === null) {
+                return false;
+            }
             [$cols, $rows, $cw, $ch] = ($e->size)();
-            $out->rows = self::clamp16($rows); $out->columns = self::clamp16($cols);
-            $out->cell_width = max($cw, 1); $out->cell_height = max($ch, 1);
+            $out->rows = self::clamp16($rows);
+            $out->columns = self::clamp16($cols);
+            $out->cell_width = max($cw, 1);
+            $out->cell_height = max($ch, 1);
             return true;
         };
         $cbs->color_scheme = function ($t, $u, CData $out) use ($e): bool {
-            if ($e->dark === null) { return false; }
+            if ($e->dark === null) {
+                return false;
+            }
             $out[0] = ($e->dark)() ? 1 : 0;
             return true;
         };
         $cbs->device_attributes = function ($t, $u, CData $da): bool {
             // As Ghostty answers: a VT220 with ANSI colors (DA1), of type 1 and version 10 (DA2).
             FFI::memset($da, 0, FFI::sizeof($da));
-            $da->conformance = 62; $da->num_features = 1; $da->features[0] = 22; $da->device_type = 1; $da->firmware = 10;
+            $da->conformance = 62;
+            $da->num_features = 1;
+            $da->features[0] = 22;
+            $da->device_type = 1;
+            $da->firmware = 10;
             return true;
         };
         $cbs->desktop_notification = function ($t, $u, CData $n) use ($e): void {
-            if ($e->notify !== null) { ($e->notify)(Lib::str($n->title), Lib::str($n->body)); }
+            if ($e->notify !== null) {
+                ($e->notify)(Lib::str($n->title), Lib::str($n->body));
+            }
         };
         $cbs->progress_report = function ($t, $u, CData $r) use ($e): void {
-            if ($e->progress !== null) { ($e->progress)((int)$r->state, (int)$r->progress); }
+            if ($e->progress !== null) {
+                ($e->progress)((int) $r->state, (int) $r->progress);
+            }
         };
         $cbs->semantic_prompt = function ($t, $u, CData $ev) use ($e): void {
-            if ($e->semanticPrompt !== null) { ($e->semanticPrompt)((int)$ev->kind, $ev->has_exit_code ? (int)$ev->exit_code : null); }
+            if ($e->semanticPrompt !== null) {
+                ($e->semanticPrompt)((int) $ev->kind, $ev->has_exit_code ? (int) $ev->exit_code : null);
+            }
         };
         // A GhosttyMimeReader for pasteEvent(), which the library never calls (it reads nothing for an event); it gives no data if it did.
         $cbs->no_read = fn($u, $p, $n, $a, $b): bool => false;
         $this->cbs = $cbs;
-        foreach ([[self::OPT_WRITE_PTY, 'write_pty'], [self::OPT_BELL, 'bell'], [self::OPT_TITLE_CHANGED, 'title_changed'], [self::OPT_PWD_CHANGED, 'pwd_changed'],
-            [self::OPT_RENDER_HOLD, 'render_hold'], [self::OPT_CLIPBOARD_WRITE, 'clipboard_write'], [self::OPT_CLIPBOARD_READ, 'clipboard_read'], [self::OPT_SIZE, 'size'],
-            [self::OPT_COLOR_SCHEME, 'color_scheme'], [self::OPT_DEVICE_ATTRIBUTES, 'device_attributes'], [self::OPT_DESKTOP_NOTIFICATION, 'desktop_notification'],
-            [self::OPT_PROGRESS_REPORT, 'progress_report'], [self::OPT_SEMANTIC_PROMPT, 'semantic_prompt']] as [$opt, $field]) {
+        foreach ([
+            [self::OPT_WRITE_PTY, 'write_pty'],
+            [self::OPT_BELL, 'bell'],
+            [self::OPT_TITLE_CHANGED, 'title_changed'],
+            [self::OPT_PWD_CHANGED, 'pwd_changed'],
+            [self::OPT_RENDER_HOLD, 'render_hold'],
+            [self::OPT_CLIPBOARD_WRITE, 'clipboard_write'],
+            [self::OPT_CLIPBOARD_READ, 'clipboard_read'],
+            [self::OPT_SIZE, 'size'],
+            [self::OPT_COLOR_SCHEME, 'color_scheme'],
+            [self::OPT_DEVICE_ATTRIBUTES, 'device_attributes'],
+            [self::OPT_DESKTOP_NOTIFICATION, 'desktop_notification'],
+            [self::OPT_PROGRESS_REPORT, 'progress_report'],
+            [self::OPT_SEMANTIC_PROMPT, 'semantic_prompt'],
+        ] as [$opt, $field]) {
             $f->ghostty_terminal_set($this->h, $opt, $cbs->$field);
         }
         // Images of the Kitty graphics protocol are not drawn: refuse them, so that programs fall back to something else.
@@ -126,7 +226,10 @@ final class Terminal
     }
 
     /** The no-read callback of the paste reader. @internal */
-    public function noRead(): CData { return $this->cbs->no_read; }
+    public function noRead(): CData
+    {
+        return $this->cbs->no_read;
+    }
 
     /** Sets an option to a value of C type $type. */
     private function set(int $opt, string $type, mixed $v): void
@@ -152,7 +255,9 @@ final class Terminal
     /** Frees the terminal. */
     public function free(): void
     {
-        if ($this->h === null) { return; }
+        if ($this->h === null) {
+            return;
+        }
         Lib::ffi()->ghostty_terminal_free($this->h);
         $this->h = null;
     }
@@ -160,7 +265,9 @@ final class Terminal
     /** Processes output of the program. */
     public function write(string $p): void
     {
-        if ($p === '') { return; }
+        if ($p === '') {
+            return;
+        }
         $b = Lib::buffer($p);
         $this->deferred = null; // a read deferred whose refusal never came is stale
         Lib::ffi()->ghostty_terminal_vt_write($this->h, $b, strlen($p));
@@ -172,23 +279,38 @@ final class Terminal
     /** Sets the size of the screen in cells, and of a cell in pixels. */
     public function resize(int $cols, int $rows, int $cellWidth, int $cellHeight): void
     {
-        Lib::must(Lib::ffi()->ghostty_terminal_resize($this->h, self::clamp16($cols), self::clamp16($rows), max($cellWidth, 1), max($cellHeight, 1)));
+        Lib::must(Lib::ffi()->ghostty_terminal_resize(
+            $this->h,
+            self::clamp16($cols),
+            self::clamp16($rows),
+            max($cellWidth, 1),
+            max($cellHeight, 1),
+        ));
     }
 
     /** The size of the screen in cells. @return array{0: int, 1: int} */
     public function size(): array
     {
-        return [(int)($this->get(self::DATA_COLS, 'uint16_t')?->cdata ?? 0), (int)($this->get(self::DATA_ROWS, 'uint16_t')?->cdata ?? 0)];
+        return [
+            (int) ($this->get(self::DATA_COLS, 'uint16_t')?->cdata ?? 0),
+            (int) ($this->get(self::DATA_ROWS, 'uint16_t')?->cdata ?? 0),
+        ];
     }
 
     /** The cursor's column and row in the active screen, the bottom of the scrollback. @return array{0: int, 1: int} */
     public function cursor(): array
     {
-        return [(int)($this->get(self::DATA_CURSOR_X, 'uint16_t')?->cdata ?? 0), (int)($this->get(self::DATA_CURSOR_Y, 'uint16_t')?->cdata ?? 0)];
+        return [
+            (int) ($this->get(self::DATA_CURSOR_X, 'uint16_t')?->cdata ?? 0),
+            (int) ($this->get(self::DATA_CURSOR_Y, 'uint16_t')?->cdata ?? 0),
+        ];
     }
 
     /** Resets the terminal fully (RIS). */
-    public function reset(): void { Lib::ffi()->ghostty_terminal_reset($this->h); }
+    public function reset(): void
+    {
+        Lib::ffi()->ghostty_terminal_reset($this->h);
+    }
 
     /**
      * Sets the default colors, which programs may change: the foreground,
@@ -202,7 +324,9 @@ final class Terminal
         $f = Lib::ffi();
         $rgb = function (int $c) use ($f): CData {
             $v = $f->new('GhosttyColorRgb');
-            $v->r = ($c >> 16) & 0xff; $v->g = ($c >> 8) & 0xff; $v->b = $c & 0xff;
+            $v->r = ($c >> 16) & 0xff;
+            $v->g = ($c >> 8) & 0xff;
+            $v->b = $c & 0xff;
             return $v;
         };
         $this->setTo(self::OPT_COLOR_FOREGROUND, $rgb($fg));
@@ -210,13 +334,18 @@ final class Terminal
         $this->setTo(self::OPT_COLOR_CURSOR, $cursor === null ? null : $rgb($cursor));
         $p = $f->new('GhosttyColorRgb[256]');
         foreach ($palette as $i => $c) {
-            $p[$i]->r = ($c >> 16) & 0xff; $p[$i]->g = ($c >> 8) & 0xff; $p[$i]->b = $c & 0xff;
+            $p[$i]->r = ($c >> 16) & 0xff;
+            $p[$i]->g = ($c >> 8) & 0xff;
+            $p[$i]->b = $c & 0xff;
         }
         $this->setTo(self::OPT_COLOR_PALETTE, $p);
     }
 
     /** Limits the scrollback to about $n bytes. */
-    public function setScrollback(int $n): void { $this->set(self::OPT_SCROLLBACK_MAX_BYTES, 'size_t', max($n, 0)); }
+    public function setScrollback(int $n): void
+    {
+        $this->set(self::OPT_SCROLLBACK_MAX_BYTES, 'size_t', max($n, 0));
+    }
 
     /** Sets the name of the terminfo entry the terminal reports (XTGETTCAP TN). */
     public function setTerminfoName(string $name): void
@@ -243,10 +372,16 @@ final class Terminal
     }
 
     /** The title programs set (OSC 0, OSC 2). */
-    public function title(): string { return $this->str(self::DATA_TITLE); }
+    public function title(): string
+    {
+        return $this->str(self::DATA_TITLE);
+    }
 
     /** The working directory the shell reported (OSC 7), as it reported it: a file URL, or a path. */
-    public function pwd(): string { return $this->str(self::DATA_PWD); }
+    public function pwd(): string
+    {
+        return $this->str(self::DATA_PWD);
+    }
 
     /** Whether mode $m is set. */
     public function mode(int $m): bool
@@ -261,7 +396,8 @@ final class Terminal
     public function setMode(int $m, bool $v): void
     {
         $c = Lib::ffi()->new('GhosttyTerminalModeConfig');
-        $c->mode = $m; $c->value = $v;
+        $c->mode = $m;
+        $c->value = $v;
         $this->setTo(self::OPT_MODE, $c);
     }
 
@@ -269,24 +405,34 @@ final class Terminal
     public function setModeDefault(int $m, bool $v): void
     {
         $c = Lib::ffi()->new('GhosttyTerminalModeConfig');
-        $c->mode = $m; $c->value = $v;
+        $c->mode = $m;
+        $c->value = $v;
         $this->setTo(self::OPT_MODE_DEFAULT, $c);
     }
 
     /** Whether a program asked for mouse events. */
-    public function mouseTracking(): bool { return (bool)($this->get(self::DATA_MOUSE_TRACKING, 'bool')?->cdata ?? false); }
+    public function mouseTracking(): bool
+    {
+        return (bool) ($this->get(self::DATA_MOUSE_TRACKING, 'bool')?->cdata ?? false);
+    }
 
     /** The pointer shape a program asked for (OSC 22), a GhosttyMouseShape. */
-    public function mouseShape(): int { return (int)($this->get(self::DATA_MOUSE_SHAPE, 'int32_t')?->cdata ?? 0); }
+    public function mouseShape(): int
+    {
+        return (int) ($this->get(self::DATA_MOUSE_SHAPE, 'int32_t')?->cdata ?? 0);
+    }
 
     /** Whether the alternate screen shows, as in full-screen programs. */
-    public function altScreen(): bool { return ($this->get(self::DATA_ACTIVE_SCREEN, 'int32_t')?->cdata ?? 0) === 1; }
+    public function altScreen(): bool
+    {
+        return ($this->get(self::DATA_ACTIVE_SCREEN, 'int32_t')?->cdata ?? 0) === 1;
+    }
 
     /** Where the viewport is in the scrollback: [total rows, the viewport's first, how many it shows]. @return array{0: int, 1: int, 2: int} */
     public function scrollbar(): array
     {
         $s = $this->get(self::DATA_SCROLLBAR, 'GhosttyTerminalScrollbar');
-        return $s === null ? [0, 0, 0] : [(int)$s->total, (int)$s->offset, (int)$s->len];
+        return $s === null ? [0, 0, 0] : [(int) $s->total, (int) $s->offset, (int) $s->len];
     }
 
     /** Whether the viewport follows the active screen, rather than showing the scrollback. */
@@ -299,21 +445,34 @@ final class Terminal
     private function scrollViewport(int $tag, int $value): void
     {
         $v = Lib::ffi()->new('GhosttyTerminalScrollViewport');
-        $v->tag = $tag; $v->value[0] = $value;
+        $v->tag = $tag;
+        $v->value[0] = $value;
         Lib::ffi()->ghostty_terminal_scroll_viewport($this->h, $v);
     }
 
     /** Moves the viewport to the top of the scrollback. */
-    public function scrollToTop(): void { $this->scrollViewport(0, 0); }
+    public function scrollToTop(): void
+    {
+        $this->scrollViewport(0, 0);
+    }
 
     /** Moves the viewport to the active screen. */
-    public function scrollToBottom(): void { $this->scrollViewport(1, 0); }
+    public function scrollToBottom(): void
+    {
+        $this->scrollViewport(1, 0);
+    }
 
     /** Moves the viewport by $rows, negative up. */
-    public function scrollBy(int $rows): void { $this->scrollViewport(2, $rows); }
+    public function scrollBy(int $rows): void
+    {
+        $this->scrollViewport(2, $rows);
+    }
 
     /** Moves the viewport to show row $row first. */
-    public function scrollToRow(int $row): void { $this->scrollViewport(3, max($row, 0)); }
+    public function scrollToRow(int $row): void
+    {
+        $this->scrollViewport(3, max($row, 0));
+    }
 
     /** The cell at column $x of row $y of the viewport, or null. */
     public function cellAt(int $x, int $y): ?CData
@@ -323,35 +482,49 @@ final class Terminal
         $ref->size = FFI::sizeof($ref);
         $p = $f->new('GhosttyPoint');
         $p->tag = 1;
-        $p->value->x = max(0, min($x, 0xFFFF)); $p->value->y = max($y, 0);
+        $p->value->x = max(0, min($x, 0xFFFF));
+        $p->value->y = max($y, 0);
         return $f->ghostty_terminal_grid_ref($this->h, $p, FFI::addr($ref)) === Lib::SUCCESS ? $ref : null;
     }
 
     /** Sets whether growing the screen pulls rows back from the scrollback. */
-    public function setResizePullBack(bool $v): void { $this->set(self::OPT_RESIZE_PULL_BACK, 'bool', $v); }
+    public function setResizePullBack(bool $v): void
+    {
+        $this->set(self::OPT_RESIZE_PULL_BACK, 'bool', $v);
+    }
 
     /** The text of row $y of the viewport, as runes, and the column of each. @return array{0: list<string>, 1: list<int>} */
     public function rowText(int $y): array
     {
         $f = Lib::ffi();
         [$c] = $this->size();
-        $text = []; $cols = [];
+        $text = [];
+        $cols = [];
         $buf = $f->new('uint32_t[16]');
         $n = $f->new('size_t');
         $raw = $f->new('uint64_t');
         for ($x = 0; $x < $c; $x++) {
             $ref = $this->cellAt($x, $y);
-            if ($ref === null) { break; }
-            if ($f->ghostty_grid_ref_cell(FFI::addr($ref), FFI::addr($raw)) === Lib::SUCCESS) {
-                $w = Lib::bits((int)$raw->cdata, 'wide');
-                if ($w === Cell::SPACER_TAIL || $w === Cell::SPACER_HEAD) { continue; }
+            if ($ref === null) {
+                break;
             }
-            if ($f->ghostty_grid_ref_graphemes(FFI::addr($ref), $buf, 16, FFI::addr($n)) !== Lib::SUCCESS || $n->cdata === 0) {
-                $text[] = ' '; $cols[] = $x;
+            if ($f->ghostty_grid_ref_cell(FFI::addr($ref), FFI::addr($raw)) === Lib::SUCCESS) {
+                $w = Lib::bits((int) $raw->cdata, 'wide');
+                if ($w === Cell::SPACER_TAIL || $w === Cell::SPACER_HEAD) {
+                    continue;
+                }
+            }
+            if (
+                $f->ghostty_grid_ref_graphemes(FFI::addr($ref), $buf, 16, FFI::addr($n)) !== Lib::SUCCESS
+                || $n->cdata === 0
+            ) {
+                $text[] = ' ';
+                $cols[] = $x;
                 continue;
             }
             for ($k = 0; $k < $n->cdata; $k++) {
-                $text[] = mb_chr($buf[$k], 'UTF-8'); $cols[] = $x;
+                $text[] = mb_chr($buf[$k], 'UTF-8');
+                $cols[] = $x;
             }
         }
         return [$text, $cols];
@@ -365,15 +538,18 @@ final class Terminal
         $buf = $f->new('uint8_t[512]');
         $r = $f->ghostty_grid_ref_hyperlink_uri(FFI::addr($ref), $buf, 512, FFI::addr($n));
         if ($r === Lib::OUT_OF_SPACE && $n->cdata > 0) {
-            $size = (int)$n->cdata;
+            $size = (int) $n->cdata;
             $buf = $f->new("uint8_t[$size]");
             $r = $f->ghostty_grid_ref_hyperlink_uri(FFI::addr($ref), $buf, $size, FFI::addr($n));
         }
-        return $r === Lib::SUCCESS ? Lib::bytes($buf, (int)$n->cdata) : '';
+        return $r === Lib::SUCCESS ? Lib::bytes($buf, (int) $n->cdata) : '';
     }
 
     /** Selects $s, a GhosttySelection, or nothing. */
-    public function setSelection(?CData $s): void { $this->setTo(self::OPT_SELECTION, $s); }
+    public function setSelection(?CData $s): void
+    {
+        $this->setTo(self::OPT_SELECTION, $s);
+    }
 
     /**
      * Moves the selection's end to $ref, keeping its anchor, also of a
@@ -386,7 +562,9 @@ final class Terminal
         $f = Lib::ffi();
         $s = $f->new('GhosttySelection');
         $s->size = FFI::sizeof($s);
-        if ($f->ghostty_terminal_get($this->h, self::DATA_SELECTION, FFI::addr($s)) !== Lib::SUCCESS) { return false; }
+        if ($f->ghostty_terminal_get($this->h, self::DATA_SELECTION, FFI::addr($s)) !== Lib::SUCCESS) {
+            return false;
+        }
         [$s->end, $s->rectangle] = [$ref, false];
         return $f->ghostty_terminal_set($this->h, self::OPT_SELECTION, FFI::addr($s)) === Lib::SUCCESS;
     }
@@ -405,18 +583,28 @@ final class Terminal
     {
         $f = Lib::ffi();
         $o = $f->new('GhosttyTerminalSelectionFormatOptions');
-        $o->size = FFI::sizeof($o); $o->unwrap = true; $o->trim = true;
-        $p = $f->new('uint8_t*'); $n = $f->new('size_t');
-        if ($f->ghostty_terminal_selection_format_alloc($this->h, null, $o, FFI::addr($p), FFI::addr($n)) !== Lib::SUCCESS) { return null; }
+        $o->size = FFI::sizeof($o);
+        $o->unwrap = true;
+        $o->trim = true;
+        $p = $f->new('uint8_t*');
+        $n = $f->new('size_t');
+        if (
+            $f->ghostty_terminal_selection_format_alloc($this->h, null, $o, FFI::addr($p), FFI::addr($n))
+            !== Lib::SUCCESS
+        ) {
+            return null;
+        }
         return $this->taken($p, $n);
     }
 
     /** The bytes the library allocated at $p, freed. */
     private function taken(CData $p, CData $n): string
     {
-        if (FFI::isNull($p)) { return ''; }
-        $s = FFI::string($p, (int)$n->cdata);
-        Lib::ffi()->ghostty_free(null, $p, (int)$n->cdata);
+        if (FFI::isNull($p)) {
+            return '';
+        }
+        $s = FFI::string($p, (int) $n->cdata);
+        Lib::ffi()->ghostty_free(null, $p, (int) $n->cdata);
         return $s;
     }
 
@@ -424,7 +612,8 @@ final class Terminal
     public function text(): string
     {
         $o = $this->formatterOptions();
-        $o->unwrap = true; $o->trim = true;
+        $o->unwrap = true;
+        $o->trim = true;
         return $this->format($o);
     }
 
@@ -442,7 +631,10 @@ final class Terminal
         $o->emit = self::FORMAT_VT;
         $x = $o->extra;
         $x->modes = $x->scrolling_region = $x->tabstops = $x->pwd = $x->keyboard = true;
-        $x->screen->cursor = $x->screen->style = $x->screen->hyperlink = $x->screen->protection = $x->screen->kitty_keyboard = $x->screen->charsets = true;
+        $x->screen->cursor =
+            $x->screen->style =
+                $x->screen->hyperlink =
+                    $x->screen->protection = $x->screen->kitty_keyboard = $x->screen->charsets = true;
         return $this->padRows($this->format($o));
     }
 
@@ -484,10 +676,15 @@ final class Terminal
     {
         $f = Lib::ffi();
         $fmt = $f->new('void*');
-        if ($f->ghostty_formatter_terminal_new(null, FFI::addr($fmt), $this->h, $o) !== Lib::SUCCESS) { return ''; }
+        if ($f->ghostty_formatter_terminal_new(null, FFI::addr($fmt), $this->h, $o) !== Lib::SUCCESS) {
+            return '';
+        }
         try {
-            $p = $f->new('uint8_t*'); $n = $f->new('size_t');
-            if ($f->ghostty_formatter_format_alloc($fmt, null, FFI::addr($p), FFI::addr($n)) !== Lib::SUCCESS) { return ''; }
+            $p = $f->new('uint8_t*');
+            $n = $f->new('size_t');
+            if ($f->ghostty_formatter_format_alloc($fmt, null, FFI::addr($p), FFI::addr($n)) !== Lib::SUCCESS) {
+                return '';
+            }
             return $this->taken($p, $n);
         } finally {
             $f->ghostty_formatter_free($fmt);
@@ -508,7 +705,7 @@ final class Terminal
         $f = Lib::ffi();
         $v = $f->new('uint64_t');
         $f->ghostty_terminal_compression_activity($this->h, FFI::addr($v));
-        return (int)$v->cdata;
+        return (int) $v->cdata;
     }
 
     /**
@@ -523,7 +720,9 @@ final class Terminal
      */
     public function pasteEvent(array $mimes): bool
     {
-        if (!$this->mode(self::MODE_PASTE_EVENTS) || $this->effects->clipboardRead === null) { return false; }
+        if (!$this->mode(self::MODE_PASTE_EVENTS) || $this->effects->clipboardRead === null) {
+            return false;
+        }
         $f = Lib::ffi();
         $n = count($mimes);
         $keep = [];
@@ -555,13 +754,15 @@ final class Terminal
         $reply->result = 1; // denied
         if ($this->effects->clipboard !== null) {
             // No contents clears the clipboard; otherwise the first plain text, else the first text of another kind, is written.
-            $n = (int)$w->contents_len;
-            $text = ''; $found = $n === 0;
+            $n = (int) $w->contents_len;
+            $text = '';
+            $found = $n === 0;
             for ($i = 0; $i < $n; $i++) {
                 $c = $w->contents[$i];
                 $mime = Lib::str($c->mime);
-                if (str_starts_with($mime, 'text/plain') || (str_starts_with($mime, 'text/') && !$found)) {
-                    $text = Lib::str($c->data); $found = true;
+                if (str_starts_with($mime, 'text/plain') || str_starts_with($mime, 'text/') && !$found) {
+                    $text = Lib::str($c->data);
+                    $found = true;
                 }
             }
             if (!$found) {
@@ -575,10 +776,14 @@ final class Terminal
 
     private function clipboardRead(CData $r): void
     {
-        if ($this->effects->clipboardRead === null) { return; } // refused by the library
+        if ($this->effects->clipboardRead === null) {
+            return;
+        } // refused by the library
         $f = Lib::ffi();
-        $in = new ClipboardRead([], (bool)$r->list, $r->location !== 0, (bool)$r->granted, (bool)$r->can_remember);
-        for ($i = 0, $n = (int)$r->mimes_len; $i < $n; $i++) { $in->mimes[] = Lib::str($r->mimes[$i]); }
+        $in = new ClipboardRead([], (bool) $r->list, $r->location !== 0, (bool) $r->granted, (bool) $r->can_remember);
+        for ($i = 0, $n = (int) $r->mimes_len; $i < $n; $i++) {
+            $in->mimes[] = Lib::str($r->mimes[$i]);
+        }
         $out = ($this->effects->clipboardRead)($in);
         if ($out === null) { // refused, and its refusal dropped: the read of a terminal that is not the one to answer
             $this->silent = true;
@@ -594,14 +799,18 @@ final class Terminal
         $reply->result = 1; // denied
         $keep = [];
         $str = function (CData $dst, string $s) use ($f, &$keep): void {
-            if ($s === '') { return; }
+            if ($s === '') {
+                return;
+            }
             $keep[] = $b = Lib::buffer($s);
             $dst->ptr = Lib::ptr($b, 'const uint8_t*');
             $dst->len = strlen($s);
         };
         $contents = [];
         foreach ($in->mimes as $m) {
-            if (($out->contents[$m] ?? '') !== '') { $contents[$m] = $out->contents[$m]; }
+            if (($out->contents[$m] ?? '') !== '') {
+                $contents[$m] = $out->contents[$m];
+            }
         }
         $cs = $f->new('GhosttyClipboardContent[' . max(count($contents), 1) . ']');
         $i = 0;
@@ -611,8 +820,10 @@ final class Terminal
             $i++;
         }
         $av = $f->new('GhosttyString[' . max(count($out->available), 1) . ']');
-        foreach ($out->available as $k => $m) { $str($av[$k], $m); }
-        if ($contents !== [] || ($in->list && $out->available !== [])) {
+        foreach ($out->available as $k => $m) {
+            $str($av[$k], $m);
+        }
+        if ($contents !== [] || $in->list && $out->available !== []) {
             $reply->result = 0;
             if ($contents !== []) {
                 $reply->contents = $f->cast('const GhosttyClipboardContent*', FFI::addr($cs[0]));
@@ -627,17 +838,26 @@ final class Terminal
         ($r->reply)($r, FFI::addr($reply));
         $written = $this->reply;
         $this->reply = null;
-        if ($written !== '' && $this->effects->writePTY !== null) { ($this->effects->writePTY)($written); }
+        if ($written !== '' && $this->effects->writePTY !== null) {
+            ($this->effects->writePTY)($written);
+        }
     }
 
     /** Answers a read the clipboardRead effect deferred: $allowed serves $contents by MIME type and $available for the types listing, else the refusal the library wrote and the binding held back is written. A read whose refusal never came says nothing. @param array<string, string> $contents @param list<string> $available */
-    public function answerClipboard(DeferredClipboardRead $d, bool $allowed, array $contents = [], array $available = []): void
-    {
+    public function answerClipboard(
+        DeferredClipboardRead $d,
+        bool $allowed,
+        array $contents = [],
+        array $available = [],
+    ): void {
         if ($this->effects->writePTY === null || $d->refusal === '') {
             return;
         }
         ($this->effects->writePTY)($allowed ? $d->answer($contents, $available) : $d->refusal);
     }
 
-    private static function clamp16(int $v): int { return max(1, min($v, 0xFFFF)); }
+    private static function clamp16(int $v): int
+    {
+        return max(1, min($v, 0xFFFF));
+    }
 }

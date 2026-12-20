@@ -1,4 +1,5 @@
 <?php
+
 // Drag-drop exchanges notes, text, URLs and files between two native UI
 // windows and other applications. Hold Option
 // to ask for a copy, Command for a move. A note is plain text, and JSON
@@ -9,18 +10,26 @@
 // Run: myphp run -d macos examples/drag-drop
 declare(strict_types=1);
 
-use MyPHP\{App, Window, WindowOptions};
-use MyPHP\Transfer\{Drop, Format, Operation, Result};
+use MyPHP\App;
+use MyPHP\Transfer\Drop;
+use MyPHP\Transfer\Format;
+use MyPHP\Transfer\Operation;
+use MyPHP\Transfer\Result;
 use MyPHP\UI\Content;
+use MyPHP\Window;
+use MyPHP\WindowOptions;
 
 // MyPHP, and its declarative views (VStack, Text…): loaded already in a phone's app, whose launcher loads them
-class_exists(\MyPHP\App::class) || require __DIR__ . '/../../src/autoload.php';
+class_exists(\MyPHP\App::class) || (require __DIR__ . '/../../src/autoload.php');
 
 const NOTE_FORMAT = 'application/vnd.myphp.example-note+json';
 
 final class Note
 {
-    public function __construct(public int $id, public string $title) {}
+    public function __construct(
+        public int $id,
+        public string $title,
+    ) {}
 }
 
 /** The two windows' panes, and the ids of the notes they receive. */
@@ -39,7 +48,12 @@ final class Pane
     /** A drag of what the zone takes is over it. */
     public bool $targeted = false;
 
-    public function __construct(public string $name, public string $file, public Demo $app, public string $status = 'Escape cancels a drag.') {}
+    public function __construct(
+        public string $name,
+        public string $file,
+        public Demo $app,
+        public string $status = 'Escape cancels a drag.',
+    ) {}
 
     public function completed(Result $r): void
     {
@@ -63,7 +77,7 @@ final class Pane
                 $this->status = $e->getMessage();
                 return;
             }
-            $n = new Note(++$this->app->nextID, (string)($v['Title'] ?? ''));
+            $n = new Note(++$this->app->nextID, (string) ($v['Title'] ?? ''));
             $this->notes[] = $n;
             $this->status = 'Received note: ' . $n->title;
         } elseif (in_array(Format::FILE_LIST, $formats, true) && ($paths = $drop->data->paths()) !== []) {
@@ -87,7 +101,10 @@ $dir = sys_get_temp_dir() . '/myphp-drag-demo-' . bin2hex(random_bytes(4));
 mkdir($dir, 0700);
 $file = "$dir/MyPHP drag sample.txt";
 file_put_contents($file, "A file dragged from MyPHP native UI.\n");
-register_shutdown_function(function () use ($dir, $file): void { @unlink($file); @rmdir($dir); });
+register_shutdown_function(function () use ($dir, $file): void {
+    @unlink($file);
+    @rmdir($dir);
+});
 
 $s = new Demo();
 foreach (['Left', 'Right'] as $i => $name) {
@@ -97,8 +114,14 @@ foreach (['Left', 'Right'] as $i => $name) {
 App::setName('MyPHP Drag Demo');
 App::whenReady(function () use ($s) {
     foreach ($s->panes as $i => $p) {
-        new Window(new WindowOptions(title: "MyPHP Drag — {$p->name}", width: 440, height: 580, x: 60 + $i * 480, y: 80,
-            content: Content::file(__DIR__ . '/view.php', $p)));
+        new Window(new WindowOptions(
+            title: "MyPHP Drag — {$p->name}",
+            width: 440,
+            height: 580,
+            x: 60 + ($i * 480),
+            y: 80,
+            content: Content::file(__DIR__ . '/view.php', $p),
+        ));
     }
 });
 App::run();

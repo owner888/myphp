@@ -16,7 +16,7 @@ Global aliases: `Animation` = `MyPHP\UI\Animation`, `AnyTransition` = `MyPHP\UI\
 - `function ScrollView(Axis $axes = Axis::vertical): D\ScrollView;` — SwiftUI's ScrollView: ScrollView()( … ), across with ScrollView(Axis::horizontal).
 - `function LazyVGrid(array $columns, float $spacing = 8, mixed &$selection = D\LazyVGrid::UNBOUND): D\LazyVGrid;` — Cells in as many columns as fit, row by row: LazyVGrid(columns: [GridItem::adaptive(minimum: 132)], spacing: 12)( … ). @param list<D\GridItem> $columns
 - `function LazyHGrid(array $rows, float $spacing = 8): D\LazyHGrid;` — Views arranged in rows across columns: LazyHGrid(rows: [GridItem::fixed(60)], spacing: 12)( … ). @param list<D\GridItem> $rows
-- `function Grid(Alignment $alignment = Alignment::center, float $horizontalSpacing = 8, float $verticalSpacing = 8): D\Grid;` — A 2D grid of GridRows: Grid(alignment: Alignment::leading, horizontalSpacing: 12, verticalSpacing: 8)( GridRow()( … ), … ).
+- `function Grid( Alignment $alignment = Alignment::center, float $horizontalSpacing = 8, float $verticalSpacing = 8, ): D\Grid;` — A 2D grid of GridRows: Grid(alignment: Alignment::leading, horizontalSpacing: 12, verticalSpacing: 8)( GridRow()( … ), … ).
 - `function GridRow(?VerticalAlignment $alignment = null): D\GridRow;` — A row of cells in a 2D Grid: GridRow()( Text('Label'), Text('Value') ).
 - `function HSplitView(): D\HSplitView;` — HSplitView, as SwiftUI's on macOS: its views side by side, dividers the user drags between them; a pane starts frame(idealWidth:) wide.
 - `function VSplitView(): D\VSplitView;` — VSplitView, as SwiftUI's on macOS: its views one above the other, dividers the user drags between them; a pane starts frame(idealHeight:) high.
@@ -25,9 +25,9 @@ Global aliases: `Animation` = `MyPHP\UI\Animation`, `AnyTransition` = `MyPHP\UI\
 - `function Label(string|D\Text $title, ?string $systemImage = null, SVG|UIImage|null $image = null): D\Label;` — SwiftUI's Label: Label('Inbox', systemImage: 'tray'); a Text for a title that is no key, Label(Text(verbatim: $file->name), systemImage: 'doc').
 
 ## View modifiers (`src/UI/Declarative/View.php`)
-- `public function frame(?float $width = null, ?float $height = null, ?float $minWidth = null, ?float $maxWidth = null, ?float $minHeight = null, ?float $maxHeight = null, \Alignment $alignment = \Alignment::center, ?float $idealWidth = null, ?float $idealHeight = null): static;` — A size, or bounds (maxWidth: INF fills the room), the content placed in it by $alignment.
+- `public function frame( ?float $width = null, ?float $height = null, ?float $minWidth = null, ?float $maxWidth = null, ?float $minHeight = null, ?float $maxHeight = null, \Alignment $alignment = \Alignment::center, ?float $idealWidth = null, ?float $idealHeight = null, ): static;` — A size, or bounds (maxWidth: INF fills the room), the content placed in it by $alignment.
 - `public function padding(\Edge|float|null $edges = null, ?float $length = null): static;` — Room around the content: padding() is the platform's 16 points all round, padding(8) 8 all round, padding(\Edge::horizontal, 20) on those edges.
-- `public function background(\Color|ColorValue|LinearGradientView|RadialGradientView|AngularGradientView|\MyPHP\UI\LinearGradient|\MyPHP\UI\RadialGradient|\MyPHP\UI\ConicGradient|View $color, \Alignment $alignment = \Alignment::center, ?\Edge $ignoresSafeAreaEdges = \Edge::all): static;`
+- `public function background( \Color|ColorValue|LinearGradientView|RadialGradientView|AngularGradientView|\MyPHP\UI\LinearGradient|\MyPHP\UI\RadialGradient|\MyPHP\UI\ConicGradient|View $color, \Alignment $alignment = \Alignment::center, ?\Edge $ignoresSafeAreaEdges = \Edge::all, ): static;`
 - `public function foregroundStyle(\Color|ColorValue $color): static;` — The color of the text and symbols inside.
 - `public function font(\Font|FontSpec $font): static;` — The font of the text inside: a text style (Font::title…) or Font::system(size, weight).
 - `public function fontWeight(\Weight $weight): static;`
@@ -36,68 +36,68 @@ Global aliases: `Animation` = `MyPHP\UI\Animation`, `AnyTransition` = `MyPHP\UI\
 - `public function fixedSize(bool $horizontal = true, bool $vertical = true): static;` — Fixes the view to its ideal size along the given axes, preventing truncation/compression, as SwiftUI's fixedSize.
 - `public function opacity(float $opacity): static;`
 
-## `MyPHP\UI\Declarative\Stack` (`src/UI/Declarative/Stack.php:15`)
+## `MyPHP\UI\Declarative\Stack` (`src/UI/Declarative/Stack.php:17`)
 - `public function __invoke(View|Closure|array|null ...$content): static;` — The views of the stack.
 
-## `MyPHP\UI\Declarative\ZStack` (`src/UI/Declarative/ZStack.php:10`)
+## `MyPHP\UI\Declarative\ZStack` (`src/UI/Declarative/ZStack.php:13`)
 ZStack, as SwiftUI's: the views given one over the other, the first at the back, placed in the stack by $alignment.
 - `public function __invoke(View|Closure|array|null ...$content): static;`
 
-## `MyPHP\UI\Declarative\Group` (`src/UI/Declarative/Group.php:10`)
+## `MyPHP\UI\Declarative\Group` (`src/UI/Declarative/Group.php:12`)
 Group, as SwiftUI's: views together for the modifiers that flow down (font, foregroundStyle…), laid out by the stack around them.
 - `public function __invoke(View|Closure|array|null ...$content): static;`
 - `public function isLeading(): bool;`
 
-## `MyPHP\UI\Declarative\GroupBox` (`src/UI/Declarative/GroupBox.php:10`)
+## `MyPHP\UI\Declarative\GroupBox` (`src/UI/Declarative/GroupBox.php:13`)
 GroupBox, as SwiftUI's: its views in a rounded box on the surface color, leading, its title above it; as wide as it is given.
 - `public function __invoke(View|Closure|array|null ...$content): static;`
 
-## `MyPHP\UI\Declarative\ScrollView` (`src/UI/Declarative/ScrollView.php:17`)
+## `MyPHP\UI\Declarative\ScrollView` (`src/UI/Declarative/ScrollView.php:20`)
 - `public function __invoke(View|Closure|array|null ...$content): static;`
 - `public function defaultScrollAnchor(\UnitPoint $anchor): static;` — Where it starts, and stays as its content grows: UnitPoint::bottom, a chat's, as SwiftUI's defaultScrollAnchor.
 
-## `MyPHP\UI\Declarative\LazyVGrid` (`src/UI/Declarative/LazyVGrid.php:19`)
+## `MyPHP\UI\Declarative\LazyVGrid` (`src/UI/Declarative/LazyVGrid.php:24`)
 - `public function __invoke(View|Closure|array|null ...$content): static;`
-- `public function contextMenu(View|array|null|Closure ...$items): static;` — contextMenu(primaryAction: fn(array $ids) => …), what a double click or Return does to the items chosen; otherwise the view's menu.
+- `public function contextMenu(View|array|Closure|null ...$items): static;` — contextMenu(primaryAction: fn(array $ids) => …), what a double click or Return does to the items chosen; otherwise the view's menu.
 
-## `MyPHP\UI\Declarative\LazyHGrid` (`src/UI/Declarative/LazyHGrid.php:10`)
+## `MyPHP\UI\Declarative\LazyHGrid` (`src/UI/Declarative/LazyHGrid.php:13`)
 LazyHGrid, as SwiftUI's: views arranged in rows of $rows GridItems across columns.
 - `public function __invoke(View|Closure|array|null ...$content): static;`
 
-## `MyPHP\UI\Declarative\Grid` (`src/UI/Declarative/Grid.php:13`)
+## `MyPHP\UI\Declarative\Grid` (`src/UI/Declarative/Grid.php:16`)
 Grid and GridRow, as SwiftUI's 2D Grid: rows of cells aligned across columns, with gridCellColumns($span) spanning several columns.
 - `public function __invoke(View|Closure|array|null ...$content): static;`
 
-## `MyPHP\UI\Declarative\GridRow` (`src/UI/Declarative/GridRow.php:10`)
+## `MyPHP\UI\Declarative\GridRow` (`src/UI/Declarative/GridRow.php:12`)
 A row of a 2D Grid, as SwiftUI's GridRow.
 - `public function __invoke(View|Closure|array|null ...$cells): static;`
 
-## `MyPHP\UI\Declarative\HSplitView` (`src/UI/Declarative/HSplitView.php:15`)
+## `MyPHP\UI\Declarative\HSplitView` (`src/UI/Declarative/HSplitView.php:17`)
 - `public function __invoke(View|Closure|array|null ...$content): static;`
 
-## `MyPHP\UI\Declarative\VSplitView` (`src/UI/Declarative/VSplitView.php:15`)
+## `MyPHP\UI\Declarative\VSplitView` (`src/UI/Declarative/VSplitView.php:17`)
 - `public function __invoke(View|Closure|array|null ...$content): static;`
 
-## `MyPHP\UI\Declarative\Text` (`src/UI/Declarative/Text.php:9`)
+## `MyPHP\UI\Declarative\Text` (`src/UI/Declarative/Text.php:13`)
 Text, as SwiftUI's Text: in the environment's font and color, wrapping at the room it is given.
 - `public static function markdown(string $text): ?array;` — The spans of $text's inline Markdown, as SwiftUI's Text reads it: **bold**, *italic*, `code`, ~~struck~~; null when it has none.
 
-## `MyPHP\UI\Declarative\ImageView` (`src/UI/Declarative/ImageView.php:13`)
+## `MyPHP\UI\Declarative\ImageView` (`src/UI/Declarative/ImageView.php:19`)
 - `public function aspectRatio(\ContentMode $contentMode = \ContentMode::fit): static;` — Sets the aspect ratio and content mode (.fit or .fill), as SwiftUI's aspectRatio(contentMode:).
 - `public function resizable(\ImageResizingMode $resizingMode = \ImageResizingMode::stretch): static;` — Stretch into the available frame, or repeat a bitmap at its natural backing-pixel size with tile mode (SwiftUI Image.ResizingMode).
 - `public function scaledToFill(): static;` — A resizable picture fills its room while keeping its aspect ratio, cropped where needed, as SwiftUI's scaledToFill.
 - `public function scaledToFit(): static;` — A resizable picture keeps its aspect ratio: as wide as its room, as high as that makes it, as SwiftUI's scaledToFit.
 
-## `MyPHP\UI\Declarative\GridItem` (`src/UI/Declarative/GridItem.php:14`)
+## `MyPHP\UI\Declarative\GridItem` (`src/UI/Declarative/GridItem.php:15`)
 - `public static function adaptive(float $minimum, ?float $maximum = null): self;`
 - `public static function fixed(float $size): self;`
 - `public static function flexible(float $minimum = 10, ?float $maximum = null): self;`
 
-## `MyPHP\UI\Declarative\GeometryProxy` (`src/UI/Declarative/GeometryProxy.php:7`)
+## `MyPHP\UI\Declarative\GeometryProxy` (`src/UI/Declarative/GeometryProxy.php:8`)
 What a GeometryReader gives its content: its size, and the title bar's controls' room (Context::titleBar).
-- `public function __construct(public readonly array $size, public readonly array $titleBar);`
+- `public function __construct( public readonly array $size, public readonly array $titleBar, );`
 
-## `MyPHP\UI\Animation` (`src/UI/Animation.php:17`)
+## `MyPHP\UI\Animation` (`src/UI/Animation.php:18`)
 - `public function __construct(  public readonly float $duration = 0.0, public readonly ?Closure $ease = null,  public readonly SpringOptions $spring = new SpringOptions(),  public readonly float $delay = 0.0,  public readonly float $initialVelocity = 0.0, );`
 - `public static function bouncy(): self;` — A spring with a visible bounce, as SwiftUI's bouncy.
 - `public static function default(): self;` — SwiftUI's default animation, a smooth spring (withAnimation without one).
@@ -105,13 +105,13 @@ What a GeometryReader gives its content: its size, and the title bar's controls'
 - `public static function easeIn(float $duration = 0.35): self;` — Easing in over $duration seconds, along SwiftUI's curve (0.42, 0, 1, 1).
 - `public static function easeInOut(float $duration = 0.35): self;` — Easing in and out over $duration seconds, along SwiftUI's curve (a cubic Bézier of 0.42, 0, 0.58, 1).
 - `public static function easeOut(float $duration = 0.35): self;` — Easing out over $duration seconds, along SwiftUI's curve (0, 0, 0.58, 1).
-- `public static function interpolatingSpring(float $duration = SpringOptions::DEFAULT_DURATION, float $bounce = 0.0, float $initialVelocity = 0.0): self;` — A spring whose initial velocity is a rate of the change, as SwiftUI's interpolatingSpring(duration:bounce:initialVelocity:).
+- `public static function interpolatingSpring( float $duration = SpringOptions::DEFAULT_DURATION, float $bounce = 0.0, float $initialVelocity = 0.0, ): self;` — A spring whose initial velocity is a rate of the change, as SwiftUI's interpolatingSpring(duration:bounce:initialVelocity:).
 - `public static function linear(float $duration = 0.35): self;` — At an even pace over $duration seconds.
 - `public static function smooth(): self;` — A spring that settles without bouncing, as SwiftUI's smooth; new Animation()'s.
 - `public static function snappy(): self;` — A spring with a little bounce, as SwiftUI's snappy.
 - `public static function spring(float $duration = SpringOptions::DEFAULT_DURATION, float $bounce = 0.0): self;` — A spring of $duration seconds (SwiftUI's perceptual duration) and $bounce, from 0 (none) to 1, as SwiftUI's spring(duration:bounce:).
 
-## `MyPHP\UI\Declarative\AnyTransition` (`src/UI/Declarative/AnyTransition.php:13`)
+## `MyPHP\UI\Declarative\AnyTransition` (`src/UI/Declarative/AnyTransition.php:14`)
 - `public static function asymmetric(self $insertion, self $removal): self;` — One way in, another out.
 - `public function combined(self $other): self;` — This and $other at once: moved, scaled and faded as both.
 - `public static function identity(): self;` — None: it shows and goes at once.

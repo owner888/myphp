@@ -1,12 +1,16 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Scene\Native;
 
 use FFI;
 use FFI\CData;
-use MyPHP\Native\{Com, D3d, Mem};
-use MyPHP\Plugins\Scene\{Mesh, Scene};
+use MyPHP\Native\Com;
+use MyPHP\Native\D3d;
+use MyPHP\Native\Mem;
+use MyPHP\Plugins\Scene\Mesh;
+use MyPHP\Plugins\Scene\Scene;
 use MyPHP\UI\Image;
 use WeakMap;
 
@@ -21,21 +25,21 @@ use WeakMap;
 final class D3dRenderPass
 {
     private const FORMAT_R32G32B32A32_FLOAT = 2;
-    private const FORMAT_R32G32B32_FLOAT    = 6;
-    private const FORMAT_R32G32_FLOAT       = 16;
-    private const FORMAT_R8G8B8A8_UNORM     = 28;
-    private const FORMAT_D32_FLOAT          = 40;
-    private const FORMAT_R32_UINT           = 42;
+    private const FORMAT_R32G32B32_FLOAT = 6;
+    private const FORMAT_R32G32_FLOAT = 16;
+    private const FORMAT_R8G8B8A8_UNORM = 28;
+    private const FORMAT_D32_FLOAT = 40;
+    private const FORMAT_R32_UINT = 42;
 
-    private const USAGE_DEFAULT   = 0;
-    private const USAGE_DYNAMIC   = 2;
+    private const USAGE_DEFAULT = 0;
+    private const USAGE_DYNAMIC = 2;
     private const BIND_CONSTANT_BUFFER = 0x4;
     private const BIND_SHADER_RESOURCE = 0x8;
-    private const BIND_DEPTH_STENCIL   = 0x40;
-    private const CPU_WRITE       = 0x10000;
+    private const BIND_DEPTH_STENCIL = 0x40;
+    private const CPU_WRITE = 0x10000;
     private const MAP_WRITE_DISCARD = 4;
-    private const TRIANGLELIST    = 4;
-    private const CLEAR_DEPTH     = 0x1;
+    private const TRIANGLELIST = 4;
+    private const CLEAR_DEPTH = 0x1;
 
     private static ?self $instance = null;
 
@@ -52,7 +56,18 @@ final class D3dRenderPass
     private CData $constantBuffer;
     private CData $whiteTexture;
     private CData $whiteSrv;
-    private ?CData $rtvs = null, $vp = null, $clearRgba = null, $samplers = null, $cbs = null, $vbs = null, $strides = null, $offsets = null, $srvs = null, $mapped = null;
+    private ?CData
+        $rtvs = null,
+        $vp = null,
+        $clearRgba = null,
+        $samplers = null,
+        $cbs = null,
+        $vbs = null,
+        $strides = null,
+        $offsets = null,
+        $srvs = null,
+        $mapped = null
+    ;
 
     /** @var array<string, array{0: CData, 1: CData}> Cached [texture, dsv] by "widthxheight" */
     private array $depthTargets = [];
@@ -258,25 +273,49 @@ final class D3dRenderPass
         $vsCode = D3d::compile(self::SHADER_HLSL, 'scene3d', 'vs_scene', 'vs_5_0');
         $psCode = D3d::compile(self::SHADER_HLSL, 'scene3d', 'ps_scene', 'ps_5_0');
 
-        $this->vs = $this->make(fn($out) => ($d->v->CreateVertexShader)($d, $vsCode, strlen($vsCode), null, $out), 'CreateVertexShader');
-        $this->ps = $this->make(fn($out) => ($d->v->CreatePixelShader)($d, $psCode, strlen($psCode), null, $out), 'CreatePixelShader');
+        $this->vs = $this->make(fn($out) => ($d->v->CreateVertexShader)(
+            $d,
+            $vsCode,
+            strlen($vsCode),
+            null,
+            $out,
+        ), 'CreateVertexShader');
+        $this->ps = $this->make(fn($out) => ($d->v->CreatePixelShader)(
+            $d,
+            $psCode,
+            strlen($psCode),
+            null,
+            $out,
+        ), 'CreatePixelShader');
 
         // Input Layout (48-byte stride: POSITION(12), NORMAL(12), TEXCOORD(8), COLOR(16))
         $elems = $f->new('D3D11_INPUT_ELEMENT_DESC[4]');
-        $semPos  = $f->new('char[9]'); FFI::memcpy($semPos,  "POSITION\0", 9);
-        $semNorm = $f->new('char[7]'); FFI::memcpy($semNorm, "NORMAL\0",   7);
-        $semUv   = $f->new('char[9]'); FFI::memcpy($semUv,   "TEXCOORD\0", 9);
-        $semCol  = $f->new('char[6]'); FFI::memcpy($semCol,  "COLOR\0",    6);
+        $semPos = $f->new('char[9]');
+        FFI::memcpy($semPos, "POSITION\0", 9);
+        $semNorm = $f->new('char[7]');
+        FFI::memcpy($semNorm, "NORMAL\0", 7);
+        $semUv = $f->new('char[9]');
+        FFI::memcpy($semUv, "TEXCOORD\0", 9);
+        $semCol = $f->new('char[6]');
+        FFI::memcpy($semCol, "COLOR\0", 6);
 
         // A pointer field takes a pointer: FFI refuses the array itself ("assign of owned C pointer"). The arrays live till the layout is made.
-        $elems[0]->SemanticName = $f->cast('const char *', FFI::addr($semPos[0]));  $elems[0]->Format = self::FORMAT_R32G32B32_FLOAT;    $elems[0]->AlignedByteOffset = 0;
-        $elems[1]->SemanticName = $f->cast('const char *', FFI::addr($semNorm[0])); $elems[1]->Format = self::FORMAT_R32G32B32_FLOAT;    $elems[1]->AlignedByteOffset = 12;
-        $elems[2]->SemanticName = $f->cast('const char *', FFI::addr($semUv[0]));   $elems[2]->Format = self::FORMAT_R32G32_FLOAT;       $elems[2]->AlignedByteOffset = 24;
-        $elems[3]->SemanticName = $f->cast('const char *', FFI::addr($semCol[0]));  $elems[3]->Format = self::FORMAT_R32G32B32A32_FLOAT; $elems[3]->AlignedByteOffset = 32;
+        $elems[0]->SemanticName = $f->cast('const char *', FFI::addr($semPos[0]));
+        $elems[0]->Format = self::FORMAT_R32G32B32_FLOAT;
+        $elems[0]->AlignedByteOffset = 0;
+        $elems[1]->SemanticName = $f->cast('const char *', FFI::addr($semNorm[0]));
+        $elems[1]->Format = self::FORMAT_R32G32B32_FLOAT;
+        $elems[1]->AlignedByteOffset = 12;
+        $elems[2]->SemanticName = $f->cast('const char *', FFI::addr($semUv[0]));
+        $elems[2]->Format = self::FORMAT_R32G32_FLOAT;
+        $elems[2]->AlignedByteOffset = 24;
+        $elems[3]->SemanticName = $f->cast('const char *', FFI::addr($semCol[0]));
+        $elems[3]->Format = self::FORMAT_R32G32B32A32_FLOAT;
+        $elems[3]->AlignedByteOffset = 32;
 
         $this->inputLayout = $this->make(
             fn($out) => ($d->v->CreateInputLayout)($d, FFI::addr($elems[0]), 4, $vsCode, strlen($vsCode), $out),
-            'CreateInputLayout'
+            'CreateInputLayout',
         );
     }
 
@@ -289,11 +328,11 @@ final class D3dRenderPass
         $dsDesc = $f->new('D3D11_DEPTH_STENCIL_DESC');
         $dsDesc->DepthEnable = 1;
         $dsDesc->DepthWriteMask = 1; // D3D11_DEPTH_WRITE_MASK_ALL
-        $dsDesc->DepthFunc = 2;      // D3D11_COMPARISON_LESS
+        $dsDesc->DepthFunc = 2; // D3D11_COMPARISON_LESS
         $dsDesc->StencilEnable = 0;
         $this->depthStencilState = $this->make(
             fn($out) => ($d->v->CreateDepthStencilState)($d, FFI::addr($dsDesc), $out),
-            'CreateDepthStencilState'
+            'CreateDepthStencilState',
         );
 
         // Rasterizer State (Solid, Cull Back, FrontCounterClockwise = 1)
@@ -304,7 +343,7 @@ final class D3dRenderPass
         $rDesc->DepthClipEnable = 1;
         $this->rasterizerState = $this->make(
             fn($out) => ($d->v->CreateRasterizerState)($d, FFI::addr($rDesc), $out),
-            'CreateRasterizerState'
+            'CreateRasterizerState',
         );
 
         // Linear Wrap Sampler
@@ -316,14 +355,14 @@ final class D3dRenderPass
         $sDesc->MaxLOD = 3.402823466e+38;
         $this->linearSampler = $this->make(
             fn($out) => ($d->v->CreateSamplerState)($d, FFI::addr($sDesc), $out),
-            'CreateSamplerState (linear)'
+            'CreateSamplerState (linear)',
         );
 
         // Point Wrap Sampler (Pixelated)
         $sDesc->Filter = 0x00; // MIN_MAG_MIP_POINT
         $this->pointSampler = $this->make(
             fn($out) => ($d->v->CreateSamplerState)($d, FFI::addr($sDesc), $out),
-            'CreateSamplerState (point)'
+            'CreateSamplerState (point)',
         );
 
         // Constant Buffer (352 bytes)
@@ -334,7 +373,7 @@ final class D3dRenderPass
         $cbDesc->CPUAccessFlags = self::CPU_WRITE;
         $this->constantBuffer = $this->make(
             fn($out) => ($d->v->CreateBuffer)($d, FFI::addr($cbDesc), null, $out),
-            'CreateBuffer (3D constants)'
+            'CreateBuffer (3D constants)',
         );
     }
 
@@ -354,14 +393,27 @@ final class D3dRenderPass
         $desc->BindFlags = self::BIND_SHADER_RESOURCE;
 
         $px = $f->new('uint8_t[4]');
-        $px[0] = 255; $px[1] = 255; $px[2] = 255; $px[3] = 255;
+        $px[0] = 255;
+        $px[1] = 255;
+        $px[2] = 255;
+        $px[3] = 255;
 
         $init = $f->new('D3D11_SUBRESOURCE_DATA');
         $init->pSysMem = $f->cast('void *', FFI::addr($px));
         $init->SysMemPitch = 4;
 
-        $this->whiteTexture = $this->make(fn($out) => ($d->v->CreateTexture2D)($d, FFI::addr($desc), FFI::addr($init), $out), 'CreateTexture2D (white)');
-        $this->whiteSrv = $this->make(fn($out) => ($d->v->CreateShaderResourceView)($d, $this->whiteTexture, null, $out), 'CreateShaderResourceView (white)');
+        $this->whiteTexture = $this->make(fn($out) => ($d->v->CreateTexture2D)(
+            $d,
+            FFI::addr($desc),
+            FFI::addr($init),
+            $out,
+        ), 'CreateTexture2D (white)');
+        $this->whiteSrv = $this->make(fn($out) => ($d->v->CreateShaderResourceView)(
+            $d,
+            $this->whiteTexture,
+            null,
+            $out,
+        ), 'CreateShaderResourceView (white)');
     }
 
     private function srvFor(?Image $img): CData
@@ -397,8 +449,18 @@ final class D3dRenderPass
         $init->pSysMem = $f->cast('void *', $img->address());
         $init->SysMemPitch = $img->w * 4;
 
-        $newTex = $this->make(fn($out) => ($d->v->CreateTexture2D)($d, FFI::addr($desc), FFI::addr($init), $out), 'CreateTexture2D (3D)');
-        $newSrv = $this->make(fn($out) => ($d->v->CreateShaderResourceView)($d, $newTex, null, $out), 'CreateShaderResourceView (3D)');
+        $newTex = $this->make(fn($out) => ($d->v->CreateTexture2D)(
+            $d,
+            FFI::addr($desc),
+            FFI::addr($init),
+            $out,
+        ), 'CreateTexture2D (3D)');
+        $newSrv = $this->make(fn($out) => ($d->v->CreateShaderResourceView)(
+            $d,
+            $newTex,
+            null,
+            $out,
+        ), 'CreateShaderResourceView (3D)');
         $img->uploaded();
 
         $this->gpuTextures[$img] = [$newTex, $newSrv, $img->version];
@@ -433,7 +495,12 @@ final class D3dRenderPass
         $desc->Usage = self::USAGE_DEFAULT;
         $desc->BindFlags = self::BIND_DEPTH_STENCIL;
 
-        $tex = $this->make(fn($out) => ($d->v->CreateTexture2D)($d, FFI::addr($desc), null, $out), 'CreateTexture2D (depth)');
+        $tex = $this->make(fn($out) => ($d->v->CreateTexture2D)(
+            $d,
+            FFI::addr($desc),
+            null,
+            $out,
+        ), 'CreateTexture2D (depth)');
         $dsv = $this->make(fn($out) => ($d->v->CreateDepthStencilView)($d, $tex, null, $out), 'CreateDepthStencilView');
 
         $this->depthTargets[$key] = [$tex, $dsv];
@@ -457,8 +524,8 @@ final class D3dRenderPass
 
         // Viewport
         $vp = $this->vp ??= $f->new('D3D11_VIEWPORT');
-        $vp->Width = (float)$width;
-        $vp->Height = (float)$height;
+        $vp->Width = (float) $width;
+        $vp->Height = (float) $height;
         $vp->MinDepth = 0.0;
         $vp->MaxDepth = 1.0;
         ($c->v->RSSetViewports)($c, 1, FFI::addr($vp));
@@ -490,7 +557,7 @@ final class D3dRenderPass
         ($c->v->VSSetConstantBuffers)($c, 0, 1, $cbs);
         ($c->v->PSSetConstantBuffers)($c, 0, 1, $cbs);
 
-        $aspect = (float)$width / max(1.0, (float)$height);
+        $aspect = (float) $width / max(1.0, (float) $height);
         $view = $scene->camera->viewMatrix();
         $proj = $scene->camera->projectionMatrix($aspect);
         $viewProj = $proj->multiply($view);
@@ -516,14 +583,15 @@ final class D3dRenderPass
             ($c->v->PSSetShaderResources)($c, 0, 1, $srvs);
 
             $isInstanced = $entity->instanceCount > 0;
-            $pixelated = ($mat->texture?->pixelated ?? false) ? 1.0 : 0.0;
+            $pixelated = $mat->texture?->pixelated ?? false ? 1.0 : 0.0;
             $model = $entity->modelMatrix();
             $mvp = $isInstanced ? $viewProj : $viewProj->multiply($model);
 
             // Pack 352-byte Uniforms (ambientColor.w carries material->rimStrength)
             $lc = $scene->lightColor;
             $ac = $scene->ambientColor;
-            $uniformBinary = $mvp->toBinary()
+            $uniformBinary =
+                $mvp->toBinary()
                 . $model->toBinary()
                 . pack('f4', $lDir->x, $lDir->y, $lDir->z, $pixelated)
                 . pack('f4', $lc[0], $lc[1], $lc[2], $isInstanced ? 1.0 : 0.0)
@@ -532,7 +600,10 @@ final class D3dRenderPass
                 . pack('f4', $camPos->x, $camPos->y, $camPos->z, $mat->packedSpecularParam())
                 . $lightingExt;
 
-            Com::check(($c->v->Map)($c, $this->constantBuffer, 0, self::MAP_WRITE_DISCARD, 0, FFI::addr($mapped)), 'Map (3D constants)');
+            Com::check(
+                ($c->v->Map)($c, $this->constantBuffer, 0, self::MAP_WRITE_DISCARD, 0, FFI::addr($mapped)),
+                'Map (3D constants)',
+            );
             FFI::memcpy($mapped->pData, $uniformBinary, 352);
             ($c->v->Unmap)($c, $this->constantBuffer, 0);
 

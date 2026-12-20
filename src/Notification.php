@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -29,7 +30,9 @@ final class Notification
         $this->options = clone $options;
         if ($options->sender !== null) {
             $this->options->sender = clone $options->sender;
-            if ($this->options->sender->name === '') { $this->options->sender->name = $options->title; }
+            if ($this->options->sender->name === '') {
+                $this->options->sender->name = $options->title;
+            }
         }
         $this->id = $options->id !== '' ? $options->id : 'myphp-' . bin2hex(random_bytes(8));
     }
@@ -51,7 +54,9 @@ final class Notification
     {
         $k = $this->next++;
         $this->onClick[$k] = $fn;
-        return function () use ($k): void { unset($this->onClick[$k]); };
+        return function () use ($k): void {
+            unset($this->onClick[$k]);
+        };
     }
 
     /** @internal the user clicked the notification of $id: its onClick listeners, then the app's */

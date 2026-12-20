@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Chart;
@@ -22,20 +23,37 @@ final class Time
     private const D = 86400;
     /** d3-time's tick intervals, by their length: [unit, every, seconds]. */
     private const INTERVALS = [
-        [self::SECOND, 1, 1], [self::SECOND, 5, 5], [self::SECOND, 15, 15], [self::SECOND, 30, 30],
-        [self::MINUTE, 1, 60], [self::MINUTE, 5, 300], [self::MINUTE, 15, 900], [self::MINUTE, 30, 1800],
-        [self::HOUR, 1, 3600], [self::HOUR, 3, 10800], [self::HOUR, 6, 21600], [self::HOUR, 12, 43200],
-        [self::DAY, 1, self::D], [self::DAY, 2, 2 * self::D], [self::WEEK, 1, 7 * self::D],
-        [self::MONTH, 1, 30 * self::D], [self::MONTH, 3, 90 * self::D], [self::YEAR, 1, 365 * self::D],
+        [self::SECOND, 1, 1],
+        [self::SECOND, 5, 5],
+        [self::SECOND, 15, 15],
+        [self::SECOND, 30, 30],
+        [self::MINUTE, 1, 60],
+        [self::MINUTE, 5, 300],
+        [self::MINUTE, 15, 900],
+        [self::MINUTE, 30, 1800],
+        [self::HOUR, 1, 3600],
+        [self::HOUR, 3, 10800],
+        [self::HOUR, 6, 21600],
+        [self::HOUR, 12, 43200],
+        [self::DAY, 1, self::D],
+        [self::DAY, 2, 2 * self::D],
+        [self::WEEK, 1, 7 * self::D],
+        [self::MONTH, 1, 30 * self::D],
+        [self::MONTH, 3, 90 * self::D],
+        [self::YEAR, 1, 365 * self::D],
     ];
 
     /** @param ?Closure(DateTimeImmutable): string $format labels the ticks; null labels each with what changed since a round time of the coarser unit, as d3's multi-scale format: "2026", "Mar", "Mar 5", "14:00", "14:05:30" */
-    public function __construct(public DateTimeImmutable $from, public DateTimeImmutable $to, public ?Closure $format = null) {}
+    public function __construct(
+        public DateTimeImmutable $from,
+        public DateTimeImmutable $to,
+        public ?Closure $format = null,
+    ) {}
 
     /** Seconds since the epoch, to the microsecond. */
     private static function seconds(DateTimeImmutable $t): float
     {
-        return (float)$t->format('U.u');
+        return (float) $t->format('U.u');
     }
 
     /** Where $t is along the plot. */
@@ -53,7 +71,7 @@ final class Time
     /** The time at $f along the plot. */
     public function invert(float $f): DateTimeImmutable
     {
-        $s = self::seconds($this->from) + $f * (self::seconds($this->to) - self::seconds($this->from));
+        $s = self::seconds($this->from) + ($f * (self::seconds($this->to) - self::seconds($this->from)));
         return DateTimeImmutable::createFromFormat('U.u', sprintf('%.6F', $s))->setTimezone($this->from->getTimezone());
     }
 
@@ -67,14 +85,21 @@ final class Time
             $i++;
         }
         if ($i === count(self::INTERVALS)) {
-            $n = Ticks::step((float)$lo->format('Y'), (float)$hi->format('Y') + ((int)$hi->format('z') + 1) / 366, $count);
-            return [self::YEAR, max(1, (int)round($n))];
+            $n = Ticks::step(
+                (float) $lo->format('Y'),
+                (float) $hi->format('Y') + (((int) $hi->format('z') + 1) / 366),
+                $count,
+            );
+            return [self::YEAR, max(1, (int) round($n))];
         }
         if ($i === 0) {
             $n = Ticks::step(0, floor($span * 1000), $count);
-            return [self::MILLI, max(1, (int)round($n))];
+            return [self::MILLI, max(1, (int) round($n))];
         }
-        [$u, $n] = $target / self::INTERVALS[$i - 1][2] < self::INTERVALS[$i][2] / $target ? self::INTERVALS[$i - 1] : self::INTERVALS[$i];
+        [$u, $n] =
+            ($target / self::INTERVALS[$i - 1][2]) < (self::INTERVALS[$i][2] / $target)
+                ? self::INTERVALS[$i - 1]
+                : self::INTERVALS[$i];
         return [$u, $n];
     }
 
@@ -83,14 +108,14 @@ final class Time
     {
         [$y, $mo, $d, $h, $mi, $s, $us, $w] = array_map('intval', explode(' ', $t->format('Y n j G i s u w')));
         return match ($u) {
-            self::MILLI => $t->setTime($h, $mi, $s, (intdiv($us, 1000) - intdiv($us, 1000) % $n) * 1000),
-            self::SECOND => $t->setTime($h, $mi, $s - $s % $n),
-            self::MINUTE => $t->setTime($h, $mi - $mi % $n, 0),
-            self::HOUR => $t->setTime($h - $h % $n, 0, 0),
-            self::DAY => $t->setDate($y, $mo, $d - ($d - 1) % $n)->setTime(0, 0),
+            self::MILLI => $t->setTime($h, $mi, $s, (intdiv($us, 1000) - (intdiv($us, 1000) % $n)) * 1000),
+            self::SECOND => $t->setTime($h, $mi, $s - ($s % $n)),
+            self::MINUTE => $t->setTime($h, $mi - ($mi % $n), 0),
+            self::HOUR => $t->setTime($h - ($h % $n), 0, 0),
+            self::DAY => $t->setDate($y, $mo, $d - (($d - 1) % $n))->setTime(0, 0),
             self::WEEK => $t->setDate($y, $mo, $d - $w)->setTime(0, 0), // weeks start on Sunday, as d3's timeWeek
-            self::MONTH => $t->setDate($y, $mo - ($mo - 1) % $n, 1)->setTime(0, 0),
-            default => $t->setDate($y - $y % $n, 1, 1)->setTime(0, 0),
+            self::MONTH => $t->setDate($y, $mo - (($mo - 1) % $n), 1)->setTime(0, 0),
+            default => $t->setDate($y - ($y % $n), 1, 1)->setTime(0, 0),
         };
     }
 
@@ -99,16 +124,25 @@ final class Time
     {
         [$y, $mo, $d, $h] = array_map('intval', explode(' ', $t->format('Y n j G')));
         switch ($u) {
-            case self::MILLI: return $t->modify('+' . ($n * 1000) . ' microseconds');
-            case self::SECOND: return $t->modify("+$n seconds");
-            case self::MINUTE: return $t->modify('+' . ($n * 60) . ' seconds');
-            case self::HOUR: return $t->setTime($h + $n, 0, 0);
+            case self::MILLI:
+                return $t->modify('+' . ($n * 1000) . ' microseconds');
+            case self::SECOND:
+                return $t->modify("+$n seconds");
+            case self::MINUTE:
+                return $t->modify('+' . ($n * 60) . ' seconds');
+            case self::HOUR:
+                return $t->setTime($h + $n, 0, 0);
             case self::DAY:
                 $next = $t->setDate($y, $mo, $d + $n)->setTime(0, 0);
-                return (int)$next->format('n') !== $mo ? $next->setDate((int)$next->format('Y'), (int)$next->format('n'), 1) : $next; // days of a month count from its first
-            case self::WEEK: return $t->setDate($y, $mo, $d + 7 * $n)->setTime(0, 0);
-            case self::MONTH: return $t->setDate($y, $mo + $n, 1)->setTime(0, 0);
-            default: return $t->setDate($y + $n, 1, 1)->setTime(0, 0);
+                return (int) $next->format('n') !== $mo
+                    ? $next->setDate((int) $next->format('Y'), (int) $next->format('n'), 1)
+                    : $next; // days of a month count from its first
+            case self::WEEK:
+                return $t->setDate($y, $mo, $d + (7 * $n))->setTime(0, 0);
+            case self::MONTH:
+                return $t->setDate($y, $mo + $n, 1)->setTime(0, 0);
+            default:
+                return $t->setDate($y + $n, 1, 1)->setTime(0, 0);
         }
     }
 

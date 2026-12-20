@@ -1,9 +1,11 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\RichText;
 
-use MyPHP\UI\{Context, Node};
+use MyPHP\UI\Context;
+use MyPHP\UI\Node;
 
 /**
  * The package of rich text: its editor, its codecs
@@ -31,7 +33,10 @@ final class RichText
      * header's bold. Math, which the editor does not show, stays as
      * written: \[ is an escaped bracket, as everywhere but in math.
      */
-    public static function parseMarkdown(string $s): Text { return MarkdownReader::parse($s); }
+    public static function parseMarkdown(string $s): Text
+    {
+        return MarkdownReader::parse($s);
+    }
 
     /**
      * The rich text of an HTML document or fragment, as a paste from a
@@ -41,7 +46,10 @@ final class RichText
      * colors are left out, as in Notes, so that what is pasted takes the
      * editor's.
      */
-    public static function parseHTML(string $s): Text { return HtmlBuilder::parse($s); }
+    public static function parseHTML(string $s): Text
+    {
+        return HtmlBuilder::parse($s);
+    }
 
     /**
      * The rich text of a document in Rich Text Format, as macOS apps
@@ -49,7 +57,10 @@ final class RichText
      * and lists, bold, italic, underline, strikethrough and links. Fonts,
      * sizes and colors are left out, as parseHTML() leaves them.
      */
-    public static function parseRTF(string $data): Text { return RtfReader::parse($data); }
+    public static function parseRTF(string $data): Text
+    {
+        return RtfReader::parse($data);
+    }
 
     /**
      * An editor of $doc's rich text, as NSTextView edits attributed text

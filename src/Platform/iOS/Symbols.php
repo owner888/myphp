@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\iOS;
@@ -17,7 +18,7 @@ final class Symbols implements Platform\Symbols
     public function draw(string $name, float $size, float $weight, int $rgb, float $scale): array
     {
         $f = iOS::ffi();
-        $max = (int)ceil($size * $scale * 3) ** 2 * 4; // a symbol is at most about three times as wide as its point size
+        $max = (int) ceil($size * $scale * 3) ** 2 * 4; // a symbol is at most about three times as wide as its point size
         $buf = $f->new("uint8_t[$max]");
         $w = $f->new('int');
         $h = $f->new('int');
@@ -25,6 +26,6 @@ final class Symbols implements Platform\Symbols
         if ($n === 0) {
             throw new \RuntimeException("no symbol \"$name\"");
         }
-        return [(int)$w->cdata, (int)$h->cdata, \FFI::string($buf, $n)];
+        return [(int) $w->cdata, (int) $h->cdata, \FFI::string($buf, $n)];
     }
 }

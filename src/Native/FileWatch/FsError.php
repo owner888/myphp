@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native\FileWatch;
@@ -13,8 +14,11 @@ final class FsError extends \RuntimeException
 {
     private const ENOENT = 2, EPERM = 1, EACCES = 13;
 
-    public function __construct(string $message, public readonly int $errno, ?\Throwable $previous = null)
-    {
+    public function __construct(
+        string $message,
+        public readonly int $errno,
+        ?\Throwable $previous = null,
+    ) {
         parent::__construct($message, 0, $previous);
     }
 

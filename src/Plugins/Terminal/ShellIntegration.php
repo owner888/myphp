@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Terminal;
@@ -114,19 +115,25 @@ final class ShellIntegration
     public static function apply(string $path, array $args, array $env, string $os = PHP_OS_FAMILY): array
     {
         $shell = basename($path);
-        if (count($args) !== 1 || ($shell !== 'zsh' && $shell !== 'bash') || ($os === 'Darwin' && $path === '/bin/bash')) {
+        if (count($args) !== 1 || $shell !== 'zsh' && $shell !== 'bash' || $os === 'Darwin' && $path === '/bin/bash') {
             return [$args, $env];
         }
         $vars = [];
-        foreach ($env as $kv) { $vars[explode('=', $kv, 2)[0]] = $kv; }
+        foreach ($env as $kv) {
+            $vars[explode('=', $kv, 2)[0]] = $kv;
+        }
         $value = fn(string $k): ?string => isset($vars[$k]) ? explode('=', $vars[$k], 2)[1] : null;
         $dir = self::files();
         if ($shell === 'zsh') {
-            if (($z = $value('ZDOTDIR')) !== null) { $vars['MYPHP_ZDOTDIR'] = "MYPHP_ZDOTDIR=$z"; }
+            if (($z = $value('ZDOTDIR')) !== null) {
+                $vars['MYPHP_ZDOTDIR'] = "MYPHP_ZDOTDIR=$z";
+            }
             $vars['ZDOTDIR'] = "ZDOTDIR=$dir/zsh";
             return [$args, array_values($vars)];
         }
-        if (($e = $value('ENV')) !== null) { $vars['MYPHP_BASH_ENV'] = "MYPHP_BASH_ENV=$e"; }
+        if (($e = $value('ENV')) !== null) {
+            $vars['MYPHP_BASH_ENV'] = "MYPHP_BASH_ENV=$e";
+        }
         $vars['ENV'] = "ENV=$dir/bash/myphp.bash";
         $vars['MYPHP_BASH_INJECT'] = 'MYPHP_BASH_INJECT=1';
         return [[$args[0], '--posix'], array_values($vars)];

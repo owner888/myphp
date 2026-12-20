@@ -1,4 +1,5 @@
 <?php
+
 // The counter's view, $this the Counter main.php makes (Content::file): saved, it hot reloads.
 declare(strict_types=1);
 

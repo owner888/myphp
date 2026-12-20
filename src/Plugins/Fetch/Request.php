@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Fetch;
@@ -16,6 +17,6 @@ final class Request
     /** The URL without its password, as errors show it (Go's URL.Redacted). */
     public function redacted(): string
     {
-        return (string)preg_replace('~^([a-z][a-z0-9+.-]*://[^/:@]*):[^/@]*@~i', '$1:xxxxx@', $this->url);
+        return (string) preg_replace('~^([a-z][a-z0-9+.-]*://[^/:@]*):[^/@]*@~i', '$1:xxxxx@', $this->url);
     }
 }

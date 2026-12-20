@@ -1,10 +1,15 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
 
 use Closure;
-use MyPHP\{App, Logger, Protocol, ProtocolRequest, ProtocolResponse};
+use MyPHP\App;
+use MyPHP\Logger;
+use MyPHP\Protocol;
+use MyPHP\ProtocolRequest;
+use MyPHP\ProtocolResponse;
 
 /**
  * Serving the requests of custom schemes: the
@@ -19,6 +24,7 @@ use MyPHP\{App, Logger, Protocol, ProtocolRequest, ProtocolResponse};
 final class Scheme
 {
     public const CHUNK = 256 << 10;
+
     /** @var ?Closure(Closure): void runs a function on the next turn of the run loop; tests set it */
     public static ?Closure $later = null;
     /** @var array<string, string> the Content-Disposition of the latest responses by URL, which the navigation policy needs to tell attachments */
@@ -32,7 +38,7 @@ final class Scheme
      */
     public static function serve(ProtocolRequest $req, SchemeTask $task, Closure $trusted): void
     {
-        $handler = Protocol::handlerFor((string)parse_url($req->url, PHP_URL_SCHEME));
+        $handler = Protocol::handlerFor((string) parse_url($req->url, PHP_URL_SCHEME));
         if ($handler === null) {
             $task->respond(404, []);
             $task->finish();
@@ -47,7 +53,9 @@ final class Scheme
         try {
             $resp = $handler($req);
             if (!$resp instanceof ProtocolResponse) {
-                throw new \UnexpectedValueException('the handler returned ' . get_debug_type($resp) . ', not a ProtocolResponse');
+                throw new \UnexpectedValueException(
+                    'the handler returned ' . get_debug_type($resp) . ', not a ProtocolResponse',
+                );
             }
         } catch (\Throwable $e) {
             Logger::error("serving {$req->url}: {$e->getMessage()}", 'scheme');
@@ -69,10 +77,12 @@ final class Scheme
             $task->finish();
             return;
         }
-        $it = (function () use ($body) { yield from $body; })();
+        $it = (function () use ($body) {
+            yield from $body;
+        })();
         $first = '';
         try {
-            while ($it->valid() && ($first = (string)$it->current()) === '') { // the first bytes, to sniff the content type
+            while ($it->valid() && ($first = (string) $it->current()) === '') { // the first bytes, to sniff the content type
                 $it->next();
             }
         } catch (\Throwable $e) {
@@ -116,7 +126,7 @@ final class Scheme
                     $task->finish();
                     return;
                 }
-                $task->write((string)$it->current());
+                $task->write((string) $it->current());
             } catch (\Throwable $e) {
                 Logger::error("serving $url: {$e->getMessage()}", 'scheme');
                 $task->fail($e->getMessage());
@@ -160,16 +170,50 @@ final class Scheme
     public static function sniff(string $b): string
     {
         $head = ltrim(substr($b, 0, 512), "\t\n\x0c\r ");
-        foreach (['<!doctype html', '<html', '<head', '<script', '<iframe', '<h1', '<div', '<font', '<table', '<a', '<style', '<title', '<b', '<body', '<br', '<p', '<!--'] as $tag) {
+        foreach ([
+            '<!doctype html',
+            '<html',
+            '<head',
+            '<script',
+            '<iframe',
+            '<h1',
+            '<div',
+            '<font',
+            '<table',
+            '<a',
+            '<style',
+            '<title',
+            '<b',
+            '<body',
+            '<br',
+            '<p',
+            '<!--',
+        ] as $tag) {
             $n = strlen($tag);
-            if (strncasecmp($head, $tag, $n) === 0 && ($tag === '<!--' || in_array($head[$n] ?? '', [' ', '>'], true))) {
+            if (
+                strncasecmp($head, $tag, $n) === 0
+                && ($tag === '<!--' || in_array($head[$n] ?? '', [' ', '>'], true))
+            ) {
                 return 'text/html; charset=utf-8';
             }
         }
         if (str_starts_with($head, '<?xml')) {
             return 'text/xml; charset=utf-8';
         }
-        foreach (['%PDF-' => 'application/pdf', "\x89PNG\r\n\x1a\n" => 'image/png', "\xff\xd8\xff" => 'image/jpeg', 'GIF87a' => 'image/gif', 'GIF89a' => 'image/gif', "\x00\x00\x01\x00" => 'image/x-icon', 'wOFF' => 'font/woff', 'wOF2' => 'font/woff2', "\x00asm" => 'application/wasm', 'PK' . "\x03\x04" => 'application/zip', "\x1f\x8b\x08" => 'application/x-gzip', 'OggS' => 'application/ogg'] as $sig => $type) {
+        foreach ([
+            '%PDF-' => 'application/pdf',
+            "\x89PNG\r\n\x1a\n" => 'image/png',
+            "\xff\xd8\xff" => 'image/jpeg',
+            'GIF87a' => 'image/gif',
+            'GIF89a' => 'image/gif',
+            "\x00\x00\x01\x00" => 'image/x-icon',
+            'wOFF' => 'font/woff',
+            'wOF2' => 'font/woff2',
+            "\x00asm" => 'application/wasm',
+            'PK' . "\x03\x04" => 'application/zip',
+            "\x1f\x8b\x08" => 'application/x-gzip',
+            'OggS' => 'application/ogg',
+        ] as $sig => $type) {
             if (str_starts_with($b, $sig)) {
                 return $type;
             }
@@ -181,7 +225,9 @@ final class Scheme
             return 'video/mp4';
         }
         $sample = substr($b, 0, 512);
-        return !str_contains($sample, "\0") && mb_check_encoding(self::wholeChars($sample), 'UTF-8') ? 'text/plain; charset=utf-8' : 'application/octet-stream';
+        return !str_contains($sample, "\0") && mb_check_encoding(self::wholeChars($sample), 'UTF-8')
+            ? 'text/plain; charset=utf-8'
+            : 'application/octet-stream';
     }
 
     /** $s without a character cut at its end. */
@@ -193,58 +239,96 @@ final class Scheme
 
     /** Content types by extension, those of the web's files. */
     private const TYPES = [
-        'html' => 'text/html; charset=utf-8', 'htm' => 'text/html; charset=utf-8', 'css' => 'text/css; charset=utf-8',
-        'js' => 'text/javascript; charset=utf-8', 'mjs' => 'text/javascript; charset=utf-8', 'json' => 'application/json',
-        'map' => 'application/json', 'svg' => 'image/svg+xml', 'png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg',
-        'gif' => 'image/gif', 'webp' => 'image/webp', 'avif' => 'image/avif', 'ico' => 'image/x-icon', 'wasm' => 'application/wasm',
-        'woff' => 'font/woff', 'woff2' => 'font/woff2', 'ttf' => 'font/ttf', 'otf' => 'font/otf', 'mp4' => 'video/mp4',
-        'webm' => 'video/webm', 'mov' => 'video/quicktime', 'mp3' => 'audio/mpeg', 'm4a' => 'audio/mp4', 'wav' => 'audio/wav',
-        'ogg' => 'audio/ogg', 'txt' => 'text/plain; charset=utf-8', 'md' => 'text/markdown; charset=utf-8', 'xml' => 'text/xml; charset=utf-8',
-        'pdf' => 'application/pdf', 'csv' => 'text/csv; charset=utf-8',
+        'html' => 'text/html; charset=utf-8',
+        'htm' => 'text/html; charset=utf-8',
+        'css' => 'text/css; charset=utf-8',
+        'js' => 'text/javascript; charset=utf-8',
+        'mjs' => 'text/javascript; charset=utf-8',
+        'json' => 'application/json',
+        'map' => 'application/json',
+        'svg' => 'image/svg+xml',
+        'png' => 'image/png',
+        'jpg' => 'image/jpeg',
+        'jpeg' => 'image/jpeg',
+        'gif' => 'image/gif',
+        'webp' => 'image/webp',
+        'avif' => 'image/avif',
+        'ico' => 'image/x-icon',
+        'wasm' => 'application/wasm',
+        'woff' => 'font/woff',
+        'woff2' => 'font/woff2',
+        'ttf' => 'font/ttf',
+        'otf' => 'font/otf',
+        'mp4' => 'video/mp4',
+        'webm' => 'video/webm',
+        'mov' => 'video/quicktime',
+        'mp3' => 'audio/mpeg',
+        'm4a' => 'audio/mp4',
+        'wav' => 'audio/wav',
+        'ogg' => 'audio/ogg',
+        'txt' => 'text/plain; charset=utf-8',
+        'md' => 'text/markdown; charset=utf-8',
+        'xml' => 'text/xml; charset=utf-8',
+        'pdf' => 'application/pdf',
+        'csv' => 'text/csv; charset=utf-8',
     ];
 
     /** The file at $path as a response to $r: its type, its last modification, the range $r asks for (bytes=a-b, a-, -n), read in chunks. */
     public static function file(string $path, ProtocolRequest $r): ProtocolResponse
     {
-        $size = (int)filesize($path);
-        $headers = ['Accept-Ranges' => 'bytes', 'Last-Modified' => gmdate('D, d M Y H:i:s', (int)filemtime($path)) . ' GMT'];
+        $size = (int) filesize($path);
+        $headers = [
+            'Accept-Ranges' => 'bytes',
+            'Last-Modified' => gmdate('D, d M Y H:i:s', (int) filemtime($path)) . ' GMT',
+        ];
         $type = self::TYPES[strtolower(pathinfo($path, PATHINFO_EXTENSION))] ?? null;
         if ($type !== null) {
             $headers['Content-Type'] = $type;
         }
         [$from, $to, $status] = [0, $size - 1, 200];
-        if (preg_match('/^bytes=(\d*)-(\d*)$/', trim($r->header('Range')), $m) === 1 && ($m[1] !== '' || $m[2] !== '')) {
+        if (
+            preg_match('/^bytes=(\d*)-(\d*)$/', trim($r->header('Range')), $m) === 1
+            && ($m[1] !== '' || $m[2] !== '')
+        ) {
             if ($m[1] === '') {
-                [$from, $to] = [max(0, $size - (int)$m[2]), $size - 1];
+                [$from, $to] = [max(0, $size - (int) $m[2]), $size - 1];
             } else {
-                [$from, $to] = [(int)$m[1], $m[2] === '' ? $size - 1 : min((int)$m[2], $size - 1)];
+                [$from, $to] = [(int) $m[1], $m[2] === '' ? $size - 1 : min((int) $m[2], $size - 1)];
             }
             if ($from > $to || $from >= $size) {
-                return new ProtocolResponse(416, ['Content-Range' => "bytes */$size", 'Content-Type' => 'text/plain; charset=utf-8'], "invalid range\n");
+                return new ProtocolResponse(
+                    416,
+                    ['Content-Range' => "bytes */$size", 'Content-Type' => 'text/plain; charset=utf-8'],
+                    "invalid range\n",
+                );
             }
             $status = 206;
             $headers['Content-Range'] = "bytes $from-$to/$size";
         }
-        $headers['Content-Length'] = (string)max(0, $to - $from + 1);
+        $headers['Content-Length'] = (string) max(0, $to - $from + 1);
         if ($r->method === 'HEAD' || $size === 0) {
             return new ProtocolResponse($status, $headers, '');
         }
-        return new ProtocolResponse($status, $headers, (function () use ($path, $from, $to) {
-            $f = fopen($path, 'rb') ?: throw new \RuntimeException("myphp: cannot read $path");
-            try {
-                fseek($f, $from);
-                for ($left = $to - $from + 1; $left > 0;) {
-                    $chunk = fread($f, min(self::CHUNK, $left));
-                    if ($chunk === false || $chunk === '') {
-                        return;
+        return new ProtocolResponse(
+            $status,
+            $headers,
+            (function () use ($path, $from, $to) {
+                $f = fopen($path, 'rb') ?: throw new \RuntimeException("myphp: cannot read $path");
+                try {
+                    fseek($f, $from);
+                    for ($left = $to - $from + 1; $left > 0;) {
+                        $chunk = fread($f, min(self::CHUNK, $left));
+                        if ($chunk === false || $chunk === '') {
+                            return;
+                        }
+                        $left -= strlen($chunk);
+                        yield $chunk;
                     }
-                    $left -= strlen($chunk);
-                    yield $chunk;
+                } finally {
+                    fclose($f);
                 }
-            } finally {
-                fclose($f);
-            }
-        })());
+            })(),
+        );
     }
 
     /**
@@ -256,7 +340,7 @@ final class Scheme
      */
     public static function download(string $url, ProtocolRequest $req, Closure $start, Closure $done): void
     {
-        $handler = Protocol::handlerFor((string)parse_url($url, PHP_URL_SCHEME));
+        $handler = Protocol::handlerFor((string) parse_url($url, PHP_URL_SCHEME));
         try {
             $resp = $handler === null ? null : $handler($req);
         } catch (\Throwable $e) {
@@ -275,7 +359,7 @@ final class Scheme
         if (preg_match('/filename\*?=(?:UTF-8\'\')?"?([^";]+)"?/i', $resp->header('Content-Disposition'), $m) === 1) {
             $name = rawurldecode($m[1]);
         }
-        $name = $name !== '' ? $name : basename((string)parse_url($url, PHP_URL_PATH));
+        $name = $name !== '' ? $name : basename((string) parse_url($url, PHP_URL_PATH));
         $path = $start($url, $name);
         if ($path === null) {
             return; // canceled
@@ -288,7 +372,7 @@ final class Scheme
         $error = null;
         try {
             foreach (is_string($resp->body) ? [$resp->body] : $resp->body as $chunk) {
-                if (fwrite($f, (string)$chunk) === false) {
+                if (fwrite($f, (string) $chunk) === false) {
                     throw new \RuntimeException("myphp: cannot write $path");
                 }
             }

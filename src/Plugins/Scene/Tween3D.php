@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Scene;
@@ -42,14 +43,22 @@ final class Tween3D
 
     public function toPosition(Vec3 $target, ?Vec3 $from = null): self
     {
-        $this->fromPos = $from ?? new Vec3($this->entity->position->x, $this->entity->position->y, $this->entity->position->z);
+        $this->fromPos = $from ?? new Vec3(
+            $this->entity->position->x,
+            $this->entity->position->y,
+            $this->entity->position->z,
+        );
         $this->toPos = $target;
         return $this;
     }
 
     public function toRotation(Vec3 $target, ?Vec3 $from = null): self
     {
-        $this->fromRot = $from ?? new Vec3($this->entity->rotation->x, $this->entity->rotation->y, $this->entity->rotation->z);
+        $this->fromRot = $from ?? new Vec3(
+            $this->entity->rotation->x,
+            $this->entity->rotation->y,
+            $this->entity->rotation->z,
+        );
         $this->toRot = $target;
         return $this;
     }
@@ -81,7 +90,7 @@ final class Tween3D
     {
         $this->elapsed += $dt;
         $rawT = min(1.0, max(0.0, $this->elapsed / $this->duration));
-        $t = $this->reversed ? (1.0 - $rawT) : $rawT;
+        $t = $this->reversed ? 1.0 - $rawT : $rawT;
         $k = self::ease($t, $this->easing);
 
         if ($this->fromPos !== null && $this->toPos !== null) {
@@ -117,9 +126,9 @@ final class Tween3D
     private static function lerpVec3(Vec3 $a, Vec3 $b, float $t): Vec3
     {
         return new Vec3(
-            $a->x + ($b->x - $a->x) * $t,
-            $a->y + ($b->y - $a->y) * $t,
-            $a->z + ($b->z - $a->z) * $t
+            $a->x + (($b->x - $a->x) * $t),
+            $a->y + (($b->y - $a->y) * $t),
+            $a->z + (($b->z - $a->z) * $t),
         );
     }
 
@@ -127,7 +136,7 @@ final class Tween3D
     {
         return match ($mode) {
             self::EASE_OUT_CUBIC => 1.0 - pow(1.0 - $t, 3),
-            self::EASE_IN_OUT_QUAD => $t < 0.5 ? 2.0 * $t * $t : 1.0 - pow(-2.0 * $t + 2.0, 2) / 2.0,
+            self::EASE_IN_OUT_QUAD => $t < 0.5 ? 2.0 * $t * $t : 1.0 - (pow((-2.0 * $t) + 2.0, 2) / 2.0),
             self::BOUNCE_OUT => self::bounceOut($t),
             default => $t,
         };
@@ -137,18 +146,18 @@ final class Tween3D
     {
         $n1 = 7.5625;
         $d1 = 2.75;
-        if ($x < 1.0 / $d1) {
+        if ($x < (1.0 / $d1)) {
             return $n1 * $x * $x;
         }
-        if ($x < 2.0 / $d1) {
+        if ($x < (2.0 / $d1)) {
             $x -= 1.5 / $d1;
-            return $n1 * $x * $x + 0.75;
+            return ($n1 * $x * $x) + 0.75;
         }
-        if ($x < 2.5 / $d1) {
+        if ($x < (2.5 / $d1)) {
             $x -= 2.25 / $d1;
-            return $n1 * $x * $x + 0.9375;
+            return ($n1 * $x * $x) + 0.9375;
         }
         $x -= 2.625 / $d1;
-        return $n1 * $x * $x + 0.984375;
+        return ($n1 * $x * $x) + 0.984375;
     }
 }

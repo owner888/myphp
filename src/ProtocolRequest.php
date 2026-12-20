@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -25,7 +26,7 @@ final class ProtocolRequest
         public readonly ?Page $page = null,
     ) {
         foreach ($headers as $k => $v) {
-            $this->lower[strtolower((string)$k)] = $v;
+            $this->lower[strtolower((string) $k)] = $v;
         }
     }
 
@@ -38,14 +39,14 @@ final class ProtocolRequest
     /** The URL's path, decoded: "/a b.png"; "/" when it has none. */
     public function path(): string
     {
-        $p = rawurldecode((string)parse_url($this->url, PHP_URL_PATH));
+        $p = rawurldecode((string) parse_url($this->url, PHP_URL_PATH));
         return $p === '' ? '/' : $p;
     }
 
     /** The URL's query, parsed. @return array<string, mixed> */
     public function query(): array
     {
-        parse_str((string)parse_url($this->url, PHP_URL_QUERY), $q);
+        parse_str((string) parse_url($this->url, PHP_URL_QUERY), $q);
         return $q;
     }
 }

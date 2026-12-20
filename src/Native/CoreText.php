@@ -1,11 +1,12 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
 
-use MyPHP\UI\Font;
 use FFI;
 use FFI\CData;
+use MyPHP\UI\Font;
 use RuntimeException;
 
 /**
@@ -16,18 +17,18 @@ use RuntimeException;
  */
 final class CoreText implements \MyPHP\Platform\Fonts
 {
-    private const UTF8 = 0x08000100;         // kCFStringEncodingUTF8
-    private const UI_FONT_SYSTEM = 2;        // kCTFontUIFontSystem
+    private const UTF8 = 0x08000100; // kCFStringEncodingUTF8
+    private const UI_FONT_SYSTEM = 2; // kCTFontUIFontSystem
     private const TRAIT_ITALIC = 1 << 0, TRAIT_BOLD = 1 << 1; // CTFontSymbolicTraits
-    private const ALPHA_ONLY = 7;            // kCGImageAlphaOnly
-    private const RGBA_PREMULTIPLIED = 1 | 4 << 12; // kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big: R G B A in memory
+    private const ALPHA_ONLY = 7; // kCGImageAlphaOnly
+    private const RGBA_PREMULTIPLIED = 1 | (4 << 12); // kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big: R G B A in memory
     private const TRAIT_COLOR_GLYPHS = 1 << 13; // kCTFontTraitColorGlyphs: Apple Color Emoji's
 
     public FFI $c;
-    private $fontKey;         // kCTFontAttributeName
-    private $keyCallbacks;    // &kCFTypeDictionaryKeyCallBacks
-    private $valueCallbacks;  // &kCFTypeDictionaryValueCallBacks
-    private $srgb;            // the sRGB color space color glyphs are drawn in
+    private $fontKey; // kCTFontAttributeName
+    private $keyCallbacks; // &kCFTypeDictionaryKeyCallBacks
+    private $valueCallbacks; // &kCFTypeDictionaryValueCallBacks
+    private $srgb; // the sRGB color space color glyphs are drawn in
     /** @var array<string, CData> CTFont by "size" */
     private array $fonts = [];
     /** @var array<int, CData> fonts runs used, retained, by CFHash */
@@ -38,7 +39,17 @@ final class CoreText implements \MyPHP\Platform\Fonts
     private ?bool $smooth = null;
     /** The callback CGPathApply hands an outline's elements, made once and held (outline()). */
     private ?CData $applier = null;
-    private ?CData $dictKeys = null, $dictValues = null, $ascBuf = null, $descBuf = null, $leadBuf = null, $cfRange = null, $glyphIdBuf = null, $glyphBoundsBuf = null, $zeroPoint = null;
+    private ?CData
+        $dictKeys = null,
+        $dictValues = null,
+        $ascBuf = null,
+        $descBuf = null,
+        $leadBuf = null,
+        $cfRange = null,
+        $glyphIdBuf = null,
+        $glyphBoundsBuf = null,
+        $zeroPoint = null
+    ;
     /** @var list<array{0: float, 1: float, 2: float, 3: float}> the segments of the outline being read */
     private array $segs = [];
     /** The current point of the outline being read, and the start of its subpath. */
@@ -46,12 +57,13 @@ final class CoreText implements \MyPHP\Platform\Fonts
 
     private ?TextEngine $engine = null;
 
-    public function __construct(public float $scale)
-    {
+    public function __construct(
+        public float $scale,
+    ) {
         // Load the system font classes before creating any CTFont. Loading
         // AppKit after CoreText has cached a face can break toll-free bridging.
         ObjC::boot(['Foundation', \MyPHP\App::isIOS() ? 'UIKit' : 'AppKit']);
-        $this->c = FFI::cdef("
+        $this->c = FFI::cdef('
             typedef struct { long location, length; } CFRange;
             typedef struct { double x, y; } CGPoint;
             typedef struct { double w, h; } CGSize;
@@ -107,17 +119,20 @@ final class CoreText implements \MyPHP\Platform\Fonts
             void  CGContextSetLineWidth(void*, double);
             void  CGContextSetLineJoin(void*, int);
             void  CGContextDrawPath(void*, int);
-        ", '/System/Library/Frameworks/CoreText.framework/CoreText');
+        ', '/System/Library/Frameworks/CoreText.framework/CoreText');
         $lib = $this->c->dlopen('/System/Library/Frameworks/CoreText.framework/CoreText', 2);
         $cf = $this->c->dlopen('/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation', 2);
         // kCTFontAttributeName is a CFStringRef variable: dlsym gives its address, the cast reads its value.
-        $this->fontKey = $this->c->cast('void*[1]', $this->c->dlsym($lib, 'kCTFontAttributeName'))[0]
-            ?? throw new RuntimeException('kCTFontAttributeName');
+        $this->fontKey = $this->c->cast('void*[1]', $this->c->dlsym(
+            $lib,
+            'kCTFontAttributeName',
+        ))[0] ?? throw new RuntimeException('kCTFontAttributeName');
         $this->keyCallbacks = $this->c->dlsym($cf, 'kCFTypeDictionaryKeyCallBacks');
         $this->valueCallbacks = $this->c->dlsym($cf, 'kCFTypeDictionaryValueCallBacks');
         $cg = $this->c->dlopen('/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics', 2);
-        $this->srgb = $this->c->CGColorSpaceCreateWithName($this->c->cast('void*[1]', $this->c->dlsym($cg, 'kCGColorSpaceSRGB'))[0])
-            ?? throw new RuntimeException('kCGColorSpaceSRGB');
+        $this->srgb = $this->c->CGColorSpaceCreateWithName(
+            $this->c->cast('void*[1]', $this->c->dlsym($cg, 'kCGColorSpaceSRGB'))[0],
+        ) ?? throw new RuntimeException('kCGColorSpaceSRGB');
     }
 
     /** Whether the user leaves font smoothing on: AppKit turns it off when AppleFontSmoothing is 0; unset, it is on. */
@@ -128,14 +143,17 @@ final class CoreText implements \MyPHP\Platform\Fonts
         }
         $defaults = ObjC::msg('p:', ObjC::cls('NSUserDefaults'), 'standardUserDefaults');
         $key = ObjC::str('AppleFontSmoothing');
-        return ObjC::msg('p:p', $defaults, 'objectForKey:', $key) === null || ObjC::msg('l:p', $defaults, 'integerForKey:', $key) !== 0;
+        return (
+            ObjC::msg('p:p', $defaults, 'objectForKey:', $key) === null
+            || ObjC::msg('l:p', $defaults, 'integerForKey:', $key) !== 0
+        );
     }
 
     /** The sRGB gray of the relative luminance shade $shade stands for, a quarter a shade. */
     private static function shadeGray(int $shade): float
     {
         $y = $shade / 4;
-        return $y <= 0.0031308 ? $y * 12.92 : 1.055 * $y ** (1 / 2.4) - 0.055;
+        return $y <= 0.0031308 ? $y * 12.92 : (1.055 * ($y ** (1 / 2.4))) - 0.055;
     }
 
     /**
@@ -146,7 +164,7 @@ final class CoreText implements \MyPHP\Platform\Fonts
      */
     public function positions(float $px): int
     {
-        return $px <= 0 ? 1 : min(5, max(1, (int)ceil(100 / (3 * $px) - 1e-9)));
+        return $px <= 0 ? 1 : min(5, max(1, (int) ceil((100 / (3 * $px)) - 1e-9)));
     }
 
     /** Where Core Graphics draws a baseline $y device pixels from the top: the whole pixel at or below it, as AppKit does on flipped views. */
@@ -174,7 +192,8 @@ final class CoreText implements \MyPHP\Platform\Fonts
     public function isColor(int $fontId): bool
     {
         $font = $this->runFonts[$fontId] ?? throw new RuntimeException("unknown font $fontId");
-        return $this->colorFonts[$fontId] ??= ($this->c->CTFontGetSymbolicTraits($font) & self::TRAIT_COLOR_GLYPHS) !== 0;
+        return $this->colorFonts[$fontId] ??=
+            ($this->c->CTFontGetSymbolicTraits($font) & self::TRAIT_COLOR_GLYPHS) !== 0;
     }
 
     /** The system font (or the fixed-pitch one) at $size with UI\Font style bits. */
@@ -185,19 +204,32 @@ final class CoreText implements \MyPHP\Platform\Fonts
             return $this->fonts[$key];
         }
         $weight = Font::weight($style);
-        if (($style & Font::MONO) || ($weight !== 400 && $weight !== 700)) {
-            $selector = ($style & Font::MONO) ? 'monospacedSystemFontOfSize:weight:' : 'systemFontOfSize:weight:';
-            $ns = ObjC::msg('p:dd', ObjC::cls(\MyPHP\App::isIOS() ? 'UIFont' : 'NSFont'), $selector, $size, Font::symbolWeight($weight)) ?? throw new RuntimeException('weighted system font'); // UIFont and NSFont are toll-free CTFonts alike
+        if ($style & Font::MONO || $weight !== 400 && $weight !== 700) {
+            $selector = $style & Font::MONO ? 'monospacedSystemFontOfSize:weight:' : 'systemFontOfSize:weight:';
+            $ns = ObjC::msg(
+                'p:dd',
+                ObjC::cls(\MyPHP\App::isIOS() ? 'UIFont' : 'NSFont'),
+                $selector,
+                $size,
+                Font::symbolWeight($weight),
+            ) ?? throw new RuntimeException('weighted system font'); // UIFont and NSFont are toll-free CTFonts alike
             $font = $this->c->CFRetain($this->c->cast('void*', Mem::addr($ns)));
             $style &= ~Font::BOLD;
         } else {
-            $font = $this->c->CTFontCreateUIFontForLanguage(self::UI_FONT_SYSTEM, $size, null) ?? throw new RuntimeException('system font');
+            $font = $this->c->CTFontCreateUIFontForLanguage(
+                self::UI_FONT_SYSTEM,
+                $size,
+                null,
+            ) ?? throw new RuntimeException('system font');
         }
         $traits = ($style & Font::BOLD ? self::TRAIT_BOLD : 0) | ($style & Font::ITALIC ? self::TRAIT_ITALIC : 0);
         if ($traits !== 0) {
             // A font without the variant (no italic fixed-pitch, say) gives null: it stays as it is.
             $variant = $this->c->CTFontCreateCopyWithSymbolicTraits($font, 0.0, null, $traits, $traits);
-            if ($variant !== null) { $this->c->CFRelease($font); $font = $variant; }
+            if ($variant !== null) {
+                $this->c->CFRelease($font);
+                $font = $variant;
+            }
         }
         return $this->fonts[$key] = $font;
     }
@@ -216,13 +248,17 @@ final class CoreText implements \MyPHP\Platform\Fonts
         $c = $this->c;
         $font = $this->font($size, $style);
         $str = $c->CFStringCreateWithCString(null, $text, self::UTF8) ?? throw new RuntimeException('CFString');
-        $keys = $this->dictKeys ??= $c->new('void*[1]'); $keys[0] = $this->fontKey;
-        $values = $this->dictValues ??= $c->new('void*[1]'); $values[0] = $font;
+        $keys = $this->dictKeys ??= $c->new('void*[1]');
+        $keys[0] = $this->fontKey;
+        $values = $this->dictValues ??= $c->new('void*[1]');
+        $values[0] = $font;
         $attrs = $c->CFDictionaryCreate(null, $keys, $values, 1, $this->keyCallbacks, $this->valueCallbacks);
         $attributed = $c->CFAttributedStringCreate(null, $str, $attrs);
         $line = $c->CTLineCreateWithAttributedString($attributed);
 
-        $asc = $this->ascBuf ??= $c->new('double'); $desc = $this->descBuf ??= $c->new('double'); $lead = $this->leadBuf ??= $c->new('double');
+        $asc = $this->ascBuf ??= $c->new('double');
+        $desc = $this->descBuf ??= $c->new('double');
+        $lead = $this->leadBuf ??= $c->new('double');
         $width = $c->CTLineGetTypographicBounds($line, FFI::addr($asc), FFI::addr($desc), FFI::addr($lead));
 
         $glyphs = [];
@@ -250,7 +286,13 @@ final class CoreText implements \MyPHP\Platform\Fonts
             $c->CTRunGetPositions($run, $range, $pos);
             $c->CTRunGetStringIndices($run, $range, $idx);
             for ($i = 0; $i < $n; $i++) {
-                $glyphs[] = ['font' => $fontId, 'glyph' => $ids[$i], 'x' => $pos[$i]->x, 'y' => $pos[$i]->y, 'index' => $idx[$i]];
+                $glyphs[] = [
+                    'font' => $fontId,
+                    'glyph' => $ids[$i],
+                    'x' => $pos[$i]->x,
+                    'y' => $pos[$i]->y,
+                    'index' => $idx[$i],
+                ];
                 $carets[$idx[$i]] = $pos[$i]->x;
             }
         }
@@ -259,7 +301,13 @@ final class CoreText implements \MyPHP\Platform\Fonts
         $c->CFRelease($attrs);
         $c->CFRelease($str);
         $carets[self::utf16Length($text)] = $width;
-        return ['width' => $width, 'ascent' => $asc->cdata, 'descent' => $desc->cdata, 'glyphs' => $glyphs, 'carets' => $carets];
+        return [
+            'width' => $width,
+            'ascent' => $asc->cdata,
+            'descent' => $desc->cdata,
+            'glyphs' => $glyphs,
+            'carets' => $carets,
+        ];
     }
 
     private static function utf16Length(string $s): int
@@ -303,11 +351,20 @@ final class CoreText implements \MyPHP\Platform\Fonts
      *
      * @return array{w: int, h: int, ox: int, oy: int, rows: CData, addr: int, color: bool}|null
      */
-    public function rasterize(int $fontId, int $glyph, ?float $scale = null, int $shade = -1, float $stroke = 0.0, float $blur = 0.0, bool $cutOut = false, float $dx = 0.0): ?array
-    {
+    public function rasterize(
+        int $fontId,
+        int $glyph,
+        ?float $scale = null,
+        int $shade = -1,
+        float $stroke = 0.0,
+        float $blur = 0.0,
+        bool $cutOut = false,
+        float $dx = 0.0,
+    ): ?array {
         $c = $this->c;
         $font = $this->runFonts[$fontId] ?? throw new RuntimeException("unknown font $fontId");
-        $ids = $this->glyphIdBuf ??= $c->new('CGGlyph[1]'); $ids[0] = $glyph;
+        $ids = $this->glyphIdBuf ??= $c->new('CGGlyph[1]');
+        $ids[0] = $glyph;
         $bounds = $this->glyphBoundsBuf ??= $c->new('CGRect[1]');
         $c->CTFontGetBoundingRectsForGlyphs($font, 0, $ids, $bounds, 1);
         $b = $bounds[0];
@@ -320,14 +377,17 @@ final class CoreText implements \MyPHP\Platform\Fonts
             return null; // a color glyph is its own picture: no outline or blur of it
         }
         $smooth = $stroke <= 0 && $blur <= 0 && $shade >= 0 && !$color && ($this->smooth ??= self::fontSmoothing());
-        $pad = ($smooth ? 2 : 1) + (int)ceil($stroke * $s) + (int)ceil(3 * $blur * $s); // smoothing spreads a glyph up to a pixel further, an outline its width, a blur three sigmas
-        $x0 = (int)floor($b->origin->x * $s + $dx) - $pad;
-        $y0 = (int)floor($b->origin->y * $s) - $pad;
-        $w = (int)ceil(($b->origin->x + $b->size->w) * $s + $dx) + $pad - $x0;
-        $h = (int)ceil(($b->origin->y + $b->size->h) * $s) + $pad - $y0;
+        $pad = ($smooth ? 2 : 1) + (int) ceil($stroke * $s) + (int) ceil(3 * $blur * $s); // smoothing spreads a glyph up to a pixel further, an outline its width, a blur three sigmas
+        $x0 = (int) floor(($b->origin->x * $s) + $dx) - $pad;
+        $y0 = (int) floor($b->origin->y * $s) - $pad;
+        $w = (int) ceil((($b->origin->x + $b->size->w) * $s) + $dx) + $pad - $x0;
+        $h = (int) ceil(($b->origin->y + $b->size->h) * $s) + $pad - $y0;
         $bpp = $color ? 4 : 1;
-        $ctx = ($color ? $c->CGBitmapContextCreate(null, $w, $h, 8, 4 * $w, $this->srgb, self::RGBA_PREMULTIPLIED) : $c->CGBitmapContextCreate(null, $w, $h, 8, $w, null, self::ALPHA_ONLY))
-            ?? throw new RuntimeException('CGBitmapContextCreate');
+        $ctx = (
+            $color
+                ? $c->CGBitmapContextCreate(null, $w, $h, 8, 4 * $w, $this->srgb, self::RGBA_PREMULTIPLIED)
+                : $c->CGBitmapContextCreate(null, $w, $h, 8, $w, null, self::ALPHA_ONLY)
+        ) ?? throw new RuntimeException('CGBitmapContextCreate');
         $c->CGContextSetShouldAntialias($ctx, true);
         $c->CGContextSetShouldSmoothFonts($ctx, $smooth);
         // Placed where the pen is within its pixel, $dx, as Core Graphics places glyphs (positions()): unquantized, as this does that.
@@ -362,9 +422,19 @@ final class CoreText implements \MyPHP\Platform\Fonts
         $addr = Mem::addr($rows);
         Mem::copy($addr, Mem::addr($c->CGBitmapContextGetData($ctx)), $bpp * $w * $h);
         $c->CGContextRelease($ctx);
-        if ($blur > 0) { Gaussian::blur($addr, $w, $h, $blur * $s); }
+        if ($blur > 0) {
+            Gaussian::blur($addr, $w, $h, $blur * $s);
+        }
         if ($cutOut && $stroke > 0) { // the glyph taken out of its outline, blurred or not: drawn over it so as to clear it
-            $cut = $c->CGBitmapContextCreate($c->cast('void*', $addr), $w, $h, 8, $w, null, self::ALPHA_ONLY) ?? throw new RuntimeException('CGBitmapContextCreate');
+            $cut = $c->CGBitmapContextCreate(
+                $c->cast('void*', $addr),
+                $w,
+                $h,
+                8,
+                $w,
+                null,
+                self::ALPHA_ONLY,
+            ) ?? throw new RuntimeException('CGBitmapContextCreate');
             $c->CGContextTranslateCTM($cut, $dx - $x0, -$y0);
             $c->CGContextScaleCTM($cut, $s, $s);
             $c->CGContextSetBlendMode($cut, 23); // kCGBlendModeDestinationOut
@@ -427,7 +497,8 @@ final class CoreText implements \MyPHP\Platform\Fonts
     private function lineTo(float $x, float $y): void
     {
         $this->segs[] = [$this->atX, $this->atY, $x, $y];
-        $this->atX = $x; $this->atY = $y;
+        $this->atX = $x;
+        $this->atY = $y;
     }
 
     /** The point at $t of the Bézier curve of control points $cp. @param list<array{0: float, 1: float}> $cp @return array{0: float, 1: float} */
@@ -435,7 +506,10 @@ final class CoreText implements \MyPHP\Platform\Fonts
     {
         for ($n = count($cp) - 1; $n > 0; $n--) {
             for ($k = 0; $k < $n; $k++) {
-                $cp[$k] = [$cp[$k][0] + ($cp[$k + 1][0] - $cp[$k][0]) * $t, $cp[$k][1] + ($cp[$k + 1][1] - $cp[$k][1]) * $t];
+                $cp[$k] = [
+                    $cp[$k][0] + (($cp[$k + 1][0] - $cp[$k][0]) * $t),
+                    $cp[$k][1] + (($cp[$k + 1][1] - $cp[$k][1]) * $t),
+                ];
             }
         }
         return $cp[0];

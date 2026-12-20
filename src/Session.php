@@ -1,8 +1,8 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
-
 
 /**
  * A website data store of pages: their cookies, local and
@@ -37,8 +37,10 @@ final class Session
     /** @var array<string, self> the sessions newSession made, by name */
     private static array $named = [];
 
-    private function __construct(private readonly string $name, private readonly bool $ephemeral)
-    {
+    private function __construct(
+        private readonly string $name,
+        private readonly bool $ephemeral,
+    ) {
         $this->cookies = new CookiesModule($this);
     }
 
@@ -58,7 +60,9 @@ final class Session
     public static function newSession(string $name): self
     {
         if ($name === '') {
-            throw new \InvalidArgumentException('myphp: newSession needs a name; defaultSession() returns the default session');
+            throw new \InvalidArgumentException(
+                'myphp: newSession needs a name; defaultSession() returns the default session',
+            );
         }
         return self::$named[$name] ??= new self($name, false);
     }
@@ -110,10 +114,20 @@ final class Session
     public static function id(string $name): string
     {
         $b = substr(hash('sha256', "myphp session $name", true), 0, 16);
-        $b[6] = chr(ord($b[6]) & 0x0f | 0x80);
-        $b[8] = chr(ord($b[8]) & 0x3f | 0x80);
+        $b[6] = chr((ord($b[6]) & 0x0f) | 0x80);
+        $b[8] = chr((ord($b[8]) & 0x3f) | 0x80);
         $h = bin2hex($b);
-        return substr($h, 0, 8) . '-' . substr($h, 8, 4) . '-' . substr($h, 12, 4) . '-' . substr($h, 16, 4) . '-' . substr($h, 20);
+        return (
+            substr($h, 0, 8)
+            . '-'
+            . substr($h, 8, 4)
+            . '-'
+            . substr($h, 12, 4)
+            . '-'
+            . substr($h, 16, 4)
+            . '-'
+            . substr($h, 20)
+        );
     }
 
     /**
@@ -133,7 +147,15 @@ final class Session
                 $dataDir = App::path(PathName::UserData) . '/Sessions/' . self::id($this->name);
                 $cacheDir = App::path(PathName::Cache) . '/Sessions/' . self::id($this->name);
             }
-            $this->store = self::controller()->newDataStore(new Platform\DataStoreOptions($this->ephemeral ? '' : self::id($this->name), $this->ephemeral, $dataDir, $cacheDir));
+            $this->store = self::controller()
+                ->newDataStore(
+                    new Platform\DataStoreOptions(
+                        $this->ephemeral ? '' : self::id($this->name),
+                        $this->ephemeral,
+                        $dataDir,
+                        $cacheDir,
+                    ),
+                );
         }
         return $this->store;
     }
@@ -141,7 +163,10 @@ final class Session
     /** @internal the backend's controller of the stores, which needs the running app */
     public static function controller(): Platform\AppController
     {
-        App::running() || throw new \RuntimeException('myphp: sessions and cookies need the running app (call them from App::whenReady)');
+        App::running()
+            || throw new \RuntimeException(
+                'myphp: sessions and cookies need the running app (call them from App::whenReady)',
+            );
         return App::backend()->app();
     }
 

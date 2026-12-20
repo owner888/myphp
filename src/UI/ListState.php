@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -120,14 +121,16 @@ final class ListState implements Scrollable
             throw new \LogicException('a ListState shown by two lists'); // the place, the heights and the choice are one list's
         }
         [$this->owner, $this->ownerContext] = [$n, $c];
-        $this->ownerPass = $c->runtime === null ? -1 : $c->runtime->frameNumber * 8 + $c->runtime->pass;
+        $this->ownerPass = $c->runtime === null ? -1 : ($c->runtime->frameNumber * 8) + $c->runtime->pass;
     }
 
     /** The list built with this state in the current pass of $c, or null: one hidden, or not built yet, is none. */
     private function current(Context $c): ?Node
     {
         $rt = $c->runtime;
-        return $rt !== null && $this->ownerContext === $c && $this->ownerPass === $rt->frameNumber * 8 + $rt->pass ? $this->owner : null;
+        return $rt !== null && $this->ownerContext === $c && $this->ownerPass === (($rt->frameNumber * 8) + $rt->pass)
+            ? $this->owner
+            : null;
     }
 
     /** Whether the list, table or outline using this state has the keyboard focus; false when it was not built in the current pass of $c, as when hidden. Call it after building the list, or while building its rows. */
@@ -174,7 +177,10 @@ final class ListState implements Scrollable
     public function sortClicked(string $id, bool $add): void
     {
         if ($this->sortBy === null) {
-            $this->sort = new SortOrder($id, $this->sort !== null && $this->sort->column === $id && !$this->sort->descending);
+            $this->sort = new SortOrder(
+                $id,
+                $this->sort !== null && $this->sort->column === $id && !$this->sort->descending,
+            );
         } else {
             $by = $this->sortBy;
             $i = array_find_key($by, static fn(SortOrder $o): bool => $o->column === $id);
@@ -196,14 +202,18 @@ final class ListState implements Scrollable
     /** Keeps $sort, with $sortBy, the first column $sortBy sorts by, or null when it sorts by none. @internal */
     public function syncSort(): void
     {
-        if ($this->sortBy !== null) { $this->sort = $this->sortBy[0] ?? null; }
+        if ($this->sortBy !== null) {
+            $this->sort = $this->sortBy[0] ?? null;
+        }
     }
 
     /** The place of column $id among those the rows are sorted by, from 0, and whether descending; null when they are not sorted by it. @return ?array{0: int, 1: bool} */
     public function sortPlace(string $id): ?array
     {
         foreach ($this->sortBy ?? ($this->sort !== null ? [$this->sort] : []) as $i => $o) {
-            if ($o->column === $id) { return [$i, $o->descending]; }
+            if ($o->column === $id) {
+                return [$i, $o->descending];
+            }
         }
         return null;
     }
@@ -213,12 +223,15 @@ final class ListState implements Scrollable
     {
         $this->columns->widths[$col->id()] = $col->clampWidth($w);
     }
+
     private bool $didSubmit = false;
     private ?int $target = null;
     /** A row to show aligned (Node::CENTER or END) once Layout has measured it: [row, align], or null. @internal */
     public ?array $aligning = null;
+
     /** How far from where it was a list looks for an item's key when its rows changed. */
     private const SEARCH = 1000;
+
     /** The key of the anchor row last frame, and the row chosen then with its key: rows coming or going above them move them with their items (the reference implementation's anchorKey, selRow, selKey). */
     private int|string|null $anchorKey = null;
     private int $anchorRow = 0;
@@ -240,12 +253,21 @@ final class ListState implements Scrollable
         if ($this->key === null || $count === 0) {
             return;
         }
-        if ($this->anchorKey !== null && ($j = $this->find($this->anchorKey, $this->anchorRow, $count)) !== null && $j !== $this->anchorRow) {
+        if (
+            $this->anchorKey !== null
+            && ($j = $this->find($this->anchorKey, $this->anchorRow, $count)) !== null
+            && $j !== $this->anchorRow
+        ) {
             // Rows came or went above it: the heights known move with the rows around it, and the place with its item, by as much as the wheel or the app moved it since.
             $this->shiftHeights($j - $this->anchorRow);
             $this->row = max(0, min($count - 1, $this->row + $j - $this->anchorRow));
         }
-        if ($this->selected !== null && $this->selected === $this->selRow && $this->selKey !== null && ($this->selection === null || $this->selection->has($this->selKey))) {
+        if (
+            $this->selected !== null
+            && $this->selected === $this->selRow
+            && $this->selKey !== null
+            && ($this->selection === null || $this->selection->has($this->selKey))
+        ) {
             $this->selected = $this->selRow = $this->find($this->selKey, $this->selected, $count) ?? -1;
         }
     }
@@ -254,9 +276,13 @@ final class ListState implements Scrollable
     public function remember(): void
     {
         $this->anchorRow = $this->row;
-        $this->anchorKey = $this->key !== null && !$this->keepOffset && $this->row < $this->count ? $this->keyOf($this->row) : null;
+        $this->anchorKey =
+            $this->key !== null && !$this->keepOffset && $this->row < $this->count ? $this->keyOf($this->row) : null;
         $this->selRow = $this->selected ?? -1;
-        $this->selKey = $this->key !== null && $this->selRow >= 0 && $this->selRow < $this->count ? $this->keyOf($this->selRow) : null;
+        $this->selKey =
+            $this->key !== null && $this->selRow >= 0 && $this->selRow < $this->count
+                ? $this->keyOf($this->selRow)
+                : null;
     }
 
     /** The row whose key is $k, looking around row $near. */
@@ -282,16 +308,24 @@ final class ListState implements Scrollable
     {
         $heights = [];
         foreach ($this->heights as $row => $h) {
-            if ($row + $d >= 0) { $heights[$row + $d] = $h; }
+            if (($row + $d) >= 0) {
+                $heights[$row + $d] = $h;
+            }
         }
         $this->heights = $heights;
         $known = '';
         for ($byte = 0, $n = strlen($this->known); $byte < $n; $byte++) {
-            if (($bits = ord($this->known[$byte])) === 0) { continue; }
+            if (($bits = ord($this->known[$byte])) === 0) {
+                continue;
+            }
             for ($b = 0; $b < 8; $b++) {
-                if (($bits & (1 << $b)) === 0 || ($row = ($byte << 3) + $b + $d) < 0) { continue; }
+                if (($bits & (1 << $b)) === 0 || ($row = ($byte << 3) + $b + $d) < 0) {
+                    continue;
+                }
                 $at = $row >> 3;
-                if ($at >= strlen($known)) { $known .= str_repeat("\0", $at + 1 - strlen($known)); }
+                if ($at >= strlen($known)) {
+                    $known .= str_repeat("\0", $at + 1 - strlen($known));
+                }
                 $known[$at] = chr(ord($known[$at]) | (1 << ($row & 7)));
             }
         }
@@ -313,20 +347,29 @@ final class ListState implements Scrollable
     public function measured(int $row, float $h): void
     {
         if (!$this->isMeasured($row)) {
-            $this->estimate = ($this->estimate * $this->measuredCount + $h) / ($this->measuredCount + 1);
+            $this->estimate = (($this->estimate * $this->measuredCount) + $h) / ($this->measuredCount + 1);
             $this->measuredCount++;
             $byte = $row >> 3;
-            if ($byte >= strlen($this->known)) { $this->known .= str_repeat("\0", $byte + 1 - strlen($this->known)); }
+            if ($byte >= strlen($this->known)) {
+                $this->known .= str_repeat("\0", $byte + 1 - strlen($this->known));
+            }
             $this->known[$byte] = chr(ord($this->known[$byte]) | (1 << ($row & 7)));
         }
         $this->default ??= $h;
-        if ($h === $this->default) { unset($this->heights[$row]); } else { $this->heights[$row] = $h; }
+        if ($h === $this->default) {
+            unset($this->heights[$row]);
+        } else {
+            $this->heights[$row] = $h;
+        }
     }
 
     /** Forgets every height measured: the rows changed under the list (a log reopened). */
     public function forgetHeights(): void
     {
-        $this->heights = []; $this->known = ''; $this->default = null; $this->measuredCount = 0;
+        $this->heights = [];
+        $this->known = '';
+        $this->default = null;
+        $this->measuredCount = 0;
     }
 
     private function isMeasured(int $row): bool
@@ -337,7 +380,10 @@ final class ListState implements Scrollable
 
     public function scrollBy(float $dy): void
     {
-        if ($dy != 0) { $this->aligning = null; $this->atEnd = false; } // the user, or the app, took over: a list following its end follows it again once Layout finds it there
+        if ($dy != 0) {
+            $this->aligning = null;
+            $this->atEnd = false;
+        } // the user, or the app, took over: a list following its end follows it again once Layout finds it there
         $this->offset += $dy;
         while ($this->offset < 0 && $this->row > 0 && $this->isMeasured($this->row - 1)) {
             $this->row--;
@@ -345,7 +391,7 @@ final class ListState implements Scrollable
         }
         // Rows above not measured yet: the place stays on the row it knows, the view's top above it, and the list builds the
         // rows there, which Layout measures and counts the place from, so that a step moves the rows by the step.
-        while ($this->row < $this->count - 1 && $this->offset >= $this->step($this->row)) {
+        while ($this->row < ($this->count - 1) && $this->offset >= $this->step($this->row)) {
             $this->offset -= $this->step($this->row);
             $this->row++;
         }
@@ -358,7 +404,9 @@ final class ListState implements Scrollable
         for ($i = $this->row; $i < $this->count && $below < $this->viewport; $i++) {
             $below += $this->step($i);
         }
-        if ($i === $this->count) { $below -= $this->rowGap; } // no gap after the last row
+        if ($i === $this->count) {
+            $below -= $this->rowGap;
+        } // no gap after the last row
         if ($below < $this->viewport) {
             $this->scrollBack($this->viewport - $below);
         }
@@ -393,8 +441,13 @@ final class ListState implements Scrollable
         $this->target = null;
         $this->row = $row;
         $room = $this->viewport - $this->height($row);
-        $this->offset = match ($align) { Node::CENTER => -$room / 2, Node::END => -$room, default => 0.0 };
-        $under = $align === Node::START && $this->header !== null && !$this->isHeader($row) && $this->headerAbove($row) >= 0; // at the top, under its section's header, which stays there
+        $this->offset = match ($align) {
+            Node::CENTER => -$room / 2,
+            Node::END => -$room,
+            default => 0.0,
+        };
+        $under =
+            $align === Node::START && $this->header !== null && !$this->isHeader($row) && $this->headerAbove($row) >= 0; // at the top, under its section's header, which stays there
         $this->aligning = $align === Node::START && !$under ? null : [$row, $align]; // where the estimates put it; Layout aligns it as measured
         $this->scrollBy(0);
     }
@@ -402,10 +455,12 @@ final class ListState implements Scrollable
     /** Scrolls to $y points through the rows as extent() counts them: the thumb of the scroll bar dragged there. */
     public function scrollToOffset(float $y): void
     {
-        $this->target = null; $this->aligning = null; $this->scrolled = true;
+        $this->target = null;
+        $this->aligning = null;
+        $this->scrolled = true;
         $est = max(1.0, $this->estimate);
-        $this->row = max(0, min($this->count - 1, (int)floor($y / $est)));
-        $this->offset = $y - $this->row * $est;
+        $this->row = max(0, min($this->count - 1, (int) floor($y / $est)));
+        $this->offset = $y - ($this->row * $est);
         $this->scrollBy(0);
     }
 
@@ -446,13 +501,14 @@ final class ListState implements Scrollable
     /** Scrolls as little as needed to bring row $row into view. */
     public function scrollIntoView(int $row): void
     {
-        $this->target = null; $this->scrolled = true;
+        $this->target = null;
+        $this->scrolled = true;
         $row = max(0, min($this->count - 1, $row));
-        if ($row < $this->row || ($row === $this->row && $this->offset > 0)) {
+        if ($row < $this->row || $row === $this->row && $this->offset > 0) {
             $this->scrollTo($row, false); // at the top, under its section's header
             return;
         }
-        if ($this->viewport > 0 && ($row - $this->row) * $this->estimate > 50 * $this->viewport) {
+        if ($this->viewport > 0 && (($row - $this->row) * $this->estimate) > (50 * $this->viewport)) {
             $this->scrollTo($row, false, Node::END); // far below: do not walk every row in between
             return;
         }
@@ -475,7 +531,9 @@ final class ListState implements Scrollable
     public function headerAbove(int $row): int
     {
         for ($j = min($row, $this->count - 1); $j >= 0; $j--) {
-            if (($this->header)($j)) { return $j; }
+            if (($this->header)($j)) {
+                return $j;
+            }
         }
         return -1;
     }
@@ -483,10 +541,14 @@ final class ListState implements Scrollable
     /** $row, or past a header the nearest row that is not one, going $dir (1 down, -1 up), else the other way; -1 for none. */
     private function rowOff(int $row, int $dir): int
     {
-        if ($this->header === null || $row < 0) { return $row; }
+        if ($this->header === null || $row < 0) {
+            return $row;
+        }
         foreach ([$dir, -$dir] as $d) {
             for ($j = $row; $j >= 0 && $j < $this->count; $j += $d) {
-                if (!($this->header)($j)) { return $j; }
+                if (!($this->header)($j)) {
+                    return $j;
+                }
             }
         }
         return -1;
@@ -512,19 +574,31 @@ final class ListState implements Scrollable
     /** Chooses row $row as a click with $mods (Key::SHIFT, Key::COMMAND) does: choose() without a selection. */
     public function click(int $row, int $mods): void
     {
-        if ($this->selection === null) { $this->choose($row); return; }
+        if ($this->selection === null) {
+            $this->choose($row);
+            return;
+        }
         $row = max(0, min($this->count - 1, $row));
-        if ($this->selection->click($row, $mods, $this->count, $this->keyOf(...), $this->selected)) { $this->noteChange(); }
+        if ($this->selection->click($row, $mods, $this->count, $this->keyOf(...), $this->selected)) {
+            $this->noteChange();
+        }
         $this->scrollIntoView($row);
     }
 
     /** Extends the choice from the pivot to $row with Shift and the keys; choose() without a selection. */
     public function extendTo(int $row): void
     {
-        if ($this->selection === null) { $this->choose($row); return; }
+        if ($this->selection === null) {
+            $this->choose($row);
+            return;
+        }
         $row = $this->rowOff(max(0, min($this->count - 1, $row)), $row >= ($this->selected ?? -1) ? 1 : -1);
-        if ($row < 0) { return; }
-        if ($this->selection->extend($row, $this->count, $this->keyOf(...))) { $this->noteChange(); }
+        if ($row < 0) {
+            return;
+        }
+        if ($this->selection->extend($row, $this->count, $this->keyOf(...))) {
+            $this->noteChange();
+        }
         $this->selected = $row;
         $this->scrollIntoView($row);
     }
@@ -532,20 +606,32 @@ final class ListState implements Scrollable
     /** Chooses every row (Cmd+A), with a selection. */
     public function selectAll(): void
     {
-        if ($this->selection === null) { return; }
+        if ($this->selection === null) {
+            return;
+        }
         $changed = false;
         for ($j = 0; $j < $this->count; $j++) {
-            if (!$this->isHeader($j)) { $changed = $this->selection->set($this->keyOf($j), true) || $changed; } // headers are not chosen
+            if (!$this->isHeader($j)) {
+                $changed = $this->selection->set($this->keyOf($j), true) || $changed;
+            } // headers are not chosen
         }
-        if ($changed) { $this->noteChange(); }
+        if ($changed) {
+            $this->noteChange();
+        }
     }
 
     /** The rows a drag from row $i moves: those chosen when it is one of them, else row $i. @return list<int> */
     public function draggedRows(int $i): array
     {
-        if ($this->selection === null || !$this->chosen($i)) { return [$i]; }
+        if ($this->selection === null || !$this->chosen($i)) {
+            return [$i];
+        }
         $rows = [];
-        for ($j = 0; $j < $this->count; $j++) { if ($this->chosen($j)) { $rows[] = $j; } }
+        for ($j = 0; $j < $this->count; $j++) {
+            if ($this->chosen($j)) {
+                $rows[] = $j;
+            }
+        }
         return $rows;
     }
 
@@ -564,7 +650,8 @@ final class ListState implements Scrollable
     /** The choice changed: changed() reports it, and the list's node as it is built next. */
     private function noteChange(): void
     {
-        $this->didChange = true; $this->changes++;
+        $this->didChange = true;
+        $this->changes++;
     }
 
     /** @internal Whether the choice changed since the list was last built, which its node's changed() reports, once. */
@@ -611,7 +698,7 @@ final class ListState implements Scrollable
     public function extent(): array
     {
         $content = $this->count * $this->estimate;
-        return [$this->row * $this->estimate + $this->offset, max(0.0, $content - $this->viewport), $this->viewport];
+        return [($this->row * $this->estimate) + $this->offset, max(0.0, $content - $this->viewport), $this->viewport];
     }
 
     public function glide(float $dt, int $now): bool
@@ -620,9 +707,9 @@ final class ListState implements Scrollable
             return false;
         }
         $to = min($this->target, $this->count - 1);
-        if ($this->viewport > 0 && abs($to - $this->row) * $this->estimate > 4 * $this->viewport) {
+        if ($this->viewport > 0 && (abs($to - $this->row) * $this->estimate) > (4 * $this->viewport)) {
             // Far away: jump to three views short of the target and glide the rest.
-            $views = (int)(3 * $this->viewport / max(1.0, $this->estimate));
+            $views = (int) ((3 * $this->viewport) / max(1.0, $this->estimate));
             $this->row = $to > $this->row ? $to - $views : $to + $views;
             $this->offset = 0;
         }

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -67,12 +68,19 @@ trait ContextMotion
             if ($ch->moving || $ch->pending || $ch->value != $target) {
                 $ch->rested = $rt->frameNumber;
             }
-            $ch->value = $target; $ch->velocity = 0.0; $ch->target = $target; $ch->moving = false; $ch->pending = false;
+            $ch->value = $target;
+            $ch->velocity = 0.0;
+            $ch->target = $target;
+            $ch->moving = false;
+            $ch->pending = false;
             $ch->at = $now;
             return $target;
         }
         if ($target != $ch->goal() && $a->delay > 0) {
-            $ch->pending = true; $ch->pendingTo = $target; $ch->pendingAt = $now + Motion::ns($a->delay); $ch->pendingAnim = $a;
+            $ch->pending = true;
+            $ch->pendingTo = $target;
+            $ch->pendingAt = $now + Motion::ns($a->delay);
+            $ch->pendingAnim = $a;
         } elseif ($target != $ch->goal()) {
             $ch->pending = false;
             $ch->retarget($target, $a);
@@ -121,7 +129,12 @@ trait ContextMotion
                 $ch->velocity = 0.0;
             }
         }
-        $ch->value = $value; $ch->target = $value; $ch->moving = false; $ch->pending = false; $ch->jumped = true; $ch->at = $now;
+        $ch->value = $value;
+        $ch->target = $value;
+        $ch->moving = false;
+        $ch->pending = false;
+        $ch->jumped = true;
+        $ch->at = $now;
         return $value;
     }
 
@@ -157,7 +170,10 @@ trait ContextMotion
         if ($rt === null) {
             return false;
         }
-        $rested = ($rt->motions[$n->id][$key] ?? null)?->rested ?? ($rt->colorMotions[$n->id][$key] ?? null)?->k->rested ?? ($rt->sequences[$n->id][$key] ?? null)?->rested;
+        $rested =
+            ($rt->motions[$n->id][$key] ?? null)?->rested
+            ?? ($rt->colorMotions[$n->id][$key] ?? null)?->k->rested
+            ?? ($rt->sequences[$n->id][$key] ?? null)?->rested;
         return $rested === $rt->frameNumber;
     }
 
@@ -194,7 +210,13 @@ trait ContextMotion
         if ($m === null) {
             $rt->colorMotions[$n->id][$key] = new class($target, new MotionChannel(1.0, $now)) {
                 public array $from, $to, $shown;
-                public function __construct(array $t, public MotionChannel $k) { $this->from = $this->to = $this->shown = $t; }
+
+                public function __construct(
+                    array $t,
+                    public MotionChannel $k,
+                ) {
+                    $this->from = $this->to = $this->shown = $t;
+                }
             };
             return $target;
         }
@@ -230,8 +252,12 @@ trait ContextMotion
      * including when the preference changes mid-sequence.
      * @param list<Keyframe> $frames
      */
-    public function keyframes(Node $n, string|int $key, array $frames, KeyframeOptions $o = new KeyframeOptions()): float
-    {
+    public function keyframes(
+        Node $n,
+        string|int $key,
+        array $frames,
+        KeyframeOptions $o = new KeyframeOptions(),
+    ): float {
         if (count($frames) < 2 || $frames[0]->at != 0) {
             throw new InvalidArgumentException('keyframes needs at least two frames starting at zero');
         }
@@ -242,7 +268,9 @@ trait ContextMotion
             }
         }
         if ($o->repeat < KeyframeOptions::REPEAT_FOREVER || $o->delay < 0 || $o->repeatDelay < 0) {
-            throw new InvalidArgumentException('keyframe repeat must be REPEAT_FOREVER or nonnegative, and delays nonnegative');
+            throw new InvalidArgumentException(
+                'keyframe repeat must be REPEAT_FOREVER or nonnegative, and delays nonnegative',
+            );
         }
         $rt = $this->runtime;
         if ($rt === null) {
@@ -256,7 +284,9 @@ trait ContextMotion
         }
         if ($s->done) {
         } elseif ($rt->reduceMotion) {
-            $s->value = $s->final(); $s->done = true; $s->rested = $rt->frameNumber;
+            $s->value = $s->final();
+            $s->done = true;
+            $s->rested = $rt->frameNumber;
         } else {
             [$s->value, $s->done] = $s->sample($now);
             if ($s->done) {
@@ -304,7 +334,9 @@ trait ContextMotion
     public function timeline(Node $n, string|int $key, TimelineOptions $o = new TimelineOptions()): Timeline
     {
         if ($o->repeat < KeyframeOptions::REPEAT_FOREVER || $o->delay < 0 || $o->repeatDelay < 0) {
-            throw new InvalidArgumentException('a timeline repeat must be REPEAT_FOREVER or nonnegative, and its delays nonnegative');
+            throw new InvalidArgumentException(
+                'a timeline repeat must be REPEAT_FOREVER or nonnegative, and its delays nonnegative',
+            );
         }
         if ($o->seek !== null && $o->progress !== null) {
             throw new InvalidArgumentException('a timeline takes seek or progress, not both');
@@ -315,7 +347,11 @@ trait ContextMotion
         }
         $st = $rt->timelines[$n->id][$key] ??= new TimelineState();
         if ($st->node === $n && $st->frame === $rt->frameNumber && $st->pass === $rt->pass) {
-            throw new \LogicException('a node asked for its timeline ' . var_export($key, true) . ' twice in one build: give each timeline a key of its own');
+            throw new \LogicException(
+                'a node asked for its timeline '
+                . var_export($key, true)
+                . ' twice in one build: give each timeline a key of its own',
+            );
         }
         $st->node = $n;
         return new Timeline($rt, $st, $o);
@@ -357,7 +393,7 @@ trait ContextMotion
      *         bounds: [0, 0, 0, 400], snap: Motion::nearest([0, 0], [0, 200], [0, 400])));
      * @param ?array{0: float, 1: float} $offset
      */
-    public function draggable(Node $n, ?array &$offset = null, DraggableOptions $o = new DraggableOptions): Node
+    public function draggable(Node $n, ?array &$offset = null, DraggableOptions $o = new DraggableOptions()): Node
     {
         $axes = $o->axis;
         if (($axes & ~(Node::HORIZONTAL | Node::VERTICAL)) !== 0) {
@@ -384,22 +420,26 @@ trait ContextMotion
             return $n;
         }
         $now = $rt->now;
-        $r = $rt->dragRecs[$n->id] ??= new DragRec;
-        if ($r->frame === 0 || $r->frame + 1 < $rt->frameNumber) { // not dragged in the frame before: it shows at its offset at once
+        $r = $rt->dragRecs[$n->id] ??= new DragRec();
+        if ($r->frame === 0 || ($r->frame + 1) < $rt->frameNumber) { // not dragged in the frame before: it shows at its offset at once
             $own = $r->own;
-            $r = $rt->dragRecs[$n->id] = new DragRec;
+            $r = $rt->dragRecs[$n->id] = new DragRec();
             $r->own = $own;
         }
         if ($offset === null) {
             $offset = &$r->own;
         }
         self::finite('drag offset', ...$offset);
-        if ($r->frame === 0 || $r->frame + 1 < $rt->frameNumber) {
+        if ($r->frame === 0 || ($r->frame + 1) < $rt->frameNumber) {
             $r->hold($offset, $now);
         }
-        $r->frame = $rt->frameNumber; $r->axes = $axes; $r->rigid = $o->rigid;
+        $r->frame = $rt->frameNumber;
+        $r->axes = $axes;
+        $r->rigid = $o->rigid;
         $r->bounded = $o->bounds !== null;
-        if ($r->bounded) { $r->bounds = $o->bounds; }
+        if ($r->bounded) {
+            $r->bounds = $o->bounds;
+        }
         $n->draggable = true;
         $r->advance($now);
         $shown = $r->shown();
@@ -414,9 +454,13 @@ trait ContextMotion
         $held = $press !== null && $press['down'];
         $ended = $press !== null && !$press['down'] && $press['released']; // a press that began and ended since the last frame
         if (!$r->pressing && ($held || $ended)) { // the press holds it where it shows
-            $r->pressing = true; $r->caught = $r->moving(); $r->from = $shown;
+            $r->pressing = true;
+            $r->caught = $r->moving();
+            $r->from = $shown;
             $r->hold($shown, $now);
-            if ($r->caught) { $set($shown); }
+            if ($r->caught) {
+                $set($shown);
+            }
         }
         $space = $rt->parentSpace($n->id);
         if ($r->pressing && $press !== null && $press['track']->far && $space !== null) { // it follows the pointer, from where the press took it
@@ -435,11 +479,19 @@ trait ContextMotion
                 $v = [0.0, 0.0];
                 if ($far && $ended && $space !== null) {
                     $d = $press['track'];
-                    $v = self::fling($space->vectorAt($d->ox + $d->wx, $d->oy + $d->wy, $press['v'][0], $press['v'][1]));
+                    $v = self::fling($space->vectorAt(
+                        $d->ox + $d->wx,
+                        $d->oy + $d->wy,
+                        $press['v'][0],
+                        $press['v'][1],
+                    ));
                 }
                 $to = $shown;
                 if ($o->snap !== null) {
-                    $to = ($o->snap)($r->clamp([Motion::project($shown[0], $v[0]), Motion::project($shown[1], $v[1])], $shown));
+                    $to = ($o->snap)($r->clamp([
+                        Motion::project($shown[0], $v[0]),
+                        Motion::project($shown[1], $v[1]),
+                    ], $shown));
                     self::finite('drag offset', ...$to);
                 }
                 $to = $r->clamp($to, $shown);
@@ -484,7 +536,7 @@ trait ContextMotion
     {
         $rt = $this->runtime;
         $r = $rt?->dragRecs[$n->id] ?? null;
-        if ($r === null || $r->frame + 1 < $rt->frameNumber) {
+        if ($r === null || ($r->frame + 1) < $rt->frameNumber) {
             return [0.0, 0.0];
         }
         $r->advance($rt->now);
@@ -509,7 +561,8 @@ trait ContextMotion
         if ($value === null) {
             return $n;
         }
-        $n->drags = true; $n->dragValue = $value;
+        $n->drags = true;
+        $n->dragValue = $value;
         $this->runtime?->dragSource($n, $value);
         return $n;
     }
@@ -540,7 +593,13 @@ trait ContextMotion
         $n->accepts = $type;
         $rt = $this->runtime;
         $d = $rt?->valueDrag;
-        if ($d !== null && !$d['native'] && !$d['canceled'] && $d['over'] === $n->id && Runtime::isOf($d['value'], $type)) {
+        if (
+            $d !== null
+            && !$d['native']
+            && !$d['canceled']
+            && $d['over'] === $n->id
+            && Runtime::isOf($d['value'], $type)
+        ) {
             $value = $d['value'];
             return true;
         }
@@ -561,7 +620,14 @@ trait ContextMotion
         }
         $p = $rt?->pressOf($n->id);
         $r = $rt?->dragRecs[$n->id] ?? null;
-        return $p !== null && $p['down'] && !$n->disabled && $r !== null && $r->frame + 1 >= $rt->frameNumber && $p['track']->far;
+        return (
+            $p !== null
+            && $p['down']
+            && !$n->disabled
+            && $r !== null
+            && ($r->frame + 1) >= $rt->frameNumber
+            && $p['track']->far
+        );
     }
 
     /** Whether $n's transition was moving it, or changing its colors, in the frame before: false once it is where it goes. */

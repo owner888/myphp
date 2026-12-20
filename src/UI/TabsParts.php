@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -7,7 +8,12 @@ namespace MyPHP\UI;
 final class TabsParts
 {
     /** @param int $selected the app's, which a choice changes */
-    public function __construct(public readonly Node $list, private readonly Context $c, private int &$selected, private readonly int $n) {}
+    public function __construct(
+        public readonly Node $list,
+        private readonly Context $c,
+        private int &$selected,
+        private readonly int $n,
+    ) {}
 
     /** Tab $i: a row taking the focus that chooses $i when clicked, or as the arrows, Home and End reach it; build in it, end() it, and style it from whether $i is the one chosen. */
     public function tab(int $i): Node

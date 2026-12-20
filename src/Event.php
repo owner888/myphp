@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -21,8 +22,10 @@ final class Event
     private static array $declared = [];
 
     /** Declares the event; names must be unique, and those starting with "myphp:" are myphp's own. */
-    public function __construct(public readonly string $name, public readonly string $payloadType = 'mixed')
-    {
+    public function __construct(
+        public readonly string $name,
+        public readonly string $payloadType = 'mixed',
+    ) {
         if (str_starts_with($name, 'myphp:')) {
             throw new InvalidArgumentException("myphp: event \"$name\": names starting with \"myphp:\" are reserved");
         }
@@ -45,7 +48,9 @@ final class Event
             throw new \RuntimeException('myphp: the window has been destroyed');
         }
         foreach ($w->pages() as $p) {
-            if (!$p->isUntrusted()) { $p->event($this->name, $payload); }
+            if (!$p->isUntrusted()) {
+                $p->event($this->name, $payload);
+            }
         }
     }
 
@@ -63,7 +68,9 @@ final class Event
     {
         foreach (Window::all() as $w) {
             foreach ($w->pages() as $p) {
-                if (!$p->isUntrusted()) { $p->event($this->name, $payload); } // but untrusted pages (PageOptions::$untrusted)
+                if (!$p->isUntrusted()) {
+                    $p->event($this->name, $payload);
+                } // but untrusted pages (PageOptions::$untrusted)
             }
         }
     }

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform;
@@ -89,7 +90,15 @@ interface Page
     public function print($window): void;
 
     /** @param mixed $window the native window @param array{0: float, 1: float, 2: float, 3: float} $margins */
-    public function printToPDF($window, float $width, float $height, bool $landscape, array $margins, bool $background, Closure $done): void;
+    public function printToPDF(
+        $window,
+        float $width,
+        float $height,
+        bool $landscape,
+        array $margins,
+        bool $background,
+        Closure $done,
+    ): void;
 
     public function allowsPictureInPicture(): ?bool;
 

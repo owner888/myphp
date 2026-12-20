@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform;
@@ -12,7 +13,10 @@ final class Menu
      *     of an interface laid out so: its items from the right, opening to
      *     the left of where it shows, its top right corner
      */
-    public function __construct(public array $items = [], public bool $rightToLeft = false) {}
+    public function __construct(
+        public array $items = [],
+        public bool $rightToLeft = false,
+    ) {}
 
     /**
      * Gives the items of the menu that it is a snapshot of, by id, $it's

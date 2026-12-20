@@ -1,4 +1,5 @@
 <?php
+
 // Copyright 2020 The Ebiten Authors
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
@@ -22,7 +23,21 @@ namespace MyPHP\UI\Shader\Ir;
 /** The kinds of an expression (shaderir's ExprType), as Go's values. @internal */
 final class ExprType
 {
-    public const BLANK = 0, NUMBER_EXPR = 1, UNIFORM_VARIABLE = 2, TEXTURE_VARIABLE = 3, LOCAL_VARIABLE = 4, STRUCT_MEMBER = 5,
-        BUILTIN_FUNC_EXPR = 6, SWIZZLING_EXPR = 7, FUNCTION_EXPR = 8, UNARY = 9, BINARY = 10, SELECTION = 11, CALL = 12,
-        FIELD_SELECTOR = 13, INDEX = 14;
+    public const
+        BLANK = 0,
+        NUMBER_EXPR = 1,
+        UNIFORM_VARIABLE = 2,
+        TEXTURE_VARIABLE = 3,
+        LOCAL_VARIABLE = 4,
+        STRUCT_MEMBER = 5,
+        BUILTIN_FUNC_EXPR = 6,
+        SWIZZLING_EXPR = 7,
+        FUNCTION_EXPR = 8,
+        UNARY = 9,
+        BINARY = 10,
+        SELECTION = 11,
+        CALL = 12,
+        FIELD_SELECTOR = 13,
+        INDEX = 14
+    ;
 }

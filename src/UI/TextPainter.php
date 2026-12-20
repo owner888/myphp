@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -7,10 +8,27 @@ namespace MyPHP\UI;
 interface TextPainter extends TextMetrics
 {
     /** Paints $text at $size from ($x, $y), the line's top left, in $rgb at $alpha; $style is Font bits. */
-    public function paint(DisplayList $list, string $text, float $size, float $x, float $y, int $rgb, float $alpha = 1.0, int $style = 0): void;
+    public function paint(
+        DisplayList $list,
+        string $text,
+        float $size,
+        float $x,
+        float $y,
+        int $rgb,
+        float $alpha = 1.0,
+        int $style = 0,
+    ): void;
 
     /** Paints $text as paint does, each glyph in the color $colorAt(int $byte): array{0: int, 1: float} gives for the byte of $text its cluster starts at (the reference implementation's TextLine with a color a cluster). */
-    public function paintRuns(DisplayList $list, string $text, float $size, float $x, float $y, int $style, \Closure $colorAt): void;
+    public function paintRuns(
+        DisplayList $list,
+        string $text,
+        float $size,
+        float $x,
+        float $y,
+        int $style,
+        \Closure $colorAt,
+    ): void;
 
     /**
      * Paints the glyphs of $l, its top left at ($x, $y), each in the color
@@ -21,7 +39,16 @@ interface TextPainter extends TextMetrics
      * taken out of what they grew to (Node::textCutOut). A glyph of no
      * opacity is not drawn.
      */
-    public function paintLayout(DisplayList $list, \MyPHP\Text\Layout $l, float $x, float $y, \Closure $colorAt, float $stroke = 0.0, float $blur = 0.0, bool $cutOut = false): void;
+    public function paintLayout(
+        DisplayList $list,
+        \MyPHP\Text\Layout $l,
+        float $x,
+        float $y,
+        \Closure $colorAt,
+        float $stroke = 0.0,
+        float $blur = 0.0,
+        bool $cutOut = false,
+    ): void;
 
     /**
      * The coverage of $glyphs (Context::shape) drawn with the pen at ($x,

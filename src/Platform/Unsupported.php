@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform;
@@ -19,7 +20,9 @@ final class Unsupported extends \RuntimeException
     public static function requireProcesses(string $what): void
     {
         if (\MyPHP\App::isIOS() || \MyPHP\App::isTvOS() || \MyPHP\App::isVisionOS()) {
-            throw new self("$what starts a program, which an app of this platform may not: its sandbox has no fork or exec");
+            throw new self(
+                "$what starts a program, which an app of this platform may not: its sandbox has no fork or exec",
+            );
         }
     }
 }

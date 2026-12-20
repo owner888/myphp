@@ -20,14 +20,14 @@ Generated for MyPHP 1.217.1. Do not edit generated declarations. `D\` = `MyPHP\U
 - `public function cornerRadius(float $radius): static;`
 - `public function datePickerStyle(\DatePickerStyle $style): static;` — How the DatePickers inside draw: a field (compact, field) or the calendar (graphical).
 - `public function defaultFocus(): static;` — The keyboard focus as the view first shows, as SwiftUI's defaultFocus: a terminal, an editor, ready to type in.
-- `public function distortionEffect(\MyPHP\UI\Shader\Shader $shader, CGSize $maxSampleOffset, array $uniforms = []): static;` — Moves each pixel of the view where $shader's DistortionEffect samples it, up to $maxSampleOffset away, as SwiftUI's distortionEffect. @param array<string, mixed> $uniforms
-- `public function draggable(\MyPHP\Transfer\Data|Closure|string $data, ?\MyPHP\Transfer\DragOptions $options = null, mixed $value = null): static;`
+- `public function distortionEffect( \MyPHP\UI\Shader\Shader $shader, CGSize $maxSampleOffset, array $uniforms = [], ): static;` — Moves each pixel of the view where $shader's DistortionEffect samples it, up to $maxSampleOffset away, as SwiftUI's distortionEffect. @param array<string, mixed> $uniforms
+- `public function draggable( \MyPHP\Transfer\Data|Closure|string $data, ?\MyPHP\Transfer\DragOptions $options = null, mixed $value = null, ): static;`
 - `public function drawingGroup(bool $opaque = false, int $colorMode = 0): static;`
-- `public function dropDestination(\MyPHP\Transfer\DropOptions|string $for, Closure $action, ?Closure $isTargeted = null): static;`
+- `public function dropDestination( \MyPHP\Transfer\DropOptions|string $for, Closure $action, ?Closure $isTargeted = null, ): static;`
 - `public function dynamicTypeSize(?\DynamicTypeSize $size): static;` — The app's text size, whatever the system's, as SwiftUI's dynamicTypeSize: DynamicTypeSize::xxLarge, say; null follows the system's again.
 - `public function environment(?string $locale = null, ?\LayoutDirection $layoutDirection = null): static;`
-- `public function fileExporter(bool &$isPresented, string $document = '', string $defaultFilename = 'untitled.txt', ?Closure $onCompletion = null): static;` — Opens the system save/export dialog when $isPresented is true, as SwiftUI's fileExporter.
-- `public function fileImporter(bool &$isPresented, array $allowedContentTypes = [], bool $allowsMultipleSelection = false, ?Closure $onCompletion = null): static;` — Opens the system file picker while $isPresented and calls $onCompletion(array $paths), as SwiftUI's fileImporter. @param list<\MyPHP\FileFilter> $allowedContentTypes
+- `public function fileExporter( bool &$isPresented, string $document = '', string $defaultFilename = 'untitled.txt', ?Closure $onCompletion = null, ): static;` — Opens the system save/export dialog when $isPresented is true, as SwiftUI's fileExporter.
+- `public function fileImporter( bool &$isPresented, array $allowedContentTypes = [], bool $allowsMultipleSelection = false, ?Closure $onCompletion = null, ): static;` — Opens the system file picker while $isPresented and calls $onCompletion(array $paths), as SwiftUI's fileImporter. @param list<\MyPHP\FileFilter> $allowedContentTypes
 - `public function findNavigator(bool &$isPresented, string &$text, int $matches = 0, int &$current = 0): static;`
 - `public function fullScreenCover(bool &$isPresented, Closure $content): static;` — A full-screen modal cover while $isPresented, as SwiftUI's fullScreenCover.
 - `public function gesture(\WindowDragGesture|DragGesture|MagnifyGesture|RotateGesture $gesture): static;` — A gesture of the view's: DragGesture(), MagnifyGesture(), RotateGesture(), or WindowDragGesture().
@@ -38,7 +38,7 @@ Generated for MyPHP 1.217.1. Do not edit generated declarations. `D\` = `MyPHP\U
 - `public function hidden(bool $hidden = true): static;`
 - `public function highPriorityGesture(\WindowDragGesture|DragGesture|MagnifyGesture|RotateGesture $gesture): static;` — Attaches a gesture that takes priority over child views' gestures, as SwiftUI's highPriorityGesture.
 - `public function horizontalRadioGroupLayout(): static;` — Radio buttons in a row rather than a column, as SwiftUI's horizontalRadioGroupLayout.
-- `public function ignoresSafeArea(\SafeAreaRegions $regions = \SafeAreaRegions::all, \Edge $edges = \Edge::all): static;` — Extends the view into the safe area, of $regions, on the sides of $edges where it touches it, as SwiftUI's ignoresSafeArea(_:edges:).
+- `public function ignoresSafeArea( \SafeAreaRegions $regions = \SafeAreaRegions::all, \Edge $edges = \Edge::all, ): static;` — Extends the view into the safe area, of $regions, on the sides of $edges where it touches it, as SwiftUI's ignoresSafeArea(_:edges:).
 - `public function italic(bool $on = true): static;`
 - `public function keyboardShortcut(\KeyEquivalent|string $key, array $modifiers = [\EventModifiers::command]): static;` — A shortcut that does what a click does, as SwiftUI's: a character ('s') or a KeyEquivalent (KeyEquivalent::upArrow), with $modifiers, ⌘ by default ([] for none).
 - `public function labelStyle(\LabelStyle $style): static;` — How the Labels inside show, as SwiftUI's .labelStyle: their icon alone (a toolbar's), their title alone, or both.
@@ -52,13 +52,13 @@ Generated for MyPHP 1.217.1. Do not edit generated declarations. `D\` = `MyPHP\U
 - `public function navigationSplitViewColumnWidth(float $width): static;` — The width of the sidebar this view is, in a NavigationSplitView, as SwiftUI's navigationSplitViewColumnWidth.
 - `public function navigationSubtitle(string $subtitle): static;` — Sets the subtitle in the navigation bar while this page shows, as SwiftUI's navigationSubtitle.
 - `public function offset(float $x = 0, float $y = 0): static;` — Moves the view by $x and $y points from where it is laid out, the room it takes staying, as SwiftUI's offset.
-- `public function onContinuousHover(Closure $action, \CoordinateSpace $coordinateSpace = \CoordinateSpace::local): static;`
+- `public function onContinuousHover( Closure $action, \CoordinateSpace $coordinateSpace = \CoordinateSpace::local, ): static;`
 - `public function onHover(Closure $action): static;` — Runs $action(true) as the pointer comes over the view and $action(false) as it leaves, as SwiftUI's onHover.
 - `public function onKeyPress(\KeyEquivalent|string $key, Closure $action): static;`
 - `public function onLongPressGesture(Closure $perform, float $minimumDuration = 0.5): static;` — Runs $action when a long press is recognized on the view, as SwiftUI's onLongPressGesture.
 - `public function onScrollGeometryChange(Closure $for, Closure $action): static;` — Runs $action(old, new) as $for(ScrollGeometry) changes, the view a ScrollView or a TextEditor scrolled, as SwiftUI's onScrollGeometryChange(for:of:action:).
 - `public function onScrollWheel(Closure $action): static;` — Handles scroll-wheel / trackpad swipe deltas over the view. Return true to consume the scroll event; false lets scroll containers scroll normally.
-- `public function onTapGesture(Closure $action, int $count = 1, \CoordinateSpace $coordinateSpace = \CoordinateSpace::local): static;` — Runs $action as the view is clicked ($count times), as SwiftUI's onTapGesture: given a CGPoint, where, in the view's points, or the window's in $coordinateSpace global.
+- `public function onTapGesture( Closure $action, int $count = 1, \CoordinateSpace $coordinateSpace = \CoordinateSpace::local, ): static;` — Runs $action as the view is clicked ($count times), as SwiftUI's onTapGesture: given a CGPoint, where, in the view's points, or the window's in $coordinateSpace global.
 - `public function overlay(View $content, \Alignment $alignment = \Alignment::center): static;` — $content over the view, as large as it, placed by $alignment, as SwiftUI's overlay: a shape stroked around it, a badge in a corner.
 - `public function pointerStyle(\MyPHP\UI\Cursor $cursor): static;` — The system pointer over this interactive view, e.g. a split resize handle.
 - `public function preferredColorScheme(?\ColorScheme $scheme): static;` — The appearance the app takes while the view shows: light, dark, or null to follow the system, as SwiftUI's preferredColorScheme.
@@ -72,7 +72,7 @@ Generated for MyPHP 1.217.1. Do not edit generated declarations. `D\` = `MyPHP\U
 - `public function scaleEffect(float $scale): static;` — Scales the view by $scale about its middle, the room it takes staying, as SwiftUI's scaleEffect.
 - `public function scrollClipDisabled(bool $disabled = true): static;`
 - `public function scrollContentBackground(\Visibility $visibility): static;` — Hides a ListView's or Form's own background behind its sections, so that a background() of the view's shows there, as SwiftUI's scrollContentBackground.
-- `public function scrollDismissesKeyboard(\ScrollDismissesKeyboardMode $mode = \ScrollDismissesKeyboardMode::automatic): static;`
+- `public function scrollDismissesKeyboard( \ScrollDismissesKeyboardMode $mode = \ScrollDismissesKeyboardMode::automatic, ): static;`
 - `public function scrollIndicators(\ScrollIndicatorVisibility $visibility, \Axis $axes = \Axis::vertical): static;` — Shows or hides the bars of the ScrollView, ListView or Form inside on $axes, as SwiftUI's scrollIndicators: hidden and never show none, visible and automatic the system's.
 - `public function scrollPosition(ScrollPosition $position): static;` — The ScrollView scrolls where $position is told to (scrollTo(y:), scrollTo(edge:)), as SwiftUI's scrollPosition($position).
 - `public function searchScopes(mixed &$scope, View ...$scopes): static;`

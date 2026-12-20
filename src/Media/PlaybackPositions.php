@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Media;
@@ -17,11 +18,14 @@ final class PlaybackPositions
 {
     /** How many films it remembers, the least recent forgotten first. */
     public const KEEP = 500;
+
     private static ?self $default = null;
     /** @var ?array<string, array{0: float, 1: int}> seconds and when (Unix time), by path; read on first use */
     private ?array $positions = null;
 
-    public function __construct(private readonly string $file) {}
+    public function __construct(
+        private readonly string $file,
+    ) {}
 
     /** The app's: playback-positions.json in its user data. */
     public static function default(): self
@@ -70,12 +74,14 @@ final class PlaybackPositions
         if ($this->positions === null) {
             $this->positions = [];
             if (is_file($this->file)) {
-                $json = json_decode((string)file_get_contents($this->file), true, 512, JSON_THROW_ON_ERROR);
+                $json = json_decode((string) file_get_contents($this->file), true, 512, JSON_THROW_ON_ERROR);
                 if (!is_array($json)) {
                     throw new RuntimeException("{$this->file} is no object");
                 }
                 foreach ($json as $path => $v) {
-                    if (is_array($v) && is_numeric($v[0] ?? null) && is_int($v[1] ?? null)) { $this->positions[(string)$path] = [(float)$v[0], $v[1]]; }
+                    if (is_array($v) && is_numeric($v[0] ?? null) && is_int($v[1] ?? null)) {
+                        $this->positions[(string) $path] = [(float) $v[0], $v[1]];
+                    }
                 }
             }
         }
@@ -85,7 +91,13 @@ final class PlaybackPositions
     private function save(): void
     {
         $tmp = "{$this->file}.tmp";
-        if (file_put_contents($tmp, json_encode($this->positions, JSON_THROW_ON_ERROR | JSON_FORCE_OBJECT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)) === false || !rename($tmp, $this->file)) {
+        if (
+            file_put_contents($tmp, json_encode(
+                $this->positions,
+                JSON_THROW_ON_ERROR | JSON_FORCE_OBJECT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+            )) === false
+            || !rename($tmp, $this->file)
+        ) {
             throw new RuntimeException("cannot write {$this->file}");
         }
     }

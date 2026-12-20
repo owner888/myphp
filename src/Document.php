@@ -1,10 +1,17 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
 
 use Closure;
-use MyPHP\Native\Docs\{Files, Frame, Host, NotWritable, Registry, Untitled, Watches};
+use MyPHP\Native\Docs\Files;
+use MyPHP\Native\Docs\Frame;
+use MyPHP\Native\Docs\Host;
+use MyPHP\Native\Docs\NotWritable;
+use MyPHP\Native\Docs\Registry;
+use MyPHP\Native\Docs\Untitled;
+use MyPHP\Native\Docs\Watches;
 use RuntimeException;
 
 /**
@@ -56,8 +63,11 @@ final class Document
     private bool $savedKnown = true;
 
     /** @internal Documents makes them */
-    public function __construct(private readonly Documents $kind, private mixed $content, string $name)
-    {
+    public function __construct(
+        private readonly Documents $kind,
+        private mixed $content,
+        string $name,
+    ) {
         $this->saved = $content;
         $this->name = $name;
     }
@@ -121,7 +131,14 @@ final class Document
 
     public function state(): DocumentState
     {
-        return new DocumentState($this->name(), $this->path, $this->edited, $this->readOnly, $this->conflict, $this->deleted);
+        return new DocumentState(
+            $this->name(),
+            $this->path,
+            $this->edited,
+            $this->readOnly,
+            $this->conflict,
+            $this->deleted,
+        );
     }
 
     /** Whether the document's file can't be written. */
@@ -153,7 +170,9 @@ final class Document
     {
         $k = $this->nextListener++;
         $list[$k] = $fn;
-        return function () use (&$list, $k): void { unset($list[$k]); };
+        return function () use (&$list, $k): void {
+            unset($list[$k]);
+        };
     }
 
     /** Writes the document to its file, as File > Save does (see the class). */
@@ -216,8 +235,14 @@ final class Document
     {
         $t = Registry::text();
         if ($dir === '') {
-            $dirs = Host::open(new OpenDialogOptions(parent: $this->window(), title: $t->get('moveTo'), buttonLabel: $t->get('move'), directory: true, createDirectories: true));
-            $dirs !== [] || throw new DocumentCanceled;
+            $dirs = Host::open(new OpenDialogOptions(
+                parent: $this->window(),
+                title: $t->get('moveTo'),
+                buttonLabel: $t->get('move'),
+                directory: true,
+                createDirectories: true,
+            ));
+            $dirs !== [] || throw new DocumentCanceled();
             $dir = $dirs[0];
         }
         if ($this->path === '') {
@@ -229,9 +254,15 @@ final class Document
             return;
         }
         if (file_exists($target) || is_link($target)) {
-            $r = Host::message(new MessageOptions(parent: $this->window(), type: 'warning', buttons: [$t->get('replaceFile'), $t->get('cancel')], cancelButton: 1,
-                message: $t->get('alreadyExists', ['name' => basename($target)]), detail: $t->get('alreadyExistsDetail')));
-            $r->button === 0 || throw new DocumentCanceled;
+            $r = Host::message(new MessageOptions(
+                parent: $this->window(),
+                type: 'warning',
+                buttons: [$t->get('replaceFile'), $t->get('cancel')],
+                cancelButton: 1,
+                message: $t->get('alreadyExists', ['name' => basename($target)]),
+                detail: $t->get('alreadyExistsDetail'),
+            ));
+            $r->button === 0 || throw new DocumentCanceled();
         }
         $this->relocate($target);
     }
@@ -364,7 +395,13 @@ final class Document
     /** Whether the document is saved in place. */
     private function autosaves(): bool
     {
-        return $this->kind->opts->autosave === Autosave::InPlace && $this->path !== '' && !$this->readOnly && !$this->conflict && !$this->deleted;
+        return (
+            $this->kind->opts->autosave === Autosave::InPlace
+            && $this->path !== ''
+            && !$this->readOnly
+            && !$this->conflict
+            && !$this->deleted
+        );
     }
 
     /** @internal arms the timer that saves the document in place or writes its recovery copy, once the edits stop */
@@ -433,7 +470,7 @@ final class Document
                 if (!$was) {
                     $this->notify();
                 }
-                throw new DocumentChanged;
+                throw new DocumentChanged();
             }
         }
         $stamp = Files::writeSafely($target, ($this->kind->opts->write)($value));
@@ -591,13 +628,26 @@ final class Document
         $t = Registry::text();
         $name = $this->name();
         if ($this->path === '' && $this->kind->opts->autosave === Autosave::InPlace) {
-            [$buttons, $save, $discard, $cancel] = self::saveButtons($t->get('saveEllipsis'), $t->get('deleteDocument'));
+            [$buttons, $save, $discard, $cancel] = self::saveButtons(
+                $t->get('saveEllipsis'),
+                $t->get('deleteDocument'),
+            );
             [$message, $detail] = [$t->get('keepNewDocument', ['name' => $name]), $t->get('keepNewDocumentDetail')];
         } else {
-            [$buttons, $save, $discard, $cancel] = self::saveButtons($t->get($this->path === '' ? 'saveEllipsis' : 'save'), $t->get('dontSave'));
+            [$buttons, $save, $discard, $cancel] = self::saveButtons(
+                $t->get($this->path === '' ? 'saveEllipsis' : 'save'),
+                $t->get('dontSave'),
+            );
             [$message, $detail] = [$t->get('saveChanges', ['name' => $name]), $t->get('changesLost')];
         }
-        $r = Host::message(new MessageOptions(parent: $this->window(), type: 'warning', message: $message, detail: $detail, buttons: $buttons, cancelButton: $cancel));
+        $r = Host::message(new MessageOptions(
+            parent: $this->window(),
+            type: 'warning',
+            message: $message,
+            detail: $detail,
+            buttons: $buttons,
+            cancelButton: $cancel,
+        ));
         if ($r->button === $save) {
             return $this->saveOrShow();
         }
@@ -641,9 +691,15 @@ final class Document
             }
         }
         $t = Registry::text();
-        $r = Host::message(new MessageOptions(parent: $this->window(), type: 'warning', buttons: [$t->get('saveAs'), $t->get('cancel')], cancelButton: 1,
-            message: $t->get('readOnly', ['name' => $this->name()]), detail: $t->get('readOnlyDetail')));
-        $r->button === 0 || throw new DocumentCanceled;
+        $r = Host::message(new MessageOptions(
+            parent: $this->window(),
+            type: 'warning',
+            buttons: [$t->get('saveAs'), $t->get('cancel')],
+            cancelButton: 1,
+            message: $t->get('readOnly', ['name' => $this->name()]),
+            detail: $t->get('readOnlyDetail'),
+        ));
+        $r->button === 0 || throw new DocumentCanceled();
         $this->saveInteractive(true);
     }
 
@@ -652,14 +708,20 @@ final class Document
     {
         $t = Registry::text();
         [$buttons, $save, $revert, $cancel] = self::saveButtons($t->get('saveAnyway'), $t->get('revertDocument'));
-        $r = Host::message(new MessageOptions(parent: $this->window(), type: 'warning', buttons: $buttons, cancelButton: $cancel,
-            message: $t->get('changedOnDisk', ['name' => basename($path)]), detail: $t->get('changedOnDiskDetail')));
+        $r = Host::message(new MessageOptions(
+            parent: $this->window(),
+            type: 'warning',
+            buttons: $buttons,
+            cancelButton: $cancel,
+            message: $t->get('changedOnDisk', ['name' => basename($path)]),
+            detail: $t->get('changedOnDiskDetail'),
+        ));
         if ($r->button === $save) {
             $this->write($path, self::OVERWRITE);
         } elseif ($r->button === $revert) {
             $this->reload($path);
         } else {
-            throw new DocumentCanceled;
+            throw new DocumentCanceled();
         }
     }
 
@@ -668,8 +730,15 @@ final class Document
     {
         $ext = $this->kind->opts->types[0]->extensions[0];
         $def = $this->path !== '' ? $this->path : getenv('HOME') . "/Documents/{$this->name}.$ext";
-        $target = Host::save(new SaveDialogOptions(parent: $this->window(), title: $title, buttonLabel: $button, defaultPath: $def, nameFieldLabel: $nameLabel, filters: $this->kind->filters()));
-        $target !== '' || throw new DocumentCanceled;
+        $target = Host::save(new SaveDialogOptions(
+            parent: $this->window(),
+            title: $title,
+            buttonLabel: $button,
+            defaultPath: $def,
+            nameFieldLabel: $nameLabel,
+            filters: $this->kind->filters(),
+        ));
+        $target !== '' || throw new DocumentCanceled();
         return pathinfo($target, PATHINFO_EXTENSION) === '' ? "$target.$ext" : $target;
     }
 
@@ -678,7 +747,9 @@ final class Document
     {
         if (!@rename($this->path, $target)) {
             // Another volume: rename() copies and removes there; this tells why it failed.
-            throw new RuntimeException("myphp: cannot move {$this->path} to $target: " . (error_get_last()['message'] ?? 'failed'));
+            throw new RuntimeException(
+                "myphp: cannot move {$this->path} to $target: " . (error_get_last()['message'] ?? 'failed'),
+            );
         }
         $this->path = $target;
         $this->stamp = Files::stamp($target);
@@ -695,9 +766,15 @@ final class Document
             return;
         }
         $t = Registry::text();
-        $r = Host::message(new MessageOptions(parent: $this->window(), type: 'warning', buttons: [$t->get('revertDocument'), $t->get('cancel')], cancelButton: 1,
-            message: $t->get('revertQuestion', ['name' => $this->name()]), detail: $t->get('revertDetail')));
-        $r->button === 0 || throw new DocumentCanceled;
+        $r = Host::message(new MessageOptions(
+            parent: $this->window(),
+            type: 'warning',
+            buttons: [$t->get('revertDocument'), $t->get('cancel')],
+            cancelButton: 1,
+            message: $t->get('revertQuestion', ['name' => $this->name()]),
+            detail: $t->get('revertDetail'),
+        ));
+        $r->button === 0 || throw new DocumentCanceled();
         $this->reload($this->path);
     }
 

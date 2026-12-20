@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -12,7 +13,11 @@ namespace MyPHP;
  */
 final class Region
 {
-    public function __construct(public readonly string $locale = '', public readonly int $firstWeekday = 0, public readonly int $hourCycle = 0) {}
+    public function __construct(
+        public readonly string $locale = '',
+        public readonly int $firstWeekday = 0,
+        public readonly int $hourCycle = 0,
+    ) {}
 
     /**
      * The locale a reader of $lang with these regional formats writes
@@ -27,20 +32,28 @@ final class Region
     public function formatLocale(string $lang): string
     {
         $tag = I18n::stripExtensions(I18n::normalize($lang));
-        if ($tag === '' || I18n::isPseudo($tag)) { $tag = 'en'; } // the pseudo locales write formats in English
+        if ($tag === '' || I18n::isPseudo($tag)) {
+            $tag = 'en';
+        } // the pseudo locales write formats in English
         if ($this->locale !== '') {
             $region = \Locale::getRegion($this->locale);
             if ($region !== '' && $region !== null) {
                 $parts = \Locale::parseLocale($tag) ?? [];
                 // The script the reader reads, named or implied (zh-HK reads Hant), unless the new region implies it too: zh-HK with German formats is zh-Hant-DE, not zh-DE, which is Hans.
                 $implied = I18n::likelyScript($tag);
-                if (!isset($parts['script']) && $implied !== I18n::likelyScript($parts['language'] . '-' . $region)) { $parts['script'] = $implied; }
+                if (!isset($parts['script']) && $implied !== I18n::likelyScript($parts['language'] . '-' . $region)) {
+                    $parts['script'] = $implied;
+                }
                 $parts['region'] = $region;
                 $tag = str_replace('_', '-', \Locale::composeLocale($parts));
             }
         }
         if ($this->hourCycle === 12 || $this->hourCycle === 24) {
-            $tag = I18n::withExtension($tag, 'fw', ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][$this->firstWeekday]);
+            $tag = I18n::withExtension(
+                $tag,
+                'fw',
+                ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][$this->firstWeekday],
+            );
             $tag = I18n::withExtension($tag, 'hc', $this->hourCycle === 12 ? 'h12' : 'h23');
         }
         return $tag;
@@ -54,6 +67,10 @@ final class Region
 
     public function equals(Region $o): bool
     {
-        return $this->locale === $o->locale && $this->firstWeekday === $o->firstWeekday && $this->hourCycle === $o->hourCycle;
+        return (
+            $this->locale === $o->locale
+            && $this->firstWeekday === $o->firstWeekday
+            && $this->hourCycle === $o->hourCycle
+        );
     }
 }

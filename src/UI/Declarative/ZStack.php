@@ -1,10 +1,13 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
 
 use Closure;
-use MyPHP\UI\{Context, Node, Track};
+use MyPHP\UI\Context;
+use MyPHP\UI\Node;
+use MyPHP\UI\Track;
 
 /** ZStack, as SwiftUI's: the views given one over the other, the first at the back, placed in the stack by $alignment. */
 final class ZStack extends View
@@ -12,7 +15,9 @@ final class ZStack extends View
     /** @var list<mixed> */
     private array $content = [];
 
-    public function __construct(public readonly \Alignment $alignment) {}
+    public function __construct(
+        public readonly \Alignment $alignment,
+    ) {}
 
     public function __invoke(View|Closure|array|null ...$content): static
     {
@@ -32,8 +37,12 @@ final class ZStack extends View
                 $f = View::flexOf($kid, $env->axis); // as SwiftUI's: a view that takes the room takes the stack's, the others placed by the alignment
                 $flex |= $f;
                 $this->alignment->place($kid, true);
-                if ($f & View::FLEX_X) { $kid->justifySelf(Node::STRETCH); }
-                if ($f & View::FLEX_Y) { $kid->alignSelf(Node::STRETCH); }
+                if ($f & View::FLEX_X) {
+                    $kid->justifySelf(Node::STRETCH);
+                }
+                if ($f & View::FLEX_Y) {
+                    $kid->alignSelf(Node::STRETCH);
+                }
             }
         }
         $c->end();
@@ -46,8 +55,13 @@ final class ZStack extends View
     {
         $out = [];
         foreach ($content as $v) {
-            if ($v instanceof Closure) { $out[] = new Computed($v); }
-            elseif ($v instanceof View) { $out[] = $v; } elseif (is_array($v)) { array_push($out, ...self::flat($v)); }
+            if ($v instanceof Closure) {
+                $out[] = new Computed($v);
+            } elseif ($v instanceof View) {
+                $out[] = $v;
+            } elseif (is_array($v)) {
+                array_push($out, ...self::flat($v));
+            }
         }
         return $out;
     }

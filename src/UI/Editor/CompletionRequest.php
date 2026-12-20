@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
@@ -11,5 +12,10 @@ namespace MyPHP\UI\Editor;
 final class CompletionRequest
 {
     /** @param bool $explicit asked for with Ctrl+Space, rather than by typing */
-    public function __construct(public int $offset, public string $prefix, public int $version, public bool $explicit) {}
+    public function __construct(
+        public int $offset,
+        public string $prefix,
+        public int $version,
+        public bool $explicit,
+    ) {}
 }

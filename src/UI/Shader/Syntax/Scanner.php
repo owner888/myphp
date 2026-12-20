@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Shader\Syntax;
@@ -25,10 +26,13 @@ final class Scanner
     /** @var array<string, list<string>> Token::OPERATORS by their first character */
     private static array $operators = [];
 
-    public function __construct(private readonly string $src)
-    {
+    public function __construct(
+        private readonly string $src,
+    ) {
         if (self::$operators === []) {
-            foreach (Token::OPERATORS as $op) { self::$operators[$op[0]][] = $op; }
+            foreach (Token::OPERATORS as $op) {
+                self::$operators[$op[0]][] = $op;
+            }
         }
         $this->n = strlen($src);
         if (str_starts_with($src, "\xEF\xBB\xBF")) {
@@ -45,9 +49,22 @@ final class Scanner
     private function emit(string $kind, string $lit, int $at): void
     {
         $this->tokens[] = [$kind, $lit, $at];
-        $this->semi = $kind === Token::IDENT || $kind === Token::INT || $kind === Token::FLOAT || $kind === Token::IMAG || $kind === Token::CHAR || $kind === Token::STRING
-            || $kind === 'break' || $kind === 'continue' || $kind === 'fallthrough' || $kind === 'return'
-            || $kind === '++' || $kind === '--' || $kind === ')' || $kind === ']' || $kind === '}';
+        $this->semi =
+            $kind === Token::IDENT
+            || $kind === Token::INT
+            || $kind === Token::FLOAT
+            || $kind === Token::IMAG
+            || $kind === Token::CHAR
+            || $kind === Token::STRING
+            || $kind === 'break'
+            || $kind === 'continue'
+            || $kind === 'fallthrough'
+            || $kind === 'return'
+            || $kind === '++'
+            || $kind === '--'
+            || $kind === ')'
+            || $kind === ']'
+            || $kind === '}';
     }
 
     /** A newline, or the end, where Go inserts a semicolon after the token before. */
@@ -61,7 +78,8 @@ final class Scanner
 
     private function scan(): void
     {
-        $s = $this->src; $n = $this->n;
+        $s = $this->src;
+        $n = $this->n;
         while ($this->i < $n) {
             $c = $s[$this->i];
             if ($c === "\n") {
@@ -74,7 +92,7 @@ final class Scanner
                 continue;
             }
             $at = $this->i;
-            if ($c === '/' && $this->i + 1 < $n && ($s[$this->i + 1] === '/' || $s[$this->i + 1] === '*')) {
+            if ($c === '/' && ($this->i + 1) < $n && ($s[$this->i + 1] === '/' || $s[$this->i + 1] === '*')) {
                 $this->comment();
                 continue;
             }
@@ -82,7 +100,7 @@ final class Scanner
                 $this->name();
                 continue;
             }
-            if (ctype_digit($c) || $c === '.' && $this->i + 1 < $n && ctype_digit($s[$this->i + 1])) {
+            if (ctype_digit($c) || $c === '.' && ($this->i + 1) < $n && ctype_digit($s[$this->i + 1])) {
                 $this->number();
                 continue;
             }
@@ -123,7 +141,8 @@ final class Scanner
     /** A // or /* comment: one spanning lines, or reaching the end, ends a line as a newline does. */
     private function comment(): void
     {
-        $s = $this->src; $at = $this->i;
+        $s = $this->src;
+        $at = $this->i;
         if ($s[$at + 1] === '/') {
             $end = strpos($s, "\n", $at);
             $this->i = $end === false ? $this->n : $end; // the newline itself inserts the semicolon
@@ -144,7 +163,8 @@ final class Scanner
 
     private function name(): void
     {
-        $s = $this->src; $at = $this->i;
+        $s = $this->src;
+        $at = $this->i;
         preg_match('/\G[\p{L}_][\p{L}\p{Nd}_]*/u', $s, $m, 0, $at);
         if (($m[0] ?? '') === '') {
             $ch = mb_substr(substr($s, $at, 4), 0, 1);
@@ -159,10 +179,12 @@ final class Scanner
     /** A number literal: decimal, hexadecimal, octal or binary, an integer or a float, imaginary with i. */
     private function number(): void
     {
-        $s = $this->src; $at = $this->i;
+        $s = $this->src;
+        $at = $this->i;
         $kind = Token::INT;
-        $base = 10; $prefix = '';
-        if ($s[$at] === '0' && $at + 1 < $this->n && str_contains('xXbBoO', $s[$at + 1])) {
+        $base = 10;
+        $prefix = '';
+        if ($s[$at] === '0' && ($at + 1) < $this->n && str_contains('xXbBoO', $s[$at + 1])) {
             $prefix = strtolower($s[$at + 1]);
             $base = ['x' => 16, 'b' => 2, 'o' => 8][$prefix];
             $this->i += 2;
@@ -178,9 +200,13 @@ final class Scanner
         if ($this->i < $this->n && str_contains($exp, $s[$this->i]) && ($base === 10 || $base === 16)) {
             $kind = Token::FLOAT;
             $this->i++;
-            if ($this->i < $this->n && ($s[$this->i] === '+' || $s[$this->i] === '-')) { $this->i++; }
+            if ($this->i < $this->n && ($s[$this->i] === '+' || $s[$this->i] === '-')) {
+                $this->i++;
+            }
             $d = strspn($s, '0123456789_', $this->i);
-            if ($d === 0) { $this->error($at, 'exponent has no digits'); }
+            if ($d === 0) {
+                $this->error($at, 'exponent has no digits');
+            }
             $this->i += $d;
         } elseif ($kind === Token::FLOAT && $base === 16) {
             $this->error($at, 'hexadecimal mantissa requires a \'p\' exponent');
@@ -197,7 +223,9 @@ final class Scanner
     private function checkNumber(string $lit, int $at, int $base, string $prefix, string $kind): void
     {
         $body = $prefix === '' ? $lit : substr($lit, 2);
-        if ($kind === Token::IMAG) { $body = substr($body, 0, -1); }
+        if ($kind === Token::IMAG) {
+            $body = substr($body, 0, -1);
+        }
         // Each _ between two digits, or after the prefix and before a digit.
         $digit = fn(string $c): bool => $base === 16 ? ctype_xdigit($c) : ctype_digit($c);
         for ($k = strpos($lit, '_'); $k !== false; $k = strpos($lit, '_', $k + 1)) {
@@ -213,7 +241,13 @@ final class Scanner
         $bad = match (true) {
             $base === 2 => preg_match('/[2-9]/', $body, $m) ? [$m[0], 'binary'] : null,
             $base === 8 => preg_match('/[89]/', $body, $m) ? [$m[0], 'octal'] : null,
-            $base === 10 && $kind === Token::INT && strlen($lit) > 1 && $lit[0] === '0' => preg_match('/[89]/', $lit, $m) ? [$m[0], 'octal'] : null, // a leading 0 is octal
+            $base === 10 && $kind === Token::INT && strlen($lit) > 1 && $lit[0] === '0' => preg_match(
+                '/[89]/',
+                $lit,
+                $m,
+            )
+                    ? [$m[0], 'octal']
+                    : null, // a leading 0 is octal
             default => null,
         };
         if ($bad !== null) {
@@ -224,7 +258,8 @@ final class Scanner
     /** A quoted string or rune: its text with the quotes, its escapes checked. */
     private function quoted(string $q, string $what): string
     {
-        $s = $this->src; $at = $this->i;
+        $s = $this->src;
+        $at = $this->i;
         $this->i++;
         $count = 0;
         while (true) {
@@ -259,7 +294,12 @@ final class Scanner
             $count++;
         }
         if ($what === 'rune' && $count !== 1 && $this->i <= $this->n) {
-            $this->error($at, $count === 0 ? 'empty rune literal or unescaped \' in rune literal' : 'more than one character in rune literal');
+            $this->error(
+                $at,
+                $count === 0
+                    ? 'empty rune literal or unescaped \' in rune literal'
+                    : 'more than one character in rune literal',
+            );
         }
         return substr($s, $at, $this->i - $at);
     }

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 // 3D Crystal Collector Game built on MyPHP's Game Loop + 5-Platform Native 3D Scene:
@@ -9,21 +10,44 @@ declare(strict_types=1);
 // - Real-time 1024x1024 PCF Soft Shadows on the tiled arena floor
 // Run: myphp run -d macos|windows|linux|ios|android examples/game3d
 
-use MyPHP\{App, Device, Window, WindowOptions};
-use MyPHP\Plugins\Game\{Game, GameAudio, Input, ScreenTransition, VirtualPad};
-use MyPHP\Plugins\Game\Gamepad\{Button, Gamepad, State};
-use MyPHP\Plugins\Scene\{Camera3D, Entity, Material, Mesh, ParticleEmitter3D, PointLight, Scene, Tween3D};
-use MyPHP\Plugins\Scene\Math\{Mat4, Vec3};
-use MyPHP\UI\{Canvas, Content, Context, Image, Key, Node, Painter};
+use MyPHP\App;
+use MyPHP\Device;
+use MyPHP\Plugins\Game\Game;
+use MyPHP\Plugins\Game\GameAudio;
+use MyPHP\Plugins\Game\Gamepad\Button;
+use MyPHP\Plugins\Game\Gamepad\Gamepad;
+use MyPHP\Plugins\Game\Gamepad\State;
+use MyPHP\Plugins\Game\Input;
+use MyPHP\Plugins\Game\ScreenTransition;
+use MyPHP\Plugins\Game\VirtualPad;
+use MyPHP\Plugins\Scene\Camera3D;
+use MyPHP\Plugins\Scene\Entity;
+use MyPHP\Plugins\Scene\Material;
+use MyPHP\Plugins\Scene\Math\Mat4;
+use MyPHP\Plugins\Scene\Math\Vec3;
+use MyPHP\Plugins\Scene\Mesh;
+use MyPHP\Plugins\Scene\ParticleEmitter3D;
+use MyPHP\Plugins\Scene\PointLight;
+use MyPHP\Plugins\Scene\Scene;
+use MyPHP\Plugins\Scene\Tween3D;
+use MyPHP\UI\Canvas;
+use MyPHP\UI\Content;
+use MyPHP\UI\Context;
+use MyPHP\UI\Image;
+use MyPHP\UI\Key;
+use MyPHP\UI\Node;
+use MyPHP\UI\Painter;
+use MyPHP\Window;
+use MyPHP\WindowOptions;
 
-class_exists(\MyPHP\App::class) || require __DIR__ . '/../../src/autoload.php';
+class_exists(\MyPHP\App::class) || (require __DIR__ . '/../../src/autoload.php');
 
 function makeArenaTexture(): Image
 {
     $px = '';
     for ($y = 0; $y < 64; $y++) {
         for ($x = 0; $x < 64; $x++) {
-            $grid = ($x % 16 === 0) || ($y % 16 === 0);
+            $grid = ($x % 16) === 0 || ($y % 16) === 0;
             $check = ((($x >> 4) + ($y >> 4)) & 1) === 0;
             if ($grid) {
                 $px .= "\x18\x20\x2c\xff";
@@ -90,7 +114,14 @@ final class CrystalRunner3D extends Game
         $this->viewport = new Canvas(800, 600);
         $this->pad = new VirtualPad(enabled: false, labelA: 'JUMP', labelB: '', labelStart: '');
         $this->audio = new GameAudio();
-        $this->audio->registerTone('gem', startFreq: 523.25, endFreq: 1046.5, duration: 0.14, square: false, gain: 0.28);
+        $this->audio->registerTone(
+            'gem',
+            startFreq: 523.25,
+            endFreq: 1046.5,
+            duration: 0.14,
+            square: false,
+            gain: 0.28,
+        );
         $this->audio->registerTone('jump', startFreq: 260.0, endFreq: 480.0, duration: 0.10, square: false, gain: 0.20);
         $this->audio->registerTone('hit', startFreq: 240.0, endFreq: 85.0, duration: 0.22, square: true, gain: 0.30);
         $this->transition = new ScreenTransition();
@@ -98,7 +129,7 @@ final class CrystalRunner3D extends Game
         $this->scene = new Scene(new Camera3D(
             position: new Vec3(0.0, 7.2, 9.625),
             target: new Vec3(0.0, 0.0, 0.875),
-            fovYDegrees: 52.0
+            fovYDegrees: 52.0,
         ));
         $this->scene->clearColor = [0.04, 0.05, 0.08, 1.0];
         $this->scene->shadowsEnabled = true;
@@ -106,9 +137,9 @@ final class CrystalRunner3D extends Game
         $this->scene->fogEnabled = true;
         $this->scene->fogDensity = 0.035;
         $this->scene->addSkyDome(
-            zenithColor:  [0.05, 0.10, 0.24, 1.0],
+            zenithColor: [0.05, 0.10, 0.24, 1.0],
             horizonColor: [0.16, 0.28, 0.46, 1.0],
-            groundColor:  [0.04, 0.05, 0.08, 1.0],
+            groundColor: [0.04, 0.05, 0.08, 1.0],
         );
 
         $this->particles = $this->scene->addEmitter(new ParticleEmitter3D(Mesh::cube(1.0), maxParticles: 320));
@@ -118,7 +149,7 @@ final class CrystalRunner3D extends Game
             Mesh::plane(16.0, 16.0, uvRepeat: 8.0),
             Material::textured(makeArenaTexture(), shininess: 24.0),
             position: new Vec3(0.0, -0.5, 0.0),
-            name: 'ArenaFloor'
+            name: 'ArenaFloor',
         );
         $floor->castShadow = false;
         $this->scene->add($floor);
@@ -142,12 +173,12 @@ final class CrystalRunner3D extends Game
             Mesh::sphere(0.55, 24, 16, [0.2, 0.85, 1.0, 1.0]),
             new Material([0.2, 0.85, 1.0, 1.0], shininess: 80.0),
             position: new Vec3(0.0, 0.05, 2.5),
-            name: 'Hero'
+            name: 'Hero',
         );
         $this->playerHalo = new Entity(
             Mesh::cube(0.22, [1.0, 0.95, 0.4, 1.0]),
             Material::unlit([1.0, 0.95, 0.4, 1.0], emissive: 1.5),
-            position: new Vec3(0.0, 0.85, 0.0)
+            position: new Vec3(0.0, 0.85, 0.0),
         );
         $this->player->addChild($this->playerHalo);
         $this->scene->add($this->player);
@@ -157,26 +188,26 @@ final class CrystalRunner3D extends Game
             Mesh::fromObj(GEM_OBJ, [0.2, 1.0, 0.55, 1.0]),
             new Material([0.2, 1.0, 0.55, 1.0], shininess: 110.0),
             position: new Vec3(0.0, 0.3, -2.5),
-            name: 'CrystalGem'
+            name: 'CrystalGem',
         );
         $this->gemOrbiter = new Entity(
             Mesh::sphere(0.16, 12, 8, [0.8, 1.0, 0.9, 1.0]),
             new Material([0.8, 1.0, 0.9, 1.0]),
-            position: new Vec3(0.75, 0.0, 0.0)
+            position: new Vec3(0.75, 0.0, 0.0),
         );
         $this->gem->addChild($this->gemOrbiter);
         $this->scene->add($this->gem);
 
         // 5. Patrolling Red Sentinels
         for ($i = 0; $i < 3; $i++) {
-            $ang = $i * (2.0 * M_PI / 3.0);
-            $orbitR = 2.4 + $i * 1.6;
+            $ang = $i * ((2.0 * M_PI) / 3.0);
+            $orbitR = 2.4 + ($i * 1.6);
             $s = new Entity(
                 Mesh::cube(0.85, [1.0, 0.25, 0.3, 1.0]),
                 new Material([1.0, 0.25, 0.3, 1.0], shininess: 64.0),
                 position: new Vec3(cos($ang) * $orbitR, 0.0, sin($ang) * $orbitR),
                 rotation: new Vec3(0.0, -$ang, 0.0),
-                name: "Sentinel-$i"
+                name: "Sentinel-$i",
             );
             $this->sentinels[] = $s;
             $this->sentinelAngles[] = $ang;
@@ -208,8 +239,14 @@ final class CrystalRunner3D extends Game
         $this->audio->step($dt);
         $this->transition->step($dt);
 
-        $dx = ($in->down(Key::D) || $in->down(Key::RIGHT) ? 1.0 : 0.0) - ($in->down(Key::A) || $in->down(Key::LEFT) ? 1.0 : 0.0) + $this->pad->axisX;
-        $dz = ($in->down(Key::S) || $in->down(Key::DOWN) ? 1.0 : 0.0) - ($in->down(Key::W) || $in->down(Key::UP) ? 1.0 : 0.0) + $this->pad->axisY;
+        $dx =
+            ($in->down(Key::D) || $in->down(Key::RIGHT) ? 1.0 : 0.0)
+                - ($in->down(Key::A) || $in->down(Key::LEFT) ? 1.0 : 0.0)
+            + $this->pad->axisX;
+        $dz =
+            ($in->down(Key::S) || $in->down(Key::DOWN) ? 1.0 : 0.0)
+                - ($in->down(Key::W) || $in->down(Key::UP) ? 1.0 : 0.0)
+            + $this->pad->axisY;
         $jump = $in->pressed(Key::SPACE);
 
         foreach (array_slice(Gamepad::pads(), 0, 1) as $pad) {
@@ -253,9 +290,9 @@ final class CrystalRunner3D extends Game
 
         // Animate gem & point light
         $this->gem->rotation->y += 0.045;
-        $this->gem->position->y = 0.35 + sin($this->time * 4.0) * 0.15;
+        $this->gem->position->y = 0.35 + (sin($this->time * 4.0) * 0.15);
         $this->gemLight->position = $this->gem->position;
-        $this->gemLight->intensity = 2.2 + 0.8 * sin($this->time * 6.0);
+        $this->gemLight->intensity = 2.2 + (0.8 * sin($this->time * 6.0));
 
         // Check Gem collection
         if ($this->player->position->sub($this->gem->position)->length() < 0.95) {
@@ -270,22 +307,22 @@ final class CrystalRunner3D extends Game
             $this->particles->burst($this->gem->position, count: 48, color: [0.2, 1.0, 0.6, 1.0]);
             $this->respawnGem();
             $this->scene->addTween(
-                (new Tween3D($this->gem, duration: 0.25, easing: Tween3D::EASE_OUT_CUBIC))
-                    ->toScale(new Vec3(1.0, 1.0, 1.0), new Vec3(0.05, 0.05, 0.05))
+                new Tween3D($this->gem, duration: 0.25, easing: Tween3D::EASE_OUT_CUBIC)
+                    ->toScale(new Vec3(1.0, 1.0, 1.0), new Vec3(0.05, 0.05, 0.05)),
             );
         }
 
         // Smooth camera follow (before Scene::step so camera->step applies damped shake on top!)
         $camTarget = new Vec3($this->px * 0.35, 0.0, $this->pz * 0.35);
         $this->scene->camera->target = $camTarget;
-        $this->scene->camera->position = new Vec3($this->px * 0.45, 7.2, $this->pz * 0.45 + 8.5);
+        $this->scene->camera->position = new Vec3($this->px * 0.45, 7.2, ($this->pz * 0.45) + 8.5);
 
         $this->scene->step($dt);
 
         // Update patrolling sentinels
         foreach ($this->sentinels as $i => $s) {
-            $this->sentinelAngles[$i] += 0.018 + $i * 0.004;
-            $orbitR = 2.4 + $i * 1.6;
+            $this->sentinelAngles[$i] += 0.018 + ($i * 0.004);
+            $orbitR = 2.4 + ($i * 1.6);
             $sx = cos($this->sentinelAngles[$i]) * $orbitR;
             $sz = sin($this->sentinelAngles[$i]) * $orbitR;
             $s->position = new Vec3($sx, 0.0, $sz);
@@ -316,7 +353,13 @@ final class CrystalRunner3D extends Game
         // HUD Overlay
         $p->fill([$r[0] + 16, $r[1] + 16, 355, 86], 0x000000, 8.0, 0.68);
         $p->text($r[0] + 28, $r[1] + 28, 'Crystal Runner 3D (MyPHP Native 3D Game)', 15, 0xffffff);
-        $p->text($r[0] + 28, $r[1] + 50, sprintf('Score: %d   |   Best: %d', $this->score, $this->highScore), 14, $this->flashTimer > 0 ? 0x00e676 : 0xffd54f);
+        $p->text(
+            $r[0] + 28,
+            $r[1] + 50,
+            sprintf('Score: %d   |   Best: %d', $this->score, $this->highScore),
+            14,
+            $this->flashTimer > 0 ? 0x00e676 : 0xffd54f,
+        );
         $p->text($r[0] + 28, $r[1] + 72, 'WASD / VirtualPad: Move | Space / JUMP: Jump', 11, 0xbbbbbb);
 
         $this->pad->draw($p, $r);
@@ -333,7 +376,7 @@ App::whenReady(function () use ($game) {
         title: 'Crystal Runner 3D — MyPHP Native 3D Game',
         width: 860,
         height: 620,
-        content: Content::file(__DIR__ . '/view.php', $game)
+        content: Content::file(__DIR__ . '/view.php', $game),
     ));
 });
 

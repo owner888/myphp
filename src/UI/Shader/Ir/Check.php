@@ -1,4 +1,5 @@
 <?php
+
 // Copyright 2023 The Ebitengine Authors
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
@@ -30,8 +31,13 @@ final class Check
      * converted to the other's kind. Null where they can't be.
      * @return ?array{0: ?Constant, 1: ?Constant}
      */
-    public static function resolveUntypedConstsForBinaryOp(int $op, ?Constant $lhs, ?Constant $rhs, Type $lhst, Type $rhst): ?array
-    {
+    public static function resolveUntypedConstsForBinaryOp(
+        int $op,
+        ?Constant $lhs,
+        ?Constant $rhs,
+        Type $lhst,
+        Type $rhst,
+    ): ?array {
         if ($lhst->main === BasicType::NONE && $rhst->main === BasicType::NONE) {
             if ($op === Op::LEFT_SHIFT || $op === Op::RIGHT_SHIFT) {
                 $newLhs = Constant::toInt($lhs);
@@ -60,7 +66,10 @@ final class Check
         }
 
         if ($lhst->main === BasicType::NONE) {
-            if (($rhst->main === BasicType::FLOAT || $rhst->isFloatVector() || $rhst->isMatrix()) && Constant::toFloat($lhs)->kind !== Constant::UNKNOWN) {
+            if (
+                ($rhst->main === BasicType::FLOAT || $rhst->isFloatVector() || $rhst->isMatrix())
+                && Constant::toFloat($lhs)->kind !== Constant::UNKNOWN
+            ) {
                 return [Constant::toFloat($lhs), $rhs];
             }
             if ($rhst->isInteger() && Constant::toInt($lhs)->kind !== Constant::UNKNOWN) {
@@ -73,7 +82,10 @@ final class Check
         }
 
         if ($rhst->main === BasicType::NONE) {
-            if (($lhst->main === BasicType::FLOAT || $lhst->isFloatVector() || $lhst->isMatrix()) && Constant::toFloat($rhs)->kind !== Constant::UNKNOWN) {
+            if (
+                ($lhst->main === BasicType::FLOAT || $lhst->isFloatVector() || $lhst->isMatrix())
+                && Constant::toFloat($rhs)->kind !== Constant::UNKNOWN
+            ) {
                 return [$lhs, Constant::toFloat($rhs)];
             }
             if ($lhst->isInteger() && Constant::toInt($rhs)->kind !== Constant::UNKNOWN) {
@@ -90,8 +102,13 @@ final class Check
     }
 
     /** The type of $lhst $op $rhst, their constants $lhsConst and $rhsConst (null for none), or null where the operation is not defined. */
-    public static function typeFromBinaryOp(int $op, Type $lhst, Type $rhst, ?Constant $lhsConst, ?Constant $rhsConst): ?Type
-    {
+    public static function typeFromBinaryOp(
+        int $op,
+        Type $lhst,
+        Type $rhst,
+        ?Constant $lhsConst,
+        ?Constant $rhsConst,
+    ): ?Type {
         if (in_array($op, [Op::ADD, Op::SUB, Op::COMPONENT_WISE_MUL, Op::MATRIX_MUL, Op::DIV], true)) {
             foreach ([BasicType::BOOL, BasicType::ARRAY, BasicType::TEXTURE] as $m) {
                 if ($lhst->main === $m || $rhst->main === $m) {
@@ -114,14 +131,29 @@ final class Check
             }
             // For %, both operands must be integers if both are constants. Truncatable to an integer is not enough.
             // So for the bitwise operators and the shifts.
-            if (in_array($op, [Op::MOD_OP, Op::AND, Op::AND_NOT, Op::OR, Op::XOR, Op::LEFT_SHIFT, Op::RIGHT_SHIFT], true)) {
-                return $lhsConst->kind === Constant::INT ? new Type : null;
+            if (in_array(
+                $op,
+                [Op::MOD_OP, Op::AND, Op::AND_NOT, Op::OR, Op::XOR, Op::LEFT_SHIFT, Op::RIGHT_SHIFT],
+                true,
+            )) {
+                return $lhsConst->kind === Constant::INT ? new Type() : null;
             }
-            if (in_array($op, [Op::EQUAL_OP, Op::NOT_EQUAL_OP, Op::LESS_THAN_OP, Op::LESS_THAN_EQUAL_OP, Op::GREATER_THAN_OP, Op::GREATER_THAN_EQUAL_OP], true)) {
+            if (in_array(
+                $op,
+                [
+                    Op::EQUAL_OP,
+                    Op::NOT_EQUAL_OP,
+                    Op::LESS_THAN_OP,
+                    Op::LESS_THAN_EQUAL_OP,
+                    Op::GREATER_THAN_OP,
+                    Op::GREATER_THAN_EQUAL_OP,
+                ],
+                true,
+            )) {
                 return new Type(BasicType::BOOL);
             }
             // If both operands are untyped, keep untyped.
-            return new Type;
+            return new Type();
         }
 
         // Both types must not be untyped.
@@ -130,14 +162,22 @@ final class Check
         }
 
         if ($op === Op::AND_AND || $op === Op::OR_OR) {
-            return $lhst->main === BasicType::BOOL && $rhst->main === BasicType::BOOL ? new Type(BasicType::BOOL) : null;
+            return $lhst->main === BasicType::BOOL && $rhst->main === BasicType::BOOL
+                ? new Type(BasicType::BOOL)
+                : null;
         }
 
         if ($op === Op::VECTOR_EQUAL_OP || $op === Op::VECTOR_NOT_EQUAL_OP) {
-            return ($lhst->isFloatVector() || $lhst->isIntegerVector()) && $lhst->equal($rhst) ? new Type(BasicType::BOOL) : null;
+            return ($lhst->isFloatVector() || $lhst->isIntegerVector()) && $lhst->equal($rhst)
+                ? new Type(BasicType::BOOL)
+                : null;
         }
 
-        if (in_array($op, [Op::LESS_THAN_OP, Op::LESS_THAN_EQUAL_OP, Op::GREATER_THAN_OP, Op::GREATER_THAN_EQUAL_OP], true)) {
+        if (in_array(
+            $op,
+            [Op::LESS_THAN_OP, Op::LESS_THAN_EQUAL_OP, Op::GREATER_THAN_OP, Op::GREATER_THAN_EQUAL_OP],
+            true,
+        )) {
             $scalar = in_array($lhst->main, [BasicType::INT, BasicType::UINT, BasicType::FLOAT], true);
             return $scalar && $lhst->main === $rhst->main ? new Type(BasicType::BOOL) : null;
         }
@@ -150,7 +190,12 @@ final class Check
             if ($lhst->isMatrix() || $rhst->isMatrix()) {
                 return null;
             }
-            if ($lhst->main === BasicType::ARRAY || $rhst->main === BasicType::ARRAY || $lhst->main === BasicType::TEXTURE || $rhst->main === BasicType::TEXTURE) {
+            if (
+                $lhst->main === BasicType::ARRAY
+                || $rhst->main === BasicType::ARRAY
+                || $lhst->main === BasicType::TEXTURE
+                || $rhst->main === BasicType::TEXTURE
+            ) {
                 return null;
             }
             return $lhst->equal($rhst) ? new Type(BasicType::BOOL) : null;
@@ -188,7 +233,9 @@ final class Check
             if (!$rhst->isIntegerVector()) {
                 return $lhst;
             }
-            return $lhst->isIntegerVector() && $lhst->vectorElementCount() === $rhst->vectorElementCount() ? $lhst : null;
+            return $lhst->isIntegerVector() && $lhst->vectorElementCount() === $rhst->vectorElementCount()
+                ? $lhst
+                : null;
         }
 
         if ($lhst->equal($rhst)) {
@@ -200,11 +247,13 @@ final class Check
                 $lhst->isMatrix() && $rhst->main === BasicType::FLOAT => $lhst,
                 $lhst->main === BasicType::MAT2 && $rhst->main === BasicType::VEC2,
                 $lhst->main === BasicType::MAT3 && $rhst->main === BasicType::VEC3,
-                $lhst->main === BasicType::MAT4 && $rhst->main === BasicType::VEC4 => $rhst,
+                $lhst->main === BasicType::MAT4 && $rhst->main === BasicType::VEC4,
+                    => $rhst,
                 $lhst->main === BasicType::FLOAT && $rhst->isMatrix() => $rhst,
                 $lhst->main === BasicType::VEC2 && $rhst->main === BasicType::MAT2,
                 $lhst->main === BasicType::VEC3 && $rhst->main === BasicType::MAT3,
-                $lhst->main === BasicType::VEC4 && $rhst->main === BasicType::MAT4 => $lhst,
+                $lhst->main === BasicType::VEC4 && $rhst->main === BasicType::MAT4,
+                    => $lhst,
                 default => null,
             };
         }

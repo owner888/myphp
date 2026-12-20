@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -54,30 +55,79 @@ final class TextStyle
             return $this;
         }
         $s = clone $base;
-        if ($this->family !== null) { $s->family = $this->family; }
-        if ($this->size !== null) { $s->size = $this->size; }
-        if ($this->weight !== null) { $s->weight = $this->weight; }
-        if ($this->italic !== null) { $s->italic = $this->italic; }
-        if ($this->color !== null) { $s->color = $this->color; }
-        if ($this->alpha !== null) { $s->alpha = $this->alpha; }
-        if ($this->lineHeight !== null) { $s->lineHeight = $this->lineHeight; $s->fixedLine = $this->fixedLine; }
-        if ($this->align !== null) { $s->align = $this->align; }
-        if ($this->underline !== null) { $s->underline = $this->underline; }
-        if ($this->wavy !== null) { $s->wavy = $this->wavy; }
-        if ($this->dotted !== null) { $s->dotted = $this->dotted; }
-        if ($this->strike !== null) { $s->strike = $this->strike; }
-        if ($this->spacing !== null) { $s->spacing = $this->spacing; }
-        if ($this->features !== null) { $s->features = $this->features; }
-        if ($this->lang !== null) { $s->lang = $this->lang; }
-        if ($this->decoColor !== null) { $s->decoColor = $this->decoColor; }
-        if ($this->decoThick !== null) { $s->decoThick = $this->decoThick; }
-        if ($this->background !== null) { $s->background = $this->background; }
-        if ($this->selection !== null) { $s->selection = $this->selection; }
-        if ($this->selectionAlpha !== null) { $s->selectionAlpha = $this->selectionAlpha; }
-        if ($this->outline !== null) { $s->outline = $this->outline; }
-        if ($this->textShadow !== null) { $s->textShadow = $this->textShadow; }
-        if ($this->blur !== null) { $s->blur = $this->blur; }
-        if ($this->cutOut !== null) { $s->cutOut = $this->cutOut; }
+        if ($this->family !== null) {
+            $s->family = $this->family;
+        }
+        if ($this->size !== null) {
+            $s->size = $this->size;
+        }
+        if ($this->weight !== null) {
+            $s->weight = $this->weight;
+        }
+        if ($this->italic !== null) {
+            $s->italic = $this->italic;
+        }
+        if ($this->color !== null) {
+            $s->color = $this->color;
+        }
+        if ($this->alpha !== null) {
+            $s->alpha = $this->alpha;
+        }
+        if ($this->lineHeight !== null) {
+            $s->lineHeight = $this->lineHeight;
+            $s->fixedLine = $this->fixedLine;
+        }
+        if ($this->align !== null) {
+            $s->align = $this->align;
+        }
+        if ($this->underline !== null) {
+            $s->underline = $this->underline;
+        }
+        if ($this->wavy !== null) {
+            $s->wavy = $this->wavy;
+        }
+        if ($this->dotted !== null) {
+            $s->dotted = $this->dotted;
+        }
+        if ($this->strike !== null) {
+            $s->strike = $this->strike;
+        }
+        if ($this->spacing !== null) {
+            $s->spacing = $this->spacing;
+        }
+        if ($this->features !== null) {
+            $s->features = $this->features;
+        }
+        if ($this->lang !== null) {
+            $s->lang = $this->lang;
+        }
+        if ($this->decoColor !== null) {
+            $s->decoColor = $this->decoColor;
+        }
+        if ($this->decoThick !== null) {
+            $s->decoThick = $this->decoThick;
+        }
+        if ($this->background !== null) {
+            $s->background = $this->background;
+        }
+        if ($this->selection !== null) {
+            $s->selection = $this->selection;
+        }
+        if ($this->selectionAlpha !== null) {
+            $s->selectionAlpha = $this->selectionAlpha;
+        }
+        if ($this->outline !== null) {
+            $s->outline = $this->outline;
+        }
+        if ($this->textShadow !== null) {
+            $s->textShadow = $this->textShadow;
+        }
+        if ($this->blur !== null) {
+            $s->blur = $this->blur;
+        }
+        if ($this->cutOut !== null) {
+            $s->cutOut = $this->cutOut;
+        }
         return $s;
     }
 
@@ -89,18 +139,47 @@ final class TextStyle
      */
     public function needsLayout(): bool
     {
-        return ($this->family !== null && $this->family !== 'monospace' && $this->family !== 'system-ui')
-            || ($this->weight !== null && $this->weight !== 400 && $this->weight !== 700)
-            || $this->lineHeight !== null || ($this->align ?? 0) !== 0 || $this->wavy || $this->dotted || $this->strike
-            || ($this->spacing ?? 0.0) != 0 || ($this->features ?? '') !== '' || $this->lang !== null
-            || $this->decoColor !== null || $this->decoThick !== null || $this->background !== null || $this->outline !== null || $this->textShadow !== null || $this->blur !== null || $this->cutOut !== null;
+        return (
+            $this->family !== null
+            && $this->family !== 'monospace'
+            && $this->family !== 'system-ui'
+            || $this->weight !== null
+            && $this->weight !== 400
+            && $this->weight !== 700
+            || $this->lineHeight !== null
+            || ($this->align ?? 0) !== 0
+            || $this->wavy
+            || $this->dotted
+            || $this->strike
+            || ($this->spacing ?? 0.0) != 0
+            || ($this->features ?? '') !== ''
+            || $this->lang !== null
+            || $this->decoColor !== null
+            || $this->decoThick !== null
+            || $this->background !== null
+            || $this->outline !== null
+            || $this->textShadow !== null
+            || $this->blur !== null
+            || $this->cutOut !== null
+        );
     }
 
     /** The engine's style of this one, $size for none. */
     public function style(float $size): Style
     {
         $size = $this->size ?? $size;
-        $lh = $this->lineHeight === null ? 0.0 : ($this->fixedLine ? $this->lineHeight / max($size, 1e-6) : $this->lineHeight);
-        return new Style($this->family ?? '', $size, $this->weight ?? 0, $this->italic ?? false, $lh, $this->spacing ?? 0, $this->features ?? '', $this->lang ?? '');
+        $lh = $this->lineHeight === null
+            ? 0.0
+            : ($this->fixedLine ? $this->lineHeight / max($size, 1e-6) : $this->lineHeight);
+        return new Style(
+            $this->family ?? '',
+            $size,
+            $this->weight ?? 0,
+            $this->italic ?? false,
+            $lh,
+            $this->spacing ?? 0,
+            $this->features ?? '',
+            $this->lang ?? '',
+        );
     }
 }

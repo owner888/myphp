@@ -1,9 +1,12 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native\Docs;
 
-use MyPHP\{Document, Documents, Logger};
+use MyPHP\Document;
+use MyPHP\Documents;
+use MyPHP\Logger;
 
 /**
  * The recovery copies of a kind of documents:
@@ -30,13 +33,17 @@ final class Recovery
     /** @var array<string, array{id: string, path?: string, name?: string, stamp: array{modTime: int, size: int}}> the entries by id */
     private array $entries = [];
 
-    public function __construct(private readonly Documents $kind) {}
+    public function __construct(
+        private readonly Documents $kind,
+    ) {}
 
     /** The directory of the kind's sessions. */
     public function root(): string
     {
         $t = $this->kind->opts->types[0];
-        return Host::dataDir() . '/Recovery/' . preg_replace('/[^A-Za-z0-9-]/', '-', $t->name . '-' . $t->extensions[0]);
+        return Host::dataDir()
+        . '/Recovery/'
+        . preg_replace('/[^A-Za-z0-9-]/', '-', $t->name . '-' . $t->extensions[0]);
     }
 
     /** The directory of this instance's session, which it creates and locks the first time. */
@@ -85,7 +92,13 @@ final class Recovery
 
     private function writeIndex(): void
     {
-        Files::writeAppFile("{$this->dir}/index.json", json_encode(array_values($this->entries), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
+        Files::writeAppFile(
+            "{$this->dir}/index.json",
+            json_encode(
+                array_values($this->entries),
+                JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR,
+            ),
+        );
     }
 
     /** Removes the session when it keeps no copy, as the app quits. */
@@ -135,18 +148,21 @@ final class Recovery
                 $entries = [];
             }
             foreach ($entries as $e) {
-                $id = is_array($e) ? (string)($e['id'] ?? '') : '';
+                $id = is_array($e) ? (string) ($e['id'] ?? '') : '';
                 if ($id !== '' && strpbrk($id, '/\\.') === false) {
                     $orphans[] = [$e, "$dir/$id"];
                 }
             }
         }
-        return [$orphans, function () use ($claimed): void {
-            foreach ($claimed as [$dir, $lock]) {
-                fclose($lock);
-                self::removeAll($dir);
-            }
-        }];
+        return [
+            $orphans,
+            function () use ($claimed): void {
+                foreach ($claimed as [$dir, $lock]) {
+                    fclose($lock);
+                    self::removeAll($dir);
+                }
+            },
+        ];
     }
 
     private static function removeAll(string $dir): void

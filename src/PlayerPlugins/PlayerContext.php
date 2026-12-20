@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\PlayerPlugins;
@@ -35,8 +36,9 @@ final class PlayerContext
     /** The global instance's controller (GlobalApi), a player's child of it (GlobalChildApi), or null where the plugin has no globalEntry. */
     public readonly GlobalApi|GlobalChildApi|null $global;
 
-    public function __construct(private readonly Instance $instance)
-    {
+    public function __construct(
+        private readonly Instance $instance,
+    ) {
         $this->console = new ConsoleApi($instance);
         $this->preferences = new PreferencesApi($instance);
         $this->menu = new MenuApi($instance);
@@ -55,7 +57,9 @@ final class PlayerContext
         $this->input = $player ? new InputApi($instance) : null;
         $this->standaloneWindow = new StandaloneWindowApi($instance);
         $this->ws = new WsApi($instance);
-        $this->global = $instance->isGlobal ? new GlobalApi($instance) : ($instance->plugin->globalEntryURL !== null ? new GlobalChildApi($instance) : null);
+        $this->global = $instance->isGlobal
+            ? new GlobalApi($instance)
+            : ($instance->plugin->globalEntryURL !== null ? new GlobalChildApi($instance) : null);
     }
 
     /** Calls $fn after $ms milliseconds: the timer's id. */

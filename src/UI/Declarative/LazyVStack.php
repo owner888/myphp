@@ -1,10 +1,14 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
 
 use Closure;
-use MyPHP\UI\{Animation, Context, ListState, Node};
+use MyPHP\UI\Animation;
+use MyPHP\UI\Context;
+use MyPHP\UI\ListState;
+use MyPHP\UI\Node;
 
 /**
  * LazyVStack, as SwiftUI's: its views one under another, $spacing apart,
@@ -20,7 +24,10 @@ final class LazyVStack extends View
     /** @var list<mixed> */
     private array $content = [];
 
-    public function __construct(public readonly \HorizontalAlignment $alignment = \HorizontalAlignment::center, public readonly float $spacing = 8) {}
+    public function __construct(
+        public readonly \HorizontalAlignment $alignment = \HorizontalAlignment::center,
+        public readonly float $spacing = 8,
+    ) {}
 
     public function __invoke(View|Closure|array|null ...$content): static
     {
@@ -37,17 +44,27 @@ final class LazyVStack extends View
     public function scrolled(Context $c, Env $env, bool $bottom): Node
     {
         $rt = $c->runtime;
-        $state = $rt === null ? new ListState() : $rt->local($c->upcomingId(), static fn() => new ListState(), ListState::class);
+        $state = $rt === null
+            ? new ListState()
+            : $rt->local($c->upcomingId(), static fn() => new ListState(), ListState::class);
         $state->followEnd = $bottom;
-        $state->followAnimation = $bottom ? ($env->animation ?? Transaction::current($c)) : null;
+        $state->followAnimation = $bottom ? $env->animation ?? Transaction::current($c) : null;
         $views = ListView::flat($this->content);
         $rowEnv = $env->along(Node::COLUMN);
-        $align = match ($this->alignment) { \HorizontalAlignment::leading => Node::START, \HorizontalAlignment::trailing => Node::END, default => Node::CENTER };
+        $align = match ($this->alignment) {
+            \HorizontalAlignment::leading => Node::START,
+            \HorizontalAlignment::trailing => Node::END,
+            default => Node::CENTER,
+        };
         $n = $c->list($state, count($views), function (int $i) use ($c, $rowEnv, $views, $align): void {
             $row = $views[$i]->render($c, $rowEnv);
-            if ($row !== null && $row->self !== Node::STRETCH) { $row->alignSelf($align); } // one that takes the width (frame(maxWidth: .infinity)) keeps it: the alignment is of those narrower
+            if ($row !== null && $row->self !== Node::STRETCH) {
+                $row->alignSelf($align);
+            } // one that takes the width (frame(maxWidth: .infinity)) keeps it: the alignment is of those narrower
         })->gap($this->spacing);
-        if ($bottom) { $n->justify(Node::END); } // shorter than its room, it sits at its end, as SwiftUI's anchored at the bottom
+        if ($bottom) {
+            $n->justify(Node::END);
+        } // shorter than its room, it sits at its end, as SwiftUI's anchored at the bottom
         View::takeRoom($n, $env->axis, View::FLEX_X | View::FLEX_Y);
         return View::scrollTraits($c, $env, $n);
     }

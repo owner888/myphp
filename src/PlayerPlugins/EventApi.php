@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\PlayerPlugins;
@@ -20,7 +21,9 @@ final class EventApi extends Api
     {
         parent::__construct($instance);
         $instance->onCleanUp(function (): void {
-            foreach ($this->added as [$id, $name]) { $this->player()->events()->remove($id, $name); }
+            foreach ($this->added as [$id, $name]) {
+                $this->player()->events()->remove($id, $name);
+            }
             $this->added = [];
         });
     }
@@ -34,7 +37,9 @@ final class EventApi extends Api
             $this->fail("Incorrect event name syntax: \"$event\"");
         }
         $events = $this->player()->events();
-        if ($parts[0] === 'mpv' && $changed) { $events->observe($parts[1]); }
+        if ($parts[0] === 'mpv' && $changed) {
+            $events->observe($parts[1]);
+        }
         $instance = $this->instance;
         $id = $events->add($event, fn(mixed ...$args) => $instance->call($callback, ...$args));
         $this->added[] = [$id, $event];

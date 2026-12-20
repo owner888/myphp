@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -27,7 +28,7 @@ final class ProtocolResponse
     public function header(string $name): string
     {
         foreach ($this->headers as $k => $v) {
-            if (strcasecmp((string)$k, $name) === 0) {
+            if (strcasecmp((string) $k, $name) === 0) {
                 return $v;
             }
         }
@@ -38,7 +39,7 @@ final class ProtocolResponse
     public function setHeader(string $name, string $value): void
     {
         foreach (array_keys($this->headers) as $k) {
-            if (strcasecmp((string)$k, $name) === 0) {
+            if (strcasecmp((string) $k, $name) === 0) {
                 unset($this->headers[$k]);
             }
         }

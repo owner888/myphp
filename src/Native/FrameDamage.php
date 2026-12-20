@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -49,32 +50,49 @@ final class FrameDamage
         if ($a === null || $was !== $this->with || $ax !== $xforms) {
             return null;
         }
-        $n = intdiv(strlen($a), self::QUAD); $m = intdiv(strlen($quads), self::QUAD);
+        $n = intdiv(strlen($a), self::QUAD);
+        $m = intdiv(strlen($quads), self::QUAD);
         $pre = self::common($a, $quads, min($n, $m), false);
         $suf = self::common($a, $quads, min($n, $m) - $pre, true);
         $damage = [];
         if ($n === $m) {
-            if ($n - $suf - $pre > self::MAX_CHANGED) { return null; }
-            for ($k = $pre; $k < $n - $suf; $k++) {
-                if (substr($a, $k * self::QUAD, self::QUAD) === substr($quads, $k * self::QUAD, self::QUAD)) { continue; }
+            if (($n - $suf - $pre) > self::MAX_CHANGED) {
+                return null;
+            }
+            for ($k = $pre; $k < ($n - $suf); $k++) {
+                if (substr($a, $k * self::QUAD, self::QUAD) === substr($quads, $k * self::QUAD, self::QUAD)) {
+                    continue;
+                }
                 foreach ([$a, $quads] as $s) {
                     $r = self::box($s, $k, $scale);
-                    if ($r === false) { return null; }
-                    if ($r !== null) { $damage = self::add($damage, $r); }
+                    if ($r === false) {
+                        return null;
+                    }
+                    if ($r !== null) {
+                        $damage = self::add($damage, $r);
+                    }
                 }
             }
         } else {
-            if ($n - $suf - $pre + $m - $suf - $pre > self::MAX_CHANGED) { return null; }
+            if (($n - $suf - $pre + $m - $suf - $pre) > self::MAX_CHANGED) {
+                return null;
+            }
             foreach ([[$a, $n], [$quads, $m]] as [$s, $count]) {
-                for ($k = $pre; $k < $count - $suf; $k++) {
+                for ($k = $pre; $k < ($count - $suf); $k++) {
                     $r = self::box($s, $k, $scale);
-                    if ($r === false) { return null; }
-                    if ($r !== null) { $damage = self::add($damage, $r); }
+                    if ($r === false) {
+                        return null;
+                    }
+                    if ($r !== null) {
+                        $damage = self::add($damage, $r);
+                    }
                 }
             }
         }
-        return array_values(array_filter(array_map(fn(array $r): array => [max(0, $r[0]), max(0, $r[1]), min($w, $r[2]), min($h, $r[3])], $damage),
-            fn(array $r): bool => $r[2] > $r[0] && $r[3] > $r[1]));
+        return array_values(array_filter(
+            array_map(fn(array $r): array => [max(0, $r[0]), max(0, $r[1]), min($w, $r[2]), min($h, $r[3])], $damage),
+            fn(array $r): bool => $r[2] > $r[0] && $r[3] > $r[1],
+        ));
     }
 
     /** Forgets the last frame: the next is drawn whole, into every drawable (a frame not drawn, the window's layer changed). */
@@ -96,14 +114,23 @@ final class FrameDamage
     {
         $this->frame++;
         foreach ($this->ages as $k => [$since]) { // what changed since each was drawn, this frame's too
-            if ($since === null || $changed === null) { $this->ages[$k][0] = null; continue; }
-            foreach ($changed as $r) { $since = self::add($since, $r); }
+            if ($since === null || $changed === null) {
+                $this->ages[$k][0] = null;
+                continue;
+            }
+            foreach ($changed as $r) {
+                $since = self::add($since, $r);
+            }
             $this->ages[$k][0] = $since;
         }
         $since = isset($this->ages[$id]) ? $this->ages[$id][0] : null;
         if (!isset($this->ages[$id]) && count($this->ages) === self::MAX_AGES) {
             $oldest = array_key_first($this->ages);
-            foreach ($this->ages as $k => [, $used]) { if ($used < $this->ages[$oldest][1]) { $oldest = $k; } }
+            foreach ($this->ages as $k => [, $used]) {
+                if ($used < $this->ages[$oldest][1]) {
+                    $oldest = $k;
+                }
+            }
             unset($this->ages[$oldest]);
             $forget($oldest);
         }
@@ -128,24 +155,38 @@ final class FrameDamage
     public static function worth(array $rects, int $w, int $h): bool
     {
         $n = 0;
-        foreach ($rects as $r) { $n += ($r[2] - $r[0]) * ($r[3] - $r[1]); }
-        return 2 * $n < $w * $h;
+        foreach ($rects as $r) {
+            $n += ($r[2] - $r[0]) * ($r[3] - $r[1]);
+        }
+        return (2 * $n) < ($w * $h);
     }
 
     /** How many quads $a and $b share at their starts (or their ends, $fromEnd), of at most $most: by halves, compared as bytes. */
     private static function common(string $a, string $b, int $most, bool $fromEnd): int
     {
-        $la = strlen($a); $lb = strlen($b);
+        $la = strlen($a);
+        $lb = strlen($b);
         $same = function (int $k) use ($a, $b, $la, $lb, $fromEnd): bool { // whether the first (last) $k quads match
-            if ($k === 0) { return true; }
+            if ($k === 0) {
+                return true;
+            }
             $len = $k * self::QUAD;
-            return $fromEnd ? substr_compare($a, substr($b, $lb - $len), $la - $len) === 0 : strncmp($a, $b, $len) === 0;
+            return $fromEnd
+                ? substr_compare($a, substr($b, $lb - $len), $la - $len) === 0
+                : strncmp($a, $b, $len) === 0;
         };
-        if ($same($most)) { return $most; }
-        $lo = 0; $hi = $most; // same($lo), not same($hi)
-        while ($hi - $lo > 1) {
+        if ($same($most)) {
+            return $most;
+        }
+        $lo = 0;
+        $hi = $most; // same($lo), not same($hi)
+        while (($hi - $lo) > 1) {
             $mid = intdiv($lo + $hi, 2);
-            if ($same($mid)) { $lo = $mid; } else { $hi = $mid; }
+            if ($same($mid)) {
+                $lo = $mid;
+            } else {
+                $hi = $mid;
+            }
         }
         return $lo;
     }
@@ -156,17 +197,28 @@ final class FrameDamage
      * second slot stands for its box.
      * @return array{0: int, 1: int, 2: int, 3: int}|null|false
      */
-    private static function box(string $s, int $k, float $scale): array|null|false
+    private static function box(string $s, int $k, float $scale): array|false|null
     {
         $q = unpack('g16', $s, $k * self::QUAD);
         if ($q[10] < 0) {
             return $k > 0 ? self::box($s, $k - 1, $scale) : null;
         }
-        if ($q[10] >= DisplayList::KIND_STRIDE) { return false; }
-        $x0 = max($q[1], $q[13]); $y0 = max($q[2], $q[14]);
-        $x1 = min($q[1] + $q[3], $q[13] + $q[15]); $y1 = min($q[2] + $q[4], $q[14] + $q[16]);
-        if ($x1 <= $x0 || $y1 <= $y0) { return null; }
-        return [(int)floor($x0 * $scale) - 2, (int)floor($y0 * $scale) - 2, (int)ceil($x1 * $scale) + 2, (int)ceil($y1 * $scale) + 2];
+        if ($q[10] >= DisplayList::KIND_STRIDE) {
+            return false;
+        }
+        $x0 = max($q[1], $q[13]);
+        $y0 = max($q[2], $q[14]);
+        $x1 = min($q[1] + $q[3], $q[13] + $q[15]);
+        $y1 = min($q[2] + $q[4], $q[14] + $q[16]);
+        if ($x1 <= $x0 || $y1 <= $y0) {
+            return null;
+        }
+        return [
+            (int) floor($x0 * $scale) - 2,
+            (int) floor($y0 * $scale) - 2,
+            (int) ceil($x1 * $scale) + 2,
+            (int) ceil($y1 * $scale) + 2,
+        ];
     }
 
     /**
@@ -179,7 +231,7 @@ final class FrameDamage
     {
         for ($i = 0; $i < count($rects);) {
             $o = $rects[$i];
-            if ($o[0] - 8 < $r[2] && $r[0] < $o[2] + 8 && $o[1] - 8 < $r[3] && $r[1] < $o[3] + 8) {
+            if (($o[0] - 8) < $r[2] && $r[0] < ($o[2] + 8) && ($o[1] - 8) < $r[3] && $r[1] < ($o[3] + 8)) {
                 $r = [min($r[0], $o[0]), min($r[1], $o[1]), max($r[2], $o[2]), max($r[3], $o[3])];
                 array_splice($rects, $i, 1);
                 $i = 0;
@@ -188,18 +240,27 @@ final class FrameDamage
             $i++;
         }
         $rects[] = $r;
-        if (count($rects) <= self::MAX_RECTS) { return $rects; }
-        $best = -1; $bi = 0; $bj = 1;
+        if (count($rects) <= self::MAX_RECTS) {
+            return $rects;
+        }
+        $best = -1;
+        $bi = 0;
+        $bj = 1;
         $area = fn(array $a): int => ($a[2] - $a[0]) * ($a[3] - $a[1]);
         foreach ($rects as $i => $a) {
             for ($j = $i + 1; $j < count($rects); $j++) {
                 $b = $rects[$j];
-                $grows = $area([min($a[0], $b[0]), min($a[1], $b[1]), max($a[2], $b[2]), max($a[3], $b[3])]) - $area($a) - $area($b);
-                if ($best < 0 || $grows < $best) { [$bi, $bj, $best] = [$i, $j, $grows]; }
+                $grows =
+                    $area([min($a[0], $b[0]), min($a[1], $b[1]), max($a[2], $b[2]), max($a[3], $b[3])]) - $area($a)
+                    - $area($b);
+                if ($best < 0 || $grows < $best) {
+                    [$bi, $bj, $best] = [$i, $j, $grows];
+                }
             }
         }
         [$a, $b] = [$rects[$bi], $rects[$bj]];
-        array_splice($rects, $bj, 1); array_splice($rects, $bi, 1);
+        array_splice($rects, $bj, 1);
+        array_splice($rects, $bi, 1);
         return self::add($rects, [min($a[0], $b[0]), min($a[1], $b[1]), max($a[2], $b[2]), max($a[3], $b[3])]);
     }
 }

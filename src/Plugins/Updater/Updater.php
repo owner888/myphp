@@ -1,11 +1,14 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Updater;
 
 use Closure;
 use DateTimeImmutable;
-use MyPHP\{App, MenuItem, Plugin};
+use MyPHP\App;
+use MyPHP\MenuItem;
+use MyPHP\Plugin;
 use RuntimeException;
 
 /**
@@ -46,7 +49,7 @@ final class Updater
     /** The plugin with the default options. */
     public static function plugin(): Plugin
     {
-        return self::new(new Options);
+        return self::new(new Options());
     }
 
     /** The plugin with $opts. Use one of them only. */
@@ -159,6 +162,10 @@ final class Updater
 
     private static function used(): Checker
     {
-        return self::$active ?? throw new RuntimeException('updater: the plugin is not used: call App::use(Updater::plugin()) before App::run');
+        return (
+            self::$active ?? throw new RuntimeException(
+                'updater: the plugin is not used: call App::use(Updater::plugin()) before App::run',
+            )
+        );
     }
 }

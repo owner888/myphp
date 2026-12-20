@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Markdown;
@@ -89,13 +90,37 @@ final class Theme
     {
         $c = fn(int $rgb, float $a = 1.0) => [$rgb, $a];
         $th = new self(
-            fontSize: $t->fontSize, font: '', codeFont: 'monospace', lineHeight: 1.5, codeLineHeight: 1.4,
-            text: $c($t->text), muted: $c($t->textMuted), link: $c($t->accent), strong: $c($t->text), strongWeight: 600,
-            code: $c($t->text), codeBackground: $c($t->text, 0.07), codeSize: 0.875, blockSpacing: 0.75, itemSpacing: 0.25, listIndent: 1.6,
-            quoteBar: $c($t->border), quoteText: $c($t->textMuted), quoteBarWidth: 3, rule: $c($t->border),
-            codeBlockBackground: $c($t->text, 0.04), codeBlockBorder: $c($t->border), codeBlockRadius: $t->radius + 2, codeBlockPadding: 0.85,
-            codeColors: CodeTheme::defaults($t), tableBorder: $c($t->border), tableHeader: $c($t->text, 0.04), tableCellPadding: [0.6, 0.4],
-            tableMaxColumn: 24, mark: $c(0xfacc15, 0.35), checkbox: $c($t->accent),
+            fontSize: $t->fontSize,
+            font: '',
+            codeFont: 'monospace',
+            lineHeight: 1.5,
+            codeLineHeight: 1.4,
+            text: $c($t->text),
+            muted: $c($t->textMuted),
+            link: $c($t->accent),
+            strong: $c($t->text),
+            strongWeight: 600,
+            code: $c($t->text),
+            codeBackground: $c($t->text, 0.07),
+            codeSize: 0.875,
+            blockSpacing: 0.75,
+            itemSpacing: 0.25,
+            listIndent: 1.6,
+            quoteBar: $c($t->border),
+            quoteText: $c($t->textMuted),
+            quoteBarWidth: 3,
+            rule: $c($t->border),
+            codeBlockBackground: $c($t->text, 0.04),
+            codeBlockBorder: $c($t->border),
+            codeBlockRadius: $t->radius + 2,
+            codeBlockPadding: 0.85,
+            codeColors: CodeTheme::defaults($t),
+            tableBorder: $c($t->border),
+            tableHeader: $c($t->text, 0.04),
+            tableCellPadding: [0.6, 0.4],
+            tableMaxColumn: 24,
+            mark: $c(0xfacc15, 0.35),
+            checkbox: $c($t->accent),
         );
         if ($t->fontSize == 0) {
             $th->fontSize = 14;
@@ -116,40 +141,89 @@ final class Theme
             return $def;
         }
         $o = clone $th;
-        foreach (['fontSize', 'lineHeight', 'codeLineHeight', 'codeSize', 'blockSpacing', 'itemSpacing', 'listIndent', 'quoteBarWidth', 'codeBlockRadius', 'codeBlockPadding', 'tableMaxColumn'] as $f) {
-            if ($o->$f == 0) { $o->$f = $def->$f; }
+        foreach ([
+            'fontSize',
+            'lineHeight',
+            'codeLineHeight',
+            'codeSize',
+            'blockSpacing',
+            'itemSpacing',
+            'listIndent',
+            'quoteBarWidth',
+            'codeBlockRadius',
+            'codeBlockPadding',
+            'tableMaxColumn',
+        ] as $f) {
+            if ($o->$f == 0) {
+                $o->$f = $def->$f;
+            }
         }
         foreach (['font', 'codeFont'] as $f) {
-            if ($o->$f === '') { $o->$f = $def->$f; }
+            if ($o->$f === '') {
+                $o->$f = $def->$f;
+            }
         }
-        foreach (['text', 'muted', 'link', 'codeBackground', 'quoteBar', 'rule', 'codeBlockBackground', 'codeBlockBorder', 'tableBorder', 'tableHeader', 'mark', 'checkbox'] as $f) {
+        foreach ([
+            'text',
+            'muted',
+            'link',
+            'codeBackground',
+            'quoteBar',
+            'rule',
+            'codeBlockBackground',
+            'codeBlockBorder',
+            'tableBorder',
+            'tableHeader',
+            'mark',
+            'checkbox',
+        ] as $f) {
             $o->$f ??= $def->$f;
         }
         $o->strong ??= $o->text;
-        if ($o->strongWeight === 0) { $o->strongWeight = $def->strongWeight; }
+        if ($o->strongWeight === 0) {
+            $o->strongWeight = $def->strongWeight;
+        }
         $o->code ??= $o->text;
         $o->quoteText ??= $o->muted;
         $heads = [];
         for ($i = 0; $i < 6; $i++) {
             $h = isset($o->headings[$i]) ? clone $o->headings[$i] : new HeadingStyle();
             $d = $def->headings[$i];
-            if ($h->size == 0) { $h->size = $d->size; }
-            if ($h->weight === 0) { $h->weight = $d->weight; }
+            if ($h->size == 0) {
+                $h->size = $d->size;
+            }
+            if ($h->weight === 0) {
+                $h->weight = $d->weight;
+            }
             $h->color ??= $i === 5 ? $o->muted : $o->text;
-            if ($h->top == 0) { $h->top = $d->top; }
-            if ($h->bottom == 0) { $h->bottom = $d->bottom; }
+            if ($h->top == 0) {
+                $h->top = $d->top;
+            }
+            if ($h->bottom == 0) {
+                $h->bottom = $d->bottom;
+            }
             $heads[] = $h;
         }
         $o->headings = $heads;
         $o->codeColors ??= $def->codeColors;
-        if ($o->tableCellPadding[0] == 0) { $o->tableCellPadding[0] = $def->tableCellPadding[0]; }
-        if ($o->tableCellPadding[1] == 0) { $o->tableCellPadding[1] = $def->tableCellPadding[1]; }
+        if ($o->tableCellPadding[0] == 0) {
+            $o->tableCellPadding[0] = $def->tableCellPadding[0];
+        }
+        if ($o->tableCellPadding[1] == 0) {
+            $o->tableCellPadding[1] = $def->tableCellPadding[1];
+        }
         return $o;
     }
 
     /** $v ems in points. */
-    public function em(float $v): float { return $v * $this->fontSize; }
+    public function em(float $v): float
+    {
+        return $v * $this->fontSize;
+    }
 
     /** What tells themes apart, to lay out anew when it changes. */
-    public function key(): string { return serialize($this); }
+    public function key(): string
+    {
+        return serialize($this);
+    }
 }

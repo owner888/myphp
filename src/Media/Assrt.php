@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Media;
@@ -25,8 +26,19 @@ final class Assrt
     public const REGISTER = 'https://secure.assrt.net/user/register.xml?redir=http%3A%2F%2Fassrt.net%2Fusercp.php';
     public const HELP = 'https://github.com/iina/iina/wiki/Download-Online-Subtitles#assrt';
     /** assrt.net's statuses that are errors, by IINA's names (Assrt.Error). */
-    private const ERRORS = [1 => 'noSuchUser', 101 => 'queryTooShort', 20000 => 'missingArg', 20001 => 'invalidToken', 20400 => 'endPointNotFound',
-        20900 => 'subNotFound', 30000 => 'serverError', 30001 => 'databaseError', 30002 => 'searchEngineError', 30300 => 'tempUnavailable', 30900 => 'exceedLimit'];
+    private const ERRORS = [
+        1 => 'noSuchUser',
+        101 => 'queryTooShort',
+        20000 => 'missingArg',
+        20001 => 'invalidToken',
+        20400 => 'endPointNotFound',
+        20900 => 'subNotFound',
+        30000 => 'serverError',
+        30001 => 'databaseError',
+        30002 => 'searchEngineError',
+        30300 => 'tempUnavailable',
+        30900 => 'exceedLimit',
+    ];
 
     private readonly string $token;
 
@@ -68,19 +80,40 @@ final class Assrt
     public static function results(array $r): array
     {
         $subs = $r['sub']['subs'] ?? null;
-        if (!is_array($subs) || ($subs !== [] && !array_is_list($subs))) {
+        if (!is_array($subs) || $subs !== [] && !array_is_list($subs)) {
             return [];
         }
-        $text = fn(mixed $v): string => trim(str_replace("\u{a0}", ' ', html_entity_decode((string)$v, ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+        $text = fn(mixed $v): string => trim(str_replace(
+            "\u{a0}",
+            ' ',
+            html_entity_decode((string) $v, ENT_QUOTES | ENT_HTML5, 'UTF-8'),
+        ));
         $out = [];
         foreach ($subs as $s) {
             [$id, $name, $kind, $lang, $uploaded] = match (true) {
-                is_int($s['id'] ?? null) => [$s['id'], $s['native_name'] ?? '', $s['subtype'] ?? '', $s['lang']['desc'] ?? '', $s['upload_time'] ?? ''],
-                is_numeric($s['fileid'] ?? null) => [(int)$s['fileid'], $s['video_chinese_name'] ?? '', $s['m_subtype'] ?? '', $s['m_lang'] ?? '', $s['uploadtime'] ?? ''],
+                is_int($s['id'] ?? null) => [
+                    $s['id'],
+                    $s['native_name'] ?? '',
+                    $s['subtype'] ?? '',
+                    $s['lang']['desc'] ?? '',
+                    $s['upload_time'] ?? '',
+                ],
+                is_numeric($s['fileid'] ?? null) => [
+                    (int) $s['fileid'],
+                    $s['video_chinese_name'] ?? '',
+                    $s['m_subtype'] ?? '',
+                    $s['m_lang'] ?? '',
+                    $s['uploadtime'] ?? '',
+                ],
                 default => throw new RuntimeException('assrt.net: wrongResponseFormat'),
             };
             [$name, $kind] = [$text($name), $text($kind)];
-            $out[] = ['id' => $id, 'name' => $name !== '' ? $name : '[No title]', 'about' => ($kind !== '' ? $kind : 'Unknown') . ' ' . $text($lang), 'uploaded' => (string)$uploaded];
+            $out[] = [
+                'id' => $id,
+                'name' => $name !== '' ? $name : '[No title]',
+                'about' => ($kind !== '' ? $kind : 'Unknown') . ' ' . $text($lang),
+                'uploaded' => (string) $uploaded,
+            ];
         }
         return $out;
     }
@@ -107,7 +140,7 @@ final class Assrt
             throw new RuntimeException('assrt.net: wrongResponseFormat');
         }
         if (is_array($sub['filelist'] ?? null) && $sub['filelist'] !== []) {
-            return array_map(fn(array $f): array => [(string)$f['url'], (string)$f['f']], $sub['filelist']);
+            return array_map(fn(array $f): array => [(string) $f['url'], (string) $f['f']], $sub['filelist']);
         }
         if (!is_string($sub['url'] ?? null) || !is_string($sub['filename'] ?? null)) {
             throw new RuntimeException('assrt.net: networkError');
@@ -133,7 +166,13 @@ final class Assrt
      */
     private function json(string $method, array $params): array
     {
-        [$status, $data] = Https::request('POST', self::API . $method, ['Authorization' => "Bearer {$this->token}"], http_build_query($params), 'assrt.net');
+        [$status, $data] = Https::request(
+            'POST',
+            self::API . $method,
+            ['Authorization' => "Bearer {$this->token}"],
+            http_build_query($params),
+            'assrt.net',
+        );
         $r = json_decode($data, true);
         if (!is_array($r)) {
             throw new RuntimeException("assrt.net: HTTP $status");

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\PlayerPlugins;
@@ -41,7 +42,9 @@ final class Plugins
     public static function dir(): string
     {
         $d = self::$dir ??= App::path(PathName::UserData) . '/plugins';
-        if (!is_dir($d)) { @mkdir($d, 0777, true); }
+        if (!is_dir($d)) {
+            @mkdir($d, 0777, true);
+        }
         return $d;
     }
 
@@ -99,7 +102,9 @@ final class Plugins
     private static function changed(): void
     {
         self::$revision++;
-        foreach (self::$listeners as $fn) { $fn(); }
+        foreach (self::$listeners as $fn) {
+            $fn();
+        }
     }
 
     /** @internal MenuApi: a plugin's menu items changed. */
@@ -115,12 +120,18 @@ final class Plugins
         $ids = [];
         $out = [];
         foreach (scandir(self::dir()) ?: [] as $f) {
-            if ($f[0] === '.') { continue; }
+            if ($f[0] === '.') {
+                continue;
+            }
             $path = self::dir() . "/$f";
             $dev = str_ends_with($f, '.myphpplugin-dev');
-            if (!$dev && !(str_ends_with($f, '.myphpplugin') && is_dir($path))) { continue; }
-            $p = Plugin::load($dev ? (string)realpath($path) : $path, $dev);
-            if ($p === null) { continue; }
+            if (!$dev && !(str_ends_with($f, '.myphpplugin') && is_dir($path))) {
+                continue;
+            }
+            $p = Plugin::load($dev ? (string) realpath($path) : $path, $dev);
+            if ($p === null) {
+                continue;
+            }
             if (isset($ids[$p->identifier])) {
                 self::alert(self::t('iinaAlertDuplicatedPluginId', ['id' => $p->identifier]));
                 $p->identifier .= '.' . bin2hex(random_bytes(8));
@@ -128,7 +139,12 @@ final class Plugins
             $ids[$p->identifier] = true;
             $out[] = self::refreshBuiltIn($p);
         }
-        usort($out, fn(Plugin $a, Plugin $b): int => ($order[$a->identifier] ?? PHP_INT_MAX) <=> ($order[$b->identifier] ?? PHP_INT_MAX));
+        usort(
+            $out,
+            fn(Plugin $a, Plugin $b): int => (
+                ($order[$a->identifier] ?? PHP_INT_MAX) <=> ($order[$b->identifier] ?? PHP_INT_MAX)
+            ),
+        );
         self::saveOrder($out);
         return $out;
     }
@@ -143,19 +159,27 @@ final class Plugins
     public static function move(int $from, int $to): void
     {
         $all = self::all();
-        if (!isset($all[$from]) || $from === $to) { return; }
+        if (!isset($all[$from]) || $from === $to) {
+            return;
+        }
         $p = array_splice($all, $from, 1)[0];
         array_splice($all, $from < $to ? $to - 1 : $to, 0, [$p]);
         self::$plugins = $all;
         self::saveOrder($all);
-        foreach (self::players() as $s) { $s->sortPlugins(); }
+        foreach (self::players() as $s) {
+            $s->sortPlugins();
+        }
         self::changed();
     }
 
     /** The identifier's plugin, null for none. */
     public static function byId(string $id): ?Plugin
     {
-        foreach (self::all() as $p) { if ($p->identifier === $id) { return $p; } }
+        foreach (self::all() as $p) {
+            if ($p->identifier === $id) {
+                return $p;
+            }
+        }
         return null;
     }
 
@@ -166,17 +190,23 @@ final class Plugins
     public static function setEnabled(Plugin $p, bool $on): void
     {
         $ids = array_values(array_diff(self::settings()->get('pluginsEnabled'), [$p->identifier]));
-        if ($on) { $ids[] = $p->identifier; }
+        if ($on) {
+            $ids[] = $p->identifier;
+        }
         self::settings()->set('pluginsEnabled', $ids);
         self::reloadGlobal($p);
-        foreach (self::players() as $s) { $s->reloadPlugin($p); }
+        foreach (self::players() as $s) {
+            $s->reloadPlugin($p);
+        }
         self::changed();
     }
 
     /** The plugin's global instance made, or gone as it is turned off ($forced: made again). */
     public static function reloadGlobal(Plugin $p, bool $forced = false): void
     {
-        if ($p->globalEntryURL === null) { return; }
+        if ($p->globalEntryURL === null) {
+            return;
+        }
         if ($p->globalInstance !== null && (!$p->enabled() || $forced)) {
             $p->globalInstance->cleanUp();
             $p->globalInstance = null;
@@ -189,7 +219,9 @@ final class Plugins
     /** Runs the global instances of those on (IINA's loadGlobalInstances), once the app starts. */
     public static function loadGlobalInstances(): void
     {
-        foreach (self::all() as $p) { self::reloadGlobal($p); }
+        foreach (self::all() as $p) {
+            self::reloadGlobal($p);
+        }
     }
 
     /** @internal MediaPlayerState: a player whose plugins run. */
@@ -209,7 +241,9 @@ final class Plugins
     public static function players(): array
     {
         $out = [];
-        foreach (self::$players ?? [] as $s => $_) { $out[] = $s; }
+        foreach (self::$players ?? [] as $s => $_) {
+            $out[] = $s;
+        }
         return $out;
     }
 
@@ -219,14 +253,22 @@ final class Plugins
         self::unloadAll();
         self::$plugins = null;
         self::loadGlobalInstances();
-        foreach (self::players() as $s) { $s->loadPlugins(); $s->replayPluginEvents(); }
+        foreach (self::players() as $s) {
+            $s->loadPlugins();
+            $s->replayPluginEvents();
+        }
         self::changed();
     }
 
     private static function unloadAll(): void
     {
-        foreach (self::players() as $s) { $s->clearPlugins(); }
-        foreach (self::$plugins ?? [] as $p) { $p->globalInstance?->cleanUp(); $p->globalInstance = null; }
+        foreach (self::players() as $s) {
+            $s->clearPlugins();
+        }
+        foreach (self::$plugins ?? [] as $p) {
+            $p->globalInstance?->cleanUp();
+            $p->globalInstance = null;
+        }
     }
 
     /**
@@ -236,18 +278,24 @@ final class Plugins
      */
     public static function unpack(string $file): Plugin
     {
-        if (!is_file($file)) { throw new PluginInstallError(self::t('iinaPluginInstallErrorFileNotFound')); }
+        if (!is_file($file)) {
+            throw new PluginInstallError(self::t('iinaPluginInstallErrorFileNotFound'));
+        }
         Logger::debug("Installing plugin from file: $file", self::LOG);
         $tmp = self::dir() . '/.temp.' . bin2hex(random_bytes(8));
         $unzipped = "$tmp-1";
-        @mkdir($tmp); @mkdir($unzipped);
+        @mkdir($tmp);
+        @mkdir($unzipped);
         $out = self::unzip($file, $unzipped);
         if ($out !== null) {
-            self::removeTree($unzipped); self::removeTree($tmp);
+            self::removeTree($unzipped);
+            self::removeTree($tmp);
             throw new PluginInstallError(self::t('iinaPluginInstallErrorCannotUnpackage', ['output' => $out]));
         }
         foreach (scandir($unzipped) ?: [] as $f) {
-            if ($f !== '.' && $f !== '..') { rename("$unzipped/$f", "$tmp/$f"); }
+            if ($f !== '.' && $f !== '..') {
+                rename("$unzipped/$f", "$tmp/$f");
+            }
         }
         self::removeTree($unzipped);
         $p = Plugin::load($tmp);
@@ -263,7 +311,11 @@ final class Plugins
      * downloads from their repositories), in the framework's plugins/ folder, which the app ships (myphp build); the
      * store installs them from there, and the app's next version brings their next. Their folders, by identifier.
      */
-    public const BUILT_IN = ['io.myphp.ytdl' => 'online-media', 'io.myphp.user-script' => 'userscript', 'io.myphp.opensub' => 'opensub'];
+    public const BUILT_IN = [
+        'io.myphp.ytdl' => 'online-media',
+        'io.myphp.user-script' => 'userscript',
+        'io.myphp.opensub' => 'opensub',
+    ];
 
     /** The folder of the built-in plugins: plugins/ beside the framework's src/, in the checkout or in the app. */
     public static function builtInDir(): string
@@ -280,7 +332,9 @@ final class Plugins
         $out = [];
         foreach (self::BUILT_IN as $id => $folder) {
             $p = is_dir(self::builtInDir() . "/$folder") ? Plugin::load(self::builtInDir() . "/$folder") : null;
-            if ($p !== null) { $out[] = ['name' => $p->name, 'url' => '', 'id' => $id, 'desc' => (string)$p->desc, 'builtIn' => true]; }
+            if ($p !== null) {
+                $out[] = ['name' => $p->name, 'url' => '', 'id' => $id, 'desc' => (string) $p->desc, 'builtIn' => true];
+            }
         }
         return $out;
     }
@@ -288,8 +342,13 @@ final class Plugins
     /** Built-in plugin $id copied into a temporary folder of the plugins': the plugin, not yet among them (install() makes it one). */
     public static function fromBuiltIn(string $id): Plugin
     {
-        $from = self::builtInDir() . '/' . (self::BUILT_IN[$id] ?? throw new PluginInstallError("$id is no built-in plugin"));
-        if (!is_dir($from)) { throw new PluginInstallError(self::t('iinaPluginInstallErrorFileNotFound')); }
+        $from =
+            self::builtInDir()
+            . '/'
+            . (self::BUILT_IN[$id] ?? throw new PluginInstallError("$id is no built-in plugin"));
+        if (!is_dir($from)) {
+            throw new PluginInstallError(self::t('iinaPluginInstallErrorFileNotFound'));
+        }
         $tmp = self::dir() . '/.temp.' . bin2hex(random_bytes(8));
         self::copyTree($from, $tmp);
         $p = Plugin::load($tmp);
@@ -304,10 +363,17 @@ final class Plugins
     private static function refreshBuiltIn(Plugin $p): Plugin
     {
         $folder = self::BUILT_IN[$p->identifier] ?? null;
-        if ($folder === null || $p->isExternal) { return $p; }
-        $info = json_decode((string)@file_get_contents(self::builtInDir() . "/$folder/Info.json"), true);
-        if (!is_string($info['version'] ?? null) || version_compare($info['version'], $p->version, '<=')) { return $p; }
-        Logger::debug("Updating the built-in plugin {$p->identifier} from {$p->version} to {$info['version']}", self::LOG);
+        if ($folder === null || $p->isExternal) {
+            return $p;
+        }
+        $info = json_decode((string) @file_get_contents(self::builtInDir() . "/$folder/Info.json"), true);
+        if (!is_string($info['version'] ?? null) || version_compare($info['version'], $p->version, '<=')) {
+            return $p;
+        }
+        Logger::debug(
+            "Updating the built-in plugin {$p->identifier} from {$p->version} to {$info['version']}",
+            self::LOG,
+        );
         $root = $p->root;
         self::removeTree($root);
         self::copyTree(self::builtInDir() . "/$folder", $root);
@@ -318,14 +384,22 @@ final class Plugins
     {
         @mkdir($to, 0755, true);
         foreach (scandir($from) ?: [] as $f) {
-            if ($f === '.' || $f === '..' || $f === '.DS_Store') { continue; }
-            is_dir("$from/$f") ? self::copyTree("$from/$f", "$to/$f") : (copy("$from/$f", "$to/$f") || throw new PluginInstallError("cannot copy $from/$f"));
+            if ($f === '.' || $f === '..' || $f === '.DS_Store') {
+                continue;
+            }
+            is_dir("$from/$f")
+                ? self::copyTree("$from/$f", "$to/$f")
+                : copy("$from/$f", "$to/$f") || throw new PluginInstallError("cannot copy $from/$f");
         }
     }
+
     /** Whether the Online Media plugin is on (IINA's hasYTDL): pages are then the plugin's to read, not yt-dlp's of the player. */
     public static function hasYTDL(): bool
     {
-        return array_any(self::$plugins ?? [], static fn(Plugin $p): bool => $p->identifier === 'io.myphp.ytdl' && $p->enabled());
+        return array_any(
+            self::$plugins ?? [],
+            static fn(Plugin $p): bool => $p->identifier === 'io.myphp.ytdl' && $p->enabled(),
+        );
     }
 
     /** The community's plugins the store lists (IINA's plugins.json of its repository), myphp's repository's. */
@@ -337,8 +411,12 @@ final class Plugins
     /** $s ("owner/repo" or a GitHub URL) as the repository's URL (IINA's standardizeGithubURL); throws for another. */
     public static function githubURL(string $s): string
     {
-        if (preg_match('~^[\w-]+/[\w-]+$~', $s) === 1) { return "https://github.com/$s"; }
-        if (preg_match(self::GITHUB_URL, $s) !== 1) { throw new PluginInstallError(self::t('iinaPluginInstallErrorInvalidUrl')); }
+        if (preg_match('~^[\w-]+/[\w-]+$~', $s) === 1) {
+            return "https://github.com/$s";
+        }
+        if (preg_match(self::GITHUB_URL, $s) !== 1) {
+            throw new PluginInstallError(self::t('iinaPluginInstallErrorInvalidUrl'));
+        }
         return rtrim($s, '/');
     }
 
@@ -350,18 +428,41 @@ final class Plugins
     public static function fromGitHub(string $s): Plugin
     {
         $url = self::githubURL($s);
-        $path = (string)parse_url($url, PHP_URL_PATH);
+        $path = (string) parse_url($url, PHP_URL_PATH);
         Logger::debug("Installing plugin from GitHub URL: $url", self::LOG);
         try {
-            [$status, $body] = \MyPHP\Media\Https::request('GET', "https://api.github.com/repos$path/releases/latest", ['Accept' => 'application/vnd.github+json'], null, 'plugins');
+            [$status, $body] = \MyPHP\Media\Https::request(
+                'GET',
+                "https://api.github.com/repos$path/releases/latest",
+                ['Accept' => 'application/vnd.github+json'],
+                null,
+                'plugins',
+            );
             $json = $status === 200 ? json_decode($body, true) : null;
             foreach (is_array($json['assets'] ?? null) ? $json['assets'] : [] as $asset) {
-                if (!str_ends_with((string)($asset['name'] ?? ''), '.iinaplgz') || !is_string($asset['browser_download_url'] ?? null)) { continue; }
-                [$status, $package] = \MyPHP\Media\Https::request('GET', $asset['browser_download_url'], [], null, 'plugins');
-                if ($status !== 200) { break; }
-                $file = sys_get_temp_dir() . '/' . basename((string)$asset['name']);
+                if (
+                    !str_ends_with((string) ($asset['name'] ?? ''), '.iinaplgz')
+                    || !is_string($asset['browser_download_url'] ?? null)
+                ) {
+                    continue;
+                }
+                [$status, $package] = \MyPHP\Media\Https::request(
+                    'GET',
+                    $asset['browser_download_url'],
+                    [],
+                    null,
+                    'plugins',
+                );
+                if ($status !== 200) {
+                    break;
+                }
+                $file = sys_get_temp_dir() . '/' . basename((string) $asset['name']);
                 file_put_contents($file, $package);
-                try { return self::unpack($file); } finally { @unlink($file); }
+                try {
+                    return self::unpack($file);
+                } finally {
+                    @unlink($file);
+                }
             }
         } catch (\RuntimeException $e) {
             Logger::debug("Cannot find an iinaplgz file in the latest release: {$e->getMessage()}", self::LOG);
@@ -370,22 +471,38 @@ final class Plugins
         try {
             [$status, $zip] = \MyPHP\Media\Https::request('GET', "$url/archive/main.zip", [], null, 'plugins');
         } catch (\RuntimeException $e) {
-            throw new PluginInstallError(self::t('iinaPluginInstallErrorCannotDownload', ['output' => $e->getMessage()]));
+            throw new PluginInstallError(self::t('iinaPluginInstallErrorCannotDownload', [
+                'output' => $e->getMessage(),
+            ]));
         }
-        if ($status !== 200) { throw new PluginInstallError(self::t('iinaPluginInstallErrorCannotDownload', ['output' => "HTTP $status"])); }
+        if ($status !== 200) {
+            throw new PluginInstallError(self::t('iinaPluginInstallErrorCannotDownload', ['output' => "HTTP $status"]));
+        }
         $tmp = self::dir() . '/.temp.' . bin2hex(random_bytes(8));
-        $file = "$tmp.zip"; $unzipped = "$tmp-1";
+        $file = "$tmp.zip";
+        $unzipped = "$tmp-1";
         file_put_contents($file, $zip);
-        @mkdir($tmp); @mkdir($unzipped);
+        @mkdir($tmp);
+        @mkdir($unzipped);
         try {
             $out = self::unzip($file, $unzipped);
-            $top = array_values(array_filter(array_map(fn(string $f) => "$unzipped/$f", array_diff(scandir($unzipped) ?: [], ['.', '..', '__MACOSX'])), 'is_dir')); // the archive's folder ("repo-main")
+            $top = array_values(array_filter(
+                array_map(
+                    fn(string $f) => "$unzipped/$f",
+                    array_diff(scandir($unzipped) ?: [], ['.', '..', '__MACOSX']),
+                ),
+                'is_dir',
+            )); // the archive's folder ("repo-main")
             if ($out !== null || count($top) !== 1) {
                 self::removeTree($tmp);
-                throw new PluginInstallError(self::t('iinaPluginInstallErrorCannotDownload', ['output' => $out ?? 'the archive holds no folder']));
+                throw new PluginInstallError(self::t('iinaPluginInstallErrorCannotDownload', [
+                    'output' => $out ?? 'the archive holds no folder',
+                ]));
             }
             foreach (scandir($top[0]) ?: [] as $f) {
-                if ($f !== '.' && $f !== '..') { rename("$top[0]/$f", "$tmp/$f"); }
+                if ($f !== '.' && $f !== '..') {
+                    rename("$top[0]/$f", "$tmp/$f");
+                }
             }
         } finally {
             @unlink($file);
@@ -397,7 +514,10 @@ final class Plugins
             throw new PluginInstallError(self::t('iinaPluginInstallErrorCannotLoad'));
         }
         if ($p->githubVersion === null || $p->githubRepo === null) {
-            Logger::warn("The plugin {$p->name} doesn't contain a ghVersion field or its ghRepo doesn't match the current requested URL $url.", self::LOG);
+            Logger::warn(
+                "The plugin {$p->name} doesn't contain a ghVersion field or its ghRepo doesn't match the current requested URL $url.",
+                self::LOG,
+            );
         }
         return $p;
     }
@@ -405,11 +525,21 @@ final class Plugins
     /** The version of $p on GitHub newer than its (IINA's checkNewVersion: its repository's Info.json's ghVersion greater), null for none or one not of GitHub; throws where it cannot tell. */
     public static function newVersion(Plugin $p): ?string
     {
-        if ($p->githubVersion === null || $p->githubRepo === null) { return null; }
+        if ($p->githubVersion === null || $p->githubRepo === null) {
+            return null;
+        }
         try {
-            [$status, $body] = \MyPHP\Media\Https::request('GET', "https://raw.githubusercontent.com/{$p->githubRepo}/main/Info.json", [], null, 'plugins');
+            [$status, $body] = \MyPHP\Media\Https::request(
+                'GET',
+                "https://raw.githubusercontent.com/{$p->githubRepo}/main/Info.json",
+                [],
+                null,
+                'plugins',
+            );
         } catch (\RuntimeException $e) {
-            throw new PluginInstallError(self::t('iinaPluginInstallErrorCannotDownload', ['output' => $e->getMessage()]));
+            throw new PluginInstallError(self::t('iinaPluginInstallErrorCannotDownload', [
+                'output' => $e->getMessage(),
+            ]));
         }
         $json = $status === 200 ? json_decode($body, true) : null;
         if (!is_int($json['ghVersion'] ?? null) || !is_string($json['version'] ?? null)) {
@@ -422,10 +552,15 @@ final class Plugins
     public static function downloadUpdate(Plugin $p): ?Plugin
     {
         $url = $p->githubURL();
-        if ($url === null) { return null; }
+        if ($url === null) {
+            return null;
+        }
         $new = self::fromGitHub($url);
         if ($new->identifier !== $p->identifier) {
-            Logger::error("The updated plugin has an identifier {$new->identifier}, which doesn't match the current one ({$p->identifier})", self::LOG);
+            Logger::error(
+                "The updated plugin has an identifier {$new->identifier}, which doesn't match the current one ({$p->identifier})",
+                self::LOG,
+            );
             self::removeTree($new->root);
             throw new PluginInstallError(self::t('iinaPluginInstallErrorCannotLoad'));
         }
@@ -452,10 +587,12 @@ final class Plugins
         self::remove($old);
         self::normalizePath($new);
         $all = self::all();
-        array_splice($all, $at === false ? count($all) : (int)$at, 0, [$new]);
+        array_splice($all, $at === false ? count($all) : (int) $at, 0, [$new]);
         self::$plugins = $all;
         self::saveOrder($all);
-        if ($on) { self::setEnabled($new, true); }
+        if ($on) {
+            self::setEnabled($new, true);
+        }
         self::changed();
         return true;
     }
@@ -464,18 +601,23 @@ final class Plugins
     /** Unzips $file into $dir: unzip, as IINA does, or Windows's tar (bsdtar, which reads zips); what it said where it failed. */
     private static function unzip(string $file, string $dir): ?string
     {
-        return self::run(PHP_OS_FAMILY === 'Windows'
-            ? [getenv('SystemRoot') . '\\System32\\tar.exe', '-xf', $file, '-C', $dir]
-            : ['/usr/bin/unzip', '-q', $file, '-d', $dir]);
+        return self::run(
+            PHP_OS_FAMILY === 'Windows'
+                ? [getenv('SystemRoot') . '\\System32\\tar.exe', '-xf', $file, '-C', $dir]
+                : ['/usr/bin/unzip', '-q', $file, '-d', $dir],
+        );
     }
 
     private static function run(array $argv): ?string
     {
         \MyPHP\Platform\Unsupported::requireProcesses('A player plugin\'s installer');
         $proc = proc_open($argv, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
-        if ($proc === false) { return "cannot run {$argv[0]}"; }
+        if ($proc === false) {
+            return "cannot run {$argv[0]}";
+        }
         $out = stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]);
-        fclose($pipes[1]); fclose($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
         return proc_close($proc) === 0 ? null : $out;
     }
 
@@ -494,7 +636,9 @@ final class Plugins
         }
         $all = self::all();
         foreach ($all as $i => $old) {
-            if ($old->identifier !== $p->identifier) { continue; }
+            if ($old->identifier !== $p->identifier) {
+                continue;
+            }
             if (!$reinstall($p)) {
                 self::removeTree($p->root);
                 return 'cancelled';
@@ -520,13 +664,19 @@ final class Plugins
     private static function normalizePath(Plugin $p): void
     {
         $dest = self::dir() . "/{$p->identifier}.myphpplugin";
-        for ($i = 2; file_exists($dest); $i++) { $dest = self::dir() . "/{$p->identifier}-$i.myphpplugin"; }
-        if (!rename($p->root, $dest)) { throw new PluginInstallError("cannot move {$p->root} to $dest"); }
+        for ($i = 2; file_exists($dest); $i++) {
+            $dest = self::dir() . "/{$p->identifier}-$i.myphpplugin";
+        }
+        if (!rename($p->root, $dest)) {
+            throw new PluginInstallError("cannot move {$p->root} to $dest");
+        }
         $old = Plugin::normalize($p->root); // as its files' paths are written (a drive's slashes forward on Windows)
         $p->root = $dest;
         $new = Plugin::normalize($dest);
-        $re = fn(?string $f): ?string => $f === null || !str_starts_with($f, "$old/") ? $f : $new . substr($f, strlen($old));
-        $p->entryURL = (string)$re($p->entryURL);
+        $re = fn(?string $f): ?string => $f === null || !str_starts_with($f, "$old/")
+            ? $f
+            : $new . substr($f, strlen($old));
+        $p->entryURL = (string) $re($p->entryURL);
         $p->globalEntryURL = $re($p->globalEntryURL);
         $p->preferencesPageURL = $re($p->preferencesPageURL);
         $p->helpPageURL = $re($p->helpPageURL);
@@ -535,12 +685,16 @@ final class Plugins
     /** Uninstalls $p: off, gone from the list and the disk (a link's folder left, the link gone). */
     public static function remove(Plugin $p): void
     {
-        if ($p->enabled()) { self::setEnabled($p, false); }
+        if ($p->enabled()) {
+            self::setEnabled($p, false);
+        }
         self::$plugins = array_values(array_filter(self::all(), fn(Plugin $q) => $q !== $p));
         self::saveOrder(self::$plugins);
         if ($p->isExternal) {
             foreach (scandir(self::dir()) ?: [] as $f) {
-                if (str_ends_with($f, '.myphpplugin-dev') && realpath(self::dir() . "/$f") === $p->root) { @unlink(self::dir() . "/$f"); }
+                if (str_ends_with($f, '.myphpplugin-dev') && realpath(self::dir() . "/$f") === $p->root) {
+                    @unlink(self::dir() . "/$f");
+                }
             }
         } else {
             self::removeTree($p->root);
@@ -550,10 +704,17 @@ final class Plugins
 
     private static function removeTree(string $path): void
     {
-        if (is_link($path) || is_file($path)) { @unlink($path); return; }
-        if (!is_dir($path)) { return; }
+        if (is_link($path) || is_file($path)) {
+            @unlink($path);
+            return;
+        }
+        if (!is_dir($path)) {
+            return;
+        }
         foreach (scandir($path) ?: [] as $f) {
-            if ($f !== '.' && $f !== '..') { self::removeTree("$path/$f"); }
+            if ($f !== '.' && $f !== '..') {
+                self::removeTree("$path/$f");
+            }
         }
         @rmdir($path);
     }
@@ -569,7 +730,11 @@ final class Plugins
     {
         Logger::error($message, self::LOG);
         if (App::running()) {
-            \MyPHP\Dialog::message(new \MyPHP\MessageOptions(parent: \MyPHP\Window::focused(), type: 'warning', message: $message));
+            \MyPHP\Dialog::message(new \MyPHP\MessageOptions(
+                parent: \MyPHP\Window::focused(),
+                type: 'warning',
+                message: $message,
+            ));
         }
     }
 }

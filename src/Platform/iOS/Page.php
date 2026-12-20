@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\iOS;
@@ -70,8 +71,13 @@ final class Page implements Platform\Page
     }
 
     public function openDevTools(): void {}
+
     public function closeDevTools(): void {}
-    public function isDevToolsOpened(): bool { return false; }
+
+    public function isDevToolsOpened(): bool
+    {
+        return false;
+    }
 
     public function setUserScripts(array $scripts): void
     {
@@ -98,14 +104,40 @@ final class Page implements Platform\Page
     }
 
     public function setContentRules(array $lists): void {}
-    public function isAudible(): bool { return false; }
+
+    public function isAudible(): bool
+    {
+        return false;
+    }
+
     public function setAudioMuted(bool $muted): void {}
-    public function isAudioMuted(): bool { return false; }
-    public function captureState(int $kind): int { return 0; }
+
+    public function isAudioMuted(): bool
+    {
+        return false;
+    }
+
+    public function captureState(int $kind): int
+    {
+        return 0;
+    }
+
     public function setCaptureState(int $kind, int $state): void {}
-    public function processID(): int { return getmypid(); }
-    public function sessionState(): string { return ''; }
-    public function restoreSessionState(string $state): bool { return false; }
+
+    public function processID(): int
+    {
+        return getmypid();
+    }
+
+    public function sessionState(): string
+    {
+        return '';
+    }
+
+    public function restoreSessionState(string $state): bool
+    {
+        return false;
+    }
 
     public function reload(bool $ignoreCache): void
     {
@@ -127,13 +159,34 @@ final class Page implements Platform\Page
         $this->evaluate('history.forward();');
     }
 
-    public function canGoBack(): bool { return false; }
-    public function canGoForward(): bool { return false; }
-    public function isLoading(): bool { return false; }
+    public function canGoBack(): bool
+    {
+        return false;
+    }
+
+    public function canGoForward(): bool
+    {
+        return false;
+    }
+
+    public function isLoading(): bool
+    {
+        return false;
+    }
+
     public function setZoom(float $f): void {}
-    public function zoom(): float { return 1.0; }
+
+    public function zoom(): float
+    {
+        return 1.0;
+    }
+
     public function setUserAgent(string $ua): void {}
-    public function userAgent(): string { return ''; }
+
+    public function userAgent(): string
+    {
+        return '';
+    }
 
     public function loadFile(string $path, string $readAccessDir): void
     {
@@ -152,7 +205,10 @@ final class Page implements Platform\Page
         $valPtr = $f->new('char*');
         $errPtr = $f->new('char*');
         App::wait(function () use ($f, $callId, $valPtr, $errPtr): bool {
-            return $this->closed || $f->myphp_ios_poll_eval_result($callId, \FFI::addr($valPtr), \FFI::addr($errPtr)) > 0;
+            return (
+                $this->closed
+                || $f->myphp_ios_poll_eval_result($callId, \FFI::addr($valPtr), \FFI::addr($errPtr)) > 0
+            );
         });
         if ($this->closed) {
             $done(null, 'myphp: the page is gone');
@@ -160,8 +216,12 @@ final class Page implements Platform\Page
         }
         $val = $valPtr !== null && !\FFI::isNull($valPtr) ? \FFI::string($valPtr) : null;
         $err = $errPtr !== null && !\FFI::isNull($errPtr) ? \FFI::string($errPtr) : null;
-        if ($val !== null) { $f->myphp_ios_free_string($valPtr); }
-        if ($err !== null) { $f->myphp_ios_free_string($errPtr); }
+        if ($val !== null) {
+            $f->myphp_ios_free_string($valPtr);
+        }
+        if ($err !== null) {
+            $f->myphp_ios_free_string($errPtr);
+        }
         $done($val, $err);
     }
 
@@ -192,14 +252,31 @@ final class Page implements Platform\Page
     }
 
     public function print($window): void {}
-    public function printToPDF($window, float $width, float $height, bool $landscape, array $margins, bool $background, Closure $done): void
-    {
+
+    public function printToPDF(
+        $window,
+        float $width,
+        float $height,
+        bool $landscape,
+        array $margins,
+        bool $background,
+        Closure $done,
+    ): void {
         $done(null, 'myphp: printToPDF is not supported on iOS');
     }
 
-    public function allowsPictureInPicture(): ?bool { return false; }
+    public function allowsPictureInPicture(): ?bool
+    {
+        return false;
+    }
+
     public function togglePictureInPicture(string $script): void {}
-    public function pictureInPictureActive(): bool { return false; }
+
+    public function pictureInPictureActive(): bool
+    {
+        return false;
+    }
+
     public function leavingPage(bool $pip): void {}
 
     public function evaluate(string $js, $completion = null): void

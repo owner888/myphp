@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\RichText;
@@ -13,11 +14,63 @@ use MyPHP\Text\Params;
  */
 final class RtfReader
 {
-    private const SKIP = ['fonttbl', 'colortbl', 'stylesheet', 'info', 'pict', 'header', 'footer', 'footnote',
-        'listtable', 'listoverridetable', 'expandedcolortbl', 'themedata', 'colorschememapping', 'latentstyles',
-        'datastore', 'xmlnstbl', 'rsidtbl', 'generator', 'object', 'shppict', 'nonshppict'];
-    private const CP1252 = ['€', "\u{81}", '‚', 'ƒ', '„', '…', '†', '‡', 'ˆ', '‰', 'Š', '‹', 'Œ', "\u{8d}", 'Ž', "\u{8f}",
-        "\u{90}", '‘', '’', '“', '”', '•', '–', '—', '˜', '™', 'š', '›', 'œ', "\u{9d}", 'ž', 'Ÿ'];
+    private const SKIP = [
+        'fonttbl',
+        'colortbl',
+        'stylesheet',
+        'info',
+        'pict',
+        'header',
+        'footer',
+        'footnote',
+        'listtable',
+        'listoverridetable',
+        'expandedcolortbl',
+        'themedata',
+        'colorschememapping',
+        'latentstyles',
+        'datastore',
+        'xmlnstbl',
+        'rsidtbl',
+        'generator',
+        'object',
+        'shppict',
+        'nonshppict',
+    ];
+    private const CP1252 = [
+        '€',
+        "\u{81}",
+        '‚',
+        'ƒ',
+        '„',
+        '…',
+        '†',
+        '‡',
+        'ˆ',
+        '‰',
+        'Š',
+        '‹',
+        'Œ',
+        "\u{8d}",
+        'Ž',
+        "\u{8f}",
+        "\u{90}",
+        '‘',
+        '’',
+        '“',
+        '”',
+        '•',
+        '–',
+        '—',
+        '˜',
+        '™',
+        'š',
+        '›',
+        'œ',
+        "\u{9d}",
+        'ž',
+        'Ÿ',
+    ];
 
     private int $i = 0;
     /** What the group sets: the formats of characters, the style of the paragraph, and what the group holds. */
@@ -36,11 +89,12 @@ final class RtfReader
     private bool $listed = false;
     private int $level = 0;
 
-    private function __construct(private readonly string $s)
-    {
-        $this->state = new RtfState;
-        $this->cur = new Paragraph;
-        $this->runA = new Attributes;
+    private function __construct(
+        private readonly string $s,
+    ) {
+        $this->state = new RtfState();
+        $this->cur = new Paragraph();
+        $this->runA = new Attributes();
     }
 
     public static function parse(string $data): Text
@@ -48,8 +102,10 @@ final class RtfReader
         $r = new self(rtrim($data, "\x00"));
         $r->read();
         $r->endParagraph(false);
-        while (count($r->paras) > 1 && $r->paras[count($r->paras) - 1]->runs === []) { array_pop($r->paras); }
-        return $r->paras === [] ? new Text : Text::of(...$r->paras);
+        while (count($r->paras) > 1 && $r->paras[count($r->paras) - 1]->runs === []) {
+            array_pop($r->paras);
+        }
+        return $r->paras === [] ? new Text() : Text::of(...$r->paras);
     }
 
     /** Ends the run being read. */
@@ -65,9 +121,17 @@ final class RtfReader
     private function emit(string $s): void
     {
         $st = $this->state;
-        if ($st->list) { $this->marker .= $s; return; }
-        if ($st->field === 'inst') { $this->inst .= $s; return; }
-        if ($st->skip || $st->hide) { return; }
+        if ($st->list) {
+            $this->marker .= $s;
+            return;
+        }
+        if ($st->field === 'inst') {
+            $this->inst .= $s;
+            return;
+        }
+        if ($st->skip || $st->hide) {
+            return;
+        }
         $a = $st->a;
         if ($st->field === 'result' && $st->link !== '') {
             $a = clone $a;
@@ -84,19 +148,21 @@ final class RtfReader
     private function endParagraph(bool $always): void
     {
         $this->flush();
-        if (!$always && $this->cur->runs === [] && !$this->listed) { return; }
+        if (!$always && $this->cur->runs === [] && !$this->listed) {
+            return;
+        }
         $p = $this->cur;
         $p->style->align = $this->state->para->align;
         if ($this->listed) {
             $m = trim($this->marker);
             $p->style->list = ListKind::Bullets;
-            if ($m !== '' && (ctype_digit($m[0]) || (strlen($m) > 1 && str_ends_with($m, '.')))) {
+            if ($m !== '' && (ctype_digit($m[0]) || strlen($m) > 1 && str_ends_with($m, '.'))) {
                 $p->style->list = ListKind::Numbers;
             }
             $p->style->indent = $this->level;
         }
         $this->paras[] = $p;
-        $this->cur = new Paragraph;
+        $this->cur = new Paragraph();
         $this->marker = '';
         $this->listed = false;
         $this->level = 0;
@@ -115,7 +181,9 @@ final class RtfReader
                 $this->i++;
             } elseif ($c === '}') {
                 $wasInst = $this->state->field === 'inst';
-                if ($this->stack !== []) { $this->state = array_pop($this->stack); }
+                if ($this->stack !== []) {
+                    $this->state = array_pop($this->stack);
+                }
                 if ($wasInst && $this->state->field !== 'inst') {
                     // The field's group: its result links to the URL of its instruction.
                     $this->state->link = HtmlWriter::safeLink(self::hyperlink($this->inst));
@@ -124,12 +192,16 @@ final class RtfReader
                 $this->i++;
             } elseif ($c === '\\') {
                 $this->i++;
-                if ($this->i >= $n) { return; }
+                if ($this->i >= $n) {
+                    return;
+                }
                 $c = $s[$this->i];
-                if ($c === "'" && $this->i + 2 < $n) {
+                if ($c === "'" && ($this->i + 2) < $n) {
                     // A character of the code page, as Windows-1252.
                     $hex = substr($s, $this->i + 1, 2);
-                    if (ctype_xdigit($hex)) { $this->emit(self::cp1252(hexdec($hex))); }
+                    if (ctype_xdigit($hex)) {
+                        $this->emit(self::cp1252(hexdec($hex)));
+                    }
                     $this->i += 3;
                 } elseif ($c === '*') {
                     $pendingSkip = true;
@@ -150,7 +222,9 @@ final class RtfReader
                     [$word, $num, $hasNum] = $this->word();
                     if ($pendingSkip) {
                         $pendingSkip = false;
-                        if ($word !== 'fldinst') { $this->state->skip = true; }
+                        if ($word !== 'fldinst') {
+                            $this->state->skip = true;
+                        }
                     }
                     $this->control($word, $num, $hasNum);
                 } else {
@@ -174,7 +248,7 @@ final class RtfReader
         preg_match('/\G([a-zA-Z]+)(-?\d*) ?/', $s, $m, 0, $this->i);
         $this->i += strlen($m[0]);
         $hasNum = $m[2] !== '' && $m[2] !== '-';
-        return [$m[1], $hasNum ? (int)$m[2] : 0, $hasNum];
+        return [$m[1], $hasNum ? (int) $m[2] : 0, $hasNum];
     }
 
     /** Applies a control word. */
@@ -188,41 +262,118 @@ final class RtfReader
         }
         $body = !$st->skip && !$st->list && $st->field !== 'inst';
         switch ($word) {
-            case 'field': $st->field = ''; $st->link = ''; break;
-            case 'fldinst': $st->field = 'inst'; $st->skip = false; break;
-            case 'fldrslt': $st->field = 'result'; break;
-            case 'listtext': case 'pntext':
+            case 'field':
+                $st->field = '';
+                $st->link = '';
+                break;
+            case 'fldinst':
+                $st->field = 'inst';
+                $st->skip = false;
+                break;
+            case 'fldrslt':
+                $st->field = 'result';
+                break;
+            case 'listtext':
+            case 'pntext':
                 // The marker of a list's item, as Word and WordPad write it.
                 $st->list = true;
                 $this->listed = true;
                 break;
-            case 'ls': $this->listed = true; break;
-            case 'ilvl': $this->level = max(0, $num); break;
-            case 'par': case 'line': case 'sect': case 'page': case 'row':
-                if ($body) { $this->endParagraph(true); }
+            case 'ls':
+                $this->listed = true;
                 break;
-            case 'pard': $st->para = new ParagraphStyle; break;
-            case 'ql': case 'qj': $st->para = clone $st->para; $st->para->align = Params::START; break;
-            case 'qc': $st->para = clone $st->para; $st->para->align = Params::CENTER; break;
-            case 'qr': $st->para = clone $st->para; $st->para->align = Params::END; break;
-            case 'plain': $st->a = new Attributes; $st->hide = false; break;
-            case 'b': $st->a = clone $st->a; $st->a->weight = $on ? 700 : 0; break;
-            case 'i': $st->a = clone $st->a; $st->a->italic = $on; break;
-            case 'ul': case 'uld': case 'uldb': case 'ulw': case 'ulth': $st->a = clone $st->a; $st->a->underline = $on; break;
-            case 'ulnone': $st->a = clone $st->a; $st->a->underline = false; break;
-            case 'strike': case 'striked': $st->a = clone $st->a; $st->a->strikethrough = $on; break;
-            case 'tab': case 'cell': $this->emit("\t"); break;
-            case 'v': $st->hide = $on; break;
-            case 'emdash': $this->emit('—'); break;
-            case 'endash': $this->emit('–'); break;
-            case 'bullet': $this->emit('•'); break;
-            case 'lquote': $this->emit('‘'); break;
-            case 'rquote': $this->emit('’'); break;
-            case 'ldblquote': $this->emit('“'); break;
-            case 'rdblquote': $this->emit('”'); break;
-            case 'uc': $st->uc = $num; break;
+            case 'ilvl':
+                $this->level = max(0, $num);
+                break;
+            case 'par':
+            case 'line':
+            case 'sect':
+            case 'page':
+            case 'row':
+                if ($body) {
+                    $this->endParagraph(true);
+                }
+                break;
+            case 'pard':
+                $st->para = new ParagraphStyle();
+                break;
+            case 'ql':
+            case 'qj':
+                $st->para = clone $st->para;
+                $st->para->align = Params::START;
+                break;
+            case 'qc':
+                $st->para = clone $st->para;
+                $st->para->align = Params::CENTER;
+                break;
+            case 'qr':
+                $st->para = clone $st->para;
+                $st->para->align = Params::END;
+                break;
+            case 'plain':
+                $st->a = new Attributes();
+                $st->hide = false;
+                break;
+            case 'b':
+                $st->a = clone $st->a;
+                $st->a->weight = $on ? 700 : 0;
+                break;
+            case 'i':
+                $st->a = clone $st->a;
+                $st->a->italic = $on;
+                break;
+            case 'ul':
+            case 'uld':
+            case 'uldb':
+            case 'ulw':
+            case 'ulth':
+                $st->a = clone $st->a;
+                $st->a->underline = $on;
+                break;
+            case 'ulnone':
+                $st->a = clone $st->a;
+                $st->a->underline = false;
+                break;
+            case 'strike':
+            case 'striked':
+                $st->a = clone $st->a;
+                $st->a->strikethrough = $on;
+                break;
+            case 'tab':
+            case 'cell':
+                $this->emit("\t");
+                break;
+            case 'v':
+                $st->hide = $on;
+                break;
+            case 'emdash':
+                $this->emit('—');
+                break;
+            case 'endash':
+                $this->emit('–');
+                break;
+            case 'bullet':
+                $this->emit('•');
+                break;
+            case 'lquote':
+                $this->emit('‘');
+                break;
+            case 'rquote':
+                $this->emit('’');
+                break;
+            case 'ldblquote':
+                $this->emit('“');
+                break;
+            case 'rdblquote':
+                $this->emit('”');
+                break;
+            case 'uc':
+                $st->uc = $num;
+                break;
             case 'u':
-                if ($num < 0) { $num += 65536; }
+                if ($num < 0) {
+                    $num += 65536;
+                }
                 $rn = $num;
                 // A surrogate pair comes as two \u.
                 if ($rn >= 0xD800 && $rn <= 0xDBFF) {
@@ -230,11 +381,15 @@ final class RtfReader
                     if (substr_compare($this->s, '\\u', $this->i, 2) === 0) {
                         $this->i++;
                         [, $low] = $this->word();
-                        if ($low < 0) { $low += 65536; }
+                        if ($low < 0) {
+                            $low += 65536;
+                        }
                         $rn = 0x10000 + (($rn - 0xD800) << 10) + ($low - 0xDC00);
                     }
                 }
-                if ($rn >= 0 && $rn <= 0x10FFFF && !($rn >= 0xD800 && $rn <= 0xDFFF)) { $this->emit(mb_chr($rn, 'UTF-8')); }
+                if ($rn >= 0 && $rn <= 0x10FFFF && !($rn >= 0xD800 && $rn <= 0xDFFF)) {
+                    $this->emit(mb_chr($rn, 'UTF-8'));
+                }
                 $this->skipFallback();
                 break;
         }
@@ -246,7 +401,7 @@ final class RtfReader
         $s = $this->s;
         $n = strlen($s);
         for ($k = $this->state->uc; $k > 0 && $this->i < $n; $k--) {
-            if ($s[$this->i] === '\\' && $this->i + 3 < $n && $s[$this->i + 1] === "'") {
+            if ($s[$this->i] === '\\' && ($this->i + 3) < $n && $s[$this->i + 1] === "'") {
                 $this->i += 4;
             } elseif ($s[$this->i] === '\\' || $s[$this->i] === '{' || $s[$this->i] === '}') {
                 return;
@@ -260,7 +415,9 @@ final class RtfReader
     private static function hyperlink(string $inst): string
     {
         $inst = trim($inst);
-        if (!str_starts_with($inst, 'HYPERLINK')) { return ''; }
+        if (!str_starts_with($inst, 'HYPERLINK')) {
+            return '';
+        }
         $rest = trim(substr($inst, 9));
         // \l "name" links to a bookmark of the document.
         if (str_starts_with($rest, '\\l')) {
@@ -277,7 +434,9 @@ final class RtfReader
     /** The character of a byte of Windows-1252. */
     private static function cp1252(int $b): string
     {
-        if ($b >= 0x80 && $b < 0xA0) { return self::CP1252[$b - 0x80]; }
+        if ($b >= 0x80 && $b < 0xA0) {
+            return self::CP1252[$b - 0x80];
+        }
         return mb_chr($b, 'UTF-8');
     }
 }

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -17,8 +18,9 @@ final class WebKitTask implements SchemeTask
     private bool $responded = false, $done = false;
     public bool $isStopped = false;
 
-    public function __construct(private $task)
-    {
+    public function __construct(
+        private $task,
+    ) {
         ObjC::msg('p:', $task, 'retain');
         self::$live[Mem::addr($task)] = $this;
     }
@@ -36,10 +38,18 @@ final class WebKitTask implements SchemeTask
         $this->responded = true;
         $fields = ObjC::msg('p:', ObjC::cls('NSMutableDictionary'), 'dictionary');
         foreach ($headers as $k => $v) {
-            ObjC::msg('v:pp', $fields, 'setObject:forKey:', ObjC::str($v), ObjC::str((string)$k));
+            ObjC::msg('v:pp', $fields, 'setObject:forKey:', ObjC::str($v), ObjC::str((string) $k));
         }
         $url = ObjC::msg('p:', ObjC::msg('p:', $this->task, 'request'), 'URL');
-        $resp = ObjC::msg('p:plpp', ObjC::alloc('NSHTTPURLResponse'), 'initWithURL:statusCode:HTTPVersion:headerFields:', $url, $status, ObjC::str('HTTP/1.1'), $fields);
+        $resp = ObjC::msg(
+            'p:plpp',
+            ObjC::alloc('NSHTTPURLResponse'),
+            'initWithURL:statusCode:HTTPVersion:headerFields:',
+            $url,
+            $status,
+            ObjC::str('HTTP/1.1'),
+            $fields,
+        );
         ObjC::msg('v:p', $this->task, 'didReceiveResponse:', $resp);
         ObjC::msg('v:', $resp, 'release');
     }
@@ -52,7 +62,12 @@ final class WebKitTask implements SchemeTask
         if (!$this->responded) {
             $this->respond(200, []);
         }
-        ObjC::msg('v:p', $this->task, 'didReceiveData:', ObjC::msg('p:sL', ObjC::cls('NSData'), 'dataWithBytes:length:', $bytes, strlen($bytes)));
+        ObjC::msg(
+            'v:p',
+            $this->task,
+            'didReceiveData:',
+            ObjC::msg('p:sL', ObjC::cls('NSData'), 'dataWithBytes:length:', $bytes, strlen($bytes)),
+        );
     }
 
     public function finish(): void
@@ -74,7 +89,12 @@ final class WebKitTask implements SchemeTask
         }
         $info = ObjC::msg('p:', ObjC::cls('NSMutableDictionary'), 'dictionary');
         ObjC::msg('v:pp', $info, 'setObject:forKey:', ObjC::str($message), ObjC::str('NSLocalizedDescription'));
-        ObjC::msg('v:p', $this->task, 'didFailWithError:', ObjC::msg('p:plp', ObjC::cls('NSError'), 'errorWithDomain:code:userInfo:', ObjC::str('myphp'), -1, $info));
+        ObjC::msg(
+            'v:p',
+            $this->task,
+            'didFailWithError:',
+            ObjC::msg('p:plp', ObjC::cls('NSError'), 'errorWithDomain:code:userInfo:', ObjC::str('myphp'), -1, $info),
+        );
         $this->release();
     }
 
@@ -116,7 +136,10 @@ final class WebKitTask implements SchemeTask
         } elseif (($stream = ObjC::msg('p:', $r, 'HTTPBodyStream')) !== null) {
             ObjC::msg('v:', $stream, 'open');
             $buf = ObjC::$c->new('char[65536]');
-            while (($n = ObjC::msg('l:pL', $stream, 'read:maxLength:', ObjC::$c->cast('void*', \FFI::addr($buf)), 65536)) > 0) {
+            while (
+                ($n = ObjC::msg('l:pL', $stream, 'read:maxLength:', ObjC::$c->cast('void*', \FFI::addr($buf)), 65536))
+                > 0
+            ) {
                 $body .= \FFI::string($buf, $n);
             }
             ObjC::msg('v:', $stream, 'close');

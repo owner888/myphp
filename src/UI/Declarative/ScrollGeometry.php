@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
@@ -11,7 +12,11 @@ final class ScrollGeometry
      * @param array{0: float, 1: float} $contentSize
      * @param array{0: float, 1: float} $containerSize
      */
-    public function __construct(public readonly array $contentOffset, public readonly array $contentSize, public readonly array $containerSize) {}
+    public function __construct(
+        public readonly array $contentOffset,
+        public readonly array $contentSize,
+        public readonly array $containerSize,
+    ) {}
 
     /** How far through it is scrolled, 0 to 1, down. */
     public function fraction(): float

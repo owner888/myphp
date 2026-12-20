@@ -1,10 +1,12 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
 
 use Closure;
-use MyPHP\UI\{Context, Node};
+use MyPHP\UI\Context;
+use MyPHP\UI\Node;
 
 /**
  * ZoomableView (Flutter's InteractiveViewer / SwiftUI zoomable image container):
@@ -30,7 +32,9 @@ final class ZoomableView extends View
     protected function build(Context $c, Env $env): ?Node
     {
         $id = $c->upcomingId();
-        $make = static fn() => new class { public float $scale = 1.0, $x = 0.0, $y = 0.0, $baseX = 0.0, $baseY = 0.0; };
+        $make = static fn() => new class {
+            public float $scale = 1.0, $x = 0.0, $y = 0.0, $baseX = 0.0, $baseY = 0.0;
+        };
         $kept = $c->runtime?->local($id, $make, null, 'scale') ?? $make();
 
         $inner = VStack()(...$this->content)
@@ -44,7 +48,7 @@ final class ZoomableView extends View
                     $kept->scale = min($this->maxScale, 2.0);
                 }
             }, count: 2)
-            ->gesture((new DragGesture(minimumDistance: 4))
+            ->gesture(new DragGesture(minimumDistance: 4)
                 ->onChanged(function (DragGestureValue $v) use ($kept): void {
                     if ($kept->scale > 1.01) {
                         $kept->x = $kept->baseX + $v->translation->width;
@@ -57,7 +61,7 @@ final class ZoomableView extends View
                 }));
 
         $n = $c->open(new Node(Node::CONTAINER, Node::COLUMN))->alignItems(Node::CENTER)->justify(Node::CENTER)->clip();
-          $inner->render($c, $env->along(Node::COLUMN));
+        $inner->render($c, $env->along(Node::COLUMN));
         $c->end();
         View::takeRoom($n, $env->axis, View::FLEX_X | View::FLEX_Y);
         return $n;

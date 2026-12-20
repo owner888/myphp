@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -93,7 +94,19 @@ final class Span
     {
         $weight = $this->weight ?? (($this->style & Font::BOLD) !== 0 ? 700 : 0);
         $family = $this->font ?? (($this->style & Font::MONO) !== 0 ? 'monospace' : '');
-        return new \MyPHP\Text\Span($end, $family, $this->size ?? 0, $weight, $this->italic || ($this->style & Font::ITALIC) !== 0,
-            $this->letterSpacing ?? 0, $this->features ?? '', $this->lang ?? '', $this->objectWidth, $this->objectHeight, $this->objectDescent, $this->baselineShift);
+        return new \MyPHP\Text\Span(
+            $end,
+            $family,
+            $this->size ?? 0,
+            $weight,
+            $this->italic || ($this->style & Font::ITALIC) !== 0,
+            $this->letterSpacing ?? 0,
+            $this->features ?? '',
+            $this->lang ?? '',
+            $this->objectWidth,
+            $this->objectHeight,
+            $this->objectDescent,
+            $this->baselineShift,
+        );
     }
 }

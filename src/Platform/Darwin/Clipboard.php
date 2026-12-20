@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Darwin;
@@ -13,7 +14,7 @@ final class Clipboard implements Platform\Clipboard
 {
     public function readData(array $formats): Data
     {
-        return Pasteboard::readData(...($formats === [] ? Pasteboard::formats() : $formats));
+        return Pasteboard::readData(...$formats === [] ? Pasteboard::formats() : $formats);
     }
 
     public function writeData(Data $data, ?Closure $released): void

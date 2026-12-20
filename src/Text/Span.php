@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Text;
@@ -39,25 +40,74 @@ final class Span
     public function style(Style $base): Style
     {
         $with = [];
-        if ($this->family !== '') { $with['family'] = $this->family; }
-        if ($this->size > 0) { $with['size'] = $this->size; }
-        if ($this->weight > 0) { $with['weight'] = $this->weight; }
-        if ($this->italic) { $with['italic'] = true; }
-        if ($this->letterSpacing != 0) { $with['letterSpacing'] = $this->letterSpacing; }
-        if ($this->features !== '') { $with['features'] = $this->features; }
-        if ($this->lang !== '') { $with['lang'] = $this->lang; }
+        if ($this->family !== '') {
+            $with['family'] = $this->family;
+        }
+        if ($this->size > 0) {
+            $with['size'] = $this->size;
+        }
+        if ($this->weight > 0) {
+            $with['weight'] = $this->weight;
+        }
+        if ($this->italic) {
+            $with['italic'] = true;
+        }
+        if ($this->letterSpacing != 0) {
+            $with['letterSpacing'] = $this->letterSpacing;
+        }
+        if ($this->features !== '') {
+            $with['features'] = $this->features;
+        }
+        if ($this->lang !== '') {
+            $with['lang'] = $this->lang;
+        }
         return $with === [] ? $base : $base->with($with);
     }
 
     /** A copy ending at $end. */
     public function until(int $end): self
     {
-        return new self($end, $this->family, $this->size, $this->weight, $this->italic, $this->letterSpacing, $this->features, $this->lang, $this->objectWidth, $this->objectHeight, $this->objectDescent, $this->baselineShift);
+        return new self(
+            $end,
+            $this->family,
+            $this->size,
+            $this->weight,
+            $this->italic,
+            $this->letterSpacing,
+            $this->features,
+            $this->lang,
+            $this->objectWidth,
+            $this->objectHeight,
+            $this->objectDescent,
+            $this->baselineShift,
+        );
     }
 
     public function key(): string
     {
-        return $this->end . "\0" . $this->family . "\0" . $this->size . "\0" . $this->weight . "\0" . (int)$this->italic . "\0" . $this->letterSpacing . "\0" . $this->features . "\0" . $this->lang . "\0" . $this->objectWidth . "\0" . $this->objectHeight . ($this->objectWidth != 0 ? "\0" . $this->objectDescent : '') . ($this->baselineShift != 0 ? "\0^" . $this->baselineShift : ''); // only objects have a descent, and few spans a shift: other spans' keys stay short
+        return (
+            $this->end
+            . "\0"
+            . $this->family
+            . "\0"
+            . $this->size
+            . "\0"
+            . $this->weight
+            . "\0"
+            . (int) $this->italic
+            . "\0"
+            . $this->letterSpacing
+            . "\0"
+            . $this->features
+            . "\0"
+            . $this->lang
+            . "\0"
+            . $this->objectWidth
+            . "\0"
+            . $this->objectHeight
+            . ($this->objectWidth != 0 ? "\0" . $this->objectDescent : '')
+            . ($this->baselineShift != 0 ? "\0^" . $this->baselineShift : '')
+        ); // only objects have a descent, and few spans a shift: other spans' keys stay short
     }
 
     /**

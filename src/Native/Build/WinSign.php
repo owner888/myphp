@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native\Build;
@@ -34,11 +35,13 @@ final class WinSign
         if (($p = Cmd::look('signtool')) !== '') {
             return $p;
         }
-        $kits = rtrim((string)(getenv('ProgramFiles(x86)') ?: 'C:\\Program Files (x86)'), '\\') . '\\Windows Kits\\10\\bin';
-        $arch = strtolower((string)getenv('PROCESSOR_ARCHITECTURE')) === 'arm64' ? 'arm64' : 'x64';
+        $kits =
+            rtrim((string) (getenv('ProgramFiles(x86)') ?: 'C:\\Program Files (x86)'), '\\')
+            . '\\Windows Kits\\10\\bin';
+        $arch = strtolower((string) getenv('PROCESSOR_ARCHITECTURE')) === 'arm64' ? 'arm64' : 'x64';
         $found = glob("$kits/10.*/$arch/signtool.exe") ?: [];
         natsort($found);
-        return $found === [] ? '' : (string)end($found);
+        return $found === [] ? '' : (string) end($found);
     }
 
     /** Signs $file as $w says, the paths of $w relative to $root. */
@@ -46,7 +49,10 @@ final class WinSign
     {
         if (($w['signCommand'] ?? '') !== '') {
             $cmd = str_replace('%1', '"' . $file . '"', $w['signCommand']);
-            [$code, $out] = Cmd::output(PHP_OS_FAMILY === 'Windows' ? ['cmd', '/c', $cmd] : ['/bin/sh', '-c', $cmd], $root);
+            [$code, $out] = Cmd::output(
+                PHP_OS_FAMILY === 'Windows' ? ['cmd', '/c', $cmd] : ['/bin/sh', '-c', $cmd],
+                $root,
+            );
             if ($code !== 0) {
                 throw new RuntimeException("windows.signCommand: exit status $code\n" . trim($out)); // not the command itself, which may hold credentials
             }
@@ -54,10 +60,12 @@ final class WinSign
         }
         $cert = \MyPHP\Native\Paths::absolute($w['certificate'], $root);
         $ts = ($w['timestampUrl'] ?? '') !== '' ? $w['timestampUrl'] : 'http://timestamp.digicert.com';
-        $password = (string)getenv('MYPHP_WINDOWS_CERTIFICATE_PASSWORD');
+        $password = (string) getenv('MYPHP_WINDOWS_CERTIFICATE_PASSWORD');
         $tool = self::signtool();
         if ($tool === '') {
-            throw new RuntimeException('signing needs signtool, of the Windows SDK (winget install Microsoft.WindowsSDK.10.0.26100)');
+            throw new RuntimeException(
+                'signing needs signtool, of the Windows SDK (winget install Microsoft.WindowsSDK.10.0.26100)',
+            );
         }
         $args = [$tool, 'sign', '/f', $cert, '/fd', 'sha256', '/tr', $ts, '/td', 'sha256'];
         if ($password !== '') {
@@ -82,26 +90,30 @@ final class WinSign
             return [false, false];
         }
         try {
-            $dos = (string)fread($f, 64);
+            $dos = (string) fread($f, 64);
             if (strlen($dos) < 64 || substr($dos, 0, 2) !== 'MZ') {
                 return [false, false];
             }
             $pe = unpack('V', substr($dos, 0x3c, 4))[1];
             fseek($f, $pe);
-            $h = (string)fread($f, 26);
+            $h = (string) fread($f, 26);
             if (strlen($h) < 26 || substr($h, 0, 4) !== "PE\0\0") {
                 return [false, false];
             }
             $optionalSize = unpack('v', substr($h, 20, 2))[1];
-            $dirs = match (unpack('v', substr($h, 24, 2))[1]) { 0x10b => 96, 0x20b => 112, default => null };
+            $dirs = match (unpack('v', substr($h, 24, 2))[1]) {
+                0x10b => 96,
+                0x20b => 112,
+                default => null,
+            };
             if ($dirs === null) {
                 return [false, false];
             }
-            if ($optionalSize < $dirs + 5 * 8) {
+            if ($optionalSize < ($dirs + (5 * 8))) {
                 return [true, false];
             }
-            fseek($f, $pe + 24 + $dirs + 4 * 8); // the certificate table: its offset, then its size
-            $d = (string)fread($f, 8);
+            fseek($f, $pe + 24 + $dirs + (4 * 8)); // the certificate table: its offset, then its size
+            $d = (string) fread($f, 8);
             return [true, strlen($d) === 8 && unpack('V', substr($d, 4, 4))[1] > 0];
         } finally {
             fclose($f);
@@ -112,7 +124,9 @@ final class WinSign
     public static function signUnsigned(array $w, string $root, array $paths): void
     {
         foreach ($paths as $path) {
-            $files = is_dir($path) ? new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($path, \FilesystemIterator::SKIP_DOTS)) : [new \SplFileInfo($path)];
+            $files = is_dir($path)
+                ? new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($path, \FilesystemIterator::SKIP_DOTS))
+                : [new \SplFileInfo($path)];
             foreach ($files as $file) {
                 if ($file->isFile() && !$file->isLink()) {
                     [$image, $signed] = self::peImage($file->getPathname());

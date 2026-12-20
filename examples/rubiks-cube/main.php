@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 // Interactive 3D Rubik's Cube + 3D Audio Spectrum Visualizer built with MyPHP:
@@ -9,13 +10,24 @@ declare(strict_types=1);
 // - Real-time 1024x1024 PCF Soft Shadows, Dynamic Point Lights & 3D Particle Bursts on solve
 // Run: myphp run -d macos|windows|linux|ios|android examples/rubiks-cube
 
-use MyPHP\{App, Window, WindowOptions};
-use MyPHP\Audio\{Audio, Sound};
-use MyPHP\Plugins\Scene\{Camera3D, Entity, Material, Mesh, ParticleEmitter3D, PointLight, Scene};
-use MyPHP\Plugins\Scene\Math\{Mat4, Vec3};
-use MyPHP\UI\{Content, Image};
+use MyPHP\App;
+use MyPHP\Audio\Audio;
+use MyPHP\Audio\Sound;
+use MyPHP\Plugins\Scene\Camera3D;
+use MyPHP\Plugins\Scene\Entity;
+use MyPHP\Plugins\Scene\Material;
+use MyPHP\Plugins\Scene\Math\Mat4;
+use MyPHP\Plugins\Scene\Math\Vec3;
+use MyPHP\Plugins\Scene\Mesh;
+use MyPHP\Plugins\Scene\ParticleEmitter3D;
+use MyPHP\Plugins\Scene\PointLight;
+use MyPHP\Plugins\Scene\Scene;
+use MyPHP\UI\Content;
+use MyPHP\UI\Image;
+use MyPHP\Window;
+use MyPHP\WindowOptions;
 
-class_exists(\MyPHP\App::class) || require __DIR__ . '/../../src/autoload.php';
+class_exists(\MyPHP\App::class) || (require __DIR__ . '/../../src/autoload.php');
 
 /**
  * Generates a 64x64 Rubik's sticker texture (black bevel border + bright glossy interior).
@@ -26,7 +38,7 @@ function makeStickerTexture(): Image
     for ($y = 0; $y < 64; $y++) {
         for ($x = 0; $x < 64; $x++) {
             $border = $x < 6 || $x >= 58 || $y < 6 || $y >= 58;
-            $corner = ($x < 10 && $y < 10) || ($x >= 54 && $y < 10) || ($x < 10 && $y >= 54) || ($x >= 54 && $y >= 54);
+            $corner = $x < 10 && $y < 10 || $x >= 54 && $y < 10 || $x < 10 && $y >= 54 || $x >= 54 && $y >= 54;
             if ($border || $corner) {
                 $px .= "\x16\x18\x1d\xff"; // dark plastic bezel
             } else {
@@ -47,27 +59,27 @@ function makeCubieMesh(int $gx, int $gy, int $gz): Mesh
 
     // Standard Rubik's Cube colors:
     // +Z Front = Red, -Z Back = Orange, +X Right = Blue, -X Left = Green, +Y Up = White, -Y Down = Yellow
-    $dark   = [0.14, 0.15, 0.18, 1.0];
-    $cFront = $gz ===  1 ? [0.95, 0.22, 0.25, 1.0] : $dark;
-    $cBack  = $gz === -1 ? [1.00, 0.55, 0.12, 1.0] : $dark;
-    $cRight = $gx ===  1 ? [0.18, 0.52, 0.98, 1.0] : $dark;
-    $cLeft  = $gx === -1 ? [0.18, 0.85, 0.42, 1.0] : $dark;
-    $cUp    = $gy ===  1 ? [0.96, 0.97, 0.99, 1.0] : $dark;
-    $cDown  = $gy === -1 ? [1.00, 0.88, 0.18, 1.0] : $dark;
+    $dark = [0.14, 0.15, 0.18, 1.0];
+    $cFront = $gz === 1 ? [0.95, 0.22, 0.25, 1.0] : $dark;
+    $cBack = $gz === -1 ? [1.00, 0.55, 0.12, 1.0] : $dark;
+    $cRight = $gx === 1 ? [0.18, 0.52, 0.98, 1.0] : $dark;
+    $cLeft = $gx === -1 ? [0.18, 0.85, 0.42, 1.0] : $dark;
+    $cUp = $gy === 1 ? [0.96, 0.97, 0.99, 1.0] : $dark;
+    $cDown = $gy === -1 ? [1.00, 0.88, 0.18, 1.0] : $dark;
 
     $faces = [
         // Front (+Z)
-        [[0.0, 0.0, 1.0], $cFront, [[-$s, -$s,  $s], [ $s, -$s,  $s], [ $s,  $s,  $s], [-$s,  $s,  $s]]],
+        [[0.0, 0.0, 1.0], $cFront, [[-$s, -$s, $s], [$s, -$s, $s], [$s, $s, $s], [-$s, $s, $s]]],
         // Back (-Z)
-        [[0.0, 0.0, -1.0], $cBack, [[ $s, -$s, -$s], [-$s, -$s, -$s], [-$s,  $s, -$s], [ $s,  $s, -$s]]],
+        [[0.0, 0.0, -1.0], $cBack, [[$s, -$s, -$s], [-$s, -$s, -$s], [-$s, $s, -$s], [$s, $s, -$s]]],
         // Right (+X)
-        [[1.0, 0.0, 0.0], $cRight, [[ $s, -$s,  $s], [ $s, -$s, -$s], [ $s,  $s, -$s], [ $s,  $s,  $s]]],
+        [[1.0, 0.0, 0.0], $cRight, [[$s, -$s, $s], [$s, -$s, -$s], [$s, $s, -$s], [$s, $s, $s]]],
         // Left (-X)
-        [[-1.0, 0.0, 0.0], $cLeft, [[-$s, -$s, -$s], [-$s, -$s,  $s], [-$s,  $s,  $s], [-$s,  $s, -$s]]],
+        [[-1.0, 0.0, 0.0], $cLeft, [[-$s, -$s, -$s], [-$s, -$s, $s], [-$s, $s, $s], [-$s, $s, -$s]]],
         // Top (+Y)
-        [[0.0, 1.0, 0.0], $cUp,    [[-$s,  $s,  $s], [ $s,  $s,  $s], [ $s,  $s, -$s], [-$s,  $s, -$s]]],
+        [[0.0, 1.0, 0.0], $cUp, [[-$s, $s, $s], [$s, $s, $s], [$s, $s, -$s], [-$s, $s, -$s]]],
         // Bottom (-Y)
-        [[0.0, -1.0, 0.0], $cDown, [[-$s, -$s, -$s], [ $s, -$s, -$s], [ $s, -$s,  $s], [-$s, -$s,  $s]]],
+        [[0.0, -1.0, 0.0], $cDown, [[-$s, -$s, -$s], [$s, -$s, -$s], [$s, -$s, $s], [-$s, -$s, $s]]],
     ];
 
     $uvs = [[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]];
@@ -137,7 +149,7 @@ final class RubiksApp
         $this->scene = new Scene(new Camera3D(
             position: new Vec3(4.2, 3.8, 5.6),
             target: new Vec3(0.0, 0.0, 0.0),
-            fovYDegrees: 48.0
+            fovYDegrees: 48.0,
         ));
         $this->scene->clearColor = [0.05, 0.06, 0.09, 1.0];
         $this->scene->shadowsEnabled = true;
@@ -150,7 +162,7 @@ final class RubiksApp
             Mesh::plane(22.0, 22.0),
             new Material([0.12, 0.14, 0.18, 1.0], shininess: 24.0),
             position: new Vec3(0.0, -2.5, 0.0),
-            name: 'Floor'
+            name: 'Floor',
         );
         $floor->pickable = false;
         $floor->castShadow = false;
@@ -158,8 +170,12 @@ final class RubiksApp
         $this->scene->addGridHelper(size: 16.0, divisions: 16, y: -2.48, showYAxis: false);
 
         // 2. Dynamic Point Lights
-        $this->keyLight = $this->scene->addPointLight(new PointLight(new Vec3(3.5, 4.0, 3.5), [0.4, 0.85, 1.0], intensity: 2.2, radius: 12.0));
-        $this->rimLight = $this->scene->addPointLight(new PointLight(new Vec3(-3.5, 2.0, -3.5), [1.0, 0.4, 0.7], intensity: 1.8, radius: 11.0));
+        $this->keyLight = $this->scene->addPointLight(
+            new PointLight(new Vec3(3.5, 4.0, 3.5), [0.4, 0.85, 1.0], intensity: 2.2, radius: 12.0),
+        );
+        $this->rimLight = $this->scene->addPointLight(
+            new PointLight(new Vec3(-3.5, 2.0, -3.5), [1.0, 0.4, 0.7], intensity: 1.8, radius: 11.0),
+        );
 
         // 3. GPU Instanced 3D Particle Emitter
         $this->particles = $this->scene->addEmitter(new ParticleEmitter3D(Mesh::cube(1.0), maxParticles: 320));
@@ -174,8 +190,8 @@ final class RubiksApp
                     $ent = new Entity(
                         $mesh,
                         $cubieMat,
-                        position: new Vec3((float)$x, (float)$y, (float)$z),
-                        name: "Cubie($x,$y,$z)"
+                        position: new Vec3((float) $x, (float) $y, (float) $z),
+                        name: "Cubie($x,$y,$z)",
                     );
                     $this->scene->add($ent);
                     $this->cubies[] = new CubieState($ent, $x, $y, $z);
@@ -198,9 +214,9 @@ final class RubiksApp
     public function queueMove(string $axis, int $layer, int $dir = 1, bool $record = true): void
     {
         $this->moveQueue[] = [
-            'axis'   => $axis,
-            'layer'  => $layer,
-            'dir'    => $dir,
+            'axis' => $axis,
+            'layer' => $layer,
+            'dir' => $dir,
             'record' => $record,
         ];
     }
@@ -221,7 +237,7 @@ final class RubiksApp
                 $axes[array_rand($axes)],
                 $layers[array_rand($layers)],
                 $dirs[array_rand($dirs)],
-                record: true
+                record: true,
             );
         }
         $this->status = "Scrambling ($steps moves)…";
@@ -260,7 +276,7 @@ final class RubiksApp
                     $c->gy = $y;
                     $c->gz = $z;
                     $c->rotMatrix = Mat4::identity();
-                    $c->entity->position = new Vec3((float)$x, (float)$y, (float)$z);
+                    $c->entity->position = new Vec3((float) $x, (float) $y, (float) $z);
                     $c->entity->rotation = Vec3::zero();
                 }
             }
@@ -305,15 +321,22 @@ final class RubiksApp
         try {
             // Synthesize a short 45ms percussive marimba/synth blip
             $sr = 22050;
-            $samples = (int)($sr * 0.045);
+            $samples = (int) ($sr * 0.045);
             $pcm = '';
             for ($i = 0; $i < $samples; $i++) {
                 $t = $i / $sr;
                 $env = exp(-$t * 55.0);
                 $val = sin(2.0 * M_PI * $freq * $t) * $env * 0.25;
-                $pcm .= pack('v', (int)max(-32768, min(32767, $val * 32767)) & 0xffff);
+                $pcm .= pack('v', (int) max(-32768, min(32767, $val * 32767)) & 0xffff);
             }
-            $wav = "RIFF" . pack('V', 36 + strlen($pcm)) . "WAVEfmt " . pack('VvvVVvv', 16, 1, 1, $sr, $sr * 2, 2, 16) . "data" . pack('V', strlen($pcm)) . $pcm;
+            $wav =
+                'RIFF'
+                . pack('V', 36 + strlen($pcm))
+                . 'WAVEfmt '
+                . pack('VvvVVvv', 16, 1, 1, $sr, $sr * 2, 2, 16)
+                . 'data'
+                . pack('V', strlen($pcm))
+                . $pcm;
             Audio::play(Sound::fromWAV($wav));
         } catch (\Throwable) {
         }
@@ -373,10 +396,10 @@ final class RubiksApp
             $pz = sin($angle) * $r;
 
             // Multi-band procedural audio spectrum wave
-            $bass = max(0.0, sin($time * 5.0 + $angle * 2.0));
-            $mid  = max(0.0, cos($time * 9.5 - $angle * 5.0));
-            $high = max(0.0, sin($time * 15.0 + $angle * 8.0));
-            $amp  = 0.35 + $bass * 1.4 + $mid * 0.8 + $high * 0.5;
+            $bass = max(0.0, sin(($time * 5.0) + ($angle * 2.0)));
+            $mid = max(0.0, cos(($time * 9.5) - ($angle * 5.0)));
+            $high = max(0.0, sin(($time * 15.0) + ($angle * 8.0)));
+            $amp = 0.35 + ($bass * 1.4) + ($mid * 0.8) + ($high * 0.5);
 
             $py = -2.45 + ($amp * 0.28 * 0.5);
             $transforms[] = Mat4::translation($px, $py, $pz)
@@ -385,9 +408,9 @@ final class RubiksApp
 
             $energy = min(1.0, ($amp - 0.35) / 2.2);
             $colors[] = [
-                0.2 + 0.8 * $energy,
-                0.85 - 0.3 * $energy,
-                1.0 - 0.5 * $energy,
+                0.2 + (0.8 * $energy),
+                0.85 - (0.3 * $energy),
+                1.0 - (0.5 * $energy),
                 1.0,
             ];
         }
@@ -400,22 +423,22 @@ final class RubiksApp
         $this->updateSpectrumRing($this->time);
 
         // Pulse lights with the beat
-        $this->keyLight->intensity = 2.0 + 0.7 * sin($this->time * 5.0);
-        $this->rimLight->intensity = 1.6 + 0.6 * cos($this->time * 5.0);
+        $this->keyLight->intensity = 2.0 + (0.7 * sin($this->time * 5.0));
+        $this->rimLight->intensity = 1.6 + (0.6 * cos($this->time * 5.0));
 
         // Process Rubik's Cube layer rotation queue
         if ($this->activeMove === null && $this->moveQueue !== []) {
             $this->activeMove = array_shift($this->moveQueue);
             $this->moveProgress = 0.0;
-            $this->playClickTone(320.0 + ($this->moveCount % 8) * 45.0);
+            $this->playClickTone(320.0 + (($this->moveCount % 8) * 45.0));
         }
 
         if ($this->activeMove !== null) {
             $m = $this->activeMove;
-            $this->moveProgress = min(1.0, $this->moveProgress + $dt * $this->moveSpeed);
+            $this->moveProgress = min(1.0, $this->moveProgress + ($dt * $this->moveSpeed));
             // Smooth easeInOutQuad
             $t = $this->moveProgress;
-            $eased = $t < 0.5 ? 2.0 * $t * $t : 1.0 - pow(-2.0 * $t + 2.0, 2) / 2.0;
+            $eased = $t < 0.5 ? 2.0 * $t * $t : 1.0 - (pow((-2.0 * $t) + 2.0, 2) / 2.0);
             $angle = $eased * (M_PI * 0.5) * $m['dir'];
             $stepRot = self::axisRotationMatrix($m['axis'], $angle);
 
@@ -425,9 +448,9 @@ final class RubiksApp
                 }
                 // Rotate cubie center (gx, gy, gz) by $stepRot
                 $rm = $stepRot->m;
-                $nx = $rm[0] * $c->gx + $rm[4] * $c->gy + $rm[8]  * $c->gz;
-                $ny = $rm[1] * $c->gx + $rm[5] * $c->gy + $rm[9]  * $c->gz;
-                $nz = $rm[2] * $c->gx + $rm[6] * $c->gy + $rm[10] * $c->gz;
+                $nx = ($rm[0] * $c->gx) + ($rm[4] * $c->gy) + ($rm[8] * $c->gz);
+                $ny = ($rm[1] * $c->gx) + ($rm[5] * $c->gy) + ($rm[9] * $c->gz);
+                $nz = ($rm[2] * $c->gx) + ($rm[6] * $c->gy) + ($rm[10] * $c->gz);
                 $c->entity->position = new Vec3($nx, $ny, $nz);
 
                 $combinedRot = $stepRot->multiply($c->rotMatrix);
@@ -436,19 +459,19 @@ final class RubiksApp
 
             if ($this->moveProgress >= 1.0) {
                 // Snap logical grid coordinates & orientation matrix to exact 90°
-                $exactRot = self::axisRotationMatrix($m['axis'], (M_PI * 0.5) * $m['dir']);
+                $exactRot = self::axisRotationMatrix($m['axis'], M_PI * 0.5 * $m['dir']);
                 $rm = $exactRot->m;
                 foreach ($this->cubies as $c) {
                     if (!$this->matchesLayer($c, $m['axis'], $m['layer'])) {
                         continue;
                     }
-                    $nx = (int)round($rm[0] * $c->gx + $rm[4] * $c->gy + $rm[8]  * $c->gz);
-                    $ny = (int)round($rm[1] * $c->gx + $rm[5] * $c->gy + $rm[9]  * $c->gz);
-                    $nz = (int)round($rm[2] * $c->gx + $rm[6] * $c->gy + $rm[10] * $c->gz);
+                    $nx = (int) round(($rm[0] * $c->gx) + ($rm[4] * $c->gy) + ($rm[8] * $c->gz));
+                    $ny = (int) round(($rm[1] * $c->gx) + ($rm[5] * $c->gy) + ($rm[9] * $c->gz));
+                    $nz = (int) round(($rm[2] * $c->gx) + ($rm[6] * $c->gy) + ($rm[10] * $c->gz));
                     $c->gx = $nx;
                     $c->gy = $ny;
                     $c->gz = $nz;
-                    $c->entity->position = new Vec3((float)$nx, (float)$ny, (float)$nz);
+                    $c->entity->position = new Vec3((float) $nx, (float) $ny, (float) $nz);
                     $c->rotMatrix = $exactRot->multiply($c->rotMatrix);
                     $c->entity->rotation = self::matrixToEuler($c->rotMatrix);
                 }
@@ -481,7 +504,7 @@ App::whenReady(function () use ($app) {
         title: 'MyPHP 3D Rubik\'s Cube & Audio Visualizer',
         width: 1080,
         height: 720,
-        content: Content::file(__DIR__ . '/view.php', $app)
+        content: Content::file(__DIR__ . '/view.php', $app),
     ));
 });
 

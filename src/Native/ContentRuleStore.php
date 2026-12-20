@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -25,21 +26,48 @@ final class ContentRuleStore
      */
     public static function compile(string $identifier, string $rules, \Closure $stale)
     {
-        App::running() || throw new RuntimeException('myphp: content rules need the running app (call ContentRules::compile from App::whenReady)');
+        App::running()
+            || throw new RuntimeException(
+                'myphp: content rules need the running app (call ContentRules::compile from App::whenReady)',
+            );
         $store = ObjC::msg('p:', ObjC::cls('WKContentRuleListStore'), 'defaultStore');
-        [$list] = self::await('pp', fn($block) => ObjC::msg('v:pp', $store, 'lookUpContentRuleListForIdentifier:completionHandler:', ObjC::str($identifier), $block));
+        [$list] = self::await('pp', fn($block) => ObjC::msg(
+            'v:pp',
+            $store,
+            'lookUpContentRuleListForIdentifier:completionHandler:',
+            ObjC::str($identifier),
+            $block,
+        ));
         if ($list !== null) {
             return $list;
         }
-        [$list, $err] = self::await('pp', fn($block) => ObjC::msg('v:ppp', $store, 'compileContentRuleListForIdentifier:encodedContentRuleList:completionHandler:', ObjC::str($identifier), ObjC::str($rules), $block));
+        [$list, $err] = self::await('pp', fn($block) => ObjC::msg(
+            'v:ppp',
+            $store,
+            'compileContentRuleListForIdentifier:encodedContentRuleList:completionHandler:',
+            ObjC::str($identifier),
+            ObjC::str($rules),
+            $block,
+        ));
         if ($list === null) {
             throw new RuntimeException($err === null ? 'WebKit made no list' : self::reason($err));
         }
-        [$names] = self::await('p', fn($block) => ObjC::msg('v:p', $store, 'getAvailableContentRuleListIdentifiers:', $block));
+        [$names] = self::await('p', fn($block) => ObjC::msg(
+            'v:p',
+            $store,
+            'getAvailableContentRuleListIdentifiers:',
+            $block,
+        ));
         for ($i = 0, $n = $names === null ? 0 : ObjC::msg('L:', $names, 'count'); $i < $n; $i++) {
             $name = ObjC::phpStr(ObjC::msg('p:L', $names, 'objectAtIndex:', $i));
             if ($stale($name)) {
-                ObjC::msg('v:pp', $store, 'removeContentRuleListForIdentifier:completionHandler:', ObjC::str($name), ObjC::block('p', function ($err): void {}));
+                ObjC::msg(
+                    'v:pp',
+                    $store,
+                    'removeContentRuleListForIdentifier:completionHandler:',
+                    ObjC::str($name),
+                    ObjC::block('p', function ($err): void {}),
+                );
             }
         }
         return $list;
@@ -52,7 +80,9 @@ final class ContentRuleStore
         $start(ObjC::block($args, function (...$a) use (&$got): void {
             $got = array_map(fn($o) => $o === null ? null : ObjC::msg('p:', $o, 'retain'), $a);
         }));
-        App::wait(function () use (&$got): bool { return $got !== null; });
+        App::wait(function () use (&$got): bool {
+            return $got !== null;
+        });
         return $got;
     }
 

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -44,11 +45,13 @@ final class InputEvent
         /** Text of TEXT, COMPOSE and COMMAND, and of KEY_DOWN the characters the key types. */
         public string $text = '',
         /** The pointer, relative to the element's box. */
-        public float $x = 0.0, public float $y = 0.0,
+        public float $x = 0.0,
+        public float $y = 0.0,
         /** 0 the primary button, 1 the secondary, 2 the middle. */
         public int $button = 0,
         public int $clicks = 0,
-        public float $dx = 0.0, public float $dy = 0.0,
+        public float $dx = 0.0,
+        public float $dy = 0.0,
         public bool $precise = false,
         /** Marks a KEY_DOWN as the auto-repeat of a key held down. */
         public bool $repeat = false,
@@ -61,6 +64,7 @@ final class InputEvent
         /** A SCROLL's touchpad phase, one of the PHASE_ constants; 0 for a mouse wheel and for momentum. */
         public int $phase = 0,
         /** The characters SELECT selects, from $start to $end. */
-        public int $start = 0, public int $end = 0,
+        public int $start = 0,
+        public int $end = 0,
     ) {}
 }

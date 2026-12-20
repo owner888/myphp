@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -20,7 +21,13 @@ use RuntimeException;
 final class SoftAudio
 {
     /** The channel taken for each of WAVE's, of Vorbis's order, by the channels there are (1, 2 and 4 are in WAVE's order). */
-    private const ORDER = [3 => [0, 2, 1], 5 => [0, 2, 1, 3, 4], 6 => [0, 2, 1, 5, 3, 4], 7 => [0, 2, 1, 6, 5, 3, 4], 8 => [0, 2, 1, 7, 5, 6, 3, 4]];
+    private const ORDER = [
+        3 => [0, 2, 1],
+        5 => [0, 2, 1, 3, 4],
+        6 => [0, 2, 1, 5, 3, 4],
+        7 => [0, 2, 1, 6, 5, 3, 4],
+        8 => [0, 2, 1, 7, 5, 6, 3, 4],
+    ];
     /** CoreAudio's channel bits of them (kAudioChannelBit_*: left, right, center, LFE, back left and right, back center, side left and right). */
     public const BITS = [1 => 4, 2 => 3, 3 => 7, 4 => 51, 5 => 55, 6 => 63, 7 => 1807, 8 => 1599];
 
@@ -30,7 +37,9 @@ final class SoftAudio
     {
         $this->codec = Codec::fromXiph($t->private);
         if (!isset(self::BITS[$this->codec->channels()])) {
-            throw new RuntimeException("myphp: Vorbis of {$this->codec->channels()} channels, which have no order the system knows (8 at most)");
+            throw new RuntimeException(
+                "myphp: Vorbis of {$this->codec->channels()} channels, which have no order the system knows (8 at most)",
+            );
         }
     }
 
@@ -40,8 +49,15 @@ final class SoftAudio
         return $t->type === Track::AUDIO && $t->codec === 'A_VORBIS';
     }
 
-    public function channels(): int { return $this->codec->channels(); }
-    public function rate(): int { return $this->codec->rate(); }
+    public function channels(): int
+    {
+        return $this->codec->channels();
+    }
+
+    public function rate(): int
+    {
+        return $this->codec->rate();
+    }
 
     /**
      * Packet $data decoded: its frames as float PCM bytes, interleaved in
@@ -58,9 +74,12 @@ final class SoftAudio
             return ['', 0];
         }
         if (isset(self::ORDER[$ch])) {
-            $order = self::ORDER[$ch]; $out = [];
+            $order = self::ORDER[$ch];
+            $out = [];
             for ($f = 0, $at = 0; $f < $n; $f++, $at += $ch) {
-                foreach ($order as $c) { $out[] = $s[$at + $c]; }
+                foreach ($order as $c) {
+                    $out[] = $s[$at + $c];
+                }
             }
             $s = $out;
         }

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Linux;
@@ -6,8 +7,11 @@ namespace MyPHP\Platform\Linux;
 use FFI\CData;
 use MyPHP\Logger;
 use MyPHP\MenuIcon;
-use MyPHP\Platform\{Accelerator, AppHandler, Menu, MenuItem};
 use MyPHP\Native\Mem;
+use MyPHP\Platform\Accelerator;
+use MyPHP\Platform\AppHandler;
+use MyPHP\Platform\Menu;
+use MyPHP\Platform\MenuItem;
 
 /**
  * GTK's menus: the menu bar at the
@@ -22,17 +26,41 @@ final class Menus
     /** The roles of the editing commands, which the content of the window performs. */
     private const EDIT_ROLES = ['undo', 'redo', 'cut', 'copy', 'paste', 'pasteAndMatchStyle', 'delete', 'selectAll'];
     /** The GDK modifiers that make a key a shortcut: Shift, Control, Alt, Super, Hyper and Meta. */
-    public const MODIFIER_MASK = 1 << 0 | 1 << 2 | 1 << 3 | 1 << 26 | 1 << 27 | 1 << 28;
+    public const MODIFIER_MASK = (1 << 0) | (1 << 2) | (1 << 3) | (1 << 26) | (1 << 27) | (1 << 28);
     /** GDK's names of the accelerators' named keys. */
     private const KEY_NAMES = [
-        'Enter' => 'Return', 'Tab' => 'Tab', 'Space' => 'space', 'Backspace' => 'BackSpace', 'Delete' => 'Delete',
-        'Insert' => 'Insert', 'Escape' => 'Escape', 'Up' => 'Up', 'Down' => 'Down', 'Left' => 'Left', 'Right' => 'Right',
-        'Home' => 'Home', 'End' => 'End', 'PageUp' => 'Page_Up', 'PageDown' => 'Page_Down', '+' => 'plus',
-        'VolumeUp' => 'XF86AudioRaiseVolume', 'VolumeDown' => 'XF86AudioLowerVolume', 'VolumeMute' => 'XF86AudioMute',
-        'MediaNextTrack' => 'XF86AudioNext', 'MediaPreviousTrack' => 'XF86AudioPrev', 'MediaStop' => 'XF86AudioStop',
-        'MediaPlayPause' => 'XF86AudioPlay', 'PrintScreen' => 'Print', 'NumDec' => 'KP_Decimal', 'NumAdd' => 'KP_Add',
-        'NumSub' => 'KP_Subtract', 'NumMult' => 'KP_Multiply', 'NumDiv' => 'KP_Divide', 'CapsLock' => 'Caps_Lock',
-        'NumLock' => 'Num_Lock', 'ScrollLock' => 'Scroll_Lock',
+        'Enter' => 'Return',
+        'Tab' => 'Tab',
+        'Space' => 'space',
+        'Backspace' => 'BackSpace',
+        'Delete' => 'Delete',
+        'Insert' => 'Insert',
+        'Escape' => 'Escape',
+        'Up' => 'Up',
+        'Down' => 'Down',
+        'Left' => 'Left',
+        'Right' => 'Right',
+        'Home' => 'Home',
+        'End' => 'End',
+        'PageUp' => 'Page_Up',
+        'PageDown' => 'Page_Down',
+        '+' => 'plus',
+        'VolumeUp' => 'XF86AudioRaiseVolume',
+        'VolumeDown' => 'XF86AudioLowerVolume',
+        'VolumeMute' => 'XF86AudioMute',
+        'MediaNextTrack' => 'XF86AudioNext',
+        'MediaPreviousTrack' => 'XF86AudioPrev',
+        'MediaStop' => 'XF86AudioStop',
+        'MediaPlayPause' => 'XF86AudioPlay',
+        'PrintScreen' => 'Print',
+        'NumDec' => 'KP_Decimal',
+        'NumAdd' => 'KP_Add',
+        'NumSub' => 'KP_Subtract',
+        'NumMult' => 'KP_Multiply',
+        'NumDiv' => 'KP_Divide',
+        'CapsLock' => 'Caps_Lock',
+        'NumLock' => 'Num_Lock',
+        'ScrollLock' => 'Scroll_Lock',
     ];
 
     /** The application menu, which new windows' menu bars show, kept current by update(). */
@@ -59,8 +87,9 @@ final class Menus
     private bool $settingState = false;
     private CData $onActivate, $onOpen, $onDeactivate;
 
-    public function __construct(private readonly AppHandler $h)
-    {
+    public function __construct(
+        private readonly AppHandler $h,
+    ) {
         $f = Gtk::ffi();
         $this->onActivate = $f->new('HWidget', false);
         $this->onActivate->fn = fn($item, $data) => $this->activated($item, Mem::addr($data));
@@ -68,7 +97,9 @@ final class Menus
         $this->onOpen->fn = fn($menu, $data) => $this->h->menuWillOpen(Mem::addr($data));
         $this->onDeactivate = $f->new('HWidget', false);
         $this->onDeactivate->fn = function ($menu, $data): void {
-            if ($this->loops !== []) { Gtk::ffi()->g_main_loop_quit(array_last($this->loops)); }
+            if ($this->loops !== []) {
+                Gtk::ffi()->g_main_loop_quit(array_last($this->loops));
+            }
         };
     }
 
@@ -76,7 +107,9 @@ final class Menus
     public function newOwner(?int $parent = null): int
     {
         $o = ++$this->owners;
-        if ($parent !== null) { $this->parents[$o] = $parent; }
+        if ($parent !== null) {
+            $this->parents[$o] = $parent;
+        }
         return $o;
     }
 
@@ -91,7 +124,11 @@ final class Menus
         }
         foreach ($this->items as $id => $list) {
             $kept = array_values(array_filter($list, fn(array $n): bool => $n['owner'] !== $owner));
-            if ($kept === []) { unset($this->items[$id]); } else { $this->items[$id] = $kept; }
+            if ($kept === []) {
+                unset($this->items[$id]);
+            } else {
+                $this->items[$id] = $kept;
+            }
         }
     }
 
@@ -141,10 +178,21 @@ final class Menus
             }
         }
         $this->apply($item, $it, $check);
-        $n = ['owner' => $owner, 'item' => $item, 'check' => $check, 'window' => $window, 'bar' => $bar, 'icon' => null, 'image' => null, 'label' => null];
+        $n = [
+            'owner' => $owner,
+            'item' => $item,
+            'check' => $check,
+            'window' => $window,
+            'bar' => $bar,
+            'icon' => null,
+            'image' => null,
+            'label' => null,
+        ];
         if ($it->icon !== null && $it->type !== MenuItem::SEPARATOR && !$bar) {
             $n['icon'] = $it->icon;
-            if ($window !== null) { $this->setIcon($n, $it->icon); } // a tray's once its menu is exported (exportIcons)
+            if ($window !== null) {
+                $this->setIcon($n, $it->icon);
+            } // a tray's once its menu is exported (exportIcons)
         }
         $this->items[$it->id][] = $n;
         return $item;
@@ -180,10 +228,15 @@ final class Menus
         if (in_array($this->roles[$id] ?? '', self::EDIT_ROLES, true)) {
             $w = null;
             foreach ($this->items[$id] ?? [] as $n) {
-                if (Mem::addr($n['item']) === Mem::addr($item)) { $w = $n['window']; break; }
+                if (Mem::addr($n['item']) === Mem::addr($item)) {
+                    $w = $n['window'];
+                    break;
+                }
             }
             $w = $w ?? Window::active()?->native();
-            if ($w instanceof Window) { $w->command($this->roles[$id]); }
+            if ($w instanceof Window) {
+                $w->command($this->roles[$id]);
+            }
             return;
         }
         $this->h->menuItemClicked($id);
@@ -199,12 +252,16 @@ final class Menus
         $f = Gtk::ffi();
         $shell = $bar;
         foreach ($path as $i => $label) {
-            $item = $this->child($shell, $label) ?? throw new \RuntimeException('no menu item ' . json_encode($label, JSON_UNESCAPED_UNICODE));
-            if ($i === count($path) - 1) {
+            $item = $this->child($shell, $label) ?? throw new \RuntimeException(
+                'no menu item ' . json_encode($label, JSON_UNESCAPED_UNICODE),
+            );
+            if ($i === (count($path) - 1)) {
                 $f->gtk_menu_item_activate($item);
                 return;
             }
-            $shell = $f->gtk_menu_item_get_submenu($item) ?? throw new \RuntimeException('menu ' . json_encode($label, JSON_UNESCAPED_UNICODE) . ' has no submenu');
+            $shell = $f->gtk_menu_item_get_submenu($item) ?? throw new \RuntimeException(
+                'menu ' . json_encode($label, JSON_UNESCAPED_UNICODE) . ' has no submenu',
+            );
         }
     }
 
@@ -219,7 +276,9 @@ final class Menus
             $own = null;
             foreach ($this->items as $ns) {
                 foreach ($ns as $n) {
-                    if ($n['label'] !== null && Mem::addr($n['item']) === Mem::addr($item)) { $own = $n['label']; }
+                    if ($n['label'] !== null && Mem::addr($n['item']) === Mem::addr($item)) {
+                        $own = $n['label'];
+                    }
                 }
             }
             $text = $own !== null ? $f->gtk_label_get_label($own) : $f->gtk_menu_item_get_label($item);
@@ -227,7 +286,9 @@ final class Menus
                 $found = $item;
             }
         }
-        if ($list !== null) { $f->g_list_free($list); }
+        if ($list !== null) {
+            $f->g_list_free($list);
+        }
         return $found;
     }
 
@@ -262,7 +323,9 @@ final class Menus
                 continue;
             }
             $addr = Mem::addr($sub);
-            if (isset($this->subOwners[$addr])) { $this->dropOwner($this->subOwners[$addr]); }
+            if (isset($this->subOwners[$addr])) {
+                $this->dropOwner($this->subOwners[$addr]);
+            }
             $this->subOwners[$addr] = $o = $this->newOwner($n['owner']);
             $list = $f->gtk_container_get_children($sub);
             for ($node = $list; $node !== null; $node = $node->next) {
@@ -297,13 +360,20 @@ final class Menus
             }
             $r = $f->new('GdkRectangle');
             if ($at !== null && $anchor !== null) {
-                [$r->x, $r->y, $r->width, $r->height] = [(int)round($at[0]) + $dx, (int)round($at[1]) + $dy, 1, 1];
+                [$r->x, $r->y, $r->width, $r->height] = [(int) round($at[0]) + $dx, (int) round($at[1]) + $dy, 1, 1];
                 $f->gtk_menu_popup_at_rect($menu, $anchor, \FFI::addr($r), 1, $corner, $event);
             } elseif ($event !== null) {
                 $f->gtk_menu_popup_at_pointer($menu, $event);
             } elseif ($anchor !== null) { // no press to anchor to: at the pointer
-                $x = $f->new('int[1]'); $y = $f->new('int[1]');
-                $f->gdk_window_get_device_position($anchor, $f->gdk_seat_get_pointer($f->gdk_display_get_default_seat($f->gdk_display_get_default())), $x, $y, null);
+                $x = $f->new('int[1]');
+                $y = $f->new('int[1]');
+                $f->gdk_window_get_device_position(
+                    $anchor,
+                    $f->gdk_seat_get_pointer($f->gdk_display_get_default_seat($f->gdk_display_get_default())),
+                    $x,
+                    $y,
+                    null,
+                );
                 [$r->x, $r->y, $r->width, $r->height] = [$x[0], $y[0], 1, 1];
                 $f->gtk_menu_popup_at_rect($menu, $anchor, \FFI::addr($r), 1, 1, null);
             }
@@ -333,7 +403,11 @@ final class Menus
             return null;
         }
         $f = Gtk::ffi();
-        $mods = ($a->has(Accelerator::SHIFT) ? 1 : 0) | ($a->has(Accelerator::CTRL) ? 1 << 2 : 0) | ($a->has(Accelerator::ALT) ? 1 << 3 : 0) | ($a->has(Accelerator::SUPER) ? 1 << 26 : 0);
+        $mods =
+            ($a->has(Accelerator::SHIFT) ? 1 : 0)
+            | ($a->has(Accelerator::CTRL) ? 1 << 2 : 0)
+            | ($a->has(Accelerator::ALT) ? 1 << 3 : 0)
+            | ($a->has(Accelerator::SUPER) ? 1 << 26 : 0);
         if (isset(self::KEY_NAMES[$a->key])) {
             $key = $f->gdk_keyval_from_name(self::KEY_NAMES[$a->key]);
         } elseif (preg_match('/^F\d+$/', $a->key) === 1) {
@@ -360,19 +434,26 @@ final class Menus
     {
         $f = Gtk::ffi();
         $km = $f->gdk_keymap_get_for_display($f->gdk_display_get_default());
-        $keys = $f->new('void*[1]'); $n = $f->new('int[1]');
+        $keys = $f->new('void*[1]');
+        $n = $f->new('int[1]');
         if ($km === null || !$f->gdk_keymap_get_entries_for_keyval($km, $keyval, $keys, $n) || $n[0] === 0) {
             return $keyval;
         }
         try {
             $entries = $f->cast('unsigned int*', $keys[0]); // GdkKeymapKey: keycode, group, level
             for ($i = 0; $i < $n[0]; $i++) {
-                [$code, $group, $level] = [$entries[$i * 3], $entries[$i * 3 + 1], $entries[$i * 3 + 2]];
+                [$code, $group, $level] = [$entries[$i * 3], $entries[($i * 3) + 1], $entries[($i * 3) + 2]];
                 if ($level !== 0) {
                     continue;
                 }
-                $sym = $f->new('unsigned int[1]'); $eg = $f->new('int[1]'); $lv = $f->new('int[1]'); $consumed = $f->new('int[1]');
-                if ($f->gdk_keymap_translate_keyboard_state($km, $code, 1, $group, $sym, $eg, $lv, $consumed) && $sym[0] !== 0) {
+                $sym = $f->new('unsigned int[1]');
+                $eg = $f->new('int[1]');
+                $lv = $f->new('int[1]');
+                $consumed = $f->new('int[1]');
+                if (
+                    $f->gdk_keymap_translate_keyboard_state($km, $code, 1, $group, $sym, $eg, $lv, $consumed)
+                    && $sym[0] !== 0
+                ) {
                     return $sym[0];
                 }
             }
@@ -436,7 +517,9 @@ final class Menus
     {
         foreach ($this->items as $list) {
             foreach ($list as $n) {
-                if ($n['owner'] === $owner && $n['icon'] !== null) { self::trayIcon($n['item'], $n['icon']); }
+                if ($n['owner'] === $owner && $n['icon'] !== null) {
+                    self::trayIcon($n['item'], $n['icon']);
+                }
             }
         }
     }
@@ -452,8 +535,11 @@ final class Menus
     private static function trayIcon(CData $item, ?MenuIcon $ic): void
     {
         try {
-            self::$dbusmenu ??= \FFI::cdef('void* dbusmenu_gtk_parse_get_cached_item(void*);
-                int dbusmenu_menuitem_property_set_byte_array(void*, const char*, const char*, size_t); void dbusmenu_menuitem_property_remove(void*, const char*);', 'libdbusmenu-gtk3.so.4');
+            self::$dbusmenu ??= \FFI::cdef(
+                'void* dbusmenu_gtk_parse_get_cached_item(void*);
+                int dbusmenu_menuitem_property_set_byte_array(void*, const char*, const char*, size_t); void dbusmenu_menuitem_property_remove(void*, const char*);',
+                'libdbusmenu-gtk3.so.4',
+            );
         } catch (\FFI\Exception $e) {
             Logger::warn('the tray\'s menu shows no icons without libdbusmenu-gtk3: ' . $e->getMessage(), 'linux');
             return;
@@ -493,9 +579,13 @@ final class Menus
         $f = Gtk::ffi();
         $p = $ic->native(function () use ($ic, $f): ?\ArrayObject {
             $loader = $f->gdk_pixbuf_loader_new();
-            $ok = $f->gdk_pixbuf_loader_write($loader, $ic->png, strlen($ic->png), null) && $f->gdk_pixbuf_loader_close($loader, null);
+            $ok =
+                $f->gdk_pixbuf_loader_write($loader, $ic->png, strlen($ic->png), null)
+                && $f->gdk_pixbuf_loader_close($loader, null);
             $pix = $ok ? $f->gdk_pixbuf_loader_get_pixbuf($loader) : null;
-            if ($pix !== null) { $f->g_object_ref($pix); }
+            if ($pix !== null) {
+                $f->g_object_ref($pix);
+            }
             $f->g_object_unref($loader);
             if ($pix === null) {
                 Logger::warn('GDK could not read a menu icon', 'linux');
@@ -504,7 +594,9 @@ final class Menus
             return new \ArrayObject(['image' => $pix, 'sized' => []]);
         }, function (\ArrayObject $p) use ($f): void {
             $f->g_object_unref($p['image']);
-            foreach ($p['sized'] as $s) { $f->g_object_unref($s); }
+            foreach ($p['sized'] as $s) {
+                $f->g_object_unref($s);
+            }
         });
         if ($p === null) {
             return null;
@@ -514,7 +606,9 @@ final class Menus
         }
         if (!isset($p['sized'][$box])) {
             [$w, $h] = [$f->gdk_pixbuf_get_width($p['image']), $f->gdk_pixbuf_get_height($p['image'])];
-            [$w, $h] = $w >= $h ? [$box, max(1, intdiv($h * $box + intdiv($w, 2), $w))] : [max(1, intdiv($w * $box + intdiv($h, 2), $h)), $box]; // the reference implementation's FitIcon
+            [$w, $h] = $w >= $h
+                ? [$box, max(1, intdiv(($h * $box) + intdiv($w, 2), $w))]
+                : [max(1, intdiv(($w * $box) + intdiv($h, 2), $h)), $box]; // the reference implementation's FitIcon
             $sized = $p['sized'];
             $sized[$box] = $f->gdk_pixbuf_scale_simple($p['image'], $w, $h, 3); // GDK_INTERP_HYPER, the finest when shrinking
             $p['sized'] = $sized;

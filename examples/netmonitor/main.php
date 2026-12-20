@@ -1,4 +1,5 @@
 <?php
+
 // A lightweight macOS menu bar network diagnostic monitor built with MyPHP.
 // Displays real-time ping to remote Mac mini (Tailscale), public egress IP,
 // DNS latency (DoH), and local hotspot latency directly on the macOS menu bar.
@@ -6,10 +7,20 @@
 // Run: myphp run -d macos examples/netmonitor
 declare(strict_types=1);
 
-use MyPHP\{ActivationPolicy, App, Clipboard, Menu, MenuItem, Network, NetworkStatus, Process, QuitEvent, Tray, TrayOptions};
+use MyPHP\ActivationPolicy;
+use MyPHP\App;
+use MyPHP\Clipboard;
+use MyPHP\Menu;
+use MyPHP\MenuItem;
+use MyPHP\Network;
+use MyPHP\NetworkStatus;
+use MyPHP\Process;
+use MyPHP\QuitEvent;
+use MyPHP\Tray;
+use MyPHP\TrayOptions;
 
 // MyPHP, and its declarative views (VStack, Text…): loaded already in a phone's app, whose launcher loads them
-class_exists(\MyPHP\App::class) || require __DIR__ . '/../../src/autoload.php';
+class_exists(\MyPHP\App::class) || (require __DIR__ . '/../../src/autoload.php');
 
 // 声明应用支持的语言：中文与英文
 App::setLanguages('zh-Hans', 'en');
@@ -20,72 +31,72 @@ final class I18n
 
     private const MESSAGES = [
         'zh' => [
-            'probing'         => '探测中…',
-            'refreshing'      => '刷新中…',
-            'offline'         => '离线',
-            'title_panel'     => '网络实时诊断 · %s',
-            'net_type'        => '连接类型: %s',
-            'net_wifi'        => '无线网络 (Wi-Fi)',
-            'net_cellular'    => '蜂窝网络 (Cellular/4G/5G)',
-            'net_wired'       => '有线网络 (Ethernet)',
-            'net_none'        => '未连接网络',
-            'net_other'       => '其他网络接口',
-            'mac_mini'        => 'Mac mini: %s (%s)',
-            'egress_ip'       => '公网出口: %s · %s',
-            'dns_status'      => 'DNS 延迟: %s',
-            'hotspot'         => '本地热点: %s (%s)',
-            'refresh_now'     => '立即重新探测',
-            'restart_ts'      => '重启 Tailscale 打洞',
-            'copy_log'        => '复制诊断报告',
-            'quit'            => '退出 NetMonitor',
-            'mode_direct'     => '直连 P2P · %s',
+            'probing' => '探测中…',
+            'refreshing' => '刷新中…',
+            'offline' => '离线',
+            'title_panel' => '网络实时诊断 · %s',
+            'net_type' => '连接类型: %s',
+            'net_wifi' => '无线网络 (Wi-Fi)',
+            'net_cellular' => '蜂窝网络 (Cellular/4G/5G)',
+            'net_wired' => '有线网络 (Ethernet)',
+            'net_none' => '未连接网络',
+            'net_other' => '其他网络接口',
+            'mac_mini' => 'Mac mini: %s (%s)',
+            'egress_ip' => '公网出口: %s · %s',
+            'dns_status' => 'DNS 延迟: %s',
+            'hotspot' => '本地热点: %s (%s)',
+            'refresh_now' => '立即重新探测',
+            'restart_ts' => '重启 Tailscale 打洞',
+            'copy_log' => '复制诊断报告',
+            'quit' => '退出 NetMonitor',
+            'mode_direct' => '直连 P2P · %s',
             'mode_direct_raw' => '直连 P2P',
-            'mode_relay'      => '中继 · %s',
-            'unknown'         => '未知',
-            'timeout'         => '超时',
-            'normal'          => '%d ms (DoH 8.8.8.8 · 正常)',
-            'dns_error'       => '异常',
-            'report_title'    => '=== MyPHP 网络实时诊断报告 ===',
-            'time'            => '时间',
-            'aws_server'      => 'AWS (DE): %s (%s · $%s/月)',
-            'aws_cost'        => '本月费用: $%s (%s)',
-            'aws_traffic'     => '网络消耗: %s / %s',
-            'aws_free_tier'   => '免费试用中',
-            'aws_billed'      => '正常计费',
+            'mode_relay' => '中继 · %s',
+            'unknown' => '未知',
+            'timeout' => '超时',
+            'normal' => '%d ms (DoH 8.8.8.8 · 正常)',
+            'dns_error' => '异常',
+            'report_title' => '=== MyPHP 网络实时诊断报告 ===',
+            'time' => '时间',
+            'aws_server' => 'AWS (DE): %s (%s · $%s/月)',
+            'aws_cost' => '本月费用: $%s (%s)',
+            'aws_traffic' => '网络消耗: %s / %s',
+            'aws_free_tier' => '免费试用中',
+            'aws_billed' => '正常计费',
         ],
         'en' => [
-            'probing'         => 'Probing…',
-            'refreshing'      => 'Refreshing…',
-            'offline'         => 'Offline',
-            'title_panel'     => 'Network Diagnostics · %s',
-            'net_type'        => 'Interface: %s',
-            'net_wifi'        => 'Wireless (Wi-Fi)',
-            'net_cellular'    => 'Cellular (4G/5G Hotspot)',
-            'net_wired'       => 'Wired (Ethernet)',
-            'net_none'        => 'No Connection',
-            'net_other'       => 'Other Interface',
-            'mac_mini'        => 'Mac mini: %s (%s)',
-            'egress_ip'       => 'Egress IP: %s · %s',
-            'dns_status'      => 'DNS Latency: %s',
-            'hotspot'         => 'Local Hotspot: %s (%s)',
-            'refresh_now'     => 'Refresh Now',
-            'restart_ts'      => 'Restart Tailscale Tunnel',
-            'copy_log'        => 'Copy Diagnostics Report',
-            'quit'            => 'Quit NetMonitor',
-            'mode_direct'     => 'Direct P2P · %s',
+            'probing' => 'Probing…',
+            'refreshing' => 'Refreshing…',
+            'offline' => 'Offline',
+            'title_panel' => 'Network Diagnostics · %s',
+            'net_type' => 'Interface: %s',
+            'net_wifi' => 'Wireless (Wi-Fi)',
+            'net_cellular' => 'Cellular (4G/5G Hotspot)',
+            'net_wired' => 'Wired (Ethernet)',
+            'net_none' => 'No Connection',
+            'net_other' => 'Other Interface',
+            'mac_mini' => 'Mac mini: %s (%s)',
+            'egress_ip' => 'Egress IP: %s · %s',
+            'dns_status' => 'DNS Latency: %s',
+            'hotspot' => 'Local Hotspot: %s (%s)',
+            'refresh_now' => 'Refresh Now',
+            'restart_ts' => 'Restart Tailscale Tunnel',
+            'copy_log' => 'Copy Diagnostics Report',
+            'quit' => 'Quit NetMonitor',
+            'mode_direct' => 'Direct P2P · %s',
             'mode_direct_raw' => 'Direct P2P',
-            'mode_relay'      => 'Relay · %s',
-            'unknown'         => 'Unknown',
-            'timeout'         => 'Timeout',
-            'normal'          => '%d ms (DoH 8.8.8.8 · Normal)',
-            'dns_error'       => 'Error',
-            'report_title'    => '=== MyPHP Network Diagnostics Report ===',
-            'time'            => 'Time',
-            'aws_server'      => 'AWS (DE): %s (%s · $%s/mo)',
-            'aws_cost'        => 'Monthly Cost: $%s (%s)',
-            'aws_traffic'     => 'Data Transfer: %s / %s',
-            'aws_free_tier'   => 'Free Tier',
-            'aws_billed'      => 'Standard',
+            'mode_relay' => 'Relay · %s',
+            'unknown' => 'Unknown',
+            'timeout' => 'Timeout',
+            'normal' => '%d ms (DoH 8.8.8.8 · Normal)',
+            'dns_error' => 'Error',
+            'report_title' => '=== MyPHP Network Diagnostics Report ===',
+            'time' => 'Time',
+            'aws_server' => 'AWS (DE): %s (%s · $%s/mo)',
+            'aws_cost' => 'Monthly Cost: $%s (%s)',
+            'aws_traffic' => 'Data Transfer: %s / %s',
+            'aws_free_tier' => 'Free Tier',
+            'aws_billed' => 'Standard',
         ],
     ];
 
@@ -113,18 +124,18 @@ final class NetMonitor
     private bool $probing = false;
     private I18n $i18n;
     private array $data = [
-        'ts_ping'    => 0,
-        'ts_mode'    => '',
-        'ts_endpoint'=> '',
-        'ts_relay'   => '',
-        'egress_ip'  => '',
+        'ts_ping' => 0,
+        'ts_mode' => '',
+        'ts_endpoint' => '',
+        'ts_relay' => '',
+        'egress_ip' => '',
         'egress_geo' => '',
-        'dns_ms'     => 0,
-        'dns_ok'     => false,
-        'gw_ping'    => 0,
-        'gw_ip'      => '',
-        'updated'    => '',
-        'aws'        => null,
+        'dns_ms' => 0,
+        'dns_ok' => false,
+        'gw_ping' => 0,
+        'gw_ip' => '',
+        'updated' => '',
+        'aws' => null,
     ];
 
     public static function hasAwsConfig(): bool
@@ -389,7 +400,11 @@ final class NetMonitor
         echo json_encode($res, JSON_UNESCAPED_UNICODE);
         PHP;
 
-        Process::run([PHP_BINARY, '-r', $probeCode, $forceAws ? '1' : '0'], '', function (string $out, string $err, int $code) {
+        Process::run([PHP_BINARY, '-r', $probeCode, $forceAws ? '1' : '0'], '', function (
+            string $out,
+            string $err,
+            int $code,
+        ) {
             $this->probing = false;
             $clean = trim($out);
             if (preg_match('/\{.*\}/s', $clean, $m)) {
@@ -467,21 +482,33 @@ final class NetMonitor
         // 系统当前底层连接接口 (Flutter-like)
         $status = Network::status();
         $netTypeStr = match ($status->type) {
-            'wifi'     => $this->i18n->t('net_wifi'),
+            'wifi' => $this->i18n->t('net_wifi'),
             'cellular' => $this->i18n->t('net_cellular'),
-            'wired'    => $this->i18n->t('net_wired'),
-            'none'     => $this->i18n->t('net_none'),
-            default    => $this->i18n->t('net_other'),
+            'wired' => $this->i18n->t('net_wired'),
+            'none' => $this->i18n->t('net_none'),
+            default => $this->i18n->t('net_other'),
         };
 
         $items = [
             new MenuItem($this->i18n->t('title_panel', $timeStr), fn() => Clipboard::writeText($timeStr)),
             MenuItem::separator(),
             new MenuItem($this->i18n->t('net_type', $netTypeStr), fn() => Clipboard::writeText($netTypeStr)),
-            new MenuItem($this->i18n->t('mac_mini', $tsPingStr, $modeStr), fn() => Clipboard::writeText("Mac mini: {$tsPingStr} ({$modeStr})"), disabled: $this->data['ts_ping'] <= 0),
+            new MenuItem(
+                $this->i18n->t('mac_mini', $tsPingStr, $modeStr),
+                fn() => Clipboard::writeText("Mac mini: {$tsPingStr} ({$modeStr})"),
+                disabled: $this->data['ts_ping'] <= 0,
+            ),
             new MenuItem($this->i18n->t('egress_ip', $egressIp, $egressGeo), fn() => Clipboard::writeText($egressIp)),
-            new MenuItem($this->i18n->t('dns_status', $dnsStr), fn() => Clipboard::writeText($dnsStr), disabled: !$this->data['dns_ok']),
-            new MenuItem($this->i18n->t('hotspot', $gwPingStr, $gwIp), fn() => Clipboard::writeText($gwIp), disabled: $this->data['gw_ping'] <= 0),
+            new MenuItem(
+                $this->i18n->t('dns_status', $dnsStr),
+                fn() => Clipboard::writeText($dnsStr),
+                disabled: !$this->data['dns_ok'],
+            ),
+            new MenuItem(
+                $this->i18n->t('hotspot', $gwPingStr, $gwIp),
+                fn() => Clipboard::writeText($gwIp),
+                disabled: $this->data['gw_ping'] <= 0,
+            ),
         ];
 
         // 仅当 ~/.aws/credentials 与 ~/.aws/config 存在且有数据时，作为一个独立分组展示
@@ -490,16 +517,16 @@ final class NetMonitor
             $aws = $this->data['aws'];
             $inst = $aws['instance_name'] ?? 'Server';
             $bundle = $aws['bundle_name'] ?? 'Nano';
-            $plan = (string)($aws['monthly_plan'] ?? 5);
-            $cost = (string)($aws['cost'] ?? '0.00');
+            $plan = (string) ($aws['monthly_plan'] ?? 5);
+            $cost = (string) ($aws['cost'] ?? '0.00');
             $isFree = !empty($aws['is_free_tier']);
             $usedGb = $aws['used_gb'] ?? 0;
             $limit = $aws['bandwidth_limit'] ?? '1 TB';
 
             $serverLine = $this->i18n->t('aws_server', $inst, $bundle, $plan);
             $costStatus = $isFree ? $this->i18n->t('aws_free_tier') : $this->i18n->t('aws_billed');
-            $costLine   = $this->i18n->t('aws_cost', $cost, $costStatus);
-            $trafficLine= $this->i18n->t('aws_traffic', "{$usedGb} GB", $limit);
+            $costLine = $this->i18n->t('aws_cost', $cost, $costStatus);
+            $trafficLine = $this->i18n->t('aws_traffic', "{$usedGb} GB", $limit);
 
             $items[] = MenuItem::separator();
             $items[] = new MenuItem($serverLine, fn() => Clipboard::writeText($serverLine));
@@ -511,20 +538,33 @@ final class NetMonitor
 
         $items[] = MenuItem::separator();
         $items[] = new MenuItem($this->i18n->t('refresh_now'), fn() => $this->probe(true), 'CmdOrCtrl+R');
-        $items[] = new MenuItem($this->i18n->t('restart_ts'), function () {
-            $this->tray?->setDualLineTitle('...', 'TS');
-            Process::run(['bash', '-c', 'tailscale down && tailscale up'], '', fn() => $this->probe());
-        }, 'CmdOrCtrl+T');
-        $items[] = new MenuItem($this->i18n->t('copy_log'), function () use ($tsPingStr, $modeStr, $egressIp, $egressGeo, $dnsStr, $gwPingStr, $gwIp, $awsReportPart) {
-            $report = $this->i18n->t('report_title') . "\n" .
-                $this->i18n->t('time') . ": " . date('Y-m-d H:i:s') . "\n" .
-                "Mac mini: {$tsPingStr} ({$modeStr})\n" .
-                "Egress:   {$egressIp} ({$egressGeo})\n" .
-                "DNS:      {$dnsStr}\n" .
-                "Hotspot:  {$gwPingStr} ({$gwIp})\n" .
-                $awsReportPart;
-            Clipboard::writeText($report);
-        }, 'CmdOrCtrl+Shift+C');
+        $items[] = new MenuItem(
+            $this->i18n->t('restart_ts'),
+            function () {
+                $this->tray?->setDualLineTitle('...', 'TS');
+                Process::run(['bash', '-c', 'tailscale down && tailscale up'], '', fn() => $this->probe());
+            },
+            'CmdOrCtrl+T',
+        );
+        $items[] = new MenuItem(
+            $this->i18n->t('copy_log'),
+            function () use ($tsPingStr, $modeStr, $egressIp, $egressGeo, $dnsStr, $gwPingStr, $gwIp, $awsReportPart) {
+                $report =
+                    $this->i18n->t('report_title')
+                    . "\n"
+                    . $this->i18n->t('time')
+                    . ': '
+                    . date('Y-m-d H:i:s')
+                    . "\n"
+                    . "Mac mini: {$tsPingStr} ({$modeStr})\n"
+                    . "Egress:   {$egressIp} ({$egressGeo})\n"
+                    . "DNS:      {$dnsStr}\n"
+                    . "Hotspot:  {$gwPingStr} ({$gwIp})\n"
+                    . $awsReportPart;
+                Clipboard::writeText($report);
+            },
+            'CmdOrCtrl+Shift+C',
+        );
         $items[] = MenuItem::separator();
         $items[] = new MenuItem($this->i18n->t('quit'), fn() => App::quit(), role: 'quit');
 

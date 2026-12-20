@@ -1,10 +1,12 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform;
 
 use Closure;
-use MyPHP\Media\{Player, Track};
+use MyPHP\Media\Player;
+use MyPHP\Media\Track;
 
 /**
  * What Media\Player asks of the system (myphp's: the reference implementation has no player).
@@ -60,7 +62,19 @@ interface Media
      * Native\NowPlaying::show does; endNowPlaying($owner) ends it.
      * @param array<string, Closure> $handlers
      */
-    public function showNowPlaying(object $owner, array $handlers, string $path, float $duration, float $time, float $rate, bool $paused, int $index, int $count, int $chapter, int $chapters): void;
+    public function showNowPlaying(
+        object $owner,
+        array $handlers,
+        string $path,
+        float $duration,
+        float $time,
+        float $rate,
+        bool $paused,
+        int $index,
+        int $count,
+        int $chapter,
+        int $chapters,
+    ): void;
 
     public function endNowPlaying(object $owner): void;
 

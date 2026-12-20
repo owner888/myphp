@@ -1,10 +1,12 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Game;
 
 use Closure;
-use MyPHP\UI\{Painter, Transform};
+use MyPHP\UI\Painter;
+use MyPHP\UI\Transform;
 
 /**
  * A camera looking at a 2D world: the world's point
@@ -79,7 +81,10 @@ final class Camera
         if ($this->rotation != 0) {
             $t = $t->then(Transform::rotation(-$this->rotation));
         }
-        return $t->then(Transform::scaling($z, $z))->then(Transform::translation($r[0] + $r[2] / 2, $r[1] + $r[3] / 2));
+        return $t->then(Transform::scaling($z, $z))->then(Transform::translation(
+            $r[0] + ($r[2] / 2),
+            $r[1] + ($r[3] / 2),
+        ));
     }
 
     /**
@@ -99,7 +104,10 @@ final class Camera
             $snap = fn(float $v): float => round($v * $s) / $s;
             $cx = $this->x + $this->shakeOffsetX;
             $cy = $this->y + $this->shakeOffsetY;
-            $t = Transform::scaling($z, $z)->then(Transform::translation($snap($r[0] + $r[2] / 2 - $cx * $z), $snap($r[1] + $r[3] / 2 - $cy * $z)));
+            $t = Transform::scaling($z, $z)->then(Transform::translation(
+                $snap($r[0] + ($r[2] / 2) - ($cx * $z)),
+                $snap($r[1] + ($r[3] / 2) - ($cy * $z)),
+            ));
         }
         $p->clip($r, fn() => $p->transform($t, 0, 0, $fn));
     }
@@ -108,10 +116,11 @@ final class Camera
     public function toWorld(array $r, float $x, float $y): array
     {
         $z = $this->z();
-        $dx = ($x - $r[2] / 2) / $z; $dy = ($y - $r[3] / 2) / $z;
+        $dx = ($x - ($r[2] / 2)) / $z;
+        $dy = ($y - ($r[3] / 2)) / $z;
         if ($this->rotation != 0) {
             $a = deg2rad($this->rotation);
-            [$dx, $dy] = [$dx * cos($a) - $dy * sin($a), $dx * sin($a) + $dy * cos($a)];
+            [$dx, $dy] = [($dx * cos($a)) - ($dy * sin($a)), ($dx * sin($a)) + ($dy * cos($a))];
         }
         return [$this->x + $dx, $this->y + $dy];
     }

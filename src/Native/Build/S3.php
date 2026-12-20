@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native\Build;
@@ -31,7 +32,11 @@ final class S3
     /** @var array{scheme: string, host: string} */
     private array $endpoint;
 
-    private function __construct(private readonly string $accessKey, private readonly string $secretKey, private readonly string $sessionToken) {}
+    private function __construct(
+        private readonly string $accessKey,
+        private readonly string $secretKey,
+        private readonly string $sessionToken,
+    ) {}
 
     /** Checks updates.s3 without credentials. @param array<string, mixed> $s */
     public static function validate(array $s): void
@@ -39,14 +44,16 @@ final class S3
         if (($s['bucket'] ?? '') === '' || !is_string($s['bucket'])) {
             throw new RuntimeException('updates.s3 needs a bucket');
         }
-        $endpoint = (string)($s['endpoint'] ?? '');
+        $endpoint = (string) ($s['endpoint'] ?? '');
         if ($endpoint !== '') {
             $u = parse_url($endpoint);
             if ($u === false || !in_array($u['scheme'] ?? '', ['http', 'https'], true) || ($u['host'] ?? '') === '') {
                 throw new RuntimeException("updates.s3.endpoint \"$endpoint\" is not an http(s) URL");
             }
             if (trim($u['path'] ?? '', '/') !== '' || isset($u['query'])) {
-                throw new RuntimeException("updates.s3.endpoint \"$endpoint\" has a path: the endpoint is the service's, and bucket names the bucket");
+                throw new RuntimeException(
+                    "updates.s3.endpoint \"$endpoint\" has a path: the endpoint is the service's, and bucket names the bucket",
+                );
             }
         }
     }
@@ -55,26 +62,42 @@ final class S3
     public static function client(array $s): self
     {
         self::validate($s);
-        $env = fn(string $k): string => (string)getenv($k);
+        $env = fn(string $k): string => (string) getenv($k);
         $c = new self($env('AWS_ACCESS_KEY_ID'), $env('AWS_SECRET_ACCESS_KEY'), $env('AWS_SESSION_TOKEN'));
         if ($c->accessKey === '' || $c->secretKey === '') {
-            throw new RuntimeException('uploading to updates.s3 needs the credentials in AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY');
+            throw new RuntimeException(
+                'uploading to updates.s3 needs the credentials in AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY',
+            );
         }
         $c->bucket = $s['bucket'];
-        $c->prefix = trim((string)($s['prefix'] ?? ''), '/');
-        $c->region = array_values(array_filter([(string)($s['region'] ?? ''), $env('AWS_REGION'), $env('AWS_DEFAULT_REGION'), 'us-east-1'], fn($v) => $v !== ''))[0];
-        $endpoint = (string)($s['endpoint'] ?? '');
-        $c->pathStyle = isset($s['pathStyle']) ? (bool)$s['pathStyle'] : ($endpoint !== '' || str_contains($c->bucket, '.'));
+        $c->prefix = trim((string) ($s['prefix'] ?? ''), '/');
+        $c->region = array_values(array_filter(
+            [(string) ($s['region'] ?? ''), $env('AWS_REGION'), $env('AWS_DEFAULT_REGION'), 'us-east-1'],
+            fn($v) => $v !== '',
+        ))[0];
+        $endpoint = (string) ($s['endpoint'] ?? '');
+        $c->pathStyle = isset($s['pathStyle'])
+            ? (bool) $s['pathStyle']
+            : $endpoint !== '' || str_contains($c->bucket, '.');
         $u = parse_url($endpoint !== '' ? $endpoint : "https://s3.{$c->region}.amazonaws.com");
         $c->endpoint = ['scheme' => $u['scheme'], 'host' => $u['host'] . (isset($u['port']) ? ":{$u['port']}" : '')];
         return $c;
     }
 
     /** A client with the given credentials and endpoint, for tests of the signature. */
-    public static function with(string $bucket, string $region, string $endpoint, string $accessKey, string $secretKey, string $sessionToken = ''): self
-    {
+    public static function with(
+        string $bucket,
+        string $region,
+        string $endpoint,
+        string $accessKey,
+        string $secretKey,
+        string $sessionToken = '',
+    ): self {
         $c = new self($accessKey, $secretKey, $sessionToken);
-        $c->bucket = $bucket; $c->prefix = ''; $c->region = $region; $c->pathStyle = false;
+        $c->bucket = $bucket;
+        $c->prefix = '';
+        $c->region = $region;
+        $c->pathStyle = false;
         $u = parse_url($endpoint);
         $c->endpoint = ['scheme' => $u['scheme'], 'host' => $u['host']];
         return $c;
@@ -109,7 +132,8 @@ final class S3
      */
     public function sign(string $host, string $path, array $headers, string $payloadHash, int $time): array
     {
-        $date = gmdate('Ymd', $time); $amzDate = gmdate('Ymd\THis\Z', $time);
+        $date = gmdate('Ymd', $time);
+        $amzDate = gmdate('Ymd\THis\Z', $time);
         $headers['X-Amz-Date'] = $amzDate;
         $headers['X-Amz-Content-Sha256'] = $payloadHash;
         if ($this->sessionToken !== '') {
@@ -141,7 +165,22 @@ final class S3
     {
         [$url, $host, $path] = $this->objectURL($key);
         $headers = $this->sign($host, $path, $headers, hash_file('sha256', $file), time());
-        $args = ['curl', '-sS', '-X', 'PUT', '--upload-file', $file, '-A', $userAgent, '-H', 'Expect:', '-D', '-', '-w', "\n%{http_code}"];
+        $args = [
+            'curl',
+            '-sS',
+            '-X',
+            'PUT',
+            '--upload-file',
+            $file,
+            '-A',
+            $userAgent,
+            '-H',
+            'Expect:',
+            '-D',
+            '-',
+            '-w',
+            "\n%{http_code}",
+        ];
         foreach ($headers as $name => $v) {
             array_push($args, '-H', "$name: $v");
         }
@@ -150,13 +189,13 @@ final class S3
         if ($code !== 0) {
             throw new RuntimeException("uploading to s3://{$this->bucket}/$key: curl exited with $code: " . trim($out));
         }
-        $status = (int)substr($out, (int)strrpos($out, "\n") + 1);
+        $status = (int) substr($out, (int) strrpos($out, "\n") + 1);
         if (intdiv($status, 100) === 2) {
             return;
         }
-        $response = substr($out, 0, (int)strrpos($out, "\n"));
+        $response = substr($out, 0, (int) strrpos($out, "\n"));
         [$head, $body] = array_pad(explode("\r\n\r\n", $response, 2), 2, '');
-        $msg = preg_match('~^HTTP/\S+ (\d+ .*)$~m', $head, $m) ? trim($m[1]) : (string)$status;
+        $msg = preg_match('~^HTTP/\S+ (\d+ .*)$~m', $head, $m) ? trim($m[1]) : (string) $status;
         if (preg_match('~<Code>(.*?)</Code>~s', $body, $c) && preg_match('~<Message>(.*?)</Message>~s', $body, $mm)) {
             $msg .= ": {$c[1]}: {$mm[1]}"; // S3 describes errors in XML
         }
@@ -169,6 +208,10 @@ final class S3
     /** Escapes a key for the path of a URL as Signature Version 4 wants it: every byte but letters, digits, "-._~" and "/". */
     public static function escape(string $s): string
     {
-        return (string)preg_replace_callback('~[^A-Za-z0-9\-._\~/]~', fn(array $m) => sprintf('%%%02X', ord($m[0])), $s);
+        return (string) preg_replace_callback(
+            '~[^A-Za-z0-9\-._\~/]~',
+            fn(array $m) => sprintf('%%%02X', ord($m[0])),
+            $s,
+        );
     }
 }

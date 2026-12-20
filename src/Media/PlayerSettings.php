@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Media;
@@ -218,7 +219,9 @@ final class PlayerSettings
     /** @var array<string, list<Closure(mixed): void>> */
     private array $listeners = [];
 
-    public function __construct(private readonly string $file) {}
+    public function __construct(
+        private readonly string $file,
+    ) {}
 
     /** The app's: settings.json in its user data. */
     public static function default(): self
@@ -242,11 +245,19 @@ final class PlayerSettings
         }
         $all = [$key => $value] + $this->all();
         $tmp = "{$this->file}.tmp";
-        if (file_put_contents($tmp, json_encode($all, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION)) === false || !rename($tmp, $this->file)) {
+        if (
+            file_put_contents($tmp, json_encode(
+                $all,
+                JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION,
+            )) === false
+            || !rename($tmp, $this->file)
+        ) {
             throw new RuntimeException("cannot write {$this->file}");
         }
         $this->set = $all;
-        foreach ($this->listeners[$key] ?? [] as $fn) { $fn($value); }
+        foreach ($this->listeners[$key] ?? [] as $fn) {
+            $fn($value);
+        }
     }
 
     /** Calls $fn with the new value of $key each time set() changes it. */
@@ -275,10 +286,12 @@ final class PlayerSettings
         self::known($key);
         $d = self::DEFAULTS[$key];
         return match (true) {
-            is_float($d) && (is_int($value) || is_float($value)) => (float)$value,
+            is_float($d) && (is_int($value) || is_float($value)) => (float) $value,
             is_array($d) && is_array($value) && array_is_list($value) => $value,
             gettype($d) === gettype($value) && !is_array($d) => $value,
-            default => throw new InvalidArgumentException("PlayerSettings: \"$key\" is " . get_debug_type($d) . ', not ' . get_debug_type($value)),
+            default => throw new InvalidArgumentException(
+                "PlayerSettings: \"$key\" is " . get_debug_type($d) . ', not ' . get_debug_type($value),
+            ),
         };
     }
 
@@ -288,12 +301,14 @@ final class PlayerSettings
         if ($this->set === null) {
             $set = [];
             if (is_file($this->file)) {
-                $json = json_decode((string)file_get_contents($this->file), true, 512, JSON_THROW_ON_ERROR);
-                if (!is_array($json) || ($json !== [] && array_is_list($json))) {
+                $json = json_decode((string) file_get_contents($this->file), true, 512, JSON_THROW_ON_ERROR);
+                if (!is_array($json) || $json !== [] && array_is_list($json)) {
                     throw new RuntimeException("{$this->file} is not the player's settings");
                 }
                 foreach ($json as $key => $value) {
-                    if (!array_key_exists($key, self::DEFAULTS)) { continue; }
+                    if (!array_key_exists($key, self::DEFAULTS)) {
+                        continue;
+                    }
                     try {
                         $set[$key] = self::checked($key, $value);
                     } catch (InvalidArgumentException $e) {

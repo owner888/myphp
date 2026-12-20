@@ -1,10 +1,12 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Updater\Native;
 
 use MyPHP\Plugin;
-use MyPHP\Plugins\Updater\{Options, Updater};
+use MyPHP\Plugins\Updater\Options;
+use MyPHP\Plugins\Updater\Updater;
 
 /**
  * The update window of the updater plugin drawn in native UI instead of a
@@ -22,7 +24,7 @@ final class Native
     /** The plugin with the default options. */
     public static function plugin(): Plugin
     {
-        return self::new(new Options);
+        return self::new(new Options());
     }
 
     /** The plugin with $opts. Use one of them only, and neither Updater::plugin() nor Updater::new(). */

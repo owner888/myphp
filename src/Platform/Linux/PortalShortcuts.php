@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Linux;
@@ -7,9 +8,11 @@ use Closure;
 use FFI;
 use FFI\CData;
 use MyPHP\Logger;
-use MyPHP\Platform\{Accelerator, AppHandler, Unsupported};
-use RuntimeException;
 use MyPHP\Native\Mem;
+use MyPHP\Platform\Accelerator;
+use MyPHP\Platform\AppHandler;
+use MyPHP\Platform\Unsupported;
+use RuntimeException;
 
 /**
  * Global shortcuts through the desktop portal (the reference implementation's linux
@@ -28,12 +31,14 @@ final class PortalShortcuts
     /** @var array<int, Accelerator> by the shortcut's id */
     private array $shortcuts = [];
     private string $session = ''; // the session the shortcuts are bound in
-    private bool $busy = false;   // a session is being created and bound
-    private bool $stale = false;  // the shortcuts changed while busy
+    private bool $busy = false; // a session is being created and bound
+    private bool $stale = false; // the shortcuts changed while busy
     /** GDK's Wayland functions, false where GTK was built without Wayland (no display can be one then) */
     private static FFI|false|null $wayland = null;
 
-    public function __construct(private readonly AppHandler $h) {}
+    public function __construct(
+        private readonly AppHandler $h,
+    ) {}
 
     /** Whether the desktop offers the GlobalShortcuts portal. */
     public static function offered(): bool
@@ -45,10 +50,15 @@ final class PortalShortcuts
     {
         if (!$this->available) {
             if (!self::offered()) {
-                throw new Unsupported('myphp: global shortcuts need an X11 session or a desktop with the GlobalShortcuts portal');
+                throw new Unsupported(
+                    'myphp: global shortcuts need an X11 session or a desktop with the GlobalShortcuts portal',
+                );
             }
             $this->available = true;
-            DBus::subscribe(DBus::SESSION, Portal::NAME, self::IFACE, 'Activated', Portal::PATH, fn(string $signal, CData $params) => $this->activated($params));
+            DBus::subscribe(DBus::SESSION, Portal::NAME, self::IFACE, 'Activated', Portal::PATH, fn(
+                string $signal,
+                CData $params,
+            ) => $this->activated($params));
         }
         $this->shortcuts[$id] = $a;
         try {
@@ -86,35 +96,48 @@ final class PortalShortcuts
             return;
         }
         [, $list] = $this->list();
-        $why = Portal::request(self::IFACE, 'CreateSession', [], [
-            "'session_handle_token': <" . DBus::str(self::sessionToken()) . '>',
-            // KDE Plasma 5 binds the shortcuts given here, as drafts of the
-            // portal had it; portals before 1.17 pass them on.
-            "'shortcuts': <$list>",
-        ], function (int $code, CData $results): void {
-            $session = Portal::vardictString($results, 'session_handle');
-            if ($code !== 0 || $session === '') {
-                $this->busy = false;
-                Logger::error("global shortcuts: the desktop portal did not create a session (response $code)", 'linux');
-                return;
-            }
-            $this->stale = false;
-            if ($this->shortcuts === []) {
-                $this->busy = false;
-                $this->close($session);
-                return;
-            }
-            $this->session = $session;
-            try {
-                $this->bindAll();
-            } catch (RuntimeException $e) {
-                $this->busy = false;
-                Logger::error("global shortcuts: {$e->getMessage()}", 'linux');
-            }
-        });
+        $why = Portal::request(
+            self::IFACE,
+            'CreateSession',
+            [],
+            [
+                "'session_handle_token': <" . DBus::str(self::sessionToken()) . '>',
+                // KDE Plasma 5 binds the shortcuts given here, as drafts of the
+                // portal had it; portals before 1.17 pass them on.
+                "'shortcuts': <$list>",
+            ],
+            function (int $code, CData $results): void {
+                $session = Portal::vardictString($results, 'session_handle');
+                if ($code !== 0 || $session === '') {
+                    $this->busy = false;
+                    Logger::error(
+                        "global shortcuts: the desktop portal did not create a session (response $code)",
+                        'linux',
+                    );
+                    return;
+                }
+                $this->stale = false;
+                if ($this->shortcuts === []) {
+                    $this->busy = false;
+                    $this->close($session);
+                    return;
+                }
+                $this->session = $session;
+                try {
+                    $this->bindAll();
+                } catch (RuntimeException $e) {
+                    $this->busy = false;
+                    Logger::error("global shortcuts: {$e->getMessage()}", 'linux');
+                }
+            },
+        );
         if ($why !== null) {
             if (str_contains($why, 'Error.NotAllowed')) {
-                throw new RuntimeException('myphp: global shortcuts on Wayland need the app installed, with its desktop entry ' . Portal::desktopEntryId() . ": $why");
+                throw new RuntimeException(
+                    'myphp: global shortcuts on Wayland need the app installed, with its desktop entry '
+                    . Portal::desktopEntryId()
+                    . ": $why",
+                );
             }
             throw new RuntimeException("myphp: global shortcuts: $why");
         }
@@ -125,21 +148,27 @@ final class PortalShortcuts
     private function bindAll(): void
     {
         [$accs, $list] = $this->list();
-        $why = Portal::request(self::IFACE, 'BindShortcuts', ['objectpath ' . DBus::str($this->session), $list, "''"], [], function (int $code, CData $results) use ($accs): void { // '': no parent window
-            $this->busy = false;
-            if ($code !== 0) {
-                Logger::error("global shortcuts: the desktop did not bind them (response $code)", 'linux');
-            } else {
-                self::reportUnbound($accs, $results);
-            }
-            if ($this->stale) {
-                try {
-                    $this->sync();
-                } catch (RuntimeException $e) {
-                    Logger::error("global shortcuts: {$e->getMessage()}", 'linux');
+        $why = Portal::request(
+            self::IFACE,
+            'BindShortcuts',
+            ['objectpath ' . DBus::str($this->session), $list, "''"],
+            [],
+            function (int $code, CData $results) use ($accs): void { // '': no parent window
+                $this->busy = false;
+                if ($code !== 0) {
+                    Logger::error("global shortcuts: the desktop did not bind them (response $code)", 'linux');
+                } else {
+                    self::reportUnbound($accs, $results);
                 }
-            }
-        });
+                if ($this->stale) {
+                    try {
+                        $this->sync();
+                    } catch (RuntimeException $e) {
+                        Logger::error("global shortcuts: {$e->getMessage()}", 'linux');
+                    }
+                }
+            },
+        );
         if ($why !== null) {
             throw new RuntimeException("myphp: global shortcuts: $why");
         }
@@ -148,7 +177,9 @@ final class PortalShortcuts
     private function close(string $session): void
     {
         $res = Portal::call($session, 'org.freedesktop.portal.Session', 'Close');
-        if ($res !== null) { Gtk::ffi()->g_variant_unref($res); }
+        if ($res !== null) {
+            Gtk::ffi()->g_variant_unref($res);
+        }
     }
 
     /**
@@ -161,9 +192,20 @@ final class PortalShortcuts
     {
         ksort($this->shortcuts);
         $accs = array_values($this->shortcuts);
-        $items = array_map(fn(Accelerator $a) => '(' . DBus::str((string)$a) . ', {'
-            . "'description': <" . DBus::str((string)$a) . '>, '
-            . "'preferred_trigger': <" . DBus::str($a->xdgTrigger()) . '>})', $accs);
+        $items = array_map(
+            fn(Accelerator $a) => (
+                '('
+                . DBus::str((string) $a)
+                . ', {'
+                . "'description': <"
+                . DBus::str((string) $a)
+                . '>, '
+                . "'preferred_trigger': <"
+                . DBus::str($a->xdgTrigger())
+                . '>})'
+            ),
+            $accs,
+        );
         return [$accs, '[' . implode(', ', $items) . ']'];
     }
 
@@ -183,7 +225,10 @@ final class PortalShortcuts
                 for ($i = 0, $n = $f->g_variant_n_children($list); $i < $n; $i++) {
                     $item = $f->g_variant_get_child_value($list, $i);
                     $props = $f->g_variant_get_child_value($item, 1);
-                    $keys[DBus::child($item, 0, 'g_variant_get_string')] = Portal::vardictString($props, 'trigger_description');
+                    $keys[DBus::child($item, 0, 'g_variant_get_string')] = Portal::vardictString(
+                        $props,
+                        'trigger_description',
+                    );
                     $f->g_variant_unref($props);
                     $f->g_variant_unref($item);
                 }
@@ -191,7 +236,7 @@ final class PortalShortcuts
             $f->g_variant_unref($list);
         }
         foreach ($accs as $a) {
-            if (($keys[(string)$a] ?? '') === '') {
+            if (($keys[(string) $a] ?? '') === '') {
                 Logger::warn("global shortcuts: the desktop bound no keys to $a", 'linux');
             }
         }
@@ -209,7 +254,7 @@ final class PortalShortcuts
         $token = Portal::vardictString($options, 'activation_token');
         $f->g_variant_unref($options);
         foreach ($this->shortcuts as $id => $a) {
-            if ((string)$a === $name) {
+            if ((string) $a === $name) {
                 self::withActivationToken($token, fn() => $this->h->hotkeyPressed($id));
                 return;
             }
@@ -235,14 +280,21 @@ final class PortalShortcuts
     {
         if (self::$wayland === null) {
             try {
-                self::$wayland = FFI::cdef('unsigned long gdk_wayland_display_get_type(void); void gdk_wayland_display_set_startup_notification_id(void*, const char*);', 'libgtk-3.so.0');
+                self::$wayland = FFI::cdef(
+                    'unsigned long gdk_wayland_display_get_type(void); void gdk_wayland_display_set_startup_notification_id(void*, const char*);',
+                    'libgtk-3.so.0',
+                );
             } catch (FFI\Exception) {
                 self::$wayland = false;
             }
         }
         $f = Gtk::ffi();
         $display = $f->gdk_display_get_default();
-        if ($token === '' || self::$wayland === false || !$f->g_type_check_instance_is_a($display, self::$wayland->gdk_wayland_display_get_type())) {
+        if (
+            $token === ''
+            || self::$wayland === false
+            || !$f->g_type_check_instance_is_a($display, self::$wayland->gdk_wayland_display_get_type())
+        ) {
             $fn();
             return;
         }

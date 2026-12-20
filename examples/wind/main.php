@@ -1,4 +1,5 @@
 <?php
+
 // Wind is the texture behind the composer of the Claude desktop app's
 // Code tab, redrawn in native UI: a field of
 // monospaced characters that a wind lights in passing gusts, curling,
@@ -19,14 +20,25 @@
 // Run: myphp run -d macos examples/wind
 declare(strict_types=1);
 
-use MyPHP\{App, Window, WindowOptions};
-use MyPHP\UI\{Canvas, Content, Context, Easing, Image, Painter, TextState, TextStyle};
-use MyPHP\UI\Shader\{Options, Shader};
+use MyPHP\App;
+use MyPHP\UI\Canvas;
+use MyPHP\UI\Content;
+use MyPHP\UI\Context;
+use MyPHP\UI\Easing;
+use MyPHP\UI\Image;
+use MyPHP\UI\Painter;
+use MyPHP\UI\Shader\Options;
+use MyPHP\UI\Shader\Shader;
+use MyPHP\UI\TextState;
+use MyPHP\UI\TextStyle;
+use MyPHP\Window;
+use MyPHP\WindowOptions;
 
 // MyPHP, and its declarative views (VStack, Text…): loaded already in a phone's app, whose launcher loads them
-class_exists(\MyPHP\App::class) || require __DIR__ . '/../../src/autoload.php';
+class_exists(\MyPHP\App::class) || (require __DIR__ . '/../../src/autoload.php');
 
 const WINDOW_W = 1100;
+
 const WINDOW_H = 720;
 
 // The texture's randomness on the CPU: PCG hashes of whole numbers and
@@ -40,7 +52,7 @@ const U32 = 0xffffffff;
 /** pcg hashes $v, as PCG's RXS-M-XS output of one step from $v. */
 function pcg(int $v): int
 {
-    $s = ($v * 747796405 + 2891336453) & U32;
+    $s = (($v * 747796405) + 2891336453) & U32;
     $w = ((($s >> (($s >> 28) + 4)) ^ $s) * 277803737) & U32;
     return ($w >> 22) ^ $w;
 }
@@ -54,18 +66,20 @@ function unit(int $h): float
 /** The fade of the noises between lattice points, whose first and second derivatives are 0 at both ends. */
 function quintic(float $f): float
 {
-    return $f * $f * $f * ($f * ($f * 6 - 15) + 10);
+    return $f * $f * $f * (($f * (($f * 6) - 15)) + 10);
 }
 
 function mix(float $a, float $b, float $t): float
 {
-    return $a + ($b - $a) * $t;
+    return $a + (($b - $a) * $t);
 }
 
 /** The noises of a visit, hashed with its seed. */
 final class Noises
 {
-    public function __construct(public readonly int $seed) {}
+    public function __construct(
+        public readonly int $seed,
+    ) {}
 
     /**
      * Value noise from -1 to 1: a random value at each lattice point,
@@ -75,18 +89,19 @@ final class Noises
     public function value(float $x, float $y, float $z, int $salt): float
     {
         [$fx, $fy, $fz] = [floor($x), floor($y), floor($z)];
-        [$ix, $iy, $iz] = [(int)$fx, (int)$fy, (int)$fz];
+        [$ix, $iy, $iz] = [(int) $fx, (int) $fy, (int) $fz];
         $z0 = pcg(($iz & U32) ^ $this->seed ^ $salt);
         $z1 = pcg((($iz + 1) & U32) ^ $this->seed ^ $salt);
         [$y0, $y1] = [$iy & U32, ($iy + 1) & U32];
         [$x0, $x1] = [$ix & U32, ($ix + 1) & U32];
         [$a, $b, $c, $d] = [pcg($y0 ^ $z0), pcg($y1 ^ $z0), pcg($y0 ^ $z1), pcg($y1 ^ $z1)];
         [$wx, $wy, $wz] = [quintic($x - $fx), quintic($y - $fy), quintic($z - $fz)];
-        $v = static fn(int $h): float => unit(pcg($h)) * 2 - 1;
+        $v = static fn(int $h): float => (unit(pcg($h)) * 2) - 1;
         return mix(
             mix(mix($v($x0 ^ $a), $v($x1 ^ $a), $wx), mix($v($x0 ^ $b), $v($x1 ^ $b), $wx), $wy),
             mix(mix($v($x0 ^ $c), $v($x1 ^ $c), $wx), mix($v($x0 ^ $d), $v($x1 ^ $d), $wx), $wy),
-            $wz);
+            $wz,
+        );
     }
 }
 
@@ -114,7 +129,7 @@ function random(int $seed, string $salt): Closure
 function smoothstep(float $e0, float $e1, float $x): float
 {
     $t = min(max(($x - $e0) / ($e1 - $e0), 0.0), 1.0);
-    return $t * $t * (3 - 2 * $t);
+    return $t * $t * (3 - (2 * $t));
 }
 
 /**
@@ -140,9 +155,18 @@ final class Wind
     public static function of(int $seed, string $look): self
     {
         $next = random($seed, 'wind');
-        $between = fn(float $lo, float $hi): float => $lo + ($hi - $lo) * $next();
+        $between = fn(float $lo, float $hi): float => $lo + (($hi - $lo) * $next());
         $heading = self::headingOf($next());
-        return new self($seed, $look, $heading, $between(42, 64), $between(380, 560), $between(120, 190), $between(60, 110), $between(300, 440));
+        return new self(
+            $seed,
+            $look,
+            $heading,
+            $between(42, 64),
+            $between(380, 560),
+            $between(120, 190),
+            $between(60, 110),
+            $between(300, 440),
+        );
     }
 
     /**
@@ -153,7 +177,7 @@ final class Wind
     public static function headingOf(float $e): float
     {
         $lo = M_PI / 10;
-        $a = $lo + (M_PI / 4.3 - $lo) * fmod($e * 2, 1);
+        $a = $lo + (((M_PI / 4.3) - $lo) * fmod($e * 2, 1));
         return $e < 0.5 ? $a : M_PI - $a;
     }
 
@@ -165,12 +189,12 @@ final class Wind
      */
     public function carried(float $time): float
     {
-        return $this->speed * ($time + (new Noises($this->seed))->value($time * 0.09, 3.7, 0, 0x58));
+        return $this->speed * ($time + new Noises($this->seed)->value($time * 0.09, 3.7, 0, 0x58));
     }
 
     public function span(float $cw, float $ch): float
     {
-        return 0.58 * (abs(cos($this->heading)) * $cw + abs(sin($this->heading)) * $ch);
+        return 0.58 * ((abs(cos($this->heading)) * $cw) + (abs(sin($this->heading)) * $ch));
     }
 }
 
@@ -179,24 +203,36 @@ final class Wind
 
 // TAP_LIFE and WAKE_LIFE are how long a blow and a stretch of the path last, in seconds.
 const TAP_LIFE = 3.6;
+
 const WAKE_LIFE = 2.4;
+
 // MAX_TAPS and MAX_WAKES are how many of each the air keeps.
 const MAX_TAPS = 6;
+
 const MAX_WAKES = 48;
+
 // STIR and RIPPLE are how hard the pointer's moves and clicks stir the
 // air, and SLOW_SPEED and FAST_SPEED the speeds of the pointer, in DIPs a
 // second, between which a move goes from stirring nothing to stirring it all.
 const STIR = 1;
+
 const RIPPLE = 1;
+
 const SLOW_SPEED = 60;
+
 const FAST_SPEED = 800;
+
 // A stretch of the path is laid once the pointer went MIN_STEP DIPs and
 // MIN_GAP seconds from the last; a pause of REST_AFTER seconds starts the
 // path anew; the pointer's speed follows its moves over SPEED_LAG seconds.
 const MIN_STEP = 18;
+
 const MIN_GAP = 0.035;
+
 const REST_AFTER = 0.25;
+
 const SPEED_LAG = 0.08;
+
 // HEART_EVERY is how many clicks make a heart, a blow that runs out as a heart rather than a circle.
 const HEART_EVERY = 3;
 
@@ -240,16 +276,17 @@ final class Hand
      */
     public function move(float $x, float $y, float $t): void
     {
-        if ($this->last === null || $this->from === null || $t - $this->last->at > REST_AFTER) {
+        if ($this->last === null || $this->from === null || ($t - $this->last->at) > REST_AFTER) {
             $this->last = $this->from = new Blow($x, $y, $t);
             $this->speed = 0;
             return;
         }
         $dt = max($t - $this->last->at, 1.0 / 240);
-        $this->speed += (hypot($x - $this->last->x, $y - $this->last->y) / $dt - $this->speed) * min(1, $dt / SPEED_LAG);
+        $this->speed +=
+            ((hypot($x - $this->last->x, $y - $this->last->y) / $dt) - $this->speed) * min(1, $dt / SPEED_LAG);
         $this->last = new Blow($x, $y, $t);
         $l = hypot($x - $this->from->x, $y - $this->from->y);
-        if ($l < MIN_STEP || $t - $this->from->at < MIN_GAP) {
+        if ($l < MIN_STEP || ($t - $this->from->at) < MIN_GAP) {
             return;
         }
         $force = STIR * smoothstep(0, 1, ($this->speed - SLOW_SPEED) / (FAST_SPEED - SLOW_SPEED));
@@ -259,14 +296,21 @@ final class Hand
             return;
         }
         $this->wakes = self::keepLast($this->wakes, MAX_WAKES - 1);
-        $this->wakes[] = new Blow(($x + $from->x) / 2, ($y + $from->y) / 2, $t, $force * $l / ($l + 90), ($x - $from->x) / 2, ($y - $from->y) / 2);
+        $this->wakes[] = new Blow(
+            ($x + $from->x) / 2,
+            ($y + $from->y) / 2,
+            $t,
+            ($force * $l) / ($l + 90),
+            ($x - $from->x) / 2,
+            ($y - $from->y) / 2,
+        );
     }
 
     /** Notes a click at ($x, $y) at $t: every HEART_EVERY-th is a heart. */
     public function tap(float $x, float $y, float $t): void
     {
         $this->clicks++;
-        $force = $this->clicks % HEART_EVERY === 0 ? -1.15 * RIPPLE : RIPPLE;
+        $force = ($this->clicks % HEART_EVERY) === 0 ? -1.15 * RIPPLE : RIPPLE;
         $this->taps = self::keepLast($this->taps, MAX_TAPS - 1);
         $this->taps[] = new Blow($x, $y, $t, $force);
     }
@@ -301,7 +345,7 @@ final class Hand
             if ($heat < 0.002) {
                 continue;
             }
-            $reach = 50 + 40 * $age;
+            $reach = 50 + (40 * $age);
             $l = hypot($w->wayX, $w->wayY);
             $d = $l == 0 ? 1 : $l;
             array_push($this->warm, $w->x, $w->y, $heat, 1 / ($reach * $reach));
@@ -338,17 +382,20 @@ const CHARSET = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\
 
 // The sets of characters a visit shows, each a sequence that a cell steps through from a place of its own.
 const LOOKS = [
-    ['mixed', 'ab0cAde1fEgh2iGjk3lHmn4oKpq5rMst6uRvw7xSyz8nT9eW'],
+    ['mixed',    'ab0cAde1fEgh2iGjk3lHmn4oKpq5rMst6uRvw7xSyz8nT9eW'],
     ['lettered', 'abcd3efgRhijk7lmnAopqr0stuEvwxy5zaeKiou2gcS9'],
-    ['figured', '0a1b2C3d4e5F6g7h8i9J0k1m2N3p4q5R6s7t8U9v0w1X2y3z'],
+    ['figured',  '0a1b2C3d4e5F6g7h8i9J0k1m2N3p4q5R6s7t8U9v0w1X2y3z'],
 ];
 
 // The glyphs: GLYPH_SIZE DIPs, in a light weight on screens of 1.5 pixels
 // a DIP or more and a regular one on others, where a light stroke would
 // break up; in the system's monospaced font.
 const GLYPH_SIZE = 9;
+
 const LIGHT_WEIGHT = 300;
+
 const FAMILY = 'ui-monospace, Menlo, Consolas, monospace';
+
 // INK_FROM is the coverage from which a pixel counts in a glyph's box.
 const INK_FROM = 8;
 
@@ -375,8 +422,11 @@ final class Atlas
      * rasterizes with the text system of $c (shape, renderGlyphs), so the
      * view makes it.
      */
-    public function __construct(Context $c, public readonly int $cellW, float $scale)
-    {
+    public function __construct(
+        Context $c,
+        public readonly int $cellW,
+        float $scale,
+    ) {
         $this->cellH = $cellH = 2 * $cellW;
         $weight = LIGHT_WEIGHT;
         if ($scale < 1.5) {
@@ -394,7 +444,7 @@ final class Atlas
         $px = min(round(GLYPH_SIZE * $scale), floor(($cellW - 2) / $ratio));
         $f = $font($px / $scale);
         $m = $c->fontMetrics($f);
-        $base = round(($cellH - ($m['ascent'] + $m['descent']) * $scale) / 2 + $m['ascent'] * $scale);
+        $base = round((($cellH - (($m['ascent'] + $m['descent']) * $scale)) / 2) + ($m['ascent'] * $scale));
         $zero = 0.0;
         if (count($g = $c->shape('0', $f)) === 1) {
             $zero = $g[0]->advance * $scale;
@@ -406,17 +456,17 @@ final class Atlas
         [$w, $h] = [16 * $cellW, intdiv(count($chars) + 15, 16) * $cellH];
         $sheet = str_repeat("\0", $w * $h);
         // The coverage of a cell as renderGlyphs makes it, ceil(size × scale) wide, which may be a pixel more than the cell.
-        $stride = (int)ceil($cellW / $scale * $scale);
+        $stride = (int) ceil(($cellW / $scale) * $scale);
         foreach ($chars as $i => $r) {
             $g = $c->shape($r, $f);
-            $this->missing[$i] = count($g) !== 1 || abs($g[0]->advance * $scale - $zero) > 0.5;
-            [$ox, $oy] = [$i % 16 * $cellW, intdiv($i, 16) * $cellH];
+            $this->missing[$i] = count($g) !== 1 || abs(($g[0]->advance * $scale) - $zero) > 0.5;
+            [$ox, $oy] = [($i % 16) * $cellW, intdiv($i, 16) * $cellH];
             [$x0, $y0, $x1, $y1] = [$cellW, $cellH, -1, -1];
             if (!$this->missing[$i]) {
                 $cov = $c->renderGlyphs($g, $left / $scale, $base / $scale, $cellW / $scale, $cellH / $scale, $scale);
                 for ($y = 0; $y < $cellH; $y++) {
                     $row = substr($cov, $y * $stride, $cellW);
-                    $sheet = substr_replace($sheet, $row, ($oy + $y) * $w + $ox, $cellW);
+                    $sheet = substr_replace($sheet, $row, (($oy + $y) * $w) + $ox, $cellW);
                     for ($x = 0; $x < $cellW; $x++) {
                         if (ord($row[$x]) >= INK_FROM) {
                             [$x0, $y0, $x1, $y1] = [min($x0, $x), min($y0, $y), max($x1, $x), max($y1, $y)];
@@ -424,10 +474,14 @@ final class Atlas
                     }
                 }
             }
-            $this->boxes[$i] = [(float)$x0, (float)$y0, (float)$x1, (float)$y1];
+            $this->boxes[$i] = [(float) $x0, (float) $y0, (float) $x1, (float) $y1];
         }
         // White, premultiplied: every channel the coverage.
-        $this->bitmap = Image::fromPixels($w, $h, pack('N*', ...array_map(fn(int $a) => $a * 0x01010101, unpack('C*', $sheet))));
+        $this->bitmap = Image::fromPixels(
+            $w,
+            $h,
+            pack('N*', ...array_map(fn(int $a) => $a * 0x01010101, unpack('C*', $sheet))),
+        );
     }
 
     /** The characters of $look that the atlas draws, as indexes of the charset. @return list<int> */
@@ -457,8 +511,11 @@ final class Atlas
 // The grid: cells CELL_SIZE DIPs wide and twice as high, at least MIN_COLS
 // by MIN_ROWS of them, and no more than MAX_PIXELS pixels in all.
 const CELL_SIZE = 6.5;
+
 const MIN_COLS = 24;
+
 const MIN_ROWS = 8;
+
 const MAX_PIXELS = 21e6;
 
 // The clock: a frame every FRAME_TIME seconds, or RIPPLE_TIME while a
@@ -467,20 +524,30 @@ const MAX_PIXELS = 21e6;
 // over RESUME_TIME, and the texture comes in over REVEAL_TIME seconds of
 // wind and fades in over FADE_TIME.
 const FRAME_TIME = 0.040;
+
 const RIPPLE_TIME = 0.010;
+
 const BUDGET = 180;
+
 const SETTLE_TIME = 8;
+
 const RESUME_TIME = 3;
+
 const REVEAL_TIME = 4;
+
 const FADE_TIME = 3.0;
+
 // STRENGTH is how strong the canvas shows: its light is drawn HEADROOM
 // times weaker, leaving room for the ripples' color above it.
 const STRENGTH = 0.26;
+
 const HEADROOM = 3;
 
 // INK is the plain glyphs' color, GLOW_LIGHT and GLOW_DARK the ripples' on a light and a dark theme.
 const INK = 0x898781;
+
 const GLOW_LIGHT = [0, 0.25, 1];
+
 const GLOW_DARK = [0.1, 0.68, 1];
 
 /** The cells of a pane: their size and count, and where the first lies, in pixels; the grid is centered on the pane and overhangs it. */
@@ -502,26 +569,34 @@ final class Grid
         if ($w <= 0 || $h <= 0 || $scale <= 0) {
             return null;
         }
-        $cw = max(5, (int)round(CELL_SIZE * $scale));
-        [$cols, $rows] = [intdiv($w + $cw - 1, $cw), intdiv($h + 2 * $cw - 1, 2 * $cw)];
+        $cw = max(5, (int) round(CELL_SIZE * $scale));
+        [$cols, $rows] = [intdiv($w + $cw - 1, $cw), intdiv($h + (2 * $cw) - 1, 2 * $cw)];
         if ($cols < MIN_COLS || $rows < MIN_ROWS) {
             return null;
         }
-        if (($k = $cols * $cw * $rows * 2 * $cw / MAX_PIXELS) > 1) {
-            [$cols, $rows] = [(int)($cols / sqrt($k)), (int)($rows / sqrt($k))];
+        if (($k = ($cols * $cw * $rows * 2 * $cw) / MAX_PIXELS) > 1) {
+            [$cols, $rows] = [(int) ($cols / sqrt($k)), (int) ($rows / sqrt($k))];
         }
-        return new self($cw, 2 * $cw, $cols, $rows, (int)round(($w - $cols * $cw) / 2), (int)round(($h - $rows * 2 * $cw) / 2), $scale);
+        return new self(
+            $cw,
+            2 * $cw,
+            $cols,
+            $rows,
+            (int) round(($w - ($cols * $cw)) / 2),
+            (int) round(($h - ($rows * 2 * $cw)) / 2),
+            $scale,
+        );
     }
 
     /** The middle of a cell's column and row in the pane, in DIPs. */
     public function cellX(int $cx): float
     {
-        return ($this->left + ($cx + 0.5) * $this->cellW) / $this->scale;
+        return ($this->left + (($cx + 0.5) * $this->cellW)) / $this->scale;
     }
 
     public function cellY(int $cy): float
     {
-        return ($this->top + ($cy + 0.5) * $this->cellH) / $this->scale;
+        return ($this->top + (($cy + 0.5) * $this->cellH)) / $this->scale;
     }
 }
 
@@ -573,8 +648,10 @@ final class Texture
     public bool $dark = false, $stillDrawn = false, $fieldDone = false;
 
     /** A texture blown by the wind of $seed, drawn with $sh. */
-    public function __construct(int $seed, public readonly Shaders $sh)
-    {
+    public function __construct(
+        int $seed,
+        public readonly Shaders $sh,
+    ) {
         $this->reseed($seed);
     }
 
@@ -584,7 +661,7 @@ final class Texture
         $look = self::pickLook($seed, $this->recent);
         $this->recent = array_slice([$look, ...$this->recent], 0, 3);
         $this->w = Wind::of($seed, $look);
-        $this->windTime = $seed / 4294967296 * 64;
+        $this->windTime = ($seed / 4294967296) * 64;
         [$this->active, $this->revealFrom, $this->resumedAt, $this->until] = [0.0, 0.0, -RESUME_TIME, BUDGET];
         [$this->energy, $this->calm] = [1.0, false];
         [$this->last, $this->shown] = [null, null];
@@ -605,7 +682,7 @@ final class Texture
             }
         }
         $pick = $fresh !== [] ? $fresh : ($notLast !== [] ? $notLast : $all);
-        return $pick[(int)(random($seed, 'look')() * count($pick))];
+        return $pick[(int) (random($seed, 'look')() * count($pick))];
     }
 
     /** The seconds since the texture started, as the hand counts them. */
@@ -620,7 +697,11 @@ final class Texture
     {
         if ($this->calm) {
             $this->calm = false;
-            [$this->revealFrom, $this->resumedAt, $this->until] = [$this->active, $this->active, $this->active + BUDGET];
+            [$this->revealFrom, $this->resumedAt, $this->until] = [
+                $this->active,
+                $this->active,
+                $this->active + BUDGET,
+            ];
             $this->last = null;
         } elseif ($this->active < $this->until) {
             $this->until = $this->active + BUDGET;
@@ -675,7 +756,7 @@ final class Texture
     public function draw(Painter $p, array $r, bool $dark): void
     {
         $scale = $p->scale();
-        $g = Grid::of((int)round($r[2] * $scale), (int)round($r[3] * $scale), $scale);
+        $g = Grid::of((int) round($r[2] * $scale), (int) round($r[3] * $scale), $scale);
         if ($g === null) {
             return;
         }
@@ -691,16 +772,31 @@ final class Texture
         $moving = !$this->still && !$this->calm;
         // A frame may paint this more than once, and other repaints do too,
         // as the caret blinks: the texture moves on at its own pace.
-        $due = $this->windValues === null || $g != $this->drawn || $dark !== $this->dark || $this->still !== $this->stillDrawn || $this->shown === null
-            || $now !== $this->rendered && ($moving && ($this->last === null || ($now - $this->last) / 1e9 >= $this->interval($now) / 2)
-                || ($now - $this->shown) / 1e9 < FADE_TIME + FRAME_TIME);
+        $due =
+            $this->windValues === null
+            || $g != $this->drawn
+            || $dark !== $this->dark
+            || $this->still !== $this->stillDrawn
+            || $this->shown === null
+            || $now !== $this->rendered
+            && (
+                $moving
+                && ($this->last === null || (($now - $this->last) / 1e9) >= ($this->interval($now) / 2))
+                || (($now - $this->shown) / 1e9) < (FADE_TIME + FRAME_TIME)
+            );
         if ($due) {
             $this->shown ??= $now;
             if ($moving) {
                 $this->step($now);
             }
             $this->uniforms($g, $a, $r, $dark, $now);
-            [$this->rendered, $this->dark, $this->stillDrawn, $this->drawn, $this->fieldDone] = [$now, $dark, $this->still, $g, false];
+            [$this->rendered, $this->dark, $this->stillDrawn, $this->drawn, $this->fieldDone] = [
+                $now,
+                $dark,
+                $this->still,
+                $g,
+                false,
+            ];
             if ($moving && $this->energy == 0 && !$this->hand->busy($this->clock($now))) {
                 $this->calm = true;
             }
@@ -713,16 +809,20 @@ final class Texture
         if (!$this->fieldDone) {
             $this->fieldDone = true;
             $values = $this->windValues;
-            $this->field->draw($p, fn(Painter $cp) => $this->sh->wind->draw($cp, [0, 0, $w, $h], new Options(uniforms: $values)));
+            $this->field->draw($p, fn(Painter $cp) => $this->sh->wind->draw(
+                $cp,
+                [0, 0, $w, $h],
+                new Options(uniforms: $values),
+            ));
         }
         $k = 1 / $scale;
-        $dst = [$r[0] + $g->left * $k, $r[1] + $g->top * $k, $g->cols * $g->cellW * $k, $g->rows * $g->cellH * $k];
+        $dst = [$r[0] + ($g->left * $k), $r[1] + ($g->top * $k), $g->cols * $g->cellW * $k, $g->rows * $g->cellH * $k];
         $o = new Options(uniforms: $this->glyphValues, images: [$this->field->bitmap(), $a->bitmap]);
         $p->clip($r, fn() => $this->sh->glyphs->draw($p, $dst, $o));
 
         if ($moving) {
             $p->after($this->interval($now));
-        } elseif (($now - $this->shown) / 1e9 < FADE_TIME) {
+        } elseif ((($now - $this->shown) / 1e9) < FADE_TIME) {
             $p->after(FRAME_TIME);
         }
     }
@@ -769,7 +869,7 @@ final class Texture
             'BendScale' => $this->w->bendScale,
             'PaneSize' => [$r[2], $r[3]],
             'Origin' => [$g->left * $k, $g->top * $k],
-            'Step' => [$g->cellW * $k, $g->cellH * $k / 2],
+            'Step' => [$g->cellW * $k, ($g->cellH * $k) / 2],
             'Now' => $h->now,
             'TapCount' => count($h->taps),
             'Taps' => $taps,
@@ -801,7 +901,7 @@ final class Texture
             'Now' => $h->now,
             'TapCount' => count($h->taps),
             'Taps' => $taps,
-            'Ink' => [(INK >> 16 & 0xff) / 255, (INK >> 8 & 0xff) / 255, (INK & 0xff) / 255],
+            'Ink' => [((INK >> 16) & 0xff) / 255, ((INK >> 8) & 0xff) / 255, (INK & 0xff) / 255],
             'InkAlpha' => 1.0,
             'Glow' => $dark ? GLOW_DARK : GLOW_LIGHT,
             'Opacity' => min(1, STRENGTH * HEADROOM) * $fade,
@@ -825,6 +925,11 @@ final class WindApp
 $s = new WindApp(random_int(0, U32), new Shaders());
 App::setName('Wind');
 App::whenReady(function () use ($s): void {
-    new Window(new WindowOptions(title: 'Wind', width: WINDOW_W, height: WINDOW_H, content: Content::file(__DIR__ . '/view.php', $s)));
+    new Window(new WindowOptions(
+        title: 'Wind',
+        width: WINDOW_W,
+        height: WINDOW_H,
+        content: Content::file(__DIR__ . '/view.php', $s),
+    ));
 });
 App::run();

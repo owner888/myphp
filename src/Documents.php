@@ -1,9 +1,16 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
 
-use MyPHP\Native\Docs\{Files, Frame, Host, Recovery, Registry, Untitled, WindowFrame};
+use MyPHP\Native\Docs\Files;
+use MyPHP\Native\Docs\Frame;
+use MyPHP\Native\Docs\Host;
+use MyPHP\Native\Docs\Recovery;
+use MyPHP\Native\Docs\Registry;
+use MyPHP\Native\Docs\Untitled;
+use MyPHP\Native\Docs\WindowFrame;
 use RuntimeException;
 
 /**
@@ -28,8 +35,9 @@ final class Documents
     /** @var list<Document> the open documents, in the order they opened */
     private array $docs = [];
 
-    public function __construct(public readonly DocumentsOptions $opts)
-    {
+    public function __construct(
+        public readonly DocumentsOptions $opts,
+    ) {
         if ($opts->types === [] || ($opts->types[0]->extensions ?? []) === []) {
             throw new \InvalidArgumentException('myphp: Documents needs a type with an extension');
         }
@@ -94,7 +102,11 @@ final class Documents
     public function openDialog(): array
     {
         $docs = [];
-        foreach (Host::open(new OpenDialogOptions(parent: Window::focused(), filters: $this->filters(), multiple: true)) as $p) {
+        foreach (Host::open(new OpenDialogOptions(
+            parent: Window::focused(),
+            filters: $this->filters(),
+            multiple: true,
+        )) as $p) {
             $docs[] = $this->open($p);
         }
         return $docs;
@@ -122,7 +134,10 @@ final class Documents
     /** @internal the dialogs' filters of the kind's types @return list<FileFilter> */
     public function filters(): array
     {
-        return array_map(fn(DocumentType $t): FileFilter => new FileFilter($t->name, $t->extensions), $this->opts->types);
+        return array_map(
+            fn(DocumentType $t): FileFilter => new FileFilter($t->name, $t->extensions),
+            $this->opts->types,
+        );
     }
 
     /** @internal whether the kind opens $path, by its extension */
@@ -183,7 +198,7 @@ final class Documents
         [$orphans, $done] = $this->recovery->claim();
         $n = 0;
         foreach ($orphans as [$e, $file]) {
-            $path = (string)($e['path'] ?? '');
+            $path = (string) ($e['path'] ?? '');
             if ($path !== '' && Registry::openAt($path) !== null) {
                 continue; // a file the app was started with, say
             }
@@ -194,12 +209,15 @@ final class Documents
             try {
                 $value = ($this->opts->read)($bytes);
             } catch (\Throwable $err) {
-                Logger::warn("cannot read the recovery copy of " . ($e['name'] ?? $path) . ": {$err->getMessage()}", 'documents');
+                Logger::warn(
+                    'cannot read the recovery copy of ' . ($e['name'] ?? $path) . ": {$err->getMessage()}",
+                    'documents',
+                );
                 continue;
             }
-            $d = new Document($this, $value, (string)($e['name'] ?? ''));
-            $d->id = (string)$e['id'];
-            $d->recovered($path, [(int)($e['stamp']['modTime'] ?? 0), (int)($e['stamp']['size'] ?? 0)]);
+            $d = new Document($this, $value, (string) ($e['name'] ?? ''));
+            $d->id = (string) $e['id'];
+            $d->recovered($path, [(int) ($e['stamp']['modTime'] ?? 0), (int) ($e['stamp']['size'] ?? 0)]);
             $this->show($d);
             $n++;
         }

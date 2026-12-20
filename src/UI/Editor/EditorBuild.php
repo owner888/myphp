@@ -1,10 +1,21 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
 
-use MyPHP\{Menu, MenuItem, Window};
-use MyPHP\UI\{AccessNode, Anchor, Context, InputEvent, Node, Painter, Role, TextPainter, Theme as UITheme};
+use MyPHP\Menu;
+use MyPHP\MenuItem;
+use MyPHP\UI\AccessNode;
+use MyPHP\UI\Anchor;
+use MyPHP\UI\Context;
+use MyPHP\UI\InputEvent;
+use MyPHP\UI\Node;
+use MyPHP\UI\Painter;
+use MyPHP\UI\Role;
+use MyPHP\UI\TextPainter;
+use MyPHP\UI\Theme as UITheme;
+use MyPHP\Window;
 
 /** Building an editor's element and its parts for a frame (the reference implementation's build.go, and parts.go's placing of its parts). */
 trait EditorBuild
@@ -16,7 +27,9 @@ trait EditorBuild
     public function build(Context $c, Buffer $buf, Options $o): Node
     {
         $m = $c->metrics();
-        if (!$m instanceof TextPainter) { throw new \LogicException('a code editor needs a text engine that paints (TextPainter)'); }
+        if (!$m instanceof TextPainter) {
+            throw new \LogicException('a code editor needs a text engine that paints (TextPainter)');
+        }
         $this->tp = $m;
         $this->texts = $c->texts();
         $this->uiTheme = $c->theme;
@@ -49,14 +62,30 @@ trait EditorBuild
                 $this->unmarkText();
             }
         }
-        $e->role(Role::TEXT_FIELD)->label($o->label !== '' ? $o->label : $this->texts->get(match ($o->diffSide) { DiffSide::DiffNew => 'newText', DiffSide::DiffOld => 'oldText', default => 'codeEditor' }))
+        $e
+            ->role(Role::TEXT_FIELD)
+            ->label(
+                $o->label !== ''
+                    ? $o->label
+                    : $this->texts->get(match ($o->diffSide) {
+                        DiffSide::DiffNew => 'newText',
+                        DiffSide::DiffOld => 'oldText',
+                        default => 'codeEditor',
+                    }),
+            )
             ->access($this->accessibility(...));
         $e->handleInput(fn(InputEvent $ev) => $this->input($ev));
         $e->cursor($this->region === self::REGION_TEXT ? \MyPHP\UI\Cursor::Text : \MyPHP\UI\Cursor::Default);
-        $e->draw(function (Painter $p, array $r) { $this->paint($p->displayList(), $p->textPainter(), $r); });
-        if ($c->rightClicked($e) && ($w = Window::focused()) !== null) { (new Menu($this->menu()))->popup($w); }
+        $e->draw(function (Painter $p, array $r) {
+            $this->paint($p->displayList(), $p->textPainter(), $r);
+        });
+        if ($c->rightClicked($e) && ($w = Window::focused()) !== null) {
+            new Menu($this->menu())->popup($w);
+        }
         $last = $rt?->rectOf($e->id);
-        if ($last !== null) { $this->r = $last; }
+        if ($last !== null) {
+            $this->r = $last;
+        }
         if ($o->fitContent) {
             // As high as the lines, at the width of the last frame.
             $w = $this->r[2] > 0 ? $this->r[2] : 600.0;
@@ -79,7 +108,8 @@ trait EditorBuild
         if ($outside && $this->pointerIn) {
             $this->pointerIn = false;
             $this->hoverLine = -1;
-            $h->pending = false; $h->restOff = -1;
+            $h->pending = false;
+            $h->restOff = -1;
         }
         if ($h->pending && $this->pointerIn && !$this->gesture->active) {
             $wait = Hover::DELAY - ($this->frameNow - $h->restAt);
@@ -94,18 +124,37 @@ trait EditorBuild
         // Popups attach to boxes at the caret, or at the text hovered, laid out with them in the same frame.
         $anchor = function (string $key, int $at) use ($c): ?Node {
             $cr = $this->caretRect($at);
-            if ($cr === null) { return null; }
-            $box = $c->key($key)->column()->absolute()->left($this->textX + $cr[0] - $this->scrollX)->top($cr[1] - $this->scrollY)->size(1, $cr[3])->passThrough();
+            if ($cr === null) {
+                return null;
+            }
+            $box = $c
+                ->key($key)
+                ->column()
+                ->absolute()
+                ->left($this->textX + $cr[0] - $this->scrollX)
+                ->top($cr[1] - $this->scrollY)
+                ->size(1, $cr[3])
+                ->passThrough();
             $c->end();
             return $box;
         };
         $caretAnchor = $this->complete->open() ? $anchor('code caret', $this->complete->at) : null;
         $hoverAnchor = $h->shown ? $anchor('code hover anchor', $h->start) : null;
-        if (($ds = $this->o->decor) instanceof DiffSideView) { $ds->buildBlocks($c, $this); }
-        if ($this->find->open) { $this->buildFindBar($c); }
-        if ($this->goTo->open) { $this->buildGoToLine($c); }
-        if ($caretAnchor !== null) { $this->buildCompletions($c, $caretAnchor); }
-        if ($hoverAnchor !== null) { $this->buildHover($c, $hoverAnchor); }
+        if (($ds = $this->o->decor) instanceof DiffSideView) {
+            $ds->buildBlocks($c, $this);
+        }
+        if ($this->find->open) {
+            $this->buildFindBar($c);
+        }
+        if ($this->goTo->open) {
+            $this->buildGoToLine($c);
+        }
+        if ($caretAnchor !== null) {
+            $this->buildCompletions($c, $caretAnchor);
+        }
+        if ($hoverAnchor !== null) {
+            $this->buildHover($c, $hoverAnchor);
+        }
         $c->end();
         // Once the hover has said whether the pointer or the keyboard is in it: the hover goes a grace after the pointer left the text hovered, or the editor, unless it went into the hover.
         if ($h->shown) {
@@ -115,7 +164,7 @@ trait EditorBuild
                 $h->hideAt = $this->frameNow + Hover::HIDE_DELAY;
             }
             if ($h->hideAt != 0) {
-                $wait = $h->hideAt - hrtime(true) / 1e9;
+                $wait = $h->hideAt - (hrtime(true) / 1e9);
                 if ($wait > 0) {
                     $rt?->after($wait);
                 } else {
@@ -133,12 +182,21 @@ trait EditorBuild
     {
         $tx = $this->texts;
         $has = false;
-        foreach ($this->sels as $s) { if (!$s->empty()) { $has = true; } }
+        foreach ($this->sels as $s) {
+            if (!$s->empty()) {
+                $has = true;
+            }
+        }
         $ro = $this->o->readOnly;
-        $item = fn(string $label, int $cmd, string $accel = '', bool $disabled = false) => new MenuItem($label, function (MenuItem $it, ?Window $w) use ($cmd) {
-            $this->run($cmd);
-            $w?->update();
-        }, $accel, disabled: $disabled);
+        $item = fn(string $label, int $cmd, string $accel = '', bool $disabled = false) => new MenuItem(
+            $label,
+            function (MenuItem $it, ?Window $w) use ($cmd) {
+                $this->run($cmd);
+                $w?->update();
+            },
+            $accel,
+            disabled: $disabled,
+        );
         $items = [];
         if ($this->o->onDefinition !== null) {
             $items[] = $item($tx->get('goToDefinition'), Command::GO_TO_DEFINITION, 'F12');
@@ -149,7 +207,9 @@ trait EditorBuild
         $items[] = $item($tx->get('paste'), Command::PASTE, 'Cmd+V', $ro);
         $items[] = MenuItem::separator();
         $items[] = $item($tx->get('selectAll'), Command::SELECT_ALL, 'Cmd+A');
-        if (!$ro) { $items[] = $item($tx->get('toggleComment'), Command::TOGGLE_COMMENT, 'Cmd+/'); }
+        if (!$ro) {
+            $items[] = $item($tx->get('toggleComment'), Command::TOGGLE_COMMENT, 'Cmd+/');
+        }
         $items[] = new MenuItem($tx->get('selection'), submenu: [
             $item($tx->get('selectNextOccurrence'), Command::SELECT_NEXT, 'Cmd+D'),
             $item($tx->get('selectAllOccurrences'), Command::SELECT_ALL_MATCHES, 'Cmd+Shift+L'),
@@ -158,18 +218,31 @@ trait EditorBuild
         ]);
         if (!$ro) {
             $sub = [];
-            foreach ([['upperCase', Command::UPPERCASE], ['lowerCase', Command::LOWERCASE], ['titleCase', Command::TITLE_CASE],
-                ['snakeCase', Command::SNAKE_CASE], ['kebabCase', Command::KEBAB_CASE], ['camelCase', Command::CAMEL_CASE], ['pascalCase', Command::PASCAL_CASE],
-                ['', Command::NO_COMMAND], ['sortLines', Command::SORT_LINES], ['reverseLines', Command::REVERSE_LINES], ['uniqueLines', Command::UNIQUE_LINES],
-                ['joinLines', Command::JOIN_LINES], ['trimTrailingWhitespace', Command::TRIM_TRAILING_WHITESPACE]] as [$key, $cmd]) {
+            foreach ([
+                ['upperCase',              Command::UPPERCASE],
+                ['lowerCase',              Command::LOWERCASE],
+                ['titleCase',              Command::TITLE_CASE],
+                ['snakeCase',              Command::SNAKE_CASE],
+                ['kebabCase',              Command::KEBAB_CASE],
+                ['camelCase',              Command::CAMEL_CASE],
+                ['pascalCase',             Command::PASCAL_CASE],
+                ['',                       Command::NO_COMMAND],
+                ['sortLines',              Command::SORT_LINES],
+                ['reverseLines',           Command::REVERSE_LINES],
+                ['uniqueLines',            Command::UNIQUE_LINES],
+                ['joinLines',              Command::JOIN_LINES],
+                ['trimTrailingWhitespace', Command::TRIM_TRAILING_WHITESPACE],
+            ] as [$key, $cmd]) {
                 $sub[] = $cmd === Command::NO_COMMAND ? MenuItem::separator() : $item($tx->get($key), $cmd);
             }
             $items[] = new MenuItem($tx->get('transform'), submenu: $sub);
         }
         if ($this->o->folding) {
             $items[] = new MenuItem($tx->get('folding'), submenu: [
-                $item($tx->get('fold'), Command::FOLD), $item($tx->get('unfold'), Command::UNFOLD),
-                $item($tx->get('foldAll'), Command::FOLD_ALL), $item($tx->get('unfoldAll'), Command::UNFOLD_ALL),
+                $item($tx->get('fold'), Command::FOLD),
+                $item($tx->get('unfold'), Command::UNFOLD),
+                $item($tx->get('foldAll'), Command::FOLD_ALL),
+                $item($tx->get('unfoldAll'), Command::UNFOLD_ALL),
             ]);
         }
         if ($this->o->contextMenu !== null) {
@@ -185,10 +258,22 @@ trait EditorBuild
         $f = $this->find;
         $f->update($this);
         $t = $c->theme;
-        if ($f->queryField->text !== $f->query) { $f->queryField->text = $f->query; $f->queryField->setCursor(strlen($f->query)); }
-        if ($f->replaceField->text !== $f->replace) { $f->replaceField->text = $f->replace; $f->replaceField->setCursor(strlen($f->replace)); }
+        if ($f->queryField->text !== $f->query) {
+            $f->queryField->text = $f->query;
+            $f->queryField->setCursor(strlen($f->query));
+        }
+        if ($f->replaceField->text !== $f->replace) {
+            $f->replaceField->text = $f->replace;
+            $f->replaceField->setCursor(strlen($f->replace));
+        }
         // Over the top right corner: as wide as it was last frame.
-        $bar = $c->key('code find')->row()->cursor(\MyPHP\UI\Cursor::Default)->handleInput(self::shield(...))->role(Role::TOOLBAR)->label($c->texts()->get('find'));
+        $bar = $c
+            ->key('code find')
+            ->row()
+            ->cursor(\MyPHP\UI\Cursor::Default)
+            ->handleInput(self::shield(...))
+            ->role(Role::TOOLBAR)
+            ->label($c->texts()->get('find'));
         $last = $c->runtime?->rectOf($bar->id);
         $bar->at(max(0.0, $this->r[2] - $t->space(4) - ($last[2] ?? 0.0)), $t->space(1));
         ($this->o->renderFindBar ?? FindBar::default(...))($c, $bar, new FindBar($c, $this));
@@ -209,17 +294,27 @@ trait EditorBuild
     {
         $t = $c->theme;
         $g = $this->goTo;
-        $bar = $c->key('code go to line')->row()->cursor(\MyPHP\UI\Cursor::Default)->handleInput(self::shield(...))->role(Role::DIALOG)->label($c->texts()->get('goToLine'));
+        $bar = $c
+            ->key('code go to line')
+            ->row()
+            ->cursor(\MyPHP\UI\Cursor::Default)
+            ->handleInput(self::shield(...))
+            ->role(Role::DIALOG)
+            ->label($c->texts()->get('goToLine'));
         $last = $c->runtime?->rectOf($bar->id);
         $bar->at(max(0.0, ($this->r[2] - ($last[2] ?? 0.0)) / 2), $t->space(1));
         ($this->o->renderGoToLine ?? GoToLineBar::default(...))($c, $bar, new GoToLineBar($c, $this));
         $c->end();
-        if (!$g->open) { return; }
+        if (!$g->open) {
+            return;
+        }
         $target = $g->target($this);
         if ($target !== null && $target[0] !== $g->preview) {
             $g->preview = $target[0];
-            if (($cr = $this->caretRect(Buffer::offsetOf($this->view->text, new Pos($target[0], $target[1])))) !== null) {
-                $this->setScroll($cr[1] - ($this->viewH - $this->view->lineHeight) / 2);
+            if (
+                ($cr = $this->caretRect(Buffer::offsetOf($this->view->text, new Pos($target[0], $target[1])))) !== null
+            ) {
+                $this->setScroll($cr[1] - (($this->viewH - $this->view->lineHeight) / 2));
             }
         }
     }
@@ -229,8 +324,15 @@ trait EditorBuild
     {
         $cc = $this->complete;
         $c->overlay(function () use ($c, $cc, $anchor) {
-            $panel = $c->key('code completions')->column()->attachTo($anchor, Anchor::BottomLeft, Anchor::TopLeft)->cursor(\MyPHP\UI\Cursor::Default)->keepFocus()->handleInput(self::shield(...))
-                ->role(Role::LIST)->label($c->texts()->get('completions'));
+            $panel = $c
+                ->key('code completions')
+                ->column()
+                ->attachTo($anchor, Anchor::BottomLeft, Anchor::TopLeft)
+                ->cursor(\MyPHP\UI\Cursor::Default)
+                ->keepFocus()
+                ->handleInput(self::shield(...))
+                ->role(Role::LIST)
+                ->label($c->texts()->get('completions'));
             $m = new CompletionMenu($c, $this);
             ($this->o->renderCompletions ?? CompletionMenu::default(...))($c, $panel, $m);
             $c->end();
@@ -250,19 +352,38 @@ trait EditorBuild
     private function buildHover(Context $c, Node $anchor): void
     {
         $h = $this->hover;
-        if (!$h->shown || $h->build === null && $h->text === '' && ($h->diags ?? []) === []) { return; }
+        if (!$h->shown || $h->build === null && $h->text === '' && ($h->diags ?? []) === []) {
+            return;
+        }
         $c->overlay(function () use ($c, $h, $anchor) {
             // The hover takes the keyboard as it is pressed, for its text to be selected and copied; Escape gives it back to the editor.
-            $panel = $c->key('code hover')->column()->attachTo($anchor, Anchor::TopLeft, Anchor::BottomLeft)->handleInput(self::shield(...))->role(Role::TOOLTIP);
+            $panel = $c
+                ->key('code hover')
+                ->column()
+                ->attachTo($anchor, Anchor::TopLeft, Anchor::BottomLeft)
+                ->handleInput(self::shield(...))
+                ->role(Role::TOOLTIP);
             $rt = $c->runtime;
             $last = $rt?->rectOf($panel->id);
             // It fades in as it first shows, as VS Code's, unless the desktop asks for less motion; a hover of another word while it shows does not.
-            if ($h->shownAt == 0) { $h->shownAt = $this->frameNow; }
+            if ($h->shownAt == 0) {
+                $h->shownAt = $this->frameNow;
+            }
             $k = $rt === null || $rt->reduceMotion ? 1.0 : min(1.0, ($this->frameNow - $h->shownAt) / Hover::FADE_IN);
-            if ($k < 1) { $panel->opacity($k); $rt->animate(); }
+            if ($k < 1) {
+                $panel->opacity($k);
+                $rt->animate();
+            }
             $h->over = $c->hovered($panel);
-            $h->focused = $rt !== null && $rt->focus !== null && $last !== null && $rt->focus !== $panel->id && self::inside($rt->rectOf($rt->focus), $last);
-            if ($h->focused && $c->shortcut(\MyPHP\UI\Key::ESCAPE)) { $this->closeHover(); }
+            $h->focused =
+                $rt !== null
+                && $rt->focus !== null
+                && $last !== null
+                && $rt->focus !== $panel->id
+                && self::inside($rt->rectOf($rt->focus), $last);
+            if ($h->focused && $c->shortcut(\MyPHP\UI\Key::ESCAPE)) {
+                $this->closeHover();
+            }
             ($this->o->renderHover ?? HoverCard::default(...))($c, $panel, new HoverCard($c, $this));
             $c->end();
         });
@@ -272,24 +393,46 @@ trait EditorBuild
     private function accessibility(AccessNode $n): void
     {
         $n->states |= AccessNode::MULTILINE;
-        if ($this->o->readOnly) { $n->states |= AccessNode::READ_ONLY; }
+        if ($this->o->readOnly) {
+            $n->states |= AccessNode::READ_ONLY;
+        }
         $r = $this->view->text;
-        if ($r->len() > 4 << 20) {
+        if ($r->len() > (4 << 20)) {
             // Assistive technology gets the lines in view of a very large text.
-            $n->value = $this->slice($r->lineStart($this->anchorLine), $r->lineEnd(min($r->lineCount() - 1, $this->anchorLine + 200)));
+            $n->value = $this->slice(
+                $r->lineStart($this->anchorLine),
+                $r->lineEnd(min($r->lineCount() - 1, $this->anchorLine + 200)),
+            );
             return;
         }
-        $n->value = (string)$r;
+        $n->value = (string) $r;
         $p = $this->primary();
         $n->selStart = mb_strlen(substr($n->value, 0, min($p->start(), strlen($n->value))), 'UTF-8');
-        $n->selEnd = $n->selStart + mb_strlen(substr($n->value, min($p->start(), strlen($n->value)), max(0, min($p->end(), strlen($n->value)) - min($p->start(), strlen($n->value)))), 'UTF-8');
-        if ($n->placeholder === '') { $n->placeholder = $this->o->placeholder; }
+        $n->selEnd =
+            $n->selStart
+            + mb_strlen(
+                substr(
+                    $n->value,
+                    min($p->start(), strlen($n->value)),
+                    max(0, min($p->end(), strlen($n->value)) - min($p->start(), strlen($n->value))),
+                ),
+                'UTF-8',
+            );
+        if ($n->placeholder === '') {
+            $n->placeholder = $this->o->placeholder;
+        }
     }
 
     /** Whether rect $a lies within rect $b. */
     private static function inside(?array $a, array $b): bool
     {
-        return $a !== null && $a[0] >= $b[0] && $a[1] >= $b[1] && $a[0] + $a[2] <= $b[0] + $b[2] && $a[1] + $a[3] <= $b[1] + $b[3];
+        return (
+            $a !== null
+            && $a[0] >= $b[0]
+            && $a[1] >= $b[1]
+            && ($a[0] + $a[2]) <= ($b[0] + $b[2])
+            && ($a[1] + $a[3]) <= ($b[1] + $b[3])
+        );
     }
 
     /**
@@ -298,5 +441,8 @@ trait EditorBuild
      * to the innermost node taking it as it comes, which then leaves it to
      * the buttons and fields inside, as they take it.
      */
-    public static function shield(InputEvent $ev): bool { return false; }
+    public static function shield(InputEvent $ev): bool
+    {
+        return false;
+    }
 }

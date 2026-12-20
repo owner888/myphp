@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Android;
@@ -33,20 +34,30 @@ final class Symbols implements Platform\Symbols
 
     public function draw(string $name, float $size, float $weight, int $rgb, float $scale): array
     {
-        $px = max(1, (int)round($size * $scale));
+        $px = max(1, (int) round($size * $scale));
         $icon = MaterialSymbols::NAMES[$name] ?? null;
         if ($icon === null) {
             if (!isset($this->told[$name])) {
                 $this->told[$name] = true;
-                Logger::warn("the system symbol \"$name\" draws empty on Android: no Material Symbol is mapped to it (Android\\MaterialSymbols::NAMES)", 'android');
+                Logger::warn(
+                    "the system symbol \"$name\" draws empty on Android: no Material Symbol is mapped to it (Android\\MaterialSymbols::NAMES)",
+                    'android',
+                );
             }
             return [$px, $px, str_repeat("\0", $px * $px * 4)];
         }
         if (!isset($this->docs[$icon])) {
             [$box, $d] = MaterialSymbols::ICONS[$icon];
-            $this->docs[$icon] = new Doc("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"$box\"><path d=\"$d\" fill=\"currentColor\"/></svg>");
+            $this->docs[$icon] = new Doc(
+                "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"$box\"><path d=\"$d\" fill=\"currentColor\"/></svg>",
+            );
         }
-        $bytes = $this->docs[$icon]->pixelBytes($px, $px, [(($rgb >> 16) & 255) / 255, (($rgb >> 8) & 255) / 255, ($rgb & 255) / 255, 1.0]);
+        $bytes = $this->docs[$icon]->pixelBytes($px, $px, [
+            (($rgb >> 16) & 255) / 255,
+            (($rgb >> 8) & 255) / 255,
+            ($rgb & 255) / 255,
+            1.0,
+        ]);
         return [$px, $px, $bytes];
     }
 }

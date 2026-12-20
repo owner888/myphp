@@ -1,9 +1,15 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
 
-use MyPHP\UI\{Context, Image, Node, Painter, SVG, Theme};
+use MyPHP\UI\Context;
+use MyPHP\UI\Image;
+use MyPHP\UI\Node;
+use MyPHP\UI\Painter;
+use MyPHP\UI\SVG;
+use MyPHP\UI\Theme;
 
 /**
  * Image, as SwiftUI's: a picture (MyPHP\UI\Image, an SVG), a file's, or a
@@ -15,20 +21,40 @@ final class ImageView extends View
     private bool $resizable = false, $fit = false, $fill = false;
     private \ImageResizingMode $resizingMode = \ImageResizingMode::stretch;
 
-    public function __construct(public readonly Image|SVG|null $image, public readonly ?string $systemName = null) {}
+    public function __construct(
+        public readonly Image|SVG|null $image,
+        public readonly ?string $systemName = null,
+    ) {}
 
     /** Stretch into the available frame, or repeat a bitmap at its natural backing-pixel size with tile mode (SwiftUI Image.ResizingMode). */
     public function resizable(\ImageResizingMode $resizingMode = \ImageResizingMode::stretch): static
     {
-        if ($resizingMode === \ImageResizingMode::tile && (!$this->image instanceof Image || $this->image->canvas !== null)) { throw new \InvalidArgumentException('Tile mode requires a bitmap image.'); }
-        $this->resizable = true; $this->resizingMode = $resizingMode; return $this;
+        if (
+            $resizingMode === \ImageResizingMode::tile
+            && (!$this->image instanceof Image || $this->image->canvas !== null)
+        ) {
+            throw new \InvalidArgumentException('Tile mode requires a bitmap image.');
+        }
+        $this->resizable = true;
+        $this->resizingMode = $resizingMode;
+        return $this;
     }
 
     /** A resizable picture keeps its aspect ratio: as wide as its room, as high as that makes it, as SwiftUI's scaledToFit. */
-    public function scaledToFit(): static { $this->fit = true; $this->fill = false; return $this; }
+    public function scaledToFit(): static
+    {
+        $this->fit = true;
+        $this->fill = false;
+        return $this;
+    }
 
     /** A resizable picture fills its room while keeping its aspect ratio, cropped where needed, as SwiftUI's scaledToFill. */
-    public function scaledToFill(): static { $this->fill = true; $this->fit = false; return $this; }
+    public function scaledToFill(): static
+    {
+        $this->fill = true;
+        $this->fit = false;
+        return $this;
+    }
 
     /** Sets the aspect ratio and content mode (.fit or .fill), as SwiftUI's aspectRatio(contentMode:). */
     public function aspectRatio(\ContentMode $contentMode = \ContentMode::fit): static
@@ -36,7 +62,10 @@ final class ImageView extends View
         return $contentMode === \ContentMode::fill ? $this->scaledToFill() : $this->scaledToFit();
     }
 
-    protected function hitTestable(): bool { return true; }
+    protected function hitTestable(): bool
+    {
+        return true;
+    }
 
     protected function build(Context $c, Env $env): ?Node
     {
@@ -46,13 +75,32 @@ final class ImageView extends View
             $explicit = $env->font?->size;
             $weight = $env->weight?->value ?? $env->font?->weight?->value ?? 400;
             if ($explicit === null && $env->font?->style !== null) {
-                [$explicit, $preferredWeight] = \MyPHP\UI\Font::preferred($env->font->style, $c->runtime?->touch ?? false, $env->theme->textScale());
+                [$explicit, $preferredWeight] = \MyPHP\UI\Font::preferred(
+                    $env->font->style,
+                    $c->runtime?->touch ?? false,
+                    $env->theme->textScale(),
+                );
                 $weight = $env->weight?->value ?? $env->font?->weight?->value ?? $preferredWeight;
             }
-            $size = $explicit ?? $env->theme->fontSize * 1.2; // preserve implicit control sizing
+            $size = $explicit ?? ($env->theme->fontSize * 1.2); // preserve implicit control sizing
             $scale = $explicit === null ? 2.0 : $c->scale;
-            $img = Image::symbol($this->systemName, $size, $env->color?->rgb($env) ?? $env->theme->text, \MyPHP\UI\Font::symbolWeight($weight), $scale);
-            $n = $c->attach(new Node(Node::IMAGE, 0, 0, 0, $explicit === null ? $size : $img->w / $scale, $explicit === null ? $size : $img->h / $scale));
+            $img = Image::symbol(
+                $this->systemName,
+                $size,
+                $env->color?->rgb($env) ?? $env->theme->text,
+                \MyPHP\UI\Font::symbolWeight($weight),
+                $scale,
+            );
+            $n = $c->attach(
+                new Node(
+                    Node::IMAGE,
+                    0,
+                    0,
+                    0,
+                    $explicit === null ? $size : $img->w / $scale,
+                    $explicit === null ? $size : $img->h / $scale,
+                ),
+            );
             $n->image = $img;
             $n->alpha *= $env->color?->alphaIn($env) ?? 1.0; // the foreground's opacity too, not its color alone: foregroundStyle(Color::primary->opacity(0.7)), as SwiftUI's symbols
             return $n;
@@ -61,12 +109,23 @@ final class ImageView extends View
             $svg = $this->image;
             $h = ($env->font?->size ?? $env->theme->fontSize) * 1.2;
             $color = $env->color?->rgb($env) ?? $env->theme->text;
-            $n = $c->attach(new Node(Node::BOX, 0, 0, 0, $h * $svg->w / $svg->h, $h));
+            $n = $c->attach(new Node(Node::BOX, 0, 0, 0, ($h * $svg->w) / $svg->h, $h));
             $n->svg = $svg;
             $n->alpha *= $env->color?->alphaIn($env) ?? 1.0; // and its opacity, as a symbol's
             $n->draw(static function (Painter $p, array $r, Node $n) use ($svg, $color): void {
                 $rgb = $n->ts?->color ?? $color;
-                Painter::paintIcon($p->displayList(), $p->textPainter(), $svg, $r[0], $r[1], $r[2], $r[3], $n->gray ? Theme::luminance($rgb) : $rgb, $n->alpha, $n->rotation);
+                Painter::paintIcon(
+                    $p->displayList(),
+                    $p->textPainter(),
+                    $svg,
+                    $r[0],
+                    $r[1],
+                    $r[2],
+                    $r[3],
+                    $n->gray ? Theme::luminance($rgb) : $rgb,
+                    $n->alpha,
+                    $n->rotation,
+                );
             });
             return $n;
         }

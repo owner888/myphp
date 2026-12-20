@@ -1,4 +1,5 @@
 <?php
+
 // What the terminal's tests share: a
 // clock for the terminal's polls and timers, a Conn that keeps what the
 // terminal sends, and a harness showing a terminal.
@@ -7,9 +8,12 @@ declare(strict_types=1);
 namespace MyPHP\Tests;
 
 use Closure;
-use MyPHP\Plugins\Terminal\{Conn, Options, Terminal};
+use MyPHP\Plugins\Terminal\Conn;
+use MyPHP\Plugins\Terminal\Options;
+use MyPHP\Plugins\Terminal\Terminal;
 use MyPHP\Transfer\Data;
-use MyPHP\UI\{Context, Node};
+use MyPHP\UI\Context;
+use MyPHP\UI\Node;
 
 /** The terminal's timers, which termPump() runs when they are due, as the run loop would. */
 final class TermClock
@@ -19,7 +23,9 @@ final class TermClock
 
     public static function install(): void
     {
-        Terminal::$after = function (float $s, Closure $fn): void { self::$due[] = [microtime(true) + $s, $fn]; };
+        Terminal::$after = function (float $s, Closure $fn): void {
+            self::$due[] = [microtime(true) + $s, $fn];
+        };
     }
 
     /** Runs the timers due. */
@@ -28,10 +34,15 @@ final class TermClock
         $now = microtime(true);
         $run = [];
         foreach (self::$due as $i => $e) {
-            if ($e[0] <= $now) { $run[] = $e[1]; unset(self::$due[$i]); }
+            if ($e[0] <= $now) {
+                $run[] = $e[1];
+                unset(self::$due[$i]);
+            }
         }
         self::$due = array_values(self::$due);
-        foreach ($run as $fn) { $fn(); }
+        foreach ($run as $fn) {
+            $fn();
+        }
     }
 }
 
@@ -41,9 +52,21 @@ final class TermPipe implements Conn
     public string $sent = '';
     public bool $closed = false;
 
-    public function read(): ?string { return $this->closed ? null : ''; }
-    public function write(string $b): int { $this->sent .= $b; return strlen($b); }
-    public function close(): void { $this->closed = true; }
+    public function read(): ?string
+    {
+        return $this->closed ? null : '';
+    }
+
+    public function write(string $b): int
+    {
+        $this->sent .= $b;
+        return strlen($b);
+    }
+
+    public function close(): void
+    {
+        $this->closed = true;
+    }
 
     /** What the terminal sent since the last take, once it sent $want bytes or a second passed. */
     public function take(int $want): string
@@ -68,15 +91,25 @@ final class TermTester
     /** @var list<string> the URLs the system was asked to open */
     public array $opened = [];
 
-    public function __construct(public Terminal $term, float $w = 400, float $hh = 200, bool $focus = true)
-    {
-        $this->h = new Headless(function (Context $c) {
-            $this->node = Terminal::view($c, $this->term);
-            $this->node->grow = 1;
-        }, $w, $hh);
+    public function __construct(
+        public Terminal $term,
+        float $w = 400,
+        float $hh = 200,
+        bool $focus = true,
+    ) {
+        $this->h = new Headless(
+            function (Context $c) {
+                $this->node = Terminal::view($c, $this->term);
+                $this->node->grow = 1;
+            },
+            $w,
+            $hh,
+        );
         $this->h->theme = \MyPHP\UI\Theme::light();
         $this->h->paints = true;
-        $this->h->rt->openURL = function (string $u): void { $this->opened[] = $u; };
+        $this->h->rt->openURL = function (string $u): void {
+            $this->opened[] = $u;
+        };
         $this->h->frame();
         if ($focus) {
             $this->h->rt->focus = $this->node->id;
@@ -84,13 +117,17 @@ final class TermTester
         }
     }
 
-    public function frame(int $n = 2): void { TermClock::pump(); $this->h->frame($n); }
+    public function frame(int $n = 2): void
+    {
+        TermClock::pump();
+        $this->h->frame($n);
+    }
 
     /** The middle of a cell of the view, in points. @return array{0: float, 1: float} */
     public function cell(int $col, int $row): array
     {
         $v = $this->term->v;
-        return [($v->ox + ($col + 0.5) * $v->cellW) / $v->scale, ($v->oy + ($row + 0.5) * $v->cellH) / $v->scale];
+        return [($v->ox + (($col + 0.5) * $v->cellW)) / $v->scale, ($v->oy + (($row + 0.5) * $v->cellH)) / $v->scale];
     }
 
     /** A key pressed and released, the text it types between, as the view sends them: the text goes to the input methods when the view leaves the key. */
@@ -121,14 +158,47 @@ final class TermTester
         $this->frame();
     }
 
-    public function clipboard(): string { return ($this->h->rt->readClipboard)(); }
-    public function setClipboard(string $s): void { ($this->h->rt->writeClipboardData)($s === '' ? new Data : Data::text($s)); }
-    public function setClipboardData(Data $d): void { ($this->h->rt->writeClipboardData)($d); }
+    public function clipboard(): string
+    {
+        return ($this->h->rt->readClipboard)();
+    }
 
-    public function press(float $x, float $y, int $mods = 0): void { $this->h->input->mouse($x, $y); $this->h->input->push(['down', $x, $y, 0, 1, $mods]); $this->frame(); }
-    public function move(float $x, float $y): void { $this->h->input->mouse($x, $y); $this->h->input->push(['drag', $x, $y]); $this->frame(); }
-    public function hover(float $x, float $y): void { $this->h->input->mouse($x, $y); $this->h->input->push(['move', $x, $y]); $this->frame(); }
-    public function release(float $x, float $y, int $mods = 0): void { $this->h->input->push(['up', $x, $y, 0, 1, $mods]); $this->frame(); }
+    public function setClipboard(string $s): void
+    {
+        ($this->h->rt->writeClipboardData)($s === '' ? new Data() : Data::text($s));
+    }
+
+    public function setClipboardData(Data $d): void
+    {
+        ($this->h->rt->writeClipboardData)($d);
+    }
+
+    public function press(float $x, float $y, int $mods = 0): void
+    {
+        $this->h->input->mouse($x, $y);
+        $this->h->input->push(['down', $x, $y, 0, 1, $mods]);
+        $this->frame();
+    }
+
+    public function move(float $x, float $y): void
+    {
+        $this->h->input->mouse($x, $y);
+        $this->h->input->push(['drag', $x, $y]);
+        $this->frame();
+    }
+
+    public function hover(float $x, float $y): void
+    {
+        $this->h->input->mouse($x, $y);
+        $this->h->input->push(['move', $x, $y]);
+        $this->frame();
+    }
+
+    public function release(float $x, float $y, int $mods = 0): void
+    {
+        $this->h->input->push(['up', $x, $y, 0, 1, $mods]);
+        $this->frame();
+    }
 
     /** A click; $clicks counts quick successive presses. */
     public function click(float $x, float $y, int $mods = 0, int $clicks = 1): void
@@ -169,18 +239,25 @@ function termWait(TermTester $tt, string $what, Closure $cond): void
 /** A terminal running $opts's command, /bin/sh by default, with a prompt of "$ ". */
 function termShell(Options $opts): Terminal
 {
-    if ($opts->command === []) { $opts->command = ['/bin/sh']; }
+    if ($opts->command === []) {
+        $opts->command = ['/bin/sh'];
+    }
     array_push($opts->env, 'PS1=$ ', 'ENV=');
     return Terminal::new($opts);
 }
 
 /** The terminal's offset in its scrollback. */
-function termOffset(Terminal $t): int { return $t->term->scrollbar()[1]; }
+function termOffset(Terminal $t): int
+{
+    return $t->term->scrollbar()[1];
+}
 
 /** "line 000" to "line 099", a line each. */
 function termLines(int $n): string
 {
     $s = '';
-    for ($i = 0; $i < $n; $i++) { $s .= sprintf("line %03d\r\n", $i); }
+    for ($i = 0; $i < $n; $i++) {
+        $s .= sprintf("line %03d\r\n", $i);
+    }
     return $s;
 }

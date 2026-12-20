@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -20,8 +21,9 @@ final class GifDecoder implements VideoDecoder
     private int $count = 0, $next = 0;
 
     /** The decoder of the GIF $bytes; it throws for what is no GIF. */
-    public function __construct(private readonly string $bytes)
-    {
+    public function __construct(
+        private readonly string $bytes,
+    ) {
         if (!str_starts_with($bytes, 'GIF87a') && !str_starts_with($bytes, 'GIF89a')) {
             throw new RuntimeException('myphp: not a GIF');
         }
@@ -41,8 +43,12 @@ final class GifDecoder implements VideoDecoder
 
     public function next(): ?VideoFrame
     {
-        if ($this->source === null) { throw new RuntimeException('myphp: the GIF decoder is closed'); }
-        if ($this->next >= $this->count) { return null; }
+        if ($this->source === null) {
+            throw new RuntimeException('myphp: the GIF decoder is closed');
+        }
+        if ($this->next >= $this->count) {
+            return null;
+        }
         [$w, $h, $rgba, $delay] = ImageIO::frame($this->source, $this->next++);
         return new VideoFrame($w, $h, $rgba, $delay <= 0.010 ? 0.1 : $delay);
     }
@@ -55,7 +61,9 @@ final class GifDecoder implements VideoDecoder
     /** Lets go of ImageIO's source. */
     public function close(): void
     {
-        if ($this->source !== null) { ImageIO::closeFrames($this->source); }
+        if ($this->source !== null) {
+            ImageIO::closeFrames($this->source);
+        }
         $this->source = null;
     }
 

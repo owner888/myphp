@@ -1,11 +1,13 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Windows;
 
 use FFI;
 use FFI\CData;
-use MyPHP\Native\{Com, Wic};
+use MyPHP\Native\Com;
+use MyPHP\Native\Wic;
 use MyPHP\Platform;
 
 /** The desktop of Windows: ShellExecute opens, Explorer shows, the Recycle Bin takes. */
@@ -65,22 +67,36 @@ final class Shell implements Platform\Shell
         $f = self::icons();
         $out = $f->new('void *');
         $iid = Com::guid(self::IID_IMAGEFACTORY);
-        $hr = $f->SHCreateItemFromParsingName(Win32::wide(str_replace('/', '\\', $path)), null, FFI::addr($iid), FFI::addr($out));
+        $hr = $f->SHCreateItemFromParsingName(
+            Win32::wide(str_replace('/', '\\', $path)),
+            null,
+            FFI::addr($iid),
+            FFI::addr($out),
+        );
         if ($hr < 0 || FFI::isNull($out)) {
             throw new \RuntimeException(sprintf('myphp: cannot find %s (HRESULT 0x%08X)', $path, $hr & 0xFFFFFFFF));
         }
         $factory = Com::typed($f, $out, 'IShellItemImageFactory *');
         $hbm = $f->new('void *');
         try {
-            Com::check(($factory->v->GetImage)($factory, ($size & 0xFFFFFFFF) | ($size << 32), 0x4, FFI::addr($hbm)), "the icon of $path"); // a SIZE by value; SIIGBF_ICONONLY
+            Com::check(
+                ($factory->v->GetImage)($factory, ($size & 0xFFFFFFFF) | ($size << 32), 0x4, FFI::addr($hbm)),
+                "the icon of $path",
+            ); // a SIZE by value; SIIGBF_ICONONLY
         } finally {
             Com::release($out);
         }
         $g = self::gdi();
         try {
             $ds = $g->new('DIBSECTION');
-            if ($g->GetObjectW($hbm, FFI::sizeof($ds), FFI::addr($ds)) === 0 || $ds->dsBm->bmBits === null || $ds->dsBm->bmBitsPixel !== 32) {
-                throw new \RuntimeException("myphp: the icon of $path is not a 32-bit DIB section ({$ds->dsBm->bmBitsPixel} bits)");
+            if (
+                $g->GetObjectW($hbm, FFI::sizeof($ds), FFI::addr($ds)) === 0
+                || $ds->dsBm->bmBits === null
+                || $ds->dsBm->bmBitsPixel !== 32
+            ) {
+                throw new \RuntimeException(
+                    "myphp: the icon of $path is not a 32-bit DIB section ({$ds->dsBm->bmBitsPixel} bits)",
+                );
             }
             [$w, $h, $stride] = [$ds->dsBm->bmWidth, $ds->dsBm->bmHeight, $ds->dsBm->bmWidthBytes];
             $bits = FFI::string($ds->dsBm->bmBits, $stride * $h);
@@ -129,13 +145,25 @@ final class Shell implements Platform\Shell
     {
         $f = self::icons();
         $out = $f->new('void *');
-        [$folderId, $iidItem] = [Com::guid('1e87508d-89c2-42f0-8a7e-645a0f50ca58'), Com::guid('43826d1e-e718-42ee-bc55-a1e261c37bfe')];
-        Com::check($f->SHGetKnownFolderItem(FFI::addr($folderId), 0, null, FFI::addr($iidItem), FFI::addr($out)), 'SHGetKnownFolderItem(AppsFolder)');
+        [$folderId, $iidItem] = [
+            Com::guid('1e87508d-89c2-42f0-8a7e-645a0f50ca58'),
+            Com::guid('43826d1e-e718-42ee-bc55-a1e261c37bfe'),
+        ];
+        Com::check(
+            $f->SHGetKnownFolderItem(FFI::addr($folderId), 0, null, FFI::addr($iidItem), FFI::addr($out)),
+            'SHGetKnownFolderItem(AppsFolder)',
+        );
         $folder = Com::typed($f, $out, 'IShellItem *');
         $list = $f->new('void *');
-        [$bhid, $iidEnum] = [Com::guid('94f60519-2850-4924-aa5a-d15e84868039'), Com::guid('70629033-e363-4a28-a567-0db78006e6d7')]; // BHID_EnumItems, IEnumShellItems
+        [$bhid, $iidEnum] = [
+            Com::guid('94f60519-2850-4924-aa5a-d15e84868039'),
+            Com::guid('70629033-e363-4a28-a567-0db78006e6d7'),
+        ]; // BHID_EnumItems, IEnumShellItems
         try {
-            Com::check(($folder->v->BindToHandler)($folder, null, FFI::addr($bhid), FFI::addr($iidEnum), FFI::addr($list)), 'enumerating the Applications folder');
+            Com::check(
+                ($folder->v->BindToHandler)($folder, null, FFI::addr($bhid), FFI::addr($iidEnum), FFI::addr($list)),
+                'enumerating the Applications folder',
+            );
         } finally {
             Com::release($out);
         }
@@ -169,36 +197,44 @@ final class Shell implements Platform\Shell
     }
 
     private const IID_IMAGEFACTORY = 'bcc18b79-ba16-442f-80c4-8a59c30c463b';
+
     private static ?FFI $icons = null, $gdi = null;
 
     private static function icons(): FFI
     {
         return self::$icons ??= FFI::cdef(<<<'C'
-            typedef struct { void *r0[3]; int32_t (*GetImage)(void *self, uint64_t size, uint32_t flags, void **hbm); } IShellItemImageFactoryVtbl;
-            typedef struct { IShellItemImageFactoryVtbl *v; } IShellItemImageFactory;
-            typedef struct { void *r0[3]; int32_t (*BindToHandler)(void *self, void *bc, const void *bhid, const void *iid, void **out); void *r4; int32_t (*GetDisplayName)(void *self, uint32_t sigdn, uint16_t **name); } IShellItemVtbl;
-            typedef struct { IShellItemVtbl *v; } IShellItem;
-            typedef struct { void *r0[3]; int32_t (*Next)(void *self, uint32_t n, void **items, uint32_t *fetched); } IEnumShellItemsVtbl;
-            typedef struct { IEnumShellItemsVtbl *v; } IEnumShellItems;
-            int32_t SHCreateItemFromParsingName(const void *path, void *bc, const void *iid, void *out);
-            int32_t SHGetKnownFolderItem(const void *folder, uint32_t flags, void *token, const void *iid, void *out);
-            C, 'shell32.dll');
+        typedef struct { void *r0[3]; int32_t (*GetImage)(void *self, uint64_t size, uint32_t flags, void **hbm); } IShellItemImageFactoryVtbl;
+        typedef struct { IShellItemImageFactoryVtbl *v; } IShellItemImageFactory;
+        typedef struct { void *r0[3]; int32_t (*BindToHandler)(void *self, void *bc, const void *bhid, const void *iid, void **out); void *r4; int32_t (*GetDisplayName)(void *self, uint32_t sigdn, uint16_t **name); } IShellItemVtbl;
+        typedef struct { IShellItemVtbl *v; } IShellItem;
+        typedef struct { void *r0[3]; int32_t (*Next)(void *self, uint32_t n, void **items, uint32_t *fetched); } IEnumShellItemsVtbl;
+        typedef struct { IEnumShellItemsVtbl *v; } IEnumShellItems;
+        int32_t SHCreateItemFromParsingName(const void *path, void *bc, const void *iid, void *out);
+        int32_t SHGetKnownFolderItem(const void *folder, uint32_t flags, void *token, const void *iid, void *out);
+        C, 'shell32.dll');
     }
 
     private static function gdi(): FFI
     {
         return self::$gdi ??= FFI::cdef(<<<'C'
-            typedef struct { int32_t bmType, bmWidth, bmHeight, bmWidthBytes; uint16_t bmPlanes, bmBitsPixel; void *bmBits; } BITMAP;
-            typedef struct { uint32_t biSize; int32_t biWidth, biHeight; uint16_t biPlanes, biBitCount; uint32_t biCompression, biSizeImage; int32_t biXPelsPerMeter, biYPelsPerMeter; uint32_t biClrUsed, biClrImportant; } BITMAPINFOHEADER;
-            typedef struct { BITMAP dsBm; BITMAPINFOHEADER dsBmih; uint32_t dsBitfields[3]; void *dshSection; uint32_t dsOffset; } DIBSECTION;
-            int32_t GetObjectW(void *object, int32_t size, void *out);
-            int32_t DeleteObject(void *object);
-            C, 'gdi32.dll');
+        typedef struct { int32_t bmType, bmWidth, bmHeight, bmWidthBytes; uint16_t bmPlanes, bmBitsPixel; void *bmBits; } BITMAP;
+        typedef struct { uint32_t biSize; int32_t biWidth, biHeight; uint16_t biPlanes, biBitCount; uint32_t biCompression, biSizeImage; int32_t biXPelsPerMeter, biYPelsPerMeter; uint32_t biClrUsed, biClrImportant; } BITMAPINFOHEADER;
+        typedef struct { BITMAP dsBm; BITMAPINFOHEADER dsBmih; uint32_t dsBitfields[3]; void *dshSection; uint32_t dsOffset; } DIBSECTION;
+        int32_t GetObjectW(void *object, int32_t size, void *out);
+        int32_t DeleteObject(void *object);
+        C, 'gdi32.dll');
     }
 
     private static function execute(string $file, ?string $params = null): void
     {
-        $r = Win32::shell32()->ShellExecuteW(null, Win32::wide('open'), Win32::wide($file), $params === null ? null : Win32::wide($params), null, 1 /* SW_SHOWNORMAL */);
+        $r = Win32::shell32()->ShellExecuteW(
+            null,
+            Win32::wide('open'),
+            Win32::wide($file),
+            $params === null ? null : Win32::wide($params),
+            null,
+            1 /* SW_SHOWNORMAL */,
+        );
         if ($r <= 32) {
             throw new \RuntimeException("myphp: cannot open $file (ShellExecute $r)");
         }

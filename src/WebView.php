@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -35,13 +36,20 @@ final class WebView
     private ?Background $background = null;
 
     /** @internal the backend's web view (Platform\Linux\Access finds its page's accessible) */
-    public function native(): Platform\WebView { return $this->native; }
+    public function native(): Platform\WebView
+    {
+        return $this->native;
+    }
 
     /** @internal Window::newWebView makes it */
-    public function __construct(private Window $host, WebViewOptions $o)
-    {
+    public function __construct(
+        private Window $host,
+        WebViewOptions $o,
+    ) {
         $this->engine = $o->engine;
-        if ($o->engine !== WebEngine::Chromium && ($o->chromiumProfile !== null || $o->chromiumPrivate !== null)) { throw new Platform\Unsupported('Chromium profile IDs are not system WebView sessions'); }
+        if ($o->engine !== WebEngine::Chromium && ($o->chromiumProfile !== null || $o->chromiumPrivate !== null)) {
+            throw new Platform\Unsupported('Chromium profile IDs are not system WebView sessions');
+        }
         if ($o->engine === WebEngine::Chromium) {
             [$backendPage, $this->native] = Plugins\Chromium\Preview::make($host, $o);
             $this->page = new Page($host, $this, 0, 0, $o->page, backendPage: $backendPage);
@@ -55,7 +63,10 @@ final class WebView
         $this->page->loadFirst($o->page->sessionState, $o->url);
     }
 
-    public function engine(): WebEngine { return $this->engine; }
+    public function engine(): WebEngine
+    {
+        return $this->engine;
+    }
 
     /** The web view's page. */
     public function page(): Page
@@ -80,8 +91,12 @@ final class WebView
      */
     public function moveTo(Window $window): void
     {
-        if ($this->destroyed) { throw new \RuntimeException('myphp: the web view was destroyed'); }
-        if ($window === $this->host) { return; }
+        if ($this->destroyed) {
+            throw new \RuntimeException('myphp: the web view was destroyed');
+        }
+        if ($window === $this->host) {
+            return;
+        }
         $this->host->mayLetWebViewGo();
         $window->mayHoldWebViews();
         $this->native->moveTo($window->native());

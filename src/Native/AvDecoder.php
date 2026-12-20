@@ -1,11 +1,13 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
 
 use FFI;
 use FFI\CData;
-use MyPHP\Media\{Packet, Track};
+use MyPHP\Media\Packet;
+use MyPHP\Media\Track;
 use RuntimeException;
 
 /**
@@ -34,20 +36,27 @@ final class AvDecoder
     /** Whether it decodes on the system's decoders (hardwareName()'s); why not, where hardware was asked. */
     public readonly bool $accelerated;
     public readonly ?string $software;
+
     /** AVCodecContext's hw_device_ctx, by libavcodec's major version (FFmpeg 7.1's and 6.1's headers). */
     private const HW_DEVICE = [61 => 560, 60 => 864];
     /** AV_HWDEVICE_TYPE_VAAPI, AV_HWDEVICE_TYPE_D3D11VA, AV_CODEC_HW_CONFIG_METHOD_HW_DEVICE_CTX. */
     private const VAAPI = 3, D3D11VA = 7, HW_DEVICE_CTX = 1;
+
     /** The system's device (an AVBufferRef*), opened once; why it did not open; its frames' format (AV_PIX_FMT_VAAPI, AV_PIX_FMT_D3D11). */
     private static ?CData $device = null;
     private static ?string $deviceFailed = null;
     private static int $hardwareFormat = -1;
 
-    public function __construct(public readonly Track $track, int $threads, bool $hardware = false)
-    {
+    public function __construct(
+        public readonly Track $track,
+        int $threads,
+        bool $hardware = false,
+    ) {
         $f = Av::ffi();
         $id = Av::codecId($track) ?? throw new RuntimeException("myphp: FFmpeg knows no codec {$track->codec}");
-        $codec = $f->avcodec_find_decoder($id) ?? throw new RuntimeException("myphp: this FFmpeg has no decoder of {$track->codec}");
+        $codec = $f->avcodec_find_decoder($id) ?? throw new RuntimeException(
+            "myphp: this FFmpeg has no decoder of {$track->codec}",
+        );
         $this->name = FFI::string($codec->name);
         $par = $f->avcodec_parameters_alloc();
         $par->codec_type = $track->type === Track::VIDEO ? Av::VIDEO : Av::AUDIO;
@@ -62,8 +71,10 @@ final class AvDecoder
         if ($track->type === Track::VIDEO) {
             [$par->width, $par->height] = [$track->width, $track->height];
         } else {
-            $par->sample_rate = (int)$track->sampleRate;
-            if ($track->channels > 0) { $f->av_channel_layout_default(FFI::addr($par->ch_layout), $track->channels); }
+            $par->sample_rate = (int) $track->sampleRate;
+            if ($track->channels > 0) {
+                $f->av_channel_layout_default(FFI::addr($par->ch_layout), $track->channels);
+            }
         }
         $ctx = $f->avcodec_alloc_context3($codec);
         try {
@@ -73,7 +84,10 @@ final class AvDecoder
         }
         $why = !$hardware ? null : ($track->type !== Track::VIDEO ? 'not a video track' : self::hardwareOf($codec));
         if ($hardware && $why === null) { // libavcodec's own get_format picks the device's surfaces once it is set, falling back to software where it cannot (no PHP on its threads)
-            $f->cast('void**', $f->cast('char*', $ctx) + self::HW_DEVICE[Av::$major])[0] = $f->av_buffer_ref(self::$device);
+            $f->cast(
+                'void**',
+                $f->cast('char*', $ctx) + self::HW_DEVICE[Av::$major],
+            )[0] = $f->av_buffer_ref(self::$device);
         }
         [$this->accelerated, $this->software] = [$hardware && $why === null, $hardware ? $why : 'software asked'];
         $tb = $f->new('AVRational');
@@ -106,9 +120,9 @@ final class AvDecoder
         $n = strlen($bytes);
         Av::check($f->av_new_packet($pk, $n), 'a packet');
         FFI::memcpy($pk->data, $bytes, $n);
-        $pk->pts = (int)round($p->time * Av::SCALE);
+        $pk->pts = (int) round($p->time * Av::SCALE);
         $pk->dts = Av::NOPTS;
-        $pk->duration = (int)round($p->duration * Av::SCALE);
+        $pk->duration = (int) round($p->duration * Av::SCALE);
         $pk->flags = $p->keyframe ? 1 : 0; // AV_PKT_FLAG_KEY
         $st = $f->avcodec_send_packet($this->ctx, $pk);
         $f->av_packet_unref($pk);
@@ -116,7 +130,10 @@ final class AvDecoder
             return false;
         }
         if ($st < 0) { // a broken packet: FFmpeg's decoders go on at the next, as mpv does
-            \MyPHP\Logger::warn(sprintf('%s: the packet at %.3f s does not decode: %s', $this->name, $p->time, Av::error($st)), 'media');
+            \MyPHP\Logger::warn(
+                sprintf('%s: the packet at %.3f s does not decode: %s', $this->name, $p->time, Av::error($st)),
+                'media',
+            );
         }
         return true;
     }
@@ -130,7 +147,10 @@ final class AvDecoder
         if ($st === 0 && $frame->format === self::$hardwareFormat && $this->accelerated) { // the device's surface: its pixels copied to memory
             $sw = $f->av_frame_alloc();
             try {
-                Av::check($f->av_hwframe_transfer_data($sw, $frame, 0), 'copying a ' . self::hardwareName() . ' frame to memory');
+                Av::check(
+                    $f->av_hwframe_transfer_data($sw, $frame, 0),
+                    'copying a ' . self::hardwareName() . ' frame to memory',
+                );
                 $f->av_frame_copy_props($sw, $frame);
             } catch (RuntimeException $e) {
                 self::release($sw);
@@ -170,7 +190,9 @@ final class AvDecoder
         [$type, $format] = PHP_OS_FAMILY === 'Windows' ? [self::D3D11VA, 'd3d11'] : [self::VAAPI, 'vaapi'];
         $has = false;
         for ($i = 0; ($c = $f->avcodec_get_hw_config($codec, $i)) !== null; $i++) {
-            if ($c->device_type === $type && ($c->methods & self::HW_DEVICE_CTX) !== 0) { $has = true; }
+            if ($c->device_type === $type && ($c->methods & self::HW_DEVICE_CTX) !== 0) {
+                $has = true;
+            }
         }
         if (!$has) {
             return 'its decoder (' . FFI::string($codec->name) . ') has no ' . self::hardwareName();
@@ -178,9 +200,21 @@ final class AvDecoder
         if (self::$device === null && self::$deviceFailed === null) {
             $dev = $f->new('void*');
             $node = PHP_OS_FAMILY === 'Windows' ? false : getenv('MYPHP_VAAPI_DEVICE');
-            $st = $f->av_hwdevice_ctx_create(FFI::addr($dev), $type, $node === false || $node === '' ? null : $node, null, 0);
+            $st = $f->av_hwdevice_ctx_create(
+                FFI::addr($dev),
+                $type,
+                $node === false || $node === '' ? null : $node,
+                null,
+                0,
+            );
             if ($st < 0) {
-                self::$deviceFailed = 'no ' . self::hardwareName() . ' device opens (' . ($node === false || $node === '' ? 'the default' : $node) . '): ' . Av::error($st);
+                self::$deviceFailed =
+                    'no '
+                    . self::hardwareName()
+                    . ' device opens ('
+                    . ($node === false || $node === '' ? 'the default' : $node)
+                    . '): '
+                    . Av::error($st);
             } else {
                 [self::$device, self::$hardwareFormat] = [$dev, $f->av_get_pix_fmt($format)];
             }

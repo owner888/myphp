@@ -1,10 +1,14 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
 
 use Closure;
-use MyPHP\{App, Protocol, ProtocolRequest, ProtocolResponse};
+use MyPHP\App;
+use MyPHP\Protocol;
+use MyPHP\ProtocolRequest;
+use MyPHP\ProtocolResponse;
 
 /**
  * The app's frontend, its web UI. Windows load it
@@ -29,7 +33,7 @@ final class Frontend
     /** The dev server `myphp dev` points the app at, or ''. */
     public static function devURL(): string
     {
-        return App::isDev() ? (string)getenv('MYPHP_DEV_URL') : '';
+        return App::isDev() ? (string) getenv('MYPHP_DEV_URL') : '';
     }
 
     /** $raw resolved against the frontend when it has no scheme, as "/" or "settings?tab=1". */
@@ -54,7 +58,7 @@ final class Frontend
         if (self::$dir !== null) {
             return self::$dir;
         }
-        $dist = App::isDev() ? (string)getenv('MYPHP_FRONTEND_DIST') : ''; // myphp dev serves frontendDist from disk
+        $dist = App::isDev() ? (string) getenv('MYPHP_FRONTEND_DIST') : ''; // myphp dev serves frontendDist from disk
         if ($dist !== '') {
             return $dist;
         }
@@ -66,15 +70,21 @@ final class Frontend
     public static function handler(): Closure
     {
         $dir = self::directory();
-        return $dir !== null && is_dir($dir) ? Protocol::fileServer($dir) : fn(ProtocolRequest $r) => new ProtocolResponse(404, ['Content-Type' => 'text/html; charset=utf-8'], <<<'HTML'
-            <!doctype html>
-            <meta charset="utf-8">
-            <title>No frontend</title>
-            <style>body{font:15px/1.5 system-ui,sans-serif;margin:3em;color:#444}code{font-size:90%}</style>
-            <h1>No frontend</h1>
-            <p>Run the app with <code>myphp dev</code>, which loads <code>devUrl</code> from myphp.json,
-            or build it with <code>myphp build</code>, which ships <code>frontendDist</code>; or call <code>App::setFrontend()</code>.</p>
-            HTML);
+        return $dir !== null && is_dir($dir)
+            ? Protocol::fileServer($dir)
+            : fn(ProtocolRequest $r) => new ProtocolResponse(
+                404,
+                ['Content-Type' => 'text/html; charset=utf-8'],
+                <<<'HTML'
+                <!doctype html>
+                <meta charset="utf-8">
+                <title>No frontend</title>
+                <style>body{font:15px/1.5 system-ui,sans-serif;margin:3em;color:#444}code{font-size:90%}</style>
+                <h1>No frontend</h1>
+                <p>Run the app with <code>myphp dev</code>, which loads <code>devUrl</code> from myphp.json,
+                or build it with <code>myphp build</code>, which ships <code>frontendDist</code>; or call <code>App::setFrontend()</code>.</p>
+                HTML,
+            );
     }
 
     /**
@@ -92,7 +102,12 @@ final class Frontend
             return false;
         }
         $scheme = strtolower($u['scheme']);
-        if ($scheme === 'about' || $scheme === 'file' || $scheme === Protocol::FRONTEND || Protocol::isHandled($scheme)) {
+        if (
+            $scheme === 'about'
+            || $scheme === 'file'
+            || $scheme === Protocol::FRONTEND
+            || Protocol::isHandled($scheme)
+        ) {
             return true;
         }
         $host = strtolower($u['host'] ?? '');
@@ -106,13 +121,17 @@ final class Frontend
                 return true;
             }
         }
-        return App::isDev() && ($scheme === 'http' || $scheme === 'https') && in_array(trim($host, '[]'), ['localhost', '127.0.0.1', '::1'], true);
+        return App::isDev()
+        && ($scheme === 'http' || $scheme === 'https')
+        && in_array(trim($host, '[]'), ['localhost', '127.0.0.1', '::1'], true);
     }
 
     /** The origin of $url: scheme://host[:port]. */
     private static function origin(string $url): string
     {
         $u = parse_url($url);
-        return strtolower(($u['scheme'] ?? '') . '://' . ($u['host'] ?? '')) . (isset($u['port']) ? ":{$u['port']}" : '');
+        return (
+            strtolower(($u['scheme'] ?? '') . '://' . ($u['host'] ?? '')) . (isset($u['port']) ? ":{$u['port']}" : '')
+        );
     }
 }

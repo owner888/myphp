@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -26,17 +27,17 @@ final class Secrets
 
     public static function set(string $key, string $value): void
     {
-        (new SecretsModule)->set($key, $value);
+        new SecretsModule()->set($key, $value);
     }
 
     public static function get(string $key): string
     {
-        return (new SecretsModule)->get($key);
+        return new SecretsModule()->get($key);
     }
 
     public static function delete(string $key): void
     {
-        (new SecretsModule)->delete($key);
+        new SecretsModule()->delete($key);
     }
 
     /** The secrets of $service in place of the app's: to share them with another program of the app, or read those an Electron app stored with keytar, under the service it passed. "" is the app's. */

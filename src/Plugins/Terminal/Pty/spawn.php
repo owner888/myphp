@@ -1,4 +1,5 @@
 <?php
+
 // The child of a pseudo-terminal (Pty::start): run with the terminal's
 // slave as its stdin, stdout and stderr, it makes a session of its own whose
 // controlling terminal that is, so that the terminal's signals reach the
@@ -16,7 +17,9 @@ $c = FFI::cdef('int setsid(void); int ioctl(int, unsigned long, ...); int close(
     int execve(const char *path, char *const argv[], char *const envp[]); char *strerror(int);');
 $c->setsid();
 $c->ioctl(0, PHP_OS_FAMILY === 'Darwin' ? 0x20007461 : 0x540E, 0); // TIOCSCTTY
-for ($fd = 3; $fd < 256; $fd++) { $c->close($fd); }
+for ($fd = 3; $fd < 256; $fd++) {
+    $c->close($fd);
+}
 if ($o['dir'] !== '' && $c->chdir($o['dir']) !== 0) {
     fwrite(STDERR, "pty: cannot change to {$o['dir']}\n");
 }

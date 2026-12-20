@@ -1,4 +1,5 @@
 <?php
+
 // Copyright 2020 The Ebiten Authors
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
@@ -19,7 +20,15 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Shader\Compiler;
 
-use MyPHP\UI\Shader\Ir\{BasicType, BuiltinFunc, Constant, Expr, ExprType, Op, Stmt, StmtType, Type};
+use MyPHP\UI\Shader\Ir\BasicType;
+use MyPHP\UI\Shader\Ir\BuiltinFunc;
+use MyPHP\UI\Shader\Ir\Constant;
+use MyPHP\UI\Shader\Ir\Expr;
+use MyPHP\UI\Shader\Ir\ExprType;
+use MyPHP\UI\Shader\Ir\Op;
+use MyPHP\UI\Shader\Ir\Stmt;
+use MyPHP\UI\Shader\Ir\StmtType;
+use MyPHP\UI\Shader\Ir\Type;
 use MyPHP\UI\Shader\Syntax;
 
 /** The compiler's statements (stmt.go). @internal */
@@ -39,8 +48,14 @@ trait Stmts
      * @param list<Variable> $outParams
      * @return list<Stmt>
      */
-    private function parseStmt(Block $block, string $fname, Syntax\Stmt $stmt, array $inParams, array $outParams, Type $returnType): array
-    {
+    private function parseStmt(
+        Block $block,
+        string $fname,
+        Syntax\Stmt $stmt,
+        array $inParams,
+        array $outParams,
+        Type $returnType,
+    ): array {
         switch (true) {
             case $stmt instanceof Syntax\AssignStmt:
                 return $this->parseAssignStmt($block, $fname, $stmt);
@@ -103,7 +118,10 @@ trait Stmts
             $this->fail($stmt->pos, "the left-hand side of {$stmt->tok} must be a single value");
         }
         array_push($stmts, ...$ss);
-        $l = $lhs[0]; $r = $rhs[0]; $lt = $lts[0]; $rt = $rts[0];
+        $l = $lhs[0];
+        $r = $rhs[0];
+        $lt = $lts[0];
+        $rt = $rts[0];
 
         $this->checkAssignmentTarget($stmt->pos, $l);
 
@@ -127,8 +145,16 @@ trait Stmts
         };
         $bitwise = in_array($op, [Op::AND, Op::AND_NOT, Op::OR, Op::XOR, Op::LEFT_SHIFT, Op::RIGHT_SHIFT], true);
         // Whether the right-hand side is a constant that can be a float.
-        $floatConst = fn(): bool => $r->const !== null && ($rt->main === BasicType::NONE || $rt->main === BasicType::FLOAT) && self::canTruncateToFloat($r->const);
-        $mismatched = fn(): string => sprintf('invalid operation: mismatched types %s and %s', $lt->string(), self::typeString($rt, $r->const));
+        $floatConst = fn(): bool => (
+            $r->const !== null
+            && ($rt->main === BasicType::NONE || $rt->main === BasicType::FLOAT)
+            && self::canTruncateToFloat($r->const)
+        );
+        $mismatched = fn(): string => sprintf(
+            'invalid operation: mismatched types %s and %s',
+            $lt->string(),
+            self::typeString($rt, $r->const),
+        );
 
         if ($lt->main === $rt->main) {
             if ($lt->main !== BasicType::FLOAT && !$lt->isInteger() && !$lt->isFloatVector() && !$lt->isMatrix()) {
@@ -152,18 +178,24 @@ trait Stmts
             // A shift's count may be of either kind of integer.
             $shift = $op === Op::LEFT_SHIFT || $op === Op::RIGHT_SHIFT;
             switch ($lt->main) {
-                case BasicType::UINT: case BasicType::UVEC2: case BasicType::UVEC3: case BasicType::UVEC4:
+                case BasicType::UINT:
+                case BasicType::UVEC2:
+                case BasicType::UVEC3:
+                case BasicType::UVEC4:
                     // An untyped shift takes the type of the uint.
                     if ($rt->main !== BasicType::UINT && !($shift && $rt->main === BasicType::INT) && !$r->untyped) {
-                        if (!$rt->equal(new Type)) {
+                        if (!$rt->equal(new Type())) {
                             $this->fail($stmt->pos, $mismatched());
                         }
                         $this->forceToInt($stmt->pos, $r);
                     }
                     break;
-                case BasicType::INT: case BasicType::IVEC2: case BasicType::IVEC3: case BasicType::IVEC4:
+                case BasicType::INT:
+                case BasicType::IVEC2:
+                case BasicType::IVEC3:
+                case BasicType::IVEC4:
                     if ($rt->main !== BasicType::INT && !($shift && $rt->main === BasicType::UINT)) {
-                        if (!$rt->equal(new Type)) {
+                        if (!$rt->equal(new Type())) {
                             $this->fail($stmt->pos, $mismatched());
                         }
                         $this->forceToInt($stmt->pos, $r);
@@ -171,28 +203,49 @@ trait Stmts
                     break;
                 case BasicType::FLOAT:
                     if ($bitwise) {
-                        $this->fail($stmt->pos, "invalid operation: operator {$stmt->tok} not defined on {$lt->string()}");
+                        $this->fail(
+                            $stmt->pos,
+                            "invalid operation: operator {$stmt->tok} not defined on {$lt->string()}",
+                        );
                     }
                     if (!$floatConst()) {
                         $this->fail($stmt->pos, $mismatched());
                     }
                     $r->const = Constant::toFloat($r->const);
                     break;
-                case BasicType::VEC2: case BasicType::VEC3: case BasicType::VEC4:
-                case BasicType::MAT2: case BasicType::MAT3: case BasicType::MAT4:
+                case BasicType::VEC2:
+                case BasicType::VEC3:
+                case BasicType::VEC4:
+                case BasicType::MAT2:
+                case BasicType::MAT3:
+                case BasicType::MAT4:
                     if ($bitwise) {
-                        $this->fail($stmt->pos, "invalid operation: operator {$stmt->tok} not defined on {$lt->string()}");
+                        $this->fail(
+                            $stmt->pos,
+                            "invalid operation: operator {$stmt->tok} not defined on {$lt->string()}",
+                        );
                     }
                     $byScalar = $rt->main === BasicType::FLOAT || $floatConst();
                     if (($op === Op::MATRIX_MUL || $op === Op::DIV) && $byScalar) {
                         if ($r->const !== null) {
                             $r->const = Constant::toFloat($r->const);
                         }
-                    } elseif ($op === Op::MATRIX_MUL && ($lt->main === BasicType::VEC2 && $rt->main === BasicType::MAT2
-                        || $lt->main === BasicType::VEC3 && $rt->main === BasicType::MAT3
-                        || $lt->main === BasicType::VEC4 && $rt->main === BasicType::MAT4)) {
+                    } elseif (
+                        $op === Op::MATRIX_MUL
+                        && (
+                            $lt->main === BasicType::VEC2
+                            && $rt->main === BasicType::MAT2
+                            || $lt->main === BasicType::VEC3
+                            && $rt->main === BasicType::MAT3
+                            || $lt->main === BasicType::VEC4
+                            && $rt->main === BasicType::MAT4
+                        )
+                    ) {
                         // OK
-                    } elseif (($op === Op::MATRIX_MUL || $op === Op::COMPONENT_WISE_MUL || $lt->isFloatVector()) && $byScalar) {
+                    } elseif (
+                        ($op === Op::MATRIX_MUL || $op === Op::COMPONENT_WISE_MUL || $lt->isFloatVector())
+                        && $byScalar
+                    ) {
                         if ($r->const !== null) {
                             $r->const = Constant::toFloat($r->const);
                         }
@@ -222,8 +275,14 @@ trait Stmts
      * @param list<Variable> $outParams
      * @return list<Stmt>
      */
-    private function parseIfStmt(Block $block, string $fname, Syntax\IfStmt $stmt, array $inParams, array $outParams, Type $returnType): array
-    {
+    private function parseIfStmt(
+        Block $block,
+        string $fname,
+        Syntax\IfStmt $stmt,
+        array $inParams,
+        array $outParams,
+        Type $returnType,
+    ): array {
         if ($stmt->init !== null) {
             // The init statement and the if-statement without it make a block of their own.
             $init = $stmt->init;
@@ -234,10 +293,22 @@ trait Stmts
 
         [$exprs, $ts, $stmts] = $this->parseExpr($block, $fname, $stmt->cond, true);
         if (count($ts) !== 1) {
-            $this->fail($stmt->cond->pos, 'if-condition must be bool but: ' . implode(', ', array_map(fn(Type $t): string => $t->string(), $ts)));
+            $this->fail(
+                $stmt->cond->pos,
+                'if-condition must be bool but: ' . implode(', ', array_map(fn(Type $t): string => $t->string(), $ts)),
+            );
         }
-        if (!($ts[0]->main === BasicType::BOOL || $ts[0]->main === BasicType::NONE && $exprs[0]->const?->kind === Constant::BOOL)) {
-            $this->fail($stmt->cond->pos, 'if-condition must be bool but: ' . self::typeString($ts[0], $exprs[0]->const));
+        if (
+            !(
+                $ts[0]->main === BasicType::BOOL
+                || $ts[0]->main === BasicType::NONE
+                && $exprs[0]->const?->kind === Constant::BOOL
+            )
+        ) {
+            $this->fail(
+                $stmt->cond->pos,
+                'if-condition must be bool but: ' . self::typeString($ts[0], $exprs[0]->const),
+            );
         }
 
         $bs = [$this->parseBlock($block, $fname, $stmt->body->list, $inParams, $outParams, $returnType, true)->ir];
@@ -264,7 +335,10 @@ trait Stmts
             default => $this->fail($stmt->pos, "invalid operation {$stmt->tok} (non-numeric type {$t->string()})"),
         };
         $op = $stmt->tok === '++' ? Op::ADD : Op::SUB;
-        $stmts[] = new Stmt(StmtType::ASSIGN, [$exprs[0], new Expr(ExprType::BINARY, [clone $exprs[0], new Expr(ExprType::NUMBER_EXPR, const: $c)], op: $op)]);
+        $stmts[] = new Stmt(StmtType::ASSIGN, [
+            $exprs[0],
+            new Expr(ExprType::BINARY, [clone $exprs[0], new Expr(ExprType::NUMBER_EXPR, const: $c)], op: $op),
+        ]);
         return $stmts;
     }
 
@@ -273,8 +347,14 @@ trait Stmts
      * @param list<Variable> $outParams
      * @return list<Stmt>
      */
-    private function parseReturnStmt(Block $block, string $fname, Syntax\ReturnStmt $stmt, array $inParams, array $outParams, Type $returnType): array
-    {
+    private function parseReturnStmt(
+        Block $block,
+        string $fname,
+        Syntax\ReturnStmt $stmt,
+        array $inParams,
+        array $outParams,
+        Type $returnType,
+    ): array {
         $nres = count($stmt->results);
         $nout = count($outParams);
         $want = $nout === 0 && $returnType->main !== BasicType::NONE ? 1 : $nout;
@@ -282,11 +362,17 @@ trait Stmts
             if (!($nres === 0 && $nout > 0 && $outParams[0]->name !== '')) {
                 // TODO: Check variable shadowings.
                 // https://go.dev/ref/spec#Return_statements
-                $this->fail(self::returnCountErrorPos($stmt, $nres, $want), "the number of returning variables must be $want but $nres");
+                $this->fail(
+                    self::returnCountErrorPos($stmt, $nres, $want),
+                    "the number of returning variables must be $want but $nres",
+                );
             }
         }
 
-        $stmts = []; $exprs = []; $types = []; $positions = [];
+        $stmts = [];
+        $exprs = [];
+        $types = [];
+        $positions = [];
         foreach ($stmt->results as $r) {
             [$es, $ts, $ss] = $this->parseExpr($block, $fname, $r, true);
             array_push($stmts, ...$ss);
@@ -296,10 +382,16 @@ trait Stmts
             }
             if ($nout > 1 && $nres === 1) {
                 if (count($es) === 1) {
-                    $this->fail(self::returnCountErrorPos($stmt, $nres, $want), "the number of returning variables must be $want but $nres");
+                    $this->fail(
+                        self::returnCountErrorPos($stmt, $nres, $want),
+                        "the number of returning variables must be $want but $nres",
+                    );
                 }
                 if (count($es) > 1 && count($es) !== $nout) {
-                    $this->fail(self::returnCountErrorPos($stmt, count($es), $want), sprintf('the number of returning variables must be %d but %d', $want, count($es)));
+                    $this->fail(
+                        self::returnCountErrorPos($stmt, count($es), $want),
+                        sprintf('the number of returning variables must be %d but %d', $want, count($es)),
+                    );
                 }
             }
 
@@ -314,7 +406,10 @@ trait Stmts
             // A function returning nothing must not return even a call yielding no values.
             $got = $want === 0 ? $nres : count($exprs);
             if ($got !== $want) {
-                $this->fail(self::returnCountErrorPos($stmt, $got, $want), "the number of returning variables must be $want but $got");
+                $this->fail(
+                    self::returnCountErrorPos($stmt, $got, $want),
+                    "the number of returning variables must be $want but $got",
+                );
             }
         }
 
@@ -322,7 +417,12 @@ trait Stmts
             $expr = $exprs[$i];
             $outT = $nout === 0 ? $returnType : $outParams[$i]->typ;
             $result = count($types) > 1 ? sprintf('the %s return argument', self::ordinal($i + 1)) : 'return argument';
-            $cannot = fn(): string => sprintf('cannot use type %s as type %s in %s', self::typeString($t, $expr->const), $outT->string(), $result);
+            $cannot = fn(): string => sprintf(
+                'cannot use type %s as type %s in %s',
+                self::typeString($t, $expr->const),
+                $outT->string(),
+                $result,
+            );
             if ($expr->const !== null) {
                 switch ($outT->main) {
                     case BasicType::BOOL:
@@ -331,7 +431,8 @@ trait Stmts
                         }
                         $t = new Type(BasicType::BOOL);
                         break;
-                    case BasicType::INT: case BasicType::UINT:
+                    case BasicType::INT:
+                    case BasicType::UINT:
                         if (!self::canTruncateToInteger($expr->const)) {
                             $this->fail($positions[$i], $cannot());
                         }
@@ -349,11 +450,19 @@ trait Stmts
             }
 
             if (!self::canAssign($outT, $t, $expr)) {
-                $this->fail($positions[$i], sprintf('cannot use type %s as type %s in %s', self::typeString($t, $expr->const), $outT->string(), $result));
+                $this->fail($positions[$i], sprintf(
+                    'cannot use type %s as type %s in %s',
+                    self::typeString($t, $expr->const),
+                    $outT->string(),
+                    $result,
+                ));
             }
 
             if ($nout > 0) {
-                $stmts[] = new Stmt(StmtType::ASSIGN, [new Expr(ExprType::LOCAL_VARIABLE, index: count($inParams) + $i), $expr]);
+                $stmts[] = new Stmt(StmtType::ASSIGN, [
+                    new Expr(ExprType::LOCAL_VARIABLE, index: count($inParams) + $i),
+                    $expr,
+                ]);
             } else {
                 // When a return type is specified, there should be only one expr here.
                 $stmts[] = new Stmt(StmtType::RETURN, [$expr]);
@@ -461,7 +570,10 @@ trait Stmts
                     $declare($e, function () use ($rhs, $i, $rts, $r): Type {
                         $ts = $this->functionReturnTypes($rhs[$i]) ?? $rts;
                         if (count($ts) > 1) {
-                            $this->fail($rhs[$i]->pos, 'single-value context and multiple-value context cannot be mixed');
+                            $this->fail(
+                                $rhs[$i]->pos,
+                                'single-value context and multiple-value context cannot be mixed',
+                            );
                         }
                         if ($ts === []) {
                             $this->fail($rhs[$i]->pos, 'the right-hand side of := has no value');
@@ -481,7 +593,14 @@ trait Stmts
                     if ($r === []) {
                         $this->fail($rhs[$i]->pos, 'right-hand side (no value) used as value');
                     }
-                    $this->fail($rhs[$i]->pos, sprintf('assignment mismatch: %d variables but the right-hand side has %d values', count($l), count($r)));
+                    $this->fail(
+                        $rhs[$i]->pos,
+                        sprintf(
+                            'assignment mismatch: %d variables but the right-hand side has %d values',
+                            count($l),
+                            count($r),
+                        ),
+                    );
                 }
 
                 if ($l[0]->type === ExprType::BLANK) {
@@ -492,7 +611,14 @@ trait Stmts
 
                 foreach ($lts as $j => $lt) {
                     if (!self::canAssign($lt, $rts[$j], $r[$j])) {
-                        $this->fail($e->pos, sprintf('cannot use type %s as type %s in assignment', self::typeString($rts[$j], $r[$j]->const), $lt->string()));
+                        $this->fail(
+                            $e->pos,
+                            sprintf(
+                                'cannot use type %s as type %s in assignment',
+                                self::typeString($rts[$j], $r[$j]->const),
+                                $lt->string(),
+                            ),
+                        );
                     }
                     if ($r[$j]->const !== null) {
                         $r[$j]->const = match ($lts[0]->main) {
@@ -516,7 +642,10 @@ trait Stmts
                 }
             }
             foreach ($localVariablIndicesToAssignLater as $i => $idx) {
-                $stmts[] = new Stmt(StmtType::ASSIGN, [$leftExprsToAssignLater[$i], new Expr(ExprType::LOCAL_VARIABLE, index: $idx)]);
+                $stmts[] = new Stmt(StmtType::ASSIGN, [
+                    $leftExprsToAssignLater[$i],
+                    new Expr(ExprType::LOCAL_VARIABLE, index: $idx),
+                ]);
             }
         } else {
             [$rhsExprs, $rhsTypes, $ss] = $this->parseExpr($block, $fname, $rhs[0], true);
@@ -529,7 +658,9 @@ trait Stmts
                 if ($define) {
                     // TODO: This is to determine a type when the rhs values are constants (not literals),
                     // but there are no actual cases when len(lhs) != len(rhs). Is this correct?
-                    $declare($e, fn(): Type => $rhsTypes[$i]->main === BasicType::NONE ? self::toDefaultType($rhsExprs[$i]->const) : $rhsTypes[$i]);
+                    $declare($e, fn(): Type => $rhsTypes[$i]->main === BasicType::NONE
+                        ? self::toDefaultType($rhsExprs[$i]->const)
+                        : $rhsTypes[$i]);
                 }
 
                 [$l, $lts, $ss] = $this->parseExpr($block, $fname, $lhs[$i], false);
@@ -548,7 +679,14 @@ trait Stmts
                 $this->checkAssignmentTarget($e->pos, $l[0]);
 
                 if (!self::canAssign($lts[0], $rhsTypes[$i], $rhsExprs[$i])) {
-                    $this->fail($e->pos, sprintf('cannot use type %s as type %s in assignment', $rhsTypes[$i]->string(), $lts[0]->string()));
+                    $this->fail(
+                        $e->pos,
+                        sprintf(
+                            'cannot use type %s as type %s in assignment',
+                            $rhsTypes[$i]->string(),
+                            $lts[0]->string(),
+                        ),
+                    );
                 }
                 $stmts[] = new Stmt(StmtType::ASSIGN, [$l[0], $rhsExprs[$i]]);
             }
@@ -581,7 +719,10 @@ trait Stmts
             case ExprType::FIELD_SELECTOR:
                 $s = $e->exprs[1];
                 if ($s->type === ExprType::SWIZZLING_EXPR && self::hasDuplicatedSwizzlingComponent($s->swizzling)) {
-                    $this->fail($pos, "cannot assign to a swizzling with a duplicated component: {$s->sourceSwizzling()}");
+                    $this->fail(
+                        $pos,
+                        "cannot assign to a swizzling with a duplicated component: {$s->sourceSwizzling()}",
+                    );
                 }
                 $this->checkAssignmentTarget($pos, $e->exprs[0]);
                 return;
@@ -615,7 +756,7 @@ trait Stmts
             Constant::INT => new Type(BasicType::INT),
             Constant::FLOAT => new Type(BasicType::FLOAT),
             // TODO: Should this be an error?
-            default => new Type,
+            default => new Type(),
         };
     }
 
@@ -645,7 +786,7 @@ trait Stmts
             return true;
         }
         $rc = $r->const;
-        if ($rc === null || !$rt->equal(new Type)) {
+        if ($rc === null || !$rt->equal(new Type())) {
             return false;
         }
         return match ($lt->main) {
@@ -661,8 +802,14 @@ trait Stmts
      * @param list<Variable> $outParams
      * @return list<Stmt>
      */
-    private function parseFor(Block $block, string $fname, Syntax\ForStmt $stmt, array $inParams, array $outParams, Type $returnType): array
-    {
+    private function parseFor(
+        Block $block,
+        string $fname,
+        Syntax\ForStmt $stmt,
+        array $inParams,
+        array $outParams,
+        Type $returnType,
+    ): array {
         $msg = 'for-statement must follow this format: for (varname) := (expression); (varname) (op) (expression); (varname) (op) (constant) { ...';
         if ($stmt->init === null || $stmt->cond === null || $stmt->post === null) {
             $this->fail($stmt->pos, $msg);
@@ -675,7 +822,11 @@ trait Stmts
         $pseudoBlock->loop = true;
         $ss = $pseudoBlock->ir->stmts;
 
-        if (count($ss) !== 1 || $ss[0]->type !== StmtType::ASSIGN || $ss[0]->exprs[0]->type !== ExprType::LOCAL_VARIABLE) {
+        if (
+            count($ss) !== 1
+            || $ss[0]->type !== StmtType::ASSIGN
+            || $ss[0]->exprs[0]->type !== ExprType::LOCAL_VARIABLE
+        ) {
             $this->fail($stmt->init->pos, $msg);
         }
         $varidx = $ss[0]->exprs[0]->index;
@@ -699,8 +850,22 @@ trait Stmts
             $this->fail($stmt->cond->pos, $msg);
         }
         $op = $exprs[0]->op;
-        if (!in_array($op, [Op::LESS_THAN_OP, Op::LESS_THAN_EQUAL_OP, Op::GREATER_THAN_OP, Op::GREATER_THAN_EQUAL_OP, Op::EQUAL_OP, Op::NOT_EQUAL_OP], true)) {
-            $this->fail($stmt->cond->pos, "for-statement's condition must have one of these operators: <, <=, >, >=, ==, !=");
+        if (!in_array(
+            $op,
+            [
+                Op::LESS_THAN_OP,
+                Op::LESS_THAN_EQUAL_OP,
+                Op::GREATER_THAN_OP,
+                Op::GREATER_THAN_EQUAL_OP,
+                Op::EQUAL_OP,
+                Op::NOT_EQUAL_OP,
+            ],
+            true,
+        )) {
+            $this->fail(
+                $stmt->cond->pos,
+                "for-statement's condition must have one of these operators: <, <=, >, >=, ==, !=",
+            );
         }
         if ($exprs[0]->exprs[0]->type !== ExprType::LOCAL_VARIABLE || $exprs[0]->exprs[0]->index !== $varidx) {
             $this->fail($stmt->cond->pos, $msg);
@@ -709,17 +874,25 @@ trait Stmts
 
         $postSs = $this->parseStmt($pseudoBlock, $fname, $stmt->post, $inParams, $outParams, $returnType);
         $post = $postSs[0] ?? null;
-        if (count($postSs) !== 1 || $post->type !== StmtType::ASSIGN
-            || $post->exprs[0]->type !== ExprType::LOCAL_VARIABLE || $post->exprs[0]->index !== $varidx
+        if (
+            count($postSs) !== 1
+            || $post->type !== StmtType::ASSIGN
+            || $post->exprs[0]->type !== ExprType::LOCAL_VARIABLE
+            || $post->exprs[0]->index !== $varidx
             || $post->exprs[1]->type !== ExprType::BINARY
-            || $post->exprs[1]->exprs[0]->type !== ExprType::LOCAL_VARIABLE || $post->exprs[1]->exprs[0]->index !== $varidx
-            || $post->exprs[1]->exprs[1]->const === null) {
+            || $post->exprs[1]->exprs[0]->type !== ExprType::LOCAL_VARIABLE
+            || $post->exprs[1]->exprs[0]->index !== $varidx
+            || $post->exprs[1]->exprs[1]->const === null
+        ) {
             $this->fail($stmt->post->pos, $msg);
         }
         $delta = match ($post->exprs[1]->op) {
             Op::ADD => $post->exprs[1]->exprs[1]->const,
             Op::SUB => Constant::unaryOp('-', $post->exprs[1]->exprs[1]->const, 0),
-            default => $this->fail($stmt->post->pos, "for-statement's post statement must have one of these operators: +=, -=, ++, --"),
+            default => $this->fail(
+                $stmt->post->pos,
+                "for-statement's post statement must have one of these operators: +=, -=, ++, --",
+            ),
         };
 
         $b = $this->parseBlock($pseudoBlock, $fname, [$stmt->body], $inParams, $outParams, $returnType, true);
@@ -736,7 +909,17 @@ trait Stmts
         // for the local-variable indices.
         $block->vars[] = new Variable('', $vartype, true);
 
-        return [new Stmt(StmtType::FOR, [$initExpr, $endExpr], [$bodyir], $vartype, $varidx, $initExpr->const, $endExpr->const, $op, $delta)];
+        return [new Stmt(
+            StmtType::FOR,
+            [$initExpr, $endExpr],
+            [$bodyir],
+            $vartype,
+            $varidx,
+            $initExpr->const,
+            $endExpr->const,
+            $op,
+            $delta,
+        )];
     }
 
     /** The name and the position of an iteration variable $e of a range-statement, a blank one at $defaultPos when it has none. @return array{0: string, 1: int} */
@@ -756,8 +939,14 @@ trait Stmts
      * @param list<Variable> $outParams
      * @return list<Stmt>
      */
-    private function parseForRange(Block $block, string $fname, Syntax\RangeStmt $stmt, array $inParams, array $outParams, Type $returnType): array
-    {
+    private function parseForRange(
+        Block $block,
+        string $fname,
+        Syntax\RangeStmt $stmt,
+        array $inParams,
+        array $outParams,
+        Type $returnType,
+    ): array {
         $msg = 'range-statement must follow this format: for (varname) := range (constant integer or array) { ...';
 
         [$exprs, $ts, $ss] = $this->parseExpr($block, $fname, $stmt->x, true);
@@ -772,7 +961,9 @@ trait Stmts
             $t = self::toDefaultType($exprs[0]->const);
         }
 
-        $end = null; $endExpr = null; $elmType = new Type;
+        $end = null;
+        $endExpr = null;
+        $elmType = new Type();
         // The counter is of the count's type, int or uint.
         $vartype = new Type(BasicType::INT);
         switch ($t->main) {
@@ -792,8 +983,15 @@ trait Stmts
             case BasicType::ARRAY:
                 // The array is indexed at each iteration, so the range expression must be one that can be
                 // evaluated repeatedly.
-                if ($stmt->value !== null && $exprs[0]->type !== ExprType::LOCAL_VARIABLE && $exprs[0]->type !== ExprType::UNIFORM_VARIABLE) {
-                    $this->fail($stmt->x->pos, 'a range expression must be a variable to use the second iteration variable');
+                if (
+                    $stmt->value !== null
+                    && $exprs[0]->type !== ExprType::LOCAL_VARIABLE
+                    && $exprs[0]->type !== ExprType::UNIFORM_VARIABLE
+                ) {
+                    $this->fail(
+                        $stmt->x->pos,
+                        'a range expression must be a variable to use the second iteration variable',
+                    );
                 }
                 $end = Constant::int($t->length);
                 $elmType = $t->sub[0];
@@ -874,8 +1072,17 @@ trait Stmts
         if ($end !== null) {
             $endExpr = new Expr(ExprType::NUMBER_EXPR, const: $end);
         }
-        $count[] = new Stmt(StmtType::FOR, [new Expr(ExprType::NUMBER_EXPR, const: Constant::int(0)), $endExpr], [$bodyir], $vartype, $varidx,
-            Constant::int(0), $end, Op::LESS_THAN_OP, Constant::int(1));
+        $count[] = new Stmt(
+            StmtType::FOR,
+            [new Expr(ExprType::NUMBER_EXPR, const: Constant::int(0)), $endExpr],
+            [$bodyir],
+            $vartype,
+            $varidx,
+            Constant::int(0),
+            $end,
+            Op::LESS_THAN_OP,
+            Constant::int(1),
+        );
         return $count;
     }
 }

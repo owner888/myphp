@@ -1,14 +1,17 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Linux;
 
 use FFI;
 use FFI\CData;
-use MyPHP\Platform;
-use MyPHP\Platform\{Menu, TrayHandler, Unsupported};
-use MyPHP\Rectangle;
 use MyPHP\Native\Mem;
+use MyPHP\Platform;
+use MyPHP\Platform\Menu;
+use MyPHP\Platform\TrayHandler;
+use MyPHP\Platform\Unsupported;
+use MyPHP\Rectangle;
 
 /**
  * A tray icon through AppIndicator (StatusNotifierItem, the reference implementation's linux
@@ -30,8 +33,10 @@ final class Tray implements Platform\Tray
     private ?CData $onActivate = null;
     private int $activate = 0;
 
-    public function __construct(private readonly Menus $menus, private readonly TrayHandler $h)
-    {
+    public function __construct(
+        private readonly Menus $menus,
+        private readonly TrayHandler $h,
+    ) {
         $l = self::lib();
         $this->ind = $l->app_indicator_new('myphp-' . getmypid() . '-' . ++self::$count, 'application-x-executable', 0); // APPLICATION_STATUS
         $l->app_indicator_set_status($this->ind, 1); // ACTIVE
@@ -131,7 +136,11 @@ final class Tray implements Platform\Tray
     public function setActivatable(bool $on): void
     {
         $l = self::lib();
-        if ($this->ind === null || $on === ($this->activate !== 0) || !(self::$activates ??= $l->g_signal_lookup('activate', $l->g_type_from_name('AppIndicator')) !== 0)) {
+        if (
+            $this->ind === null
+            || $on === ($this->activate !== 0)
+            || !(self::$activates ??= $l->g_signal_lookup('activate', $l->g_type_from_name('AppIndicator')) !== 0)
+        ) {
             return;
         }
         if (!$on) {
@@ -143,7 +152,14 @@ final class Tray implements Platform\Tray
             $this->onActivate = $l->new('HActivate', false);
             $this->onActivate->fn = fn($ind, $x, $y, $data) => $this->h->clicked();
         }
-        $this->activate = $l->g_signal_connect_data($this->ind, 'activate', $l->cast('void*', $this->onActivate->fn), null, null, 0);
+        $this->activate = $l->g_signal_connect_data(
+            $this->ind,
+            'activate',
+            $l->cast('void*', $this->onActivate->fn),
+            null,
+            null,
+            0,
+        );
     }
 
     /** AppIndicator tells nothing of where the icon is. */

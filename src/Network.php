@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -18,7 +19,10 @@ final class Network
     /** The computer's network state, once the app runs: the first call waits for the system's first answer, which comes within milliseconds. */
     public static function status(): NetworkStatus
     {
-        App::running() || throw new \RuntimeException('myphp: Network::status needs the running app (call it from App::whenReady)');
+        App::running()
+            || throw new \RuntimeException(
+                'myphp: Network::status needs the running app (call it from App::whenReady)',
+            );
         return App::backend()->network()->status();
     }
 
@@ -35,13 +39,20 @@ final class Network
                 self::$last = $n->status();
             });
         }
-        return function () use ($k): void { unset(self::$onChanged[$k]); };
+        return function () use ($k): void {
+            unset(self::$onChanged[$k]);
+        };
     }
 
     /** Takes a status from the monitor, and calls the listeners when it differs from the last. @internal */
     public static function changed(NetworkStatus $s): void
     {
-        if (self::$last !== null && self::$last->online === $s->online && self::$last->metered === $s->metered && self::$last->type === $s->type) {
+        if (
+            self::$last !== null
+            && self::$last->online === $s->online
+            && self::$last->metered === $s->metered
+            && self::$last->type === $s->type
+        ) {
             return;
         }
         self::$last = $s;

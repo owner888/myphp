@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -27,11 +28,24 @@ final class FieldLayout
     /** @var array<string, list<array{0: int, 1: int}>> the lines of the paragraphs wrapped, by their text and newline (key()), from the paragraph's start */
     private array $known = [];
 
-    private function __construct(private readonly TextMetrics $m, public readonly string $text, public readonly float $size, public readonly float $width, public readonly float $lineHeight, public readonly int $style) {}
+    private function __construct(
+        private readonly TextMetrics $m,
+        public readonly string $text,
+        public readonly float $size,
+        public readonly float $width,
+        public readonly float $lineHeight,
+        public readonly int $style,
+    ) {}
 
     /** The layout of $text at $width in the Font bits $style; $before, a layout of the same size, width and style, lends the lines of the paragraphs the texts share. */
-    public static function wrap(TextMetrics $m, string $text, float $size, float $width, ?self $before = null, int $style = 0): self
-    {
+    public static function wrap(
+        TextMetrics $m,
+        string $text,
+        float $size,
+        float $width,
+        ?self $before = null,
+        int $style = 0,
+    ): self {
         [, $lh] = $m->measure('X', $size, $style);
         $l = new self($m, $text, $size, $width, $lh, $style);
         $l->starts[] = 0;
@@ -49,7 +63,10 @@ final class FieldLayout
                 $key = $before->key($p);
                 $l->known[$key] = $before->known[$key];
                 foreach ($shift === 0 ? [$p] : [$p, $p + $shift] as $q) {
-                    if ($q >= 0 && $q < $n && $l->key($q) === $key) { $l->lines($q); break; }
+                    if ($q >= 0 && $q < $n && $l->key($q) === $key) {
+                        $l->lines($q);
+                        break;
+                    }
                 }
             }
         }
@@ -79,7 +96,7 @@ final class FieldLayout
     public function measureAbove(int $byte, int $rows): void
     {
         $p = $this->paragraphAt($this->lineOf($byte));
-        for ($q = $p - 1; $q >= 0 && $this->prefix($p) - $this->prefix($q) < $rows; $q--) { // $q's lines counted once wrapped: the loop looks again
+        for ($q = $p - 1; $q >= 0 && ($this->prefix($p) - $this->prefix($q)) < $rows; $q--) { // $q's lines counted once wrapped: the loop looks again
             $this->lines($q);
         }
     }
@@ -95,10 +112,15 @@ final class FieldLayout
     /** The line holding byte $byte: a byte at a line's end starts the next line; the text's end is on the last. */
     public function lineOf(int $byte): int
     {
-        $lo = 0; $hi = count($this->starts) - 1; // the last paragraph starting at or before $byte
+        $lo = 0;
+        $hi = count($this->starts) - 1; // the last paragraph starting at or before $byte
         while ($lo < $hi) {
             $mid = intdiv($lo + $hi + 1, 2);
-            if ($this->starts[$mid] <= $byte) { $lo = $mid; } else { $hi = $mid - 1; }
+            if ($this->starts[$mid] <= $byte) {
+                $lo = $mid;
+            } else {
+                $hi = $mid - 1;
+            }
         }
         $lines = $this->lines($lo);
         foreach ($lines as $k => [, $end]) {
@@ -131,11 +153,11 @@ final class FieldLayout
     /** The byte nearest to ($x, $y) from the layout's top left. */
     public function hit(TextMetrics $m, float $x, float $y): int
     {
-        $i = max(0, min($this->count() - 1, (int)floor($y / $this->lineHeight)));
+        $i = max(0, min($this->count() - 1, (int) floor($y / $this->lineHeight)));
         $line = $this->lineText($i);
         [$start, $end] = $this->line($i);
         $byte = $start + $m->indexForX($line, $this->size, max(0.0, $x), $this->style);
-        if ($i < $this->count() - 1 && $byte === $end && $line !== '' && $line[-1] === ' ') {
+        if ($i < ($this->count() - 1) && $byte === $end && $line !== '' && $line[-1] === ' ') {
             $byte--; // after the wrapping space would be the next line's start
         }
         return $byte;
@@ -145,9 +167,10 @@ final class FieldLayout
     public function paragraphAt(int $i): int
     {
         $n = count($this->starts);
-        $p = 0; $left = max(0, $i);
-        for ($step = 1 << (int)floor(log(max($n, 1), 2)); $step > 0; $step >>= 1) { // the most paragraphs whose lines are no more than $i
-            if ($p + $step <= $n && $this->tree[$p + $step] <= $left) {
+        $p = 0;
+        $left = max(0, $i);
+        for ($step = 1 << (int) floor(log(max($n, 1), 2)); $step > 0; $step >>= 1) { // the most paragraphs whose lines are no more than $i
+            if (($p + $step) <= $n && $this->tree[$p + $step] <= $left) {
                 $p += $step;
                 $left -= $this->tree[$p];
             }
@@ -168,9 +191,11 @@ final class FieldLayout
             return $this->wrapped[$p];
         }
         $pos = $this->starts[$p];
-        $rel = $this->known[$this->key($p)] ??= $this->breaks($this->paragraph($p), $p < count($this->starts) - 1);
+        $rel = $this->known[$this->key($p)] ??= $this->breaks($this->paragraph($p), $p < (count($this->starts) - 1));
         $lines = [];
-        foreach ($rel as [$a, $b]) { $lines[] = [$pos + $a, $pos + $b]; }
+        foreach ($rel as [$a, $b]) {
+            $lines[] = [$pos + $a, $pos + $b];
+        }
         $this->wrapped[$p] = $lines;
         for ($i = $p + 1, $n = count($this->starts), $d = count($lines) - 1; $d !== 0 && $i <= $n; $i += $i & -$i) {
             $this->tree[$i] += $d;
@@ -181,21 +206,23 @@ final class FieldLayout
     /** What the lines of paragraph $p are known by: its text with its newline, which its last line holds. */
     private function key(int $p): string
     {
-        return $p + 1 < count($this->starts) ? $this->paragraph($p) . "\n" : $this->paragraph($p);
+        return ($p + 1) < count($this->starts) ? $this->paragraph($p) . "\n" : $this->paragraph($p);
     }
 
     /** The text of paragraph $p, without its newline. */
     private function paragraph(int $p): string
     {
         $a = $this->starts[$p];
-        $b = $p + 1 < count($this->starts) ? $this->starts[$p + 1] - 1 : strlen($this->text);
+        $b = ($p + 1) < count($this->starts) ? $this->starts[$p + 1] - 1 : strlen($this->text);
         return substr($this->text, $a, $b - $a);
     }
 
     /** The lines of $para from its start; the newline after it, when $newline, belongs to the last. @return list<array{0: int, 1: int}> */
     private function breaks(string $para, bool $newline): array
     {
-        $out = []; $start = 0; $plen = strlen($para);
+        $out = [];
+        $start = 0;
+        $plen = strlen($para);
         do {
             $fit = $plen === 0 ? 0 : self::fit($this->m, $para, $this->size, $this->style, $start, $this->width);
             $out[] = [$start, $fit + ($fit === $plen && $newline ? 1 : 0)];
@@ -219,19 +246,28 @@ final class FieldLayout
     {
         $plen = strlen($para);
         $x0 = $m->xForIndex($para, $size, $start, $style);
-        if ($m->xForIndex($para, $size, $plen, $style) - $x0 <= $width) {
+        if (($m->xForIndex($para, $size, $plen, $style) - $x0) <= $width) {
             return $plen;
         }
-        $lo = $start; $hi = $plen; // the largest end whose text fits
-        while ($hi - $lo > 1) {
+        $lo = $start;
+        $hi = $plen; // the largest end whose text fits
+        while (($hi - $lo) > 1) {
             $mid = self::boundary($para, intdiv($lo + $hi, 2));
-            if ($mid <= $lo) { $mid = self::nextChar($para, $lo); }
-            if ($mid >= $hi) { break; }
-            if ($m->xForIndex($para, $size, $mid, $style) - $x0 <= $width) { $lo = $mid; } else { $hi = $mid; }
+            if ($mid <= $lo) {
+                $mid = self::nextChar($para, $lo);
+            }
+            if ($mid >= $hi) {
+                break;
+            }
+            if (($m->xForIndex($para, $size, $mid, $style) - $x0) <= $width) {
+                $lo = $mid;
+            } else {
+                $hi = $mid;
+            }
         }
         $end = $lo;
         $space = strrpos(substr($para, $start, $end - $start), ' ');
-        if ($space !== false && $start + $space + 1 < $plen) {
+        if ($space !== false && ($start + $space + 1) < $plen) {
             $end = $start + $space + 1; // the space ends the line
         }
         if ($end <= $start) {
@@ -243,16 +279,22 @@ final class FieldLayout
     /** Backs $i up to a UTF-8 character boundary. */
     private static function boundary(string $s, int $i): int
     {
-        while ($i > 0 && $i < strlen($s) && (ord($s[$i]) & 0xC0) === 0x80) { $i--; }
+        while ($i > 0 && $i < strlen($s) && (ord($s[$i]) & 0xC0) === 0x80) {
+            $i--;
+        }
         return $i;
     }
 
     private static function nextChar(string $s, int $i): int
     {
         $n = strlen($s);
-        if ($i >= $n) { return $n; }
+        if ($i >= $n) {
+            return $n;
+        }
         $i++;
-        while ($i < $n && (ord($s[$i]) & 0xC0) === 0x80) { $i++; }
+        while ($i < $n && (ord($s[$i]) & 0xC0) === 0x80) {
+            $i++;
+        }
         return $i;
     }
 }

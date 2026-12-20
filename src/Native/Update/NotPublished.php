@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native\Update;
@@ -8,6 +9,4 @@ namespace MyPHP\Native\Update;
  *
  * @internal
  */
-final class NotPublished extends \RuntimeException
-{
-}
+final class NotPublished extends \RuntimeException {}

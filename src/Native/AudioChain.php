@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -31,7 +32,9 @@ final class AudioChain
                 $this->run[] = ['gain', $s[1]];
             } elseif ($s[0] === 'biquad') {
                 $c = AudioFilters::coefficients($s, $rate);
-                if ($c !== null) { $this->run[] = ['biquad', new Biquads([$c], $ch)]; }
+                if ($c !== null) {
+                    $this->run[] = ['biquad', new Biquads([$c], $ch)];
+                }
             } else {
                 $this->run[] = ['pan', [$ch, $s[1], $s[2]]];
                 $ch = $s[1];
@@ -57,14 +60,20 @@ final class AudioChain
     public function reset(): void
     {
         foreach ($this->run as [$kind, $x]) {
-            if ($kind === 'biquad') { $x->reset(); }
+            if ($kind === 'biquad') {
+                $x->reset();
+            }
         }
     }
 
     /** Float PCM $pcm times $k (vDSP_vsmul). @internal Renderers */
     public static function amplify(string $pcm, float $k): string
     {
-        $v = self::$vdsp ??= \FFI::cdef('void vDSP_vsmul(const float*, long, const float*, float*, long, unsigned long);', '/System/Library/Frameworks/Accelerate.framework/Accelerate');
+        $v =
+            self::$vdsp ??= \FFI::cdef(
+                'void vDSP_vsmul(const float*, long, const float*, float*, long, unsigned long);',
+                '/System/Library/Frameworks/Accelerate.framework/Accelerate',
+            );
         $n = intdiv(strlen($pcm), 4);
         $buf = $v->new("float[$n]");
         \FFI::memcpy($buf, $pcm, $n * 4);
@@ -80,10 +89,14 @@ final class AudioChain
         $x = unpack('g*', $pcm) ?: [];
         $y = [];
         for ($f = 0; $f < $frames; $f++) {
-            $at = $f * $in + 1;
+            $at = ($f * $in) + 1;
             for ($o = 0; $o < $out; $o++) {
                 $sum = 0.0;
-                foreach ($rows[$o] as $c => $k) { if ($k != 0.0 && $c < $in) { $sum += $k * $x[$at + $c]; } } // a channel the sound has not: none
+                foreach ($rows[$o] as $c => $k) {
+                    if ($k != 0.0 && $c < $in) {
+                        $sum += $k * $x[$at + $c];
+                    }
+                } // a channel the sound has not: none
                 $y[] = $sum;
             }
         }

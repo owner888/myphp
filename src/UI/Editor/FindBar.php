@@ -1,9 +1,14 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
 
-use MyPHP\UI\{Context, Key, Node, Role, TextState};
+use MyPHP\UI\Context;
+use MyPHP\UI\Key;
+use MyPHP\UI\Node;
+use MyPHP\UI\Role;
+use MyPHP\UI\TextState;
 
 /**
  * An editor's find bar, as State::$renderFindBar builds it (the reference implementation's
@@ -13,26 +18,62 @@ use MyPHP\UI\{Context, Key, Node, Role, TextState};
  */
 final class FindBar
 {
-    public function __construct(private Context $c, private Editor $ed) {}
+    public function __construct(
+        private Context $c,
+        private Editor $ed,
+    ) {}
 
     /** The fields of the query and the replacement, to bind inputs to, with queryInput and replacementInput. */
-    public function query(): TextState { return $this->ed->find->queryField; }
-    public function replacement(): TextState { return $this->ed->find->replaceField; }
+    public function query(): TextState
+    {
+        return $this->ed->find->queryField;
+    }
+
+    public function replacement(): TextState
+    {
+        return $this->ed->find->replaceField;
+    }
 
     /**
      * The options of the search, to bind toggles to: matching case, whole
      * words only, the query as a regular expression (PCRE), and only
      * within the selections there were as the option was turned on.
      */
-    public function &caseSensitive(): bool { return $this->ed->find->caseSens; }
-    public function &wholeWord(): bool { return $this->ed->find->wholeWord; }
-    public function &regexp(): bool { return $this->ed->find->regex; }
-    public function &inSelection(): bool { return $this->ed->find->inSelection; }
+    public function &caseSensitive(): bool
+    {
+        return $this->ed->find->caseSens;
+    }
+
+    public function &wholeWord(): bool
+    {
+        return $this->ed->find->wholeWord;
+    }
+
+    public function &regexp(): bool
+    {
+        return $this->ed->find->regex;
+    }
+
+    public function &inSelection(): bool
+    {
+        return $this->ed->find->inSelection;
+    }
 
     /** Whether the bar replaces too, as Cmd+Alt+F opens it; setReplacing shows or hides replacing, which canReplace reports a read-only editor never does. */
-    public function replacing(): bool { return $this->ed->find->replacing && !$this->ed->o->readOnly; }
-    public function setReplacing(bool $on): void { $this->ed->find->replacing = $on; }
-    public function canReplace(): bool { return !$this->ed->o->readOnly; }
+    public function replacing(): bool
+    {
+        return $this->ed->find->replacing && !$this->ed->o->readOnly;
+    }
+
+    public function setReplacing(bool $on): void
+    {
+        $this->ed->find->replacing = $on;
+    }
+
+    public function canReplace(): bool
+    {
+        return !$this->ed->o->readOnly;
+    }
 
     /** How many matches there are, and the index of the one selected, -1 without matches. @return array{0: int, 1: int} */
     public function matches(): array
@@ -43,19 +84,45 @@ final class FindBar
     }
 
     /** What was found, as "3 of 12", "No results", or "Invalid" for a regular expression that is not one (err); nothing without a query. */
-    public function status(): string { return $this->ed->find->status($this->c->texts()); }
+    public function status(): string
+    {
+        return $this->ed->find->status($this->c->texts());
+    }
 
     /** The error of a query that is not a valid regular expression. */
-    public function err(): ?string { return $this->ed->find->err; }
+    public function err(): ?string
+    {
+        return $this->ed->find->err;
+    }
 
     /** Select the next and previous match after the caret, round the ends; selectAll selects every match, with a caret each, and closes the bar. */
-    public function next(): void { $this->ed->find->step($this->ed, 1); }
-    public function previous(): void { $this->ed->find->step($this->ed, -1); }
-    public function selectAll(): void { $this->ed->find->selectAll($this->ed); }
+    public function next(): void
+    {
+        $this->ed->find->step($this->ed, 1);
+    }
+
+    public function previous(): void
+    {
+        $this->ed->find->step($this->ed, -1);
+    }
+
+    public function selectAll(): void
+    {
+        $this->ed->find->selectAll($this->ed);
+    }
 
     /** Replaces the match selected and selects the next; replaceAll replaces every match, as one step of undo. A regular expression's replacement expands $1 and ${name}. */
-    public function replace(): void { $this->sync(); $this->ed->find->replaceOne($this->ed); }
-    public function replaceAll(): void { $this->sync(); $this->ed->find->replaceAll($this->ed); }
+    public function replace(): void
+    {
+        $this->sync();
+        $this->ed->find->replaceOne($this->ed);
+    }
+
+    public function replaceAll(): void
+    {
+        $this->sync();
+        $this->ed->find->replaceAll($this->ed);
+    }
 
     /** Closes the bar, and gives the keyboard back to the text. */
     public function close(): void
@@ -110,7 +177,11 @@ final class FindBar
         $rt = $this->c->runtime;
         $this->sync();
         if ($this->c->submitted($in)) {
-            if (($rt?->submitMods() ?? 0) & Key::COMMAND) { $this->replaceAll(); } else { $this->replace(); }
+            if (($rt?->submitMods() ?? 0) & Key::COMMAND) {
+                $this->replaceAll();
+            } else {
+                $this->replace();
+            }
         } elseif ($rt?->focus === $in->id && $this->c->shortcut(Key::ESCAPE)) {
             $this->close();
         }
@@ -128,36 +199,73 @@ final class FindBar
         $t = $c->theme;
         $tx = $c->texts();
         $bar->dir = Node::COLUMN;
-        $bar->gap = $t->space(1); $bar->pad = $t->space(1.5);
-        $bar->color = $t->surface; $bar->radius($t->radius)->border(1, $t->border)->shadow(0, 2, 8, 0, 0x000000, 0.18);
-        $field = fn(TextState $value, string $placeholder) => $c->input($value, $placeholder, $t->space(50), $t->fontSize - 1)->label($placeholder);
+        $bar->gap = $t->space(1);
+        $bar->pad = $t->space(1.5);
+        $bar->color = $t->surface;
+        $bar->radius($t->radius)->border(1, $t->border)->shadow(0, 2, 8, 0, 0x000000, 0.18);
+        $field = fn(TextState $value, string $placeholder) => $c->input(
+            $value,
+            $placeholder,
+            $t->space(50),
+            $t->fontSize - 1,
+        )->label($placeholder);
         $button = function (string $label, string $tip) use ($c, $t): Node {
-            $b = $c->button($label, $t->fontSize - 1)->tooltip($tip)->label($tip)->keepFocus();
-            $b->bordered = false; $b->color = $c->hovered($b) ? $t->surfaceHover : null;
+            $b = $c
+                ->button($label, $t->fontSize - 1)
+                ->tooltip($tip)
+                ->label($tip)
+                ->keepFocus();
+            $b->bordered = false;
+            $b->color = $c->hovered($b) ? $t->surfaceHover : null;
             return $b;
         };
         $c->row(0, $t->space(1))->alignItems(Node::CENTER);
-          $f->queryInput($field($f->query(), $tx->get('find')));
-          $toggle = function (bool &$on, string $label, string $tip) use ($c, $t) {
-              $b = $c->toggle($on, $label, $t->fontSize - 1)->tooltip($tip)->label($tip)->keepFocus();
-              $b->bordered = false;
-              if ($on) { $b->color = $t->accent; $b->fg = $t->accentText; } elseif (!$c->hovered($b)) { $b->color = null; }
-          };
-          $toggle($f->caseSensitive(), 'Aa', $tx->get('matchCase'));
-          $toggle($f->wholeWord(), 'ab', $tx->get('matchWholeWord'));
-          $toggle($f->regexp(), '.*', $tx->get('useRegularExpression'));
-          $toggle($f->inSelection(), '[ ]', $tx->get('findInSelection'));
-          $c->text($f->status(), $t->fontSize - 2, $t->textMuted)->minWidth($t->space(16))->minHeight(0)->role(Role::STATUS);
-          if ($c->clicked($button('↑', $tx->get('previousMatch')))) { $f->previous(); }
-          if ($c->clicked($button('↓', $tx->get('nextMatch')))) { $f->next(); }
-          if ($f->canReplace() && $c->clicked($button('⇄', $tx->get('replace')))) { $f->setReplacing(!$f->replacing()); }
-          if ($c->clicked($button('✕', $tx->get('close')))) { $f->close(); }
+        $f->queryInput($field($f->query(), $tx->get('find')));
+        $toggle = function (bool &$on, string $label, string $tip) use ($c, $t) {
+            $b = $c
+                ->toggle($on, $label, $t->fontSize - 1)
+                ->tooltip($tip)
+                ->label($tip)
+                ->keepFocus();
+            $b->bordered = false;
+            if ($on) {
+                $b->color = $t->accent;
+                $b->fg = $t->accentText;
+            } elseif (!$c->hovered($b)) {
+                $b->color = null;
+            }
+        };
+        $toggle($f->caseSensitive(), 'Aa', $tx->get('matchCase'));
+        $toggle($f->wholeWord(), 'ab', $tx->get('matchWholeWord'));
+        $toggle($f->regexp(), '.*', $tx->get('useRegularExpression'));
+        $toggle($f->inSelection(), '[ ]', $tx->get('findInSelection'));
+        $c
+            ->text($f->status(), $t->fontSize - 2, $t->textMuted)
+            ->minWidth($t->space(16))
+            ->minHeight(0)
+            ->role(Role::STATUS);
+        if ($c->clicked($button('↑', $tx->get('previousMatch')))) {
+            $f->previous();
+        }
+        if ($c->clicked($button('↓', $tx->get('nextMatch')))) {
+            $f->next();
+        }
+        if ($f->canReplace() && $c->clicked($button('⇄', $tx->get('replace')))) {
+            $f->setReplacing(!$f->replacing());
+        }
+        if ($c->clicked($button('✕', $tx->get('close')))) {
+            $f->close();
+        }
         $c->end();
         if ($f->replacing()) {
             $c->row(0, $t->space(1))->alignItems(Node::CENTER);
-              $f->replacementInput($field($f->replacement(), $tx->get('replace')));
-              if ($c->clicked($c->button($tx->get('replace'), $t->fontSize - 1)->keepFocus())) { $f->replace(); }
-              if ($c->clicked($c->button($tx->get('replaceAll'), $t->fontSize - 1)->keepFocus())) { $f->replaceAll(); }
+            $f->replacementInput($field($f->replacement(), $tx->get('replace')));
+            if ($c->clicked($c->button($tx->get('replace'), $t->fontSize - 1)->keepFocus())) {
+                $f->replace();
+            }
+            if ($c->clicked($c->button($tx->get('replaceAll'), $t->fontSize - 1)->keepFocus())) {
+                $f->replaceAll();
+            }
             $c->end();
         }
     }

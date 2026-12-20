@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Chart;
@@ -43,7 +44,7 @@ final class Linear
     /** The value at $f along the plot, as where the pointer is. */
     public function invert(float $f): float
     {
-        $v = $this->lo + $f * ($this->hi - $this->lo);
+        $v = $this->lo + ($f * ($this->hi - $this->lo));
         return $this->clamp ? max(min($this->lo, $this->hi), min(max($this->lo, $this->hi), $v)) : $v;
     }
 
@@ -83,13 +84,16 @@ final class Linear
             $step = abs(Ticks::step($this->lo, $this->hi, $count));
             $decimals = 0;
             if ($step > 0 && $step < 1) {
-                $decimals = max(0, (int)-floor(log10($step) + 1e-9));
-                if ($step * 10 ** $decimals != round($step * 10 ** $decimals)) {
+                $decimals = max(0, (int) -floor(log10($step) + 1e-9));
+                if (($step * (10 ** $decimals)) != round($step * (10 ** $decimals))) {
                     $decimals++;
                 }
             }
             $format = fn(float $v): string => number_format($v == 0 ? 0.0 : $v, $decimals, '.', ''); // no -0
         }
-        return array_map(fn(float $v): Tick => new Tick($this->at($v), $v, $format($v)), Ticks::values($this->lo, $this->hi, $count));
+        return array_map(
+            fn(float $v): Tick => new Tick($this->at($v), $v, $format($v)),
+            Ticks::values($this->lo, $this->hi, $count),
+        );
     }
 }

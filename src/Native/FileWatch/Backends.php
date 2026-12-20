@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native\FileWatch;
@@ -22,9 +23,9 @@ final class Backends
             return (self::$fake)();
         }
         return match (PHP_OS_FAMILY) {
-            'Darwin' => new FsEvents,
-            'Linux' => new Inotify,
-            'Windows' => new DirectoryChanges,
+            'Darwin' => new FsEvents(),
+            'Linux' => new Inotify(),
+            'Windows' => new DirectoryChanges(),
             default => throw new Unsupported('myphp: watch: file watches are not supported on ' . PHP_OS_FAMILY),
         };
     }

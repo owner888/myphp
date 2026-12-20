@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Linux;
@@ -42,8 +43,16 @@ final class DBus
      * fails, $error then telling why. $params is a tuple in GVariant's
      * text format, as "('a', uint32 4)", null for none.
      */
-    public static function call(int $bus, string $name, string $path, string $iface, string $method, ?string $params = null, ?string $replyType = null, ?string &$error = null): ?CData
-    {
+    public static function call(
+        int $bus,
+        string $name,
+        string $path,
+        string $iface,
+        string $method,
+        ?string $params = null,
+        ?string $replyType = null,
+        ?string &$error = null,
+    ): ?CData {
         $f = Gtk::ffi();
         $conn = self::bus($bus);
         if ($conn === null) {
@@ -54,7 +63,9 @@ final class DBus
         $type = $replyType === null ? null : $f->g_variant_type_new($replyType);
         $e = $f->new('void*[1]');
         $reply = $f->g_dbus_connection_call_sync($conn, $name, $path, $iface, $method, $p, $type, 0, -1, null, $e);
-        if ($type !== null) { $f->g_variant_type_free($type); }
+        if ($type !== null) {
+            $f->g_variant_type_free($type);
+        }
         if ($reply === null) {
             $ge = $f->cast('GError*', $e[0]);
             $error = \FFI::string($ge->message);
@@ -64,8 +75,14 @@ final class DBus
     }
 
     /** Calls $fn($signal, $params, $path) on each signal of $iface ($member, null for any) from $sender on $bus. */
-    public static function subscribe(int $bus, ?string $sender, string $iface, ?string $member, ?string $path, Closure $fn): void
-    {
+    public static function subscribe(
+        int $bus,
+        ?string $sender,
+        string $iface,
+        ?string $member,
+        ?string $path,
+        Closure $fn,
+    ): void {
         $conn = self::bus($bus);
         if ($conn === null) {
             return;
@@ -73,7 +90,7 @@ final class DBus
         $f = Gtk::ffi();
         $h = $f->new('HSignal', false);
         $h->fn = function ($conn, $sender, $path, $iface, $signal, $params, $data) use ($fn): void {
-            $fn((string)$signal, $params, (string)$path);
+            $fn((string) $signal, $params, (string) $path);
         };
         self::$handlers[] = $h;
         $f->g_dbus_connection_signal_subscribe($conn, $sender, $iface, $member, $path, null, 0, $h->fn, null, null);

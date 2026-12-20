@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Chart;
@@ -37,15 +38,15 @@ final class Band
     private function step(): array
     {
         $n = count($this->labels);
-        $step = 1 / max(1.0, $n - $this->inner + 2 * $this->outer);
-        return [$step, (1 - $step * ($n - $this->inner)) * $this->align];
+        $step = 1 / max(1.0, $n - $this->inner + (2 * $this->outer));
+        return [$step, (1 - ($step * ($n - $this->inner))) * $this->align];
     }
 
     /** The stretch of the $i-th band. */
     public function band(int $i): Span
     {
         [$step, $start] = $this->step();
-        $lo = $start + $step * $i;
+        $lo = $start + ($step * $i);
         return new Span($lo, $lo + $this->width());
     }
 
@@ -68,8 +69,8 @@ final class Band
             return null;
         }
         [$step, $start] = $this->step();
-        $k = ($f - $start + $step * $this->inner / 2) / $step; // a band's step starts half the inner padding before it
-        return $k < 0 || $k >= count($this->labels) ? null : (int)$k;
+        $k = ($f - $start + (($step * $this->inner) / 2)) / $step; // a band's step starts half the inner padding before it
+        return $k < 0 || $k >= count($this->labels) ? null : (int) $k;
     }
 
     /** A tick in the middle of each band, labeled with its label. @return list<Tick> */

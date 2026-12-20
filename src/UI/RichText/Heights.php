@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\RichText;
@@ -27,7 +28,11 @@ final class Heights
         $this->measured = array_fill(0, $n + 1, 0.0);
         $this->unknown = array_fill(0, $n + 1, 0);
         foreach ($hs as $i => $x) {
-            if ($x > 0) { $this->measured[$i + 1] = (float)$x; } else { $this->unknown[$i + 1] = 1; }
+            if ($x > 0) {
+                $this->measured[$i + 1] = (float) $x;
+            } else {
+                $this->unknown[$i + 1] = 1;
+            }
         }
         for ($i = 1; $i <= $n; $i++) {
             if (($j = $i + ($i & -$i)) <= $n) {
@@ -49,24 +54,31 @@ final class Heights
     /** The top of paragraph $p: the height of those before it. */
     public function top(int $p): float
     {
-        $m = 0.0; $u = 0;
+        $m = 0.0;
+        $u = 0;
         for ($i = min($p, count($this->measured) - 1); $i > 0; $i -= $i & -$i) {
             $m += $this->measured[$i];
             $u += $this->unknown[$i];
         }
-        return $m + $u * $this->est;
+        return $m + ($u * $this->est);
     }
 
     /** The paragraph at $y, the last for $y past the end. */
     public function at(float $y): int
     {
         $n = count($this->measured) - 1;
-        if ($n <= 0) { return 0; }
-        $pos = 0; $sum = 0.0;
+        if ($n <= 0) {
+            return 0;
+        }
+        $pos = 0;
+        $sum = 0.0;
         for ($step = 1 << (strlen(decbin($n)) - 1); $step > 0; $step >>= 1) {
             if (($next = $pos + $step) <= $n) {
-                $s = $sum + $this->measured[$next] + $this->unknown[$next] * $this->est;
-                if ($s <= $y) { $pos = $next; $sum = $s; }
+                $s = $sum + $this->measured[$next] + ($this->unknown[$next] * $this->est);
+                if ($s <= $y) {
+                    $pos = $next;
+                    $sum = $s;
+                }
             }
         }
         return min($pos, $n - 1);
@@ -75,7 +87,8 @@ final class Heights
     /** The sum of the heights measured and how many are not. @return array{0: float, 1: int} */
     public function totals(): array
     {
-        $m = 0.0; $u = 0;
+        $m = 0.0;
+        $u = 0;
         for ($i = count($this->measured) - 1; $i > 0; $i -= $i & -$i) {
             $m += $this->measured[$i];
             $u += $this->unknown[$i];

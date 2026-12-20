@@ -1,10 +1,13 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Automation;
 
-use MyPHP\{EvalError, Rectangle, Window};
+use MyPHP\EvalError;
+use MyPHP\Rectangle;
 use MyPHP\UI\Key;
+use MyPHP\Window;
 use RuntimeException;
 
 /**
@@ -30,7 +33,12 @@ final class AppDriver implements Driver
             if ($w->runtime === null && ($p = $w->page()) !== null) {
                 $info['url'] = $p->url();
             }
-            $info += ['bounds' => self::rect($w->bounds()), 'contentBounds' => self::rect($w->contentBounds()), 'focused' => $w->isFocused(), 'visible' => $w->isVisible()];
+            $info += [
+                'bounds' => self::rect($w->bounds()),
+                'contentBounds' => self::rect($w->contentBounds()),
+                'focused' => $w->isFocused(),
+                'visible' => $w->isVisible(),
+            ];
             $out[] = $info;
         }
         return $out;
@@ -109,7 +117,11 @@ final class AppDriver implements Driver
                         $lines = $e[5] ? 1 : 10; // a wheel's notches are lines, as the view takes them
                         $in->push(['scroll', $x, $y, $e[3] * $lines, $e[4] * $lines, $e[5], false]);
                     } else {
-                        if ($e[0] === 'down') { $this->held[$w->id()] = true; } else { unset($this->held[$w->id()]); }
+                        if ($e[0] === 'down') {
+                            $this->held[$w->id()] = true;
+                        } else {
+                            unset($this->held[$w->id()]);
+                        }
                         $in->push([$e[0], $x, $y, $e[3], $e[4], $e[5], hrtime(true)]);
                     }
                     break;
@@ -117,7 +129,13 @@ final class AppDriver implements Driver
                 case 'keyUp':
                     // As the keyboard's, but typing nothing: its text is a text event's.
                     [, $code, $chars, $mods] = $e;
-                    $native->automatedKey($e[0] === 'keyDown', $code, $chars, ($mods & Key::SHIFT) !== 0 ? strtolower($chars) : $chars, $mods);
+                    $native->automatedKey(
+                        $e[0] === 'keyDown',
+                        $code,
+                        $chars,
+                        ($mods & Key::SHIFT) !== 0 ? strtolower($chars) : $chars,
+                        $mods,
+                    );
                     break;
                 case 'text':
                     $native->automatedText($e[1]);

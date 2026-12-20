@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Windows;
@@ -23,18 +24,18 @@ final class Secrets implements Platform\Secrets
     private static function f(): FFI
     {
         return self::$f ??= FFI::cdef(<<<'C'
-            typedef struct { uint32_t Flags, Type; uint16_t *TargetName, *Comment; uint32_t LastWritten[2]; uint32_t CredentialBlobSize; uint8_t *CredentialBlob; uint32_t Persist, AttributeCount; void *Attributes; uint16_t *TargetAlias, *UserName; } CREDENTIALW;
-            int32_t CredWriteW(const CREDENTIALW *cred, uint32_t flags);
-            int32_t CredReadW(const uint16_t *target, uint32_t type, uint32_t flags, CREDENTIALW **cred);
-            int32_t CredDeleteW(const uint16_t *target, uint32_t type, uint32_t flags);
-            void CredFree(void *buffer);
-            C, 'advapi32.dll');
+        typedef struct { uint32_t Flags, Type; uint16_t *TargetName, *Comment; uint32_t LastWritten[2]; uint32_t CredentialBlobSize; uint8_t *CredentialBlob; uint32_t Persist, AttributeCount; void *Attributes; uint16_t *TargetAlias, *UserName; } CREDENTIALW;
+        int32_t CredWriteW(const CREDENTIALW *cred, uint32_t flags);
+        int32_t CredReadW(const uint16_t *target, uint32_t type, uint32_t flags, CREDENTIALW **cred);
+        int32_t CredDeleteW(const uint16_t *target, uint32_t type, uint32_t flags);
+        void CredFree(void *buffer);
+        C, 'advapi32.dll');
     }
 
     /** A wide string of $s in this FFI's type, which its functions and fields take. */
     private static function wide(string $s): \FFI\CData
     {
-        $u = (string)iconv('UTF-8', 'UTF-16LE', $s) . "\0\0";
+        $u = (string) iconv('UTF-8', 'UTF-16LE', $s) . "\0\0";
         $buf = self::f()->new('uint16_t[' . (strlen($u) >> 1) . ']');
         FFI::memcpy($buf, $u, strlen($u));
         return $buf;
@@ -78,7 +79,9 @@ final class Secrets implements Platform\Secrets
         }
         try {
             $c = $p[0];
-            return $c->CredentialBlobSize === 0 || FFI::isNull($c->CredentialBlob) ? '' : FFI::string($c->CredentialBlob, $c->CredentialBlobSize);
+            return $c->CredentialBlobSize === 0 || FFI::isNull($c->CredentialBlob)
+                ? ''
+                : FFI::string($c->CredentialBlob, $c->CredentialBlobSize);
         } finally {
             $f->CredFree($p);
         }

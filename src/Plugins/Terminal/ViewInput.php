@@ -1,11 +1,20 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Terminal;
 
-use MyPHP\Plugins\Terminal\Vt\{Gesture, Key as VtKey, KeyEncoder, KeyEvent, MouseEncoder, Terminal as VtTerminal};
-use MyPHP\Transfer\{Data, Format};
-use MyPHP\UI\{InputEvent, Key, Scrollbar};
+use MyPHP\Plugins\Terminal\Vt\Gesture;
+use MyPHP\Plugins\Terminal\Vt\Key as VtKey;
+use MyPHP\Plugins\Terminal\Vt\KeyEncoder;
+use MyPHP\Plugins\Terminal\Vt\KeyEvent;
+use MyPHP\Plugins\Terminal\Vt\MouseEncoder;
+use MyPHP\Plugins\Terminal\Vt\Terminal as VtTerminal;
+use MyPHP\Transfer\Data;
+use MyPHP\Transfer\Format;
+use MyPHP\UI\InputEvent;
+use MyPHP\UI\Key;
+use MyPHP\UI\Scrollbar;
 
 /**
  * The terminal's input as it comes: keys, text, edit
@@ -28,9 +37,15 @@ trait ViewInput
                 return true;
             case InputEvent::COMMAND:
                 switch ($ev->text) {
-                    case 'copy': $this->copy(false); return true;
-                    case 'paste': $this->paste(); return true;
-                    case 'selectAll': $this->selectAll(); return true;
+                    case 'copy':
+                        $this->copy(false);
+                        return true;
+                    case 'paste':
+                        $this->paste();
+                        return true;
+                    case 'selectAll':
+                        $this->selectAll();
+                        return true;
                 }
                 return false;
             case InputEvent::POINTER_DOWN:
@@ -51,10 +66,20 @@ trait ViewInput
                 if (($a = $this->rightClick) !== RightClickAction::RightClickContextMenu) {
                     $this->rightClick = RightClickAction::RightClickContextMenu;
                     switch ($a) {
-                        case RightClickAction::RightClickCopy: $this->copy(true); break;
-                        case RightClickAction::RightClickCopyOrPaste: if (!$this->copy(true)) { $this->paste(); } break;
-                        case RightClickAction::RightClickPaste: $this->clearSelection(); $this->paste(); break;
-                        default: break;
+                        case RightClickAction::RightClickCopy:
+                            $this->copy(true);
+                            break;
+                        case RightClickAction::RightClickCopyOrPaste:
+                            if (!$this->copy(true)) {
+                                $this->paste();
+                            }
+                            break;
+                        case RightClickAction::RightClickPaste:
+                            $this->clearSelection();
+                            $this->paste();
+                            break;
+                        default:
+                            break;
                     }
                 }
                 return $took;
@@ -74,13 +99,25 @@ trait ViewInput
         $mods = $ev->mods & Key::MODIFIERS;
         $key = $ev->key;
         if (($on = $t->opts->onKey) !== null && $on($mods, $key)) {
-            $this->pending = ['key' => Keys::vt($key)[0], 'unshifted' => 0, 'mods' => 0, 'repeat' => false, 'taken' => true];
+            $this->pending = [
+                'key' => Keys::vt($key)[0],
+                'unshifted' => 0,
+                'mods' => 0,
+                'repeat' => false,
+                'taken' => true,
+            ];
             return true;
         }
         if (($b = $t->binding($mods, $key)) !== null) {
             if ($this->perform($b->action, $b->performable) || !$b->performable) {
                 // Its text and release are the binding's too.
-                $this->pending = ['key' => Keys::vt($key)[0], 'unshifted' => 0, 'mods' => 0, 'repeat' => false, 'taken' => true];
+                $this->pending = [
+                    'key' => Keys::vt($key)[0],
+                    'unshifted' => 0,
+                    'mods' => 0,
+                    'repeat' => false,
+                    'taken' => true,
+                ];
                 return true;
             }
         }
@@ -96,7 +133,13 @@ trait ViewInput
         $altMeta = $alt && $t->opts->optionAsAlt;
         if (Keys::typesText($key) && (!$ctrl && !$alt || $alt && !$altMeta && !$ctrl)) {
             // The text it types comes next, from the input methods.
-            $this->pending = ['key' => $k, 'unshifted' => $unshifted, 'mods' => $mods, 'repeat' => $ev->repeat, 'taken' => false];
+            $this->pending = [
+                'key' => $k,
+                'unshifted' => $unshifted,
+                'mods' => $mods,
+                'repeat' => $ev->repeat,
+                'taken' => false,
+            ];
             return false;
         }
         $this->pending = null;
@@ -105,7 +148,15 @@ trait ViewInput
             // Alt as Meta: the character, which the encoder prefixes with Esc.
             $text = ($mods & Key::SHIFT) !== 0 ? Keys::shiftedText($key, $unshifted) : mb_chr($unshifted, 'UTF-8');
         }
-        $this->sendKey(new KeyEvent($ev->repeat ? KeyEvent::REPEAT : KeyEvent::PRESS, $k, Keys::mods($mods), text: $text, unshifted: $unshifted));
+        $this->sendKey(
+            new KeyEvent(
+                $ev->repeat ? KeyEvent::REPEAT : KeyEvent::PRESS,
+                $k,
+                Keys::mods($mods),
+                text: $text,
+                unshifted: $unshifted,
+            ),
+        );
         return true;
     }
 
@@ -113,14 +164,26 @@ trait ViewInput
     private function perform(Action $a, bool $performable): bool
     {
         switch ($a) {
-            case Action::ActionIgnore: return true;
-            case Action::ActionCopy: return $this->copy($performable);
-            case Action::ActionPaste: return $this->paste();
-            case Action::ActionSelectAll: $this->selectAll(); return true;
-            case Action::ActionClearScreen: return $this->clearScreen();
-            case Action::ActionIncreaseFontSize: $this->zoom(new Zoom(1)); return true;
-            case Action::ActionDecreaseFontSize: $this->zoom(new Zoom(-1)); return true;
-            case Action::ActionResetFontSize: $this->zoom(new Zoom(reset: true)); return true;
+            case Action::ActionIgnore:
+                return true;
+            case Action::ActionCopy:
+                return $this->copy($performable);
+            case Action::ActionPaste:
+                return $this->paste();
+            case Action::ActionSelectAll:
+                $this->selectAll();
+                return true;
+            case Action::ActionClearScreen:
+                return $this->clearScreen();
+            case Action::ActionIncreaseFontSize:
+                $this->zoom(new Zoom(1));
+                return true;
+            case Action::ActionDecreaseFontSize:
+                $this->zoom(new Zoom(-1));
+                return true;
+            case Action::ActionResetFontSize:
+                $this->zoom(new Zoom(reset: true));
+                return true;
             case Action::ActionScrollPageUp:
             case Action::ActionScrollPageDown:
             case Action::ActionScrollToTop:
@@ -198,9 +261,19 @@ trait ViewInput
             // No text came: the key alone.
             $text = '';
             if (($p['mods'] & Key::CONTROL) === 0) {
-                $text = ($p['mods'] & Key::SHIFT) !== 0 ? Keys::shiftedText($ev->key, $p['unshifted']) : mb_chr($p['unshifted'], 'UTF-8'); // what the key types on a US keyboard
+                $text = ($p['mods'] & Key::SHIFT) !== 0
+                    ? Keys::shiftedText($ev->key, $p['unshifted'])
+                    : mb_chr($p['unshifted'], 'UTF-8'); // what the key types on a US keyboard
             }
-            $this->sendKey(new KeyEvent($p['repeat'] ? KeyEvent::REPEAT : KeyEvent::PRESS, $p['key'], Keys::mods($p['mods']), text: $text, unshifted: $p['unshifted']));
+            $this->sendKey(
+                new KeyEvent(
+                    $p['repeat'] ? KeyEvent::REPEAT : KeyEvent::PRESS,
+                    $p['key'],
+                    Keys::mods($p['mods']),
+                    text: $text,
+                    unshifted: $p['unshifted'],
+                ),
+            );
         }
         return $this->encodeKey(new KeyEvent(KeyEvent::RELEASE, $k, Keys::mods($mods), unshifted: $unshifted), false);
     }
@@ -222,7 +295,13 @@ trait ViewInput
                 return;
             }
             [$k, $unshifted, $shift] = Keys::ofRune(mb_ord($text, 'UTF-8'));
-            $p = ['key' => $k, 'unshifted' => $unshifted, 'mods' => $shift ? Key::SHIFT : 0, 'repeat' => false, 'taken' => false];
+            $p = [
+                'key' => $k,
+                'unshifted' => $unshifted,
+                'mods' => $shift ? Key::SHIFT : 0,
+                'repeat' => false,
+                'taken' => false,
+            ];
         }
         if ($n > 1) {
             $this->sendText($text);
@@ -233,7 +312,16 @@ trait ViewInput
             // Shift or Option made the character.
             $consumed = Keys::mods($p['mods'] & (Key::SHIFT | Key::OPTION));
         }
-        $this->sendKey(new KeyEvent($p['repeat'] ? KeyEvent::REPEAT : KeyEvent::PRESS, $p['key'], Keys::mods($p['mods']), $consumed, $text, $p['unshifted']));
+        $this->sendKey(
+            new KeyEvent(
+                $p['repeat'] ? KeyEvent::REPEAT : KeyEvent::PRESS,
+                $p['key'],
+                Keys::mods($p['mods']),
+                $consumed,
+                $text,
+                $p['unshifted'],
+            ),
+        );
     }
 
     /** Sends a key, scrolling to the bottom and clearing the selection as Ghostty does when it sends something. */
@@ -250,7 +338,7 @@ trait ViewInput
         if ($t->term === null) {
             return false;
         }
-        $this->keys ??= new KeyEncoder;
+        $this->keys ??= new KeyEncoder();
         $this->keys->sync($t->term, $t->opts->optionAsAlt);
         $b = $this->keys->encode($k);
         if ($b === '') {
@@ -284,9 +372,13 @@ trait ViewInput
         if ($text === null || $text === '') {
             return false;
         }
-        if ($clear) { $term->setSelection(null); }
+        if ($clear) {
+            $term->setSelection(null);
+        }
         $this->writeClipboard($text, CopySource::CopyUser);
-        if ($clear) { $this->invalidate(); }
+        if ($clear) {
+            $this->invalidate();
+        }
         return true;
     }
 
@@ -315,7 +407,10 @@ trait ViewInput
                 return true;
             }
         } elseif ($t->readsClipboard()) {
-            $d = ($rt->readClipboardData)(...array_values(array_filter($held, fn(string $f) => PasteOffer::mime($f) !== '')));
+            $d = ($rt->readClipboardData)(...array_values(array_filter(
+                $held,
+                fn(string $f) => PasteOffer::mime($f) !== '',
+            )));
         } else {
             $d = ($rt->readClipboardData)(Format::TEXT);
         }
@@ -336,7 +431,11 @@ trait ViewInput
         $term = $this->t->term;
         if ($term !== null && ($s = $term->selectAll()) !== null) {
             $term->setSelection($s);
-            if ($this->t->opts->copyOnSelect === CopyOnSelect::CopyOnSelectClipboard && ($text = $term->selectionText()) !== null && $text !== '') {
+            if (
+                $this->t->opts->copyOnSelect === CopyOnSelect::CopyOnSelectClipboard
+                && ($text = $term->selectionText()) !== null
+                && $text !== ''
+            ) {
                 $this->writeClipboard($text, CopySource::CopySelect);
             }
         }
@@ -349,8 +448,8 @@ trait ViewInput
         if ($this->cellW === 0) {
             return [0, 0];
         }
-        $col = (int)floor(($x * $this->scale - $this->ox) / $this->cellW);
-        $row = (int)floor(($y * $this->scale - $this->oy) / $this->cellH);
+        $col = (int) floor((($x * $this->scale) - $this->ox) / $this->cellW);
+        $row = (int) floor((($y * $this->scale) - $this->oy) / $this->cellH);
         return [max(0, min($col, $this->cols - 1)), max(0, min($row, $this->rows - 1))];
     }
 
@@ -387,7 +486,8 @@ trait ViewInput
         }
         $this->gesture ??= new Gesture(500_000_000, 5 * $this->scale);
         [$col, $row] = $this->cellAt($ev->x, $ev->y);
-        $px = $ev->x * $this->scale; $py = $ev->y * $this->scale;
+        $px = $ev->x * $this->scale;
+        $py = $ev->y * $this->scale;
         switch ($ev->kind) {
             case InputEvent::POINTER_DOWN:
                 if ($ev->button === 1 && $t->opts->rightClick !== RightClickAction::RightClickContextMenu) {
@@ -422,7 +522,16 @@ trait ViewInput
                     $this->ticking = $this->extendScroll() !== 0;
                     return true;
                 }
-                if (($s = $this->gesture->drag($term, $ref, $px, $py, $this->geometry(), ($ev->mods & Key::OPTION) !== 0)) !== null) {
+                if (
+                    ($s = $this->gesture->drag(
+                        $term,
+                        $ref,
+                        $px,
+                        $py,
+                        $this->geometry(),
+                        ($ev->mods & Key::OPTION) !== 0,
+                    )) !== null
+                ) {
                     $term->setSelection($s);
                 }
                 $this->ticking = $this->gesture->autoscroll($term) !== 0;
@@ -437,7 +546,10 @@ trait ViewInput
                 } else {
                     $this->gesture->release($term, $term->cellAt($col, $row));
                 }
-                if ($t->opts->copyOnSelect === CopyOnSelect::CopyOnSelectClipboard && ($text = $term->selectionText()) !== null) {
+                if (
+                    $t->opts->copyOnSelect === CopyOnSelect::CopyOnSelectClipboard
+                    && ($text = $term->selectionText()) !== null
+                ) {
                     $this->copying = $text;
                 }
                 return true;
@@ -448,7 +560,14 @@ trait ViewInput
     /** The link a click with $mods at ($x, $y) opens, whether it is a file path, and its cells, [row, x0, x1): none without Command, or while the primary button selects or the program has a press. @return array{0: string, 1: bool, 2: ?array{0: int, 1: int, 2: int}} */
     private function linkUnder(int $mods, float $x, float $y): array
     {
-        if (($mods & Key::COMMAND) === 0 || $this->selecting || $this->reporting || $this->cellW === 0 || $this->t->term === null || $this->overScrollbar($x, $y)) {
+        if (
+            ($mods & Key::COMMAND) === 0
+            || $this->selecting
+            || $this->reporting
+            || $this->cellW === 0
+            || $this->t->term === null
+            || $this->overScrollbar($x, $y)
+        ) {
             return ['', false, null];
         }
         return $this->linkAt(...$this->cellAt($x, $y));
@@ -460,8 +579,12 @@ trait ViewInput
         if (($url = $this->hyperlinkAt($col, $row)) !== '') {
             // The hyperlink's cells are those around the cell with its URL.
             [$x0, $x1] = [$col, $col + 1];
-            while ($x0 > 0 && $this->hyperlinkAt($x0 - 1, $row) === $url) { $x0--; }
-            while ($x1 < $this->cols && $this->hyperlinkAt($x1, $row) === $url) { $x1++; }
+            while ($x0 > 0 && $this->hyperlinkAt($x0 - 1, $row) === $url) {
+                $x0--;
+            }
+            while ($x1 < $this->cols && $this->hyperlinkAt($x1, $row) === $url) {
+                $x1++;
+            }
             return [$url, false, [$row, $x0, $x1]];
         }
         [$text, $cols] = $this->t->term->rowText($row);
@@ -488,9 +611,13 @@ trait ViewInput
     /** Whether the scroll bar takes the pointer at ($x, $y): over its strip while there is a scrollback, which shows the bar, or while it is dragged. */
     private function overScrollbar(float $x, float $y): bool
     {
-        if ($this->barHeld) { return true; }
+        if ($this->barHeld) {
+            return true;
+        }
         [$w, $h] = $this->size;
-        if ($x < $w - self::SCROLLBAR_STRIP || $x >= $w || $y < 0 || $y >= $h || $this->t->term === null) { return false; }
+        if ($x < ($w - self::SCROLLBAR_STRIP) || $x >= $w || $y < 0 || $y >= $h || $this->t->term === null) {
+            return false;
+        }
         [$total, , $len] = $this->t->term->scrollbar();
         return $total > $len;
     }
@@ -514,7 +641,7 @@ trait ViewInput
             $this->dragScrollbar($ev->y);
         } elseif ($this->overBar && $ev->kind === InputEvent::POINTER_DOWN && $ev->button === 0) {
             [$y, $h] = self::bar($this->t->term->scrollbar(), [0.0, 0.0, 0.0, $this->size[1]])->thumb();
-            $this->barGrab = $ev->y >= $y && $ev->y < $y + $h ? $ev->y - $y : $h / 2;
+            $this->barGrab = $ev->y >= $y && $ev->y < ($y + $h) ? $ev->y - $y : $h / 2;
             $this->barHeld = true;
             $this->dragScrollbar($ev->y);
         } else {
@@ -529,8 +656,13 @@ trait ViewInput
         $term = $this->t->term;
         $sb = $term->scrollbar();
         [$total, $offset, $len] = $sb;
-        if ($total <= $len) { return; }
-        if (($d = (int)round(self::bar($sb, [0.0, 0.0, 0.0, $this->size[1]])->offsetAt($y - $this->barGrab)) - $offset) !== 0) {
+        if ($total <= $len) {
+            return;
+        }
+        if (
+            ($d = (int) round(self::bar($sb, [0.0, 0.0, 0.0, $this->size[1]])->offsetAt($y - $this->barGrab)) - $offset)
+            !== 0
+        ) {
             $term->scrollBy($d);
             $this->invalidate();
         }
@@ -539,13 +671,13 @@ trait ViewInput
     /** The scroll bar of the scrollback $sb (total, offset and length, in rows), along the right edge of $box. @param array{0: int, 1: int, 2: int} $sb @param array{0: float, 1: float, 2: float, 3: float} $box */
     private static function bar(array $sb, array $box): Scrollbar
     {
-        return new Scrollbar($box, false, (float)$sb[2], (float)$sb[0], (float)$sb[1]);
+        return new Scrollbar($box, false, (float) $sb[2], (float) $sb[0], (float) $sb[1]);
     }
 
     /** The grid in pixels, for selection gestures. @return array{0: int, 1: int, 2: int, 3: int} */
     private function geometry(): array
     {
-        return [$this->cols, $this->cellW, $this->ox, $this->oy + $this->rows * $this->cellH];
+        return [$this->cols, $this->cellW, $this->ox, $this->oy + ($this->rows * $this->cellH)];
     }
 
     /** Scrolls a selection dragged past the top or the bottom. */
@@ -560,10 +692,22 @@ trait ViewInput
         $term->scrollBy($dir);
         [$col, $row] = $this->cellAt($this->pointer[0], $this->pointer[1]);
         if ($this->extending) {
-            if (($ref = $term->cellAt($col, $row)) !== null) { $term->extendSelection($ref); }
+            if (($ref = $term->cellAt($col, $row)) !== null) {
+                $term->extendSelection($ref);
+            }
             return;
         }
-        if (($s = $this->gesture->tick($term, $col, $row, $this->pointer[0] * $this->scale, $this->pointer[1] * $this->scale, $this->geometry(), false)) !== null) {
+        if (
+            ($s = $this->gesture->tick(
+                $term,
+                $col,
+                $row,
+                $this->pointer[0] * $this->scale,
+                $this->pointer[1] * $this->scale,
+                $this->geometry(),
+                false,
+            )) !== null
+        ) {
             $term->setSelection($s);
         }
     }
@@ -572,22 +716,38 @@ trait ViewInput
     private function extendScroll(): int
     {
         $y = $this->pointer[1] * $this->scale;
-        return $y < $this->oy ? -1 : ($y >= $this->oy + $this->rows * $this->cellH ? 1 : 0);
+        return $y < $this->oy ? -1 : ($y >= ($this->oy + ($this->rows * $this->cellH)) ? 1 : 0);
     }
 
     /** Reports the pointer to the program. */
     private function report(InputEvent $ev): bool
     {
         $term = $this->t->term;
-        $this->mouse ??= new MouseEncoder;
+        $this->mouse ??= new MouseEncoder();
         $buttons = [MouseEncoder::BUTTON_LEFT, MouseEncoder::BUTTON_RIGHT, MouseEncoder::BUTTON_MIDDLE];
         switch ($ev->kind) {
-            case InputEvent::POINTER_DOWN: $action = MouseEncoder::PRESS; $this->reporting = true; break;
-            case InputEvent::POINTER_UP: $action = MouseEncoder::RELEASE; $this->reporting = false; break;
-            default: $action = MouseEncoder::MOTION;
+            case InputEvent::POINTER_DOWN:
+                $action = MouseEncoder::PRESS;
+                $this->reporting = true;
+                break;
+            case InputEvent::POINTER_UP:
+                $action = MouseEncoder::RELEASE;
+                $this->reporting = false;
+                break;
+            default:
+                $action = MouseEncoder::MOTION;
         }
         $b = $buttons[$ev->button] ?? MouseEncoder::BUTTON_NONE;
-        $this->mouse->sync($term, $this->ox * 2 + $this->cols * $this->cellW, $this->oy * 2 + $this->rows * $this->cellH, $this->cellW, $this->cellH, $this->ox, $this->oy, $this->reporting);
+        $this->mouse->sync(
+            $term,
+            ($this->ox * 2) + ($this->cols * $this->cellW),
+            ($this->oy * 2) + ($this->rows * $this->cellH),
+            $this->cellW,
+            $this->cellH,
+            $this->ox,
+            $this->oy,
+            $this->reporting,
+        );
         $out = $this->mouse->encode($action, $b, Keys::mods($ev->mods), $ev->x * $this->scale, $ev->y * $this->scale);
         if ($out !== '') {
             $this->t->push($out);
@@ -604,17 +764,23 @@ trait ViewInput
         }
         $zooming = ($ev->mods & Key::COMMAND) !== 0;
         if ($ev->precise) { // a touchpad gesture keeps what it began as, though Command comes down while its momentum still runs
-            if (!$ev->momentum) { $this->scrollZoom = $zooming; }
+            if (!$ev->momentum) {
+                $this->scrollZoom = $zooming;
+            }
             $zooming = $this->scrollZoom;
         }
         if ($zooming) {
             // Rolling up is a step up. dy is the scroll offset's change, so up comes negative; a wheel's event is a notch, a trackpad's many small moves, which add up to a step by 40.
             if (!$ev->precise) {
-                if ($ev->dy < 0) { $this->zoom(new Zoom(1)); } elseif ($ev->dy > 0) { $this->zoom(new Zoom(-1)); }
+                if ($ev->dy < 0) {
+                    $this->zoom(new Zoom(1));
+                } elseif ($ev->dy > 0) {
+                    $this->zoom(new Zoom(-1));
+                }
                 return true;
             }
             $this->zoomed -= $ev->dy;
-            if (($steps = (int)($this->zoomed / 40)) !== 0) {
+            if (($steps = (int) ($this->zoomed / 40)) !== 0) {
                 $this->zoomed -= $steps * 40;
                 $this->zoom(new Zoom($steps));
             }
@@ -622,7 +788,7 @@ trait ViewInput
         }
         $ch = $this->cellH / $this->scale;
         $this->scrolled += $t->opts->scrollMultiplier->rows($ev->dy, $ch, $ev->precise, self::WHEEL_LINE) * $ch;
-        $rows = (int)($this->scrolled / $ch);
+        $rows = (int) ($this->scrolled / $ch);
         $this->scrolled -= $rows * $ch;
         if ($rows === 0) {
             return true;
@@ -635,17 +801,34 @@ trait ViewInput
             return false;
         }
         if ($this->wheelTracked($ev->mods)) {
-            $this->mouse ??= new MouseEncoder;
-            $this->mouse->sync($term, $this->ox * 2 + $this->cols * $this->cellW, $this->oy * 2 + $this->rows * $this->cellH, $this->cellW, $this->cellH, $this->ox, $this->oy, false);
+            $this->mouse ??= new MouseEncoder();
+            $this->mouse->sync(
+                $term,
+                ($this->ox * 2) + ($this->cols * $this->cellW),
+                ($this->oy * 2) + ($this->rows * $this->cellH),
+                $this->cellW,
+                $this->cellH,
+                $this->ox,
+                $this->oy,
+                false,
+            );
             $button = $rows < 0 ? MouseEncoder::WHEEL_UP : MouseEncoder::WHEEL_DOWN;
             for ($i = abs($rows); $i > 0; $i--) {
-                if (($out = $this->mouse->encode(MouseEncoder::PRESS, $button, Keys::mods($ev->mods), $ev->x * $this->scale, $ev->y * $this->scale)) !== '') {
+                if (
+                    ($out = $this->mouse->encode(
+                        MouseEncoder::PRESS,
+                        $button,
+                        Keys::mods($ev->mods),
+                        $ev->x * $this->scale,
+                        $ev->y * $this->scale,
+                    )) !== ''
+                ) {
                     $t->push($out);
                 }
             }
         } elseif ($this->wheelArrows()) {
             // Full-screen programs scroll with the arrows (mode 1007).
-            $this->keys ??= new KeyEncoder;
+            $this->keys ??= new KeyEncoder();
             $this->keys->sync($term, false);
             $key = $rows < 0 ? VtKey::ARROW_UP : VtKey::ARROW_DOWN;
             for ($i = abs($rows); $i > 0; $i--) {

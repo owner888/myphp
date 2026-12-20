@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -129,7 +130,9 @@ final class Jni
      */
     public static function call(mixed $object, string $className, string $method, string $sig, mixed ...$args): mixed
     {
-        $handle = (is_object($object) && !$object instanceof CData && property_exists($object, 'handle')) ? $object->handle : $object;
+        $handle = is_object($object) && !$object instanceof CData && property_exists($object, 'handle')
+            ? $object->handle
+            : $object;
         $mid = self::methodId($className, $method, $sig, false);
         return self::invoke($handle, $mid, false, $sig, $args);
     }
@@ -139,7 +142,7 @@ final class Jni
      */
     public static function toPhpString(mixed $jstr, bool $release = true): ?string
     {
-        if ($jstr === null || ($jstr instanceof CData && FFI::isNull($jstr))) {
+        if ($jstr === null || $jstr instanceof CData && FFI::isNull($jstr)) {
             return null;
         }
         $f = self::ffi();
@@ -168,7 +171,7 @@ final class Jni
     private static function invoke(mixed $target, mixed $mid, bool $isStatic, string $sig, array $args): mixed
     {
         $f = self::ffi();
-        $retSpec = substr($sig, (int)strrpos($sig, ')') + 1);
+        $retSpec = substr($sig, (int) strrpos($sig, ')') + 1);
         $retChar = $retSpec[0] ?? 'V';
 
         [$jargs, $tempRefs, $keepArr] = self::packArgs($f, $sig, $args);
@@ -180,8 +183,8 @@ final class Jni
                     return null;
                 })(),
                 'Z' => $f->myphp_jni_call_long($target, $mid, $staticFlag, 'Z', $jargs) !== 0,
-                'B', 'S', 'I', 'J' => (int)$f->myphp_jni_call_long($target, $mid, $staticFlag, $retChar, $jargs),
-                'F', 'D' => (float)$f->myphp_jni_call_double($target, $mid, $staticFlag, $retChar, $jargs),
+                'B', 'S', 'I', 'J' => (int) $f->myphp_jni_call_long($target, $mid, $staticFlag, $retChar, $jargs),
+                'F', 'D' => (float) $f->myphp_jni_call_double($target, $mid, $staticFlag, $retChar, $jargs),
                 default => (static function () use ($f, $target, $mid, $staticFlag, $jargs, $retSpec): mixed {
                     $obj = $f->myphp_jni_call_object($target, $mid, $staticFlag, $jargs);
                     if ($retSpec === 'Ljava/lang/String;') {
@@ -223,25 +226,25 @@ final class Jni
                     $slot->z = $val ? 1 : 0;
                     break;
                 case 'B':
-                    $slot->b = (int)$val;
+                    $slot->b = (int) $val;
                     break;
                 case 'C':
-                    $slot->c = (int)$val;
+                    $slot->c = (int) $val;
                     break;
                 case 'S':
-                    $slot->s = (int)$val;
+                    $slot->s = (int) $val;
                     break;
                 case 'I':
-                    $slot->i = (int)$val;
+                    $slot->i = (int) $val;
                     break;
                 case 'J':
-                    $slot->j = (int)$val;
+                    $slot->j = (int) $val;
                     break;
                 case 'F':
-                    $slot->f = (float)$val;
+                    $slot->f = (float) $val;
                     break;
                 case 'D':
-                    $slot->d = (float)$val;
+                    $slot->d = (float) $val;
                     break;
                 default:
                     if (is_string($val)) {
@@ -269,7 +272,7 @@ final class Jni
     {
         $open = strpos($sig, '(');
         $close = strpos($sig, ')');
-        if ($open === false || $close === false || $close <= $open + 1) {
+        if ($open === false || $close === false || $close <= ($open + 1)) {
             return [];
         }
         $inner = substr($sig, $open + 1, $close - $open - 1);
@@ -280,7 +283,9 @@ final class Jni
             $ch = $inner[$i];
             if ($ch === '[') {
                 $start = $i;
-                while ($i < $len && $inner[$i] === '[') { $i++; }
+                while ($i < $len && $inner[$i] === '[') {
+                    $i++;
+                }
                 if ($i < $len && $inner[$i] === 'L') {
                     $semi = strpos($inner, ';', $i);
                     $i = $semi !== false ? $semi + 1 : $len;

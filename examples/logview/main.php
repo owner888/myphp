@@ -1,4 +1,5 @@
 <?php
+
 // A log viewer, the first real tool on MyPHP: open a log (File > Open…, or
 // a path on the command line), follow it as it grows, filter lines as you
 // type, levels in color, matches highlighted, long lines wrapped,
@@ -8,12 +9,19 @@
 // Run: myphp run -d macos examples/logview [file]    (try /var/log/system.log or a file you append to)
 declare(strict_types=1);
 
-use MyPHP\{App, Dialog, FileDropEvent, Menu, MenuItem, OpenDialogOptions, Window, WindowOptions};
+use MyPHP\App;
+use MyPHP\Dialog;
+use MyPHP\FileDropEvent;
+use MyPHP\Menu;
+use MyPHP\MenuItem;
 use MyPHP\Native\Pasteboard;
+use MyPHP\OpenDialogOptions;
 use MyPHP\UI\Content;
+use MyPHP\Window;
+use MyPHP\WindowOptions;
 
 // MyPHP, and its declarative views (VStack, Text…): loaded already in a phone's app, whose launcher loads them
-class_exists(\MyPHP\App::class) || require __DIR__ . '/../../src/autoload.php';
+class_exists(\MyPHP\App::class) || (require __DIR__ . '/../../src/autoload.php');
 
 /** The log being viewed: its lines, how far it was read, and what the filter leaves of it. */
 final class Log
@@ -79,7 +87,9 @@ final class Log
             $i = count($this->lines);
             $this->lines[] = $line;
             foreach ($this->counts as $level => $n) {
-                if (str_contains($line, $level)) { $this->counts[$level]++; }
+                if (str_contains($line, $level)) {
+                    $this->counts[$level]++;
+                }
             }
             if ($this->matches($line)) {
                 $this->shown[] = $i;
@@ -118,7 +128,9 @@ final class Log
     /** The rows shown holding the find bar's query. @return list<int> */
     public function hits(): array
     {
-        if (!$this->finding || $this->find === '') { return []; }
+        if (!$this->finding || $this->find === '') {
+            return [];
+        }
         return array_values(array_filter($this->shown, fn(int $i) => stripos($this->lines[$i], $this->find) !== false));
     }
 }
@@ -126,24 +138,46 @@ final class Log
 $log = new Log();
 
 $openDialog = function () use ($log) {
-    $paths = Dialog::open(new OpenDialogOptions(parent: Window::focused(), title: 'Open a log', defaultPath: '/var/log'));
-    if ($paths) { $log->open($paths[0]); }
+    $paths = Dialog::open(new OpenDialogOptions(
+        parent: Window::focused(),
+        title: 'Open a log',
+        defaultPath: '/var/log',
+    ));
+    if ($paths) {
+        $log->open($paths[0]);
+    }
 };
 $copy = function () use ($log) {
     $line = $log->selectedLine();
-    if ($line !== null) { Pasteboard::setText($line); }
+    if ($line !== null) {
+        Pasteboard::setText($line);
+    }
 };
 App::setMenu(new Menu([
     new MenuItem(role: 'appMenu'),
-    new MenuItem('File', submenu: [new MenuItem('Open…', $openDialog, 'CmdOrCtrl+O'), MenuItem::separator(), new MenuItem(role: 'close')]),
-    new MenuItem('Edit', submenu: [new MenuItem(role: 'copy'), new MenuItem('Copy Line', $copy, 'CmdOrCtrl+Shift+C'), new MenuItem(role: 'paste'), new MenuItem(role: 'selectAll')]),
+    new MenuItem('File', submenu: [
+        new MenuItem('Open…', $openDialog, 'CmdOrCtrl+O'),
+        MenuItem::separator(),
+        new MenuItem(role: 'close'),
+    ]),
+    new MenuItem('Edit', submenu: [
+        new MenuItem(role: 'copy'),
+        new MenuItem('Copy Line', $copy, 'CmdOrCtrl+Shift+C'),
+        new MenuItem(role: 'paste'),
+        new MenuItem(role: 'selectAll'),
+    ]),
     new MenuItem(role: 'windowMenu'),
 ]));
 
 App::setName('Logs');
 App::whenReady(function () use ($log, $argv) {
-    $log->window = new Window(new WindowOptions(title: 'Logs', width: 960, height: 600, stateKey: 'logs',
-        content: Content::file(__DIR__ . '/view.php', $log)));
+    $log->window = new Window(new WindowOptions(
+        title: 'Logs',
+        width: 960,
+        height: 600,
+        stateKey: 'logs',
+        content: Content::file(__DIR__ . '/view.php', $log),
+    ));
     $log->window->on('fileDrop', fn(FileDropEvent $e) => $log->open($e->paths[0])); // drop a file onto the window
     if (isset($argv[1])) {
         $log->open($argv[1]);

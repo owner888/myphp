@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Media;
@@ -8,7 +9,9 @@ final class Bits
 {
     private int $pos = 0;
 
-    public function __construct(private readonly string $s) {}
+    public function __construct(
+        private readonly string $s,
+    ) {}
 
     public function u(int $n): int
     {
@@ -29,7 +32,9 @@ final class Bits
     public function ue(): int
     {
         $zeros = 0;
-        while ($this->u(1) === 0 && $zeros < 32) { $zeros++; }
+        while ($this->u(1) === 0 && $zeros < 32) {
+            $zeros++;
+        }
         return (1 << $zeros) - 1 + $this->u($zeros);
     }
 

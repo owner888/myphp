@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -22,14 +23,17 @@ final class Dock
         if ($state === '') {
             if (self::$view !== null) {
                 ObjC::msg('v:p', $tile, 'setContentView:', null);
-                foreach ([self::$view, self::$icon, self::$track, self::$fill] as $v) { ObjC::msg('v:', $v, 'release'); }
+                foreach ([self::$view, self::$icon, self::$track, self::$fill] as $v) {
+                    ObjC::msg('v:', $v, 'release');
+                }
                 self::$view = self::$icon = self::$track = self::$fill = null;
                 ObjC::msg('v:', $tile, 'display');
             }
             return;
         }
         $size = ObjC::msg('z:', $tile, 'size');
-        $height = 14.0; $inset = 6.0;
+        $height = 14.0;
+        $inset = 6.0;
         if (self::$view === null) {
             $frame = ObjC::rect(0, 0, $size->w, $size->h);
             self::$view = ObjC::msg('p:r', ObjC::alloc('NSView'), 'initWithFrame:', $frame);
@@ -51,7 +55,7 @@ final class Dock
             ObjC::msg('v:p', $tile, 'setContentView:', self::$view);
         }
         ObjC::msg('v:p', self::$icon, 'setImage:', ObjC::msg('p:', $app, 'applicationIconImage'));
-        $tw = $size->w - 2 * $inset;
+        $tw = $size->w - (2 * $inset);
         ObjC::msg('v:r', self::$track, 'setFrame:', ObjC::rect($inset, $inset, $tw, $height));
         if ($state === 'indeterminate') {
             $value = 1.0;
@@ -63,6 +67,14 @@ final class Dock
 
     private static function color(int $r, int $g, int $b, int $a)
     {
-        return ObjC::msg('p:dddd', ObjC::cls('NSColor'), 'colorWithSRGBRed:green:blue:alpha:', $r / 255, $g / 255, $b / 255, $a / 255);
+        return ObjC::msg(
+            'p:dddd',
+            ObjC::cls('NSColor'),
+            'colorWithSRGBRed:green:blue:alpha:',
+            $r / 255,
+            $g / 255,
+            $b / 255,
+            $a / 255,
+        );
     }
 }

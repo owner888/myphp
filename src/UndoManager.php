@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -94,7 +95,10 @@ final class UndoManager
             $this->beginUndoGrouping();
             $this->byEvent = true;
             Host::later(function (): void {
-                if ($this->byEvent && $this->groupingLevel === 1) { $this->byEvent = false; $this->endUndoGrouping(); }
+                if ($this->byEvent && $this->groupingLevel === 1) {
+                    $this->byEvent = false;
+                    $this->endUndoGrouping();
+                }
             });
         }
         $this->open['actions'][] = $handler;
@@ -220,7 +224,9 @@ final class UndoManager
         }
         $this->checking = true;
         try {
-            foreach ($this->checkpoints as $fn) { $fn(); }
+            foreach ($this->checkpoints as $fn) {
+                $fn();
+            }
         } finally {
             $this->checking = false;
         }
@@ -235,14 +241,16 @@ final class UndoManager
     /** @param array{actions: list<Closure>, name: string} $group */
     private function run(array $group, bool $undoing): void
     {
-        $undoing ? $this->isUndoing = true : $this->isRedoing = true;
+        $undoing ? ($this->isUndoing = true) : ($this->isRedoing = true);
         $this->beginUndoGrouping();
         $this->open['name'] = $group['name'];
         try {
-            foreach (array_reverse($group['actions']) as $action) { $action(); }
+            foreach (array_reverse($group['actions']) as $action) {
+                $action();
+            }
         } finally {
             $this->endUndoGrouping();
-            $undoing ? $this->isUndoing = false : $this->isRedoing = false;
+            $undoing ? ($this->isUndoing = false) : ($this->isRedoing = false);
         }
     }
 }

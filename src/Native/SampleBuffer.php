@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -14,7 +15,9 @@ use FFI\CData;
  */
 final class SampleBuffer
 {
-    public function __construct(public readonly CData $buffer) {}
+    public function __construct(
+        public readonly CData $buffer,
+    ) {}
 
     public function __destruct()
     {

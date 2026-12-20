@@ -1,8 +1,11 @@
 <?php
+
 // The state of examples/data-notes and its actions: the view (view.php) reads it and calls them.
 declare(strict_types=1);
 
-use MyPHP\Data\{ModelContext, Query, SortOrder};
+use MyPHP\Data\ModelContext;
+use MyPHP\Data\Query;
+use MyPHP\Data\SortOrder;
 
 final class Notes
 {
@@ -21,12 +24,20 @@ final class Notes
     /** The alert asking before the folder chosen is deleted, with its notes. */
     public bool $deletingFolder = false;
 
-    public function __construct(public readonly ModelContext $context)
-    {
+    public function __construct(
+        public readonly ModelContext $context,
+    ) {
         $this->folders = new Query(Folder::class, in: $context, sort: 'name');
-        $this->notes = new Query(Note::class, in: $context, sort: 'created', order: SortOrder::reverse,
-            filter: fn(Note $n) => ($this->search === '' || str_contains(strtolower($n->title), strtolower($this->search)))
-                && ($this->folderId === 0 || $n->folder === $this->folder()));
+        $this->notes = new Query(
+            Note::class,
+            in: $context,
+            sort: 'created',
+            order: SortOrder::reverse,
+            filter: fn(Note $n) => (
+                ($this->search === '' || str_contains(strtolower($n->title), strtolower($this->search)))
+                && ($this->folderId === 0 || $n->folder === $this->folder())
+            ),
+        );
     }
 
     /** The note shown, null when none is. */

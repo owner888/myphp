@@ -1,4 +1,5 @@
 <?php
+
 // The smallest MyPHP app: one window and one PHP
 // method called from the page. A project would have `myphp dev` write a
 // typed client for it; this one calls the untyped window.myphp.call to stay
@@ -6,10 +7,13 @@
 // Run: myphp run -d macos examples/hello
 declare(strict_types=1);
 
-use MyPHP\{App, Ipc, Window, WindowOptions};
+use MyPHP\App;
+use MyPHP\Ipc;
+use MyPHP\Window;
+use MyPHP\WindowOptions;
 
 // MyPHP, and its declarative views (VStack, Text…): loaded already in a phone's app, whose launcher loads them
-class_exists(\MyPHP\App::class) || require __DIR__ . '/../../src/autoload.php';
+class_exists(\MyPHP\App::class) || (require __DIR__ . '/../../src/autoload.php');
 
 /** Callable from the page. */
 final class Greeter

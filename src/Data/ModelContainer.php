@@ -1,12 +1,16 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Data;
 
 use InvalidArgumentException;
+use MyPHP\App;
+use MyPHP\Logger;
+use MyPHP\PathName;
+use MyPHP\Plugins\Sqlite\DB;
+use MyPHP\Plugins\Sqlite\Sqlite;
 use RuntimeException;
-use MyPHP\{App, Logger, PathName};
-use MyPHP\Plugins\Sqlite\{DB, Sqlite};
 
 /**
  * The store of an app's models, as SwiftData's ModelContainer: a SQLite
@@ -36,7 +40,9 @@ final class ModelContainer
         get {
             if ($this->main === null) {
                 $this->main = new ModelContext($this, autosaveEnabled: true);
-                if ($this->isUndoEnabled) { $this->main->undoManager = App::undoManager(); }
+                if ($this->isUndoEnabled) {
+                    $this->main->undoManager = App::undoManager();
+                }
             }
             return $this->main;
         }
@@ -52,7 +58,7 @@ final class ModelContainer
     /** @param list<class-string> $for */
     public function __construct(
         array $for,
-        public readonly ModelConfiguration $configuration = new ModelConfiguration,
+        public readonly ModelConfiguration $configuration = new ModelConfiguration(),
         /** Whether the main context's changes can be undone, in App::undoManager() (the Edit menu's Undo and Redo). */
         public readonly bool $isUndoEnabled = false,
     ) {
@@ -67,12 +73,14 @@ final class ModelContainer
             default => App::path(PathName::UserData) . '/default.store',
         };
         $this->db = Sqlite::open($path);
-        $this->files = $path === ':memory:' ? null : dirname($path) . '/.' . pathinfo($path, PATHINFO_FILENAME) . '_SUPPORT/_EXTERNAL_DATA';
+        $this->files = $path === ':memory:'
+            ? null
+            : dirname($path) . '/.' . pathinfo($path, PATHINFO_FILENAME) . '_SUPPORT/_EXTERNAL_DATA';
         $this->db->transaction(function (DB $db) use ($schemas): void {
             foreach ($schemas as $s) {
                 $db->execute($s->create());
                 $info = $db->query('PRAGMA table_info(' . Schema::quote($s->table) . ')');
-                $have = array_column($info->values, (int)array_search('name', $info->columns, true));
+                $have = array_column($info->values, (int) array_search('name', $info->columns, true));
                 foreach (array_diff(array_keys($s->columns), $have) as $name) {
                     if (in_array($s->originalNames[$name] ?? null, $have, true)) { // renamed: the column keeps its values
                         $db->execute($s->renameColumn($name));
@@ -87,7 +95,9 @@ final class ModelContainer
                 }
             }
             foreach ($schemas as $s) {
-                foreach ($s->joinDefinitions() as $sql) { $db->execute($sql); } // a many-to-many's pairs: its two sides make the same table, once
+                foreach ($s->joinDefinitions() as $sql) {
+                    $db->execute($sql);
+                } // a many-to-many's pairs: its two sides make the same table, once
             }
         });
         $this->sweep($schemas);
@@ -97,10 +107,16 @@ final class ModelContainer
     public function externalData(string $name): string
     {
         if ($this->files === null) {
-            return $this->memory[$name] ?? throw new RuntimeException("data: the external data $name is gone from the store");
+            return (
+                $this->memory[$name] ?? throw new RuntimeException(
+                    "data: the external data $name is gone from the store",
+                )
+            );
         }
         $bytes = @file_get_contents("{$this->files}/$name");
-        return $bytes === false ? throw new RuntimeException("data: the external data $name is gone from {$this->files}") : $bytes;
+        return $bytes === false
+            ? throw new RuntimeException("data: the external data $name is gone from {$this->files}")
+            : $bytes;
     }
 
     /** @internal writes $bytes, a Blob of the column $column of the table $table, to a new file, whose name it gives: theirs, then a UUID's hex */
@@ -145,7 +161,15 @@ final class ModelContainer
         foreach ($schemas as $s) {
             foreach ($s->externals() as $col) {
                 $prefixes[] = "{$s->table}.$col.";
-                foreach ($this->db->query('SELECT ' . Schema::quote($col) . ' FROM ' . Schema::quote($s->table) . ' WHERE ' . Schema::quote($col) . ' IS NOT NULL')->values as [$name]) {
+                foreach ($this->db->query(
+                    'SELECT '
+                    . Schema::quote($col)
+                    . ' FROM '
+                    . Schema::quote($s->table)
+                    . ' WHERE '
+                    . Schema::quote($col)
+                    . ' IS NOT NULL',
+                )->values as [$name]) {
                     $named[$name] = true;
                 }
             }

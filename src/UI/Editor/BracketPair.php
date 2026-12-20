@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
@@ -7,5 +8,9 @@ namespace MyPHP\UI\Editor;
 final class BracketPair
 {
     /** @param list<int> $notIn kinds of tokens in which typing $open does not close it, as a quote typed in a string */
-    public function __construct(public readonly string $open, public readonly string $close, public readonly array $notIn = []) {}
+    public function __construct(
+        public readonly string $open,
+        public readonly string $close,
+        public readonly array $notIn = [],
+    ) {}
 }

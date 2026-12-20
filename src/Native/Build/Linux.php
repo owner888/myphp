@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native\Build;
@@ -89,8 +90,11 @@ final class Linux
         if (is_bool($c['linux']['webview'] ?? null)) {
             return $c['linux']['webview'];
         }
-        return ($c['frontendDist'] ?? '') !== ''
-            || preg_match('/\b(html|url)\s*:|\bPageOptions\b|->(newWebView|webView|loadURL|loadHTML)\s*\(/', $sources) === 1;
+        return (
+            ($c['frontendDist'] ?? '') !== ''
+            || preg_match('/\b(html|url)\s*:|\bPageOptions\b|->(newWebView|webView|loadURL|loadHTML)\s*\(/', $sources)
+            === 1
+        );
     }
 
     /**
@@ -137,7 +141,9 @@ final class Linux
             }
             $b .= "  </mime-type>\n";
         }
-        return $b === '' ? '' : "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<mime-info xmlns=\"http://www.freedesktop.org/standards/shared-mime-info\">\n$b</mime-info>\n";
+        return $b === ''
+            ? ''
+            : "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<mime-info xmlns=\"http://www.freedesktop.org/standards/shared-mime-info\">\n$b</mime-info>\n";
     }
 
     /**
@@ -150,12 +156,14 @@ final class Linux
      */
     public static function desktopEntry(array $c, string $exec, string $icon, array $langs = []): string
     {
-        $categories = ($c['linux']['categories'] ?? []) ?: ['Utility'];
-        $comment = (string)($c['linux']['comment'] ?? '');
+        $categories = $c['linux']['categories'] ?? [] ?: ['Utility'];
+        $comment = (string) ($c['linux']['comment'] ?? '');
         $localized = function (string $key, string $value, int $field) use ($langs): string {
-            $out = ''; $seen = [];
+            $out = '';
+            $seen = [];
             foreach ($langs as $l) {
-                $v = $l[$field]; $locale = self::desktopTag($l[0]);
+                $v = $l[$field];
+                $locale = self::desktopTag($l[0]);
                 if ($v === '' || $v === $value || isset($seen[$locale])) {
                     continue;
                 }
@@ -211,7 +219,8 @@ final class Linux
                 $region = $script === 'Hant' ? 'TW' : 'CN';
             }
         } elseif ($script !== '' && $script !== self::likelyScript($lang)) {
-            $modifier = ['Latn' => 'latin', 'Cyrl' => 'cyrillic', 'Arab' => 'arabic', 'Deva' => 'devanagari'][$script] ?? '';
+            $modifier =
+                ['Latn' => 'latin', 'Cyrl' => 'cyrillic', 'Arab' => 'arabic', 'Deva' => 'devanagari'][$script] ?? '';
         }
         return $lang . (strlen($region) === 2 ? "_$region" : '') . ($modifier !== '' ? "@$modifier" : '');
     }
@@ -259,18 +268,31 @@ final class Linux
      */
     public static function info(array $c, string $executable, bool $production): array
     {
-        $d = ['CFBundleName' => $c['name'], 'CFBundleDisplayName' => $c['name'], 'CFBundleIdentifier' => $c['identifier'],
-            'CFBundleVersion' => $c['version'], 'CFBundleShortVersionString' => $c['version'], 'CFBundleExecutable' => $executable];
+        $d = [
+            'CFBundleName' => $c['name'],
+            'CFBundleDisplayName' => $c['name'],
+            'CFBundleIdentifier' => $c['identifier'],
+            'CFBundleVersion' => $c['version'],
+            'CFBundleShortVersionString' => $c['version'],
+            'CFBundleExecutable' => $executable,
+        ];
         $docs = [];
         foreach ($c['fileAssociations'] ?? [] as $fa) {
-            $docs[] = ['CFBundleTypeName' => ($fa['name'] ?? '') !== '' ? $fa['name'] : strtoupper($fa['ext'][0]) . ' file', 'CFBundleTypeRole' => ($fa['role'] ?? '') !== '' ? $fa['role'] : 'Editor',
-                'CFBundleTypeExtensions' => array_values($fa['ext']), 'CFBundleTypeMIMETypes' => [self::mimeType($c, $fa)[0]]];
+            $docs[] = [
+                'CFBundleTypeName' => ($fa['name'] ?? '') !== '' ? $fa['name'] : strtoupper($fa['ext'][0]) . ' file',
+                'CFBundleTypeRole' => ($fa['role'] ?? '') !== '' ? $fa['role'] : 'Editor',
+                'CFBundleTypeExtensions' => array_values($fa['ext']),
+                'CFBundleTypeMIMETypes' => [self::mimeType($c, $fa)[0]],
+            ];
         }
         if ($docs !== []) {
             $d['CFBundleDocumentTypes'] = $docs;
         }
         if (($c['urlSchemes'] ?? []) !== []) {
-            $d['CFBundleURLTypes'] = [['CFBundleURLName' => $c['identifier'], 'CFBundleURLSchemes' => array_values($c['urlSchemes'])]];
+            $d['CFBundleURLTypes'] = [[
+                'CFBundleURLName' => $c['identifier'],
+                'CFBundleURLSchemes' => array_values($c['urlSchemes']),
+            ]];
         }
         if ($production) {
             $d['MyPHPProduction'] = true;
@@ -340,7 +362,10 @@ final class Linux
     /** The entries of the app that packages install in /opt/<slug>: all but the desktop entry, the icon and the MIME package. @param list<string> $app @return list<string> */
     public static function optEntries(array $app, string $name): array
     {
-        return array_values(array_filter($app, fn(string $e) => !str_ends_with($e, '.desktop') && $e !== "$name.png" && $e !== "$name.xml"));
+        return array_values(array_filter(
+            $app,
+            fn(string $e) => !str_ends_with($e, '.desktop') && $e !== "$name.png" && $e !== "$name.xml",
+        ));
     }
 
     /** linux.command's names checked, as the reference implementation's loadConfig checks them. @return list<string> */
@@ -350,11 +375,17 @@ final class Linux
             $command === null, $command === '' => [],
             is_string($command) => [$command],
             is_array($command) && array_is_list($command) => $command,
-            default => throw new RuntimeException('linux.command is a command name, or a list of them, not ' . json_encode($command)),
+            default => throw new RuntimeException(
+                'linux.command is a command name, or a list of them, not ' . json_encode($command),
+            ),
         };
         foreach ($names as $i => $n) {
             if (!is_string($n) || preg_match(self::COMMAND, $n) !== 1) {
-                throw new RuntimeException('linux.command ' . json_encode($n) . ' is not a command name (a letter or digit, then letters, digits, ., _, + or -)');
+                throw new RuntimeException(
+                    'linux.command '
+                    . json_encode($n)
+                    . ' is not a command name (a letter or digit, then letters, digits, ., _, + or -)',
+                );
             }
             if (in_array($n, array_slice($names, 0, $i), true)) {
                 throw new RuntimeException("linux.command names \"$n\" twice");

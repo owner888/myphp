@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -18,6 +19,6 @@ enum DevTools
     /** Whether the tools are on, as the app runs now. */
     public function on(): bool
     {
-        return $this === self::Enabled || ($this === self::Auto && App::isDev());
+        return $this === self::Enabled || $this === self::Auto && App::isDev();
     }
 }

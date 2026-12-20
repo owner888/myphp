@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\WebSocket;
@@ -19,7 +20,7 @@ final class WebSocket
     /** The plugin with the default options. */
     public static function plugin(): Plugin
     {
-        return self::new(new Options);
+        return self::new(new Options());
     }
 
     /** The plugin with options. */

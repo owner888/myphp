@@ -1,12 +1,23 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Updater\Native;
 
 use Closure;
 use MyPHP\App;
-use MyPHP\Plugins\Updater\{Checker, Session, Text};
-use MyPHP\UI\{Content, Context, Font, Image, Key, Node, ScrollState, Span, Theme};
+use MyPHP\Plugins\Updater\Checker;
+use MyPHP\Plugins\Updater\Session;
+use MyPHP\Plugins\Updater\Text;
+use MyPHP\UI\Content;
+use MyPHP\UI\Context;
+use MyPHP\UI\Font;
+use MyPHP\UI\Image;
+use MyPHP\UI\Key;
+use MyPHP\UI\Node;
+use MyPHP\UI\ScrollState;
+use MyPHP\UI\Span;
+use MyPHP\UI\Theme;
 use RuntimeException;
 
 /**
@@ -19,7 +30,15 @@ use RuntimeException;
 final class UpdateWindow
 {
     /** The room around the window's content and between its parts, in points, as in the web page. */
-    public const PAD_TOP = 18, PAD_SIDE = 20, PAD_BOTTOM = 20, ICON_SIZE = 64, ICON_GAP = 18, FOOT_GAP = 12, ASIDE_GAP = 40;
+    public const
+        PAD_TOP = 18,
+        PAD_SIDE = 20,
+        PAD_BOTTOM = 20,
+        ICON_SIZE = 64,
+        ICON_GAP = 18,
+        FOOT_GAP = 12,
+        ASIDE_GAP = 40
+    ;
 
     /** @var Closure(int, string, bool): void answers a prompt: the session's respond */
     public Closure $respond;
@@ -37,8 +56,11 @@ final class UpdateWindow
     /** @var array{0: int, 1: int} */
     private array $fitted = [0, 0];
 
-    public function __construct(private readonly Session $s, private readonly Text $texts, public ?Image $icon)
-    {
+    public function __construct(
+        private readonly Session $s,
+        private readonly Text $texts,
+        public ?Image $icon,
+    ) {
         $this->respond = fn(int $prompt, string $action, bool $automatic) => $s->respond($prompt, $action, $automatic);
         $this->fit = fn(int $w, int $h) => App::later(fn() => $s->fitContent($w, $h));
     }
@@ -47,7 +69,9 @@ final class UpdateWindow
     public static function open(Checker $u, Session $s): void
     {
         $w = self::for($u, $s);
-        $win = $s->newWindow(Content::view(static fn() => \Representable(static fn(Context $c) => $w->view($c), fills: true)));
+        $win = $s->newWindow(Content::view(static fn() => \Representable(static fn(Context $c) => $w->view(
+            $c,
+        ), fills: true)));
         Session::present($win, $s->user);
     }
 
@@ -78,25 +102,29 @@ final class UpdateWindow
         $c->theme = $t;
         $this->keys($c, $v);
 
-        $root = $c->column(0, self::FOOT_GAP, 1, $t->background)->padding(self::PAD_TOP, self::PAD_SIDE, self::PAD_BOTTOM);
-          $top = $this->row($c, self::ICON_GAP)->alignItems(!empty($v['release']) ? Node::STRETCH : Node::START);
-          $top->grow = 1;
-            if ($this->icon !== null) {
-                $c->image($this->icon, self::ICON_SIZE, self::ICON_SIZE)->shrink(0)->alignSelf(Node::START);
-            }
-            $body = $c->column(0, 0, 1);
-              $this->body($c, $t, $v);
-            $c->end();
-          $c->end();
-          $this->row($c, 10)->shrink(0);
-            $aside = $this->row($c, 10)->shrink(0);
-              $this->buttons($c, $t, $v, true);
-            $c->end();
-            $c->spacer();
-            $buttons = $this->row($c, 10)->shrink(0);
-              $this->buttons($c, $t, $v, false);
-            $c->end();
-          $c->end();
+        $root = $c->column(0, self::FOOT_GAP, 1, $t->background)->padding(
+            self::PAD_TOP,
+            self::PAD_SIDE,
+            self::PAD_BOTTOM,
+        );
+        $top = $this->row($c, self::ICON_GAP)->alignItems(!empty($v['release']) ? Node::STRETCH : Node::START);
+        $top->grow = 1;
+        if ($this->icon !== null) {
+            $c->image($this->icon, self::ICON_SIZE, self::ICON_SIZE)->shrink(0)->alignSelf(Node::START);
+        }
+        $body = $c->column(0, 0, 1);
+        $this->body($c, $t, $v);
+        $c->end();
+        $c->end();
+        $this->row($c, 10)->shrink(0);
+        $aside = $this->row($c, 10)->shrink(0);
+        $this->buttons($c, $t, $v, true);
+        $c->end();
+        $c->spacer();
+        $buttons = $this->row($c, 10)->shrink(0);
+        $this->buttons($c, $t, $v, false);
+        $c->end();
+        $c->end();
         $c->end();
         $this->fitContent($c, $v, $body, $aside, $buttons);
         return $root;
@@ -124,13 +152,13 @@ final class UpdateWindow
      */
     private function body(Context $c, Theme $t, array $v): void
     {
-        $small = $t->fontSize * 11 / 13;
+        $small = ($t->fontSize * 11) / 13;
         self::para($c->key('title'), $v['title'])->bold()->margin(0, 0, 4, 0);
         if (($v['message'] ?? '') !== '') {
             self::para($c->key('message'), $v['message'])->margin(0, 0, 6, 0);
         }
         if (!empty($v['bar'])) {
-            $bar = $c->key('bar')->progress((float)$v['progress'], 0)->margin(6, 0, 4, 0);
+            $bar = $c->key('bar')->progress((float) $v['progress'], 0)->margin(6, 0, 4, 0);
             if ($this->texts->rtl) {
                 $bar->reverse();
             }
@@ -140,20 +168,20 @@ final class UpdateWindow
         }
         if (($v['notes'] ?? []) !== []) {
             $c->key('notes')->column(0, 0, 1)->margin(6, 0, 0, 0);
-              $c->text($this->texts->s->releaseNotes, $small, style: Font::BOLD)->margin(0, 0, 4, 0);
-              $panel = $c->column(0, 0, 1, Notes::panel($t))->border(1, $t->border)->padding(8, 12);
-              $panel->scroll($c->runtime?->local($panel->id, fn() => new ScrollState) ?? new ScrollState);
-                Notes::build($c, $t, $v['notes']);
-              $c->end();
+            $c->text($this->texts->s->releaseNotes, $small, style: Font::BOLD)->margin(0, 0, 4, 0);
+            $panel = $c->column(0, 0, 1, Notes::panel($t))->border(1, $t->border)->padding(8, 12);
+            $panel->scroll($c->runtime?->local($panel->id, fn() => new ScrollState()) ?? new ScrollState());
+            Notes::build($c, $t, $v['notes']);
+            $c->end();
             $c->end();
         }
         if (!empty($v['checkbox'])) {
             $c->key('checkbox');
             $this->row($c)->margin(10, 0, 0, 0);
-              $box = $c->checkbox($this->texts->s->automaticDownloads, $this->checked);
-              if ($this->texts->rtl) {
-                  $box->reverse();
-              }
+            $box = $c->checkbox($this->texts->s->automaticDownloads, $this->checked);
+            if ($this->texts->rtl) {
+                $box->reverse();
+            }
             $c->end();
         }
     }
@@ -161,7 +189,7 @@ final class UpdateWindow
     /** Builds the buttons of the view set aside, or the others. @param array<string, mixed> $v */
     private function buttons(Context $c, Theme $t, array $v, bool $aside): void
     {
-        $height = round($t->fontSize * 24 / 13);
+        $height = round(($t->fontSize * 24) / 13);
         foreach ($v['buttons'] as $b) {
             if (!empty($b['aside']) !== $aside) {
                 continue;
@@ -183,7 +211,10 @@ final class UpdateWindow
     private function keys(Context $c, array $v): void
     {
         foreach ($v['buttons'] as $b) {
-            if (!empty($b['cancel']) && $c->shortcut(Key::ESCAPE) || !empty($b['default']) && ($c->shortcut(Key::RETURN) || $c->shortcut(Key::ENTER))) {
+            if (
+                !empty($b['cancel']) && $c->shortcut(Key::ESCAPE)
+                || !empty($b['default']) && ($c->shortcut(Key::RETURN) || $c->shortcut(Key::ENTER))
+            ) {
                 $this->respond($v, $b);
             }
         }
@@ -213,7 +244,17 @@ final class UpdateWindow
      */
     private function fitContent(Context $c, array $v, Node $body, Node $aside, Node $buttons): void
     {
-        $l = [$v['prompt'], $v['title'], $v['message'] ?? '', $v['detail'] ?? '', !empty($v['bar']), !empty($v['checkbox']), !empty($v['release']), $c->width, $c->height];
+        $l = [
+            $v['prompt'],
+            $v['title'],
+            $v['message'] ?? '',
+            $v['detail'] ?? '',
+            !empty($v['bar']),
+            !empty($v['checkbox']),
+            !empty($v['release']),
+            $c->width,
+            $c->height,
+        ];
         if ($l !== $this->built) {
             // Measure the layout of this frame in the next.
             $this->built = $l;
@@ -231,7 +272,7 @@ final class UpdateWindow
         if ($this->icon !== null) {
             $height = max($height, self::PAD_TOP + self::ICON_SIZE + self::FOOT_GAP + max($ah, $fh) + self::PAD_BOTTOM);
         }
-        $size = [(int)ceil($width), (int)ceil($height)];
+        $size = [(int) ceil($width), (int) ceil($height)];
         if ($size !== $this->fitted) {
             $this->fitted = $size;
             ($this->fit)(...$size);
@@ -243,20 +284,26 @@ final class UpdateWindow
     {
         $t = clone $base;
         if ($t->dark) {
-            $t->background = (int)hexdec(substr(Session::DARK, 1));
+            $t->background = (int) hexdec(substr(Session::DARK, 1));
             $t->surface = 0x5b5b5f;
             $t->border = Theme::mix($t->background, 0xffffff, 0.15);
             [$t->text, $t->textMuted] = [0xf5f5f7, 0x98989d];
             $t->accent = 0x0a84ff;
         } else {
-            $t->background = (int)hexdec(substr(Session::LIGHT, 1));
+            $t->background = (int) hexdec(substr(Session::LIGHT, 1));
             $t->surface = 0xffffff;
             $t->border = Theme::mix($t->background, 0x000000, 0.15);
             [$t->text, $t->textMuted] = [0x1d1d1f, 0x6e6e73];
             $t->accent = 0x007aff;
         }
-        [$t->surfaceHover, $t->surfacePressed] = [Theme::mix($t->surface, 0x000000, 0.05), Theme::mix($t->surface, 0x000000, 0.1)];
-        [$t->accentHover, $t->accentPressed] = [Theme::mix($t->accent, 0x000000, 0.08), Theme::mix($t->accent, 0x000000, 0.16)];
+        [$t->surfaceHover, $t->surfacePressed] = [
+            Theme::mix($t->surface, 0x000000, 0.05),
+            Theme::mix($t->surface, 0x000000, 0.1),
+        ];
+        [$t->accentHover, $t->accentPressed] = [
+            Theme::mix($t->accent, 0x000000, 0.08),
+            Theme::mix($t->accent, 0x000000, 0.16),
+        ];
         [$t->selection, $t->selectionAlpha, $t->focus, $t->focusAlpha] = [$t->accent, 0.25, $t->accent, 0.55];
         return $t;
     }

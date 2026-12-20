@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Data;
@@ -6,9 +7,10 @@ namespace MyPHP\Data;
 use InvalidArgumentException;
 use MyPHP\App;
 use MyPHP\Native\Docs\Host;
-use MyPHP\Plugins\Sqlite\{Blob, DB};
-use MyPHP\UndoManager;
+use MyPHP\Plugins\Sqlite\Blob;
+use MyPHP\Plugins\Sqlite\DB;
 use MyPHP\UI\Reactive\Observer;
+use MyPHP\UndoManager;
 use RuntimeException;
 use WeakMap;
 use WeakReference;
@@ -69,11 +71,15 @@ final class ModelContext
                 $ref = WeakReference::create($this);
                 $value->onCheckpoint(static function () use ($ref, $value): void {
                     $c = $ref->get();
-                    if ($c !== null && $c->undoManager === $value) { $c->registerEdits(); }
+                    if ($c !== null && $c->undoManager === $value) {
+                        $c->registerEdits();
+                    }
                 });
             }
             $this->undoState = new WeakMap();
-            foreach ([...array_values($this->inserted), ...$this->savedModels()] as $m) { $this->undoState[$m] = Schema::of($m::class)->values($m); }
+            foreach ([...array_values($this->inserted), ...$this->savedModels()] as $m) {
+                $this->undoState[$m] = Schema::of($m::class)->values($m);
+            }
         }
     }
 
@@ -118,13 +124,17 @@ final class ModelContext
     private bool $ticking = false;
     private bool $pending = false;
 
-    public function __construct(public readonly ModelContainer $container, bool $autosaveEnabled = false)
-    {
+    public function __construct(
+        public readonly ModelContainer $container,
+        bool $autosaveEnabled = false,
+    ) {
         $this->saved = new WeakMap();
         $this->members = new WeakMap();
         $this->undoState = new WeakMap();
         $ref = WeakReference::create($this);
-        $save = static function () use ($ref): void { $ref->get()?->autosave(); };
+        $save = static function () use ($ref): void {
+            $ref->get()?->autosave();
+        };
         App::onDidResignActive($save);
         App::onQuit($save);
         $this->autosaveEnabled = $autosaveEnabled;
@@ -138,13 +148,17 @@ final class ModelContext
             return;
         }
         if ($s->idOf($model) !== null) {
-            throw new InvalidArgumentException('data: the ' . $model::class . ' ' . $s->idOf($model) . " is another context's");
+            throw new InvalidArgumentException(
+                'data: the ' . $model::class . ' ' . $s->idOf($model) . " is another context's",
+            );
         }
         $this->inserted[spl_object_id($model)] = $model;
         if ($this->undoManager !== null) {
             $this->undoState[$model] = $s->values($model);
             $ref = WeakReference::create($this);
-            $this->undoManager->registerUndo(static function () use ($ref, $model): void { $ref->get()?->delete($model); });
+            $this->undoManager->registerUndo(static function () use ($ref, $model): void {
+                $ref->get()?->delete($model);
+            });
         }
         $this->touch($model::class);
         $this->changed();
@@ -163,7 +177,9 @@ final class ModelContext
         }
         if ($this->undoManager !== null) {
             $ref = WeakReference::create($this);
-            $this->undoManager->registerUndo(static function () use ($ref, $model): void { $ref->get()?->undelete($model); });
+            $this->undoManager->registerUndo(static function () use ($ref, $model): void {
+                $ref->get()?->undelete($model);
+            });
         }
         $this->touch($model::class);
         $this->changed();
@@ -183,16 +199,26 @@ final class ModelContext
         $wrote = []; // the files of the Blobs kept in files, written: removed if the save fails
         $gone = []; // the files of the Blobs replaced and deleted: removed once it is done
         try {
-            $this->container->db()->transaction(function (DB $db) use ($inserts, $deletes, &$touched, &$done, &$links, &$wrote, &$gone): void {
+            $this->container->db()->transaction(function (DB $db) use (
+                $inserts,
+                $deletes,
+                &$touched,
+                &$done,
+                &$links,
+                &$wrote,
+                &$gone,
+            ): void {
                 $written = []; // each insert's row as it went in
                 foreach ($inserts as $m) { // every insert first, so that the rows they relate to have ids for the updates
                     $s = Schema::of($m::class);
                     $row = $written[spl_object_id($m)] = $this->files($m, $s, $s->encode($m), $wrote);
-                    $s->setId($m, (int)$db->query($s->insert(), ...$s->bind($row))->values[0][0]);
+                    $s->setId($m, (int) $db->query($s->insert(), ...$s->bind($row))->values[0][0]);
                     $touched[$m::class] = true;
                 }
                 $deleting = [];
-                foreach ($deletes as $m) { $deleting[spl_object_id($m)] = true; }
+                foreach ($deletes as $m) {
+                    $deleting[spl_object_id($m)] = true;
+                }
                 foreach ([...$inserts, ...$this->savedModels()] as $m) { // what changed: to-ones the inserts gave ids to, too
                     if (isset($deleting[spl_object_id($m)])) {
                         continue;
@@ -200,12 +226,21 @@ final class ModelContext
                     $s = Schema::of($m::class);
                     $row = $this->files($m, $s, $s->encode($m), $wrote);
                     $was = $written[spl_object_id($m)] ?? $this->saved[$m]; // an insert's to-ones that named models inserted after it
-                    $names = array_keys(array_filter($row, fn(mixed $v, string $n) => $v !== $was[$n], ARRAY_FILTER_USE_BOTH));
+                    $names = array_keys(array_filter(
+                        $row,
+                        fn(mixed $v, string $n) => $v !== $was[$n],
+                        ARRAY_FILTER_USE_BOTH,
+                    ));
                     if ($names !== []) {
                         $bound = array_combine(array_keys($row), $s->bind($row));
-                        $db->execute($s->update($names), ...[...array_map(fn(string $n) => $bound[$n], $names), $s->idOf($m)]);
+                        $db->execute($s->update($names), ...[
+                            ...array_map(fn(string $n) => $bound[$n], $names),
+                            $s->idOf($m),
+                        ]);
                         foreach (array_intersect($names, $s->externals()) as $n) {
-                            if ($was[$n] !== null) { $gone[] = $was[$n]; }
+                            if ($was[$n] !== null) {
+                                $gone[] = $was[$n];
+                            }
                         }
                         $touched[$m::class] = true;
                     }
@@ -223,15 +258,33 @@ final class ModelContext
                         [$table, $mine, $theirs] = $s->joinTable($name);
                         $now = $this->array($m, $s, $name);
                         $was = $this->members[$m][$name] ?? [];
-                        foreach ([[array_udiff($now, $was, self::cmp(...)), true], [array_udiff($was, $now, self::cmp(...)), false]] as [$changed, $pair]) {
+                        foreach ([
+                            [array_udiff($now, $was, self::cmp(...)), true],
+                            [array_udiff($was, $now, self::cmp(...)), false],
+                        ] as [$changed, $pair]) {
                             foreach ($changed as $e) {
                                 if (isset($deleting[spl_object_id($e)])) {
                                     continue;
                                 }
                                 $ids = [$s->idOf($m), Schema::of($e::class)->idOf($e)];
-                                $db->execute($pair
-                                    ? 'INSERT OR IGNORE INTO ' . Schema::quote($table) . ' (' . Schema::quote($mine) . ', ' . Schema::quote($theirs) . ') VALUES (?, ?)'
-                                    : 'DELETE FROM ' . Schema::quote($table) . ' WHERE ' . Schema::quote($mine) . ' = ? AND ' . Schema::quote($theirs) . ' = ?', ...$ids);
+                                $db->execute(
+                                    $pair
+                                        ? 'INSERT OR IGNORE INTO '
+                                        . Schema::quote($table)
+                                        . ' ('
+                                        . Schema::quote($mine)
+                                        . ', '
+                                        . Schema::quote($theirs)
+                                        . ') VALUES (?, ?)'
+                                        : 'DELETE FROM '
+                                        . Schema::quote($table)
+                                        . ' WHERE '
+                                        . Schema::quote($mine)
+                                        . ' = ? AND '
+                                        . Schema::quote($theirs)
+                                        . ' = ?',
+                                    ...$ids,
+                                );
                                 $links[] = [$m, $name, $e, $pair];
                                 $touched[$m::class] = $touched[$e::class] = true;
                             }
@@ -241,7 +294,14 @@ final class ModelContext
                 foreach ($deletes as $m) {
                     $s = Schema::of($m::class);
                     if ($s->externals() !== []) { // its files, as the store has them: a ghost's are not loaded
-                        $names = $db->query('SELECT ' . implode(', ', array_map(Schema::quote(...), $s->externals())) . ' FROM ' . Schema::quote($s->table) . ' WHERE "id" = ?', $s->idOf($m))->values[0] ?? [];
+                        $names = $db->query(
+                            'SELECT '
+                            . implode(', ', array_map(Schema::quote(...), $s->externals()))
+                            . ' FROM '
+                            . Schema::quote($s->table)
+                            . ' WHERE "id" = ?',
+                            $s->idOf($m),
+                        )->values[0] ?? [];
                         array_push($gone, ...array_filter($names, fn(mixed $f) => $f !== null));
                     }
                     $db->execute($s->delete(), $s->idOf($m));
@@ -249,12 +309,20 @@ final class ModelContext
                 }
             });
         } catch (\Throwable $e) {
-            foreach ($inserts as $m) { Schema::of($m::class)->setId($m, null); } // the rows were not made
-            foreach ($wrote as [, , , $file]) { $this->container->removeExternal($file); }
+            foreach ($inserts as $m) {
+                Schema::of($m::class)->setId($m, null);
+            } // the rows were not made
+            foreach ($wrote as [, , , $file]) {
+                $this->container->removeExternal($file);
+            }
             throw $e;
         }
-        foreach ($wrote as [$m, $name, $blob, $file]) { Schema::of($m::class)->kept($m, $name, $blob, $file); }
-        foreach ($gone as $file) { $this->container->removeExternal($file); }
+        foreach ($wrote as [$m, $name, $blob, $file]) {
+            Schema::of($m::class)->kept($m, $name, $blob, $file);
+        }
+        foreach ($gone as $file) {
+            $this->container->removeExternal($file);
+        }
         foreach ($done as [$m, $row]) {
             if (Schema::of($m::class)->idOf($m) !== null) { // not one an upsert of another took the row of
                 $this->register($m, $row);
@@ -263,11 +331,15 @@ final class ModelContext
         $this->inserted = $this->deleted = [];
         $this->pairsToArrays($links);
         foreach ($deletes as $m) {
-            foreach ($this->forget($m) as $class) { $touched[$class] = true; }
+            foreach ($this->forget($m) as $class) {
+                $touched[$class] = true;
+            }
         }
         $this->toOneToArrays();
         Observer::batch(function () use ($touched): void {
-            foreach (array_keys($touched) as $class) { $this->touch($class); }
+            foreach (array_keys($touched) as $class) {
+                $this->touch($class);
+            }
         });
     }
 
@@ -277,15 +349,21 @@ final class ModelContext
         foreach ($this->saved as $m => $row) {
             $s = Schema::of($m::class);
             $s->decode($m, $row, $this->reference(...), $this->container->externalData(...));
-            foreach ($this->members[$m] ?? [] as $name => $list) { $s->set($m, $name, $list); }
+            foreach ($this->members[$m] ?? [] as $name => $list) {
+                $s->set($m, $name, $list);
+            }
         }
         $this->inserted = $this->deleted = [];
         if ($this->undoManager !== null) { // as Core Data's: what was undoable is no longer what the models are
             $this->undoManager->removeAllActions();
-            foreach ($this->savedModels() as $m) { $this->undoState[$m] = Schema::of($m::class)->values($m); }
+            foreach ($this->savedModels() as $m) {
+                $this->undoState[$m] = Schema::of($m::class)->values($m);
+            }
         }
         Observer::batch(function (): void {
-            foreach ($this->container->schema as $class) { $this->touch($class); }
+            foreach ($this->container->schema as $class) {
+                $this->touch($class);
+            }
         });
     }
 
@@ -304,31 +382,61 @@ final class ModelContext
     {
         $s = Schema::of($d->model);
         [$changed, $without] = $this->pending($d);
-        $store = $changed === [] ? $d // as many of the store's as the models changed could come before
-            : new FetchDescriptor($d->model, $d->predicate, $d->sortBy, $d->fetchLimit === null ? null : $d->fetchOffset + $d->fetchLimit);
+        $store = $changed === []
+            ? $d // as many of the store's as the models changed could come before
+            : new FetchDescriptor(
+                $d->model,
+                $d->predicate,
+                $d->sortBy,
+                $d->fetchLimit === null ? null : $d->fetchOffset + $d->fetchLimit,
+            );
         if ($batchSize !== null) {
-            $sorts = array_values(array_unique(array_filter(array_map(fn(SortDescriptor $x) => $x->keyPath, $d->sortBy), fn(string $k) => $k !== 'id')));
+            $sorts = array_values(array_unique(array_filter(
+                array_map(fn(SortDescriptor $x) => $x->keyPath, $d->sortBy),
+                fn(string $k) => $k !== 'id',
+            )));
             [$sql, $args] = $s->select($store, $without, $store === $d ? [] : $sorts);
             $rows = $this->container->db()->query($sql, ...$args)->values;
             if ($store === $d) {
-                return new FetchResultsCollection($this, $d->model, array_map(fn(array $r) => (int)$r[0], $rows), $batchSize);
+                return new FetchResultsCollection(
+                    $this,
+                    $d->model,
+                    array_map(fn(array $r) => (int) $r[0], $rows),
+                    $batchSize,
+                );
             }
-            $entries = array_map(fn(array $r) => [(int)$r[0], array_combine($sorts, array_slice($r, 1)), (int)$r[0]], $rows);
-            foreach (self::matching($d, $changed) as $m) { $entries[] = [$m, $s->encode($m), $s->idOf($m)]; }
-            return new FetchResultsCollection($this, $d->model, array_slice(self::sorted($d->sortBy, $entries), $d->fetchOffset, $d->fetchLimit), $batchSize);
+            $entries = array_map(fn(array $r) => [
+                (int) $r[0],
+                array_combine($sorts, array_slice($r, 1)),
+                (int) $r[0],
+            ], $rows);
+            foreach (self::matching($d, $changed) as $m) {
+                $entries[] = [$m, $s->encode($m), $s->idOf($m)];
+            }
+            return new FetchResultsCollection(
+                $this,
+                $d->model,
+                array_slice(self::sorted($d->sortBy, $entries), $d->fetchOffset, $d->fetchLimit),
+                $batchSize,
+            );
         }
         [$sql, $args] = $s->select($store, $without);
         $out = $new = [];
         foreach ($this->container->db()->query($sql, ...$args)->values as $values) {
             [$m, $made] = $this->materialize($s, $values);
             $out[] = $m;
-            if ($made) { $new[] = $m; }
+            if ($made) {
+                $new[] = $m;
+            }
         }
         $this->loadArrays($new);
         if ($store === $d) {
             return $out;
         }
-        $entries = array_map(fn(object $m) => [$m, $s->encode($m), $s->idOf($m)], [...$out, ...self::matching($d, $changed)]);
+        $entries = array_map(fn(object $m) => [$m, $s->encode($m), $s->idOf($m)], [
+            ...$out,
+            ...self::matching($d, $changed),
+        ]);
         return array_slice(self::sorted($d->sortBy, $entries), $d->fetchOffset, $d->fetchLimit);
     }
 
@@ -337,7 +445,7 @@ final class ModelContext
     {
         [$changed, $without] = $this->pending($d);
         [$sql, $args] = Schema::of($d->model)->count($d, $without);
-        return (int)$this->container->db()->query($sql, ...$args)->values[0][0] + count(self::matching($d, $changed));
+        return (int) $this->container->db()->query($sql, ...$args)->values[0][0] + count(self::matching($d, $changed));
     }
 
     /**
@@ -354,10 +462,15 @@ final class ModelContext
         }
         $s = Schema::of($class);
         $out = $new = [];
-        foreach ($this->container->db()->query($s->selectWhere('"id" IN (SELECT "value" FROM json_each(?))'), json_encode($ids, JSON_THROW_ON_ERROR))->values as $values) {
+        foreach ($this->container->db()->query(
+            $s->selectWhere('"id" IN (SELECT "value" FROM json_each(?))'),
+            json_encode($ids, JSON_THROW_ON_ERROR),
+        )->values as $values) {
             [$m, $made] = $this->materialize($s, $values);
-            $out[(int)$values[0]] = $m;
-            if ($made) { $new[] = $m; }
+            $out[(int) $values[0]] = $m;
+            if ($made) {
+                $new[] = $m;
+            }
         }
         $this->loadArrays($new);
         return $out;
@@ -385,10 +498,14 @@ final class ModelContext
         $s = Schema::of($d->model);
         $changed = $without = [];
         foreach ($this->inserted as $m) {
-            if ($m::class === $d->model) { $changed[] = $m; }
+            if ($m::class === $d->model) {
+                $changed[] = $m;
+            }
         }
         foreach ($this->deleted as $m) {
-            if ($m::class === $d->model) { $without[] = $s->idOf($m); }
+            if ($m::class === $d->model) {
+                $without[] = $s->idOf($m);
+            }
         }
         foreach ($this->saved as $m => $row) {
             if ($m::class === $d->model && !isset($this->deleted[spl_object_id($m)]) && $s->encode($m) !== $row) {
@@ -402,7 +519,9 @@ final class ModelContext
     /** @param list<object> $models @return list<object> those $d's predicate, run in PHP, matches */
     private static function matching(FetchDescriptor $d, array $models): array
     {
-        return $d->predicate === null ? $models : array_values(array_filter($models, fn(object $m): bool => (bool)($d->predicate)($m)));
+        return $d->predicate === null
+            ? $models
+            : array_values(array_filter($models, fn(object $m): bool => (bool) ($d->predicate)($m)));
     }
 
     /**
@@ -418,7 +537,10 @@ final class ModelContext
         $keys = [];
         foreach ($entries as $i => [, $row, $id]) {
             $id ??= PHP_INT_MAX; // the id it will have is larger than any the store has
-            $keys[$i] = [...array_map(fn(SortDescriptor $d) => $d->keyPath === 'id' ? $id : $row[$d->keyPath], $sortBy), $id];
+            $keys[$i] = [
+                ...array_map(fn(SortDescriptor $d) => $d->keyPath === 'id' ? $id : $row[$d->keyPath], $sortBy),
+                $id,
+            ];
         }
         $dirs = [...array_map(fn(SortDescriptor $d) => $d->order === SortOrder::reverse ? -1 : 1, $sortBy), 1];
         $order = array_keys($entries);
@@ -440,7 +562,11 @@ final class ModelContext
         if ($rank($a) !== $rank($b)) {
             return $rank($a) <=> $rank($b);
         }
-        return match ($rank($a)) { 0 => 0, 1 => $a <=> $b, 2 => strcmp($a, $b) <=> 0 };
+        return match ($rank($a)) {
+            0 => 0,
+            1 => $a <=> $b,
+            2 => strcmp($a, $b) <=> 0,
+        };
     }
 
     /** A change a fetch of $class sees: a Query of it fetches again. */
@@ -461,7 +587,9 @@ final class ModelContext
         if (isset($this->deleted[$key])) {
             unset($this->deleted[$key]);
             $ref = WeakReference::create($this);
-            $this->undoManager?->registerUndo(static function () use ($ref, $m): void { $ref->get()?->delete($m); });
+            $this->undoManager?->registerUndo(static function () use ($ref, $m): void {
+                $ref->get()?->delete($m);
+            });
             $this->touch($m::class);
             $this->changed();
         } else {
@@ -487,14 +615,24 @@ final class ModelContext
             if ($was === null || $was === $now) {
                 continue; // loaded since: as it is is where its changes start
             }
-            $names = array_keys(array_filter($now, fn(mixed $v, string $n) => !array_key_exists($n, $was) || $was[$n] !== $v, ARRAY_FILTER_USE_BOTH));
+            $names = array_keys(array_filter(
+                $now,
+                fn(mixed $v, string $n) => !array_key_exists($n, $was) || $was[$n] !== $v,
+                ARRAY_FILTER_USE_BOTH,
+            ));
             if ($names !== []) {
-                $edits[] = [$m, array_intersect_key($was, array_flip($names)), array_intersect_key($now, array_flip($names))];
+                $edits[] = [
+                    $m,
+                    array_intersect_key($was, array_flip($names)),
+                    array_intersect_key($now, array_flip($names)),
+                ];
             }
         }
         if ($edits !== []) {
             $ref = WeakReference::create($this);
-            $this->undoManager->registerUndo(static function () use ($ref, $edits): void { $ref->get()?->putBack($edits); });
+            $this->undoManager->registerUndo(static function () use ($ref, $edits): void {
+                $ref->get()?->putBack($edits);
+            });
         }
     }
 
@@ -508,15 +646,21 @@ final class ModelContext
         $classes = [];
         foreach ($edits as [$m, $before]) {
             $s = Schema::of($m::class);
-            foreach ($before as $name => $v) { $s->set($m, $name, $v); }
+            foreach ($before as $name => $v) {
+                $s->set($m, $name, $v);
+            }
             $this->undoState[$m] = $s->values($m);
             $classes[$m::class] = true;
         }
         $ref = WeakReference::create($this);
         $back = array_map(fn(array $e) => [$e[0], $e[2], $e[1]], $edits);
-        $this->undoManager?->registerUndo(static function () use ($ref, $back): void { $ref->get()?->putBack($back); });
+        $this->undoManager?->registerUndo(static function () use ($ref, $back): void {
+            $ref->get()?->putBack($back);
+        });
         Observer::batch(function () use ($classes): void {
-            foreach (array_keys($classes) as $class) { $this->touch($class); }
+            foreach (array_keys($classes) as $class) {
+                $this->touch($class);
+            }
         });
         $this->arm();
     }
@@ -526,7 +670,9 @@ final class ModelContext
     {
         $s = Schema::of($m::class);
         if (!in_array($m::class, $this->container->schema, true)) {
-            throw new InvalidArgumentException('data: ' . $m::class . ' is not in its container: make it for the class, or for one that relates to it');
+            throw new InvalidArgumentException(
+                'data: ' . $m::class . ' is not in its container: make it for the class, or for one that relates to it',
+            );
         }
         return $s;
     }
@@ -547,8 +693,10 @@ final class ModelContext
         }
         $s = Schema::of($class);
         $m = $s->ghost($id, function (object $g) use ($s, $id): void {
-            $values = $this->container->db()->query($s->selectWhere('"id" = ?'), $id)->values[0]
-                ?? throw new RuntimeException("data: the {$s->class} $id is gone from the store");
+            $values = $this->container->db()->query(
+                $s->selectWhere('"id" = ?'),
+                $id,
+            )->values[0] ?? throw new RuntimeException("data: the {$s->class} $id is gone from the store");
             $s->decode($g, $s->row($values), $this->reference(...), $this->container->externalData(...));
             $this->register($g, $s->encode($g));
             $this->loadArrays([$g]);
@@ -560,7 +708,7 @@ final class ModelContext
     /** @return array{0: object, 1: bool} the model of select()'s row $values, and whether it was loaded now (a ghost of it too) */
     private function materialize(Schema $s, array $values): array
     {
-        $id = (int)$values[0];
+        $id = (int) $values[0];
         $m = ($this->registered[$s->class][$id] ?? null)?->get();
         if ($m !== null && !$s->isGhost($m)) {
             return [$m, false];
@@ -579,7 +727,9 @@ final class ModelContext
     private function loadArrays(array $models): void
     {
         $byClass = [];
-        foreach ($models as $m) { $byClass[$m::class][] = $m; }
+        foreach ($models as $m) {
+            $byClass[$m::class][] = $m;
+        }
         $new = [];
         foreach ($byClass as $class => $owners) {
             $s = Schema::of($class);
@@ -589,21 +739,39 @@ final class ModelContext
                 if ($s->isManyToMany($name)) { // the pairs, the other side's models ghosts unless loaded: what they relate to loads as they do
                     [$table, $mine, $theirs] = $s->joinTable($name);
                     $byId = [];
-                    foreach ($owners as $owner) { $byId[$s->idOf($owner)] = $owner; }
+                    foreach ($owners as $owner) {
+                        $byId[$s->idOf($owner)] = $owner;
+                    }
                     foreach (array_chunk(array_keys($byId), 500) as $ids) {
-                        $sql = 'SELECT ' . Schema::quote($mine) . ', ' . Schema::quote($theirs) . ' FROM ' . Schema::quote($table)
-                            . ' WHERE ' . Schema::quote($mine) . ' IN (' . implode(', ', array_fill(0, count($ids), '?')) . ') ORDER BY ' . Schema::quote($theirs);
+                        $sql =
+                            'SELECT '
+                            . Schema::quote($mine)
+                            . ', '
+                            . Schema::quote($theirs)
+                            . ' FROM '
+                            . Schema::quote($table)
+                            . ' WHERE '
+                            . Schema::quote($mine)
+                            . ' IN ('
+                            . implode(', ', array_fill(0, count($ids), '?'))
+                            . ') ORDER BY '
+                            . Schema::quote($theirs);
                         foreach ($this->container->db()->query($sql, ...$ids)->values as [$ownerId, $otherId]) {
-                            $lists[spl_object_id($byId[$ownerId])][] = $this->reference($other, (int)$otherId);
+                            $lists[spl_object_id($byId[$ownerId])][] = $this->reference($other, (int) $otherId);
                         }
                     }
                 }
                 foreach ($s->isManyToMany($name) ? [] : array_chunk($owners, 500) as $chunk) {
                     $ids = array_map($s->idOf(...), $chunk);
-                    $sql = $os->selectWhere(Schema::quote($back) . ' IN (' . implode(', ', array_fill(0, count($ids), '?')) . ')') . ' ORDER BY "id"';
+                    $sql =
+                        $os->selectWhere(
+                            Schema::quote($back) . ' IN (' . implode(', ', array_fill(0, count($ids), '?')) . ')',
+                        ) . ' ORDER BY "id"';
                     foreach ($this->container->db()->query($sql, ...$ids)->values as $values) {
                         [$child, $made] = $this->materialize($os, $values);
-                        if ($made) { $new[] = $child; }
+                        if ($made) {
+                            $new[] = $child;
+                        }
                         $owner = $os->get($child, $back);
                         $lists[spl_object_id($owner)][] = $child;
                     }
@@ -651,7 +819,9 @@ final class ModelContext
         }
         if (!isset($this->members[$m])) {
             $lists = [];
-            foreach ($s->toMany as $name => $_) { $lists[$name] = $s->get($m, $name); }
+            foreach ($s->toMany as $name => $_) {
+                $lists[$name] = $s->get($m, $name);
+            }
             $this->members[$m] = $lists;
         }
         $this->arm();
@@ -661,7 +831,9 @@ final class ModelContext
     private function savedModels(): array
     {
         $out = [];
-        foreach ($this->saved as $m => $_) { $out[] = $m; }
+        foreach ($this->saved as $m => $_) {
+            $out[] = $m;
+        }
         return $out;
     }
 
@@ -697,9 +869,15 @@ final class ModelContext
             $m = array_pop($queue);
             $s = Schema::of($m::class);
             $related = array_map(fn(string $n) => $s->get($m, $n), array_keys($s->toOne));
-            foreach (array_keys($s->toMany) as $name) { array_push($related, ...$this->array($m, $s, $name)); }
+            foreach (array_keys($s->toMany) as $name) {
+                array_push($related, ...$this->array($m, $s, $name));
+            }
             foreach ($related as $r) {
-                if ($r !== null && $this->schemaOf($r)->idOf($r) === null && !isset($this->inserted[spl_object_id($r)])) {
+                if (
+                    $r !== null
+                    && $this->schemaOf($r)->idOf($r) === null
+                    && !isset($this->inserted[spl_object_id($r)])
+                ) {
                     $this->inserted[spl_object_id($r)] = $r;
                     $queue[] = $r;
                 }
@@ -714,7 +892,9 @@ final class ModelContext
         [$other] = $s->toMany[$name];
         foreach ($list as $e) {
             if (!$e instanceof $other) {
-                throw new InvalidArgumentException("data: {$s->class}::\$$name holds " . get_debug_type($e) . ", not models of $other");
+                throw new InvalidArgumentException(
+                    "data: {$s->class}::\$$name holds " . get_debug_type($e) . ", not models of $other",
+                );
             }
         }
         return array_values($list);
@@ -746,10 +926,14 @@ final class ModelContext
                 $now = $this->array($owner, $s, $name);
                 $was = $this->members[$owner][$name] ?? [];
                 foreach ($now as $e) {
-                    if (!in_array($e, $was, true) && $os->get($e, $back) !== $owner) { $os->set($e, $back, $owner); } // a change of the array's, undone with it
+                    if (!in_array($e, $was, true) && $os->get($e, $back) !== $owner) {
+                        $os->set($e, $back, $owner);
+                    } // a change of the array's, undone with it
                 }
                 foreach ($was as $e) {
-                    if (!in_array($e, $now, true) && $os->get($e, $back) === $owner) { $os->set($e, $back, null); }
+                    if (!in_array($e, $now, true) && $os->get($e, $back) === $owner) {
+                        $os->set($e, $back, null);
+                    }
                 }
             }
         }
@@ -764,7 +948,9 @@ final class ModelContext
             $s = Schema::of($m::class);
             foreach ($s->toOne as $back => $class) {
                 $o = $s->get($m, $back);
-                if ($o !== null) { $naming[spl_object_id($o)][$m::class . '::' . $back][] = $m; }
+                if ($o !== null) {
+                    $naming[spl_object_id($o)][$m::class . '::' . $back][] = $m;
+                }
             }
         }
         foreach ($owners as $owner) {
@@ -774,9 +960,15 @@ final class ModelContext
                     continue;
                 }
                 $children = $naming[spl_object_id($owner)]["$other::$back"] ?? [];
-                $list = array_values(array_filter($this->array($owner, $s, $name), fn(object $e) => in_array($e, $children, true)));
+                $list = array_values(array_filter($this->array($owner, $s, $name), fn(object $e) => in_array(
+                    $e,
+                    $children,
+                    true,
+                )));
                 foreach ($children as $c) {
-                    if (!in_array($c, $list, true)) { $list[] = $c; }
+                    if (!in_array($c, $list, true)) {
+                        $list[] = $c;
+                    }
                 }
                 $this->keep($owner, $s, $name, $list);
                 $this->members[$owner] = [...($this->members[$owner] ?? []), $name => $list];
@@ -800,12 +992,14 @@ final class ModelContext
             $m = array_pop($queue);
             $s = Schema::of($m::class);
             foreach ($s->toMany as $name => [, , $rule]) {
-                if (!$s->isManyToMany($name) || ($rule !== DeleteRule::cascade && $rule !== DeleteRule::deny)) {
+                if (!$s->isManyToMany($name) || $rule !== DeleteRule::cascade && $rule !== DeleteRule::deny) {
                     continue;
                 }
                 $list = $this->array($m, $s, $name);
                 if ($rule === DeleteRule::deny && $list !== []) {
-                    throw new RuntimeException("data: the {$s->class} " . $s->idOf($m) . " has $name: its delete rule, deny, keeps it");
+                    throw new RuntimeException(
+                        "data: the {$s->class} " . $s->idOf($m) . " has $name: its delete rule, deny, keeps it",
+                    );
                 }
                 foreach ($list as $e) {
                     $key = spl_object_id($e);
@@ -888,7 +1082,11 @@ final class ModelContext
                     continue;
                 }
                 $rule = DeleteRule::nullify;
-                foreach ($s->toMany as [$c, $b, $r]) { if ($c === $class && $b === $back) { $rule = $r; } }
+                foreach ($s->toMany as [$c, $b, $r]) {
+                    if ($c === $class && $b === $back) {
+                        $rule = $r;
+                    }
+                }
                 if ($rule === DeleteRule::noAction) {
                     continue;
                 }

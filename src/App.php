@@ -1,10 +1,14 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
 
 use Closure;
-use MyPHP\UI\{Atlas, Text, Theme, ImageAtlas};
+use MyPHP\UI\Atlas;
+use MyPHP\UI\ImageAtlas;
+use MyPHP\UI\Text;
+use MyPHP\UI\Theme;
 use RuntimeException;
 
 /**
@@ -15,6 +19,7 @@ use RuntimeException;
 final class App
 {
     public const VERSION = '0.85.0';
+
     /** @var list<Closure> */
     private static array $whenReady = [];
     private static bool $ready = false;
@@ -59,7 +64,9 @@ final class App
     {
         foreach ($plugins as $p) {
             if (preg_match('/^[a-z][a-z0-9-]*$/', $p->name) !== 1) {
-                throw new RuntimeException("myphp: plugin name \"{$p->name}\" must be lowercase letters, digits and hyphens, starting with a letter");
+                throw new RuntimeException(
+                    "myphp: plugin name \"{$p->name}\" must be lowercase letters, digits and hyphens, starting with a letter",
+                );
             }
             if ($p->name === 'myphp') {
                 throw new RuntimeException("myphp: plugin name \"{$p->name}\" is reserved");
@@ -70,7 +77,11 @@ final class App
             try {
                 Ipc::usePlugin($p->name, $p->service);
             } catch (RuntimeException $e) {
-                throw new RuntimeException("myphp: plugin {$p->name}: " . preg_replace('/^Ipc: /', '', $e->getMessage()), 0, $e);
+                throw new RuntimeException(
+                    "myphp: plugin {$p->name}: " . preg_replace('/^Ipc: /', '', $e->getMessage()),
+                    0,
+                    $e,
+                );
             }
             if ($p->setup !== null) {
                 try {
@@ -126,7 +137,9 @@ final class App
     /** Undoes registerURLScheme(): not on macOS, where the scheme belongs to the bundle; it throws. */
     public static function unregisterURLScheme(string $scheme): void
     {
-        throw new RuntimeException('myphp: unregisterURLScheme is not supported on macOS: the scheme belongs to the bundle');
+        throw new RuntimeException(
+            'myphp: unregisterURLScheme is not supported on macOS: the scheme belongs to the bundle',
+        );
     }
 
     /** Whether the system opens URLs of $scheme with this app. */
@@ -222,7 +235,9 @@ final class App
     {
         $k = self::$nextQuit++;
         $list[$k] = $fn;
-        return function () use (&$list, $k): void { unset($list[$k]); };
+        return function () use (&$list, $k): void {
+            unset($list[$k]);
+        };
     }
 
     /**
@@ -253,7 +268,7 @@ final class App
         if (self::$quitting) {
             return false;
         }
-        $e = new QuitEvent;
+        $e = new QuitEvent();
         foreach (self::$onBeforeQuit as $fn) {
             $fn($e);
         }
@@ -268,7 +283,7 @@ final class App
                 return false;
             }
         }
-        $will = new QuitEvent;
+        $will = new QuitEvent();
         foreach (self::$onWillQuit as $fn) {
             $fn($will);
         }
@@ -328,18 +343,25 @@ final class App
      */
     public static function onMemoryPressure(Closure $fn): Closure
     {
-        if (PHP_OS_FAMILY === 'Darwin') { Native\MemoryPressure::watch(self::memoryPressureChanged(...)); }
+        if (PHP_OS_FAMILY === 'Darwin') {
+            Native\MemoryPressure::watch(self::memoryPressureChanged(...));
+        }
         return self::listen(self::$onMemoryPressure, $fn);
     }
 
     /** The system's memory pressure as last told (onMemoryPressure), Normal until then. */
-    public static function memoryPressure(): MemoryPressure { return self::$memoryPressure; }
+    public static function memoryPressure(): MemoryPressure
+    {
+        return self::$memoryPressure;
+    }
 
     /** @internal the system told the memory pressure $level */
     public static function memoryPressureChanged(MemoryPressure $level): void
     {
         self::$memoryPressure = $level;
-        foreach (self::$onMemoryPressure as $fn) { $fn($level); }
+        foreach (self::$onMemoryPressure as $fn) {
+            $fn($level);
+        }
         UI\Reactive\Observer::sync();
     }
 
@@ -405,7 +427,7 @@ final class App
             Plugins\Chromium\Runtime::startBundled();
         }
         self::$running = true;
-        self::$startDir = (string)getcwd();
+        self::$startDir = (string) getcwd();
         Native\Login::takeArg();
         if (($out = getenv('MYPHP_GENERATE')) !== false && $out !== '') {
             file_put_contents($out, TypeScript::generate());
@@ -413,12 +435,21 @@ final class App
         }
         // Run from its project in development with MYPHP_AUTOMATION set (myphp screenshot), the app is driven
         // without adding the plugin; an app bundle only when it added it (the reference implementation: linked, outside production builds).
-        if ((string)getenv('MYPHP_AUTOMATION') !== '' && self::isDev() && !self::isPackaged() && !Ipc::pluginUsed('automation')) {
+        if (
+            (string) getenv('MYPHP_AUTOMATION') !== ''
+            && self::isDev()
+            && !self::isPackaged()
+            && !Ipc::pluginUsed('automation')
+        ) {
             self::use(Plugins\Automation\Automation::plugin());
         }
         // myphp screenshot -theme: a run from the project in development shows the appearance MYPHP_THEME names (light, dark), as Theme::setSource.
-        if (($forced = (string)getenv('MYPHP_THEME')) !== '' && self::isDev() && !self::isPackaged()) {
-            \MyPHP\Theme::setSource(ThemeSource::tryFrom($forced) ?? throw new RuntimeException("myphp: MYPHP_THEME=\"$forced\" is not light, dark or system"));
+        if (($forced = (string) getenv('MYPHP_THEME')) !== '' && self::isDev() && !self::isPackaged()) {
+            \MyPHP\Theme::setSource(
+                ThemeSource::tryFrom($forced) ?? throw new RuntimeException(
+                    "myphp: MYPHP_THEME=\"$forced\" is not light, dark or system",
+                ),
+            );
         }
         if (getenv('MYPHP_HOT_RELOAD_ACK') === '1') {
             UI\ViewFile::watch(); // A desktop app without file-backed views can still acknowledge a request.
@@ -439,7 +470,9 @@ final class App
     /** @internal the backend finished launching the app */
     public static function ready(): void
     {
-        if ((Native\Bundle::plist()['MyPHPChromium'] ?? false) === true) { Plugins\Chromium\Runtime::current()->awaitReady(); }
+        if ((Native\Bundle::plist()['MyPHPChromium'] ?? false) === true) {
+            Plugins\Chromium\Runtime::current()->awaitReady();
+        }
         self::$ready = true;
         Locales::start(); // the language the app shows and the user's formats, before the menus and windows show them
         MemoryWatch::start(); // in development: what the process holds, logged every 10 s, and a warning as it nears memory_limit or keeps growing
@@ -488,7 +521,9 @@ final class App
     /** @internal the app became the active one, or stopped being it */
     public static function activeChanged(bool $active): void
     {
-        foreach ($active ? self::$onDidBecomeActive : self::$onDidResignActive as $fn) { $fn(); }
+        foreach ($active ? self::$onDidBecomeActive : self::$onDidResignActive as $fn) {
+            $fn();
+        }
     }
 
     /** @internal the user activated the app again */
@@ -543,7 +578,9 @@ final class App
     /** As UIApplication.isIdleTimerDisabled: keep the display awake until enabled again or the app quits. Call when ready. */
     public static function setIdleTimerDisabled(bool $disabled): void
     {
-        if ($disabled === self::isIdleTimerDisabled()) { return; }
+        if ($disabled === self::isIdleTimerDisabled()) {
+            return;
+        }
         if ($disabled) {
             if (!self::isReady()) {
                 throw new RuntimeException('myphp: setIdleTimerDisabled needs the ready app (App::whenReady)');
@@ -579,10 +616,18 @@ final class App
      */
     public static function setColorScheme(?bool $dark): void
     {
-        $source = match ($dark) { true => ThemeSource::Dark, false => ThemeSource::Light, null => ThemeSource::System };
-        if (\MyPHP\Theme::source() === $source) { return; }
+        $source = match ($dark) {
+            true => ThemeSource::Dark,
+            false => ThemeSource::Light,
+            null => ThemeSource::System,
+        };
+        if (\MyPHP\Theme::source() === $source) {
+            return;
+        }
         \MyPHP\Theme::setSource($source);
-        if (self::$initialized) { self::systemChanged(); }
+        if (self::$initialized) {
+            self::systemChanged();
+        }
     }
 
     /**
@@ -592,7 +637,9 @@ final class App
      */
     public static function setTextScale(?float $scale): void
     {
-        if (self::$textScaleChosen === $scale) { return; }
+        if (self::$textScaleChosen === $scale) {
+            return;
+        }
         self::$textScaleChosen = $scale;
         self::themeChanged();
     }
@@ -601,7 +648,9 @@ final class App
     {
         $dark = self::backend()->theme()->isDark(); // the source Theme::setSource chose, else the system's
         $p = self::preferences();
-        if (self::$textScaleChosen !== null) { $p = new UI\Preferences($p->accent, $p->reduceMotion, $p->highContrast, self::$textScaleChosen); }
+        if (self::$textScaleChosen !== null) {
+            $p = new UI\Preferences($p->accent, $p->reduceMotion, $p->highContrast, self::$textScaleChosen);
+        }
         if (self::isIOS() || self::isAndroid()) {
             return Theme::phone($dark)->follow($p); // UIKit's colors, sizes and 17-point text, the one design on both
         }
@@ -617,7 +666,9 @@ final class App
         \MyPHP\Theme::forget();
         self::themeChanged();
         foreach (Window::all() as $w) {
-            foreach ($w->pages() as $p) { $p->settingsChanged(false); } // the accent and the accessibility settings, which media queries do not tell pages
+            foreach ($w->pages() as $p) {
+                $p->settingsChanged(false);
+            } // the accent and the accessibility settings, which media queries do not tell pages
         }
         \MyPHP\Theme::changed();
     }
@@ -633,31 +684,57 @@ final class App
     }
 
     /** The language the app shows (Locales::locale), a tag of the languages it is written in. */
-    public static function locale(): string { return Locales::locale(); }
+    public static function locale(): string
+    {
+        return Locales::locale();
+    }
 
     /** Makes the app show the language of $tag, or '' to follow the user's languages again (Locales::setLocale). */
-    public static function setLocale(string $tag): void { Locales::setLocale($tag); }
+    public static function setLocale(string $tag): void
+    {
+        Locales::setLocale($tag);
+    }
 
     /** The languages the app is written in, its own first (Locales::setLanguages). */
-    public static function setLanguages(string ...$tags): void { Locales::setLanguages(...$tags); }
+    public static function setLanguages(string ...$tags): void
+    {
+        Locales::setLanguages(...$tags);
+    }
 
     /** @return list<string> */
-    public static function languages(): array { return Locales::languages(); }
+    public static function languages(): array
+    {
+        return Locales::languages();
+    }
 
     /** The languages the user reads, most preferred first (Locales::preferredLanguages). @return list<string> */
-    public static function preferredLanguages(): array { return Locales::preferredLanguages(); }
+    public static function preferredLanguages(): array
+    {
+        return Locales::preferredLanguages();
+    }
 
-    public static function onLocaleChanged(Closure $fn): Closure { return Locales::onLocaleChanged($fn); }
+    public static function onLocaleChanged(Closure $fn): Closure
+    {
+        return Locales::onLocaleChanged($fn);
+    }
 
     /** The user's regional formats (Locales::region). */
-    public static function region(): Region { return Locales::region(); }
+    public static function region(): Region
+    {
+        return Locales::region();
+    }
 
-    public static function onRegionChanged(Closure $fn): Closure { return Locales::onRegionChanged($fn); }
+    public static function onRegionChanged(Closure $fn): Closure
+    {
+        return Locales::onRegionChanged($fn);
+    }
 
     /** Installs the menu bar again: its roles' labels in the language the app shows, its Open Recent menus' documents as they are now. */
     public static function relabelMenus(): void
     {
-        if (self::$ready) { self::installMenu(self::$menu ?? Menu::default()); }
+        if (self::$ready) {
+            self::installMenu(self::$menu ?? Menu::default());
+        }
     }
 
     /** @internal installs the menus in use again once their items changed: the menu bar and the Dock's */
@@ -665,7 +742,9 @@ final class App
     {
         if (self::$ready) {
             self::installMenu(self::$menu ?? Menu::default());
-            if (!self::isIOS() && !self::isAndroid()) { Dock::setMenu(Dock::menu()); } // a phone has no Dock
+            if (!self::isIOS() && !self::isAndroid()) {
+                Dock::setMenu(Dock::menu());
+            } // a phone has no Dock
         }
     }
 
@@ -769,24 +848,34 @@ final class App
         if (isset(self::$paths[$name->value])) {
             return self::$paths[$name->value];
         }
-        $home = (string)getenv('HOME');
+        $home = (string) getenv('HOME');
         $lib = self::devDataHome() ?? "$home/Library";
-        [$dir, $make] = !self::isIOS() && PHP_OS_FAMILY === 'Linux' ? self::xdgPath($name, $home) : (!self::isIOS() && PHP_OS_FAMILY === 'Windows' ? self::windowsPath($name) : match ($name) {
-            PathName::Home => [$home, false],
-            PathName::AppData => ["$lib/Application Support", false],
-            PathName::UserData => ["$lib/Application Support/" . self::name(), true],
-            PathName::Cache => ["$lib/Caches/" . self::name(), true],
-            PathName::Logs => ["$lib/Logs/" . self::name(), true],
-            PathName::Temp => [rtrim(sys_get_temp_dir(), '/'), false],
-            PathName::Resources => [Native\Bundle::resources() ?? dirname((string)realpath($_SERVER['argv'][0] ?? '.')) . '/resources', false],
-            PathName::Exe => [Native\Bundle::command()[0], false],
-            PathName::Desktop => ["$home/Desktop", false],
-            PathName::Documents => ["$home/Documents", false],
-            PathName::Downloads => ["$home/Downloads", false],
-            PathName::Music => ["$home/Music", false],
-            PathName::Pictures => ["$home/Pictures", false],
-            PathName::Videos => ["$home/Movies", false],
-        });
+        [$dir, $make] = !self::isIOS() && PHP_OS_FAMILY === 'Linux'
+            ? self::xdgPath($name, $home)
+            : (
+                !self::isIOS() && PHP_OS_FAMILY === 'Windows'
+                    ? self::windowsPath($name)
+                    : match ($name) {
+                        PathName::Home => [$home, false],
+                        PathName::AppData => ["$lib/Application Support", false],
+                        PathName::UserData => ["$lib/Application Support/" . self::name(), true],
+                        PathName::Cache => ["$lib/Caches/" . self::name(), true],
+                        PathName::Logs => ["$lib/Logs/" . self::name(), true],
+                        PathName::Temp => [rtrim(sys_get_temp_dir(), '/'), false],
+                        PathName::Resources => [
+                            Native\Bundle::resources()
+                            ?? dirname((string) realpath($_SERVER['argv'][0] ?? '.')) . '/resources',
+                            false,
+                        ],
+                        PathName::Exe => [Native\Bundle::command()[0], false],
+                        PathName::Desktop => ["$home/Desktop", false],
+                        PathName::Documents => ["$home/Documents", false],
+                        PathName::Downloads => ["$home/Downloads", false],
+                        PathName::Music => ["$home/Music", false],
+                        PathName::Pictures => ["$home/Pictures", false],
+                        PathName::Videos => ["$home/Movies", false],
+                    }
+            );
         if ($make && !is_dir($dir) && !mkdir($dir, 0755, true) && !is_dir($dir)) {
             throw new RuntimeException("myphp: cannot create $dir");
         }
@@ -801,9 +890,9 @@ final class App
      */
     private static function windowsPath(PathName $name): array
     {
-        $home = (string)getenv('USERPROFILE');
-        $roaming = (string)(getenv('APPDATA') ?: "$home\\AppData\\Roaming");
-        $local = (string)(getenv('LOCALAPPDATA') ?: "$home\\AppData\\Local");
+        $home = (string) getenv('USERPROFILE');
+        $roaming = (string) (getenv('APPDATA') ?: "$home\\AppData\\Roaming");
+        $local = (string) (getenv('LOCALAPPDATA') ?: "$home\\AppData\\Local");
         $exe = Native\Bundle::path() !== null ? Native\Bundle::command()[0] : Native\Bundle::executable();
         return match ($name) {
             PathName::Home => [$home, false],
@@ -812,7 +901,10 @@ final class App
             PathName::Cache => ["$local\\" . self::name(), true],
             PathName::Logs => ["$roaming\\" . self::name() . '\\logs', true],
             PathName::Temp => [rtrim(sys_get_temp_dir(), '\\/'), false],
-            PathName::Resources => [Native\Bundle::resources() ?? dirname((string)realpath($_SERVER['argv'][0] ?? '.')) . '\\resources', false],
+            PathName::Resources => [
+                Native\Bundle::resources() ?? dirname((string) realpath($_SERVER['argv'][0] ?? '.')) . '\\resources',
+                false,
+            ],
             PathName::Exe => [$exe, false],
             PathName::Desktop => ["$home\\Desktop", false],
             PathName::Documents => ["$home\\Documents", false],
@@ -830,10 +922,12 @@ final class App
      */
     private static function xdgPath(PathName $name, string $home): array
     {
-        $config = (string)(getenv('XDG_CONFIG_HOME') ?: "$home/.config");
-        $cache = (string)(getenv('XDG_CACHE_HOME') ?: "$home/.cache");
+        $config = (string) (getenv('XDG_CONFIG_HOME') ?: "$home/.config");
+        $cache = (string) (getenv('XDG_CACHE_HOME') ?: "$home/.cache");
         $userDir = function (string $key, string $folder) use ($config, $home): string {
-            foreach (is_file("$config/user-dirs.dirs") ? (array)file("$config/user-dirs.dirs", FILE_IGNORE_NEW_LINES) : [] as $line) {
+            foreach (is_file("$config/user-dirs.dirs")
+                ? (array) file("$config/user-dirs.dirs", FILE_IGNORE_NEW_LINES)
+                : [] as $line) {
                 [$k, $v] = array_pad(explode('=', trim($line), 2), 2, null);
                 if ($k === $key && $v !== null) {
                     return str_replace('$HOME', $home, trim($v, '"'));
@@ -848,8 +942,14 @@ final class App
             PathName::Cache => ["$cache/" . self::name(), true],
             PathName::Logs => ["$config/" . self::name() . '/logs', true],
             PathName::Temp => [rtrim(sys_get_temp_dir(), '/'), false],
-            PathName::Resources => [Native\Bundle::resources() ?? dirname((string)realpath($_SERVER['argv'][0] ?? '.')) . '/resources', false],
-            PathName::Exe => [Native\Bundle::path() !== null ? Native\Bundle::command()[0] : (string)realpath('/proc/self/exe'), false],
+            PathName::Resources => [
+                Native\Bundle::resources() ?? dirname((string) realpath($_SERVER['argv'][0] ?? '.')) . '/resources',
+                false,
+            ],
+            PathName::Exe => [
+                Native\Bundle::path() !== null ? Native\Bundle::command()[0] : (string) realpath('/proc/self/exe'),
+                false,
+            ],
             PathName::Desktop => [$userDir('XDG_DESKTOP_DIR', 'Desktop'), false],
             PathName::Documents => [$userDir('XDG_DOCUMENTS_DIR', 'Documents'), false],
             PathName::Downloads => [$userDir('XDG_DOWNLOAD_DIR', 'Downloads'), false],
@@ -866,7 +966,7 @@ final class App
      */
     private static function devDataHome(): ?string
     {
-        $dir = (string)getenv('MYPHP_DATA_HOME');
+        $dir = (string) getenv('MYPHP_DATA_HOME');
         return $dir !== '' && self::isDev() && !self::isPackaged() ? rtrim($dir, '/') : null;
     }
 
@@ -914,10 +1014,11 @@ final class App
     /** Runs $fn once, $seconds from now, on the main thread. */
     public static function after(float $seconds, Closure $fn): void
     {
-        self::backend()->timer($seconds, static function () use ($fn): void {
-            $fn();
-            UI\Reactive\Observer::sync();
-        });
+        self::backend()
+            ->timer($seconds, static function () use ($fn): void {
+                $fn();
+                UI\Reactive\Observer::sync();
+            });
     }
 
     /**
@@ -933,7 +1034,7 @@ final class App
      * reports a FileRemove of "." and ends: next() returns null. The app
      * stops its watches when it quits.
      */
-    public static function watchFiles(string $path, FileWatchOptions $opts = new FileWatchOptions): FileWatcher
+    public static function watchFiles(string $path, FileWatchOptions $opts = new FileWatchOptions()): FileWatcher
     {
         if ($path === '') {
             throw new \InvalidArgumentException('myphp: empty watch path');
@@ -944,7 +1045,15 @@ final class App
         $debounce = $opts->debounce == 0 ? 0.05 : max($opts->debounce, 0.0);
         $maxDelay = max($opts->maxDelay == 0 ? 0.5 : $opts->maxDelay, $debounce);
         $max = $opts->maxEntries === 0 ? (PHP_OS_FAMILY === 'Darwin' ? 65536 : 8192) : $opts->maxEntries;
-        return new FileWatcher(Native\FileWatch\Fs::realpath($path), $debounce, $maxDelay, $opts->recursive, $opts->ignore, $max, $opts->hintsOnly);
+        return new FileWatcher(
+            Native\FileWatch\Fs::realpath($path),
+            $debounce,
+            $maxDelay,
+            $opts->recursive,
+            $opts->ignore,
+            $max,
+            $opts->hintsOnly,
+        );
     }
 
     /** @internal whether run() is running the event loop, which a wait must keep turning */
@@ -1021,8 +1130,16 @@ final class App
         $bundle = Native\Bundle::path();
         $rest = array_slice($_SERVER['argv'] ?? [], 1);
         if ($bundle !== null && PHP_OS_FAMILY === 'Darwin') { // through Launch Services, as the Dock: a child of this process stays in its coalition, whose other processes loginwindow ends with an app the new one started
-            exec('/usr/bin/open -n ' . escapeshellarg($bundle) . ($rest !== [] ? ' --args ' . implode(' ', array_map('escapeshellarg', $rest)) : ''), $out, $code);
-            if ($code === 0) { return; }
+            exec(
+                '/usr/bin/open -n '
+                . escapeshellarg($bundle)
+                . ($rest !== [] ? ' --args ' . implode(' ', array_map('escapeshellarg', $rest)) : ''),
+                $out,
+                $code,
+            );
+            if ($code === 0) {
+                return;
+            }
             Logger::warn("open -n $bundle failed ($code): starting its executable", 'app');
         }
         $cmd = implode(' ', array_map('escapeshellarg', Native\Bundle::command()));
@@ -1095,11 +1212,11 @@ final class App
     /** Shows $n on the app's icon; 0 clears it. */
     public static function setBadgeCount(int $n): void
     {
-        Dock::setBadge($n > 0 ? (string)$n : '');
+        Dock::setBadge($n > 0 ? (string) $n : '');
     }
 
     /** Shows the standard about panel, with what $opts says in place of the bundle's. */
-    public static function showAboutPanel(AboutPanelOptions $opts = new AboutPanelOptions): void
+    public static function showAboutPanel(AboutPanelOptions $opts = new AboutPanelOptions()): void
     {
         self::controller('showAboutPanel')->showAboutPanel($opts);
     }
@@ -1189,8 +1306,11 @@ final class App
 
     public static function isAndroid(): bool
     {
-        return getenv('MYPHP_PLATFORM') === 'android'
-            || (PHP_OS_FAMILY === 'Linux' && (getenv('ANDROID_ROOT') !== false || file_exists('/system/bin/app_process')));
+        return (
+            getenv('MYPHP_PLATFORM') === 'android'
+            || PHP_OS_FAMILY === 'Linux'
+            && (getenv('ANDROID_ROOT') !== false || file_exists('/system/bin/app_process'))
+        );
     }
 
     public static function isIOS(): bool
@@ -1226,11 +1346,11 @@ final class App
     public static function backend(): Platform\Backend
     {
         return self::$backend ??= match (true) {
-            self::isAndroid() => new Platform\Android\Backend(new AppHandler),
-            self::isIOS() => new Platform\iOS\Backend(new AppHandler),
-            PHP_OS_FAMILY === 'Darwin' => new Platform\Darwin\Backend(new AppHandler),
-            PHP_OS_FAMILY === 'Linux' => new Platform\Linux\Backend(new AppHandler),
-            PHP_OS_FAMILY === 'Windows' => new Platform\Windows\Backend(new AppHandler),
+            self::isAndroid() => new Platform\Android\Backend(new AppHandler()),
+            self::isIOS() => new Platform\iOS\Backend(new AppHandler()),
+            PHP_OS_FAMILY === 'Darwin' => new Platform\Darwin\Backend(new AppHandler()),
+            PHP_OS_FAMILY === 'Linux' => new Platform\Linux\Backend(new AppHandler()),
+            PHP_OS_FAMILY === 'Windows' => new Platform\Windows\Backend(new AppHandler()),
             default => throw new Platform\Unsupported('myphp: ' . PHP_OS_FAMILY . ' has no backend yet'),
         };
     }

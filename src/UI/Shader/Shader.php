@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Shader;
@@ -6,10 +7,18 @@ namespace MyPHP\UI\Shader;
 use Closure;
 use InvalidArgumentException;
 use LogicException;
-use MyPHP\UI\{Affine, Image, Painter, Path, Span, WideColor};
-use MyPHP\UI\Shader\Compiler\{Compiler, ParseError};
-use MyPHP\UI\Shader\Ir\{BasicType, Type};
-use MyPHP\UI\Shader\Syntax\{Parser, SyntaxError};
+use MyPHP\UI\Affine;
+use MyPHP\UI\Image;
+use MyPHP\UI\Painter;
+use MyPHP\UI\Path;
+use MyPHP\UI\Shader\Compiler\Compiler;
+use MyPHP\UI\Shader\Compiler\ParseError;
+use MyPHP\UI\Shader\Ir\BasicType;
+use MyPHP\UI\Shader\Ir\Type;
+use MyPHP\UI\Shader\Syntax\Parser;
+use MyPHP\UI\Shader\Syntax\SyntaxError;
+use MyPHP\UI\Span;
+use MyPHP\UI\WideColor;
 
 /**
  * A shader an app writes: a fragment shader in
@@ -54,7 +63,15 @@ final class Shader
         self::LAYER_EFFECT => ['LayerEffect', 'return LayerEffect(q)'],
     ];
     /** The bridge's uniforms, which drawing sets, first: the images' sizes, the size of what it fills, the pixels a point, an effect's box in its content, a backdrop's map and area. */
-    private const BRIDGE = ['__imageSizes', '__rectSize', '__scale', '__layerInset', '__backdropRow0', '__backdropRow1', '__backdropArea'];
+    private const BRIDGE = [
+        '__imageSizes',
+        '__rectSize',
+        '__scale',
+        '__layerInset',
+        '__backdropRow0',
+        '__backdropRow1',
+        '__backdropArea',
+    ];
     /** Where the bridge's uniforms start, in words. */
     private const BRIDGE_WORDS_AT = [0, 8, 10, 11, 13, 16, 19];
     /** @internal the words of the bridge's uniforms, which Values leaves to drawing */
@@ -73,7 +90,10 @@ final class Shader
     /** @internal how Metal draws it */
     public readonly Code $code;
 
-    private function __construct(private readonly int $kind, private readonly bool $backdrop) {}
+    private function __construct(
+        private readonly int $kind,
+        private readonly bool $backdrop,
+    ) {}
 
     /**
      * Compiles $src, the source of a Go file as described above (the reference implementation's
@@ -88,9 +108,13 @@ final class Shader
         $full = $src;
         if ($kind !== self::FRAGMENT) {
             // An effect draws over all of its content, its positions from the corner of the element's box within it.
-            $full .= "\nfunc Fragment(dst vec4, pos vec2) vec4 {\n\tq := pos - __layerInset/pixelScale()\n\t" . self::ENTRIES[$kind][1] . "\n}\n";
+            $full .=
+                "\nfunc Fragment(dst vec4, pos vec2) vec4 {\n\tq := pos - __layerInset/pixelScale()\n\t"
+                . self::ENTRIES[$kind][1]
+                . "\n}\n";
         }
-        $layerRead = $kind !== self::FRAGMENT && preg_match('/\bimage' . self::LAYER_IMAGE . '(At|Sample|Size)\b/', $src) === 1;
+        $layerRead =
+            $kind !== self::FRAGMENT && preg_match('/\bimage' . self::LAYER_IMAGE . '(At|Sample|Size)\b/', $src) === 1;
         try {
             $p = Compiler::compileFragment($full);
         } catch (ParseError $e) {
@@ -107,17 +131,26 @@ final class Shader
         }
         foreach (self::BRIDGE as $i => $name) {
             if (($p->uniformNames[$i] ?? null) !== $name) {
-                throw new LogicException('shader: the uniforms start with ' . implode(', ', $p->uniformNames) . ', not ' . implode(', ', self::BRIDGE));
+                throw new LogicException(
+                    'shader: the uniforms start with ' . implode(', ', $p->uniformNames) . ', not '
+                        . implode(', ', self::BRIDGE),
+                );
             }
         }
         $backdrop = preg_match('/\bbackdrop(At|Sample)\b/', $src) === 1;
         if ($backdrop && preg_match('/\bimage' . self::BACKDROP_IMAGE . '(At|Sample|Size)\b/', $src)) {
-            throw new InvalidArgumentException('shader: a shader reading its backdrop reads image' . self::BACKDROP_IMAGE . ' no more: it holds the backdrop (backdropAt, backdropSample)');
+            throw new InvalidArgumentException(
+                'shader: a shader reading its backdrop reads image'
+                . self::BACKDROP_IMAGE
+                . ' no more: it holds the backdrop (backdropAt, backdropSample)',
+            );
         }
         $s = new self($kind, $backdrop);
         foreach ($p->uniforms as $i => $t) {
             if ($i < count(self::BRIDGE_WORDS_AT) && $s->words !== self::BRIDGE_WORDS_AT[$i]) {
-                throw new LogicException("shader: the bridge's {$p->uniformNames[$i]} at word {$s->words}, not " . self::BRIDGE_WORDS_AT[$i]);
+                throw new LogicException(
+                    "shader: the bridge's {$p->uniformNames[$i]} at word {$s->words}, not " . self::BRIDGE_WORDS_AT[$i],
+                );
             }
             $n = $t->dwordCount();
             $s->uniforms[$p->uniformNames[$i]] = [$t, $s->words, $n];
@@ -137,18 +170,36 @@ final class Shader
      */
     private static function kindOf(string $src): int
     {
-        $code = preg_replace('~//[^\n]*|/\*.*?\*/|"(?:[^"\\\\\n]|\\\\.)*"|`[^`]*`|\'(?:[^\'\\\\\n]|\\\\.)*\'~s', ' ', $src) ?? throw new LogicException('shader: ' . preg_last_error_msg());
+        $code = preg_replace(
+            '~//[^\n]*|/\*.*?\*/|"(?:[^"\\\\\n]|\\\\.)*"|`[^`]*`|\'(?:[^\'\\\\\n]|\\\\.)*\'~s',
+            ' ',
+            $src,
+        ) ?? throw new LogicException('shader: ' . preg_last_error_msg());
         preg_match_all('/\bfunc\s+(' . implode('|', array_column(self::ENTRIES, 0)) . ')\s*\(/', $code, $m);
-        $found = array_map(static fn(string $name): int => array_search($name, array_column(self::ENTRIES, 0), true), $m[1]);
+        $found = array_map(static fn(string $name): int => array_search(
+            $name,
+            array_column(self::ENTRIES, 0),
+            true,
+        ), $m[1]);
         if (count($found) > 1 && self::parses($src)) {
-            throw new InvalidArgumentException(sprintf('shader: %s and %s: a shader has one entry point', self::ENTRIES[$found[0]][0], self::ENTRIES[$found[1]][0]));
+            throw new InvalidArgumentException(sprintf(
+                'shader: %s and %s: a shader has one entry point',
+                self::ENTRIES[$found[0]][0],
+                self::ENTRIES[$found[1]][0],
+            ));
         }
         return count($found) === 1 ? $found[0] : self::FRAGMENT;
     }
 
     private static function layerRead(): InvalidArgumentException
     {
-        return new InvalidArgumentException('shader: an effect\'s shader reads image0 to image' . (self::LAYER_IMAGE - 1) . ': image' . self::LAYER_IMAGE . ' is its content (layerAt, layerSample)');
+        return new InvalidArgumentException(
+            'shader: an effect\'s shader reads image0 to image'
+            . (self::LAYER_IMAGE - 1)
+            . ': image'
+            . self::LAYER_IMAGE
+            . ' is its content (layerAt, layerSample)',
+        );
     }
 
     /** Whether Go's syntax takes $src. */
@@ -184,7 +235,7 @@ final class Shader
      * rounds its corners.
      * @param array{0: float, 1: float, 2: float, 3: float} $r
      */
-    public function draw(Painter $p, array $r, Options $o = new Options): void
+    public function draw(Painter $p, array $r, Options $o = new Options()): void
     {
         $this->must(self::FRAGMENT);
         if ($r[2] <= 0 || $r[3] <= 0) {
@@ -207,13 +258,15 @@ final class Shader
     {
         $this->must(self::FRAGMENT);
         if ($this->backdrop) {
-            throw new LogicException('shader: a shader reading its backdrop fills rectangles (draw), not shapes (fill)');
+            throw new LogicException(
+                'shader: a shader reading its backdrop fills rectangles (draw), not shapes (fill)',
+            );
         }
         $p->shaderFill($this->code, $box, $fn, ...$this->input($p->scale(), $p->world(), $box, $o, [0.0, 0.0]));
     }
 
     /** Fills $path with the shader (non-zero winding), the shader filling the path's bounds. */
-    public function fillPath(Painter $p, Path $path, Options $o = new Options): void
+    public function fillPath(Painter $p, Path $path, Options $o = new Options()): void
     {
         $b = $path->bounds();
         if ($b !== null) {
@@ -222,17 +275,21 @@ final class Shader
     }
 
     /** Strokes $path with the shader, $width points wide, with its caps and joins, the shader filling the path's bounds grown by half the width. */
-    public function strokePath(Painter $p, Path $path, float $width, Options $o = new Options): void
+    public function strokePath(Painter $p, Path $path, float $width, Options $o = new Options()): void
     {
         $b = $path->bounds();
         if ($b !== null) {
             $h = $width / 2;
-            $this->fill($p, [$b[0] - $h, $b[1] - $h, $b[2] + $width, $b[3] + $width], $o, fn() => $p->strokePath($path, $width, 0xffffff));
+            $this->fill($p, [$b[0] - $h, $b[1] - $h, $b[2] + $width, $b[3] + $width], $o, fn() => $p->strokePath(
+                $path,
+                $width,
+                0xffffff,
+            ));
         }
     }
 
     /** Draws a line of $text with its top left corner at ($x, $y), $size points tall, filled with the shader, which fills the text's box. */
-    public function text(Painter $p, float $x, float $y, string $text, float $size, Options $o = new Options): void
+    public function text(Painter $p, float $x, float $y, string $text, float $size, Options $o = new Options()): void
     {
         [$w, $h] = $p->measureText(0, new Span($text, size: $size));
         $this->fill($p, [$x, $y, $w, $h], $o, fn() => $p->text($x, $y, $text, $size, 0xffffff));
@@ -252,10 +309,12 @@ final class Shader
      * pixels at most Options::$maxSampleOffset away. It throws for a shader
      * whose entry point is Fragment, which draw() and fill() draw.
      */
-    public function effect(Options $o = new Options): Effect
+    public function effect(Options $o = new Options()): Effect
     {
         if ($this->kind === self::FRAGMENT) {
-            throw new LogicException('shader: effect() of a shader of Fragment: an effect\'s has ColorEffect, DistortionEffect or LayerEffect');
+            throw new LogicException(
+                'shader: effect() of a shader of Fragment: an effect\'s has ColorEffect, DistortionEffect or LayerEffect',
+            );
         }
         return new Effect($this, $o);
     }
@@ -266,7 +325,7 @@ final class Shader
         $images = $o->images;
         $images[self::LAYER_IMAGE] = $content;
         $s = $p->scale();
-        $area = [$box[0] - $inset[0] / $s, $box[1] - $inset[1] / $s, $content->w / $s, $content->h / $s];
+        $area = [$box[0] - ($inset[0] / $s), $box[1] - ($inset[1] / $s), $content->w / $s, $content->h / $s];
         $o = clone $o;
         $o->images = $images;
         [$bytes, $wide, $imgs] = $this->input($p->scale(), $p->world(), $box, $o, $inset);
@@ -277,7 +336,11 @@ final class Shader
     private function must(int $k): void
     {
         if ($this->kind !== $k) {
-            throw new LogicException('shader: a shader of ' . self::ENTRIES[$this->kind][0] . ' draws through effect(), not draw() or fill()');
+            throw new LogicException(
+                'shader: a shader of '
+                . self::ENTRIES[$this->kind][0]
+                . ' draws through effect(), not draw() or fill()',
+            );
         }
     }
 
@@ -316,7 +379,7 @@ final class Shader
         $f = static fn(float $x): int => unpack('V', pack('g', $x))[1];
         foreach ($o->images as $i => $img) {
             if ($img !== null) {
-                [$words[2 * $i], $words[2 * $i + 1]] = [$f((float)$img->w), $f((float)$img->h)];
+                [$words[2 * $i], $words[(2 * $i) + 1]] = [$f((float) $img->w), $f((float) $img->h)];
             }
         }
         [$words[self::SCALE_WORD - 2], $words[self::SCALE_WORD - 1]] = [$f($r[2]), $f($r[3])];
@@ -324,9 +387,19 @@ final class Shader
         [$words[self::INSET_WORD], $words[self::INSET_WORD + 1]] = [$f($inset[0]), $f($inset[1])];
         if ($this->backdrop) {
             // The map from its points, from the box's corner, to the window's pixels; Metal sets where the texels lie, which only it knows.
-            $m = $world; $s = $scale;
-            [$a, $b, $c, $d, $x, $y] = $m->set ? [$m->a, $m->b, $m->c, $m->d, $m->x, $m->y] : [1.0, 0.0, 0.0, 1.0, 0.0, 0.0];
-            foreach ([$a * $s, $c * $s, ($a * $r[0] + $c * $r[1] + $x) * $s, $b * $s, $d * $s, ($b * $r[0] + $d * $r[1] + $y) * $s] as $i => $v) {
+            $m = $world;
+            $s = $scale;
+            [$a, $b, $c, $d, $x, $y] = $m->set
+                ? [$m->a, $m->b, $m->c, $m->d, $m->x, $m->y]
+                : [1.0, 0.0, 0.0, 1.0, 0.0, 0.0];
+            foreach ([
+                $a * $s,
+                $c * $s,
+                (($a * $r[0]) + ($c * $r[1]) + $x) * $s,
+                $b * $s,
+                $d * $s,
+                (($b * $r[0]) + ($d * $r[1]) + $y) * $s,
+            ] as $i => $v) {
                 $words[self::ROW0_WORD + $i] = $f($v);
             }
         }
@@ -348,7 +421,9 @@ final class Shader
         foreach ($colors as $at => [$n, $rgb, $alpha]) {
             $srgb = WideColor::srgb($rgb);
             $c = [(($srgb >> 16) & 255) / 255, (($srgb >> 8) & 255) / 255, ($srgb & 255) / 255, $alpha];
-            for ($i = 0; $i < $n && $i < 4; $i++) { $words[$at + $i] = $f($c[$i]); }
+            for ($i = 0; $i < $n && $i < 4; $i++) {
+                $words[$at + $i] = $f($c[$i]);
+            }
             if (($ext = WideColor::wide($rgb)) !== null) {
                 $wideAt[$at] = [min($n, 3), $ext];
             }
@@ -357,7 +432,9 @@ final class Shader
         if ($wideAt !== []) {
             $wide = $words;
             foreach ($wideAt as $at => [$n, $ext]) {
-                for ($i = 0; $i < $n; $i++) { $wide[$at + $i] = $f($ext[$i]); }
+                for ($i = 0; $i < $n; $i++) {
+                    $wide[$at + $i] = $f($ext[$i]);
+                }
             }
         }
         return [$this->code->bytes($words), $wide === null ? null : $this->code->bytes($wide), $o->images];
@@ -376,11 +453,15 @@ final class Shader
             $xs = array_slice(array_values($v), 0, $n);
             foreach ($xs as $x) {
                 if (!is_int($x) && !is_float($x) && !is_bool($x)) {
-                    throw new InvalidArgumentException("shader: the uniform $name is set to an array of " . get_debug_type($x) . ', not numbers');
+                    throw new InvalidArgumentException(
+                        "shader: the uniform $name is set to an array of " . get_debug_type($x) . ', not numbers',
+                    );
                 }
             }
         } elseif (!is_int($v) && !is_float($v) && !is_bool($v)) {
-            throw new InvalidArgumentException("shader: the uniform $name is set to a " . get_debug_type($v) . ', not a number, numbers or a color');
+            throw new InvalidArgumentException(
+                "shader: the uniform $name is set to a " . get_debug_type($v) . ', not a number, numbers or a color',
+            );
         } else {
             $xs = $n > 0 ? [$v] : [];
         }
@@ -390,8 +471,10 @@ final class Shader
         $lanes = match ($kind) {
             BasicType::FLOAT => array_values(unpack('V*', pack('g*', ...$xs))), // all at once: a bool as 0 or 1
             BasicType::BOOL => array_map(static fn(int|float|bool $x): int => $x != 0 ? 1 : 0, $xs),
-            default => array_map(static fn(int|float|bool $x): int => (is_int($x) ? $x : (int)$x) & 0xffffffff, $xs), // a float's fraction dropped
+            default => array_map(static fn(int|float|bool $x): int => (is_int($x) ? $x : (int) $x) & 0xffffffff, $xs), // a float's fraction dropped
         };
-        foreach ($lanes as $i => $w) { $words[$at + $i] = $w; }
+        foreach ($lanes as $i => $w) {
+            $words[$at + $i] = $w;
+        }
     }
 }

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\RichText;
@@ -27,12 +28,16 @@ final class MarkdownWriter
                 $b .= "\n";
             }
             $prevList = $st->list !== ListKind::NoList;
-            if ($st->list === ListKind::NoList) { $numbers = []; }
+            if ($st->list === ListKind::NoList) {
+                $numbers = [];
+            }
             $quote = $st->quote ? '> ' : '';
             if ($st->codeBlock) {
                 $fence = '```';
                 for ($k = $i; $k < $count && $paras[$k]->style->codeBlock; $k++) {
-                    while (str_contains(self::plainOf($paras[$k]), $fence)) { $fence .= '`'; }
+                    while (str_contains(self::plainOf($paras[$k]), $fence)) {
+                        $fence .= '`';
+                    }
                 }
                 $b .= $quote . $fence . "\n";
                 for (; $i < $count && $paras[$i]->style->codeBlock; $i++) {
@@ -46,7 +51,9 @@ final class MarkdownWriter
                 $b .= $quote . str_repeat('#', min($st->heading, 6)) . ' ';
             } elseif ($st->list !== ListKind::NoList) {
                 $level = $st->indent;
-                while (count($numbers) <= $level) { $numbers[] = 0; }
+                while (count($numbers) <= $level) {
+                    $numbers[] = 0;
+                }
                 $numbers = array_slice($numbers, 0, $level + 1);
                 $b .= $quote . str_repeat('    ', $level);
                 switch ($st->list) {
@@ -69,7 +76,9 @@ final class MarkdownWriter
                 // A heading's closing #s are not its text: escape them.
                 $s = self::runs($p->runs);
                 $k = strlen(rtrim($s, '#'));
-                if ($k < strlen($s)) { $s = substr($s, 0, $k) . '\\' . substr($s, $k); }
+                if ($k < strlen($s)) {
+                    $s = substr($s, 0, $k) . '\\' . substr($s, $k);
+                }
                 $b .= $s;
                 continue;
             }
@@ -82,7 +91,9 @@ final class MarkdownWriter
     public static function plainOf(Paragraph $p): string
     {
         $s = '';
-        foreach ($p->runs as $r) { $s .= $r->text; }
+        foreach ($p->runs as $r) {
+            $s .= $r->text;
+        }
         return $s;
     }
 
@@ -96,11 +107,21 @@ final class MarkdownWriter
     private static function marksOf(Attributes $a): array
     {
         $m = [];
-        if ($a->link !== '') { $m[] = ['a', $a->link]; }
-        if ($a->bold()) { $m[] = ['b', '']; }
-        if ($a->italic) { $m[] = ['i', '']; }
-        if ($a->strikethrough) { $m[] = ['s', '']; }
-        if ($a->underline) { $m[] = ['u', '']; }
+        if ($a->link !== '') {
+            $m[] = ['a', $a->link];
+        }
+        if ($a->bold()) {
+            $m[] = ['b', ''];
+        }
+        if ($a->italic) {
+            $m[] = ['i', ''];
+        }
+        if ($a->strikethrough) {
+            $m[] = ['s', ''];
+        }
+        if ($a->underline) {
+            $m[] = ['u', ''];
+        }
         return $m;
     }
 
@@ -142,13 +163,19 @@ final class MarkdownWriter
         if ($delims !== [] && !self::readsAs($s, $runs)) {
             $html = [];
             foreach ($delims as $d) {
-                if (!self::flanks($d, $s)) { $html[$d['key']] = true; }
+                if (!self::flanks($d, $s)) {
+                    $html[$d['key']] = true;
+                }
             }
             if ($html !== []) {
                 [$s2] = self::render($runs, $html);
-                if (self::readsAs($s2, $runs)) { return $s2; }
+                if (self::readsAs($s2, $runs)) {
+                    return $s2;
+                }
             }
-            foreach ($delims as $d) { $html[$d['key']] = true; }
+            foreach ($delims as $d) {
+                $html[$d['key']] = true;
+            }
             [$s] = self::render($runs, $html);
         }
         return $s;
@@ -157,17 +184,27 @@ final class MarkdownWriter
     /** Whether the delimiters can open and close where they are, as CommonMark's rules of flanking say. */
     private static function flanks(array $d, string $s): bool
     {
-        return self::canFlank($s, $d['open'], $d['length'], $d['char'], true) && self::canFlank($s, $d['close'], $d['length'], $d['char'], false);
+        return (
+            self::canFlank($s, $d['open'], $d['length'], $d['char'], true)
+            && self::canFlank($s, $d['close'], $d['length'], $d['char'], false)
+        );
     }
 
     private static function canFlank(string $s, int $at, int $n, string $c, bool $left): bool
     {
-        $from = $at; $to = $at + $n;
-        while ($from > 0 && $s[$from - 1] === $c) { $from--; }
-        while ($to < strlen($s) && $s[$to] === $c) { $to++; }
+        $from = $at;
+        $to = $at + $n;
+        while ($from > 0 && $s[$from - 1] === $c) {
+            $from--;
+        }
+        while ($to < strlen($s) && $s[$to] === $c) {
+            $to++;
+        }
         $before = $from > 0 ? mb_substr(substr($s, 0, $from), -1, 1, 'UTF-8') : ' ';
         $after = $to < strlen($s) ? mb_substr(substr($s, $to, 4), 0, 1, 'UTF-8') : ' ';
-        if (!$left) { [$before, $after] = [$after, $before]; }
+        if (!$left) {
+            [$before, $after] = [$after, $before];
+        }
         // Left-flanking: not before whitespace, and not before punctuation
         // unless after whitespace or punctuation; right-flanking mirrored.
         return !self::isSpace($after) && (!self::isPunct($after) || self::isSpace($before) || self::isPunct($before));
@@ -211,7 +248,13 @@ final class MarkdownWriter
                 $h = $html[$key] ?? false;
                 $c = self::close($m, $h);
                 if (!$h && ($m[0] === 'b' || $m[0] === 'i' || $m[0] === 's')) {
-                    $delims[] = ['key' => $key, 'char' => $c[0], 'open' => $at, 'close' => strlen($b), 'length' => strlen($c)];
+                    $delims[] = [
+                        'key' => $key,
+                        'char' => $c[0],
+                        'open' => $at,
+                        'close' => strlen($b),
+                        'length' => strlen($c),
+                    ];
                 }
                 $b .= $c;
             }
@@ -234,7 +277,9 @@ final class MarkdownWriter
             $trail = substr($r->text, strlen($lead) + strlen($core));
             $want = self::marksOf($r->attributes);
             $k = 0;
-            while ($k < count($open) && $k < count($want) && $open[$k][0] === $want[$k]) { $k++; }
+            while ($k < count($open) && $k < count($want) && $open[$k][0] === $want[$k]) {
+                $k++;
+            }
             $closeTo($k);
             if ($first) {
                 // Spaces at the start would make a block of code.
@@ -251,7 +296,9 @@ final class MarkdownWriter
                 $b .= self::codeSpan($core);
             } else {
                 $s = self::escape($core);
-                if ($first) { $s = self::escapeBlockStart($s); }
+                if ($first) {
+                    $s = self::escapeBlockStart($s);
+                }
                 if (str_ends_with($s, '!')) {
                     $s = substr($s, 0, -1) . '\\!'; // not an image with a link after it
                 }
@@ -270,7 +317,9 @@ final class MarkdownWriter
     {
         $got = null;
         foreach (RichText::parseMarkdown($s)->paragraphs() as $p) {
-            if ($got !== null) { return false; }
+            if ($got !== null) {
+                return false;
+            }
             $got = $p->runs;
         }
         return self::markKey($got ?? []) === self::markKey($runs);
@@ -285,22 +334,34 @@ final class MarkdownWriter
      */
     private static function markKey(array $runs): string
     {
-        $all = []; $ms = [];
+        $all = [];
+        $ms = [];
         foreach ($runs as $r) {
             $a = $r->attributes;
-            $m = [$a->bold(), $a->italic, $a->strikethrough, $a->underline, $a->code, $a->link,
-                $a->attachment === null ? null : [$a->attachment->name, $a->attachment->url]];
+            $m = [
+                $a->bold(),
+                $a->italic,
+                $a->strikethrough,
+                $a->underline,
+                $a->code,
+                $a->link,
+                $a->attachment === null ? null : [$a->attachment->name, $a->attachment->url],
+            ];
             foreach (mb_str_split($r->text, 1, 'UTF-8') as $c) {
                 $all[] = $c;
                 $ms[] = $m;
             }
         }
         $end = count($all);
-        while ($end > 0 && $all[$end - 1] === ' ' && !$ms[$end - 1][4]) { $end--; }
+        while ($end > 0 && $all[$end - 1] === ' ' && !$ms[$end - 1][4]) {
+            $end--;
+        }
         $b = '';
         for ($i = 0; $i < $end; $i++) {
             $m = $ms[$i];
-            if (self::isSpace($all[$i]) && !$m[4]) { $m = []; }
+            if (self::isSpace($all[$i]) && !$m[4]) {
+                $m = [];
+            }
             $b .= $all[$i] . json_encode($m) . "\0";
         }
         return $b;
@@ -311,10 +372,14 @@ final class MarkdownWriter
     {
         $longest = 0;
         if (preg_match_all('/`+/', $s, $m)) {
-            foreach ($m[0] as $run) { $longest = max($longest, strlen($run)); }
+            foreach ($m[0] as $run) {
+                $longest = max($longest, strlen($run));
+            }
         }
         $fence = str_repeat('`', $longest + 1);
-        if (str_starts_with($s, '`') || str_ends_with($s, '`')) { $s = " $s "; }
+        if (str_starts_with($s, '`') || str_ends_with($s, '`')) {
+            $s = " $s ";
+        }
         return $fence . $s . $fence;
     }
 
@@ -327,7 +392,11 @@ final class MarkdownWriter
             $c = $s[$i];
             if (str_contains('\\*_`[]<~', $c)) {
                 $b .= '\\';
-            } elseif ($c === '&' && $i + 1 < $n && ($s[$i + 1] === '#' || preg_match('/^\pL$/u', mb_chr(ord($s[$i + 1]), 'UTF-8')) === 1)) {
+            } elseif (
+                $c === '&'
+                && ($i + 1) < $n
+                && ($s[$i + 1] === '#' || preg_match('/^\pL$/u', mb_chr(ord($s[$i + 1]), 'UTF-8')) === 1)
+            ) {
                 $b .= '\\'; // not the start of an entity, as &amp; or &#38;
             }
             $b .= $c;
@@ -338,7 +407,9 @@ final class MarkdownWriter
     /** The start of a body paragraph that Markdown would read as a heading, a list, a quotation or a rule, escaped. */
     private static function escapeBlockStart(string $s): string
     {
-        if ($s !== '' && str_contains('#>-+=', $s[0])) { return '\\' . $s; }
+        if ($s !== '' && str_contains('#>-+=', $s[0])) {
+            return '\\' . $s;
+        }
         $i = strspn($s, '0123456789');
         if ($i > 0 && $i < strlen($s) && ($s[$i] === '.' || $s[$i] === ')')) {
             return substr($s, 0, $i) . '\\' . substr($s, $i);

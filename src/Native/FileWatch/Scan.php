@@ -1,10 +1,13 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native\FileWatch;
 
 use Closure;
-use MyPHP\{ErrWatchLimit, FileEvent, FileOp};
+use MyPHP\ErrWatchLimit;
+use MyPHP\FileEvent;
+use MyPHP\FileOp;
 use RuntimeException;
 use Throwable;
 
@@ -245,7 +248,7 @@ final class Scan implements Looker
         if ($n->kind === Notice::WRITE) {
             $this->writes[$child] = true;
         }
-        if (count($this->lists) + count($this->stats) + count($this->writes) > $this->maxEntries) {
+        if ((count($this->lists) + count($this->stats) + count($this->writes)) > $this->maxEntries) {
             $this->all = true;
             $this->lists = $this->stats = $this->writes = [];
         }
@@ -267,7 +270,7 @@ final class Scan implements Looker
     public function update(): array
     {
         if (($this->closed)()) {
-            throw new Canceled;
+            throw new Canceled();
         }
         $info = Fs::lstat($this->dir);
         if (!Fs::isDir($info) || !Fs::same($info, $this->identity)) {
@@ -297,7 +300,10 @@ final class Scan implements Looker
         }
         // Parents first: listing a directory again can replace those below it.
         $dirs = self::keys($this->lists);
-        usort($dirs, fn(string $a, string $b): int => substr_count($a, '/') <=> substr_count($b, '/') ?: strcmp($a, $b));
+        usort(
+            $dirs,
+            fn(string $a, string $b): int => substr_count($a, '/') <=> substr_count($b, '/') ?: strcmp($a, $b),
+        );
         foreach ($dirs as $p) {
             if (!isset($this->entries[$p])) {
                 continue; // removed with its parent
@@ -530,10 +536,10 @@ final class Scan implements Looker
     private function visit(string $p, array $info): void
     {
         if (($this->closed)()) {
-            throw new Canceled;
+            throw new Canceled();
         }
         if (count($this->entries) >= $this->maxEntries || count($this->races) > $this->maxEntries) {
-            throw new ErrWatchLimit;
+            throw new ErrWatchLimit();
         }
         $gone = function () use ($p): void {
             $this->unenroll($p);
@@ -541,7 +547,7 @@ final class Scan implements Looker
         };
         // Enroll first, then check the entry is still what was enrolled, so that nothing changes unseen in between. Replacements, as editors' atomic saves do, are retried a few times.
         $read = false;
-        for ($attempt = 0; ; $attempt++) {
+        for ($attempt = 0;; $attempt++) {
             if ($attempt === 3) {
                 $gone();
                 return;
@@ -550,7 +556,11 @@ final class Scan implements Looker
             try {
                 $this->enroll($p, $info);
             } catch (Throwable $e) {
-                if (FsError::permission($e) || FsError::is($e, Unsupported::class) || FsError::is($e, Canceled::class)) {
+                if (
+                    FsError::permission($e)
+                    || FsError::is($e, Unsupported::class)
+                    || FsError::is($e, Canceled::class)
+                ) {
                     throw $e;
                 }
                 $err = $e;
@@ -698,7 +708,10 @@ final class Scan implements Looker
      */
     private function enroll(string $p, array $info): void
     {
-        if (!(Fs::isRegular($info) && !$this->noFiles || Fs::isDir($info) && !$this->file) || $this->subtree && $p !== '.') {
+        if (
+            !(Fs::isRegular($info) && !$this->noFiles || Fs::isDir($info) && !$this->file)
+            || $this->subtree && $p !== '.'
+        ) {
             $this->unenroll($p);
             return;
         }
@@ -708,6 +721,7 @@ final class Scan implements Looker
             if (!$this->inaccessible($p, $e)) {
                 throw $e;
             }
+
             // seen, but not watched
         }
     }
@@ -818,7 +832,7 @@ final class Scan implements Looker
             foreach ([$before, $after] as $side => $m) {
                 foreach ($m as $p => $info) {
                     $k = Fs::identityKey($info);
-                    $ids[$side][$k] = [(string)$p, ($ids[$side][$k][1] ?? 0) + 1];
+                    $ids[$side][$k] = [(string) $p, ($ids[$side][$k][1] ?? 0) + 1];
                 }
             }
         }
@@ -831,7 +845,11 @@ final class Scan implements Looker
             $a = $removed[$old];
             // A hard link makes pairing by identity ambiguous: the identity must be the only one of its kind before, after and among what was created.
             $k = Fs::identityKey($a);
-            if (($ids[0][$k][1] ?? 0) !== 1 || ($ids[1][$k][1] ?? 0) !== 1 || !isset($created[$match = $ids[1][$k][0]])) {
+            if (
+                ($ids[0][$k][1] ?? 0) !== 1
+                || ($ids[1][$k][1] ?? 0) !== 1
+                || !isset($created[$match = $ids[1][$k][0]])
+            ) {
                 continue;
             }
             // A replacement is a removal and a creation even if the old name survives elsewhere.
@@ -870,7 +888,14 @@ final class Scan implements Looker
             }
             $a = $before[$p] ?? null;
             $b = $after[$p] ?? null;
-            if (isset($replaced[$p]) || ($a !== null && $b !== null && !Fs::isDir($b) && Fs::same($a, $b) && (isset($writes[$p]) || Fs::changed($a, $b)))) {
+            if (
+                isset($replaced[$p])
+                || $a !== null
+                && $b !== null
+                && !Fs::isDir($b)
+                && Fs::same($a, $b)
+                && (isset($writes[$p]) || Fs::changed($a, $b))
+            ) {
                 $events[] = new FileEvent(FileOp::FileWrite, $p);
             }
             if ($events !== []) {

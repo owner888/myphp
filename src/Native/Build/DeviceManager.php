@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native\Build;
@@ -9,10 +10,9 @@ final class TargetDevice
         public readonly string $id,
         public readonly string $name,
         public readonly string $platform, // 'darwin', 'android', 'ios', 'linux', 'windows'
-        public readonly string $type,     // 'desktop', 'device', 'simulator'
-        public readonly string $status,   // 'connected', 'booted', 'shutdown'
-    ) {
-    }
+        public readonly string $type, // 'desktop', 'device', 'simulator'
+        public readonly string $status, // 'connected', 'booted', 'shutdown'
+    ) {}
 }
 
 final class DeviceManager
@@ -42,7 +42,9 @@ final class DeviceManager
                 status: 'connected',
             );
         } elseif (PHP_OS_FAMILY === 'Windows') {
-            $arch = in_array(strtolower((string)getenv('PROCESSOR_ARCHITECTURE')), ['arm64', 'aarch64'], true) ? 'arm64' : 'amd64';
+            $arch = in_array(strtolower((string) getenv('PROCESSOR_ARCHITECTURE')), ['arm64', 'aarch64'], true)
+                ? 'arm64'
+                : 'amd64';
             $devices[] = new TargetDevice(
                 id: 'windows',
                 name: "Windows Desktop ($arch)",
@@ -71,11 +73,13 @@ final class DeviceManager
                     if ($isEmulator) { // the AVD's name, as `myphp emulators` lists it, rather than the system image's model
                         [, $avd] = Cmd::output([$adb, '-s', $serial, 'emu', 'avd', 'name']);
                         $avd = trim(explode("\n", $avd)[0]);
-                        if ($avd !== '' && $avd !== 'OK') { $model = $avd; }
+                        if ($avd !== '' && $avd !== 'OK') {
+                            $model = $avd;
+                        }
                     }
                     $devices[] = new TargetDevice(
                         id: $serial,
-                        name: "Android " . ($isEmulator ? "Emulator" : "Device") . " ($model)",
+                        name: 'Android ' . ($isEmulator ? 'Emulator' : 'Device') . " ($model)",
                         platform: 'android',
                         type: $isEmulator ? 'simulator' : 'device',
                         status: 'connected',
@@ -86,13 +90,22 @@ final class DeviceManager
 
         // 3. Physical iOS Devices via xcrun devicectl, then Simulators via xcrun simctl
         if (PHP_OS_FAMILY === 'Darwin' && Cmd::look('xcrun') !== '') {
-            $devOut = (string)@shell_exec('xcrun devicectl list devices 2>/dev/null');
+            $devOut = (string) @shell_exec('xcrun devicectl list devices 2>/dev/null');
             foreach (explode("\n", $devOut) as $line) {
-                if (preg_match('/^(.+?)\s{2,}.*?([A-F0-9]{8}-[A-F0-9-]{4,})\s+\(UDID\)\s+(connected|available \(paired\))\s+(.+?)\s+physical\b/i', trim($line), $m)) {
+                if (preg_match(
+                    '/^(.+?)\s{2,}.*?([A-F0-9]{8}-[A-F0-9-]{4,})\s+\(UDID\)\s+(connected|available \(paired\))\s+(.+?)\s+physical\b/i',
+                    trim($line),
+                    $m,
+                )) {
                     $name = trim($m[1]);
                     $udid = $m[2];
                     $model = trim($m[4]);
-                    if (str_contains($model, 'iPhone') || str_contains($model, 'iPad') || str_contains($name, 'iPhone') || str_contains($name, 'iPad')) {
+                    if (
+                        str_contains($model, 'iPhone')
+                        || str_contains($model, 'iPad')
+                        || str_contains($name, 'iPhone')
+                        || str_contains($name, 'iPad')
+                    ) {
                         $devices[] = new TargetDevice(
                             id: $udid,
                             name: $name,
@@ -103,7 +116,7 @@ final class DeviceManager
                     }
                 }
             }
-            $simOut = (string)@shell_exec('xcrun simctl list devices available 2>/dev/null');
+            $simOut = (string) @shell_exec('xcrun simctl list devices available 2>/dev/null');
             foreach (explode("\n", $simOut) as $line) {
                 $line = trim($line);
                 if (preg_match('/^(.+?)\s+\(([A-F0-9-]+)\)\s+\((Booted|Shutdown)\)/', $line, $m)) {

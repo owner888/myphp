@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -43,15 +44,32 @@ final class SpringOptions
      */
     public function physics(): array
     {
-        Motion::finite('spring', $this->duration, $this->bounce, $this->mass, $this->stiffness, $this->damping, $this->precision, $this->velocity);
-        if ($this->mass < 0 || $this->stiffness < 0 || $this->damping < 0 || $this->precision < 0 || $this->duration < 0) {
+        Motion::finite(
+            'spring',
+            $this->duration,
+            $this->bounce,
+            $this->mass,
+            $this->stiffness,
+            $this->damping,
+            $this->precision,
+            $this->velocity,
+        );
+        if (
+            $this->mass < 0
+            || $this->stiffness < 0
+            || $this->damping < 0
+            || $this->precision < 0
+            || $this->duration < 0
+        ) {
             throw new InvalidArgumentException('spring options must not be negative');
         }
         $m = $this->mass ?: 1.0;
         $eps = $this->precision ?: 0.001;
         if ($this->stiffness != 0 || $this->damping != 0) {
             if ($this->duration != 0 || $this->bounce != 0) {
-                throw new InvalidArgumentException('a spring takes duration and bounce or stiffness and damping, not both');
+                throw new InvalidArgumentException(
+                    'a spring takes duration and bounce or stiffness and damping, not both',
+                );
             }
             $k = $this->stiffness ?: 170.0;
             $c = $this->damping ?: 26.0;
@@ -62,12 +80,13 @@ final class SpringOptions
             $d = $this->duration ?: self::DEFAULT_DURATION;
             // SwiftUI's: the period of the undamped spring is the duration,
             // and the damping ratio 1 - bounce, or 1 / (1 + bounce) below 0.
-            $w = 2 * M_PI / $d;
+            $w = (2 * M_PI) / $d;
             $ratio = $this->bounce < 0 ? 1 / (1 + $this->bounce) : 1 - $this->bounce;
             $k = $w * $w * $m;
             $c = 2 * $ratio * $w * $m;
         }
-        $w = $k / $m; $a = $c / $m;
+        $w = $k / $m;
+        $a = $c / $m;
         if (!is_finite($w) || !is_finite($a) || $w == 0 || $a == 0) {
             throw new InvalidArgumentException('spring options exceed numerical range');
         }

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Terminal;
@@ -38,17 +39,24 @@ final class Theme
     public function isDark(): bool
     {
         $b = $this->background;
-        return 299 * (($b >> 16) & 0xff) + 587 * (($b >> 8) & 0xff) + 114 * ($b & 0xff) < 128 * 1000;
+        return ((299 * (($b >> 16) & 0xff)) + (587 * (($b >> 8) & 0xff)) + (114 * ($b & 0xff))) < (128 * 1000);
     }
 
     /** @internal the 256 colors of the theme: its 16, the 6×6×6 cube and the 24 grays of xterm @return list<int> */
     public function palette256(): array
     {
         $p = [];
-        for ($i = 0; $i < 16; $i++) { $p[] = $this->palette[$i] ?? 0; }
+        for ($i = 0; $i < 16; $i++) {
+            $p[] = $this->palette[$i] ?? 0;
+        }
         $levels = [0, 95, 135, 175, 215, 255];
-        for ($i = 0; $i < 216; $i++) { $p[] = ($levels[intdiv($i, 36)] << 16) | ($levels[intdiv($i, 6) % 6] << 8) | $levels[$i % 6]; }
-        for ($i = 0; $i < 24; $i++) { $v = 8 + 10 * $i; $p[] = ($v << 16) | ($v << 8) | $v; }
+        for ($i = 0; $i < 216; $i++) {
+            $p[] = ($levels[intdiv($i, 36)] << 16) | ($levels[intdiv($i, 6) % 6] << 8) | $levels[$i % 6];
+        }
+        for ($i = 0; $i < 24; $i++) {
+            $v = 8 + (10 * $i);
+            $p[] = ($v << 16) | ($v << 8) | $v;
+        }
         return $p;
     }
 

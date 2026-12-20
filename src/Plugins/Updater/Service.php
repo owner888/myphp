@@ -1,10 +1,12 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Updater;
 
 use Generator;
-use MyPHP\{CallContext, Channel};
+use MyPHP\CallContext;
+use MyPHP\Channel;
 use RuntimeException;
 
 /**
@@ -15,7 +17,9 @@ use RuntimeException;
  */
 final class Service
 {
-    public function __construct(private readonly Checker $u) {}
+    public function __construct(
+        private readonly Checker $u,
+    ) {}
 
     /** The session whose window made the call. */
     private function session(CallContext $ctx): Session

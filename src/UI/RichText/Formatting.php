@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\RichText;
@@ -12,7 +13,7 @@ final class Formatting
 {
     public function __construct(
         /** Those of the first rune selected, or the typing attributes at a caret. */
-        public Attributes $attributes = new Attributes,
+        public Attributes $attributes = new Attributes(),
         public FormatState $bold = FormatState::FormatOff,
         public FormatState $italic = FormatState::FormatOff,
         public FormatState $underline = FormatState::FormatOff,
@@ -21,7 +22,7 @@ final class Formatting
         /** The link all of the selection is in, '' when none is. */
         public string $link = '',
         /** The style of the first paragraph selected, and whether others differ from it. */
-        public ParagraphStyle $paragraph = new ParagraphStyle,
+        public ParagraphStyle $paragraph = new ParagraphStyle(),
         public bool $paragraphsMixed = false,
     ) {}
 }

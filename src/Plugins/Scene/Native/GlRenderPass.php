@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Scene\Native;
@@ -6,7 +7,9 @@ namespace MyPHP\Plugins\Scene\Native;
 use FFI;
 use MyPHP\App;
 use MyPHP\Native\Gl;
-use MyPHP\Plugins\Scene\{Entity, Mesh, Scene};
+use MyPHP\Plugins\Scene\Entity;
+use MyPHP\Plugins\Scene\Mesh;
+use MyPHP\Plugins\Scene\Scene;
 use MyPHP\UI\Image;
 use RuntimeException;
 use WeakMap;
@@ -21,45 +24,45 @@ use WeakMap;
  */
 final class GlRenderPass
 {
-    private const TEXTURE_2D       = 0x0DE1;
-    private const TEXTURE0         = 0x84C0;
+    private const TEXTURE_2D = 0x0DE1;
+    private const TEXTURE0 = 0x84C0;
     private const TEXTURE_MIN_FILTER = 0x2801;
     private const TEXTURE_MAG_FILTER = 0x2800;
-    private const TEXTURE_WRAP_S   = 0x2802;
-    private const TEXTURE_WRAP_T   = 0x2803;
-    private const LINEAR           = 0x2601;
-    private const NEAREST          = 0x2600;
-    private const REPEAT           = 0x2901;
+    private const TEXTURE_WRAP_S = 0x2802;
+    private const TEXTURE_WRAP_T = 0x2803;
+    private const LINEAR = 0x2601;
+    private const NEAREST = 0x2600;
+    private const REPEAT = 0x2901;
 
-    private const RGBA8            = 0x8058;
-    private const RGBA             = 0x1908;
-    private const UNSIGNED_BYTE    = 0x1401;
-    private const UNSIGNED_INT     = 0x1405;
-    private const FLOAT            = 0x1406;
+    private const RGBA8 = 0x8058;
+    private const RGBA = 0x1908;
+    private const UNSIGNED_BYTE = 0x1401;
+    private const UNSIGNED_INT = 0x1405;
+    private const FLOAT = 0x1406;
     private const UNPACK_ALIGNMENT = 0x0CF5;
 
-    private const ARRAY_BUFFER         = 0x8892;
+    private const ARRAY_BUFFER = 0x8892;
     private const ELEMENT_ARRAY_BUFFER = 0x8893;
-    private const FRAMEBUFFER          = 0x8D40;
-    private const RENDERBUFFER         = 0x8D41;
-    private const DEPTH_COMPONENT24    = 0x81A6;
-    private const DEPTH_ATTACHMENT     = 0x8D00;
+    private const FRAMEBUFFER = 0x8D40;
+    private const RENDERBUFFER = 0x8D41;
+    private const DEPTH_COMPONENT24 = 0x81A6;
+    private const DEPTH_ATTACHMENT = 0x8D00;
 
-    private const DEPTH_TEST       = 0x0B71;
-    private const CULL_FACE        = 0x0B44;
-    private const BLEND            = 0x0BE2;
-    private const LESS             = 0x0201;
-    private const BACK             = 0x0405;
-    private const CW               = 0x0900;
-    private const CCW              = 0x0901;
-    private const TRIANGLES        = 0x0004;
+    private const DEPTH_TEST = 0x0B71;
+    private const CULL_FACE = 0x0B44;
+    private const BLEND = 0x0BE2;
+    private const LESS = 0x0201;
+    private const BACK = 0x0405;
+    private const CW = 0x0900;
+    private const CCW = 0x0901;
+    private const TRIANGLES = 0x0004;
     private const COLOR_BUFFER_BIT = 0x4000;
     private const DEPTH_BUFFER_BIT = 0x0100;
 
-    private const VERTEX_SHADER    = 0x8B31;
-    private const FRAGMENT_SHADER  = 0x8B30;
-    private const COMPILE_STATUS   = 0x8B81;
-    private const LINK_STATUS      = 0x8B82;
+    private const VERTEX_SHADER = 0x8B31;
+    private const FRAGMENT_SHADER = 0x8B30;
+    private const COMPILE_STATUS = 0x8B81;
+    private const LINK_STATUS = 0x8B82;
 
     private static ?self $instance = null;
 
@@ -264,7 +267,10 @@ final class GlRenderPass
             : "#version 330 core\n";
 
         $p = ($g->epoxy_glCreateProgram)();
-        foreach ([[self::VERTEX_SHADER, $header . self::VERTEX_GLSL], [self::FRAGMENT_SHADER, $header . self::FRAGMENT_GLSL]] as [$type, $src]) {
+        foreach ([
+            [self::VERTEX_SHADER, $header . self::VERTEX_GLSL],
+            [self::FRAGMENT_SHADER, $header . self::FRAGMENT_GLSL],
+        ] as [$type, $src]) {
             $s = ($g->epoxy_glCreateShader)($type);
             $len = strlen($src);
             $str = $g->new('char[' . ($len + 1) . ']', false);
@@ -296,13 +302,28 @@ final class GlRenderPass
         }
         $this->program = $p;
 
-        foreach (['uMvp', 'uModel', 'uLightDir', 'uLightColor', 'uAmbientColor', 'uMaterialColor', 'uCameraPos', 'uPointPos0', 'uPointCol0', 'uPointPos1', 'uPointCol1', 'uPointCount', 'uFlipY', 'uTex'] as $name) {
+        foreach ([
+            'uMvp',
+            'uModel',
+            'uLightDir',
+            'uLightColor',
+            'uAmbientColor',
+            'uMaterialColor',
+            'uCameraPos',
+            'uPointPos0',
+            'uPointCol0',
+            'uPointPos1',
+            'uPointCol1',
+            'uPointCount',
+            'uFlipY',
+            'uTex',
+        ] as $name) {
             $this->u[$name] = ($g->epoxy_glGetUniformLocation)($p, $name);
         }
 
         $ids = $g->new('unsigned int[1]');
         ($g->epoxy_glGenVertexArrays)(1, $ids);
-        $this->vao = (int)$ids[0];
+        $this->vao = (int) $ids[0];
     }
 
     private function initWhiteTexture(): void
@@ -310,7 +331,7 @@ final class GlRenderPass
         $g = $this->g;
         $ids = $g->new('unsigned int[1]');
         ($g->epoxy_glGenTextures)(1, $ids);
-        $this->whiteTexture = (int)$ids[0];
+        $this->whiteTexture = (int) $ids[0];
         ($g->epoxy_glBindTexture)(self::TEXTURE_2D, $this->whiteTexture);
         ($g->epoxy_glPixelStorei)(self::UNPACK_ALIGNMENT, 1);
         $white = "\xff\xff\xff\xff";
@@ -343,12 +364,22 @@ final class GlRenderPass
 
         $ids = $g->new('unsigned int[1]');
         ($g->epoxy_glGenTextures)(1, $ids);
-        $newTex = (int)$ids[0];
+        $newTex = (int) $ids[0];
         $filter = $img->pixelated ? self::NEAREST : self::LINEAR;
 
         ($g->epoxy_glBindTexture)(self::TEXTURE_2D, $newTex);
         ($g->epoxy_glPixelStorei)(self::UNPACK_ALIGNMENT, 1);
-        ($g->epoxy_glTexImage2D)(self::TEXTURE_2D, 0, self::RGBA8, $img->w, $img->h, 0, self::RGBA, self::UNSIGNED_BYTE, $g->cast('void*', $img->address()));
+        ($g->epoxy_glTexImage2D)(
+            self::TEXTURE_2D,
+            0,
+            self::RGBA8,
+            $img->w,
+            $img->h,
+            0,
+            self::RGBA,
+            self::UNSIGNED_BYTE,
+            $g->cast('void*', $img->address()),
+        );
         ($g->epoxy_glTexParameteri)(self::TEXTURE_2D, self::TEXTURE_MIN_FILTER, $filter);
         ($g->epoxy_glTexParameteri)(self::TEXTURE_2D, self::TEXTURE_MAG_FILTER, $filter);
         ($g->epoxy_glTexParameteri)(self::TEXTURE_2D, self::TEXTURE_WRAP_S, self::REPEAT);
@@ -378,7 +409,7 @@ final class GlRenderPass
 
         $ids = $g->new('unsigned int[1]');
         ($g->epoxy_glGenRenderbuffers)(1, $ids);
-        $rbo = (int)$ids[0];
+        $rbo = (int) $ids[0];
         ($g->epoxy_glBindRenderbuffer)(self::RENDERBUFFER, $rbo);
         ($g->epoxy_glRenderbufferStorage)(self::RENDERBUFFER, self::DEPTH_COMPONENT24, $w, $h);
         ($g->epoxy_glBindRenderbuffer)(self::RENDERBUFFER, 0);
@@ -416,7 +447,7 @@ final class GlRenderPass
         ($g->epoxy_glUseProgram)($this->program);
         ($g->epoxy_glBindVertexArray)($this->vao);
 
-        $aspect = (float)$width / max(1.0, (float)$height);
+        $aspect = (float) $width / max(1.0, (float) $height);
         $view = $scene->camera->viewMatrix();
         $proj = $scene->camera->projectionMatrix($aspect);
         $viewProj = $proj->multiply($view);
@@ -435,14 +466,38 @@ final class GlRenderPass
         $pl0 = $scene->pointLights[0] ?? null;
         $pl1 = $scene->pointLights[1] ?? null;
         $plCount = min(2, count($scene->pointLights));
-        ($g->epoxy_glUniform1f)($this->u['uPointCount'], (float)$plCount);
+        ($g->epoxy_glUniform1f)($this->u['uPointCount'], (float) $plCount);
         if ($pl0 !== null) {
-            ($g->epoxy_glUniform4f)($this->u['uPointPos0'], $pl0->position->x, $pl0->position->y, $pl0->position->z, $pl0->radius);
-            ($g->epoxy_glUniform4f)($this->u['uPointCol0'], $pl0->color[0], $pl0->color[1], $pl0->color[2], $pl0->intensity);
+            ($g->epoxy_glUniform4f)(
+                $this->u['uPointPos0'],
+                $pl0->position->x,
+                $pl0->position->y,
+                $pl0->position->z,
+                $pl0->radius,
+            );
+            ($g->epoxy_glUniform4f)(
+                $this->u['uPointCol0'],
+                $pl0->color[0],
+                $pl0->color[1],
+                $pl0->color[2],
+                $pl0->intensity,
+            );
         }
         if ($pl1 !== null) {
-            ($g->epoxy_glUniform4f)($this->u['uPointPos1'], $pl1->position->x, $pl1->position->y, $pl1->position->z, $pl1->radius);
-            ($g->epoxy_glUniform4f)($this->u['uPointCol1'], $pl1->color[0], $pl1->color[1], $pl1->color[2], $pl1->intensity);
+            ($g->epoxy_glUniform4f)(
+                $this->u['uPointPos1'],
+                $pl1->position->x,
+                $pl1->position->y,
+                $pl1->position->z,
+                $pl1->radius,
+            );
+            ($g->epoxy_glUniform4f)(
+                $this->u['uPointCol1'],
+                $pl1->color[0],
+                $pl1->color[1],
+                $pl1->color[2],
+                $pl1->intensity,
+            );
         }
 
         $matBuf = $this->matBuf ??= $g->new('float[16]');
@@ -468,12 +523,24 @@ final class GlRenderPass
 
             ($g->epoxy_glUniform4f)($this->u['uLightDir'], $lDir->x, $lDir->y, $lDir->z, $mat->rimStrength);
             ($g->epoxy_glUniform4f)($this->u['uLightColor'], $lc[0], $lc[1], $lc[2], $isInstanced ? 1.0 : 0.0);
-            ($g->epoxy_glUniform4f)($this->u['uMaterialColor'], $mat->color[0], $mat->color[1], $mat->color[2], $mat->color[3]);
-            ($g->epoxy_glUniform4f)($this->u['uCameraPos'], $camPos->x, $camPos->y, $camPos->z, $mat->packedSpecularParam());
+            ($g->epoxy_glUniform4f)(
+                $this->u['uMaterialColor'],
+                $mat->color[0],
+                $mat->color[1],
+                $mat->color[2],
+                $mat->color[3],
+            );
+            ($g->epoxy_glUniform4f)(
+                $this->u['uCameraPos'],
+                $camPos->x,
+                $camPos->y,
+                $camPos->z,
+                $mat->packedSpecularParam(),
+            );
 
             // Bind Mesh VBO & EBO
-            ($g->epoxy_glBindBuffer)(self::ARRAY_BUFFER, (int)$mesh->nativeVertexBuffer);
-            ($g->epoxy_glBindBuffer)(self::ELEMENT_ARRAY_BUFFER, (int)$mesh->nativeIndexBuffer);
+            ($g->epoxy_glBindBuffer)(self::ARRAY_BUFFER, (int) $mesh->nativeVertexBuffer);
+            ($g->epoxy_glBindBuffer)(self::ELEMENT_ARRAY_BUFFER, (int) $mesh->nativeIndexBuffer);
 
             $stride = Mesh::VERTEX_STRIDE;
             // 0: position (3f, offset 0)
@@ -491,15 +558,28 @@ final class GlRenderPass
 
             if ($isInstanced) {
                 $entity->uploadInstancesGl($g);
-                ($g->epoxy_glBindBuffer)(self::ARRAY_BUFFER, (int)$entity->nativeInstanceBuffer);
+                ($g->epoxy_glBindBuffer)(self::ARRAY_BUFFER, (int) $entity->nativeInstanceBuffer);
                 $iStride = Entity::INSTANCE_STRIDE; // 80 bytes
                 for ($attr = 4; $attr <= 8; $attr++) {
                     $offset = ($attr - 4) * 16;
                     ($g->epoxy_glEnableVertexAttribArray)($attr);
-                    ($g->epoxy_glVertexAttribPointer)($attr, 4, self::FLOAT, 0, $iStride, $offset === 0 ? null : $g->cast('void*', $offset));
+                    ($g->epoxy_glVertexAttribPointer)(
+                        $attr,
+                        4,
+                        self::FLOAT,
+                        0,
+                        $iStride,
+                        $offset === 0 ? null : $g->cast('void*', $offset),
+                    );
                     ($g->epoxy_glVertexAttribDivisor)($attr, 1);
                 }
-                ($g->epoxy_glDrawElementsInstanced)(self::TRIANGLES, $mesh->indexCount, self::UNSIGNED_INT, null, $entity->instanceCount);
+                ($g->epoxy_glDrawElementsInstanced)(
+                    self::TRIANGLES,
+                    $mesh->indexCount,
+                    self::UNSIGNED_INT,
+                    null,
+                    $entity->instanceCount,
+                );
                 for ($attr = 4; $attr <= 8; $attr++) {
                     ($g->epoxy_glVertexAttribDivisor)($attr, 0);
                     ($g->epoxy_glDisableVertexAttribArray)($attr);

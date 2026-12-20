@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -21,6 +22,7 @@ final class ImageIO
 {
     private const RGBA_PREMULTIPLIED_BIG = 1 | (4 << 12); // kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big: R G B A in memory
     private const BGRA_PREMULTIPLIED_LITTLE = 2 | (2 << 12); // kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little: B G R A in memory, Metal's BGRA8
+
     private static ?FFI $c = null;
     private static $colorSpace = null;
 
@@ -78,16 +80,23 @@ final class ImageIO
             throw new RuntimeException('not an image ImageIO can read');
         }
         // A file may hold several images (an ICNS its sizes): take the largest.
-        $image = null; $iw = 0; $ih = 0;
+        $image = null;
+        $iw = 0;
+        $ih = 0;
         for ($i = 0, $n = $c->CGImageSourceGetCount($source); $i < $n; $i++) {
             $candidate = $c->CGImageSourceCreateImageAtIndex($source, $i, null);
             if ($candidate === null) {
                 continue;
             }
-            $cw = $c->CGImageGetWidth($candidate); $chh = $c->CGImageGetHeight($candidate);
-            if ($cw * $chh > $iw * $ih) {
-                if ($image !== null) { $c->CGImageRelease($image); }
-                $image = $candidate; $iw = $cw; $ih = $chh;
+            $cw = $c->CGImageGetWidth($candidate);
+            $chh = $c->CGImageGetHeight($candidate);
+            if (($cw * $chh) > ($iw * $ih)) {
+                if ($image !== null) {
+                    $c->CGImageRelease($image);
+                }
+                $image = $candidate;
+                $iw = $cw;
+                $ih = $chh;
             } else {
                 $c->CGImageRelease($candidate);
             }
@@ -97,12 +106,21 @@ final class ImageIO
             throw new RuntimeException('the image cannot be decoded');
         }
         $k = min(1.0, $max / max($iw, $ih));
-        $w = max(1, (int)round($iw * $k)); $h = max(1, (int)round($ih * $k));
-        $ctx = $c->CGBitmapContextCreate(null, $w, $h, 8, $w * 4, self::$colorSpace, self::RGBA_PREMULTIPLIED_BIG)
-            ?? throw new RuntimeException('CGBitmapContextCreate');
+        $w = max(1, (int) round($iw * $k));
+        $h = max(1, (int) round($ih * $k));
+        $ctx = $c->CGBitmapContextCreate(
+            null,
+            $w,
+            $h,
+            8,
+            $w * 4,
+            self::$colorSpace,
+            self::RGBA_PREMULTIPLIED_BIG,
+        ) ?? throw new RuntimeException('CGBitmapContextCreate');
         $c->CGContextSetInterpolationQuality($ctx, 4); // high
         $rect = $c->new('CGRect');
-        $rect->size->w = $w; $rect->size->h = $h;
+        $rect->size->w = $w;
+        $rect->size->h = $h;
         $c->CGContextDrawImage($ctx, $rect, $image);
         $c->CGImageRelease($image);
         // CG draws y-up, but the bitmap's first row in memory is the image's top.
@@ -136,12 +154,23 @@ final class ImageIO
     public static function frame(CData $source, int $i): array
     {
         $c = self::c();
-        $image = $c->CGImageSourceCreateImageAtIndex($source, $i, null) ?? throw new RuntimeException("frame $i cannot be decoded");
-        $w = $c->CGImageGetWidth($image); $h = $c->CGImageGetHeight($image);
-        $ctx = $c->CGBitmapContextCreate(null, $w, $h, 8, $w * 4, self::$colorSpace, self::RGBA_PREMULTIPLIED_BIG)
-            ?? throw new RuntimeException('CGBitmapContextCreate');
+        $image = $c->CGImageSourceCreateImageAtIndex($source, $i, null) ?? throw new RuntimeException(
+            "frame $i cannot be decoded",
+        );
+        $w = $c->CGImageGetWidth($image);
+        $h = $c->CGImageGetHeight($image);
+        $ctx = $c->CGBitmapContextCreate(
+            null,
+            $w,
+            $h,
+            8,
+            $w * 4,
+            self::$colorSpace,
+            self::RGBA_PREMULTIPLIED_BIG,
+        ) ?? throw new RuntimeException('CGBitmapContextCreate');
         $rect = $c->new('CGRect');
-        $rect->size->w = $w; $rect->size->h = $h;
+        $rect->size->w = $w;
+        $rect->size->h = $h;
         $c->CGContextDrawImage($ctx, $rect, $image);
         $c->CGImageRelease($image);
         $rgba = FFI::string($c->cast('char*', $c->CGBitmapContextGetData($ctx)), $w * $h * 4);
@@ -152,7 +181,9 @@ final class ImageIO
             $gif = ObjC::msg('p:p', ObjC::import($props), 'objectForKey:', ObjC::str('{GIF}')); // kCGImagePropertyGIFDictionary
             foreach (['UnclampedDelayTime', 'DelayTime'] as $key) { // kCGImagePropertyGIFUnclampedDelayTime, kCGImagePropertyGIFDelayTime
                 $v = $gif === null ? null : ObjC::msg('p:p', $gif, 'objectForKey:', ObjC::str($key));
-                if ($v !== null && ($delay = ObjC::msg('d:', $v, 'doubleValue')) > 0) { break; }
+                if ($v !== null && ($delay = ObjC::msg('d:', $v, 'doubleValue')) > 0) {
+                    break;
+                }
             }
             $c->CFRelease($props);
         }
@@ -169,21 +200,41 @@ final class ImageIO
     {
         $c = self::c();
         ObjC::boot(['Foundation']);
-        if (strlen($rgba) !== $w * $h * 4) {
+        if (strlen($rgba) !== ($w * $h * 4)) {
             throw new RuntimeException("myphp: $w by $h pixels are not " . strlen($rgba) . ' bytes');
         }
-        $ctx = $c->CGBitmapContextCreate(null, $w, $h, 8, $w * 4, self::$colorSpace, self::RGBA_PREMULTIPLIED_BIG)
-            ?? throw new RuntimeException('CGBitmapContextCreate');
+        $ctx = $c->CGBitmapContextCreate(
+            null,
+            $w,
+            $h,
+            8,
+            $w * 4,
+            self::$colorSpace,
+            self::RGBA_PREMULTIPLIED_BIG,
+        ) ?? throw new RuntimeException('CGBitmapContextCreate');
         FFI::memcpy($c->cast('char*', $c->CGBitmapContextGetData($ctx)), $rgba, $w * $h * 4); // its first row the top, as decode() reads one
         $image = $c->CGBitmapContextCreateImage($ctx);
         $c->CGContextRelease($ctx);
         $data = $c->CFDataCreateMutable(null, 0);
-        $dest = $c->CGImageDestinationCreateWithData($data, $c->cast('void*', Mem::addr(ObjC::str('public.jpeg'))), 1, null);
-        $options = ObjC::msg('p:pp', ObjC::cls('NSDictionary'), 'dictionaryWithObject:forKey:', ObjC::msg('p:d', ObjC::cls('NSNumber'), 'numberWithDouble:', $quality), ObjC::import($c->kCGImageDestinationLossyCompressionQuality));
+        $dest = $c->CGImageDestinationCreateWithData(
+            $data,
+            $c->cast('void*', Mem::addr(ObjC::str('public.jpeg'))),
+            1,
+            null,
+        );
+        $options = ObjC::msg(
+            'p:pp',
+            ObjC::cls('NSDictionary'),
+            'dictionaryWithObject:forKey:',
+            ObjC::msg('p:d', ObjC::cls('NSNumber'), 'numberWithDouble:', $quality),
+            ObjC::import($c->kCGImageDestinationLossyCompressionQuality),
+        );
         $c->CGImageDestinationAddImage($dest, $image, $c->cast('void*', Mem::addr($options)));
         $ok = $c->CGImageDestinationFinalize($dest);
         $out = $ok ? FFI::string($c->CFDataGetBytePtr($data), $c->CFDataGetLength($data)) : '';
-        $c->CFRelease($dest); $c->CFRelease($data); $c->CGImageRelease($image);
+        $c->CFRelease($dest);
+        $c->CFRelease($data);
+        $c->CGImageRelease($image);
         if (!$ok) {
             throw new RuntimeException('myphp: the JPEG could not be made');
         }
@@ -200,16 +251,28 @@ final class ImageIO
     {
         $c = self::c();
         ObjC::boot(['Foundation']);
-        if (strlen($bgra) !== $w * $h * 4) {
+        if (strlen($bgra) !== ($w * $h * 4)) {
             throw new RuntimeException("myphp: $w by $h pixels are not " . strlen($bgra) . ' bytes');
         }
-        $ctx = $c->CGBitmapContextCreate(null, $w, $h, 8, $w * 4, self::$colorSpace, self::BGRA_PREMULTIPLIED_LITTLE)
-            ?? throw new RuntimeException('CGBitmapContextCreate');
+        $ctx = $c->CGBitmapContextCreate(
+            null,
+            $w,
+            $h,
+            8,
+            $w * 4,
+            self::$colorSpace,
+            self::BGRA_PREMULTIPLIED_LITTLE,
+        ) ?? throw new RuntimeException('CGBitmapContextCreate');
         FFI::memcpy($c->cast('char*', $c->CGBitmapContextGetData($ctx)), $bgra, $w * $h * 4);
         $image = $c->CGBitmapContextCreateImage($ctx);
         $c->CGContextRelease($ctx);
         $data = $c->CFDataCreateMutable(null, 0);
-        $dest = $c->CGImageDestinationCreateWithData($data, $c->cast('void*', Mem::addr(ObjC::str('public.png'))), 1, null);
+        $dest = $c->CGImageDestinationCreateWithData(
+            $data,
+            $c->cast('void*', Mem::addr(ObjC::str('public.png'))),
+            1,
+            null,
+        );
         $ok = false;
         if ($dest !== null) {
             $c->CGImageDestinationAddImage($dest, $image, null);
@@ -217,7 +280,8 @@ final class ImageIO
             $c->CFRelease($dest);
         }
         $out = $ok ? FFI::string($c->CFDataGetBytePtr($data), $c->CFDataGetLength($data)) : '';
-        $c->CFRelease($data); $c->CGImageRelease($image);
+        $c->CFRelease($data);
+        $c->CGImageRelease($image);
         if (!$ok) {
             throw new RuntimeException('myphp: the PNG could not be made');
         }
@@ -247,7 +311,9 @@ final class ImageIO
         $src = $c->CGImageSourceCreateWithData($in, null);
         $image = $src === null ? null : $c->CGImageSourceCreateImageAtIndex($src, 0, null);
         if ($image === null) {
-            if ($src !== null) { $c->CFRelease($src); }
+            if ($src !== null) {
+                $c->CFRelease($src);
+            }
             $c->CFRelease($in);
             throw new RuntimeException('myphp: no image to convert');
         }
@@ -255,13 +321,24 @@ final class ImageIO
         $dest = $c->CGImageDestinationCreateWithData($data, $c->cast('void*', Mem::addr(ObjC::str($uti))), 1, null);
         $ok = false;
         if ($dest !== null) {
-            $options = ObjC::msg('p:pp', ObjC::cls('NSDictionary'), 'dictionaryWithObject:forKey:', ObjC::msg('p:d', ObjC::cls('NSNumber'), 'numberWithDouble:', $quality), ObjC::import($c->kCGImageDestinationLossyCompressionQuality));
+            $options = ObjC::msg(
+                'p:pp',
+                ObjC::cls('NSDictionary'),
+                'dictionaryWithObject:forKey:',
+                ObjC::msg('p:d', ObjC::cls('NSNumber'), 'numberWithDouble:', $quality),
+                ObjC::import($c->kCGImageDestinationLossyCompressionQuality),
+            );
             $c->CGImageDestinationAddImage($dest, $image, $c->cast('void*', Mem::addr($options)));
             $ok = $c->CGImageDestinationFinalize($dest);
         }
         $out = $ok ? FFI::string($c->CFDataGetBytePtr($data), $c->CFDataGetLength($data)) : '';
-        if ($dest !== null) { $c->CFRelease($dest); }
-        $c->CFRelease($data); $c->CGImageRelease($image); $c->CFRelease($src); $c->CFRelease($in);
+        if ($dest !== null) {
+            $c->CFRelease($dest);
+        }
+        $c->CFRelease($data);
+        $c->CGImageRelease($image);
+        $c->CFRelease($src);
+        $c->CFRelease($in);
         if (!$ok) {
             throw new RuntimeException("myphp: an image of type $uti could not be made");
         }
@@ -279,27 +356,45 @@ final class ImageIO
     {
         $c = self::c();
         ObjC::boot(['Foundation']);
-        if (strlen($bgra) !== $bw * $bh * 4) {
+        if (strlen($bgra) !== ($bw * $bh * 4)) {
             throw new RuntimeException("myphp: $bw by $bh pixels are not " . strlen($bgra) . ' bytes');
         }
         $in = $c->CFDataCreate(null, $png, strlen($png));
         $src = $c->CGImageSourceCreateWithData($in, null);
         $frame = $src === null ? null : $c->CGImageSourceCreateImageAtIndex($src, 0, null);
-        if ($src !== null) { $c->CFRelease($src); }
+        if ($src !== null) {
+            $c->CFRelease($src);
+        }
         $c->CFRelease($in);
         if ($frame === null) {
             throw new RuntimeException('myphp: no frame to lay the drawing over');
         }
-        $w = (int)$c->CGImageGetWidth($frame); $h = (int)$c->CGImageGetHeight($frame);
-        $ctx = $c->CGBitmapContextCreate(null, $w, $h, 8, $w * 4, self::$colorSpace, self::RGBA_PREMULTIPLIED_BIG)
-            ?? throw new RuntimeException('CGBitmapContextCreate');
+        $w = (int) $c->CGImageGetWidth($frame);
+        $h = (int) $c->CGImageGetHeight($frame);
+        $ctx = $c->CGBitmapContextCreate(
+            null,
+            $w,
+            $h,
+            8,
+            $w * 4,
+            self::$colorSpace,
+            self::RGBA_PREMULTIPLIED_BIG,
+        ) ?? throw new RuntimeException('CGBitmapContextCreate');
         $c->CGContextSetInterpolationQuality($ctx, 4); // high
         $all = $c->new('CGRect');
-        $all->size->w = $w; $all->size->h = $h;
+        $all->size->w = $w;
+        $all->size->h = $h;
         $c->CGContextDrawImage($ctx, $all, $frame);
         $c->CGImageRelease($frame);
-        $over = $c->CGBitmapContextCreate(null, $bw, $bh, 8, $bw * 4, self::$colorSpace, self::BGRA_PREMULTIPLIED_LITTLE)
-            ?? throw new RuntimeException('CGBitmapContextCreate');
+        $over = $c->CGBitmapContextCreate(
+            null,
+            $bw,
+            $bh,
+            8,
+            $bw * 4,
+            self::$colorSpace,
+            self::BGRA_PREMULTIPLIED_LITTLE,
+        ) ?? throw new RuntimeException('CGBitmapContextCreate');
         FFI::memcpy($c->cast('char*', $c->CGBitmapContextGetData($over)), $bgra, $bw * $bh * 4);
         $drawing = $c->CGBitmapContextCreateImage($over);
         $c->CGContextRelease($over);
@@ -314,11 +409,18 @@ final class ImageIO
         $image = $c->CGBitmapContextCreateImage($ctx);
         $c->CGContextRelease($ctx);
         $data = $c->CFDataCreateMutable(null, 0);
-        $dest = $c->CGImageDestinationCreateWithData($data, $c->cast('void*', Mem::addr(ObjC::str('public.png'))), 1, null);
+        $dest = $c->CGImageDestinationCreateWithData(
+            $data,
+            $c->cast('void*', Mem::addr(ObjC::str('public.png'))),
+            1,
+            null,
+        );
         $c->CGImageDestinationAddImage($dest, $image, null);
         $ok = $c->CGImageDestinationFinalize($dest);
         $out = $ok ? FFI::string($c->CFDataGetBytePtr($data), $c->CFDataGetLength($data)) : '';
-        $c->CFRelease($dest); $c->CFRelease($data); $c->CGImageRelease($image);
+        $c->CFRelease($dest);
+        $c->CFRelease($data);
+        $c->CGImageRelease($image);
         if (!$ok) {
             throw new RuntimeException('myphp: the PNG could not be made');
         }

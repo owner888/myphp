@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native\Build;
@@ -40,7 +41,7 @@ final class Nsis
     /** Where downloads keep NSIS: the user's cache (%LOCALAPPDATA%\myphp). */
     public static function cacheDir(): string
     {
-        $base = (string)(getenv('LOCALAPPDATA') ?: getenv('XDG_CACHE_HOME') ?: (getenv('HOME') . '/.cache'));
+        $base = (string) (getenv('LOCALAPPDATA') ?: getenv('XDG_CACHE_HOME') ?: getenv('HOME') . '/.cache');
         return rtrim($base, '\\/') . '/myphp/nsis-' . self::RELEASE['version'];
     }
 
@@ -65,7 +66,7 @@ final class Nsis
             return '';
         }
         foreach (['ProgramFiles(x86)', 'ProgramFiles'] as $env) {
-            if (($dir = (string)getenv($env)) !== '' && is_file("$dir/NSIS/makensis.exe")) {
+            if (($dir = (string) getenv($env)) !== '' && is_file("$dir/NSIS/makensis.exe")) {
                 return "$dir/NSIS/makensis.exe";
             }
         }
@@ -87,7 +88,7 @@ final class Nsis
         mkdir($work, 0o755);
         try {
             $zip = "$work/nsis.zip";
-            $system = rtrim((string)getenv('SystemRoot'), '\\/') . '\\System32\\';
+            $system = rtrim((string) getenv('SystemRoot'), '\\/') . '\\System32\\';
             $errors = [];
             foreach (self::RELEASE['urls'] as $url) {
                 [$code, $out] = Cmd::output([$system . 'curl.exe', '-fsSL', '--retry', '2', '-o', $zip, $url]);
@@ -98,7 +99,10 @@ final class Nsis
                 $errors[] = $code !== 0 ? "$url: " . trim($out) : "$url: not the SHA-256 of NSIS $v";
             }
             if ($errors !== []) {
-                throw new RuntimeException("downloading NSIS $v (install it, https://nsis.sourceforge.io, or build with -skip-installer):\n" . implode("\n", $errors));
+                throw new RuntimeException(
+                    "downloading NSIS $v (install it, https://nsis.sourceforge.io, or build with -skip-installer):\n"
+                        . implode("\n", $errors),
+                );
             }
             [$code, $out] = Cmd::output([$system . 'tar.exe', '-xf', $zip, '-C', $work]);
             if ($code !== 0) {
@@ -122,7 +126,9 @@ final class Nsis
     public static function version(string $tool): array
     {
         [$code, $out] = Cmd::output([$tool, '-VERSION']);
-        return $code === 0 && preg_match('/^v?(\d+)\.(\d+)/', trim($out), $m) === 1 ? [(int)$m[1], (int)$m[2]] : [0, 0];
+        return (
+            $code === 0 && preg_match('/^v?(\d+)\.(\d+)/', trim($out), $m) === 1 ? [(int) $m[1], (int) $m[2]] : [0, 0]
+        );
     }
 
     /** $s escaped for an NSIS string in double quotes. */
@@ -142,15 +148,72 @@ final class Nsis
      * has, which MUI_LANGUAGE takes without .nlf.
      */
     private const LANGUAGES = [
-        'af' => 'Afrikaans', 'ar' => 'Arabic', 'be' => 'Belarusian', 'bg' => 'Bulgarian', 'bs' => 'Bosnian', 'ca' => 'Catalan', 'cs' => 'Czech', 'cy' => 'Welsh',
-        'da' => 'Danish', 'de' => 'German', 'el' => 'Greek', 'en' => 'English', 'es' => 'Spanish', 'es-419' => 'SpanishInternational', 'et' => 'Estonian', 'eu' => 'Basque',
-        'fa' => 'Farsi', 'fi' => 'Finnish', 'fr' => 'French', 'ga' => 'Irish', 'gl' => 'Galician', 'he' => 'Hebrew', 'hr' => 'Croatian', 'hu' => 'Hungarian',
-        'hy' => 'Armenian', 'id' => 'Indonesian', 'is' => 'Icelandic', 'it' => 'Italian', 'ja' => 'Japanese', 'ka' => 'Georgian', 'ko' => 'Korean', 'lb' => 'Luxembourgish',
-        'lt' => 'Lithuanian', 'lv' => 'Latvian', 'mk' => 'Macedonian', 'mn' => 'Mongolian', 'ms' => 'Malay', 'nb' => 'Norwegian', 'nl' => 'Dutch', 'nn' => 'NorwegianNynorsk',
-        'no' => 'Norwegian', 'pl' => 'Polish', 'pt' => 'PortugueseBR', 'pt-br' => 'PortugueseBR', 'pt-pt' => 'Portuguese', 'ro' => 'Romanian', 'ru' => 'Russian', 'sk' => 'Slovak',
-        'sl' => 'Slovenian', 'sq' => 'Albanian', 'sr' => 'Serbian', 'sr-latn' => 'SerbianLatin', 'sv' => 'Swedish', 'th' => 'Thai', 'tr' => 'Turkish', 'uk' => 'Ukrainian',
-        'uz' => 'Uzbek', 'vi' => 'Vietnamese', 'zh' => 'SimpChinese', 'zh-hans' => 'SimpChinese', 'zh-cn' => 'SimpChinese', 'zh-sg' => 'SimpChinese',
-        'zh-hant' => 'TradChinese', 'zh-tw' => 'TradChinese', 'zh-hk' => 'TradChinese', 'zh-mo' => 'TradChinese',
+        'af' => 'Afrikaans',
+        'ar' => 'Arabic',
+        'be' => 'Belarusian',
+        'bg' => 'Bulgarian',
+        'bs' => 'Bosnian',
+        'ca' => 'Catalan',
+        'cs' => 'Czech',
+        'cy' => 'Welsh',
+        'da' => 'Danish',
+        'de' => 'German',
+        'el' => 'Greek',
+        'en' => 'English',
+        'es' => 'Spanish',
+        'es-419' => 'SpanishInternational',
+        'et' => 'Estonian',
+        'eu' => 'Basque',
+        'fa' => 'Farsi',
+        'fi' => 'Finnish',
+        'fr' => 'French',
+        'ga' => 'Irish',
+        'gl' => 'Galician',
+        'he' => 'Hebrew',
+        'hr' => 'Croatian',
+        'hu' => 'Hungarian',
+        'hy' => 'Armenian',
+        'id' => 'Indonesian',
+        'is' => 'Icelandic',
+        'it' => 'Italian',
+        'ja' => 'Japanese',
+        'ka' => 'Georgian',
+        'ko' => 'Korean',
+        'lb' => 'Luxembourgish',
+        'lt' => 'Lithuanian',
+        'lv' => 'Latvian',
+        'mk' => 'Macedonian',
+        'mn' => 'Mongolian',
+        'ms' => 'Malay',
+        'nb' => 'Norwegian',
+        'nl' => 'Dutch',
+        'nn' => 'NorwegianNynorsk',
+        'no' => 'Norwegian',
+        'pl' => 'Polish',
+        'pt' => 'PortugueseBR',
+        'pt-br' => 'PortugueseBR',
+        'pt-pt' => 'Portuguese',
+        'ro' => 'Romanian',
+        'ru' => 'Russian',
+        'sk' => 'Slovak',
+        'sl' => 'Slovenian',
+        'sq' => 'Albanian',
+        'sr' => 'Serbian',
+        'sr-latn' => 'SerbianLatin',
+        'sv' => 'Swedish',
+        'th' => 'Thai',
+        'tr' => 'Turkish',
+        'uk' => 'Ukrainian',
+        'uz' => 'Uzbek',
+        'vi' => 'Vietnamese',
+        'zh' => 'SimpChinese',
+        'zh-hans' => 'SimpChinese',
+        'zh-cn' => 'SimpChinese',
+        'zh-sg' => 'SimpChinese',
+        'zh-hant' => 'TradChinese',
+        'zh-tw' => 'TradChinese',
+        'zh-hk' => 'TradChinese',
+        'zh-mo' => 'TradChinese',
     ];
 
     /** The NSIS language of BCP 47 tag $tag (its language and region, then script, then language), or null. */
@@ -158,8 +221,12 @@ final class Nsis
     {
         $parts = explode('-', strtolower(str_replace('_', '-', $tag)));
         $keys = [];
-        if (count($parts) >= 3) { $keys[] = "$parts[0]-$parts[2]"; }
-        if (count($parts) >= 2) { $keys[] = "$parts[0]-$parts[1]"; }
+        if (count($parts) >= 3) {
+            $keys[] = "$parts[0]-$parts[2]";
+        }
+        if (count($parts) >= 2) {
+            $keys[] = "$parts[0]-$parts[1]";
+        }
         $keys[] = $parts[0];
         foreach ($keys as $k) {
             if (isset(self::LANGUAGES[$k])) {
@@ -183,14 +250,17 @@ final class Nsis
         $seen = [];
         $macros = $labels = '';
         foreach ($langs as [$tag, $label]) {
-            $name = self::language($tag) ?? throw new RuntimeException("the Windows installer cannot be in $tag, which NSIS has no language file of");
+            $name = self::language($tag) ?? throw new RuntimeException(
+                "the Windows installer cannot be in $tag, which NSIS has no language file of",
+            );
             if (isset($seen[$name])) {
                 continue;
             }
             $seen[$name] = true;
             $macros .= '!insertmacro MUI_LANGUAGE ' . self::str($name) . "\n";
             $label = $label !== '' ? $label : \MyPHP\L10n::in($tag)->get('desktopShortcut');
-            $labels .= 'LangString MYPHP_DESKTOP_SHORTCUT ${LANG_' . strtoupper($name) . '} ' . self::str($label) . "\n";
+            $labels .=
+                'LangString MYPHP_DESKTOP_SHORTCUT ${LANG_' . strtoupper($name) . '} ' . self::str($label) . "\n";
         }
         return $macros . $labels;
     }
@@ -204,37 +274,37 @@ final class Nsis
      * when one does; 1 is for processes that did not stop.
      */
     public const CLOSE_APP_PS1 = <<<'PS'
-        $ErrorActionPreference = 'SilentlyContinue'
-        $dir = $env:MYPHP_APP_DIR.TrimEnd('\') + '\'
-        # Not the installer, which starts this.
-        $installer = (Get-CimInstance Win32_Process -Filter "ProcessId=$PID").ParentProcessId
-        function Get-AppProcess {
-        	@(Get-CimInstance Win32_Process | Where-Object {
-        		$_.ExecutablePath -and $_.ProcessId -ne $PID -and $_.ProcessId -ne $installer -and $_.ExecutablePath.StartsWith($dir, [StringComparison]::OrdinalIgnoreCase)
-        	} | ForEach-Object { Get-Process -Id $_.ProcessId })
-        }
-        $running = Get-AppProcess
-        if ($running.Count -eq 0) { exit 0 }
-        if ($env:MYPHP_APP_CHECK -eq '1') { exit 2 }
-        foreach ($p in $running) { [void]$p.CloseMainWindow() }
-        $deadline = (Get-Date).AddSeconds(10)
-        foreach ($p in $running) {
-        	$left = [int]($deadline - (Get-Date)).TotalMilliseconds
-        	if ($left -lt 0) { $left = 0 }
-        	[void]$p.WaitForExit($left)
-        }
-        $running = @(Get-AppProcess)
-        if ($running.Count -eq 0) { exit 0 }
-        $running | Stop-Process -Force
-        $deadline = (Get-Date).AddSeconds(10)
-        foreach ($p in $running) {
-        	$left = [int]($deadline - (Get-Date)).TotalMilliseconds
-        	if ($left -lt 0) { $left = 0 }
-        	[void]$p.WaitForExit($left)
-        }
-        if (@(Get-AppProcess).Count -gt 0) { exit 1 }
-        exit 0
-        PS;
+    $ErrorActionPreference = 'SilentlyContinue'
+    $dir = $env:MYPHP_APP_DIR.TrimEnd('\') + '\'
+    # Not the installer, which starts this.
+    $installer = (Get-CimInstance Win32_Process -Filter "ProcessId=$PID").ParentProcessId
+    function Get-AppProcess {
+    	@(Get-CimInstance Win32_Process | Where-Object {
+    		$_.ExecutablePath -and $_.ProcessId -ne $PID -and $_.ProcessId -ne $installer -and $_.ExecutablePath.StartsWith($dir, [StringComparison]::OrdinalIgnoreCase)
+    	} | ForEach-Object { Get-Process -Id $_.ProcessId })
+    }
+    $running = Get-AppProcess
+    if ($running.Count -eq 0) { exit 0 }
+    if ($env:MYPHP_APP_CHECK -eq '1') { exit 2 }
+    foreach ($p in $running) { [void]$p.CloseMainWindow() }
+    $deadline = (Get-Date).AddSeconds(10)
+    foreach ($p in $running) {
+    	$left = [int]($deadline - (Get-Date)).TotalMilliseconds
+    	if ($left -lt 0) { $left = 0 }
+    	[void]$p.WaitForExit($left)
+    }
+    $running = @(Get-AppProcess)
+    if ($running.Count -eq 0) { exit 0 }
+    $running | Stop-Process -Force
+    $deadline = (Get-Date).AddSeconds(10)
+    foreach ($p in $running) {
+    	$left = [int]($deadline - (Get-Date)).TotalMilliseconds
+    	if ($left -lt 0) { $left = 0 }
+    	[void]$p.WaitForExit($left)
+    }
+    if (@(Get-AppProcess).Count -gt 0) { exit 1 }
+    exit 0
+    PS;
 
     /**
      * The installer's and the uninstaller's CloseApp, which quit the app
@@ -256,47 +326,47 @@ final class Nsis
         $out = '';
         foreach (['', 'un.'] as $prefix) {
             $out .= <<<NSIS
-                ; Quits the app running from the folder on the stack.
-                Function {$prefix}CloseApp
-                  Exch \$0
-                  Push \$1
-                  Push \$2
-                  ; The PowerShell of the system's own architecture, not the 32-bit one
-                  ; that a 32-bit installer would otherwise start.
-                  StrCpy \$1 "\$WINDIR\\Sysnative\\WindowsPowerShell\\v1.0\\powershell.exe"
-                  IfFileExists \$1 +2
-                  StrCpy \$1 "\$SYSDIR\\WindowsPowerShell\\v1.0\\powershell.exe"
-                  IfFileExists \$1 0 done
-                  InitPluginsDir
-                  FileOpen \$2 "\$PLUGINSDIR\\close-app.ps1" w
+            ; Quits the app running from the folder on the stack.
+            Function {$prefix}CloseApp
+              Exch \$0
+              Push \$1
+              Push \$2
+              ; The PowerShell of the system's own architecture, not the 32-bit one
+              ; that a 32-bit installer would otherwise start.
+              StrCpy \$1 "\$WINDIR\\Sysnative\\WindowsPowerShell\\v1.0\\powershell.exe"
+              IfFileExists \$1 +2
+              StrCpy \$1 "\$SYSDIR\\WindowsPowerShell\\v1.0\\powershell.exe"
+              IfFileExists \$1 0 done
+              InitPluginsDir
+              FileOpen \$2 "\$PLUGINSDIR\\close-app.ps1" w
 
-                NSIS . $write . <<<NSIS
-                  FileClose \$2
-                  System::Call 'Kernel32::SetEnvironmentVariable(t "MYPHP_APP_SCRIPT", t "\$PLUGINSDIR\\close-app.ps1")'
-                  System::Call 'Kernel32::SetEnvironmentVariable(t "MYPHP_APP_DIR", t r0)'
-                  IfSilent close
-                  System::Call 'Kernel32::SetEnvironmentVariable(t "MYPHP_APP_CHECK", t "1")'
-                  nsExec::Exec $command
-                  Pop \$2
-                  System::Call 'Kernel32::SetEnvironmentVariable(t "MYPHP_APP_CHECK", t "")'
-                  StrCmp \$2 "2" 0 done
-                  MessageBox MB_OKCANCEL|MB_ICONEXCLAMATION $running IDOK close
-                  Abort
-                  close:
-                  nsExec::Exec $command
-                  Pop \$2
-                  StrCmp \$2 "1" 0 done
-                  MessageBox MB_OK|MB_ICONSTOP $stuck /SD IDOK
-                  SetErrorLevel 2
-                  Quit
-                  done:
-                  Pop \$2
-                  Pop \$1
-                  Pop \$0
-                FunctionEnd
+            NSIS . $write . <<<NSIS
+              FileClose \$2
+              System::Call 'Kernel32::SetEnvironmentVariable(t "MYPHP_APP_SCRIPT", t "\$PLUGINSDIR\\close-app.ps1")'
+              System::Call 'Kernel32::SetEnvironmentVariable(t "MYPHP_APP_DIR", t r0)'
+              IfSilent close
+              System::Call 'Kernel32::SetEnvironmentVariable(t "MYPHP_APP_CHECK", t "1")'
+              nsExec::Exec $command
+              Pop \$2
+              System::Call 'Kernel32::SetEnvironmentVariable(t "MYPHP_APP_CHECK", t "")'
+              StrCmp \$2 "2" 0 done
+              MessageBox MB_OKCANCEL|MB_ICONEXCLAMATION $running IDOK close
+              Abort
+              close:
+              nsExec::Exec $command
+              Pop \$2
+              StrCmp \$2 "1" 0 done
+              MessageBox MB_OK|MB_ICONSTOP $stuck /SD IDOK
+              SetErrorLevel 2
+              Quit
+              done:
+              Pop \$2
+              Pop \$1
+              Pop \$0
+            FunctionEnd
 
 
-                NSIS;
+            NSIS;
         }
         return $out;
     }
@@ -306,18 +376,33 @@ final class Nsis
     {
         $r = $u = '';
         $open = "'\"\$INSTDIR\\" . self::escape($exe) . "\" \"%1\"'";
-        $prefix = (string)preg_replace('/[^.0-9a-zA-Z]/', '', $c['identifier']);
+        $prefix = (string) preg_replace('/[^.0-9a-zA-Z]/', '', $c['identifier']);
         foreach ($c['fileAssociations'] ?? [] as $fa) {
             foreach ($fa['ext'] as $ext) {
                 $progId = "$prefix." . strtolower($ext);
                 $class = "Software\\Classes\\$progId";
                 $label = ($fa['name'] ?? '') !== '' ? $fa['name'] : strtoupper($ext) . ' file';
                 $r .= '  WriteRegStr HKCU ' . self::str($class) . ' "" ' . self::str($label) . "\n";
-                $r .= '  WriteRegStr HKCU ' . self::str("$class\\DefaultIcon") . ' "" "$INSTDIR\\' . self::escape($exe) . ",0\"\n";
+                $r .=
+                    '  WriteRegStr HKCU '
+                    . self::str("$class\\DefaultIcon")
+                    . ' "" "$INSTDIR\\'
+                    . self::escape($exe)
+                    . ",0\"\n";
                 $r .= '  WriteRegStr HKCU ' . self::str("$class\\shell\\open\\command") . " \"\" $open\n";
-                $r .= '  WriteRegStr HKCU ' . self::str("Software\\Classes\\.$ext\\OpenWithProgids") . ' ' . self::str($progId) . " \"\"\n";
+                $r .=
+                    '  WriteRegStr HKCU '
+                    . self::str("Software\\Classes\\.$ext\\OpenWithProgids")
+                    . ' '
+                    . self::str($progId)
+                    . " \"\"\n";
                 $u .= '  DeleteRegKey HKCU ' . self::str($class) . "\n";
-                $u .= '  DeleteRegValue HKCU ' . self::str("Software\\Classes\\.$ext\\OpenWithProgids") . ' ' . self::str($progId) . "\n";
+                $u .=
+                    '  DeleteRegValue HKCU '
+                    . self::str("Software\\Classes\\.$ext\\OpenWithProgids")
+                    . ' '
+                    . self::str($progId)
+                    . "\n";
             }
         }
         foreach ($c['urlSchemes'] ?? [] as $scheme) {
@@ -347,10 +432,14 @@ final class Nsis
             return ['', '', ''];
         }
         if (!is_file($path)) {
-            throw new RuntimeException("windows.installerInclude: $path is not a file (the path is relative to the project's directory)");
+            throw new RuntimeException(
+                "windows.installerInclude: $path is not a file (the path is relative to the project's directory)",
+            );
         }
         return [
-            '!include ' . self::str($path) . "\n!ifmacrodef customInit\nFunction .onInit\n  !insertmacro customInit\nFunctionEnd\n!endif\n",
+            '!include '
+                . self::str($path)
+                . "\n!ifmacrodef customInit\nFunction .onInit\n  !insertmacro customInit\nFunctionEnd\n!endif\n",
             "  !ifmacrodef customInstall\n    !insertmacro customInstall\n  !endif\n",
             "  !ifmacrodef customUnInstall\n    !insertmacro customUnInstall\n  !endif\n",
         ];
@@ -364,8 +453,17 @@ final class Nsis
      * $c is myphp.json, its windows section Windows::config's.
      * @param list<string> $installed
      */
-    public static function script(array $c, string $out, string $stage, array $installed, string $exe, string $ico, string $languages, string $signing, string $include): string
-    {
+    public static function script(
+        array $c,
+        string $out,
+        string $stage,
+        array $installed,
+        string $exe,
+        string $ico,
+        string $languages,
+        string $signing,
+        string $include,
+    ): string {
         $w = $c['windows'];
         $name = $w['displayName'];
         $uninstallKey = 'Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\' . $c['identifier'];
@@ -377,15 +475,35 @@ final class Nsis
             $p = str_replace('/', '\\', "$stage/$f");
             $files .= (is_dir("$stage/$f") ? '  File /r ' : '  File ') . self::str($p) . "\n";
         }
-        $icon = $ico === '' ? '' : '!define MUI_ICON ' . self::str($ico) . "\n!define MUI_UNICON " . self::str($ico) . "\n";
-        $nameCmd = str_contains($name, '&') ? 'Name ' . self::str($name) . ' ' . self::str(str_replace('&', '&&', $name)) : 'Name ' . self::str($name);
+        $icon = $ico === ''
+            ? ''
+            : '!define MUI_ICON ' . self::str($ico) . "\n!define MUI_UNICON " . self::str($ico) . "\n";
+        $nameCmd = str_contains($name, '&')
+            ? 'Name ' . self::str($name) . ' ' . self::str(str_replace('&', '&&', $name))
+            : 'Name ' . self::str($name);
         $e = self::escape($exe);
         $entry = '';
-        $reg = fn(string $k, string $v) => '  WriteRegStr HKCU ' . self::str($uninstallKey) . ' ' . self::str($k) . " $v\n";
-        $entry .= $reg('DisplayName', self::str($name)) . $reg('DisplayVersion', self::str($c['version'])) . $reg('DisplayIcon', "\"\$INSTDIR\\$e\"");
-        if (($w['publisher'] ?? '') !== '') { $entry .= $reg('Publisher', self::str($w['publisher'])); }
-        $entry .= $reg('InstallLocation', '"$INSTDIR"') . $reg('UninstallString', "'\"\$INSTDIR\\Uninstall.exe\"'") . $reg('QuietUninstallString', "'\"\$INSTDIR\\Uninstall.exe\" /S'");
-        $entry .= '  WriteRegDWORD HKCU ' . self::str($uninstallKey) . " \"NoModify\" 1\n" . '  WriteRegDWORD HKCU ' . self::str($uninstallKey) . " \"NoRepair\" 1\n";
+        $reg = fn(string $k, string $v) => (
+            '  WriteRegStr HKCU ' . self::str($uninstallKey) . ' ' . self::str($k) . " $v\n"
+        );
+        $entry .=
+            $reg('DisplayName', self::str($name))
+            . $reg('DisplayVersion', self::str($c['version']))
+            . $reg('DisplayIcon', "\"\$INSTDIR\\$e\"");
+        if (($w['publisher'] ?? '') !== '') {
+            $entry .= $reg('Publisher', self::str($w['publisher']));
+        }
+        $entry .=
+            $reg('InstallLocation', '"$INSTDIR"')
+            . $reg('UninstallString', "'\"\$INSTDIR\\Uninstall.exe\"'")
+            . $reg('QuietUninstallString', "'\"\$INSTDIR\\Uninstall.exe\" /S'");
+        $entry .=
+            '  WriteRegDWORD HKCU '
+            . self::str($uninstallKey)
+            . " \"NoModify\" 1\n"
+            . '  WriteRegDWORD HKCU '
+            . self::str($uninstallKey)
+            . " \"NoRepair\" 1\n";
         $renamed = '';
         $old = pathinfo($exe, PATHINFO_FILENAME);
         if (strcasecmp($old, Windows::shortcutName($c)) !== 0) { // shortcuts an earlier version made under the executable's name, when windows.displayName names them now
@@ -393,20 +511,41 @@ final class Nsis
             $renamed = "  Delete \"\$SMPROGRAMS\\$o\"\n  IfFileExists \"\$DESKTOP\\$o\" 0 +3\n  Delete \"\$DESKTOP\\$o\"\n  Call CreateDesktopShortcut\n";
         }
         $dirName = self::escape($w['installDirName']);
-        return "Unicode true\nManifestDPIAware true\nSetCompressor /SOLID lzma\n$nameCmd\nOutFile " . self::str($out) . "\n" . $signing
+        return (
+            "Unicode true\nManifestDPIAware true\nSetCompressor /SOLID lzma\n$nameCmd\nOutFile "
+            . self::str($out)
+            . "\n"
+            . $signing
             . "InstallDir \"\$LOCALAPPDATA\\Programs\\$dirName\"\n"
             . "; An installed app is updated in its folder, the one the user chose or one of another windows.installDirName.\n"
-            . 'InstallDirRegKey HKCU ' . self::str($uninstallKey) . " \"InstallLocation\"\nRequestExecutionLevel user\nBrandingText \" \"\n"
+            . 'InstallDirRegKey HKCU '
+            . self::str($uninstallKey)
+            . " \"InstallLocation\"\nRequestExecutionLevel user\nBrandingText \" \"\n"
             . $icon
             . "!define MUI_FINISHPAGE_RUN \"\$INSTDIR\\$e\"\n!define MUI_FINISHPAGE_SHOWREADME\n!define MUI_FINISHPAGE_SHOWREADME_TEXT \"\$(MYPHP_DESKTOP_SHORTCUT)\"\n!define MUI_FINISHPAGE_SHOWREADME_FUNCTION CreateDesktopShortcut\n"
             . "!include \"MUI2.nsh\"\n!insertmacro MUI_PAGE_DIRECTORY\n!insertmacro MUI_PAGE_INSTFILES\n!insertmacro MUI_PAGE_FINISH\n!insertmacro MUI_UNPAGE_CONFIRM\n!insertmacro MUI_UNPAGE_INSTFILES\n"
-            . $languages . $includeHook . "\n" . self::closeApp($name)
-            . "Section\n  Push \"\$INSTDIR\"\n  Call CloseApp\n  SetOutPath \"\$INSTDIR\"\n" . $files . "  WriteUninstaller \"\$INSTDIR\\Uninstall.exe\"\n"
-            . $renamed . "  CreateShortCut \"\$SMPROGRAMS\\$shortcut\" \"\$INSTDIR\\$e\"\n" . $entry . $register . $installHook . "SectionEnd\n\n"
+            . $languages
+            . $includeHook
+            . "\n"
+            . self::closeApp($name)
+            . "Section\n  Push \"\$INSTDIR\"\n  Call CloseApp\n  SetOutPath \"\$INSTDIR\"\n"
+            . $files
+            . "  WriteUninstaller \"\$INSTDIR\\Uninstall.exe\"\n"
+            . $renamed
+            . "  CreateShortCut \"\$SMPROGRAMS\\$shortcut\" \"\$INSTDIR\\$e\"\n"
+            . $entry
+            . $register
+            . $installHook
+            . "SectionEnd\n\n"
             . "; The finish page offers it, so silent installs (/S) make none.\nFunction CreateDesktopShortcut\n  SetOutPath \"\$INSTDIR\"\n  CreateShortCut \"\$DESKTOP\\$shortcut\" \"\$INSTDIR\\$e\"\nFunctionEnd\n\n"
             . "; Deletes the shortcut on the stack, trying again for 5 s while Explorer holds a new one.\nFunction un.DeleteShortcut\n  Exch \$0\n  Push \$1\n  StrCpy \$1 50\n  retry:\n    ClearErrors\n    Delete \$0\n    IfErrors 0 done\n    IntOp \$1 \$1 - 1\n    IntCmp \$1 0 done\n    Sleep 100\n    Goto retry\n  done:\n  Pop \$1\n  Pop \$0\nFunctionEnd\n\n"
-            . "Section \"Uninstall\"\n  Push \"\$INSTDIR\"\n  Call un.CloseApp\n  Push \"\$SMPROGRAMS\\$shortcut\"\n  Call un.DeleteShortcut\n  Push \"\$DESKTOP\\$shortcut\"\n  Call un.DeleteShortcut\n  DeleteRegKey HKCU " . self::str($uninstallKey) . "\n"
-            . $unregister . $uninstallHook . "  ; Last: the uninstaller runs from a copy of itself that nothing waits for.\n  RMDir /r \"\$INSTDIR\"\nSectionEnd\n";
+            . "Section \"Uninstall\"\n  Push \"\$INSTDIR\"\n  Call un.CloseApp\n  Push \"\$SMPROGRAMS\\$shortcut\"\n  Call un.DeleteShortcut\n  Push \"\$DESKTOP\\$shortcut\"\n  Call un.DeleteShortcut\n  DeleteRegKey HKCU "
+            . self::str($uninstallKey)
+            . "\n"
+            . $unregister
+            . $uninstallHook
+            . "  ; Last: the uninstaller runs from a copy of itself that nothing waits for.\n  RMDir /r \"\$INSTDIR\"\nSectionEnd\n"
+        );
     }
 
     /** Writes the script to $path as UTF-8 with a byte order mark: NSIS reads one without as the machine's code page, and a name or path of other characters would not match. */

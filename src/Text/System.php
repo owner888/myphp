@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Text;
@@ -28,7 +29,9 @@ final class System
     /** @var array<string, array{0: float, 1: float}|false> where glyphs' outlines cross underlines (inkInBand), by font, glyph and band */
     private array $bands = [];
 
-    public function __construct(public readonly Engine $engine) {}
+    public function __construct(
+        public readonly Engine $engine,
+    ) {}
 
     /** Sets the language of the texts whose style names none, a BCP 47 tag, or "" for none; the layouts made before are made anew. */
     public function setLanguage(string $tag): void
@@ -41,7 +44,10 @@ final class System
         $this->marks = [];
     }
 
-    public function language(): string { return $this->lang; }
+    public function language(): string
+    {
+        return $this->lang;
+    }
 
     /** Adds a TrueType or OpenType font, or collection, that text uses with its family, or with $family when given; the layouts made before are made anew. */
     public function registerFont(string $data, string $family = ''): void
@@ -56,12 +62,15 @@ final class System
     public function fontFamilies(): array
     {
         [$app, $system] = $this->engine->fontFamilies();
-        $out = []; $seen = [];
+        $out = [];
+        $seen = [];
         foreach ([[$app, true], [$system, false]] as [$families, $registered]) {
             $from = count($out);
             foreach ($families as [$name, $mono]) {
                 $key = strtolower($name);
-                if ($name === '') { continue; }
+                if ($name === '') {
+                    continue;
+                }
                 if (!isset($seen[$key])) {
                     $seen[$key] = count($out);
                     $out[] = new \MyPHP\UI\FontFamily($name, $mono, $registered);
@@ -71,9 +80,14 @@ final class System
                 }
             }
             $part = array_slice($out, $from);
-            usort($part, fn($a, $b) => strcmp(strtolower($a->name), strtolower($b->name)) ?: strcmp($a->name, $b->name));
+            usort(
+                $part,
+                fn($a, $b) => strcmp(strtolower($a->name), strtolower($b->name)) ?: strcmp($a->name, $b->name),
+            );
             array_splice($out, $from, count($part), $part);
-            foreach ($part as $i => $f) { $seen[strtolower($f->name)] = $from + $i; }
+            foreach ($part as $i => $f) {
+                $seen[strtolower($f->name)] = $from + $i;
+            }
         }
         return $out;
     }
@@ -82,9 +96,9 @@ final class System
     public function endFrame(): void
     {
         $this->frame++;
-        if ($this->frame % 30 === 0) {
+        if (($this->frame % 30) === 0) {
             foreach ($this->layouts as $k => [, $used]) {
-                if ($this->frame - $used > self::KEEP_FRAMES) {
+                if (($this->frame - $used) > self::KEEP_FRAMES) {
                     unset($this->layouts[$k]);
                 }
             }
@@ -117,12 +131,14 @@ final class System
     /** The font of a style. */
     public function font(Style $style): ?Font
     {
-        $key = $style->family . "\0" . $style->fontSize() . "\0" . $style->weight() . "\0" . (int)$style->italic;
+        $key = $style->family . "\0" . $style->fontSize() . "\0" . $style->weight() . "\0" . (int) $style->italic;
         if (!array_key_exists($key, $this->fonts)) {
             if (count($this->fonts) >= 1024) {
                 $this->fonts = [];
             }
-            $this->fonts[$key] = $this->engine->font(new Style($style->family, $style->fontSize(), $style->weight(), $style->italic));
+            $this->fonts[$key] = $this->engine->font(
+                new Style($style->family, $style->fontSize(), $style->weight(), $style->italic),
+            );
         }
         return $this->fonts[$key];
     }
@@ -131,9 +147,13 @@ final class System
     private static function metricsOf(?Font $f, Style $style): array
     {
         $size = $style->fontSize();
-        $ascent = $size * 0.8; $descent = $size * 0.2; $gap = 0.0;
+        $ascent = $size * 0.8;
+        $descent = $size * 0.2;
+        $gap = 0.0;
         if ($f !== null && $f->ascent > 0) {
-            $ascent = $f->ascent; $descent = $f->descent; $gap = max($f->lineGap, 0);
+            $ascent = $f->ascent;
+            $descent = $f->descent;
+            $gap = max($f->lineGap, 0);
         }
         $lineHeight = $style->lineHeight > 0 ? round($style->lineHeight * $size, 9) : $ascent + $descent + $gap; // rounded: a fixed line height comes as a multiple of the size, which gives back its points
         return [$ascent, $descent, $lineHeight];
@@ -162,7 +182,9 @@ final class System
         $n = count($runes);
         for ($start = 0; $start <= $n;) {
             $end = $start;
-            while ($end < $n && $runes[$end] !== 0x0A) { $end++; }
+            while ($end < $n && $runes[$end] !== 0x0A) {
+                $end++;
+            }
             $maxLines = $p->maxLines > 0 ? $p->maxLines - count($l->lines) : 0;
             if ($this->paragraph($l, $p, $style, $runes, $start, $end, $maxLines, $end < $n, $m, $y)) {
                 $l->truncated = true;
@@ -177,25 +199,40 @@ final class System
         $l->height = $y;
         // Each line aligned within the wrap width, or the longest line, the first beside its indent.
         $box = $p->width > 0 ? $p->width : $l->width;
-        $justify = $p->justify && $p->width > 0 && !$p->noWrap; $justified = false;
+        $justify = $p->justify && $p->width > 0 && !$p->noWrap;
+        $justified = false;
         foreach ($l->lines as $i => $line) {
             [$lo, $hi] = [0.0, $box];
             if ($i === 0) {
-                if ($line->rtl) { $hi -= $indent; } else { $lo += $indent; }
+                if ($line->rtl) {
+                    $hi -= $indent;
+                } else {
+                    $lo += $indent;
+                }
             }
             $align = $p->align;
             if ($line->rtl) {
-                $align = match ($align) { Params::START => Params::END, Params::END => Params::START, default => $align };
+                $align = match ($align) {
+                    Params::START => Params::END,
+                    Params::END => Params::START,
+                    default => $align,
+                };
             }
             // The last line of a paragraph, and a line an ellipsis ends, keep the alignment.
-            $last = $line->end === $n || $runes[$line->end] === 0x0A || $l->truncated && $i === count($l->lines) - 1;
+            $last = $line->end === $n || $runes[$line->end] === 0x0A || $l->truncated && $i === (count($l->lines) - 1);
             if ($justify && !$last && ($left = self::justifyLine($line, $runes, $hi - $lo)) !== null) {
                 [$align, $lo, $justified] = [Params::LEFT, $lo - $left, true]; // its words fill the room, whatever its whitespace's end
             }
-            $dx = match ($align) { Params::CENTER => $lo + ($hi - $lo - $line->width) / 2, Params::END, Params::RIGHT => $hi - $line->width, default => $lo };
+            $dx = match ($align) {
+                Params::CENTER => $lo + (($hi - $lo - $line->width) / 2),
+                Params::END, Params::RIGHT => $hi - $line->width,
+                default => $lo,
+            };
             if ($dx != 0) {
                 $line->x += $dx;
-                foreach ($line->glyphs as $g) { $g->x += $dx; }
+                foreach ($line->glyphs as $g) {
+                    $g->x += $dx;
+                }
             }
         }
         if ($justified) { // the lines stretched are as wide as the width, or wider by the whitespace they keep
@@ -215,8 +252,18 @@ final class System
      * @param list<int> $runes
      * @param array{0: float, 1: float, 2: float} $m
      */
-    private function paragraph(Layout $l, Params $p, Style $style, array $runes, int $start, int $end, int $maxLines, bool $continues, array $m, float &$y): bool
-    {
+    private function paragraph(
+        Layout $l,
+        Params $p,
+        Style $style,
+        array $runes,
+        int $start,
+        int $end,
+        int $maxLines,
+        bool $continues,
+        array $m,
+        float &$y,
+    ): bool {
         $text = array_slice($runes, $start, $end - $start);
         // A carriage return before the newline is part of it.
         if ($text !== [] && $text[count($text) - 1] === 0x0D) {
@@ -237,14 +284,16 @@ final class System
         $truncated = false;
         if ($maxLines > 0 && (count($shaped) > $maxLines || count($shaped) === $maxLines && $continues)) {
             [$from, $width] = [$shaped[$maxLines - 1]['start'], $p->width];
-            if ($from === 0 && $width > 0) { $width = max($width - $indent, 1.0); } // the first line, beside its indent
+            if ($from === 0 && $width > 0) {
+                $width = max($width - $indent, 1.0);
+            } // the first line, beside its indent
             $last = $this->ellipsize($text, $spans, $from, $p, $width, $style, $rtl);
             $shaped = [...array_slice($shaped, 0, $maxLines - 1), $last];
             $truncated = true;
         }
         if ($hy !== null) {
             foreach ($shaped as $k => $sl) {
-                $broken = !$truncated || $k < count($shaped) - 1;
+                $broken = !$truncated || $k < (count($shaped) - 1);
                 $shaped[$k] = $hy->place($sl, $text, $broken && Hyphens::softBreak($sl, $text) >= 0, $rtl);
             }
         }
@@ -253,7 +302,7 @@ final class System
             $l->lines[] = self::line($p, $text, $sl, $start, $rtl, $m, $y, $spans);
         }
         // Runes between lines, if an engine left any out, belong to the line before.
-        for ($i = $first, $n = count($l->lines); $i < $n - 1; $i++) {
+        for ($i = $first, $n = count($l->lines); $i < ($n - 1); $i++) {
             $l->lines[$i]->end = max($l->lines[$i]->end, $l->lines[$i + 1]->start);
         }
         if (!$truncated) {
@@ -275,8 +324,16 @@ final class System
      * @param list<int> $text
      * @param list<Span> $spans
      */
-    private function breakLines(array $text, Style $style, array $spans, float $width, float $indent, bool $rtl, bool $wholeWords, ?Hyphens $hy): array
-    {
+    private function breakLines(
+        array $text,
+        Style $style,
+        array $spans,
+        float $width,
+        float $indent,
+        bool $rtl,
+        bool $wholeWords,
+        ?Hyphens $hy,
+    ): array {
         $e = $this->engine;
         if ($width <= 0) {
             return $e->shape($text, $style, $spans, 0, $rtl, $wholeWords);
@@ -298,12 +355,28 @@ final class System
             }
             $lines = self::offsetLines($lines, $pos);
             foreach ($lines as $l) {
-                if (($c = Hyphens::softBreak($l, $text)) >= 0 && $hy !== null && $hy->lineWidth($l, $text, $c) > $limit + 1e-3) {
-                    $narrow = $e->shape(array_slice($text, $l['start'], $l['end'] - $l['start']), $style, Span::in($spans, $l['start'], $l['end']), max($limit - $hy->width($c), 1.0), $rtl, $wholeWords);
-                    if ($narrow !== [] && $narrow[0]['end'] !== $l['end'] - $l['start'] && $hy->opportunity($text, $l['start'] + $narrow[0]['end'])) {
+                if (
+                    ($c = Hyphens::softBreak($l, $text)) >= 0
+                    && $hy !== null
+                    && $hy->lineWidth($l, $text, $c) > ($limit + 1e-3)
+                ) {
+                    $narrow = $e->shape(
+                        array_slice($text, $l['start'], $l['end'] - $l['start']),
+                        $style,
+                        Span::in($spans, $l['start'], $l['end']),
+                        max($limit - $hy->width($c), 1.0),
+                        $rtl,
+                        $wholeWords,
+                    );
+                    if (
+                        $narrow !== []
+                        && $narrow[0]['end'] !== ($l['end'] - $l['start'])
+                        && $hy->opportunity($text, $l['start'] + $narrow[0]['end'])
+                    ) {
                         $out[] = self::offsetLines([$narrow[0]], $l['start'])[0];
                         break;
                     }
+
                     // Nothing before fits but a part of a word: the hyphen overflows, as a word too long for a line does.
                 }
                 $out[] = $l;
@@ -324,11 +397,15 @@ final class System
             return $lines;
         }
         foreach ($lines as &$l) {
-            $l['start'] += $offset; $l['end'] += $offset;
+            $l['start'] += $offset;
+            $l['end'] += $offset;
             foreach ($l['runs'] as &$r) {
-                $r['start'] += $offset; $r['end'] += $offset;
+                $r['start'] += $offset;
+                $r['end'] += $offset;
                 foreach ($r['glyphs'] as $g) {
-                    if ($g->cluster >= 0) { $g->cluster += $offset; }
+                    if ($g->cluster >= 0) {
+                        $g->cluster += $offset;
+                    }
                 }
             }
             unset($r);
@@ -350,13 +427,17 @@ final class System
     private static function justifyLine(Line $line, array $runes, float $width): ?float
     {
         $end = $line->end;
-        while ($end > $line->start && self::isSpace($runes[$end - 1])) { $end--; }
+        while ($end > $line->start && self::isSpace($runes[$end - 1])) {
+            $end--;
+        }
         // The extent of each cluster of what stretches, by its first rune, and the glyph of each that widens, its rightmost.
         $clusters = [];
-        $content = 0.0; $last = -1; $left = 1e30;
+        $content = 0.0;
+        $last = -1;
+        $left = 1e30;
         foreach ($line->glyphs as $i => $g) {
             $c = $g->cluster - $line->start;
-            if ($c < 0 || $c >= $end - $line->start) {
+            if ($c < 0 || $c >= ($end - $line->start)) {
                 continue;
             }
             $content += $g->advance;
@@ -367,7 +448,7 @@ final class System
                 continue;
             }
             $clusters[$c][0] = min($clusters[$c][0], $g->x);
-            if ($g->x + $g->advance >= $clusters[$c][1]) {
+            if (($g->x + $g->advance) >= $clusters[$c][1]) {
                 [$clusters[$c][1], $clusters[$c][2]] = [$g->x + $g->advance, $i];
             }
         }
@@ -377,7 +458,9 @@ final class System
         }
         $opps = []; // the middles of the clusters that widen
         foreach ($clusters as $c => $cl) {
-            if ($c !== $last && self::stretches($runes[$line->start + $c])) { $opps[] = ($cl[0] + $cl[1]) / 2; }
+            if ($c !== $last && self::stretches($runes[$line->start + $c])) {
+                $opps[] = ($cl[0] + $cl[1]) / 2;
+            }
         }
         if ($opps === []) {
             return null;
@@ -386,13 +469,19 @@ final class System
         // Each glyph moves by the room the clusters left of it gain: a cluster right of the line's content, as whitespace ending it, moves too.
         foreach ($line->glyphs as $g) {
             $c = $g->cluster - $line->start;
-            $mid = isset($clusters[$c]) ? ($clusters[$c][0] + $clusters[$c][1]) / 2 : $g->x + $g->advance / 2;
+            $mid = isset($clusters[$c]) ? ($clusters[$c][0] + $clusters[$c][1]) / 2 : $g->x + ($g->advance / 2);
             $k = 0;
-            foreach ($opps as $o) { if ($o < $mid) { $k++; } }
+            foreach ($opps as $o) {
+                if ($o < $mid) {
+                    $k++;
+                }
+            }
             $g->x += $each * $k;
         }
         foreach ($clusters as $c => $cl) {
-            if ($c !== $last && self::stretches($runes[$line->start + $c])) { $line->glyphs[$cl[2]]->advance += $each; }
+            if ($c !== $last && self::stretches($runes[$line->start + $c])) {
+                $line->glyphs[$cl[2]]->advance += $each;
+            }
         }
         $line->width += $extra; // no cluster that widens is left of the content's leftmost: it stays
         return $left;
@@ -401,10 +490,20 @@ final class System
     /** Whether justified lines widen the room after rune $r: a space between words, as CSS's word separators, or a Han character, kana or the punctuation written with them, which lines of Chinese and Japanese text take apart. */
     private static function stretches(int $r): bool
     {
-        if ($r === 0x20 || $r === 0xA0 || $r === 0x1361 || $r === 0x3000 || $r >= 0x3001 && $r <= 0x303F || $r >= 0xFF01 && $r <= 0xFF60) {
+        if (
+            $r === 0x20
+            || $r === 0xA0
+            || $r === 0x1361
+            || $r === 0x3000
+            || $r >= 0x3001 && $r <= 0x303F
+            || $r >= 0xFF01 && $r <= 0xFF60
+        ) {
             return true;
         }
-        return $r >= 0x2E80 && preg_match('/^[\p{Han}\p{Hiragana}\p{Katakana}\p{Bopomofo}]$/u', (string)mb_chr($r, 'UTF-8')) === 1;
+        return (
+            $r >= 0x2E80
+            && preg_match('/^[\p{Han}\p{Hiragana}\p{Katakana}\p{Bopomofo}]$/u', (string) mb_chr($r, 'UTF-8')) === 1
+        );
     }
 
     /**
@@ -414,13 +513,29 @@ final class System
      * @param list<int> $text
      * @param list<Span> $spans
      */
-    private static function line(Params $p, array $text, array $sl, int $offset, bool $rtl, array $m, float &$y, array $spans): Line
-    {
-        $line = new Line(start: $offset + $sl['start'], end: $offset + $sl['end'], rtl: $rtl, ascent: $m[0], descent: $m[1]);
+    private static function line(
+        Params $p,
+        array $text,
+        array $sl,
+        int $offset,
+        bool $rtl,
+        array $m,
+        float &$y,
+        array $spans,
+    ): Line {
+        $line = new Line(
+            start: $offset + $sl['start'],
+            end: $offset + $sl['end'],
+            rtl: $rtl,
+            ascent: $m[0],
+            descent: $m[1],
+        );
         // Whitespace ending a line takes no room, unless kept.
         $trim = $sl['end'];
         if (!$p->keepSpaces) {
-            while ($trim > $sl['start'] && self::isSpace($text[$trim - 1])) { $trim--; }
+            while ($trim > $sl['start'] && self::isSpace($text[$trim - 1])) {
+                $trim--;
+            }
         }
         $size = $p->style->fontSize();
         $x0 = INF;
@@ -436,12 +551,16 @@ final class System
             // A cluster holds the runes up to the next one of its run.
             $starts = [];
             foreach ($run['glyphs'] as $g) {
-                if ($g->cluster >= 0) { $starts[$g->cluster] = true; }
+                if ($g->cluster >= 0) {
+                    $starts[$g->cluster] = true;
+                }
             }
             ksort($starts);
             $starts = array_keys($starts);
             $nextOf = [];
-            foreach ($starts as $k => $s) { $nextOf[$s] = $starts[$k + 1] ?? $run['end']; }
+            foreach ($starts as $k => $s) {
+                $nextOf[$s] = $starts[$k + 1] ?? $run['end'];
+            }
             foreach ($run['glyphs'] as $g) {
                 if ($g->cluster < 0) { // the ellipsis
                     $g->cluster = $line->end;
@@ -454,7 +573,9 @@ final class System
                     if ($sp !== null) { // a span shifted off the baseline takes its glyphs and the room they need with it
                         $shift = $sp->baselineShift;
                         if ($sp->objectWidth > 0) { // an inline object stands on the baseline, as high as it is and as deep, whatever font its run took
-                            $g->object = true; $g->advance = $sp->objectWidth; $g->id = 0;
+                            $g->object = true;
+                            $g->advance = $sp->objectWidth;
+                            $g->id = 0;
                             $line->ascent = max($line->ascent, $sp->objectHeight + $shift);
                             $line->descent = max($line->descent, $sp->objectDescent - $shift);
                         } elseif ($shift != 0 && $g->font !== null) {
@@ -478,7 +599,7 @@ final class System
         $line->width = max($line->width, 0.0);
         $line->height = max($m[2], $line->ascent + $line->descent);
         $line->y = $y;
-        $line->baseline = $y + ($line->height - $line->ascent - $line->descent) / 2 + $line->ascent;
+        $line->baseline = $y + (($line->height - $line->ascent - $line->descent) / 2) + $line->ascent;
         foreach ($line->glyphs as $g) {
             $g->x -= $x0;
             $g->y += $line->baseline;
@@ -502,25 +623,40 @@ final class System
      *
      * @return list<array{0: float, 1: float, 2: float, 3: float}>
      */
-    public function decorate(Layout $l, int $li, int $i, int $j, float $x, float $y, float $scale, int $d, float $thick): array
-    {
+    public function decorate(
+        Layout $l,
+        int $li,
+        int $i,
+        int $j,
+        float $x,
+        float $y,
+        float $scale,
+        int $d,
+        float $thick,
+    ): array {
         $line = $l->lines[$li] ?? null;
         if ($line === null) {
             return [];
         }
         $gs = $line->glyphs;
-        $i = max($i, 0); $j = min($j, count($gs));
+        $i = max($i, 0);
+        $j = min($j, count($gs));
         $rune = static fn(int $k): int => $l->runes[$gs[$k]->cluster] ?? 0;
         if ($i === 0) {
-            while ($i < $j && self::isSpace($rune($i))) { $i++; }
+            while ($i < $j && self::isSpace($rune($i))) {
+                $i++;
+            }
         }
         if ($j === count($gs)) {
-            while ($j > $i && self::isSpace($rune($j - 1))) { $j--; }
+            while ($j > $i && self::isSpace($rune($j - 1))) {
+                $j--;
+            }
         }
         if ($i >= $j) {
             return [];
         }
-        $style = $l->params->style; $shift = 0.0;
+        $style = $l->params->style;
+        $shift = 0.0;
         foreach ($l->params->spans as $sp) {
             if ($gs[$i]->cluster < $sp->end) {
                 [$style, $shift] = [$sp->style($style), $sp->baselineShift]; // the line of a span shifted off the baseline goes with it
@@ -531,15 +667,23 @@ final class System
         if ($f === null) {
             return [];
         }
-        $x0 = INF; $width = 0.0;
-        for ($k = $i; $k < $j; $k++) { $x0 = min($x0, $gs[$k]->x); $width += $gs[$k]->advance; }
+        $x0 = INF;
+        $width = 0.0;
+        for ($k = $i; $k < $j; $k++) {
+            $x0 = min($x0, $gs[$k]->x);
+            $width += $gs[$k]->advance;
+        }
         $x1 = $x0 + ceil($width - 1e-4);
         if ($d === self::STRIKETHROUGH) {
             [$center, $th] = [$f->strikeCenter, $f->strikeThick];
         } else {
-            $center = 0.0; $th = 0.0;
+            $center = 0.0;
+            $th = 0.0;
             for ($k = $i; $k < $j; $k++) { // the lowest and thickest of the fonts of the run
-                if (($gf = $gs[$k]->font) !== null) { $center = max($center, $gf->underlineCenter); $th = max($th, $gf->underlineThick); }
+                if (($gf = $gs[$k]->font) !== null) {
+                    $center = max($center, $gf->underlineCenter);
+                    $th = max($th, $gf->underlineThick);
+                }
             }
         }
         $pieces = [[$x0, $x1]];
@@ -550,7 +694,7 @@ final class System
                 if ($g->font === null || $g->object || !self::skipsInk($rune($k))) {
                     continue;
                 }
-                $ink = $this->inkInBand($g->font, $g->id, -($center + $th / 2), -($center - $th / 2));
+                $ink = $this->inkInBand($g->font, $g->id, -($center + ($th / 2)), -($center - ($th / 2)));
                 if ($ink !== false) {
                     $cuts[] = [$g->x + $ink[0] - $th, $g->x + $ink[1] + $th];
                 }
@@ -558,10 +702,12 @@ final class System
             $pieces = self::cut($x0, $x1, $cuts, 0.75 * $th);
         }
         $base = round(($y + $line->baseline - $shift) * $scale);
-        $top = $base + ($center - $th / 2) * $scale; $bottom = $base + ($center + $th / 2) * $scale;
+        $top = $base + (($center - ($th / 2)) * $scale);
+        $bottom = $base + (($center + ($th / 2)) * $scale);
         if ($thick > 0) {
             $h = max(round($thick * $scale), 1.0);
-            $top = round(($top + $bottom - $h) / 2); $bottom = $top + $h;
+            $top = round(($top + $bottom - $h) / 2);
+            $bottom = $top + $h;
         }
         return array_map(fn(array $p): array => [$x + $p[0], $x + $p[1], $top / $scale, $bottom / $scale], $pieces);
     }
@@ -569,7 +715,10 @@ final class System
     /** Whether rune $r's glyph cuts the underlines skipping ink: Han, Kana and Hangul do not, as in AppKit. */
     private static function skipsInk(int $r): bool
     {
-        return !self::isSpace($r) && preg_match('/[\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}]/u', (string)mb_chr($r, 'UTF-8')) !== 1;
+        return (
+            !self::isSpace($r)
+            && preg_match('/[\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}]/u', (string) mb_chr($r, 'UTF-8')) !== 1
+        );
     }
 
     /**
@@ -600,26 +749,32 @@ final class System
      */
     public static function bandX(array $segments, float $lo, float $hi): array|false
     {
-        $a = INF; $b = -INF;
+        $a = INF;
+        $b = -INF;
         foreach ($segments as [$px, $py, $qx, $qy]) {
-            $t0 = 0.0; $t1 = 1.0;
+            $t0 = 0.0;
+            $t1 = 1.0;
             $dy = $qy - $py;
             if ($dy == 0) {
                 if ($py < $lo || $py > $hi) {
                     continue;
                 }
             } else {
-                $ta = ($lo - $py) / $dy; $tb = ($hi - $py) / $dy;
+                $ta = ($lo - $py) / $dy;
+                $tb = ($hi - $py) / $dy;
                 if ($ta > $tb) {
                     [$ta, $tb] = [$tb, $ta];
                 }
-                $t0 = max($t0, $ta); $t1 = min($t1, $tb);
+                $t0 = max($t0, $ta);
+                $t1 = min($t1, $tb);
                 if ($t0 > $t1) {
                     continue;
                 }
             }
-            $xa = $px + ($qx - $px) * $t0; $xb = $px + ($qx - $px) * $t1;
-            $a = min($a, $xa, $xb); $b = max($b, $xa, $xb);
+            $xa = $px + (($qx - $px) * $t0);
+            $xb = $px + (($qx - $px) * $t1);
+            $a = min($a, $xa, $xb);
+            $b = max($b, $xa, $xb);
         }
         return $a <= $b ? [$a, $b] : false;
     }
@@ -637,7 +792,7 @@ final class System
         $out = [];
         $at = $x0;
         foreach ($cuts as [$c0, $c1]) {
-            if ($c0 > $at && ($end = min($c0, $x1)) - $at > $min) {
+            if ($c0 > $at && (($end = min($c0, $x1)) - $at) > $min) {
                 $out[] = [$at, $end];
             }
             $at = max($at, $c1);
@@ -645,7 +800,7 @@ final class System
                 break;
             }
         }
-        if ($x1 - $at > $min) {
+        if (($x1 - $at) > $min) {
             $out[] = [$at, $x1];
         }
         return $out;
@@ -670,20 +825,29 @@ final class System
      * @param list<int> $text
      * @param list<Span> $spans
      */
-    private function ellipsize(array $text, array $spans, int $start, Params $p, float $width, Style $style, bool $rtl): array
-    {
+    private function ellipsize(
+        array $text,
+        array $spans,
+        int $start,
+        Params $p,
+        float $width,
+        Style $style,
+        bool $rtl,
+    ): array {
         $rest = array_slice($text, $start);
         $restSpans = Span::in($spans, $start, count($text));
         $mark = System::runes($p->ellipsis !== '' ? $p->ellipsis : '…');
         $cut = count($rest);
         if ($width > 0) {
-            $key = $style->key() . "\0" . $p->ellipsis . "\0" . (int)$rtl;
+            $key = $style->key() . "\0" . $p->ellipsis . "\0" . (int) $rtl;
             if (!isset($this->marks[$key])) {
                 $w = 0.0;
                 foreach ($this->engine->shape($mark, $style, [], 0, $rtl, false) as $l) {
                     $w = max($w, self::advance($l));
                 }
-                if (count($this->marks) >= 256) { $this->marks = []; }
+                if (count($this->marks) >= 256) {
+                    $this->marks = [];
+                }
                 $this->marks[$key] = $w;
             }
             $ellipsis = $this->marks[$key];
@@ -700,18 +864,21 @@ final class System
             }
             $b = new Boundaries();
             $b->reset($rest, mb_convert_encoding(pack('N*', ...$rest), 'UTF-8', 'UTF-32BE'));
-            $w = 0.0; $cut = 0;
+            $w = 0.0;
+            $cut = 0;
             while ($cut < count($rest)) {
                 $next = $b->nextGrapheme($cut);
                 $gw = array_sum(array_slice($advances, $cut, $next - $cut));
-                if ($w + $gw + $ellipsis > $width) {
+                if (($w + $gw + $ellipsis) > $width) {
                     break;
                 }
                 $w += $gw;
                 $cut = $next;
             }
         }
-        while ($cut > 0 && self::isSpace($rest[$cut - 1])) { $cut--; }
+        while ($cut > 0 && self::isSpace($rest[$cut - 1])) {
+            $cut--;
+        }
         $t = [...array_slice($rest, 0, $cut), ...$mark];
         $out = ['start' => $start, 'end' => $start + $cut, 'runs' => []];
         // The ellipsis takes the style of the text it ends.
@@ -738,14 +905,30 @@ final class System
     {
         $w = 0.0;
         foreach ($l['runs'] as $run) {
-            foreach ($run['glyphs'] as $g) { $w += $g->advance; }
+            foreach ($run['glyphs'] as $g) {
+                $w += $g->advance;
+            }
         }
         return max($w, 0.0);
     }
 
     private static function isSpace(int $r): bool
     {
-        return $r === 0x20 || $r >= 0x09 && $r <= 0x0D || $r === 0x85 || $r === 0xA0 || $r === 0x1680 || $r >= 0x2000 && $r <= 0x200A || $r === 0x2028 || $r === 0x2029 || $r === 0x202F || $r === 0x205F || $r === 0x3000;
+        return (
+            $r === 0x20
+            || $r >= 0x09
+            && $r <= 0x0D
+            || $r === 0x85
+            || $r === 0xA0
+            || $r === 0x1680
+            || $r >= 0x2000
+            && $r <= 0x200A
+            || $r === 0x2028
+            || $r === 0x2029
+            || $r === 0x202F
+            || $r === 0x205F
+            || $r === 0x3000
+        );
     }
 
     /** Whether a paragraph is right to left: whether its first strongly directional rune is, else $neutral. @param list<int> $para */
@@ -760,7 +943,12 @@ final class System
                 continue;
             }
             $c = mb_chr($r, 'UTF-8');
-            if (preg_match('/^[\p{Hebrew}\p{Arabic}\p{Syriac}\p{Thaana}\p{Nko}\p{Samaritan}\p{Mandaic}\p{Adlam}]$/u', $c) === 1) {
+            if (
+                preg_match(
+                    '/^[\p{Hebrew}\p{Arabic}\p{Syriac}\p{Thaana}\p{Nko}\p{Samaritan}\p{Mandaic}\p{Adlam}]$/u',
+                    $c,
+                ) === 1
+            ) {
                 return true;
             }
             if (preg_match('/^\p{L}$/u', $c) === 1) {

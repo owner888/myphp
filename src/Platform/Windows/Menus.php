@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Windows;
@@ -7,7 +8,10 @@ use FFI;
 use FFI\CData;
 use MyPHP\Logger;
 use MyPHP\Native\Mem;
-use MyPHP\Platform\{Accelerator, AppHandler, Menu, MenuItem};
+use MyPHP\Platform\Accelerator;
+use MyPHP\Platform\AppHandler;
+use MyPHP\Platform\Menu;
+use MyPHP\Platform\MenuItem;
 
 /**
  * Win32's menus: the menu bar of each window,
@@ -22,17 +26,59 @@ final class Menus
 {
     /** The roles of the editing commands, which the content of the window performs (the reference implementation's editRole, Linux's EDIT_ROLES). */
     private const EDIT_ROLES = ['undo', 'redo', 'cut', 'copy', 'paste', 'pasteAndMatchStyle', 'delete', 'selectAll'];
-    private const MF_STRING = 0x0, MF_GRAYED = 0x1, MF_CHECKED = 0x8, MF_POPUP = 0x10, MF_SEPARATOR = 0x800, MF_BYPOSITION = 0x400;
+    private const
+        MF_STRING = 0x0,
+        MF_GRAYED = 0x1,
+        MF_CHECKED = 0x8,
+        MF_POPUP = 0x10,
+        MF_SEPARATOR = 0x800,
+        MF_BYPOSITION = 0x400
+    ;
     /** The virtual keys of the accelerators' named keys. */
     private const NAMED_KEYS = [
-        'Enter' => 0x0D, 'Tab' => 0x09, 'Space' => 0x20, 'Backspace' => 0x08, 'Delete' => 0x2E, 'Insert' => 0x2D,
-        'Escape' => 0x1B, 'Up' => 0x26, 'Down' => 0x28, 'Left' => 0x25, 'Right' => 0x27, 'Home' => 0x24, 'End' => 0x23,
-        'PageUp' => 0x21, 'PageDown' => 0x22, 'VolumeUp' => 0xAF, 'VolumeDown' => 0xAE, 'VolumeMute' => 0xAD,
-        'MediaNextTrack' => 0xB0, 'MediaPreviousTrack' => 0xB1, 'MediaStop' => 0xB2, 'MediaPlayPause' => 0xB3,
-        'PrintScreen' => 0x2C, 'NumDec' => 0x6E, 'NumAdd' => 0x6B, 'NumSub' => 0x6D, 'NumMult' => 0x6A, 'NumDiv' => 0x6F,
-        'CapsLock' => 0x14, 'NumLock' => 0x90, 'ScrollLock' => 0x91,
-        ',' => 0xBC, '-' => 0xBD, '.' => 0xBE, '=' => 0xBB, '+' => 0xBB, ';' => 0xBA, '/' => 0xBF, '`' => 0xC0,
-        '[' => 0xDB, '\\' => 0xDC, ']' => 0xDD, "'" => 0xDE,
+        'Enter' => 0x0D,
+        'Tab' => 0x09,
+        'Space' => 0x20,
+        'Backspace' => 0x08,
+        'Delete' => 0x2E,
+        'Insert' => 0x2D,
+        'Escape' => 0x1B,
+        'Up' => 0x26,
+        'Down' => 0x28,
+        'Left' => 0x25,
+        'Right' => 0x27,
+        'Home' => 0x24,
+        'End' => 0x23,
+        'PageUp' => 0x21,
+        'PageDown' => 0x22,
+        'VolumeUp' => 0xAF,
+        'VolumeDown' => 0xAE,
+        'VolumeMute' => 0xAD,
+        'MediaNextTrack' => 0xB0,
+        'MediaPreviousTrack' => 0xB1,
+        'MediaStop' => 0xB2,
+        'MediaPlayPause' => 0xB3,
+        'PrintScreen' => 0x2C,
+        'NumDec' => 0x6E,
+        'NumAdd' => 0x6B,
+        'NumSub' => 0x6D,
+        'NumMult' => 0x6A,
+        'NumDiv' => 0x6F,
+        'CapsLock' => 0x14,
+        'NumLock' => 0x90,
+        'ScrollLock' => 0x91,
+        ',' => 0xBC,
+        '-' => 0xBD,
+        '.' => 0xBE,
+        '=' => 0xBB,
+        '+' => 0xBB,
+        ';' => 0xBA,
+        '/' => 0xBF,
+        '`' => 0xC0,
+        '[' => 0xDB,
+        '\\' => 0xDC,
+        ']' => 0xDD,
+        "'" => 0xDE,
     ];
 
     /** The application menu, which new windows' menu bars show, kept current by update(). */
@@ -55,13 +101,17 @@ final class Menus
     /** @var ?\Closure(MenuItem): void gives the trays' menus, which build their popups later, the item's state */
     public ?\Closure $trayMenus = null;
 
-    public function __construct(private readonly AppHandler $h) {}
+    public function __construct(
+        private readonly AppHandler $h,
+    ) {}
 
     /** A new owner of items, gone with $parent's when given. */
     public function newOwner(?int $parent = null): int
     {
         $o = ++$this->owners;
-        if ($parent !== null) { $this->parents[$o] = $parent; }
+        if ($parent !== null) {
+            $this->parents[$o] = $parent;
+        }
         return $o;
     }
 
@@ -85,9 +135,15 @@ final class Menus
         foreach ($this->subs as $id => $list) {
             $kept = array_values(array_filter($list, fn(array $s): bool => $s['owner'] !== $owner));
             foreach ($list as $s) {
-                if ($s['owner'] === $owner) { unset($this->opens[Mem::addr($s['menu'])], $this->subOwners[Mem::addr($s['menu'])]); }
+                if ($s['owner'] === $owner) {
+                    unset($this->opens[Mem::addr($s['menu'])], $this->subOwners[Mem::addr($s['menu'])]);
+                }
             }
-            if ($kept === []) { unset($this->subs[$id]); } else { $this->subs[$id] = $kept; }
+            if ($kept === []) {
+                unset($this->subs[$id]);
+            } else {
+                $this->subs[$id] = $kept;
+            }
         }
     }
 
@@ -118,24 +174,53 @@ final class Menus
         $column = $icons = false;
         foreach ($items as $it) {
             $column = $column || $it->type === MenuItem::CHECKBOX || $it->type === MenuItem::RADIO || $it->checked;
-            $icons = $icons || ($it->icon !== null && $it->type !== MenuItem::SEPARATOR);
+            $icons = $icons || $it->icon !== null && $it->type !== MenuItem::SEPARATOR;
         }
         $icons = $icons && !$bar; // a menu bar's items show no icon
-        $dpi = $bar ? 0 : ($window !== null ? (int)round($window->backingScale() * 96) : MenuDraw::systemDpi());
+        $dpi = $bar ? 0 : ($window !== null ? (int) round($window->backingScale() * 96) : MenuDraw::systemDpi());
         $pos = $u->GetMenuItemCount($h);
         // Each item drawn here (Windows 11's popups) with its look; the icon of one Windows draws (Windows 10's popups) its bitmap.
-        $look = function (array $l, int $cmd = 0, ?\MyPHP\MenuIcon $icon = null) use ($h, &$pos, $drawn, $owner, $column, $icons, $dpi): int {
+        $look = function (array $l, int $cmd = 0, ?\MyPHP\MenuIcon $icon = null) use (
+            $h,
+            &$pos,
+            $drawn,
+            $owner,
+            $column,
+            $icons,
+            $dpi,
+        ): int {
             $at = $pos++;
             if (!$drawn) {
                 if ($icons && $icon !== null && ($bmp = MenuDraw::iconBitmap($icon, $dpi)) !== null) {
                     $this->bitmaps[Mem::addr($bmp)] = [$owner, $bmp];
                     self::setBitmap($h, $cmd !== 0 ? $cmd : $at, $cmd === 0, $bmp);
-                    if ($cmd !== 0) { $this->entries[$cmd]['bmp'] = $bmp; }
+                    if ($cmd !== 0) {
+                        $this->entries[$cmd]['bmp'] = $bmp;
+                    }
                 }
                 return 0;
             }
-            $key = MenuDraw::ownerDraw($h, $at, $l + ['owner' => $owner, 'column' => $column, 'icon' => $icon, 'icons' => $icons, 'first' => $at === 0, 'last' => false, 'label' => '', 'accel' => '', 'separator' => false, 'submenu' => false, 'radio' => false]);
-            if ($cmd !== 0) { $this->entries[$cmd]['look'] = $key; }
+            $key = MenuDraw::ownerDraw(
+                $h,
+                $at,
+                $l
+                + [
+                    'owner' => $owner,
+                    'column' => $column,
+                    'icon' => $icon,
+                    'icons' => $icons,
+                    'first' => $at === 0,
+                    'last' => false,
+                    'label' => '',
+                    'accel' => '',
+                    'separator' => false,
+                    'submenu' => false,
+                    'radio' => false,
+                ],
+            );
+            if ($cmd !== 0) {
+                $this->entries[$cmd]['look'] = $key;
+            }
             return $key;
         };
         $last = 0;
@@ -152,7 +237,9 @@ final class Menus
                 $u->AppendMenuW($h, $flags | self::MF_POPUP, Mem::addr($sub), Win32::wide($it->label));
                 $last = $look(['label' => $it->label, 'submenu' => true], 0, $it->icon);
                 $this->subs[$it->id][] = ['menu' => $sub, 'owner' => $owner, 'window' => $window];
-                if ($it->opens) { $this->opens[Mem::addr($sub)] = $it->id; }
+                if ($it->opens) {
+                    $this->opens[Mem::addr($sub)] = $it->id;
+                }
                 continue;
             }
             if ($it->type === MenuItem::HEADER) {
@@ -161,7 +248,19 @@ final class Menus
                 continue;
             }
             $accel = '';
-            $cmd = $this->add(['uid' => $it->id, 'role' => $it->role, 'owner' => $owner, 'menu' => $h, 'radio' => $it->type === MenuItem::RADIO, 'accel' => '', 'look' => 0, 'icon' => $it->icon, 'bmp' => null, 'dpi' => $dpi, 'repeats' => $it->repeats]);
+            $cmd = $this->add([
+                'uid' => $it->id,
+                'role' => $it->role,
+                'owner' => $owner,
+                'menu' => $h,
+                'radio' => $it->type === MenuItem::RADIO,
+                'accel' => '',
+                'look' => 0,
+                'icon' => $it->icon,
+                'bmp' => null,
+                'dpi' => $dpi,
+                'repeats' => $it->repeats,
+            ]);
             if ($it->accelerator !== '') {
                 try {
                     $a = Accelerator::parse($it->accelerator, 'Windows');
@@ -176,7 +275,11 @@ final class Menus
             }
             $label = $accel === '' ? $it->label : "{$it->label}\t$accel";
             $u->AppendMenuW($h, $flags | ($it->checked ? self::MF_CHECKED : 0), $cmd, Win32::wide($label));
-            $last = $look(['label' => $it->label, 'accel' => $accel, 'radio' => $it->type === MenuItem::RADIO], $cmd, $it->icon);
+            $last = $look(
+                ['label' => $it->label, 'accel' => $accel, 'radio' => $it->type === MenuItem::RADIO],
+                $cmd,
+                $it->icon,
+            );
             if ($it->type === MenuItem::RADIO && $last === 0) {
                 self::setState($h, $cmd, $label, $it->enabled, $it->checked, true, false);
             }
@@ -201,15 +304,22 @@ final class Menus
     private function add(array $e): int
     {
         do {
-            $this->next = $this->next + 1 >= 0xF000 ? 1 : $this->next + 1;
+            $this->next = ($this->next + 1) >= 0xF000 ? 1 : $this->next + 1;
         } while (isset($this->entries[$this->next]));
         $this->entries[$this->next] = $e;
         return $this->next;
     }
 
     /** Gives an item its label, state and kind: a radio item shows a bullet; one drawn here ($drawn) stays so. */
-    private static function setState(CData $menu, int $cmd, string $label, bool $enabled, bool $checked, bool $radio, bool $drawn): void
-    {
+    private static function setState(
+        CData $menu,
+        int $cmd,
+        string $label,
+        bool $enabled,
+        bool $checked,
+        bool $radio,
+        bool $drawn,
+    ): void {
         $u = Win32::user32();
         $mi = $u->new('MENUITEMINFOW');
         $mi->cbSize = FFI::sizeof($mi);
@@ -252,7 +362,7 @@ final class Menus
     public function shortcut(array $accels, int $vk, bool $roles, Window $w, bool $repeat = false): bool
     {
         $cmd = $accels["$vk:" . self::modifiers()] ?? null;
-        $e = $cmd === null ? null : ($this->entries[$cmd] ?? null);
+        $e = $cmd === null ? null : $this->entries[$cmd] ?? null;
         if ($e === null || ($e['role'] !== '') !== $roles) {
             return false;
         }
@@ -271,7 +381,7 @@ final class Menus
     public function update(MenuItem $it): void
     {
         $this->appMenu?->apply($it);
-        ($this->trayMenus)?->__invoke($it);
+        $this->trayMenus?->__invoke($it);
         foreach ($this->entries as $cmd => $e) {
             if ($e['uid'] !== $it->id) {
                 continue;
@@ -279,7 +389,9 @@ final class Menus
             if ($e['look'] !== 0 && isset(MenuDraw::$looks[$e['look']])) {
                 MenuDraw::$looks[$e['look']]['label'] = $it->label;
                 MenuDraw::$looks[$e['look']]['icon'] = $it->icon;
-                if ($it->icon !== null && !MenuDraw::$looks[$e['look']]['icons']) { MenuDraw::iconColumn(Mem::addr($e['menu'])); } // a menu that had none gets a column for icons
+                if ($it->icon !== null && !MenuDraw::$looks[$e['look']]['icons']) {
+                    MenuDraw::iconColumn(Mem::addr($e['menu']));
+                } // a menu that had none gets a column for icons
             } elseif ($it->icon !== $e['icon'] && $e['dpi'] !== 0) { // Windows 10's: the bitmap made again
                 if ($e['bmp'] !== null) {
                     MenuDraw::freeBitmap($e['bmp']);
@@ -293,7 +405,15 @@ final class Menus
                 self::setBitmap($e['menu'], $cmd, false, $this->entries[$cmd]['bmp']);
             }
             $this->entries[$cmd]['icon'] = $it->icon;
-            self::setState($e['menu'], $cmd, $e['accel'] === '' ? $it->label : "{$it->label}\t{$e['accel']}", $it->enabled, $it->checked, $e['radio'], $e['look'] !== 0);
+            self::setState(
+                $e['menu'],
+                $cmd,
+                $e['accel'] === '' ? $it->label : "{$it->label}\t{$e['accel']}",
+                $it->enabled,
+                $it->checked,
+                $e['radio'],
+                $e['look'] !== 0,
+            );
         }
         foreach (Window::all() as $w) {
             $w->menuChanged();
@@ -306,7 +426,9 @@ final class Menus
         $u = Win32::user32();
         foreach ($this->subs[$id] ?? [] as $s) {
             $addr = Mem::addr($s['menu']);
-            if (isset($this->subOwners[$addr])) { $this->dropOwner($this->subOwners[$addr]); }
+            if (isset($this->subOwners[$addr])) {
+                $this->dropOwner($this->subOwners[$addr]);
+            }
             $this->subOwners[$addr] = $o = $this->newOwner($s['owner']);
             for ($n = $u->GetMenuItemCount($s['menu']); $n > 0; $n--) {
                 $u->DeleteMenu($s['menu'], 0, self::MF_BYPOSITION); // and the submenus in it
@@ -335,7 +457,8 @@ final class Menus
         $pt = $u->new('POINT');
         if ($at !== null) {
             $s = $w->backingScale();
-            $pt->x = (int)round($at[0] * $s); $pt->y = (int)round($at[1] * $s);
+            $pt->x = (int) round($at[0] * $s);
+            $pt->y = (int) round($at[1] * $s);
             $u->ClientToScreen($w->hwnd, FFI::addr($pt));
         } else {
             $u->GetCursorPos(FFI::addr($pt));
@@ -384,17 +507,21 @@ final class Menus
             for ($j = 0, $n = $u->GetMenuItemCount($menu); $j < $n && $at === null; $j++) {
                 $buf = $u->new('uint16_t[256]');
                 $len = $u->GetMenuStringW($menu, $j, $buf, 256, self::MF_BYPOSITION);
-                $text = $len > 0 ? (string)iconv('UTF-16LE', 'UTF-8', FFI::string($buf, $len * 2)) : '';
-                if (explode("\t", $text)[0] === $label) { $at = $j; }
+                $text = $len > 0 ? (string) iconv('UTF-16LE', 'UTF-8', FFI::string($buf, $len * 2)) : '';
+                if (explode("\t", $text)[0] === $label) {
+                    $at = $j;
+                }
             }
             if ($at === null) {
                 throw new \RuntimeException('no menu item ' . json_encode($label, JSON_UNESCAPED_UNICODE));
             }
-            if ($i === count($path) - 1) {
+            if ($i === (count($path) - 1)) {
                 $this->command($u->GetMenuItemID($menu, $at) & 0xFFFF, $w);
                 return;
             }
-            $menu = $u->GetSubMenu($menu, $at) ?? throw new \RuntimeException('menu ' . json_encode($label, JSON_UNESCAPED_UNICODE) . ' has no submenu');
+            $menu = $u->GetSubMenu($menu, $at) ?? throw new \RuntimeException(
+                'menu ' . json_encode($label, JSON_UNESCAPED_UNICODE) . ' has no submenu',
+            );
             $this->opening(Mem::addr($menu));
         }
     }
@@ -404,15 +531,27 @@ final class Menus
     {
         $u = Win32::user32();
         $down = fn(int $vk): bool => ($u->GetKeyState($vk) & 0x8000) !== 0;
-        return ($down(0x11) ? Accelerator::CTRL : 0) | ($down(0x12) ? Accelerator::ALT : 0) | ($down(0x10) ? Accelerator::SHIFT : 0) | ($down(0x5B) || $down(0x5C) ? Accelerator::SUPER : 0);
+        return (
+            ($down(0x11) ? Accelerator::CTRL : 0)
+            | ($down(0x12) ? Accelerator::ALT : 0)
+            | ($down(0x10) ? Accelerator::SHIFT : 0)
+            | ($down(0x5B) || $down(0x5C) ? Accelerator::SUPER : 0)
+        );
     }
 
     /** An accelerator as Windows's menus show it, "Ctrl+Shift+Z". */
     private static function text(Accelerator $a): string
     {
         $parts = [];
-        foreach ([Accelerator::CTRL => 'Ctrl', Accelerator::ALT => 'Alt', Accelerator::SHIFT => 'Shift', Accelerator::SUPER => 'Win'] as $m => $name) {
-            if ($a->has($m)) { $parts[] = $name; }
+        foreach ([
+            Accelerator::CTRL => 'Ctrl',
+            Accelerator::ALT => 'Alt',
+            Accelerator::SHIFT => 'Shift',
+            Accelerator::SUPER => 'Win',
+        ] as $m => $name) {
+            if ($a->has($m)) {
+                $parts[] = $name;
+            }
         }
         $parts[] = mb_strlen($a->key) === 1 ? mb_strtoupper($a->key) : $a->key;
         return implode('+', $parts);
@@ -431,11 +570,11 @@ final class Menus
         if (strlen($key) === 1 && ctype_digit($key)) {
             return ord($key);
         }
-        if (preg_match('/^F(\d{1,2})$/', $key, $m) === 1 && (int)$m[1] >= 1 && (int)$m[1] <= 24) {
-            return 0x70 + (int)$m[1] - 1;
+        if (preg_match('/^F(\d{1,2})$/', $key, $m) === 1 && (int) $m[1] >= 1 && (int) $m[1] <= 24) {
+            return 0x70 + (int) $m[1] - 1;
         }
         if (preg_match('/^Num(\d)$/', $key, $m) === 1) {
-            return 0x60 + (int)$m[1];
+            return 0x60 + (int) $m[1];
         }
         return null;
     }

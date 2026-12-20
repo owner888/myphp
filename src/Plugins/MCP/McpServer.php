@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\MCP;
@@ -30,25 +31,47 @@ final class McpServer
     /** @param array<string,mixed> $inputSchema */
     public function registerTool(string $name, string $description, array $inputSchema, Closure $handler): self
     {
-        $this->tools[$name] = ['name' => $name, 'description' => $description, 'inputSchema' => $inputSchema, 'handler' => $handler];
+        $this->tools[$name] = [
+            'name' => $name,
+            'description' => $description,
+            'inputSchema' => $inputSchema,
+            'handler' => $handler,
+        ];
         return $this;
     }
 
-    public function isRunning(): bool { return $this->running; }
-    public function port(): int { return $this->port; }
-    public function token(): string { return $this->token; }
+    public function isRunning(): bool
+    {
+        return $this->running;
+    }
+
+    public function port(): int
+    {
+        return $this->port;
+    }
+
+    public function token(): string
+    {
+        return $this->token;
+    }
 
     public function loadOrCreateToken(): string
     {
-        if ($this->token !== '') { return $this->token; }
+        if ($this->token !== '') {
+            return $this->token;
+        }
         if ($this->tokenFile !== null && is_file($this->tokenFile)) {
-            $existing = trim((string)@file_get_contents($this->tokenFile));
-            if (strlen($existing) >= 32) { return $this->token = $existing; }
+            $existing = trim((string) @file_get_contents($this->tokenFile));
+            if (strlen($existing) >= 32) {
+                return $this->token = $existing;
+            }
         }
         $fresh = bin2hex(random_bytes(32));
         if ($this->tokenFile !== null) {
             $dir = dirname($this->tokenFile);
-            if (!is_dir($dir)) { @mkdir($dir, 0700, true); }
+            if (!is_dir($dir)) {
+                @mkdir($dir, 0700, true);
+            }
             @file_put_contents($this->tokenFile, $fresh . "\n");
             @chmod($this->tokenFile, 0600);
         }
@@ -57,10 +80,14 @@ final class McpServer
 
     public function start(): bool
     {
-        if ($this->running) { return true; }
+        if ($this->running) {
+            return true;
+        }
         $this->loadOrCreateToken();
         $sock = @stream_socket_server("tcp://127.0.0.1:{$this->port}", $errno, $errstr);
-        if ($sock === false) { return false; }
+        if ($sock === false) {
+            return false;
+        }
         stream_set_blocking($sock, false);
         $this->socket = $sock;
         $this->running = true;
@@ -69,17 +96,24 @@ final class McpServer
 
     public function stop(): void
     {
-        if ($this->socket !== null) { @fclose($this->socket); $this->socket = null; }
+        if ($this->socket !== null) {
+            @fclose($this->socket);
+            $this->socket = null;
+        }
         $this->running = false;
     }
 
     public function poll(): void
     {
-        if (!$this->running || $this->socket === null) { return; }
+        if (!$this->running || $this->socket === null) {
+            return;
+        }
         $conn = @stream_socket_accept($this->socket, 0);
-        if ($conn === false) { return; }
+        if ($conn === false) {
+            return;
+        }
         stream_set_timeout($conn, 2);
-        $raw = (string)@fread($conn, 65536);
+        $raw = (string) @fread($conn, 65536);
         [$head, $body] = array_pad(explode("\r\n\r\n", $raw, 2), 2, '');
         $lines = explode("\r\n", $head);
         $reqLine = explode(' ', $lines[0] ?? '');
@@ -94,8 +128,19 @@ final class McpServer
         }
         $resp = $this->handleHttpRequest($method, $path, $headers, $body);
         $json = json_encode($resp['body'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '{}';
-        $statusText = match ($resp['status']) { 200 => 'OK', 401 => 'Unauthorized', 404 => 'Not Found', 405 => 'Method Not Allowed', default => 'Bad Request' };
-        @fwrite($conn, "HTTP/1.1 {$resp['status']} {$statusText}\r\nContent-Type: application/json\r\nContent-Length: " . strlen($json) . "\r\nConnection: close\r\n\r\n{$json}");
+        $statusText = match ($resp['status']) {
+            200 => 'OK',
+            401 => 'Unauthorized',
+            404 => 'Not Found',
+            405 => 'Method Not Allowed',
+            default => 'Bad Request',
+        };
+        @fwrite(
+            $conn,
+            "HTTP/1.1 {$resp['status']} {$statusText}\r\nContent-Type: application/json\r\nContent-Length: "
+            . strlen($json)
+            . "\r\nConnection: close\r\n\r\n{$json}",
+        );
         @fclose($conn);
     }
 
@@ -104,7 +149,9 @@ final class McpServer
     {
         $tok = $this->loadOrCreateToken();
         $norm = [];
-        foreach ($headers as $k => $v) { $norm[strtolower($k)] = trim($v); }
+        foreach ($headers as $k => $v) {
+            $norm[strtolower($k)] = trim($v);
+        }
         $auth = $norm['authorization'] ?? '';
         if (!str_starts_with($auth, 'Bearer ') || !hash_equals($tok, substr($auth, 7))) {
             return ['status' => 401, 'body' => ['error' => 'Unauthorized']];
@@ -117,7 +164,14 @@ final class McpServer
         }
         $rpc = json_decode($body, true);
         if (!is_array($rpc) || !is_string($rpc['method'] ?? null)) {
-            return ['status' => 400, 'body' => ['jsonrpc' => '2.0', 'id' => null, 'error' => ['code' => -32600, 'message' => 'Invalid JSON-RPC request']]];
+            return [
+                'status' => 400,
+                'body' => [
+                    'jsonrpc' => '2.0',
+                    'id' => null,
+                    'error' => ['code' => -32600, 'message' => 'Invalid JSON-RPC request'],
+                ],
+            ];
         }
         $id = $rpc['id'] ?? null;
         $params = is_array($rpc['params'] ?? null) ? $rpc['params'] : [];
@@ -128,16 +182,24 @@ final class McpServer
     private function dispatch(mixed $id, string $method, array $params): array
     {
         if ($method === 'initialize') {
-            return ['jsonrpc' => '2.0', 'id' => $id, 'result' => [
-                'protocolVersion' => self::PROTOCOL_VERSION,
-                'serverInfo' => ['name' => $this->serverName, 'version' => $this->serverVersion],
-                'capabilities' => ['tools' => new \stdClass()],
-            ]];
+            return [
+                'jsonrpc' => '2.0',
+                'id' => $id,
+                'result' => [
+                    'protocolVersion' => self::PROTOCOL_VERSION,
+                    'serverInfo' => ['name' => $this->serverName, 'version' => $this->serverVersion],
+                    'capabilities' => ['tools' => new \stdClass()],
+                ],
+            ];
         }
         if ($method === 'tools/list') {
             $list = [];
             foreach ($this->tools as $t) {
-                $list[] = ['name' => $t['name'], 'description' => $t['description'], 'inputSchema' => $t['inputSchema']];
+                $list[] = [
+                    'name' => $t['name'],
+                    'description' => $t['description'],
+                    'inputSchema' => $t['inputSchema'],
+                ];
             }
             return ['jsonrpc' => '2.0', 'id' => $id, 'result' => ['tools' => $list]];
         }
@@ -146,18 +208,32 @@ final class McpServer
             $args = is_array($params['arguments'] ?? null) ? $params['arguments'] : [];
             $tool = $this->tools[$name] ?? null;
             if ($tool === null) {
-                return ['jsonrpc' => '2.0', 'id' => $id, 'error' => ['code' => -32601, 'message' => 'Unknown tool: ' . $name]];
+                return [
+                    'jsonrpc' => '2.0',
+                    'id' => $id,
+                    'error' => ['code' => -32601, 'message' => 'Unknown tool: ' . $name],
+                ];
             }
             try {
-                $res = ($tool['handler'])($args);
-                $text = is_string($res) ? $res : (json_encode($res, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '{}');
-                return ['jsonrpc' => '2.0', 'id' => $id, 'result' => ['content' => [['type' => 'text', 'text' => $text]]]];
+                $res = $tool['handler']($args);
+                $text = is_string($res)
+                    ? $res
+                    : (json_encode($res, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '{}');
+                return [
+                    'jsonrpc' => '2.0',
+                    'id' => $id,
+                    'result' => ['content' => [['type' => 'text', 'text' => $text]]],
+                ];
             } catch (\InvalidArgumentException $e) {
                 return ['jsonrpc' => '2.0', 'id' => $id, 'error' => ['code' => -32602, 'message' => $e->getMessage()]];
             } catch (\Throwable $e) {
                 return ['jsonrpc' => '2.0', 'id' => $id, 'error' => ['code' => -32000, 'message' => $e->getMessage()]];
             }
         }
-        return ['jsonrpc' => '2.0', 'id' => $id, 'error' => ['code' => -32601, 'message' => 'Unknown method: ' . $method]];
+        return [
+            'jsonrpc' => '2.0',
+            'id' => $id,
+            'error' => ['code' => -32601, 'message' => 'Unknown method: ' . $method],
+        ];
     }
 }

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\RichText;
@@ -87,11 +88,26 @@ final class Theme
     public static function defaultTheme(UITheme $t): Theme
     {
         $th = new Theme(
-            text: [$t->text, 1.0], muted: [$t->textMuted, 1.0], link: [$t->accent, 1.0], caret: [$t->accent, 1.0],
-            selection: [$t->selection, $t->selectionAlpha], codeFont: 'monospace', codeSize: 0.92, code: [$t->text, 1.0],
-            codeBackground: [$t->text, 0.07], codeBlockBackground: [$t->text, 0.07], codeBlockRadius: 0.3, codeBlockPadding: [0.7, 0.5],
-            indent: 1.7, marker: [$t->text, 1.0], checkbox: [$t->accent, 1.0], checkmark: [0xffffff, 1.0],
-            quoteBar: [$t->border, 1.0], quoteText: [$t->textMuted, 1.0], quoteBarWidth: 3, padding: [$t->space(3), $t->space(2.5)],
+            text: [$t->text, 1.0],
+            muted: [$t->textMuted, 1.0],
+            link: [$t->accent, 1.0],
+            caret: [$t->accent, 1.0],
+            selection: [$t->selection, $t->selectionAlpha],
+            codeFont: 'monospace',
+            codeSize: 0.92,
+            code: [$t->text, 1.0],
+            codeBackground: [$t->text, 0.07],
+            codeBlockBackground: [$t->text, 0.07],
+            codeBlockRadius: 0.3,
+            codeBlockPadding: [0.7, 0.5],
+            indent: 1.7,
+            marker: [$t->text, 1.0],
+            checkbox: [$t->accent, 1.0],
+            checkmark: [0xffffff, 1.0],
+            quoteBar: [$t->border, 1.0],
+            quoteText: [$t->textMuted, 1.0],
+            quoteBarWidth: 3,
+            padding: [$t->space(3), $t->space(2.5)],
         );
         foreach (self::HEADING_SIZES as $size) {
             $th->headings[] = new HeadingStyle($size, 700, [$t->text, 1.0], 0.6, 0.25);
@@ -108,44 +124,71 @@ final class Theme
      */
     public static function resolve(?Theme $th, Theme $def): Theme
     {
-        if ($th === null) { return $def; }
+        if ($th === null) {
+            return $def;
+        }
         $o = clone $th;
         $o->text ??= $def->text;
         $o->muted ??= $def->muted;
         $o->link ??= $def->link;
         $o->caret ??= $def->caret;
         $o->selection ??= $def->selection;
-        if ($o->codeFont === '') { $o->codeFont = $def->codeFont; }
-        if ($o->codeSize == 0) { $o->codeSize = $def->codeSize; }
+        if ($o->codeFont === '') {
+            $o->codeFont = $def->codeFont;
+        }
+        if ($o->codeSize == 0) {
+            $o->codeSize = $def->codeSize;
+        }
         $o->code ??= $o->text;
         $o->codeBackground ??= $def->codeBackground;
         $o->codeBlockBackground ??= $def->codeBlockBackground;
-        if ($o->codeBlockRadius == 0) { $o->codeBlockRadius = $def->codeBlockRadius; }
+        if ($o->codeBlockRadius == 0) {
+            $o->codeBlockRadius = $def->codeBlockRadius;
+        }
         for ($k = 0; $k < 2; $k++) {
-            if (($o->codeBlockPadding[$k] ?? 0) == 0) { $o->codeBlockPadding[$k] = $def->codeBlockPadding[$k]; }
-            if (($o->padding[$k] ?? 0) == 0) { $o->padding[$k] = $def->padding[$k]; }
+            if (($o->codeBlockPadding[$k] ?? 0) == 0) {
+                $o->codeBlockPadding[$k] = $def->codeBlockPadding[$k];
+            }
+            if (($o->padding[$k] ?? 0) == 0) {
+                $o->padding[$k] = $def->padding[$k];
+            }
         }
         $headings = [];
         foreach ($def->headings as $i => $d) {
-            $h = isset($o->headings[$i]) ? clone $o->headings[$i] : new HeadingStyle;
-            if ($h->size == 0) { $h->size = $d->size; }
-            if ($h->weight === 0) { $h->weight = $d->weight; }
+            $h = isset($o->headings[$i]) ? clone $o->headings[$i] : new HeadingStyle();
+            if ($h->size == 0) {
+                $h->size = $d->size;
+            }
+            if ($h->weight === 0) {
+                $h->weight = $d->weight;
+            }
             $h->color ??= $o->text;
-            if ($h->top == 0) { $h->top = $d->top; }
-            if ($h->bottom == 0) { $h->bottom = $d->bottom; }
+            if ($h->top == 0) {
+                $h->top = $d->top;
+            }
+            if ($h->bottom == 0) {
+                $h->bottom = $d->bottom;
+            }
             $headings[] = $h;
         }
         $o->headings = $headings;
-        if ($o->indent == 0) { $o->indent = $def->indent; }
+        if ($o->indent == 0) {
+            $o->indent = $def->indent;
+        }
         $o->marker ??= $o->text;
         $o->checkbox ??= $def->checkbox;
         $o->checkmark ??= $def->checkmark;
         $o->quoteBar ??= $def->quoteBar;
         $o->quoteText ??= $o->muted;
-        if ($o->quoteBarWidth == 0) { $o->quoteBarWidth = $def->quoteBarWidth; }
+        if ($o->quoteBarWidth == 0) {
+            $o->quoteBarWidth = $def->quoteBarWidth;
+        }
         return $o;
     }
 
     /** What tells two looks apart, for the layouts made in one. @internal */
-    public function key(): string { return serialize($this); }
+    public function key(): string
+    {
+        return serialize($this);
+    }
 }

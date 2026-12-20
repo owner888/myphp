@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Loading;
@@ -23,17 +24,33 @@ final class Shape
         $this->m = new Matrix();
     }
 
-    public function move(float $x, float $y): self { $this->path->moveTo(...$this->m->apply($x, $y)); return $this; }
-
-    public function line(float $x, float $y): self { $this->path->lineTo(...$this->m->apply($x, $y)); return $this; }
-
-    public function cube(float $x1, float $y1, float $x2, float $y2, float $x, float $y): self
+    public function move(float $x, float $y): self
     {
-        $this->path->cubeTo(...[...$this->m->apply($x1, $y1), ...$this->m->apply($x2, $y2), ...$this->m->apply($x, $y)]);
+        $this->path->moveTo(...$this->m->apply($x, $y));
         return $this;
     }
 
-    public function close(): self { $this->path->close(); return $this; }
+    public function line(float $x, float $y): self
+    {
+        $this->path->lineTo(...$this->m->apply($x, $y));
+        return $this;
+    }
+
+    public function cube(float $x1, float $y1, float $x2, float $y2, float $x, float $y): self
+    {
+        $this->path->cubeTo(...[
+            ...$this->m->apply($x1, $y1),
+            ...$this->m->apply($x2, $y2),
+            ...$this->m->apply($x, $y),
+        ]);
+        return $this;
+    }
+
+    public function close(): self
+    {
+        $this->path->close();
+        return $this;
+    }
 
     /**
      * Adds the arc of the circle around ($cx, $cy) of radius $r from angle
@@ -42,17 +59,26 @@ final class Shape
      */
     public function arc(float $cx, float $cy, float $r, float $a0, float $a1, bool $first): self
     {
-        [$sx, $sy] = [$cx + $r * cos($a0), $cy + $r * sin($a0)];
+        [$sx, $sy] = [$cx + ($r * cos($a0)), $cy + ($r * sin($a0))];
         $first ? $this->move($sx, $sy) : $this->line($sx, $sy);
-        $n = (int)ceil(abs($a1 - $a0) / (M_PI / 2));
-        if ($n === 0) { return $this; }
+        $n = (int) ceil(abs($a1 - $a0) / (M_PI / 2));
+        if ($n === 0) {
+            return $this;
+        }
         $h = ($a1 - $a0) / $n;
-        $k = 4.0 / 3 * tan($h / 4);
+        $k = (4.0 / 3) * tan($h / 4);
         for ($i = 0; $i < $n; $i++) {
-            [$b0, $b1] = [$a0 + $i * $h, $a0 + ($i + 1) * $h];
+            [$b0, $b1] = [$a0 + ($i * $h), $a0 + (($i + 1) * $h)];
             [$s0, $c0, $s1, $c1] = [sin($b0), cos($b0), sin($b1), cos($b1)];
-            [$x0, $y0, $x1, $y1] = [$cx + $r * $c0, $cy + $r * $s0, $cx + $r * $c1, $cy + $r * $s1];
-            $this->cube($x0 - $k * $r * $s0, $y0 + $k * $r * $c0, $x1 + $k * $r * $s1, $y1 - $k * $r * $c1, $x1, $y1);
+            [$x0, $y0, $x1, $y1] = [$cx + ($r * $c0), $cy + ($r * $s0), $cx + ($r * $c1), $cy + ($r * $s1)];
+            $this->cube(
+                $x0 - ($k * $r * $s0),
+                $y0 + ($k * $r * $c0),
+                $x1 + ($k * $r * $s1),
+                $y1 - ($k * $r * $c1),
+                $x1,
+                $y1,
+            );
         }
         return $this;
     }
@@ -67,7 +93,9 @@ final class Shape
     public function ring(float $cx, float $cy, float $out, float $in): self
     {
         $this->circle($cx, $cy, $out, false);
-        if ($in > 0) { $this->circle($cx, $cy, $in, true); }
+        if ($in > 0) {
+            $this->circle($cx, $cy, $in, true);
+        }
         return $this;
     }
 

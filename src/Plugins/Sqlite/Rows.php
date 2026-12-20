@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Sqlite;
@@ -11,5 +12,8 @@ namespace MyPHP\Plugins\Sqlite;
 final class Rows
 {
     /** @param list<string> $columns @param list<list<null|int|float|string|Blob>> $values */
-    public function __construct(public readonly array $columns = [], public readonly array $values = []) {}
+    public function __construct(
+        public readonly array $columns = [],
+        public readonly array $values = [],
+    ) {}
 }

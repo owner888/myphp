@@ -1,13 +1,27 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\iOS;
 
 use Closure;
-use MyPHP\Native\{iOS, Metal, ObjC};
+use MyPHP\App;
+use MyPHP\L10n;
+use MyPHP\Logger;
+use MyPHP\Native\iOS;
+use MyPHP\Native\Metal;
+use MyPHP\Native\ObjC;
 use MyPHP\Platform;
-use MyPHP\{App, L10n, Logger, Rectangle, WindowOptions};
-use MyPHP\UI\{AccessElements, AccessTree, DisplayList, Image, Node, TextInputRange, TextInputTraits, TextState};
+use MyPHP\Rectangle;
+use MyPHP\UI\AccessElements;
+use MyPHP\UI\AccessTree;
+use MyPHP\UI\DisplayList;
+use MyPHP\UI\Image;
+use MyPHP\UI\Node;
+use MyPHP\UI\TextInputRange;
+use MyPHP\UI\TextInputTraits;
+use MyPHP\UI\TextState;
+use MyPHP\WindowOptions;
 
 final class Window implements Platform\Window
 {
@@ -72,13 +86,27 @@ final class Window implements Platform\Window
      * materials thin to thick as AppKit's materials rank them.
      */
     public const MATERIALS = [
-        'glass' => 0, 'clear-glass' => 1,
-        'tooltip' => 6, 'selection' => 6, 'under-page' => 6,
-        'menu' => 7, 'popover' => 7, 'hud' => 7, 'acrylic' => 7,
-        'sidebar' => 8, 'sheet' => 8, 'content' => 8, 'header' => 8, 'mica' => 8, 'tabbed' => 8,
-        'window' => 9, 'under-window' => 9, 'fullscreen-ui' => 9,
+        'glass' => 0,
+        'clear-glass' => 1,
+        'tooltip' => 6,
+        'selection' => 6,
+        'under-page' => 6,
+        'menu' => 7,
+        'popover' => 7,
+        'hud' => 7,
+        'acrylic' => 7,
+        'sidebar' => 8,
+        'sheet' => 8,
+        'content' => 8,
+        'header' => 8,
+        'mica' => 8,
+        'tabbed' => 8,
+        'window' => 9,
+        'under-window' => 9,
+        'fullscreen-ui' => 9,
         'titlebar' => 10,
     ];
+
     private int $wakeId = 0;
     private mixed $touchEv = null, $inputEv = null, $accessAct = null;
     private mixed $safeTop = null, $safeBottom = null, $safeLeft = null, $safeRight = null;
@@ -87,7 +115,7 @@ final class Window implements Platform\Window
         private readonly Backend $b,
         public readonly \MyPHP\Window $w,
         WindowOptions $o,
-        bool $panel
+        bool $panel,
     ) {
         if (self::$instance !== null) {
             throw new Platform\Unsupported('iOS platform only supports a single full-screen window');
@@ -95,8 +123,8 @@ final class Window implements Platform\Window
         self::$instance = $this;
 
         $f = iOS::ffi();
-        $this->width = (float)$f->myphp_ios_get_screen_width();
-        $this->height = (float)$f->myphp_ios_get_screen_height();
+        $this->width = (float) $f->myphp_ios_get_screen_width();
+        $this->height = (float) $f->myphp_ios_get_screen_height();
         $this->scale = max(1.0, $f->myphp_ios_get_screen_scale());
     }
 
@@ -130,7 +158,9 @@ final class Window implements Platform\Window
         // VoiceOver reads the frames' elements, once it asked for them (pollEvents): the launcher's UIAccessibilityElements
         $this->access = new AccessElements();
         $this->w->runtime->onAccess = function (AccessTree $t): void {
-            if (($json = $this->access->encode($t, L10n::in(App::locale())->get('showMenu'))) !== null) { iOS::ffi()->myphp_ios_access_update($json); }
+            if (($json = $this->access->encode($t, L10n::in(App::locale())->get('showMenu'))) !== null) {
+                iOS::ffi()->myphp_ios_access_update($json);
+            }
         };
         $this->requestFrame();
     }
@@ -152,7 +182,7 @@ final class Window implements Platform\Window
             $f = iOS::ffi();
             $ev = $this->touchEv ??= $f->new('MyphpTouchEvent');
             while ($f->myphp_ios_poll_touch_event(\FFI::addr($ev)) > 0) {
-                $this->onTouch((int)$ev->type, (float)$ev->x, (float)$ev->y);
+                $this->onTouch((int) $ev->type, (float) $ev->x, (float) $ev->y);
             }
 
             $iev = $this->inputEv ??= $f->new('MyphpInputEvent');
@@ -160,12 +190,12 @@ final class Window implements Platform\Window
                 $this->inputTaken++;
                 $text = \FFI::string($iev->text); // the launcher's strdup, whole
                 $f->myphp_ios_free_string($iev->text);
-                match ((int)$iev->type) {
+                match ((int) $iev->type) {
                     0 => $this->onImeCommit($text),
                     1 => $this->onBackspace(),
                     2 => $this->onImeCompose($text),
-                    3 => $this->onReplace((int)$iev->from, (int)$iev->to, $text),
-                    4 => $this->onSelect((int)$iev->from, (int)$iev->to),
+                    3 => $this->onReplace((int) $iev->from, (int) $iev->to, $text),
+                    4 => $this->onSelect((int) $iev->from, (int) $iev->to),
                     5 => $this->onEditMenu($text),
                     6 => $this->onEditMenu('paste', $text),
                     default => null,
@@ -179,7 +209,7 @@ final class Window implements Platform\Window
             }
             $act = $this->accessAct ??= $f->new('MyphpAccessAction');
             while ($f->myphp_ios_poll_access_action(\FFI::addr($act)) > 0) {
-                $this->w->input?->push(['access', (int)$act->id, (int)$act->action, '', (int)$act->index, 0]);
+                $this->w->input?->push(['access', (int) $act->id, (int) $act->action, '', (int) $act->index, 0]);
                 $this->requestFrame();
             }
 
@@ -338,16 +368,24 @@ final class Window implements Platform\Window
                 $rt = $this->w->runtime;
                 if ($input->focus !== null && $rt !== null && $rt->focus !== null) {
                     $r = $rt->rectOf($rt->focus);
-                    if ($r !== null && $ptX >= $r[0] && $ptX < $r[0] + $r[2] && $ptY >= $r[1] && $ptY < $r[1] + $r[3]) {
+                    if (
+                        $r !== null
+                        && $ptX >= $r[0]
+                        && $ptX < ($r[0] + $r[2])
+                        && $ptY >= $r[1]
+                        && $ptY < ($r[1] + $r[3])
+                    ) {
                         $this->touchInField = true;
                     }
                 }
-                $this->editMenuTouch = $this->touchInField ? [$input->focus, $input->focus->cursor, $input->focus->anchor, false] : null;
+                $this->editMenuTouch = $this->touchInField
+                    ? [$input->focus, $input->focus->cursor, $input->focus->anchor, false]
+                    : null;
 
                 // Push pointer down immediately so all controls enter their native pressed/dragging state
                 $input->push(['down', $ptX, $ptY, 0, 1, 0, $time]);
                 $hitId = $rt?->pressTarget($ptX, $ptY);
-                $this->touchDragAxes = $this->touchInField ? 0 : ($rt?->dragAxesAt($ptX, $ptY) ?? 0);
+                $this->touchDragAxes = $this->touchInField ? 0 : $rt?->dragAxesAt($ptX, $ptY) ?? 0;
                 if ($hitId !== null) {
                     $rt->flashTouch($hitId, 2.0);
                 }
@@ -355,7 +393,12 @@ final class Window implements Platform\Window
 
                 $pressId = ++$this->longPressId;
                 App::after(0.5, function () use ($pressId, $ptX, $ptY, $time) {
-                    if ($this->touchActive && !$this->touchIsScrolling && !$this->touchAxisTaken && $this->longPressId === $pressId) {
+                    if (
+                        $this->touchActive
+                        && !$this->touchIsScrolling
+                        && !$this->touchAxisTaken
+                        && $this->longPressId === $pressId
+                    ) {
                         $input = $this->w->input;
                         if ($input !== null && $this->w->runtime?->hasContextMenuAt($ptX, $ptY)) { // a node with a menu: it opens, as UIKit's context menu on a long press, and the press is no tap
                             $this->w->runtime->cancelTouchPress();
@@ -380,7 +423,9 @@ final class Window implements Platform\Window
                     break;
                 }
                 if ($this->touchMenuHeld) { // the finger that opened a context menu: the menu's (Context::touchMenu)
-                    if ($this->w->runtime !== null) { $this->w->runtime->touchMenuFinger = [$ptX, $ptY, false]; }
+                    if ($this->w->runtime !== null) {
+                        $this->w->runtime->touchMenuFinger = [$ptX, $ptY, false];
+                    }
                     $this->requestFrame();
                     break;
                 }
@@ -388,17 +433,28 @@ final class Window implements Platform\Window
                 if (hypot($ptX - $this->touchStartX, $ptY - $this->touchStartY) > 10.0) { // moved off: no long press (UILongPressGestureRecognizer's allowableMovement)
                     ++$this->longPressId;
                 }
-                if ($this->touchInField || ($rt !== null && !$this->touchIsScrolling && ($rt->isDraggingControl() || $this->touchDragAxes !== 0))) {
+                if (
+                    $this->touchInField
+                    || $rt !== null
+                    && !$this->touchIsScrolling
+                    && ($rt->isDraggingControl() || $this->touchDragAxes !== 0)
+                ) {
                     // A node dragged along one axis alone (a row swiped sideways, a sheet pulled down) takes the finger
                     // once it moved 8 points along that axis; moved across it first, the container scrolls instead, as
                     // UIScrollView's directional lock; until either, nothing moves (the slop).
                     $axes = $this->touchInField ? 0 : ($rt->pressDragAxes() ?: $this->touchDragAxes);
                     $undecided = ($axes === Node::HORIZONTAL || $axes === Node::VERTICAL) && !$this->touchAxisTaken;
                     if ($undecided) {
-                        $along = abs($axes === Node::HORIZONTAL ? $ptX - $this->touchStartX : $ptY - $this->touchStartY);
-                        $across = abs($axes === Node::HORIZONTAL ? $ptY - $this->touchStartY : $ptX - $this->touchStartX);
+                        $along = abs(
+                            $axes === Node::HORIZONTAL ? $ptX - $this->touchStartX : $ptY - $this->touchStartY,
+                        );
+                        $across = abs(
+                            $axes === Node::HORIZONTAL ? $ptY - $this->touchStartY : $ptX - $this->touchStartX,
+                        );
                         if ($along > 8.0) {
-                            $this->touchAxisTaken = true; $undecided = false; ++$this->longPressId; // the swipe took the touch: no long press
+                            $this->touchAxisTaken = true;
+                            $undecided = false;
+                            ++$this->longPressId; // the swipe took the touch: no long press
                         } elseif ($across > 8.0) {
                             $rt->cancelTouchPress(); // the move is the scroll's: below, as any touch moving on a container
                         } else {
@@ -443,8 +499,11 @@ final class Window implements Platform\Window
                     break;
                 }
                 if ($this->touchMenuHeld) { // the finger that opened a context menu: the menu's (Context::touchMenu)
-                    if ($this->w->runtime !== null) { $this->w->runtime->touchMenuFinger = [$ptX, $ptY, true]; }
-                    $this->touchMenuHeld = false; $this->touchActive = false;
+                    if ($this->w->runtime !== null) {
+                        $this->w->runtime->touchMenuFinger = [$ptX, $ptY, true];
+                    }
+                    $this->touchMenuHeld = false;
+                    $this->touchActive = false;
                     $this->requestFrame();
                     break;
                 }
@@ -459,7 +518,9 @@ final class Window implements Platform\Window
                     $input->push(['up', $ptX, $ptY, 0, 1, 0, $time]);
                     $this->touchInField = false;
                     $this->keyboardVisible = null; // resync keyboard on next frame (re-show if focused, hide if focus was lost on up)
-                    if ($this->editMenuTouch !== null) { $this->editMenuTouch[3] = true; }
+                    if ($this->editMenuTouch !== null) {
+                        $this->editMenuTouch[3] = true;
+                    }
                     $this->requestFrame();
                     break;
                 }
@@ -479,7 +540,15 @@ final class Window implements Platform\Window
                             if ($speed > 60.0) {
                                 $flingDistX = max(-400.0, min(400.0, $vx * 0.22));
                                 $flingDistY = max(-400.0, min(400.0, $vy * 0.22));
-                                $input->push(['scroll', $this->touchLastX, $this->touchLastY, $flingDistX, $flingDistY, false, true]);
+                                $input->push([
+                                    'scroll',
+                                    $this->touchLastX,
+                                    $this->touchLastY,
+                                    $flingDistX,
+                                    $flingDistY,
+                                    false,
+                                    true,
+                                ]);
                                 $this->requestFrame();
                             }
                         }
@@ -519,8 +588,8 @@ final class Window implements Platform\Window
         Metal::setClearColor($this->view, App::theme()->background);
         $this->metal->render($this->view, function (DisplayList $list): void {
             $bounds = ObjC::msg('r:', $this->view, 'bounds');
-            $this->width = (float)$bounds->w;
-            $this->height = (float)$bounds->h;
+            $this->width = (float) $bounds->w;
+            $this->height = (float) $bounds->h;
             ($this->frame)($list, $this->width, $this->height);
         });
         $this->paintOver();
@@ -547,7 +616,7 @@ final class Window implements Platform\Window
             iOS::ffi()->myphp_ios_set_text_document($on, $text, $from, $to, $this->inputTaken);
         }
         $this->editMenuAfterTouch();
-        $hasInputFocus = ($this->w->input?->focus !== null || $this->w->input?->client !== null);
+        $hasInputFocus = $this->w->input?->focus !== null || $this->w->input?->client !== null;
         $action = self::keyboardAction($this->keyboardVisible, $hasInputFocus);
         if ($action > 0) {
             $this->keyboardVisible = true;
@@ -572,17 +641,17 @@ final class Window implements Platform\Window
 
     public function bounds(): Rectangle
     {
-        return new Rectangle(0, 0, (int)round($this->width), (int)round($this->height));
+        return new Rectangle(0, 0, (int) round($this->width), (int) round($this->height));
     }
 
     public function contentBounds(): Rectangle
     {
         [$t, $r, $b, $l] = $this->safeAreaInsets();
         return new Rectangle(
-            (int)round($l),
-            (int)round($t),
-            max(0, (int)round($this->width - $l - $r)),
-            max(0, (int)round($this->height - $t - $b))
+            (int) round($l),
+            (int) round($t),
+            max(0, (int) round($this->width - $l - $r)),
+            max(0, (int) round($this->height - $t - $b)),
         );
     }
 
@@ -594,19 +663,30 @@ final class Window implements Platform\Window
         $left = $this->safeLeft ??= $f->new('float');
         $right = $this->safeRight ??= $f->new('float');
         $f->myphp_ios_get_safe_insets(\FFI::addr($top), \FFI::addr($bottom), \FFI::addr($left), \FFI::addr($right));
-        return [(float)$top->cdata, (float)$right->cdata, (float)$bottom->cdata, (float)$left->cdata];
+        return [(float) $top->cdata, (float) $right->cdata, (float) $bottom->cdata, (float) $left->cdata];
     }
 
     public function keyboardHeight(): float
     {
-        return (float)iOS::ffi()->myphp_ios_get_keyboard_height();
+        return (float) iOS::ffi()->myphp_ios_get_keyboard_height();
     }
 
     public function restoreFrame(Rectangle $r, bool $onDisplay): void {}
+
     public function startFullScreen(): void {}
+
     public function startMaximized(): void {}
-    public function isLegacyFullScreen(): bool { return false; }
-    public function hasPopover(): bool { return false; }
+
+    public function isLegacyFullScreen(): bool
+    {
+        return false;
+    }
+
+    public function hasPopover(): bool
+    {
+        return false;
+    }
+
     public function placeWebViews(): void
     {
         $views = $this->w->webViewList();
@@ -619,36 +699,65 @@ final class Window implements Platform\Window
         }
         foreach ($views as $v) {
             $p = $places[spl_object_id($v)] ?? null;
-            $v->place($p === null ? null : $rt->windowRect($p['frame']), $p === null ? null : $rt->windowRect($p['clip']), 0.0);
+            $v->place(
+                $p === null ? null : $rt->windowRect($p['frame']),
+                $p === null ? null : $rt->windowRect($p['clip']),
+                0.0,
+            );
         }
     }
+
     public function placeVideos(): void {}
+
     public function newWebView(Platform\Page $page, bool $scrollToContainer, bool $transparent): Platform\WebView
     {
         return new WebView($this, $page, $scrollToContainer, $transparent);
     }
-    public function contentView(): mixed { return null; }
+
+    public function contentView(): mixed
+    {
+        return null;
+    }
+
     public function release(): void {}
+
     public function show(): void {}
+
     public function showInactive(): void {}
+
     public function hide(): void {}
+
     public function close(): void
     {
         self::$instance = null;
         $this->b->quit();
     }
+
     public function isClosed(): bool
     {
         return self::$instance === null;
     }
+
     public function setTitle(string $title): void {}
+
     public function setRepresentedFile(string $path): void {}
+
     public function setDocumentEdited(bool $edited): void {}
+
     public function setBackgroundColor(array $rgba): void {}
+
     public function themeChanged(): void {}
-    public function hasVibrancy(): bool { return false; }
+
+    public function hasVibrancy(): bool
+    {
+        return false;
+    }
+
     /** UIKit's: UIGlassEffect on iOS 26, UIBlurEffect's materials before, over the Metal view (placeMaterials). */
-    public function hasSystemMaterials(): bool { return true; }
+    public function hasSystemMaterials(): bool
+    {
+        return true;
+    }
 
     /**
      * Paints the material nodes the frame met (Runtime::$overPaints) in the
@@ -659,7 +768,7 @@ final class Window implements Platform\Window
     private function paintOver(): void
     {
         $rt = $this->w->runtime;
-        if ($rt === null || ($rt->overPaints === [] && !$this->overShown)) {
+        if ($rt === null || $rt->overPaints === [] && !$this->overShown) {
             return;
         }
         if ($this->over === null) {
@@ -724,16 +833,30 @@ final class Window implements Platform\Window
         $t = $f?->traits;
         $returnKey = match ($t?->submitLabel) {
             null, \SubmitLabel::return => 0, // UIReturnKeyDefault
-            \SubmitLabel::go => 1, \SubmitLabel::join => 3, \SubmitLabel::next => 4, \SubmitLabel::route => 5,
-            \SubmitLabel::search => 6, \SubmitLabel::send => 7, \SubmitLabel::done => 9, \SubmitLabel::continue => 11,
+            \SubmitLabel::go => 1,
+            \SubmitLabel::join => 3,
+            \SubmitLabel::next => 4,
+            \SubmitLabel::route => 5,
+            \SubmitLabel::search => 6,
+            \SubmitLabel::send => 7,
+            \SubmitLabel::done => 9,
+            \SubmitLabel::continue => 11,
         };
         $caps = match ($t?->autocapitalization) {
-            \TextInputAutocapitalization::never => 0, \TextInputAutocapitalization::words => 1,
+            \TextInputAutocapitalization::never => 0,
+            \TextInputAutocapitalization::words => 1,
             null, \TextInputAutocapitalization::sentences => 2, // UIKit's default
             \TextInputAutocapitalization::characters => 3,
         };
         $keyboard = $t?->keyboard === null ? 0 : array_search($t->keyboard, \KeyboardType::cases(), true);
-        return [$keyboard, $returnKey, $caps, (int)($f?->password ?? false), $t?->contentType?->name, ($t?->autocorrectionDisabled ?? false) ? 1 : 0];
+        return [
+            $keyboard,
+            $returnKey,
+            $caps,
+            (int) ($f?->password ?? false),
+            $t?->contentType?->name,
+            $t?->autocorrectionDisabled ?? false ? 1 : 0,
+        ];
     }
 
     /**
@@ -773,7 +896,9 @@ final class Window implements Platform\Window
         $mask = 0;
         if ($f !== null && $input->commandEnabled !== null) {
             foreach (self::EDIT_COMMANDS as $name => $bit) {
-                if (($input->commandEnabled)($name)) { $mask |= $bit; }
+                if (($input->commandEnabled)($name)) {
+                    $mask |= $bit;
+                }
             }
         }
         if ($mask !== $this->editCommands) {
@@ -791,7 +916,9 @@ final class Window implements Platform\Window
         }
         if ($this->editMenuAfter) {
             $this->editMenuAfter = false;
-            if ($f !== null && $f->hasSelection()) { $this->editMenu(1); }
+            if ($f !== null && $f->hasSelection()) {
+                $this->editMenu(1);
+            }
         }
     }
 
@@ -805,14 +932,20 @@ final class Window implements Platform\Window
         [$x2, $y2, $w2, $h2] = $input->caretRect(TextState::utf16Index($f->text, $b));
         $left = min($x, $x2);
         $top = min($y, $y2);
-        iOS::ffi()->myphp_ios_edit_menu($how, $left, $top, max($x + $w, $x2 + $w2) - $left, max($y + $h, $y2 + $h2) - $top);
+        iOS::ffi()->myphp_ios_edit_menu(
+            $how,
+            $left,
+            $top,
+            max($x + $w, $x2 + $w2) - $left,
+            max($y + $h, $y2 + $h2) - $top,
+        );
     }
 
     /** Tells the text input where the caret of the field taking the keyboard is, in the view: a hardware keyboard's candidates show by it (as Linux\Window::placeCaret). */
     private function placeCaret(): void
     {
         $input = $this->w->input;
-        if ($input === null || ($input->focus === null && $input->client === null && $input->textCaret === null)) {
+        if ($input === null || $input->focus === null && $input->client === null && $input->textCaret === null) {
             return;
         }
         if ($input->client !== null) {
@@ -834,7 +967,17 @@ final class Window implements Platform\Window
         $places = [];
         foreach ($rt->materialPlaces as $p) {
             [$x, $y, $w, $h] = $rt->windowRect($p['clip']);
-            $places[] = [$p['id'], round($x, 2), round($y, 2), round($w, 2), round($h, 2), round($p['radius'] * $rt->frameZoom, 2), round($p['alpha'], 3), self::MATERIALS[$p['material']] ?? 8, $p['dark'] === null ? -1 : (int)$p['dark']];
+            $places[] = [
+                $p['id'],
+                round($x, 2),
+                round($y, 2),
+                round($w, 2),
+                round($h, 2),
+                round($p['radius'] * $rt->frameZoom, 2),
+                round($p['alpha'], 3),
+                self::MATERIALS[$p['material']] ?? 8,
+                $p['dark'] === null ? -1 : (int) $p['dark'],
+            ];
         }
         $key = json_encode($places);
         if ($key === $this->placed) {
@@ -845,8 +988,15 @@ final class Window implements Platform\Window
         $n = count($places);
         $arr = $f->new('MyphpMaterialPlace[' . max($n, 1) . ']');
         foreach ($places as $i => [$id, $x, $y, $w, $h, $r, $a, $kind, $dark]) {
-            $arr[$i]->id = $id; $arr[$i]->x = $x; $arr[$i]->y = $y; $arr[$i]->w = $w; $arr[$i]->h = $h;
-            $arr[$i]->radius = $r; $arr[$i]->alpha = $a; $arr[$i]->kind = $kind; $arr[$i]->dark = $dark;
+            $arr[$i]->id = $id;
+            $arr[$i]->x = $x;
+            $arr[$i]->y = $y;
+            $arr[$i]->w = $w;
+            $arr[$i]->h = $h;
+            $arr[$i]->radius = $r;
+            $arr[$i]->alpha = $a;
+            $arr[$i]->kind = $kind;
+            $arr[$i]->dark = $dark;
         }
         $f->myphp_ios_place_materials(\FFI::addr($arr[0]), $n);
     }
@@ -861,108 +1011,293 @@ final class Window implements Platform\Window
         });
     }
 
-    public function repaintAsked(): bool { return $this->repaintOnly; }
-    public function displayRate(): float { return 120.0; }
+    public function repaintAsked(): bool
+    {
+        return $this->repaintOnly;
+    }
+
+    public function displayRate(): float
+    {
+        return 120.0;
+    }
+
     public function setProgressBar(string $state, float $value): void {}
-    public function lastDraw(): string { return ''; }
-    public function backingScale(): float { return $this->scale; }
-    public function isKey(): bool { return true; }
+
+    public function lastDraw(): string
+    {
+        return '';
+    }
+
+    public function backingScale(): float
+    {
+        return $this->scale;
+    }
+
+    public function isKey(): bool
+    {
+        return true;
+    }
+
     public function setAcceptsFirstMouse(bool $on): void {}
+
     public function setDropFormats(array $formats): void {}
+
     public function command(string $cmd): void {}
+
     public function passThrough(Closure $at): void {}
+
     public function lastFrame(): array
     {
         return Backend::metal()->lastFrame($this->view);
     }
+
     public function capture(): string
     {
         [$frame, $w, $h] = $this->lastFrame();
         return \MyPHP\Native\ImageIO::pngFromBGRA($frame, $w, $h);
     }
-    public function underFrame(): ?array { return null; }
+
+    public function underFrame(): ?array
+    {
+        return null;
+    }
+
     public function pageDrag(): void {}
-    public function hasHiddenTitleBar(): bool { return true; }
-    public function sizeLimits(): array { return [0, 0, 0, 0]; }
-    public function frameSize(): array { return [(int)$this->width, (int)$this->height]; }
+
+    public function hasHiddenTitleBar(): bool
+    {
+        return true;
+    }
+
+    public function sizeLimits(): array
+    {
+        return [0, 0, 0, 0];
+    }
+
+    public function frameSize(): array
+    {
+        return [(int) $this->width, (int) $this->height];
+    }
+
     public function startDrag(array $o): void {}
+
     public function cancelDrag(): void {}
-    public function titleBar(): array { return ['height' => 0.0, 'left' => 0.0, 'right' => 0.0]; }
+
+    public function titleBar(): array
+    {
+        return ['height' => 0.0, 'left' => 0.0, 'right' => 0.0];
+    }
+
     public function dragWindow(int $clicks): void {}
-    public function refreshRate(): float { return 120.0; }
+
+    public function refreshRate(): float
+    {
+        return 120.0;
+    }
+
     public function showCursor(\MyPHP\UI\Cursor $cursor): void {}
+
     public function setVibrancy(string $material): void {}
-    public function showing(): bool { return true; }
-    public function isVisible(): bool { return true; }
+
+    public function showing(): bool
+    {
+        return true;
+    }
+
+    public function isVisible(): bool
+    {
+        return true;
+    }
+
     public function focus(): void {}
+
     public function blur(): void {}
-    public function isFocused(): bool { return true; }
-    public function minimize(): void { throw new Platform\Unsupported('window placement is not supported on iOS'); }
-    public function isMinimized(): bool { return false; }
-    public function maximize(): void { throw new Platform\Unsupported('window placement is not supported on iOS'); }
-    public function unmaximize(): void { throw new Platform\Unsupported('window placement is not supported on iOS'); }
-    public function isMaximized(): bool { return true; }
-    public function restore(): void { throw new Platform\Unsupported('window placement is not supported on iOS'); }
-    public function setFullScreen(bool $on): void { throw new Platform\Unsupported('window placement is not supported on iOS'); }
-    public function isFullScreen(): bool { return true; }
-    public function setLegacyFullScreen(bool $on): void { throw new Platform\Unsupported('window placement is not supported on iOS'); }
-    public function center(): void { throw new Platform\Unsupported('window placement is not supported on iOS'); }
-    public function setBounds(Rectangle $r): void { throw new Platform\Unsupported('window placement is not supported on iOS'); }
-    public function setContentBounds(Rectangle $r): void { throw new Platform\Unsupported('window placement is not supported on iOS'); }
+
+    public function isFocused(): bool
+    {
+        return true;
+    }
+
+    public function minimize(): void
+    {
+        throw new Platform\Unsupported('window placement is not supported on iOS');
+    }
+
+    public function isMinimized(): bool
+    {
+        return false;
+    }
+
+    public function maximize(): void
+    {
+        throw new Platform\Unsupported('window placement is not supported on iOS');
+    }
+
+    public function unmaximize(): void
+    {
+        throw new Platform\Unsupported('window placement is not supported on iOS');
+    }
+
+    public function isMaximized(): bool
+    {
+        return true;
+    }
+
+    public function restore(): void
+    {
+        throw new Platform\Unsupported('window placement is not supported on iOS');
+    }
+
+    public function setFullScreen(bool $on): void
+    {
+        throw new Platform\Unsupported('window placement is not supported on iOS');
+    }
+
+    public function isFullScreen(): bool
+    {
+        return true;
+    }
+
+    public function setLegacyFullScreen(bool $on): void
+    {
+        throw new Platform\Unsupported('window placement is not supported on iOS');
+    }
+
+    public function center(): void
+    {
+        throw new Platform\Unsupported('window placement is not supported on iOS');
+    }
+
+    public function setBounds(Rectangle $r): void
+    {
+        throw new Platform\Unsupported('window placement is not supported on iOS');
+    }
+
+    public function setContentBounds(Rectangle $r): void
+    {
+        throw new Platform\Unsupported('window placement is not supported on iOS');
+    }
+
     public function magnify(float $by): void {}
+
     public function fitVideo(array $o): void {}
+
     public function setMinimumSize(int $width, int $height): void {}
+
     public function setMaximumSize(int $width, int $height): void {}
+
     public function setAspectRatio(float $ratio): void {}
+
     public function setResizable(bool $on): void {}
-    public function isResizable(): bool { return false; }
+
+    public function isResizable(): bool
+    {
+        return false;
+    }
+
     public function setMovable(bool $on): void {}
-    public function isMovable(): bool { return false; }
+
+    public function isMovable(): bool
+    {
+        return false;
+    }
+
     public function setFullSizeContentView(bool $on): void {}
+
     public function setTitleBarHidden(bool $on): void {}
+
     public function enableSplitChrome(): void {}
+
     public function setMinimizable(bool $on): void {}
-    public function isMinimizable(): bool { return false; }
+
+    public function isMinimizable(): bool
+    {
+        return false;
+    }
+
     public function setMaximizable(bool $on): void {}
+
     public function setWindowButtonAlpha(float $alpha): void {} // no window buttons on iOS
-    public function isMaximizable(): bool { return false; }
+
+    public function isMaximizable(): bool
+    {
+        return false;
+    }
+
     public function setClosable(bool $on): void {}
-    public function isClosable(): bool { return false; }
+
+    public function isClosable(): bool
+    {
+        return false;
+    }
+
     public function setAlwaysOnTop(bool $on): void {}
-    public function isAlwaysOnTop(): bool { return false; }
+
+    public function isAlwaysOnTop(): bool
+    {
+        return false;
+    }
+
     public function setOpacity(float $v): void {}
-    public function opacity(): float { return 1.0; }
+
+    public function opacity(): float
+    {
+        return 1.0;
+    }
+
     public function setHasShadow(bool $on): void {}
-    public function hasShadow(): bool { return false; }
+
+    public function hasShadow(): bool
+    {
+        return false;
+    }
+
     public function setWindowButtonVisibility(bool $visible): void {}
+
     public function setIgnoreMouseEvents(bool $on): void {}
+
     public function setContentProtection(bool $on): void {}
+
     public function flashFrame(bool $flash): void {}
+
     public function setVisibleOnAllWorkspaces(bool $on): void {}
+
     public function placePopover(): void {}
+
     public function snapshot(float $x, float $y, int $w, int $h): Image
     {
         $scale = $this->scale;
         [$frame, $fw, $fh] = Backend::metal()->lastFrame($this->view);
         $out = str_repeat("\0", $w * $h * 4);
         for ($row = 0; $row < $h; $row++) {
-            $py = (int)(($y + $row) * $scale);
+            $py = (int) (($y + $row) * $scale);
             if ($py < 0 || $py >= $fh) {
                 continue;
             }
             for ($col = 0; $col < $w; $col++) {
-                $px = (int)(($x + $col) * $scale);
+                $px = (int) (($x + $col) * $scale);
                 if ($px < 0 || $px >= $fw) {
                     continue;
                 }
-                $i = ($py * $fw + $px) * 4; $j = ($row * $w + $col) * 4;
-                $out[$j] = $frame[$i + 2]; $out[$j + 1] = $frame[$i + 1]; $out[$j + 2] = $frame[$i]; $out[$j + 3] = $frame[$i + 3]; // BGRA to RGBA
+                $i = (($py * $fw) + $px) * 4;
+                $j = (($row * $w) + $col) * 4;
+                $out[$j] = $frame[$i + 2];
+                $out[$j + 1] = $frame[$i + 1];
+                $out[$j + 2] = $frame[$i];
+                $out[$j + 3] = $frame[$i + 3]; // BGRA to RGBA
             }
         }
         return Image::fromPixels($w, $h, $out);
     }
-    public function framePending(): bool { return $this->asked; }
+
+    public function framePending(): bool
+    {
+        return $this->asked;
+    }
+
     public function automatedKey(bool $down, int $code, string $chars, string $plain, int $mods): void {}
+
     public function automatedText(string $text): void {}
+
     public function chooseMenuItem(array $path): void {}
 }

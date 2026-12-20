@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -81,7 +82,13 @@ trait ListStateCells
      */
     public function cellSelected(int $row, int $col): bool
     {
-        if ($this->selected === null || $row < 0 || $row >= $this->count || $this->isHeader($row) || !$this->chosen($row)) {
+        if (
+            $this->selected === null
+            || $row < 0
+            || $row >= $this->count
+            || $this->isHeader($row)
+            || !$this->chosen($row)
+        ) {
             return false;
         }
         if (!$this->choosesCells()) {
@@ -101,7 +108,9 @@ trait ListStateCells
         [$lo, $hi] = $this->block();
         $ids = [];
         for ($k = $lo; $k <= $hi; $k++) {
-            if (!$this->tableCols[$k]['rowHeader']) { $ids[] = $this->tableCols[$k]['id']; }
+            if (!$this->tableCols[$k]['rowHeader']) {
+                $ids[] = $this->tableCols[$k]['id'];
+            }
         }
         return $ids;
     }
@@ -132,7 +141,9 @@ trait ListStateCells
     public function clickAt(int $i, float $x, float $y, int $mods, Runtime $rt): void
     {
         $this->click($i, $mods);
-        if ($this->choosesCells()) { $this->clickCell($x, $y, $mods, $rt); }
+        if ($this->choosesCells()) {
+            $this->clickCell($x, $y, $mods, $rt);
+        }
     }
 
     /** Makes the block every column, the rows as they are. @internal */
@@ -156,7 +167,9 @@ trait ListStateCells
     private function colIndex(string $id): int
     {
         foreach ($this->tableCols as $k => $col) {
-            if ($col['id'] === $id) { return $k; }
+            if ($col['id'] === $id) {
+                return $k;
+            }
         }
         return -1;
     }
@@ -178,7 +191,9 @@ trait ListStateCells
     private function nextCol(int $k, int $d): int
     {
         for ($k += $d; $k >= 0 && $k < count($this->tableCols); $k += $d) {
-            if (!$this->tableCols[$k]['rowHeader']) { return $k; }
+            if (!$this->tableCols[$k]['rowHeader']) {
+                return $k;
+            }
         }
         return -1;
     }
@@ -189,7 +204,8 @@ trait ListStateCells
         if ($this->cells->all) {
             return [0, count($this->tableCols) - 1];
         }
-        $a = $this->colIndex($this->cells->anchor); $c = $this->colIndex($this->cells->cursor);
+        $a = $this->colIndex($this->cells->anchor);
+        $c = $this->colIndex($this->cells->cursor);
         return $a < 0 || $c < 0 ? [0, -1] : [min($a, $c), max($a, $c)];
     }
 
@@ -203,12 +219,18 @@ trait ListStateCells
     /** The place of the column at the window's point ($x, $y) in the last frame, as its header showed, the nearest past them, or -1. */
     private function columnAt(float $x, float $y, Runtime $rt): int
     {
-        $at = -1; $best = 0.0;
+        $at = -1;
+        $best = 0.0;
         foreach ($this->tableCols as $k => $col) {
-            $r = $rt->rectOf($col['head']); $p = $rt->toLocal($col['head'], $x, $y);
-            if ($r === null || $p === null) { continue; }
+            $r = $rt->rectOf($col['head']);
+            $p = $rt->toLocal($col['head'], $x, $y);
+            if ($r === null || $p === null) {
+                continue;
+            }
             $d = max(-$p[0], $p[0] - $r[2], 0.0);
-            if ($at < 0 || $d < $best) { [$at, $best] = [$k, $d]; }
+            if ($at < 0 || $d < $best) {
+                [$at, $best] = [$k, $d];
+            }
         }
         return $at;
     }
@@ -219,7 +241,8 @@ trait ListStateCells
         if (($k = $this->columnAt($x, $y, $rt)) < 0) {
             return;
         }
-        $c = clone $this->cells; $id = $this->tableCols[$k]['id'];
+        $c = clone $this->cells;
+        $id = $this->tableCols[$k]['id'];
         if ($this->tableCols[$k]['rowHeader']) {
             $c->all = true;
         } elseif ($mods & Key::SHIFT) {
@@ -261,25 +284,32 @@ trait ListStateCells
                 $this->choose($cur); // one cell, as the keys moving the rows leave
             }
         }
-        if ($collapse) { [$c->anchor, $c->all] = [$c->cursor, false]; }
-        if ($all) { $c->all = true; }
+        if ($collapse) {
+            [$c->anchor, $c->all] = [$c->cursor, false];
+        }
+        if ($all) {
+            $c->all = true;
+        }
         $this->setCells($c);
     }
 
     /** Scrolls the table sideways as little as shows the column at place $k, as its header showed in the last frame. */
     private function revealColumn(int $k, Runtime $rt, int $list): void
     {
-        $h = $rt->rectOf($this->tableCols[$k]['head']); $l = $rt->rectOf($list); // in the layout's points, the table's own
+        $h = $rt->rectOf($this->tableCols[$k]['head']);
+        $l = $rt->rectOf($list); // in the layout's points, the table's own
         if ($h === null || $l === null) {
             return;
         }
         $dx = 0.0;
         if ($h[0] < $l[0]) {
             $dx = $h[0] - $l[0];
-        } elseif ($h[0] + $h[2] > $l[0] + $l[2]) {
+        } elseif (($h[0] + $h[2]) > ($l[0] + $l[2])) {
             $dx = min($h[0] + $h[2] - $l[0] - $l[2], $h[0] - $l[0]);
         }
-        if ($dx != 0) { $this->scrollByX($dx); }
+        if ($dx != 0) {
+            $this->scrollByX($dx);
+        }
     }
 
     /** Notes the column a drag over the cells extends from: that of the cell pressed at the window's point ($x, $y), or with $extend, a Shift-press, the anchor; a row header's cell chooses every column. @internal */

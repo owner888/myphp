@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\PlayerPlugins;
@@ -36,7 +37,9 @@ final class Events
     /** Whether listener $id of $name was there to remove. */
     public function remove(string $id, string $name): bool
     {
-        if (!isset($this->listeners[$name][$id])) { return false; }
+        if (!isset($this->listeners[$name][$id])) {
+            return false;
+        }
         unset($this->listeners[$name][$id]);
         return true;
     }
@@ -44,13 +47,17 @@ final class Events
     /** Calls $name's listeners with $data. */
     public function emit(string $name, mixed ...$data): void
     {
-        foreach ($this->listeners[$name] ?? [] as $fn) { $fn(...$data); }
+        foreach ($this->listeners[$name] ?? [] as $fn) {
+            $fn(...$data);
+        }
     }
 
     /** Observes property $name for its "mpv.<name>.changed" (once). */
     public function observe(string $name, ?string $now = null): void
     {
-        if (!array_key_exists($name, $this->observed)) { $this->observed[$name] = $now; }
+        if (!array_key_exists($name, $this->observed)) {
+            $this->observed[$name] = $now;
+        }
     }
 
     /** @return list<string> the properties observed */
@@ -69,7 +76,9 @@ final class Events
     {
         foreach ($this->observed as $name => $last) {
             $now = $value($name);
-            if ($now === $last) { continue; }
+            if ($now === $last) {
+                continue;
+            }
             $this->observed[$name] = $now;
             $this->emit("mpv.$name.changed", self::typed($now));
         }
@@ -82,7 +91,7 @@ final class Events
             $v === null => null,
             $v === 'yes' => true,
             $v === 'no' => false,
-            is_numeric($v) => (float)$v,
+            is_numeric($v) => (float) $v,
             default => $v,
         };
     }

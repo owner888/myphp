@@ -1,4 +1,5 @@
 <?php
+
 // The window's 3D + 2D declarative view, $this the SceneState app.php makes.
 // Edit and save under `myphp dev` or `myphp run`: it hot reloads!
 declare(strict_types=1);

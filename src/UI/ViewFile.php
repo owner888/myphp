@@ -1,10 +1,13 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
 
 use Closure;
-use MyPHP\{App, Logger, Window};
+use MyPHP\App;
+use MyPHP\Logger;
+use MyPHP\Window;
 use PhpToken;
 
 /**
@@ -31,8 +34,10 @@ final class ViewFile
     private static string $seen = '';
     private static bool $watching = false;
 
-    private function __construct(public readonly string $path, private readonly ?object $state)
-    {
+    private function __construct(
+        public readonly string $path,
+        private readonly ?object $state,
+    ) {
         $this->loaded = $this->load();
     }
 
@@ -107,11 +112,21 @@ final class ViewFile
         $require = static fn(): mixed => require $path;
         if ($this->state !== null) {
             $scope = new \ReflectionClass($this->state)->isInternal() ? null : $this->state::class; // a stdClass (object) [...]: $this alone, as PHP binds no closure to an internal class's scope
-            $require = Closure::bind(function () use ($path): mixed { return require $path; }, $this->state, $scope);
+            $require = Closure::bind(
+                function () use ($path): mixed {
+                    return require $path;
+                },
+                $this->state,
+                $scope,
+            );
         }
         $view = $require();
         if (!$view instanceof Closure) {
-            throw new \UnexpectedValueException("myphp: $path returns " . get_debug_type($view) . ', not a view: return function (Context $c): void { … };');
+            throw new \UnexpectedValueException(
+                "myphp: $path returns "
+                . get_debug_type($view)
+                . ', not a view: return function (Context $c): void { … };',
+            );
         }
         return $view;
     }
@@ -126,7 +141,13 @@ final class ViewFile
         }
         $declared = self::declared($source);
         if ($declared !== []) {
-            Logger::warn(basename($this->path) . ' declares ' . implode(', ', $declared) . ': PHP cannot load it twice, so the change waits for a restart (R); keep the view a file of closures', 'ui');
+            Logger::warn(
+                basename($this->path)
+                . ' declares '
+                . implode(', ', $declared)
+                . ': PHP cannot load it twice, so the change waits for a restart (R); keep the view a file of closures',
+                'ui',
+            );
             return 'restart';
         }
         if (function_exists('opcache_invalidate')) {
@@ -137,7 +158,17 @@ final class ViewFile
             $this->loaded = $this->load();
             return 'applied';
         } catch (\Throwable $e) {
-            Logger::error(basename($this->path) . ' did not load, the view stays as it was: ' . $e->getMessage() . ' (' . basename($e->getFile()) . ':' . $e->getLine() . ')', 'ui');
+            Logger::error(
+                basename($this->path)
+                . ' did not load, the view stays as it was: '
+                . $e->getMessage()
+                . ' ('
+                . basename($e->getFile())
+                . ':'
+                . $e->getLine()
+                . ')',
+                'ui',
+            );
             return 'rejected';
         }
     }
@@ -150,16 +181,33 @@ final class ViewFile
      */
     public static function declared(string $code): array
     {
-        $tokens = array_values(array_filter(PhpToken::tokenize($code), fn(PhpToken $t) => !$t->is([T_WHITESPACE, T_COMMENT, T_DOC_COMMENT])));
+        $tokens = array_values(array_filter(
+            PhpToken::tokenize($code),
+            fn(PhpToken $t) => !$t->is([T_WHITESPACE, T_COMMENT, T_DOC_COMMENT]),
+        ));
         $out = [];
         $depth = 0;
         foreach ($tokens as $i => $t) {
-            if ($t->id === 123 || $t->is([T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES])) { $depth++; continue; } // {, not a { inside a string
-            if ($t->id === 125) { $depth--; continue; }
-            if ($depth > 0 || !$t->is([T_CLASS, T_INTERFACE, T_TRAIT, T_ENUM, T_FUNCTION])) { continue; }
+            if ($t->id === 123 || $t->is([T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES])) {
+                $depth++;
+                continue;
+            } // {, not a { inside a string
+            if ($t->id === 125) {
+                $depth--;
+                continue;
+            }
+            if ($depth > 0 || !$t->is([T_CLASS, T_INTERFACE, T_TRAIT, T_ENUM, T_FUNCTION])) {
+                continue;
+            }
             $next = $tokens[$i + 1] ?? null;
-            if ($t->is(T_FUNCTION) && $next?->text === '&') { $next = $tokens[$i + 2] ?? null; }
-            if ($next !== null && $next->is(T_STRING) && ($tokens[$i - 1] ?? null)?->is([T_NEW, T_DOUBLE_COLON]) !== true) {
+            if ($t->is(T_FUNCTION) && $next?->text === '&') {
+                $next = $tokens[$i + 2] ?? null;
+            }
+            if (
+                $next !== null
+                && $next->is(T_STRING)
+                && ($tokens[$i - 1] ?? null)?->is([T_NEW, T_DOUBLE_COLON]) !== true
+            ) {
                 $out[] = strtolower($t->text) . ' ' . $next->text;
             }
         }
@@ -177,8 +225,11 @@ final class ViewFile
      */
     public static function hotReloadFile(): string
     {
-        $env = (string)getenv('MYPHP_HOT_RELOAD');
-        return $env !== '' ? $env : dirname((string)(realpath((string)($_SERVER['SCRIPT_FILENAME'] ?? '')) ?: getcwd() . '/.')) . '/.myphp-reload';
+        $env = (string) getenv('MYPHP_HOT_RELOAD');
+        return $env !== ''
+            ? $env
+            : dirname((string) (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) ?: getcwd() . '/.'))
+            . '/.myphp-reload';
     }
 
     /** The directory the hot reload's relative lines start from: its file's. */
@@ -198,7 +249,7 @@ final class ViewFile
         if (getenv('MYPHP_HOT_RELOAD_ACK') !== '1') {
             $file = self::hotReloadFile();
             clearstatcache(true, $file);
-            self::$seen = hash('xxh3', (string)@file_get_contents($file));
+            self::$seen = hash('xxh3', (string) @file_get_contents($file));
         }
         $tick = null;
         $tick = static function () use (&$tick): void {
@@ -214,7 +265,9 @@ final class ViewFile
         $trigger = self::hotReloadFile();
         clearstatcache(true, $trigger);
         $data = is_file($trigger) ? @file_get_contents($trigger) : false;
-        if ($data === false || $data === '' || ($stamp = hash('xxh3', $data)) === self::$seen) { return; }
+        if ($data === false || $data === '' || ($stamp = hash('xxh3', $data)) === self::$seen) {
+            return;
+        }
         self::$seen = $stamp;
         $root = self::root();
         $changed = [];
@@ -222,9 +275,16 @@ final class ViewFile
         $request = null;
         foreach (explode("\n", $data) as $line) {
             $line = rtrim($line, "\r");
-            if (preg_match('/^# request ([a-f0-9]{16})$/D', $line, $match) === 1) { $request = $match[1]; }
-            if ($line === '' || $line[0] === '#') { continue; }
-            if ($line === '*') { $all = true; continue; } // r with nothing changed: every view of a file
+            if (preg_match('/^# request ([a-f0-9]{16})$/D', $line, $match) === 1) {
+                $request = $match[1];
+            }
+            if ($line === '' || $line[0] === '#') {
+                continue;
+            }
+            if ($line === '*') {
+                $all = true;
+                continue;
+            } // r with nothing changed: every view of a file
             $p = \MyPHP\Native\Paths::absolute($line, $root);
             $changed[realpath($p) ?: $p] = $line;
         }
@@ -232,7 +292,9 @@ final class ViewFile
         foreach (self::all() as $file) {
             $path = $file->path;
             $views[$path] = true;
-            if (!$all && !isset($changed[$path])) { continue; }
+            if (!$all && !isset($changed[$path])) {
+                continue;
+            }
             match ($file->reload()) {
                 'applied' => $loaded[$path] = true,
                 'rejected' => $rejected[$path] = true,
@@ -242,10 +304,18 @@ final class ViewFile
         $others = array_values(array_diff_key($changed, $views));
         if ($loaded !== []) {
             Logger::info('hot reload: ' . implode(', ', array_map('basename', array_keys($loaded))), 'ui');
-            foreach (Window::all() as $w) { $w->invalidate(); }
+            foreach (Window::all() as $w) {
+                $w->invalidate();
+            }
         }
         if ($others !== []) {
-            Logger::warn('changed outside the views of files (ViewFile): ' . implode(', ', array_slice($others, 0, 3)) . (count($others) > 3 ? ' and ' . (count($others) - 3) . ' more' : '') . '; a restart (R) takes them', 'ui');
+            Logger::warn(
+                'changed outside the views of files (ViewFile): '
+                . implode(', ', array_slice($others, 0, 3))
+                . (count($others) > 3 ? ' and ' . (count($others) - 3) . ' more' : '')
+                . '; a restart (R) takes them',
+                'ui',
+            );
         }
         if ($request !== null) {
             $result = json_encode([

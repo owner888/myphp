@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Updater;
@@ -95,7 +96,7 @@ final class Markdown
             }
             // The item holds the rest of its first line, the lines indented to its content, lists nested less deep than that, and the lines that continue its paragraph.
             $width = self::markerWidth($lines[$i]);
-            $item = [(string)substr($lines[$i], $width)];
+            $item = [(string) substr($lines[$i], $width)];
             $blank = false;
             for ($i++; $i < $n; $i++) {
                 $line = $lines[$i];
@@ -107,9 +108,9 @@ final class Markdown
                 $ind = self::leadingSpaces($line);
                 $marker = self::listMarker($line)[2];
                 if ($ind >= $width) {
-                    $item[] = (string)substr($line, $width);
+                    $item[] = (string) substr($line, $width);
                 } elseif ($ind > $indent && $marker) {
-                    $item[] = (string)substr($line, $ind);
+                    $item[] = (string) substr($line, $ind);
                 } elseif (!$blank && !$marker && !self::isBlockStart($line)) {
                     $item[] = trim($line);
                 } else {
@@ -137,7 +138,7 @@ final class Markdown
         while ($n < strlen($rest) && $n < 9 && ctype_digit($rest[$n])) {
             $n++;
         }
-        if ($n > 0 && strlen($rest) > $n + 1 && ($rest[$n] === '.' || $rest[$n] === ')') && $rest[$n + 1] === ' ') {
+        if ($n > 0 && strlen($rest) > ($n + 1) && ($rest[$n] === '.' || $rest[$n] === ')') && $rest[$n + 1] === ' ') {
             return [$indent, true, true];
         }
         return [0, false, false];
@@ -151,7 +152,7 @@ final class Markdown
             $w++;
         }
         $start = $w;
-        while ($w < strlen($line) && $line[$w] === ' ' && $w - $start < 4) {
+        while ($w < strlen($line) && $line[$w] === ' ' && ($w - $start) < 4) {
             $w++;
         }
         return $w;
@@ -242,7 +243,7 @@ final class Markdown
         $len = strlen($s);
         for ($i = 0; $i < $len;) {
             $c = $s[$i];
-            if ($c === '\\' && $i + 1 < $len && self::isPunct($s[$i + 1])) {
+            if ($c === '\\' && ($i + 1) < $len && self::isPunct($s[$i + 1])) {
                 self::text($in, $s[$i + 1]);
                 $i += 2;
                 continue;
@@ -256,7 +257,10 @@ final class Markdown
                 $n = strspn($s, '`', $i);
                 $end = strpos($s, substr($s, $i, $n), $i + $n);
                 if ($end !== false) {
-                    $in[] = ['kind' => 'code', 'text' => trim(str_replace("\n", ' ', substr($s, $i + $n, $end - $i - $n)))];
+                    $in[] = [
+                        'kind' => 'code',
+                        'text' => trim(str_replace("\n", ' ', substr($s, $i + $n, $end - $i - $n))),
+                    ];
                     $i = $end + $n;
                     continue;
                 }
@@ -288,11 +292,14 @@ final class Markdown
                 if (!($c === '_' && $i > 0 && self::isWord($s[$i - 1]))) {
                     $n = min(strspn($s, $c, $i), 2);
                     $delim = substr($s, $i, $n);
-                    $rest = (string)substr($s, $i + $n);
+                    $rest = (string) substr($s, $i + $n);
                     if ($rest !== '' && $rest[0] !== ' ' && $rest[0] !== "\n") {
                         $end = self::closing($rest, $delim);
                         if ($end > 0) {
-                            $in[] = ['kind' => $n === 2 ? 'strong' : 'em', 'children' => self::inline(substr($rest, 0, $end))];
+                            $in[] = [
+                                'kind' => $n === 2 ? 'strong' : 'em',
+                                'children' => self::inline(substr($rest, 0, $end)),
+                            ];
                             $i += $n + $end + $n;
                             continue;
                         }
@@ -301,13 +308,21 @@ final class Markdown
                     $i += $n;
                     continue;
                 }
-            } elseif ($c === 'h' && ($i === 0 || !self::isWord($s[$i - 1])) && (str_starts_with(substr($s, $i, 8), 'https://') || str_starts_with(substr($s, $i, 7), 'http://'))) {
+            } elseif (
+                $c === 'h'
+                && ($i === 0 || !self::isWord($s[$i - 1]))
+                && (str_starts_with(substr($s, $i, 8), 'https://') || str_starts_with(substr($s, $i, 7), 'http://'))
+            ) {
                 $end = $i;
                 while ($end < $len && ord($s[$end]) > 32 && $s[$end] !== '<') {
                     $end++;
                 }
                 $u = rtrim(substr($s, $i, $end - $i), ".,:;!?\"')");
-                if (substr_count($u, '(') > substr_count($u, ')') && $end > $i + strlen($u) && $s[$i + strlen($u)] === ')') {
+                if (
+                    substr_count($u, '(') > substr_count($u, ')')
+                    && $end > ($i + strlen($u))
+                    && $s[$i + strlen($u)] === ')'
+                ) {
                     $u .= ')';
                 }
                 self::link($in, $u, [['kind' => 'text', 'text' => $u]]);
@@ -325,7 +340,13 @@ final class Markdown
     private static function runeSize(string $s, int $i): int
     {
         $b = ord($s[$i]);
-        $n = match (true) { $b < 0x80 => 1, $b >= 0xf0 && $b < 0xf8 => 4, $b >= 0xe0 => 3, $b >= 0xc2 => 2, default => 1 };
+        $n = match (true) {
+            $b < 0x80 => 1,
+            $b >= 0xf0 && $b < 0xf8 => 4,
+            $b >= 0xe0 => 3,
+            $b >= 0xc2 => 2,
+            default => 1,
+        };
         return $n > 1 && mb_check_encoding(substr($s, $i, $n), 'UTF-8') ? $n : 1;
     }
 
@@ -373,7 +394,7 @@ final class Markdown
     private static function closing(string $s, string $delim): int
     {
         $d = strlen($delim);
-        for ($i = 1; $i + $d <= strlen($s); $i++) {
+        for ($i = 1; ($i + $d) <= strlen($s); $i++) {
             if ($s[$i] === '`') {
                 // Code spans take precedence.
                 $n = strspn($s, '`', $i);
@@ -384,11 +405,11 @@ final class Markdown
             } elseif ($s[$i] === '\\') {
                 $i++;
             } elseif (substr($s, $i, $d) === $delim && $s[$i - 1] !== ' ' && $s[$i - 1] !== "\n") {
-                if ($d === 1 && $i + 1 < strlen($s) && $s[$i + 1] === $delim) {
+                if ($d === 1 && ($i + 1) < strlen($s) && $s[$i + 1] === $delim) {
                     $i++; // part of a strong delimiter
                     continue;
                 }
-                if ($delim[0] === '_' && $i + $d < strlen($s) && self::isWord($s[$i + $d])) {
+                if ($delim[0] === '_' && ($i + $d) < strlen($s) && self::isWord($s[$i + $d])) {
                     continue;
                 }
                 return $i;

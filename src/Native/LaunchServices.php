@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -15,6 +16,7 @@ use FFI;
 final class LaunchServices
 {
     private const UTF8 = 0x08000100; // kCFStringEncodingUTF8
+
     private static ?FFI $c = null;
 
     private static function c(): FFI
@@ -58,7 +60,7 @@ final class LaunchServices
             return null;
         }
         try {
-            $size = 4 * $c->CFStringGetLength($h) + 1;
+            $size = (4 * $c->CFStringGetLength($h)) + 1;
             $buf = $c->new("char[$size]");
             return $c->CFStringGetCString($h, $buf, $size, self::UTF8) ? FFI::string($buf) : null;
         } finally {

@@ -1,4 +1,5 @@
 <?php
+
 // Videos: a video shows each frame as it comes
 // due, asking for the frame with after(), ends at its last frame or plays
 // again when it loops; a paused one holds its frame; one out of the view
@@ -9,25 +10,47 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\{VideoDecoder, VideoFrame, VideoPlayer, Context, GifDecoder};
+use MyPHP\UI\Context;
+use MyPHP\UI\GifDecoder;
+use MyPHP\UI\VideoDecoder;
+use MyPHP\UI\VideoFrame;
+use MyPHP\UI\VideoPlayer;
 
 /** 1×1 frames of the colors given, a tenth of a second each, counting its rewinds and whether it closed. */
 final class VideoColors implements VideoDecoder
 {
     public int $next = 0, $rewinds = 0, $decoded = 0;
     public bool $closed = false;
+
     /** @param list<int> $colors 0xRRGGBB */
-    public function __construct(private array $colors, private ?\Throwable $fail = null) {}
+    public function __construct(
+        private array $colors,
+        private ?\Throwable $fail = null,
+    ) {}
+
     public function next(): ?VideoFrame
     {
-        if ($this->fail !== null) { throw $this->fail; }
-        if ($this->next === count($this->colors)) { return null; }
+        if ($this->fail !== null) {
+            throw $this->fail;
+        }
+        if ($this->next === count($this->colors)) {
+            return null;
+        }
         $c = $this->colors[$this->next++];
         $this->decoded++;
         return new VideoFrame(1, 1, pack('C4', $c >> 16, ($c >> 8) & 255, $c & 255, 255), 0.1);
     }
-    public function rewind(): void { $this->next = 0; $this->rewinds++; }
-    public function close(): void { $this->closed = true; }
+
+    public function rewind(): void
+    {
+        $this->next = 0;
+        $this->rewinds++;
+    }
+
+    public function close(): void
+    {
+        $this->closed = true;
+    }
 }
 
 const RED = 0xff0000, GREEN = 0x00ff00, BLUE = 0x0000ff;
@@ -36,11 +59,26 @@ const RED = 0xff0000, GREEN = 0x00ff00, BLUE = 0x0000ff;
     $now = 0;
     $video = function (VideoPlayer $p, ?bool &$visible = null) use (&$now): array {
         $visible ??= true;
-        $h = poseTester(function (Context $c) use ($p, &$visible): void { if ($visible) { $c->video($p, 16, 16); } }, $now, 100, 100);
-        $shows = function () use ($p): int { $px = (fn() => $this->image)->call($p)->pixels(); return (ord($px[0]) << 16) | (ord($px[1]) << 8) | ord($px[2]); };
+        $h = poseTester(
+            function (Context $c) use ($p, &$visible): void {
+                if ($visible) {
+                    $c->video($p, 16, 16);
+                }
+            },
+            $now,
+            100,
+            100,
+        );
+        $shows = function () use ($p): int {
+            $px = (fn() => $this->image)->call($p)->pixels();
+            return (ord($px[0]) << 16) | (ord($px[1]) << 8) | ord($px[2]);
+        };
         return [$h, $shows];
     };
-    $step = function ($h, float $s) use (&$now): void { $now += (int)round($s * 1e9); $h->frame(1); };
+    $step = function ($h, float $s) use (&$now): void {
+        $now += (int) round($s * 1e9);
+        $h->frame(1);
+    };
 
     // It plays each frame as it comes due, asking for the frame with after(), and ends at its last.
     $d = new VideoColors([RED, GREEN, BLUE]);
@@ -55,7 +93,11 @@ const RED = 0xff0000, GREEN = 0x00ff00, BLUE = 0x0000ff;
     $step($h, 0.1);
     same(BLUE, $shows(), 'video: the third');
     $step($h, 1.0);
-    same([BLUE, false, null, null], [$shows(), $p->playing(), $p->err(), $h->rt->nextWake()], 'video: ended at its last frame, asking for none');
+    same(
+        [BLUE, false, null, null],
+        [$shows(), $p->playing(), $p->err(), $h->rt->nextWake()],
+        'video: ended at its last frame, asking for none',
+    );
     // Played again, it starts over.
     $p->play();
     $h->frame(1);
@@ -63,10 +105,13 @@ const RED = 0xff0000, GREEN = 0x00ff00, BLUE = 0x0000ff;
     $step($h, 0.1);
     same(GREEN, $shows(), 'video: played again, the second frame');
     // Looping, the first frame follows the last.
-    $p = (new VideoPlayer(new VideoColors([RED, GREEN])))->setLoop(true);
+    $p = new VideoPlayer(new VideoColors([RED, GREEN]))->setLoop(true);
     [$h, $shows] = $video($p);
     $seen = [];
-    for ($i = 0; $i < 4; $i++) { $step($h, 0.1); $seen[] = $shows(); }
+    for ($i = 0; $i < 4; $i++) {
+        $step($h, 0.1);
+        $seen[] = $shows();
+    }
     same([GREEN, RED, GREEN, RED], $seen, 'video: looping');
     check($p->playing(), 'video: a looping one plays on');
     // Late, the frames that came due meanwhile pass over: the last shows, where the clock puts it.
@@ -125,7 +170,11 @@ const RED = 0xff0000, GREEN = 0x00ff00, BLUE = 0x0000ff;
     $h->frame(1);
     $now += 1_000_000_000;
     $h->frame(1);
-    same([RED, true], [$shows(), $h->rt->nextWake() !== null], 'video: out of sight, it stands, its next frame asked for');
+    same(
+        [RED, true],
+        [$shows(), $h->rt->nextWake() !== null],
+        'video: out of sight, it stands, its next frame asked for',
+    );
 
     // Less motion: the first frame, nothing decoded; then on from where it stood.
     $d = new VideoColors([RED, GREEN, BLUE]);
@@ -135,7 +184,11 @@ const RED = 0xff0000, GREEN = 0x00ff00, BLUE = 0x0000ff;
     $h->rt->reduceMotion = true; // as the preferences change: a frame at once
     $before = $d->decoded;
     $h->frame(1);
-    same([RED, $before, null], [$shows(), $d->decoded, $h->rt->nextWake()], 'video: less motion, the first frame, nothing decoded, no frame asked for');
+    same(
+        [RED, $before, null],
+        [$shows(), $d->decoded, $h->rt->nextWake()],
+        'video: less motion, the first frame, nothing decoded, no frame asked for',
+    );
     $now += 1_000_000_000;
     $h->rt->reduceMotion = false;
     $h->frame(1);
@@ -145,10 +198,18 @@ const RED = 0xff0000, GREEN = 0x00ff00, BLUE = 0x0000ff;
 
     // Errors: none frames, a first frame that fails; a later one that fails ends it at the frame before.
     $err = null;
-    try { new VideoPlayer(new VideoColors([])); } catch (\RuntimeException $e) { $err = $e->getMessage(); }
+    try {
+        new VideoPlayer(new VideoColors([]));
+    } catch (\RuntimeException $e) {
+        $err = $e->getMessage();
+    }
     same('myphp: a video of no frames', $err, 'video: of no frames, no player');
     $err = null;
-    try { new VideoPlayer(new VideoColors([RED], new \RuntimeException('bad'))); } catch (\RuntimeException $e) { $err = $e->getMessage(); }
+    try {
+        new VideoPlayer(new VideoColors([RED], new \RuntimeException('bad')));
+    } catch (\RuntimeException $e) {
+        $err = $e->getMessage();
+    }
     same('bad', $err, 'video: a first frame that does not decode, no player');
     $d = new VideoColors([RED]);
     $p = new VideoPlayer($d);
@@ -158,23 +219,39 @@ const RED = 0xff0000, GREEN = 0x00ff00, BLUE = 0x0000ff;
     // On macOS, a GIF: its frames, composed as their disposal says, for as long as their delays say.
     if (PHP_OS_FAMILY === 'Darwin') {
         $gif = function (array $colors, int $delay): string { // 2×2 frames of solid colors, delay hundredths of a second each
-            $g = "GIF89a" . pack('vvCCC', 2, 2, 0, 0, 0) . "\x21\xff\x0bNETSCAPE2.0\x03\x01\x00\x00\x00";
+            $g = 'GIF89a' . pack('vvCCC', 2, 2, 0, 0, 0) . "\x21\xff\x0bNETSCAPE2.0\x03\x01\x00\x00\x00";
             foreach ($colors as $c) {
                 $g .= "\x21\xf9\x04\x00" . pack('v', $delay) . "\x00\x00"; // no disposal, the delay, no transparency
-                $g .= "\x2c" . pack('vvvvC', 0, 0, 2, 2, 0x80) . pack('C6', $c >> 16, ($c >> 8) & 255, $c & 255, 0, 0, 0); // a local table of 2
+                $g .=
+                    "\x2c" . pack('vvvvC', 0, 0, 2, 2, 0x80) . pack('C6', $c >> 16, ($c >> 8) & 255, $c & 255, 0, 0, 0); // a local table of 2
                 $g .= "\x02\x02\x84\x51\x00"; // LZW: min code size 2, four pixels of index 0 (clear, 0, 6, 0, end)
             }
             return $g . "\x3b";
         };
         $d = new GifDecoder($gif([RED, GREEN, BLUE], 5));
         $got = [];
-        while (($f = $d->next()) !== null) { $got[] = [$f->w, $f->h, (ord($f->rgba[0]) << 16) | (ord($f->rgba[1]) << 8) | ord($f->rgba[2]), round($f->duration, 3)]; }
+        while (($f = $d->next()) !== null) {
+            $got[] = [
+                $f->w,
+                $f->h,
+                (ord($f->rgba[0]) << 16) | (ord($f->rgba[1]) << 8) | ord($f->rgba[2]),
+                round($f->duration, 3),
+            ];
+        }
         same([[2, 2, RED, 0.05], [2, 2, GREEN, 0.05], [2, 2, BLUE, 0.05]], $got, 'GIF: its frames and their delays');
         $d->rewind();
-        same(RED, (ord($d->next()->rgba[0]) << 16), 'GIF: rewound, the first again');
-        same(0.1, round((new GifDecoder($gif([RED], 1)))->next()->duration, 3), 'GIF: a frame of 10 ms or less shows for 100 ms');
+        same(RED, ord($d->next()->rgba[0]) << 16, 'GIF: rewound, the first again');
+        same(
+            0.1,
+            round(new GifDecoder($gif([RED], 1))->next()->duration, 3),
+            'GIF: a frame of 10 ms or less shows for 100 ms',
+        );
         $err = null;
-        try { new GifDecoder('PNG'); } catch (\RuntimeException $e) { $err = $e->getMessage(); }
+        try {
+            new GifDecoder('PNG');
+        } catch (\RuntimeException $e) {
+            $err = $e->getMessage();
+        }
         same('myphp: not a GIF', $err, 'GIF: what is none refused');
     }
 })();

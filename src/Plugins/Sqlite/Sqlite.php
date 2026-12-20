@@ -1,11 +1,13 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Sqlite;
 
 use FFI;
 use InvalidArgumentException;
-use MyPHP\{App, Plugin};
+use MyPHP\App;
+use MyPHP\Plugin;
 use MyPHP\Plugins\NativeLibrary;
 
 /**
@@ -35,7 +37,7 @@ final class Sqlite
      */
     public static function plugin(): Plugin
     {
-        return self::new(new Options);
+        return self::new(new Options());
     }
 
     /** The page plugin with options. Connections belong to their page, close when it goes away, and close as the app quits. */
@@ -44,7 +46,9 @@ final class Sqlite
         $s = new Service($opts);
         // Its shutdown is private, out of the pages' reach: the app's quit calls it.
         $shutdown = \Closure::bind(fn() => $this->shutdown(), $s, Service::class);
-        return new Plugin('sqlite', $s, function () use ($shutdown): void { App::onQuit($shutdown); });
+        return new Plugin('sqlite', $s, function () use ($shutdown): void {
+            App::onQuit($shutdown);
+        });
     }
 
     /**
@@ -52,7 +56,7 @@ final class Sqlite
      * unless $opts->readOnly; the parent directory must exist. Close the
      * connection when done. It throws an Error SQLite gives.
      */
-    public static function open(string $path, OpenOptions $opts = new OpenOptions): DB
+    public static function open(string $path, OpenOptions $opts = new OpenOptions()): DB
     {
         if ($path === '' || str_contains($path, "\0") || !mb_check_encoding($path, 'UTF-8')) {
             throw new InvalidArgumentException('sqlite: database path must be nonempty UTF-8 without NUL');
@@ -64,13 +68,17 @@ final class Sqlite
         $rc = $f->sqlite3_open_v2($path, FFI::addr($h), $flags, null);
         if ($rc !== 0) {
             $e = DB::error($h, $rc);
-            if (!FFI::isNull($h)) { $f->sqlite3_close_v2($h); }
+            if (!FFI::isNull($h)) {
+                $f->sqlite3_close_v2($h);
+            }
             throw $e;
         }
         $f->sqlite3_extended_result_codes($h, 1);
         $timeout = $opts->busyTimeout == 0 ? 5.0 : $opts->busyTimeout;
-        $ms = (int)($timeout * 1000);
-        if ($timeout > 0 && $ms === 0) { $ms = 1; }
+        $ms = (int) ($timeout * 1000);
+        if ($timeout > 0 && $ms === 0) {
+            $ms = 1;
+        }
         return new DB($h, max(0, min($ms, 0x7fffffff)));
     }
 
@@ -86,10 +94,10 @@ final class Sqlite
     /** The SQLite release of the plugin's libraries (myphp-plugin.json's source): '3.53.4'. */
     public static function version(): string
     {
-        $m = json_decode((string)file_get_contents(__DIR__ . '/myphp-plugin.json'), true, 32, JSON_THROW_ON_ERROR);
+        $m = json_decode((string) file_get_contents(__DIR__ . '/myphp-plugin.json'), true, 32, JSON_THROW_ON_ERROR);
         preg_match('/sqlite-amalgamation-(\d)(\d\d)(\d\d)\d\d\.zip$/', $m['libraries'][0]['source'], $v) === 1
             || throw new \RuntimeException('sqlite: myphp-plugin.json names no amalgamation release');
-        return "$v[1]." . (int)$v[2] . '.' . (int)$v[3];
+        return "$v[1]." . (int) $v[2] . '.' . (int) $v[3];
     }
 
     /**
@@ -102,7 +110,7 @@ final class Sqlite
      */
     public static function libraryPath(): ?string
     {
-        if ((string)getenv('MYPHP_SQLITE_LIBRARY') === '') {
+        if ((string) getenv('MYPHP_SQLITE_LIBRARY') === '') {
             if (\MyPHP\App::isIOS()) {
                 return null;
             }

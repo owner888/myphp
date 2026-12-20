@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
@@ -13,18 +14,30 @@ final class KeyframeTimeline
     /** @param list<KeyframeTrack|Keyframe> $tracks keyframes alone make a track of the number $initialValue */
     public array $tracks = [];
 
-    public function __construct(public readonly array|object|float|int $initialValue, array $tracks = [])
-    {
+    public function __construct(
+        public readonly array|object|float|int $initialValue,
+        array $tracks = [],
+    ) {
         $loose = [];
-        foreach ($tracks as $t) { if ($t instanceof Keyframe) { $loose[] = $t; } else { $this->tracks[] = $t; } }
-        if ($loose !== []) { $this->tracks[] = (new KeyframeTrack(''))(...$loose); }
+        foreach ($tracks as $t) {
+            if ($t instanceof Keyframe) {
+                $loose[] = $t;
+            } else {
+                $this->tracks[] = $t;
+            }
+        }
+        if ($loose !== []) {
+            $this->tracks[] = new KeyframeTrack('')(...$loose);
+        }
     }
 
     /** How long it plays, in seconds: its longest track's. */
     public function duration(): float
     {
         $d = 0.0;
-        foreach ($this->tracks as $t) { $d = max($d, $t->duration()); }
+        foreach ($this->tracks as $t) {
+            $d = max($d, $t->duration());
+        }
         return $d;
     }
 
@@ -33,13 +46,20 @@ final class KeyframeTimeline
     {
         $v = $this->initialValue;
         if (is_int($v) || is_float($v)) {
-            foreach ($this->tracks as $t) { $v = $t->value((float)$this->initialValue, $time); }
-            return (float)$v;
+            foreach ($this->tracks as $t) {
+                $v = $t->value((float) $this->initialValue, $time);
+            }
+            return (float) $v;
         }
-        if (is_object($v)) { $v = clone $v; }
+        if (is_object($v)) {
+            $v = clone $v;
+        }
         foreach ($this->tracks as $t) {
-            if (is_array($v)) { $v[$t->property] = $t->value((float)($this->initialValue[$t->property] ?? 0), $time); }
-            else { $v->{$t->property} = $t->value((float)($this->initialValue->{$t->property} ?? 0), $time); }
+            if (is_array($v)) {
+                $v[$t->property] = $t->value((float) ($this->initialValue[$t->property] ?? 0), $time);
+            } else {
+                $v->{$t->property} = $t->value((float) ($this->initialValue->{$t->property} ?? 0), $time);
+            }
         }
         return $v;
     }

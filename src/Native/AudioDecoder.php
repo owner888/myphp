@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -51,18 +52,39 @@ final class AudioDecoder
         $at = self::at();
         $src = $cm->CMAudioFormatDescriptionGetStreamBasicDescription($format);
         $in = $at->new('ASBD');
-        foreach (['rate', 'format', 'flags', 'bytesPerPacket', 'framesPerPacket', 'bytesPerFrame', 'channels', 'bits'] as $f) { $in->$f = $src->$f; }
+        foreach ([
+            'rate',
+            'format',
+            'flags',
+            'bytesPerPacket',
+            'framesPerPacket',
+            'bytesPerFrame',
+            'channels',
+            'bits',
+        ] as $f) {
+            $in->$f = $src->$f;
+        }
         $this->variable = $in->framesPerPacket === 0;
         if ($in->format === CoreMedia::fourcc('opus') && $in->framesPerPacket === 0) {
             $in->framesPerPacket = 960; // Apple's Opus format: 20 ms of 48 kHz a packet, a packet's own frames in its description
         }
-        $this->channels = $in->channels; $this->rate = (int)$in->rate;
+        $this->channels = $in->channels;
+        $this->rate = (int) $in->rate;
         $out = $at->new('ASBD');
-        $out->rate = $in->rate; $out->format = CoreMedia::fourcc('lpcm'); $out->flags = 9; // float, packed
-        $out->bytesPerPacket = $out->bytesPerFrame = 4 * $this->channels; $out->framesPerPacket = 1; $out->channels = $this->channels; $out->bits = 32;
+        $out->rate = $in->rate;
+        $out->format = CoreMedia::fourcc('lpcm');
+        $out->flags = 9; // float, packed
+        $out->bytesPerPacket = $out->bytesPerFrame = 4 * $this->channels;
+        $out->framesPerPacket = 1;
+        $out->channels = $this->channels;
+        $out->bits = 32;
         $conv = $at->new('void*');
         if (($st = $at->AudioConverterNew(FFI::addr($in), FFI::addr($out), FFI::addr($conv))) !== 0) {
-            throw new RuntimeException("myphp: no decoder of the system for " . self::fourccName($in->format) . " to PCM (AudioConverterNew: $st)");
+            throw new RuntimeException(
+                'myphp: no decoder of the system for '
+                . self::fourccName($in->format)
+                . " to PCM (AudioConverterNew: $st)",
+            );
         }
         $this->converter = $conv;
         $size = $cm->new('size_t');
@@ -74,8 +96,17 @@ final class AudioDecoder
             }
             $buf = $at->new('unsigned char[' . strlen($bytes) . ']');
             FFI::memcpy($buf, $bytes, strlen($bytes));
-            if (($st = $at->AudioConverterSetProperty($conv, CoreMedia::fourcc(self::COOKIE), strlen($bytes), FFI::addr($buf[0]))) !== 0) {
-                throw new RuntimeException("myphp: the decoder of the system took no magic cookie (AudioConverterSetProperty: $st)");
+            if (
+                ($st = $at->AudioConverterSetProperty(
+                    $conv,
+                    CoreMedia::fourcc(self::COOKIE),
+                    strlen($bytes),
+                    FFI::addr($buf[0]),
+                )) !== 0
+            ) {
+                throw new RuntimeException(
+                    "myphp: the decoder of the system took no magic cookie (AudioConverterSetProperty: $st)",
+                );
             }
         }
         $this->layout = $this->layoutOut($format);
@@ -96,20 +127,33 @@ final class AudioDecoder
      */
     public function decode(Packet $p): array
     {
-        $this->input = $p->sample !== null ? $this->ofSample($p->sample->buffer) : [$p->data, [[0, $this->variable ? CoreMedia::frames($p) : 0, strlen($p->data)]], 1];
-        $pcm = ''; $frames = 0;
+        $this->input = $p->sample !== null
+            ? $this->ofSample($p->sample->buffer)
+            : [$p->data, [[0, $this->variable ? CoreMedia::frames($p) : 0, strlen($p->data)]], 1];
+        $pcm = '';
+        $frames = 0;
         do {
             $this->list->count = 1;
             $this->list->buffers[0]->channels = $this->channels;
             $this->list->buffers[0]->size = 4 * self::CAPACITY * $this->channels;
             $this->list->buffers[0]->data = FFI::addr($this->out[0]);
             $this->count->cdata = self::CAPACITY;
-            $st = self::at()->AudioConverterFillComplexBuffer($this->converter, $this->holder->proc, null, FFI::addr($this->count), FFI::addr($this->list), null);
+            $st = self::at()->AudioConverterFillComplexBuffer(
+                $this->converter,
+                $this->holder->proc,
+                null,
+                FFI::addr($this->count),
+                FFI::addr($this->list),
+                null,
+            );
             if ($st !== 0 && $st !== self::NO_MORE) {
                 throw new RuntimeException("myphp: the decoder of the system: AudioConverterFillComplexBuffer: $st");
             }
             $n = $this->count->cdata;
-            if ($n > 0) { $pcm .= FFI::string($this->out, 4 * $n * $this->channels); $frames += $n; }
+            if ($n > 0) {
+                $pcm .= FFI::string($this->out, 4 * $n * $this->channels);
+                $frames += $n;
+            }
         } while ($n === self::CAPACITY); // filled: there may be more of what it holds
         $this->input = null;
         return [$pcm, $frames];
@@ -142,7 +186,9 @@ final class AudioDecoder
         if ($list !== [] && $descs !== null && !FFI::isNull($descs)) {
             $this->heldDescs = $at->new('ASPD[' . count($list) . ']');
             foreach ($list as $i => [$start, $frames, $size]) {
-                $this->heldDescs[$i]->start = $start; $this->heldDescs[$i]->variableFrames = $frames; $this->heldDescs[$i]->size = $size;
+                $this->heldDescs[$i]->start = $start;
+                $this->heldDescs[$i]->variableFrames = $frames;
+                $this->heldDescs[$i]->size = $size;
             }
             $descs[0] = FFI::addr($this->heldDescs[0]);
         }
@@ -161,14 +207,21 @@ final class AudioDecoder
         $cm = CoreMedia::c();
         $block = $cm->CMSampleBufferGetDataBuffer($sb);
         $len = $cm->CMBlockBufferGetDataLength($block);
-        $buf = $cm->new("unsigned char[" . max(1, $len) . "]");
+        $buf = $cm->new('unsigned char[' . max(1, $len) . ']');
         $cm->CMBlockBufferCopyDataBytes($block, 0, $len, FFI::addr($buf[0]));
         $bytes = FFI::string($buf, $len);
-        $ptr = $cm->new('void*'); $size = $cm->new('size_t');
+        $ptr = $cm->new('void*');
+        $size = $cm->new('size_t');
         $list = [];
-        if ($cm->CMSampleBufferGetAudioStreamPacketDescriptionsPtr($sb, FFI::addr($ptr), FFI::addr($size)) === 0 && !FFI::isNull($ptr) && $size->cdata > 0) {
+        if (
+            $cm->CMSampleBufferGetAudioStreamPacketDescriptionsPtr($sb, FFI::addr($ptr), FFI::addr($size)) === 0
+            && !FFI::isNull($ptr)
+            && $size->cdata > 0
+        ) {
             $d = $cm->cast('ASPD*', $ptr);
-            for ($i = 0, $n = intdiv($size->cdata, FFI::sizeof($cm->type('ASPD'))); $i < $n; $i++) { $list[] = [$d[$i]->start, $d[$i]->variableFrames, $d[$i]->size]; }
+            for ($i = 0, $n = intdiv($size->cdata, FFI::sizeof($cm->type('ASPD'))); $i < $n; $i++) {
+                $list[] = [$d[$i]->start, $d[$i]->variableFrames, $d[$i]->size];
+            }
         }
         return [$bytes, $list, $list !== [] ? count($list) : $cm->CMSampleBufferGetNumSamples($sb)];
     }
@@ -179,9 +232,24 @@ final class AudioDecoder
         $at = self::at();
         $size = $at->new('unsigned int');
         $writable = $at->new('unsigned char');
-        if ($at->AudioConverterGetPropertyInfo($this->converter, CoreMedia::fourcc(self::OUTPUT_LAYOUT), FFI::addr($size), FFI::addr($writable)) === 0 && $size->cdata >= 12) {
+        if (
+            $at->AudioConverterGetPropertyInfo(
+                $this->converter,
+                CoreMedia::fourcc(self::OUTPUT_LAYOUT),
+                FFI::addr($size),
+                FFI::addr($writable),
+            ) === 0
+            && $size->cdata >= 12
+        ) {
             $buf = $at->new("unsigned char[{$size->cdata}]");
-            if ($at->AudioConverterGetProperty($this->converter, CoreMedia::fourcc(self::OUTPUT_LAYOUT), FFI::addr($size), FFI::addr($buf[0])) === 0) {
+            if (
+                $at->AudioConverterGetProperty(
+                    $this->converter,
+                    CoreMedia::fourcc(self::OUTPUT_LAYOUT),
+                    FFI::addr($size),
+                    FFI::addr($buf[0]),
+                ) === 0
+            ) {
                 return FFI::string($buf, $size->cdata);
             }
         }
@@ -192,7 +260,9 @@ final class AudioDecoder
             return FFI::string($l, $n->cdata);
         }
         if ($this->channels > 2) {
-            throw new RuntimeException("myphp: audio of {$this->channels} channels whose order the system does not say");
+            throw new RuntimeException(
+                "myphp: audio of {$this->channels} channels whose order the system does not say",
+            );
         }
         return '';
     }
@@ -206,11 +276,25 @@ final class AudioDecoder
      */
     private static function esds(string $asc): string
     {
-        $descr = fn(int $tag, int $size): string => chr($tag) . chr(($size >> 21) & 0x7f | 0x80) . chr(($size >> 14) & 0x7f | 0x80) . chr(($size >> 7) & 0x7f | 0x80) . chr($size & 0x7f);
+        $descr = fn(int $tag, int $size): string => (
+            chr($tag)
+            . chr((($size >> 21) & 0x7f) | 0x80)
+            . chr((($size >> 14) & 0x7f) | 0x80)
+            . chr((($size >> 7) & 0x7f) | 0x80)
+            . chr($size & 0x7f)
+        );
         $n = strlen($asc);
-        return $descr(0x03, 3 + 5 + 13 + 5 + $n) . "\0\0\0"
-            . $descr(0x04, 13 + 5 + $n) . "\x40\x15" . "\0\0\0" . "\0\0\0\0" . "\0\0\0\0"
-            . $descr(0x05, $n) . $asc;
+        return (
+            $descr(0x03, 3 + 5 + 13 + 5 + $n)
+            . "\0\0\0"
+            . $descr(0x04, 13 + 5 + $n)
+            . "\x40\x15"
+            . "\0\0\0"
+            . "\0\0\0\0"
+            . "\0\0\0\0"
+            . $descr(0x05, $n)
+            . $asc
+        );
     }
 
     private static function fourccName(int $f): string

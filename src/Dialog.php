@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -18,7 +19,9 @@ final class Dialog
             throw new Platform\Unsupported('Choosing files and directories in one dialog needs macOS');
         }
         // The other platforms read $directory: what can be chosen, said as it.
-        if ($o->files !== null || $o->directories !== null) { $o->directory = $o->choosesDirectories() && !$o->choosesFiles(); }
+        if ($o->files !== null || $o->directories !== null) {
+            $o->directory = $o->choosesDirectories() && !$o->choosesFiles();
+        }
         return App::backend()->dialogs()->open($o);
     }
 
@@ -45,7 +48,9 @@ final class Dialog
     {
         $cancel = L10n::in(App::locale())->get('cancel');
         foreach ($buttons as $i => $b) {
-            if (in_array(strtolower($b), ['cancel', 'no'], true) || $b === $cancel) { return $i; }
+            if (in_array(strtolower($b), ['cancel', 'no'], true) || $b === $cancel) {
+                return $i;
+            }
         }
         return -1;
     }
@@ -58,8 +63,13 @@ final class Dialog
      * nothing), shown under the field as it is typed, OK disabled while
      * it is anything.
      */
-    public static function prompt(?Window $window, string $prompt, string $default, string $detail = '', ?\Closure $check = null): ?string
-    {
+    public static function prompt(
+        ?Window $window,
+        string $prompt,
+        string $default,
+        string $detail = '',
+        ?\Closure $check = null,
+    ): ?string {
         return App::backend()->dialogs()->prompt($window, $prompt, $default, $detail, $check);
     }
 
@@ -70,8 +80,13 @@ final class Dialog
      * placeholders, the password's a secure one. Both, or null when
      * canceled. @return ?array{0: string, 1: string}
      */
-    public static function login(?Window $window, string $prompt, string $detail, string $user, string $password): ?array
-    {
+    public static function login(
+        ?Window $window,
+        string $prompt,
+        string $detail,
+        string $user,
+        string $password,
+    ): ?array {
         return App::backend()->dialogs()->login($window, $prompt, $detail, $user, $password);
     }
 

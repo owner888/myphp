@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -43,19 +44,27 @@ final class Equalizer
     public static function coefficients(array $gains, int $rate): array
     {
         if (count($gains) !== count(self::FREQUENCIES)) {
-            throw new RuntimeException('myphp: an equalizer has ' . count(self::FREQUENCIES) . ' bands, not ' . count($gains));
+            throw new RuntimeException(
+                'myphp: an equalizer has ' . count(self::FREQUENCIES) . ' bands, not ' . count($gains),
+            );
         }
         $out = [];
         foreach (self::FREQUENCIES as $i => $f) {
-            $g = (float)$gains[$i];
-            $w0 = 2 * M_PI * $f / $rate;
+            $g = (float) $gains[$i];
+            $w0 = (2 * M_PI * $f) / $rate;
             if ($g == 0.0 || $w0 > M_PI) {
                 continue;
             }
             $a = 10 ** ($g / 40);
-            $alpha = sin($w0) / (2 * $f / ($f / self::Q));
-            $a0 = 1 + $alpha / $a;
-            $out[] = [(1 + $alpha * $a) / $a0, -2 * cos($w0) / $a0, (1 - $alpha * $a) / $a0, -2 * cos($w0) / $a0, (1 - $alpha / $a) / $a0];
+            $alpha = sin($w0) / ((2 * $f) / ($f / self::Q));
+            $a0 = 1 + ($alpha / $a);
+            $out[] = [
+                (1 + ($alpha * $a)) / $a0,
+                (-2 * cos($w0)) / $a0,
+                (1 - ($alpha * $a)) / $a0,
+                (-2 * cos($w0)) / $a0,
+                (1 - ($alpha / $a)) / $a0,
+            ];
         }
         return $out;
     }
@@ -63,7 +72,11 @@ final class Equalizer
     /** Whether $gains filter at all: a band of a gain. @param list<float> $gains */
     public static function flat(array $gains): bool
     {
-        foreach ($gains as $g) { if ((float)$g != 0.0) { return false; } }
+        foreach ($gains as $g) {
+            if ((float) $g != 0.0) {
+                return false;
+            }
+        }
         return true;
     }
 

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -19,6 +20,7 @@ final class AudioDevices
     private const SYSTEM = 1, GLOBAL = 0x676c6f62, OUTPUT = 0x6f757470; // kAudioObjectSystemObject, kAudioObjectPropertyScopeGlobal 'glob', Output 'outp'
     private const DEFAULT = 0x644f7574; // kAudioHardwarePropertyDefaultOutputDevice 'dOut'
     private const DEVICES = 0x64657623, UID = 0x75696420, NAME = 0x6c6e616d, STREAMS = 0x73746d23; // 'dev#', 'uid ', 'lnam', 'stm#'
+
     private static ?FFI $ca = null;
 
     /** @return array<string, string> the outputs' names by their unique IDs, in the system's order */
@@ -43,12 +45,17 @@ final class AudioDevices
         for ($i = 0; $i < $n; $i++) {
             $id = $ids[$i];
             [$addr->mSelector, $addr->mScope] = [self::STREAMS, self::OUTPUT];
-            if ($ca->AudioObjectGetPropertyDataSize($id, FFI::addr($addr), 0, null, FFI::addr($size)) !== 0 || $size->cdata === 0) {
+            if (
+                $ca->AudioObjectGetPropertyDataSize($id, FFI::addr($addr), 0, null, FFI::addr($size)) !== 0
+                || $size->cdata === 0
+            ) {
                 continue; // no output streams: an input
             }
             $uid = self::string($ca, $id, self::UID);
             $name = self::string($ca, $id, self::NAME);
-            if ($uid !== null) { $out[$uid] = $name ?? $uid; }
+            if ($uid !== null) {
+                $out[$uid] = $name ?? $uid;
+            }
         }
         return $out;
     }
@@ -62,7 +69,11 @@ final class AudioDevices
         $id = $ca->new('uint32_t');
         $size = $ca->new('uint32_t');
         $size->cdata = 4;
-        if ($ca->AudioObjectGetPropertyData(self::SYSTEM, FFI::addr($addr), 0, null, FFI::addr($size), FFI::addr($id)) !== 0 || $id->cdata === 0) {
+        if (
+            $ca->AudioObjectGetPropertyData(self::SYSTEM, FFI::addr($addr), 0, null, FFI::addr($size), FFI::addr($id))
+                !== 0
+            || $id->cdata === 0
+        ) {
             return null;
         }
         return self::string($ca, $id->cdata, self::UID);
@@ -87,7 +98,10 @@ final class AudioDevices
         $ref = $ca->new('void*');
         $size = $ca->new('uint32_t');
         $size->cdata = FFI::sizeof($ref);
-        if ($ca->AudioObjectGetPropertyData($id, FFI::addr($addr), 0, null, FFI::addr($size), FFI::addr($ref)) !== 0 || FFI::isNull($ref)) {
+        if (
+            $ca->AudioObjectGetPropertyData($id, FFI::addr($addr), 0, null, FFI::addr($size), FFI::addr($ref)) !== 0
+            || FFI::isNull($ref)
+        ) {
             return null;
         }
         $s = ObjC::phpStr(ObjC::import($ref));

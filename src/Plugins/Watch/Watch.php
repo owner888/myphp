@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Watch;
@@ -18,7 +19,7 @@ final class Watch
     /** The plugin without roots, which lets pages watch nothing. */
     public static function plugin(): Plugin
     {
-        return self::new(new Options);
+        return self::new(new Options());
     }
 
     /**

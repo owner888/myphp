@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Data;
@@ -45,7 +46,9 @@ final class Attribute
         $this->options = array_values(array_filter($options, 'is_int', ARRAY_FILTER_USE_KEY));
         foreach ($this->options as $o) {
             if ($o !== self::unique && $o !== self::externalStorage) {
-                throw new InvalidArgumentException("data: #[Attribute] takes Attribute::unique or Attribute::externalStorage, not '$o'");
+                throw new InvalidArgumentException(
+                    "data: #[Attribute] takes Attribute::unique or Attribute::externalStorage, not '$o'",
+                );
             }
         }
     }

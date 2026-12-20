@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\WebSocket;
@@ -64,7 +65,7 @@ final class CurlTransport implements Transport
     /** What a result of libcurl says. */
     public function error(int $code): string
     {
-        return (string)$this->f->curl_easy_strerror($code);
+        return (string) $this->f->curl_easy_strerror($code);
     }
 
     public function read(): ?string

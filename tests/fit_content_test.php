@@ -1,4 +1,5 @@
 <?php
+
 // The size of a window that takes its page's content's (the reference implementation's
 // TestFitContentDIPs, TestFitContentScrollbars): the content's CSS pixels
 // at the page's zoom, a fraction of a pixel taking one, within the limits,
@@ -24,7 +25,7 @@ foreach ([
 ] as [$w, $h, $zoom, $want, $what]) {
     same($want, $f->fit($c($w, $h), $zoom), $what);
 }
-same([1, FitContent::MAX_POINTS], (new FitContent())->fit($c(0, 1e300), 1), 'an unbounded fit of an empty, huge page');
+same([1, FitContent::MAX_POINTS], new FitContent()->fit($c(0, 1e300), 1), 'an unbounded fit of an empty, huge page');
 same([null, null], [$f->fit($c(-1, 10), 1), $f->fit($c(10, -0.5), 1)], 'no size for what no layout gives');
 
 $f = new FitContent(0, 0, 300, 200);
@@ -40,6 +41,18 @@ foreach ([
     same($want, $f->fit($content, $zoom, $maxHeight), $what);
 }
 
-same(['minWidth' => 50.0, 'minHeight' => 20.0, 'maxWidth' => 150.0, 'maxHeight' => 100.0], (new FitContent(100, 40, 300, 200))->limits(2.0), 'the limits in the CSS pixels of a zoomed page');
-same(['w' => 120.5, 'h' => 80.0, 'sw' => 15.0, 'sh' => 0.0], FitContent::told(['t' => 'content-size', 'w' => 120.5, 'h' => 80, 'sw' => 15]), 'a size the bridge told');
-same([null, null], [FitContent::told(['t' => 'content-size', 'w' => 'x', 'h' => 1]), FitContent::told(['t' => 'content-size'])], 'a size that is none');
+same(
+    ['minWidth' => 50.0, 'minHeight' => 20.0, 'maxWidth' => 150.0, 'maxHeight' => 100.0],
+    new FitContent(100, 40, 300, 200)->limits(2.0),
+    'the limits in the CSS pixels of a zoomed page',
+);
+same(
+    ['w' => 120.5, 'h' => 80.0, 'sw' => 15.0, 'sh' => 0.0],
+    FitContent::told(['t' => 'content-size', 'w' => 120.5, 'h' => 80, 'sw' => 15]),
+    'a size the bridge told',
+);
+same(
+    [null, null],
+    [FitContent::told(['t' => 'content-size', 'w' => 'x', 'h' => 1]), FitContent::told(['t' => 'content-size'])],
+    'a size that is none',
+);

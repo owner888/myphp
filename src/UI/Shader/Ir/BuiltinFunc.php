@@ -1,4 +1,5 @@
 <?php
+
 // Copyright 2020 The Ebiten Authors
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
@@ -18,7 +19,6 @@
 declare(strict_types=1);
 
 namespace MyPHP\UI\Shader\Ir;
-
 
 /** The built-in functions of the shader language, by name (shaderir's BuiltinFunc): conversions, GLSL's functions, and a few of the reference implementation's. @internal */
 final class BuiltinFunc
@@ -86,7 +86,67 @@ final class BuiltinFunc
     public const FRONT_FACING = 'frontfacing';
 
     /** The names parse() takes: all but radians and degrees, which nothing uses yet. */
-    private const NAMES = ['len' => true, 'cap' => true, 'bool' => true, 'int' => true, 'float' => true, 'vec2' => true, 'vec3' => true, 'vec4' => true, 'ivec2' => true, 'ivec3' => true, 'ivec4' => true, 'uint' => true, 'uvec2' => true, 'uvec3' => true, 'uvec4' => true, 'mat2' => true, 'mat3' => true, 'mat4' => true, 'sin' => true, 'cos' => true, 'tan' => true, 'asin' => true, 'acos' => true, 'atan' => true, 'atan2' => true, 'pow' => true, 'exp' => true, 'log' => true, 'exp2' => true, 'log2' => true, 'sqrt' => true, 'inversesqrt' => true, 'abs' => true, 'sign' => true, 'floor' => true, 'ceil' => true, 'fract' => true, 'mod' => true, 'min' => true, 'max' => true, 'clamp' => true, 'mix' => true, 'step' => true, 'smoothstep' => true, 'length' => true, 'distance' => true, 'dot' => true, 'cross' => true, 'normalize' => true, 'faceforward' => true, 'reflect' => true, 'refract' => true, 'transpose' => true, 'dfdx' => true, 'dfdy' => true, 'fwidth' => true, 'discard' => true, '__texelAt' => true, 'frontfacing' => true];
+    private const NAMES = [
+        'len' => true,
+        'cap' => true,
+        'bool' => true,
+        'int' => true,
+        'float' => true,
+        'vec2' => true,
+        'vec3' => true,
+        'vec4' => true,
+        'ivec2' => true,
+        'ivec3' => true,
+        'ivec4' => true,
+        'uint' => true,
+        'uvec2' => true,
+        'uvec3' => true,
+        'uvec4' => true,
+        'mat2' => true,
+        'mat3' => true,
+        'mat4' => true,
+        'sin' => true,
+        'cos' => true,
+        'tan' => true,
+        'asin' => true,
+        'acos' => true,
+        'atan' => true,
+        'atan2' => true,
+        'pow' => true,
+        'exp' => true,
+        'log' => true,
+        'exp2' => true,
+        'log2' => true,
+        'sqrt' => true,
+        'inversesqrt' => true,
+        'abs' => true,
+        'sign' => true,
+        'floor' => true,
+        'ceil' => true,
+        'fract' => true,
+        'mod' => true,
+        'min' => true,
+        'max' => true,
+        'clamp' => true,
+        'mix' => true,
+        'step' => true,
+        'smoothstep' => true,
+        'length' => true,
+        'distance' => true,
+        'dot' => true,
+        'cross' => true,
+        'normalize' => true,
+        'faceforward' => true,
+        'reflect' => true,
+        'refract' => true,
+        'transpose' => true,
+        'dfdx' => true,
+        'dfdy' => true,
+        'fwidth' => true,
+        'discard' => true,
+        '__texelAt' => true,
+        'frontfacing' => true,
+    ];
 
     /** The built-in function named $s, or null (shaderir's ParseBuiltinFunc). */
     public static function parse(string $s): ?string

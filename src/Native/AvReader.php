@@ -1,11 +1,14 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
 
 use FFI;
 use FFI\CData;
-use MyPHP\Media\{Chapter, Packet, Track};
+use MyPHP\Media\Chapter;
+use MyPHP\Media\Packet;
+use MyPHP\Media\Track;
 use RuntimeException;
 
 /**
@@ -24,7 +27,13 @@ use RuntimeException;
 final class AvReader implements \MyPHP\Platform\MediaReader
 {
     /** AVMEDIA_TYPE_VIDEO, _AUDIO, _SUBTITLE; AV_DISPOSITION_DEFAULT, _ATTACHED_PIC; AV_PKT_FLAG_KEY; AV_TIME_BASE. */
-    private const TYPES = [0 => Track::VIDEO, 1 => Track::AUDIO, 3 => Track::SUBTITLE], DEFAULT = 1, ATTACHED_PIC = 1024, KEY = 1, TIME_BASE = 1000000;
+    private const
+        TYPES = [0 => Track::VIDEO, 1 => Track::AUDIO, 3 => Track::SUBTITLE],
+        DEFAULT = 1,
+        ATTACHED_PIC = 1024,
+        KEY = 1,
+        TIME_BASE = 1000000
+    ;
 
     /** AVFormatContext*, owned; the packet read into. */
     private CData $fmt, $packet;
@@ -52,7 +61,9 @@ final class AvReader implements \MyPHP\Platform\MediaReader
             }
             $extensions = $fmt->iformat->extensions === null ? '' : FFI::string($fmt->iformat->extensions);
             if (!$f->av_match_ext($path, $extensions)) { // read by its kind, its extension, as AVFoundation reads a file: a film named notes.txt is no film
-                throw new RuntimeException("$path is not named as a $format file is (" . ($extensions === '' ? 'none' : $extensions) . ')');
+                throw new RuntimeException(
+                    "$path is not named as a $format file is (" . ($extensions === '' ? 'none' : $extensions) . ')',
+                );
             }
             Av::check($f->avformat_find_stream_info($fmt, null), "reading $path");
         } catch (RuntimeException $e) {
@@ -80,7 +91,7 @@ final class AvReader implements \MyPHP\Platform\MediaReader
                 frameDuration: $type === Track::VIDEO && $fps->num > 0 && $fps->den > 0 ? $fps->den / $fps->num : 0.0,
                 width: $type === Track::VIDEO ? $par->width : 0,
                 height: $type === Track::VIDEO ? $par->height : 0,
-                sampleRate: $type === Track::AUDIO ? (float)$par->sample_rate : 0.0,
+                sampleRate: $type === Track::AUDIO ? (float) $par->sample_rate : 0.0,
                 channels: $type === Track::AUDIO ? $par->ch_layout->nb_channels : 0,
             );
             $this->scales[$i] = $s->time_base->num / $s->time_base->den;
@@ -105,7 +116,11 @@ final class AvReader implements \MyPHP\Platform\MediaReader
     /** The file's tags (ID3's, iTunes', QuickTime's, as libavformat names them), title, artist and album. */
     public function tags(): array
     {
-        return ['title' => trim(Av::tag($this->fmt->metadata, 'title')), 'artist' => trim(Av::tag($this->fmt->metadata, 'artist')), 'album' => trim(Av::tag($this->fmt->metadata, 'album'))];
+        return [
+            'title' => trim(Av::tag($this->fmt->metadata, 'title')),
+            'artist' => trim(Av::tag($this->fmt->metadata, 'artist')),
+            'album' => trim(Av::tag($this->fmt->metadata, 'album')),
+        ];
     }
 
     /** The file's ReplayGain tags (ID3's TXXX, iTunes's ----, as libavformat names them; those of the first audio stream after), dB and linear peaks. */
@@ -114,11 +129,22 @@ final class AvReader implements \MyPHP\Platform\MediaReader
         $out = ['trackGain' => null, 'trackPeak' => null, 'albumGain' => null, 'albumPeak' => null];
         $dicts = [$this->fmt->metadata];
         foreach ($this->tracks as $i => $t) {
-            if ($t->type === Track::AUDIO) { $dicts[] = $this->fmt->streams[$i]->metadata; break; }
+            if ($t->type === Track::AUDIO) {
+                $dicts[] = $this->fmt->streams[$i]->metadata;
+                break;
+            }
         }
-        foreach (['replaygain_track_gain' => 'trackGain', 'replaygain_track_peak' => 'trackPeak', 'replaygain_album_gain' => 'albumGain', 'replaygain_album_peak' => 'albumPeak'] as $key => $field) {
+        foreach ([
+            'replaygain_track_gain' => 'trackGain',
+            'replaygain_track_peak' => 'trackPeak',
+            'replaygain_album_gain' => 'albumGain',
+            'replaygain_album_peak' => 'albumPeak',
+        ] as $key => $field) {
             foreach ($dicts as $d) {
-                if (is_numeric($v = trim((string)preg_replace('/\s*dB$/i', '', Av::tag($d, $key))))) { $out[$field] = (float)$v; break; }
+                if (is_numeric($v = trim((string) preg_replace('/\s*dB$/i', '', Av::tag($d, $key))))) {
+                    $out[$field] = (float) $v;
+                    break;
+                }
             }
         }
         return $out;
@@ -145,15 +171,21 @@ final class AvReader implements \MyPHP\Platform\MediaReader
         $this->chapters = [];
         for ($i = 0; $i < $this->fmt->nb_chapters; $i++) {
             $c = $this->fmt->chapters[$i];
-            $this->chapters[] = new Chapter(Av::tag($c->metadata, 'title'), $c->start * $c->time_base->num / $c->time_base->den);
+            $this->chapters[] = new Chapter(
+                Av::tag($c->metadata, 'title'),
+                ($c->start * $c->time_base->num) / $c->time_base->den,
+            );
         }
         return $this->chapters;
     }
 
     public function seek(float $seconds): void
     {
-        $ts = (int)round($seconds * self::TIME_BASE);
-        Av::check(Av::ffi()->avformat_seek_file($this->fmt, -1, PHP_INT_MIN, $ts, $ts, 0), sprintf('seeking to %.3f s', $seconds));
+        $ts = (int) round($seconds * self::TIME_BASE);
+        Av::check(
+            Av::ffi()->avformat_seek_file($this->fmt, -1, PHP_INT_MIN, $ts, $ts, 0),
+            sprintf('seeking to %.3f s', $seconds),
+        );
     }
 
     /** A file's: always. */
@@ -195,7 +227,13 @@ final class AvReader implements \MyPHP\Platform\MediaReader
                 }
                 $k = $this->scales[$pk->stream_index];
                 $time = ($pk->pts !== Av::NOPTS ? $pk->pts : ($pk->dts !== Av::NOPTS ? $pk->dts : 0)) * $k;
-                return new Packet($t, $time, $pk->duration * $k, $t->type !== Track::VIDEO || ($pk->flags & self::KEY) !== 0, FFI::string($pk->data, $pk->size));
+                return new Packet(
+                    $t,
+                    $time,
+                    $pk->duration * $k,
+                    $t->type !== Track::VIDEO || ($pk->flags & self::KEY) !== 0,
+                    FFI::string($pk->data, $pk->size),
+                );
             } finally {
                 $f->av_packet_unref($pk);
             }
@@ -205,7 +243,11 @@ final class AvReader implements \MyPHP\Platform\MediaReader
     public function __destruct()
     {
         $f = Av::ffi();
-        if (isset($this->packet)) { $f->av_packet_free(FFI::addr($this->packet)); }
-        if (isset($this->fmt)) { $f->avformat_close_input(FFI::addr($this->fmt)); }
+        if (isset($this->packet)) {
+            $f->av_packet_free(FFI::addr($this->packet));
+        }
+        if (isset($this->fmt)) {
+            $f->avformat_close_input(FFI::addr($this->fmt));
+        }
     }
 }

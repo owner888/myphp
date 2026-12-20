@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native\Update;
@@ -17,15 +18,133 @@ final class Ed25519
 {
     public const PUBLIC_KEY_SIZE = 32, PRIVATE_KEY_SIZE = 64, SIGNATURE_SIZE = 64, SEED_SIZE = 32;
 
-    private const D = [0x78a3, 0x1359, 0x4dca, 0x75eb, 0xd8ab, 0x4141, 0x0a4d, 0x0070, 0xe898, 0x7779, 0x4079, 0x8cc7, 0xfe73, 0x2b6f, 0x6cee, 0x5203];
-    private const D2 = [0xf159, 0x26b2, 0x9b94, 0xebd6, 0xb156, 0x8283, 0x149a, 0x00e0, 0xd130, 0xeef3, 0x80f2, 0x198e, 0xfce7, 0x56df, 0xd9dc, 0x2406];
-    private const X = [0xd51a, 0x8f25, 0x2d60, 0xc956, 0xa7b2, 0x9525, 0xc760, 0x692c, 0xdc5c, 0xfdd6, 0xe231, 0xc0a4, 0x53fe, 0xcd6e, 0x36d3, 0x2169];
-    private const Y = [0x6658, 0x6666, 0x6666, 0x6666, 0x6666, 0x6666, 0x6666, 0x6666, 0x6666, 0x6666, 0x6666, 0x6666, 0x6666, 0x6666, 0x6666, 0x6666];
-    private const I = [0xa0b0, 0x4a0e, 0x1b27, 0xc4ee, 0xe478, 0xad2f, 0x1806, 0x2f43, 0xd7a7, 0x3dfb, 0x0099, 0x2b4d, 0xdf0b, 0x4fc1, 0x2480, 0x2b83];
+    private const D = [
+        0x78a3,
+        0x1359,
+        0x4dca,
+        0x75eb,
+        0xd8ab,
+        0x4141,
+        0x0a4d,
+        0x0070,
+        0xe898,
+        0x7779,
+        0x4079,
+        0x8cc7,
+        0xfe73,
+        0x2b6f,
+        0x6cee,
+        0x5203,
+    ];
+    private const D2 = [
+        0xf159,
+        0x26b2,
+        0x9b94,
+        0xebd6,
+        0xb156,
+        0x8283,
+        0x149a,
+        0x00e0,
+        0xd130,
+        0xeef3,
+        0x80f2,
+        0x198e,
+        0xfce7,
+        0x56df,
+        0xd9dc,
+        0x2406,
+    ];
+    private const X = [
+        0xd51a,
+        0x8f25,
+        0x2d60,
+        0xc956,
+        0xa7b2,
+        0x9525,
+        0xc760,
+        0x692c,
+        0xdc5c,
+        0xfdd6,
+        0xe231,
+        0xc0a4,
+        0x53fe,
+        0xcd6e,
+        0x36d3,
+        0x2169,
+    ];
+    private const Y = [
+        0x6658,
+        0x6666,
+        0x6666,
+        0x6666,
+        0x6666,
+        0x6666,
+        0x6666,
+        0x6666,
+        0x6666,
+        0x6666,
+        0x6666,
+        0x6666,
+        0x6666,
+        0x6666,
+        0x6666,
+        0x6666,
+    ];
+    private const I = [
+        0xa0b0,
+        0x4a0e,
+        0x1b27,
+        0xc4ee,
+        0xe478,
+        0xad2f,
+        0x1806,
+        0x2f43,
+        0xd7a7,
+        0x3dfb,
+        0x0099,
+        0x2b4d,
+        0xdf0b,
+        0x4fc1,
+        0x2480,
+        0x2b83,
+    ];
     private const GF0 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
     private const GF1 = [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
     /** The order of the base point, little endian. */
-    private const L = [0xed, 0xd3, 0xf5, 0x5c, 0x1a, 0x63, 0x12, 0x58, 0xd6, 0x9c, 0xf7, 0xa2, 0xde, 0xf9, 0xde, 0x14, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x10];
+    private const L = [
+        0xed,
+        0xd3,
+        0xf5,
+        0x5c,
+        0x1a,
+        0x63,
+        0x12,
+        0x58,
+        0xd6,
+        0x9c,
+        0xf7,
+        0xa2,
+        0xde,
+        0xf9,
+        0xde,
+        0x14,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0x10,
+    ];
 
     /** The private key (seed and public key, 64 bytes, as Go's) and the public key of $seed, 32 random bytes. @return array{0: string, 1: string} [private, public] */
     public static function keyPair(string $seed): array
@@ -175,7 +294,7 @@ final class Ed25519
     {
         $o = [];
         for ($i = 0; $i < 16; $i++) {
-            $o[] = ord($n[2 * $i]) + (ord($n[2 * $i + 1]) << 8);
+            $o[] = ord($n[2 * $i]) + (ord($n[(2 * $i) + 1]) << 8);
         }
         $o[15] &= 0x7fff;
         return $o;
@@ -334,8 +453,8 @@ final class Ed25519
     {
         for ($i = 63; $i >= 32; $i--) {
             $carry = 0;
-            for ($j = $i - 32; $j < $i - 12; $j++) {
-                $x[$j] += $carry - 16 * $x[$i] * self::L[$j - ($i - 32)];
+            for ($j = $i - 32; $j < ($i - 12); $j++) {
+                $x[$j] += $carry - (16 * $x[$i] * self::L[$j - ($i - 32)]);
                 $carry = ($x[$j] + 128) >> 8;
                 $x[$j] -= $carry << 8;
             }
@@ -344,7 +463,7 @@ final class Ed25519
         }
         $carry = 0;
         for ($j = 0; $j < 32; $j++) {
-            $x[$j] += $carry - ($x[31] >> 4) * self::L[$j];
+            $x[$j] += $carry - (($x[31] >> 4) * self::L[$j]);
             $carry = $x[$j] >> 8;
             $x[$j] &= 255;
         }

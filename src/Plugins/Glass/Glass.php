@@ -1,9 +1,14 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Glass;
 
-use MyPHP\UI\{Context, Material, MaterialBuilder, Node, Painter};
+use MyPHP\UI\Context;
+use MyPHP\UI\Material;
+use MyPHP\UI\MaterialBuilder;
+use MyPHP\UI\Node;
+use MyPHP\UI\Painter;
 
 /**
  * Liquid Glass in native UI, as macOS 26 and later draw it (AppKit's
@@ -50,8 +55,14 @@ final class Glass implements MaterialBuilder
      * and white map to in dark mode; how bright the rim is lit; how wide
      * the bezel curves, in points.
      */
-    private const BLUR = [10.0, 5.0, 2.0], LIGHT_LOW = [0.541, 0.35, 0.2], DARK_LOW = [0.15, 0.15, 0.1], DARK_HIGH = [0.51, 0.6, 0.85],
-        RIM = [0.35, 0.5, 0.5], BEZEL = [36.0, 48.0, 48.0];
+    private const
+        BLUR = [10.0, 5.0, 2.0],
+        LIGHT_LOW = [0.541, 0.35, 0.2],
+        DARK_LOW = [0.15, 0.15, 0.1],
+        DARK_HIGH = [0.51, 0.6, 0.85],
+        RIM = [0.35, 0.5, 0.5],
+        BEZEL = [36.0, 48.0, 48.0]
+    ;
 
     /** How much an interactive glass lights up with the pointer over it: white over dark glass, black over light (the developer asked for it; the reference implementation's reacts to the press alone). */
     private const LIT_DARK = 0.1, LIT_LIGHT = 0.05;
@@ -85,8 +96,9 @@ final class Glass implements MaterialBuilder
     public function paintMaterial(Painter $p, array $box, float $radius): void
     {
         if ($this->grow > 0) {
-            $dx = 1.1 * $this->grow; $dy = 0.45 * $this->grow;
-            $box = [$box[0] - $dx, $box[1] - $dy, $box[2] + 2 * $dx, $box[3] + 2 * $dy];
+            $dx = 1.1 * $this->grow;
+            $dy = 0.45 * $this->grow;
+            $box = [$box[0] - $dx, $box[1] - $dy, $box[2] + (2 * $dx), $box[3] + (2 * $dy)];
             if ($radius > 0) {
                 $radius += $dy;
             }
@@ -94,7 +106,12 @@ final class Glass implements MaterialBuilder
         self::paint($p, $box, $radius, $this);
         if ($this->lit > 0) {
             $dark = $p->theme()->dark;
-            $p->fill($box, $dark ? 0xffffff : 0x000000, $radius, ($dark ? self::LIT_DARK : self::LIT_LIGHT) * $this->lit);
+            $p->fill(
+                $box,
+                $dark ? 0xffffff : 0x000000,
+                $radius,
+                ($dark ? self::LIT_DARK : self::LIT_LIGHT) * $this->lit,
+            );
         }
     }
 
@@ -118,8 +135,15 @@ final class Glass implements MaterialBuilder
         $clear = $g->style === Style::Clear;
         $light = self::paneMaterial($m, $s, $g->clarity, $clear, false);
         $dark = self::paneMaterial($m, $s, $g->clarity, $clear, true);
-        $p->glass($r, $radius, $g->style->value, $g->tint ?? 0, $g->tint === null ? 0.0 : $g->tintAlpha * 0.88, $light['blur'],
-            [$light['bezel'] / $s, $light['rim'], $light['low'], $dark['low'], $dark['high']]);
+        $p->glass(
+            $r,
+            $radius,
+            $g->style->value,
+            $g->tint ?? 0,
+            $g->tint === null ? 0.0 : $g->tintAlpha * 0.88,
+            $light['blur'],
+            [$light['bezel'] / $s, $light['rim'], $light['low'], $dark['low'], $dark['high']],
+        );
     }
 
     /**
@@ -138,12 +162,12 @@ final class Glass implements MaterialBuilder
     public static function paneMaterial(float $m, float $s, float $k, bool $clear, bool $dark): array
     {
         $f = min(max(($m - 100) / 100, 0.0), 1.0);
-        $f = $f * $f * (3 - 2 * $f); // smoothstep
+        $f = $f * $f * (3 - (2 * $f)); // smoothstep
         $k = is_nan($k) ? 0.0 : min(max($k, 0.0), 1.0);
         $at = function (array $v) use ($k, $f): float {
             [$frost, $mid, $clearer] = $v;
-            $to = $k <= 0.5 ? $frost + ($mid - $frost) * $k * 2 : $mid + ($clearer - $mid) * ($k - 0.5) * 2;
-            return $frost + ($to - $frost) * $f;
+            $to = $k <= 0.5 ? $frost + (($mid - $frost) * $k * 2) : $mid + (($clearer - $mid) * ($k - 0.5) * 2);
+            return $frost + (($to - $frost) * $f);
         };
         $bezel = min($at(self::BEZEL), $m / 2);
         $blur = min(max($m * 0.035, 1), $at(self::BLUR)) * $s;

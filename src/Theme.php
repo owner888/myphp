@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -52,7 +53,9 @@ final class Theme
     {
         $k = self::$next++;
         self::$onUpdated[$k] = $fn;
-        return function () use ($k): void { unset(self::$onUpdated[$k]); };
+        return function () use ($k): void {
+            unset(self::$onUpdated[$k]);
+        };
     }
 
     /** @internal gives the app the appearance of the source */

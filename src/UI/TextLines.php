@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -50,7 +51,7 @@ final class TextLines
         if ($l === null) {
             return 0;
         }
-        return $l->paragraphAt((int)floor(max($y, 0.0) / $l->lineHeight));
+        return $l->paragraphAt((int) floor(max($y, 0.0) / $l->lineHeight));
     }
 
     /** Where the rows of line $i start, in runes from the start of the line: [0] for a line on one row. @return list<int> */

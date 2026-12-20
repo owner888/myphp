@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Transfer;
@@ -9,13 +10,21 @@ use Closure;
 final class Representation
 {
     /** @param array{provider: ?Closure, bytes: ?string, error: ?\Throwable, done: bool} $value shared by the copies of a snapshot's representation */
-    private function __construct(public readonly string $format, private \ArrayObject $value) {}
+    private function __construct(
+        public readonly string $format,
+        private \ArrayObject $value,
+    ) {}
 
     /** A representation of $bytes; empty data is valid. */
     public static function bytes(string $format, string $bytes): self
     {
         Format::validate($format);
-        return new self($format, new \ArrayObject(['provider' => null, 'bytes' => $bytes, 'error' => null, 'done' => true]));
+        return new self($format, new \ArrayObject([
+            'provider' => null,
+            'bytes' => $bytes,
+            'error' => null,
+            'done' => true,
+        ]));
     }
 
     /**
@@ -27,7 +36,12 @@ final class Representation
     public static function lazy(string $format, Closure $provider): self
     {
         Format::validate($format);
-        return new self($format, new \ArrayObject(['provider' => $provider, 'bytes' => null, 'error' => null, 'done' => false]));
+        return new self($format, new \ArrayObject([
+            'provider' => $provider,
+            'bytes' => null,
+            'error' => null,
+            'done' => false,
+        ]));
     }
 
     /** The bytes, made by the provider the first time; what it threw then, thrown again. */
@@ -37,7 +51,7 @@ final class Representation
         if (!$v['done']) {
             $v['done'] = true;
             try {
-                $b = ($v['provider'])();
+                $b = $v['provider']();
                 if (!is_string($b)) {
                     throw new \UnexpectedValueException('transfer: a provider returned ' . get_debug_type($b));
                 }
@@ -56,6 +70,8 @@ final class Representation
     public function fresh(): self
     {
         $p = $this->value['provider'];
-        return $p === null ? new self($this->format, new \ArrayObject($this->value->getArrayCopy())) : self::lazy($this->format, $p);
+        return $p === null
+            ? new self($this->format, new \ArrayObject($this->value->getArrayCopy()))
+            : self::lazy($this->format, $p);
     }
 }

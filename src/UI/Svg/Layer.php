@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Svg;
@@ -19,11 +20,16 @@ final class Layer
 
     public static function ffi(): FFI
     {
-        return self::$c ??= FFI::cdef('void* calloc(size_t, size_t); void free(void*);', PHP_OS_FAMILY === 'Windows' ? 'ucrtbase.dll' : null);
+        return self::$c ??= FFI::cdef(
+            'void* calloc(size_t, size_t); void free(void*);',
+            PHP_OS_FAMILY === 'Windows' ? 'ucrtbase.dll' : null,
+        );
     }
 
-    public function __construct(public readonly int $w, public readonly int $h)
-    {
+    public function __construct(
+        public readonly int $w,
+        public readonly int $h,
+    ) {
         $f = self::ffi();
         $n = max(1, $w * $h * 4);
         $this->pix = $f->cast('uint8_t*', $f->calloc($n, 1));
@@ -37,7 +43,9 @@ final class Layer
     /** Clears the layer for reuse. */
     public function clear(): void
     {
-        if ($this->dirty === null) { return; }
+        if ($this->dirty === null) {
+            return;
+        }
         [$x0, $y0, $x1, $y1] = $this->dirty;
         $spanBytes = ($x1 - $x0) * 4;
         if ($spanBytes > 0) {
@@ -47,7 +55,7 @@ final class Layer
                 FFI::memset($pix + ($y0 * $w * 4), 0, ($y1 - $y0) * $w * 4);
             } else {
                 for ($y = $y0; $y < $y1; $y++) {
-                    FFI::memset($pix + (($y * $w + $x0) * 4), 0, $spanBytes);
+                    FFI::memset($pix + ((($y * $w) + $x0) * 4), 0, $spanBytes);
                 }
             }
         }
@@ -72,7 +80,9 @@ final class Layer
     public function alphaBytes(): string
     {
         $n = $this->w * $this->h;
-        if ($n <= 0) { return ''; }
+        if ($n <= 0) {
+            return '';
+        }
         $f = self::ffi();
         $out = $f->cast('uint8_t*', $f->calloc($n, 1));
         $pix = $this->pix;
@@ -88,7 +98,9 @@ final class Layer
     public function toArray(): array
     {
         $n = $this->w * $this->h * 4;
-        if ($n <= 0) { return []; }
+        if ($n <= 0) {
+            return [];
+        }
         return array_values(unpack('C*', FFI::string($this->pix, $n)));
     }
 }

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Media;
@@ -19,7 +20,7 @@ final class FileBytes implements Bytes
             throw new RuntimeException("cannot open $path");
         }
         $this->f = $f;
-        $this->size = (int)fstat($f)['size'];
+        $this->size = (int) fstat($f)['size'];
     }
 
     public function size(): int

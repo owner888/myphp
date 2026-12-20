@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -19,6 +20,7 @@ final class Login
     /** Passed by the launch agent that starts the app at login (macOS 12); taken out of the command line as the app runs. */
     public const ARG = '--myphp-opened-at-login';
     private const NOT_REGISTERED = 0, ENABLED = 1, REQUIRES_APPROVAL = 2;
+
     /** Whether the command line had ARG, or the launch's Apple Event said the app started as a login item. */
     public static bool $openedAtLogin = false;
 
@@ -38,7 +40,11 @@ final class Login
     /** Whether the Apple Event being handled, the one that launched the app, marks it as started at login (keyAELaunchedAsLogInItem). */
     public static function launchedAsLoginItem(): bool
     {
-        $ev = ObjC::msg('p:', ObjC::msg('p:', ObjC::cls('NSAppleEventManager'), 'sharedAppleEventManager'), 'currentAppleEvent');
+        $ev = ObjC::msg(
+            'p:',
+            ObjC::msg('p:', ObjC::cls('NSAppleEventManager'), 'sharedAppleEventManager'),
+            'currentAppleEvent',
+        );
         if ($ev === null) {
             return false;
         }
@@ -56,7 +62,9 @@ final class Login
 
     private static function bundle(): string
     {
-        return Bundle::path() ?? throw new RuntimeException('myphp: starting at login needs an app bundle: build the app with myphp build');
+        return Bundle::path() ?? throw new RuntimeException(
+            'myphp: starting at login needs an app bundle: build the app with myphp build',
+        );
     }
 
     private static function id(): string
@@ -81,7 +89,9 @@ final class Login
             throw new RuntimeException('myphp: ' . ObjC::phpStr(ObjC::msg('p:', $err[0], 'localizedDescription')));
         }
         if ($open && ObjC::msg('l:', $svc, 'status') === self::REQUIRES_APPROVAL) {
-            throw new RuntimeException('myphp: allow ' . App::name() . ' to open at login in System Settings > General > Login Items');
+            throw new RuntimeException(
+                'myphp: allow ' . App::name() . ' to open at login in System Settings > General > Login Items',
+            );
         }
     }
 
@@ -132,7 +142,10 @@ final class Login
 </dict>
 </plist>
 ';
-        if (!is_dir(dirname($path)) && !@mkdir(dirname($path), 0755, true) || @file_put_contents($path, $plist) === false) {
+        if (
+            !is_dir(dirname($path)) && !@mkdir(dirname($path), 0755, true)
+            || @file_put_contents($path, $plist) === false
+        ) {
             throw new RuntimeException("myphp: cannot write $path");
         }
     }

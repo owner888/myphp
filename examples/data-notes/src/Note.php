@@ -1,8 +1,10 @@
 <?php
+
 // A note of examples/data-notes, as the store keeps it.
 declare(strict_types=1);
 
-use MyPHP\Data\{Model, PersistentModel};
+use MyPHP\Data\Model;
+use MyPHP\Data\PersistentModel;
 
 #[Model]
 final class Note

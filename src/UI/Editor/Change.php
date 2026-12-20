@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
@@ -15,8 +16,14 @@ namespace MyPHP\UI\Editor;
 final class Change
 {
     public function __construct(
-        public int $oldStart = 0, public int $oldEnd = 0, public int $newStart = 0, public int $newEnd = 0,
-        public int $oldLine = 0, public int $oldEndLine = 0, public int $newLine = 0, public int $newEndLine = 0,
+        public int $oldStart = 0,
+        public int $oldEnd = 0,
+        public int $newStart = 0,
+        public int $newEnd = 0,
+        public int $oldLine = 0,
+        public int $oldEndLine = 0,
+        public int $newLine = 0,
+        public int $newEndLine = 0,
     ) {}
 
     /** The change replacing all of $old with $new. */
@@ -30,7 +37,16 @@ final class Change
     {
         $out = [];
         foreach ($cs as $c) {
-            $out[] = new self($c->newStart, $c->newEnd, $c->oldStart, $c->oldEnd, $c->newLine, $c->newEndLine, $c->oldLine, $c->oldEndLine);
+            $out[] = new self(
+                $c->newStart,
+                $c->newEnd,
+                $c->oldStart,
+                $c->oldEnd,
+                $c->newLine,
+                $c->newEndLine,
+                $c->oldLine,
+                $c->oldEndLine,
+            );
         }
         return $out;
     }
@@ -41,19 +57,39 @@ final class Change
     public static function mapOffset(int $off, array $changes, int $bias): int
     {
         // The last change starting at or before off.
-        $lo = 0; $hi = count($changes);
-        while ($lo < $hi) { $m = ($lo + $hi) >> 1; if ($changes[$m]->oldStart <= $off) { $lo = $m + 1; } else { $hi = $m; } }
+        $lo = 0;
+        $hi = count($changes);
+        while ($lo < $hi) {
+            $m = ($lo + $hi) >> 1;
+            if ($changes[$m]->oldStart <= $off) {
+                $lo = $m + 1;
+            } else {
+                $hi = $m;
+            }
+        }
         $i = $lo;
-        if ($i === 0) { return $off; }
+        if ($i === 0) {
+            return $off;
+        }
         if ($bias === self::LEFT) {
             // Before every insertion at off, not only the last.
-            while ($i > 1 && $changes[$i - 2]->oldStart === $off) { $i--; }
+            while ($i > 1 && $changes[$i - 2]->oldStart === $off) {
+                $i--;
+            }
         }
         $c = $changes[$i - 1];
-        if ($off > $c->oldEnd || $off === $c->oldEnd && $c->oldEnd > $c->oldStart) { return $off + $c->newEnd - $c->oldEnd; }
-        if ($off === $c->oldStart && $bias === self::LEFT) { return $c->newStart; }
-        if ($off === $c->oldStart && $c->oldStart === $c->oldEnd) { return $c->newEnd; }
-        if ($bias === self::LEFT) { return $c->newStart; }
+        if ($off > $c->oldEnd || $off === $c->oldEnd && $c->oldEnd > $c->oldStart) {
+            return $off + $c->newEnd - $c->oldEnd;
+        }
+        if ($off === $c->oldStart && $bias === self::LEFT) {
+            return $c->newStart;
+        }
+        if ($off === $c->oldStart && $c->oldStart === $c->oldEnd) {
+            return $c->newEnd;
+        }
+        if ($bias === self::LEFT) {
+            return $c->newStart;
+        }
         return $c->newEnd;
     }
 
@@ -62,9 +98,13 @@ final class Change
     {
         $delta = 0;
         foreach ($changes as $c) {
-            if ($line < $c->oldLine) { break; }
+            if ($line < $c->oldLine) {
+                break;
+            }
             if ($line <= $c->oldEndLine) {
-                if ($line === $c->oldLine) { return $c->newLine; }
+                if ($line === $c->oldLine) {
+                    return $c->newLine;
+                }
                 return min($c->newLine + ($line - $c->oldLine), $c->newEndLine);
             }
             $delta = $c->newEndLine - $c->oldEndLine;

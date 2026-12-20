@@ -1,11 +1,13 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Darwin;
 
 use FFI;
 use MyPHP\InstalledApp;
-use MyPHP\Native\{Drag, ObjC};
+use MyPHP\Native\Drag;
+use MyPHP\Native\ObjC;
 use MyPHP\Platform;
 use RuntimeException;
 
@@ -16,7 +18,9 @@ final class Shell implements Platform\Shell
 
     public function openExternal(string $url): void
     {
-        $u = ObjC::msg('p:p', ObjC::cls('NSURL'), 'URLWithString:', ObjC::str($url)) ?? throw new RuntimeException("myphp: invalid URL \"$url\"");
+        $u = ObjC::msg('p:p', ObjC::cls('NSURL'), 'URLWithString:', ObjC::str($url)) ?? throw new RuntimeException(
+            "myphp: invalid URL \"$url\"",
+        );
         if (!ObjC::msg('b:p', self::workspace(), 'openURL:', $u)) {
             throw new RuntimeException("myphp: no application can open \"$url\"");
         }
@@ -36,7 +40,12 @@ final class Shell implements Platform\Shell
 
     public function showItemInFolder(string $path): void
     {
-        ObjC::msg('v:p', self::workspace(), 'activateFileViewerSelectingURLs:', ObjC::msg('p:p', ObjC::cls('NSArray'), 'arrayWithObject:', self::fileURL($path)));
+        ObjC::msg(
+            'v:p',
+            self::workspace(),
+            'activateFileViewerSelectingURLs:',
+            ObjC::msg('p:p', ObjC::cls('NSArray'), 'arrayWithObject:', self::fileURL($path)),
+        );
     }
 
     public function trashItem(string $path): void
@@ -44,7 +53,9 @@ final class Shell implements Platform\Shell
         $err = ObjC::$c->new('void*[1]');
         $fm = ObjC::msg('p:', ObjC::cls('NSFileManager'), 'defaultManager');
         if (!ObjC::msg('b:ppp', $fm, 'trashItemAtURL:resultingItemURL:error:', self::fileURL($path), null, $err)) {
-            $why = $err[0] === null ? 'cannot move to the Trash' : ObjC::phpStr(ObjC::msg('p:', $err[0], 'localizedDescription'));
+            $why = $err[0] === null
+                ? 'cannot move to the Trash'
+                : ObjC::phpStr(ObjC::msg('p:', $err[0], 'localizedDescription'));
             throw new RuntimeException("myphp: $path: $why");
         }
     }
@@ -61,7 +72,9 @@ final class Shell implements Platform\Shell
     {
         $keys = ObjC::msg('p:p', ObjC::cls('NSArray'), 'arrayWithObject:', ObjC::str('NSURLVolumeIsLocalKey'));
         $values = ObjC::msg('p:pp', self::fileURL($path), 'resourceValuesForKeys:error:', $keys, null);
-        $local = $values === null ? null : ObjC::msg('p:p', $values, 'objectForKey:', ObjC::str('NSURLVolumeIsLocalKey'));
+        $local = $values === null
+            ? null
+            : ObjC::msg('p:p', $values, 'objectForKey:', ObjC::str('NSURLVolumeIsLocalKey'));
         if ($local === null) {
             throw new RuntimeException("myphp: no volume known of $path");
         }
@@ -71,18 +84,35 @@ final class Shell implements Platform\Shell
     /** The app's icon (the Dock's, NSApp's applicationIconImage). */
     public function appIcon(int $size): string
     {
-        $img = ObjC::msg('p:', ObjC::msg('p:', ObjC::cls('NSApplication'), 'sharedApplication'), 'applicationIconImage');
+        $img = ObjC::msg(
+            'p:',
+            ObjC::msg('p:', ObjC::cls('NSApplication'), 'sharedApplication'),
+            'applicationIconImage',
+        );
         $png = $img === null ? null : self::png($img, $size);
         return $png ?? throw new RuntimeException('myphp: the app has no icon');
     }
 
     public function beep(): void
     {
-        (self::$kit ??= FFI::cdef('void NSBeep(void);', '/System/Library/Frameworks/AppKit.framework/AppKit'))->NSBeep();
+        (self::$kit ??= FFI::cdef(
+            'void NSBeep(void);',
+            '/System/Library/Frameworks/AppKit.framework/AppKit',
+        ))->NSBeep();
     }
 
     /** NSHapticFeedbackManager's patterns for the kinds: a selection ticks (LevelChange, 2), the rest are the generic tap (0). Alignment (1) is for snapping while dragging, which no kind is. */
-    public const PATTERNS = ['light' => 0, 'medium' => 0, 'heavy' => 0, 'soft' => 0, 'rigid' => 0, 'selection' => 2, 'success' => 0, 'warning' => 0, 'error' => 0];
+    public const PATTERNS = [
+        'light' => 0,
+        'medium' => 0,
+        'heavy' => 0,
+        'soft' => 0,
+        'rigid' => 0,
+        'selection' => 2,
+        'success' => 0,
+        'warning' => 0,
+        'error' => 0,
+    ];
 
     public function haptic(string $kind): void
     {
@@ -99,40 +129,68 @@ final class Shell implements Platform\Shell
      */
     public static function installedApps(): array
     {
-        $paths = []; $seen = [];
+        $paths = [];
+        $seen = [];
         $add = function (string $p) use (&$paths, &$seen): void {
             $real = realpath($p) ?: $p;
-            if (!isset($seen[$real])) { $seen[$real] = true; $paths[] = $p; } // an app a link points to is listed at the link
+            if (!isset($seen[$real])) {
+                $seen[$real] = true;
+                $paths[] = $p;
+            } // an app a link points to is listed at the link
         };
-        foreach (['/Applications', '/System/Applications', '/System/Library/CoreServices/Applications', getenv('HOME') . '/Applications'] as $dir) {
+        foreach ([
+            '/Applications',
+            '/System/Applications',
+            '/System/Library/CoreServices/Applications',
+            getenv('HOME') . '/Applications',
+        ] as $dir) {
             foreach (self::entries($dir) as $e) {
                 $p = "$dir/$e";
-                if (str_ends_with($e, '.app')) { $add($p); continue; }
-                if (!is_dir($p)) { continue; }
+                if (str_ends_with($e, '.app')) {
+                    $add($p);
+                    continue;
+                }
+                if (!is_dir($p)) {
+                    continue;
+                }
                 foreach (self::entries($p) as $sub) {
-                    if (str_ends_with($sub, '.app')) { $add("$p/$sub"); }
+                    if (str_ends_with($sub, '.app')) {
+                        $add("$p/$sub");
+                    }
                 }
             }
         }
         $add('/System/Library/CoreServices/Finder.app');
         $apps = [];
         foreach ($paths as $p) {
-            if (($app = self::appAt($p)) !== null) { $apps[] = $app; }
+            if (($app = self::appAt($p)) !== null) {
+                $apps[] = $app;
+            }
         }
-        usort($apps, fn(InstalledApp $a, InstalledApp $b) => [mb_strtolower($a->name), $a->path] <=> [mb_strtolower($b->name), $b->path]);
+        usort(
+            $apps,
+            fn(InstalledApp $a, InstalledApp $b) => (
+                [mb_strtolower($a->name), $a->path] <=> [mb_strtolower($b->name), $b->path]
+            ),
+        );
         return $apps;
     }
-
 
     /** The application whose bundle is at $p, as installedApps() lists it; null for what is no bundle. */
     private static function appAt(string $p): ?InstalledApp
     {
         $ns = ObjC::str($p);
         $bundle = ObjC::msg('p:p', ObjC::cls('NSBundle'), 'bundleWithPath:', $ns);
-        if ($bundle === null) { return null; }
+        if ($bundle === null) {
+            return null;
+        }
         $id = ObjC::msg('p:', $bundle, 'bundleIdentifier');
         $fm = ObjC::msg('p:', ObjC::cls('NSFileManager'), 'defaultManager');
-        return new InstalledApp(preg_replace('/\.app$/', '', ObjC::phpStr(ObjC::msg('p:p', $fm, 'displayNameAtPath:', $ns))), $id === null ? $p : ObjC::phpStr($id), $p);
+        return new InstalledApp(
+            preg_replace('/\.app$/', '', ObjC::phpStr(ObjC::msg('p:p', $fm, 'displayNameAtPath:', $ns))),
+            $id === null ? $p : ObjC::phpStr($id),
+            $p,
+        );
     }
 
     /** The application that opens the file at $path by default (URLForApplicationToOpenURL:), or null. */
@@ -145,9 +203,15 @@ final class Shell implements Platform\Shell
     /** Opens the file at $path with the application at $app. What comes of it the system says on another thread, where PHP cannot run: it is not heard. */
     public static function openPathWith(string $path, string $app): void
     {
-        ObjC::msg('v:pppp', self::workspace(), 'openURLs:withApplicationAtURL:configuration:completionHandler:',
-            ObjC::msg('p:p', ObjC::cls('NSArray'), 'arrayWithObject:', self::fileURL($path)), self::fileURL($app),
-            ObjC::msg('p:', ObjC::cls('NSWorkspaceOpenConfiguration'), 'configuration'), null);
+        ObjC::msg(
+            'v:pppp',
+            self::workspace(),
+            'openURLs:withApplicationAtURL:configuration:completionHandler:',
+            ObjC::msg('p:p', ObjC::cls('NSArray'), 'arrayWithObject:', self::fileURL($path)),
+            self::fileURL($app),
+            ObjC::msg('p:', ObjC::cls('NSWorkspaceOpenConfiguration'), 'configuration'),
+            null,
+        );
     }
 
     /** How long fileThumbnail() waits for the system's thumbnail, and how often it looks for it, in seconds. */
@@ -166,18 +230,33 @@ final class Shell implements Platform\Shell
     {
         ObjC::boot(['QuickLookThumbnailing']);
         $box = ObjC::$c->new('CGSize');
-        $box->w = $size; $box->h = $size;
-        $request = ObjC::msg('p:pzdL', ObjC::alloc('QLThumbnailGenerationRequest'), 'initWithFileAtURL:size:scale:representationTypes:',
-            self::fileURL($path), $box, 1.0, self::THUMBNAIL_TYPE) ?? throw new RuntimeException("myphp: no thumbnail request for \"$path\"");
+        $box->w = $size;
+        $box->h = $size;
+        $request = ObjC::msg(
+            'p:pzdL',
+            ObjC::alloc('QLThumbnailGenerationRequest'),
+            'initWithFileAtURL:size:scale:representationTypes:',
+            self::fileURL($path),
+            $box,
+            1.0,
+            self::THUMBNAIL_TYPE,
+        ) ?? throw new RuntimeException("myphp: no thumbnail request for \"$path\"");
         $out = sys_get_temp_dir() . '/myphp-thumbnail-' . bin2hex(random_bytes(8)) . '.png';
-        ObjC::msg('v:pppp', ObjC::msg('p:', ObjC::cls('QLThumbnailGenerator'), 'sharedGenerator'), 'saveBestRepresentationForRequest:toFileAtURL:withContentType:completionHandler:',
-            $request, self::fileURL($out), ObjC::str('public.png'), ObjC::noopBlock());
+        ObjC::msg(
+            'v:pppp',
+            ObjC::msg('p:', ObjC::cls('QLThumbnailGenerator'), 'sharedGenerator'),
+            'saveBestRepresentationForRequest:toFileAtURL:withContentType:completionHandler:',
+            $request,
+            self::fileURL($out),
+            ObjC::str('public.png'),
+            ObjC::noopBlock(),
+        );
         ObjC::msg('p:', $request, 'autorelease'); // the generator keeps it while it works
         $had = -1;
         for ($waited = 0.0; $waited < self::THUMBNAIL_WAIT; $waited += self::THUMBNAIL_LOOK) {
             \MyPHP\App::sleep(self::THUMBNAIL_LOOK);
             clearstatcache(true, $out);
-            $has = is_file($out) ? (int)filesize($out) : -1;
+            $has = is_file($out) ? (int) filesize($out) : -1;
             if ($has > 0 && $has === $had) { // there, and as large as a look ago: written
                 $png = file_get_contents($out);
                 unlink($out);
@@ -185,7 +264,9 @@ final class Shell implements Platform\Shell
             }
             $had = $has;
         }
-        if (is_file($out)) { unlink($out); } // one that came late
+        if (is_file($out)) {
+            unlink($out);
+        } // one that came late
         return null;
     }
 
@@ -200,13 +281,31 @@ final class Shell implements Platform\Shell
     /** @internal NSImage $img drawn $size pixels square, as PNG bytes (Sharing's service icons too); null when it cannot be drawn */
     public static function png($img, int $size): ?string
     {
-        $rep = ObjC::msg('p:pllllbbpll', ObjC::alloc('NSBitmapImageRep'), 'initWithBitmapDataPlanes:pixelsWide:pixelsHigh:bitsPerSample:samplesPerPixel:hasAlpha:isPlanar:colorSpaceName:bytesPerRow:bitsPerPixel:',
-            null, $size, $size, 8, 4, true, false, ObjC::str('NSCalibratedRGBColorSpace'), 0, 0);
+        $rep = ObjC::msg(
+            'p:pllllbbpll',
+            ObjC::alloc('NSBitmapImageRep'),
+            'initWithBitmapDataPlanes:pixelsWide:pixelsHigh:bitsPerSample:samplesPerPixel:hasAlpha:isPlanar:colorSpaceName:bytesPerRow:bitsPerPixel:',
+            null,
+            $size,
+            $size,
+            8,
+            4,
+            true,
+            false,
+            ObjC::str('NSCalibratedRGBColorSpace'),
+            0,
+            0,
+        );
         if ($rep === null) {
             return null;
         }
         ObjC::msg('p:', $rep, 'autorelease');
-        $rep = ObjC::msg('p:p', $rep, 'bitmapImageRepByRetaggingWithColorSpace:', ObjC::msg('p:', ObjC::cls('NSColorSpace'), 'sRGBColorSpace'));
+        $rep = ObjC::msg(
+            'p:p',
+            $rep,
+            'bitmapImageRepByRetaggingWithColorSpace:',
+            ObjC::msg('p:', ObjC::cls('NSColorSpace'), 'sRGBColorSpace'),
+        );
         $gc = ObjC::cls('NSGraphicsContext');
         $ctx = ObjC::msg('p:p', $gc, 'graphicsContextWithBitmapImageRep:', $rep);
         if ($ctx === null) {
@@ -215,9 +314,23 @@ final class Shell implements Platform\Shell
         ObjC::msg('v:', $gc, 'saveGraphicsState');
         ObjC::msg('v:p', $gc, 'setCurrentContext:', $ctx);
         ObjC::msg('v:L', $ctx, 'setImageInterpolation:', 3); // NSImageInterpolationHigh
-        ObjC::msg('v:rrLd', $img, 'drawInRect:fromRect:operation:fraction:', ObjC::rect(0, 0, $size, $size), ObjC::rect(0, 0, 0, 0), 2, 1.0); // NSCompositingOperationSourceOver; the zero rect, all of it
+        ObjC::msg(
+            'v:rrLd',
+            $img,
+            'drawInRect:fromRect:operation:fraction:',
+            ObjC::rect(0, 0, $size, $size),
+            ObjC::rect(0, 0, 0, 0),
+            2,
+            1.0,
+        ); // NSCompositingOperationSourceOver; the zero rect, all of it
         ObjC::msg('v:', $gc, 'restoreGraphicsState');
-        $png = ObjC::msg('p:Lp', $rep, 'representationUsingType:properties:', 4, ObjC::msg('p:', ObjC::cls('NSDictionary'), 'dictionary')); // NSBitmapImageFileTypePNG
+        $png = ObjC::msg(
+            'p:Lp',
+            $rep,
+            'representationUsingType:properties:',
+            4,
+            ObjC::msg('p:', ObjC::cls('NSDictionary'), 'dictionary'),
+        ); // NSBitmapImageFileTypePNG
         return $png === null ? null : Drag::bytes($png);
     }
 

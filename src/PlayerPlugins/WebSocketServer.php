@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\PlayerPlugins;
@@ -49,7 +50,13 @@ final class WebSocketServer
     /** Listens: "ready", or "failed" with why (the port taken). */
     public function start(): void
     {
-        $socket = @stream_socket_server("tcp://0.0.0.0:{$this->port}", $errno, $err, STREAM_SERVER_BIND | STREAM_SERVER_LISTEN, stream_context_create(['socket' => ['so_reuseport' => true]]));
+        $socket = @stream_socket_server(
+            "tcp://0.0.0.0:{$this->port}",
+            $errno,
+            $err,
+            STREAM_SERVER_BIND | STREAM_SERVER_LISTEN,
+            stream_context_create(['socket' => ['so_reuseport' => true]]),
+        );
         if ($socket === false) {
             $this->setState('failed', ['description' => "POSIXErrorCode($errno): $err", 'message' => $err]);
             return;
@@ -63,9 +70,16 @@ final class WebSocketServer
     /** Stops listening and closes its connections: "cancelled". */
     public function stop(): void
     {
-        foreach (array_keys($this->connections) as $id) { $this->drop($id, 'cancelled'); }
-        if ($this->socket !== null) { fclose($this->socket); $this->socket = null; }
-        if ($this->state !== 'cancelled') { $this->setState('cancelled'); }
+        foreach (array_keys($this->connections) as $id) {
+            $this->drop($id, 'cancelled');
+        }
+        if ($this->socket !== null) {
+            fclose($this->socket);
+            $this->socket = null;
+        }
+        if ($this->state !== 'cancelled') {
+            $this->setState('cancelled');
+        }
     }
 
     /** Whether connection $id is there. */
@@ -78,30 +92,43 @@ final class WebSocketServer
     public function send(string $id, string $data): ?string
     {
         $c = $this->connections[$id] ?? null;
-        if ($c === null || !$c['ready']) { return 'no such connection'; }
+        if ($c === null || !$c['ready']) {
+            return 'no such connection';
+        }
         return $this->write($id, self::frame(0x2, $data)) ? null : 'the connection is closed';
     }
 
     /** Takes the connections that came and what they sent. */
     public function poll(): void
     {
-        if ($this->socket === null) { return; }
+        if ($this->socket === null) {
+            return;
+        }
         while (($conn = @stream_socket_accept($this->socket, 0, $peer)) !== false) {
             stream_set_blocking($conn, false);
             $id = self::uuid();
-            $this->connections[$id] = ['socket' => $conn, 'in' => '', 'ready' => false, 'message' => '', 'opcode' => 0, 'peer' => (string)$peer];
+            $this->connections[$id] = [
+                'socket' => $conn,
+                'in' => '',
+                'ready' => false,
+                'message' => '',
+                'opcode' => 0,
+                'peer' => (string) $peer,
+            ];
             Logger::debug("New connection: $id", 'ws-server');
-            ($this->onConnection)($id, ['path' => (string)$peer]);
+            ($this->onConnection)($id, ['path' => (string) $peer]);
             $this->connState($id, 'preparing');
         }
         foreach (array_keys($this->connections) as $id) {
             $socket = $this->connections[$id]['socket'];
             $chunk = @fread($socket, 1 << 16);
-            if ($chunk === false || ($chunk === '' && feof($socket))) {
+            if ($chunk === false || $chunk === '' && feof($socket)) {
                 $this->drop($id, 'cancelled');
                 continue;
             }
-            if ($chunk === '') { continue; }
+            if ($chunk === '') {
+                continue;
+            }
             $this->connections[$id]['in'] .= $chunk;
             $this->connections[$id]['ready'] ? $this->frames($id) : $this->handshake($id);
         }
@@ -113,7 +140,9 @@ final class WebSocketServer
         $in = $this->connections[$id]['in'];
         $end = strpos($in, "\r\n\r\n");
         if ($end === false) {
-            if (strlen($in) > 16384) { $this->drop($id, 'failed', 'the request is too long'); }
+            if (strlen($in) > 16384) {
+                $this->drop($id, 'failed', 'the request is too long');
+            }
             return;
         }
         $key = preg_match('/^Sec-WebSocket-Key:\s*(\S+)/mi', substr($in, 0, $end), $m) === 1 ? $m[1] : null;
@@ -123,7 +152,10 @@ final class WebSocketServer
             return;
         }
         $accept = base64_encode(sha1($key . self::GUID, true));
-        $this->write($id, "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: $accept\r\n\r\n");
+        $this->write(
+            $id,
+            "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: $accept\r\n\r\n",
+        );
         $this->connections[$id]['in'] = substr($in, $end + 4);
         $this->connections[$id]['ready'] = true;
         $this->connState($id, 'ready');
@@ -135,20 +167,44 @@ final class WebSocketServer
     {
         while (isset($this->connections[$id])) {
             $in = $this->connections[$id]['in'];
-            if (strlen($in) < 2) { return; }
-            $b0 = ord($in[0]); $b1 = ord($in[1]);
-            $len = $b1 & 0x7f; $at = 2;
-            if ($len === 126) { if (strlen($in) < 4) { return; } $len = unpack('n', substr($in, 2, 2))[1]; $at = 4; }
-            elseif ($len === 127) { if (strlen($in) < 10) { return; } $len = unpack('J', substr($in, 2, 8))[1]; $at = 10; }
+            if (strlen($in) < 2) {
+                return;
+            }
+            $b0 = ord($in[0]);
+            $b1 = ord($in[1]);
+            $len = $b1 & 0x7f;
+            $at = 2;
+            if ($len === 126) {
+                if (strlen($in) < 4) {
+                    return;
+                }
+                $len = unpack('n', substr($in, 2, 2))[1];
+                $at = 4;
+            } elseif ($len === 127) {
+                if (strlen($in) < 10) {
+                    return;
+                }
+                $len = unpack('J', substr($in, 2, 8))[1];
+                $at = 10;
+            }
             $masked = ($b1 & 0x80) !== 0;
-            if ($len > self::MAX_MESSAGE) { $this->drop($id, 'failed', 'the message is too large'); return; }
-            if (strlen($in) < $at + ($masked ? 4 : 0) + $len) { return; }
+            if ($len > self::MAX_MESSAGE) {
+                $this->drop($id, 'failed', 'the message is too large');
+                return;
+            }
+            if (strlen($in) < ($at + ($masked ? 4 : 0) + $len)) {
+                return;
+            }
             $mask = $masked ? substr($in, $at, 4) : '';
             $at += $masked ? 4 : 0;
             $payload = substr($in, $at, $len);
-            if ($masked) { $payload ^= str_repeat($mask, intdiv($len, 4) + 1); $payload = substr($payload, 0, $len); }
+            if ($masked) {
+                $payload ^= str_repeat($mask, intdiv($len, 4) + 1);
+                $payload = substr($payload, 0, $len);
+            }
             $this->connections[$id]['in'] = substr($in, $at + $len);
-            $opcode = $b0 & 0x0f; $fin = ($b0 & 0x80) !== 0;
+            $opcode = $b0 & 0x0f;
+            $fin = ($b0 & 0x80) !== 0;
             switch ($opcode) {
                 case 0x9: // a ping: its pong (IINA's)
                     Logger::debug("Ping ($id)", 'ws-server');
@@ -161,7 +217,10 @@ final class WebSocketServer
                     $this->drop($id, 'cancelled');
                     return;
                 default: // a text's or a binary's frame, or one continuing it: the message told once whole
-                    if ($opcode !== 0) { $this->connections[$id]['opcode'] = $opcode; $this->connections[$id]['message'] = ''; }
+                    if ($opcode !== 0) {
+                        $this->connections[$id]['opcode'] = $opcode;
+                        $this->connections[$id]['message'] = '';
+                    }
                     $this->connections[$id]['message'] .= $payload;
                     if ($fin) {
                         $message = $this->connections[$id]['message'];
@@ -176,7 +235,9 @@ final class WebSocketServer
     private function write(string $id, string $bytes): bool
     {
         $s = $this->connections[$id]['socket'] ?? null;
-        if ($s === null) { return false; }
+        if ($s === null) {
+            return false;
+        }
         stream_set_blocking($s, true);
         $ok = @fwrite($s, $bytes) === strlen($bytes);
         stream_set_blocking($s, false);
@@ -198,7 +259,9 @@ final class WebSocketServer
     private function drop(string $id, string $state, ?string $why = null): void
     {
         $c = $this->connections[$id] ?? null;
-        if ($c === null) { return; }
+        if ($c === null) {
+            return;
+        }
         unset($this->connections[$id]);
         @fclose($c['socket']);
         $this->connState($id, $state, $why === null ? null : ['description' => $why, 'message' => $why]);
@@ -222,11 +285,15 @@ final class WebSocketServer
     /** Looks at its sockets again in a moment, while it listens and the app runs. */
     private function schedule(): void
     {
-        if ($this->polling || !App::running()) { return; }
+        if ($this->polling || !App::running()) {
+            return;
+        }
         $this->polling = true;
         App::after(self::POLL, function (): void {
             $this->polling = false;
-            if ($this->socket === null) { return; }
+            if ($this->socket === null) {
+                return;
+            }
             $this->poll();
             $this->schedule();
         });

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Linux;
@@ -19,7 +20,10 @@ final class Awake implements Platform\Awake
     private ?\Closure $letGo = null;
     private bool $display = true;
 
-    public function __construct(private readonly Power $power, private readonly string $reason) {}
+    public function __construct(
+        private readonly Power $power,
+        private readonly string $reason,
+    ) {}
 
     public function hold(): void
     {

@@ -1,9 +1,13 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
 
-use MyPHP\UI\{ConicGradient, Context, GradientStop, Node};
+use MyPHP\UI\ConicGradient;
+use MyPHP\UI\Context;
+use MyPHP\UI\GradientStop;
+use MyPHP\UI\Node;
 
 /** AngularGradient, as SwiftUI's: fills its room with a conic gradient around $center. */
 final class AngularGradientView extends View
@@ -23,7 +27,7 @@ final class AngularGradientView extends View
         if ($this->stops !== []) {
             foreach ($this->stops as [$c, $at]) {
                 $cv = ColorValue::of($c);
-                $list[] = new GradientStop($cv->rgb($env), (float)$at, $cv->alphaIn($env));
+                $list[] = new GradientStop($cv->rgb($env), (float) $at, $cv->alphaIn($env));
             }
         } else {
             $n = count($this->colors);
@@ -35,12 +39,20 @@ final class AngularGradientView extends View
         return new ConicGradient(stops: $list, centerX: $cx, centerY: $cy, angle: $this->angle);
     }
 
-    protected function hitTestable(): bool { return true; }
+    protected function hitTestable(): bool
+    {
+        return true;
+    }
 
     protected function build(Context $c, Env $env): ?Node
     {
         $n = $c->attach(new Node(Node::CONTAINER, Node::COLUMN, 0, 0, 0, 0, 1))->alignSelf(Node::STRETCH);
-        $n->gradient = self::movingGradient($c, $n, $this->toGradient($env), $env->animation ?? Transaction::current($c));
+        $n->gradient = self::movingGradient(
+            $c,
+            $n,
+            $this->toGradient($env),
+            $env->animation ?? Transaction::current($c),
+        );
         return $n;
     }
 }

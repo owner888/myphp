@@ -1,8 +1,10 @@
 <?php
+
 // Each player's instance (IINA's plugin-opensub index.js, message.js and sub-provider.js): the sidebar
 // (sidebar/index.html) searches opensubtitles.com and logs in; what it asks of the player is called
 // by its messages ("#call.$name", answered "#on.$name"), as IINA's rpcClient.
-use MyPHP\PlayerPlugins\{PlayerContext, SubtitleApi};
+use MyPHP\PlayerPlugins\PlayerContext;
+use MyPHP\PlayerPlugins\SubtitleApi;
 
 return function (PlayerContext $iina) {
     $core = $iina->core;
@@ -17,14 +19,17 @@ return function (PlayerContext $iina) {
 
     $iina->event->on('iina.menu-update', function () use ($iina, $core, $sidebar) {
         $iina->menu->removeAllItems();
-        $iina->menu->addItem($iina->menu->item($iina->strings->get('Show Sidebar'), fn() => $sidebar->show(), ['keyBinding' => 'Meta+p', 'enabled' => (bool)$core->window->visible]));
+        $iina->menu->addItem($iina->menu->item($iina->strings->get('Show Sidebar'), fn() => $sidebar->show(), [
+            'keyBinding' => 'Meta+p',
+            'enabled' => (bool) $core->window->visible,
+        ]));
     });
 
     // IINA's rpcClient: a function served is called by "#call.$name" and answers "#on.$name"; one called answers so.
     $serve = function (string $name, Closure $fn) use ($sidebar, $console) {
         $sidebar->onMessage("#call.$name", function ($m) use ($name, $fn, $sidebar, $console) {
             $console->log("RPC call: $name");
-            $sidebar->postMessage("#on.$name", ['res' => $fn(...(array)($m['args'] ?? []))]);
+            $sidebar->postMessage("#on.$name", ['res' => $fn(...(array) ($m['args'] ?? []))]);
         });
         $console->log("RPC server registered: $name");
     };
@@ -42,14 +47,24 @@ return function (PlayerContext $iina) {
         $console->log("getJWT: $username");
         $jwt = $utils->keychainRead('opensubtitles', $username);
         $jwt = is_string($jwt) ? $jwt : null;
-        $console->log('getJWT: token length: ' . strlen((string)$jwt));
+        $console->log('getJWT: token length: ' . strlen((string) $jwt));
         return ['jwt' => $jwt, 'username' => $username];
     };
 
-    $iina->event->on('iina.window-loaded', function () use ($iina, $core, $sidebar, $console, $preferences, $utils, $serve, $getCachedJWT, $keychainAvailable) {
+    $iina->event->on('iina.window-loaded', function () use (
+        $iina,
+        $core,
+        $sidebar,
+        $console,
+        $preferences,
+        $utils,
+        $serve,
+        $getCachedJWT,
+        $keychainAvailable,
+    ) {
         $sidebar->loadFile('sidebar/index.html');
 
-        $serve('$sendOSD', fn($message) => $core->osd((string)$message));
+        $serve('$sendOSD', fn($message) => $core->osd((string) $message));
         $serve('$getJWT', fn() => $getCachedJWT());
         $serve('$getFileName', fn() => $core->status->title);
         $serve('$setJWT', function ($username, $token) use ($keychainAvailable, $console, $utils, $preferences) {
@@ -57,12 +72,12 @@ return function (PlayerContext $iina) {
                 $console->log('setJWT: keychain not available');
                 return null;
             }
-            $console->log("setJWT: $username; token length: " . strlen((string)$token));
+            $console->log("setJWT: $username; token length: " . strlen((string) $token));
             if (!is_string($token) || $token === '') {
                 $console->log('setJWT: no token');
                 return false;
             }
-            if ($utils->keychainWrite('opensubtitles', (string)$username, $token)) {
+            if ($utils->keychainWrite('opensubtitles', (string) $username, $token)) {
                 $preferences->set('username', $username);
                 $preferences->sync();
                 return true;
@@ -85,15 +100,15 @@ return function (PlayerContext $iina) {
             return $res;
         });
         $serve('$downloadFile', function ($items) use ($iina, $core, $console, $utils) {
-            foreach ((array)$items as $item) {
+            foreach ((array) $items as $item) {
                 $console->log("downloadFile: {$item['link']}, {$item['file_name']}");
-                $dest = '@tmp/' . basename((string)$item['file_name']);
-                $iina->http->download((string)$item['link'], $dest);
+                $dest = '@tmp/' . basename((string) $item['file_name']);
+                $iina->http->download((string) $item['link'], $dest);
                 $core->subtitle->loadTrack($utils->resolvePath($dest));
                 $console->log($dest);
             }
         });
-        $serve('$openLink', fn($link) => $utils->open((string)$link));
+        $serve('$openLink', fn($link) => $utils->open((string) $link));
 
         $sidebar->onMessage('error', fn($error) => $console->error(is_string($error) ? $error : json_encode($error)));
 

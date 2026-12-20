@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Windows;
@@ -7,8 +8,15 @@ use Closure;
 use FFI;
 use FFI\CData;
 use MyPHP\Logger;
-use MyPHP\Native\{Com, Mem};
-use MyPHP\Transfer\{Data, Format, Item, Offer, Operation, Representation, Result};
+use MyPHP\Native\Com;
+use MyPHP\Native\Mem;
+use MyPHP\Transfer\Data;
+use MyPHP\Transfer\Format;
+use MyPHP\Transfer\Item;
+use MyPHP\Transfer\Offer;
+use MyPHP\Transfer\Operation;
+use MyPHP\Transfer\Representation;
+use MyPHP\Transfer\Result;
 use MyPHP\UI\DataDragEvent;
 
 /**
@@ -28,13 +36,29 @@ use MyPHP\UI\DataDragEvent;
  */
 final class DragDrop
 {
-    private const IID_UNKNOWN = '00000000-0000-0000-c000-000000000046', IID_DATAOBJECT = '0000010e-0000-0000-c000-000000000046',
-        IID_DROPSOURCE = '00000121-0000-0000-c000-000000000046', IID_ENUMFORMATETC = '00000103-0000-0000-c000-000000000046',
-        IID_DROPTARGET = '00000122-0000-0000-c000-000000000046', IID_SOURCEHELPER = 'de5bf786-477a-11d2-839d-00c04fd918d0',
-        IID_TARGETHELPER = '4657278b-411b-11d2-839a-00c04fd918d0', CLSID_HELPER = '4657278a-411b-11d2-839a-00c04fd918d0';
-    private const S_OK = 0, S_FALSE = 1, E_NOTIMPL = -2147467263, E_FAIL = -2147467259, E_NOINTERFACE = -2147467262,
-        DV_E_FORMATETC = -2147221404, OLE_E_ADVISENOTSUPPORTED = -2147221501, DATA_S_SAMEFORMATETC = 0x40130,
-        DRAGDROP_S_DROP = 0x40100, DRAGDROP_S_CANCEL = 0x40101, DRAGDROP_S_USEDEFAULTCURSORS = 0x40102;
+    private const
+        IID_UNKNOWN = '00000000-0000-0000-c000-000000000046',
+        IID_DATAOBJECT = '0000010e-0000-0000-c000-000000000046',
+        IID_DROPSOURCE = '00000121-0000-0000-c000-000000000046',
+        IID_ENUMFORMATETC = '00000103-0000-0000-c000-000000000046',
+        IID_DROPTARGET = '00000122-0000-0000-c000-000000000046',
+        IID_SOURCEHELPER = 'de5bf786-477a-11d2-839d-00c04fd918d0',
+        IID_TARGETHELPER = '4657278b-411b-11d2-839a-00c04fd918d0',
+        CLSID_HELPER = '4657278a-411b-11d2-839a-00c04fd918d0'
+    ;
+    private const
+        S_OK = 0,
+        S_FALSE = 1,
+        E_NOTIMPL = -2147467263,
+        E_FAIL = -2147467259,
+        E_NOINTERFACE = -2147467262,
+        DV_E_FORMATETC = -2147221404,
+        OLE_E_ADVISENOTSUPPORTED = -2147221501,
+        DATA_S_SAMEFORMATETC = 0x40130,
+        DRAGDROP_S_DROP = 0x40100,
+        DRAGDROP_S_CANCEL = 0x40101,
+        DRAGDROP_S_USEDEFAULTCURSORS = 0x40102
+    ;
     private const CF_UNICODETEXT = 13, CF_HDROP = 15, TYMED_HGLOBAL = 1, DVASPECT_CONTENT = 1;
     private const MK_LBUTTON = 1, MK_SHIFT = 4, MK_CONTROL = 8;
 
@@ -53,72 +77,72 @@ final class DragDrop
     private static function f(): FFI
     {
         return self::$f ??= FFI::cdef(<<<'C'
-            typedef struct { uint16_t cfFormat; void *ptd; uint32_t dwAspect; int32_t lindex; uint32_t tymed; } FORMATETC;
-            typedef struct { uint32_t tymed; void *handle; void *pUnkForRelease; } STGMEDIUM;
-            typedef struct { int32_t x, y; } POINT;
-            typedef struct {
-                int32_t (*QueryInterface)(void *self, const void *iid, void **out);
-                uint32_t (*AddRef)(void *self);
-                uint32_t (*Release)(void *self);
-                int32_t (*GetData)(void *self, FORMATETC *format, STGMEDIUM *medium);
-                int32_t (*GetDataHere)(void *self, FORMATETC *format, STGMEDIUM *medium);
-                int32_t (*QueryGetData)(void *self, FORMATETC *format);
-                int32_t (*GetCanonicalFormatEtc)(void *self, FORMATETC *in, FORMATETC *out);
-                int32_t (*SetData)(void *self, FORMATETC *format, STGMEDIUM *medium, int32_t release);
-                int32_t (*EnumFormatEtc)(void *self, uint32_t direction, void **out);
-                int32_t (*DAdvise)(void *self, FORMATETC *format, uint32_t flags, void *sink, uint32_t *connection);
-                int32_t (*DUnadvise)(void *self, uint32_t connection);
-                int32_t (*EnumDAdvise)(void *self, void **out);
-            } IDataObjectVtbl;
-            typedef struct { IDataObjectVtbl *v; } IDataObject;
-            typedef struct {
-                int32_t (*QueryInterface)(void *self, const void *iid, void **out);
-                uint32_t (*AddRef)(void *self);
-                uint32_t (*Release)(void *self);
-                int32_t (*QueryContinueDrag)(void *self, int32_t escape, uint32_t keys);
-                int32_t (*GiveFeedback)(void *self, uint32_t effect);
-            } IDropSourceVtbl;
-            typedef struct {
-                int32_t (*QueryInterface)(void *self, const void *iid, void **out);
-                uint32_t (*AddRef)(void *self);
-                uint32_t (*Release)(void *self);
-                int32_t (*Next)(void *self, uint32_t n, FORMATETC *out, uint32_t *fetched);
-                int32_t (*Skip)(void *self, uint32_t n);
-                int32_t (*Reset)(void *self);
-                int32_t (*Clone)(void *self, void **out);
-            } IEnumFORMATETCVtbl;
-            typedef struct { IEnumFORMATETCVtbl *v; } IEnumFORMATETC;
-            typedef struct {
-                int32_t (*QueryInterface)(void *self, const void *iid, void **out);
-                uint32_t (*AddRef)(void *self);
-                uint32_t (*Release)(void *self);
-                int32_t (*DragEnter)(void *self, void *data, uint32_t keys, uint64_t pt, uint32_t *effect);
-                int32_t (*DragOver)(void *self, uint32_t keys, uint64_t pt, uint32_t *effect);
-                int32_t (*DragLeave)(void *self);
-                int32_t (*Drop)(void *self, void *data, uint32_t keys, uint64_t pt, uint32_t *effect);
-            } IDropTargetVtbl;
-            typedef struct { IDropTargetVtbl *v; } IDropTarget;
-            typedef struct { void *v; int64_t id; } Obj;
-            typedef struct { int32_t cx, cy; POINT ptOffset; void *hbmpDragImage; uint32_t crColorKey; } SHDRAGIMAGE;
-            typedef struct { void *r0[3]; int32_t (*InitializeFromBitmap)(void *self, SHDRAGIMAGE *image, void *data); } IDragSourceHelperVtbl;
-            typedef struct { IDragSourceHelperVtbl *v; } IDragSourceHelper;
-            typedef struct {
-                void *r0[3];
-                int32_t (*DragEnter)(void *self, void *hwnd, void *data, POINT *pt, uint32_t effect);
-                int32_t (*DragLeave)(void *self);
-                int32_t (*DragOver)(void *self, POINT *pt, uint32_t effect);
-                int32_t (*Drop)(void *self, void *data, POINT *pt, uint32_t effect);
-            } IDropTargetHelperVtbl;
-            typedef struct { IDropTargetHelperVtbl *v; } IDropTargetHelper;
-            typedef struct { uint32_t biSize; int32_t biWidth, biHeight; uint16_t biPlanes, biBitCount; uint32_t biCompression, biSizeImage; int32_t biXPelsPerMeter, biYPelsPerMeter; uint32_t biClrUsed, biClrImportant; } BITMAPINFOHEADER;
-            int32_t OleInitialize(void *reserved);
-            int32_t RegisterDragDrop(void *hwnd, void *target);
-            int32_t RevokeDragDrop(void *hwnd);
-            int32_t DoDragDrop(void *data, void *source, uint32_t allowed, uint32_t *effect);
-            void ReleaseStgMedium(STGMEDIUM *medium);
-            void *OleDuplicateData(void *source, uint16_t format, uint32_t flags);
-            int32_t CoCreateInstance(const void *clsid, void *outer, uint32_t context, const void *iid, void *out);
-            C, 'ole32.dll');
+        typedef struct { uint16_t cfFormat; void *ptd; uint32_t dwAspect; int32_t lindex; uint32_t tymed; } FORMATETC;
+        typedef struct { uint32_t tymed; void *handle; void *pUnkForRelease; } STGMEDIUM;
+        typedef struct { int32_t x, y; } POINT;
+        typedef struct {
+            int32_t (*QueryInterface)(void *self, const void *iid, void **out);
+            uint32_t (*AddRef)(void *self);
+            uint32_t (*Release)(void *self);
+            int32_t (*GetData)(void *self, FORMATETC *format, STGMEDIUM *medium);
+            int32_t (*GetDataHere)(void *self, FORMATETC *format, STGMEDIUM *medium);
+            int32_t (*QueryGetData)(void *self, FORMATETC *format);
+            int32_t (*GetCanonicalFormatEtc)(void *self, FORMATETC *in, FORMATETC *out);
+            int32_t (*SetData)(void *self, FORMATETC *format, STGMEDIUM *medium, int32_t release);
+            int32_t (*EnumFormatEtc)(void *self, uint32_t direction, void **out);
+            int32_t (*DAdvise)(void *self, FORMATETC *format, uint32_t flags, void *sink, uint32_t *connection);
+            int32_t (*DUnadvise)(void *self, uint32_t connection);
+            int32_t (*EnumDAdvise)(void *self, void **out);
+        } IDataObjectVtbl;
+        typedef struct { IDataObjectVtbl *v; } IDataObject;
+        typedef struct {
+            int32_t (*QueryInterface)(void *self, const void *iid, void **out);
+            uint32_t (*AddRef)(void *self);
+            uint32_t (*Release)(void *self);
+            int32_t (*QueryContinueDrag)(void *self, int32_t escape, uint32_t keys);
+            int32_t (*GiveFeedback)(void *self, uint32_t effect);
+        } IDropSourceVtbl;
+        typedef struct {
+            int32_t (*QueryInterface)(void *self, const void *iid, void **out);
+            uint32_t (*AddRef)(void *self);
+            uint32_t (*Release)(void *self);
+            int32_t (*Next)(void *self, uint32_t n, FORMATETC *out, uint32_t *fetched);
+            int32_t (*Skip)(void *self, uint32_t n);
+            int32_t (*Reset)(void *self);
+            int32_t (*Clone)(void *self, void **out);
+        } IEnumFORMATETCVtbl;
+        typedef struct { IEnumFORMATETCVtbl *v; } IEnumFORMATETC;
+        typedef struct {
+            int32_t (*QueryInterface)(void *self, const void *iid, void **out);
+            uint32_t (*AddRef)(void *self);
+            uint32_t (*Release)(void *self);
+            int32_t (*DragEnter)(void *self, void *data, uint32_t keys, uint64_t pt, uint32_t *effect);
+            int32_t (*DragOver)(void *self, uint32_t keys, uint64_t pt, uint32_t *effect);
+            int32_t (*DragLeave)(void *self);
+            int32_t (*Drop)(void *self, void *data, uint32_t keys, uint64_t pt, uint32_t *effect);
+        } IDropTargetVtbl;
+        typedef struct { IDropTargetVtbl *v; } IDropTarget;
+        typedef struct { void *v; int64_t id; } Obj;
+        typedef struct { int32_t cx, cy; POINT ptOffset; void *hbmpDragImage; uint32_t crColorKey; } SHDRAGIMAGE;
+        typedef struct { void *r0[3]; int32_t (*InitializeFromBitmap)(void *self, SHDRAGIMAGE *image, void *data); } IDragSourceHelperVtbl;
+        typedef struct { IDragSourceHelperVtbl *v; } IDragSourceHelper;
+        typedef struct {
+            void *r0[3];
+            int32_t (*DragEnter)(void *self, void *hwnd, void *data, POINT *pt, uint32_t effect);
+            int32_t (*DragLeave)(void *self);
+            int32_t (*DragOver)(void *self, POINT *pt, uint32_t effect);
+            int32_t (*Drop)(void *self, void *data, POINT *pt, uint32_t effect);
+        } IDropTargetHelperVtbl;
+        typedef struct { IDropTargetHelperVtbl *v; } IDropTargetHelper;
+        typedef struct { uint32_t biSize; int32_t biWidth, biHeight; uint16_t biPlanes, biBitCount; uint32_t biCompression, biSizeImage; int32_t biXPelsPerMeter, biYPelsPerMeter; uint32_t biClrUsed, biClrImportant; } BITMAPINFOHEADER;
+        int32_t OleInitialize(void *reserved);
+        int32_t RegisterDragDrop(void *hwnd, void *target);
+        int32_t RevokeDragDrop(void *hwnd);
+        int32_t DoDragDrop(void *data, void *source, uint32_t allowed, uint32_t *effect);
+        void ReleaseStgMedium(STGMEDIUM *medium);
+        void *OleDuplicateData(void *source, uint16_t format, uint32_t flags);
+        int32_t CoCreateInstance(const void *clsid, void *outer, uint32_t context, const void *iid, void *out);
+        C, 'ole32.dll');
     }
 
     /** OLE on the UI thread, once: drag and drop need it beyond COM (OleInitialize over the apartment Backend made). */
@@ -175,7 +199,9 @@ final class DragDrop
                 }
             } elseif ($o['kind'] === 'target') {
                 self::leave($o);
-                if ($o['helper'] !== null) { Com::release($o['helper']); }
+                if ($o['helper'] !== null) {
+                    Com::release($o['helper']);
+                }
             }
             FFI::free(self::$mem[$id]);
             unset(self::$mem[$id]);
@@ -196,8 +222,20 @@ final class DragDrop
             return self::$vtables[$kind];
         }
         $f = self::f();
-        $type = ['data' => 'IDataObjectVtbl', 'source' => 'IDropSourceVtbl', 'enum' => 'IEnumFORMATETCVtbl', 'target' => 'IDropTargetVtbl'][$kind];
-        $own = self::iid(['data' => self::IID_DATAOBJECT, 'source' => self::IID_DROPSOURCE, 'enum' => self::IID_ENUMFORMATETC, 'target' => self::IID_DROPTARGET][$kind]);
+        $type = [
+            'data' => 'IDataObjectVtbl',
+            'source' => 'IDropSourceVtbl',
+            'enum' => 'IEnumFORMATETCVtbl',
+            'target' => 'IDropTargetVtbl',
+        ][$kind];
+        $own = self::iid(
+            [
+                'data' => self::IID_DATAOBJECT,
+                'source' => self::IID_DROPSOURCE,
+                'enum' => self::IID_ENUMFORMATETC,
+                'target' => self::IID_DROPTARGET,
+            ][$kind],
+        );
         $unknown = self::iid(self::IID_UNKNOWN);
         $vt = self::$vtables[$kind] = $f->new($type, false);
         $vt->QueryInterface = static function ($self, $iid, $out) use ($own, $unknown): int {
@@ -228,7 +266,9 @@ final class DragDrop
             $vt->QueryGetData = $guard(static function ($self, $format): int {
                 $d = &self::state($self);
                 $cf = $format[0]->cfFormat;
-                return self::valid($format[0]) && (isset($d['providers'][$cf]) || isset($d['extra'][$cf])) ? self::S_OK : self::DV_E_FORMATETC;
+                return self::valid($format[0]) && (isset($d['providers'][$cf]) || isset($d['extra'][$cf]))
+                    ? self::S_OK
+                    : self::DV_E_FORMATETC;
             }, self::E_FAIL);
             $vt->GetCanonicalFormatEtc = static function ($self, $in, $out): int {
                 FFI::memcpy($out, $in, FFI::sizeof($in[0]));
@@ -236,15 +276,24 @@ final class DragDrop
                 return self::DATA_S_SAMEFORMATETC;
             };
             $vt->SetData = $guard(self::setData(...), self::E_FAIL);
-            $vt->EnumFormatEtc = $guard(static function ($self, int $direction, $out): int {
-                $out[0] = null;
-                if ($direction !== 1) { // DATADIR_GET
-                    return self::E_NOTIMPL;
-                }
-                $out[0] = self::create('enum', ['formats' => self::state($self)['formats'], 'n' => 0]);
-                return self::S_OK;
-            }, self::E_FAIL);
-            $vt->DAdvise = static fn($self, $format, int $flags, $sink, $connection): int => self::OLE_E_ADVISENOTSUPPORTED;
+            $vt->EnumFormatEtc = $guard(
+                static function ($self, int $direction, $out): int {
+                    $out[0] = null;
+                    if ($direction !== 1) { // DATADIR_GET
+                        return self::E_NOTIMPL;
+                    }
+                    $out[0] = self::create('enum', ['formats' => self::state($self)['formats'], 'n' => 0]);
+                    return self::S_OK;
+                },
+                self::E_FAIL,
+            );
+            $vt->DAdvise = static fn(
+                $self,
+                $format,
+                int $flags,
+                $sink,
+                $connection,
+            ): int => self::OLE_E_ADVISENOTSUPPORTED;
             $vt->DUnadvise = static fn($self, int $connection): int => self::OLE_E_ADVISENOTSUPPORTED;
             $vt->EnumDAdvise = static fn($self, $out): int => self::OLE_E_ADVISENOTSUPPORTED;
         } elseif ($kind === 'source') {
@@ -265,7 +314,9 @@ final class DragDrop
                     self::fill($out[$i], $e['formats'][$e['n'] + $i]);
                 }
                 $e['n'] += $n;
-                if ($fetched !== null) { $fetched[0] = $n; }
+                if ($fetched !== null) {
+                    $fetched[0] = $n;
+                }
                 return $n < $count ? self::S_FALSE : self::S_OK;
             };
             $vt->Skip = static function ($self, int $count): int {
@@ -305,8 +356,12 @@ final class DragDrop
             }, self::S_OK);
             $vt->DragLeave = $guard(static function ($self): int {
                 $t = &self::state($self);
-                if ($t['helper'] !== null) { ($t['helper']->v->DragLeave)($t['helper']); }
-                if (!$t['window']->isDead()) { $t['window']->w->dataEvent('leave', new DataDragEvent(new Offer), 0.0, 0.0); }
+                if ($t['helper'] !== null) {
+                    ($t['helper']->v->DragLeave)($t['helper']);
+                }
+                if (!$t['window']->isDead()) {
+                    $t['window']->w->dataEvent('leave', new DataDragEvent(new Offer()), 0.0, 0.0);
+                }
                 self::leave($t);
                 return self::S_OK;
             }, self::S_OK);
@@ -334,7 +389,11 @@ final class DragDrop
     /** A FORMATETC's that a data object of HGLOBALs takes: the content's, whole, in global memory. */
     private static function valid(CData $format): bool
     {
-        return $format->dwAspect === self::DVASPECT_CONTENT && $format->lindex === -1 && ($format->tymed & self::TYMED_HGLOBAL) !== 0;
+        return (
+            $format->dwAspect === self::DVASPECT_CONTENT
+            && $format->lindex === -1
+            && ($format->tymed & self::TYMED_HGLOBAL) !== 0
+        );
     }
 
     private static function fill(CData $format, int $cf): void
@@ -352,21 +411,32 @@ final class DragDrop
         $u = Win32::user32();
         $named = static fn(string $name): int => $u->RegisterClipboardFormatW(Win32::wide($name));
         $providers = [];
-        $add = static function (int $cf, Closure $fn) use (&$providers): void { $providers[$cf] = $fn; };
+        $add = static function (int $cf, Closure $fn) use (&$providers): void {
+            $providers[$cf] = $fn;
+        };
         foreach ($data->formats() as $format) {
             $add($named($format), static fn(): string => $data->read($format));
             match ($format) {
-                Format::TEXT => $add(self::CF_UNICODETEXT, static fn(): string => (string)iconv('UTF-8', 'UTF-16LE', $data->read(Format::TEXT)) . "\0\0"),
-                Format::HTML => $add($named('HTML Format'), static fn(): string => Clipboard::htmlData($data->read(Format::HTML))),
+                Format::TEXT => $add(
+                    self::CF_UNICODETEXT,
+                    static fn(): string => (string) iconv('UTF-8', 'UTF-16LE', $data->read(Format::TEXT)) . "\0\0",
+                ),
+                Format::HTML => $add($named('HTML Format'), static fn(): string => Clipboard::htmlData($data->read(
+                    Format::HTML,
+                ))),
                 Format::PNG => $add($named('PNG'), static fn(): string => $data->read(Format::PNG)),
                 Format::URI_LIST => $add($named('UniformResourceLocatorW'), static function () use ($data): string {
                     $urls = $data->urls();
-                    if ($urls === []) { throw new \RuntimeException('myphp: the drag offers a URI list of no URL'); }
-                    return (string)iconv('UTF-8', 'UTF-16LE', $urls[0]) . "\0\0";
+                    if ($urls === []) {
+                        throw new \RuntimeException('myphp: the drag offers a URI list of no URL');
+                    }
+                    return (string) iconv('UTF-8', 'UTF-16LE', $urls[0]) . "\0\0";
                 }),
                 Format::FILE_LIST => $add(self::CF_HDROP, static function () use ($data): string {
                     $files = '';
-                    foreach ($data->paths() as $p) { $files .= (string)iconv('UTF-8', 'UTF-16LE', $p) . "\0\0"; }
+                    foreach ($data->paths() as $p) {
+                        $files .= (string) iconv('UTF-8', 'UTF-16LE', $p) . "\0\0";
+                    }
                     return pack('VllVV', 20, 0, 0, 0, 1) . $files . "\0\0"; // DROPFILES: its files from byte 20, wide
                 }),
                 default => null,
@@ -375,7 +445,12 @@ final class DragDrop
         if ($session !== '') {
             $add($named(Format::DRAG_SESSION), static fn(): string => $session);
         }
-        return self::create('data', ['providers' => $providers, 'formats' => array_keys($providers), 'extra' => [], 'error' => null]);
+        return self::create('data', [
+            'providers' => $providers,
+            'formats' => array_keys($providers),
+            'extra' => [],
+            'error' => null,
+        ]);
     }
 
     /** GetData: a provider's bytes in global memory, or what SetData put (the shell's drag image), a copy. */
@@ -444,7 +519,9 @@ final class DragDrop
             FFI::free($d['extra'][$cf]);
         }
         $d['extra'][$cf] = $m;
-        if (!in_array($cf, $d['formats'], true)) { $d['formats'][] = $cf; }
+        if (!in_array($cf, $d['formats'], true)) {
+            $d['formats'][] = $cf;
+        }
         return self::S_OK;
     }
 
@@ -464,7 +541,7 @@ final class DragDrop
     {
         $u = Win32::user32();
         if (self::$dragging !== null || ($u->GetKeyState(0x01) & 0x8000) === 0) { // VK_LBUTTON down: DoDragDrop ends at once without it
-            ($o['done'])(new Result(error: new \RuntimeException('myphp: a drag needs the left button held')));
+            $o['done'](new Result(error: new \RuntimeException('myphp: a drag needs the left button held')));
             return;
         }
         self::init();
@@ -496,7 +573,7 @@ final class DragDrop
         if ($error !== null) {
             [$op, $canceled] = [Operation::NONE, false];
         }
-        ($o['done'])(new Result($op, $canceled, $error, $canceled && $s['escaped'], \MyPHP\Screen::cursorScreenPoint()));
+        $o['done'](new Result($op, $canceled, $error, $canceled && $s['escaped'], \MyPHP\Screen::cursorScreenPoint()));
     }
 
     /** Ends the drag in flight as canceled: its source says so at the next QueryContinueDrag, which a mouse move brings. */
@@ -521,16 +598,27 @@ final class DragDrop
         $helper = Com::typed($f, $out, 'IDragSourceHelper *');
         try {
             $s = $w->backingScale();
-            [$pw, $ph] = [max(1, (int)$o['width']), max(1, (int)$o['height'])];
-            [$bw, $bh] = [max(1, (int)round($pw * $s)), max(1, (int)round($ph * $s))];
+            [$pw, $ph] = [max(1, (int) $o['width']), max(1, (int) $o['height'])];
+            [$bw, $bh] = [max(1, (int) round($pw * $s)), max(1, (int) round($ph * $s))];
             $pixels = '';
             for ($y = 0; $y < $bh; $y++) {
-                $row = min((int)($y / $s), $ph - 1) * $pw;
-                for ($x = 0; $x < $bw; $x++) { $pixels .= substr($o['preview'], ($row + min((int)($x / $s), $pw - 1)) * 4, 4); }
+                $row = min((int) ($y / $s), $ph - 1) * $pw;
+                for ($x = 0; $x < $bw; $x++) {
+                    $pixels .= substr($o['preview'], ($row + min((int) ($x / $s), $pw - 1)) * 4, 4);
+                }
             }
-            $g = FFI::cdef('void *CreateDIBSection(void *dc, const void *info, uint32_t usage, void **bits, void *section, uint32_t offset); int32_t DeleteObject(void *object);', 'gdi32.dll');
+            $g = FFI::cdef(
+                'void *CreateDIBSection(void *dc, const void *info, uint32_t usage, void **bits, void *section, uint32_t offset); int32_t DeleteObject(void *object);',
+                'gdi32.dll',
+            );
             $bi = $f->new('BITMAPINFOHEADER');
-            [$bi->biSize, $bi->biWidth, $bi->biHeight, $bi->biPlanes, $bi->biBitCount] = [FFI::sizeof($bi), $bw, -$bh, 1, 32]; // top down
+            [$bi->biSize, $bi->biWidth, $bi->biHeight, $bi->biPlanes, $bi->biBitCount] = [
+                FFI::sizeof($bi),
+                $bw,
+                -$bh,
+                1,
+                32,
+            ]; // top down
             $bits = $g->new('void *');
             $bmp = $g->CreateDIBSection(null, FFI::addr($bi), 0, FFI::addr($bits), null, 0);
             if ($bmp === null) {
@@ -538,7 +626,12 @@ final class DragDrop
             }
             FFI::memcpy($bits, $pixels, strlen($pixels));
             $img = $f->new('SHDRAGIMAGE');
-            [$img->cx, $img->cy, $img->ptOffset->x, $img->ptOffset->y] = [$bw, $bh, (int)round($o['hotX'] * $s), (int)round($o['hotY'] * $s)];
+            [$img->cx, $img->cy, $img->ptOffset->x, $img->ptOffset->y] = [
+                $bw,
+                $bh,
+                (int) round($o['hotX'] * $s),
+                (int) round($o['hotY'] * $s),
+            ];
             $img->hbmpDragImage = $f->cast('void *', Mem::addr($bmp));
             $img->crColorKey = 0xFFFFFFFF; // CLR_NONE: the alpha its own
             if (($helper->v->InitializeFromBitmap)($helper, FFI::addr($img), $data) < 0) {
@@ -559,8 +652,17 @@ final class DragDrop
         $f = self::f();
         $helper = $f->new('void *');
         [$c, $i] = [Com::guid(self::CLSID_HELPER), Com::guid(self::IID_TARGETHELPER)];
-        $h = $f->CoCreateInstance(FFI::addr($c), null, 1, FFI::addr($i), FFI::addr($helper)) >= 0 && !FFI::isNull($helper) ? Com::typed($f, $helper, 'IDropTargetHelper *') : null;
-        $target = self::create('target', ['window' => $w, 'helper' => $h, 'data' => null, 'offer' => null, 'event' => null]);
+        $h = $f->CoCreateInstance(FFI::addr($c), null, 1, FFI::addr($i), FFI::addr($helper)) >= 0
+        && !FFI::isNull($helper)
+            ? Com::typed($f, $helper, 'IDropTargetHelper *')
+            : null;
+        $target = self::create('target', [
+            'window' => $w,
+            'helper' => $h,
+            'data' => null,
+            'offer' => null,
+            'event' => null,
+        ]);
         $hr = $f->RegisterDragDrop($w->hwnd, $target);
         if ($hr < 0) {
             self::release(self::id($target));
@@ -631,7 +733,7 @@ final class DragDrop
                 $name = $n > 0 ? Win32::str($buf, $n) : '';
             }
             if ($name === Format::DRAG_SESSION) {
-                $out['session'] = rtrim((string)self::bytes($data, $cf), "\0");
+                $out['session'] = rtrim((string) self::bytes($data, $cf), "\0");
                 return;
             }
             $format = match (true) {
@@ -659,15 +761,21 @@ final class DragDrop
             $e = $f->cast('IEnumFORMATETC *', $enum);
             $fmt = $f->new('FORMATETC');
             for ($n = 0; $n < 1024 && ($e->v->Next)($e, 1, FFI::addr($fmt), null) === self::S_OK; $n++) {
-                if ($fmt->ptd !== null) { Win32::ole32()->CoTaskMemFree($fmt->ptd); }
-                if (self::valid($fmt)) { $add($fmt->cfFormat); }
+                if ($fmt->ptd !== null) {
+                    Win32::ole32()->CoTaskMemFree($fmt->ptd);
+                }
+                if (self::valid($fmt)) {
+                    $add($fmt->cfFormat);
+                }
             }
             Com::release($enum);
         }
         $fmt = $f->new('FORMATETC');
         foreach ([self::CF_UNICODETEXT, self::CF_HDROP, ...array_keys($named)] as $cf) {
             self::fill($fmt, $cf);
-            if (($obj->v->QueryGetData)($obj, FFI::addr($fmt)) === self::S_OK) { $add($cf); }
+            if (($obj->v->QueryGetData)($obj, FFI::addr($fmt)) === self::S_OK) {
+                $add($cf);
+            }
         }
         return $out;
     }
@@ -689,7 +797,7 @@ final class DragDrop
             }
             $k = Win32::kernel32();
             $n = $k->GlobalSize($m->handle);
-            if ($n > 64 << 20) {
+            if ($n > (64 << 20)) {
                 throw new \RuntimeException('myphp: a dropped format is beyond 64 MiB');
             }
             $p = $k->GlobalLock($m->handle);
@@ -706,8 +814,14 @@ final class DragDrop
     /** The event of the drag at its keys: its formats, the effects the source allows, the one a key asks for (Ctrl copies, Shift moves). */
     private static function event(array $t, int $allowed, int $keys): DataDragEvent
     {
-        $suggested = ($keys & self::MK_CONTROL) !== 0 ? Operation::COPY : (($keys & self::MK_SHIFT) !== 0 ? Operation::MOVE : Operation::NONE);
-        return new DataDragEvent(new Offer(array_keys($t['offer']['formats']), $allowed & (Operation::COPY | Operation::MOVE), $suggested), $t['offer']['session'], $t['offer']['files']);
+        $suggested = ($keys & self::MK_CONTROL) !== 0
+            ? Operation::COPY
+            : (($keys & self::MK_SHIFT) !== 0 ? Operation::MOVE : Operation::NONE);
+        return new DataDragEvent(
+            new Offer(array_keys($t['offer']['formats']), $allowed & (Operation::COPY | Operation::MOVE), $suggested),
+            $t['offer']['session'],
+            $t['offer']['files'],
+        );
     }
 
     /** Asks the content whether it takes the drag where it is, its answer the effect (none for no). */
@@ -747,7 +861,10 @@ final class DragDrop
                     if ($paths === []) {
                         return;
                     }
-                    $reps[] = Representation::bytes($format, implode("\r\n", array_map(static fn(string $p): string => Data::files($p)->read(Format::FILE_LIST), $paths)));
+                    $reps[] = Representation::bytes($format, implode("\r\n", array_map(
+                        static fn(string $p): string => Data::files($p)->read(Format::FILE_LIST),
+                        $paths,
+                    )));
                     continue;
                 }
                 $b = self::bytes($t['data'], $cf);
@@ -757,7 +874,9 @@ final class DragDrop
                 $b = match ($format) {
                     Format::TEXT => Win32::str(self::wideBuffer($b)),
                     Format::HTML => Clipboard::fragment($b),
-                    default => $cf === Win32::user32()->RegisterClipboardFormatW(Win32::wide('UniformResourceLocatorW')) ? Win32::str(self::wideBuffer($b)) : $b,
+                    default => $cf === Win32::user32()->RegisterClipboardFormatW(Win32::wide('UniformResourceLocatorW'))
+                        ? Win32::str(self::wideBuffer($b))
+                        : $b,
                 };
                 if ($b === null) {
                     return;
@@ -802,7 +921,9 @@ final class DragDrop
                 $len = $s->DragQueryFileW($m->handle, $i, null, 0);
                 $buf = $s->new('uint16_t[' . ($len + 1) . ']');
                 $s->DragQueryFileW($m->handle, $i, $buf, $len + 1);
-                if (($p = Win32::str($buf, $len)) !== '') { $paths[] = $p; }
+                if (($p = Win32::str($buf, $len)) !== '') {
+                    $paths[] = $p;
+                }
             }
         } finally {
             $f->ReleaseStgMedium(FFI::addr($m));

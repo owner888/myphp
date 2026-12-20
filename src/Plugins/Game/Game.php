@@ -1,9 +1,13 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Game;
 
-use MyPHP\UI\{Context, InputEvent, Node, Painter};
+use MyPHP\UI\Context;
+use MyPHP\UI\InputEvent;
+use MyPHP\UI\Node;
+use MyPHP\UI\Painter;
 
 /**
  * What games need beyond what apps do, opt-in, out of MyPHP's core UI
@@ -80,7 +84,7 @@ abstract class Game
         $c->end();
         $e->focusable()->autoFocus();
         $rt = $c->runtime;
-        $l = $rt?->local($e->id, fn() => new Loop) ?? new Loop;
+        $l = $rt?->local($e->id, fn() => new Loop()) ?? new Loop();
         $l->game = $g;
         if ($l->wantFocus) {
             $l->wantFocus = false;
@@ -114,11 +118,12 @@ abstract class Game
             return [[0.0, 0.0, 0.0, 0.0], 0];
         }
         $s = $p->scale();
-        $k = max((int)min($r[2] * $s / $w, $r[3] * $s / $h), 1);
-        $dw = $w * $k / $s; $dh = $h * $k / $s;
+        $k = max((int) min(($r[2] * $s) / $w, ($r[3] * $s) / $h), 1);
+        $dw = ($w * $k) / $s;
+        $dh = ($h * $k) / $s;
         // On whole pixels of the screen, as the snapped image is.
-        $x = (int)(($r[0] + ($r[2] - $dw) / 2) * $s + 0.5) / $s;
-        $y = (int)(($r[1] + ($r[3] - $dh) / 2) * $s + 0.5) / $s;
+        $x = (int) ((($r[0] + (($r[2] - $dw) / 2)) * $s) + 0.5) / $s;
+        $y = (int) ((($r[1] + (($r[3] - $dh) / 2)) * $s) + 0.5) / $s;
         return [[$x, $y, $dw, $dh], $k];
     }
 }

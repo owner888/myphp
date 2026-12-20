@@ -1,4 +1,5 @@
 <?php
+
 // Watching files from a web page, through the PHP plugin: the page watches
 // the root "folder" by its name, as the plugin's TypeScript client does
 // (src/Plugins/Watch/client/index.ts), here in plain JavaScript over
@@ -8,11 +9,17 @@
 // Run: myphp run -d macos examples/watch [folder]
 declare(strict_types=1);
 
-use MyPHP\{App, Ipc, PathName, Window, WindowOptions};
-use MyPHP\Plugins\Watch\{Options, Root, Watch};
+use MyPHP\App;
+use MyPHP\Ipc;
+use MyPHP\PathName;
+use MyPHP\Plugins\Watch\Options;
+use MyPHP\Plugins\Watch\Root;
+use MyPHP\Plugins\Watch\Watch;
+use MyPHP\Window;
+use MyPHP\WindowOptions;
 
 // MyPHP, and its declarative views (VStack, Text…): loaded already in a phone's app, whose launcher loads them
-class_exists(\MyPHP\App::class) || require __DIR__ . '/../../src/autoload.php';
+class_exists(\MyPHP\App::class) || (require __DIR__ . '/../../src/autoload.php');
 
 App::setName('Watch');
 $dir = $argv[1] ?? App::path(PathName::UserData) . '/watched';
@@ -21,7 +28,11 @@ if (!is_dir($dir)) {
 }
 
 App::use(Watch::new(new Options(roots: [
-    'folder' => new Root(realpath($dir), recursive: true, ignore: fn(string $p, bool $isDir) => $isDir && in_array(basename($p), ['node_modules', '.git'], true)),
+    'folder' => new Root(
+        realpath($dir),
+        recursive: true,
+        ignore: fn(string $p, bool $isDir) => $isDir && in_array(basename($p), ['node_modules', '.git'], true),
+    ),
 ])));
 
 /** Changes files in the folder, as another program would. */
@@ -29,7 +40,9 @@ final class Files
 {
     private int $n = 0;
 
-    public function __construct(private readonly string $dir) {}
+    public function __construct(
+        private readonly string $dir,
+    ) {}
 
     public function change(string $what): string
     {
@@ -42,12 +55,15 @@ final class Files
                 rename("{$this->dir}/notes.txt.tmp", "{$this->dir}/notes.txt");
             })(),
             'mkdir' => mkdir("{$this->dir}/dir-$n/inner", 0755, true),
-            'clear' => array_map(fn($f) => is_dir($f) ? exec('rm -rf ' . escapeshellarg($f)) : unlink($f), glob("{$this->dir}/*")),
+            'clear' => array_map(fn($f) => is_dir($f)
+                ? exec('rm -rf ' . escapeshellarg($f))
+                : unlink($f), glob("{$this->dir}/*")),
             default => throw new RuntimeException("no change $what"),
         };
         return $what;
     }
 }
+
 Ipc::bind(new Files(realpath($dir)));
 
 $html = <<<'HTML'
@@ -84,6 +100,11 @@ $html = <<<'HTML'
 HTML;
 
 App::whenReady(function () use ($html, $dir) {
-    new Window(new WindowOptions(title: 'MyPHP — watching files from a page', width: 640, height: 560, html: str_replace('<code id="dir"></code>', '<code>' . htmlspecialchars(realpath($dir)) . '</code>', $html)));
+    new Window(new WindowOptions(
+        title: 'MyPHP — watching files from a page',
+        width: 640,
+        height: 560,
+        html: str_replace('<code id="dir"></code>', '<code>' . htmlspecialchars(realpath($dir)) . '</code>', $html),
+    ));
 });
 App::run();

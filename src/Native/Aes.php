@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -52,13 +53,16 @@ final class Aes
                 ? ['int CCCryptorCreate(unsigned int, unsigned int, unsigned int, const char*, size_t, const char*, void**);
                     int CCCryptorUpdate(void*, const char*, size_t, void*, size_t, size_t*);
                     int CCCryptorRelease(void*);', '/usr/lib/system/libcommonCrypto.dylib']
-                : ['typedef struct evp_cipher_ctx_st EVP_CIPHER_CTX; typedef struct evp_cipher_st EVP_CIPHER;
+                : [
+                    'typedef struct evp_cipher_ctx_st EVP_CIPHER_CTX; typedef struct evp_cipher_st EVP_CIPHER;
                     EVP_CIPHER_CTX *EVP_CIPHER_CTX_new(void);
                     void EVP_CIPHER_CTX_free(EVP_CIPHER_CTX*);
                     const EVP_CIPHER *EVP_aes_128_cbc(void);
                     int EVP_DecryptInit_ex(EVP_CIPHER_CTX*, const EVP_CIPHER*, void*, const char*, const char*);
                     int EVP_CIPHER_CTX_set_padding(EVP_CIPHER_CTX*, int);
-                    int EVP_DecryptUpdate(EVP_CIPHER_CTX*, void*, int*, const char*, int);', 'libcrypto.so.3'];
+                    int EVP_DecryptUpdate(EVP_CIPHER_CTX*, void*, int*, const char*, int);',
+                    'libcrypto.so.3',
+                ];
             try {
                 self::$ffi = FFI::cdef($cdef, $lib);
             } catch (\FFI\Exception $e) {
@@ -72,7 +76,7 @@ final class Aes
     public function update(string $s): string
     {
         $n = strlen($s);
-        if ($n % 16 !== 0) {
+        if (($n % 16) !== 0) {
             throw new RuntimeException('myphp: AES-CBC decrypts whole blocks');
         }
         if ($n === 0) {
@@ -83,14 +87,24 @@ final class Aes
         try {
             if (PHP_OS_FAMILY === 'Darwin') {
                 $moved = $f->new('size_t');
-                $st = $f->CCCryptorUpdate($this->ref, $s, $n, $f->cast('void*', Mem::addr($out)), $n + 16, FFI::addr($moved));
+                $st = $f->CCCryptorUpdate(
+                    $this->ref,
+                    $s,
+                    $n,
+                    $f->cast('void*', Mem::addr($out)),
+                    $n + 16,
+                    FFI::addr($moved),
+                );
                 if ($st !== 0) {
                     throw new RuntimeException("myphp: CommonCrypto error $st");
                 }
                 $len = $moved->cdata;
             } else {
                 $moved = $f->new('int');
-                if ($f->EVP_DecryptUpdate($this->ref, $f->cast('void*', Mem::addr($out)), FFI::addr($moved), $s, $n) !== 1) {
+                if (
+                    $f->EVP_DecryptUpdate($this->ref, $f->cast('void*', Mem::addr($out)), FFI::addr($moved), $s, $n)
+                    !== 1
+                ) {
                     throw new RuntimeException('myphp: libcrypto failed decrypting');
                 }
                 $len = $moved->cdata;

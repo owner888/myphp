@@ -1,11 +1,16 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
 
 use Closure;
 use InvalidArgumentException;
-use MyPHP\Native\FileWatch\{Backend, Backends, Hints, Looker, Scan};
+use MyPHP\Native\FileWatch\Backend;
+use MyPHP\Native\FileWatch\Backends;
+use MyPHP\Native\FileWatch\Hints;
+use MyPHP\Native\FileWatch\Looker;
+use MyPHP\Native\FileWatch\Scan;
 use Throwable;
 
 /**
@@ -36,10 +41,24 @@ final class FileWatcher
      * @internal App::watchFiles() starts it
      * @param ?Closure(string, bool): bool $ignore
      */
-    public function __construct(private readonly string $root, private readonly float $debounce, private readonly float $maxDelay, bool $recursive, ?Closure $ignore, int $maxEntries, bool $hintsOnly)
-    {
+    public function __construct(
+        private readonly string $root,
+        private readonly float $debounce,
+        private readonly float $maxDelay,
+        bool $recursive,
+        ?Closure $ignore,
+        int $maxEntries,
+        bool $hintsOnly,
+    ) {
         $this->native = Backends::open();
-        $this->scan = new ($hintsOnly ? Hints::class : Scan::class)($root, $recursive, $ignore, $maxEntries, $this->native, fn(): bool => $this->stopped);
+        $this->scan = new ($hintsOnly ? Hints::class : Scan::class)(
+            $root,
+            $recursive,
+            $ignore,
+            $maxEntries,
+            $this->native,
+            fn(): bool => $this->stopped,
+        );
         try {
             $events = $this->scan->start();
         } catch (Throwable $e) {

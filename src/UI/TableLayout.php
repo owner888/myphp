@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -32,11 +33,15 @@ final class TableLayout
         $named = [];
         foreach ($this->order as $id) {
             $j = array_search($id, $ids, true);
-            if ($j !== false && !$columns[$j]->fixed && !in_array($j, $named, true)) { $named[] = $j; }
+            if ($j !== false && !$columns[$j]->fixed && !in_array($j, $named, true)) {
+                $named[] = $j;
+            }
         }
         $movable = $named;
         foreach ($columns as $j => $col) {
-            if (!$col->fixed && !in_array($j, $named, true)) { $movable[] = $j; }
+            if (!$col->fixed && !in_array($j, $named, true)) {
+                $movable[] = $j;
+            }
         }
         $order = [];
         foreach ($columns as $j => $col) {
@@ -49,7 +54,9 @@ final class TableLayout
     public function width(TableColumn $col): ?float
     {
         $w = $col->width;
-        if (!$col->fixed && isset($this->widths[$col->id()])) { $w = $this->widths[$col->id()]; }
+        if (!$col->fixed && isset($this->widths[$col->id()])) {
+            $w = $this->widths[$col->id()];
+        }
         return $w > 0 ? $col->clampWidth($w) : null;
     }
 }

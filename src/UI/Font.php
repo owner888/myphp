@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -13,15 +14,17 @@ final class Font
     public static function withWeight(int $style, int $weight): int
     {
         $style &= ~(self::BOLD | self::WEIGHT_MASK);
-        return $style | match ($weight) {
-            0, 400 => 0, 700 => self::BOLD,
+        return $style
+        | match ($weight) {
+            0, 400 => 0,
+            700 => self::BOLD,
             default => max(100, min(900, $weight)) << self::WEIGHT_SHIFT,
         };
     }
 
     public static function weight(int $style): int
     {
-        return (($style & self::WEIGHT_MASK) >> self::WEIGHT_SHIFT) ?: (($style & self::BOLD) ? 700 : 400);
+        return ($style & self::WEIGHT_MASK) >> self::WEIGHT_SHIFT ?: ($style & self::BOLD ? 700 : 400);
     }
 
     /** CSS weight on the system symbol configuration's NSFontWeight scale. */
@@ -29,24 +32,51 @@ final class Font
     {
         $steps = [-0.8, -0.6, -0.4, 0, 0.23, 0.3, 0.4, 0.56, 0.62];
         $f = (max(100, min($weight, 900)) - 100) / 100;
-        $i = min((int)$f, count($steps) - 2);
-        return $steps[$i] + ($steps[$i + 1] - $steps[$i]) * ($f - $i);
+        $i = min((int) $f, count($steps) - 2);
+        return $steps[$i] + (($steps[$i + 1] - $steps[$i]) * ($f - $i));
     }
 
     /** UIKit's text styles (UIFont.TextStyle), for Node::preferredFont(): the HIG's sizes on a phone or tablet, and on the desktop. */
-    public const LARGE_TITLE = 'largeTitle', TITLE1 = 'title1', TITLE2 = 'title2', TITLE3 = 'title3', HEADLINE = 'headline',
-        BODY = 'body', CALLOUT = 'callout', SUBHEADLINE = 'subheadline', FOOTNOTE = 'footnote', CAPTION1 = 'caption1', CAPTION2 = 'caption2';
+    public const
+        LARGE_TITLE = 'largeTitle',
+        TITLE1 = 'title1',
+        TITLE2 = 'title2',
+        TITLE3 = 'title3',
+        HEADLINE = 'headline',
+        BODY = 'body',
+        CALLOUT = 'callout',
+        SUBHEADLINE = 'subheadline',
+        FOOTNOTE = 'footnote',
+        CAPTION1 = 'caption1',
+        CAPTION2 = 'caption2'
+    ;
 
     /** The HIG's sizes and weights of the text styles at the default (Large) text size: on iOS and iPadOS, and on macOS; [points, weight]. */
     private const TOUCH_STYLES = [
-        self::LARGE_TITLE => [34, 400], self::TITLE1 => [28, 400], self::TITLE2 => [22, 400], self::TITLE3 => [20, 400],
-        self::HEADLINE => [17, 600], self::BODY => [17, 400], self::CALLOUT => [16, 400], self::SUBHEADLINE => [15, 400],
-        self::FOOTNOTE => [13, 400], self::CAPTION1 => [12, 400], self::CAPTION2 => [11, 400],
+        self::LARGE_TITLE => [34, 400],
+        self::TITLE1 => [28, 400],
+        self::TITLE2 => [22, 400],
+        self::TITLE3 => [20, 400],
+        self::HEADLINE => [17, 600],
+        self::BODY => [17, 400],
+        self::CALLOUT => [16, 400],
+        self::SUBHEADLINE => [15, 400],
+        self::FOOTNOTE => [13, 400],
+        self::CAPTION1 => [12, 400],
+        self::CAPTION2 => [11, 400],
     ];
     private const DESKTOP_STYLES = [
-        self::LARGE_TITLE => [26, 400], self::TITLE1 => [22, 400], self::TITLE2 => [17, 400], self::TITLE3 => [15, 400],
-        self::HEADLINE => [13, 700], self::BODY => [13, 400], self::CALLOUT => [12, 400], self::SUBHEADLINE => [11, 400],
-        self::FOOTNOTE => [10, 400], self::CAPTION1 => [10, 400], self::CAPTION2 => [10, 500],
+        self::LARGE_TITLE => [26, 400],
+        self::TITLE1 => [22, 400],
+        self::TITLE2 => [17, 400],
+        self::TITLE3 => [15, 400],
+        self::HEADLINE => [13, 700],
+        self::BODY => [13, 400],
+        self::CALLOUT => [12, 400],
+        self::SUBHEADLINE => [11, 400],
+        self::FOOTNOTE => [10, 400],
+        self::CAPTION1 => [10, 400],
+        self::CAPTION2 => [10, 500],
     ];
 
     /**

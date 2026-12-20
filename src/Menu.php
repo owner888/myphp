@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -71,7 +72,20 @@ final class Menu
     ];
 
     /** The roles only macOS has, whose items are hidden elsewhere. */
-    private const MAC_ONLY_ROLES = ['about', 'hide', 'hideOthers', 'unhide', 'front', 'services', 'startSpeaking', 'stopSpeaking', 'appMenu', 'pasteAndMatchStyle', 'window', 'help'];
+    private const MAC_ONLY_ROLES = [
+        'about',
+        'hide',
+        'hideOthers',
+        'unhide',
+        'front',
+        'services',
+        'startSpeaking',
+        'stopSpeaking',
+        'appMenu',
+        'pasteAndMatchStyle',
+        'window',
+        'help',
+    ];
 
     /** The page's zoom steps the zoom roles go through. */
     private const ZOOM_STEPS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5];
@@ -83,8 +97,9 @@ final class Menu
     public bool $transient = false;
 
     /** @param MenuItem[] $items */
-    public function __construct(public array $items = [])
-    {
+    public function __construct(
+        public array $items = [],
+    ) {
         foreach ($this->items as $i => $it) {
             if (!$it instanceof MenuItem) {
                 throw new RuntimeException("Menu: item $i is not a MenuItem");
@@ -136,7 +151,9 @@ final class Menu
     {
         $kept = [];
         foreach ($items as $it) {
-            if ($it->id !== '' && in_array($it->id, $ids, true)) { continue; }
+            if ($it->id !== '' && in_array($it->id, $ids, true)) {
+                continue;
+            }
             $it->submenu = self::without(array_values($it->submenu), $ids);
             $kept[] = $it;
         }
@@ -181,7 +198,11 @@ final class Menu
             return null;
         }
         if (PHP_OS_FAMILY !== 'Darwin') {
-            return Native\Docs\Registry::has() ? new self([new MenuItem(role: 'fileMenu'), new MenuItem(role: 'editMenu')]) : null;
+            return (
+                Native\Docs\Registry::has()
+                    ? new self([new MenuItem(role: 'fileMenu'), new MenuItem(role: 'editMenu')])
+                    : null
+            );
         }
         return new self([
             new MenuItem(role: 'appMenu'),
@@ -211,27 +232,52 @@ final class Menu
         if (count(self::$byUid) > 256 && (count(self::$byUid) & 255) === 0) {
             self::$byUid = array_filter(self::$byUid, fn(\WeakReference $w) => $w->get() !== null);
         }
-        $label = $it->label; $accel = $it->accelerator;
+        $label = $it->label;
+        $accel = $it->accelerator;
         if ($it->role !== '') {
             [$label, $submenu] = self::expandRole($it->role, $it->label, $it->submenu);
             if ($deep) {
                 $it->submenu = $submenu;
-                foreach ($it->submenu as $child) { $child->parent = $it; }
+                foreach ($it->submenu as $child) {
+                    $child->parent = $it;
+                }
             }
             if (isset(self::ROLES[$it->role])) {
-                [$key, $ra] = PHP_OS_FAMILY !== 'Darwin' ? self::OTHER_ROLES[$it->role] ?? self::ROLES[$it->role] : self::ROLES[$it->role];
+                [$key, $ra] = PHP_OS_FAMILY !== 'Darwin'
+                    ? self::OTHER_ROLES[$it->role] ?? self::ROLES[$it->role]
+                    : self::ROLES[$it->role];
                 $key = $it->role === 'close' && Native\Docs\Registry::has() ? 'menuClose' : $key; // a document's window closes the document
                 $label = $label !== '' ? $label : L10n::in(App::locale())->get($key, ['app' => App::name()]);
                 $accel = $accel !== '' ? $accel : $ra;
             }
         }
-        $hidden = $it->hidden || (PHP_OS_FAMILY !== 'Darwin' && in_array($it->role, self::MAC_ONLY_ROLES, true));
-        $p = new Platform\MenuItem($it->uid, $it->kind(), $label, $it->role, $accel, !$it->disabled, !$hidden, $it->checked, $it->toolTip,
-            $it->type === MenuItem::SEPARATOR ? null : $it->icon, alternate: $it->alternate, opens: $it->onOpen !== null, repeats: $it->repeats);
+        $hidden = $it->hidden || PHP_OS_FAMILY !== 'Darwin' && in_array($it->role, self::MAC_ONLY_ROLES, true);
+        $p = new Platform\MenuItem(
+            $it->uid,
+            $it->kind(),
+            $label,
+            $it->role,
+            $accel,
+            !$it->disabled,
+            !$hidden,
+            $it->checked,
+            $it->toolTip,
+            $it->type === MenuItem::SEPARATOR ? null : $it->icon,
+            alternate: $it->alternate,
+            opens: $it->onOpen !== null,
+            repeats: $it->repeats,
+        );
         if ($it->webKit !== 0 && $it->click === null) { // a web view's item does what the web view does, unless the app gave it a click of its own
             [$p->native, $p->name] = [$it->webKit, $it->id];
         }
-        if ($deep && ($it->submenu !== [] || $it->onOpen !== null || in_array($it->role, ['services', 'window', 'help'], true))) {
+        if (
+            $deep
+            && (
+                $it->submenu !== []
+                || $it->onOpen !== null
+                || in_array($it->role, ['services', 'window', 'help'], true)
+            )
+        ) {
             $p->submenu = new Platform\Menu(array_map(self::snapshotItem(...), array_values($it->submenu)));
         }
         return $p;
@@ -244,22 +290,98 @@ final class Menu
         $t = L10n::in(App::locale());
         $mac = PHP_OS_FAMILY === 'Darwin';
         return match ($role) {
-            'appMenu' => [$label !== '' ? $label : App::name(), $submenu ?: [
-                $r('about'), MenuItem::separator(), $r('services'), MenuItem::separator(), $r('hide'), $r('hideOthers'), $r('unhide'), MenuItem::separator(), $r('quit')]],
+            'appMenu' => [
+                $label !== '' ? $label : App::name(),
+                $submenu
+                    ?: [
+                        $r('about'),
+                        MenuItem::separator(),
+                        $r('services'),
+                        MenuItem::separator(),
+                        $r('hide'),
+                        $r('hideOthers'),
+                        $r('unhide'),
+                        MenuItem::separator(),
+                        $r('quit'),
+                    ],
+            ],
             'services' => [$label !== '' ? $label : $t->get('menuServices'), $submenu],
             'window' => [$label !== '' ? $label : $t->get('menuWindow'), $submenu],
             'help' => [$label !== '' ? $label : $t->get('menuHelp'), $submenu],
-            'viewMenu' => [$label !== '' ? $label : $t->get('menuView'), $submenu ?: [
-                $r('reload'), $r('forceReload'), $r('toggleDevTools'), MenuItem::separator(), $r('resetZoom'), $r('zoomIn'), $r('zoomOut'), MenuItem::separator(), $r('togglefullscreen')]],
-            'formatMenu' => [$label !== '' ? $label : $t->get('menuFormat'), $submenu ?: [
-                $r('bold'), $r('italic'), $r('underline'), $r('strikethrough'), MenuItem::separator(), $r('alignLeft'), $r('alignCenter'), $r('alignRight')]],
-            'fileMenu' => [$label !== '' ? $label : $t->get('menuFile'), $submenu ?: (Native\Docs\Registry::has() ? Native\Docs\Registry::fileMenu() : [$r($mac ? 'close' : 'quit')])],
+            'viewMenu' => [
+                $label !== '' ? $label : $t->get('menuView'),
+                $submenu
+                    ?: [
+                        $r('reload'),
+                        $r('forceReload'),
+                        $r('toggleDevTools'),
+                        MenuItem::separator(),
+                        $r('resetZoom'),
+                        $r('zoomIn'),
+                        $r('zoomOut'),
+                        MenuItem::separator(),
+                        $r('togglefullscreen'),
+                    ],
+            ],
+            'formatMenu' => [
+                $label !== '' ? $label : $t->get('menuFormat'),
+                $submenu
+                    ?: [
+                        $r('bold'),
+                        $r('italic'),
+                        $r('underline'),
+                        $r('strikethrough'),
+                        MenuItem::separator(),
+                        $r('alignLeft'),
+                        $r('alignCenter'),
+                        $r('alignRight'),
+                    ],
+            ],
+            'fileMenu' => [
+                $label !== '' ? $label : $t->get('menuFile'),
+                $submenu
+                    ?: (Native\Docs\Registry::has() ? Native\Docs\Registry::fileMenu() : [$r($mac ? 'close' : 'quit')]),
+            ],
             'openRecent' => [$label !== '' ? $label : $t->get('menuOpenRecent'), Native\Docs\Registry::recentItems()], // the recent documents as the menu is built
-            'editMenu' => [$label !== '' ? $label : $t->get('menuEdit'), $submenu ?: (!$mac ? [
-                $r('undo'), $r('redo'), MenuItem::separator(), $r('cut'), $r('copy'), $r('paste'), $r('delete'), MenuItem::separator(), $r('selectAll')] : [
-                $r('undo'), $r('redo'), MenuItem::separator(), $r('cut'), $r('copy'), $r('paste'), $r('pasteAndMatchStyle'), $r('delete'), $r('selectAll'),
-                MenuItem::separator(), new MenuItem($t->get('menuSpeech'), submenu: [$r('startSpeaking'), $r('stopSpeaking')])])],
-            'windowMenu' => [$label !== '' ? $label : $t->get('menuWindow'), $submenu ?: ($mac ? [$r('minimize'), $r('zoom'), MenuItem::separator(), $r('front')] : [$r('minimize'), $r('close')])],
+            'editMenu' => [
+                $label !== '' ? $label : $t->get('menuEdit'),
+                $submenu
+                    ?: (
+                        !$mac
+                            ? [
+                                $r('undo'),
+                                $r('redo'),
+                                MenuItem::separator(),
+                                $r('cut'),
+                                $r('copy'),
+                                $r('paste'),
+                                $r('delete'),
+                                MenuItem::separator(),
+                                $r('selectAll'),
+                            ] : [
+                                $r('undo'),
+                                $r('redo'),
+                                MenuItem::separator(),
+                                $r('cut'),
+                                $r('copy'),
+                                $r('paste'),
+                                $r('pasteAndMatchStyle'),
+                                $r('delete'),
+                                $r('selectAll'),
+                                MenuItem::separator(),
+                                new MenuItem($t->get('menuSpeech'), submenu: [$r('startSpeaking'), $r('stopSpeaking')]),
+                            ]
+                    ),
+            ],
+            'windowMenu' => [
+                $label !== '' ? $label : $t->get('menuWindow'),
+                $submenu
+                    ?: (
+                        $mac
+                            ? [$r('minimize'), $r('zoom'), MenuItem::separator(), $r('front')]
+                            : [$r('minimize'), $r('close')]
+                    ),
+            ],
             default => [$label, $submenu],
         };
     }
@@ -329,7 +451,11 @@ final class Menu
             $w->toggleDevTools();
             return;
         }
-        if (in_array($role, ['bold', 'italic', 'underline', 'strikethrough', 'alignLeft', 'alignCenter', 'alignRight'], true)) {
+        if (in_array(
+            $role,
+            ['bold', 'italic', 'underline', 'strikethrough', 'alignLeft', 'alignCenter', 'alignRight'],
+            true,
+        )) {
             $w->contentCommand($role);
             return;
         }
@@ -353,14 +479,18 @@ final class Menu
     {
         if ($dir > 0) {
             foreach (self::ZOOM_STEPS as $s) {
-                if ($s > $cur + 0.001) { return (float)$s; }
+                if ($s > ($cur + 0.001)) {
+                    return (float) $s;
+                }
             }
-            return (float)self::ZOOM_STEPS[count(self::ZOOM_STEPS) - 1];
+            return (float) self::ZOOM_STEPS[count(self::ZOOM_STEPS) - 1];
         }
         foreach (array_reverse(self::ZOOM_STEPS) as $s) {
-            if ($s < $cur - 0.001) { return (float)$s; }
+            if ($s < ($cur - 0.001)) {
+                return (float) $s;
+            }
         }
-        return (float)self::ZOOM_STEPS[0];
+        return (float) self::ZOOM_STEPS[0];
     }
 
     /** Shows the menu as a context menu with its top left at ($x, $y), points from the top-left corner of the window's content; right to left ($rtl), its top right, its items from the right and its submenus opening to the left. */

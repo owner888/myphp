@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
@@ -12,15 +13,22 @@ final class GitDiff
 {
     public DiffModel $d;
 
-    public function __construct() { $this->d = new DiffModel; }
+    public function __construct()
+    {
+        $this->d = new DiffModel();
+    }
 
     /** How the gutter marks $line against the DiffBase: 1 added, 2 modified, 3 deleted above it, 0 nothing. */
     public function status(int $line): int
     {
         $i = $this->d->hunkAtNew($line);
-        if ($i < 0) { return 0; }
+        if ($i < 0) {
+            return 0;
+        }
         $h = $this->d->hunks[$i];
-        if ($h->b0 === $h->b1) { return 3; }
+        if ($h->b0 === $h->b1) {
+            return 3;
+        }
         return $h->a0 === $h->a1 ? 1 : 2;
     }
 }

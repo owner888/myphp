@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -23,8 +24,10 @@ final class TextSelection
     public ?float $desiredX = null;
 
     /** @param array{0: int, 1: int} $at */
-    public function __construct(public int $scope = 0, array $at = [0, 0])
-    {
+    public function __construct(
+        public int $scope = 0,
+        array $at = [0, 0],
+    ) {
         $this->anchor = $this->caret = $at;
     }
 }

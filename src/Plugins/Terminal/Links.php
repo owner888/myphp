@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Terminal;
@@ -16,7 +17,10 @@ final class Links
     private const PATH = '~(?:(?:\~|\.{1,2})?/[^\s"\'<>`\x00-\x1f:]+|[\w.@+-]+(?:/[\w.@+-]+)+/?)(?::\d+(?::\d+)?)?|[\w@+-][\w.@+-]*\.\w+(?::\d+(?::\d+)?)?~u';
 
     /** The URL of a row, whose runes $text are in columns $cols, at column $col, and the columns it spans, x0 up to x1: ['', 0, 0] for none. @param list<string> $text @param list<int> $cols @return array{0: string, 1: int, 2: int} */
-    public static function urlAt(array $text, array $cols, int $col): array { return self::matchAt(self::URL, $text, $cols, $col); }
+    public static function urlAt(array $text, array $cols, int $col): array
+    {
+        return self::matchAt(self::URL, $text, $cols, $col);
+    }
 
     /** The file path of a row at column $col, as urlAt(). @param list<string> $text @param list<int> $cols @return array{0: string, 1: int, 2: int} */
     public static function pathAt(array $text, array $cols, int $col): array
@@ -38,7 +42,9 @@ final class Links
         }
         foreach ($m[0] as [$found, $at]) {
             $u = self::trimURL($found);
-            if ($u === '') { continue; }
+            if ($u === '') {
+                continue;
+            }
             $start = mb_strlen(substr($s, 0, $at), 'UTF-8');
             $end = $start + mb_strlen($u, 'UTF-8');
             if ($start < count($cols) && $cols[$start] <= $col && $col <= $cols[$end - 1]) {

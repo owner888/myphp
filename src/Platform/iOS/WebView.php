@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\iOS;
@@ -17,14 +18,23 @@ final class WebView implements Platform\WebView
         public readonly Window $host,
         public readonly Page $page,
         bool $scrollToContainer,
-        bool $transparent
-    ) {
-    }
+        bool $transparent,
+    ) {}
 
     public function focus(): void {}
+
     public function tabInto(bool $back): void {}
-    public function holds(mixed $view): bool { return false; }
-    public function hasKeyboard(): bool { return false; }
+
+    public function holds(mixed $view): bool
+    {
+        return false;
+    }
+
+    public function hasKeyboard(): bool
+    {
+        return false;
+    }
+
     public function setBackgroundColor(array $rgba): void {}
 
     public function place(?array $frame, ?array $clip, float $height): void
@@ -39,16 +49,20 @@ final class WebView implements Platform\WebView
             return;
         }
 
-        $x = (float)$frame[0];
-        $y = (float)$frame[1];
-        $w = (float)$frame[2];
-        $h = (float)$frame[3];
+        $x = (float) $frame[0];
+        $y = (float) $frame[1];
+        $w = (float) $frame[2];
+        $h = (float) $frame[3];
 
         $f->myphp_ios_place_web_view($this->page->id, $x, $y, $w, $h, 1);
     }
 
     public function setAlpha(float $alpha): void {}
-    public function clipView(): mixed { return null; }
+
+    public function clipView(): mixed
+    {
+        return null;
+    }
 
     /** The app shows one window here: there is none to move to. */
     public function moveTo(\MyPHP\Platform\Window $host): void

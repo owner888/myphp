@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -23,6 +24,7 @@ use RuntimeException;
 final class ImageAtlas
 {
     public const MAX = 4;
+
     /** @var list<Atlas> */
     public array $pages = [];
     /** @var array<int, int> page => the frame it was last drawn from */
@@ -43,13 +45,18 @@ final class ImageAtlas
         return count(self::$slices);
     }
 
-    public function __construct(public int $w = 2048, public int $h = 2048) {}
+    public function __construct(
+        public int $w = 2048,
+        public int $h = 2048,
+    ) {}
 
     /** Call once per frame: what get() finds this frame marks its page as in use. */
     public function beginFrame(): void
     {
         $this->frame++;
-        foreach ($this->pages as $page) { $page->frame = $this->frame; }
+        foreach ($this->pages as $page) {
+            $page->frame = $this->frame;
+        }
     }
 
     /** @return ?array{u: int, v: int, w: int, h: int, page: int} */
@@ -70,7 +77,9 @@ final class ImageAtlas
     public function replace(string $key, int $src): void
     {
         foreach ($this->pages as $page) {
-            if ($page->replace($key, $src)) { return; }
+            if ($page->replace($key, $src)) {
+                return;
+            }
         }
     }
 
@@ -86,9 +95,13 @@ final class ImageAtlas
             throw new RuntimeException("image {$w}x{$h} is larger than a page ({$this->w}x{$this->h})");
         }
         $emptied = false;
-        $slot = null; $i = null;
+        $slot = null;
+        $i = null;
         foreach ($this->pages as $p => $page) {
-            if (($slot = $page->add($key, $w, $h, $src)) !== null) { $i = $p; break; }
+            if (($slot = $page->add($key, $w, $h, $src)) !== null) {
+                $i = $p;
+                break;
+            }
         }
         if ($slot === null && count($this->pages) < self::MAX) {
             $i = count($this->pages);
@@ -101,7 +114,10 @@ final class ImageAtlas
             usort($order, fn(int $a, int $b) => ($this->used[$a] ?? -1) <=> ($this->used[$b] ?? -1));
             foreach ($order as $p) {
                 $this->pages[$p]->evict($w, $h);
-                if (($slot = $this->pages[$p]->add($key, $w, $h, $src)) !== null) { $i = $p; break; }
+                if (($slot = $this->pages[$p]->add($key, $w, $h, $src)) !== null) {
+                    $i = $p;
+                    break;
+                }
             }
         }
         if ($slot === null) { // this frame draws from all of it: the page drawn from least recently emptied, what drew from it painted again
@@ -113,7 +129,9 @@ final class ImageAtlas
             }
             $this->pages[$i]->reset();
             $emptied = true;
-            $slot = $this->pages[$i]->add($key, $w, $h, $src) ?? throw new RuntimeException("image {$w}x{$h} does not fit an empty page");
+            $slot = $this->pages[$i]->add($key, $w, $h, $src) ?? throw new RuntimeException(
+                "image {$w}x{$h} does not fit an empty page",
+            );
         }
         $this->used[$i] = $this->frame;
         $slot['page'] = self::slice("image:$i");

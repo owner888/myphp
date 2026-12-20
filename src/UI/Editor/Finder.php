@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
@@ -49,15 +50,17 @@ final class Finder
 
     public function __construct()
     {
-        $this->queryField = new TextState;
-        $this->replaceField = new TextState;
+        $this->queryField = new TextState();
+        $this->replaceField = new TextState();
     }
 
     public function show(Editor $ed, bool $replace): void
     {
         $this->open = true;
         $this->replacing = $this->replacing || $replace;
-        if ($replace) { $this->replacing = true; }
+        if ($replace) {
+            $this->replacing = true;
+        }
         // The selection, or the word at the caret, seeds the query.
         $p = $ed->primary();
         $t = $ed->view->text;
@@ -65,9 +68,13 @@ final class Finder
             $this->query = $ed->slice($p->start(), $p->end());
         } elseif ($p->empty()) {
             [$a, $z] = Chars::wordAt($t, $p->head, $ed->wordChars());
-            if ($z > $a && $this->query === '') { $this->query = $ed->slice($a, $z); }
+            if ($z > $a && $this->query === '') {
+                $this->query = $ed->slice($a, $z);
+            }
         }
-        if ($this->inSelection) { $this->scope = null; }
+        if ($this->inSelection) {
+            $this->scope = null;
+        }
         $this->focusQuery = true;
         $this->stale = true;
         $this->scrollTo = true;
@@ -82,45 +89,69 @@ final class Finder
             $this->scrollTo = true;
         }
         $this->search($ed);
-        if (!$this->scrollTo || $this->matches === []) { return; }
+        if (!$this->scrollTo || $this->matches === []) {
+            return;
+        }
         $this->scrollTo = false;
         $this->current = $this->nearest($ed->primary()->start());
         $m = $this->matches[$this->current];
         // In the middle of the view when out of it, either way, and out of a fold.
         $ed->setSels([$ed->newSel($m[0], $m[1])], Editor::REVEAL_CENTER);
-        if ($ed->o->sharedScroll === null) { $ed->doReveal(); }
+        if ($ed->o->sharedScroll === null) {
+            $ed->doReveal();
+        }
     }
 
     /** Finds the matches of the query in the text again when either changed: after edits, a plain query only in the lines they changed, the others' matches having moved with them (moved). */
     public function search(Editor $ed): void
     {
         $opts = [$this->caseSens, $this->wholeWord, $this->regex, $this->inSelection];
-        if (!$this->stale && $this->version === $ed->view->version && $this->searched === $this->query && $this->options === $opts) {
-            if ($this->dirty !== []) { $this->searchLines($ed); }
+        if (
+            !$this->stale
+            && $this->version === $ed->view->version
+            && $this->searched === $this->query
+            && $this->options === $opts
+        ) {
+            if ($this->dirty !== []) {
+                $this->searchLines($ed);
+            }
             return;
         }
         if ($opts[3] !== $this->options[3]) {
             // Finding in the selection takes the selections there are now.
             $this->scope = null;
         }
-        $this->stale = false; $this->dirty = [];
-        $this->version = $ed->view->version; $this->searched = $this->query; $this->options = $opts;
-        $this->matches = []; $this->subs = [];
+        $this->stale = false;
+        $this->dirty = [];
+        $this->version = $ed->view->version;
+        $this->searched = $this->query;
+        $this->options = $opts;
+        $this->matches = [];
+        $this->subs = [];
         $this->err = null;
-        if ($this->query === '') { return; }
+        if ($this->query === '') {
+            return;
+        }
         if ($this->inSelection && $this->scope === null) {
             $this->scope = [];
-            foreach ($ed->sels as $s) { if (!$s->empty()) { $this->scope[] = clone $s; } }
+            foreach ($ed->sels as $s) {
+                if (!$s->empty()) {
+                    $this->scope[] = clone $s;
+                }
+            }
         }
-        $text = (string)$ed->view->text;
+        $text = (string) $ed->view->text;
         if (!$this->regex && !$this->caseSens && self::isASCII($this->query)) {
             if ($this->lowerVer !== $ed->view->version || $this->lower === '' && $text !== '') {
-                $this->lower = self::asciiLower($text); $this->lowerVer = $ed->view->version;
+                $this->lower = self::asciiLower($text);
+                $this->lowerVer = $ed->view->version;
             }
         }
         $this->scan($ed, $text, $this->lower, 0, function (array $m, ?array $sub): bool {
             $this->matches[] = $m;
-            if ($sub !== null) { $this->subs[] = $sub; }
+            if ($sub !== null) {
+                $this->subs[] = $sub;
+            }
             return count($this->matches) < self::MAX_MATCHES;
         });
         $this->current = min($this->current, max(0, count($this->matches) - 1));
@@ -142,10 +173,14 @@ final class Finder
     {
         $extra = $ed->wordChars();
         $keep = function (int $a, int $b) use ($text, $extra, $base): bool {
-            if ($this->wholeWord && !Editor::isWholeWord($text, $a, $b, $extra)) { return false; }
+            if ($this->wholeWord && !Editor::isWholeWord($text, $a, $b, $extra)) {
+                return false;
+            }
             if ($this->inSelection && $this->scope !== null && $this->scope !== []) {
                 foreach ($this->scope as $s) {
-                    if ($base + $a >= $s->start() && $base + $b <= $s->end()) { return true; }
+                    if (($base + $a) >= $s->start() && ($base + $b) <= $s->end()) {
+                        return true;
+                    }
                 }
                 return false;
             }
@@ -154,38 +189,61 @@ final class Finder
         // PCRE matches no UTF-8 text with a byte of none in it, which Go's regexp reads as U+FFFD: a byte such as an edit splitting a character leaves.
         $utf8 = mb_check_encoding($text, 'UTF-8') ? $text : self::validUTF8($text);
         if ($this->regex) {
-            $n = @preg_match_all($this->pattern(), $utf8, $all, PREG_SET_ORDER | PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL);
+            $n = @preg_match_all(
+                $this->pattern(),
+                $utf8,
+                $all,
+                PREG_SET_ORDER | PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL,
+            );
             if ($n === false) {
                 $this->err = error_get_last()['message'] ?? preg_last_error_msg();
                 return;
             }
             foreach (array_slice($all, 0, self::MAX_MATCHES) as $m) {
-                $a = $m[0][1]; $b = $a + strlen($m[0][0]);
-                if ($b === $a || !$keep($a, $b)) { continue; }
+                $a = $m[0][1];
+                $b = $a + strlen($m[0][0]);
+                if ($b === $a || !$keep($a, $b)) {
+                    continue;
+                }
                 $sub = [];
-                foreach ($m as $k => [$s, $at]) { $sub[$k] = $s === null ? [-1, -1] : [$at, $at + strlen($s)]; }
-                if (!$found([$base + $a, $base + $b], $sub)) { return; }
+                foreach ($m as $k => [$s, $at]) {
+                    $sub[$k] = $s === null ? [-1, -1] : [$at, $at + strlen($s)];
+                }
+                if (!$found([$base + $a, $base + $b], $sub)) {
+                    return;
+                }
             }
             return;
         }
         if ($this->caseSens || self::isASCII($this->query)) {
-            $q = $this->query; $in = $text;
+            $q = $this->query;
+            $in = $text;
             if (!$this->caseSens) {
-                if ($lower === '') { $lower = self::asciiLower($text); }
-                $q = self::asciiLower($this->query); $in = $lower;
+                if ($lower === '') {
+                    $lower = self::asciiLower($text);
+                }
+                $q = self::asciiLower($this->query);
+                $in = $lower;
             }
             for ($at = 0;;) {
                 $i = strpos($in, $q, $at);
-                if ($i === false) { return; }
-                $a = $i; $b = $i + strlen($q);
-                if ($keep($a, $b) && !$found([$base + $a, $base + $b], null)) { return; }
+                if ($i === false) {
+                    return;
+                }
+                $a = $i;
+                $b = $i + strlen($q);
+                if ($keep($a, $b) && !$found([$base + $a, $base + $b], null)) {
+                    return;
+                }
                 $at = $b;
             }
         }
         preg_match_all('/' . preg_quote($this->query, '/') . '/iu', $utf8, $all, PREG_OFFSET_CAPTURE);
         foreach (array_slice($all[0], 0, self::MAX_MATCHES) as [$s, $a]) {
             $b = $a + strlen($s);
-            if ($keep($a, $b) && !$found([$base + $a, $base + $b], null)) { return; }
+            if ($keep($a, $b) && !$found([$base + $a, $base + $b], null)) {
+                return;
+            }
         }
     }
 
@@ -206,13 +264,22 @@ final class Finder
         foreach ($this->matches as $m) {
             $touched = false;
             foreach ($cs as $c) {
-                if ($m[0] <= $c->oldEnd && $m[1] >= $c->oldStart) { $touched = true; break; }
+                if ($m[0] <= $c->oldEnd && $m[1] >= $c->oldStart) {
+                    $touched = true;
+                    break;
+                }
             }
-            if (!$touched) { $out[] = [Change::mapOffset($m[0], $cs, Change::RIGHT), Change::mapOffset($m[1], $cs, Change::LEFT)]; }
+            if (!$touched) {
+                $out[] = [Change::mapOffset($m[0], $cs, Change::RIGHT), Change::mapOffset($m[1], $cs, Change::LEFT)];
+            }
         }
         $this->matches = $out;
-        foreach ($this->dirty as $i => $d) { $this->dirty[$i] = [Change::mapLine($d[0], $cs), Change::mapLine($d[1], $cs)]; }
-        foreach ($cs as $c) { $this->dirty[] = [$c->newLine, $c->newEndLine]; }
+        foreach ($this->dirty as $i => $d) {
+            $this->dirty[$i] = [Change::mapLine($d[0], $cs), Change::mapLine($d[1], $cs)];
+        }
+        foreach ($cs as $c) {
+            $this->dirty[] = [$c->newLine, $c->newEndLine];
+        }
     }
 
     /** Searches the lines edits changed again, as moved left them. */
@@ -223,37 +290,61 @@ final class Finder
         $spans = Editor::mergeSpans($this->dirty);
         $this->dirty = [];
         foreach ($spans as [$sf, $st]) {
-            $from = min($sf, $n - 1); $to = min($st, $n - 1);
-            $a = $r->lineStart($from); $z = $r->lineEnd($to);
+            $from = min($sf, $n - 1);
+            $to = min($st, $n - 1);
+            $a = $r->lineStart($from);
+            $z = $r->lineEnd($to);
             $this->matches = array_values(array_filter($this->matches, fn(array $m) => !($m[0] >= $a && $m[0] <= $z)));
             $i = self::lowerBound(count($this->matches), fn(int $k) => $this->matches[$k][0] >= $a);
             $found = [];
-            $this->scan($ed, $r->slice($a, $z), '', $a, function (array $m) use (&$found): bool { $found[] = $m; return true; });
+            $this->scan($ed, $r->slice($a, $z), '', $a, function (array $m) use (&$found): bool {
+                $found[] = $m;
+                return true;
+            });
             array_splice($this->matches, $i, 0, $found);
         }
-        if (count($this->matches) > self::MAX_MATCHES) { $this->matches = array_slice($this->matches, 0, self::MAX_MATCHES); }
+        if (count($this->matches) > self::MAX_MATCHES) {
+            $this->matches = array_slice($this->matches, 0, self::MAX_MATCHES);
+        }
         $this->current = min($this->current, max(0, count($this->matches) - 1));
     }
 
     /** The first index of 0..$n-1 that $ok takes, all after it taking it too, else $n (Go's sort.Search). */
     public static function lowerBound(int $n, \Closure $ok): int
     {
-        $lo = 0; $hi = $n;
-        while ($lo < $hi) { $m = ($lo + $hi) >> 1; if ($ok($m)) { $hi = $m; } else { $lo = $m + 1; } }
+        $lo = 0;
+        $hi = $n;
+        while ($lo < $hi) {
+            $m = ($lo + $hi) >> 1;
+            if ($ok($m)) {
+                $hi = $m;
+            } else {
+                $lo = $m + 1;
+            }
+        }
         return $lo;
     }
 
     /** $s with each byte that is not of a UTF-8 character as \x1a, a character of one byte, so that offsets in it are those in $s. */
     private static function validUTF8(string $s): string
     {
-        return preg_replace_callback('/((?:[\x00-\x7f]|[\xc2-\xdf][\x80-\xbf]|\xe0[\xa0-\xbf][\x80-\xbf]|[\xe1-\xec\xee\xef][\x80-\xbf]{2}|\xed[\x80-\x9f][\x80-\xbf]|\xf0[\x90-\xbf][\x80-\xbf]{2}|[\xf1-\xf3][\x80-\xbf]{3}|\xf4[\x80-\x8f][\x80-\xbf]{2})+)|./s',
-            fn(array $m) => ($m[1] ?? '') !== '' ? $m[1] : "\x1a", $s);
+        return preg_replace_callback(
+            '/((?:[\x00-\x7f]|[\xc2-\xdf][\x80-\xbf]|\xe0[\xa0-\xbf][\x80-\xbf]|[\xe1-\xec\xee\xef][\x80-\xbf]{2}|\xed[\x80-\x9f][\x80-\xbf]|\xf0[\x90-\xbf][\x80-\xbf]{2}|[\xf1-\xf3][\x80-\xbf]{3}|\xf4[\x80-\x8f][\x80-\xbf]{2})+)|./s',
+            fn(array $m) => ($m[1] ?? '') !== '' ? $m[1] : "\x1a",
+            $s,
+        );
     }
 
-    public static function isASCII(string $s): bool { return preg_match('/[\x80-\xff]/', $s) !== 1; }
+    public static function isASCII(string $s): bool
+    {
+        return preg_match('/[\x80-\xff]/', $s) !== 1;
+    }
 
     /** $s with its ASCII letters lowered, keeping its length. */
-    public static function asciiLower(string $s): string { return strtr($s, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'); }
+    public static function asciiLower(string $s): string
+    {
+        return strtr($s, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz');
+    }
 
     /** The match at or after $off, round to the first. */
     public function nearest(int $off): int
@@ -266,14 +357,20 @@ final class Finder
     public function step(Editor $ed, int $dir): bool
     {
         $this->search($ed);
-        if ($this->matches === []) { return false; }
+        if ($this->matches === []) {
+            return false;
+        }
         $p = $ed->primary();
         if ($dir > 0) {
             $i = $this->nearest($p->end());
-            if ($this->matches[$i][0] === $p->start() && $this->matches[$i][1] === $p->end()) { $i = ($i + 1) % count($this->matches); }
+            if ($this->matches[$i][0] === $p->start() && $this->matches[$i][1] === $p->end()) {
+                $i = ($i + 1) % count($this->matches);
+            }
         } else {
             $i = $this->nearest($p->start()) - 1;
-            if ($i < 0) { $i = count($this->matches) - 1; }
+            if ($i < 0) {
+                $i = count($this->matches) - 1;
+            }
         }
         $this->current = $i;
         $m = $this->matches[$i];
@@ -290,7 +387,11 @@ final class Finder
         foreach ($this->matches as $i => $m) {
             if ($m[0] === $p->start() && $m[1] === $p->end()) {
                 $with = $this->replacement($text, $i);
-                $ed->apply([new Edit($m[0], $m[1], $with)], Transaction::OTHER, function (\Closure $move) use ($ed, $m, $with): array {
+                $ed->apply([new Edit($m[0], $m[1], $with)], Transaction::OTHER, function (\Closure $move) use (
+                    $ed,
+                    $m,
+                    $with,
+                ): array {
                     $at = $move($m[0], Change::LEFT) + strlen($with);
                     return [$ed->newSel($at, $at)];
                 });
@@ -307,18 +408,24 @@ final class Finder
     public function replaceAll(Editor $ed): void
     {
         $this->search($ed);
-        if ($this->matches === []) { return; }
+        if ($this->matches === []) {
+            return;
+        }
         $edits = [];
         $text = $this->textForReplacing($ed);
-        foreach ($this->matches as $i => $m) { $edits[] = new Edit($m[0], $m[1], $this->replacement($text, $i)); }
+        foreach ($this->matches as $i => $m) {
+            $edits[] = new Edit($m[0], $m[1], $this->replacement($text, $i));
+        }
         $ed->apply($edits, Transaction::OTHER, null);
     }
 
     /** The text a regular expression's replacements expand their groups from, nothing else needing it. */
     private function textForReplacing(Editor $ed): string
     {
-        if (!$this->regex || $this->subs === []) { return ''; }
-        return (string)$ed->view->text;
+        if (!$this->regex || $this->subs === []) {
+            return '';
+        }
+        return (string) $ed->view->text;
     }
 
     /**
@@ -328,7 +435,9 @@ final class Finder
      */
     public function replacement(string $text, int $i): string
     {
-        if (!$this->regex || $i >= count($this->subs)) { return $this->replace; }
+        if (!$this->regex || $i >= count($this->subs)) {
+            return $this->replace;
+        }
         return self::expand($this->replace, $text, $this->subs[$i]);
     }
 
@@ -345,14 +454,26 @@ final class Finder
         $out = '';
         for ($i = 0, $n = strlen($template); $i < $n;) {
             $j = strpos($template, '$', $i);
-            if ($j === false) { $out .= substr($template, $i); break; }
+            if ($j === false) {
+                $out .= substr($template, $i);
+                break;
+            }
             $out .= substr($template, $i, $j - $i);
             $rest = substr($template, $j + 1);
-            if (str_starts_with($rest, '$')) { $out .= '$'; $i = $j + 2; continue; }
-            if (preg_match('/^\{([\p{L}\p{Nd}_]+)\}/u', $rest, $m) === 1 || preg_match('/^([\p{L}\p{Nd}_]+)/u', $rest, $m) === 1) {
+            if (str_starts_with($rest, '$')) {
+                $out .= '$';
+                $i = $j + 2;
+                continue;
+            }
+            if (
+                preg_match('/^\{([\p{L}\p{Nd}_]+)\}/u', $rest, $m) === 1
+                || preg_match('/^([\p{L}\p{Nd}_]+)/u', $rest, $m) === 1
+            ) {
                 $name = $m[1];
-                $key = ctype_digit($name) ? (int)$name : $name;
-                if (isset($sub[$key]) && $sub[$key][0] >= 0) { $out .= substr($text, $sub[$key][0], $sub[$key][1] - $sub[$key][0]); }
+                $key = ctype_digit($name) ? (int) $name : $name;
+                if (isset($sub[$key]) && $sub[$key][0] >= 0) {
+                    $out .= substr($text, $sub[$key][0], $sub[$key][1] - $sub[$key][0]);
+                }
                 $i = $j + 1 + strlen($m[0]);
                 continue;
             }
@@ -370,7 +491,10 @@ final class Finder
             $this->err !== null => $tx->get('invalid'),
             $this->query === '' => '',
             $this->matches === [] => $tx->get('noResults'),
-            count($this->matches) >= self::MAX_MATCHES => $tx->get('matchesMore', ['current' => $this->current + 1, 'total' => count($this->matches)]),
+            count($this->matches) >= self::MAX_MATCHES => $tx->get('matchesMore', [
+                'current' => $this->current + 1,
+                'total' => count($this->matches),
+            ]),
             default => $tx->get('matches', ['current' => $this->current + 1, 'total' => count($this->matches)]),
         };
     }
@@ -379,9 +503,13 @@ final class Finder
     public function selectAll(Editor $ed): void
     {
         $this->search($ed);
-        if ($this->matches === []) { return; }
+        if ($this->matches === []) {
+            return;
+        }
         $sels = [];
-        foreach ($this->matches as $m) { $sels[] = $ed->newSel($m[0], $m[1]); }
+        foreach ($this->matches as $m) {
+            $sels[] = $ed->newSel($m[0], $m[1]);
+        }
         $ed->setSels($sels, Editor::REVEAL_FIT);
         $this->open = false;
         $ed->refocus = true;

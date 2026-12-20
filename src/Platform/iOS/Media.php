@@ -1,11 +1,13 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\iOS;
 
 use Closure;
 use MyPHP\Audio\Device;
-use MyPHP\Media\{Player, Track};
+use MyPHP\Media\Player;
+use MyPHP\Media\Track;
 use MyPHP\Native\AudioQueue;
 use MyPHP\Platform;
 
@@ -57,6 +59,7 @@ final class Media implements Platform\Media
     }
 
     public function addTicker(object $player, Closure $tick): void {}
+
     public function removeTicker(object $player): void {}
 
     public function awake(string $reason): Platform\Awake
@@ -71,7 +74,20 @@ final class Media implements Platform\Media
         return null;
     }
 
-    public function showNowPlaying(object $owner, array $handlers, string $path, float $duration, float $time, float $rate, bool $paused, int $index, int $count, int $chapter, int $chapters): void {}
+    public function showNowPlaying(
+        object $owner,
+        array $handlers,
+        string $path,
+        float $duration,
+        float $time,
+        float $rate,
+        bool $paused,
+        int $index,
+        int $count,
+        int $chapter,
+        int $chapters,
+    ): void {}
+
     public function endNowPlaying(object $owner): void {}
 
     public function jpeg(string $rgba, int $w, int $h, float $quality): string

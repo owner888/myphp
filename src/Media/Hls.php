@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Media;
@@ -18,7 +19,6 @@ use RuntimeException;
  */
 final class Hls implements Source, CacheMember
 {
-
     /** @var list<HlsStream> the variant's playlist, then the audio renditions' */
     private array $streams = [];
     /** @var list<Track> */
@@ -36,8 +36,10 @@ final class Hls implements Source, CacheMember
     private float $end = -INF;
 
     /** Reads the playlist at $url: a master playlist, or a media one; each request with $headers too (name => value: yt-dlp's http_headers). @param array<string, string> $headers */
-    public function __construct(public readonly string $url, public readonly array $headers = [])
-    {
+    public function __construct(
+        public readonly string $url,
+        public readonly array $headers = [],
+    ) {
         $this->share(new CacheBudget());
         $d = Download::get($url, $headers);
         $text = $d->text();
@@ -47,7 +49,9 @@ final class Hls implements Source, CacheMember
             [$variant, $renditions] = self::master($text, $d->effectiveUrl());
             $d = new Download($variant, headers: $headers);
             foreach ($renditions as $r) {
-                if (isset($r['URI'])) { $audio[] = [$r, new Download($r['URI'], headers: $headers)]; }
+                if (isset($r['URI'])) {
+                    $audio[] = [$r, new Download($r['URI'], headers: $headers)];
+                }
             }
             $text = $d->text();
         }
@@ -56,17 +60,38 @@ final class Hls implements Source, CacheMember
             $this->streams[] = new HlsStream($this, $pd->effectiveUrl(), $pd->text());
         }
         $muxed = array_values(array_filter($renditions, fn(array $r) => !isset($r['URI'])))[0] ?? null; // the variant's own sound, named
-        $named = array_filter($renditions, fn(array $r) => isset($r['URI']) && strcasecmp($r['DEFAULT'] ?? '', 'YES') === 0) !== [];
-        foreach ($this->streams as $stream) { $stream->start(); } // their first segments together
+        $named = array_filter(
+            $renditions,
+            fn(array $r) => isset($r['URI']) && strcasecmp($r['DEFAULT'] ?? '', 'YES') === 0,
+        ) !== [];
+        foreach ($this->streams as $stream) {
+            $stream->start();
+        } // their first segments together
         foreach ($this->streams as $k => $stream) {
             $own = [];
             [$tracks, $dseq, $ahead] = $stream->probe();
             $this->bases[$dseq] = min($this->bases[$dseq] ?? INF, $ahead); // the earliest of the streams at 0, as FFmpeg's start_time
             foreach ($tracks as $t) {
                 $r = $k === 0 ? ($t->type === Track::AUDIO ? $muxed : null) : $audio[$k - 1][0];
-                $default = $r === null ? ($t->type !== Track::AUDIO || !$named) : strcasecmp($r['DEFAULT'] ?? '', 'YES') === 0;
-                $own[$t->number] = $mine = new Track($k * 1000 + $t->number, $t->type, $t->codec, $t->private, $r['LANGUAGE'] ?? $t->language, $r['NAME'] ?? $t->name,
-                    $default, $t->frameDuration, $t->width, $t->height, $t->sampleRate, $t->channels, colors: $t->colors);
+                $default = $r === null
+                    ? $t->type !== Track::AUDIO || !$named
+                    : strcasecmp($r['DEFAULT'] ?? '', 'YES') === 0;
+                $own[$t->number] =
+                    $mine = new Track(
+                        ($k * 1000) + $t->number,
+                        $t->type,
+                        $t->codec,
+                        $t->private,
+                        $r['LANGUAGE'] ?? $t->language,
+                        $r['NAME'] ?? $t->name,
+                        $default,
+                        $t->frameDuration,
+                        $t->width,
+                        $t->height,
+                        $t->sampleRate,
+                        $t->channels,
+                        colors: $t->colors,
+                    );
                 $this->tracks[] = $mine;
                 $this->owner[spl_object_id($mine)] = $k;
             }
@@ -83,18 +108,28 @@ final class Hls implements Source, CacheMember
      */
     private static function master(string $text, string $url): array
     {
-        $media = []; $best = null; $inf = null;
+        $media = [];
+        $best = null;
+        $inf = null;
         foreach (preg_split('~\r?\n~', $text) as $line) {
             $line = trim($line);
-            if ($line === '') { continue; }
+            if ($line === '') {
+                continue;
+            }
             if (str_starts_with($line, '#EXT-X-MEDIA:')) {
                 $a = HlsStream::attributes(substr($line, 13));
-                if (isset($a['URI'])) { $a['URI'] = HlsStream::resolve($url, $a['URI']); } // the master's, not the variant's (Apple's are beside it, the variant in a folder)
-                if (($a['TYPE'] ?? '') === 'AUDIO') { $media[$a['GROUP-ID'] ?? ''][] = $a; }
+                if (isset($a['URI'])) {
+                    $a['URI'] = HlsStream::resolve($url, $a['URI']);
+                } // the master's, not the variant's (Apple's are beside it, the variant in a folder)
+                if (($a['TYPE'] ?? '') === 'AUDIO') {
+                    $media[$a['GROUP-ID'] ?? ''][] = $a;
+                }
             } elseif (str_starts_with($line, '#EXT-X-STREAM-INF:')) {
                 $inf = HlsStream::attributes(substr($line, 18));
             } elseif ($line[0] !== '#' && $inf !== null) {
-                if ($best === null || (int)($inf['BANDWIDTH'] ?? 0) > (int)($best[0]['BANDWIDTH'] ?? 0)) { $best = [$inf, HlsStream::resolve($url, $line)]; }
+                if ($best === null || (int) ($inf['BANDWIDTH'] ?? 0) > (int) ($best[0]['BANDWIDTH'] ?? 0)) {
+                    $best = [$inf, HlsStream::resolve($url, $line)];
+                }
                 $inf = null;
             }
         }
@@ -118,8 +153,12 @@ final class Hls implements Source, CacheMember
     {
         $t = $raw - ($this->bases[$dseq] ??= $raw - max($start, $this->end));
         if ($wrap > 0) {
-            while ($t < $start - $wrap / 2) { $t += $wrap; }
-            while ($t > $start + $wrap / 2) { $t -= $wrap; }
+            while ($t < ($start - ($wrap / 2))) {
+                $t += $wrap;
+            }
+            while ($t > ($start + ($wrap / 2))) {
+                $t -= $wrap;
+            }
         }
         $this->end = max($this->end, $t + $duration);
         return $t;
@@ -128,17 +167,21 @@ final class Hls implements Source, CacheMember
     /** $n bytes came, of a segment: the speed's. @internal Media\HlsStream */
     public function count(int $n): void
     {
-        $tick = (int)(microtime(true) * 10);
+        $tick = (int) (microtime(true) * 10);
         $this->arrivals[$tick] = ($this->arrivals[$tick] ?? 0) + $n;
-        if (count($this->arrivals) > 10) { $this->forget(); }
+        if (count($this->arrivals) > 10) {
+            $this->forget();
+        }
     }
 
     /** The tenths of a second before the last second, forgotten. */
     private function forget(): void
     {
-        $since = (int)(microtime(true) * 10) - 10;
+        $since = (int) (microtime(true) * 10) - 10;
         foreach ($this->arrivals as $tick => $n) {
-            if ($tick > $since) { break; }
+            if ($tick > $since) {
+                break;
+            }
             unset($this->arrivals[$tick]);
         }
     }
@@ -166,7 +209,9 @@ final class Hls implements Source, CacheMember
 
     public function resume(): void
     {
-        foreach ($this->streams as $s) { $s->resume(); }
+        foreach ($this->streams as $s) {
+            $s->resume();
+        }
     }
 
     /** Its segments go as they are read, not as the cache fills. */
@@ -179,7 +224,9 @@ final class Hls implements Source, CacheMember
     public function ahead(): int
     {
         $n = 0;
-        foreach ($this->streams as $s) { $n += $s->held(); }
+        foreach ($this->streams as $s) {
+            $n += $s->held();
+        }
         return $n;
     }
 
@@ -191,7 +238,7 @@ final class Hls implements Source, CacheMember
     public function speed(): float
     {
         $this->forget();
-        return (float)array_sum($this->arrivals);
+        return (float) array_sum($this->arrivals);
     }
 
     /** Whether it is live: a playlist that grows, of no end yet. */
@@ -220,10 +267,16 @@ final class Hls implements Source, CacheMember
     {
         $this->active = [];
         foreach ([$video, $audio] as $t) {
-            if ($t !== null && isset($this->owner[spl_object_id($t)])) { $this->active[$this->owner[spl_object_id($t)]] = true; }
+            if ($t !== null && isset($this->owner[spl_object_id($t)])) {
+                $this->active[$this->owner[spl_object_id($t)]] = true;
+            }
         }
-        if ($this->active === []) { $this->active = [0 => true]; }
-        foreach ($this->streams as $k => $s) { $s->activate(isset($this->active[$k])); }
+        if ($this->active === []) {
+            $this->active = [0 => true];
+        }
+        foreach ($this->streams as $k => $s) {
+            $s->activate(isset($this->active[$k]));
+        }
     }
 
     public function ready(): bool
@@ -238,14 +291,19 @@ final class Hls implements Source, CacheMember
 
     public function next(): ?Packet
     {
-        $best = null; $at = INF;
+        $best = null;
+        $at = INF;
         foreach (array_keys($this->active) as $k) {
             $p = $this->streams[$k]->peek();
             if ($p === null) {
-                if (!$this->streams[$k]->ended()) { return null; } // not here yet: the others wait for it, in the order of the times
+                if (!$this->streams[$k]->ended()) {
+                    return null;
+                } // not here yet: the others wait for it, in the order of the times
                 continue;
             }
-            if ($p->time < $at) { [$best, $at] = [$k, $p->time]; }
+            if ($p->time < $at) {
+                [$best, $at] = [$k, $p->time];
+            }
         }
         return $best === null ? null : $this->streams[$best]->take();
     }
@@ -253,7 +311,9 @@ final class Hls implements Source, CacheMember
     public function seek(float $seconds): void
     {
         $this->end = -INF;
-        foreach (array_keys($this->active) as $k) { $this->streams[$k]->seek($seconds); }
+        foreach (array_keys($this->active) as $k) {
+            $this->streams[$k]->seek($seconds);
+        }
     }
 
     public function keyframe(float $seconds): ?Packet

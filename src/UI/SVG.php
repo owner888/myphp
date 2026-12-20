@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -27,10 +28,12 @@ final class SVG
     /** The size the SVG says it has, its width and height or those of its viewBox, in points. */
     public readonly float $w, $h;
 
-    private function __construct(public readonly Doc $doc)
-    {
+    private function __construct(
+        public readonly Doc $doc,
+    ) {
         $this->id = ++self::$next;
-        $this->w = $doc->w; $this->h = $doc->h;
+        $this->w = $doc->w;
+        $this->h = $doc->h;
     }
 
     public static function parse(string $data): self
@@ -48,7 +51,9 @@ final class SVG
     public static function fromFile(string $path): self
     {
         $data = @file_get_contents($path);
-        if ($data === false) { throw new RuntimeException("cannot read SVG $path"); }
+        if ($data === false) {
+            throw new RuntimeException("cannot read SVG $path");
+        }
         return self::parse($data);
     }
 }

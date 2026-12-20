@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -27,7 +28,14 @@ use RuntimeException;
 final class Pcm implements Sound
 {
     /** PA_SAMPLE_FLOAT32LE, PA_CONTEXT_NOAUTOSPAWN, PA_CONTEXT_READY, PA_STREAM_READY, PA_STREAM_INTERPOLATE_TIMING | AUTO_TIMING_UPDATE | ADJUST_LATENCY, PA_SEEK_RELATIVE. */
-    private const PA_FLOAT32LE = 5, PA_NOAUTOSPAWN = 1, PA_CONTEXT_READY = 4, PA_STREAM_READY = 2, PA_FLAGS = 0x2 | 0x8 | 0x2000, PA_SEEK_RELATIVE = 0;
+    private const
+        PA_FLOAT32LE = 5,
+        PA_NOAUTOSPAWN = 1,
+        PA_CONTEXT_READY = 4,
+        PA_STREAM_READY = 2,
+        PA_FLAGS = 0x2 | 0x8 | 0x2000,
+        PA_SEEK_RELATIVE = 0
+    ;
     /** The states past which a context (FAILED, TERMINATED) or a stream (FAILED, TERMINATED) never gets ready. */
     private const PA_CONTEXT_FAILED = 5, PA_STREAM_FAILED = 3;
     /** Seconds the server is waited for to connect and make the stream. */
@@ -49,8 +57,12 @@ final class Pcm implements Sound
     private int $ahead, $frame;
     private bool $closed = false;
 
-    private function __construct(string $system, private readonly int $rate, int $channels, int $ahead)
-    {
+    private function __construct(
+        string $system,
+        private readonly int $rate,
+        int $channels,
+        int $ahead,
+    ) {
         [$this->system, $this->ahead, $this->frame] = [$system, $ahead, $channels * 4];
         self::$opened = $system;
     }
@@ -63,7 +75,7 @@ final class Pcm implements Sound
      */
     public static function open(int $rate, int $channels, float $ahead, string $name, ?string $device = null): self
     {
-        $frames = (int)round($ahead * $rate);
+        $frames = (int) round($ahead * $rate);
         if ($device !== null) {
             [$driver, $id] = explode('/', $device, 2) + [1 => ''];
             return match ($driver) {
@@ -118,19 +130,30 @@ final class Pcm implements Sound
             $until = microtime(true) + self::PA_WAIT;
             while (($st = $pa->pa_context_get_state($ctx)) !== self::PA_CONTEXT_READY) {
                 if ($st >= self::PA_CONTEXT_FAILED || microtime(true) > $until) {
-                    throw new RuntimeException('PulseAudio: connecting: ' . ($st >= self::PA_CONTEXT_FAILED ? $pa->pa_strerror($pa->pa_context_errno($ctx)) : 'no answer in ' . self::PA_WAIT . ' s'));
+                    throw new RuntimeException(
+                        'PulseAudio: connecting: '
+                        . (
+                            $st >= self::PA_CONTEXT_FAILED
+                                ? $pa->pa_strerror($pa->pa_context_errno($ctx))
+                                : 'no answer in ' . self::PA_WAIT . ' s'
+                        ),
+                    );
                 }
                 $pa->pa_mainloop_iterate($ml, 0, null);
                 usleep(1000);
             }
             $cb = function ($c, $info, int $eol, $data) use (&$out): void {
-                if ($eol === 0 && $info !== null) { $out['pulse/' . FFI::string($info->name)] = FFI::string($info->description); }
+                if ($eol === 0 && $info !== null) {
+                    $out['pulse/' . FFI::string($info->name)] = FFI::string($info->description);
+                }
             };
             $op = $pa->pa_context_get_sink_info_list($ctx, $cb, null);
             while ($op !== null && $pa->pa_operation_get_state($op) === 0) { // PA_OPERATION_RUNNING
                 $pa->pa_mainloop_iterate($ml, 1, null);
             }
-            if ($op !== null) { $pa->pa_operation_unref($op); }
+            if ($op !== null) {
+                $pa->pa_operation_unref($op);
+            }
         } finally {
             $pa->pa_context_disconnect($ctx);
             $pa->pa_context_unref($ctx);
@@ -147,7 +170,13 @@ final class Pcm implements Sound
         if (($e = $a->snd_device_name_hint(-1, 'pcm', FFI::addr($hints))) < 0) {
             throw new RuntimeException('ALSA: ' . $a->snd_strerror($e));
         }
-        $hint = fn($h, string $id): ?string => ($p = $a->snd_device_name_get_hint($h, $id)) === null ? null : (function () use ($a, $p): string { $s = FFI::string($p); $a->free($p); return $s; })();
+        $hint = fn($h, string $id): ?string => ($p = $a->snd_device_name_get_hint($h, $id)) === null
+            ? null
+            : (function () use ($a, $p): string {
+                $s = FFI::string($p);
+                $a->free($p);
+                return $s;
+            })();
         $out = [];
         for ($i = 0; $hints[$i] !== null; $i++) {
             $io = $hint($hints[$i], 'IOID');
@@ -215,21 +244,50 @@ final class Pcm implements Sound
         $out->context = $pa->pa_context_new($pa->pa_threaded_mainloop_get_api($out->loop), $name);
         $pa->pa_threaded_mainloop_lock($out->loop);
         try {
-            if ($pa->pa_context_connect($out->context, null, self::PA_NOAUTOSPAWN, null) < 0 || $pa->pa_threaded_mainloop_start($out->loop) < 0) {
+            if (
+                $pa->pa_context_connect($out->context, null, self::PA_NOAUTOSPAWN, null) < 0
+                || $pa->pa_threaded_mainloop_start($out->loop) < 0
+            ) {
                 throw new RuntimeException('PulseAudio: ' . $pa->pa_strerror($pa->pa_context_errno($out->context)));
             }
-            $out->await(fn(): int => $pa->pa_context_get_state($out->context), self::PA_CONTEXT_READY, self::PA_CONTEXT_FAILED, 'connecting');
+            $out->await(
+                fn(): int => $pa->pa_context_get_state($out->context),
+                self::PA_CONTEXT_READY,
+                self::PA_CONTEXT_FAILED,
+                'connecting',
+            );
             $spec = $pa->new('pa_sample_spec');
             [$spec->format, $spec->rate, $spec->channels] = [self::PA_FLOAT32LE, $rate, $channels];
             $frame = $channels * 4;
             $attr = $pa->new('pa_buffer_attr');
             // $frames ahead in all, asked for more every 10 ms; it starts once 10 ms are written, not once it holds all (a short end of a film after a seek would never start).
-            [$attr->maxlength, $attr->tlength, $attr->prebuf, $attr->minreq, $attr->fragsize] = [0xFFFFFFFF, $frames * $frame, intdiv($rate, 100) * $frame, intdiv($rate, 100) * $frame, 0xFFFFFFFF];
+            [$attr->maxlength, $attr->tlength, $attr->prebuf, $attr->minreq, $attr->fragsize] = [
+                0xFFFFFFFF,
+                $frames * $frame,
+                intdiv($rate, 100) * $frame,
+                intdiv($rate, 100) * $frame,
+                0xFFFFFFFF,
+            ];
             $out->h = $pa->pa_stream_new($out->context, $name, FFI::addr($spec), null);
-            if ($out->h === null || $pa->pa_stream_connect_playback($out->h, $sink === '' ? null : $sink, FFI::addr($attr), self::PA_FLAGS, null, null) < 0) {
+            if (
+                $out->h === null
+                || $pa->pa_stream_connect_playback(
+                    $out->h,
+                    $sink === '' ? null : $sink,
+                    FFI::addr($attr),
+                    self::PA_FLAGS,
+                    null,
+                    null,
+                ) < 0
+            ) {
                 throw new RuntimeException('PulseAudio: ' . $pa->pa_strerror($pa->pa_context_errno($out->context)));
             }
-            $out->await(fn(): int => $pa->pa_stream_get_state($out->h), self::PA_STREAM_READY, self::PA_STREAM_FAILED, 'opening the stream');
+            $out->await(
+                fn(): int => $pa->pa_stream_get_state($out->h),
+                self::PA_STREAM_READY,
+                self::PA_STREAM_FAILED,
+                'opening the stream',
+            );
         } catch (RuntimeException $e) {
             $pa->pa_threaded_mainloop_unlock($out->loop);
             $out->close();
@@ -246,7 +304,14 @@ final class Pcm implements Sound
         $until = microtime(true) + self::PA_WAIT;
         while (($st = $state()) !== $ready) {
             if ($st >= $failed || microtime(true) > $until) {
-                throw new RuntimeException("PulseAudio: $doing: " . ($st >= $failed ? $pa->pa_strerror($pa->pa_context_errno($this->context)) : 'no answer in ' . self::PA_WAIT . ' s'));
+                throw new RuntimeException(
+                    "PulseAudio: $doing: "
+                    . (
+                        $st >= $failed
+                            ? $pa->pa_strerror($pa->pa_context_errno($this->context))
+                            : 'no answer in ' . self::PA_WAIT . ' s'
+                    ),
+                );
             }
             $pa->pa_threaded_mainloop_unlock($this->loop);
             usleep(1000);
@@ -259,10 +324,27 @@ final class Pcm implements Sound
     {
         $a = self::alsaFfi() ?? throw new RuntimeException('ALSA: ' . self::$alsaFailed);
         $pcm = $a->new('void*');
-        if (($e = $a->snd_pcm_open(FFI::addr($pcm), $device === '' ? 'default' : $device, self::SND_PLAYBACK, self::SND_NONBLOCK)) < 0) {
+        if (
+            ($e = $a->snd_pcm_open(
+                FFI::addr($pcm),
+                $device === '' ? 'default' : $device,
+                self::SND_PLAYBACK,
+                self::SND_NONBLOCK,
+            )) < 0
+        ) {
             throw new RuntimeException('ALSA: ' . $a->snd_strerror($e));
         }
-        if (($e = $a->snd_pcm_set_params($pcm, self::SND_FLOAT_LE, self::SND_INTERLEAVED, $channels, $rate, 1, (int)round($frames * 1e6 / $rate))) < 0) {
+        if (
+            ($e = $a->snd_pcm_set_params(
+                $pcm,
+                self::SND_FLOAT_LE,
+                self::SND_INTERLEAVED,
+                $channels,
+                $rate,
+                1,
+                (int) round(($frames * 1e6) / $rate),
+            )) < 0
+        ) {
             $a->snd_pcm_close($pcm);
             throw new RuntimeException('ALSA: ' . $a->snd_strerror($e));
         }
@@ -315,10 +397,10 @@ final class Pcm implements Sound
         }
         $n = self::$alsa->snd_pcm_avail_update($this->h);
         if ($n < 0) { // an underrun: prepared again, all of it free
-            $this->recover((int)$n);
+            $this->recover((int) $n);
             return $this->ahead;
         }
-        return min((int)$n, $this->ahead);
+        return min((int) $n, $this->ahead);
     }
 
     /** Plays $pcm (whole frames) after what it was written, at most room() of them; throws as the device failed. */
@@ -330,7 +412,9 @@ final class Pcm implements Sound
             $st = $pa->pa_stream_write($this->h, $pcm, strlen($pcm), null, 0, self::PA_SEEK_RELATIVE); // copied
             $pa->pa_threaded_mainloop_unlock($this->loop);
             if ($st < 0) {
-                throw new RuntimeException('audio: PulseAudio: ' . $pa->pa_strerror($pa->pa_context_errno($this->context)));
+                throw new RuntimeException(
+                    'audio: PulseAudio: ' . $pa->pa_strerror($pa->pa_context_errno($this->context)),
+                );
             }
             return;
         }
@@ -342,7 +426,7 @@ final class Pcm implements Sound
                 return; // full after all: what was not taken is dropped, as late
             }
             if ($n < 0) {
-                $this->recover((int)$n);
+                $this->recover((int) $n);
                 continue;
             }
             $pcm = substr($pcm, $n * $this->frame);
@@ -355,17 +439,18 @@ final class Pcm implements Sound
     {
         if ($this->system === 'PulseAudio') {
             $pa = self::$pa;
-            $us = $pa->new('uint64_t'); $negative = $pa->new('int');
+            $us = $pa->new('uint64_t');
+            $negative = $pa->new('int');
             $pa->pa_threaded_mainloop_lock($this->loop);
             $st = $pa->pa_stream_get_latency($this->h, FFI::addr($us), FFI::addr($negative));
             $pa->pa_threaded_mainloop_unlock($this->loop);
             if ($st < 0) { // no timing yet (PA_ERR_NODATA)
                 return null;
             }
-            return $negative->cdata !== 0 ? 0 : (int)round($us->cdata * $this->rate / 1e6);
+            return $negative->cdata !== 0 ? 0 : (int) round(($us->cdata * $this->rate) / 1e6);
         }
         $d = self::$alsa->new('long');
-        return self::$alsa->snd_pcm_delay($this->h, FFI::addr($d)) < 0 ? 0 : max(0, (int)$d->cdata);
+        return self::$alsa->snd_pcm_delay($this->h, FFI::addr($d)) < 0 ? 0 : max(0, (int) $d->cdata);
     }
 
     /** Drops what it holds, unheard. */
@@ -375,7 +460,9 @@ final class Pcm implements Sound
             $pa = self::$pa;
             $pa->pa_threaded_mainloop_lock($this->loop);
             $op = $pa->pa_stream_flush($this->h, null, null);
-            if ($op !== null) { $pa->pa_operation_unref($op); }
+            if ($op !== null) {
+                $pa->pa_operation_unref($op);
+            }
             $pa->pa_threaded_mainloop_unlock($this->loop);
             return;
         }

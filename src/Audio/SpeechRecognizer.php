@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Audio;
@@ -16,6 +17,7 @@ use RuntimeException;
 final class SpeechRecognizer
 {
     private const int PCM_FORMAT_INT16 = 3; // AVAudioPCMFormatInt16
+
     private $recognizer = null;
     private $request = null;
     private $task = null;
@@ -24,17 +26,26 @@ final class SpeechRecognizer
     private ?Closure $onResult;
     private ?Closure $onError;
 
-    private function __construct(public readonly string $locale, public readonly int $sampleRate, ?Closure $onResult, ?Closure $onError)
-    {
+    private function __construct(
+        public readonly string $locale,
+        public readonly int $sampleRate,
+        ?Closure $onResult,
+        ?Closure $onError,
+    ) {
         $this->onResult = $onResult;
         $this->onError = $onError;
     }
 
-    public static function supported(): bool { return App::isMacOS() && php_uname('m') === 'arm64'; }
+    public static function supported(): bool
+    {
+        return App::isMacOS() && php_uname('m') === 'arm64';
+    }
 
     private static function boot(): void
     {
-        if (!self::supported()) { throw new RuntimeException('speech recognition is supported on Apple Silicon macOS only'); }
+        if (!self::supported()) {
+            throw new RuntimeException('speech recognition is supported on Apple Silicon macOS only');
+        }
         ObjC::boot(['Foundation', 'AVFoundation', 'Speech']);
     }
 
@@ -54,7 +65,9 @@ final class SpeechRecognizer
     /** Prompts only when undecided; poll permission() from an App::go fiber. */
     public static function requestPermission(): void
     {
-        if (self::permission() !== CapturePermission::NotDetermined) { return; }
+        if (self::permission() !== CapturePermission::NotDetermined) {
+            return;
+        }
         ObjC::msg('v:p', ObjC::cls('SFSpeechRecognizer'), 'requestAuthorization:', ObjC::noopBlock());
     }
 
@@ -63,15 +76,21 @@ final class SpeechRecognizer
      * @param Closure(string, bool): void $onResult receives ($text, $isFinal) on the main thread
      * @param ?Closure(string): void $onError receives error message on the main thread
      */
-    public static function open(string $locale, Closure $onResult, ?Closure $onError = null, int $sampleRate = 16000): self
-    {
+    public static function open(
+        string $locale,
+        Closure $onResult,
+        ?Closure $onError = null,
+        int $sampleRate = 16000,
+    ): self {
         self::boot();
         if (self::permission() !== CapturePermission::Authorized) {
             throw new RuntimeException('speech: speech recognition permission is not authorized');
         }
         $loc = ObjC::msg('p:p', ObjC::cls('NSLocale'), 'localeWithLocaleIdentifier:', ObjC::str($locale));
         $rec = ObjC::msg('p:p', ObjC::alloc('SFSpeechRecognizer'), 'initWithLocale:', $loc);
-        if ($rec === null) { throw new RuntimeException("speech: unsupported locale \"$locale\""); }
+        if ($rec === null) {
+            throw new RuntimeException("speech: unsupported locale \"$locale\"");
+        }
         if (!ObjC::msg('b:', $rec, 'isAvailable')) {
             ObjC::msg('v:', $rec, 'release');
             throw new RuntimeException("speech: recognizer unavailable for \"$locale\"");
@@ -89,7 +108,15 @@ final class SpeechRecognizer
         }
 
         // AVAudioFormat: signed 16-bit mono PCM at $sampleRate Hz.
-        $fmt = ObjC::msg('p:LdLb', ObjC::alloc('AVAudioFormat'), 'initWithCommonFormat:sampleRate:channels:interleaved:', self::PCM_FORMAT_INT16, (float)$sampleRate, 1, false);
+        $fmt = ObjC::msg(
+            'p:LdLb',
+            ObjC::alloc('AVAudioFormat'),
+            'initWithCommonFormat:sampleRate:channels:interleaved:',
+            self::PCM_FORMAT_INT16,
+            (float) $sampleRate,
+            1,
+            false,
+        );
         if ($fmt === null) {
             ObjC::msg('v:', $req, 'release');
             ObjC::msg('v:', $rec, 'release');
@@ -102,25 +129,31 @@ final class SpeechRecognizer
         $self->format = $fmt;
 
         $owner = \WeakReference::create($self);
-        $block = ObjC::block('pp', static function ($result, $error) use ($owner): void {
-            $s = $owner->get();
-            if ($s === null || $s->closed) { return; }
-            if ($result !== null) {
-                $best = ObjC::msg('p:', $result, 'bestTranscription');
-                $str = $best !== null ? ObjC::phpStr(ObjC::msg('p:', $best, 'formattedString')) : '';
-                $final = ObjC::msg('b:', $result, 'isFinal');
-                if ($s->onResult !== null) {
-                    ($s->onResult)($str, $final);
+        $block = ObjC::block(
+            'pp',
+            static function ($result, $error) use ($owner): void {
+                $s = $owner->get();
+                if ($s === null || $s->closed) {
+                    return;
+                }
+                if ($result !== null) {
+                    $best = ObjC::msg('p:', $result, 'bestTranscription');
+                    $str = $best !== null ? ObjC::phpStr(ObjC::msg('p:', $best, 'formattedString')) : '';
+                    $final = ObjC::msg('b:', $result, 'isFinal');
+                    if ($s->onResult !== null) {
+                        ($s->onResult)($str, $final);
+                        \MyPHP\UI\Reactive\Observer::sync();
+                    }
+                    return;
+                }
+                if ($error !== null && $s->onError !== null) {
+                    $desc = ObjC::phpStr(ObjC::msg('p:', $error, 'localizedDescription'));
+                    ($s->onError)($desc);
                     \MyPHP\UI\Reactive\Observer::sync();
                 }
-                return;
-            }
-            if ($error !== null && $s->onError !== null) {
-                $desc = ObjC::phpStr(ObjC::msg('p:', $error, 'localizedDescription'));
-                ($s->onError)($desc);
-                \MyPHP\UI\Reactive\Observer::sync();
-            }
-        }, once: false);
+            },
+            once: false,
+        );
 
         $task = ObjC::msg('p:pp', $rec, 'recognitionTaskWithRequest:resultHandler:', $req, $block);
         if ($task === null) {
@@ -135,11 +168,23 @@ final class SpeechRecognizer
     /** Appends raw little-endian mono PCM16 bytes matching $this->sampleRate. */
     public function appendPCM(string $pcm): void
     {
-        if ($this->closed || $pcm === '') { return; }
+        if ($this->closed || $pcm === '') {
+            return;
+        }
         $frames = intdiv(strlen($pcm), 2);
-        if ($frames === 0) { return; }
-        $buf = ObjC::msg('p:pL', ObjC::alloc('AVAudioPCMBuffer'), 'initWithPCMFormat:frameCapacity:', $this->format, $frames);
-        if ($buf === null) { return; }
+        if ($frames === 0) {
+            return;
+        }
+        $buf = ObjC::msg(
+            'p:pL',
+            ObjC::alloc('AVAudioPCMBuffer'),
+            'initWithPCMFormat:frameCapacity:',
+            $this->format,
+            $frames,
+        );
+        if ($buf === null) {
+            return;
+        }
         ObjC::msg('v:L', $buf, 'setFrameLength:', $frames);
         $channels = ObjC::msg('p:', $buf, 'int16ChannelData');
         if ($channels !== null) {
@@ -163,20 +208,36 @@ final class SpeechRecognizer
 
     public function close(): void
     {
-        if ($this->closed) { return; }
+        if ($this->closed) {
+            return;
+        }
         $this->closed = true;
         $this->onResult = null;
         $this->onError = null;
-        if ($this->request !== null) { ObjC::msg('v:', $this->request, 'endAudio'); }
+        if ($this->request !== null) {
+            ObjC::msg('v:', $this->request, 'endAudio');
+        }
         if ($this->task !== null) {
             ObjC::msg('v:', $this->task, 'cancel');
             ObjC::msg('v:', $this->task, 'release');
             $this->task = null;
         }
-        if ($this->request !== null) { ObjC::msg('v:', $this->request, 'release'); $this->request = null; }
-        if ($this->format !== null) { ObjC::msg('v:', $this->format, 'release'); $this->format = null; }
-        if ($this->recognizer !== null) { ObjC::msg('v:', $this->recognizer, 'release'); $this->recognizer = null; }
+        if ($this->request !== null) {
+            ObjC::msg('v:', $this->request, 'release');
+            $this->request = null;
+        }
+        if ($this->format !== null) {
+            ObjC::msg('v:', $this->format, 'release');
+            $this->format = null;
+        }
+        if ($this->recognizer !== null) {
+            ObjC::msg('v:', $this->recognizer, 'release');
+            $this->recognizer = null;
+        }
     }
 
-    public function __destruct() { $this->close(); }
+    public function __destruct()
+    {
+        $this->close();
+    }
 }

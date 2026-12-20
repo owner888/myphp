@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Terminal\Vt;
@@ -36,19 +37,28 @@ final class DeferredClipboardRead
             if ($second === false) {
                 return false;
             }
-            [$this->kitty, $this->prefix, $this->terminator, $this->refusal] = [false, substr($p, 0, $second + 1), substr($p, $second + 1), $p];
+            [$this->kitty, $this->prefix, $this->terminator, $this->refusal] = [
+                false,
+                substr($p, 0, $second + 1),
+                substr($p, $second + 1),
+                $p,
+            ];
             return true;
         }
         if (str_starts_with($p, "\x1b]5522;type=read:status=")) {
             $this->kitty = true;
             $this->refusal = $p;
-            $this->terminator = str_ends_with($p, "\x1b\\") ? "\x1b\\" : (str_ends_with($p, "\x07") ? "\x07" : "\x1b\\");
+            $this->terminator = str_ends_with($p, "\x1b\\")
+                ? "\x1b\\"
+                : (str_ends_with($p, "\x07") ? "\x07" : "\x1b\\");
             $this->id = '';
             if (($i = strpos($p, ':id=')) !== false) {
                 $rest = substr($p, $i + 4);
                 $this->id = substr($rest, 0, strcspn($rest, ":\x1b\x07"));
             }
-            if (str_contains($p, ':loc=primary')) { $this->primary = true; }
+            if (str_contains($p, ':loc=primary')) {
+                $this->primary = true;
+            }
             return true;
         }
         return false;
@@ -61,14 +71,20 @@ final class DeferredClipboardRead
             return $this->prefix . base64_encode($contents['text/plain'] ?? '') . $this->terminator;
         }
         // As ReadSuccess.encode in Ghostty's response.zig: an OK packet, the listing when asked for, the representations in the order asked as DATA packets, DONE; loc only on OK, no password.
-        $packet = fn(string $status, bool $loc): string => "\x1b]5522;type=read:status=$status" . ($loc && $this->primary ? ':loc=primary' : '') . ($this->id !== '' ? ":id={$this->id}" : '');
+        $packet = fn(string $status, bool $loc): string => (
+            "\x1b]5522;type=read:status=$status"
+            . ($loc && $this->primary ? ':loc=primary' : '')
+            . ($this->id !== '' ? ":id={$this->id}" : '')
+        );
         $out = $packet('OK', true) . $this->terminator;
         if ($this->list) {
             $out .= $packet('DATA', false) . ':mime=' . base64_encode('.');
             if ($available !== []) { // the types joined by spaces with a newline, whole types only
                 $raw = '';
                 foreach ($available as $i => $mime) {
-                    if (strlen($raw) + ($i > 0 ? 1 : 0) + strlen($mime) + 1 > self::CHUNK) { break; }
+                    if ((strlen($raw) + ($i > 0 ? 1 : 0) + strlen($mime) + 1) > self::CHUNK) {
+                        break;
+                    }
                     $raw .= ($i > 0 ? ' ' : '') . $mime;
                 }
                 $out .= ';' . base64_encode($raw . "\n");
@@ -78,7 +94,13 @@ final class DeferredClipboardRead
         foreach ($this->mimes as $mime) {
             $data = $contents[$mime] ?? '';
             for ($i = 0; $i < strlen($data); $i += self::CHUNK) {
-                $out .= $packet('DATA', false) . ':mime=' . base64_encode($mime) . ';' . base64_encode(substr($data, $i, self::CHUNK)) . $this->terminator;
+                $out .=
+                    $packet('DATA', false)
+                    . ':mime='
+                    . base64_encode($mime)
+                    . ';'
+                    . base64_encode(substr($data, $i, self::CHUNK))
+                    . $this->terminator;
             }
         }
         return $out . $packet('DONE', false) . $this->terminator;

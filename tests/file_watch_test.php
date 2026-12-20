@@ -1,4 +1,5 @@
 <?php
+
 // File watches: the scan against a fake backend,
 // whose notices the tests send, then the system's (inotify on Linux,
 // FSEvents on macOS, ReadDirectoryChangesW on Windows) on a real directory;
@@ -7,8 +8,23 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\{App, ErrWatchLimit, FileEvent, FileOp, FileWatcher, FileWatchOptions};
-use MyPHP\Native\FileWatch\{Backend, Backends, DirectoryChanges, FsError, FsEvents, Hints, Notice, Overflow, Scan, Target, Unsupported};
+use MyPHP\App;
+use MyPHP\ErrWatchLimit;
+use MyPHP\FileEvent;
+use MyPHP\FileOp;
+use MyPHP\FileWatcher;
+use MyPHP\FileWatchOptions;
+use MyPHP\Native\FileWatch\Backend;
+use MyPHP\Native\FileWatch\Backends;
+use MyPHP\Native\FileWatch\DirectoryChanges;
+use MyPHP\Native\FileWatch\FsError;
+use MyPHP\Native\FileWatch\FsEvents;
+use MyPHP\Native\FileWatch\Hints;
+use MyPHP\Native\FileWatch\Notice;
+use MyPHP\Native\FileWatch\Overflow;
+use MyPHP\Native\FileWatch\Scan;
+use MyPHP\Native\FileWatch\Target;
+use MyPHP\Native\FileWatch\Unsupported;
 
 /** A backend whose notices the test sends. */
 final class FakeFileWatch implements Backend
@@ -31,23 +47,36 @@ final class FakeFileWatch implements Backend
     public function add(Target $t): void
     {
         if ($t->subtree && !self::$subtree || !$t->directory && self::$noFiles) {
-            throw new Unsupported;
+            throw new Unsupported();
         }
-        if (self::$addHook !== null) { (self::$addHook)($t); }
-        if ($this->hook !== null) { ($this->hook)($t); }
+        if (self::$addHook !== null) {
+            (self::$addHook)($t);
+        }
+        if ($this->hook !== null) {
+            ($this->hook)($t);
+        }
         $this->targets[$t->id] = $t;
     }
 
-    public function remove(int $id): void { unset($this->targets[$id]); }
+    public function remove(int $id): void
+    {
+        unset($this->targets[$id]);
+    }
 
     public function poll(float $timeout): array
     {
-        if ($this->queue === [] && $timeout > 0) { usleep((int)(min($timeout, 0.005) * 1e6)); }
+        if ($this->queue === [] && $timeout > 0) {
+            usleep((int) (min($timeout, 0.005) * 1e6));
+        }
         [$q, $this->queue] = [$this->queue, []];
         return $q;
     }
 
-    public function close(): void { $this->closed = true; $this->targets = []; }
+    public function close(): void
+    {
+        $this->closed = true;
+        $this->targets = [];
+    }
 }
 
 /** A temporary directory, removed at the end. */
@@ -62,7 +91,11 @@ function watchDir(): string
 /** Sends $n for the target at $path, found by path. */
 function watchNotice(FileWatcher $w, string $path, Notice $n): void
 {
-    $want = match ($path) { '.' => $w->root(), '..' => dirname($w->root()), default => $w->root() . '/' . $path };
+    $want = match ($path) {
+        '.' => $w->root(),
+        '..' => dirname($w->root()),
+        default => $w->root() . '/' . $path,
+    };
     foreach (FakeFileWatch::$last->targets as $t) {
         if ($t->path === $want) {
             FakeFileWatch::$last->queue[] = new Notice($t->id, $n->kind, $n->name, $n->err);
@@ -87,7 +120,10 @@ function watchNext(FileWatcher $w): ?FileEvent
     $k = spl_object_id($w);
     while (($GLOBALS['watchPending'][$k] ?? []) === []) {
         $batch = $w->next(2);
-        if ($batch === null || $batch === []) { check(false, 'no batch: ' . json_encode($batch)); return null; }
+        if ($batch === null || $batch === []) {
+            check(false, 'no batch: ' . json_encode($batch));
+            return null;
+        }
         $GLOBALS['watchPending'][$k] = $batch;
     }
     return array_shift($GLOBALS['watchPending'][$k]);
@@ -104,8 +140,13 @@ function ev(FileOp $op, string $path, bool $isDir = false, string $old = ''): Fi
     return new FileEvent($op, $path, $old, $isDir);
 }
 
-Backends::$fake = fn() => FakeFileWatch::$last = new FakeFileWatch;
-$noDebounce = fn(bool $recursive = false, ?\Closure $ignore = null, int $max = 0) => new FileWatchOptions(recursive: $recursive, ignore: $ignore, debounce: -1, maxEntries: $max);
+Backends::$fake = fn() => FakeFileWatch::$last = new FakeFileWatch();
+$noDebounce = fn(bool $recursive = false, ?\Closure $ignore = null, int $max = 0) => new FileWatchOptions(
+    recursive: $recursive,
+    ignore: $ignore,
+    debounce: -1,
+    maxEntries: $max,
+);
 
 (function () use ($noDebounce) {
     // The life of a watch.
@@ -113,7 +154,7 @@ $noDebounce = fn(bool $recursive = false, ?\Closure $ignore = null, int $max = 0
     $w = App::watchFiles($dir . '/.', $noDebounce());
     same($dir, $w->root(), 'the root, resolved');
     file_put_contents("$dir/a", 'hello');
-    watchNotice($w, '.', new Notice);
+    watchNotice($w, '.', new Notice());
     // Directories written are not reported: their entries are.
     same(watchJson([ev(FileOp::FileCreate, 'a')]), watchJson($w->next(2)), 'a batch');
     same([], $w->next(0), 'no batch yet');
@@ -129,15 +170,32 @@ $noDebounce = fn(bool $recursive = false, ?\Closure $ignore = null, int $max = 0
     FakeFileWatch::$last->queue[] = new Notice(99999, err: new \RuntimeException('retired target'));
     same([], $w->next(0.025), 'a stale failure does not stop the watch');
     $w->close();
-    foreach ([fn() => App::watchFiles(watchDir(), new FileWatchOptions(maxEntries: -1)), fn() => App::watchFiles('')] as $bad) {
-        try { $bad(); check(false, 'accepted'); } catch (\InvalidArgumentException) { check(true, 'rejected'); }
+    foreach ([
+        fn() => App::watchFiles(watchDir(), new FileWatchOptions(maxEntries: -1)),
+        fn() => App::watchFiles(''),
+    ] as $bad) {
+        try {
+            $bad();
+            check(false, 'accepted');
+        } catch (\InvalidArgumentException) {
+            check(true, 'rejected');
+        }
     }
     $w = App::watchFiles(watchDir(), new FileWatchOptions(debounce: 1, maxDelay: 0.001));
-    same(1.0, \Closure::bind(fn() => $this->maxDelay, $w, FileWatcher::class)(), 'a maxDelay shorter than the debounce is the debounce');
+    same(
+        1.0,
+        \Closure::bind(fn() => $this->maxDelay, $w, FileWatcher::class)(),
+        'a maxDelay shorter than the debounce is the debounce',
+    );
     $w->close();
     $dir = watchDir();
     mkdir("$dir/a/b", 0777, true);
-    try { App::watchFiles($dir, $noDebounce(true, null, 2)); check(false, 'limit'); } catch (ErrWatchLimit) { check(true, 'the entry limit'); }
+    try {
+        App::watchFiles($dir, $noDebounce(true, null, 2));
+        check(false, 'limit');
+    } catch (ErrWatchLimit) {
+        check(true, 'the entry limit');
+    }
 })();
 
 (function () use ($noDebounce) {
@@ -154,7 +212,9 @@ $noDebounce = fn(bool $recursive = false, ?\Closure $ignore = null, int $max = 0
         watchNotice($w, '.', new Notice(kind: Notice::CREATE, name: "c$i"));
     }
     $seen = 0;
-    while ($seen < 20 && ($b = $w->next(2)) !== null && $b !== []) { $seen += count($b); }
+    while ($seen < 20 && ($b = $w->next(2)) !== null && $b !== []) {
+        $seen += count($b);
+    }
     same(20, $seen, 'every event');
     $w->close();
 })();
@@ -181,21 +241,38 @@ $noDebounce = fn(bool $recursive = false, ?\Closure $ignore = null, int $max = 0
                 $path = "$dir/entry";
                 $create = fn(string $p) => $isDir ? mkdir($p) : file_put_contents($p, 'data');
                 $raced = false;
-                FakeFileWatch::$last->hook = function (Target $t) use (&$raced, $w, $path, $replace, $isDir, $create, $dir): void {
-                    if ($t->path !== $w->root() . '/entry' || $raced) { return; }
+                FakeFileWatch::$last->hook = function (Target $t) use (
+                    &$raced,
+                    $w,
+                    $path,
+                    $replace,
+                    $isDir,
+                    $create,
+                    $dir,
+                ): void {
+                    if ($t->path !== $w->root() . '/entry' || $raced) {
+                        return;
+                    }
                     $raced = true;
-                    if (!$replace) { removeTree($path); return; }
+                    if (!$replace) {
+                        removeTree($path);
+                        return;
+                    }
                     $create("$dir/replacement");
-                    if ($isDir) { rename($path, watchDir() . '/retired'); }
+                    if ($isDir) {
+                        rename($path, watchDir() . '/retired');
+                    }
                     rename("$dir/replacement", $path);
                 };
                 $create($path);
                 watchNotice($w, '.', new Notice(kind: Notice::CREATE, name: 'entry'));
                 // An entry removed meanwhile was never there.
-                while ($replace && ($e = watchNext($w)) !== null && $e->path !== 'entry') {}
+                while ($replace && ($e = watchNext($w)) !== null && $e->path !== 'entry') {
+                }
                 touch("$dir/later");
                 watchNotice($w, '.', new Notice(kind: Notice::CREATE, name: 'later'));
-                while (($e = watchNext($w)) !== null && !($e->path === 'later' && $e->op === FileOp::FileCreate)) {}
+                while (($e = watchNext($w)) !== null && !($e->path === 'later' && $e->op === FileOp::FileCreate)) {
+                }
                 check($e !== null && $raced, "enrollment race: $name");
                 $w->close();
             }
@@ -217,10 +294,10 @@ $noDebounce = fn(bool $recursive = false, ?\Closure $ignore = null, int $max = 0
     file_put_contents("$dir/b/c", 'seen');
     watchNotice($w, 'b', new Notice(kind: Notice::WRITE, name: 'c'));
     same(watchJson(ev(FileOp::FileWrite, 'b/c')), watchJson(watchNext($w)), 'the file notified');
-    watchNotice($w, 'd', new Notice);
+    watchNotice($w, 'd', new Notice());
     same(watchJson(ev(FileOp::FileCreate, 'd/f')), watchJson(watchNext($w)), 'the directory notified');
     // Losing changes looks at everything.
-    FakeFileWatch::$last->queue[] = new Notice(err: new Overflow);
+    FakeFileWatch::$last->queue[] = new Notice(err: new Overflow());
     same(watchJson(ev(FileOp::FileWrite, 'a')), watchJson(watchNext($w)), 'an overflow');
     $w->close();
 })();
@@ -262,7 +339,16 @@ $noDebounce = fn(bool $recursive = false, ?\Closure $ignore = null, int $max = 0
         same(watchJson(ev(FileOp::FileCreate, 'a/f')), watchJson(watchNext($w)), 'everything looked at');
         same([$dir], watchTargets(), 'the root enrolled again');
         watchNotice($w, '.', new Notice(name: '../x'));
-        try { $w->next(1); check(false, 'a name out of the tree'); } catch (\RuntimeException $e) { same('myphp: invalid name in a file watch notice', $e->getMessage(), 'a name out of the tree ends the watch'); }
+        try {
+            $w->next(1);
+            check(false, 'a name out of the tree');
+        } catch (\RuntimeException $e) {
+            same(
+                'myphp: invalid name in a file watch notice',
+                $e->getMessage(),
+                'a name out of the tree ends the watch',
+            );
+        }
         $w->close();
     } finally {
         FakeFileWatch::$subtree = false;
@@ -276,7 +362,11 @@ $noDebounce = fn(bool $recursive = false, ?\Closure $ignore = null, int $max = 0
     $old = ['a' => \MyPHP\Native\FileWatch\Fs::lstat("$dir/a")];
     rename("$dir/a", "$dir/b");
     $events = Scan::diff($old, ['b' => \MyPHP\Native\FileWatch\Fs::lstat("$dir/b")], ['a' => true]);
-    same(watchJson([ev(FileOp::FileRename, 'b', false, 'a'), ev(FileOp::FileWrite, 'b')]), watchJson($events), 'a rename, then a write');
+    same(
+        watchJson([ev(FileOp::FileRename, 'b', false, 'a'), ev(FileOp::FileWrite, 'b')]),
+        watchJson($events),
+        'a rename, then a write',
+    );
 })();
 
 (function () {
@@ -287,7 +377,11 @@ $noDebounce = fn(bool $recursive = false, ?\Closure $ignore = null, int $max = 0
     file_put_contents("$dir/.doc.tmp", 'new');
     rename("$dir/.doc.tmp", "$dir/doc");
     $events = Scan::diff($old, ['doc' => \MyPHP\Native\FileWatch\Fs::lstat("$dir/doc")], []);
-    same(watchJson([ev(FileOp::FileWrite, 'doc')]), watchJson($events), 'replaced at its path: written, not removed and created');
+    same(
+        watchJson([ev(FileOp::FileWrite, 'doc')]),
+        watchJson($events),
+        'replaced at its path: written, not removed and created',
+    );
 })();
 
 (function () use ($noDebounce) {
@@ -310,21 +404,35 @@ $noDebounce = fn(bool $recursive = false, ?\Closure $ignore = null, int $max = 0
 
 (function () {
     // A directory of many files renamed pairs them by identity, not by comparing every entry with every other; a hard link stays unpaired.
-    $before = ['d' => [1, 1, 0o040755, 0, 0]]; $after = ['e' => [1, 1, 0o040755, 0, 0]];
-    for ($i = 0; $i < 20000; $i++) { $before["d/$i"] = $after["e/$i"] = [1, 10 + $i, 0o100644, 1, 1]; }
+    $before = ['d' => [1, 1, 0o040755, 0, 0]];
+    $after = ['e' => [1, 1, 0o040755, 0, 0]];
+    for ($i = 0; $i < 20000; $i++) {
+        $before["d/$i"] = $after["e/$i"] = [1, 10 + $i, 0o100644, 1, 1];
+    }
     $t = hrtime(true);
     $events = Scan::diff($before, $after, []);
     $ms = (hrtime(true) - $t) / 1e6;
-    check(count($events) === 1 && $events[0]->op === FileOp::FileRename && $events[0]->path === 'e' && $ms < 2000, sprintf('20,000 files renamed with their directory: the directory\'s rename, in %.0f ms', $ms));
+    check(
+        count($events) === 1 && $events[0]->op === FileOp::FileRename && $events[0]->path === 'e' && $ms < 2000,
+        sprintf('20,000 files renamed with their directory: the directory\'s rename, in %.0f ms', $ms),
+    );
     $linked = ['a' => [1, 5, 0o100644, 1, 1], 'b' => [1, 5, 0o100644, 1, 1]];
-    same(watchJson([ev(FileOp::FileRemove, 'a'), ev(FileOp::FileCreate, 'c')]), watchJson(Scan::diff($linked, ['b' => $linked['b'], 'c' => $linked['a']], [])), 'a hard link: removed and created, not renamed');
+    same(
+        watchJson([ev(FileOp::FileRemove, 'a'), ev(FileOp::FileCreate, 'c')]),
+        watchJson(Scan::diff($linked, ['b' => $linked['b'], 'c' => $linked['a']], [])),
+        'a hard link: removed and created, not renamed',
+    );
 })();
 
 (function () {
     // A file system such as ext4 gives a freed inode to the next file created: a directory replaced by a symlink with its inode is a removal and a creation, not a write.
     $before = ['a' => [1, 2, 0o040700, 0, 0], 'a/f' => [1, 3, 0o100644, 0, 0]];
     $after = ['a' => [1, 2, 0o120777, 0, 0]];
-    same(watchJson([ev(FileOp::FileRemove, 'a', true), ev(FileOp::FileCreate, 'a'), ev(FileOp::FileRemove, 'a/f')]), watchJson(Scan::diff($before, $after, [])), 'a directory, then a symlink with its inode');
+    same(
+        watchJson([ev(FileOp::FileRemove, 'a', true), ev(FileOp::FileCreate, 'a'), ev(FileOp::FileRemove, 'a/f')]),
+        watchJson(Scan::diff($before, $after, [])),
+        'a directory, then a symlink with its inode',
+    );
 })();
 
 (function () use ($noDebounce) {
@@ -347,7 +455,7 @@ $noDebounce = fn(bool $recursive = false, ?\Closure $ignore = null, int $max = 0
     // Other files of the directory are not reported.
     file_put_contents("$dir/sibling", 'x');
     watchNotice($w, '..', new Notice(kind: Notice::WRITE, name: 'sibling'));
-    watchNotice($w, '..', new Notice);
+    watchNotice($w, '..', new Notice());
     $quiet('a sibling');
     file_put_contents("$file.tmp", 'ccc');
     rename("$file.tmp", $file);
@@ -380,8 +488,12 @@ $noDebounce = fn(bool $recursive = false, ?\Closure $ignore = null, int $max = 0
     };
     // Only the root, src, src/main.go and src/new.go, created below, count.
     $w = App::watchFiles($dir, $noDebounce(true, $ignore, 4));
-    check(array_filter($asked, fn($p) => str_starts_with($p, 'node_modules/')) === [], 'never asked about what is in node_modules');
-    check(array_filter(watchTargets(), fn($p) => str_contains($p, 'node_modules') || str_ends_with($p, '.log')) === [], 'nothing ignored enrolled');
+    check(array_filter($asked, fn($p) => str_starts_with($p, 'node_modules/'))
+    === [], 'never asked about what is in node_modules');
+    check(
+        array_filter(watchTargets(), fn($p) => str_contains($p, 'node_modules') || str_ends_with($p, '.log')) === [],
+        'nothing ignored enrolled',
+    );
     touch("$dir/node_modules/e");
     touch("$dir/other.log");
     watchNotice($w, '.', new Notice(kind: Notice::CREATE, name: 'other.log'));
@@ -416,7 +528,7 @@ $noDebounce = fn(bool $recursive = false, ?\Closure $ignore = null, int $max = 0
     file_put_contents("$dir/a", 'x');
     $w = App::watchFiles($dir, $noDebounce());
     chmod("$dir/a", 0400);
-    watchNotice($w, 'a', new Notice);
+    watchNotice($w, 'a', new Notice());
     same([], $w->next(0.03), 'metadata');
     watchNotice($w, 'a', new Notice(kind: Notice::WRITE));
     same(watchJson([ev(FileOp::FileWrite, 'a')]), watchJson($w->next(2)), 'a write the system reports');
@@ -428,14 +540,16 @@ $noDebounce = fn(bool $recursive = false, ?\Closure $ignore = null, int $max = 0
     $dir = watchDir();
     touch("$dir/busy");
     FakeFileWatch::$addHook = function (Target $t): void {
-        if (basename($t->path) === 'busy') { throw new FsError("open {$t->path}: permission denied", 13); }
+        if (basename($t->path) === 'busy') {
+            throw new FsError("open {$t->path}: permission denied", 13);
+        }
     };
     try {
         $w = App::watchFiles($dir, $noDebounce(true));
         check(!in_array("$dir/busy", watchTargets(), true), 'busy not enrolled');
         touch("$dir/x");
         watchNotice($w, '.', new Notice(kind: Notice::CREATE, name: 'x'));
-        watchNotice($w, '.', new Notice);
+        watchNotice($w, '.', new Notice());
         same(watchJson([ev(FileOp::FileCreate, 'x')]), watchJson($w->next(2)), 'the watch goes on');
         $w->close();
     } finally {
@@ -452,8 +566,15 @@ $noDebounce = fn(bool $recursive = false, ?\Closure $ignore = null, int $max = 0
     FakeFileWatch::$noFiles = true;
     try {
         $w = App::watchFiles($dir, $noDebounce(true));
-        same(['.', 'sub'], array_map(fn(string $p) => $p === $dir ? '.' : substr($p, strlen($dir) + 1), watchTargets()), 'only directories enrolled');
-        check(array_filter(FakeFileWatch::$last->targets, fn(Target $t) => !$t->directory) === [], 'every target a directory');
+        same(
+            ['.', 'sub'],
+            array_map(fn(string $p) => $p === $dir ? '.' : substr($p, strlen($dir) + 1), watchTargets()),
+            'only directories enrolled',
+        );
+        check(
+            array_filter(FakeFileWatch::$last->targets, fn(Target $t) => !$t->directory) === [],
+            'every target a directory',
+        );
         file_put_contents("$dir/sub/b", 'yy');
         watchNotice($w, 'sub', new Notice(kind: Notice::WRITE, name: 'b'));
         same(watchJson([ev(FileOp::FileWrite, 'sub/b')]), watchJson($w->next(2)), 'a write named by its directory');
@@ -472,9 +593,17 @@ $noDebounce = fn(bool $recursive = false, ?\Closure $ignore = null, int $max = 0
 
 (function () use ($noDebounce) {
     // HintsOnly: directories alone, and hints of where something changed.
-    $hints = fn(bool $recursive = false, ?\Closure $ignore = null, int $max = 0) => new FileWatchOptions(recursive: $recursive, ignore: $ignore, debounce: -1, maxEntries: $max, hintsOnly: true);
+    $hints = fn(bool $recursive = false, ?\Closure $ignore = null, int $max = 0) => new FileWatchOptions(
+        recursive: $recursive,
+        ignore: $ignore,
+        debounce: -1,
+        maxEntries: $max,
+        hintsOnly: true,
+    );
     $hint = fn(string $p, bool $isDir = true) => ev(FileOp::FileHint, $p, $isDir);
-    $rel = fn(string $dir) => array_map(fn(string $p) => $p === $dir ? '.' : substr($p, strlen($dir) + 1), watchTargets());
+    $rel = fn(string $dir) => array_map(fn(string $p) => $p === $dir
+        ? '.'
+        : substr($p, strlen($dir) + 1), watchTargets());
     $dir = watchDir();
     mkdir("$dir/sub/deep", 0777, true);
     mkdir("$dir/node_modules/x", 0777, true);
@@ -499,7 +628,7 @@ $noDebounce = fn(bool $recursive = false, ?\Closure $ignore = null, int $max = 0
     $t = $rel($dir);
     sort($t);
     same(['.', 'moved', 'moved/deep', 'new'], $t, 'hints: enrolled where it went, dropped where it was');
-    FakeFileWatch::$last->queue[] = new Notice(err: new Overflow);
+    FakeFileWatch::$last->queue[] = new Notice(err: new Overflow());
     same(watchJson([$hint('.')]), watchJson($w->next(2)), 'hints: "." after the system lost changes');
     removeTree($dir);
     watchNotice($w, '.', new Notice(kind: Notice::LOST));
@@ -540,24 +669,47 @@ $noDebounce = fn(bool $recursive = false, ?\Closure $ignore = null, int $max = 0
     $dir = watchDir();
     mkdir("$dir/a");
     mkdir("$dir/b");
-    for ($i = 0; $i < 5; $i++) { touch("$dir/f$i"); }
-    try { App::watchFiles($dir, $hints(true, null, 2)); check(false, 'hints: limit'); } catch (ErrWatchLimit) { check(true, 'hints: three directories over two'); }
+    for ($i = 0; $i < 5; $i++) {
+        touch("$dir/f$i");
+    }
+    try {
+        App::watchFiles($dir, $hints(true, null, 2));
+        check(false, 'hints: limit');
+    } catch (ErrWatchLimit) {
+        check(true, 'hints: three directories over two');
+    }
     $w = App::watchFiles($dir, $hints(true, null, 3));
     check(true, 'hints: files are not counted');
     $w->close();
 
-    same(watchJson([$hint('a'), $hint('b/c')]), watchJson(Hints::hintEvents(['b/c' => true, 'a/x' => true, 'a' => true, 'b/c/d' => true])), 'hints: sorted, the covered left out');
+    same(
+        watchJson([$hint('a'), $hint('b/c')]),
+        watchJson(Hints::hintEvents(['b/c' => true, 'a/x' => true, 'a' => true, 'b/c/d' => true])),
+        'hints: sorted, the covered left out',
+    );
 })();
 
 (function () {
     // FSEvents' events as notices, with no stream.
     $f = fn(string $path, int $flags, bool $subtree = true) => FsEvents::notice(7, '/w', $subtree, $path, $flags);
-    $is = fn(?Notice $n, int $kind, string $name) => $n !== null && $n->target === 7 && $n->err === null && $n->kind === $kind && $n->name === $name;
+    $is = fn(?Notice $n, int $kind, string $name) => (
+        $n !== null
+        && $n->target === 7
+        && $n->err === null
+        && $n->kind === $kind
+        && $n->name === $name
+    );
     check($is($f('/w/a', FsEvents::ITEM_MODIFIED | FsEvents::ITEM_IS_FILE), Notice::WRITE, 'a'), 'fsevents: a write');
-    check($is($f('/w/a', FsEvents::ITEM_MODIFIED | FsEvents::ITEM_CREATED | FsEvents::ITEM_IS_FILE), Notice::DIRTY, 'a'), 'fsevents: created wins over modified');
+    check(
+        $is($f('/w/a', FsEvents::ITEM_MODIFIED | FsEvents::ITEM_CREATED | FsEvents::ITEM_IS_FILE), Notice::DIRTY, 'a'),
+        'fsevents: created wins over modified',
+    );
     check($is($f('/w/d/b', FsEvents::ITEM_REMOVED), Notice::DIRTY, 'd/b'), 'fsevents: a path beneath');
     same(null, $f('/w/d/b', FsEvents::ITEM_CREATED, false), 'fsevents: deeper than a directory target');
-    check($is($f('/w/d', FsEvents::ITEM_CREATED, false), Notice::DIRTY, 'd'), 'fsevents: a child of a directory target');
+    check(
+        $is($f('/w/d', FsEvents::ITEM_CREATED, false), Notice::DIRTY, 'd'),
+        'fsevents: a child of a directory target',
+    );
     check($is($f('/w', FsEvents::ROOT_CHANGED), Notice::DIRTY, ''), 'fsevents: the root changed');
     check($is($f('/w', FsEvents::UNMOUNT), Notice::LOST, ''), 'fsevents: unmounted');
     same(null, $f('/w', FsEvents::HISTORY_DONE), 'fsevents: history done');
@@ -576,11 +728,28 @@ $noDebounce = fn(bool $recursive = false, ?\Closure $ignore = null, int $max = 0
         return str_pad(pack('VVV', $next, $action, strlen($n)) . $n, $last ? $size : $next, "\0");
     };
     $ns = DirectoryChanges::parse($record(4, 'old', false) . $record(5, 'sub\\新', false) . $record(3, 'a', true), 9);
-    same([[9, Notice::MOVE_FROM, 'old'], [9, Notice::MOVE_TO, 'sub/新'], [9, Notice::WRITE, 'a']], array_map(fn(Notice $n) => [$n->target, $n->kind, $n->name], $ns), 'directory changes: records, a path beneath with slashes');
-    foreach (['truncated' => 'xx', 'no name' => pack('VVV', 0, 1, 0), 'an odd name' => pack('VVV', 0, 1, 3) . 'abc', 'an action' => $record(9, 'a', true),
-        'an offset' => substr_replace($record(1, 'a', false) . $record(1, 'b', true), pack('V', 2), 0, 4)] as $what => $data) {
+    same(
+        [
+            [9, Notice::MOVE_FROM, 'old'],
+            [9, Notice::MOVE_TO,   'sub/新'],
+            [9, Notice::WRITE,     'a'],
+        ],
+        array_map(fn(Notice $n) => [$n->target, $n->kind, $n->name], $ns),
+        'directory changes: records, a path beneath with slashes',
+    );
+    foreach ([
+        'truncated' => 'xx',
+        'no name' => pack('VVV', 0, 1, 0),
+        'an odd name' => pack('VVV', 0, 1, 3) . 'abc',
+        'an action' => $record(9, 'a', true),
+        'an offset' => substr_replace($record(1, 'a', false) . $record(1, 'b', true), pack('V', 2), 0, 4),
+    ] as $what => $data) {
         $threw = false;
-        try { DirectoryChanges::parse($data, 1); } catch (\RuntimeException) { $threw = true; }
+        try {
+            DirectoryChanges::parse($data, 1);
+        } catch (\RuntimeException) {
+            $threw = true;
+        }
         check($threw, "directory changes: refused, $what");
     }
 })();
@@ -600,11 +769,23 @@ if (PHP_OS_FAMILY === 'Windows') { // what the backend compares a directory's ha
     file_put_contents("$dir/b", 'y');
     file_put_contents("$dir/a", 'xx');
     touch("$dir/sub/deep/c");
-    same(watchJson([ev(FileOp::FileWrite, 'a'), ev(FileOp::FileCreate, 'b'), ev(FileOp::FileCreate, 'sub/deep/c')]), watchJson($w->next(2)), 'system: created and written');
+    same(
+        watchJson([ev(FileOp::FileWrite, 'a'), ev(FileOp::FileCreate, 'b'), ev(FileOp::FileCreate, 'sub/deep/c')]),
+        watchJson($w->next(2)),
+        'system: created and written',
+    );
     rename("$dir/sub", "$dir/moved");
-    same(watchJson([ev(FileOp::FileRename, 'moved', true, 'sub')]), watchJson($w->next(2)), 'system: a directory renamed');
+    same(
+        watchJson([ev(FileOp::FileRename, 'moved', true, 'sub')]),
+        watchJson($w->next(2)),
+        'system: a directory renamed',
+    );
     file_put_contents("$dir/moved/deep/c", 'z');
-    same(watchJson([ev(FileOp::FileWrite, 'moved/deep/c')]), watchJson($w->next(2)), 'system: watched under its new path');
+    same(
+        watchJson([ev(FileOp::FileWrite, 'moved/deep/c')]),
+        watchJson($w->next(2)),
+        'system: watched under its new path',
+    );
     unlink("$dir/b");
     same(watchJson([ev(FileOp::FileRemove, 'b')]), watchJson($w->next(2)), 'system: removed');
     same([], $w->next(0.05), 'system: quiet');
@@ -632,13 +813,19 @@ if (PHP_OS_FAMILY === 'Windows') { // what the backend compares a directory's ha
     $w = App::watchFiles($dir, new FileWatchOptions(recursive: true, debounce: 0.01, hintsOnly: true));
     $w->next(0.2); // FSEvents may yet report the directories made just before the stream started, as a change of the root: a hint, not counted here
     touch("$dir/sub/deep/c");
-    same(watchJson([ev(FileOp::FileHint, 'sub/deep', true)]), watchJson($w->next(2)), 'system hints: the directory of a new file');
+    same(
+        watchJson([ev(FileOp::FileHint, 'sub/deep', true)]),
+        watchJson($w->next(2)),
+        'system hints: the directory of a new file',
+    );
     mkdir("$dir/new");
     same(watchJson([ev(FileOp::FileHint, '.', true)]), watchJson($w->next(2)), 'system hints: a new directory');
     touch("$dir/new/x");
     same(watchJson([ev(FileOp::FileHint, 'new', true)]), watchJson($w->next(2)), 'system hints: watched once enrolled');
     removeTree($dir);
     $last = null;
-    for ($i = 0; $i < 5 && ($b = $w->next(2)) !== null; $i++) { $last = $b; }
+    for ($i = 0; $i < 5 && ($b = $w->next(2)) !== null; $i++) {
+        $last = $b;
+    }
     same(watchJson([ev(FileOp::FileRemove, '.', true)]), watchJson($last), 'system hints: the root gone');
 })();

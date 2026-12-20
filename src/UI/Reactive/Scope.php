@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Reactive;
@@ -33,7 +34,7 @@ final class Scope
     /** Links this scope to the enclosing parent scope during build. @internal */
     public function setParent(?self $parent): void
     {
-        $this->parent = ($parent !== null && $parent !== $this) ? WeakReference::create($parent) : null;
+        $this->parent = $parent !== null && $parent !== $this ? WeakReference::create($parent) : null;
     }
 
     /** Whether this scope has already bound its static closure property targets for $key. @internal */

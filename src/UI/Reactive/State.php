@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Reactive;
@@ -18,7 +19,9 @@ use MyPHP\UI\Declarative\Binding;
 final class State
 {
     /** @param T $raw */
-    public function __construct(private mixed $raw = null) {}
+    public function __construct(
+        private mixed $raw = null,
+    ) {}
 
     /** @var T */
     public mixed $value {
@@ -51,12 +54,14 @@ final class State
     {
         return new Binding(
             get: fn(): mixed => $this->value,
-            set: function (mixed $v): void { $this->value = $v; },
+            set: function (mixed $v): void {
+                $this->value = $v;
+            },
         );
     }
 
     public function __toString(): string
     {
-        return (string)$this->value;
+        return (string) $this->value;
     }
 }

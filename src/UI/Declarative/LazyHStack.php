@@ -1,10 +1,12 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
 
 use Closure;
-use MyPHP\UI\{Context, Node};
+use MyPHP\UI\Context;
+use MyPHP\UI\Node;
 
 /** LazyHStack, as SwiftUI's: views laid out horizontally in a ScrollView(Axis::horizontal). */
 final class LazyHStack extends View
@@ -32,7 +34,7 @@ final class LazyHStack extends View
             default => Node::CENTER,
         };
         $n = $c->open(new Node(Node::CONTAINER, Node::ROW, 0, $this->spacing))->alignItems($align);
-          View::renderAll($c, $env->along(Node::ROW), $this->content);
+        View::renderAll($c, $env->along(Node::ROW), $this->content);
         $c->end();
         View::takeRoom($n, $env->axis, View::flexOfKids($n));
         return $n;

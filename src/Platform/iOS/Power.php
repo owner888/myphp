@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\iOS;
@@ -11,9 +12,7 @@ final class Power implements Platform\Power
 {
     private int $keepAwakeCount = 0;
 
-    public function watch(): void
-    {
-    }
+    public function watch(): void {}
 
     public function keepAwake(bool $display, string $reason): Closure
     {

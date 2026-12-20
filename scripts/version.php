@@ -1,4 +1,5 @@
 <?php
+
 // Sets or checks the version MyPHP is released with in bin/myphp:
 //
 //   php scripts/version.php 1.193.0           # set it
@@ -25,8 +26,13 @@ function mismatches(string $version): array
     $bad = [];
     foreach (places() as $path => $re) {
         $s = read($path);
-        if (preg_match($re, $s, $m) !== 1) { $bad[] = "$path: no version"; continue; }
-        if ($m[1] !== $version) { $bad[] = "$path: {$m[1]}"; }
+        if (preg_match($re, $s, $m) !== 1) {
+            $bad[] = "$path: no version";
+            continue;
+        }
+        if ($m[1] !== $version) {
+            $bad[] = "$path: {$m[1]}";
+        }
     }
     return $bad;
 }
@@ -37,14 +43,18 @@ function set(string $version): void
         $s = read($path);
         $n = 0;
         $s = preg_replace_callback($re, fn(array $m) => str_replace($m[1], $version, $m[0]), $s, 1, $n);
-        if ($n !== 1) { throw new RuntimeException("$path: no version to set"); }
+        if ($n !== 1) {
+            throw new RuntimeException("$path: no version to set");
+        }
         file_put_contents(ROOT . "/$path", $s);
     }
 }
 
 $args = array_slice($argv, 1);
 $check = $args !== [] && $args[0] === '--check';
-if ($check) { array_shift($args); }
+if ($check) {
+    array_shift($args);
+}
 if (count($args) !== 1) {
     fwrite(STDERR, "usage: php scripts/version.php [--check] <version>\n");
     exit(2);
@@ -57,7 +67,12 @@ if (preg_match('/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/', $version) !== 1) {
 if ($check) {
     $bad = mismatches($version);
     if ($bad !== []) {
-        fwrite(STDERR, "version.php: not at $version:\n  " . implode("\n  ", $bad) . "\nRun php scripts/version.php $version, commit, and tag again.\n");
+        fwrite(
+            STDERR,
+            "version.php: not at $version:\n  "
+            . implode("\n  ", $bad)
+            . "\nRun php scripts/version.php $version, commit, and tag again.\n",
+        );
         exit(1);
     }
     echo "everything is at $version\n";

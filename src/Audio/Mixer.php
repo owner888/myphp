@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Audio;
@@ -27,7 +28,9 @@ final class Mixer
     /** A device opened which holds $n frames ahead of what is heard, and none of what was mixed before. */
     public static function setHeld(int $n): void
     {
-        if (!Output::$testMode) { [self::$held, self::$unheard] = [$n, 0]; }
+        if (!Output::$testMode) {
+            [self::$held, self::$unheard] = [$n, 0];
+        }
     }
 
     /** The output's frame heard now: the frames mixed before it are. */
@@ -53,7 +56,9 @@ final class Mixer
                     $ended[] = $v->onEnd;
                 }
                 $v->active = false;
-                if ($v->orphan) { $v->close(); }
+                if ($v->orphan) {
+                    $v->close();
+                }
                 continue;
             }
             $kept[] = $v;
@@ -63,12 +68,18 @@ final class Mixer
         self::$unheard = min(self::$unheard + $frames, self::$held);
         if ($ended !== []) {
             foreach ($ended as $listeners) {
-                foreach ($listeners as $fn) { $fn(); }
+                foreach ($listeners as $fn) {
+                    $fn();
+                }
             }
             \MyPHP\UI\Reactive\Observer::sync();
         }
         foreach ($out as $i => $s) {
-            if ($s > 1.0) { $out[$i] = 1.0; } elseif ($s < -1.0) { $out[$i] = -1.0; }
+            if ($s > 1.0) {
+                $out[$i] = 1.0;
+            } elseif ($s < -1.0) {
+                $out[$i] = -1.0;
+            }
         }
         return [$out, $kept !== []];
     }

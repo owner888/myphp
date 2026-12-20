@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -21,8 +22,19 @@ final class ImageDecoder
     private static ?FFI $f = null;
 
     /** AImageDecoder's results by their codes (android/imagedecoder.h), for the error. */
-    private const ERRORS = [-1 => 'incomplete', -2 => 'erroneous', -3 => 'out of memory', -4 => 'bad parameter', -5 => 'invalid conversion',
-        -6 => 'invalid scale', -7 => 'seek error', -8 => 'internal error', -9 => 'invalid input', -10 => 'unsupported format', -100 => 'out of memory'];
+    private const ERRORS = [
+        -1 => 'incomplete',
+        -2 => 'erroneous',
+        -3 => 'out of memory',
+        -4 => 'bad parameter',
+        -5 => 'invalid conversion',
+        -6 => 'invalid scale',
+        -7 => 'seek error',
+        -8 => 'internal error',
+        -9 => 'invalid input',
+        -10 => 'unsupported format',
+        -100 => 'out of memory',
+    ];
 
     private static function ffi(): FFI
     {
@@ -48,7 +60,9 @@ final class ImageDecoder
         if (Fiber::getCurrent() !== null) {
             Fibers::until($done, 0.004, 0.016);
         } else {
-            while (!$done()) { usleep(1000); }
+            while (!$done()) {
+                usleep(1000);
+            }
         }
         $state = $f->myphp_image_decode_state($job);
         [$w, $h, $error, $addr] = [$job->w, $job->h, $job->error, $state === 1 ? Mem::addr($job->pix) : 0];

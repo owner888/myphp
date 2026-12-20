@@ -1,10 +1,13 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Sqlite;
 
 use InvalidArgumentException;
-use MyPHP\{App, CallContext, PathName};
+use MyPHP\App;
+use MyPHP\CallContext;
+use MyPHP\PathName;
 use RuntimeException;
 
 /**
@@ -26,7 +29,9 @@ final class Service
     private array $dbs = [];
     private bool $closed = false;
 
-    public function __construct(private readonly Options $opts) {}
+    public function __construct(
+        private readonly Options $opts,
+    ) {}
 
     /** Opens a database file of the plugin's directory, or ":memory:", for the calling page; returns its id. @param array{readOnly?: bool} $opts */
     public function open(CallContext $ctx, string $name, array $opts = []): string
@@ -34,7 +39,7 @@ final class Service
         if ($ctx->done()) {
             throw new RuntimeException('sqlite: the page is gone');
         }
-        $readOnly = (bool)($opts['readOnly'] ?? false);
+        $readOnly = (bool) ($opts['readOnly'] ?? false);
         $path = $name;
         if ($name !== ':memory:') {
             self::databaseName($name);
@@ -50,7 +55,7 @@ final class Service
         $db = Sqlite::open($path, new OpenOptions($readOnly, $this->opts->busyTimeout));
         if ($this->closed) {
             $db->close();
-            throw new ErrClosed;
+            throw new ErrClosed();
         }
         $id = bin2hex(random_bytes(16));
         $k = self::key($ctx, $id);
@@ -76,7 +81,7 @@ final class Service
         $db = $this->database($ctx, $id);
         $batch = [];
         foreach ($statements as $s) {
-            $batch[] = new Statement((string)($s['sql'] ?? ''), self::parameters($s['args'] ?? []));
+            $batch[] = new Statement((string) ($s['sql'] ?? ''), self::parameters($s['args'] ?? []));
         }
         return array_map(self::resultWire(...), $db->transaction($batch));
     }
@@ -93,7 +98,7 @@ final class Service
         $dbs = $this->dbs;
         $this->dbs = [];
         foreach ($dbs as $c) {
-            ($c['stop'])();
+            $c['stop']();
             $c['db']->close();
         }
     }
@@ -117,7 +122,7 @@ final class Service
         $c = $this->dbs[$k] ?? null;
         unset($this->dbs[$k]);
         if ($c !== null) {
-            ($c['stop'])();
+            $c['stop']();
             $c['db']->close();
         }
     }
@@ -125,8 +130,15 @@ final class Service
     /** A database file name without directories. */
     private static function databaseName(string $name): void
     {
-        if ($name === '' || $name === '.' || $name === '..' || !mb_check_encoding($name, 'UTF-8')
-            || strpbrk($name, "/\\\0:<>\"|?*") !== false || trim($name) !== $name || str_ends_with($name, '.')) {
+        if (
+            $name === ''
+            || $name === '.'
+            || $name === '..'
+            || !mb_check_encoding($name, 'UTF-8')
+            || strpbrk($name, "/\\\0:<>\"|?*") !== false
+            || trim($name) !== $name
+            || str_ends_with($name, '.')
+        ) {
             throw new InvalidArgumentException('sqlite: use a database file name without directories, or :memory:');
         }
         // Windows device names stay reserved even with a file extension.
@@ -144,13 +156,15 @@ final class Service
             $n = $i + 1;
             $args[] = match ($v['type'] ?? null) {
                 'null' => null,
-                'integer' => self::integer((string)($v['integer'] ?? ''), $n),
-                'real' => isset($v['special']) && $v['special'] !== '' || !is_finite((float)($v['real'] ?? 0))
+                'integer' => self::integer((string) ($v['integer'] ?? ''), $n),
+                'real' => isset($v['special']) && $v['special'] !== '' || !is_finite((float) ($v['real'] ?? 0))
                     ? throw new InvalidArgumentException("sqlite: parameter $n: number must be finite")
-                    : (float)($v['real'] ?? 0),
-                'text' => (string)($v['text'] ?? ''),
-                'blob' => self::blob((string)($v['blob'] ?? ''), $n),
-                default => throw new InvalidArgumentException("sqlite: parameter $n: unknown value type " . json_encode($v['type'] ?? null)),
+                    : (float) ($v['real'] ?? 0),
+                'text' => (string) ($v['text'] ?? ''),
+                'blob' => self::blob((string) ($v['blob'] ?? ''), $n),
+                default => throw new InvalidArgumentException(
+                    "sqlite: parameter $n: unknown value type " . json_encode($v['type'] ?? null),
+                ),
             };
         }
         return $args;
@@ -178,7 +192,7 @@ final class Service
     /** @return array{changes: int, lastInsertId: string} */
     private static function resultWire(Result $r): array
     {
-        return ['changes' => $r->changes, 'lastInsertId' => (string)$r->lastInsertId];
+        return ['changes' => $r->changes, 'lastInsertId' => (string) $r->lastInsertId];
     }
 
     /** @return array{columns: list<string>, rows: list<list<array<string, mixed>>>} */
@@ -189,9 +203,12 @@ final class Service
             $cells = [];
             foreach ($row as $cell) {
                 $cells[] = match (true) {
-                    is_int($cell) => ['type' => 'integer', 'integer' => (string)$cell],
+                    is_int($cell) => ['type' => 'integer', 'integer' => (string) $cell],
                     is_float($cell) && is_nan($cell) => ['type' => 'real', 'special' => 'NaN'],
-                    is_float($cell) && is_infinite($cell) => ['type' => 'real', 'special' => $cell > 0 ? 'Infinity' : '-Infinity'],
+                    is_float($cell) && is_infinite($cell) => [
+                        'type' => 'real',
+                        'special' => $cell > 0 ? 'Infinity' : '-Infinity',
+                    ],
                     is_float($cell) => ['type' => 'real', 'real' => $cell],
                     is_string($cell) => ['type' => 'text', 'text' => $cell],
                     $cell instanceof Blob => ['type' => 'blob', 'blob' => base64_encode($cell->bytes)],

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\RichText;
@@ -28,9 +29,15 @@ final class Seq
         public readonly int $height,
     ) {}
 
-    public static function len(?Seq $s): int { return $s === null ? 0 : $s->n; }
+    public static function len(?Seq $s): int
+    {
+        return $s === null ? 0 : $s->n;
+    }
 
-    private static function height(?Seq $s): int { return $s === null ? 0 : $s->height; }
+    private static function height(?Seq $s): int
+    {
+        return $s === null ? 0 : $s->height;
+    }
 
     /** @param list<mixed> $items */
     public static function leaf(array $items): ?Seq
@@ -40,14 +47,18 @@ final class Seq
 
     private static function branch(?Seq $a, ?Seq $b): ?Seq
     {
-        if ($a === null) { return $b; }
-        if ($b === null) { return $a; }
+        if ($a === null) {
+            return $b;
+        }
+        if ($b === null) {
+            return $a;
+        }
         return new Seq($a, $b, [], $a->n + $b->n, 1 + max($a->height, $b->height));
     }
 
     private static function balance(Seq $s): Seq
     {
-        if (self::height($s->left) - self::height($s->right) > 1) {
+        if ((self::height($s->left) - self::height($s->right)) > 1) {
             $a = $s->left;
             if (self::height($a->left) < self::height($a->right)) {
                 $b = $a->right;
@@ -55,7 +66,7 @@ final class Seq
             }
             return self::branch($a->left, self::branch($a->right, $s->right));
         }
-        if (self::height($s->right) - self::height($s->left) > 1) {
+        if ((self::height($s->right) - self::height($s->left)) > 1) {
             $b = $s->right;
             if (self::height($b->right) < self::height($b->left)) {
                 $a = $b->left;
@@ -69,15 +80,19 @@ final class Seq
     /** The items of $a followed by those of $b. */
     public static function join(?Seq $a, ?Seq $b): ?Seq
     {
-        if ($a === null) { return $b; }
-        if ($b === null) { return $a; }
-        if ($a->left === null && $b->left === null && $a->n + $b->n <= self::CHUNK) {
+        if ($a === null) {
+            return $b;
+        }
+        if ($b === null) {
+            return $a;
+        }
+        if ($a->left === null && $b->left === null && ($a->n + $b->n) <= self::CHUNK) {
             return self::leaf([...$a->items, ...$b->items]);
         }
-        if ($a->height > $b->height + 1) {
+        if ($a->height > ($b->height + 1)) {
             return self::balance(self::branch($a->left, self::join($a->right, $b)));
         }
-        if ($b->height > $a->height + 1) {
+        if ($b->height > ($a->height + 1)) {
             return self::balance(self::branch(self::join($a, $b->left), $b->right));
         }
         return self::branch($a, $b);
@@ -87,7 +102,9 @@ final class Seq
     public static function build(array $items): ?Seq
     {
         $n = count($items);
-        if ($n <= self::CHUNK) { return self::leaf($items); }
+        if ($n <= self::CHUNK) {
+            return self::leaf($items);
+        }
         $m = intdiv($n, 2);
         return self::branch(self::build(array_slice($items, 0, $m)), self::build(array_slice($items, $m)));
     }
@@ -95,9 +112,15 @@ final class Seq
     /** The items before index $at and those from it. @return array{0: ?Seq, 1: ?Seq} */
     public static function split(?Seq $s, int $at): array
     {
-        if ($s === null) { return [null, null]; }
-        if ($at <= 0) { return [null, $s]; }
-        if ($at >= $s->n) { return [$s, null]; }
+        if ($s === null) {
+            return [null, null];
+        }
+        if ($at <= 0) {
+            return [null, $s];
+        }
+        if ($at >= $s->n) {
+            return [$s, null];
+        }
         if ($s->left === null) {
             return [self::leaf(array_slice($s->items, 0, $at)), self::leaf(array_slice($s->items, $at))];
         }
@@ -139,14 +162,20 @@ final class Seq
 
     private static function walk(?Seq $s, int $from, int $base, \Closure $fn): bool
     {
-        if ($s === null || $from >= $s->n) { return true; }
+        if ($s === null || $from >= $s->n) {
+            return true;
+        }
         if ($s->left === null) {
             for ($k = max($from, 0), $n = count($s->items); $k < $n; $k++) {
-                if (!$fn($base + $k, $s->items[$k])) { return false; }
+                if (!$fn($base + $k, $s->items[$k])) {
+                    return false;
+                }
             }
             return true;
         }
-        if ($from < $s->left->n && !self::walk($s->left, $from, $base, $fn)) { return false; }
+        if ($from < $s->left->n && !self::walk($s->left, $from, $base, $fn)) {
+            return false;
+        }
         return self::walk($s->right, $from - $s->left->n, $base + $s->left->n, $fn);
     }
 }

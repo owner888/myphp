@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -27,9 +28,17 @@ final class TextRecognizer
     {
         ObjC::boot(['Foundation', 'Vision']);
         $data = ObjC::msg('p:sL', ObjC::cls('NSData'), 'dataWithBytes:length:', $png, strlen($png));
-        $this->handler = ObjC::msg('p:pp', ObjC::alloc('VNImageRequestHandler'), 'initWithData:options:', $data, ObjC::msg('p:', ObjC::cls('NSDictionary'), 'dictionary'));
+        $this->handler = ObjC::msg(
+            'p:pp',
+            ObjC::alloc('VNImageRequestHandler'),
+            'initWithData:options:',
+            $data,
+            ObjC::msg('p:', ObjC::cls('NSDictionary'), 'dictionary'),
+        );
         $this->request = ObjC::msg('p:', ObjC::alloc('VNRecognizeTextRequest'), 'init');
-        if ($this->handler === null || $this->request === null) { throw new RuntimeException('myphp: Vision finds no text here'); }
+        if ($this->handler === null || $this->request === null) {
+            throw new RuntimeException('myphp: Vision finds no text here');
+        }
         ObjC::msg('v:l', $this->request, 'setRecognitionLevel:', 0); // VNRequestTextRecognitionLevelAccurate
         ObjC::msg('v:b', $this->request, 'setUsesLanguageCorrection:', true);
         ObjC::msg('v:b', $this->request, 'setAutomaticallyDetectsLanguage:', true);
@@ -53,7 +62,9 @@ final class TextRecognizer
     public function __destruct()
     {
         $this->cancel();
-        foreach ([$this->operation, $this->queue, $this->request, $this->handler] as $o) { ObjC::msg('v:', $o, 'release'); } // those alloc'd here
+        foreach ([$this->operation, $this->queue, $this->request, $this->handler] as $o) {
+            ObjC::msg('v:', $o, 'release');
+        } // those alloc'd here
     }
 
     /** Whether Vision is done. */
@@ -80,7 +91,9 @@ final class TextRecognizer
         for ($i = 0, $n = $results === null ? 0 : ObjC::msg('L:', $results, 'count'); $i < $n; $i++) {
             $obs = ObjC::msg('p:L', $results, 'objectAtIndex:', $i);
             $cands = ObjC::msg('p:L', $obs, 'topCandidates:', 1);
-            if ($cands === null || ObjC::msg('L:', $cands, 'count') === 0) { continue; }
+            if ($cands === null || ObjC::msg('L:', $cands, 'count') === 0) {
+                continue;
+            }
             $text = ObjC::msg('p:L', $cands, 'objectAtIndex:', 0);
             $string = ObjC::phpStr(ObjC::msg('p:', $text, 'string'));
             $line = ObjC::msg('r:', $obs, 'boundingBox');
@@ -89,13 +102,23 @@ final class TextRecognizer
             foreach (preg_split('/(\s+)/u', $string, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [] as $piece) {
                 $len = intdiv(strlen(mb_convert_encoding($piece, 'UTF-16LE', 'UTF-8')), 2);
                 if ($piece !== '' && trim($piece) !== '') {
-                    $chars = preg_match('/\p{Han}|\p{Hiragana}|\p{Katakana}|\p{Hangul}/u', $piece) === 1 ? mb_str_split($piece) : [$piece];
+                    $chars = preg_match('/\p{Han}|\p{Hiragana}|\p{Katakana}|\p{Hangul}/u', $piece) === 1
+                        ? mb_str_split($piece)
+                        : [$piece];
                     $at = $u16;
                     foreach ($chars as $ch) {
                         $l = intdiv(strlen(mb_convert_encoding($ch, 'UTF-16LE', 'UTF-8')), 2);
                         $box = ObjC::msg('p:np', $text, 'boundingBoxForRange:error:', ObjC::range($at, $l), null);
                         $r = $box === null ? $line : ObjC::msg('r:', $box, 'boundingBox');
-                        $out[] = ['text' => $ch, 'x' => $r->x, 'y' => 1 - $r->y - $r->h, 'w' => $r->w, 'h' => $r->h, 'line' => $i, 'space' => false];
+                        $out[] = [
+                            'text' => $ch,
+                            'x' => $r->x,
+                            'y' => 1 - $r->y - $r->h,
+                            'w' => $r->w,
+                            'h' => $r->h,
+                            'line' => $i,
+                            'space' => false,
+                        ];
                         $at += $l;
                     }
                 } elseif ($out !== []) {

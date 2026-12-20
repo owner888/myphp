@@ -1,9 +1,12 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Game;
 
-use MyPHP\UI\{Image, ImageOptions, Painter};
+use MyPHP\UI\Image;
+use MyPHP\UI\ImageOptions;
+use MyPHP\UI\Painter;
 
 /**
  * Frame-timed sprite sheet animation (inspired by Flutter Flame's SpriteAnimation).
@@ -36,7 +39,7 @@ final class SpriteAnimation
         $this->timer += $dt;
         while ($this->timer >= $this->stepTime) {
             $this->timer -= $this->stepTime;
-            if ($this->currentIndex + 1 < $n) {
+            if (($this->currentIndex + 1) < $n) {
                 $this->currentIndex++;
             } elseif ($this->loop) {
                 $this->currentIndex = 0;
@@ -74,7 +77,7 @@ final class SpriteAnimation
     public function currentRect(): array
     {
         if ($this->frames === []) {
-            return [0.0, 0.0, (float)$this->image->w, (float)$this->image->h];
+            return [0.0, 0.0, (float) $this->image->w, (float) $this->image->h];
         }
         return $this->frames[$this->currentIndex] ?? $this->frames[0];
     }
@@ -84,7 +87,7 @@ final class SpriteAnimation
      *
      * @param array{0: float, 1: float, 2: float, 3: float} $dst
      */
-    public function draw(Painter $p, array $dst, ImageOptions $options = new ImageOptions): void
+    public function draw(Painter $p, array $dst, ImageOptions $options = new ImageOptions()): void
     {
         $p->imageRegion($this->image, $this->currentRect(), $dst, $options);
     }

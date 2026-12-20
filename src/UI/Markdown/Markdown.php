@@ -1,9 +1,15 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Markdown;
 
-use MyPHP\UI\{Context, Direction, Image, Node, Role, SVG};
+use MyPHP\UI\Context;
+use MyPHP\UI\Direction;
+use MyPHP\UI\Image;
+use MyPHP\UI\Node;
+use MyPHP\UI\Role;
+use MyPHP\UI\SVG;
 
 /**
  * Markdown views: view() shows finished Markdown,
@@ -45,13 +51,20 @@ final class Markdown
     public static function defaultCodeBlock(Context $c, CodeBlockView $b): Node
     {
         $th = $b->state()->th;
-        $box = $c->column()->direction(Direction::LeftToRight)->background($th->codeBlockBackground[0], $th->codeBlockBackground[1])->borderWidth(1)->borderColor($th->codeBlockBorder[0])
-            ->radius($th->codeBlockRadius)->alignSelf(Node::STRETCH)->clip();
+        $box = $c
+            ->column()
+            ->direction(Direction::LeftToRight)
+            ->background($th->codeBlockBackground[0], $th->codeBlockBackground[1])
+            ->borderWidth(1)
+            ->borderColor($th->codeBlockBorder[0])
+            ->radius($th->codeBlockRadius)
+            ->alignSelf(Node::STRETCH)
+            ->clip();
         $box->role(Role::GROUP)->label($b->language === '' ? 'Code' : 'Code, ' . $b->language);
         $c->row()->alignItems(Node::CENTER)->padding($th->em(0.35), $th->em(0.4), 0, $th->em($th->codeBlockPadding));
-          $c->text($b->language)->fontSize($th->em(0.8))->textColor($th->muted[0], $th->muted[1])->unselectable();
-          $c->spacer();
-          $b->copyButton($c);
+        $c->text($b->language)->fontSize($th->em(0.8))->textColor($th->muted[0], $th->muted[1])->unselectable();
+        $c->spacer();
+        $b->copyButton($c);
         $c->end();
         $b->body($c);
         $c->end();
@@ -90,7 +103,7 @@ final class Markdown
                 return null;
             }
             if (strcasecmp(pathinfo($path, PATHINFO_EXTENSION), 'svg') === 0) {
-                return SVG::parse((string)file_get_contents($path));
+                return SVG::parse((string) file_get_contents($path));
             }
             return Image::fromFile($path);
         };

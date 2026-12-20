@@ -1,10 +1,13 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
 
 use Closure;
-use MyPHP\UI\{Context, Node, Painter};
+use MyPHP\UI\Context;
+use MyPHP\UI\Node;
+use MyPHP\UI\Painter;
 
 /**
  * Canvas, as SwiftUI's: what $renderer draws in a GraphicsContext, of the
@@ -15,7 +18,9 @@ use MyPHP\UI\{Context, Node, Painter};
  */
 final class Canvas extends View
 {
-    public function __construct(private readonly Closure $renderer) {}
+    public function __construct(
+        private readonly Closure $renderer,
+    ) {}
 
     protected function build(Context $c, Env $env): ?Node
     {

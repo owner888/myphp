@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -62,7 +63,7 @@ final class Router
     /** A router showing the page at $path. */
     public function __construct(string $path = '/')
     {
-        $this->view = new RouteView;
+        $this->view = new RouteView();
         $this->replace($path);
     }
 
@@ -74,16 +75,28 @@ final class Router
     }
 
     /** SwiftUI's NavigationPath.append: goes to $path, as push(). */
-    public function append(string $path): void { $this->push($path); }
+    public function append(string $path): void
+    {
+        $this->push($path);
+    }
 
     /** SwiftUI's NavigationPath.removeLast: back $k pages, at most to the first. */
-    public function removeLast(int $k = 1): void { $this->go(-min($k, $this->at)); }
+    public function removeLast(int $k = 1): void
+    {
+        $this->go(-min($k, $this->at));
+    }
 
     /** SwiftUI's NavigationPath.count: the pages over the first. */
-    public function count(): int { return $this->at; }
+    public function count(): int
+    {
+        return $this->at;
+    }
 
     /** SwiftUI's NavigationPath.isEmpty: whether the first page shows. */
-    public function isEmpty(): bool { return $this->at === 0; }
+    public function isEmpty(): bool
+    {
+        return $this->at === 0;
+    }
 
     private function current(): RouteEntry
     {
@@ -118,7 +131,7 @@ final class Router
             $path = $basePath;
             $query ??= $baseQuery;
         } elseif ($path[0] !== '/') {
-            $path = substr($basePath, 0, (int)strrpos($basePath, '/') + 1) . $path;
+            $path = substr($basePath, 0, (int) strrpos($basePath, '/') + 1) . $path;
         }
         $parts = [];
         foreach (explode('/', $path) as $seg) { // Go's path.Clean of "/" + the path, on the escaped parts
@@ -146,7 +159,16 @@ final class Router
     /** A part of a path escaped as Go escapes paths: all but letters, digits, -_.~ and $&+,:;=@. */
     private static function escape(string $seg): string
     {
-        return strtr(rawurlencode($seg), ['%24' => '$', '%26' => '&', '%2B' => '+', '%2C' => ',', '%3A' => ':', '%3B' => ';', '%3D' => '=', '%40' => '@']);
+        return strtr(rawurlencode($seg), [
+            '%24' => '$',
+            '%26' => '&',
+            '%2B' => '+',
+            '%2C' => ',',
+            '%3A' => ':',
+            '%3B' => ';',
+            '%3D' => '=',
+            '%40' => '@',
+        ]);
     }
 
     /** The pages of entry $e that an entry of path $p shares, with what they take of the path: all of them for the same path, else those of the layouts whose part of the path $p keeps. @return array{0: list<int>, 1: list<int>} */
@@ -155,11 +177,17 @@ final class Router
         if ($p === self::pathOf($e->loc)) {
             return [$e->pages, $e->layouts];
         }
-        $parts = self::pathParts($p); $from = self::pathParts(self::pathOf($e->loc));
+        $parts = self::pathParts($p);
+        $from = self::pathParts(self::pathOf($e->loc));
         $n = 0;
         while ($n < count($e->pages) && $n < count($e->layouts)) {
             $k = $e->layouts[$n];
-            if ($k < 0 || $k > count($parts) || $k > count($from) || array_slice($parts, 0, $k) !== array_slice($from, 0, $k)) {
+            if (
+                $k < 0
+                || $k > count($parts)
+                || $k > count($from)
+                || array_slice($parts, 0, $k) !== array_slice($from, 0, $k)
+            ) {
                 break;
             }
             $n++;
@@ -220,10 +248,16 @@ final class Router
     }
 
     /** Shows the page before, if any. */
-    public function back(): void { $this->go(-1); }
+    public function back(): void
+    {
+        $this->go(-1);
+    }
 
     /** Shows the page after, which back() left, if any. */
-    public function forward(): void { $this->go(1); }
+    public function forward(): void
+    {
+        $this->go(1);
+    }
 
     /** Moves $n pages through the history: back for a negative $n, forward for a positive one, as far as it goes. */
     public function go(int $n): void
@@ -236,24 +270,45 @@ final class Router
         }
     }
 
-    public function canGoBack(): bool { return $this->at > 0; }
+    public function canGoBack(): bool
+    {
+        return $this->at > 0;
+    }
 
-    public function canGoForward(): bool { return $this->at < count($this->entries) - 1; }
+    public function canGoForward(): bool
+    {
+        return $this->at < (count($this->entries) - 1);
+    }
 
     /** The path of the page shown, as "/notes/42", without its query. */
-    public function path(): string { return self::pathOf($this->current()->loc); }
+    public function path(): string
+    {
+        return self::pathOf($this->current()->loc);
+    }
 
     /** The path and the query of the page shown, as "/notes/42?tab=info", which push() and replace() take, to show the page again when the app starts. */
-    public function location(): string { return $this->current()->loc; }
+    public function location(): string
+    {
+        return $this->current()->loc;
+    }
 
     /** The value of the query parameter $name of the page shown, '' if it has none. */
-    public function query(string $name): string { return self::queryOf($this->current()->loc, $name); }
+    public function query(string $name): string
+    {
+        return self::queryOf($this->current()->loc, $name);
+    }
 
     /** The title of the page shown, as its Route set it in the last frame. */
-    public function title(): string { return $this->current()->title; }
+    public function title(): string
+    {
+        return $this->current()->title;
+    }
 
     /** The title of the page before the one shown, which back() shows, as its Route set it while it showed; '' with no page before, or no title (a navigationBar's "Back"). Not the reference implementation's. */
-    public function previousTitle(): string { return $this->at > 0 ? $this->entries[$this->at - 1]->title : ''; }
+    public function previousTitle(): string
+    {
+        return $this->at > 0 ? $this->entries[$this->at - 1]->title : '';
+    }
 
     /** Asks for a frame showing the page now current: another pass of the frame being built, or a frame. */
     private function changed(): void
@@ -353,7 +408,14 @@ final class Router
             }
             if (!isset(self::$noPage[$r->path()])) {
                 self::$noPage[$r->path()] = true;
-                \MyPHP\Logger::warn('no page for ' . $r->path() . ': none of ' . implode(', ', array_keys($pages)) . " matches it, and no '*'", 'ui');
+                \MyPHP\Logger::warn(
+                    'no page for '
+                    . $r->path()
+                    . ': none of '
+                    . implode(', ', array_keys($pages))
+                    . " matches it, and no '*'",
+                    'ui',
+                );
             }
             $c->text('No page for ' . $r->path(), $c->theme->fontSize, $c->theme->textMuted);
         };
@@ -369,20 +431,40 @@ final class Router
     {
         $fn = is_string($page) ? ViewFile::of($page, $c->state)->view() : $page;
         self::$params ??= new \WeakMap();
-        $params = self::$params[$fn] ??= array_map(static function (\ReflectionParameter $p): array {
-            $type = $p->getType();
-            return [$p->getName(), $type instanceof \ReflectionNamedType ? $type->getName() : 'string', $p->isDefaultValueAvailable() ? $p->getDefaultValue() : null, $p->isDefaultValueAvailable()];
-        }, array_slice(new \ReflectionFunction($fn)->getParameters(), 1));
+        $params =
+            self::$params[$fn] ??= array_map(
+                static function (\ReflectionParameter $p): array {
+                    $type = $p->getType();
+                    return [
+                        $p->getName(),
+                        $type instanceof \ReflectionNamedType ? $type->getName() : 'string',
+                        $p->isDefaultValueAvailable() ? $p->getDefaultValue() : null,
+                        $p->isDefaultValueAvailable(),
+                    ];
+                },
+                array_slice(new \ReflectionFunction($fn)->getParameters(), 1),
+            );
         $named = $r->params();
         $args = [$c];
         foreach ($params as [$name, $type, $default, $hasDefault]) {
-            if ($type === Route::class) { $args[] = $r; continue; }
+            if ($type === Route::class) {
+                $args[] = $r;
+                continue;
+            }
             if (!array_key_exists($name, $named)) {
-                if ($hasDefault) { $args[] = $default; continue; }
+                if ($hasDefault) {
+                    $args[] = $default;
+                    continue;
+                }
                 throw new \LogicException("the page of $pattern takes \$$name, which the pattern does not name");
             }
             $v = $named[$name];
-            $args[] = match ($type) { 'int' => (int)$v, 'float' => (float)$v, 'bool' => $v !== '' && $v !== '0' && $v !== 'false', default => $v };
+            $args[] = match ($type) {
+                'int' => (int) $v,
+                'float' => (float) $v,
+                'bool' => $v !== '' && $v !== '0' && $v !== 'false',
+                default => $v,
+            };
         }
         $fn(...$args);
     }
@@ -390,9 +472,11 @@ final class Router
     /** Builds the pages of view $v in $box: the router's, or those inside the page of route $parent, a layout. Router's and Route's own. */
     public function build(Context $c, Node $box, RouteView $v, ?Route $parent, \Closure $fn): void
     {
-        $cur = $this->current(); $level = 0;
+        $cur = $this->current();
+        $level = 0;
         if ($parent !== null) {
-            $cur = $parent->entry; $level = $parent->level + 1;
+            $cur = $parent->entry;
+            $level = $parent->level + 1;
         }
         if ($v->shown === null) {
             $v->shown = $cur; // the first page: nothing changes
@@ -437,9 +521,12 @@ final class Router
             }
             $upper->at($bw * (1 - $shown), 0)->size($bw, $bh)->shadow(0, 0, 16, 0, 0x000000, 0.15);
             $upper->color = $bg;
-            $lower->at(-0.3 * $shown * $bw, 0)->size($bw, $bh)->drawOver(static function (Painter $p, array $r) use ($shown) {
-                $p->fill($r, 0x000000, 0, 0.06 * $shown);
-            });
+            $lower
+                ->at(-0.3 * $shown * $bw, 0)
+                ->size($bw, $bh)
+                ->drawOver(static function (Painter $p, array $r) use ($shown) {
+                    $p->fill($r, 0x000000, 0, 0.06 * $shown);
+                });
             $lower->color = $bg;
         }
         $this->keep($c, $box, $v, $level, $cur);
@@ -470,13 +557,16 @@ final class Router
         $bw = max($bw, 1.0);
         $edgeId = $c->keyedId("$box->id:pop");
         $rec = $rt->dragRecs[$edgeId] ?? null;
-        $x = $rec !== null && $rec->frame + 1 >= $rt->frameNumber ? abs($rec->shown()[0]) : 0.0; // how far the page is dragged, known before it is built
+        $x = $rec !== null && ($rec->frame + 1) >= $rt->frameNumber ? abs($rec->shown()[0]) : 0.0; // how far the page is dragged, known before it is built
         $shown = min($x / $bw, 1.0);
         if ($shown > 0) { // the page before, under the one dragged, as the slide transition shows it
             $box->clip();
             $bg = $c->background();
             $old = $this->page($c, $box, null, $this->entries[$this->at - 1], $fn, true);
-            $old->at(($rtl ? 0.3 : -0.3) * (1 - $shown) * $bw, 0)->size($bw, $bh)->drawOver(static function (Painter $p, array $r) use ($shown) {
+            $old->at(($rtl ? 0.3 : -0.3) * (1 - $shown) * $bw, 0)->size($bw, $bh)->drawOver(static function (
+                Painter $p,
+                array $r,
+            ) use ($shown) {
                 $p->fill($r, 0x000000, 0, 0.06 * (1 - $shown));
             });
             $old->color = $bg;
@@ -489,9 +579,12 @@ final class Router
         $edge = $c->key("$box->id:pop")->column()->absolute()->top(0)->bottom(0)->start(0)->size(20, 0); // the finger's 20 points at the edge, over the page
         $c->end();
         $offset = $rec?->own ?? [0.0, 0.0]; // where the drag rests, kept with its record between frames
-        $c->draggable($edge, $offset, new DraggableOptions(Node::HORIZONTAL,
-            bounds: $rtl ? [-$bw, 0, $bw, 0] : [0, 0, $bw, 0], rigid: true,
-            snap: fn(array $p) => abs($p[0]) > $bw / 3 ? [($rtl ? -1 : 1) * $bw, 0.0] : [0.0, 0.0]));
+        $c->draggable($edge, $offset, new DraggableOptions(
+            Node::HORIZONTAL,
+            bounds: $rtl ? [-$bw, 0, $bw, 0] : [0, 0, $bw, 0],
+            rigid: true,
+            snap: fn(array $p) => abs($p[0]) > ($bw / 3) ? [($rtl ? -1 : 1) * $bw, 0.0] : [0.0, 0.0],
+        ));
         $c->dragOffset($edge);
         if (abs($offset[0]) >= $bw && !$c->dragging($edge)) { // let go to go: back, at once, the gesture having been the transition
             $offset = [0.0, 0.0];
@@ -522,21 +615,28 @@ final class Router
         }
         $first = $rt->addRouter($box->id);
         $owner = $rt->routerOf($rt->focus);
-        if (!($owner === $box->id || ($owner === null && $first))) {
+        if (!($owner === $box->id || $owner === null && $first)) {
             return;
         }
         // taken only with a page to go to: a Back nothing takes ends the app on Android (Window::back)
-        if ($this->canGoBack() && ($c->shortcut(Key::BRACKET_LEFT, Key::COMMAND) | $c->shortcut(Key::BACK))) { $this->back(); }
-        if ($this->canGoForward() && ($c->shortcut(Key::BRACKET_RIGHT, Key::COMMAND) | $c->shortcut(Key::FORWARD))) { $this->forward(); }
+        if ($this->canGoBack() && $c->shortcut(Key::BRACKET_LEFT, Key::COMMAND) | $c->shortcut(Key::BACK)) {
+            $this->back();
+        }
+        if ($this->canGoForward() && $c->shortcut(Key::BRACKET_RIGHT, Key::COMMAND) | $c->shortcut(Key::FORWARD)) {
+            $this->forward();
+        }
     }
 
     /** Starts view $v showing entry $cur in place of the entry it shows: the transition, and where the keyboard focus goes. */
     private function show(Context $c, Node $box, RouteView $v, ?Route $parent, RouteEntry $cur): void
     {
         $rt = $c->runtime;
-        $old = $v->shown; $level = 0; $offset = 0;
+        $old = $v->shown;
+        $level = 0;
+        $offset = 0;
         if ($parent !== null) {
-            $level = $parent->level + 1; $offset = $parent->offset + $parent->rest;
+            $level = $parent->level + 1;
+            $offset = $parent->offset + $parent->rest;
         }
         $v->shown = $cur;
         if ($rt === null) {
@@ -546,21 +646,31 @@ final class Router
             $old->focus = $rt->focus;
         }
         // The focus in the page going away, or in a popup that may have chosen the page, goes into the new page; outside, as in a sidebar choosing the pages, it stays.
-        if ($rt->focus === null || $rt->rectOf($rt->focus) === null || $rt->within($rt->focus, $box->id) || $rt->inOverlay($rt->focus)) {
-            $v->focusing = true; $v->announcing = false;
+        if (
+            $rt->focus === null
+            || $rt->rectOf($rt->focus) === null
+            || $rt->within($rt->focus, $box->id)
+            || $rt->inOverlay($rt->focus)
+        ) {
+            $v->focusing = true;
+            $v->announcing = false;
             $rt->focus = null;
         } else {
-            $v->focusing = false; $v->announcing = true;
+            $v->focusing = false;
+            $v->announcing = true;
         }
-        $v->leaving = null; $v->dir = 0;
+        $v->leaving = null;
+        $v->dir = 0;
         $rt->forgetColors(); // the page that comes shows its colors at once: a node coming back may have been painted for the one that took its place meanwhile, whose color it is not
         if ($this->transition === self::NONE || $rt->instant()) {
             return;
         }
         $v->leaving = $old;
         if ($this->transition === self::AUTO && !$rt->reduceMotion) {
-            $from = self::segmentsOf($old->loc); $to = self::segmentsOf($cur->loc);
-            $from = array_slice($from, min($offset, count($from))); $to = array_slice($to, min($offset, count($to)));
+            $from = self::segmentsOf($old->loc);
+            $to = self::segmentsOf($cur->loc);
+            $from = array_slice($from, min($offset, count($from)));
+            $to = array_slice($to, min($offset, count($to)));
             if (count($to) > count($from) && array_slice($to, 0, count($from)) === $from) {
                 $v->dir = 1;
             } elseif (count($from) > count($to) && array_slice($from, 0, count($to)) === $to) {
@@ -580,9 +690,12 @@ final class Router
     /** Builds the page of entry $e with $fn, in $box, inside the page of route $parent: inert while it goes away. */
     private function page(Context $c, Node $box, ?Route $parent, RouteEntry $e, \Closure $fn, bool $leaving): Node
     {
-        $level = 0; $offset = 0; $base = [];
+        $level = 0;
+        $offset = 0;
+        $base = [];
         if ($parent !== null) {
-            $level = $parent->level + 1; $offset = $parent->offset + $parent->rest;
+            $level = $parent->level + 1;
+            $offset = $parent->offset + $parent->rest;
             $base = [...$parent->base, ...$parent->params];
         }
         $segments = self::segmentsOf($e->loc);
@@ -594,7 +707,8 @@ final class Router
             $pg->inert = true;
         } else {
             $pg->focusable(); // the focus goes to it, but Tab goes into it, past it
-            $pg->focusTarget = true; $pg->ownRing = true;
+            $pg->focusTarget = true;
+            $pg->ownRing = true;
             $pg->role(Role::GROUP);
         }
         $c->inRoute($leaving ? $c->router() : $this, $leaving, fn() => $fn($route));
@@ -611,18 +725,26 @@ final class Router
             return;
         }
         $n = 0;
-        for ($d = 1; $n < self::KEPT_PAGES && ($this->at - $d >= 0 || $this->at + $d < count($this->entries)); $d++) {
+        for (
+            $d = 1;
+            $n < self::KEPT_PAGES && (($this->at - $d) >= 0 || ($this->at + $d) < count($this->entries));
+            $d++
+        ) {
             foreach ([$this->at - $d, $this->at + $d] as $i) {
                 if ($i < 0 || $i >= count($this->entries) || $n === self::KEPT_PAGES) {
                     continue;
                 }
                 $e = $this->entries[$i];
-                if (count($e->pages) <= $level || ($level > 0 && $e->pages[$level - 1] !== $cur->pages[$level - 1])) {
+                if (count($e->pages) <= $level || $level > 0 && $e->pages[$level - 1] !== $cur->pages[$level - 1]) {
                     continue;
                 }
                 $page = $e->pages[$level];
                 $id = self::pageId($c, $box, $page);
-                if ($page === $cur->pages[$level] || ($v->leaving !== null && $v->dir !== 0 && $page === $this->pageAt($v->leaving, $level)) || $rt->isKept($id)) {
+                if (
+                    $page === $cur->pages[$level]
+                    || $v->leaving !== null && $v->dir !== 0 && $page === $this->pageAt($v->leaving, $level)
+                    || $rt->isKept($id)
+                ) {
                     continue;
                 }
                 $rt->keep($id);

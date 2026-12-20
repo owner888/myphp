@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
@@ -12,5 +13,11 @@ namespace MyPHP\UI\Editor;
 final class Binding
 {
     /** @param ?int $thenKey null for no chord */
-    public function __construct(public int $mods, public int $key, public int $thenMods, public ?int $thenKey, public int $command) {}
+    public function __construct(
+        public int $mods,
+        public int $key,
+        public int $thenMods,
+        public ?int $thenKey,
+        public int $command,
+    ) {}
 }

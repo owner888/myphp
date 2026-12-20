@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Linux;
@@ -6,7 +7,10 @@ namespace MyPHP\Platform\Linux;
 use MyPHP\Logger;
 use MyPHP\Native\Pango;
 use MyPHP\Platform;
-use MyPHP\Platform\{AppHandler, Menu, MenuItem, TrayHandler};
+use MyPHP\Platform\AppHandler;
+use MyPHP\Platform\Menu;
+use MyPHP\Platform\MenuItem;
+use MyPHP\Platform\TrayHandler;
 
 /**
  * The Linux backend: GTK 3 over FFI, native UI
@@ -55,7 +59,11 @@ final class Backend implements Platform\Backend
         if (!$f->gtk_init_check(null, null)) {
             throw new \RuntimeException('myphp: cannot open display (is DISPLAY or WAYLAND_DISPLAY set?)');
         }
-        if (($bundle = \MyPHP\Native\Bundle::path()) !== null && ($icon = \MyPHP\Native\Bundle::info('MyPHPIcon')) !== null && is_file("$bundle/$icon")) {
+        if (
+            ($bundle = \MyPHP\Native\Bundle::path()) !== null
+            && ($icon = \MyPHP\Native\Bundle::info('MyPHPIcon')) !== null
+            && is_file("$bundle/$icon")
+        ) {
             $f->gtk_window_set_default_icon_from_file("$bundle/$icon", null);
         }
         // SIGINT and SIGTERM quit as Quit does, so the quit listeners run; a second exits right away.
@@ -116,7 +124,7 @@ final class Backend implements Platform\Backend
 
     public function app(): Platform\AppController
     {
-        return $this->app ??= new App;
+        return $this->app ??= new App();
     }
 
     /** @internal the menus of the windows' menu bars and the context menus */
@@ -130,7 +138,9 @@ final class Backend implements Platform\Backend
     {
         $this->menus()->appMenu = $m;
         foreach (Window::all() as $w) {
-            if ($w->hasAppMenu()) { $w->installMenu($m); }
+            if ($w->hasAppMenu()) {
+                $w->installMenu($m);
+            }
         }
     }
 
@@ -163,13 +173,41 @@ final class Backend implements Platform\Backend
         return new Window($this, $w, $o, $panel);
     }
 
-    public function newPage(int $width, int $height, array $scripts, \Closure $onMessage, bool $devTools = false, $configuration = null, string $userAgent = '', float $zoom = 1.0, string $suffix = '', bool $swipe = false, bool $pinch = false, bool $autoplay = false, bool $throttle = true, bool $pip = false, $dataStore = null): Platform\Page
-    {
+    public function newPage(
+        int $width,
+        int $height,
+        array $scripts,
+        \Closure $onMessage,
+        bool $devTools = false,
+        $configuration = null,
+        string $userAgent = '',
+        float $zoom = 1.0,
+        string $suffix = '',
+        bool $swipe = false,
+        bool $pinch = false,
+        bool $autoplay = false,
+        bool $throttle = true,
+        bool $pip = false,
+        $dataStore = null,
+    ): Platform\Page {
         if ($pip) {
             Logger::warn('picture in picture is not on Linux: the page goes without it', 'linux');
         }
         [$opened, $openerStore] = $configuration ?? [null, null]; // a window.open()'s navigation action and its opener's store (WebView::$onOpen)
-        return WebView::create($scripts, $onMessage, $devTools, $userAgent, $zoom, $suffix, $swipe, $pinch, $autoplay, $throttle, $opened, $dataStore ?? $openerStore);
+        return WebView::create(
+            $scripts,
+            $onMessage,
+            $devTools,
+            $userAgent,
+            $zoom,
+            $suffix,
+            $swipe,
+            $pinch,
+            $autoplay,
+            $throttle,
+            $opened,
+            $dataStore ?? $openerStore,
+        );
     }
 
     public function focusedWindow(): ?\MyPHP\Window
@@ -180,7 +218,12 @@ final class Backend implements Platform\Backend
     public function doubleClickInterval(): float
     {
         $ms = Gtk::ffi()->new('int[1]');
-        Gtk::ffi()->g_object_get(Gtk::ffi()->gtk_settings_get_default(), 'gtk-double-click-time', \FFI::addr($ms[0]), null);
+        Gtk::ffi()->g_object_get(
+            Gtk::ffi()->gtk_settings_get_default(),
+            'gtk-double-click-time',
+            \FFI::addr($ms[0]),
+            null,
+        );
         return $ms[0] / 1000;
     }
 
@@ -194,8 +237,10 @@ final class Backend implements Platform\Backend
     {
         $f = Gtk::ffi();
         $display = $f->gdk_display_get_default();
-        $m = $display === null ? null : ($f->gdk_display_get_primary_monitor($display) ?? $f->gdk_display_get_monitor($display, 0));
-        return new Pango($m === null ? 1.0 : (float)max(1, $f->gdk_monitor_get_scale_factor($m)));
+        $m = $display === null
+            ? null
+            : $f->gdk_display_get_primary_monitor($display) ?? $f->gdk_display_get_monitor($display, 0);
+        return new Pango($m === null ? 1.0 : (float) max(1, $f->gdk_monitor_get_scale_factor($m)));
     }
 
     public function rescaled(float $scale): void
@@ -205,27 +250,27 @@ final class Backend implements Platform\Backend
 
     public function dialogs(): Platform\Dialogs
     {
-        return $this->dialogs ??= new Dialogs;
+        return $this->dialogs ??= new Dialogs();
     }
 
     public function clipboard(): Platform\Clipboard
     {
-        return $this->clipboard ??= new Clipboard;
+        return $this->clipboard ??= new Clipboard();
     }
 
     public function shell(): Platform\Shell
     {
-        return $this->shell ??= new Shell;
+        return $this->shell ??= new Shell();
     }
 
     public function screen(): Platform\Screen
     {
-        return $this->screen ??= new Screen;
+        return $this->screen ??= new Screen();
     }
 
     public function theme(): Platform\Theme
     {
-        return $this->theme ??= new Theme;
+        return $this->theme ??= new Theme();
     }
 
     public function power(): Platform\Power
@@ -250,12 +295,12 @@ final class Backend implements Platform\Backend
 
     public function symbols(): Platform\Symbols
     {
-        return $this->symbols ??= new Symbols;
+        return $this->symbols ??= new Symbols();
     }
 
     public function secrets(): Platform\Secrets
     {
-        return new Secrets;
+        return new Secrets();
     }
 
     public function applications(): array

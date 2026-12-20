@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -43,7 +44,9 @@ final class TableColumn
     /** $w between the column's least and largest widths, and at least 16. */
     public function clampWidth(float $w): float
     {
-        if ($this->maxWidth > 0) { $w = min($w, $this->maxWidth); }
+        if ($this->maxWidth > 0) {
+            $w = min($w, $this->maxWidth);
+        }
         return max($w, $this->minWidth, 16.0);
     }
 }

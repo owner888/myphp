@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -22,11 +23,31 @@ final class TypeScript
     private static array $interfaces = [];
     /** @var array<string, true> the types of myphp-runtime the client uses, which it imports */
     private static array $imported = [];
+
     /** The npm package of the page runtime, which generated clients import. */
     public const RUNTIME_PACKAGE = 'myphp-runtime';
+
     /** The namespace the PHPDoc types read now are relative to: that of the method's class, or of the class whose properties they type. */
     private static string $ns = '';
-    private const BUILTIN = ['int', 'float', 'string', 'bool', 'true', 'false', 'void', 'null', 'array', 'mixed', 'object', 'self', 'static', 'iterable', 'callable'];
+
+    private const BUILTIN = [
+        'int',
+        'float',
+        'string',
+        'bool',
+        'true',
+        'false',
+        'void',
+        'null',
+        'array',
+        'mixed',
+        'object',
+        'self',
+        'static',
+        'iterable',
+        'callable',
+    ];
+
     public static function generate(): string
     {
         self::$interfaces = [];
@@ -54,13 +75,22 @@ final class TypeScript
                 $rt = $m->getReturnType();
                 if ($rt instanceof ReflectionNamedType && $rt->getName() === \Generator::class) {
                     // A streaming method: the reply is the generator's return value, @return names it (not Generator<...>).
-                    $ret = $retDoc === null || str_starts_with($retDoc, 'Generator') || str_starts_with($retDoc, '\\Generator') ? 'void' : self::docType($retDoc);
+                    $ret = $retDoc === null
+                    || str_starts_with($retDoc, 'Generator')
+                    || str_starts_with($retDoc, '\\Generator')
+                        ? 'void'
+                        : self::docType($retDoc);
                 } else {
                     $ret = self::type($rt, $retDoc);
                 }
-                $methods .= self::tsdoc($m->getDocComment(), '  ')
-                    . "  $mname(" . implode(', ', $params) . "): Promise<$ret> {\n"
-                    . "    return call(\"$name.$mname\"" . ($names ? ', ' . implode(', ', $names) : '') . ");\n  },\n";
+                $methods .=
+                    self::tsdoc($m->getDocComment(), '  ')
+                    . "  $mname("
+                    . implode(', ', $params)
+                    . "): Promise<$ret> {\n"
+                    . "    return call(\"$name.$mname\""
+                    . ($names ? ', ' . implode(', ', $names) : '')
+                    . ");\n  },\n";
             }
             $services .= "\n" . self::tsdoc($svc['doc'], '') . "export const $name = {\n$methods} as const;\n";
         }
@@ -155,8 +185,15 @@ final class TypeScript
         }
         $name = $rc->getShortName();
         if (!isset(self::$interfaces[$name])) {
-            $values = array_map(fn(\ReflectionEnumBackedCase $c): string => json_encode($c->getBackingValue(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $rc->getCases());
-            self::$interfaces[$name] = self::tsdoc($rc->getDocComment(), '') . "export type $name = " . ($values === [] ? 'never' : implode(' | ', $values)) . ";\n";
+            $values = array_map(fn(\ReflectionEnumBackedCase $c): string => json_encode(
+                $c->getBackingValue(),
+                JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES,
+            ), $rc->getCases());
+            self::$interfaces[$name] =
+                self::tsdoc($rc->getDocComment(), '')
+                . "export type $name = "
+                . ($values === [] ? 'never' : implode(' | ', $values))
+                . ";\n";
         }
         return $name;
     }
@@ -184,7 +221,9 @@ final class TypeScript
             return 'Record<' . self::docType($m[1]) . ', ' . self::docType($m[2]) . '>';
         }
         $name = ltrim($doc, '\\');
-        return self::named($name !== $doc || in_array(strtolower($name), self::BUILTIN, true) ? $name : self::resolve($name));
+        return self::named(
+            $name !== $doc || in_array(strtolower($name), self::BUILTIN, true) ? $name : self::resolve($name),
+        );
     }
 
     /** A class named in a PHPDoc type, as PHP reads it: in the namespace of the code it documents, else global; a class loaded is taken before one autoloaded. */
@@ -221,10 +260,16 @@ final class TypeScript
                     continue;
                 }
                 $doc = null;
-                if (preg_match('/@var\s+(\S+)/', (string)$p->getDocComment(), $m)) {
+                if (preg_match('/@var\s+(\S+)/', (string) $p->getDocComment(), $m)) {
                     $doc = $m[1];
                 }
-                $props .= self::tsdoc($p->getDocComment(), '  ') . '  ' . $p->getName() . ': ' . self::type($p->getType(), $doc) . ";\n";
+                $props .=
+                    self::tsdoc($p->getDocComment(), '  ')
+                    . '  '
+                    . $p->getName()
+                    . ': '
+                    . self::type($p->getType(), $doc)
+                    . ";\n";
             }
             self::$ns = $saved;
             self::$interfaces[$name] = self::tsdoc($rc->getDocComment(), '') . "export interface $name {\n$props}\n";
@@ -234,7 +279,7 @@ final class TypeScript
 
     private static function docTag(ReflectionMethod $m, string $tag, ?string $param = null): ?string
     {
-        $doc = (string)$m->getDocComment();
+        $doc = (string) $m->getDocComment();
         $re = $param === null ? "/@$tag\\s+(\\S+)/" : "/@$tag\\s+(\\S+)\\s+\\$$param\\b/";
         return preg_match($re, $doc, $x) ? $x[1] : null;
     }
@@ -266,12 +311,21 @@ final class TypeScript
     /** The key of an event in the client's `events`, as the reference implementation's eventKey: its name camel-cased at - _ : . space and /, "todos:changed" todosChanged; the name quoted where that is no identifier. */
     private static function eventKey(string $name): string
     {
-        $key = ''; $upper = false;
+        $key = '';
+        $upper = false;
         foreach (mb_str_split($name) as $i => $ch) {
-            if (strpbrk($ch, "-_:. /") !== false) { $upper = $key !== ''; continue; }
-            if ($upper) { $ch = mb_strtoupper($ch); $upper = false; } elseif ($i === 0) { $ch = mb_strtolower($ch); }
+            if (strpbrk($ch, '-_:. /') !== false) {
+                $upper = $key !== '';
+                continue;
+            }
+            if ($upper) {
+                $ch = mb_strtoupper($ch);
+                $upper = false;
+            } elseif ($i === 0) {
+                $ch = mb_strtolower($ch);
+            }
             $key .= $ch;
         }
-        return preg_match('/^[\p{L}_$][\p{L}\p{N}_$]*$/u', $key) ? $key : (string)json_encode($name);
+        return preg_match('/^[\p{L}_$][\p{L}\p{N}_$]*$/u', $key) ? $key : (string) json_encode($name);
     }
 }

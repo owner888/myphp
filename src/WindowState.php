@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -24,8 +25,12 @@ final class WindowState
     public function toArray(): array
     {
         $a = ['x' => $this->x, 'y' => $this->y, 'width' => $this->width, 'height' => $this->height];
-        if ($this->maximized) { $a['maximized'] = true; }
-        if ($this->fullScreen) { $a['fullScreen'] = true; }
+        if ($this->maximized) {
+            $a['maximized'] = true;
+        }
+        if ($this->fullScreen) {
+            $a['fullScreen'] = true;
+        }
         return $a;
     }
 
@@ -36,8 +41,17 @@ final class WindowState
             return null;
         }
         foreach (['x', 'y', 'width', 'height'] as $k) {
-            if (!is_int($a[$k] ?? null)) { return null; }
+            if (!is_int($a[$k] ?? null)) {
+                return null;
+            }
         }
-        return new self($a['x'], $a['y'], $a['width'], $a['height'], ($a['maximized'] ?? false) === true, ($a['fullScreen'] ?? false) === true);
+        return new self(
+            $a['x'],
+            $a['y'],
+            $a['width'],
+            $a['height'],
+            ($a['maximized'] ?? false) === true,
+            ($a['fullScreen'] ?? false) === true,
+        );
     }
 }

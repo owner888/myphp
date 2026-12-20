@@ -1,11 +1,14 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Media;
 
 use Closure;
 use MyPHP\App;
-use MyPHP\Native\{CurlLoop, Equalizer, MediaTicker};
+use MyPHP\Native\CurlLoop;
+use MyPHP\Native\Equalizer;
+use MyPHP\Native\MediaTicker;
 use MyPHP\Platform;
 use RuntimeException;
 
@@ -36,6 +39,7 @@ final class Player
     private const AHEAD = 2.0;
     /** A film over HTTP: the clock waits once less than STALL seconds are given ahead and the next are not here, until $cacheWait are; looked at every BUFFER_LOOK seconds meanwhile. */
     private const STALL = 0.1, BUFFER_LOOK = 0.05;
+
     /**
      * @internal UI\MediaPlayerState: of the films opened next over the
      * network, whether the clock waits for the cache (IINA's enableCache,
@@ -173,8 +177,11 @@ final class Player
      * and headers.
      * @param ?Closure(float): void $waiting
      */
-    public function __construct(private readonly string $path, private readonly ?Closure $waiting = null, ?Opening $opening = null)
-    {
+    public function __construct(
+        private readonly string $path,
+        private readonly ?Closure $waiting = null,
+        ?Opening $opening = null,
+    ) {
         if ($opening !== null && $opening->changed()) {
             $this->hooked($opening);
         } elseif (self::isUrl($path) && YtDlp::first($path) && YtDlp::find() !== null) { // YouTube's, Twitch's: read by yt-dlp first, then as a film (mpv's on_load hook)
@@ -192,7 +199,14 @@ final class Player
                 [$this->source, $this->net] = self::open($path);
             } catch (RuntimeException $direct) {
                 if (YtDlp::find() === null) {
-                    throw new RuntimeException($direct->getMessage() . (YtDlp::$enabled ? ', and there is no yt-dlp to read it as a page (brew install yt-dlp)' : ', and pages are not read by yt-dlp (the settings\' ytdlEnabled)'));
+                    throw new RuntimeException(
+                        $direct->getMessage()
+                            . (
+                                YtDlp::$enabled
+                                    ? ', and there is no yt-dlp to read it as a page (brew install yt-dlp)'
+                                    : ', and pages are not read by yt-dlp (the settings\' ytdlEnabled)'
+                            ),
+                    );
                 }
                 try {
                     $this->page($path);
@@ -204,7 +218,11 @@ final class Player
             $this->source = $this->file = self::source($path);
         }
         $this->hardware = self::$hardwareDecoding;
-        [$this->waitsForCache, $this->pausesInitially, $this->waitFor] = [self::$cache, self::$cachePauseInitial, self::$cacheWait];
+        [$this->waitsForCache, $this->pausesInitially, $this->waitFor] = [
+            self::$cache,
+            self::$cachePauseInitial,
+            self::$cacheWait,
+        ];
         $this->duration = $this->source->duration();
         foreach ($this->source->tracks() as $t) {
             if ($t->type === Track::VIDEO && $this->video === null && self::playable($t)) {
@@ -212,7 +230,11 @@ final class Player
             }
         }
         $audio = array_values(array_filter($this->audioTracks(), [self::class, 'playable']));
-        $this->audio = self::inLanguage($audio, self::$audioLanguages) ?? array_values(array_filter($audio, fn(Track $t) => $t->isDefault))[0] ?? $audio[0] ?? null; // mpv's alang first, then the default
+        $this->audio =
+            self::inLanguage($audio, self::$audioLanguages)
+            ?? array_values(array_filter($audio, fn(Track $t) => $t->isDefault))[0]
+            ?? $audio[0]
+            ?? null; // mpv's alang first, then the default
         if ($this->video === null && $this->audio === null) {
             throw new RuntimeException("myphp: nothing in $path the system decodes");
         }
@@ -226,8 +248,12 @@ final class Player
             $p?->give('audio');
             $p?->landPending();
         };
-        $this->awake = App::backend()->media()->awake('Playing ' . basename($path));
-        if ($this->net === null) { $this->loadSubtitleFiles($path); }
+        $this->awake = App::backend()
+            ->media()
+            ->awake('Playing ' . basename($path));
+        if ($this->net === null) {
+            $this->loadSubtitleFiles($path);
+        }
         $this->feed();
     }
 
@@ -249,7 +275,10 @@ final class Player
         $this->subtitle = self::inLanguage($this->external, self::$subtitleLanguages) ?? $this->external[0] ?? null; // the files first, as mpv's; of them and of the file's, those of slang's languages first
         if ($this->subtitle === null) {
             $embedded = array_values(array_filter($this->source->tracks(), [Subtitles::class, 'readable']));
-            $this->subtitle = self::inLanguage($embedded, self::$subtitleLanguages) ?? array_values(array_filter($embedded, fn(Track $t) => $t->isDefault))[0] ?? null;
+            $this->subtitle =
+                self::inLanguage($embedded, self::$subtitleLanguages)
+                ?? array_values(array_filter($embedded, fn(Track $t) => $t->isDefault))[0]
+                ?? null;
         }
     }
 
@@ -263,7 +292,9 @@ final class Player
         foreach ($languages as $l) {
             $l = Track::primaryLanguage($l);
             foreach ($tracks as $t) {
-                if ($l !== '' && Track::primaryLanguage($t->language) === $l) { return $t; }
+                if ($l !== '' && Track::primaryLanguage($t->language) === $l) {
+                    return $t;
+                }
             }
         }
         return null;
@@ -272,7 +303,10 @@ final class Player
     /** The subtitle tracks of the file the player reads (its text ones) and the subtitle files loaded. @return list<Track> */
     public function subtitleTracks(): array
     {
-        return [...array_values(array_filter($this->source->tracks(), [Subtitles::class, 'readable'])), ...$this->external];
+        return [
+            ...array_values(array_filter($this->source->tracks(), [Subtitles::class, 'readable'])),
+            ...$this->external,
+        ];
     }
 
     /** The subtitle track shown, or null for none. */
@@ -294,7 +328,9 @@ final class Player
             throw new RuntimeException("myphp: track {$t->number} is the secondary subtitle track");
         }
         $this->subtitle = $t;
-        if ($t !== null) { $this->fetchSubtitles($t); } // a page's: downloaded from now
+        if ($t !== null) {
+            $this->fetchSubtitles($t);
+        } // a page's: downloaded from now
         $this->emit('track', 'subtitle');
     }
 
@@ -317,7 +353,9 @@ final class Player
             throw new RuntimeException("myphp: track {$t->number} is no subtitle track of the player");
         }
         if ($t !== null && in_array($t->codec, Subtitles::PICTURES, true)) {
-            throw new RuntimeException("myphp: track {$t->number} is of image subtitles, which show as the first subtitles only");
+            throw new RuntimeException(
+                "myphp: track {$t->number} is of image subtitles, which show as the first subtitles only",
+            );
         }
         if ($t === $this->secondary) {
             return;
@@ -326,7 +364,9 @@ final class Player
             throw new RuntimeException("myphp: track {$t->number} is the subtitle track shown");
         }
         $this->secondary = $t;
-        if ($t !== null) { $this->fetchSubtitles($t); }
+        if ($t !== null) {
+            $this->fetchSubtitles($t);
+        }
         $this->emit('track', 'secondarySubtitle');
     }
 
@@ -354,8 +394,14 @@ final class Player
         }
         $this->fetchSubtitles($this->secondary);
         $out = [];
-        foreach (($this->cues[spl_object_id($this->secondary)] ?? new Cues())->at($this->time() - $this->secondaryDelay) as $s) {
-            if (is_string($s)) { $out[] = $s; } elseif ($s instanceof AssLine) { $out[] = $s->text(); }
+        foreach (($this->cues[spl_object_id($this->secondary)] ?? new Cues())->at(
+            $this->time() - $this->secondaryDelay,
+        ) as $s) {
+            if (is_string($s)) {
+                $out[] = $s;
+            } elseif ($s instanceof AssLine) {
+                $out[] = $s->text();
+            }
         }
         return $out;
     }
@@ -369,8 +415,20 @@ final class Player
     {
         [$codec, $cues] = self::subtitleFile($path);
         $parts = explode('.', basename($path));
-        $t = new Track(number: -1 - count($this->external), type: Track::SUBTITLE, codec: $codec, private: '', language: count($parts) > 2 ? $parts[count($parts) - 2] : 'und',
-            name: basename($path), isDefault: false, frameDuration: 0.0, width: 0, height: 0, sampleRate: 0.0, channels: 0);
+        $t = new Track(
+            number: -1 - count($this->external),
+            type: Track::SUBTITLE,
+            codec: $codec,
+            private: '',
+            language: count($parts) > 2 ? $parts[count($parts) - 2] : 'und',
+            name: basename($path),
+            isDefault: false,
+            frameDuration: 0.0,
+            width: 0,
+            height: 0,
+            sampleRate: 0.0,
+            channels: 0,
+        );
         $this->external[] = $t;
         $this->cues[spl_object_id($t)] = $cues;
         $this->files[spl_object_id($t)] = $path;
@@ -433,7 +491,11 @@ final class Player
     {
         $out = [];
         foreach ($this->showing() as $s) {
-            if (is_string($s)) { $out[] = $s; } elseif ($s instanceof AssLine) { $out[] = $s->text(); }
+            if (is_string($s)) {
+                $out[] = $s;
+            } elseif ($s instanceof AssLine) {
+                $out[] = $s->text();
+            }
         }
         return $out;
     }
@@ -445,12 +507,20 @@ final class Player
      */
     public function subtitleStart(int $skip): ?float
     {
-        if ($this->subtitle === null || $skip === 0) { return null; }
+        if ($this->subtitle === null || $skip === 0) {
+            return null;
+        }
         $this->fetchSubtitles($this->subtitle);
         $starts = ($this->cues[spl_object_id($this->subtitle)] ?? new Cues())->starts();
         $t = $this->time() - $this->subtitleDelay + 0.001;
         $at = -1;
-        foreach ($starts as $i => $s) { if ($s <= $t) { $at = $i; } else { break; } }
+        foreach ($starts as $i => $s) {
+            if ($s <= $t) {
+                $at = $i;
+            } else {
+                break;
+            }
+        }
         $to = $starts[$at + $skip] ?? null;
         return $to === null ? null : $to + $this->subtitleDelay;
     }
@@ -466,7 +536,9 @@ final class Player
         $t = $this->time() - $this->subtitleDelay;
         $out = [];
         foreach ($this->showing() as $s) {
-            if ($s instanceof AssLine) { $out[] = $s->at($t - $s->start); }
+            if ($s instanceof AssLine) {
+                $out[] = $s->at($t - $s->start);
+            }
         }
         return $out;
     }
@@ -496,14 +568,20 @@ final class Player
             [[$x, $y, $fw, $fh]] = Picture::fit($sw, $sh, $planeWidth / max(1, $planeHeight), null, 0);
             return [$sx + $x, $sy + $y, $fw, $fh];
         }
-        return [$sx + ($sw - $pw) / 2, $sy + ($sh - $ph) / 2, $pw, $ph];
+        return [$sx + (($sw - $pw) / 2), $sy + (($sh - $ph) / 2), $pw, $ph];
     }
 
     /** What the subtitles of the track shown show now, texts, ASS lines or pictures. @return list<string|AssLine|list<SubtitlePicture>> */
     private function showing(): array
     {
-        if ($this->subtitle !== null) { $this->fetchSubtitles($this->subtitle); }
-        return $this->subtitle === null ? [] : ($this->cues[spl_object_id($this->subtitle)] ?? new Cues())->at($this->time() - $this->subtitleDelay);
+        if ($this->subtitle !== null) {
+            $this->fetchSubtitles($this->subtitle);
+        }
+        return (
+            $this->subtitle === null
+                ? []
+                : ($this->cues[spl_object_id($this->subtitle)] ?? new Cues())->at($this->time() - $this->subtitleDelay)
+        );
     }
 
     /** Notes the cue subtitle packet $p carries. */
@@ -520,12 +598,21 @@ final class Player
             $shown = $d->packet($p->data);
             if ($shown !== null) {
                 [$from, $to, $pic] = $shown;
-                $cues->add($p->time + $from, $to !== null ? $p->time + $to : ($p->duration > 0 ? $p->time + $p->duration : INF), [$pic]);
+                $cues->add(
+                    $p->time + $from,
+                    $to !== null ? $p->time + $to : ($p->duration > 0 ? $p->time + $p->duration : INF),
+                    [$pic],
+                );
             }
             return;
         }
         if (Subtitles::styled($p->track->codec)) { // a dialogue line in the styles of the track's header
-            $line = Subtitles::assPacket($this->assHeaders[spl_object_id($p->track)] ??= new Ass($p->track->private), $p->data, $p->time, $p->duration > 0 ? $p->duration : INF);
+            $line = Subtitles::assPacket(
+                $this->assHeaders[spl_object_id($p->track)] ??= new Ass($p->track->private),
+                $p->data,
+                $p->time,
+                $p->duration > 0 ? $p->duration : INF,
+            );
             if ($line !== null) {
                 $cues->add($p->time, $p->duration > 0 ? $p->time + $p->duration : INF, $line);
             }
@@ -587,10 +674,15 @@ final class Player
         if (!$this->source instanceof Merged) {
             $this->source = new Merged([$this->source], $this->net === null ? [] : [$this->net]);
         }
-        $tracks = $this->source->add($s, $cache, basename((string)(parse_url($path, PHP_URL_PATH) ?: $path)));
-        if ($cache !== null && $this->net === null) { $this->net = $this->source; } // read over the network now: the clock waits for it
+        $tracks = $this->source->add($s, $cache, basename((string) (parse_url($path, PHP_URL_PATH) ?: $path)));
+        if ($cache !== null && $this->net === null) {
+            $this->net = $this->source;
+        } // read over the network now: the clock waits for it
         foreach ($tracks as $t) {
-            if (self::playable($t)) { $this->setAudioTrack($t); break; }
+            if (self::playable($t)) {
+                $this->setAudioTrack($t);
+                break;
+            }
         }
         return $tracks;
     }
@@ -624,7 +716,9 @@ final class Player
         if ($from === null) {
             return 0;
         }
-        return $goal <= $from ? 100 : (int)min(100, max(0.0, max($this->readTo, $this->given()) - $from) / ($goal - $from) * 100);
+        return $goal <= $from
+            ? 100
+            : (int) min(100, (max(0.0, max($this->readTo, $this->given()) - $from) / ($goal - $from)) * 100);
     }
 
     /** The bytes of the film its cache holds (a film over HTTP's; 0 for a file). */
@@ -644,7 +738,10 @@ final class Player
     {
         $end = $this->fedTo;
         foreach ($this->queued as $q) {
-            if ($q !== []) { $p = array_last($q); $end = max($end, $p->time + $p->duration); }
+            if ($q !== []) {
+                $p = array_last($q);
+                $end = max($end, $p->time + $p->duration);
+            }
         }
         return $end;
     }
@@ -664,8 +761,14 @@ final class Player
         $ahead = $this->given() - $this->out->time();
         if (!$this->buffering) {
             $initial = $this->unstarted && $this->pausesInitially;
-            if ($this->playing) { $this->unstarted = false; }
-            if ($this->playing && !$this->drained && ($initial ? $ahead < $this->waitFor : $ahead < self::STALL && !$this->source->ready())) {
+            if ($this->playing) {
+                $this->unstarted = false;
+            }
+            if (
+                $this->playing
+                && !$this->drained
+                && ($initial ? $ahead < $this->waitFor : $ahead < self::STALL && !$this->source->ready())
+            ) {
                 $this->buffering = true;
                 $this->bufferFrom = $this->seeking ? null : $this->out->time();
                 $this->seekBuffering = $this->seeking;
@@ -677,7 +780,9 @@ final class Player
         }
         if ($ahead >= $this->waitFor || $this->drained || !$this->playing) {
             $this->buffering = false;
-            if ($this->playing) { $this->out->setRate($this->rate); }
+            if ($this->playing) {
+                $this->out->setRate($this->rate);
+            }
             $this->emit('buffering', false);
         }
     }
@@ -685,10 +790,14 @@ final class Player
     private function lookAtCache(): void
     {
         App::after(self::BUFFER_LOOK, function (): void {
-            if (!$this->buffering) { return; }
+            if (!$this->buffering) {
+                return;
+            }
             $this->feed();
             $this->cache();
-            if ($this->buffering) { $this->lookAtCache(); }
+            if ($this->buffering) {
+                $this->lookAtCache();
+            }
         });
     }
 
@@ -703,7 +812,10 @@ final class Player
      */
     private static function open(string $url, array $headers = [], string $protocol = '', int $chunk = 0): array
     {
-        if (str_starts_with($protocol, 'm3u8') || preg_match('~\.m3u8?$~i', (string)parse_url($url, PHP_URL_PATH)) === 1) {
+        if (
+            str_starts_with($protocol, 'm3u8')
+            || preg_match('~\.m3u8?$~i', (string) parse_url($url, PHP_URL_PATH)) === 1
+        ) {
             $h = new Hls($url, $headers);
             return [$h, $h];
         }
@@ -714,7 +826,12 @@ final class Player
         $head = $http->read(0, 8);
         $source = match (true) {
             str_starts_with($head, "\x1A\x45\xDF\xA3") => new Matroska($http),
-            in_array(substr($head, 4, 4), ['ftyp', 'moov', 'mdat', 'free', 'skip', 'wide', 'pnot', 'styp', 'sidx'], true) => new Mp4($http),
+            in_array(
+                substr($head, 4, 4),
+                ['ftyp', 'moov', 'mdat', 'free', 'skip', 'wide', 'pnot', 'styp', 'sidx'],
+                true,
+            )
+                => new Mp4($http),
             str_starts_with($head, '#EXTM3U') => null,
             ($head[0] ?? '') === 'G' || ($head[4] ?? '') === 'G' => new Ts($http),
             default => throw new RuntimeException("myphp: $url is no Matroska, WebM, MP4, MOV, MPEG-TS or HLS film"),
@@ -739,13 +856,23 @@ final class Player
     {
         $done = [];
         foreach ($jobs as $k => $job) {
-            (new \Fiber(function () use ($job, $k, &$done): void {
-                try { $done[$k] = [$job(), null]; } catch (\Throwable $e) { $done[$k] = [null, $e]; }
-            }))->start();
+            new \Fiber(function () use ($job, $k, &$done): void {
+                try {
+                    $done[$k] = [$job(), null];
+                } catch (\Throwable $e) {
+                    $done[$k] = [null, $e];
+                }
+            })->start();
         }
-        CurlLoop::waitUntil(function () use (&$done, $jobs): bool { return count($done) === count($jobs); }); // not an arrow function: it would hold $done as it was
+        CurlLoop::waitUntil(function () use (&$done, $jobs): bool {
+            return count($done) === count($jobs);
+        }); // not an arrow function: it would hold $done as it was
         ksort($done);
-        foreach ($done as [, $e]) { if ($e !== null) { throw $e; } }
+        foreach ($done as [, $e]) {
+            if ($e !== null) {
+                throw $e;
+            }
+        }
         return array_column($done, 0);
     }
 
@@ -763,16 +890,24 @@ final class Player
             if ($entries === []) {
                 throw new RuntimeException("myphp: $url: yt-dlp found a playlist of no videos");
             }
-            $this->playlist = new Playlist(array_column($entries, 0), array_combine(array_column($entries, 0), array_column($entries, 1)));
+            $this->playlist = new Playlist(
+                array_column($entries, 0),
+                array_combine(array_column($entries, 0), array_column($entries, 1)),
+            );
             $this->playlist->select($entries[$start][0]);
             $info = YtDlp::info($entries[$start][0]);
         }
         if (($wait = YtDlp::wait($info)) > 0) { // the ad before it waited out, its URLs refused till then (HTTP 403), as mpv waits
-            if ($this->waiting !== null) { ($this->waiting)($wait); }
+            if ($this->waiting !== null) {
+                ($this->waiting)($wait);
+            }
             $until = microtime(true) + $wait;
             CurlLoop::waitUntil(fn(): bool => microtime(true) >= $until);
         }
-        $opened = self::together(array_map(fn(array $f) => fn(): array => self::open($f['url'], $f['headers'], $f['protocol'], $f['chunk']), YtDlp::formats($info))); // the video's and the audio's at once
+        $opened = self::together(array_map(
+            fn(array $f) => fn(): array => self::open($f['url'], $f['headers'], $f['protocol'], $f['chunk']),
+            YtDlp::formats($info),
+        )); // the video's and the audio's at once
         if (count($opened) === 1) {
             [$this->source, $this->net] = $opened[0];
         } else {
@@ -781,8 +916,20 @@ final class Player
         $this->title = is_string($info['title'] ?? null) ? $info['title'] : null;
         $this->pageChapters = YtDlp::chapters($info);
         foreach (YtDlp::subtitles($info) as $s) {
-            $t = new Track(number: -1 - count($this->external), type: Track::SUBTITLE, codec: Subtitles::FILES[$s['ext']], private: '', language: $s['language'],
-                name: $s['name'], isDefault: false, frameDuration: 0.0, width: 0, height: 0, sampleRate: 0.0, channels: 0);
+            $t = new Track(
+                number: -1 - count($this->external),
+                type: Track::SUBTITLE,
+                codec: Subtitles::FILES[$s['ext']],
+                private: '',
+                language: $s['language'],
+                name: $s['name'],
+                isDefault: false,
+                frameDuration: 0.0,
+                width: 0,
+                height: 0,
+                sampleRate: 0.0,
+                channels: 0,
+            );
             $this->external[] = $t;
             $this->remote[spl_object_id($t)] = [$s['url'], $s['headers'], $s['ext'], null];
         }
@@ -791,7 +938,10 @@ final class Player
     /** What a plugin's hooks made of the film ($o): its URL and the audio added opened together, its title, its subtitles (loaded as they are chosen). */
     private function hooked(Opening $o): void
     {
-        $opened = self::together(array_map(fn(string $url) => fn(): array => self::open($url, $o->headers), [$o->url, ...$o->audio]));
+        $opened = self::together(array_map(fn(string $url) => fn(): array => self::open($url, $o->headers), [
+            $o->url,
+            ...$o->audio,
+        ]));
         if (count($opened) === 1) {
             [$this->source, $this->net] = $opened[0];
         } else {
@@ -799,8 +949,20 @@ final class Player
         }
         $this->title = $o->title;
         foreach ($o->subtitles as $s) {
-            $t = new Track(number: -1 - count($this->external), type: Track::SUBTITLE, codec: Subtitles::FILES[$s['ext']], private: '', language: $s['language'],
-                name: $s['name'], isDefault: false, frameDuration: 0.0, width: 0, height: 0, sampleRate: 0.0, channels: 0);
+            $t = new Track(
+                number: -1 - count($this->external),
+                type: Track::SUBTITLE,
+                codec: Subtitles::FILES[$s['ext']],
+                private: '',
+                language: $s['language'],
+                name: $s['name'],
+                isDefault: false,
+                frameDuration: 0.0,
+                width: 0,
+                height: 0,
+                sampleRate: 0.0,
+                channels: 0,
+            );
             $this->external[] = $t;
             $this->remote[spl_object_id($t)] = [$s['url'], $o->headers, $s['ext'], null];
         }
@@ -818,7 +980,9 @@ final class Player
         if ($this->title !== null) {
             return $this->title;
         }
-        return self::isUrl($this->path) ? rawurldecode(basename((string)parse_url($this->path, PHP_URL_PATH))) : basename($this->path);
+        return self::isUrl($this->path)
+            ? rawurldecode(basename((string) parse_url($this->path, PHP_URL_PATH)))
+            : basename($this->path);
     }
 
     /**
@@ -829,7 +993,11 @@ final class Player
      */
     public function tags(): array
     {
-        return $this->file instanceof Ts || $this->file === null ? ['title' => '', 'artist' => '', 'album' => ''] : $this->file->tags();
+        return (
+            $this->file instanceof Ts || $this->file === null
+                ? ['title' => '', 'artist' => '', 'album' => '']
+                : $this->file->tags()
+        );
     }
 
     /** @internal UI\MediaPlayer: the image of the file's cover (an audio file's album art), its bytes; null for none. */
@@ -875,7 +1043,9 @@ final class Player
             @unlink($file);
         }
         $all = $this->cues[$id] = new Cues();
-        foreach ($cues as [$start, $end, $text]) { $all->add($start, $end, $text); }
+        foreach ($cues as [$start, $end, $text]) {
+            $all->add($start, $end, $text);
+        }
     }
 
     /** The reader of the file at $path: Matroska's and MPEG-TS's in PHP, the system's for the rest (Platform\Media::reader). */
@@ -944,7 +1114,9 @@ final class Player
         $t = $this->time();
         $at = -1;
         foreach ($this->chapters() as $i => $ch) {
-            if ($ch->start > $t + 1e-3) { break; }
+            if ($ch->start > ($t + 1e-3)) {
+                break;
+            }
             $at = $i;
         }
         return $at;
@@ -1014,12 +1186,18 @@ final class Player
             return;
         }
         $this->playing = true;
-        if ($this->keepAwake) { $this->awake->hold(); }
+        if ($this->keepAwake) {
+            $this->awake->hold();
+        }
         $this->out->setRate($this->rate);
         $this->feed();
-        App::backend()->media()->addTicker($this, $this->tick(...));
+        App::backend()
+            ->media()
+            ->addTicker($this, $this->tick(...));
         $this->wakeForCue();
-        $this->passedTo = $this->time(); $this->boundaryWake = null; $this->wakeForBoundary();
+        $this->passedTo = $this->time();
+        $this->boundaryWake = null;
+        $this->wakeForBoundary();
         $this->emit('play');
     }
 
@@ -1058,7 +1236,7 @@ final class Player
     private function catchingUp(): bool
     {
         $q = $this->queued['video'];
-        return $q !== [] && $q[0]->time + $q[0]->duration <= $this->target;
+        return $q !== [] && ($q[0]->time + $q[0]->duration) <= $this->target;
     }
 
     /** The exact seek kept while the last one decoded, made once it landed (at a tick, or as the renderer took more). */
@@ -1082,11 +1260,13 @@ final class Player
         }
         $this->pause();
         $d = $this->frameTime;
-        $last = (int)floor(($this->duration - $this->frameAt) / $d - 1e-6);
+        $last = (int) floor((($this->duration - $this->frameAt) / $d) - 1e-6);
         // The one showing: where it is, a quarter of a frame early let pass (a container's rounded times of frames land up to half a millisecond off the grid).
-        $k = max(0, min($last, (int)floor(($this->time() - $this->frameAt) / $d + 0.25) + $frames));
-        $this->go($this->frameAt + ($k + 0.5) * $d, true); // half a frame on: the nearest frame shows
-        if ($this->landed !== null) { $this->out->setRate(0.0, $this->landed); } // the clock at its time
+        $k = max(0, min($last, (int) floor((($this->time() - $this->frameAt) / $d) + 0.25) + $frames));
+        $this->go($this->frameAt + (($k + 0.5) * $d), true); // half a frame on: the nearest frame shows
+        if ($this->landed !== null) {
+            $this->out->setRate(0.0, $this->landed);
+        } // the clock at its time
         $this->emit('seek', $this->time());
     }
 
@@ -1115,7 +1295,9 @@ final class Player
             return null;
         }
         $this->thumbSource ??= self::source($this->path);
-        if ($this->thumbDecoder?->width !== $width) { $this->thumbDecoder = App::backend()->media()->thumbnails($this->video, $width, $this->hardware); }
+        if ($this->thumbDecoder?->width !== $width) {
+            $this->thumbDecoder = App::backend()->media()->thumbnails($this->video, $width, $this->hardware);
+        }
         $p = $this->thumbSource->keyframe(max(0.0, min($seconds, $this->duration)));
         if ($p === null) {
             return null;
@@ -1134,21 +1316,32 @@ final class Player
         $forward = $seconds > $this->time();
         $this->source->seek($seconds);
         $this->ahead = [];
-        $this->readFrom = null; $this->readTo = -INF;
+        $this->readFrom = null;
+        $this->readTo = -INF;
         if (!$exact && $this->video !== null) {
             $seconds = $this->keyframe($seconds, $forward);
         }
         $this->out->flush();
-        $this->queued = ['video' => [], 'audio' => []]; $this->drained = false; $this->ended = false;
-        $this->target = $seconds; $this->fedTo = $seconds; $this->landed = null;
+        $this->queued = ['video' => [], 'audio' => []];
+        $this->drained = false;
+        $this->ended = false;
+        $this->target = $seconds;
+        $this->fedTo = $seconds;
+        $this->landed = null;
         $this->out->setRate($this->playing && !$this->buffering ? $this->rate : 0.0, $seconds);
         $this->feed($seconds);
         $this->seeking = true;
         $this->cache(); // over HTTP, the clock waits there for what is not here
         $this->seeking = false;
-        if ($this->playing) { $this->cueWake = null; $this->wakeForCue(); } // from where it went
-        $this->passedTo = $seconds; $this->boundaryWake = null; // a seek passes none
-        if ($this->playing) { $this->wakeForBoundary(); }
+        if ($this->playing) {
+            $this->cueWake = null;
+            $this->wakeForCue();
+        } // from where it went
+        $this->passedTo = $seconds;
+        $this->boundaryWake = null; // a seek passes none
+        if ($this->playing) {
+            $this->wakeForBoundary();
+        }
         return $seconds;
     }
 
@@ -1162,10 +1355,11 @@ final class Player
      */
     private function keyframe(float $seconds, bool $forward): float
     {
-        $read = []; $at = null;
+        $read = [];
+        $at = null;
         while (($p = $this->source->next()) !== null) {
             $read[] = $p;
-            if ($p->track === $this->video && $p->keyframe && (!$forward || $p->time >= $seconds - 1e-3)) {
+            if ($p->track === $this->video && $p->keyframe && (!$forward || $p->time >= ($seconds - 1e-3))) {
                 $at = $p->time;
                 break;
             }
@@ -1174,7 +1368,10 @@ final class Player
             $this->ahead = $read;
             return $seconds;
         }
-        $this->ahead = array_values(array_filter($read, fn(Packet $q) => $q->track !== $this->video || $q->time >= $at - 1e-6));
+        $this->ahead = array_values(array_filter(
+            $read,
+            fn(Packet $q) => $q->track !== $this->video || $q->time >= ($at - 1e-6),
+        ));
         return max(0.0, $at);
     }
 
@@ -1246,7 +1443,10 @@ final class Player
      */
     public function setReplayGain(int $mode, float $preamp, bool $clip, float $fallback): void
     {
-        $tags = $this->file instanceof Ts || $this->file === null ? ['trackGain' => null, 'trackPeak' => null, 'albumGain' => null, 'albumPeak' => null] : $this->file->replayGain();
+        $tags =
+            $this->file instanceof Ts || $this->file === null
+                ? ['trackGain' => null, 'trackPeak' => null, 'albumGain' => null, 'albumPeak' => null]
+                : $this->file->replayGain();
         $this->replay = self::replayGainOf($tags, $mode, $preamp, $clip, $fallback);
         $this->applyGain();
     }
@@ -1258,9 +1458,16 @@ final class Player
      */
     public static function replayGainOf(array $tags, int $mode, float $preamp, bool $clip, float $fallback): float
     {
-        if ($mode === 0) { return 1.0; }
-        [$gain, $peak] = $mode === 2 && $tags['albumGain'] !== null ? [$tags['albumGain'], $tags['albumPeak']] : [$tags['trackGain'], $tags['trackPeak']]; // the album's, else the track's
-        if ($gain === null) { return 10 ** ($fallback / 20); }
+        if ($mode === 0) {
+            return 1.0;
+        }
+        [$gain, $peak] =
+            $mode === 2 && $tags['albumGain'] !== null
+                ? [$tags['albumGain'], $tags['albumPeak']]
+                : [$tags['trackGain'], $tags['trackPeak']]; // the album's, else the track's
+        if ($gain === null) {
+            return 10 ** ($fallback / 20);
+        }
         $linear = 10 ** (($gain + $preamp) / 20);
         return !$clip && $peak !== null && $peak > 0 ? min($linear, 1 / $peak) : $linear; // no louder than its peak allows
     }
@@ -1269,10 +1476,14 @@ final class Player
     private function applyGain(): void
     {
         $gain = max(1.0, $this->volume) * $this->replay;
-        if (abs($gain - $this->gain) < 1e-6) { return; }
+        if (abs($gain - $this->gain) < 1e-6) {
+            return;
+        }
         $this->gain = $gain;
         $this->out->setGain($gain);
-        if ($this->audio !== null) { $this->go($this->time(), true); } // given again, of its gain, from here
+        if ($this->audio !== null) {
+            $this->go($this->time(), true);
+        } // given again, of its gain, from here
     }
 
     public function volume(): float
@@ -1378,7 +1589,7 @@ final class Player
     {
         [$w, $h] = $this->size();
         $part = $this->vf?->part;
-        return $part === null ? [$w, $h] : [(int)round($w * $part[2]), (int)round($h * $part[3])];
+        return $part === null ? [$w, $h] : [(int) round($w * $part[2]), (int) round($h * $part[3])];
     }
 
     /**
@@ -1395,7 +1606,9 @@ final class Player
             return;
         }
         $this->shownAt = $at;
-        if ($this->vf !== null && $this->vf->effects !== []) { $this->applyPictureFilters(); }
+        if ($this->vf !== null && $this->vf->effects !== []) {
+            $this->applyPictureFilters();
+        }
     }
 
     /** The equalizer's filters and the video filters' effects on the layer. */
@@ -1442,7 +1655,10 @@ final class Player
     public function reversed(): array
     {
         $turned = $this->rotation === 90 || $this->rotation === 270;
-        [$flip, $mirror] = [$this->flip !== ($this->vf?->flip ?? false), $this->mirror !== ($this->vf?->mirror ?? false)]; // the video filters' too
+        [$flip, $mirror] = [
+            $this->flip !== ($this->vf?->flip ?? false),
+            $this->mirror !== ($this->vf?->mirror ?? false),
+        ]; // the video filters' too
         return $turned ? [$flip, $mirror] : [$mirror, $flip];
     }
 
@@ -1457,13 +1673,27 @@ final class Player
     {
         [$vw, $vh] = $this->size();
         $part = $this->vf?->part;
-        return Picture::fit($w, $h, $this->aspect ?? ($vh > 0 ? $vw * ($part[2] ?? 1) / ($vh * ($part[3] ?? 1)) : 16 / 9), $this->crop, $this->rotation, $part);
+        return Picture::fit(
+            $w,
+            $h,
+            $this->aspect ?? ($vh > 0 ? ($vw * ($part[2] ?? 1)) / ($vh * ($part[3] ?? 1)) : 16 / 9),
+            $this->crop,
+            $this->rotation,
+            $part,
+        );
     }
 
     /** Whether the picture shows as the file has it: its own aspect, uncut, upright, neither flipped nor mirrored, of no video filter. */
     public function plainPicture(): bool
     {
-        return $this->aspect === null && $this->crop === null && $this->rotation === 0 && !$this->flip && !$this->mirror && $this->vf === null;
+        return (
+            $this->aspect === null
+            && $this->crop === null
+            && $this->rotation === 0
+            && !$this->flip
+            && !$this->mirror
+            && $this->vf === null
+        );
     }
 
     /** Plays the sound $seconds later than the picture (earlier when negative), from where it is. */
@@ -1498,11 +1728,15 @@ final class Player
     public function setEqualizer(array $gains): void
     {
         if (count($gains) !== count(self::EQUALIZER_BANDS)) {
-            throw new RuntimeException('myphp: the equalizer has ' . count(self::EQUALIZER_BANDS) . ' bands, not ' . count($gains));
+            throw new RuntimeException(
+                'myphp: the equalizer has ' . count(self::EQUALIZER_BANDS) . ' bands, not ' . count($gains),
+            );
         }
         $gains = array_map('floatval', array_values($gains));
         foreach ($gains as $g) {
-            if (!is_finite($g) || abs($g) > 12) { throw new RuntimeException("myphp: an equalizer's gain is from -12 to 12 dB, not $g"); }
+            if (!is_finite($g) || abs($g) > 12) {
+                throw new RuntimeException("myphp: an equalizer's gain is from -12 to 12 dB, not $g");
+            }
         }
         if ($gains === $this->eq) {
             return;
@@ -1644,8 +1878,13 @@ final class Player
     {
         $id = ++$this->boundaryId;
         $this->boundaries[$id] = [$seconds, $fn];
-        if ($this->playing) { $this->boundaryWake = null; $this->wakeForBoundary(); }
-        return function () use ($id): void { unset($this->boundaries[$id]); };
+        if ($this->playing) {
+            $this->boundaryWake = null;
+            $this->wakeForBoundary();
+        }
+        return function () use ($id): void {
+            unset($this->boundaries[$id]);
+        };
     }
 
     /** Tells the boundaries played past since it last looked, in order; one may seek, which goes on from there. */
@@ -1657,11 +1896,16 @@ final class Player
         if ($from === null || $now <= $from) {
             return;
         }
-        $passed = array_filter($this->boundaries, fn(array $b): bool => $b[0] > $from + 1e-6 && $b[0] <= $now + 1e-6);
+        $passed = array_filter(
+            $this->boundaries,
+            fn(array $b): bool => $b[0] > ($from + 1e-6) && $b[0] <= ($now + 1e-6),
+        );
         uasort($passed, fn(array $a, array $b): int => $a[0] <=> $b[0]);
         foreach ($passed as [, $fn]) {
             $fn();
-            if ($this->passedTo !== $now) { return; } // it sought (a loop back): the rest were not passed
+            if ($this->passedTo !== $now) {
+                return;
+            } // it sought (a loop back): the rest were not passed
         }
     }
 
@@ -1671,9 +1915,15 @@ final class Player
         $now = $this->time();
         $next = null;
         foreach ($this->boundaries as [$at]) {
-            if ($at > $now + 1e-6 && ($next === null || $at < $next)) { $next = $at; }
+            if ($at > ($now + 1e-6) && ($next === null || $at < $next)) {
+                $next = $at;
+            }
         }
-        if ($next === null || $next === $this->boundaryWake || ($wait = ($next - $now) / $this->rate) >= MediaTicker::INTERVAL) {
+        if (
+            $next === null
+            || $next === $this->boundaryWake
+            || ($wait = ($next - $now) / $this->rate) >= MediaTicker::INTERVAL
+        ) {
             return;
         }
         $this->boundaryWake = $next;
@@ -1697,9 +1947,15 @@ final class Player
         $next = null; // the clock's time of the next change of the subtitles shown, first or secondary
         foreach ([[$this->subtitle, $this->subtitleDelay], [$this->secondary, $this->secondaryDelay]] as [$t, $delay]) {
             $cue = $t === null ? null : ($this->cues[spl_object_id($t)] ?? null)?->next($now - $delay);
-            if ($cue !== null) { $next = min($next ?? INF, $cue + $delay); }
+            if ($cue !== null) {
+                $next = min($next ?? INF, $cue + $delay);
+            }
         }
-        if ($next === null || $next === $this->cueWake || ($wait = ($next - $now) / $this->rate) >= MediaTicker::INTERVAL) {
+        if (
+            $next === null
+            || $next === $this->cueWake
+            || ($wait = ($next - $now) / $this->rate) >= MediaTicker::INTERVAL
+        ) {
             return;
         }
         $this->cueWake = $next;
@@ -1715,7 +1971,7 @@ final class Player
     /** Reads the packets up to AHEAD seconds past the clock (or past $at, where a seek went), and gives each renderer its own while it takes them. */
     private function feed(?float $at = null): void
     {
-        $until = ($at ?? $this->out->time()) + self::AHEAD * max(1.0, $this->rate) + max(0.0, -$this->out->audioDelay); // two seconds of the clock's (faster than the film's at a rate over 1), and the sound an earlier delay plays now
+        $until = ($at ?? $this->out->time()) + (self::AHEAD * max(1.0, $this->rate)) + max(0.0, -$this->out->audioDelay); // two seconds of the clock's (faster than the film's at a rate over 1), and the sound an earlier delay plays now
         $last = fn(string $k): float => ($q = $this->queued[$k]) === [] ? -INF : array_last($q)->time;
         while (!$this->drained && max($last('video'), $last('audio')) <= $until) {
             try {
@@ -1739,9 +1995,16 @@ final class Player
             if ($p->track === $this->video) {
                 $this->queued['video'][] = $p;
                 $this->frameAt ??= $p->time;
-                if ($this->frameTime <= 0 && $p->duration > 0) { $this->frameTime = $p->duration; } // a container's are rounded (Matroska's to its milliseconds): the track's, when it says
-                if ($p->time <= $this->target + 1e-9 && ($this->landed === null || $p->time > $this->landed)) { $this->landed = $p->time; }
-            } elseif ($p->track === $this->audio && $p->time + $p->duration + $this->out->audioDelay > $this->target) { // the audio from where the seek went, as it plays delayed
+                if ($this->frameTime <= 0 && $p->duration > 0) {
+                    $this->frameTime = $p->duration;
+                } // a container's are rounded (Matroska's to its milliseconds): the track's, when it says
+                if ($p->time <= ($this->target + 1e-9) && ($this->landed === null || $p->time > $this->landed)) {
+                    $this->landed = $p->time;
+                }
+            } elseif (
+                $p->track === $this->audio
+                && ($p->time + $p->duration + $this->out->audioDelay) > $this->target
+            ) { // the audio from where the seek went, as it plays delayed
                 $this->queued['audio'][] = $p;
             } elseif (Subtitles::readable($p->track)) { // every subtitle track's, for one shown later
                 $this->cue($p);
@@ -1754,15 +2017,20 @@ final class Player
 
     /** @var array{video: list<array{0: float, 1: int}>, audio: list<array{0: float, 1: int}>} the packets read of the last BITRATE_SPAN seconds, their times and sizes */
     private array $read = ['video' => [], 'audio' => []];
+
     private const BITRATE_SPAN = 1.5;
 
     /** Counts packet $p, of the $k shown, in its bitrate: those of the span before it kept, a seek's earlier ones gone. */
     private function counted(string $k, Packet $p): void
     {
-        $bytes = $p->data !== '' ? strlen($p->data) : ($p->sample === null ? 0 : \MyPHP\Native\CoreMedia::size($p->sample->buffer));
+        $bytes = $p->data !== ''
+            ? strlen($p->data)
+            : ($p->sample === null ? 0 : \MyPHP\Native\CoreMedia::size($p->sample->buffer));
         $kept = [];
         foreach ($this->read[$k] as $r) {
-            if ($r[0] < $p->time && $r[0] >= $p->time - self::BITRATE_SPAN) { $kept[] = $r; }
+            if ($r[0] < $p->time && $r[0] >= ($p->time - self::BITRATE_SPAN)) {
+                $kept[] = $r;
+            }
         }
         $kept[] = [$p->time, $bytes];
         $this->read[$k] = $kept;
@@ -1777,9 +2045,11 @@ final class Player
     public function bitrate(string $kind): ?float
     {
         $r = $this->read[$kind] ?? [];
-        if (count($r) < 2) { return null; }
+        if (count($r) < 2) {
+            return null;
+        }
         $span = $r[count($r) - 1][0] - $r[0][0];
-        return $span > 0 ? array_sum(array_column(array_slice($r, 0, -1), 1)) * 8 / $span : null;
+        return $span > 0 ? (array_sum(array_column(array_slice($r, 0, -1), 1)) * 8) / $span : null;
     }
 
     /**
@@ -1795,7 +2065,10 @@ final class Player
             $this->source instanceof Merged => 'yt-dlp (video and audio apart)',
             $this->source instanceof Ts => 'MPEG-TS',
             $this->source instanceof Hls => 'HLS',
-            default => App::backend()->media()->readerName() . ' (' . strtoupper(pathinfo($this->path, PATHINFO_EXTENSION)) . ')',
+            default => App::backend()->media()->readerName()
+                . ' ('
+                . strtoupper(pathinfo($this->path, PATHINFO_EXTENSION))
+                . ')',
         };
     }
 
@@ -1817,7 +2090,9 @@ final class Player
     /** The size of the file it plays in bytes (mpv's file-size), null of one over the network. */
     public function fileSize(): ?int
     {
-        if ($this->remote()) { return null; }
+        if ($this->remote()) {
+            return null;
+        }
         $n = @filesize($this->path);
         return $n === false ? null : $n;
     }

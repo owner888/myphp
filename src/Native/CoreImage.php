@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -38,7 +39,11 @@ final class CoreImage
         self::$format = self::$c->kCIFormatRGBA8;
         self::$orientKey = ObjC::import(self::$c->kCIImageApplyOrientationProperty);
         self::$colorSpace = Mem::addr(self::$c->CGColorSpaceCreateDeviceRGB()); // passed to render by its address, kept for the process
-        self::$context = ObjC::msg('p:', ObjC::msg('p:p', ObjC::cls('CIContext'), 'contextWithOptions:', null), 'retain');
+        self::$context = ObjC::msg(
+            'p:',
+            ObjC::msg('p:p', ObjC::cls('CIContext'), 'contextWithOptions:', null),
+            'retain',
+        );
         self::$queue = ObjC::msg('p:', ObjC::alloc('NSOperationQueue'), 'init');
     }
 
@@ -51,7 +56,13 @@ final class CoreImage
         // On the queue: the CIImage of the bytes, upright.
         $pool = ObjC::msg('p:', ObjC::alloc('NSAutoreleasePool'), 'init'); // drained before each wait: a fiber's wait is no scope of the main thread's pools
         $data = ObjC::msg('p:sL', ObjC::cls('NSData'), 'dataWithBytes:length:', $bytes, strlen($bytes));
-        $options = ObjC::msg('p:pp', ObjC::cls('NSDictionary'), 'dictionaryWithObject:forKey:', ObjC::msg('p:b', ObjC::cls('NSNumber'), 'numberWithBool:', true), self::$orientKey);
+        $options = ObjC::msg(
+            'p:pp',
+            ObjC::cls('NSDictionary'),
+            'dictionaryWithObject:forKey:',
+            ObjC::msg('p:b', ObjC::cls('NSNumber'), 'numberWithBool:', true),
+            self::$orientKey,
+        );
         $made = self::run(ObjC::cls('CIImage'), 'imageWithData:options:', [2 => ['p', $data], 3 => ['p', $options]]);
         ObjC::msg('v:', $pool, 'drain');
         self::wait($made);
@@ -67,12 +78,25 @@ final class CoreImage
         // Here: scaled to whole pixels, the sides rounded, as Lanczos' scale (of the height) and aspect ratio say.
         $e = ObjC::msg('r:', $image, 'extent');
         $k = min(1.0, $max / max($e->w, $e->h));
-        $w = max(1, (int)round($e->w * $k)); $h = max(1, (int)round($e->h * $k));
+        $w = max(1, (int) round($e->w * $k));
+        $h = max(1, (int) round($e->h * $k));
         if ($k < 1) {
             $f = ObjC::msg('p:p', ObjC::cls('CIFilter'), 'filterWithName:', ObjC::str('CILanczosScaleTransform'));
             ObjC::msg('v:pp', $f, 'setValue:forKey:', $image, ObjC::str('inputImage'));
-            ObjC::msg('v:pp', $f, 'setValue:forKey:', ObjC::msg('p:d', ObjC::cls('NSNumber'), 'numberWithDouble:', $h / $e->h), ObjC::str('inputScale'));
-            ObjC::msg('v:pp', $f, 'setValue:forKey:', ObjC::msg('p:d', ObjC::cls('NSNumber'), 'numberWithDouble:', ($w / $e->w) / ($h / $e->h)), ObjC::str('inputAspectRatio'));
+            ObjC::msg(
+                'v:pp',
+                $f,
+                'setValue:forKey:',
+                ObjC::msg('p:d', ObjC::cls('NSNumber'), 'numberWithDouble:', $h / $e->h),
+                ObjC::str('inputScale'),
+            );
+            ObjC::msg(
+                'v:pp',
+                $f,
+                'setValue:forKey:',
+                ObjC::msg('p:d', ObjC::cls('NSNumber'), 'numberWithDouble:', ($w / $e->w) / ($h / $e->h)),
+                ObjC::str('inputAspectRatio'),
+            );
             $image = ObjC::msg('p:', $f, 'outputImage');
             $e = ObjC::msg('r:', $image, 'extent');
         }
@@ -80,7 +104,12 @@ final class CoreImage
         $pix = Mem::alloc($w * $h * 4);
         $addr = Mem::addr($pix);
         $rendered = self::run(self::$context, 'render:toBitmap:rowBytes:bounds:format:colorSpace:', [
-            2 => ['p', $image], 3 => ['L', $addr], 4 => ['l', $w * 4], 5 => ['r', ObjC::rect($e->x, $e->y, $w, $h)], 6 => ['i', self::$format], 7 => ['L', self::$colorSpace],
+            2 => ['p', $image],
+            3 => ['L', $addr],
+            4 => ['l', $w * 4],
+            5 => ['r', ObjC::rect($e->x, $e->y, $w, $h)],
+            6 => ['i', self::$format],
+            7 => ['L', self::$colorSpace],
         ]);
         ObjC::msg('v:', $pool, 'drain');
         self::wait($rendered);
@@ -105,7 +134,12 @@ final class CoreImage
         ObjC::msg('v:p', $inv, 'setTarget:', $target);
         ObjC::msg('v:p', $inv, 'setSelector:', ObjC::sel($sel));
         foreach ($args as $i => [$type, $v]) {
-            $slot = match ($type) { 'p', 'L' => $c->new('unsigned long'), 'l' => $c->new('long'), 'i' => $c->new('int'), 'r' => $v }; // a pointer as its address: a void* CData takes no cdata
+            $slot = match ($type) {
+                'p', 'L' => $c->new('unsigned long'),
+                'l' => $c->new('long'),
+                'i' => $c->new('int'),
+                'r' => $v,
+            }; // a pointer as its address: a void* CData takes no cdata
             if ($type !== 'r') {
                 $slot->cdata = $type === 'p' ? Mem::addr($v) : $v;
             }

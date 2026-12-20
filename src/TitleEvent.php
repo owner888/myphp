@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP;
@@ -8,7 +9,9 @@ final class TitleEvent
 {
     public bool $prevented = false;
 
-    public function __construct(public readonly string $title) {}
+    public function __construct(
+        public readonly string $title,
+    ) {}
 
     public function preventDefault(): void
     {

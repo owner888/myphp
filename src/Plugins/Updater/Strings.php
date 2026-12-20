@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Updater;
@@ -17,7 +18,15 @@ namespace MyPHP\Plugins\Updater;
 final class Strings
 {
     /** The formats among the texts, with the number of their arguments. */
-    public const FORMATS = ['upToDateMessage' => 2, 'unavailableMessage' => 1, 'available' => 1, 'availableMessage' => 3, 'progress' => 2, 'megabytes' => 1, 'readyMessage' => 2];
+    public const FORMATS = [
+        'upToDateMessage' => 2,
+        'unavailableMessage' => 1,
+        'available' => 1,
+        'availableMessage' => 3,
+        'progress' => 2,
+        'megabytes' => 1,
+        'readyMessage' => 2,
+    ];
 
     public function __construct(
         /** Title of the window: "Software Update". */
@@ -93,7 +102,7 @@ final class Strings
                 if ($v[0] === '%%') {
                     continue;
                 }
-                $index = $v[1] === '' ? ++$plain : (int)$v[1];
+                $index = $v[1] === '' ? ++$plain : (int) $v[1];
                 if (($v[2] ?? '') !== 's' || $index < 1 || $index > $n) {
                     $ok = false;
                 }

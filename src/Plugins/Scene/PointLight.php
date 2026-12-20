@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Plugins\Scene;
@@ -24,7 +25,7 @@ final class PointLight
         ?Vec3 $position = null,
         array $color = [1.0, 0.85, 0.5],
         float $intensity = 1.5,
-        float $radius = 10.0
+        float $radius = 10.0,
     ) {
         $this->position = $position ?? new Vec3(0.0, 2.0, 0.0);
         $this->color = $color;

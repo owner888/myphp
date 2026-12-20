@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Android;
@@ -74,13 +75,19 @@ final class Fonts implements Platform\Fonts
 
         if ($n < 4) {
             $w = mb_strlen($text) * $size * 0.5;
-            return ['width' => $w, 'ascent' => $size * 0.8, 'descent' => $size * 0.2, 'glyphs' => [], 'carets' => [0.0, $w]];
+            return [
+                'width' => $w,
+                'ascent' => $size * 0.8,
+                'descent' => $size * 0.2,
+                'glyphs' => [],
+                'carets' => [0.0, $w],
+            ];
         }
 
-        $width = (float)$buf[0];
-        $ascent = (float)$buf[1];
-        $descent = (float)$buf[2];
-        $count = min((int)$buf[3], intdiv($n - 4, 3));
+        $width = (float) $buf[0];
+        $ascent = (float) $buf[1];
+        $descent = (float) $buf[2];
+        $count = min((int) $buf[3], intdiv($n - 4, 3));
 
         $fontKey = sprintf('%.2f:%d', $size, $style);
         if (!isset($this->fontMap[$fontKey])) {
@@ -95,11 +102,12 @@ final class Fonts implements Platform\Fonts
         }
 
         // Map each rune to its UTF-16 code unit index
-        $u16 = []; $u = 0;
+        $u16 = [];
+        $u = 0;
         $runes = \MyPHP\Text\System::runes($text);
         foreach ($runes as $r) {
             $u16[] = $u;
-            $u += ($r >= 0x10000) ? 2 : 1;
+            $u += $r >= 0x10000 ? 2 : 1;
         }
         $totalU16 = $u;
 
@@ -107,9 +115,9 @@ final class Fonts implements Platform\Fonts
         $carets = [0 => 0.0];
 
         for ($i = 0; $i < $count; $i++) {
-            $gid = (int)$buf[4 + $i * 3];
-            $x = (float)$buf[4 + $i * 3 + 1];
-            $y = (float)$buf[4 + $i * 3 + 2];
+            $gid = (int) $buf[4 + ($i * 3)];
+            $x = (float) $buf[4 + ($i * 3) + 1];
+            $y = (float) $buf[4 + ($i * 3) + 2];
             $uIdx = $u16[$i] ?? $i;
             $glyphs[] = ['font' => $fontId, 'glyph' => $gid, 'x' => $x, 'y' => $y, 'index' => $uIdx];
             $carets[$uIdx] = $x;
@@ -126,15 +134,26 @@ final class Fonts implements Platform\Fonts
         ];
     }
 
-    public function rasterize(int $fontId, int $glyph, ?float $scale = null, int $shade = -1, float $stroke = 0.0, float $blur = 0.0, bool $cutOut = false, float $dx = 0.0): ?array
-    {
+    public function rasterize(
+        int $fontId,
+        int $glyph,
+        ?float $scale = null,
+        int $shade = -1,
+        float $stroke = 0.0,
+        float $blur = 0.0,
+        bool $cutOut = false,
+        float $dx = 0.0,
+    ): ?array {
         $emptyKey = "$fontId:$glyph";
         if (isset($this->emptyGlyphs[$emptyKey])) {
             return null;
         }
 
         $engine = $this->engine();
-        $cfg = ($engine instanceof AndroidTextEngine ? $engine->getFontConfig($fontId) : null) ?? ['size' => 16.0, 'style' => 0];
+        $cfg = ($engine instanceof AndroidTextEngine ? $engine->getFontConfig($fontId) : null) ?? [
+            'size' => 16.0,
+            'style' => 0,
+        ];
         $s = $scale ?? $this->scale;
         $targetPx = $cfg['size'] * $s;
 
@@ -144,10 +163,10 @@ final class Fonts implements Platform\Fonts
 
         $len = $f->myphp_rasterize_glyph($glyph, $targetPx, $cfg['style'], $metrics, $pixels, 262144);
 
-        $w = (int)$metrics[0];
-        $h = (int)$metrics[1];
-        $ox = (int)$metrics[2];
-        $oy = (int)$metrics[3];
+        $w = (int) $metrics[0];
+        $h = (int) $metrics[1];
+        $ox = (int) $metrics[2];
+        $oy = (int) $metrics[3];
 
         if ($len <= 0 || $w <= 0 || $h <= 0) {
             $this->emptyGlyphs[$emptyKey] = true;

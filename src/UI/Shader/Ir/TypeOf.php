@@ -1,4 +1,5 @@
 <?php
+
 // Copyright 2020 The Ebiten Authors
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
@@ -45,7 +46,7 @@ final class TypeOf
                     Constant::BOOL => new Type(BasicType::BOOL),
                     Constant::FLOAT => new Type(BasicType::FLOAT),
                     Constant::INT => new Type($e->unsigned ? BasicType::UINT : BasicType::INT),
-                    default => new Type,
+                    default => new Type(),
                 };
             case ExprType::UNIFORM_VARIABLE:
             case ExprType::LOCAL_VARIABLE:
@@ -66,7 +67,7 @@ final class TypeOf
                 return match ($m->type) {
                     ExprType::SWIZZLING_EXPR => new Type(Type::vectorOf($base->scalar(), strlen($m->swizzling))),
                     ExprType::STRUCT_MEMBER => $base->sub[$m->index],
-                    default => new Type,
+                    default => new Type(),
                 };
             case ExprType::INDEX:
                 $base = self::of($e->exprs[0], $env);
@@ -76,7 +77,7 @@ final class TypeOf
                     default => new Type($base->scalar()),
                 };
         }
-        return new Type;
+        return new Type();
     }
 
     /**
@@ -93,7 +94,7 @@ final class TypeOf
                 return self::of($x, $env);
             }
         }
-        return $es === [] ? new Type : self::of($es[0], $env);
+        return $es === [] ? new Type() : self::of($es[0], $env);
     }
 
     /** @param Closure(int, int): Type $env */
@@ -102,11 +103,19 @@ final class TypeOf
         $l = self::of($e->exprs[0], $env);
         $r = self::of($e->exprs[1], $env);
         switch ($e->op) {
-            case Op::LESS_THAN_OP: case Op::LESS_THAN_EQUAL_OP: case Op::GREATER_THAN_OP: case Op::GREATER_THAN_EQUAL_OP:
-            case Op::EQUAL_OP: case Op::NOT_EQUAL_OP: case Op::VECTOR_EQUAL_OP: case Op::VECTOR_NOT_EQUAL_OP:
-            case Op::AND_AND: case Op::OR_OR:
+            case Op::LESS_THAN_OP:
+            case Op::LESS_THAN_EQUAL_OP:
+            case Op::GREATER_THAN_OP:
+            case Op::GREATER_THAN_EQUAL_OP:
+            case Op::EQUAL_OP:
+            case Op::NOT_EQUAL_OP:
+            case Op::VECTOR_EQUAL_OP:
+            case Op::VECTOR_NOT_EQUAL_OP:
+            case Op::AND_AND:
+            case Op::OR_OR:
                 return new Type(BasicType::BOOL);
-            case Op::LEFT_SHIFT: case Op::RIGHT_SHIFT:
+            case Op::LEFT_SHIFT:
+            case Op::RIGHT_SHIFT:
                 return $l;
             case Op::MATRIX_MUL:
                 return match (true) {

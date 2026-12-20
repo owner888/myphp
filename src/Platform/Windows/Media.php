@@ -1,11 +1,23 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Platform\Windows;
 
 use Closure;
-use MyPHP\Media\{Player, Track};
-use MyPHP\Native\{Av, AvDecoder, AvReader, AvRenderers, AvThumbnails, MediaHost, MediaTicker, Sound, SoundDevice, Wasapi, Wic};
+use MyPHP\Media\Player;
+use MyPHP\Media\Track;
+use MyPHP\Native\Av;
+use MyPHP\Native\AvDecoder;
+use MyPHP\Native\AvReader;
+use MyPHP\Native\AvRenderers;
+use MyPHP\Native\AvThumbnails;
+use MyPHP\Native\MediaHost;
+use MyPHP\Native\MediaTicker;
+use MyPHP\Native\Sound;
+use MyPHP\Native\SoundDevice;
+use MyPHP\Native\Wasapi;
+use MyPHP\Native\Wic;
 use MyPHP\Platform;
 
 /**
@@ -27,7 +39,9 @@ final class Media implements Platform\Media, MediaHost
     private array $ticks = [];
     private int $timer = 0;
 
-    public function __construct(private readonly Backend $b) {}
+    public function __construct(
+        private readonly Backend $b,
+    ) {}
 
     public function reader(string $path): Platform\MediaReader
     {
@@ -93,7 +107,9 @@ final class Media implements Platform\Media, MediaHost
     public function addTicker(object $player, Closure $tick): void
     {
         $this->ticks[spl_object_id($player)] = $tick;
-        if ($this->timer === 0) { $this->tick(); }
+        if ($this->timer === 0) {
+            $this->tick();
+        }
     }
 
     private function tick(): void
@@ -103,8 +119,12 @@ final class Media implements Platform\Media, MediaHost
             if ($this->ticks === []) {
                 return;
             }
-            foreach ($this->ticks as $fn) { $fn(); }
-            if ($this->timer === 0 && $this->ticks !== []) { $this->tick(); }
+            foreach ($this->ticks as $fn) {
+                $fn();
+            }
+            if ($this->timer === 0 && $this->ticks !== []) {
+                $this->tick();
+            }
         });
     }
 
@@ -125,7 +145,10 @@ final class Media implements Platform\Media, MediaHost
             private ?Closure $release = null;
             private bool $display = true;
 
-            public function __construct(private readonly Platform\Power $power, private readonly string $reason) {}
+            public function __construct(
+                private readonly Platform\Power $power,
+                private readonly string $reason,
+            ) {}
 
             public function hold(): void
             {
@@ -143,7 +166,7 @@ final class Media implements Platform\Media, MediaHost
 
             public function release(): void
             {
-                ($this->release)?->__invoke();
+                $this->release?->__invoke();
                 $this->release = null;
             }
 

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Media;
@@ -21,12 +22,20 @@ final class Subtitles
     /** Matroska's codec ids of the image subtitles read: Blu-ray's (Pgs) and DVD's (VobSub). */
     public const PICTURES = ['S_HDMV/PGS', 'S_VOBSUB'];
     /** The extensions of subtitle files, by their codec id. */
-    public const FILES = ['srt' => 'S_TEXT/UTF8', 'ass' => 'S_TEXT/ASS', 'ssa' => 'S_TEXT/SSA', 'vtt' => 'S_TEXT/WEBVTT'];
+    public const FILES = [
+        'srt' => 'S_TEXT/UTF8',
+        'ass' => 'S_TEXT/ASS',
+        'ssa' => 'S_TEXT/SSA',
+        'vtt' => 'S_TEXT/WEBVTT',
+    ];
 
     /** Whether the player reads subtitle track $t: text or images. */
     public static function readable(Track $t): bool
     {
-        return $t->type === Track::SUBTITLE && (in_array($t->codec, self::CODECS, true) || in_array($t->codec, self::PICTURES, true));
+        return (
+            $t->type === Track::SUBTITLE
+            && (in_array($t->codec, self::CODECS, true) || in_array($t->codec, self::PICTURES, true))
+        );
     }
 
     /**
@@ -36,7 +45,9 @@ final class Subtitles
      */
     public static function file(string $path): array
     {
-        $codec = self::FILES[strtolower(pathinfo($path, PATHINFO_EXTENSION))] ?? throw new RuntimeException("myphp: no subtitles of the kind of $path");
+        $codec = self::FILES[strtolower(pathinfo($path, PATHINFO_EXTENSION))] ?? throw new RuntimeException(
+            "myphp: no subtitles of the kind of $path",
+        );
         $bytes = @file_get_contents($path);
         if ($bytes === false) {
             throw new RuntimeException("cannot read $path");
@@ -72,7 +83,16 @@ final class Subtitles
         $cues = [];
         foreach (self::events($s) as $f) {
             [$start, $end] = [self::clock(trim($f['start'] ?? '')), self::clock(trim($f['end'] ?? ''))];
-            $line = $ass->line($f['text'] ?? '', $f['style'] ?? 'Default', (int)($f['layer'] ?? 0), (int)($f['marginl'] ?? 0), (int)($f['marginr'] ?? 0), (int)($f['marginv'] ?? 0), $start, $end - $start);
+            $line = $ass->line(
+                $f['text'] ?? '',
+                $f['style'] ?? 'Default',
+                (int) ($f['layer'] ?? 0),
+                (int) ($f['marginl'] ?? 0),
+                (int) ($f['marginr'] ?? 0),
+                (int) ($f['marginv'] ?? 0),
+                $start,
+                $end - $start,
+            );
             if ($line !== null) {
                 $cues[] = [$start, $end, $line];
             }
@@ -85,7 +105,9 @@ final class Subtitles
     public static function assPacket(Ass $ass, string $data, float $start = 0.0, float $duration = INF): ?AssLine
     {
         $f = explode(',', str_replace(["\r\n", "\r"], "\n", $data), 9);
-        return count($f) < 9 ? null : $ass->line($f[8], trim($f[2]), (int)$f[1], (int)$f[4], (int)$f[5], (int)$f[6], $start, $duration);
+        return count($f) < 9
+            ? null
+            : $ass->line($f[8], trim($f[2]), (int) $f[1], (int) $f[4], (int) $f[5], (int) $f[6], $start, $duration);
     }
 
     /** The text of a subtitle packet of codec $codec. */
@@ -105,9 +127,16 @@ final class Subtitles
     /** $bytes as UTF-8: by a byte order mark, else of $encoding where it is set, else as UTF-8 when it is, else as GB18030. */
     private static function utf8(string $bytes): string
     {
-        if (self::$encoding !== 'auto' && !str_starts_with($bytes, "\xEF\xBB\xBF") && !str_starts_with($bytes, "\xFF\xFE") && !str_starts_with($bytes, "\xFE\xFF")) {
+        if (
+            self::$encoding !== 'auto'
+            && !str_starts_with($bytes, "\xEF\xBB\xBF")
+            && !str_starts_with($bytes, "\xFF\xFE")
+            && !str_starts_with($bytes, "\xFE\xFF")
+        ) {
             $out = @iconv(self::$encoding, 'UTF-8//IGNORE', $bytes); // as mpv's sub-codepage, through iconv
-            if ($out === false) { throw new RuntimeException('myphp: subtitles not of ' . self::$encoding); }
+            if ($out === false) {
+                throw new RuntimeException('myphp: subtitles not of ' . self::$encoding);
+            }
             return $out;
         }
         if (str_starts_with($bytes, "\xEF\xBB\xBF")) {
@@ -154,7 +183,9 @@ final class Subtitles
     /** The Dialogue lines of the [Events] of ASS or SSA text, their fields by its Format line, lowercase. @return list<array<string, string>> */
     private static function events(string $s): array
     {
-        $out = []; $format = null; $events = false;
+        $out = [];
+        $format = null;
+        $events = false;
         foreach (explode("\n", $s) as $line) {
             $line = trim($line);
             if (str_starts_with($line, '[')) {
@@ -167,7 +198,11 @@ final class Subtitles
             if (stripos($line, 'Format:') === 0) {
                 $format = array_map(fn($f) => strtolower(trim($f)), explode(',', substr($line, 7)));
             } elseif (stripos($line, 'Dialogue:') === 0 && $format !== null) {
-                $out[] = array_combine($format, array_pad(explode(',', substr($line, 9), count($format)), count($format), ''));
+                $out[] = array_combine($format, array_pad(
+                    explode(',', substr($line, 9), count($format)),
+                    count($format),
+                    '',
+                ));
             }
         }
         return $out;
@@ -194,7 +229,7 @@ final class Subtitles
         $parts = array_reverse(explode(':', str_replace(',', '.', $t)));
         $s = 0.0;
         foreach ($parts as $i => $p) {
-            $s += (float)$p * 60 ** $i;
+            $s += (float) $p * (60 ** $i);
         }
         return $s;
     }

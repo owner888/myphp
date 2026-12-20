@@ -1,9 +1,12 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native;
 
-use MyPHP\Media\{Chapter, Packet, Track};
+use MyPHP\Media\Chapter;
+use MyPHP\Media\Packet;
+use MyPHP\Media\Track;
 use RuntimeException;
 
 /**
@@ -21,10 +24,28 @@ use RuntimeException;
 final class AssetReader implements \MyPHP\Platform\MediaReader
 {
     /** Matroska's codec ids of the FourCCs AVFoundation's tracks have. */
-    private const CODECS = ['avc1' => 'V_MPEG4/ISO/AVC', 'avc3' => 'V_MPEG4/ISO/AVC', 'hvc1' => 'V_MPEGH/ISO/HEVC', 'hev1' => 'V_MPEGH/ISO/HEVC', 'vp09' => 'V_VP9', 'av01' => 'V_AV1',
-        'aac ' => 'A_AAC', 'ac-3' => 'A_AC3', 'ec-3' => 'A_EAC3', '.mp3' => 'A_MPEG/L3', 'opus' => 'A_OPUS', 'flac' => 'A_FLAC', 'tx3g' => 'S_TEXT/TX3G'];
+    private const CODECS = [
+        'avc1' => 'V_MPEG4/ISO/AVC',
+        'avc3' => 'V_MPEG4/ISO/AVC',
+        'hvc1' => 'V_MPEGH/ISO/HEVC',
+        'hev1' => 'V_MPEGH/ISO/HEVC',
+        'vp09' => 'V_VP9',
+        'av01' => 'V_AV1',
+        'aac ' => 'A_AAC',
+        'ac-3' => 'A_AC3',
+        'ec-3' => 'A_EAC3',
+        '.mp3' => 'A_MPEG/L3',
+        'opus' => 'A_OPUS',
+        'flac' => 'A_FLAC',
+        'tx3g' => 'S_TEXT/TX3G',
+    ];
     /** The track types of AVFoundation's media types: text subtitles are 'sbtl', or 'text' in QuickTime files. */
-    private const TYPES = ['vide' => Track::VIDEO, 'soun' => Track::AUDIO, 'sbtl' => Track::SUBTITLE, 'text' => Track::SUBTITLE];
+    private const TYPES = [
+        'vide' => Track::VIDEO,
+        'soun' => Track::AUDIO,
+        'sbtl' => Track::SUBTITLE,
+        'text' => Track::SUBTITLE,
+    ];
 
     private $asset;
     /** @var list<Track> */
@@ -47,7 +68,11 @@ final class AssetReader implements \MyPHP\Platform\MediaReader
             throw new RuntimeException("cannot open $path");
         }
         $url = ObjC::msg('p:p', ObjC::cls('NSURL'), 'fileURLWithPath:', ObjC::str($path));
-        $this->asset = ObjC::msg('p:', ObjC::msg('p:pp', ObjC::cls('AVURLAsset'), 'URLAssetWithURL:options:', $url, null), 'retain');
+        $this->asset = ObjC::msg(
+            'p:',
+            ObjC::msg('p:pp', ObjC::cls('AVURLAsset'), 'URLAssetWithURL:options:', $url, null),
+            'retain',
+        );
         $this->duration = CoreMedia::seconds(ObjC::msg('T:', $this->asset, 'duration')) ?? 0.0;
         $all = ObjC::msg('p:', $this->asset, 'tracks');
         $cm = CoreMedia::c();
@@ -77,8 +102,8 @@ final class AssetReader implements \MyPHP\Platform\MediaReader
                 name: '',
                 isDefault: ObjC::msg('b:', $tr, 'isEnabled'),
                 frameDuration: $type === Track::VIDEO && $fps > 0 ? 1 / $fps : 0.0,
-                width: $size === null ? 0 : (int)$size->w,
-                height: $size === null ? 0 : (int)$size->h,
+                width: $size === null ? 0 : (int) $size->w,
+                height: $size === null ? 0 : (int) $size->h,
                 sampleRate: $asbd === null ? 0.0 : $asbd->rate,
                 channels: $asbd === null ? 0 : $asbd->channels,
             );
@@ -114,7 +139,9 @@ final class AssetReader implements \MyPHP\Platform\MediaReader
         foreach (['title' => 'title', 'artist' => 'artist', 'albumName' => 'album'] as $key => $name) {
             $item = $this->common($key);
             $v = $item === null ? null : ObjC::msg('p:', $item, 'stringValue');
-            if ($v !== null) { $out[$name] = trim(ObjC::phpStr($v)); }
+            if ($v !== null) {
+                $out[$name] = trim(ObjC::phpStr($v));
+            }
         }
         return $out;
     }
@@ -128,19 +155,33 @@ final class AssetReader implements \MyPHP\Platform\MediaReader
     public function replayGain(): array
     {
         $out = ['trackGain' => null, 'trackPeak' => null, 'albumGain' => null, 'albumPeak' => null];
-        $names = ['replaygain_track_gain' => 'trackGain', 'replaygain_track_peak' => 'trackPeak', 'replaygain_album_gain' => 'albumGain', 'replaygain_album_peak' => 'albumPeak'];
+        $names = [
+            'replaygain_track_gain' => 'trackGain',
+            'replaygain_track_peak' => 'trackPeak',
+            'replaygain_album_gain' => 'albumGain',
+            'replaygain_album_peak' => 'albumPeak',
+        ];
         $items = ObjC::msg('p:', $this->asset, 'metadata');
         for ($i = 0, $n = ObjC::msg('L:', $items, 'count'); $i < $n; $i++) {
             $item = ObjC::msg('p:L', $items, 'objectAtIndex:', $i);
             $id = ObjC::msg('p:', $item, 'identifier');
             $value = ObjC::msg('p:', $item, 'stringValue');
-            if ($value === null) { continue; }
+            if ($value === null) {
+                continue;
+            }
             $value = ObjC::phpStr($value);
             $name = strtolower($id === null ? '' : ObjC::phpStr($id));
             $extra = ObjC::msg('p:', $item, 'extraAttributes'); // ID3's TXXX: its description among them
-            if ($extra !== null) { $info = ObjC::msg('p:p', $extra, 'objectForKey:', ObjC::str('info')); if ($info !== null && ObjC::msg('b:p', $info, 'isKindOfClass:', ObjC::cls('NSString'))) { $name .= '/' . strtolower(ObjC::phpStr($info)); } }
+            if ($extra !== null) {
+                $info = ObjC::msg('p:p', $extra, 'objectForKey:', ObjC::str('info'));
+                if ($info !== null && ObjC::msg('b:p', $info, 'isKindOfClass:', ObjC::cls('NSString'))) {
+                    $name .= '/' . strtolower(ObjC::phpStr($info));
+                }
+            }
             foreach ($names as $key => $field) {
-                if (str_contains($name, $key) && is_numeric($v = trim(preg_replace('/\s*dB$/i', '', $value)))) { $out[$field] = (float)$v; }
+                if (str_contains($name, $key) && is_numeric($v = trim(preg_replace('/\s*dB$/i', '', $value)))) {
+                    $out[$field] = (float) $v;
+                }
             }
         }
         return $out;
@@ -161,7 +202,9 @@ final class AssetReader implements \MyPHP\Platform\MediaReader
         for ($i = 0, $n = ObjC::msg('L:', $items, 'count'); $i < $n; $i++) {
             $item = ObjC::msg('p:L', $items, 'objectAtIndex:', $i);
             $k = ObjC::msg('p:', $item, 'commonKey');
-            if ($k !== null && ObjC::phpStr($k) === $key) { return $item; }
+            if ($k !== null && ObjC::phpStr($k) === $key) {
+                return $item;
+            }
         }
         return null;
     }
@@ -176,13 +219,22 @@ final class AssetReader implements \MyPHP\Platform\MediaReader
         $groups = ObjC::msg('p:p', $this->asset, 'chapterMetadataGroupsBestMatchingPreferredLanguages:', $langs);
         if ($groups === null || ObjC::msg('L:', $groups, 'count') === 0) {
             $locales = ObjC::msg('p:', $this->asset, 'availableChapterLocales');
-            $groups = $locales === null || ObjC::msg('L:', $locales, 'count') === 0 ? null
-                : ObjC::msg('p:pp', $this->asset, 'chapterMetadataGroupsWithTitleLocale:containingItemsWithCommonKeys:', ObjC::msg('p:L', $locales, 'objectAtIndex:', 0), null);
+            $groups =
+                $locales === null || ObjC::msg('L:', $locales, 'count') === 0
+                    ? null
+                    : ObjC::msg(
+                        'p:pp',
+                        $this->asset,
+                        'chapterMetadataGroupsWithTitleLocale:containingItemsWithCommonKeys:',
+                        ObjC::msg('p:L', $locales, 'objectAtIndex:', 0),
+                        null,
+                    );
         }
         for ($i = 0, $n = $groups === null ? 0 : ObjC::msg('L:', $groups, 'count'); $i < $n; $i++) {
             $items = ObjC::msg('p:', ObjC::msg('p:L', $groups, 'objectAtIndex:', $i), 'items');
             // The chapter's start is its items' time (a CMTime, as the group's timeRange starts), its title the common title's value.
-            $title = ''; $start = null;
+            $title = '';
+            $start = null;
             for ($k = 0, $m = ObjC::msg('L:', $items, 'count'); $k < $m; $k++) {
                 $it = ObjC::msg('p:L', $items, 'objectAtIndex:', $k);
                 $start ??= CoreMedia::seconds(ObjC::msg('T:', $it, 'time'));
@@ -233,18 +285,35 @@ final class AssetReader implements \MyPHP\Platform\MediaReader
             ObjC::msg('v:', $this->reader, 'release');
         }
         $err = ObjC::$c->new('void*[1]');
-        $this->reader = ObjC::msg('p:pp', ObjC::cls('AVAssetReader'), 'assetReaderWithAsset:error:', $this->asset, \FFI::addr($err[0]))
-            ?? throw new RuntimeException('myphp: AVAssetReader: ' . ObjC::phpStr(ObjC::msg('p:', $err[0], 'localizedDescription')));
+        $this->reader = ObjC::msg(
+            'p:pp',
+            ObjC::cls('AVAssetReader'),
+            'assetReaderWithAsset:error:',
+            $this->asset,
+            \FFI::addr($err[0]),
+        ) ?? throw new RuntimeException(
+            'myphp: AVAssetReader: ' . ObjC::phpStr(ObjC::msg('p:', $err[0], 'localizedDescription')),
+        );
         ObjC::msg('p:', $this->reader, 'retain');
         if ($seconds > 0) {
             $range = ObjC::$c->new('CMTimeRange');
-            $range->start->value = (int)round($seconds * 90000); $range->start->timescale = 90000; $range->start->flags = 1;
-            $range->duration->flags = 1 | 4; $range->duration->timescale = 1; // kCMTimeFlags_Valid | kCMTimeFlags_PositiveInfinity: to the end
+            $range->start->value = (int) round($seconds * 90000);
+            $range->start->timescale = 90000;
+            $range->start->flags = 1;
+            $range->duration->flags = 1 | 4;
+            $range->duration->timescale = 1; // kCMTimeFlags_Valid | kCMTimeFlags_PositiveInfinity: to the end
             ObjC::msg('v:X', $this->reader, 'setTimeRange:', $range);
         }
-        $this->outputs = []; $this->heads = [];
+        $this->outputs = [];
+        $this->heads = [];
         foreach ($this->native as $number => $tr) {
-            $out = ObjC::msg('p:pp', ObjC::cls('AVAssetReaderTrackOutput'), 'assetReaderTrackOutputWithTrack:outputSettings:', $tr, null); // as stored
+            $out = ObjC::msg(
+                'p:pp',
+                ObjC::cls('AVAssetReaderTrackOutput'),
+                'assetReaderTrackOutputWithTrack:outputSettings:',
+                $tr,
+                null,
+            ); // as stored
             ObjC::msg('v:b', $out, 'setAlwaysCopiesSampleData:', false);
             if (ObjC::msg('b:p', $this->reader, 'canAddOutput:', $out)) {
                 ObjC::msg('v:p', $this->reader, 'addOutput:', $out);
@@ -253,7 +322,10 @@ final class AssetReader implements \MyPHP\Platform\MediaReader
         }
         if (!ObjC::msg('b:', $this->reader, 'startReading')) {
             $e = ObjC::msg('p:', $this->reader, 'error');
-            throw new RuntimeException('myphp: reading the asset: ' . ($e === null ? 'failed' : ObjC::phpStr(ObjC::msg('p:', $e, 'localizedDescription'))));
+            throw new RuntimeException(
+                'myphp: reading the asset: '
+                . ($e === null ? 'failed' : ObjC::phpStr(ObjC::msg('p:', $e, 'localizedDescription'))),
+            );
         }
     }
 
@@ -284,7 +356,9 @@ final class AssetReader implements \MyPHP\Platform\MediaReader
         $cm = CoreMedia::c();
         $track = null;
         foreach ($this->tracks as $t) {
-            if ($t->number === $number) { $track = $t; }
+            if ($t->number === $number) {
+                $track = $t;
+            }
         }
         while (true) {
             $sb = ObjC::msg('p:', $out, 'copyNextSampleBuffer');
@@ -300,7 +374,14 @@ final class AssetReader implements \MyPHP\Platform\MediaReader
             if ($track->type === Track::SUBTITLE) { // its text, as Matroska's subtitle packets carry it
                 return new Packet($track, $time, $duration, true, CoreMedia::bytes($buf->buffer));
             }
-            return new Packet($track, $time, $duration, $track->type === Track::AUDIO || CoreMedia::isSync($buf->buffer), '', $buf);
+            return new Packet(
+                $track,
+                $time,
+                $duration,
+                $track->type === Track::AUDIO || CoreMedia::isSync($buf->buffer),
+                '',
+                $buf,
+            );
         }
     }
 

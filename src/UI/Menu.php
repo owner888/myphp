@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\UI;
@@ -15,7 +16,12 @@ use MyPHP\MenuItem as NativeItem;
 final class Menu
 {
     /** @internal @param ?list<NativeItem> $items what the menu shows, when it opens; null for the run after a choice */
-    public function __construct(public readonly MenuRun $run, public ?array $items, private Runtime $rt, private int $text) {}
+    public function __construct(
+        public readonly MenuRun $run,
+        public ?array $items,
+        private Runtime $rt,
+        private int $text,
+    ) {}
 
     private function add(string $label, string $type): MenuItem
     {
@@ -23,7 +29,7 @@ final class Menu
         $r->seq++;
         $it = new MenuItem($r, $r->seq, $label);
         if ($r->collect) {
-            $it->p = new NativeItem($label, type: $type, id: (string)$r->seq);
+            $it->p = new NativeItem($label, type: $type, id: (string) $r->seq);
             $this->items[] = $it->p;
             $r->labels[] = $label;
             $r->commands[] = '';
@@ -32,13 +38,22 @@ final class Menu
     }
 
     /** Adds an item showing $label. */
-    public function item(string $label): MenuItem { return $this->add($label, NativeItem::NORMAL); }
+    public function item(string $label): MenuItem
+    {
+        return $this->add($label, NativeItem::NORMAL);
+    }
 
     /** Adds a line between groups of items. */
-    public function separator(): void { $this->add('', NativeItem::SEPARATOR); }
+    public function separator(): void
+    {
+        $this->add('', NativeItem::SEPARATOR);
+    }
 
     /** Adds the title $label of the group of items under it, chosen by none (NativeItem::HEADER, macOS 14). */
-    public function header(string $label): void { $this->add($label, NativeItem::HEADER); }
+    public function header(string $label): void
+    {
+        $this->add($label, NativeItem::HEADER);
+    }
 
     /** Adds an item showing $label that opens a submenu, which $build fills as the menu's function fills the menu. @param \Closure(Menu): void $build */
     public function submenu(string $label, \Closure $build): MenuItem

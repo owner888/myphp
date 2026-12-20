@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Media;
@@ -30,17 +31,18 @@ final class MetaVideo
     private const SOURCE = '^BLURAY$|^HDTV$|^UHDTV$|^HDDVD$|^WEBRIP$|^DVDRIP$|^BDRIP$|^BLU$|^WEB$|^BD$|^HDRip$|^REMUX$|^UHD$';
     private const EFFECT = '^SDR$|^HDR\d*$|^DOLBY$|^DOVI$|^DV$|^3D$|^REPACK$';
     private const NAME_NO_BEGIN = '/^[\[【].+?[\]】]/u';
-    private const NAME_NO_STRING = '/^PTS|^JADE|^AOD|^CHC|^[A-Z]{1,4}TV[\-0-9UVHDK]*'
-        . '|HBO$|\s+HBO|\d{1,2}th|\d{1,2}bit|NETFLIX|AMAZON|IMAX|^3D|\s+3D|^BBC\s+|\s+BBC|BBC$|DISNEY\+?|XXX|\s+DC$'
-        . '|[第\s共]+[0-9一二三四五六七八九十\-\s]+季'
-        . '|[第\s共]+[0-9一二三四五六七八九十百零\-\s]+[集话話]'
-        . '|连载|日剧|美剧|电视剧|动画片|动漫|欧美|西德|日韩|超高清|高清|无水印|下载|蓝光|翡翠台|梦幻天堂·龙网|★?\d*月?新番'
-        . '|最终季|合集|[多中国英葡法俄日韩德意西印泰台港粤双文语简繁体特效内封官译外挂]+字幕|版本|出品|台版|港版|\w+字幕组|\w+字幕社'
-        . '|未删减版|UNCUT$|UNRATE$|WITH EXTRAS$|RERIP$|SUBBED$|PROPER$|REPACK$|SEASON$|EPISODE$|Complete$|Extended$|Extended Version$'
-        . '|S\d{2}\s*-\s*S\d{2}|S\d{2}|\s+S\d{1,2}|EP?\d{2,4}\s*-\s*EP?\d{2,4}|EP?\d{2,4}|\s+EP?\d{1,4}'
-        . '|CD[\s.]*[1-9]|DVD[\s.]*[1-9]|DISK[\s.]*[1-9]|DISC[\s.]*[1-9]'
-        . '|[248]K|\d{3,4}[PIX]+'
-        . '|CD[\s.]*[1-9]|DVD[\s.]*[1-9]|DISK[\s.]*[1-9]|DISC[\s.]*[1-9]|\s+GB/iu'; // of no case, as MoviePilot's (agc_player's source) has it: Season, 1080p
+    private const NAME_NO_STRING =
+        '/^PTS|^JADE|^AOD|^CHC|^[A-Z]{1,4}TV[\-0-9UVHDK]*'
+            . '|HBO$|\s+HBO|\d{1,2}th|\d{1,2}bit|NETFLIX|AMAZON|IMAX|^3D|\s+3D|^BBC\s+|\s+BBC|BBC$|DISNEY\+?|XXX|\s+DC$'
+            . '|[第\s共]+[0-9一二三四五六七八九十\-\s]+季'
+            . '|[第\s共]+[0-9一二三四五六七八九十百零\-\s]+[集话話]'
+            . '|连载|日剧|美剧|电视剧|动画片|动漫|欧美|西德|日韩|超高清|高清|无水印|下载|蓝光|翡翠台|梦幻天堂·龙网|★?\d*月?新番'
+            . '|最终季|合集|[多中国英葡法俄日韩德意西印泰台港粤双文语简繁体特效内封官译外挂]+字幕|版本|出品|台版|港版|\w+字幕组|\w+字幕社'
+            . '|未删减版|UNCUT$|UNRATE$|WITH EXTRAS$|RERIP$|SUBBED$|PROPER$|REPACK$|SEASON$|EPISODE$|Complete$|Extended$|Extended Version$'
+            . '|S\d{2}\s*-\s*S\d{2}|S\d{2}|\s+S\d{1,2}|EP?\d{2,4}\s*-\s*EP?\d{2,4}|EP?\d{2,4}|\s+EP?\d{1,4}'
+            . '|CD[\s.]*[1-9]|DVD[\s.]*[1-9]|DISK[\s.]*[1-9]|DISC[\s.]*[1-9]'
+            . '|[248]K|\d{3,4}[PIX]+'
+            . '|CD[\s.]*[1-9]|DVD[\s.]*[1-9]|DISK[\s.]*[1-9]|DISC[\s.]*[1-9]|\s+GB/iu'; // of no case, as MoviePilot's (agc_player's source) has it: Season, 1080p
     private const PIX = '/^[SBUHD]*(\d{3,4}[PI]+)|\d{3,4}X(\d{3,4})/i';
     private const PIX_K = '/(^[248]+K)/i';
     private const VIDEO_ENCODE = '/^[HX]26[45]$|^AVC$|^HEVC$|^VC\d?$|^MPEG\d?$|^Xvid$|^DivX$|^HDR\d*$/i';
@@ -58,9 +60,51 @@ final class MetaVideo
     private const AV = '/^([A-Za-z0-9]{2,6}(?:-[A-Za-z0-9]{2,6})?)-(\d{3,7}|(?:\d{8}))(?:-([A-Za-z0-9]+))?(\[.*?\])?(?:[_-]([A-Za-z0-9]+))?\.(mp4|mkv|avi|mov|wmv|flv|webm|m4v|3gp|rm|rmvb|asf|mpg|mpeg|ts|m2ts|vob|iso)$/i';
     private const TOKENS = '/[.\s()\[\]\-+【】\/～;&|#_「」~]+/u';
     private const IGNORE = ['中影论坛'];
-    private const REPLACE = ['影视帝国(bbs.dg2012.com)', '追光寻影（zgxybbs.fdns.uk）', '魅力社989pa.com', '修正', 'HD中字'];
+    private const REPLACE = [
+        '影视帝国(bbs.dg2012.com)',
+        '追光寻影（zgxybbs.fdns.uk）',
+        '魅力社989pa.com',
+        '修正',
+        'HD中字',
+    ];
     /** agc_player's videoSuffix: the extensions, and codecs' names, left out of a name. */
-    private const SUFFIXES = ['mkv', 'mp4', 'avi', 'rmvb', 'wmv', 'flv', 'mov', 'ts', 'm2ts', 'm4v', '3gp', '3g2', 'webm', 'mpeg', 'mpg', 'dat', 'vob', 'rm', 'asf', 'divx', 'xvid', 'f4v', 'h264', 'h265', 'hevc', 'vp9', 'vp8', 'av1', 'avc', 'x264', 'x265', 'mpeg2', 'mpeg4', 'h263', 'h261'];
+    private const SUFFIXES = [
+        'mkv',
+        'mp4',
+        'avi',
+        'rmvb',
+        'wmv',
+        'flv',
+        'mov',
+        'ts',
+        'm2ts',
+        'm4v',
+        '3gp',
+        '3g2',
+        'webm',
+        'mpeg',
+        'mpg',
+        'dat',
+        'vob',
+        'rm',
+        'asf',
+        'divx',
+        'xvid',
+        'f4v',
+        'h264',
+        'h265',
+        'hevc',
+        'vp9',
+        'vp8',
+        'av1',
+        'avc',
+        'x264',
+        'x265',
+        'mpeg2',
+        'mpeg4',
+        'h263',
+        'h261',
+    ];
 
     public ?string $cnName = null, $enName = null;
     public ?int $year = null;
@@ -87,49 +131,69 @@ final class MetaVideo
             return;
         }
         if (preg_match(self::TMDB_ID, $title, $m) === 1) {
-            $this->tmdbId = (int)$m[1];
-            $title = (string)preg_replace(self::TMDB_ID, '', $title);
+            $this->tmdbId = (int) $m[1];
+            $title = (string) preg_replace(self::TMDB_ID, '', $title);
         }
         if ($this->tmdbId === null && preg_match_all(self::TMDB_ID, $dir, $all) > 0) {
-            $this->tmdbId = (int)end($all[1]); // the folder's (tinyMediaManager's, Jellyfin's way), its last
+            $this->tmdbId = (int) end($all[1]); // the folder's (tinyMediaManager's, Jellyfin's way), its last
         }
-        $dir = (string)preg_replace(self::TMDB_ID, '', $dir);
+        $dir = (string) preg_replace(self::TMDB_ID, '', $dir);
         if (preg_match(self::SEZON, $title, $m) === 1) {
-            [$this->season, $this->episode, $this->tv] = [(int)$m[1], (int)$m[2], true];
+            [$this->season, $this->episode, $this->tv] = [(int) $m[1], (int) $m[2], true];
             $title = str_replace("$m[0].", '', $title);
         }
         if (preg_match(self::SE, $title, $m) === 1) {
-            [$this->season, $this->episode, $this->tv] = [(int)substr($m[0], 2, 2), (int)substr($m[0], 5, 2), true];
+            [$this->season, $this->episode, $this->tv] = [(int) substr($m[0], 2, 2), (int) substr($m[0], 5, 2), true];
             $title = str_replace("$m[0].", '', $title);
         }
         if (self::digits($title) && strlen($title) < 5) {
-            [$this->episode, $this->tv] = [(int)$title, true];
+            [$this->episode, $this->tv] = [(int) $title, true];
             return;
         }
         if (preg_match('/^Season\s+(\d{1,3})$|^S(\d{1,3})$/', $title, $m, PREG_UNMATCHED_AS_NULL) === 1) {
             $this->tv = true;
-            if ($m[1] !== null) { $this->season = (int)$m[1]; }
+            if ($m[1] !== null) {
+                $this->season = (int) $m[1];
+            }
             return;
         }
         $title = str_replace([...self::REPLACE, "\u{200E}"], '', $title);
-        $title = (string)preg_replace(self::NAME_NO_BEGIN, '', $title, 1);
-        $title = (string)preg_replace('/([\s.]+)(\d{4})-(\d{4})/u', '', $title); // a range of years
-        $title = (string)preg_replace('/[0-9.]+\s*[MGT]i?B(?![A-Z]+)/iu', '', $title); // a size: 1.5GiB
-        $title = (string)preg_replace('/\d{4}[\s._-]\d{1,2}[\s._-]\d{1,2}/u', '', $title); // a date
+        $title = (string) preg_replace(self::NAME_NO_BEGIN, '', $title, 1);
+        $title = (string) preg_replace('/([\s.]+)(\d{4})-(\d{4})/u', '', $title); // a range of years
+        $title = (string) preg_replace('/[0-9.]+\s*[MGT]i?B(?![A-Z]+)/iu', '', $title); // a size: 1.5GiB
+        $title = (string) preg_replace('/\d{4}[\s._-]\d{1,2}[\s._-]\d{1,2}/u', '', $title); // a date
         $this->tokens = array_values(array_filter(preg_split(self::TOKENS, $title) ?: [], fn(string $t) => $t !== ''));
         while (($token = $this->next()) !== null) {
             foreach (self::IGNORE as $ignored) {
-                if (str_contains($token, $ignored)) { continue 2; }
+                if (str_contains($token, $ignored)) {
+                    continue 2;
+                }
             }
             $this->part($token);
-            if ($this->continue) { $this->nameOf($token); }
-            if ($this->continue) { $this->year($token); }
-            if ($this->continue) { $this->pix($token); }
-            if ($this->continue) { $this->seasonOf($token); }
-            if ($this->continue) { $this->episodeOf($token); }
-            if ($this->continue) { $this->source($token); }
-            if ($this->continue) { $this->videoEncode($token); }
-            if ($this->continue) { $this->audioEncode($token); }
+            if ($this->continue) {
+                $this->nameOf($token);
+            }
+            if ($this->continue) {
+                $this->year($token);
+            }
+            if ($this->continue) {
+                $this->pix($token);
+            }
+            if ($this->continue) {
+                $this->seasonOf($token);
+            }
+            if ($this->continue) {
+                $this->episodeOf($token);
+            }
+            if ($this->continue) {
+                $this->source($token);
+            }
+            if ($this->continue) {
+                $this->videoEncode($token);
+            }
+            if ($this->continue) {
+                $this->audioEncode($token);
+            }
             $this->continue = true;
         }
         $this->cnName = self::fixName($this->cnName);
@@ -138,14 +202,14 @@ final class MetaVideo
             $this->fromFolder($title, $dir);
         }
         if (!$this->tv && preg_match(self::TV_EPISODE, $title, $m) === 1) { // a name, then a number of two digits: 葬送的芙莉蓮 - 12
-            [$this->tv, $this->season, $this->episode] = [true, 1, (int)$m[1]]; // agc_player's took NUMBERED_FILE's whole match, which is no number, so 1
+            [$this->tv, $this->season, $this->episode] = [true, 1, (int) $m[1]]; // agc_player's took NUMBERED_FILE's whole match, which is no number, so 1
         }
     }
 
     /** The name to look it up by: the Chinese one if any, else the English, else ''. */
     public function name(): string
     {
-        return trim($this->cnName ?? '') !== '' ? $this->cnName : ($this->enName ?? '');
+        return trim($this->cnName ?? '') !== '' ? $this->cnName : $this->enName ?? '';
     }
 
     private function fromFolder(string $title, string $dir): void
@@ -160,21 +224,27 @@ final class MetaVideo
         }
         [$this->tv, $this->season] = [true, 1];
         if ($seasonCn) {
-            $this->season = self::chineseNumber(self::match(self::SEASON_CN_NUMBER, self::match(self::SEASON_CN, $dir) ?? '') ?? '一');
-            $this->cnName = trim((string)preg_replace(self::SEASON_CN, '', $dir));
+            $this->season = self::chineseNumber(
+                self::match(self::SEASON_CN_NUMBER, self::match(self::SEASON_CN, $dir) ?? '') ?? '一',
+            );
+            $this->cnName = trim((string) preg_replace(self::SEASON_CN, '', $dir));
         }
         if ($numbered) {
             preg_match(self::NUMBERED_FILE, $title, $m);
-            $this->episode = (int)$m[1]; // its number (agc_player's took the whole match, which is no number, so 1)
+            $this->episode = (int) $m[1]; // its number (agc_player's took the whole match, which is no number, so 1)
         }
         if ($episodeCn) {
-            $this->episode = self::chineseNumber(self::match(self::EPISODE_CN_NUMBER, self::match(self::EPISODE_CN, $title) ?? '') ?? '一');
+            $this->episode = self::chineseNumber(
+                self::match(self::EPISODE_CN_NUMBER, self::match(self::EPISODE_CN, $title) ?? '') ?? '一',
+            );
         }
         if ($episode && $this->episode === null) {
             preg_match_all(self::EPISODE, $title, $all, PREG_SET_ORDER | PREG_UNMATCHED_AS_NULL);
             foreach ($all as $m) {
                 $value = $m[1] ?? $m[2] ?? $m[3] ?? $m[4] ?? null;
-                if ($value !== null && $this->episode === null) { $this->episode = (int)$value; }
+                if ($value !== null && $this->episode === null) {
+                    $this->episode = (int) $value;
+                }
             }
         }
     }
@@ -182,14 +252,16 @@ final class MetaVideo
     private function next(): ?string
     {
         $t = $this->tokens[$this->at] ?? null;
-        if ($t !== null) { $this->at++; }
+        if ($t !== null) {
+            $this->at++;
+        }
         return $t;
     }
 
     /** Whether the token taken is the last but one (agc_player's isEnd, after its getNext): before the extension. */
     private function nearEnd(): bool
     {
-        return $this->at >= count($this->tokens) - 1;
+        return $this->at >= (count($this->tokens) - 1);
     }
 
     private function nameOf(string $token): void
@@ -198,8 +270,8 @@ final class MetaVideo
             return;
         }
         if (preg_match(self::CHINESE_ENGLISH, $token) === 1) { // a Chinese name with English after: the Chinese
-            $cn = (string)self::match(self::CHINESE, $token);
-            $token = substr($token, 0, (int)strpos($token, $cn) + strlen($cn));
+            $cn = (string) self::match(self::CHINESE, $token);
+            $token = substr($token, 0, (int) strpos($token, $cn) + strlen($cn));
         }
         if (preg_match(self::SEASON_NAME, $token, $m) === 1) {
             $token = str_replace($m[0], '', $token);
@@ -232,7 +304,10 @@ final class MetaVideo
             if ($this->cnName === null) {
                 $this->cnName = $token;
             } elseif (!$this->stopCnName) {
-                if (preg_match(self::NAME_MOVIE_WORDS, $token) === 1 || preg_match(self::NAME_NO_CHINESE, $token) !== 1) {
+                if (
+                    preg_match(self::NAME_MOVIE_WORDS, $token) === 1
+                    || preg_match(self::NAME_NO_CHINESE, $token) !== 1
+                ) {
                     $this->cnName = "$this->cnName $token";
                 }
                 $this->stopCnName = true;
@@ -245,21 +320,39 @@ final class MetaVideo
                 return;
             }
             if ($this->cnName !== null) {
-                if (str_starts_with($token, '0') || !self::digits($token) || ($this->lastType === 'cnname' && (int)$token < 1900)) {
+                if (
+                    str_starts_with($token, '0')
+                    || !self::digits($token)
+                    || $this->lastType === 'cnname' && (int) $token < 1900
+                ) {
                     return; // agc_player's int.parse: a Roman numeral after a Chinese name not taken
                 }
                 if (strlen($token) < 4) {
-                    if ($this->lastType === 'cnname') { $this->cnName = "$this->cnName $token"; }
-                    elseif ($this->lastType === 'enname') { $this->enName = "$this->enName $token"; }
+                    if ($this->lastType === 'cnname') {
+                        $this->cnName = "$this->cnName $token";
+                    } elseif ($this->lastType === 'enname') {
+                        $this->enName = "$this->enName $token";
+                    }
                     $this->continue = false;
                 }
-            } elseif ($this->unknownName === null && strlen($token) !== 4 && !self::digits($token) && !in_array($token, self::SUFFIXES, true)) {
+            } elseif (
+                $this->unknownName === null
+                && strlen($token) !== 4
+                && !self::digits($token)
+                && !in_array($token, self::SUFFIXES, true)
+            ) {
                 $this->unknownName = $token; // a Roman numeral, kept for the name if one follows
             }
         } elseif (preg_match(self::SEASON, $token) === 1) {
-            if ($this->enName !== null && preg_match('/SEASON$/i', $this->enName) === 1) { $this->enName .= ' '; }
+            if ($this->enName !== null && preg_match('/SEASON$/i', $this->enName) === 1) {
+                $this->enName .= ' ';
+            }
             $this->stopName = true;
-        } elseif (preg_match(self::EPISODE, $token) === 1 || preg_match('/' . self::SOURCE . '|' . self::EFFECT . '/i', $token) === 1 || preg_match(self::PIX, $token) === 1) {
+        } elseif (
+            preg_match(self::EPISODE, $token) === 1
+            || preg_match('/' . self::SOURCE . '|' . self::EFFECT . '/i', $token) === 1
+            || preg_match(self::PIX, $token) === 1
+        ) {
             $this->stopName = true;
         } elseif (!in_array(strtolower($token), self::SUFFIXES, true)) {
             $this->enName = $this->enName === null ? $token : "$this->enName $token";
@@ -272,7 +365,7 @@ final class MetaVideo
         if ($name === null || $name === '') {
             return $name;
         }
-        $name = (string)preg_replace('/\s+/u', ' ', trim((string)preg_replace(self::NAME_NO_STRING, '', trim($name)))); // trimmed first: the "Season " of a name such as Game.of.Thrones.Season.8 off
+        $name = (string) preg_replace('/\s+/u', ' ', trim((string) preg_replace(self::NAME_NO_STRING, '', trim($name)))); // trimmed first: the "Season " of a name such as Game.of.Thrones.Season.8 off
         if ($name !== '' && str_contains($name, ' ') && self::chinese(str_replace(' ', '', $name))) {
             $name = explode(' ', $name)[0]; // a Chinese name's first word
         }
@@ -292,14 +385,24 @@ final class MetaVideo
             [$this->lastType, $this->tv, $this->stopName, $this->continue] = ['season', true, true, true];
             foreach ($all[0] as $s) {
                 $n = self::int(str_replace(['s', 'e'], '', strtolower($s)));
-                if ($n !== null) { $this->season ??= $n; }
+                if ($n !== null) {
+                    $this->season ??= $n;
+                }
             }
         } elseif (preg_match_all(self::SEASON_CN, $token, $all) > 0) {
             [$this->lastType, $this->tv, $this->stopName, $this->continue] = ['season', true, true, true];
-            foreach ($all[0] as $s) { $this->season ??= self::chineseNumber(str_replace(['第', '季'], '', $s)); }
+            foreach ($all[0] as $s) {
+                $this->season ??= self::chineseNumber(str_replace(['第', '季'], '', $s));
+            }
         } elseif (self::digits($token)) {
             if ($this->lastType === 'SEASON' && $this->season === null && strlen($token) < 3) {
-                [$this->season, $this->lastType, $this->stopName, $this->continue, $this->tv] = [(int)$token, 'season', true, false, true];
+                [$this->season, $this->lastType, $this->stopName, $this->continue, $this->tv] = [
+                    (int) $token,
+                    'season',
+                    true,
+                    false,
+                    true,
+                ];
             }
         } elseif (strtoupper($token) === 'SEASON' && $this->season === null) {
             $this->lastType = 'SEASON';
@@ -314,24 +417,47 @@ final class MetaVideo
             [$this->lastType, $this->continue, $this->stopName, $this->tv] = ['episode', false, true, true];
             foreach ($all as $m) {
                 $value = $m[1] ?? $m[2] ?? $m[3] ?? $m[4] ?? null;
-                if ($value !== null) { $this->episodes((int)$value); }
+                if ($value !== null) {
+                    $this->episodes((int) $value);
+                }
             }
         } elseif (preg_match_all(self::EPISODE_CN, $token, $all) > 0) {
             foreach ($all[0] as $e) {
                 $n = self::int(str_replace(['第', '集'], '', $e));
-                if ($n !== null) { $this->episodes($n); $this->tv = true; }
+                if ($n !== null) {
+                    $this->episodes($n);
+                    $this->tv = true;
+                }
             }
         } elseif (preg_match(self::NCOP, $token, $m) === 1 || preg_match(self::NCED, $token, $m) === 1) {
-            [$this->episode, $this->tv] = [(int)$m[1], true]; // an anime's opening or ending without credits
-        } elseif (self::digits($token) && (int)$token !== 265) {
-            $n = (int)$token;
-            if ($this->episode !== null && $this->endEpisode === null && strlen($token) < 5 && $n > $this->episode && $this->lastType === 'episode') {
-                $this->endEpisode = $n - $this->episode + 1 > 2 ? null : $n; // a file of two episodes at the most
+            [$this->episode, $this->tv] = [(int) $m[1], true]; // an anime's opening or ending without credits
+        } elseif (self::digits($token) && (int) $token !== 265) {
+            $n = (int) $token;
+            if (
+                $this->episode !== null
+                && $this->endEpisode === null
+                && strlen($token) < 5
+                && $n > $this->episode
+                && $this->lastType === 'episode'
+            ) {
+                $this->endEpisode = ($n - $this->episode + 1) > 2 ? null : $n; // a file of two episodes at the most
                 [$this->continue, $this->tv] = [false, true];
-            } elseif ($this->episode === null && $this->season === null && $this->nearEnd() && $n < 100 && $this->lastType !== 'audioencode') { // not the 1 of DDP5.1, the 0 of AAC2.0
+            } elseif (
+                $this->episode === null
+                && $this->season === null
+                && $this->nearEnd()
+                && $n < 100
+                && $this->lastType !== 'audioencode'
+            ) { // not the 1 of DDP5.1, the 0 of AAC2.0
                 [$this->episode, $this->tv] = [$n, true];
             } elseif ($this->lastType === 'EPISODE' && $this->episode === null && strlen($token) < 5) {
-                [$this->episode, $this->lastType, $this->continue, $this->stopName, $this->tv] = [$n, 'episode', false, true, true];
+                [$this->episode, $this->lastType, $this->continue, $this->stopName, $this->tv] = [
+                    $n,
+                    'episode',
+                    false,
+                    true,
+                    true,
+                ];
             }
         } elseif (strtoupper($token) === 'EPISODE') {
             $this->lastType = 'EPISODE';
@@ -344,7 +470,7 @@ final class MetaVideo
         if ($this->episode === null) {
             $this->episode = $n;
         } elseif ($n > $this->episode) {
-            $this->endEpisode = $n - $this->episode + 1 > 2 ? null : $n;
+            $this->endEpisode = ($n - $this->episode + 1) > 2 ? null : $n;
         }
     }
 
@@ -378,11 +504,22 @@ final class MetaVideo
 
     private function part(string $token): void
     {
-        if (($this->year === null && $this->season === null && $this->episode === null && !$this->pix) || preg_match(self::PART, $token) !== 1) {
+        if (
+            $this->year === null && $this->season === null && $this->episode === null && !$this->pix
+            || preg_match(self::PART, $token) !== 1
+        ) {
             return;
         }
         $next = $this->tokens[$this->at] ?? '';
-        if ($next !== '' && (strlen($next) === 1 || (strlen($next) === 2 && $next[0] === '0') || in_array(strtoupper($next), ['A', 'B', 'C', 'I', 'II', 'III'], true))) {
+        if (
+            $next !== ''
+            && (
+                strlen($next) === 1
+                || strlen($next) === 2
+                && $next[0] === '0'
+                || in_array(strtoupper($next), ['A', 'B', 'C', 'I', 'II', 'III'], true)
+            )
+        ) {
             $this->next(); // its number: Part 2, CD 01
         }
         [$this->lastType, $this->continue] = ['part', false];
@@ -390,10 +527,10 @@ final class MetaVideo
 
     private function year(string $token): void
     {
-        if (!self::digits($token) || strlen($token) !== 4 || (int)$token <= 1900 || (int)$token >= 2050) {
+        if (!self::digits($token) || strlen($token) !== 4 || (int) $token <= 1900 || (int) $token >= 2050) {
             return;
         }
-        [$this->year, $this->lastType, $this->continue, $this->stopName] = [(int)$token, 'year', false, true];
+        [$this->year, $this->lastType, $this->continue, $this->stopName] = [(int) $token, 'year', false, true];
     }
 
     private static function digits(string $s): bool
@@ -403,7 +540,7 @@ final class MetaVideo
 
     private static function int(string $s): ?int
     {
-        return self::digits($s) ? (int)$s : null;
+        return self::digits($s) ? (int) $s : null;
     }
 
     private static function chinese(string $s): bool
@@ -420,9 +557,21 @@ final class MetaVideo
     public static function chineseNumber(string $s): int
     {
         if (self::digits($s)) {
-            return (int)$s;
+            return (int) $s;
         }
-        $digits = ['零' => 0, '一' => 1, '二' => 2, '两' => 2, '三' => 3, '四' => 4, '五' => 5, '六' => 6, '七' => 7, '八' => 8, '九' => 9];
+        $digits = [
+            '零' => 0,
+            '一' => 1,
+            '二' => 2,
+            '两' => 2,
+            '三' => 3,
+            '四' => 4,
+            '五' => 5,
+            '六' => 6,
+            '七' => 7,
+            '八' => 8,
+            '九' => 9,
+        ];
         [$total, $digit] = [0, 0];
         foreach (mb_str_split($s) as $ch) {
             if (isset($digits[$ch])) {

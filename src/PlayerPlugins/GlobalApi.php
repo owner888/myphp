@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\PlayerPlugins;
@@ -27,7 +28,9 @@ final class GlobalApi extends Api
         parent::__construct($instance);
         $this->hub = new MessageHub($instance);
         $instance->onCleanUp(function (): void {
-            foreach ($this->players as $s) { $s->quit(); }
+            foreach ($this->players as $s) {
+                $s->quit();
+            }
             $this->players = [];
         });
     }
@@ -48,11 +51,17 @@ final class GlobalApi extends Api
         $s = $make();
         $id = ++$this->counter;
         $s->managedLabel = "$id-{$this->instance->plugin->identifier}";
-        if (is_string($options['label'] ?? null)) { $s->userLabel = $options['label']; }
-        if (($options['disableUI'] ?? false) === true) { $s->setUIDisabled(true); }
+        if (is_string($options['label'] ?? null)) {
+            $s->userLabel = $options['label'];
+        }
+        if (($options['disableUI'] ?? false) === true) {
+            $s->setUIDisabled(true);
+        }
         $s->loadPlugins(($options['enablePlugins'] ?? false) === true ? null : $this->instance->plugin);
         $this->players[$id] = $s;
-        if ($url !== null) { $s->open($url); }
+        if ($url !== null) {
+            $s->open($url);
+        }
         return $id;
     }
 
@@ -62,11 +71,16 @@ final class GlobalApi extends Api
         $players = match (true) {
             $target === null => $this->players,
             is_int($target) => array_filter([$this->players[$target] ?? null]),
-            default => array_filter(Plugins::players(), fn(MediaPlayerState $s) => ($s->managedLabel ?? $s->logName()) === $target), // the label its messages came with
+            default => array_filter(
+                Plugins::players(),
+                fn(MediaPlayerState $s) => ($s->managedLabel ?? $s->logName()) === $target,
+            ), // the label its messages came with
         };
         foreach ($players as $s) {
             $child = $s->pluginInstance($this->instance->plugin)?->context->global;
-            if ($child instanceof GlobalChildApi) { $child->hub->call($name, $data); }
+            if ($child instanceof GlobalChildApi) {
+                $child->hub->call($name, $data);
+            }
         }
     }
 

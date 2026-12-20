@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace MyPHP\Native\Build;
@@ -23,7 +24,10 @@ use RuntimeException;
 final class Provisioning
 {
     /** Where Xcode keeps the profiles it downloads and makes: Xcode 16 and later, then before. */
-    public const DIRS = ['Library/Developer/Xcode/UserData/Provisioning Profiles', 'Library/MobileDevice/Provisioning Profiles'];
+    public const DIRS = [
+        'Library/Developer/Xcode/UserData/Provisioning Profiles',
+        'Library/MobileDevice/Provisioning Profiles',
+    ];
 
     /**
      * What a profile ($bytes, a .mobileprovision: a property list in a CMS
@@ -49,18 +53,28 @@ final class Provisioning
         }
         $e = $p['Entitlements'] ?? null;
         $platforms = $p['Platform'] ?? ['iOS'];
-        if (!is_array($p) || !is_array($e) || !is_string($e['application-identifier'] ?? null) || !in_array('iOS', (array)$platforms, true)) {
+        if (
+            !is_array($p)
+            || !is_array($e)
+            || !is_string($e['application-identifier'] ?? null)
+            || !in_array('iOS', (array) $platforms, true)
+        ) {
             return null;
         }
-        $expires = strtotime((string)($p['ExpirationDate'] ?? '')) ?: 0;
-        $certs = array_map(fn(string $der) => strtoupper(sha1((string)base64_decode(preg_replace('/\s+/', '', $der) ?? '', true))), array_filter((array)($p['DeveloperCertificates'] ?? []), 'is_string'));
+        $expires = strtotime((string) ($p['ExpirationDate'] ?? '')) ?: 0;
+        $certs = array_map(
+            fn(string $der) => strtoupper(sha1((string) base64_decode(preg_replace('/\s+/', '', $der) ?? '', true))),
+            array_filter((array) ($p['DeveloperCertificates'] ?? []), 'is_string'),
+        );
         return [
-            'name' => (string)($p['Name'] ?? ''),
-            'uuid' => (string)($p['UUID'] ?? ''),
-            'team' => (string)(($p['TeamIdentifier'] ?? [])[0] ?? strtok($e['application-identifier'], '.')),
+            'name' => (string) ($p['Name'] ?? ''),
+            'uuid' => (string) ($p['UUID'] ?? ''),
+            'team' => (string) (($p['TeamIdentifier'] ?? [])[0] ?? strtok($e['application-identifier'], '.')),
             'appId' => $e['application-identifier'],
             'expires' => $expires,
-            'devices' => ($p['ProvisionsAllDevices'] ?? false) === true ? null : array_values(array_filter((array)($p['ProvisionedDevices'] ?? []), 'is_string')),
+            'devices' => ($p['ProvisionsAllDevices'] ?? false) === true
+                ? null
+                : array_values(array_filter((array) ($p['ProvisionedDevices'] ?? []), 'is_string')),
             'certs' => array_values($certs),
             'entitlements' => $e,
         ];
@@ -76,10 +90,14 @@ final class Provisioning
      */
     public static function fit(array $p, string $bundleId, string $team, string $udid, int $now): int
     {
-        if ($p['expires'] <= $now || ($team !== '' && $p['team'] !== $team)) {
+        if ($p['expires'] <= $now || $team !== '' && $p['team'] !== $team) {
             return 0;
         }
-        if ($udid !== '' && $p['devices'] !== null && !in_array(strtoupper($udid), array_map('strtoupper', $p['devices']), true)) {
+        if (
+            $udid !== ''
+            && $p['devices'] !== null
+            && !in_array(strtoupper($udid), array_map('strtoupper', $p['devices']), true)
+        ) {
             return 0;
         }
         $app = substr($p['appId'], strlen($p['team']) + 1); // after "TEAM."
@@ -100,10 +118,11 @@ final class Provisioning
      */
     public static function choose(array $profiles, string $bundleId, string $team, string $udid, int $now): ?array
     {
-        $best = null; $bestFit = 0;
+        $best = null;
+        $bestFit = 0;
         foreach ($profiles as $p) {
             $fit = self::fit($p, $bundleId, $team, $udid, $now);
-            if ($fit > $bestFit || ($fit > 0 && $fit === $bestFit && $p['expires'] > $best['expires'])) {
+            if ($fit > $bestFit || $fit > 0 && $fit === $bestFit && $p['expires'] > $best['expires']) {
                 [$best, $bestFit] = [$p, $fit];
             }
         }
@@ -125,7 +144,11 @@ final class Provisioning
     public static function entitlements(array $p, string $bundleId): array
     {
         $id = "{$p['team']}.$bundleId";
-        $e = ['application-identifier' => $id, 'com.apple.developer.team-identifier' => $p['team'], 'get-task-allow' => ($p['entitlements']['get-task-allow'] ?? false) === true];
+        $e = [
+            'application-identifier' => $id,
+            'com.apple.developer.team-identifier' => $p['team'],
+            'get-task-allow' => ($p['entitlements']['get-task-allow'] ?? false) === true,
+        ];
         if (isset($p['entitlements']['keychain-access-groups'])) {
             $e['keychain-access-groups'] = [$id];
         }
