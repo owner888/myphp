@@ -333,7 +333,12 @@ final class Menus
      */
     private function apply(mixed $ns, MenuItem $it): void
     {
-        ObjC::msg('v:p', $ns, 'setImage:', $it->icon === null ? null : $this->b->iconImage($it->icon));
+        $img = $it->icon === null ? null : $this->b->iconImage($it->icon);
+        ObjC::msg('v:p', $ns, 'setImage:', $img);
+        if (ObjC::msg('b:p', $ns, 'respondsToSelector:', ObjC::sel('setPreferredImageVisibility:'))) {
+            // macOS 27 hides NSMenuItem images by default under Automatic (0); Visible (1) shows them.
+            ObjC::msg('v:l', $ns, 'setPreferredImageVisibility:', $img !== null ? 1 : 0);
+        }
         ObjC::msg('v:b', $ns, 'setEnabled:', $it->enabled);
         if (isset(self::ROLE_SELECTORS[$it->role])) {
             ObjC::msg('v:p', $ns, 'setTarget:', $it->enabled ? null : $this->target);

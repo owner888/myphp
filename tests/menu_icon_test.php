@@ -58,7 +58,34 @@ if (PHP_OS_FAMILY === 'Darwin') {
         && \MyPHP\Native\ObjC::msg('b:', \MyPHP\Native\ObjC::msg('p:', $native(1), 'image'), 'isTemplate'),
         'a template image tinted',
     );
+    if (\MyPHP\Native\ObjC::msg(
+        'b:p',
+        $native(0),
+        'respondsToSelector:',
+        \MyPHP\Native\ObjC::sel('preferredImageVisibility'),
+    )) {
+        same(
+            [1, 0],
+            [
+                \MyPHP\Native\ObjC::msg('l:', $native(0), 'preferredImageVisibility'),
+                \MyPHP\Native\ObjC::msg('l:', $native(2), 'preferredImageVisibility'),
+            ],
+            'on macOS 27+, an item with an icon asks to show it (Visible = 1), one without stays Automatic (0)',
+        );
+    }
     $flag->setIcon(null);
     \MyPHP\App::backend()->updateMenuItem(Menu::snapshotItem($flag, false)); // as setIcon has it once the app runs
     same(null, \MyPHP\Native\ObjC::msg('p:', $native(0), 'image'), 'taken away');
+    if (\MyPHP\Native\ObjC::msg(
+        'b:p',
+        $native(0),
+        'respondsToSelector:',
+        \MyPHP\Native\ObjC::sel('preferredImageVisibility'),
+    )) {
+        same(
+            0,
+            \MyPHP\Native\ObjC::msg('l:', $native(0), 'preferredImageVisibility'),
+            'and returns to Automatic (0) when the icon is removed',
+        );
+    }
 }
