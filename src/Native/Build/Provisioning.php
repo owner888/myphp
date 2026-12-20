@@ -295,6 +295,319 @@ final class Provisioning
     }
 
     /**
+     * Resolves signing identity $identity (a 40-hex SHA-1 hash or a certificate
+     * display name) against `security find-identity -v -p codesigning` output to
+     * its display name, or null if not found.
+     */
+    public static function identityName(string $identity, string $found): ?string
+    {
+        if ($identity === '' || $identity === '-') {
+            return null;
+        }
+        preg_match_all('/^\s*\d+\)\s+([0-9A-F]{40})\s+"([^"]+)"/mi', $found, $m, PREG_SET_ORDER);
+        $upper = strtoupper($identity);
+        foreach ($m as $row) {
+            if (strtoupper($row[1]) === $upper || $row[2] === $identity) {
+                return $row[2];
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Whether $identity resolves to a development signing certificate
+     * ("Apple Development" or "Mac Developer") that Xcode automatic signing can
+     * provision on demand.
+     */
+    public static function isDevelopmentIdentity(string $identity, string $found): bool
+    {
+        $name = self::identityName($identity, $found);
+        return $name !== null && in_array(strstr($name, ':', true), Codesign::DEVELOPMENT, true);
+    }
+
+    /**
+     * Finds the PEM certificate for SHA-1 $hash in `security find-certificate -a -Z -p`
+     * output, or null if absent.
+     */
+    public static function certPemByHash(string $dump, string $hash): ?string
+    {
+        $upper = strtoupper($hash);
+        if (preg_match('/^[0-9A-F]{40}$/', $upper) !== 1) {
+            return null;
+        }
+        $pattern = '/SHA-1 hash:\s*' . $upper . '\b.*?(-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----)/si';
+        return preg_match($pattern, $dump, $m) === 1 ? $m[1] . "\n" : null;
+    }
+
+    /**
+     * Extracts the 10-character Apple Team ID from an X.509 certificate PEM's
+     * Subject Organizational Unit (OU), or null if unavailable.
+     */
+    public static function teamIdFromCertPem(string $pem): ?string
+    {
+        if (!function_exists('openssl_x509_parse')) {
+            return null;
+        }
+        $parsed = @openssl_x509_parse($pem);
+        $ou = is_array($parsed) ? $parsed['subject']['OU'] ?? null : null;
+        foreach (is_array($ou) ? $ou : [$ou] as $value) {
+            if (is_string($value) && preg_match('/^[A-Z0-9]{10}$/', $value) === 1) {
+                return $value;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Builds the files of a minimal temporary Xcode project for automatic
+     * provisioning (`xcodebuild -allowProvisioningUpdates`) on macOS or iOS.
+     *
+     * @param array<string, mixed> $entitlements
+     * @return array<string, string>
+     */
+    public static function xcodeProvisionProject(
+        string $platform,
+        string $bundleId,
+        string $teamId,
+        array $entitlements = [],
+    ): array {
+        if ($platform !== 'macos' && $platform !== 'ios') {
+            throw new RuntimeException("unsupported Xcode provisioning platform: $platform");
+        }
+        if (preg_match('/^[A-Za-z0-9][A-Za-z0-9.-]*$/', $bundleId) !== 1) {
+            throw new RuntimeException("invalid bundle identifier for Xcode provisioning: $bundleId");
+        }
+        if (preg_match('/^[A-Z0-9]{10}$/', $teamId) !== 1) {
+            throw new RuntimeException("invalid Apple team identifier for Xcode provisioning: $teamId");
+        }
+        $settings = [
+            'CODE_SIGN_IDENTITY = "Apple Development";',
+            'CODE_SIGN_STYLE = Automatic;',
+            "DEVELOPMENT_TEAM = $teamId;",
+            'INFOPLIST_FILE = Info.plist;',
+            "PRODUCT_BUNDLE_IDENTIFIER = \"$bundleId\";",
+            'PRODUCT_NAME = Provision;',
+        ];
+        if ($platform === 'macos') {
+            $settings[] = 'MACOSX_DEPLOYMENT_TARGET = 13.0;';
+            $settings[] = 'SDKROOT = macosx;';
+        } else {
+            $settings[] = 'IPHONEOS_DEPLOYMENT_TARGET = 16.0;';
+            $settings[] = 'SDKROOT = iphoneos;';
+            $settings[] = 'TARGETED_DEVICE_FAMILY = "1,2";';
+        }
+        if ($entitlements !== []) {
+            $settings[] = 'CODE_SIGN_ENTITLEMENTS = Provision.entitlements;';
+        }
+        sort($settings, SORT_STRING);
+        $settingsBlock = implode("\n\t\t\t\t", $settings);
+
+        $pbxproj = <<<PBXPROJ
+        // !\$*UTF8*\$!
+        {
+        	archiveVersion = 1;
+        	classes = {
+        	};
+        	objectVersion = 56;
+        	objects = {
+
+        /* Begin PBXBuildFile section */
+        		AA0000000000000000000001 /* main.c in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000002 /* main.c */; };
+        /* End PBXBuildFile section */
+
+        /* Begin PBXFileReference section */
+        		AA0000000000000000000002 /* main.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = main.c; sourceTree = "<group>"; };
+        		AA0000000000000000000003 /* Provision.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Provision.app; sourceTree = BUILT_PRODUCTS_DIR; };
+        /* End PBXFileReference section */
+
+        /* Begin PBXGroup section */
+        		AA0000000000000000000004 = {
+        			isa = PBXGroup;
+        			children = (
+        				AA0000000000000000000002 /* main.c */,
+        				AA0000000000000000000003 /* Provision.app */,
+        			);
+        			sourceTree = "<group>";
+        		};
+        /* End PBXGroup section */
+
+        /* Begin PBXNativeTarget section */
+        		AA0000000000000000000005 /* Provision */ = {
+        			isa = PBXNativeTarget;
+        			buildConfigurationList = AA0000000000000000000008 /* Build configuration list for PBXNativeTarget "Provision" */;
+        			buildPhases = (
+        				AA0000000000000000000006 /* Sources */,
+        			);
+        			buildRules = (
+        			);
+        			dependencies = (
+        			);
+        			name = Provision;
+        			productName = Provision;
+        			productReference = AA0000000000000000000003 /* Provision.app */;
+        			productType = "com.apple.product-type.application";
+        		};
+        /* End PBXNativeTarget section */
+
+        /* Begin PBXProject section */
+        		AA0000000000000000000009 /* Project object */ = {
+        			isa = PBXProject;
+        			attributes = {
+        				TargetAttributes = {
+        					AA0000000000000000000005 = {
+        						DevelopmentTeam = $teamId;
+        						ProvisioningStyle = Automatic;
+        					};
+        				};
+        			};
+        			buildConfigurationList = AA000000000000000000000A /* Build configuration list for PBXProject "Provision" */;
+        			compatibilityVersion = "Xcode 14.0";
+        			developmentRegion = en;
+        			hasScannedForEncodings = 0;
+        			knownRegions = (
+        				en,
+        			);
+        			mainGroup = AA0000000000000000000004;
+        			productRefGroup = AA0000000000000000000004;
+        			projectDirPath = "";
+        			projectRoot = "";
+        			targets = (
+        				AA0000000000000000000005 /* Provision */,
+        			);
+        		};
+        /* End PBXProject section */
+
+        /* Begin PBXSourcesBuildPhase section */
+        		AA0000000000000000000006 /* Sources */ = {
+        			isa = PBXSourcesBuildPhase;
+        			buildActionMask = 2147483647;
+        			files = (
+        				AA0000000000000000000001 /* main.c in Sources */,
+        			);
+        			runOnlyForDeploymentPostprocessing = 0;
+        		};
+        /* End PBXSourcesBuildPhase section */
+
+        /* Begin XCBuildConfiguration section */
+        		AA000000000000000000000B /* Debug */ = {
+        			isa = XCBuildConfiguration;
+        			buildSettings = {
+        				$settingsBlock
+        			};
+        			name = Debug;
+        		};
+        		AA000000000000000000000C /* Debug */ = {
+        			isa = XCBuildConfiguration;
+        			buildSettings = {
+        			};
+        			name = Debug;
+        		};
+        /* End XCBuildConfiguration section */
+
+        /* Begin XCConfigurationList section */
+        		AA0000000000000000000008 /* Build configuration list for PBXNativeTarget "Provision" */ = {
+        			isa = XCConfigurationList;
+        			buildConfigurations = (
+        				AA000000000000000000000B /* Debug */,
+        			);
+        			defaultConfigurationIsVisible = 0;
+        			defaultConfigurationName = Debug;
+        		};
+        		AA000000000000000000000A /* Build configuration list for PBXProject "Provision" */ = {
+        			isa = XCConfigurationList;
+        			buildConfigurations = (
+        				AA000000000000000000000C /* Debug */,
+        			);
+        			defaultConfigurationIsVisible = 0;
+        			defaultConfigurationName = Debug;
+        		};
+        /* End XCConfigurationList section */
+        	};
+        	rootObject = AA0000000000000000000009 /* Project object */;
+        }
+        PBXPROJ;
+
+        $scheme = <<<'XCSCHEME'
+        <?xml version="1.0" encoding="UTF-8"?>
+        <Scheme
+           LastUpgradeVersion = "1400"
+           version = "1.7">
+           <BuildAction
+              parallelizeBuildables = "YES"
+              buildImplicitDependencies = "YES">
+              <BuildActionEntries>
+                 <BuildActionEntry
+                    buildForTesting = "YES"
+                    buildForRunning = "YES"
+                    buildForProfiling = "YES"
+                    buildForArchiving = "YES"
+                    buildForAnalyzing = "YES">
+                    <BuildableReference
+                       BuildableIdentifier = "primary"
+                       BlueprintIdentifier = "AA0000000000000000000005"
+                       BuildableName = "Provision.app"
+                       BlueprintName = "Provision"
+                       ReferencedContainer = "container:Provision.xcodeproj">
+                    </BuildableReference>
+                 </BuildActionEntry>
+              </BuildActionEntries>
+           </BuildAction>
+        </Scheme>
+        XCSCHEME;
+
+        $files = [
+            'Provision.xcodeproj/project.pbxproj' => $pbxproj . "\n",
+            'Provision.xcodeproj/xcshareddata/xcschemes/Provision.xcscheme' => $scheme . "\n",
+            'Info.plist' => Bundle::xml([
+                'CFBundleExecutable' => '$(EXECUTABLE_NAME)',
+                'CFBundleIdentifier' => '$(PRODUCT_BUNDLE_IDENTIFIER)',
+                'CFBundleInfoDictionaryVersion' => '6.0',
+                'CFBundleName' => '$(PRODUCT_NAME)',
+                'CFBundlePackageType' => 'APPL',
+                'CFBundleShortVersionString' => '1.0',
+                'CFBundleVersion' => '1',
+            ]),
+            'main.c' => "int main(void) { return 0; }\n",
+        ];
+        if ($entitlements !== []) {
+            $files['Provision.entitlements'] = Bundle::xml($entitlements);
+        }
+        return $files;
+    }
+
+    /**
+     * Builds the `xcodebuild` command that creates/downloads an Xcode-managed
+     * provisioning profile for the generated stub project in $projectDir.
+     *
+     * @return list<string>
+     */
+    public static function xcodeProvisionCommand(string $projectDir, string $platform, string $udid = ''): array
+    {
+        $dest = match ($platform) {
+            'macos' => 'platform=macOS',
+            'ios' => $udid !== '' ? "id=$udid" : 'generic/platform=iOS',
+            default => throw new RuntimeException("unsupported Xcode provisioning platform: $platform"),
+        };
+        return [
+            'xcodebuild',
+            '-project',
+            "$projectDir/Provision.xcodeproj",
+            '-scheme',
+            'Provision',
+            '-configuration',
+            'Debug',
+            '-destination',
+            $dest,
+            '-derivedDataPath',
+            "$projectDir/dd",
+            '-allowProvisioningUpdates',
+            '-allowProvisioningDeviceRegistration',
+            'ONLY_ACTIVE_ARCH=YES',
+            'build',
+        ];
+    }
+
+    /**
      * The signing identity in the keychain for profile $p, by the SHA-1 of
      * its certificate, as codesign takes it: the first valid identity of
      * $found (`security find-identity -v -p codesigning`'s output) whose

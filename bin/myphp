@@ -3730,17 +3730,44 @@ function iosSigning(string $dir, array $c, string $bundleId, ?string $udid, stri
                     . ')',
                 );
         } else {
-            $profiles = [];
-            foreach (Provisioning::DIRS as $d) {
-                foreach (glob(getenv('HOME') . "/$d/*.mobileprovision") ?: [] as $f) {
-                    if (($p = Provisioning::read((string) @file_get_contents($f))) !== null) {
-                        $profiles[] = $p + ['file' => $f];
+            $scanIos = static function () use ($bundleId, $i, $udid): ?array {
+                $profiles = [];
+                foreach (Provisioning::DIRS as $d) {
+                    foreach (glob(getenv('HOME') . "/$d/*.mobileprovision") ?: [] as $f) {
+                        if (($p = Provisioning::read((string) @file_get_contents($f))) !== null) {
+                            $profiles[] = $p + ['file' => $f];
+                        }
+                    }
+                }
+                return Provisioning::choose($profiles, $bundleId, $i['teamId'], $udid, time());
+            };
+            $p = $scanIos();
+            $xcodeErr = null;
+            if ($p === null) {
+                $teamId = $i['teamId'] !== '' ? $i['teamId'] : null;
+                if ($teamId === null) {
+                    [, $foundForTeam] = Cmd::output(['security', 'find-identity', '-v', '-p', 'codesigning']);
+                    if ($i['signingIdentity'] !== '') {
+                        $teamId = teamIdForIdentity($i['signingIdentity'], $foundForTeam);
+                    } else {
+                        $devIds = Codesign::identities($foundForTeam, Codesign::DEVELOPMENT);
+                        if (count($devIds) === 1) {
+                            $teamId = teamIdForIdentity($devIds[0], $foundForTeam);
+                        }
+                    }
+                }
+                if ($teamId !== null) {
+                    logf("No iOS provisioning profile for $bundleId; requesting one from Xcode (team $teamId)");
+                    $xcodeErr = provisionWithXcode('ios', $bundleId, $teamId, [], $udid);
+                    if ($xcodeErr === null) {
+                        $p = $scanIos();
                     }
                 }
             }
-            $p = Provisioning::choose($profiles, $bundleId, $i['teamId'], $udid, time()) ?? fail(
+            $p ?? fail(
                 "no provisioning profile of Xcode's is for $bundleId"
                 . ($udid !== '' ? ' on this iPhone' : '')
+                . ($xcodeErr !== null ? " (automatic Xcode provisioning failed: $xcodeErr)" : '')
                 . ": $how",
             );
             $file = $p['file'];
@@ -3901,21 +3928,123 @@ function resolveMacChromiumProfile(string $dir, array $m, string $bundleId, stri
     }
     [, $hw] = Cmd::output(['system_profiler', 'SPHardwareDataType']);
     $udid = Provisioning::macUdidFromProfiler($hw);
-    $profiles = [];
-    foreach (Provisioning::DIRS as $d) {
-        foreach (glob("$home/$d/*.provisionprofile") ?: [] as $f) {
-            $p = Provisioning::readMac((string) @file_get_contents($f));
-            if (
-                $p !== null
-                && Provisioning::matchesIdentity($p, $identity, $found)
-                && Provisioning::macWebAuthnEntitlements($p, $bundleId) !== []
-            ) {
-                $profiles[] = $p + ['file' => $f];
+    $scanMac = static function () use ($home, $identity, $found, $bundleId, $udid): ?array {
+        $profiles = [];
+        foreach (Provisioning::DIRS as $d) {
+            foreach (glob("$home/$d/*.provisionprofile") ?: [] as $f) {
+                $p = Provisioning::readMac((string) @file_get_contents($f));
+                if (
+                    $p !== null
+                    && Provisioning::matchesIdentity($p, $identity, $found)
+                    && Provisioning::macWebAuthnEntitlements($p, $bundleId) !== []
+                ) {
+                    $profiles[] = $p + ['file' => $f];
+                }
+            }
+        }
+        $best = Provisioning::choose($profiles, $bundleId, '', $udid, time());
+        return $best !== null ? ['path' => $best['file'], 'profile' => $best] : null;
+    };
+    $match = $scanMac();
+    if ($match !== null) {
+        return $match;
+    }
+    if (Provisioning::isDevelopmentIdentity($identity, $found)) {
+        $teamId = teamIdForIdentity($identity, $found);
+        if ($teamId !== null) {
+            logf("No macOS provisioning profile for $bundleId; requesting one from Xcode (team $teamId)");
+            $err = provisionWithXcode('macos', $bundleId, $teamId, [
+                'keychain-access-groups' => ['$(AppIdentifierPrefix)' . $bundleId . '.webauthn'],
+            ]);
+            if ($err === null) {
+                $match = $scanMac();
+                if ($match !== null) {
+                    return $match;
+                }
+                logf("Automatic Xcode provisioning succeeded, but no matching profile for $bundleId was found");
+            } else {
+                logf("Automatic Xcode provisioning skipped: $err");
             }
         }
     }
-    $best = Provisioning::choose($profiles, $bundleId, '', $udid, time());
-    return $best !== null ? ['path' => $best['file'], 'profile' => $best] : null;
+    return null;
+}
+
+/**
+ * Extracts the 10-character Apple Team ID (Subject OU) for signing identity
+ * $identity from the macOS keychain, or null if unavailable.
+ */
+function teamIdForIdentity(string $identity, string $found): ?string
+{
+    $hash = Provisioning::identityHash($identity, $found);
+    $name = Provisioning::identityName($identity, $found);
+    if ($hash === null || $name === null) {
+        return null;
+    }
+    [, $dump] = Cmd::output(['security', 'find-certificate', '-a', '-Z', '-c', $name, '-p']);
+    $pem = Provisioning::certPemByHash($dump, $hash);
+    return $pem !== null ? Provisioning::teamIdFromCertPem($pem) : null;
+}
+
+/**
+ * Requests an Xcode-managed provisioning profile for $bundleId under $teamId
+ * via `xcodebuild -allowProvisioningUpdates`, writing it to Xcode's standard
+ * Provisioning Profiles directory. Returns null on success or an error message.
+ *
+ * @param array<string, mixed> $entitlements
+ */
+function provisionWithXcode(
+    string $platform,
+    string $bundleId,
+    string $teamId,
+    array $entitlements = [],
+    string $udid = '',
+): ?string {
+    if (hostOs() !== 'darwin' || getenv('MYPHP_NO_XCODE_PROVISION') === '1') {
+        return 'automatic Xcode provisioning disabled';
+    }
+    [$verCode] = Cmd::output(['xcodebuild', '-version']);
+    if ($verCode !== 0) {
+        return 'xcodebuild unavailable (install Xcode and select it with xcode-select)';
+    }
+    $work = sys_get_temp_dir() . '/myphp-provision-' . getmypid() . '-' . bin2hex(random_bytes(4));
+    try {
+        foreach (Provisioning::xcodeProvisionProject(
+            $platform,
+            $bundleId,
+            $teamId,
+            $entitlements,
+        ) as $rel => $content) {
+            $dst = "$work/$rel";
+            $parent = dirname($dst);
+            if (!is_dir($parent) && !@mkdir($parent, 0755, true) && !is_dir($parent)) {
+                return "cannot create $parent";
+            }
+            if (file_put_contents($dst, $content) === false) {
+                return "cannot write $dst";
+            }
+        }
+        [$code, $out] = Cmd::output(Provisioning::xcodeProvisionCommand($work, $platform, $udid));
+        if ($code === 0) {
+            return null;
+        }
+        $lines = array_values(array_filter(
+            array_map('trim', explode("\n", $out)),
+            static fn(string $l): bool => $l !== '',
+        ));
+        $errors = array_values(array_filter(
+            $lines,
+            static fn(string $l): bool => stripos($l, 'error:') !== false,
+        ));
+        $pick = $errors !== [] ? array_slice($errors, 0, 3) : array_slice($lines, -3);
+        return "xcodebuild exited $code" . ($pick !== [] ? ': ' . implode(' | ', $pick) : '');
+    } catch (RuntimeException $e) {
+        return $e->getMessage();
+    } finally {
+        if (is_dir($work)) {
+            removeTree($work);
+        }
+    }
 }
 
 /** The name of the localization folder of a tag in an app bundle, as Xcode names them: zh-Hans, zh-Hant or zh-HK for Chinese; the language with its script, else its region (sr-Latn, pt-BR). */

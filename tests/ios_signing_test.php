@@ -293,3 +293,137 @@ same(
     ),
     'mergeEntitlements preserves custom entitlements and unions keychain-access-groups',
 );
+
+// Automatic Xcode provisioning helpers (certificate OU Team ID + stub Xcode project).
+same(
+    'Apple Development: Ada (TEAM123456)',
+    Provisioning::identityName($hash, $found),
+    'identityName resolves SHA-1 hash to certificate display name',
+);
+same(
+    'Developer ID Application: Ada (TEAM123456)',
+    Provisioning::identityName('Developer ID Application: Ada (TEAM123456)', $found),
+    'identityName passes through exact display name',
+);
+same(null, Provisioning::identityName('-', $found), 'identityName ignores ad-hoc');
+check(
+    Provisioning::isDevelopmentIdentity($hash, $found)
+    && Provisioning::isDevelopmentIdentity('Apple Development: Ada (TEAM123456)', $found)
+    && !Provisioning::isDevelopmentIdentity('Developer ID Application: Ada (TEAM123456)', $found)
+    && !Provisioning::isDevelopmentIdentity('-', $found),
+    'isDevelopmentIdentity distinguishes Apple Development from Developer ID and ad-hoc',
+);
+
+$otherHash = '0123456789ABCDEF0123456789ABCDEF01234567';
+$dump =
+    "SHA-256 hash: AAAA\nSHA-1 hash: $otherHash\n-----BEGIN CERTIFICATE-----\nOTHER\n-----END CERTIFICATE-----\n"
+    . "SHA-256 hash: BBBB\nSHA-1 hash: $hash\n-----BEGIN CERTIFICATE-----\nTARGET\n-----END CERTIFICATE-----\n";
+same(
+    "-----BEGIN CERTIFICATE-----\nTARGET\n-----END CERTIFICATE-----\n",
+    Provisioning::certPemByHash($dump, strtolower($hash)),
+    'certPemByHash extracts the PEM matching the requested SHA-1 hash',
+);
+same(null, Provisioning::certPemByHash($dump, 'not-a-hash'), 'certPemByHash rejects malformed hash');
+
+if (function_exists('openssl_pkey_new') && function_exists('openssl_csr_new') && function_exists('openssl_csr_sign')) {
+    $key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
+    $csr = $key !== false
+        ? openssl_csr_new([
+            'commonName' => 'Apple Development: Ada (CERTID1234)',
+            'organizationalUnitName' => 'TEAM123456',
+        ], $key)
+        : false;
+    $x509 = $csr !== false ? openssl_csr_sign($csr, null, $key, 1) : false;
+    $pem = '';
+    check(
+        $x509 !== false && openssl_x509_export($x509, $pem) && Provisioning::teamIdFromCertPem($pem) === 'TEAM123456',
+        'teamIdFromCertPem reads 10-char Apple Team ID from certificate Subject OU (not CN)',
+    );
+    $badCsr = $key !== false
+        ? openssl_csr_new(['commonName' => 'Self Signed', 'organizationalUnitName' => 'SHORT'], $key)
+        : false;
+    $badX509 = $badCsr !== false ? openssl_csr_sign($badCsr, null, $key, 1) : false;
+    $badPem = '';
+    check(
+        $badX509 !== false
+        && openssl_x509_export($badX509, $badPem)
+        && Provisioning::teamIdFromCertPem($badPem) === null,
+        'teamIdFromCertPem ignores non-10-char OU values',
+    );
+}
+
+$macProj = Provisioning::xcodeProvisionProject('macos', 'com.example.browser', 'TEAM123456', [
+    'keychain-access-groups' => ['$(AppIdentifierPrefix)com.example.browser.webauthn'],
+]);
+check(
+    isset(
+        $macProj['Provision.xcodeproj/project.pbxproj'],
+        $macProj['Provision.xcodeproj/xcshareddata/xcschemes/Provision.xcscheme'],
+        $macProj['Info.plist'],
+        $macProj['main.c'],
+        $macProj['Provision.entitlements'],
+    )
+    && str_contains($macProj['Provision.xcodeproj/project.pbxproj'], 'SDKROOT = macosx;')
+    && str_contains($macProj['Provision.xcodeproj/project.pbxproj'], 'DEVELOPMENT_TEAM = TEAM123456;')
+    && str_contains(
+        $macProj['Provision.xcodeproj/project.pbxproj'],
+        'PRODUCT_BUNDLE_IDENTIFIER = "com.example.browser";',
+    )
+    && str_contains($macProj['Provision.xcodeproj/project.pbxproj'], 'CODE_SIGN_STYLE = Automatic;')
+    && str_contains($macProj['Provision.xcodeproj/project.pbxproj'], 'CODE_SIGN_ENTITLEMENTS = Provision.entitlements;')
+    && str_contains($macProj['Provision.entitlements'], '$(AppIdentifierPrefix)com.example.browser.webauthn'),
+    'xcodeProvisionProject generates macOS automatic-signing stub with WebAuthn keychain entitlement',
+);
+
+$iosProj = Provisioning::xcodeProvisionProject('ios', 'com.example.notes', 'TEAM123456');
+check(
+    !isset($iosProj['Provision.entitlements'])
+    && str_contains($iosProj['Provision.xcodeproj/project.pbxproj'], 'SDKROOT = iphoneos;')
+    && !str_contains($iosProj['Provision.xcodeproj/project.pbxproj'], 'CODE_SIGN_ENTITLEMENTS'),
+    'xcodeProvisionProject generates iOS automatic-signing stub without unused entitlements file',
+);
+
+same(
+    [
+        'xcodebuild',
+        '-project',
+        '/tmp/p/Provision.xcodeproj',
+        '-scheme',
+        'Provision',
+        '-configuration',
+        'Debug',
+        '-destination',
+        'platform=macOS',
+        '-derivedDataPath',
+        '/tmp/p/dd',
+        '-allowProvisioningUpdates',
+        '-allowProvisioningDeviceRegistration',
+        'ONLY_ACTIVE_ARCH=YES',
+        'build',
+    ],
+    Provisioning::xcodeProvisionCommand('/tmp/p', 'macos'),
+    'xcodeProvisionCommand builds macOS xcodebuild invocation with automatic provisioning flags',
+);
+check(
+    in_array('generic/platform=iOS', Provisioning::xcodeProvisionCommand('/tmp/p', 'ios'), true)
+    && in_array(
+        'id=00008110-000A1B2C3D4E5F6A',
+        Provisioning::xcodeProvisionCommand('/tmp/p', 'ios', '00008110-000A1B2C3D4E5F6A'),
+        true,
+    ),
+    'xcodeProvisionCommand targets generic iOS or a specific device UDID',
+);
+
+$rejected = 0;
+foreach ([
+    ['android', 'com.example.app', 'TEAM123456'],
+    ['macos',   'bad;id',          'TEAM123456'],
+    ['macos',   'com.example.app', 'BAD'],
+] as $bad) {
+    try {
+        Provisioning::xcodeProvisionProject($bad[0], $bad[1], $bad[2]);
+    } catch (\RuntimeException) {
+        $rejected++;
+    }
+}
+same(3, $rejected, 'xcodeProvisionProject rejects invalid platform, bundleId, and teamId');
