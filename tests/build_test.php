@@ -103,6 +103,11 @@ same(
 // The arguments of codesign and hdiutil.
 same(['--force', '--deep', '--sign', '-', 'A.app'], Codesign::args('A.app', '-', '', true), 'ad hoc');
 same(
+    ['--force', '--sign', 'Apple Development: X', '--timestamp=none', '--entitlements', 'e.plist', 'A.app'],
+    Codesign::args('A.app', 'Apple Development: X', 'e.plist', true, deep: false),
+    'inside-out outer app signing omits --deep so helpers keep their own entitlements',
+);
+same(
     [
         '--force',
         '--deep',

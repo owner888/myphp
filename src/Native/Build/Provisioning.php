@@ -41,6 +41,26 @@ final class Provisioning
      */
     public static function read(string $bytes): ?array
     {
+        return self::readPlatform($bytes, 'iOS', 'application-identifier');
+    }
+
+    /**
+     * What a macOS provisioning profile ($bytes, a .provisionprofile) says, or
+     * null for no macOS profile. macOS profiles name Platform "OSX" and carry
+     * com.apple.application-identifier instead of iOS's application-identifier.
+     *
+     * @return array{name: string, uuid: string, team: string, appId: string, expires: int, devices: ?list<string>, certs: list<string>, entitlements: array<string, mixed>}|null
+     */
+    public static function readMac(string $bytes): ?array
+    {
+        return self::readPlatform($bytes, 'OSX', 'com.apple.application-identifier');
+    }
+
+    /**
+     * @return array{name: string, uuid: string, team: string, appId: string, expires: int, devices: ?list<string>, certs: list<string>, entitlements: array<string, mixed>}|null
+     */
+    private static function readPlatform(string $bytes, string $platform, string $appIdKey): ?array
+    {
         $from = strpos($bytes, '<?xml');
         $to = $from === false ? false : strpos($bytes, '</plist>', $from);
         if ($to === false) {
@@ -56,8 +76,8 @@ final class Provisioning
         if (
             !is_array($p)
             || !is_array($e)
-            || !is_string($e['application-identifier'] ?? null)
-            || !in_array('iOS', (array) $platforms, true)
+            || !is_string($e[$appIdKey] ?? null)
+            || !in_array($platform, (array) $platforms, true)
         ) {
             return null;
         }
@@ -69,8 +89,8 @@ final class Provisioning
         return [
             'name' => (string) ($p['Name'] ?? ''),
             'uuid' => (string) ($p['UUID'] ?? ''),
-            'team' => (string) (($p['TeamIdentifier'] ?? [])[0] ?? strtok($e['application-identifier'], '.')),
-            'appId' => $e['application-identifier'],
+            'team' => (string) (($p['TeamIdentifier'] ?? [])[0] ?? strtok($e[$appIdKey], '.')),
+            'appId' => $e[$appIdKey],
             'expires' => $expires,
             'devices' => ($p['ProvisionsAllDevices'] ?? false) === true
                 ? null
@@ -153,6 +173,125 @@ final class Provisioning
             $e['keychain-access-groups'] = [$id];
         }
         return $e;
+    }
+
+    /**
+     * Whether profile $p authorizes keychain access group $group (either an
+     * exact match or a trailing "*" wildcard such as "TEAM.*").
+     *
+     * @param array{entitlements: array<string, mixed>} $p
+     */
+    public static function allowsKeychainGroup(array $p, string $group): bool
+    {
+        $allowed = $p['entitlements']['keychain-access-groups'] ?? null;
+        if (!is_array($allowed) || $group === '') {
+            return false;
+        }
+        foreach ($allowed as $entry) {
+            if (!is_string($entry) || $entry === '') {
+                continue;
+            }
+            if ($entry === $group) {
+                return true;
+            }
+            if (str_ends_with($entry, '*') && str_starts_with($group, substr($entry, 0, -1))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The macOS entitlements needed for Chromium WebAuthn Touch ID passkeys
+     * under macOS profile $p: com.apple.application-identifier,
+     * com.apple.developer.team-identifier, and keychain-access-groups holding
+     * "<TEAM>.<bundleId>.webauthn" (matching Chrome's app-entitlements). Returns
+     * an empty array when the profile does not authorize that keychain group.
+     *
+     * @param array{team: string, entitlements: array<string, mixed>} $p
+     * @return array<string, mixed>
+     */
+    public static function macWebAuthnEntitlements(array $p, string $bundleId): array
+    {
+        $appId = "{$p['team']}.$bundleId";
+        $group = "$appId.webauthn";
+        if (!self::allowsKeychainGroup($p, $group)) {
+            return [];
+        }
+        return [
+            'com.apple.application-identifier' => $appId,
+            'com.apple.developer.team-identifier' => $p['team'],
+            'keychain-access-groups' => [$group],
+        ];
+    }
+
+    /**
+     * Merges generated entitlements $extra into an existing entitlements map $base
+     * without clobbering existing values; array-valued keys (such as
+     * keychain-access-groups) union unique entries preserving order.
+     *
+     * @param array<string, mixed> $base
+     * @param array<string, mixed> $extra
+     * @return array<string, mixed>
+     */
+    public static function mergeEntitlements(array $base, array $extra): array
+    {
+        foreach ($extra as $key => $value) {
+            if (!array_key_exists($key, $base)) {
+                $base[$key] = $value;
+            } elseif (is_array($base[$key]) && is_array($value)) {
+                $base[$key] = array_values(array_unique([...$base[$key], ...$value]));
+            }
+        }
+        return $base;
+    }
+
+    /**
+     * Resolves signing identity $identity (a 40-hex SHA-1 hash or a certificate
+     * display name) against `security find-identity -v -p codesigning` output to
+     * its uppercase SHA-1 hash, or null if not found.
+     */
+    public static function identityHash(string $identity, string $found): ?string
+    {
+        if ($identity === '' || $identity === '-') {
+            return null;
+        }
+        preg_match_all('/^\s*\d+\)\s+([0-9A-F]{40})\s+"([^"]+)"/mi', $found, $m, PREG_SET_ORDER);
+        $upper = strtoupper($identity);
+        foreach ($m as $row) {
+            $hash = strtoupper($row[1]);
+            if ($hash === $upper || $row[2] === $identity) {
+                return $hash;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Whether profile $p authorizes signing with $identity (name or SHA-1 hash)
+     * given `security find-identity -v -p codesigning` output.
+     *
+     * @param array{certs: list<string>} $p
+     */
+    public static function matchesIdentity(array $p, string $identity, string $found): bool
+    {
+        $hash = self::identityHash($identity, $found);
+        return $hash !== null && in_array($hash, $p['certs'], true);
+    }
+
+    /**
+     * Extracts this Mac's Provisioning UDID (falling back to Hardware UUID) from
+     * `system_profiler SPHardwareDataType` output.
+     */
+    public static function macUdidFromProfiler(string $output): string
+    {
+        if (preg_match('/^\s*Provisioning UDID:\s*(\S+)/m', $output, $m) === 1) {
+            return $m[1];
+        }
+        if (preg_match('/^\s*Hardware UUID:\s*(\S+)/m', $output, $m) === 1) {
+            return $m[1];
+        }
+        return '';
     }
 
     /**

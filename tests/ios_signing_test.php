@@ -182,3 +182,114 @@ check(
     ),
     'myphp build for any device',
 );
+
+// macOS provisioning profiles (Platform: OSX, com.apple.application-identifier) for Chromium WebAuthn Touch ID.
+$macProfile = function (
+    string $appId,
+    string $expires = '2099-01-01T00:00:00Z',
+    ?array $devices = ['00008110-000A1B2C3D4E5F6A'],
+    array $keychainGroups = ['TEAM123456.*'],
+    string $team = 'TEAM123456',
+) use ($cert): string {
+    $devs = $devices === null
+        ? '<key>ProvisionsAllDevices</key><true/>'
+        : '<key>ProvisionedDevices</key><array>'
+        . implode('', array_map(fn($d) => "<string>$d</string>", $devices))
+        . '</array>';
+    $groups = $keychainGroups === []
+        ? ''
+        : '<key>keychain-access-groups</key><array>'
+        . implode('', array_map(fn($g) => "<string>$g</string>", $keychainGroups))
+        . '</array>';
+    return (
+        "0\x82\x10\x00CMS signed data\0<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\"><dict>"
+        . "<key>Name</key><string>Mac Team Provisioning Profile: $appId</string><key>UUID</key><string>3333-4444</string>"
+        . '<key>Platform</key><array><string>OSX</string></array>'
+        . "<key>TeamIdentifier</key><array><string>$team</string></array>"
+        . "<key>ExpirationDate</key><date>$expires</date>"
+        . "<key>DeveloperCertificates</key><array><data>\n"
+        . chunk_split(base64_encode($cert), 52, "\n")
+        . '</data></array>'
+        . "<key>Entitlements</key><dict><key>com.apple.application-identifier</key><string>$team.$appId</string><key>com.apple.developer.team-identifier</key><string>$team</string>"
+        . "$groups</dict>$devs</dict></plist>\n\x00\xa0signature"
+    );
+};
+
+$mp = Provisioning::readMac($macProfile('com.example.browser'));
+same(
+    [
+        'Mac Team Provisioning Profile: com.example.browser',
+        'TEAM123456',
+        'TEAM123456.com.example.browser',
+        ['00008110-000A1B2C3D4E5F6A'],
+        [$hash],
+    ],
+    [$mp['name'] ?? null, $mp['team'] ?? null, $mp['appId'] ?? null, $mp['devices'] ?? null, $mp['certs'] ?? null],
+    'macOS provisioning profile parsed from OSX CMS envelope',
+);
+same(null, Provisioning::readMac($profile('com.example.browser')), 'an iOS profile is not a macOS profile');
+same(null, Provisioning::read($macProfile('com.example.browser')), 'a macOS profile is not an iOS profile');
+same(
+    [
+        'com.apple.application-identifier' => 'TEAM123456.com.example.browser',
+        'com.apple.developer.team-identifier' => 'TEAM123456',
+        'keychain-access-groups' => ['TEAM123456.com.example.browser.webauthn'],
+    ],
+    Provisioning::macWebAuthnEntitlements($mp, 'com.example.browser'),
+    'macOS WebAuthn entitlements derive team and bundle webauthn keychain group',
+);
+same(
+    [],
+    Provisioning::macWebAuthnEntitlements(
+        Provisioning::readMac($macProfile('com.example.browser', keychainGroups: [])),
+        'com.example.browser',
+    ),
+    'profile without keychain-access-groups grants no WebAuthn entitlements',
+);
+same(
+    [],
+    Provisioning::macWebAuthnEntitlements(
+        Provisioning::readMac($macProfile('com.example.browser', keychainGroups: ['OTHER12345.*'])),
+        'com.example.browser',
+    ),
+    'profile with mismatched team wildcard grants no WebAuthn entitlements',
+);
+check(
+    Provisioning::matchesIdentity($mp, $hash, $found)
+    && Provisioning::matchesIdentity($mp, 'Apple Development: Ada (TEAM123456)', $found)
+    && !Provisioning::matchesIdentity($mp, 'Developer ID Application: Ada (TEAM123456)', $found)
+    && !Provisioning::matchesIdentity($mp, '-', $found),
+    'macOS profile identity check matches SHA-1 or certificate name and rejects unrelated or ad-hoc',
+);
+same(
+    '00008110-000A1B2C3D4E5F6A',
+    Provisioning::macUdidFromProfiler(
+        "      Hardware UUID: 11111111-2222-3333-4444-555555555555\n      Provisioning UDID: 00008110-000A1B2C3D4E5F6A\n",
+    ),
+    'Apple silicon Provisioning UDID preferred over Hardware UUID',
+);
+same(
+    '11111111-2222-3333-4444-555555555555',
+    Provisioning::macUdidFromProfiler("      Hardware UUID: 11111111-2222-3333-4444-555555555555\n"),
+    'falls back to Hardware UUID when Provisioning UDID is absent',
+);
+same(
+    [
+        'com.apple.security.device.camera' => true,
+        'keychain-access-groups' => ['TEAM123456.custom', 'TEAM123456.com.example.browser.webauthn'],
+        'com.apple.application-identifier' => 'TEAM123456.com.example.browser',
+        'com.apple.developer.team-identifier' => 'TEAM123456',
+        'com.apple.security.cs.allow-jit' => true,
+    ],
+    Provisioning::mergeEntitlements(
+        [
+            'com.apple.security.device.camera' => true,
+            'keychain-access-groups' => ['TEAM123456.custom'],
+        ],
+        Provisioning::macWebAuthnEntitlements($mp, 'com.example.browser')
+        + [
+            'com.apple.security.cs.allow-jit' => true,
+        ],
+    ),
+    'mergeEntitlements preserves custom entitlements and unions keychain-access-groups',
+);

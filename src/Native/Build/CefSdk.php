@@ -16,13 +16,13 @@ final class CefSdk
     public const API_HASH = 'ef54ab815fa59ca460eb89037ac5fbab8c2f6299'; // macOS, cef_api_versions.h
     public const DIRECTORY = 'cef_binary_' . self::VERSION . '_macosarm64_minimal';
     public const ARCHIVE = self::DIRECTORY . '.tar.bz2';
-    public const URL = 'https://github.com/owner888/myphp/releases/download/cef-158.0.7-codecs-1/cef_binary_158.0.7-codecs-1_macosarm64_minimal.tar.bz2';
-    public const SHA256 = '3f2be77be5b75bfcc5ca6a4d18c699893496863cfee084e99a45059c3768ed9c';
+    public const URL = 'https://github.com/owner888/myphp/releases/download/cef-158.0.7-codecs-2/cef_binary_158.0.7-codecs-2_macosarm64_minimal.tar.bz2';
+    public const SHA256 = '91f7b6d5b70e0f5edd7f80c36a6304f76cae2e836c6d048e44571ac29fa6fa8d';
     public const FRAMEWORK = 'Release/Chromium Embedded Framework.framework';
     public const LIBRARY = self::FRAMEWORK . '/Chromium Embedded Framework';
     public const SANDBOX = self::FRAMEWORK . '/Libraries/libcef_sandbox.dylib';
-    private const LIBRARY_SHA256 = '8994bd424ce3fa85511eb6d418806446db586ce4ec21245e62edfd5c0573410f';
-    private const SANDBOX_SHA256 = 'e9eb61e9026389ede66df7a7f7b3daa5f2fa81dbbc2cb94b8bfb8458ff5e7b8b';
+    private const LIBRARY_SHA256 = '5f529f324b638612d8e2045c3ed5365a2faefaccffa500251708b50cb03a0db0';
+    private const SANDBOX_SHA256 = 'a871919a191ee6af2cd05bbe05629f044f7a21f4d3431d5400744942269eacba';
 
     public static function verifyArchive(string $path): void
     {
@@ -195,6 +195,7 @@ final class CefSdk
         bool $smoke = false,
         ?array $locales = null,
         string $sign = '-',
+        bool $production = false,
     ): void {
         self::requireMac();
         self::verifyDirectory($sdk);
@@ -229,36 +230,47 @@ final class CefSdk
         self::buildHost($sdk, "$frameworks/myphp-cef-host.dylib", $smoke);
         $helperBinary = "$frameworks/.myphp-cef-helper-build";
         self::buildHelper($sdk, $helperBinary);
-        foreach ([
-            '' => '',
-            ' (Alerts)' => '.alerts',
-            ' (GPU)' => '.gpu',
-            ' (Plugin)' => '.plugin',
-            ' (Renderer)' => '.renderer',
-        ] as $suffix => $id) {
-            $helperName = "$name Helper$suffix";
-            $helper = "$frameworks/$helperName.app";
-            mkdir("$helper/Contents/MacOS", 0755, true);
-            copy($helperBinary, "$helper/Contents/MacOS/$helperName");
-            chmod("$helper/Contents/MacOS/$helperName", 0755);
-            file_put_contents(
-                "$helper/Contents/Info.plist",
-                Bundle::xml(array_replace($plist, [
-                    'CFBundleName' => $helperName,
-                    'CFBundleExecutable' => $helperName,
-                    'CFBundleIdentifier' => $identifier . '.helper' . $id,
-                    'LSBackgroundOnly' => true,
-                ])),
-            );
-            Cmd::run(['codesign', '--force', '--sign', $sign, $helper]);
+        // Renderer and GPU helpers match Chromium's helper-renderer/gpu-entitlements.plist (JIT only);
+        // outer app restricted entitlements (e.g. WebAuthn keychain-access-groups) must never leak onto helpers.
+        $helperJitPlist = "$frameworks/.myphp-cef-helper-jit.plist";
+        file_put_contents($helperJitPlist, Bundle::xml(['com.apple.security.cs.allow-jit' => true]));
+        try {
+            foreach ([
+                '' => '',
+                ' (Alerts)' => '.alerts',
+                ' (GPU)' => '.gpu',
+                ' (Plugin)' => '.plugin',
+                ' (Renderer)' => '.renderer',
+            ] as $suffix => $id) {
+                $helperName = "$name Helper$suffix";
+                $helper = "$frameworks/$helperName.app";
+                mkdir("$helper/Contents/MacOS", 0755, true);
+                copy($helperBinary, "$helper/Contents/MacOS/$helperName");
+                chmod("$helper/Contents/MacOS/$helperName", 0755);
+                file_put_contents(
+                    "$helper/Contents/Info.plist",
+                    Bundle::xml(array_replace($plist, [
+                        'CFBundleName' => $helperName,
+                        'CFBundleExecutable' => $helperName,
+                        'CFBundleIdentifier' => $identifier . '.helper' . $id,
+                        'LSBackgroundOnly' => true,
+                    ])),
+                );
+                $ent = in_array($id, ['.gpu', '.renderer'], true) ? $helperJitPlist : '';
+                Cmd::run(['codesign', ...Codesign::nestedArgs($sign, $ent, $production), $helper]);
+            }
+        } finally {
+            if (is_file($helperJitPlist)) {
+                unlink($helperJitPlist);
+            }
         }
         unlink($helperBinary);
         // Preserve the CEF process sandbox; no disabling flags or entitlements that waive renderer isolation.
         foreach (glob("$framework/Libraries/*.dylib") ?: [] as $library) {
-            Cmd::run(['codesign', '--force', '--sign', $sign, $library]);
+            Cmd::run(['codesign', ...Codesign::nestedArgs($sign, '', $production), $library]);
         }
-        Cmd::run(['codesign', '--force', '--sign', $sign, $framework]);
-        Cmd::run(['codesign', '--force', '--sign', $sign, "$frameworks/myphp-cef-host.dylib"]);
+        Cmd::run(['codesign', ...Codesign::nestedArgs($sign, '', $production), $framework]);
+        Cmd::run(['codesign', ...Codesign::nestedArgs($sign, '', $production), "$frameworks/myphp-cef-host.dylib"]);
     }
 
     /** Prunes unused Chromium *.lproj locale packs before signing; always keeps 'en'. @param list<string> $keep */

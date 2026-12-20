@@ -1,6 +1,6 @@
 # 编译带专利编解码器的 CEF：交给 Mac mini 上的 agent 执行
 
-**状态：已完成并切换。** 产物已发布至 GitHub Release `cef-158.0.7-codecs-1`（`https://github.com/owner888/myphp/releases/tag/cef-158.0.7-codecs-1`），并已更新 `src/Native/Build/CefSdk.php` 的下载源与三个 SHA-256 校验值。本文保留为后续版本升级时的增量编译参考。
+**状态：已完成并切换。** 产物已发布至 GitHub Release `cef-158.0.7-codecs-2`（`https://github.com/owner888/myphp/releases/tag/cef-158.0.7-codecs-2`，含 H.264/AAC、`0001-find-scroll-to-match.patch` 与 `0001-webauthn-runtime-keychain-group.patch`），并已更新 `src/Native/Build/CefSdk.php` 的下载源与三个 SHA-256 校验值。本文保留为后续版本升级时的增量编译参考。
 
 ## 目标
 
@@ -8,7 +8,9 @@
 
 - 版本：`CefSdk::VERSION` = `158.0.7+g8900448+chromium-158.0.8127.108`，分支 8127，提交 `8900448`
 - GN 参数：`is_official_build=true proprietary_codecs=true ffmpeg_branding=Chrome`（Chromium 158 在启用 `media_use_ffmpeg` 时拒绝 `proprietary_codecs=true` 搭配 Chromium 品牌 FFmpeg，经开发者确认采用 `ffmpeg_branding=Chrome`）
-- 补丁：`scripts/cef-patches/*.patch`，目前只有 `0001-find-scroll-to-match.patch`，修的是查找时不自动滚到匹配处（CEF 32b9e355，#4372）
+- 补丁：
+  - `scripts/cef-patches/*.patch`：`0001-find-scroll-to-match.patch`（修复查找时不自动滚到匹配处，CEF 32b9e355，#4372）
+  - `scripts/chromium-patches/*.patch`：`0001-webauthn-runtime-keychain-group.patch`（macOS WebAuthn Touch ID 运行时从当前 app 代码签名与 Bundle ID 推导 `<TEAM>.<bundleId>.webauthn` 钥匙串访问组，替代 CEF 编译期空 Team ID + `org.chromium.Chromium`）
 
 ## 前提
 
@@ -47,6 +49,7 @@ D=~/cef-build
 grep -E 'proprietary_codecs|is_official_build|ffmpeg_branding' $D/chromium_git/chromium/src/out/Release_GN_arm64/args.gn
 # 2. 补丁确实在编译用的源码里
 grep -n 'scroll_to_match=\*/true' $D/chromium_git/chromium/src/cef/libcef/browser/browser_host_base.cc
+grep -n 'ResolveTouchIdKeychainAccessGroup' $D/chromium_git/chromium/src/chrome/browser/webauthn/chrome_web_authentication_delegate.cc
 # 3. 发行包和版本号
 ls -l $D/out/
 A=$(ls -t $D/out/cef_binary_*_macosarm64_minimal.tar.bz2 | head -1)

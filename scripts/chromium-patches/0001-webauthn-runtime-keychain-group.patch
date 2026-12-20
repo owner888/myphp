@@ -1,0 +1,93 @@
+Derive the macOS WebAuthn Touch ID keychain access group from the running app's
+code signature and bundle identifier when MAC_TEAM_IDENTIFIER_STRING is empty
+(as in CEF builds, which leave the compile-time team ID empty and use
+org.chromium.Chromium as the bundle ID).
+
+Each signed embedder (e.g. <TEAM>.<bundle-id>.webauthn) can then satisfy
+crypto::apple::ExecutableHasKeychainAccessGroupEntitlement() with its own
+provisioning profile and keychain-access-groups entitlement instead of
+requiring compile-time branding.
+
+--- a/chrome/browser/webauthn/chrome_web_authentication_delegate.cc	2026-12-20 23:29:41
++++ b/chrome/browser/webauthn/chrome_web_authentication_delegate.cc	2026-12-20 23:29:41
+@@ -81,10 +81,61 @@
+ #endif
+ 
+ #if BUILDFLAG(IS_MAC)
++#include <Security/Security.h>
++
++#include "base/apple/bundle_locations.h"
++#include "base/apple/foundation_util.h"
++#include "base/apple/scoped_cftyperef.h"
++#include "base/no_destructor.h"
++#include "base/strings/sys_string_conversions.h"
+ #include "device/fido/mac/credential_metadata.h"
+ #endif
+ 
+ namespace {
++
++#if BUILDFLAG(IS_MAC)
++const std::string& ResolveTouchIdKeychainAccessGroup() {
++  static const base::NoDestructor<std::string> kAccessGroup([]() -> std::string {
++    constexpr std::string_view kCompileTimeTeam = MAC_TEAM_IDENTIFIER_STRING;
++    if constexpr (!kCompileTimeTeam.empty()) {
++      return MAC_TEAM_IDENTIFIER_STRING "." MAC_BUNDLE_IDENTIFIER_STRING
++                                        ".webauthn";
++    } else {
++      std::string team_id;
++      std::string bundle_id = base::apple::MainBundleIdentifier();
++      base::apple::ScopedCFTypeRef<SecCodeRef> self_code;
++      if (SecCodeCopySelf(kSecCSDefaultFlags, self_code.InitializeInto()) ==
++          errSecSuccess) {
++        base::apple::ScopedCFTypeRef<CFDictionaryRef> info;
++        if (SecCodeCopySigningInformation(self_code.get(),
++                                          kSecCSSigningInformation,
++                                          info.InitializeInto()) ==
++                errSecSuccess &&
++            info) {
++          if (CFStringRef team =
++                  base::apple::GetValueFromDictionary<CFStringRef>(
++                      info.get(), kSecCodeInfoTeamIdentifier)) {
++            team_id = base::SysCFStringRefToUTF8(team);
++          }
++          if (bundle_id.empty()) {
++            if (CFStringRef ident =
++                    base::apple::GetValueFromDictionary<CFStringRef>(
++                        info.get(), kSecCodeInfoIdentifier)) {
++              bundle_id = base::SysCFStringRefToUTF8(ident);
++            }
++          }
++        }
++      }
++      if (!team_id.empty() && !bundle_id.empty()) {
++        return team_id + "." + bundle_id + ".webauthn";
++      }
++      return MAC_TEAM_IDENTIFIER_STRING "." MAC_BUNDLE_IDENTIFIER_STRING
++                                        ".webauthn";
++    }
++  }());
++  return *kAccessGroup;
++}
++#endif  // BUILDFLAG(IS_MAC)
+ 
+ 
+ // Returns true iff |relying_party_id| is listed in the
+@@ -391,9 +442,6 @@
+ ChromeWebAuthenticationDelegate::TouchIdAuthenticatorConfig
+ ChromeWebAuthenticationDelegate::TouchIdAuthenticatorConfigForProfile(
+     Profile* profile) {
+-  constexpr char kKeychainAccessGroup[] =
+-      MAC_TEAM_IDENTIFIER_STRING "." MAC_BUNDLE_IDENTIFIER_STRING ".webauthn";
+-
+   std::string metadata_secret = profile->GetPrefs()->GetString(
+       webauthn::pref_names::kWebAuthnTouchIdMetadataSecretPrefName);
+   if (metadata_secret.empty() ||
+@@ -405,7 +453,7 @@
+   }
+ 
+   return TouchIdAuthenticatorConfig{
+-      .keychain_access_group = kKeychainAccessGroup,
++      .keychain_access_group = ResolveTouchIdKeychainAccessGroup(),
+       .metadata_secret = std::move(metadata_secret)};
+ }
+ 

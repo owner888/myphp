@@ -45,9 +45,18 @@ final class Codesign
     }
 
     /** The codesign arguments that sign $path. @return list<string> */
-    public static function args(string $path, string $identity, string $entitlements, bool $production): array
-    {
-        $args = ['--force', '--deep', '--sign', $identity];
+    public static function args(
+        string $path,
+        string $identity,
+        string $entitlements,
+        bool $production,
+        bool $deep = true,
+    ): array {
+        $args = ['--force'];
+        if ($deep) {
+            $args[] = '--deep';
+        }
+        array_push($args, '--sign', $identity);
         if ($production && self::needsNotarizationFlags($identity)) {
             array_push($args, '--options', 'runtime', '--timestamp');
         } elseif ($identity !== '-') {
@@ -99,9 +108,10 @@ final class Codesign
         array $helpers,
         bool $production,
         string $configName,
+        bool $deep = true,
     ): void {
         self::signNested($app, $identity, $helpers, $production, $configName);
-        [$code, $out] = Cmd::output(['codesign', ...self::args($app, $identity, $entitlements, $production)]);
+        [$code, $out] = Cmd::output(['codesign', ...self::args($app, $identity, $entitlements, $production, $deep)]);
         if ($code !== 0) {
             throw new RuntimeException('codesign ' . basename($app) . ": exit status $code\n$out");
         }

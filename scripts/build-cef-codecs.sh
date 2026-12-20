@@ -13,7 +13,9 @@ set -euo pipefail
 CEF_BRANCH=8127                  # Chromium 158.0.8127.x: CEF names its release branches by Chromium's build number
 CEF_COMMIT=8900448               # CefSdk::VERSION 158.0.7+g8900448+chromium-158.0.8127.108
 DIR="${1:-$HOME/cef-build}"
-PATCHES="$(cd "$(dirname "$0")" && pwd)/cef-patches"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+PATCHES="$SCRIPT_DIR/cef-patches"
+CHROMIUM_PATCHES="$SCRIPT_DIR/chromium-patches"
 
 [ "$(uname -s)" = Darwin ] && [ "$(uname -m)" = arm64 ] || { echo "macOS on Apple silicon only" >&2; exit 1; }
 xcodebuild -version >/dev/null 2>&1 || { echo "Xcode is needed (xcode-select -s /Applications/Xcode.app)" >&2; exit 1; }
@@ -37,17 +39,25 @@ echo "$(date '+%F %T') fetching CEF branch $CEF_BRANCH at $CEF_COMMIT and Chromi
 "${AUTOMATE[@]}" --no-build
 
 # The patches, on CEF's checkout and on the copy Chromium builds from; one already there is left as it is.
-for tree in "$DIR/chromium_git/cef" "$DIR/chromium_git/chromium/src/cef"; do
-    for patch in "$PATCHES"/*.patch; do
+apply_patches() {
+    local tree="$1" dir="$2" patch
+    [ -d "$dir" ] || return 0
+    for patch in "$dir"/*.patch; do
+        [ -e "$patch" ] || continue
         # patch(1), not git apply: the copy in chromium/src may be no repository of its own
         if patch -d "$tree" -p1 -R -f --dry-run < "$patch" >/dev/null 2>&1; then
             echo "already in $tree: $(basename "$patch")"
         else
-            patch -d "$tree" -p1 -N -f < "$patch" || { echo "$(basename "$patch") does not apply to $tree: is it in this CEF already?" >&2; exit 1; }
+            patch -d "$tree" -p1 -N -f < "$patch" || { echo "$(basename "$patch") does not apply to $tree: is it in this checkout already?" >&2; exit 1; }
             echo "applied to $tree: $(basename "$patch")"
         fi
     done
+}
+
+for tree in "$DIR/chromium_git/cef" "$DIR/chromium_git/chromium/src/cef"; do
+    apply_patches "$tree" "$PATCHES"
 done
+apply_patches "$DIR/chromium_git/chromium/src" "$CHROMIUM_PATCHES"
 
 echo "$(date '+%F %T') building with proprietary_codecs=true"
 "${AUTOMATE[@]}" --no-update --force-build --force-distrib

@@ -95,6 +95,7 @@ use MyPHP\Native\Build\{
     Windows,
     WinSign
 };
+use MyPHP\Native\Plist;
 
 /** What a command failed of: main prints it and exits with 1; myphp dev reports a failed build and goes on. */
 final class Failure extends RuntimeException {}
@@ -2024,24 +2025,64 @@ function buildPlatform(string $dir, array $c, string $arch, array $opts): array
                 $c['identifier'],
                 locales: $c['chromiumLocales'],
                 sign: $opts['sign'],
+                production: !$opts['debug'],
             );
         }
         $entitlements = ($m['entitlements'] ?? '') !== '' ? path($dir, $m['entitlements']) : '';
-        if ($opts['launcher'] === 'micro' && microJit()) {
-            $jitPlist = "$stage/.myphp-jit-entitlements.plist";
+        $macWebAuthnEnt = [];
+        $profileEmbedded = false;
+        if ($c['chromium'] && $opts['sign'] !== '-') {
+            $macProfile = resolveMacChromiumProfile($dir, $m, $c['identifier'], $opts['sign']);
+            if ($macProfile !== null) {
+                $macWebAuthnEnt = Provisioning::macWebAuthnEntitlements($macProfile['profile'], $c['identifier']);
+                if ($macWebAuthnEnt !== []) {
+                    @copy($macProfile['path'], "$contents/embedded.provisionprofile")
+                        || fail(
+                            "provisioning profile {$macProfile['path']}: "
+                            . (error_get_last()['message'] ?? 'cannot copy it'),
+                        );
+                    chmod("$contents/embedded.provisionprofile", 0644);
+                    $profileEmbedded = true;
+                    logf('Provisioning macOS WebAuthn Touch ID keychain group');
+                }
+            }
+        }
+        $needsJit = $opts['launcher'] === 'micro' && microJit();
+        if ($needsJit || $macWebAuthnEnt !== []) {
+            $jitPlist = "$stage/.myphp-entitlements.plist";
+            $extra = $macWebAuthnEnt;
+            if ($needsJit) {
+                $extra['com.apple.security.cs.allow-jit'] = true;
+            }
             if ($entitlements === '') {
-                file_put_contents($jitPlist, Bundle::xml(['com.apple.security.cs.allow-jit' => true])) !== false
-                    || fail('cannot write PHP JIT entitlements');
+                file_put_contents($jitPlist, Bundle::xml($extra)) !== false
+                    || fail('cannot write generated macOS entitlements');
             } else {
-                copy($entitlements, $jitPlist)
-                && sh(['plutil', '-replace', 'com\.apple\.security\.cs\.allow-jit', '-bool', 'YES', $jitPlist]) === 0
-                    || fail('cannot merge PHP JIT into macos.entitlements');
+                [$plCode, $xml] = Cmd::output(['plutil', '-convert', 'xml1', '-o', '-', $entitlements]);
+                $plCode === 0 || fail('cannot read macos.entitlements');
+                $base = Plist::parse($xml);
+                is_array($base) || fail('macos.entitlements must be a plist dictionary');
+                $merged = Provisioning::mergeEntitlements($base, $extra);
+                if ($needsJit) {
+                    $merged['com.apple.security.cs.allow-jit'] = true;
+                }
+                file_put_contents($jitPlist, Bundle::xml($merged)) !== false || fail('cannot merge macOS entitlements');
             }
             $entitlements = $jitPlist;
         }
         $helpers = array_map(fn(string $f) => path($dir, $f), $m['helperEntitlements']);
-        embedProfile($dir, $m, $contents, $opts['sign'], true);
-        Codesign::sign($app, $opts['sign'], $entitlements, $helpers, !$opts['debug'], $c['configFile']);
+        if (!$profileEmbedded) {
+            embedProfile($dir, $m, $contents, $opts['sign'], true);
+        }
+        Codesign::sign(
+            $app,
+            $opts['sign'],
+            $entitlements,
+            $helpers,
+            !$opts['debug'],
+            $c['configFile'],
+            deep: !$c['chromium'],
+        );
         if (isset($jitPlist)) {
             unlink($jitPlist);
         }
@@ -3824,6 +3865,57 @@ function embedProfile(string $dir, array $m, string $contents, string $identity,
     @copy(path($dir, $p), "$contents/embedded.provisionprofile")
         || fail("provisioning profile $p: " . (error_get_last()['message'] ?? 'cannot copy it'));
     chmod("$contents/embedded.provisionprofile", 0644);
+}
+
+/**
+ * Finds the macOS provisioning profile for a signed Chromium app so Touch ID
+ * WebAuthn can satisfy macOS Data Protection Keychain access groups: uses
+ * macos.provisioningProfile when configured, otherwise searches Xcode's
+ * provisioning profile directories for a profile that matches $bundleId, the
+ * active signing identity, this Mac's provisioning UDID (unless the profile
+ * provisions all devices), and authorizes "<TEAM>.<bundleId>.webauthn".
+ *
+ * @return array{path: string, profile: array{name: string, uuid: string, team: string, appId: string, expires: int, devices: ?list<string>, certs: list<string>, entitlements: array<string, mixed>}}|null
+ */
+function resolveMacChromiumProfile(string $dir, array $m, string $bundleId, string $identity): ?array
+{
+    if ($identity === '' || $identity === '-') {
+        return null;
+    }
+    [, $found] = Cmd::output(['security', 'find-identity', '-v', '-p', 'codesigning']);
+    $configured = $m['provisioningProfile'] ?? '';
+    if ($configured !== '') {
+        $file = path($dir, $configured);
+        $p = Provisioning::readMac((string) @file_get_contents($file)) ?? fail(
+            "macos.provisioningProfile: $configured is not a macOS .provisionprofile",
+        );
+        Provisioning::fit($p, $bundleId, '', '', time()) > 0
+            || fail("macos.provisioningProfile: {$p['name']} is expired or not for $bundleId");
+        Provisioning::matchesIdentity($p, $identity, $found)
+            || fail("macos.provisioningProfile: {$p['name']} does not authorize the active signing identity");
+        return ['path' => $file, 'profile' => $p];
+    }
+    $home = getenv('HOME');
+    if (!is_string($home) || $home === '') {
+        return null;
+    }
+    [, $hw] = Cmd::output(['system_profiler', 'SPHardwareDataType']);
+    $udid = Provisioning::macUdidFromProfiler($hw);
+    $profiles = [];
+    foreach (Provisioning::DIRS as $d) {
+        foreach (glob("$home/$d/*.provisionprofile") ?: [] as $f) {
+            $p = Provisioning::readMac((string) @file_get_contents($f));
+            if (
+                $p !== null
+                && Provisioning::matchesIdentity($p, $identity, $found)
+                && Provisioning::macWebAuthnEntitlements($p, $bundleId) !== []
+            ) {
+                $profiles[] = $p + ['file' => $f];
+            }
+        }
+    }
+    $best = Provisioning::choose($profiles, $bundleId, '', $udid, time());
+    return $best !== null ? ['path' => $best['file'], 'profile' => $best] : null;
 }
 
 /** The name of the localization folder of a tag in an app bundle, as Xcode names them: zh-Hans, zh-Hant or zh-HK for Chinese; the language with its script, else its region (sr-Latn, pt-BR). */
