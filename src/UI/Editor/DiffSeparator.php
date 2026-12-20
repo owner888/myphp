@@ -4,11 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Key;
-use MyPHP\UI\Node;
-use MyPHP\UI\Painter;
-use MyPHP\UI\Path;
+use MyPHP\UI\{Context, Key, Node, Painter, Path};
 
 /**
  * A separator of a diff, as DiffState::$renderSeparator builds it (the reference implementation's

@@ -4,10 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Game;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\InputEvent;
-use MyPHP\UI\Node;
-use MyPHP\UI\Painter;
+use MyPHP\UI\{Context, InputEvent, Node, Painter};
 
 /**
  * What games need beyond what apps do, opt-in, out of MyPHP's core UI

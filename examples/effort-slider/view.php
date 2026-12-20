@@ -3,8 +3,7 @@
 // The window's view of the state main.php makes, $this in it (Content::file): saved, it hot reloads.
 declare(strict_types=1);
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Painter;
+use MyPHP\UI\{Context, Painter};
 
 // The card is the example's own drawing, and its slider the example's own handling of the pointer, as an NSView in a
 // representable; it takes the window.

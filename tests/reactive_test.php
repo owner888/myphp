@@ -5,14 +5,9 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use Binding;
-use ButtonStyle;
-use Font;
-use MyPHP\UI\Content;
-use MyPHP\UI\Context;
-use MyPHP\UI\Reactive\Observer;
-use MyPHP\UI\Reactive\State;
-use PickerStyle;
+use Binding, ButtonStyle, Font, PickerStyle;
+use MyPHP\UI\{Content, Context};
+use MyPHP\UI\Reactive\{Observer, State};
 
 require_once __DIR__ . '/../src/UI/Declarative/functions.php';
 

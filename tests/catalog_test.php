@@ -8,9 +8,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Catalog;
-use MyPHP\I18n;
-use MyPHP\Message;
+use MyPHP\{Catalog, I18n, Message};
 
 $tmp = sys_get_temp_dir() . '/myphp-catalog-' . getmypid();
 $dirs = 0;

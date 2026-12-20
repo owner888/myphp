@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Audio\Capture;
-use MyPHP\Audio\CapturePermission;
+use MyPHP\Audio\{Capture, CapturePermission};
 use MyPHP\Native\AudioQueue;
 
 // Never request permission or open a microphone in a headless test.

@@ -9,13 +9,8 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\App;
-use MyPHP\Native\Frontend;
-use MyPHP\Native\Scheme;
-use MyPHP\Native\SchemeTask;
-use MyPHP\Protocol;
-use MyPHP\ProtocolRequest;
-use MyPHP\ProtocolResponse;
+use MyPHP\{App, Protocol, ProtocolRequest, ProtocolResponse};
+use MyPHP\Native\{Frontend, Scheme, SchemeTask};
 
 /** A task that records what it was told. */
 final class ProtoTask implements SchemeTask

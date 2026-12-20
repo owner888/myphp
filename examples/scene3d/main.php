@@ -10,23 +10,10 @@ declare(strict_types=1);
 // - Declarative SceneView() / Scene::view() across all 5 platforms
 // Run: myphp run -d macos|windows|linux|ios|android examples/scene3d
 
-use MyPHP\App;
-use MyPHP\Plugins\Scene\Camera3D;
-use MyPHP\Plugins\Scene\Entity;
-use MyPHP\Plugins\Scene\Material;
-use MyPHP\Plugins\Scene\Math\Mat4;
-use MyPHP\Plugins\Scene\Math\Vec3;
-use MyPHP\Plugins\Scene\Mesh;
-use MyPHP\Plugins\Scene\ParticleEmitter3D;
-use MyPHP\Plugins\Scene\PointLight;
-use MyPHP\Plugins\Scene\Scene;
-use MyPHP\Plugins\Scene\Tween3D;
-use MyPHP\UI\Content;
-use MyPHP\UI\Context;
-use MyPHP\UI\Image;
-use MyPHP\UI\Painter;
-use MyPHP\Window;
-use MyPHP\WindowOptions;
+use MyPHP\{App, Window, WindowOptions};
+use MyPHP\Plugins\Scene\{Camera3D, Entity, Material, Mesh, ParticleEmitter3D, PointLight, Scene, Tween3D};
+use MyPHP\Plugins\Scene\Math\{Mat4, Vec3};
+use MyPHP\UI\{Content, Context, Image, Painter};
 
 class_exists(\MyPHP\App::class) || (require __DIR__ . '/../../src/autoload.php');
 

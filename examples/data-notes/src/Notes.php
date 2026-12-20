@@ -3,9 +3,7 @@
 // The state of examples/data-notes and its actions: the view (view.php) reads it and calls them.
 declare(strict_types=1);
 
-use MyPHP\Data\ModelContext;
-use MyPHP\Data\Query;
-use MyPHP\Data\SortOrder;
+use MyPHP\Data\{ModelContext, Query, SortOrder};
 
 final class Notes
 {

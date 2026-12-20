@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Declarative;
 
 use Closure;
-use MyPHP\UI\Context;
-use MyPHP\UI\Node;
+use MyPHP\UI\{Context, Node};
 
 /**
  * ScrollViewReader, as SwiftUI's: the view $content(ScrollViewProxy) makes,

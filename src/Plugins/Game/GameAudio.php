@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Game;
 
-use MyPHP\Audio\Audio;
-use MyPHP\Audio\Player;
-use MyPHP\Audio\Sound;
+use MyPHP\Audio\{Audio, Player, Sound};
 
 /**
  * Game Audio Manager with BGM cross-fading and low-latency in-memory SFX pool

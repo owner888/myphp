@@ -4,10 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Audio\Mixer;
-use MyPHP\Audio\Output;
-use MyPHP\Audio\PcmSource;
-use MyPHP\Audio\PcmStream;
+use MyPHP\Audio\{Mixer, Output, PcmSource, PcmStream};
 
 $source = new PcmSource(1, 8);
 same([[], false], $source->read(4), 'no live data is not EOF');

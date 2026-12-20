@@ -5,11 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\Platform\Android;
 
 use MyPHP\Native\Android;
-use MyPHP\Text\Engine;
-use MyPHP\Text\Font;
-use MyPHP\Text\Glyph;
-use MyPHP\Text\Span;
-use MyPHP\Text\Style;
+use MyPHP\Text\{Engine, Font, Glyph, Span, Style};
 
 /**
  * Text Engine for Android using minSdk 31 TextRunShaper & system fonts.

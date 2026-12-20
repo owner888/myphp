@@ -4,11 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Platform;
 
-use MyPHP\MessageOptions;
-use MyPHP\MessageResult;
-use MyPHP\OpenDialogOptions;
-use MyPHP\SaveDialogOptions;
-use MyPHP\Window;
+use MyPHP\{MessageOptions, MessageResult, OpenDialogOptions, SaveDialogOptions, Window};
 
 /**
  * Native dialogs: with a parent window they

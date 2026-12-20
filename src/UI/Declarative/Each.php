@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Declarative;
 
 use Closure;
-use MyPHP\UI\Context;
-use MyPHP\UI\Node;
+use MyPHP\UI\{Context, Node};
 
 /**
  * Each, SwiftUI's ForEach (foreach is PHP's): a view for each of $items,

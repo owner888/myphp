@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\Native\Update;
 
 use Closure;
-use MyPHP\App;
-use MyPHP\Update;
+use MyPHP\{App, Update};
 use RuntimeException;
 
 /**

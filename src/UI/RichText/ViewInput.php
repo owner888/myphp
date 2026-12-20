@@ -4,15 +4,9 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\RichText;
 
-use MyPHP\Text\Boundaries;
-use MyPHP\Text\Layout;
-use MyPHP\UI\Context;
-use MyPHP\UI\Editor\Rope;
-use MyPHP\UI\Editor\RopeText;
-use MyPHP\UI\InputEvent;
-use MyPHP\UI\Key;
-use MyPHP\UI\Menu;
-use MyPHP\UI\Scrollbar;
+use MyPHP\Text\{Boundaries, Layout};
+use MyPHP\UI\{Context, InputEvent, Key, Menu, Scrollbar};
+use MyPHP\UI\Editor\{Rope, RopeText};
 
 /**
  * The editor's input as it comes: keys, text, edit commands, the pointer

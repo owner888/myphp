@@ -4,11 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Native\Docs;
 
-use MyPHP\App;
-use MyPHP\FileOp;
-use MyPHP\FileWatcher;
-use MyPHP\FileWatchOptions;
-use MyPHP\Logger;
+use MyPHP\{App, FileOp, FileWatcher, FileWatchOptions, Logger};
 
 /**
  * Documents notice what other apps do to their files (the reference implementation's

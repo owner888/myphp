@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Markdown;
 
 use Closure;
-use MyPHP\UI\Markdown\Parser\Document;
-use MyPHP\UI\Markdown\Parser\Inline;
-use MyPHP\UI\Markdown\Parser\Scan;
+use MyPHP\UI\Markdown\Parser\{Document, Inline, Scan};
 use MyPHP\UI\Span;
 
 /** Makes the spans of a paragraph, a heading or a table cell from its inlines. */

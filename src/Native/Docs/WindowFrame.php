@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\Native\Docs;
 
 use Closure;
-use MyPHP\CloseEvent;
-use MyPHP\DocumentState;
-use MyPHP\Window;
+use MyPHP\{CloseEvent, DocumentState, Window};
 
 /**
  * The frame of a document's Window. Its page gets the document's state

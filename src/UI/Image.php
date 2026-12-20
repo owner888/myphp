@@ -6,8 +6,7 @@ namespace MyPHP\UI;
 
 use Closure;
 use FFI\CData;
-use MyPHP\Native\CoreImage;
-use MyPHP\Native\ImageDecoder;
+use MyPHP\Native\{CoreImage, ImageDecoder};
 use MyPHP\Native\Mem;
 use RuntimeException;
 

@@ -6,8 +6,7 @@ declare(strict_types=1);
 namespace MyPHP\Tests;
 
 use MyPHP\Native\Gl;
-use MyPHP\UI\Affine;
-use MyPHP\UI\DisplayList;
+use MyPHP\UI\{Affine, DisplayList};
 
 $ffi = \FFI::cdef();
 $l = new DisplayList($ffi->new('float[256]'), 16, $ffi->new('float[256]'), 16);

@@ -6,27 +6,12 @@ namespace MyPHP\Platform\Linux;
 
 use FFI;
 use FFI\CData;
-use MyPHP\App;
-use MyPHP\Logger;
+use MyPHP\{App, Logger, Rectangle, WindowOptions};
 use MyPHP\Native\Gl;
 use MyPHP\Native\Mem;
 use MyPHP\Platform;
-use MyPHP\Rectangle;
-use MyPHP\Transfer\Data;
-use MyPHP\Transfer\Format;
-use MyPHP\Transfer\Item;
-use MyPHP\Transfer\Offer;
-use MyPHP\Transfer\Operation;
-use MyPHP\Transfer\Representation;
-use MyPHP\Transfer\Result;
-use MyPHP\UI\DataDragEvent;
-use MyPHP\UI\DisplayList;
-use MyPHP\UI\Image;
-use MyPHP\UI\Key;
-use MyPHP\UI\TextInputRange;
-use MyPHP\UI\TextInputTraits;
-use MyPHP\UI\TextState;
-use MyPHP\WindowOptions;
+use MyPHP\Transfer\{Data, Format, Item, Offer, Operation, Representation, Result};
+use MyPHP\UI\{DataDragEvent, DisplayList, Image, Key, TextInputRange, TextInputTraits, TextState};
 
 /**
  * A GtkWindow: native UI draws in a GtkGLArea filling

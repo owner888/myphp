@@ -4,17 +4,19 @@ declare(strict_types=1);
 
 namespace MyPHP\Native\Docs;
 
-use MyPHP\App;
-use MyPHP\Document;
-use MyPHP\DocumentCanceled;
-use MyPHP\Documents;
-use MyPHP\L10n;
-use MyPHP\Logger;
-use MyPHP\MenuItem;
-use MyPHP\MessageOptions;
-use MyPHP\OpenDialogOptions;
-use MyPHP\QuitEvent;
-use MyPHP\Window;
+use MyPHP\{
+    App,
+    Document,
+    DocumentCanceled,
+    Documents,
+    L10n,
+    Logger,
+    MenuItem,
+    MessageOptions,
+    OpenDialogOptions,
+    QuitEvent,
+    Window
+};
 use WeakMap;
 
 /**

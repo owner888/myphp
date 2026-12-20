@@ -4,13 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Loading;
 
-use MyPHP\UI\ConicGradient;
-use MyPHP\UI\Context;
-use MyPHP\UI\GradientStop;
-use MyPHP\UI\Node;
-use MyPHP\UI\Painter;
-use MyPHP\UI\Role;
-use MyPHP\UI\Transform;
+use MyPHP\UI\{ConicGradient, Context, GradientStop, Node, Painter, Role, Transform};
 
 /**
  * The 29 loading indicators of loading.dev (https://loading.dev, Jakub

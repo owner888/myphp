@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\Platform\Linux;
 
 use MyPHP\Platform;
-use MyPHP\ThemePreferences;
-use MyPHP\ThemeSource;
+use MyPHP\{ThemePreferences, ThemeSource};
 
 /**
  * Dark or light as GTK's settings say: the app's

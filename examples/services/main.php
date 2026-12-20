@@ -9,22 +9,24 @@
 // Run: myphp run -d macos examples/services
 declare(strict_types=1);
 
-use MyPHP\App;
-use MyPHP\Clipboard;
-use MyPHP\Cookie;
-use MyPHP\Cookies;
-use MyPHP\Event;
-use MyPHP\FindOptions;
-use MyPHP\Ipc;
-use MyPHP\Network;
-use MyPHP\NetworkStatus;
-use MyPHP\PageSize;
-use MyPHP\PDFOptions;
-use MyPHP\SecretNotFound;
-use MyPHP\Secrets;
+use MyPHP\{
+    App,
+    Clipboard,
+    Cookie,
+    Cookies,
+    Event,
+    FindOptions,
+    Ipc,
+    Network,
+    NetworkStatus,
+    PageSize,
+    PDFOptions,
+    SecretNotFound,
+    Secrets,
+    Window,
+    WindowOptions
+};
 use MyPHP\Transfer\Data;
-use MyPHP\Window;
-use MyPHP\WindowOptions;
 
 // MyPHP, and its declarative views (VStack, Text…): loaded already in a phone's app, whose launcher loads them
 class_exists(\MyPHP\App::class) || (require __DIR__ . '/../../src/autoload.php');

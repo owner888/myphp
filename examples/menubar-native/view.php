@@ -3,8 +3,7 @@
 // The window's view of the state main.php makes, $this in it (Content::file): saved, it hot reloads.
 declare(strict_types=1);
 
-use MyPHP\App;
-use MyPHP\Clipboard;
+use MyPHP\{App, Clipboard};
 
 // The panel of the menu bar's icon: Escape and Cmd+W hide it, Cmd+Q quits, as its buttons' keyboard shortcuts.
 return fn() => VStack(alignment: HorizontalAlignment::leading, spacing: 12)(

@@ -4,10 +4,7 @@
 declare(strict_types=1);
 
 use MyPHP\Clipboard;
-use MyPHP\UI\RichText\Document;
-use MyPHP\UI\RichText\EditorOptions;
-use MyPHP\UI\RichText\FormatState;
-use MyPHP\UI\RichText\ListKind;
+use MyPHP\UI\RichText\{Document, EditorOptions, FormatState, ListKind};
 
 /** A format's button, lit while the selection has it, its shortcut in its tip. */
 $format = fn(string $label, string $tip, bool $on, Closure $run) => Button($label, action: $run)

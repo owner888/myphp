@@ -4,22 +4,9 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Terminal;
 
-use MyPHP\Plugins\Terminal\Vt\Cell;
-use MyPHP\Plugins\Terminal\Vt\Color;
-use MyPHP\Plugins\Terminal\Vt\RenderState;
-use MyPHP\Plugins\Terminal\Vt\Style as VtStyle;
-use MyPHP\Plugins\Terminal\Vt\Terminal as VtTerminal;
-use MyPHP\Text\Glyph;
-use MyPHP\Text\Layout;
-use MyPHP\Text\Line;
-use MyPHP\Text\Params;
-use MyPHP\Text\Style;
-use MyPHP\UI\DisplayList;
-use MyPHP\UI\Painter;
-use MyPHP\UI\Path;
-use MyPHP\UI\ScrollbarState;
-use MyPHP\UI\TextPainter;
-use MyPHP\UI\Theme as UITheme;
+use MyPHP\Plugins\Terminal\Vt\{Cell, Color, RenderState, Style as VtStyle, Terminal as VtTerminal};
+use MyPHP\Text\{Glyph, Layout, Line, Params, Style};
+use MyPHP\UI\{DisplayList, Painter, Path, ScrollbarState, TextPainter, Theme as UITheme};
 
 /**
  * Drawing the terminal: the grid sized to the node, the

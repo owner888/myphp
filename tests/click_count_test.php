@@ -8,8 +8,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\InputEvent;
+use MyPHP\UI\{Context, InputEvent};
 
 // A handler gets the count with a press and its release, and each button counts its own.
 $clicks = [];

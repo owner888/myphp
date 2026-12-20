@@ -12,13 +12,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Animation;
-use MyPHP\UI\ContentTransition;
-use MyPHP\UI\Context;
-use MyPHP\UI\Easing;
-use MyPHP\UI\Key;
-use MyPHP\UI\Span;
-use MyPHP\UI\TextState;
+use MyPHP\UI\{Animation, ContentTransition, Context, Easing, Key, Span, TextState};
 
 require_once __DIR__ . '/SelectionTest.php';
 

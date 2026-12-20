@@ -11,15 +11,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\DisplayList;
-use MyPHP\UI\Easing;
-use MyPHP\UI\Image;
-use MyPHP\UI\Node;
-use MyPHP\UI\Painter;
-use MyPHP\UI\Scrollbar;
-use MyPHP\UI\Span;
-use MyPHP\UI\Track;
+use MyPHP\UI\{Context, DisplayList, Easing, Image, Node, Painter, Scrollbar, Span, Track};
 
 /** The boxes of the nodes labeled $labels after a frame of $view. @return array<string, array{0: float, 1: float, 2: float, 3: float}> */
 function smBoxes(\Closure $view, int $w, int $h, string ...$labels): array

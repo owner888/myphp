@@ -7,9 +7,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Font;
-use MyPHP\UI\Theme;
+use MyPHP\UI\{Context, Font, Theme};
 
 // The tables: a phone's body is 17 regular and its headline semibold; the desktop's body 13 and its headline bold.
 same([17.0, 400], Font::preferred(Font::BODY, true), 'body on a phone: 17 regular');

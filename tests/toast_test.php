@@ -9,10 +9,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Node;
-use MyPHP\UI\Runtime;
-use MyPHP\UI\Toast;
+use MyPHP\UI\{Context, Node, Runtime, Toast};
 
 // A look of the app's own: the action runs and closes it, its time over it closes, Close and Escape close it.
 $now = 0;

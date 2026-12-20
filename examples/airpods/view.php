@@ -3,9 +3,7 @@
 // The window's view of the state main.php makes, $this in it (Content::file): saved, it hot reloads.
 declare(strict_types=1);
 
-use MyPHP\Examples\Airpods\AacpProtocol;
-use MyPHP\Examples\Airpods\HeadGestureDetector;
-use MyPHP\Examples\Airpods\L2capProbeResult;
+use MyPHP\Examples\Airpods\{AacpProtocol, HeadGestureDetector, L2capProbeResult};
 
 // AirPods 4 as the Mac's System Settings shows them: tabs of the AirPods' settings, the connection to them and the
 // packets they send and receive — a sidebar on the desktop and a tablet on its side, tabs across the top of a tablet held

@@ -5,14 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\Native\Docs;
 
 use Closure;
-use MyPHP\App;
-use MyPHP\Dialog;
-use MyPHP\MessageOptions;
-use MyPHP\MessageResult;
-use MyPHP\OpenDialogOptions;
-use MyPHP\PathName;
-use MyPHP\SaveDialogOptions;
-use MyPHP\Window;
+use MyPHP\{App, Dialog, MessageOptions, MessageResult, OpenDialogOptions, PathName, SaveDialogOptions, Window};
 
 /**
  * What documents ask of the app: dialogs, the run loop's turns and timers,

@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Node;
+use MyPHP\UI\{Context, Node};
 
 /** The actions on a change of a diff, as DiffState::$renderHunkActions builds them: reverting it, or keeping it. */
 final class DiffHunkActions

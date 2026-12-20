@@ -9,14 +9,8 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Plugins\Loading\Drawing;
-use MyPHP\Plugins\Loading\Loading;
-use MyPHP\Plugins\Loading\Options;
-use MyPHP\Plugins\Loading\Spinner;
-use MyPHP\UI\Context;
-use MyPHP\UI\DisplayList;
-use MyPHP\UI\Path;
-use MyPHP\UI\Preferences;
+use MyPHP\Plugins\Loading\{Drawing, Loading, Options, Spinner};
+use MyPHP\UI\{Context, DisplayList, Path, Preferences};
 
 /** A harness showing $s alone, labelled by its name, with the options $o gives at each frame. */
 $loadingTester = function (Spinner $s, \Closure $o, ?int &$now) {

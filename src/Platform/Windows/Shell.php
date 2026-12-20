@@ -6,8 +6,7 @@ namespace MyPHP\Platform\Windows;
 
 use FFI;
 use FFI\CData;
-use MyPHP\Native\Com;
-use MyPHP\Native\Wic;
+use MyPHP\Native\{Com, Wic};
 use MyPHP\Platform;
 
 /** The desktop of Windows: ShellExecute opens, Explorer shows, the Recycle Bin takes. */

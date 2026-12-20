@@ -8,8 +8,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Logger;
-use MyPHP\MemoryWatch;
+use MyPHP\{Logger, MemoryWatch};
 
 // php.ini sizes
 same([128 << 20, 1 << 30, 512 << 10, 1000, -1, -1], array_map(MemoryWatch::bytes(...), [

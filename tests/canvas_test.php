@@ -9,13 +9,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Canvas;
-use MyPHP\UI\CanvasAtlas;
-use MyPHP\UI\Context;
-use MyPHP\UI\DisplayList;
-use MyPHP\UI\ImageAtlas;
-use MyPHP\UI\Node;
-use MyPHP\UI\Painter;
+use MyPHP\UI\{Canvas, CanvasAtlas, Context, DisplayList, ImageAtlas, Node, Painter};
 
 CanvasAtlas::reset();
 /** The image quads of a list: [x, y, w, h, slot w, slot h, page, kind, u, v]. @return list<list<float>> */

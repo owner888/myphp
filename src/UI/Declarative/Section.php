@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Declarative;
 
 use Closure;
-use MyPHP\UI\Context;
-use MyPHP\UI\Node;
+use MyPHP\UI\{Context, Node};
 
 /** Section, as SwiftUI's in a List or Form: its rows in a rounded group, its header above in small capitals, its footer below. */
 final class Section extends View

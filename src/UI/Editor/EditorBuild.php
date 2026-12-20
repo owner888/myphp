@@ -4,18 +4,8 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
 
-use MyPHP\Menu;
-use MyPHP\MenuItem;
-use MyPHP\UI\AccessNode;
-use MyPHP\UI\Anchor;
-use MyPHP\UI\Context;
-use MyPHP\UI\InputEvent;
-use MyPHP\UI\Node;
-use MyPHP\UI\Painter;
-use MyPHP\UI\Role;
-use MyPHP\UI\TextPainter;
-use MyPHP\UI\Theme as UITheme;
-use MyPHP\Window;
+use MyPHP\{Menu, MenuItem, Window};
+use MyPHP\UI\{AccessNode, Anchor, Context, InputEvent, Node, Painter, Role, TextPainter, Theme as UITheme};
 
 /** Building an editor's element and its parts for a frame (the reference implementation's build.go, and parts.go's placing of its parts). */
 trait EditorBuild

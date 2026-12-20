@@ -12,27 +12,28 @@ namespace MyPHP\Tests;
 
 use Closure;
 use DateTimeImmutable;
-use MyPHP\Data\Attribute;
-use MyPHP\Data\DeleteRule;
-use MyPHP\Data\FetchDescriptor;
-use MyPHP\Data\FetchResultsCollection;
-use MyPHP\Data\Index;
-use MyPHP\Data\Model;
-use MyPHP\Data\ModelConfiguration;
-use MyPHP\Data\ModelContainer;
-use MyPHP\Data\ModelContext;
-use MyPHP\Data\PersistentModel;
-use MyPHP\Data\Predicate;
-use MyPHP\Data\Query;
-use MyPHP\Data\Relationship;
-use MyPHP\Data\Schema;
-use MyPHP\Data\SortDescriptor;
-use MyPHP\Data\SortOrder;
-use MyPHP\Data\Transient;
-use MyPHP\Data\Unique;
+use MyPHP\Data\{
+    Attribute,
+    DeleteRule,
+    FetchDescriptor,
+    FetchResultsCollection,
+    Index,
+    Model,
+    ModelConfiguration,
+    ModelContainer,
+    ModelContext,
+    PersistentModel,
+    Predicate,
+    Query,
+    Relationship,
+    Schema,
+    SortDescriptor,
+    SortOrder,
+    Transient,
+    Unique
+};
 use MyPHP\Native\Docs\Host;
-use MyPHP\Plugins\Sqlite\Blob;
-use MyPHP\Plugins\Sqlite\Error;
+use MyPHP\Plugins\Sqlite\{Blob, Error};
 use MyPHP\Plugins\Sqlite\Sqlite;
 use MyPHP\UndoManager;
 

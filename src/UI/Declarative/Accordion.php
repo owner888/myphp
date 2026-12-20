@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Node;
+use MyPHP\UI\{Context, Node};
 
 /**
  * Accordion (Flutter's ExpansionPanelList / bordered DisclosureGroup stack):

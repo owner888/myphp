@@ -6,16 +6,8 @@ namespace MyPHP\Plugins\Watch;
 
 use Closure;
 use Generator;
-use MyPHP\App;
-use MyPHP\CallContext;
-use MyPHP\Channel;
-use MyPHP\ChannelClosed;
-use MyPHP\ErrWatchLimit;
-use MyPHP\FileWatcher;
-use MyPHP\FileWatchOptions;
-use MyPHP\Native\FileWatch\Fs;
-use MyPHP\Native\FileWatch\FsError;
-use MyPHP\Native\FileWatch\Unsupported;
+use MyPHP\{App, CallContext, Channel, ChannelClosed, ErrWatchLimit, FileWatcher, FileWatchOptions};
+use MyPHP\Native\FileWatch\{Fs, FsError, Unsupported};
 use RuntimeException;
 use Throwable;
 

@@ -4,15 +4,14 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Terminal;
 
-use MyPHP\Plugins\Terminal\Vt\ClipboardRead;
-use MyPHP\Plugins\Terminal\Vt\ClipboardReply;
-use MyPHP\Plugins\Terminal\Vt\DeferredClipboardRead;
-use MyPHP\Plugins\Terminal\Vt\KeyEncoder;
-use MyPHP\Plugins\Terminal\Vt\Terminal as VtTerminal;
-use MyPHP\Transfer\Data;
-use MyPHP\Transfer\Format;
-use MyPHP\Transfer\Item;
-use MyPHP\Transfer\Representation;
+use MyPHP\Plugins\Terminal\Vt\{
+    ClipboardRead,
+    ClipboardReply,
+    DeferredClipboardRead,
+    KeyEncoder,
+    Terminal as VtTerminal
+};
+use MyPHP\Transfer\{Data, Format, Item, Representation};
 
 /**
  * Pasting: bracketed when the program asks, or offered

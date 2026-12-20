@@ -9,16 +9,18 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\ConicGradient;
-use MyPHP\UI\Context;
-use MyPHP\UI\DisplayList;
-use MyPHP\UI\GradientStop;
-use MyPHP\UI\LinearGradient;
-use MyPHP\UI\Node;
-use MyPHP\UI\Painter;
-use MyPHP\UI\Path;
-use MyPHP\UI\RadialGradient;
-use MyPHP\UI\Theme;
+use MyPHP\UI\{
+    ConicGradient,
+    Context,
+    DisplayList,
+    GradientStop,
+    LinearGradient,
+    Node,
+    Painter,
+    Path,
+    RadialGradient,
+    Theme
+};
 
 /** The first box quad of $l from $from on (kind 14), or -1. */
 function gradBox(DisplayList $l, int $from = 0): int

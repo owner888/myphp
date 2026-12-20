@@ -21,26 +21,10 @@
 // and its .dmg.
 declare(strict_types=1);
 
-use MyPHP\App;
-use MyPHP\Dialog;
-use MyPHP\FileDropEvent;
-use MyPHP\Media\PlayerSettings;
-use MyPHP\Media\Subtitles;
-use MyPHP\Menu;
-use MyPHP\MenuItem;
-use MyPHP\OpenDialogOptions;
-use MyPHP\Plugins\Updater\Options;
-use MyPHP\Plugins\Updater\Updater;
-use MyPHP\Theme;
-use MyPHP\ThemeSource;
-use MyPHP\UI\Content;
-use MyPHP\UI\Context;
-use MyPHP\UI\MediaPlayerFilters;
-use MyPHP\UI\MediaPlayerInspector;
-use MyPHP\UI\MediaPlayerMenus;
-use MyPHP\UI\MediaPlayerState;
-use MyPHP\Window;
-use MyPHP\WindowOptions;
+use MyPHP\{App, Dialog, FileDropEvent, Menu, MenuItem, OpenDialogOptions, Theme, ThemeSource, Window, WindowOptions};
+use MyPHP\Media\{PlayerSettings, Subtitles};
+use MyPHP\Plugins\Updater\{Options, Updater};
+use MyPHP\UI\{Content, Context, MediaPlayerFilters, MediaPlayerInspector, MediaPlayerMenus, MediaPlayerState};
 
 // MyPHP from inside the built app, else from this checkout.
 class_exists(\MyPHP\App::class)

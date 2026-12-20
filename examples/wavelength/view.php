@@ -3,8 +3,7 @@
 // The window's view of the state main.php makes, $this in it (Content::file): saved, it hot reloads.
 declare(strict_types=1);
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Node;
+use MyPHP\UI\{Context, Node};
 
 // The clip takes the window, a layer of its own (as SwiftUI's AVPlayerLayer in a representable), the title and its
 // button over it.

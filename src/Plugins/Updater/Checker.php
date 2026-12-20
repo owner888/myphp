@@ -6,11 +6,8 @@ namespace MyPHP\Plugins\Updater;
 
 use Closure;
 use DateTimeImmutable;
-use MyPHP\App;
+use MyPHP\{App, PathName, Power, Updater as Core};
 use MyPHP\Native\Bundle;
-use MyPHP\PathName;
-use MyPHP\Power;
-use MyPHP\Updater as Core;
 use Throwable;
 
 /**

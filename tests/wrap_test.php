@@ -8,8 +8,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Node;
+use MyPHP\UI\{Context, Node};
 
 $long = 'A card with a shadow and a long text that wraps across lines when the window is narrow enough to need it.';
 $lineH = fn(Node $n) => $n->kind === Node::RICH ? $n->textLayout()->lines[0]->height : $n->h;

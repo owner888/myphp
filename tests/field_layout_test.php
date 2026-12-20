@@ -10,10 +10,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\FieldLayout;
-use MyPHP\UI\Node;
-use MyPHP\UI\TextState;
+use MyPHP\UI\{Context, FieldLayout, Node, TextState};
 
 $m = new Metrics(); // 7 points a character, 16 a line
 $doc = '';

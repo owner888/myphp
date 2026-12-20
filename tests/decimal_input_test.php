@@ -7,13 +7,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\AccessNode;
-use MyPHP\UI\Context;
-use MyPHP\UI\DecimalInput;
-use MyPHP\UI\Key;
-use MyPHP\UI\Node;
-use MyPHP\UI\Role;
-use MyPHP\UI\TextState;
+use MyPHP\UI\{AccessNode, Context, DecimalInput, Key, Node, Role, TextState};
 
 /** A decimalInput of $value in a field named Amount, and a text input named Note, which takes the focus from it. */
 function decimalTester(string &$value, string $lo, string $hi, string $step): Headless

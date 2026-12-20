@@ -8,9 +8,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\ContextMenuEvent as E;
-use MyPHP\Menu;
-use MyPHP\MenuItem;
+use MyPHP\{ContextMenuEvent as E, Menu, MenuItem};
 use MyPHP\Native\ContextMenus as C;
 
 same(

@@ -11,10 +11,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Key;
-use MyPHP\UI\ListState;
-use MyPHP\UI\Selection;
+use MyPHP\UI\{Context, Key, ListState, Selection};
 
 // Rows added and removed above: the same items stay where they show, each row's state with its item.
 $ids = range(1000, 1199);

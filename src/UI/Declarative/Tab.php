@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Declarative;
 
 use Closure;
-use MyPHP\UI\Context;
-use MyPHP\UI\Node;
-use MyPHP\UI\SVG;
+use MyPHP\UI\{Context, Node, SVG};
 
 /**
  * A tab of a TabView, as SwiftUI's Tab(_:systemImage:value:) and Tab(_:image:value:): its title, its icon (an SF

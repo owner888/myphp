@@ -6,11 +6,8 @@ namespace MyPHP\Plugins\Chromium;
 
 use Closure;
 use FFI;
-use MyPHP\App;
-use MyPHP\Logger;
-use MyPHP\Native\Bundle;
-use MyPHP\Native\Mem;
-use MyPHP\PathName;
+use MyPHP\{App, Logger, PathName};
+use MyPHP\Native\{Bundle, Mem};
 use RuntimeException;
 use Throwable;
 use WeakMap;

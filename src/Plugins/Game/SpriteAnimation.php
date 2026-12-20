@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Game;
 
-use MyPHP\UI\Image;
-use MyPHP\UI\ImageOptions;
-use MyPHP\UI\Painter;
+use MyPHP\UI\{Image, ImageOptions, Painter};
 
 /**
  * Frame-timed sprite sheet animation (inspired by Flutter Flame's SpriteAnimation).

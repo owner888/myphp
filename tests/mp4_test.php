@@ -11,9 +11,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Media\HttpBytes;
-use MyPHP\Media\Mp4;
-use MyPHP\Media\Track;
+use MyPHP\Media\{HttpBytes, Mp4, Track};
 use MyPHP\Native\CurlLoop;
 
 $m = new Mp4(__DIR__ . '/testdata/clip.mp4'); // its movie box first

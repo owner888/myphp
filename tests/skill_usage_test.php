@@ -5,9 +5,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\AccessNode;
-use MyPHP\UI\Content;
-use MyPHP\UI\Role;
+use MyPHP\UI\{AccessNode, Content, Role};
 
 $usage = (string) file_get_contents(dirname(__DIR__) . '/bin/skills/myphp-app/references/usage.md');
 $dir = sys_get_temp_dir() . '/myphp-skill-usage-' . getmypid();

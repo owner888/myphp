@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\RichText;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Node;
+use MyPHP\UI\{Context, Node};
 
 /**
  * The package of rich text: its editor, its codecs

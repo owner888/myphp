@@ -4,8 +4,7 @@
 declare(strict_types=1);
 
 use MyPHP\Text\Params;
-use MyPHP\UI\RichText\FormatState;
-use MyPHP\UI\RichText\ListKind;
+use MyPHP\UI\RichText\{FormatState, ListKind};
 
 /** A format's button, lit while the selection has it. */
 $format = fn(string $label, bool $on, Closure $run) => Button($label, action: $run)

@@ -11,13 +11,8 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Media\HttpBytes;
-use MyPHP\Media\Matroska;
-use MyPHP\Media\Packet;
-use MyPHP\Media\Track;
-use MyPHP\Media\Ts;
-use MyPHP\Native\Curl;
-use MyPHP\Native\CurlLoop;
+use MyPHP\Media\{HttpBytes, Matroska, Packet, Track, Ts};
+use MyPHP\Native\{Curl, CurlLoop};
 
 $read = function (Ts $t): array {
     $out = ['video' => [], 'audio' => []];

@@ -8,10 +8,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Key;
-use MyPHP\UI\Node;
-use MyPHP\UI\TextState;
+use MyPHP\UI\{Context, Key, Node, TextState};
 
 // Clicks count, a check box toggles, a radio button chooses; typing, a word back, undo; Tab and Enter.
 $d = (object) ['count' => 0, 'agree' => false, 'choice' => '', 'name' => new TextState('')];

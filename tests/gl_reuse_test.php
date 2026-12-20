@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\Tests;
 
 use MyPHP\Native\GlBackdrop;
-use MyPHP\UI\Affine;
-use MyPHP\UI\DisplayList;
+use MyPHP\UI\{Affine, DisplayList};
 
 (function (): void {
     $ffi = \FFI::cdef();

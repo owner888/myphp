@@ -8,11 +8,8 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Flyout;
-use MyPHP\FlyoutOptions;
-use MyPHP\Rectangle;
-use MyPHP\UI\Context;
-use MyPHP\UI\Key;
+use MyPHP\{Flyout, FlyoutOptions, Rectangle};
+use MyPHP\UI\{Context, Key};
 
 $R = fn(int $x, int $y, int $w, int $h) => new Rectangle($x, $y, $w, $h);
 $work = $R(0, 25, 1000, 700); // under a menu bar

@@ -5,11 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Chart;
 
 use Closure;
-use MyPHP\UI\Context;
-use MyPHP\UI\Key;
-use MyPHP\UI\Node;
-use MyPHP\UI\Path;
-use MyPHP\UI\Track;
+use MyPHP\UI\{Context, Key, Node, Path, Track};
 
 /**
  * Charts in native UI without a look of their own, as

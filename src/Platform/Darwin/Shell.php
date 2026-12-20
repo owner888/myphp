@@ -6,8 +6,7 @@ namespace MyPHP\Platform\Darwin;
 
 use FFI;
 use MyPHP\InstalledApp;
-use MyPHP\Native\Drag;
-use MyPHP\Native\ObjC;
+use MyPHP\Native\{Drag, ObjC};
 use MyPHP\Platform;
 use RuntimeException;
 

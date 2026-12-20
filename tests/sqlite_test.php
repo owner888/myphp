@@ -8,13 +8,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Plugins\Sqlite\Blob;
-use MyPHP\Plugins\Sqlite\DB;
-use MyPHP\Plugins\Sqlite\ErrClosed;
-use MyPHP\Plugins\Sqlite\Error;
-use MyPHP\Plugins\Sqlite\OpenOptions;
-use MyPHP\Plugins\Sqlite\Sqlite;
-use MyPHP\Plugins\Sqlite\Statement;
+use MyPHP\Plugins\Sqlite\{Blob, DB, ErrClosed, Error, OpenOptions, Sqlite, Statement};
 
 try {
     Sqlite::load();

@@ -21,17 +21,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Shader\Hlsl;
 
 use LogicException;
-use MyPHP\UI\Shader\Ir\BasicType;
-use MyPHP\UI\Shader\Ir\Block;
-use MyPHP\UI\Shader\Ir\BuiltinFunc;
-use MyPHP\UI\Shader\Ir\Constant;
-use MyPHP\UI\Shader\Ir\Expr;
-use MyPHP\UI\Shader\Ir\ExprType;
-use MyPHP\UI\Shader\Ir\Func;
-use MyPHP\UI\Shader\Ir\Op;
-use MyPHP\UI\Shader\Ir\Program;
-use MyPHP\UI\Shader\Ir\StmtType;
-use MyPHP\UI\Shader\Ir\Type;
+use MyPHP\UI\Shader\Ir\{BasicType, Block, BuiltinFunc, Constant, Expr, ExprType, Func, Op, Program, StmtType, Type};
 
 /**
  * The HLSL backend (shaderir's hlsl), as far as fragment libraries go:

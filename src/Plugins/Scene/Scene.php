@@ -7,17 +7,9 @@ namespace MyPHP\Plugins\Scene;
 use Closure;
 use MyPHP\Native\Mem;
 use MyPHP\Native\ObjC;
-use MyPHP\Plugins\Scene\Math\Frustum;
-use MyPHP\Plugins\Scene\Math\Mat4;
-use MyPHP\Plugins\Scene\Math\Ray;
-use MyPHP\Plugins\Scene\Math\Vec3;
+use MyPHP\Plugins\Scene\Math\{Frustum, Mat4, Ray, Vec3};
 use MyPHP\Plugins\Scene\Native\MetalRenderPass;
-use MyPHP\UI\Canvas;
-use MyPHP\UI\Context;
-use MyPHP\UI\Image;
-use MyPHP\UI\InputEvent;
-use MyPHP\UI\Node;
-use MyPHP\UI\Painter;
+use MyPHP\UI\{Canvas, Context, Image, InputEvent, Node, Painter};
 use RuntimeException;
 
 /**

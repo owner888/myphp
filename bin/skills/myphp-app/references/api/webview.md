@@ -6,7 +6,7 @@ Generated for MyPHP 1.217.1. Do not edit generated declarations. `D\` = `MyPHP\U
 - `function WebView(MyPHP\WebView $page): D\Representable;`
 - `function WebLink(string $title, string $destination): D\WebLink;` — SwiftUI's Link, named WebLink (PHP has a link() of its own): WebLink('Docs', destination: 'https://…').
 
-## `MyPHP\Window` (`src/Window.php:35`)
+## `MyPHP\Window` (`src/Window.php:22`)
 - `public function __construct(WindowOptions $o);`
 - `public static function all(): array;`
 - `public function back(): void;`

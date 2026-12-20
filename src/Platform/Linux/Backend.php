@@ -7,10 +7,7 @@ namespace MyPHP\Platform\Linux;
 use MyPHP\Logger;
 use MyPHP\Native\Pango;
 use MyPHP\Platform;
-use MyPHP\Platform\AppHandler;
-use MyPHP\Platform\Menu;
-use MyPHP\Platform\MenuItem;
-use MyPHP\Platform\TrayHandler;
+use MyPHP\Platform\{AppHandler, Menu, MenuItem, TrayHandler};
 
 /**
  * The Linux backend: GTK 3 over FFI, native UI

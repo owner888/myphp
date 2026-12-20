@@ -19,13 +19,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Shader\Compiler;
 
 use Closure;
-use MyPHP\UI\Shader\Ir\BasicType;
-use MyPHP\UI\Shader\Ir\BuiltinFunc;
-use MyPHP\UI\Shader\Ir\Constant;
-use MyPHP\UI\Shader\Ir\Expr;
-use MyPHP\UI\Shader\Ir\ExprType;
-use MyPHP\UI\Shader\Ir\Op;
-use MyPHP\UI\Shader\Ir\TypeOf;
+use MyPHP\UI\Shader\Ir\{BasicType, BuiltinFunc, Constant, Expr, ExprType, Op, TypeOf};
 
 /** Marks the expressions of type uint or uvecN (unsigned.go's unsignedMarker). @internal */
 final class UnsignedMarker

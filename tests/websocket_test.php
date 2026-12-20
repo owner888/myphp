@@ -10,14 +10,8 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\CallContext;
-use MyPHP\Channel;
-use MyPHP\ChannelWait;
-use MyPHP\Plugins\WebSocket\Client;
-use MyPHP\Plugins\WebSocket\Options;
-use MyPHP\Plugins\WebSocket\Request;
-use MyPHP\Plugins\WebSocket\Service;
-use MyPHP\Plugins\WebSocket\WebSocket;
+use MyPHP\{CallContext, Channel, ChannelWait};
+use MyPHP\Plugins\WebSocket\{Client, Options, Request, Service, WebSocket};
 
 try {
     \MyPHP\Native\Curl::ffi();

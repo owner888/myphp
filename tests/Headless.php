@@ -9,20 +9,22 @@ declare(strict_types=1);
 namespace MyPHP\Tests;
 
 use Closure;
-use MyPHP\UI\AccessTree;
-use MyPHP\UI\Context;
-use MyPHP\UI\DisplayList;
-use MyPHP\UI\Image;
-use MyPHP\UI\Input;
-use MyPHP\UI\Key;
-use MyPHP\UI\Layout;
-use MyPHP\UI\Node;
-use MyPHP\UI\Painter;
-use MyPHP\UI\Path;
-use MyPHP\UI\Runtime;
-use MyPHP\UI\SVG;
-use MyPHP\UI\TextPainter;
-use MyPHP\UI\Theme;
+use MyPHP\UI\{
+    AccessTree,
+    Context,
+    DisplayList,
+    Image,
+    Input,
+    Key,
+    Layout,
+    Node,
+    Painter,
+    Path,
+    Runtime,
+    SVG,
+    TextPainter,
+    Theme
+};
 
 require_once __DIR__ . '/../src/autoload.php';
 

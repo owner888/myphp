@@ -5,11 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\Native;
 
 use Closure;
-use MyPHP\App;
-use MyPHP\Logger;
-use MyPHP\Protocol;
-use MyPHP\ProtocolRequest;
-use MyPHP\ProtocolResponse;
+use MyPHP\{App, Logger, Protocol, ProtocolRequest, ProtocolResponse};
 
 /**
  * Serving the requests of custom schemes: the

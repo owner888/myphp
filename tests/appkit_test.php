@@ -9,14 +9,8 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\App;
-use MyPHP\Clipboard;
-use MyPHP\ClipboardReentrant;
-use MyPHP\Native\Login;
-use MyPHP\Native\RecentDocuments;
-use MyPHP\Network;
-use MyPHP\NetworkStatus;
-use MyPHP\Secrets;
+use MyPHP\{App, Clipboard, ClipboardReentrant, Network, NetworkStatus, Secrets};
+use MyPHP\Native\{Login, RecentDocuments};
 
 // Recent documents: newest first, each once, ten at most, kept in a file; those gone left out.
 $dir = sys_get_temp_dir() . '/myphp-recent-' . getmypid();

@@ -5,13 +5,8 @@ declare(strict_types=1);
 namespace MyPHP\UI\Declarative;
 
 use Closure;
-use MyPHP\FlyoutOptions;
-use MyPHP\Rectangle;
-use MyPHP\UI\Content;
-use MyPHP\UI\Context;
-use MyPHP\UI\Layout;
-use MyPHP\UI\Node;
-use MyPHP\Window;
+use MyPHP\{FlyoutOptions, Rectangle, Window};
+use MyPHP\UI\{Content, Context, Layout, Node};
 
 /**
  * What a popover() of a window's view keeps between frames: the flyout it

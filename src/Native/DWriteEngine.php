@@ -6,10 +6,7 @@ namespace MyPHP\Native;
 
 use FFI;
 use FFI\CData;
-use MyPHP\Text\Font;
-use MyPHP\Text\Glyph;
-use MyPHP\Text\Span;
-use MyPHP\Text\Style;
+use MyPHP\Text\{Font, Glyph, Span, Style};
 use RuntimeException;
 
 /**

@@ -7,10 +7,7 @@ namespace MyPHP\Platform\Android;
 use Closure;
 use MyPHP\Native\Android;
 use MyPHP\Platform;
-use MyPHP\Transfer\Data;
-use MyPHP\Transfer\Format;
-use MyPHP\Transfer\FormatUnavailable;
-use MyPHP\Transfer\Representation;
+use MyPHP\Transfer\{Data, Format, FormatUnavailable, Representation};
 
 /**
  * Android system clipboard via ClipboardManager over JNI.

@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI;
 
-use MyPHP\UI\Editor\Rope;
-use MyPHP\UI\Editor\RopeNode;
+use MyPHP\UI\Editor\{Rope, RopeNode};
 
 /** An unchanging view of a TextBuffer at one version, sharing the chunks the buffer did not change since. Offsets are runes, as TextBuffer's; utf16Offset and runeOffset bridge native input's. */
 final class TextSnapshot

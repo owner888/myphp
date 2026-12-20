@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Automation;
 
-use MyPHP\App;
-use MyPHP\Plugin;
+use MyPHP\{App, Plugin};
 
 /**
  * The automation plugin: another process, an

@@ -8,10 +8,7 @@ use FFI\CData;
 use MyPHP\Logger;
 use MyPHP\MenuIcon;
 use MyPHP\Native\Mem;
-use MyPHP\Platform\Accelerator;
-use MyPHP\Platform\AppHandler;
-use MyPHP\Platform\Menu;
-use MyPHP\Platform\MenuItem;
+use MyPHP\Platform\{Accelerator, AppHandler, Menu, MenuItem};
 
 /**
  * GTK's menus: the menu bar at the

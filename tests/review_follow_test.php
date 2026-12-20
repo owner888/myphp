@@ -10,10 +10,7 @@ declare(strict_types=1);
 namespace MyPHP\Tests;
 
 use MyPHP\Transfer\Data;
-use MyPHP\UI\Animation;
-use MyPHP\UI\Context;
-use MyPHP\UI\ListState;
-use MyPHP\UI\Node;
+use MyPHP\UI\{Animation, Context, ListState, Node};
 
 require_once __DIR__ . '/ListTest.php';
 require_once __DIR__ . '/SelectionTest.php';

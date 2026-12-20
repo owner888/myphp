@@ -5,15 +5,11 @@ declare(strict_types=1);
 namespace MyPHP\Platform\Android;
 
 use Closure;
-use MyPHP\MessageOptions;
-use MyPHP\MessageResult;
+use MyPHP\{MessageOptions, MessageResult, OpenDialogOptions, SaveDialogOptions, Window};
 use MyPHP\Native\Android;
-use MyPHP\OpenDialogOptions;
 use MyPHP\Platform;
 use MyPHP\Platform\FileTypes;
 use MyPHP\Platform\Unsupported;
-use MyPHP\SaveDialogOptions;
-use MyPHP\Window;
 
 /**
  * Android's dialogs over JNI: AlertDialog; for files the Storage Access Framework's document

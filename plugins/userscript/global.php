@@ -3,8 +3,7 @@
 // The app's instance (IINA's plugin-userscript global.js): Manage User Scripts… opens the window of the scripts (standalone/index.html), whose messages keep the list and the scripts' code.
 use MyPHP\PlayerPlugins\PlayerContext;
 
-use function MyPHPPlugins\UserScript\load;
-use function MyPHPPlugins\UserScript\save;
+use function MyPHPPlugins\UserScript\{load, save};
 
 require_once __DIR__ . '/scripts.php';
 

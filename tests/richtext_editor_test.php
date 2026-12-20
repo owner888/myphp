@@ -9,29 +9,24 @@ declare(strict_types=1);
 namespace MyPHP\Tests;
 
 use MyPHP\Text\Params;
-use MyPHP\Transfer\Data;
-use MyPHP\Transfer\Format;
-use MyPHP\Transfer\FormatUnavailable;
-use MyPHP\Transfer\Item;
-use MyPHP\Transfer\Representation;
-use MyPHP\UI\Context;
-use MyPHP\UI\Key;
+use MyPHP\Transfer\{Data, Format, FormatUnavailable, Item, Representation};
+use MyPHP\UI\{Context, Key, TextInputRange, Theme as UITheme};
 use MyPHP\UI\Markdown\Markdown;
-use MyPHP\UI\RichText\Attributes;
-use MyPHP\UI\RichText\Document;
-use MyPHP\UI\RichText\EditorOptions;
-use MyPHP\UI\RichText\FormatState;
-use MyPHP\UI\RichText\HeadingStyle;
-use MyPHP\UI\RichText\ListKind;
-use MyPHP\UI\RichText\Paragraph;
-use MyPHP\UI\RichText\ParagraphStyle;
-use MyPHP\UI\RichText\RichText;
-use MyPHP\UI\RichText\Run;
-use MyPHP\UI\RichText\Text;
-use MyPHP\UI\RichText\Theme;
-use MyPHP\UI\RichText\View;
-use MyPHP\UI\TextInputRange;
-use MyPHP\UI\Theme as UITheme;
+use MyPHP\UI\RichText\{
+    Attributes,
+    Document,
+    EditorOptions,
+    FormatState,
+    HeadingStyle,
+    ListKind,
+    Paragraph,
+    ParagraphStyle,
+    RichText,
+    Run,
+    Text,
+    Theme,
+    View
+};
 
 require_once __DIR__ . '/RichTextTest.php';
 

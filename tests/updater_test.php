@@ -10,16 +10,18 @@ namespace MyPHP\Tests;
 
 use DateTimeImmutable;
 use MyPHP\Native\Fibers;
-use MyPHP\Plugins\Updater\Checker;
-use MyPHP\Plugins\Updater\Markdown;
-use MyPHP\Plugins\Updater\Options;
-use MyPHP\Plugins\Updater\Release;
-use MyPHP\Plugins\Updater\Session;
-use MyPHP\Plugins\Updater\Strings;
-use MyPHP\Plugins\Updater\Text;
-use MyPHP\Plugins\Updater\Translations;
-use MyPHP\Plugins\Updater\Updater;
-use MyPHP\Plugins\Updater\UpdateWindow;
+use MyPHP\Plugins\Updater\{
+    Checker,
+    Markdown,
+    Options,
+    Release,
+    Session,
+    Strings,
+    Text,
+    Translations,
+    Updater,
+    UpdateWindow
+};
 
 /** The updater without windows. */
 final class UpdHarness

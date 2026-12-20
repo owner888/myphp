@@ -8,10 +8,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\CanvasAtlas;
-use MyPHP\UI\Context;
-use MyPHP\UI\Image;
-use MyPHP\UI\Node;
+use MyPHP\UI\{CanvasAtlas, Context, Image, Node};
 
 CanvasAtlas::reset();
 $color = 0x336699;

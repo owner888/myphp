@@ -8,15 +8,8 @@ use Closure;
 use FFI;
 use FFI\CData;
 use MyPHP\Logger;
-use MyPHP\Native\Com;
-use MyPHP\Native\Mem;
-use MyPHP\Transfer\Data;
-use MyPHP\Transfer\Format;
-use MyPHP\Transfer\Item;
-use MyPHP\Transfer\Offer;
-use MyPHP\Transfer\Operation;
-use MyPHP\Transfer\Representation;
-use MyPHP\Transfer\Result;
+use MyPHP\Native\{Com, Mem};
+use MyPHP\Transfer\{Data, Format, Item, Offer, Operation, Representation, Result};
 use MyPHP\UI\DataDragEvent;
 
 /**

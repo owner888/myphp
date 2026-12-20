@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
 
-use MyPHP\UI\Animation;
-use MyPHP\UI\Context;
-use MyPHP\UI\Runtime;
+use MyPHP\UI\{Animation, Context, Runtime};
 
 /**
  * What withAnimation() changes the state under, as SwiftUI's transaction:

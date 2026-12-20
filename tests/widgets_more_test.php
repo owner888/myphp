@@ -7,13 +7,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\AccessNode;
-use MyPHP\UI\Context;
-use MyPHP\UI\Key;
-use MyPHP\UI\ListState;
-use MyPHP\UI\Node;
-use MyPHP\UI\Role;
-use MyPHP\UI\TableColumn;
+use MyPHP\UI\{AccessNode, Context, Key, ListState, Node, Role, TableColumn};
 
 // Tabs: a click chooses, the arrows move the choice and the focus, round; Home and End; what assistive technology sees.
 $tab = 0;

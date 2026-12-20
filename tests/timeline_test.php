@@ -7,12 +7,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Easing;
-use MyPHP\UI\KeyframeOptions;
-use MyPHP\UI\Placement;
-use MyPHP\UI\TimelineOptions;
-use MyPHP\UI\Tween;
+use MyPHP\UI\{Context, Easing, KeyframeOptions, Placement, TimelineOptions, Tween};
 
 /** A harness whose frames happen at $now, nanoseconds, that the test moves on; settled, as the reference implementation's timelineTester. */
 function timelineTester(\Closure $view, ?int &$now): Headless

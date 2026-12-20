@@ -8,23 +8,21 @@
 // Run: myphp run -d macos examples/code-editor
 declare(strict_types=1);
 
-use MyPHP\App;
-use MyPHP\Menu;
-use MyPHP\MenuItem;
+use MyPHP\{App, Menu, MenuItem, Window, WindowOptions};
 use MyPHP\UI\Content;
-use MyPHP\UI\Editor\Buffer;
-use MyPHP\UI\Editor\Completion;
-use MyPHP\UI\Editor\CompletionKind;
-use MyPHP\UI\Editor\CompletionRequest;
-use MyPHP\UI\Editor\Diagnostic;
-use MyPHP\UI\Editor\DiffState;
-use MyPHP\UI\Editor\HoverRequest;
-use MyPHP\UI\Editor\Languages;
-use MyPHP\UI\Editor\Pos;
-use MyPHP\UI\Editor\Severity;
-use MyPHP\UI\Editor\State;
-use MyPHP\Window;
-use MyPHP\WindowOptions;
+use MyPHP\UI\Editor\{
+    Buffer,
+    Completion,
+    CompletionKind,
+    CompletionRequest,
+    Diagnostic,
+    DiffState,
+    HoverRequest,
+    Languages,
+    Pos,
+    Severity,
+    State
+};
 
 // MyPHP, and its declarative views (VStack, Text…): loaded already in a phone's app, whose launcher loads them
 class_exists(\MyPHP\App::class) || (require __DIR__ . '/../../src/autoload.php');

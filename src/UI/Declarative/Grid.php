@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Declarative;
 
 use Closure;
-use MyPHP\UI\Context;
-use MyPHP\UI\Node;
-use MyPHP\UI\Track;
+use MyPHP\UI\{Context, Node, Track};
 
 /**
  * Grid and GridRow, as SwiftUI's 2D Grid: rows of cells aligned across columns,

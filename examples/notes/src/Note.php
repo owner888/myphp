@@ -3,8 +3,7 @@
 // A note of examples/notes: its text, as saved, and the rich-text document the editor edits.
 declare(strict_types=1);
 
-use MyPHP\UI\RichText\Document;
-use MyPHP\UI\RichText\Text;
+use MyPHP\UI\RichText\{Document, Text};
 
 /** A note: its text, saved, and the document the editor edits. */
 final class Note

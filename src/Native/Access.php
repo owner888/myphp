@@ -5,10 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\Native;
 
 use FFI;
-use MyPHP\UI\AccessNode;
-use MyPHP\UI\AccessTree;
-use MyPHP\UI\Input;
-use MyPHP\UI\Role;
+use MyPHP\UI\{AccessNode, AccessTree, Input, Role};
 
 /**
  * VoiceOver and other assistive technology see the content of a view as

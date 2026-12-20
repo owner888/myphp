@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Platform;
 
-use MyPHP\Media\AudioFilters;
-use MyPHP\Media\Packet;
-use MyPHP\Media\Track;
+use MyPHP\Media\{AudioFilters, Packet, Track};
 
 /**
  * What decodes and plays a Player's packets on one clock (Media::output):

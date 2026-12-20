@@ -3,15 +3,8 @@
 // The app's 3D state and actions: view.php renders it via SceneView() and calls its methods.
 declare(strict_types=1);
 
-use MyPHP\Plugins\Scene\Camera3D;
-use MyPHP\Plugins\Scene\Entity;
-use MyPHP\Plugins\Scene\Material;
+use MyPHP\Plugins\Scene\{Camera3D, Entity, Material, Mesh, ParticleEmitter3D, PointLight, Scene, Tween3D};
 use MyPHP\Plugins\Scene\Math\Vec3;
-use MyPHP\Plugins\Scene\Mesh;
-use MyPHP\Plugins\Scene\ParticleEmitter3D;
-use MyPHP\Plugins\Scene\PointLight;
-use MyPHP\Plugins\Scene\Scene;
-use MyPHP\Plugins\Scene\Tween3D;
 
 final class SceneState
 {

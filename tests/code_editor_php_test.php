@@ -8,8 +8,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Editor\Languages;
-use MyPHP\UI\Editor\Token as T;
+use MyPHP\UI\Editor\{Languages, Token as T};
 
 $php = Languages::named('php');
 /** The lines' tokens, as [kind, text] pairs, each line starting in the state the one before ended in. @return list<list<array{0: int, 1: string}>> */

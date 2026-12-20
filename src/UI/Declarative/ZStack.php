@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Declarative;
 
 use Closure;
-use MyPHP\UI\Context;
-use MyPHP\UI\Node;
-use MyPHP\UI\Track;
+use MyPHP\UI\{Context, Node, Track};
 
 /** ZStack, as SwiftUI's: the views given one over the other, the first at the back, placed in the stack by $alignment. */
 final class ZStack extends View

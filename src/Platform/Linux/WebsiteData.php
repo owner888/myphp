@@ -7,12 +7,9 @@ namespace MyPHP\Platform\Linux;
 use Closure;
 use DateTimeImmutable;
 use FFI\CData;
-use MyPHP\App;
-use MyPHP\Cookie;
+use MyPHP\{App, Cookie, PathName, SiteData};
 use MyPHP\Native\Mem;
-use MyPHP\PathName;
 use MyPHP\Platform;
-use MyPHP\SiteData;
 use RuntimeException;
 
 /**

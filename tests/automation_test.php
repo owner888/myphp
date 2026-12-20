@@ -10,16 +10,8 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Plugins\Automation\Driver;
-use MyPHP\Plugins\Automation\Failure;
-use MyPHP\Plugins\Automation\Protocol;
-use MyPHP\Plugins\Automation\Server;
-use MyPHP\UI\AccessNode;
-use MyPHP\UI\AccessTree;
-use MyPHP\UI\Context;
-use MyPHP\UI\Key;
-use MyPHP\UI\Role;
-use MyPHP\UI\TextState;
+use MyPHP\Plugins\Automation\{Driver, Failure, Protocol, Server};
+use MyPHP\UI\{AccessNode, AccessTree, Context, Key, Role, TextState};
 
 if (PHP_OS_FAMILY === 'Windows') { // automation listens on a socket of Unix's, which Windows's PHP has not; its own comes with its stage
     echo "  skipped on Windows\n";

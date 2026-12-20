@@ -10,9 +10,7 @@ declare(strict_types=1);
 namespace MyPHP\Tests;
 
 use MyPHP\Logger;
-use MyPHP\UI\Content;
-use MyPHP\UI\Context;
-use MyPHP\UI\ViewFile;
+use MyPHP\UI\{Content, Context, ViewFile};
 
 final class ViewFileState
 {

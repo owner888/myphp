@@ -9,11 +9,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\AccessNode;
-use MyPHP\UI\Context;
-use MyPHP\UI\Node;
-use MyPHP\UI\Role;
-use MyPHP\UI\TextState;
+use MyPHP\UI\{AccessNode, Context, Node, Role, TextState};
 
 /** Which of $labels the node with the focus shows, '' for none. */
 function tgFocused(Headless $h, array $labels): string

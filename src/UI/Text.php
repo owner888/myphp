@@ -6,8 +6,7 @@ namespace MyPHP\UI;
 
 use MyPHP\Native\Mem;
 use MyPHP\Platform\Fonts;
-use MyPHP\Text\Layout;
-use MyPHP\Text\System;
+use MyPHP\Text\{Layout, System};
 
 /**
  * Shaped lines, cached by size and string, painted as glyph quads from the

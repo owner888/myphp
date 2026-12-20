@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Native\Build\FfiGen;
-use MyPHP\Native\Build\JniGen;
+use MyPHP\Native\Build\{FfiGen, JniGen};
 use MyPHP\Native\Jni;
 
 function loadGeneratedPhp(string $code, string $tag): void

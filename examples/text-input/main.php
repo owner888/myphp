@@ -7,20 +7,8 @@
 // Run: myphp run -d macos examples/text-input
 declare(strict_types=1);
 
-use MyPHP\App;
-use MyPHP\Clipboard;
-use MyPHP\Menu;
-use MyPHP\MenuItem;
-use MyPHP\UI\Content;
-use MyPHP\UI\InputEvent;
-use MyPHP\UI\Key;
-use MyPHP\UI\Painter;
-use MyPHP\UI\TextInputClient;
-use MyPHP\UI\TextInputRange;
-use MyPHP\UI\TextInputSelection;
-use MyPHP\UI\TextLayout;
-use MyPHP\Window;
-use MyPHP\WindowOptions;
+use MyPHP\{App, Clipboard, Menu, MenuItem, Window, WindowOptions};
+use MyPHP\UI\{Content, InputEvent, Key, Painter, TextInputClient, TextInputRange, TextInputSelection, TextLayout};
 
 // MyPHP, and its declarative views (VStack, Text…): loaded already in a phone's app, whose launcher loads them
 class_exists(\MyPHP\App::class) || (require __DIR__ . '/../../src/autoload.php');

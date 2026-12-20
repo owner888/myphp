@@ -8,9 +8,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Node;
-use MyPHP\UI\TextState;
+use MyPHP\UI\{Context, Node, TextState};
 
 /** Presses at ($fx, $fy), moves in four steps to ($tx, $ty) and releases there. */
 function dragTo(Headless $t, float $fx, float $fy, float $tx, float $ty): void

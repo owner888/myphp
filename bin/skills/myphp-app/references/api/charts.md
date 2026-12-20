@@ -16,7 +16,7 @@ Global aliases: `AxisMarks` = `MyPHP\UI\Declarative\AxisMarks`, `MarkDimension` 
 ## View modifiers (`src/UI/Declarative/View.php`)
 - `public function foregroundStyle(\Color|ColorValue $color): static;` — The color of the text and symbols inside.
 
-## `MyPHP\UI\Declarative\Chart` (`src/UI/Declarative/Chart.php:38`)
+## `MyPHP\UI\Declarative\Chart` (`src/UI/Declarative/Chart.php:27`)
 - `public function __invoke(Closure|ChartMark|array|null ...$content): static;` — The marks: of each item, fn($item) => mark (or a list of them); or the marks themselves, and lists of them.
 - `public function chartAngleSelection(mixed &$value): static;` — The value along a pie's sectors the pointer is over (their sum's share at its angle), null once it leaves, as Swift Charts' chartAngleSelection(value:).
 - `public function chartForegroundStyleScale(array $styles): static;` — The color of each series, by its name, as Swift Charts' chartForegroundStyleScale. @param array<string, \Color|ColorValue> $styles

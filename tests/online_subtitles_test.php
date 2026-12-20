@@ -10,14 +10,9 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Media\Assrt;
-use MyPHP\Media\Player;
-use MyPHP\Media\PlayerSettings;
-use MyPHP\Media\Shooter;
+use MyPHP\Media\{Assrt, Player, PlayerSettings, Shooter};
 use MyPHP\MenuItem;
-use MyPHP\UI\Context;
-use MyPHP\UI\MediaPlayerMenus;
-use MyPHP\UI\MediaPlayerState;
+use MyPHP\UI\{Context, MediaPlayerMenus, MediaPlayerState};
 
 // assrt.net: a search's subtitles, IINA's "[No title]" and "Unknown"; none of `sub: {subs: {}}`; a detail's files, its archive's else its own.
 same(

@@ -6,11 +6,9 @@ namespace MyPHP\Platform\Windows;
 
 use FFI;
 use FFI\CData;
-use MyPHP\Display;
+use MyPHP\{Display, Point, Rectangle};
 use MyPHP\Native\Mem;
 use MyPHP\Platform;
-use MyPHP\Point;
-use MyPHP\Rectangle;
 
 /** The monitors: their areas in points, a monitor's pixels over its DPI's scale (96 a point). */
 final class Screen implements Platform\Screen

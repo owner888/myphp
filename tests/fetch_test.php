@@ -9,12 +9,8 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\CallContext;
-use MyPHP\ChannelWait;
-use MyPHP\Plugins\Fetch\Fetch;
-use MyPHP\Plugins\Fetch\Options;
-use MyPHP\Plugins\Fetch\Request;
-use MyPHP\Plugins\Fetch\Service;
+use MyPHP\{CallContext, ChannelWait};
+use MyPHP\Plugins\Fetch\{Fetch, Options, Request, Service};
 
 try {
     \MyPHP\Native\Curl::ffi();

@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Menu as UIMenu;
-use MyPHP\UI\Node;
+use MyPHP\UI\{Context, Menu as UIMenu, Node};
 
 /**
  * Menu, as SwiftUI's: a button that opens its content as a menu — Buttons,

@@ -8,11 +8,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\CallContext;
-use MyPHP\Page;
-use MyPHP\Platform;
-use MyPHP\WebView;
-use MyPHP\Window;
+use MyPHP\{CallContext, Page, Platform, WebView, Window};
 
 /** A class implementing $interface whose methods record their calls in $log and return what $returns gives for their name. */
 $fake = static function (string $interface, array &$log, array $returns = []): object {

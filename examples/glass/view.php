@@ -3,10 +3,7 @@
 // The window's view of the state main.php makes, $this in it (Content::file): saved, it hot reloads.
 declare(strict_types=1);
 
-use MyPHP\Plugins\Glass\Blur;
-use MyPHP\Plugins\Glass\Glass;
-use MyPHP\Plugins\Glass\ScrollEdge;
-use MyPHP\Plugins\Glass\Style;
+use MyPHP\Plugins\Glass\{Blur, Glass, ScrollEdge, Style};
 use MyPHP\UI\LinearGradient;
 
 // Liquid Glass over content that scrolls: a toolbar, a pill the slider moves, a blur fading downward, and the scroll

@@ -6,16 +6,9 @@
 // Run: myphp run -d macos examples/clipboard
 declare(strict_types=1);
 
-use MyPHP\App;
-use MyPHP\Clipboard;
-use MyPHP\Transfer\Data;
-use MyPHP\Transfer\Format;
-use MyPHP\Transfer\FormatUnavailable;
-use MyPHP\Transfer\Item;
-use MyPHP\Transfer\Representation;
+use MyPHP\{App, Clipboard, Window, WindowOptions};
+use MyPHP\Transfer\{Data, Format, FormatUnavailable, Item, Representation};
 use MyPHP\UI\Content;
-use MyPHP\Window;
-use MyPHP\WindowOptions;
 
 // MyPHP, and its declarative views (VStack, Text…): loaded already in a phone's app, whose launcher loads them
 class_exists(\MyPHP\App::class) || (require __DIR__ . '/../../src/autoload.php');

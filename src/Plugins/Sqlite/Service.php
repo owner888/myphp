@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\Plugins\Sqlite;
 
 use InvalidArgumentException;
-use MyPHP\App;
-use MyPHP\CallContext;
-use MyPHP\PathName;
+use MyPHP\{App, CallContext, PathName};
 use RuntimeException;
 
 /**

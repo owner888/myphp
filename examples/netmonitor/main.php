@@ -7,17 +7,19 @@
 // Run: myphp run -d macos examples/netmonitor
 declare(strict_types=1);
 
-use MyPHP\ActivationPolicy;
-use MyPHP\App;
-use MyPHP\Clipboard;
-use MyPHP\Menu;
-use MyPHP\MenuItem;
-use MyPHP\Network;
-use MyPHP\NetworkStatus;
-use MyPHP\Process;
-use MyPHP\QuitEvent;
-use MyPHP\Tray;
-use MyPHP\TrayOptions;
+use MyPHP\{
+    ActivationPolicy,
+    App,
+    Clipboard,
+    Menu,
+    MenuItem,
+    Network,
+    NetworkStatus,
+    Process,
+    QuitEvent,
+    Tray,
+    TrayOptions
+};
 
 // MyPHP, and its declarative views (VStack, Text…): loaded already in a phone's app, whose launcher loads them
 class_exists(\MyPHP\App::class) || (require __DIR__ . '/../../src/autoload.php');

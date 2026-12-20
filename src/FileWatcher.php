@@ -6,11 +6,7 @@ namespace MyPHP;
 
 use Closure;
 use InvalidArgumentException;
-use MyPHP\Native\FileWatch\Backend;
-use MyPHP\Native\FileWatch\Backends;
-use MyPHP\Native\FileWatch\Hints;
-use MyPHP\Native\FileWatch\Looker;
-use MyPHP\Native\FileWatch\Scan;
+use MyPHP\Native\FileWatch\{Backend, Backends, Hints, Looker, Scan};
 use Throwable;
 
 /**

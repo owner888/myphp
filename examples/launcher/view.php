@@ -3,8 +3,7 @@
 // The window's view of the state main.php makes, $this in it (Content::file): saved, it hot reloads.
 declare(strict_types=1);
 
-use MyPHP\App;
-use MyPHP\InstalledApp;
+use MyPHP\{App, InstalledApp};
 
 /** A shortcut spelled as macOS does: ⌥⇧Space. */
 $keys = fn(string $shortcut): string => strtr($shortcut, [

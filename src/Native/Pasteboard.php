@@ -4,10 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Native;
 
-use MyPHP\Transfer\Data;
-use MyPHP\Transfer\Format;
-use MyPHP\Transfer\Item;
-use MyPHP\Transfer\Representation;
+use MyPHP\Transfer\{Data, Format, Item, Representation};
 
 /**
  * The general pasteboard: plain text, and data in several formats

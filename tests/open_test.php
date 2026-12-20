@@ -9,10 +9,7 @@ declare(strict_types=1);
 namespace MyPHP\Tests;
 
 use MyPHP\App;
-use MyPHP\Native\Bundle;
-use MyPHP\Native\DeepLink;
-use MyPHP\Native\Plist;
-use MyPHP\Native\SingleInstance;
+use MyPHP\Native\{Bundle, DeepLink, Plist, SingleInstance};
 
 // Property lists, as `myphp build` writes Info.plist.
 $xml = <<<'XML'

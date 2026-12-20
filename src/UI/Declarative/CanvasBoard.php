@@ -7,9 +7,7 @@ namespace MyPHP\UI\Declarative;
 use CGSize;
 use Color;
 use GraphicsContext;
-use MyPHP\UI\Context;
-use MyPHP\UI\Node;
-use MyPHP\UI\Path;
+use MyPHP\UI\{Context, Node, Path};
 
 /**
  * GPU-drawn vector canvas board (dot grid, freehand strokes, arrows, and rounded boxes).

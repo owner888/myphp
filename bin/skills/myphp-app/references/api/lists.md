@@ -30,18 +30,18 @@ Global aliases: `GridItem` = `MyPHP\UI\Declarative\GridItem`, `ScrollPosition` =
 - `public function contextMenu(View|array|Closure|null ...$items): static;` — The menu a secondary click on the view opens: Buttons, Toggles, Dividers, Sections and Menus, as SwiftUI's contextMenu.
 - `public function badge(int|string|null $count): static;` — A count or a word at the end of the view's row in a sidebar or a list, as SwiftUI's badge; 0 or null shows none.
 
-## `MyPHP\UI\Declarative\ListView` (`src/UI/Declarative/ListView.php:25`)
+## `MyPHP\UI\Declarative\ListView` (`src/UI/Declarative/ListView.php:22`)
 - `public function __invoke(View|array|Closure|null ...$content): static;` — The sections and rows; or, of data, the row of an item: fn($item) => ….
 - `public function contextMenu(View|array|Closure|null ...$items): static;` — Of a ListView(selection:): $menu(array $ids) the menu of the rows a right click is on, those chosen when it is on one of them; and $primaryAction(array $ids) what a double click or Return does to those chosen, as SwiftUI's contextMenu(forSelectionType:menu:primaryAction:). Otherwise, the view's menu of $items.
 - `public static function flat(array $content): array;`
 - `public function onMove(Closure $perform): static;` — Lets the rows of a ListView($items) be dragged to another place (several chosen with Cmd, together), as SwiftUI's onMove of the ForEach of a List's rows: $perform(array $rows, int $to) moves the items at the offsets $rows before the one at $to, as the app keeps them. The choice follows its rows by their ids.
 
-## `MyPHP\UI\Declarative\Each` (`src/UI/Declarative/Each.php:19`)
+## `MyPHP\UI\Declarative\Each` (`src/UI/Declarative/Each.php:18`)
 - `public function __invoke(Closure $content): static;` — The view of an item: fn(Item $item) => …, or fn(Item $item, int|string $key).
 - `public function onDelete(Closure $action): static;` — Runs $action(array $offsets) when a row of this Each is deleted in a ListView, as SwiftUI's onDelete.
 - `public function onMove(Closure $action): static;` — Runs $action(array $offsets, int $to) when rows of this Each are reordered in a ListView, as SwiftUI's onMove.
 
-## `MyPHP\UI\Declarative\Table` (`src/UI/Declarative/Table.php:19`)
+## `MyPHP\UI\Declarative\Table` (`src/UI/Declarative/Table.php:17`)
 - `public function __invoke(TableColumn ...$columns): static;`
 - `public function contextMenu(View|array|Closure|null ...$items): static;` — contextMenu(primaryAction: fn(array $ids) => …), what a double click or Return does to the rows chosen; otherwise the view's menu.
 - `public function defaultScrollAnchor(\UnitPoint $anchor): static;` — Where it starts, and stays as rows come: UnitPoint::bottom, a log's, as SwiftUI's defaultScrollAnchor.
@@ -53,34 +53,34 @@ A column of a Table, as SwiftUI's TableColumn: its title in the header and the v
 - `public function valueOf(mixed $row): mixed;` — The value of $row the column shows and sorts by.
 - `public function width(?float $fixed = null, ?float $min = null, ?float $ideal = null, ?float $max = null): static;` — Its width: $fixed, the user not resizing it; or from $min to $max, $ideal at first, as SwiftUI's width(min:ideal:max:).
 
-## `MyPHP\UI\Declarative\ScrollView` (`src/UI/Declarative/ScrollView.php:20`)
+## `MyPHP\UI\Declarative\ScrollView` (`src/UI/Declarative/ScrollView.php:18`)
 - `public function __invoke(View|Closure|array|null ...$content): static;`
 - `public function defaultScrollAnchor(\UnitPoint $anchor): static;` — Where it starts, and stays as its content grows: UnitPoint::bottom, a chat's, as SwiftUI's defaultScrollAnchor.
 
-## `MyPHP\UI\Declarative\LazyVGrid` (`src/UI/Declarative/LazyVGrid.php:24`)
+## `MyPHP\UI\Declarative\LazyVGrid` (`src/UI/Declarative/LazyVGrid.php:20`)
 - `public function __invoke(View|Closure|array|null ...$content): static;`
 - `public function contextMenu(View|array|Closure|null ...$items): static;` — contextMenu(primaryAction: fn(array $ids) => …), what a double click or Return does to the items chosen; otherwise the view's menu.
 
-## `MyPHP\UI\Declarative\LazyHGrid` (`src/UI/Declarative/LazyHGrid.php:13`)
+## `MyPHP\UI\Declarative\LazyHGrid` (`src/UI/Declarative/LazyHGrid.php:11`)
 LazyHGrid, as SwiftUI's: views arranged in rows of $rows GridItems across columns.
 - `public function __invoke(View|Closure|array|null ...$content): static;`
 
-## `MyPHP\UI\Declarative\Grid` (`src/UI/Declarative/Grid.php:16`)
+## `MyPHP\UI\Declarative\Grid` (`src/UI/Declarative/Grid.php:14`)
 Grid and GridRow, as SwiftUI's 2D Grid: rows of cells aligned across columns, with gridCellColumns($span) spanning several columns.
 - `public function __invoke(View|Closure|array|null ...$content): static;`
 
-## `MyPHP\UI\Declarative\GridRow` (`src/UI/Declarative/GridRow.php:12`)
+## `MyPHP\UI\Declarative\GridRow` (`src/UI/Declarative/GridRow.php:11`)
 A row of a 2D Grid, as SwiftUI's GridRow.
 - `public function __invoke(View|Closure|array|null ...$cells): static;`
 
-## `MyPHP\UI\Declarative\DisclosureGroup` (`src/UI/Declarative/DisclosureGroup.php:12`)
+## `MyPHP\UI\Declarative\DisclosureGroup` (`src/UI/Declarative/DisclosureGroup.php:11`)
 DisclosureGroup, as SwiftUI's: $title, and its content shown while expanded: $isExpanded when bound, else kept by the group itself.
 - `public function __invoke(View|Closure|array|null ...$content): static;` — The content.
 
-## `MyPHP\UI\Declarative\Menu` (`src/UI/Declarative/Menu.php:16`)
+## `MyPHP\UI\Declarative\Menu` (`src/UI/Declarative/Menu.php:14`)
 - `public function __invoke(View|array|null ...$content): static;` — The items.
 
-## `MyPHP\UI\Declarative\ContentUnavailableView` (`src/UI/Declarative/ContentUnavailableView.php:17`)
+## `MyPHP\UI\Declarative\ContentUnavailableView` (`src/UI/Declarative/ContentUnavailableView.php:16`)
 - `public function __invoke(View|Closure|array|null ...$actions): static;`
 - `public static function search(string $text = ''): self;` — SwiftUI's ContentUnavailableView.search(text:).
 

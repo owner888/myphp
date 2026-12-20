@@ -11,15 +11,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Key;
-use MyPHP\UI\ListState;
-use MyPHP\UI\Node;
-use MyPHP\UI\Role;
-use MyPHP\UI\Selection;
-use MyPHP\UI\SortOrder;
-use MyPHP\UI\TableColumn;
-use MyPHP\UI\Theme;
+use MyPHP\UI\{Context, Key, ListState, Node, Role, Selection, SortOrder, TableColumn, Theme};
 
 /** A table of files, name, kind and size, as the reference implementation's tableView. @param list<TableColumn> $cols @param list<string> $names */
 function tableView(ListState $s, array $cols, array $names, int $w = 500, int $h = 300): Headless

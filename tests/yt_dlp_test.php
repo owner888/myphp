@@ -12,14 +12,8 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Media\HttpBytes;
-use MyPHP\Media\Merged;
-use MyPHP\Media\Mp4;
-use MyPHP\Media\Packet;
-use MyPHP\Media\Track;
-use MyPHP\Media\YtDlp;
-use MyPHP\Native\Curl;
-use MyPHP\Native\CurlLoop;
+use MyPHP\Media\{HttpBytes, Merged, Mp4, Packet, Track, YtDlp};
+use MyPHP\Native\{Curl, CurlLoop};
 use RuntimeException;
 
 try {

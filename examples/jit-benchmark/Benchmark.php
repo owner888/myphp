@@ -2,8 +2,7 @@
 
 declare(strict_types=1);
 
-use MyPHP\UI\Layout;
-use MyPHP\UI\Node;
+use MyPHP\UI\{Layout, Node};
 
 /** Identical, deterministic workloads for both APKs. Each case warms up twice, then measures five rounds. */
 final class JitBenchmark

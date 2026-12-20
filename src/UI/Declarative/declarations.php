@@ -6,10 +6,7 @@
 declare(strict_types=1);
 
 use MyPHP\UI\Declarative as D;
-use MyPHP\UI\Image as UIImage;
-use MyPHP\UI\Node;
-use MyPHP\UI\SVG;
-use MyPHP\UI\Theme;
+use MyPHP\UI\{Image as UIImage, Node, SVG, Theme};
 
 // ---- enums ---------------------------------------------------------------------------------------------------
 

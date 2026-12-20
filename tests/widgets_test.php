@@ -7,10 +7,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\AccessNode;
-use MyPHP\UI\Key;
-use MyPHP\UI\Node;
-use MyPHP\UI\Role;
+use MyPHP\UI\{AccessNode, Key, Node, Role};
 
 $w = Headless::widgets();
 $view = $w[0];

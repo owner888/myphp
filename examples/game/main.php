@@ -9,22 +9,10 @@
 // Run: myphp run -d macos examples/game
 declare(strict_types=1);
 
-use MyPHP\App;
-use MyPHP\Plugins\Game\Camera;
-use MyPHP\Plugins\Game\Game;
-use MyPHP\Plugins\Game\Gamepad\Button;
-use MyPHP\Plugins\Game\Gamepad\Gamepad;
-use MyPHP\Plugins\Game\Gamepad\State;
-use MyPHP\Plugins\Game\Input;
-use MyPHP\UI\Canvas;
-use MyPHP\UI\Content;
-use MyPHP\UI\Context;
-use MyPHP\UI\Image;
-use MyPHP\UI\Key;
-use MyPHP\UI\Node;
-use MyPHP\UI\Painter;
-use MyPHP\Window;
-use MyPHP\WindowOptions;
+use MyPHP\{App, Window, WindowOptions};
+use MyPHP\Plugins\Game\{Camera, Game, Input};
+use MyPHP\Plugins\Game\Gamepad\{Button, Gamepad, State};
+use MyPHP\UI\{Canvas, Content, Context, Image, Key, Node, Painter};
 
 // MyPHP, and its declarative views (VStack, Text…): loaded already in a phone's app, whose launcher loads them
 class_exists(\MyPHP\App::class) || (require __DIR__ . '/../../src/autoload.php');

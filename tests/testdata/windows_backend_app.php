@@ -6,12 +6,8 @@
 // shell. Prints JSON and quits.
 declare(strict_types=1);
 
-use MyPHP\App;
-use MyPHP\Clipboard;
-use MyPHP\PathName;
+use MyPHP\{App, Clipboard, PathName, Screen, Shell};
 use MyPHP\Platform\Windows\Win32;
-use MyPHP\Screen;
-use MyPHP\Shell;
 
 require __DIR__ . '/../../src/autoload.php';
 

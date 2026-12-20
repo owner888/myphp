@@ -6,8 +6,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Editor\Rope;
-use MyPHP\UI\Editor\RopeText;
+use MyPHP\UI\Editor\{Rope, RopeText};
 
 // Text of several chunks, with multi-byte runes, runes outside the BMP and empty lines.
 $sample = '';

@@ -10,16 +10,8 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Transfer\Data;
-use MyPHP\Transfer\DragOptions;
-use MyPHP\Transfer\Item;
-use MyPHP\Transfer\Operation;
-use MyPHP\Transfer\Representation;
-use MyPHP\UI\Context;
-use MyPHP\UI\Menu;
-use MyPHP\UI\Node;
-use MyPHP\UI\ScrollState;
-use MyPHP\UI\TextState;
+use MyPHP\Transfer\{Data, DragOptions, Item, Operation, Representation};
+use MyPHP\UI\{Context, Menu, Node, ScrollState, TextState};
 
 // Hit testing: the view sees the content's size, the tester's points stay the window's.
 $clicked = '';

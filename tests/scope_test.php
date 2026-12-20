@@ -9,11 +9,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\InputEvent;
-use MyPHP\UI\Key;
-use MyPHP\UI\Node;
-use MyPHP\UI\TextState;
+use MyPHP\UI\{Context, InputEvent, Key, Node, TextState};
 
 /** A window with buttons behind a dialog of a text input, a select and two buttons, and a window shortcut. */
 function scopeDialog(object $d): \Closure

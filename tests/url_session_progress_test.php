@@ -7,12 +7,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Progress;
-use MyPHP\URLError;
-use MyPHP\URLRequest;
-use MyPHP\URLSession;
-use MyPHP\URLSessionTask;
-use MyPHP\URLSessionTaskDelegate;
+use MyPHP\{Progress, URLError, URLRequest, URLSession, URLSessionTask, URLSessionTaskDelegate};
 
 try {
     \MyPHP\Native\Curl::ffi();

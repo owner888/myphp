@@ -12,10 +12,7 @@ use MyPHP\Platform\Android\Window as AndroidWindow;
 use MyPHP\Platform\iOS\Window as IOSWindow;
 use MyPHP\Platform\Linux\Window as LinuxWindow;
 use MyPHP\Platform\Windows\Window as WindowsWindow;
-use MyPHP\UI\Content;
-use MyPHP\UI\Context;
-use MyPHP\UI\TextInputTraits;
-use MyPHP\UI\TextState;
+use MyPHP\UI\{Content, Context, TextInputTraits, TextState};
 
 require_once __DIR__ . '/../src/UI/Declarative/functions.php';
 

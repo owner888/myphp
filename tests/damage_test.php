@@ -9,10 +9,8 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Native\FrameDamage;
-use MyPHP\Native\Metal;
-use MyPHP\UI\Affine;
-use MyPHP\UI\DisplayList;
+use MyPHP\Native\{FrameDamage, Metal};
+use MyPHP\UI\{Affine, DisplayList};
 
 if (PHP_OS_FAMILY === 'Darwin') {
     // A window can close before a first render; there is no tracked damage to drop yet.

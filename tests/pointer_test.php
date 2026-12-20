@@ -8,14 +8,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Anchor;
-use MyPHP\UI\Context;
-use MyPHP\UI\Key;
-use MyPHP\UI\ListState;
-use MyPHP\UI\Node;
-use MyPHP\UI\TextLines;
-use MyPHP\UI\TextRange;
-use MyPHP\UI\TextState;
+use MyPHP\UI\{Anchor, Context, Key, ListState, Node, TextLines, TextRange, TextState};
 
 function ptrFind(?Node $n, string $label): ?Node
 {

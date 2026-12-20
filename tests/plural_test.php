@@ -7,9 +7,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\I18n;
-use MyPHP\Operands;
-use MyPHP\Plural;
+use MyPHP\{I18n, Operands, Plural};
 
 $big = 1_000_000_000_000_000_000;
 $ops = fn(Operands $o) => [$o->i, $o->v, $o->w, $o->f, $o->t, $o->c];

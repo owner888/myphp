@@ -8,14 +8,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Animation;
-use MyPHP\UI\ContentTransition;
-use MyPHP\UI\Context;
-use MyPHP\UI\DisplayList;
-use MyPHP\UI\Easing;
-use MyPHP\UI\Node;
-use MyPHP\UI\Pose;
-use MyPHP\UI\SVG;
+use MyPHP\UI\{Animation, ContentTransition, Context, DisplayList, Easing, Node, Pose, SVG};
 
 $lin = Easing::linear(...);
 $a = new Animation(0.1, $lin);

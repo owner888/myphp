@@ -9,8 +9,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Media\Player;
-use MyPHP\Media\Track;
+use MyPHP\Media\{Player, Track};
 use MyPHP\Native\ObjC;
 
 if (PHP_OS_FAMILY === 'Darwin') {

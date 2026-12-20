@@ -8,8 +8,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Platform\Android\MaterialSymbols;
-use MyPHP\Platform\Android\Symbols;
+use MyPHP\Platform\Android\{MaterialSymbols, Symbols};
 
 $missing = array_keys(array_filter(MaterialSymbols::NAMES, fn(string $icon) => !isset(MaterialSymbols::ICONS[$icon])));
 same([], $missing, 'every SF name maps to an icon MaterialSymbols holds');

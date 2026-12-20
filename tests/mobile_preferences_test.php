@@ -10,9 +10,7 @@ declare(strict_types=1);
 namespace MyPHP\Tests;
 
 use MyPHP\Platform\Android;
-use MyPHP\UI\Font;
-use MyPHP\UI\Preferences;
-use MyPHP\UI\Theme;
+use MyPHP\UI\{Font, Preferences, Theme};
 
 $t = new Android\Theme();
 same(

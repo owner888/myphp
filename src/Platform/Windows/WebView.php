@@ -8,9 +8,7 @@ use Closure;
 use FFI;
 use FFI\CData;
 use MyPHP\Logger;
-use MyPHP\Native\Com;
-use MyPHP\Native\ContentRuleList;
-use MyPHP\Native\Mem;
+use MyPHP\Native\{Com, ContentRuleList, Mem};
 use MyPHP\Platform;
 
 /**

@@ -8,10 +8,8 @@ declare(strict_types=1);
 namespace MyPHP\Tests;
 
 use MyPHP\App;
-use MyPHP\Media\PlaybackHistory;
-use MyPHP\Media\PlaybackPositions;
-use MyPHP\UI\Context;
-use MyPHP\UI\Key;
+use MyPHP\Media\{PlaybackHistory, PlaybackPositions};
+use MyPHP\UI\{Context, Key};
 
 if (PHP_OS_FAMILY !== 'Darwin') {
     return;

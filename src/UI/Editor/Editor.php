@@ -5,10 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Editor;
 
 use MyPHP\L10n;
-use MyPHP\UI\Runtime;
-use MyPHP\UI\TextInputClient;
-use MyPHP\UI\TextPainter;
-use MyPHP\UI\Theme as UITheme;
+use MyPHP\UI\{Runtime, TextInputClient, TextPainter, Theme as UITheme};
 
 /**
  * A code editor: a view of a buffer with selections, the

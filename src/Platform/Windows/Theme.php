@@ -6,8 +6,7 @@ namespace MyPHP\Platform\Windows;
 
 use FFI;
 use MyPHP\Platform;
-use MyPHP\ThemePreferences;
-use MyPHP\ThemeSource;
+use MyPHP\{ThemePreferences, ThemeSource};
 
 /**
  * Dark or light as Settings > Personalization > Colors says for apps

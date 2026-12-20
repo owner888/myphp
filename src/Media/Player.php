@@ -6,9 +6,7 @@ namespace MyPHP\Media;
 
 use Closure;
 use MyPHP\App;
-use MyPHP\Native\CurlLoop;
-use MyPHP\Native\Equalizer;
-use MyPHP\Native\MediaTicker;
+use MyPHP\Native\{CurlLoop, Equalizer, MediaTicker};
 use MyPHP\Platform;
 use RuntimeException;
 

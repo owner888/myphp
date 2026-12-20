@@ -7,13 +7,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\AccessNode;
-use MyPHP\UI\Context;
-use MyPHP\UI\Key;
-use MyPHP\UI\Node;
-use MyPHP\UI\Role;
-use MyPHP\UI\Scrollbar;
-use MyPHP\UI\TextState;
+use MyPHP\UI\{AccessNode, Context, Key, Node, Role, Scrollbar, TextState};
 
 /** The rectangles of the last paint filled with $rgb, opaque: [x, y, w, h]. @return list<array{0: float, 1: float, 2: float, 3: float}> */
 function rtlFills(Headless $h, int $rgb): array

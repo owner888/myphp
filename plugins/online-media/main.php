@@ -6,18 +6,20 @@
 // formats offered in the Plugin menu, the video downloaded by the app's instance.
 use MyPHP\PlayerPlugins\PlayerContext;
 
-use function MyPHPPlugins\OnlineMedia\edlEscape;
-use function MyPHPPlugins\OnlineMedia\edlTrackJoined;
-use function MyPHPPlugins\OnlineMedia\findBinary;
-use function MyPHPPlugins\OnlineMedia\format;
-use function MyPHPPlugins\OnlineMedia\getIndexFromYouTubePlaylist;
-use function MyPHPPlugins\OnlineMedia\isBlacklisted;
-use function MyPHPPlugins\OnlineMedia\isSafeURL;
-use function MyPHPPlugins\OnlineMedia\jsRuntimeOption;
-use function MyPHPPlugins\OnlineMedia\optionWasSet;
-use function MyPHPPlugins\OnlineMedia\optionWasSetLocally;
-use function MyPHPPlugins\OnlineMedia\setHTTPHeaders;
-use function MyPHPPlugins\OnlineMedia\ytdlCodecToMpvCodec;
+use function MyPHPPlugins\OnlineMedia\{
+    edlEscape,
+    edlTrackJoined,
+    findBinary,
+    format,
+    getIndexFromYouTubePlaylist,
+    isBlacklisted,
+    isSafeURL,
+    jsRuntimeOption,
+    optionWasSet,
+    optionWasSetLocally,
+    setHTTPHeaders,
+    ytdlCodecToMpvCodec
+};
 
 require_once __DIR__ . '/lib.php';
 

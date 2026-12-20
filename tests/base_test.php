@@ -7,12 +7,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Key;
-use MyPHP\UI\Node;
-use MyPHP\UI\Role;
-use MyPHP\UI\TextBuffer;
-use MyPHP\UI\TextState;
+use MyPHP\UI\{Context, Key, Node, Role, TextBuffer, TextState};
 
 /** The node built with $id in the last frame of $h. */
 function bNode(Headless $h, ?Node $n): Node

@@ -20,15 +20,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Shader\Compiler;
 
-use MyPHP\UI\Shader\Ir\BasicType;
-use MyPHP\UI\Shader\Ir\BuiltinFunc;
-use MyPHP\UI\Shader\Ir\Constant;
-use MyPHP\UI\Shader\Ir\Expr;
-use MyPHP\UI\Shader\Ir\ExprType;
-use MyPHP\UI\Shader\Ir\Op;
-use MyPHP\UI\Shader\Ir\Stmt;
-use MyPHP\UI\Shader\Ir\StmtType;
-use MyPHP\UI\Shader\Ir\Type;
+use MyPHP\UI\Shader\Ir\{BasicType, BuiltinFunc, Constant, Expr, ExprType, Op, Stmt, StmtType, Type};
 use MyPHP\UI\Shader\Syntax;
 
 /** The compiler's statements (stmt.go). @internal */

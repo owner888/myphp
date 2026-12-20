@@ -10,31 +10,28 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Plugins\Terminal\Action;
-use MyPHP\Plugins\Terminal\ClipboardAccess;
-use MyPHP\Plugins\Terminal\ClipboardRequest;
-use MyPHP\Plugins\Terminal\CommandFinishAction;
-use MyPHP\Plugins\Terminal\CopyOnSelect;
-use MyPHP\Plugins\Terminal\Font;
-use MyPHP\Plugins\Terminal\Keybind;
-use MyPHP\Plugins\Terminal\NotifyOnCommandFinish;
-use MyPHP\Plugins\Terminal\Options;
-use MyPHP\Plugins\Terminal\Padding;
-use MyPHP\Plugins\Terminal\PaddingColor;
-use MyPHP\Plugins\Terminal\PasteProgress;
-use MyPHP\Plugins\Terminal\PasteStatus;
-use MyPHP\Plugins\Terminal\RightClickAction;
-use MyPHP\Plugins\Terminal\Terminal;
-use MyPHP\Plugins\Terminal\Theme;
+use MyPHP\Plugins\Terminal\{
+    Action,
+    ClipboardAccess,
+    ClipboardRequest,
+    CommandFinishAction,
+    CopyOnSelect,
+    Font,
+    Keybind,
+    NotifyOnCommandFinish,
+    Options,
+    Padding,
+    PaddingColor,
+    PasteProgress,
+    PasteStatus,
+    RightClickAction,
+    Terminal,
+    Theme,
+    Zoom
+};
 use MyPHP\Plugins\Terminal\Vt\Terminal as VtTerminal;
-use MyPHP\Plugins\Terminal\Zoom;
-use MyPHP\Transfer\Data;
-use MyPHP\Transfer\Format;
-use MyPHP\Transfer\Item;
-use MyPHP\Transfer\Representation;
-use MyPHP\UI\DisplayList;
-use MyPHP\UI\InputEvent;
-use MyPHP\UI\Key;
+use MyPHP\Transfer\{Data, Format, Item, Representation};
+use MyPHP\UI\{DisplayList, InputEvent, Key};
 
 if (PHP_OS_FAMILY === 'Windows') { // a terminal's shell runs in ConPTY there, with its stage
     echo "  skipped on Windows\n";

@@ -9,19 +9,20 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\App;
-use MyPHP\Event;
-use MyPHP\Menu;
-use MyPHP\MenuItem;
-use MyPHP\Native\WindowStateFile;
-use MyPHP\Native\WindowStates;
-use MyPHP\Notification;
-use MyPHP\PathName;
-use MyPHP\QuitEvent;
-use MyPHP\Rectangle;
-use MyPHP\ThemePreferences;
-use MyPHP\WindowState;
-use MyPHP\WindowStateStore;
+use MyPHP\{
+    App,
+    Event,
+    Menu,
+    MenuItem,
+    Notification,
+    PathName,
+    QuitEvent,
+    Rectangle,
+    ThemePreferences,
+    WindowState,
+    WindowStateStore
+};
+use MyPHP\Native\{WindowStateFile, WindowStates};
 
 // The quit sequence: onBeforeQuit, the windows (none here), onWillQuit; either may keep the app.
 $said = [];

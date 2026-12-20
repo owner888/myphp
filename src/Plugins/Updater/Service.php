@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\Plugins\Updater;
 
 use Generator;
-use MyPHP\CallContext;
-use MyPHP\Channel;
+use MyPHP\{CallContext, Channel};
 use RuntimeException;
 
 /**

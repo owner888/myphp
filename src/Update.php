@@ -6,10 +6,7 @@ namespace MyPHP;
 
 use Closure;
 use DateTimeImmutable;
-use MyPHP\Native\Update\Archive;
-use MyPHP\Native\Update\Delta;
-use MyPHP\Native\Update\Format;
-use MyPHP\Native\Update\Http;
+use MyPHP\Native\Update\{Archive, Delta, Format, Http};
 use RuntimeException;
 use Throwable;
 

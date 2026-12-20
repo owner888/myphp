@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\Native\Update;
 
 use FFI;
-use MyPHP\Native\Curl;
-use MyPHP\Native\Fibers;
+use MyPHP\Native\{Curl, Fibers};
 use RuntimeException;
 
 /**

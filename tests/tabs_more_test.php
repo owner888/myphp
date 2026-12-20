@@ -7,8 +7,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Content;
-use MyPHP\UI\Context;
+use MyPHP\UI\{Content, Context};
 
 $app = new class {
     public string $tab = 'a';

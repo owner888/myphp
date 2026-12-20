@@ -8,9 +8,7 @@ declare(strict_types=1);
 namespace MyPHP\Tests;
 
 use DateTimeImmutable;
-use MyPHP\Cookie;
-use MyPHP\Cookies;
-use MyPHP\Download;
+use MyPHP\{Cookie, Cookies, Download};
 
 $bad = function (Cookie $c): string {
     try {

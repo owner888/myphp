@@ -5,16 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\UI;
 
 use Closure;
-use MyPHP\App;
-use MyPHP\DateFormatter;
-use MyPHP\DateOptions;
-use MyPHP\I18n;
-use MyPHP\L10n;
-use MyPHP\Menu;
-use MyPHP\MenuItem;
-use MyPHP\NumberOptions;
-use MyPHP\Region;
-use MyPHP\Width;
+use MyPHP\{App, DateFormatter, DateOptions, I18n, L10n, Menu, MenuItem, NumberOptions, Region, Width};
 use MyPHP\Window;
 
 /**

@@ -10,8 +10,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Media\HttpBytes;
-use MyPHP\Media\Matroska;
+use MyPHP\Media\{HttpBytes, Matroska};
 use MyPHP\Native\CurlLoop;
 
 try {

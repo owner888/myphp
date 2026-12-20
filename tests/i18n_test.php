@@ -8,29 +8,24 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\App;
-use MyPHP\Catalog;
-use MyPHP\DateFormatter;
-use MyPHP\DateOptions;
-use MyPHP\Dir;
-use MyPHP\I18n;
-use MyPHP\L10n;
-use MyPHP\Locales;
-use MyPHP\Message;
-use MyPHP\Native\CldrDates;
-use MyPHP\Native\CldrNames;
-use MyPHP\Native\CldrNumbers;
-use MyPHP\Native\CldrScripts;
-use MyPHP\Native\CldrTables;
-use MyPHP\Native\DateTable;
-use MyPHP\Native\NumberTable;
-use MyPHP\NumberOptions;
-use MyPHP\Plural;
-use MyPHP\Region;
-use MyPHP\Style;
-use MyPHP\UI\Context;
-use MyPHP\UI\Node;
-use MyPHP\Width;
+use MyPHP\{
+    App,
+    Catalog,
+    DateFormatter,
+    DateOptions,
+    Dir,
+    I18n,
+    L10n,
+    Locales,
+    Message,
+    NumberOptions,
+    Plural,
+    Region,
+    Style,
+    Width
+};
+use MyPHP\Native\{CldrDates, CldrNames, CldrNumbers, CldrScripts, CldrTables, DateTable, NumberTable};
+use MyPHP\UI\{Context, Node};
 
 same(
     ['zh-CN', 'en-GB', '', 'zh-Hans', 'en-US'],

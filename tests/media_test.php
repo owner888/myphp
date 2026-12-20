@@ -11,9 +11,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Media\Matroska;
-use MyPHP\Media\Packet;
-use MyPHP\Media\Track;
+use MyPHP\Media\{Matroska, Packet, Track};
 use RuntimeException;
 
 $m = new Matroska(__DIR__ . '/testdata/clip.mkv');

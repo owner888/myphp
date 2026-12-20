@@ -8,8 +8,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Media\Thumbnail;
-use MyPHP\Media\ThumbnailCache;
+use MyPHP\Media\{Thumbnail, ThumbnailCache};
 
 $dir = sys_get_temp_dir() . '/myphp-thumbcache-' . getmypid();
 $film = sys_get_temp_dir() . '/myphp-thumbcache-film-' . getmypid() . '.mkv';

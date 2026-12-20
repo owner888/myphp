@@ -5,10 +5,8 @@
 // text, a press, and the tree after it. Prints JSON and quits.
 declare(strict_types=1);
 
-use MyPHP\App;
+use MyPHP\{App, Window, WindowOptions};
 use MyPHP\UI\Content;
-use MyPHP\Window;
-use MyPHP\WindowOptions;
 
 require __DIR__ . '/../../src/autoload.php';
 

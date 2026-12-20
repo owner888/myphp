@@ -4,12 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
 
-use MyPHP\UI\InputEvent;
-use MyPHP\UI\Key;
-use MyPHP\UI\Scrollbar;
-use MyPHP\UI\TextInputRange;
-use MyPHP\UI\TextInputSelection;
-use MyPHP\UI\TextState;
+use MyPHP\UI\{InputEvent, Key, Scrollbar, TextInputRange, TextInputSelection, TextState};
 
 /** The editor's input as it comes, and the editor as the system's input methods see it. */
 trait EditorInput

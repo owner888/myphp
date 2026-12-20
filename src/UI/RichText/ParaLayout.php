@@ -4,15 +4,8 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\RichText;
 
-use MyPHP\Text\Boundaries;
-use MyPHP\Text\Layout;
-use MyPHP\Text\Params;
-use MyPHP\Text\Style;
-use MyPHP\Text\System;
-use MyPHP\UI\DisplayList;
-use MyPHP\UI\Painter;
-use MyPHP\UI\Span;
-use MyPHP\UI\TextPainter;
+use MyPHP\Text\{Boundaries, Layout, Params, Style, System};
+use MyPHP\UI\{DisplayList, Painter, Span, TextPainter};
 
 /**
  * Spans shaped by the text system, kept to paint and to ask where carets

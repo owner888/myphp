@@ -5,11 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Declarative;
 
 use Closure;
-use MyPHP\UI\Context;
-use MyPHP\UI\Font;
-use MyPHP\UI\Node;
-use MyPHP\UI\Role;
-use MyPHP\UI\Theme;
+use MyPHP\UI\{Context, Font, Node, Role, Theme};
 
 /**
  * Button, as SwiftUI's: a title, or a label view (Label, Image…), and the

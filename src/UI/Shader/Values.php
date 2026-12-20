@@ -6,8 +6,7 @@ namespace MyPHP\UI\Shader;
 
 use Closure;
 use InvalidArgumentException;
-use MyPHP\UI\Shader\Ir\BasicType;
-use MyPHP\UI\Shader\Ir\Type;
+use MyPHP\UI\Shader\Ir\{BasicType, Type};
 
 /**
  * The values of a shader's uniform variables, which Options::$values

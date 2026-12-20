@@ -10,10 +10,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Key;
-use MyPHP\UI\ListState;
-use MyPHP\UI\ScrollState;
+use MyPHP\UI\{Context, Key, ListState, ScrollState};
 
 $pageUp = fn(Headless $h) => $h->key(Key::PAGE_UP, 'scrollPageUp:');
 $space = fn(Headless $h, int $mods = 0) => $h->key(Key::SPACE, '', $mods, ' ');

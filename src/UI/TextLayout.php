@@ -4,10 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI;
 
-use MyPHP\Text\Boundaries;
-use MyPHP\Text\Layout;
-use MyPHP\Text\Params;
-use MyPHP\Text\System;
+use MyPHP\Text\{Boundaries, Layout, Params, System};
 
 /**
  * Shaped text kept for a text control of an app's own (the reference implementation's TextLayout,

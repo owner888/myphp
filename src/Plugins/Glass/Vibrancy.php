@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Glass;
 
-use MyPHP\UI\Material;
-use MyPHP\UI\Painter;
+use MyPHP\UI\{Material, Painter};
 
 /**
  * A system material of WindowOptions::$vibrancy's names (titlebar,

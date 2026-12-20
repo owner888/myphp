@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\Native\Docs;
 
 use Closure;
-use MyPHP\DocumentState;
-use MyPHP\Window;
+use MyPHP\{DocumentState, Window};
 
 /**
  * The window of a document, as documents use it: WindowFrame's of a

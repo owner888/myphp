@@ -6,10 +6,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Editor\Buffer;
-use MyPHP\UI\Editor\Change;
-use MyPHP\UI\Editor\Edit;
-use MyPHP\UI\Editor\Pos;
+use MyPHP\UI\Editor\{Buffer, Change, Edit, Pos};
 
 $b = new Buffer("hello\nworld\n");
 same([3, 'world', false], [$b->lineCount(), $b->line(1), $b->modified()], 'a new buffer: its lines, unmodified');

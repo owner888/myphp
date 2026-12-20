@@ -20,11 +20,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Shader\Compiler;
 
-use MyPHP\UI\Shader\Ir\BasicType;
-use MyPHP\UI\Shader\Ir\Constant;
-use MyPHP\UI\Shader\Ir\Expr;
-use MyPHP\UI\Shader\Ir\ExprType;
-use MyPHP\UI\Shader\Ir\Type;
+use MyPHP\UI\Shader\Ir\{BasicType, Constant, Expr, ExprType, Type};
 use MyPHP\UI\Shader\Syntax;
 
 /** The compiler's types (type.go): the types it reads, and the arguments of the conversions. @internal */

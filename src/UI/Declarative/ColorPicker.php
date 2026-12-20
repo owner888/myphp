@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Node;
+use MyPHP\UI\{Context, Node};
 
 /** ColorPicker, as SwiftUI's: a well showing $selection, bound (0xRRGGBB), that opens the system's colors; with $supportsOpacity, its $opacity too. */
 final class ColorPicker extends View

@@ -6,9 +6,7 @@ namespace MyPHP\Native;
 
 use FFI;
 use MyPHP\App;
-use MyPHP\Audio\Device;
-use MyPHP\Audio\Mixer;
-use MyPHP\Audio\Output;
+use MyPHP\Audio\{Device, Mixer, Output};
 use MyPHP\Logger;
 
 /**

@@ -7,12 +7,8 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\App;
-use MyPHP\L10n;
-use MyPHP\UI\AccessNode;
-use MyPHP\UI\Context;
-use MyPHP\UI\Role;
-use MyPHP\UI\TextState;
+use MyPHP\{App, L10n};
+use MyPHP\UI\{AccessNode, Context, Role, TextState};
 
 $open = true;
 $query = new TextState('x');

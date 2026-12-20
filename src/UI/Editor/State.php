@@ -6,10 +6,7 @@ namespace MyPHP\UI\Editor;
 
 use Closure;
 use MyPHP\App;
-use MyPHP\UI\Context;
-use MyPHP\UI\Font;
-use MyPHP\UI\Node;
-use MyPHP\UI\Theme as UITheme;
+use MyPHP\UI\{Context, Font, Node, Theme as UITheme};
 
 /**
  * A code editor's state, kept by the app across frames (the reference implementation's

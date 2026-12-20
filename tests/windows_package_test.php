@@ -9,15 +9,8 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Native\Build\Checksums;
-use MyPHP\Native\Build\InstallPs1;
-use MyPHP\Native\Build\Nsis;
-use MyPHP\Native\Build\Windows;
-use MyPHP\Native\Build\WinSign;
-use MyPHP\Native\Update\Archive;
-use MyPHP\Native\Update\Ed25519;
-use MyPHP\Native\Update\Format;
-use MyPHP\Native\Update\Publish;
+use MyPHP\Native\Build\{Checksums, InstallPs1, Nsis, Windows, WinSign};
+use MyPHP\Native\Update\{Archive, Ed25519, Format, Publish};
 
 (function (): void {
     same('"a$$b$\\"c$\\n"', Nsis::str("a\$b\"c\n"), "NSIS's escapes");

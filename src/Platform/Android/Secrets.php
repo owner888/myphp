@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace MyPHP\Platform\Android;
 
-use MyPHP\App;
-use MyPHP\PathName;
+use MyPHP\{App, PathName, SecretNotFound};
 use MyPHP\Platform;
-use MyPHP\SecretNotFound;
 use RuntimeException;
 
 /**

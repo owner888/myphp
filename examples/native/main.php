@@ -8,27 +8,29 @@
 // Run: myphp run -d macos examples/native
 declare(strict_types=1);
 
-use MyPHP\App;
-use MyPHP\CallContext;
-use MyPHP\Clipboard;
-use MyPHP\Dialog;
-use MyPHP\Event;
-use MyPHP\GlobalShortcut;
-use MyPHP\Ipc;
-use MyPHP\Logger;
-use MyPHP\Menu;
-use MyPHP\MenuItem;
-use MyPHP\MessageOptions;
-use MyPHP\Notification;
-use MyPHP\NotificationOptions;
-use MyPHP\OpenDialogOptions;
-use MyPHP\Screen;
-use MyPHP\Theme;
-use MyPHP\ThemeSource;
-use MyPHP\Tray;
-use MyPHP\TrayOptions;
-use MyPHP\Window;
-use MyPHP\WindowOptions;
+use MyPHP\{
+    App,
+    CallContext,
+    Clipboard,
+    Dialog,
+    Event,
+    GlobalShortcut,
+    Ipc,
+    Logger,
+    Menu,
+    MenuItem,
+    MessageOptions,
+    Notification,
+    NotificationOptions,
+    OpenDialogOptions,
+    Screen,
+    Theme,
+    ThemeSource,
+    Tray,
+    TrayOptions,
+    Window,
+    WindowOptions
+};
 
 // MyPHP, and its declarative views (VStack, Text…): loaded already in a phone's app, whose launcher loads them
 class_exists(\MyPHP\App::class) || (require __DIR__ . '/../../src/autoload.php');

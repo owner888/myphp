@@ -8,9 +8,7 @@ use Closure;
 use FFI;
 use FFI\CData;
 use MyPHP\Native\Mem;
-use MyPHP\UI\AccessNode;
-use MyPHP\UI\AccessTree;
-use MyPHP\UI\Role;
+use MyPHP\UI\{AccessNode, AccessTree, Role};
 
 /**
  * Assistive technology, such as Orca, reads applications through AT-SPI,

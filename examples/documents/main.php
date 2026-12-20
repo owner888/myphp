@@ -7,14 +7,8 @@
 // Run: myphp run -d macos examples/documents [file.md…]
 declare(strict_types=1);
 
-use MyPHP\App;
-use MyPHP\Document;
-use MyPHP\Documents;
-use MyPHP\DocumentsOptions;
-use MyPHP\DocumentType;
+use MyPHP\{App, Document, Documents, DocumentsOptions, DocumentType, Window, WindowOptions};
 use MyPHP\UI\Content;
-use MyPHP\Window;
-use MyPHP\WindowOptions;
 
 // MyPHP, and its declarative views (VStack, Text…): loaded already in a phone's app, whose launcher loads them
 class_exists(\MyPHP\App::class) || (require __DIR__ . '/../../src/autoload.php');

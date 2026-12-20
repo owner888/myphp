@@ -9,15 +9,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\AccessTree;
-use MyPHP\UI\Affine;
-use MyPHP\UI\Context;
-use MyPHP\UI\DisplayList;
-use MyPHP\UI\InputEvent;
-use MyPHP\UI\Painter;
-use MyPHP\UI\Role;
-use MyPHP\UI\Theme;
-use MyPHP\UI\Transform;
+use MyPHP\UI\{AccessTree, Affine, Context, DisplayList, InputEvent, Painter, Role, Theme, Transform};
 
 /** The quads of $list: x, y, w, h, alpha, kind, and the transform entry each is drawn through. @return list<array{0: float, 1: float, 2: float, 3: float, 4: float, 5: float, 6: int}> */
 function quadsOf(DisplayList $list): array

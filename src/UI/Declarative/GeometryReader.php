@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Declarative;
 
 use Closure;
-use MyPHP\UI\Context;
-use MyPHP\UI\Node;
-use MyPHP\UI\Painter;
+use MyPHP\UI\{Context, Node, Painter};
 
 /**
  * GeometryReader, as SwiftUI's: takes the room it is given and builds the

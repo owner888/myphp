@@ -16,25 +16,11 @@
 // Run: myphp run -d macos examples/farm
 declare(strict_types=1);
 
-use MyPHP\App;
-use MyPHP\Audio\Audio;
-use MyPHP\Audio\Decoder;
-use MyPHP\Audio\Player;
-use MyPHP\Audio\Sound;
-use MyPHP\Plugins\Game\Camera;
-use MyPHP\Plugins\Game\Game;
-use MyPHP\Plugins\Game\Gamepad\Button;
-use MyPHP\Plugins\Game\Gamepad\Gamepad;
-use MyPHP\Plugins\Game\Gamepad\State;
-use MyPHP\Plugins\Game\Input;
-use MyPHP\UI\Content;
-use MyPHP\UI\Image;
-use MyPHP\UI\ImageOptions;
-use MyPHP\UI\Key;
-use MyPHP\UI\Painter;
-use MyPHP\UI\Span;
-use MyPHP\Window;
-use MyPHP\WindowOptions;
+use MyPHP\{App, Window, WindowOptions};
+use MyPHP\Audio\{Audio, Decoder, Player, Sound};
+use MyPHP\Plugins\Game\{Camera, Game, Input};
+use MyPHP\Plugins\Game\Gamepad\{Button, Gamepad, State};
+use MyPHP\UI\{Content, Image, ImageOptions, Key, Painter, Span};
 use Random\Engine\Xoshiro256StarStar;
 use Random\Randomizer;
 

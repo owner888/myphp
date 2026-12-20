@@ -12,13 +12,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Shader\Ir\Block;
-use MyPHP\UI\Shader\Ir\Constant;
-use MyPHP\UI\Shader\Ir\Expr;
-use MyPHP\UI\Shader\Ir\Func;
-use MyPHP\UI\Shader\Ir\Program;
-use MyPHP\UI\Shader\Ir\Stmt;
-use MyPHP\UI\Shader\Ir\Type;
+use MyPHP\UI\Shader\Ir\{Block, Constant, Expr, Func, Program, Stmt, Type};
 
 /** The oracle's cases: src, vertex, fragment, textures, and syntax (Go's parser's error), error, ir, msl, fragment_glsl and glsl_lanes where there are. @return list<array<string, mixed>> */
 function shaderOracle(): array

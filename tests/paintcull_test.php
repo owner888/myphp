@@ -8,10 +8,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\DisplayList;
-use MyPHP\UI\Node;
-use MyPHP\UI\Painter;
+use MyPHP\UI\{Context, DisplayList, Node, Painter};
 
 // The rows of a long column scrolled by a translation in a clip are painted only where they show.
 $dy = 0.0;

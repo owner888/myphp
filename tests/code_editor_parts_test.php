@@ -7,26 +7,26 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Editor\Buffer;
-use MyPHP\UI\Editor\Command;
-use MyPHP\UI\Editor\Completion;
-use MyPHP\UI\Editor\CompletionMenu;
-use MyPHP\UI\Editor\CompletionRequest;
-use MyPHP\UI\Editor\DiffHunkActions;
-use MyPHP\UI\Editor\DiffLayout;
-use MyPHP\UI\Editor\DiffLineRange;
-use MyPHP\UI\Editor\DiffSeparator;
-use MyPHP\UI\Editor\DiffSide;
-use MyPHP\UI\Editor\DiffState;
-use MyPHP\UI\Editor\FindBar;
-use MyPHP\UI\Editor\GoToLineBar;
-use MyPHP\UI\Editor\Hover;
-use MyPHP\UI\Editor\HoverCard;
-use MyPHP\UI\Editor\HoverRequest;
-use MyPHP\UI\Editor\State;
-use MyPHP\UI\Key;
-use MyPHP\UI\Node;
+use MyPHP\UI\{Context, Key, Node};
+use MyPHP\UI\Editor\{
+    Buffer,
+    Command,
+    Completion,
+    CompletionMenu,
+    CompletionRequest,
+    DiffHunkActions,
+    DiffLayout,
+    DiffLineRange,
+    DiffSeparator,
+    DiffSide,
+    DiffState,
+    FindBar,
+    GoToLineBar,
+    Hover,
+    HoverCard,
+    HoverRequest,
+    State
+};
 
 require_once __DIR__ . '/EditorTest.php';
 

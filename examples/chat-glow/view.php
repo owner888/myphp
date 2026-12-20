@@ -3,9 +3,7 @@
 // The window's view of the state main.php makes, $this in it (Content::file): saved, it hot reloads.
 declare(strict_types=1);
 
-use MyPHP\UI\ConicGradient;
-use MyPHP\UI\Painter;
-use MyPHP\UI\Path;
+use MyPHP\UI\{ConicGradient, Painter, Path};
 
 /** The send button's icon: an arrow up, or a square while the assistant works. */
 $sendIcon = fn(bool $busy) => Canvas(function (GraphicsContext $g, CGSize $s) use ($busy) {

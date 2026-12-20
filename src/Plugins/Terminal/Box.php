@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\Plugins\Terminal;
 
 use Closure;
-use MyPHP\UI\DisplayList;
-use MyPHP\UI\Path;
+use MyPHP\UI\{DisplayList, Path};
 
 /**
  * Characters of box drawing, blocks and Powerline's separators, drawn

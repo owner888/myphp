@@ -11,21 +11,22 @@ namespace MyPHP\Tests;
 
 use MyPHP\Text\Params;
 use MyPHP\Transfer\Format;
-use MyPHP\UI\Context;
-use MyPHP\UI\Key;
-use MyPHP\UI\RichText\Attributes;
-use MyPHP\UI\RichText\Document;
-use MyPHP\UI\RichText\Edit;
-use MyPHP\UI\RichText\EditorOptions;
-use MyPHP\UI\RichText\ListKind;
-use MyPHP\UI\RichText\Paragraph;
-use MyPHP\UI\RichText\ParagraphBox;
-use MyPHP\UI\RichText\ParagraphStyle;
-use MyPHP\UI\RichText\RichText;
-use MyPHP\UI\RichText\Run;
-use MyPHP\UI\RichText\Text;
-use MyPHP\UI\RichText\Theme;
-use MyPHP\UI\RichText\View;
+use MyPHP\UI\{Context, Key};
+use MyPHP\UI\RichText\{
+    Attributes,
+    Document,
+    Edit,
+    EditorOptions,
+    ListKind,
+    Paragraph,
+    ParagraphBox,
+    ParagraphStyle,
+    RichText,
+    Run,
+    Text,
+    Theme,
+    View
+};
 
 require_once __DIR__ . '/RichTextTest.php';
 

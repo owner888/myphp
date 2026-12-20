@@ -92,6 +92,18 @@ if ($hasMago) {
         same(0, $code, 'myphp fmt --stdin exits 0');
         same("<?php\n\n\$a = 1 + 2;\n", $formatted, 'myphp fmt --stdin writes formatted PHP to stdout');
 
+        // 2b. Default config preserves PHP group use imports (expand-use-groups = false).
+        [$code, $grouped] = $run(
+            ['fmt', '--stdin'],
+            $tmp,
+            "<?php\nuse MyPHP\\UI\\Declarative\\{AnyTransition, ColorValue, StrokeStyle, View};\n",
+        );
+        same(0, $code, 'myphp fmt --stdin preserves group use');
+        check(
+            str_contains($grouped, 'use MyPHP\UI\Declarative\{AnyTransition, ColorValue, StrokeStyle, View};'),
+            'myphp fmt keeps PHP group use imports by default',
+        );
+
         // 3. Project mago.toml is respected automatically.
         file_put_contents("$tmp/mago.toml", "php-version = \"8.5.0\"\n\n[formatter]\nsingle-quote = false\n");
         $dqFile = "$tmp/sub/quotes.php";

@@ -8,9 +8,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Menu;
-use MyPHP\MenuIcon;
-use MyPHP\MenuItem;
+use MyPHP\{Menu, MenuIcon, MenuItem};
 
 /** A PNG of $w × $h pixels of one color, made by hand. */
 function tinyPng(int $w, int $h, int $rgba = 0xff0000ff): string

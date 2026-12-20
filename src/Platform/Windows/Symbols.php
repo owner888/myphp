@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\Platform\Windows;
 
 use MyPHP\Logger;
-use MyPHP\Native\DWrite;
-use MyPHP\Native\Mem;
+use MyPHP\Native\{DWrite, Mem};
 use MyPHP\Platform;
 use MyPHP\Text\Style;
 

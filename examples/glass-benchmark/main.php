@@ -2,10 +2,8 @@
 
 declare(strict_types=1);
 
-use MyPHP\App;
+use MyPHP\{App, Window, WindowOptions};
 use MyPHP\UI\Content;
-use MyPHP\Window;
-use MyPHP\WindowOptions;
 
 class_exists(App::class) || (require __DIR__ . '/../../src/autoload.php');
 

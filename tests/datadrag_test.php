@@ -11,18 +11,8 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Transfer\Data;
-use MyPHP\Transfer\DragOptions;
-use MyPHP\Transfer\DropOptions;
-use MyPHP\Transfer\Format;
-use MyPHP\Transfer\Item;
-use MyPHP\Transfer\Offer;
-use MyPHP\Transfer\Operation;
-use MyPHP\Transfer\Representation;
-use MyPHP\Transfer\Result;
-use MyPHP\UI\Context;
-use MyPHP\UI\DataDragEvent;
-use MyPHP\UI\Image;
+use MyPHP\Transfer\{Data, DragOptions, DropOptions, Format, Item, Offer, Operation, Representation, Result};
+use MyPHP\UI\{Context, DataDragEvent, Image};
 
 /** Presses at (10, 10) and moves to (20, 20). */
 function beginNativeDrag(Headless $t): void

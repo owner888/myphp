@@ -5,11 +5,8 @@ declare(strict_types=1);
 namespace MyPHP\Data;
 
 use InvalidArgumentException;
-use MyPHP\App;
-use MyPHP\Logger;
-use MyPHP\PathName;
-use MyPHP\Plugins\Sqlite\DB;
-use MyPHP\Plugins\Sqlite\Sqlite;
+use MyPHP\{App, Logger, PathName};
+use MyPHP\Plugins\Sqlite\{DB, Sqlite};
 use RuntimeException;
 
 /**

@@ -3,12 +3,8 @@
 // The window's view of the state main.php makes, $this in it (Content::file): saved, it hot reloads.
 declare(strict_types=1);
 
-use MyPHP\Clipboard;
-use MyPHP\ClipboardOptions;
-use MyPHP\Transfer\Data;
-use MyPHP\Transfer\Drop;
-use MyPHP\Transfer\DropOptions;
-use MyPHP\Transfer\Format;
+use MyPHP\{Clipboard, ClipboardOptions};
+use MyPHP\Transfer\{Data, Drop, DropOptions, Format};
 
 // One note copied, dragged and dropped as text, HTML or lazy JSON, through the clipboard and drag and drop.
 return fn() => VStack(alignment: HorizontalAlignment::leading, spacing: 12)(

@@ -9,8 +9,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Catalog;
-use MyPHP\I18n;
+use MyPHP\{Catalog, I18n};
 use MyPHP\Native\I18nGen;
 
 $tmp = sys_get_temp_dir() . '/myphp-i18ngen-' . getmypid();

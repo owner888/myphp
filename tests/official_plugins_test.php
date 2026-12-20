@@ -8,10 +8,8 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Media\Opening;
-use MyPHP\Media\PlayerSettings;
-use MyPHP\PlayerPlugins\Plugin;
-use MyPHP\PlayerPlugins\Plugins;
+use MyPHP\Media\{Opening, PlayerSettings};
+use MyPHP\PlayerPlugins\{Plugin, Plugins};
 use MyPHP\UI\MediaPlayerState;
 
 $root = sys_get_temp_dir() . '/myphp-official-' . getmypid();

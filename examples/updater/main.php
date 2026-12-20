@@ -11,18 +11,11 @@
 // Run: myphp run -d macos examples/updater [--demo] [--native]
 declare(strict_types=1);
 
-use MyPHP\App;
-use MyPHP\Logger;
-use MyPHP\Menu;
-use MyPHP\MenuItem;
+use MyPHP\{App, Logger, Menu, MenuItem, Window, WindowOptions};
 use MyPHP\Native\Fibers;
 use MyPHP\Plugins\Updater\Native\Native;
-use MyPHP\Plugins\Updater\Options;
-use MyPHP\Plugins\Updater\Release;
-use MyPHP\Plugins\Updater\Updater;
+use MyPHP\Plugins\Updater\{Options, Release, Updater};
 use MyPHP\UI\Content;
-use MyPHP\Window;
-use MyPHP\WindowOptions;
 
 // MyPHP, and its declarative views (VStack, Text…): loaded already in a phone's app, whose launcher loads them
 class_exists(\MyPHP\App::class) || (require __DIR__ . '/../../src/autoload.php');

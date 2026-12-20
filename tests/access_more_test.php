@@ -8,11 +8,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\AccessNode;
-use MyPHP\UI\Context;
-use MyPHP\UI\ListState;
-use MyPHP\UI\Node;
-use MyPHP\UI\Role;
+use MyPHP\UI\{AccessNode, Context, ListState, Node, Role};
 
 // A frame that scrolled to a row built more rows around it than the next builds: assistive technology asks to see the last of them.
 $s = new ListState();

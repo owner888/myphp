@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Node;
-use MyPHP\UI\Span;
+use MyPHP\UI\{Context, Node, Span};
 
 /** What an editor shows of the text under the pointer, as State::$renderHover builds it: the diagnostics there, and what the app gave showHover. */
 final class HoverCard

@@ -9,15 +9,9 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Native\D3d;
-use MyPHP\Native\D3dShader;
-use MyPHP\UI\Atlas;
-use MyPHP\UI\Canvas;
-use MyPHP\UI\Context;
-use MyPHP\UI\ImageAtlas;
-use MyPHP\UI\Painter;
-use MyPHP\UI\Shader\Options;
-use MyPHP\UI\Shader\Shader;
+use MyPHP\Native\{D3d, D3dShader};
+use MyPHP\UI\{Atlas, Canvas, Context, ImageAtlas, Painter};
+use MyPHP\UI\Shader\{Options, Shader};
 
 (function (): void {
     if (PHP_OS_FAMILY !== 'Windows') {

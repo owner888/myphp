@@ -4,11 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Key;
-use MyPHP\UI\Node;
-use MyPHP\UI\Role;
-use MyPHP\UI\TextState;
+use MyPHP\UI\{Context, Key, Node, Role, TextState};
 
 /**
  * An editor's find bar, as State::$renderFindBar builds it (the reference implementation's

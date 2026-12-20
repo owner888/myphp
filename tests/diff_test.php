@@ -7,8 +7,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Editor\Diff;
-use MyPHP\UI\Editor\Hunk;
+use MyPHP\UI\Editor\{Diff, Hunk};
 
 /** Turns $a into $b with the hunks, checking that what they leave alone is the same on both sides; '' on success, else what is wrong. */
 function diffApply(array $a, array $b, array $hunks): string

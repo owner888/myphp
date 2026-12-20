@@ -8,18 +8,20 @@ declare(strict_types=1);
 namespace MyPHP\Tests;
 
 use MyPHP\Text\Params;
-use MyPHP\UI\RichText\Attachment;
-use MyPHP\UI\RichText\Attributes;
-use MyPHP\UI\RichText\Document;
-use MyPHP\UI\RichText\Edit;
-use MyPHP\UI\RichText\FormatState;
-use MyPHP\UI\RichText\ListKind;
-use MyPHP\UI\RichText\Paragraph;
-use MyPHP\UI\RichText\ParagraphStyle;
-use MyPHP\UI\RichText\RichPara;
-use MyPHP\UI\RichText\Run;
-use MyPHP\UI\RichText\Seq;
-use MyPHP\UI\RichText\Text;
+use MyPHP\UI\RichText\{
+    Attachment,
+    Attributes,
+    Document,
+    Edit,
+    FormatState,
+    ListKind,
+    Paragraph,
+    ParagraphStyle,
+    RichPara,
+    Run,
+    Seq,
+    Text
+};
 use Random\Engine\PcgOneseq128XslRr64;
 use Random\Randomizer;
 

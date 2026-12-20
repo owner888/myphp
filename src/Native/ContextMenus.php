@@ -4,10 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Native;
 
-use MyPHP\App;
-use MyPHP\ContextMenuEvent;
-use MyPHP\Menu;
-use MyPHP\MenuItem;
+use MyPHP\{App, ContextMenuEvent, Menu, MenuItem};
 
 /**
  * A page's context menu (the reference implementation's context_menu.go and darwin

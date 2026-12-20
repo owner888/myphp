@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\Native;
 
 use DateTimeImmutable;
-use MyPHP\App;
-use MyPHP\Cookie;
+use MyPHP\{App, Cookie};
 use RuntimeException;
 
 /**

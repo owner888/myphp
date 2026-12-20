@@ -7,16 +7,8 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Key;
-use MyPHP\UI\Markdown\Markdown;
-use MyPHP\UI\Markdown\Options;
-use MyPHP\UI\Markdown\Reveal;
-use MyPHP\UI\Markdown\RevealState;
-use MyPHP\UI\Markdown\RevealUnit;
-use MyPHP\UI\Markdown\Theme;
-use MyPHP\UI\Markdown\ViewState;
-use MyPHP\UI\Node;
+use MyPHP\UI\{Context, Key, Node};
+use MyPHP\UI\Markdown\{Markdown, Options, Reveal, RevealState, RevealUnit, Theme, ViewState};
 
 $sample =
     "# Title\n\nSome **bold** and a [link](https://go.dev), `code`.\n\n"

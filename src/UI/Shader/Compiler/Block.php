@@ -20,8 +20,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Shader\Compiler;
 
-use MyPHP\UI\Shader\Ir\Block as IrBlock;
-use MyPHP\UI\Shader\Ir\Type;
+use MyPHP\UI\Shader\Ir\{Block as IrBlock, Type};
 
 /**
  * A scope as the compiler parses it (shader.go's block): its variables,

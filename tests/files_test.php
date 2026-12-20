@@ -6,8 +6,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Key;
-use MyPHP\UI\Node;
+use MyPHP\UI\{Key, Node};
 
 $dir = realpath('/tmp') . '/myphp-files-' . getmypid(); // a short path: the breadcrumbs of macOS's temporary folder, nine deep, leave the toolbar no room to show them
 mkdir("$dir/Docs", 0777, true);

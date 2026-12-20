@@ -7,12 +7,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Editor\Buffer;
-use MyPHP\UI\Editor\Edit;
-use MyPHP\UI\Editor\Languages;
-use MyPHP\UI\Editor\Token;
-use MyPHP\UI\Editor\TokenHighlighter;
-use MyPHP\UI\Editor\Tokenizer;
+use MyPHP\UI\Editor\{Buffer, Edit, Languages, Token, TokenHighlighter, Tokenizer};
 
 $names = [
     'text',

@@ -12,14 +12,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Direction;
-use MyPHP\UI\Inspector;
-use MyPHP\UI\InspectorDetails;
-use MyPHP\UI\InspectorPanel;
-use MyPHP\UI\Key;
-use MyPHP\UI\Node;
-use MyPHP\UI\Theme;
+use MyPHP\UI\{Context, Direction, Inspector, InspectorDetails, InspectorPanel, Key, Node, Theme};
 
 /** A headless window of $view whose inspector can open, and the width the view had in its last frame. @return array{0: Headless, 1: \stdClass} */
 function inspected(\Closure $view, int $w = 1000, int $h = 600): array

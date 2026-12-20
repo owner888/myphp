@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\Tests;
 
 use MyPHP\App;
-use MyPHP\Platform\Android\Page;
-use MyPHP\Platform\Android\WebView;
-use MyPHP\Platform\Android\Window;
+use MyPHP\Platform\Android\{Page, WebView, Window};
 
 // The existing event-loop queue can hold the native operations without entering JNI in a headless test.
 $later = new \ReflectionProperty(App::class, 'later');

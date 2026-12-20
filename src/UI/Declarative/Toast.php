@@ -7,8 +7,7 @@ namespace MyPHP\UI\Declarative;
 use Color;
 use Font;
 use HorizontalAlignment;
-use MyPHP\UI\Context;
-use MyPHP\UI\Node;
+use MyPHP\UI\{Context, Node};
 use Weight;
 
 /**

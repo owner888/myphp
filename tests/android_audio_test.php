@@ -6,8 +6,7 @@ namespace MyPHP\Tests;
 
 use MyPHP\Audio\Device;
 use MyPHP\Native\AndroidAudio;
-use MyPHP\Platform\Android\Backend;
-use MyPHP\Platform\Android\Media;
+use MyPHP\Platform\Android\{Backend, Media};
 use MyPHP\Platform\Unsupported;
 
 // Selecting the Android media backend must not load an Android library until audio actually plays.

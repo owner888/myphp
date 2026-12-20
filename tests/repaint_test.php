@@ -11,8 +11,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Painter;
+use MyPHP\UI\{Context, Painter};
 
 // A drawing out of view is not painted, and asks for no frame.
 $draws = 0;

@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\Native\FileWatch;
 
 use Closure;
-use MyPHP\ErrWatchLimit;
-use MyPHP\FileEvent;
-use MyPHP\FileOp;
+use MyPHP\{ErrWatchLimit, FileEvent, FileOp};
 use RuntimeException;
 use Throwable;
 

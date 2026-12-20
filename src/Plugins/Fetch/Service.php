@@ -7,8 +7,7 @@ namespace MyPHP\Plugins\Fetch;
 use FFI;
 use FFI\CData;
 use Generator;
-use MyPHP\CallContext;
-use MyPHP\Channel;
+use MyPHP\{CallContext, Channel};
 use MyPHP\Native\Curl;
 use RuntimeException;
 

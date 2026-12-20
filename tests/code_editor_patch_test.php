@@ -6,8 +6,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Editor\DiffState;
-use MyPHP\UI\Editor\FilePatch;
+use MyPHP\UI\Editor\{DiffState, FilePatch};
 
 require_once __DIR__ . '/DiffTest.php';
 

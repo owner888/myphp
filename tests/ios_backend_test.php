@@ -15,24 +15,25 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\AboutPanelOptions;
-use MyPHP\App;
-use MyPHP\AppHandler;
-use MyPHP\Device;
-use MyPHP\DeviceType;
-use MyPHP\Dock;
-use MyPHP\Menu;
-use MyPHP\MenuItem;
+use MyPHP\{
+    AboutPanelOptions,
+    App,
+    AppHandler,
+    Device,
+    DeviceType,
+    Dock,
+    Menu,
+    MenuItem,
+    OpenDialogOptions,
+    PathName,
+    SaveDialogOptions,
+    SecretNotFound
+};
 use MyPHP\Native\Bundle;
-use MyPHP\OpenDialogOptions;
-use MyPHP\PathName;
 use MyPHP\Platform\Android\Secrets as AndroidSecrets;
 use MyPHP\Platform\iOS\Backend;
 use MyPHP\Platform\Unsupported;
-use MyPHP\SaveDialogOptions;
-use MyPHP\SecretNotFound;
-use MyPHP\UI\Content;
-use MyPHP\UI\TextState;
+use MyPHP\UI\{Content, TextState};
 
 (function (): void {
     $throwsUnsupported = function (\Closure $fn): bool {

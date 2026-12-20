@@ -9,12 +9,9 @@
 // Run: myphp run -d macos examples/glass
 declare(strict_types=1);
 
-use MyPHP\App;
+use MyPHP\{App, Window, WindowOptions};
 use MyPHP\Plugins\Glass\Glass;
-use MyPHP\UI\Content;
-use MyPHP\UI\Image;
-use MyPHP\Window;
-use MyPHP\WindowOptions;
+use MyPHP\UI\{Content, Image};
 
 // MyPHP, and its declarative views (VStack, Text…): loaded already in a phone's app, whose launcher loads them
 class_exists(\MyPHP\App::class) || (require __DIR__ . '/../../src/autoload.php');

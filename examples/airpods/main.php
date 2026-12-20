@@ -28,18 +28,18 @@ if (file_exists(__DIR__ . '/src/Native/LocalePolyfill.php')) {
     require_once __DIR__ . '/src/Native/LocalePolyfill.php';
 }
 
-use MyPHP\App;
-use MyPHP\Examples\Airpods\AacpProtocol;
-use MyPHP\Examples\Airpods\AirPodsBleBroadcast;
-use MyPHP\Examples\Airpods\AirPodsCrypto;
-use MyPHP\Examples\Airpods\AirPodsTransport;
-use MyPHP\Examples\Airpods\AndroidBluetoothTransport;
-use MyPHP\Examples\Airpods\HeadGestureDetector;
-use MyPHP\Examples\Airpods\L2capProbeResult;
-use MyPHP\Examples\Airpods\SimulatedAirPods4Transport;
+use MyPHP\{App, Window, WindowOptions};
+use MyPHP\Examples\Airpods\{
+    AacpProtocol,
+    AirPodsBleBroadcast,
+    AirPodsCrypto,
+    AirPodsTransport,
+    AndroidBluetoothTransport,
+    HeadGestureDetector,
+    L2capProbeResult,
+    SimulatedAirPods4Transport
+};
 use MyPHP\UI\Content;
-use MyPHP\Window;
-use MyPHP\WindowOptions;
 
 spl_autoload_register(function ($c) {
     if (str_starts_with($c, 'MyPHP\\') && !str_starts_with($c, 'MyPHP\\Examples\\')) {

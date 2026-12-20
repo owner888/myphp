@@ -8,12 +8,8 @@
 // bitmap another app put there read as a PNG; what plays in the system's media controls.
 declare(strict_types=1);
 
-use MyPHP\App;
-use MyPHP\GlobalShortcut;
-use MyPHP\Notification;
-use MyPHP\NotificationOptions;
-use MyPHP\Platform\Windows\Backend;
-use MyPHP\Platform\Windows\Win32;
+use MyPHP\{App, GlobalShortcut, Notification, NotificationOptions};
+use MyPHP\Platform\Windows\{Backend, Win32};
 
 require __DIR__ . '/../../src/autoload.php';
 

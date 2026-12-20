@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Game;
 
-use MyPHP\UI\Key;
-use MyPHP\UI\Painter;
+use MyPHP\UI\{Key, Painter};
 
 /**
  * On-screen virtual handheld controller (D-Pad / Analog Stick + A, B, Start, Select buttons)

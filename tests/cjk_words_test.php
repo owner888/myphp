@@ -10,8 +10,7 @@ declare(strict_types=1);
 namespace MyPHP\Tests;
 
 use MyPHP\Text\Boundaries;
-use MyPHP\UI\Markdown\RevealState;
-use MyPHP\UI\Markdown\RevealUnit;
+use MyPHP\UI\Markdown\{RevealState, RevealUnit};
 use MyPHP\UI\TextState;
 
 $cps = fn(string $s): array => array_map('mb_ord', mb_str_split($s, 1, 'UTF-8'));

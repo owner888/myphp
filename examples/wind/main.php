@@ -20,19 +20,9 @@
 // Run: myphp run -d macos examples/wind
 declare(strict_types=1);
 
-use MyPHP\App;
-use MyPHP\UI\Canvas;
-use MyPHP\UI\Content;
-use MyPHP\UI\Context;
-use MyPHP\UI\Easing;
-use MyPHP\UI\Image;
-use MyPHP\UI\Painter;
-use MyPHP\UI\Shader\Options;
-use MyPHP\UI\Shader\Shader;
-use MyPHP\UI\TextState;
-use MyPHP\UI\TextStyle;
-use MyPHP\Window;
-use MyPHP\WindowOptions;
+use MyPHP\{App, Window, WindowOptions};
+use MyPHP\UI\{Canvas, Content, Context, Easing, Image, Painter, TextState, TextStyle};
+use MyPHP\UI\Shader\{Options, Shader};
 
 // MyPHP, and its declarative views (VStack, Text…): loaded already in a phone's app, whose launcher loads them
 class_exists(\MyPHP\App::class) || (require __DIR__ . '/../../src/autoload.php');

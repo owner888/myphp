@@ -12,12 +12,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\LinearGradient;
-use MyPHP\UI\Oklch;
-use MyPHP\UI\Span;
-use MyPHP\UI\Theme;
-use MyPHP\UI\WideColor;
+use MyPHP\UI\{Context, LinearGradient, Oklch, Span, Theme, WideColor};
 
 $wideGreen = Oklch::rgb(0.85, 0.3, 145);
 $bytes = fn(int $c): array => [($c >> 16) & 255, ($c >> 8) & 255, $c & 255];

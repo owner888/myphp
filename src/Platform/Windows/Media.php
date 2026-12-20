@@ -5,19 +5,20 @@ declare(strict_types=1);
 namespace MyPHP\Platform\Windows;
 
 use Closure;
-use MyPHP\Media\Player;
-use MyPHP\Media\Track;
-use MyPHP\Native\Av;
-use MyPHP\Native\AvDecoder;
-use MyPHP\Native\AvReader;
-use MyPHP\Native\AvRenderers;
-use MyPHP\Native\AvThumbnails;
-use MyPHP\Native\MediaHost;
-use MyPHP\Native\MediaTicker;
-use MyPHP\Native\Sound;
-use MyPHP\Native\SoundDevice;
-use MyPHP\Native\Wasapi;
-use MyPHP\Native\Wic;
+use MyPHP\Media\{Player, Track};
+use MyPHP\Native\{
+    Av,
+    AvDecoder,
+    AvReader,
+    AvRenderers,
+    AvThumbnails,
+    MediaHost,
+    MediaTicker,
+    Sound,
+    SoundDevice,
+    Wasapi,
+    Wic
+};
 use MyPHP\Platform;
 
 /**

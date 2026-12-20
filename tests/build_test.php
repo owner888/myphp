@@ -12,18 +12,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Native\Build\Codesign;
-use MyPHP\Native\Build\Deb;
-use MyPHP\Native\Build\Dmg;
-use MyPHP\Native\Build\DsStore;
-use MyPHP\Native\Build\Icns;
-use MyPHP\Native\Build\Linux;
-use MyPHP\Native\Build\MachO;
-use MyPHP\Native\Build\Pkgbuild;
-use MyPHP\Native\Build\Png;
-use MyPHP\Native\Build\Resources;
-use MyPHP\Native\Build\S3;
-use MyPHP\Native\Build\Upload;
+use MyPHP\Native\Build\{Codesign, Deb, Dmg, DsStore, Icns, Linux, MachO, Pkgbuild, Png, Resources, S3, Upload};
 
 if (PHP_OS_FAMILY === 'Windows') { // the bundles of macOS and Linux, their links and modes; Windows's build comes with its stage
     echo "  skipped on Windows\n";

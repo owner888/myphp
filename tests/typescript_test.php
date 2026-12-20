@@ -7,9 +7,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\CallContext;
-use MyPHP\Ipc;
-use MyPHP\TypeScript;
+use MyPHP\{CallContext, Ipc, TypeScript};
 
 /** Which todos show. */
 enum TsFilter: string

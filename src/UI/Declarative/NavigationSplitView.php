@@ -4,11 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Image;
-use MyPHP\UI\Node;
-use MyPHP\UI\Role;
-use MyPHP\UI\Router;
+use MyPHP\UI\{Context, Image, Node, Role, Router};
 
 /**
  * NavigationSplitView, as SwiftUI's: a sidebar beside the detail. The

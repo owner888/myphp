@@ -12,11 +12,9 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Media\Player;
-use MyPHP\Media\Subtitles;
+use MyPHP\Media\{Player, Subtitles};
 use MyPHP\MenuItem;
-use MyPHP\UI\MediaPlayerMenus;
-use MyPHP\UI\MediaPlayerState;
+use MyPHP\UI\{MediaPlayerMenus, MediaPlayerState};
 
 $find = function (array $items, string $id) use (&$find): ?MenuItem {
     foreach ($items as $it) {

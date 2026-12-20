@@ -7,17 +7,8 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\CallContext;
-use MyPHP\ChannelWait;
-use MyPHP\ErrWatchLimit;
-use MyPHP\FileEvent;
-use MyPHP\FileOp;
-use MyPHP\FileWatchOptions;
-use MyPHP\Plugins\Watch\Options;
-use MyPHP\Plugins\Watch\Request;
-use MyPHP\Plugins\Watch\Root;
-use MyPHP\Plugins\Watch\Service;
-use MyPHP\Plugins\Watch\Watch;
+use MyPHP\{CallContext, ChannelWait, ErrWatchLimit, FileEvent, FileOp, FileWatchOptions};
+use MyPHP\Plugins\Watch\{Options, Request, Root, Service, Watch};
 
 /** A watcher whose batches the test gives. */
 final class FakeWatcher

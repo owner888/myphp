@@ -4,16 +4,9 @@ declare(strict_types=1);
 
 namespace MyPHP\Platform\Darwin;
 
-use MyPHP\Native\Carbon;
-use MyPHP\Native\CoreText;
-use MyPHP\Native\Metal;
-use MyPHP\Native\ObjC;
+use MyPHP\Native\{Carbon, CoreText, Metal, ObjC};
 use MyPHP\Platform;
-use MyPHP\Platform\Accelerator;
-use MyPHP\Platform\AppHandler;
-use MyPHP\Platform\Menu;
-use MyPHP\Platform\MenuItem;
-use MyPHP\Platform\TrayHandler;
+use MyPHP\Platform\{Accelerator, AppHandler, Menu, MenuItem, TrayHandler};
 
 /** The macOS backend: Cocoa, WebKit and Metal over the Objective-C runtime. */
 final class Backend implements Platform\Backend

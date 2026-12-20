@@ -7,18 +7,20 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\AccessNode;
-use MyPHP\UI\Animation;
-use MyPHP\UI\Context;
-use MyPHP\UI\Easing;
-use MyPHP\UI\Key;
-use MyPHP\UI\Node;
-use MyPHP\UI\Role;
-use MyPHP\UI\Route;
-use MyPHP\UI\RouteEntry;
-use MyPHP\UI\Router;
-use MyPHP\UI\ScrollState;
-use MyPHP\UI\TextState;
+use MyPHP\UI\{
+    AccessNode,
+    Animation,
+    Context,
+    Easing,
+    Key,
+    Node,
+    Role,
+    Route,
+    RouteEntry,
+    Router,
+    ScrollState,
+    TextState
+};
 
 // Matching.
 $route = fn(string $p) => new Route(new Router(), new RouteEntry($p), segments: Router::pathParts($p));

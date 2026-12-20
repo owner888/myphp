@@ -9,19 +9,9 @@
 // Run: myphp run -d android examples/mobile   (ios, macos)
 declare(strict_types=1);
 
-use MyPHP\App;
-use MyPHP\Dialog;
-use MyPHP\FileFilter;
-use MyPHP\Haptics;
-use MyPHP\Http;
-use MyPHP\Native\Jni;
-use MyPHP\Native\ObjC;
-use MyPHP\OpenDialogOptions;
-use MyPHP\UI\Content;
-use MyPHP\UI\Image;
-use MyPHP\UI\SVG;
-use MyPHP\Window;
-use MyPHP\WindowOptions;
+use MyPHP\{App, Dialog, FileFilter, Haptics, Http, OpenDialogOptions, Window, WindowOptions};
+use MyPHP\Native\{Jni, ObjC};
+use MyPHP\UI\{Content, Image, SVG};
 
 // MyPHP, and its declarative views (VStack, Text…): loaded already in a phone's app, whose launcher loads them
 class_exists(\MyPHP\App::class) || (require __DIR__ . '/../../src/autoload.php');

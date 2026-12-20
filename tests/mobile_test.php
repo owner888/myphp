@@ -10,10 +10,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Node;
-use MyPHP\UI\Router;
-use MyPHP\UI\SVG;
+use MyPHP\UI\{Context, Node, Router, SVG};
 
 $icon = SVG::parse(
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20"/></svg>',

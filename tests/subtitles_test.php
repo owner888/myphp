@@ -12,16 +12,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Media\Ass;
-use MyPHP\Media\AssLine;
-use MyPHP\Media\AssRun;
-use MyPHP\Media\Cues;
-use MyPHP\Media\Matroska;
-use MyPHP\Media\Pgs;
-use MyPHP\Media\SubtitlePicture;
-use MyPHP\Media\Subtitles;
-use MyPHP\Media\Track;
-use MyPHP\Media\VobSub;
+use MyPHP\Media\{Ass, AssLine, AssRun, Cues, Matroska, Pgs, SubtitlePicture, Subtitles, Track, VobSub};
 
 $subs = function (string $ext, string $bytes): array {
     $f = sys_get_temp_dir() . '/myphp-subs-' . getmypid() . ".$ext";

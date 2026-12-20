@@ -12,19 +12,9 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Media\AudioFilters;
-use MyPHP\Media\Filter;
-use MyPHP\Media\FilterPresets;
-use MyPHP\Media\Lut3d;
-use MyPHP\Media\Picture;
-use MyPHP\Media\Player;
-use MyPHP\Media\PlayerSettings;
-use MyPHP\Media\VideoFilters;
+use MyPHP\Media\{AudioFilters, Filter, FilterPresets, Lut3d, Picture, Player, PlayerSettings, VideoFilters};
 use MyPHP\MenuItem;
-use MyPHP\UI\Context;
-use MyPHP\UI\MediaPlayerFilters;
-use MyPHP\UI\MediaPlayerMenus;
-use MyPHP\UI\MediaPlayerState;
+use MyPHP\UI\{Context, MediaPlayerFilters, MediaPlayerMenus, MediaPlayerState};
 
 // mpv's strings: a label, a name, parameters by place (crop's w:h:x:y) or name; a lavfi's graph; the same filter whatever its parameters' order.
 $f = Filter::parse('@iina_crop:crop=1280:536:0:92');

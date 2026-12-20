@@ -4,20 +4,9 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\RichText;
 
-use MyPHP\Text\Layout;
-use MyPHP\Text\Params;
-use MyPHP\Text\System;
-use MyPHP\UI\AccessNode;
-use MyPHP\UI\Context;
-use MyPHP\UI\Editor\Rope;
-use MyPHP\UI\Editor\RopeText;
-use MyPHP\UI\Node;
-use MyPHP\UI\Painter;
-use MyPHP\UI\Role;
-use MyPHP\UI\Runtime;
-use MyPHP\UI\TextInputClient;
-use MyPHP\UI\TextInputRange;
-use MyPHP\UI\Theme as UITheme;
+use MyPHP\Text\{Layout, Params, System};
+use MyPHP\UI\{AccessNode, Context, Node, Painter, Role, Runtime, TextInputClient, TextInputRange, Theme as UITheme};
+use MyPHP\UI\Editor\{Rope, RopeText};
 
 /**
  * The state of an editor: the text it shows, which

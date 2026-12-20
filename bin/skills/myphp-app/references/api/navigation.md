@@ -24,28 +24,28 @@ Global aliases: `NavigationPath` = `MyPHP\UI\Router`.
 - `public function tag(mixed $value): static;`
 - `public function safeAreaInset(\Edge $edge = \Edge::bottom, ?Closure $content = null): static;`
 
-## `MyPHP\UI\Declarative\NavigationStack` (`src/UI/Declarative/NavigationStack.php:27`)
+## `MyPHP\UI\Declarative\NavigationStack` (`src/UI/Declarative/NavigationStack.php:21`)
 - `public function __invoke(View|Closure|array|null ...$content): static;` — The root view.
 - `public static function args(Closure $fn, Route $r, string $pattern): array;` — The arguments of page $fn: the parts of the path $pattern named, by name and type, and the Route by its type. @return list<mixed>
 - `public function navigationDestination(string $for, string|Closure $destination): static;` — The page of the paths $for matches ('/notes/{id}'): $destination a view file, or a closure, given the parts the pattern names by name and type, and the Route by its type: fn(int $id) => NoteView(…).
 
-## `MyPHP\UI\Declarative\NavigationSplitView` (`src/UI/Declarative/NavigationSplitView.php:25`)
+## `MyPHP\UI\Declarative\NavigationSplitView` (`src/UI/Declarative/NavigationSplitView.php:21`)
 - `public function bottomAccessory(?\Closure $content): static;`
 
-## `MyPHP\UI\Declarative\TabView` (`src/UI/Declarative/TabView.php:22`)
+## `MyPHP\UI\Declarative\TabView` (`src/UI/Declarative/TabView.php:21`)
 - `public function __invoke(Tab|TabSection ...$items): static;`
 - `public function bottomAccessory(?\Closure $content): static;`
 - `public function tabBarMinimizeBehavior(\TabBarMinimizeBehavior $behavior): static;` — Whether a phone's tab bar shrinks to the chosen tab as the page scrolls down (onScrollDown) or up, as iOS 26's; a tap on it, or the page back at its top, brings it back.
 - `public function tabViewStyle(\TabViewStyle $style): static;` — How the tabs show: automatic, across the top on a desktop; sidebarAdaptable, a sidebar there, as SwiftUI's.
 
-## `MyPHP\UI\Declarative\Tab` (`src/UI/Declarative/Tab.php:19`)
+## `MyPHP\UI\Declarative\Tab` (`src/UI/Declarative/Tab.php:17`)
 - `public function __invoke(View|Closure|array|null ...$content): static;`
 
 ## `MyPHP\UI\Declarative\TabSection` (`src/UI/Declarative/TabSection.php:11`)
 TabSection, as SwiftUI's: tabs grouped under a title in a TabView's sidebar (and in the list a phone's "More" tab shows of the tabs its bar has no room for). In the bar they are tabs like the others.
 - `public function __invoke(Tab ...$tabs): static;`
 
-## `MyPHP\UI\Declarative\Group` (`src/UI/Declarative/Group.php:12`)
+## `MyPHP\UI\Declarative\Group` (`src/UI/Declarative/Group.php:11`)
 Group, as SwiftUI's: views together for the modifiers that flow down (font, foregroundStyle…), laid out by the stack around them.
 - `public function __invoke(View|Closure|array|null ...$content): static;`
 - `public function isLeading(): bool;`

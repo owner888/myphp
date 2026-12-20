@@ -5,10 +5,7 @@ declare(strict_types=1);
 namespace MyPHP;
 
 use Closure;
-use MyPHP\Transfer\Data;
-use MyPHP\Transfer\Format;
-use MyPHP\Transfer\Operation;
-use MyPHP\Transfer\Result;
+use MyPHP\Transfer\{Data, Format, Operation, Result};
 use MyPHP\UI\DataDragEvent;
 
 /**

@@ -5,10 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Declarative;
 
 use Closure;
-use MyPHP\UI\Context;
-use MyPHP\UI\ListState;
-use MyPHP\UI\Node;
-use MyPHP\UI\Selection;
+use MyPHP\UI\{Context, ListState, Node, Selection};
 
 /**
  * ListView, SwiftUI's List (list is PHP's): rows one under the other,

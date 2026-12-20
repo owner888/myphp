@@ -8,10 +8,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Svg\Doc;
-use MyPHP\UI\Svg\Matrix;
-use MyPHP\UI\Svg\Path;
-use MyPHP\UI\Svg\Style;
+use MyPHP\UI\Svg\{Doc, Matrix, Path, Style};
 
 /** The pixel at (x, y) of a drawing $w wide: premultiplied [r, g, b, a]. */
 $px = fn(array $pix, int $w, int $x, int $y) => array_slice($pix, (($y * $w) + $x) * 4, 4);

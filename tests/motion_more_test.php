@@ -9,14 +9,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Animation;
-use MyPHP\UI\Context;
-use MyPHP\UI\DisplayList;
-use MyPHP\UI\Easing;
-use MyPHP\UI\ElementTransition;
-use MyPHP\UI\ListState;
-use MyPHP\UI\Node;
-use MyPHP\UI\ScrollState;
+use MyPHP\UI\{Animation, Context, DisplayList, Easing, ElementTransition, ListState, Node, ScrollState};
 
 // A scroll to 500 in 100 ms, linear: halfway at 50 ms, there at 110 and still; to the end, the user scrolling stops it.
 $feed = new ScrollState();

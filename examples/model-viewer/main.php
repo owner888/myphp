@@ -9,21 +9,10 @@ declare(strict_types=1);
 // - Trigger 3D GPU-instanced Particle Bursts and export high-res Offscreen 3D PNG snapshots
 // Run: myphp run -d macos|windows|linux|ios|android examples/model-viewer
 
-use MyPHP\App;
-use MyPHP\FileDropEvent;
-use MyPHP\Plugins\Scene\Animator3D;
-use MyPHP\Plugins\Scene\Camera3D;
-use MyPHP\Plugins\Scene\Entity;
-use MyPHP\Plugins\Scene\Material;
+use MyPHP\{App, FileDropEvent, Window, WindowOptions};
+use MyPHP\Plugins\Scene\{Animator3D, Camera3D, Entity, Material, Mesh, ParticleEmitter3D, PointLight, Scene, Tween3D};
 use MyPHP\Plugins\Scene\Math\Vec3;
-use MyPHP\Plugins\Scene\Mesh;
-use MyPHP\Plugins\Scene\ParticleEmitter3D;
-use MyPHP\Plugins\Scene\PointLight;
-use MyPHP\Plugins\Scene\Scene;
-use MyPHP\Plugins\Scene\Tween3D;
 use MyPHP\UI\Content;
-use MyPHP\Window;
-use MyPHP\WindowOptions;
 
 class_exists(\MyPHP\App::class) || (require __DIR__ . '/../../src/autoload.php');
 

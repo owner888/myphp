@@ -4,12 +4,8 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
 
-use MyPHP\App;
-use MyPHP\Dialog;
-use MyPHP\FileFilter;
-use MyPHP\OpenDialogOptions;
-use MyPHP\UI\Context;
-use MyPHP\UI\Node;
+use MyPHP\{App, Dialog, FileFilter, OpenDialogOptions};
+use MyPHP\UI\{Context, Node};
 
 /**
  * PhotosPicker, as SwiftUI's PhotosUI PhotosPicker: opens the system photo

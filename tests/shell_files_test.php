@@ -7,9 +7,8 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\InstalledApp;
+use MyPHP\{InstalledApp, Shell};
 use MyPHP\Platform\Unsupported;
-use MyPHP\Shell;
 
 if (PHP_OS_FAMILY !== 'Darwin') {
     $refused = [];

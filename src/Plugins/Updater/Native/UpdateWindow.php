@@ -6,18 +6,8 @@ namespace MyPHP\Plugins\Updater\Native;
 
 use Closure;
 use MyPHP\App;
-use MyPHP\Plugins\Updater\Checker;
-use MyPHP\Plugins\Updater\Session;
-use MyPHP\Plugins\Updater\Text;
-use MyPHP\UI\Content;
-use MyPHP\UI\Context;
-use MyPHP\UI\Font;
-use MyPHP\UI\Image;
-use MyPHP\UI\Key;
-use MyPHP\UI\Node;
-use MyPHP\UI\ScrollState;
-use MyPHP\UI\Span;
-use MyPHP\UI\Theme;
+use MyPHP\Plugins\Updater\{Checker, Session, Text};
+use MyPHP\UI\{Content, Context, Font, Image, Key, Node, ScrollState, Span, Theme};
 use RuntimeException;
 
 /**

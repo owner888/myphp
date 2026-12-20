@@ -6,8 +6,7 @@ namespace MyPHP\Audio;
 
 use InvalidArgumentException;
 use MyPHP\App;
-use MyPHP\Native\AudioDevices;
-use MyPHP\Native\AudioQueuePcmOutput;
+use MyPHP\Native\{AudioDevices, AudioQueuePcmOutput};
 use RuntimeException;
 
 /** PCM16 playback pinned to a selected Core Audio output, without changing the system default (macOS). */

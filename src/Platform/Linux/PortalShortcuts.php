@@ -9,9 +9,7 @@ use FFI;
 use FFI\CData;
 use MyPHP\Logger;
 use MyPHP\Native\Mem;
-use MyPHP\Platform\Accelerator;
-use MyPHP\Platform\AppHandler;
-use MyPHP\Platform\Unsupported;
+use MyPHP\Platform\{Accelerator, AppHandler, Unsupported};
 use RuntimeException;
 
 /**

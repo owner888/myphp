@@ -8,9 +8,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Node;
-use MyPHP\UI\Theme;
+use MyPHP\UI\{Context, Node, Theme};
 
 // Widgets grow with the spacing; none is the default's.
 $measure = function (float $spacing): array {

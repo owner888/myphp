@@ -17,14 +17,14 @@ Generated for MyPHP 1.217.1. Do not edit generated declarations. `D\` = `MyPHP\U
 - `public function interactiveDismissDisabled(bool $isDisabled = true): static;` — Prevents a sheet from being dismissed by tapping outside, dragging down or pressing Escape, as SwiftUI's interactiveDismissDisabled.
 - `public function contextMenu(View|array|Closure|null ...$items): static;` — The menu a secondary click on the view opens: Buttons, Toggles, Dividers, Sections and Menus, as SwiftUI's contextMenu.
 
-## `MyPHP\UI\Declarative\Menu` (`src/UI/Declarative/Menu.php:16`)
+## `MyPHP\UI\Declarative\Menu` (`src/UI/Declarative/Menu.php:14`)
 - `public function __invoke(View|array|null ...$content): static;` — The items.
 
-## `MyPHP\UI\Declarative\DisclosureGroup` (`src/UI/Declarative/DisclosureGroup.php:12`)
+## `MyPHP\UI\Declarative\DisclosureGroup` (`src/UI/Declarative/DisclosureGroup.php:11`)
 DisclosureGroup, as SwiftUI's: $title, and its content shown while expanded: $isExpanded when bound, else kept by the group itself.
 - `public function __invoke(View|Closure|array|null ...$content): static;` — The content.
 
-## `MyPHP\UI\Declarative\TextField` (`src/UI/Declarative/TextField.php:20`)
+## `MyPHP\UI\Declarative\TextField` (`src/UI/Declarative/TextField.php:17`)
 - `public function autocorrectionDisabled(bool $disable = true): static;` — Keeps the keyboard from correcting and suggesting words, as SwiftUI's autocorrectionDisabled.
 - `public function keyboardType(\KeyboardType|string $type): static;`
 - `public function onKeyPress(\KeyEquivalent|string $key, Closure $action): static;`

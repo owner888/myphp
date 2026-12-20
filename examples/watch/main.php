@@ -9,14 +9,8 @@
 // Run: myphp run -d macos examples/watch [folder]
 declare(strict_types=1);
 
-use MyPHP\App;
-use MyPHP\Ipc;
-use MyPHP\PathName;
-use MyPHP\Plugins\Watch\Options;
-use MyPHP\Plugins\Watch\Root;
-use MyPHP\Plugins\Watch\Watch;
-use MyPHP\Window;
-use MyPHP\WindowOptions;
+use MyPHP\{App, Ipc, PathName, Window, WindowOptions};
+use MyPHP\Plugins\Watch\{Options, Root, Watch};
 
 // MyPHP, and its declarative views (VStack, Text…): loaded already in a phone's app, whose launcher loads them
 class_exists(\MyPHP\App::class) || (require __DIR__ . '/../../src/autoload.php');

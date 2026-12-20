@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\UI;
 
 use Closure;
-use MyPHP\App;
-use MyPHP\Logger;
-use MyPHP\Window;
+use MyPHP\{App, Logger, Window};
 use PhpToken;
 
 /**

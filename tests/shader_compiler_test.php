@@ -9,10 +9,8 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Shader\Compiler\Compiler;
-use MyPHP\UI\Shader\Compiler\ParseError;
-use MyPHP\UI\Shader\Syntax\Parser;
-use MyPHP\UI\Shader\Syntax\SyntaxError;
+use MyPHP\UI\Shader\Compiler\{Compiler, ParseError};
+use MyPHP\UI\Shader\Syntax\{Parser, SyntaxError};
 
 require_once __DIR__ . '/ShaderOracle.php';
 

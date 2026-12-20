@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\RichText;
 
 use MyPHP\UI\Editor\Rope;
-use MyPHP\UI\TextInputRange;
-use MyPHP\UI\TextInputSelection;
-use MyPHP\UI\TextState;
+use MyPHP\UI\{TextInputRange, TextInputSelection, TextState};
 
 /**
  * The editor as the client of the system's input methods (the reference implementation's richtext

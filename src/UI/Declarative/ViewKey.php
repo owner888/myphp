@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
 
-use MyPHP\UI\Image;
-use MyPHP\UI\SVG;
+use MyPHP\UI\{Image, SVG};
 
 /**
  * What a view is, as a value to compare with the frame before's (SwiftUI's

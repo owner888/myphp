@@ -9,10 +9,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\AccessNode;
-use MyPHP\UI\Context;
-use MyPHP\UI\Cursor;
-use MyPHP\UI\Role;
+use MyPHP\UI\{AccessNode, Context, Cursor, Role};
 
 $url = 'https://example.com/guide';
 $para = null;

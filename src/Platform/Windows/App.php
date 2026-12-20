@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\Platform\Windows;
 
 use FFI;
-use MyPHP\AboutPanelOptions;
-use MyPHP\ActivationPolicy;
+use MyPHP\{AboutPanelOptions, ActivationPolicy};
 use MyPHP\Platform;
 use MyPHP\Platform\Menu;
 

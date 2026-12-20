@@ -6,9 +6,7 @@ namespace MyPHP\Media;
 
 use FFI;
 use FFI\CData;
-use MyPHP\Native\Curl;
-use MyPHP\Native\CurlLoop;
-use MyPHP\Native\Mem;
+use MyPHP\Native\{Curl, CurlLoop, Mem};
 use RuntimeException;
 
 /**

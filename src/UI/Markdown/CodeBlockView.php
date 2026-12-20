@@ -4,11 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Markdown;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Direction;
-use MyPHP\UI\Node;
-use MyPHP\UI\Role;
-use MyPHP\UI\SVG;
+use MyPHP\UI\{Context, Direction, Node, Role, SVG};
 
 /** A code block as Options::$codeBlock and Options::$code build it. */
 final class CodeBlockView

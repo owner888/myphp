@@ -5,10 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\Native;
 
 use Closure;
-use MyPHP\App;
-use MyPHP\Protocol;
-use MyPHP\ProtocolRequest;
-use MyPHP\ProtocolResponse;
+use MyPHP\{App, Protocol, ProtocolRequest, ProtocolResponse};
 
 /**
  * The app's frontend, its web UI. Windows load it

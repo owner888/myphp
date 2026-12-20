@@ -7,24 +7,25 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Editor\BracketMatcher;
-use MyPHP\UI\Editor\Buffer;
-use MyPHP\UI\Editor\Change;
-use MyPHP\UI\Editor\Command;
-use MyPHP\UI\Editor\Folder;
-use MyPHP\UI\Editor\Highlighter;
-use MyPHP\UI\Editor\Indenter;
-use MyPHP\UI\Editor\IndentStyle;
-use MyPHP\UI\Editor\Language;
-use MyPHP\UI\Editor\Languages;
-use MyPHP\UI\Editor\Range;
-use MyPHP\UI\Editor\Snapshot;
-use MyPHP\UI\Editor\State;
-use MyPHP\UI\Editor\SyntaxSelector;
-use MyPHP\UI\Editor\Token;
-use MyPHP\UI\Editor\TokenHighlighter;
-use MyPHP\UI\Key;
+use MyPHP\UI\{Context, Key};
+use MyPHP\UI\Editor\{
+    BracketMatcher,
+    Buffer,
+    Change,
+    Command,
+    Folder,
+    Highlighter,
+    Indenter,
+    IndentStyle,
+    Language,
+    Languages,
+    Range,
+    Snapshot,
+    State,
+    SyntaxSelector,
+    Token,
+    TokenHighlighter
+};
 
 require_once __DIR__ . '/EditorTest.php';
 

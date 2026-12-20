@@ -4,22 +4,9 @@ declare(strict_types=1);
 
 namespace MyPHP;
 
-use MyPHP\Native\FitContent;
-use MyPHP\Native\WindowStates;
-use MyPHP\Transfer\Data;
-use MyPHP\Transfer\DragOptions;
-use MyPHP\Transfer\Format;
-use MyPHP\Transfer\Operation;
-use MyPHP\Transfer\Result;
-use MyPHP\UI\Context;
-use MyPHP\UI\DataDragEvent;
-use MyPHP\UI\DisplayList;
-use MyPHP\UI\Image;
-use MyPHP\UI\Input;
-use MyPHP\UI\Key;
-use MyPHP\UI\Layout;
-use MyPHP\UI\Painter;
-use MyPHP\UI\Runtime;
+use MyPHP\Native\{FitContent, WindowStates};
+use MyPHP\Transfer\{Data, DragOptions, Format, Operation, Result};
+use MyPHP\UI\{Context, DataDragEvent, DisplayList, Image, Input, Key, Layout, Painter, Runtime};
 use RuntimeException;
 
 /**

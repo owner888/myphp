@@ -13,13 +13,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Animation;
-use MyPHP\UI\Context;
-use MyPHP\UI\Key;
-use MyPHP\UI\ListState;
-use MyPHP\UI\Node;
-use MyPHP\UI\Scrollbar;
-use MyPHP\UI\ScrollState;
+use MyPHP\UI\{Animation, Context, Key, ListState, Node, Scrollbar, ScrollState};
 
 require_once __DIR__ . '/ListTest.php';
 

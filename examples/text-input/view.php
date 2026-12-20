@@ -3,9 +3,7 @@
 // The window's view of the state main.php makes, $this in it (Content::file): saved, it hot reloads.
 declare(strict_types=1);
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Role;
-use MyPHP\UI\TextStyle;
+use MyPHP\UI\{Context, Role, TextStyle};
 
 // The field is the example's own — its storage, its caret, its drawing — over the system's text services (input
 // methods, the Edit menu), as an NSView with NSTextInputClient in a representable.

@@ -8,12 +8,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Animation;
-use MyPHP\UI\Context;
-use MyPHP\UI\Easing;
-use MyPHP\UI\ElementTransition;
-use MyPHP\UI\Node;
-use MyPHP\UI\TransitionMotion;
+use MyPHP\UI\{Animation, Context, Easing, ElementTransition, Node, TransitionMotion};
 
 /** A harness whose frames happen at $now, nanoseconds, that the test moves on. */
 function clockTester(\Closure $view, ?int &$now, float $w, float $h): Headless

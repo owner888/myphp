@@ -7,8 +7,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Channel;
-use MyPHP\ChannelClosed;
+use MyPHP\{Channel, ChannelClosed};
 
 (function () {
     $sent = [];

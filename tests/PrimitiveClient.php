@@ -5,10 +5,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\TextInputClient;
-use MyPHP\UI\TextInputRange;
-use MyPHP\UI\TextInputSelection;
-use MyPHP\UI\TextState;
+use MyPHP\UI\{TextInputClient, TextInputRange, TextInputSelection, TextState};
 
 /** A document of the test's, as the reference implementation's primitiveClient: UTF-16 ranges over $text. */
 final class PrimitiveClient implements TextInputClient

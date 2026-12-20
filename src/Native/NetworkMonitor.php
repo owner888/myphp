@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\Native;
 
 use FFI;
-use MyPHP\App;
-use MyPHP\NetworkStatus;
+use MyPHP\{App, NetworkStatus};
 
 /**
  * The app's one path monitor of Network.framework (the reference implementation's darwin

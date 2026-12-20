@@ -20,8 +20,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Shader\Compiler;
 
-use MyPHP\UI\Shader\Ir\Constant;
-use MyPHP\UI\Shader\Ir\Type;
+use MyPHP\UI\Shader\Ir\{Constant, Type};
 
 /** A declared constant (shader.go's constant), of type none while it is untyped. @internal */
 final class NamedConstant

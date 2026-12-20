@@ -10,14 +10,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\BorderStyle;
-use MyPHP\UI\Context;
-use MyPHP\UI\Cursor;
-use MyPHP\UI\DisplayList;
-use MyPHP\UI\LinearGradient;
-use MyPHP\UI\Node;
-use MyPHP\UI\Scrollbar;
-use MyPHP\UI\Track;
+use MyPHP\UI\{BorderStyle, Context, Cursor, DisplayList, LinearGradient, Node, Scrollbar, Track};
 
 /** The quads of a frame: [x, y, w, h, r, g, b, a, radius, kind, u, v, clip x, y, w, h] each, a box's and a box shadow's with the slot after as 'next'. @return list<array> */
 function styleQuads(Headless $h): array

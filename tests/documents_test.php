@@ -10,23 +10,20 @@ declare(strict_types=1);
 namespace MyPHP\Tests;
 
 use Closure;
-use MyPHP\App;
-use MyPHP\Autosave;
-use MyPHP\Document;
-use MyPHP\DocumentCanceled;
-use MyPHP\DocumentChanged;
-use MyPHP\Documents;
-use MyPHP\DocumentsOptions;
-use MyPHP\DocumentState;
-use MyPHP\DocumentType;
-use MyPHP\MessageOptions;
-use MyPHP\MessageResult;
-use MyPHP\Native\Docs\Files;
-use MyPHP\Native\Docs\Frame;
-use MyPHP\Native\Docs\Host;
-use MyPHP\Native\Docs\Registry;
-use MyPHP\Native\Docs\Untitled;
-use MyPHP\Native\Docs\Watches;
+use MyPHP\{
+    App,
+    Autosave,
+    Document,
+    DocumentCanceled,
+    DocumentChanged,
+    Documents,
+    DocumentsOptions,
+    DocumentState,
+    DocumentType,
+    MessageOptions,
+    MessageResult
+};
+use MyPHP\Native\Docs\{Files, Frame, Host, Registry, Untitled, Watches};
 use MyPHP\Native\RecentDocuments;
 
 /** A document's window, without AppKit. */

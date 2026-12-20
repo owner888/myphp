@@ -5,21 +5,22 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Editor\Block;
-use MyPHP\UI\Editor\Buffer;
-use MyPHP\UI\Editor\Command;
-use MyPHP\UI\Editor\DiffAnnotation;
-use MyPHP\UI\Editor\DiffHunk;
-use MyPHP\UI\Editor\DiffLayout;
-use MyPHP\UI\Editor\DiffLineRange;
-use MyPHP\UI\Editor\DiffModel;
-use MyPHP\UI\Editor\DiffSide;
-use MyPHP\UI\Editor\DiffState;
-use MyPHP\UI\Editor\Edit;
-use MyPHP\UI\Editor\FilePatch;
-use MyPHP\UI\Editor\State;
-use MyPHP\UI\Node;
+use MyPHP\UI\{Context, Node};
+use MyPHP\UI\Editor\{
+    Block,
+    Buffer,
+    Command,
+    DiffAnnotation,
+    DiffHunk,
+    DiffLayout,
+    DiffLineRange,
+    DiffModel,
+    DiffSide,
+    DiffState,
+    Edit,
+    FilePatch,
+    State
+};
 
 require_once __DIR__ . '/DiffTest.php';
 

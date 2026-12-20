@@ -8,17 +8,9 @@
 // Run: myphp run -d macos examples/piano
 declare(strict_types=1);
 
-use MyPHP\App;
-use MyPHP\Audio\Audio;
-use MyPHP\Audio\Player;
-use MyPHP\Audio\Sound;
-use MyPHP\UI\Content;
-use MyPHP\UI\InputEvent;
-use MyPHP\UI\Key;
-use MyPHP\UI\Painter;
-use MyPHP\UI\Theme;
-use MyPHP\Window;
-use MyPHP\WindowOptions;
+use MyPHP\{App, Window, WindowOptions};
+use MyPHP\Audio\{Audio, Player, Sound};
+use MyPHP\UI\{Content, InputEvent, Key, Painter, Theme};
 
 // MyPHP, and its declarative views (VStack, Text…): loaded already in a phone's app, whose launcher loads them
 class_exists(\MyPHP\App::class) || (require __DIR__ . '/../../src/autoload.php');

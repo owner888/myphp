@@ -4,16 +4,10 @@ declare(strict_types=1);
 
 namespace MyPHP\Platform\Darwin;
 
-use MyPHP\App;
-use MyPHP\L10n;
-use MyPHP\MessageOptions;
-use MyPHP\MessageResult;
+use MyPHP\{App, L10n, MessageOptions, MessageResult, OpenDialogOptions, SaveDialogOptions, Window};
 use MyPHP\Native\Mem;
 use MyPHP\Native\ObjC;
-use MyPHP\OpenDialogOptions;
 use MyPHP\Platform;
-use MyPHP\SaveDialogOptions;
-use MyPHP\Window;
 
 /**
  * NSOpenPanel, NSSavePanel and NSAlert: with a

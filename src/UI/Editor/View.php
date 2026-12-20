@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
 
-use MyPHP\UI\DisplayList;
-use MyPHP\UI\Font;
-use MyPHP\UI\TextPainter;
+use MyPHP\UI\{DisplayList, Font, TextPainter};
 
 /**
  * Shows the lines of a Buffer: it keeps the display

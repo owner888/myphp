@@ -10,15 +10,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\DrawnMenu;
-use MyPHP\UI\Key;
-use MyPHP\UI\ListState;
-use MyPHP\UI\Menu;
-use MyPHP\UI\Node;
-use MyPHP\UI\Role;
-use MyPHP\UI\ScrollState;
-use MyPHP\UI\TextState;
+use MyPHP\UI\{Context, DrawnMenu, Key, ListState, Menu, Node, Role, ScrollState, TextState};
 
 final class MenuApp
 {

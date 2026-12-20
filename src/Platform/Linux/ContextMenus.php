@@ -6,10 +6,7 @@ namespace MyPHP\Platform\Linux;
 
 use Closure;
 use FFI\CData;
-use MyPHP\App;
-use MyPHP\ContextMenuEvent;
-use MyPHP\Menu;
-use MyPHP\MenuItem;
+use MyPHP\{App, ContextMenuEvent, Menu, MenuItem};
 use MyPHP\Native\ContextMenus as Shared;
 use MyPHP\Native\Mem;
 

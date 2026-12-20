@@ -5,11 +5,9 @@ declare(strict_types=1);
 namespace MyPHP\Plugins\Updater;
 
 use Closure;
-use MyPHP\App;
+use MyPHP\{App, Window, WindowOptions};
 use MyPHP\Native\Fibers;
 use MyPHP\UI\Content;
-use MyPHP\Window;
-use MyPHP\WindowOptions;
 
 /**
  * A check for updates and what follows it: the update window, the

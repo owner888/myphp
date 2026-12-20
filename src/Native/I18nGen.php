@@ -4,10 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Native;
 
-use MyPHP\I18n;
-use MyPHP\Message;
-use MyPHP\Plural;
-use MyPHP\SyntaxError;
+use MyPHP\{I18n, Message, Plural, SyntaxError};
 
 /**
  * Reads the catalogs of an app's messages, checks them, and writes their

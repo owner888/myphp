@@ -4,13 +4,9 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Chromium;
 
-use MyPHP\Autoplay;
-use MyPHP\BackgroundThrottling;
-use MyPHP\DevTools;
+use MyPHP\{Autoplay, BackgroundThrottling, DevTools, WebViewOptions, Window};
 use MyPHP\Platform\Darwin\Window as DarwinWindow;
 use MyPHP\Platform\Unsupported;
-use MyPHP\WebViewOptions;
-use MyPHP\Window;
 
 /** @internal The explicitly restricted first integration with the public WebView shape. */
 final class Preview

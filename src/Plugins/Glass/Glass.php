@@ -4,11 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Glass;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Material;
-use MyPHP\UI\MaterialBuilder;
-use MyPHP\UI\Node;
-use MyPHP\UI\Painter;
+use MyPHP\UI\{Context, Material, MaterialBuilder, Node, Painter};
 
 /**
  * Liquid Glass in native UI, as macOS 26 and later draw it (AppKit's

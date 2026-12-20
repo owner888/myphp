@@ -9,9 +9,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\TextState;
-use MyPHP\UI\Theme;
+use MyPHP\UI\{Context, TextState, Theme};
 
 $light = Theme::phone(false);
 $dark = Theme::phone(true);

@@ -6,9 +6,7 @@ namespace MyPHP\UI\Declarative;
 
 use Closure;
 use MyPHP\App;
-use MyPHP\UI\Context;
-use MyPHP\UI\Node;
-use MyPHP\UI\ScrollState;
+use MyPHP\UI\{Context, Node, ScrollState};
 
 /**
  * ScrollView, as SwiftUI's: its content, one view under the other, 8 apart,

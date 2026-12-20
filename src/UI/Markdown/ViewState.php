@@ -6,26 +6,23 @@ namespace MyPHP\UI\Markdown;
 
 use Closure;
 use MyPHP\App;
-use MyPHP\Transfer\Data;
-use MyPHP\Transfer\Format;
-use MyPHP\Transfer\Item;
-use MyPHP\Transfer\Representation;
-use MyPHP\UI\Context;
-use MyPHP\UI\Key;
-use MyPHP\UI\Markdown\Parser\Block;
-use MyPHP\UI\Markdown\Parser\Document;
-use MyPHP\UI\Markdown\Parser\Inline;
-use MyPHP\UI\Menu;
-use MyPHP\UI\Node;
-use MyPHP\UI\Painter;
-use MyPHP\UI\Path;
-use MyPHP\UI\Role;
-use MyPHP\UI\Router;
-use MyPHP\UI\SelectedText;
-use MyPHP\UI\Span;
-use MyPHP\UI\SVG;
-use MyPHP\UI\TextPainter;
-use MyPHP\UI\Theme as UITheme;
+use MyPHP\Transfer\{Data, Format, Item, Representation};
+use MyPHP\UI\{
+    Context,
+    Key,
+    Menu,
+    Node,
+    Painter,
+    Path,
+    Role,
+    Router,
+    SelectedText,
+    Span,
+    SVG,
+    TextPainter,
+    Theme as UITheme
+};
+use MyPHP\UI\Markdown\Parser\{Block, Document, Inline};
 
 /** What a Markdown view keeps from frame to frame, and builds its blocks with. */
 final class ViewState

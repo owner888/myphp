@@ -10,8 +10,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Node;
+use MyPHP\UI\{Context, Node};
 
 /** The text of the tip that shows, '' for one of its own, or null. */
 function tipText(Headless $h): ?string

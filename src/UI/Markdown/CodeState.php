@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Markdown;
 
-use MyPHP\UI\Editor\Languages;
-use MyPHP\UI\Editor\Tokenizer;
+use MyPHP\UI\Editor\{Languages, Tokenizer};
 use MyPHP\UI\ScrollState;
 
 /**

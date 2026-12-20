@@ -10,14 +10,12 @@ require __DIR__ . '/../src/Folder.php';
 require __DIR__ . '/../src/Note.php';
 require __DIR__ . '/../src/Notes.php';
 
-use MyPHP\Data\ModelConfiguration;
-use MyPHP\Data\ModelContainer;
+use MyPHP\Data\{ModelConfiguration, ModelContainer};
 use MyPHP\Plugins\Sqlite\Sqlite;
 use MyPHP\Tests\Headless;
 use MyPHP\UI\Content;
 
-use function MyPHP\Tests\check;
-use function MyPHP\Tests\same;
+use function MyPHP\Tests\{check, same};
 
 try {
     Sqlite::load();

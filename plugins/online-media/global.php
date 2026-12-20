@@ -4,11 +4,7 @@
 // (downloads.html) of the yt-dlp used (downloaded, updated, checked) and of the videos downloaded, which a player's instance asks for.
 use MyPHP\PlayerPlugins\PlayerContext;
 
-use function MyPHPPlugins\OnlineMedia\downloadDeno;
-use function MyPHPPlugins\OnlineMedia\downloadYTDLP;
-use function MyPHPPlugins\OnlineMedia\findBinary;
-use function MyPHPPlugins\OnlineMedia\formatFileSize;
-use function MyPHPPlugins\OnlineMedia\formatSeconds;
+use function MyPHPPlugins\OnlineMedia\{downloadDeno, downloadYTDLP, findBinary, formatFileSize, formatSeconds};
 
 require_once __DIR__ . '/lib.php';
 

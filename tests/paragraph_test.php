@@ -9,14 +9,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Text\Engine;
-use MyPHP\Text\Font;
-use MyPHP\Text\Glyph;
-use MyPHP\Text\Layout;
-use MyPHP\Text\Params;
-use MyPHP\Text\Span;
-use MyPHP\Text\Style;
-use MyPHP\Text\System;
+use MyPHP\Text\{Engine, Font, Glyph, Layout, Params, Span, Style, System};
 
 /** Breaks lines greedily after spaces and soft hyphens, as the system's engines do, leaving no room for the hyphen of a line broken at a soft hyphen. Every rune is 10 points wide but soft hyphens, which are $shy wide; a word wider than a line breaks between its runes. */
 final class BreakEngine implements Engine

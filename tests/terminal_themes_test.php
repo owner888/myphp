@@ -6,9 +6,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Plugins\Terminal\GhosttyThemes;
-use MyPHP\Plugins\Terminal\Links;
-use MyPHP\Plugins\Terminal\Terminal;
+use MyPHP\Plugins\Terminal\{GhosttyThemes, Links, Terminal};
 
 (function () {
     $th = Terminal::parseGhosttyTheme(<<<'T'

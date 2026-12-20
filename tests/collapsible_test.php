@@ -9,9 +9,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\AccessNode;
-use MyPHP\UI\Context;
-use MyPHP\UI\Role;
+use MyPHP\UI\{AccessNode, Context, Role};
 
 /** The node of the access tree with $role named $label. */
 function colNode(Headless $h, int $role, string $label): ?AccessNode

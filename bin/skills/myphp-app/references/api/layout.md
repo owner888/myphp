@@ -36,53 +36,53 @@ Global aliases: `Animation` = `MyPHP\UI\Animation`, `AnyTransition` = `MyPHP\UI\
 - `public function fixedSize(bool $horizontal = true, bool $vertical = true): static;` — Fixes the view to its ideal size along the given axes, preventing truncation/compression, as SwiftUI's fixedSize.
 - `public function opacity(float $opacity): static;`
 
-## `MyPHP\UI\Declarative\Stack` (`src/UI/Declarative/Stack.php:17`)
+## `MyPHP\UI\Declarative\Stack` (`src/UI/Declarative/Stack.php:16`)
 - `public function __invoke(View|Closure|array|null ...$content): static;` — The views of the stack.
 
-## `MyPHP\UI\Declarative\ZStack` (`src/UI/Declarative/ZStack.php:13`)
+## `MyPHP\UI\Declarative\ZStack` (`src/UI/Declarative/ZStack.php:11`)
 ZStack, as SwiftUI's: the views given one over the other, the first at the back, placed in the stack by $alignment.
 - `public function __invoke(View|Closure|array|null ...$content): static;`
 
-## `MyPHP\UI\Declarative\Group` (`src/UI/Declarative/Group.php:12`)
+## `MyPHP\UI\Declarative\Group` (`src/UI/Declarative/Group.php:11`)
 Group, as SwiftUI's: views together for the modifiers that flow down (font, foregroundStyle…), laid out by the stack around them.
 - `public function __invoke(View|Closure|array|null ...$content): static;`
 - `public function isLeading(): bool;`
 
-## `MyPHP\UI\Declarative\GroupBox` (`src/UI/Declarative/GroupBox.php:13`)
+## `MyPHP\UI\Declarative\GroupBox` (`src/UI/Declarative/GroupBox.php:11`)
 GroupBox, as SwiftUI's: its views in a rounded box on the surface color, leading, its title above it; as wide as it is given.
 - `public function __invoke(View|Closure|array|null ...$content): static;`
 
-## `MyPHP\UI\Declarative\ScrollView` (`src/UI/Declarative/ScrollView.php:20`)
+## `MyPHP\UI\Declarative\ScrollView` (`src/UI/Declarative/ScrollView.php:18`)
 - `public function __invoke(View|Closure|array|null ...$content): static;`
 - `public function defaultScrollAnchor(\UnitPoint $anchor): static;` — Where it starts, and stays as its content grows: UnitPoint::bottom, a chat's, as SwiftUI's defaultScrollAnchor.
 
-## `MyPHP\UI\Declarative\LazyVGrid` (`src/UI/Declarative/LazyVGrid.php:24`)
+## `MyPHP\UI\Declarative\LazyVGrid` (`src/UI/Declarative/LazyVGrid.php:20`)
 - `public function __invoke(View|Closure|array|null ...$content): static;`
 - `public function contextMenu(View|array|Closure|null ...$items): static;` — contextMenu(primaryAction: fn(array $ids) => …), what a double click or Return does to the items chosen; otherwise the view's menu.
 
-## `MyPHP\UI\Declarative\LazyHGrid` (`src/UI/Declarative/LazyHGrid.php:13`)
+## `MyPHP\UI\Declarative\LazyHGrid` (`src/UI/Declarative/LazyHGrid.php:11`)
 LazyHGrid, as SwiftUI's: views arranged in rows of $rows GridItems across columns.
 - `public function __invoke(View|Closure|array|null ...$content): static;`
 
-## `MyPHP\UI\Declarative\Grid` (`src/UI/Declarative/Grid.php:16`)
+## `MyPHP\UI\Declarative\Grid` (`src/UI/Declarative/Grid.php:14`)
 Grid and GridRow, as SwiftUI's 2D Grid: rows of cells aligned across columns, with gridCellColumns($span) spanning several columns.
 - `public function __invoke(View|Closure|array|null ...$content): static;`
 
-## `MyPHP\UI\Declarative\GridRow` (`src/UI/Declarative/GridRow.php:12`)
+## `MyPHP\UI\Declarative\GridRow` (`src/UI/Declarative/GridRow.php:11`)
 A row of a 2D Grid, as SwiftUI's GridRow.
 - `public function __invoke(View|Closure|array|null ...$cells): static;`
 
-## `MyPHP\UI\Declarative\HSplitView` (`src/UI/Declarative/HSplitView.php:17`)
+## `MyPHP\UI\Declarative\HSplitView` (`src/UI/Declarative/HSplitView.php:16`)
 - `public function __invoke(View|Closure|array|null ...$content): static;`
 
-## `MyPHP\UI\Declarative\VSplitView` (`src/UI/Declarative/VSplitView.php:17`)
+## `MyPHP\UI\Declarative\VSplitView` (`src/UI/Declarative/VSplitView.php:16`)
 - `public function __invoke(View|Closure|array|null ...$content): static;`
 
-## `MyPHP\UI\Declarative\Text` (`src/UI/Declarative/Text.php:13`)
+## `MyPHP\UI\Declarative\Text` (`src/UI/Declarative/Text.php:10`)
 Text, as SwiftUI's Text: in the environment's font and color, wrapping at the room it is given.
 - `public static function markdown(string $text): ?array;` — The spans of $text's inline Markdown, as SwiftUI's Text reads it: **bold**, *italic*, `code`, ~~struck~~; null when it has none.
 
-## `MyPHP\UI\Declarative\ImageView` (`src/UI/Declarative/ImageView.php:19`)
+## `MyPHP\UI\Declarative\ImageView` (`src/UI/Declarative/ImageView.php:14`)
 - `public function aspectRatio(\ContentMode $contentMode = \ContentMode::fit): static;` — Sets the aspect ratio and content mode (.fit or .fill), as SwiftUI's aspectRatio(contentMode:).
 - `public function resizable(\ImageResizingMode $resizingMode = \ImageResizingMode::stretch): static;` — Stretch into the available frame, or repeat a bitmap at its natural backing-pixel size with tile mode (SwiftUI Image.ResizingMode).
 - `public function scaledToFill(): static;` — A resizable picture fills its room while keeping its aspect ratio, cropped where needed, as SwiftUI's scaledToFill.

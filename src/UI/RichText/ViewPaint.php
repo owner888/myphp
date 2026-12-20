@@ -5,14 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\RichText;
 
 use MyPHP\Text\Layout;
-use MyPHP\UI\DisplayList;
-use MyPHP\UI\Node;
-use MyPHP\UI\Painter;
-use MyPHP\UI\Path;
-use MyPHP\UI\ScrollbarState;
-use MyPHP\UI\Span;
-use MyPHP\UI\TextPainter;
-use MyPHP\UI\Theme as UITheme;
+use MyPHP\UI\{DisplayList, Node, Painter, Path, ScrollbarState, Span, TextPainter, Theme as UITheme};
 
 /**
  * Painting an editor: its paragraphs'

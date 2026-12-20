@@ -2,7 +2,7 @@
 
 Generated for MyPHP 1.217.1. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
 
-## `MyPHP\App` (`src/App.php:19`)
+## `MyPHP\App` (`src/App.php:16`)
 The application: one per process. run() starts the native event loop on the main thread and blocks; windows are created from whenReady() callbacks, which run once the app has finished launching.
 - `public static function activationPolicy(): ActivationPolicy;` — How the app shows in the Dock and the app switcher: Regular unless setActivationPolicy() changed it.
 - `public static function addRecentDocument(string $path): void;`
@@ -94,7 +94,7 @@ The application: one per process. run() starts the native event loop on the main
 - `public static function webViewAvailable(): bool;` — Whether windows can show web pages: WKWebView is part of macOS, so wherever the app runs.
 - `public static function whenReady(Closure $fn): void;`
 
-## `MyPHP\Window` (`src/Window.php:35`)
+## `MyPHP\Window` (`src/Window.php:22`)
 - `public function __construct(WindowOptions $o);`
 - `public static function all(): array;`
 - `public function back(): void;`

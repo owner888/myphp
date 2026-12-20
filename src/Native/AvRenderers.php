@@ -6,10 +6,7 @@ namespace MyPHP\Native;
 
 use FFI\CData;
 use MyPHP\Logger;
-use MyPHP\Media\AudioFilters;
-use MyPHP\Media\Packet;
-use MyPHP\Media\Player;
-use MyPHP\Media\Track;
+use MyPHP\Media\{AudioFilters, Packet, Player, Track};
 use MyPHP\Platform;
 use MyPHP\UI\Image;
 

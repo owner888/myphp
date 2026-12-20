@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Native\Build;
 
-use MyPHP\Native\Update\Feed;
-use MyPHP\Native\Update\Publish;
+use MyPHP\Native\Update\{Feed, Publish};
 
 /**
  * The install script of Windows apps with updates:

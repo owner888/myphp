@@ -10,9 +10,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Key;
-use MyPHP\UI\Runtime;
+use MyPHP\UI\{Context, Key, Runtime};
 
 $builds = [0, 0, 0];
 $on = [false, false, false];

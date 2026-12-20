@@ -3,36 +3,22 @@
 // The window's view of the state main.php makes, $this in it (Content::file): saved, it hot reloads.
 declare(strict_types=1);
 
-use MyPHP\App;
-use MyPHP\Clipboard;
-use MyPHP\DateOptions;
-use MyPHP\Dialog;
-use MyPHP\I18n;
-use MyPHP\MessageOptions;
-use MyPHP\NumberOptions;
-use MyPHP\Plugins\Glass\Blur;
-use MyPHP\Plugins\Glass\Glass;
-use MyPHP\Plugins\Glass\ScrollEdge;
-use MyPHP\Plugins\Glass\Style as GlassStyle;
-use MyPHP\Style as DateStyle;
+use MyPHP\{App, Clipboard, DateOptions, Dialog, I18n, MessageOptions, NumberOptions, Style as DateStyle, Width};
+use MyPHP\Plugins\Glass\{Blur, Glass, ScrollEdge, Style as GlassStyle};
 use MyPHP\Text\Params;
-use MyPHP\Transfer\Drop;
-use MyPHP\Transfer\DropOptions;
-use MyPHP\Transfer\Format;
-use MyPHP\UI\GradientStop;
-use MyPHP\UI\LinearGradient as UILinearGradient;
+use MyPHP\Transfer\{Drop, DropOptions, Format};
+use MyPHP\UI\{
+    GradientStop,
+    LinearGradient as UILinearGradient,
+    Motion,
+    Oklch,
+    Painter,
+    Path,
+    RadialGradient as UIRadialGradient,
+    WideColor
+};
 use MyPHP\UI\Markdown\Reveal;
-use MyPHP\UI\Motion;
-use MyPHP\UI\Oklch;
-use MyPHP\UI\Painter;
-use MyPHP\UI\Path;
-use MyPHP\UI\RadialGradient as UIRadialGradient;
-use MyPHP\UI\RichText\Document;
-use MyPHP\UI\RichText\EditorOptions;
-use MyPHP\UI\RichText\FormatState;
-use MyPHP\UI\RichText\ListKind;
-use MyPHP\UI\WideColor;
-use MyPHP\Width;
+use MyPHP\UI\RichText\{Document, EditorOptions, FormatState, ListKind};
 
 // The gallery in SwiftUI's views: a sidebar of pages beside the page chosen, under a toolbar going back and forward
 // through the history.

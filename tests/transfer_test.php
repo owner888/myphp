@@ -7,12 +7,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Transfer\Data;
-use MyPHP\Transfer\Format;
-use MyPHP\Transfer\FormatUnavailable;
-use MyPHP\Transfer\Item;
-use MyPHP\Transfer\Operation;
-use MyPHP\Transfer\Representation;
+use MyPHP\Transfer\{Data, Format, FormatUnavailable, Item, Operation, Representation};
 
 // Representations and snapshots: formats without calling providers; a provider once per snapshot.
 $calls = 0;

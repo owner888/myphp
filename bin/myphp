@@ -70,29 +70,31 @@ TXT;
 
 require FRAMEWORK . '/src/autoload.php';
 
-use MyPHP\Native\Build\AppImage;
-use MyPHP\Native\Build\Bundle;
-use MyPHP\Native\Build\CefSdk;
-use MyPHP\Native\Build\Cmd;
-use MyPHP\Native\Build\Codesign;
-use MyPHP\Native\Build\Deb;
-use MyPHP\Native\Build\DeviceManager;
-use MyPHP\Native\Build\Dmg;
-use MyPHP\Native\Build\Emulators;
-use MyPHP\Native\Build\FfiGen;
-use MyPHP\Native\Build\Icns;
-use MyPHP\Native\Build\JniGen;
-use MyPHP\Native\Build\Linux;
-use MyPHP\Native\Build\MachO;
-use MyPHP\Native\Build\Pkgbuild;
-use MyPHP\Native\Build\Provisioning;
-use MyPHP\Native\Build\Resources;
-use MyPHP\Native\Build\Slug;
-use MyPHP\Native\Build\Strings;
-use MyPHP\Native\Build\TargetDevice;
-use MyPHP\Native\Build\Upload;
-use MyPHP\Native\Build\Windows;
-use MyPHP\Native\Build\WinSign;
+use MyPHP\Native\Build\{
+    AppImage,
+    Bundle,
+    CefSdk,
+    Cmd,
+    Codesign,
+    Deb,
+    DeviceManager,
+    Dmg,
+    Emulators,
+    FfiGen,
+    Icns,
+    JniGen,
+    Linux,
+    MachO,
+    Pkgbuild,
+    Provisioning,
+    Resources,
+    Slug,
+    Strings,
+    TargetDevice,
+    Upload,
+    Windows,
+    WinSign
+};
 
 /** What a command failed of: main prints it and exits with 1; myphp dev reports a failed build and goes on. */
 final class Failure extends RuntimeException {}
@@ -4232,6 +4234,7 @@ function defaultMagoConfig(): string
     preserve-breaking-conditional-expression = true
     preserve-breaking-member-access-chain = true
     indent-heredoc = false
+    expand-use-groups = false
 
     TOML;
     if (!is_file($path) || file_get_contents($path) !== $toml) {

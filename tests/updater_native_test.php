@@ -7,17 +7,9 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Plugins\Updater\Checker;
-use MyPHP\Plugins\Updater\Markdown;
-use MyPHP\Plugins\Updater\Native\Notes;
-use MyPHP\Plugins\Updater\Native\UpdateWindow;
-use MyPHP\Plugins\Updater\Options;
-use MyPHP\Plugins\Updater\Session;
-use MyPHP\Plugins\Updater\Strings;
-use MyPHP\Plugins\Updater\Text;
-use MyPHP\UI\Context;
-use MyPHP\UI\Image;
-use MyPHP\UI\Node;
+use MyPHP\Plugins\Updater\{Checker, Markdown, Options, Session, Strings, Text};
+use MyPHP\Plugins\Updater\Native\{Notes, UpdateWindow};
+use MyPHP\UI\{Context, Image, Node};
 
 /** A window over a session whose view the test sets, recording its answers and the sizes it asks for. */
 final class UpdNative

@@ -6,8 +6,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Theme;
+use MyPHP\UI\{Context, Theme};
 
 $th = Theme::light();
 $th->spacing = 5;

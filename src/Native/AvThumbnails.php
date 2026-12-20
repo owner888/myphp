@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Native;
 
-use MyPHP\Media\Packet;
-use MyPHP\Media\Track;
+use MyPHP\Media\{Packet, Track};
 use MyPHP\Platform;
 use RuntimeException;
 

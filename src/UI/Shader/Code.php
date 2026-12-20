@@ -6,8 +6,7 @@ namespace MyPHP\UI\Shader;
 
 use MyPHP\UI\Shader\Glsl\Glsl;
 use MyPHP\UI\Shader\Hlsl\Hlsl;
-use MyPHP\UI\Shader\Ir\BasicType;
-use MyPHP\UI\Shader\Ir\Program;
+use MyPHP\UI\Shader\Ir\{BasicType, Program};
 use MyPHP\UI\Shader\Msl\Msl;
 
 /**

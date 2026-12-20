@@ -8,23 +8,23 @@
 // Run: myphp run -d macos examples/launcher
 declare(strict_types=1);
 
-use MyPHP\ActivationPolicy;
-use MyPHP\App;
-use MyPHP\CloseEvent;
-use MyPHP\GlobalShortcut;
-use MyPHP\InstalledApp;
-use MyPHP\Menu;
-use MyPHP\MenuItem;
-use MyPHP\QuitEvent;
-use MyPHP\Screen;
-use MyPHP\Shell;
-use MyPHP\Tray;
-use MyPHP\TrayOptions;
-use MyPHP\UI\Content;
-use MyPHP\UI\Image;
-use MyPHP\UI\SVG;
-use MyPHP\Window;
-use MyPHP\WindowOptions;
+use MyPHP\{
+    ActivationPolicy,
+    App,
+    CloseEvent,
+    GlobalShortcut,
+    InstalledApp,
+    Menu,
+    MenuItem,
+    QuitEvent,
+    Screen,
+    Shell,
+    Tray,
+    TrayOptions,
+    Window,
+    WindowOptions
+};
+use MyPHP\UI\{Content, Image, SVG};
 
 // MyPHP, and its declarative views (VStack, Text…): loaded already in a phone's app, whose launcher loads them
 class_exists(\MyPHP\App::class) || (require __DIR__ . '/../../src/autoload.php');

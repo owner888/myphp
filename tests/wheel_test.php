@@ -8,9 +8,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\ListState;
-use MyPHP\UI\ScrollState;
+use MyPHP\UI\{Context, ListState, ScrollState};
 
 $s = new ScrollState();
 $now = 0;

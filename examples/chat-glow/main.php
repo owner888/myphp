@@ -17,18 +17,9 @@
 // Run: myphp run -d macos examples/chat-glow
 declare(strict_types=1);
 
-use MyPHP\App;
-use MyPHP\UI\Content;
-use MyPHP\UI\GradientStop;
-use MyPHP\UI\Painter;
-use MyPHP\UI\Shader\Options;
-use MyPHP\UI\Shader\Shader;
-use MyPHP\UI\Shader\Uniform;
-use MyPHP\UI\Shader\Values;
-use MyPHP\UI\Span;
-use MyPHP\UI\Theme;
-use MyPHP\Window;
-use MyPHP\WindowOptions;
+use MyPHP\{App, Window, WindowOptions};
+use MyPHP\UI\{Content, GradientStop, Painter, Span, Theme};
+use MyPHP\UI\Shader\{Options, Shader, Uniform, Values};
 
 // MyPHP, and its declarative views (VStack, Text…): loaded already in a phone's app, whose launcher loads them
 class_exists(\MyPHP\App::class) || (require __DIR__ . '/../../src/autoload.php');

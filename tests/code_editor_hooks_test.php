@@ -7,16 +7,8 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Editor\Binding;
-use MyPHP\UI\Editor\Command;
-use MyPHP\UI\Editor\CursorShape;
-use MyPHP\UI\Editor\Edit;
-use MyPHP\UI\Editor\LineBackground;
-use MyPHP\UI\Editor\State;
-use MyPHP\UI\Editor\Theme;
-use MyPHP\UI\InputEvent;
-use MyPHP\UI\Key;
-use MyPHP\UI\TextInputRange;
+use MyPHP\UI\Editor\{Binding, Command, CursorShape, Edit, LineBackground, State, Theme};
+use MyPHP\UI\{InputEvent, Key, TextInputRange};
 
 require_once __DIR__ . '/EditorTest.php';
 

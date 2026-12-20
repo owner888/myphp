@@ -5,10 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\Plugins\Automation;
 
 use Closure;
-use MyPHP\UI\AccessNode;
-use MyPHP\UI\AccessTree;
-use MyPHP\UI\Key;
-use MyPHP\UI\Role;
+use MyPHP\UI\{AccessNode, AccessTree, Key, Role};
 use stdClass;
 
 /**

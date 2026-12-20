@@ -6,13 +6,9 @@
 // kept with the bar, a context menu shown and closed.
 declare(strict_types=1);
 
-use MyPHP\App;
-use MyPHP\Menu;
-use MyPHP\MenuItem;
+use MyPHP\{App, Menu, MenuItem, Window, WindowOptions};
 use MyPHP\Platform\Windows\Win32;
 use MyPHP\UI\Content;
-use MyPHP\Window;
-use MyPHP\WindowOptions;
 
 require __DIR__ . '/../../src/autoload.php';
 

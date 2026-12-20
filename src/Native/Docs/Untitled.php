@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\Native\Docs;
 
 use IntlChar;
-use MyPHP\App;
-use MyPHP\L10n;
+use MyPHP\{App, L10n};
 
 /**
  * The names of untitled documents, in the language the app shows:

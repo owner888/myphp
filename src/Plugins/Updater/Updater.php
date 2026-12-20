@@ -6,9 +6,7 @@ namespace MyPHP\Plugins\Updater;
 
 use Closure;
 use DateTimeImmutable;
-use MyPHP\App;
-use MyPHP\MenuItem;
-use MyPHP\Plugin;
+use MyPHP\{App, MenuItem, Plugin};
 use RuntimeException;
 
 /**

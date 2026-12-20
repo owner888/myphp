@@ -10,14 +10,9 @@
 // Run: myphp run -d macos examples/drag-drop
 declare(strict_types=1);
 
-use MyPHP\App;
-use MyPHP\Transfer\Drop;
-use MyPHP\Transfer\Format;
-use MyPHP\Transfer\Operation;
-use MyPHP\Transfer\Result;
+use MyPHP\{App, Window, WindowOptions};
+use MyPHP\Transfer\{Drop, Format, Operation, Result};
 use MyPHP\UI\Content;
-use MyPHP\Window;
-use MyPHP\WindowOptions;
 
 // MyPHP, and its declarative views (VStack, Text…): loaded already in a phone's app, whose launcher loads them
 class_exists(\MyPHP\App::class) || (require __DIR__ . '/../../src/autoload.php');

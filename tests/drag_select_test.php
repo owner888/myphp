@@ -8,15 +8,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\ColumnRange;
-use MyPHP\UI\Context;
-use MyPHP\UI\Direction;
-use MyPHP\UI\Key;
-use MyPHP\UI\ListState;
-use MyPHP\UI\Node;
-use MyPHP\UI\Selection;
-use MyPHP\UI\SortOrder;
-use MyPHP\UI\TableColumn;
+use MyPHP\UI\{ColumnRange, Context, Direction, Key, ListState, Node, Selection, SortOrder, TableColumn};
 
 /** The rows $sel chooses, in order. @return list<int> */
 function dsChosen(Selection $sel): array

@@ -2,13 +2,10 @@
 
 declare(strict_types=1);
 
-use MyPHP\CrashReporter;
-use MyPHP\CrashReporterOptions;
-use MyPHP\Native\CrashQueue;
-use MyPHP\Native\CrashReportData;
+use MyPHP\{CrashReporter, CrashReporterOptions};
+use MyPHP\Native\{CrashQueue, CrashReportData};
 
-use function MyPHP\Tests\check;
-use function MyPHP\Tests\same;
+use function MyPHP\Tests\{check, same};
 
 $dir = sys_get_temp_dir() . '/myphp-crash-test-' . bin2hex(random_bytes(6));
 mkdir($dir, 0700);

@@ -11,11 +11,8 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Media\Hls;
-use MyPHP\Media\Packet;
-use MyPHP\Media\Track;
-use MyPHP\Native\Curl;
-use MyPHP\Native\CurlLoop;
+use MyPHP\Media\{Hls, Packet, Track};
+use MyPHP\Native\{Curl, CurlLoop};
 use RuntimeException;
 
 try {

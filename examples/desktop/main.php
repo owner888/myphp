@@ -10,24 +10,26 @@
 // Run: myphp run -d macos examples/desktop
 declare(strict_types=1);
 
-use MyPHP\App;
-use MyPHP\CloseEvent;
-use MyPHP\Dialog;
-use MyPHP\FileDropEvent;
-use MyPHP\FileFilter;
-use MyPHP\GlobalShortcut;
-use MyPHP\Menu;
-use MyPHP\MenuItem;
-use MyPHP\MessageOptions;
-use MyPHP\Notification;
-use MyPHP\NotificationOptions;
-use MyPHP\OpenDialogOptions;
-use MyPHP\SaveDialogOptions;
-use MyPHP\Tray;
-use MyPHP\TrayOptions;
+use MyPHP\{
+    App,
+    CloseEvent,
+    Dialog,
+    FileDropEvent,
+    FileFilter,
+    GlobalShortcut,
+    Menu,
+    MenuItem,
+    MessageOptions,
+    Notification,
+    NotificationOptions,
+    OpenDialogOptions,
+    SaveDialogOptions,
+    Tray,
+    TrayOptions,
+    Window,
+    WindowOptions
+};
 use MyPHP\UI\Content;
-use MyPHP\Window;
-use MyPHP\WindowOptions;
 
 // MyPHP, and its declarative views (VStack, Text…): loaded already in a phone's app, whose launcher loads them
 class_exists(\MyPHP\App::class) || (require __DIR__ . '/../../src/autoload.php');

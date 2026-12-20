@@ -4,13 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
 
-use MyPHP\UI\DisplayList;
-use MyPHP\UI\Painter;
-use MyPHP\UI\Path;
-use MyPHP\UI\Scrollbar;
-use MyPHP\UI\ScrollbarState;
-use MyPHP\UI\TextPainter;
-use MyPHP\UI\Theme as UITheme;
+use MyPHP\UI\{DisplayList, Painter, Path, Scrollbar, ScrollbarState, TextPainter, Theme as UITheme};
 
 /** Painting an editor. */
 trait EditorPaint

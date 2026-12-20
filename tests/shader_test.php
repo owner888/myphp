@@ -7,17 +7,9 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Canvas;
-use MyPHP\UI\Context;
-use MyPHP\UI\DisplayList;
-use MyPHP\UI\Image;
-use MyPHP\UI\Node;
-use MyPHP\UI\Painter;
-use MyPHP\UI\Path;
+use MyPHP\UI\{Canvas, Context, DisplayList, Image, Node, Painter, Path, Theme};
 use MyPHP\UI\Shader\Compiler\ParseError;
-use MyPHP\UI\Shader\Options;
-use MyPHP\UI\Shader\Shader;
-use MyPHP\UI\Theme;
+use MyPHP\UI\Shader\{Options, Shader};
 
 $kindOf = fn(DisplayList $l, int $i): int => (int) round(
     $l->buf[($i * 16) + 9] - (DisplayList::KIND_STRIDE * floor($l->buf[($i * 16) + 9] / DisplayList::KIND_STRIDE)),

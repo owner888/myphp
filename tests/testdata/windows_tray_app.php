@@ -5,13 +5,8 @@
 // a click and a right click, which shows the menu (closed again); the icon destroyed.
 declare(strict_types=1);
 
-use MyPHP\App;
-use MyPHP\Menu;
-use MyPHP\MenuItem;
-use MyPHP\Platform\Windows\Backend;
-use MyPHP\Platform\Windows\Win32;
-use MyPHP\Tray;
-use MyPHP\TrayOptions;
+use MyPHP\{App, Menu, MenuItem, Tray, TrayOptions};
+use MyPHP\Platform\Windows\{Backend, Win32};
 
 require __DIR__ . '/../../src/autoload.php';
 

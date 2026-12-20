@@ -14,11 +14,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\DisplayList;
-use MyPHP\UI\Key;
-use MyPHP\UI\Node;
-use MyPHP\UI\TextState;
+use MyPHP\UI\{Context, DisplayList, Key, Node, TextState};
 
 /** A window of one text area editing $s, focused by a click. */
 function taWindow(TextState $s, ?\Closure $after = null, int $w = 400, int $h = 300): Headless

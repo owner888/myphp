@@ -7,11 +7,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Arg;
-use MyPHP\Message;
-use MyPHP\Operands;
-use MyPHP\Style;
-use MyPHP\SyntaxError;
+use MyPHP\{Arg, Message, Operands, Style, SyntaxError};
 
 $f = json_decode(file_get_contents(__DIR__ . '/i18n/messages.json'), true, flags: JSON_THROW_ON_ERROR);
 check(

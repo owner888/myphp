@@ -5,13 +5,8 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Editor\Buffer;
-use MyPHP\UI\Editor\Languages;
-use MyPHP\UI\Editor\Selection;
-use MyPHP\UI\Editor\State;
-use MyPHP\UI\Key;
-use MyPHP\UI\Node;
+use MyPHP\UI\{Context, Key, Node};
+use MyPHP\UI\Editor\{Buffer, Languages, Selection, State};
 
 /** An editor in a headless window, focused, with the text given: | in it marks the carets, and [ ] selections. */
 final class EditorTest

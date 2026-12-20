@@ -4,17 +4,9 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Terminal;
 
-use MyPHP\Plugins\Terminal\Vt\Gesture;
-use MyPHP\Plugins\Terminal\Vt\Key as VtKey;
-use MyPHP\Plugins\Terminal\Vt\KeyEncoder;
-use MyPHP\Plugins\Terminal\Vt\KeyEvent;
-use MyPHP\Plugins\Terminal\Vt\MouseEncoder;
-use MyPHP\Plugins\Terminal\Vt\Terminal as VtTerminal;
-use MyPHP\Transfer\Data;
-use MyPHP\Transfer\Format;
-use MyPHP\UI\InputEvent;
-use MyPHP\UI\Key;
-use MyPHP\UI\Scrollbar;
+use MyPHP\Plugins\Terminal\Vt\{Gesture, Key as VtKey, KeyEncoder, KeyEvent, MouseEncoder, Terminal as VtTerminal};
+use MyPHP\Transfer\{Data, Format};
+use MyPHP\UI\{InputEvent, Key, Scrollbar};
 
 /**
  * The terminal's input as it comes: keys, text, edit

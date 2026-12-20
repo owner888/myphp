@@ -4,12 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Markdown;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Direction;
-use MyPHP\UI\Image;
-use MyPHP\UI\Node;
-use MyPHP\UI\Role;
-use MyPHP\UI\SVG;
+use MyPHP\UI\{Context, Direction, Image, Node, Role, SVG};
 
 /**
  * Markdown views: view() shows finished Markdown,

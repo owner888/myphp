@@ -3,9 +3,7 @@
 // The window's view of the state main.php makes, $this in it (Content::file): saved, it hot reloads.
 declare(strict_types=1);
 
-use MyPHP\UI\Context;
-use MyPHP\UI\InputEvent;
-use MyPHP\UI\Painter;
+use MyPHP\UI\{Context, InputEvent, Painter};
 
 // The texture fills the window, drawn by the shaders and stirred by the pointer (its own input, as an MTKView's in a
 // representable); the composer over it, its middle where the texture is calmest, 45% down; the wind's look and seed at

@@ -4,39 +4,33 @@
 // development bundle built by scripts/cef-sdk.php smoke. No external sites.
 declare(strict_types=1);
 
-use MyPHP\App;
-use MyPHP\AuthRequest;
-use MyPHP\AuthResponse;
-use MyPHP\CloseEvent;
-use MyPHP\FileSelectionRequest;
-use MyPHP\FindOptions;
-use MyPHP\FindResult;
-use MyPHP\LoadError;
-use MyPHP\Logger;
-use MyPHP\Native\Bundle;
-use MyPHP\Native\ObjC;
-use MyPHP\PageOptions;
-use MyPHP\PathName;
-use MyPHP\PermissionDecision;
-use MyPHP\PermissionRequest;
+use MyPHP\{
+    App,
+    AuthRequest,
+    AuthResponse,
+    CloseEvent,
+    FileSelectionRequest,
+    FindOptions,
+    FindResult,
+    LoadError,
+    Logger,
+    PageOptions,
+    PathName,
+    PermissionDecision,
+    PermissionRequest,
+    QuitEvent,
+    SitePermissionState,
+    TitleEvent,
+    WebEngine,
+    WebView as AppWebView,
+    WebViewOptions,
+    Window,
+    WindowOptions
+};
+use MyPHP\Native\{Bundle, ObjC};
 use MyPHP\Platform\Darwin\Window as DarwinWindow;
-use MyPHP\Plugins\Chromium\PageEvent;
-use MyPHP\Plugins\Chromium\PageEventKind;
-use MyPHP\Plugins\Chromium\PageHandle;
-use MyPHP\Plugins\Chromium\PrivateProfile;
-use MyPHP\Plugins\Chromium\Profile;
-use MyPHP\Plugins\Chromium\Runtime as ChromiumRuntime;
-use MyPHP\QuitEvent;
-use MyPHP\SitePermissionState;
-use MyPHP\TitleEvent;
-use MyPHP\UI\Content;
-use MyPHP\UI\Context;
-use MyPHP\UI\Node;
-use MyPHP\WebEngine;
-use MyPHP\WebView as AppWebView;
-use MyPHP\WebViewOptions;
-use MyPHP\Window;
-use MyPHP\WindowOptions;
+use MyPHP\Plugins\Chromium\{PageEvent, PageEventKind, PageHandle, PrivateProfile, Profile, Runtime as ChromiumRuntime};
+use MyPHP\UI\{Content, Context, Node};
 
 require __DIR__ . '/myphp/src/autoload.php'; // this entry is packaged by myphp build
 App::setName('MyPHP CEF Probe');

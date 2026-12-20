@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Node;
+use MyPHP\UI\{Context, Node};
 
 /** Divider, as SwiftUI's: a hairline across a VStack, or down an HStack. */
 final class Divider extends View

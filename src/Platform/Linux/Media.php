@@ -6,18 +6,8 @@ namespace MyPHP\Platform\Linux;
 
 use Closure;
 use MyPHP\Audio\Device;
-use MyPHP\Media\Player;
-use MyPHP\Media\Track;
-use MyPHP\Native\Av;
-use MyPHP\Native\AvDecoder;
-use MyPHP\Native\AvReader;
-use MyPHP\Native\AvRenderers;
-use MyPHP\Native\AvThumbnails;
-use MyPHP\Native\MediaHost;
-use MyPHP\Native\MediaTicker;
-use MyPHP\Native\Pcm;
-use MyPHP\Native\Sound;
-use MyPHP\Native\SoundDevice;
+use MyPHP\Media\{Player, Track};
+use MyPHP\Native\{Av, AvDecoder, AvReader, AvRenderers, AvThumbnails, MediaHost, MediaTicker, Pcm, Sound, SoundDevice};
 use MyPHP\Platform;
 
 /**

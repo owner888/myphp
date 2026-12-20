@@ -8,9 +8,7 @@ declare(strict_types=1);
 namespace MyPHP\Tests;
 
 use MyPHP\Platform\iOS\Window as IOSWindow;
-use MyPHP\UI\Input;
-use MyPHP\UI\TextInputTraits;
-use MyPHP\UI\TextState;
+use MyPHP\UI\{Input, TextInputTraits, TextState};
 
 $input = new Input();
 same([0, '', 0, 0], IOSWindow::document($input), 'no field: no document, the keyboard reads what is composed alone');

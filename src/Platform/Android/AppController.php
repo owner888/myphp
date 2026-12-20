@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\Platform\Android;
 
 use MyPHP\Platform;
-use MyPHP\Platform\DataStore;
-use MyPHP\Platform\DataStoreOptions;
-use MyPHP\Platform\Menu;
+use MyPHP\Platform\{DataStore, DataStoreOptions, Menu};
 
 final class AppController implements Platform\AppController
 {

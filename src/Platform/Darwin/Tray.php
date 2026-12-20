@@ -5,11 +5,9 @@ declare(strict_types=1);
 namespace MyPHP\Platform\Darwin;
 
 use MyPHP\Native\Mem;
-use MyPHP\Native\ObjC;
-use MyPHP\Native\Screens;
+use MyPHP\Native\{ObjC, Screens};
 use MyPHP\Platform;
-use MyPHP\Platform\Menu;
-use MyPHP\Platform\TrayHandler;
+use MyPHP\Platform\{Menu, TrayHandler};
 use MyPHP\Rectangle;
 use RuntimeException;
 

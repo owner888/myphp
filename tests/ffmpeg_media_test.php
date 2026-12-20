@@ -12,12 +12,8 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Media\Matroska;
-use MyPHP\Media\Track;
-use MyPHP\Native\Av;
-use MyPHP\Native\AvReader;
-use MyPHP\Native\AvRenderers;
-use MyPHP\Native\AvThumbnails;
+use MyPHP\Media\{Matroska, Track};
+use MyPHP\Native\{Av, AvReader, AvRenderers, AvThumbnails};
 
 if (PHP_OS_FAMILY !== 'Linux' && PHP_OS_FAMILY !== 'Windows') {
     echo "  skipped: Linux's and Windows's\n";

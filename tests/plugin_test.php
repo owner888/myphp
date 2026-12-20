@@ -8,12 +8,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\App;
-use MyPHP\CallContext;
-use MyPHP\Channel;
-use MyPHP\Ipc;
-use MyPHP\Plugin;
-use MyPHP\TypeScript;
+use MyPHP\{App, CallContext, Channel, Ipc, Plugin, TypeScript};
 
 /** A plugin's service, as a page calls it. */
 final class EchoService

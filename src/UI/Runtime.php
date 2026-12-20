@@ -6,14 +6,7 @@ namespace MyPHP\UI;
 
 use Closure;
 use MyPHP\Logger;
-use MyPHP\Transfer\Data;
-use MyPHP\Transfer\DragOptions;
-use MyPHP\Transfer\Drop;
-use MyPHP\Transfer\Format;
-use MyPHP\Transfer\FormatUnavailable;
-use MyPHP\Transfer\Offer;
-use MyPHP\Transfer\Operation;
-use MyPHP\Transfer\Result;
+use MyPHP\Transfer\{Data, DragOptions, Drop, Format, FormatUnavailable, Offer, Operation, Result};
 
 /**
  * Frame-to-frame state for immediate mode: last frame's rectangles by node

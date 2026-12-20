@@ -5,11 +5,9 @@
 // view; the input context the window's only while a field takes text, which WM_CHAR types into.
 declare(strict_types=1);
 
-use MyPHP\App;
+use MyPHP\{App, Window, WindowOptions};
 use MyPHP\Platform\Windows\Win32;
 use MyPHP\UI\Content;
-use MyPHP\Window;
-use MyPHP\WindowOptions;
 
 require __DIR__ . '/../../src/autoload.php';
 

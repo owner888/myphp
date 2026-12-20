@@ -9,13 +9,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\AccessNode;
-use MyPHP\UI\Context;
-use MyPHP\UI\Key;
-use MyPHP\UI\ListState;
-use MyPHP\UI\Role;
-use MyPHP\UI\Selection;
-use MyPHP\UI\TableColumn;
+use MyPHP\UI\{AccessNode, Context, Key, ListState, Role, Selection, TableColumn};
 
 /** The keys chosen, sorted. @return list<int|string> */
 function selChosen(Selection $s): array

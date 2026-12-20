@@ -7,9 +7,7 @@ namespace MyPHP;
 use Closure;
 use DateTimeImmutable;
 use MyPHP\Native\Bundle;
-use MyPHP\Native\Update\Feed;
-use MyPHP\Native\Update\Format;
-use MyPHP\Native\Update\Http;
+use MyPHP\Native\Update\{Feed, Format, Http};
 use RuntimeException;
 
 /**

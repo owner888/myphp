@@ -6,8 +6,7 @@ namespace MyPHP\Audio;
 
 use FFI;
 use MyPHP\App;
-use MyPHP\Native\AudioQueueInput;
-use MyPHP\Native\ObjC;
+use MyPHP\Native\{AudioQueueInput, ObjC};
 use RuntimeException;
 
 /** Nonblocking microphone capture of signed, little-endian mono PCM16. Currently macOS only. */

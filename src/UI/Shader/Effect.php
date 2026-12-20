@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Shader;
 
-use MyPHP\UI\Image;
-use MyPHP\UI\Painter;
+use MyPHP\UI\{Image, Painter};
 
 /** A shader drawing an element in place of the element as it is (Node::effect), as Shader::effect returns. */
 final class Effect

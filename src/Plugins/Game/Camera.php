@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\Plugins\Game;
 
 use Closure;
-use MyPHP\UI\Painter;
-use MyPHP\UI\Transform;
+use MyPHP\UI\{Painter, Transform};
 
 /**
  * A camera looking at a 2D world: the world's point

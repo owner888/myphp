@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\Platform\Android;
 
 use MyPHP\Platform;
-use MyPHP\ThemePreferences;
-use MyPHP\ThemeSource;
+use MyPHP\{ThemePreferences, ThemeSource};
 
 final class Theme implements Platform\Theme
 {

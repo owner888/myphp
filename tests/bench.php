@@ -10,15 +10,8 @@ declare(strict_types=1);
 namespace MyPHP\Tests;
 
 use Closure;
-use MyPHP\UI\Context;
-use MyPHP\UI\Input;
-use MyPHP\UI\Layout;
-use MyPHP\UI\ListState;
-use MyPHP\UI\Runtime;
-use MyPHP\UI\ScrollState;
+use MyPHP\UI\{Context, Input, Layout, ListState, Runtime, ScrollState, TableColumn, TextState};
 use MyPHP\UI\Svg\Doc;
-use MyPHP\UI\TableColumn;
-use MyPHP\UI\TextState;
 
 require __DIR__ . '/Headless.php';
 

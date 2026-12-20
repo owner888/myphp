@@ -57,25 +57,25 @@ Generated for MyPHP 1.217.1. Do not edit generated declarations. `D\` = `MyPHP\U
 - `function ZoomableView(float $minScale = 1.0, float $maxScale = 4.0): D\ZoomableView;` — A zoomable, pannable container (double-tap to zoom in/out, drag to pan), as Flutter's InteractiveViewer.
 - `function withAnimation(Closure|MyPHP\UI\Animation|null $animation, ?Closure $body = null): mixed;` — Runs $body, the views animating what it changes with $animation (Animation::default() when not given; null: at once), as SwiftUI's withAnimation.
 
-## `MyPHP\UI\Declarative\Accordion` (`src/UI/Declarative/Accordion.php:16`)
+## `MyPHP\UI\Declarative\Accordion` (`src/UI/Declarative/Accordion.php:15`)
 - `public function __invoke(View|array|null ...$content): static;`
 
-## `MyPHP\UI\Declarative\AngularGradientView` (`src/UI/Declarative/AngularGradientView.php:13`)
+## `MyPHP\UI\Declarative\AngularGradientView` (`src/UI/Declarative/AngularGradientView.php:10`)
 AngularGradient, as SwiftUI's: fills its room with a conic gradient around $center.
 - `public function toGradient(Env $env): ConicGradient;`
 
-## `MyPHP\UI\Declarative\AsyncImage` (`src/UI/Declarative/AsyncImage.php:19`)
+## `MyPHP\UI\Declarative\AsyncImage` (`src/UI/Declarative/AsyncImage.php:16`)
 - `public function aspectRatio(\ContentMode $contentMode = \ContentMode::fit): static;`
 - `public static function clearCache(): void;` — Clears the in-memory image cache.
 - `public function resizable(): static;`
 - `public function scaledToFill(): static;`
 - `public function scaledToFit(): static;`
 
-## `MyPHP\UI\Declarative\CanvasBoard` (`src/UI/Declarative/CanvasBoard.php:17`)
+## `MyPHP\UI\Declarative\CanvasBoard` (`src/UI/Declarative/CanvasBoard.php:15`)
 GPU-drawn vector canvas board (dot grid, freehand strokes, arrows, and rounded boxes).
 - `public function showGrid(bool $visible = true): static;`
 
-## `MyPHP\UI\Declarative\ControlGroup` (`src/UI/Declarative/ControlGroup.php:15`)
+## `MyPHP\UI\Declarative\ControlGroup` (`src/UI/Declarative/ControlGroup.php:14`)
 ControlGroup, as SwiftUI's: groups related controls visually in a compact horizontal bar.
 - `public function __invoke(View|Closure|array|null ...$content): static;`
 
@@ -83,7 +83,7 @@ ControlGroup, as SwiftUI's: groups related controls visually in a compact horizo
 - `public function onChanged(Closure $action): static;`
 - `public function onEnded(Closure $action): static;`
 
-## `MyPHP\UI\Declarative\FlowLayout` (`src/UI/Declarative/FlowLayout.php:16`)
+## `MyPHP\UI\Declarative\FlowLayout` (`src/UI/Declarative/FlowLayout.php:15`)
 FlowLayout, a wrapping horizontal container for tags, chips and filters: lays out its children left-to-right with $spacing and wraps onto new rows with $lineSpacing when a row is full.
 - `public function __invoke(View|Closure|array|null ...$content): static;`
 
@@ -92,14 +92,14 @@ FlowLayout, a wrapping horizontal container for tags, chips and filters: lays ou
 - `public function duration(): float;` — How long its keyframes take, in seconds.
 - `public function value(float $from, float $time): float;` — Its value at $time seconds, from $from.
 
-## `MyPHP\UI\Declarative\LazyHStack` (`src/UI/Declarative/LazyHStack.php:12`)
+## `MyPHP\UI\Declarative\LazyHStack` (`src/UI/Declarative/LazyHStack.php:11`)
 LazyHStack, as SwiftUI's: views laid out horizontally in a ScrollView(Axis::horizontal).
 - `public function __invoke(View|Closure|array|null ...$content): static;`
 
-## `MyPHP\UI\Declarative\LazyVStack` (`src/UI/Declarative/LazyVStack.php:22`)
+## `MyPHP\UI\Declarative\LazyVStack` (`src/UI/Declarative/LazyVStack.php:19`)
 - `public function __invoke(View|Closure|array|null ...$content): static;`
 
-## `MyPHP\UI\Declarative\LinearGradientView` (`src/UI/Declarative/LinearGradientView.php:17`)
+## `MyPHP\UI\Declarative\LinearGradientView` (`src/UI/Declarative/LinearGradientView.php:14`)
 - `public function toGradient(Env $env): LinearGradient;`
 
 ## `MyPHP\UI\Declarative\MagnifyGesture` (`src/UI/Declarative/MagnifyGesture.php:13`)
@@ -107,11 +107,11 @@ MagnifyGesture, as SwiftUI's: tracks pinch-to-zoom / magnification changes; onCh
 - `public function onChanged(Closure $action): static;`
 - `public function onEnded(Closure $action): static;`
 
-## `MyPHP\UI\Declarative\OutlineGroup` (`src/UI/Declarative/OutlineGroup.php:16`)
+## `MyPHP\UI\Declarative\OutlineGroup` (`src/UI/Declarative/OutlineGroup.php:15`)
 OutlineGroup, as SwiftUI's: recursively renders tree-structured data whose child items live at key/property $children, using DisclosureGroup for branches and the row closure for leaves.
 - `public function __invoke(Closure $content): static;`
 
-## `MyPHP\UI\Declarative\RadialGradientView` (`src/UI/Declarative/RadialGradientView.php:13`)
+## `MyPHP\UI\Declarative\RadialGradientView` (`src/UI/Declarative/RadialGradientView.php:10`)
 RadialGradient, as SwiftUI's: fills its room with a radial gradient from $center out to $endRadius.
 - `public function toGradient(Env $env): RadialGradient;`
 
@@ -120,19 +120,19 @@ RotateGesture, as SwiftUI's: tracks two-finger rotation changes; onChanged and o
 - `public function onChanged(Closure $action): static;`
 - `public function onEnded(Closure $action): static;`
 
-## `MyPHP\UI\Declarative\Shape` (`src/UI/Declarative/Shape.php:14`)
+## `MyPHP\UI\Declarative\Shape` (`src/UI/Declarative/Shape.php:13`)
 A shape, as SwiftUI's: a view that fills the room it is given with its foreground color, or ->fill(), ->stroke(); and what clipShape() clips to.
 - `public function fill(\Color|ColorValue|LinearGradientView|\MyPHP\UI\LinearGradient $color): static;`
 - `public function stroke( \Color|ColorValue|LinearGradientView|\MyPHP\UI\LinearGradient|\MyPHP\UI\ConicGradient $color, float $lineWidth = 1, ?StrokeStyle $style = null, ): static;` — Outlines it $lineWidth wide, or as $style says: dashed, with dashes.
 
-## `MyPHP\UI\Declarative\TimelineView` (`src/UI/Declarative/TimelineView.php:18`)
+## `MyPHP\UI\Declarative\TimelineView` (`src/UI/Declarative/TimelineView.php:17`)
 - `public function __invoke(Closure $content): static;`
 
-## `MyPHP\UI\Declarative\ViewThatFits` (`src/UI/Declarative/ViewThatFits.php:16`)
+## `MyPHP\UI\Declarative\ViewThatFits` (`src/UI/Declarative/ViewThatFits.php:15`)
 ViewThatFits, as SwiftUI's: evaluates its candidate views in order and displays the first one whose ideal width/height fits within the container, or the last candidate if none fit.
 - `public function __invoke(View|Closure|array|null ...$content): static;`
 
-## `MyPHP\UI\Declarative\ZoomableView` (`src/UI/Declarative/ZoomableView.php:16`)
+## `MyPHP\UI\Declarative\ZoomableView` (`src/UI/Declarative/ZoomableView.php:15`)
 ZoomableView (Flutter's InteractiveViewer / SwiftUI zoomable image container): wraps content with double-tap to toggle zoom ($minScale..$maxScale) and pan dragging while zoomed in.
 - `public function __invoke(View|Closure|array|null ...$content): static;`
 

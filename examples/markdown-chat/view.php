@@ -3,8 +3,7 @@
 // The window's view of the Chat main.php makes, $this in it (Content::file): saved, it hot reloads.
 declare(strict_types=1);
 
-use MyPHP\UI\Markdown\Reveal;
-use MyPHP\UI\Markdown\RevealUnit;
+use MyPHP\UI\Markdown\{Reveal, RevealUnit};
 
 // How replies stream in, the messages (only those in view built, the end followed as a reply grows), and the field.
 return function () {

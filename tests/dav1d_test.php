@@ -13,10 +13,8 @@ declare(strict_types=1);
 namespace MyPHP\Tests;
 
 use FFI\CData;
-use MyPHP\Media\Matroska;
-use MyPHP\Media\Track;
-use MyPHP\Native\Dav1d;
-use MyPHP\Native\Mem;
+use MyPHP\Media\{Matroska, Track};
+use MyPHP\Native\{Dav1d, Mem};
 
 if (($why = Dav1d::unavailable()) !== null) {
     echo "  skipped: dav1d: $why\n";

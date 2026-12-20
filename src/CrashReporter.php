@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP;
 
-use MyPHP\Native\Bundle;
-use MyPHP\Native\CrashQueue;
-use MyPHP\Native\CrashReportData;
+use MyPHP\Native\{Bundle, CrashQueue, CrashReportData};
 use Throwable;
 
 /** Opt-in crash capture and next-launch upload. No PHP runs in native signal handlers. */

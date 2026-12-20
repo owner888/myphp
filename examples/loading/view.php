@@ -3,10 +3,7 @@
 // The window's view of the state main.php makes, $this in it (Content::file): saved, it hot reloads.
 declare(strict_types=1);
 
-use MyPHP\Plugins\Loading\Cap;
-use MyPHP\Plugins\Loading\Easing;
-use MyPHP\Plugins\Loading\Loading;
-use MyPHP\Plugins\Loading\Options;
+use MyPHP\Plugins\Loading\{Cap, Easing, Loading, Options};
 use MyPHP\UI\Context;
 
 // The options, then every indicator of the Loading plugin in a card of its own (each the plugin's view, in a

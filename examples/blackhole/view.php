@@ -3,9 +3,7 @@
 // The window's view of the state main.php makes, $this in it (Content::file): saved, it hot reloads.
 declare(strict_types=1);
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Cursor;
-use MyPHP\UI\Painter;
+use MyPHP\UI\{Context, Cursor, Painter};
 
 // The hole fills the window, drawn by the shaders and orbited by the pointer (its own input, as an NSView's in a
 // representable); the title and the hint over it, at its bottom.

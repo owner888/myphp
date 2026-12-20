@@ -11,9 +11,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Key;
-use MyPHP\UI\TextState;
+use MyPHP\UI\{Context, Key, TextState};
 
 require_once __DIR__ . '/SelectionTest.php';
 

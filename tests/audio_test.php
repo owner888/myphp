@@ -9,16 +9,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Audio\Audio;
-use MyPHP\Audio\Decoder;
-use MyPHP\Audio\Device;
-use MyPHP\Audio\ErrFormat;
-use MyPHP\Audio\Mixer;
-use MyPHP\Audio\NullDevice;
-use MyPHP\Audio\Output;
-use MyPHP\Audio\Player;
-use MyPHP\Audio\Sound;
-use MyPHP\Audio\Stream;
+use MyPHP\Audio\{Audio, Decoder, Device, ErrFormat, Mixer, NullDevice, Output, Player, Sound, Stream};
 
 const RATE = Mixer::RATE;
 

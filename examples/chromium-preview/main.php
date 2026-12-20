@@ -5,17 +5,8 @@
 // This is a restricted preview, not a browser for credentials or downloads.
 declare(strict_types=1);
 
-use MyPHP\App;
-use MyPHP\LoadError;
-use MyPHP\Logger;
-use MyPHP\PageOptions;
-use MyPHP\TitleEvent;
+use MyPHP\{App, LoadError, Logger, PageOptions, TitleEvent, WebEngine, WebView, WebViewOptions, Window, WindowOptions};
 use MyPHP\UI\Content;
-use MyPHP\WebEngine;
-use MyPHP\WebView;
-use MyPHP\WebViewOptions;
-use MyPHP\Window;
-use MyPHP\WindowOptions;
 
 if (!class_exists(App::class)) {
     require

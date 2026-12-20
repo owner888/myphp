@@ -10,9 +10,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Plugins\Glass\Glass;
-use MyPHP\Plugins\Glass\Style;
-use MyPHP\Plugins\Glass\Vibrancy;
+use MyPHP\Plugins\Glass\{Glass, Style, Vibrancy};
 use MyPHP\UI\Context;
 
 $nodes = [];

@@ -4,12 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Font;
-use MyPHP\UI\Node;
-use MyPHP\UI\Role;
-use MyPHP\UI\ScrollState;
-use MyPHP\UI\Span;
+use MyPHP\UI\{Context, Font, Node, Role, ScrollState, Span};
 
 /**
  * An editor's list of completions, as State::$renderCompletions builds it

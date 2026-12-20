@@ -7,19 +7,8 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Text\Glyph;
-use MyPHP\Text\Layout;
-use MyPHP\Text\Line;
-use MyPHP\Text\Params;
-use MyPHP\Text\Span as TextSpan;
-use MyPHP\Text\StubEngine;
-use MyPHP\Text\Style;
-use MyPHP\Text\System;
-use MyPHP\UI\AccessNode;
-use MyPHP\UI\Context;
-use MyPHP\UI\Node;
-use MyPHP\UI\Role;
-use MyPHP\UI\Span;
+use MyPHP\Text\{Glyph, Layout, Line, Params, Span as TextSpan, StubEngine, Style, System};
+use MyPHP\UI\{AccessNode, Context, Node, Role, Span};
 
 $sys = new System(new StubEngine());
 

@@ -4,10 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Node;
-use MyPHP\UI\Route;
-use MyPHP\UI\Theme;
+use MyPHP\UI\{Context, Node, Route, Theme};
 
 /**
  * What the views inside a view inherit, as SwiftUI's environment: the font,

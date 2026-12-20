@@ -8,11 +8,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\AccessNode;
-use MyPHP\UI\Context;
-use MyPHP\UI\OutlineState;
-use MyPHP\UI\Role;
-use MyPHP\UI\Theme;
+use MyPHP\UI\{AccessNode, Context, OutlineState, Role, Theme};
 
 $olFiles = [
     'src' => ['src/ui', 'src/main.go'],

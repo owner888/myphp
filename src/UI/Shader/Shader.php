@@ -7,18 +7,10 @@ namespace MyPHP\UI\Shader;
 use Closure;
 use InvalidArgumentException;
 use LogicException;
-use MyPHP\UI\Affine;
-use MyPHP\UI\Image;
-use MyPHP\UI\Painter;
-use MyPHP\UI\Path;
-use MyPHP\UI\Shader\Compiler\Compiler;
-use MyPHP\UI\Shader\Compiler\ParseError;
-use MyPHP\UI\Shader\Ir\BasicType;
-use MyPHP\UI\Shader\Ir\Type;
-use MyPHP\UI\Shader\Syntax\Parser;
-use MyPHP\UI\Shader\Syntax\SyntaxError;
-use MyPHP\UI\Span;
-use MyPHP\UI\WideColor;
+use MyPHP\UI\{Affine, Image, Painter, Path, Span, WideColor};
+use MyPHP\UI\Shader\Compiler\{Compiler, ParseError};
+use MyPHP\UI\Shader\Ir\{BasicType, Type};
+use MyPHP\UI\Shader\Syntax\{Parser, SyntaxError};
 
 /**
  * A shader an app writes: a fragment shader in

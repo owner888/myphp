@@ -6,20 +6,12 @@ namespace MyPHP\Platform\Windows;
 
 use FFI;
 use FFI\CData;
-use MyPHP\App;
-use MyPHP\Native\D3d;
-use MyPHP\Native\Mem;
+use MyPHP\{App, Rectangle, WindowOptions};
+use MyPHP\Native\{D3d, Mem};
 use MyPHP\Platform;
 use MyPHP\Platform\Linux\Keys as LinuxKeys;
 use MyPHP\Platform\Unsupported;
-use MyPHP\Rectangle;
-use MyPHP\UI\Cursor;
-use MyPHP\UI\Image;
-use MyPHP\UI\Key;
-use MyPHP\UI\TextInputRange;
-use MyPHP\UI\TextInputTraits;
-use MyPHP\UI\TextState;
-use MyPHP\WindowOptions;
+use MyPHP\UI\{Cursor, Image, Key, TextInputRange, TextInputTraits, TextState};
 
 /**
  * A top-level window of Win32: its frame in

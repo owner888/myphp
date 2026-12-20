@@ -12,11 +12,7 @@ declare(strict_types=1);
 namespace MyPHP\Tests;
 
 use MyPHP\Media\Player;
-use MyPHP\UI\Context;
-use MyPHP\UI\MediaPlayerCommands;
-use MyPHP\UI\MediaPlayerInspector;
-use MyPHP\UI\MediaPlayerMenus;
-use MyPHP\UI\MediaPlayerState;
+use MyPHP\UI\{Context, MediaPlayerCommands, MediaPlayerInspector, MediaPlayerMenus, MediaPlayerState};
 
 $s = null;
 $pane = null;

@@ -6,24 +6,15 @@ namespace MyPHP\Tests;
 
 use MyPHP\Native\Build\AppImage;
 use MyPHP\Native\Build\CefSdk;
+use MyPHP\{PageOptions, WebEngine, WebViewOptions};
+use MyPHP\Plugins\Chromium\{LocalPage, LocalSurface, PageEventKind, PageHandle, Preview, Runtime as ChromiumRuntime};
+use MyPHP\UI\{Content, Context, Node};
 
 $flat = static fn(string $src): string => (string) preg_replace(
     ['/\s+/', '/\(\s+/', '/\s+\)/', '/,\s*\]/', '/,\s*\)/', '/\(bool\)\s+/'],
     [' ', '(', ')', ']', ')', '(bool)'],
     $src,
 );
-use MyPHP\PageOptions;
-use MyPHP\Plugins\Chromium\LocalPage;
-use MyPHP\Plugins\Chromium\LocalSurface;
-use MyPHP\Plugins\Chromium\PageEventKind;
-use MyPHP\Plugins\Chromium\PageHandle;
-use MyPHP\Plugins\Chromium\Preview;
-use MyPHP\Plugins\Chromium\Runtime as ChromiumRuntime;
-use MyPHP\UI\Content;
-use MyPHP\UI\Context;
-use MyPHP\UI\Node;
-use MyPHP\WebEngine;
-use MyPHP\WebViewOptions;
 
 // Ordinary CI runs no download or Chromium initialization.
 same(

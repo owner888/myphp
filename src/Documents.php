@@ -4,13 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP;
 
-use MyPHP\Native\Docs\Files;
-use MyPHP\Native\Docs\Frame;
-use MyPHP\Native\Docs\Host;
-use MyPHP\Native\Docs\Recovery;
-use MyPHP\Native\Docs\Registry;
-use MyPHP\Native\Docs\Untitled;
-use MyPHP\Native\Docs\WindowFrame;
+use MyPHP\Native\Docs\{Files, Frame, Host, Recovery, Registry, Untitled, WindowFrame};
 use RuntimeException;
 
 /**

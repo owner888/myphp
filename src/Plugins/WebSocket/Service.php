@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\Plugins\WebSocket;
 
 use Generator;
-use MyPHP\CallContext;
-use MyPHP\Channel;
-use MyPHP\ChannelClosed;
+use MyPHP\{CallContext, Channel, ChannelClosed};
 use RuntimeException;
 use Throwable;
 

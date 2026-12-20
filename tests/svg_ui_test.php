@@ -10,10 +10,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Node;
-use MyPHP\UI\Role;
-use MyPHP\UI\SVG;
+use MyPHP\UI\{Context, Node, Role, SVG};
 
 $squareSVG = '<svg viewBox="0 0 10 10"><rect width="10" height="10"/></svg>';
 $checkSVG = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';

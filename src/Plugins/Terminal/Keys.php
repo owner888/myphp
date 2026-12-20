@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Terminal;
 
-use MyPHP\Plugins\Terminal\Vt\Key as VtKey;
-use MyPHP\Plugins\Terminal\Vt\KeyEvent;
+use MyPHP\Plugins\Terminal\Vt\{Key as VtKey, KeyEvent};
 use MyPHP\UI\Key;
 
 /**

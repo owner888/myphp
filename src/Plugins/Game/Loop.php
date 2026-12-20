@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Game;
 
-use MyPHP\UI\InputEvent;
-use MyPHP\UI\Key;
-use MyPHP\UI\Painter;
+use MyPHP\UI\{InputEvent, Key, Painter};
 
 /**
  * What a game's view keeps from frame to frame: its input,

@@ -6,16 +6,7 @@ declare(strict_types=1);
 namespace MyPHP\Tests;
 
 use MyPHP\Native\Mem;
-use MyPHP\UI\Context;
-use MyPHP\UI\GridState;
-use MyPHP\UI\Image;
-use MyPHP\UI\Key;
-use MyPHP\UI\ListState;
-use MyPHP\UI\Node;
-use MyPHP\UI\Painter;
-use MyPHP\UI\Selection;
-use MyPHP\UI\SVG;
-use MyPHP\UI\TextState;
+use MyPHP\UI\{Context, GridState, Image, Key, ListState, Node, Painter, Selection, SVG, TextState};
 
 // Combobox: a click opens the options with the choice selected, typing filters, Down/Up/Enter choose, blur reverts; autocomplete suggests while typed.
 $sel = 'Banana';

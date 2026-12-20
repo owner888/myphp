@@ -4,12 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Image;
-use MyPHP\UI\Node;
-use MyPHP\UI\Painter;
-use MyPHP\UI\SVG;
-use MyPHP\UI\Theme;
+use MyPHP\UI\{Context, Image, Node, Painter, SVG, Theme};
 
 /**
  * Image, as SwiftUI's: a picture (MyPHP\UI\Image, an SVG), a file's, or a

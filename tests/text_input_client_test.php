@@ -10,11 +10,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\TextInputClient;
-use MyPHP\UI\TextInputRange;
-use MyPHP\UI\TextInputSelection;
-use MyPHP\UI\TextState;
+use MyPHP\UI\{Context, TextInputClient, TextInputRange, TextInputSelection, TextState};
 
 require_once __DIR__ . '/PrimitiveClient.php';
 

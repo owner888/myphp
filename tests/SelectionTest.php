@@ -5,8 +5,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Key;
-use MyPHP\UI\Node;
+use MyPHP\UI\{Key, Node};
 
 /** The window point of rune $at of the paragraph whose text is $text, in the middle of its line. */
 function selectableAt(Headless $h, string $text, int $at): array

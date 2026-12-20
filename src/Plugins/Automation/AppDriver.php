@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Automation;
 
-use MyPHP\EvalError;
-use MyPHP\Rectangle;
+use MyPHP\{EvalError, Rectangle, Window};
 use MyPHP\UI\Key;
-use MyPHP\Window;
 use RuntimeException;
 
 /**

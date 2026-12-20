@@ -4,10 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Font;
-use MyPHP\UI\Node;
-use MyPHP\UI\Span;
+use MyPHP\UI\{Context, Font, Node, Span};
 
 /** Text, as SwiftUI's Text: in the environment's font and color, wrapping at the room it is given. */
 final class Text extends View

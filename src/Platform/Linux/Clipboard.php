@@ -9,11 +9,7 @@ use FFI\CData;
 use MyPHP\Logger;
 use MyPHP\Native\Mem;
 use MyPHP\Platform;
-use MyPHP\Transfer\Data;
-use MyPHP\Transfer\Format;
-use MyPHP\Transfer\FormatUnavailable;
-use MyPHP\Transfer\Item;
-use MyPHP\Transfer\Representation;
+use MyPHP\Transfer\{Data, Format, FormatUnavailable, Item, Representation};
 
 /**
  * GTK's clipboard (CLIPBOARD, the reference implementation's linux clipboard.go): the app's data

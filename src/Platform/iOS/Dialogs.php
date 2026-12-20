@@ -5,15 +5,11 @@ declare(strict_types=1);
 namespace MyPHP\Platform\iOS;
 
 use Closure;
-use MyPHP\MessageOptions;
-use MyPHP\MessageResult;
+use MyPHP\{MessageOptions, MessageResult, OpenDialogOptions, SaveDialogOptions, Window};
 use MyPHP\Native\iOS;
-use MyPHP\OpenDialogOptions;
 use MyPHP\Platform;
 use MyPHP\Platform\FileTypes;
 use MyPHP\Platform\Unsupported;
-use MyPHP\SaveDialogOptions;
-use MyPHP\Window;
 
 /**
  * iOS's dialogs: UIAlertController; for files UIDocumentPickerViewController, or PHPickerViewController

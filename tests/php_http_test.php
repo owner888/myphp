@@ -7,9 +7,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Http;
-use MyPHP\HttpResponse;
-use MyPHP\URLError;
+use MyPHP\{Http, HttpResponse, URLError};
 
 same('php', Http::transport(), 'php carries the requests unless told otherwise');
 Http::useTransport('curl');

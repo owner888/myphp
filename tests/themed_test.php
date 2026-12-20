@@ -9,10 +9,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Node;
-use MyPHP\UI\ScrollState;
-use MyPHP\UI\Theme;
+use MyPHP\UI\{Context, Node, ScrollState, Theme};
 
 $dark = Theme::dark();
 $light = Theme::light();

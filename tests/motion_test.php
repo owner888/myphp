@@ -6,17 +6,19 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Animation;
-use MyPHP\UI\Context;
-use MyPHP\UI\Easing;
-use MyPHP\UI\Keyframe;
-use MyPHP\UI\KeyframeOptions;
-use MyPHP\UI\KeyframeSequence;
-use MyPHP\UI\Motion;
-use MyPHP\UI\MotionChannel;
-use MyPHP\UI\Node;
-use MyPHP\UI\ScrollState;
-use MyPHP\UI\SpringOptions;
+use MyPHP\UI\{
+    Animation,
+    Context,
+    Easing,
+    Keyframe,
+    KeyframeOptions,
+    KeyframeSequence,
+    Motion,
+    MotionChannel,
+    Node,
+    ScrollState,
+    SpringOptions
+};
 
 /** A harness whose frames happen at $now, in nanoseconds, which the test moves on. */
 function motionTester(\Closure $view, ?int &$now): Headless

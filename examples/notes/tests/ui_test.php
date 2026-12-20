@@ -12,8 +12,7 @@ require __DIR__ . '/../src/Notes.php';
 use MyPHP\Tests\Headless;
 use MyPHP\UI\Content;
 
-use function MyPHP\Tests\check;
-use function MyPHP\Tests\same;
+use function MyPHP\Tests\{check, same};
 
 $dir = sys_get_temp_dir() . '/myphp-notes-' . getmypid(); // never the user's notes
 mkdir($dir);

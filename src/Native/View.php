@@ -6,10 +6,7 @@ namespace MyPHP\Native;
 
 use Closure;
 use MyPHP\Logger;
-use MyPHP\UI\Input;
-use MyPHP\UI\Key;
-use MyPHP\UI\TextInputRange;
-use MyPHP\UI\TextState;
+use MyPHP\UI\{Input, Key, TextInputRange, TextState};
 
 /**
  * The window's content view: an MTKView subclass whose event methods are

@@ -6,11 +6,8 @@ namespace MyPHP\Plugins\Scene\Native;
 
 use FFI;
 use FFI\CData;
-use MyPHP\Native\Com;
-use MyPHP\Native\D3d;
-use MyPHP\Native\Mem;
-use MyPHP\Plugins\Scene\Mesh;
-use MyPHP\Plugins\Scene\Scene;
+use MyPHP\Native\{Com, D3d, Mem};
+use MyPHP\Plugins\Scene\{Mesh, Scene};
 use MyPHP\UI\Image;
 use WeakMap;
 

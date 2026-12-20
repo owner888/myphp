@@ -10,8 +10,7 @@ declare(strict_types=1);
 
 require __DIR__ . '/../../src/autoload.php';
 
-use MyPHP\Plugins\WebSocket\Conn;
-use MyPHP\Plugins\WebSocket\StreamTransport;
+use MyPHP\Plugins\WebSocket\{Conn, StreamTransport};
 
 $server = stream_socket_server('tcp://127.0.0.1:' . (int) $argv[1], $errno, $error);
 if ($server === false) {

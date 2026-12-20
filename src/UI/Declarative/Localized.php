@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
 
-use MyPHP\Catalog;
-use MyPHP\I18n;
-use MyPHP\Message;
+use MyPHP\{Catalog, I18n, Message};
 
 /**
  * SwiftUI's LocalizedStringKey: the text a view shows (Text('Submit'),

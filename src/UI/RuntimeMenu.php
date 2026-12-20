@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\UI;
 
 use Closure;
-use MyPHP\App;
-use MyPHP\L10n;
+use MyPHP\{App, L10n};
 use MyPHP\MenuItem as NativeItem;
 
 /**

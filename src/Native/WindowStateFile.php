@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Native;
 
-use MyPHP\WindowState;
-use MyPHP\WindowStateStore;
+use MyPHP\{WindowState, WindowStateStore};
 use RuntimeException;
 
 /** The default WindowStateStore: a JSON file, written through a temporary one. @internal */

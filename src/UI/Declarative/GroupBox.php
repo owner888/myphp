@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Declarative;
 
 use Closure;
-use MyPHP\UI\Context;
-use MyPHP\UI\Font;
-use MyPHP\UI\Node;
+use MyPHP\UI\{Context, Font, Node};
 
 /** GroupBox, as SwiftUI's: its views in a rounded box on the surface color, leading, its title above it; as wide as it is given. */
 final class GroupBox extends View

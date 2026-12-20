@@ -9,12 +9,14 @@ namespace MyPHP\Tests;
 
 require_once __DIR__ . '/../examples/airpods/Protocol.php';
 
-use MyPHP\Examples\Airpods\AacpProtocol;
-use MyPHP\Examples\Airpods\AirPodsBleBroadcast;
-use MyPHP\Examples\Airpods\AirPodsCrypto;
-use MyPHP\Examples\Airpods\HeadGestureDetector;
-use MyPHP\Examples\Airpods\L2capProbeResult;
-use MyPHP\Examples\Airpods\SimulatedAirPods4Transport;
+use MyPHP\Examples\Airpods\{
+    AacpProtocol,
+    AirPodsBleBroadcast,
+    AirPodsCrypto,
+    HeadGestureDetector,
+    L2capProbeResult,
+    SimulatedAirPods4Transport
+};
 
 // 1. Xiaomi 14 Ultra L2CAP 0x1001 Stack Compatibility Probe (Android 16 QPR3+ vs Fluoride blocked)
 $sim = new SimulatedAirPods4Transport();

@@ -7,15 +7,7 @@ declare(strict_types=1);
 namespace MyPHP\Tests;
 
 use MyPHP\Text\Params;
-use MyPHP\UI\RichText\Attachment;
-use MyPHP\UI\RichText\Attributes;
-use MyPHP\UI\RichText\Clip;
-use MyPHP\UI\RichText\ListKind;
-use MyPHP\UI\RichText\Paragraph;
-use MyPHP\UI\RichText\ParagraphStyle;
-use MyPHP\UI\RichText\RichText;
-use MyPHP\UI\RichText\Run;
-use MyPHP\UI\RichText\Text;
+use MyPHP\UI\RichText\{Attachment, Attributes, Clip, ListKind, Paragraph, ParagraphStyle, RichText, Run, Text};
 use Random\Engine\PcgOneseq128XslRr64;
 use Random\Randomizer;
 

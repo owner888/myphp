@@ -10,8 +10,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Http;
-use MyPHP\HttpResponse;
+use MyPHP\{Http, HttpResponse};
 
 try {
     \MyPHP\Native\Curl::ffi();

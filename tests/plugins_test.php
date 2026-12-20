@@ -13,19 +13,10 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Media\Player;
-use MyPHP\Media\PlayerSettings;
+use MyPHP\Media\{Player, PlayerSettings};
 use MyPHP\MenuItem;
-use MyPHP\PlayerPlugins\HttpError;
-use MyPHP\PlayerPlugins\PlayerContext;
-use MyPHP\PlayerPlugins\Plugin;
-use MyPHP\PlayerPlugins\PluginError;
-use MyPHP\PlayerPlugins\Plugins;
-use MyPHP\PlayerPlugins\XmlRpc;
-use MyPHP\UI\Context;
-use MyPHP\UI\MediaPlayerMenus;
-use MyPHP\UI\MediaPlayerSettings;
-use MyPHP\UI\MediaPlayerState;
+use MyPHP\PlayerPlugins\{HttpError, PlayerContext, Plugin, PluginError, Plugins, XmlRpc};
+use MyPHP\UI\{Context, MediaPlayerMenus, MediaPlayerSettings, MediaPlayerState};
 
 $root = sys_get_temp_dir() . '/myphp-plugins-' . getmypid();
 $dir = "$root/plugins";

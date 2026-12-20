@@ -6,9 +6,7 @@ namespace MyPHP;
 
 use Closure;
 use FFI;
-use MyPHP\Native\Curl;
-use MyPHP\Native\CurlLoop;
-use MyPHP\Native\NetProxy;
+use MyPHP\Native\{Curl, CurlLoop, NetProxy};
 use RuntimeException;
 
 /**

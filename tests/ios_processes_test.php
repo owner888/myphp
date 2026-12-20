@@ -7,9 +7,8 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\App;
+use MyPHP\{App, Process};
 use MyPHP\Platform\Unsupported;
-use MyPHP\Process;
 
 $saved = getenv('MYPHP_PLATFORM');
 $thrown = function (string $platform, \Closure $f): ?string {

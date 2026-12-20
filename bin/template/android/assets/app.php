@@ -14,13 +14,8 @@ if (!defined('STDERR')) {
 
 require_once __DIR__ . '/src/Native/LocalePolyfill.php';
 
-use MyPHP\App;
-use MyPHP\Clipboard;
-use MyPHP\Dialog;
-use MyPHP\MessageOptions;
+use MyPHP\{App, Clipboard, Dialog, MessageOptions, Window, WindowOptions};
 use MyPHP\UI\Content;
-use MyPHP\Window;
-use MyPHP\WindowOptions;
 
 spl_autoload_register(function ($c) {
     if (str_starts_with($c, 'MyPHP\\')) {

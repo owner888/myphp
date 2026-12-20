@@ -4,24 +4,12 @@ declare(strict_types=1);
 
 namespace MyPHP\Platform\Darwin;
 
-use MyPHP\App;
-use MyPHP\Flyout;
-use MyPHP\Native\Access;
-use MyPHP\Native\Drag;
-use MyPHP\Native\Drop;
+use MyPHP\{App, Flyout, Rectangle, WindowOptions};
+use MyPHP\Native\{Access, Drag, Drop, Metal, ObjC, Screens, View};
 use MyPHP\Native\Mem;
-use MyPHP\Native\Metal;
-use MyPHP\Native\ObjC;
-use MyPHP\Native\Screens;
-use MyPHP\Native\View;
 use MyPHP\Platform;
-use MyPHP\Rectangle;
 use MyPHP\Transfer\Data;
-use MyPHP\UI\DataDragEvent;
-use MyPHP\UI\DisplayList;
-use MyPHP\UI\Image;
-use MyPHP\UI\Painter;
-use MyPHP\WindowOptions;
+use MyPHP\UI\{DataDragEvent, DisplayList, Image, Painter};
 use RuntimeException;
 
 /**

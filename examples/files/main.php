@@ -10,19 +10,8 @@
 // Run: myphp run -d macos examples/files [folder]
 declare(strict_types=1);
 
-use MyPHP\App;
-use MyPHP\Device;
-use MyPHP\Logger;
-use MyPHP\Menu;
-use MyPHP\MenuItem;
-use MyPHP\PathName;
-use MyPHP\Shell;
-use MyPHP\UI\Content;
-use MyPHP\UI\Image;
-use MyPHP\UI\Router;
-use MyPHP\UI\SVG;
-use MyPHP\Window;
-use MyPHP\WindowOptions;
+use MyPHP\{App, Device, Logger, Menu, MenuItem, PathName, Shell, Window, WindowOptions};
+use MyPHP\UI\{Content, Image, Router, SVG};
 
 // MyPHP, and its declarative views (VStack, Text…): loaded already in a phone's app, whose launcher loads them
 class_exists(\MyPHP\App::class) || (require __DIR__ . '/../../src/autoload.php');

@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Terminal;
 
-use MyPHP\Transfer\Data;
-use MyPHP\Transfer\Format;
-use MyPHP\Transfer\FormatUnavailable;
+use MyPHP\Transfer\{Data, Format, FormatUnavailable};
 
 /** What a paste offered a program that reads the clipboard itself. @internal */
 final class PasteOffer

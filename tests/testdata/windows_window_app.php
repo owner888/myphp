@@ -6,11 +6,8 @@
 // (WARP on CI's runners) and read back: a red square in its top left corner on the background.
 declare(strict_types=1);
 
-use MyPHP\App;
-use MyPHP\Rectangle;
+use MyPHP\{App, Rectangle, Window, WindowOptions};
 use MyPHP\UI\Content;
-use MyPHP\Window;
-use MyPHP\WindowOptions;
 
 require __DIR__ . '/../../src/autoload.php';
 

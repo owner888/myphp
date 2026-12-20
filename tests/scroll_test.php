@@ -7,9 +7,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Node;
-use MyPHP\UI\ScrollState;
+use MyPHP\UI\{Context, Node, ScrollState};
 
 // A row added below shows in the frame that adds it, at the bottom; one above comes down to the top; one in view stays; one taller than the view shows from its start.
 $rowsShown = 2;

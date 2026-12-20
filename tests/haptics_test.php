@@ -9,9 +9,7 @@ declare(strict_types=1);
 namespace MyPHP\Tests;
 
 use MyPHP\Haptics;
-use MyPHP\Platform\Android;
-use MyPHP\Platform\Darwin;
-use MyPHP\Platform\iOS;
+use MyPHP\Platform\{Android, Darwin, iOS};
 
 foreach ([
     'iOS' => iOS\Shell::CODES,

@@ -6,9 +6,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\DisplayList;
-use MyPHP\UI\Node;
+use MyPHP\UI\{Context, DisplayList, Node};
 
 $nodes = [];
 $h = new Headless(

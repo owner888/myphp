@@ -5,25 +5,22 @@ declare(strict_types=1);
 namespace MyPHP\Plugins\Terminal;
 
 use MyPHP\L10n;
-use MyPHP\Plugins\Terminal\Vt\Colors;
-use MyPHP\Plugins\Terminal\Vt\Cursor;
-use MyPHP\Plugins\Terminal\Vt\Gesture;
-use MyPHP\Plugins\Terminal\Vt\KeyEncoder;
-use MyPHP\Plugins\Terminal\Vt\MouseEncoder;
-use MyPHP\Plugins\Terminal\Vt\Terminal as VtTerminal;
+use MyPHP\Plugins\Terminal\Vt\{Colors, Cursor, Gesture, KeyEncoder, MouseEncoder, Terminal as VtTerminal};
 use MyPHP\Text\System;
 use MyPHP\Transfer\Format;
-use MyPHP\UI\Context;
-use MyPHP\UI\Menu;
-use MyPHP\UI\MenuItem;
-use MyPHP\UI\Node;
-use MyPHP\UI\Painter;
-use MyPHP\UI\Role;
-use MyPHP\UI\Runtime;
-use MyPHP\UI\TextInputClient;
-use MyPHP\UI\TextInputRange;
-use MyPHP\UI\TextInputSelection;
-use MyPHP\UI\TextState;
+use MyPHP\UI\{
+    Context,
+    Menu,
+    MenuItem,
+    Node,
+    Painter,
+    Role,
+    Runtime,
+    TextInputClient,
+    TextInputRange,
+    TextInputSelection,
+    TextState
+};
 
 /**
  * What a frame of the terminal needs from frame to frame:

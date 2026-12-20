@@ -6,9 +6,7 @@ namespace MyPHP\Native;
 
 use FFI;
 use FFI\CData;
-use MyPHP\Media\Chapter;
-use MyPHP\Media\Packet;
-use MyPHP\Media\Track;
+use MyPHP\Media\{Chapter, Packet, Track};
 use RuntimeException;
 
 /**

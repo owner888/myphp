@@ -9,13 +9,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Key;
-use MyPHP\UI\Span;
-use MyPHP\UI\TextLayout;
-use MyPHP\UI\TextLines;
-use MyPHP\UI\TextState;
-use MyPHP\UI\TextStyle;
+use MyPHP\UI\{Context, Key, Span, TextLayout, TextLines, TextState, TextStyle};
 
 // 504 lines, the second wrapped: their rows and tops as the caret has them; the line at a point; after an edit.
 $s = new TextState("one\n" . str_repeat('word ', 80) . "\nthree\n" . str_repeat("short\n", 500));

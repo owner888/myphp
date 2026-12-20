@@ -9,15 +9,8 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Plugins\Glass\Blur;
-use MyPHP\Plugins\Glass\Glass;
-use MyPHP\Plugins\Glass\ScrollEdge;
-use MyPHP\Plugins\Glass\Style;
-use MyPHP\UI\Context;
-use MyPHP\UI\DisplayList;
-use MyPHP\UI\LinearGradient;
-use MyPHP\UI\Painter;
-use MyPHP\UI\Theme;
+use MyPHP\Plugins\Glass\{Blur, Glass, ScrollEdge, Style};
+use MyPHP\UI\{Context, DisplayList, LinearGradient, Painter, Theme};
 
 /** The quads of a list: [x, y, w, h, r, g, b, a, radius, kind, u, v] each. @return list<list<float>> */
 function glassQuads(DisplayList $list): array

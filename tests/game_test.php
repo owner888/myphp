@@ -7,25 +7,11 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Plugins\Game\Camera;
-use MyPHP\Plugins\Game\Game;
-use MyPHP\Plugins\Game\GameAudio;
-use MyPHP\Plugins\Game\Gamepad\Axis;
-use MyPHP\Plugins\Game\Gamepad\Button;
-use MyPHP\Plugins\Game\Gamepad\Device;
-use MyPHP\Plugins\Game\Gamepad\Gamepad;
-use MyPHP\Plugins\Game\Gamepad\State;
-use MyPHP\Plugins\Game\Input;
-use MyPHP\Plugins\Game\ScreenTransition;
-use MyPHP\Plugins\Game\SpriteSheet;
-use MyPHP\Plugins\Game\VirtualPad;
+use MyPHP\Plugins\Game\{Camera, Game, GameAudio, Input, ScreenTransition, SpriteSheet, VirtualPad};
+use MyPHP\Plugins\Game\Gamepad\{Axis, Button, Device, Gamepad, State};
 use MyPHP\Plugins\Scene\Camera3D;
-use MyPHP\UI\Context;
-use MyPHP\UI\DisplayList;
+use MyPHP\UI\{Context, DisplayList, Key, Painter, Theme};
 use MyPHP\UI\Image;
-use MyPHP\UI\Key;
-use MyPHP\UI\Painter;
-use MyPHP\UI\Theme;
 
 /** Records the steps a view runs. */
 class GameStepper extends Game

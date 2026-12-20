@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Declarative;
 
 use Closure;
-use MyPHP\UI\Context;
-use MyPHP\UI\Node;
-use MyPHP\UI\Painter;
+use MyPHP\UI\{Context, Node, Painter};
 
 /**
  * Canvas, as SwiftUI's: what $renderer draws in a GraphicsContext, of the

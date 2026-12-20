@@ -7,16 +7,8 @@
 // Run: myphp run -d macos examples/menubar-flyout
 declare(strict_types=1);
 
-use MyPHP\ActivationPolicy;
-use MyPHP\App;
-use MyPHP\FlyoutOptions;
-use MyPHP\Menu;
-use MyPHP\MenuItem;
-use MyPHP\QuitEvent;
-use MyPHP\Tray;
-use MyPHP\TrayOptions;
+use MyPHP\{ActivationPolicy, App, FlyoutOptions, Menu, MenuItem, QuitEvent, Tray, TrayOptions, Window};
 use MyPHP\UI\Content;
-use MyPHP\Window;
 
 // MyPHP, and its declarative views (VStack, Text…): loaded already in a phone's app, whose launcher loads them
 class_exists(\MyPHP\App::class) || (require __DIR__ . '/../../src/autoload.php');

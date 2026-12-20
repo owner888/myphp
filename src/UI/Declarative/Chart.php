@@ -7,19 +7,8 @@ namespace MyPHP\UI\Declarative;
 use Closure;
 use DateTimeImmutable;
 use DateTimeInterface;
-use MyPHP\UI\Chart\Axes;
-use MyPHP\UI\Chart\Band;
-use MyPHP\UI\Chart\Chart as Plot;
-use MyPHP\UI\Chart\Curve;
-use MyPHP\UI\Chart\Linear;
-use MyPHP\UI\Chart\Side;
-use MyPHP\UI\Chart\Slice;
-use MyPHP\UI\Chart\Stacking;
-use MyPHP\UI\Chart\Tick;
-use MyPHP\UI\Chart\Time;
-use MyPHP\UI\Context;
-use MyPHP\UI\Node;
-use MyPHP\UI\Painter;
+use MyPHP\UI\Chart\{Axes, Band, Chart as Plot, Curve, Linear, Side, Slice, Stacking, Tick, Time};
+use MyPHP\UI\{Context, Node, Painter};
 
 /**
  * Chart, as Swift Charts': the marks of its content (BarMark, LineMark,

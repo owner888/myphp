@@ -8,14 +8,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Key;
-use MyPHP\UI\ListState;
-use MyPHP\UI\Node;
-use MyPHP\UI\Path;
-use MyPHP\UI\Role;
-use MyPHP\UI\Selection;
-use MyPHP\UI\TableColumn;
+use MyPHP\UI\{Context, Key, ListState, Node, Path, Role, Selection, TableColumn};
 
 // Headers: the one of the section at the top stays there, pushed away by the next; the choice passes over them.
 $ls = new ListState();

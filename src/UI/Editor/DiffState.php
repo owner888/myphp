@@ -6,12 +6,7 @@ namespace MyPHP\UI\Editor;
 
 use Closure;
 use MyPHP\App;
-use MyPHP\UI\Context;
-use MyPHP\UI\Font;
-use MyPHP\UI\Node;
-use MyPHP\UI\Painter;
-use MyPHP\UI\Role;
-use MyPHP\UI\Theme as UITheme;
+use MyPHP\UI\{Context, Font, Node, Painter, Role, Theme as UITheme};
 
 /**
  * A diff viewer's state, kept by the app across frames (the reference implementation's

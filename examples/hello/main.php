@@ -7,10 +7,7 @@
 // Run: myphp run -d macos examples/hello
 declare(strict_types=1);
 
-use MyPHP\App;
-use MyPHP\Ipc;
-use MyPHP\Window;
-use MyPHP\WindowOptions;
+use MyPHP\{App, Ipc, Window, WindowOptions};
 
 // MyPHP, and its declarative views (VStack, Text…): loaded already in a phone's app, whose launcher loads them
 class_exists(\MyPHP\App::class) || (require __DIR__ . '/../../src/autoload.php');

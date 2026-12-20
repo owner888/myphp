@@ -8,10 +8,7 @@ use FFI;
 use FFI\CData;
 use MyPHP\Logger;
 use MyPHP\Native\Mem;
-use MyPHP\Platform\Accelerator;
-use MyPHP\Platform\AppHandler;
-use MyPHP\Platform\Menu;
-use MyPHP\Platform\MenuItem;
+use MyPHP\Platform\{Accelerator, AppHandler, Menu, MenuItem};
 
 /**
  * Win32's menus: the menu bar of each window,

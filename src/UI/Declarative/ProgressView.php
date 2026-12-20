@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Node;
-use MyPHP\UI\Role;
+use MyPHP\UI\{Context, Node, Role};
 
 /** ProgressView, as SwiftUI's: a spinner while $value is null, else a bar filled $value of $total; its title above it. */
 final class ProgressView extends View

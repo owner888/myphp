@@ -7,14 +7,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Handle;
-use MyPHP\UI\Key;
-use MyPHP\UI\Node;
-use MyPHP\UI\OutlineState;
-use MyPHP\UI\TableColumn;
-use MyPHP\UI\Theme;
-use MyPHP\UI\Toast;
+use MyPHP\UI\{Context, Handle, Key, Node, OutlineState, TableColumn, Theme, Toast};
 
 function olFind(?Node $n, string $label): ?Node
 {

@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Native;
 
-use MyPHP\App;
-use MyPHP\PathName;
+use MyPHP\{App, PathName};
 use RuntimeException;
 
 /**

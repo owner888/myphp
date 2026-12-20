@@ -4,10 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\GradientStop;
-use MyPHP\UI\Node;
-use MyPHP\UI\RadialGradient;
+use MyPHP\UI\{Context, GradientStop, Node, RadialGradient};
 
 /** RadialGradient, as SwiftUI's: fills its room with a radial gradient from $center out to $endRadius. */
 final class RadialGradientView extends View

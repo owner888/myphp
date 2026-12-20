@@ -9,8 +9,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Node;
+use MyPHP\UI\{Context, Node};
 
 $docs = new \ReflectionClass(\MyPHP\WebView::class)->newInstanceWithoutConstructor(); // its native side is AppKit's
 $node = null;

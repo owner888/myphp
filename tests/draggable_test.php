@@ -9,13 +9,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Animation;
-use MyPHP\UI\Context;
-use MyPHP\UI\DraggableOptions;
-use MyPHP\UI\Easing;
-use MyPHP\UI\Motion;
-use MyPHP\UI\Node;
-use MyPHP\UI\Pose;
+use MyPHP\UI\{Animation, Context, DraggableOptions, Easing, Motion, Node, Pose};
 
 /** Presses at ($x, $y) and moves the pointer by ($dx, $dy) in $steps steps of 10 ms, without letting go. */
 function throwBy(Headless $t, int &$now, float $x, float $y, float $dx, float $dy, int $steps): void

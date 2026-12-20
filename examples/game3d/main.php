@@ -10,35 +10,12 @@ declare(strict_types=1);
 // - Real-time 1024x1024 PCF Soft Shadows on the tiled arena floor
 // Run: myphp run -d macos|windows|linux|ios|android examples/game3d
 
-use MyPHP\App;
-use MyPHP\Device;
-use MyPHP\Plugins\Game\Game;
-use MyPHP\Plugins\Game\GameAudio;
-use MyPHP\Plugins\Game\Gamepad\Button;
-use MyPHP\Plugins\Game\Gamepad\Gamepad;
-use MyPHP\Plugins\Game\Gamepad\State;
-use MyPHP\Plugins\Game\Input;
-use MyPHP\Plugins\Game\ScreenTransition;
-use MyPHP\Plugins\Game\VirtualPad;
-use MyPHP\Plugins\Scene\Camera3D;
-use MyPHP\Plugins\Scene\Entity;
-use MyPHP\Plugins\Scene\Material;
-use MyPHP\Plugins\Scene\Math\Mat4;
-use MyPHP\Plugins\Scene\Math\Vec3;
-use MyPHP\Plugins\Scene\Mesh;
-use MyPHP\Plugins\Scene\ParticleEmitter3D;
-use MyPHP\Plugins\Scene\PointLight;
-use MyPHP\Plugins\Scene\Scene;
-use MyPHP\Plugins\Scene\Tween3D;
-use MyPHP\UI\Canvas;
-use MyPHP\UI\Content;
-use MyPHP\UI\Context;
-use MyPHP\UI\Image;
-use MyPHP\UI\Key;
-use MyPHP\UI\Node;
-use MyPHP\UI\Painter;
-use MyPHP\Window;
-use MyPHP\WindowOptions;
+use MyPHP\{App, Device, Window, WindowOptions};
+use MyPHP\Plugins\Game\{Game, GameAudio, Input, ScreenTransition, VirtualPad};
+use MyPHP\Plugins\Game\Gamepad\{Button, Gamepad, State};
+use MyPHP\Plugins\Scene\{Camera3D, Entity, Material, Mesh, ParticleEmitter3D, PointLight, Scene, Tween3D};
+use MyPHP\Plugins\Scene\Math\{Mat4, Vec3};
+use MyPHP\UI\{Canvas, Content, Context, Image, Key, Node, Painter};
 
 class_exists(\MyPHP\App::class) || (require __DIR__ . '/../../src/autoload.php');
 

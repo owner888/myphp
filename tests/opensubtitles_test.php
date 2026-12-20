@@ -12,13 +12,8 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Media\MetaVideo;
-use MyPHP\Media\OpenSubtitles;
-use MyPHP\Media\PlayerSettings;
-use MyPHP\UI\Context;
-use MyPHP\UI\MediaPlayerSettings;
-use MyPHP\UI\MediaPlayerSettingsPages;
-use MyPHP\UI\MediaPlayerState;
+use MyPHP\Media\{MetaVideo, OpenSubtitles, PlayerSettings};
+use MyPHP\UI\{Context, MediaPlayerSettings, MediaPlayerSettingsPages, MediaPlayerState};
 
 $file = sys_get_temp_dir() . '/myphp-hash-' . getmypid() . '.bin';
 $n = 200003;

@@ -7,26 +7,26 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Editor\Buffer;
-use MyPHP\UI\Editor\Change;
-use MyPHP\UI\Editor\Command;
-use MyPHP\UI\Editor\Completion;
-use MyPHP\UI\Editor\CompletionRequest;
-use MyPHP\UI\Editor\Diagnostic;
-use MyPHP\UI\Editor\Edit;
-use MyPHP\UI\Editor\Editor;
-use MyPHP\UI\Editor\GoToLineBar;
-use MyPHP\UI\Editor\Highlighter;
-use MyPHP\UI\Editor\HoverRequest;
-use MyPHP\UI\Editor\Language;
-use MyPHP\UI\Editor\Languages;
-use MyPHP\UI\Editor\LineNumbers;
-use MyPHP\UI\Editor\Snapshot;
-use MyPHP\UI\Editor\State;
-use MyPHP\UI\Editor\Token;
-use MyPHP\UI\Key;
-use MyPHP\UI\TextInputRange;
+use MyPHP\UI\{Context, Key, TextInputRange};
+use MyPHP\UI\Editor\{
+    Buffer,
+    Change,
+    Command,
+    Completion,
+    CompletionRequest,
+    Diagnostic,
+    Edit,
+    Editor,
+    GoToLineBar,
+    Highlighter,
+    HoverRequest,
+    Language,
+    Languages,
+    LineNumbers,
+    Snapshot,
+    State,
+    Token
+};
 
 require_once __DIR__ . '/EditorTest.php';
 

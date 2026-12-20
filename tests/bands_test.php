@@ -9,8 +9,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Bands;
-use MyPHP\UI\DisplayList;
+use MyPHP\UI\{Bands, DisplayList};
 
 $bandList = function (bool $bands): DisplayList {
     $ffi = \FFI::cdef();

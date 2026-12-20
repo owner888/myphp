@@ -9,10 +9,7 @@ use FFI;
 use MyPHP\Native\Build\Png;
 use MyPHP\Native\Zlib;
 use MyPHP\Platform;
-use MyPHP\Transfer\Data;
-use MyPHP\Transfer\Format;
-use MyPHP\Transfer\Item;
-use MyPHP\Transfer\Representation;
+use MyPHP\Transfer\{Data, Format, Item, Representation};
 
 /**
  * The clipboard of Windows, opened by the app's

@@ -7,9 +7,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Key;
-use MyPHP\UI\Node;
+use MyPHP\UI\{Context, Key, Node};
 
 // counter-native: the buttons and the arrow keys count.
 [$view, $s] = Headless::load('counter-native');

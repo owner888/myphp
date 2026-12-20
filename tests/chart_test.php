@@ -10,21 +10,8 @@ namespace MyPHP\Tests;
 
 use DateTimeImmutable;
 use DateTimeZone;
-use MyPHP\UI\Chart\Axes;
-use MyPHP\UI\Chart\Band;
-use MyPHP\UI\Chart\Chart;
-use MyPHP\UI\Chart\Curve;
-use MyPHP\UI\Chart\Linear;
-use MyPHP\UI\Chart\Segment;
-use MyPHP\UI\Chart\Slice;
-use MyPHP\UI\Chart\Stacking;
-use MyPHP\UI\Chart\Tick;
-use MyPHP\UI\Chart\Ticks;
-use MyPHP\UI\Chart\Time;
-use MyPHP\UI\Context;
-use MyPHP\UI\Key;
-use MyPHP\UI\Node;
-use MyPHP\UI\Path;
+use MyPHP\UI\Chart\{Axes, Band, Chart, Curve, Linear, Segment, Slice, Stacking, Tick, Ticks, Time};
+use MyPHP\UI\{Context, Key, Node, Path};
 
 // Ticks.
 foreach ([

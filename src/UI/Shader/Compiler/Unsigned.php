@@ -19,14 +19,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Shader\Compiler;
 
 use Closure;
-use MyPHP\UI\Shader\Ir\BasicType;
-use MyPHP\UI\Shader\Ir\Constant;
-use MyPHP\UI\Shader\Ir\Expr;
-use MyPHP\UI\Shader\Ir\ExprType;
-use MyPHP\UI\Shader\Ir\Stmt;
-use MyPHP\UI\Shader\Ir\StmtType;
-use MyPHP\UI\Shader\Ir\Type;
-use MyPHP\UI\Shader\Ir\TypeOf;
+use MyPHP\UI\Shader\Ir\{BasicType, Constant, Expr, ExprType, Stmt, StmtType, Type, TypeOf};
 
 /** The typing of a block's integer constants, uint or int (unsigned.go). @internal */
 trait Unsigned

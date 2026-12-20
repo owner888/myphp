@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Declarative;
 
 use Closure;
-use MyPHP\UI\Painter;
-use MyPHP\UI\Path;
+use MyPHP\UI\{Painter, Path};
 
 /**
  * What a Canvas draws in, as SwiftUI's GraphicsContext, its origin the

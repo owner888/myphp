@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Game;
 
-use MyPHP\UI\Image;
-use MyPHP\UI\ImageOptions;
-use MyPHP\UI\Painter;
+use MyPHP\UI\{Image, ImageOptions, Painter};
 
 /**
  * Slices a texture atlas / sprite sheet Image into a uniform grid of tiles or frames

@@ -8,20 +8,21 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Editor\Buffer;
-use MyPHP\UI\Editor\Command;
-use MyPHP\UI\Editor\DiffAnnotation;
-use MyPHP\UI\Editor\DiffHunk;
-use MyPHP\UI\Editor\DiffLayout;
-use MyPHP\UI\Editor\DiffLineRange;
-use MyPHP\UI\Editor\DiffModel;
-use MyPHP\UI\Editor\DiffSide;
-use MyPHP\UI\Editor\DiffState;
-use MyPHP\UI\Editor\Edit;
-use MyPHP\UI\Editor\Editor;
-use MyPHP\UI\Editor\Pos;
-use MyPHP\UI\Key;
+use MyPHP\UI\{Context, Key};
+use MyPHP\UI\Editor\{
+    Buffer,
+    Command,
+    DiffAnnotation,
+    DiffHunk,
+    DiffLayout,
+    DiffLineRange,
+    DiffModel,
+    DiffSide,
+    DiffState,
+    Edit,
+    Editor,
+    Pos
+};
 
 require_once __DIR__ . '/DiffTest.php';
 

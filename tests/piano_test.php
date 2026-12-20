@@ -7,22 +7,19 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use function MyPHP\Examples\Piano\events;
-use function MyPHP\Examples\Piano\keyAt;
-use function MyPHP\Examples\Piano\keyboardWidth;
-use function MyPHP\Examples\Piano\noteNumber;
-use function MyPHP\Examples\Piano\synthSamples;
-use function MyPHP\Examples\Piano\whites;
+use function MyPHP\Examples\Piano\{events, keyAt, keyboardWidth, noteNumber, synthSamples, whites};
 
-use const MyPHP\Examples\Piano\BLACK_HEIGHT; // the example's constants, in its namespace
-use const MyPHP\Examples\Piano\BLACK_WIDTH;
-use const MyPHP\Examples\Piano\COMPUTER_KEYS;
-use const MyPHP\Examples\Piano\HIGHEST;
-use const MyPHP\Examples\Piano\KEYBOARD_HEIGHT;
-use const MyPHP\Examples\Piano\LOWEST;
-use const MyPHP\Examples\Piano\SONGS;
-use const MyPHP\Examples\Piano\SYNTH_RATE;
-use const MyPHP\Examples\Piano\WHITE_WIDTH;
+use const MyPHP\Examples\Piano\{
+    BLACK_HEIGHT,
+    BLACK_WIDTH,
+    COMPUTER_KEYS,
+    HIGHEST,
+    KEYBOARD_HEIGHT,
+    LOWEST,
+    SONGS,
+    SYNTH_RATE,
+    WHITE_WIDTH
+}; // the example's constants, in its namespace
 
 [$view, $piano] = Headless::piano();
 $t = new Headless($view, keyboardWidth() + 48, 330);

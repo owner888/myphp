@@ -11,14 +11,7 @@ declare(strict_types=1);
 namespace MyPHP\Tests;
 
 use MyPHP\App;
-use MyPHP\UI\Context;
-use MyPHP\UI\Key;
-use MyPHP\UI\ListState;
-use MyPHP\UI\Node;
-use MyPHP\UI\OutlineState;
-use MyPHP\UI\Span;
-use MyPHP\UI\TableColumn;
-use MyPHP\UI\TextState;
+use MyPHP\UI\{Context, Key, ListState, Node, OutlineState, Span, TableColumn, TextState};
 
 // While its rows build, the state of a list, a table and an outline gives the focus and says so; a field in a row has it, the list its shortcut.
 foreach (['list', 'table', 'outline'] as $kind) {

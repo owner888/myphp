@@ -12,8 +12,7 @@ namespace MyPHP\Tests;
 
 use MyPHP\Media\Player;
 use MyPHP\Native\ObjC;
-use MyPHP\UI\Context;
-use MyPHP\UI\MediaPlayerState;
+use MyPHP\UI\{Context, MediaPlayerState};
 
 same(
     ['brightness', 'contrast', 'saturation', 'gamma', 'hue'],

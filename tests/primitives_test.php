@@ -15,15 +15,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\AccessNode;
-use MyPHP\UI\AccessTree;
-use MyPHP\UI\Anchor;
-use MyPHP\UI\Context;
-use MyPHP\UI\Key;
-use MyPHP\UI\Node;
-use MyPHP\UI\Role;
-use MyPHP\UI\ScrollState;
-use MyPHP\UI\TextState;
+use MyPHP\UI\{AccessNode, AccessTree, Anchor, Context, Key, Node, Role, ScrollState, TextState};
 
 /** The node of $tree with $role whose label is $label, or null. */
 function pmAccess(AccessTree $tree, int $role, string $label): ?AccessNode

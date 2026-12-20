@@ -7,9 +7,7 @@ namespace MyPHP\Native;
 use FFI;
 use FFI\CData;
 use MyPHP\App;
-use MyPHP\Audio\Device;
-use MyPHP\Audio\Mixer;
-use MyPHP\Audio\Output;
+use MyPHP\Audio\{Device, Mixer, Output};
 use MyPHP\Logger;
 
 /** AAudio's nonblocking PCM output. PHP mixes only on the app loop, never on an audio callback thread. @internal */

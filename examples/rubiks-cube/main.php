@@ -10,22 +10,11 @@ declare(strict_types=1);
 // - Real-time 1024x1024 PCF Soft Shadows, Dynamic Point Lights & 3D Particle Bursts on solve
 // Run: myphp run -d macos|windows|linux|ios|android examples/rubiks-cube
 
-use MyPHP\App;
-use MyPHP\Audio\Audio;
-use MyPHP\Audio\Sound;
-use MyPHP\Plugins\Scene\Camera3D;
-use MyPHP\Plugins\Scene\Entity;
-use MyPHP\Plugins\Scene\Material;
-use MyPHP\Plugins\Scene\Math\Mat4;
-use MyPHP\Plugins\Scene\Math\Vec3;
-use MyPHP\Plugins\Scene\Mesh;
-use MyPHP\Plugins\Scene\ParticleEmitter3D;
-use MyPHP\Plugins\Scene\PointLight;
-use MyPHP\Plugins\Scene\Scene;
-use MyPHP\UI\Content;
-use MyPHP\UI\Image;
-use MyPHP\Window;
-use MyPHP\WindowOptions;
+use MyPHP\{App, Window, WindowOptions};
+use MyPHP\Audio\{Audio, Sound};
+use MyPHP\Plugins\Scene\{Camera3D, Entity, Material, Mesh, ParticleEmitter3D, PointLight, Scene};
+use MyPHP\Plugins\Scene\Math\{Mat4, Vec3};
+use MyPHP\UI\{Content, Image};
 
 class_exists(\MyPHP\App::class) || (require __DIR__ . '/../../src/autoload.php');
 

@@ -11,9 +11,7 @@ declare(strict_types=1);
 namespace MyPHP\Tests;
 
 use MyPHP\UI\Editor\Rope;
-use MyPHP\UI\TextBuffer;
-use MyPHP\UI\TextInputRange;
-use MyPHP\UI\TextState;
+use MyPHP\UI\{TextBuffer, TextInputRange, TextState};
 
 $u16 = fn(string $s): int => intdiv(strlen(mb_convert_encoding($s, 'UTF-16LE', 'UTF-8')), 2);
 

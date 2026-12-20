@@ -6,15 +6,10 @@ namespace MyPHP\Platform\Windows;
 
 use FFI;
 use FFI\CData;
-use MyPHP\MessageOptions;
-use MyPHP\MessageResult;
-use MyPHP\Native\Com;
-use MyPHP\Native\Mem;
-use MyPHP\OpenDialogOptions;
+use MyPHP\{MessageOptions, MessageResult, OpenDialogOptions, SaveDialogOptions, Window};
+use MyPHP\Native\{Com, Mem};
 use MyPHP\Platform;
 use MyPHP\Platform\Unsupported;
-use MyPHP\SaveDialogOptions;
-use MyPHP\Window;
 
 /**
  * Windows's dialogs: files opened and saved

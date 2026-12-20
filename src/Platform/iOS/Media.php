@@ -6,8 +6,7 @@ namespace MyPHP\Platform\iOS;
 
 use Closure;
 use MyPHP\Audio\Device;
-use MyPHP\Media\Player;
-use MyPHP\Media\Track;
+use MyPHP\Media\{Player, Track};
 use MyPHP\Native\AudioQueue;
 use MyPHP\Platform;
 

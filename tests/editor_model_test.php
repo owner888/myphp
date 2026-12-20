@@ -6,12 +6,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Editor\Binding;
-use MyPHP\UI\Editor\Chars;
-use MyPHP\UI\Editor\Command;
-use MyPHP\UI\Editor\Keymap;
-use MyPHP\UI\Editor\RopeText;
-use MyPHP\UI\Editor\Sel;
+use MyPHP\UI\Editor\{Binding, Chars, Command, Keymap, RopeText, Sel};
 use MyPHP\UI\Key;
 
 // Selections merge as Zed's: overlapping ones, and a caret touching a selection; two selections that only touch stay apart.

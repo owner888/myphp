@@ -13,16 +13,9 @@ declare(strict_types=1);
 namespace MyPHP\Tests;
 
 use MyPHP\App;
-use MyPHP\Media\Player;
-use MyPHP\Media\Track;
+use MyPHP\Media\{Player, Track};
 use MyPHP\Native\ObjC;
-use MyPHP\UI\Context;
-use MyPHP\UI\Key;
-use MyPHP\UI\MediaPlayer;
-use MyPHP\UI\MediaPlayerOptions;
-use MyPHP\UI\MediaPlayerState;
-use MyPHP\UI\MediaPlayerSubtitleStyle;
-use MyPHP\UI\Node;
+use MyPHP\UI\{Context, Key, MediaPlayer, MediaPlayerOptions, MediaPlayerState, MediaPlayerSubtitleStyle, Node};
 
 // Text subtitles in the settings' style, as mpv's sub-* options give it: ASS lines of a Default style on a plane 720 high.
 $subSet = new \MyPHP\Media\PlayerSettings(sys_get_temp_dir() . '/myphp-substyle-' . getmypid() . '.json');

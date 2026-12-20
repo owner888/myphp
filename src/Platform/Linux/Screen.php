@@ -4,11 +4,9 @@ declare(strict_types=1);
 
 namespace MyPHP\Platform\Linux;
 
-use MyPHP\Display;
+use MyPHP\{Display, Point, Rectangle};
 use MyPHP\Native\Mem;
 use MyPHP\Platform;
-use MyPHP\Point;
-use MyPHP\Rectangle;
 
 /** GDK's monitors: on X11 in the screen's coordinates; on Wayland each its own. */
 final class Screen implements Platform\Screen

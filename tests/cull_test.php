@@ -7,8 +7,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Affine;
-use MyPHP\UI\DisplayList;
+use MyPHP\UI\{Affine, DisplayList};
 
 /** A list of its own, clipped to a window of 800 × 600. */
 function cullList(): DisplayList

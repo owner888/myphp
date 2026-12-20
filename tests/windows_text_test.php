@@ -8,10 +8,8 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Native\DWrite;
-use MyPHP\Native\Mem;
-use MyPHP\Text\Span;
-use MyPHP\Text\Style;
+use MyPHP\Native\{DWrite, Mem};
+use MyPHP\Text\{Span, Style};
 
 (function (): void {
     if (PHP_OS_FAMILY !== 'Windows') {

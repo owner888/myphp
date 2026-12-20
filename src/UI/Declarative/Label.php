@@ -4,10 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Image;
-use MyPHP\UI\Node;
-use MyPHP\UI\SVG;
+use MyPHP\UI\{Context, Image, Node, SVG};
 
 /**
  * Label, as SwiftUI's: an icon (a system symbol, or an SVG) and a title, side by side. Its title is the key of its

@@ -4,12 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\DisplayList;
-use MyPHP\UI\InputEvent;
-use MyPHP\UI\Key;
-use MyPHP\UI\Node;
-use MyPHP\UI\TextPainter;
+use MyPHP\UI\{Context, DisplayList, InputEvent, Key, Node, TextPainter};
 
 /** Shows a side of a diff in an editor: its colors, words, numbers and blocks. */
 final class DiffSideView implements Decor

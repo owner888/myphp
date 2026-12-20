@@ -5,10 +5,7 @@ declare(strict_types=1);
 namespace MyPHP;
 
 use Closure;
-use MyPHP\UI\Atlas;
-use MyPHP\UI\ImageAtlas;
-use MyPHP\UI\Text;
-use MyPHP\UI\Theme;
+use MyPHP\UI\{Atlas, ImageAtlas, Text, Theme};
 use RuntimeException;
 
 /**

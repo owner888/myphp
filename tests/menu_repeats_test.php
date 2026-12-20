@@ -6,8 +6,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Menu;
-use MyPHP\MenuItem;
+use MyPHP\{Menu, MenuItem};
 use MyPHP\Platform\Darwin\Menus;
 
 same(

@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\Platform\Linux;
 
 use FFI\CData;
-use MyPHP\App;
-use MyPHP\Logger;
-use MyPHP\MediaCommand;
+use MyPHP\{App, Logger, MediaCommand};
 use MyPHP\Platform;
 use MyPHP\Platform\AppHandler;
 

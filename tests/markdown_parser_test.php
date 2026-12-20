@@ -10,10 +10,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Markdown\Parser\Block;
-use MyPHP\UI\Markdown\Parser\Document;
-use MyPHP\UI\Markdown\Parser\Extensions;
-use MyPHP\UI\Markdown\Parser\Inline;
+use MyPHP\UI\Markdown\Parser\{Block, Document, Extensions, Inline};
 
 /** $src rendered as HTML, parsed whole with $ext. */
 function mdRender(string $src, int $ext): string

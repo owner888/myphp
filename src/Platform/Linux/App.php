@@ -4,11 +4,9 @@ declare(strict_types=1);
 
 namespace MyPHP\Platform\Linux;
 
-use MyPHP\AboutPanelOptions;
-use MyPHP\ActivationPolicy;
+use MyPHP\{AboutPanelOptions, ActivationPolicy};
 use MyPHP\Platform;
-use MyPHP\Platform\Menu;
-use MyPHP\Platform\Unsupported;
+use MyPHP\Platform\{Menu, Unsupported};
 
 /** What the app is on the desktop: GTK has no Dock, so what is the Dock's does nothing, as upstream's. */
 final class App implements Platform\AppController

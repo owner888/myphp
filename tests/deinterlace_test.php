@@ -8,16 +8,10 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Media\Matroska;
-use MyPHP\Media\Player;
-use MyPHP\Media\PlayerSettings;
-use MyPHP\Media\Track;
+use MyPHP\Media\{Matroska, Player, PlayerSettings, Track};
 use MyPHP\MenuItem;
-use MyPHP\Native\CoreMedia;
-use MyPHP\Native\Deinterlacer;
-use MyPHP\Native\ObjC;
-use MyPHP\UI\MediaPlayerMenus;
-use MyPHP\UI\MediaPlayerState;
+use MyPHP\Native\{CoreMedia, Deinterlacer, ObjC};
+use MyPHP\UI\{MediaPlayerMenus, MediaPlayerState};
 
 $settings = sys_get_temp_dir() . '/myphp-deinterlace-' . getmypid() . '.json';
 @unlink($settings);

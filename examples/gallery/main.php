@@ -11,21 +11,10 @@
 // Run: myphp run -d macos examples/gallery
 declare(strict_types=1);
 
-use MyPHP\App;
-use MyPHP\UI\Content;
-use MyPHP\UI\Markdown\Options as MarkdownOptions;
-use MyPHP\UI\Markdown\RevealUnit;
-use MyPHP\UI\RichText\Attributes;
-use MyPHP\UI\RichText\Document;
-use MyPHP\UI\RichText\ListKind;
-use MyPHP\UI\RichText\Paragraph;
-use MyPHP\UI\RichText\ParagraphStyle;
-use MyPHP\UI\RichText\Run;
-use MyPHP\UI\RichText\Text as RichTextText;
-use MyPHP\UI\Router;
-use MyPHP\UI\SVG;
-use MyPHP\Window;
-use MyPHP\WindowOptions;
+use MyPHP\{App, Window, WindowOptions};
+use MyPHP\UI\{Content, Router, SVG};
+use MyPHP\UI\Markdown\{Options as MarkdownOptions, RevealUnit};
+use MyPHP\UI\RichText\{Attributes, Document, ListKind, Paragraph, ParagraphStyle, Run, Text as RichTextText};
 
 // MyPHP, and its declarative views (VStack, Text…): loaded already in a phone's app, whose launcher loads them
 class_exists(\MyPHP\App::class) || (require __DIR__ . '/../../src/autoload.php');

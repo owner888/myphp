@@ -10,14 +10,9 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Media\Player;
-use MyPHP\Media\PlayerSettings;
+use MyPHP\Media\{Player, PlayerSettings};
 use MyPHP\MenuItem;
-use MyPHP\UI\Context;
-use MyPHP\UI\InputEvent;
-use MyPHP\UI\MediaPlayerInteractive;
-use MyPHP\UI\MediaPlayerMenus;
-use MyPHP\UI\MediaPlayerState;
+use MyPHP\UI\{Context, InputEvent, MediaPlayerInteractive, MediaPlayerMenus, MediaPlayerState};
 
 // Where the picture shows: 20 from the top, as large as leaves 20 at the sides and 88 under it, centered across.
 same(

@@ -6,22 +6,23 @@ namespace MyPHP\Platform\Darwin;
 
 use Closure;
 use MyPHP\Audio\Device;
-use MyPHP\Media\Player;
-use MyPHP\Media\Track;
-use MyPHP\Native\AssetReader;
-use MyPHP\Native\AudioDevices;
-use MyPHP\Native\AudioQueue;
-use MyPHP\Native\Awake;
-use MyPHP\Native\CoreMedia;
-use MyPHP\Native\ImageIO;
-use MyPHP\Native\MediaTicker;
-use MyPHP\Native\Mem;
-use MyPHP\Native\NowPlaying;
-use MyPHP\Native\PictureInPicture;
-use MyPHP\Native\Renderers;
-use MyPHP\Native\SoftAudio;
-use MyPHP\Native\SoftVideo;
-use MyPHP\Native\ThumbnailDecoder;
+use MyPHP\Media\{Player, Track};
+use MyPHP\Native\{
+    AssetReader,
+    AudioDevices,
+    AudioQueue,
+    Awake,
+    CoreMedia,
+    ImageIO,
+    MediaTicker,
+    Mem,
+    NowPlaying,
+    PictureInPicture,
+    Renderers,
+    SoftAudio,
+    SoftVideo,
+    ThumbnailDecoder
+};
 use MyPHP\Platform;
 
 /**

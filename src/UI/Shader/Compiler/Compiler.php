@@ -20,16 +20,18 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Shader\Compiler;
 
-use MyPHP\UI\Shader\Ir\BasicType;
-use MyPHP\UI\Shader\Ir\Block as IrBlock;
-use MyPHP\UI\Shader\Ir\Constant;
-use MyPHP\UI\Shader\Ir\Expr;
-use MyPHP\UI\Shader\Ir\ExprType;
-use MyPHP\UI\Shader\Ir\Func as IrFunc;
-use MyPHP\UI\Shader\Ir\Program;
-use MyPHP\UI\Shader\Ir\Stmt;
-use MyPHP\UI\Shader\Ir\StmtType;
-use MyPHP\UI\Shader\Ir\Type;
+use MyPHP\UI\Shader\Ir\{
+    BasicType,
+    Block as IrBlock,
+    Constant,
+    Expr,
+    ExprType,
+    Func as IrFunc,
+    Program,
+    Stmt,
+    StmtType,
+    Type
+};
 use MyPHP\UI\Shader\Syntax;
 use RuntimeException;
 

@@ -5,13 +5,8 @@ declare(strict_types=1);
 namespace MyPHP\UI\Declarative;
 
 use Closure;
-use MyPHP\App;
-use MyPHP\Clipboard;
-use MyPHP\Dialog;
-use MyPHP\FileFilter;
-use MyPHP\OpenDialogOptions;
-use MyPHP\UI\Context;
-use MyPHP\UI\Node;
+use MyPHP\{App, Clipboard, Dialog, FileFilter, OpenDialogOptions};
+use MyPHP\UI\{Context, Node};
 
 /**
  * ShareLink and PhotosPicker, as SwiftUI's:

@@ -5,16 +5,10 @@ declare(strict_types=1);
 namespace MyPHP\Platform\Darwin;
 
 use Closure;
-use MyPHP\AboutPanelOptions;
-use MyPHP\ActivationPolicy;
-use MyPHP\Native\ContentRuleStore;
-use MyPHP\Native\CookieStore;
-use MyPHP\Native\Login;
-use MyPHP\Native\ObjC;
-use MyPHP\Native\Signals;
+use MyPHP\{AboutPanelOptions, ActivationPolicy};
+use MyPHP\Native\{ContentRuleStore, CookieStore, Login, ObjC, Signals};
 use MyPHP\Platform;
-use MyPHP\Platform\AppHandler;
-use MyPHP\Platform\Menu;
+use MyPHP\Platform\{AppHandler, Menu};
 use RuntimeException;
 
 /**

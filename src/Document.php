@@ -5,13 +5,7 @@ declare(strict_types=1);
 namespace MyPHP;
 
 use Closure;
-use MyPHP\Native\Docs\Files;
-use MyPHP\Native\Docs\Frame;
-use MyPHP\Native\Docs\Host;
-use MyPHP\Native\Docs\NotWritable;
-use MyPHP\Native\Docs\Registry;
-use MyPHP\Native\Docs\Untitled;
-use MyPHP\Native\Docs\Watches;
+use MyPHP\Native\Docs\{Files, Frame, Host, NotWritable, Registry, Untitled, Watches};
 use RuntimeException;
 
 /**

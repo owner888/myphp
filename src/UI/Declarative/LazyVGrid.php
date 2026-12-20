@@ -5,11 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Declarative;
 
 use Closure;
-use MyPHP\UI\Context;
-use MyPHP\UI\Node;
-use MyPHP\UI\Painter;
-use MyPHP\UI\Selection;
-use MyPHP\UI\Track;
+use MyPHP\UI\{Context, Node, Painter, Selection, Track};
 
 /**
  * LazyVGrid, as SwiftUI's with an adaptive column (GridItem::adaptive):

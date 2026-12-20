@@ -3,16 +3,8 @@
 // The state of examples/notes and its actions: the view (view.php) reads it and calls them.
 declare(strict_types=1);
 
-use MyPHP\UI\Painter;
-use MyPHP\UI\RichText\Attachment;
-use MyPHP\UI\RichText\Attributes;
-use MyPHP\UI\RichText\Document;
-use MyPHP\UI\RichText\ListKind;
-use MyPHP\UI\RichText\Paragraph;
-use MyPHP\UI\RichText\ParagraphStyle;
-use MyPHP\UI\RichText\Run;
-use MyPHP\UI\RichText\Text;
-use MyPHP\UI\Span;
+use MyPHP\UI\{Painter, Span};
+use MyPHP\UI\RichText\{Attachment, Attributes, Document, ListKind, Paragraph, ParagraphStyle, Run, Text};
 
 /** The notes and what the window shows of them: the view reads it and calls its actions, and changes it nowhere else. */
 final class Notes

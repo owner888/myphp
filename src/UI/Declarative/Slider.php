@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Node;
+use MyPHP\UI\{Context, Node};
 
 /** Slider, as SwiftUI's: $value, bound, between the ends of $in ([0, 1] by default), by $step when given; as wide as its room. */
 final class Slider extends View

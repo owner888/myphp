@@ -6,8 +6,7 @@ namespace MyPHP\Platform\Linux;
 
 use FFI;
 use FFI\CData;
-use MyPHP\Platform\Accelerator;
-use MyPHP\Platform\AppHandler;
+use MyPHP\Platform\{Accelerator, AppHandler};
 use RuntimeException;
 
 /**

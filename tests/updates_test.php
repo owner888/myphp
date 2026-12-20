@@ -9,19 +9,9 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\App;
-use MyPHP\ErrUpdatesDisabled;
+use MyPHP\{App, ErrUpdatesDisabled, Update, Updater};
 use MyPHP\Native\Fibers;
-use MyPHP\Native\Update\Archive;
-use MyPHP\Native\Update\Bsdiff;
-use MyPHP\Native\Update\Delta;
-use MyPHP\Native\Update\Ed25519;
-use MyPHP\Native\Update\Feed;
-use MyPHP\Native\Update\Format;
-use MyPHP\Native\Update\NotPublished;
-use MyPHP\Native\Update\SuffixArray;
-use MyPHP\Update;
-use MyPHP\Updater;
+use MyPHP\Native\Update\{Archive, Bsdiff, Delta, Ed25519, Feed, Format, NotPublished, SuffixArray};
 
 if (PHP_OS_FAMILY === 'Windows') { // the updates of macOS and Linux bundles, their links and modes; Windows's come with its build's stage
     echo "  skipped on Windows\n";

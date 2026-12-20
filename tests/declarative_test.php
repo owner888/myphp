@@ -7,33 +7,30 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use Alignment;
-use Axis;
-use Binding;
-use ButtonRole;
-use ButtonStyle;
-use Color;
-use DatePickerComponents;
-use Edge;
-use Font;
-use GeometryProxy;
-use GridItem;
-use HorizontalAlignment;
-use KeyEquivalent;
-use ListStyle;
-use MyPHP\UI\Content;
-use MyPHP\UI\Context;
-use MyPHP\UI\Key;
-use MyPHP\UI\Node;
-use NavigationSplitViewVisibility;
-use PickerStyle;
-use ScrollViewProxy;
-use ToggleStyle;
-use ToolbarPlacement;
-use TruncationMode;
-use UnitPoint;
-use View;
-use Visibility;
+use Alignment,
+    Axis,
+    Binding,
+    ButtonRole,
+    ButtonStyle,
+    Color,
+    DatePickerComponents,
+    Edge,
+    Font,
+    GeometryProxy,
+    GridItem,
+    HorizontalAlignment,
+    KeyEquivalent,
+    ListStyle,
+    NavigationSplitViewVisibility,
+    PickerStyle,
+    ScrollViewProxy,
+    ToggleStyle,
+    ToolbarPlacement,
+    TruncationMode,
+    UnitPoint,
+    View,
+    Visibility;
+use MyPHP\UI\{Content, Context, Key, Node};
 
 require_once __DIR__ . '/../src/UI/Declarative/functions.php';
 require __DIR__ . '/../src/UI/Declarative/functions.php'; // regression: plain `require` (as Composer autoload.files uses) must be idempotent

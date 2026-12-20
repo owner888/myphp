@@ -6,8 +6,7 @@ namespace MyPHP\Plugins\Sqlite;
 
 use FFI;
 use InvalidArgumentException;
-use MyPHP\App;
-use MyPHP\Plugin;
+use MyPHP\{App, Plugin};
 use MyPHP\Plugins\NativeLibrary;
 
 /**

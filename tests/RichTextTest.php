@@ -6,18 +6,8 @@ declare(strict_types=1);
 namespace MyPHP\Tests;
 
 use MyPHP\Text\Params;
-use MyPHP\UI\Context;
-use MyPHP\UI\Key;
-use MyPHP\UI\RichText\Attributes;
-use MyPHP\UI\RichText\Document;
-use MyPHP\UI\RichText\EditorOptions;
-use MyPHP\UI\RichText\ListKind;
-use MyPHP\UI\RichText\Paragraph;
-use MyPHP\UI\RichText\ParagraphStyle;
-use MyPHP\UI\RichText\RichText;
-use MyPHP\UI\RichText\Run;
-use MyPHP\UI\RichText\Text;
-use MyPHP\UI\TextInputRange;
+use MyPHP\UI\{Context, Key, TextInputRange};
+use MyPHP\UI\RichText\{Attributes, Document, EditorOptions, ListKind, Paragraph, ParagraphStyle, RichText, Run, Text};
 
 /** The runs of a text: their text, marked with what they are, as "plain|*bold*|_italic_|[link]". */
 function runsOf(Text $at): string

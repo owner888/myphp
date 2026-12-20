@@ -9,9 +9,7 @@ declare(strict_types=1);
 namespace MyPHP\Tests;
 
 use MyPHP\Media\PlayerSettings;
-use MyPHP\UI\Context;
-use MyPHP\UI\Key;
-use MyPHP\UI\MediaPlayerKeys;
+use MyPHP\UI\{Context, Key, MediaPlayerKeys};
 
 $m = MediaPlayerKeys::parse(
     "# a comment\n\nSPACE cycle pause\n#@iina Ctrl+Meta+p toggle-pip\nMeta+L cycle-values loop \"inf\" \"no\"   # loops\nbroken\n",

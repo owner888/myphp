@@ -5,23 +5,10 @@ declare(strict_types=1);
 namespace MyPHP\Platform\iOS;
 
 use Closure;
-use MyPHP\App;
-use MyPHP\L10n;
-use MyPHP\Logger;
-use MyPHP\Native\iOS;
-use MyPHP\Native\Metal;
-use MyPHP\Native\ObjC;
+use MyPHP\{App, L10n, Logger, Rectangle, WindowOptions};
+use MyPHP\Native\{iOS, Metal, ObjC};
 use MyPHP\Platform;
-use MyPHP\Rectangle;
-use MyPHP\UI\AccessElements;
-use MyPHP\UI\AccessTree;
-use MyPHP\UI\DisplayList;
-use MyPHP\UI\Image;
-use MyPHP\UI\Node;
-use MyPHP\UI\TextInputRange;
-use MyPHP\UI\TextInputTraits;
-use MyPHP\UI\TextState;
-use MyPHP\WindowOptions;
+use MyPHP\UI\{AccessElements, AccessTree, DisplayList, Image, Node, TextInputRange, TextInputTraits, TextState};
 
 final class Window implements Platform\Window
 {

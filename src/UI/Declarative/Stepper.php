@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Node;
+use MyPHP\UI\{Context, Node};
 
 /** Stepper, as SwiftUI's: its title, and buttons that step $value, bound, by $step between the ends of $in. */
 final class Stepper extends View

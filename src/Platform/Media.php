@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\Platform;
 
 use Closure;
-use MyPHP\Media\Player;
-use MyPHP\Media\Track;
+use MyPHP\Media\{Player, Track};
 
 /**
  * What Media\Player asks of the system (myphp's: the reference implementation has no player).

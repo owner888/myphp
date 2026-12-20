@@ -9,12 +9,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Anchor;
-use MyPHP\UI\Context;
-use MyPHP\UI\Direction;
-use MyPHP\UI\Node;
-use MyPHP\UI\ScrollState;
-use MyPHP\UI\Track;
+use MyPHP\UI\{Anchor, Context, Direction, Node, ScrollState, Track};
 
 /** The rects of the nodes labeled $labels once $view is laid out in a $w × $h window. @return array<string, array{0: float, 1: float, 2: float, 3: float}> */
 function flexBoxes(\Closure $view, float $w, float $h, string ...$labels): array

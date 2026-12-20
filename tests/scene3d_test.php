@@ -4,19 +4,8 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Plugins\Scene\Camera3D;
-use MyPHP\Plugins\Scene\Collider3D;
-use MyPHP\Plugins\Scene\Entity;
-use MyPHP\Plugins\Scene\Material;
-use MyPHP\Plugins\Scene\Math\Frustum;
-use MyPHP\Plugins\Scene\Math\Mat4;
-use MyPHP\Plugins\Scene\Math\Ray;
-use MyPHP\Plugins\Scene\Math\Vec3;
-use MyPHP\Plugins\Scene\Mesh;
-use MyPHP\Plugins\Scene\ParticleEmitter3D;
-use MyPHP\Plugins\Scene\PointLight;
-use MyPHP\Plugins\Scene\Scene;
-use MyPHP\Plugins\Scene\Tween3D;
+use MyPHP\Plugins\Scene\{Camera3D, Collider3D, Entity, Material, Mesh, ParticleEmitter3D, PointLight, Scene, Tween3D};
+use MyPHP\Plugins\Scene\Math\{Frustum, Mat4, Ray, Vec3};
 use MyPHP\UI\Canvas;
 
 // 1. Vec3 tests

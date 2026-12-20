@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
 
-use MyPHP\UI\DisplayList;
-use MyPHP\UI\InputEvent;
-use MyPHP\UI\TextPainter;
+use MyPHP\UI\{DisplayList, InputEvent, TextPainter};
 
 /**
  * Shows a diff in an editor: the colors of lines

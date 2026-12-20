@@ -9,8 +9,7 @@ use FFI\CData;
 use MyPHP\Native\Build\Png;
 use MyPHP\Native\Zlib;
 use MyPHP\Platform;
-use MyPHP\Platform\Menu;
-use MyPHP\Platform\TrayHandler;
+use MyPHP\Platform\{Menu, TrayHandler};
 use MyPHP\Rectangle;
 
 /**

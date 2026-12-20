@@ -7,14 +7,8 @@ namespace MyPHP\Native;
 use FFI;
 use FFI\CData;
 use MyPHP\Logger;
-use MyPHP\UI\Atlas;
-use MyPHP\UI\Canvas;
-use MyPHP\UI\CanvasAtlas;
-use MyPHP\UI\DisplayList;
-use MyPHP\UI\Image;
-use MyPHP\UI\ImageAtlas;
-use MyPHP\UI\Shader\Code;
-use MyPHP\UI\Shader\Shader;
+use MyPHP\UI\{Atlas, Canvas, CanvasAtlas, DisplayList, Image, ImageAtlas};
+use MyPHP\UI\Shader\{Code, Shader};
 use RuntimeException;
 
 /**

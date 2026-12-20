@@ -9,11 +9,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\GridState;
-use MyPHP\UI\Key;
-use MyPHP\UI\Span;
-use MyPHP\UI\TextState;
+use MyPHP\UI\{Context, GridState, Key, Span, TextState};
 
 require_once __DIR__ . '/SelectionTest.php';
 

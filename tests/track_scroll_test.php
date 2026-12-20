@@ -9,9 +9,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Node;
-use MyPHP\UI\ScrollState;
+use MyPHP\UI\{Context, Node, ScrollState};
 
 // The wheel, then the app: the state follows before the build sees it; past the end the end, before the start the start, the axis it does not scroll put.
 $s = new ScrollState();

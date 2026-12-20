@@ -7,9 +7,7 @@ declare(strict_types=1);
 namespace MyPHP\Tests;
 
 use MyPHP\Logger;
-use MyPHP\UI\Context;
-use MyPHP\UI\Theme;
-use MyPHP\UI\ViewError;
+use MyPHP\UI\{Context, Theme, ViewError};
 
 $h = new Headless(fn(Context $c) => null, 600, 400);
 $make = fn(): Context => new Context($h->metrics, $h->rt, 600, 400, Theme::light());

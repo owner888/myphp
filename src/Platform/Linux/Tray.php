@@ -8,9 +8,7 @@ use FFI;
 use FFI\CData;
 use MyPHP\Native\Mem;
 use MyPHP\Platform;
-use MyPHP\Platform\Menu;
-use MyPHP\Platform\TrayHandler;
-use MyPHP\Platform\Unsupported;
+use MyPHP\Platform\{Menu, TrayHandler, Unsupported};
 use MyPHP\Rectangle;
 
 /**

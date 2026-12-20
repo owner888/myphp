@@ -10,11 +10,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\GifDecoder;
-use MyPHP\UI\VideoDecoder;
-use MyPHP\UI\VideoFrame;
-use MyPHP\UI\VideoPlayer;
+use MyPHP\UI\{Context, GifDecoder, VideoDecoder, VideoFrame, VideoPlayer};
 
 /** 1×1 frames of the colors given, a tenth of a second each, counting its rewinds and whether it closed. */
 final class VideoColors implements VideoDecoder

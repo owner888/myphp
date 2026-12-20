@@ -5,24 +5,21 @@ declare(strict_types=1);
 namespace MyPHP\Platform\Android;
 
 use FFI;
-use MyPHP\App;
-use MyPHP\L10n;
-use MyPHP\Logger;
-use MyPHP\Native\Android;
-use MyPHP\Native\Gl;
+use MyPHP\{App, L10n, Logger, Rectangle, WindowOptions};
+use MyPHP\Native\{Android, Gl};
 use MyPHP\Platform;
-use MyPHP\Rectangle;
-use MyPHP\UI\AccessElements;
-use MyPHP\UI\AccessTree;
-use MyPHP\UI\DisplayList;
-use MyPHP\UI\Image;
-use MyPHP\UI\Input;
-use MyPHP\UI\Key;
-use MyPHP\UI\Node;
-use MyPHP\UI\TextInputRange;
-use MyPHP\UI\TextInputTraits;
-use MyPHP\UI\TextState;
-use MyPHP\WindowOptions;
+use MyPHP\UI\{
+    AccessElements,
+    AccessTree,
+    DisplayList,
+    Image,
+    Input,
+    Key,
+    Node,
+    TextInputRange,
+    TextInputTraits,
+    TextState
+};
 
 /**
  * Android Window backed by Activity SurfaceView, rendered via EGL & GLES 3.2.

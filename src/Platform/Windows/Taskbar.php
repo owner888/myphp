@@ -6,8 +6,7 @@ namespace MyPHP\Platform\Windows;
 
 use FFI;
 use FFI\CData;
-use MyPHP\Native\Com;
-use MyPHP\Native\Mem;
+use MyPHP\Native\{Com, Mem};
 
 /**
  * The windows' taskbar buttons: their progress, through

@@ -10,8 +10,7 @@ declare(strict_types=1);
 namespace MyPHP\Tests;
 
 use MyPHP\Native\Mem;
-use MyPHP\UI\Atlas;
-use MyPHP\UI\ImageAtlas;
+use MyPHP\UI\{Atlas, ImageAtlas};
 
 $bitmap = function (int $w, int $h, int $v, int $bpp = 1): array { // a w*h bitmap of byte $v, and its address (freed with the first)
     $p = Mem::alloc($w * $h * $bpp);

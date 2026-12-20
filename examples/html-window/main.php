@@ -3,9 +3,7 @@
 // A window occupied by one system WebView, without native IPC.
 declare(strict_types=1);
 
-use MyPHP\App;
-use MyPHP\Window;
-use MyPHP\WindowOptions;
+use MyPHP\{App, Window, WindowOptions};
 
 class_exists(App::class) || (require __DIR__ . '/../../src/autoload.php');
 App::setName('HTML Window');

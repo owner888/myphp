@@ -9,9 +9,7 @@
 // a script of a page and hiding an element.
 declare(strict_types=1);
 
-use MyPHP\App;
-use MyPHP\Window;
-use MyPHP\WindowOptions;
+use MyPHP\{App, Window, WindowOptions};
 
 require __DIR__ . '/../../src/autoload.php';
 

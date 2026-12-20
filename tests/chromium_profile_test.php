@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Plugins\Chromium\NamedProfileResetResult;
-use MyPHP\Plugins\Chromium\Profile;
-use MyPHP\Plugins\Chromium\ProfileDirectory;
+use MyPHP\Plugins\Chromium\{NamedProfileResetResult, Profile, ProfileDirectory};
 
 // Chromium's current persistent backend runs on macOS; POSIX lock/symlink
 // behavior is also testable headlessly on Linux. Never use an app profile.

@@ -8,23 +8,20 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\App;
-use MyPHP\ErrWatchLimit;
-use MyPHP\FileEvent;
-use MyPHP\FileOp;
-use MyPHP\FileWatcher;
-use MyPHP\FileWatchOptions;
-use MyPHP\Native\FileWatch\Backend;
-use MyPHP\Native\FileWatch\Backends;
-use MyPHP\Native\FileWatch\DirectoryChanges;
-use MyPHP\Native\FileWatch\FsError;
-use MyPHP\Native\FileWatch\FsEvents;
-use MyPHP\Native\FileWatch\Hints;
-use MyPHP\Native\FileWatch\Notice;
-use MyPHP\Native\FileWatch\Overflow;
-use MyPHP\Native\FileWatch\Scan;
-use MyPHP\Native\FileWatch\Target;
-use MyPHP\Native\FileWatch\Unsupported;
+use MyPHP\{App, ErrWatchLimit, FileEvent, FileOp, FileWatcher, FileWatchOptions};
+use MyPHP\Native\FileWatch\{
+    Backend,
+    Backends,
+    DirectoryChanges,
+    FsError,
+    FsEvents,
+    Hints,
+    Notice,
+    Overflow,
+    Scan,
+    Target,
+    Unsupported
+};
 
 /** A backend whose notices the test sends. */
 final class FakeFileWatch implements Backend

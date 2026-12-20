@@ -5,9 +5,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\ListState;
-use MyPHP\UI\Node;
+use MyPHP\UI\{Context, ListState, Node};
 
 /** The height of row $i of lists of rows of varied heights. */
 function lbVaried(int $i): float

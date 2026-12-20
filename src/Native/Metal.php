@@ -6,12 +6,8 @@ namespace MyPHP\Native;
 
 use Closure;
 use FFI;
-use MyPHP\UI\Atlas;
-use MyPHP\UI\Canvas;
-use MyPHP\UI\CanvasAtlas;
+use MyPHP\UI\{Atlas, Canvas, CanvasAtlas, Image, ImageAtlas};
 use MyPHP\UI\DisplayList;
-use MyPHP\UI\Image;
-use MyPHP\UI\ImageAtlas;
 use MyPHP\UI\Shader\Code;
 use RuntimeException;
 

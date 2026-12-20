@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Scene;
 
-use MyPHP\Plugins\Scene\Math\Mat4;
-use MyPHP\Plugins\Scene\Math\Ray;
-use MyPHP\Plugins\Scene\Math\Vec3;
+use MyPHP\Plugins\Scene\Math\{Mat4, Ray, Vec3};
 
 /**
  * 3D Perspective Camera.

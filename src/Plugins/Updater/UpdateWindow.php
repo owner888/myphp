@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Updater;
 
-use MyPHP\NavigateEvent;
-use MyPHP\Shell;
+use MyPHP\{NavigateEvent, Shell};
 
 /**
  * The update window as a web page: it

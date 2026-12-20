@@ -8,11 +8,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\MediaCommand;
-use MyPHP\MediaPlayer;
-use MyPHP\NowPlaying;
-use MyPHP\NowPlayingInfo;
-use MyPHP\PlaybackState;
+use MyPHP\{MediaCommand, MediaPlayer, NowPlaying, NowPlayingInfo, PlaybackState};
 
 (function () {
     $shown = []; // what each apply showed

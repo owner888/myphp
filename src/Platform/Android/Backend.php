@@ -7,10 +7,7 @@ namespace MyPHP\Platform\Android;
 use FFI;
 use MyPHP\Native\Android;
 use MyPHP\Platform;
-use MyPHP\Platform\AppHandler;
-use MyPHP\Platform\Menu;
-use MyPHP\Platform\MenuItem;
-use MyPHP\Platform\TrayHandler;
+use MyPHP\Platform\{AppHandler, Menu, MenuItem, TrayHandler};
 
 final class Backend implements Platform\Backend
 {

@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Declarative;
 
 use Closure;
-use MyPHP\UI\Context;
-use MyPHP\UI\Node;
+use MyPHP\UI\{Context, Node};
 
 /** LabeledContent, as SwiftUI's: a title at the start and its value muted at the end; a cell in a list. */
 final class LabeledContent extends View

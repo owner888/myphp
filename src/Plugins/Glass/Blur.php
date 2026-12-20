@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Glass;
 
-use MyPHP\UI\LinearGradient;
-use MyPHP\UI\Material;
-use MyPHP\UI\Painter;
+use MyPHP\UI\{LinearGradient, Material, Painter};
 
 /**
  * A backdrop blur, a material: what was painted under

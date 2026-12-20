@@ -5,13 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Declarative;
 
 use Closure;
-use MyPHP\UI\Context;
-use MyPHP\UI\Node;
-use MyPHP\UI\Route;
-use MyPHP\UI\RouteEntry;
-use MyPHP\UI\Router;
-use MyPHP\UI\ScrollState;
-use MyPHP\UI\ViewFile;
+use MyPHP\UI\{Context, Node, Route, RouteEntry, Router, ScrollState, ViewFile};
 
 /**
  * NavigationStack, as SwiftUI's: its root view, and over it the pages its

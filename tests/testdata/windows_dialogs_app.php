@@ -6,11 +6,7 @@
 // modal: a timer, which its loop runs, finds its window by its title and answers it.
 declare(strict_types=1);
 
-use MyPHP\App;
-use MyPHP\FileFilter;
-use MyPHP\MessageOptions;
-use MyPHP\OpenDialogOptions;
-use MyPHP\SaveDialogOptions;
+use MyPHP\{App, FileFilter, MessageOptions, OpenDialogOptions, SaveDialogOptions};
 
 require __DIR__ . '/../../src/autoload.php';
 

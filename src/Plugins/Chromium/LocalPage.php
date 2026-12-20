@@ -5,19 +5,21 @@ declare(strict_types=1);
 namespace MyPHP\Plugins\Chromium;
 
 use Closure;
-use MyPHP\App;
-use MyPHP\Download;
-use MyPHP\DownloadProgress;
-use MyPHP\DownloadStatus;
-use MyPHP\FileSelectionRequest;
-use MyPHP\FindOptions;
-use MyPHP\FindResult;
-use MyPHP\Logger;
-use MyPHP\PermissionDecision;
-use MyPHP\PermissionRequest;
+use MyPHP\{
+    App,
+    Download,
+    DownloadProgress,
+    DownloadStatus,
+    FileSelectionRequest,
+    FindOptions,
+    FindResult,
+    Logger,
+    PermissionDecision,
+    PermissionRequest,
+    Window
+};
 use MyPHP\Platform;
 use MyPHP\Platform\Unsupported;
-use MyPHP\Window;
 use RuntimeException;
 use WeakReference;
 

@@ -7,12 +7,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\AccessNode;
-use MyPHP\UI\Context;
-use MyPHP\UI\Key;
-use MyPHP\UI\Node;
-use MyPHP\UI\Role;
-use MyPHP\UI\TextState;
+use MyPHP\UI\{AccessNode, Context, Key, Node, Role, TextState};
 
 /** The node of the access tree with $role named $label, or null. */
 function fbNode(Headless $h, int $role, string $label): ?AccessNode

@@ -8,12 +8,10 @@ use Closure;
 use DateTimeImmutable;
 use FFI;
 use FFI\CData;
-use MyPHP\App;
-use MyPHP\Cookie;
+use MyPHP\{App, Cookie, SiteData};
 use MyPHP\Native\Com;
 use MyPHP\Platform;
 use MyPHP\Platform\Unsupported;
-use MyPHP\SiteData;
 use RuntimeException;
 
 /**

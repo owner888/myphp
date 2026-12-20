@@ -5,19 +5,9 @@ declare(strict_types=1);
 namespace MyPHP\UI\Declarative;
 
 use Closure;
-use MyPHP\App;
-use MyPHP\I18n;
-use MyPHP\L10n;
-use MyPHP\NumberOptions;
-use MyPHP\PathName;
-use MyPHP\Plugins\Updater\Checker;
-use MyPHP\Plugins\Updater\Updater as UpdaterPlugin;
-use MyPHP\UI\Context;
-use MyPHP\UI\Cursor;
-use MyPHP\UI\Key;
-use MyPHP\UI\Node;
-use MyPHP\UI\Role;
-use MyPHP\UI\Theme;
+use MyPHP\{App, I18n, L10n, NumberOptions, PathName};
+use MyPHP\Plugins\Updater\{Checker, Updater as UpdaterPlugin};
+use MyPHP\UI\{Context, Cursor, Key, Node, Role, Theme};
 use Throwable;
 
 /**

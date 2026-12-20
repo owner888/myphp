@@ -40,21 +40,21 @@ Generated for MyPHP 1.217.1. Do not edit generated declarations. `D\` = `MyPHP\U
 - `public function foregroundStyle(\Color|ColorValue $color): static;` — The color of the text and symbols inside.
 - `public function font(\Font|FontSpec $font): static;` — The font of the text inside: a text style (Font::title…) or Font::system(size, weight).
 
-## `MyPHP\UI\Declarative\ListView` (`src/UI/Declarative/ListView.php:25`)
+## `MyPHP\UI\Declarative\ListView` (`src/UI/Declarative/ListView.php:22`)
 - `public function __invoke(View|array|Closure|null ...$content): static;` — The sections and rows; or, of data, the row of an item: fn($item) => ….
 - `public function contextMenu(View|array|Closure|null ...$items): static;` — Of a ListView(selection:): $menu(array $ids) the menu of the rows a right click is on, those chosen when it is on one of them; and $primaryAction(array $ids) what a double click or Return does to those chosen, as SwiftUI's contextMenu(forSelectionType:menu:primaryAction:). Otherwise, the view's menu of $items.
 - `public static function flat(array $content): array;`
 - `public function onMove(Closure $perform): static;` — Lets the rows of a ListView($items) be dragged to another place (several chosen with Cmd, together), as SwiftUI's onMove of the ForEach of a List's rows: $perform(array $rows, int $to) moves the items at the offsets $rows before the one at $to, as the app keeps them. The choice follows its rows by their ids.
 
-## `MyPHP\UI\Declarative\Section` (`src/UI/Declarative/Section.php:12`)
+## `MyPHP\UI\Declarative\Section` (`src/UI/Declarative/Section.php:11`)
 Section, as SwiftUI's in a List or Form: its rows in a rounded group, its header above in small capitals, its footer below.
 - `public function __invoke(View|Closure|array|null ...$content): static;`
 
-## `MyPHP\UI\Declarative\Text` (`src/UI/Declarative/Text.php:13`)
+## `MyPHP\UI\Declarative\Text` (`src/UI/Declarative/Text.php:10`)
 Text, as SwiftUI's Text: in the environment's font and color, wrapping at the room it is given.
 - `public static function markdown(string $text): ?array;` — The spans of $text's inline Markdown, as SwiftUI's Text reads it: **bold**, *italic*, `code`, ~~struck~~; null when it has none.
 
-## `MyPHP\UI\Declarative\TextField` (`src/UI/Declarative/TextField.php:20`)
+## `MyPHP\UI\Declarative\TextField` (`src/UI/Declarative/TextField.php:17`)
 - `public function autocorrectionDisabled(bool $disable = true): static;` — Keeps the keyboard from correcting and suggesting words, as SwiftUI's autocorrectionDisabled.
 - `public function keyboardType(\KeyboardType|string $type): static;`
 - `public function onKeyPress(\KeyEquivalent|string $key, Closure $action): static;`
@@ -65,22 +65,22 @@ Text, as SwiftUI's Text: in the environment's font and color, wrapping at the ro
 - `public function textInputAutocapitalization(\TextInputAutocapitalization|string|null $autocapitalization): static;` — How the keyboard capitalizes what is typed, as SwiftUI's textInputAutocapitalization: never for a user name or an email address.
 - `public function textInputSuggestions(array $suggestions): static;` — What the field suggests as the user types, those holding what is typed, chosen with the arrows and Return, as SwiftUI's textInputSuggestions. @param list<string> $suggestions
 
-## `MyPHP\UI\Declarative\Toggle` (`src/UI/Declarative/Toggle.php:12`)
+## `MyPHP\UI\Declarative\Toggle` (`src/UI/Declarative/Toggle.php:10`)
 Toggle, as SwiftUI's: $isOn, bound, its title beside a switch, a checkbox or a button that stays pressed (toggleStyle); a switch on a phone and a checkbox on a Mac by default.
 - `public static function of(string $title, array &$sources): self;` — A Toggle of the bindings $sources: on while all are, mixed while some are; switching it switches them all, as SwiftUI's Toggle(sources:isOn:). @param list<bool> $sources references
 - `public function toggleStyle(\ToggleStyle $style): static;`
 
-## `MyPHP\UI\Declarative\Picker` (`src/UI/Declarative/Picker.php:19`)
+## `MyPHP\UI\Declarative\Picker` (`src/UI/Declarative/Picker.php:18`)
 - `public function __invoke(View|array|null ...$content): static;` — The choices: Text and Label views, each with its tag(), or Each of them.
 
-## `MyPHP\UI\Declarative\ContentUnavailableView` (`src/UI/Declarative/ContentUnavailableView.php:17`)
+## `MyPHP\UI\Declarative\ContentUnavailableView` (`src/UI/Declarative/ContentUnavailableView.php:16`)
 - `public function __invoke(View|Closure|array|null ...$actions): static;`
 - `public static function search(string $text = ''): self;` — SwiftUI's ContentUnavailableView.search(text:).
 
-## `MyPHP\UI\Declarative\Menu` (`src/UI/Declarative/Menu.php:16`)
+## `MyPHP\UI\Declarative\Menu` (`src/UI/Declarative/Menu.php:14`)
 - `public function __invoke(View|array|null ...$content): static;` — The items.
 
-## `MyPHP\UI\Declarative\DisclosureGroup` (`src/UI/Declarative/DisclosureGroup.php:12`)
+## `MyPHP\UI\Declarative\DisclosureGroup` (`src/UI/Declarative/DisclosureGroup.php:11`)
 DisclosureGroup, as SwiftUI's: $title, and its content shown while expanded: $isExpanded when bound, else kept by the group itself.
 - `public function __invoke(View|Closure|array|null ...$content): static;` — The content.
 

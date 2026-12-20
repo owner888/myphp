@@ -8,16 +8,8 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Transfer\Data;
-use MyPHP\Transfer\Format;
-use MyPHP\Transfer\Item;
-use MyPHP\Transfer\Representation;
-use MyPHP\UI\Context;
-use MyPHP\UI\Key;
-use MyPHP\UI\Node;
-use MyPHP\UI\ScrollState;
-use MyPHP\UI\Span;
-use MyPHP\UI\TextState;
+use MyPHP\Transfer\{Data, Format, Item, Representation};
+use MyPHP\UI\{Context, Key, Node, ScrollState, Span, TextState};
 
 require_once __DIR__ . '/SelectionTest.php';
 

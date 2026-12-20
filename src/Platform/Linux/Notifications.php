@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Platform\Linux;
 
-use MyPHP\App;
-use MyPHP\L10n;
-use MyPHP\Notification;
+use MyPHP\{App, L10n, Notification};
 use MyPHP\Platform\AppHandler;
 
 /**

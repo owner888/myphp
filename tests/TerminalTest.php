@@ -8,12 +8,9 @@ declare(strict_types=1);
 namespace MyPHP\Tests;
 
 use Closure;
-use MyPHP\Plugins\Terminal\Conn;
-use MyPHP\Plugins\Terminal\Options;
-use MyPHP\Plugins\Terminal\Terminal;
+use MyPHP\Plugins\Terminal\{Conn, Options, Terminal};
 use MyPHP\Transfer\Data;
-use MyPHP\UI\Context;
-use MyPHP\UI\Node;
+use MyPHP\UI\{Context, Node};
 
 /** The terminal's timers, which termPump() runs when they are due, as the run loop would. */
 final class TermClock

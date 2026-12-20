@@ -4,11 +4,9 @@ declare(strict_types=1);
 
 namespace MyPHP\Platform\Darwin;
 
-use MyPHP\Display;
-use MyPHP\Native\ObjC;
-use MyPHP\Native\Screens;
+use MyPHP\{Display, Point};
+use MyPHP\Native\{ObjC, Screens};
 use MyPHP\Platform;
-use MyPHP\Point;
 
 /** NSScreen's displays. */
 final class Screen implements Platform\Screen

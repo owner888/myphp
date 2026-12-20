@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\Plugins\Scene;
 
 use MyPHP\Native\ObjC;
-use MyPHP\Plugins\Scene\Math\Mat4;
-use MyPHP\Plugins\Scene\Math\Vec3;
+use MyPHP\Plugins\Scene\Math\{Mat4, Vec3};
 use RuntimeException;
 
 /**

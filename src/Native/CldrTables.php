@@ -5,8 +5,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Native;
 
-use MyPHP\Operands;
-use MyPHP\Plural;
+use MyPHP\{Operands, Plural};
 
 /**
  * The plural rules and parent locales of CLDR 48.2.0: the rule sets, the languages each is for, the

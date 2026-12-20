@@ -8,14 +8,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\AccessNode;
-use MyPHP\UI\Context;
-use MyPHP\UI\Key;
-use MyPHP\UI\Menu;
-use MyPHP\UI\Node;
-use MyPHP\UI\Role;
-use MyPHP\UI\Runtime;
-use MyPHP\UI\TextState;
+use MyPHP\UI\{AccessNode, Context, Key, Menu, Node, Role, Runtime, TextState};
 
 require_once __DIR__ . '/SelectionTest.php';
 

@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\Platform;
 
 use MyPHP\Rectangle;
-use MyPHP\UI\DisplayList;
-use MyPHP\UI\Image;
+use MyPHP\UI\{DisplayList, Image};
 
 /**
  * A native window (the reference implementation's platform.Window and, for native UI, its

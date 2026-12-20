@@ -4,11 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Updater\Native;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Font;
-use MyPHP\UI\Node;
-use MyPHP\UI\ScrollState;
-use MyPHP\UI\Theme;
+use MyPHP\UI\{Context, Font, Node, ScrollState, Theme};
 
 /**
  * Release notes in native UI, in the manner of the web page's (the reference implementation's

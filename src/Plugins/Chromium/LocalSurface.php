@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\Plugins\Chromium;
 
 use MyPHP\Logger;
-use MyPHP\Native\Mem;
-use MyPHP\Native\ObjC;
+use MyPHP\Native\{Mem, ObjC};
 use MyPHP\Platform;
 use MyPHP\Platform\Darwin\Window;
 use RuntimeException;

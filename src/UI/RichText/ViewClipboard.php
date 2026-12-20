@@ -4,11 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\RichText;
 
-use MyPHP\Transfer\Data;
-use MyPHP\Transfer\Format;
-use MyPHP\Transfer\FormatUnavailable;
-use MyPHP\Transfer\Item;
-use MyPHP\Transfer\Representation;
+use MyPHP\Transfer\{Data, Format, FormatUnavailable, Item, Representation};
 
 /**
  * Copying and pasting rich text: the

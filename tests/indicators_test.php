@@ -9,13 +9,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\AccessNode;
-use MyPHP\UI\AccessTree;
-use MyPHP\UI\Context;
-use MyPHP\UI\Key;
-use MyPHP\UI\MeterLevels;
-use MyPHP\UI\Node;
-use MyPHP\UI\Role;
+use MyPHP\UI\{AccessNode, AccessTree, Context, Key, MeterLevels, Node, Role};
 
 /** The node of $tree with $role named $label exactly. */
 function indNode(AccessTree $tree, int $role, string $label): AccessNode

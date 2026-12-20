@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Native\Docs;
 
-use MyPHP\Document;
-use MyPHP\Documents;
-use MyPHP\Logger;
+use MyPHP\{Document, Documents, Logger};
 
 /**
  * The recovery copies of a kind of documents:

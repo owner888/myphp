@@ -9,9 +9,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\Context;
-use MyPHP\UI\Key;
-use MyPHP\UI\TextState;
+use MyPHP\UI\{Context, Key, TextState};
 
 $hits = 0;
 $h = new Headless(

@@ -4,11 +4,9 @@ declare(strict_types=1);
 
 namespace MyPHP\Platform\Darwin;
 
-use MyPHP\Native\Appearance;
-use MyPHP\Native\ObjC;
+use MyPHP\Native\{Appearance, ObjC};
 use MyPHP\Platform;
-use MyPHP\ThemePreferences;
-use MyPHP\ThemeSource;
+use MyPHP\{ThemePreferences, ThemeSource};
 
 /** NSApp's appearance, its accent and the accessibility display options. */
 final class Theme implements Platform\Theme

@@ -8,10 +8,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Cookies;
-use MyPHP\PageOptions;
-use MyPHP\Session;
-use MyPHP\SiteData;
+use MyPHP\{Cookies, PageOptions, Session, SiteData};
 
 $work = Session::newSession('work');
 same(

@@ -2,11 +2,8 @@
 
 declare(strict_types=1);
 
-use MyPHP\App;
-use MyPHP\Logger;
+use MyPHP\{App, Logger, Window, WindowOptions};
 use MyPHP\UI\Content;
-use MyPHP\Window;
-use MyPHP\WindowOptions;
 
 class_exists(App::class) || (require __DIR__ . '/../../src/autoload.php');
 require_once __DIR__ . '/Benchmark.php';

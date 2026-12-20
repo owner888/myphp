@@ -7,10 +7,7 @@ namespace MyPHP\Platform\Windows;
 use Closure;
 use FFI\CData;
 use MyPHP\Platform;
-use MyPHP\Platform\AppHandler;
-use MyPHP\Platform\Menu;
-use MyPHP\Platform\MenuItem;
-use MyPHP\Platform\TrayHandler;
+use MyPHP\Platform\{AppHandler, Menu, MenuItem, TrayHandler};
 
 /**
  * The Windows backend: Win32 over FFI. Its event

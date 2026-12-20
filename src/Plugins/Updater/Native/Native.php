@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\Plugins\Updater\Native;
 
 use MyPHP\Plugin;
-use MyPHP\Plugins\Updater\Options;
-use MyPHP\Plugins\Updater\Updater;
+use MyPHP\Plugins\Updater\{Options, Updater};
 
 /**
  * The update window of the updater plugin drawn in native UI instead of a

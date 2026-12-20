@@ -8,10 +8,8 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Platform\Android\AndroidTextEngine;
-use MyPHP\Platform\Android\Fonts;
-use MyPHP\Text\Glyph;
-use MyPHP\Text\Style;
+use MyPHP\Platform\Android\{AndroidTextEngine, Fonts};
+use MyPHP\Text\{Glyph, Style};
 
 $e = new AndroidTextEngine(new Fonts());
 $style = new Style(size: 10);

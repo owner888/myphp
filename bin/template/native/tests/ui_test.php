@@ -10,8 +10,7 @@ require __DIR__ . '/../src/Counter.php';
 use MyPHP\Tests\Headless;
 use MyPHP\UI\Content;
 
-use function MyPHP\Tests\check;
-use function MyPHP\Tests\same;
+use function MyPHP\Tests\{check, same};
 
 $state = new Counter();
 $h = new Headless(Content::file(__DIR__ . '/../view.php', $state)->view, 420, 260);

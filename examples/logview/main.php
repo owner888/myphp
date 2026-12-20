@@ -9,16 +9,9 @@
 // Run: myphp run -d macos examples/logview [file]    (try /var/log/system.log or a file you append to)
 declare(strict_types=1);
 
-use MyPHP\App;
-use MyPHP\Dialog;
-use MyPHP\FileDropEvent;
-use MyPHP\Menu;
-use MyPHP\MenuItem;
+use MyPHP\{App, Dialog, FileDropEvent, Menu, MenuItem, OpenDialogOptions, Window, WindowOptions};
 use MyPHP\Native\Pasteboard;
-use MyPHP\OpenDialogOptions;
 use MyPHP\UI\Content;
-use MyPHP\Window;
-use MyPHP\WindowOptions;
 
 // MyPHP, and its declarative views (VStack, Text…): loaded already in a phone's app, whose launcher loads them
 class_exists(\MyPHP\App::class) || (require __DIR__ . '/../../src/autoload.php');

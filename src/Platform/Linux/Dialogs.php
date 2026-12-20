@@ -5,13 +5,8 @@ declare(strict_types=1);
 namespace MyPHP\Platform\Linux;
 
 use FFI\CData;
-use MyPHP\App;
-use MyPHP\L10n;
-use MyPHP\MessageOptions;
-use MyPHP\MessageResult;
-use MyPHP\OpenDialogOptions;
+use MyPHP\{App, L10n, MessageOptions, MessageResult, OpenDialogOptions, SaveDialogOptions};
 use MyPHP\Platform;
-use MyPHP\SaveDialogOptions;
 
 /**
  * GTK's dialogs: the file chooser through

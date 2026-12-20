@@ -6,9 +6,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Native\D3dShader;
-use MyPHP\Native\GlShader;
-use MyPHP\Native\Metal;
+use MyPHP\Native\{D3dShader, GlShader, Metal};
 
 (function (): void {
     foreach ([0.125, 0.5, 1.0, 1.25, 2.94, 4.0, 9.5, 15.0] as $sigma) {

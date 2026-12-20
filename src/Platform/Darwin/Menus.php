@@ -6,8 +6,7 @@ namespace MyPHP\Platform\Darwin;
 
 use MyPHP\Native\Mem;
 use MyPHP\Native\ObjC;
-use MyPHP\Platform\Menu;
-use MyPHP\Platform\MenuItem;
+use MyPHP\Platform\{Menu, MenuItem};
 
 /**
  * NSMenus built of menu snapshots. Native items are

@@ -6,16 +6,9 @@ namespace MyPHP\Plugins\Terminal;
 
 use Closure;
 use MyPHP\App;
-use MyPHP\Plugins\Terminal\Pty\Options as PtyOptions;
-use MyPHP\Plugins\Terminal\Pty\Pty;
-use MyPHP\Plugins\Terminal\Vt\Effects;
-use MyPHP\Plugins\Terminal\Vt\Lib;
-use MyPHP\Plugins\Terminal\Vt\RenderState;
-use MyPHP\Plugins\Terminal\Vt\Terminal as VtTerminal;
-use MyPHP\UI\Context;
-use MyPHP\UI\Key;
-use MyPHP\UI\Node;
-use MyPHP\UI\Theme as UITheme;
+use MyPHP\Plugins\Terminal\Pty\{Options as PtyOptions, Pty};
+use MyPHP\Plugins\Terminal\Vt\{Effects, Lib, RenderState, Terminal as VtTerminal};
+use MyPHP\UI\{Context, Key, Node, Theme as UITheme};
 use RuntimeException;
 
 /**

@@ -5,8 +5,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\App;
-use MyPHP\MemoryPressure;
+use MyPHP\{App, MemoryPressure};
 use MyPHP\Native\MemoryPressure as Watch;
 
 same(

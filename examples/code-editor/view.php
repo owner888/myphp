@@ -3,8 +3,7 @@
 // The window's view of the state main.php makes, $this in it (Content::file): saved, it hot reloads.
 declare(strict_types=1);
 
-use MyPHP\UI\Editor\DiffInline;
-use MyPHP\UI\Editor\DiffLayout;
+use MyPHP\UI\Editor\{DiffInline, DiffLayout};
 
 /** The editor of $f, and its status bar: where the caret is, the changes, the lines and the language. */
 $editorPage = function (File $f) {

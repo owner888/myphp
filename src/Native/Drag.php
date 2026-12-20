@@ -5,15 +5,8 @@ declare(strict_types=1);
 namespace MyPHP\Native;
 
 use Closure;
-use MyPHP\Point;
-use MyPHP\Screen;
-use MyPHP\Transfer\Data;
-use MyPHP\Transfer\Format;
-use MyPHP\Transfer\Item;
-use MyPHP\Transfer\Offer;
-use MyPHP\Transfer\Operation;
-use MyPHP\Transfer\Representation;
-use MyPHP\Transfer\Result;
+use MyPHP\{Point, Screen};
+use MyPHP\Transfer\{Data, Format, Item, Offer, Operation, Representation, Result};
 use MyPHP\UI\DataDragEvent;
 
 /**

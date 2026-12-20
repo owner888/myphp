@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\Native;
 
 use FFI\CData;
-use MyPHP\Media\Packet;
-use MyPHP\Media\Track;
+use MyPHP\Media\{Packet, Track};
 use RuntimeException;
 
 /**

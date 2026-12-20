@@ -5,11 +5,8 @@ declare(strict_types=1);
 namespace MyPHP\UI\Declarative;
 
 use Closure;
-use MyPHP\App;
-use MyPHP\Http;
-use MyPHP\UI\Context;
-use MyPHP\UI\Image;
-use MyPHP\UI\Node;
+use MyPHP\{App, Http};
+use MyPHP\UI\{Context, Image, Node};
 
 /**
  * AsyncImage, as SwiftUI's: loads a picture from $url over HTTP(S) in a

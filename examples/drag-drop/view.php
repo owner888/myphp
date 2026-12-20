@@ -3,15 +3,7 @@
 // The window's view of the state main.php makes, $this in it (Content::file): saved, it hot reloads.
 declare(strict_types=1);
 
-use MyPHP\Transfer\Data;
-use MyPHP\Transfer\DragOptions;
-use MyPHP\Transfer\Drop;
-use MyPHP\Transfer\DropOptions;
-use MyPHP\Transfer\Format;
-use MyPHP\Transfer\Item;
-use MyPHP\Transfer\Operation;
-use MyPHP\Transfer\Representation;
-use MyPHP\Transfer\Result;
+use MyPHP\Transfer\{Data, DragOptions, Drop, DropOptions, Format, Item, Operation, Representation, Result};
 
 /** A card to drag out: $title, the border of the window's cards. */
 $card = fn(string $title) => Text($title)
