@@ -148,13 +148,14 @@ See the independent [Live Translation app](https://github.com/owner888/live-tran
 
 Ordinary desktop `myphp run` sets `MYPHP_HOME` to the resolved framework checkout and returns the app's exit status. Desktop `myphp dev` hot reloads `Content::file()` views on save (or `r`) in the same process and waits for the app's result. Changes the current process cannot apply are reported without restarting it. Save your work and press `R` to restart; a PHP-only edit normally reuses the existing development bundle. `--auto-restart` is opt-in.
 
-1. `myphp analyze` — checks `php -l`, view hot-reload rules, Swift/PHP typos, and SwiftUI hints (must report **0 errors, 0 hints**).
-2. `myphp test` — runs headless `tests/*_test.php`:
+1. `myphp fmt` — formats modified PHP files with `mago` (`myphp fmt <file ...>` or `myphp fmt --check`); respects project `mago.toml` or uses MyPHP's declarative-view defaults.
+2. `myphp analyze` — checks `php -l`, view hot-reload rules, Swift/PHP typos, and SwiftUI hints (must report **0 errors, 0 hints**).
+3. `myphp test` — runs headless `tests/*_test.php`:
    ```php
    $h = new Headless(Content::file(__DIR__ . '/../view.php', $state)->view, 960, 680);
    $h->frame();
    $h->clickText('Run'); $h->frame();
    same(1, count($state->logs), 'ran');
    ```
-3. `myphp screenshot -size 960x680 -out /tmp/shot.png .` — inspect PNG: no bordered hand-drawn cards, title/toolbar aligned with `sidebar.left`, automatic Form labels (no duplicates), no empty dark placeholder boxes, no unrequested extras. Test invalid actions, empty/changed data and public state/API contracts as well as the happy path. After the final edit, repeat affected checks and finish when acceptance is met; avoid speculative extra changes. On macOS this is the native GPU UI layer, not the system-composited window: native material holes may be transparent and separate video layers absent. Do not force a native material's appearance to make a screenshot opaque.
-4. Package with `myphp build -platform darwin/arm64|windows/amd64|linux/amd64|ios/arm64|android/arm64` (Windows builds run on Windows via `myphp.cmd build`). Mobile dev: `myphp run -d ios|android .`, live logs: `myphp logs`.
+4. `myphp screenshot -size 960x680 -out /tmp/shot.png .` — inspect PNG: no bordered hand-drawn cards, title/toolbar aligned with `sidebar.left`, automatic Form labels (no duplicates), no empty dark placeholder boxes, no unrequested extras. Test invalid actions, empty/changed data and public state/API contracts as well as the happy path. After the final edit, repeat affected checks and finish when acceptance is met; avoid speculative extra changes. On macOS this is the native GPU UI layer, not the system-composited window: native material holes may be transparent and separate video layers absent. Do not force a native material's appearance to make a screenshot opaque.
+5. Package with `myphp build -platform darwin/arm64|windows/amd64|linux/amd64|ios/arm64|android/arm64` (Windows builds run on Windows via `myphp.cmd build`). Mobile dev: `myphp run -d ios|android .`, live logs: `myphp logs`.

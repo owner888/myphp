@@ -25,6 +25,7 @@ Project:
 	build                build production apps (.app/.dmg, .exe, .deb, APK/AAB, .ipa)
 	test [file ...]      run the project's tests (tests/*_test.php) on this MyPHP
 	analyze [dir]        check PHP syntax, view hot-reload rules, and SwiftUI hints
+	fmt [flags] [path]   format PHP code with mago (alias: format)
 	clean [dir]          delete build/, dist/, and .myphp/ directories
 	generate             write the typed TypeScript client and i18n message accessors
 	i18n check [dir]     check the app's catalogs of messages
@@ -3202,6 +3203,194 @@ function swiftuiHints(string $dir): array
     return $hints;
 }
 
+const MAGO_VERSION = '1.68.0';
+
+/** Release archive and binary path for carthage-software/mago (Apache-2.0 OR MIT) on this host. */
+function magoAsset(): array
+{
+    $os = hostOs();
+    $arch = hostArch();
+    $v = MAGO_VERSION;
+    return match ("$os/$arch") {
+        'darwin/arm64' => ["mago-$v-aarch64-apple-darwin.tar.gz", "mago-$v-aarch64-apple-darwin/mago"],
+        'darwin/amd64' => ["mago-$v-x86_64-apple-darwin.tar.gz", "mago-$v-x86_64-apple-darwin/mago"],
+        'linux/arm64' => ["mago-$v-aarch64-unknown-linux-gnu.tar.gz", "mago-$v-aarch64-unknown-linux-gnu/mago"],
+        'linux/amd64' => ["mago-$v-x86_64-unknown-linux-gnu.tar.gz", "mago-$v-x86_64-unknown-linux-gnu/mago"],
+        'windows/amd64' => ["mago-$v-x86_64-pc-windows-msvc.zip", "mago-$v-x86_64-pc-windows-msvc/mago.exe"],
+        default => fail("prebuilt mago binary is unavailable for $os/$arch; install mago on PATH or set MYPHP_MAGO"),
+    };
+}
+
+/** Finds mago via MYPHP_MAGO, PATH, or downloads the pinned release once to ~/.myphp/mago-<version>. */
+function ensureMago(): string
+{
+    $own = getenv('MYPHP_MAGO');
+    if ($own !== false && $own !== '') {
+        is_file($own) || fail("MYPHP_MAGO does not exist: $own");
+        return $own;
+    }
+    if (($found = Cmd::look('mago')) !== '') {
+        return $found;
+    }
+    $homeDir = getenv('HOME') ?: getenv('USERPROFILE') ?: sys_get_temp_dir();
+    $dir = rtrim($homeDir, '/\\') . '/.myphp/mago-' . MAGO_VERSION;
+    $exe = PHP_OS_FAMILY === 'Windows' ? 'mago.exe' : 'mago';
+    $bin = "$dir/$exe";
+    if (is_file($bin)) {
+        return $bin;
+    }
+    @mkdir($dir, 0755, true);
+    [$asset, $member] = magoAsset();
+    $url = 'https://github.com/carthage-software/mago/releases/download/' . MAGO_VERSION . "/$asset";
+    logf("downloading mago " . MAGO_VERSION . " from $url");
+    $archive = "$dir/$asset";
+    sh(['curl', '-fsSL', '-o', $archive, $url]) === 0 || fail("downloading mago failed; install it manually (e.g. `brew install mago`) or set MYPHP_MAGO");
+    if (str_ends_with($asset, '.zip')) {
+        $zip = new ZipArchive();
+        $zip->open($archive) === true || fail('cannot open downloaded mago zip archive');
+        $bytes = $zip->getFromName($member);
+        $zip->close();
+        is_string($bytes) && file_put_contents($bin, $bytes) !== false || fail('extracting mago.exe failed');
+    } else {
+        sh(['tar', '-xzf', $archive, '-C', $dir, '--strip-components=1', $member]) === 0 || fail('extracting mago failed');
+        @chmod($bin, 0755);
+    }
+    @unlink($archive);
+    is_file($bin) || fail("mago binary missing after extraction: $bin");
+    return $bin;
+}
+
+/** Finds the nearest mago.toml walking up from $dir, or null when none exists. */
+function findMagoConfig(string $dir): ?string
+{
+    $cur = realpath($dir) ?: $dir;
+    while (true) {
+        $candidate = rtrim($cur, '/\\') . '/mago.toml';
+        if (is_file($candidate)) {
+            return $candidate;
+        }
+        $parent = dirname($cur);
+        if ($parent === $cur) {
+            return null;
+        }
+        $cur = $parent;
+    }
+}
+
+/** Writes and returns MyPHP's default mago config (tuned for SwiftUI-style declarative PHP views). */
+function defaultMagoConfig(): string
+{
+    $homeDir = getenv('HOME') ?: getenv('USERPROFILE') ?: '';
+    $dir = $homeDir !== '' ? (rtrim($homeDir, '/\\') . '/.myphp') : sys_get_temp_dir();
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0755, true);
+    }
+    $path = (is_dir($dir) && is_writable($dir) ? $dir : sys_get_temp_dir()) . '/mago-default-1.toml';
+    $php = PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION . '.0';
+    // Mago parses 8.5 syntax cleanly; cap unknown future minors to 8.5.0 until mago adds them.
+    if (version_compare($php, '8.5.0', '>')) {
+        $php = '8.5.0';
+    }
+    $toml = <<<TOML
+php-version = "$php"
+
+[source]
+paths = ["."]
+excludes = ["vendor", "build", "dist", ".myphp", "myphp", "node_modules", "locales/Locales.php"]
+
+[formatter]
+print-width = 120
+preserve-breaking-argument-list = true
+preserve-breaking-conditional-expression = true
+preserve-breaking-member-access-chain = true
+
+TOML;
+    if (!is_file($path) || file_get_contents($path) !== $toml) {
+        file_put_contents($path, $toml);
+    }
+    return $path;
+}
+
+/** myphp fmt (alias: format), as gofmt / dart format: formats PHP code with mago. */
+function fmt(array $args): void
+{
+    help($args, "fmt [flags] [path ...]   (alias: format)
+
+Formats PHP files using mago (uses PATH or MYPHP_MAGO, or downloads the pinned release once to ~/.myphp).
+Respects any project mago.toml; otherwise applies MyPHP's declarative-view defaults.
+
+Flags:
+  --check, -c       exit non-zero if any file needs formatting, without writing
+  --diff, -d        print a diff without writing files (alias: --dry-run)
+  --staged, -s      format git-staged PHP files only
+  --stdin, -i       read PHP from stdin and write formatted output to stdout
+  --config file     use an explicit mago.toml configuration file");
+    $check = flag($args, 'check') || flag($args, 'c');
+    $diff = flag($args, 'diff') || flag($args, 'dry-run') || flag($args, 'd');
+    $staged = flag($args, 'staged') || flag($args, 's');
+    $stdin = flag($args, 'stdin') || flag($args, 'i');
+    $config = option($args, 'config');
+    foreach ($args as $a) {
+        if (str_starts_with($a, '-')) {
+            fail("unknown flag \"$a\" (run `myphp fmt -h` for usage)");
+        }
+    }
+    if ($stdin && ($args !== [] || $staged)) {
+        fail('--stdin cannot be combined with paths or --staged');
+    }
+
+    $paths = [];
+    foreach ($args as $path) {
+        $real = realpath($path);
+        $real !== false || fail("path not found: $path");
+        $paths[] = $real;
+    }
+
+    $mago = ensureMago();
+    $cwd = realpath((string)getcwd()) ?: (string)getcwd();
+    $probeDir = $cwd;
+    if (!$stdin && !$staged && count($paths) === 1) {
+        $probeDir = is_dir($paths[0]) ? $paths[0] : dirname($paths[0]);
+    }
+
+    $cmd = [$mago];
+    if ($config !== null && $config !== '') {
+        $realConfig = realpath($config);
+        $realConfig !== false && is_file($realConfig) || fail("mago config not found: $config");
+        $cmd[] = '--config';
+        $cmd[] = $realConfig;
+        $cmd[] = '--workspace';
+        $cmd[] = dirname($realConfig);
+    } else {
+        $projectCfg = findMagoConfig($probeDir);
+        if ($projectCfg !== null) {
+            $cmd[] = '--config';
+            $cmd[] = $projectCfg;
+            $cmd[] = '--workspace';
+            $cmd[] = dirname($projectCfg);
+        } else {
+            $cmd[] = '--config';
+            $cmd[] = defaultMagoConfig();
+            $cmd[] = '--workspace';
+            $cmd[] = $probeDir;
+        }
+    }
+
+    $cmd[] = 'format';
+    if ($check) { $cmd[] = '--check'; }
+    if ($diff) { $cmd[] = '--dry-run'; }
+    if ($staged) { $cmd[] = '--staged'; }
+    if ($stdin) { $cmd[] = '--stdin-input'; }
+    foreach ($paths as $path) {
+        $cmd[] = $path;
+    }
+
+    $code = sh($cmd);
+    if ($code !== 0) {
+        exit($code);
+    }
+}
+
 /** myphp analyze, as flutter analyze: PHP syntax, hot-reload view rules, Swift/PHP typo checks, and SwiftUI hints. */
 function analyze(array $args): void
 {
@@ -4630,6 +4819,7 @@ function run(string $cmd, array $args): void
         'screenshot' => screenshot($args),
         'test' => test($args),
         'analyze' => analyze($args),
+        'fmt', 'format' => fmt($args),
         'clean' => clean($args),
         'micro' => micro($args),
         'keygen' => keygen($args),

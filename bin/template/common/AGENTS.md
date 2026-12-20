@@ -49,3 +49,4 @@ globally installed `myphp-app` skill for exact MyPHP APIs
 - Use `MyPHP\Logger` for application logs, `App::go()` for asynchronous
   operations, and `App::path()` for platform paths. Read official [docs](https://github.com/owner888/myphp/tree/main/docs)
   before inventing an API.
+- Format new or edited PHP files with `myphp fmt` (uses project `mago.toml` or MyPHP's declarative-view defaults).

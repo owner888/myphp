@@ -58,6 +58,29 @@ Checks PHP syntax (`php -l`) across the project, enforces hot-reload rules (no
 catches common Swift/PHP mixups (`Color.`, `->foregroundColor()`), and prints
 SwiftUI best-practice hints.
 
+## myphp fmt (alias: format)
+
+```sh
+myphp fmt [flags] [path ...]
+```
+
+Formats PHP files using `mago` (Apache-2.0 OR MIT). It uses `MYPHP_MAGO` or
+`mago` on `PATH` when installed (for example `brew install mago`), and
+otherwise downloads the pinned prebuilt binary once to `~/.myphp/mago-<version>`.
+When a project has a `mago.toml`, it is respected automatically; otherwise
+`myphp fmt` applies MyPHP's defaults tuned for SwiftUI-style declarative views
+(`print-width = 120`, preserving broken argument lists, conditionals, and
+modifier chains, and excluding `vendor/`, `build/`, `dist/`, `.myphp/`, and
+`locales/Locales.php`).
+
+| Flag | |
+|---|---|
+| `--check`, `-c` | exit non-zero if any file needs formatting, without writing |
+| `--diff`, `-d` | print a diff without writing files (alias: `--dry-run`) |
+| `--staged`, `-s` | format git-staged PHP files only |
+| `--stdin`, `-i` | read PHP from stdin and write formatted output to stdout |
+| `--config file` | use an explicit `mago.toml` configuration file |
+
 ## myphp clean
 
 ```sh
