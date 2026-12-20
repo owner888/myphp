@@ -22,7 +22,11 @@ same(
     CefSdk::ARCHIVE,
     'CEF: archive identifies the exact platform and release',
 );
-same('https://cef-builds.spotifycdn.com/' . CefSdk::ARCHIVE, CefSdk::URL, 'CEF: official build distribution');
+same(
+    'https://github.com/owner888/myphp/releases/download/cef-158.0.7-codecs-1/cef_binary_158.0.7-codecs-1_macosarm64_minimal.tar.bz2',
+    CefSdk::URL,
+    'CEF: pinned MyPHP GitHub Release codecs distribution',
+);
 check(preg_match('/^[a-f0-9]{64}$/D', CefSdk::SHA256) === 1, 'CEF: pinned SHA-256');
 check(preg_match('/^[a-f0-9]{40}$/D', CefSdk::API_HASH) === 1, 'CEF: pinned macOS C API ABI');
 foreach (['darwin', 'windows', 'linux', 'ios', 'android'] as $platform) {

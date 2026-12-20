@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
-# Builds the CEF that MyPHP pins (CefSdk::VERSION) with proprietary_codecs=true, so that Chromium pages play H.264 and the
-# other codecs in MP4: Chromium decodes them with the system's VideoToolbox. ffmpeg_branding stays Chromium's, so no
-# FFmpeg with patented software decoders is built or shipped (chromiumembedded/cef#3559). The patches of
-# scripts/cef-patches go on CEF's source first, fixes that land on CEF after the pinned version; a CEF that has one
-# already says so, and that patch is dropped.
+# Builds the CEF that MyPHP pins (CefSdk::VERSION) with proprietary_codecs=true and ffmpeg_branding=Chrome, so that
+# Chromium pages play H.264/AAC MP4 (Chromium 158 rejects proprietary_codecs=true with Chromium-branded FFmpeg while
+# media_use_ffmpeg is enabled). The patches of scripts/cef-patches go on CEF's source first, fixes that land on CEF
+# after the pinned version; a CEF that has one already says so, and that patch is dropped.
 #
 #   bash scripts/build-cef-codecs.sh [build-dir]       default ~/cef-build; run it again to go on after a stop
 #
@@ -27,7 +26,7 @@ cd "$DIR"
 curl --fail --location --retry 2 -o automate/automate-git.py \
     https://raw.githubusercontent.com/chromiumembedded/cef/master/tools/automate/automate-git.py
 
-export GN_DEFINES="is_official_build=true proprietary_codecs=true"
+export GN_DEFINES="is_official_build=true proprietary_codecs=true ffmpeg_branding=Chrome"
 export CEF_ARCHIVE_FORMAT=tar.bz2
 
 AUTOMATE=(python3 automate/automate-git.py --download-dir="$DIR/chromium_git" --depot-tools-dir="$DIR/depot_tools"

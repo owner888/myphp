@@ -16,13 +16,13 @@ final class CefSdk
     public const API_HASH = 'ef54ab815fa59ca460eb89037ac5fbab8c2f6299'; // macOS, cef_api_versions.h
     public const DIRECTORY = 'cef_binary_' . self::VERSION . '_macosarm64_minimal';
     public const ARCHIVE = self::DIRECTORY . '.tar.bz2';
-    public const URL = 'https://cef-builds.spotifycdn.com/' . self::ARCHIVE;
-    public const SHA256 = '45a375d112040bd5b1aa38df1dedb6152b5bc44fd5cf5ee5fca85a3050aa7647';
+    public const URL = 'https://github.com/owner888/myphp/releases/download/cef-158.0.7-codecs-1/cef_binary_158.0.7-codecs-1_macosarm64_minimal.tar.bz2';
+    public const SHA256 = '3f2be77be5b75bfcc5ca6a4d18c699893496863cfee084e99a45059c3768ed9c';
     public const FRAMEWORK = 'Release/Chromium Embedded Framework.framework';
     public const LIBRARY = self::FRAMEWORK . '/Chromium Embedded Framework';
     public const SANDBOX = self::FRAMEWORK . '/Libraries/libcef_sandbox.dylib';
-    private const LIBRARY_SHA256 = '0c76c801e971a114e70e2aad43f545c7ed0eddf34edd0b9a6f8761e22368404c';
-    private const SANDBOX_SHA256 = 'e950cfd30c3988a3ec15c726ba1a719f61cf59735657c44d32973e864996a2b9';
+    private const LIBRARY_SHA256 = '8994bd424ce3fa85511eb6d418806446db586ce4ec21245e62edfd5c0573410f';
+    private const SANDBOX_SHA256 = 'e9eb61e9026389ede66df7a7f7b3daa5f2fa81dbbc2cb94b8bfb8458ff5e7b8b';
 
     public static function verifyArchive(string $path): void
     {
@@ -76,6 +76,10 @@ final class CefSdk
         }
         try {
             $archive = "$cache/" . self::ARCHIVE;
+            if (is_file($archive) && hash_file('sha256', $archive) !== self::SHA256) {
+                // Replace a stale cached archive for the same CEF version (e.g. switching build variants).
+                unlink($archive);
+            }
             if (!is_file($archive)) {
                 $partial = "$archive.part";
                 try {
@@ -106,6 +110,14 @@ final class CefSdk
             }
             self::verifyArchive($archive);
             $sdk = "$cache/" . self::DIRECTORY;
+            if (is_dir($sdk)) {
+                try {
+                    self::verifyDirectory($sdk);
+                } catch (RuntimeException) {
+                    // Replace a stale extracted directory for the same CEF version before re-extracting.
+                    self::removeDir($sdk);
+                }
+            }
             if (!is_dir($sdk)) {
                 // Extract the verified archive into the cache. An interrupted extraction will
                 // fail directory verification next time, rather than load an incomplete SDK.

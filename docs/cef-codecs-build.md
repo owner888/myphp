@@ -1,13 +1,13 @@
 # 编译带专利编解码器的 CEF：交给 Mac mini 上的 agent 执行
 
-**状态：待执行。** 这是仓库内部的交接文档，不是用户指南，也不镜像到网站。执行者是 Mac mini 上的 coding agent。下面用「开发者」指提出这项任务的人。
+**状态：已完成并切换。** 产物已发布至 GitHub Release `cef-158.0.7-codecs-1`（`https://github.com/owner888/myphp/releases/tag/cef-158.0.7-codecs-1`），并已更新 `src/Native/Build/CefSdk.php` 的下载源与三个 SHA-256 校验值。本文保留为后续版本升级时的增量编译参考。
 
 ## 目标
 
 预编译的 CEF 没打开 `proprietary_codecs`，所以 Chromium 网页播不了 H.264/AAC 的 MP4（`canPlayType('video/mp4; codecs="avc1.42E01E"')` 返回 `''`）。现在要做的是用 `scripts/build-cef-codecs.sh` 自己编译 MyPHP 锁定的 CEF 版本，交出 minimal 发行包和几个校验值。
 
 - 版本：`CefSdk::VERSION` = `158.0.7+g8900448+chromium-158.0.8127.108`，分支 8127，提交 `8900448`
-- GN 参数：`is_official_build=true proprietary_codecs=true`。解码交给系统的 VideoToolbox；`ffmpeg_branding` 保持 Chromium 默认，不编进带专利的 FFmpeg 软解（chromiumembedded/cef#3559）
+- GN 参数：`is_official_build=true proprietary_codecs=true ffmpeg_branding=Chrome`（Chromium 158 在启用 `media_use_ffmpeg` 时拒绝 `proprietary_codecs=true` 搭配 Chromium 品牌 FFmpeg，经开发者确认采用 `ffmpeg_branding=Chrome`）
 - 补丁：`scripts/cef-patches/*.patch`，目前只有 `0001-find-scroll-to-match.patch`，修的是查找时不自动滚到匹配处（CEF 32b9e355，#4372）
 
 ## 前提
