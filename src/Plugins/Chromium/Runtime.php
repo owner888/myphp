@@ -26,6 +26,10 @@ final class Runtime
     /** @var WeakMap<PageHandle, true> */
     private readonly WeakMap $pages;
     private readonly \FFI\CData $wakeHolder;
+    private readonly \FFI\CData $runtimeResult;
+    private int $nextRuntimeRequest = 1;
+    /** @var array<int, Closure> */
+    private array $runtimeCallbacks = [];
 
     private function __construct(
         private readonly FFI $ffi,
@@ -33,6 +37,7 @@ final class Runtime
         private readonly ?ProfileDirectory $profile,
     ) {
         $this->pages = new WeakMap();
+        $this->runtimeResult = $ffi->new('myphp_cef_runtime_result_t');
         $this->wakeHolder = $ffi->new('struct { void (*wake)(void); }');
         $weak = WeakReference::create($this);
         // Only the native pump's post-work main-thread wakeup reaches PHP;
@@ -164,6 +169,19 @@ final class Runtime
         int myphp_cef_picture_in_picture(uint64_t, const char*);
         int myphp_cef_is_quit_key_held(void);
         int myphp_cef_show_quit_hud(const char*, double);
+        int myphp_cef_passwords_supported(void);
+        int myphp_cef_password_requests(uint64_t, int);
+        int myphp_cef_manage_password_requests(uint64_t, int);
+        int myphp_cef_decide_password(uint64_t, uint64_t, int, const char*, const char*);
+        int myphp_cef_passwords_get_prefs(const char*, int*, int*);
+        int myphp_cef_passwords_set_prefs(const char*, int, int);
+        int myphp_cef_passwords_list(const char*, uint64_t);
+        int myphp_cef_passwords_add(const char*, const char*, const char*, const char*, const char*, const char*, uint64_t);
+        int myphp_cef_passwords_update(const char*, const char*, const char*, const char*, const char*, const char*, const char*, const char*, const char*, uint64_t);
+        int myphp_cef_passwords_remove(const char*, const char*, const char*, const char*, const char*, const char*, int, uint64_t);
+        int myphp_cef_authenticate_user(const char*, uint64_t);
+        typedef struct { uint64_t request; int kind, ok; const char* payload; } myphp_cef_runtime_result_t;
+        int myphp_cef_take_runtime_result(myphp_cef_runtime_result_t*);
         void myphp_cef_close(uint64_t);
         int myphp_cef_closed(uint64_t);
         int myphp_cef_release_page(uint64_t);
@@ -578,6 +596,208 @@ final class Runtime
         foreach ($this->pages as $page => $_) {
             $page->dispatchEvents();
         }
+        $this->dispatchRuntimeResults();
+    }
+
+    private function dispatchRuntimeResults(): void
+    {
+        while (!$this->stopped && $this->ffi->myphp_cef_take_runtime_result(FFI::addr($this->runtimeResult)) === 1) {
+            $req = (int) $this->runtimeResult->request;
+            $kind = (int) $this->runtimeResult->kind;
+            $ok = $this->runtimeResult->ok !== 0;
+            $raw = $this->runtimeResult->payload;
+            $payload = is_string($raw) ? $raw : ($raw === null || FFI::isNull($raw) ? '' : FFI::string($raw));
+            $cb = $this->runtimeCallbacks[$req] ?? null;
+            unset($this->runtimeCallbacks[$req]);
+            if ($cb === null) {
+                continue;
+            }
+            try {
+                if ($kind === 1) {
+                    if (!$ok) {
+                        $cb(null);
+                    } else {
+                        $decoded = json_decode($payload, true);
+                        $entries = [];
+                        if (is_array($decoded)) {
+                            foreach ($decoded as $row) {
+                                if (is_array($row)) {
+                                    $entries[] = PasswordEntry::fromArray($row);
+                                }
+                            }
+                        }
+                        $cb($entries);
+                    }
+                } else {
+                    $cb($ok);
+                }
+            } catch (Throwable $e) {
+                Logger::error($e->getMessage(), 'chromium');
+            }
+        }
+    }
+
+    public static function passwordsSupported(): bool
+    {
+        $rt = self::$active;
+        return $rt !== null && !$rt->stopped && (bool) $rt->ffi->myphp_cef_passwords_supported();
+    }
+
+    /** @return array{offerToSave: bool, autoSignIn: bool} */
+    public static function passwordsGetPrefs(?string $profileId = null): array
+    {
+        $rt = self::$active;
+        if ($rt === null || $rt->stopped) {
+            return ['offerToSave' => true, 'autoSignIn' => true];
+        }
+        $offer = $rt->ffi->new('int');
+        $auto = $rt->ffi->new('int');
+        if (!$rt->ffi->myphp_cef_passwords_get_prefs($profileId ?? '', FFI::addr($offer), FFI::addr($auto))) {
+            return ['offerToSave' => true, 'autoSignIn' => true];
+        }
+        return ['offerToSave' => $offer->cdata !== 0, 'autoSignIn' => $auto->cdata !== 0];
+    }
+
+    public static function passwordsSetPrefs(?string $profileId, bool $offerToSave, bool $autoSignIn): bool
+    {
+        $rt = self::$active;
+        if ($rt === null || $rt->stopped) {
+            return false;
+        }
+        return (bool) $rt->ffi->myphp_cef_passwords_set_prefs(
+            $profileId ?? '',
+            $offerToSave ? 1 : 0,
+            $autoSignIn ? 1 : 0,
+        );
+    }
+
+    /** @param Closure(?list<PasswordEntry>): void $done */
+    public static function passwordsList(?string $profileId, Closure $done): bool
+    {
+        $rt = self::$active;
+        if ($rt === null || $rt->stopped || !$rt->ffi->myphp_cef_passwords_supported()) {
+            return false;
+        }
+        $req = $rt->nextRuntimeRequest++;
+        $rt->runtimeCallbacks[$req] = $done;
+        if (!$rt->ffi->myphp_cef_passwords_list($profileId ?? '', $req)) {
+            unset($rt->runtimeCallbacks[$req]);
+            return false;
+        }
+        return true;
+    }
+
+    /** @param ?Closure(bool): void $done */
+    public static function passwordsAdd(
+        ?string $profileId,
+        string $url,
+        string $username,
+        #[\SensitiveParameter]
+        string $password,
+        string $note = '',
+        ?string $signonRealm = null,
+        ?Closure $done = null,
+    ): bool {
+        $rt = self::$active;
+        if ($rt === null || $rt->stopped || !$rt->ffi->myphp_cef_passwords_supported()) {
+            return false;
+        }
+        $req = $rt->nextRuntimeRequest++;
+        if ($done !== null) {
+            $rt->runtimeCallbacks[$req] = $done;
+        }
+        if (!$rt->ffi->myphp_cef_passwords_add(
+            $profileId ?? '',
+            $url,
+            $signonRealm ?? '',
+            $username,
+            $password,
+            $note,
+            $req,
+        )) {
+            unset($rt->runtimeCallbacks[$req]);
+            return false;
+        }
+        return true;
+    }
+
+    /** @param ?Closure(bool): void $done */
+    public static function passwordsUpdate(
+        ?string $profileId,
+        PasswordEntry $entry,
+        string $newUsername,
+        #[\SensitiveParameter]
+        string $newPassword,
+        string $newNote = '',
+        ?Closure $done = null,
+    ): bool {
+        $rt = self::$active;
+        if ($rt === null || $rt->stopped || !$rt->ffi->myphp_cef_passwords_supported()) {
+            return false;
+        }
+        $req = $rt->nextRuntimeRequest++;
+        if ($done !== null) {
+            $rt->runtimeCallbacks[$req] = $done;
+        }
+        if (!$rt->ffi->myphp_cef_passwords_update(
+            $profileId ?? '',
+            $entry->signonRealm,
+            $entry->url,
+            $entry->username,
+            $entry->usernameElement,
+            $entry->passwordElement,
+            $newUsername,
+            $newPassword,
+            $newNote,
+            $req,
+        )) {
+            unset($rt->runtimeCallbacks[$req]);
+            return false;
+        }
+        return true;
+    }
+
+    /** @param ?Closure(bool): void $done */
+    public static function passwordsRemove(?string $profileId, PasswordEntry $entry, ?Closure $done = null): bool
+    {
+        $rt = self::$active;
+        if ($rt === null || $rt->stopped || !$rt->ffi->myphp_cef_passwords_supported()) {
+            return false;
+        }
+        $req = $rt->nextRuntimeRequest++;
+        if ($done !== null) {
+            $rt->runtimeCallbacks[$req] = $done;
+        }
+        if (!$rt->ffi->myphp_cef_passwords_remove(
+            $profileId ?? '',
+            $entry->signonRealm,
+            $entry->url,
+            $entry->username,
+            $entry->usernameElement,
+            $entry->passwordElement,
+            $entry->blockedByUser ? 1 : 0,
+            $req,
+        )) {
+            unset($rt->runtimeCallbacks[$req]);
+            return false;
+        }
+        return true;
+    }
+
+    /** @param Closure(bool): void $done */
+    public static function authenticateUser(string $reason, Closure $done): bool
+    {
+        $rt = self::$active;
+        if ($rt === null || $rt->stopped) {
+            return false;
+        }
+        $req = $rt->nextRuntimeRequest++;
+        $rt->runtimeCallbacks[$req] = $done;
+        if (!$rt->ffi->myphp_cef_authenticate_user($reason, $req)) {
+            unset($rt->runtimeCallbacks[$req]);
+            return false;
+        }
+        return true;
     }
 
     /** @internal Profile is the trusted application's reset API. */

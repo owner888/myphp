@@ -152,7 +152,39 @@ check(
     'CEF: smoke uses the reusable PHP runtime rather than its own FFI declarations',
 );
 same(
-    [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28],
+    [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+    ],
     array_map(fn(PageEventKind $kind) => $kind->value, PageEventKind::cases()),
     'CEF: event ABI kind values',
 );
@@ -469,7 +501,7 @@ same(
 check(
     str_contains(
         $host,
-        'StatusMessage, PermissionRefused, Focus, MouseDown, TopColor, Gone, Audible, WindowOpen, PictureInPicture };',
+        'StatusMessage, PermissionRefused, Focus, MouseDown, TopColor, Gone, Audible, WindowOpen, PictureInPicture, PasswordPrompt, PasswordPromptCanceled, ManagePasswords };',
     )
     && \MyPHP\Plugins\Chromium\PageEventKind::PermissionRefused->value === 21
     && str_contains($host, 'page->post({PermissionRefused, why, static_cast<int>(mask), origin});')
@@ -482,7 +514,10 @@ check(
 // Page's 'focus' (Electron's webContents 'focus'): the host's focus handler posts Focus, the ABI's 22nd event, as the browser gets
 // the focus; LocalPage hands it on, Page emits it.
 check(
-    str_contains($host, 'PermissionRefused, Focus, MouseDown, TopColor, Gone, Audible, WindowOpen, PictureInPicture };')
+    str_contains(
+        $host,
+        'PermissionRefused, Focus, MouseDown, TopColor, Gone, Audible, WindowOpen, PictureInPicture, PasswordPrompt, PasswordPromptCanceled, ManagePasswords };',
+    )
     && \MyPHP\Plugins\Chromium\PageEventKind::Focus->value === 22
     && str_contains($host, 'client->get_focus_handler = focusHandler;')
     && str_contains($host, 'handler->on_got_focus')
@@ -607,8 +642,53 @@ check(
         $host,
         'const std::string off = "HttpsUpgrades,HttpsFirstBalancedMode,HttpsFirstModeV2ForEngagedSites,HttpsFirstModeV2ForTypicallySecureUsers";',
     )
-    && !str_contains($host, 'set_preference('),
+    && !str_contains($host, 'https_only_mode'),
     'CEF: HTTPS-Upgrades and HTTPS-First Mode are off, by features, no profile\'s preference written',
+);
+// Password manager bridge (M5.4 / CEF-49): dynamic dlsym bridge + per-profile prefs + macOS LAContext re-auth.
+check(
+    str_contains($host, 'myphp_cef_bridge_password_version')
+    && str_contains($host, 'myphp_cef_bridge_password_set_callbacks')
+    && str_contains($host, 'credentials_enable_service')
+    && str_contains($host, 'credentials_enable_autosignin')
+    && str_contains($host, 'LAPolicyDeviceOwnerAuthentication')
+    && str_contains($host, 'page->privateContext || !page->passwordRequests'),
+    'CEF: native host wires password manager bridge, profile prefs, private guard, and LAContext auth',
+);
+check(
+    is_file(__DIR__ . '/../scripts/chromium-patches/0002-password-manager-embedder-hooks.patch')
+    && is_file(__DIR__ . '/../scripts/cef-patches/0002-password-manager-bridge.patch'),
+    'CEF: password manager Chromium and CEF patches are present for codecs-3 rebuild',
+);
+$pwEntry = \MyPHP\Plugins\Chromium\PasswordEntry::fromArray([
+    'url' => 'https://login.example.com/signin',
+    'signonRealm' => 'https://login.example.com/',
+    'username' => 'alice',
+    'password' => 'secret-pass',
+    'note' => 'work',
+    'blockedByUser' => false,
+]);
+same('login.example.com', $pwEntry->host(), 'CEF: PasswordEntry extracts lowercase host');
+check(strlen($pwEntry->key()) === 64, 'CEF: PasswordEntry produces stable sha256 key');
+same(
+    \MyPHP\PasswordPromptDecision::SAVE,
+    \MyPHP\PasswordPromptDecision::save('alice', 'p')->action,
+    'CEF: PasswordPromptDecision::save',
+);
+same(
+    \MyPHP\PasswordPromptDecision::NEVER,
+    \MyPHP\PasswordPromptDecision::never()->action,
+    'CEF: PasswordPromptDecision::never',
+);
+same(
+    \MyPHP\PasswordPromptDecision::DISMISS,
+    \MyPHP\PasswordPromptDecision::dismiss()->action,
+    'CEF: PasswordPromptDecision::dismiss',
+);
+same(
+    false,
+    \MyPHP\Plugins\Chromium\Passwords::isSupported(),
+    'CEF: Passwords::isSupported() is false when runtime inactive',
 );
 // A page's context menu says the app's language: the host's English words are as many as its MenuLabel and the runtime's keys,
 // each key one of MyPHP's strings in every language; an image, a video and a sound are saved as a link is.

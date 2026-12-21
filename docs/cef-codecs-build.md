@@ -9,8 +9,12 @@
 - 版本：`CefSdk::VERSION` = `158.0.7+g8900448+chromium-158.0.8127.108`，分支 8127，提交 `8900448`
 - GN 参数：`is_official_build=true proprietary_codecs=true ffmpeg_branding=Chrome`（Chromium 158 在启用 `media_use_ffmpeg` 时拒绝 `proprietary_codecs=true` 搭配 Chromium 品牌 FFmpeg，经开发者确认采用 `ffmpeg_branding=Chrome`）
 - 补丁：
-  - `scripts/cef-patches/*.patch`：`0001-find-scroll-to-match.patch`（修复查找时不自动滚到匹配处，CEF 32b9e355，#4372）
-  - `scripts/chromium-patches/*.patch`：`0001-webauthn-runtime-keychain-group.patch`（macOS WebAuthn Touch ID 运行时从当前 app 代码签名与 Bundle ID 推导 `<TEAM>.<bundleId>.webauthn` 钥匙串访问组，替代 CEF 编译期空 Team ID + `org.chromium.Chromium`）
+  - `scripts/cef-patches/*.patch`：
+    - `0001-find-scroll-to-match.patch`（修复查找时不自动滚到匹配处，CEF 32b9e355，#4372）
+    - `0002-password-manager-bridge.patch`（注册 `WebContents -> browser_id` 与 `cache_path -> Profile*` 解析器并导出 `myphp_cef_bridge_password_set_callbacks`，不改 CEF C API 哈希）
+  - `scripts/chromium-patches/*.patch`：
+    - `0001-webauthn-runtime-keychain-group.patch`（macOS WebAuthn Touch ID 运行时从当前 app 代码签名与 Bundle ID 推导 `<TEAM>.<bundleId>.webauthn` 钥匙串访问组，替代 CEF 编译期空 Team ID + `org.chromium.Chromium`）
+    - `0002-password-manager-embedder-hooks.patch`（桥接 Alloy 模式 `ChromePasswordManagerClient::PromptUserToSaveOrUpdatePassword`、`NavigateToManagePasswordsPage` 与 `ProfilePasswordStore` 异步读写，用于 `cef-158.0.7-codecs-3`）
 
 ## 前提
 
@@ -49,7 +53,9 @@ D=~/cef-build
 grep -E 'proprietary_codecs|is_official_build|ffmpeg_branding' $D/chromium_git/chromium/src/out/Release_GN_arm64/args.gn
 # 2. 补丁确实在编译用的源码里
 grep -n 'scroll_to_match=\*/true' $D/chromium_git/chromium/src/cef/libcef/browser/browser_host_base.cc
+grep -n 'myphp_cef_bridge_password_set_callbacks' $D/chromium_git/chromium/src/cef/libcef/browser/browser_host_base.cc
 grep -n 'ResolveTouchIdKeychainAccessGroup' $D/chromium_git/chromium/src/chrome/browser/webauthn/chrome_web_authentication_delegate.cc
+grep -n 'myphp_cef_bridge_password_version' $D/chromium_git/chromium/src/chrome/browser/password_manager/chrome_password_manager_client.cc
 # 3. 发行包和版本号
 ls -l $D/out/
 A=$(ls -t $D/out/cef_binary_*_macosarm64_minimal.tar.bz2 | head -1)

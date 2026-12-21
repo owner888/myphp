@@ -35,4 +35,7 @@ enum PageEventKind: int
     case Audible = 26;
     case WindowOpen = 27; // a popup Chromium made with its opener: request its page id, received and total its size
     case PictureInPicture = 28; // a video into or out of picture in picture: code 1 in it, flags 1 when it plays
+    case PasswordPrompt = 29; // Chromium save/update password prompt: request id, flags=isUpdate, url=origin, text=JSON
+    case PasswordPromptCanceled = 30; // pending password prompt invalidated on close/navigation
+    case ManagePasswords = 31; // user clicked "Manage passwords..." in Chromium autofill popup
 }

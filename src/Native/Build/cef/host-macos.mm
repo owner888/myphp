@@ -4,6 +4,8 @@
 #import <AppKit/AppKit.h>
 #import <AVFoundation/AVFoundation.h>
 #import <CoreServices/CoreServices.h>
+#import <LocalAuthentication/LocalAuthentication.h>
+#include <dlfcn.h>
 #include <sys/xattr.h>
 #include <algorithm>
 #include <atomic>
@@ -50,7 +52,7 @@
 @end
 
 namespace {
-enum EventKind { Address = 1, Title, Commit, Finish, Fail, Loading, Closed, NewTab, FindResult, DownloadRequest, DownloadUpdate, Favicon, SiteDataCleared, PermissionAsked, PermissionCanceled, AuthAsked, AuthCanceled, FileSelectionAsked, FileSelectionCanceled, StatusMessage, PermissionRefused, Focus, MouseDown, TopColor, Gone, Audible, WindowOpen, PictureInPicture };
+enum EventKind { Address = 1, Title, Commit, Finish, Fail, Loading, Closed, NewTab, FindResult, DownloadRequest, DownloadUpdate, Favicon, SiteDataCleared, PermissionAsked, PermissionCanceled, AuthAsked, AuthCanceled, FileSelectionAsked, FileSelectionCanceled, StatusMessage, PermissionRefused, Focus, MouseDown, TopColor, Gone, Audible, WindowOpen, PictureInPicture, PasswordPrompt, PasswordPromptCanceled, ManagePasswords };
 // Why a permission prompt was answered here, the app not asked (PermissionRefused's code).
 enum PermissionRefusal { RefusedOff = 1, RefusedBusy = 2, RefusedOrigin = 4, RefusedNotMain = 8, RefusedKinds = 16 };
 enum DownloadPhase { AwaitingDestination, Downloading, Paused, Completed, Canceled, Interrupted };
@@ -164,6 +166,8 @@ struct PageState {
     std::string faviconDocument;
     std::vector<std::string> faviconCandidates;
     size_t faviconIndex = 0;
+    bool passwordRequests = false, managePasswordRequests = false;
+    uint64_t passwordPromptRequest = 0;
     std::mutex cookieMutex;
     std::string cookieJson = "[]";
     std::string cookieScratch;
@@ -611,6 +615,144 @@ std::shared_ptr<PageState> findPage(uint64_t id) {
     return it == pages.end() ? nullptr : it->second;
 }
 
+// Optional Chromium password manager bridge symbols exported by patched CEF (cef-158.0.7-codecs-3+).
+// Resolved via dlsym so older CEF binaries continue to run and report myphp_cef_passwords_supported() == 0.
+using BridgePasswordVersionFn = int (*)();
+using BridgePasswordPromptCb = void (*)(int, uint64_t, int, const char*, const char*, const char*, const char*);
+using BridgePasswordManageCb = void (*)(int);
+using BridgePasswordSetCallbacksFn = void (*)(BridgePasswordPromptCb, BridgePasswordManageCb);
+using BridgePasswordDecideFn = int (*)(uint64_t, int, const char*, const char*);
+using BridgePasswordCancelBrowserFn = void (*)(int);
+using BridgePasswordListCb = void (*)(uint64_t, const char*, int);
+using BridgePasswordDoneCb = void (*)(uint64_t, int);
+using BridgePasswordListFn = int (*)(const char*, uint64_t, BridgePasswordListCb);
+using BridgePasswordAddFn = int (*)(const char*, const char*, const char*, const char*, const char*, const char*, uint64_t, BridgePasswordDoneCb);
+using BridgePasswordUpdateFn = int (*)(const char*, const char*, const char*, const char*, const char*, const char*, const char*, const char*, const char*, uint64_t, BridgePasswordDoneCb);
+using BridgePasswordRemoveFn = int (*)(const char*, const char*, const char*, const char*, const char*, const char*, int, uint64_t, BridgePasswordDoneCb);
+
+BridgePasswordVersionFn bridgePasswordVersion = nullptr;
+BridgePasswordSetCallbacksFn bridgePasswordSetCallbacks = nullptr;
+BridgePasswordDecideFn bridgePasswordDecide = nullptr;
+BridgePasswordCancelBrowserFn bridgePasswordCancelBrowser = nullptr;
+BridgePasswordListFn bridgePasswordList = nullptr;
+BridgePasswordAddFn bridgePasswordAdd = nullptr;
+BridgePasswordUpdateFn bridgePasswordUpdate = nullptr;
+BridgePasswordRemoveFn bridgePasswordRemove = nullptr;
+bool bridgePasswordsReady = false;
+
+struct RuntimeResult {
+    uint64_t request = 0;
+    int kind = 0; // 1 = passwordList, 2 = passwordMutate, 3 = biometricAuth
+    int ok = 0;
+    std::string payload;
+};
+std::deque<RuntimeResult> runtimeResults;
+RuntimeResult runtimeDelivered;
+
+void postRuntimeResult(RuntimeResult result) {
+    runtimeResults.push_back(std::move(result));
+    eventsPending = true;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (eventsPending && !pumping && !nativeCallDepth && eventWakeup) {
+            eventsPending = false;
+            eventWakeup();
+        }
+    });
+}
+
+std::shared_ptr<PageState> findPageByBrowserId(int browserId) {
+    if (![NSThread isMainThread] || browserId <= 0) return {};
+    for (const auto& [id, page] : pages) {
+        if (page->browser && page->browser->get_identifier(page->browser) == browserId) {
+            return page;
+        }
+    }
+    return {};
+}
+
+void cancelPasswordPrompt(const std::shared_ptr<PageState>& page) {
+    if (!page || !page->passwordPromptRequest) return;
+    const uint64_t req = page->passwordPromptRequest;
+    page->passwordPromptRequest = 0;
+    if (bridgePasswordDecide) bridgePasswordDecide(req, 0, nullptr, nullptr);
+    page->post({PasswordPromptCanceled, 0, 0, {}, {}, req});
+}
+
+std::string jsonEncodePasswordPrompt(const char* url, const char* username, const char* password) {
+    @autoreleasepool {
+        NSDictionary* dict = @{
+            @"url": url ? [NSString stringWithUTF8String:url] ?: @"" : @"",
+            @"username": username ? [NSString stringWithUTF8String:username] ?: @"" : @"",
+            @"password": password ? [NSString stringWithUTF8String:password] ?: @"" : @"",
+        };
+        NSData* data = [NSJSONSerialization dataWithJSONObject:dict options:0 error:nil];
+        if (!data) return "{}";
+        return std::string(static_cast<const char*>(data.bytes), data.length);
+    }
+}
+
+void onBridgePasswordPrompt(int browserId, uint64_t requestId, int isUpdate, const char* origin, const char* url, const char* username, const char* password) {
+    auto page = findPageByBrowserId(browserId);
+    if (!page || page->closing || page->closed || page->privateContext || !page->passwordRequests) {
+        if (bridgePasswordDecide) bridgePasswordDecide(requestId, 0, nullptr, nullptr);
+        return;
+    }
+    if (page->passwordPromptRequest) {
+        cancelPasswordPrompt(page);
+    }
+    page->passwordPromptRequest = requestId;
+    Event event{PasswordPrompt, 0, isUpdate ? 1 : 0, origin ? std::string(origin) : std::string{}, jsonEncodePasswordPrompt(url, username, password), requestId};
+    page->post(std::move(event));
+}
+
+void onBridgeManagePasswords(int browserId) {
+    auto page = findPageByBrowserId(browserId);
+    if (!page || page->closing || page->closed || !page->managePasswordRequests) return;
+    page->post({ManagePasswords, 0, 0, page->url, {}});
+}
+
+void onBridgePasswordListDone(uint64_t requestId, const char* json, int ok) {
+    postRuntimeResult({requestId, 1, ok ? 1 : 0, json ? std::string(json) : std::string{}});
+}
+
+void onBridgePasswordMutateDone(uint64_t requestId, int ok) {
+    postRuntimeResult({requestId, 2, ok ? 1 : 0, {}});
+}
+
+void installPasswordBridge() {
+    bridgePasswordVersion = reinterpret_cast<BridgePasswordVersionFn>(dlsym(RTLD_DEFAULT, "myphp_cef_bridge_password_version"));
+    bridgePasswordSetCallbacks = reinterpret_cast<BridgePasswordSetCallbacksFn>(dlsym(RTLD_DEFAULT, "myphp_cef_bridge_password_set_callbacks"));
+    bridgePasswordDecide = reinterpret_cast<BridgePasswordDecideFn>(dlsym(RTLD_DEFAULT, "myphp_cef_bridge_password_decide"));
+    bridgePasswordCancelBrowser = reinterpret_cast<BridgePasswordCancelBrowserFn>(dlsym(RTLD_DEFAULT, "myphp_cef_bridge_password_cancel_browser"));
+    bridgePasswordList = reinterpret_cast<BridgePasswordListFn>(dlsym(RTLD_DEFAULT, "myphp_cef_bridge_password_list"));
+    bridgePasswordAdd = reinterpret_cast<BridgePasswordAddFn>(dlsym(RTLD_DEFAULT, "myphp_cef_bridge_password_add"));
+    bridgePasswordUpdate = reinterpret_cast<BridgePasswordUpdateFn>(dlsym(RTLD_DEFAULT, "myphp_cef_bridge_password_update"));
+    bridgePasswordRemove = reinterpret_cast<BridgePasswordRemoveFn>(dlsym(RTLD_DEFAULT, "myphp_cef_bridge_password_remove"));
+    bridgePasswordsReady = bridgePasswordVersion && bridgePasswordSetCallbacks && bridgePasswordDecide
+        && bridgePasswordCancelBrowser && bridgePasswordList && bridgePasswordAdd
+        && bridgePasswordUpdate && bridgePasswordRemove && bridgePasswordVersion() >= 1;
+    if (bridgePasswordsReady) {
+        bridgePasswordSetCallbacks(&onBridgePasswordPrompt, &onBridgeManagePasswords);
+    }
+}
+
+bool resolvePersistentCachePath(const char* profileId, std::string& out) {
+    if (!remoteEnabled || !ready) return false;
+    if (!profileId || !*profileId) { out.clear(); return true; }
+    if (!profileContext(profileId, false)) return false;
+    out = profileRoot + "/profile-" + profileId;
+    return true;
+}
+
+cef_request_context_t* resolvePersistentContext(const char* profileId) {
+    if (!remoteEnabled || !ready) return nullptr;
+    if (!profileId || !*profileId) return cef_request_context_get_global_context();
+    auto* ctx = profileContext(profileId, false);
+    if (!ctx) return nullptr;
+    retainContext(ctx);
+    return ctx;
+}
+
 // CEF 158 documents a maximum interval of approximately 33 ms even with
 // external_message_pump. The same native timer also serves AppKit's live
 // resize/event-tracking and modal modes; no CEF callback enters PHP.
@@ -668,6 +810,7 @@ cef_browser_process_handler_t* processHandler(cef_app_t*) {
         auto* global = cef_request_context_get_global_context();
         blockIdentityApi(global);
         releaseContext(global);
+        installPasswordBridge();
         ready = true;
     };
     handler->on_schedule_message_pump_work = [](cef_browser_process_handler_t*, int64_t delayMs) { schedulePump(delayMs); };
@@ -1556,6 +1699,10 @@ cef_life_span_handler_t* lifeHandler(cef_client_t* client) {
         cancelDownloads(page);
         cancelPermission(page);
         cancelFileSelection(page);
+        cancelPasswordPrompt(page);
+        if (page->browser && bridgePasswordCancelBrowser) {
+            bridgePasswordCancelBrowser(page->browser->get_identifier(page->browser));
+        }
         changeAuthNavigation(page, {}, true);
         page->siteDataRequest = 0;
         page->topRequests = false; page->topMessage = 0;
@@ -3006,6 +3153,7 @@ void myphp_cef_close(uint64_t id) {
     cancelDownloads(page);
     cancelPermission(page);
     cancelFileSelection(page);
+    cancelPasswordPrompt(page);
     changeAuthNavigation(page, {}, true);
     auto* host = page->browser->get_host(page->browser);
     host->close_browser(host, 1);
@@ -3016,6 +3164,127 @@ int myphp_cef_release_page(uint64_t id) {
     auto page = findPage(id);
     if (!page || !page->closed || page->browser) return 0;
     pages.erase(id);
+    return 1;
+}
+int myphp_cef_passwords_supported() {
+    return ([NSThread isMainThread] && bridgePasswordsReady) ? 1 : 0;
+}
+int myphp_cef_password_requests(uint64_t id, int enabled) {
+    auto page = findPage(id);
+    if (!page || page->closing || page->closed) return 0;
+    page->passwordRequests = enabled != 0;
+    if (!page->passwordRequests) cancelPasswordPrompt(page);
+    return 1;
+}
+int myphp_cef_manage_password_requests(uint64_t id, int enabled) {
+    auto page = findPage(id);
+    if (!page || page->closing || page->closed) return 0;
+    page->managePasswordRequests = enabled != 0;
+    return 1;
+}
+int myphp_cef_decide_password(uint64_t id, uint64_t request, int action, const char* username, const char* password) {
+    auto page = findPage(id);
+    if (!page || page->closing || page->closed || !request || page->passwordPromptRequest != request) return 0;
+    page->passwordPromptRequest = 0;
+    if (!bridgePasswordDecide) return 0;
+    NativeCall call;
+    return bridgePasswordDecide(request, action, username, password) ? 1 : 0;
+}
+int myphp_cef_passwords_get_prefs(const char* profileId, int* offerToSave, int* autoSignIn) {
+    if (![NSThread isMainThread] || !offerToSave || !autoSignIn) return 0;
+    NativeCall call;
+    auto* ctx = resolvePersistentContext(profileId);
+    if (!ctx) return 0;
+    *offerToSave = 1;
+    *autoSignIn = 1;
+    String kOffer("credentials_enable_service"), kAuto("credentials_enable_autosignin");
+    if (auto* v = ctx->base.get_preference(&ctx->base, &kOffer.value)) {
+        *offerToSave = v->get_bool(v) ? 1 : 0;
+        release(v);
+    }
+    if (auto* v = ctx->base.get_preference(&ctx->base, &kAuto.value)) {
+        *autoSignIn = v->get_bool(v) ? 1 : 0;
+        release(v);
+    }
+    releaseContext(ctx);
+    return 1;
+}
+int myphp_cef_passwords_set_prefs(const char* profileId, int offerToSave, int autoSignIn) {
+    if (![NSThread isMainThread]) return 0;
+    NativeCall call;
+    auto* ctx = resolvePersistentContext(profileId);
+    if (!ctx) return 0;
+    auto setBool = [&](const char* name, bool on) -> bool {
+        String key(name);
+        cef_value_t* val = cef_value_create();
+        if (!val) return false;
+        val->set_bool(val, on ? 1 : 0);
+        cef_string_t err{};
+        const int ok = ctx->base.set_preference(&ctx->base, &key.value, val, &err);
+        cef_string_utf16_clear(&err);
+        return ok != 0;
+    };
+    const bool ok1 = setBool("credentials_enable_service", offerToSave != 0);
+    const bool ok2 = setBool("credentials_enable_autosignin", autoSignIn != 0);
+    releaseContext(ctx);
+    return (ok1 && ok2) ? 1 : 0;
+}
+int myphp_cef_passwords_list(const char* profileId, uint64_t request) {
+    if (![NSThread isMainThread] || !bridgePasswordsReady || !request) return 0;
+    std::string cachePath;
+    if (!resolvePersistentCachePath(profileId, cachePath)) return 0;
+    NativeCall call;
+    return bridgePasswordList(cachePath.c_str(), request, &onBridgePasswordListDone) ? 1 : 0;
+}
+int myphp_cef_passwords_add(const char* profileId, const char* url, const char* signonRealm, const char* username, const char* password, const char* note, uint64_t request) {
+    if (![NSThread isMainThread] || !bridgePasswordsReady || !request || !url || !password) return 0;
+    std::string cachePath;
+    if (!resolvePersistentCachePath(profileId, cachePath)) return 0;
+    NativeCall call;
+    return bridgePasswordAdd(cachePath.c_str(), url, signonRealm ?: "", username ?: "", password, note ?: "", request, &onBridgePasswordMutateDone) ? 1 : 0;
+}
+int myphp_cef_passwords_update(const char* profileId, const char* oldRealm, const char* oldUrl, const char* oldUser, const char* oldUserEl, const char* oldPassEl, const char* newUser, const char* newPass, const char* newNote, uint64_t request) {
+    if (![NSThread isMainThread] || !bridgePasswordsReady || !request || !oldRealm || !oldUrl || !newPass) return 0;
+    std::string cachePath;
+    if (!resolvePersistentCachePath(profileId, cachePath)) return 0;
+    NativeCall call;
+    return bridgePasswordUpdate(cachePath.c_str(), oldRealm, oldUrl, oldUser ?: "", oldUserEl ?: "", oldPassEl ?: "", newUser ?: "", newPass, newNote ?: "", request, &onBridgePasswordMutateDone) ? 1 : 0;
+}
+int myphp_cef_passwords_remove(const char* profileId, const char* realm, const char* url, const char* user, const char* userEl, const char* passEl, int blocked, uint64_t request) {
+    if (![NSThread isMainThread] || !bridgePasswordsReady || !request || !realm || !url) return 0;
+    std::string cachePath;
+    if (!resolvePersistentCachePath(profileId, cachePath)) return 0;
+    NativeCall call;
+    return bridgePasswordRemove(cachePath.c_str(), realm, url, user ?: "", userEl ?: "", passEl ?: "", blocked ? 1 : 0, request, &onBridgePasswordMutateDone) ? 1 : 0;
+}
+int myphp_cef_authenticate_user(const char* reason, uint64_t request) {
+    if (![NSThread isMainThread] || !request) return 0;
+    @autoreleasepool {
+        LAContext* ctx = [[LAContext alloc] init];
+        NSString* text = (reason && *reason) ? [NSString stringWithUTF8String:reason] : @"View or copy saved passwords";
+        if (!text) text = @"View or copy saved passwords";
+        NSError* error = nil;
+        if (![ctx canEvaluatePolicy:LAPolicyDeviceOwnerAuthentication error:&error]) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                postRuntimeResult({request, 3, 0, {}});
+            });
+            return 1;
+        }
+        [ctx evaluatePolicy:LAPolicyDeviceOwnerAuthentication localizedReason:text reply:^(BOOL success, NSError*) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                postRuntimeResult({request, 3, success ? 1 : 0, {}});
+            });
+        }];
+    }
+    return 1;
+}
+typedef struct { uint64_t request; int kind, ok; const char* payload; } myphp_cef_runtime_result_t;
+int myphp_cef_take_runtime_result(myphp_cef_runtime_result_t* out) {
+    if (![NSThread isMainThread] || !out) return -1;
+    if (runtimeResults.empty()) return 0;
+    runtimeDelivered = std::move(runtimeResults.front());
+    runtimeResults.pop_front();
+    *out = {runtimeDelivered.request, runtimeDelivered.kind, runtimeDelivered.ok, runtimeDelivered.payload.c_str()};
     return 1;
 }
 int myphp_cef_page_count() { return [NSThread isMainThread] ? static_cast<int>(pages.size()) : -1; }
@@ -3044,6 +3313,10 @@ int myphp_cef_shutdown() {
     if (!initialized || !pages.empty() || ![NSThread isMainThread]) return 0;
     stopPump();
     if (mouseDownWatcher) { [NSEvent removeMonitor:mouseDownWatcher]; mouseDownWatcher = nil; }
+    if (bridgePasswordSetCallbacks) bridgePasswordSetCallbacks(nullptr, nullptr);
+    bridgePasswordsReady = false;
+    runtimeResults.clear();
+    runtimeDelivered = {};
     for (const auto& entry : profileContexts) releaseContext(entry.second.context);
     profileContexts.clear();
     profileRoot.clear();

@@ -435,6 +435,8 @@ final class CefSdk
             'CoreServices',
             '-framework',
             'AVFoundation',
+            '-framework',
+            'LocalAuthentication',
             '-o',
             $output,
         ]);

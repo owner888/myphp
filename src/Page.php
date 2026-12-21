@@ -542,6 +542,36 @@ final class Page
     }
 
     /**
+     * Receives Chromium's save/update password prompt after form submission.
+     * The handler receives ($request, $decide) where calling $decide(PasswordPromptDecision)
+     * resolves the prompt asynchronously without blocking the UI loop.
+     * No-op on non-Chromium engines.
+     * @param ?Closure(PasswordPromptRequest, Closure(PasswordPromptDecision): bool): void $fn
+     */
+    public function setPasswordPromptHandler(?Closure $fn): void
+    {
+        if (!$this->web instanceof Plugins\Chromium\LocalPage) {
+            return;
+        }
+        $this->web->onPasswordPrompt = $fn;
+        $this->web->setPasswordRequests($fn !== null);
+    }
+
+    /**
+     * Receives Chromium's "Manage passwords..." action from the native autofill popup.
+     * The handler receives the current page URL. No-op on non-Chromium engines.
+     * @param ?Closure(string): void $fn
+     */
+    public function setManagePasswordsHandler(?Closure $fn): void
+    {
+        if (!$this->web instanceof Plugins\Chromium\LocalPage) {
+            return;
+        }
+        $this->web->onManagePasswords = $fn;
+        $this->web->setManagePasswordRequests($fn !== null);
+    }
+
+    /**
      * Decides about the server certificates that do not verify, for the
      * page and what it loads: $fn
      * returns true to load them anyway, as for a dev server with a

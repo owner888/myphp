@@ -107,6 +107,41 @@ final class PageHandle
         return (bool) $this->ffi->myphp_cef_auth_requests($this->activeId(), $enabled ? 1 : 0);
     }
 
+    public function setPasswordRequests(bool $enabled): bool
+    {
+        return (bool) $this->ffi->myphp_cef_password_requests($this->activeId(), $enabled ? 1 : 0);
+    }
+
+    public function setManagePasswordRequests(bool $enabled): bool
+    {
+        return (bool) $this->ffi->myphp_cef_manage_password_requests($this->activeId(), $enabled ? 1 : 0);
+    }
+
+    public function decidePassword(
+        int $request,
+        int $action,
+        ?string $username = null,
+        #[\SensitiveParameter]
+        ?string $password = null,
+    ): bool {
+        if ($request <= 0 || $action < 0 || $action > 2) {
+            return false;
+        }
+        if (
+            $username !== null && (strlen($username) > 4096 || str_contains($username, "\0"))
+            || $password !== null && (strlen($password) > 4096 || str_contains($password, "\0"))
+        ) {
+            return false;
+        }
+        return (bool) $this->ffi->myphp_cef_decide_password(
+            $this->activeId(),
+            $request,
+            $action,
+            $username,
+            $password,
+        );
+    }
+
     public function authPending(int $request): bool
     {
         return (bool) $this->ffi->myphp_cef_auth_pending($this->activeId(), $request);

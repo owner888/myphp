@@ -14,6 +14,8 @@ use MyPHP\{
     FindOptions,
     FindResult,
     Logger,
+    PasswordPromptDecision,
+    PasswordPromptRequest,
     PermissionDecision,
     PermissionRequest,
     Window
@@ -60,7 +62,9 @@ final class LocalPage implements Platform\Page
         $onScheme = null,
         $onSchemeDownload = null,
         $onAuth = null,
-        $onCertificate = null
+        $onCertificate = null,
+        $onPasswordPrompt = null,
+        $onManagePasswords = null
     ;
     private bool $closed = false;
     /** Whether the page plays sound, as it last told (setAudibleRequests). */
@@ -73,7 +77,7 @@ final class LocalPage implements Platform\Page
     private ?FindOptions $findActivation = null;
     private int $siteDataRequest = 0;
     private ?Closure $siteDataCompletion = null;
-    private int $permissionToken = 0, $authToken = 0, $fileSelectionToken = 0;
+    private int $permissionToken = 0, $authToken = 0, $fileSelectionToken = 0, $passwordPromptToken = 0;
     private WeakReference $window;
 
     public function __construct(
@@ -261,6 +265,80 @@ final class LocalPage implements Platform\Page
                     $this->onNewTab?->__invoke($e->url, ($e->flags & 1) !== 0);
                 }
                 break;
+            case PageEventKind::PasswordPrompt:
+                $this->passwordPromptRequested($e);
+                break;
+            case PageEventKind::PasswordPromptCanceled:
+                if ($this->passwordPromptToken === $e->request) {
+                    $this->passwordPromptToken = 0;
+                }
+                break;
+            case PageEventKind::ManagePasswords:
+                $this->onManagePasswords?->__invoke($e->url);
+                break;
+        }
+    }
+
+    private function passwordPromptRequested(PageEvent $e): void
+    {
+        if ($this->onPasswordPrompt === null || $e->request <= 0) {
+            $this->page->decidePassword($e->request, PasswordPromptDecision::DISMISS);
+            return;
+        }
+        $data = json_decode($e->text, true);
+        if (!is_array($data)) {
+            $this->page->decidePassword($e->request, PasswordPromptDecision::DISMISS);
+            return;
+        }
+        $url = is_string($data['url'] ?? null) ? $data['url'] : '';
+        $username = is_string($data['username'] ?? null) ? $data['username'] : '';
+        $password = is_string($data['password'] ?? null) ? $data['password'] : '';
+        $this->passwordPromptToken = $e->request;
+        $weak = WeakReference::create($this);
+        $requestId = $e->request;
+        $decided = false;
+        $decide = static function (PasswordPromptDecision $decision) use ($weak, $requestId, &$decided): bool {
+            if ($decided) {
+                return false;
+            }
+            $decided = true;
+            $self = $weak->get();
+            if ($self === null || $self->closed || $self->passwordPromptToken !== $requestId) {
+                return false;
+            }
+            $self->passwordPromptToken = 0;
+            return $self->page->decidePassword(
+                $requestId,
+                $decision->action,
+                $decision->username,
+                $decision->password,
+            );
+        };
+        try {
+            ($this->onPasswordPrompt)(
+                new PasswordPromptRequest($e->url, $url, $username, $password, ($e->flags & 1) !== 0),
+                $decide,
+            );
+        } catch (\Throwable) {
+            Logger::warn('Chromium password prompt handler failed', 'chromium');
+            $decide(PasswordPromptDecision::dismiss());
+        }
+    }
+
+    public function setPasswordRequests(bool $enabled): void
+    {
+        if (!$enabled) {
+            $this->passwordPromptToken = 0;
+        }
+        if (!$this->closed && !$this->page->setPasswordRequests($enabled)) {
+            throw new RuntimeException('Chromium password prompt policy refused');
+        }
+    }
+
+    public function setManagePasswordRequests(bool $enabled): void
+    {
+        if (!$this->closed && !$this->page->setManagePasswordRequests($enabled)) {
+            throw new RuntimeException('Chromium manage passwords policy refused');
         }
     }
 
