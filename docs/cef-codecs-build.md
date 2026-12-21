@@ -1,6 +1,6 @@
 # 编译带专利编解码器的 CEF：交给 Mac mini 上的 agent 执行
 
-**状态：已完成并切换。** 产物已发布至 GitHub Release `cef-158.0.7-codecs-3`（`https://github.com/owner888/myphp/releases/tag/cef-158.0.7-codecs-3`，含 H.264/AAC、`0001-find-scroll-to-match.patch`、`0001-webauthn-runtime-keychain-group.patch`、`0002-password-manager-embedder-hooks.patch` 与 `0002-password-manager-bridge.patch`），并已更新 `src/Native/Build/CefSdk.php` 的下载源与三个 SHA-256 校验值。本文保留为后续版本升级时的增量编译参考。
+**状态：已完成并切换。** 产物已发布至 GitHub Release `cef-158.0.7-codecs-4`（`https://github.com/owner888/myphp/releases/tag/cef-158.0.7-codecs-4`，含 H.264/AAC、`0001-find-scroll-to-match.patch`、`0001-webauthn-runtime-keychain-group.patch`、`0002-password-manager-embedder-hooks.patch` 与 `0002-password-manager-bridge.patch`），并已更新 `src/Native/Build/CefSdk.php` 的下载源与三个 SHA-256 校验值。本文保留为后续版本升级时的增量编译参考。
 
 ## 目标
 
