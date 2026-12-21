@@ -16,12 +16,12 @@ final class CefSdk
     public const API_HASH = 'ef54ab815fa59ca460eb89037ac5fbab8c2f6299'; // macOS, cef_api_versions.h
     public const DIRECTORY = 'cef_binary_' . self::VERSION . '_macosarm64_minimal';
     public const ARCHIVE = self::DIRECTORY . '.tar.bz2';
-    public const URL = 'https://github.com/owner888/myphp/releases/download/cef-158.0.7-codecs-2/cef_binary_158.0.7-codecs-2_macosarm64_minimal.tar.bz2';
-    public const SHA256 = '91f7b6d5b70e0f5edd7f80c36a6304f76cae2e836c6d048e44571ac29fa6fa8d';
+    public const URL = 'https://github.com/owner888/myphp/releases/download/cef-158.0.7-codecs-3/cef_binary_158.0.7-codecs-3_macosarm64_minimal.tar.bz2';
+    public const SHA256 = 'a60e7e79fc71c0575407529390b214afe35da706185ed0bc4e28390f73492fdf';
     public const FRAMEWORK = 'Release/Chromium Embedded Framework.framework';
     public const LIBRARY = self::FRAMEWORK . '/Chromium Embedded Framework';
     public const SANDBOX = self::FRAMEWORK . '/Libraries/libcef_sandbox.dylib';
-    private const LIBRARY_SHA256 = '5f529f324b638612d8e2045c3ed5365a2faefaccffa500251708b50cb03a0db0';
+    private const LIBRARY_SHA256 = 'a6cee987103e01543b4c0ed0ebc273157b7974cdfbf34bf3ea25209569d512af';
     private const SANDBOX_SHA256 = 'a871919a191ee6af2cd05bbe05629f044f7a21f4d3431d5400744942269eacba';
 
     public static function verifyArchive(string $path): void

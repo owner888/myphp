@@ -23,7 +23,7 @@ same(
     'CEF: archive identifies the exact platform and release',
 );
 same(
-    'https://github.com/owner888/myphp/releases/download/cef-158.0.7-codecs-2/cef_binary_158.0.7-codecs-2_macosarm64_minimal.tar.bz2',
+    'https://github.com/owner888/myphp/releases/download/cef-158.0.7-codecs-3/cef_binary_158.0.7-codecs-3_macosarm64_minimal.tar.bz2',
     CefSdk::URL,
     'CEF: pinned MyPHP GitHub Release codecs distribution',
 );
