@@ -649,6 +649,7 @@ check(
 check(
     str_contains($host, 'myphp_cef_bridge_password_version')
     && str_contains($host, 'myphp_cef_bridge_password_set_callbacks')
+    && str_contains($host, 'dlopen(libraryPath, RTLD_LAZY | RTLD_NOLOAD)')
     && str_contains($host, 'credentials_enable_service')
     && str_contains($host, 'credentials_enable_autosignin')
     && str_contains($host, 'LAPolicyDeviceOwnerAuthentication')

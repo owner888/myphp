@@ -638,6 +638,7 @@ BridgePasswordListFn bridgePasswordList = nullptr;
 BridgePasswordAddFn bridgePasswordAdd = nullptr;
 BridgePasswordUpdateFn bridgePasswordUpdate = nullptr;
 BridgePasswordRemoveFn bridgePasswordRemove = nullptr;
+void* cefLibraryHandle = nullptr;
 bool bridgePasswordsReady = false;
 
 struct RuntimeResult {
@@ -720,14 +721,15 @@ void onBridgePasswordMutateDone(uint64_t requestId, int ok) {
 }
 
 void installPasswordBridge() {
-    bridgePasswordVersion = reinterpret_cast<BridgePasswordVersionFn>(dlsym(RTLD_DEFAULT, "myphp_cef_bridge_password_version"));
-    bridgePasswordSetCallbacks = reinterpret_cast<BridgePasswordSetCallbacksFn>(dlsym(RTLD_DEFAULT, "myphp_cef_bridge_password_set_callbacks"));
-    bridgePasswordDecide = reinterpret_cast<BridgePasswordDecideFn>(dlsym(RTLD_DEFAULT, "myphp_cef_bridge_password_decide"));
-    bridgePasswordCancelBrowser = reinterpret_cast<BridgePasswordCancelBrowserFn>(dlsym(RTLD_DEFAULT, "myphp_cef_bridge_password_cancel_browser"));
-    bridgePasswordList = reinterpret_cast<BridgePasswordListFn>(dlsym(RTLD_DEFAULT, "myphp_cef_bridge_password_list"));
-    bridgePasswordAdd = reinterpret_cast<BridgePasswordAddFn>(dlsym(RTLD_DEFAULT, "myphp_cef_bridge_password_add"));
-    bridgePasswordUpdate = reinterpret_cast<BridgePasswordUpdateFn>(dlsym(RTLD_DEFAULT, "myphp_cef_bridge_password_update"));
-    bridgePasswordRemove = reinterpret_cast<BridgePasswordRemoveFn>(dlsym(RTLD_DEFAULT, "myphp_cef_bridge_password_remove"));
+    if (!cefLibraryHandle) return;
+    bridgePasswordVersion = reinterpret_cast<BridgePasswordVersionFn>(dlsym(cefLibraryHandle, "myphp_cef_bridge_password_version"));
+    bridgePasswordSetCallbacks = reinterpret_cast<BridgePasswordSetCallbacksFn>(dlsym(cefLibraryHandle, "myphp_cef_bridge_password_set_callbacks"));
+    bridgePasswordDecide = reinterpret_cast<BridgePasswordDecideFn>(dlsym(cefLibraryHandle, "myphp_cef_bridge_password_decide"));
+    bridgePasswordCancelBrowser = reinterpret_cast<BridgePasswordCancelBrowserFn>(dlsym(cefLibraryHandle, "myphp_cef_bridge_password_cancel_browser"));
+    bridgePasswordList = reinterpret_cast<BridgePasswordListFn>(dlsym(cefLibraryHandle, "myphp_cef_bridge_password_list"));
+    bridgePasswordAdd = reinterpret_cast<BridgePasswordAddFn>(dlsym(cefLibraryHandle, "myphp_cef_bridge_password_add"));
+    bridgePasswordUpdate = reinterpret_cast<BridgePasswordUpdateFn>(dlsym(cefLibraryHandle, "myphp_cef_bridge_password_update"));
+    bridgePasswordRemove = reinterpret_cast<BridgePasswordRemoveFn>(dlsym(cefLibraryHandle, "myphp_cef_bridge_password_remove"));
     bridgePasswordsReady = bridgePasswordVersion && bridgePasswordSetCallbacks && bridgePasswordDecide
         && bridgePasswordCancelBrowser && bridgePasswordList && bridgePasswordAdd
         && bridgePasswordUpdate && bridgePasswordRemove && bridgePasswordVersion() >= 1;
@@ -1937,6 +1939,7 @@ int myphp_cef_init(const char* libraryPath, const char* bundlePath, const char* 
     remoteEnabled = remote != 0;
     profileRoot = remoteEnabled ? cachePath : "";
     if (!cef_load_library(libraryPath)) return 0;
+    cefLibraryHandle = dlopen(libraryPath, RTLD_LAZY | RTLD_NOLOAD);
     const char* hash = cef_api_hash(CEF_API_VERSION, 0);
     if (!hash || std::strcmp(hash, CEF_API_HASH_PLATFORM) != 0) return 0;
     [MyPHPCEFApplication sharedApplication];
@@ -3323,6 +3326,7 @@ int myphp_cef_shutdown() {
     eventWakeup = nullptr;
     eventsPending = false;
     cef_shutdown();
+    if (cefLibraryHandle) { dlclose(cefLibraryHandle); cefLibraryHandle = nullptr; }
     initialized = false;
     ready = false;
     return 1;
