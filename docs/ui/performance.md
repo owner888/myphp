@@ -66,6 +66,16 @@ To keep frames cheap:
 - In development, a declarative view whose frames build 1,000 nodes or more anew, 30 frames in a row, is told once in the log and the inspector to split into closure children.
 - Measure before optimizing: `MYPHP_FRAME_STATS=1` logs frames over 8 ms with their build, layout, quad recording and presentation times.
 
+## Scrollable list pitfalls
+
+Just like SwiftUI, a long scrolling list can drop frames even when the framework primitives are fast if the view defeats virtualization or triggers full-page rebuilds during scrolling:
+
+- **Keep virtualization intact**: Use `ListView($items, id: 'key')(fn($item) => ...)` for data-backed lists so only visible rows invoke the row closure. When using `ScrollView`, `LazyVStack` must be its **direct** child (`ScrollView()(LazyVStack()(...))`)—wrapping `VStack` or `LazyVStack` in `HStack`/`ZStack` inside `ScrollView` falls back to eager full-tree rendering.
+- **Avoid shared `onHover` mutations in scrolling rows**: Trackpad scrolling moves rows underneath a stationary cursor. Writing to a shared/parent observed property (e.g. `$state->hoveredId`) inside a row's `onHover` invalidates the parent view and rebuilds the visible list on every row crossed.
+- **Avoid heavy draw primitives per row**: Per-row `Canvas` closures and `shadow()` blur passes on tall cards add substantial per-frame work. Prefer SF Symbols, plain text glyphs, and flat fills inside scrolling lists.
+- **Memoize derived data and formatters**: Cache query results, grouping, localized labels, and `IntlDateFormatter`/`DateTimeZone` instances against a store revision counter or query key so scrolling frames never re-query SQLite or reconstruct formatters.
+- **Verify with a headless benchmark**: Confirm new list views stay well below 8.3 ms/frame (120 Hz budget) as row count grows, with no `1000 nodes built anew` warning.
+
 ## Memory
 
 A development run (`myphp dev`, `myphp run`) logs memory every 10 seconds after collecting cycles (`MemoryWatch`), warning if memory grows steadily or if closures form reference cycles. All reactive `Observer` and `Scope` subscriptions use `WeakMap` and `WeakReference`, leaving `0` reference cycles (`gc_collect_cycles() === 0`).
