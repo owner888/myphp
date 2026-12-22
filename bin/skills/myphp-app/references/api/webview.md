@@ -1,6 +1,6 @@
 # webview
 
-Generated for MyPHP 1.217.1. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
+Generated for MyPHP 1.217.2. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
 
 ## Global functions (`src/UI/Declarative/declarations.php`)
 - `function WebView(MyPHP\WebView $page): D\Representable;`
@@ -152,6 +152,8 @@ The web page a window shows: what it loads, the scripts it runs, its developer t
 - `public function setCertificateErrorHandler(?Closure $fn): void;`
 - `public function setContentRules(?ContentRules ...$rules): void;`
 - `public function setFileSelectionHandler(?Closure $fn): void;`
+- `public function setManagePasswordsHandler(?Closure $fn): void;` — Receives Chromium's "Manage passwords..." action from the native autofill popup. The handler receives the current page URL. No-op on non-Chromium engines.
+- `public function setPasswordPromptHandler(?Closure $fn): void;`
 - `public function setPermissionHandler(?Closure $fn): void;`
 - `public function setUserAgent(string $ua): void;` — Overrides the user agent; '' restores WebKit's.
 - `public function setWindowOpenHandler(?Closure $fn): void;`
