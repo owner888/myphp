@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Declarative;
 
 use Closure;
+use MyPHP\{I18n, L10n};
 use MyPHP\UI\Context;
 
 /** A sheet, an alert or a confirmation dialog a view presents while its binding is true (View::sheet, alert, confirmationDialog). @internal */
@@ -81,7 +82,7 @@ final class Presentation
             case 'alert':
                 // An alert with no actions has the system's OK, in MyPHP's words for it ("好", "OK"), as SwiftUI's says the system's.
                 $labels = $this->actions === []
-                    ? [\MyPHP\L10n::in($env->locale ?? \MyPHP\I18n::locale())->get('ok')]
+                    ? [L10n::in($env->locale ?? I18n::locale())->get('ok')]
                     : array_map(fn(Button $b) => Localized::string($b->title, $env), $this->actions);
                 $chosen = $c->alertDialog(
                     $this->shown,
@@ -101,15 +102,17 @@ final class Presentation
                     static fn(Button $b): bool => $b->role !== \ButtonRole::cancel,
                 )); // a cancel role's is the sheet's own Cancel button, apart below, as UIKit's
                 $cancel = array_find($this->actions, static fn(Button $b): bool => $b->role === \ButtonRole::cancel);
+                $cancelLabel = $cancel === null ? '' : Localized::string($cancel->title, $env);
                 $chosen = $c->actionSheet(
                     $this->shown,
                     Localized::string($this->title, $env),
-                    ...array_map(
+                    array_map(
                         fn(Button $b) => (
                             ($b->role === \ButtonRole::destructive ? '!' : '') . Localized::string($b->title, $env)
                         ),
                         $choices,
                     ),
+                    $cancelLabel !== '' ? $cancelLabel : L10n::in($env->locale ?? I18n::locale())->get('cancel'),
                 );
                 if ($chosen >= 0) {
                     $choices[$chosen]->run();

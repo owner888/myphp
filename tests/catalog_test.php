@@ -293,6 +293,45 @@ same(
     ],
     'Localized::string says a Text as the Text says it: its placeholders, its parts, verbatim as it is',
 );
+// The app is Chinese, but this confirmation uses a different view locale, even for its separate cancel row.
+$confirm = new class {
+    public bool $shown = true, $custom = true;
+    public ?string $locale = 'de';
+    public string $cancelTitle = 'Hello, Ada!';
+    public int $cancelled = 0;
+};
+$h = new Headless(
+    fn() => \Text('A note')->confirmationDialog('Delete?', isPresented: $confirm->shown, actions: [
+        \Button('Delete', role: \ButtonRole::destructive),
+        ...($confirm->custom ? [\Button($confirm->cancelTitle, role: \ButtonRole::cancel, action: fn() => $confirm->cancelled++)] : []),
+    ])->environment(locale: $confirm->locale),
+    390,
+    844,
+);
+$h->rt->touch = true;
+$h->frame();
+same(
+    [true, \MyPHP\UI\Role::BUTTON, false],
+    [$h->byText('Hallo, Ada!') !== null, $h->byLabel('Hallo, Ada!')?->role, $h->byText('取消') !== null],
+    'confirmation: the cancel-role title is translated by the view and names the separate button',
+);
+$h->clickText('Hallo, Ada!');
+same([false, 1], [$confirm->shown, $confirm->cancelled], 'the localized cancel closes the sheet and runs only once');
+
+$confirm->shown = true;
+$confirm->cancelTitle = '';
+$h->frame();
+same(\MyPHP\UI\Role::BUTTON, $h->byLabel('Abbrechen')?->role, 'an empty cancel title uses the view-language fallback');
+$confirm->custom = false;
+foreach (['en' => 'Cancel', 'de' => 'Abbrechen', 'zh-Hans' => '取消'] as $locale => $label) {
+    $confirm->locale = $locale;
+    $h->frame();
+    same(\MyPHP\UI\Role::BUTTON, $h->byLabel($label)?->role, "generated Cancel follows view locale $locale");
+}
+$confirm->locale = null;
+$h->frame();
+same(\MyPHP\UI\Role::BUTTON, $h->byLabel('取消')?->role, 'generated Cancel falls back to the app locale with no view override');
+
 \MyPHP\App::setLocale('');
 Catalog::resetRegistry();
 

@@ -219,7 +219,7 @@ $h = poseTester(
         if ($c->clicked($c->button('More'))) {
             $open = true;
         }
-        $r = $c->actionSheet($open, 'Note', 'Share', 'Rename', '!Delete');
+        $r = $c->actionSheet($open, 'Note', ['Share', 'Rename', '!Delete']);
         if ($r !== -1) {
             $got[] = $r;
         }
@@ -236,6 +236,27 @@ check(
     'the action sheet shows its actions and Cancel',
 );
 same($h->theme->danger, $h->byText('Delete')->fg, 'a "!" action is destructive, in the danger color');
+$list = $h->paint();
+foreach ([[1.0, 1.0], [2.0, 1.0], [3.0, 1.0], [2.625, 1.25]] as [$pixels, $zoom]) {
+    $h->rt->zoom = $zoom;
+    $h->frame();
+    $list->reset();
+    $list->pixels = $pixels;
+    $list->zoom = $h->rt->frameZoom;
+    \MyPHP\UI\Painter::paint($h->root, $list, $h->metrics, $h->theme, $h->rt);
+    $separatorHeights = [];
+    for ($i = 0; $i < $list->n * 16; $i += 16) {
+        $rgb = ((int) round($list->buf[$i + 4] * 255) << 16)
+            | ((int) round($list->buf[$i + 5] * 255) << 8)
+            | (int) round($list->buf[$i + 6] * 255);
+        if ($rgb === $h->theme->border && $list->buf[$i + 2] > 300 / $zoom) {
+            $separatorHeights[] = round($list->buf[$i + 3] * $pixels * $zoom, 5);
+        }
+    }
+    same([1.0, 1.0, 1.0], $separatorHeights, "action sheet: one pixel after the title and between choices at {$pixels}x / zoom $zoom");
+}
+$h->rt->zoom = 1.0;
+$h->frame();
 $h->clickText('Rename');
 same([1], $got, 'the action tapped is returned, and the sheet closes');
 check(!$open && $h->byText('Share') === null, 'closed');

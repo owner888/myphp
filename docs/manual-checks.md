@@ -196,7 +196,10 @@ instead.
    ”选文件“ opens `UIDocumentPickerViewController`, and the chosen photo
    or file is copied into `tmp/open/<id>/` under its own name and decoded
    off the main thread (`CoreImage`) to show in the form; `sheet`,
-   `confirmationDialog` and `alert` open, animate and dismiss.
+   `confirmationDialog` and `alert` open, animate and dismiss. In an
+   open confirmation sheet, title and choices have one-pixel separators;
+   the separate cancel row honors a custom cancel-role title and its
+   default label follows the view locale when it differs from the app's.
 6. [ ] **System settings, appearance and localization** (`examples/airpods`,
    `examples/mobile`): toggling Dark Mode, changing Settings > Display >
    Text Size (Dynamic Type) or toggling Reduce Motion updates the running

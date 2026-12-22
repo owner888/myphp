@@ -1239,12 +1239,13 @@ trait ContextMobile
      * A sheet of choices rising from the bottom while $open, as
      * UIAlertController's action sheet: $title muted over the $actions,
      * each a row 57 points high in the accent (one starting with "!" in
-     * the danger color, destructive), and a cancel button apart below them,
-     * bold. Returns the index of the action tapped in the frame it is,
-     * which closes the sheet, SHEET_DISMISSED in the frame the cancel
-     * button, a tap outside or Escape closes it, and -1 otherwise.
+     * the danger color, destructive), and a bold $cancelLabel apart below
+     * them (the framework's Cancel when omitted). Returns the index of
+     * the action tapped, SHEET_DISMISSED when the cancel button, a tap
+     * outside or Escape closes the sheet, and -1 otherwise.
+     * @param list<string> $actions
      */
-    public function actionSheet(bool &$open, string $title, string ...$actions): int
+    public function actionSheet(bool &$open, string $title, array $actions, ?string $cancelLabel = null): int
     {
         $this->key('actionSheet'); // keyed: it comes and goes
         if (!$open) {
@@ -1255,7 +1256,8 @@ trait ContextMobile
         $rt = $this->runtime;
         $chosen = -1;
         $back = $panel = $cancel = null;
-        $this->overlay(function () use (&$back, &$panel, &$cancel, &$chosen, $t, $rt, $title, $actions): void {
+        $cancelLabel = $cancelLabel !== null && $cancelLabel !== '' ? $cancelLabel : $this->texts()->get('cancel');
+        $this->overlay(function () use (&$back, &$panel, &$cancel, &$chosen, $t, $rt, $title, $actions, $cancelLabel): void {
             $back = $this
                 ->column(0, 0, 0, 0x000000)
                 ->at(0, 0)
@@ -1278,9 +1280,7 @@ trait ContextMobile
                     ->column(0, 0)
                     ->alignSelf(Node::STRETCH)
                     ->padding(20, 16)
-                    ->alignItems(Node::CENTER)
-                    ->borderWidth(0, 0, 1, 0)
-                    ->borderColor($t->border);
+                    ->alignItems(Node::CENTER);
                 $this->text($title, $t->fontSize, $t->textMuted)->preferredFont(Font::FOOTNOTE)->fontWeight(500);
                 $this->end();
             }
@@ -1297,9 +1297,6 @@ trait ContextMobile
                     ->focusable()
                     ->role(Role::MENU_ITEM)
                     ->label($label);
-                if ($i < (count($actions) - 1)) {
-                    $row->borderWidth(0, 0, 1, 0)->borderColor($t->border);
-                }
                 if ($this->hovered($row) && ($rt?->input->mouseDown ?? false)) {
                     $row->color = $t->surfacePressed;
                 }
@@ -1313,6 +1310,17 @@ trait ContextMobile
                 }
             }
             $this->end();
+            if (count($group->kids) > 1) {
+                $group->drawOver(static function (Painter $p, array $r, Node $group): void {
+                    $list = $p->displayList();
+                    $pixels = $list->pixels > 0 ? $list->pixels : $p->scale();
+                    $hair = 1 / ($pixels * $list->zoom); // one physical pixel, independent of UI zoom or the atlas scale
+                    for ($i = 0, $last = count($group->kids) - 1; $i < $last; $i++) {
+                        $row = $group->kids[$i];
+                        $p->fill([$r[0], $row->y + $row->h - $hair, $r[2], $hair], $p->theme()->border);
+                    }
+                });
+            }
             $cancel = $this
                 ->column(0, 0, 0, $t->background)
                 ->alignSelf(Node::STRETCH)
@@ -1320,12 +1328,13 @@ trait ContextMobile
                 ->size(0, 57)
                 ->center()
                 ->focusable()
-                ->role(Role::BUTTON);
+                ->role(Role::BUTTON)
+                ->label($cancelLabel);
             if ($this->hovered($cancel) && ($rt?->input->mouseDown ?? false)) {
                 $cancel->color = $t->surfacePressed;
             }
             $this
-                ->text($this->texts()->get('cancel'), $t->fontSize, $t->accent)
+                ->text($cancelLabel, $t->fontSize, $t->accent)
                 ->preferredFont(Font::TITLE3)
                 ->fontWeight(600)
                 ->singleLine();

@@ -491,7 +491,9 @@ final class Window
         if ($text->repaint) {
             // An atlas started over during the paint: what was painted before points at slots that are gone.
             $text->repaint = false;
+            $pixels = $list->pixels;
             $list->reset();
+            $list->pixels = $pixels;
             $paint();
         }
         $this->stackProbe?->__invoke('other');

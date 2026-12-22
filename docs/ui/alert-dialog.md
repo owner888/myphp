@@ -18,6 +18,15 @@ default button and comes back as it closes. On a phone it is UIKit's alert,
 its buttons across or stacked; for choices from the bottom of a phone, a
 `->confirmationDialog()` ([mobile](../mobile.md)).
 
+## Confirmation dialog
+
+On phones, `->confirmationDialog()` separates its title and choices with
+one-device-pixel lines. If the actions include a `ButtonRole::cancel` button,
+its title appears in the separate bottom row and is localized like the
+other buttons. If there is no cancel button or its localized title is empty,
+MyPHP supplies a Cancel label in the view's `environment(locale:)`, or in
+the app's language if the view has no override.
+
 ## Accessibility
 
 Assistive technology sees an alert dialog named by its title, described by
