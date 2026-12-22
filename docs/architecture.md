@@ -8867,11 +8867,9 @@ bars transparent with their icons set by the theme's darkness, so the
 insets are the real safe area both ways; the keyboard's inset is reported
 apart from the bars (`Context::$safeArea`, `$keyboard`).
 
-**The system's Back ends the app at the first page** (`Window::back`), and
-the activity finishes as PHP's run loop ends (`myphp_finish_activity` after
-`php_embed_shutdown`): before, an ended PHP left a black activity. So any
-early exit of PHP now looks like "the app did not start" — the log's
-`[myphp]` lines say why.
+**Android Back at the root backgrounds the task**: it must not shut down Embed. Previously root Back ended the PHP run loop and finished only the Activity, so Android could create another Activity in the same process and re-enter `php_embed_init` against process-global launcher/SAPI state. Back now lets the keyboard, presented UI and navigation handle it first (the main WebView uses its history), then posts `moveTaskToBack(true)` to Android's UI thread. When PHP actually ends, the launcher shuts down Embed before asking the UI thread to remove the task and terminate the process. This does not reconnect a recreated Activity to a running PHP worker.
+
+**Diagnose stack use before increasing the phone stack**: Android's reported 988 KB was ART's stack size, not actual use. Its text shaper shares the PHP worker's pthread stack, but ART can also reject a call made from a PHP Fiber. Deep layout alone is not established as the cause: the default toast is built separately, and a macOS PHP 8.6.1 headless fixture on a 1 MiB stack showed at most about 27 KiB used at the sampled text call sites across depths 8 and 192 and JIT off/on (no ART or real font calls). The previous 16 MiB mitigation was withdrawn on both platforms. Android's opt-in launcher probe reads the actual pthread bounds, logs new lows by phase at native text calls, and distinguishes off-stack samples from small headroom. The Android shaping and rasterization bridges still log and clear pending exceptions and stop a failed JNI operation. Stock Android profiling of the affected app is needed before choosing a layout, JNI or scheduling change. No PHP binary change is required.
 
 **The iOS simulator on Xcode 27 and its Metal view**: Xcode 27 replaced
 `Simulator.app` with `DeviceHub.app` (`com.apple.dt.Devices`), which opens

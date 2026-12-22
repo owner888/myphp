@@ -7,6 +7,24 @@ not that a person sees or hears the right thing. Each check says how to
 run it and what should happen; tick it once it does, or note what did
 instead.
 
+## Android
+
+1. [ ] On a stock phone, build the affected app with `MYPHP_ANDROID_STACK_PROBE=1`,
+   JIT on and off. Cold-launch each, open the same deep view and trigger
+   newly displayed CJK text. Capture `Stack probe:` from startup through
+   the action and any Java exception. Compare phase and remaining stack,
+   or check for `outside_pthread_stack=1`. For a synthetic baseline, build
+   `tests/fixtures/android-stack-probe`: start at depth 8, try each depth
+   in order, and tap Show fresh text after each change. Stop increasing
+   depth at the first failure. After a root fix, verify both debug and
+   release with the affected app, not only the fixture.
+2. [ ] Change in-memory state on the root screen, gesture Back, then open
+   the icon once. The same process and state resume. Repeat with the Back
+   button, with a keyboard/overlay/pushed page consuming Back in turn,
+   and with a WebView-only window that has its own history. Home still
+   resumes the app as before. An explicit `App::quit()` ends the process;
+   the icon opens a fresh session on the first tap.
+
 ## Windows
 
 0. [ ] **Running and building the app** (`bin\myphp.cmd` is the command

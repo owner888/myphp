@@ -9,6 +9,10 @@ PHP_VERSION="${MYPHP_PHONE_PHP_VERSION:-8.5.12}"
 PHP_DIR="${BUILD_DIR}/php-${PHP_VERSION}"
 OUT_DIR="${BUILD_DIR}/libs/arm64-v8a"
 ANDROID_API=31
+case "${MYPHP_ANDROID_STACK_PROBE:-0}" in
+    0|1) ;;
+    *) echo "MYPHP_ANDROID_STACK_PROBE must be 0 or 1" >&2; exit 1 ;;
+esac
 
 if [ -z "${ANDROID_NDK_HOME:-}" ]; then
     if [ -n "${ANDROID_NDK_ROOT:-}" ] && [ -d "${ANDROID_NDK_ROOT}" ]; then
@@ -39,6 +43,7 @@ STRIP="${TOOLCHAIN}/bin/llvm-strip"
 echo "==> Compiling libmyphp.so..."
 $CC -shared -fPIC -Os -ffunction-sections -fdata-sections \
     -DMYPHP_ANDROID_JIT="${MYPHP_ANDROID_JIT:-1}" \
+    -DMYPHP_ANDROID_STACK_PROBE="${MYPHP_ANDROID_STACK_PROBE:-0}" \
     -I"${ROOT_DIR}/src/Platform/Android/launcher" \
     -I"${PHP_DIR}" \
     -I"${PHP_DIR}/main" \

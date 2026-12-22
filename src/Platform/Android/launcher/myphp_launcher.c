@@ -15,6 +15,8 @@
 #include <fcntl.h>
 #include <errno.h>
 #include <poll.h>
+#include <stdatomic.h>
+#include <stdint.h>
 #include <sys/system_properties.h>
 
 #include <main/php.h>
@@ -68,6 +70,7 @@ typedef struct {
 static char g_files_dir[1024] = {0};
 static char g_cache_dir[1024] = {0};
 static pthread_t g_php_thread;
+static atomic_int g_php_stopping;
 static JavaVM *g_vm = NULL;
 static jobject g_activity_obj = NULL;
 static jclass g_activity_class = NULL;
@@ -197,6 +200,7 @@ static jmethodID g_mid_show_notification = NULL;
 static jmethodID g_mid_pick_files = NULL;
 static jmethodID g_mid_save_file = NULL;
 static jmethodID g_mid_finish_activity = NULL;
+static jmethodID g_mid_move_task_to_back = NULL;
 static jmethodID g_mid_is_network_connected = NULL;
 static jmethodID g_mid_create_web_view = NULL;
 static jmethodID g_mid_main_web_view = NULL;
@@ -229,25 +233,98 @@ static JNIEnv* get_jni_env(void) {
     return env;
 }
 
+#if MYPHP_ANDROID_STACK_PROBE
+// Observe only the diagnostic build. ARM64's native stack grows toward its low address.
+static const char *const stack_phases[] = {"other", "build", "toast", "layout", "paint"};
+enum StackSample { STACK_PHASE, STACK_SHAPE, STACK_RASTER, STACK_EXCEPTION, STACK_SAMPLE_COUNT };
+static const char *const stack_samples[] = {"boundary", "shapeText", "rasterizeGlyph", "exception"};
+static _Thread_local uintptr_t stack_low, stack_high;
+static _Thread_local size_t stack_min[sizeof stack_phases / sizeof stack_phases[0]][STACK_SAMPLE_COUNT];
+static _Thread_local uint8_t stack_outside[sizeof stack_phases / sizeof stack_phases[0]][STACK_SAMPLE_COUNT];
+static _Thread_local int stack_phase;
+
+static void stack_probe_init(void) {
+    pthread_attr_t attr;
+    int rc = pthread_getattr_np(pthread_self(), &attr);
+    if (rc != 0) {
+        LOGW("Stack probe: pthread_getattr_np: %s", strerror(rc));
+        return;
+    }
+    void *base;
+    size_t size;
+    rc = pthread_attr_getstack(&attr, &base, &size);
+    pthread_attr_destroy(&attr);
+    if (rc != 0) {
+        LOGW("Stack probe: pthread_attr_getstack: %s", strerror(rc));
+        return;
+    }
+    stack_low = (uintptr_t)base;
+    stack_high = stack_low + size;
+    for (size_t i = 0; i < sizeof stack_min / sizeof stack_min[0]; ++i) {
+        for (size_t j = 0; j < STACK_SAMPLE_COUNT; ++j) stack_min[i][j] = SIZE_MAX;
+    }
+    LOGI("Stack probe: pthread_stack_bytes=%zu jit_requested=%d", size, MYPHP_ANDROID_JIT);
+}
+
+static void stack_probe_sample(enum StackSample sample) {
+    if (stack_high == 0) return;
+    uintptr_t here = (uintptr_t)&sample;
+    size_t *min = &stack_min[stack_phase][sample];
+    if (here < stack_low || here >= stack_high) {
+        if (!stack_outside[stack_phase][sample] || sample == STACK_EXCEPTION) {
+            LOGW("Stack probe: phase=%s sample=%s outside_pthread_stack=1", stack_phases[stack_phase], stack_samples[sample]);
+            stack_outside[stack_phase][sample] = 1;
+        }
+        return;
+    }
+    size_t remaining = here - stack_low;
+    if (remaining < *min || sample == STACK_EXCEPTION) {
+        LOGI("Stack probe: phase=%s sample=%s remaining_bytes=%zu used_bytes=%zu", stack_phases[stack_phase],
+            stack_samples[sample], remaining, stack_high - here);
+        *min = remaining;
+    }
+}
+
+void myphp_stack_probe_phase(const char *phase) {
+    stack_phase = 0;
+    for (size_t i = 1; i < sizeof stack_phases / sizeof stack_phases[0]; ++i) {
+        if (strcmp(phase, stack_phases[i]) == 0) { stack_phase = (int)i; break; }
+    }
+    stack_probe_sample(STACK_PHASE);
+}
+#else
+#define stack_probe_sample(sample) ((void)0)
+#endif
+
+// These bridges have no Java caller to receive an exception. Log it before clearing the JNI thread state.
+static int clear_jni_exception(JNIEnv *env, const char *operation) {
+    if (!(*env)->ExceptionCheck(env)) return 0;
+    stack_probe_sample(STACK_EXCEPTION);
+    LOGE("Java exception %s", operation);
+    (*env)->ExceptionDescribe(env);
+    (*env)->ExceptionClear(env);
+    return 1;
+}
+
 int myphp_shape_text(const char *text, float size, int style, float *out_buffer, int max_floats) {
     JNIEnv *env = get_jni_env();
     if (!env || !g_activity_class || !g_mid_shape) return 0;
 
+    stack_probe_sample(STACK_SHAPE);
+    clear_jni_exception(env, "pending before shapeText");
     jstring jstr = (*env)->NewStringUTF(env, text);
+    if (clear_jni_exception(env, "allocating the shapeText string") || !jstr) return 0;
+
     jfloatArray jarr = (jfloatArray)(*env)->CallStaticObjectMethod(env, g_activity_class, g_mid_shape, jstr, size, style);
     (*env)->DeleteLocalRef(env, jstr);
-    if ((*env)->ExceptionCheck(env)) {
-        (*env)->ExceptionClear(env);
-        return 0;
-    }
+    if (clear_jni_exception(env, "in shapeText") || !jarr) return 0;
 
-    if (!jarr) return 0;
     jsize len = (*env)->GetArrayLength(env, jarr);
     if (len > max_floats) len = max_floats;
 
     (*env)->GetFloatArrayRegion(env, jarr, 0, len, out_buffer);
     (*env)->DeleteLocalRef(env, jarr);
-    return (int)len;
+    return clear_jni_exception(env, "reading the shapeText result") ? 0 : (int)len;
 }
 
 int myphp_rasterize_glyph(int glyph_id, float size, int style, int *out_metrics, uint8_t *out_pixels, int max_pixels) {
@@ -257,28 +334,48 @@ int myphp_rasterize_glyph(int glyph_id, float size, int style, int *out_metrics,
         return 0;
     }
 
+    stack_probe_sample(STACK_RASTER);
+    clear_jni_exception(env, "pending before rasterizeGlyph");
     jintArray jmetrics = (*env)->NewIntArray(env, 4);
-    jbyteArray jpix = (jbyteArray)(*env)->CallStaticObjectMethod(env, g_activity_class, g_mid_rasterize, glyph_id, size, style, jmetrics);
-    if ((*env)->ExceptionCheck(env)) {
-        (*env)->ExceptionClear(env);
-        (*env)->DeleteLocalRef(env, jmetrics);
-        return 0;
-    }
+    if (clear_jni_exception(env, "allocating rasterizeGlyph metrics") || !jmetrics) return 0;
 
-    if (!jpix) {
+    jbyteArray jpix = (jbyteArray)(*env)->CallStaticObjectMethod(env, g_activity_class, g_mid_rasterize, glyph_id, size, style, jmetrics);
+    if (clear_jni_exception(env, "in rasterizeGlyph") || !jpix) {
         (*env)->DeleteLocalRef(env, jmetrics);
         return 0;
     }
 
     (*env)->GetIntArrayRegion(env, jmetrics, 0, 4, (jint*)out_metrics);
     (*env)->DeleteLocalRef(env, jmetrics);
+    if (clear_jni_exception(env, "reading rasterizeGlyph metrics")) {
+        (*env)->DeleteLocalRef(env, jpix);
+        return 0;
+    }
 
     jsize len = (*env)->GetArrayLength(env, jpix);
     if (len > max_pixels) len = max_pixels;
 
     (*env)->GetByteArrayRegion(env, jpix, 0, len, (jbyte*)out_pixels);
     (*env)->DeleteLocalRef(env, jpix);
-    return (int)len;
+    return clear_jni_exception(env, "reading rasterizeGlyph pixels") ? 0 : (int)len;
+}
+
+void myphp_move_task_to_back(void) {
+    JNIEnv *env = get_jni_env();
+    if (!env || !g_activity_class || !g_mid_move_task_to_back) return;
+    clear_jni_exception(env, "pending before backgroundTask");
+    (*env)->CallStaticVoidMethod(env, g_activity_class, g_mid_move_task_to_back);
+    clear_jni_exception(env, "in backgroundTask");
+}
+
+static void finish_php_process(JNIEnv *env) {
+    if (env && g_activity_class && g_mid_finish_activity) {
+        clear_jni_exception(env, "pending before finishActivity");
+        (*env)->CallStaticVoidMethod(env, g_activity_class, g_mid_finish_activity);
+        if (!clear_jni_exception(env, "in finishActivity")) return;
+    }
+    LOGE("Unable to finish the Android task after PHP ended; terminating the process");
+    _exit(EXIT_FAILURE);
 }
 
 /* The INI the app runs with, as php_embed's defaults (ini_defaults, read as its configuration starts): ini_entries set
@@ -305,6 +402,10 @@ static void myphp_ini_defaults(HashTable *configuration_hash)
 static void* php_worker_thread(void *arg) {
     LOGI("PHP thread starting...");
 
+#if MYPHP_ANDROID_STACK_PROBE
+    stack_probe_init();
+    setenv("MYPHP_ANDROID_STACK_PROBE_ACTIVE", "1", 1);
+#endif
     setenv("HOME", g_files_dir, 1);
     setenv("TMPDIR", g_cache_dir, 1);
     setenv("XDG_CONFIG_HOME", g_files_dir, 1);
@@ -333,7 +434,8 @@ static void* php_worker_thread(void *arg) {
     LOGI("Initializing PHP Embed SAPI...");
     if (php_embed_init(argc, argv) != SUCCESS) {
         LOGE("Failed to initialize PHP embed");
-        return NULL;
+        atomic_store(&g_php_stopping, 1);
+        goto finished;
     }
     LOGI("PHP Embed initialized successfully!");
     int has_app_image = myphp_app_image_mount(g_files_dir);
@@ -375,12 +477,14 @@ static void* php_worker_thread(void *arg) {
     } zend_end_try();
 
     LOGI("PHP bootstrap execution completed. Shutting down SAPI...");
+    atomic_store(&g_php_stopping, 1);
     php_embed_shutdown();
-    JNIEnv *env = get_jni_env();
-    if (env && g_activity_class && g_mid_finish_activity) { // the app ended (App::quit, Back at the first page): no activity left over a dead run loop
-        (*env)->CallStaticVoidMethod(env, g_activity_class, g_mid_finish_activity);
+finished: {
+        JNIEnv *env = get_jni_env();
+        finish_php_process(env);
+        if (env) (*g_vm)->DetachCurrentThread(g_vm);
+        return NULL;
     }
-    return NULL;
 }
 
 // JNI entry points
@@ -392,6 +496,9 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
 
 JNIEXPORT void JNICALL
 Java_com_owner888_myphp_MyphpActivity_nativeInit(JNIEnv *env, jclass clazz, jstring filesDir, jstring cacheDir, jfloat density) {
+    // An Activity created while quit is still finishing must not initialize another Embed SAPI.
+    if (atomic_load(&g_php_stopping)) return;
+
     const char *files_c = (*env)->GetStringUTFChars(env, filesDir, NULL);
     const char *cache_c = (*env)->GetStringUTFChars(env, cacheDir, NULL);
 
@@ -418,6 +525,7 @@ Java_com_owner888_myphp_MyphpActivity_nativeInit(JNIEnv *env, jclass clazz, jstr
     g_mid_pick_files = (*env)->GetStaticMethodID(env, clazz, "pickFiles", "([Ljava/lang/String;ZZI)V");
     g_mid_save_file = (*env)->GetStaticMethodID(env, clazz, "saveFile", "(Ljava/lang/String;Ljava/lang/String;I)V");
     g_mid_finish_activity = (*env)->GetStaticMethodID(env, clazz, "finishActivity", "()V");
+    g_mid_move_task_to_back = (*env)->GetStaticMethodID(env, clazz, "backgroundTask", "()V");
     g_mid_is_network_connected = (*env)->GetStaticMethodID(env, clazz, "isNetworkConnected", "()Z");
     g_mid_create_web_view = (*env)->GetStaticMethodID(env, clazz, "createWebView", "(I)V");
     g_mid_main_web_view = (*env)->GetStaticMethodID(env, clazz, "setMainWebView", "(IZ)V");
@@ -446,12 +554,15 @@ Java_com_owner888_myphp_MyphpActivity_nativeInit(JNIEnv *env, jclass clazz, jstr
 
     start_stdio_redirect();
 
-    if (pthread_create(&g_php_thread, NULL, php_worker_thread, NULL) != 0) {
-        LOGE("Failed to create PHP pthread");
-    } else {
-        pthread_detach(g_php_thread);
-        LOGI("PHP thread created");
+    int rc = pthread_create(&g_php_thread, NULL, php_worker_thread, NULL);
+    if (rc != 0) {
+        LOGE("Failed to start PHP pthread: %s", strerror(rc));
+        atomic_store(&g_php_stopping, 1);
+        finish_php_process(env);
+        return;
     }
+    pthread_detach(g_php_thread);
+    LOGI("PHP thread created");
 }
 
 JNIEXPORT void JNICALL

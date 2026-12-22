@@ -32,6 +32,36 @@ Android supports `Window::newWebView()` in a native window and `WebView($view)` 
 
 Call `App::setIdleTimerDisabled(true)` in `App::whenReady()` for games or benchmarks, and set it to false when no longer needed. The Android window's `FLAG_KEEP_SCREEN_ON` applies while visible; no extra permission or global power setting is needed. See [Power](native.md#power).
 
+## Diagnose native text stack overflow
+
+If a package logs `StackOverflowError` or fails to draw newly displayed text,
+build the same app twice and reproduce the same steps on a stock device:
+
+```sh
+MYPHP_ANDROID_STACK_PROBE=1 myphp build -platform android/arm64 -o /tmp/myphp-stack-jit .
+MYPHP_ANDROID_STACK_PROBE=1 MYPHP_ANDROID_JIT=0 myphp build -platform android/arm64 -o /tmp/myphp-stack-nojit .
+```
+
+Use `-debug` on both builds to compare debuggable packages. In the `MyPHP`
+logcat tag, look for `Stack probe:` and any Java exception that follows. The
+probe keeps the normal pthread stack size and logs that size on startup.
+It reports new minimum `remaining_bytes` at sampled boundaries and before
+text shaping or rasterization, tagged with `build`, `toast`, `layout`,
+`paint` or `other`; exceptions are always sampled. The number is the
+distance to the native stack's low address at that sample, not free Java
+stack (ART has its own reserve), peak stack usage, PHP heap or RSS.
+`outside_pthread_stack=1` is a different result: the call was not on that
+pthread's normal stack, as can happen when a PHP Fiber is active. The probe
+logs no text or memory addresses. Omit the flag for normal packages.
+
+## Back, Home, and quit
+
+On Android, Back is offered to the keyboard, presented UI and current navigation
+history first. In an HTML-only main window, Back follows the WebView history.
+At the root, Back moves the task to the background like Home. The same PHP session
+resumes if Android has kept the process alive. An explicit `App::quit()` still
+ends the PHP session and process, so opening the app again starts a fresh session.
+
 ## PHP JIT (ARM64)
 
 Tracing JIT is enabled by default for Android ARM64 (debug and release).

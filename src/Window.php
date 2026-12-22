@@ -86,6 +86,8 @@ final class Window
     private array $stats = ['frames' => 0, 'ms' => 0, 'since' => 0];
     /** The statistics of each frame MYPHP_FRAME_STATS asks for, or null. */
     private ?UI\FrameStats $frameStats = null;
+    /** @var ?\Closure(string): void Android diagnostic launcher only. */
+    private ?\Closure $stackProbe = null;
     /** @var array<string, list<\Closure>> listeners by event */
     private array $listeners = [];
     private string $stateKey = '';
@@ -284,6 +286,9 @@ final class Window
             }
         } else {
             $content = $o->content;
+            if ($this->native instanceof Platform\Android\Window) {
+                $this->stackProbe = $this->native->stackProbe();
+            }
             $after = null;
             if (($this->frameStats = UI\FrameStats::fromEnv()) !== null) {
                 $after = function (): void {
@@ -403,20 +408,25 @@ final class Window
                     };
                     $this->runtime->systemMaterials = $this->native->hasSystemMaterials(); // else Node::systemMaterial draws myphp's
                     $this->runtime->quickLookViews = App::isMacOS(); // else Context::quickLook's box is empty
+                    $this->stackProbe?->__invoke('build');
                     if (App::isDev()) { // a view that throws shows its error, the app and its state kept, until a hot reload fixes it (UI\ViewError)
                         $c = UI\ViewError::guard($make, $content->view);
                     } else {
                         $c = $make();
                         ($content->view)($c);
                     }
+                    $this->stackProbe?->__invoke('toast');
                     $c->toasts(); // over everything the view built
+                    $this->stackProbe?->__invoke('other');
                     $c->touchMenu(); // a phone's context menu, over that too
                     if ($in !== null && $in->open) {
                         UI\InspectorPanel::build($c, $this->runtime, $in, $w, $h);
                         $in->lap(0);
                     } // beside the content
                     $this->frameStats?->lap(UI\FrameStats::BUILD);
+                    $this->stackProbe?->__invoke('layout');
                     Layout::layout($c, $w, $h);
+                    $this->stackProbe?->__invoke('other');
                     $this->frameStats?->lap(UI\FrameStats::LAYOUT);
                     if ($in !== null && $in->open) {
                         $in->lap(1);
@@ -465,6 +475,7 @@ final class Window
             }
             Painter::endParts($this->runtime, $list);
         };
+        $this->stackProbe?->__invoke('paint');
         $parts = false;
         if ($repaint) { // only the drawings that asked painted again, the rest of the last frame as it was
             $this->runtime->painting = true;
@@ -483,6 +494,7 @@ final class Window
             $list->reset();
             $paint();
         }
+        $this->stackProbe?->__invoke('other');
         $in?->lap(2);
         if ($this->frameStats !== null) {
             $this->frameStats->passes = $this->runtime->passes;
@@ -1819,7 +1831,7 @@ final class Window
      * The system's Back (Android's button or gesture; not the reference implementation's), one step at a time: a field with the
      * keyboard loses the focus, which closes the keyboard; else what Escape closes closes (a dialog, a
      * popover, a menu); else the router shown goes back a page (Key::BACK); and with none of these left,
-     * the app ends, as Android's apps do at the first page.
+     * Android moves the task into the background without quitting the app.
      */
     public function back(): void
     {
@@ -1837,12 +1849,14 @@ final class Window
         $this->invalidate();
     }
 
-    /** A Back (Key::BACK) nothing took: the app ends when the system's Back asked for it (back()); a mouse's back button alone does nothing. */
+    /** The last step of the system's Back chain. A mouse's back button alone does nothing. */
     private function backUntaken(): void
     {
         if ($this->backStage === 2) {
             $this->backStage = 0;
-            App::later(App::quit(...));
+            App::later($this->native instanceof Platform\Android\Window
+                ? $this->native->backgroundTask(...)
+                : App::quit(...));
         }
     }
 

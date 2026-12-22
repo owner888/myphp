@@ -1007,11 +1007,29 @@ final class Window implements Platform\Window
     /** The system's Back (the button, the gesture): the window's chain, Window::back. */
     public function onBack(): void
     {
-        if ($this->mainPage !== null) {
-            App::later(App::quit(...));
+        if ($this->mainPage !== null) { // Java already tried the main WebView's history.
+            App::later($this->backgroundTask(...));
             return;
         }
         $this->w->back();
+    }
+
+    /** @internal When nothing consumed the system's Back, keep the app and its state running behind the launcher. */
+    public function backgroundTask(): void
+    {
+        Android::ffi()->myphp_move_task_to_back();
+    }
+
+    /** @internal A sampler is exported only by the opt-in diagnostic launcher. */
+    public function stackProbe(): ?\Closure
+    {
+        if (getenv('MYPHP_ANDROID_STACK_PROBE_ACTIVE') !== '1') {
+            return null;
+        }
+        $ffi = FFI::cdef('void myphp_stack_probe_phase(const char *phase);', 'libmyphp.so');
+        return static function (string $phase) use ($ffi): void {
+            $ffi->myphp_stack_probe_phase($phase);
+        };
     }
 
     public function restoreFrame(Rectangle $r, bool $onDisplay): void {}

@@ -147,8 +147,10 @@ Each tab keeps its pages' history as another shows.
 
 Android's Back button and gesture go one step at a time: a field with
 the keyboard loses the focus; else a dialog, sheet, popover or menu
-closes (what Escape closes); else the navigation stack shown goes back a page;
-and at the first page the app ends, as Android's apps do.
+closes (what Escape closes); else the navigation stack shown goes back a page.
+At the first page, Back moves the task to the background, like Home. Reopening
+it resumes the same app state if Android has kept the process alive. An
+explicit `App::quit()` still ends the app; the next launch is a cold start.
 
 ## The phone's theme
 
@@ -328,8 +330,9 @@ widgets map to them so:
 `examples/counter-native` on the phone, then in turn: a field (the
 keyboard, Chinese input), `Dialog::open` with image filters (the photo
 picker) and without (documents), `Http::get` of an https URL, Back at a
-pushed page then at the first, the bars at the notch and the home
-indicator, dark mode. Then with VoiceOver (Settings > Accessibility) or
+pushed page then at the first (open it again from the launcher and check
+that state was preserved), the bars at the notch and the home indicator,
+dark mode. Then with VoiceOver (Settings > Accessibility) or
 TalkBack on, in `examples/airpods`: swipe through a page, double-tap a
 tab and a switch, a row's actions (VoiceOver: swipe up or down; TalkBack:
 three-finger tap) and Show Menu, then dismiss the menu (two-finger scrub,

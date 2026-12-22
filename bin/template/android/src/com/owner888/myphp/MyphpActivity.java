@@ -260,7 +260,7 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
     }
 
     // The system's Back goes to PHP (Window::back: the keyboard, then a dialog, then the page, then
-    // the app ends); on API 33+ through OnBackInvokedDispatcher, which the predictive gesture needs
+    // the task goes into the background); on API 33+ through OnBackInvokedDispatcher, which the predictive gesture needs
     // (android:enableOnBackInvokedCallback in the manifest), before that through onBackPressed.
     private void registerBack() {
         if (Build.VERSION.SDK_INT >= 33) {
@@ -313,11 +313,26 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
         return super.dispatchKeyEvent(event);
     }
 
-    /** PHP's run loop ended (App::quit, or Back at the first page): the activity goes. */
+    /** Unhandled Back at the root: leave PHP running just as when the user presses Home. */
+    public static void backgroundTask() {
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+            MyphpActivity activity = sInstance;
+            if (activity != null && activity.mResumed && !activity.isFinishing()) {
+                activity.moveTaskToBack(true);
+            }
+        });
+    }
+
+    /** PHP has shut down. End the process so the next launch starts a fresh Embed SAPI. */
     public static void finishActivity() {
-        if (sInstance != null) {
-            sInstance.runOnUiThread(() -> sInstance.finish());
-        }
+        boolean posted = new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+            try {
+                if (sInstance != null) sInstance.finishAndRemoveTask();
+            } finally {
+                android.os.Process.killProcess(android.os.Process.myPid());
+            }
+        });
+        if (!posted) android.os.Process.killProcess(android.os.Process.myPid());
     }
 
     private void notifyConfiguration(WindowInsets windowInsets) {

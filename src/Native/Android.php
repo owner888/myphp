@@ -88,6 +88,7 @@ final class Android
             int myphp_read_event(MyphpEvent *ev, int timeout_ms);
             void myphp_signal_backend(void);
             void myphp_request_frame(void);
+            void myphp_move_task_to_back(void);
             void myphp_set_text_input_traits(int input_type, int ime_options);
             void myphp_show_keyboard(void);
             void myphp_hide_keyboard(void);
