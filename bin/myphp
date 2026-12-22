@@ -9,7 +9,7 @@ declare(strict_types=1);
 @ini_set('memory_limit', '512M');
 const FRAMEWORK = __DIR__ . '/..';
 
-const VERSION = '1.217.2';
+const VERSION = '1.217.3';
 
 const CONFIG = 'myphp.json';
 

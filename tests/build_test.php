@@ -1594,12 +1594,16 @@ try {
         $devAck($request, $id, rejected: [$view]);
         check($watch('Hot reload rejected (view.php changed)'), 'the CLI reports the app rejecting the view');
         check(!str_contains(file_get_contents($devOutput), 'Reloaded Demo Dev'), 'no false success on rejection');
-        file_put_contents($view, "// fixed\n", FILE_APPEND);
+        file_put_contents("$view.tmp", file_get_contents($view) . "// fixed\n");
+        rename("$view.tmp", $view);
         [, , $nextId] = $devRequest("$stub/live.request", $id);
         check($nextId !== '', 'a fix sends a new request');
         $extra = "$root/d/extra.php";
-        file_put_contents($extra, '<?php return fn() => null;');
-        usleep(550_000);
+        file_put_contents("$extra.tmp", '<?php return fn() => null;');
+        rename("$extra.tmp", $extra);
+        // This packaged resource appears after extra.php. Wait until the watcher sees that snapshot, not for an estimated poll delay.
+        file_put_contents("$root/d/resources/queued.txt", 'watch marker');
+        check($watch('Restart pending (resources/queued.txt changed)'), 'the watcher saw the second save before the first acknowledgement');
         check(
             str_contains((string) @file_get_contents($request), "# request $nextId"),
             'a second save does not overwrite the in-flight request',
@@ -1609,10 +1613,8 @@ try {
         }
         check($watch('Reloaded Demo Dev (view.php changed)'), 'success follows a matching acknowledgement');
         [, $queuedText, $queuedId] = $devRequest("$stub/live.request", $nextId);
-        check(
-            str_starts_with($queuedText, "$extra\n# request "),
-            'an edit made during the first request is sent after acknowledgement',
-        );
+        $queuedPaths = explode("\n# request ", $queuedText, 2)[0];
+        same($extra, $queuedPaths, 'an edit made during the first request is sent after acknowledgement');
         if ($queuedId !== '') {
             $devAck($request, $queuedId, restart: [$extra]);
         }

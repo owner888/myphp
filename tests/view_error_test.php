@@ -30,12 +30,13 @@ $errors = fn(): int => count(array_filter(Logger::entries(), fn(array $e) => str
     'the window shows it until the view',
 )));
 
-$broken = function (Context $c): void {
+$thrownAt = 0;
+$broken = function (Context $c) use (&$thrownAt): void {
     $c->column();
     $c->text('half built');
+    $thrownAt = __LINE__ + 1;
     throw new \RuntimeException('no such method labelsHidden');
 };
-$thrownAt = __LINE__;
 $before = $errors();
 $c = ViewError::guard($make, $broken);
 $shown = $texts($c);
@@ -44,8 +45,10 @@ check(
     'the error screen shows the class and message: ' . json_encode($shown, JSON_UNESCAPED_UNICODE),
 );
 check(!in_array('half built', $shown, true), 'and nothing of the view half built before it threw');
-check(array_filter($shown, fn(string $t) => str_ends_with($t, "view_error_test.php:$thrownAt"))
-!== [], 'and where it was thrown');
+check(
+    array_filter($shown, fn(string $t) => str_ends_with($t, "view_error_test.php:$thrownAt")) !== [],
+    'and where it was thrown',
+);
 ViewError::guard($make, $broken);
 same(1, $errors() - $before, 'a view throwing every frame is logged once');
 $c = ViewError::guard($make, function (Context $c): void {
