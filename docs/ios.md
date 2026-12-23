@@ -7,7 +7,7 @@ Native iOS/iPadOS GPU UI support via Metal and CoreText, powered by an embedded 
 - **Toolchain & Runtime**:
   - `libffi.a`, `libssl.a`, `libcrypto.a`, `libcurl.a`, and `libxml2.a` cross-compiled for `arm64-apple-ios16.0` (device and simulator).
   - Embedded static `libphp.a` (PHP 8.5) with `ext-ffi`, `opcache`, `mbstring`, `zlib`, `curl`, `openssl`, `dom`, `xml`, targeting iOS SDK.
-  - Native iOS launcher (`src/Platform/iOS/launcher/main.m`) initializes PHP embed SAPI on a dedicated background thread and drives full-screen `UIWindow`.
+  - Native iOS launcher (`src/Platform/iOS/launcher/main.m`) initializes one PHP Embed request on the UIKit main thread. A requested frame unpauses `CADisplayLink` for one refresh. Main-queue events, socket readiness and one-shot deadlines resume PHP without a polling thread.
 - **GPU Rendering**:
   - Full reuse of Metal rendering pipeline (`MyPHP\Native\Metal`) and CoreText font shaping engine (`MyPHP\Native\CoreText`).
 - **Platform Layer (`src/Platform/iOS/`)**:

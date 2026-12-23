@@ -1752,12 +1752,12 @@ final class WebView implements Platform\Page
             '{"expression":"!!document.pictureInPictureElement","returnByValue":true}',
             function (?string $json, ?string $error) use (&$answer): void {
                 $answer = $error === null && (json_decode((string) $json, true)['result']['value'] ?? false) === true;
+                \MyPHP\RunLoop::completed();
             },
         );
-        $deadline = microtime(true) + 2.0;
-        \MyPHP\App::wait(function () use (&$answer, $deadline): bool {
-            return $answer !== null || microtime(true) > $deadline;
-        });
+        \MyPHP\RunLoop::await(static function () use (&$answer): bool {
+            return $answer !== null;
+        }, 2.0);
         return $answer === true;
     }
 

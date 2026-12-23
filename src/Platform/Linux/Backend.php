@@ -106,9 +106,23 @@ final class Backend implements Platform\Backend
         }
     }
 
-    public function timer(float $seconds, \Closure $fn): void
+    private ?int $wake = null;
+
+    public function armTimer(?int $at): void
     {
-        Gtk::timeout($seconds, $fn);
+        if ($this->wake !== null) {
+            Gtk::cancel($this->wake);
+            $this->wake = null;
+        }
+        if ($at !== null) {
+            $seconds = ceil(max(0, $at - hrtime(true)) / 1e6) / 1000;
+            $fire = function (): void {
+                $this->wake = null;
+                \MyPHP\RunLoop::dispatch(true);
+            };
+            // A backlog of overdue timers must not outrank GDK input or GTK redraw.
+            $this->wake = $seconds <= 0 ? Gtk::idle($fire) : Gtk::timeout($seconds, $fire);
+        }
     }
 
     /** One turn of the main loop, waiting 50 ms at most for an event, as the Mac's (nextEventMatchingMask:untilDate:): App::wait's condition is asked again then, also one that only time makes true. */

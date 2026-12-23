@@ -133,7 +133,7 @@ final class Photos
         }
         $this->picking = true;
         // Run the native picker after the frame, on the original app thread.
-        App::later(function (): void {
+        App::after(0, function (): void {
             try {
                 $paths = Dialog::open(new OpenDialogOptions(
                     parent: $this->window,

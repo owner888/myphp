@@ -841,10 +841,10 @@ final class Text implements TextPainter
     private function line(string $text, float $size, int $style = 0): array
     {
         $key = "$size:$style\0$text";
-        $l = &$this->lines[$key];
-        if ($l === null) {
-            $l = $this->shape($text, $size, $style);
+        if (!isset($this->lines[$key])) {
+            $this->lines[$key] = $this->shape($text, $size, $style);
         }
+        $l = &$this->lines[$key];
         $l['gen'] = $this->gen;
         return $l;
     }
@@ -853,10 +853,10 @@ final class Text implements TextPainter
     private function carets(string $text, float $size, int $style = 0): array
     {
         $key = "$size:$style\0$text";
-        $l = &$this->lines[$key];
-        if ($l === null || $l['carets'] === null) {
-            $l = $this->shape($text, $size, $style, true);
+        if (!isset($this->lines[$key]['carets'])) {
+            $this->lines[$key] = $this->shape($text, $size, $style, true);
         }
+        $l = &$this->lines[$key];
         $l['gen'] = $this->gen;
         return $l['carets'];
     }

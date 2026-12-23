@@ -48,7 +48,7 @@ final class MediaPlayerPluginsPage
             App::later(fn() => MediaPlayerPluginStore::show($win, fn() => $rt?->changed()));
         }
         if (MediaPlayerSettings::pushButton($c, MediaPlayerSettings::tr($c, '$InstallLocalPackage'))) {
-            App::later(function () use ($rt, $win): void {
+            App::after(0, function () use ($rt, $win): void {
                 $paths = Dialog::open(new OpenDialogOptions(
                     parent: $win,
                     title: 'Install from local package',
@@ -102,13 +102,13 @@ final class MediaPlayerPluginsPage
             try {
                 $p = Plugins::fromGitHub($repo);
             } catch (PluginInstallError $e) {
-                App::later(function () use ($e, $done): void {
+                App::after(0, function () use ($e, $done): void {
                     Plugins::alert(Plugins::t('iinaAlertPluginInstallError', ['message' => $e->getMessage()]));
                     $done('cancelled');
                 });
                 return;
             }
-            App::later(function () use ($p, $parent, $done): void {
+            App::after(0, function () use ($p, $parent, $done): void {
                 $done(Plugins::install(
                     $p,
                     fn(Plugin $p): bool => self::agree($p, $parent),
@@ -197,7 +197,7 @@ final class MediaPlayerPluginsPage
             $done();
         };
         $failed = function (PluginInstallError $e) use ($end): void {
-            App::later(function () use ($e, $end): void {
+            App::after(0, function () use ($e, $end): void {
                 Plugins::alert(Plugins::t('iinaAlertPluginInstallError', ['message' => $e->getMessage()]));
                 $end();
             });
@@ -209,7 +209,7 @@ final class MediaPlayerPluginsPage
                 $failed($e);
                 return;
             }
-            App::later(function () use ($p, $parent, $end, $failed, $version): void {
+            App::after(0, function () use ($p, $parent, $end, $failed, $version): void {
                 if ($version === null) {
                     Dialog::message(new MessageOptions(
                         parent: $parent,
@@ -235,7 +235,7 @@ final class MediaPlayerPluginsPage
                         $failed($e);
                         return;
                     }
-                    App::later(function () use ($p, $new, $parent, $end): void {
+                    App::after(0, function () use ($p, $new, $parent, $end): void {
                         if ($new !== null && Plugins::replace($p, $new, fn(
                             Plugin $new,
                             Plugin $old,
@@ -407,7 +407,7 @@ final class MediaPlayerPluginsPage
         $actions->menu(function (Menu $m) use ($p, $rt, $win): void {
             $uninstall = $m->item(Plugins::t('settingsUninstall'))->disabled($p->isExternal);
             if ($uninstall->chosen()) {
-                App::later(function () use ($p, $rt, $win): void {
+                App::after(0, function () use ($p, $rt, $win): void {
                     if (self::ask(
                         $win,
                         Plugins::t('iinaAlertPluginUninstallTitle', ['name' => $p->name]),

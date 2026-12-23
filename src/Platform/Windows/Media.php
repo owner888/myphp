@@ -115,7 +115,7 @@ final class Media implements Platform\Media, MediaHost
 
     private function tick(): void
     {
-        $this->timer = $this->b->timeout(MediaTicker::INTERVAL, function (): void {
+        $this->timer = \MyPHP\RunLoop::timer(MediaTicker::INTERVAL, function (): void {
             $this->timer = 0;
             if ($this->ticks === []) {
                 return;
@@ -133,7 +133,7 @@ final class Media implements Platform\Media, MediaHost
     {
         unset($this->ticks[spl_object_id($player)]);
         if ($this->ticks === [] && $this->timer !== 0) {
-            $this->b->cancel($this->timer);
+            \MyPHP\RunLoop::cancel($this->timer);
             $this->timer = 0;
         }
     }
@@ -214,12 +214,12 @@ final class Media implements Platform\Media, MediaHost
 
     public function timeout(float $seconds, Closure $fn): int
     {
-        return $this->b->timeout($seconds, $fn);
+        return \MyPHP\RunLoop::timer($seconds, $fn);
     }
 
     public function cancel(int $id): void
     {
-        $this->b->cancel($id);
+        \MyPHP\RunLoop::cancel($id);
     }
 
     public function sound(int $rate, int $channels, float $ahead, ?string $device): Sound

@@ -6,6 +6,16 @@ app's `main.php` unchanged. What a phone has that the desktop lacks —
 touch, the safe area, the software keyboard, the system's Back, the
 pickers — is handled by the mobile platform backends.
 
+## One UI loop
+
+Start HTTP work from `App::whenReady()` or a later task. On Android and iOS
+the PHP transport uses the system's socket notifications and one-shot
+timeouts, including for connections kept open between requests. Starting
+network work before `App::run()` can select the compatibility loop first;
+the framework warns rather than moving live connections.
+
+On phones, keep `App::run()` last: it registers callbacks and returns to the system. Put cleanup in `App::onQuit()` and save state on resign-active. As on desktop, a `Button` action, `App::after()` or `App::whenReady()` may wait for a native picker, HTTP or `App::sleep()` in its Fiber. From `App::later()` or a raw event callback, start such work with `App::go()`. A pending wait on the UI stack throws instead of recursively drawing another frame. Fibers are cooperative, not background threads. See [App lifecycle](app.md).
+
 ## Building and running
 
 As with Flutter, the CLI is the one way to a device, on every platform:
@@ -250,7 +260,7 @@ $view = fn() => NavigationStack()(
 )->navigationDestination(for: '/about', destination: fn() => Text('myphp')->navigationTitle('About'));
 ```
 
-`Dialog::open()` is the system's picker. Filters naming only pictures and
+Inside a button action or `App::go()`, `Dialog::open()` shows the system picker. Filters naming only pictures and
 films open the photo picker (no permission needed on either platform),
 anything else the document picker:
 

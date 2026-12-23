@@ -8,7 +8,7 @@ use MyPHP\App;
 use MyPHP\Platform\Android\{Page, WebView, Window};
 
 // The existing event-loop queue can hold the native operations without entering JNI in a headless test.
-$later = new \ReflectionProperty(App::class, 'later');
+$later = new \ReflectionProperty(\MyPHP\RunLoop::class, 'later');
 $savedLater = $later->getValue();
 $later->setValue(null, [static fn() => null]); // already signaled; never load a native backend here
 try {

@@ -79,8 +79,9 @@ final class ContentRuleStore
         $got = null;
         $start(ObjC::block($args, function (...$a) use (&$got): void {
             $got = array_map(fn($o) => $o === null ? null : ObjC::msg('p:', $o, 'retain'), $a);
+            \MyPHP\RunLoop::completed();
         }));
-        App::wait(function () use (&$got): bool {
+        \MyPHP\RunLoop::await(function () use (&$got): bool {
             return $got !== null;
         });
         return $got;

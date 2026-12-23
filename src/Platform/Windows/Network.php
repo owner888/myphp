@@ -26,7 +26,6 @@ final class Network implements Platform\Network
     private ?NetworkStatus $last = null;
 
     public function __construct(
-        private readonly Backend $b,
         private readonly AppHandler $h,
     ) {}
 
@@ -90,8 +89,8 @@ final class Network implements Platform\Network
                 $this->last = $now;
                 $this->h->networkChanged($now);
             }
-            $this->b->timer(2.0, $tick);
+            \MyPHP\RunLoop::timer(2.0, $tick);
         };
-        $this->b->timer(2.0, $tick);
+        \MyPHP\RunLoop::timer(2.0, $tick);
     }
 }

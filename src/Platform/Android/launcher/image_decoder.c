@@ -6,7 +6,6 @@
 #include <android/imagedecoder.h>
 #include <android/bitmap.h>
 #include <math.h>
-#include <pthread.h>
 #include <stdatomic.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -21,7 +20,9 @@ typedef struct {
     int max;
 } myphp_image_job;
 
-static void *decode(void *arg) {
+extern int submit_decode(void *job);
+
+void decode_image(void *arg) {
     myphp_image_job *job = arg;
     AImageDecoder *d = NULL;
     int r = AImageDecoder_createFromBuffer(job->bytes, job->len, &d);
@@ -51,11 +52,10 @@ static void *decode(void *arg) {
     job->bytes = NULL;
     job->error = r;
     atomic_store(&job->state, r == ANDROID_IMAGE_DECODER_SUCCESS ? 1 : 2);
-    return NULL;
 }
 
-/** Starts decoding a copy of `bytes` on a thread of its own; NULL when no thread or memory could be had. */
-myphp_image_job *myphp_image_decode_start(const void *bytes, size_t len, int max) {
+/** Fibers use the shared Android pool. Synchronous callers decode inline instead of waiting on a worker. */
+myphp_image_job *myphp_image_decode_start(const void *bytes, size_t len, int max, int async) {
     myphp_image_job *job = calloc(1, sizeof *job);
     if (job == NULL) return NULL;
     job->bytes = malloc(len > 0 ? len : 1);
@@ -63,9 +63,8 @@ myphp_image_job *myphp_image_decode_start(const void *bytes, size_t len, int max
     memcpy(job->bytes, bytes, len);
     job->len = len;
     job->max = max;
-    pthread_t t;
-    if (pthread_create(&t, NULL, decode, job) != 0) { free(job->bytes); free(job); return NULL; }
-    pthread_detach(t);
+    if (!async) decode_image(job);
+    else if (!submit_decode(job)) { free(job->bytes); free(job); return NULL; }
     return job;
 }
 

@@ -86,7 +86,7 @@ final class MediaPlayerDefaultAppSheet
                 default => $s->video,
             }));
             $text = MediaPlayerSettings::iina($c, 'alert.set_default.success');
-            \MyPHP\App::later(function () use ($exts, $text, $parent): void {
+            \MyPHP\App::after(0, function () use ($exts, $text, $parent): void {
                 try {
                     [$ok, $failed] = \MyPHP\Native\DefaultApp::set($exts);
                     Dialog::message(new MessageOptions(parent: $parent, message: sprintf($text, $ok, $failed)));

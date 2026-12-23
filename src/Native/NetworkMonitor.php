@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace MyPHP\Native;
 
 use FFI;
-use MyPHP\{App, NetworkStatus};
+use MyPHP\{NetworkStatus, RunLoop};
 
 /**
  * The app's one path monitor of Network.framework (the reference implementation's darwin
  * network.go), started by the first status or watch. Its handler runs on
  * the main queue, which the run loop drains, as PHP runs on the main
- * thread only; status() turns the run loop until the first path comes.
+ * thread only; status() awaits the first path without nesting the UI loop.
  *
  * @internal
  */
@@ -64,6 +64,9 @@ final class NetworkMonitor
                 $s = new NetworkStatus($online, $metered, $type);
                 $first = self::$status === null;
                 self::$status = $s;
+                if ($first) {
+                    RunLoop::completed();
+                }
                 if (!$first && self::$onPath !== null) {
                     (self::$onPath)($s);
                 }
@@ -78,9 +81,7 @@ final class NetworkMonitor
     public static function status(): NetworkStatus
     {
         self::start();
-        $end = microtime(true) + 1;
-        // The first path comes within milliseconds; never hang the app on a monitor that does not answer.
-        App::wait(fn(): bool => self::$status !== null || microtime(true) >= $end);
+        RunLoop::await(static fn(): bool => self::$status !== null, 1.0);
         return self::$status ?? new NetworkStatus();
     }
 }

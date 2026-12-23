@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MyPHP\Platform\Darwin;
 
-use Closure;
 use MyPHP\{AboutPanelOptions, ActivationPolicy};
 use MyPHP\Native\{ContentRuleStore, CookieStore, Login, ObjC, Signals};
 use MyPHP\Platform;
@@ -20,9 +19,6 @@ final class App implements Platform\AppController
     private mixed $ns = null;
     private mixed $loop = null;
     private bool $signaled = false;
-    /** @var array<int, Closure> the timers' functions by id */
-    private array $timers = [];
-    private int $nextTimer = 0;
 
     public function __construct(
         private readonly Backend $b,
@@ -206,11 +202,8 @@ final class App implements Platform\AppController
                 'fire:' => [
                     'v@:@',
                     'v(ppp)',
-                    function ($self, $cmd, $number) {
-                        $id = ObjC::msg('l:', $number, 'longValue');
-                        $fn = $this->timers[$id] ?? null;
-                        unset($this->timers[$id]);
-                        $fn?->__invoke();
+                    static function ($self, $cmd, $sender): void {
+                        \MyPHP\RunLoop::dispatch(true);
                     },
                 ],
             ]);
@@ -227,19 +220,15 @@ final class App implements Platform\AppController
         }
     }
 
-    public function timer(float $seconds, Closure $fn): void
+    public function armTimer(?int $at): void
     {
         $loop = $this->loop();
-        $id = ++$this->nextTimer;
-        $this->timers[$id] = $fn;
-        ObjC::msg(
-            'v:ppd',
-            $loop,
-            'performSelector:withObject:afterDelay:',
-            ObjC::sel('fire:'),
-            ObjC::msg('p:l', ObjC::cls('NSNumber'), 'numberWithLong:', $id),
-            $seconds,
-        );
+        $selector = ObjC::sel('fire:');
+        // Cancel only the deadline; tick: may still have a queued App::later batch.
+        ObjC::msg('v:ppp', ObjC::cls('NSObject'), 'cancelPreviousPerformRequestsWithTarget:selector:object:', $loop, $selector, null);
+        if ($at !== null) {
+            ObjC::msg('v:ppd', $loop, 'performSelector:withObject:afterDelay:', $selector, null, max(0, $at - hrtime(true)) / 1e9);
+        }
     }
 
     /** NSRunLoop alone does not dispatch AppKit's events (NSApp's run does), so pull and send them here, as a modal session would. */

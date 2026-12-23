@@ -1162,7 +1162,7 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
                 wv.addJavascriptInterface(new Object() {
                     @JavascriptInterface
                     public void postMessage(String message) {
-                        nativeOnWebMessage(pageId, message);
+                        wv.post(() -> nativeOnWebMessage(pageId, message));
                     }
                 }, "__myphp_native");
 
@@ -1900,6 +1900,13 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
         return sLastBtError != null ? sLastBtError : "";
     }
 
+    // Only the native decoder runs on the shared pool. Completion wakes the
+    // main Looper; no PHP or view callbacks run on a pool thread.
+    private static void submitDecode(long job) {
+        java.util.concurrent.ForkJoinPool.commonPool().execute(() -> nativeDecode(job));
+    }
+
+    private static native void nativeDecode(long job);
     private static native void nativeInit(String filesDir, String cacheDir, float density);
     private static native void nativeSurfaceCreated(Surface surface);
     private static native void nativeSurfaceChanged(Surface surface, int width, int height);
@@ -1929,7 +1936,7 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
     /** A touch, as a finger's: TalkBack's tap on a text field, which brings its keyboard. */
     static void touch(int action, float x, float y, long time) { nativeTouchEvent(action, x, y, time); }
 
-    /** PHP's elements of a frame, as JSON (UI\AccessElements::encode), from PHP's thread: applied on the UI thread. */
+    /** PHP's elements of a frame, as JSON (UI\AccessElements::encode), applied on the UI thread. */
     public static void setAccessTree(byte[] json) {
         if (sInstance == null) { return; }
         sInstance.runOnUiThread(() -> { if (sInstance != null && sInstance.access != null) { sInstance.access.apply(json); } });

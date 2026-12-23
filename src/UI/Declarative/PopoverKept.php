@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Declarative;
 
 use Closure;
-use MyPHP\{FlyoutOptions, Rectangle, Window};
+use MyPHP\{FlyoutOptions, Rectangle, RunLoop, Window};
 use MyPHP\UI\{Content, Context, Layout, Node};
 
 /**
@@ -24,6 +24,7 @@ final class PopoverKept
     private ?array $size = null;
     private ?Rectangle $anchor = null;
     private bool $shown = false;
+    private ?int $showTimer = null;
     /** Which window's frame asked for the other's: neither asks back, or they would draw each other forever. */
     private bool $byParent = false, $byFlyout = false;
 
@@ -82,12 +83,14 @@ final class PopoverKept
             if ($this->flyout !== $fly) {
                 return;
             } // one the app closed before: the binding is the one shown since
+            $this->cancelShow();
             $this->flyout = null;
             $this->presented = false;
             $parent->invalidate();
         });
         $fly->invalidate(); // its first frame, which sizes it and shows it
-        \MyPHP\App::after(0.2, function () use ($fly): void {
+        $this->showTimer = RunLoop::timer(0.2, function () use ($fly): void {
+            $this->showTimer = null;
             if ($this->flyout === $fly && !$this->shown) {
                 $this->shown = true;
                 $fly->show();
@@ -124,9 +127,13 @@ final class PopoverKept
         $flyout = $this->flyout;
         if ($size !== $this->size) { // a size, or another (its text wrapped, laid out at the first): the flyout takes it; it shows at the first, a hidden window drawing no more frames
             $this->size = $size;
+            $this->cancelShow();
             $show = !$this->shown;
             $this->shown = true;
             \MyPHP\App::later(static function () use ($flyout, $size, $show): void {
+                if ($flyout->isDestroyed()) {
+                    return;
+                }
                 $flyout->setContentSize(max($size[0], 1), max($size[1], 1));
                 if ($show) {
                     $flyout->show();
@@ -151,8 +158,17 @@ final class PopoverKept
         return null;
     }
 
+    private function cancelShow(): void
+    {
+        if ($this->showTimer !== null) {
+            RunLoop::cancel($this->showTimer);
+            $this->showTimer = null;
+        }
+    }
+
     public function close(): void
     {
+        $this->cancelShow();
         $f = $this->flyout;
         $this->flyout = null;
         $f?->close();

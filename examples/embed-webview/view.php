@@ -53,7 +53,7 @@ return function () {
                     'Reload',
                 ),
                 Menu('Menu')(
-                    Button('Like the note', action: fn() => App::later(fn() => new Notes($this)->like())), // after the frame: it tells every page
+                    Button('Like the note', action: fn() => App::after(0, fn() => new Notes($this)->like())), // after the frame: it tells every page
                     Button('Open the sheet', action: fn() => $this->dialog = true),
                     Button('Show an alert', action: fn() => $this->alert = true),
                 ),

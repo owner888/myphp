@@ -7,13 +7,12 @@ namespace MyPHP\Platform\Android;
 use FFI;
 use MyPHP\Native\Android;
 use MyPHP\Platform;
+use MyPHP\Platform\PhoneHost;
 use MyPHP\Platform\{AppHandler, Menu, MenuItem, TrayHandler};
 
 final class Backend implements Platform\Backend
 {
     private ?Platform\Symbols $symbols = null;
-    private bool $running = false;
-    private ?Window $mainWindow = null;
     private ?AppController $app = null;
     private ?Theme $theme = null;
     private ?Screen $screen = null;
@@ -26,9 +25,6 @@ final class Backend implements Platform\Backend
     private mixed $event = null;
     /** @var array{0: int, 1: int, 2: int, 3: int, 4: int} latest [topPx, bottomPx, leftPx, rightPx, keyboardPx] */
     public array $lastInsetsPx = [0, 0, 0, 0, 0];
-
-    /** @var list<array{at: float, fn: \Closure}> pending timers */
-    private array $timers = [];
 
     public function __construct(
         public readonly AppHandler $h,
@@ -45,21 +41,18 @@ final class Backend implements Platform\Backend
 
     public function run(): void
     {
-        \MyPHP\Logger::verbose('Android Backend::run starting loop', 'android');
-        $this->running = true;
+        PhoneHost::start($this->step(...), $this->present(...), $this->h->terminating(...));
         if (!$this->readyCalled) {
             $this->readyCalled = true;
             $this->h->ready();
         }
-        while ($this->running) {
-            $this->step();
-        }
-        \MyPHP\Logger::verbose('Android Backend::run loop ended', 'android');
     }
 
     public function quit(): void
     {
-        $this->running = false;
+        if ($this->h->quitRequested()) {
+            PhoneHost::stop();
+        }
     }
 
     public function signal(): void
@@ -67,39 +60,17 @@ final class Backend implements Platform\Backend
         Android::ffi()->myphp_signal_backend();
     }
 
-    public function timer(float $seconds, \Closure $fn): void
+    public function armTimer(?int $at): void
     {
-        $this->timers[] = ['at' => (hrtime(true) / 1e9) + $seconds, 'fn' => $fn];
+        PhoneHost::$deadline = $at;
     }
 
     public function step(): void
     {
-        // Execute expired timers (preserve any new timers added inside callbacks)
-        $now = hrtime(true) / 1e9;
-        $timers = $this->timers;
-        $this->timers = [];
-        $due = [];
-        foreach ($timers as $t) {
-            if ($now >= $t['at']) {
-                $due[] = $t['fn'];
-            } else {
-                $this->timers[] = $t;
-            }
-        }
-        foreach ($due as $fn) {
-            $fn();
-        }
-
-        \MyPHP\Native\CurlLoop::pollSockets(); // the transfers' sockets: no loop of the system's watches them for PHP here
-
         // Process native events
         $f = Android::ffi();
         $ev = $this->event ??= $f->new('MyphpEvent');
-        $timeout = 8;
-        $needsRender = false;
-        $choreoTimeMs = 0;
-        while ($f->myphp_read_event(FFI::addr($ev), $timeout) > 0) {
-            $timeout = 0; // drain remaining queued events without waiting
+        while ($f->myphp_read_event(FFI::addr($ev)) > 0) {
             $win = Window::instance();
             try {
                 switch ($ev->type) {
@@ -127,10 +98,6 @@ final class Backend implements Platform\Backend
                         break;
                     case Android::EVENT_KEY:
                         $win?->onKeyEvent((int) $ev->width, (int) $ev->action, (int) $ev->height);
-                        break;
-                    case Android::EVENT_CHOREOGRAPHER:
-                        $needsRender = true;
-                        $choreoTimeMs = (int) $ev->time_ms;
                         break;
                     case Android::EVENT_PAUSE:
                         $win?->onPause();
@@ -196,20 +163,11 @@ final class Backend implements Platform\Backend
         if ($f->myphp_take_access_on() > 0) { // a screen reader is on: the frames describe themselves for it from now on
             Window::instance()?->onAccessOn();
         }
+    }
 
-        // Render strictly once per AChoreographer VSync pulse after all queued input events have been coalesced
-        if ($needsRender) {
-            try {
-                $win = Window::instance();
-                $win?->onFrame($choreoTimeMs);
-            } catch (\Throwable $e) {
-                \MyPHP\Logger::error(
-                    'Exception in onFrame: ' . $e->getMessage() . "\n" . $e->getTraceAsString(),
-                    'android',
-                );
-                throw $e;
-            }
-        }
+    private function present(int $frameMs): void
+    {
+        Window::instance()?->onFrame($frameMs);
     }
 
     public function app(): Platform\AppController
@@ -233,7 +191,7 @@ final class Backend implements Platform\Backend
 
     public function newWindow(\MyPHP\Window $w, \MyPHP\WindowOptions $o, bool $panel): Platform\Window
     {
-        return $this->mainWindow ??= new Window($this, $w, $o, $panel);
+        return new Window($this, $w, $o, $panel);
     }
 
     public function newPage(
@@ -258,7 +216,7 @@ final class Backend implements Platform\Backend
 
     public function focusedWindow(): ?\MyPHP\Window
     {
-        return $this->mainWindow?->w;
+        return Window::instance()?->w;
     }
 
     public function doubleClickInterval(): float
@@ -285,7 +243,7 @@ final class Backend implements Platform\Backend
 
     public function dialogs(): Platform\Dialogs
     {
-        return $this->dialogs ??= new Dialogs($this);
+        return $this->dialogs ??= new Dialogs();
     }
 
     public function clipboard(): Platform\Clipboard
@@ -360,7 +318,7 @@ final class Backend implements Platform\Backend
     public function showNotification(\MyPHP\Notification $n): void
     {
         $id = crc32($n->id !== '' ? $n->id : $n->title);
-        Android::ffi()->myphp_show_notification($n->title, $n->body, $id);
+        \MyPHP\RunLoop::main(static fn() => Android::ffi()->myphp_show_notification($n->title, $n->body, $id));
     }
 
     public function removeNotification(string $id): void {}

@@ -2102,16 +2102,28 @@ final class AndroidBluetoothTransport implements AirPodsTransport
 {
     public function requestPermissions(): void
     {
+        if (\Fiber::getCurrent() !== null) {
+            \MyPHP\Native\Jni::onMain($this->requestPermissions(...));
+            return;
+        }
         \MyPHP\Native\Android::ffi()->myphp_bt_request_permissions();
     }
 
     public function startPairing(): void
     {
+        if (\Fiber::getCurrent() !== null) {
+            \MyPHP\Native\Jni::onMain($this->startPairing(...));
+            return;
+        }
         \MyPHP\Native\Android::ffi()->myphp_bt_start_pairing();
     }
 
     public function setAudioConnected(string $macAddress, bool $connect): void
     {
+        if (\Fiber::getCurrent() !== null) {
+            \MyPHP\Native\Jni::onMain(fn() => $this->setAudioConnected($macAddress, $connect));
+            return;
+        }
         \MyPHP\Native\Android::ffi()->myphp_bt_set_audio_connected($macAddress, $connect ? 1 : 0);
     }
 
@@ -2120,6 +2132,9 @@ final class AndroidBluetoothTransport implements AirPodsTransport
      */
     public function getStatus(): array
     {
+        if (\Fiber::getCurrent() !== null) {
+            return \MyPHP\Native\Jni::onMain($this->getStatus(...));
+        }
         $f = \MyPHP\Native\Android::ffi();
         $buf = $f->new('char[1024]');
         $len = $f->myphp_bt_get_status(\FFI::addr($buf[0]), 1024);
@@ -2155,6 +2170,10 @@ final class AndroidBluetoothTransport implements AirPodsTransport
 
     public function connect(string $macAddress): void
     {
+        if (\Fiber::getCurrent() !== null) {
+            \MyPHP\Native\Jni::onMain(fn() => $this->connect($macAddress));
+            return;
+        }
         $f = \MyPHP\Native\Android::ffi();
         $errBuf = $f->new('char[512]');
         $ok = $f->myphp_bt_connect_l2cap($macAddress, AacpProtocol::L2CAP_PSM, \FFI::addr($errBuf[0]), 512);
@@ -2166,16 +2185,27 @@ final class AndroidBluetoothTransport implements AirPodsTransport
 
     public function disconnect(): void
     {
+        if (\Fiber::getCurrent() !== null) {
+            \MyPHP\Native\Jni::onMain($this->disconnect(...));
+            return;
+        }
         \MyPHP\Native\Android::ffi()->myphp_bt_disconnect();
     }
 
     public function isConnected(): bool
     {
+        if (\Fiber::getCurrent() !== null) {
+            return \MyPHP\Native\Jni::onMain($this->isConnected(...));
+        }
         return \MyPHP\Native\Android::ffi()->myphp_bt_is_connected() !== 0;
     }
 
     public function send(string $packet): void
     {
+        if (\Fiber::getCurrent() !== null) {
+            \MyPHP\Native\Jni::onMain(fn() => $this->send($packet));
+            return;
+        }
         $len = strlen($packet);
         if ($len === 0) {
             return;
@@ -2191,6 +2221,9 @@ final class AndroidBluetoothTransport implements AirPodsTransport
 
     public function poll(): array
     {
+        if (\Fiber::getCurrent() !== null) {
+            return \MyPHP\Native\Jni::onMain($this->poll(...));
+        }
         $f = \MyPHP\Native\Android::ffi();
         $buf = $f->new('uint8_t[4096]');
         $frames = [];
@@ -2202,6 +2235,9 @@ final class AndroidBluetoothTransport implements AirPodsTransport
 
     public function scanBle(): ?string
     {
+        if (\Fiber::getCurrent() !== null) {
+            return \MyPHP\Native\Jni::onMain($this->scanBle(...));
+        }
         $f = \MyPHP\Native\Android::ffi();
         $buf = $f->new('uint8_t[64]');
         $n = $f->myphp_bt_scan_ble(\FFI::addr($buf[0]), 64);

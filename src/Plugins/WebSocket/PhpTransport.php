@@ -60,7 +60,10 @@ final class PhpTransport implements Transport
     public function connected(): ?int
     {
         if ($this->inner === null && $this->error === null) {
-            Loop::get()->turn();
+            $loop = Loop::scheduler();
+            if ($loop instanceof Loop) {
+                $loop->turn();
+            } // An installed host scheduler already watches the stream.
         }
         return $this->inner !== null ? 0 : ($this->error !== null ? 1 : null);
     }

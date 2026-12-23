@@ -50,7 +50,7 @@ same(16.0, $h->rect($t)[3], 'and as high as any text in the tester');
 
 ## Waiting for async timers and fibers
 
-Turn the run loop until an async timer (`App::after()`) or fiber (`App::go()`) completes with `App::wait()`, then build a frame to inspect the updated view:
+In a standalone desktop test before `App::run()`, `App::wait()` can drive the system loop until a timer fires. In a running app a pending wait requires a Fiber; it never enters a second UI loop.
 
 ```php
 $app = new class { public string $status = 'loading'; };

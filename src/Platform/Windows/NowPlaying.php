@@ -217,7 +217,7 @@ final class NowPlaying implements Platform\NowPlaying
     /** A command of the controls, to the player showing or the app, from the queue (as the reference implementation posts it). */
     private function report(int $cmd, float $position): void
     {
-        $this->b->timer(0, function () use ($cmd, $position): void {
+        \MyPHP\RunLoop::timer(0, function () use ($cmd, $position): void {
             $this->command !== null ? ($this->command)($cmd, $position) : $this->h->mediaCommand($cmd, $position);
         });
     }

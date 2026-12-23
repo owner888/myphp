@@ -391,14 +391,6 @@ final class View
                 'undo:' => ['v@:@', 'v(ppp)', fn($self, $cmd, $sender) => self::command($self, 'undo')],
                 'redo:' => ['v@:@', 'v(ppp)', fn($self, $cmd, $sender) => self::command($self, 'redo')],
                 'delete:' => ['v@:@', 'v(ppp)', fn($self, $cmd, $sender) => self::command($self, 'delete')],
-                // A frame some time from now (caret blink): see wake().
-                'wake:' => [
-                    'v@:@',
-                    'v(ppp)',
-                    function ($self, $cmd, $sender) {
-                        Metal::requestFrame($self, 1, self::$wakeRepaints[Mem::addr($self)] ?? false);
-                    },
-                ],
                 'selectAll:' => ['v@:@', 'v(ppp)', fn($self, $cmd, $sender) => self::command($self, 'selectAll')],
                 // An editing role's item is enabled while the focus would act on it; native UI does not speak.
                 'validateMenuItem:' => [
@@ -657,24 +649,6 @@ final class View
     public static function setAcceptsFirstMouse($view, bool $on): void
     {
         self::$firstMouse[Mem::addr($view)] = $on;
-    }
-
-    /** @var array<int, bool> by view, whether the frame its wake asks for only paints again (wake's $repaint) */
-    private static array $wakeRepaints = [];
-
-    /** A frame of $view in $seconds; $repaint: one that only paints the last frame's nodes again, as a drawing asked (Painter::after), unless something else asks for one built anew meanwhile. */
-    public static function wake($view, float $seconds, bool $repaint = false): void
-    {
-        self::$wakeRepaints[Mem::addr($view)] = $repaint;
-        ObjC::msg(
-            'v:ppp',
-            ObjC::cls('NSObject'),
-            'cancelPreviousPerformRequestsWithTarget:selector:object:',
-            $view,
-            ObjC::sel('wake:'),
-            null,
-        );
-        ObjC::msg('v:ppd', $view, 'performSelector:withObject:afterDelay:', ObjC::sel('wake:'), null, $seconds);
     }
 
     /** A command of a menu role (Copy, Paste, Undo…, or the Format menu's for a rich text editor) to the runtime: the node taking the view's input, else the focused field or the selectable text with the focus. */

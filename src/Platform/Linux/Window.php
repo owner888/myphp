@@ -93,7 +93,6 @@ final class Window implements Platform\Window
     private bool $rendering = false, $again = false;
     /** The tick callback that draws the frame a frame asked for at the frame clock's next tick, from an idle. */
     private CData $onTick;
-    private int $wakeSource = 0;
     private int $state = 0;
     /** Where the window was and its size, as the last configure event told them, to tell moves from resizes. */
     private array $geometry = [0, 0, 0, 0];
@@ -1088,10 +1087,6 @@ final class Window implements Platform\Window
 
     public function release(): void
     {
-        if ($this->wakeSource !== 0) {
-            Gtk::cancel($this->wakeSource);
-        }
-        $this->wakeSource = 0; // the handlers stay held: GTK still sends the destroyed window's last signals
         if ($this->trigger !== null) {
             Gtk::ffi()->gdk_event_free($this->trigger);
         }
@@ -1279,17 +1274,6 @@ final class Window implements Platform\Window
         }
         $this->asked = true;
         Gtk::idle(fn() => $this->frameNow());
-    }
-
-    public function wake(float $seconds, bool $repaint): void
-    {
-        if ($this->wakeSource !== 0) {
-            Gtk::cancel($this->wakeSource);
-        }
-        $this->wakeSource = Gtk::timeout($seconds, function () use ($repaint): void {
-            $this->wakeSource = 0;
-            $this->requestFrame(1, $repaint);
-        });
     }
 
     public function repaintAsked(): bool

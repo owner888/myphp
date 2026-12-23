@@ -7,7 +7,11 @@
 #include <android/native_window.h>
 #include <android/native_window_jni.h>
 #include <android/choreographer.h>
-#include <pthread.h>
+#include <sys/eventfd.h>
+#include <sys/timerfd.h>
+#if MYPHP_ANDROID_STACK_PROBE
+#include <pthread.h> // diagnostic builds only: query the existing stack
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -23,6 +27,7 @@
 #include <sapi/embed/php_embed.h>
 #include "../../../Native/app_image.h"
 #include <Zend/zend.h>
+#include "../../../Native/phone_embed.h"
 
 #define LOG_TAG "MyPHP"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
@@ -35,7 +40,6 @@ enum MyphpEventType {
     MYPHP_EVENT_SURFACE_CHANGED = 2,
     MYPHP_EVENT_SURFACE_DESTROYED = 3,
     MYPHP_EVENT_TOUCH = 4,
-    MYPHP_EVENT_CHOREOGRAPHER = 5,
     MYPHP_EVENT_SIGNAL = 6,
     MYPHP_EVENT_IME_COMMIT = 7,
     MYPHP_EVENT_IME_COMPOSE = 8,
@@ -69,7 +73,6 @@ typedef struct {
 
 static char g_files_dir[1024] = {0};
 static char g_cache_dir[1024] = {0};
-static pthread_t g_php_thread;
 static atomic_int g_php_stopping;
 static JavaVM *g_vm = NULL;
 static jobject g_activity_obj = NULL;
@@ -80,33 +83,51 @@ static int g_surface_width = 0;
 static int g_surface_height = 0;
 static float g_density = 1.0f;
 
-static int g_event_pipe[2] = {-1, -1};
-static AChoreographer *g_choreographer = NULL;
-static int g_frame_requested = 0;
+static AChoreographer *g_choreographer;
+static int g_frame_requested;
+static ALooper *g_looper;
+static int g_wake = -1, g_timer = -1;
+static atomic_int g_signal;
+static jmethodID g_mid_decode;
 
-// Stdio redirect to logcat
-static int pfd[2];
-static pthread_t thr_log;
+// The UI thread owns the event queue. Only the eventfd is shared with
+// system callbacks (Bluetooth and completed image jobs). Never drop a
+// surface, IME or picker event because a fixed-size pipe was full.
+static MyphpEvent *events;
+static size_t head, tail, capacity;
 
-static void* stdio_logger(void *p) {
-    ssize_t rdsz;
-    char buf[1024];
-    while ((rdsz = read(pfd[0], buf, sizeof(buf) - 1)) > 0) {
-        if (buf[rdsz - 1] == '\n') --rdsz;
-        buf[rdsz] = 0;
-        LOGI("%s", buf);
-    }
-    return NULL;
+static void phone_wake(void) {
+    if (g_wake < 0) return;
+    uint64_t one = 1;
+    ssize_t n;
+    do { n = write(g_wake, &one, sizeof(one)); } while (n < 0 && errno == EINTR);
+    if (n < 0 && errno != EAGAIN) LOGE("UI wake: %s", strerror(errno));
 }
 
-static void start_stdio_redirect(void) {
-    setvbuf(stdout, 0, _IONBF, 0);
-    setvbuf(stderr, 0, _IONBF, 0);
-    pipe(pfd);
-    dup2(pfd[1], fileno(stdout));
-    dup2(pfd[1], fileno(stderr));
-    pthread_create(&thr_log, 0, stdio_logger, 0);
-    pthread_detach(thr_log);
+static void enqueue(MyphpEvent ev) {
+    if (atomic_load(&g_php_stopping)) return;
+    if (tail == capacity) {
+        size_t count = capacity ? capacity * 2 : 16;
+        MyphpEvent *grown = reallocarray(events, count, sizeof(*events));
+        if (!grown) { LOGE("Out of memory queueing UI input"); abort(); }
+        events = grown;
+        capacity = count;
+    }
+    if (head == tail && ev.type != MYPHP_EVENT_SIGNAL) phone_wake();
+    events[tail++] = ev;
+}
+
+static void phone_schedule(int64_t delay_ns) {
+    static int armed;
+    if (!armed && delay_ns < 0) return;
+    struct itimerspec spec = {0};
+    if (delay_ns >= 0) {
+        if (!delay_ns) delay_ns = 1; // zero disarms timerfd
+        spec.it_value.tv_sec = delay_ns / 1000000000;
+        spec.it_value.tv_nsec = delay_ns % 1000000000;
+    }
+    if (timerfd_settime(g_timer, 0, &spec, NULL) != 0) LOGE("UI timer: %s", strerror(errno));
+    armed = delay_ns >= 0;
 }
 
 static size_t myphp_ub_write(const char *str, size_t str_length) {
@@ -135,43 +156,54 @@ float myphp_get_density(void) {
     return g_density > 0.0f ? g_density : 1.0f;
 }
 
-int myphp_read_event(MyphpEvent *ev, int timeout_ms) {
-    if (g_event_pipe[0] < 0) return 0;
-
-    // Pump ALooper non-blockingly first so AChoreographer 120Hz VSync callbacks are never starved by touch events
-    ALooper_pollOnce(0, NULL, NULL, NULL);
-
-    ssize_t n = read(g_event_pipe[0], ev, sizeof(MyphpEvent));
-    if (n == sizeof(MyphpEvent)) {
-        return 1;
-    }
-
-    if (timeout_ms > 0) {
-        ALooper_pollOnce(timeout_ms, NULL, NULL, NULL);
-        n = read(g_event_pipe[0], ev, sizeof(MyphpEvent));
-        if (n == sizeof(MyphpEvent)) {
-            return 1;
-        }
-    }
-    return 0;
+int myphp_read_event(MyphpEvent *ev) {
+    if (head == tail) return 0;
+    *ev = events[head++];
+    if (head == tail) head = tail = 0;
+    return 1;
 }
 
 void myphp_signal_backend(void) {
-    if (g_event_pipe[1] >= 0) {
-        MyphpEvent ev = {.type = MYPHP_EVENT_SIGNAL};
-        write(g_event_pipe[1], &ev, sizeof(ev));
+    if (!atomic_exchange(&g_signal, 1)) phone_wake();
+}
+
+static void ui_turn(int64_t frame_ms, int socket_fd) {
+    if (atomic_load(&g_php_stopping)) return;
+    if (atomic_exchange(&g_signal, 0)) enqueue((MyphpEvent){.type = MYPHP_EVENT_SIGNAL});
+    phone_turn(frame_ms, socket_fd);
+}
+
+static int on_ready(int fd, int mask, void *data) {
+    if (atomic_load(&g_php_stopping)) return 0;
+    if (fd == g_wake || fd == g_timer) {
+        uint64_t count;
+        if (read(fd, &count, sizeof(count)) != sizeof(count)) return 1;
+        fd = fd == g_timer ? -2 : -1;
     }
+    ui_turn(0, fd);
+    return 1;
+}
+
+int myphp_stream_fd(int id) {
+    return phone_stream_fd(id);
+}
+
+int myphp_watch_socket(int fd, int mask) {
+    if (!mask) {
+        ALooper_removeFd(g_looper, fd);
+        return 1;
+    }
+    int flags = (mask & 1 ? ALOOPER_EVENT_INPUT : 0) | (mask & 2 ? ALOOPER_EVENT_OUTPUT : 0);
+    if (ALooper_addFd(g_looper, fd, ALOOPER_POLL_CALLBACK, flags, on_ready, NULL) < 0) {
+        LOGE("Cannot watch socket %d", fd);
+        return 0;
+    }
+    return 1;
 }
 
 static void on_choreographer_frame(int64_t frameTimeNanos, void *data) {
     g_frame_requested = 0;
-    if (g_event_pipe[1] >= 0) {
-        MyphpEvent ev = {
-            .type = MYPHP_EVENT_CHOREOGRAPHER,
-            .time_ms = frameTimeNanos / 1000000
-        };
-        write(g_event_pipe[1], &ev, sizeof(ev));
-    }
+    ui_turn(frameTimeNanos / 1000000, -1);
 }
 
 void myphp_request_frame(void) {
@@ -223,12 +255,14 @@ static jmethodID g_mid_bt_poll = NULL;
 static jmethodID g_mid_bt_last_error = NULL;
 
 static JNIEnv* get_jni_env(void) {
+    // Raw FFI can bypass Jni::onMain. Refuse it before even asking ART for an environment.
+    if (EG(current_fiber_context) != EG(main_fiber_context)) {
+        LOGE("JNI rejected on a Fiber stack; call Jni::onMain");
+        return NULL;
+    }
     JNIEnv *env = NULL;
     if (g_vm) {
         (*g_vm)->GetEnv(g_vm, (void**)&env, JNI_VERSION_1_6);
-        if (!env) {
-            (*g_vm)->AttachCurrentThread(g_vm, &env, NULL);
-        }
     }
     return env;
 }
@@ -331,25 +365,29 @@ int myphp_rasterize_glyph(int glyph_id, float size, int style, int *out_metrics,
     JNIEnv *env = get_jni_env();
     if (!env || !g_activity_class || !g_mid_rasterize) {
         LOGE("myphp_rasterize_glyph missing env or method: env=%p class=%p mid=%p", env, g_activity_class, g_mid_rasterize);
-        return 0;
+        return -1;
     }
 
     stack_probe_sample(STACK_RASTER);
     clear_jni_exception(env, "pending before rasterizeGlyph");
     jintArray jmetrics = (*env)->NewIntArray(env, 4);
-    if (clear_jni_exception(env, "allocating rasterizeGlyph metrics") || !jmetrics) return 0;
+    if (clear_jni_exception(env, "allocating rasterizeGlyph metrics") || !jmetrics) return -1;
 
     jbyteArray jpix = (jbyteArray)(*env)->CallStaticObjectMethod(env, g_activity_class, g_mid_rasterize, glyph_id, size, style, jmetrics);
-    if (clear_jni_exception(env, "in rasterizeGlyph") || !jpix) {
+    if (clear_jni_exception(env, "in rasterizeGlyph")) {
+        (*env)->DeleteLocalRef(env, jmetrics);
+        return -1;
+    }
+
+    if (!jpix) { // Java returns null for a space (zero ink), not an exception.
         (*env)->DeleteLocalRef(env, jmetrics);
         return 0;
     }
-
     (*env)->GetIntArrayRegion(env, jmetrics, 0, 4, (jint*)out_metrics);
     (*env)->DeleteLocalRef(env, jmetrics);
     if (clear_jni_exception(env, "reading rasterizeGlyph metrics")) {
         (*env)->DeleteLocalRef(env, jpix);
-        return 0;
+        return -1;
     }
 
     jsize len = (*env)->GetArrayLength(env, jpix);
@@ -357,7 +395,7 @@ int myphp_rasterize_glyph(int glyph_id, float size, int style, int *out_metrics,
 
     (*env)->GetByteArrayRegion(env, jpix, 0, len, (jbyte*)out_pixels);
     (*env)->DeleteLocalRef(env, jpix);
-    return clear_jni_exception(env, "reading rasterizeGlyph pixels") ? 0 : (int)len;
+    return clear_jni_exception(env, "reading rasterizeGlyph pixels") ? -1 : (int)len;
 }
 
 void myphp_move_task_to_back(void) {
@@ -399,9 +437,14 @@ static void myphp_ini_defaults(HashTable *configuration_hash)
     }
 }
 
-static void* php_worker_thread(void *arg) {
-    LOGI("PHP thread starting...");
+static void phone_shutdown(void) {
+    atomic_store(&g_php_stopping, 1);
+    JNIEnv *env = get_jni_env();
+    php_embed_shutdown();
+    finish_php_process(env);
+}
 
+static void start_php(void) {
 #if MYPHP_ANDROID_STACK_PROBE
     stack_probe_init();
     setenv("MYPHP_ANDROID_STACK_PROBE_ACTIVE", "1", 1);
@@ -415,17 +458,24 @@ static void* php_worker_thread(void *arg) {
     snprintf(ca_file, sizeof(ca_file), "%s/cacerts.pem", g_files_dir);
     setenv("SSL_CERT_FILE", ca_file, 1); // what libcurl.so's OpenSSL trusts: the system's certificates (MyphpActivity.writeCaCertificates)
 
-    ALooper *looper = ALooper_prepare(ALOOPER_PREPARE_ALLOW_NON_CALLBACKS);
-    if (g_event_pipe[0] >= 0) {
-        ALooper_addFd(looper, g_event_pipe[0], ALOOPER_POLL_CALLBACK, ALOOPER_EVENT_INPUT, NULL, NULL);
-    }
+    g_looper = ALooper_forThread();
     g_choreographer = AChoreographer_getInstance();
+    g_wake = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
+    g_timer = timerfd_create(CLOCK_MONOTONIC, TFD_CLOEXEC | TFD_NONBLOCK);
+    if (!g_looper || !g_choreographer || g_wake < 0 || g_timer < 0 ||
+        ALooper_addFd(g_looper, g_wake, ALOOPER_POLL_CALLBACK, ALOOPER_EVENT_INPUT, on_ready, NULL) < 0 ||
+        ALooper_addFd(g_looper, g_timer, ALOOPER_POLL_CALLBACK, ALOOPER_EVENT_INPUT, on_ready, NULL) < 0) {
+        LOGE("Cannot register with the main Looper: %s", strerror(errno));
+        atomic_store(&g_php_stopping, 1);
+        finish_php_process(get_jni_env());
+        return;
+    }
 
     php_embed_module.ub_write = myphp_ub_write;
     php_embed_module.log_message = myphp_log_message;
     php_embed_module.ini_defaults = myphp_ini_defaults;
 
-    char *argv[] = {"myphp", NULL};
+    static char *argv[] = {"myphp", NULL};
     int argc = 1;
 
 #if MYPHP_ANDROID_JIT
@@ -435,7 +485,8 @@ static void* php_worker_thread(void *arg) {
     if (php_embed_init(argc, argv) != SUCCESS) {
         LOGE("Failed to initialize PHP embed");
         atomic_store(&g_php_stopping, 1);
-        goto finished;
+        finish_php_process(get_jni_env());
+        return;
     }
     LOGI("PHP Embed initialized successfully!");
     int has_app_image = myphp_app_image_mount(g_files_dir);
@@ -443,6 +494,7 @@ static void* php_worker_thread(void *arg) {
         LOGI("Mounted native libapp.so image (%u entries)", g_app_img.count);
     }
 
+    volatile int started = 0;
     zend_first_try {
 #if MYPHP_ANDROID_JIT
         zend_eval_string(
@@ -471,20 +523,30 @@ static void* php_worker_thread(void *arg) {
         );
 
         LOGI("Executing app.php...");
-        zend_eval_string(init_code, NULL, "myphp_bootstrap");
+        started = zend_eval_string(init_code, NULL, "myphp_bootstrap") == SUCCESS;
+        if (EG(exception)) zend_exception_error(EG(exception), E_ERROR);
     } zend_catch {
+        started = 0;
         LOGE("Uncaught PHP exception/bailout in bootstrap");
     } zend_end_try();
 
-    LOGI("PHP bootstrap execution completed. Shutting down SAPI...");
-    atomic_store(&g_php_stopping, 1);
-    php_embed_shutdown();
-finished: {
-        JNIEnv *env = get_jni_env();
-        finish_php_process(env);
-        if (env) (*g_vm)->DetachCurrentThread(g_vm);
-        return NULL;
-    }
+    if (started) phone_started();
+    else phone_shutdown();
+}
+
+int submit_decode(void *job) {
+    JNIEnv *env = get_jni_env();
+    if (!env || !g_mid_decode) return 0;
+    (*env)->CallStaticVoidMethod(env, g_activity_class, g_mid_decode, (jlong)(intptr_t)job);
+    return !clear_jni_exception(env, "submitting image decode");
+}
+
+extern void decode_image(void *job);
+
+JNIEXPORT void JNICALL
+Java_com_owner888_myphp_MyphpActivity_nativeDecode(JNIEnv *env, jclass clazz, jlong job) {
+    decode_image((void *)(intptr_t)job);
+    phone_wake();
 }
 
 // JNI entry points
@@ -498,6 +560,13 @@ JNIEXPORT void JNICALL
 Java_com_owner888_myphp_MyphpActivity_nativeInit(JNIEnv *env, jclass clazz, jstring filesDir, jstring cacheDir, jfloat density) {
     // An Activity created while quit is still finishing must not initialize another Embed SAPI.
     if (atomic_load(&g_php_stopping)) return;
+    if (g_activity_class) {
+        if (g_activity_obj) (*env)->DeleteGlobalRef(env, g_activity_obj);
+        g_activity_obj = NULL;
+        g_density = density;
+        myphp_signal_backend();
+        return;
+    }
 
     const char *files_c = (*env)->GetStringUTFChars(env, filesDir, NULL);
     const char *cache_c = (*env)->GetStringUTFChars(env, cacheDir, NULL);
@@ -547,22 +616,8 @@ Java_com_owner888_myphp_MyphpActivity_nativeInit(JNIEnv *env, jclass clazz, jstr
     g_mid_bt_poll = (*env)->GetStaticMethodID(env, clazz, "btPoll", "()[B");
     g_mid_bt_last_error = (*env)->GetStaticMethodID(env, clazz, "btGetLastError", "()Ljava/lang/String;");
 
-    if (pipe(g_event_pipe) == 0) {
-        fcntl(g_event_pipe[0], F_SETFL, O_NONBLOCK);
-        fcntl(g_event_pipe[1], F_SETFL, O_NONBLOCK);
-    }
-
-    start_stdio_redirect();
-
-    int rc = pthread_create(&g_php_thread, NULL, php_worker_thread, NULL);
-    if (rc != 0) {
-        LOGE("Failed to start PHP pthread: %s", strerror(rc));
-        atomic_store(&g_php_stopping, 1);
-        finish_php_process(env);
-        return;
-    }
-    pthread_detach(g_php_thread);
-    LOGI("PHP thread created");
+    g_mid_decode = (*env)->GetStaticMethodID(env, clazz, "submitDecode", "(J)V");
+    start_php();
 }
 
 JNIEXPORT void JNICALL
@@ -575,10 +630,8 @@ Java_com_owner888_myphp_MyphpActivity_nativeSurfaceCreated(JNIEnv *env, jclass c
         g_native_window = ANativeWindow_fromSurface(env, surface);
         LOGI("nativeSurfaceCreated: ANativeWindow=%p", g_native_window);
     }
-    if (g_event_pipe[1] >= 0) {
-        MyphpEvent ev = {.type = MYPHP_EVENT_SURFACE_CREATED};
-        write(g_event_pipe[1], &ev, sizeof(ev));
-    }
+    MyphpEvent ev = {.type = MYPHP_EVENT_SURFACE_CREATED};
+    enqueue(ev);
 }
 
 JNIEXPORT void JNICALL
@@ -593,23 +646,19 @@ Java_com_owner888_myphp_MyphpActivity_nativeSurfaceChanged(JNIEnv *env, jclass c
     }
     LOGI("nativeSurfaceChanged: %dx%d, ANativeWindow=%p", width, height, g_native_window);
 
-    if (g_event_pipe[1] >= 0) {
-        MyphpEvent ev = {
-            .type = MYPHP_EVENT_SURFACE_CHANGED,
-            .width = width,
-            .height = height
-        };
-        write(g_event_pipe[1], &ev, sizeof(ev));
-    }
+    MyphpEvent ev = {
+        .type = MYPHP_EVENT_SURFACE_CHANGED,
+        .width = width,
+        .height = height
+    };
+    enqueue(ev);
 }
 
 JNIEXPORT void JNICALL
 Java_com_owner888_myphp_MyphpActivity_nativeSurfaceDestroyed(JNIEnv *env, jclass clazz) {
     LOGI("nativeSurfaceDestroyed");
-    if (g_event_pipe[1] >= 0) {
-        MyphpEvent ev = {.type = MYPHP_EVENT_SURFACE_DESTROYED};
-        write(g_event_pipe[1], &ev, sizeof(ev));
-    }
+    MyphpEvent ev = {.type = MYPHP_EVENT_SURFACE_DESTROYED};
+    enqueue(ev);
     if (g_native_window) {
         ANativeWindow_release(g_native_window);
         g_native_window = NULL;
@@ -618,16 +667,14 @@ Java_com_owner888_myphp_MyphpActivity_nativeSurfaceDestroyed(JNIEnv *env, jclass
 
 JNIEXPORT void JNICALL
 Java_com_owner888_myphp_MyphpActivity_nativeTouchEvent(JNIEnv *env, jclass clazz, jint action, jfloat x, jfloat y, jlong timeMs) {
-    if (g_event_pipe[1] >= 0) {
-        MyphpEvent ev = {
-            .type = MYPHP_EVENT_TOUCH,
-            .action = action,
-            .x = x,
-            .y = y,
-            .time_ms = timeMs
-        };
-        write(g_event_pipe[1], &ev, sizeof(ev));
-    }
+    MyphpEvent ev = {
+        .type = MYPHP_EVENT_TOUCH,
+        .action = action,
+        .x = x,
+        .y = y,
+        .time_ms = timeMs
+    };
+    enqueue(ev);
 }
 
 // What the field with the keyboard asks of it, as EditorInfo's inputType and imeOptions (Android\Window::editorInfo):
@@ -655,7 +702,7 @@ void myphp_hide_keyboard(void) {
 
 JNIEXPORT void JNICALL
 Java_com_owner888_myphp_MyphpActivity_nativeImeCommit(JNIEnv *env, jclass clazz, jstring jtext) {
-    if (g_event_pipe[1] < 0 || !jtext) return;
+    if (!jtext) return;
     const char *chars = (*env)->GetStringUTFChars(env, jtext, NULL);
     if (!chars) return;
 
@@ -663,12 +710,11 @@ Java_com_owner888_myphp_MyphpActivity_nativeImeCommit(JNIEnv *env, jclass clazz,
     strncpy(ev.text, chars, sizeof(ev.text) - 1);
     (*env)->ReleaseStringUTFChars(env, jtext, chars);
 
-    write(g_event_pipe[1], &ev, sizeof(ev));
+    enqueue(ev);
 }
 
 JNIEXPORT void JNICALL
 Java_com_owner888_myphp_MyphpActivity_nativeImeCompose(JNIEnv *env, jclass clazz, jstring jtext) {
-    if (g_event_pipe[1] < 0) return;
     MyphpEvent ev = {.type = MYPHP_EVENT_IME_COMPOSE};
     if (jtext) {
         const char *chars = (*env)->GetStringUTFChars(env, jtext, NULL);
@@ -677,60 +723,52 @@ Java_com_owner888_myphp_MyphpActivity_nativeImeCompose(JNIEnv *env, jclass clazz
             (*env)->ReleaseStringUTFChars(env, jtext, chars);
         }
     }
-    write(g_event_pipe[1], &ev, sizeof(ev));
+    enqueue(ev);
 }
 
 JNIEXPORT void JNICALL
 Java_com_owner888_myphp_MyphpActivity_nativeImeDelete(JNIEnv *env, jclass clazz) {
-    if (g_event_pipe[1] < 0) return;
     MyphpEvent ev = {.type = MYPHP_EVENT_IME_DELETE};
-    write(g_event_pipe[1], &ev, sizeof(ev));
+    enqueue(ev);
 }
 
 JNIEXPORT void JNICALL
 Java_com_owner888_myphp_MyphpActivity_nativeKeyEvent(JNIEnv *env, jclass clazz, jint keyCode, jint action, jint metaState) {
-    if (g_event_pipe[1] < 0) return;
     MyphpEvent ev = {
         .type = MYPHP_EVENT_KEY,
         .action = action,
         .width = keyCode,
         .height = metaState // for key events, Android KeyEvent's modifier mask
     };
-    write(g_event_pipe[1], &ev, sizeof(ev));
+    enqueue(ev);
 }
 
 JNIEXPORT void JNICALL
 Java_com_owner888_myphp_MyphpActivity_nativePause(JNIEnv *env, jclass clazz) {
     LOGI("nativePause");
-    if (g_event_pipe[1] >= 0) {
-        MyphpEvent ev = {.type = MYPHP_EVENT_PAUSE};
-        write(g_event_pipe[1], &ev, sizeof(ev));
-    }
+    MyphpEvent ev = {.type = MYPHP_EVENT_PAUSE};
+    enqueue(ev);
 }
 
 JNIEXPORT void JNICALL
 Java_com_owner888_myphp_MyphpActivity_nativeResume(JNIEnv *env, jclass clazz) {
     LOGI("nativeResume");
-    if (g_event_pipe[1] >= 0) {
-        MyphpEvent ev = {.type = MYPHP_EVENT_RESUME};
-        write(g_event_pipe[1], &ev, sizeof(ev));
-    }
+    MyphpEvent ev = {.type = MYPHP_EVENT_RESUME};
+    enqueue(ev);
 }
 
 JNIEXPORT void JNICALL
 Java_com_owner888_myphp_MyphpActivity_nativeConfigurationChanged(JNIEnv *env, jclass clazz, jboolean isDark, jint insetTop, jint insetBottom, jint insetLeft, jint insetRight, jint keyboard, jfloat fontScale, jboolean reduceMotion) {
     LOGI("nativeConfigurationChanged: dark=%d insets=[%d, %d, %d, %d] keyboard=%d fontScale=%.2f reduceMotion=%d", isDark, insetTop, insetBottom, insetLeft, insetRight, keyboard, fontScale, reduceMotion);
-    if (g_event_pipe[1] >= 0) {
-        MyphpEvent ev = {
-            .type = MYPHP_EVENT_CONFIGURATION,
-            .night_mode = isDark ? 1 : 0,
-            .insets = {insetTop, insetBottom, insetLeft, insetRight},
-            .keyboard = keyboard,
-            .font_scale = fontScale,
-            .reduce_motion = reduceMotion ? 1 : 0
-        };
-        write(g_event_pipe[1], &ev, sizeof(ev));
-    }
+    MyphpEvent ev = {
+        .type = MYPHP_EVENT_CONFIGURATION,
+        .night_mode = isDark ? 1 : 0,
+        .insets = {insetTop, insetBottom, insetLeft, insetRight},
+        .keyboard = keyboard,
+        .font_scale = fontScale,
+        .reduce_motion = reduceMotion ? 1 : 0
+    };
+    enqueue(ev);
 }
 
 int myphp_clipboard_get_text(char *out, int max_len) {
@@ -828,21 +866,18 @@ void myphp_show_alert_dialog(const char *title, const char *message, const char 
 JNIEXPORT void JNICALL
 Java_com_owner888_myphp_MyphpActivity_nativeDialogResult(JNIEnv *env, jclass clazz, jint callbackId, jint buttonIndex) {
     LOGI("nativeDialogResult: callbackId=%d buttonIndex=%d", callbackId, buttonIndex);
-    if (g_event_pipe[1] >= 0) {
-        MyphpEvent ev = {
-            .type = MYPHP_EVENT_DIALOG_RESULT,
-            .action = buttonIndex,
-            .width = callbackId
-        };
-        write(g_event_pipe[1], &ev, sizeof(ev));
-    }
+    MyphpEvent ev = {
+        .type = MYPHP_EVENT_DIALOG_RESULT,
+        .action = buttonIndex,
+        .width = callbackId
+    };
+    enqueue(ev);
 }
 
 // Dialog::open / Dialog::save: MyphpActivity.pickFiles / saveFile answer through nativeFilesResult,
 // kept here by callback id (the paths can be long, the event's text cannot) until PHP takes them.
 #define MAX_FILES_RESULTS 8
 static struct { int callback_id; char *paths; } g_files_results[MAX_FILES_RESULTS];
-static pthread_mutex_t g_files_mutex = PTHREAD_MUTEX_INITIALIZER;
 
 void myphp_pick_files(const char **mime_types, int mime_count, int multiple, int photos, int callback_id) {
     JNIEnv *env = get_jni_env();
@@ -872,7 +907,6 @@ void myphp_save_file(const char *mime_type, const char *name, int callback_id) {
 JNIEXPORT void JNICALL
 Java_com_owner888_myphp_MyphpActivity_nativeFilesResult(JNIEnv *env, jclass clazz, jint callbackId, jstring jpaths) {
     const char *chars = jpaths ? (*env)->GetStringUTFChars(env, jpaths, NULL) : "";
-    pthread_mutex_lock(&g_files_mutex);
     for (int i = 0; i < MAX_FILES_RESULTS; i++) {
         if (g_files_results[i].paths == NULL) {
             g_files_results[i].callback_id = callbackId;
@@ -880,18 +914,14 @@ Java_com_owner888_myphp_MyphpActivity_nativeFilesResult(JNIEnv *env, jclass claz
             break;
         }
     }
-    pthread_mutex_unlock(&g_files_mutex);
     if (jpaths) (*env)->ReleaseStringUTFChars(env, jpaths, chars);
-    if (g_event_pipe[1] >= 0) {
-        MyphpEvent ev = { .type = MYPHP_EVENT_FILES_RESULT, .width = callbackId };
-        write(g_event_pipe[1], &ev, sizeof(ev));
-    }
+    MyphpEvent ev = { .type = MYPHP_EVENT_FILES_RESULT, .width = callbackId };
+    enqueue(ev);
 }
 
 // The paths of callback_id into out (NUL-terminated, truncated to max_len), their length; -1 when none yet.
 int myphp_take_files_result(int callback_id, char *out, int max_len) {
     int len = -1;
-    pthread_mutex_lock(&g_files_mutex);
     for (int i = 0; i < MAX_FILES_RESULTS; i++) {
         if (g_files_results[i].paths != NULL && g_files_results[i].callback_id == callback_id) {
             len = (int)strlen(g_files_results[i].paths);
@@ -904,7 +934,6 @@ int myphp_take_files_result(int callback_id, char *out, int max_len) {
             break;
         }
     }
-    pthread_mutex_unlock(&g_files_mutex);
     return len;
 }
 
@@ -985,28 +1014,24 @@ void myphp_place_web_view(int page_id, int x, int y, int w, int h, int cx, int c
 // event each; PHP takes the next with myphp_take_web_message and frees it. Nothing is dropped.
 typedef struct MyphpWebMsg { char *msg; struct MyphpWebMsg *next; } MyphpWebMsg;
 static MyphpWebMsg *g_web_msg_first = NULL, *g_web_msg_last = NULL;
-static pthread_mutex_t g_web_msg_mutex = PTHREAD_MUTEX_INITIALIZER;
 
 JNIEXPORT void JNICALL
 Java_com_owner888_myphp_MyphpActivity_nativeOnWebMessage(JNIEnv *env, jclass clazz, jint pageId, jstring jmsg) {
-    if (g_event_pipe[1] < 0 || !jmsg) return;
+    if (!jmsg) return;
     const char *chars = (*env)->GetStringUTFChars(env, jmsg, NULL);
     if (!chars) return;
     MyphpWebMsg *m = malloc(sizeof(MyphpWebMsg));
     m->msg = strdup(chars);
     m->next = NULL;
     (*env)->ReleaseStringUTFChars(env, jmsg, chars);
-    pthread_mutex_lock(&g_web_msg_mutex);
     if (g_web_msg_last) g_web_msg_last->next = m; else g_web_msg_first = m;
     g_web_msg_last = m;
-    pthread_mutex_unlock(&g_web_msg_mutex);
     MyphpEvent ev = { .type = MYPHP_EVENT_WEB_MESSAGE, .action = pageId };
-    write(g_event_pipe[1], &ev, sizeof(ev));
+    enqueue(ev);
 }
 
 char *myphp_take_web_message(void) {
     char *msg = NULL;
-    pthread_mutex_lock(&g_web_msg_mutex);
     MyphpWebMsg *m = g_web_msg_first;
     if (m) {
         g_web_msg_first = m->next;
@@ -1014,7 +1039,6 @@ char *myphp_take_web_message(void) {
         msg = m->msg;
         free(m);
     }
-    pthread_mutex_unlock(&g_web_msg_mutex);
     return msg;
 }
 
@@ -1024,10 +1048,8 @@ void myphp_free_web_message(char *msg) {
 
 JNIEXPORT void JNICALL
 Java_com_owner888_myphp_MyphpActivity_nativeBack(JNIEnv *env, jclass clazz) {
-    if (g_event_pipe[1] >= 0) {
-        MyphpEvent ev = { .type = MYPHP_EVENT_BACK };
-        write(g_event_pipe[1], &ev, sizeof(ev));
-    }
+    MyphpEvent ev = { .type = MYPHP_EVENT_BACK };
+    enqueue(ev);
 }
 
 JNIEXPORT void JNICALL
@@ -1047,9 +1069,8 @@ Java_com_owner888_myphp_MyphpActivity_nativeAccessOn(JNIEnv *env, jclass clazz) 
 
 JNIEXPORT void JNICALL
 Java_com_owner888_myphp_MyphpActivity_nativeAccessAction(JNIEnv *env, jclass clazz, jlong node, jint action, jint index) {
-    if (g_event_pipe[1] < 0) return;
     MyphpEvent ev = {.type = MYPHP_EVENT_ACCESS, .action = action, .width = index, .time_ms = node};
-    write(g_event_pipe[1], &ev, sizeof(ev));
+    enqueue(ev);
 }
 
 // 1 once, when a screen reader asked: PHP describes its frames from then on.
@@ -1071,8 +1092,7 @@ void myphp_access_update(const char *json) {
 }
 
 // Probes which BluetoothSocket L2CAP constructor signature exists in ART via JNI.
-// Must be called directly from the C pthread (0 Java frames on stack) so ART's
-// Hidden API check treats the caller as native trusted code.
+// Availability depends on the OS; do not assume access to non-SDK constructors.
 static const char* probe_l2cap_ctor_from_c(JNIEnv *env) {
     jclass sockCls = (*env)->FindClass(env, "android/bluetooth/BluetoothSocket");
     if (!sockCls) {
@@ -1104,7 +1124,7 @@ static const char* probe_l2cap_ctor_from_c(JNIEnv *env) {
     return "blocked_by_hidden_api";
 }
 
-// Instantiates BluetoothSocket for Classic L2CAP (type = 3) directly from the C pthread (0 Java frames)
+// Instantiates BluetoothSocket for Classic L2CAP (type = 3)
 static jobject create_l2cap_socket_from_c(JNIEnv *env, const char *mac, jint psm) {
     jclass adapterCls = (*env)->FindClass(env, "android/bluetooth/BluetoothAdapter");
     jclass sockCls = (*env)->FindClass(env, "android/bluetooth/BluetoothSocket");
@@ -1216,7 +1236,7 @@ int myphp_bt_get_status(char *out, int max_len) {
     JNIEnv *env = get_jni_env();
     if (!env || !g_activity_class || !g_mid_bt_get_status) return 0;
 
-    // Probe BluetoothSocket constructor directly from C pthread (0 Java frames on stack)
+    // Probe BluetoothSocket constructor
     const char *ctor_sig = probe_l2cap_ctor_from_c(env);
     char vendor_id[PROP_VALUE_MAX] = {0};
     __system_property_get("bluetooth.device_id.vendor_id", vendor_id);
@@ -1255,7 +1275,7 @@ int myphp_bt_connect_l2cap(const char *mac, int psm, char *err_out, int err_max)
     JNIEnv *env = get_jni_env();
     if (!env || !g_activity_class || !g_mid_bt_connect_l2cap) return 0;
 
-    // Instantiate BluetoothSocket directly from C pthread (0 Java frames on stack)
+    // Instantiate BluetoothSocket
     jobject sock = create_l2cap_socket_from_c(env, mac, psm);
     if (!sock) {
         if (err_out && err_max > 0) {
@@ -1385,7 +1405,7 @@ void* myphp_jni_find_class(const char *name) {
     jclass local = (*env)->FindClass(env, name);
     if ((*env)->ExceptionCheck(env) || !local) {
         (*env)->ExceptionClear(env);
-        local = find_app_class(env, name); // the PHP thread's FindClass sees the system's classes only: the app's (a project's android/java) are in its class loader
+        local = find_app_class(env, name); // use the Activity class loader for a project's android/java classes
         if (!local) return NULL;
     }
     jclass global = (jclass)(*env)->NewGlobalRef(env, local);

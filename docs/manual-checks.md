@@ -7,6 +7,22 @@ not that a person sees or hears the right thing. Each check says how to
 run it and what should happen; tick it once it does, or note what did
 instead.
 
+## Shared scheduler
+
+- [ ] Use the PHP transport in a running desktop app; test delayed responses, a timed-out request followed by success, DNS through the resolver child and concurrent transfers. Verify the scheduler releases its watchers. On Windows check the `windows_backend` socket round-trip and hostname lookup. On Unix repeat with stream descriptors above 1024.
+- [ ] Queue enough zero-delay timers to span multiple refreshes and schedule a deferred callback from the first; reverse the queues as well. Check the other queue gets a turn before the backlog empties, without skipped, duplicated or reordered jobs.
+
+- [ ] Issue concurrent HTTP requests to a delayed local server after animations. Verify readiness, timeout and cancellation with no idle frame requests. Count PHP host entries separately from frames. Repeat with the compatibility loop selected before launch.
+- [ ] Change a view task id and remove the view during a sleep and during a request. Verify cleanup, no pending sleep timer and the cancellation flag before applying late results. Try a raw JNI batch, permissions, Bluetooth, audio and a cancelled long press on stock Android.
+
+- [ ] On each desktop check a deferred callback, two reversed deadlines and a new zero-delay timer inside another callback. A task waiting for an asynchronous reply must allow a second task to run without a nested event pump. Try a parented sheet, WebView JS including a promise, cancellation, shutdown with an outstanding wake and a window closed before a caret blink.
+- [ ] On Windows run `windows_backend` and `windows_webview` in the desktop session, checking the timer order, wait duration, cookies and capture. On macOS run the optional CEF startup and teardown smoke with an authorized test bundle.
+
+## Phone main-loop handoff
+
+- [ ] On stock Android and iOS test a production build, no hot reload. After transitions, timers and network activity finish, check idle CPU and frame counts. Wake with one tap, IME edit and a late timer. A native modal or picker must resume its action exactly once, not spin the UI. Test concurrent HTTPS, image decode, lifecycle save and resume, cancel quit then allow quit, and cold launch again.
+- [ ] Android: repeat Activity recreation and surface replacement, check EGL, WebView callbacks, and verify only one Embed startup. Compare text probes on the real failing page. iOS: check clipboard and SF Symbols plus repeated foreground and background transitions.
+
 ## Android
 
 1. [ ] On a stock phone, build the affected app with `MYPHP_ANDROID_STACK_PROBE=1`,

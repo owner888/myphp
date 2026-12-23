@@ -5,7 +5,6 @@
 #import <WebKit/WebKit.h>
 #import <PhotosUI/PhotosUI.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
-#import <pthread.h>
 #import <os/log.h>
 #import <objc/message.h>
 #include <stdatomic.h>
@@ -14,6 +13,7 @@
 #include <sapi/embed/php_embed.h>
 #include <Zend/zend.h>
 #include "../../../Native/app_image.h"
+#include "../../../Native/phone_embed.h"
 
 typedef struct {
     int type; // 0: down, 1: move, 2: up, 3: cancel
@@ -33,19 +33,16 @@ typedef struct {
 static MyphpTouchEvent g_touch_queue[TOUCH_QUEUE_SIZE];
 static int g_touch_head = 0;
 static int g_touch_tail = 0;
-static pthread_mutex_t g_touch_mutex = PTHREAD_MUTEX_INITIALIZER;
 
 #define INPUT_QUEUE_SIZE 128
 static MyphpInputEvent g_input_queue[INPUT_QUEUE_SIZE];
 static int g_input_head = 0;
 static int g_input_tail = 0;
-static pthread_mutex_t g_input_mutex = PTHREAD_MUTEX_INITIALIZER;
 
 #define OPEN_URL_QUEUE_SIZE 16
 static char g_open_url_queue[OPEN_URL_QUEUE_SIZE][512];
 static int g_open_url_head = 0;
 static int g_open_url_tail = 0;
-static pthread_mutex_t g_open_url_mutex = PTHREAD_MUTEX_INITIALIZER;
 
 #define MAX_DIALOG_RESULTS 32
 static struct {
@@ -53,7 +50,6 @@ static struct {
     int button_index;
 } g_dialog_results[MAX_DIALOG_RESULTS];
 static int g_dialog_result_count = 0;
-static pthread_mutex_t g_dialog_mutex = PTHREAD_MUTEX_INITIALIZER;
 
 // A page's messages, whole and in order, strdup'ed in a list: PHP takes the next with
 // myphp_ios_poll_web_message and frees it with myphp_ios_free_web_message. Nothing is dropped.
@@ -63,7 +59,6 @@ typedef struct MyphpWebMsg {
     struct MyphpWebMsg *next;
 } MyphpWebMsg;
 static MyphpWebMsg *g_web_msg_first = NULL, *g_web_msg_last = NULL;
-static pthread_mutex_t g_web_msg_mutex = PTHREAD_MUTEX_INITIALIZER;
 
 static float g_safe_top = 0.0f;
 static float g_safe_bottom = 0.0f;
@@ -80,7 +75,7 @@ static volatile int g_locale_changed = 0;
 static volatile int g_app_paused = 0;
 // Each transition advances a generation: odd is active, even is inactive. PHP consumes them in order.
 static atomic_int g_activity_generation = 0;
-static int g_activity_seen = 0; // PHP worker only
+static int g_activity_seen = 0; // main thread only
 static UIBackgroundTaskIdentifier g_resign_task; // main thread only; initialized at launch
 static int g_resign_generation = 0;
 static volatile int g_memory_warning = 0;
@@ -88,7 +83,70 @@ static volatile int g_memory_warning = 0;
 static UIWindow *g_window = NULL;
 static MTKView *g_view = NULL;
 static CADisplayLink *g_display_link = NULL;
-static volatile int g_needs_render = 0;
+static int g_needs_render;
+static BOOL g_php_started, g_wake_pending, g_frame_pending;
+static dispatch_source_t g_timer;
+static NSMutableDictionary<NSNumber *, dispatch_source_t> *g_sockets;
+
+static void phone_wake(void) {
+    if (g_wake_pending) return;
+    g_wake_pending = YES;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        g_wake_pending = NO;
+        phone_turn(0, -1);
+    });
+}
+
+void myphp_ios_signal(void) {
+    phone_wake();
+}
+
+static void request_update(void) {
+    g_needs_render = 1;
+    phone_wake();
+}
+
+static void phone_schedule(int64_t delay_ns) {
+    static BOOL armed;
+    if (delay_ns < 0 && !armed) return;
+    if (!g_timer) {
+        g_timer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_main_queue());
+        dispatch_source_set_event_handler(g_timer, ^{ phone_turn(0, -2); });
+        dispatch_activate(g_timer);
+    }
+    armed = delay_ns >= 0;
+    dispatch_time_t at = delay_ns < 0 ? DISPATCH_TIME_FOREVER : dispatch_time(DISPATCH_TIME_NOW, delay_ns);
+    dispatch_source_set_timer(g_timer, at, DISPATCH_TIME_FOREVER, 0);
+}
+
+int myphp_ios_stream_fd(int id) {
+    return phone_stream_fd(id);
+}
+
+// PHP or curl owns the socket and may close/reuse its number immediately. Each source
+// watches a duplicate until its asynchronous cancellation actually finishes.
+int myphp_ios_watch_socket(int fd, int mask) {
+    if (!g_sockets) g_sockets = [NSMutableDictionary dictionary];
+    for (int i = 0; i < 2; i++) {
+        NSNumber *key = @(fd * 2 + i);
+        dispatch_source_t source = g_sockets[key];
+        if (mask & (1 << i)) {
+            if (source) continue;
+            int copy = dup(fd);
+            if (copy < 0) { os_log_error(OS_LOG_DEFAULT, "Cannot watch socket"); return 0; }
+            source = dispatch_source_create(i ? DISPATCH_SOURCE_TYPE_WRITE : DISPATCH_SOURCE_TYPE_READ,
+                                            copy, 0, dispatch_get_main_queue());
+            dispatch_source_set_event_handler(source, ^{ phone_turn(0, fd); });
+            dispatch_source_set_cancel_handler(source, ^{ close(copy); });
+            g_sockets[key] = source;
+            dispatch_activate(source);
+        } else if (source) {
+            dispatch_source_cancel(source);
+            [g_sockets removeObjectForKey:key];
+        }
+    }
+    return 1;
+}
 static volatile int g_wants_keyboard = 0;
 static volatile int g_keyboard_presenting = 0;
 static double g_keyboard_attempt_at = 0.0;
@@ -98,26 +156,21 @@ static void myphp_log_line(os_log_type_t type, const char *tag, const char *line
 static char g_notif_click_queue[NOTIF_CLICK_QUEUE_SIZE][256];
 static int g_notif_click_head = 0;
 static int g_notif_click_tail = 0;
-static pthread_mutex_t g_notif_click_mutex = PTHREAD_MUTEX_INITIALIZER;
 
 static void push_notif_click(const char *ident) {
     if (!ident) return;
-    pthread_mutex_lock(&g_notif_click_mutex);
     int next = (g_notif_click_head + 1) % NOTIF_CLICK_QUEUE_SIZE;
     if (next != g_notif_click_tail) {
         strncpy(g_notif_click_queue[g_notif_click_head], ident, 255);
         g_notif_click_queue[g_notif_click_head][255] = '\0';
         g_notif_click_head = next;
     }
-    pthread_mutex_unlock(&g_notif_click_mutex);
-    g_needs_render = 1;
+    request_update();
 }
-static pthread_t g_php_thread;
 
 static NSMutableDictionary<NSNumber *, WKWebView *> *g_webviews = nil;
 
 static void push_touch_event(int type, float x, float y, double ts) {
-    pthread_mutex_lock(&g_touch_mutex);
     int next = (g_touch_head + 1) % TOUCH_QUEUE_SIZE;
     if (next != g_touch_tail) {
         g_touch_queue[g_touch_head].type = type;
@@ -126,7 +179,7 @@ static void push_touch_event(int type, float x, float y, double ts) {
         g_touch_queue[g_touch_head].timestamp = ts;
         g_touch_head = next;
     }
-    pthread_mutex_unlock(&g_touch_mutex);
+    phone_wake();
 }
 
 // The input events queued since the start, which PHP counts as it takes them: it tells the document again once it has
@@ -134,7 +187,6 @@ static void push_touch_event(int type, float x, float y, double ts) {
 static int g_input_pushed = 0;
 
 static void push_input_event_at(int type, int from, int to, const char *text) {
-    pthread_mutex_lock(&g_input_mutex);
     int next = (g_input_head + 1) % INPUT_QUEUE_SIZE;
     if (next != g_input_tail) {
         g_input_queue[g_input_head].type = type;
@@ -144,7 +196,7 @@ static void push_input_event_at(int type, int from, int to, const char *text) {
         g_input_head = next;
         g_input_pushed++;
     }
-    pthread_mutex_unlock(&g_input_mutex);
+    phone_wake();
 }
 
 static void push_input_event(int type, const char *text) {
@@ -152,22 +204,19 @@ static void push_input_event(int type, const char *text) {
 }
 
 static int input_pushed(void) {
-    pthread_mutex_lock(&g_input_mutex);
     int n = g_input_pushed;
-    pthread_mutex_unlock(&g_input_mutex);
     return n;
 }
 
 static void push_open_url_event(const char *url) {
     if (!url) return;
-    pthread_mutex_lock(&g_open_url_mutex);
     int next = (g_open_url_head + 1) % OPEN_URL_QUEUE_SIZE;
     if (next != g_open_url_tail) {
         strncpy(g_open_url_queue[g_open_url_head], url, 511);
         g_open_url_queue[g_open_url_head][511] = '\0';
         g_open_url_head = next;
     }
-    pthread_mutex_unlock(&g_open_url_mutex);
+    phone_wake();
 }
 
 static void push_web_msg(int page_id, const char *msg) {
@@ -176,20 +225,18 @@ static void push_web_msg(int page_id, const char *msg) {
     m->page_id = page_id;
     m->msg = strdup(msg);
     m->next = NULL;
-    pthread_mutex_lock(&g_web_msg_mutex);
     if (g_web_msg_last) g_web_msg_last->next = m; else g_web_msg_first = m;
     g_web_msg_last = m;
-    pthread_mutex_unlock(&g_web_msg_mutex);
+    phone_wake();
 }
 
 static void set_dialog_result(int callback_id, int btn_idx) {
-    pthread_mutex_lock(&g_dialog_mutex);
     if (g_dialog_result_count < MAX_DIALOG_RESULTS) {
         g_dialog_results[g_dialog_result_count].callback_id = callback_id;
         g_dialog_results[g_dialog_result_count].button_index = btn_idx;
         g_dialog_result_count++;
     }
-    pthread_mutex_unlock(&g_dialog_mutex);
+    phone_wake();
 }
 
 @interface MyphpWebBridge : NSObject <WKScriptMessageHandler>
@@ -289,7 +336,7 @@ static UIVisualEffect *myphp_material_effect(int kind) {
 }
 
 // Shows the materials a frame placed, each a UIVisualEffectView over the Metal view and under the view over the
-// materials, and takes away those it no longer has. From PHP's thread; placed on the main thread.
+// materials, and takes away those it no longer has. Applied after the frame.
 void myphp_ios_place_materials(const MyphpMaterialPlace *places, int count) {
     NSData *data = [NSData dataWithBytes:places length:sizeof(MyphpMaterialPlace) * (size_t)(count > 0 ? count : 0)];
     dispatch_async(dispatch_get_main_queue(), ^{
@@ -335,7 +382,8 @@ void myphp_ios_place_materials(const MyphpMaterialPlace *places, int count) {
 }
 
 void myphp_ios_request_render(void) {
-    g_needs_render = 1;
+    g_frame_pending = YES;
+    if (!g_app_paused) g_display_link.paused = NO;
 }
 
 int myphp_ios_poll_memory_warning(void) {
@@ -357,40 +405,34 @@ int myphp_ios_take_needs_render(void) {
 int myphp_ios_poll_touch_event(MyphpTouchEvent *ev) {
     if (!ev) return 0;
     int has = 0;
-    pthread_mutex_lock(&g_touch_mutex);
     if (g_touch_head != g_touch_tail) {
         *ev = g_touch_queue[g_touch_tail];
         g_touch_tail = (g_touch_tail + 1) % TOUCH_QUEUE_SIZE;
         has = 1;
     }
-    pthread_mutex_unlock(&g_touch_mutex);
     return has;
 }
 
 int myphp_ios_poll_input_event(MyphpInputEvent *ev) {
     if (!ev) return 0;
     int has = 0;
-    pthread_mutex_lock(&g_input_mutex);
     if (g_input_head != g_input_tail) {
         *ev = g_input_queue[g_input_tail];
         g_input_tail = (g_input_tail + 1) % INPUT_QUEUE_SIZE;
         has = 1;
     }
-    pthread_mutex_unlock(&g_input_mutex);
     return has;
 }
 
 int myphp_ios_poll_open_url(char *out, int max_len) {
     if (!out || max_len <= 0) return 0;
     int has = 0;
-    pthread_mutex_lock(&g_open_url_mutex);
     if (g_open_url_head != g_open_url_tail) {
         strncpy(out, g_open_url_queue[g_open_url_tail], max_len - 1);
         out[max_len - 1] = '\0';
         g_open_url_tail = (g_open_url_tail + 1) % OPEN_URL_QUEUE_SIZE;
         has = 1;
     }
-    pthread_mutex_unlock(&g_open_url_mutex);
     return has;
 }
 
@@ -457,7 +499,6 @@ void myphp_ios_show_alert_dialog(const char *title, const char *message, const c
 
 int myphp_ios_get_dialog_result(int callback_id) {
     int res = -1;
-    pthread_mutex_lock(&g_dialog_mutex);
     for (int i = 0; i < g_dialog_result_count; i++) {
         if (g_dialog_results[i].callback_id == callback_id) {
             res = g_dialog_results[i].button_index;
@@ -466,7 +507,6 @@ int myphp_ios_get_dialog_result(int callback_id) {
             break;
         }
     }
-    pthread_mutex_unlock(&g_dialog_mutex);
     return res;
 }
 
@@ -476,11 +516,9 @@ int myphp_ios_get_dialog_result(int callback_id) {
 // "" cancelled, "!message" failed.
 #define MAX_FILES_RESULTS 8
 static struct { int callback_id; char *paths; } g_files_results[MAX_FILES_RESULTS];
-static pthread_mutex_t g_files_mutex = PTHREAD_MUTEX_INITIALIZER;
 static NSMutableDictionary<NSNumber *, id> *g_pickers = nil; // the delegates, alive while their picker shows
 
 static void set_files_result(int callback_id, NSString *paths) {
-    pthread_mutex_lock(&g_files_mutex);
     for (int i = 0; i < MAX_FILES_RESULTS; i++) {
         if (g_files_results[i].paths == NULL) {
             g_files_results[i].callback_id = callback_id;
@@ -488,9 +526,8 @@ static void set_files_result(int callback_id, NSString *paths) {
             break;
         }
     }
-    pthread_mutex_unlock(&g_files_mutex);
     [g_pickers removeObjectForKey:@(callback_id)];
-    g_needs_render = 1;
+    request_update();
 }
 
 static NSURL *files_dir(int callback_id) {
@@ -554,7 +591,8 @@ static NSURL *files_dir(int callback_id) {
                 if (path) [paths addObject:path];
                 else if (!failed) failed = fail ? fail.localizedDescription : @"no file";
                 if (--left == 0) {
-                    set_files_result(cb, failed ? [NSString stringWithFormat:@"!%@", failed] : [paths componentsJoinedByString:@"\n"]);
+                    NSString *answer = failed ? [NSString stringWithFormat:@"!%@", failed] : [paths componentsJoinedByString:@"\n"];
+                    dispatch_async(dispatch_get_main_queue(), ^{ set_files_result(cb, answer); });
                 }
             }
         }];
@@ -609,7 +647,6 @@ void myphp_ios_pick_files(const char **extensions, int count, int multiple, int 
 // The paths of callback_id into out (NUL-terminated, truncated to max_len), their length; -1 when none yet.
 int myphp_ios_take_files_result(int callback_id, char *out, int max_len) {
     int len = -1;
-    pthread_mutex_lock(&g_files_mutex);
     for (int i = 0; i < MAX_FILES_RESULTS; i++) {
         if (g_files_results[i].paths != NULL && g_files_results[i].callback_id == callback_id) {
             len = (int)strlen(g_files_results[i].paths);
@@ -622,7 +659,6 @@ int myphp_ios_take_files_result(int callback_id, char *out, int max_len) {
             break;
         }
     }
-    pthread_mutex_unlock(&g_files_mutex);
     return len;
 }
 
@@ -662,14 +698,12 @@ void myphp_ios_remove_all_notifications(void) {
 int myphp_ios_poll_notification_click(char *out, int max_len) {
     if (!out || max_len <= 0) return 0;
     int has = 0;
-    pthread_mutex_lock(&g_notif_click_mutex);
     if (g_notif_click_head != g_notif_click_tail) {
         strncpy(out, g_notif_click_queue[g_notif_click_tail], max_len - 1);
         out[max_len - 1] = '\0';
         g_notif_click_tail = (g_notif_click_tail + 1) % NOTIF_CLICK_QUEUE_SIZE;
         has = 1;
     }
-    pthread_mutex_unlock(&g_notif_click_mutex);
     return has;
 }
 
@@ -707,10 +741,6 @@ int myphp_ios_poll_locale_changed(void) {
         return 1;
     }
     return 0;
-}
-
-int myphp_ios_is_app_paused(void) {
-    return g_app_paused;
 }
 
 int myphp_ios_is_app_active(void) {
@@ -828,7 +858,6 @@ typedef struct MyphpEvalResult {
     struct MyphpEvalResult *next;
 } MyphpEvalResult;
 static MyphpEvalResult *g_eval_first = NULL, *g_eval_last = NULL;
-static pthread_mutex_t g_eval_mutex = PTHREAD_MUTEX_INITIALIZER;
 
 static void push_eval_result(int call_id, const char *val, const char *err) {
     MyphpEvalResult *r = malloc(sizeof(MyphpEvalResult));
@@ -836,11 +865,9 @@ static void push_eval_result(int call_id, const char *val, const char *err) {
     r->val = val ? strdup(val) : NULL;
     r->err = err ? strdup(err) : NULL;
     r->next = NULL;
-    pthread_mutex_lock(&g_eval_mutex);
     if (g_eval_last) g_eval_last->next = r; else g_eval_first = r;
     g_eval_last = r;
-    pthread_mutex_unlock(&g_eval_mutex);
-    g_needs_render = 1;
+    request_update();
 }
 
 void myphp_ios_call_async(int page_id, const char *body, int call_id) {
@@ -865,7 +892,6 @@ void myphp_ios_call_async(int page_id, const char *body, int call_id) {
 
 int myphp_ios_poll_eval_result(int call_id, char **out_val, char **out_err) {
     int found = 0;
-    pthread_mutex_lock(&g_eval_mutex);
     MyphpEvalResult *prev = NULL, *cur = g_eval_first;
     while (cur) {
         if (cur->call_id == call_id) {
@@ -880,7 +906,6 @@ int myphp_ios_poll_eval_result(int call_id, char **out_val, char **out_err) {
         prev = cur;
         cur = cur->next;
     }
-    pthread_mutex_unlock(&g_eval_mutex);
     return found;
 }
 
@@ -902,7 +927,6 @@ void myphp_ios_place_web_view(int page_id, float x, float y, float w, float h, i
 // The next message a page sent, whole, or NULL: PHP copies it and frees it with myphp_ios_free_web_message.
 char *myphp_ios_poll_web_message(int *out_page_id) {
     char *msg = NULL;
-    pthread_mutex_lock(&g_web_msg_mutex);
     MyphpWebMsg *m = g_web_msg_first;
     if (m) {
         g_web_msg_first = m->next;
@@ -911,7 +935,6 @@ char *myphp_ios_poll_web_message(int *out_page_id) {
         msg = m->msg;
         free(m);
     }
-    pthread_mutex_unlock(&g_web_msg_mutex);
     return msg;
 }
 
@@ -919,7 +942,7 @@ void myphp_ios_free_web_message(char *msg) {
     free(msg);
 }
 
-// The system services PHP asks for from its own thread, each done on the main thread as UIKit requires
+// The system services PHP asks for on the main thread as UIKit requires
 // (src/Platform/iOS/*.php): the appearance, the clipboard, a URL opened, the idle timer, an SF Symbol's pixels.
 static volatile int g_is_dark = 0;
 
@@ -944,35 +967,29 @@ static void update_is_dark(UITraitCollection *tc) {
 
 // The pasteboard's text, strdup'ed (myphp_ios_free_string frees it); NULL for none.
 char *myphp_ios_clipboard_get_text(void) {
-    __block char *out = NULL;
-    dispatch_sync(dispatch_get_main_queue(), ^{
-        NSString *s = [UIPasteboard generalPasteboard].string;
-        if (s) out = strdup([s UTF8String]);
-    });
+    char *out = NULL;
+    NSString *s = [UIPasteboard generalPasteboard].string;
+    if (s) out = strdup([s UTF8String]);
     return out;
 }
 
 void myphp_ios_clipboard_set_text(const char *text) {
     NSString *s = text ? [NSString stringWithUTF8String:text] : @"";
-    dispatch_sync(dispatch_get_main_queue(), ^{
-        [UIPasteboard generalPasteboard].string = s;
-    });
+    [UIPasteboard generalPasteboard].string = s;
 }
 
 uint8_t *myphp_ios_clipboard_get_image(int *out_len) {
-    __block uint8_t *out = NULL;
-    __block int len = 0;
-    dispatch_sync(dispatch_get_main_queue(), ^{
-        UIImage *img = [UIPasteboard generalPasteboard].image;
-        if (img) {
-            NSData *png = UIImagePNGRepresentation(img);
-            if (png && png.length > 0) {
-                len = (int)png.length;
-                out = malloc((size_t)len);
-                if (out) memcpy(out, png.bytes, (size_t)len);
-            }
+    uint8_t *out = NULL;
+    int len = 0;
+    UIImage *img = [UIPasteboard generalPasteboard].image;
+    if (img) {
+        NSData *png = UIImagePNGRepresentation(img);
+        if (png && png.length > 0) {
+            len = (int)png.length;
+            out = malloc((size_t)len);
+            if (out) memcpy(out, png.bytes, (size_t)len);
         }
-    });
+    }
     if (out_len) *out_len = len;
     return out;
 }
@@ -980,10 +997,8 @@ uint8_t *myphp_ios_clipboard_get_image(int *out_len) {
 void myphp_ios_clipboard_set_image(const uint8_t *png, int len) {
     if (!png || len <= 0) return;
     NSData *data = [NSData dataWithBytes:png length:(NSUInteger)len];
-    dispatch_sync(dispatch_get_main_queue(), ^{
-        UIImage *img = [UIImage imageWithData:data];
-        if (img) [UIPasteboard generalPasteboard].image = img;
-    });
+    UIImage *img = [UIImage imageWithData:data];
+    if (img) [UIPasteboard generalPasteboard].image = img;
 }
 
 void myphp_ios_free_string(char *s) {
@@ -1015,10 +1030,8 @@ void myphp_ios_set_idle_timer_disabled(int disabled) {
 
 int myphp_ios_symbol_exists(const char *name) {
     NSString *n = name ? [NSString stringWithUTF8String:name] : @"";
-    __block int has = 0;
-    dispatch_sync(dispatch_get_main_queue(), ^{
-        has = [UIImage systemImageNamed:n] != nil ? 1 : 0;
-    });
+    int has = 0;
+    has = [UIImage systemImageNamed:n] != nil ? 1 : 0;
     return has;
 }
 
@@ -1027,33 +1040,31 @@ int myphp_ios_symbol_exists(const char *name) {
 // RGBA pixels into out, the byte count they take, or 0 when the symbol does not exist or out is too small.
 int myphp_ios_draw_symbol(const char *name, float size, float weight, int rgb, float scale, int *out_w, int *out_h, uint8_t *out, int max_bytes) {
     NSString *n = name ? [NSString stringWithUTF8String:name] : @"";
-    __block int bytes = 0;
+    int bytes = 0;
     // NSFontWeight to UIImageSymbolWeight, the nearest of ultralight -0.8, thin -0.6, light -0.4, regular 0, medium 0.23, semibold 0.3, bold 0.4, heavy 0.56, black 0.62
     static const float weights[] = {-0.8f, -0.6f, -0.4f, 0.0f, 0.23f, 0.3f, 0.4f, 0.56f, 0.62f};
     int w_index = 0;
     for (int i = 1; i < 9; i++) { if (fabsf(weights[i] - weight) < fabsf(weights[w_index] - weight)) w_index = i; }
     UIImageSymbolWeight symbolWeight = (UIImageSymbolWeight)(w_index + 1);
-    dispatch_sync(dispatch_get_main_queue(), ^{
-        UIImageSymbolConfiguration *conf = [UIImageSymbolConfiguration configurationWithPointSize:size weight:symbolWeight];
-        UIImage *img = [UIImage systemImageNamed:n withConfiguration:conf];
-        if (!img) return;
-        UIColor *color = [UIColor colorWithRed:((rgb >> 16) & 255) / 255.0 green:((rgb >> 8) & 255) / 255.0 blue:(rgb & 255) / 255.0 alpha:1.0];
-        img = [img imageWithTintColor:color renderingMode:UIImageRenderingModeAlwaysOriginal];
-        int w = (int)ceil(img.size.width * scale), h = (int)ceil(img.size.height * scale);
-        if (w <= 0 || h <= 0 || w * h * 4 > max_bytes) return;
-        CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
-        CGContextRef ctx = CGBitmapContextCreate(out, w, h, 8, w * 4, cs, kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
-        CGColorSpaceRelease(cs);
-        if (!ctx) return;
-        memset(out, 0, w * h * 4);
-        UIGraphicsPushContext(ctx);
-        CGContextTranslateCTM(ctx, 0, h);
-        CGContextScaleCTM(ctx, scale, -scale);
-        [img drawInRect:CGRectMake(0, 0, img.size.width, img.size.height)];
-        UIGraphicsPopContext();
-        CGContextRelease(ctx);
-        *out_w = w; *out_h = h; bytes = w * h * 4;
-    });
+    UIImageSymbolConfiguration *conf = [UIImageSymbolConfiguration configurationWithPointSize:size weight:symbolWeight];
+    UIImage *img = [UIImage systemImageNamed:n withConfiguration:conf];
+    if (!img) return 0;
+    UIColor *color = [UIColor colorWithRed:((rgb >> 16) & 255) / 255.0 green:((rgb >> 8) & 255) / 255.0 blue:(rgb & 255) / 255.0 alpha:1.0];
+    img = [img imageWithTintColor:color renderingMode:UIImageRenderingModeAlwaysOriginal];
+    int w = (int)ceil(img.size.width * scale), h = (int)ceil(img.size.height * scale);
+    if (w <= 0 || h <= 0 || w * h * 4 > max_bytes) return 0;
+    CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
+    CGContextRef ctx = CGBitmapContextCreate(out, w, h, 8, w * 4, cs, kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
+    CGColorSpaceRelease(cs);
+    if (!ctx) return 0;
+    memset(out, 0, w * h * 4);
+    UIGraphicsPushContext(ctx);
+    CGContextTranslateCTM(ctx, 0, h);
+    CGContextScaleCTM(ctx, scale, -scale);
+    [img drawInRect:CGRectMake(0, 0, img.size.width, img.size.height)];
+    UIGraphicsPopContext();
+    CGContextRelease(ctx);
+    *out_w = w; *out_h = h; bytes = w * h * 4;
     return bytes;
 }
 
@@ -1206,7 +1217,7 @@ static void myphp_log_message(const char *message, int syslog_type_int) {
  * the ffi.enable configuration directive") on a PHP whose php_embed.c was not patched. OPcache makes its lock file in
  * opcache.lockfile_path as it starts, /tmp by default, which a device's sandbox refuses ("Unable to create opcache lock
  * file in /tmp: Operation not permitted", exit 254; the simulator's is the Mac's): the app's own tmp, the TMPDIR
- * php_worker_thread sets before php_embed_init. Embed keeps a single request: a PHP file written just before or during
+ * start_php sets before php_embed_init. Embed keeps a single request: a PHP file written just before or during
  * it would otherwise remain too new to cache. Timestamp validation stays on, and ViewFile invalidates a file on reload. */
 static void myphp_ini_defaults(HashTable *configuration_hash)
 {
@@ -1266,9 +1277,15 @@ static NSString *myphp_run_root(NSString *bundlePath) {
 #endif
 }
 
-static void* php_worker_thread(void *arg) {
-    myphp_log_line(OS_LOG_TYPE_DEFAULT, "[myphp-ios]", "PHP worker thread starting...");
+static void phone_shutdown(void) {
+    if (g_timer) { dispatch_source_cancel(g_timer); g_timer = nil; }
+    for (dispatch_source_t source in g_sockets.allValues) dispatch_source_cancel(source);
+    g_sockets = nil;
+    g_display_link.paused = YES;
+    php_embed_shutdown();
+}
 
+static void start_php(void) {
     @autoreleasepool {
         NSString *bundlePath = [[NSBundle mainBundle] bundlePath];
         NSString *tmpDir = NSTemporaryDirectory();
@@ -1284,13 +1301,17 @@ static void* php_worker_thread(void *arg) {
         setenv("MYPHP_HOT_RELOAD", [[root stringByAppendingPathComponent:@".myphp-reload"] UTF8String], 1); // where myphp run asks for a hot reload (ViewFile::hotReloadFile): beside app.php
         setenv("SSL_CERT_FILE", [[bundlePath stringByAppendingPathComponent:@"cacert.pem"] UTF8String], 1); // what curl's OpenSSL trusts (package-ios-app.sh)
 
-        char *php_argv[] = {"myphp", NULL};
+        static char *php_argv[] = {"myphp", NULL};
 
         myphp_log_line(OS_LOG_TYPE_DEFAULT, "[myphp-ios]", "Initializing PHP Embed SAPI on iOS...");
         php_embed_module.ub_write = myphp_ub_write;
         php_embed_module.log_message = myphp_log_message;
         php_embed_module.ini_defaults = myphp_ini_defaults;
-        php_embed_init(1, php_argv);
+        if (php_embed_init(1, php_argv) != SUCCESS) {
+            myphp_log_line(OS_LOG_TYPE_ERROR, "[myphp-ios]", "Embed initialization failed");
+            return;
+        }
+        volatile int started = 0;
 
         int has_app_image = myphp_app_image_mount([root UTF8String]);
         NSString *appPhp = [root stringByAppendingPathComponent:@"app.php"];
@@ -1305,16 +1326,17 @@ static void* php_worker_thread(void *arg) {
                     "register_shutdown_function(function () { $e = error_get_last(); if ($e !== null && ($e['type'] & (E_ERROR | E_PARSE | E_CORE_ERROR | E_COMPILE_ERROR))) { error_log('[myphp] ' . $e['message'] . ' in ' . $e['file'] . ':' . $e['line']); } });"
                     "set_exception_handler(function (\\Throwable $e) { error_log('[myphp] uncaught ' . get_class($e) . ': ' . $e->getMessage() . \"\\n\" . $e->getTraceAsString()); });"
                     "require '%@';", root, appPhp]; // PHP ends after the handler, as with no handler
-                zend_eval_string((char *)[autoload UTF8String], NULL, "myphp_bootstrap");
+                started = zend_eval_string((char *)[autoload UTF8String], NULL, "myphp_bootstrap") == SUCCESS;
+                if (EG(exception)) zend_exception_error(EG(exception), E_ERROR);
             } zend_catch {
+                started = 0;
                 myphp_log_line(OS_LOG_TYPE_ERROR, "[myphp-ios]", "Uncaught PHP exception/bailout in app.php");
             } zend_end_try();
         }
 
-        myphp_log_line(OS_LOG_TYPE_DEFAULT, "[myphp-ios]", "PHP execution finished, shutting down...");
-        php_embed_shutdown();
+        if (started) phone_started();
+        else phone_shutdown();
     }
-    return NULL;
 }
 
 // UITextInput: the view's document is the text of the field with the keyboard, as PHP tells it
@@ -1431,7 +1453,7 @@ static CGRect g_edit_menu_rect;        // the caret or the selection it points a
 
 - (void)composeChanged {
     push_input_event(2, [[[self docText] substringWithRange:_marked] UTF8String]);
-    g_needs_render = 1;
+    request_update();
 }
 
 // PHP's document (myphp_ios_set_text_document): taken only once PHP has taken every input event pushed, and not while
@@ -1476,7 +1498,7 @@ static CGRect g_edit_menu_rect;        // the caret or the selection it points a
         push_input_event(0, [text UTF8String]);
     }
     [self settle];
-    g_needs_render = 1;
+    request_update();
 }
 
 - (void)deleteBackward {
@@ -1500,7 +1522,7 @@ static CGRect g_edit_menu_rect;        // the caret or the selection it points a
         _sel = NSMakeRange(r.location, 0);
     }
     push_input_event(1, NULL);
-    g_needs_render = 1;
+    request_update();
 }
 
 // UITextInput: the marked text, in the document where it is typed
@@ -1532,7 +1554,7 @@ static CGRect g_edit_menu_rect;        // the caret or the selection it points a
         push_input_event(2, "");
         push_input_event(0, [text UTF8String]);
         [self settle];
-        g_needs_render = 1;
+        request_update();
     }
 }
 
@@ -1556,7 +1578,7 @@ static CGRect g_edit_menu_rect;        // the caret or the selection it points a
     [_inputDelegate selectionDidChange:self];
     if (g_doc_on) {
         push_input_event_at(4, (int)_sel.location, (int)NSMaxRange(_sel), NULL);
-        g_needs_render = 1;
+        request_update();
     }
 }
 
@@ -1590,7 +1612,7 @@ static CGRect g_edit_menu_rect;        // the caret or the selection it points a
         push_input_event(0, [t UTF8String]);
     }
     [self settle];
-    g_needs_render = 1;
+    request_update();
 }
 
 // Positions and ranges, over the document
@@ -1686,16 +1708,16 @@ static CGRect g_edit_menu_rect;        // the caret or the selection it points a
     return [super canPerformAction:action withSender:sender];
 }
 
-- (void)cut:(id)sender { push_input_event(5, "cut"); g_needs_render = 1; }
-- (void)copy:(id)sender { push_input_event(5, "copy"); g_needs_render = 1; }
-- (void)selectAll:(id)sender { push_input_event(5, "selectAll"); g_needs_render = 1; }
+- (void)cut:(id)sender { push_input_event(5, "cut"); request_update(); }
+- (void)copy:(id)sender { push_input_event(5, "copy"); request_update(); }
+- (void)selectAll:(id)sender { push_input_event(5, "selectAll"); request_update(); }
 
-// The pasteboard read here, as the user pastes: read later, from PHP's thread, the system asks the user whether to allow
+// The pasteboard read here, as the user pastes: read later, during a later turn, the system asks the user whether to allow
 // it. Its text ("" for none, an image) goes to the field's paste, which the app may take (TextState::onPaste).
 - (void)paste:(id)sender {
     NSString *text = [UIPasteboard generalPasteboard].string;
     push_input_event(6, [(text ?: @"") UTF8String]);
-    g_needs_render = 1;
+    request_update();
 }
 
 // Select: the word at the caret, or the one before it (the caret after a word), as a UITextField's
@@ -1706,7 +1728,7 @@ static CGRect g_edit_menu_rect;        // the caret or the selection it points a
     if (!word) return;
     [self setSelectedTextRange:word];
     push_input_event(5, "select"); // the menu shows again over the word, once PHP selected it
-    g_needs_render = 1;
+    request_update();
 }
 
 // UITextInputTraits: what the field with the keyboard asks (myphp_ios_set_text_traits). Corrections, spelling and smart
@@ -1777,7 +1799,7 @@ static CGRect g_edit_menu_rect;        // the caret or the selection it points a
     g_safe_bottom = (float)insets.bottom;
     g_safe_left = (float)insets.left;
     g_safe_right = (float)insets.right;
-    g_needs_render = 1;
+    request_update();
 }
 
 // Touches are the Metal view's, which PHP hit-tests against the nodes, wherever they land: the materials over it
@@ -1874,7 +1896,6 @@ typedef struct {
 #define ACCESS_QUEUE_SIZE 64
 static MyphpAccessAction g_access_queue[ACCESS_QUEUE_SIZE];
 static int g_access_head = 0, g_access_tail = 0;
-static pthread_mutex_t g_access_mutex = PTHREAD_MUTEX_INITIALIZER;
 static volatile int g_access_asked = 0;       // something asked for the elements: PHP describes its frames from then on
 static NSArray *g_access_list = nil;          // the elements, in reading order
 static NSMutableDictionary<NSNumber *, id> *g_access_elements = nil; // by node id
@@ -1885,14 +1906,12 @@ enum { ACC_DISABLED = 1 << 1, ACC_CHECKED = 1 << 2, ACC_MIXED = 1 << 3, ACC_PASS
 enum { ACC_PRESS = 1 << 0, ACC_FOCUS = 1 << 1, ACC_INCREMENT = 1 << 2, ACC_DECREMENT = 1 << 3, ACC_SHOW_MENU = 1 << 7 };
 
 static void push_access_action(int64_t node, int action, int index) {
-    pthread_mutex_lock(&g_access_mutex);
     int next = (g_access_head + 1) % ACCESS_QUEUE_SIZE;
     if (next != g_access_tail) {
         g_access_queue[g_access_head] = (MyphpAccessAction){node, action, index};
         g_access_head = next;
     }
-    pthread_mutex_unlock(&g_access_mutex);
-    g_needs_render = 1;
+    request_update();
 }
 
 @interface MyphpAccessElement : UIAccessibilityElement
@@ -1921,7 +1940,7 @@ static void push_access_action(int64_t node, int action, int index) {
 @implementation MyphpMetalView (Access)
 - (BOOL)isAccessibilityElement { return NO; }
 - (NSArray *)accessibilityElements {
-    if (!g_access_asked) { g_access_asked = 1; g_needs_render = 1; } // PHP starts describing its frames
+    if (!g_access_asked) { g_access_asked = 1; request_update(); } // PHP starts describing its frames
     NSMutableArray *all = [NSMutableArray arrayWithArray:g_access_list ?: @[]];
     for (WKWebView *web in g_webviews.allValues) { if (!web.hidden) { [all addObject:web]; } } // a page's own elements, after the view's
     return all;
@@ -2024,13 +2043,11 @@ int myphp_ios_poll_access_on(void) {
 
 // The next action VoiceOver took on an element, 0 when there is none.
 int myphp_ios_poll_access_action(MyphpAccessAction *out) {
-    pthread_mutex_lock(&g_access_mutex);
     int has = g_access_tail != g_access_head;
     if (has) {
         *out = g_access_queue[g_access_tail];
         g_access_tail = (g_access_tail + 1) % ACCESS_QUEUE_SIZE;
     }
-    pthread_mutex_unlock(&g_access_mutex);
     return has;
 }
 
@@ -2065,7 +2082,9 @@ int myphp_ios_poll_access_action(MyphpAccessAction *out) {
 }
 
 - (void)onDisplayLink:(CADisplayLink *)link {
-    // the frames are PHP's thread's (Metal::render from the backend's run loop); the view is never drawn from here
+    link.paused = YES;
+    g_frame_pending = NO;
+    phone_turn((int64_t)(link.timestamp * 1000.0), -1);
 }
 
 - (void)viewDidAppear:(BOOL)animated {
@@ -2076,6 +2095,7 @@ int myphp_ios_poll_access_action(MyphpAccessAction *out) {
         if (@available(iOS 15.0, *)) {
             g_display_link.preferredFrameRateRange = CAFrameRateRangeMake(60, 120, 120);
         }
+        g_display_link.paused = !g_frame_pending || g_app_paused;
         [g_display_link addToRunLoop:[NSRunLoop mainRunLoop] forMode:NSRunLoopCommonModes];
     }
 }
@@ -2084,7 +2104,7 @@ int myphp_ios_poll_access_action(MyphpAccessAction *out) {
     [super traitCollectionDidChange:previousTraitCollection];
     update_is_dark(self.traitCollection);
     g_theme_changed = 1;
-    g_needs_render = 1;
+    request_update();
 }
 
 - (BOOL)prefersStatusBarHidden {
@@ -2107,9 +2127,9 @@ int myphp_ios_poll_access_action(MyphpAccessAction *out) {
     g_window = self.window;
     for (NSUserActivity *a in connectionOptions.userActivities) { if (a.webpageURL) { push_open_url_event([a.webpageURL.absoluteString UTF8String]); } }
     for (UIOpenURLContext *u in connectionOptions.URLContexts) { push_open_url_event([u.URL.absoluteString UTF8String]); }
-    if (!g_php_thread) {
-        pthread_create(&g_php_thread, NULL, php_worker_thread, NULL);
-        pthread_detach(g_php_thread);
+    if (!g_php_started) {
+        g_php_started = YES;
+        dispatch_async(dispatch_get_main_queue(), ^{ start_php(); });
     }
 }
 
@@ -2127,16 +2147,18 @@ int myphp_ios_poll_access_action(MyphpAccessAction *out) {
     if (!(generation & 1)) return;
     finish_resign_task(g_resign_generation);
     g_resign_generation = generation + 1;
-    // Keep the PHP worker running until its resign-active listeners have saved, even if iOS suspends the scene.
+    // Keep the app running until its resign-active listeners have saved, even if iOS suspends the scene.
     g_resign_task = [[UIApplication sharedApplication] beginBackgroundTaskWithName:@"MyPHP resign active" expirationHandler:^{
         finish_resign_task(generation + 1);
     }];
     atomic_store(&g_activity_generation, generation + 1);
+    phone_wake();
 }
 
 - (void)sceneDidBecomeActive:(UIScene *)scene {
     int generation = atomic_load(&g_activity_generation);
     if (!(generation & 1)) atomic_store(&g_activity_generation, generation + 1);
+    phone_wake();
     if (g_wants_keyboard && g_view) {
         myphp_ensure_keyboard_on_main(YES);
     }
@@ -2144,8 +2166,8 @@ int myphp_ios_poll_access_action(MyphpAccessAction *out) {
 
 - (void)sceneWillEnterForeground:(UIScene *)scene {
     g_app_paused = 0;
-    if (g_display_link) { g_display_link.paused = NO; }
-    g_needs_render = 1;
+    g_display_link.paused = !g_frame_pending;
+    request_update();
 }
 @end
 
@@ -2166,7 +2188,7 @@ int myphp_ios_poll_access_action(MyphpAccessAction *out) {
         g_network_is_cellular = nw_path_uses_interface_type(path, nw_interface_type_cellular);
         g_network_is_expensive = nw_path_is_expensive(path) || nw_path_is_constrained(path);
         g_network_changed = 1;
-        g_needs_render = 1;
+        request_update();
     });
     nw_path_monitor_start(g_path_monitor);
 
@@ -2176,12 +2198,12 @@ int myphp_ios_poll_access_action(MyphpAccessAction *out) {
     for (NSNotificationName name in @[UIContentSizeCategoryDidChangeNotification, UIAccessibilityReduceMotionStatusDidChangeNotification]) {
         [[NSNotificationCenter defaultCenter] addObserverForName:name object:nil queue:[NSOperationQueue mainQueue] usingBlock:^(NSNotification *n) {
             g_theme_changed = 1;
-            g_needs_render = 1;
+            request_update();
         }];
     }
     [[NSNotificationCenter defaultCenter] addObserverForName:NSCurrentLocaleDidChangeNotification object:nil queue:[NSOperationQueue mainQueue] usingBlock:^(NSNotification *n) {
         g_locale_changed = 1;
-        g_needs_render = 1;
+        request_update();
     }];
 
     [[NSNotificationCenter defaultCenter] addObserverForName:UIKeyboardWillShowNotification object:nil queue:[NSOperationQueue mainQueue] usingBlock:^(NSNotification *n) {
@@ -2193,7 +2215,7 @@ int myphp_ios_poll_access_action(MyphpAccessAction *out) {
     [[NSNotificationCenter defaultCenter] addObserverForName:UIKeyboardDidHideNotification object:nil queue:[NSOperationQueue mainQueue] usingBlock:^(NSNotification *n) {
         g_keyboard_presenting = 0;
         g_keyboard_height = 0.0f;
-        g_needs_render = 1;
+        request_update();
     }];
     [[NSNotificationCenter defaultCenter] addObserverForName:UIKeyboardWillChangeFrameNotification object:nil queue:[NSOperationQueue mainQueue] usingBlock:^(NSNotification *n) {
         CGRect end = [n.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue];
@@ -2202,7 +2224,7 @@ int myphp_ios_poll_access_action(MyphpAccessAction *out) {
         float h = (float)(CGRectGetMaxY(bounds) - CGRectGetMinY(localEnd));
         g_keyboard_height = h > 0 && h <= CGRectGetHeight(bounds) ? h : 0.0f; // off the bottom edge: hidden
         if (g_keyboard_height > 0.0f) { g_keyboard_presenting = 0; }
-        g_needs_render = 1;
+        request_update();
     }];
 
     // the window and PHP start as the scene connects (MyphpSceneDelegate): the SDK requires the scene life cycle
@@ -2217,6 +2239,7 @@ int myphp_ios_poll_access_action(MyphpAccessAction *out) {
 
 - (void)applicationDidReceiveMemoryWarning:(UIApplication *)application {
     g_memory_warning = 1;
+    phone_wake();
 }
 
 - (void)userNotificationCenter:(UNUserNotificationCenter *)center willPresentNotification:(UNNotification *)notification withCompletionHandler:(void (^)(UNNotificationPresentationOptions options))completionHandler {
@@ -2224,7 +2247,8 @@ int myphp_ios_poll_access_action(MyphpAccessAction *out) {
 }
 
 - (void)userNotificationCenter:(UNUserNotificationCenter *)center didReceiveNotificationResponse:(UNNotificationResponse *)response withCompletionHandler:(void (^)(void))completionHandler {
-    push_notif_click([response.notification.request.identifier UTF8String]);
+    NSString *ident = response.notification.request.identifier;
+    dispatch_async(dispatch_get_main_queue(), ^{ push_notif_click(ident.UTF8String); });
     completionHandler();
 }
 @end

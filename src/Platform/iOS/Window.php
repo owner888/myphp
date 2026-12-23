@@ -35,7 +35,15 @@ final class Window implements Platform\Window
     private int $touchDragAxes = 0; // what the press began on is dragged along (Runtime::dragAxesAt), known before the frame that takes its down
     /** A finger on a node dragged along one axis moved along it: the drag's, not the scroll's, until it lifts. */
     private bool $touchAxisTaken = false;
-    private int $longPressId = 0;
+    private ?int $longPressTimer = null;
+
+    private function cancelLongPress(): void
+    {
+        if ($this->longPressTimer !== null) {
+            \MyPHP\RunLoop::cancel($this->longPressTimer);
+            $this->longPressTimer = null;
+        }
+    }
     /** The touch opened a context menu: its moves and lift are the menu's (Runtime::$touchMenuFinger). */
     private bool $touchMenuHeld = false;
     /** @var list<array{0: int, 1: float, 2: float}> */
@@ -94,7 +102,6 @@ final class Window implements Platform\Window
         'titlebar' => 10,
     ];
 
-    private int $wakeId = 0;
     private mixed $touchEv = null, $inputEv = null, $accessAct = null;
     private mixed $safeTop = null, $safeBottom = null, $safeLeft = null, $safeRight = null;
 
@@ -134,7 +141,7 @@ final class Window implements Platform\Window
     {
         $this->frame = $frame;
         $this->afterPresent = $afterPresent;
-        // the launcher's MTKView, drawn by the one Metal renderer from PHP's thread (Metal::render), each frame the run loop asks for
+        // the launcher's MTKView, drawn by the one Metal renderer on the UI thread (Metal::render), on demand at display refresh
         $this->view = ObjC::import(iOS::ffi()->myphp_ios_get_view());
         $this->metal = Backend::metal();
         $this->metal->adopt($this->view);
@@ -160,7 +167,6 @@ final class Window implements Platform\Window
         $this->asked = true;
         $this->repaintOnly = $repaint;
         iOS::ffi()->myphp_ios_request_render();
-        $this->b->signal();
     }
 
     public function pollEvents(): void
@@ -378,13 +384,13 @@ final class Window implements Platform\Window
                 }
                 $this->requestFrame();
 
-                $pressId = ++$this->longPressId;
-                App::after(0.5, function () use ($pressId, $ptX, $ptY, $time) {
+                $this->cancelLongPress();
+                $this->longPressTimer = \MyPHP\RunLoop::timer(0.5, function () use ($ptX, $ptY, $time): void {
+                    $this->longPressTimer = null;
                     if (
                         $this->touchActive
                         && !$this->touchIsScrolling
                         && !$this->touchAxisTaken
-                        && $this->longPressId === $pressId
                     ) {
                         $input = $this->w->input;
                         if ($input !== null && $this->w->runtime?->hasContextMenuAt($ptX, $ptY)) { // a node with a menu: it opens, as UIKit's context menu on a long press, and the press is no tap
@@ -418,7 +424,7 @@ final class Window implements Platform\Window
                 }
                 $rt = $this->w->runtime;
                 if (hypot($ptX - $this->touchStartX, $ptY - $this->touchStartY) > 10.0) { // moved off: no long press (UILongPressGestureRecognizer's allowableMovement)
-                    ++$this->longPressId;
+                    $this->cancelLongPress();
                 }
                 if (
                     $this->touchInField
@@ -441,7 +447,7 @@ final class Window implements Platform\Window
                         if ($along > 8.0) {
                             $this->touchAxisTaken = true;
                             $undecided = false;
-                            ++$this->longPressId; // the swipe took the touch: no long press
+                            $this->cancelLongPress(); // the swipe took the touch: no long press
                         } elseif ($across > 8.0) {
                             $rt->cancelTouchPress(); // the move is the scroll's: below, as any touch moving on a container
                         } else {
@@ -482,6 +488,7 @@ final class Window implements Platform\Window
                 break;
 
             case 2: // touchesEnded
+                $this->cancelLongPress();
                 if (!$this->touchActive) {
                     break;
                 }
@@ -552,6 +559,7 @@ final class Window implements Platform\Window
                 break;
 
             case 3: // touchesCancelled
+                $this->cancelLongPress();
                 $this->editMenuTouch = null;
                 $this->touchMenuHeld = false;
                 $this->touchActive = false;
@@ -716,8 +724,10 @@ final class Window implements Platform\Window
 
     public function close(): void
     {
+        $this->cancelLongPress();
         self::$instance = null;
-        $this->b->quit();
+        $this->frame = null;
+        $this->w->closed();
     }
 
     public function isClosed(): bool
@@ -986,16 +996,6 @@ final class Window implements Platform\Window
             $arr[$i]->dark = $dark;
         }
         $f->myphp_ios_place_materials(\FFI::addr($arr[0]), $n);
-    }
-
-    public function wake(float $seconds, bool $repaint): void
-    {
-        $id = ++$this->wakeId;
-        App::after($seconds, function () use ($id, $repaint): void {
-            if ($this->wakeId === $id) {
-                $this->requestFrame(repaint: $repaint);
-            }
-        });
     }
 
     public function repaintAsked(): bool

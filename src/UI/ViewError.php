@@ -32,6 +32,8 @@ final class ViewError
             $view($c);
             self::$said = '';
             return $c;
+        } catch (\MyPHP\Platform\Android\TextFailure $e) {
+            throw $e; // the platform retries the frame; this isn't a broken view
         } catch (\Throwable $e) {
             $key = get_class($e) . $e->getMessage() . $e->getFile() . $e->getLine();
             if ($key !== self::$said) {

@@ -58,6 +58,18 @@ See [drawing](ui/drawing.md), [2D games](plugins/game.md) and [3D scenes](ui/sce
 
 The native application lifecycle and event loop drive frame requests, pointer and touch input, keyboard focus and text composition. PHP application callbacks are scheduled on the application's event loop; Fibers allow asynchronous operations without blocking UI updates. System dialogs, menus and other native services use the corresponding platform backend.
 
+The five platforms share one scheduler, not another event loop. A backlog
+of timers or deferred tasks is split across turns, without preempting
+individual callbacks. The PHP HTTP transport uses the same scheduling
+interface on all five platforms. Socket readiness comes from the main
+dispatch queue on macOS and iOS, GLib sources on Linux, Winsock messages
+on Windows and the main Looper on Android. See [App](app.md#one-thread)
+for the compatibility cases.
+
+The OS dispatches input and owns the display clock. MyPHP queues tasks, suspends Fibers for native replies and arms only the earliest delayed callback. Each window has at most one delayed frame request; an intervening frame or window close cancels it. Native presentation stays with the platform.
+
+On Android and iOS the system main thread owns a single long-lived Embed request. Notifications and one-shot deadlines deliver nonblocking turns; only requested `AChoreographer` / `CADisplayLink` refreshes present frames. A Fiber can suspend a task, not the UI loop. Native decoders may use system-managed workers; they do not enter PHP.
+
 See [app lifecycle](app.md), [input](ui/input.md), [text input](ui/text-input.md), and [menus](menus.md).
 
 ## Data, networking and media

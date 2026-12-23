@@ -54,7 +54,7 @@ final class Host
 
     public static function later(Closure $fn): void
     {
-        (self::$later ?? App::later(...))($fn);
+        self::$later === null ? App::after(0, $fn) : (self::$later)($fn);
     }
 
     public static function after(float $seconds, Closure $fn): void

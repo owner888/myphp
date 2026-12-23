@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Declarative;
 
 use Closure;
-use MyPHP\App;
+use MyPHP\Native\ViewTask;
 use MyPHP\UI\{Context, Node};
 
 /**
@@ -19,6 +19,8 @@ final class Lifecycle
     /** @var list<Closure> */
     private array $gone = [];
     private bool $noted = false;
+    /** @var array<int, ViewTask> by modifier position */
+    private array $tasks = [];
     /** @var array<int, mixed> the values onChange() saw last, by its place among the view's */
     private array $seen = [];
     private bool $targeted = false;
@@ -68,21 +70,47 @@ final class Lifecycle
         return $changed;
     }
 
-    /** Notes the lifecycle $events (kind, action) of $node, run as it appears. @internal @param list<array{0: string, 1: Closure}> $events */
+    /** Appear/disappear once per node; a task also restarts when its id changes. @internal */
     public static function note(Context $c, Node $node, array $events): void
     {
         $self = self::of($c, $node);
-        if ($self === null || $self->noted) {
+        if ($self === null) {
             return;
         }
+        $first = !$self->noted;
         $self->noted = true;
-        foreach ($events as [$kind, $action]) {
-            match ($kind) {
-                'appear' => $action(),
-                'task' => App::go($action),
-                'disappear' => $self->gone[] = $action,
-            };
+        foreach ($events as $index => [$kind, $action]) {
+            if ($kind === 'task') {
+                [$id, $fn] = $action;
+                $previous = $self->tasks[$index] ?? null;
+                if ($previous === null || $previous->id !== $id) {
+                    $previous?->cancel();
+                    $task = $self->tasks[$index] = new ViewTask($id);
+                    $task->start($fn);
+                    if (!$first) {
+                        $c->runtime?->invalidate();
+                    }
+                }
+            } elseif ($first && $kind === 'appear') {
+                $action();
+            } elseif ($first) {
+                $self->gone[] = $action;
+            }
         }
+        foreach ($self->tasks as $index => $task) {
+            if (($events[$index][0] ?? null) !== 'task') {
+                $task->cancel();
+                unset($self->tasks[$index]);
+            }
+        }
+    }
+
+    public function cancelTasks(): void
+    {
+        foreach ($this->tasks as $task) {
+            $task->cancel();
+        }
+        $this->tasks = [];
     }
 
     /** Whether $value, the $i-th onChange's, differs from what it was the frame before (not the first frame), as SwiftUI's onChange; the old value in $old. @internal */
@@ -142,6 +170,7 @@ final class Lifecycle
 
     public function __destruct()
     {
+        $this->cancelTasks();
         foreach ($this->gone as $fn) {
             $fn();
         }

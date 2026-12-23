@@ -338,7 +338,11 @@ final class Page
     private function emit(string $event, mixed ...$args): void
     {
         foreach ($this->listeners[$event] ?? [] as $fn) {
-            $fn(...$args);
+            if ($event === 'domReady' || $event === 'didFinishLoad') {
+                App::go($fn); // a page script may await a reply; decisions such as willNavigate stay synchronous
+            } else {
+                $fn(...$args);
+            }
         }
         UI\Reactive\Observer::sync();
     }
@@ -976,19 +980,22 @@ final class Page
         ) use (&$result, $code): void {
             if ($e === null || !str_starts_with($e, 'SyntaxError')) {
                 $result = [$r, $e]; // one that ran, and threw afterwards or went with the page, is not run twice
+                RunLoop::completed();
                 return;
             }
             if ($this->destroyed) {
                 $result = [null, 'myphp: the page is gone'];
+                RunLoop::completed();
                 return;
             }
             $this->web->callAsync(sprintf(self::EVAL_BODY, $code), function (?string $r, ?string $e) use (
                 &$result,
             ): void {
                 $result = [$r, $e];
+                RunLoop::completed();
             });
         });
-        App::wait(function () use (&$result): bool {
+        RunLoop::await(function () use (&$result): bool {
             return $result !== null || $this->destroyed;
         });
         if ($result === null) {
@@ -1249,9 +1256,10 @@ final class Page
             $opts->background,
             function (?string $pdf, ?string $error) use (&$result): void {
                 $result = [$pdf, $error];
+                RunLoop::completed();
             },
         );
-        App::wait(function () use (&$result): bool {
+        RunLoop::await(function () use (&$result): bool {
             return $result !== null || $this->destroyed;
         });
         if ($result === null) {
@@ -1266,8 +1274,9 @@ final class Page
         $result = null;
         $this->web->capture(function (?string $png, ?string $error) use (&$result): void {
             $result = [$png, $error];
+            RunLoop::completed();
         });
-        App::wait(function () use (&$result): bool {
+        RunLoop::await(function () use (&$result): bool {
             return $result !== null || $this->destroyed;
         });
         if ($result === null) {
@@ -1418,6 +1427,7 @@ final class Page
         }
         $this->endDocument();
         $this->destroyed = true;
+        RunLoop::completed();
         $this->web->close();
         $this->session?->detach(); // the last page of an ephemeral session takes its data with it
     }

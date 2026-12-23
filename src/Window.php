@@ -91,8 +91,7 @@ final class Window
     /** @var array<string, list<\Closure>> listeners by event */
     private array $listeners = [];
     private string $stateKey = '';
-    /** The last change of the window's state captured, which stateChanged() waits to settle for. */
-    private int $stateChange = 0;
+    private ?int $stateWake = null;
 
     public const EVENTS = [
         'close',
@@ -352,6 +351,16 @@ final class Window
         App::windowCreated($this);
     }
 
+    private ?int $frameWake = null;
+
+    private function cancelWake(): void
+    {
+        if ($this->frameWake !== null) {
+            RunLoop::cancel($this->frameWake);
+            $this->frameWake = null;
+        }
+    }
+
     /**
      * Draws a frame of native UI into $list, at the content's size of $width
      * by $height points: the view built and laid out,
@@ -361,6 +370,7 @@ final class Window
      */
     private function frame(UI\Content $content, DisplayList $list, float $width, float $height): void
     {
+        $this->cancelWake();
         $text = App::text();
         $n = $this->native;
         $t0 = hrtime(true);
@@ -529,7 +539,11 @@ final class Window
         } elseif ($every !== null) {
             $n->requestFrame($every, $this->runtime->repaints()); // at a drawing's rate (Painter::animationFrameRate), every so many refreshes; painting again alone when only drawings asked
         } elseif ($wake !== null) {
-            $n->wake($wake, $this->runtime->wakeRepaints());
+            $paintOnly = $this->runtime->wakeRepaints();
+            $this->frameWake = RunLoop::timer($wake, function () use ($paintOnly): void {
+                $this->frameWake = null;
+                $this->native->requestFrame(1, $paintOnly);
+            });
         }
         if ($stats = getenv('MYPHP_STATS')) {
             $this->stat($t0, $list, UI\FrameStats::summaryInterval($stats));
@@ -735,6 +749,11 @@ final class Window
         if ($this->destroyed) {
             return;
         }
+        $this->cancelWake();
+        if ($this->stateWake !== null) {
+            RunLoop::cancel($this->stateWake);
+            $this->stateWake = null;
+        }
         unset(self::$open[$this->id]);
         $this->destroyed = true;
         self::$closingParents++; // its children close with it; the last window is reported once they all are
@@ -744,6 +763,9 @@ final class Window
             }
         }
         self::$closingParents--;
+        foreach ($this->runtime?->lifecycles ?? [] as $life) {
+            $life->cancelTasks();
+        }
         foreach ($this->runtime?->windowListeners ?? [] as $listen) {
             $listen('closed');
         } // the view's own (a player's plugins unloaded)
@@ -1410,14 +1432,15 @@ final class Window
     /** Captures the window's state once it stopped changing for 0.3 s: zooming and full screen transitions resize it on the way. */
     private function stateChanged(): void
     {
-        if ($this->stateKey === '') {
+        if ($this->destroyed || $this->stateKey === '') {
             return;
         }
-        $n = ++$this->stateChange;
-        App::after(0.3, function () use ($n): void {
-            if ($n === $this->stateChange && !$this->destroyed) {
-                $this->captureState();
-            }
+        if ($this->stateWake !== null) {
+            RunLoop::cancel($this->stateWake);
+        }
+        $this->stateWake = RunLoop::timer(0.3, function (): void {
+            $this->stateWake = null;
+            $this->captureState();
         });
     }
 

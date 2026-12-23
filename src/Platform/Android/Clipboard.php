@@ -44,13 +44,13 @@ final class Clipboard implements Platform\Clipboard
     {
         $f = Android::ffi();
         $buf = $f->new('char[65536]');
-        $len = $f->myphp_clipboard_get_text($buf, 65536);
+        $len = \MyPHP\RunLoop::main(static fn() => $f->myphp_clipboard_get_text($buf, 65536));
         return $len > 0 ? \FFI::string($buf, $len) : '';
     }
 
     public function writeText(string $text): void
     {
-        Android::ffi()->myphp_clipboard_set_text($text);
+        \MyPHP\RunLoop::main(static fn() => Android::ffi()->myphp_clipboard_set_text($text));
     }
 
     public function readHTML(): string

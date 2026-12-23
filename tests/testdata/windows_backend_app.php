@@ -1,7 +1,7 @@
 <?php
 
 // An app on the Windows backend without windows (windows_backend_test.php): the event loop
-// (ready, later, timers in order, a wait turning the loop), the paths, the displays, the
+// (ready, later, timers in order, a wait suspending the task), the paths, the displays, the
 // appearance and preferences, the languages and regional formats, the clipboard, power, the
 // shell. Prints JSON and quits.
 declare(strict_types=1);
@@ -45,6 +45,24 @@ App::whenReady(function () use (&$r, $at) {
         }); // by reference: an arrow function would keep the false it saw
         $r['waited'] = round(microtime(true) - $start, 2);
         $at('waited');
+        // Exercise the hidden window's real WSAAsyncSelect notification. No external server or DNS.
+        $scheduler = \MyPHP\Net\Async\Loop::scheduler();
+        $r['streamScheduler'] = $scheduler instanceof \MyPHP\Net\StreamScheduler;
+        if ($r['streamScheduler']) {
+            [$reader, $writer] = stream_socket_pair(STREAM_PF_INET, STREAM_SOCK_STREAM, 0);
+            $read = $scheduler->onReadable($reader, static function ($stream) use (&$r, $scheduler, &$read): void {
+                $r['socket'] = fread($stream, 2);
+                $scheduler->cancel($read);
+                \MyPHP\RunLoop::completed();
+            });
+            App::later(static fn() => fwrite($writer, 'ok'));
+            \MyPHP\RunLoop::await(static function () use (&$r): bool {
+                return isset($r['socket']);
+            }, 2);
+            $scheduler->cancel($read);
+            fclose($reader);
+            fclose($writer);
+        }
         $r['userData'] = App::path(PathName::UserData);
         $r['appData'] = getenv('APPDATA');
         $r['displays'] = array_map(fn($d) => [
@@ -114,7 +132,7 @@ $b = App::backend();
 $at('the backend');
 $b->init(\MyPHP\ActivationPolicy::Regular);
 $at('init');
-$b->timer(0, fn() => $at('the queue turns'));
-$b->timer(0.05, fn() => $at('a timer fires'));
+\MyPHP\RunLoop::timer(0, fn() => $at('the queue turns'));
+\MyPHP\RunLoop::timer(0.05, fn() => $at('a timer fires'));
 App::run();
 $at('the loop ended');

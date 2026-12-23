@@ -164,9 +164,9 @@ final class Backend implements Platform\Backend
         $this->darwinApp()->signal();
     }
 
-    public function timer(float $seconds, \Closure $fn): void
+    public function armTimer(?int $at): void
     {
-        $this->darwinApp()->timer($seconds, $fn);
+        $this->darwinApp()->armTimer($at);
     }
 
     public function step(): void

@@ -17,10 +17,10 @@ Ipc::bind(new Notes());                 // services the frontend calls
 App::whenReady(function () {            // once the app has launched
     new Window(new WindowOptions(url: '/'));
 });
-App::run();                             // the event loop, until the app quits
+App::run();                             // last statement: hand the UI to the system
 ```
 
-`App::run()` runs the native event loop and returns when the app quits.
+On desktop `App::run()` runs the native event loop until quit. Android and iOS already have a running UI loop: `run()` registers callbacks and returns to the host. Keep it last. Move any cleanup after `run()` to `App::onQuit()` and save important changes on resign-active, since a phone can reclaim a background process without a quit notification.
 Windows exist only once the app is ready: create them in `whenReady()`.
 
 Before `run()`, the script sets the app up: it binds services, handles
@@ -49,6 +49,20 @@ in development it is `DEBUG`, built for production `WARNING`.
 
 ## One thread
 
+All five platforms use the system UI loop. MyPHP shares one scheduler for deferred work, Fiber waits and timer deadlines. Timers with equal deadlines run in registration order, and a timer scheduled by a timer cannot run in that same batch. Only the earliest deadline needs a native wake.
+
+Large batches of due timers and `App::later()` callbacks yield to the OS
+between callbacks. Pending timers remain cancellable, and older deferred
+work stays ahead of callbacks queued during the batch. This is cooperative:
+a long callback doing synchronous work still blocks the UI.
+
+Start HTTP requests from `App::whenReady()` or a later task. By default
+the PHP transport waits for native socket notifications on desktop and
+mobile. If a standalone network loop was already selected before launch,
+or a desktop PHP build lacks the required stream exports, the framework
+logs a warning and uses the compatibility path. Command-line scripts
+without `App::run()` continue to drive their own requests.
+
 PHP runs the app on one thread, the main one, which also draws the UI:
 
 - Event listeners, such as a window's `close` or `App::onActivate()`, menu
@@ -58,16 +72,29 @@ PHP runs the app on one thread, the main one, which also draws the UI:
   `App::go()`: what waits in it (an HTTP request of `MyPHP\Http`, see
   [from PHP or native UI](plugins/fetch.md); an
   image decoding) suspends the fiber and lets the app draw and take events
-  until it resumes. Outside a fiber, `App::wait($until)` turns the run loop
-  until `$until()` is true, asking it again at least every 50 ms, so a
-  condition only time makes true ends in time. The fetch plugin's requests
+  until it resumes. In a running app, `App::wait($until)` tests a predicate
+  without recursively processing events. A pending wait outside a Fiber
+  throws `LogicException`. `Button` and menu actions, `whenReady`, `after`,
+  and `Page`'s `domReady` and `didFinishLoad` listeners run in tasks.
+  From other callbacks use `App::go()` for work that waits. Synchronous
+  I/O and CPU work still block the UI. The fetch plugin's requests
   are the page's and do not wait in PHP: a bound method that returns a
   `Generator` streams each value a turn of the run loop apart. SQLite
   (`Sqlite::open()`) is synchronous: a query runs to its end on the main
   thread. `MyPHP\Process` runs a program without waiting (see
   [processes](native.md#processes)).
-- `App::later($fn)` runs a function on the next turn of the run loop, and
-  `App::after($seconds, $fn)` after a delay.
+- `App::later($fn)` runs a short callback on the original main stack on
+  the next turn. Use it for raw Android JNI. For a deferred task that
+  may wait for a dialog, HTTP or a page script, use `App::after(0, $fn)`;
+  `App::after($seconds, $fn)` starts the same kind of task after a delay.
+  Keep its integer return value and pass it to `App::cancelTimer($id)` to
+  prevent a pending callback from starting. Cancelling twice is safe.
+  It does not interrupt a running callback.
+- Deferred callbacks, timer callbacks and tasks resumed for native replies
+  are independent. An uncaught exception in one is logged under `runloop`;
+  the rest of the batch still runs. Catch expected failures in your task.
+  For a [view task](ui/views.md#lifecycle), check `App::isTaskCancelled()`
+  before applying a late result.
 
 ## Lifecycle
 
@@ -81,9 +108,9 @@ PHP runs the app on one thread, the main one, which also draws the UI:
 | `onWindowAllClosed($fn)` | the last window closed, unless the app is quitting |
 | `onBeforeQuit(fn(QuitEvent $e))` | a quit started, before the windows close; `$e->cancel()` cancels it |
 | `onWillQuit(fn(QuitEvent $e))` | every window has closed and the app is about to quit; it can still be canceled |
-| `onQuit($fn)` | the event loop stopped, right before `run()` returns |
+| `onQuit($fn)` | normal shutdown, before the application releases PHP |
 
-On iOS, synchronous resign-active listeners run on the PHP worker with a
+On iOS, synchronous resign-active listeners run on the main thread with a
 short UIKit background task to finish saving before suspension. Return
 promptly; this does not provide indefinite background execution.
 

@@ -22,7 +22,7 @@ use RuntimeException;
  * shown, or, before there is one, that of a hidden web view in the app's
  * window, made for it and closed once a page shows. Each call waits for
  * WebView2's completion handler, the message loop turning meanwhile
- * (App::wait). WebView2 changes cookies after its calls return, so a
+ * (RunLoop::await). WebView2 changes cookies after its calls return, so a
  * change waits till GetCookies sees it.
  *
  * @internal App
@@ -41,7 +41,7 @@ final class WebsiteData
     /** Seconds WebView2 is waited for to answer a call, after which the call fails: one that never answers (a runtime gone wrong) holds no app. */
     private const ANSWER = 15;
 
-    /** The calls waiting for WebView2's answer, in App::wait's nested loops. */
+    /** Tasks waiting for WebView2's answer; keep the hidden view open until all finish. */
     private static int $waiting = 0;
 
     private static ?FFI $f = null;
@@ -243,6 +243,7 @@ final class WebsiteData
                 $result = Com::addRef(Com::typed(self::f(), $b, 'void *')); // held: WebView2 releases it once the handler returns
             }
             $done = true;
+            \MyPHP\RunLoop::completed();
         });
         \MyPHP\Logger::debug("{$what}…", 'windows');
         self::$waiting++;
@@ -251,10 +252,9 @@ final class WebsiteData
             if ($hr < 0) {
                 throw new RuntimeException(sprintf('%s failed (HRESULT 0x%08X)', $what, $hr & 0xFFFFFFFF));
             }
-            $deadline = microtime(true) + self::ANSWER;
-            App::wait(function () use (&$done, $deadline): bool {
-                return $done || microtime(true) > $deadline;
-            }); // by reference: an arrow function keeps the false it was made with
+            \MyPHP\RunLoop::await(static function () use (&$done): bool {
+                return $done;
+            }, self::ANSWER); // by reference: an arrow function keeps the false it was made with
         } finally {
             self::$waiting--;
         }
@@ -274,7 +274,7 @@ final class WebsiteData
      */
     private static function closeLater(CData $c, CData $v): void
     {
-        App::backend()->timer(0.1, static function () use ($c, $v): void {
+        \MyPHP\RunLoop::timer(0.1, static function () use ($c, $v): void {
             if (self::$waiting > 0) {
                 self::closeLater($c, $v);
                 return;
@@ -328,11 +328,11 @@ final class WebsiteData
                 &$made,
             ): void {
                 [$made, $why, $done] = [$c === null ? null : [$c, $v], $error, true];
+                \MyPHP\RunLoop::completed();
             });
-            $deadline = microtime(true) + self::ANSWER;
-            App::wait(function () use (&$done, $deadline): bool {
-                return $done || microtime(true) > $deadline;
-            });
+            \MyPHP\RunLoop::await(static function () use (&$done): bool {
+                return $done;
+            }, self::ANSWER);
             $why = $done ? $why : 'WebView2 did not answer in ' . self::ANSWER . ' s';
             \MyPHP\Logger::debug('cookies: the hidden web view ' . ($why ?? 'made'), 'windows');
             if ($made === null) {

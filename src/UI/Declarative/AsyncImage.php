@@ -87,7 +87,7 @@ final class AsyncImage extends View
         }
         if ($url !== '' && !isset(self::$loading[$url]) && !isset(self::$failed[$url])) {
             self::$loading[$url] = true;
-            $rt = $c->runtime;
+            $rt = $c->runtime === null ? null : \WeakReference::create($c->runtime);
             $max = $this->maxSize;
             App::go(static function () use ($url, $max, $rt): void {
                 try {
@@ -104,7 +104,7 @@ final class AsyncImage extends View
                     self::$failed[$url] = $e->getMessage();
                 } finally {
                     unset(self::$loading[$url]);
-                    $rt?->requestFrame?->__invoke();
+                    $rt?->get()?->requestFrame?->__invoke();
                 }
             });
         }

@@ -100,7 +100,9 @@ namespace MyPHP\Tests;
         $r['events'],
         'the loop: ready, what later() queued, the timers by their time',
     );
-    check($r['waited'] >= 0.09 && $r['waited'] < 1, "a wait turns the loop till a timer ends it ({$r['waited']} s)");
+    check($r['waited'] >= 0.09 && $r['waited'] < 1, "a wait suspends the task until a timer ends it ({$r['waited']} s)");
+    check($r['streamScheduler'] ?? false, 'the bundled PHP stream bridge is available on Windows');
+    same('ok', $r['socket'] ?? null, 'Winsock readiness resumes a task via the existing window');
     same($r['appData'] . '\\BackendTest', $r['userData'], 'the user data in the roaming AppData');
     check(
         count($r['displays']) >= 1 && array_filter($r['displays'], fn(array $d) => $d['primary']) !== [],

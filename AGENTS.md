@@ -30,6 +30,8 @@ Entry point for coding agents and contributors. `docs/architecture.md` has the r
     With authorization to publish Runtime assets, use `.github/workflows/phone-runtimes.yml` (`desktop` for macOS/Linux micro, `phones` for Android/iOS Embed, `all` only if both are affected). Check cache invalidation when an archive keeps its name. Verify the target CI smoke tests and the downloaded assets (SHA-256 and any applicable compatibility marker) before reporting them updated. Previously distributed apps need repackaging to pick up a new bundled Runtime. For target selection, cache checks, and release evidence, use the internal [Runtime maintenance skill](bin/skills/myphp-runtime-maintenance/SKILL.md).
 22. **Keep repository skills in `bin/skills/`.** Link contributor skills from this file. Do not create `.agent/`, `.agents/`, or `.claude/` at the repository root, or add tool-specific skill symlinks, unless the developer explicitly requests it. The global `myphp install-skills` command is unchanged.
 
+23. **One system UI event loop, no private PHP thread.** All five platforms share `src/RunLoop.php` (deferred work, deadlines, Fiber waits); only the OS dispatches native UI events. `Net/StreamScheduler.php` adapts the shared network stack to native socket notifications. Desktop stream descriptors use exported PHP APIs, never private layout offsets. The phone Embed ABI stays in `Platform/PhoneHost.php`. Never pump a nested loop to wait; suspend a Fiber, keep rendering and JNI on the native stack. Do not add `pthread_create` or ad hoc threads unless a blocking operation truly cannot use a system async API or shared pool; document the necessity and lifetime first.
+
 ## What this is
 
 A 5-platform native application and 2D/3D game framework for PHP 8.4+ / 8.5 with SwiftUI-style declarative views: windows and mobile screens with native UI and 3D scenes drawn on the GPU (Metal, Direct3D 11, OpenGL 3.3, OpenGL ES 3.0) or a system WebView, reaching the OS through `ext-ffi` and direct JNI (`myphp ffigen` / `myphp jnigen`). No custom PHP C extension required.
@@ -141,8 +143,7 @@ docs/              the guides (docs/ui/README.md: native UI, examples run by tes
 - **FFI discipline**: one FFI instance per bridge (structs are not shared
   across instances; foreign pointers pass `ObjC::import`); `objc_msgSend`
   cast per "ret:args" signature (`ObjC::MAP`), never variadic; callbacks
-  kept alive in holder structs; blocks via `ObjC::block`; `App::wait` makes a
-  block-delivered result synchronous; PHP is entered on the main thread only.
+  kept alive in holder structs; blocks via `ObjC::block`; `RunLoop::completed` wakes tasks waiting for native replies without reentry; PHP is entered on the main thread only.
   `FFI::new/cast/type` only on an instance (static: deprecated since 8.3);
   a pointer's address is `Mem::addr`, never a cast of `void*` to an integer (it reads through it); a slot
   for a pointer is an `unsigned long` of it (`->cdata` takes none); no `?:` on a maybe-`"0"` string (`mb_chr`, `substr`, `basename`).

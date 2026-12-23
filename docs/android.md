@@ -22,7 +22,7 @@ Android uses AAudio through FFI for the shared PHP audio mixer. Synthesized PCM,
 
 ## Embedded web views
 
-Android supports `Window::newWebView()` in a native window and `WebView($view)` in its declarative content. Create and load the page from `App::whenReady()`; native page operations and changed placements run in order on the Android PHP thread's original stack. Embedded views are rectangular system overlays clipped to the visible native layout rectangle without resizing the browser viewport. The activity pauses and resumes all of its WebViews, including embedded pages. A focused, visible browser receives hardware keys through Android's normal dispatch; touching the native surface returns focus to PHP. Native popovers over them are not supported yet.
+Android supports `Window::newWebView()` in a native window and `WebView($view)` in its declarative content. Create and load the page from `App::whenReady()`; native page operations and changed placements run in order on the main Looper thread's native stack. Embedded views are rectangular system overlays clipped to the visible native layout rectangle without resizing the browser viewport. The activity pauses and resumes all of its WebViews, including embedded pages. A focused, visible browser receives hardware keys through Android's normal dispatch; touching the native surface returns focus to PHP. Native popovers over them are not supported yet.
 
 ### HTML-only main window
 
@@ -31,6 +31,10 @@ Android supports `Window::newWebView()` in a native window and `WebView($view)` 
 ## Keeping the display awake
 
 Call `App::setIdleTimerDisabled(true)` in `App::whenReady()` for games or benchmarks, and set it to false when no longer needed. The Android window's `FLAG_KEEP_SCREEN_ON` applies while visible; no extra permission or global power setting is needed. See [Power](native.md#power).
+
+## Main Looper
+
+The Activity hosts one PHP request on the main Looper. Input, socket readiness and the next timer deadline wake it; only a requested `AChoreographer` callback presents a frame. Framework JNI calls from a Fiber must switch back to the main stack. Use `MyPHP\Native\Jni::onMain($fn)` for a batch of raw JNI calls that must return a value or throw back into the task. For a short fire-and-forget call use `App::later()`. `Jni::ffi()` rejects direct access in a Fiber. Never invoke Java on a Fiber stack. A failed text JNI call is not a blank glyph: the renderer logs it, abandons that frame and requests one retry at the next refresh.
 
 ## Diagnose native text stack overflow
 
@@ -44,7 +48,7 @@ MYPHP_ANDROID_STACK_PROBE=1 MYPHP_ANDROID_JIT=0 myphp build -platform android/ar
 
 Use `-debug` on both builds to compare debuggable packages. In the `MyPHP`
 logcat tag, look for `Stack probe:` and any Java exception that follows. The
-probe keeps the normal pthread stack size and logs that size on startup.
+probe reads the existing UI thread stack bounds without changing its size.
 It reports new minimum `remaining_bytes` at sampled boundaries and before
 text shaping or rasterization, tagged with `build`, `toast`, `layout`,
 `paint` or `other`; exceptions are always sampled. The number is the

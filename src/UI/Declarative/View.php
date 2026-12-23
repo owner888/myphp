@@ -550,18 +550,7 @@ abstract class View
     /** Runs $action in a fiber (App::go) as the view appears, and again when $id changes, as SwiftUI's task(id:): what waits in it (URLSession, an image) lets the app run. */
     public function task(Closure $action, mixed $id = null): static
     {
-        $this->events[] = ['task', $action];
-        if ($id !== null) {
-            $this->events[] = [
-                'change',
-                [
-                    $id,
-                    static function () use ($action): void {
-                        \MyPHP\App::go($action);
-                    },
-                ],
-            ];
-        }
+        $this->events[] = ['task', [$id, $action]];
         return $this;
     }
 

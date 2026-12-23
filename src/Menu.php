@@ -410,8 +410,7 @@ final class Menu
         }
         self::performRole($it->role, $w);
         if ($it->click !== null) {
-            ($it->click)($it, $w);
-            UI\Reactive\Observer::sync();
+            App::go(static fn() => ($it->click)($it, $w));
         }
     }
 

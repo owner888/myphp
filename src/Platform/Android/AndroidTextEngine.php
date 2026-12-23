@@ -190,6 +190,10 @@ final class AndroidTextEngine implements Engine
     /** $runes shaped on one line, kept by their text and font (TextRunShaper). */
     private function line(array $runes, Style $style, bool $rtl): array
     {
+        if (\Fiber::getCurrent() !== null) {
+            $args = func_get_args();
+            return \MyPHP\RunLoop::main(fn() => $this->line(...$args));
+        }
         if ($runes === []) {
             return [];
         }
@@ -217,17 +221,7 @@ final class AndroidTextEngine implements Engine
         $n = $f->myphp_shape_text($text, $size, $fontStyle, $buf, 2048);
 
         if ($n < 4) {
-            $adv = $size * 0.5;
-            $glyphs = [];
-            $pen = 0.0;
-            foreach ($runes as $idx => $r) {
-                $glyphs[] = new Glyph($font, $r, $size, $pen, 0.0, $adv, $idx, $idx, $rtl);
-                $pen += $adv;
-            }
-            $run = ['font' => $font, 'start' => 0, 'end' => count($runes), 'glyphs' => $glyphs];
-            return self::copied(
-                $this->shapeCache[$cacheKey] = [['start' => 0, 'end' => count($runes), 'runs' => [$run]]],
-            );
+            throw new TextFailure('Android shapeText returned no metrics');
         }
 
         $ascent = (float) $buf[1];

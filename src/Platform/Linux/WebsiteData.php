@@ -19,7 +19,7 @@ use RuntimeException;
  * WebKitWebsiteDataManager clears, and content rules compiled into
  * WebKitUserContentFilters a WebKitUserContentFilterStore keeps. Each
  * call waits for WebKit's GAsyncReadyCallback, the main loop turning
- * meanwhile (App::wait).
+ * meanwhile (RunLoop::await).
  *
  * @internal App, WebView
  */
@@ -387,9 +387,10 @@ final class WebsiteData
                 $error = $e; // thrown after, never out of the callback
             }
             $done = true;
+            \MyPHP\RunLoop::completed();
         };
         $start(self::$ready->fn, $f->cast('void*', $key));
-        App::wait(function () use (&$done): bool {
+        \MyPHP\RunLoop::await(function () use (&$done): bool {
             return $done;
         });
         if ($error !== null) {

@@ -63,6 +63,10 @@ final class Fonts implements Platform\Fonts
 
     public function shape(string $text, float $size, int $style = 0): array
     {
+        if (\Fiber::getCurrent() !== null) {
+            $args = func_get_args();
+            return \MyPHP\RunLoop::main(fn() => $this->shape(...$args));
+        }
         if ($text === '') {
             return ['width' => 0.0, 'ascent' => 0.0, 'descent' => 0.0, 'glyphs' => [], 'carets' => [0.0]];
         }
@@ -74,14 +78,7 @@ final class Fonts implements Platform\Fonts
         $n = $f->myphp_shape_text($text, $size, $style, $buf, 4096);
 
         if ($n < 4) {
-            $w = mb_strlen($text) * $size * 0.5;
-            return [
-                'width' => $w,
-                'ascent' => $size * 0.8,
-                'descent' => $size * 0.2,
-                'glyphs' => [],
-                'carets' => [0.0, $w],
-            ];
+            throw new TextFailure('Android shapeText returned no metrics');
         }
 
         $width = (float) $buf[0];
@@ -144,6 +141,10 @@ final class Fonts implements Platform\Fonts
         bool $cutOut = false,
         float $dx = 0.0,
     ): ?array {
+        if (\Fiber::getCurrent() !== null) {
+            $args = func_get_args();
+            return \MyPHP\RunLoop::main(fn() => $this->rasterize(...$args));
+        }
         $emptyKey = "$fontId:$glyph";
         if (isset($this->emptyGlyphs[$emptyKey])) {
             return null;
@@ -163,6 +164,9 @@ final class Fonts implements Platform\Fonts
 
         $len = $f->myphp_rasterize_glyph($glyph, $targetPx, $cfg['style'], $metrics, $pixels, 262144);
 
+        if ($len < 0) {
+            throw new TextFailure('Android rasterizeGlyph failed');
+        }
         $w = (int) $metrics[0];
         $h = (int) $metrics[1];
         $ox = (int) $metrics[2];

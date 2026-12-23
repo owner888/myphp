@@ -8,6 +8,7 @@ use Closure;
 use MyPHP\{MessageOptions, MessageResult, OpenDialogOptions, SaveDialogOptions, Window};
 use MyPHP\Native\iOS;
 use MyPHP\Platform;
+use MyPHP\RunLoop;
 use MyPHP\Platform\FileTypes;
 use MyPHP\Platform\Unsupported;
 
@@ -21,12 +22,9 @@ final class Dialogs implements Platform\Dialogs
 {
     private static int $nextCallbackId = 1;
 
-    public function __construct(
-        private readonly Backend $b,
-    ) {}
-
     public function message(MessageOptions $o, array $buttons, int $cancel): MessageResult
     {
+        RunLoop::task();
         $id = self::$nextCallbackId++;
         $title = $o->title !== '' ? $o->title : $o->message;
         $detail = $o->title !== '' ? $o->detail : ($o->detail !== '' ? $o->detail : $o->message);
@@ -55,16 +53,13 @@ final class Dialogs implements Platform\Dialogs
             $id,
         );
 
-        // Spin run loop until user taps a button in UIAlertController
         $result = -1;
-        while (($result = $f->myphp_ios_get_dialog_result($id)) < 0) {
-            $this->b->step();
-        }
+        RunLoop::await(static function () use ($f, $id, &$result): bool {
+            $result = $f->myphp_ios_get_dialog_result($id);
+            return $result >= 0;
+        });
 
-        return new MessageResult(
-            response: max(0, $result),
-            checkbox: false,
-        );
+        return new MessageResult($result, false);
     }
 
     public function prompt(
@@ -89,6 +84,7 @@ final class Dialogs implements Platform\Dialogs
         }
         $ext = FileTypes::extensions($o->filters);
         $photos = FileTypes::mediaOnly($ext);
+        RunLoop::task();
         $id = self::$nextCallbackId++;
         $f = iOS::ffi();
         $n = count($ext);
@@ -101,9 +97,7 @@ final class Dialogs implements Platform\Dialogs
         }
         $f->myphp_ios_pick_files(\FFI::addr($arr[0]), $n, $o->multiple ? 1 : 0, $photos ? 1 : 0, $id);
         $buf = $f->new('char[65536]');
-        while ($f->myphp_ios_take_files_result($id, $buf, 65536) < 0) {
-            $this->b->step();
-        }
+        RunLoop::await(static fn() => $f->myphp_ios_take_files_result($id, $buf, 65536) >= 0);
         $answer = \FFI::string($buf);
         if ($answer !== '' && $answer[0] === '!') {
             throw new \RuntimeException('file dialog: ' . substr($answer, 1));

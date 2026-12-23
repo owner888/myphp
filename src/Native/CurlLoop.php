@@ -8,7 +8,7 @@ use Closure;
 use FFI;
 use FFI\CData;
 use Fiber;
-use MyPHP\App;
+use MyPHP\{App, RunLoop};
 
 /**
  * Transfers of libcurl the run loop drives as their sockets are ready, on
@@ -23,7 +23,7 @@ use MyPHP\App;
  *
  * waitUntil() waits for what a transfer brings: in a fiber of the app's, the
  * fiber waits (App::go), resumed once what it waits for came, looked at as
- * each socket's data is read; outside one, the run loop turns meanwhile.
+ * each socket's data is read. A running UI cannot wait outside a task.
  *
  * @internal Media\HttpBytes, MyPHP\Http
  */
@@ -58,6 +58,7 @@ final class CurlLoop
     /** The callbacks' holders, kept for the process; the timer asked for last. */
     private static ?CData $holders = null;
     private static int $timer = 0;
+    private static ?int $deadline = null;
     private static int $running = 0;
     /** @var list<array{0: Closure(): bool, 1: Fiber}> the fibers waiting, each for what it waits for */
     private static array $waiters = [];
@@ -88,13 +89,22 @@ final class CurlLoop
         };
         self::$holders->timer = static function ($multi, int $ms, $user): int {
             $id = ++self::$timer;
+            if (self::$deadline !== null) {
+                RunLoop::cancel(self::$deadline);
+                self::$deadline = null;
+            }
             if ($ms >= 0) {
                 $run = static function () use ($id): void {
                     if (self::$timer === $id) {
+                        self::$deadline = null;
                         self::act(self::SOCKET_TIMEOUT, 0);
                     }
                 };
-                $ms === 0 ? App::later($run) : App::after($ms / 1000, $run);
+                if ($ms === 0) {
+                    App::later($run);
+                } else {
+                    self::$deadline = RunLoop::timer($ms / 1000, $run);
+                }
             }
             return 0;
         };
@@ -124,7 +134,13 @@ final class CurlLoop
     /** Watches socket $fd for what curl waits for ($what, CURL_POLL_*), or lets it go. */
     private static function watch(int $fd, int $what): void
     {
-        if (App::isAndroid() || App::isIOS()) { // no loop of the system's runs PHP's callbacks there: the backend polls
+        if (App::isAndroid() || App::isIOS()) {
+            $mask = $what === self::POLL_REMOVE ? 0 : $what;
+            if (App::isAndroid()) {
+                Android::ffi()->myphp_watch_socket($fd, $mask);
+            } else {
+                iOS::ffi()->myphp_ios_watch_socket($fd, $mask);
+            }
             if ($what === self::POLL_REMOVE) {
                 unset(self::$sockets[$fd]);
             } else {
@@ -155,16 +171,11 @@ final class CurlLoop
         self::arm($fd);
     }
 
-    /**
-     * @internal The mobile backends, every step of their run loop (Android's ALooper is the launcher's, iOS's main run loop
-     * another thread's: neither runs PHP's callbacks): the sockets ready for what curl waits for, told to curl, no waiting.
-     */
-    public static function pollSockets(): void
+    /** @internal One fd notified by the main Looper or dispatch. Recheck after cancellation or fd reuse. */
+    public static function socketReady(int $fd): void
     {
-        foreach (array_keys(self::$sockets) as $fd) { // act may take a socket off the list, or watch it anew
-            if (isset(self::$sockets[$fd]) && ($events = self::ready($fd, self::$sockets[$fd])) !== 0) {
-                self::act($fd, $events);
-            }
+        if (isset(self::$sockets[$fd]) && ($events = self::ready($fd, self::$sockets[$fd])) !== 0) {
+            self::act($fd, $events);
         }
     }
 
@@ -339,7 +350,7 @@ final class CurlLoop
             return;
         }
         self::$polling = true;
-        App::after(self::POLL, static function (): void {
+        RunLoop::timer(self::POLL, static function (): void {
             self::$polling = false;
             self::look();
             self::wake();
@@ -353,8 +364,7 @@ final class CurlLoop
      * Acts on the sockets that are ready though their descriptor told nothing (macOS). A descriptor armed again now and
      * then never fires, its socket readable: seen with eight transfers multiplexed on one HTTP/2 connection, one stall in
      * a few hundred requests, all of them standing still until the descriptor was armed once more. Why CFFileDescriptor
-     * loses that arming is not known; poll(2) tells the state whatever the descriptor did, as it is all the phones have
-     * (pollSockets), so the fibers' tick looks, and a transfer waits POLL seconds at most for it.
+     * loses that arming is not known; poll(2) tells the state whatever the descriptor did, so the fibers' tick looks, and a transfer waits POLL seconds at most for it.
      */
     private static function look(): void
     {
@@ -454,8 +464,7 @@ final class CurlLoop
      * Waits until $done() holds, the transfers going on: in a fiber of the
      * running app, the fiber (App::go), looked at as transfers move and
      * every POLL seconds (what it waits for may be no transfer's: a child
-     * process's end, yt-dlp's); outside one, the run loop turning
-     * (App::wait); without the app, pump().
+     * process's end, yt-dlp's); without the app, pump().
      */
     public static function waitUntil(Closure $done): void
     {

@@ -70,6 +70,9 @@ final class Dialogs implements Platform\Dialogs
         if ($parent === null) {
             return ObjC::msg('l:', $panel, 'runModal');
         }
+        \MyPHP\RunLoop::task();
+        // The caller reads the panel's URLs after resumption, in a different autorelease pool.
+        ObjC::msg('p:', $panel, 'retain');
         $response = null;
         ObjC::msg(
             'v:pp',
@@ -78,11 +81,13 @@ final class Dialogs implements Platform\Dialogs
             $parent->nativeHandle(),
             ObjC::block('l', function (int $r) use (&$response) {
                 $response = $r;
+                \MyPHP\RunLoop::completed();
             }),
         );
-        App::wait(function () use (&$response) {
+        \MyPHP\RunLoop::await(function () use (&$response) {
             return $response !== null;
         }); // by reference: an arrow function would keep the null it was made with
+        ObjC::msg('p:', $panel, 'autorelease');
         return $response;
     }
 
@@ -150,10 +155,14 @@ final class Dialogs implements Platform\Dialogs
             ObjC::msg('v:p', $box, 'setTitle:', ObjC::str($o->checkboxLabel));
             ObjC::msg('v:l', $box, 'setState:', $o->checkboxChecked ? 1 : 0);
         }
-        $code = self::runAlert($alert, $o->parent, $cancel);
-        $checked =
-            $o->checkboxLabel !== '' && ObjC::msg('l:', ObjC::msg('p:', $alert, 'suppressionButton'), 'state') === 1;
-        return new MessageResult($code - self::FIRST_BUTTON, $checked);
+        try {
+            $code = self::runAlert($alert, $o->parent, $cancel);
+            $checked =
+                $o->checkboxLabel !== '' && ObjC::msg('l:', ObjC::msg('p:', $alert, 'suppressionButton'), 'state') === 1;
+            return new MessageResult($code - self::FIRST_BUTTON, $checked);
+        } finally {
+            ObjC::msg('v:', $alert, 'release');
+        }
     }
 
     /**

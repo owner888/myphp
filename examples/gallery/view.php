@@ -1833,7 +1833,7 @@ $overlays = fn() => [
         }),
         Button('Hover me')->help('Tooltips show after the pointer rests a moment.'),
         Button('Alert', action: fn() => $this->alert = true),
-        Button('Native dialog', action: fn() => App::later(fn() => Dialog::message(new MessageOptions(
+        Button('Native dialog', action: fn() => App::after(0, fn() => Dialog::message(new MessageOptions(
             parent: $this->win,
             message: 'Native dialogs work from MyPHP UI windows too.',
         )))),

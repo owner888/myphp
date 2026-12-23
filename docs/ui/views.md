@@ -98,10 +98,10 @@ App::go(function () use ($app) {
 });
 ```
 
-`App::later()` and `App::after()` run a function on a later turn of the run
-loop (and also auto-observe state changes), as do the app's and windows'
-event listeners: menu items, the tray, notifications, global shortcuts,
-`App::on…`/`Window::on()` listeners and a page's calls to PHP.
+On all platforms `App::later()` runs a short main-stack callback. Use
+`App::after(0, $fn)` to defer a task that may wait, or `App::after($seconds, $fn)`
+to delay it. `Button` actions already run in a Fiber. State updates from tasks,
+timers and event listeners are observed automatically.
 
 What a view closure reads is found from its source: `$state->name` and the
 methods it calls track those properties; an object passed on
@@ -132,7 +132,12 @@ fiber that sleeps (`App::go()` with `App::sleep()`) does what one would.
 ## Lifecycle
 
 `->onAppear()` runs as a view first shows and `->onDisappear()` as it goes,
-`->task()` starts a fiber as it shows, as SwiftUI's.
+`->task($action, id: $key)` starts a Fiber when the view appears. Changing
+the key cancels the previous task and starts another. Removing the view
+also cancels its tasks. In a running app this drops pending `App::sleep()`
+timers. I/O already in progress can still finish; check
+`App::isTaskCancelled()` after waiting and before updating state. The
+flag belongs to the view task, not to separate `App::go()` jobs it starts.
 `->onChange(of: $value, action:)` runs after a frame in which the value
 changed.
 

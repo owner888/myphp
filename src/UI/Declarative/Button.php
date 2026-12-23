@@ -148,7 +148,7 @@ final class Button extends View
             $n->label(Localized::string($this->title, $env));
         }
         if (!$env->disabled && $c->clicked($n) && $this->action !== null) {
-            ($this->action)();
+            $this->run();
         }
         return $n;
     }
@@ -184,7 +184,7 @@ final class Button extends View
         }
         $n->label(Localized::string($this->title, $env));
         if (!$env->disabled && $c->clicked($n) && $this->action !== null) {
-            ($this->action)();
+            $this->run();
         }
         return $n;
     }
@@ -240,8 +240,9 @@ final class Button extends View
     /** Runs the button's action, as a click does. @internal */
     public function run(): void
     {
-        if ($this->action !== null) {
-            ($this->action)();
+        if ($this->action === null) {
+            return;
         }
+        \MyPHP\App::go($this->action);
     }
 }

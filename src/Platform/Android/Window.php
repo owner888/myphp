@@ -312,7 +312,15 @@ final class Window implements Platform\Window
     /** A finger on a node dragged along one axis moved along it: the drag's, not the scroll's, until it lifts. */
     private bool $touchAxisTaken = false;
     private bool $downFrameDrawn = false;
-    private int $longPressId = 0;
+    private ?int $longPressTimer = null;
+
+    private function cancelLongPress(): void
+    {
+        if ($this->longPressTimer !== null) {
+            \MyPHP\RunLoop::cancel($this->longPressTimer);
+            $this->longPressTimer = null;
+        }
+    }
     /** The touch opened a context menu: its moves and lift are the menu's (Runtime::$touchMenuFinger). */
     private bool $touchMenuHeld = false;
     private int $releaseSeq = 0;
@@ -334,6 +342,7 @@ final class Window implements Platform\Window
 
     // App lifecycle & insets state
     private bool $paused = false;
+    private bool $retryingText = false;
     /** @var array{0: float, 1: float, 2: float, 3: float} top, bottom, left, right in points */
     private array $insets = [0.0, 0.0, 0.0, 0.0];
     /** How high the keyboard stands over the window's bottom, in points; 0 while hidden. */
@@ -484,6 +493,14 @@ final class Window implements Platform\Window
 
             $this->afterPresent?->__invoke();
             $this->w->runtime?->framePresented();
+            $this->retryingText = false;
+        } catch (TextFailure $e) {
+            Logger::error($e->getMessage(), 'android');
+            if (!$this->retryingText) {
+                $this->retryingText = true;
+                $this->requestFrame(); // one fresh stack on the next VSync; no spin for a persistent failure
+            }
+            return;
         } catch (\Throwable $e) {
             Logger::error('drawFrame exception: ' . $e->getMessage() . "\n" . $e->getTraceAsString(), 'android');
             throw $e;
@@ -680,13 +697,13 @@ final class Window implements Platform\Window
                 }
                 $this->requestFrame();
 
-                $pressId = ++$this->longPressId;
-                \MyPHP\App::after(0.5, function () use ($pressId, $ptX, $ptY, $time) {
+                $this->cancelLongPress();
+                $this->longPressTimer = \MyPHP\RunLoop::timer(0.5, function () use ($ptX, $ptY, $time): void {
+                    $this->longPressTimer = null;
                     if (
                         $this->touchActive
                         && !$this->touchIsScrolling
                         && !$this->touchAxisTaken
-                        && $this->longPressId === $pressId
                     ) {
                         $input = $this->w->input;
                         if ($input !== null && $this->w->runtime?->hasContextMenuAt($ptX, $ptY)) { // a node with a menu: it opens on the long press, which is no tap
@@ -721,7 +738,7 @@ final class Window implements Platform\Window
                 }
                 $rt = $this->w->runtime;
                 if (hypot($ptX - $this->touchStartX, $ptY - $this->touchStartY) > 10.0) { // moved off: no long press (UILongPressGestureRecognizer's allowableMovement)
-                    ++$this->longPressId;
+                    $this->cancelLongPress();
                 }
                 if (
                     $this->touchInField
@@ -744,7 +761,7 @@ final class Window implements Platform\Window
                         if ($along > 8.0) {
                             $this->touchAxisTaken = true;
                             $undecided = false;
-                            ++$this->longPressId; // the swipe took the touch: no long press
+                            $this->cancelLongPress(); // the swipe took the touch: no long press
                         } elseif ($across > 8.0) {
                             $rt->cancelTouchPress(); // the move is the scroll's: below, as any touch moving on a container
                         } else {
@@ -785,6 +802,7 @@ final class Window implements Platform\Window
                 break;
 
             case Android::ACTION_UP:
+                $this->cancelLongPress();
                 if (!$this->touchActive) {
                     break;
                 }
@@ -845,6 +863,7 @@ final class Window implements Platform\Window
                 break;
 
             case Android::ACTION_CANCEL:
+                $this->cancelLongPress();
                 $this->touchMenuHeld = false;
                 $this->touchActive = false;
                 $this->touchIsScrolling = false;
@@ -1090,9 +1109,10 @@ final class Window implements Platform\Window
 
     public function close(): void
     {
-        if ($this->mainPage !== null) {
-            $this->w->closed();
-        }
+        $this->cancelLongPress();
+        self::$instance = null;
+        $this->frame = null;
+        $this->w->closed();
     }
 
     public function setTitle(string $title): void {}
@@ -1113,18 +1133,6 @@ final class Window implements Platform\Window
     public function hasSystemMaterials(): bool
     {
         return false;
-    }
-
-    private int $wakeId = 0;
-
-    public function wake(float $seconds, bool $repaint): void
-    {
-        $id = ++$this->wakeId;
-        \MyPHP\App::after($seconds, function () use ($id, $repaint): void {
-            if ($this->wakeId === $id) {
-                $this->requestFrame(repaint: $repaint);
-            }
-        });
     }
 
     public function repaintAsked(): bool

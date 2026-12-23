@@ -15,7 +15,6 @@ final class Android
     public const EVENT_SURFACE_CHANGED = 2;
     public const EVENT_SURFACE_DESTROYED = 3;
     public const EVENT_TOUCH = 4;
-    public const EVENT_CHOREOGRAPHER = 5;
     public const EVENT_SIGNAL = 6;
     public const EVENT_IME_COMMIT = 7;
     public const EVENT_IME_COMPOSE = 8;
@@ -85,7 +84,9 @@ final class Android
             int myphp_get_surface_width(void);
             int myphp_get_surface_height(void);
             float myphp_get_density(void);
-            int myphp_read_event(MyphpEvent *ev, int timeout_ms);
+            int myphp_read_event(MyphpEvent *ev);
+            int myphp_stream_fd(int id);
+            int myphp_watch_socket(int fd, int mask);
             void myphp_signal_backend(void);
             void myphp_request_frame(void);
             void myphp_move_task_to_back(void);

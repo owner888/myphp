@@ -199,12 +199,16 @@ final class Page implements Platform\Page
             $done(null, 'myphp: the page is gone');
             return;
         }
+        if (\Fiber::getCurrent() === null) {
+            App::go(fn() => $this->callAsync($body, $done));
+            return;
+        }
         $f = iOS::ffi();
         $callId = self::$nextCallId++;
         $f->myphp_ios_call_async($this->id, $body, $callId);
         $valPtr = $f->new('char*');
         $errPtr = $f->new('char*');
-        App::wait(function () use ($f, $callId, $valPtr, $errPtr): bool {
+        \MyPHP\RunLoop::await(function () use ($f, $callId, $valPtr, $errPtr): bool {
             return (
                 $this->closed
                 || $f->myphp_ios_poll_eval_result($callId, \FFI::addr($valPtr), \FFI::addr($errPtr)) > 0

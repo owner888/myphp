@@ -18,8 +18,8 @@ use RuntimeException;
  *
  * A request returns once its response came. In a fiber of App::go the
  * fiber waits and the app goes on, drawing and handling input, which is
- * how a view loads what it shows; elsewhere in a running app the run loop
- * turns meanwhile (App::wait); before App::run it blocks.
+ * how a view loads what it shows. A running app requires a task for a
+ * pending request; before App::run a request blocks.
  *
  *     App::go(function () use ($state) {
  *         $r = Http::get('https://api.github.com/repos/owner888/myphp', ['Accept' => 'application/vnd.github+json']);
@@ -255,6 +255,9 @@ final class Http
                 $followRedirects,
             );
         }
+        if (App::running()) {
+            RunLoop::task(); // reject before opening the destination file or adding a handle
+        }
         $f = Curl::ffi();
         $h = $f->curl_easy_init();
         $state = new class {
@@ -376,12 +379,21 @@ final class Http
             } elseif ($method !== 'GET' && !($method === 'POST' && $body !== null)) { // a body posts; another method is said
                 $set(Curl::OPT_CUSTOMREQUEST, $method);
             }
-            CurlLoop::start($h, function (int $code) use (&$done): void {
+            $native = App::running() && (App::isAndroid() || App::isIOS());
+            CurlLoop::start($h, static function (int $code) use (&$done, $native): void {
                 $done = $code;
+                if ($native) {
+                    RunLoop::completed();
+                }
             });
-            CurlLoop::waitUntil(function () use (&$done): bool {
+            $finished = static function () use (&$done): bool {
                 return $done !== null;
-            }); // by reference: an arrow function would keep the null
+            };
+            if ($native) {
+                RunLoop::await($finished);
+            } else {
+                CurlLoop::waitUntil($finished); // includes the desktop CFFileDescriptor rearm workaround
+            }
             if ($thrown !== null) {
                 throw $thrown;
             }

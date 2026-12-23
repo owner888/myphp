@@ -645,7 +645,7 @@ final class Metal
     private array $drawn = [];
     /** @var array<int, true> views whose frame being drawn moved the system's views under its holes (presentWithTransaction), by their address */
     private static array $withTransaction = [];
-    /** @var array<int, true> views adopted from another thread (iOS): their layer is the UI thread's */
+    /** @var array<int, true> views adopted from the iOS launcher: their layer provides the drawable */
     private array $adopted = [];
     private $blurParams;
     private ?\FFI\CData
@@ -1066,9 +1066,7 @@ final class Metal
     /**
      * Takes an MTKView made elsewhere (the iOS launcher's) to draw in with
      * render(): set up as createView sets one, but with no delegate and no
-     * display link of its own — on a phone PHP's own thread draws each frame
-     * as the backend's run loop asks, the view's display link being the UI
-     * thread's.
+     * display link of its own: UIKit calls PHP once per requested refresh.
      */
     public function adopt($view): void
     {
@@ -1458,7 +1456,7 @@ final class Metal
         }
         $list->cull(); // what later opaque fills hide whole is left out, the damage taken first: the pixels are the same
         if (isset($this->adopted[$key])) {
-            // A view drawn from PHP's thread outside its draw cycle (iOS's): MTKView hands out its current drawable again
+            // A view drawn outside its MTKView draw cycle (iOS): MTKView hands out its current drawable again
             // until its draw cycle lets it go, and a drawable presents once, so each frame takes the layer's next one.
             $drawable = ObjC::msg('p:', ObjC::msg('p:', $view, 'layer'), 'nextDrawable');
             $pass = $drawable === null ? null : self::passFor($drawable, $cc);

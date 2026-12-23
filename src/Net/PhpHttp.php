@@ -5,7 +5,7 @@ namespace MyPHP\Net;
 
 use Closure;
 use Fiber;
-use MyPHP\{App, HttpResponse, Logger, URLError};
+use MyPHP\{App, HttpResponse, Logger, RunLoop, URLError};
 use MyPHP\Native\NetProxy;
 use MyPHP\Net\Async\Loop;
 use MyPHP\Net\Http\{HttpClient, Proxy, Request};
@@ -15,13 +15,9 @@ use Throwable;
 /**
  * Http's requests over MyPHP's own network stack (src/Net/Async and src/Net/Http: an event loop over
  * stream_select and fibers, TLS by PHP's openssl, HTTP/1.1 and HTTP/2 in PHP), in place of the system's libcurl:
- * nothing of it waits on a facility of the system's (a CFFileDescriptor, a GLib source), so it behaves the same
- * on every platform. Chosen with Http::useTransport('php') or MYPHP_HTTP=php.
- *
- * The stack's loop does not own the thread in an app: the app's run loop turns it from a timer, every TURN seconds
- * while a request is in flight (a turn does not wait: Loop::turn) and every IDLE seconds while only kept connections
- * are open, which answer a server's pings and notice its hanging up. Without the app's run loop (a script, a test)
- * the request turns the stack's loop itself until it is done, as curl's pump does.
+ * chosen with Http::useTransport('php') or MYPHP_HTTP=php. StreamScheduler connects the transport to
+ * the native UI loop. Only a preselected standalone loop or PHP without exported stream functions
+ * needs compatibility turns. A standalone script drives its own loop.
  *
  * @internal Http
  */
@@ -34,9 +30,8 @@ final class PhpHttp
 
     /** Requests in flight: sent, their bodies not yet read to the end. */
     private static int $inFlight = 0;
-    /** The timer that turns the loop next: its number (a timer of another number is stale), and whether it is a TURN's. */
+    /** The next compatibility loop turn; zero when no wake is scheduled. */
     private static int $timer = 0;
-    private static ?bool $fast = null;
 
     /**
      * Http::send(), its arguments and its answer the same. $timeout is of each step (connecting, the head, each piece
@@ -115,7 +110,7 @@ final class PhpHttp
 
     /**
      * Runs $request, which waits on the stack's loop, to its end. In a fiber of the running app it is that fiber that
-     * waits, the app's timer turning the loop; outside one the app's run loop turns meanwhile (App::wait); without the
+     * waits, the app's timer scheduling nonblocking turns. Without the
      * app, the stack's own loop is turned here until the request is done.
      * @param Closure(): HttpResponse $request
      */
@@ -123,8 +118,11 @@ final class PhpHttp
     {
         self::$inFlight++;
         try {
-            if (App::running() && Fiber::getCurrent() !== null) {
-                self::kick();
+            if (App::running()) {
+                RunLoop::task(); // reject a blocking request before starting any network work
+                if (Loop::scheduler() instanceof Loop) {
+                    self::kick(true);
+                }
                 return $request();
             }
             $done = false;
@@ -137,12 +135,7 @@ final class PhpHttp
                 }
                 $done = true;
             })->start();
-            if (App::running()) {
-                self::kick();
-                App::wait(static function () use (&$done): bool { return $done; }); // by reference: an arrow function would keep the false
-            } else {
-                while (!$done) { Loop::get()->tick(); }
-            }
+            while (!$done) { Loop::get()->tick(); }
             return $error === null ? $result : throw $error;
         } finally {
             self::$inFlight--;
@@ -150,23 +143,32 @@ final class PhpHttp
     }
 
     /** Has the app's run loop turn the stack's loop while it has work: soon while a request is in flight, now and then otherwise. */
-    private static function kick(): void
+    private static function kick(bool $starting = false): void
     {
         $fast = self::$inFlight > 0;
-        if (self::$fast === true || (self::$fast === false && !$fast)) {
-            return; // a timer as soon as this one would be is set
+        if (!$starting && self::$timer !== 0) {
+            return; // a new transfer already requested a turn
         }
-        self::$fast = $fast;
-        $id = ++self::$timer;
-        App::after($fast ? self::TURN : self::IDLE, static function () use ($id): void {
-            if ($id !== self::$timer) { return; } // a sooner one took its place
-            self::$fast = null;
+        if (self::$timer !== 0) {
+            RunLoop::cancel(self::$timer);
+        }
+        $loop = Loop::get();
+        // On entry the request has not installed its socket watcher yet.
+        // Do not let an older, timer-only wait postpone the new connection.
+        $next = $starting ? 0.0 : $loop->nextTimerIn();
+        $delay = $fast ? self::TURN : self::IDLE;
+        if ($next !== null) {
+            $delay = $loop->isWatchingStreams() ? min($delay, $next) : $next;
+        }
+        self::$timer = RunLoop::timer($delay, static function (): void {
+            self::$timer = 0;
             try {
                 Loop::get()->turn();
             } catch (Throwable $e) { // a callback of the loop's that threw: not out of the run loop's timer
                 Logger::error('the network loop: ' . $e->getMessage(), 'http');
             }
             if (!Loop::get()->isIdle()) { self::kick(); }
+            \MyPHP\UI\Reactive\Observer::sync();
         });
     }
 }

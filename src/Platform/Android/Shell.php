@@ -15,7 +15,7 @@ final class Shell implements Platform\Shell
     public function openExternal(string $url): void
     {
         if ($url !== '') {
-            Android::ffi()->myphp_open_url($url);
+            \MyPHP\RunLoop::main(static fn() => Android::ffi()->myphp_open_url($url));
         }
     }
 
@@ -50,7 +50,7 @@ final class Shell implements Platform\Shell
 
     public function haptic(string $kind): void
     {
-        \MyPHP\Native\Android::ffi()->myphp_perform_haptic_kind(self::CONSTANTS[$kind]);
+        \MyPHP\RunLoop::main(static fn() => \MyPHP\Native\Android::ffi()->myphp_perform_haptic_kind(self::CONSTANTS[$kind]));
     }
 
     public function fileIcon(string $path, int $size): string

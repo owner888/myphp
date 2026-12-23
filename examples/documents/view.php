@@ -14,8 +14,8 @@ return function () {
             : HStack(spacing: 8)(
                 Text('Another app changed this note. Save to keep yours, or revert to theirs.')->font(Font::callout),
                 Spacer(),
-                Button('Revert', action: fn() => App::later(fn() => $this->doc->revert())),
-                Button('Save', action: fn() => App::later(fn() => $this->doc->saveAnyway()))->buttonStyle(
+                Button('Revert', action: fn() => App::after(0, fn() => $this->doc->revert())),
+                Button('Save', action: fn() => App::after(0, fn() => $this->doc->saveAnyway()))->buttonStyle(
                     ButtonStyle::borderedProminent,
                 ),
             )

@@ -25,7 +25,8 @@ final class Backend implements Platform\Backend
         WM_APP_READY = Win32::WM_APP,
         WM_APP_DISPATCH = Win32::WM_APP + 1,
         WM_APP_RUN = Win32::WM_APP + 2,
-        WM_APP_TRAY_ADD = Win32::WM_APP + 4
+        WM_APP_TRAY_ADD = Win32::WM_APP + 4,
+        WM_APP_SOCKET = Win32::WM_APP + 5
     ;
     /** @internal the notification area's callback message for the trays */
     public const WM_APP_TRAY = Win32::WM_APP + 3;
@@ -34,11 +35,8 @@ final class Backend implements Platform\Backend
     private ?CData $hwnd = null, $stepMsg = null;
     private bool $running = false;
     private bool $signaled = false;
-    /** @var list<Closure> what runs next from the queue (WM_APP_RUN) */
-    private array $posted = [];
-    /** @var array<int, Closure> the timers' closures, by their ids */
-    private array $timers = [];
     private int $nextTimer = 0;
+    private ?int $wake = null;
     private ?App $app = null;
     private ?Screen $screen = null;
     private ?Theme $theme = null;
@@ -134,18 +132,19 @@ final class Backend implements Platform\Backend
                 $this->signaled = false;
                 $this->h->dispatch();
                 return 0;
-            case self::WM_APP_RUN:
-                $posted = $this->posted;
-                $this->posted = [];
-                foreach ($posted as $fn) {
-                    $fn();
-                }
+            case self::WM_APP_SOCKET:
+                \MyPHP\Net\StreamScheduler::ready($wp);
                 return 0;
+            case self::WM_APP_RUN:
             case Win32::WM_TIMER:
-                $fn = $this->timers[$wp] ?? null;
-                Win32::user32()->KillTimer($this->hwnd, $wp);
-                unset($this->timers[$wp]);
-                $fn?->__invoke();
+                if ($wp !== $this->wake) {
+                    return 0; // a posted wake may already have been replaced
+                }
+                if ($msg === Win32::WM_TIMER) {
+                    Win32::user32()->KillTimer($this->hwnd, $wp);
+                }
+                $this->wake = null;
+                \MyPHP\RunLoop::dispatch(true);
                 return 0;
             case Win32::WM_SETTINGCHANGE:
                 $what = Win32::strAt($lp);
@@ -181,7 +180,17 @@ final class Backend implements Platform\Backend
         $this->running = true;
         $u->PostMessageW($this->hwnd, self::WM_APP_READY, 0, 0);
         $m = $u->new('MSG');
-        while ($u->GetMessageW(\FFI::addr($m), null, 0, 0) > 0) {
+        $afterBatch = false;
+        while (true) {
+            // Posted continuations precede input in GetMessage. Give a pending input or paint
+            // one turn between batches, without dispatching recursively inside a PHP callback.
+            $priority = $afterBatch && $u->PeekMessageW(
+                \FFI::addr($m), null, 0, 0, 1 | ((0x0407 | 0x0020) << 16), // PM_REMOVE | PM_QS_INPUT | PM_QS_PAINT
+            );
+            if ((!$priority && $u->GetMessageW(\FFI::addr($m), null, 0, 0) <= 0) || $m->message === Win32::WM_QUIT) {
+                break;
+            }
+            $afterBatch = $m->message === self::WM_APP_RUN || $m->message === self::WM_APP_DISPATCH;
             $u->TranslateMessage(\FFI::addr($m));
             $u->DispatchMessageW(\FFI::addr($m));
         }
@@ -209,36 +218,34 @@ final class Backend implements Platform\Backend
         Win32::user32()->PostMessageW($this->start(), self::WM_APP_DISPATCH, 0, 0);
     }
 
-    /** A timer of the app window's (SetTimer: 10 ms at the least), or, for none, the queue's next turn. */
-    public function timer(float $seconds, Closure $fn): void
+    /** @internal WSAAsyncSelect posts to our existing UI window. Registration also sets nonblocking mode. */
+    public function watchSocket(int $socket, int $mask): bool
     {
-        $this->start();
-        if ($seconds <= 0) {
-            $this->posted[] = $fn;
-            if (count($this->posted) === 1) {
-                Win32::user32()->PostMessageW($this->hwnd, self::WM_APP_RUN, 0, 0);
-            }
+        static $winsock = null;
+        $winsock ??= \FFI::cdef('int WSAAsyncSelect(uintptr_t, uintptr_t, unsigned int, long);', 'ws2_32.dll');
+        $events = ($mask & 1 ? 0x01 : 0)          // FD_READ
+            | ($mask & 2 ? 0x02 | 0x10 : 0)      // FD_WRITE | FD_CONNECT
+            | ($mask ? 0x20 : 0);                // FD_CLOSE
+        return $winsock->WSAAsyncSelect($socket, \MyPHP\Native\Mem::addr($this->start()), self::WM_APP_SOCKET, $events) === 0;
+    }
+
+    public function armTimer(?int $at): void
+    {
+        if ($this->wake !== null) {
+            Win32::user32()->KillTimer($this->hwnd, $this->wake);
+            $this->wake = null;
+        }
+        if ($at === null) {
             return;
         }
-        $this->timeout($seconds, $fn);
-    }
-
-    /** @internal a timer of the app's window (SetTimer, 10 ms at least) running $fn once, cancel() takes back: its id */
-    public function timeout(float $seconds, Closure $fn): int
-    {
         $this->start();
-        $id = ++$this->nextTimer;
-        $this->timers[$id] = $fn;
-        Win32::user32()->SetTimer($this->hwnd, $id, max(10, (int) round($seconds * 1000)), null);
-        return $id;
-    }
-
-    /** @internal removes a timer timeout() made, unless it ran */
-    public function cancel(int $id): void
-    {
-        if (isset($this->timers[$id])) {
-            unset($this->timers[$id]);
-            Win32::user32()->KillTimer($this->hwnd, $id);
+        $id = $this->wake = ++$this->nextTimer;
+        $ns = $at - hrtime(true);
+        if ($ns <= 0) {
+            Win32::user32()->PostMessageW($this->hwnd, self::WM_APP_RUN, $id, 0);
+        } else {
+            // SetTimer clamps to USER_TIMER_MINIMUM (10 ms) and USER_TIMER_MAXIMUM.
+            Win32::user32()->SetTimer($this->hwnd, $id, min(0x7fffffff, max(10, (int) ceil($ns / 1e6))), null);
         }
     }
 
@@ -432,7 +439,7 @@ final class Backend implements Platform\Backend
 
     public function network(): Platform\Network
     {
-        return $this->network ??= new Network($this, $this->h);
+        return $this->network ??= new Network($this->h);
     }
 
     public function nowPlaying(): Platform\NowPlaying

@@ -782,12 +782,6 @@ final class Window implements Platform\Window, Platform\NativeTips
         Metal::requestFrame($this->view, $every, $repaint);
     }
 
-    /** A frame in $seconds, unless one comes before. */
-    public function wake(float $seconds, bool $repaint): void
-    {
-        View::wake($this->view, $seconds, $repaint);
-    }
-
     /** Whether the frame being drawn only paints again: the drawings that asked moved (Metal::requestFrame's $repaint). */
     public function repaintAsked(): bool
     {

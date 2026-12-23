@@ -407,7 +407,8 @@ final class App
     }
 
     /**
-     * Starts the event loop and blocks until the app quits. With
+     * Runs until quit on desktop. On phones installs callbacks and returns
+     * to the system loop. Put cleanup in onQuit(), not after run(). With
      * MYPHP_GENERATE set to a path, writes the TypeScript client for the
      * bound services there instead and returns.
      */
@@ -457,6 +458,11 @@ final class App
         if (\MyPHP\Theme::source() !== ThemeSource::System) {
             \MyPHP\Theme::apply(); // the appearance setSource() asked for before
         }
+        Net\StreamScheduler::install();
+        if ($b instanceof Platform\Android\Backend || $b instanceof Platform\iOS\Backend) {
+            $b->run(); // The host owns the loop. terminating(), not returning to the OS, ends the idle assertion.
+            return;
+        }
         try {
             $b->run();
         } finally {
@@ -468,7 +474,14 @@ final class App
     public static function ready(): void
     {
         if ((Native\Bundle::plist()['MyPHPChromium'] ?? false) === true) {
-            Plugins\Chromium\Runtime::current()->awaitReady();
+            $runtime = Plugins\Chromium\Runtime::current();
+            if (!$runtime->ready()) {
+                self::go(static function () use ($runtime): void {
+                    $runtime->awaitReady();
+                    self::later(self::ready(...));
+                });
+                return;
+            }
         }
         self::$ready = true;
         Locales::start(); // the language the app shows and the user's formats, before the menus and windows show them
@@ -510,6 +523,8 @@ final class App
             $fn();
         }
         self::setIdleTimerDisabled(false);
+        Net\StreamScheduler::shutdown();
+        RunLoop::stop();
         if (self::$relaunch) {
             self::relaunchNow(); // after onQuit, which releases what the app holds
         }
@@ -798,24 +813,28 @@ final class App
 
     /**
      * Waits $seconds, letting the app run meanwhile: in a fiber (App::go, a
-     * view's task or refreshable) the fiber waits; outside one the event
-     * loop turns until then. As SwiftUI's `try await Task.sleep`.
+     * view's task or refreshable) the fiber waits. A UI callback must
+     * use a fiber. As SwiftUI's `try await Task.sleep`.
      */
     public static function sleep(float $seconds): void
     {
         Native\Fibers::sleep($seconds);
     }
 
+    /** Whether the current view task disappeared or was superseded. Check after asynchronous I/O. */
+    public static function isTaskCancelled(): bool
+    {
+        return Native\ViewTask::current()?->cancelled ?? false;
+    }
+
     /**
-     * Runs the event loop until $until() is true, for a call that must
+     * Waits until $until() is true (in a running app, in a Fiber), for a call that must
      * return a result an asynchronous API delivers later (a sheet's
      * completion handler). Events keep flowing meanwhile.
      */
     public static function wait(Closure $until): void
     {
-        while (!$until()) {
-            self::backend()->step();
-        }
+        RunLoop::wait($until);
     }
 
     /** Calls $fn with the notification's id when the user clicks one, also one shown by an earlier run. */
@@ -985,37 +1004,28 @@ final class App
         Native\WindowStates::$store = $store;
     }
 
-    /** @var list<Closure> */
-    private static array $later = [];
-
-    /** Runs $fn on the next turn of the run loop, after the current event; events in between are handled first. */
+    /** Runs $fn on the main stack next turn. For work that waits, use go() or after(). */
     public static function later(Closure $fn): void
     {
-        self::$later[] = $fn;
-        if (count(self::$later) === 1) {
-            self::backend()->signal();
-        }
+        RunLoop::later($fn);
     }
 
     /** @internal runs what later() queued */
     public static function dispatch(): void
     {
-        $queue = self::$later;
-        self::$later = [];
-        foreach ($queue as $fn) {
-            $fn();
-        }
-        UI\Reactive\Observer::sync();
+        RunLoop::dispatch();
     }
 
-    /** Runs $fn once, $seconds from now, on the main thread. */
-    public static function after(float $seconds, Closure $fn): void
+    /** Starts $fn in a task after $seconds. Returns the timer id for cancelTimer(). */
+    public static function after(float $seconds, Closure $fn): int
     {
-        self::backend()
-            ->timer($seconds, static function () use ($fn): void {
-                $fn();
-                UI\Reactive\Observer::sync();
-            });
+        return RunLoop::timer($seconds, static fn() => self::go($fn));
+    }
+
+    /** Cancels a pending after() callback. Has no effect once the task has started. */
+    public static function cancelTimer(int $id): void
+    {
+        RunLoop::cancel($id);
     }
 
     /**

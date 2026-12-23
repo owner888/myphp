@@ -22,7 +22,7 @@ interface Backend
      */
     public function init(\MyPHP\ActivationPolicy $policy): void;
 
-    /** Runs the event loop until the app quits; AppHandler::ready comes once it finished launching. */
+    /** Runs the desktop event loop or registers callbacks with the phone UI loop; AppHandler::ready comes once it finished launching. */
     public function run(): void;
 
     /** Asks the app to quit, as the Quit menu does: AppHandler::quitRequested decides. */
@@ -31,10 +31,10 @@ interface Backend
     /** Asks for AppHandler::dispatch on the main thread, after the events already queued. Callable before init. */
     public function signal(): void;
 
-    /** Runs $fn on the main thread $seconds from now (myphp's: Go has its own timers). Callable before init. */
-    public function timer(float $seconds, \Closure $fn): void;
+    /** Replaces the one scheduler wake at an absolute hrtime(true) deadline. Null cancels it. */
+    public function armTimer(?int $at): void;
 
-    /** Handles the native events there are, or waits a little for one: for a wait that keeps the app running. */
+    /** A standalone desktop tool's single step before run(), or a phone's nonblocking event drain. */
     public function step(): void;
 
     public function app(): AppController;

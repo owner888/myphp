@@ -13,12 +13,31 @@ $root = dirname(__DIR__);
 $android = (string) file_get_contents("$root/src/Platform/Android/launcher/myphp_launcher.c");
 $ios = (string) file_get_contents("$root/src/Platform/iOS/launcher/main.m");
 foreach (['Android' => $android, 'iOS' => $ios] as $platform => $launcher) {
+    $backend = (string) file_get_contents("$root/src/Platform/$platform/Backend.php");
+    $dialogs = (string) file_get_contents("$root/src/Platform/$platform/Dialogs.php");
+    $host = (string) file_get_contents("$root/src/Platform/$platform/Window.php");
     check(
-        str_contains($launcher, 'pthread_create(&g_php_thread, NULL, php_worker_thread, NULL)')
-        && !str_contains($launcher, 'pthread_attr_setstacksize'),
-        "$platform: PHP runs on the original system-default worker stack",
+        preg_match('/public function close\(\): void\s*\{\s*\$this->cancelLongPress\(\);\s*self::\$instance = null;\s*\$this->frame = null;\s*\$this->w->closed\(\);/', $host) === 1,
+        "$platform: closing a native-only window acknowledges quit, not a recursive quit",
     );
+    check(
+        !str_contains($launcher, 'pthread_create') && !str_contains($launcher, 'pthread_detach')
+        && str_contains($launcher, 'phone_started()') && str_contains($backend, 'PhoneHost::start(')
+        && !str_contains($backend, 'while ($this->running)') && !str_contains($backend, 'usleep('),
+        "$platform: one Embed request, no worker or polling loop",
+    );
+    check(!str_contains($dialogs, '->step(') && str_contains($dialogs, 'RunLoop::await('), "$platform: dialog waits suspend, not reenter");
 }
+$decoder = (string) file_get_contents("$root/src/Platform/Android/launcher/image_decoder.c");
+check(!str_contains($decoder, 'pthread_create') && str_contains($decoder, 'submit_decode(job)'), 'Android: no thread per image');
+check(str_contains($android, 'ALooper_forThread()') && !str_contains($android, 'ALooper_pollOnce')
+    && str_contains($android, 'AChoreographer_postFrameCallback64('), 'Android: use the existing Looper and VSync');
+check(!str_contains($ios, 'dispatch_sync(dispatch_get_main_queue()') && str_contains($ios, 'link.paused = YES;')
+    && str_contains($ios, 'phone_turn((int64_t)(link.timestamp'), 'iOS: no sync to self and display link sleeps after a frame');
+check(str_contains($android, 'if (g_activity_class) {') && substr_count($android, 'start_php();') === 1,
+    'Android: Activity re-creation reuses the live request');
+check(str_contains($android, 'if (!jpix)') && str_contains($android, '"reading rasterizeGlyph pixels") ? -1'),
+    'Android: JNI failure differs from a glyph without ink');
 
 $build = (string) file_get_contents("$root/scripts/build-android-launcher.sh");
 check(
@@ -42,7 +61,7 @@ $host = new \ReflectionClass(AndroidWindow::class)->newInstanceWithoutConstructo
 new \ReflectionProperty(Window::class, 'native')->setValue($window, $host);
 $untaken = new \ReflectionMethod(Window::class, 'backUntaken');
 $stage = new \ReflectionProperty(Window::class, 'backStage');
-$later = new \ReflectionProperty(App::class, 'later');
+$later = new \ReflectionProperty(\MyPHP\RunLoop::class, 'later');
 $savedLater = $later->getValue();
 $queued = [static fn() => null]; // already signaled
 $later->setValue(null, $queued);
@@ -71,10 +90,15 @@ check(
     'Android: root Back has a complete PHP → C → Java background bridge',
 );
 check(
-    str_contains($android, "atomic_store(&g_php_stopping, 1);\n    php_embed_shutdown();")
+    str_contains($android, "atomic_store(&g_php_stopping, 1);\n    JNIEnv *env = get_jni_env();\n    php_embed_shutdown();\n    finish_php_process(env);")
     && str_contains($android, 'if (atomic_load(&g_php_stopping)) return;')
     && preg_match('/public static void finishActivity\(\).*?finishAndRemoveTask\(\);.*?finally.*?killProcess\(/s', $activity) === 1,
     'Android: Embed shutdown blocks another init, then the UI thread removes the task and ends the process',
+);
+
+check(
+    preg_match('/get_jni_env\(void\).*?EG\(current_fiber_context\) != EG\(main_fiber_context\).*?return NULL;.*?->GetEnv/s', $android) === 1,
+    'Android: raw FFI rejects the wrong stack before calling ART',
 );
 
 foreach (['shapeText' => 'NewStringUTF', 'rasterizeGlyph' => 'NewIntArray'] as $method => $allocation) {

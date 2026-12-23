@@ -6,7 +6,7 @@ namespace MyPHP\Native;
 
 use FFI;
 use FFI\CData;
-use MyPHP\App;
+use MyPHP\{App, RunLoop};
 use MyPHP\Audio\{Device, Mixer, Output};
 use MyPHP\Logger;
 
@@ -21,6 +21,7 @@ final class AndroidAudio implements Device
 
     private static ?FFI $ffi = null;
     private ?CData $stream = null;
+    private ?int $wake = null;
     private int $capacity;
     private string $pending = '';
 
@@ -110,6 +111,7 @@ final class AndroidAudio implements Device
 
     private function fill(): void
     {
+        $this->wake = null;
         if ($this->stream === null) {
             return;
         }
@@ -120,7 +122,7 @@ final class AndroidAudio implements Device
             App::later(fn() => Output::lost($this));
             return;
         }
-        App::after(self::TICK, $this->fill(...));
+        $this->wake = RunLoop::timer(self::TICK, $this->fill(...));
     }
 
     private function writeAvailable(): void
@@ -150,6 +152,10 @@ final class AndroidAudio implements Device
 
     public function close(): void
     {
+        if ($this->wake !== null) {
+            RunLoop::cancel($this->wake);
+            $this->wake = null;
+        }
         if ($this->stream === null) {
             return;
         }

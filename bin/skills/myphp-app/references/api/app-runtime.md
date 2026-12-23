@@ -1,12 +1,13 @@
 # app-runtime
 
-Generated for MyPHP 1.217.4. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
+Generated for MyPHP 1.218.0. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
 
 ## `MyPHP\App` (`src/App.php:16`)
 The application: one per process. run() starts the native event loop on the main thread and blocks; windows are created from whenReady() callbacks, which run once the app has finished launching.
 - `public static function activationPolicy(): ActivationPolicy;` — How the app shows in the Dock and the app switcher: Regular unless setActivationPolicy() changed it.
 - `public static function addRecentDocument(string $path): void;`
-- `public static function after(float $seconds, Closure $fn): void;` — Runs $fn once, $seconds from now, on the main thread.
+- `public static function after(float $seconds, Closure $fn): int;` — Starts $fn in a task after $seconds. Returns the timer id for cancelTimer().
+- `public static function cancelTimer(int $id): void;` — Cancels a pending after() callback. Has no effect once the task has started.
 - `public static function clearBrowsingData(): void;`
 - `public static function clearRecentDocuments(): void;` — Empties recentDocuments() and the app's recent documents of the system.
 - `public static function exit(int $code): never;` — Ends the process with $code at once, without the quit events or asking the windows; the windows' state is saved.
@@ -23,11 +24,12 @@ The application: one per process. run() starts the native event loop on the main
 - `public static function isMacOS(): bool;`
 - `public static function isPackaged(): bool;` — Whether the app runs from an app bundle that `myphp build` made, rather than from its project.
 - `public static function isReady(): bool;`
+- `public static function isTaskCancelled(): bool;` — Whether the current view task disappeared or was superseded. Check after asynchronous I/O.
 - `public static function isTvOS(): bool;`
 - `public static function isURLSchemeRegistered(string $scheme): bool;` — Whether the system opens URLs of $scheme with this app.
 - `public static function isVisionOS(): bool;`
 - `public static function languages(): array;`
-- `public static function later(Closure $fn): void;` — Runs $fn on the next turn of the run loop, after the current event; events in between are handled first.
+- `public static function later(Closure $fn): void;` — Runs $fn on the main stack next turn. For work that waits, use go() or after().
 - `public static function locale(): string;` — The language the app shows (Locales::locale), a tag of the languages it is written in.
 - `public static function memoryPressure(): MemoryPressure;` — The system's memory pressure as last told (onMemoryPressure), Normal until then.
 - `public static function menu(): ?Menu;`
@@ -62,7 +64,7 @@ The application: one per process. run() starts the native event loop on the main
 - `public static function relaunch(): void;`
 - `public static function requestSingleInstanceLock(): bool;`
 - `public static function rescale(): void;`
-- `public static function run(): void;` — Starts the event loop and blocks until the app quits. With MYPHP_GENERATE set to a path, writes the TypeScript client for the bound services there instead and returns.
+- `public static function run(): void;`
 - `public static function scale(): float;` — The display's backing scale text is rasterized at.
 - `public static function setActivationPolicy(ActivationPolicy $p): void;` — Changes how the app shows in the Dock and the app switcher; before run() too, which starts it so. Regular brings it to the front.
 - `public static function setBadgeCount(int $n): void;` — Shows $n on the app's icon; 0 clears it.
@@ -88,7 +90,7 @@ The application: one per process. run() starts the native event loop on the main
 - `public static function unregisterURLScheme(string $scheme): void;` — Undoes registerURLScheme(): not on macOS, where the scheme belongs to the bundle; it throws.
 - `public static function use(Plugin ...$plugins): void;`
 - `public static function version(): string;` — The version of the app: that of the bundle it runs from (myphp.json's "version", which `myphp build` writes in Info.plist), or what setVersion() set; "" when neither says.
-- `public static function wait(Closure $until): void;` — Runs the event loop until $until() is true, for a call that must return a result an asynchronous API delivers later (a sheet's completion handler). Events keep flowing meanwhile.
+- `public static function wait(Closure $until): void;`
 - `public static function wasOpenedAtLogin(): bool;` — Whether the system started the app because the user logged in, as to start it in the background.
 - `public static function watchFiles(string $path, FileWatchOptions $opts = new FileWatchOptions()): FileWatcher;`
 - `public static function webViewAvailable(): bool;` — Whether windows can show web pages: WKWebView is part of macOS, so wherever the app runs.

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\Native;
 
 use FFI;
+use MyPHP\RunLoop;
 use FFI\CData;
 use RuntimeException;
 
@@ -50,8 +51,17 @@ final class Jni
     /** @var array<string, mixed> Cached jmethodID handles */
     private static array $methods = [];
 
+    /** Run a batch of raw JNI calls on the original UI stack, returning its value to the task. */
+    public static function onMain(\Closure $call): mixed
+    {
+        return RunLoop::main($call);
+    }
+
     public static function ffi(): FFI
     {
+        if (\Fiber::getCurrent() !== null) {
+            throw new \LogicException('Use Jni::onMain() for raw JNI calls from a Fiber');
+        }
         return self::$ffi ??= FFI::cdef(self::CDEF, 'libmyphp.so');
     }
 
@@ -60,6 +70,9 @@ final class Jni
      */
     public static function activity(): mixed
     {
+        if (\Fiber::getCurrent() !== null) {
+            return RunLoop::main(static fn() => self::activity());
+        }
         return self::ffi()->myphp_jni_activity();
     }
 
@@ -69,6 +82,9 @@ final class Jni
      */
     public static function cls(string $className): mixed
     {
+        if (\Fiber::getCurrent() !== null) {
+            return RunLoop::main(static fn() => self::cls($className));
+        }
         $slashName = str_replace('.', '/', $className);
         if (isset(self::$classes[$slashName])) {
             return self::$classes[$slashName];
@@ -85,6 +101,9 @@ final class Jni
      */
     public static function methodId(string $className, string $method, string $sig, bool $isStatic): mixed
     {
+        if (\Fiber::getCurrent() !== null) {
+            return RunLoop::main(static fn() => self::methodId($className, $method, $sig, $isStatic));
+        }
         $key = ($isStatic ? 'S:' : 'I:') . "$className::$method:$sig";
         if (isset(self::$methods[$key])) {
             return self::$methods[$key];
@@ -102,6 +121,9 @@ final class Jni
      */
     public static function newObject(string $className, string $ctorSig = '()V', mixed ...$args): mixed
     {
+        if (\Fiber::getCurrent() !== null) {
+            return RunLoop::main(static fn() => self::newObject($className, $ctorSig, ...$args));
+        }
         $f = self::ffi();
         $cls = self::cls($className);
         $mid = self::methodId($className, '<init>', $ctorSig, false);
@@ -120,6 +142,9 @@ final class Jni
      */
     public static function callStatic(string $className, string $method, string $sig, mixed ...$args): mixed
     {
+        if (\Fiber::getCurrent() !== null) {
+            return RunLoop::main(static fn() => self::callStatic($className, $method, $sig, ...$args));
+        }
         $cls = self::cls($className);
         $mid = self::methodId($className, $method, $sig, true);
         return self::invoke($cls, $mid, true, $sig, $args);
@@ -130,6 +155,9 @@ final class Jni
      */
     public static function call(mixed $object, string $className, string $method, string $sig, mixed ...$args): mixed
     {
+        if (\Fiber::getCurrent() !== null) {
+            return RunLoop::main(static fn() => self::call($object, $className, $method, $sig, ...$args));
+        }
         $handle = is_object($object) && !$object instanceof CData && property_exists($object, 'handle')
             ? $object->handle
             : $object;
@@ -142,6 +170,9 @@ final class Jni
      */
     public static function toPhpString(mixed $jstr, bool $release = true): ?string
     {
+        if (\Fiber::getCurrent() !== null) {
+            return RunLoop::main(static fn() => self::toPhpString($jstr, $release));
+        }
         if ($jstr === null || $jstr instanceof CData && FFI::isNull($jstr)) {
             return null;
         }
@@ -161,7 +192,11 @@ final class Jni
     public static function release(mixed $globalRef): void
     {
         if ($globalRef !== null && !($globalRef instanceof CData && FFI::isNull($globalRef))) {
-            self::ffi()->myphp_jni_delete_ref($globalRef);
+            if (\Fiber::getCurrent() !== null) {
+                \MyPHP\App::later(static fn() => self::release($globalRef)); // destructors must not suspend
+            } else {
+                self::ffi()->myphp_jni_delete_ref($globalRef);
+            }
         }
     }
 
@@ -208,6 +243,9 @@ final class Jni
      */
     public static function packArgs(FFI $f, string $sig, array $args): array
     {
+        if (\Fiber::getCurrent() !== null) {
+            return RunLoop::main(static fn() => self::packArgs($f, $sig, $args));
+        }
         $types = self::parseArgDescriptors($sig);
         $n = count($types);
         if ($n === 0) {

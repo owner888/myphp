@@ -8,6 +8,7 @@ use Closure;
 use MyPHP\{MessageOptions, MessageResult, OpenDialogOptions, SaveDialogOptions, Window};
 use MyPHP\Native\Android;
 use MyPHP\Platform;
+use MyPHP\RunLoop;
 use MyPHP\Platform\FileTypes;
 use MyPHP\Platform\Unsupported;
 
@@ -25,10 +26,6 @@ final class Dialogs implements Platform\Dialogs
     private static array $dialogResults = [];
     /** @var array<int, string> the picker's answer by callback id: paths one per line, "" cancelled, "!message" failed */
     private static array $filesResults = [];
-
-    public function __construct(
-        private readonly Backend $b,
-    ) {}
 
     public static function onDialogResult(int $callbackId, int $buttonIndex): void
     {
@@ -48,6 +45,7 @@ final class Dialogs implements Platform\Dialogs
 
     public function message(MessageOptions $o, array $buttons, int $cancel): MessageResult
     {
+        RunLoop::task();
         $id = self::$nextCallbackId++;
         $title = $o->title !== '' ? $o->title : $o->message;
         $detail = $o->title !== '' ? $o->detail : ($o->detail !== '' ? $o->detail : $o->message);
@@ -58,36 +56,30 @@ final class Dialogs implements Platform\Dialogs
         $f = Android::ffi();
         $btnCount = count($buttons);
         $btnArray = null;
+        $keep = [];
         if ($btnCount > 0) {
             $btnArray = $f->new("char*[$btnCount]");
             foreach ($buttons as $i => $btn) {
                 $len = strlen($btn) + 1;
-                $buf = $f->new("char[$len]");
+                $keep[] = $buf = $f->new("char[$len]");
                 \FFI::memcpy($buf, $btn, strlen($btn));
                 $btnArray[$i] = $f->cast('char*', \FFI::addr($buf));
             }
         }
 
-        $f->myphp_show_alert_dialog(
+        RunLoop::main(static fn() => $f->myphp_show_alert_dialog(
             $title,
             $detail,
             $btnArray !== null ? \FFI::addr($btnArray[0]) : null,
             $btnCount,
             $id,
-        );
-
-        // Spin run loop until user taps a button
-        while (!isset(self::$dialogResults[$id])) {
-            $this->b->step();
-        }
+        ));
+        RunLoop::await(static fn() => isset(self::$dialogResults[$id]));
 
         $result = self::$dialogResults[$id];
         unset(self::$dialogResults[$id]);
 
-        return new MessageResult(
-            response: max(0, $result),
-            checkbox: false,
-        );
+        return new MessageResult($result < 0 ? $cancel : $result, false);
     }
 
     public function prompt(
@@ -115,6 +107,7 @@ final class Dialogs implements Platform\Dialogs
         $ext = FileTypes::extensions($o->filters);
         $photos = FileTypes::mediaOnly($ext);
         $types = $photos ? FileTypes::mediaKinds($ext) : FileTypes::mimeTypes($ext);
+        RunLoop::task();
         $id = self::$nextCallbackId++;
         $f = Android::ffi();
         $n = count($types);
@@ -125,7 +118,7 @@ final class Dialogs implements Platform\Dialogs
             \FFI::memcpy($buf, $t, strlen($t));
             $arr[$i] = $f->cast('char*', \FFI::addr($buf));
         }
-        $f->myphp_pick_files(\FFI::addr($arr[0]), $n, $o->multiple ? 1 : 0, $photos ? 1 : 0, $id);
+        RunLoop::main(static fn() => $f->myphp_pick_files(\FFI::addr($arr[0]), $n, $o->multiple ? 1 : 0, $photos ? 1 : 0, $id));
         $answer = $this->waitFiles($id);
         return $answer === '' ? [] : explode("\n", $answer);
     }
@@ -134,8 +127,9 @@ final class Dialogs implements Platform\Dialogs
     {
         $ext = FileTypes::extensions($o->filters);
         $mime = $ext === [] ? '' : FileTypes::mimeTypes([$ext[0]])[0];
+        RunLoop::task();
         $id = self::$nextCallbackId++;
-        Android::ffi()->myphp_save_file($mime, basename($o->defaultPath), $id);
+        RunLoop::main(static fn() => Android::ffi()->myphp_save_file($mime, basename($o->defaultPath), $id));
         return $this->waitFiles($id);
     }
 
@@ -151,9 +145,7 @@ final class Dialogs implements Platform\Dialogs
     /** The picker's paths for $id (one per line; "" when cancelled), the run loop stepped until it answered. */
     private function waitFiles(int $id): string
     {
-        while (!isset(self::$filesResults[$id])) {
-            $this->b->step();
-        }
+        RunLoop::await(static fn() => isset(self::$filesResults[$id]));
         $answer = self::$filesResults[$id];
         unset(self::$filesResults[$id]);
         if ($answer !== '' && $answer[0] === '!') {

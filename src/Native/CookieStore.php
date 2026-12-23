@@ -12,7 +12,7 @@ use RuntimeException;
  * The cookies of a website data store, a session's (the reference implementation's darwin
  * cookies.go and session.go):
  * WKHTTPCookieStore, whose completion handlers come on the main thread;
- * each call turns the run loop until its handler ran (App::wait).
+ * a task suspends until the native completion handler has run.
  *
  * @internal
  */
@@ -98,8 +98,9 @@ final class CookieStore
         $got = null;
         $start(ObjC::block($args, function (...$a) use (&$got): void {
             $got = array_map(fn($o) => $o === null ? null : ObjC::msg('p:', $o, 'retain'), $a);
+            \MyPHP\RunLoop::completed();
         }));
-        App::wait(function () use (&$got): bool {
+        \MyPHP\RunLoop::await(function () use (&$got): bool {
             return $got !== null;
         });
         return $got;

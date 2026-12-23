@@ -1282,12 +1282,7 @@ final class Window implements Platform\Window
             return;
         }
         $this->asked = true;
-        $this->b->timer(0, fn() => $this->frameNow());
-    }
-
-    public function wake(float $seconds, bool $repaint): void
-    {
-        App::after($seconds, fn() => $this->requestFrame(1, $repaint));
+        \MyPHP\RunLoop::timer(0, fn() => $this->frameNow());
     }
 
     public function repaintAsked(): bool

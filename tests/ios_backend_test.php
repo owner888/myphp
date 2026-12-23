@@ -413,7 +413,7 @@ use MyPHP\UI\{Content, TextState};
         str_contains($mainM, 'sceneWillResignActive:')
         && str_contains($mainM, 'sceneDidBecomeActive:')
         && str_contains($mainM, '++g_activity_seen'),
-        'iOS delivers every scene activity transition to the worker in order',
+        'iOS delivers every scene activity transition to PHP in order',
     );
     check(
         str_contains($mainM, 'beginBackgroundTaskWithName:')
@@ -432,7 +432,7 @@ use MyPHP\UI\{Content, TextState};
     );
     check(
         str_contains($curlLoopSrc, '!App::isIOS()'),
-        'CurlLoop::driven and pump do not spin worker thread NSRunLoop on iOS (#27)',
+        'CurlLoop::driven and pump do not recursively spin NSRunLoop on iOS (#27)',
     );
     check(
         str_contains($mainM, 'k.characters') && str_contains($mainM, 'pressesEnded:'),

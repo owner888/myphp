@@ -65,11 +65,11 @@ final class Device
         }
         if (App::isAndroid()) {
             try {
-                $cls = \MyPHP\Native\Jni::cls('com.owner888.myphp.MyphpActivity');
-                if (\MyPHP\Native\Jni::callStatic($cls, 'isPlayStoreBuild', '()Z')) {
+                if (\MyPHP\Native\Jni::callStatic('com.owner888.myphp.MyphpActivity', 'isPlayStoreBuild', '()Z')) {
                     return self::$detectedChannel = 'play';
                 }
-            } catch (\Throwable) {
+            } catch (\Throwable $e) {
+                Logger::warn('Cannot detect Play distribution: ' . $e->getMessage(), 'android');
             }
             return self::$detectedChannel = 'apk';
         }

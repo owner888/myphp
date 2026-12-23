@@ -6,14 +6,13 @@ namespace MyPHP\Native;
 
 use Closure;
 use Fiber;
-use MyPHP\App;
+use MyPHP\{App, RunLoop};
 
 /**
  * Work that waits, as a goroutine of the reference implementation's does, on the main thread: code
  * App::go() runs in a Fiber, and a wait (sleep) suspends the fiber until
- * the run loop resumes it (App::after). Code that waits outside a fiber
- * turns the run loop while it does (App::wait), or sleeps when the app
- * does not run. Without the run loop, fibers wait in a queue that drain()
+ * the run loop resumes it. A running UI never pumps events for a wait.
+ * Without the run loop, fibers wait in a queue that drain()
  * runs (tests, scripts).
  *
  * @internal
@@ -45,10 +44,24 @@ final class Fibers
             return;
         }
         if (App::running()) {
-            App::after($seconds, $fiber->resume(...));
+            $task = ViewTask::current();
+            $id = RunLoop::timer($seconds, static function () use ($fiber, $task): void {
+                if ($task !== null) {
+                    $task->sleep = null;
+                }
+                $fiber->resume();
+                \MyPHP\UI\Reactive\Observer::sync();
+            });
+            if ($task !== null) {
+                $task->sleep = $id;
+                if ($task->cancelled) {
+                    $task->cancel();
+                }
+            }
         } else {
             self::$queue[] = [microtime(true) + $seconds, $fiber];
         }
+        unset($fiber); // only the wake queue owns this continuation, so cancellation runs finally immediately
         Fiber::suspend();
     }
 

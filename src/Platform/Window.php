@@ -73,8 +73,6 @@ interface Window
 
     public function requestFrame(int $every = 1, bool $repaint = false): void;
 
-    public function wake(float $seconds, bool $repaint): void;
-
     public function repaintAsked(): bool;
 
     public function displayRate(): float;

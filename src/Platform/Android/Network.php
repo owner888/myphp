@@ -17,7 +17,7 @@ final class Network implements Platform\Network
 
     public function status(): NetworkStatus
     {
-        $conn = Android::ffi()->myphp_is_network_connected();
+        $conn = \MyPHP\RunLoop::main(static fn() => Android::ffi()->myphp_is_network_connected());
         return new NetworkStatus(
             online: $conn > 0,
             metered: false,

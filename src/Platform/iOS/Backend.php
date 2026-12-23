@@ -7,12 +7,11 @@ namespace MyPHP\Platform\iOS;
 use Closure;
 use MyPHP\Native\{CoreText, iOS, ObjC};
 use MyPHP\Platform;
+use MyPHP\Platform\PhoneHost;
 use MyPHP\Platform\{AppHandler, Menu, MenuItem, TrayHandler};
 
 final class Backend implements Platform\Backend
 {
-    private bool $running = false;
-    private ?Window $mainWindow = null;
     private ?AppController $app = null;
     private ?Theme $theme = null;
     private ?Screen $screen = null;
@@ -24,9 +23,6 @@ final class Backend implements Platform\Backend
     private ?Network $network = null;
     private mixed $urlBuf = null;
     private mixed $pageIdBuf = null;
-
-    /** @var list<array{at: float, fn: Closure}> pending timers */
-    private array $timers = [];
 
     public function __construct(
         public readonly AppHandler $h,
@@ -53,60 +49,40 @@ final class Backend implements Platform\Backend
 
     public function run(): void
     {
-        $this->running = true;
+        PhoneHost::start($this->step(...), $this->present(...), $this->h->terminating(...));
         if (!$this->readyCalled) {
             $this->readyCalled = true;
             $this->h->ready();
         }
-        while ($this->running) {
-            $this->step();
-        }
-        $this->h->terminating();
     }
 
     public function quit(): void
     {
         if ($this->h->quitRequested()) {
-            $this->running = false;
+            PhoneHost::stop();
         }
     }
 
     public function signal(): void
     {
         $this->signaled = true;
+        iOS::ffi()->myphp_ios_signal();
     }
 
-    public function timer(float $seconds, Closure $fn): void
+    public function armTimer(?int $at): void
     {
-        $this->timers[] = ['at' => (hrtime(true) / 1e9) + $seconds, 'fn' => $fn];
+        PhoneHost::$deadline = $at;
     }
 
     public function step(): void
     {
-        // The timers due, taken out before they run: one a callback sets (App::after again, as a repeating timer does) is kept for its time
-        $now = hrtime(true) / 1e9;
-        $timers = $this->timers;
-        $this->timers = [];
-        $due = [];
-        foreach ($timers as $timer) {
-            if ($now >= $timer['at']) {
-                $due[] = $timer['fn'];
-            } else {
-                $this->timers[] = $timer;
-            }
-        }
-        foreach ($due as $fn) {
-            $fn();
-        }
         if ($this->signaled) {
             $this->signaled = false;
             $this->h->dispatch();
         }
 
-        \MyPHP\Native\CurlLoop::pollSockets(); // the transfers' sockets: no loop of the system's watches them for PHP here
-
         // Poll native touch events
-        $this->mainWindow?->pollEvents();
+        Window::instance()?->pollEvents();
 
         // Poll external deep link URLs and notification clicks
         $f = \MyPHP\Native\iOS::ffi();
@@ -143,9 +119,6 @@ final class Backend implements Platform\Backend
             Page::onWebMessage((int) $pageId->cdata, $msgStr);
         }
 
-        // Process frame if requested (including the last edits before the app resigns active).
-        $this->mainWindow?->onFrame();
-
         while (($generation = $f->myphp_ios_poll_activity()) > 0) {
             if ($generation & 1) {
                 $this->h->didBecomeActive();
@@ -157,14 +130,11 @@ final class Backend implements Platform\Backend
                 }
             }
         }
+    }
 
-        // Yield slightly so worker thread doesn't burn CPU
-        if (\MyPHP\Native\iOS::ffi()->myphp_ios_is_app_paused() > 0) {
-            usleep(100000); // 100ms deep sleep while suspended in background
-            return;
-        }
-
-        usleep(4000); // ~4ms (250Hz max polling) while active
+    private function present(int $frameMs): void
+    {
+        Window::instance()?->onFrame();
     }
 
     public function app(): Platform\AppController
@@ -185,9 +155,7 @@ final class Backend implements Platform\Backend
 
     public function newWindow(\MyPHP\Window $w, \MyPHP\WindowOptions $o, bool $panel): Platform\Window
     {
-        $win = new Window($this, $w, $o, $panel);
-        $this->mainWindow = $win;
-        return $win;
+        return new Window($this, $w, $o, $panel);
     }
 
     public function newPage(
@@ -212,7 +180,7 @@ final class Backend implements Platform\Backend
 
     public function focusedWindow(): ?\MyPHP\Window
     {
-        return $this->mainWindow?->w;
+        return Window::instance()?->w;
     }
 
     public function doubleClickInterval(): float
@@ -253,7 +221,7 @@ final class Backend implements Platform\Backend
 
     public function dialogs(): Platform\Dialogs
     {
-        return $this->dialogs ??= new Dialogs($this);
+        return $this->dialogs ??= new Dialogs();
     }
 
     public function clipboard(): Platform\Clipboard
