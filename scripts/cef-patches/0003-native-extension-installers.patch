@@ -1,0 +1,232 @@
+--- a/libcef/browser/browser_host_base.cc
++++ b/libcef/browser/browser_host_base.cc
+@@ -7,6 +7,30 @@
+ #include <tuple>
+
+ #include "base/logging.h"
++#include "base/files/file_util.h"
++#include "base/json/json_reader.h"
++#include "base/strings/string_util.h"
++#include "build/build_config.h"
++#include "chrome/browser/extensions/component_loader.h"
++#include "chrome/browser/extensions/webstore_standalone_installer.h"
++#include "content/public/browser/web_contents_observer.h"
++#include "extensions/browser/extension_registry.h"
++#include "extensions/browser/extension_registrar.h"
++#include "extensions/browser/extension_system.h"
++#include "extensions/browser/extension_prefs.h"
++#include "extensions/browser/management_policy.h"
++#include "extensions/browser/uninstall_reason.h"
++#include "base/json/json_writer.h"
++#include "extensions/browser/extension_host.h"
++#include "extensions/browser/process_manager.h"
++#include "content/public/browser/message_port_provider.h"
++#include "base/strings/utf_string_conversions.h"
++#include "url/origin.h"
++#include "components/crx_file/id_util.h"
++#include "extensions/common/extension.h"
++#if BUILDFLAG(IS_MAC)
++#include "base/apple/bundle_locations.h"
++#endif
+ #include "cef/libcef/browser/browser_context.h"
+ #include "cef/libcef/browser/browser_guest_util.h"
+ #include "cef/libcef/browser/request_context_impl.h"
+@@ -657,6 +681,7 @@
+
+   find_in_page::FindTabHelper::FromWebContents(web_contents)
+       ->StartFinding(searchText.ToString16(), forward, matchCase, findNext,
++                     /*scroll_to_match=*/true,
+                      /*run_synchronously_for_testing=*/false);
+ }
+
+@@ -1799,3 +1824,190 @@
+ }
+
+ }  // extern "C"
++
++namespace {
++
++bool MyPhpStoreExtension(const extensions::Extension* extension) {
++  return extension && extension->from_webstore() &&
++         extension->location() == extensions::mojom::ManifestLocation::kInternal;
++}
++
++bool MyPhpIsWebStoreItem(const GURL& url, const std::string& id) {
++  return url.SchemeIs("https") && url.host() == "chromewebstore.google.com" &&
++         !url.has_username() && !url.has_password() && url.EffectiveIntPort() == 443 &&
++         base::StartsWith(url.path(), "/detail/") &&
++         base::EndsWith(url.path(), "/" + id);
++}
++
++class MyPhpWebStoreInstaller final : public extensions::WebstoreStandaloneInstaller,
++                                    public content::WebContentsObserver {
++ public:
++  MyPhpWebStoreInstaller(content::WebContents* contents,
++                         Profile* profile,
++                         const std::string& id,
++                         Callback callback)
++      : WebstoreStandaloneInstaller(id, profile, std::move(callback)),
++        content::WebContentsObserver(contents) {
++    set_install_source(extensions::WebstoreInstaller::INSTALL_SOURCE_OTHER);
++  }
++
++ private:
++  ~MyPhpWebStoreInstaller() override = default;
++  bool CheckRequestorAlive() const override {
++    return web_contents() && MyPhpIsWebStoreItem(web_contents()->GetLastCommittedURL(), id());
++  }
++  bool ShouldShowPostInstallUI() const override { return false; }
++  content::WebContents* GetWebContents() const override { return web_contents(); }
++  std::unique_ptr<extensions::InstallPromptData> CreateInstallPrompt() const override {
++    return std::make_unique<extensions::InstallPromptData>(
++        extensions::InstallPromptData::INSTALL_PROMPT);
++  }
++  void WebContentsDestroyed() override {
++    RunCallback(false, "Tab closed", extensions::webstore_install::ABORTED);
++    AbortInstall();
++  }
++};
++
++}  // namespace
++
++// Read directly from the regular profile registry. No paths, unpacked or
++// component extensions, or other profiles' data cross this boundary.
++extern "C" CEF_EXPORT int myphp_cef_bridge_webstore_items(
++    const char* cache_path, char* output, size_t capacity) {
++  auto* profile = static_cast<Profile*>(MyPhpResolveProfileForCachePath(cache_path));
++  auto* registry = profile ? extensions::ExtensionRegistry::Get(profile) : nullptr;
++  if (!registry || !output || !capacity) return 0;
++  base::ListValue rows;
++  for (const auto& item : registry->GenerateInstalledExtensionsSet()) {
++    if (!MyPhpStoreExtension(item.get())) continue;
++    base::DictValue row;
++    row.Set("id", item->id());
++    row.Set("name", item->name());
++    row.Set("version", item->VersionString());
++    row.Set("manifestVersion", item->manifest_version());
++    row.Set("enabled", registry->enabled_extensions().Contains(item->id()));
++    rows.Append(std::move(row));
++  }
++  auto json = base::WriteJson(rows);
++  if (!json || json->size() >= capacity) return 0;
++  memcpy(output, json->c_str(), json->size() + 1);
++  return static_cast<int>(json->size());
++}
++
++extern "C" CEF_EXPORT int myphp_cef_bridge_webstore_manage(
++    const char* cache_path, const char* extension_id, int action) {
++  auto* profile = static_cast<Profile*>(MyPhpResolveProfileForCachePath(cache_path));
++  if (!profile || !extension_id) return 0;
++  const std::string id(extension_id);
++  auto* registry = extensions::ExtensionRegistry::Get(profile);
++  auto* registrar = extensions::ExtensionRegistrar::Get(profile);
++  auto* system = extensions::ExtensionSystem::Get(profile);
++  auto* policy = system ? system->management_policy() : nullptr;
++  const auto* ext = registry ? registry->GetInstalledExtension(id) : nullptr;
++  if (!registrar || !policy || !MyPhpStoreExtension(ext) ||
++      !policy->UserMayModifySettings(ext, nullptr)) return 0;
++  constexpr auto reason = extensions::disable_reason::DISABLE_USER_ACTION;
++  if (action == 1 && registry->enabled_extensions().Contains(id) &&
++      !policy->MustRemainEnabled(ext, nullptr)) {
++    registrar->DisableExtension(id, {reason});
++    return registry->disabled_extensions().Contains(id);
++  }
++  if (action == 2 && registry->disabled_extensions().Contains(id) &&
++      !policy->MustRemainDisabled(ext, nullptr)) {
++    // Never grant new permissions or clear a non-user disable reason.
++    auto* prefs = extensions::ExtensionPrefs::Get(profile);
++    if (!prefs || prefs->GetDisableReasons(id) != extensions::DisableReasonSet{reason}) return 0;
++    registrar->EnableExtension(id);
++    return registry->enabled_extensions().Contains(id);
++  }
++  if (action == 3 && !policy->MustRemainInstalled(ext, nullptr)) {
++    std::u16string error;
++    return registrar->UninstallExtension(id, extensions::UNINSTALL_REASON_USER_INITIATED, &error);
++  }
++  return 0;
++}
++
++extern "C" CEF_EXPORT int myphp_cef_bridge_webstore_install(
++    int browser_id, const char* extension_id, void (*done)(int, int)) {
++  if (!CEF_CURRENTLY_ON_UIT() || !extension_id || !done) return 0;
++  std::string id(extension_id);
++  if (id.size() != 32 || id.find_first_not_of("abcdefghijklmnop") != std::string::npos) return 0;
++  auto browser = CefBrowserHostBase::GetBrowserForBrowserId(browser_id);
++  auto* contents = browser ? browser->GetWebContents() : nullptr;
++  if (!contents || !contents->GetTopLevelNativeWindow() ||
++      !MyPhpIsWebStoreItem(contents->GetLastCommittedURL(), id)) return 0;
++  auto* profile = Profile::FromBrowserContext(contents->GetBrowserContext());
++  if (!profile || profile->IsOffTheRecord()) return 0;
++  if (extensions::ExtensionRegistry::Get(profile)->GetInstalledExtension(id)) return 0;
++  auto installer = base::MakeRefCounted<MyPhpWebStoreInstaller>(
++      contents, profile, id,
++      base::BindOnce([](void (*callback)(int, int), int key, bool success,
++                        const std::string&, extensions::webstore_install::Result outcome) {
++        int result = success ? 1 : 0;
++        if (outcome == extensions::webstore_install::USER_CANCELLED ||
++            outcome == extensions::webstore_install::ABORTED) result = -1;
++        callback(key, result);
++      }, done, browser_id));
++  installer->BeginInstall();
++  return 1;
++}
++
++#if BUILDFLAG(IS_MAC)
++extern "C" CEF_EXPORT int myphp_cef_bridge_load_bundled_blocker(const char* cache_path) {
++  constexpr char kId[] = "fkgkibajhfbepljeaefdnfnegdcjomkh";
++  auto* profile = static_cast<Profile*>(MyPhpResolveProfileForCachePath(cache_path));
++  if (!profile) return 0;
++  auto* registry = extensions::ExtensionRegistry::Get(profile);
++  auto* loader = extensions::ComponentLoader::Get(profile);
++  if (!registry || !loader) return 0;
++  const auto root = base::apple::OuterBundlePath()
++      .AppendASCII("Contents").AppendASCII("Resources").AppendASCII("AGCBundledUBlockOrigin");
++  if (const auto* existing = registry->GetInstalledExtension(kId)) {
++    return existing->location() == extensions::mojom::ManifestLocation::kComponent &&
++           existing->path() == root && registry->enabled_extensions().Contains(kId);
++  }
++  std::string manifest;
++  if (!base::ReadFileToStringWithMaxSize(root.AppendASCII("manifest.json"), &manifest, 262144)) return 0;
++  auto parsed = base::JSONReader::ReadDict(manifest, base::JSON_PARSE_RFC);
++  if (!parsed || parsed->FindInt("manifest_version") != 2) return 0;
++  const std::string* key = parsed->FindString("key");
++  const std::string* version = parsed->FindString("version");
++  std::string key_bytes;
++  if (!version || *version != "1.78.0" || !key ||
++      !extensions::Extension::ParsePEMKeyBytes(*key, &key_bytes) ||
++      crx_file::id_util::GenerateId(key_bytes) != kId) return 0;
++  // The loader uses the compiled component allowlist; it does not install an
++  // unpacked extension or change manifest policy for user extensions.
++  if (loader->Add(std::move(*parsed), root) != kId) return 0;
++  return registry->enabled_extensions().Contains(kId) ? 1 : 0;
++}
++
++// Send a data-only policy to the pinned background page. A matching title
++// acknowledges that this exact generation reached the running filter engine.
++extern "C" CEF_EXPORT int myphp_cef_bridge_blocker_policy(
++    const char* cache_path, const char* generation, const char* policy) {
++  constexpr char kId[] = "fkgkibajhfbepljeaefdnfnegdcjomkh";
++  auto* profile = static_cast<Profile*>(MyPhpResolveProfileForCachePath(cache_path));
++  if (!profile || !generation || !policy || strlen(policy) > 262144) return -1;
++  const std::string token(generation);
++  if (token.size() != 32 || token.find_first_not_of("0123456789abcdef") != std::string::npos) return -1;
++  auto* registry = extensions::ExtensionRegistry::Get(profile);
++  const auto* ext = registry ? registry->enabled_extensions().GetByID(kId) : nullptr;
++  if (!ext) return 0;  // Chromium may be reloading the component.
++  if (ext->location() != extensions::mojom::ManifestLocation::kComponent ||
++      ext->path() != base::apple::OuterBundlePath().AppendASCII("Contents")
++                     .AppendASCII("Resources").AppendASCII("AGCBundledUBlockOrigin")) return -1;
++  auto* manager = extensions::ProcessManager::Get(profile);
++  auto* host = manager ? manager->GetBackgroundHostForExtension(kId) : nullptr;
++  auto* contents = host ? host->host_contents() : nullptr;
++  if (!contents || contents->GetLastCommittedURL() != ext->GetResourceURL("background.html")) return 0;
++  const auto& title = contents->GetTitle();
++  if (title == base::ASCIIToUTF16("AGC:" + token)) return 1;
++  if (!base::StartsWith(title, u"AGC:")) return 0;
++  const auto target = url::Origin::Create(ext->url());
++  content::MessagePortProvider::PostMessageToFrame(
++      contents->GetPrimaryPage(), &target, &target,
++      base::UTF8ToUTF16(token + "\n" + policy));
++  return 0;
++}
++#endif

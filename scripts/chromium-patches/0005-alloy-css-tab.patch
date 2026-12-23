@@ -1,0 +1,35 @@
+--- a/chrome/browser/extensions/api/tabs/tabs_api.cc
++++ b/chrome/browser/extensions/api/tabs/tabs_api.cc
+@@ -3,6 +3,8 @@
+ // found in the LICENSE file.
+
+ #include "chrome/browser/extensions/api/tabs/tabs_api.h"
++
++#include "cef/libcef/browser/chrome/extensions/chrome_extension_util.h"
+
+ #include "base/memory/weak_ptr.h"
+ #include "base/metrics/histogram_functions.h"
+@@ -2885,13 +2887,20 @@
+   bool success = tabs_util::GetTabById(execute_tab_id_, browser_context(),
+                                        include_incognito_information(), &window,
+                                        &contents, nullptr, error) &&
+-                 contents && window;
++                 contents;
+
+   if (!success) {
+     return nullptr;
+   }
+-
+-  return TabHelper::FromWebContents(contents)->script_executor();
++  // Alloy tabs have WebContents but no Chrome WindowController. Allow CSS
++  // only on their primary contents after the standard permission/frame checks
++  // in CanExecuteScriptOnPage. Keep JS and prerender restrictions unchanged.
++  if (!window && (!(ShouldInsertCSS() || ShouldRemoveCSS()) ||
++                  !cef::IsAlloyContents(contents, /*primary_only=*/true))) {
++    return nullptr;
++  }
++  auto* helper = TabHelper::FromWebContents(contents);
++  return helper ? helper->script_executor() : nullptr;
+ }
+
+ bool ExecuteCodeInTabFunction::IsWebView() const {

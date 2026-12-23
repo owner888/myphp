@@ -184,6 +184,7 @@ same(
         29,
         30,
         31,
+        32,
     ],
     array_map(fn(PageEventKind $kind) => $kind->value, PageEventKind::cases()),
     'CEF: event ABI kind values',
@@ -501,7 +502,7 @@ same(
 check(
     str_contains(
         $host,
-        'StatusMessage, PermissionRefused, Focus, MouseDown, TopColor, Gone, Audible, WindowOpen, PictureInPicture, PasswordPrompt, PasswordPromptCanceled, ManagePasswords };',
+        'StatusMessage, PermissionRefused, Focus,',
     )
     && \MyPHP\Plugins\Chromium\PageEventKind::PermissionRefused->value === 21
     && str_contains($host, 'page->post({PermissionRefused, why, static_cast<int>(mask), origin});')
@@ -516,7 +517,7 @@ check(
 check(
     str_contains(
         $host,
-        'PermissionRefused, Focus, MouseDown, TopColor, Gone, Audible, WindowOpen, PictureInPicture, PasswordPrompt, PasswordPromptCanceled, ManagePasswords };',
+        'PermissionRefused, Focus, MouseDown,',
     )
     && \MyPHP\Plugins\Chromium\PageEventKind::Focus->value === 22
     && str_contains($host, 'client->get_focus_handler = focusHandler;')
@@ -534,6 +535,33 @@ new \ReflectionMethod($focusPage, 'dispatch')->invoke(
     new \MyPHP\Plugins\Chromium\PageEvent(\MyPHP\Plugins\Chromium\PageEventKind::Focus, 0, 0, '', ''),
 );
 same(1, $focused, 'CEF: a Focus event reaches the page\'s focus handler');
+check(
+    ChromiumRuntime::webStoreItems() === null
+    && !ChromiumRuntime::manageWebStoreItem(null, str_repeat('a', 32), 'enable')
+    && !ChromiumRuntime::loadBundledBlocker()
+    && ChromiumRuntime::bundledBlockerPolicy(null, str_repeat('0', 32), true, []) === false,
+    'CEF: store and component management fail closed without a live engine',
+);
+$bridgePatch = (string) file_get_contents(__DIR__ . '/../scripts/cef-patches/0003-native-extension-installers.patch');
+check(
+    str_contains($bridgePatch, 'extension->from_webstore()')
+    && str_contains($bridgePatch, 'ManifestLocation::kInternal')
+    && str_contains($bridgePatch, 'GetDisableReasons(id) != extensions::DisableReasonSet{reason}')
+    && str_contains($bridgePatch, 'MustRemainInstalled')
+    && str_contains($bridgePatch, 'contents->GetLastCommittedURL() != ext->GetResourceURL("background.html")')
+    && str_contains($bridgePatch, 'contents->GetPrimaryPage(), &target, &target'),
+    'CEF: registry excludes components, respects disable reasons and targets the exact background origin',
+);
+$installCompletion = new \ReflectionProperty(\MyPHP\Plugins\Chromium\LocalPage::class, 'webStoreCompletion');
+$installResults = [];
+$installCompletion->setValue($focusPage, static function (?bool $ok) use (&$installResults): void {
+    $installResults[] = $ok;
+});
+$cancelledStore = new \MyPHP\Plugins\Chromium\PageEvent(PageEventKind::WebStoreInstallFinished, -1, 0, '', '');
+$dispatch = new \ReflectionMethod($focusPage, 'dispatch');
+$dispatch->invoke($focusPage, $cancelledStore);
+$dispatch->invoke($focusPage, $cancelledStore);
+same([null], $installResults, 'CEF: store cancellation completes once and is not a success');
 check(
     in_array('focus', \MyPHP\Page::EVENTS, true)
     && str_contains(

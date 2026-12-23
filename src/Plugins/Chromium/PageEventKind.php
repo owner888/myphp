@@ -38,4 +38,5 @@ enum PageEventKind: int
     case PasswordPrompt = 29; // Chromium save/update password prompt: request id, flags=isUpdate, url=origin, text=JSON
     case PasswordPromptCanceled = 30; // pending password prompt invalidated on close/navigation
     case ManagePasswords = 31; // user clicked "Manage passwords..." in Chromium autofill popup
+    case WebStoreInstallFinished = 32;
 }

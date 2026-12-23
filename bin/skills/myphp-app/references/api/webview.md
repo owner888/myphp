@@ -122,6 +122,7 @@ The web page a window shows: what it loads, the scripts it runs, its developer t
 - `public function findInPageAsync(string $text, Closure $completion, FindOptions $opts = new FindOptions()): void;`
 - `public function goBack(): void;`
 - `public function goForward(): void;`
+- `public function installWebStoreExtension(string $id, Closure $completion): bool;`
 - `public function isAudible(): bool;`
 - `public function isAudioMuted(): bool;` — Whether the page is muted (setAudioMuted): false where WebKit cannot mute, and once the page closed.
 - `public function isDevToolsOpened(): bool;`

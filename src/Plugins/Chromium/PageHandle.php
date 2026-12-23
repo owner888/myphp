@@ -424,6 +424,11 @@ final class PageHandle
         return (bool) $this->ffi->myphp_cef_capture_png($this->activeId(), $path);
     }
 
+    public function installWebStoreExtension(string $id): bool
+    {
+        return (bool) $this->ffi->myphp_cef_webstore_install($this->activeId(), $id);
+    }
+
     public function clearCookies(string $url = ''): bool
     {
         return (bool) $this->ffi->myphp_cef_clear_cookies($this->activeId(), $url);

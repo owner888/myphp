@@ -1,0 +1,54 @@
+diff --git a/chrome/browser/ui/views/extensions/extension_install_dialog_view.h b/chrome/browser/ui/views/extensions/extension_install_dialog_view.h
+--- a/chrome/browser/ui/views/extensions/extension_install_dialog_view.h
++++ b/chrome/browser/ui/views/extensions/extension_install_dialog_view.h
+@@ -13,6 +13,7 @@
+ #include "base/timer/elapsed_timer.h"
+ #include "base/timer/timer.h"
+ #include "chrome/browser/extensions/extension_install_prompt.h"
++#include "content/public/browser/web_contents_observer.h"
+ #include "extensions/browser/extension_registry.h"
+ #include "extensions/browser/extension_registry_observer.h"
+ #include "extensions/browser/uninstall_reason.h"
+@@ -33,6 +34,7 @@
+ // shown if the extension is already installed but needs additional permissions.
+ // Not a normal "bubble" despite being a subclass of BubbleDialogDelegateView.
+ class ExtensionInstallDialogView : public views::BubbleDialogDelegateView,
++                                   public content::WebContentsObserver,
+                                    public extensions::ExtensionRegistryObserver,
+                                    public views::TextfieldController {
+   METADATA_HEADER(ExtensionInstallDialogView, views::BubbleDialogDelegateView)
+@@ -87,6 +89,7 @@
+   }
+
+  private:
++  void WebContentsDestroyed() override;
+   void CloseDialog();
+
+   // extensions::ExtensionRegistryObserver:
+
+diff --git a/chrome/browser/ui/views/extensions/extension_install_dialog_view.cc b/chrome/browser/ui/views/extensions/extension_install_dialog_view.cc
+--- a/chrome/browser/ui/views/extensions/extension_install_dialog_view.cc
++++ b/chrome/browser/ui/views/extensions/extension_install_dialog_view.cc
+@@ -251,6 +251,8 @@
+       scroll_view_(nullptr),
+       install_button_enabled_(false) {
+   CHECK(prompt_->extension(), base::NotFatalUntil::M162);
++  // An embedded tab can be destroyed independently of its top-level window.
++  Observe(show_params_->GetParentWebContents());
+
+   extensions::ExtensionRegistry* extension_registry =
+       extensions::ExtensionRegistry::Get(profile_);
+@@ -301,6 +303,13 @@
+   CreateContents();
+ }
+
++void ExtensionInstallDialogView::WebContentsDestroyed() {
++  Observe(nullptr);
++  // The widget's observers need the browser process (including the PiP
++  // tracker) to be alive when the tab's window is torn down.
++  if (auto* widget = GetWidget()) widget->CloseNow();
++}
++
+ ExtensionInstallDialogView::~ExtensionInstallDialogView() {
+   if (done_callback_) {
+     OnDialogCanceled();

@@ -24,9 +24,20 @@ final class CefSdk
     private const LIBRARY_SHA256 = '9af00161de338420d677288f100f979870466c51432eb0d90204d1c37e51eb0e';
     private const SANDBOX_SHA256 = 'a871919a191ee6af2cd05bbe05629f044f7a21f4d3431d5400744942269eacba';
 
+    // Local candidate until the corresponding GitHub release is verified. Never
+    // select an arbitrary library or share the public distribution's cache.
+    private const CODECS5_SHA256 = '8bf8cdee665da2b40bd57a50ea39135ba4ae3a74d8184a81ac3a3df5e95acb12';
+    private const CODECS5_LIBRARY = '49427b4a023bd550bf9c931e9533d944e4c6ccb1b5dba0df5f7bdc8f3962dba2';
+
+    private static function localCandidate(): ?string
+    {
+        $path = getenv('MYPHP_CEF_CODECS5_ARCHIVE');
+        return $path === false || $path === '' ? null : $path;
+    }
+
     public static function verifyArchive(string $path): void
     {
-        self::verify($path, self::SHA256);
+        self::verify($path, self::localCandidate() === null ? self::SHA256 : self::CODECS5_SHA256);
     }
 
     private static function verify(string $path, string $expected): void
@@ -39,7 +50,10 @@ final class CefSdk
     /** Inspect the pinned SDK, including the two binaries used by the browser and sandbox helper. */
     public static function verifyDirectory(string $sdk): void
     {
-        self::verify("$sdk/" . self::LIBRARY, self::LIBRARY_SHA256);
+        self::verify(
+            "$sdk/" . self::LIBRARY,
+            self::localCandidate() === null ? self::LIBRARY_SHA256 : self::CODECS5_LIBRARY,
+        );
         self::verify("$sdk/" . self::SANDBOX, self::SANDBOX_SHA256);
         foreach ([
             'LICENSE.txt',
@@ -67,6 +81,10 @@ final class CefSdk
     public static function prepare(string $cache): string
     {
         self::requireMac();
+        $candidate = self::localCandidate();
+        if ($candidate !== null) {
+            $cache .= '/codecs-5';
+        }
         if (!is_dir($cache) && !mkdir($cache, 0700, true)) {
             throw new RuntimeException('CEF: cannot create SDK cache');
         }
@@ -75,12 +93,12 @@ final class CefSdk
             throw new RuntimeException('CEF: cannot lock SDK cache');
         }
         try {
-            $archive = "$cache/" . self::ARCHIVE;
-            if (is_file($archive) && hash_file('sha256', $archive) !== self::SHA256) {
+            $archive = $candidate ?? "$cache/" . self::ARCHIVE;
+            if ($candidate === null && is_file($archive) && hash_file('sha256', $archive) !== self::SHA256) {
                 // Replace a stale cached archive for the same CEF version (e.g. switching build variants).
                 unlink($archive);
             }
-            if (!is_file($archive)) {
+            if ($candidate === null && !is_file($archive)) {
                 $partial = "$archive.part";
                 try {
                     Logger::info('Downloading pinned CEF SDK', 'chromium');

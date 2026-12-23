@@ -77,6 +77,7 @@ final class LocalPage implements Platform\Page
     private ?FindOptions $findActivation = null;
     private int $siteDataRequest = 0;
     private ?Closure $siteDataCompletion = null;
+    private ?Closure $webStoreCompletion = null;
     private int $permissionToken = 0, $authToken = 0, $fileSelectionToken = 0, $passwordPromptToken = 0;
     private WeakReference $window;
 
@@ -275,6 +276,15 @@ final class LocalPage implements Platform\Page
                 break;
             case PageEventKind::ManagePasswords:
                 $this->onManagePasswords?->__invoke($e->url);
+                break;
+            case PageEventKind::WebStoreInstallFinished:
+                $completion = $this->webStoreCompletion;
+                $this->webStoreCompletion = null;
+                $completion?->__invoke(match ($e->code) {
+                    1 => true,
+                    -1 => null,
+                    default => false,
+                });
                 break;
         }
     }
@@ -946,6 +956,20 @@ final class LocalPage implements Platform\Page
     public function captureToFile(string $path): bool
     {
         return !$this->closed && $this->page->capturePng($path);
+    }
+
+    /** @param Closure(?bool):void $completion */
+    public function installWebStoreExtension(string $id, Closure $completion): bool
+    {
+        if ($this->closed || $this->webStoreCompletion !== null || preg_match('/^[a-p]{32}$/D', $id) !== 1) {
+            return false;
+        }
+        $this->webStoreCompletion = $completion;
+        if ($this->page->installWebStoreExtension($id)) {
+            return true;
+        }
+        $this->webStoreCompletion = null;
+        return false;
     }
 
     public function clearCookies(string $url = ''): bool

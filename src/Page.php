@@ -1182,6 +1182,18 @@ final class Page
         );
     }
 
+    /** Start Chromium's native Web Store consent and install flow for the currently shown item.
+     * Returns false if it cannot start. Completion says success, failure, or null for cancellation.
+     * @param Closure(?bool):void $completion */
+    public function installWebStoreExtension(string $id, Closure $completion): bool
+    {
+        return (
+            !$this->destroyed
+            && $this->web instanceof Plugins\Chromium\LocalPage
+            && $this->web->installWebStoreExtension($id, $completion)
+        );
+    }
+
     /** Clears cookies for a single URL/origin or the entire RequestContext when $url is empty (Chromium). */
     public function clearCookies(string $url = ''): bool
     {

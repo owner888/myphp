@@ -1,0 +1,24 @@
+--- a/libcef/browser/browser_info_manager.cc
++++ b/libcef/browser/browser_info_manager.cc
+@@ -25,6 +25,8 @@
+ #include "content/public/browser/web_contents.h"
+ #include "content/public/browser/web_ui.h"
+ #include "content/public/browser/web_ui_controller.h"
++#include "extensions/browser/view_type_utils.h"
++#include "extensions/common/mojom/view_type.mojom.h"
+ #include "content/public/common/url_constants.h"
+
+ namespace {
+@@ -453,7 +455,11 @@
+   // With nullptr, SendNewBrowserInfoResponse sends browser_id = -1 and no
+   // config, which the renderer handles by creating a CefExcludedView. When
+   // browser_info is available, its configuration is still sent.
+-  if (is_excluded) {
++  // Persistent extension backgrounds never own a CefBrowser. Do not stall
++  // every startup/reload for the renderer request timeout.
++  if (is_excluded ||
++      (!browser_info && extensions::GetViewType(rfh) ==
++                            extensions::mojom::ViewType::kExtensionBackgroundPage)) {
+     g_info_manager->ContinueNewBrowserInfo(global_token, browser_info,
+                                            /*is_excluded=*/true);
+   }

@@ -52,7 +52,7 @@
 @end
 
 namespace {
-enum EventKind { Address = 1, Title, Commit, Finish, Fail, Loading, Closed, NewTab, FindResult, DownloadRequest, DownloadUpdate, Favicon, SiteDataCleared, PermissionAsked, PermissionCanceled, AuthAsked, AuthCanceled, FileSelectionAsked, FileSelectionCanceled, StatusMessage, PermissionRefused, Focus, MouseDown, TopColor, Gone, Audible, WindowOpen, PictureInPicture, PasswordPrompt, PasswordPromptCanceled, ManagePasswords };
+enum EventKind { Address = 1, Title, Commit, Finish, Fail, Loading, Closed, NewTab, FindResult, DownloadRequest, DownloadUpdate, Favicon, SiteDataCleared, PermissionAsked, PermissionCanceled, AuthAsked, AuthCanceled, FileSelectionAsked, FileSelectionCanceled, StatusMessage, PermissionRefused, Focus, MouseDown, TopColor, Gone, Audible, WindowOpen, PictureInPicture, PasswordPrompt, PasswordPromptCanceled, ManagePasswords, WebStoreInstallFinished };
 // Why a permission prompt was answered here, the app not asked (PermissionRefused's code).
 enum PermissionRefusal { RefusedOff = 1, RefusedBusy = 2, RefusedOrigin = 4, RefusedNotMain = 8, RefusedKinds = 16 };
 enum DownloadPhase { AwaitingDestination, Downloading, Paused, Completed, Canceled, Interrupted };
@@ -108,6 +108,7 @@ struct PageState {
     NSView* parent = nil;
     std::string title, url;
     int loadStatus = 0;
+    bool webStoreInstallPending = false;
     uint64_t loadCount = 0;
     uint64_t findRequest = 0;
     int lastFindIdentifier = -1, findFloor = -1;
@@ -309,9 +310,11 @@ std::string withoutPdfToolbar(const std::string& url) {
     return url + "&toolbar=0";
 }
 std::mutex blockerMutex;
-std::atomic<bool> blockerEnabled{false};
+bool blockerEnabled = false;
 std::unordered_set<std::string> blockedDomains;
 std::unordered_set<std::string> allowedDomains;
+std::unordered_set<std::string> subscribedBlockedDomains;
+std::unordered_set<std::string> subscribedExceptions;
 std::string urlHostLower(const std::string& url) {
     auto pos = url.find("://");
     if (pos == std::string::npos) return {};
@@ -331,15 +334,16 @@ bool hostMatchesSet(const std::string& host, const std::unordered_set<std::strin
     }
     return false;
 }
-bool blockedByContentBlocker(const std::string& reqUrl, const std::string& pageUrl) {
-    if (!blockerEnabled.load(std::memory_order_relaxed)) return false;
+bool blockedByContentBlocker(const std::string& reqUrl, const std::string& pageUrl, bool privateContext) {
     const std::string reqHost = urlHostLower(reqUrl);
     if (reqHost.empty()) return false;
     const std::string pageHost = urlHostLower(pageUrl);
     std::lock_guard lock(blockerMutex);
-    if (!pageHost.empty() && hostMatchesSet(pageHost, allowedDomains)) return false;
-    if (hostMatchesSet(reqHost, allowedDomains)) return false;
-    return hostMatchesSet(reqHost, blockedDomains);
+    // A regular site exception is a first-party decision. It does not grant
+    // that host permission as a third party or leak to a private context.
+    if (!privateContext && (!blockerEnabled || hostMatchesSet(pageHost, allowedDomains))) return false;
+    if (hostMatchesSet(reqHost, subscribedExceptions)) return false;
+    return hostMatchesSet(reqHost, blockedDomains) || hostMatchesSet(reqHost, subscribedBlockedDomains);
 }
 std::string requestURL(cef_request_t* request) {
     if (!request) return {};
@@ -639,6 +643,16 @@ BridgePasswordAddFn bridgePasswordAdd = nullptr;
 BridgePasswordUpdateFn bridgePasswordUpdate = nullptr;
 BridgePasswordRemoveFn bridgePasswordRemove = nullptr;
 void* cefLibraryHandle = nullptr;
+using BridgeWebStoreFn = int (*)(int, const char*, void (*)(int, int));
+using BridgeBundledBlockerFn = int (*)(const char*);
+BridgeWebStoreFn bridgeWebStore = nullptr;
+using BridgeStoreItemsFn = int (*)(const char*, char*, size_t);
+using BridgeStoreManageFn = int (*)(const char*, const char*, int);
+BridgeStoreItemsFn bridgeStoreItems = nullptr;
+BridgeStoreManageFn bridgeStoreManage = nullptr;
+BridgeBundledBlockerFn bridgeBundledBlocker = nullptr;
+using BridgeBlockerPolicyFn = int (*)(const char*, const char*, const char*);
+BridgeBlockerPolicyFn bridgeBlockerPolicy = nullptr;
 bool bridgePasswordsReady = false;
 
 struct RuntimeResult {
@@ -1141,20 +1155,22 @@ cef_request_handler_t* requestHandler(cef_client_t* client) {
         return 1; // app owns tab creation; source browser never follows it
     };
     handler->get_resource_request_handler = [](cef_request_handler_t* self, cef_browser_t* source, cef_frame_t* frame, cef_request_t* request,
-        int isNavigation, int isDownload, const cef_string_t*, int* disableDefault) -> cef_resource_request_handler_t* {
+        int isNavigation, int isDownload, const cef_string_t* initiator, int* disableDefault) -> cef_resource_request_handler_t* {
         const std::string url = requestURL(request);
         const auto& page = Ref<cef_request_handler_t>::fromApi(self)->page;
         if ((!allowedResource(url) && !pdfViewerResource(url)) || (isDownload && (!remoteEnabled || !page->downloadRequests.load() || !httpURL(url)))) {
             *disableDefault = 1;
         } else if (!isNavigation && httpURL(url)) {
+            // Chromium supplies the main document's origin on its own resource
+            // requests, including during reload when the frame URL can be empty.
             std::string pageUrl;
-            if (auto* mainFrame = source ? source->get_main_frame(source) : nullptr) {
-                cef_string_userfree_t u = mainFrame->get_url(mainFrame);
-                pageUrl = utf8(u);
-                if (u) cef_string_userfree_utf16_free(u);
+            if (frame && frame->is_main(frame) && initiator) pageUrl = utf8(initiator);
+            if (!httpURL(pageUrl)) {
+                auto* mainFrame = source ? source->get_main_frame(source) : nullptr;
+                pageUrl = frameURL(mainFrame);
                 release(mainFrame);
             }
-            if (blockedByContentBlocker(url, pageUrl)) { *disableDefault = 1; }
+            if (blockedByContentBlocker(url, pageUrl, page->privateContext)) { *disableDefault = 1; }
         }
         release(request); release(frame); release(source);
         return nullptr;
@@ -1940,6 +1956,13 @@ int myphp_cef_init(const char* libraryPath, const char* bundlePath, const char* 
     profileRoot = remoteEnabled ? cachePath : "";
     if (!cef_load_library(libraryPath)) return 0;
     cefLibraryHandle = dlopen(libraryPath, RTLD_LAZY | RTLD_NOLOAD);
+    if (cefLibraryHandle) {
+        bridgeWebStore = reinterpret_cast<BridgeWebStoreFn>(dlsym(cefLibraryHandle, "myphp_cef_bridge_webstore_install"));
+        bridgeStoreItems = reinterpret_cast<BridgeStoreItemsFn>(dlsym(cefLibraryHandle, "myphp_cef_bridge_webstore_items"));
+        bridgeStoreManage = reinterpret_cast<BridgeStoreManageFn>(dlsym(cefLibraryHandle, "myphp_cef_bridge_webstore_manage"));
+        bridgeBundledBlocker = reinterpret_cast<BridgeBundledBlockerFn>(dlsym(cefLibraryHandle, "myphp_cef_bridge_load_bundled_blocker"));
+        bridgeBlockerPolicy = reinterpret_cast<BridgeBlockerPolicyFn>(dlsym(cefLibraryHandle, "myphp_cef_bridge_blocker_policy"));
+    }
     const char* hash = cef_api_hash(CEF_API_VERSION, 0);
     if (!hash || std::strcmp(hash, CEF_API_HASH_PLATFORM) != 0) return 0;
     [MyPHPCEFApplication sharedApplication];
@@ -2582,7 +2605,7 @@ int myphp_cef_set_content_blocker(int enabled, const char* blocked, const char* 
         std::lock_guard lock(blockerMutex);
         blockedDomains = std::move(bSet);
         allowedDomains = std::move(aSet);
-        blockerEnabled.store(enabled != 0, std::memory_order_release);
+        blockerEnabled = enabled != 0;
     }
     return 1;
 }
@@ -2864,18 +2887,20 @@ bool safeCssSel(std::string_view sv) {
     if (sv.empty() || sv.size() > 256) return false;
     return sv.find('{') == std::string_view::npos && sv.find('}') == std::string_view::npos && sv.find("</style") == std::string_view::npos;
 }
-} // namespace
-extern "C" {
-void myphp_cef_filter_reset(void) {
-    std::lock_guard lock(filterEngineMutex);
+void clearFilterRules() {
     flNetBlocked.clear(); flNetExcept.clear();
     flGenericCosmetic.clear(); flDomainCosmetic.clear(); flCosmeticExcept.clear();
     flRuleCount = 0;
 }
-int myphp_cef_filter_parse(const char* text, size_t len) {
-    if (!text || len == 0) return flRuleCount;
-    std::lock_guard lock(filterEngineMutex);
-    std::string_view all(text, len);
+void publishFilterRules() {
+    // Prepare the IO-thread snapshot before locking out requests.
+    auto blocked = flNetBlocked;
+    auto exceptions = flNetExcept;
+    std::lock_guard lock(blockerMutex);
+    subscribedBlockedDomains.swap(blocked);
+    subscribedExceptions.swap(exceptions);
+}
+void parseFilterRules(std::string_view all) {
     size_t pos = 0;
     while (pos < all.size()) {
         size_t nl = all.find('\n', pos);
@@ -2931,19 +2956,16 @@ int myphp_cef_filter_parse(const char* text, size_t len) {
             if (!hasPos && hasNeg && flGenericCosmetic.size() < 4000) { flGenericCosmetic.emplace_back(sel); ++flRuleCount; }
             continue;
         }
-        if (line.rfind("@@||", 0) == 0) {
-            if (auto caret = line.find('^', 4); caret != std::string_view::npos) {
-                auto d = normDom(line.substr(4, caret - 4));
-                if (!d.empty()) { flNetExcept.insert(std::move(d)); ++flRuleCount; }
-            }
-            continue;
-        }
-        if (line.rfind("||", 0) == 0) {
-            if (auto caret = line.find('^', 2); caret != std::string_view::npos) {
-                std::string_view rest = line.substr(caret + 1);
-                if (rest.empty() || (rest[0] == '$' && rest.find("domain=") == std::string_view::npos)) {
-                    auto d = normDom(line.substr(2, caret - 2));
-                    if (!d.empty()) { flNetBlocked.insert(std::move(d)); ++flRuleCount; }
+        // Domain suffix sets cannot represent type/party/path/initiator
+        // qualifiers. Skip them instead of making the rule apply everywhere.
+        const bool exception = line.rfind("@@||", 0) == 0;
+        if (exception || line.rfind("||", 0) == 0) {
+            const size_t start = exception ? 4 : 2;
+            if (line.size() > start + 1 && line.back() == '^') {
+                auto d = normDom(line.substr(start, line.size() - start - 1));
+                if (!d.empty()) {
+                    (exception ? flNetExcept : flNetBlocked).insert(std::move(d));
+                    ++flRuleCount;
                 }
             }
             continue;
@@ -2954,13 +2976,27 @@ int myphp_cef_filter_parse(const char* text, size_t len) {
             if (!d.empty() && d != "localhost") { flNetBlocked.insert(std::move(d)); ++flRuleCount; }
         }
     }
-    // Sync effective network rules directly into IO-thread blocker without FFI string marshaling.
-    {
-        std::lock_guard bLock(blockerMutex);
-        for (const auto& d : flNetBlocked) {
-            if (!flNetExcept.count(d)) blockedDomains.insert(d);
-        }
+}
+} // namespace
+extern "C" {
+void myphp_cef_filter_reset(void) {
+    std::lock_guard lock(filterEngineMutex);
+    clearFilterRules();
+    publishFilterRules();
+}
+int myphp_cef_filter_parse(const char* text, size_t len) {
+    std::lock_guard lock(filterEngineMutex);
+    if (text && len) {
+        parseFilterRules(std::string_view(text, len));
+        publishFilterRules();
     }
+    return flRuleCount;
+}
+int myphp_cef_filter_replace(const char* text, size_t len) {
+    std::lock_guard lock(filterEngineMutex);
+    clearFilterRules();
+    if (text && len) parseFilterRules(std::string_view(text, len));
+    publishFilterRules();
     return flRuleCount;
 }
 int myphp_cef_filter_rule_count(void) {
@@ -3232,6 +3268,54 @@ int myphp_cef_passwords_set_prefs(const char* profileId, int offerToSave, int au
     releaseContext(ctx);
     return (ok1 && ok2) ? 1 : 0;
 }
+int myphp_cef_webstore_supported() {
+    return [NSThread isMainThread] && bridgeWebStore && bridgeStoreItems && bridgeStoreManage ? 1 : 0;
+}
+int myphp_cef_webstore_items(const char* profileId, char* output, size_t capacity) {
+    if (!myphp_cef_webstore_supported()) return 0;
+    std::string path;
+    if (!resolvePersistentCachePath(profileId, path)) return 0;
+    NativeCall call;
+    return bridgeStoreItems(path.c_str(), output, capacity);
+}
+int myphp_cef_webstore_manage(const char* profileId, const char* id, int action) {
+    if (!myphp_cef_webstore_supported()) return 0;
+    std::string path;
+    if (!resolvePersistentCachePath(profileId, path)) return 0;
+    NativeCall call;
+    return bridgeStoreManage(path.c_str(), id, action);
+}
+int myphp_cef_webstore_install(uint64_t pageId, const char* extensionId) {
+    if (!myphp_cef_webstore_supported() || !extensionId) return 0;
+    auto page = findPage(pageId);
+    if (!page || !page->browser || page->closing || page->privateContext || page->webStoreInstallPending) return 0;
+    NativeCall call;
+    page->webStoreInstallPending = true;
+    if (!bridgeWebStore(page->browser->get_identifier(page->browser), extensionId, [](int id, int result) {
+        auto finished = findPageByBrowserId(id);
+        if (!finished || !finished->webStoreInstallPending) return;
+        finished->webStoreInstallPending = false;
+        if (!finished->closing) finished->post({WebStoreInstallFinished, result, 0, {}, {}});
+    })) {
+        page->webStoreInstallPending = false;
+        return 0;
+    }
+    return 1;
+}
+int myphp_cef_load_bundled_blocker(const char* profileId) {
+    if (![NSThread isMainThread] || !bridgeBundledBlocker) return 0;
+    std::string cachePath;
+    if (!resolvePersistentCachePath(profileId, cachePath)) return 0;
+    NativeCall call;
+    return bridgeBlockerPolicy && bridgeBundledBlocker(cachePath.c_str());
+}
+int myphp_cef_blocker_policy(const char* profileId, const char* token, const char* policy) {
+    if (![NSThread isMainThread] || !bridgeBlockerPolicy) return -1;
+    std::string cachePath;
+    if (!resolvePersistentCachePath(profileId, cachePath)) return -1;
+    NativeCall call;
+    return bridgeBlockerPolicy(cachePath.c_str(), token, policy);
+}
 int myphp_cef_passwords_list(const char* profileId, uint64_t request) {
     if (![NSThread isMainThread] || !bridgePasswordsReady || !request) return 0;
     std::string cachePath;
@@ -3318,6 +3402,11 @@ int myphp_cef_shutdown() {
     if (mouseDownWatcher) { [NSEvent removeMonitor:mouseDownWatcher]; mouseDownWatcher = nil; }
     if (bridgePasswordSetCallbacks) bridgePasswordSetCallbacks(nullptr, nullptr);
     bridgePasswordsReady = false;
+    bridgeWebStore = nullptr;
+    bridgeStoreItems = nullptr;
+    bridgeStoreManage = nullptr;
+    bridgeBundledBlocker = nullptr;
+    bridgeBlockerPolicy = nullptr;
     runtimeResults.clear();
     runtimeDelivered = {};
     for (const auto& entry : profileContexts) releaseContext(entry.second.context);

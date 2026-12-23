@@ -163,6 +163,7 @@ final class Runtime
         int myphp_cef_generate_noise_tile(int, int, uint8_t*);
         void myphp_cef_filter_reset(void);
         int myphp_cef_filter_parse(const char*, size_t);
+        int myphp_cef_filter_replace(const char*, size_t);
         int myphp_cef_filter_rule_count(void);
         const char* myphp_cef_filter_cosmetic_css(const char*);
         int myphp_cef_media_control(uint64_t, int);
@@ -170,6 +171,12 @@ final class Runtime
         int myphp_cef_is_quit_key_held(void);
         int myphp_cef_show_quit_hud(const char*, double);
         int myphp_cef_passwords_supported(void);
+        int myphp_cef_webstore_supported(void);
+        int myphp_cef_webstore_items(const char*, char*, size_t);
+        int myphp_cef_webstore_manage(const char*, const char*, int);
+        int myphp_cef_webstore_install(uint64_t, const char*);
+        int myphp_cef_load_bundled_blocker(const char*);
+        int myphp_cef_blocker_policy(const char*, const char*, const char*);
         int myphp_cef_password_requests(uint64_t, int);
         int myphp_cef_manage_password_requests(uint64_t, int);
         int myphp_cef_decide_password(uint64_t, uint64_t, int, const char*, const char*);
@@ -637,6 +644,89 @@ final class Runtime
         }
     }
 
+    /** Whether the installed CEF build carries the native Web Store installer. */
+    public static function webStoreSupported(): bool
+    {
+        $rt = self::$active;
+        return $rt !== null && !$rt->stopped && (bool) $rt->ffi->myphp_cef_webstore_supported();
+    }
+
+    /** Only items installed by Chromium from the Web Store, in a prepared regular profile.
+     * @return ?list<array{id:string,name:string,version:string,manifestVersion:int,enabled:bool}>
+     */
+    public static function webStoreItems(?string $profileId = null): ?array
+    {
+        $rt = self::$active;
+        if ($rt === null || !self::webStoreSupported() || $profileId !== null && !Profile::validId($profileId)) {
+            return null;
+        }
+        $buffer = $rt->ffi->new('char[524288]');
+        $size = $rt->ffi->myphp_cef_webstore_items($profileId ?? '', $buffer, 524288);
+        return $size > 0 ? json_decode(FFI::string($buffer, $size), true, flags: JSON_THROW_ON_ERROR) : null;
+    }
+
+    /** Chromium refuses policy-controlled changes and re-enabling after a permission increase.
+     * @param 'disable'|'enable'|'remove' $action
+     */
+    public static function manageWebStoreItem(?string $profileId, string $id, string $action): bool
+    {
+        $rt = self::$active;
+        $code = ['disable' => 1, 'enable' => 2, 'remove' => 3][$action] ?? null;
+        return (
+            $rt !== null
+            && self::webStoreSupported()
+            && $code !== null
+            && ($profileId === null || Profile::validId($profileId))
+            && preg_match('/^[a-p]{32}$/D', $id) === 1
+            && (bool) $rt->ffi->myphp_cef_webstore_manage($profileId ?? '', $id, $code)
+        );
+    }
+
+    /** Loads the pinned signed-bundle blocker in a prepared regular Chromium profile only. */
+    public static function loadBundledBlocker(?string $profileId = null): bool
+    {
+        $rt = self::$active;
+        return (
+            $rt !== null
+            && !$rt->stopped
+            && ($profileId === null || Profile::validId($profileId))
+            && (bool) $rt->ffi->myphp_cef_load_bundled_blocker($profileId ?? '')
+        );
+    }
+
+    /** Acknowledge only once the pinned component's live network and cosmetic engines have applied this generation.
+     * @param list<string> $exceptions Plain hosts, never arbitrary filter expressions.
+     * @return ?bool null while starting, false if unsupported or invalid
+     */
+    public static function bundledBlockerPolicy(
+        ?string $profileId,
+        string $generation,
+        bool $enabled,
+        array $exceptions,
+    ): ?bool {
+        $rt = self::$active;
+        if (
+            $rt === null
+            || $rt->stopped
+            || $profileId !== null && !Profile::validId($profileId)
+            || !preg_match('/^[a-f0-9]{32}$/D', $generation)
+            || !array_is_list($exceptions)
+        ) {
+            return false;
+        }
+        foreach ($exceptions as $host) {
+            if (!is_string($host) || !preg_match('/^[a-z0-9._:\[\]-]{1,253}$/D', $host)) {
+                return false;
+            }
+        }
+        $payload = json_encode(['enabled' => $enabled, 'hosts' => $exceptions], JSON_THROW_ON_ERROR);
+        return match ($rt->ffi->myphp_cef_blocker_policy($profileId ?? '', $generation, $payload)) {
+            1 => true,
+            0 => null,
+            default => false,
+        };
+    }
+
     public static function passwordsSupported(): bool
     {
         $rt = self::$active;
@@ -934,6 +1024,16 @@ final class Runtime
             return null;
         }
         return (int) $rt->ffi->myphp_cef_filter_parse($text, strlen($text));
+    }
+
+    /** Replace all subscription rules at once without altering the base blocker or site allowlist. */
+    public static function filterReplace(string $text): ?int
+    {
+        $rt = self::$active;
+        if ($rt === null || $rt->stopped) {
+            return null;
+        }
+        return (int) $rt->ffi->myphp_cef_filter_replace($text, strlen($text));
     }
 
     public static function filterCosmeticCss(string $host): ?string
