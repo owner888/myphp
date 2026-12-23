@@ -56,6 +56,7 @@ import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
@@ -101,10 +102,23 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
         }
     }
 
+    private FrameLayout mRootLayout;
     private SurfaceView surfaceView;
+    // The SurfaceView gets its own surface during traversal. Only defer the Activity's first draw.
+    private static final long SPLASH_TIMEOUT_MS = 5000;
+    private final ViewTreeObserver.OnPreDrawListener mSplashGate = () -> false;
+    private boolean mAwaitingFirstFrame = true;
+    private final Runnable mSplashTimeout = () -> {
+        if (!mAwaitingFirstFrame) return;
+        Log.w(TAG, "First frame timed out; releasing the system splash");
+        // A SurfaceView punches a hole through the window background even without an EGL buffer.
+        surfaceView.setForeground(new android.graphics.drawable.ColorDrawable(getColor(R.color.splash_background)));
+        releaseSplash();
+        mRootLayout.invalidate();
+    };
+
     /** TalkBack's elements of PHP's frames. */
     private MyphpAccess access;
-    private FrameLayout mRootLayout;
     private WebView mMainWebView;
     private boolean mResumed;
     private static final Map<Integer, WebView> sWebViews = new HashMap<>();
@@ -149,7 +163,6 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
         super.onCreate(savedInstanceState);
         sInstance = this;
 
-        getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
         // Edge to edge: the content under the status and navigation bars, which are transparent, their insets the
         // safe area PHP keeps out of (Context::$safeArea); the bars' icons dark or light with the theme (notifyConfiguration)
         getWindow().setDecorFitsSystemWindows(false);
@@ -210,6 +223,8 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
             ViewGroup.LayoutParams.MATCH_PARENT
         ));
         setContentView(mRootLayout);
+        mRootLayout.getViewTreeObserver().addOnPreDrawListener(mSplashGate);
+        mRootLayout.postDelayed(mSplashTimeout, SPLASH_TIMEOUT_MS);
 
         registerReceiver(new BroadcastReceiver() {
             @Override
@@ -231,6 +246,29 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
         File cacheDir = getCacheDir();
         nativeInit(filesDir.getAbsolutePath(), cacheDir.getAbsolutePath(), density);
         registerBack();
+    }
+
+    private void releaseSplash() {
+        mRootLayout.removeCallbacks(mSplashTimeout);
+        ViewTreeObserver observer = mRootLayout.getViewTreeObserver();
+        if (observer.isAlive()) observer.removeOnPreDrawListener(mSplashGate);
+    }
+
+    // PHP runs on the UI thread. Never wait for this callback from onCreate or surfaceCreated.
+    public static void onFirstFrame() {
+        MyphpActivity activity = sInstance;
+        if (activity == null || !activity.mAwaitingFirstFrame) return;
+        activity.mAwaitingFirstFrame = false;
+        activity.surfaceView.setForeground(null); // also uncover a late frame after the timeout
+        activity.releaseSplash();
+        activity.mRootLayout.invalidate();
+    }
+
+    @Override
+    protected void onDestroy() {
+        mAwaitingFirstFrame = false;
+        releaseSplash();
+        super.onDestroy();
     }
 
     @Override
@@ -1204,7 +1242,10 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
             sInstance.surfaceView.setVisibility(View.INVISIBLE);
             wv.setVisibility(visible ? View.VISIBLE : View.GONE);
             sInstance.notifyConfiguration(null);
-            if (visible) wv.requestFocus();
+            if (visible) {
+                onFirstFrame(); // HTML-only windows draw through Android, never eglSwapBuffers
+                wv.requestFocus();
+            }
         });
     }
 

@@ -47,6 +47,10 @@ Set `"chromium": true` to build with the pinned CEF runtime and five helper apps
 
 ## Platform-specific options
 
+### `android`
+- **`iconBackground`**: Adaptive launcher icon background. The built-in icon keeps its own background; custom artwork defaults to white.
+- **`splashBackground`**: Opaque hex color such as `"#153657"` for the [system splash and window](android.md#cold-start-splash). Defaults to the configured opaque hex `iconBackground`, otherwise white. Rebuild to apply.
+
 ### `macos`
 - **`icon`**: Optional `.icon` (Xcode 26 Icon Composer), `Assets.car`, or `.icns` overriding `icon`.
 - **`minimumSystemVersion`**: Minimum macOS version (default `"12.0"`).

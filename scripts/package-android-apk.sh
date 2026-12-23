@@ -69,7 +69,6 @@ APP_LABEL="${APP_NAME:-MyPHP}"
 APP_VERSION="1.0.0"
 VERSION_CODE="1"
 ANDROID_CHANNEL="${MYPHP_ANDROID_CHANNEL:-apk}"
-ANDROID_ICON_BG=""
 
 if [ -n "$PROJECT_DIR" ] && [ -f "${PROJECT_DIR}/myphp.json" ]; then
     BUNDLE_ID="$(php -r '$c = json_decode(file_get_contents($argv[1]), true) ?: []; echo $c["identifier"] ?? "com.owner888.myphp";' "${PROJECT_DIR}/myphp.json")"
@@ -86,7 +85,6 @@ if [ -n "$PROJECT_DIR" ] && [ -f "${PROJECT_DIR}/myphp.json" ]; then
     if [ -z "${MYPHP_ANDROID_CHANNEL:-}" ]; then
         ANDROID_CHANNEL="$(php -r '$c = json_decode(file_get_contents($argv[1]), true) ?: []; echo $c["android"]["channel"] ?? $c["channel"] ?? "apk";' "${PROJECT_DIR}/myphp.json")"
     fi
-    ANDROID_ICON_BG="$(php -r '$c = json_decode(file_get_contents($argv[1]), true) ?: []; echo $c["android"]["iconBackground"] ?? "";' "${PROJECT_DIR}/myphp.json")"
 fi
 echo "==> App Identity: package=${BUNDLE_ID} label=${APP_LABEL} version=${APP_VERSION} (${VERSION_CODE}) channel=${ANDROID_CHANNEL}"
 
@@ -98,19 +96,14 @@ $label = htmlspecialchars($argv[2], ENT_XML1 | ENT_QUOTES, "UTF-8");
 file_put_contents($f, "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <string name=\"app_name\">{$label}</string>\n</resources>\n");
 ' "${WORK_DIR}/res/values/strings.xml" "$APP_LABEL"
 
-if [ -n "$PROJECT_DIR" ] && { [ -f "${PROJECT_DIR}/resources/icon.png" ] || [ -f "${PROJECT_DIR}/resources/icon_foreground.png" ] || [ -f "${PROJECT_DIR}/resources/icon_monochrome.png" ]; }; then
-    ANDROID_ICON_BG="${ANDROID_ICON_BG:-#FFFFFF}"
-fi
-if [ -n "$ANDROID_ICON_BG" ]; then
-    php -r '$f=$argv[1]; $bg=htmlspecialchars($argv[2], ENT_XML1 | ENT_QUOTES, "UTF-8"); file_put_contents($f, str_replace("#1E1B4B", $bg, file_get_contents($f)));' "${WORK_DIR}/res/values/colors.xml" "$ANDROID_ICON_BG"
-fi
+php "${ROOT_DIR}/scripts/android-colors.php" "$PROJECT_DIR" "${WORK_DIR}/res/values/colors.xml"
 
 if [ -n "$PROJECT_DIR" ] && { [ -f "${PROJECT_DIR}/resources/icon.png" ] || [ -f "${PROJECT_DIR}/resources/icon_foreground.png" ]; }; then
     FG_ICON="${PROJECT_DIR}/resources/icon_foreground.png"
     [ -f "$FG_ICON" ] || FG_ICON="${PROJECT_DIR}/resources/icon.png"
     LEGACY_ICON="${PROJECT_DIR}/resources/icon.png"
     [ -f "$LEGACY_ICON" ] || LEGACY_ICON="$FG_ICON"
-    echo "==> Using custom app icon (foreground=${FG_ICON}, legacy=${LEGACY_ICON}, bg=${ANDROID_ICON_BG})..."
+    echo "==> Using custom app icon (foreground=${FG_ICON}, legacy=${LEGACY_ICON})..."
     rm -f "${WORK_DIR}/res/drawable/ic_launcher_foreground.xml"
     cp "$FG_ICON" "${WORK_DIR}/res/drawable/ic_launcher_foreground.png"
     cp "$LEGACY_ICON" "${WORK_DIR}/res/drawable/ic_launcher.png"

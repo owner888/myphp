@@ -6,7 +6,7 @@ namespace MyPHP\Platform\Android;
 
 use FFI;
 use MyPHP\{App, L10n, Logger, Rectangle, WindowOptions};
-use MyPHP\Native\{Android, Gl};
+use MyPHP\Native\{Android, Gl, Jni};
 use MyPHP\Platform;
 use MyPHP\UI\{
     AccessElements,
@@ -37,7 +37,7 @@ final class Window implements Platform\Window
     /** What TalkBack was last given of the frames, which it is given again only as it changes. */
     private ?AccessElements $access = null;
     private bool $repaintOnly = false;
-    private bool $initialized = false;
+    private bool $awaitingFirstFrame = true;
 
     private int $surfaceWidth = 0;
     private int $surfaceHeight = 0;
@@ -142,7 +142,6 @@ final class Window implements Platform\Window
             $this->eglSurface = $surface;
             $this->surfaceWidth = $f->myphp_get_surface_width();
             $this->surfaceHeight = $f->myphp_get_surface_height();
-            $this->initialized = true;
             Logger::verbose('EGLSurface seamlessly restored with existing Context', 'android');
             return true;
         }
@@ -217,8 +216,6 @@ final class Window implements Platform\Window
         $this->gl->attachAtlas($text->atlas, $text->scale());
         $this->gl->attachImages($text->images);
 
-        $this->initialized = true;
-
         Logger::verbose('EGL initialized successfully on Android Surface', 'android');
         return true;
     }
@@ -274,6 +271,7 @@ final class Window implements Platform\Window
 
     public function destroySurface(): void
     {
+        $this->awaitingFirstFrame = true; // a new Activity can reuse this PHP window
         if ($this->eglDisplay !== null && $this->eglSurface !== null) {
             $egl = Android::egl();
             $egl->eglMakeCurrent($this->eglDisplay, null, null, null);
@@ -485,6 +483,10 @@ final class Window implements Platform\Window
             if (!$ret) {
                 Logger::error('eglSwapBuffers failed: ' . $egl->eglGetError(), 'android');
             } else {
+                if ($this->awaitingFirstFrame) {
+                    Jni::callStatic('com/owner888/myphp/MyphpActivity', 'onFirstFrame', '()V');
+                    $this->awaitingFirstFrame = false;
+                }
                 $this->onAndroidFrame?->__invoke($t2, $this->drawn[2], $this->drawn[3]);
                 if ($this->touchActive && ($this->w->input?->mouseDown ?? false)) {
                     $this->downFrameDrawn = true;

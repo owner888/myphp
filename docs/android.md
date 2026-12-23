@@ -16,6 +16,33 @@ The command writes `<out>/<name>.aab`; the default output directory is `dist/`. 
 
 The Android runtime ships for `arm64-v8a` only. It does not support Android devices limited to 32-bit ARM. MyPHP builds with the Android SDK tools, without requiring Gradle; `bundletool validate` can separately validate the resulting AAB.
 
+## Cold-start splash
+
+Android 12+ uses the system splash with the launcher's foreground
+(`resources/icon_foreground.png`, otherwise `resources/icon.png` or the
+built-in artwork). To match your first screen, set an opaque background
+in `myphp.json`, then rebuild the APK or AAB:
+
+```json
+{
+  "android": {
+    "iconBackground": "#E0E7FF",
+    "splashBackground": "#153657"
+  }
+}
+```
+
+The splash and window share `android.splashBackground`. If omitted,
+MyPHP uses an opaque hex `android.iconBackground`, otherwise white.
+The native window waits for the first successful EGL swap, not a fixed
+delay. A visible HTML-only main WebView does not require EGL. Returning
+to the same Activity does not rearm the splash.
+
+After five seconds without a frame, the UI loop releases the splash
+and covers the empty surface with the same color until a frame arrives.
+This cannot interrupt a blocked main thread or shorten startup. Defer
+nonessential work rather than blocking the first frame.
+
 ## Native audio output
 
 Android uses AAudio through FFI for the shared PHP audio mixer. Synthesized PCM, WAV and Ogg Vorbis sounds use the regular `MyPHP\Audio` API without additional permissions or a Java/Swift helper. The app loop feeds 48 kHz stereo floats with nonblocking writes. `examples/piano` demonstrates the output and a compact octave selector. Android video decoding and microphone capture are not part of this backend. See [Audio](audio.md).

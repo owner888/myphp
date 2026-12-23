@@ -7,6 +7,11 @@ not that a person sees or hears the right thing. Each check says how to
 run it and what should happen; tick it once it does, or note what did
 instead.
 
+## Android first-frame splash
+
+- [ ] On stock Android 12 and a current release, record a cold start after process death. With a contrasting `android.splashBackground` and a custom foreground, check the system splash hands off directly to the native first frame. Repeat in dark mode and with the built-in icon. Verify no new wait after Back or Home and no stale gate after Activity recreation.
+- [ ] Delay native window creation beyond five seconds with an asynchronous timer, not a blocking sleep. Check for the timeout log and matching background, then the late frame. Verify a visible HTML-only main WebView bypasses the wait, while an embedded WebView does not.
+
 ## Shared scheduler
 
 - [ ] Use the PHP transport in a running desktop app; test delayed responses, a timed-out request followed by success, DNS through the resolver child and concurrent transfers. Verify the scheduler releases its watchers. On Windows check the `windows_backend` socket round-trip and hostname lookup. On Unix repeat with stream descriptors above 1024.
