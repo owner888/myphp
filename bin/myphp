@@ -9,7 +9,7 @@ declare(strict_types=1);
 @ini_set('memory_limit', '512M');
 const FRAMEWORK = __DIR__ . '/..';
 
-const VERSION = '1.218.2';
+const VERSION = '1.219.0';
 
 const CONFIG = 'myphp.json';
 
@@ -529,6 +529,10 @@ function project(array $args): array
             . json_encode($i['teamId'])
             . ' is not a team ID (ten letters and digits, as Xcode → Settings → Accounts shows it)',
         );
+    $i['frameworks'] ??= [];
+    is_array($i['frameworks']) && array_is_list($i['frameworks'])
+        && array_all($i['frameworks'], static fn($name) => is_string($name) && preg_match('/^[A-Za-z][A-Za-z0-9_]*$/D', $name))
+        || $bad('ios.frameworks must be a list of Apple system framework names');
     $i['infoPlist'] ??= [];
     is_array($i['infoPlist']) && ($i['infoPlist'] === [] || !array_is_list($i['infoPlist']))
         || $bad('ios.infoPlist is an object of Info.plist keys');
@@ -3789,6 +3793,8 @@ function iosSigning(string $dir, array $c, string $bundleId, ?string $udid, stri
             'MYPHP_IOS_ENTITLEMENTS' => $entitlements,
         ];
     }
+    $env['MYPHP_IOS_NATIVE'] = path($dir, 'ios/native');
+    $env['MYPHP_IOS_FRAMEWORKS'] = implode(':', $c['ios']['frameworks'] ?? []);
     $env['MYPHP_IOS_INFO_PLIST'] = json_encode(
         (object) ($c['ios']['infoPlist'] ?? []),
         JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR,

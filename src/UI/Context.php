@@ -7537,7 +7537,7 @@ final class Context
      *       $c->end();
      *     $c->end();
      */
-    public function movie(\MyPHP\Media\Player $p): Node
+    public function movie(\MyPHP\Media\Player|\MyPHP\Media\MobilePlayer $p): Node
     {
         $n = $this->add(new Node(Node::BOX, 0, 0, 0, 0, 0, 0, null, null));
         $n->movie = $p;

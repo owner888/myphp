@@ -1,5 +1,7 @@
 # Tabs
 
+`Tab` and `TabAction` accept a `MyPHP\UI\Image` bitmap (original colors), SVG or `systemImage:`. Put `TabAction("Camera", $takePhoto, image: $picture)` between equal groups of tabs for a raised center button on phones. Its action runs in a task without changing selection. Use `role: TabRole::prominentInline` on a selectable tab to raise it in place; `prominent` remains trailing. Action items require a bar, not a paged TabView, and count toward the five-item limit.
+
 A `TabView` shows one of its `Tab`s, the one whose value its selection
 (bound by reference) holds, as SwiftUI's:
 

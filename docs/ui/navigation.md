@@ -1,5 +1,7 @@
 # Pages and navigation
 
+For one continuous background use `NavigationStack()($page)->toolbarBackground(LinearGradient(colors: [Color::blue, Color::purple]))`. It accepts a background view behind the whole stack, including the toolbar and status area. Keep the page transparent; hide an opaque list background with `scrollContentBackground(Visibility::hidden)`. The normal solid scroll-edge fade is omitted for this stack.
+
 A `NavigationStack` shows a history of pages, as SwiftUI's: its root view,
 and the pages pushed over it, each with its title in the bar and a way
 back. Its path is a `Router`, part of the state, which keeps the history as

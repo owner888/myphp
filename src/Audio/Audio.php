@@ -157,11 +157,18 @@ final class Audio
     /**
      * A paused player decoding the file at $file, or the seekable stream
      * $file, as it plays, for music and other long audio: it decodes about
-     * a second ahead. Closing the player closes the stream.
+     * a second ahead. Closing the player closes the stream. On phones HTTP(S) URLs,
+     * and on Android local MP3/M4A/AAC paths, use a paused system player instead.
      * @param string|resource $file
      */
-    public static function openStream($file): Player
+    public static function openStream($file): Player|\MyPHP\Media\MobilePlayer
     {
+        if (is_string($file) && (\MyPHP\App::isAndroid() || \MyPHP\App::isIOS())
+            && (preg_match('~^https?://~i', $file) || \MyPHP\App::isAndroid() && preg_match('/\.(mp3|aac|m4a)$/iD', $file))) {
+            $player = new \MyPHP\Media\MobilePlayer();
+            $player->open($file, autoplay: false);
+            return $player;
+        }
         $r = is_string($file) ? fopen($file, 'rb') : $file;
         if ($r === false) {
             throw new \RuntimeException("audio: cannot open $file");

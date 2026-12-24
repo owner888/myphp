@@ -1351,7 +1351,7 @@ final class Painter
             max(0.0, $radii[2] - max($bb, $br)),
             max(0.0, $radii[3] - max($bb, $bl)),
         ];
-        $picture = $n->movie?->out->frame(); // the renderers' picture as an image (Linux), else none: the system shows it under the hole (macOS)
+        $picture = $n->movie instanceof \MyPHP\Media\MobilePlayer ? null : $n->movie?->out->frame(); // the renderers' picture as an image (Linux), else none: the system shows it under the hole (macOS)
         // The bounds above are the window's already: drawn through the node's map again, the hole of a box moved by an
         // offset() around it opened twice as far as the view under it had moved, and the page showed cut off or not at all.
         $world = $list->world();

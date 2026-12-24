@@ -454,6 +454,9 @@ final class Window implements Platform\Window
 
         try {
             ($this->frame)($list, (float) $widthPts, (float) $heightPts);
+            if (\MyPHP\Native\PhoneMedia::$active && $this->w->runtime !== null) {
+                \MyPHP\Media\MobilePlayer::place($this->w->runtime);
+            }
             $views = $this->w->webViewList();
             if ($views !== []) {
                 $rt = $this->w->runtime;

@@ -1,5 +1,11 @@
 # Android and iOS
 
+## Camera and media
+
+Call `\MyPHP\Camera::capture(maxDimension: 2048, quality: 0.85)` in a `Button` action or `App::go()` on a phone. It opens the system camera, returning a temporary JPEG path, `null` on user cancellation, or throwing on failure. Copy or upload the result promptly and delete it when done. The longest edge is limited without upscaling, orientation is normalized and quality is 0–1. Set `ios.infoPlist.NSCameraUsageDescription`. Android grants the external camera a single temporary output URI; no broad storage access or camera permission is needed for this flow. Do not add `CAMERA` just to launch it.
+
+See [microphone and network audio](audio.md), [system video](ui/video.md), [navigation backgrounds](ui/navigation.md), [tab actions](ui/tabs.md) and [iOS native sources](ios.md). Rebuild with the matching launcher.
+
 MyPHP runs on a phone as it does on the desktop: the same immediate-mode
 UI drawn on the GPU (GLES 3 on Android, Metal on iOS), the same PHP, the
 app's `main.php` unchanged. What a phone has that the desktop lacks —

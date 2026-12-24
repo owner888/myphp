@@ -1,0 +1,41 @@
+<?php
+
+declare(strict_types=1);
+
+use MyPHP\Audio\Capture;
+
+$player = $this->player;
+return fn() => TabView($this->tab)(
+    Tab('Lesson', value: 'lesson', systemImage: 'play.fill')(
+        NavigationStack()(
+            ScrollView()(
+                VideoPlayer($player)->frame(height: 180),
+                TextField('HTTPS media URL', text: $this->url),
+                HStack()(
+                    Button('Open', fn() => $this->perform(fn() => $player->open(trim($this->url)))),
+                    Button('Play', fn() => $this->perform($player->play(...))),
+                    Button('Pause', fn() => $this->perform($player->pause(...))),
+                ),
+                HStack()(
+                    Button('Seek 2s', fn() => $this->perform(fn() => $player->seek(2))),
+                    Button('Full screen', fn() => $this->perform($player->enterFullScreen(...))),
+                ),
+                Text(verbatim: $this->state),
+                HStack()(
+                    Button('M4A / Stop', fn() => $this->perform(fn() => $this->record(false))),
+                    Button('PCM / Stop', fn() => $this->perform(fn() => $this->record(true))),
+                ),
+                Text(verbatim: $this->result),
+            )->padding(12)->navigationTitle('Lesson'),
+        )->toolbarBackground(LinearGradient(colors: [Color::blue, Color::purple])),
+    ),
+    TabAction('Photo', $this->photo(...), systemImage: 'camera.fill'),
+    Tab('Access', value: 'access', systemImage: 'mic.fill')(
+        VStack()(
+            Button('Check microphone', fn() => $this->perform(function (): void {
+                $this->result = Capture::permission()->name;
+            })),
+            Text(verbatim: $this->result),
+        ),
+    ),
+);

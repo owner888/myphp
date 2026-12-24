@@ -48,6 +48,7 @@ Set `"chromium": true` to build with the pinned CEF runtime and five helper apps
 ## Platform-specific options
 
 ### `android`
+- **`cleartextDomains`**: Optional list of exact host names allowed over HTTP by Android system networking, for example `["media.example.org"]`. Not URLs or wildcards. This app-wide policy affects system components, not just playback; list any segment hosts separately. Prefer HTTPS.
 - **`iconBackground`**: Adaptive launcher icon background. The built-in icon keeps its own background; custom artwork defaults to white.
 - **`splashBackground`**: Opaque hex color such as `"#153657"` for the [system splash and window](android.md#cold-start-splash). Defaults to the configured opaque hex `iconBackground`, otherwise white. Rebuild to apply.
 
@@ -60,6 +61,7 @@ Set `"chromium": true` to build with the pinned CEF runtime and five helper apps
 - **`notarize`**: `{ "keychainProfile": "..." }` for Apple notarization during `myphp build`.
 
 ### `ios`
+- **`frameworks`**: Additional Apple system framework names (e.g. `["CoreLocation"]`) linked with the [native app sources](ios.md). Prefer HTTPS; for a required HTTP endpoint configure a domain-specific `NSAppTransportSecurity` exception under `infoPlist`.
 How an iPhone's build is signed (`myphp run -d <iPhone>`, `myphp build -platform ios/arm64`); the simulator's is ad hoc. Each is found when not set, as Xcode's automatic signing finds it:
 - **`teamId`**: The team (ten letters and digits, Xcode → Settings → Accounts) whose profile and certificate sign the app; any team's by default.
 - **`provisioningProfile`**: Path to the `.mobileprovision` embedded in the app; by default the one of Xcode's for `identifier` (its own over a wildcard) that lists the iPhone and expires last.

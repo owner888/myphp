@@ -43,6 +43,8 @@ check($s->exists('airpods') && !$s->exists('no.such.symbol'), 'exists() tells th
 same([16, 16, str_repeat("\0", 16 * 16 * 4)], [$w, $h, $rgba], 'a name of no icon draws a clear square of its size');
 
 $added = [
+    'eye', 'eye.fill', 'eye.slash', 'eye.slash.fill',
+    'mic', 'mic.fill', 'mic.slash', 'mic.slash.fill',
     'person.text.rectangle',
     'mappin.and.ellipse',
     'character.bubble',

@@ -90,6 +90,32 @@ fi
 EXPORT_LIST="${BUILD_DIR}/myphp_ios_exports.txt"
 grep -oE 'myphp_ios_[a-zA-Z0-9_]+' "${ROOT_DIR}/src/Platform/iOS/launcher/main.m" | sort -u | sed 's/^/_/' > "${EXPORT_LIST}"
 echo '_curl_*' >> "${EXPORT_LIST}"
+# Native application sources are linked into the same executable in dev and release.
+# Only prefixed C entry points are exported for FFI. No project-supplied shell flags.
+NATIVE_FLAGS=()
+SWIFT_FILES=()
+NATIVE_DIR="${MYPHP_IOS_NATIVE:-${ENTRY_DIR}/ios/native}"
+if [ -d "$NATIVE_DIR" ]; then
+    echo '_myphp_ext_*' >> "${EXPORT_LIST}"
+    while IFS= read -r -d '' file; do
+        case "$file" in
+            *.swift) SWIFT_FILES+=("$file") ;;
+            *.mm) NATIVE_FLAGS+=("$file" -lc++) ;;
+            *.m|*.c) NATIVE_FLAGS+=("$file") ;;
+        esac
+    done < <(find "$NATIVE_DIR" -type f -print0)
+    if [ "${#SWIFT_FILES[@]}" -gt 0 ]; then
+        SWIFT_O="${BUILD_DIR}/myphp-native.o"
+        xcrun --sdk "$IOS_SDK" swiftc -target "$IOS_TARGET" -sdk "$SDK_PATH" -O -parse-as-library \
+            -whole-module-optimization -module-name MyPHPAppNative -emit-object "${SWIFT_FILES[@]}" -o "$SWIFT_O"
+        NATIVE_FLAGS+=("$SWIFT_O" "-L$SDK_PATH/usr/lib/swift" -Wl,-rpath,/usr/lib/swift)
+    fi
+fi
+IFS=: read -ra SYSTEM_FRAMEWORKS <<< "${MYPHP_IOS_FRAMEWORKS:-}"
+for name in ${SYSTEM_FRAMEWORKS[@]+"${SYSTEM_FRAMEWORKS[@]}"}; do
+    [[ "$name" =~ ^[A-Za-z][A-Za-z0-9_]*$ ]] || { echo "invalid iOS framework name" >&2; exit 1; }
+    NATIVE_FLAGS+=(-framework "$name")
+done
 if [ -n "${SQLITE_O}" ]; then
     echo '_sqlite3_*' >> "${EXPORT_LIST}"
 fi
@@ -108,6 +134,7 @@ xcrun --sdk "$IOS_SDK" clang -target ${IOS_TARGET} -isysroot "${SDK_PATH}" -Os -
     -I"${PHP_SRC}/TSRM" \
     -I"${SYSROOT}/include" \
     "${ROOT_DIR}/src/Platform/iOS/launcher/main.m" \
+    ${NATIVE_FLAGS[@]+"${NATIVE_FLAGS[@]}"} \
     ${APP_IMAGE_ASM:+"${APP_IMAGE_ASM}"} \
     ${SQLITE_O:+"${SQLITE_O}"} \
     "${BUILD_DIR}/libs/libphp.a" \
@@ -115,7 +142,7 @@ xcrun --sdk "$IOS_SDK" clang -target ${IOS_TARGET} -isysroot "${SDK_PATH}" -Os -
     -Wl,-force_load,"${SYSROOT}/lib/libcurl.a" \
     "${SYSROOT}/lib/libssl.a" "${SYSROOT}/lib/libcrypto.a" "${SYSROOT}/lib/libxml2.a" \
     -lz -lm -lresolv \
-    -framework UIKit -framework Foundation -framework CoreGraphics -framework Metal -framework MetalKit -framework QuartzCore -framework UserNotifications -framework Network -framework Security -framework WebKit -framework AudioToolbox -framework PhotosUI -framework UniformTypeIdentifiers \
+    -framework UIKit -framework Foundation -framework CoreGraphics -framework Metal -framework MetalKit -framework QuartzCore -framework UserNotifications -framework Network -framework Security -framework WebKit -framework AVFoundation -framework AVKit -framework CoreMedia -framework AudioToolbox -framework PhotosUI -framework UniformTypeIdentifiers \
     -o "${APP_DIR}/${APP_NAME}"
 xcrun --sdk "$IOS_SDK" strip -x "${APP_DIR}/${APP_NAME}"
 # What FFI finds in the process is in the app's exports, or the build fails here rather than every request in the app

@@ -1,5 +1,21 @@
 # iOS Platform Support — MyPHP
 
+## Native app code
+
+`myphp run` and `myphp build` compile project `ios/native/` files (`.c`, `.m`, `.mm`, `.swift`) for the same SDK and architecture as the launcher. Rebuild after edits. The directory is relative to `myphp.json`, not to `entry`. Add Apple system frameworks with `ios.frameworks`. Export C ABI functions named `myphp_ext_*` for `FFI::cdef` without a library, using `extern "C"` in Objective-C++ or `@_cdecl` on public Swift functions. No project build hooks, CocoaPods or Swift packages.
+
+```c
+int myphp_ext_answer(void) { return 42; }
+```
+
+<!-- no-test -->
+```php
+$native = FFI::cdef('int myphp_ext_answer(void);');
+$answer = $native->myphp_ext_answer();
+```
+
+`ObjC::defineClass()` retains method closures but does not dispatch to the UI thread or protect against reentry. Use correct signatures, retain the delegate instance and detach it before teardown. Only call PHP on the main thread during an active Embed request. Catch all exceptions inside callbacks. Use a native result queue for arbitrary-thread completions, never enter PHP from a decoder or audio thread. Prefer [phone services](mobile.md) to writing a bridge.
+
 Native iOS/iPadOS GPU UI support via Metal and CoreText, powered by an embedded static PHP 8.5 runtime and `ext-ffi`.
 
 ## Architecture

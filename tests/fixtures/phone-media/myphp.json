@@ -1,0 +1,11 @@
+{
+    "name": "PhoneMedia",
+    "identifier": "com.example.myphp.phonemedia",
+    "entry": "main.php",
+    "ios": {
+        "infoPlist": {
+            "NSCameraUsageDescription": "Take a picture to test the camera.",
+            "NSMicrophoneUsageDescription": "Record a voice sample for local playback."
+        }
+    }
+}

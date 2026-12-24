@@ -1,6 +1,6 @@
 # Global enums
 
-Generated for MyPHP 1.218.2. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
+Generated for MyPHP 1.219.0. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
 
 - `Alignment`: topLeading, top, topTrailing, leading, center, trailing, bottomLeading, bottom, bottomTrailing
 - `AnnotationPosition`: automatic, top, bottom, leading, trailing
@@ -45,7 +45,7 @@ Generated for MyPHP 1.218.2. Do not edit generated declarations. `D\` = `MyPHP\U
 - `ScrollIndicatorVisibility`: automatic, visible, hidden, never
 - `SubmitLabel`: done, go, send, join, route, search, return, next, continue
 - `TabBarMinimizeBehavior`: automatic, onScrollDown, onScrollUp, never
-- `TabRole`: search, prominent
+- `TabRole`: search, prominent, prominentInline
 - `TabViewStyle`: automatic, sidebarAdaptable, page, pageAlways, pageNever
 - `public static function page(PageIndexDisplayMode $indexDisplayMode = PageIndexDisplayMode::automatic): self;`
 - `TextAlignment`: leading, center, trailing

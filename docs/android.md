@@ -45,7 +45,7 @@ nonessential work rather than blocking the first frame.
 
 ## Native audio output
 
-Android uses AAudio through FFI for the shared PHP audio mixer. Synthesized PCM, WAV and Ogg Vorbis sounds use the regular `MyPHP\Audio` API without additional permissions or a Java/Swift helper. The app loop feeds 48 kHz stereo floats with nonblocking writes. `examples/piano` demonstrates the output and a compact octave selector. Android video decoding and microphone capture are not part of this backend. See [Audio](audio.md).
+Android uses AAudio through FFI for the shared PHP audio mixer. Synthesized PCM, WAV and Ogg Vorbis sounds use the regular `MyPHP\Audio` API without additional permissions or a Java/Swift helper. The app loop feeds 48 kHz stereo floats with nonblocking writes. `examples/piano` demonstrates the output and a compact octave selector. For system MP3/AAC and video playback use [MobilePlayer](ui/video.md). Capture uses AAudio input or MediaRecorder; declare `RECORD_AUDIO` only in apps that need it. See [Audio](audio.md).
 
 ## Embedded web views
 

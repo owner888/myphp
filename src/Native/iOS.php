@@ -89,6 +89,8 @@ int myphp_ios_poll_memory_warning(void);
             int myphp_ios_poll_theme_changed(void);
             int myphp_ios_poll_locale_changed(void);
             void myphp_ios_signal(void);
+            const char* myphp_ios_media_command(const char *request);
+            const char* myphp_ios_media_events(void);
             int myphp_ios_stream_fd(int id);
             int myphp_ios_watch_socket(int fd, int mask);
             int myphp_ios_is_app_active(void);

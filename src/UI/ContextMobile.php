@@ -280,7 +280,7 @@ trait ContextMobile
                     ->radius(18)
                     ->alignItems(Node::CENTER)
                     ->focusable()
-                    ->role(Role::TAB)
+                    ->role(isset($items[$i][3]) ? Role::BUTTON : Role::TAB)
                     ->label($label);
                 if ($on) {
                     $tab->background($t->text, 0.08);
@@ -293,8 +293,7 @@ trait ContextMobile
                     ->fontWeight($on ? 600 : 500);
                 $this->end();
                 if ($this->clicked($tab) && !$on) {
-                    $index = $i;
-                    $n->changed = true;
+                    $this->activateTab($items[$i], $i, $index, $n);
                 }
             }
             $this->end();
@@ -321,14 +320,27 @@ trait ContextMobile
             $t->space(2.5) + $this->safeArea[3],
         ); // its own padding, and the safe area it fills
         if ($side->changed) {
-            $index = (int) $selected;
-            $n->changed = true;
+            $this->activateTab($items[(int) $selected], (int) $selected, $index, $n);
         }
         $this->column(0, 0, 1)->alignSelf(Node::STRETCH);
         $content($index, $where);
         $this->end();
         $this->end();
         return $n;
+    }
+
+    /** @param array{2?: bool, 3?: ?Closure, 4?: bool} $item */
+    private function activateTab(array $item, int $i, int &$index, Node $bar): void
+    {
+        if (isset($item[3])) {
+            \MyPHP\App::go($item[3]);
+            $this->runtime?->changed();
+        } elseif ($i !== $index) {
+            $index = $i;
+            $bar->changed = true;
+        } else {
+            $this->tabRetapped = $i;
+        }
     }
 
     /** Where tabView puts the tabs for this window (TABS_BOTTOM, TABS_TOP, TABS_SIDEBAR): by the screen being touched and the window's size. */
@@ -377,7 +389,7 @@ trait ContextMobile
      * true) is apart at the bar's end, a circle of glass 56 wide holding its
      * icon, as iOS 27's TabRole.prominent (iOS 26's search tab); minimized,
      * it stays. Not the reference implementation's.
-     * @param list<array{0: SVG|Closure(int): Image|null, 1: string, 2?: bool}> $items an icon (an SVG, or a function of the color drawing one), a label, and whether it is apart (prominent)
+     * @param list<array{0: SVG|Closure(int): Image|null, 1: string, 2?: bool, 3?: ?Closure, 4?: bool}> $items an icon (an SVG, or a function of the color drawing one), a label, and whether it is apart (prominent)
      */
     public function tabBar(
         array $items,
@@ -445,9 +457,14 @@ trait ContextMobile
                 ->alignItems(Node::CENTER)
                 ->justify(Node::CENTER)
                 ->focusable()
-                ->role(Role::TAB)
+                ->role(isset($items[$i][3]) ? Role::BUTTON : Role::TAB)
                 ->label($label);
-            if ($on) {
+            $raised = ($items[$i][4] ?? false) && $small < 0.5;
+            if ($raised) {
+                $tab->translate(0, -12);
+                $this->column(0, 0)->size(48, 48)->radius(24)->center()->background($t->accent)->role(Role::NONE);
+                $color = $t->accentText;
+            } elseif ($on) {
                 $tab->background($t->text, 0.08);
             } // the chosen tab's capsule, a shade of the text over the glass
             $tab->on = $on;
@@ -457,7 +474,9 @@ trait ContextMobile
             } elseif ($svg instanceof Closure) {
                 $this->image($svg($color), 24, 24)->role(Role::NONE);
             } // an SF Symbol's, drawn in the tab's color
-            if ($small < 0.5) {
+            if ($raised) {
+                $this->end();
+            } elseif ($small < 0.5) {
                 $this
                     ->text($label, 10, $color)
                     ->singleLine()
@@ -468,12 +487,7 @@ trait ContextMobile
                 $expand = true;
             } // the shrunk bar, tapped: whole again
             elseif ($this->clicked($tab)) { // clicked() takes the click: asked once
-                if (!$on) {
-                    $index = $i;
-                    $n->changed = true;
-                } else {
-                    $this->tabRetapped = $i;
-                }
+                $this->activateTab($items[$i], $i, $index, $n);
             }
         }
         $this->end();
@@ -491,7 +505,7 @@ trait ContextMobile
                 ->systemMaterial('glass', androidBarGlass: $androidBarGlass)
                 ->center()
                 ->focusable()
-                ->role(Role::TAB)
+                ->role(isset($items[$search][3]) ? Role::BUTTON : Role::TAB)
                 ->label($label);
             $circle->on = $on;
             $circle->checked($on);
@@ -526,8 +540,7 @@ trait ContextMobile
             }
             $this->end();
             if ($this->clicked($circle) && !$on) {
-                $index = $search;
-                $n->changed = true;
+                $this->activateTab($items[$search], $search, $index, $n);
             }
         }
         $this->end();

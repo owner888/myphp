@@ -147,6 +147,9 @@ final class Backend implements Platform\Backend
                         $f->myphp_free_web_message($msg);
                         break;
                     case Android::EVENT_SIGNAL:
+                        if (\MyPHP\Native\PhoneMedia::$active) {
+                            \MyPHP\Native\PhoneMedia::drain();
+                        }
                         $this->h->dispatch();
                         $win?->requestFrame();
                         break;

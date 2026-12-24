@@ -30,6 +30,15 @@ final class NavigationStack extends View
         public readonly ?Router $path = null,
     ) {}
 
+    private bool $continuousBackground = false;
+
+    /** One background behind the entire stack, including the toolbar and status area. */
+    public function toolbarBackground(View $background): static
+    {
+        $this->continuousBackground = true;
+        return $this->background($background);
+    }
+
     /** The root view. */
     public function __invoke(View|Closure|array|null ...$content): static
     {
@@ -126,13 +135,13 @@ final class NavigationStack extends View
         if ($env->backdrop !== null && $backdrop->tabBarHidden) {
             $env->backdrop->tabBarHidden = true;
         }
-        if ($backdrop->color !== null && ($c->runtime?->touch ?? false)) { // a phone's bar is clear: the page's color behind it, up to the window's top
+        if (!$this->continuousBackground && $backdrop->color !== null && ($c->runtime?->touch ?? false)) { // a phone's bar is clear: the page's color behind it, up to the window's top
             $n->background($backdrop->color);
             if ($env->backdrop !== null) {
                 $env->backdrop->color ??= $backdrop->color;
             }
         }
-        if (($c->runtime?->touch ?? false) && !$hideBar && !$backdrop->navBarHidden) {
+        if (!$this->continuousBackground && ($c->runtime?->touch ?? false) && !$hideBar && !$backdrop->navBarHidden) {
             $n->drawOver(self::scrollEdge(...));
         }
         $n->grow = max($n->grow, 1); // it takes the room it is given, along the stack it is in and across it

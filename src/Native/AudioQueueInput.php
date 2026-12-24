@@ -8,7 +8,7 @@ use FFI;
 use RuntimeException;
 use Throwable;
 
-/** @internal macOS recording queue, delivered on the same main run loop as AudioQueue's output. */
+/** @internal Apple recording queue, delivered on the same main run loop as AudioQueue's output. */
 final class AudioQueueInput
 {
     private const SIGNED_PACKED = (1 << 2) | (1 << 3); // kAudioFormatFlagIsSignedInteger | IsPacked

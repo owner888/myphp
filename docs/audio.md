@@ -1,5 +1,28 @@
 # Audio
 
+## Phone playback and recording
+
+`Audio::openStream($url)` on phones and Android local `.mp3`, `.aac` and `.m4a` paths return a paused [MobilePlayer](ui/video.md); call `play()` and observe `onChange`/`onEnd`. This path streams asynchronously and does not use mixer effects, `decodeSound()` or the seekable resource decoder. Other local inputs keep the original player.
+
+Declare `NSMicrophoneUsageDescription` in `ios.infoPlist` and put `<uses-permission android:name="android.permission.RECORD_AUDIO" />` in `android/manifest-permissions.xml`. Rebuild. From a user action call `Capture::permission()` (NotDetermined, Restricted, Denied or Authorized). Android distinguishes a previous denial by the app's own request history; the OS may reset grants. `requestPermission()` starts the prompt; `authorize()` in a phone task waits for its result without blocking the UI. Show a settings hint when denied.
+
+Use one input at a time. Read `Capture::open(16000)` regularly with `read()` (mono PCM16); `level()` is the peak of the last nonempty read, from 0 to 1. Call `close()` when done. For AAC instead:
+
+<!-- no-test -->
+```php
+use MyPHP\Audio\{Capture, CapturePermission};
+
+if (Capture::authorize() === CapturePermission::Authorized) {
+    $recorder = Capture::record($newAbsoluteM4aPath, sampleRate: 16000);
+    // Keep the recorder; sample level() and duration() while recording.
+    // In a later Stop action:
+    $recorder->stop();
+    $file = $recorder->path;
+}
+```
+
+Use a new `.m4a` file in a writable directory. Catch failures (too short, interrupted or unsupported rate); upload only after `stop()` returns successfully. Stop capture before leaving the foreground. The encoder and device determine the actual file format parameters.
+
 `MyPHP\Audio` plays sound from PHP: effects decoded into memory, music
 streamed as it plays, and sound an app makes itself. It mixes everything
 playing in PHP and sends it to the system's audio output, in apps of
@@ -16,7 +39,7 @@ $music = Audio::openStream(__DIR__ . '/sounds/spring.ogg'); // decoded as it pla
 $music->setLoop(true)->setVolume(0.6)->play();
 ```
 
-Android ARM64 uses the system AAudio output through FFI (48 kHz stereo float PCM). The PHP mixer feeds it with nonblocking writes from the app loop, requests low-latency mode, and follows the actual buffer size the system grants. The usual `Audio::newSound()`, WAV/Vorbis playback, custom decoders and `PcmStream` use the same mixer. Android-specific compressed codecs, microphone capture, output-device selection and `Media\Player` video decoding are not implemented by this backend. See `examples/piano` for synthesized notes and automatic songs; narrow screens show one octave at a time.
+Android ARM64 uses the system AAudio output through FFI (48 kHz stereo float PCM). The PHP mixer feeds it with nonblocking writes from the app loop, requests low-latency mode, and follows the actual buffer size the system grants. The usual `Audio::newSound()`, WAV/Vorbis playback, custom decoders and `PcmStream` use the same mixer. Android compressed file playback and microphone capture have separate paths below; output-device selection and the desktop video decoder are not part of this mixer. See `examples/piano` for synthesized notes and automatic songs; narrow screens show one octave at a time.
 
 ## Live Translation on macOS and Android
 
@@ -51,7 +74,7 @@ headphones can help avoid acoustic feedback when playback is enabled.
 ## Microphone capture and live PCM
 
 `MyPHP\Audio\Capture` records signed little-endian mono PCM16 on Apple Silicon
-macOS (`Capture::supported()` checks availability). Provide
+macOS, iOS and Android (`Capture::supported()` checks platform support, not authorization). On macOS provide
 `NSMicrophoneUsageDescription` in `macos.infoPlist` in `myphp.json`. Only
 request permission from an explicit recording action:
 

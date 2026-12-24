@@ -129,12 +129,20 @@ final class TabView extends View
 
     private function buildTabs(Context $c, Env $env): ?Node
     {
-        $index = array_find_key($this->tabs, fn(Tab $t) => $t->value === $this->selection) ?? 0;
+        $index = array_find_key($this->tabs, fn(Tab $t) => $t->action === null && $t->value === $this->selection)
+            ?? array_find_key($this->tabs, static fn(Tab $t) => $t->action === null);
+        if ($index === null && $this->tabs !== []) {
+            throw new \LogicException('TabView needs a selectable tab');
+        }
+        $index ??= 0;
         if (
             $this->style === \TabViewStyle::page
             || $this->style === \TabViewStyle::pageAlways
             || $this->style === \TabViewStyle::pageNever
         ) {
+            if (array_any($this->tabs, static fn(Tab $t) => $t->action !== null)) {
+                throw new \LogicException('A paged TabView has no bar for TabAction');
+            }
             return $this->paged($c, $env, $index);
         }
         $prevTheme = $c->theme;
@@ -181,7 +189,7 @@ final class TabView extends View
                 $items = array_map(fn(Tab $t) => [
                     $t->icon(24),
                     Localized::string($t->title, $env),
-                    $t->role === \TabRole::prominent,
+                    $t->role === \TabRole::prominent, $t->action, $t->role === \TabRole::prominentInline,
                 ], $this->tabs);
                 $backdrop = new Backdrop();
                 $chosenAtStart = $this->selection;
@@ -234,7 +242,7 @@ final class TabView extends View
             $items = array_map(fn(Tab $t) => [
                 $t->icon(24),
                 Localized::string($t->title, $env),
-                $t->role === \TabRole::prominent,
+                $t->role === \TabRole::prominent, $t->action, $t->role === \TabRole::prominentInline,
             ], $this->tabs); // a prominent tab apart, at the bar's end (iOS 27's)
             $backdrop = new Backdrop();
             $chosenAtStart = $this->selection;
@@ -310,7 +318,7 @@ final class TabView extends View
                 $icon = $t->image !== null
                     ? new ImageView($t->image)
                     : ($t->systemImage !== null ? new ImageView(null, $t->systemImage) : null);
-                return \Button(action: function () use ($backdrop, $i): void {
+                return \Button(action: $t->action ?? function () use ($backdrop, $i): void {
                     $backdrop->morePick = $i;
                 }, label: \HStack(\VerticalAlignment::center, 12)(
                     $icon,
@@ -344,14 +352,18 @@ final class TabView extends View
             $this->selection = $v;
         });
         $sidebar = new ListView(null, null, $chosen, true);
-        $label = fn(Tab $t) => new Label($t->title, $t->systemImage, $t->image)->badge($t->badgeValue)->tag($t->value);
+        $label = static function (Tab $t): View {
+            $label = new Label($t->title, $t->systemImage, $t->image)->badge($t->badgeValue);
+            return $t->action === null ? $label->tag($t->value) : \Button(action: $t->action, label: $label);
+        };
         $sidebar(...array_map(
             fn(array $g) => $g[0] === ''
                 ? array_map(fn(int $i) => $label($this->tabs[$i]), $g[1])
                 : new Section($g[0])(...array_map(fn(int $i) => $label($this->tabs[$i]), $g[1])),
             $this->groups,
         ));
-        $shown = array_find($this->tabs, fn(Tab $t) => $t->value === $this->selection) ?? $this->tabs[0] ?? null;
+        $shown = array_find($this->tabs, fn(Tab $t) => $t->action === null && $t->value === $this->selection)
+            ?? array_find($this->tabs, static fn(Tab $t) => $t->action === null);
         $kept ??= $c->runtime?->local($c->upcomingId(), static fn() => new class {
             public ?\NavigationSplitViewVisibility $sidebar = null;
         }, null, 'sidebar');
@@ -450,7 +462,12 @@ final class TabView extends View
     private function desktop(Context $c, Env $env, int $index): Node
     {
         $n = $c->open(new Node(Node::CONTAINER, Node::COLUMN, 0, 8))->alignItems(Node::STRETCH);
+        $previous = $index;
         $c->tabs(array_map(fn(Tab $t) => Localized::string($t->title, $env), $this->tabs), $index);
+        if (($action = $this->tabs[$index]->action ?? null) !== null) {
+            $index = $previous;
+            \MyPHP\App::go($action);
+        }
         $c->key('tab' . $index); // each tab its own nodes, which keep their state by it
         $c->open(new Node(Node::CONTAINER, Node::COLUMN, 0, 0, 0, 0, 1))->alignSelf(Node::STRETCH);
         View::renderAll($c, $env->along(Node::COLUMN), $this->tabs[$index]->content ?? []);

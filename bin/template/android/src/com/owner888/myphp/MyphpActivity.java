@@ -87,6 +87,9 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
     private static final String TAG = "MyPHP_Java";
     private static MyphpActivity sInstance = null;
 
+    static MyphpActivity current() { return sInstance; }
+    FrameLayout mediaRoot() { return mRootLayout; }
+
     static {
         try {
             try {
@@ -268,6 +271,7 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
     protected void onDestroy() {
         mAwaitingFirstFrame = false;
         releaseSplash();
+        PhoneMedia.detach(this);
         super.onDestroy();
     }
 
@@ -277,6 +281,7 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
         Log.i(TAG, "onPause");
         mResumed = false;
         for (WebView webView : sWebViews.values()) webView.onPause();
+        PhoneMedia.pause();
         nativePause();
     }
 
@@ -287,6 +292,7 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
         mResumed = true;
         for (WebView webView : sWebViews.values()) webView.onResume();
         notifyConfiguration(null);
+        PhoneMedia.attach(this);
         nativeResume();
     }
 
@@ -317,6 +323,7 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
     }
 
     private void handleBack() {
+        if (PhoneMedia.back()) return;
         if (mMainWebView != null && mMainWebView.getVisibility() == View.VISIBLE && mMainWebView.canGoBack()) {
             mMainWebView.goBack();
         } else {
@@ -1091,8 +1098,15 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
     }
 
     @Override
+    public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(code, permissions, results);
+        PhoneMedia.permissionResult(this, code);
+    }
+
+    @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (PhoneMedia.cameraResult(this, requestCode, resultCode)) return;
         if (requestCode != REQUEST_PICK_FILES && requestCode != REQUEST_SAVE_FILE) return;
         int callbackId = sFilesCallbackId;
         if (resultCode != RESULT_OK || data == null) {
@@ -1964,7 +1978,7 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
     private static native void nativeFilesResult(int callbackId, String paths);
     private static native void nativeBack();
     private static native void nativeOnWebMessage(int pageId, String message);
-    private static native void nativeSignal();
+    static native void nativeSignal();
     private static native void nativeAccessOn();
     private static native void nativeAccessAction(long node, int action, int index);
 

@@ -1,6 +1,6 @@
 # other-views
 
-Generated for MyPHP 1.218.2. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
+Generated for MyPHP 1.219.0. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
 
 ## Global functions (`src/UI/Declarative/declarations.php`)
 - `function Accordion(mixed &$selection = D\Accordion::UNBOUND, bool $exclusive = true): D\Accordion;` — An accordion of DisclosureGroups in a bordered box, optionally keeping only one open at a time ($exclusive).
@@ -47,11 +47,12 @@ Generated for MyPHP 1.218.2. Do not edit generated declarations. `D\` = `MyPHP\U
 - `function SpringKeyframe(float $to, float $duration = 0.5, ?MyPHP\UI\Animation $spring = null): D\Keyframe;` — To $to on a spring, for $duration seconds.
 - `function SpriteView(MyPHP\Plugins\Game\Game $scene, ?Closure $overlay = null): D\Representable;` — A game of the Game plugin, its scene, taking the room it is given, as SwiftUI's SpriteView(scene:).
 - `function String(string $localized, ?string $locale = null, mixed ...$placeholders): string;`
+- `function TabAction( string $title, Closure $action, SVG|UIImage|null $image = null, ?string $systemImage = null, ?TabRole $role = TabRole::prominentInline, ): D\Tab;` — A button in the tab bar; never selects a page. Put it between equal groups for a centered action.
 - `function TerminalView(MyPHP\Plugins\Terminal\Terminal $terminal): D\Representable;` — A terminal of the Terminal plugin, taking the room it is given.
 - `function TimelineView(bool $paused = false, array|Closure|null $explicit = null): D\TimelineView;`
 - `function Toast(string $title, ?string $systemImage = null, ?string $subtitle = null): D\Toast;` — Floating Toast notification pill (SF symbol badge + title + optional subtitle).
 - `function UpdateCapsule( string $version, string $status = 'available', float $progress = 0.0, ?Closure $onAction = null, mixed $tint = null, ?string $actionTitle = null, int $size = 0, ?string $store = null, mixed &$automaticUpdates = D\UpdateCapsule::UNBOUND, ): D\View;`
-- `function VideoPlayer(MyPHP\UI\MediaPlayerState $player, ?MyPHP\UI\MediaPlayerOptions $options = null): D\Representable;` — A film and its controls, taking the room it is given, as SwiftUI's VideoPlayer(player:).
+- `function VideoPlayer(MyPHP\UI\MediaPlayerState|MyPHP\Media\MobilePlayer $player, ?MyPHP\UI\MediaPlayerOptions $options = null): D\Representable;` — A film and its controls, taking the room it is given, as SwiftUI's VideoPlayer(player:).
 - `function ViewThatFits(?Axis $in = null): D\ViewThatFits;` — ViewThatFits, as SwiftUI's: renders the first candidate view that fits the available space.
 - `function WindowDragGesture(): WindowDragGesture;`
 - `function ZoomableView(float $minScale = 1.0, float $maxScale = 4.0): D\ZoomableView;` — A zoomable, pannable container (double-tap to zoom in/out, drag to pan), as Flutter's InteractiveViewer.
@@ -141,6 +142,7 @@ ZoomableView (Flutter's InteractiveViewer / SwiftUI zoomable image container): w
 - `Color`: primary, secondary, accentColor, background, separator, systemBackground, secondarySystemBackground, systemGroupedBackground, secondarySystemGroupedBackground, tertiarySystemBackground, tertiarySystemGroupedBackground, label, secondaryLabel, link, systemGray, systemGray2, systemGray3, systemGray4, systemGray5, systemGray6, red, orange, yellow, green, mint, teal, cyan, blue, indigo, purple, pink, brown, gray, white, black, clear, labelColor, secondaryLabelColor, tertiaryLabelColor, quaternaryLabelColor, quinaryLabelColor, textColor, placeholderTextColor, selectedTextColor, textBackgroundColor, selectedTextBackgroundColor, keyboardFocusIndicatorColor, unemphasizedSelectedTextColor, unemphasizedSelectedTextBackgroundColor, linkColor, separatorColor, selectedContentBackgroundColor, unemphasizedSelectedContentBackgroundColor, selectedMenuItemTextColor, gridColor, headerTextColor, controlAccentColor, controlColor, controlBackgroundColor, controlTextColor, disabledControlTextColor, selectedControlColor, selectedControlTextColor, alternateSelectedControlTextColor, windowBackgroundColor, windowFrameTextColor, underPageBackgroundColor, findHighlightColor, highlightColor, shadowColor, systemFillColor, secondarySystemFillColor, tertiarySystemFillColor, quaternarySystemFillColor, quinarySystemFillColor
 - `ContentMode`: fit, fill
 - `HorizontalAlignment`: leading, center, trailing
+- `TabRole`: search, prominent, prominentInline
 - `UnitCurve`: linear, easeIn, easeOut, easeInOut
 - `UnitPoint`: top, center, bottom, leading, trailing, topLeading, topTrailing, bottomLeading, bottomTrailing
 - `VerticalAlignment`: top, center, bottom, firstTextBaseline, lastTextBaseline

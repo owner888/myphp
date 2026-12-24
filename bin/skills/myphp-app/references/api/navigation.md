@@ -1,6 +1,6 @@
 # navigation
 
-Generated for MyPHP 1.218.2. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
+Generated for MyPHP 1.219.0. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
 
 Global aliases: `NavigationPath` = `MyPHP\UI\Router`.
 
@@ -9,7 +9,7 @@ Global aliases: `NavigationPath` = `MyPHP\UI\Router`.
 - `function NavigationLink(string $title = '', string $value = '/', ?D\View $label = null): D\NavigationLink;` — Goes to the page of $value in the NavigationStack it is in: NavigationLink('Note', value: '/notes/42').
 - `function NavigationSplitView( D\ListView $sidebar, D\View|array $detail, mixed &$columnVisibility = D\NavigationSplitView::UNBOUND, ): D\NavigationSplitView;`
 - `function TabView(mixed &$selection): D\TabView;` — SwiftUI's TabView(selection:): TabView(selection: $this->tab)( Tab('Home', image: $icon, value: 0)( … ), … ).
-- `function Tab( string $title = '', ?SVG $image = null, mixed $value = null, ?string $systemImage = null, ?TabRole $role = null, ): D\Tab;` — A tab of a TabView: Tab('Inbox', systemImage: 'tray', value: 'inbox')( …its views… ), or with an SVG, image: $svg.
+- `function Tab( string $title = '', SVG|UIImage|null $image = null, mixed $value = null, ?string $systemImage = null, ?TabRole $role = null, ): D\Tab;` — A tab of a TabView: Tab('Inbox', systemImage: 'tray', value: 'inbox')( …its views… ), or with an SVG, image: $svg.
 - `function TabSection(string $title = ''): D\TabSection;`
 - `function ToolbarItem(string $placement = 'automatic', ?Closure $content = null): D\Group;` — ToolbarItem, as SwiftUI's: wraps toolbar items inside ->toolbar(...); with placement 'leading' (or topBarLeading) they go at the bar's start, where the way back is.
 - `function Breadcrumbs(array $path, int &$selection): D\Control;` — A path of $path, Finder's path bar: the items but the last are links, a click setting $selection to its index: Breadcrumbs(['Users', 'developer'], selection: $this->at).
@@ -28,6 +28,7 @@ Global aliases: `NavigationPath` = `MyPHP\UI\Router`.
 - `public function __invoke(View|Closure|array|null ...$content): static;` — The root view.
 - `public static function args(Closure $fn, Route $r, string $pattern): array;` — The arguments of page $fn: the parts of the path $pattern named, by name and type, and the Route by its type. @return list<mixed>
 - `public function navigationDestination(string $for, string|Closure $destination): static;` — The page of the paths $for matches ('/notes/{id}'): $destination a view file, or a closure, given the parts the pattern names by name and type, and the Route by its type: fn(int $id) => NoteView(…).
+- `public function toolbarBackground(View $background): static;` — One background behind the entire stack, including the toolbar and status area.
 
 ## `MyPHP\UI\Declarative\NavigationSplitView` (`src/UI/Declarative/NavigationSplitView.php:21`)
 - `public function bottomAccessory(?\Closure $content): static;`
@@ -82,7 +83,7 @@ Group, as SwiftUI's: views together for the modifiers that flow down (font, fore
 ## Referenced enum cases
 - `Edge`: all, horizontal, vertical, top, bottom, leading, trailing
 - `TabBarMinimizeBehavior`: automatic, onScrollDown, onScrollUp, never
-- `TabRole`: search, prominent
+- `TabRole`: search, prominent, prominentInline
 - `TabViewStyle`: automatic, sidebarAdaptable, page, pageAlways, pageNever
 - `ToolbarPlacement`: automatic, tabBar, navigationBar
 - `Visibility`: automatic, visible, hidden

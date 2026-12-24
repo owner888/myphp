@@ -7,6 +7,13 @@ not that a person sees or hears the right thing. Each check says how to
 run it and what should happen; tick it once it does, or note what did
 instead.
 
+## Phone media (tests/fixtures/phone-media)
+
+- [ ] Stock iPhone, iPad and Android phone/tablet: verify no launch prompt. Check never asked, deny, settings grant and revoke. Start PCM, speak, check peak, stop, record M4A, stop and open the saved file. Verify mono AAC and 16 kHz with a media inspector. Test a too-short recording, interruption and audio-focus loss.
+- [ ] Center camera action and equivalent sidebar action: cancel without a selection change, deny or remove the camera, then capture in both orientations. Check the JPEG orientation, limit, file lifetime and Android temporary grant revocation.
+- [ ] Play actual MP4 and HLS lessons, MP3 and AAC with HTTPS. Check buffering on a slow link, starting offset, seek while paused, speed, end, failure, replacing a lesson without a layout change, full screen, Back and previous orientation. Check clipped inline views, activity recreation and background/foreground.
+- [ ] Build release with a nested entry and `ios/native` C, Objective-C, Objective-C++ and Swift. Check FFI exports and signing on a stock device. Recheck simulator AVKit glass-control diagnostics during rotation.
+
 ## Android first-frame splash
 
 - [ ] On stock Android 12 and a current release, record a cold start after process death. With a contrasting `android.splashBackground` and a custom foreground, check the system splash hands off directly to the native first frame. Repeat in dark mode and with the built-in icon. Verify no new wait after Back or Home and no stale gate after Activity recreation.

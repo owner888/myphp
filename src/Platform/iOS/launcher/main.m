@@ -1277,11 +1277,31 @@ static NSString *myphp_run_root(NSString *bundlePath) {
 #endif
 }
 
+#include "PhoneMedia.h"
+
+const char *myphp_ios_media_events(void) {
+    if (!mediaEvents.count) return NULL;
+    const char *json = mediaJSON(mediaEvents);
+    [mediaEvents removeAllObjects];
+    return json;
+}
+
+const char *myphp_ios_media_command(const char *request) {
+    @autoreleasepool {
+        NSData *data = [NSData dataWithBytes:request length:strlen(request)];
+        NSDictionary *req = [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL];
+        return mediaJSON(mediaCommand(req));
+    }
+}
+
 static void phone_shutdown(void) {
     if (g_timer) { dispatch_source_cancel(g_timer); g_timer = nil; }
     for (dispatch_source_t source in g_sockets.allValues) dispatch_source_cancel(source);
     g_sockets = nil;
     g_display_link.paused = YES;
+    for (MyphpPlayer *player in mediaPlayers.allValues) [player close];
+    [mediaPlayers removeAllObjects];
+    [fileRecorder stop];
     php_embed_shutdown();
 }
 
@@ -2084,6 +2104,10 @@ int myphp_ios_poll_access_action(MyphpAccessAction *out) {
     g_over_view = over;
 }
 
+- (UIInterfaceOrientationMask)supportedInterfaceOrientations {
+    return fullscreenPlayer ? UIInterfaceOrientationMaskLandscape : [super supportedInterfaceOrientations];
+}
+
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
     // PHP presents the layer's nextDrawable directly, bypassing the MTKView
@@ -2138,7 +2162,7 @@ int myphp_ios_poll_access_action(MyphpAccessAction *out) {
 }
 
 - (BOOL)prefersStatusBarHidden {
-    return NO;
+    return fullscreenPlayer != nil;
 }
 @end
 

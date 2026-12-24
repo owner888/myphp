@@ -32,6 +32,11 @@
         android:banner="@mipmap/ic_launcher"
         android:hasCode="true"
         android:theme="@style/AppTheme">
+        <provider
+            android:name="com.owner888.myphp.PhotoOutput"
+            android:authorities="MY_APP_ID.myphp.camera"
+            android:exported="false"
+            android:grantUriPermissions="true" />
         <activity
             android:name="com.owner888.myphp.MyphpActivity"
             android:exported="true"

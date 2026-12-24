@@ -1113,12 +1113,23 @@ function TabView(mixed &$selection): D\TabView
 /** A tab of a TabView: Tab('Inbox', systemImage: 'tray', value: 'inbox')( …its views… ), or with an SVG, image: $svg. */
 function Tab(
     string $title = '',
-    ?SVG $image = null,
+    SVG|UIImage|null $image = null,
     mixed $value = null,
     ?string $systemImage = null,
     ?TabRole $role = null,
 ): D\Tab {
     return new D\Tab($title, $image, $value, $systemImage, $role);
+}
+
+/** A button in the tab bar; never selects a page. Put it between equal groups for a centered action. */
+function TabAction(
+    string $title,
+    Closure $action,
+    SVG|UIImage|null $image = null,
+    ?string $systemImage = null,
+    ?TabRole $role = TabRole::prominentInline,
+): D\Tab {
+    return new D\Tab($title, $image, null, $systemImage, $role, $action);
 }
 
 /** Tabs grouped under a title, as SwiftUI's TabSection: TabView(…)(Tab(…), TabSection('Tools')(Tab(…), Tab(…))). In the sidebar a group with its title; in a phone's "More" list too. */
@@ -1247,6 +1258,7 @@ enum TabRole
 {
     case search;
     case prominent;
+    case prominentInline;
 }
 
 /** SwiftUI's NavigationBarItem.TitleDisplayMode. */
@@ -1441,8 +1453,14 @@ function SceneView(
 }
 
 /** A film and its controls, taking the room it is given, as SwiftUI's VideoPlayer(player:). */
-function VideoPlayer(MyPHP\UI\MediaPlayerState $player, ?MyPHP\UI\MediaPlayerOptions $options = null): D\Representable
+function VideoPlayer(MyPHP\UI\MediaPlayerState|MyPHP\Media\MobilePlayer $player, ?MyPHP\UI\MediaPlayerOptions $options = null): D\Representable
 {
+    if ($player instanceof MyPHP\Media\MobilePlayer) {
+        if ($options !== null) {
+            throw new InvalidArgumentException('Desktop player options are not available on a native phone surface');
+        }
+        return new D\Representable(static fn(MyPHP\UI\Context $c) => $c->movie($player), true);
+    }
     return new D\Representable(static fn(MyPHP\UI\Context $c) => $c->mediaPlayer($player, $options), true);
 }
 

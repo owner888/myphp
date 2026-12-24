@@ -25,13 +25,15 @@ final class AndroidAudio implements Device
     private int $capacity;
     private string $pending = '';
 
-    private static function c(): FFI
+    public static function c(): FFI
     {
         return self::$ffi ??= FFI::cdef('
             typedef struct AAudioStreamBuilder AAudioStreamBuilder;
             typedef struct AAudioStream AAudioStream;
             int32_t AAudio_createStreamBuilder(AAudioStreamBuilder **builder);
             int32_t AAudioStreamBuilder_delete(AAudioStreamBuilder *builder);
+            void AAudioStreamBuilder_setDirection(AAudioStreamBuilder *builder, int32_t direction);
+            int32_t AAudioStream_read(AAudioStream *stream, void *buffer, int32_t frames, int64_t timeoutNanoseconds);
             void AAudioStreamBuilder_setSampleRate(AAudioStreamBuilder *builder, int32_t rate);
             void AAudioStreamBuilder_setChannelCount(AAudioStreamBuilder *builder, int32_t count);
             void AAudioStreamBuilder_setFormat(AAudioStreamBuilder *builder, int32_t format);

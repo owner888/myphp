@@ -90,7 +90,8 @@ final class AppImage
     public static function keepFrameworkFile(string $relFromSrc, string $targetOs): bool
     {
         $rel = strtr($relFromSrc, [chr(92) => '/']);
-        if (str_ends_with($rel, '.test.ts') || str_ends_with($rel, '.c') || str_ends_with($rel, '.m')) {
+        if (str_ends_with($rel, '.test.ts') || str_ends_with($rel, '.c') || str_ends_with($rel, '.m')
+            || str_starts_with($rel, 'Platform/iOS/launcher/') && str_ends_with($rel, '.h')) {
             return false;
         }
         // Native/Build: Windows runtime uses Png (Tray, MenuDraw, Clipboard); S3 & Slug are used by Update\Publish.

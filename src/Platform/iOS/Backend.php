@@ -81,6 +81,10 @@ final class Backend implements Platform\Backend
             $this->h->dispatch();
         }
 
+        if (\MyPHP\Native\PhoneMedia::$active) {
+            \MyPHP\Native\PhoneMedia::drain();
+        }
+
         // Poll native touch events
         Window::instance()?->pollEvents();
 

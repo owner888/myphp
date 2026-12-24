@@ -1,0 +1,104 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MyPHP\Tests;
+
+use MyPHP\Audio\Capture;
+use MyPHP\Camera;
+use MyPHP\Media\MobilePlayer;
+use MyPHP\Native\Build\AppImage;
+
+$p = new MobilePlayer();
+same(['idle', 0.0, 0.0, false], [$p->state(), $p->position(), $p->duration(), $p->isFullScreen()], 'idle native player');
+foreach ([
+    static fn() => $p->open('', 1),
+    static fn() => $p->open('https://example.com', NAN),
+    static fn() => $p->seek(-1),
+    static fn() => $p->setSpeed(INF),
+    static fn() => Camera::capture(0),
+    static fn() => Camera::capture(1, -1),
+    static fn() => Camera::capture(1, INF),
+    static fn() => Capture::record('relative.m4a'),
+    static fn() => Capture::record('/missing-folder/file.wav'),
+] as $invalid) {
+    try {
+        $invalid();
+        check(false, 'invalid input reached the OS');
+    } catch (\InvalidArgumentException) {
+        check(true, 'invalid input rejected before accessing a phone');
+    }
+}
+$p->close();
+try {
+    $p->play();
+    check(false, 'cannot start a closed player');
+} catch (\LogicException) {
+    check(true, 'cannot start a closed player');
+}
+$rc = new \ReflectionClass(Capture::class);
+$capture = $rc->newInstanceWithoutConstructor();
+foreach ([[0, 0.0], [16384, 0.5], [-32768, 1.0], [-8192, 0.25]] as [$n, $peak]) {
+    $rc->getProperty('last')->setValue($capture, pack('v*', 0, $n, 0));
+    same($peak, $capture->level(), 'signed PCM16 peak');
+}
+$live = new \ReflectionProperty(MobilePlayer::class, 'live');
+$live->setValue(null, [12 => \WeakReference::create($p)]);
+try {
+    MobilePlayer::receive(['id' => 11, 'state' => 'failed', 'error' => 'old item']);
+    same('idle', $p->state(), 'an old completion cannot fail a newly opened lesson');
+    foreach (['loading', 'ready', 'playing', 'buffering', 'paused', 'ended'] as $state) {
+        MobilePlayer::receive(['id' => 12, 'state' => $state]);
+        same([$state, $state === 'playing', $state === 'ended'], [$p->state(), $p->playing(), $p->ended()], 'player state');
+    }
+    MobilePlayer::receive(['id' => 12, 'fullscreen' => true]);
+    check($p->isFullScreen() && $p->ended(), 'fullscreen transitions preserve playback state');
+    MobilePlayer::receive(['id' => 12, 'state' => 'failed', 'error' => 'offline']);
+    same('offline', $p->error(), 'failure reason delivered');
+} finally {
+    $live->setValue(null, []);
+}
+$root = dirname(__DIR__);
+$android = "$root/bin/template/android";
+$java = "$android/src/com/owner888/myphp";
+$ios = "$root/src/Platform/iOS/launcher";
+$manifest = file_get_contents("$android/AndroidManifest.xml");
+check(!str_contains($manifest, 'permission.RECORD_AUDIO') && !str_contains($manifest, 'permission.CAMERA'),
+    'the framework does not grant every app sensitive permissions');
+check(str_contains($manifest, 'PhotoOutput') && str_contains($manifest, 'android:exported="false"')
+    && str_contains(file_get_contents("$java/PhotoOutput.java"), 'if (!uri.equals(active))'),
+    'camera grant only exposes the single active output');
+$commands = ['camera', 'permission', 'request', 'input', 'inputEnd', 'record', 'finish', 'level', 'discard',
+    'open', 'play', 'pause', 'seek', 'position', 'duration', 'speed', 'place', 'fullscreen', 'close'];
+$apple = file_get_contents("$ios/PhoneMedia.h") . file_get_contents("$ios/PhonePlayer.h");
+$droid = file_get_contents("$java/PhoneMedia.java") . file_get_contents("$java/PhonePlayer.java");
+foreach ($commands as $op) {
+    check(str_contains($apple, '@"' . $op . '"') && str_contains($droid, '"' . $op . '"'), "phone command: $op");
+}
+check(!AppImage::keepFrameworkFile('Platform/iOS/launcher/PhoneMedia.h', 'ios'), 'compiled launcher headers stay out of PHP image');
+$project = sys_get_temp_dir() . '/phone-media-' . bin2hex(random_bytes(6));
+mkdir("$project/res", 0700, true);
+try {
+    $package = static function ($domains) use ($root, $project, $android): int {
+        file_put_contents("$project/myphp.json", json_encode(['android' => ['cleartextDomains' => $domains]]));
+        $cmd = [PHP_BINARY, "$root/scripts/android-manifest.php", $project, 'com.example.lesson', $android, $project];
+        exec(implode(' ', array_map(escapeshellarg(...), $cmd)) . ' 2>&1', $log, $code);
+        return $code;
+    };
+    same(0, $package([]), 'default network policy');
+    $generated = file_get_contents("$project/AndroidManifest.xml");
+    check(!str_contains($generated, 'networkSecurityConfig') && str_contains($generated, 'com.example.lesson.myphp.camera'),
+        'camera grant is scoped to the packaged ID and HTTP is not enabled by default');
+    same(0, $package(['lessons.example.org']), 'opt in for a particular media host');
+    $policy = file_get_contents("$project/res/xml/myphp_network.xml");
+    check(str_contains($policy, 'includeSubdomains="false">lessons.example.org<')
+        && str_contains($policy, '<base-config cleartextTrafficPermitted="false"'), 'HTTP exception is exact');
+    foreach (['all', ['*'], ['https://example.org'], ['example.org:81'], ['</domain>']] as $invalid) {
+        same(1, $package($invalid), 'reject invalid HTTP policy');
+    }
+} finally {
+    removeTree($project);
+}
+$pack = file_get_contents("$root/scripts/package-ios-app.sh");
+check(str_contains($pack, '_myphp_ext_*') && str_contains($pack, 'swiftc -target "$IOS_TARGET"')
+    && str_contains($pack, 'MYPHP_IOS_NATIVE'), 'application native sources share the launcher target and export C entry points');
