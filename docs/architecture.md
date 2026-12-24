@@ -8,6 +8,10 @@ The planned real-device frame profiler is tracked in the [device performance han
 
 Keep the project's own name in source-facing documentation, examples, CLI output and diagnostics. `App::use()` reserves only `myphp`; a valid ordinary plugin name has no historical restriction. The shader compiler's internal-symbol conflict message uses MyPHP, including the exact expected diagnostic in its compressed oracle. The branding test checks tracked files and shader fixtures, while leaving legal attribution intact.
 
+## Test the timer snapshot separately from its budget (RUN-LOOP-04)
+
+The v1.219.0 release runner saw only `first` where the test expected `first, third`. A five-millisecond delay inside the first callback reproduced exactly that result, followed by `first, third, next, resumed` at the next wake. Production correctly yielded. For the cancellation and exception-isolation assertions give the snapshot a nonbinding budget with headroom for the monotonic clock and drain the notification continuations. Keep the independent zero-budget tests of yielding, rearming, cancellation and FIFO. Do not increase the production frame slice for a test.
+
 ## Mobile media, capture, bars and app code (PHONE-MEDIA-01)
 
 Desktop `Media\Player` needs its own platform reader, renderers and clock; a decoder name in a phone backend does not provide them. Keep `Media\MobilePlayer` separate and share `VideoPlayer()` placement with the painter's video rectangles. AVPlayerLayer/TextureView receive frame and clip, not pixel buffers across FFI. The system owns the network, decoding and playback clock. Each open gets a new ID; queued results cannot address a later lesson. In the first simulator trial, MP4 finished but the next video-only HLS stayed at the seek time, despite receipt of every segment. The controller had been replaced without a view change: AVPlayer's new layer was never attached. Explicitly invalidate the window on open, including reopen, and start preroll without waiting for a seek completion. Keep controls beside the native surface. Full screen requests landscape and restores the old orientation or policy; the OS can refuse.

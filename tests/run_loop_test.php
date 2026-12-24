@@ -52,10 +52,13 @@ withRunLoop(static function (): void {
         $events[] = 'third';
     });
     PhoneHost::$deadline = null; // the OS timer has fired
-    RunLoop::dispatch(true);
+    // Test snapshot boundaries, not how long the host schedules this process.
+    // The zero-budget cases below test slicing independently.
+    $wholeSnapshot = PHP_INT_MAX >> 1;
+    RunLoop::dispatch(true, $wholeSnapshot);
     same(['first', 'third'], $events, 'a due callback can cancel its peer without nested dispatch');
     PhoneHost::$deadline = null; // the OS timer has fired
-    RunLoop::dispatch(true);
+    RunLoop::dispatch(true, $wholeSnapshot);
     same(['first', 'third', 'next', 'resumed'], $events, 'new work waits for the next batch and preserves FIFO');
     same(null, PhoneHost::$deadline, 'no idle wake after a suspended task finishes');
 
@@ -120,17 +123,21 @@ withRunLoop(static function (): void {
         });
     }
     $ready = true;
+    // A slow exception logger can consume the notification slice. Simulate the
+    // posted native wake and run any continuations before checking isolation.
+    $pending->setValue(null, [static fn() => null]);
     RunLoop::notify();
+    RunLoop::dispatch(false, $wholeSnapshot);
     same([1, 4], $ran, 'an uncaught task or predicate exception cannot strand the rest of a notification batch');
     $pending->setValue(null, [
         static fn() => throw new \RuntimeException('deferred fault'),
         static function () use (&$ran): void { $ran[] = 5; },
     ]);
-    RunLoop::dispatch();
+    RunLoop::dispatch(false, $wholeSnapshot);
     App::after(0, static fn() => throw new \RuntimeException('timer fault'));
     App::after(0, static function () use (&$ran): void { $ran[] = 6; });
     PhoneHost::$deadline = null;
-    RunLoop::dispatch(true);
+    RunLoop::dispatch(true, $wholeSnapshot);
     same([1, 4, 5, 6], $ran, 'a failed callback does not discard deferred or due work');
     same(4, \MyPHP\Logger::count() - $before, 'each uncaught failure is logged once');
 
