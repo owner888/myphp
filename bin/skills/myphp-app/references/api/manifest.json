@@ -74,7 +74,7 @@
         "src/UI/Declarative/MarkDimension.php": "b251914b99de1d54b2043bee9eac00a5d9d637aa54133e5302ae66af005296f1",
         "src/UI/Declarative/Menu.php": "367c850e156a8a4dac1605f104ac7d9d870c0dab9810f73d15f6b57b2eefa304",
         "src/UI/Declarative/NavigationLink.php": "cdf5bdd81821a715e9a1bc2c62f8c64ec355cdc9cf171492140a53c28bf364ec",
-        "src/UI/Declarative/NavigationSplitView.php": "57affe0e4b217bc1dc132efca91c598c5d96f604c007645b0a664c02af87d3fb",
+        "src/UI/Declarative/NavigationSplitView.php": "f88bc1fb34f3fd3f92642ce10f06c4dbcb20afd6523c554fe9462dc90fd231be",
         "src/UI/Declarative/NavigationStack.php": "47f4648c44c31054339f57de42bd1c6cae11d5a366027eaf48c023343056f329",
         "src/UI/Declarative/OutlineGroup.php": "78256a0fbb341ebf9daae7a305600e24497f256713acfc08dbc4f9c994c37cb7",
         "src/UI/Declarative/PhotosPicker.php": "c1dcbeb84ff686456d085c6b72ebf2c92365d00bea3f394e71dd4156d6d872da",

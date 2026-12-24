@@ -3,13 +3,14 @@
 A `NavigationSplitView` is a sidebar beside the view it chooses, as Notes'
 and Mail's, and SwiftUI's on the Mac: its sidebar a `ListView` with a
 `selection:`, its detail what the selection shows. A button by the window's
-controls hides the sidebar and shows it again.
+controls hides the sidebar and shows it again when `columnVisibility:` is bound.
 
 ```php
-$app = new class { public ?int $chosen = 1; public array $notes = [1 => 'Groceries', 2 => 'Ideas']; };
+$app = new class { public ?int $chosen = 1; public NavigationSplitViewVisibility $visibility = NavigationSplitViewVisibility::automatic; public array $notes = [1 => 'Groceries', 2 => 'Ideas']; };
 $view = fn() => NavigationSplitView(
     ListView(selection: $app->chosen)(Each($app->notes)(fn(string $title, int $id) => Label($title, systemImage: 'note.text')->tag($id))),
     $app->chosen === null ? Text('No note')->foregroundStyle(Color::secondary) : Text(verbatim: $app->notes[$app->chosen])->navigationTitle($app->notes[$app->chosen]),
+    columnVisibility: $app->visibility,
 );
 ```
 
@@ -23,13 +24,20 @@ groups, their headers muted. It is for a sidebar of the app's data; an
 app's top-level pages are a `TabView(.sidebarAdaptable)` ([tabs](tabs.md)),
 which a phone shows as its tab bar.
 
-On a phone, or any screen too narrow for two columns (where a `TabView`
+On a compact touch screen (where a `TabView`
 puts its tabs at the bottom), it collapses as SwiftUI's does on an iPhone:
 the sidebar fills the screen as a `NavigationStack`'s root, under its
 `navigationTitle` and `toolbar`; choosing a row pushes the detail; Back
 chooses nothing, and so does the app setting the selection to `null` (the
 note shown was deleted). Put what makes a new item in the sidebar's
 toolbar, where a phone shows it.
+
+Keep the same split view in the app across window sizes. The framework chooses
+between the split and the stack; no device or orientation check is needed.
+One visibility binding keeps the user's choice through rotation. Try
+`examples/notes` on desktop, tablet and phone. A roomy portrait tablet can
+show both columns. Shrink a touch window with a selection, go Back, then
+widen again: no item should reopen on its own.
 
 ## Sidebar-first desktop chrome
 

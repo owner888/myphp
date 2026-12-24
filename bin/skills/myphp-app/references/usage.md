@@ -2,6 +2,24 @@
 
 These small `view.php` examples are exercised by `tests/skill_usage_test.php` against the bundled SDK. Use the relevant rule, not all the examples at once. They are headless interaction checks, not substitutes for target-platform UI verification. See [API index](api/index.md) for exact signatures and `references/pitfalls.md` for other debugging advice.
 
+## One adaptive list and detail
+
+Keep notes keyed by stable ID (not row number), e.g. `public array $notes = [7 => ['id' => 7, 'title' => 'Ideas', 'body' => 'Plant herbs']]`. State also holds `public ?int $selected = null` and `public NavigationSplitViewVisibility $visibility = NavigationSplitViewVisibility::automatic`. On deletion clear selection or select a surviving ID. The same view runs on desktop, both tablet orientations and a phone. Back in a compact stack clears selection, not the note.
+
+<!-- usage: adaptive-split -->
+```php
+<?php
+return fn() => NavigationSplitView(
+    sidebar: ListView($this->notes, id: 'id', selection: $this->selected)(
+        fn(array $note) => Label(Text(verbatim: $note['title']), systemImage: 'doc'),
+    )->navigationTitle('Notes'),
+    detail: $this->selected === null
+        ? Text('Choose a note')
+        : Text(verbatim: $this->notes[$this->selected]['body'])->navigationTitle('Note'),
+    columnVisibility: $this->visibility,
+);
+```
+
 ## Reference binding and change observation
 
 Bind actual state properties, not values copied from a filtered list or a loop. For filtered data, retain stable IDs and resolve the corresponding source property by ID. `onChange` receives old and new values; it does not fire at initial rendering. For ordinary state use automatic observation; do not add manual refresh or mutate state while building a view.

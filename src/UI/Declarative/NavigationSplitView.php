@@ -408,8 +408,7 @@ final class NavigationSplitView extends View
             }
         }
         $c->end();
-        $c->end();
-        if ($showToggle) { // the sidebar's button, next to the window controls on macOS or in the iPadOS navigation bar
+        if ($showToggle) { // position the toggle in the split, not its parent's padding box
             $label = Localized::string($visible ? 'Hide Sidebar' : 'Show Sidebar', $env);
             $c->key('sidebar toggle');
             $toggle = $c
@@ -460,6 +459,7 @@ final class NavigationSplitView extends View
                 $c->runtime?->changed();
             }
         }
+        $c->end();
         View::takeRoom($n, $env->axis, View::FLEX_X | View::FLEX_Y);
         return $n;
     }

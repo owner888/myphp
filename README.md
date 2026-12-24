@@ -58,6 +58,8 @@ Use `App::setIdleTimerDisabled(true)` inside `App::whenReady()` to keep the disp
 
 Desktop micro runtime source builds use StaticPHP 3.0.0 (Zig + glibc on Linux); app packaging still uses prebuilt runtimes by default. macOS/Linux micro apps enable OPcache and tracing JIT by default on patched runtimes; set `MYPHP_MICRO_JIT=0` to turn both off. See [myphp micro](docs/cli.md#myphp-micro). Android ARM64 enables [Tracing JIT](docs/android.md#php-jit-arm64) by default and downloads the matching prebuilt runtime when available; set `MYPHP_ANDROID_JIT=0` to disable JIT. Compare both runtimes with [`examples/jit-benchmark`](docs/android.md#php-jit-arm64), including repeated runtime and memory samples via Start Monitor. Use `MYPHP_STATS=30` with INFO logging for real-app draw-rate and memory summaries. [iOS](docs/ios.md#opcache-and-jit) and iPadOS enable OPcache by default but keep PHP JIT off for ordinary app distribution; verify actual caching with the same benchmark.
 
+Use [one list and detail](docs/ui/sidebar.md) on desktop, tablet and phone: `NavigationSplitView` adapts to the window. Use [adaptive tabs](docs/ui/tabs.md) for top-level destinations. No orientation switch is needed.
+
 ### Status
 
 What works today, macOS first (the rows name the version that brought them):

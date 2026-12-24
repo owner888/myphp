@@ -46,6 +46,33 @@ try {
         'external state observed',
     );
 
+    $notes = new class {
+        public array $notes = [7 => ['id' => 7, 'title' => 'Ideas', 'body' => 'Plant herbs']];
+        public ?int $selected = null;
+        public \NavigationSplitViewVisibility $visibility = \NavigationSplitViewVisibility::automatic;
+    };
+    $split = $view('adaptive-split', $notes);
+    check($split->byLabel('Hide Sidebar') !== null, 'desktop: one split');
+    $split->clickLabel('Ideas');
+    $split->frame(3);
+    same(7, $notes->selected, 'data ID, not list offset');
+    $split->rt->touch = true;
+    foreach ([[1032, 1376, true], [1376, 1032, true], [390, 844, false], [844, 390, false]] as [
+        $split->w,
+        $split->h,
+        $tablet,
+    ]) {
+        $split->frame(3);
+        same($tablet, $split->byLabel('Hide Sidebar') !== null, "split at {$split->w}×{$split->h}");
+        check($split->byText('Plant herbs') !== null, 'resize keeps the selected note');
+    }
+    $split->clickLabel('Back');
+    $split->frame(3);
+    same(null, $notes->selected, 'compact Back clears selection');
+    [$split->w, $split->h] = [1032, 1376];
+    $split->frame(3);
+    check($split->byText('Choose a note') !== null, 'widening after Back keeps the empty detail');
+
     // Desktop push buttons infer their role; touch cells set it explicitly. Check the role
     // and disabled state exposed to accessibility, and exercise hit testing in both layouts.
     $disabled = static function (Headless $h): ?bool {

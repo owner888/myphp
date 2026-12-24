@@ -2054,7 +2054,10 @@ int myphp_ios_poll_access_action(MyphpAccessAction *out) {
 @interface MyphpViewController : UIViewController
 @end
 
-@implementation MyphpViewController
+@implementation MyphpViewController {
+    CGSize _laidOutSize;
+}
+
 - (void)loadView {
     id<MTLDevice> device = MTLCreateSystemDefaultDevice();
     MyphpMetalView *v = [[MyphpMetalView alloc] initWithFrame:[[UIScreen mainScreen] bounds] device:device];
@@ -2079,6 +2082,33 @@ int myphp_ios_poll_access_action(MyphpAccessAction *out) {
     over.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     [v addSubview:over];
     g_over_view = over;
+}
+
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    // PHP presents the layer's nextDrawable directly, bypassing the MTKView
+    // draw cycle that normally propagates drawableSize to its CAMetalLayer.
+    BOOL resized = NO;
+    for (MTKView *view in @[g_view, g_over_view]) {
+        CAMetalLayer *layer = (CAMetalLayer *)view.layer;
+        CGSize pixels = view.drawableSize;
+        if (pixels.width > 0 && pixels.height > 0 && !CGSizeEqualToSize(layer.drawableSize, pixels)) {
+            layer.drawableSize = pixels;
+            resized = YES;
+        }
+    }
+    CGSize size = self.view.bounds.size;
+    if (resized || !CGSizeEqualToSize(_laidOutSize, size)) {
+        _laidOutSize = size;
+        // A paused MTKView does not draw its new bounds itself. Wake the PHP
+        // frame scheduler so it lays out both the Metal view and its web views.
+        request_update();
+    }
+}
+
+- (void)viewSafeAreaInsetsDidChange {
+    [super viewSafeAreaInsetsDidChange];
+    request_update();
 }
 
 - (void)onDisplayLink:(CADisplayLink *)link {

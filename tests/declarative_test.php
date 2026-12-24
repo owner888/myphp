@@ -148,6 +148,32 @@ check(
     'iPadOS/Android Pad tapping Show Sidebar on top capsule restores sidebar',
 );
 
+// A plain root split is inside Content's safe area, not in the window padding.
+$padSplitState = new class {
+    public string $selected = 'one';
+    public \NavigationSplitViewVisibility $visibility = \NavigationSplitViewVisibility::automatic;
+};
+$padSplit = new Headless(
+    static function (Context $c) use ($padSplitState): void {
+        $c->safeArea = [32.0, 0.0, 20.0, 0.0];
+        Content::render(fn() => NavigationSplitView(
+            sidebar: ListView(selection: $padSplitState->selected)(Text('One')->tag('one')),
+            detail: Text('Page')->navigationTitle('Browser'),
+            columnVisibility: $padSplitState->visibility,
+        ), $c);
+    },
+    1032,
+    1376,
+);
+$padSplit->rt->touch = true;
+$padSplit->frame();
+$toggle = $padSplit->byLabel('Hide Sidebar');
+check($toggle !== null && $padSplit->rect($toggle)[1] >= 32.0, 'root split toggle stays below the UIKit status bar');
+$padSplit->clickLabel('Hide Sidebar');
+$padSplit->frame();
+$toggle = $padSplit->byLabel('Show Sidebar');
+check($toggle !== null && $padSplit->rect($toggle)[1] >= 32.0, 'collapsed split toggle stays in the detail toolbar');
+
 // Windows & Linux desktop HIG parity (no hiddenInset traffic lights: titleBar height == 0, touch == false):
 // Still renders the macOS-HIG 44pt unified toolbar, navigationTitle, toolbar actions, and Hide/Show Sidebar toggle!
 $winLinApp = new class {

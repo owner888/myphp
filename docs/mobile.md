@@ -155,6 +155,19 @@ sheet centered over the dimmed window.
 
 Each tab keeps its pages' history as another shows.
 
+Use [one adaptive split](ui/sidebar.md) when the sidebar selects a **data
+item** (a note, conversation or browser tab), not a top-level destination.
+`NavigationSplitView` with a selectable `ListView` can keep both columns in
+portrait and landscape. In a compact touch window it pushes the selected
+detail; Back clears the selection. Keep one nullable selection and one
+visibility preference, not separate layouts or breakpoints. Use
+`NavigationStack` for sequential drill-down.
+
+On iOS and iPadOS, rotation and window geometry changes lay out native views
+and embedded WebViews again. Retain the page in state; do not open it again
+on resize. Reserve `GeometryReader` for custom content such as form rows,
+not for selecting a standard navigation layout.
+
 Android's Back button and gesture go one step at a time: a field with
 the keyboard loses the focus; else a dialog, sheet, popover or menu
 closes (what Escape closes); else the navigation stack shown goes back a page.

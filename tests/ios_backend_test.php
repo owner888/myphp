@@ -391,6 +391,14 @@ use MyPHP\UI\{Content, TextState};
     // 8b. Build script, cold-start whenReady (#27), hardware keyboard (#10), log filter (#11) & DatePicker docs (#18).
     $buildIosSh = (string) file_get_contents(__DIR__ . '/../scripts/build-ios-php.sh');
     $mainM = (string) file_get_contents(__DIR__ . '/../src/Platform/iOS/launcher/main.m');
+    check(
+        str_contains($mainM, 'viewDidLayoutSubviews')
+        && str_contains($mainM, 'viewSafeAreaInsetsDidChange')
+        && str_contains($mainM, 'view.drawableSize')
+        && str_contains($mainM, 'layer.drawableSize = pixels')
+        && str_contains($mainM, '@[g_view, g_over_view]'),
+        'paused Metal views update both direct-draw layers on UIKit relayout',
+    );
     $iosBackendSrc = (string) file_get_contents(__DIR__ . '/../src/Platform/iOS/Backend.php');
     $appSrc = (string) file_get_contents(__DIR__ . '/../src/App.php');
     $curlLoopSrc = (string) file_get_contents(__DIR__ . '/../src/Native/CurlLoop.php');

@@ -9995,6 +9995,36 @@ quads, the backdrop blurs and the milliseconds of the GL calls and of the swap: 
 `glFinish` after the draw makes the GPU's time a frame's, but the governor then clocks the GPU down: count cycles
 (busy time × clock), not milliseconds.
 
+## iOS window geometry and the idle frame scheduler
+
+A paused `MTKView` does not render simply because UIKit rotated its scene.
+When the controller lays out a new view size or its safe area changes, the
+launcher wakes the same on-demand scheduler used by input events. The PHP
+window reads the laid-out bounds and places its native WebViews as part of
+that frame; it does not poll for rotation or reload a page. In the simulator,
+returning to portrait had left the Metal chrome and WebView at landscape
+coordinates until another input. The queued update fixed that round trip.
+
+An independent rendering defect survived the wake-up. On a 2× iPad simulator
+a 1376×1032 pt window reported 2752×2064 px through `MTKView.drawableSize`,
+but `CAMetalLayer.drawableSize` was still 2064×2752 px. The geometry was
+correct; the fragment clip in pixels ended too soon. Our adopted views call
+`nextDrawable` directly instead of using MetalKit's draw cycle. At layout,
+propagate a changed nonzero drawable size to both the base and overlay layer.
+Do not change clip math or the app's sidebar height. Both landscape directions
+now show a full sidebar down to the safe area.
+
+## One adaptive split (UI-SPLIT-01)
+
+A floating toggle attached outside the split used the enclosing padding box
+even after `Content` inset the split. Its hit target overlapped the iPad status
+bar. Keeping it in the split's own coordinate space works for a root split
+and for adaptive tabs; there is no second safe-area calculation. A selected
+data item is not a top-level destination: a regular split can stay open in
+portrait even when adaptive tabs would move to the top. The app-writing skill
+now tests the actual same view across resizes and Back, not a copy of the
+framework's thresholds.
+
 ## What a stock phone refuses (v1.203)
 
 What ran on the developer's phone and the simulator did not run on a user's. Each of these only shows on a stricter device.
