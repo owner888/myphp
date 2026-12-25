@@ -26,6 +26,20 @@ final class PhonePlayer implements SurfaceHolder.Callback, MediaController.Media
     private int width, height, originalOrientation, buffered;
     private float speed = 1;
     private final BoundaryClock boundaries = new BoundaryClock();
+    private final CaptionClock captions = new CaptionClock(this::showCaption);
+    private int subtitleIndex = -1;
+
+    private void showCaption(String text) {
+        PhoneMedia.send(PhoneMedia.object("id", id, "state", "caption", "caption", text));
+    }
+
+    private static boolean legible(MediaPlayer.TrackInfo track) {
+        if (track.getTrackType() == MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_TIMEDTEXT) return true;
+        if (track.getTrackType() != MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_SUBTITLE) return false;
+        MediaFormat format = track.getFormat();
+        String mime = format == null ? null : format.getString(MediaFormat.KEY_MIME);
+        return "text/vtt".equals(mime) || "application/x-subrip".equals(mime);
+    }
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Runnable boundaryWake = this::updateBoundaries;
 
@@ -36,9 +50,14 @@ final class PhonePlayer implements SurfaceHolder.Callback, MediaController.Media
     // Only arm the next media deadline. Confirm the actual position after stalls or rate changes.
     private void updateBoundaries() {
         main.removeCallbacks(boundaryWake);
-        if (closed || failed || !ready || seeking || ended || boundaries.empty()) return;
-        boundaries.advance(getCurrentPosition(), this::crossed);
+        if (closed || failed || !ready || seeking || ended || (boundaries.empty() && captions.empty())) return;
+        long position = getCurrentPosition();
+        boundaries.advance(position, this::crossed);
         long delay = boundaries.delay(speed);
+        if (!captions.empty()) {
+            long next = captions.advance(position, speed);
+            if (delay < 0 || (next >= 0 && next < delay)) delay = next;
+        }
         if (desired && !buffering && delay >= 0) main.postDelayed(boundaryWake, delay);
     }
     private String state;
@@ -94,6 +113,7 @@ final class PhonePlayer implements SurfaceHolder.Callback, MediaController.Media
     private void fail(String message) {
         if (closed || failed) return;
         failed = true;
+        captions.clear();
         closeSource();
         main.removeCallbacks(boundaryWake);
         if (pip == this) restoreInline(MyphpActivity.current());
@@ -116,7 +136,7 @@ final class PhonePlayer implements SurfaceHolder.Callback, MediaController.Media
             if (closed || failed) return;
             boundaries.reset(getCurrentPosition());
             seeking = false;
-            if (desired) start(); else event("paused", null);
+            if (desired) start(); else { updateBoundaries(); event("paused", null); }
         });
         player.setOnCompletionListener(p -> {
             if (closed || failed || seeking) return;
@@ -124,6 +144,7 @@ final class PhonePlayer implements SurfaceHolder.Callback, MediaController.Media
             main.removeCallbacks(boundaryWake);
             if (!boundaries.empty()) boundaries.advance(Math.max(getCurrentPosition(), getDuration()), this::crossed);
             ended = true;
+            captions.clear();
             abandon();
             event("ended", null);
         });
@@ -139,8 +160,14 @@ final class PhonePlayer implements SurfaceHolder.Callback, MediaController.Media
         });
         player.setOnVideoSizeChangedListener((p, w, h) -> { width = w; height = h; fit(); });
         player.setOnTimedTextListener((p, cue) -> {
-            if (!closed && !failed) PhoneMedia.send(PhoneMedia.object("id", id, "state", "caption",
-                "caption", cue == null || cue.getText() == null ? "" : cue.getText()));
+            if (!closed && !failed && ready && !seeking && subtitleIndex < 0
+                && p.getSelectedTrack(MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_TIMEDTEXT) >= 0)
+                captions.show(cue == null ? "" : cue.getText());
+        });
+        player.setOnSubtitleDataListener((p, sample) -> {
+            if (closed || failed || !ready || ended || sample.getTrackIndex() != subtitleIndex || subtitleIndex < 0) return;
+            captions.sample(sample.getStartTimeUs(), sample.getDurationUs(), sample.getData());
+            updateBoundaries();
         });
         if (req.has("cookies")) {
             if (Build.VERSION.SDK_INT < 34 && android.os.ext.SdkExtensions.getExtensionVersion(31) < 7) {
@@ -240,6 +267,7 @@ final class PhonePlayer implements SurfaceHolder.Callback, MediaController.Media
         if (closed || failed || !ready) return;
         ended = false;
         seeking = true;
+        captions.clear();
         main.removeCallbacks(boundaryWake);
         try {
             player.seekTo(ms, MediaPlayer.SEEK_CLOSEST);
@@ -480,12 +508,19 @@ final class PhonePlayer implements SurfaceHolder.Callback, MediaController.Media
                 boolean audio = "audible".equals(req.getString("type"));
                 int type = audio ? MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_AUDIO : MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_TIMEDTEXT;
                 int selected = p.player.getSelectedTrack(type);
+                if (!audio && selected < 0) {
+                    int sub = p.player.getSelectedTrack(MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_SUBTITLE);
+                    if (sub >= 0) {
+                        MediaPlayer.TrackInfo[] available = p.player.getTrackInfo();
+                        if (sub < available.length && legible(available[sub])) selected = p.subtitleIndex = sub;
+                    }
+                }
                 if ("selectedOption".equals(op)) return selected;
                 MediaPlayer.TrackInfo[] tracks = p.player.getTrackInfo();
                 if ("mediaGroup".equals(op)) {
                     JSONArray options = new JSONArray();
                     for (int i = 0; i < tracks.length; i++) {
-                        if (tracks[i].getTrackType() != type) continue;
+                        if (audio ? tracks[i].getTrackType() != type : !legible(tracks[i])) continue;
                         String language = tracks[i].getLanguage();
                         if ("und".equals(language) || language == null) language = "";
                         options.put(PhoneMedia.object("index", i, "language", language, "playable", true,
@@ -498,9 +533,23 @@ final class PhonePlayer implements SurfaceHolder.Callback, MediaController.Media
                 if (index == -1 && !audio) {
                     if (selected >= 0) p.player.deselectTrack(selected);
                 } else {
-                    if (index < 0 || index >= tracks.length || tracks[index].getTrackType() != type)
+                    if (index < 0 || index >= tracks.length ||
+                        (audio ? tracks[index].getTrackType() != type : !legible(tracks[index])))
                         throw new IllegalArgumentException("Invalid media selection");
-                    p.player.selectTrack(index);
+                    if (selected != index) {
+                        if (!audio && selected >= 0 && selected < tracks.length
+                            && tracks[index].getTrackType() != tracks[selected].getTrackType())
+                            p.player.deselectTrack(selected);
+                        p.player.selectTrack(index);
+                    }
+                    if (audio && p.player.getSelectedTrack(type) != index)
+                        throw new IllegalStateException("System player could not switch this audio track");
+                }
+                if (!audio) {
+                    p.subtitleIndex = index >= 0 && tracks[index].getTrackType() == MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_SUBTITLE
+                        ? index : -1;
+                    p.captions.clear();
+                    p.updateBoundaries();
                 }
                 break;
             }

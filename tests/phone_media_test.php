@@ -99,6 +99,10 @@ check(str_contains($apple, 'options[AVURLAssetHTTPUserAgentKey]') && str_contain
     'both native players configure User-Agent on the individual source');
 check(str_contains($apple, 'options[AVURLAssetHTTPCookiesKey] = cookies')
     && !str_contains($apple, 'sharedHTTPCookieStorage'), 'use Apple per-asset cookies');
+check(str_contains($droid, 'MEDIA_TRACK_TYPE_SUBTITLE') && str_contains($droid, 'setOnSubtitleDataListener')
+    && str_contains($droid, 'sample.getTrackIndex() != subtitleIndex')
+    && str_contains($droid, 'p.player.getSelectedTrack(type) != index'),
+    'Android filters text samples by selected track and verifies native audio choices');
 $scoped = file_get_contents("$java/PhoneAssetSource.java");
 check(str_contains($scoped, 'isCleartextTrafficPermitted(MediaHls.HOST)')
     && str_contains($droid, 'else player.setDataSource(playlist);')
@@ -145,10 +149,12 @@ mkdir("$project/res", 0700, true);
 try {
     exec('javac -version 2>&1', $jdk, $exit);
     if ($exit === 0 && preg_match('/javac (\d+)/', implode("\n", $jdk), $version) && (int) $version[1] >= 17) {
-        $compile = ['javac', '-d', $project, "$java/MediaRequests.java", "$java/MediaRanges.java", "$java/MediaHls.java",
+        $compile = ['javac', '-d', $project, "$java/CaptionClock.java", __DIR__ . '/testdata/CaptionClockTest.java',
+            "$java/MediaRequests.java", "$java/MediaRanges.java", "$java/MediaHls.java",
             __DIR__ . '/testdata/MediaRangesTest.java', __DIR__ . '/testdata/MediaHlsTest.java'];
         $run = ['java', '-ea', '-cp', $project];
-        foreach ([$compile, [...$run, 'com.owner888.myphp.MediaRangesTest'], [...$run, 'com.owner888.myphp.MediaHlsTest']] as $cmd) {
+        foreach ([$compile, [...$run, 'com.owner888.myphp.CaptionClockTest'],
+            [...$run, 'com.owner888.myphp.MediaRangesTest'], [...$run, 'com.owner888.myphp.MediaHlsTest']] as $cmd) {
             $output = [];
             exec(implode(' ', array_map(escapeshellarg(...), $cmd)) . ' 2>&1', $output, $exit);
             same(0, $exit, "Android media reader (" . basename(end($cmd)) . "): " . implode("\n", $output));
