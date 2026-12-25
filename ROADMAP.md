@@ -6,7 +6,8 @@ Keep application logic and declarative UI in PHP. Prefer platform APIs for nativ
 
 - [ ] **P0-01 Professional playback.** Test optional native backends behind the existing player API. Check authenticated streams and HLS segments, MKV, track and subtitle switching, fallback with position preserved, hardware decode, HDR/Dolby Vision output and PiP. Keep the default player lightweight.
   - [x] **P0-01a** [Per-asset HTTP User-Agent](docs/architecture.md#per-asset-http-user-agent-p0-01a) for direct media and HLS. See [verification and platform limits](docs/development-log.md#framework-and-developer-workflow).
-  - [ ] **P0-01b** Scope playback credentials to matching media and HLS requests; verify redirects and isolation between assets.
+  - [x] **P0-01b** [Scoped HTTP cookies on desktop and iOS](docs/architecture.md#scoped-playback-cookies-p0-01b). Redirect and replacement checks in the [development log](docs/development-log.md#framework-and-developer-workflow).
+  - [ ] **P0-01c** Isolate Android credentials without a process-wide cookie store. Verify concurrent accounts, redirects and HLS on device.
 - [ ] **P0-02 Native library integration and packaging.** Verify loading, callbacks, signing and distribution of app-provided libraries on each target, including a Go library. Avoid duplicate binaries and dependencies in unrelated apps.
 - [ ] **P0-03 Background tasks.** Cover suspension, cancellation, expiration and resume under each OS's scheduling rules.
 - [ ] **P0-04 System media controls.** Verify lock-screen metadata, transport commands, interruptions and handoff between players.

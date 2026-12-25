@@ -22,7 +22,7 @@ The surface, the app's videoOverlay, then the transport controls. Owns no player
 A reusable source. Individual AVPlayerItems own their playback state, not the asset.
 - `public function loadMediaSelectionGroup(AVMediaCharacteristic $for): ?AVMediaSelectionGroup;` — Load options for the currently prepared item. Call from an app task, not a view builder.
 
-## `MyPHP\Media\AVURLAsset` (`src/Media/AVURLAsset.php:8`)
+## `MyPHP\Media\AVURLAsset` (`src/Media/AVURLAsset.php:10`)
 Local path or HTTP(S) URL. No network request until an item is prepared.
 - `public function __construct(public readonly string $url, ?array $options = null);`
 

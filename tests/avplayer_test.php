@@ -39,6 +39,9 @@ foreach ([
     static fn() => new CMTime(seconds: 2, value: 1, timescale: 2),
     static fn() => new AVPlayer(url: ''),
     static fn() => new AVURLAsset('a', options: ['unknown' => true]),
+    static fn() => new AVURLAsset('a', options: [AVURLAssetHTTPCookiesKey => 'Cookie: a=b']),
+    static fn() => new AVURLAsset('a', options: [AVURLAssetHTTPCookiesKey => ['raw']]),
+    static fn() => new AVURLAsset('a', options: [AVURLAssetHTTPCookiesKey => [new \MyPHP\Cookie('bad', "a\tb", 'example.org')]]),
     static fn() => new AVURLAsset('a', options: [AVURLAssetHTTPUserAgentKey => null]),
     static fn() => new AVURLAsset('a', options: [AVURLAssetHTTPUserAgentKey => []]),
     static fn() => new AVURLAsset('a', options: [AVURLAssetHTTPUserAgentKey => '']),
@@ -191,6 +194,15 @@ try {
                 $jobs = $queue->getValue();
                 end($jobs)();
                 same(AVPlayerStatus::readyToPlay, $remote->status, "asset agent on $name and nested requests: " . $remote->error);
+            }
+            foreach (['clip.mp4', 'hls/fm.m3u8'] as $name) {
+                $source = new AVURLAsset("$base/scoped/$name", options: [AVURLAssetHTTPCookiesKey => [
+                    new \MyPHP\Cookie('media', 'fixture', '127.0.0.1', '/scoped'),
+                ]]);
+                $remote->replaceCurrentItem(with: new AVPlayerItem(asset: $source));
+                $jobs = $queue->getValue();
+                end($jobs)();
+                same(AVPlayerStatus::readyToPlay, $remote->status, "cookie-authenticated $name: " . $remote->error);
             }
             same('Other/Player', \MyPHP\Media\HttpBytes::$userAgent, 'per-asset agent leaves the desktop preference intact');
         } finally {

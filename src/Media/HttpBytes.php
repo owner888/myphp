@@ -84,6 +84,7 @@ final class HttpBytes implements Bytes, CacheMember
         public readonly string $url,
         private readonly array $headers = [],
         int $chunk = 0,
+        private readonly array $cookies = [],
     ) {
         $this->chunk = $chunk <= 0 ? 0 : max(1, intdiv($chunk, self::BLOCK)) * self::BLOCK;
         $this->share(new CacheBudget());
@@ -245,7 +246,7 @@ final class HttpBytes implements Bytes, CacheMember
     {
         $this->halt();
         $f = Curl::ffi();
-        $easy = $f->curl_easy_init();
+        $easy = Curl::mediaHandle($this->cookies);
         $cbs = $f->new('myphp_curl_callbacks');
         $self = \WeakReference::create($this);
         $status = 0;

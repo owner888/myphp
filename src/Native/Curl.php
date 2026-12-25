@@ -67,6 +67,7 @@ final class Curl
         OPT_CONNECT_ONLY = 141,
         OPT_HTTPPROXYTUNNEL = 61,
         OPT_USERAGENT = 10018,
+        OPT_COOKIELIST = 10135,
         OPT_CAINFO = 10065,
         OPT_NOPROGRESS = 43,
         OPT_XFERINFOFUNCTION = 20219
@@ -81,6 +82,32 @@ final class Curl
     public const E_AGAIN = 81;
 
     private static ?FFI $ffi = null;
+
+    /** Import each asset's cookie snapshots into a fresh in-memory jar. libcurl matches each redirect separately. */
+    public static function mediaHandle(array $cookies): CData
+    {
+        $f = self::ffi();
+        $easy = $f->curl_easy_init();
+        if ($easy === null) {
+            throw new RuntimeException('Cannot allocate a media connection');
+        }
+        foreach ($cookies as $cookie) {
+            if ($cookie['expires'] !== null && $cookie['expires'] <= time()) {
+                continue;
+            }
+            // Netscape format: a bare domain is host-only. Never append a raw Cookie header.
+            $line = implode("\t", [
+                $cookie['domain'], str_starts_with($cookie['domain'], '.') ? 'TRUE' : 'FALSE',
+                $cookie['path'], $cookie['secure'] ? 'TRUE' : 'FALSE', $cookie['expires'] ?? 0,
+                $cookie['name'], $cookie['value'],
+            ]);
+            if ($f->curl_easy_setopt($easy, self::OPT_COOKIELIST, $line) !== 0) {
+                $f->curl_easy_cleanup($easy);
+                throw new RuntimeException('Cannot configure media cookies');
+            }
+        }
+        return $easy;
+    }
 
     /**
      * What handle $h trusts: on the phones the bundle of certificates the launcher names in SSL_CERT_FILE (Android's

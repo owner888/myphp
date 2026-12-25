@@ -29,6 +29,27 @@ try {
     copy(__DIR__ . '/testdata/clip-cues-front.mkv', "$dir/front.mkv");
     [$base, $stop] = rangeServer($dir);
     try {
+        $cookie = new \MyPHP\Cookie('media', 'fixture', '127.0.0.1', '/scoped');
+        $asset = new \AVURLAsset("$base/scoped/big.bin", options: [AVURLAssetHTTPCookiesKey => [
+            $cookie,
+            new \MyPHP\Cookie('expired', 'old', '127.0.0.1', expires: new \DateTimeImmutable('@0')),
+            new \MyPHP\Cookie('unrelated', 'host', 'example.org'),
+            new \MyPHP\Cookie('other', 'path', '127.0.0.1', '/elsewhere'),
+        ]]);
+        $cookie->value = 'changed';
+        $scoped = new HttpBytes($asset->url, chunk: HttpBytes::BLOCK, cookies: $asset->httpCookies);
+        check($scoped->read(0, strlen($big)) === $big, 'every range uses the matching unexpired cookie snapshot');
+        $redirect = new HttpBytes("$base/scoped/redirect", cookies: $asset->httpCookies);
+        same(strlen($big), $redirect->size(), 'redirect to a different path drops the scoped cookie');
+        try {
+            new HttpBytes($asset->url);
+            check(false, 'another asset inherited cookies');
+        } catch (\RuntimeException $e) {
+            check(str_contains($e->getMessage(), '403'), 'a fresh transfer has no previous credentials');
+        }
+        $otherHost = new HttpBytes("$base/scoped/redirect-host", cookies: $asset->httpCookies);
+        same(strlen($big), $otherHost->size(), 'redirect changing only the host drops the cookie');
+        unset($scoped, $redirect, $otherHost);
         $b = new HttpBytes("$base/big.bin");
         same(strlen($big), $b->size(), 'its size, from the first range\'s total');
         same(

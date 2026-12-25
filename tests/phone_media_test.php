@@ -93,10 +93,25 @@ $droid = file_get_contents("$java/PhoneMedia.java") . file_get_contents("$java/P
 check(str_contains($apple, 'AVAudioSessionCategoryPlayback') && str_contains($apple, 'AVAudioSessionCategoryPlayAndRecord')
     && str_contains($apple, 'self.ready && [self activateAudio]') && str_contains($apple, 'endPlayback();'),
     'iOS selects Playback before setting the player rate, keeping simultaneous input in PlayAndRecord');
-check(str_contains($apple, 'AVURLAssetHTTPUserAgentKey:agent') && str_contains($apple, 'playerItemWithAsset:asset')
+check(str_contains($apple, 'options[AVURLAssetHTTPUserAgentKey]') && str_contains($apple, 'playerItemWithAsset:asset')
     && str_contains($droid, 'player.setDataSource(app, android.net.Uri.parse(source),')
     && str_contains($droid, 'Collections.singletonMap("User-Agent", req.getString("userAgent"))'),
     'both native players configure User-Agent on the individual source');
+check(str_contains($apple, 'options[AVURLAssetHTTPCookiesKey] = cookies')
+    && !str_contains($apple, 'sharedHTTPCookieStorage'), 'use Apple per-asset cookies');
+$platform = getenv('MYPHP_PLATFORM');
+try {
+    putenv('MYPHP_PLATFORM=android');
+    $source = new \AVURLAsset('https://example.org/movie', options: [
+        AVURLAssetHTTPCookiesKey => [new \MyPHP\Cookie('media', 'fixture', 'example.org')],
+    ]);
+    new PhonePlayback($source, static fn() => null);
+    check(false, 'Android accepted shared credentials');
+} catch (\MyPHP\Platform\Unsupported $e) {
+    check(str_contains($e->getMessage(), 'cannot isolate'), 'reject Android asset cookies before submitting to MediaPlayer');
+} finally {
+    putenv($platform === false ? 'MYPHP_PLATFORM' : "MYPHP_PLATFORM=$platform");
+}
 check(str_contains($apple, 'item.appliesPerFrameHDRDisplayMetadata = YES')
     && str_contains($apple, 'playerWithPlayerItem:item')
     && !str_contains($apple, 'self.layer.preferredDynamicRange =')

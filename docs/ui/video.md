@@ -103,9 +103,22 @@ The two players above illustrate alternatives. Keep the looper alive. `AVURLAsse
 
 ### HTTP User-Agent
 
-For a direct media URL, use `new AVURLAsset(url: $url, options: [AVURLAssetHTTPUserAgentKey => 'MyPHP/1.0'])` and pass it to `new AVPlayerItem(asset: $asset)`. Omit `options` or use `null` for the backend default. Only this key is supported; supply nonempty printable ASCII without leading or trailing spaces. Unknown keys and invalid values throw before opening the URL. Local files ignore the setting.
+For a direct media URL, use `new AVURLAsset(url: $url, options: [AVURLAssetHTTPUserAgentKey => 'MyPHP/1.0'])` and pass it to `new AVPlayerItem(asset: $asset)`. Omit `options` or use `null` for the backend default. For this key supply nonempty printable ASCII without leading or trailing spaces. Unknown keys and invalid values throw before opening the URL. Local files ignore the setting.
 
 The setting belongs to the asset, not the app. The desktop reader uses it for ranges, HLS playlists and segments, without invoking a page extractor. iOS uses AVFoundation; Android passes the header to MediaPlayer, whose handling of nested requests depends on the device. Rebuild mobile apps to update their launchers. Never put credentials in a User-Agent: redirects and HLS resources can reach other hosts.
+
+### HTTP cookies
+
+On desktop and iOS/iPadOS, pass `AVURLAssetHTTPCookiesKey` a list of `MyPHP\Cookie` objects (MyPHP's equivalent here of Foundation HTTP cookies). Supply only cookies authorized for this media. The asset snapshots their name, value, domain, path, Secure flag and expiry. Use an exact host and narrow path, HTTPS and `secure: true` for credentials. Use ASCII cookie names and encoded values, not a raw Cookie header. This is not browser SameSite enforcement or a shared sign-in session.
+
+<!-- no-test -->
+```php
+$cookie = new \MyPHP\Cookie('media', $sessionValue, 'media.example.org', '/movies/', secure: true);
+$asset = new AVURLAsset(url: $url, options: [AVURLAssetHTTPCookiesKey => [$cookie]]);
+$player = new AVPlayer(playerItem: new AVPlayerItem(asset: $asset));
+```
+
+Matching applies to media requests including HLS resources. Desktop transfers start from the snapshot, not a persistent cookie jar; iOS passes the options to AVFoundation. To refresh credentials create a new asset and replace the item. Android's system MediaPlayer uses a shared cookie store: a nonempty cookie list on a network asset fails preparation rather than sharing credentials. Local files ignore HTTP options.
 
 ## Audio tracks, subtitles and picture in picture
 

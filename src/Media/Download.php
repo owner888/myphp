@@ -65,6 +65,7 @@ final class Download implements Bytes
         private readonly ?Closure $counted = null,
         private readonly ?Closure $finished = null,
         private readonly array $headers = [],
+        private readonly array $cookies = [],
     ) {
         $this->aes = $key === null ? null : new Aes($key[0], $key[1]);
         $this->effective = $url;
@@ -75,9 +76,9 @@ final class Download implements Bytes
     }
 
     /** The whole of $url, waited for: a playlist's, a key's. @param array<string, string> $headers */
-    public static function get(string $url, array $headers = []): self
+    public static function get(string $url, array $headers = [], array $cookies = []): self
     {
-        $d = new self($url, headers: $headers);
+        $d = new self($url, headers: $headers, cookies: $cookies);
         $d->wait();
         return $d;
     }
@@ -153,7 +154,7 @@ final class Download implements Bytes
     private function fetch(): void
     {
         $f = Curl::ffi();
-        $easy = $this->easy = $f->curl_easy_init();
+        $easy = $this->easy = Curl::mediaHandle($this->cookies);
         $cbs = $f->new('myphp_curl_callbacks');
         $self = \WeakReference::create($this);
         $status = 0;

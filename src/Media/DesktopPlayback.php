@@ -177,12 +177,14 @@ final class DesktopPlayback
         ?Opening $opening = null,
         bool $loadSubtitleFiles = true,
         ?string $userAgent = null,
+        array $cookies = [],
     ) {
         if ($opening !== null && $opening->changed()) {
             $this->hooked($opening);
-        } elseif ($userAgent !== null && self::isUrl($path)) {
+        } elseif (($userAgent !== null || $cookies) && self::isUrl($path)) {
             // Explicit AVURLAsset HTTP settings describe a media resource, never an external page extractor.
-            [$this->source, $this->net] = self::open($path, ['User-Agent' => $userAgent]);
+            $headers = $userAgent !== null ? ['User-Agent' => $userAgent] : [];
+            [$this->source, $this->net] = self::open($path, $headers, cookies: $cookies);
         } elseif (self::isUrl($path) && YtDlp::first($path) && YtDlp::find() !== null) { // YouTube's, Twitch's: read by yt-dlp first, then as a film (mpv's on_load hook)
             try {
                 $this->page($path);
@@ -809,19 +811,19 @@ final class DesktopPlayback
      * @param array<string, string> $headers
      * @return array{0: Source, 1: Cache}
      */
-    private static function open(string $url, array $headers = [], string $protocol = '', int $chunk = 0): array
+    private static function open(string $url, array $headers = [], string $protocol = '', int $chunk = 0, array $cookies = []): array
     {
         if (
             str_starts_with($protocol, 'm3u8')
             || preg_match('~\.m3u8?$~i', (string) parse_url($url, PHP_URL_PATH)) === 1
         ) {
-            $h = new Hls($url, $headers);
+            $h = new Hls($url, $headers, $cookies);
             return [$h, $h];
         }
         if (!in_array($protocol, ['', 'http', 'https'], true)) {
             throw new RuntimeException("myphp: $url comes by $protocol, which the player does not read");
         }
-        $http = new HttpBytes($url, $headers, $chunk);
+        $http = new HttpBytes($url, $headers, $chunk, $cookies);
         $head = $http->read(0, 8);
         $source = match (true) {
             str_starts_with($head, "\x1A\x45\xDF\xA3") => new Matroska($http),
@@ -836,7 +838,7 @@ final class DesktopPlayback
             default => throw new RuntimeException("myphp: $url is no Matroska, WebM, MP4, MOV, MPEG-TS or HLS film"),
         };
         if ($source === null) {
-            $h = new Hls($url, $headers);
+            $h = new Hls($url, $headers, $cookies);
             return [$h, $h];
         }
         return [$source, $http];

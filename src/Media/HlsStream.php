@@ -270,6 +270,7 @@ final class HlsStream
                 $self->get()?->reloaded();
             },
             headers: $this->hls->headers,
+            cookies: $this->hls->cookies,
         );
     }
 
@@ -379,7 +380,7 @@ final class HlsStream
     {
         $id = "{$map[0]}@{$map[1]}";
         $this->inits[$id] ??= [
-            new Download($map[0], $map[1], $map[2], null, null, $this->pumper(), $this->hls->headers),
+            new Download($map[0], $map[1], $map[2], null, null, $this->pumper(), $this->hls->headers, $this->hls->cookies),
             null,
         ];
         if ($wait) {
@@ -482,6 +483,7 @@ final class HlsStream
                     $seg['key'][0],
                     finished: $this->pumper(),
                     headers: $this->hls->headers,
+                    cookies: $this->hls->cookies,
                 );
             if (!$k->done()) {
                 return;
@@ -502,6 +504,7 @@ final class HlsStream
             },
             $this->pumper(),
             $hls->headers,
+            $hls->cookies,
         );
     }
 

@@ -39,18 +39,19 @@ final class Hls implements Source, CacheMember
     public function __construct(
         public readonly string $url,
         public readonly array $headers = [],
+        public readonly array $cookies = [],
     ) {
         $this->share(new CacheBudget());
-        $d = Download::get($url, $headers);
+        $d = Download::get($url, $headers, $cookies);
         $text = $d->text();
         $renditions = [];
         $audio = []; // the renditions of playlists of their own: read with the variant's, at once
         if (str_contains($text, '#EXT-X-STREAM-INF')) {
             [$variant, $renditions] = self::master($text, $d->effectiveUrl());
-            $d = new Download($variant, headers: $headers);
+            $d = new Download($variant, headers: $headers, cookies: $cookies);
             foreach ($renditions as $r) {
                 if (isset($r['URI'])) {
-                    $audio[] = [$r, new Download($r['URI'], headers: $headers)];
+                    $audio[] = [$r, new Download($r['URI'], headers: $headers, cookies: $cookies)];
                 }
             }
             $text = $d->text();

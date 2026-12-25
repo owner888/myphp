@@ -8,6 +8,34 @@
 // header X-Myphp-Test: yes (a site's that wants yt-dlp's http_headers).
 $root = (string) getenv('MYPHP_FILES');
 $name = rawurldecode(ltrim((string) parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH), '/'));
+// Only the scoped cookie may reach these test resources, not the redirect destination.
+if ($name === 'scoped/clean-host') {
+    if ($_COOKIE) {
+        http_response_code(403);
+        return;
+    }
+    $name = 'big.bin';
+} elseif (str_starts_with($name, 'scoped/')) {
+    if ($_COOKIE !== ['media' => 'fixture']) {
+        http_response_code(403);
+        return;
+    }
+    if ($name === 'scoped/redirect-host') {
+        header('Location: http://localhost:' . (int) $_SERVER['SERVER_PORT'] . '/scoped/clean-host', true, 302);
+        return;
+    }
+    if ($name === 'scoped/redirect') {
+        header('Location: /clean/big.bin', true, 302);
+        return;
+    }
+    $name = substr($name, strlen('scoped/'));
+} elseif (str_starts_with($name, 'clean/')) {
+    if ($_COOKIE) {
+        http_response_code(403);
+        return;
+    }
+    $name = substr($name, strlen('clean/'));
+}
 // Require the same per-asset agent for the initial URL and every relative HLS resource.
 if (str_starts_with($name, 'agent/')) {
     if (($_SERVER['HTTP_USER_AGENT'] ?? '') !== 'MyPHP/Asset') {

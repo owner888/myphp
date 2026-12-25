@@ -128,12 +128,9 @@ static MyphpPlayer *fullscreenPlayer;
     if (!self.pip.isPictureInPictureActive) [self pause];
 }
 
-- (void)open:(NSURL *)url request:(NSDictionary *)request {
+- (void)open:(AVURLAsset *)asset request:(NSDictionary *)request {
     self.key = request[@"id"];
     self.speed = 1;
-    NSString *agent = request[@"userAgent"];
-    NSDictionary *options = agent ? @{AVURLAssetHTTPUserAgentKey:agent} : nil;
-    AVURLAsset *asset = [[AVURLAsset alloc] initWithURL:url options:options];
     AVPlayerItem *item = [AVPlayerItem playerItemWithAsset:asset];
     // Keep Dolby Vision dynamic metadata with the original samples all the way to AVKit.
     item.appliesPerFrameHDRDisplayMetadata = YES;
@@ -315,10 +312,30 @@ static NSDictionary *playerCommand(NSDictionary *req) {
         NSString *src = req[@"source"];
         NSURL *url = src.isAbsolutePath ? [NSURL fileURLWithPath:src] : [NSURL URLWithString:src];
         if (!url) return mediaError(@"Invalid media URL");
+        NSMutableDictionary *options = [NSMutableDictionary dictionary];
+        if (req[@"userAgent"]) options[AVURLAssetHTTPUserAgentKey] = req[@"userAgent"];
+        NSMutableArray *cookies = [NSMutableArray array];
+        for (NSDictionary *c in req[@"cookies"]) {
+            NSMutableDictionary *properties = [@{
+                NSHTTPCookieName:c[@"name"], NSHTTPCookieValue:c[@"value"],
+                NSHTTPCookieDomain:c[@"domain"], NSHTTPCookiePath:c[@"path"]
+            } mutableCopy];
+            if ([c[@"secure"] boolValue]) properties[NSHTTPCookieSecure] = @"TRUE";
+            if (c[@"expires"] != NSNull.null) {
+                NSDate *expires = [NSDate dateWithTimeIntervalSince1970:[c[@"expires"] doubleValue]];
+                if (expires.timeIntervalSinceNow <= 0) continue;
+                properties[NSHTTPCookieExpires] = expires;
+            }
+            NSHTTPCookie *cookie = [NSHTTPCookie cookieWithProperties:properties];
+            if (!cookie) return mediaError(@"Invalid media cookie");
+            [cookies addObject:cookie];
+        }
+        if (cookies.count) options[AVURLAssetHTTPCookiesKey] = cookies;
+        AVURLAsset *asset = [[AVURLAsset alloc] initWithURL:url options:options];
         if (!mediaPlayers) mediaPlayers = [NSMutableDictionary dictionary];
         p = [MyphpPlayer new];
         mediaPlayers[key] = p;
-        [p open:url request:req];
+        [p open:asset request:req];
     } else if (!p) return mediaError(@"Player closed");
     else if ([op isEqual:@"displayReady"]) return @{@"value":@(p.controller ? p.controller.readyForDisplay : p.layer.readyForDisplay)};
     else if ([op isEqual:@"pipActive"]) return @{@"value":@(p.pip.isPictureInPictureActive)};

@@ -47,6 +47,15 @@ try {
     };
     $of = fn(array $ps, string $type) => array_values(array_filter($ps, fn(Packet $p) => $p->track->type === $type));
     try {
+        foreach (['master.m3u8', 'fm.m3u8', 'seq.m3u8'] as $playlist) {
+            $asset = new \AVURLAsset("$base/scoped/$playlist", options: [AVURLAssetHTTPCookiesKey => [
+                new \MyPHP\Cookie('media', 'fixture', '127.0.0.1', '/scoped/'),
+            ]]);
+            $secured = new Hls($asset->url, cookies: $asset->httpCookies);
+            $secured->choose($secured->tracks()[0], $secured->tracks()[1]);
+            check(count($drain($secured)) > 0 && $secured->ready(), "cookies reach all resources in $playlist");
+        }
+        unset($secured);
         $h = new Hls("$base/ts.m3u8");
         same(
             [
