@@ -110,6 +110,19 @@ check(
 $androidPackage = (string) file_get_contents("$root/scripts/package-android-apk.sh");
 $iosPackage = (string) file_get_contents("$root/scripts/package-ios-app.sh");
 check(
+    str_contains($iosPackage, '"$LIB_DIR/$IOS_SDK/"*.a')
+    && str_contains($iosPackage, '-Xlinker -force_load -Xlinker "$archive"')
+    && str_contains($iosPackage, 'expected static archives for $IOS_SDK'),
+    'link only the requested iOS SDK archives and keep FFI entry points without a C caller',
+);
+check(
+    str_contains($androidPackage, 'conflicts with a MyPHP library')
+    && str_contains($androidPackage, 'llvm-objdump')
+    && str_contains($androidPackage, 'elf64-littleaarch64')
+    && str_contains($androidPackage, '16 KB aligned LOAD segments'),
+    'check project libraries before copying into the APK or AAB',
+);
+check(
     str_contains($androidPackage, 'app_uses_sqlite "$PROJECT_DIR"')
     && !str_contains($androidPackage, 'sqlite-amalgamation-3'),
     'Android builds the plugin\'s SQLite, no release of its own',

@@ -1228,6 +1228,10 @@ $sdkFiles = [
     'vendor/owner888/myphp/docs/cli.md' => 'guide',
     'vendor/owner888/myphp/AGENTS.md' => 'instructions',
     'vendor/other/library/runtime.php' => '<?php',
+    'android/jniLibs/arm64-v8a/libphone.so' => 'android',
+    'ios/lib/iphoneos/libphone.a' => 'device',
+    'ios/lib/iphonesimulator/libphone.a' => 'simulator',
+    'ios/lib/helper.php' => '<?php',
 ];
 bldWrite("$root/b", [
     ...$sdkFiles,
@@ -1274,6 +1278,11 @@ foreach (['arm64' => 'arm', 'amd64' => 'amd'] as $arch => $tool) {
         && is_file("$app/Resources/app/myphp/src/App.php")
         && is_file("$app/Resources/app/vendor/other/library/runtime.php"),
         "darwin/$arch: ship runtime and app dependencies, not the development SDK",
+    );
+    check(
+        !is_dir("$app/Resources/app/android/jniLibs") && !is_dir("$app/Resources/app/ios/lib/iphoneos")
+        && !is_dir("$app/Resources/app/ios/lib/iphonesimulator") && is_file("$app/Resources/app/ios/lib/helper.php"),
+        "darwin/$arch: exclude only the phone library inputs, not unrelated PHP",
     );
     same(
         [0, 'OK'],
@@ -2187,6 +2196,11 @@ if (PHP_OS_FAMILY === 'Linux') {
         && !file_exists("$dir/app/tests")
         && is_file("$dir/app/vendor/other/library/runtime.php"),
         'Linux: keep app dependencies without the development SDK',
+    );
+    check(
+        !is_dir("$dir/app/android/jniLibs") && !is_dir("$dir/app/ios/lib/iphoneos")
+        && !is_dir("$dir/app/ios/lib/iphonesimulator") && is_file("$dir/app/ios/lib/helper.php"),
+        'Linux: exclude only the phone library inputs, not unrelated PHP',
     );
     same(
         ['launcher', 'notes', true, true],

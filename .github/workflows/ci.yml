@@ -107,6 +107,28 @@ jobs:
           $bin = (Get-ChildItem C:\myphp-ffmpeg -Recurse -Filter avcodec-61.dll | Select-Object -First 1).DirectoryName
           Write-Host "FFmpeg's DLLs: $bin"
           $bin | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+      # Runner toolchains only. No Go build, compiler dependency or probe DLL in ordinary applications.
+      - name: Packaged Go callback (Windows)
+        shell: pwsh
+        run: |
+          $app = "$env:RUNNER_TEMP\ffi-probe"
+          $lib = "$app\resources\windows-amd64"
+          New-Item -ItemType Directory -Force $lib | Out-Null
+          Copy-Item tests/testdata/ffi-go/main.php,tests/testdata/ffi-go/myphp.json $app
+          $env:CGO_ENABLED = "1"
+          $env:CC = "gcc"
+          go build -trimpath -buildmode=c-shared -o "$lib\probe.dll" tests/testdata/ffi-go/probe.go
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Remove-Item "$lib\probe.h"
+          php bin/myphp ffigen -class Probe -lib probe -out "$app\Probe.php" tests/testdata/ffi-go/probe.h
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          php bin/myphp build -platform windows/amd64 -skip-installer $app
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $env:PROBE_RESULT = "$env:RUNNER_TEMP\probe-result.txt"
+          $exe = "$app\dist\windows-amd64\FfiProbe\FfiProbe.exe"
+          $process = Start-Process $exe -PassThru -Wait
+          if ($process.ExitCode -ne 0) { throw "Callback process exited $($process.ExitCode)" }
+          if (!(Select-String -Quiet -Path $env:PROBE_RESULT -Pattern '^PASS calls=32 library=.*probe\.dll$')) { throw "DLL callback failed" }
       - name: Windows probe
         run: php tests/testdata/windows_probe.php
       # The suite, as the backend grows, each test in a process of its own: what fails on Windows yet is listed in one annotation, the job not failed by it.

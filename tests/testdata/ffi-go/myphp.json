@@ -1,0 +1,5 @@
+{
+    "name": "FfiProbe",
+    "identifier": "com.example.myphp.ffiprobe",
+    "entry": "main.php"
+}

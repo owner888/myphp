@@ -100,8 +100,23 @@ echo '_curl_*' >> "${EXPORT_LIST}"
 NATIVE_FLAGS=()
 SWIFT_FILES=()
 NATIVE_DIR="${MYPHP_IOS_NATIVE:-${ENTRY_DIR}/ios/native}"
-if [ -d "$NATIVE_DIR" ]; then
+LIB_DIR="${NATIVE_DIR%/*}/lib"
+if [ -d "$NATIVE_DIR" ] || [ -d "$LIB_DIR/$IOS_SDK" ]; then
     echo '_myphp_ext_*' >> "${EXPORT_LIST}"
+fi
+# FFI references are invisible to the linker. Pull in archive members even without a C caller.
+# Device and simulator can both be arm64, but are different Mach-O platforms.
+if [ -d "$LIB_DIR/iphoneos" ] || [ -d "$LIB_DIR/iphonesimulator" ]; then
+    archives=("$LIB_DIR/$IOS_SDK/"*.a)
+    if [ ! -f "${archives[0]}" ]; then
+        echo "error: expected static archives for $IOS_SDK in ios/lib/$IOS_SDK/" >&2
+        exit 1
+    fi
+    for archive in "${archives[@]}"; do
+        NATIVE_FLAGS+=(-Xlinker -force_load -Xlinker "$archive")
+    done
+fi
+if [ -d "$NATIVE_DIR" ]; then
     while IFS= read -r -d '' file; do
         case "$file" in
             *.swift) SWIFT_FILES+=("$file") ;;

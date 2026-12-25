@@ -206,6 +206,13 @@ cp "${WORK_DIR}/dex/classes.dex" .
 mkdir -p "lib/arm64-v8a"
 cp "${BUILD_DIR}/libs/arm64-v8a/"*.so "lib/arm64-v8a/"
 
+NDK_DIR="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}"
+if [ -z "$NDK_DIR" ] && [ -d "${SDK_DIR}/ndk" ]; then
+    NDK_DIR="$(ls -1d "${SDK_DIR}/ndk/"* | sort -V | tail -n 1)"
+fi
+NDK_TC="${NDK_DIR}/toolchains/llvm/prebuilt/darwin-x86_64"
+[ -d "$NDK_TC" ] || NDK_TC="${NDK_DIR}/toolchains/llvm/prebuilt/linux-x86_64"
+
 # Bundle 16KB-aligned libmyphp-sqlite3.so for both the SQLite plugin and the Data model layer: the plugin's release, with
 # its features (sqlite-amalgamation.sh), built once for each release.
 source "${ROOT_DIR}/scripts/sqlite-amalgamation.sh"
@@ -214,10 +221,6 @@ if app_uses_sqlite "$PROJECT_DIR"; then
     SQLITE_SO="${BUILD_DIR}/libs/libmyphp-sqlite3-$(basename "$(dirname "$SQLITE_C")").so"
     if [ ! -f "$SQLITE_SO" ]; then
         echo "==> Compiling 16KB-aligned libmyphp-sqlite3.so for Android..."
-        NDK_DIR="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}"
-        [ -n "$NDK_DIR" ] || NDK_DIR="$(ls -1d "${HOME}/Library/Android/sdk/ndk/"* "${SDK_DIR}/ndk/"* 2>/dev/null | sort -V | tail -n 1)"
-        NDK_TC="${NDK_DIR}/toolchains/llvm/prebuilt/darwin-x86_64"
-        [ -d "$NDK_TC" ] || NDK_TC="${NDK_DIR}/toolchains/llvm/prebuilt/linux-x86_64"
         "${NDK_TC}/bin/aarch64-linux-android31-clang" -shared -fPIC -O2 "${SQLITE_DEFINES[@]}" \
             -Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384 \
             "$SQLITE_C" -ldl -lm -o "$SQLITE_SO"
@@ -234,7 +237,24 @@ if [ -n "$EXTRA_DIR" ] && [ -d "${EXTRA_DIR}/jniLibs" ]; then
         abi="$(basename "$abi_dir")"
         if [ -d "lib/$abi" ]; then
             echo "==> Adding native libraries for $abi from ${abi_dir}"
-            cp "${abi_dir}"*.so "lib/$abi/"
+            for library in "${abi_dir}"*.so; do
+                [ -f "$library" ] || continue
+                name="${library##*/}"
+                if [ -e "lib/$abi/$name" ] || [ "$name" = libapp.so ] || [ "$name" = libmyphp-sqlite3.so ]; then
+                    echo "error: android/jniLibs/$abi/$name conflicts with a MyPHP library" >&2
+                    exit 1
+                fi
+                # The only runtime ABI today is arm64-v8a. ZIP alignment cannot fix 4 KB ELF segments.
+                if ! "$NDK_TC/bin/llvm-objdump" -p "$library" | awk '
+                    /file format elf64-littleaarch64$/ { arm64 = 1 }
+                    $1 == "LOAD" { loads++; if (substr($NF, 4) + 0 < 14) bad = 1 }
+                    END { exit !(arm64 && loads && !bad) }
+                '; then
+                    echo "error: $library must be an arm64-v8a ELF with 16 KB aligned LOAD segments" >&2
+                    exit 1
+                fi
+                cp "$library" "lib/$abi/"
+            done
         else
             echo "==> Skipping android/jniLibs/$abi: this APK has no PHP runtime for it"
         fi
@@ -278,12 +298,6 @@ if [ "${MYPHP_ANDROID_DEBUGGABLE:-}" = "1" ]; then
 else
     # Release (`myphp build`): compile all framework + app PHP into `lib/arm64-v8a/libapp.so` (zero `.php` source in APK/AAB).
     echo "==> Compiling PHP bundle into native libapp.so..."
-    NDK_DIR="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}"
-    if [ -z "$NDK_DIR" ] && [ -d "${SDK_DIR}/ndk" ]; then
-        NDK_DIR="$(ls -1d "${SDK_DIR}/ndk/"* | sort -V | tail -n 1)"
-    fi
-    NDK_TC="${NDK_DIR}/toolchains/llvm/prebuilt/darwin-x86_64"
-    [ -d "$NDK_TC" ] || NDK_TC="${NDK_DIR}/toolchains/llvm/prebuilt/linux-x86_64"
     NDK_CC="${NDK_TC}/bin/aarch64-linux-android31-clang"
     NDK_STRIP="${NDK_TC}/bin/llvm-strip"
 

@@ -49,6 +49,26 @@ and `__THROW`, and injects standard Win32 (`HWND`, `HANDLE`, `DWORD`, `LPCWSTR`,
 
 ---
 
+### Packaging an app library
+
+Use `myphp ffigen -class Probe -lib probe -out Probe.php probe.h` with a **bare stem** and a small C ABI header. Regenerate existing wrappers to get phone resolution. Paths below are relative to `myphp.json`; choose the actual target architecture. Supply only the binaries your project needs, once, without listing them again in `resources`.
+
+| Target | Input for `probe` | How PHP loads it |
+|---|---|---|
+| macOS | `resources/darwin-arm64/libprobe.dylib` | Signed bundle resources |
+| Windows | `resources/windows-amd64/probe.dll` | App directory beside the launcher |
+| Linux | `resources/linux-arm64/libprobe.so` | Installed app directory |
+| Android | `android/jniLibs/arm64-v8a/libprobe.so` | `libprobe.so` through the Android linker, not a PHP asset |
+| iOS device / simulator | `ios/lib/iphoneos/libprobe.a` / `ios/lib/iphonesimulator/libprobe.a` | `myphp_ext_*` symbols in the linked executable |
+
+On desktop, bundle any non-system dependencies for the same target and configure their loader paths at link time. For a universal Mac, provide matching arm64 and amd64 inputs. On Android, use the NDK and 16 KB aligned ELF load segments. The packager rejects incompatible ARM64 inputs and conflicts with the runtime. A matching filename alone does not guarantee OS or ABI compatibility. On iOS, build separately for each SDK; both can be ARM64. See [iOS native code](ios.md). Repackage after changing native code; hot reload only replaces PHP.
+
+**Go is optional.** Build one cgo library outside the app tree (`CGO_ENABLED=1`, `go build -buildmode=c-shared`, or `-buildmode=c-archive` for iOS) with the target compiler and SDK. Copy the binary, not Go's generated header, to the location above. Expose a small C header such as `typedef int (*probe_callback)(int value); int myphp_ext_probe(int value, probe_callback callback);`. The [test library](https://github.com/owner888/myphp/tree/main/tests/testdata/ffi-go) returns synchronously on the calling thread. Do not combine several copies of the Go runtime in one process.
+
+Call PHP only on the app thread while the PHP request is active. Keep callbacks alive until native code has finished with them. Never let a PHP exception cross the C boundary. For work on another thread or goroutine, queue plain results in native code and drain them on the app loop; do not pass PHP closures to workers.
+
+---
+
 ## 2. Apple Objective-C & Framework Bindings (`myphp ffigen -objc`)
 
 To call an iOS or macOS Objective-C class (such as `AVAudioSession`,

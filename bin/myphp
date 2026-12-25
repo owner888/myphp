@@ -1952,25 +1952,7 @@ function buildPlatform(string $dir, array $c, string $arch, array $opts): array
         }
         logf("Making darwin/$arch");
         // The app's files and the framework's src, as the bundle's Resources/app; its resources, its build output and its hidden files (.git, .agents, .myphp) stay out.
-        $frontend = ($c['frontendDist'] ?? '') !== '' && !str_starts_with($c['frontendDist'], '/')
-            ? [explode('/', ltrim($c['frontendDist'], './'))[0]]
-            : []; // in Resources/frontend
-        copyTree(
-            $dir,
-            "$contents/Resources/app",
-            [
-                basename($out),
-                'node_modules',
-                'myphp',
-                'tests',
-                'test',
-                '*.local.php',
-                Resources::DIR,
-                ...$frontend,
-                ...($c['exclude'] ?? []),
-            ],
-            false,
-        );
+        copyProject($dir, "$contents/Resources/app", $out, $c);
         AppImage::installComposerEntry($dir, "$contents/Resources/app");
         copyTree("$framework/src", "$contents/Resources/app/myphp/src", []);
         copyTree("$framework/plugins", "$contents/Resources/app/myphp/plugins", ['.DS_Store']); // the built-in plugins (Plugins::BUILT_IN)
@@ -2166,25 +2148,7 @@ function buildLinux(string $dir, array $c, string $arch, array $opts): array
         }
         logf("Making linux/$arch");
         // The app's files and the framework's src, as app/; its resources, its build output and its hidden files stay out, as in the .app.
-        $frontend = ($c['frontendDist'] ?? '') !== '' && !str_starts_with($c['frontendDist'], '/')
-            ? [explode('/', ltrim($c['frontendDist'], './'))[0]]
-            : [];
-        copyTree(
-            $dir,
-            "$stage/app",
-            [
-                basename($out),
-                'node_modules',
-                'myphp',
-                'tests',
-                'test',
-                '*.local.php',
-                Resources::DIR,
-                ...$frontend,
-                ...($c['exclude'] ?? []),
-            ],
-            false,
-        );
+        copyProject($dir, "$stage/app", $out, $c);
         AppImage::installComposerEntry($dir, "$stage/app");
         copyTree("$framework/src", "$stage/app/myphp/src", []);
         copyTree("$framework/plugins", "$stage/app/myphp/plugins", ['.DS_Store']); // the built-in plugins (Plugins::BUILT_IN)
@@ -2329,25 +2293,7 @@ function buildWindows(string $dir, array $c, string $arch, array $opts): array
             );
         }
         logf("Making windows/$arch");
-        $frontend = ($c['frontendDist'] ?? '') !== '' && !str_starts_with($c['frontendDist'], '/')
-            ? [explode('/', ltrim($c['frontendDist'], './'))[0]]
-            : [];
-        copyTree(
-            $dir,
-            "$app/app",
-            [
-                basename($out),
-                'node_modules',
-                'myphp',
-                'tests',
-                'test',
-                '*.local.php',
-                Resources::DIR,
-                ...$frontend,
-                ...($c['exclude'] ?? []),
-            ],
-            false,
-        );
+        copyProject($dir, "$app/app", $out, $c);
         AppImage::installComposerEntry($dir, "$app/app");
         copyTree("$framework/src", "$app/app/myphp/src", []);
         copyTree("$framework/plugins", "$app/app/myphp/plugins", ['.DS_Store']);
@@ -3011,7 +2957,6 @@ function fetchNative(array $f): string
     return $path;
 }
 
-/** Copies the tree $from to $to, but the names $skip lists, and with $hidden false those starting with a dot. */
 /** Removes $path, a file or a directory with all it holds, as rm -rf, on every system (Windows has no rm); a link is removed, not followed. */
 function removeTree(string $path): void
 {
@@ -3030,6 +2975,22 @@ function removeTree(string $path): void
     rmdir($path) || fail("cannot remove $path");
 }
 
+/** Stage the project once, without the other targets' native inputs or the separately installed resources. */
+function copyProject(string $dir, string $to, string $out, array $config): void
+{
+    $frontend = $config['frontendDist'] ?? '';
+    $skip = [
+        basename($out), 'node_modules', 'myphp', 'tests', 'test', '*.local.php', Resources::DIR,
+        "$dir/android/jniLibs", "$dir/ios/lib/iphoneos", "$dir/ios/lib/iphonesimulator",
+        ...($config['exclude'] ?? []),
+    ];
+    if ($frontend !== '' && !str_starts_with($frontend, '/')) {
+        $skip[] = explode('/', ltrim($frontend, './'))[0];
+    }
+    copyTree($dir, $to, $skip, false);
+}
+
+/** Skip exact source paths and name patterns, plus dot files if $hidden is false. */
 function copyTree(string $from, string $to, array $skip, bool $hidden = true): void
 {
     @mkdir($to, 0755, true);
@@ -3039,7 +3000,7 @@ function copyTree(string $from, string $to, array $skip, bool $hidden = true): v
         }
         $matched = false;
         foreach ($skip as $pat) {
-            if ($pat === $name || fnmatch($pat, $name)) {
+            if ($pat === "$from/$name" || $pat === $name || fnmatch($pat, $name)) {
                 $matched = true;
                 break;
             }

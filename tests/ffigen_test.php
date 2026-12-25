@@ -242,3 +242,23 @@ same(
     \MyPHP\Tests\Generated\QuantSweepTestFfi::available('/nonexistent/libmissing_12345.dylib'),
     'available() returns false cleanly for missing library',
 );
+
+// One C ABI and one generated wrapper across phone launchers and desktop bundles.
+$probe = FfiGen::fromCHeader(
+    file_get_contents(__DIR__ . '/testdata/ffi-go/probe.h'), 'Probe', 'MyPHP\\Tests\\Generated', 'probe',
+);
+loadGeneratedPhp($probe, 'probe');
+$probeClass = Generated\Probe::class;
+check(method_exists($probeClass, 'myphp_ext_probe'), 'a function with a typedef callback has a wrapper');
+$previous = getenv('MYPHP_PLATFORM');
+try {
+    putenv('MYPHP_PLATFORM=ios');
+    same(null, $probeClass::resolveLibrary(), 'iOS looks up app stems in the linked process');
+    same('/usr/lib/libSystem.B.dylib', $probeClass::resolveLibrary('/usr/lib/libSystem.B.dylib'), 'explicit iOS paths stay explicit');
+    putenv('MYPHP_PLATFORM=android');
+    same('libprobe.so', $probeClass::resolveLibrary(), 'Android uses the APK library name, not an asset');
+    same('libprobe.so', $probeClass::resolveLibrary('libprobe.so'), 'keep an Android SONAME');
+    same('libprobe.so.2', $probeClass::resolveLibrary('libprobe.so.2'), 'keep a versioned SONAME');
+} finally {
+    putenv($previous === false ? 'MYPHP_PLATFORM' : "MYPHP_PLATFORM=$previous");
+}

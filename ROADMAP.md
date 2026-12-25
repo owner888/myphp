@@ -15,6 +15,8 @@ Keep application logic and declarative UI in PHP. Prefer platform APIs for nativ
   - [x] **P0-01f** [Hardware codec queries, local Matroska checks and PiP lifecycle](docs/architecture.md#hardware-capabilities-and-presentation-p0-01f). The [player fixture](tests/fixtures/avplayer) exercises the software paths.
   - [ ] **P0-01g** [Output acceptance](docs/manual-checks.md#shared-player-testsfixturesavplayer): confirm actual hardware decode and HDR/Dolby Vision on capable hardware, PiP entry/exit on unlocked supported devices and Windows playback. No simulator, build or capability query substitutes for this.
 - [ ] **P0-02 Native library integration and packaging.** Verify loading, callbacks, signing and distribution of app-provided libraries on each target, including a Go library. Avoid duplicate binaries and dependencies in unrelated apps.
+  - [x] **P0-02a** [Package a C ABI library](docs/interop.md#packaging-an-app-library) with one generated PHP binding. [Go callback probe](tests/testdata/ffi-go) exercised on macOS, Linux ARM64 (`exec`) and the iOS simulator. Android APK/AAB inspected, Windows DLL cross-built.
+  - [ ] **P0-02b** [Distribution and device acceptance](docs/manual-checks.md#packaged-c-abi-probe-p0-02): signed Windows distribution, stock Linux ARM64 micro, phone hardware load and callbacks, production signing checks.
 - [ ] **P0-03 Background tasks.** Cover suspension, cancellation, expiration and resume under each OS's scheduling rules.
 - [ ] **P0-04 System media controls.** Verify lock-screen metadata, transport commands, interruptions and handoff between players.
 - [ ] **P0-05 Native download management.** Verify pause, resume, background transfer and recovery after relaunch.

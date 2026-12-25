@@ -4,6 +4,8 @@
 
 `myphp run` and `myphp build` compile project `ios/native/` files (`.c`, `.m`, `.mm`, `.swift`) for the same SDK and architecture as the launcher. Rebuild after edits. The directory is relative to `myphp.json`, not to `entry`. Add Apple system frameworks with `ios.frameworks`. Export C ABI functions named `myphp_ext_*` for `FFI::cdef` without a library, using `extern "C"` in Objective-C++ or `@_cdecl` on public Swift functions. No project build hooks, CocoaPods or Swift packages.
 
+Prebuilt static archives go in `ios/lib/iphoneos/*.a` or `ios/lib/iphonesimulator/*.a`. The build force-loads the selected SDK's archives before signing, without copying them into the bundle. If either directory exists, the selected SDK needs its own archive. Export `myphp_ext_*` with default visibility and check the final executable with `xcrun nm -gU`. [One binding across platforms](interop.md).
+
 ```c
 int myphp_ext_answer(void) { return 42; }
 ```

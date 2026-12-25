@@ -53,6 +53,6 @@ Quick lookup from product requirement -> MyPHP SwiftUI view (`src/UI/Declarative
 - **3D Scene**: `SceneView($this->scene, orbitControls: true, onUpdate:, onPick:, overlay:)` with `MyPHP\Plugins\Scene\{Scene, Entity, Mesh, Material, PointLight, ParticleEmitter3D, Tween3D, Animator3D, Collider3D}` (`Mesh::terrain()`, `addSkyDome()`, `Material::pbr()`, `Animator3D`).
 - **2D Games**: `SpriteView($this, overlay:)` with `MyPHP\Plugins\Game\{Game, Camera, VirtualPad, SpriteSheet, SpriteAnimation, GameAudio, ScreenTransition}`.
 - **Native C / ObjC / Android Java bindings**: generate typed wrappers instead of hand-writing FFI/JNI glue:
-  - `myphp ffigen -class FooFfi -lib libfoo.dylib -out src/Native/FooFfi.php foo.h`
+  - `myphp ffigen -class FooFfi -lib foo -out src/Native/FooFfi.php foo.h` uses a bare stem. Desktop: `resources/<os>-<arch>/`. Android: `android/jniLibs/arm64-v8a/libfoo.so` (16 KB ELF). iOS: `ios/lib/{iphoneos,iphonesimulator}/libfoo.a` exporting `myphp_ext_*`. Rebuild after library changes. Do not duplicate those files in the resources list. Go is optional; callbacks into PHP must stay on the calling UI thread, never on background goroutines. See [native interop](https://github.com/owner888/myphp/blob/main/docs/interop.md).
   - `myphp ffigen -objc AVAudioSession -framework AVFAudio -out src/Native/AVAudioSession.php AVAudioSession.h`
   - `myphp jnigen -out src/Native/BatteryManager.php android.os.BatteryManager`

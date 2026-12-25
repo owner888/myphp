@@ -13,6 +13,12 @@ instead.
 - [ ] Interrupt image loading, retry manually, reconnect and remount. Replace a failed URL while another window is loading it. Check bottom-bar clearance, all sheet corners, field padding, gradients and switch alignment on a phone and tablet.
 - [ ] On Android confirm pre-ready desktop detection, tablet classification at ready, and a single warning for an unknown system symbol. Verify a conflicting project path stops packaging and live sync without replacing framework PHP.
 
+## Packaged C ABI probe (P0-02)
+
+- Copy `tests/testdata/ffi-go/{myphp.json,main.php}` to an empty project. Run `bin/myphp ffigen -class Probe -lib probe -out "$project/Probe.php" tests/testdata/ffi-go/probe.h`. With cgo and the target compiler enabled, build `tests/testdata/ffi-go/probe.go` outside the project using `go build -trimpath -buildmode=c-shared -o <library>` (iOS `c-archive`, `GOOS=ios`, target SDK and clang target in both `CGO_CFLAGS` and `CGO_LDFLAGS`). Copy only the binary to [the target input](interop.md#packaging-an-app-library).
+- [ ] Run the packaged desktop launcher with `PROBE_RESULT` set to an absolute, fresh output file. Require `PASS calls=32` and the packaged library path. Inspect the signed app or extracted distribution for exactly one intended binary, and build a plain app to check isolation. Check Windows signing with the intended distribution certificate. Retest the stock Linux ARM64 micro on a supported host independently of the `exec` launcher.
+- [ ] On iOS check `Documents/ffiprobe.txt` for `PASS calls=32 library=process` after a fresh launch and confirm the signed executable exports `_myphp_ext_probe` with no `.a` in the bundle. On Android check the dev log for `PASS calls=32 library=libprobe.so` on a stock device. Verify the release APK/AAB's native library, ELF alignment, signature and absence of duplicate assets. A simulator or ZIP inspection alone is not device evidence.
+
 ## Shared player (tests/fixtures/avplayer)
 
 - [ ] Use **Decoders** for codec-level availability, **Check HDR** for the display report. Compare with system diagnostics, not just the presence of a frame. Test an unsupported MKV with the same timeline as an alternate MP4, then a mid-stream interruption while playing and while paused. Verify position, audio, captions, mute, rate and that clearing or opening another item cancels recovery.
