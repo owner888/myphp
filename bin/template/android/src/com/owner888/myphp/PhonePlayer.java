@@ -18,6 +18,7 @@ final class PhonePlayer implements SurfaceHolder.Callback, MediaController.Media
     private final ArrayList<View> hidden = new ArrayList<>();
     private final int id;
     private final MediaPlayer player;
+    private PhoneAssetSource scoped;
     private final AudioManager audio;
     private final AudioFocusRequest focus;
     private final Context app;
@@ -93,6 +94,7 @@ final class PhonePlayer implements SurfaceHolder.Callback, MediaController.Media
     private void fail(String message) {
         if (closed || failed) return;
         failed = true;
+        closeSource();
         main.removeCallbacks(boundaryWake);
         if (pip == this) restoreInline(MyphpActivity.current());
         if (full == this) fullscreen(MyphpActivity.current(), false);
@@ -140,6 +142,14 @@ final class PhonePlayer implements SurfaceHolder.Callback, MediaController.Media
             if (!closed && !failed) PhoneMedia.send(PhoneMedia.object("id", id, "state", "caption",
                 "caption", cue == null || cue.getText() == null ? "" : cue.getText()));
         });
+        if (req.has("cookies")) {
+            if (Build.VERSION.SDK_INT < 34 && android.os.ext.SdkExtensions.getExtensionVersion(31) < 7) {
+                fail("Isolated media cookies require Android 14 or Android S extension 7");
+                return;
+            }
+            openScoped(req);
+            return;
+        }
         String source = req.getString("source");
         if (req.has("userAgent")) {
             player.setDataSource(app, android.net.Uri.parse(source),
@@ -148,6 +158,39 @@ final class PhonePlayer implements SurfaceHolder.Callback, MediaController.Media
             player.setDataSource(source);
         }
         player.prepareAsync();
+    }
+
+    private void openScoped(JSONObject req) {
+        try {
+            PhoneAssetSource source = new PhoneAssetSource(app, req);
+            scoped = source;
+            java.util.concurrent.ForkJoinPool.commonPool().execute(() -> {
+                try {
+                    source.prepare();
+                } catch (Exception | LinkageError e) {
+                    String message = e instanceof MediaRanges.Rejected ? e.getMessage() : "Cannot read protected media";
+                    main.post(() -> fail(message));
+                    return;
+                }
+                main.post(() -> {
+                    if (closed || failed) return;
+                    try {
+                        player.setDataSource(source);
+                        player.prepareAsync();
+                    } catch (Exception e) {
+                        fail("MediaPlayer rejected the protected media source");
+                    }
+                });
+            });
+        } catch (Exception | LinkageError e) {
+            fail("Cannot create an isolated Android media source");
+        }
+    }
+
+    private void closeSource() {
+        if (scoped == null) return;
+        scoped.close();
+        scoped = null;
     }
 
     private void abandon() {
@@ -388,6 +431,7 @@ final class PhonePlayer implements SurfaceHolder.Callback, MediaController.Media
         ready = false;
         closed = true;
         main.removeCallbacks(boundaryWake);
+        closeSource();
         player.release();
         live.remove(id);
     }
@@ -396,7 +440,7 @@ final class PhonePlayer implements SurfaceHolder.Callback, MediaController.Media
         if ("hdrModes".equals(op)) return hdrModes(a);
         if ("pipSupported".equals(op)) return pipSupported(a);
         PhonePlayer p = live.get(id);
-        if ("open".equals(op)) {
+        if ("open".equals(op) || "openScoped".equals(op)) {
             p = new PhonePlayer(a, id);
             live.put(id, p);
             try { p.open(req); }

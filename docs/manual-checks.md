@@ -22,6 +22,11 @@ instead.
 - [ ] Open a URL, change it during buffering, pause, seek, mute and reverse those actions. Check the centered overlay remains above the film and the slider stays at the bottom. Toggle custom controls, tap play/pause and clear the item. Check one overlay and one progress subscription after repeated mounts.
 - [ ] Android: check ordinary app startup, native WebViews and the translucent EGL surface, clipped and fully visible SurfaceView, inline controls receiving touches, full-screen Back, background and rotation. On iOS check inline controls above the AVPlayerLayer and AVKit's own controls in full screen. On desktop compare the live window with the GPU-only screenshot.
 
+### Android direct file cookies (P0-01c.2)
+
+- [ ] On a stock device with system HttpEngine, use two test accounts for the same HTTPS MP4. Check first frame, seeks, simultaneous player isolation and replacement. Check server-side **presence only** for scoped cookies on the original URL, a different host and a different path. No credential values in logs.
+- [ ] Interrupt a delayed range request by removing the item. Check UI responsiveness, no stale ready event and no request under the next account. Confirm a server ignoring Range, an older platform without HttpEngine and a playlist with explicit cookies fail without a shared-store retry. Verify ordinary HLS still plays.
+
 ## Phone media (tests/fixtures/phone-media)
 
 - [ ] Tap Check HDR display before opening a source and after changing displays. On a capable iPhone and Android device, compare known SDR, PQ, HLG and Dolby Vision MP4/HLS variants with the system player. Verify actual HDR output with display diagnostics, not the capability list or a screenshot. Try an unsupported profile and an SDR screen.

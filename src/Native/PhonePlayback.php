@@ -35,13 +35,10 @@ final class PhonePlayback
             $request['userAgent'] = $asset->userAgent;
         }
         if ($asset->httpCookies) {
-            // MediaPlayer inserts its bootstrap cookies into the process-wide CookieHandler.
-            if (App::isAndroid()) {
-                throw new \MyPHP\Platform\Unsupported('Android MediaPlayer cannot isolate per-asset cookies');
-            }
             $request['cookies'] = $asset->httpCookies;
         }
-        PhoneMedia::call('open', $request);
+        // Older Android launchers must not silently treat a protected request as an ordinary URL.
+        PhoneMedia::call($asset->httpCookies && App::isAndroid() ? 'openScoped' : 'open', $request);
         $this->id = $id;
         self::$live[$id] = WeakReference::create($this);
     }

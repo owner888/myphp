@@ -109,7 +109,7 @@ The setting belongs to the asset, not the app. The desktop reader uses it for ra
 
 ### HTTP cookies
 
-On desktop and iOS/iPadOS, pass `AVURLAssetHTTPCookiesKey` a list of `MyPHP\Cookie` objects (MyPHP's equivalent here of Foundation HTTP cookies). Supply only cookies authorized for this media. The asset snapshots their name, value, domain, path, Secure flag and expiry. Use an exact host and narrow path, HTTPS and `secure: true` for credentials. Use ASCII cookie names and encoded values, not a raw Cookie header. This is not browser SameSite enforcement or a shared sign-in session.
+Pass `AVURLAssetHTTPCookiesKey` a list of `MyPHP\Cookie` objects (MyPHP's equivalent here of Foundation HTTP cookies). Supply only cookies authorized for this media. The asset snapshots their name, value, domain, path, Secure flag and expiry. Use an exact host and narrow path, HTTPS and `secure: true` for credentials. Use ASCII cookie names and encoded values, not a raw Cookie header. This is not browser SameSite enforcement or a shared sign-in session.
 
 <!-- no-test -->
 ```php
@@ -118,7 +118,11 @@ $asset = new AVURLAsset(url: $url, options: [AVURLAssetHTTPCookiesKey => [$cooki
 $player = new AVPlayer(playerItem: new AVPlayerItem(asset: $asset));
 ```
 
-Matching applies to media requests including HLS resources. Desktop transfers start from the snapshot, not a persistent cookie jar; iOS passes the options to AVFoundation. To refresh credentials create a new asset and replace the item. Android's system MediaPlayer uses a shared cookie store: a nonempty cookie list on a network asset fails preparation rather than sharing credentials. Local files ignore HTTP options.
+Local files ignore HTTP options. To refresh credentials create a new asset and replace the item.
+
+- Desktop and iOS/iPadOS match cookies on media requests including HLS resources. Desktop transfers start from the snapshot, not a persistent cookie jar; iOS passes the options to AVFoundation.
+- Android uses the system `MediaPlayer`. For a nonempty cookie list, `MediaDataSource` reads a **direct file** through the platform `HttpEngine` (Android 14+ or Android S SDK Extension 7+). The server must return HTTP 206 with `Content-Range` and a known total length. Each range and redirect matches cookies again. This path does not use a shared cookie store. Rebuild the launcher with Android SDK 34 or later.
+- A missing system HTTP engine, unsupported byte ranges, or HLS with per-asset cookies fails preparation instead of retrying without credentials. Ordinary playback, including HLS without a cookie list, continues through the system URL path.
 
 ## Audio tracks, subtitles and picture in picture
 

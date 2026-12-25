@@ -99,19 +99,14 @@ check(str_contains($apple, 'options[AVURLAssetHTTPUserAgentKey]') && str_contain
     'both native players configure User-Agent on the individual source');
 check(str_contains($apple, 'options[AVURLAssetHTTPCookiesKey] = cookies')
     && !str_contains($apple, 'sharedHTTPCookieStorage'), 'use Apple per-asset cookies');
-$platform = getenv('MYPHP_PLATFORM');
-try {
-    putenv('MYPHP_PLATFORM=android');
-    $source = new \AVURLAsset('https://example.org/movie', options: [
-        AVURLAssetHTTPCookiesKey => [new \MyPHP\Cookie('media', 'fixture', 'example.org')],
-    ]);
-    new PhonePlayback($source, static fn() => null);
-    check(false, 'Android accepted shared credentials');
-} catch (\MyPHP\Platform\Unsupported $e) {
-    check(str_contains($e->getMessage(), 'cannot isolate'), 'reject Android asset cookies before submitting to MediaPlayer');
-} finally {
-    putenv($platform === false ? 'MYPHP_PLATFORM' : "MYPHP_PLATFORM=$platform");
-}
+$scoped = file_get_contents("$java/PhoneAssetSource.java");
+check(str_contains(file_get_contents("$root/src/Native/PhonePlayback.php"), "'openScoped'")
+    && str_contains($droid, '"openScoped".equals(op)') && str_contains($droid, 'player.setDataSource(source);')
+    && str_contains($scoped, 'extends MediaDataSource') && str_contains($scoped, 'engine(app).openConnection(url)')
+    && str_contains($scoped, 'isCleartextTrafficPermitted(url.getHost())')
+    && !str_contains($scoped . $droid, 'CookieHandler.setDefault'), 'native Android reader avoids shared credentials');
+check(str_contains($droid, 'SdkExtensions.getExtensionVersion(31) < 7')
+    && str_contains($droid, "closeSource();\n        player.release();"), 'guard the system HTTP API and unblock reads before release');
 check(str_contains($apple, 'item.appliesPerFrameHDRDisplayMetadata = YES')
     && str_contains($apple, 'playerWithPlayerItem:item')
     && !str_contains($apple, 'self.layer.preferredDynamicRange =')
@@ -144,6 +139,17 @@ check(!AppImage::keepFrameworkFile('Platform/iOS/launcher/PhoneMedia.h', 'ios'),
 $project = sys_get_temp_dir() . '/phone-media-' . bin2hex(random_bytes(6));
 mkdir("$project/res", 0700, true);
 try {
+    exec('javac -version 2>&1', $jdk, $exit);
+    if ($exit === 0 && preg_match('/javac (\d+)/', implode("\n", $jdk), $version) && (int) $version[1] >= 17) {
+        $compile = ['javac', '-d', $project, "$java/MediaRanges.java", __DIR__ . '/testdata/MediaRangesTest.java'];
+        $run = ['java', '-ea', '-cp', $project, 'com.owner888.myphp.MediaRangesTest'];
+        foreach ([$compile, $run] as $cmd) {
+            $output = [];
+            exec(implode(' ', array_map(escapeshellarg(...), $cmd)) . ' 2>&1', $output, $exit);
+            same(0, $exit, "Android range reader ($cmd[0]): " . implode("\n", $output));
+            if ($exit !== 0) break;
+        }
+    }
     $package = static function ($domains, $pip = false) use ($root, $project, $android): int {
         file_put_contents("$project/myphp.json", json_encode(['android' => ['cleartextDomains' => $domains, 'pictureInPicture' => $pip]]));
         $cmd = [PHP_BINARY, "$root/scripts/android-manifest.php", $project, 'com.example.lesson', $android, $project];
