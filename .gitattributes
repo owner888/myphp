@@ -1,8 +1,10 @@
 * text=auto eol=lf
 /.github export-ignore
-/AGENTS.md export-ignore
-/docs export-ignore
-/examples export-ignore
-# Both app templates load this harness from the installed framework.
-/tests/* export-ignore
-/tests/Headless.php -export-ignore
+# Ship the SDK's tests, examples, public guides and agent instructions.
+# Only contributor records stay in the repository.
+/docs/architecture.md export-ignore
+/docs/development-log.md export-ignore
+/docs/browser-roadmap.md export-ignore
+/docs/manual-checks.md export-ignore
+/docs/cef-codecs-build.md export-ignore
+/docs/device-performance-handoff.md export-ignore

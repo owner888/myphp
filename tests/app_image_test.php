@@ -139,6 +139,47 @@ try {
     rmdir("$collision/src");
     rmdir($collision);
 }
+// A project-local Composer install brings a complete SDK next to real app dependencies.
+$project = sys_get_temp_dir() . '/myphp-app-sdk-' . bin2hex(random_bytes(6));
+$sdk = "$project/vendor/owner888/myphp";
+mkdir("$sdk/examples", 0700, true);
+mkdir("$sdk/tests");
+mkdir(dirname("$project/" . AppImage::COMPOSER_ENTRY), 0700, true);
+file_put_contents("$project/" . AppImage::COMPOSER_ENTRY, '<?php throw new Exception("SDK copied");');
+file_put_contents("$project/app.php", '<?php');
+file_put_contents("$project/vendor/autoload.php", '<?php');
+file_put_contents("$sdk/examples/main.php", '<?php');
+file_put_contents("$sdk/tests/Headless.php", '<?php');
+try {
+    foreach (['android', 'ios'] as $os) {
+        $map = AppImage::decode(AppImage::buildMobileBlob($root, $project, null, $os));
+        same(
+            AppImage::compactPhp((string) file_get_contents(AppImage::COMPOSER_LOADER)),
+            $map[AppImage::COMPOSER_ENTRY] ?? null,
+            "$os: Composer loads the bundled framework instead of a second copy",
+        );
+        unset($map[AppImage::COMPOSER_ENTRY]);
+        check(
+            isset($map['src/App.php'], $map['vendor/autoload.php'], $map['app.php'])
+            && !preg_grep('~^(?:tests|examples|docs|vendor/owner888/myphp)/~', array_keys($map)),
+            "$os: embed only the framework runtime alongside the app and its Composer dependencies",
+        );
+        unset($map);
+    }
+    $debug = "$project/build/debug";
+    mkdir("$debug/vendor", 0700, true);
+    mkdir("$debug/src");
+    file_put_contents("$debug/vendor/autoload.php", '<?php');
+    file_put_contents("$debug/src/autoload.php", '<?php echo "runtime";');
+    AppImage::installComposerEntry($project, $debug);
+    same(
+        [0, 'runtime'],
+        \MyPHP\Native\Build\Cmd::output([PHP_BINARY, "$debug/" . AppImage::COMPOSER_ENTRY]),
+        'The Composer entry loads the phone runtime at the bundle root',
+    );
+} finally {
+    removeTree($project);
+}
 $mobileBlob = AppImage::buildMobileBlob(
     $root,
     "$root/examples/counter-native",

@@ -10,6 +10,20 @@ composer.lock
 node_modules/
 .myphp/
 
+# Local credentials never belong in source archives or Git history.
+.env
+.env.*
+!.env.example
+auth.json
+*.keystore
+*.jks
+*.p8
+*.key
+!/tests/testdata/hls/aes.key
+*.p12
+*.pfx
+*.mobileprovision
+
 # tooling
 /.phpunit.cache/
 /.php-cs-fixer.cache

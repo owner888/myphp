@@ -76,6 +76,11 @@ use MyPHP\Native\Build\Windows;
     $arch = in_array(strtolower((string) getenv('PROCESSOR_ARCHITECTURE')), ['arm64', 'aarch64'], true)
         ? 'arm64'
         : 'amd64';
+    mkdir("$root/w/vendor/owner888/myphp/examples", 0755, true);
+    file_put_contents("$root/w/vendor/owner888/myphp/examples/main.php", '<?php');
+    mkdir("$root/w/vendor/owner888/myphp/src/UI/Declarative", 0755, true);
+    file_put_contents("$root/w/vendor/owner888/myphp/src/UI/Declarative/functions.php", '<?php');
+    file_put_contents("$root/w/vendor/autoload.php", '<?php');
     $mark('build');
     $t = microtime(true);
     [$code, $out] = $myphp('build', '-platform', "windows/$arch", "$root\\w");
@@ -97,6 +102,13 @@ use MyPHP\Native\Build\Windows;
         ['Win Demo.exe', 'app', 'icon.png', 'info.json', 'notes.txt', 'php', 'win-demo.png'],
         $files,
         'the launcher, the PHP, the app, info.json, the resources and the icon',
+    );
+    check(
+        !file_exists("$dir/app/vendor/owner888/myphp/examples")
+        && is_file("$dir/app/vendor/owner888/myphp/src/UI/Declarative/functions.php")
+        && !file_exists("$dir/app/tests")
+        && is_file("$dir/app/vendor/autoload.php"),
+        'Windows: keep app dependencies without the development SDK',
     );
     $sums = \MyPHP\Native\Build\Checksums::parse((string) file_get_contents("$build\\SHA256SUMS"));
     same(

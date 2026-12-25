@@ -1,6 +1,6 @@
 # lists
 
-Generated for MyPHP 2.0.1. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
+Generated for MyPHP 2.0.2. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
 
 Global aliases: `GridItem` = `MyPHP\UI\Declarative\GridItem`, `ScrollPosition` = `MyPHP\UI\Declarative\ScrollPosition`, `ScrollViewProxy` = `MyPHP\UI\Declarative\ScrollViewProxy`, `SortOrder` = `MyPHP\UI\SortOrder`.
 

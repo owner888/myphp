@@ -44,11 +44,18 @@ jobs:
           php -r 'exit(PHP_VERSION_ID >= 80400 && extension_loaded("ffi") ? 0 : 1);'
       - name: Development reload and API preflight
         run: sh scripts/check-dev-preflight.sh
-      - name: Test starter apps against the distribution archive
+      - name: Check the SDK archive and test both starter apps
         run: |
           dist=$(mktemp -d)
           git archive HEAD | tar -x -C "$dist"
-          test ! -e "$dist/tests/run.php"
+          diff -qr tests "$dist/tests"
+          diff -qr examples "$dist/examples"
+          cmp AGENTS.md "$dist/AGENTS.md"
+          test ! -e "$dist/.github"
+          test ! -e "$dist/docs/architecture.md"
+          test ! -e "$dist/docs/development-log.md"
+          cmp docs/native-architecture.md "$dist/docs/native-architecture.md"
+          php -d ffi.enable=1 "$dist/tests/run.php" docs_sync docs_examples
           for template in native 3d; do
             php "$dist/bin/myphp" init -template "$template" "$dist/app-$template"
             (cd "$dist/app-$template" && php "$dist/bin/myphp" test)

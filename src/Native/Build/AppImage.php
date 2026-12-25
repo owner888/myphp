@@ -24,6 +24,25 @@ final class AppImage
 {
     public const MAGIC = 'MYPHPAP1';
 
+    // Composer's autoload.files entry must still resolve after excluding the SDK.
+    public const COMPOSER_ENTRY = 'vendor/owner888/myphp/src/UI/Declarative/functions.php';
+    public const COMPOSER_LOADER = __DIR__ . '/../../../bin/composer-entry.php';
+
+    /** Desktop bundles and phone debug builds have the app's vendor/ on disk. */
+    public static function installComposerEntry(string $project, string $destination): void
+    {
+        if (!is_file("$destination/vendor/autoload.php") || !is_file("$project/" . self::COMPOSER_ENTRY)) {
+            return;
+        }
+        $file = "$destination/" . self::COMPOSER_ENTRY;
+        if (!is_dir(dirname($file)) && !mkdir(dirname($file), 0755, true)) {
+            throw new RuntimeException("Cannot create directory for $file");
+        }
+        if (!copy(self::COMPOSER_LOADER, $file)) {
+            throw new RuntimeException("Cannot install $file");
+        }
+    }
+
     /** Bundled desktop decoders are also needed when the app uses only SwiftUI's global aliases. */
     public static function usesMedia(string $sources): bool
     {
@@ -355,6 +374,9 @@ final class AppImage
                         throw new \RuntimeException("myphp: mobile bundle collision at $dest; rename project file $rel");
                     }
                     $files[$dest] = self::compactPhp($raw);
+                }
+                if (isset($files['vendor/autoload.php']) && is_file("$projDir/" . self::COMPOSER_ENTRY)) {
+                    $files[self::COMPOSER_ENTRY] = self::compactPhp((string) file_get_contents(self::COMPOSER_LOADER));
                 }
                 if (is_file($entryAbs) && !isset($files['app.php'])) {
                     $files['app.php'] = self::compactPhp((string) file_get_contents($entryAbs));

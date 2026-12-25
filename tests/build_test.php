@@ -1220,7 +1220,17 @@ same(
 $root = bldDir();
 $myphp('init', "$root/b");
 file_put_contents("$root/b/resources/icon.png", Icns::png(64, str_repeat("\x10\x20\x30\xff", 64 * 64))); // decoded in PHP on every platform
+$sdkFiles = [
+    'vendor/autoload.php' => '<?php require __DIR__ . "/owner888/myphp/src/UI/Declarative/functions.php";',
+    'vendor/owner888/myphp/src/UI/Declarative/functions.php' => '<?php throw new Exception("SDK copied");',
+    'vendor/owner888/myphp/examples/demo/main.php' => '<?php',
+    'vendor/owner888/myphp/tests/Headless.php' => '<?php',
+    'vendor/owner888/myphp/docs/cli.md' => 'guide',
+    'vendor/owner888/myphp/AGENTS.md' => 'instructions',
+    'vendor/other/library/runtime.php' => '<?php',
+];
 bldWrite("$root/b", [
+    ...$sdkFiles,
     'resources/darwin-arm64/bin/tool' => 'arm',
     'resources/darwin-amd64/bin/tool' => 'amd',
     'resources/notes.txt' => 'notes',
@@ -1257,6 +1267,22 @@ foreach (['arm64' => 'arm', 'amd64' => 'amd'] as $arch => $tool) {
             is_file("$app/Resources/app/app.php"),
         ],
         "darwin/$arch: its resources and the app",
+    );
+    check(
+        array_keys(bldFiles("$app/Resources/app/vendor/owner888/myphp")) === ['src/UI/Declarative/functions.php']
+        && !file_exists("$app/Resources/app/tests")
+        && is_file("$app/Resources/app/myphp/src/App.php")
+        && is_file("$app/Resources/app/vendor/other/library/runtime.php"),
+        "darwin/$arch: ship runtime and app dependencies, not the development SDK",
+    );
+    same(
+        [0, 'OK'],
+        \MyPHP\Native\Build\Cmd::output([
+            PHP_BINARY, '-d', 'ffi.enable=1', '-r',
+            'require $argv[1]; if (function_exists("VStack") && class_exists("MyPHP\\App")) echo "OK";',
+            "$app/Resources/app/vendor/autoload.php",
+        ]),
+        "darwin/$arch: Composer boots the packaged framework",
     );
     check(
         !file_exists("$app/Resources/app/resources")
@@ -2110,7 +2136,7 @@ if (PHP_OS_FAMILY === 'Linux') {
     chmod("$stub/cc", 0755);
     $root = bldDir();
     $myphp('init', '-name', 'Linux Demo', "$root/l");
-    bldWrite("$root/l", ['resources/linux/notes.txt' => 'notes', 'resources/darwin/mac.txt' => 'mac']);
+    bldWrite("$root/l", [...$sdkFiles, 'resources/linux/notes.txt' => 'notes', 'resources/darwin/mac.txt' => 'mac']);
     $cfg = json_decode(file_get_contents("$root/l/myphp.json"), true);
     $cfg['linux'] = ['command' => 'linux-demo'];
     file_put_contents("$root/l/myphp.json", json_encode($cfg));
@@ -2155,6 +2181,12 @@ if (PHP_OS_FAMILY === 'Linux') {
         ],
         $files,
         'the app, its archive, package and PKGBUILD',
+    );
+    check(
+        array_keys(bldFiles("$dir/app/vendor/owner888/myphp")) === ['src/UI/Declarative/functions.php']
+        && !file_exists("$dir/app/tests")
+        && is_file("$dir/app/vendor/other/library/runtime.php"),
+        'Linux: keep app dependencies without the development SDK',
     );
     same(
         ['launcher', 'notes', true, true],

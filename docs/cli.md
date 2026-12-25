@@ -20,6 +20,12 @@ cd my-app && myphp dev
 `myphp doctor` checks that the machine has what MyPHP needs: PHP 8.4 or
 later with `ext-ffi`, and the system's libraries.
 
+The Composer SDK includes the matching `tests/` (including `Headless.php`),
+`examples/`, public `docs/` and `AGENTS.md`. Find the global package with
+`composer global show owner888/myphp --path`, or look in `vendor/owner888/myphp`
+for a project dependency. Use `myphp test` in your app, not in the SDK.
+`myphp build` does not copy the framework's development files into your app.
+
 ## myphp create (alias: init)
 
 ```sh
@@ -381,15 +387,31 @@ and WebKitGTK on Linux. Failed checks exit with status 1.
 ## myphp upgrade
 
 ```sh
-myphp upgrade           # to the latest release
+myphp upgrade           # try to install the latest release
 myphp upgrade --check   # only say whether there is one
 ```
 
-Upgrades MyPHP to its latest release, as `flutter upgrade`, the way it was
-installed: Composer's global install, the one `install.sh` makes, runs
-`composer global update owner888/myphp`; a git checkout pulls, refusing while
-it has changes of yours. A project that has MyPHP as its own dependency (its
-`vendor/`) updates it there, as any package: `composer update owner888/myphp`.
+For a global Composer install, `myphp upgrade` targets the latest stable release.
+Within the same major it runs `composer global update owner888/myphp`. When
+crossing majors it changes the global MyPHP requirement to the new major
+(e.g. `^2.0`) with `composer global require`. This affects every app using
+that SDK. Use `--check` first to review breaking changes without installing.
+
+The CLI then reads the installed version from disk. If Composer exits successfully
+but the version is still below the target, the command reports the actual version
+and exits with status 1. It also fails if it cannot verify the version.
+
+Older CLIs may report success while still on 1.x. After reviewing
+[the 2.x playback changes](ui/video.md), use this one-time upgrade if needed:
+
+```sh
+composer global require owner888/myphp:^2.0
+myphp version
+```
+
+For a project dependency, update it in the project with `composer update
+owner888/myphp` and review the project's own constraints. A standalone Git
+checkout uses `git pull --ff-only` and refuses local changes.
 
 ## myphp test
 
@@ -413,8 +435,8 @@ there is no need to recreate it.
 
 MyPHP is installed once on a machine, as the Flutter SDK is, and need not be
 a Composer dependency of a project: `myphp dev`, `run`, `test`, `screenshot`
-and `build` hand the project the MyPHP they belong to, and `myphp upgrade`
-moves every project to the new release at once. A project says the least
+and `build` hand the project the MyPHP they belong to. A successful global
+upgrade affects all projects using that installation. A project says the least
 version it needs in `myphp.json`:
 
 ```json

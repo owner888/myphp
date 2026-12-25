@@ -1,4 +1,4 @@
-# MyPHP 2.0.1 API lookup
+# MyPHP 2.0.2 API lookup
 
 Read only the relevant pages. This is a generated declaration reference, not an exhaustive SDK manual or proof of platform behavior. The SDK version and indexed source hashes are in `manifest.json`. If a signature or rule is unclear, consult the existing skill or exact installed SDK.
 

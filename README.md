@@ -50,7 +50,7 @@ desktop `myphp run` supplies the framework path and returns the app's exit statu
 
 All five platforms collect `resources/` and `myphp.json`'s listed resources using the same rules, including `resources/android-arm64` and `resources/ios-arm64`. See [Resources](docs/distribution.md#resources).
 
-The optional Chromium engine is currently an experimental macOS arm64 restricted preview (`WebEngine::Chromium`, local fixtures by default and explicit HTTP(S) mode), not a complete browser or production release. Opt in with `"chromium": true` for an ad-hoc macOS arm64 static bundle; `myphp run -d macos` builds and runs it. System WebViews remain the default. See [WebView](docs/ui/web-view.md) and the [browser roadmap](docs/browser-roadmap.md).
+The optional Chromium engine is currently an experimental macOS arm64 restricted preview (`WebEngine::Chromium`, local fixtures by default and explicit HTTP(S) mode), not a complete browser or production release. Opt in with `"chromium": true` for an ad-hoc macOS arm64 static bundle; `myphp run -d macos` builds and runs it. System WebViews remain the default. See [WebView](docs/ui/web-view.md) and the [browser roadmap](https://github.com/owner888/myphp/blob/main/docs/browser-roadmap.md).
 
 Android supports rectangularly clipped embedded system web views with activity lifecycle and keyboard focus handling, and an HTML-only main window for inline HTML or HTTP(S) pages (`examples/html-window`, no PHP IPC in this mode). Native PCM sound uses AAudio and the same PHP mixer as the desktop and iOS. See [Android](docs/android.md) and [Audio](docs/audio.md).
 
@@ -267,6 +267,7 @@ What works today, macOS first (the rows name the version that brought them):
 | [Phone media](docs/mobile.md#camera-and-media): system MP4/HLS and streaming audio, microphone PCM and M4A, camera JPEG, continuous navigation backgrounds, [tab actions with resizable icons and optional accent disks](docs/ui/tabs.md) and [native iOS app code](docs/ios.md#native-app-code). | v1.219; stock phone checks pending |
 | [UI fixes](docs/ui/overlays.md): edge-to-edge modal content, navigation appearance callbacks, plain multiline inputs, regular text opacity and Markdown font weights. | v1.219.2 |
 | [Back interception](docs/ui/navigation.md#back-and-forward), [phone photo picker JPEG sizing](docs/mobile.md#camera-and-media) and [iOS playback audio sessions](docs/audio.md). | v1.220 |
+| The [Composer SDK](docs/cli.md#install) includes the full test suite, examples and public guides. Built apps load the bundled framework without a second SDK. [Global upgrades](docs/cli.md#myphp-upgrade) now cross major versions and verify what was installed. | v2.0.2 |
 | [Native math](docs/ui/markdown.md), [gradient text](docs/ui/text.md), [Canvas gradients and caps](docs/ui/drawing.md), [image phases and retries](docs/ui/image.md), Android symbols, phone layout fixes and [timed screenshots / JIT controls](docs/cli.md#myphp-screenshot). | v2.0.1 |
 | [Video playback](docs/ui/video.md): time boundaries, end notifications, custom controls, native full screen, URL assets, queues, loops, audio tracks, subtitles and system picture in picture on supported devices. | v2.0.0 |
 | **Breaking: migrate apps and rebuild.** [SwiftUI-style video](docs/ui/video.md): `new AVPlayer(url: $url)`, `VideoPlayer(player: $player, videoOverlay: …)`, `AVPlayerItem`, `CMTime` and shared controls. Native HDR10, HLG and compatible Dolby Vision on phones. | v2.0.0 |
@@ -301,10 +302,14 @@ myphp screenshot                   # runs the app once, saves a PNG of its windo
 myphp install-skills               # install bundled agent skills globally
 ```
 
+The Composer SDK includes this version's tests, examples, public guides and `AGENTS.md`. Find them with `composer global show owner888/myphp --path`. These framework development files stay out of built apps.
+
+[`myphp upgrade`](docs/cli.md#myphp-upgrade) updates the global SDK across major versions and verifies the result. Preview the target with `myphp upgrade --check`. Project constraints stay unchanged.
+
 Start new apps with `myphp init <dir>` or `myphp create <dir>`. Both generate
 `README.md`, `AGENTS.md`, `ROADMAP.md`, `docs/architecture.md`, `docs/development-log.md` and headless tests,
 so people and agents share a product goal, architecture, milestones, feature/fix history and evidence.
-See the [standard project workflow](docs/project-workflow.md), [framework development log](docs/development-log.md), [optional crash reporter](docs/crash-reporter.md) and [CLI](docs/cli.md).
+See the [standard project workflow](docs/project-workflow.md), [framework development log](https://github.com/owner888/myphp/blob/main/docs/development-log.md), [optional crash reporter](docs/crash-reporter.md) and [CLI](docs/cli.md).
 
 ### Requirements
 
@@ -471,7 +476,7 @@ App::run();
 
 五平台统一收集 `resources/` 和 `myphp.json` 的资源列表，支持 `resources/android-arm64` 和 `resources/ios-arm64`。参见 [Resources](docs/distribution.md#resources)。
 
-可选 Chromium 内核目前仅为 macOS arm64 实验性受限预览（`WebEngine::Chromium`，默认本地 fixture、显式 HTTP(S) 模式），尚不是完整浏览器或生产发行能力。`myphp.json` 设置 `"chromium": true` 显式启用 macOS arm64 ad-hoc 静态打包，`myphp run -d macos` 构建运行，系统 WebView 仍为默认。见 [WebView](docs/ui/web-view.md) 与[浏览器路线图](docs/browser-roadmap.md)。
+可选 Chromium 内核目前仅为 macOS arm64 实验性受限预览（`WebEngine::Chromium`，默认本地 fixture、显式 HTTP(S) 模式），尚不是完整浏览器或生产发行能力。`myphp.json` 设置 `"chromium": true` 显式启用 macOS arm64 ad-hoc 静态打包，`myphp run -d macos` 构建运行，系统 WebView 仍为默认。见 [WebView](docs/ui/web-view.md) 与[浏览器路线图](https://github.com/owner888/myphp/blob/main/docs/browser-roadmap.md)。
 
 Android 支持按可见矩形裁剪、同步 Activity 生命周期及键盘焦点的内嵌系统 WebView，也支持内联 HTML 或 HTTP(S) 网页的独占主窗口（`examples/html-window`，该模式暂不开放 PHP IPC）。原生 PCM 音频通过 AAudio 复用与桌面、iOS 相同的 PHP 混音器。参见 [Android](docs/android.md) 和 [Audio](docs/audio.md)。
 
@@ -681,6 +686,7 @@ Android 支持按可见矩形裁剪、同步 Activity 生命周期及键盘焦�
 | [手机多媒体](docs/mobile.md#camera-and-media)：系统 MP4/HLS 与网络音频、麦克风 PCM 与 M4A、拍照、连续导航背景、[可设图标大小和圆底的标签栏动作](docs/ui/tabs.md)和 [iOS 原生扩展](docs/ios.md#native-app-code)。 | v1.219，真机待验 |
 | [界面修复](docs/ui/overlays.md)：弹层内容可铺满、导航页面生命周期回调、无边框多行输入、普通字重文字透明度与 Markdown 字重。 | v1.219.2 |
 | [拦截导航返回](docs/ui/navigation.md#back-and-forward)、[手机相册选图压缩](docs/mobile.md#camera-and-media)与 [iOS 媒体播放模式](docs/audio.md)。 | v1.220 |
+| [Composer SDK](docs/cli.md#install) 附带完整测试、示例和公开指南；打包后的应用直接加载内置框架，无须再带一份 SDK。[全局升级](docs/cli.md#myphp-upgrade) 支持自动跨大版本，并核实实际安装版本。 | v2.0.2 |
 | [公式排版](docs/ui/markdown.md)、[渐变文字](docs/ui/text.md)、[画布渐变与线帽](docs/ui/drawing.md)、[图片加载状态与重试](docs/ui/image.md)、Android 图标、手机布局修复及[定时截图与 JIT 开关](docs/cli.md#myphp-screenshot)。 | v2.0.1 |
 | [视频播放](docs/ui/video.md)：时间点观察、结束通知、自定义控制栏、原生全屏、URL 资源、队列、循环、音轨、字幕及兼容设备上的系统画中画。 | v2.0.0 |
 | **不兼容升级，需迁移应用并重新打包。** [SwiftUI 风格视频播放](docs/ui/video.md)：`new AVPlayer(url: $url)`、`VideoPlayer(player: $player, videoOverlay: …)`、`AVPlayerItem`、`CMTime` 与统一控制栏。手机端原生支持 HDR10、HLG 和兼容的杜比视界片源。 | v2.0.0 |
@@ -712,6 +718,10 @@ myphp build -launcher exec         # 改用启动器运行本机的 PHP（带 JI
 myphp screenshot                   # 跑一次应用，存窗口的 PNG 和元素树（给没有显示器的 agent 自检）
 myphp install-skills               # 全局安装内置的 agent skill
 ```
+
+Composer 安装的 SDK 包含同版本的完整测试、示例、公开文档和 `AGENTS.md`。全局安装后可通过 `composer global show owner888/myphp --path` 找到它们。这些框架开发文件不会打进最终应用。
+
+[`myphp upgrade`](docs/cli.md#myphp-upgrade) 支持全局 SDK 自动跨大版本升级，升级后核对实际版本，不修改项目依赖约束。可先用 `myphp upgrade --check` 查看目标版本。
 
 新项目统一使用 `myphp init <dir>` 或 `myphp create <dir>` 创建，两者都会生成 `README.md`、`AGENTS.md`、`ROADMAP.md`、`docs/architecture.md`、`docs/development-log.md` 及无头测试，使人类与 AI 共用产品目标、架构、里程碑和验收证据。见[标准开发流程](docs/project-workflow.md)与[命令行](docs/cli.md)。
 

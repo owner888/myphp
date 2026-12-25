@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use MyPHP\Native\Build\Resources;
+use MyPHP\Native\Build\{AppImage, Resources};
 
 require __DIR__ . '/../src/autoload.php';
 
@@ -25,4 +25,5 @@ $resources = Resources::collect($project, 'myphp.json', $config['resources'] ?? 
 if (!is_dir($destination)) {
     mkdir($destination, 0755, true);
 }
+AppImage::installComposerEntry($project, $destination);
 Resources::copy($resources, $destination);

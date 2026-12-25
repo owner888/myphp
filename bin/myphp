@@ -9,7 +9,7 @@ declare(strict_types=1);
 @ini_set('memory_limit', '512M');
 const FRAMEWORK = __DIR__ . '/..';
 
-const VERSION = '2.0.1';
+const VERSION = '2.0.2';
 
 const CONFIG = 'myphp.json';
 
@@ -1971,6 +1971,7 @@ function buildPlatform(string $dir, array $c, string $arch, array $opts): array
             ],
             false,
         );
+        AppImage::installComposerEntry($dir, "$contents/Resources/app");
         copyTree("$framework/src", "$contents/Resources/app/myphp/src", []);
         copyTree("$framework/plugins", "$contents/Resources/app/myphp/plugins", ['.DS_Store']); // the built-in plugins (Plugins::BUILT_IN)
         if (!$opts['debug']) {
@@ -2184,6 +2185,7 @@ function buildLinux(string $dir, array $c, string $arch, array $opts): array
             ],
             false,
         );
+        AppImage::installComposerEntry($dir, "$stage/app");
         copyTree("$framework/src", "$stage/app/myphp/src", []);
         copyTree("$framework/plugins", "$stage/app/myphp/plugins", ['.DS_Store']); // the built-in plugins (Plugins::BUILT_IN)
         if (!$opts['debug']) {
@@ -2346,6 +2348,7 @@ function buildWindows(string $dir, array $c, string $arch, array $opts): array
             ],
             false,
         );
+        AppImage::installComposerEntry($dir, "$app/app");
         copyTree("$framework/src", "$app/app/myphp/src", []);
         copyTree("$framework/plugins", "$app/app/myphp/plugins", ['.DS_Store']);
         if (!$opts['debug']) {
@@ -4216,7 +4219,6 @@ function writeUpdate(string $dir, array $c, string $out, string $entry, string $
     return publisher($dir, $c)?->write($out, $entry, $target, fn(string $line) => logf($line)) ?? [];
 }
 
-/** Creates the Ed25519 key pair that signs updates. */
 /** The version of MyPHP's latest release (GitHub's latest, prereleases left out), or null when it cannot be asked (offline). */
 function latestRelease(int $seconds): ?string
 {
@@ -4230,7 +4232,7 @@ function latestRelease(int $seconds): ?string
         'https://api.github.com/repos/owner888/myphp/releases/latest',
     ]);
     $tag = $code === 0 ? json_decode($out, true)['tag_name'] ?? null : null;
-    return is_string($tag) ? ltrim($tag, 'v') : null;
+    return is_string($tag) && preg_match('/^v?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/D', $tag, $m) ? $m[1] : null;
 }
 
 /**
@@ -4257,6 +4259,19 @@ function phoneBuild(): string
 }
 
 /**
+ * VERSION belongs to the running process. Read the replacement CLI itself,
+ * not a potentially different myphp on PATH or the release we requested.
+ */
+function installedCliVersion(string $root): string
+{
+    $cli = @file_get_contents("$root/bin/myphp");
+    if ($cli === false || !preg_match("/^const VERSION = '(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)';\r?$/m", $cli, $m)) {
+        fail("cannot verify the installed MyPHP version in $root/bin/myphp; run myphp version");
+    }
+    return $m[1];
+}
+
+/**
  * myphp upgrade, as flutter upgrade: MyPHP brought to its latest release, the way it was installed. A git checkout
  * pulls (refusing while it has changes); Composer's global install, the one install.sh makes, updates the package; a
  * project's dependency is the project's to update (its composer.json).
@@ -4265,7 +4280,7 @@ function upgrade(array $args): void
 {
     help(
         $args,
-        "upgrade [--check]\n\nUpgrades MyPHP to its latest release, the way it was installed: Composer's global install\n(install.sh's) updates owner888/myphp, a git checkout pulls.\nA project's own dependency (its vendor/) is updated in the project: composer update owner888/myphp.\n\nFlags:\n  --check   only say whether a newer release is out",
+        "upgrade [--check]\n\nUpgrades MyPHP to its latest stable release. A global Composer install automatically\nupdates its MyPHP constraint when crossing major versions and verifies the installed\nversion. A standalone git checkout pulls.\nA project's own dependency (its vendor/) is updated in the project: composer update owner888/myphp.\n\nFlags:\n  --check   only say whether a newer release is out",
     );
     $check = flag($args, 'check');
     $latest = latestRelease(15);
@@ -4281,7 +4296,9 @@ function upgrade(array $args): void
         return;
     }
     $root = (string) realpath(FRAMEWORK);
-    if (is_dir("$root/.git")) {
+    // A Composer --prefer-source install has a .git directory too.
+    $composer = str_ends_with(str_replace('\\', '/', $root), '/vendor/owner888/myphp');
+    if (!$composer && is_dir("$root/.git")) {
         [, $dirty] = Cmd::output(['git', '-C', $root, 'status', '--porcelain']);
         trim($dirty) === '' || fail("$root has changes of yours: commit or stash them, then myphp upgrade");
         [, $before] = Cmd::output(['git', '-C', $root, 'rev-parse', 'HEAD']);
@@ -4292,10 +4309,7 @@ function upgrade(array $args): void
         if (trim($before) === trim($after)) {
             logf('myphp ' . VERSION . ' is the latest');
         } else {
-            $newVer = preg_match("/^const VERSION = '([^']*)';$/m", (string) @file_get_contents("$root/bin/myphp"), $vm)
-            === 1
-                ? $vm[1]
-                : VERSION;
+            $newVer = installedCliVersion($root);
             installGlobalSkills(onlyExisting: true);
             logf(
                 $newVer !== VERSION
@@ -4310,16 +4324,29 @@ function upgrade(array $args): void
         logf('myphp ' . VERSION . ' is the latest');
         return;
     }
-    if (str_contains(str_replace('\\', '/', $root), '/vendor/owner888/myphp')) {
+    if ($composer) {
         [$code, $out] = Cmd::output(['composer', 'global', 'config', 'vendor-dir', '--absolute']);
         $lines = preg_split('/\R/', trim($out)) ?: [];
         $global = $code === 0 ? realpath(trim((string) end($lines))) : false;
-        $global !== false && str_starts_with($root, $global . DIRECTORY_SEPARATOR)
+        $global !== false && realpath("$global/owner888/myphp") === $root
             || fail("MyPHP here is a project's dependency ($root): in that project, composer update owner888/myphp");
-        sh(['composer', 'global', 'update', 'owner888/myphp']) === 0
-            || fail('composer global update owner888/myphp failed');
-        installGlobalSkills(onlyExisting: true);
-        logf('upgraded myphp ' . VERSION . " to $latest");
+        $major = (int) $latest;
+        if ($major > (int) VERSION) {
+            logf("updating the global MyPHP constraint to ^$major.0 for release $latest");
+            $cmd = ['composer', 'global', 'require', "owner888/myphp:^$major.0"];
+        } else {
+            $cmd = ['composer', 'global', 'update', 'owner888/myphp'];
+        }
+        sh($cmd) === 0 || fail(implode(' ', $cmd) . ' failed');
+        $installed = installedCliVersion($root);
+        if ($installed !== VERSION) {
+            installGlobalSkills(onlyExisting: true);
+        }
+        if (version_compare($installed, $latest, '<')) {
+            $status = $installed === VERSION ? "still at $installed" : "now at $installed";
+            fail("$status; latest is $latest. Check constraints: composer global why-not owner888/myphp $latest");
+        }
+        logf('upgraded myphp ' . VERSION . " to $installed");
         return;
     }
     fail(
@@ -5927,6 +5954,9 @@ function phoneFiles(string $dir, string $platform, string $mainPhp, array $exclu
                 fail("mobile bundle collision at $dest; rename project file $rel");
             }
             $out[$dest] = $f->getPathname();
+        }
+        if (isset($out['vendor/autoload.php']) && is_file("$project/" . AppImage::COMPOSER_ENTRY)) {
+            $out[AppImage::COMPOSER_ENTRY] = AppImage::COMPOSER_LOADER;
         }
     }
     return $out;

@@ -8,6 +8,12 @@ The planned real-device frame profiler is tracked in the [device performance han
 
 Keep the project's own name in source-facing documentation, examples, CLI output and diagnostics. `App::use()` reserves only `myphp`; a valid ordinary plugin name has no historical restriction. The shader compiler's internal-symbol conflict message uses MyPHP, including the exact expected diagnostic in its compressed oracle. The branding test checks tracked files and shader fixtures, while leaving legal attribution intact.
 
+## Composer SDK and built apps (SDK-DIST)
+
+`export-ignore` controls distribution, not privacy. A Git archive now keeps the full tests, examples, public guides and `AGENTS.md`; only `.github` and the six internal engineering records are omitted. Check staged Git blobs with `php scripts/check-privacy.php` before committing. It flags common credential files, key and token signatures, home paths and private IPv4 addresses without logging matched data. It does not replace review, detect every secret or erase history.
+
+A global SDK and a project-local Composer SDK both build against one bundled framework. Removing the nested SDK from `vendor/owner888/myphp` used to break Composer's eager `autoload.files` require before `boot.php` reached the bundled autoloader. Package just `bin/composer-entry.php` at that required path, loading the existing desktop `myphp/src/autoload.php` or phone `src/autoload.php`. The desktop copy, phone debug copy, hot sync and release image use the same entry. No Composer-generated metadata is rewritten. The original harness-only fix below describes the first response to #3.
+
 ## Shipping the headless test harness (CLI-3)
 
 The native and 3D starters both require `$MYPHP_HOME/tests/Headless.php`. A checkout contains it, but `export-ignore` on `/tests` pruned the entire directory before Git could consider any exception. Exclude `/tests/*` instead and clear `export-ignore` for the harness alone. This preserves the path expected by existing apps without shipping the framework suite or fixtures. CI runs both starter tests with the archived CLI so checkout-only files cannot mask a packaging regression.
@@ -10009,6 +10015,8 @@ console followed. A file in a folder new since the install needs `myphp run` aga
 
 ## myphp upgrade
 
+Composer exit status 0 can mean “nothing to install”. The GitHub release is a target, not proof of what was installed. Both update paths read `VERSION` from the CLI at the original root, not a second `myphp` on `PATH` or the constant already loaded in the running process. A missing or unreadable version fails verification. After matching the package root against Composer’s global vendor directory, the CLI runs `composer global require owner888/myphp:^N.0` for a higher major N and `composer global update owner888/myphp` within the same major. Below-target results report the installed version and exit nonzero with a `why-not` command. Project requirements are never edited. A `--prefer-source` dependency is still Composer-managed, even with `.git` present.
+
 Users had no way to MyPHP's next release, nor a `myphp` once installed: `bin/myphp` had no such command;
 `composer.json` declared no `bin`, so `composer global require owner888/myphp` linked no `myphp` into Composer's
 bin; and `install.sh` without Composer put `bin/myphp` alone from `main` in `~/.myphp/bin`, which runs nothing
@@ -10016,8 +10024,7 @@ bin; and `install.sh` without Composer put `bin/myphp` alone from `main` in `~/.
 on myphp.ai): PHP 8.4 with `ext-ffi` checked before anything (`brew install php` offered on a Mac), Composer installed
 if missing, `composer global require owner888/myphp` the one way MyPHP is installed, and `myphp` linked into a
 directory already on the PATH, Composer's bin added to the shell's profile when the user says so. `myphp upgrade`, as
-`flutter upgrade`, goes by where MyPHP is: Composer's global install (its `vendor-dir`) runs `composer global update
-owner888/myphp`; a git checkout pulls (`--ff-only`, refused over uncommitted changes); a project's own `vendor/` is the
+`flutter upgrade`, goes by where MyPHP is: Composer's global install (its `vendor-dir`) follows the global SDK policy above; a git checkout pulls (`--ff-only`, refused over uncommitted changes); a project's own `vendor/` is the
 project's (`composer update owner888/myphp` there). `--check` and `myphp doctor` only say whether one is out.
 
 ## A frame on a phone's GPU: what a pixel costs (Android)
