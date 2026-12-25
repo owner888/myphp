@@ -2,7 +2,7 @@
 
 Generated for MyPHP 2.0.2. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
 
-Global aliases: `UIApplication` = `MyPHP\UIApplication`, `UIBackgroundTaskIdentifier` = `MyPHP\UIBackgroundTaskIdentifier`.
+Global aliases: `BGAppRefreshTask` = `MyPHP\BGAppRefreshTask`, `BGAppRefreshTaskRequest` = `MyPHP\BGAppRefreshTaskRequest`, `BGProcessingTask` = `MyPHP\BGProcessingTask`, `BGProcessingTaskRequest` = `MyPHP\BGProcessingTaskRequest`, `BGTask` = `MyPHP\BGTask`, `BGTaskRequest` = `MyPHP\BGTaskRequest`, `BGTaskScheduler` = `MyPHP\BGTaskScheduler`, `UIApplication` = `MyPHP\UIApplication`, `UIBackgroundTaskIdentifier` = `MyPHP\UIBackgroundTaskIdentifier`.
 
 ## `MyPHP\UIApplication` (`src/UIApplication.php:11`)
 Short, process-local execution time for finishing work already in progress.
@@ -14,6 +14,21 @@ Short, process-local execution time for finishing work already in progress.
 Opaque process-local identifier; do not persist it or pass it to UIKit directly.
 - `public function __construct(public int $rawValue);`
 - `public static function invalid(): self;`
+
+## `MyPHP\BGTaskScheduler` (`src/BGTaskScheduler.php:12`)
+System-scheduled work, distinct from UIApplication's short execution requests.
+- `public function cancel(string $taskRequestWithIdentifier): void;` — Cancel pending work only. Already delivered tasks must still report completion.
+- `public function cancelAllTaskRequests(): void;`
+- `public function register(string $forTaskWithIdentifier, null $using, Closure $launchHandler): bool;` — Register once at startup before App::run(). Only using: null is supported; PHP runs on the app thread.
+- `public static function shared(): self;`
+- `public function submit(BGTaskRequest $taskRequest): void;` — Replace the pending request for this identifier. A rejection throws.
+
+## `MyPHP\BGTask` (`src/BGTask.php:10`)
+A single system delivery. Complete it even when the operation fails.
+- `public function setTaskCompleted(bool $success): void;`
+
+## `MyPHP\BGTaskRequest` (`src/BGTaskRequest.php:7`)
+- `public function __construct(public readonly string $identifier);`
 
 ## `MyPHP\App` (`src/App.php:16`)
 The application: one per process. run() starts the native event loop on the main thread and blocks; windows are created from whenReady() callbacks, which run once the app has finished launching.

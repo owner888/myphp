@@ -1,4 +1,5 @@
 #import <UIKit/UIKit.h>
+#import <BackgroundTasks/BackgroundTasks.h>
 #import <MetalKit/MetalKit.h>
 #import <UserNotifications/UserNotifications.h>
 #import <Network/Network.h>
@@ -850,6 +851,76 @@ double myphp_ios_background_time_remaining(void) {
     return UIApplication.sharedApplication.backgroundTimeRemaining;
 }
 
+// Registration has to finish inside didFinishLaunching. The scene and its Metal
+// view are optional: a background launch can run and finish without either.
+static BOOL jobRegistrationOpen;
+static NSMutableDictionary<NSNumber *, BGTask *> *scheduledJobs;
+
+void myphp_ios_finish_job(long long token, int success) {
+    BGTask *task = scheduledJobs[@(token)];
+    if (!task) return;
+    [scheduledJobs removeObjectForKey:@(token)];
+    task.expirationHandler = nil;
+    [task setTaskCompletedWithSuccess:success != 0];
+}
+
+const char *myphp_ios_job_identifier(long long token, int *processing) {
+    BGTask *task = scheduledJobs[@(token)];
+    *processing = [task isKindOfClass:BGProcessingTask.class];
+    return task.identifier.UTF8String;
+}
+
+static void launch_job(BGTask *task) {
+    static long long nextToken;
+    long long token = ++nextToken;
+    if (!scheduledJobs) scheduledJobs = [NSMutableDictionary dictionary];
+    scheduledJobs[@(token)] = task;
+    task.expirationHandler = ^{
+        // Expiration may originate off the main queue. Never enter PHP there.
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (!scheduledJobs[@(token)]) return;
+            phone_turn(token, -5);
+            myphp_ios_finish_job(token, 0); // also covers a stopped host
+        });
+    };
+    if (phone_callback && !phone_busy) phone_turn(token, -4);
+    else myphp_ios_finish_job(token, 0);
+}
+
+int myphp_ios_register_job(const char *identifier) {
+    if (!jobRegistrationOpen) return 0;
+    NSString *name = [NSString stringWithUTF8String:identifier];
+    NSArray *allowed = [NSBundle.mainBundle objectForInfoDictionaryKey:@"BGTaskSchedulerPermittedIdentifiers"];
+    if (![allowed containsObject:name]) return 0;
+    return [BGTaskScheduler.sharedScheduler registerForTaskWithIdentifier:name
+        usingQueue:dispatch_get_main_queue() launchHandler:^(BGTask *task) { launch_job(task); }];
+}
+
+int myphp_ios_submit_job(const char *identifier, int processing, int network, int power, double earliest) {
+    NSString *name = [NSString stringWithUTF8String:identifier];
+    BGTaskRequest *request;
+    if (processing) {
+        BGProcessingTaskRequest *job = [[BGProcessingTaskRequest alloc] initWithIdentifier:name];
+        job.requiresNetworkConnectivity = network != 0;
+        job.requiresExternalPower = power != 0;
+        request = job;
+    } else {
+        request = [[BGAppRefreshTaskRequest alloc] initWithIdentifier:name];
+    }
+    if (!isnan(earliest)) request.earliestBeginDate = [NSDate dateWithTimeIntervalSince1970:earliest];
+    NSError *error = nil;
+    if ([BGTaskScheduler.sharedScheduler submitTaskRequest:request error:&error]) return 0;
+    return error.code ? (int)error.code : -1;
+}
+
+void myphp_ios_cancel_job(const char *identifier) {
+    if (identifier) {
+        [BGTaskScheduler.sharedScheduler cancelTaskRequestWithIdentifier:[NSString stringWithUTF8String:identifier]];
+    } else {
+        [BGTaskScheduler.sharedScheduler cancelAllTaskRequests];
+    }
+}
+
 int myphp_ios_poll_activity(void) {
     return g_activity_seen < atomic_load(&g_activity_generation) ? ++g_activity_seen : 0;
 }
@@ -1398,6 +1469,7 @@ const char *myphp_ios_media_command(const char *request) {
 }
 
 static void phone_shutdown(void) {
+    for (NSNumber *token in scheduledJobs.allKeys) myphp_ios_finish_job(token.longLongValue, 0);
     for (NSNumber *token in backgroundTasks.allKeys) myphp_ios_end_background_task(token.longLongValue);
     if (g_timer) { dispatch_source_cancel(g_timer); g_timer = nil; }
     for (dispatch_source_t source in g_sockets.allValues) dispatch_source_cancel(source);
@@ -2270,7 +2342,7 @@ int myphp_ios_poll_access_action(MyphpAccessAction *out) {
 }
 @end
 
-// The one scene: its window holds the Metal view, and PHP starts once the window is there (the app has one window; a
+// The one scene: its window holds the Metal view. Unless launched early for scheduled jobs, PHP starts here (a
 // second scene is never asked for: UIApplicationSupportsMultipleScenes is false in Info.plist).
 @interface MyphpSceneDelegate : UIResponder <UIWindowSceneDelegate>
 @property (nonatomic, strong) UIWindow *window;
@@ -2288,6 +2360,8 @@ int myphp_ios_poll_access_action(MyphpAccessAction *out) {
     if (!g_php_started) {
         g_php_started = YES;
         dispatch_async(dispatch_get_main_queue(), ^{ start_php(); });
+    } else {
+        phone_wake(); // the existing headless host can now deliver whenReady
     }
 }
 
@@ -2385,7 +2459,13 @@ int myphp_ios_poll_access_action(MyphpAccessAction *out) {
         request_update();
     }];
 
-    // the window and PHP start as the scene connects (MyphpSceneDelegate): the SDK requires the scene life cycle
+    id identifiers = [NSBundle.mainBundle objectForInfoDictionaryKey:@"BGTaskSchedulerPermittedIdentifiers"];
+    if ([identifiers isKindOfClass:NSArray.class] && [identifiers count] > 0) {
+        g_php_started = YES;
+        jobRegistrationOpen = YES;
+        start_php();
+        jobRegistrationOpen = NO;
+    }
     return YES;
 }
 

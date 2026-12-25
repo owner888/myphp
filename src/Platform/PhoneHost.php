@@ -12,6 +12,8 @@ use MyPHP\Native\CurlLoop;
 final class PhoneHost
 {
     private const BACKGROUND_EXPIRATION = -3; // socket argument; the first argument carries the token
+    private const JOB_LAUNCH = -4;
+    private const JOB_EXPIRATION = -5;
     private static ?Closure $events = null;
     private static ?Closure $present = null;
     private static ?Closure $terminate = null;
@@ -38,10 +40,14 @@ final class PhoneHost
             return -2;
         }
         try {
-            // UIKit expiration: the first argument is a task token. Finish only
+            // Background work: the first argument is a token. Dispatch only
             // that handler before returning, without running unrelated due work.
-            if ($socket === self::BACKGROUND_EXPIRATION && !self::$stopping) {
-                \MyPHP\Native\BackgroundTasks::expire($frameMs);
+            if ($socket <= self::BACKGROUND_EXPIRATION && !self::$stopping) {
+                match ($socket) {
+                    self::BACKGROUND_EXPIRATION => \MyPHP\Native\BackgroundTasks::expire($frameMs),
+                    self::JOB_LAUNCH => iOS\ScheduledTasks::launch($frameMs),
+                    self::JOB_EXPIRATION => \MyPHP\BGTaskScheduler::shared()->expire($frameMs),
+                };
             } else {
                 if ($socket === -2) {
                     self::$scheduled = null; // the OS consumed its one-shot, even on an early delivery

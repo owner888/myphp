@@ -711,6 +711,13 @@ enum DatePickerComponents
 
 /** The type of every view, for a parameter or return type: fn(): View => …. */
 class_alias(D\View::class, 'View');
+class_alias(\MyPHP\BGTaskScheduler::class, 'BGTaskScheduler');
+class_alias(\MyPHP\BGTask::class, 'BGTask');
+class_alias(\MyPHP\BGAppRefreshTask::class, 'BGAppRefreshTask');
+class_alias(\MyPHP\BGProcessingTask::class, 'BGProcessingTask');
+class_alias(\MyPHP\BGTaskRequest::class, 'BGTaskRequest');
+class_alias(\MyPHP\BGAppRefreshTaskRequest::class, 'BGAppRefreshTaskRequest');
+class_alias(\MyPHP\BGProcessingTaskRequest::class, 'BGProcessingTaskRequest');
 class_alias(\MyPHP\UIApplication::class, 'UIApplication');
 class_alias(\MyPHP\UIBackgroundTaskIdentifier::class, 'UIBackgroundTaskIdentifier');
 class_alias(\MyPHP\Device::class, 'Device');

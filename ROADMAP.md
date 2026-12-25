@@ -21,6 +21,9 @@ Keep application logic and declarative UI in PHP. Prefer platform APIs for nativ
 - [ ] **P0-03 Background tasks.** Cover suspension, cancellation, expiration and resume under each OS's scheduling rules.
   - [x] **P0-03a** [Short in-process work](docs/app.md#finishing-work-before-suspension): UIKit execution time and expiry, Android activity stop, desktop suspend, explicit end and cancellation. iOS simulator lifecycle and Mac/Linux foreground probes passed; Android APK verified.
   - [ ] **P0-03b** System-scheduled work: registration, delivery, cancellation and completion under OS policy. Keep durable checkpoints separate from process-local task identifiers.
+    - [x] **P0-03b.1** [iOS/iPadOS scheduler bridge](docs/ios.md#system-scheduled-work): register before scene creation, submit refresh or processing requests, cancel pending work and complete each delivery once. Simulator registration and injected callbacks verified; real system delivery belongs to P0-03c.
+    - [ ] **P0-03b.2** Android JobScheduler: cold-start without an activity, enforce constraints and handle stop/reschedule without entering PHP from a worker.
+    - [ ] **P0-03b.3** Desktop system schedulers: check platform policies, packaging requirements and explicit unsupported cases.
   - [ ] **P0-03c** [Device and resume checks](docs/manual-checks.md#background-execution-p0-03) including forced termination, cold launch and OS pressure.
 - [ ] **P0-04 System media controls.** Verify lock-screen metadata, transport commands, interruptions and handoff between players.
 - [ ] **P0-05 Native download management.** Verify pause, resume, background transfer and recovery after relaunch.

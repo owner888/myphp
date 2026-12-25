@@ -15,6 +15,9 @@ instead.
 
 ## Background execution (P0-03)
 
+- [ ] On a stock iPhone or iPad use the [scheduler setup](ios.md#system-scheduled-work) with distinct `fetch` and `processing` identifiers. Submit while active. Confirm acceptance and replacement, cancel one pending request, then submit again. Compare power/network constraints. Record device, OS, settings and actual delivery; no fixed interval or guaranteed wake. Simulator error 1 is not delivery evidence.
+- [ ] Verify system delivery after OS reclamation (not a user force-quit), while the process remains alive, and while opening the app during a job. Confirm the handler reads its checkpoint without a window, exactly one completion per delivery, no late write on expiry, and a single UI initialization on scene connection. Separately test denied refresh and user force-quit; recover saved progress on the next manual launch.
+
 - [ ] Begin two named tasks while active. End one before leaving the app, twice. From resign-active, save a checkpoint in a short Fiber and end its own request in `finally`. On iOS leave the other task outstanding until UIKit expires it. Check a single main-thread handler, no late completion of cancelled work, no leaked assertion or termination warning. Do not assume a fixed duration.
 - [ ] Android: compare a transient pause, PiP, Home and a return to the app. Expire once on stop, not on pause, refuse new tasks while stopped, then start a fresh identifier on resume. Check that neither a foreground service nor a display wake lock appears.
 - [ ] Desktop: compare application focus loss with system sleep and resume on macOS, Windows and Linux with logind. Check cancellation and fresh requests on wake. On each platform force termination and verify cold launch uses a durable checkpoint, never a saved identifier.

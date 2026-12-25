@@ -20,6 +20,97 @@ $answer = $native->myphp_ext_answer();
 
 Native iOS/iPadOS GPU UI support via Metal and CoreText, powered by an embedded static PHP 8.5 runtime and `ext-ffi`.
 
+## System-scheduled work
+
+Use `BGTaskScheduler` to ask iOS or iPadOS to launch deferred work, not to
+[finish an operation already running](app.md#finishing-work-before-suspension).
+Declare every identifier and the modes you actually use in `myphp.json`.
+Merge these into any existing `UIBackgroundModes` and repackage the app.
+
+```json
+{
+  "ios": {
+    "infoPlist": {
+      "BGTaskSchedulerPermittedIdentifiers": ["com.example.reader.index"],
+      "UIBackgroundModes": ["processing"]
+    }
+  }
+}
+```
+
+Register at the top of the entry script on **every** launch, before `App::run()`.
+MyPHP starts PHP during application launch for a nonempty identifier list.
+Only `using: null` is supported: the handler runs in a main-thread Fiber, even
+without a scene. Keep UI setup in `App::whenReady()`, which waits for the scene.
+Never depend on a window or state initialized in `whenReady` in the handler.
+
+In this example `indexNextBatch()` is app code. It reads a durable checkpoint,
+indexes a small batch, commits progress and returns whether more remains.
+Check cancellation after waits and before publishing results. Expiration
+doesn't interrupt PHP or cancel I/O. Keep the expiration handler synchronous
+and short. MyPHP fails an unfinished delivery on expiration or an uncaught
+launch error, and ignores duplicate completions.
+
+<!-- no-test -->
+```php
+use MyPHP\App;
+use MyPHP\Logger;
+
+$id = 'com.example.reader.index';
+$scheduler = BGTaskScheduler::shared();
+$registered = $scheduler->register(
+    forTaskWithIdentifier: $id,
+    using: null,
+    launchHandler: static function (BGTask $task): void {
+        $stop = false;
+        $task->expirationHandler = static function () use (&$stop): void {
+            $stop = true;
+        };
+        $success = false;
+        try {
+            while (!$stop && indexNextBatch()) {
+                App::sleep(0);
+            }
+            $success = !$stop;
+        } finally {
+            $task->setTaskCompleted(success: $success);
+        }
+    },
+);
+if ($registered) {
+    App::whenReady(static function () use ($scheduler, $id): void {
+        $request = new BGProcessingTaskRequest(identifier: $id);
+        $request->earliestBeginDate = new DateTimeImmutable('+15 minutes');
+        $request->requiresNetworkConnectivity = true;
+        $request->requiresExternalPower = true;
+        try {
+            $scheduler->submit($request);
+        } catch (RuntimeException $e) {
+            Logger::warn($e->getMessage(), 'background');
+        }
+    });
+}
+App::run();
+```
+
+- `BGProcessingTaskRequest` delivers a `BGProcessingTask`. Both constraints
+  default to `false`. For short refreshes use `BGAppRefreshTaskRequest` and
+  the `fetch` mode instead, receiving a `BGAppRefreshTask`.
+- `earliestBeginDate` is a nullable `DateTimeImmutable`, not an alarm. The
+  system decides when or whether to launch. A new submission for the same
+  identifier replaces pending work. Neither request repeats automatically.
+- Registration returns `false` for duplicate, late or undeclared identifiers.
+  Do not also register the same identifier in native code. `submit()` uses the
+  synchronous iOS 16-compatible API. Handle rejection (`RuntimeException`;
+  native error code in `getCode()`). Simulator submission can return 1
+  (unavailable). Use hardware to verify system delivery.
+- `$scheduler->cancel(taskRequestWithIdentifier: $id)` or
+  `$scheduler->cancelAllTaskRequests()` removes pending requests, not active
+  deliveries. Persist progress independently of the task object. Do not
+  assume a relaunch after a user force-quit.
+- On other platforms registration currently returns `false`, and submission
+  and cancellation throw `MyPHP\Platform\Unsupported`. There is no timer fallback.
+
 ## Architecture
 
 - **Toolchain & Runtime**:

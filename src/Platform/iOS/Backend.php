@@ -50,7 +50,13 @@ final class Backend implements Platform\Backend
     public function run(): void
     {
         PhoneHost::start($this->step(...), $this->present(...), $this->h->terminating(...));
-        if (!$this->readyCalled) {
+        $this->readyWithScene();
+    }
+
+    private function readyWithScene(): void
+    {
+        // System jobs can run without ever connecting a scene.
+        if (!$this->readyCalled && iOS::ffi()->myphp_ios_get_view() !== null) {
             $this->readyCalled = true;
             $this->h->ready();
         }
@@ -76,6 +82,9 @@ final class Backend implements Platform\Backend
 
     public function step(): void
     {
+        if (!$this->readyCalled) {
+            $this->readyWithScene();
+        }
         if ($this->signaled) {
             $this->signaled = false;
             $this->h->dispatch();

@@ -270,6 +270,7 @@ What works today, macOS first (the rows name the version that brought them):
 | The [Composer SDK](docs/cli.md#install) includes the full test suite, examples and public guides. Built apps load the bundled framework without a second SDK. [Global upgrades](docs/cli.md#myphp-upgrade) now cross major versions and verify what was installed. | v2.0.2 |
 | [Native math](docs/ui/markdown.md), [gradient text](docs/ui/text.md), [Canvas gradients and caps](docs/ui/drawing.md), [image phases and retries](docs/ui/image.md), Android symbols, phone layout fixes and [timed screenshots / JIT controls](docs/cli.md#myphp-screenshot). | v2.0.1 |
 | [Video playback](docs/ui/video.md): time boundaries, end notifications, custom controls, native full screen, URL assets, queues, loops, audio tracks, subtitles and system picture in picture on supported devices. | v2.0.0 |
+| [System-scheduled work on iOS and iPadOS](docs/ios.md#system-scheduled-work): register refresh and processing handlers before launch, set scheduling constraints, cancel pending work and report completion. |
 | [Short background tasks](docs/app.md#finishing-work-before-suspension): finish work under UIKit execution time, handle Android stop or desktop suspend, and release on cancellation. |
 | [App libraries](docs/interop.md#packaging-an-app-library): one `ffigen` binding for desktop libraries, Android JNI libraries and static iOS archives. Go is optional. |
 | [Hardware decoding](docs/ui/video.md#hardware-decoding): `VTIsHardwareDecodeSupported(kCMVideoCodecType_HEVC)` queries codec support separately from HDR display eligibility. |
@@ -696,6 +697,7 @@ Android 支持按可见矩形裁剪、同步 Activity 生命周期及键盘焦�
 | [Composer SDK](docs/cli.md#install) 附带完整测试、示例和公开指南；打包后的应用直接加载内置框架，无须再带一份 SDK。[全局升级](docs/cli.md#myphp-upgrade) 支持自动跨大版本，并核实实际安装版本。 | v2.0.2 |
 | [公式排版](docs/ui/markdown.md)、[渐变文字](docs/ui/text.md)、[画布渐变与线帽](docs/ui/drawing.md)、[图片加载状态与重试](docs/ui/image.md)、Android 图标、手机布局修复及[定时截图与 JIT 开关](docs/cli.md#myphp-screenshot)。 | v2.0.1 |
 | [视频播放](docs/ui/video.md)：时间点观察、结束通知、自定义控制栏、原生全屏、URL 资源、队列、循环、音轨、字幕及兼容设备上的系统画中画。 | v2.0.0 |
+| [iOS 与 iPadOS 系统调度](docs/ios.md#system-scheduled-work)：在启动阶段注册刷新、处理任务，设置执行条件，取消待执行请求并报告结果。 |
 | [短时后台任务](docs/app.md#finishing-work-before-suspension)：申请 UIKit 执行时间，处理 Android 停止与桌面挂起，取消时释放。 |
 | [应用原生库](docs/interop.md#packaging-an-app-library)：同一份 `ffigen` 绑定支持桌面动态库、Android JNI 库与 iOS 静态库。Go 为可选项。 |
 | [硬件解码](docs/ui/video.md#hardware-decoding)：`VTIsHardwareDecodeSupported(kCMVideoCodecType_HEVC)` 查询编码级硬解能力，和 HDR 显示能力分开判断。 |

@@ -422,9 +422,10 @@ use MyPHP\UI\{Content, TextState};
         'App::run sets $initialized = true before $b->init() (#27)',
     );
     check(
-        str_contains($iosBackendSrc, 'if (!$this->readyCalled)')
+        str_contains($iosBackendSrc, 'if (!$this->readyCalled && iOS::ffi()->myphp_ios_get_view() !== null)')
+        && substr_count($iosBackendSrc, '$this->readyWithScene();') === 2
         && !str_contains(explode('public function run()', $iosBackendSrc)[0], '$this->h->ready()'),
-        'iOS Backend calls ready() inside run() after event loop starts (#27)',
+        'iOS Backend calls ready once after the loop starts and the scene exists, including late connections (#27)',
     );
     check(
         str_contains($mainM, 'sceneWillResignActive:')

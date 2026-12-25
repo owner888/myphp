@@ -162,7 +162,7 @@ xcrun --sdk "$IOS_SDK" clang -target ${IOS_TARGET} -isysroot "${SDK_PATH}" -Os -
     -Wl,-force_load,"${SYSROOT}/lib/libcurl.a" \
     "${SYSROOT}/lib/libssl.a" "${SYSROOT}/lib/libcrypto.a" "${SYSROOT}/lib/libxml2.a" \
     -lz -lm -lresolv \
-    -framework UIKit -framework Foundation -framework CoreGraphics -framework Metal -framework MetalKit -framework QuartzCore -framework UserNotifications -framework Network -framework Security -framework WebKit -framework AVFoundation -framework AVKit -framework CoreMedia -framework AudioToolbox -framework ImageIO -framework PhotosUI -framework UniformTypeIdentifiers \
+    -framework UIKit -framework BackgroundTasks -framework Foundation -framework CoreGraphics -framework Metal -framework MetalKit -framework QuartzCore -framework UserNotifications -framework Network -framework Security -framework WebKit -framework AVFoundation -framework AVKit -framework CoreMedia -framework AudioToolbox -framework ImageIO -framework PhotosUI -framework UniformTypeIdentifiers \
     -o "${APP_DIR}/${APP_NAME}"
 xcrun --sdk "$IOS_SDK" strip -x "${APP_DIR}/${APP_NAME}"
 # What FFI finds in the process is in the app's exports, or the build fails here rather than every request in the app
