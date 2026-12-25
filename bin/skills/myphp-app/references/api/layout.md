@@ -1,8 +1,8 @@
 # layout
 
-Generated for MyPHP 2.0.0. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
+Generated for MyPHP 2.0.1. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
 
-Global aliases: `Animation` = `MyPHP\UI\Animation`, `AnyTransition` = `MyPHP\UI\Declarative\AnyTransition`, `GeometryProxy` = `MyPHP\UI\Declarative\GeometryProxy`, `GridItem` = `MyPHP\UI\Declarative\GridItem`.
+Global aliases: `Animation` = `MyPHP\UI\Animation`, `AnyTransition` = `MyPHP\UI\Declarative\AnyTransition`, `AsyncImagePhase` = `MyPHP\UI\Declarative\AsyncImagePhase`, `GeometryProxy` = `MyPHP\UI\Declarative\GeometryProxy`, `GraphicsContext` = `MyPHP\UI\Declarative\GraphicsContext`, `GridItem` = `MyPHP\UI\Declarative\GridItem`.
 
 ## Global functions (`src/UI/Declarative/declarations.php`)
 - `function VStack(HorizontalAlignment $alignment = HorizontalAlignment::center, ?float $spacing = null): D\Stack;` — The views down a column: VStack(spacing: 12)( Text('a'), Text('b') ).
@@ -22,16 +22,22 @@ Global aliases: `Animation` = `MyPHP\UI\Animation`, `AnyTransition` = `MyPHP\UI\
 - `function VSplitView(): D\VSplitView;` — VSplitView, as SwiftUI's on macOS: its views one above the other, dividers the user drags between them; a pane starts frame(idealHeight:) high.
 - `function Text(string|array $text = '', array $args = [], ?string $verbatim = null, mixed ...$placeholders): D\Text;`
 - `function Image(UIImage|SVG|null $image = null, ?string $file = null, ?string $systemName = null): D\ImageView;` — A picture: Image($image), Image(file: 'photo.jpg'), Image(systemName: 'star.fill').
+- `function AsyncImage( ?string $url, float $scale = 1.0, ?Closure $content = null, ?Closure $placeholder = null, ?Closure $phase = null, ): D\AsyncImage;` — A picture loaded from $url over HTTP(S) in a fiber and cached in memory: AsyncImage('https://…').
 - `function Label(string|D\Text $title, ?string $systemImage = null, SVG|UIImage|null $image = null): D\Label;` — SwiftUI's Label: Label('Inbox', systemImage: 'tray'); a Text for a title that is no key, Label(Text(verbatim: $file->name), systemImage: 'doc').
+- `function Canvas(Closure $renderer): D\Canvas;` — What $renderer draws in a GraphicsContext of the size it is given, as SwiftUI's Canvas; it takes the room.
+- `function UnevenRoundedRectangle( float $topLeadingRadius = 0, float $bottomLeadingRadius = 0, float $bottomTrailingRadius = 0, float $topTrailingRadius = 0, ): D\Shape;` — The corners run down the leading edge, then up the trailing edge.
 
 ## View modifiers (`src/UI/Declarative/View.php`)
 - `public function frame( ?float $width = null, ?float $height = null, ?float $minWidth = null, ?float $maxWidth = null, ?float $minHeight = null, ?float $maxHeight = null, \Alignment $alignment = \Alignment::center, ?float $idealWidth = null, ?float $idealHeight = null, ): static;` — A size, or bounds (maxWidth: INF fills the room), the content placed in it by $alignment.
 - `public function padding(\Edge|float|null $edges = null, ?float $length = null): static;` — Room around the content: padding() is the platform's 16 points all round, padding(8) 8 all round, padding(\Edge::horizontal, 20) on those edges.
 - `public function background( \Color|ColorValue|LinearGradientView|RadialGradientView|AngularGradientView|\MyPHP\UI\LinearGradient|\MyPHP\UI\RadialGradient|\MyPHP\UI\ConicGradient|View $color, \Alignment $alignment = \Alignment::center, ?\Edge $ignoresSafeAreaEdges = \Edge::all, ): static;`
-- `public function foregroundStyle(\Color|ColorValue $color): static;` — The color of the text and symbols inside.
+- `public function foregroundStyle(\Color|ColorValue|LinearGradientView|RadialGradientView|AngularGradientView $color): static;` — A foreground color or a gradient across the text or filled shape.
 - `public function font(\Font|FontSpec $font): static;` — The font of the text inside: a text style (Font::title…) or Font::system(size, weight).
 - `public function fontWeight(\Weight $weight): static;`
 - `public function lineLimit(?int $n, bool $reservesSpace = false): static;`
+- `public function lineSpacing(float $lineSpacing): static;`
+- `public function kerning(float $kerning): static;`
+- `public function minimumScaleFactor(float $factor): static;`
 - `public function truncationMode(\TruncationMode $mode): static;` — Which part of a single-line Text is elided, as SwiftUI's truncationMode.
 - `public function fixedSize(bool $horizontal = true, bool $vertical = true): static;` — Fixes the view to its ideal size along the given axes, preventing truncation/compression, as SwiftUI's fixedSize.
 - `public function opacity(float $opacity): static;`
@@ -88,6 +94,18 @@ Text, as SwiftUI's Text: in the environment's font and color, wrapping at the ro
 - `public function scaledToFill(): static;` — A resizable picture fills its room while keeping its aspect ratio, cropped where needed, as SwiftUI's scaledToFill.
 - `public function scaledToFit(): static;` — A resizable picture keeps its aspect ratio: as wide as its room, as high as that makes it, as SwiftUI's scaledToFit.
 
+## `MyPHP\UI\Declarative\AsyncImage` (`src/UI/Declarative/AsyncImage.php:17`)
+- `public function aspectRatio(\ContentMode $contentMode = \ContentMode::fit): static;`
+- `public static function clearCache(): void;` — Clears the in-memory image cache.
+- `public function resizable(): static;`
+- `public function scaledToFill(): static;`
+- `public function scaledToFit(): static;`
+
+## `MyPHP\UI\Declarative\Shape` (`src/UI/Declarative/Shape.php:13`)
+A shape, as SwiftUI's: a view that fills the room it is given with its foreground color, or ->fill(), ->stroke(); and what clipShape() clips to.
+- `public function fill(\Color|ColorValue|LinearGradientView|\MyPHP\UI\LinearGradient $color): static;`
+- `public function stroke( \Color|ColorValue|LinearGradientView|\MyPHP\UI\LinearGradient|\MyPHP\UI\ConicGradient $color, float $lineWidth = 1, ?StrokeStyle $style = null, ): static;` — Outlines it $lineWidth wide, or as $style says: dashed, with dashes.
+
 ## `MyPHP\UI\Declarative\GridItem` (`src/UI/Declarative/GridItem.php:15`)
 - `public static function adaptive(float $minimum, ?float $maximum = null): self;`
 - `public static function fixed(float $size): self;`
@@ -120,6 +138,15 @@ What a GeometryReader gives its content: its size, and the title bar's controls'
 - `public static function opacity(): self;` — Fades in and out.
 - `public static function scale(float $scale = 0.001): self;` — Grows from $scale and shrinks back to it, fading.
 - `public static function slide(float $distance = 60): self;` — Comes from the leading side and goes to the trailing one.
+
+## `MyPHP\UI\Declarative\AsyncImagePhase` (`src/UI/Declarative/AsyncImagePhase.php:8`)
+The image request's current result. Both image and error are null in the empty phase.
+- `public function retry(): void;` — MyPHP extension. Only restarts the failed request that produced this phase.
+
+## `MyPHP\UI\Declarative\GraphicsContext` (`src/UI/Declarative/GraphicsContext.php:17`)
+- `public function fill( Path $path, \Color|ColorValue|LinearGradientView|RadialGradientView|AngularGradientView $with, ): void;`
+- `public function stroke( Path $path, \Color|ColorValue|LinearGradientView|RadialGradientView|AngularGradientView $with, float $lineWidth = 1, ?StrokeStyle $style = null, ): void;` — A StrokeStyle affects only this stroke, not another use of the same path.
+- `public function withPainter(Closure $draw): void;` — Draws what $draw(Painter $p, array $box) paints, $box the canvas's in the window, as the engine's draw functions get theirs.
 
 ## Referenced enum cases
 - `Alignment`: topLeading, top, topTrailing, leading, center, trailing, bottomLeading, bottom, bottomTrailing

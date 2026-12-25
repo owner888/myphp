@@ -1,6 +1,6 @@
 # forms
 
-Generated for MyPHP 2.0.0. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
+Generated for MyPHP 2.0.1. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
 
 ## Global functions (`src/UI/Declarative/declarations.php`)
 - `function Form(): D\ListView;` — SwiftUI's Form: sections of controls, an inset grouped list.
@@ -37,7 +37,7 @@ Generated for MyPHP 2.0.0. Do not edit generated declarations. `D\` = `MyPHP\UI\
 - `public function controlSize(\ControlSize $size): static;` — The size of supported controls inside, without changing the size of ordinary text, as SwiftUI's controlSize.
 - `public function labelsHidden(): static;` — The controls inside show no title, which stays their accessibility label, as SwiftUI's labelsHidden.
 - `public function pickerStyle(\PickerStyle $style): static;`
-- `public function foregroundStyle(\Color|ColorValue $color): static;` — The color of the text and symbols inside.
+- `public function foregroundStyle(\Color|ColorValue|LinearGradientView|RadialGradientView|AngularGradientView $color): static;` — A foreground color or a gradient across the text or filled shape.
 - `public function font(\Font|FontSpec $font): static;` — The font of the text inside: a text style (Font::title…) or Font::system(size, weight).
 
 ## `MyPHP\UI\Declarative\ListView` (`src/UI/Declarative/ListView.php:22`)

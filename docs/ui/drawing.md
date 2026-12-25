@@ -1,5 +1,21 @@
 # Drawing and Canvas
 
+## Gradients and line caps
+
+`fill` and `stroke` accept linear, radial and angular gradients across path bounds. A `StrokeStyle` applies only to that draw; `CGLineCap` has `butt`, `round` and `square`. Without a style the path keeps its own caps.
+
+```php
+$view = fn() => Canvas(function (GraphicsContext $g, CGSize $size) {
+    $ink = LinearGradient(colors: [Color::blue, Color::purple],
+        startPoint: UnitPoint::leading, endPoint: UnitPoint::trailing);
+    $g->fill(Path::rect(8, 8, 120, 32, 8), with: $ink);
+    $path = (new Path())->moveTo(12, 56)->lineTo(124, 56);
+    $g->stroke($path, with: $ink, style: new StrokeStyle(lineWidth: 8, lineCap: CGLineCap::round));
+})->frame(height: 72);
+```
+
+Use `UnevenRoundedRectangle(topLeadingRadius: 12, bottomLeadingRadius: 4, bottomTrailingRadius: 8, topTrailingRadius: 0)` as a shape or in `clipShape`. Leading and trailing follow layout direction. `clipped()` preserves existing rounded corners.
+
 `Canvas(fn(GraphicsContext $g, CGSize $size) => …)` draws custom 2D vector graphics in a declarative view, as SwiftUI's `Canvas`: paths filled and stroked with colors, at the context's opacity. Wrap a `Canvas` inside a `TimelineView` to animate it at the display's refresh rate.
 
 ```php

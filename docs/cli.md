@@ -112,6 +112,8 @@ Windows (automatically refreshed by `myphp upgrade`).
 
 ## myphp dev
 
+`myphp dev --no-jit .` disables the PHP JIT for the desktop app and its restarts, not for packaged builds or the system PHP configuration.
+
 Develops the app with live reload. The development app is `<name> Dev` with the
 identifier `<identifier>.dev`, in `.myphp/dev`: a real bundle, with the
 app's icon and resources, whose launcher runs the project's files.
@@ -192,7 +194,7 @@ production build. See [Building and distributing](distribution.md).
 ## myphp screenshot
 
 ```sh
-myphp screenshot [dir | file.php] [-out shot.png] [-tree tree.json] [-window N] [-size WxH] [-theme light|dark] [-data dir] [-timeout seconds]
+myphp screenshot [dir | file.php] [-out shot.png] [-tree tree.json] [-window N] [-size WxH] [-theme light|dark] [-data dir] [-timeout seconds] [--delay seconds] [--no-jit]
 ```
 
 Lets a coding agent, or a script, see an app: it runs the app of the
@@ -230,6 +232,8 @@ running.
 | `-size WxH` | resize the window's content to W×H points before capturing |
 | `-theme light\|dark` | show the app in that appearance, whatever the system's |
 | `-data dir` | keep the app's data in `dir` (made if missing), apart from the user's |
+| `--no-jit` | launch the app with PHP JIT disabled; useful for diagnosing a first-frame hang |
+| `--delay s` | capture after window setup and optional resize instead of waiting for idle, e.g. `--delay 0.5` for a continuous animation. This does not guarantee network requests have finished. |
 | `-timeout s` | seconds to wait for the window and for it to settle (default 30) |
 
 `-theme` sets `MYPHP_THEME`, which `App::run` applies as

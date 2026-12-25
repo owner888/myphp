@@ -761,6 +761,20 @@ class_alias(D\PlottableValue::class, 'PlottableValue');
 class_alias(D\MarkDimension::class, 'MarkDimension');
 /** The ticks of a chart's axis: new AxisMarks(position: AxisMarkPosition::leading, desiredCount: 4, format: fn($v) => …). */
 class_alias(D\AxisMarks::class, 'AxisMarks');
+enum CGLineCap: int
+{
+    case butt = 0;
+    case round = 1;
+    case square = 2;
+}
+
+enum CGLineJoin: int
+{
+    case miter = 0;
+    case round = 1;
+    case bevel = 2;
+}
+
 /** How a line is stroked: new StrokeStyle(lineWidth: 3). */
 class_alias(D\StrokeStyle::class, 'StrokeStyle');
 /** The moment of a TimelineView: its date, and the frame's time in nanoseconds. */
@@ -970,14 +984,17 @@ function Image(UIImage|SVG|null $image = null, ?string $file = null, ?string $sy
     return new D\ImageView($image, $systemName);
 }
 
+class_alias(D\AsyncImagePhase::class, 'AsyncImagePhase');
+
 /** A picture loaded from $url over HTTP(S) in a fiber and cached in memory: AsyncImage('https://…'). */
 function AsyncImage(
     ?string $url,
     float $scale = 1.0,
     ?Closure $content = null,
     ?Closure $placeholder = null,
+    ?Closure $phase = null,
 ): D\AsyncImage {
-    return new D\AsyncImage($url, $scale, $content, $placeholder);
+    return new D\AsyncImage($url, $scale, $content, $placeholder, phase: $phase);
 }
 
 /** A linear gradient view: LinearGradient(colors: [Color::blue, Color::purple], startPoint: UnitPoint::topLeading, endPoint: UnitPoint::bottomTrailing). */
@@ -1005,6 +1022,19 @@ function Rectangle(): D\Shape
 function RoundedRectangle(float $cornerRadius): D\Shape
 {
     return new D\Shape(D\Shape::ROUNDED, $cornerRadius);
+}
+
+/** The corners run down the leading edge, then up the trailing edge. */
+function UnevenRoundedRectangle(
+    float $topLeadingRadius = 0,
+    float $bottomLeadingRadius = 0,
+    float $bottomTrailingRadius = 0,
+    float $topTrailingRadius = 0,
+): D\Shape {
+    return new D\Shape(D\Shape::ROUNDED, corners: [
+        max(0.0, $topLeadingRadius), max(0.0, $topTrailingRadius),
+        max(0.0, $bottomTrailingRadius), max(0.0, $bottomLeadingRadius),
+    ]);
 }
 
 function Circle(): D\Shape
@@ -1155,11 +1185,15 @@ function TabAction(
     ?TabRole $role = TabRole::prominentInline,
     float $imageSize = 24,
     bool $showsBackground = false,
+    float $lift = 12,
 ): D\Tab {
+    if (!is_finite($lift) || $lift < 0) {
+        throw new InvalidArgumentException('TabAction lift must be non-negative and finite');
+    }
     if (!is_finite($imageSize) || $imageSize <= 0) {
         throw new InvalidArgumentException('TabAction imageSize must be positive and finite');
     }
-    return new D\Tab($title, $image, null, $systemImage, $role, $action, $imageSize, $showsBackground);
+    return new D\Tab($title, $image, null, $systemImage, $role, $action, $imageSize, $showsBackground, $lift);
 }
 
 /** Tabs grouped under a title, as SwiftUI's TabSection: TabView(…)(Tab(…), TabSection('Tools')(Tab(…), Tab(…))). In the sidebar a group with its title; in a phone's "More" list too. */

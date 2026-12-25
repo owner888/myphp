@@ -156,6 +156,14 @@ A null object filter matches all senders. `addBoundaryTimeObserver(forTimes: [ne
 
 Use `new AVPlayerItem(asset: new AVURLAsset(url: $url))` to share a source. In a task after preparation, load `$item->asset->loadMediaSelectionGroup(for: AVMediaCharacteristic::audible)` or `::legible`; null means no group. Pass a playable member to `$item->select($option, in: $group)`. Use `new AVPictureInPictureController(playerLayer: new AVPlayerLayer(player: $player))` only with a mounted view. Check `isPictureInPictureSupported()` and `isPictureInPicturePossible` on user action. Android opts in via `android.pictureInPicture`, iOS via justified `ios.infoPlist.UIBackgroundModes` audio. `AVAudioSession::sharedInstance()` is iOS only. See `docs/ui/video.md` for limits.
 
+## Image phases, drawing and math
+
+`AsyncImage(url: $url, content: fn(AsyncImagePhase $phase) => …)` exposes `$phase->state` (`AsyncImagePhase::empty`, `::success`, `::failure`), `image`, `error` and the MyPHP extension `retry()`. An untyped phase callback uses `phase:`; the original untyped `content:` receives the loaded image. Failed requests retry after 1 and 4 seconds while mounted. A new mount is not poisoned by a previous failure.
+
+Use `Text('Title')->lineLimit(1)->minimumScaleFactor(0.6)->kerning(1)` to shrink before truncation, `lineSpacing(4)` between lines and `foregroundStyle(LinearGradient(colors: [Color::blue, Color::purple]))` for gradient text. `UnevenRoundedRectangle(topLeadingRadius: 8, bottomLeadingRadius: 4, bottomTrailingRadius: 4, topTrailingRadius: 8)` fills or clips. `Canvas` accepts gradients in `fill` and `stroke`, with `style: new StrokeStyle(lineWidth: 3, lineCap: CGLineCap::round)` for round ends. Use `TabAction(..., lift: 6)` to customize the 12 pt rise on phones.
+
+`Markdown('已知$x^2=4$，求$\sqrt{4}$。')` handles common inline and display TeX natively. Use single-quoted PHP strings or nowdocs for math. Fractions, roots, indices, common operators, functions and Greek letters need no hooks. Unsupported commands remain source; custom `inlineMath` and `math` are closures, not booleans.
+
 ## Verification discipline
 
 Inspect relevant files and exact APIs once, then implement the requested behavior. Verify analyze, real headless interactions and native screenshot after edits. Test normal and invalid actions, public API contracts, state changes outside the UI, empty/dynamic data and selection, not just the initial screenshot. Fix a specific observed failure and repeat affected checks. Once the acceptance criteria and all required checks pass, report actual evidence rather than adding speculative changes. A successful compile, model claim or headless test alone is not device verification.

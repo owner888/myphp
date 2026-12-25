@@ -9,7 +9,7 @@ declare(strict_types=1);
 @ini_set('memory_limit', '512M');
 const FRAMEWORK = __DIR__ . '/..';
 
-const VERSION = '2.0.0';
+const VERSION = '2.0.1';
 
 const CONFIG = 'myphp.json';
 
@@ -779,6 +779,7 @@ Flags:
   -lang tag           run the app in this language, without keeping it
   -sign identity      signing identity for the development app (default: the keychain's Apple Development; "-" for ad hoc)
   -skip-dev-command   do not run devCommand
+  --no-jit            run the app with PHP JIT disabled
   --auto-restart      allow file changes to rebuild and restart a running app
 TXT;
 
@@ -1058,6 +1059,7 @@ final class DevSession
         public readonly string $name,
         private array $env,
         private readonly DevReload $reload,
+        private readonly array $phpFlags,
     ) {}
 
     /**
@@ -1118,7 +1120,7 @@ final class DevSession
                 );
             });
         }
-        hash_update($h, serialize([$meta, $c['entry'], $framework, $this->sign, PHP_BINARY, PHP_FLAGS, $icns ?? $png]));
+        hash_update($h, serialize([$meta, $c['entry'], $framework, $this->sign, PHP_BINARY, $this->phpFlags, $icns ?? $png]));
         $sum = hash_final($h);
         generateNativeInterop($this->root, $c);
         generateBindings($this->root, $c);
@@ -1153,7 +1155,7 @@ final class DevSession
                 ));
                 file_put_contents("$contents/Info.plist", $plist);
                 file_put_contents("$contents/PkgInfo", 'APPL????');
-                buildExecLauncher("$contents/MacOS/$name", $c['entry'], $arch, $this->root);
+                buildExecLauncher("$contents/MacOS/$name", $c['entry'], $arch, $this->root, $this->phpFlags);
                 $m = $dc['macos'];
                 embedProfile($this->root, $m, $contents, $this->sign, false);
                 Codesign::sign(
@@ -1180,7 +1182,7 @@ final class DevSession
                 replacePath($appDir, $final);
                 $cmd = $os === 'linux'
                     ? [$this->writeLinuxLauncher("$final/$slug", $final, $c['entry'])]
-                    : [PHP_BINARY, ...PHP_FLAGS, path($this->root, $c['entry'])];
+                    : [PHP_BINARY, ...$this->phpFlags, path($this->root, $c['entry'])];
                 $bundle = $final;
             }
         } catch (RuntimeException $e) {
@@ -1198,7 +1200,7 @@ final class DevSession
     /** Writes the shell launcher of a Linux development bundle, naming its bundle in MYPHP_BUNDLE and running $entry in the project. */
     private function writeLinuxLauncher(string $out, string $bundle, string $entry): string
     {
-        $flags = implode(' ', array_map('escapeshellarg', PHP_FLAGS));
+        $flags = implode(' ', array_map('escapeshellarg', $this->phpFlags));
         $lines = [
             '#!/bin/sh',
             'export MYPHP_BUNDLE=' . escapeshellarg($bundle),
@@ -1294,9 +1296,15 @@ final class DevSession
     }
 }
 
+function developmentFlags(array &$args): array
+{
+    return flag($args, 'no-jit') ? [...PHP_FLAGS, '-d', 'opcache.jit=disable'] : PHP_FLAGS;
+}
+
 function dev(array $args): void
 {
     help($args, DEV_USAGE);
+    $phpFlags = developmentFlags($args);
     $lang = option($args, 'lang', '');
     $sign = option($args, 'sign', '');
     $skipDevCommand = flag($args, 'skip-dev-command');
@@ -1348,7 +1356,7 @@ function dev(array $args): void
     $reload = new DevReload("$reloadDir/request", $dir, $name);
     $env['MYPHP_HOT_RELOAD'] = $reload->file;
     $env['MYPHP_HOT_RELOAD_ACK'] = '1';
-    $s = new DevSession($dir, $sign, $name, $env, $reload);
+    $s = new DevSession($dir, $sign, $name, $env, $reload, $phpFlags);
     register_shutdown_function(static function () use ($s, $reloadDir): void {
         $s->stop();
         removeTree($reloadDir);
@@ -3050,16 +3058,16 @@ function copyTree(string $from, string $to, array $skip, bool $hidden = true): v
  * compiler (Xcode command line tools), which compiles it for $arch, both
  * of a universal app's.
  */
-function buildExecLauncher(string $out, string $entry, string $arch, ?string $project = null): void
+function buildExecLauncher(string $out, string $entry, string $arch, ?string $project = null, array $phpFlags = PHP_FLAGS): void
 {
     $q = fn(string $s): string => '"' . addcslashes($s, "\"\\") . '"';
-    $flags = implode(', ', array_map($q, PHP_FLAGS));
+    $flags = implode(', ', array_map($q, $phpFlags));
     $dir = $project === null
         ? 'snprintf(dir, sizeof dir, "%s/Resources/app", contents);'
         : 'snprintf(dir, sizeof dir, "%s", ' . $q($project) . ');';
     $php = $q(PHP_BINARY);
     $file = $q($entry);
-    $nflags = count(PHP_FLAGS);
+    $nflags = count($phpFlags);
     $src = <<<C
     #include <mach-o/dyld.h>
     #include <stdio.h>
@@ -4831,6 +4839,8 @@ Flags:
   -data dir      keep the app's data in dir (made if missing), not the user's:
                  App::path's UserData, Cache and Logs; on Linux XDG_CONFIG_HOME,
                  XDG_CACHE_HOME, XDG_DATA_HOME and XDG_STATE_HOME under it
+  --no-jit       run the app with PHP JIT disabled
+  --delay s      capture after this many seconds from window setup instead of waiting for idle
   -timeout s     seconds to wait for the window and for it to settle (default 30)
 TXT;
 
@@ -4843,7 +4853,12 @@ function screenshot(array $args): void
     $size = option($args, 'size');
     $theme = option($args, 'theme');
     $data = option($args, 'data');
+    $phpFlags = developmentFlags($args);
     $timeout = option($args, 'timeout', '30');
+    $delay = option($args, 'delay');
+    if ($delay !== null && (!is_numeric($delay) || !is_finite((float) $delay) || (float) $delay < 0)) {
+        fail('--delay must be a non-negative number of seconds');
+    }
     $theme === null || in_array($theme, ['light', 'dark'], true) || fail("-theme \"$theme\" is not light or dark");
     preg_match('/^\d+$/', $want) === 1 || fail("-window \"$want\" is not the ID of a window");
     is_numeric($timeout) && (float) $timeout > 0 || fail("-timeout \"$timeout\" is not a number of seconds");
@@ -4871,6 +4886,9 @@ function screenshot(array $args): void
     $tmp = sys_get_temp_dir() . '/myphp-screenshot-' . getmypid(); // short: a socket's path has about 100 bytes
     @mkdir($tmp, 0700) || fail("cannot create $tmp");
     $env = ['MYPHP_AUTOMATION' => "$tmp/app.sock", 'MYPHP_ENV' => 'development', 'MYPHP_HOME' => frameworkOf($c)];
+    if ($delay !== null) {
+        $env['MYPHP_TIMED_CAPTURE'] = '1';
+    }
     if ($theme !== null) {
         $env['MYPHP_THEME'] = $theme; // App::run's Theme::setSource, in a run from the project in development
     }
@@ -4909,7 +4927,7 @@ function screenshot(array $args): void
         }
         $log = "$tmp/app.log";
         $app = proc_open(
-            [PHP_BINARY, ...PHP_FLAGS, $entry],
+            [PHP_BINARY, ...$phpFlags, $entry],
             [
                 0 => ['file', PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null', 'r'],
                 1 => ['file', $log, 'a'],
@@ -4932,7 +4950,7 @@ function screenshot(array $args): void
         if ($wh !== null) {
             $s->resize($w['id'], ...$wh);
         }
-        [$png, $pw, $ph] = $s->capture($w['id'], $wh, $w['kind'] !== 'content');
+        [$png, $pw, $ph] = $s->capture($w['id'], $wh, $w['kind'] !== 'content', $delay === null ? null : (float) $delay);
         $tree = $w['kind'] === 'content' ? $s->call('tree', ['window' => $w['id']]) : null;
         is_dir(dirname($out)) || @mkdir(dirname($out), 0755, true) || fail('cannot create ' . dirname($out));
         file_put_contents($out, $png) !== false || fail("cannot write $out");
@@ -5233,14 +5251,22 @@ final class ScreenshotSession
      * it renders from their replies shows.
      * @return array{0: string, 1: int, 2: int}
      */
-    public function capture(int $id, ?array $size, bool $page = false): array
+    public function capture(int $id, ?array $size, bool $page = false, ?float $delay = null): array
     {
+        if ($delay !== null) {
+            $target = microtime(true) + $delay;
+            $target <= $this->deadline || fail('--delay exceeds the remaining screenshot timeout');
+            // Only the CLI waits. The app keeps animating on its own event loop.
+            while (($remaining = $target - microtime(true)) > 0) {
+                usleep((int) (min(0.5, $remaining) * 1_000_000));
+            }
+        }
         while (true) {
             $late = microtime(true) >= $this->deadline;
             $left = (int) (($this->deadline - microtime(true)) * 1000);
-            $left > 0 && !isset($this->call('idle', ['window' => $id, 'timeout' => $left], ['timeout'])['error'])
+            $delay !== null || $left > 0 && !isset($this->call('idle', ['window' => $id, 'timeout' => $left], ['timeout'])['error'])
                 || fail("window $id still draws after {$this->timeout} s (an animation that never ends?)");
-            if ($page) {
+            if ($page && $delay === null) {
                 $waiting = $this->call('eval', ['window' => $id, 'script' => self::settle($left)])['value'] ?? 0;
                 $waiting === 0
                     || warnf(
@@ -5873,7 +5899,7 @@ function phoneFiles(string $dir, string $platform, string $mainPhp, array $exclu
     $tree(FRAMEWORK . '/src', 'src');
     $project = $platform === 'android' ? $dir : dirname($mainPhp);
     $entry = $platform === 'android' ? (is_file("$dir/main.php") ? "$dir/main.php" : "$dir/app.php") : $mainPhp;
-    if (realpath($project) !== realpath(FRAMEWORK)) { // its folders too (view files, pages/), as the packaging scripts copy them, src over the framework's
+    if (realpath($project) !== realpath(FRAMEWORK)) { // its folders too (view files, pages/), as the packaging scripts copy them, without overwriting framework files
         foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(
             $project,
             FilesystemIterator::SKIP_DOTS,
@@ -5896,7 +5922,11 @@ function phoneFiles(string $dir, string $platform, string $mainPhp, array $exclu
             if ($skip) {
                 continue;
             }
-            $out[$f->getPathname() === $entry ? 'app.php' : $rel] = $f->getPathname();
+            $dest = $f->getPathname() === $entry ? 'app.php' : $rel;
+            if (isset($out[$dest])) {
+                fail("mobile bundle collision at $dest; rename project file $rel");
+            }
+            $out[$dest] = $f->getPathname();
         }
     }
     return $out;

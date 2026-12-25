@@ -185,6 +185,25 @@ App::run();
             );
         }
 
+        // The app never goes idle. The independent capture clock and PHP switches must reach the child.
+        mkdir("$tmp/motion");
+        file_put_contents("$tmp/motion/app.php", '<?php
+require ' . var_export("$root/src/autoload.php", true) . ';
+use MyPHP\{App, Window, WindowOptions};
+use MyPHP\UI\Content;
+App::whenReady(function () {
+    new Window(new WindowOptions(title: "Motion", width: 240, height: 120, content: Content::view(
+        fn() => TimelineView()(fn() => Text(verbatim: ini_get("opcache.jit"))->id("jit"))
+    )));
+});
+App::run();
+');
+        [$code, , $err] = $run(["$tmp/motion", '--no-jit', '--delay', '0.3', '-out', "$tmp/a.png", '-tree', "$tmp/a.json"]);
+        same(0, $code, "animated screenshot: $err");
+        same('disable', $shown("$tmp/a.json")['jit'] ?? null, 'JIT disabled in the app process');
+        [$code] = $run(["$tmp/motion", '--delay=-1']);
+        same(1, $code, 'negative delay rejected');
+
         // App::wait on a condition only time makes true returns in time on Linux too: its turn of the main loop waits 50 ms at most.
         mkdir("$tmp/waits");
         file_put_contents("$tmp/waits/app.php", '<?php
@@ -235,6 +254,36 @@ App::run();
         same(0, $code, "Http in a running app: $err");
         same('200 42', $shown("$tmp/w.json")['got'] ?? null, 'the response came in the fiber, the app running');
 
+        // A failed URL must start a fresh request, not become a permanent negative cache entry.
+        mkdir("$tmp/retry");
+        file_put_contents("$tmp/retry/source.png", (string) file_get_contents("$tmp/a.png"));
+        [$base, $stop] = rangeServer("$tmp/retry");
+        file_put_contents("$tmp/retry/app.php", '<?php
+require ' . var_export("$root/src/autoload.php", true) . ';
+use MyPHP\{App, Window, WindowOptions};
+use MyPHP\UI\Content;
+App::whenReady(function () {
+    $view = static function (AsyncImagePhase $phase) {
+        if ($phase->error && !is_file(__DIR__ . "/later.png")) {
+            copy(__DIR__ . "/source.png", __DIR__ . "/later.png");
+            App::later($phase->retry(...));
+        }
+        return Text($phase->state)->id("result");
+    };
+    new Window(new WindowOptions(title: "Retry", width: 240, height: 120, content: Content::view(
+        fn() => AsyncImage(url: ' . var_export("$base/later.png", true) . ', content: $view)
+    )));
+});
+App::run();
+');
+        try {
+            [$code, , $err] = $run(["$tmp/retry", '--delay', '1.5', '-out', "$tmp/retry.png", '-tree', "$tmp/retry.json"]);
+            same(0, $code, "retry failed request: $err");
+            same('success', $shown("$tmp/retry.json")['result'] ?? null, 'failure, explicit retry, decoded image');
+        } finally {
+            $stop();
+        }
+
         // Stopped by a signal, or failing, it leaves neither the app nor Xvfb behind.
         $children = function (int $pid): array { // the processes whose parent is $pid
             $out = [];
@@ -282,6 +331,14 @@ App::run();
             "$tmp/waits/app.php",
             "$tmp/net/app.php",
             "$tmp/net/repo.json",
+            "$tmp/motion/app.php",
+            "$tmp/a.png",
+            "$tmp/a.json",
+            "$tmp/retry/app.php",
+            "$tmp/retry/source.png",
+            "$tmp/retry/later.png",
+            "$tmp/retry.png",
+            "$tmp/retry.json",
             "$tmp/p.png",
             "$tmp/p.json",
             "$tmp/s.png",
@@ -310,6 +367,8 @@ App::run();
         @rmdir("$tmp/sleepy");
         @rmdir("$tmp/waits");
         @rmdir("$tmp/net");
+        @rmdir("$tmp/motion");
+        @rmdir("$tmp/retry");
         @rmdir($tmp);
     }
 })();

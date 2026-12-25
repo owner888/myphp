@@ -247,7 +247,7 @@ if [ "${MYPHP_ANDROID_DEBUGGABLE:-}" = "1" ]; then
     cp -r "${ROOT_DIR}/src/"* "assets/src/"
     if [ -n "$PROJECT_DIR" ] && [ -d "$PROJECT_DIR" ]; then
         [ -f "${PROJECT_DIR}/myphp.json" ] && cp "${PROJECT_DIR}/myphp.json" "assets/myphp.json"
-        # The project's PHP, its folders too (view files, pages/): main.php as app.php, the rest where it is, src over the framework's
+        # The project's PHP, its folders too (view files, pages/): main.php as app.php, the rest where it is, rejecting collisions with the framework
         (cd "${PROJECT_DIR}" && find . -name '*.php' -not -path './dist/*' -not -path './build/*' -not -path './vendor/owner888/myphp/*' -not -path './node_modules/*' -not -path './tests/*' -not -path './test/*' -not -name '*.local.php' -not -path './.*') | while read -r rel; do
             rel="${rel#./}"
             if [ -n "${MYPHP_EXCLUDE:-}" ]; then
@@ -260,6 +260,10 @@ if [ "${MYPHP_ANDROID_DEBUGGABLE:-}" = "1" ]; then
             fi
             dest="assets/$rel"
             [ "$rel" = "main.php" ] && dest="assets/app.php"
+            if [ -e "$dest" ]; then
+                echo "myphp: mobile bundle collision at $rel; rename the project file" >&2
+                exit 1
+            fi
             mkdir -p "$(dirname "$dest")"
             cp "${PROJECT_DIR}/$rel" "$dest"
         done
@@ -298,7 +302,12 @@ else
         $proj = $argv[2] !== "" ? $argv[2] : null;
         $entry = $argv[3] !== "" ? $argv[3] : null;
         $excl = $argv[4] !== "" ? explode(":", $argv[4]) : [];
-        $blob = \MyPHP\Native\Build\AppImage::buildMobileBlob($root, $proj, $entry, "android", $excl);
+        try {
+            $blob = \MyPHP\Native\Build\AppImage::buildMobileBlob($root, $proj, $entry, "android", $excl);
+        } catch (\RuntimeException $e) {
+            \MyPHP\Logger::error($e->getMessage(), "build");
+            exit(1);
+        }
         file_put_contents($argv[5], $blob);
         file_put_contents($argv[6], \MyPHP\Native\Build\AppImage::assemblySource($argv[5], false));
     ' "${ROOT_DIR}" "${PROJECT_DIR}" "${ENTRY_FILE}" "${MYPHP_EXCLUDE:-}" "${APP_BLOB}" "${APP_ASM}"

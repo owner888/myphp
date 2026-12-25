@@ -1,5 +1,16 @@
 # Text
 
+## Sizing and gradient text
+
+`lineSpacing(6)` adds six points between lines, not after the last. `kerning(1)` adds one point between characters. With a line limit, `minimumScaleFactor(0.65)` allows shrinking to 65% of the requested size before truncation. A linear foreground gradient spans the whole text, not each letter.
+
+```php
+$view = fn() => Text('Chapter 1')->font(Font::system(24))
+    ->lineLimit(1)->minimumScaleFactor(0.65)->kerning(1)
+    ->foregroundStyle(LinearGradient(colors: [Color::blue, Color::purple],
+        startPoint: UnitPoint::leading, endPoint: UnitPoint::trailing));
+```
+
 `Text` shows a line or a paragraph, which wraps at the width it is given,
 as SwiftUI's. Its string is looked up in the app's translation catalogs
 ([languages](../i18n.md)): you can write either PHP string interpolation

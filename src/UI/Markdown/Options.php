@@ -31,7 +31,7 @@ final class Options
     public function __construct(
         /** The look: Theme::defaultTheme() of the window's theme when null, whose values those it leaves unset take. */
         public ?Theme $theme = null,
-        /** The syntax read beyond CommonMark: Extensions::DEFAULT when 0. */
+        /** The syntax read beyond CommonMark: default Markdown plus single-dollar math when 0. */
         public int $extensions = 0,
         /**
          * Handles a click on a link, given its destination. Without it,
@@ -58,7 +58,7 @@ final class Options
         public array $code = [],
         /** Wraps the lines of code blocks rather than scrolling them sideways. */
         public bool $wrapCode = false,
-        /** Builds blocks of display math from their TeX, which show as their TeX without it; math within text shows as its TeX, unless $inlineMath makes it an object. */
+        /** Overrides the built-in display math renderer. Unsupported commands fall back to source. */
         public ?Closure $math = null,
         /** Builds HTML blocks from their HTML, which show as their HTML without it; within text, the tags of formatting (<b>, <i>, <code>, <br>, <mark>, <sub>…) apply, and other tags show as text. */
         public ?Closure $html = null,
@@ -82,9 +82,9 @@ final class Options
         public ?Closure $inlineMath = null,
     ) {}
 
-    /** The extensions read: Extensions::DEFAULT for 0. */
+    /** Explicit extension sets retain the parser’s opt-in single-dollar policy. */
     public function ext(): int
     {
-        return $this->extensions === 0 ? Extensions::DEFAULT : $this->extensions;
+        return $this->extensions === 0 ? Extensions::DEFAULT | Extensions::DOLLAR_MATH : $this->extensions;
     }
 }

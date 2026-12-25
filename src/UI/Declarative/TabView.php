@@ -137,6 +137,7 @@ final class TabView extends View
             $t->role === \TabRole::prominentInline,
             $t->imageSize,
             $t->showsBackground,
+            $t->lift,
         ], $this->tabs);
     }
 

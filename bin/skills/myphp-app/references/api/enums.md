@@ -1,6 +1,6 @@
 # Global enums
 
-Generated for MyPHP 2.0.0. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
+Generated for MyPHP 2.0.1. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
 
 - `Alignment`: topLeading, top, topTrailing, leading, center, trailing, bottomLeading, bottom, bottomTrailing
 - `AnnotationPosition`: automatic, top, bottom, leading, trailing
@@ -8,6 +8,8 @@ Generated for MyPHP 2.0.0. Do not edit generated declarations. `D\` = `MyPHP\UI\
 - `AxisMarkPosition`: automatic, leading, trailing
 - `ButtonRole`: destructive, cancel
 - `ButtonStyle`: automatic, bordered, borderedProminent, borderless, plain
+- `CGLineCap`: butt, round, square
+- `CGLineJoin`: miter, round, bevel
 - `Color`: primary, secondary, accentColor, background, separator, systemBackground, secondarySystemBackground, systemGroupedBackground, secondarySystemGroupedBackground, tertiarySystemBackground, tertiarySystemGroupedBackground, label, secondaryLabel, link, systemGray, systemGray2, systemGray3, systemGray4, systemGray5, systemGray6, red, orange, yellow, green, mint, teal, cyan, blue, indigo, purple, pink, brown, gray, white, black, clear, labelColor, secondaryLabelColor, tertiaryLabelColor, quaternaryLabelColor, quinaryLabelColor, textColor, placeholderTextColor, selectedTextColor, textBackgroundColor, selectedTextBackgroundColor, keyboardFocusIndicatorColor, unemphasizedSelectedTextColor, unemphasizedSelectedTextBackgroundColor, linkColor, separatorColor, selectedContentBackgroundColor, unemphasizedSelectedContentBackgroundColor, selectedMenuItemTextColor, gridColor, headerTextColor, controlAccentColor, controlColor, controlBackgroundColor, controlTextColor, disabledControlTextColor, selectedControlColor, selectedControlTextColor, alternateSelectedControlTextColor, windowBackgroundColor, windowFrameTextColor, underPageBackgroundColor, findHighlightColor, highlightColor, shadowColor, systemFillColor, secondarySystemFillColor, tertiarySystemFillColor, quaternarySystemFillColor, quinarySystemFillColor
 - `public function opacity(float $opacity): D\ColorValue;` — This color with $opacity.
 - `public static function rgb(int $rgb, float $opacity = 1.0): D\ColorValue;` — A color of the app's own, 0xRRGGBB.

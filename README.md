@@ -267,6 +267,7 @@ What works today, macOS first (the rows name the version that brought them):
 | [Phone media](docs/mobile.md#camera-and-media): system MP4/HLS and streaming audio, microphone PCM and M4A, camera JPEG, continuous navigation backgrounds, [tab actions with resizable icons and optional accent disks](docs/ui/tabs.md) and [native iOS app code](docs/ios.md#native-app-code). | v1.219; stock phone checks pending |
 | [UI fixes](docs/ui/overlays.md): edge-to-edge modal content, navigation appearance callbacks, plain multiline inputs, regular text opacity and Markdown font weights. | v1.219.2 |
 | [Back interception](docs/ui/navigation.md#back-and-forward), [phone photo picker JPEG sizing](docs/mobile.md#camera-and-media) and [iOS playback audio sessions](docs/audio.md). | v1.220 |
+| [Native math](docs/ui/markdown.md), [gradient text](docs/ui/text.md), [Canvas gradients and caps](docs/ui/drawing.md), [image phases and retries](docs/ui/image.md), Android symbols, phone layout fixes and [timed screenshots / JIT controls](docs/cli.md#myphp-screenshot). | v2.0.1 |
 | [Video playback](docs/ui/video.md): time boundaries, end notifications, custom controls, native full screen, URL assets, queues, loops, audio tracks, subtitles and system picture in picture on supported devices. | v2.0.0 |
 | **Breaking: migrate apps and rebuild.** [SwiftUI-style video](docs/ui/video.md): `new AVPlayer(url: $url)`, `VideoPlayer(player: $player, videoOverlay: …)`, `AVPlayerItem`, `CMTime` and shared controls. Native HDR10, HLG and compatible Dolby Vision on phones. | v2.0.0 |
 | [Android cold start](docs/android.md#cold-start-splash): keep the system splash through the first successful EGL swap. Configure `android.splashBackground` in `myphp.json`. | Android 12+; device verification pending |
@@ -679,6 +680,7 @@ Android 支持按可见矩形裁剪、同步 Activity 生命周期及键盘焦�
 | [手机多媒体](docs/mobile.md#camera-and-media)：系统 MP4/HLS 与网络音频、麦克风 PCM 与 M4A、拍照、连续导航背景、[可设图标大小和圆底的标签栏动作](docs/ui/tabs.md)和 [iOS 原生扩展](docs/ios.md#native-app-code)。 | v1.219，真机待验 |
 | [界面修复](docs/ui/overlays.md)：弹层内容可铺满、导航页面生命周期回调、无边框多行输入、普通字重文字透明度与 Markdown 字重。 | v1.219.2 |
 | [拦截导航返回](docs/ui/navigation.md#back-and-forward)、[手机相册选图压缩](docs/mobile.md#camera-and-media)与 [iOS 媒体播放模式](docs/audio.md)。 | v1.220 |
+| [公式排版](docs/ui/markdown.md)、[渐变文字](docs/ui/text.md)、[画布渐变与线帽](docs/ui/drawing.md)、[图片加载状态与重试](docs/ui/image.md)、Android 图标、手机布局修复及[定时截图与 JIT 开关](docs/cli.md#myphp-screenshot)。 | v2.0.1 |
 | [视频播放](docs/ui/video.md)：时间点观察、结束通知、自定义控制栏、原生全屏、URL 资源、队列、循环、音轨、字幕及兼容设备上的系统画中画。 | v2.0.0 |
 | **不兼容升级，需迁移应用并重新打包。** [SwiftUI 风格视频播放](docs/ui/video.md)：`new AVPlayer(url: $url)`、`VideoPlayer(player: $player, videoOverlay: …)`、`AVPlayerItem`、`CMTime` 与统一控制栏。手机端原生支持 HDR10、HLG 和兼容的杜比视界片源。 | v2.0.0 |
 | [Android 冷启动](docs/android.md#cold-start-splash)：系统启动画面保留至首次 EGL 交换成功，`myphp.json` 可设置 `android.splashBackground`。 | Android 12+，真机待验 |

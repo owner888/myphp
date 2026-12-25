@@ -299,6 +299,9 @@ final class System
         }
         $first = count($l->lines);
         foreach ($shaped as $sl) {
+            if ($l->lines !== []) {
+                $y += $p->lineSpacing;
+            }
             $l->lines[] = self::line($p, $text, $sl, $start, $rtl, $m, $y, $spans);
         }
         // Runes between lines, if an engine left any out, belong to the line before.

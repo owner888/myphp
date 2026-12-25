@@ -204,6 +204,12 @@ final class Text extends View
         if ($env->color !== null) {
             $n->textColor($env->color->rgb($env), $env->color->alphaIn($env));
         }
+        if ($env->kerning != 0) {
+            $n->letterSpacing($env->kerning);
+        }
+        $n->lineSpacing = $env->lineSpacing;
+        $n->minimumScaleFactor = $env->minimumScaleFactor;
+        $n->textGradient = $env->foregroundGradient?->toGradient($env);
         if ($env->textAlign !== null) {
             $n->textAlign($env->textAlign->align());
         }

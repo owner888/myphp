@@ -320,6 +320,9 @@ final class Node
     public int $fit = self::CONTAIN;
     /** An image or icon drawn in shades of gray. */
     public bool $gray = false;
+    public ?int $controlTint = null;
+    public LinearGradient|RadialGradient|ConicGradient|null $textGradient = null;
+    public float $lineSpacing = 0, $minimumScaleFactor = 1;
 
     /** A check box over a group of them, some but not all checked: a bar instead of a check. */
     public bool $mixed = false;
@@ -1508,7 +1511,6 @@ final class Node
         return $this;
     }
 
-    /** Draws this node's image, or icon, in shades of gray. */
     /** See $reverse. */
     public function reverse(): static
     {
@@ -1516,9 +1518,13 @@ final class Node
         return $this;
     }
 
+    /** A declarative frame can wrap the actual bitmap or icon. */
     public function grayscale(): static
     {
         $this->gray = true;
+        foreach ($this->kids as $child) {
+            $child->grayscale();
+        }
         return $this;
     }
 
@@ -1876,8 +1882,45 @@ final class Node
             $align,
             rtl: $this->rtl,
             spans: $spans,
+            lineSpacing: $this->lineSpacing,
         );
-        return $this->layout = $this->metrics->textSystem()->layout($p);
+        $system = $this->metrics->textSystem();
+        $layout = $system->layout($p);
+        if ($this->minimumScaleFactor < 1 && $p->width > 0 && $p->maxLines > 0 && $layout->truncated) {
+            // Fit against shaped lines, not byte or character counts. Leave the original spans
+            // and the text system's cached layouts intact for subsequent width changes.
+            $size = $p->style->fontSize();
+            $low = max(1 / $size, $this->minimumScaleFactor);
+            $high = 1.0;
+            for ($scale = $low; $scale < 1; $scale = ($low + $high) / 2) {
+                $scaled = $spans;
+                foreach ($spans as $i => $span) {
+                    if ($span->size > 0) {
+                        $args = get_object_vars($span);
+                        $args['size'] *= $scale;
+                        $scaled[$i] = new \MyPHP\Text\Span(...$args);
+                    }
+                }
+                $trial = $system->layout(new \MyPHP\Text\Params(
+                    $text, $p->style->with(['size' => $size * $scale]), $p->width, $p->maxLines,
+                    $p->ellipsis, $p->noWrap, $align, rtl: $p->rtl, spans: $scaled, lineSpacing: $p->lineSpacing,
+                ));
+                if ($trial->truncated) {
+                    if ($scale === $low) {
+                        $layout = $trial;
+                        break;
+                    }
+                    $high = $scale;
+                } else {
+                    $layout = $trial;
+                    $low = $scale;
+                }
+                if (($high - $low) * $size <= 0.1) {
+                    break;
+                }
+            }
+        }
+        return $this->layout = $layout;
     }
 
     /**

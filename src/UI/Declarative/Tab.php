@@ -31,6 +31,7 @@ final class Tab extends View
         public readonly ?Closure $action = null,
         public readonly float $imageSize = 24,
         public readonly bool $showsBackground = true,
+        public readonly float $lift = 12,
     ) {
         $search = $role === \TabRole::search;
         $this->title = $title === '' && $search ? 'Search' : $title; // the search tab's own, as SwiftUI's

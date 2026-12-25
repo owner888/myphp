@@ -403,6 +403,7 @@ final class DisplayList
     public function reset(): void
     {
         $this->n = 0;
+        $this->glyphGradient = null;
         $this->pixels = 0.0; // until the window drawing it says
         $this->glass = [];
         $this->holes = [];
@@ -1252,44 +1253,53 @@ final class DisplayList
         }
         // The gradient spans the path's bounds, which its tiles cut: its line from the first's corner, moved to each tile's.
         [$bx, $by] = [min(array_column($quads, 0)), min(array_column($quads, 1))];
-        $bounds = $this->pathQuad !== null && count($quads) > 1 ? $path->bounds() : null;
+        $bounds = count($quads) > 1 || $width > 0 ? $path->bounds() : null;
         $l = $bounds !== null
             ? $line($bounds[2] - $bounds[0] + $width, $bounds[3] - $bounds[1] + $width)
             : $line($quads[0][2], $quads[0][3]);
         $ox = $bounds !== null ? $bounds[0] - ($width / 2) : $bx;
         $oy = $bounds !== null ? $bounds[1] - ($width / 2) : $by;
-        $n = $paint >= self::PAINT_LINEAR_STOPS ? min(count($stops), self::MAX_STOPS) : 0;
-        $around = $paint >= self::PAINT_CONIC; // conic and radial: a center, which alone moves
         foreach ($quads as $q) {
-            if ($this->clipped($q[0], $q[1], $q[2], $q[3])) {
-                continue;
+            if (!$this->clipped($q[0], $q[1], $q[2], $q[3])) {
+                $this->gradientMask($q[0], $q[1], $q[2], $q[3], $q[4], $q[5], 1.0, $ox, $oy, $paint, $rgb, $alpha, $rgb2, $alpha2, $l, $stops);
             }
-            if ($n > 0) {
-                $this->quad($q[0], $q[1], $q[2], $q[3], $rgb, $alpha, 0.0, 14.0, (float) $n, 0.0, 2 + $n);
-            } else {
-                $this->quad(
-                    $q[0],
-                    $q[1],
-                    $q[2],
-                    $q[3],
-                    $rgb,
-                    $alpha,
-                    0.0,
-                    14.0,
-                    (float) ($rgb2 & 0xffffff),
-                    $alpha2 * $this->opacity,
-                    2,
-                );
-            }
-            [$dx, $dy] = [$ox - $q[0], $oy - $q[1]];
-            $this->slot([(float) $q[4], (float) $q[5], 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], 0.0, 0.0, $paint + self::MASK, [
-                $l[0] + $dx,
-                $l[1] + $dy,
-                $around ? $l[2] : $l[2] + $dx,
-                $around ? $l[3] : $l[3] + $dy,
-            ]);
-            $this->stops($stops, $n, $this->opacity);
         }
+    }
+
+    /** @internal Text and paths use the same atlas coverage mask, offset within one gradient. */
+    public ?array $glyphGradient = null;
+
+    private function gradientMask(
+        float $x, float $y, float $w, float $h, int $u, int $v, float $opacity,
+        float $ox, float $oy, int $paint, int $rgb, float $alpha, int $rgb2, float $alpha2, array $l, array $stops,
+    ): void {
+        $n = $paint >= self::PAINT_LINEAR_STOPS ? min(count($stops), self::MAX_STOPS) : 0;
+        $around = $paint >= self::PAINT_CONIC;
+        if ($n > 0) {
+            $this->quad($x, $y, $w, $h, $rgb, $alpha * $opacity, 0.0, 14.0, (float) $n, 0.0, 2 + $n);
+        } else {
+            $this->quad(
+                $x,
+                $y,
+                $w,
+                $h,
+                $rgb,
+                $alpha * $opacity,
+                0.0,
+                14.0,
+                (float) ($rgb2 & 0xffffff),
+                $alpha2 * $opacity * $this->opacity,
+                2,
+            );
+        }
+        [$dx, $dy] = [$ox - $x, $oy - $y];
+        $this->slot([(float) $u, (float) $v, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], 0.0, 0.0, $paint + self::MASK, [
+            $l[0] + $dx,
+            $l[1] + $dy,
+            $around ? $l[2] : $l[2] + $dx,
+            $around ? $l[3] : $l[3] + $dy,
+        ]);
+        $this->stops($stops, $n, $this->opacity * $opacity);
     }
 
     /** The radii of a box's corners, scaled down together where two of a side's would overlap, as CSS's. @param array{0: float, 1: float, 2: float, 3: float} $r @return array{0: float, 1: float, 2: float, 3: float} */
@@ -1401,6 +1411,10 @@ final class DisplayList
 
     public function glyph(float $x, float $y, float $w, float $h, int $rgb, float $alpha, int $u, int $v): void
     {
+        if ($this->glyphGradient !== null) {
+            $this->gradientMask($x, $y, $w, $h, $u, $v, $alpha, ...$this->glyphGradient);
+            return;
+        }
         if ($this->n === $this->capacity) {
             throw new RuntimeException("display list full ({$this->capacity} quads)");
         }

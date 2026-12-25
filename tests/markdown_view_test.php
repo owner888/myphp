@@ -566,7 +566,11 @@ check(in_array('Costs $5, so ￼', $h->texts(), true), 'shows ' . json_encode($h
     new Options(extensions: \MyPHP\UI\Markdown\Parser\Extensions::DEFAULT
     | \MyPHP\UI\Markdown\Parser\Extensions::DOLLAR_MATH),
 );
-same('Let x_i be.', $paraText($st, 1), 'without inlineMath, math as TeX');
+same("Let \u{FFFC} be.", $paraText($st, 1), 'native math is the default');
+[, $st] = $mv('已知$x^2$与$2x+1$，求$\frac{1}{\sqrt{2}}$。价格 $5 和 $20。', new Options());
+same("已知\u{FFFC}与\u{FFFC}，求\u{FFFC}。价格 $5 和 $20。", $paraText($st, 1), 'Chinese prose, numeric expressions and prices');
+[, $st] = $mv('公式 $\unsupported{x}$。', new Options());
+same('公式 \unsupported{x}。', $paraText($st, 1), 'unknown commands preserve the source');
 
 // Options::$anchor: the view scrolls to the heading when the document first shows, again when $anchorVersion changes, and when another document replaces it; not every frame.
 $anchorView = function (string &$source, Options $o, ?\MyPHP\UI\ScrollState &$scroll): Headless {

@@ -106,15 +106,20 @@ final class Device
         return self::channel() === 'apk';
     }
 
-    /** The form factor of the current device. */
-    public static function type(): DeviceType
+    private static function overrideType(): ?DeviceType
     {
         if (self::$override !== null) {
             return self::$override;
         }
         $env = getenv('MYPHP_DEVICE_TYPE');
-        if (is_string($env) && ($t = DeviceType::tryFrom(strtolower(trim($env)))) !== null) {
-            return $t;
+        return is_string($env) ? DeviceType::tryFrom(strtolower(trim($env))) : null;
+    }
+
+    /** The form factor of the current device. Android distinguishes tablets once the display is ready. */
+    public static function type(): DeviceType
+    {
+        if (($override = self::overrideType()) !== null) {
+            return $override;
         }
         if (App::isIOS()) {
             try {
@@ -126,25 +131,22 @@ final class Device
                 };
             } catch (\Throwable) {
             }
-            $d = Screen::displays()[0] ?? null;
-            if ($d !== null && min($d->bounds->width, $d->bounds->height) >= 600) {
-                return DeviceType::Pad;
-            }
+        } elseif (!App::isAndroid()) {
+            return DeviceType::Desktop;
+        }
+        // Before the Activity has a display, only the phone family is known. Recheck at ready.
+        if (!App::isReady()) {
             return DeviceType::Mobile;
         }
-        if (App::isAndroid()) {
-            $d = Screen::displays()[0] ?? null;
-            if ($d !== null && min($d->bounds->width, $d->bounds->height) >= 600) {
-                return DeviceType::Pad;
-            }
-            return DeviceType::Mobile;
-        }
-        return DeviceType::Desktop;
+        $d = Screen::displays()[0] ?? null;
+        return $d !== null && min($d->bounds->width, $d->bounds->height) >= 600
+            ? DeviceType::Pad : DeviceType::Mobile;
     }
 
     public static function isDesktop(): bool
     {
-        return self::type() === DeviceType::Desktop;
+        $override = self::overrideType();
+        return $override !== null ? $override === DeviceType::Desktop : !App::isIOS() && !App::isAndroid();
     }
 
     public static function isMobile(): bool

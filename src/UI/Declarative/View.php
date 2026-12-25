@@ -97,10 +97,30 @@ abstract class View
         return $this;
     }
 
-    /** The color of the text and symbols inside. */
-    public function foregroundStyle(\Color|ColorValue $color): static
+    /** A foreground color or a gradient across the text or filled shape. */
+    public function foregroundStyle(\Color|ColorValue|LinearGradientView|RadialGradientView|AngularGradientView $color): static
     {
-        $this->sets['color'] = ColorValue::of($color);
+        $solid = $color instanceof \Color || $color instanceof ColorValue;
+        $this->sets['foregroundGradient'] = $solid ? null : $color;
+        $this->sets['color'] = $solid ? ColorValue::of($color) : null;
+        return $this;
+    }
+
+    public function lineSpacing(float $lineSpacing): static
+    {
+        $this->sets['lineSpacing'] = max(0.0, $lineSpacing);
+        return $this;
+    }
+
+    public function kerning(float $kerning): static
+    {
+        $this->sets['kerning'] = $kerning;
+        return $this;
+    }
+
+    public function minimumScaleFactor(float $factor): static
+    {
+        $this->sets['minimumScaleFactor'] = max(0.0, min(1.0, $factor));
         return $this;
     }
 
@@ -630,7 +650,7 @@ abstract class View
     /** Clips the view to its bounding rectangle, as SwiftUI's clipped(). */
     public function clipped(): static
     {
-        $this->mods[] = ['radius', [0.0]];
+        $this->mods[] = ['clipped', []];
         return $this;
     }
 
@@ -1539,7 +1559,7 @@ abstract class View
         // keeping its own size in it, placed by the frame's alignment (one that takes the room filling it); a padding
         // after one that paints the box goes on a box around it too.
         $layers = [[]];
-        $painted = false;
+        $painted = $this instanceof TextField && $this->vertical;
         foreach ($this->mods as $m) {
             if (
                 in_array($m[0], ['frame', 'overlay', 'search', 'find', 'direction'], true)
@@ -1551,7 +1571,7 @@ abstract class View
             $layers[count($layers) - 1][] = $m;
             if (in_array(
                 $m[0],
-                ['background', 'gradient', 'border', 'radius', 'clip', 'shadow', 'opacity', 'frame'],
+                ['background', 'gradient', 'border', 'radius', 'clip', 'clipped', 'shadow', 'opacity', 'frame'],
                 true,
             )) {
                 $painted = true;
@@ -1843,6 +1863,9 @@ abstract class View
                 case 'ignoresSafeArea':
                     $n->ignoresSafeArea = self::safeAreaReach($n, $a[0], $a[1]);
                     break;
+                case 'clipped':
+                    $n->clip();
+                    break;
                 case 'radius':
                     $n->radius($a[0])->clip();
                     break; // rounds and cuts what it holds to its corners, as SwiftUI's cornerRadius (clipped(): to its rectangle)
@@ -1855,6 +1878,11 @@ abstract class View
                     }
                     break; // a clear one draws nothing
                 case 'shadow':
+                    if ($this instanceof Shape && $n->radius === 0.0 && $n->radii === null && $n->color === null
+                        && $n->gradient === null && $n->sides() === [0.0, 0.0, 0.0, 0.0]) {
+                        // A transparent frame has no ink of its own; follow the shape's outline.
+                        $this->clip($n);
+                    }
                     $n->shadow($a[2], $a[3], $a[1] * 2, 0, $a[0]?->rgb($env) ?? 0x000000, $a[0]?->alphaIn($env) ?? 0.2);
                     break;
                 case 'opacity':

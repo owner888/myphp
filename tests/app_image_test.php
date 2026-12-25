@@ -120,6 +120,25 @@ same('{"hello":"你好"}', $decoded['locales/zh-Hans.json'], 'UTF-8 JSON entry r
 
 // 4. Mobile blob builder & assembler generation (`libapp.so` ELF / iOS Mach-O).
 $root = dirname(__DIR__);
+$collision = sys_get_temp_dir() . '/myphp-collision-' . getmypid();
+mkdir("$collision/src", 0700, true);
+file_put_contents("$collision/main.php", '<?php');
+file_put_contents("$collision/src/App.php", '<?php class App {}');
+try {
+    foreach (['android', 'ios'] as $os) {
+        try {
+            AppImage::buildMobileBlob($root, $collision, null, $os);
+            check(false, "$os must not replace framework sources");
+        } catch (\RuntimeException $e) {
+            check(str_contains($e->getMessage(), 'collision at src/App.php'), "$os names the conflicting file");
+        }
+    }
+} finally {
+    unlink("$collision/src/App.php");
+    unlink("$collision/main.php");
+    rmdir("$collision/src");
+    rmdir($collision);
+}
 $mobileBlob = AppImage::buildMobileBlob(
     $root,
     "$root/examples/counter-native",

@@ -1,5 +1,11 @@
 # Android and iOS
 
+## Before launch and when packaging
+
+On Android `MyPHP\Device::isDesktop()` is safe before `App::whenReady`. `Device::type()` reports the mobile family until a display is available. Check tablet layout inside `whenReady`. Phone launchers still share a source root; a project file with a bundled framework path such as `src/App.php` stops packaging or live sync with a collision diagnostic. Use a unique path such as `src/Lessons/App.php`; changing only the namespace does not change the bundle path.
+
+Touch `Toggle` places the switch after its label and honors `tint()`. A sheet clips full-size backgrounds to its own corners. Plain vertical `TextField` padding surrounds the editable lines. For buttons or watermarks on native video use [VideoPlayer overlays](ui/video.md).
+
 ## Camera and media
 
 For the phone photo library, `PhotosPicker('Choose', selection: $app->photo, maxDimension: 1280, quality: 0.8)` returns a temporary JPEG, or an array of paths for an array binding. Cancelling leaves the binding unchanged. Omit both options to keep the provider's files. Setting either opts into JPEG conversion with defaults of 2048 pixels on the longest edge and quality 0.85 (0–1). Orientation is normalized and small images are not enlarged. JPEG does not preserve transparency or animation. This option requires image-only filters on iOS or Android. Rebuild the app for the new launcher.

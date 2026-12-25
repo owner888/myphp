@@ -19,6 +19,8 @@ final class Env
     public ?\Weight $weight = null;
     public bool $italic = false, $mono = false, $disabled = false, $underline = false, $strikethrough = false;
     public ?ColorValue $color = null, $tint = null;
+    public LinearGradientView|RadialGradientView|AngularGradientView|null $foregroundGradient = null;
+    public float $lineSpacing = 0, $kerning = 0, $minimumScaleFactor = 1;
     /** @var \ButtonStyle|\Closure(\ButtonStyleConfiguration): View|null */
     public \ButtonStyle|\Closure|null $buttonStyle = null;
     public \ControlSize $controlSize = \ControlSize::regular;

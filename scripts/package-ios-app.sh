@@ -75,7 +75,12 @@ if [ "${MYPHP_IOS_RELEASE:-}" = "1" ]; then
         $proj = $argv[2];
         $entry = $argv[3];
         $excl = $argv[4] !== "" ? explode(":", $argv[4]) : [];
-        $blob = \MyPHP\Native\Build\AppImage::buildMobileBlob($root, $proj, $entry, "ios", $excl);
+        try {
+            $blob = \MyPHP\Native\Build\AppImage::buildMobileBlob($root, $proj, $entry, "ios", $excl);
+        } catch (\RuntimeException $e) {
+            \MyPHP\Logger::error($e->getMessage(), "build");
+            exit(1);
+        }
         file_put_contents($argv[5], $blob);
         file_put_contents($argv[6], \MyPHP\Native\Build\AppImage::assemblySource($argv[5], true));
     ' "${ROOT_DIR}" "${ENTRY_DIR}" "${ENTRY}" "${MYPHP_EXCLUDE:-}" "${APP_IMAGE_BIN}" "${APP_IMAGE_ASM}"
@@ -274,6 +279,10 @@ if [ "${MYPHP_IOS_RELEASE:-}" != "1" ]; then
                     case "$rel" in $pat|*/$pat) skip=1; break ;; esac
                 done
                 [ "$skip" = "1" ] && continue
+            fi
+            if [ -e "${APP_DIR}/$rel" ]; then
+                echo "myphp: mobile bundle collision at $rel; rename the project file" >&2
+                exit 1
             fi
             mkdir -p "$(dirname "${APP_DIR}/$rel")"
             cp "${ENTRY_DIR}/$rel" "${APP_DIR}/$rel"

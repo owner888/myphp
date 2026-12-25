@@ -129,6 +129,9 @@ foreach (['sheet', 'fullScreenCover'] as $kind) {
         same($kind === 'sheet' ? 1 : 0, count($handles), 'a cover never gets a sheet handle');
         $panel = $nodes($h, fn(Node $n) => $n->role === Role::DIALOG)[0];
         $fill = $nodes($h, fn(Node $n) => $n->color === 0x1256ab)[0];
+        if ($kind === 'sheet') {
+            check($panel->clip !== 0 && $panel->radius > 0, "filled sheet cuts its own content at $w");
+        }
         same($h->rect($panel), $h->rect($fill), "$kind content reaches every panel edge at $w");
         if ($kind === 'fullScreenCover') {
             same([0.0, 0.0, (float) $w, (float) $height], $h->rect($panel), "cover fills the window at $w");
@@ -137,3 +140,69 @@ foreach (['sheet', 'fullScreenCover'] as $kind) {
         }
     }
 }
+
+$s = (object) ['value' => "one\ntwo", 'on' => true];
+$img = \MyPHP\UI\Image::fromPixels(1, 1, "\xff\0\0\xff");
+$gradient = LinearGradient(colors: [\Color::red, \Color::blue], startPoint: \UnitPoint::leading, endPoint: \UnitPoint::trailing);
+$h = new Headless(fn() => VStack()(
+    TextField('Notes', $s->value, axis: \Axis::vertical)->textFieldStyle(\TextFieldStyle::plain)->padding(12),
+    Circle()->fill(\Color::blue)->frame(width: 40, height: 40)->shadow(),
+    Image($img)->resizable()->frame(width: 60, height: 48)->clipShape(RoundedRectangle(9))->clipped()->grayscale(1),
+    UnevenRoundedRectangle(1, 2, 3, 4)->fill(\Color::blue)->frame(width: 50, height: 20),
+    Toggle('Example', $s->on)->tint(\Color::rgb(0x884422)),
+    Text('ABC')->foregroundStyle($gradient),
+    Text("X\nY")->lineSpacing(5)->kerning(2),
+    Text('Scale down')->font(\Font::system(20))->lineLimit(1)->minimumScaleFactor(0.6)->frame(width: 35),
+), 320, 680);
+$h->rt->touch = true;
+$h->theme = Theme::phone(false);
+$h->frame(3);
+$area = $nodes($h, fn($n) => $n->kind === Node::TEXTAREA)[0];
+same([32.0, 0.0], [$area->h, $area->padT()], 'plain multiline padding is outside the two line edit box');
+$shadow = $nodes($h, fn($n) => $n->shadows !== [])[0];
+check($shadow->radius >= 20, 'the shadow on a framed circle follows its outline');
+check($nodes($h, fn($n) => $n->image === $img)[0]->gray, 'grayscale reaches the framed image');
+check($nodes($h, fn($n) => $n->radius === 9.0 && $n->clip !== 0) !== [], 'clipped retains the previous corners');
+check($nodes($h, fn($n) => $n->radii === [1.0, 4.0, 3.0, 2.0]) !== [], 'leading and trailing corners map to the renderer');
+$switch = $h->byText('Example');
+check($switch->reverse && $switch->controlTint === 0x884422, 'touch toggle trails its title and uses tint');
+$layout = $h->byText("X\nY")->textLayout();
+same(5.0, $layout->lines[1]->y - $layout->lines[0]->height, 'extra spacing between lines');
+same(2.0, $layout->params->style->letterSpacing, 'kerning reaches the shaping engine');
+$smaller = $h->byText('Scale down')->textLayout()->params->style->fontSize();
+check($smaller >= 12 && $smaller < 20, "shrinks before truncation, no smaller than the floor: $smaller");
+$list = $h->paint();
+$gray = $masks = 0;
+for ($i = 0; $i < $list->n * 16; $i += 16) {
+    $gray += (int) (fmod($list->buf[$i + 9], \MyPHP\UI\DisplayList::KIND_STRIDE) === 12.0);
+    $masks += (int) ($list->buf[$i + 9] === 14.0);
+}
+check($gray > 0, 'bitmap submitted as grayscale');
+check($masks >= 3, 'gradient glyphs submitted as coverage masks');
+
+$path = (new \Path())->moveTo(0, 10)->lineTo(100, 10)->cap(\Path::CAP_BUTT);
+$seen = new \ArrayObject();
+$h = new Headless(fn() => Canvas(static function (\GraphicsContext $g) use ($seen, $gradient, $path): void {
+    $g->withPainter(static function ($p) use ($seen): void {
+        $p->displayList()->pathQuad = static function ($path, $width) use ($seen): array {
+            $seen[] = [$width, $path->cap, $path->dash];
+            return [[0.0, 0.0, 100.0, 20.0, 0, 0]];
+        };
+    });
+    $g->fill(\Path::rect(0, 0, 30, 20), with: RadialGradient(colors: [\Color::red, \Color::blue]));
+    $g->stroke($path, with: $gradient, style: new \StrokeStyle(lineWidth: 6, lineCap: \CGLineCap::round, dash: [3, 5]));
+    $g->stroke($path, with: AngularGradient(colors: [\Color::blue, \Color::green]), lineWidth: 2);
+})->frame(width: 120, height: 60));
+$h->frame();
+$h->paint();
+same(0.0, $seen[0][0], 'radial path fill uses a coverage mask');
+same([6.0, \Path::CAP_ROUND, [3.0, 5.0]], $seen[1], 'stroke style reaches the path rasterizer');
+same([2.0, \Path::CAP_BUTT, []], $seen[2], 'the next stroke still has the original path style');
+
+$h = new Headless(static function (Context $c): void {
+    $c->bottomInset = 56;
+    Content::render(fn() => ScrollView()(LazyVStack()(Text('First'), Text('Last'))), $c);
+    check($c->bottomInset === 0.0 && $c->insetScroll instanceof \MyPHP\UI\ListState, 'lazy stack takes the floating bar inset');
+}, 320, 480);
+$h->frame();
+check($nodes($h, fn($n) => $n->kind === Node::BOX && $n->h === 56.0) !== [], 'inset scrolls after the last real row');

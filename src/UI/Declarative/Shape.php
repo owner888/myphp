@@ -20,6 +20,7 @@ final class Shape extends View
     public function __construct(
         public readonly int $kind,
         public readonly float $cornerRadius = 0,
+        public readonly ?array $corners = null,
     ) {}
 
     public function fill(\Color|ColorValue|LinearGradientView|\MyPHP\UI\LinearGradient $color): static
@@ -54,15 +55,15 @@ final class Shape extends View
 
     protected function build(Context $c, Env $env): ?Node
     {
-        $color = $this->fill ?? ($this->stroke === null ? $env->color ?? new ColorValue(\Color::primary) : null);
+        $color = $this->fill ?? ($this->stroke === null ? $env->foregroundGradient ?? $env->color ?? new ColorValue(\Color::primary) : null);
         $n = $c->attach(new Node(Node::CONTAINER, Node::COLUMN, 0, 0, 0, 0, 1))->alignSelf(Node::STRETCH);
-        if ($color instanceof LinearGradientView || $color instanceof \MyPHP\UI\LinearGradient) { // its colors animate, as a gradient view's
-            $n->linearGradient(self::movingGradient(
+        if ($color !== null && !$color instanceof ColorValue) {
+            $n->gradient = self::movingGradient(
                 $c,
                 $n,
-                $color instanceof LinearGradientView ? $color->toGradient($env) : $color,
+                $color instanceof \MyPHP\UI\LinearGradient ? $color : $color->toGradient($env),
                 $env->animation ?? Transaction::current($c),
-            ));
+            );
         } elseif ($color !== null) {
             $n->background(...self::movingColor(
                 $c,
@@ -95,7 +96,10 @@ final class Shape extends View
     public function clip(Node $n): void
     {
         match ($this->kind) {
-            self::ROUNDED => $n->radius($this->cornerRadius),
+            self::ROUNDED => $this->corners === null ? $n->radius($this->cornerRadius)
+                : $n->radius(...($n->rtl ? [
+                    $this->corners[1], $this->corners[0], $this->corners[3], $this->corners[2],
+                ] : $this->corners)),
             self::CIRCLE, self::CAPSULE, self::ELLIPSE => $n->radius(100_000),
             default => null,
         };

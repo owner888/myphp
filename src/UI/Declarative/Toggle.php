@@ -154,6 +154,7 @@ final class Toggle extends View
             $n->changed = true;
         }
         $n->on = $checked;
+        $n->controlTint = $env->tint?->rgb($env);
         $n->role(Role::CHECK_BOX)->checked($checked);
         return $n;
     }
@@ -187,6 +188,13 @@ final class Toggle extends View
         }
         $n->on = $on;
         $n->fraction = $c->animate($n, 'knob', $on ? 1 : 0, 0.14);
+        $n->controlTint = $env->tint?->rgb($env);
+        if ($c->runtime?->touch) {
+            $n->reverse();
+            if ($label !== '') {
+                View::takeRoom($n, $env->axis, View::FLEX_X);
+            }
+        }
         $n->role(Role::SWITCH)->checked($on);
         return $n;
     }

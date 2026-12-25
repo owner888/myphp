@@ -29,6 +29,8 @@ Desktop micro runtime source builds use StaticPHP 3.0.0 (Zig/glibc on Linux); pr
 
 For unsaved work, put `->onBack($action)` on the destination or `NavigationStack`. It consumes user Back; confirm then call `$path->removeLast()` explicitly. `navigationBarBackButtonHidden()` only hides the chevron. On iOS/Android, `PhotosPicker('Choose', selection: $app->photo, maxDimension: 1280, quality: 0.8)` or image-only `OpenDialogOptions` with the same arguments requests temporary JPEGs. Omit both for original files. iOS native playback uses the Playback audio category, not the ringer. Rebuild existing phone apps after upgrading the launcher.
 
+**UI and diagnostics (2.0.1)**: `myphp dev --no-jit .` or `myphp screenshot --no-jit .` isolates a suspected PHP JIT hang without changing packaged builds. Use `myphp screenshot --delay 0.5 .` for continuous animation; the delay bypasses idle, not a blocked UI thread. On phones, avoid collisions with framework paths (`src/App.php`); the build and hot sync reject them. On Android `Device::isDesktop()` works before ready; check for tablets at ready. See [image phases, drawing and math](references/usage.md#image-phases-drawing-and-math).
+
 ## One UI across window sizes
 
 **Start with the existing view and model, not a second mobile or landscape view.** Choose by navigation intent, not OS:

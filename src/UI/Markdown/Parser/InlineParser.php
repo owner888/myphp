@@ -512,13 +512,14 @@ final class InlineParser
         if (($this->ext & Extensions::DOLLAR_MATH) === 0) {
             return false;
         }
-        // A dollar followed by a space or a digit is money, not math.
+        // Do not heal prices into equations. Numeric starts need a closed expression, not just a currency amount.
         if (
             ($start + 1) >= $len
             || $s[$start + 1] === ' '
             || $s[$start + 1] === "\t"
             || $s[$start + 1] === "\n"
             || Scan::isDigit($s[$start + 1])
+                && preg_match('/\G[0-9.,]+(?:\s*[+*\/=^_<>\\\\-]|[a-zA-Z])[^$\n]*\$/', $s, offset: $start + 1) !== 1
         ) {
             return false;
         }

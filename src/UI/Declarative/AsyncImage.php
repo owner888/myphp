@@ -7,6 +7,7 @@ namespace MyPHP\UI\Declarative;
 use Closure;
 use MyPHP\{App, Http};
 use MyPHP\UI\{Context, Image, Node};
+use MyPHP\UI\Reactive\Observer;
 
 /**
  * AsyncImage, as SwiftUI's: loads a picture from $url over HTTP(S) in a
@@ -19,10 +20,10 @@ final class AsyncImage extends View
 
     /** @var array<string, Image> */
     private static array $cache = [];
-    /** @var array<string, true> */
+    /** @var array<string, \WeakMap<AsyncImageRequest, true>> */
     private static array $loading = [];
-    /** @var array<string, string> */
-    private static array $failed = [];
+    private static int $generation = 0;
+    private readonly ?Closure $phase;
 
     private bool $resizable = false, $fit = false, $fill = false;
 
@@ -32,7 +33,18 @@ final class AsyncImage extends View
         public readonly ?Closure $content = null,
         public readonly ?Closure $placeholder = null,
         public readonly int $maxSize = 1024,
-    ) {}
+        ?Closure $phase = null,
+    ) {
+        // PHP cannot overload content(Image) and content(AsyncImagePhase).
+        if ($phase === null && $content !== null && $placeholder === null) {
+            $param = (new \ReflectionFunction($content))->getParameters()[0] ?? null;
+            $type = $param?->getType();
+            if ($type instanceof \ReflectionNamedType && is_a($type->getName(), AsyncImagePhase::class, true)) {
+                $phase = $content;
+            }
+        }
+        $this->phase = $phase;
+    }
 
     public function resizable(): static
     {
@@ -63,63 +75,150 @@ final class AsyncImage extends View
     public static function clearCache(): void
     {
         self::$cache = [];
-        self::$failed = [];
+        self::$generation++;
     }
 
     protected function build(Context $c, Env $env): ?Node
     {
         $url = trim((string) $this->url);
-        if ($url !== '' && isset(self::$cache[$url])) {
-            $img = self::$cache[$url];
-            $view = $this->content !== null ? ($this->content)(new ImageView($img)) : new ImageView($img);
-            if ($view instanceof ImageView) {
-                if ($this->resizable) {
-                    $view->resizable();
+        $key = self::$generation . ':' . $this->maxSize . ':' . $url;
+        $box = $c->column(0, 0)->center();
+        $rt = $c->runtime;
+        $request = $rt?->local($box->id, static fn() => new AsyncImageRequest(), AsyncImageRequest::class)
+            ?? new AsyncImageRequest();
+        if ($request->key !== $key) {
+            $request->key = $key;
+            $request->reset();
+        }
+        $image = self::$cache[$key] ?? null;
+        if ($image === null && $url !== '') {
+            Observer::track($request, 'phase');
+            if ($request->error === null || isset(self::$loading[$key])) {
+                $request->runtime = $rt === null ? null : \WeakReference::create($rt);
+                $request->cancelRetry();
+                $request->error = null;
+                $this->load($key, $url, $request);
+            }
+        }
+        $view = $image === null ? null : new ImageView($image);
+        if ($this->phase !== null) {
+            $error = $image === null ? $request->error : null;
+            $retry = $error === null ? null : static function () use ($request, $key, $error): void {
+                if ($request->key === $key && $request->error === $error) {
+                    $request->reset();
+                    $request->wake();
                 }
-                if ($this->fit) {
-                    $view->scaledToFit();
+            };
+            $view = ($this->phase)(new AsyncImagePhase($view, $error, $retry));
+        } elseif ($view !== null) {
+            $view = $this->content === null ? $view : ($this->content)($view);
+        } elseif ($this->placeholder !== null) {
+            $view = ($this->placeholder)();
+        } elseif ($url !== '' && $request->error === null) {
+            $c->spinner();
+        }
+        if ($view instanceof ImageView) {
+            if ($this->resizable) {
+                $view->resizable();
+            }
+            if ($this->fit) {
+                $view->scaledToFit();
+            } elseif ($this->fill) {
+                $view->scaledToFill();
+            }
+        }
+        if ($view instanceof View) {
+            $view->render($c, $env->inBox());
+        }
+        $c->end();
+        View::takeRoom($box, $env->axis, $this->resizable ? View::FLEX_X | View::FLEX_Y : View::flexOfKids($box));
+        return $box;
+    }
+
+    private function load(string $key, string $url, AsyncImageRequest $request): void
+    {
+        $pending = isset(self::$loading[$key]);
+        self::$loading[$key] ??= new \WeakMap();
+        self::$loading[$key][$request] = true;
+        if ($pending) {
+            return;
+        }
+        $max = $this->maxSize;
+        $generation = self::$generation;
+        App::go(static function () use ($url, $key, $max, $generation): void {
+            $error = null;
+            try {
+                $r = Http::get($url);
+                if (!$r->ok() || $r->body === '') {
+                    throw new \RuntimeException("Image request failed (HTTP {$r->status})");
                 }
-                if ($this->fill) {
-                    $view->scaledToFill();
+                $image = Image::fromBytes($r->body, $max);
+                if ($generation === self::$generation) {
+                    if (count(self::$cache) >= self::MAX_CACHE) {
+                        array_shift(self::$cache);
+                    }
+                    self::$cache[$key] = $image;
+                }
+            } catch (\Throwable $e) {
+                $error = $e;
+            }
+            $listeners = self::$loading[$key];
+            unset(self::$loading[$key]);
+            foreach ($listeners as $listener => $_) {
+                if ($listener->key === $key) {
+                    $listener->complete($error);
                 }
             }
-            return $view instanceof View ? $view->render($c, $env) : null;
+        });
+    }
+}
+
+/** @internal A failed URL belongs to a mount, never to the shared success cache. */
+final class AsyncImageRequest
+{
+    private const RETRY_DELAYS = [1, 4];
+    public string $key = '';
+    public ?\WeakReference $runtime = null;
+    public ?\Throwable $error = null;
+    private ?int $timer = null;
+    private int $failures = 0;
+
+    public function reset(): void
+    {
+        $this->cancelRetry();
+        $this->error = null;
+        $this->failures = 0;
+    }
+
+    public function cancelRetry(): void
+    {
+        if ($this->timer !== null) {
+            App::cancelTimer($this->timer);
+            $this->timer = null;
         }
-        if ($url !== '' && !isset(self::$loading[$url]) && !isset(self::$failed[$url])) {
-            self::$loading[$url] = true;
-            $rt = $c->runtime === null ? null : \WeakReference::create($c->runtime);
-            $max = $this->maxSize;
-            App::go(static function () use ($url, $max, $rt): void {
-                try {
-                    $r = Http::get($url);
-                    if ($r->ok() && $r->body !== '') {
-                        if (count(self::$cache) >= self::MAX_CACHE) {
-                            array_shift(self::$cache);
-                        }
-                        self::$cache[$url] = Image::fromBytes($r->body, $max);
-                    } else {
-                        self::$failed[$url] = "HTTP {$r->status}";
-                    }
-                } catch (\Throwable $e) {
-                    self::$failed[$url] = $e->getMessage();
-                } finally {
-                    unset(self::$loading[$url]);
-                    $rt?->get()?->requestFrame?->__invoke();
+    }
+
+    public function complete(?\Throwable $error): void
+    {
+        $this->error = $error;
+        if ($error === null) {
+            $this->reset();
+        } elseif (($delay = self::RETRY_DELAYS[$this->failures++] ?? null) !== null) {
+            $weak = \WeakReference::create($this);
+            $this->timer = App::after($delay, static function () use ($weak, $error): void {
+                $request = $weak->get();
+                if ($request !== null && $request->error === $error) {
+                    $request->timer = $request->error = null;
+                    $request->wake();
                 }
             });
         }
-        if ($this->placeholder !== null) {
-            $p = ($this->placeholder)();
-            return $p instanceof View ? $p->render($c, $env) : null;
-        }
-        $box = $c->column(0, 0)->center();
-        if ($url !== '' && !isset(self::$failed[$url])) {
-            $c->spinner();
-        }
-        $c->end();
-        if ($this->resizable) {
-            View::takeRoom($box, $env->axis, View::FLEX_X | View::FLEX_Y);
-        }
-        return $box;
+        $this->wake();
+    }
+
+    public function wake(): void
+    {
+        Observer::trigger($this, 'phase');
+        $this->runtime?->get()?->invalidate();
     }
 }

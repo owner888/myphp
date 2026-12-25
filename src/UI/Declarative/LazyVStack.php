@@ -53,7 +53,16 @@ final class LazyVStack extends View
             \HorizontalAlignment::trailing => Node::END,
             default => Node::CENTER,
         };
-        $n = $c->list($state, count($views), function (int $i) use ($c, $rowEnv, $views, $align): void {
+        $inset = $c->takeBottomInset();
+        if ($inset > 0) {
+            $c->insetScroll = $state;
+        }
+        $count = count($views);
+        $n = $c->list($state, $count + (int) ($inset > 0), function (int $i) use ($c, $rowEnv, $views, $align, $count, $inset): void {
+            if ($i === $count) {
+                $c->box(0, $inset, 0)->color = null;
+                return;
+            }
             $row = $views[$i]->render($c, $rowEnv);
             if ($row !== null && $row->self !== Node::STRETCH) {
                 $row->alignSelf($align);

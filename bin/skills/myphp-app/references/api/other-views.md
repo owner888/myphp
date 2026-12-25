@@ -1,13 +1,11 @@
 # other-views
 
-Generated for MyPHP 2.0.0. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
+Generated for MyPHP 2.0.1. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
 
 ## Global functions (`src/UI/Declarative/declarations.php`)
 - `function Accordion(mixed &$selection = D\Accordion::UNBOUND, bool $exclusive = true): D\Accordion;` — An accordion of DisclosureGroups in a bordered box, optionally keeping only one open at a time ($exclusive).
 - `function AngularGradient( array $colors = [], UnitPoint $center = UnitPoint::center, float $angle = 90, array $stops = [], ): D\AngularGradientView;` — A conic (angular) gradient view: AngularGradient(colors: [Color::red, Color::blue, Color::red], center: UnitPoint::center).
-- `function AsyncImage( ?string $url, float $scale = 1.0, ?Closure $content = null, ?Closure $placeholder = null, ): D\AsyncImage;` — A picture loaded from $url over HTTP(S) in a fiber and cached in memory: AsyncImage('https://…').
 - `function Avatar(string $name, ?UIImage $image = null): D\Control;` — A circle of a person's $image, or their initials on a color of their name: Avatar('Ada Lovelace').
-- `function Canvas(Closure $renderer): D\Canvas;` — What $renderer draws in a GraphicsContext of the size it is given, as SwiftUI's Canvas; it takes the room.
 - `function CanvasBoard( array $strokes = [], array $shapes = [], array $liveStroke = [], ?array $liveShape = null, int $liveColor = 0x2563eb, float $liveWidth = 3.0, bool $showGrid = true, ): D\CanvasBoard;` — GPU-drawn vector canvas board (dot grid, freehand strokes, arrows, and rounded boxes).
 - `function Capsule(): D\Shape;`
 - `function Circle(): D\Shape;`
@@ -47,7 +45,7 @@ Generated for MyPHP 2.0.0. Do not edit generated declarations. `D\` = `MyPHP\UI\
 - `function SpringKeyframe(float $to, float $duration = 0.5, ?MyPHP\UI\Animation $spring = null): D\Keyframe;` — To $to on a spring, for $duration seconds.
 - `function SpriteView(MyPHP\Plugins\Game\Game $scene, ?Closure $overlay = null): D\Representable;` — A game of the Game plugin, its scene, taking the room it is given, as SwiftUI's SpriteView(scene:).
 - `function String(string $localized, ?string $locale = null, mixed ...$placeholders): string;`
-- `function TabAction( string $title, Closure $action, SVG|UIImage|null $image = null, ?string $systemImage = null, ?TabRole $role = TabRole::prominentInline, float $imageSize = 24, bool $showsBackground = false, ): D\Tab;`
+- `function TabAction( string $title, Closure $action, SVG|UIImage|null $image = null, ?string $systemImage = null, ?TabRole $role = TabRole::prominentInline, float $imageSize = 24, bool $showsBackground = false, float $lift = 12, ): D\Tab;`
 - `function TerminalView(MyPHP\Plugins\Terminal\Terminal $terminal): D\Representable;` — A terminal of the Terminal plugin, taking the room it is given.
 - `function TimelineView(bool $paused = false, array|Closure|null $explicit = null): D\TimelineView;`
 - `function Toast(string $title, ?string $systemImage = null, ?string $subtitle = null): D\Toast;` — Floating Toast notification pill (SF symbol badge + title + optional subtitle).
@@ -63,13 +61,6 @@ Generated for MyPHP 2.0.0. Do not edit generated declarations. `D\` = `MyPHP\UI\
 ## `MyPHP\UI\Declarative\AngularGradientView` (`src/UI/Declarative/AngularGradientView.php:10`)
 AngularGradient, as SwiftUI's: fills its room with a conic gradient around $center.
 - `public function toGradient(Env $env): ConicGradient;`
-
-## `MyPHP\UI\Declarative\AsyncImage` (`src/UI/Declarative/AsyncImage.php:16`)
-- `public function aspectRatio(\ContentMode $contentMode = \ContentMode::fit): static;`
-- `public static function clearCache(): void;` — Clears the in-memory image cache.
-- `public function resizable(): static;`
-- `public function scaledToFill(): static;`
-- `public function scaledToFit(): static;`
 
 ## `MyPHP\UI\Declarative\CanvasBoard` (`src/UI/Declarative/CanvasBoard.php:15`)
 GPU-drawn vector canvas board (dot grid, freehand strokes, arrows, and rounded boxes).
@@ -120,11 +111,6 @@ RotateGesture, as SwiftUI's: tracks two-finger rotation changes; onChanged and o
 - `public function onChanged(Closure $action): static;`
 - `public function onEnded(Closure $action): static;`
 
-## `MyPHP\UI\Declarative\Shape` (`src/UI/Declarative/Shape.php:13`)
-A shape, as SwiftUI's: a view that fills the room it is given with its foreground color, or ->fill(), ->stroke(); and what clipShape() clips to.
-- `public function fill(\Color|ColorValue|LinearGradientView|\MyPHP\UI\LinearGradient $color): static;`
-- `public function stroke( \Color|ColorValue|LinearGradientView|\MyPHP\UI\LinearGradient|\MyPHP\UI\ConicGradient $color, float $lineWidth = 1, ?StrokeStyle $style = null, ): static;` — Outlines it $lineWidth wide, or as $style says: dashed, with dashes.
-
 ## `MyPHP\UI\Declarative\TimelineView` (`src/UI/Declarative/TimelineView.php:17`)
 - `public function __invoke(Closure $content): static;`
 
@@ -139,7 +125,6 @@ ZoomableView (Flutter's InteractiveViewer / SwiftUI zoomable image container): w
 ## Referenced enum cases
 - `Axis`: horizontal, vertical
 - `Color`: primary, secondary, accentColor, background, separator, systemBackground, secondarySystemBackground, systemGroupedBackground, secondarySystemGroupedBackground, tertiarySystemBackground, tertiarySystemGroupedBackground, label, secondaryLabel, link, systemGray, systemGray2, systemGray3, systemGray4, systemGray5, systemGray6, red, orange, yellow, green, mint, teal, cyan, blue, indigo, purple, pink, brown, gray, white, black, clear, labelColor, secondaryLabelColor, tertiaryLabelColor, quaternaryLabelColor, quinaryLabelColor, textColor, placeholderTextColor, selectedTextColor, textBackgroundColor, selectedTextBackgroundColor, keyboardFocusIndicatorColor, unemphasizedSelectedTextColor, unemphasizedSelectedTextBackgroundColor, linkColor, separatorColor, selectedContentBackgroundColor, unemphasizedSelectedContentBackgroundColor, selectedMenuItemTextColor, gridColor, headerTextColor, controlAccentColor, controlColor, controlBackgroundColor, controlTextColor, disabledControlTextColor, selectedControlColor, selectedControlTextColor, alternateSelectedControlTextColor, windowBackgroundColor, windowFrameTextColor, underPageBackgroundColor, findHighlightColor, highlightColor, shadowColor, systemFillColor, secondarySystemFillColor, tertiarySystemFillColor, quaternarySystemFillColor, quinarySystemFillColor
-- `ContentMode`: fit, fill
 - `HorizontalAlignment`: leading, center, trailing
 - `TabRole`: search, prominent, prominentInline
 - `UnitCurve`: linear, easeIn, easeOut, easeInOut

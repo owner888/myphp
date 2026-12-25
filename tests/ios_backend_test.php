@@ -51,6 +51,15 @@ use MyPHP\UI\{Content, TextState};
         Device::isDesktop() && !Device::isMobile() && !Device::isPad() && !Device::isTv() && !Device::isTouch(),
         'Desktop predicates',
     );
+    $platform = getenv('MYPHP_PLATFORM');
+    putenv('MYPHP_PLATFORM=android');
+    try {
+        if (!\MyPHP\App::isReady()) {
+            check(!Device::isDesktop() && Device::type() === DeviceType::Mobile, 'Android before a display exists');
+        }
+    } finally {
+        putenv($platform === false ? 'MYPHP_PLATFORM' : "MYPHP_PLATFORM=$platform");
+    }
     Device::setType(DeviceType::Mobile);
     check(Device::isMobile() && Device::isTouch() && !Device::isDesktop() && !Device::isPad(), 'Mobile predicates');
     Device::setType(DeviceType::Pad);

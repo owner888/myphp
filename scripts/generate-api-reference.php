@@ -214,7 +214,7 @@ foreach ([
     'GeometryProxy',
     'Animation',
     'AnyTransition',
-    'StrokeStyle',
+    'AsyncImagePhase', 'GraphicsContext', 'StrokeStyle',
 ] as $alias) {
     if (class_exists($alias) || enum_exists($alias)) {
         $aliases[$alias] = new ReflectionClass($alias)->getName();
@@ -300,9 +300,9 @@ $groups = [
         'Binding Observer MyPHP\\UI\\Reactive\\State MyPHP\\UI\\Content',
     ],
     'layout' => [
-        'VStack HStack ZStack Spacer Divider Group GroupBox GeometryReader ScrollView LazyVGrid LazyHGrid Grid GridRow HSplitView VSplitView Text Image Label',
-        'frame padding background foregroundStyle font fontWeight lineLimit truncationMode fixedSize resizable scaledToFit scaledToFill aspectRatio opacity alignmentGuide',
-        'GridItem GeometryProxy Animation AnyTransition',
+        'VStack HStack ZStack Spacer Divider Group GroupBox GeometryReader ScrollView LazyVGrid LazyHGrid Grid GridRow HSplitView VSplitView Text Image AsyncImage Label Canvas UnevenRoundedRectangle',
+        'frame padding background foregroundStyle font fontWeight lineLimit lineSpacing kerning minimumScaleFactor truncationMode fixedSize resizable scaledToFit scaledToFill aspectRatio opacity alignmentGuide',
+        'GridItem GeometryProxy Animation AnyTransition AsyncImagePhase GraphicsContext',
     ],
     'dialogs' => [
         'Button Menu DisclosureGroup SecureField TextField',

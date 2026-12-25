@@ -36,27 +36,57 @@ final class GraphicsContext
         $this->painter->transform(\MyPHP\UI\Transform::translation($this->r[0], $this->r[1]), 0, 0, $draw);
     }
 
-    /** Fills $path with $with, a color. */
-    public function fill(Path $path, \Color|ColorValue $with): void
-    {
-        $c = ColorValue::of($with);
-        $this->local(fn() => $this->painter->fillPath(
-            $path,
-            $c->rgb($this->env),
-            $c->alphaIn($this->env) * $this->opacity,
-        ));
+    public function fill(
+        Path $path,
+        \Color|ColorValue|LinearGradientView|RadialGradientView|AngularGradientView $with,
+    ): void {
+        $this->paintPath($path, $with, 0.0);
     }
 
-    /** Strokes $path $lineWidth points wide with $with, a color. */
-    public function stroke(Path $path, \Color|ColorValue $with, float $lineWidth = 1): void
-    {
-        $c = ColorValue::of($with);
-        $this->local(fn() => $this->painter->strokePath(
-            $path,
-            $lineWidth,
-            $c->rgb($this->env),
-            $c->alphaIn($this->env) * $this->opacity,
-        ));
+    /** A StrokeStyle affects only this stroke, not another use of the same path. */
+    public function stroke(
+        Path $path,
+        \Color|ColorValue|LinearGradientView|RadialGradientView|AngularGradientView $with,
+        float $lineWidth = 1,
+        ?StrokeStyle $style = null,
+    ): void {
+        $lineWidth = $style?->lineWidth ?? $lineWidth;
+        if ($lineWidth <= 0) {
+            return;
+        }
+        if ($style !== null) {
+            $path = clone $path;
+            $path->cap(match ($style->lineCap) {
+                \CGLineCap::butt => Path::CAP_BUTT,
+                \CGLineCap::round => Path::CAP_ROUND,
+                \CGLineCap::square => Path::CAP_SQUARE,
+            })->join(match ($style->lineJoin) {
+                \CGLineJoin::miter => Path::JOIN_MITER,
+                \CGLineJoin::round => Path::JOIN_ROUND,
+                \CGLineJoin::bevel => Path::JOIN_BEVEL,
+            })->miterLimit($style->miterLimit)->dash($style->dashPhase, ...$style->dash);
+        }
+        $this->paintPath($path, $with, $lineWidth);
+    }
+
+    private function paintPath(
+        Path $path,
+        \Color|ColorValue|LinearGradientView|RadialGradientView|AngularGradientView $with,
+        float $width,
+    ): void {
+        $this->local(function () use ($path, $with, $width): void {
+            if ($with instanceof \Color || $with instanceof ColorValue) {
+                $c = ColorValue::of($with);
+                $alpha = $c->alphaIn($this->env) * $this->opacity;
+                if ($width > 0) {
+                    $this->painter->strokePath($path, $width, $c->rgb($this->env), $alpha);
+                } else {
+                    $this->painter->fillPath($path, $c->rgb($this->env), $alpha);
+                }
+            } else {
+                $this->painter->pathPaint($path, $width, $with->toGradient($this->env), $this->opacity);
+            }
+        });
     }
 
     /** Draws what $draw(Painter $p, array $box) paints, $box the canvas's in the window, as the engine's draw functions get theirs. */

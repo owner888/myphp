@@ -55,6 +55,8 @@ final class ViewState
     public ?Closure $fade = null;
     /** The context of the build under way, null between builds: kept, it and the tree it built would hold this state (a cycle when the runtime lets the state go). */
     private ?Context $c = null;
+    /** @var array<int, array{string, ?InlineObject}> */
+    private array $formulas = [];
 
     public function __construct()
     {
@@ -131,6 +133,7 @@ final class ViewState
         $c->end();
         $st->c = null; // what the build reached is let go: the tree, and the footnotes' numbering bound to this state
         $st->sb->notes = null;
+        $st->sb->math = null;
         if ($revealing || $st->reveal->fading()) {
             $c->runtime?->animationFrame();
         }
@@ -154,6 +157,7 @@ final class ViewState
         if ($k !== $this->thKey) {
             $this->th = $th;
             $this->thKey = $k;
+            $this->formulas = [];
             $this->paras = [];
             foreach ($this->codes as $cs) {
                 $cs->chunks = [];
@@ -166,6 +170,7 @@ final class ViewState
     /** Drops what the view made of its blocks. */
     private function forget(): void
     {
+        $this->formulas = [];
         $this->paras = [];
         $this->codes = [];
         $this->tables = [];
@@ -292,6 +297,18 @@ final class ViewState
                     return $box;
                 }
                 $box = $this->scrollHorizontal()->alignSelf(Node::STRETCH);
+                if (($this->formulas[$i][0] ?? null) !== $tex) {
+                    $this->formulas[$i] = [$tex, Formula::layout($c->metrics(), $tex, $th->fontSize, $th->text)];
+                }
+                $formula = $this->formulas[$i][1];
+                if ($formula !== null) {
+                    $el = $c->column()->size($formula->width, $formula->height + $formula->depth)
+                        ->draw($formula->draw)->margin(0, Node::AUTO)->label($tex);
+                    $c->end();
+                    $this->note($el->id, $i, 0);
+                    $c->end();
+                    return $box;
+                }
                 $el = $c
                     ->text($tex)
                     ->font($th->codeFont)
@@ -379,9 +396,14 @@ final class ViewState
         $sb->block = $i;
         $sb->fade = $this->fade;
         $sb->notes = $this->noteNumber(...);
-        $sb->math = $this->o->inlineMath;
+        $sb->math = $this->o->inlineMath ?? $this->formula(...);
         $sb->build($p, $base);
         return $p;
+    }
+
+    private function formula(string $tex, float $size): ?InlineObject
+    {
+        return Formula::layout($this->c->metrics(), $tex, $size, $this->th->text);
     }
 
     /** Builds the text of block $i: a paragraph, a heading or a cell. */

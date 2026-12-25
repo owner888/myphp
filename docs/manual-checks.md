@@ -7,6 +7,12 @@ not that a person sees or hears the right thing. Each check says how to
 run it and what should happen; tick it once it does, or note what did
 instead.
 
+## Study pages and screenshots
+
+- [ ] Capture long `ScrollView` / `LazyVStack` question pages with vertical plain inputs and `onBack`, with and without `--no-jit`; record PHP build, first blocked stack and page if the JIT stall returns. Compare `--delay 0.5` on continuous animation with a regular idle capture.
+- [ ] Interrupt image loading, retry manually, reconnect and remount. Replace a failed URL while another window is loading it. Check bottom-bar clearance, all sheet corners, field padding, gradients and switch alignment on a phone and tablet.
+- [ ] On Android confirm pre-ready desktop detection, tablet classification at ready, and a single warning for an unknown system symbol. Verify a conflicting project path stops packaging and live sync without replacing framework PHP.
+
 ## Shared player (tests/fixtures/avplayer)
 
 - [ ] Play across 1 s; seek forward past it, back, then play again. Check exactly two crossings, none from seeks, and one notification per natural end. Replace a source while buffering, cancel a token, unmount and remount, verify no duplicate deliveries. JVM-only clock check: compile the Android template's `BoundaryClock.java` with `tests/testdata/BoundaryClockTest.java` to a temporary class directory and run `java -ea -cp <dir> com.owner888.myphp.BoundaryClockTest`.

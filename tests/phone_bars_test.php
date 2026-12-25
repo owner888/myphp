@@ -72,6 +72,11 @@ $phone = static function ($middle) use ($app): Headless {
     return $h;
 };
 $bounds = static fn(Headless $h, Node $n) => $h->rt->worldOf($n->id)->bounds(...$h->rect($n));
+foreach ([0.0, 6.0, 24.0] as $lift) {
+    $h = $phone(TabAction('Raised', $action, image: $bitmap, lift: $lift));
+    $button = $h->byLabel('Raised');
+    same($lift, $h->rect($button)[1] - $bounds($h, $button)[1], 'lift moves artwork with its hit target');
+}
 foreach ([18.0, 56.0, 64.0] as $size) {
     $h = $phone(TabAction('Photo', $action, image: $bitmap, imageSize: $size));
     $button = $h->byLabel('Photo');

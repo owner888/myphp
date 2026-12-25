@@ -351,6 +351,9 @@ final class AppImage
                         $i18nDirs[dirname($rel)] = true;
                     }
                     $dest = $abs === $entryAbs ? 'app.php' : $rel;
+                    if (isset($files[$dest])) {
+                        throw new \RuntimeException("myphp: mobile bundle collision at $dest; rename project file $rel");
+                    }
                     $files[$dest] = self::compactPhp($raw);
                 }
                 if (is_file($entryAbs) && !isset($files['app.php'])) {
@@ -360,6 +363,9 @@ final class AppImage
                     $dirPath = $d === '.' ? $projDir : "$projDir/$d";
                     foreach (glob("$dirPath/*.json") ?: [] as $jf) {
                         $jRel = ($d === '.' ? '' : "$d/") . basename($jf);
+                        if (isset($files[$jRel])) {
+                            throw new \RuntimeException("myphp: mobile bundle collision at $jRel; move the project catalog");
+                        }
                         $files[$jRel] = (string) file_get_contents($jf);
                     }
                 }

@@ -342,14 +342,14 @@ final class Layout
             $n->kind === Node::TEXT
             && $n->metrics !== null
             && (
-                $n->ts !== null || $n->maxLines > 0 || $n->noWrap || ($selects =
+                $n->ts !== null || $n->lineSpacing > 0 || $n->minimumScaleFactor < 1 || $n->maxLines > 0 || $n->noWrap || ($selects =
                     ($n->scope !== 0 || $n->selectable)
                     && !$n->unselectable
                     && !$n->focusable
                     && $n->url === null)
             )
         ) {
-            if ($n->maxLines > 0 || $n->noWrap || ($selects ?? false) || $n->textStyle()->needsLayout()) { // selected text is laid out to find its runes
+            if ($n->lineSpacing > 0 || $n->minimumScaleFactor < 1 || $n->maxLines > 0 || $n->noWrap || ($selects ?? false) || $n->textStyle()->needsLayout()) { // selected text is laid out to find its runes
                 [$ow, $oh] = $n->metrics->measure($n->text ?? '', $n->fontSize, $n->style); // as text() measured it
                 $n->toRich(); // laid out by the text system, as rich text is
                 $l = $n->textLayout();

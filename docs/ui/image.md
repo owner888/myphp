@@ -1,5 +1,20 @@
 # Image
 
+## Remote images and retry
+
+Use a typed `AsyncImagePhase` content closure, or the explicit `phase:` equivalent for an untyped closure. With no URL the phase is `empty`. Set `$url` to an HTTPS image URL to load. `image` and `error` are nullable. Only successful images are cached; a new mount can try again. A mounted image retries after 1 and 4 seconds. `retry()` is a MyPHP extension for immediate user retry. The image-only `content` plus `placeholder` form still works.
+
+```php
+$url = null;
+$view = fn() => AsyncImage(url: $url, content: fn(AsyncImagePhase $phase) => match ($phase->state) {
+    AsyncImagePhase::success => $phase->image->resizable()->scaledToFit(),
+    AsyncImagePhase::failure => Button('Retry', fn() => $phase->retry()),
+    AsyncImagePhase::empty => ProgressView(),
+})->frame(width: 160, height: 90);
+```
+
+`grayscale(1)` also works after a frame. Android maps the following additional system names and warns once per unknown name in development: `arrow.up`, `arrow.down`, `arrow.uturn.backward`, `goforward`, `stop.fill`, `paperplane.fill`, `shippingbox`, `photo.badge.exclamationmark`, `book`, `book.fill`, `trophy`, `trophy.fill`, `rosette`, `medal.fill`, `gift.fill`, `mappin.circle`, `envelope`, `message`, `questionmark.bubble`.
+
 `Image()` shows a picture, as SwiftUI's: an `Image` (decoded once, outside
 the view), an `SVG`, a file, or one of the system's symbols. It shows at its
 own size; `->resizable()` makes it fill the box `->frame()` gives it, and

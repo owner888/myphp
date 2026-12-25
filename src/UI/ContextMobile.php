@@ -389,7 +389,7 @@ trait ContextMobile
      * true) is apart at the bar's end, a circle of glass 56 wide holding its
      * icon, as iOS 27's TabRole.prominent (iOS 26's search tab); minimized,
      * it stays. Not the reference implementation's.
-     * @param list<array{0: SVG|Closure(int): Image|null, 1: string, 2?: bool, 3?: ?Closure, 4?: bool, 5?: float, 6?: bool}> $items icon, label, apart, action, raised, icon size, accent disk
+     * @param list<array{0: SVG|Closure(int): Image|null, 1: string, 2?: bool, 3?: ?Closure, 4?: bool, 5?: float, 6?: bool, 7?: float}> $items icon, label, apart, action, raised, icon size, accent disk, lift
      */
     public function tabBar(
         array $items,
@@ -465,7 +465,7 @@ trait ContextMobile
             if ($raised) {
                 // Keep the tap target at least as tall as the artwork without resizing the bar.
                 $diameter = max(48.0, $size);
-                $tab->alignSelf(Node::CENTER)->height($diameter)->translate(0, -12);
+                $tab->alignSelf(Node::CENTER)->height($diameter)->translate(0, -($items[$i][7] ?? 12));
                 $color = $t->text;
                 if ($disk) {
                     $this->column(0, 0)->size($diameter, $diameter)->radius($diameter / 2)
@@ -841,7 +841,9 @@ trait ContextMobile
                 ($rt?->touch ?? false) && !$cover && !$flush && !$tablet && $kbd <= 0.0
                     ? ($detents === [] ? 1.0 : min(1.0, $visDown / 30.0))
                     : 0.0;
-            if (!$tablet) {
+            if ($tablet && !$cover) {
+                $float = 1.0; // The bottom of a centered page sheet is visible too.
+            } elseif (!$tablet) {
                 $panel->margin(0, 8 * $float, 8 * $float, 8 * $float);
             }
             $corner = $cornerRadius ?? ($rt?->touch ?? false ? 32.0 : 10.0);
@@ -856,6 +858,7 @@ trait ContextMobile
             if ($cover) {
                 $panel->background($t->background);
             } else {
+                $panel->radius($corner, $corner, $corner * $float, $corner * $float)->clip();
                 $panel->draw(static function (Painter $pt, array $r) use ($corner, $float, $flush): void {
                     $dl = $pt->displayList();
                     $radii = [$corner, $corner, $corner * $float, $corner * $float];

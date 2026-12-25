@@ -815,9 +815,9 @@ final class Painter
         $this->pathPaint($path, $width, $g);
     }
 
-    private function pathPaint(Path $path, float $width, LinearGradient|ConicGradient $g): void
+    public function pathPaint(Path $path, float $width, LinearGradient|RadialGradient|ConicGradient $g, float $opacity = 1.0): void
     {
-        [$paint, $c1, $a1, $c2, $a2, , $stops] = self::gradientPaint($g, 1.0, 1.0, 1.0);
+        [$paint, $c1, $a1, $c2, $a2, , $stops] = self::gradientPaint($g, 1.0, 1.0, $opacity);
         $this->list->pathGradient(
             $path,
             $width,
@@ -1778,8 +1778,14 @@ final class Painter
                 $list->rect($n->x, $n->y, $n->w, $n->h, $t->accent, $n->alpha, $n->radius);
             } // corners each its own: rows chosen together, one block
         }
+        if ($n->textGradient !== null) {
+            $list->glyphGradient = [
+                $n->x, $n->y, ...self::gradientPaint($n->textGradient, $n->w, $n->h, 1.0),
+            ];
+        }
         if ($n->kind === Node::RICH) {
-            self::paintRich($n, $list, $text, $t, $rt); // over its box (a background, a border, a radius), the text inside it with it
+            self::paintRich($n, $list, $text, $t, $rt);
+            $list->glyphGradient = null; // over its box (a background, a border, a radius), the text inside it with it
             return;
         }
         if ($n->text !== null) {
@@ -1870,6 +1876,9 @@ final class Painter
             if ($n->strike) {
                 $list->rect($x, $y + ($text->ascent($n->fontSize, $n->style) * 0.65), $room, 1.0, $n->fg, $ink);
             }
+        }
+        if ($n->textGradient !== null) {
+            $list->glyphGradient = null;
         }
         if ($n->draw !== null) {
             if (
@@ -2544,7 +2553,7 @@ final class Painter
         $hovered = $rt?->hovered($n->id) ?? false;
         $pressed = ($rt?->isTouchFlashing($n->id) ?? false) || $hovered && ($rt?->input->mouseDown ?? false);
         if ($n->on || $n->mixed) {
-            $list->rect($x, $y, $box, $box, $pressed ? $t->accentPressed : $t->accent, 1.0, $radius);
+            $list->rect($x, $y, $box, $box, $n->controlTint ?? ($pressed ? $t->accentPressed : $t->accent), 1.0, $radius);
             if ($n->mixed) { // a bar: some of a group checked
                 $list->rect($x + ($box * 0.25), $y + ($box / 2) - 1, $box * 0.5, 2, $t->accentText, 1.0, 1.0);
             } elseif ($n->kind === Node::RADIO) {
@@ -2669,11 +2678,11 @@ final class Painter
                 $th / 2,
             );
             if ($n->fraction > 0) {
-                $list->rect($sx, $y, $tw, $th, $t->success, $n->fraction, $th / 2);
+                $list->rect($sx, $y, $tw, $th, $n->controlTint ?? $t->success, $n->fraction, $th / 2);
             }
         } else {
             $offColor = Theme::mix($t->border, $t->text, $pressed ? 0.28 : 0.15);
-            $onColor = $pressed ? $t->accentPressed : $t->accent;
+            $onColor = $n->controlTint ?? ($pressed ? $t->accentPressed : $t->accent);
             $list->rect($sx, $y, $tw, $th, Theme::mix($offColor, $onColor, $n->fraction), 1.0, $th / 2);
         }
         $stretch = $pressed ? $t->space(0.75) : 0.0;

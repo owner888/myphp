@@ -29,7 +29,22 @@ final class Symbols implements Platform\Symbols
 
     public function exists(string $name): bool
     {
-        return isset(MaterialSymbols::NAMES[$name]);
+        $known = isset(MaterialSymbols::NAMES[$name]);
+        if (!$known && \MyPHP\App::isDev()) {
+            $this->warnMissing($name);
+        }
+        return $known;
+    }
+
+    private function warnMissing(string $name): void
+    {
+        if (!isset($this->told[$name])) {
+            $this->told[$name] = true;
+            Logger::warn(
+                "the system symbol \"$name\" draws empty on Android: no Material Symbol is mapped to it (Android\\MaterialSymbols::NAMES)",
+                'android',
+            );
+        }
     }
 
     public function draw(string $name, float $size, float $weight, int $rgb, float $scale): array
@@ -37,13 +52,7 @@ final class Symbols implements Platform\Symbols
         $px = max(1, (int) round($size * $scale));
         $icon = MaterialSymbols::NAMES[$name] ?? null;
         if ($icon === null) {
-            if (!isset($this->told[$name])) {
-                $this->told[$name] = true;
-                Logger::warn(
-                    "the system symbol \"$name\" draws empty on Android: no Material Symbol is mapped to it (Android\\MaterialSymbols::NAMES)",
-                    'android',
-                );
-            }
+            $this->warnMissing($name);
             return [$px, $px, str_repeat("\0", $px * $px * 4)];
         }
         if (!isset($this->docs[$icon])) {

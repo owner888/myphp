@@ -867,7 +867,10 @@ final class Window implements Platform\Window, Platform\NativeTips
     /** A PNG of native UI as it is. */
     public function capture(): string
     {
-        [$frame, $w, $h] = $this->lastFrame(); // BGRA, premultiplied, rows top down
+        // A timed capture may run with no display-link ticks (locked or occluded).
+        [$frame, $w, $h] = getenv('MYPHP_TIMED_CAPTURE') === '1'
+            ? Backend::metal()->drawOffscreen($this->view)
+            : $this->lastFrame(); // BGRA, premultiplied, rows top down
         return \MyPHP\Native\ImageIO::pngFromBGRA($frame, $w, $h);
     }
 
