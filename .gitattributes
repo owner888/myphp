@@ -3,4 +3,6 @@
 /AGENTS.md export-ignore
 /docs export-ignore
 /examples export-ignore
-/tests export-ignore
+# Both app templates load this harness from the installed framework.
+/tests/* export-ignore
+/tests/Headless.php -export-ignore

@@ -44,6 +44,15 @@ jobs:
           php -r 'exit(PHP_VERSION_ID >= 80400 && extension_loaded("ffi") ? 0 : 1);'
       - name: Development reload and API preflight
         run: sh scripts/check-dev-preflight.sh
+      - name: Test starter apps against the distribution archive
+        run: |
+          dist=$(mktemp -d)
+          git archive HEAD | tar -x -C "$dist"
+          test ! -e "$dist/tests/run.php"
+          for template in native 3d; do
+            php "$dist/bin/myphp" init -template "$template" "$dist/app-$template"
+            (cd "$dist/app-$template" && php "$dist/bin/myphp" test)
+          done
       - name: PHP tests
         run: php -d ffi.enable=1 tests/run.php
       - name: Platform scripts syntax & permission check

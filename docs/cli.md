@@ -403,6 +403,12 @@ with FFI on and `$MYPHP_HOME` this MyPHP (or the checkout `myphp.json`'s
 `framework` names), which the project's `boot.php` and its tests load the
 framework from. It fails when one of them does.
 
+The generated `tests/ui_test.php` loads `tests/Headless.php` from the framework,
+not the app. If a global Composer install such as v2.0.1 is missing that file,
+install Git and run `composer global reinstall --prefer-source owner888/myphp`.
+This keeps the installed version. Run `myphp test` again in the same project;
+there is no need to recreate it.
+
 ## One MyPHP for every project
 
 MyPHP is installed once on a machine, as the Flutter SDK is, and need not be

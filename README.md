@@ -289,6 +289,7 @@ scrolling; frames are only built when something changes.
 
 ```sh
 myphp init my-app                  # a 2D SwiftUI project (-template 3d for a 5-platform 3D SceneView project)
+myphp test                         # run the generated headless tests from inside the project
 myphp doctor                       # the toolchain: PHP, the NDK, Xcode, adb, the phone runtimes
 myphp devices                      # phones over adb, and the simulators
 myphp emulators --launch <id>      # starts an Android emulator or the iOS Simulator (--create makes one)
@@ -700,6 +701,7 @@ Android 支持按可见矩形裁剪、同步 Activity 生命周期及键盘焦�
 
 ```sh
 myphp init my-app                  # 2D SwiftUI 原生项目（-template 3d 创建 5 平台 3D SceneView 项目）
+myphp test                         # 在项目目录中运行生成的无头测试
 myphp doctor                       # 检查工具链：PHP、NDK、Xcode、adb、手机运行时
 myphp devices                      # adb 连着的手机和模拟器
 myphp emulators --launch <id>      # 启动 Android 模拟器或 iOS 模拟器（--create 新建一个）

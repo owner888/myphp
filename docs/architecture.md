@@ -8,6 +8,10 @@ The planned real-device frame profiler is tracked in the [device performance han
 
 Keep the project's own name in source-facing documentation, examples, CLI output and diagnostics. `App::use()` reserves only `myphp`; a valid ordinary plugin name has no historical restriction. The shader compiler's internal-symbol conflict message uses MyPHP, including the exact expected diagnostic in its compressed oracle. The branding test checks tracked files and shader fixtures, while leaving legal attribution intact.
 
+## Shipping the headless test harness (CLI-3)
+
+The native and 3D starters both require `$MYPHP_HOME/tests/Headless.php`. A checkout contains it, but `export-ignore` on `/tests` pruned the entire directory before Git could consider any exception. Exclude `/tests/*` instead and clear `export-ignore` for the harness alone. This preserves the path expected by existing apps without shipping the framework suite or fixtures. CI runs both starter tests with the archived CLI so checkout-only files cannot mask a packaging regression.
+
 ## UI, images and developer tools (UI-201)
 
 `--no-jit` overrides the PHP directive in the desktop child only, including the dev launcher fingerprint. `--delay` measures from window setup, skips idle and web settling, and draws the requested Mac window offscreen rather than reading a stale ring slot on a locked screen. It cannot rescue PHP already hung in the first draw. Phone packaging and live sync check the destination before writing into the shared source tree. Android reports the mobile family before it can distinguish a tablet; desktop classification has no display dependency.

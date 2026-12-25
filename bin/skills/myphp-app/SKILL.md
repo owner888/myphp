@@ -181,7 +181,7 @@ Ordinary desktop `myphp run` sets `MYPHP_HOME` to the resolved framework checkou
 
 1. `myphp fmt` — formats modified PHP files with `mago` (`myphp fmt <file ...>` or `myphp fmt --check`); respects project `mago.toml` or uses MyPHP's declarative-view defaults.
 2. `myphp analyze` — checks `php -l`, view hot-reload rules, Swift/PHP typos, and SwiftUI hints (must report **0 errors, 0 hints**).
-3. `myphp test` — runs headless `tests/*_test.php`:
+3. `myphp test` — runs headless `tests/*_test.php`. The generated test loads `tests/Headless.php` from `MYPHP_HOME`, not from the app. If a global Composer archive lacks it, use `composer global reinstall --prefer-source owner888/myphp` with Git installed, then retry:
    ```php
    $h = new Headless(Content::file(__DIR__ . '/../view.php', $state)->view, 960, 680);
    $h->frame();
