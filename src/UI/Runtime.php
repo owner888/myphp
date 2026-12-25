@@ -1209,11 +1209,13 @@ final class Runtime
                 unset($this->locals[$id]);
             }
         }
-        foreach ($this->lifecycles as $id => $_) { // a view gone: its onDisappear (Declarative\Lifecycle's destructor)
-            if (!isset($this->rects[$id]) && !$this->keptAlive($id)) {
+        // History retains local state, not an appearance or a running view task.
+        foreach ($this->lifecycles as $id => $life) {
+            if (!isset($this->rects[$id]) || $life->leaving) {
                 unset($this->lifecycles[$id]);
             }
         }
+        unset($life); // release the last removed lifecycle here too
         foreach ($this->blurLayers as $id => $_) {
             if (!isset($this->rects[$id])) {
                 unset($this->blurLayers[$id]);

@@ -8,6 +8,8 @@ $view = fn() => ScrollView()(
 );
 ```
 
+`Markdown($text)->font(Font::system(18, Weight::medium))` sets body size and weight for both complete and streaming text. `fontWeight()` overrides the base weight. Headings and strong spans keep their own theme weights.
+
 ## Streaming LLM replies
 
 `Markdown` is built for language model replies that stream in token by token: pass `streaming: true` while tokens are arriving, and `streaming: false` once complete. Only the outermost open block is re-parsed on each token ($O(1)$ per token regardless of document length), half-written syntax (`**bol`, unclosed code fences, partial links) renders as what it will become without flashing raw markers, and the user can select and copy text across blocks while the stream is still running.

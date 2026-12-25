@@ -31,11 +31,10 @@ final class Presentation
             case 'fullScreen':
                 $views = ($this->content)(); // closed too: what goes down as it closes
                 $first = is_array($views) ? $views[0] ?? null : $views;
-                $detents = $this->kind === 'fullScreen'
-                    ? [\PresentationDetent::height($c->height)]
-                    : ($first instanceof View ? $first->sheetDetents ?? [] : []); // the content's presentationDetents, as SwiftUI's
-                $disabled = $this->kind === 'fullScreen' || $first instanceof View && $first->dismissDisabled;
-                $large = $c->height - ($this->kind === 'fullScreen' ? 0.0 : $c->windowSafeArea[0] + 10);
+                $cover = $this->kind === 'fullScreen';
+                $detents = !$cover && $first instanceof View ? $first->sheetDetents ?? [] : [];
+                $disabled = $cover || $first instanceof View && $first->dismissDisabled;
+                $large = $c->height - $c->windowSafeArea[0] - 10;
                 $flush =
                     $this->kind === 'sheet'
                     && ($c->runtime?->touch ?? false)
@@ -77,6 +76,8 @@ final class Presentation
                     $first instanceof View ? $first->sheetCornerRadius : null,
                     $first instanceof View ? $first->sheetGrabber : null,
                     $flush,
+                    cover: $cover,
+                    inset: false,
                 ); // the content's presentationCornerRadius and presentationDragIndicator
                 break;
             case 'alert':

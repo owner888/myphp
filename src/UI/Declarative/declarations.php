@@ -1356,7 +1356,13 @@ function TextEditor(
         ), true);
     } // $options: its placeholder, ⌘K's link command, its look // rich text, as SwiftUI's TextEditor of an AttributedString: its toolbar formats through $document
     if ($buffer !== null) {
-        return new D\Representable(static fn(MyPHP\UI\Context $c) => $c->textAreaBuffer($buffer, '', 0, 0), true);
+        return new D\Representable(
+            static fn(MyPHP\UI\Context $c, D\Env $env) => $env->textFieldStyle === TextFieldStyle::plain
+                ? $c->textAreaBufferBase($buffer)
+                : $c->textAreaBuffer($buffer, '', 0, 0),
+            fills: true,
+            withEnvironment: true,
+        );
     }
     $text ??= '';
     return new D\TextField('', $text, null, false, false, true);
@@ -2038,9 +2044,12 @@ function DiffView(MyPHP\UI\Editor\DiffState $diff): D\Representable
  */
 function Markdown(string $text, ?MyPHP\UI\Markdown\Options $options = null, bool $streaming = false): D\Representable
 {
-    return new D\Representable(static fn(MyPHP\UI\Context $c) => $streaming
-        ? MyPHP\UI\Markdown\Markdown::stream($c, $text, $options)
-        : MyPHP\UI\Markdown\Markdown::view($c, $text, $options));
+    return new D\Representable(
+        static fn(MyPHP\UI\Context $c, D\Env $env) => MyPHP\UI\Markdown\ViewState::build(
+            $c, $text, $options, $streaming, $env,
+        ),
+        withEnvironment: true,
+    );
 }
 
 /** An invisible view taking no room, as SwiftUI's EmptyView. */

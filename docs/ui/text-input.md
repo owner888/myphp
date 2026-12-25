@@ -19,6 +19,8 @@ $view = fn() => Form()(
 
 ## Styles, multi-line fields and modifiers
 
+`TextFieldStyle::plain` removes the fill, border and built-in padding from vertical fields and plain-text `TextEditor` views (string or `TextBuffer`). Add your own padding if needed. Vertical fields still wrap and respect `lineLimit`.
+
 - **`axis: Axis::vertical`** on `TextField` makes it grow vertically with its lines up to `->lineLimit($maxLines, reservesSpace: $bool)`, as a chat composer's input field (see [`examples/markdown-chat`](../../examples/markdown-chat)).
 - **`->textFieldStyle(TextFieldStyle::roundedBorder)`** (the default) or **`TextFieldStyle::plain`** (borderless, for custom pill or toolbar search fields). `->font(Font::system(13, Weight::medium))` uses the actual medium face, with the same size/weight for measured text, caret and paint.
 - **`->textInputSuggestions($items)`** shows an autocomplete popup filtered as the user types ([suggestions](autocomplete.md)).

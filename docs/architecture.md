@@ -8,6 +8,18 @@ The planned real-device frame profiler is tracked in the [device performance han
 
 Keep the project's own name in source-facing documentation, examples, CLI output and diagnostics. `App::use()` reserves only `myphp`; a valid ordinary plugin name has no historical restriction. The shader compiler's internal-symbol conflict message uses MyPHP, including the exact expected diagnostic in its compressed oracle. The branding test checks tracked files and shader fixtures, while leaving legal attribution intact.
 
+## Declarative presentation and text regressions (UI-219-02)
+
+Fast text passed only node alpha to the glyph painter. Compose the local or inherited foreground alpha with node alpha before drawing glyphs, decorations or numeric transitions; the display list separately composes view opacity. The rich one-line transition calls the same painter.
+
+A cover expressed as a large detent was clamped below the status bar and became a centered page sheet on tablets. Give it the window bounds and no sheet chrome. Declarative sheets let content own padding, with a handle over custom content; keep keyboard and detent clearance separate from margins and retain the engine helper's inset default.
+
+Vertical fields chose the boxed textarea before testing the plain style. Measure wrapping and reserved lines without those insets for plain fields. Plain text editors use the unstyled area builders for both strings and buffers.
+
+The router keeps local state in history, not appearances. End the lifecycle of a removed page or one rendered inert for a slide; ignore inert previews so cancelled swipes do not start tasks. Key the navigation content independently of the title bar whose presence is learned during a build.
+
+Markdown paragraphs snapshot the parent style during construction. Pass the declarative environment to built-in adapters that need it, without changing user Representable callback arguments. Apply weight before building children and resolve size before caching spans. Explicit heading and strong weights still win.
+
 ## Test the timer snapshot separately from its budget (RUN-LOOP-04)
 
 The v1.219.0 release runner saw only `first` where the test expected `first, third`. A five-millisecond delay inside the first callback reproduced exactly that result, followed by `first, third, next, resumed` at the next wake. Production correctly yielded. For the cancellation and exception-isolation assertions give the snapshot a nonbinding budget with headroom for the monotonic clock and drain the notification continuations. Keep the independent zero-budget tests of yielding, rearming, cancellation and FIFO. Do not increase the production frame slice for a test.

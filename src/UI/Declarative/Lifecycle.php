@@ -19,6 +19,8 @@ final class Lifecycle
     /** @var list<Closure> */
     private array $gone = [];
     private bool $noted = false;
+    /** @internal Painted for a transition or swipe preview, not the active route. */
+    public bool $leaving = false;
     /** @var array<int, ViewTask> by modifier position */
     private array $tasks = [];
     /** @var array<int, mixed> the values onChange() saw last, by its place among the view's */
@@ -73,10 +75,17 @@ final class Lifecycle
     /** Appear/disappear once per node; a task also restarts when its id changes. @internal */
     public static function note(Context $c, Node $node, array $events): void
     {
+        if ($c->isInert()) {
+            if (isset($c->runtime->lifecycles[$node->id])) {
+                $c->runtime->lifecycles[$node->id]->leaving = true;
+            }
+            return;
+        }
         $self = self::of($c, $node);
         if ($self === null) {
             return;
         }
+        $self->leaving = false;
         $first = !$self->noted;
         $self->noted = true;
         foreach ($events as $index => [$kind, $action]) {

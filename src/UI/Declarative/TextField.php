@@ -200,7 +200,7 @@ final class TextField extends View
                 && $env->formRow
                 && $touch; // in a phone's form, as SwiftUI's on iOS: no box, the row is the field
             $n = match (true) {
-                $this->editor => $c->textarea($state, '', 0, 0),
+                $this->editor => $plain ? $c->textAreaBase($state) : $c->textarea($state, '', 0, 0),
                 $this->search => $c->searchField($state, 0),
                 $this->suggestions !== null => $c->autocomplete($state, $this->suggestions, $placeholder, 0),
                 $this->vertical => $c->textarea(
@@ -211,6 +211,7 @@ final class TextField extends View
                     null,
                     $env->linesReserved ? $env->lineLimit ?? 1 : 1,
                     $env->lineLimit ?? 8,
+                    plain: $plain,
                 ), // growing with its lines to lineLimit's
                 $plain => $c->textInputBase($state),
                 default => $c->input($state, $placeholder, $labeled ? 240 : 0),

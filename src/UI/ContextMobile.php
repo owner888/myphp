@@ -699,7 +699,7 @@ trait ContextMobile
      * dimmed window, as a UISheetPresentationController's: the panel is as
      * high as what $fn builds, at most the window less the safe area's top
      * and 10 points, its top corners rounded 10, a grabber over the
-     * content, which is padded 16 and keeps out of the safe area's bottom.
+     * content. The content owns its padding. A full-screen cover instead fills the window without sheet chrome.
      * What is behind it is inert. A tap outside or Escape sets $open
      * false, which dismissed() reports. With $detents, heights in points
      * (UISheetPresentationController's detents, SwiftUI's
@@ -714,7 +714,7 @@ trait ContextMobile
      * otherwise (SwiftUI's presentationCornerRadius), null the system's;
      * $grabber shows the grabber or not (presentationDragIndicator), null
      * as the system does: on a phone's sheet, not on a page sheet. $flush: what it holds is a NavigationStack or a list,
-     * which fills the sheet to its edges, as UIKit's, on the sheet's own (elevated) gray, not inset 16. With detents the
+     * which fills the sheet to its edges, as UIKit's, on the sheet's own (elevated) gray. With detents the
      * sheet moves as one piece as it is dragged, its content laid out at the largest height and its bottom, which the
      * window cuts, kept clear by what the settled detent leaves under the window. Not the reference implementation's.
      * @param list<float> $detents
@@ -727,6 +727,8 @@ trait ContextMobile
         ?float $cornerRadius = null,
         ?bool $grabber = null,
         bool $flush = false,
+        bool $cover = false,
+        bool $inset = true,
     ): ?Node {
         $t = $this->theme;
         $rt = $this->runtime;
@@ -734,7 +736,7 @@ trait ContextMobile
         $gone = false;
         $shown = $open;
         $key = 'sheet' . $this->sheets++; // each sheet of the frame its own, open or closed: two (one going, one coming) do not share a state
-        $tablet = ($rt?->touch ?? false) && $this->tabsPlacement() !== self::TABS_BOTTOM;
+        $tablet = !$cover && ($rt?->touch ?? false) && $this->tabsPlacement() !== self::TABS_BOTTOM;
         if ($tablet) {
             $detents = [];
         } // a page sheet has no detents
@@ -753,6 +755,8 @@ trait ContextMobile
             $cornerRadius,
             $grabber,
             $flush,
+            $cover,
+            $inset,
         ): void {
             $this->key($key);
             $rise = $rt?->motions[$this->upcomingId()]['rise'] ?? null;
@@ -762,7 +766,7 @@ trait ContextMobile
             }
             $kbd = !$tablet ? max(0.0, $this->keyboard) : 0.0;
             $back = $this->column(0, 0, 0, 0x000000)->at(0, 0)->size($this->width, $this->height)->justify(Node::END);
-            if ($detents === [] && $kbd > 0) {
+            if (!$cover && $detents === [] && $kbd > 0) {
                 $back->padding(0, 0, $kbd, 0);
             }
             if ($shown) {
@@ -772,7 +776,9 @@ trait ContextMobile
             } // going down, the window under it takes the pointer again
             $large = max(120.0, $this->height - $this->windowSafeArea[0] - 10 - ($detents === [] ? $kbd : 0.0));
             $panel = $this->column(0, 0)->alignSelf(Node::STRETCH)->maxHeight($large)->role(Role::DIALOG);
-            if ($tablet) { // iPadOS's page sheet: centered, as high as the window less 40 under its top
+            if ($cover) {
+                $panel->minHeight($this->height)->maxHeight($this->height);
+            } elseif ($tablet) { // iPadOS's page sheet: centered, as high as the window less 40 under its top
                 $page = $this->height - $this->windowSafeArea[0] - 40 - max($this->windowSafeArea[2], 20.0);
                 $back->justify(Node::CENTER)->alignItems(Node::CENTER);
                 $panel
@@ -823,7 +829,7 @@ trait ContextMobile
             $lift = $detents !== [] ? min($down, $kbd) : 0.0; // when the software keyboard rises over a partial detent sheet, lift it clear of the keyboard
             $visDown = max(0.0, $down - $lift);
             $float =
-                ($rt?->touch ?? false) && !$flush && !$tablet && $kbd <= 0.0
+                ($rt?->touch ?? false) && !$cover && !$flush && !$tablet && $kbd <= 0.0
                     ? ($detents === [] ? 1.0 : min(1.0, $visDown / 30.0))
                     : 0.0;
             if (!$tablet) {
@@ -838,59 +844,60 @@ trait ContextMobile
             $slideH = $tablet ? $this->height : max(1.0, $h - $visDown); // travel only the visible height so partial-detent sheets animate over the full duration instead of flying off in ~130 ms
             $panel->translate(0, ((1 - $p) * $slideH) - $lift); // rises from below the window
             $back->alpha = 0.4 * $p; // the window dims as it rises
-            $panel->draw(static function (Painter $pt, array $r) use ($corner, $float, $flush): void {
-                $dl = $pt->displayList();
-                $radii = [$corner, $corner, $corner * $float, $corner * $float];
-                $dark = $pt->theme()->dark;
-                $bg = $flush
-                    ? ($dark ? 0x1c1c1e : 0xf2f2f7)
-                    : ($dark ? $pt->theme()->surface : $pt->theme()->background);
-                $dl->shadow($r[0], $r[1], $r[2], $r[3], 0x000000, $dark ? 0.45 : 0.18, $corner, 28.0, 0.0, 8.0);
-                $dl->box(
-                    $r[0],
-                    $r[1],
-                    $r[2],
-                    $r[3],
-                    $radii,
-                    $bg,
-                    1.0,
-                    [1.0, $float > 0 ? 1.0 : 0.0, $float > 0 ? 1.0 : 0.0, $float > 0 ? 1.0 : 0.0],
-                    $dark ? 0xffffff : 0x000000,
-                    $dark ? 0.12 : 0.06,
-                );
-            });
-            if ($grabber ?? !$tablet) { // a page sheet has none, unless asked for
-                $this->column(0, 0)->alignSelf(Node::STRETCH)->alignItems(Node::CENTER)->padding(8, 0, 4, 0)->shrink(0);
-                $g = $this->box(36, 5, $t->textMuted)->radius(2.5);
-                $g->alpha = 0.5; // the grabber
-                $this->end();
-            }
-            if ($flush) { // a stack or a list: to the sheet's edges, its bottom clear of what the window or keyboard cuts
-                $this
-                    ->column(0, 0, 1)
-                    ->alignSelf(Node::STRETCH)
-                    ->padding(0, 0, max($rest - $lift, $kbd), 0);
+            if ($cover) {
+                $panel->background($t->background);
             } else {
-                $this
-                    ->column(16, $t->space(2), 1)
-                    ->alignSelf(Node::STRETCH)
-                    ->padding(
-                        $tablet ? 20 : 16,
-                        $tablet ? 20 : 16,
-                        $tablet ? 20 : 16 + ($kbd > 0 ? 0.0 : max(0.0, $this->windowSafeArea[2] - (8 * $float))),
-                        $tablet ? 20 : 16,
+                $panel->draw(static function (Painter $pt, array $r) use ($corner, $float, $flush): void {
+                    $dl = $pt->displayList();
+                    $radii = [$corner, $corner, $corner * $float, $corner * $float];
+                    $dark = $pt->theme()->dark;
+                    $bg = $flush
+                        ? ($dark ? 0x1c1c1e : 0xf2f2f7)
+                        : ($dark ? $pt->theme()->surface : $pt->theme()->background);
+                    $dl->shadow($r[0], $r[1], $r[2], $r[3], 0x000000, $dark ? 0.45 : 0.18, $corner, 28.0, 0.0, 8.0);
+                    $dl->box(
+                        $r[0],
+                        $r[1],
+                        $r[2],
+                        $r[3],
+                        $radii,
+                        $bg,
+                        1.0,
+                        [1.0, $float > 0 ? 1.0 : 0.0, $float > 0 ? 1.0 : 0.0, $float > 0 ? 1.0 : 0.0],
+                        $dark ? 0xffffff : 0x000000,
+                        $dark ? 0.12 : 0.06,
                     );
+                });
+            }
+            $showGrabber = !$cover && ($grabber ?? !$tablet);
+            $inset = $inset && !$flush && !$cover; // legacy engine sheets; declarative content owns its padding
+            if ($showGrabber && ($flush || $inset)) {
+                $this->sheetHandle(false);
+            }
+            $content = $this->column(0, $flush ? 0 : $t->space(2), 1)->alignSelf(Node::STRETCH);
+            if ($inset) {
+                $pad = $tablet ? 20 : 16;
+                $bottom = $tablet || $kbd > 0 ? 0.0 : max(0.0, $this->windowSafeArea[2] - (8 * $float));
+                $content->padding($pad, $pad, $pad + $bottom, $pad);
+            } else {
+                $content->padding(0, 0, max($rest - $lift, $cover || $detents !== [] ? $kbd : 0.0), 0);
             }
             $savedKbd = $this->keyboard;
-            if ($kbd > 0) {
-                $this->keyboard = 0.0;
-            } // the sheet already lifted/padded above the keyboard: inner stacks/forms must not subtract it a second time
+            $savedSafe = $this->safeArea;
+            $this->keyboard = 0.0;
+            if ($cover) {
+                $this->safeArea = $this->windowSafeArea;
+            }
             try {
                 $fn();
             } finally {
                 $this->keyboard = $savedKbd;
+                $this->safeArea = $savedSafe;
             }
             $this->end();
+            if ($showGrabber && !$flush && !$inset) {
+                $this->sheetHandle(true);
+            }
             $this->end();
             $this->end();
         });
@@ -905,6 +912,16 @@ trait ContextMobile
             $back->dismissed = true;
         }
         return $back;
+    }
+
+    private function sheetHandle(bool $overlay): void
+    {
+        $row = $this->column(0, 0)->alignSelf(Node::STRETCH)->alignItems(Node::CENTER)->padding(8, 0, 4, 0)->shrink(0);
+        if ($overlay) {
+            $row->absolute()->top(0)->start(0)->end(0)->passThrough();
+        }
+        $this->box(36, 5, $this->theme->textMuted)->radius(2.5)->alpha = 0.5;
+        $this->end();
     }
 
     /**

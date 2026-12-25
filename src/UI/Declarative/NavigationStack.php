@@ -103,7 +103,8 @@ final class NavigationStack extends View
                 $leadingItems === [] ? null : $renderItems($leadingItems),
                 $env->androidBarGlass,
             );
-        $c->safeArea(function () use ($c, $env, $backdrop): void {
+        // The bar may appear on the second pass, once the page has supplied its title.
+        $c->key('navigation-content')->safeArea(function () use ($c, $env, $backdrop): void {
             $this->router->view($c, function (Route $r) use ($c, $env, $backdrop): void {
                 $e = $env->with([
                     'route' => $r,

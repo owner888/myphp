@@ -20,11 +20,13 @@ final class Representable extends View
     public function __construct(
         public readonly Closure $make,
         public readonly bool $fills = false,
+        /** @internal Built-in controls that need inherited styles before they create children. */
+        private readonly bool $withEnvironment = false,
     ) {}
 
     protected function build(Context $c, Env $env): ?Node
     {
-        $n = ($this->make)($c);
+        $n = $this->withEnvironment ? ($this->make)($c, $env) : ($this->make)($c);
         $env->font?->apply($n);
         if ($env->mono) {
             $n->font('monospace');

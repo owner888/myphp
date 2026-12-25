@@ -7313,6 +7313,7 @@ final class Context
         ?float $size = null,
         int $minLines = 0,
         int $maxLines = 0,
+        bool $plain = false,
     ): Node {
         $t = $this->theme;
         $state->multiline = true;
@@ -7320,11 +7321,11 @@ final class Context
         if ($maxLines > 0) { // as high as its lines, between min and max: wrapped at the width it had last frame when it grows
             $id = $this->nextId(Node::TEXTAREA);
             $w = $width > 0 ? $width : $this->runtime?->rectOf($id)[2] ?? $this->width;
-            $lines = $state->layout($this->metrics, $size, $w - (2 * Runtime::FIELD_INSET));
+            $lines = $state->layout($this->metrics, $size, $plain ? $w : $w - (2 * Runtime::FIELD_INSET));
             $lines->measureFirst($maxLines); // the lines past those it shows need not be wrapped, as the reference implementation's wrappedHeight
             $height = max(
                 $height,
-                (max($minLines, min($maxLines, $lines->count())) * $lines->lineHeight) + (2 * Runtime::FIELD_INSET_Y),
+                (max($minLines, min($maxLines, $lines->count())) * $lines->lineHeight) + ($plain ? 0 : 2 * Runtime::FIELD_INSET_Y),
             );
         }
         $n = $this->add(
@@ -7337,12 +7338,15 @@ final class Context
                 $height,
                 $this->growsAlong($width, $height),
                 $placeholder,
-                $t->surface,
+                $plain ? null : $t->surface,
                 $size,
                 $t->text,
             ),
         );
-        $n->padding($t->space(1.5), $t->space(2.5))->radius($t->radius)->border(); // the reference implementation's textInput: a call after these styles it differently
+        $n->bare = $plain;
+        if (!$plain) {
+            $n->padding($t->space(1.5), $t->space(2.5))->radius($t->radius)->border();
+        }
         $n->edit = $state;
         $n->changed = $state->editedSinceBuilt(); // typed, deleted, pasted or undone in since the last build
         $n->metrics = $this->metrics; // a style of its own (fontSize()) measures its line again in layout

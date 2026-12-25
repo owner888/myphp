@@ -25,6 +25,8 @@ they are, with or without a translation in the strings:
 
 ## Style
 
+`Text('Note')->foregroundStyle(Color::black->opacity(0.3))` draws at 30% opacity even on the regular single-line path. A separate `->opacity(0.5)` multiplies that to 15%; it also dims the rest of the view.
+
 `->font(Font::headline)` sets a text style: `largeTitle`, `title`,
 `title2`, `title3`, `headline`, `subheadline`, `body`, `callout`,
 `footnote`, `caption`, `caption2`, at the platform's size for each and

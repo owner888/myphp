@@ -1841,6 +1841,7 @@ final class Painter
                     }
                 }
             }
+            $ink = $n->alpha * ($n->ts?->alpha ?? $n->inherit?->alpha ?? 1.0);
             $tsAlign = ($n->ts ?? $n->inherit)?->align ?? Node::START;
             if (
                 $n->kind === Node::TEXT
@@ -1859,15 +1860,15 @@ final class Painter
                 $n->content === null
                 || $rt === null
                 || $n->kind !== Node::TEXT
-                || !self::contentText($n, $list, $text, $shown, $x, $y, $rt)
+                || !self::contentText($n, $list, $text, $shown, $x, $y, $ink, $rt)
             ) {
-                $text->paint($list, $shown, $n->fontSize, $x, $y, $n->fg, $n->alpha, $n->style);
+                $text->paint($list, $shown, $n->fontSize, $x, $y, $n->fg, $ink, $n->style);
             }
             if ($n->underline) {
-                $list->rect($x, $y + $text->ascent($n->fontSize, $n->style) + 1, $room, 1.0, $n->fg);
+                $list->rect($x, $y + $text->ascent($n->fontSize, $n->style) + 1, $room, 1.0, $n->fg, $ink);
             }
             if ($n->strike) {
-                $list->rect($x, $y + ($text->ascent($n->fontSize, $n->style) * 0.65), $room, 1.0, $n->fg);
+                $list->rect($x, $y + ($text->ascent($n->fontSize, $n->style) * 0.65), $room, 1.0, $n->fg, $ink);
             }
         }
         if ($n->draw !== null) {
@@ -2747,6 +2748,7 @@ final class Painter
         string $shown,
         float $x,
         float $y,
+        float $ink,
         Runtime $rt,
     ): bool {
         [$r, $k, $changing] = $rt->contentStep($n, $x, $y, $n->fg);
@@ -2759,9 +2761,9 @@ final class Painter
         $style = $n->style;
         if (!$n->content->numeric || $r->still || str_contains($old, "\n") || str_contains($shown, "\n")) {
             $list->setOpacity($saved * (1 - $k));
-            $text->paint($list, $old, $size, $r->oldX, $r->oldY, $r->oldColor, $n->alpha, $style);
+            $text->paint($list, $old, $size, $r->oldX, $r->oldY, $r->oldColor, $ink, $style);
             $list->setOpacity($saved * $k);
-            $text->paint($list, $shown, $size, $x, $y, $n->fg, $n->alpha, $style);
+            $text->paint($list, $shown, $size, $x, $y, $n->fg, $ink, $style);
             $list->setOpacity($saved);
             return true;
         }
@@ -2805,7 +2807,7 @@ final class Painter
         };
         // What stays: the start, and the end, sliding to where it goes.
         if ($pre > 0) {
-            $band($x - $far, $x + $curPre, fn() => $text->paint($list, $b, $size, $x, $y, $n->fg, $n->alpha, $style));
+            $band($x - $far, $x + $curPre, fn() => $text->paint($list, $b, $size, $x, $y, $n->fg, $ink, $style));
         }
         $dx = ($oldSuf - $curSuf) * (1 - $k);
         if ($suf > 0) {
@@ -2816,7 +2818,7 @@ final class Painter
                 $x + $dx,
                 $y,
                 $n->fg,
-                $n->alpha,
+                $ink,
                 $style,
             ));
         }
@@ -2829,7 +2831,7 @@ final class Painter
             $x,
             $y - ($dir * $h * 0.6 * $k),
             $r->oldColor,
-            $n->alpha,
+            $ink,
             $style,
         ));
         $list->setOpacity($saved * $k);
@@ -2840,7 +2842,7 @@ final class Painter
             $x,
             $y + ($dir * $h * 0.6 * (1 - $k)),
             $n->fg,
-            $n->alpha,
+            $ink,
             $style,
         ));
         $list->setOpacity($saved);
@@ -2980,6 +2982,7 @@ final class Painter
                 $n->spans[0]->text,
                 $x + $line->x,
                 $y + $line->y,
+                ($n->spans[0]->alpha ?? $ts->alpha ?? 1.0) * $n->alpha,
                 $rt,
             );
         }

@@ -63,8 +63,13 @@ final class ViewState
     }
 
     /** Builds the view of $src in $c. */
-    public static function build(Context $c, string $src, ?Options $o, bool $streaming): Node
-    {
+    public static function build(
+        Context $c,
+        string $src,
+        ?Options $o,
+        bool $streaming,
+        ?\MyPHP\UI\Declarative\Env $env = null,
+    ): Node {
         static $defaults = null;
         $o ??= $defaults ??= new Options();
         $root = $c->column();
@@ -78,7 +83,12 @@ final class ViewState
             $st->ext = $ext;
             $st->paras = [];
         }
-        $st->theme($c);
+        // Paragraphs snapshot inherited styles as they are built, before Representable returns.
+        $env?->font?->apply($root);
+        if ($env?->weight !== null) {
+            $root->fontWeight($env->weight->value);
+        }
+        $st->theme($c, $root->ts?->size);
         $th = $st->th;
         $now = $c->runtime?->now ?? hrtime(true);
         [$shown, $revealing] = $st->reveal->step($now, $src, $streaming, $o->reveal);
@@ -128,7 +138,7 @@ final class ViewState
     }
 
     /** Resolves the theme of the frame. */
-    private function theme(Context $c): void
+    private function theme(Context $c, ?float $size): void
     {
         $key = serialize($c->theme);
         if ($this->def === null || $this->uiTh !== $key) {
@@ -136,6 +146,10 @@ final class ViewState
             $this->def = Theme::defaultTheme($c->theme);
         }
         $th = Theme::resolve($this->o->theme, $this->def);
+        if ($size !== null && $th->fontSize !== $size) {
+            $th = clone $th; // never mutate the default shared by subsequent frames
+            $th->fontSize = $size;
+        }
         $k = $th->key();
         if ($k !== $this->thKey) {
             $this->th = $th;

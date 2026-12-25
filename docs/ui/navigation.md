@@ -69,6 +69,8 @@ window's toolbar.
 
 ## Pages keep their state
 
+Attach `onAppear` and `onDisappear` to the **page**, not the surrounding `NavigationStack`, which stays on screen. Leaving a page ends its appearance and cancels its view tasks; going back starts them again. A cancelled edge swipe only previews the previous page and does not trigger its appearance.
+
 A page keeps the state of its views while it is in the history, ten pages
 either way (`Router::KEPT_PAGES`): going back to one finds it scrolled
 where it was, with its text and the keyboard focus where they were. A path
