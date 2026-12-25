@@ -86,6 +86,18 @@ final class PhonePlayer implements SurfaceHolder.Callback, MediaController.Media
                 .setOnAudioFocusChangeListener(change -> { if (!closed && change < 0) pause(); }).build();
     }
 
+    // Capabilities only. Neither MediaPlayer nor the display tells us which decoder is active.
+    private static JSONArray hardwareCodecs() {
+        Set<String> mimes = new LinkedHashSet<>();
+        for (MediaCodecInfo info : new MediaCodecList(MediaCodecList.REGULAR_CODECS).getCodecInfos()) {
+            if (info.isEncoder() || !info.isHardwareAccelerated()) continue;
+            for (String type : info.getSupportedTypes()) {
+                if (type.startsWith("video/")) mimes.add(type.toLowerCase(Locale.ROOT));
+            }
+        }
+        return new JSONArray(mimes);
+    }
+
     private static JSONArray hdrModes(MyphpActivity a) {
         JSONArray modes = new JSONArray();
         // The active display's advertised types, not a claim about the selected stream or codec.
@@ -124,13 +136,59 @@ final class PhonePlayer implements SurfaceHolder.Callback, MediaController.Media
         event("failed", message);
     }
 
+    private void prepared() {
+        if (closed || failed) return;
+        ready = true;
+        event("ready", null);
+    }
+
+    // Confirm an audio-only result independently before falling back. Never probe remote URLs
+    // or open a second decoder. A Matroska container might really contain only audio.
+    private void checkLocalVideo(String source) {
+        for (MediaPlayer.TrackInfo track : player.getTrackInfo()) {
+            if (track.getTrackType() == MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_VIDEO) {
+                prepared();
+                return;
+            }
+        }
+        java.util.concurrent.ForkJoinPool.commonPool().execute(() -> {
+            try (java.io.FileInputStream input = new java.io.FileInputStream(source)) {
+                MediaExtractor extractor = new MediaExtractor();
+                try {
+                    extractor.setDataSource(input.getFD());
+                    for (int i = 0; i < extractor.getTrackCount(); ++i) {
+                        String mime = extractor.getTrackFormat(i).getString(MediaFormat.KEY_MIME);
+                        if (mime != null && mime.startsWith("video/")) {
+                            main.post(() -> fail("MediaPlayer could not prepare the video track"));
+                            return;
+                        }
+                    }
+                } finally { extractor.release(); }
+            } catch (java.io.IOException | RuntimeException e) {
+                main.post(() -> {
+                    if (!closed && !failed) PhoneMedia.send(PhoneMedia.object("id", id,
+                        "warning", "Could not verify local video tracks; keeping the prepared player"));
+                });
+            }
+            main.post(this::prepared);
+        });
+    }
+
     private void open(JSONObject req) throws Exception {
+        String source = req.getString("source");
+        boolean alternate = req.optBoolean("hasFallback");
         player.setOnBufferingUpdateListener((p, percent) -> buffered = percent);
         player.setOnErrorListener((p, what, extra) -> { fail("MediaPlayer error " + what + "/" + extra); return true; });
         player.setOnPreparedListener(p -> {
             if (closed || failed) return;
-            ready = true;
-            event("ready", null);
+            if (alternate && source.startsWith("/") && p.getVideoWidth() == 0) {
+                String path = source.toLowerCase(Locale.ROOT);
+                if (path.endsWith(".mkv") || path.endsWith(".webm")) {
+                    checkLocalVideo(source);
+                    return;
+                }
+            }
+            prepared();
         });
         player.setOnSeekCompleteListener(p -> {
             if (closed || failed) return;
@@ -149,7 +207,11 @@ final class PhonePlayer implements SurfaceHolder.Callback, MediaController.Media
             event("ended", null);
         });
         player.setOnInfoListener((p, what, extra) -> {
-            if (!ready || closed || failed) return false;
+            if (closed || failed) return false;
+            if (alternate && (what == MediaPlayer.MEDIA_INFO_VIDEO_NOT_PLAYING || what == MediaPlayer.MEDIA_INFO_AUDIO_NOT_PLAYING)) {
+                fail("MediaPlayer cannot play a media track (" + what + ")");
+                return true;
+            }
             if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) displayed = true;
             if (what == MediaPlayer.MEDIA_INFO_BUFFERING_START || what == MediaPlayer.MEDIA_INFO_BUFFERING_END) {
                 buffering = what == MediaPlayer.MEDIA_INFO_BUFFERING_START;
@@ -177,7 +239,6 @@ final class PhonePlayer implements SurfaceHolder.Callback, MediaController.Media
             openScoped(req);
             return;
         }
-        String source = req.getString("source");
         if (req.has("userAgent")) {
             player.setDataSource(app, android.net.Uri.parse(source),
                 Collections.singletonMap("User-Agent", req.getString("userAgent")));
@@ -395,8 +456,13 @@ final class PhonePlayer implements SurfaceHolder.Callback, MediaController.Media
         }
     }
 
+    private boolean displayReady() {
+        return ready && !closed && !failed && displayed && video != null && video.isShown()
+            && video.getHolder().getSurface().isValid();
+    }
+
     private boolean canEnter(MyphpActivity a) {
-        return ready && !failed && displayed && box != null && box.isShown() && full == null && pip == null
+        return displayReady() && full == null && pip == null
             && !a.isInPictureInPictureMode() && pipSupported(a);
     }
 
@@ -467,6 +533,7 @@ final class PhonePlayer implements SurfaceHolder.Callback, MediaController.Media
     }
 
     static Object command(MyphpActivity a, int id, String op, JSONObject req) throws Exception {
+        if ("hardwareCodecs".equals(op)) return hardwareCodecs();
         if ("hdrModes".equals(op)) return hdrModes(a);
         if ("pipSupported".equals(op)) return pipSupported(a);
         PhonePlayer p = live.get(id);
@@ -479,7 +546,7 @@ final class PhonePlayer implements SurfaceHolder.Callback, MediaController.Media
         }
         if (p == null) throw new IllegalStateException("Player closed");
         switch (op) {
-            case "displayReady": return p.displayed && p.video != null && p.video.getHolder().getSurface().isValid();
+            case "displayReady": return p.displayReady();
             case "pipActive": return pip == p && a.isInPictureInPictureMode();
             case "pipPossible": return p.canEnter(a);
             case "pip":

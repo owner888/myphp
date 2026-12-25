@@ -341,7 +341,7 @@ static NSDictionary *playerCommand(NSDictionary *req) {
     else if ([op isEqual:@"pipActive"]) return @{@"value":@(p.pip.isPictureInPictureActive)};
     else if ([op isEqual:@"pipPossible"]) {
         NSArray *modes = [NSBundle.mainBundle objectForInfoDictionaryKey:@"UIBackgroundModes"];
-        if (p.layer && !p.clip.hidden && !p.controller && [AVPictureInPictureController isPictureInPictureSupported]
+        if (p.layer.readyForDisplay && p.clip.window && !p.clip.hidden && !p.controller && [AVPictureInPictureController isPictureInPictureSupported]
             && [modes containsObject:@"audio"]) {
             if (!p.pip) p.pip = [[AVPictureInPictureController alloc] initWithPlayerLayer:p.layer];
             return @{@"value":@(p.pip.isPictureInPicturePossible)};

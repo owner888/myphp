@@ -315,7 +315,7 @@ $groups = [
         'PlottableValue AxisMarks MarkDimension StrokeStyle',
     ],
     'video' => [
-        'VideoPlayer',
+        'VideoPlayer VTIsHardwareDecodeSupported',
         'onReceive',
         'AVAsset AVURLAsset AVQueuePlayer AVPlayerLooper AVPlayerLooperStatus AVPlayerLayer AVPictureInPictureController AVAudioSession AVAudioSessionMode AVAudioSessionCategory AVMediaCharacteristic AVMediaSelectionGroup AVMediaSelection AVMediaSelectionOption NotificationCenter Notification AVPlayer AVPlayerItem AVPlayerStatus AVPlayerItemStatus AVPlayerTimeControlStatus CMTime MyPHP\\UI\\Declarative\\VideoPlayer',
     ],

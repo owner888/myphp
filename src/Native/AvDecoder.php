@@ -221,6 +221,30 @@ final class AvDecoder
         return self::$deviceFailed;
     }
 
+    /** A usable FFmpeg hardware device and decoder configuration, not a particular profile or resolution. */
+    public static function supportsHardwareDecode(int $codecType): bool
+    {
+        $name = match ($codecType) {
+            \kCMVideoCodecType_H264 => 'h264',
+            \kCMVideoCodecType_HEVC => 'hevc',
+            \kCMVideoCodecType_VP9 => 'vp9',
+            \kCMVideoCodecType_AV1 => 'av1',
+            default => null,
+        };
+        if ($name === null) {
+            return false;
+        }
+        try {
+            $f = Av::ffi();
+            $descriptor = $f->avcodec_descriptor_get_by_name($name);
+            $decoder = $descriptor === null ? null : $f->avcodec_find_decoder($descriptor->id);
+            return $decoder !== null && self::hardwareOf($decoder) === null;
+        } catch (\RuntimeException|\FFI\Exception $e) {
+            \MyPHP\Logger::warn('Cannot query the native video decoder: ' . $e->getMessage(), 'player');
+            return false;
+        }
+    }
+
     /** Whether track $t decodes on the system's decoders here, and why not ([bool, ?string]): Media::hardwareDecodes, the Inspector's. @return array{0: bool, 1: ?string} */
     public static function hardwareFor(Track $t): array
     {

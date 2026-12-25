@@ -38,7 +38,7 @@ final class PhoneMedia
             throw new Unsupported('Native phone media requires iOS or Android');
         }
         // A display query has no player, pending reply or asynchronous events to drain.
-        if ($op !== 'hdrModes' && $op !== 'pipSupported') {
+        if ($op !== 'hdrModes' && $op !== 'pipSupported' && $op !== 'hardwareCodecs') {
             self::$active = true;
         }
         return self::value(json_decode($result, true, flags: JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE));

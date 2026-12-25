@@ -58,6 +58,11 @@ final class Media implements Platform\Media
         return new ThumbnailDecoder($video, $width, $hardware);
     }
 
+    public function supportsHardwareDecode(int $codecType): bool
+    {
+        return CoreMedia::supportsHardwareDecode($codecType);
+    }
+
     public function hardwareDecodes(Track $video, bool $hardware): bool
     {
         return !SoftVideo::wanted($video, $hardware);

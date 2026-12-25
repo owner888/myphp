@@ -132,9 +132,11 @@ final class PictureInPicture
         }
         if (count($found) !== 1) {
             if ($seconds > 0 && $this->active) { // not there yet, or not alone: again in a moment
-                \MyPHP\App::after(0.1, function () use ($seconds): void {
-                    if ($this->active && $this->panel === null) {
-                        $this->findPanel($seconds - 0.1);
+                $weak = \WeakReference::create($this);
+                \MyPHP\App::after(0.1, static function () use ($weak, $seconds): void {
+                    $pip = $weak->get();
+                    if ($pip && $pip->active && $pip->panel === null) {
+                        $pip->findPanel($seconds - 0.1);
                     }
                 });
             }
@@ -318,8 +320,9 @@ final class PictureInPicture
                     function ($self, $cmd, $ctl, $error) use ($of) {
                         $pip = $of($self);
                         if ($pip !== null) {
-                            $pip->player->out->elsewhere = false;
-                            ($pip->changed)(false);
+                            $pip->active = false;
+                            $pip->back();
+                            \MyPHP\Logger::warn('AVKit declined picture in picture', 'player');
                         }
                     },
                 ],

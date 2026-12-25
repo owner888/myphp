@@ -14,6 +14,23 @@ use CMTime;
 use MyPHP\App;
 use MyPHP\UI\Reactive\{Observer, Scope};
 
+$types = [
+    kCMVideoCodecType_H264 => 'avc1', kCMVideoCodecType_HEVC => 'hvc1',
+    kCMVideoCodecType_DolbyVisionHEVC => 'dvh1', kCMVideoCodecType_VP9 => 'vp09', kCMVideoCodecType_AV1 => 'av01',
+];
+if (PHP_OS_FAMILY === 'Darwin') {
+    $vt = \FFI::cdef('unsigned char VTIsHardwareDecodeSupported(unsigned int);',
+        '/System/Library/Frameworks/VideoToolbox.framework/VideoToolbox');
+}
+foreach ($types as $codec => $fourCC) {
+    same($fourCC, pack('N', $codec), 'CMVideoCodecType ' . $fourCC);
+    $supported = VTIsHardwareDecodeSupported($codec);
+    if (PHP_OS_FAMILY === 'Darwin') {
+        same((bool) $vt->VTIsHardwareDecodeSupported($codec), $supported, 'VideoToolbox reports ' . $fourCC);
+    } else {
+        check(is_bool($supported), 'hardware availability does not require a player: ' . $fourCC);
+    }
+}
 $time = new CMTime(seconds: 1.25, preferredTimescale: 600);
 same([750, 600, 1.25], [$time->value, $time->timescale, $time->seconds], 'CMTime ticks');
 same(0.0, CMTime::zero()->seconds, 'seek origin');
@@ -37,6 +54,8 @@ foreach ([
     static fn() => new CMTime(seconds: INF),
     static fn() => new CMTime(value: 1, timescale: 0),
     static fn() => new CMTime(seconds: 2, value: 1, timescale: 2),
+    static fn() => VTIsHardwareDecodeSupported(-1),
+    static fn() => VTIsHardwareDecodeSupported(0x100000000),
     static fn() => new AVPlayer(url: ''),
     static fn() => new AVURLAsset('a', options: ['unknown' => true]),
     static fn() => new AVURLAsset('a', options: [AVURLAssetHTTPCookiesKey => 'Cookie: a=b']),

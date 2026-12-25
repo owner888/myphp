@@ -145,6 +145,14 @@ Local files ignore HTTP options. To refresh credentials create a new asset and r
 - Keep `$layer = new AVPlayerLayer(player: $player)` and `$pip = new AVPictureInPictureController(playerLayer: $layer)` with the mounted player. Check `$layer->isReadyForDisplay`, `AVPictureInPictureController::isPictureInPictureSupported()` and `$pip->isPictureInPicturePossible` on demand. From a user action call `$pip->startPictureInPicture()` or `$pip->stopPictureInPicture()`. Transitions are asynchronous; inspect `$pip->isPictureInPictureActive`. The layer is a handle, not a second rendering view. macOS uses AVKit. On iOS include `"UIBackgroundModes": ["audio"]` in `ios.infoPlist` only when justified. Android requires `"pictureInPicture": true` under `android` in `myphp.json` and device support. Windows and Linux currently report unsupported. Rebuild after changing launcher settings.
 - Sessions are automatic. Only iOS/iPadOS exposes `AVAudioSession::sharedInstance()`; check `AVAudioSession::isSupported()` first. Use `$session->setCategory(AVAudioSessionCategory::playback, mode: AVAudioSessionMode::moviePlayback)` or `playAndRecord` with `AVAudioSessionMode::default`. Pair an explicit `setActive(true)` with `setActive(false)`. A live microphone takes precedence; releasing your activation does not stop another player.
 
+## Hardware decoding
+
+Query `VTIsHardwareDecodeSupported(kCMVideoCodecType_HEVC)` before choosing a source. The five portable CoreMedia constants are `kCMVideoCodecType_H264`, `kCMVideoCodecType_HEVC`, `kCMVideoCodecType_DolbyVisionHEVC`, `kCMVideoCodecType_VP9` and `kCMVideoCodecType_AV1`. This is a codec-level capability query, not the decoder in use or a guarantee for a profile, resolution, container or HDR display.
+
+- Apple uses VideoToolbox. Android checks hardware decoders on the system's regular MediaCodecList. Windows and Linux check the desktop backend's decoder configuration and whether a D3D11VA or VA-API device opens. These desktop backends do not report Dolby Vision support.
+- For an MKV or WebM, provide an alternate MP4 of the same content if needed. With an alternate configured, Android also responds to system audio/video decoding failures. If a local Matroska file prepares as audio only, the backend checks for a missing video track with MediaExtractor. Remote URLs are never reopened for this probe. Neither a hardware decoder nor a fallback asset adds a missing container parser.
+- Use `AVPlayer::eligibleForHDRPlayback()` separately. Test actual HDR and Dolby Vision output on compatible hardware; a prepared item or a visible frame does not establish the display mode.
+
 ## Phones and tablets
 
 Use `AVPlayer` for local files, HTTP(S) MP4, HLS and audio. iOS/iPadOS uses AVFoundation and the [media audio session](../audio.md); Android uses the system player. Audio needs no mounted view. Pause when leaving a lesson; release the item with `replaceCurrentItem(with: null)`.

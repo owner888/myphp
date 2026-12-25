@@ -109,15 +109,25 @@ final class CoreMedia
     private static function vt(): FFI
     {
         if (self::$vt === null) {
-            self::$vt = FFI::cdef('
-                unsigned char VTIsHardwareDecodeSupported(unsigned int);
-                void VTRegisterSupplementalVideoDecoderIfAvailable(unsigned int);
-            ', '/System/Library/Frameworks/VideoToolbox.framework/VideoToolbox');
-            foreach (self::SUPPLEMENTAL as $type) {
-                self::$vt->VTRegisterSupplementalVideoDecoderIfAvailable(self::fourcc($type));
+            // Registration isn't available on the minimum iOS deployment target. AVFoundation owns it there.
+            $desktop = !\MyPHP\App::isIOS();
+            $symbols = 'unsigned char VTIsHardwareDecodeSupported(unsigned int);';
+            if ($desktop) {
+                $symbols .= 'void VTRegisterSupplementalVideoDecoderIfAvailable(unsigned int);';
+            }
+            self::$vt = FFI::cdef($symbols, '/System/Library/Frameworks/VideoToolbox.framework/VideoToolbox');
+            if ($desktop) {
+                foreach (self::SUPPLEMENTAL as $type) {
+                    self::$vt->VTRegisterSupplementalVideoDecoderIfAvailable(self::fourcc($type));
+                }
             }
         }
         return self::$vt;
+    }
+
+    public static function supportsHardwareDecode(int $codecType): bool
+    {
+        return self::vt()->VTIsHardwareDecodeSupported($codecType) !== 0;
     }
 
     /** A pointer of ObjC's (or another instance's) as one of this instance's. */
@@ -139,7 +149,7 @@ final class CoreMedia
             Track::VIDEO => isset(self::VIDEO[$t->codec])
                 && (
                     !in_array($type = self::VIDEO[$t->codec][0], self::SUPPLEMENTAL, true)
-                    || self::vt()->VTIsHardwareDecodeSupported(self::fourcc($type)) !== 0
+                    || self::supportsHardwareDecode(self::fourcc($type))
                 ),
             Track::AUDIO => self::audio($t) !== null,
             default => false,

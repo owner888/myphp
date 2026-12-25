@@ -14,7 +14,10 @@ final class AVPlayerLayer
     /** Query the current frame on demand, after the video view is mounted. */
     public bool $isReadyForDisplay {
         get {
-            $peer = $this->player?->presentation();
+            if ($this->player?->status !== AVPlayerStatus::readyToPlay) {
+                return false;
+            }
+            $peer = $this->player->presentation();
             if ($peer instanceof PhonePlayback) {
                 return $peer->query('displayReady');
             }
@@ -22,7 +25,8 @@ final class AVPlayerLayer
                 return false;
             }
             return PHP_OS_FAMILY === 'Darwin'
-                ? (bool) ObjC::msg('b:', $peer->out->layer, 'isReadyForDisplay')
+                ? ObjC::msg('b:p', $peer->out->layer, 'respondsToSelector:', ObjC::sel('isReadyForDisplay'))
+                    && ObjC::msg('b:', $peer->out->layer, 'isReadyForDisplay')
                 : $peer->out->frame() !== null;
         }
     }

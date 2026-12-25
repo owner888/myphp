@@ -20,7 +20,7 @@ final class PhonePlayback
     public private(set) bool $fullscreen = false;
     private bool $systemControls = true;
 
-    public function __construct(\MyPHP\Media\AVURLAsset $asset, private readonly Closure $event)
+    public function __construct(\MyPHP\Media\AVURLAsset $asset, private readonly Closure $event, bool $hasFallback = false)
     {
         $source = $asset->url;
         if (!preg_match('~^https?://~i', $source)) {
@@ -30,7 +30,7 @@ final class PhonePlayback
             $source = realpath($source);
         }
         $id = PhoneMedia::id();
-        $request = compact('id', 'source');
+        $request = compact('id', 'source', 'hasFallback');
         if ($asset->userAgent !== null) {
             $request['userAgent'] = $asset->userAgent;
         }
@@ -48,6 +48,10 @@ final class PhonePlayback
         $id = $event['id'];
         $self = (self::$live[$id] ?? null)?->get();
         if ($self === null) {
+            return;
+        }
+        if (isset($event['warning'])) {
+            \MyPHP\Logger::warn($event['warning'], 'player');
             return;
         }
         if (isset($event['fullscreen'])) {

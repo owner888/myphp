@@ -61,6 +61,11 @@ final class Media implements Platform\Media, MediaHost
         return new AvThumbnails($video, $width);
     }
 
+    public function supportsHardwareDecode(int $codecType): bool
+    {
+        return AvDecoder::supportsHardwareDecode($codecType);
+    }
+
     /** With VA-API where it is asked, the codec has it and a device opens (Native\AvDecoder::hardwareFor). */
     public function hardwareDecodes(Track $video, bool $hardware): bool
     {

@@ -12,6 +12,8 @@ Keep application logic and declarative UI in PHP. Prefer platform APIs for nativ
   - [ ] **P0-01c.3** [Android hardware verification](docs/manual-checks.md#android-scoped-playback-p0-01c3): concurrent accounts, redirects, HLS, seeking, audio selection and release.
   - [x] **P0-01d** [Recover within a queue item](docs/architecture.md#same-item-source-recovery-p0-01d) using explicit alternate assets and the original playback position.
   - [x] **P0-01e** [Android media selection](docs/architecture.md#android-media-selection-p0-01e): native audio selection verification, timed text and text subtitle callbacks. Hardware checks in P0-01c.3.
+  - [x] **P0-01f** [Hardware codec queries, local Matroska checks and PiP lifecycle](docs/architecture.md#hardware-capabilities-and-presentation-p0-01f). The [player fixture](tests/fixtures/avplayer) exercises the software paths.
+  - [ ] **P0-01g** [Output acceptance](docs/manual-checks.md#shared-player-testsfixturesavplayer): confirm actual hardware decode and HDR/Dolby Vision on capable hardware, PiP entry/exit on unlocked supported devices and Windows playback. No simulator, build or capability query substitutes for this.
 - [ ] **P0-02 Native library integration and packaging.** Verify loading, callbacks, signing and distribution of app-provided libraries on each target, including a Go library. Avoid duplicate binaries and dependencies in unrelated apps.
 - [ ] **P0-03 Background tasks.** Cover suspension, cancellation, expiration and resume under each OS's scheduling rules.
 - [ ] **P0-04 System media controls.** Verify lock-screen metadata, transport commands, interruptions and handoff between players.

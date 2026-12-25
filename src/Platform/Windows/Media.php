@@ -74,6 +74,11 @@ final class Media implements Platform\Media, MediaHost
         return new AvThumbnails($video, $width);
     }
 
+    public function supportsHardwareDecode(int $codecType): bool
+    {
+        return AvDecoder::supportsHardwareDecode($codecType);
+    }
+
     /** With D3D11VA where it is asked, the codec has it and a Direct3D 11 device opens (Native\AvDecoder::hardwareFor). */
     public function hardwareDecodes(Track $video, bool $hardware): bool
     {

@@ -32,6 +32,9 @@ interface Media
     /** A decoder of video track $video's keyframes into pictures $width wide (DesktopPlayback::thumbnail), in software where $hardware is off. */
     public function thumbnails(Track $video, int $width, bool $hardware): Thumbnails;
 
+    /** Codec-level hardware capability before opening a player (CMVideoCodecType). */
+    public function supportsHardwareDecode(int $codecType): bool;
+
     /** Whether video track $video decodes on the system's hardware decoders as $hardware asks (DesktopPlayback::hardwareDecoding). */
     public function hardwareDecodes(Track $video, bool $hardware): bool;
 

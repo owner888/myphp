@@ -173,7 +173,7 @@ class AVPlayer
             if (App::isIOS() || App::isAndroid()) {
                 $this->engine = new PhonePlayback($asset, static function (string $event, ?string $error) use ($weak, $generation): void {
                     $weak->get()?->event($generation, $event, $error);
-                });
+                }, hasFallback: $this->currentItem->hasFallback());
                 foreach ($this->boundaries as $id => $_) {
                     $this->bindBoundary($id, $this->engine);
                 }
@@ -586,7 +586,8 @@ class AVPlayer
     /** @internal Keep a single sample-buffer controller for this decoder's lifetime. */
     public function desktopPictureInPicture(): ?\MyPHP\Native\PictureInPicture
     {
-        if (PHP_OS_FAMILY !== 'Darwin' || !$this->engine instanceof DesktopPlayback || !$this->engine->videoTrack()) {
+        if (PHP_OS_FAMILY !== 'Darwin' || !$this->engine instanceof DesktopPlayback || !$this->engine->videoTrack()
+            || !\MyPHP\Native\PictureInPicture::supported()) {
             return null;
         }
         if ($this->pip !== null) {

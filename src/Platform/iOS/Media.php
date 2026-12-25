@@ -37,6 +37,11 @@ final class Media implements Platform\Media
         throw new Platform\Unsupported('Thumbnails not implemented on iOS');
     }
 
+    public function supportsHardwareDecode(int $codecType): bool
+    {
+        return \MyPHP\Native\CoreMedia::supportsHardwareDecode($codecType);
+    }
+
     public function hardwareDecodes(Track $video, bool $hardware): bool
     {
         return false;

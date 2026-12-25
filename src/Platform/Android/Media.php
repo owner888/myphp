@@ -10,7 +10,7 @@ use MyPHP\Media\{DesktopPlayback, Track};
 use MyPHP\Native\AndroidAudio;
 use MyPHP\Platform;
 
-/** PCM audio output; movie decoding and presentation are not implemented yet. */
+/** PCM output and device capabilities. PhonePlayback presents movies through the system MediaPlayer. */
 final class Media implements Platform\Media
 {
     public function reader(string $path): Platform\MediaReader
@@ -36,6 +36,24 @@ final class Media implements Platform\Media
     public function thumbnails(Track $video, int $width, bool $hardware): Platform\Thumbnails
     {
         throw new Platform\Unsupported('Thumbnails not implemented on Android');
+    }
+
+    public function supportsHardwareDecode(int $codecType): bool
+    {
+        $mime = match ($codecType) {
+            \kCMVideoCodecType_H264 => 'video/avc',
+            \kCMVideoCodecType_HEVC => 'video/hevc',
+            \kCMVideoCodecType_DolbyVisionHEVC => 'video/dolby-vision',
+            \kCMVideoCodecType_VP9 => 'video/x-vnd.on2.vp9',
+            \kCMVideoCodecType_AV1 => 'video/av01',
+            default => null,
+        };
+        if ($mime === null) {
+            return false;
+        }
+        static $decoders = null;
+        $decoders ??= \MyPHP\Native\PhoneMedia::call('hardwareCodecs');
+        return in_array($mime, $decoders, true);
     }
 
     public function hardwareDecodes(Track $video, bool $hardware): bool

@@ -120,6 +120,14 @@ check(str_contains($apple, 'item.appliesPerFrameHDRDisplayMetadata = YES')
     && !str_contains($apple, 'self.layer.preferredDynamicRange =')
     && str_contains($apple, 'self.controller.preferredDisplayDynamicRange = AVDisplayDynamicRangeHigh'),
     'AVPlayer keeps per-frame metadata and the inline range, and opts into high range in full screen');
+check(str_contains($droid, 'MediaCodecList.REGULAR_CODECS') && str_contains($droid, 'info.isEncoder() || !info.isHardwareAccelerated()')
+    && str_contains($droid, '"hardwareCodecs".equals(op)'), 'Android queries the available hardware decoders, not display modes');
+check(str_contains($droid, 'alternate && source.startsWith("/")') && str_contains($droid, 'extractor.setDataSource(input.getFD())')
+    && str_contains($droid, 'finally { extractor.release(); }') && str_contains($droid, 'MEDIA_INFO_VIDEO_NOT_PLAYING'),
+    'local Matroska fallback only checks files, never reopens a protected URL');
+check(str_contains($apple, 'p.layer.readyForDisplay && p.clip.window')
+    && str_contains($droid, 'return displayReady() && full == null && pip == null')
+    && str_contains($droid, 'video.getHolder().getSurface().isValid()'), 'PiP requires a usable attached native surface');
 check(str_contains($apple, 'AVPlayer.eligibleForHDRPlayback') && str_contains($droid, 'display.getHdrCapabilities()'),
     'query platform HDR modes before opening an item');
 foreach (['HDR10' => 'HDR10', 'HLG' => 'HLG', 'DolbyVision' => 'Dolby Vision'] as $flag => $label) {

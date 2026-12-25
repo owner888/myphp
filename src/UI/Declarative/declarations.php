@@ -726,6 +726,23 @@ class_alias(\MyPHP\Media\AVAsset::class, 'AVAsset');
 class_alias(\MyPHP\Media\AVURLAsset::class, 'AVURLAsset');
 const AVURLAssetHTTPUserAgentKey = 'AVURLAssetHTTPUserAgentKey';
 const AVURLAssetHTTPCookiesKey = 'AVURLAssetHTTPCookiesKey';
+
+// CMVideoCodecType (FourCC) values from CoreMedia's CMFormatDescription.h.
+const kCMVideoCodecType_H264 = 0x61766331;            // avc1
+const kCMVideoCodecType_HEVC = 0x68766331;            // hvc1
+const kCMVideoCodecType_DolbyVisionHEVC = 0x64766831; // dvh1
+const kCMVideoCodecType_VP9 = 0x76703039;             // vp09
+const kCMVideoCodecType_AV1 = 0x61763031;             // av01
+
+/** VideoToolbox codec capability, not the decoder in use or a guarantee of available hardware resources. */
+function VTIsHardwareDecodeSupported(int $codecType): bool
+{
+    if ($codecType < 0 || $codecType > 0xffffffff) {
+        throw new InvalidArgumentException('Expected a 32-bit CMVideoCodecType');
+    }
+    return MyPHP\App::backend()->media()->supportsHardwareDecode($codecType);
+}
+
 class_alias(\MyPHP\Media\AVQueuePlayer::class, 'AVQueuePlayer');
 class_alias(\MyPHP\Media\AVPlayerLooper::class, 'AVPlayerLooper');
 class_alias(\MyPHP\Media\AVPlayerLooperStatus::class, 'AVPlayerLooperStatus');

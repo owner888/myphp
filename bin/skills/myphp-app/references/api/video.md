@@ -6,6 +6,7 @@ Global aliases: `AVAsset` = `MyPHP\Media\AVAsset`, `AVAudioSession` = `MyPHP\Med
 
 ## Global functions (`src/UI/Declarative/declarations.php`)
 - `function VideoPlayer(?AVPlayer $player, Closure|D\View|null $videoOverlay = null): D\VideoPlayer;` — SwiftUI VideoPlayer(player:videoOverlay:). Keep AVPlayer in app state; the overlay goes below the controls.
+- `function VTIsHardwareDecodeSupported(int $codecType): bool;` — VideoToolbox codec capability, not the decoder in use or a guarantee of available hardware resources.
 
 ## View modifiers (`src/UI/Declarative/View.php`)
 - `public function onReceive(\MyPHP\Foundation\NotificationPublisher $publisher, Closure $perform): static;` — SwiftUI onReceive(_:perform:) for a NotificationCenter publisher, scoped to the mounted view.

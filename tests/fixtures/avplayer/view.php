@@ -22,17 +22,25 @@ return fn() => VStack(spacing: 10)(
         }),
     Text(verbatim: $player->error ?? $player->timeControlStatus->name),
     TextField('HTTPS media URL or local path', text: $this->url),
+    TextField('Optional alternate for this video', text: $this->alternate),
     HStack()(
         Button('Open', $this->load(...)),
         Button('Rewind', fn() => $player->seek(to: CMTime::zero())),
         Button('Clear', $this->clear(...)),
+    ),
+    HStack()(
+        Button('Audio', fn() => $this->track(AVMediaCharacteristic::audible)),
+        Button('Subtitles', fn() => $this->track(AVMediaCharacteristic::legible)),
+        Button('Decoders', $this->codecs(...)),
     ),
     Toggle('Custom controls', isOn: $this->custom),
     HStack()(
         Button($this->looper ? 'End loop' : 'Loop', $this->loop(...)),
         Button('PiP', $this->picture(...)),
         Button('Check HDR', function (): void {
-            $this->display = AVPlayer::eligibleForHDRPlayback() ? 'HDR available' : 'No HDR reported';
+            $modes = AVPlayer::availableHDRModes();
+            $this->display = $modes ? implode(', ', $modes)
+                : (AVPlayer::eligibleForHDRPlayback() ? 'HDR available' : 'No HDR reported');
         }),
     ),
     Text(verbatim: '1s crossings: ' . $this->crossings . ' · Ended: ' . $this->ends),
