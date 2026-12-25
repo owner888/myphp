@@ -6,10 +6,19 @@ declare(strict_types=1);
 use App\Native\Probe;
 use MyPHP\App;
 
+$report = getenv('PROBE_RESULT');
+if ($report) {
+    file_put_contents($report, 'PHP entry');
+}
 class_exists(App::class) || require __DIR__ . '/myphp/src/autoload.php';
 require __DIR__ . '/Probe.php';
 
-$run = static function (): void {
+$run = static function () use ($report): void {
+    if ($report) {
+        file_put_contents($report, 'Loading library');
+        Probe::ffi();
+        file_put_contents($report, 'Calling probe');
+    }
     $calls = [];
     $callback = static function (int $value) use (&$calls): int {
         $calls[] = $value;
@@ -24,7 +33,7 @@ $run = static function (): void {
     if (App::isAndroid()) {
         \MyPHP\Logger::debug($result, 'probe');
     } else {
-        $path = App::isIOS() ? getenv('HOME') . '/Documents/ffiprobe.txt' : getenv('PROBE_RESULT');
+        $path = App::isIOS() ? getenv('HOME') . '/Documents/ffiprobe.txt' : $report;
         file_put_contents($path, "$result\ndone\n");
     }
 };

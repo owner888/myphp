@@ -114,10 +114,11 @@ jobs:
         shell: pwsh
         env:
           CGO_ENABLED: '1'
+          GO111MODULE: 'off'
           CC: gcc
         run: |
           $dll = "$env:RUNNER_TEMP\probe.dll"
-          $log = go build -trimpath -buildmode=c-shared -o $dll tests/testdata/ffi-go/probe.go 2>&1
+          $log = go build -trimpath -buildmode=c-shared -o $dll ./tests/testdata/ffi-go 2>&1
           if ($LASTEXITCODE) {
             Write-Output "::error::c-shared build: $($log -join ' ')"
             exit 1
@@ -145,10 +146,15 @@ jobs:
           if (!(Test-Path "$dir\probe.dll")) { Write-Output "::error::Missing packaged DLL"; exit 1 }
           $process = Start-Process "$dir\FfiProbe.exe" -PassThru -Wait
           if ($process.ExitCode -ne 0) {
-            Write-Output "::error::Callback process exited $($process.ExitCode)"
+            $last = if (Test-Path $env:PROBE_RESULT) { Get-Content $env:PROBE_RESULT -First 1 } else { "before PHP entry" }
+            Write-Output "::error::Callback process exited $($process.ExitCode); last report: $last"
             exit 1
           }
-          if (!(Select-String -Quiet -Path $env:PROBE_RESULT -Pattern '^PASS calls=32 library=.*probe\.dll$')) {
+      - name: Verify all 32 DLL callbacks
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          if (!(Select-String -Quiet -Path "$env:RUNNER_TEMP\probe-result.txt" -Pattern '^PASS calls=32 library=.*probe\.dll$')) {
             Write-Output "::error::No packaged DLL callback result"
             exit 1
           }
