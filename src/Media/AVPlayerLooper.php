@@ -31,7 +31,7 @@ final class AVPlayerLooper
     {
         // AVPlayerLooper inserts at least three copies; never attach the template itself.
         for ($i = 0; $i < 3; ++$i) {
-            $this->loopingPlayerItems[] = new AVPlayerItem(asset: $templateItem->asset);
+            $this->loopingPlayerItems[] = $templateItem->replica();
         }
         $player->beginLoop($this, $this->loopingPlayerItems);
         $this->active = true;

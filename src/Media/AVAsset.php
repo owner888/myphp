@@ -22,7 +22,7 @@ abstract class AVAsset
     public function loadMediaSelectionGroup(AVMediaCharacteristic $for): ?AVMediaSelectionGroup
     {
         $item = $this->item?->get();
-        if (!$item) {
+        if (!$item || $item->asset !== $this) {
             throw new \LogicException('Prepare an AVPlayerItem for this asset before loading media options');
         }
         return $item->loadGroup($for);

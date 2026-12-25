@@ -101,6 +101,19 @@ $repeat->play();
 
 The two players above illustrate alternatives. Keep the looper alive. `AVURLAsset` describes a path or URL; duration and playability are published by prepared items. `items()` includes the current item. `advanceToNextItem()`, `remove($item)` and `removeAllItems()` operate on the queue. Replacing with null on a **queue** removes the head, not the whole queue. Share assets, not a single attached item. End observers run before automatic advance. Whole-item looping uses three replicas, `loopCount`, `status`, `error` and `disableLooping()`; disabling lets the current iteration finish. Only the current decoder is opened. This is not gapless playback or a time-range looper.
 
+### Alternate media sources (MyPHP extension)
+
+`fallbackAssets` is an ordered list of `AVURLAsset` alternatives for **the same content and timeline**, not the next episodes. Omit it for standard playback. For example, supply a compatible MP4 if the device cannot open the original MKV. A failure advances once per candidate; exhaustion sets `failed`. The item and queue position stay the same; read `$item->asset` again and reload selection groups. Each source has its own HTTP options; no credentials are copied.
+
+<!-- no-test -->
+```php
+$item = new AVPlayerItem(url: $originalURL, fallbackAssets: [new AVURLAsset(url: $alternateURL)]);
+$player = new AVPlayer(playerItem: $item);
+$player->play();
+```
+
+The player preserves play/pause intent, rate, mute and volume, seeks back on finite media and tries to match explicit audio and subtitle choices by language and name, not track number. An unavailable selection uses the new stream's default. Phone recovery can use the last one-second media-time checkpoint if the system lost its clock. Live alternatives start at their own live position. Removing the item cancels pending recovery; re-insertion starts with the original. This is not transcoding, seamless failover or automatic HDR conversion.
+
 ### HTTP User-Agent
 
 For a direct media URL, use `new AVURLAsset(url: $url, options: [AVURLAssetHTTPUserAgentKey => 'MyPHP/1.0'])` and pass it to `new AVPlayerItem(asset: $asset)`. Omit `options` or use `null` for the backend default. For this key supply nonempty printable ASCII without leading or trailing spaces. Unknown keys and invalid values throw before opening the URL. Local files ignore the setting.

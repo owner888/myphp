@@ -1851,8 +1851,12 @@ final class DesktopPlayback
         $this->landPending();
         if (($why = $this->out->failure() ?? $this->readError) !== null) {
             $this->readError = null;
-            $this->pause();
-            $this->emit('error', $why);
+            // A recovery observer needs the pre-failure play intent before pause clears it.
+            try {
+                $this->emit('error', $why);
+            } finally {
+                $this->pause();
+            }
             return;
         }
         if ($this->drained && $this->queued === ['video' => [], 'audio' => []] && $this->out->time() >= $this->fedTo) {

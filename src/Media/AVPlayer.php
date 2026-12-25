@@ -19,6 +19,8 @@ class AVPlayer
     private ?\MyPHP\Native\PictureInPicture $pip = null;
     private int $generation = 0;
     private ?float $pendingSeek = null;
+    private ?object $checkpointObserver = null;
+    private float $checkpoint = 0;
     private float $requestedRate = 0;
     protected float $lastPlayingRate = 1.0;
     private array $observers = [];
@@ -107,20 +109,27 @@ class AVPlayer
         $this->replace(new AVPlayerItem(url: $engine->path()), $engine);
     }
 
-    private function replace(?AVPlayerItem $with, ?DesktopPlayback $prepared): void
+    private function replace(?AVPlayerItem $with, ?DesktopPlayback $prepared, ?float $resume = null): void
     {
-        if ($with === $this->currentItem) {
+        if ($resume === null && $with === $this->currentItem) {
             return;
         }
-        $with?->attach($this);
+        $with?->attach($this, retry: $resume !== null);
+        if ($this->checkpointObserver) {
+            $this->removeTimeObserver($this->checkpointObserver);
+            $this->checkpointObserver = null;
+        }
         $generation = ++$this->generation;
         $this->detachObservers();
         $this->pip = null;
         $old = $this->engine;
         $this->engine = null;
-        $this->currentItem?->attach(null);
+        if ($resume === null) {
+            $this->currentItem?->attach(null);
+        }
         $this->currentItem = $with;
-        $this->pendingSeek = null;
+        $this->checkpoint = $resume ?? 0;
+        $this->pendingSeek = $resume > 0 ? $resume : null;
         $this->transition(!$prepared && $with && $this->requestedRate > 0
             ? AVPlayerTimeControlStatus::waitingToPlayAtSpecifiedRate : AVPlayerTimeControlStatus::paused);
         $this->redraw();
@@ -138,9 +147,15 @@ class AVPlayer
             return;
         }
         $weak = WeakReference::create($this);
-        App::whenReady(static function () use ($weak, $generation): void {
+        $prepare = static function () use ($weak, $generation): void {
             $weak->get()?->prepare($generation);
-        });
+        };
+        if ($resume !== null && App::isReady()) {
+            // Leave the failing decoder's callback before opening another stream.
+            App::after(0, $prepare);
+        } else {
+            App::whenReady($prepare);
+        }
     }
 
     private function prepare(int $generation): void
@@ -232,6 +247,18 @@ class AVPlayer
         }
         $item->buffering($event === 'buffering');
         if ($event === 'failed') {
+            if ($item->hasFallback()) {
+                $position = $this->pendingSeek ?? $this->checkpoint;
+                if ($item->status === AVPlayerItemStatus::readyToPlay && !$item->duration->isIndefinite) {
+                    $time = $player->time();
+                    if (is_finite($time) && $time > 0) {
+                        $position = $time;
+                    }
+                }
+                \MyPHP\Logger::warn('Media failed; opening the next configured asset', 'player');
+                $this->replace($item, null, $position);
+                return;
+            }
             $this->isFullScreen = false;
             $item->update(AVPlayerItemStatus::failed, $error ?? 'Playback failed');
             $this->transition(AVPlayerTimeControlStatus::paused);
@@ -239,8 +266,21 @@ class AVPlayer
             $item->metadata($player->duration(), ...$player->size());
             $item->update(AVPlayerItemStatus::readyToPlay);
             $this->applyVolume();
+            if ($player instanceof PhonePlayback && $item->hasFallback() && !$item->duration->isIndefinite) {
+                // MediaPlayer may report zero after a native error. No timer for ordinary items.
+                $weak = WeakReference::create($this);
+                $this->checkpointObserver = $this->addPeriodicTimeObserver(1, using: static function (CMTime $time) use ($weak, $generation): void {
+                    if (($p = $weak->get()) && $p->generation === $generation) {
+                        $p->checkpoint = $time->seconds;
+                    }
+                });
+            }
+            $item->restoreSelections(); // may suspend on iOS
+            if ($generation !== $this->generation) {
+                return;
+            }
             if ($this->pendingSeek !== null) {
-                $this->seek(to: $this->pendingSeek);
+                $this->seek(to: $item->duration->isIndefinite ? $this->pendingSeek : min($this->pendingSeek, $item->duration->seconds));
             }
             if ($this->requestedRate > 0) {
                 $this->start($this->requestedRate);
@@ -343,6 +383,7 @@ class AVPlayer
         if ($this->status === AVPlayerStatus::readyToPlay) {
             $this->pendingSeek = null;
             $generation = $this->generation;
+            $this->checkpoint = $seconds;
             $this->engine->seek($seconds);
             $this->pip?->invalidate();
             // A paused scrubber has no periodic wake. Notify only this item's observers.

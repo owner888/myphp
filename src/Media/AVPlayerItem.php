@@ -42,15 +42,25 @@ final class AVPlayerItem
         get => Observer::get($this, 'caption', $this->caption);
     }
 
-    public readonly AVURLAsset $asset;
+    private readonly AVURLAsset $primary;
+    private int $attempt = 0;
+    private int $attachment = 0;
+    private array $preferences = [];
+    public private(set) AVURLAsset $asset {
+        get => Observer::get($this, 'asset', $this->asset);
+    }
     public string $url { get => $this->asset->url; }
 
-    public function __construct(?string $url = null, ?AVAsset $asset = null)
+    /** @param list<AVURLAsset> $fallbackAssets MyPHP extension: ordered alternatives for the same timeline. */
+    public function __construct(?string $url = null, ?AVAsset $asset = null, private readonly array $fallbackAssets = [])
     {
         if (($url === null) === ($asset === null) || ($asset !== null && !$asset instanceof AVURLAsset)) {
             throw new \InvalidArgumentException('Provide either url or an AVURLAsset');
         }
-        $this->asset = $asset ?? new AVURLAsset(url: $url);
+        if (!array_is_list($fallbackAssets) || !array_all($fallbackAssets, static fn($a) => $a instanceof AVURLAsset)) {
+            throw new \InvalidArgumentException('Expected an ordered list of fallback AVURLAssets');
+        }
+        $this->asset = $this->primary = $asset ?? new AVURLAsset(url: $url);
         $this->currentMediaSelection = new AVMediaSelection();
         $this->duration = CMTime::indefinite();
         $this->presentationSize = CGSize::zero();
@@ -111,6 +121,9 @@ final class AVPlayerItem
                 $this->showCaption('');
             }
         }
+        if ($this->fallbackAssets) {
+            $this->preferences[$in->characteristic->name] = $option;
+        }
         $this->selectionChanged($in, $option);
     }
 
@@ -150,12 +163,80 @@ final class AVPlayerItem
     }
 
     /** @internal */
-    public function attach(?AVPlayer $player): void
+    public function hasFallback(): bool
     {
-        if ($player !== null && $this->owner?->get() !== null) {
+        return isset($this->fallbackAssets[$this->attempt]);
+    }
+
+    /** @internal A new iteration starts with the original asset, not the last working alternative. */
+    public function replica(): self
+    {
+        return new self(asset: $this->primary, fallbackAssets: $this->fallbackAssets);
+    }
+
+    /** @internal A different stream can number tracks differently. Never reuse native indexes. */
+    public function restoreSelections(): void
+    {
+        $attachment = $this->attachment;
+        foreach ($this->preferences as $kind => $old) {
+            if ($attachment !== $this->attachment) {
+                return;
+            }
+            $type = $kind === 'audible' ? AVMediaCharacteristic::audible : AVMediaCharacteristic::legible;
+            try {
+                $group = $this->loadGroup($type);
+                if (!$group || $attachment !== $this->attachment || $old !== $this->preferences[$kind]) {
+                    continue;
+                }
+                if ($old === null) {
+                    if ($group->allowsEmptySelection) {
+                        $this->select(null, in: $group);
+                    }
+                    continue;
+                }
+                $match = null;
+                foreach ($group->options as $option) {
+                    if (!$option->isPlayable || $option->extendedLanguageTag !== $old->extendedLanguageTag) {
+                        continue;
+                    }
+                    if ($option->displayName === $old->displayName) {
+                        $match = $option;
+                        break;
+                    }
+                    if ($option->extendedLanguageTag !== null) {
+                        $match ??= $option;
+                    }
+                }
+                if ($match) {
+                    $this->select($match, in: $group);
+                }
+            } catch (\RuntimeException|\LogicException $e) {
+                if ($attachment === $this->attachment) {
+                    \MyPHP\Logger::warn("Could not restore $kind selection on alternate media", 'player');
+                }
+            }
+        }
+    }
+
+    /** @internal */
+    public function attach(?AVPlayer $player, bool $retry = false): void
+    {
+        if ($retry && (!$player || $player !== $this->owner?->get() || !$this->hasFallback())) {
+            throw new \LogicException('No alternate asset for this item');
+        }
+        if (!$retry && $player !== null && $this->owner?->get() !== null) {
             throw new \LogicException('An AVPlayerItem cannot be shared by two players');
         }
+        ++$this->attachment;
         $this->owner = $player ? WeakReference::create($player) : null;
+        if (!$retry) {
+            $this->preferences = [];
+            $this->attempt = 0;
+        }
+        if ($player !== null) {
+            $this->asset = $retry ? $this->fallbackAssets[$this->attempt++] : $this->primary;
+            Observer::trigger($this, 'asset');
+        }
         if ($this->groups) {
             $this->groups = [];
             $this->currentMediaSelection = new AVMediaSelection();
@@ -208,19 +289,19 @@ final class AVPlayerItem
     /** @internal */
     public function ended(): void
     {
-        $owner = $this->owner;
+        $attachment = $this->attachment;
         $last = $this->sequence;
-        \MyPHP\App::after(0, function () use ($owner, $last): void {
-            if ($this->owner !== $owner || !$owner?->get()) {
+        \MyPHP\App::after(0, function () use ($attachment, $last): void {
+            if ($this->attachment !== $attachment || !$this->owner?->get()) {
                 return;
             }
             \MyPHP\Foundation\NotificationCenter::default()->post(name: self::didPlayToEndTimeNotification, object: $this);
             foreach ($this->endObservers as $id => $_) {
-                if ($this->owner === $owner && $id <= $last && isset($this->endObservers[$id])) {
+                if ($this->attachment === $attachment && $id <= $last && isset($this->endObservers[$id])) {
                     ($this->endObservers[$id])();
                 }
             }
-            if ($this->owner === $owner && ($player = $owner->get()) instanceof AVQueuePlayer) {
+            if ($this->attachment === $attachment && ($player = $this->owner->get()) instanceof AVQueuePlayer) {
                 $player->advanceAfterEnd($this);
             }
         });

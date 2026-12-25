@@ -104,7 +104,7 @@ One playback timeline. Keep it in app state, outside the VideoPlayer view builde
 
 ## `MyPHP\Media\AVPlayerItem` (`src/Media/AVPlayerItem.php:12`)
 One local file or HTTP(S) resource. A player item belongs to at most one player at a time.
-- `public function __construct(?string $url = null, ?AVAsset $asset = null);`
+- `public function __construct(?string $url = null, ?AVAsset $asset = null, private readonly array $fallbackAssets = []);`
 - `public function currentTime(): CMTime;`
 - `public function onEnd(\Closure $action): \Closure;` — PHP subscription to AVPlayerItem.didPlayToEndTimeNotification. Returns an unsubscribe closure.
 - `public function select(?AVMediaSelectionOption $option, AVMediaSelectionGroup $in): void;`
