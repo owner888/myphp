@@ -141,7 +141,7 @@ final class GameAudio
             $this->bgmFadingOut = null;
         }
 
-        $next = Audio::openStream($filePath);
+        $next = Audio::newPlayer($filePath);
         $next->setLoop($loop);
         $this->bgmCurrentPath = $filePath;
 

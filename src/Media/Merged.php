@@ -43,7 +43,7 @@ final class Merged implements Source, Cache
      * audio-add: they play beside the film's; returns them as this has
      * them. Seek it after (it reads each source from where it was).
      * @return list<Track>
-     * @internal Media\Player
+     * @internal Media\DesktopPlayback
      */
     public function add(Source $s, ?Cache $cache, string $name): array
     {

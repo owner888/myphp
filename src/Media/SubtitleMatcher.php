@@ -14,7 +14,7 @@ namespace MyPHP\Media;
  * priority words first; the films matched to none given the subtitles of
  * the least edit distance, where the folder's films are a playlist.
  *
- * @internal Player
+ * @internal DesktopPlayback
  */
 final class SubtitleMatcher
 {

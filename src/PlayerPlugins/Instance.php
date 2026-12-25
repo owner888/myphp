@@ -7,7 +7,7 @@ namespace MyPHP\PlayerPlugins;
 use Closure;
 use MyPHP\App;
 use MyPHP\Logger;
-use MyPHP\UI\MediaPlayerState;
+use MyPHP\UI\AVPlayerViewController;
 use Throwable;
 
 /**
@@ -37,7 +37,7 @@ final class Instance
 
     public function __construct(
         public readonly Plugin $plugin,
-        public readonly ?MediaPlayerState $player,
+        public readonly ?AVPlayerViewController $player,
     ) {
         $this->isGlobal = $player === null;
         $this->subsystem = ($player === null ? 'global' : $player->logName()) . " - {$plugin->name}";

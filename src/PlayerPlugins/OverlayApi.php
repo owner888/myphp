@@ -9,7 +9,7 @@ use MyPHP\Logger;
 
 /**
  * IINA's iina.overlay, of the video-overlay permission: a web view over
- * the picture, under the controls (MediaPlayer::pluginOverlays), loaded
+ * the picture, under the controls (DesktopPlayerWindow::pluginOverlays), loaded
  * with a file of the plugin's or IINA's simple mode's page (its style and
  * content set), hidden till shown, at an opacity; the pointer through it
  * but where setClickable lets its elements of data-clickable take it;
@@ -41,7 +41,7 @@ final class OverlayApi extends Api
     </html>
     HTML;
 
-    /** @internal MediaPlayer: its web view, null till loaded; whether it shows, its opacity, whether its elements of data-clickable take the pointer. */
+    /** @internal DesktopPlayerWindow: its web view, null till loaded; whether it shows, its opacity, whether its elements of data-clickable take the pointer. */
     public ?WebPane $pane = null;
     public bool $shown = false, $clickable = false;
     public float $opacity = 1.0;

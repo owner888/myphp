@@ -9,7 +9,7 @@ namespace MyPHP\Media;
  * (HttpBytes, Hls): how much it holds and how fast it comes, which the
  * player's buffering indicator shows (IINA's).
  *
- * @internal Media\Player
+ * @internal Media\DesktopPlayback
  */
 interface Cache
 {

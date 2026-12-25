@@ -84,7 +84,7 @@ interface Renderers
 
     /**
      * The picture as an image the window's renderer draws where
-     * Context::movie's node is (Linux: decoded frames converted to RGBA);
+     * Context::videoSurface's node is (Linux: decoded frames converted to RGBA);
      * null where the system shows it itself, under the node's hole (macOS:
      * the display layer).
      */

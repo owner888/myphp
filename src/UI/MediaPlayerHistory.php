@@ -320,7 +320,7 @@ final class MediaPlayerHistory
                     $p->fill([$r[0], $r[1], $r[2] * $k, $r[3]], $p->theme()->accent, 2.5);
                 });
             $c->end();
-            $c->text(MediaPlayerState::clock($at), 12, $fg)->fontFeatures('tnum');
+            $c->text(AVPlayerViewController::clock($at), 12, $fg)->fontFeatures('tnum');
         }
         $c->end();
         $c

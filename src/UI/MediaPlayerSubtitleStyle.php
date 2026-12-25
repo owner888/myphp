@@ -18,7 +18,7 @@ use MyPHP\Media\PlayerSettings;
  * plane 720 high (the height mpv's "scaled pixels" are of); an ASS track's
  * lines given it too where sub-ass-override forces it.
  *
- * @internal MediaPlayer
+ * @internal DesktopPlayerWindow
  */
 final class MediaPlayerSubtitleStyle
 {

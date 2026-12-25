@@ -1,0 +1,29 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MyPHP\Media;
+
+use MyPHP\Native\{ObjC, PhonePlayback};
+
+/** A handle to the current VideoPlayer output, not a second decoder or a PHP framebuffer. */
+final class AVPlayerLayer
+{
+    public function __construct(public ?AVPlayer $player = null) {}
+
+    /** Query the current frame on demand, after the video view is mounted. */
+    public bool $isReadyForDisplay {
+        get {
+            $peer = $this->player?->presentation();
+            if ($peer instanceof PhonePlayback) {
+                return $peer->query('displayReady');
+            }
+            if (!$peer || !$peer->videoTrack()) {
+                return false;
+            }
+            return PHP_OS_FAMILY === 'Darwin'
+                ? (bool) ObjC::msg('b:', $peer->out->layer, 'isReadyForDisplay')
+                : $peer->out->frame() !== null;
+        }
+    }
+}

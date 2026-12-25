@@ -12,9 +12,9 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Media\{Player, Subtitles};
+use MyPHP\Media\{DesktopPlayback, Subtitles};
 use MyPHP\MenuItem;
-use MyPHP\UI\{MediaPlayerMenus, MediaPlayerState};
+use MyPHP\UI\{MediaPlayerMenus, AVPlayerViewController};
 
 $find = function (array $items, string $id) use (&$find): ?MenuItem {
     foreach ($items as $it) {
@@ -138,7 +138,7 @@ same(
     'of no player, the items disabled, but the menus and the filters\' windows (IINA\'s, of the app)',
 );
 
-$s = new MediaPlayerState();
+$s = new AVPlayerViewController();
 $menus = MediaPlayerMenus::menus($s);
 $keys = [];
 foreach ([
@@ -223,7 +223,7 @@ same(
 );
 check(
     MediaPlayerMenus::key(null) !== MediaPlayerMenus::key($s)
-    && MediaPlayerMenus::key($s) !== MediaPlayerMenus::key(new MediaPlayerState()),
+    && MediaPlayerMenus::key($s) !== MediaPlayerMenus::key(new AVPlayerViewController()),
     'another player: other menus',
 );
 same(MediaPlayerMenus::key($s), MediaPlayerMenus::key($s), 'the same player and bindings: the same menus');
@@ -257,10 +257,10 @@ same(
 );
 
 if (PHP_OS_FAMILY === 'Darwin') {
-    Player::$autoLoad = [0, '', '', false];
-    $p = new Player(__DIR__ . '/testdata/clip-chapters.mkv');
-    $s = new MediaPlayerState();
-    $s->setPlayer($p);
+    DesktopPlayback::$autoLoad = [0, '', '', false];
+    $p = new DesktopPlayback(__DIR__ . '/testdata/clip-chapters.mkv');
+    $s = new AVPlayerViewController();
+    $s->installPreparedItem($p);
     $menus = MediaPlayerMenus::menus($s);
     $chapters = $find($menus, 'iina.chapters');
     ($chapters->onOpen)($chapters);

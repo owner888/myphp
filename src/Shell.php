@@ -52,7 +52,7 @@ final class Shell
     }
 
     /**
-     * @internal UI\MediaPlayerState: whether the file at $path is on a
+     * @internal UI\AVPlayerViewController: whether the file at $path is on a
      * volume of this computer, not a mounted remote drive, as IINA asks
      * before making a film's thumbnails.
      */

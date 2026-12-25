@@ -1,7 +1,7 @@
 <?php
 
-// The video player Context::mediaPlayer builds (UI\MediaPlayer,
-// MediaPlayerState): its subtitles outlined, its labels as IINA's in the
+// The video player AVPlayerViewController::view builds (UI\DesktopPlayerWindow,
+// AVPlayerViewController): its subtitles outlined, its labels as IINA's in the
 // app's language (times, numbers, a track's row and its language's name);
 // on macOS, built over a film: the title, the times, the window asked to
 // keep the picture's shape and to show the traffic lights with the
@@ -13,9 +13,9 @@ declare(strict_types=1);
 namespace MyPHP\Tests;
 
 use MyPHP\App;
-use MyPHP\Media\{Player, Track};
+use MyPHP\Media\{DesktopPlayback, Track};
 use MyPHP\Native\ObjC;
-use MyPHP\UI\{Context, Key, MediaPlayer, MediaPlayerOptions, MediaPlayerState, MediaPlayerSubtitleStyle, Node};
+use MyPHP\UI\{Context, Key, DesktopPlayerWindow, AVPlayerViewController, MediaPlayerSubtitleStyle, Node};
 
 // Text subtitles in the settings' style, as mpv's sub-* options give it: ASS lines of a Default style on a plane 720 high.
 $subSet = new \MyPHP\Media\PlayerSettings(sys_get_temp_dir() . '/myphp-substyle-' . getmypid() . '.json');
@@ -115,16 +115,16 @@ same(
 same(
     ['12.5 Mi', '850 K', '0 ', '1 Gi'],
     [
-        MediaPlayerState::byteCount(12.5 * 1024 * 1024, true),
-        MediaPlayerState::byteCount(850000, false),
-        MediaPlayerState::byteCount(0, true),
-        MediaPlayerState::byteCount(1024 ** 3, true),
+        AVPlayerViewController::byteCount(12.5 * 1024 * 1024, true),
+        AVPlayerViewController::byteCount(850000, false),
+        AVPlayerViewController::byteCount(0, true),
+        AVPlayerViewController::byteCount(1024 ** 3, true),
     ],
     'bytes as IINA writes them, binary and decimal',
 );
-$opening = new MediaPlayerState();
+$opening = new AVPlayerViewController();
 $opening->opening = 'https://example.com/film.mkv';
-$t = new Headless(fn(Context $c) => $c->mediaPlayer($opening), 960, 540);
+$t = new Headless(fn() => $opening->view(), 960, 540);
 $t->frame();
 check($t->byText('Opening stream…') !== null, 'a URL opening, no film yet: IINA\'s "Opening stream…"');
 $opening->adOver = microtime(true) + 12.3;
@@ -134,11 +134,11 @@ $opening->adOver = null;
 same(
     ['07:09', '1:58:37', '1.5', '2', '0.25'],
     [
-        MediaPlayerState::clock(429),
-        MediaPlayerState::clock(7117),
-        MediaPlayerState::number(1.5),
-        MediaPlayerState::number(2.0),
-        MediaPlayerState::number(0.25),
+        AVPlayerViewController::clock(429),
+        AVPlayerViewController::clock(7117),
+        AVPlayerViewController::number(1.5),
+        AVPlayerViewController::number(2.0),
+        AVPlayerViewController::number(0.25),
     ],
     'times and numbers as IINA writes them',
 );
@@ -148,7 +148,7 @@ $track = new Track(2, Track::AUDIO, 'A_AC3', '', 'chi', '国语', true, 0, 0, 0,
 $row = null;
 $t = new Headless(
     function (Context $c) use ($track, &$row) {
-        $row = MediaPlayer::trackRow($c, $track, '2ch, 44.1kHz');
+        $row = DesktopPlayerWindow::trackRow($c, $track, '2ch, 44.1kHz');
         $c->column();
         $c->end();
     },
@@ -159,12 +159,12 @@ $t->frame();
 same(['国语 (ac3, 2ch, 44.1kHz, 默认)', '中文'], $row, 'an audio track as IINA lists it, in the app\'s language');
 same(
     ['English', '日本語'],
-    [MediaPlayer::language('eng', 'en'), MediaPlayer::language('jpn', 'ja')],
+    [DesktopPlayerWindow::language('eng', 'en'), DesktopPlayerWindow::language('jpn', 'ja')],
     'a language\'s name by its ISO 639-2 code, in a locale',
 );
 App::setLocale('');
 App::setLanguages();
-same('', MediaPlayer::language('und', 'en'), 'none for an undetermined language');
+same('', DesktopPlayerWindow::language('und', 'en'), 'none for an undetermined language');
 
 // Where films were left (Media\PlaybackPositions): by path, in its JSON file, read again by another; forgotten; the most recent KEEP kept.
 $file = sys_get_temp_dir() . '/myphp-positions-' . getmypid() . '.json';
@@ -303,7 +303,7 @@ same(
     'none of a file of none',
 );
 $of = fn(array $tags, int $mode, float $preamp = 0, bool $clip = false, float $fallback = 0) => round(
-    Player::replayGainOf($tags, $mode, $preamp, $clip, $fallback),
+    DesktopPlayback::replayGainOf($tags, $mode, $preamp, $clip, $fallback),
     4,
 );
 same(1.0, $of($gain, 0), 'no adjustment: none');
@@ -370,22 +370,22 @@ foreach (scandir($dir) as $f) {
 @rmdir($dir);
 
 if (PHP_OS_FAMILY === 'Darwin') {
-    Player::$autoLoad = [0, '', '', false]; // testdata's films: no subtitle files of theirs matched (IINA's matching gives clip.mkv, first, every "clip…" one)
+    DesktopPlayback::$autoLoad = [0, '', '', false]; // testdata's films: no subtitle files of theirs matched (IINA's matching gives clip.mkv, first, every "clip…" one)
     $run = function (float $seconds): void {
         $until = ObjC::msg('p:d', ObjC::cls('NSDate'), 'dateWithTimeIntervalSinceNow:', $seconds);
         ObjC::msg('v:p', ObjC::msg('p:', ObjC::cls('NSRunLoop'), 'currentRunLoop'), 'runUntilDate:', $until);
     };
-    $p = new Player(__DIR__ . '/testdata/clip.mkv');
+    $p = new DesktopPlayback(__DIR__ . '/testdata/clip.mkv');
     $thumbDir = sys_get_temp_dir() . '/myphp-thumbs-' . getmypid(); // not the user's cache
     $thumbCache = new \MyPHP\Media\ThumbnailCache($thumbDir);
-    $s = new MediaPlayerState();
+    $s = new AVPlayerViewController();
     $s->thumbnailCache = $thumbCache;
-    $s->setPlayer($p);
+    $s->installPreparedItem($p);
     $s->positions = new \MyPHP\Media\PlaybackPositions(
         $scratch = sys_get_temp_dir() . '/myphp-positions-ui-' . getmypid() . '.json',
     ); // not the user's
     $s->title = 'clip.mkv';
-    $h = new Headless(fn(Context $c) => $c->mediaPlayer($s), 960, 540);
+    $h = new Headless(fn() => $s->view(), 960, 540);
     $h->frame();
     check(
         $h->byText('clip.mkv') !== null && $h->byText('00:00') !== null && $h->byText('00:02') !== null,
@@ -411,9 +411,9 @@ if (PHP_OS_FAMILY === 'Darwin') {
     );
     same(1.0, $s->thumbnailAt(1.5)?->time, 'the thumbnail at a time: the keyframe before');
     // Kept on disk: another state of the film has them at once, from JPEGs, their pixels close to those made.
-    $again = new MediaPlayerState();
+    $again = new AVPlayerViewController();
     $again->thumbnailCache = $thumbCache;
-    $again->setPlayer(new Player(__DIR__ . '/testdata/clip.mkv'));
+    $again->installPreparedItem(new DesktopPlayback(__DIR__ . '/testdata/clip.mkv'));
     same(
         [0.0, 1.0],
         array_map(fn($t) => round($t->time, 3), $again->thumbnails),
@@ -535,12 +535,12 @@ if (PHP_OS_FAMILY === 'Darwin') {
     $s->settings()->set('useExactSeek', 0);
     // Where it was left noted at a pause, for the next time (more than 5 s in, which a clip of 2 s is not: noted, not gone back to).
     $posFile = sys_get_temp_dir() . '/myphp-positions-player-' . getmypid() . '.json';
-    $s2 = new MediaPlayerState();
+    $s2 = new AVPlayerViewController();
     $s2->thumbnailCache = $thumbCache;
     $s2->positions = new \MyPHP\Media\PlaybackPositions($posFile);
-    $p2 = new Player(__DIR__ . '/testdata/clip.mp4');
-    $s2->setPlayer($p2);
-    $h2 = new Headless(fn(Context $c) => $c->mediaPlayer($s2), 960, 540);
+    $p2 = new DesktopPlayback(__DIR__ . '/testdata/clip.mp4');
+    $s2->installPreparedItem($p2);
+    $h2 = new Headless(fn() => $s2->view(), 960, 540);
     $h2->frame();
     $p2->play();
     $s2->togglePause();
@@ -550,14 +550,7 @@ if (PHP_OS_FAMILY === 'Darwin') {
         'where it was paused noted',
     );
     @unlink($posFile);
-    $off = new Headless(
-        fn(Context $c) => $c->mediaPlayer(
-            $s,
-            new MediaPlayerOptions(titleBar: false, osd: false, sidebar: false, keys: false),
-        ),
-        960,
-        540,
-    );
+    $off = new Headless(fn() => $s->videoView(), 960, 540);
     $off->frame();
     check(
         $off->byText('clip.mkv') === null && !isset($off->rt->windowAsks['buttons']),
@@ -568,17 +561,19 @@ if (PHP_OS_FAMILY === 'Darwin') {
     check(!$p->playing(), 'without its keys: Space is the app\'s');
     $p->play();
     check($p->awake(), 'playing, the display kept awake');
-    $sleepy = new Headless(fn(Context $c) => $c->mediaPlayer($s, new MediaPlayerOptions(keepAwake: false)), 960, 540);
+    $s->settings()->set('preventScreenSaver', false);
+    $sleepy = new Headless(fn() => $s->view(), 960, 540);
     $sleepy->frame();
+    $s->settings()->set('preventScreenSaver', true);
     // The sidebar's nodes keep their ids as the subtitles come and go (the overlays keyed, their nodes scoped): its scroll stays.
-    $s3 = new MediaPlayerState();
+    $s3 = new AVPlayerViewController();
     $s3->thumbnailCache = $thumbCache;
-    $p3 = new Player(__DIR__ . '/testdata/clip-subs.mkv');
-    $s3->setPlayer($p3);
+    $p3 = new DesktopPlayback(__DIR__ . '/testdata/clip-subs.mkv');
+    $s3->installPreparedItem($p3);
     $p3->setSecondarySubtitleTrack($p3->subtitleTracks()[1]);
     $s3->sidebar = 'subtitles';
     $s3->tab = 'subtitles';
-    $h3 = new Headless(fn(Context $c) => $c->mediaPlayer($s3), 960, 540);
+    $h3 = new Headless(fn() => $s3->view(), 960, 540);
     $ids = [];
     foreach ([0.5, 1.9, 1.1] as $at3) {
         $p3->seek($at3);
@@ -590,13 +585,13 @@ if (PHP_OS_FAMILY === 'Darwin') {
         'the sidebar\'s nodes keep their ids as the subtitles, first and secondary, come and go: ' . json_encode($ids),
     );
     // The audio tab's equalizer: a preset chosen from its pop-up sets its gains, of this player and the next; an arrow on a band's slider makes it Manual.
-    $s4 = new MediaPlayerState();
+    $s4 = new AVPlayerViewController();
     $s4->thumbnailCache = $thumbCache;
-    $p4 = new Player(__DIR__ . '/testdata/clip.mkv');
-    $s4->setPlayer($p4);
+    $p4 = new DesktopPlayback(__DIR__ . '/testdata/clip.mkv');
+    $s4->installPreparedItem($p4);
     $s4->sidebar = 'audio';
     $s4->tab = 'audio';
-    $h4 = new Headless(fn(Context $c) => $c->mediaPlayer($s4), 960, 900);
+    $h4 = new Headless(fn() => $s4->view(), 960, 900);
     $h4->rt->reduceMotion = true;
     $h4->frame();
     $h4->clickText('Manual');
@@ -608,7 +603,7 @@ if (PHP_OS_FAMILY === 'Darwin') {
     check(in_array('Rock', $h4->menuLabels() ?? [], true), "then IINA's presets");
     $h4->chooseMenuItem('Rock');
     same(
-        [array_map('floatval', MediaPlayerState::EQUALIZER_PRESETS['Rock']), 'Rock'],
+        [array_map('floatval', AVPlayerViewController::EQUALIZER_PRESETS['Rock']), 'Rock'],
         [$p4->equalizer(), $s4->equalizerPreset],
         'Rock chosen: its gains the player\'s',
     );
@@ -618,7 +613,7 @@ if (PHP_OS_FAMILY === 'Darwin') {
     $h4->up();
     $h4->frame();
     check(
-        $s4->equalizerPreset === '' && $p4->equalizer()[5] > MediaPlayerState::EQUALIZER_PRESETS['Rock'][5],
+        $s4->equalizerPreset === '' && $p4->equalizer()[5] > AVPlayerViewController::EQUALIZER_PRESETS['Rock'][5],
         'an arrow up the 1 kHz band: higher, and Manual: ' . $p4->equalizer()[5],
     );
     // The gains saved as a profile of the user's: chosen, the pop-up shows it, and renaming and removing it; another's gains, then it again.
@@ -655,22 +650,22 @@ if (PHP_OS_FAMILY === 'Darwin') {
     );
     check($h4->byText('Manual') !== null, 'the pop-up says Manual');
     unlink($eqFile);
-    $p5 = new Player(__DIR__ . '/testdata/clip.mp4');
-    $s4->setPlayer($p5);
+    $p5 = new DesktopPlayback(__DIR__ . '/testdata/clip.mp4');
+    $s4->installPreparedItem($p5);
     same($p4->equalizer(), $p5->equalizer(), 'the next player takes the gains');
     // The video tab's hardware decoding, as IINA's quick setting: an AV1 film switched to libdav1d as it plays and back, of the next film too;
     // a film the system alone decodes here (H.264), on and fixed.
     if (
         \MyPHP\Native\Dav1d::unavailable() === null
-        && new Player(__DIR__ . '/testdata/clip-av1.mkv')->decodingSwitchable()
+        && new DesktopPlayback(__DIR__ . '/testdata/clip-av1.mkv')->decodingSwitchable()
     ) { // libdav1d and this Mac's AV1
-        $s6 = new MediaPlayerState();
+        $s6 = new AVPlayerViewController();
         $s6->thumbnailCache = $thumbCache;
-        $p6 = new Player(__DIR__ . '/testdata/clip-av1.mkv');
-        $s6->setPlayer($p6);
+        $p6 = new DesktopPlayback(__DIR__ . '/testdata/clip-av1.mkv');
+        $s6->installPreparedItem($p6);
         $s6->sidebar = 'video';
         $s6->tab = 'video';
-        $h6 = new Headless(fn(Context $c) => $c->mediaPlayer($s6), 960, 900);
+        $h6 = new Headless(fn() => $s6->view(), 960, 900);
         $h6->rt->reduceMotion = true;
         $h6->frame();
         // The switch itself: byLabel takes the first in tree order, the row's text before it.
@@ -703,11 +698,11 @@ if (PHP_OS_FAMILY === 'Darwin') {
         $h6->clickOn($hw());
         same($was, $p6->hardwareDecoding(), 'and back');
         $h6->clickOn($hw());
-        $p7 = new Player(__DIR__ . '/testdata/clip-av1.mp4');
-        $s6->setPlayer($p7);
+        $p7 = new DesktopPlayback(__DIR__ . '/testdata/clip-av1.mp4');
+        $s6->installPreparedItem($p7);
         same(!$was, $p7->hardwareDecoding(), 'the next film takes it');
-        $p8 = new Player(__DIR__ . '/testdata/clip.mkv');
-        $s6->setPlayer($p8);
+        $p8 = new DesktopPlayback(__DIR__ . '/testdata/clip.mkv');
+        $s6->installPreparedItem($p8);
         $h6->frame();
         $h6->clickOn($hw());
         check(
@@ -717,14 +712,14 @@ if (PHP_OS_FAMILY === 'Darwin') {
     }
     // Online subtitles (IINA's Find Online Subtitles): Search Online disabled of no key (''); the list of those found, a row each,
     // a click choosing one, Command another, Cancel taking it away (no request made: OpenSubtitles' own in opensubtitles_test, offline).
-    $s9 = new MediaPlayerState();
+    $s9 = new AVPlayerViewController(openSubtitlesKey: '');
     $s9->thumbnailCache = $thumbCache;
-    $p9 = new Player(__DIR__ . '/testdata/clip.mkv');
-    $s9->setPlayer($p9);
+    $p9 = new DesktopPlayback(__DIR__ . '/testdata/clip.mkv');
+    $s9->installPreparedItem($p9);
     $s9->sidebar = 'subtitles';
     $s9->tab = 'subtitles';
     $h9 = new Headless(
-        fn(Context $c) => $c->mediaPlayer($s9, new \MyPHP\UI\MediaPlayerOptions(openSubtitlesKey: '')),
+        fn() => $s9->view(),
         960,
         900,
     ); // none: no request made
@@ -763,7 +758,7 @@ if (PHP_OS_FAMILY === 'Darwin') {
     $p->pause();
     @unlink($scratch);
     // Opening films: a player of each, the playlist of its folder; the next at the end of one; the playlist's sidebar, a double click playing a row.
-    $s3 = new MediaPlayerState();
+    $s3 = new AVPlayerViewController();
     $s3->thumbnailCache = $thumbCache;
     $s3->positions = new \MyPHP\Media\PlaybackPositions($scratch);
     // A folder of a few films, all of whose rows show in the sidebar (testdata's are more than it shows).
@@ -773,7 +768,7 @@ if (PHP_OS_FAMILY === 'Darwin') {
         copy(__DIR__ . "/testdata/$f", "$films/$f");
     }
     check(
-        $s3->open("$films/clip.mkv") && $s3->player?->path() === "$films/clip.mkv" && $s3->title === 'clip.mkv',
+        $s3->open("$films/clip.mkv") && $s3->engine?->path() === "$films/clip.mkv" && $s3->title === 'clip.mkv',
         'a film opened: its player, its title',
     );
     $names = array_map('basename', $s3->playlist->files());
@@ -783,13 +778,13 @@ if (PHP_OS_FAMILY === 'Darwin') {
         'its playlist the films of its folder, by name',
     );
     same('clip.mkv', $names[$s3->playlist->index()], 'the one opened playing');
-    $first = $s3->player;
-    check($s3->next() && $s3->player !== $first && !$first->playing(), 'the next one plays, the last one paused');
+    $first = $s3->engine;
+    check($s3->next() && $s3->engine !== $first && !$first->playing(), 'the next one plays, the last one paused');
     check(
-        !$s3->open(__DIR__ . '/testdata/upright.jpg') && $s3->error !== '' && $s3->player !== $first,
+        !$s3->open(__DIR__ . '/testdata/upright.jpg') && $s3->error !== '' && $s3->engine !== $first,
         'what is no film: its error, the film playing going on',
     );
-    $h3 = new Headless(fn(Context $c) => $c->mediaPlayer($s3), 960, 540);
+    $h3 = new Headless(fn() => $s3->view(), 960, 540);
     $s3->sidebar = 'playlist';
     $h3->frame();
     $run(0.3);
@@ -803,8 +798,8 @@ if (PHP_OS_FAMILY === 'Darwin') {
     $h3->click($mx, $my);
     $h3->click($mx, $my, 0, 2);
     $h3->frame();
-    same('clip.mkv', basename($s3->player->path()), 'a double click on a film plays it');
-    $s3->player->pause();
+    same('clip.mkv', basename($s3->engine->path()), 'a double click on a film plays it');
+    $s3->engine->pause();
     // The loop: off, the file, the playlist; the playlist's goes from the last to the first, the file's plays it again at its end.
     $s3->nextLoop();
     same('file', $s3->loop, 'the loop button: the file');
@@ -814,11 +809,11 @@ if (PHP_OS_FAMILY === 'Darwin') {
     $last = $s3->playlist->files()[$s3->playlist->count() - 1];
     $s3->open($last);
     check($s3->next() && $s3->playlist->index() === 0, 'after the last, the first');
-    check($s3->previous() && $s3->player->path() === $last, 'before the first, the last');
+    check($s3->previous() && $s3->engine->path() === $last, 'before the first, the last');
     $s3->nextLoop();
     same('off', $s3->loop, 'then off');
     check(!$s3->next(), 'off: none after the last');
-    $s3->player->pause();
+    $s3->engine->pause();
     // The sort button: a menu under its header, as IINA's; by name down, the one playing still playing.
     $byTip = function (?\MyPHP\UI\Node $n, string $tip) use (&$byTip): ?\MyPHP\UI\Node {
         if ($n === null || $n->tooltip === $tip) {
@@ -863,8 +858,8 @@ if (PHP_OS_FAMILY === 'Darwin') {
     );
     // Image subtitles over the picture: a PGS picture where it is on the plane, scaled with it (1920 by 1080 over 960 by 540).
     $s3->open("$films/clip-pgs.mkv");
-    $s3->player->pause();
-    $s3->player->seek(0.5);
+    $s3->engine->pause();
+    $s3->engine->seek(0.5);
     $s3->sidebar = null;
     $h3->frame();
     $run(0.3);
@@ -882,12 +877,12 @@ if (PHP_OS_FAMILY === 'Darwin') {
     $shown = array_map(fn($n) => array_map(fn($v) => round($v, 1), $h3->rect($n)), $images($h3->root));
     same([[356.5, 450.0, 247.0, 39.0]], $shown, 'the PGS picture where it shows, at half size');
     // ASS lines over the picture where they are, as libass puts them: the point of \an5 at \pos (1440, 540 of 1920 by 1080), the top line within its margin, the bottom rows above theirs.
-    $s4 = new MediaPlayerState();
+    $s4 = new AVPlayerViewController();
     $s4->thumbnailCache = $thumbCache;
     $s4->positions = new \MyPHP\Media\PlaybackPositions($scratch);
-    $s4->setPlayer(new Player(__DIR__ . '/testdata/clip-ass.mkv'));
-    $s4->player->seek(1.0);
-    $h4 = new Headless(fn(Context $c) => $c->mediaPlayer($s4), 960, 540);
+    $s4->installPreparedItem(new DesktopPlayback(__DIR__ . '/testdata/clip-ass.mkv'));
+    $s4->engine->seek(1.0);
+    $h4 = new Headless(fn() => $s4->view(), 960, 540);
     $h4->frame();
     $run(0.3);
     $h4->frame();
@@ -925,10 +920,10 @@ if (PHP_OS_FAMILY === 'Darwin') {
     $second = $all($h4->root, '第二行 粗体 下划线');
     [, $by, , $bh] = $h4->rect(end($second) ?: throw new \RuntimeException('no second row'));
     check(abs($by + $bh - 510) < 4, 'the bottom row on its margin, 60 of 1080: ends at ' . round($by + $bh, 1));
-    $s4->player->pause();
+    $s4->engine->pause();
     // ASS that moves: \move halfway at 1 s of 2, its center at (960, 120) of 1920 by 1080; frames asked for while it moves.
-    $s4->setPlayer(new Player(__DIR__ . '/testdata/clip-ass-motion.mkv'));
-    $s4->player->seek(1.0);
+    $s4->installPreparedItem(new DesktopPlayback(__DIR__ . '/testdata/clip-ass-motion.mkv'));
+    $s4->engine->seek(1.0);
     $h4->frame();
     $run(0.3);
     $h4->frame();
@@ -947,7 +942,7 @@ if (PHP_OS_FAMILY === 'Darwin') {
             . round($cy, 1),
     );
     check($h4->rt->nextWake() !== null, 'a frame asked for while it moves');
-    $s4->player->pause();
+    $s4->engine->pause();
     // ASS's drawings, 3D turns, shears, blurs and \kf (a file of them, 1920 by 1080 on 960 by 540): as libass draws them.
     $fx = sys_get_temp_dir() . '/myphp-ass-fx-' . getmypid() . '.ass';
     file_put_contents(
@@ -970,8 +965,8 @@ if (PHP_OS_FAMILY === 'Darwin') {
         . "Dialogue: 0,0:00:00.00,0:00:04.00,Default,,0,0,0,,{\\an7\\pos(1000,600)}Base{\\p1}m 0 0 l 22 0 22 22 0 22\n"
         . "Dialogue: 0,0:00:00.00,0:00:04.00,Default,,0,0,0,,{\\an7\\pos(100,1000)\\fay0.2}Stairs\n",
     );
-    $s4->player->loadSubtitles($fx);
-    $s4->player->seek(1.0);
+    $s4->engine->loadSubtitles($fx);
+    $s4->engine->seek(1.0);
     $h4->frame();
     $h4->frame();
     $drawn = function (?\MyPHP\UI\Node $n) use (&$drawn): array {
@@ -1096,7 +1091,7 @@ if (PHP_OS_FAMILY === 'Darwin') {
     @unlink($fx);
     // The chapters' tab: a film's chapters (an untitled one by its place), when each starts and the next does, the last to the end; a double click goes to one and plays.
     $s3->open("$films/clip-chapters.mkv");
-    $s3->player->pause();
+    $s3->engine->pause();
     $s3->sidebar = 'playlist';
     $s3->playlistTab = 'chapters';
     $h3->frame();
@@ -1115,11 +1110,11 @@ if (PHP_OS_FAMILY === 'Darwin') {
     $h3->click($mx, $my, 0, 2);
     $h3->frame();
     check(
-        abs($s3->player->time() - 1.5) < 0.1 && $s3->player->playing() && $s3->player->chapter() === 2,
-        'a double click goes to a chapter and plays: ' . $s3->player->time(),
+        abs($s3->engine->time() - 1.5) < 0.1 && $s3->engine->playing() && $s3->engine->chapter() === 2,
+        'a double click goes to a chapter and plays: ' . $s3->engine->time(),
     );
-    $s3->player->pause();
-    // The system's Now Playing (MediaPlayerOptions::$nowPlaying): the film, its chapter and rate (0 while paused) as it changes; ended without it.
+    $s3->engine->pause();
+    // The system's Now Playing (useMediaKeys): the film, its chapter and rate (0 while paused) as it changes; ended without it.
     $nowPlaying = function (): array {
         $center = ObjC::msg('p:', ObjC::cls('MPNowPlayingInfoCenter'), 'defaultCenter');
         $info = ObjC::msg('p:', $center, 'nowPlayingInfo');
@@ -1150,19 +1145,21 @@ if (PHP_OS_FAMILY === 'Darwin') {
         ],
         'Now Playing: the film, its chapters, paused',
     );
-    $s3->player->play();
+    $s3->engine->play();
     $np = $nowPlaying();
     same(
         ['1', 1],
         [$np['MPNowPlayingInfoPropertyPlaybackRate'] ?? null, $np['state']],
         'and playing, told by the player',
     );
-    $s3->player->pause();
-    $off3 = new Headless(fn(Context $c) => $c->mediaPlayer($s3, new MediaPlayerOptions(nowPlaying: false)), 960, 540);
+    $s3->engine->pause();
+    $s3->settings()->set('useMediaKeys', false);
+    $off3 = new Headless(fn() => $s3->view(), 960, 540);
     $off3->frame();
+    $s3->settings()->set('useMediaKeys', true);
     same(['state' => 3], $nowPlaying(), 'without it: nothing in Now Playing, stopped');
     @unlink($scratch);
-    $s3->setPlayer(new Player(__DIR__ . '/testdata/clip.mkv')); // the folder's films let go before it goes
+    $s3->installPreparedItem(new DesktopPlayback(__DIR__ . '/testdata/clip.mkv')); // the folder's films let go before it goes
     foreach (glob("$films/*") ?: [] as $f) {
         unlink($f);
     }
@@ -1176,10 +1173,10 @@ if (PHP_OS_FAMILY === 'Darwin') {
 
     // Music mode (IINA's mini player): an audio file switches to it (autoSwitchToMusicMode), its title, artist and album shown, the window asked
     // to be 300 wide, the picture square (no cover: the art of its own), the controls 72 under it; back by hand, a film then leaves it so.
-    $m = new MediaPlayerState();
-    $m->setPlayer(new Player(__DIR__ . '/testdata/clip-tags.mka'));
+    $m = new AVPlayerViewController();
+    $m->installPreparedItem(new DesktopPlayback(__DIR__ . '/testdata/clip-tags.mka'));
     check($m->musicMode, 'an audio file: music mode');
-    $mh = new Headless(fn(Context $c) => $c->mediaPlayer($m), 300, 372);
+    $mh = new Headless(fn() => $m->view(), 300, 372);
     $mh->frame();
     check(
         $mh->byText('A Song') !== null && $mh->byText('The Band - The Album') !== null,
@@ -1200,10 +1197,10 @@ if (PHP_OS_FAMILY === 'Darwin') {
         !$m->musicMode && array_key_exists('compact', $mh->rt->windowAsks) && $mh->rt->windowAsks['compact'] === null,
         'back to the video\'s window: its own size',
     );
-    $m->setPlayer(new Player(__DIR__ . '/testdata/clip-tags.mka'));
+    $m->installPreparedItem(new DesktopPlayback(__DIR__ . '/testdata/clip-tags.mka'));
     check(!$m->musicMode, 'switched by hand: the next audio file leaves it so');
-    $m2 = new MediaPlayerState();
-    $m2->setPlayer(new Player(__DIR__ . '/testdata/clip-tags.mka'));
-    $m2->setPlayer(new Player(__DIR__ . '/testdata/clip.mkv'));
+    $m2 = new AVPlayerViewController();
+    $m2->installPreparedItem(new DesktopPlayback(__DIR__ . '/testdata/clip-tags.mka'));
+    $m2->installPreparedItem(new DesktopPlayback(__DIR__ . '/testdata/clip.mkv'));
     check(!$m2->musicMode, 'a film after the audio: out of it');
 }

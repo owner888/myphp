@@ -454,8 +454,10 @@ final class Window implements Platform\Window
 
         try {
             ($this->frame)($list, (float) $widthPts, (float) $heightPts);
-            if (\MyPHP\Native\PhoneMedia::$active && $this->w->runtime !== null) {
-                \MyPHP\Media\MobilePlayer::place($this->w->runtime);
+            $fullscreen = \MyPHP\Native\PhoneMedia::$active && $this->w->runtime !== null
+                && \MyPHP\Native\PhonePlayback::place($this->w->runtime);
+            if ($fullscreen) {
+                $list->reset(); // native controls and the decoder now occupy the entire window
             }
             $views = $this->w->webViewList();
             if ($views !== []) {
@@ -474,7 +476,7 @@ final class Window implements Platform\Window
                 }
             }
 
-            $clear = [0.0, 0.0, 0.0, 1.0];
+            $clear = [0.0, 0.0, 0.0, $fullscreen ? 0.0 : 1.0];
             $t0 = hrtime(true);
             $this->gl->draw($list, max(1, $wPx), max(1, $hPx), $density * $list->zoom, $clear);
             $t1 = hrtime(true);

@@ -9,14 +9,14 @@ use MyPHP\App;
 use MyPHP\Logger;
 use MyPHP\Media\PlayerSettings;
 use MyPHP\PathName;
-use MyPHP\UI\MediaPlayerState;
+use MyPHP\UI\AVPlayerViewController;
 use RuntimeException;
 
 /**
  * The player's plugins, as IINA's JavascriptPlugin.plugins and its
  * PluginManager: those in the plugins' folder (dir()), in the order the
  * user put them, the ones on running for each player (an Instance of its
- * entry for each MediaPlayerState, one of its globalEntry for the app);
+ * entry for each AVPlayerViewController, one of its globalEntry for the app);
  * installed from a package (.iinaplgz, a zip of the folder), its
  * permissions agreed to first, reinstalled in place of one of the same
  * identifier; turned on and off; removed; reloaded all at once.
@@ -31,9 +31,9 @@ final class Plugins
     private static ?PlayerSettings $settings = null;
     /** @var ?list<Plugin> */
     private static ?array $plugins = null;
-    /** @var \WeakMap<MediaPlayerState, true> the players whose plugins run */
+    /** @var \WeakMap<AVPlayerViewController, true> the players whose plugins run */
     private static ?\WeakMap $players = null;
-    /** Opens a new player's window and gives its state (IINA's PlayerCore for global.createPlayerInstance), the app's; null where it has none. @var ?Closure(): MediaPlayerState */
+    /** Opens a new player's window and gives its state (IINA's PlayerCore for global.createPlayerInstance), the app's; null where it has none. @var ?Closure(): AVPlayerViewController */
     public static ?Closure $newPlayer = null;
     /** @var list<Closure(): void> what to tell as the list changes (IINA's iinaPluginChanged) */
     private static array $listeners = [];
@@ -224,20 +224,20 @@ final class Plugins
         }
     }
 
-    /** @internal MediaPlayerState: a player whose plugins run. */
-    public static function register(MediaPlayerState $s): void
+    /** @internal AVPlayerViewController: a player whose plugins run. */
+    public static function register(AVPlayerViewController $s): void
     {
         self::$players ??= new \WeakMap();
         self::$players[$s] = true;
     }
 
-    /** @internal MediaPlayerState: a player gone. */
-    public static function unregister(MediaPlayerState $s): void
+    /** @internal AVPlayerViewController: a player gone. */
+    public static function unregister(AVPlayerViewController $s): void
     {
         unset(self::$players[$s]);
     }
 
-    /** The players whose plugins run. @return list<MediaPlayerState> */
+    /** The players whose plugins run. @return list<AVPlayerViewController> */
     public static function players(): array
     {
         $out = [];

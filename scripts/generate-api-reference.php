@@ -200,6 +200,8 @@ foreach (new ReflectionClass($view)->getMethods(ReflectionMethod::IS_PUBLIC) as 
 $aliases = [];
 foreach ([
     'NavigationPath',
+    'AVAsset', 'AVURLAsset', 'AVQueuePlayer', 'AVPlayerLooper', 'AVPlayerLooperStatus', 'AVPlayerLayer', 'AVPictureInPictureController', 'AVAudioSession', 'AVAudioSessionMode', 'AVAudioSessionCategory', 'AVMediaCharacteristic', 'AVMediaSelectionGroup', 'AVMediaSelection', 'AVMediaSelectionOption', 'NotificationCenter', 'Notification',
+    'AVPlayer', 'AVPlayerItem', 'AVPlayerStatus', 'AVPlayerItemStatus', 'AVPlayerTimeControlStatus', 'CMTime',
     'Binding',
     'Observer',
     'SortOrder',
@@ -235,6 +237,7 @@ $types = array_unique([
         'MyPHP\\PageOptions',
         'MyPHP\\WebView',
         'MyPHP\\WebEngine',
+        'MyPHP\\UI\\Declarative\\VideoPlayer',
     ],
 ]);
 foreach ($types as $name) {
@@ -310,6 +313,11 @@ $groups = [
         'Chart BarMark LineMark AreaMark PointMark RuleMark SectorMark',
         'foregroundStyle',
         'PlottableValue AxisMarks MarkDimension StrokeStyle',
+    ],
+    'video' => [
+        'VideoPlayer',
+        'onReceive',
+        'AVAsset AVURLAsset AVQueuePlayer AVPlayerLooper AVPlayerLooperStatus AVPlayerLayer AVPictureInPictureController AVAudioSession AVAudioSessionMode AVAudioSessionCategory AVMediaCharacteristic AVMediaSelectionGroup AVMediaSelection AVMediaSelectionOption NotificationCenter Notification AVPlayer AVPlayerItem AVPlayerStatus AVPlayerItemStatus AVPlayerTimeControlStatus CMTime MyPHP\\UI\\Declarative\\VideoPlayer',
     ],
     'webview' => [
         'WebView WebLink',
@@ -432,6 +440,7 @@ $files['index.md'] =
     . "- [Dialogs](dialogs.md): sheet, alert, popover, dismissal, file dialogs\n"
     . "- [Charts](charts.md): marks, scales, PlottableValue, selection\n"
     . "- [Layout](layout.md): stacks, frames, geometry, text, images\n"
+    . "- [Video](video.md): VideoPlayer, AVPlayer, notifications, assets, queues, media selection, audio session and PiP\n"
     . "- [WebView](webview.md) / [App runtime](app-runtime.md): declarations only; check platform guidance and actual platform behavior\n"
     . "- [Enums](enums.md), [Other views](other-views.md), [Other modifiers](other-modifiers.md)\n\n"
     . "Read [verified usage notes](../usage.md) for reference binding, native Form buttons, modal size/dismissal, navigation titles and state transitions. Avoid bulk reads and do not invent absent APIs.\n";

@@ -410,6 +410,15 @@ $data = '';
 for ($i = 0; $i < 100; $i++) {
     $data .= pack('v', $i * 100);
 }
+$local = tempnam(sys_get_temp_dir(), 'mixer');
+try {
+    file_put_contents($local, wav(1, 16, 1, $data));
+    $music = Audio::newPlayer($local);
+    check(near($music->duration(), 100 / 22050, 1e-12), 'local file uses a mixer decoder');
+    $music->close();
+} finally {
+    unlink($local);
+}
 $r = fopen('php://memory', 'w+b');
 fwrite($r, wav(1, 16, 1, $data));
 rewind($r);
@@ -683,7 +692,12 @@ render(350);
 $loop->stop();
 render(200);
 same(1, $ends, 'onEnd: never a loop, nor a stopped player');
-check($p instanceof \MyPHP\MediaPlayer, 'a player is a MediaPlayer, for NowPlaying::control');
+try {
+    Audio::newPlayer('https://example.com/stream.mp3');
+    check(false, 'network audio must not enter the mixer');
+} catch (\InvalidArgumentException) {
+    check(true, 'network audio goes through AVPlayer');
+}
 
 // Held open (Audio::hold, as GameAudio does): the output does not close five seconds into a silence, which would
 // open the device anew for the next sound, a stop of 50 to 100 ms on the main thread; let go, it closes again.

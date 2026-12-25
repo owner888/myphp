@@ -65,7 +65,7 @@ final class Power
         return App::backend()->power()->onBattery();
     }
 
-    /** @internal UI\MediaPlayer: the charge of the computer's own battery in percent, null for one of none. */
+    /** @internal UI\DesktopPlayerWindow: the charge of the computer's own battery in percent, null for one of none. */
     public static function batteryLevel(): ?int
     {
         return App::backend()->power()->batteryLevel();

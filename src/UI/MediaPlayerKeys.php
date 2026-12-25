@@ -22,7 +22,7 @@ use RuntimeException;
  * or IINA's ("#@iina toggle-pip"); shown as IINA shows it (⌃⌥⇧⌘, its
  * command read in words) unless the settings ask for the raw values.
  *
- * @internal MediaPlayer, MediaPlayerSettingsPages
+ * @internal DesktopPlayerWindow, MediaPlayerSettingsPages
  */
 final class MediaPlayerKeys
 {

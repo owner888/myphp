@@ -109,7 +109,7 @@ final class MediaPlayerWelcome
             MediaPlayerSettings::glyph($c, ['clock.arrow.trianglehead.counterclockwise.rotate.90', 'clock'], $t->text);
             $c->text($c->texts()->get('welcomeResume'), 13, $t->text)->singleLine()->shrink(0);
             $c->text(basename($last[0]), 13, $t->text)->singleLine()->ellipsis('…')->grow(1);
-            $c->text(MediaPlayerState::clock($last[1]), 11, $t->textMuted)->fontFeatures('tnum');
+            $c->text(AVPlayerViewController::clock($last[1]), 11, $t->textMuted)->fontFeatures('tnum');
             $c->end();
             if ($c->clicked($b)) {
                 $open($last[0]);

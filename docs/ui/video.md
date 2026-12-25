@@ -1,43 +1,131 @@
 # Video player
 
-## Phones and tablets
+**Upgrading from 1.x to 2.0.0:** The old mobile and desktop player APIs and `VideoPlayer` overloads have been removed. Store an `AVPlayer` in app state, pass it to `VideoPlayer(player: …)` and replace media with `replaceCurrentItem(with: …)`. Use the same player without a view for streaming audio. For a standalone desktop player window use `AVPlayerViewController`. Update the app and rebuild its bundle, including the native launcher on phones.
 
-On iOS, playback uses the [media audio session](../audio.md) rather than following the Ring/Silent switch. Repackage existing apps to update the launcher.
+## AVPlayer and VideoPlayer
 
-`MyPHP\Media\MobilePlayer` plays local files and HTTP(S) MP4, HLS and audio through AVPlayer on iOS/iPadOS and the Android system MediaPlayer. Keep one player in app state. Open a lesson from an action, not inside the view builder.
+Use the same timeline and SwiftUI-style view on macOS, Windows, Linux, iOS/iPadOS and Android. Create the player once in application state, not in the view builder. `new AVPlayer(url: $url)` prepares a local path or HTTP(S) URL, paused. `new AVPlayer(playerItem: $item)` accepts an existing `AVPlayerItem`; an item belongs to one player at a time. The global names are aliases of `MyPHP\Media` classes. In a PHP namespace, import the classes.
 
 ```php
-use MyPHP\Media\MobilePlayer;
-
-$player = new MobilePlayer();
+$player = new AVPlayer();
+$load = static function (string $url) use ($player): void {
+    $player->replaceCurrentItem(with: new AVPlayerItem(url: $url));
+    $player->seek(to: new CMTime(seconds: 12, preferredTimescale: 600));
+    $player->play();
+};
 $view = fn() => VStack()(
-    VideoPlayer($player)->frame(height: 220),
-    HStack()(
-        Button('Play', fn() => $player->play()),
-        Button('Pause', fn() => $player->pause()),
-        Button('Full screen', fn() => $player->enterFullScreen()),
-    ),
+    VideoPlayer(player: $player, videoOverlay: fn() => Text('Lesson'))
+        ->frame(height: 220)
+        ->onDisappear(fn() => $player->pause()),
+    Text(verbatim: $player->error ?? $player->timeControlStatus->name),
+    Button('Replay', function () use ($player) {
+        $player->seek(to: CMTime::zero());
+        $player->play();
+    }),
 );
-$load = fn(string $url) => $player->open($url, startAt: 12.0);
 ```
 
-- `open($source, startAt: 0, autoplay: true)` replaces the old item. Catch immediate errors; subscribe with `onChange(function (string $state, ?string $error) { … })` for loading, ready, buffering, playing, paused, ended and failed. `onEnd($callback)` takes a callback with no arguments. Both return an unsubscribe closure. `state()` and `error()` read the latest values.
-- `position()`, `duration()` and `seek($seconds)` use seconds; duration is zero while unknown or for live streams. `setSpeed(1.5)` requests 0.5–2×. Seek precision, rates, codecs and HLS variants depend on the system and stream. Test actual service URLs on both platforms; prefer HTTPS. For legacy HTTP see [platform policy](../configuration.md).
-- `enterFullScreen()` requests landscape; `exitFullScreen()` restores the previous orientation or policy. System rotation restrictions, split screen and large-screen rules can override requests. Check `isFullScreen()` after the native transition.
-- The inline video is a rectangular system surface above the GPU view. Put controls alongside it, not over it. A mounted view is needed for video, not for audio. Pause on leaving a lesson; removing the view hides the surface but does not close the player. `stop()` pauses and rewinds. `close()` releases the item. Foreground playback only; do not depend on background playback.
-- [Phone media fixture](https://github.com/owner888/myphp/tree/main/tests/fixtures/phone-media) exercises playback, microphone capture and the camera. No desktop decoder options, desktop subtitles, authenticated header injection or DRM handling in this phone API.
+`VideoPlayer(player: null)` shows an empty surface. `VideoPlayer(player: $player)(fn() => Text('Lesson'))` is the trailing-closure spelling. `videoOverlay:` is a view or a view builder above the **inline** video and below its controls. The built-in bar has play/pause, a seek slider for known durations, mute and full screen. The AVKit-style `->showsPlaybackControls(false)` extension hides the bar for your own buttons.
 
-## Desktop
+```php
+$player = new AVPlayer();
+$view = fn() => VideoPlayer(
+    player: $player,
+    videoOverlay: fn() => Button(
+        $player->rate > 0 ? 'Pause' : 'Play',
+        fn() => $player->rate > 0 ? $player->pause() : $player->play(),
+    ),
+)->showsPlaybackControls(false);
+```
 
-Use `MediaPlayerState` and optional `MediaPlayerOptions` for the desktop player and its controls. Desktop codec and hardware acceleration support is backend-specific. This is **not** the mobile playback path.
+- Read `status` (`AVPlayerStatus::unknown`, `readyToPlay`, `failed`), `error` (message or null) and `timeControlStatus` (`AVPlayerTimeControlStatus::paused`, `waitingToPlayAtSpecifiedRate`, `playing`). `currentItem` exposes its `status`, `error`, `duration`, `presentationSize` and `isPlaybackBufferEmpty`. Check `duration->isIndefinite` for a live or not-yet-loaded item; do not treat unknown duration as zero. These properties participate in view observation.
+- `play()` uses `defaultRate`. Setting `rate` to 0 pauses, 0.5–2 starts playback. `volume` is 0–1; `isMuted` does not overwrite it. `currentTime()->seconds` reads the clock once, not a subscription. `CMTime(value: 1, timescale: 2)` is half a second.
+- A new item replaces the previous one, preserving playback intent but not a pending seek. Call `pause()` before replacing if the new item should stay paused. `replaceCurrentItem(with: null)` releases it. Removing a view alone does not stop audio. The PHP helper `$item->onEnd($action)` returns an unsubscribe closure.
+- For progress, keep the token and remove it on disappearance. Only the UI queue (`null`) is available. Notifications follow playback rate, seeks and the end, not a fixed wall-clock cadence. Do not capture the player strongly in a callback it owns.
+
+```php
+$player = new AVPlayer();
+$progress = new \MyPHP\UI\Reactive\State(0.0);
+$token = $player->addPeriodicTimeObserver(
+    forInterval: new CMTime(seconds: 0.5), queue: null,
+    using: static fn(CMTime $time) => $progress->value = $time->seconds,
+);
+// When finished:
+$player->removeTimeObserver($token);
+```
+
+`AVPlayer::eligibleForHDRPlayback()` asks about HDR playback capability. `AVPlayer::availableHDRModes()` returns the advertised phone formats, or `[]` on desktop where this backend exposes no per-format list. Neither tells you which format is currently displayed. See [the cross-platform sample](https://github.com/owner888/myphp/tree/main/tests/fixtures/avplayer). The shared API does not add codecs or guarantee the same streams on every device. Repackage existing phone apps with the new launcher.
+
+## Boundaries, notifications and full screen
+
+`$token = $player->addBoundaryTimeObserver(forTimes: [new CMTime(seconds: 5)], queue: null, using: $action)` fires when playback crosses the time, not when a seek skips it. Seeking back enables another crossing. Observers follow item replacement until `removeTimeObserver($token)`. Android schedules against media time in milliseconds, iOS uses native AVPlayer observers. As on Apple platforms these are UI callbacks, not sample-accurate clocks.
+
+```php
+$player = new AVPlayer();
+$view = fn() => VideoPlayer(player: $player, videoOverlay: fn() => Text('Lesson'))
+    ->playbackControls(fn(AVPlayer $p) => HStack()(
+        Button($p->rate > 0 ? 'Pause' : 'Play', fn() => $p->rate > 0 ? $p->pause() : $p->play()),
+        Spacer(),
+        Button($p->isFullScreen ? 'Shrink' : 'Expand', fn() => $p->isFullScreen = !$p->isFullScreen),
+    ))
+    ->entersFullScreenWhenPlaybackBegins(true)
+    ->exitsFullScreenWhenPlaybackEnds(true)
+    ->onReceive(NotificationCenter::default()->publisher(
+        for: AVPlayerItem::didPlayToEndTimeNotification, object: $player->currentItem,
+    ), perform: static function (Notification $note) use ($player) {
+        if ($note->object === $player->currentItem) {
+            $player->seek(to: CMTime::zero());
+        }
+    });
+```
+
+`onReceive` subscribes while visible and updates the sender filter when the item changes. A null filter matches **all** senders. This is an in-process `Notification` with `name`, `object` and optional `userInfo`, unrelated to `MyPHP\Notification` banners. Outside a view, use `NotificationCenter::default()->addObserver(forName: AVPlayerItem::didPlayToEndTimeNotification, object: $item, queue: null, using: $action)` and `removeObserver($token)` on the same center.
+
+`playbackControls` and the player's `isFullScreen` property are MyPHP extensions. Custom bars should offer an exit action. `showsPlaybackControls(false)` hides the bar. The two AVKit-style automatic full-screen preferences default to false. Standard phone presentations use system controls. With an overlay or custom controls, the native video keeps its GPU overlay through rotation. Desktop uses the hosting window and restores the inline layout on exit. The OS may deny a full-screen or orientation request.
+
+## Assets, queues and loops
 
 <!-- no-test -->
 ```php
-use MyPHP\UI\MediaPlayerState;
+$asset = new AVURLAsset(url: $firstURL);
+$first = new AVPlayerItem(asset: $asset);
+$queue = new AVQueuePlayer(items: [$first]);
+$queue->insert(new AVPlayerItem(url: $secondURL), after: null);
+$queue->play();
+$view = fn() => VideoPlayer(player: $queue);
 
-$player = new MediaPlayerState();
-$player->open('/path/to/movie.mp4');
-$view = fn() => VideoPlayer($player)->frame(minWidth: 480, minHeight: 270);
+$repeat = new AVQueuePlayer();
+$looper = new AVPlayerLooper(player: $repeat, templateItem: $first);
+$repeat->play();
 ```
 
-See [`examples/video`](https://github.com/owner888/myphp/tree/main/examples/video).
+The two players above illustrate alternatives. Keep the looper alive. `AVURLAsset` describes a path or URL; duration and playability are published by prepared items. `items()` includes the current item. `advanceToNextItem()`, `remove($item)` and `removeAllItems()` operate on the queue. Replacing with null on a **queue** removes the head, not the whole queue. Share assets, not a single attached item. End observers run before automatic advance. Whole-item looping uses three replicas, `loopCount`, `status`, `error` and `disableLooping()`; disabling lets the current iteration finish. Only the current decoder is opened. This is not gapless playback or a time-range looper.
+
+## Audio tracks, subtitles and picture in picture
+
+- In an app task after the item is ready, call `$group = $item->asset->loadMediaSelectionGroup(for: AVMediaCharacteristic::audible)` or use `AVMediaCharacteristic::legible`. No group returns null. Choose a playable option from `$group->options` by `displayName` or `extendedLanguageTag`. Use `$item->select($option, in: $group)` and `$item->currentMediaSelection->selectedMediaOption(in: $group)`. Select null only if `allowsEmptySelection`. Reload for a new item. The current implementation binds options to the prepared output; do not share groups across outputs. iOS loads asynchronously and draws native subtitles; Android exposes audio and timed text reported by MediaPlayer; desktop embedded views display text tracks, not bitmap subtitles.
+- Keep `$layer = new AVPlayerLayer(player: $player)` and `$pip = new AVPictureInPictureController(playerLayer: $layer)` with the mounted player. Check `$layer->isReadyForDisplay`, `AVPictureInPictureController::isPictureInPictureSupported()` and `$pip->isPictureInPicturePossible` on demand. From a user action call `$pip->startPictureInPicture()` or `$pip->stopPictureInPicture()`. Transitions are asynchronous; inspect `$pip->isPictureInPictureActive`. The layer is a handle, not a second rendering view. macOS uses AVKit. On iOS include `"UIBackgroundModes": ["audio"]` in `ios.infoPlist` only when justified. Android requires `"pictureInPicture": true` under `android` in `myphp.json` and device support. Windows and Linux currently report unsupported. Rebuild after changing launcher settings.
+- Sessions are automatic. Only iOS/iPadOS exposes `AVAudioSession::sharedInstance()`; check `AVAudioSession::isSupported()` first. Use `$session->setCategory(AVAudioSessionCategory::playback, mode: AVAudioSessionMode::moviePlayback)` or `playAndRecord` with `AVAudioSessionMode::default`. Pair an explicit `setActive(true)` with `setActive(false)`. A live microphone takes precedence; releasing your activation does not stop another player.
+
+## Phones and tablets
+
+Use `AVPlayer` for local files, HTTP(S) MP4, HLS and audio. iOS/iPadOS uses AVFoundation and the [media audio session](../audio.md); Android uses the system player. Audio needs no mounted view. Pause when leaving a lesson; release the item with `replaceCurrentItem(with: null)`.
+
+The full-screen button requests landscape and restores the previous orientation policy on exit. System rotation or split-screen rules may override this. Seek precision, rates, codecs and HLS variants depend on the system and stream. Prefer HTTPS; for HTTP see [platform policy](../configuration.md). Do not rely on background playback, custom headers or DRM. See the [phone media fixture](https://github.com/owner888/myphp/tree/main/tests/fixtures/phone-media).
+
+### HDR and Dolby Vision on phones
+
+Use `AVPlayer` and `VideoPlayer(player: $player)` for HDR10 (PQ), HLG and compatible Dolby Vision video. No permission or HDR flag is needed. Repackage the app to update the native launcher.
+
+- iOS and iPadOS keep the original samples and per-frame metadata with AVPlayer. The inline layer uses system-managed range; on iOS 26 and later full screen requests high dynamic range for HDR video. This does not turn SDR into HDR.
+- Android sends video directly to a `SurfaceView` below the GPU view. That view clips the video and draws controls, so scrolling need not convert a partially visible video into an SDR texture.
+
+Call `AVPlayer::availableHDRModes()` from an action, even before opening a video. It returns a list of advertised names (`HDR10`, `HLG`, `Dolby Vision`, and on Android `HDR10+`), or `[]` if none are reported. Query again when the display changes. This describes AVPlayer capabilities on Apple devices and the current display mode on Android. It does **not** identify the playing stream, guarantee decoder support or confirm HDR output.
+
+Test the actual MP4 or HLS variants on hardware. The device, display, OS, codec profile and source all matter. Offer an SDR rendition where possible: a system may tone-map, use a compatible base layer or fail to play a particular profile. Check `$player->status === AVPlayerStatus::failed` and read `$player->error`. A Dolby Vision format tag, screenshot or successful simulator playback is not proof of Dolby Vision output.
+
+## Desktop
+
+For an editor, use `VideoPlayer(player: $player)->showsPlaybackControls(false)` with your own timeline. Embedded players do not automatically search adjacent directories for subtitles.
+
+For a full desktop window with playlists, subtitles, menus and plugins see [`examples/video`](https://github.com/owner888/myphp/tree/main/examples/video). Its `MyPHP\UI\AVPlayerViewController` owns one `AVPlayer` and presents the complete window with `$controller->view()`. Do not pass a controller to `VideoPlayer`. This is a breaking change: update app sources and framework together.

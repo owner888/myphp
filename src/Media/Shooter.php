@@ -13,7 +13,7 @@ use RuntimeException;
  * delay and files; a file's bytes and name. It goes as Https::request
  * does and throws what fails.
  *
- * @internal UI\MediaPlayerState
+ * @internal UI\AVPlayerViewController
  */
 final class Shooter
 {

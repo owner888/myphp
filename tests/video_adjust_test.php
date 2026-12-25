@@ -10,21 +10,21 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Media\Player;
+use MyPHP\Media\DesktopPlayback;
 use MyPHP\Native\ObjC;
-use MyPHP\UI\{Context, MediaPlayerState};
+use MyPHP\UI\{Context, AVPlayerViewController};
 
 same(
     ['brightness', 'contrast', 'saturation', 'gamma', 'hue'],
-    Player::VIDEO_EQUALIZER,
+    DesktopPlayback::VIDEO_EQUALIZER,
     'mpv\'s video equalizer, IINA\'s sliders',
 );
 
 if (PHP_OS_FAMILY === 'Darwin') {
-    Player::$autoLoad = [0, '', '', false];
-    $p = new Player(__DIR__ . '/testdata/clip.mkv');
-    $s = new MediaPlayerState();
-    $s->setPlayer($p);
+    DesktopPlayback::$autoLoad = [0, '', '', false];
+    $p = new DesktopPlayback(__DIR__ . '/testdata/clip.mkv');
+    $s = new AVPlayerViewController();
+    $s->installPreparedItem($p);
     $filters = function () use ($p): array { // Core Image's filters by name, after the layer's own
         $all = ObjC::msg('p:', $p->out->layer, 'filters');
         $names = [];
@@ -51,7 +51,7 @@ if (PHP_OS_FAMILY === 'Darwin') {
         'gamma kept within 100; gamma and hue of their own filters',
     );
 
-    $h = new Headless(fn(Context $c) => $c->mediaPlayer($s), 960, 540);
+    $h = new Headless(fn() => $s->view(), 960, 540);
     $s->perform(['add', 'contrast', '10']);
     $s->perform(['cycle', 'saturation']);
     $s->perform(['set', 'hue', '0']);
@@ -89,7 +89,7 @@ if (PHP_OS_FAMILY === 'Darwin') {
         }
         return null;
     };
-    $h = new Headless(fn(Context $c) => $c->mediaPlayer($s), 960, 1000); // tall enough for the tab's last card
+    $h = new Headless(fn() => $s->view(), 960, 1000); // tall enough for the tab's last card
     $h->frame(30); // the sidebar slid in
     $reset = $button($h->frame(), 'Brightness');
     check($reset !== null, 'Brightness\'s button back to 0');
@@ -100,7 +100,7 @@ if (PHP_OS_FAMILY === 'Darwin') {
     same(0, $p->videoEqualizer('brightness'), 'clicked: brightness back to 0');
 
     // The next film: the same adjustments, as mpv keeps its options and filters.
-    $p2 = new Player(__DIR__ . '/testdata/clip.mp4');
-    $s->setPlayer($p2);
+    $p2 = new DesktopPlayback(__DIR__ . '/testdata/clip.mp4');
+    $s->installPreparedItem($p2);
     same([10, true], [$p2->videoEqualizer('contrast'), $p2->mirrored()], 'kept for the next film');
 }

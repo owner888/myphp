@@ -19,7 +19,7 @@ use RuntimeException;
  * account logged in (login(), IINA's optional OpenSubtitles account) has
  * its token sent too, and its server (a VIP's) asked.
  *
- * @internal UI\MediaPlayerState
+ * @internal UI\AVPlayerViewController
  */
 final class OpenSubtitles
 {

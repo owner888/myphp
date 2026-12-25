@@ -61,7 +61,7 @@ final class PlaybackPositions
         $this->save();
     }
 
-    /** @internal UI\MediaPlayerState: forgets them all (IINA's Clear Saved Playback Progress). */
+    /** @internal UI\AVPlayerViewController: forgets them all (IINA's Clear Saved Playback Progress). */
     public function clear(): void
     {
         $this->positions = [];

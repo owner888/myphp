@@ -250,7 +250,7 @@ final class Playlist
         }
         if (!array_key_exists($path, $this->tags)) {
             try {
-                $t = Player::tagsOf($path);
+                $t = DesktopPlayback::tagsOf($path);
                 $this->tags[$path] = $t['title'] === '' && $t['artist'] === '' ? null : $t;
             } catch (\RuntimeException) {
                 $this->tags[$path] = null; // no file the player reads: shown by its name
@@ -267,7 +267,7 @@ final class Playlist
         }
         if (!array_key_exists($path, $this->durations)) {
             try {
-                $this->durations[$path] = Player::durationOf($path);
+                $this->durations[$path] = DesktopPlayback::durationOf($path);
             } catch (\RuntimeException) {
                 $this->durations[$path] = null; // no film the player reads: shown without a duration
             }

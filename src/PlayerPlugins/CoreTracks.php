@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\PlayerPlugins;
 
-use MyPHP\Media\Player;
+use MyPHP\Media\DesktopPlayback;
 use MyPHP\Media\Track;
 
 /**
@@ -26,9 +26,9 @@ final class CoreTracks extends Api
     /** @return list<Track> mpv's list of the type, 1 the first */
     private function tracks(): array
     {
-        $p = $this->player()->player;
+        $p = $this->player()->engine;
         return match ($this->type) {
-            Track::AUDIO => array_values(array_filter($p?->audioTracks() ?? [], [Player::class, 'playable'])),
+            Track::AUDIO => array_values(array_filter($p?->audioTracks() ?? [], [DesktopPlayback::class, 'playable'])),
             Track::SUBTITLE => $p?->subtitleTracks() ?? [],
             default => array_values(array_filter([$p?->videoTrack()])),
         };
@@ -36,7 +36,7 @@ final class CoreTracks extends Api
 
     private function current(bool $second = false): ?Track
     {
-        $p = $this->player()->player;
+        $p = $this->player()->engine;
         return match ($this->type) {
             Track::AUDIO => $p?->audioTrack(),
             Track::SUBTITLE => $second ? $p?->secondarySubtitleTrack() : $p?->subtitleTrack(),
@@ -53,7 +53,7 @@ final class CoreTracks extends Api
     /** @return array<string, mixed> IINA's serialize(track:) */
     private function serialize(Track $t): array
     {
-        $p = $this->player()->player;
+        $p = $this->player()->engine;
         $title = $t->name !== '' ? $t->name : null;
         return [
             'id' => $this->id($t),
@@ -79,7 +79,7 @@ final class CoreTracks extends Api
     public function __get(string $prop): mixed
     {
         $s = $this->player();
-        $p = $s->player;
+        $p = $s->engine;
         return match (true) {
             $prop === 'id' => $this->id($this->current()),
             $prop === 'tracks' => array_map($this->serialize(...), $this->tracks()),
@@ -96,7 +96,7 @@ final class CoreTracks extends Api
     public function __set(string $prop, mixed $value): void
     {
         $s = $this->player();
-        $p = $s->player;
+        $p = $s->engine;
         if ($p === null) {
             return;
         }

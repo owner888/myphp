@@ -10,9 +10,9 @@ use MyPHP\Native\ImageIO;
  * The formats of a player's screenshots, IINA's (Preference.ScreenshotFormat,
  * screenShotFormat): PNG, JPEG as .jpg or .jpeg, WebP, JPEG XL, AVIF, those
  * ImageIO writes here (IINA's mpv writes them all, by FFmpeg); a frame's
- * PNG (Player::snapshot) in one of them.
+ * PNG (DesktopPlayback::snapshot) in one of them.
  *
- * @internal UI\MediaPlayerState, UI\MediaPlayerSettingsPages
+ * @internal UI\AVPlayerViewController, UI\MediaPlayerSettingsPages
  */
 final class Screenshot
 {

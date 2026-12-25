@@ -10,10 +10,12 @@ import android.widget.*;
 import java.util.*;
 import org.json.*;
 
-/** MediaPlayer owns the network and codecs. All control and TextureView work runs on the main looper. */
-final class PhonePlayer implements TextureView.SurfaceTextureListener, MediaController.MediaPlayerControl {
+/** MediaPlayer owns the network and codecs. Keep video buffers out of the app's SDR GPU pipeline. */
+final class PhonePlayer implements SurfaceHolder.Callback, MediaController.MediaPlayerControl {
     private static final Map<Integer,PhonePlayer> live = new HashMap<>();
-    private static PhonePlayer full;
+    private static PhonePlayer full, pip;
+    private boolean displayed;
+    private final ArrayList<View> hidden = new ArrayList<>();
     private final int id;
     private final MediaPlayer player;
     private final AudioManager audio;
@@ -21,13 +23,28 @@ final class PhonePlayer implements TextureView.SurfaceTextureListener, MediaCont
     private final Context app;
     private boolean hasFocus, ready, desired, seeking, buffering, failed, ended, closed, noisy;
     private int width, height, originalOrientation, buffered;
-    private long start;
     private float speed = 1;
+    private final BoundaryClock boundaries = new BoundaryClock();
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final Runnable boundaryWake = this::updateBoundaries;
+
+    private void crossed(int token) {
+        PhoneMedia.send(PhoneMedia.object("id", id, "boundary", token));
+    }
+
+    // Only arm the next media deadline. Confirm the actual position after stalls or rate changes.
+    private void updateBoundaries() {
+        main.removeCallbacks(boundaryWake);
+        if (closed || failed || !ready || seeking || ended || boundaries.empty()) return;
+        boundaries.advance(getCurrentPosition(), this::crossed);
+        long delay = boundaries.delay(speed);
+        if (desired && !buffering && delay >= 0) main.postDelayed(boundaryWake, delay);
+    }
     private String state;
     private JSONArray rect = new JSONArray();
     private FrameLayout box;
-    private TextureView texture;
-    private Surface surface;
+    private SurfaceView video;
+    private boolean systemControls;
     private MediaController controls;
     private Button done;
 
@@ -49,6 +66,24 @@ final class PhonePlayer implements TextureView.SurfaceTextureListener, MediaCont
                 .setOnAudioFocusChangeListener(change -> { if (!closed && change < 0) pause(); }).build();
     }
 
+    private static JSONArray hdrModes(MyphpActivity a) {
+        JSONArray modes = new JSONArray();
+        // The active display's advertised types, not a claim about the selected stream or codec.
+        Display display = a.getDisplay();
+        Display.HdrCapabilities caps = display == null ? null : display.getHdrCapabilities();
+        if (caps != null) {
+            for (int type : caps.getSupportedHdrTypes()) {
+                switch (type) {
+                    case Display.HdrCapabilities.HDR_TYPE_HDR10: modes.put("HDR10"); break;
+                    case Display.HdrCapabilities.HDR_TYPE_HLG: modes.put("HLG"); break;
+                    case Display.HdrCapabilities.HDR_TYPE_DOLBY_VISION: modes.put("Dolby Vision"); break;
+                    case Display.HdrCapabilities.HDR_TYPE_HDR10_PLUS: modes.put("HDR10+"); break;
+                }
+            }
+        }
+        return modes;
+    }
+
     private void event(String next, String error) {
         if (closed || next.equals(state)) return;
         state = next;
@@ -58,6 +93,8 @@ final class PhonePlayer implements TextureView.SurfaceTextureListener, MediaCont
     private void fail(String message) {
         if (closed || failed) return;
         failed = true;
+        main.removeCallbacks(boundaryWake);
+        if (pip == this) restoreInline(MyphpActivity.current());
         if (full == this) fullscreen(MyphpActivity.current(), false);
         removeView();
         ready = desired = false;
@@ -66,39 +103,43 @@ final class PhonePlayer implements TextureView.SurfaceTextureListener, MediaCont
     }
 
     private void open(JSONObject req) throws Exception {
-        desired = req.getBoolean("autoplay");
-        start = Math.round(1000 * req.getDouble("startAt"));
-        event("loading", null);
         player.setOnBufferingUpdateListener((p, percent) -> buffered = percent);
         player.setOnErrorListener((p, what, extra) -> { fail("MediaPlayer error " + what + "/" + extra); return true; });
         player.setOnPreparedListener(p -> {
             if (closed || failed) return;
             ready = true;
             event("ready", null);
-            if (start > 0) seek(start);
-            else if (desired) start();
         });
         player.setOnSeekCompleteListener(p -> {
             if (closed || failed) return;
+            boundaries.reset(getCurrentPosition());
             seeking = false;
             if (desired) start(); else event("paused", null);
         });
         player.setOnCompletionListener(p -> {
             if (closed || failed || seeking) return;
             desired = false;
+            main.removeCallbacks(boundaryWake);
+            if (!boundaries.empty()) boundaries.advance(Math.max(getCurrentPosition(), getDuration()), this::crossed);
             ended = true;
             abandon();
             event("ended", null);
         });
         player.setOnInfoListener((p, what, extra) -> {
             if (!ready || closed || failed) return false;
+            if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) displayed = true;
             if (what == MediaPlayer.MEDIA_INFO_BUFFERING_START || what == MediaPlayer.MEDIA_INFO_BUFFERING_END) {
                 buffering = what == MediaPlayer.MEDIA_INFO_BUFFERING_START;
+                updateBoundaries();
                 if (desired) event(buffering ? "buffering" : "playing", null);
             }
             return false;
         });
         player.setOnVideoSizeChangedListener((p, w, h) -> { width = w; height = h; fit(); });
+        player.setOnTimedTextListener((p, cue) -> {
+            if (!closed && !failed) PhoneMedia.send(PhoneMedia.object("id", id, "state", "caption",
+                "caption", cue == null || cue.getText() == null ? "" : cue.getText()));
+        });
         player.setDataSource(req.getString("source"));
         player.prepareAsync();
     }
@@ -126,7 +167,8 @@ final class PhonePlayer implements TextureView.SurfaceTextureListener, MediaCont
                 noisy = true;
             }
             player.start();
-            if (speed != 1) player.setPlaybackParams(player.getPlaybackParams().setSpeed(speed));
+            if (player.getPlaybackParams().getSpeed() != speed) player.setPlaybackParams(player.getPlaybackParams().setSpeed(speed));
+            updateBoundaries();
             if (box != null) box.setKeepScreenOn(true);
             event(buffering ? "buffering" : "playing", null);
         } catch (RuntimeException e) { fail(e.toString()); }
@@ -137,16 +179,17 @@ final class PhonePlayer implements TextureView.SurfaceTextureListener, MediaCont
         if (closed || failed || !ready || ended) return;
         try {
             if ("playing".equals(state) || "buffering".equals(state)) player.pause();
+            updateBoundaries();
             abandon();
             event("paused", null);
         } catch (RuntimeException e) { fail(e.toString()); }
     }
 
     private void seek(long ms) {
-        start = ms;
         if (closed || failed || !ready) return;
         ended = false;
         seeking = true;
+        main.removeCallbacks(boundaryWake);
         try {
             player.seekTo(ms, MediaPlayer.SEEK_CLOSEST);
         } catch (RuntimeException e) { fail(e.toString()); }
@@ -163,50 +206,41 @@ final class PhonePlayer implements TextureView.SurfaceTextureListener, MediaCont
     @Override public int getAudioSessionId() { return player.getAudioSessionId(); }
 
     private void fit() {
-        if (texture == null || width <= 0 || height <= 0 || box.getWidth() <= 0 || box.getHeight() <= 0) return;
+        if (video == null || width <= 0 || height <= 0 || box.getWidth() <= 0 || box.getHeight() <= 0) return;
         float scale = Math.min((float)box.getWidth()/width, (float)box.getHeight()/height);
-        texture.setLayoutParams(new FrameLayout.LayoutParams(Math.round(width*scale), Math.round(height*scale), Gravity.CENTER));
+        video.setLayoutParams(new FrameLayout.LayoutParams(Math.round(width*scale), Math.round(height*scale), Gravity.CENTER));
     }
 
-    @Override public void onSurfaceTextureAvailable(SurfaceTexture st, int w, int h) {
-        if (closed || failed) return;
-        surface = new Surface(st);
-        player.setSurface(surface);
+    @Override public void surfaceCreated(SurfaceHolder holder) {
+        if (!closed && !failed) player.setDisplay(holder);
     }
-    @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture st) {
-        clearSurface();
-        return true;
+    @Override public void surfaceChanged(SurfaceHolder holder, int format, int w, int h) {}
+    @Override public void surfaceDestroyed(SurfaceHolder holder) {
+        if (!closed && !failed) player.setDisplay(null);
     }
-    private void clearSurface() {
-        if (surface != null) {
-            if (!closed && !failed) player.setSurface(null);
-            surface.release();
-            surface = null;
-        }
-    }
-    @Override public void onSurfaceTextureUpdated(SurfaceTexture st) {}
-    @Override public void onSurfaceTextureSizeChanged(SurfaceTexture st, int w, int h) {}
 
     private void removeView() {
         if (box == null) return;
         controls.hide();
-        texture.setSurfaceTextureListener(null);
-        clearSurface();
+        video.getHolder().removeCallback(this);
+        if (!closed && !failed) player.setDisplay(null);
         ((ViewGroup)box.getParent()).removeView(box);
-        texture = null; box = null; controls = null; done = null;
+        box = null; video = null; controls = null; done = null;
     }
 
     private void layout(MyphpActivity a) {
-        boolean fullscreen = full == this;
+        boolean fullscreen = full == this || pip == this;
         if (!fullscreen && rect.length() == 0) { removeView(); return; }
         if (closed || failed) return;
         if (box != null && box.getContext() != a) removeView();
         if (box == null) {
             box = new FrameLayout(a);
-            box.setBackgroundColor(Color.BLACK);
-            texture = new TextureView(a);
-            texture.setSurfaceTextureListener(this);
-            box.addView(texture);
+            if (full != null && !fullscreen) box.setVisibility(View.INVISIBLE);
+            // EGL sits above the decoder. Its punched hole clips the movie and its controls
+            // draw after the hole, so even a partially visible movie stays on the HDR path.
+            video = new SurfaceView(a);
+            video.getHolder().addCallback(this);
+            box.addView(video);
             box.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob) -> {
                 if (r-l != or-ol || b-t != ob-ot) fit();
             });
@@ -219,11 +253,18 @@ final class PhonePlayer implements TextureView.SurfaceTextureListener, MediaCont
             controls = new MediaController(a);
             controls.setMediaPlayer(this);
             controls.setAnchorView(box);
-            box.setOnClickListener(v -> { if (controls.isShowing()) controls.hide(); else controls.show(); });
             box.setKeepScreenOn(desired);
             a.mediaRoot().addView(box);
         }
-        done.setVisibility(fullscreen ? View.VISIBLE : View.GONE);
+        boolean nativeBar = full == this && systemControls;
+        done.setVisibility(nativeBar ? View.VISIBLE : View.GONE);
+        if (nativeBar != box.isClickable()) {
+            if (!nativeBar) controls.hide();
+            box.setOnClickListener(nativeBar ? v -> {
+                if (controls.isShowing()) controls.hide(); else controls.show();
+            } : null);
+            box.setClickable(nativeBar);
+        }
         if (fullscreen) {
             box.setLayoutParams(new FrameLayout.LayoutParams(-1, -1));
             box.setClipBounds(null);
@@ -237,8 +278,12 @@ final class PhonePlayer implements TextureView.SurfaceTextureListener, MediaCont
         lp.leftMargin = r[0]; lp.topMargin = r[1];
         box.setLayoutParams(lp);
         Rect clip = new Rect(r[4]-r[0], r[5]-r[1], r[4]-r[0]+r[6], r[5]-r[1]+r[7]);
-        if (!clip.intersect(0, 0, r[2], r[3])) clip.setEmpty();
-        box.setClipBounds(clip);
+        if (!clip.intersect(0, 0, r[2], r[3])) {
+            removeView();
+            return;
+        }
+        boolean clipped = clip.width() < r[2] || clip.height() < r[3];
+        box.setClipBounds(clipped ? clip : null);
     }
 
     private void fullscreen(MyphpActivity a, boolean yes) {
@@ -246,6 +291,9 @@ final class PhonePlayer implements TextureView.SurfaceTextureListener, MediaCont
         if (yes && full != null) full.fullscreen(a, false);
         if (yes) originalOrientation = a.getRequestedOrientation();
         full = yes ? this : null;
+        for (PhonePlayer other : live.values()) {
+            if (other != this && other.box != null) other.box.setVisibility(yes ? View.INVISIBLE : View.VISIBLE);
+        }
         a.setRequestedOrientation(yes ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : originalOrientation);
         WindowInsetsController bars = a.getWindow().getInsetsController();
         if (bars != null) {
@@ -256,32 +304,91 @@ final class PhonePlayer implements TextureView.SurfaceTextureListener, MediaCont
         PhoneMedia.send(PhoneMedia.object("id",id,"fullscreen",yes));
     }
 
+    private static boolean pipSupported(MyphpActivity a) {
+        if (!a.getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE))
+            return false;
+        try {
+            Bundle options = a.getPackageManager().getActivityInfo(a.getComponentName(),
+                android.content.pm.PackageManager.GET_META_DATA).metaData;
+            return options != null && options.getBoolean("myphp.pictureInPicture");
+        } catch (android.content.pm.PackageManager.NameNotFoundException missing) {
+            return false;
+        }
+    }
+
+    private boolean canEnter(MyphpActivity a) {
+        return ready && !failed && displayed && box != null && box.isShown() && full == null && pip == null
+            && !a.isInPictureInPictureMode() && pipSupported(a);
+    }
+
+    private void enterPicture(MyphpActivity a) {
+        if (!canEnter(a)) throw new IllegalStateException("Picture in picture unavailable");
+        pip = this;
+        FrameLayout root = a.mediaRoot();
+        for (int i = 0; i < root.getChildCount(); i++) {
+            View child = root.getChildAt(i);
+            if (child != box && child.getVisibility() == View.VISIBLE) {
+                hidden.add(child);
+                child.setVisibility(View.INVISIBLE);
+            }
+        }
+        boolean success = false;
+        try {
+            layout(a);
+            android.app.PictureInPictureParams.Builder params = new android.app.PictureInPictureParams.Builder();
+            if (width > 0 && height > 0 && width <= 2.39 * height && height <= 2.39 * width)
+                params.setAspectRatio(new android.util.Rational(width, height));
+            success = a.enterPictureInPictureMode(params.build());
+            if (!success) throw new IllegalStateException("System declined picture in picture");
+        } finally {
+            if (!success) restoreInline(a);
+        }
+    }
+
+    static void restoreInline(MyphpActivity a) {
+        PhonePlayer current = pip;
+        if (current == null) return;
+        pip = null;
+        for (View child : current.hidden) child.setVisibility(View.VISIBLE);
+        current.hidden.clear();
+        current.layout(a);
+    }
+
+    static void stopBackgroundVideo(MyphpActivity a) {
+        if (pip != null && !a.isChangingConfigurations()) pip.pause();
+    }
+
     static boolean back() {
         if (full == null) return false;
         full.fullscreen(MyphpActivity.current(), false);
         return true;
     }
     static void pauseAll() {
-        for (PhonePlayer p : live.values()) if (p.desired) p.pause();
+        for (PhonePlayer p : live.values()) if (p.desired && p != pip) p.pause();
     }
     static void attach(MyphpActivity a) {
         for (PhonePlayer p : live.values()) p.layout(a);
     }
     static void detach(MyphpActivity a) {
+        if (pip != null && pip.box != null && pip.box.getContext() == a) restoreInline(a);
         for (PhonePlayer p : live.values()) if (p.box != null && p.box.getContext() == a) p.removeView();
     }
 
     private void close(MyphpActivity a) {
+        if (pip == this) restoreInline(a);
         if (full == this) fullscreen(a, false);
         abandon();
         removeView();
         ready = false;
         closed = true;
+        main.removeCallbacks(boundaryWake);
         player.release();
         live.remove(id);
     }
 
     static Object command(MyphpActivity a, int id, String op, JSONObject req) throws Exception {
+        if ("hdrModes".equals(op)) return hdrModes(a);
+        if ("pipSupported".equals(op)) return pipSupported(a);
         PhonePlayer p = live.get(id);
         if ("open".equals(op)) {
             p = new PhonePlayer(a, id);
@@ -292,17 +399,76 @@ final class PhonePlayer implements TextureView.SurfaceTextureListener, MediaCont
         }
         if (p == null) throw new IllegalStateException("Player closed");
         switch (op) {
+            case "displayReady": return p.displayed && p.video != null && p.video.getHolder().getSurface().isValid();
+            case "pipActive": return pip == p && a.isInPictureInPictureMode();
+            case "pipPossible": return p.canEnter(a);
+            case "pip":
+                if (req.getDouble("value") != 0) p.enterPicture(a);
+                else if (pip == p) a.startActivity(new Intent(a, MyphpActivity.class)
+                    .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+                break;
             case "play": p.start(); break;
             case "pause": p.pause(); break;
             case "seek": p.seek(Math.round(req.getDouble("value") * 1000)); break;
+            case "boundary":
+                if (p.ready && !p.seeking) {
+                    if (p.boundaries.empty()) p.boundaries.reset(p.getCurrentPosition());
+                    else p.updateBoundaries();
+                }
+                p.boundaries.add(req.getInt("token"), Math.round(req.getDouble("value") * 1000));
+                p.updateBoundaries();
+                break;
+            case "removeBoundary":
+                p.boundaries.remove(req.getInt("token"));
+                p.updateBoundaries();
+                break;
+            case "mediaGroup":
+            case "selectedOption":
+            case "selectOption": {
+                boolean audio = "audible".equals(req.getString("type"));
+                int type = audio ? MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_AUDIO : MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_TIMEDTEXT;
+                int selected = p.player.getSelectedTrack(type);
+                if ("selectedOption".equals(op)) return selected;
+                MediaPlayer.TrackInfo[] tracks = p.player.getTrackInfo();
+                if ("mediaGroup".equals(op)) {
+                    JSONArray options = new JSONArray();
+                    for (int i = 0; i < tracks.length; i++) {
+                        if (tracks[i].getTrackType() != type) continue;
+                        String language = tracks[i].getLanguage();
+                        if ("und".equals(language) || language == null) language = "";
+                        options.put(PhoneMedia.object("index", i, "language", language, "playable", true,
+                            "name", language.isEmpty() ? Integer.toString(i+1) : language,
+                            "default", i == selected));
+                    }
+                    return PhoneMedia.object("empty", !audio, "options", options);
+                }
+                int index = req.getInt("index");
+                if (index == -1 && !audio) {
+                    if (selected >= 0) p.player.deselectTrack(selected);
+                } else {
+                    if (index < 0 || index >= tracks.length || tracks[index].getTrackType() != type)
+                        throw new IllegalArgumentException("Invalid media selection");
+                    p.player.selectTrack(index);
+                }
+                break;
+            }
             case "position": return p.getCurrentPosition()/1000.0;
             case "duration": return p.getDuration()/1000.0;
+            case "size": return new JSONArray().put(p.player.getVideoWidth()).put(p.player.getVideoHeight());
+            case "volume":
+                float volume = (float)req.getDouble("value");
+                p.player.setVolume(volume, volume);
+                break;
             case "speed":
                 p.speed = (float)req.getDouble("value");
                 if (p.isPlaying()) p.player.setPlaybackParams(p.player.getPlaybackParams().setSpeed(p.speed));
+                p.updateBoundaries();
                 break;
             case "place": p.rect = req.getJSONArray("rect"); p.layout(a); break;
-            case "fullscreen": p.fullscreen(a, req.getDouble("value") != 0); break;
+            case "fullscreen":
+                p.systemControls = req.getBoolean("systemControls");
+                p.fullscreen(a, req.getDouble("value") != 0);
+                break;
             case "close": p.close(a); break;
             default: throw new IllegalArgumentException("Unknown media operation");
         }

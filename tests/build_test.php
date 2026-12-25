@@ -1824,9 +1824,11 @@ same(
 );
 same([false, false, true], [Linux::usesTray($native), Linux::usesTray($web), Linux::usesTray($tray)], 'a tray icon');
 same(
-    [false, true, true, true],
+    [false, true, true, true, true, true],
     [
         Linux::usesSymbols($native),
+        Linux::usesSymbols('VideoPlayer(player: $player)'),
+        Linux::usesSymbols('new AVPlayerViewController()'),
         Linux::usesSymbols(file_get_contents(dirname(__DIR__) . '/examples/video/main.php')),
         Linux::usesSymbols('$img = Image::symbol(\'play.fill\', 16);'),
         Linux::usesSymbols('$c->logViewer();'),

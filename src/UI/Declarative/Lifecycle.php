@@ -23,6 +23,8 @@ final class Lifecycle
     public bool $leaving = false;
     /** @var array<int, ViewTask> by modifier position */
     private array $tasks = [];
+    private array $receivers = [];
+    public ?VideoPresentation $video = null;
     /** @var array<int, mixed> the values onChange() saw last, by its place among the view's */
     private array $seen = [];
     private bool $targeted = false;
@@ -100,16 +102,49 @@ final class Lifecycle
                         $c->runtime?->invalidate();
                     }
                 }
+            } elseif ($kind === 'receive') {
+                [$publisher, $perform] = $action;
+                $prior = $self->receivers[$index] ?? null;
+                if (!$prior || $prior[0]->center !== $publisher->center || $prior[0]->name !== $publisher->name
+                    || $prior[0]->object !== $publisher->object) {
+                    if ($prior) {
+                        $prior[0]->center->removeObserver($prior[1]);
+                    }
+                    $weak = \WeakReference::create($self);
+                    $token = $publisher->center->addObserver($publisher->name, $publisher->object,
+                        using: static function ($note) use ($weak, $index): void {
+                            $life = $weak->get();
+                            if ($life && !$life->leaving && isset($life->receivers[$index])) {
+                                ($life->receivers[$index][2])($note);
+                            }
+                        });
+                    $self->receivers[$index] = [$publisher, $token, $perform];
+                } else {
+                    $self->receivers[$index][2] = $perform;
+                }
             } elseif ($first && $kind === 'appear') {
                 $action();
             } elseif ($first) {
                 $self->gone[] = $action;
             }
         }
+        if ($self->receivers) {
+            $self->cancelReceivers($events);
+        }
         foreach ($self->tasks as $index => $task) {
             if (($events[$index][0] ?? null) !== 'task') {
                 $task->cancel();
                 unset($self->tasks[$index]);
+            }
+        }
+    }
+
+    public function cancelReceivers(array $events = []): void
+    {
+        foreach ($this->receivers as $index => [$publisher, $token]) {
+            if (($events[$index][0] ?? null) !== 'receive') {
+                $publisher->center->removeObserver($token);
+                unset($this->receivers[$index]);
             }
         }
     }
@@ -179,6 +214,7 @@ final class Lifecycle
 
     public function __destruct()
     {
+        $this->cancelReceivers();
         $this->cancelTasks();
         foreach ($this->gone as $fn) {
             $fn();

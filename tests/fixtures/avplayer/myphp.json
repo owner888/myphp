@@ -1,0 +1,7 @@
+{
+    "name": "AVPlayerDemo",
+    "identifier": "com.example.myphp.avplayer",
+    "entry": "main.php",
+    "android": { "pictureInPicture": true },
+    "ios": { "infoPlist": { "UIBackgroundModes": ["audio"] } }
+}

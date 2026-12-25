@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI;
 
-use MyPHP\Media\Player;
+use MyPHP\Media\DesktopPlayback;
 
 /**
  * The player in music mode, as IINA's mini player (MiniPlayerWindowController):
@@ -16,17 +16,17 @@ use MyPHP\Media\Player;
  * the foot, IINA's close and back buttons at the top left; the playlist
  * under it, the window as much higher as it is (300 points, more as it is
  * made higher). Its toggles are the settings' (musicModeShowPlaylist,
- * musicModeShowAlbumArt). Built by MediaPlayer while the state's
+ * musicModeShowAlbumArt). Built by DesktopPlayerWindow while the state's
  * $musicMode.
  *
- * @internal MediaPlayer
+ * @internal DesktopPlayerWindow
  */
 final class MediaPlayerMusic
 {
     /** The window's width, the height of the controls under the picture, the least height of the playlist, IINA's. */
     private const WIDTH = 300.0, CONTROLS = 72.0, PLAYLIST_LEAST = 200.0;
 
-    public static function build(Context $c, MediaPlayerState $s, Player $p, MediaPlayerOptions $o): Node
+    public static function build(Context $c, AVPlayerViewController $s, DesktopPlayback $p): Node
     {
         $set = $s->settings();
         $t = $c->theme;
@@ -53,10 +53,8 @@ final class MediaPlayerMusic
             $listed ? 0 : (int) $normal,
         ]);
         $c->runtime?->askWindow('title', $p->tags()['title'] !== '' ? $p->tags()['title'] : $p->title());
-        MediaPlayer::performed($c, $s, $p);
-        if ($o->keys) {
-            MediaPlayer::keys($c, $s, $p);
-        }
+        DesktopPlayerWindow::performed($c, $s, $p);
+        DesktopPlayerWindow::keys($c, $s, $p);
 
         $root = $c->key('music mode')->column(0, 0, 1)->background(0x000000);
         $makeVol = static fn() => new class {
@@ -67,7 +65,7 @@ final class MediaPlayerMusic
         if ($art) {
             $c->column()->fillWidth()->height($artH)->clip();
             if ($p->videoTrack() !== null) {
-                $c->movie($p)->fillWidth()->height($artH);
+                $s->videoView()->render($c, Declarative\Env::root($c))->fillWidth()->height($artH);
             } elseif ($cover !== null) {
                 $c->image($cover, self::WIDTH, $artH);
             } else {
@@ -98,7 +96,7 @@ final class MediaPlayerMusic
                 ->systemMaterial('under-window', $t->dark)
                 ->borderWidth(1, 0, 0, 0)
                 ->borderColor($t->border);
-            MediaPlayer::playlistPane($c, $s, $list, self::WIDTH, $s->musicPlaylistHeight, 12, false);
+            DesktopPlayerWindow::playlistPane($c, $s, $list, self::WIDTH, $s->musicPlaylistHeight, 12, false);
             $c->end();
         }
         $c->clicked($panel); // a click on the controls none of them took is theirs, not the window's
@@ -107,7 +105,7 @@ final class MediaPlayerMusic
     }
 
     /** The track's title, bold, and its artist and album under it, centered, as IINA's (a title alone lower); at $alpha. */
-    private static function info(Context $c, MediaPlayerState $s, Player $p, float $alpha): void
+    private static function info(Context $c, AVPlayerViewController $s, DesktopPlayback $p, float $alpha): void
     {
         $t = $c->theme;
         $tags = $p->tags();
@@ -139,8 +137,8 @@ final class MediaPlayerMusic
      */
     private static function controls(
         Context $c,
-        MediaPlayerState $s,
-        Player $p,
+        AVPlayerViewController $s,
+        DesktopPlayback $p,
         object $v,
         float $alpha,
         bool $listed,
@@ -208,7 +206,7 @@ final class MediaPlayerMusic
                 234,
                 21,
                 18,
-                MediaPlayer::t($c, 'videoPlaylist'),
+                DesktopPlayerWindow::t($c, 'videoPlaylist'),
             );
             if ($c->clicked($list)) {
                 $s->setSetting('musicModeShowPlaylist', !$listed);
@@ -257,12 +255,12 @@ final class MediaPlayerMusic
     }
 
     /** The time played, its bar and the length, at the foot: IINA's small monospaced digits, 6 from the edges. */
-    private static function timeBar(Context $c, MediaPlayerState $s, Player $p): void
+    private static function timeBar(Context $c, AVPlayerViewController $s, DesktopPlayback $p): void
     {
         $t = $c->theme;
         $c->row(0, 6)->absolute()->left(6)->right(6)->bottom(8)->height(14)->alignItems(Node::CENTER);
         $c
-            ->text(MediaPlayerState::clock($p->time()), 9, $t->textMuted)
+            ->text(AVPlayerViewController::clock($p->time()), 9, $t->textMuted)
             ->fontFeatures('tnum')
             ->width(32)
             ->textAlign(Node::END);
@@ -279,12 +277,12 @@ final class MediaPlayerMusic
         if ($c->changed($bar)) {
             $p->seek($s->at);
         }
-        $c->text(MediaPlayerState::clock($p->duration()), 9, $t->textMuted)->fontFeatures('tnum')->width(32);
+        $c->text(AVPlayerViewController::clock($p->duration()), 9, $t->textMuted)->fontFeatures('tnum')->width(32);
         $c->end();
     }
 
     /** IINA's buttons at the top left, in a pill of the popover's material: close music mode (the window) and back to the video's window. */
-    private static function corner(Context $c, MediaPlayerState $s, float $alpha): void
+    private static function corner(Context $c, AVPlayerViewController $s, float $alpha): void
     {
         $c
             ->column(3, 4)
@@ -343,7 +341,7 @@ final class MediaPlayerMusic
     }
 
     /** The file's cover as an image, decoded once a player. */
-    private static function cover(Player $p): ?Image
+    private static function cover(DesktopPlayback $p): ?Image
     {
         static $covers = null;
         $covers ??= new \WeakMap();

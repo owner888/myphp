@@ -104,7 +104,7 @@ final class Window implements Platform\Window, Platform\NativeTips
     private $windowedFrame = null;
     /** @var ?array{0: float, 1: float} where the close button's top-left corner goes (WindowOptions::$trafficLightPosition) */
     private ?array $trafficLights;
-    /** @var array<int, array{player: \WeakReference<\MyPHP\Media\Player>, clip: mixed, crop: mixed, video: mixed}> the videos the window showed, by player: the view under the native one that holds the picture's layer */
+    /** @var array<int, array{player: \WeakReference<\MyPHP\Media\DesktopPlayback>, clip: mixed, crop: mixed, video: mixed}> the videos the window showed, by player: the view under the native one that holds the picture's layer */
     private array $videoHosts = [];
     /** @var array<int, array{view: mixed, kind: string}> the system materials the window showed (Node::systemMaterial), by node: an NSVisualEffectView or NSGlassEffectView under the native view, over the videos, and what it is */
     private array $materials = [];
@@ -2148,7 +2148,7 @@ final class Window implements Platform\Window, Platform\NativeTips
 
     /**
      * Shows the pictures of the players where the frame showed their videos
-     * (Context::movie), under the native view, and hides the others: each
+     * (Context::videoSurface), under the native view, and hides the others: each
      * player's display layer in a view of this window's that clips it,
      * moved here from another window's if it showed there. The layer's
      * frame changes without the implicit animation of Core Animation.

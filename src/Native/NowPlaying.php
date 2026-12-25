@@ -18,7 +18,7 @@ use Closure;
  * darwin backend: the one to show it last has the commands, those it
  * handles enabled.
  *
- * @internal UI\MediaPlayerState, MyPHP\NowPlaying
+ * @internal UI\AVPlayerViewController, MyPHP\NowPlaying
  */
 final class NowPlaying
 {

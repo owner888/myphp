@@ -13,7 +13,7 @@ use Closure;
  * (or CUSTOM_IMPLEMENTATION, where it shows them itself); download($item),
  * the files of an item, IINA paths ("@tmp/a.srt"); and, where it has one,
  * description($item), the item's desc where it has none. Searched from
- * Find Online Subtitles (MediaPlayerState::searchOnlineSubtitles).
+ * Find Online Subtitles (AVPlayerViewController::searchOnlineSubtitles).
  */
 final class SubtitleApi extends Api
 {
@@ -43,7 +43,7 @@ final class SubtitleApi extends Api
     }
 
     /**
-     * @internal MediaPlayerState: the subtitles provider $id finds (IINA's
+     * @internal AVPlayerViewController: the subtitles provider $id finds (IINA's
      * __invokeSearch), each described; null where it shows them itself.
      * What is wrong throws, as IINA's fail().
      * @return ?list<SubtitleItem>
@@ -73,7 +73,7 @@ final class SubtitleApi extends Api
     }
 
     /**
-     * @internal MediaPlayerState: the files of $item provider $id downloads,
+     * @internal AVPlayerViewController: the files of $item provider $id downloads,
      * as paths (IINA's parsed). What is wrong throws.
      * @return list<string>
      */

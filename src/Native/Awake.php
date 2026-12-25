@@ -10,7 +10,7 @@ namespace MyPHP\Native;
  * disabled, begun and ended (`pmset -g assertions` lists it while it
  * lasts).
  *
- * @internal Media\Player
+ * @internal Media\DesktopPlayback
  */
 final class Awake implements \MyPHP\Platform\Awake
 {

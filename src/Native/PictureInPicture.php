@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\Native;
 
 use Closure;
-use MyPHP\Media\Player;
+use MyPHP\Media\DesktopPlayback;
 
 /**
  * Picture in picture of a player (macOS 12): AVKit's controller of its
@@ -17,11 +17,11 @@ use MyPHP\Media\Player;
  * starts and stops, which $changed hears. Told whenever the player plays,
  * pauses or seeks (invalidate), it shows it.
  *
- * @internal MediaPlayerState
+ * @internal AVPlayerViewController
  */
 final class PictureInPicture
 {
-    /** @var array<int, self> the pictures in picture by their delegate's address, for the delegate's methods */
+    /** @var array<int, \WeakReference<self>> the pictures in picture by their delegate's address, for the delegate's methods */
     private static array $of = [];
     private $controller, $source, $delegate;
     /** The app's windows as it starts, of which the system's window is not; the content view of that window, found, which the picture is laid out to. */
@@ -41,12 +41,12 @@ final class PictureInPicture
 
     /** @param Closure(bool): void $changed told when it starts (true) and stops */
     public function __construct(
-        private readonly Player $player,
+        private readonly DesktopPlayback $player,
         private readonly Closure $changed,
     ) {
         self::define();
         $this->delegate = ObjC::msg('p:', ObjC::alloc('MyPHPPictureInPicture'), 'init');
-        self::$of[Mem::addr($this->delegate)] = $this;
+        self::$of[Mem::addr($this->delegate)] = \WeakReference::create($this);
         $this->source = ObjC::msg(
             'p:pp',
             ObjC::alloc('AVPictureInPictureControllerContentSource'),
@@ -206,7 +206,7 @@ final class PictureInPicture
             return;
         }
         $defined = true;
-        $of = fn($delegate): ?self => self::$of[Mem::addr($delegate)] ?? null;
+        $of = static fn($delegate): ?self => (self::$of[Mem::addr($delegate)] ?? null)?->get();
         ObjC::defineClass(
             'MyPHPPictureInPicture',
             'NSObject',

@@ -28,7 +28,7 @@ final class MediaPlayerSettingsPages
 
     public function __construct(
         private readonly Context $c,
-        private readonly MediaPlayerState $s,
+        private readonly AVPlayerViewController $s,
         private readonly object $v,
     ) {
         $this->set = $s->settings();
@@ -728,7 +728,7 @@ final class MediaPlayerSettingsPages
                     symbol: 'server.rack',
                     terms: [
                         MediaPlayerSettings::tr($c, '$SubtitleSource.desc'),
-                        ...array_values(MediaPlayerState::PROVIDERS),
+                        ...array_values(AVPlayerViewController::PROVIDERS),
                         $tx->get('videoOpenSubtitlesAccount'),
                         MediaPlayerSettings::tr($c, '$AssrtAPIToken'),
                     ],
@@ -1349,7 +1349,7 @@ final class MediaPlayerSettingsPages
                         $c->row(0, 8)->alignItems(Node::CENTER);
                         $this->v->thumbBytes ??= $this->s->thumbnailBytes(); // as the page opens, as IINA's label
                         $c->text(
-                            MediaPlayerState::byteCount($this->v->thumbBytes, true) . 'B',
+                            AVPlayerViewController::byteCount($this->v->thumbBytes, true) . 'B',
                             11,
                             $c->theme->textMuted,
                         );
@@ -1621,7 +1621,7 @@ final class MediaPlayerSettingsPages
 
     /**
      * The subtitles' source, as IINA's: a pop-up of the sources
-     * (MediaPlayerState::PROVIDERS), what it is; under it, of
+     * (AVPlayerViewController::PROVIDERS), what it is; under it, of
      * opensubtitles.com the account, Login or Logout (IINA's legacy
      * window's), of assrt.net the user's API token and its help button,
      * of shooter.cn nothing.
@@ -1637,10 +1637,10 @@ final class MediaPlayerSettingsPages
         $clicked = false;
         $user = $this->set->get('openSubUsername');
         $c->column(0, 8)->padding(0, 8, 8, MediaPlayerSettings::INDENT)->fillWidth();
-        $plugged = MediaPlayerState::pluginProviders();
+        $plugged = AVPlayerViewController::pluginProviders();
         $picked = MediaPlayerSettings::popUp(
             $c,
-            MediaPlayerState::PROVIDERS + ($plugged === [] ? [] : ['' => null] + $plugged),
+            AVPlayerViewController::PROVIDERS + ($plugged === [] ? [] : ['' => null] + $plugged),
             $provider,
             true,
         ); // the plugins' after a line, as IINA's populateMenu

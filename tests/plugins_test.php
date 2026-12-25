@@ -13,10 +13,10 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Media\{Player, PlayerSettings};
+use MyPHP\Media\{DesktopPlayback, PlayerSettings};
 use MyPHP\MenuItem;
 use MyPHP\PlayerPlugins\{HttpError, PlayerContext, Plugin, PluginError, Plugins, XmlRpc};
-use MyPHP\UI\{Context, MediaPlayerMenus, MediaPlayerSettings, MediaPlayerState};
+use MyPHP\UI\{Context, MediaPlayerMenus, MediaPlayerSettings, AVPlayerViewController};
 
 $root = sys_get_temp_dir() . '/myphp-plugins-' . getmypid();
 $dir = "$root/plugins";
@@ -155,7 +155,7 @@ Plugins::setEnabled($pa, true);
 Plugins::setEnabled($pb, true);
 $GLOBALS['pluginRan'] = [];
 $GLOBALS['pluginEvents'] = [];
-$s = new MediaPlayerState();
+$s = new AVPlayerViewController();
 $s->playerSettings = $settings;
 $s->loadPlugins();
 same(
@@ -357,7 +357,7 @@ if (PHP_OS_FAMILY === 'Darwin') { // the list's symbols are the system's
     $pl = new Headless(
         function (Context $c) use ($s): void {
             $side = $c->column()->size(360, 400);
-            \MyPHP\UI\MediaPlayer::playlistPane($c, $s, $side, 360, 400, 96, true);
+            \MyPHP\UI\DesktopPlayerWindow::playlistPane($c, $s, $side, 360, 400, 96, true);
             $c->end();
         },
         360,
@@ -638,10 +638,10 @@ same(
 // Subtitles: the plugins' providers among the sources; found and described.
 same(
     ['plugin:io.test.a:subs' => 'Subs — Alpha'],
-    MediaPlayerState::pluginProviders(),
+    AVPlayerViewController::pluginProviders(),
     'a plugin\'s provider: "name — plugin"',
 );
-same('Subs', MediaPlayerState::providerName('plugin:io.test.a:subs'), 'its name');
+same('Subs', AVPlayerViewController::providerName('plugin:io.test.a:subs'), 'its name');
 $items = $iina->subtitle->search('subs');
 same(
     [['name' => 'One', 'left' => 'en', 'right' => '1 KB'], ['name' => 'Two', 'left' => 'zh', 'right' => '']],
@@ -656,7 +656,7 @@ same(
 
 // Turned off: its instance unloaded, its listeners gone, its provider not a source.
 Plugins::setEnabled($pa, false);
-same([1, []], [count($s->plugins()), MediaPlayerState::pluginProviders()], 'off: its instance and provider gone');
+same([1, []], [count($s->plugins()), AVPlayerViewController::pluginProviders()], 'off: its instance and provider gone');
 $n = count($GLOBALS['pluginEvents']);
 $s->events()->emit('iina.file-loaded', 'file:///y.mkv');
 same($n, count($GLOBALS['pluginEvents']), 'its listeners gone');
@@ -683,8 +683,8 @@ Plugins::reloadAll();
 $pg = Plugins::byId('io.test.g');
 Plugins::setEnabled($pg, true);
 $made = [];
-Plugins::$newPlayer = function () use (&$made, $settings): MediaPlayerState {
-    $m = new MediaPlayerState();
+Plugins::$newPlayer = function () use (&$made, $settings): AVPlayerViewController {
+    $m = new AVPlayerViewController();
     $m->playerSettings = $settings;
     return $made[] = $m;
 };
@@ -840,9 +840,9 @@ if (PHP_OS_FAMILY === 'Darwin') {
 
     // A player's: its events as a film opens and seeks; a provider's subtitles found, chosen, loaded; a timer.
     Plugins::setEnabled($pa, true);
-    Player::$autoLoad = [0, '', '', false];
+    DesktopPlayback::$autoLoad = [0, '', '', false];
     $GLOBALS['pluginEvents'] = [];
-    $f = new MediaPlayerState();
+    $f = new AVPlayerViewController();
     $f->playerSettings = $settings;
     $f->open(__DIR__ . '/testdata/clip.mkv');
     same(
@@ -863,7 +863,7 @@ if (PHP_OS_FAMILY === 'Darwin') {
         'Find Online Subtitles from the plugin: its two to choose from',
     );
     $f->downloadOnlineSubtitles([0]);
-    same('sub1.srt', $f->player->subtitleTrack()?->name, 'the one chosen downloaded by the plugin and shown');
+    same('sub1.srt', $f->engine->subtitleTrack()?->name, 'the one chosen downloaded by the plugin and shown');
     $ticked = 0;
     $fi->setTimeout(function () use (&$ticked) {
         $ticked++;

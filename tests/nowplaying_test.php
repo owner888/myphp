@@ -8,7 +8,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\{MediaCommand, MediaPlayer, NowPlaying, NowPlayingInfo, PlaybackState};
+use MyPHP\{MediaCommand, NowPlaying, NowPlayingInfo, PlaybackState};
 
 (function () {
     $shown = []; // what each apply showed
@@ -95,54 +95,10 @@ use MyPHP\{MediaCommand, MediaPlayer, NowPlaying, NowPlayingInfo, PlaybackState}
     $off();
 
     // control() drives a player (a minute long), and hears of its end.
-    $p = new class implements MediaPlayer {
-        public bool $on = false;
-        public float $pos = 10;
-        public ?\Closure $end = null;
-
-        public function play(): void
-        {
-            $this->on = true;
-        }
-
-        public function pause(): void
-        {
-            $this->on = false;
-        }
-
-        public function stop(): void
-        {
-            [$this->on, $this->pos] = [false, 0.0];
-        }
-
-        public function playing(): bool
-        {
-            return $this->on;
-        }
-
-        public function seek(float $seconds): void
-        {
-            $this->pos = $seconds;
-        }
-
-        public function position(): float
-        {
-            return $this->pos;
-        }
-
-        public function duration(): float
-        {
-            return 60;
-        }
-
-        public function onEnd(\Closure $fn): \Closure
-        {
-            $this->end = $fn;
-            return function (): void {
-                $this->end = null;
-            };
-        }
-    };
+    $testMode = \MyPHP\Audio\Output::$testMode;
+    \MyPHP\Audio\Output::$testMode = true;
+    $p = (new \MyPHP\Audio\Sound(str_repeat("\0", 60 * 8000 * 4), 1, 8000))->newPlayer();
+    $p->seek(10);
     $release = NowPlaying::control($p);
     NowPlaying::set(new NowPlayingInfo(title: 'Autumn', commands: MediaCommand::NEXT));
     $got = $last();
@@ -163,18 +119,24 @@ use MyPHP\{MediaCommand, MediaPlayer, NowPlaying, NowPlayingInfo, PlaybackState}
     NowPlaying::command(MediaCommand::NEXT, 0);
     same(
         [true, 30.0, 1, 'playing'],
-        [$p->on, $p->pos, $next, $last()['state']],
+        [$p->playing(), $p->position(), $next, $last()['state']],
         'control: played, seeked, next for the app',
     );
-    [$p->on, $p->pos] = [false, 60.0];
-    ($p->end)();
+    $p->pause();
+    $p->seek(60);
+    foreach ($p->v->onEnd as $end) {
+        $end();
+    }
     same('stopped', $last()['state'], 'control: at the end');
     $release();
-    same(null, $p->end, 'control: released, its end not listened to');
+    same([], $p->v->onEnd, 'control: released, its end not listened to');
     NowPlaying::command(MediaCommand::PLAY, 0);
-    check(!$p->on, 'control: released, no command reaches it');
+    check(!$p->playing(), 'control: released, no command reaches it');
     $off();
     NowPlaying::clear();
+
+    $p->close();
+    \MyPHP\Audio\Output::$testMode = $testMode;
 
     // On macOS: the system's Now Playing, and the commands enabled as offered.
     if (PHP_OS_FAMILY === 'Darwin') {

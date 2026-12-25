@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\Platform\Windows;
 
 use Closure;
-use MyPHP\Media\{Player, Track};
+use MyPHP\Media\{DesktopPlayback, Track};
 use MyPHP\Native\{
     Av,
     AvDecoder,
@@ -178,7 +178,7 @@ final class Media implements Platform\Media, MediaHost
         };
     }
 
-    public function pictureInPicture(Player $p, Closure $changed): ?object
+    public function pictureInPicture(DesktopPlayback $p, Closure $changed): ?object
     {
         return null;
     }

@@ -87,7 +87,7 @@ final class MediaPlayerSettings
     /** The page the settings' window shows next ('plugins'), as Manage Plugins… asks it; taken as it builds. */
     public static ?string $showPage = null;
 
-    public static function build(Context $c, MediaPlayerState $s): Node
+    public static function build(Context $c, AVPlayerViewController $s): Node
     {
         $t = $c->theme;
         $vibrant = $c->vibrancy();

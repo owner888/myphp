@@ -20,7 +20,7 @@ final class PlaylistApi extends Api
 
     private function playing(): bool
     {
-        if ($this->player()->player === null) {
+        if ($this->player()->engine === null) {
             $this->log('Playlist API is only available when playing files.', Logger::ERROR);
             return false;
         }

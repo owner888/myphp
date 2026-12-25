@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MyPHP\Native;
 
 use MyPHP\{App, Logger, RunLoop};
-use MyPHP\Media\MobilePlayer;
 use MyPHP\Platform\Unsupported;
 
 /** @internal Only control messages cross this bridge. PCM and pictures never pass through JSON. */
@@ -38,7 +37,10 @@ final class PhoneMedia
         } else {
             throw new Unsupported('Native phone media requires iOS or Android');
         }
-        self::$active = true;
+        // A display query has no player, pending reply or asynchronous events to drain.
+        if ($op !== 'hdrModes' && $op !== 'pipSupported') {
+            self::$active = true;
+        }
         return self::value(json_decode($result, true, flags: JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE));
     }
 
@@ -79,7 +81,7 @@ final class PhoneMedia
                 }
             } else {
                 try {
-                    MobilePlayer::receive($reply);
+                    PhonePlayback::receive($reply);
                 } catch (\Throwable $e) {
                     Logger::error((string) $e, 'playback');
                 }

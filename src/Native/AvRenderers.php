@@ -6,12 +6,12 @@ namespace MyPHP\Native;
 
 use FFI\CData;
 use MyPHP\Logger;
-use MyPHP\Media\{AudioFilters, Packet, Player, Track};
+use MyPHP\Media\{AudioFilters, Packet, DesktopPlayback, Track};
 use MyPHP\Platform;
 use MyPHP\UI\Image;
 
 /**
- * What decodes and plays a Player's packets on Linux and Windows over
+ * What decodes and plays a DesktopPlayback's packets on Linux and Windows over
  * FFmpeg, as Native\Renderers does on macOS, on the main thread in
  * slices: libavcodec decodes them
  * as they are given (Native\AvDecoder; its frame threads decode video
@@ -31,7 +31,7 @@ use MyPHP\UI\Image;
  * the video equalizer, the video filters' effects or deinterlacing ask
  * (eq, hue, unsharp, negate, lut3d, delogo, bwdif), and wait decoded (at most FRAMES of them) until
  * the clock is at their time; the one due is converted to RGBA by
- * libswscale (Native\AvScaler) into an image (frame()) that Context::movie's
+ * libswscale (Native\AvScaler) into an image (frame()) that Context::videoSurface's
  * node draws with the window's renderer, the windows showing it asked to
  * paint again. A frame decoded for those after it (enqueue's $show off,
  * a seek's from its keyframe) is dropped as it comes out, by its time.
@@ -190,13 +190,13 @@ final class AvRenderers implements Platform\Renderers
         $this->received($d);
     }
 
-    /** A decoder of $t: video on Player::$videoThreads, on the system's decoders (VA-API, D3D11VA) where $hardware asks and it can (which path, and why, told at debug). */
+    /** A decoder of $t: video on DesktopPlayback::$videoThreads, on the system's decoders (VA-API, D3D11VA) where $hardware asks and it can (which path, and why, told at debug). */
     private static function decoder(Track $t, bool $hardware): AvDecoder
     {
         if ($t->type !== Track::VIDEO) {
             return new AvDecoder($t, 1);
         }
-        $d = new AvDecoder($t, Player::$videoThreads, $hardware);
+        $d = new AvDecoder($t, DesktopPlayback::$videoThreads, $hardware);
         Logger::debug(
             $d->accelerated
                 ? "video: {$t->codec} decodes with "
@@ -566,7 +566,7 @@ final class AvRenderers implements Platform\Renderers
         [$this->shown, $this->fresh] = [$frame, false];
         foreach ($this->host->windows() as $win) { // those whose last frame showed it: their nodes painted again
             foreach ($win->w->runtime?->videoPlaces ?? [] as $place) {
-                if ($place['view'] instanceof Player && $place['view']->out === $this) {
+                if ($place['view'] instanceof DesktopPlayback && $place['view']->out === $this) {
                     $win->requestFrame(1, true);
                     break;
                 }

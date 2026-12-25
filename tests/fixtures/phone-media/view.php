@@ -9,18 +9,22 @@ return fn() => TabView($this->tab)(
     Tab('Lesson', value: 'lesson', systemImage: 'play.fill')(
         NavigationStack()(
             ScrollView()(
-                VideoPlayer($player)->frame(height: 180),
+                VideoPlayer(player: $player)->frame(height: 180),
                 TextField('HTTPS media URL', text: $this->url),
                 HStack()(
-                    Button('Open', fn() => $this->perform(fn() => $player->open(trim($this->url)))),
+                    Button('Open', fn() => $this->perform($this->open(...))),
                     Button('Play', fn() => $this->perform($player->play(...))),
                     Button('Pause', fn() => $this->perform($player->pause(...))),
                 ),
                 HStack()(
-                    Button('Seek 2s', fn() => $this->perform(fn() => $player->seek(2))),
-                    Button('Full screen', fn() => $this->perform($player->enterFullScreen(...))),
+                    Button('Seek 2s', fn() => $this->perform(fn() => $player->seek(to: new CMTime(seconds: 2)))),
                 ),
-                Text(verbatim: $this->state),
+                Text(verbatim: $player->error ?? $player->timeControlStatus->name),
+                Button('Check HDR display', fn() => $this->perform(function (): void {
+                    $modes = AVPlayer::availableHDRModes();
+                    $this->modes = $modes ? 'Advertised: ' . implode(', ', $modes) : 'No HDR modes reported';
+                })),
+                Text(verbatim: $this->modes),
                 HStack()(
                     Button('M4A / Stop', fn() => $this->perform(fn() => $this->record(false))),
                     Button('PCM / Stop', fn() => $this->perform(fn() => $this->record(true))),

@@ -12,9 +12,9 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Media\{AudioFilters, Filter, FilterPresets, Lut3d, Picture, Player, PlayerSettings, VideoFilters};
+use MyPHP\Media\{AudioFilters, Filter, FilterPresets, Lut3d, Picture, DesktopPlayback, PlayerSettings, VideoFilters};
 use MyPHP\MenuItem;
-use MyPHP\UI\{Context, MediaPlayerFilters, MediaPlayerMenus, MediaPlayerState};
+use MyPHP\UI\{Context, MediaPlayerFilters, MediaPlayerMenus, AVPlayerViewController};
 
 // mpv's strings: a label, a name, parameters by place (crop's w:h:x:y) or name; a lavfi's graph; the same filter whatever its parameters' order.
 $f = Filter::parse('@iina_crop:crop=1280:536:0:92');
@@ -218,7 +218,7 @@ same(
 // The player's lists, of no film: set, added, toggled (the same whatever the order), removed; saved filters kept in the settings, their menu items.
 $settings = sys_get_temp_dir() . '/myphp-filters-' . getmypid() . '.json';
 @unlink($settings);
-$s = new MediaPlayerState();
+$s = new AVPlayerViewController();
 $s->playerSettings = new PlayerSettings($settings);
 check($s->addFilter(true, Filter::parse('hflip')) && $s->toggleFilter(true, 'crop=100:100:0:0'), 'added, toggled on');
 same(
@@ -275,9 +275,9 @@ check(
 
 if (PHP_OS_FAMILY === 'Darwin') {
     // The player's: a crop lays the decoded picture out about it; a filter it cannot do, the filters as they were; the next film's the same.
-    Player::$autoLoad = [0, '', '', false];
-    $p = new Player(__DIR__ . '/testdata/clip.mkv');
-    $s->setPlayer($p);
+    DesktopPlayback::$autoLoad = [0, '', '', false];
+    $p = new DesktopPlayback(__DIR__ . '/testdata/clip.mkv');
+    $s->installPreparedItem($p);
     [$w, $h] = $p->size();
     check($s->setFilters(true, [Filter::of('crop', [
         (string) intdiv($w, 2),
@@ -298,8 +298,8 @@ if (PHP_OS_FAMILY === 'Darwin') {
         Filter::parse('volume=0.5'),
         Filter::parse('lavfi=[pan=stereo|c0=c1|c1=c0]'),
     ]), 'the audio\'s');
-    $p2 = new Player(__DIR__ . '/testdata/clip.mp4');
-    $s->setPlayer($p2);
+    $p2 = new DesktopPlayback(__DIR__ . '/testdata/clip.mp4');
+    $s->installPreparedItem($p2);
     same([1, 2], [count($p2->videoFilters()), count($p2->audioFilters())], 'kept for the next film, as mpv\'s');
 
     // The window: a row of each filter on, the saved filters; − removes the one chosen; New Filter's sharpen added and told.

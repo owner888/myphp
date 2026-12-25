@@ -9,7 +9,7 @@ declare(strict_types=1);
 @ini_set('memory_limit', '512M');
 const FRAMEWORK = __DIR__ . '/..';
 
-const VERSION = '1.220.0';
+const VERSION = '2.0.0';
 
 const CONFIG = 'myphp.json';
 
@@ -2382,7 +2382,7 @@ function buildWindows(string $dir, array $c, string $arch, array $opts): array
             }
         }
         $sources = appSources($dir, $c);
-        if (str_contains($sources, 'MyPHP\\Media') || str_contains($sources, 'MediaPlayer')) {
+        if (AppImage::usesMedia($sources)) {
             $ffmpeg = windowsFfmpeg();
             foreach ($ffmpeg as $dll) {
                 copy($dll, "$app/php/" . basename($dll));
@@ -2903,7 +2903,7 @@ function natives(string $appDir, string $framework, string $arch, string $goos =
             $out[] = [$f['name'], fetchNative($f)];
         }
     }
-    if ($goos === 'darwin' && (str_contains($sources, 'MyPHP\\Media') || str_contains($sources, 'MediaPlayer'))) {
+    if ($goos === 'darwin' && AppImage::usesMedia($sources)) {
         array_push($out, ...dav1d($arch));
     }
     return $out;

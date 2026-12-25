@@ -10,9 +10,9 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Media\{Assrt, Player, PlayerSettings, Shooter};
+use MyPHP\Media\{Assrt, DesktopPlayback, PlayerSettings, Shooter};
 use MyPHP\MenuItem;
-use MyPHP\UI\{Context, MediaPlayerMenus, MediaPlayerState};
+use MyPHP\UI\{Context, MediaPlayerMenus, AVPlayerViewController};
 
 // assrt.net: a search's subtitles, IINA's "[No title]" and "Unknown"; none of `sub: {subs: {}}`; a detail's files, its archive's else its own.
 same(
@@ -169,7 +169,7 @@ same(
 // The source the settings choose: opensubtitles.com at first, and of one unknown; the menus' title and items of each, by IINA's names.
 $settings = sys_get_temp_dir() . '/myphp-onlinesub-' . getmypid() . '.json';
 @unlink($settings);
-$s = new MediaPlayerState();
+$s = new AVPlayerViewController(openSubtitlesKey: '');
 $s->playerSettings = new PlayerSettings($settings);
 same(
     [':opensubtitles', ''],
@@ -210,7 +210,7 @@ same(':opensubtitles', $s->onlineProvider(), 'a source unknown: opensubtitles.co
 if (PHP_OS_FAMILY === 'Darwin') {
     // A film: Search Online of assrt.net and shooter.cn though OpenSubtitles has no key; the list of assrt.net's found, a row each of its kind and language.
     $s->setSetting('onlineSubProvider', ':assrt');
-    $s->setPlayer(new Player(__DIR__ . '/testdata/clip.mkv'));
+    $s->installPreparedItem(new DesktopPlayback(__DIR__ . '/testdata/clip.mkv'));
     $s->openSubtitles = null;
     same(
         [false, true, true, true],
@@ -252,7 +252,7 @@ if (PHP_OS_FAMILY === 'Darwin') {
         ],
     ]);
     $h = new Headless(
-        fn(Context $c) => $c->mediaPlayer($s, new \MyPHP\UI\MediaPlayerOptions(openSubtitlesKey: '')),
+        fn() => $s->view(),
         960,
         900,
     );

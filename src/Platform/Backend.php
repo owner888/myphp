@@ -113,7 +113,7 @@ interface Backend
 
     public function nowPlaying(): NowPlaying;
 
-    /** What Media\Player reads, decodes and plays films with. May be called before init. */
+    /** What Media\DesktopPlayback reads, decodes and plays films with. May be called before init. */
     public function media(): Media;
 
     /** The system's icons by name, which UI\Image::symbol draws. */

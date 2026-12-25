@@ -69,7 +69,7 @@ final class Cues
         return $out;
     }
 
-    /** @internal Player: the starts of the cues that show something, in order. @return list<float> */
+    /** @internal DesktopPlayback: the starts of the cues that show something, in order. @return list<float> */
     public function starts(): array
     {
         $this->at(0.0); // sorts the list

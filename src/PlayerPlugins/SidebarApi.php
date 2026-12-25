@@ -8,13 +8,13 @@ use Closure;
 
 /**
  * IINA's iina.sidebar: the plugin's tab of the plugins' sidebar (its
- * Info.json's sidebarTab, MediaPlayer::pluginsSidebar), a web view of a
+ * Info.json's sidebarTab, DesktopPlayerWindow::pluginsSidebar), a web view of a
  * file of the plugin's; the sidebar shown at its tab, or hidden; messages
  * to and from its page. Made once the window is.
  */
 final class SidebarApi extends Api
 {
-    /** @internal MediaPlayer: its web view, null till loaded. */
+    /** @internal DesktopPlayerWindow: its web view, null till loaded. */
     public ?WebPane $pane = null;
     private readonly MessageHub $hub;
 

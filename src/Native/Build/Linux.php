@@ -104,7 +104,7 @@ final class Linux
      */
     public static function usesSymbols(string $sources): bool
     {
-        return preg_match('/\bImage::symbol\s*\(|->(mediaPlayer\w*|logViewer)\s*\(/', $sources) === 1;
+        return preg_match('/\b(?:Image::symbol|VideoPlayer|AVPlayerViewController)\s*\(|->(?:mediaPlayerSettings|mediaPlayerWelcome|mediaPlayerHistory|logViewer)\s*\(/', $sources) === 1;
     }
 
     /** Whether the app's PHP ($sources) puts an icon in the tray, which needs the app indicator library. */

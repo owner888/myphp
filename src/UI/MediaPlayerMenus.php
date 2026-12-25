@@ -147,7 +147,7 @@ final class MediaPlayerMenus
      * app builds them again (App::setMenu) when it changes, the player in
      * front another or the bindings changed.
      */
-    public static function key(?MediaPlayerState $s): string
+    public static function key(?AVPlayerViewController $s): string
     {
         $bindings = $s === null
             ? []
@@ -167,10 +167,10 @@ final class MediaPlayerMenus
     }
 
     /** File's items of the film: Show Current File in Finder, Delete Current File, Save Current Playlist… @return list<MenuItem> */
-    public static function fileItems(?MediaPlayerState $s): array
+    public static function fileItems(?AVPlayerViewController $s): array
     {
         $b = self::bindings($s);
-        $local = fn(): bool => $s?->player !== null && !$s->player->remote(); // IINA's: of a file, not the network's
+        $local = fn(): bool => $s?->engine !== null && !$s->engine->remote(); // IINA's: of a file, not the network's
         $it = self::itemer($s, $b);
         return [
             $it(
@@ -201,10 +201,10 @@ final class MediaPlayerMenus
     }
 
     /** IINA's Playback, Video, Audio and Subtitles menus of player $s. @return list<MenuItem> */
-    public static function menus(?MediaPlayerState $s, ?Closure $lastActive = null): array
+    public static function menus(?AVPlayerViewController $s, ?Closure $lastActive = null): array
     {
         $out = [];
-        self::$lastActive = $lastActive ?? fn(): ?MediaPlayerState => $s;
+        self::$lastActive = $lastActive ?? fn(): ?AVPlayerViewController => $s;
         foreach ([
             'iinaMenuPlayback' => 'playback',
             'iinaMenuVideo' => 'video',
@@ -249,7 +249,7 @@ final class MediaPlayerMenus
      * Tool (each instance's, MediaPlayerDevTool), Reload All Plugins.
      * @return list<MenuItem>
      */
-    public static function plugin(?MediaPlayerState $s): array
+    public static function plugin(?AVPlayerViewController $s): array
     {
         $taken = [];
         foreach ($s === null ? [] : MediaPlayerKeys::current($s->settings()) as $m) {
@@ -390,7 +390,7 @@ final class MediaPlayerMenus
      * @param array<string, array{0: string, 1: ?float, 2: bool}> $b
      * @return Closure(string, string, Closure, ?Closure=, ?bool=, bool=, string=): MenuItem
      */
-    private static function itemer(?MediaPlayerState $s, array $b): Closure
+    private static function itemer(?AVPlayerViewController $s, array $b): Closure
     {
         return function (
             string $name,
@@ -402,11 +402,11 @@ final class MediaPlayerMenus
             string $accel = '',
         ) use ($s, $b): MenuItem {
             [$key, $value, $exact] = $b[$name] ?? ['', self::defaultValue($name), false];
-            $on = $s?->player !== null && ($enabled === null || $enabled());
+            $on = $s?->engine !== null && ($enabled === null || $enabled());
             return new MenuItem(
                 $label,
                 function () use ($s, $click, $value, $exact): void {
-                    if ($s?->player !== null) {
+                    if ($s?->engine !== null) {
                         $click($value, $exact);
                     }
                 },
@@ -421,10 +421,10 @@ final class MediaPlayerMenus
     }
 
     /** @param array<string, array{0: string, 1: ?float, 2: bool}> $b @return list<MenuItem> */
-    private static function playback(?MediaPlayerState $s, array $b): array
+    private static function playback(?AVPlayerViewController $s, array $b): array
     {
         $it = self::itemer($s, $b);
-        $p = $s?->player;
+        $p = $s?->engine;
         $num = fn(string $name): float => $b[$name][1] ?? self::defaultValue($name);
         $panel = $s !== null && $s->sidebar === 'playlist';
         $sep = fn() => MenuItem::separator();
@@ -438,44 +438,44 @@ final class MediaPlayerMenus
             $sep(),
             $it(
                 'forward',
-                self::t('iinaMenuSeekForward', ['seconds' => MediaPlayerState::number(abs($num('forward')))]),
+                self::t('iinaMenuSeekForward', ['seconds' => AVPlayerViewController::number(abs($num('forward')))]),
                 fn(float $v, bool $exact) => $s->seekBy($v, $exact),
             ),
             $it('nextFrame', self::t('iinaMenuNextFrame'), fn() => $s->frameStep(), alternate: true),
             $it(
                 'backward',
-                self::t('iinaMenuSeekBackward', ['seconds' => MediaPlayerState::number(abs($num('backward')))]),
+                self::t('iinaMenuSeekBackward', ['seconds' => AVPlayerViewController::number(abs($num('backward')))]),
                 fn(float $v, bool $exact) => $s->seekBy($v, $exact),
             ),
             $it('previousFrame', self::t('iinaMenuPreviousFrame'), fn() => $s->frameStep(true), alternate: true),
-            $it('jumpToBegin', self::t('iinaMenuJumpToBeginning'), fn() => $s->seekBy(-$s->player->time(), true)),
+            $it('jumpToBegin', self::t('iinaMenuJumpToBeginning'), fn() => $s->seekBy(-$s->engine->time(), true)),
             $it('jumpTo', self::t('iinaMenuJumpTo'), fn() => $s->jumpTo(), accel: 'Cmd+J'),
             $sep(),
             new MenuItem(
-                self::t('iinaMenuSpeed', ['speed' => MediaPlayerState::number($p?->rate() ?? 1.0)]),
+                self::t('iinaMenuSpeed', ['speed' => AVPlayerViewController::number($p?->rate() ?? 1.0)]),
                 disabled: true,
                 id: 'iina.speedIndicator',
             ),
             $it(
                 'speedUp',
-                self::t('iinaMenuSpeedUpBy', ['speed' => MediaPlayerState::number($num('speedUp'))]),
-                fn(float $v) => $s->setSpeed($s->player->rate() * $v),
+                self::t('iinaMenuSpeedUpBy', ['speed' => AVPlayerViewController::number($num('speedUp'))]),
+                fn(float $v) => $s->setSpeed($s->engine->rate() * $v),
             ),
             $it(
                 'speedUpSlightly',
-                self::t('iinaMenuSpeedUpBy', ['speed' => MediaPlayerState::number($num('speedUpSlightly'))]),
-                fn(float $v) => $s->setSpeed($s->player->rate() * $v),
+                self::t('iinaMenuSpeedUpBy', ['speed' => AVPlayerViewController::number($num('speedUpSlightly'))]),
+                fn(float $v) => $s->setSpeed($s->engine->rate() * $v),
                 alternate: true,
             ),
             $it(
                 'speedDown',
-                self::t('iinaMenuSpeedDownBy', ['speed' => MediaPlayerState::number($num('speedDown'))]),
-                fn(float $v) => $s->setSpeed($s->player->rate() * $v),
+                self::t('iinaMenuSpeedDownBy', ['speed' => AVPlayerViewController::number($num('speedDown'))]),
+                fn(float $v) => $s->setSpeed($s->engine->rate() * $v),
             ),
             $it(
                 'speedDownSlightly',
-                self::t('iinaMenuSpeedDownBy', ['speed' => MediaPlayerState::number($num('speedDownSlightly'))]),
-                fn(float $v) => $s->setSpeed($s->player->rate() * $v),
+                self::t('iinaMenuSpeedDownBy', ['speed' => AVPlayerViewController::number($num('speedDownSlightly'))]),
+                fn(float $v) => $s->setSpeed($s->engine->rate() * $v),
                 alternate: true,
             ),
             $it('speedReset', self::t('iinaMenuResetSpeed'), fn() => $s->setSpeed(1.0)),
@@ -525,10 +525,10 @@ final class MediaPlayerMenus
     }
 
     /** @param array<string, array{0: string, 1: ?float, 2: bool}> $b @return list<MenuItem> */
-    private static function video(?MediaPlayerState $s, array $b): array
+    private static function video(?AVPlayerViewController $s, array $b): array
     {
         $it = self::itemer($s, $b);
-        $p = $s?->player;
+        $p = $s?->engine;
         $sep = fn() => MenuItem::separator();
         $sized = fn(): bool => $p?->videoTrack() !== null && !$s->musicMode;
         return [
@@ -606,7 +606,7 @@ final class MediaPlayerMenus
                 'delogo',
                 self::t('iinaMenuDelogo'),
                 fn() => $s->toggleDelogo(),
-                checked: $s?->hasLabel(MediaPlayerState::DELOGO) ?? false,
+                checked: $s?->hasLabel(AVPlayerViewController::DELOGO) ?? false,
             ),
             $sep(),
             ...self::filterItems($s, true),
@@ -614,23 +614,23 @@ final class MediaPlayerMenus
     }
 
     /** @param array<string, array{0: string, 1: ?float, 2: bool}> $b @return list<MenuItem> */
-    private static function audio(?MediaPlayerState $s, array $b): array
+    private static function audio(?AVPlayerViewController $s, array $b): array
     {
         $it = self::itemer($s, $b);
-        $p = $s?->player;
+        $p = $s?->engine;
         $num = fn(string $name): float => $b[$name][1] ?? self::defaultValue($name);
         $sep = fn() => MenuItem::separator();
-        $volume = MediaPlayerState::number(round(($s?->volume ?? 1.0) * 100, 2));
+        $volume = AVPlayerViewController::number(round(($s?->volume ?? 1.0) * 100, 2));
         $step = fn(string $name, string $label) => $it(
             $name,
-            self::t($label, ['volume' => MediaPlayerState::number(abs($num($name)))]),
+            self::t($label, ['volume' => AVPlayerViewController::number(abs($num($name)))]),
             fn(float $v) => $s->setVolume($s->volume + ($v / 100)),
             alternate: str_ends_with($name, 'Slightly'),
         );
         $delay = fn(string $name, string $label) => $it(
             $name,
-            self::t($label, ['seconds' => MediaPlayerState::number(abs($num($name)))]),
-            fn(float $v) => $s->setAudioDelay($s->player->audioDelay() + $v),
+            self::t($label, ['seconds' => AVPlayerViewController::number(abs($num($name)))]),
+            fn(float $v) => $s->setAudioDelay($s->engine->audioDelay() + $v),
             alternate: str_ends_with($name, 'Slightly'),
         );
         return [
@@ -646,7 +646,7 @@ final class MediaPlayerMenus
                 $paths = Dialog::open(new OpenDialogOptions(
                     parent: Window::focused(),
                     title: self::t('iinaMenuLoadExternalAudio'),
-                    defaultPath: $s->player->remote() ? '' : dirname($s->player->path()),
+                    defaultPath: $s->engine->remote() ? '' : dirname($s->engine->path()),
                 ));
                 if ($paths !== []) {
                     $s->loadAudio($paths[0]);
@@ -663,7 +663,7 @@ final class MediaPlayerMenus
             $it('mute', self::t('iinaMenuMute'), fn() => $s->toggleMute(), checked: $p?->muted() ?? false),
             $sep(),
             new MenuItem(
-                self::t('iinaMenuAudioDelay', ['seconds' => MediaPlayerState::number($p?->audioDelay() ?? 0.0)]),
+                self::t('iinaMenuAudioDelay', ['seconds' => AVPlayerViewController::number($p?->audioDelay() ?? 0.0)]),
                 disabled: true,
                 id: 'iina.audioDelayIndicator',
             ),
@@ -680,21 +680,21 @@ final class MediaPlayerMenus
     }
 
     /** @param array<string, array{0: string, 1: ?float, 2: bool}> $b @return list<MenuItem> */
-    private static function subtitles(?MediaPlayerState $s, array $b): array
+    private static function subtitles(?AVPlayerViewController $s, array $b): array
     {
         $it = self::itemer($s, $b);
-        $p = $s?->player;
+        $p = $s?->engine;
         $num = fn(string $name): float => $b[$name][1] ?? self::defaultValue($name);
         $sep = fn() => MenuItem::separator();
         $delay = fn(string $name, string $label) => $it(
             $name,
-            self::t($label, ['seconds' => MediaPlayerState::number(abs($num($name)))]),
-            fn(float $v) => $s->setSubtitleDelay($s->player->subtitleDelay() + $v),
+            self::t($label, ['seconds' => AVPlayerViewController::number(abs($num($name)))]),
+            fn(float $v) => $s->setSubtitleDelay($s->engine->subtitleDelay() + $v),
             alternate: str_ends_with($name, 'Slightly'),
         );
         $online = fn(?string $provider = null): Closure => fn(): bool => $s->canSearchOnline($provider); // no search going; OpenSubtitles of a key in the options
         $from = [];
-        foreach (MediaPlayerState::PROVIDERS as $id => $name) { // IINA's populateMenu: its sources, by name
+        foreach (AVPlayerViewController::PROVIDERS as $id => $name) { // IINA's populateMenu: its sources, by name
             $from[] = $it(
                 'onlineSub' . ucfirst(ltrim($id, ':')),
                 $name,
@@ -703,7 +703,7 @@ final class MediaPlayerMenus
             );
         }
         $from[] = $sep(); // and after a line, the plugins' ("name — plugin")
-        foreach (MediaPlayerState::pluginProviders() as $id => $name) {
+        foreach (AVPlayerViewController::pluginProviders() as $id => $name) {
             $from[] = new MenuItem(
                 $name,
                 fn() => $s?->searchOnlineSubtitles($id),
@@ -748,7 +748,7 @@ final class MediaPlayerMenus
             $it(
                 'findOnlineSub',
                 self::t('iinaMenuFindOnlineSub', [
-                    'provider' => MediaPlayerState::providerName($s?->onlineProvider() ?? ':opensubtitles'),
+                    'provider' => AVPlayerViewController::providerName($s?->onlineProvider() ?? ':opensubtitles'),
                 ]),
                 fn() => $s->searchOnlineSubtitles(),
                 $online(),
@@ -763,7 +763,7 @@ final class MediaPlayerMenus
             $it('resetTextSize', self::t('iinaMenuResetSubtitleScale'), fn() => $s->setSubScale(1.0)),
             $sep(),
             new MenuItem(
-                self::t('iinaMenuSubDelay', ['seconds' => MediaPlayerState::number($p?->subtitleDelay() ?? 0.0)]),
+                self::t('iinaMenuSubDelay', ['seconds' => AVPlayerViewController::number($p?->subtitleDelay() ?? 0.0)]),
                 disabled: true,
                 id: 'iina.subDelayIndicator',
             ),
@@ -781,17 +781,17 @@ final class MediaPlayerMenus
     }
 
     /** A submenu named $name of what there is as it opens, $items' (IINA's menus of the delegate). @param Closure(): list<MenuItem> $items */
-    private static function list(?MediaPlayerState $s, string $name, string $label, Closure $items): MenuItem
+    private static function list(?AVPlayerViewController $s, string $name, string $label, Closure $items): MenuItem
     {
         return new MenuItem(
             $label,
-            disabled: $s?->player === null,
+            disabled: $s?->engine === null,
             id: "iina.$name",
-            onOpen: fn(MenuItem $m) => $m->setSubmenu($s?->player === null ? [] : $items()),
+            onOpen: fn(MenuItem $m) => $m->setSubmenu($s?->engine === null ? [] : $items()),
         );
     }
 
-    /** The player the filters' windows show (menus()' $lastActive). @var Closure(): ?MediaPlayerState */
+    /** The player the filters' windows show (menus()' $lastActive). @var Closure(): ?AVPlayerViewController */
     private static Closure $lastActive;
 
     /**
@@ -802,7 +802,7 @@ final class MediaPlayerMenus
      * menuToggleVideoFilterString).
      * @return list<MenuItem>
      */
-    private static function filterItems(?MediaPlayerState $s, bool $video): array
+    private static function filterItems(?AVPlayerViewController $s, bool $video): array
     {
         $player = self::$lastActive;
         $saved = [];
@@ -810,7 +810,7 @@ final class MediaPlayerMenus
             $saved[] = new MenuItem(
                 $f['name'],
                 function () use ($s, $video, $f): void {
-                    if ($s->player !== null && !$s->toggleFilter($video, $f['filterString'], $f['name'])) {
+                    if ($s->engine !== null && !$s->toggleFilter($video, $f['filterString'], $f['name'])) {
                         Dialog::message(new \MyPHP\MessageOptions(
                             parent: Window::focused(),
                             type: 'warning',
@@ -821,7 +821,7 @@ final class MediaPlayerMenus
                 MediaPlayerFilters::accelerator($f['shortcutKey'], $f['shortcutKeyModifiers']),
                 type: MenuItem::CHECKBOX,
                 checked: $s->filterOn($video, $f['filterString']),
-                disabled: $s->player === null,
+                disabled: $s->engine === null,
                 id: ($video ? 'iina.savedVideoFilter' : 'iina.savedAudioFilter') . $i,
             );
         }
@@ -841,7 +841,7 @@ final class MediaPlayerMenus
     }
 
     /** Playback > Playlist: the playlist's films, the one playing checked (IINA's updatePlaylist). @return list<MenuItem> */
-    private static function playlist(MediaPlayerState $s): array
+    private static function playlist(AVPlayerViewController $s): array
     {
         $l = $s->playlist;
         if ($l === null) {
@@ -860,14 +860,14 @@ final class MediaPlayerMenus
     }
 
     /** Playback > Chapters: "time – title", the time as long as the last's, the one playing checked (IINA's updateChapterList). @return list<MenuItem> */
-    private static function chapters(MediaPlayerState $s): array
+    private static function chapters(AVPlayerViewController $s): array
     {
-        $chapters = $s->player->chapters();
-        $longest = $chapters === [] ? '' : MediaPlayerState::clock(array_last($chapters)->start);
-        $at = $s->player->chapter();
+        $chapters = $s->engine->chapters();
+        $longest = $chapters === [] ? '' : AVPlayerViewController::clock(array_last($chapters)->start);
+        $at = $s->engine->chapter();
         $items = [];
         foreach ($chapters as $i => $ch) {
-            $time = MediaPlayerState::clock($ch->start);
+            $time = AVPlayerViewController::clock($ch->start);
             $time = preg_replace('/\d/', '0', substr($longest, 0, max(0, strlen($longest) - strlen($time)))) . $time; // IINA's padder: "0:05:00" beside "1:02:03"
             $items[] = new MenuItem(
                 "$time – {$ch->title}",
@@ -886,9 +886,9 @@ final class MediaPlayerMenus
      * disabled.
      * @return list<MenuItem>
      */
-    private static function tracks(MediaPlayerState $s, string $type, bool $secondary = false): array
+    private static function tracks(AVPlayerViewController $s, string $type, bool $secondary = false): array
     {
-        $p = $s->player;
+        $p = $s->engine;
         [$tracks, $shown] = match ($type) {
             Track::VIDEO => [$p->videoTrack() === null ? [] : [$p->videoTrack()], $p->videoTrack()],
             Track::AUDIO => [$p->audioTracks(), $p->audioTrack()],
@@ -909,10 +909,10 @@ final class MediaPlayerMenus
         )];
         foreach ($tracks as $t) {
             $items[] = new MenuItem(
-                MediaPlayer::trackName($t, MediaPlayer::trackDetails($t)),
+                DesktopPlayerWindow::trackName($t, DesktopPlayerWindow::trackDetails($t)),
                 fn() => $choose($t),
                 type: MenuItem::CHECKBOX,
-                disabled: $type === Track::VIDEO || $type === Track::AUDIO && !\MyPHP\Media\Player::playable($t),
+                disabled: $type === Track::VIDEO || $type === Track::AUDIO && !\MyPHP\Media\DesktopPlayback::playable($t),
                 checked: $t === $shown,
             );
         }
@@ -925,7 +925,7 @@ final class MediaPlayerMenus
      * checked (IINA's updateAudioDevice).
      * @return list<MenuItem>
      */
-    private static function audioDevices(MediaPlayerState $s): array
+    private static function audioDevices(AVPlayerViewController $s): array
     {
         $now = $s->audioDevice ?? $s->settings()->get('audioDevice');
         $devices = ['auto' => 'Autoselect device'];
@@ -944,7 +944,7 @@ final class MediaPlayerMenus
         return $items;
     }
 
-    /** Window's Inspector (Cmd+I), of the player $player gives (MediaPlayerInspector::open). @param Closure(): ?MediaPlayerState $player */
+    /** Window's Inspector (Cmd+I), of the player $player gives (MediaPlayerInspector::open). @param Closure(): ?AVPlayerViewController $player */
     public static function inspector(Closure $player): MenuItem
     {
         return new MenuItem(
@@ -962,10 +962,10 @@ final class MediaPlayerMenus
      * custom crop, as IINA's.
      * @return list<MenuItem>
      */
-    private static function ratios(MediaPlayerState $s, bool $crop): array
+    private static function ratios(AVPlayerViewController $s, bool $crop): array
     {
-        $now = $crop ? $s->player->crop() : $s->player->aspectRatio();
-        $custom = $crop && $s->hasLabel(MediaPlayerState::CROP);
+        $now = $crop ? $s->engine->crop() : $s->engine->aspectRatio();
+        $custom = $crop && $s->hasLabel(AVPlayerViewController::CROP);
         $items = [new MenuItem(
             self::t($crop ? 'iinaQuicksettingNone' : 'iinaQuicksettingDefault'),
             fn() => $crop ? $s->setCropRatio(null) : $s->setAspectRatio(null),
@@ -977,7 +977,7 @@ final class MediaPlayerMenus
                 $ratio,
                 fn() => $crop ? $s->setCropRatio($ratio) : $s->setAspectRatio($ratio),
                 type: MenuItem::CHECKBOX,
-                checked: $now !== null && abs($now - MediaPlayerState::ratio($ratio)) < 1e-3,
+                checked: $now !== null && abs($now - AVPlayerViewController::ratio($ratio)) < 1e-3,
             );
         }
         if ($crop) {
@@ -992,22 +992,22 @@ final class MediaPlayerMenus
     }
 
     /** Video > Rotation: 0° to 270°, the one set checked. @return list<MenuItem> */
-    private static function rotations(MediaPlayerState $s): array
+    private static function rotations(AVPlayerViewController $s): array
     {
         return array_map(
             fn(int $i, int $deg) => new MenuItem(
                 "{$deg}°",
                 fn() => $s->setRotation($i),
                 type: MenuItem::CHECKBOX,
-                checked: $s->player->rotation() === $deg,
+                checked: $s->engine->rotation() === $deg,
             ),
-            array_keys(MediaPlayerState::ROTATIONS),
-            MediaPlayerState::ROTATIONS,
+            array_keys(AVPlayerViewController::ROTATIONS),
+            AVPlayerViewController::ROTATIONS,
         );
     }
 
     /** Subtitles > Encoding: Auto detect, then IINA's encodings, the one chosen checked. @return list<MenuItem> */
-    private static function encodings(MediaPlayerState $s): array
+    private static function encodings(AVPlayerViewController $s): array
     {
         $now = $s->subEncoding ?? 'auto';
         $items = [
@@ -1036,7 +1036,7 @@ final class MediaPlayerMenus
      * seek's "exact" (IINA's updateKeyEquivalentsFrom).
      * @return array<string, array{0: string, 1: ?float, 2: bool}>
      */
-    private static function bindings(?MediaPlayerState $s): array
+    private static function bindings(?AVPlayerViewController $s): array
     {
         if ($s === null) {
             return [];

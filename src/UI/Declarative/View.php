@@ -548,6 +548,13 @@ abstract class View
         return $this;
     }
 
+    /** SwiftUI onReceive(_:perform:) for a NotificationCenter publisher, scoped to the mounted view. */
+    public function onReceive(\MyPHP\Foundation\NotificationPublisher $publisher, Closure $perform): static
+    {
+        $this->events[] = ['receive', [$publisher, $perform]];
+        return $this;
+    }
+
     public function onDisappear(Closure $action): static
     {
         $this->events[] = ['disappear', $action];
@@ -1522,6 +1529,8 @@ abstract class View
             }
             if ($node !== null && $this->events !== []) {
                 $this->events($c, $node, $node, $env);
+            } elseif ($node !== null && isset($c->runtime->lifecycles[$node->id])) {
+                $c->runtime->lifecycles[$node->id]->cancelReceivers();
             }
             return $node;
         }
@@ -2345,6 +2354,7 @@ abstract class View
                     break;
                 case 'appear':
                 case 'disappear':
+                case 'receive':
                 case 'task':
                     $life[] = [$kind, $a];
                     break;
@@ -2352,6 +2362,8 @@ abstract class View
         }
         if (isset($life)) {
             Lifecycle::note($c, $node, $life);
+        } elseif (isset($c->runtime->lifecycles[$node->id])) {
+            $c->runtime->lifecycles[$node->id]->cancelReceivers();
         }
     }
 

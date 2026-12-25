@@ -15,7 +15,7 @@ use RuntimeException;
  * Https::request does and throws what fails: assrt.net's status by IINA's
  * name of it, else the HTTP status.
  *
- * @internal UI\MediaPlayerState
+ * @internal UI\AVPlayerViewController
  */
 final class Assrt
 {

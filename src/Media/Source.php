@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\Media;
 
 /**
- * Where a Player's packets come from: a file's tracks and its frames in
+ * Where a DesktopPlayback's packets come from: a file's tracks and its frames in
  * the order stored, encoded, with a seek to a time. Matroska, Mp4, Ts and
  * Hls read in PHP; Native\AssetReader reads what AVFoundation does (a
  * local MP4, MOV, M4V).

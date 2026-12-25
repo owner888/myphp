@@ -40,7 +40,7 @@ final class MediaPlayerFilters
      * Opens the video's filters ($video) or the audio's, or brings them
      * forward (IINA's showVideoFilterWindow), of the player $player gives
      * (IINA's PlayerCore.lastActive).
-     * @param Closure(): ?MediaPlayerState $player
+     * @param Closure(): ?AVPlayerViewController $player
      */
     public static function open(bool $video, Closure $player): void
     {
@@ -99,7 +99,7 @@ final class MediaPlayerFilters
     }
 
     /** The window's view of player $s's filters. @internal tests */
-    public static function build(Context $c, ?MediaPlayerState $s, object $v): Node
+    public static function build(Context $c, ?AVPlayerViewController $s, object $v): Node
     {
         $t = $c->theme;
         $line = $t->dark ? 0x3a3a3a : 0xd8d8d8;
@@ -146,7 +146,7 @@ final class MediaPlayerFilters
     }
 
     /** A row of the filters on: its place, its string (a double click edits it, Return sets it), its Save. */
-    private static function filterRow(Context $c, MediaPlayerState $s, object $v, int $i, Filter $f): void
+    private static function filterRow(Context $c, AVPlayerViewController $s, object $v, int $i, Filter $f): void
     {
         $t = $c->theme;
         $chosen = $v->chosen === $i;
@@ -209,7 +209,7 @@ final class MediaPlayerFilters
     }
 
     /** A row of the saved filters: its checkbox, name over its string, its key, edit and delete. @param array{name: string, filterString: string, shortcutKey: string, shortcutKeyModifiers: string} $saved */
-    private static function savedRow(Context $c, MediaPlayerState $s, object $v, int $i, array $saved): void
+    private static function savedRow(Context $c, AVPlayerViewController $s, object $v, int $i, array $saved): void
     {
         $t = $c->theme;
         $on = $s->filterOn($v->video, $saved['filterString']);
@@ -263,7 +263,7 @@ final class MediaPlayerFilters
      * beginSheet: a window of its own, its parent's sheet (a test's view
      * builds it itself, sheet()).
      */
-    private static function openSheet(Context $c, MediaPlayerState $s, object $v, string $kind): void
+    private static function openSheet(Context $c, AVPlayerViewController $s, object $v, string $kind): void
     {
         $v->sheet = $kind;
         if ($kind === 'new') {
@@ -304,7 +304,7 @@ final class MediaPlayerFilters
     }
 
     /** The view of the sheet open ($v->sheet), IINA's New Filter, Save Filter or Edit Filter. @internal tests */
-    public static function sheet(Context $c, MediaPlayerState $s, object $v): Node
+    public static function sheet(Context $c, AVPlayerViewController $s, object $v): Node
     {
         return match ($v->sheet) {
             'new' => self::newSheet($c, $s, $v),
@@ -314,7 +314,7 @@ final class MediaPlayerFilters
     }
 
     /** New Filter: IINA's presets on the left, the parameters of the one chosen on the right (a field, a slider, a pop-up each, under its name), Cancel and Add. */
-    private static function newSheet(Context $c, MediaPlayerState $s, object $v): Node
+    private static function newSheet(Context $c, AVPlayerViewController $s, object $v): Node
     {
         $t = $c->theme;
         $presets = FilterPresets::all($v->video);
@@ -412,7 +412,7 @@ final class MediaPlayerFilters
     }
 
     /** Save Filter: what saving is for, a name, a key recorded, Cancel and Add. */
-    private static function saveSheet(Context $c, MediaPlayerState $s, object $v): Node
+    private static function saveSheet(Context $c, AVPlayerViewController $s, object $v): Node
     {
         $t = $c->theme;
         $root = $c->column(0, 6)->fill()->padding(12)->background($t->background);
@@ -445,7 +445,7 @@ final class MediaPlayerFilters
     }
 
     /** Edit Filter: the saved filter's name, string and key, Cancel and Save. */
-    private static function editSheet(Context $c, MediaPlayerState $s, object $v): Node
+    private static function editSheet(Context $c, AVPlayerViewController $s, object $v): Node
     {
         $t = $c->theme;
         $root = $c->column(0, 6)->fill()->padding(12)->background($t->background);

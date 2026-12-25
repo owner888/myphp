@@ -7,7 +7,19 @@ not that a person sees or hears the right thing. Each check says how to
 run it and what should happen; tick it once it does, or note what did
 instead.
 
+## Shared player (tests/fixtures/avplayer)
+
+- [ ] Play across 1 s; seek forward past it, back, then play again. Check exactly two crossings, none from seeks, and one notification per natural end. Replace a source while buffering, cancel a token, unmount and remount, verify no duplicate deliveries. JVM-only clock check: compile the Android template's `BoundaryClock.java` with `tests/testdata/BoundaryClockTest.java` to a temporary class directory and run `java -ea -cp <dir> com.owner888.myphp.BoundaryClockTest`.
+- [ ] Repeat with custom controls in landscape. Verify watermark, Play/Pause and Shrink, native Back and rotation, and a single inline output after exit. Also check standard system full screen. On an unlocked Mac confirm entry/exit of the full-screen Space and PiP restoration; check a window already in full screen stays there.
+- [ ] Check queue order and repeat/disable on the second pass, multi-audio and subtitle choices, a stale option after replacement and a stream with no tracks of the requested type. Enable PiP explicitly on compatible iOS and Android hardware. Confirm no other app content enters PiP, audio focus and system close/restore work and inactive non-PiP players pause.
+
+- [ ] Open a URL, change it during buffering, pause, seek, mute and reverse those actions. Check the centered overlay remains above the film and the slider stays at the bottom. Toggle custom controls, tap play/pause and clear the item. Check one overlay and one progress subscription after repeated mounts.
+- [ ] Android: check ordinary app startup, native WebViews and the translucent EGL surface, clipped and fully visible SurfaceView, inline controls receiving touches, full-screen Back, background and rotation. On iOS check inline controls above the AVPlayerLayer and AVKit's own controls in full screen. On desktop compare the live window with the GPU-only screenshot.
+
 ## Phone media (tests/fixtures/phone-media)
+
+- [ ] Tap Check HDR display before opening a source and after changing displays. On a capable iPhone and Android device, compare known SDR, PQ, HLG and Dolby Vision MP4/HLS variants with the system player. Verify actual HDR output with display diagnostics, not the capability list or a screenshot. Try an unsupported profile and an SDR screen.
+- [ ] On Android, scroll the inline video partly out of view and back, rotate, enter full screen while clipped, use the controls, return, background and reopen. Look for video outside the clip, a black surface, an obscured button or a lost playback position.
 
 - [ ] With an unsaved draft, test a hidden chevron and a replacement leading action. Check Android Back after keyboard dismissal, cancel and complete an edge swipe, confirm once and check that explicit pop does not prompt again.
 - [ ] On an iPhone with the silent switch on and media volume up, play video, network audio and a mixer sound. Start and stop recording during playback. Verify the speaker and headphones; release all outputs and check other apps can resume.

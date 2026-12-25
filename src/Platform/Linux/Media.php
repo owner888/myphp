@@ -6,7 +6,7 @@ namespace MyPHP\Platform\Linux;
 
 use Closure;
 use MyPHP\Audio\Device;
-use MyPHP\Media\{Player, Track};
+use MyPHP\Media\{DesktopPlayback, Track};
 use MyPHP\Native\{Av, AvDecoder, AvReader, AvRenderers, AvThumbnails, MediaHost, MediaTicker, Pcm, Sound, SoundDevice};
 use MyPHP\Platform;
 
@@ -131,7 +131,7 @@ final class Media implements Platform\Media, MediaHost
     }
 
     /** None: Linux has no system picture in picture. */
-    public function pictureInPicture(Player $p, Closure $changed): ?object
+    public function pictureInPicture(DesktopPlayback $p, Closure $changed): ?object
     {
         return null;
     }

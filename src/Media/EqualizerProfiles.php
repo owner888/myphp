@@ -10,12 +10,12 @@ use RuntimeException;
 
 /**
  * The equalizer's profiles the user saved, as IINA's userEQPresets: the
- * gains of Player::EQUALIZER_BANDS by name, in a JSON file (by default
+ * gains of DesktopPlayback::EQUALIZER_BANDS by name, in a JSON file (by default
  * equalizer-profiles.json in App::path(UserData)), written through a
  * temporary one. They are in the order they were saved, a renamed one
  * the last (IINA's are a Swift dictionary's, of no order).
  *
- * @internal UI\MediaPlayerState
+ * @internal UI\AVPlayerViewController
  */
 final class EqualizerProfiles
 {
@@ -47,11 +47,11 @@ final class EqualizerProfiles
                     if (
                         !is_array($gains)
                         || !array_is_list($gains)
-                        || count($gains) !== count(Player::EQUALIZER_BANDS)
+                        || count($gains) !== count(DesktopPlayback::EQUALIZER_BANDS)
                         || array_filter($gains, fn($g) => !is_int($g) && !is_float($g)) !== []
                     ) {
                         throw new RuntimeException(
-                            "{$this->file}: the profile \"$name\" is not " . count(Player::EQUALIZER_BANDS) . ' gains',
+                            "{$this->file}: the profile \"$name\" is not " . count(DesktopPlayback::EQUALIZER_BANDS) . ' gains',
                         );
                     }
                     $profiles[(string) $name] = array_map('floatval', $gains);

@@ -10,7 +10,7 @@ namespace MyPHP\Tests;
 
 use MyPHP\Media\{Opening, PlayerSettings};
 use MyPHP\PlayerPlugins\{Plugin, Plugins};
-use MyPHP\UI\MediaPlayerState;
+use MyPHP\UI\AVPlayerViewController;
 
 $root = sys_get_temp_dir() . '/myphp-official-' . getmypid();
 $dir = "$root/plugins";
@@ -92,7 +92,7 @@ if (PHP_OS_FAMILY === 'Windows') { // no sh: the fake of PHP, run by a .cmd
 }
 Plugins::byId('io.myphp.ytdl')->setPreference('ytdl_path', $bin);
 
-$s = new MediaPlayerState();
+$s = new AVPlayerViewController();
 $s->playerSettings = $settings;
 $s->loadPlugins();
 same(3, count($s->plugins()), 'a player\'s instances');
@@ -159,7 +159,7 @@ $us = Plugins::byId('io.myphp.user-script');
 @mkdir($us->dataDir(), 0777, true);
 file_put_contents($us->dataDir() . '/script-list.json', json_encode([['id' => 'abc', 'name' => 'Hello']]));
 file_put_contents($us->dataDir() . '/abc.php', '$GLOBALS["userScriptRan"] = $iina->core !== null;');
-$s2 = new MediaPlayerState();
+$s2 = new AVPlayerViewController();
 $s2->playerSettings = $settings;
 $s2->loadPlugins();
 same(true, $GLOBALS['userScriptRan'] ?? null, 'a user script: run in the player\'s instance');

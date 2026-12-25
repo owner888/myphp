@@ -11,8 +11,8 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Media\Player;
-use MyPHP\UI\{Context, MediaPlayerCommands, MediaPlayerInspector, MediaPlayerMenus, MediaPlayerState};
+use MyPHP\Media\DesktopPlayback;
+use MyPHP\UI\{Context, MediaPlayerCommands, MediaPlayerInspector, MediaPlayerMenus, AVPlayerViewController};
 
 $s = null;
 $pane = null;
@@ -34,7 +34,7 @@ check(
     'the title and the tabs in the bar',
 );
 check($h->byText('VIDEO') === null, 'of no player, nothing under them');
-same(null, MediaPlayerCommands::propertyValue(new MediaPlayerState(), 'path'), 'no property of no film');
+same(null, MediaPlayerCommands::propertyValue(new AVPlayerViewController(), 'path'), 'no property of no film');
 same(
     ['Inspector', 'Cmd+I'],
     [MediaPlayerMenus::inspector(fn() => null)->label, MediaPlayerMenus::inspector(fn() => null)->accelerator],
@@ -42,10 +42,10 @@ same(
 );
 
 if (PHP_OS_FAMILY === 'Darwin') {
-    Player::$autoLoad = [0, '', '', false];
-    $p = new Player(__DIR__ . '/testdata/clip.mkv');
-    $s = new MediaPlayerState();
-    $s->setPlayer($p);
+    DesktopPlayback::$autoLoad = [0, '', '', false];
+    $p = new DesktopPlayback(__DIR__ . '/testdata/clip.mkv');
+    $s = new AVPlayerViewController();
+    $s->installPreparedItem($p);
     $h->frame();
     check(
         $h->byText('h264') !== null && $h->byText('H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10') !== null,
@@ -65,7 +65,7 @@ if (PHP_OS_FAMILY === 'Darwin') {
         $h->byText('Matroska') !== null && $h->byText($p->path()) !== null,
         'File: its container, MyPHP\'s reader of it, and its path',
     );
-    check($h->byText(\MyPHP\UI\MediaPlayerState::byteCount(filesize($p->path()), false) . 'B') !== null, 'its size');
+    check($h->byText(\MyPHP\UI\AVPlayerViewController::byteCount(filesize($p->path()), false) . 'B') !== null, 'its size');
     $h->clickText('Tracks');
     $h->frame();
     check(

@@ -42,7 +42,7 @@ change the state.
 The rule: every SwiftUI view, modifier and pattern is written as SwiftUI
 writes it, in PHP syntax: the same names, the same argument labels, the
 same order. A difference needs a reason in PHP itself, listed here. A myphp
-view SwiftUI has no counterpart of (a terminal, a video player, a rating…)
+view SwiftUI has no counterpart of (a terminal, a rating…)
 takes a SwiftUI-shaped name and its arguments as SwiftUI would name them.
 
 | SwiftUI | myphp | Why |
@@ -63,6 +63,8 @@ takes a SwiftUI-shaped name and its arguments as SwiftUI would name them.
 `Alignment`… global enums (`src/UI/Declarative/functions.php`, loaded with
 the framework): no `use` line, as SwiftUI needs no import beyond
 `SwiftUI`.
+
+[Video playback](ui/video.md) uses `new AVPlayer(url: $url)` and `VideoPlayer(player: $player, videoOverlay: fn() => Text('Preview'))`. Seek with `$player->seek(to: new CMTime(seconds: 12, preferredTimescale: 600))` and change items with `$player->replaceCurrentItem(with: $item)`. PHP has no nested types: use `AVPlayerTimeControlStatus::playing` for Swift's `AVPlayer.TimeControlStatus.playing`.
 
 ## State and data flow
 

@@ -48,6 +48,7 @@ Set `"chromium": true` to build with the pinned CEF runtime and five helper apps
 ## Platform-specific options
 
 ### `android`
+- **`pictureInPicture`**: Default `false`. Set `true` to opt the Activity into system [picture in picture](ui/video.md). Repackage and check device support.
 - **`cleartextDomains`**: Optional list of exact host names allowed over HTTP by Android system networking, for example `["media.example.org"]`. Not URLs or wildcards. This app-wide policy affects system components, not just playback; list any segment hosts separately. Prefer HTTPS.
 - **`iconBackground`**: Adaptive launcher icon background. The built-in icon keeps its own background; custom artwork defaults to white.
 - **`splashBackground`**: Opaque hex color such as `"#153657"` for the [system splash and window](android.md#cold-start-splash). Defaults to the configured opaque hex `iconBackground`, otherwise white. Rebuild to apply.

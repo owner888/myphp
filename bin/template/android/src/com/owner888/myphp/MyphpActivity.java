@@ -215,6 +215,10 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
             nativeTouchEvent(action, x, y, time);
             return true;
         });
+        // Keep the decoder below the GPU view. The EGL config already has 8 alpha bits;
+        // an opaque SurfaceView would discard the video holes at composition.
+        surfaceView.setZOrderMediaOverlay(true);
+        surfaceView.getHolder().setFormat(android.graphics.PixelFormat.RGBA_8888);
         surfaceView.getHolder().addCallback(this);
         mRootLayout = new FrameLayout(this);
         mRootLayout.setOnApplyWindowInsetsListener((v, windowInsets) -> {
@@ -283,6 +287,18 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
         for (WebView webView : sWebViews.values()) webView.onPause();
         PhoneMedia.pause();
         nativePause();
+    }
+
+    @Override
+    public void onPictureInPictureModeChanged(boolean active, Configuration config) {
+        super.onPictureInPictureModeChanged(active, config);
+        if (!active) PhonePlayer.restoreInline(this);
+    }
+
+    @Override
+    protected void onStop() {
+        PhonePlayer.stopBackgroundVideo(this);
+        super.onStop();
     }
 
     @Override

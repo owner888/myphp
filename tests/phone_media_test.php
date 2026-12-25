@@ -6,16 +6,18 @@ namespace MyPHP\Tests;
 
 use MyPHP\Audio\Capture;
 use MyPHP\{Camera, Dialog, FileFilter, OpenDialogOptions};
-use MyPHP\Media\MobilePlayer;
+use AVPlayer;
+use MyPHP\Native\PhonePlayback;
 use MyPHP\Native\Build\AppImage;
 
-$p = new MobilePlayer();
-same(['idle', 0.0, 0.0, false], [$p->state(), $p->position(), $p->duration(), $p->isFullScreen()], 'idle native player');
+same([], AVPlayer::availableHDRModes(), 'no phone modes advertised on desktop');
+$p = new AVPlayer();
+same([null, 0.0, 0.0], [$p->currentItem, $p->currentTime()->seconds, $p->rate], 'idle timeline');
 foreach ([
-    static fn() => $p->open('', 1),
-    static fn() => $p->open('https://example.com', NAN),
-    static fn() => $p->seek(-1),
-    static fn() => $p->setSpeed(INF),
+    static fn() => new AVPlayer(url: ''),
+    static fn() => $p->seek(to: NAN),
+    static fn() => $p->seek(to: -1),
+    static fn() => $p->rate = INF,
     static fn() => Camera::capture(0),
     static fn() => Camera::capture(1, -1),
     static fn() => Camera::capture(1, INF),
@@ -40,32 +42,27 @@ $picker = PhotosPicker('Choose', selection: $photos, maxDimension: 720, quality:
 same([720, 0.0], [$picker->maxDimension, $picker->quality], 'photo picker carries the pixel limit and explicit zero quality');
 $picker = PhotosPicker('Originals', selection: $photos);
 same([null, null], [$picker->maxDimension, $picker->quality], 'default photo selection requests no conversion');
-$p->close();
-try {
-    $p->play();
-    check(false, 'cannot start a closed player');
-} catch (\LogicException) {
-    check(true, 'cannot start a closed player');
-}
+$p->play();
+same(0.0, $p->rate, 'no item cannot start');
 $rc = new \ReflectionClass(Capture::class);
 $capture = $rc->newInstanceWithoutConstructor();
 foreach ([[0, 0.0], [16384, 0.5], [-32768, 1.0], [-8192, 0.25]] as [$n, $peak]) {
     $rc->getProperty('last')->setValue($capture, pack('v*', 0, $n, 0));
     same($peak, $capture->level(), 'signed PCM16 peak');
 }
-$live = new \ReflectionProperty(MobilePlayer::class, 'live');
-$live->setValue(null, [12 => \WeakReference::create($p)]);
+$peer = (new \ReflectionClass(PhonePlayback::class))->newInstanceWithoutConstructor();
+$reply = null;
+(new \ReflectionProperty(PhonePlayback::class, 'event'))->setValue($peer,
+    static function (string $event) use (&$reply): void { $reply = $event; });
+$live = new \ReflectionProperty(PhonePlayback::class, 'live');
+$live->setValue(null, [12 => \WeakReference::create($peer)]);
 try {
-    MobilePlayer::receive(['id' => 11, 'state' => 'failed', 'error' => 'old item']);
-    same('idle', $p->state(), 'an old completion cannot fail a newly opened lesson');
-    foreach (['loading', 'ready', 'playing', 'buffering', 'paused', 'ended'] as $state) {
-        MobilePlayer::receive(['id' => 12, 'state' => $state]);
-        same([$state, $state === 'playing', $state === 'ended'], [$p->state(), $p->playing(), $p->ended()], 'player state');
-    }
-    MobilePlayer::receive(['id' => 12, 'fullscreen' => true]);
-    check($p->isFullScreen() && $p->ended(), 'fullscreen transitions preserve playback state');
-    MobilePlayer::receive(['id' => 12, 'state' => 'failed', 'error' => 'offline']);
-    same('offline', $p->error(), 'failure reason delivered');
+    PhonePlayback::receive(['id' => 11, 'fullscreen' => true]);
+    check(!$peer->fullscreen, 'a stale native reply cannot change the new presentation');
+    PhonePlayback::receive(['id' => 12, 'fullscreen' => true]);
+    check($peer->fullscreen, 'full-screen presentation is tracked independently of the timeline');
+    PhonePlayback::receive(['id' => 12, 'fullscreen' => false]);
+    check(!$peer->fullscreen && $reply === 'exitFullScreen', 'the same surface returns to inline playback');
 } finally {
     $live->setValue(null, []);
 }
@@ -89,12 +86,34 @@ check(str_contains($appleLauncher, 'kCGImageSourceCreateThumbnailWithTransform')
     && str_contains($appleLauncher, 'photoJPEG(photoThumbnail(')
     && str_contains(file_get_contents("$ios/PhoneMedia.h"), 'photoJPEG(photo,'), 'photo picker and camera share iOS JPEG output');
 $commands = ['camera', 'permission', 'request', 'input', 'inputEnd', 'record', 'finish', 'level', 'discard',
-    'open', 'play', 'pause', 'seek', 'position', 'duration', 'speed', 'place', 'fullscreen', 'close'];
+    'hdrModes', 'size', 'volume', 'open', 'play', 'pause', 'seek', 'position', 'duration', 'speed', 'place', 'fullscreen', 'boundary', 'removeBoundary', 'mediaGroup', 'selectedOption', 'selectOption',
+    'displayReady', 'pip', 'pipSupported', 'pipPossible', 'pipActive', 'close'];
 $apple = file_get_contents("$ios/PhoneMedia.h") . file_get_contents("$ios/PhonePlayer.h");
 $droid = file_get_contents("$java/PhoneMedia.java") . file_get_contents("$java/PhonePlayer.java");
 check(str_contains($apple, 'AVAudioSessionCategoryPlayback') && str_contains($apple, 'AVAudioSessionCategoryPlayAndRecord')
     && str_contains($apple, 'self.ready && [self activateAudio]') && str_contains($apple, 'endPlayback();'),
     'iOS selects Playback before setting the player rate, keeping simultaneous input in PlayAndRecord');
+check(str_contains($apple, 'item.appliesPerFrameHDRDisplayMetadata = YES')
+    && str_contains($apple, 'playerWithPlayerItem:item')
+    && !str_contains($apple, 'self.layer.preferredDynamicRange =')
+    && str_contains($apple, 'self.controller.preferredDisplayDynamicRange = AVDisplayDynamicRangeHigh'),
+    'AVPlayer keeps per-frame metadata and the inline range, and opts into high range in full screen');
+check(str_contains($apple, 'AVPlayer.eligibleForHDRPlayback') && str_contains($droid, 'display.getHdrCapabilities()'),
+    'query platform HDR modes before opening an item');
+foreach (['HDR10' => 'HDR10', 'HLG' => 'HLG', 'DolbyVision' => 'Dolby Vision'] as $flag => $label) {
+    $androidFlag = $flag === 'DolbyVision' ? 'DOLBY_VISION' : $flag;
+    check(str_contains($apple, "AVPlayerHDRMode$flag) [modes addObject:@\"$label\"]")
+        && str_contains($droid, "HDR_TYPE_$androidFlag: modes.put(\"$label\")"), "same display label: $label");
+}
+check(str_contains($droid, 'HDR_TYPE_HDR10_PLUS: modes.put("HDR10+")'), 'Android reports HDR10+ separately');
+check(str_contains($activity, 'surfaceView.setZOrderMediaOverlay(true)')
+    && str_contains($activity, 'PixelFormat.RGBA_8888')
+    && str_contains($droid, 'player.setDisplay(holder)')
+    && str_contains($droid, 'player.setDisplay(null)')
+    && str_contains($droid, 'getHolder().removeCallback(this)'), 'direct video below translucent EGL, detached before release');
+check(!str_contains($droid, 'TextureView') && str_contains($droid, 'nativeBar != box.isClickable()')
+    && str_contains($droid, 'box.setClickable(nativeBar)'), 'GPU controls get touches; clipping never flattens HDR into a texture');
+check(str_contains($apple, 'insertSubview:self.clip belowSubview:g_over_view'), 'Apple controls draw above the AVPlayerLayer');
 $queue = file_get_contents("$root/src/Native/AudioQueue.php");
 foreach (['output', 'outputEnd'] as $op) {
     check(str_contains($queue, "PhoneMedia::call('$op')") && str_contains($apple, '@"' . $op . '"'), "iOS mixer: $op");
@@ -106,8 +125,8 @@ check(!AppImage::keepFrameworkFile('Platform/iOS/launcher/PhoneMedia.h', 'ios'),
 $project = sys_get_temp_dir() . '/phone-media-' . bin2hex(random_bytes(6));
 mkdir("$project/res", 0700, true);
 try {
-    $package = static function ($domains) use ($root, $project, $android): int {
-        file_put_contents("$project/myphp.json", json_encode(['android' => ['cleartextDomains' => $domains]]));
+    $package = static function ($domains, $pip = false) use ($root, $project, $android): int {
+        file_put_contents("$project/myphp.json", json_encode(['android' => ['cleartextDomains' => $domains, 'pictureInPicture' => $pip]]));
         $cmd = [PHP_BINARY, "$root/scripts/android-manifest.php", $project, 'com.example.lesson', $android, $project];
         exec(implode(' ', array_map(escapeshellarg(...), $cmd)) . ' 2>&1', $log, $code);
         return $code;
@@ -116,6 +135,12 @@ try {
     $generated = file_get_contents("$project/AndroidManifest.xml");
     check(!str_contains($generated, 'networkSecurityConfig') && str_contains($generated, 'com.example.lesson.myphp.camera'),
         'camera grant is scoped to the packaged ID and HTTP is not enabled by default');
+    check(!str_contains($generated, 'supportsPictureInPicture'), 'PiP is opt-in, not a launcher default');
+    same(0, $package([], true), 'enable picture in picture');
+    $pipManifest = file_get_contents("$project/AndroidManifest.xml");
+    check(str_contains($pipManifest, 'android:supportsPictureInPicture="true"') &&
+        str_contains($pipManifest, 'android:name="myphp.pictureInPicture"'), 'activity flags and capability query agree');
+    same(1, $package([], 'yes'), 'reject string opt-in');
     same(0, $package(['lessons.example.org']), 'opt in for a particular media host');
     $policy = file_get_contents("$project/res/xml/myphp_network.xml");
     check(str_contains($policy, 'includeSubdomains="false">lessons.example.org<')

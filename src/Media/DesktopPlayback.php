@@ -11,7 +11,7 @@ use MyPHP\Platform;
 use RuntimeException;
 
 /**
- * Plays a video file, or an audio one: Context::movie shows it.
+ * Plays a video file, or an audio one: Context::videoSurface shows it.
  * PHP reads the file's packets (Matroska and WebM in PHP; MP4, MOV and
  * M4V through the system's reader: Platform\Media) and the system decodes
  * and plays them: on macOS AVFoundation, the video shown straight by the
@@ -24,13 +24,9 @@ use RuntimeException;
  * its first frame. While it plays the display stays awake, its screen
  * saver off, as IINA keeps it (setKeepAwake, awake()).
  *
- *     $player = new Player('/path/movie.mkv');
- *     $player->on('time', fn() => $win->invalidate());   // the progress bar moves
- *     $player->play();
- *     // in the view:
- *     $c->movie($player)->grow(1);
+ * @internal Desktop decoder and clock for AVPlayer.
  */
-final class Player
+final class DesktopPlayback
 {
     public const EVENTS = ['time', 'ended', 'error', 'play', 'pause', 'rate', 'seek', 'track', 'buffering'];
     /** Seconds of packets the renderers are given ahead of the clock. */
@@ -39,7 +35,7 @@ final class Player
     private const STALL = 0.1, BUFFER_LOOK = 0.05;
 
     /**
-     * @internal UI\MediaPlayerState: of the films opened next over the
+     * @internal UI\AVPlayerViewController: of the films opened next over the
      * network, whether the clock waits for the cache (IINA's enableCache,
      * mpv's cache: without it, it plays on as the frames come), for how
      * many seconds of it (cachePauseWait, cache-pause-wait), and whether
@@ -59,11 +55,11 @@ final class Player
      * not decode (before Apple's M3) decodes in software anyway.
      */
     public static bool $hardwareDecoding = true;
-    /** @internal UI\MediaPlayerState: the threads of the software decoder of the films opened next (libdav1d's), 0 for as many as the cores: IINA's videoThreads. */
+    /** @internal UI\AVPlayerViewController: the threads of the software decoder of the films opened next (libdav1d's), 0 for as many as the cores: IINA's videoThreads. */
     public static int $videoThreads = 0;
-    /** @internal UI\MediaPlayerState: the languages of the audio and of the subtitles chosen first in the films opened next, the first first (mpv's alang and slang, IINA's preferred languages). @var list<string> */
+    /** @internal UI\AVPlayerViewController: the languages of the audio and of the subtitles chosen first in the films opened next, the first first (mpv's alang and slang, IINA's preferred languages). @var list<string> */
     public static array $audioLanguages = [], $subtitleLanguages = [];
-    /** @internal UI\MediaPlayerState: how the subtitle files of the films opened next are found (SubtitleMatcher::match's mode, priority words, search path, whether the folder is the playlist): IINA's auto load. @var array{0: int, 1: string, 2: string, 3: bool} */
+    /** @internal UI\AVPlayerViewController: how the subtitle files of the films opened next are found (SubtitleMatcher::match's mode, priority words, search path, whether the folder is the playlist): IINA's auto load. @var array{0: int, 1: string, 2: string, 3: bool} */
     public static array $autoLoad = [2, '', './*', true];
 
     private Source $source;
@@ -179,6 +175,7 @@ final class Player
         private readonly string $path,
         private readonly ?Closure $waiting = null,
         ?Opening $opening = null,
+        bool $loadSubtitleFiles = true,
     ) {
         if ($opening !== null && $opening->changed()) {
             $this->hooked($opening);
@@ -249,7 +246,7 @@ final class Player
         $this->awake = App::backend()
             ->media()
             ->awake('Playing ' . basename($path));
-        if ($this->net === null) {
+        if ($loadSubtitleFiles && $this->net === null) {
             $this->loadSubtitleFiles($path);
         }
         $this->feed();
@@ -499,7 +496,7 @@ final class Player
     }
 
     /**
-     * @internal UI\MediaPlayerState: where the subtitle $skip lines on (back
+     * @internal UI\AVPlayerViewController: where the subtitle $skip lines on (back
      * when negative) from the one showing starts, of the film's time (its
      * delay counted), as mpv's sub-seek goes; null for none there.
      */
@@ -697,7 +694,7 @@ final class Player
         return $this->net !== null;
     }
 
-    /** @internal UI\MediaPlayer: whether the clock waits for the network as a seek lands (IINA's seeking throbber's), not as it played. */
+    /** @internal UI\DesktopPlayerWindow: whether the clock waits for the network as a seek lands (IINA's seeking throbber's), not as it played. */
     public function seekBuffering(): bool
     {
         return $this->buffering && $this->seekBuffering;
@@ -966,7 +963,7 @@ final class Player
         }
     }
 
-    /** @internal UI\MediaPlayerState: the chapters a plugin's on_preloaded hook set (mpv's chapter-list), in place of the film's. @param list<Chapter> $chapters */
+    /** @internal UI\AVPlayerViewController: the chapters a plugin's on_preloaded hook set (mpv's chapter-list), in place of the film's. @param list<Chapter> $chapters */
     public function setPageChapters(array $chapters): void
     {
         $this->pageChapters = $chapters;
@@ -984,7 +981,7 @@ final class Player
     }
 
     /**
-     * @internal UI\MediaPlayer, UI\MediaPlayerState: the file's tags, as
+     * @internal UI\DesktopPlayerWindow, UI\AVPlayerViewController: the file's tags, as
      * mpv's metadata for IINA's music mode, '' each where it has none (a
      * film over the network has none).
      * @return array{title: string, artist: string, album: string}
@@ -998,7 +995,7 @@ final class Player
         );
     }
 
-    /** @internal UI\MediaPlayer: the image of the file's cover (an audio file's album art), its bytes; null for none. */
+    /** @internal UI\DesktopPlayerWindow: the image of the file's cover (an audio file's album art), its bytes; null for none. */
     public function cover(): ?string
     {
         return $this->file instanceof Ts || $this->file === null ? null : $this->file->cover();
@@ -1137,7 +1134,7 @@ final class Player
         return $this->awake->held();
     }
 
-    /** @internal UI\MediaPlayerState: the audio output it plays on, by its unique ID (Native\AudioDevices), the system's default for null: IINA's preferred audio device. */
+    /** @internal UI\AVPlayerViewController: the audio output it plays on, by its unique ID (Native\AudioDevices), the system's default for null: IINA's preferred audio device. */
     public function setAudioDevice(?string $uid): void
     {
         $this->out->setAudioDevice($uid);
@@ -1150,13 +1147,13 @@ final class Player
         return in_array($c['transfer'] ?? 2, [16, 18], true) && in_array($c['primaries'] ?? 2, [9, 12], true);
     }
 
-    /** @internal UI\MediaPlayerState: whether an HDR film shows in HDR (the system's high dynamic range), else tone mapped to the standard range: IINA's HDR mode. */
+    /** @internal UI\AVPlayerViewController: whether an HDR film shows in HDR (the system's high dynamic range), else tone mapped to the standard range: IINA's HDR mode. */
     public function setHdr(bool $on): void
     {
         $this->out->setDynamicRange($on);
     }
 
-    /** @internal UI\MediaPlayerState: whether what it keeps awake while it plays is the display (its screen saver off), else only the system (IINA's "not while only playing audio"). */
+    /** @internal UI\AVPlayerViewController: whether what it keeps awake while it plays is the display (its screen saver off), else only the system (IINA's "not while only playing audio"). */
     public function setAwakeDisplay(bool $display): void
     {
         $this->awake->setDisplay($display);
@@ -1374,7 +1371,7 @@ final class Player
     }
 
     /**
-     * @internal UI\MediaPlayerState: decodes this film's video on the
+     * @internal UI\AVPlayerViewController: decodes this film's video on the
      * system's decoders or not, as IINA's quick setting of hardware
      * decoding (mpv's hwdec set as it plays): the frames from where it is
      * decoded again, from the keyframe before, the other way. Whether it
@@ -1391,13 +1388,13 @@ final class Player
         $this->go($this->time(), true);
     }
 
-    /** @internal UI\MediaPlayer: whether its video decodes on the system's decoders (what only they decode, whatever was asked; AV1 without them, in software). */
+    /** @internal UI\DesktopPlayerWindow: whether its video decodes on the system's decoders (what only they decode, whatever was asked; AV1 without them, in software). */
     public function hardwareDecoding(): bool
     {
         return $this->video !== null && App::backend()->media()->hardwareDecodes($this->video, $this->hardware);
     }
 
-    /** @internal UI\MediaPlayer: whether its video decodes either way, and so is switched (AV1, with libdav1d and the system's decoder). */
+    /** @internal UI\DesktopPlayerWindow: whether its video decodes either way, and so is switched (AV1, with libdav1d and the system's decoder). */
     public function decodingSwitchable(): bool
     {
         return $this->video !== null && App::backend()->media()->decodingSwitchable($this->video);
@@ -1434,7 +1431,7 @@ final class Player
     }
 
     /**
-     * @internal UI\MediaPlayerState: mpv's replaygain as IINA's settings
+     * @internal UI\AVPlayerViewController: mpv's replaygain as IINA's settings
      * set it: $mode 0 none, 1 the track's, 2 the album's (the track's where
      * it has none) from the file's tags, $preamp dB more; clipping prevented
      * by the peak unless $clip; $fallback dB for a file of no tags.

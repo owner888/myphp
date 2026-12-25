@@ -7,7 +7,7 @@ namespace MyPHP\UI;
 use MyPHP\Dialog;
 use MyPHP\Logger;
 use MyPHP\Media\Filter;
-use MyPHP\Media\Player;
+use MyPHP\Media\DesktopPlayback;
 use MyPHP\OpenDialogOptions;
 use MyPHP\Shell;
 use MyPHP\Window;
@@ -20,7 +20,7 @@ use MyPHP\Window;
  * mode, the window's size…). A property or command the player has no
  * means for is logged and does nothing (video-zoom, edition…).
  *
- * @internal MediaPlayer
+ * @internal DesktopPlayerWindow
  */
 final class MediaPlayerCommands
 {
@@ -39,7 +39,7 @@ final class MediaPlayerCommands
     ];
 
     /** Carries out the action of binding $m (MediaPlayerKeys::mapping's) in the player of $s. */
-    public static function run(Context $c, MediaPlayerState $s, Player $p, array $m): void
+    public static function run(Context $c, AVPlayerViewController $s, DesktopPlayback $p, array $m): void
     {
         $words = array_values(array_filter($m['action'], fn(string $w) => !in_array($w, self::PREFIXES, true)));
         if ($words === []) {
@@ -50,7 +50,7 @@ final class MediaPlayerCommands
     }
 
     /** @param list<string> $w */
-    private static function mpv(Context $c, MediaPlayerState $s, Player $p, array $w): void
+    private static function mpv(Context $c, AVPlayerViewController $s, DesktopPlayback $p, array $w): void
     {
         $args = array_map(fn(string $a) => trim($a, '"\''), array_slice($w, 1));
         switch ($w[0]) {
@@ -158,7 +158,7 @@ final class MediaPlayerCommands
     }
 
     /** The property's value as mpv writes it, of those cycle-values goes through; null for one it has none of. */
-    private static function value(Context $c, MediaPlayerState $s, Player $p, string $prop): ?string
+    private static function value(Context $c, AVPlayerViewController $s, DesktopPlayback $p, string $prop): ?string
     {
         return match ($prop) {
             'pause' => $p->playing() ? 'no' : 'yes',
@@ -169,8 +169,8 @@ final class MediaPlayerCommands
             'secondary-sub-visibility' => $s->secondarySubtitlesVisible ? 'yes' : 'no',
             'loop', 'loop-file' => $s->loop === 'file' ? 'inf' : 'no',
             'loop-playlist' => $s->loop === 'playlist' ? 'inf' : 'no',
-            'speed' => MediaPlayerState::number($p->rate()),
-            'window-scale' => MediaPlayerState::number(self::windowScale($c, $p)),
+            'speed' => AVPlayerViewController::number($p->rate()),
+            'window-scale' => AVPlayerViewController::number(self::windowScale($c, $p)),
             'video-aspect-override' => ($a = $p->aspectRatio()) === null ? '-1' : (string) $a,
             'hwdec' => $p->hardwareDecoding() ? 'auto' : 'no',
             'deinterlace' => $s->deinterlace ? 'yes' : 'no',
@@ -190,9 +190,9 @@ final class MediaPlayerCommands
      * readers); null for one the player has no means to give (IINA's Error).
      * @internal MediaPlayerInspector
      */
-    public static function propertyValue(MediaPlayerState $s, string $prop): ?string
+    public static function propertyValue(AVPlayerViewController $s, string $prop): ?string
     {
-        $p = $s->player;
+        $p = $s->engine;
         if ($p === null) {
             return null;
         }
@@ -242,7 +242,7 @@ final class MediaPlayerCommands
     }
 
     /** The window's scale: its width over the film's. */
-    private static function windowScale(Context $c, Player $p): float
+    private static function windowScale(Context $c, DesktopPlayback $p): float
     {
         [$w] = $p->size();
         return $w > 0 ? $c->width / $w : 1.0;
@@ -251,8 +251,8 @@ final class MediaPlayerCommands
     /** mpv's set, add, multiply and cycle of property $prop by $arg, as the player has the means. */
     private static function property(
         Context $c,
-        MediaPlayerState $s,
-        Player $p,
+        AVPlayerViewController $s,
+        DesktopPlayback $p,
         string $prop,
         string $op,
         string $arg,
@@ -359,7 +359,7 @@ final class MediaPlayerCommands
                 $p->setSecondarySubtitleTrack($tracks($p->subtitleTracks(), $p->secondarySubtitleTrack()));
                 return;
             case 'audio':
-                $audio = array_values(array_filter($p->audioTracks(), [Player::class, 'playable']));
+                $audio = array_values(array_filter($p->audioTracks(), [DesktopPlayback::class, 'playable']));
                 $t = $tracks($audio, $p->audioTrack()) ?? ($op === 'cycle' ? $audio[0] ?? null : null);
                 if ($t !== null) {
                     $p->setAudioTrack($t);
@@ -423,7 +423,7 @@ final class MediaPlayerCommands
      * audio's: set, add, remove, toggle (each of $list, filters split at
      * their commas, as mpv's lists are), clr; what MyPHP cannot do logged.
      */
-    private static function filters(MediaPlayerState $s, bool $video, string $op, string $list): void
+    private static function filters(AVPlayerViewController $s, bool $video, string $op, string $list): void
     {
         $given = [];
         foreach ($list === '' ? [] : (preg_split('/,(?![^\[]*\])/', $list) ?: []) as $one) {
@@ -460,7 +460,7 @@ final class MediaPlayerCommands
     }
 
     /** IINA's own commands (IINACommand). */
-    private static function iina(Context $c, MediaPlayerState $s, Player $p, string $cmd): void
+    private static function iina(Context $c, AVPlayerViewController $s, DesktopPlayback $p, string $cmd): void
     {
         switch ($cmd) {
             case 'video-panel':

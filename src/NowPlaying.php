@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MyPHP;
 
 use Closure;
+use MyPHP\Media\{AVPlayer, AVPlayerTimeControlStatus};
 
 /**
  * Shows what the app plays where the system shows media, Now Playing in
@@ -18,7 +19,7 @@ use Closure;
  *
  * An app playing with Audio\Player can let NowPlaying drive the player
  * instead (control()). Times are in seconds. A video player showing in Now
- * Playing (MediaPlayerOptions::$nowPlaying) takes it over, as the last to
+ * Playing (useMediaKeys) takes it over, as the last to
  * show it: the system has one Now Playing for the app.
  */
 final class NowPlaying
@@ -27,7 +28,7 @@ final class NowPlaying
     /** When $info's position was, hrtime. */
     private static int $at = 0;
     private static bool $showing = false;
-    private static ?MediaPlayer $player = null;
+    private static Audio\Player|AVPlayer|null $player = null;
     /** @var array<int, Closure(int, float): void> */
     private static array $onCommand = [];
     private static int $next = 0;
@@ -117,7 +118,7 @@ final class NowPlaying
      * sync(); an Audio\Player is synced at its end. Returns a function
      * that stops driving $p.
      */
-    public static function control(MediaPlayer $p): Closure
+    public static function control(Audio\Player|AVPlayer $p): Closure
     {
         $off = self::onCommand(function (int $cmd, float $pos) use ($p): void {
             switch ($cmd) {
@@ -128,7 +129,8 @@ final class NowPlaying
                     $p->pause();
                     break;
                 case MediaCommand::STOP:
-                    $p->stop();
+                    $p->pause();
+                    $p->seek(0);
                     break;
                 case MediaCommand::SEEK:
                     $p->seek($pos);
@@ -138,7 +140,7 @@ final class NowPlaying
             }
             self::sync();
         });
-        $offEnd = method_exists($p, 'onEnd') ? $p->onEnd(self::sync(...)) : null; // a player telling of its end, as Audio\Player
+        $offEnd = $p instanceof Audio\Player ? $p->onEnd(self::sync(...)) : null;
         self::$player = $p;
         self::sync();
         $done = false;
@@ -173,9 +175,16 @@ final class NowPlaying
             return false;
         }
         self::$info ??= new NowPlayingInfo();
-        [$pos, $dur] = [$p->position(), $p->duration()];
+        if ($p instanceof AVPlayer) {
+            $pos = $p->currentTime()->seconds;
+            $duration = $p->currentItem?->duration;
+            $dur = $duration && !$duration->isIndefinite ? $duration->seconds : 0.0;
+            $playing = $p->timeControlStatus === AVPlayerTimeControlStatus::playing;
+        } else {
+            [$pos, $dur, $playing] = [$p->position(), $p->duration(), $p->playing()];
+        }
         self::$info->state = match (true) {
-            $p->playing() => PlaybackState::Playing,
+            $playing => PlaybackState::Playing,
             $pos == 0 || $dur > 0 && $pos >= $dur => PlaybackState::Stopped,
             default => PlaybackState::Paused,
         };

@@ -440,19 +440,19 @@ final class Matroska implements Source
         ];
     }
 
-    /** @internal Player: the file's title, artist and album, '' each where it has none. @return array{title: string, artist: string, album: string} */
+    /** @internal DesktopPlayback: the file's title, artist and album, '' each where it has none. @return array{title: string, artist: string, album: string} */
     public function tags(): array
     {
         return $this->tags;
     }
 
-    /** @internal Player: the ReplayGain tags, as mpv reads them for its replaygain. @return array{trackGain: ?float, trackPeak: ?float, albumGain: ?float, albumPeak: ?float} */
+    /** @internal DesktopPlayback: the ReplayGain tags, as mpv reads them for its replaygain. @return array{trackGain: ?float, trackPeak: ?float, albumGain: ?float, albumPeak: ?float} */
     public function replayGain(): array
     {
         return $this->replayGain;
     }
 
-    /** @internal Player: the image attached as the cover (the first named cover, else the first image), its bytes; null for none. */
+    /** @internal DesktopPlayback: the image attached as the cover (the first named cover, else the first image), its bytes; null for none. */
     public function cover(): ?string
     {
         if ($this->attachments === null) {

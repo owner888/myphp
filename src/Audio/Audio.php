@@ -14,7 +14,7 @@ use Closure;
  *     $click = Audio::decodeSound(file_get_contents('click.wav')); // decoded once
  *     $click->play(); // as often as it sounds, over itself
  *
- *     $music = Audio::openStream('music.ogg'); // decoded as it plays
+ *     $music = Audio::newPlayer('music.ogg'); // decoded as it plays
  *     $music->setLoop(true)->setVolume(0.6)->play();
  *
  * WAV and Ogg Vorbis decode in PHP; MP3, AAC (M4A), ALAC, FLAC, AIFF and
@@ -31,7 +31,7 @@ final class Audio
     private static ?\Throwable $err = null;
 
     /**
-     * Registers a format for decodeSound, openStream and newDecoder: $magic
+     * Registers a format for decodeSound, newPlayer and newDecoder: $magic
      * is the start of its files, where '?' matches any byte, and $open
      * returns a decoder reading the stream it is given from its start.
      * @param Closure(resource): Decoder $open
@@ -154,39 +154,25 @@ final class Audio
         );
     }
 
-    /**
-     * A paused player decoding the file at $file, or the seekable stream
-     * $file, as it plays, for music and other long audio: it decodes about
-     * a second ahead. Closing the player closes the stream. On phones HTTP(S) URLs,
-     * and on Android local MP3/M4A/AAC paths, use a paused system player instead.
-     * @param string|resource $file
-     */
-    public static function openStream($file): Player|\MyPHP\Media\MobilePlayer
+    /** A paused mixer voice for a decoder or local sound file. Use AVPlayer for streamed media. */
+    public static function newPlayer(Decoder|string $d): Player
     {
-        if (is_string($file) && (\MyPHP\App::isAndroid() || \MyPHP\App::isIOS())
-            && (preg_match('~^https?://~i', $file) || \MyPHP\App::isAndroid() && preg_match('/\.(mp3|aac|m4a)$/iD', $file))) {
-            $player = new \MyPHP\Media\MobilePlayer();
-            $player->open($file, autoplay: false);
-            return $player;
-        }
-        $r = is_string($file) ? fopen($file, 'rb') : $file;
-        if ($r === false) {
-            throw new \RuntimeException("audio: cannot open $file");
-        }
-        try {
-            [$d] = self::newDecoder($r);
-        } catch (\Throwable $e) {
-            if (is_string($file)) {
-                fclose($r);
+        if (is_string($d)) {
+            if (!stream_is_local($d)) {
+                throw new \InvalidArgumentException('Use AVPlayer for network audio');
             }
-            throw $e;
+            $file = fopen($d, 'rb');
+            if ($file === false) {
+                throw new \RuntimeException("audio: cannot open $d");
+            }
+            try {
+                [$decoder] = self::newDecoder($file);
+                $d = new ClosingDecoder($decoder, $file);
+            } catch (\Throwable $e) {
+                fclose($file);
+                throw $e;
+            }
         }
-        return self::newPlayer(new ClosingDecoder($d, $r));
-    }
-
-    /** A paused player decoding $d as it plays, about a second ahead. Closing the player closes $d if it has a close() method. */
-    public static function newPlayer(Decoder $d): Player
-    {
         return new Player(new Stream($d), $d->sampleRate(), min($d->channels(), 2), $d->len());
     }
 

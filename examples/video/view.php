@@ -4,8 +4,8 @@
 declare(strict_types=1);
 
 // A film, or a URL opening (the player's indicator); else the error, if opening failed.
-return fn() => $this->player !== null || $this->opening !== null
-    ? VideoPlayer(player: $this)
+return fn() => $this->engine !== null || $this->opening !== null
+    ? $this->view()
     : VStack()(
         $this->error === ''
             ? null

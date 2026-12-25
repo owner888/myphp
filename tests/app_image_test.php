@@ -10,6 +10,11 @@ namespace MyPHP\Tests;
 use MyPHP\Native\Build\AppImage;
 use MyPHP\UI\Reactive\{Observer, Scope};
 
+foreach (['new AVPlayer(url: $url)', 'VideoPlayer(player: $model->lesson)', 'new AVPlayerViewController()', 'use MyPHP\Media\AVPlayer as Movie;'] as $source) {
+    check(AppImage::usesMedia($source), 'desktop decoder detection: ' . $source);
+}
+check(!AppImage::usesMedia('Text("Hello")'), 'ordinary views need no video decoder');
+
 // 1. Line-preserving PHP compaction keeps exact line numbers, #[Attribute] annotations, and Observer closure tracking.
 $sample = <<<'PHP'
 <?php

@@ -10,9 +10,9 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Media\{Player, PlayerSettings};
+use MyPHP\Media\{DesktopPlayback, PlayerSettings};
 use MyPHP\MenuItem;
-use MyPHP\UI\{Context, InputEvent, MediaPlayerInteractive, MediaPlayerMenus, MediaPlayerState};
+use MyPHP\UI\{Context, InputEvent, MediaPlayerInteractive, MediaPlayerMenus, AVPlayerViewController};
 
 // Where the picture shows: 20 from the top, as large as leaves 20 at the sides and 88 under it, centered across.
 same(
@@ -23,7 +23,7 @@ same(
 same([20.0, 20.0, 360.0, 202.5], MediaPlayerInteractive::frame(400, 400, 16 / 9), 'a square one: as wide');
 
 // A press and its drag over a picture of 1920 by 1080 pixels shown 960 by 540 points.
-$s = new MediaPlayerState();
+$s = new AVPlayerViewController();
 $s->interactive = [
     'mode' => 'crop',
     'rect' => [0.0, 1080.0, 0.0, 0.0],
@@ -84,12 +84,12 @@ check(!$ev(InputEvent::POINTER_MOVE, 10, 10), 'a move unpressed: not its');
 if (PHP_OS_FAMILY === 'Darwin') {
     $settings = sys_get_temp_dir() . '/myphp-interactive-' . getmypid() . '.json';
     @unlink($settings);
-    Player::$autoLoad = [0, '', '', false];
-    $p = new Player(__DIR__ . '/testdata/clip.mkv');
+    DesktopPlayback::$autoLoad = [0, '', '', false];
+    $p = new DesktopPlayback(__DIR__ . '/testdata/clip.mkv');
     [$vw, $vh] = $p->size();
-    $s = new MediaPlayerState();
+    $s = new AVPlayerViewController();
     $s->playerSettings = new PlayerSettings($settings);
-    $s->setPlayer($p);
+    $s->installPreparedItem($p);
     $find = function (array $items, string $id) use (&$find): ?MenuItem {
         foreach ($items as $it) {
             if ($it->id === $id) {
@@ -121,7 +121,7 @@ if (PHP_OS_FAMILY === 'Darwin') {
         [$s->interactive['mode'] ?? null, $p->playing(), $s->interactive['paused'] ?? null],
         'the crop chosen: paused, playing before',
     );
-    $h = new Headless(fn(Context $c) => $c->mediaPlayer($s), 960, 540);
+    $h = new Headless(fn() => $s->view(), 960, 540);
     $h->frame();
     $h->paint();
     same(

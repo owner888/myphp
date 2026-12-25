@@ -6,7 +6,7 @@ namespace MyPHP\Platform\Darwin;
 
 use Closure;
 use MyPHP\Audio\Device;
-use MyPHP\Media\{Player, Track};
+use MyPHP\Media\{DesktopPlayback, Track};
 use MyPHP\Native\{
     AssetReader,
     AudioDevices,
@@ -93,7 +93,7 @@ final class Media implements Platform\Media
         return new Awake($reason);
     }
 
-    public function pictureInPicture(Player $p, Closure $changed): ?PictureInPicture
+    public function pictureInPicture(DesktopPlayback $p, Closure $changed): ?PictureInPicture
     {
         return PictureInPicture::supported() ? new PictureInPicture($p, $changed) : null;
     }
@@ -146,7 +146,7 @@ final class Media implements Platform\Media
 
     public function names(): array
     {
-        return ['video' => Player::VIDEO_OUTPUT, 'audio' => Player::AUDIO_OUTPUT, 'hwdec' => 'VideoToolbox'];
+        return ['video' => DesktopPlayback::VIDEO_OUTPUT, 'audio' => DesktopPlayback::AUDIO_OUTPUT, 'hwdec' => 'VideoToolbox'];
     }
 
     public function audioOutputs(): array

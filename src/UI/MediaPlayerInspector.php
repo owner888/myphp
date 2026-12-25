@@ -7,7 +7,7 @@ namespace MyPHP\UI;
 use Closure;
 use MyPHP\App;
 use MyPHP\L10n;
-use MyPHP\Media\Player;
+use MyPHP\Media\DesktopPlayback;
 use MyPHP\Media\Track;
 use MyPHP\Native\ObjC;
 use MyPHP\Window;
@@ -38,7 +38,7 @@ final class MediaPlayerInspector
 
     private static ?Window $window = null;
 
-    /** The codecs' full names, by their short ones (MediaPlayer::codecName). */
+    /** The codecs' full names, by their short ones (DesktopPlayerWindow::codecName). */
     private const CODECS = [
         'h264' => 'H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10',
         'hevc' => 'H.265 / HEVC (High Efficiency Video Coding)',
@@ -78,7 +78,7 @@ final class MediaPlayerInspector
      * Opens the Inspector, or brings it forward (IINA's showWindow), of the
      * player $player gives as each second it is read again (IINA's
      * PlayerCore.lastActive): null shows what it showed, or nothing.
-     * @param Closure(): ?MediaPlayerState $player
+     * @param Closure(): ?AVPlayerViewController $player
      */
     public static function open(Closure $player): void
     {
@@ -110,7 +110,7 @@ final class MediaPlayerInspector
     }
 
     /** The Inspector's view of player $s. @internal tests */
-    public static function build(Context $c, ?MediaPlayerState $s): Node
+    public static function build(Context $c, ?AVPlayerViewController $s): Node
     {
         $root = $c->themed(Theme::dark(), 0, 0, 1);
         $root->color = null; // the HUD's material, the window's
@@ -124,7 +124,7 @@ final class MediaPlayerInspector
             }
         };
         $v = $c->runtime?->local($root->id, $make) ?? $make();
-        $p = $s?->player;
+        $p = $s?->engine;
         $c->runtime?->askWindow('title', self::t('iinaInspectorWindowTitle'));
         $bar = $c->titleBar();
         $c
@@ -159,15 +159,15 @@ final class MediaPlayerInspector
     }
 
     /** General: the video's and the audio's, as IINA's first tab. */
-    private static function general(Context $c, MediaPlayerState $s, Player $p): void
+    private static function general(Context $c, AVPlayerViewController $s, DesktopPlayback $p): void
     {
         $vt = $p->videoTrack();
         $at = $p->audioTrack();
         [$w, $h] = $p->size();
         $c->text(self::t('iinaInspectorVideo'), 13)->fontWeight(700)->absolute()->left(10)->top(8);
         $rows = [
-            ['iinaInspectorFormat', $vt === null ? null : MediaPlayer::codecName($vt->codec)],
-            ['iinaInspectorCodec', $vt === null ? null : self::CODECS[MediaPlayer::codecName($vt->codec)] ?? null],
+            ['iinaInspectorFormat', $vt === null ? null : DesktopPlayerWindow::codecName($vt->codec)],
+            ['iinaInspectorCodec', $vt === null ? null : self::CODECS[DesktopPlayerWindow::codecName($vt->codec)] ?? null],
             ['iinaInspectorHwDecoder', $p->hardwareDecoding() ? \MyPHP\App::backend()->media()->names()['hwdec'] : null], // none of AV1 in software (libdav1d)
             ['iinaInspectorPrimaries', $vt === null ? null : self::primaries($vt)],
             [
@@ -192,7 +192,7 @@ final class MediaPlayerInspector
         $c->text(self::t('iinaInspectorAudio'), 13)->fontWeight(700)->absolute()->left(10)->top(273);
         $rows = [
             ['iinaInspectorFormat', null], // the decoded samples', which the system's renderer decodes
-            ['iinaInspectorCodec', $at === null ? null : self::CODECS[MediaPlayer::codecName($at->codec)] ?? null],
+            ['iinaInspectorCodec', $at === null ? null : self::CODECS[DesktopPlayerWindow::codecName($at->codec)] ?? null],
             ['iinaInspectorDriver', $at === null ? null : \MyPHP\App::backend()->media()->names()['audio']],
             [
                 'iinaInspectorChannels',
@@ -207,7 +207,7 @@ final class MediaPlayerInspector
     }
 
     /** Tracks: a track of all chosen, what it is, as IINA's second tab. */
-    private static function tracks(Context $c, object $v, Player $p): void
+    private static function tracks(Context $c, object $v, DesktopPlayback $p): void
     {
         $all = [];
         $labels = [];
@@ -218,7 +218,7 @@ final class MediaPlayerInspector
         ] as [$type, $tracks, $key]) {
             foreach ($tracks as $i => $t) {
                 $all[] = [$t, $i + 1];
-                $labels[] = self::t($key) . MediaPlayer::trackName($t, MediaPlayer::trackDetails($t)); // IINA's: the type, then its readable title, run together
+                $labels[] = self::t($key) . DesktopPlayerWindow::trackName($t, DesktopPlayerWindow::trackDetails($t)); // IINA's: the type, then its readable title, run together
             }
         }
         $c->text(self::t('iinaInspectorTrack'), 13)->absolute()->left(10)->top(12);
@@ -250,8 +250,8 @@ final class MediaPlayerInspector
                 ->left($x)
                 ->top(79); // IINA's: the label's color or the disabled text's
         }
-        $lang = MediaPlayer::language($t->language, $c->locale());
-        $codec = MediaPlayer::codecName($t->codec);
+        $lang = DesktopPlayerWindow::language($t->language, $c->locale());
+        $codec = DesktopPlayerWindow::codecName($t->codec);
         $rows = [
             [101, 'iinaInspectorSourceID', $external ? null : (string) $t->number],
             [123, 'iinaInspectorTitle', $t->name !== '' ? $t->name : null],
@@ -262,7 +262,7 @@ final class MediaPlayerInspector
             [
                 223,
                 'iinaInspectorFPS',
-                $t->frameDuration > 0 ? MediaPlayerState::number(round(1 / $t->frameDuration, 6)) : null,
+                $t->frameDuration > 0 ? AVPlayerViewController::number(round(1 / $t->frameDuration, 6)) : null,
             ],
             [243, 'iinaInspectorChannels', $t->channels > 0 ? self::LAYOUTS[$t->channels] ?? "{$t->channels}ch" : null],
             [263, 'iinaInspectorSampleRate', $t->sampleRate > 0 ? (string) (int) $t->sampleRate : null],
@@ -273,7 +273,7 @@ final class MediaPlayerInspector
     }
 
     /** File: the file's, as IINA's third tab. */
-    private static function file(Context $c, Player $p): void
+    private static function file(Context $c, DesktopPlayback $p): void
     {
         $c->text(self::t('iinaInspectorFilePath'), 11)->fontWeight(700)->absolute()->left(10)->top(12);
         $c->text($p->path(), 11)->absolute()->left(10)->top(30)->width(424)->singleLine()->ellipsis('…')->selectable();
@@ -284,9 +284,9 @@ final class MediaPlayerInspector
         $rows = [
             ['iinaInspectorTitle', $title !== basename($p->path()) && $title !== '' ? $title : null], // IINA's: none where the title is the file's name
             ['iinaInspectorComment', null],
-            ['iinaInspectorSize', $size === null ? null : MediaPlayerState::byteCount($size, false) . 'B'],
+            ['iinaInspectorSize', $size === null ? null : AVPlayerViewController::byteCount($size, false) . 'B'],
             ['iinaInspectorFormat', $p->fileFormat()],
-            ['iinaInspectorDuration', MediaPlayerState::clock($p->duration())],
+            ['iinaInspectorDuration', AVPlayerViewController::clock($p->duration())],
             ['iinaInspectorChapters', (string) $chapters],
             ['iinaInspectorEditions', null],
         ];
@@ -296,7 +296,7 @@ final class MediaPlayerInspector
     }
 
     /** Status: the playback's statistics and the properties watched, as IINA's fourth tab. */
-    private static function status(Context $c, object $v, MediaPlayerState $s, Player $p, Node $pane): void
+    private static function status(Context $c, object $v, AVPlayerViewController $s, DesktopPlayback $p, Node $pane): void
     {
         $screen = ObjC::msg('p:', ObjC::cls('NSScreen'), 'mainScreen');
         $fps = $screen === null ? null : sprintf('%.6f', (float) ObjC::msg('l:', $screen, 'maximumFramesPerSecond')); // the screen's refresh rate
@@ -348,7 +348,7 @@ final class MediaPlayerInspector
             ->center()
             ->role(Role::BUTTON)
             ->label(self::t('iinaAlertAddWatchTitle'));
-        MediaPlayer::sf($c, 'plus', 11, 0.9); // NSAddTemplate
+        DesktopPlayerWindow::sf($c, 'plus', 11, 0.9); // NSAddTemplate
         $c->end();
         $remove = $c
             ->column()
@@ -359,7 +359,7 @@ final class MediaPlayerInspector
             ->center()
             ->role(Role::BUTTON)
             ->label('-');
-        MediaPlayer::sf($c, 'minus', 11, $v->chosen >= 0 ? 0.9 : 0.25); // NSRemoveTemplate, enabled while a row is chosen
+        DesktopPlayerWindow::sf($c, 'minus', 11, $v->chosen >= 0 ? 0.9 : 0.25); // NSRemoveTemplate, enabled while a row is chosen
         $c->end();
         if ($c->clicked($add)) { // IINA's quickPromptPanel("add_watch")
             $name = \MyPHP\Dialog::prompt(
@@ -408,7 +408,7 @@ final class MediaPlayerInspector
     /** IINA's bit rate: FloatingPointByteCountFormatter's of the bits a second, "bps" after it; N/A before it is known. */
     private static function bitrate(?float $bits): ?string
     {
-        return $bits === null ? null : MediaPlayerState::byteCount(round($bits), false) . 'bps';
+        return $bits === null ? null : AVPlayerViewController::byteCount(round($bits), false) . 'bps';
     }
 
     /** A picture's primaries and transfer by their standards' short names, "bt.709 / bt.1886 (SDR)", as the container says them, guessed by its size where it says none (as CoreMedia::colorNames). */
@@ -439,7 +439,7 @@ final class MediaPlayerInspector
     }
 
     /** What decodes a track decoded and the codec's full name: VideoToolbox or libdav1d, AudioToolbox or MyPHP's Vorbis, MyPHP's subtitles. */
-    private static function decoder(Player $p, Track $t, string $codec): ?string
+    private static function decoder(DesktopPlayback $p, Track $t, string $codec): ?string
     {
         $by = match ($t->type) {
             Track::VIDEO => $p->videoDecoder(),

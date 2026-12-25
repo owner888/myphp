@@ -18,7 +18,7 @@ use MyPHP\Media\OpenSubtitles;
 use MyPHP\Media\OpenSubtitlesQuota;
 use MyPHP\Media\PlaybackHistory;
 use MyPHP\Media\PlaybackPositions;
-use MyPHP\Media\Player;
+use MyPHP\Media\DesktopPlayback;
 use MyPHP\Media\PlayerSettings;
 use MyPHP\Media\Playlist;
 use MyPHP\Media\Shooter;
@@ -37,15 +37,31 @@ use MyPHP\Secrets;
 use RuntimeException;
 
 /**
- * A video player's state, kept by the app across builds of
- * Context::mediaPlayer: the title it shows, the volume (which a player
- * built next takes), whether the subtitles show, the sidebar's tab, the
- * message showing, what failed. Its methods do what the controls and the
- * keys do, and tell it as IINA's messages do, for an app's own menus and
- * keys too; they act on the player it was last built with.
+ * The full desktop player window. The controller owns a single AVPlayer,
+ * plus the window's playlist, subtitles, keyboard commands and plugin state.
+ * Use VideoPlayer directly for an embedded player.
  */
-final class MediaPlayerState
+final class AVPlayerViewController
 {
+    private readonly \MyPHP\Media\AVPlayer $timeline;
+
+    public function __construct(public readonly ?string $openSubtitlesKey = null)
+    {
+        $this->timeline = new \MyPHP\Media\AVPlayer();
+    }
+
+    public function view(): Declarative\View
+    {
+        return \Representable(fn(Context $c) => DesktopPlayerWindow::build($c, $this), fills: true)
+            ->id(spl_object_id($this));
+    }
+
+    /** @internal The desktop window provides its own controls over the shared view. */
+    public function videoView(): Declarative\VideoPlayer
+    {
+        return \VideoPlayer(player: $this->timeline)->showsPlaybackControls(false);
+    }
+
     /** IINA's aspect ratios, the crop's too: the label (null for "default", or "none" of a crop) and the ratio, null for the picture's own. */
     public const ASPECTS = [
         [null, null],
@@ -63,7 +79,7 @@ final class MediaPlayerState
     public float $volume = 1.0;
     public bool $subtitlesVisible = true;
 
-    /** IINA's presets of the equalizer (Equalizations.swift), their gains of Player::EQUALIZER_BANDS, by the name of their strings (videoEq…). */
+    /** IINA's presets of the equalizer (Equalizations.swift), their gains of DesktopPlayback::EQUALIZER_BANDS, by the name of their strings (videoEq…). */
     public const EQUALIZER_PRESETS = [
         'Flat' => [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
         'Acoustic' => [5.0, 4.9, 3.95, 1.05, 2.15, 1.75, 3.5, 4.1, 3.55, 2.15],
@@ -92,9 +108,9 @@ final class MediaPlayerState
     /** @var list<float> the equalizer's gains, of this player and the next (mpv's af stays as films change); the preset they are (EQUALIZER_PRESETS), '' for Manual */
     public array $equalizer = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
     public string $equalizerPreset = '';
-    /** @var ?list<float> the gains of the sliders while one is dragged, set as it is let go @internal MediaPlayer */
+    /** @var ?list<float> the gains of the sliders while one is dragged, set as it is let go @internal DesktopPlayerWindow */
     public ?array $equalizerDraft = null;
-    /** OpenSubtitles, of the options' key (MediaPlayerOptions::$openSubtitlesKey), null without one @internal */
+    /** OpenSubtitles for this window, null without one @internal */
     public ?OpenSubtitles $openSubtitles = null;
     /** TMDB, to look a film up by its name before OpenSubtitles (searchOnlineSubtitles); made as one is first looked up. */
     private ?Tmdb $tmdb = null;
@@ -118,18 +134,18 @@ final class MediaPlayerState
      * of (PROVIDERS); the ones chosen, by their place; whether a search or
      * its downloads go on (IINA's isSearchingOnlineSubtitle).
      * @var ?list<array{file: int, name: string, language: string, year: int, fps: float, downloads: int, uploaded: string}|array{id: int, name: string, about: string, uploaded: string}>
-     * @internal MediaPlayer
+     * @internal DesktopPlayerWindow
      */
     public ?array $onlineSubtitles = null;
-    /** @internal MediaPlayer */
+    /** @internal DesktopPlayerWindow */
     public string $onlineSource = ':opensubtitles';
-    /** @var list<int> @internal MediaPlayer */
+    /** @var list<int> @internal DesktopPlayerWindow */
     public array $onlineChosen = [];
-    /** @internal MediaPlayer */
+    /** @internal DesktopPlayerWindow */
     public bool $searchingOnline = false;
-    /** Whether the video decodes on the system's decoders, as the quick setting set it (null: as Player::$hardwareDecoding has each film open) @internal MediaPlayer */
+    /** Whether the video decodes on the system's decoders, as the quick setting set it (null: as DesktopPlayback::$hardwareDecoding has each film open) @internal DesktopPlayerWindow */
     public ?bool $hardwareDecoding = null;
-    /** The profile of the user's the gains are (EqualizerProfiles), '' for none @internal MediaPlayer */
+    /** The profile of the user's the gains are (EqualizerProfiles), '' for none @internal DesktopPlayerWindow */
     public string $equalizerProfile = '';
     /** The profiles the user saved: the app's, EqualizerProfiles::default(), unless set @internal */
     public ?EqualizerProfiles $profiles = null;
@@ -143,7 +159,7 @@ final class MediaPlayerState
     public string $error = '';
 
     /** @internal what the builds keep: the player, the window's runtime, the message, the pointer and the controls */
-    public ?Player $player = null;
+    public ?DesktopPlayback $engine { get => $this->timeline->presentation(); }
     /** @internal */
     public array $message = ['', '', 0.0];
     /** @internal */
@@ -157,14 +173,14 @@ final class MediaPlayerState
     /** @internal */
     public string $drawn = '';
     private ?\WeakReference $runtime = null;
-    /** Whether the player built last goes on from where it was left (MediaPlayerOptions::$resume), and shows in Now Playing ($nowPlaying). */
+    /** Whether the player built last goes on from where it was left (resumeLastPosition), and shows in Now Playing ($nowPlaying). */
     private bool $resume = false, $nowPlaying = false;
     /** The chapter Now Playing shows, to show the next as it comes. */
     private int $shownChapter = -1;
     /** @var list<Closure> the player's listeners, removed for another player */
     private array $off = [];
 
-    /** Where films were left (MediaPlayerOptions::$resume): the app's, PlaybackPositions::default(), unless set. */
+    /** Where films were left (resumeLastPosition): the app's, PlaybackPositions::default(), unless set. */
     public ?PlaybackPositions $positions = null;
 
     /** Seconds between two notes of where a film playing is. */
@@ -196,7 +212,7 @@ final class MediaPlayerState
     public ?float $loopA = null, $loopB = null;
     /** The player's boundary at B, removed when the loop goes. */
     private ?Closure $loopOff = null;
-    /** The last screenshot's preview (IINA's ScreenshootOSDView, screenshotShowPreview): its image, its file (null, not kept), shown until when. @internal MediaPlayer */
+    /** The last screenshot's preview (IINA's ScreenshootOSDView, screenshotShowPreview): its image, its file (null, not kept), shown until when. @internal DesktopPlayerWindow */
     public ?array $shot = null;
     /** Whether the film plays in picture in picture (togglePictureInPicture), the system's floating window. */
     public bool $pictureInPicture = false;
@@ -205,12 +221,12 @@ final class MediaPlayerState
 
     /** The URL open() opens (a film over the network, read in a fiber), null when none: the player shows IINA's "Opening stream…" meanwhile. */
     public ?string $opening = null;
-    /** While it opens, when the ad before a web page's video is over (microtime), which the indicator counts down to; null without one. @internal MediaPlayer */
+    /** While it opens, when the ad before a web page's video is over (microtime), which the indicator counts down to; null without one. @internal DesktopPlayerWindow */
     public ?float $adOver = null;
 
     /**
      * Opens the film at $path (or an http(s) URL) and plays it: a player of
-     * it, the title its (Player::title), the playlist the films of its folder
+     * it, the title its (DesktopPlayback::title), the playlist the films of its folder
      * (a URL's itself, a web playlist's its videos) unless it is in the one
      * there is. A URL opens in a fiber of
      * its own (App::go) while the app runs, the window going on meanwhile
@@ -242,18 +258,18 @@ final class MediaPlayerState
         $set = $this->settings();
         try {
             if ($this->settings()->stored('hardwareDecoder')) {
-                Player::$hardwareDecoding = $this->settings()->get('hardwareDecoder') !== 0;
+                DesktopPlayback::$hardwareDecoding = $this->settings()->get('hardwareDecoder') !== 0;
             } // the settings' hardware decoder, once set, as mpv's hwdec is IINA's
-            Player::$videoThreads = $this->settings()->get('videoThreads'); // and its threads of decoding in software (IINA's videoThreads)
-            [Player::$audioLanguages, Player::$subtitleLanguages] = [$set->get('audioLanguage'), $set->get('subLang')]; // the tracks of the preferred languages first (mpv's alang and slang)
-            Player::$autoLoad = [
+            DesktopPlayback::$videoThreads = $this->settings()->get('videoThreads'); // and its threads of decoding in software (IINA's videoThreads)
+            [DesktopPlayback::$audioLanguages, DesktopPlayback::$subtitleLanguages] = [$set->get('audioLanguage'), $set->get('subLang')]; // the tracks of the preferred languages first (mpv's alang and slang)
+            DesktopPlayback::$autoLoad = [
                 $set->get('subAutoLoadIINA'),
                 $set->get('subAutoLoadPriorityString'),
                 $set->get('subAutoLoadSearchPath'),
                 $set->get('playlistAutoAdd'),
             ]; // its subtitle files as IINA's auto load finds them
             Subtitles::$encoding = $this->subEncoding ?? $set->get('defaultEncoding');
-            [Player::$cache, Player::$cachePauseInitial, Player::$cacheWait] = [
+            [DesktopPlayback::$cache, DesktopPlayback::$cachePauseInitial, DesktopPlayback::$cacheWait] = [
                 $set->get('enableCache'),
                 $set->get('cachePauseInitial'),
                 $set->get('cachePauseWait'),
@@ -285,7 +301,7 @@ final class MediaPlayerState
                 $p =
                     ($ahead[0] ?? null) === $path && $ahead[1] !== null
                         ? $ahead[1] // opened already, as its gapless audio
-                        : new Player($path, $waiting, $opening);
+                        : new DesktopPlayback($path, $waiting, $opening);
             } catch (RuntimeException $e) {
                 if ($opening === null || !$this->hooked('on_load_fail')) {
                     throw $e;
@@ -297,7 +313,7 @@ final class MediaPlayerState
                 if (!$opening->changed()) {
                     throw $e;
                 }
-                $p = new Player($path, $waiting, $opening);
+                $p = new DesktopPlayback($path, $waiting, $opening);
             }
             if ($this->hooked('on_preloaded')) {
                 $loaded = $this->runHooks('on_preloaded', $opening ?? new Opening($path, $path));
@@ -344,7 +360,7 @@ final class MediaPlayerState
         if ($set->get('recordPlaybackHistory')) {
             $this->history()->add($path, $url ? $path : basename($path), $p->title(), $p->duration());
         }
-        $this->setPlayer($p);
+        $this->installPreparedItem($p);
         $this->emit('mpv.file-loaded');
         $this->emit('iina.file-loaded', preg_match('~^[a-z]+://~i', $path) === 1 ? $path : 'file://' . $path);
         $this->say($p->title(), '', 'fileStart'); // IINA's message of the file opened
@@ -471,7 +487,7 @@ final class MediaPlayerState
     /** Seconds before an audio file's end the next is opened, for gapless audio. */
     private const AHEAD = 5.0;
 
-    /** @var ?array{0: string, 1: ?Player} the next file of the playlist opened before its turn (its path, and its player, null where it failed: it fails again in its turn, told then) */
+    /** @var ?array{0: string, 1: ?DesktopPlayback} the next file of the playlist opened before its turn (its path, and its player, null where it failed: it fails again in its turn, told then) */
     private ?array $ahead = null;
 
     /**
@@ -482,7 +498,7 @@ final class MediaPlayerState
      */
     private function openAhead(): void
     {
-        $p = $this->player;
+        $p = $this->engine;
         $l = $this->playlist;
         $set = $this->settings();
         if (
@@ -507,7 +523,7 @@ final class MediaPlayerState
             return;
         }
         try {
-            $this->ahead = [$next, new Player($next)];
+            $this->ahead = [$next, new DesktopPlayback($next)];
         } catch (RuntimeException) {
             $this->ahead = [$next, null];
         }
@@ -549,33 +565,25 @@ final class MediaPlayerState
     }
 
     /**
-     * Takes player $p, of a film the app opened itself (open() opens one):
-     * the one playing paused and its place noted; its volume this state's,
-     * a frame asked for when what shows of its time changes (look), at its
-     * end (where the next film of the playlist plays) and when it fails.
-     * Where it is is noted every NOTE_EVERY seconds, at a pause and when
-     * another player comes, and forgotten at its end, with
-     * MediaPlayerOptions::$resume.
+     * @internal Bind desktop window services to a prepared playlist entry. The
+     * timeline takes ownership of the decoder, including gapless preloads.
      */
-    public function setPlayer(Player $p): void
+    public function installPreparedItem(DesktopPlayback $p): void
     {
-        if ($this->player === $p) {
+        if ($this->engine === $p) {
             return;
         }
         foreach ($this->off as $off) {
             $off();
         }
-        $first = $this->player === null;
-        if ($this->player !== null) {
-            if ($this->resume) {
-                $this->note();
-            }
-            $this->player->pause();
+        $first = $this->engine === null;
+        if ($this->engine !== null && $this->resume) {
+            $this->note();
         }
         $this->pip = null; // the last one's stops with it
         $this->clearLoop();
         $this->pictureInPicture = false;
-        $this->player = $p;
+        $this->timeline->adopt($p);
         $this->fresh = true;
         $this->pip = \MyPHP\App::backend()
             ->media()
@@ -592,8 +600,8 @@ final class MediaPlayerState
                     2 => $rt?->minimizeWindow?->__invoke($on),
                     default => null,
                 };
-                if ($on && $set->get('pauseWhenPip') && $this->player?->playing()) {
-                    $this->player->pause();
+                if ($on && $set->get('pauseWhenPip') && $this->engine?->playing()) {
+                    $this->engine->pause();
                     $this->played();
                 } // IINA's "Automatically pause playback"
                 $this->changed();
@@ -637,11 +645,11 @@ final class MediaPlayerState
                     $this->drawn = $look;
                     $this->changed();
                 }
-                if ($this->resume && abs($this->player->time() - $noted) >= self::NOTE_EVERY) {
-                    $noted = $this->player->time();
+                if ($this->resume && abs($this->engine->time() - $noted) >= self::NOTE_EVERY) {
+                    $noted = $this->engine->time();
                     $this->note();
                 }
-                if ($this->nowPlaying && $this->player->chapter() !== $this->shownChapter) {
+                if ($this->nowPlaying && $this->engine->chapter() !== $this->shownChapter) {
                     $this->showNowPlaying();
                 }
                 $this->openAhead();
@@ -670,10 +678,10 @@ final class MediaPlayerState
             $p->on('ended', function () {
                 $this->emit('mpv.end-file');
                 if ($this->resume) {
-                    $this->positions()->forget($this->player->path());
+                    $this->positions()->forget($this->engine->path());
                 } // watched to the end: from the start next time
                 if ($this->loop === 'file') {
-                    $this->player->play();
+                    $this->engine->play();
                     $this->played();
                     return;
                 } // from its start again
@@ -722,7 +730,7 @@ final class MediaPlayerState
      * They are the state's once all are made, for the player still its,
      * and kept in the cache.
      */
-    private function makeThumbnails(Player $p): void
+    private function makeThumbnails(DesktopPlayback $p): void
     {
         $this->thumbnails = [];
         $set = $this->settings();
@@ -750,7 +758,7 @@ final class MediaPlayerState
         $i = 0;
         $next = null;
         $step = function () use ($p, $cache, $width, &$made, &$jpegs, &$i, &$next): void {
-            if ($this->player !== $p) {
+            if ($this->engine !== $p) {
                 $next = null;
                 return;
             } // another film took its place
@@ -809,9 +817,9 @@ final class MediaPlayerState
      * whether it goes on from where films were left: the first build with
      * a player taken goes back there (more than 5 s in and before its last
      * 5), telling it; and whether the player keeps the display awake.
-     * @internal Context::mediaPlayer
+     * @internal AVPlayerViewController::view
      */
-    public function attach(Runtime $rt, MediaPlayerOptions $o): void
+    public function attach(Runtime $rt): void
     {
         $this->runtime = \WeakReference::create($rt);
         $this->loadPluginsOnce();
@@ -825,13 +833,13 @@ final class MediaPlayerState
         }
         $this->asks = [];
         $set = $this->settings();
-        $this->resume = $resume = $o->resume && $set->get('resumeLastPosition');
-        if ($o->openSubtitlesKey !== '' && $this->openSubtitles === null) {
-            $this->openSubtitles = new OpenSubtitles($o->openSubtitlesKey);
+        $this->resume = $resume = $set->get('resumeLastPosition');
+        if ($this->openSubtitlesKey !== '' && $this->openSubtitles === null) {
+            $this->openSubtitles = new OpenSubtitles($this->openSubtitlesKey);
         }
-        $p = $this->player;
+        $p = $this->engine;
         $p?->setAwakeDisplay(!$set->get('allowScreenSaverForAudio') || $p->videoTrack() !== null && !$this->musicMode); // IINA's: the screen saver kept off, or only sleep for audio (SleepPreventer)
-        $p?->setKeepAwake($o->keepAwake && $set->get('preventScreenSaver'));
+        $p?->setKeepAwake($set->get('preventScreenSaver'));
         $rt->windowListeners['video ' . spl_object_id($this)] ??= $this->windowEvent(...);
         $thumbs = [
             $set->get('enableThumbnailPreview'),
@@ -843,8 +851,8 @@ final class MediaPlayerState
         } // the settings of the thumbnails changed: made again
         $this->thumbsAsSet = $thumbs;
         $this->sleeping ??= \MyPHP\Power::onSuspend(function (): void { // IINA's "Pause when machine goes to sleep"
-            if ($this->player?->playing() && $this->settings()->get('pauseWhenGoesToSleep')) {
-                $this->player->pause();
+            if ($this->engine?->playing() && $this->settings()->get('pauseWhenGoesToSleep')) {
+                $this->engine->pause();
                 $this->played();
                 $this->changed();
             }
@@ -853,7 +861,7 @@ final class MediaPlayerState
             self::$logSet = true;
             self::applyLog($set);
         } // the app's log as the settings say, once the first player shows
-        $nowPlaying = $o->nowPlaying && $set->get('useMediaKeys'); // and as the settings say: IINA's "Use system media control"
+        $nowPlaying = $set->get('useMediaKeys'); // and as the settings say: IINA's "Use system media control"
         if ($nowPlaying !== $this->nowPlaying) {
             $this->nowPlaying = $nowPlaying;
             $nowPlaying ? $this->showNowPlaying() : \MyPHP\App::backend()->media()->endNowPlaying($this);
@@ -878,12 +886,12 @@ final class MediaPlayerState
     /** IINA's speeds of the control bar's arrows (AppData.availableSpeedValues), 1x in the middle. */
     public const SPEEDS = [0.03125, 0.0625, 0.125, 0.25, 0.5, 1, 2, 4, 8, 16, 32];
 
-    /** @internal MediaPlayer: the control bar's arrows held (by node), and its bars of the time and of the volume as last built, which the wheel over them moves. */
+    /** @internal DesktopPlayerWindow: the control bar's arrows held (by node), and its bars of the time and of the volume as last built, which the wheel over them moves. */
     public array $arrowHeld = [];
-    /** @internal MediaPlayer: the floating bar's drag: where it began, and how far it went, [x, y, dx, dy]. */
+    /** @internal DesktopPlayerWindow: the floating bar's drag: where it began, and how far it went, [x, y, dx, dy]. */
     public ?array $oscDrag = null;
     public ?Node $seekBar = null, $volumeBar = null;
-    /** @internal MediaPlayer: when a single click on the picture acts, a double click's time after it (null for none waiting). */
+    /** @internal DesktopPlayerWindow: when a single click on the picture acts, a double click's time after it (null for none waiting). */
     public ?float $singleClickAt = null;
     /** Whether the window was placed by the settings' initial size and position (once, as its first film opens). */
     private bool $placed = false;
@@ -900,7 +908,7 @@ final class MediaPlayerState
      */
     public function arrowDown(bool $right): void
     {
-        $p = $this->player;
+        $p = $this->engine;
         if ($p === null) {
             return;
         }
@@ -939,7 +947,7 @@ final class MediaPlayerState
     /** The index in SPEEDS of the speed it plays at, or of the nearest. */
     private function speedIndex(): int
     {
-        $rate = $this->player?->rate() ?? 1.0;
+        $rate = $this->engine?->rate() ?? 1.0;
         $best = 0;
         foreach (self::SPEEDS as $i => $v) {
             if (abs(log($v) - log($rate)) < abs(log(self::SPEEDS[$best]) - log($rate))) {
@@ -969,7 +977,7 @@ final class MediaPlayerState
     }
 
     /** IINA's automatic switch, as a file opens: into music mode for audio (not over the network, not in full screen), out of it for video; not while switched by hand. */
-    private function autoMusicMode(Player $p): void
+    private function autoMusicMode(DesktopPlayback $p): void
     {
         if (!$this->settings()->get('autoSwitchToMusicMode') || $this->musicByHand) {
             return;
@@ -997,7 +1005,7 @@ final class MediaPlayerState
     private function windowEvent(string $e): void
     {
         $this->windowEventForPlugins($e);
-        $p = $this->player;
+        $p = $this->engine;
         if ($p === null) {
             return;
         }
@@ -1044,7 +1052,7 @@ final class MediaPlayerState
     /** Notes where the film is, to go on from there next time. */
     public function note(): void
     {
-        $p = $this->player;
+        $p = $this->engine;
         if ($p !== null && !$p->ended()) {
             $this->positions()->set($p->path(), $p->time());
         }
@@ -1058,7 +1066,7 @@ final class MediaPlayerState
      */
     public function look(): string
     {
-        $p = $this->player;
+        $p = $this->engine;
         if ($p === null) {
             return '';
         }
@@ -1090,7 +1098,7 @@ final class MediaPlayerState
      */
     private function showNowPlaying(): void
     {
-        $p = $this->player;
+        $p = $this->engine;
         if ($p === null) {
             return;
         }
@@ -1102,12 +1110,12 @@ final class MediaPlayerState
                 $this,
                 [ // of the state given, not this one held
                     'play' => static function (self $s): void {
-                        if (!$s->player?->playing()) {
+                        if (!$s->engine?->playing()) {
                             $s->togglePause();
                         }
                     },
                     'pause' => static function (self $s): void {
-                        if ($s->player?->playing()) {
+                        if ($s->engine?->playing()) {
                             $s->togglePause();
                         }
                     },
@@ -1120,7 +1128,7 @@ final class MediaPlayerState
                     'loop' => static fn(self $s) => $s->nextLoop(),
                     'rate' => static fn(self $s, float $rate) => $s->setSpeed($rate),
                     'position' => static function (self $s, float $at): void {
-                        $s->player?->seek($at);
+                        $s->engine?->seek($at);
                         $s->played();
                         $s->changed();
                     },
@@ -1164,7 +1172,7 @@ final class MediaPlayerState
         $this->changed();
     }
 
-    /** @internal MediaPlayer: the actions perform() queued, taken. @return list<array{action: list<string>, iina: bool}> */
+    /** @internal DesktopPlayerWindow: the actions perform() queued, taken. @return list<array{action: list<string>, iina: bool}> */
     public function performed(): array
     {
         [$out, $this->performing] = [$this->performing, []];
@@ -1178,7 +1186,7 @@ final class MediaPlayerState
      */
     public function jumpTo(): void
     {
-        $p = $this->player;
+        $p = $this->engine;
         if ($p === null) {
             return;
         }
@@ -1231,7 +1239,7 @@ final class MediaPlayerState
     /** Video > Aspect Ratio's: the picture at ratio $ratio ("16:9", "2.35:1"), or its own for null, told (IINA's setVideoAspect). */
     public function setAspectRatio(?string $ratio): void
     {
-        $this->player?->setAspectRatio($ratio === null ? null : self::ratio($ratio));
+        $this->engine?->setAspectRatio($ratio === null ? null : self::ratio($ratio));
         $this->say($this->t('videoAspectTo', ['ratio' => $ratio ?? $this->t('videoDefault')]));
     }
 
@@ -1241,7 +1249,7 @@ final class MediaPlayerState
         if ($this->hasLabel(self::CROP)) {
             $this->setFilters(true, $this->withoutLabel(self::CROP));
         } // one crop, as IINA's iina_crop: a custom one goes
-        $this->player?->setCrop($ratio === null ? null : self::ratio($ratio));
+        $this->engine?->setCrop($ratio === null ? null : self::ratio($ratio));
         $this->say($this->t('videoCropTo', ['ratio' => $ratio ?? $this->t('videoNone')]));
     }
 
@@ -1269,7 +1277,7 @@ final class MediaPlayerState
      */
     public function enterInteractive(string $mode, bool $whole = false): void
     {
-        $p = $this->player;
+        $p = $this->engine;
         if ($p === null) {
             return;
         }
@@ -1308,8 +1316,8 @@ final class MediaPlayerState
             return;
         }
         $this->interactive = null;
-        if (!$i['paused'] && $this->player !== null) {
-            $this->player->play();
+        if (!$i['paused'] && $this->engine !== null) {
+            $this->engine->play();
             $this->played();
         }
         $this->changed();
@@ -1325,7 +1333,7 @@ final class MediaPlayerState
     public function interactiveDone(int $x, int $y, int $w, int $h): void
     {
         $mode = $this->interactive['mode'] ?? null;
-        $p = $this->player;
+        $p = $this->engine;
         if ($mode === null || $p === null) {
             return;
         }
@@ -1393,7 +1401,7 @@ final class MediaPlayerState
     {
         $this->subEncoding = Subtitles::$encoding = $code;
         try {
-            $this->player?->reloadSubtitles();
+            $this->engine?->reloadSubtitles();
         } catch (RuntimeException $e) {
             $this->error = $e->getMessage();
         }
@@ -1408,8 +1416,8 @@ final class MediaPlayerState
      */
     public function saveDownloadedSubtitle(): void
     {
-        $t = $this->player?->subtitleTrack();
-        $from = $t === null ? null : $this->player->subtitlePath($t);
+        $t = $this->engine?->subtitleTrack();
+        $from = $t === null ? null : $this->engine->subtitlePath($t);
         if ($from === null || !str_starts_with($from, sys_get_temp_dir() . '/myphp-subtitles/')) {
             \MyPHP\Dialog::message(new \MyPHP\MessageOptions(
                 parent: \MyPHP\Window::focused(),
@@ -1488,7 +1496,7 @@ final class MediaPlayerState
         $this->changed();
     }
 
-    /** @internal MediaPlayer, MediaPlayerMenus: the source the settings choose (IINA's onlineSubProvider), opensubtitles.com's for one unknown. */
+    /** @internal DesktopPlayerWindow, MediaPlayerMenus: the source the settings choose (IINA's onlineSubProvider), opensubtitles.com's for one unknown. */
     public function onlineProvider(): string
     {
         $id = $this->settings()->get('onlineSubProvider');
@@ -1548,18 +1556,18 @@ final class MediaPlayerState
         return null;
     }
 
-    /** @internal MediaPlayer, MediaPlayerMenus: whether subtitles may be searched for from $provider (the settings' where null): a film open, no search going, OpenSubtitles of a key (MediaPlayerOptions::$openSubtitlesKey). */
+    /** @internal DesktopPlayerWindow, MediaPlayerMenus: whether subtitles may be searched for from $provider (the settings' where null): a film open, no search going, OpenSubtitles of a key (AVPlayerViewController::$openSubtitlesKey). */
     public function canSearchOnline(?string $provider = null): bool
     {
         return (
-            $this->player !== null
+            $this->engine !== null
             && !$this->searchingOnline
             && (($provider ?? $this->onlineProvider()) !== ':opensubtitles' || $this->openSubtitles !== null)
         );
     }
 
     /**
-     * @internal MediaPlayer: IINA's Find Online Subtitles, from $provider
+     * @internal DesktopPlayerWindow: IINA's Find Online Subtitles, from $provider
      * (PROVIDERS; the settings' where null), told as it goes ("from" the
      * source):
      * - opensubtitles.com: the film's subtitles in the settings' languages,
@@ -1578,7 +1586,7 @@ final class MediaPlayerState
     public function searchOnlineSubtitles(?string $provider = null): void
     {
         $provider ??= $this->onlineProvider();
-        $p = $this->player;
+        $p = $this->engine;
         if ($p === null || !$this->canSearchOnline($provider)) {
             return;
         }
@@ -1687,7 +1695,7 @@ final class MediaPlayerState
      * languages, else the system's: by its TMDB id, else its hash and name.
      * @return list<array{file: int, name: string, language: string, year: int, fps: float, downloads: int, uploaded: string}>
      */
-    private function openSubtitlesFound(Player $p): array
+    private function openSubtitlesFound(DesktopPlayback $p): array
     {
         $os = $this->openSubtitles ?? throw new RuntimeException('OpenSubtitles: no key');
         $this->logInFromSettings($os);
@@ -1712,7 +1720,7 @@ final class MediaPlayerState
     }
 
     /** shooter.cn's subtitles of the film playing, by its file's hash: all downloaded and loaded, told (IINA's); a stream or a file too small an error reading the file. */
-    private function shooterSubtitles(Player $p): void
+    private function shooterSubtitles(DesktopPlayback $p): void
     {
         $hash = $p->remote() ? null : Shooter::hash($p->path());
         if ($hash === null) {
@@ -1770,7 +1778,7 @@ final class MediaPlayerState
         return $id === null ? [] : $os->searchTmdb($languages, $id, $meta->tv, $meta->season, $meta->episode);
     }
 
-    /** @internal MediaPlayer: the subtitles found online at places $chosen downloaded and loaded, told (IINA's Download of its list): an assrt.net subtitle's files, those of its archive; in a fiber of its own. @param list<int> $chosen */
+    /** @internal DesktopPlayerWindow: the subtitles found online at places $chosen downloaded and loaded, told (IINA's Download of its list): an assrt.net subtitle's files, those of its archive; in a fiber of its own. @param list<int> $chosen */
     public function downloadOnlineSubtitles(array $chosen): void
     {
         $found = $this->onlineSubtitles;
@@ -1979,7 +1987,7 @@ final class MediaPlayerState
      * @internal MediaPlayerSettingsPages: sets setting $key of the player's
      * settings to $value (PlayerSettings::set), what fails to be written
      * shown as the error; the hardware decoder's that of the films opened
-     * next (Player::$hardwareDecoding), the quick setting of those playing
+     * next (DesktopPlayback::$hardwareDecoding), the quick setting of those playing
      * staying.
      */
     public function setSetting(string $key, mixed $value): void
@@ -1987,7 +1995,7 @@ final class MediaPlayerState
         try {
             $this->settings()->set($key, $value);
             if ($key === 'hardwareDecoder') {
-                Player::$hardwareDecoding = $value !== 0;
+                DesktopPlayback::$hardwareDecoding = $value !== 0;
             }
             if (in_array($key, ['enableAdvancedSettings', 'enableLogging', 'logLevel'], true)) {
                 self::applyLog($this->settings());
@@ -2001,9 +2009,9 @@ final class MediaPlayerState
                     ['audioDevice', 'replayGain', 'replayGainPreamp', 'replayGainClip', 'replayGainFallback'],
                     true,
                 )
-                && $this->player !== null
+                && $this->engine !== null
             ) {
-                $this->applyAudio($this->player);
+                $this->applyAudio($this->engine);
             } // as mpv's options set, at once
             if ($key === 'thumbnailWidth') {
                 ($this->thumbnailCache ?? ThumbnailCache::default())->clear();
@@ -2014,7 +2022,7 @@ final class MediaPlayerState
         $this->changed();
     }
 
-    /** @internal MediaPlayer: the list of subtitles found online gone, none chosen (IINA's Cancel). */
+    /** @internal DesktopPlayerWindow: the list of subtitles found online gone, none chosen (IINA's Cancel). */
     public function cancelOnlineSubtitles(): void
     {
         $this->onlineSubtitles = null;
@@ -2087,7 +2095,7 @@ final class MediaPlayerState
 
     public function togglePause(): void
     {
-        $p = $this->player;
+        $p = $this->engine;
         if ($p === null) {
             return;
         }
@@ -2101,8 +2109,8 @@ final class MediaPlayerState
 
     public function stop(): void
     {
-        $this->player?->pause();
-        $this->player?->seek(0);
+        $this->engine?->pause();
+        $this->engine?->seek(0);
         $this->played();
         $this->say($this->t('videoStop'));
     }
@@ -2110,7 +2118,7 @@ final class MediaPlayerState
     /** Goes $s seconds on (back when negative): to the keyframe nearest that way, as IINA's arrow keys, buttons and wheel; $exact to the time itself. */
     public function seekBy(float $s, bool $exact = false): void
     {
-        $p = $this->player;
+        $p = $this->engine;
         if ($p === null) {
             return;
         }
@@ -2129,7 +2137,7 @@ final class MediaPlayerState
      */
     public function abLoop(): void
     {
-        $p = $this->player;
+        $p = $this->engine;
         if ($p === null) {
             return;
         }
@@ -2151,7 +2159,7 @@ final class MediaPlayerState
      */
     public function moveLoopPoint(string $which, float $seconds): void
     {
-        $p = $this->player;
+        $p = $this->engine;
         if ($p === null || $this->loopA === null || $which === 'b' && $this->loopB === null) {
             return;
         }
@@ -2170,11 +2178,11 @@ final class MediaPlayerState
     /** Loops from $a to $b (the earlier first), from A again now when $jump and it is at B or past it. */
     private function setLoop(float $a, float $b, bool $jump = true): void
     {
-        $p = $this->player;
+        $p = $this->engine;
         $this->loopOff?->__invoke();
         [$this->loopA, $this->loopB] = [min($a, $b), max($a, $b)];
         $this->loopOff = $p->at($this->loopB, function (): void {
-            $this->player?->seek($this->loopA ?? 0.0);
+            $this->engine?->seek($this->loopA ?? 0.0);
             $this->played();
         });
         if ($jump && $p->time() >= ($this->loopB - 1e-3)) {
@@ -2192,7 +2200,7 @@ final class MediaPlayerState
         $this->changed();
     }
 
-    /** @internal MediaPlayer, MediaPlayerCommands: the subtitles' scale (mpv's sub-scale, 1 the settings' size), their vertical position (sub-pos, null the settings'), the ASS override level asked (sub-ass-override, null the settings'). */
+    /** @internal DesktopPlayerWindow, MediaPlayerCommands: the subtitles' scale (mpv's sub-scale, 1 the settings' size), their vertical position (sub-pos, null the settings'), the ASS override level asked (sub-ass-override, null the settings'). */
     public float $subScale = 1.0;
     /** @internal MediaPlayerLiveText: the analysis of the frame paused at (its time, the job, the words, the choice, all shown, where a drag began, the words' boxes), null for none. @var ?array<string, mixed> */
     public ?array $liveText = null;
@@ -2204,7 +2212,7 @@ final class MediaPlayerState
     /** Goes back to where the last seek went from, and the seek before it undone the same way (mpv's revert-seek). */
     public function revertSeek(): void
     {
-        $p = $this->player;
+        $p = $this->engine;
         if ($p === null || $this->seekedFrom === null) {
             return;
         }
@@ -2214,7 +2222,7 @@ final class MediaPlayerState
     /** Goes to the subtitle line $skip lines on (back when negative), as mpv's sub-seek; or, where $delay (sub-step), the subtitles' delay changed so that it shows now. */
     public function subSeek(int $skip, bool $delay = false): void
     {
-        $p = $this->player;
+        $p = $this->engine;
         $to = $p?->subtitleStart($skip);
         if ($to === null) {
             return;
@@ -2248,7 +2256,7 @@ final class MediaPlayerState
     /** The window to $k times the film's size (mpv's window-scale), its pixels the screen's where the settings say (usePhysicalResolution, as IINA's setWindowScale); to the screen's for a negative $k (IINA's fit-to-screen). */
     public function windowScale(float $k): void
     {
-        $p = $this->player;
+        $p = $this->engine;
         if ($p === null || $p->videoTrack() === null) {
             return;
         }
@@ -2304,7 +2312,7 @@ final class MediaPlayerState
     /** Moves the film playing to the Trash, or deletes it ($hard), as IINA's, asked first; the next plays. */
     public function deleteCurrentFile(bool $hard): void
     {
-        $p = $this->player;
+        $p = $this->engine;
         if ($p === null || $p->remote()) {
             return;
         }
@@ -2346,12 +2354,12 @@ final class MediaPlayerState
     /** Pauses and shows the next frame, or the one before ($back), as IINA's frame-step and frame-back-step. */
     public function frameStep(bool $back = false): void
     {
-        $this->player?->step($back ? -1 : 1);
+        $this->engine?->step($back ? -1 : 1);
         $this->played();
     }
 
     /**
-     * Takes a screenshot of the frame showing (Player::snapshot), as IINA's
+     * Takes a screenshot of the frame showing (DesktopPlayback::snapshot), as IINA's
      * settings say: saved (screenshotSaveToFile) in their folder
      * (screenShotFolder), made if it is not there, in their format
      * (screenShotFormat), named as IINA's (mpv's %F-%n): the film's name and
@@ -2365,7 +2373,7 @@ final class MediaPlayerState
     {
         $set = $this->settings();
         [$save, $copy] = [$set->get('screenshotSaveToFile'), $set->get('screenshotCopyToClipboard')];
-        $p = $this->player;
+        $p = $this->engine;
         $png = $save || $copy ? $p?->snapshot() : null;
         if ($png === null) {
             return null;
@@ -2416,11 +2424,11 @@ final class MediaPlayerState
         }
         [$bgra, $bw, $bh, $k] = $under;
         foreach ($rt->videoPlaces as $place) {
-            if ($place['view'] !== $this->player) {
+            if ($place['view'] !== $this->engine) {
                 continue;
             }
             [$fx, $fy, $fw, $fh] = $place['frame'];
-            [$vw, $vh] = $this->player->size();
+            [$vw, $vh] = $this->engine->size();
             if ($vw <= 0 || $vh <= 0) {
                 break;
             }
@@ -2437,7 +2445,7 @@ final class MediaPlayerState
         return $png;
     }
 
-    /** @internal MediaPlayer: the screenshot previewed deleted (IINA's DELETE), or opened (EDIT), or shown in the Finder (REVEAL); the preview gone. */
+    /** @internal DesktopPlayerWindow: the screenshot previewed deleted (IINA's DELETE), or opened (EDIT), or shown in the Finder (REVEAL); the preview gone. */
     public function shotAction(string $action): void
     {
         $path = $this->shot['path'] ?? null;
@@ -2457,7 +2465,7 @@ final class MediaPlayerState
     /** Goes to the start of the $i-th chapter of the player's and plays, as IINA's playChapter. */
     public function playChapter(int $i): void
     {
-        $p = $this->player;
+        $p = $this->engine;
         $ch = $p?->chapters()[$i] ?? null;
         if ($ch === null) {
             return;
@@ -2470,7 +2478,7 @@ final class MediaPlayerState
     /** Shows where it plays, as IINA's show-progress. */
     public function showProgress(): void
     {
-        $p = $this->player;
+        $p = $this->engine;
         if ($p !== null) {
             $this->say(self::clock($p->time()) . ' / ' . self::clock($p->duration()));
         }
@@ -2483,8 +2491,8 @@ final class MediaPlayerState
     public function setAudioDevice(string $name): void
     {
         $this->audioDevice = $name;
-        if ($this->player !== null) {
-            $this->applyAudio($this->player);
+        if ($this->engine !== null) {
+            $this->applyAudio($this->engine);
         }
         $this->changed();
     }
@@ -2496,7 +2504,7 @@ final class MediaPlayerState
     }
 
     /** The settings' sound, of player $p: the output device (IINA's preferred), and ReplayGain's gain. */
-    private function applyAudio(Player $p): void
+    private function applyAudio(DesktopPlayback $p): void
     {
         $set = $this->settings();
         $device = $this->audioDevice ?? $set->get('audioDevice');
@@ -2512,16 +2520,16 @@ final class MediaPlayerState
     public function setVolume(float $v): void
     {
         $this->volume = max(0.0, min($this->maxVolume(), $v));
-        $this->player?->setVolume($this->volume);
-        if ($this->player?->muted()) {
-            $this->player->setMuted(false);
+        $this->engine?->setVolume($this->volume);
+        if ($this->engine?->muted()) {
+            $this->engine->setMuted(false);
         }
         $this->say($this->t('videoVolume', ['volume' => (int) round($this->volume * 100)]), 'volume');
     }
 
     public function toggleMute(): void
     {
-        $p = $this->player;
+        $p = $this->engine;
         if ($p === null) {
             return;
         }
@@ -2536,7 +2544,7 @@ final class MediaPlayerState
             self::SPEEDS[count(self::SPEEDS) - 1],
             $rate < 0.25 ? $rate : round($rate, 2),
         ));
-        $this->player?->setRate($rate);
+        $this->engine?->setRate($rate);
         $this->played();
         $this->speedAt = max(0.0, min(1.0, log($rate / 0.25, 64)));
         $this->say($this->t('videoSpeedTo', ['speed' => self::number($rate)]), '', 'speed');
@@ -2545,14 +2553,14 @@ final class MediaPlayerState
     public function setSubtitleDelay(float $s): void
     {
         $d = max(-5.0, min(5.0, round($s, 1)));
-        $this->player?->setSubtitleDelay($d);
+        $this->engine?->setSubtitleDelay($d);
         $this->say($this->delay('videoSubDelay', $d));
     }
 
     public function setAudioDelay(float $s): void
     {
         $d = max(-5.0, min(5.0, round($s, 1)));
-        $this->player?->setAudioDelay($d);
+        $this->engine?->setAudioDelay($d);
         $this->say($this->delay('videoAudioDelay', $d));
     }
 
@@ -2578,7 +2586,7 @@ final class MediaPlayerState
     /** The rotation: the $i-th of ROTATIONS. */
     public function setRotation(int $i): void
     {
-        $this->player?->setRotation(self::ROTATIONS[$i]);
+        $this->engine?->setRotation(self::ROTATIONS[$i]);
         $this->say($this->t('videoRotateTo', ['degrees' => self::ROTATIONS[$i]]));
     }
 
@@ -2598,18 +2606,18 @@ final class MediaPlayerState
     /** Shows the next subtitle track, after the last none. */
     public function cycleSubtitles(): void
     {
-        $p = $this->player;
+        $p = $this->engine;
         $p?->setSubtitleTrack(self::nextTrack($p->subtitleTracks(), $p->subtitleTrack()));
     }
 
     /** Plays the next audio track the system decodes, round to the first. */
     public function cycleAudio(): void
     {
-        $p = $this->player;
+        $p = $this->engine;
         if ($p === null) {
             return;
         }
-        $tracks = array_values(array_filter($p->audioTracks(), [Player::class, 'playable']));
+        $tracks = array_values(array_filter($p->audioTracks(), [DesktopPlayback::class, 'playable']));
         $next = self::nextTrack($tracks, $p->audioTrack()) ?? $tracks[0] ?? null;
         if ($next !== null) {
             $p->setAudioTrack($next);
@@ -2636,14 +2644,14 @@ final class MediaPlayerState
     public function setHdr(bool $on): void
     {
         $this->hdr = $on;
-        $this->player?->setHdr($on);
+        $this->engine?->setHdr($on);
         $this->changed();
     }
 
     /** Whether the HDR switch shows: an HDR film, on a screen of extended dynamic range (IINA's hdrAvailable), the one of the window in front. */
     public function hdrAvailable(): bool
     {
-        if (!($this->player?->hdr() ?? false)) {
+        if (!($this->engine?->hdr() ?? false)) {
             return false;
         }
         $screen = \MyPHP\Native\ObjC::msg('p:', \MyPHP\Native\ObjC::cls('NSScreen'), 'mainScreen');
@@ -2656,12 +2664,12 @@ final class MediaPlayerState
     /** @var array{brightness: int, contrast: int, saturation: int, gamma: int, hue: int} the video equalizer's, kept from film to film (mpv's options) */
     public array $videoEq = ['brightness' => 0, 'contrast' => 0, 'saturation' => 0, 'gamma' => 0, 'hue' => 0];
 
-    /** Sets $option of the video equalizer (Player::VIDEO_EQUALIZER) to $value, -100 to 100, told with a bar of it, as IINA's (setVideoEqualizer and its OSD). */
+    /** Sets $option of the video equalizer (DesktopPlayback::VIDEO_EQUALIZER) to $value, -100 to 100, told with a bar of it, as IINA's (setVideoEqualizer and its OSD). */
     public function setVideoEqualizer(string $option, int $value): void
     {
         $value = max(-100, min(100, $value));
         $this->videoEq[$option] = $value;
-        $this->player?->setVideoEqualizer($option, $value);
+        $this->engine?->setVideoEqualizer($option, $value);
         $this->say($this->t('iinaOsdVideoEq' . ucfirst($option), ['value' => (string) $value]), "eq:$option");
     }
 
@@ -2671,25 +2679,25 @@ final class MediaPlayerState
     public function setFlip(bool $on): void
     {
         $this->flip = $on;
-        $this->player?->setFlip($on);
+        $this->engine?->setFlip($on);
         $this->changed();
     }
 
     public function setMirror(bool $on): void
     {
         $this->mirror = $on;
-        $this->player?->setMirror($on);
+        $this->engine?->setMirror($on);
         $this->changed();
     }
 
     /** Whether the video is deinterlaced (IINA's Deinterlace, mpv's deinterlace option), of this player and the next. */
     public bool $deinterlace = false;
 
-    /** Deinterlaces the video or not (Player::setDeinterlace), told as IINA's OSD tells it: "Deinterlace: On". */
+    /** Deinterlaces the video or not (DesktopPlayback::setDeinterlace), told as IINA's OSD tells it: "Deinterlace: On". */
     public function setDeinterlace(bool $on): void
     {
         $this->deinterlace = $on;
-        $this->player?->setDeinterlace($on);
+        $this->engine?->setDeinterlace($on);
         $this->say($this->t('iinaOsdDeinterlace', ['value' => $this->t($on ? 'videoOn' : 'videoOff')]));
     }
 
@@ -2714,8 +2722,8 @@ final class MediaPlayerState
     {
         $filters = array_values($filters);
         try {
-            if ($this->player !== null) {
-                $this->applyFilters($this->player, $video, $filters);
+            if ($this->engine !== null) {
+                $this->applyFilters($this->engine, $video, $filters);
             }
         } catch (RuntimeException $e) {
             $this->log(
@@ -2734,7 +2742,7 @@ final class MediaPlayerState
     }
 
     /** @param list<Filter> $filters */
-    private function applyFilters(Player $p, bool $video, array $filters): void
+    private function applyFilters(DesktopPlayback $p, bool $video, array $filters): void
     {
         $video ? $p->setVideoFilters($filters) : $p->setAudioFilters($filters);
     }
@@ -2837,7 +2845,7 @@ final class MediaPlayerState
     {
         Subtitles::$encoding = $this->subEncoding ?? $this->settings()->get('defaultEncoding'); // this player's, of all players' reader
         try {
-            $this->player?->setSubtitleTrack($this->player->loadSubtitles($path));
+            $this->engine?->setSubtitleTrack($this->engine->loadSubtitles($path));
         } catch (RuntimeException $e) {
             $this->error = $e->getMessage();
         }
@@ -2845,7 +2853,7 @@ final class MediaPlayerState
     }
 
     /**
-     * Sets the equalizer's gains (Player::setEqualizer), of this player and
+     * Sets the equalizer's gains (DesktopPlayback::setEqualizer), of this player and
      * the next, as preset $preset names them ('' for Manual, IINA's when a
      * slider moves); what fails shows as the error.
      * @param list<float> $gains
@@ -2855,15 +2863,15 @@ final class MediaPlayerState
         $this->applyEqualizer($gains, $preset, '');
     }
 
-    /** @internal MediaPlayer: decodes the video on the system's decoders or not, as IINA's quick setting, of this player and the next (Player::setHardwareDecoding). */
+    /** @internal DesktopPlayerWindow: decodes the video on the system's decoders or not, as IINA's quick setting, of this player and the next (DesktopPlayback::setHardwareDecoding). */
     public function setHardwareDecoding(bool $on): void
     {
         $this->hardwareDecoding = $on;
-        $this->player?->setHardwareDecoding($on);
+        $this->engine?->setHardwareDecoding($on);
         $this->changed();
     }
 
-    /** @internal MediaPlayer: the names of the profiles the user saved; what fails to read shows as the error @return list<string> */
+    /** @internal DesktopPlayerWindow: the names of the profiles the user saved; what fails to read shows as the error @return list<string> */
     public function profileNames(): array
     {
         try {
@@ -2874,7 +2882,7 @@ final class MediaPlayerState
         }
     }
 
-    /** @internal MediaPlayer: the profile $name's gains, it the one chosen (IINA's pop-up, a profile of the user's chosen) */
+    /** @internal DesktopPlayerWindow: the profile $name's gains, it the one chosen (IINA's pop-up, a profile of the user's chosen) */
     public function chooseProfile(string $name): void
     {
         $gains = null;
@@ -2888,7 +2896,7 @@ final class MediaPlayerState
         }
     }
 
-    /** @internal MediaPlayer: the gains saved as the profile $name, it the one chosen (IINA's "Save the current EQ as a preset…") */
+    /** @internal DesktopPlayerWindow: the gains saved as the profile $name, it the one chosen (IINA's "Save the current EQ as a preset…") */
     public function saveProfile(string $name): void
     {
         $this->profiled(function () use ($name): void {
@@ -2897,7 +2905,7 @@ final class MediaPlayerState
         });
     }
 
-    /** @internal MediaPlayer: the profile chosen named $name (IINA's "Rename the current EQ preset…") */
+    /** @internal DesktopPlayerWindow: the profile chosen named $name (IINA's "Rename the current EQ preset…") */
     public function renameProfile(string $name): void
     {
         $this->profiled(function () use ($name): void {
@@ -2906,7 +2914,7 @@ final class MediaPlayerState
         });
     }
 
-    /** @internal MediaPlayer: the profile chosen forgotten, the gains as they are, Manual (IINA's "Remove the current EQ preset") */
+    /** @internal DesktopPlayerWindow: the profile chosen forgotten, the gains as they are, Manual (IINA's "Remove the current EQ preset") */
     public function removeProfile(): void
     {
         $this->profiled(function (): void {
@@ -2936,7 +2944,7 @@ final class MediaPlayerState
     {
         $this->equalizerDraft = null;
         try {
-            $this->player?->setEqualizer($gains);
+            $this->engine?->setEqualizer($gains);
             $this->equalizer = array_map('floatval', array_values($gains));
             [$this->equalizerPreset, $this->equalizerProfile] = [$preset, $profile];
         } catch (RuntimeException $e) {
@@ -2945,11 +2953,11 @@ final class MediaPlayerState
         $this->changed();
     }
 
-    /** Loads audio file $path beside the film (Player::loadAudio, IINA's Load External Audio), its first track playing; what fails shows as the error. */
+    /** Loads audio file $path beside the film (DesktopPlayback::loadAudio, IINA's Load External Audio), its first track playing; what fails shows as the error. */
     public function loadAudio(string $path): void
     {
         try {
-            $this->player?->loadAudio($path);
+            $this->engine?->loadAudio($path);
         } catch (RuntimeException $e) {
             $this->error = $e->getMessage();
         }
@@ -3000,10 +3008,10 @@ final class MediaPlayerState
     private ?Events $events = null;
     /** The label a plugin's global instance gave the player it made ("1-io.iina.x", IINA's label of it), null for another; the plugin's own label of it (IINA's userLabel). */
     public ?string $managedLabel = null, $userLabel = null;
-    /** Whether a plugin hid the player's controls for good (IINA's disableUI). @internal MediaPlayer */
+    /** Whether a plugin hid the player's controls for good (IINA's disableUI). @internal DesktopPlayerWindow */
     public bool $uiDisabled = false;
 
-    /** The plugin whose tab of the plugins' sidebar shows (its identifier), null for none: IINA's placeholder. @internal MediaPlayer */
+    /** The plugin whose tab of the plugins' sidebar shows (its identifier), null for none: IINA's placeholder. @internal DesktopPlayerWindow */
     public ?string $pluginTab = null;
 
     /** Shows the plugins' sidebar at plugin $id's tab (IINA's sidebar.show), or hides it (null). @internal PlayerPlugins */
@@ -3115,8 +3123,8 @@ final class MediaPlayerState
         if ($this->windowLoaded) {
             $this->emit('iina.window-loaded');
         }
-        if ($this->player !== null && $this->player->playing()) {
-            $path = $this->player->path();
+        if ($this->engine !== null && $this->engine->playing()) {
+            $path = $this->engine->path();
             $this->emit('iina.file-loaded', preg_match('~^[a-z]+://~i', $path) === 1 ? $path : 'file://' . $path);
             $this->emit('iina.file-started');
         }
@@ -3196,7 +3204,7 @@ final class MediaPlayerState
     /** Pauses the film (a plugin's core.pause). */
     public function pause(): void
     {
-        if ($this->player?->playing()) {
+        if ($this->engine?->playing()) {
             $this->togglePause();
         }
     }
@@ -3204,7 +3212,7 @@ final class MediaPlayerState
     /** Plays the film on (a plugin's core.resume). */
     public function resume(): void
     {
-        if ($this->player !== null && !$this->player->playing()) {
+        if ($this->engine !== null && !$this->engine->playing()) {
             $this->togglePause();
         }
     }

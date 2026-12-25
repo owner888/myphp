@@ -10,7 +10,7 @@ use MyPHP\App;
 use MyPHP\Dialog;
 use MyPHP\L10n;
 use MyPHP\Media\{AssLine, AssRun};
-use MyPHP\Media\Player;
+use MyPHP\Media\DesktopPlayback;
 use MyPHP\Media\SubtitlePicture;
 use MyPHP\Media\Subtitles;
 use MyPHP\Media\Track;
@@ -19,7 +19,7 @@ use MyPHP\PlayerPlugins\InputApi;
 use MyPHP\Window;
 
 /**
- * The video player Context::mediaPlayer builds, laid out as IINA's window
+ * The video player AVPlayerViewController::view builds, laid out as IINA's window
  * (measured on it, 960 by 540): the picture, the title bar over it (32
  * high, the title after the traffic lights), the control bar in the
  * system's glass (460 by 80, 10% of the height from the foot: the volume,
@@ -36,9 +36,9 @@ use MyPHP\Window;
  * left, as the plugins' sidebar does; the plugins' overlays show over the
  * picture; picture in picture from the control bar. Icons are SF Symbols.
  *
- * @internal Context::mediaPlayer
+ * @internal AVPlayerViewController::view
  */
-final class MediaPlayer
+final class DesktopPlayerWindow
 {
     public const SIDEBAR = 360.0;
 
@@ -58,24 +58,24 @@ final class MediaPlayer
         SPEED_MAP = [0, 0.001, 0.002, 0.005, 0.01]
     ;
 
-    public static function build(Context $c, MediaPlayerState $s, MediaPlayerOptions $o): Node
+    public static function build(Context $c, AVPlayerViewController $s): Node
     {
         self::$ink = $c->theme->dark ? 0xffffff : 0x000000;
         if ($c->runtime !== null) {
-            $s->attach($c->runtime, $o);
+            $s->attach($c->runtime);
         }
         if ($s->settings()->get('disableAnimations')) {
             $c->disableAnimations();
         } // IINA's: no animations of its interface, more than Reduce Motion takes
         $c->runtime?->askWindow('legacyFullScreen', $s->settings()->get('useLegacyFullScreen')); // IINA's settings of full screen: the legacy one, the other screens blacked out
         $c->runtime?->askWindow('blackOut', $s->settings()->get('blackOutMonitor'));
-        if ($s->musicMode && $s->player !== null) {
-            return MediaPlayerMusic::build($c, $s, $s->player, $o);
+        if ($s->musicMode && $s->engine !== null) {
+            return MediaPlayerMusic::build($c, $s, $s->engine);
         } // IINA's mini player
         $c->runtime?->askWindow('compact', null); // the window's own size again
         $c->runtime?->askWindow('fixedSize', false); // resized again, out of the interactive mode (MediaPlayerInteractive)
-        $box = $c->column(0, 0, 1, 0x000000); // keyed by its state (Context::mediaPlayer)
-        $p = $s->player;
+        $box = $c->column(0, 0, 1, 0x000000); // keyed by its state (AVPlayerViewController::view)
+        $p = $s->engine;
         if ($p === null) { // nothing opened yet: black, and what failed to open, or what opens
             if ($s->error !== '') {
                 $box->center();
@@ -88,17 +88,13 @@ final class MediaPlayer
             return $box;
         }
         self::performed($c, $s, $p);
-        if ($o->keys) {
-            self::keys($c, $s, $p);
-        }
+        self::keys($c, $s, $p);
         if ($s->interactive !== null && MediaPlayerInteractive::build($c, $s, $p, $box)) { // IINA's interactive mode: the picture, the box chosen over it and its bar alone
-            if ($o->osd) {
-                self::osd($c, $s, $p, microtime(true));
-            }
+            self::osd($c, $s, $p, microtime(true));
             $c->end();
             return $box;
         }
-        $picture = $c->movie($p)->grow(1);
+        $picture = $s->videoView()->render($c, Declarative\Env::root($c))->grow(1);
         $width = $c->width;
         $chooser = null; // the list of the subtitles found online, built below
         $picture->handleInput(function (InputEvent $e) use ($s, $width, $c, $picture, &$chooser): bool { // the wheel over the picture: up and down the volume, across where it plays, as IINA's
@@ -169,11 +165,11 @@ final class MediaPlayer
         $slide = $c->animate(
             $box,
             'sidebar',
-            $o->sidebar && $s->sidebar !== null && $s->sidebar !== 'playlist' && $s->sidebar !== 'plugins' ? 1 : 0,
+            $s->sidebar !== null && $s->sidebar !== 'playlist' && $s->sidebar !== 'plugins' ? 1 : 0,
             0.25,
         );
-        $slideList = $c->animate($box, 'playlist', $o->sidebar && $s->sidebar === 'playlist' ? 1 : 0, 0.25);
-        $slidePlugins = $c->animate($box, 'plugins', $o->sidebar && $s->sidebar === 'plugins' ? 1 : 0, 0.25); // IINA's plugins' sidebar, at the leading side as its sidebarPluginsDisplayAtLeading says by default
+        $slideList = $c->animate($box, 'playlist', $s->sidebar === 'playlist' ? 1 : 0, 0.25);
+        $slidePlugins = $c->animate($box, 'plugins', $s->sidebar === 'plugins' ? 1 : 0, 0.25); // IINA's plugins' sidebar, at the leading side as its sidebarPluginsDisplayAtLeading says by default
         [$left, $right] = [self::SIDEBAR * max($slideList, $slidePlugins), self::SIDEBAR * $slide];
         $area = $c->width - $left - $right; // the controls center over what the sidebars leave
         $c->runtime?->askWindow('aspect', self::shownAspect($p)); // the window keeps the picture's shape, as IINA's
@@ -258,27 +254,23 @@ final class MediaPlayer
         $bars = [];
         $seek = null;
         $oscRow = $at === 1 ? self::ROW + ($compact ? 6 : 10) : 0; // IINA's: the bar under the title, 10 above its foot (6 compact)
-        if ($o->titleBar || $at === 1) {
-            $bars[] =
-                $title = $c
-                    ->column()
-                    ->absolute()
-                    ->top(0)
-                    ->left($left)
-                    ->right($right)
-                    ->height(($o->titleBar ? self::TITLE : 0) + $oscRow)
-                    ->systemMaterial('titlebar', $c->theme->dark)
-                    ->dragWindow();
-            if ($o->titleBar) {
-                self::titleRow($c, $s, $left > 0);
-            }
-            if ($at === 1) {
-                $c->row(0, 8)->height(self::ROW)->fillWidth()->paddingX(6)->alignItems(Node::CENTER)->keepFocus();
-                $seek = self::inlineBar($c, $s, $p, $o);
-                $c->end();
-            }
+        $bars[] =
+            $title = $c
+                ->column()
+                ->absolute()
+                ->top(0)
+                ->left($left)
+                ->right($right)
+                ->height(self::TITLE + $oscRow)
+                ->systemMaterial('titlebar', $c->theme->dark)
+                ->dragWindow();
+        self::titleRow($c, $s, $left > 0);
+        if ($at === 1) {
+            $c->row(0, 8)->height(self::ROW)->fillWidth()->paddingX(6)->alignItems(Node::CENTER)->keepFocus();
+            $seek = self::inlineBar($c, $s, $p);
             $c->end();
         }
+        $c->end();
         if ($at === 2) {
             $pad = $compact ? 8 : 12;
             $bars[] =
@@ -294,7 +286,7 @@ final class MediaPlayer
                     ->alignItems(Node::CENTER)
                     ->systemMaterial(self::glass($s, 'OSC'))
                     ->keepFocus();
-            $seek = self::inlineBar($c, $s, $p, $o);
+            $seek = self::inlineBar($c, $s, $p);
             $c->end();
         } elseif ($at === 0) {
             [$oscX, $oscY] = self::floatingAt($c, $s, $left, $area);
@@ -309,7 +301,7 @@ final class MediaPlayer
                     ->systemMaterial(self::glass($s, 'OSC'))
                     ->radius(12)
                     ->keepFocus();
-            $seek = self::floatingBar($c, $s, $p, $o);
+            $seek = self::floatingBar($c, $s, $p);
             $c->end();
             self::dragFloating($c, $s, $osc, $left, $area);
         }
@@ -326,9 +318,7 @@ final class MediaPlayer
         } // a plugin's: the controls hidden for good (IINA's disableUI)
         $fade = $c->animate($box, 'controls', $shown ? 1 : 0, 0.25);
         $s->shown = $shown;
-        if ($o->titleBar) {
-            $c->runtime?->askWindow('buttons', $shown);
-        } // the traffic lights go with the title bar
+        $c->runtime?->askWindow('buttons', $shown); // the traffic lights go with the title bar
         $c->runtime?->askWindow('onTop', $s->onTop);
         if ($shown && is_finite($linger)) {
             $c->after($linger - ($now - $s->moved) + 0.05);
@@ -345,9 +335,7 @@ final class MediaPlayer
             self::seekPreview($c, $s, $p, $bx, $at === 1 ? $by + $bh : $by, $bw, $sx, $fade, $at === 1);
         }
 
-        if ($o->osd) {
-            self::osd($c, $s, $p, $now);
-        }
+        self::osd($c, $s, $p, $now);
         if ($s->onlineSubtitles !== null) {
             $chooser = self::onlineSubtitles($c, $s);
         }
@@ -363,9 +351,9 @@ final class MediaPlayer
                 $p->seekBuffering() ? self::t($c, 'videoSeeking') : self::t($c, 'videoBuffering', [
                         'percent' => $percent,
                     ]),
-                MediaPlayerState::byteCount($p->cacheBytes(), true)
+                AVPlayerViewController::byteCount($p->cacheBytes(), true)
                 . 'B ('
-                . MediaPlayerState::byteCount($p->cacheSpeed(), false)
+                . AVPlayerViewController::byteCount($p->cacheSpeed(), false)
                 . 'B/s)',
             );
             $c->after(0.25); // its numbers as they go
@@ -468,7 +456,7 @@ final class MediaPlayer
      * volume, 1 a seek (a tenth of a second at the most: build), 4 the speed
      * (0.05 to 4), 2 nothing; as sensitive as the settings say.
      */
-    private static function scrolled(MediaPlayerState $s, int $action, float $d, bool $precise, bool $vertical): void
+    private static function scrolled(AVPlayerViewController $s, int $action, float $d, bool $precise, bool $vertical): void
     {
         $set = $s->settings();
         $delta = $precise ? $d : ($d / 10) * ($vertical ? 2 : 1);
@@ -485,8 +473,8 @@ final class MediaPlayer
                 ($precise ? self::SEEK_MAP : self::SEEK_MAP_MOUSE)[max(1, min(4, $set->get('relativeSeekAmount')))]
                 * $delta;
             $s->moved = microtime(true);
-        } elseif ($action === 4 && $s->player !== null) {
-            $rate = $s->player->rate();
+        } elseif ($action === 4 && $s->engine !== null) {
+            $rate = $s->engine->rate();
             $s->setSpeed(
                 round(
                     1000
@@ -506,7 +494,7 @@ final class MediaPlayer
      * (until the pointer moves), 4 picture in picture, 5 the A-B loop, 6
      * the speed back to 1; 0 nothing.
      */
-    private static function clickAction(Context $c, MediaPlayerState $s, int $action): void
+    private static function clickAction(Context $c, AVPlayerViewController $s, int $action): void
     {
         match ($action) {
             1 => $c->runtime?->askWindow('fullScreen', !$c->runtime->fullScreen),
@@ -525,7 +513,7 @@ final class MediaPlayer
      * spreading out and back as it begins pinching in, 2 nothing.
      * @param array{0: float, 1: bool, 2: bool} $pinch
      */
-    private static function pinched(Context $c, MediaPlayerState $s, array $pinch): void
+    private static function pinched(Context $c, AVPlayerViewController $s, array $pinch): void
     {
         [$by, $began] = $pinch;
         $action = $s->settings()->get('pinchAction');
@@ -537,7 +525,7 @@ final class MediaPlayer
     }
 
     /** The aspect the picture shows at in the window, its width over its height: its own or the one asked, cut, turned. @internal MediaPlayerInteractive */
-    public static function shownAspect(Player $p): ?float
+    public static function shownAspect(DesktopPlayback $p): ?float
     {
         [$w, $h] = $p->filteredSize(); // the video filters' crop or expand
         if ($w <= 0 || $h <= 0) {
@@ -547,8 +535,8 @@ final class MediaPlayer
         return ($p->rotation() % 180) === 90 ? 1 / $a : $a;
     }
 
-    /** Carries out the actions the menus asked for (MediaPlayerState::perform), as a key's. @internal MediaPlayerMusic */
-    public static function performed(Context $c, MediaPlayerState $s, Player $p): void
+    /** Carries out the actions the menus asked for (AVPlayerViewController::perform), as a key's. @internal MediaPlayerMusic */
+    public static function performed(Context $c, AVPlayerViewController $s, DesktopPlayback $p): void
     {
         foreach ($s->performed() as $m) {
             MediaPlayerCommands::run($c, $s, $p, $m);
@@ -562,7 +550,7 @@ final class MediaPlayer
      * (MediaPlayerCommands); Escape hides a sidebar first, as IINA's.
      * @internal MediaPlayerMusic
      */
-    public static function keys(Context $c, MediaPlayerState $s, Player $p): void
+    public static function keys(Context $c, AVPlayerViewController $s, DesktopPlayback $p): void
     {
         if ($s->sidebar !== null && $c->shortcut(Key::ESCAPE)) {
             $s->sidebar = null;
@@ -652,7 +640,7 @@ final class MediaPlayer
     }
 
     /** The material of the player's $part (OSC, OSD, Sidebar): the system's glass, or its HUD where the settings turn the glass off (IINA's useLiquidGlassOSC and the others). */
-    private static function glass(MediaPlayerState $s, string $part): string
+    private static function glass(AVPlayerViewController $s, string $part): string
     {
         return $s->settings()->get("useLiquidGlass$part") ? 'glass' : 'hud';
     }
@@ -696,8 +684,8 @@ final class MediaPlayer
      */
     private static function seekPreview(
         Context $c,
-        MediaPlayerState $s,
-        Player $p,
+        AVPlayerViewController $s,
+        DesktopPlayback $p,
         float $bx,
         float $by,
         float $bw,
@@ -707,7 +695,7 @@ final class MediaPlayer
     ): void {
         $f = max(0.0, min(1.0, ($x - 1.5) / ($bw - 3)));
         $t = $p->duration() * $f;
-        $text = MediaPlayerState::clock($t);
+        $text = AVPlayerViewController::clock($t);
         $chapter = null;
         foreach ($p->chapters() as $ch) {
             if ($ch->start <= ($t + 1e-3)) {
@@ -760,7 +748,7 @@ final class MediaPlayer
      * floating on top at the right while it floats, or always where the
      * settings say (IINA's alwaysShowOnTopIcon), a click toggling it.
      */
-    private static function titleRow(Context $c, MediaPlayerState $s, bool $afterList): void
+    private static function titleRow(Context $c, AVPlayerViewController $s, bool $afterList): void
     {
         $c
             ->row(0, 6)
@@ -789,7 +777,7 @@ final class MediaPlayer
     }
 
     /** Where the floating bar is: the settings' place of it (IINA's controlBarPositionHorizontal, of its center, and Vertical, of its foot), kept in the window, centered while the window is narrower than it. @return array{0: float, 1: float} */
-    private static function floatingAt(Context $c, MediaPlayerState $s, float $left, float $area): array
+    private static function floatingAt(Context $c, AVPlayerViewController $s, float $left, float $area): array
     {
         $set = $s->settings();
         [$fx, $fy] = isset($s->oscDrag[4])
@@ -807,7 +795,7 @@ final class MediaPlayer
      * the settings say (controlBarStickToCenter); where it is let go kept
      * in the settings, as fractions of the window.
      */
-    private static function dragFloating(Context $c, MediaPlayerState $s, Node $osc, float $left, float $area): void
+    private static function dragFloating(Context $c, AVPlayerViewController $s, Node $osc, float $left, float $area): void
     {
         $set = $s->settings();
         if ($c->dragEnded($osc) !== null && $s->oscDrag !== null) { // let go: kept in the settings
@@ -845,7 +833,7 @@ final class MediaPlayer
      * buttons above; the times and the bar of the time below; returns the
      * bar of the time.
      */
-    private static function floatingBar(Context $c, MediaPlayerState $s, Player $p, MediaPlayerOptions $o): Node
+    private static function floatingBar(Context $c, AVPlayerViewController $s, DesktopPlayback $p): Node
     {
         $top = $s->settings()->get('compactUI') ? 4 : 0; // IINA's compact interface: 4 less above the buttons, 3 less under the bar of the time (floatingHeight)
         $buttons = self::toolbarButtons($s);
@@ -876,13 +864,13 @@ final class MediaPlayer
             $rate < 1 ? $t->right(self::OSC_W - 183 + 13 + 8) : $t->left(277 + 13 + 8);
         }
         foreach ($buttons as $i => $b) {
-            self::toolbarButton($c, $s, $o, $b)
+            self::toolbarButton($c, $s, $b)
                 ->absolute()
                 ->left(436 - (24 * (count($buttons) - 1 - $i)) - 12)
                 ->top(12 - $top);
         }
         $c
-            ->text(MediaPlayerState::clock($p->time()), 11.5, self::$ink)
+            ->text(AVPlayerViewController::clock($p->time()), 11.5, self::$ink)
             ->fontFeatures('tnum')
             ->opacity(0.6)
             ->absolute()
@@ -902,7 +890,7 @@ final class MediaPlayer
     }
 
     /** The floating bar's height: IINA's, 7 less in the compact interface. */
-    private static function floatingHeight(MediaPlayerState $s): float
+    private static function floatingHeight(AVPlayerViewController $s): float
     {
         return self::OSC_H - ($s->settings()->get('compactUI') ? 7 : 0);
     }
@@ -912,7 +900,7 @@ final class MediaPlayer
      * back, play and on, the times around the bar of the time, the volume,
      * the toolbar's buttons; returns the bar of the time.
      */
-    private static function inlineBar(Context $c, MediaPlayerState $s, Player $p, MediaPlayerOptions $o): Node
+    private static function inlineBar(Context $c, AVPlayerViewController $s, DesktopPlayback $p): Node
     {
         $c->row(0, 16)->alignItems(Node::CENTER)->shrink(0);
         self::arrow($c, $s, false);
@@ -931,7 +919,7 @@ final class MediaPlayer
         $c->end();
         $c->row(0, 2)->grow(1)->minWidth(120)->minHeight(0)->alignItems(Node::CENTER);
         $c
-            ->text(MediaPlayerState::clock($p->time()), 11, self::$ink)
+            ->text(AVPlayerViewController::clock($p->time()), 11, self::$ink)
             ->fontFeatures('tnum')
             ->opacity(0.6)
             ->minWidth(46)
@@ -954,7 +942,7 @@ final class MediaPlayer
         $c->end();
         $c->row()->alignItems(Node::CENTER)->shrink(0);
         foreach ($buttons as $b) {
-            self::toolbarButton($c, $s, $o, $b);
+            self::toolbarButton($c, $s, $b);
         }
         $c->end();
         return $seek;
@@ -965,7 +953,7 @@ final class MediaPlayer
      * from the window's edge (the sidebar's): the film's title over the
      * time and, on a Mac of a battery, its charge, in the OSD's glass.
      */
-    private static function additionalInfo(Context $c, MediaPlayerState $s, float $right): Node
+    private static function additionalInfo(Context $c, AVPlayerViewController $s, float $right): Node
     {
         $box = $c
             ->column(0, 8)
@@ -1019,7 +1007,7 @@ final class MediaPlayer
     }
 
     /** The volume's symbol: muted, or its waves as loud as it is. */
-    private static function volumeSymbol(MediaPlayerState $s, Player $p): string
+    private static function volumeSymbol(AVPlayerViewController $s, DesktopPlayback $p): string
     {
         return (
             $p->muted() || $s->volume == 0
@@ -1033,7 +1021,7 @@ final class MediaPlayer
     }
 
     /** The volume's slider: a thin track, filled to the knob, and a white pill. */
-    private static function volumeSlider(Context $c, MediaPlayerState $s, Player $p): Node
+    private static function volumeSlider(Context $c, AVPlayerViewController $s, DesktopPlayback $p): Node
     {
         $level = $p->muted() ? 0.0 : $s->volume;
         $v = $c->sliderBase($level, 0, $s->maxVolume())->paddingX(7.5); // to the maximum volume, as IINA's
@@ -1057,11 +1045,11 @@ final class MediaPlayer
      * An arrow of the control bar (at ($x, $y) in the floating bar, else in
      * its row): IINA's speed arrows, or the playlist's where the settings
      * say (arrowBtnAction); a press acts at once (the speed while held,
-     * MediaPlayerState::arrowDown), its release ends it.
+     * AVPlayerViewController::arrowDown), its release ends it.
      */
     private static function arrow(
         Context $c,
-        MediaPlayerState $s,
+        AVPlayerViewController $s,
         bool $right,
         ?float $x = null,
         ?float $y = null,
@@ -1093,7 +1081,7 @@ final class MediaPlayer
     }
 
     /** The control bar's toolbar buttons, the settings' (IINA's controlBarToolbarButtons), but those the player has not (Live Text). @return list<int> */
-    private static function toolbarButtons(MediaPlayerState $s): array
+    private static function toolbarButtons(AVPlayerViewController $s): array
     {
         $live = $s->settings()->get('enableLiveText'); // IINA's: Live Text's button only while it is on
         return array_values(array_filter(
@@ -1103,7 +1091,7 @@ final class MediaPlayer
     }
 
     /** A button of the toolbar, 24 by 24, its symbol the one of it on while it is on (the sidebar it opens shown, picture in picture, full screen); a click does what it does. */
-    private static function toolbarButton(Context $c, MediaPlayerState $s, MediaPlayerOptions $o, int $b): Node
+    private static function toolbarButton(Context $c, AVPlayerViewController $s, int $b): Node
     {
         [$symbols, $onSymbols, $key] = MediaPlayerSettings::TOOLBAR[$b];
         $on = match ($b) {
@@ -1120,7 +1108,7 @@ final class MediaPlayer
         $name = self::firstSymbol($on && $onSymbols !== [] ? $onSymbols : $symbols);
         self::sf($c, $name, 14, $c->hovered($n) ? 0.95 : 0.75);
         $c->end();
-        if ($b === 5 && ($p = $s->player) !== null) { // IINA's: a menu of the subtitle tracks, none first
+        if ($b === 5 && ($p = $s->engine) !== null) { // IINA's: a menu of the subtitle tracks, none first
             $n->menu(function (Menu $m) use ($c, $p): void {
                 if ($m->item(self::t($c, 'videoNone'))->checked($p->subtitleTrack() === null)->chosen()) {
                     $p->setSubtitleTrack(null);
@@ -1138,18 +1126,13 @@ final class MediaPlayer
         }
         if ($c->clicked($n)) {
             match ($b) {
-                0 => $o->sidebar
-                    ? ($s->sidebar =
-                        $s->sidebar === null || $s->sidebar === 'playlist' || $s->sidebar === 'plugins'
-                            ? $s->tab
-                            : null)
-                    : null,
-                1 => $o->sidebar ? ($s->sidebar = $s->sidebar === 'playlist' ? null : 'playlist') : null,
+                0 => $s->sidebar = in_array($s->sidebar, [null, 'playlist', 'plugins'], true) ? $s->tab : null,
+                1 => $s->sidebar = $s->sidebar === 'playlist' ? null : 'playlist',
                 2 => $s->togglePictureInPicture(),
                 3 => $c->runtime?->askWindow('fullScreen', !$c->runtime->fullScreen),
                 4 => $s->toggleMusicMode(),
                 6 => $s->screenshot(),
-                7 => $o->sidebar ? ($s->sidebar = $s->sidebar === 'plugins' ? null : 'plugins') : null, // IINA's plugins' sidebar
+                7 => $s->sidebar = $s->sidebar === 'plugins' ? null : 'plugins', // IINA's plugins' sidebar
                 8 => $s->setSetting('enableLiveText', !$s->settings()->get('enableLiveText')),
                 default => null,
             };
@@ -1169,7 +1152,7 @@ final class MediaPlayer
     }
 
     /** The bar of the time: a 4-point track, lighter where it played, the chapters' starts cut in it where the settings say (showChapterPos), and a white upright knob; dragged, it seeks. */
-    private static function seekBar(Context $c, MediaPlayerState $s, Player $p): Node
+    private static function seekBar(Context $c, AVPlayerViewController $s, DesktopPlayback $p): Node
     {
         $seek = $c->sliderBase($s->at, 0, max($p->duration(), 0.001))->paddingX(1.5);
         if (!$c->pressed($seek)) {
@@ -1200,8 +1183,8 @@ final class MediaPlayer
     /** The A-B loop's points over the bar of the time at ($sx, $sy), $sw wide, as IINA's knobs of the loop: gray, three quarters of the knob's height; dragged, they move. */
     private static function loopKnobs(
         Context $c,
-        MediaPlayerState $s,
-        Player $p,
+        AVPlayerViewController $s,
+        DesktopPlayback $p,
         Node $seek,
         float $sx,
         float $sy,
@@ -1234,16 +1217,16 @@ final class MediaPlayer
     }
 
     /** The time at the end of the bar: the film's length, or what is left of it where the settings say (showRemainingTime; at the speed it plays, scaleRemainingTime), as IINA's; a click toggles which. */
-    private static function endTime(Context $c, MediaPlayerState $s, Player $p, float $size): Node
+    private static function endTime(Context $c, AVPlayerViewController $s, DesktopPlayback $p, float $size): Node
     {
         $set = $s->settings();
         $left = $set->get('showRemainingTime');
         $text = $left
             ? '-'
-            . MediaPlayerState::clock(
+            . AVPlayerViewController::clock(
                 max(0.0, $p->duration() - $p->time()) / ($set->get('scaleRemainingTime') ? max(1e-6, $p->rate()) : 1.0),
             )
-            : MediaPlayerState::clock($p->duration());
+            : AVPlayerViewController::clock($p->duration());
         $n = $c->text($text, $size, self::$ink)->fontFeatures('tnum')->opacity(0.6)->role(Role::BUTTON);
         if ($c->clicked($n)) {
             $s->setSetting('showRemainingTime', !$left);
@@ -1257,7 +1240,7 @@ final class MediaPlayer
      * wide, in glass.
      */
     /** What the indicator says as a film opens: IINA's "Opening stream…", or the seconds left of the ad before a web page's video, a frame each second. */
-    private static function openingText(Context $c, MediaPlayerState $s): string
+    private static function openingText(Context $c, AVPlayerViewController $s): string
     {
         $left = ($s->adOver ?? 0.0) - microtime(true);
         if ($left <= 0) {
@@ -1267,7 +1250,7 @@ final class MediaPlayer
         return self::t($c, 'videoSkippingAd', ['seconds' => (int) ceil($left)]);
     }
 
-    private static function bufferIndicator(Context $c, MediaPlayerState $s, string $text, ?string $detail = null): void
+    private static function bufferIndicator(Context $c, AVPlayerViewController $s, string $text, ?string $detail = null): void
     {
         $c->column()->absolute()->left(0)->top(0)->right(0)->bottom(0)->center()->passThrough();
         $c
@@ -1287,7 +1270,7 @@ final class MediaPlayer
     }
 
     /** The message at the top left: its text, with the time or the volume's level under it (or a line of its own), fading out. */
-    private static function osd(Context $c, MediaPlayerState $s, Player $p, float $now): void
+    private static function osd(Context $c, AVPlayerViewController $s, DesktopPlayback $p, float $now): void
     {
         [$text, $under, $until] = $s->message;
         $size = (float) $s->settings()->get('osdTextSize'); // IINA's: the message at the size set, what is under it at 0.55 of it
@@ -1318,7 +1301,7 @@ final class MediaPlayer
         if ($under === 'time') {
             $c
                 ->text(
-                    MediaPlayerState::clock($p->time()) . ' / ' . MediaPlayerState::clock($p->duration()),
+                    AVPlayerViewController::clock($p->time()) . ' / ' . AVPlayerViewController::clock($p->duration()),
                     $small,
                     self::$ink,
                 )
@@ -1351,7 +1334,7 @@ final class MediaPlayer
     }
 
     /** IINA's preview of a screenshot under its message (ScreenshootOSDView): the picture at most 300 by 200, ringed, and DELETE, EDIT, REVEAL of its file, kept. */
-    private static function shotPreview(Context $c, MediaPlayerState $s): void
+    private static function shotPreview(Context $c, AVPlayerViewController $s): void
     {
         $img = $s->shot['image'];
         $k = min(1.0, 300 / max(1, $img->w), 200 / max(1, $img->h));
@@ -1388,7 +1371,7 @@ final class MediaPlayer
      * right; a click chooses one (Command one more), a
      * double click downloads it; Cancel, and Download of those chosen.
      */
-    private static function onlineSubtitles(Context $c, MediaPlayerState $s): Node
+    private static function onlineSubtitles(Context $c, AVPlayerViewController $s): Node
     {
         $found = $s->onlineSubtitles ?? [];
         $day = new \MyPHP\DateFormatter(\MyPHP\App::locale(), new \MyPHP\DateOptions(date: \MyPHP\Style::Medium));
@@ -1428,7 +1411,7 @@ final class MediaPlayer
             $about = $f['about'] ?? implode('  ', array_filter([
                 $f['language'],
                 $f['year'] > 0 ? "({$f['year']})" : '',
-                $f['fps'] != 0 ? MediaPlayerState::number($f['fps']) . ' fps' : '',
+                $f['fps'] != 0 ? AVPlayerViewController::number($f['fps']) . ' fps' : '',
                 "\u{2b07}{$f['downloads']}",
             ])); // assrt.net's its kind and language
             $c->text($about, 11, self::$ink)->opacity(0.6)->grow(1)->noWrap()->ellipsis('…');
@@ -1480,14 +1463,14 @@ final class MediaPlayer
 
     /**
      * The lines of an ASS track in their styles, as libass lays them out
-     * over the picture (the plane of their PlayRes, Player::subtitlePlane):
+     * over the picture (the plane of their PlayRes, DesktopPlayback::subtitlePlane):
      * at \pos, the point of their alignment there, else within the
      * margins at their alignment, those of one alignment and margins
      * stacked (the later above at the bottom, below elsewhere), wrapped at
      * the margins; the lower layers first.
      * @param list<AssLine> $lines
      */
-    private static function assLines(Context $c, Player $p, array $lines, array $place, ?Closure $restyle = null): void
+    private static function assLines(Context $c, DesktopPlayback $p, array $lines, array $place, ?Closure $restyle = null): void
     {
         $order = array_keys($lines);
         usort($order, fn(int $a, int $b): int => [$lines[$a]->layer, $a] <=> [$lines[$b]->layer, $b]);
@@ -1529,7 +1512,7 @@ final class MediaPlayer
      */
     private static function assAlone(
         Context $c,
-        Player $p,
+        DesktopPlayback $p,
         AssLine $l,
         float $px,
         float $py,
@@ -1646,7 +1629,7 @@ final class MediaPlayer
      */
     private static function assGroup(
         Context $c,
-        Player $p,
+        DesktopPlayback $p,
         array $group,
         float $px,
         float $py,
@@ -1726,7 +1709,7 @@ final class MediaPlayer
      */
     private static function assRow(
         Context $c,
-        Player $p,
+        DesktopPlayback $p,
         AssLine $line,
         array $runs,
         float $sx,
@@ -2221,11 +2204,11 @@ final class MediaPlayer
 
     /**
      * The pictures of image subtitles (PGS, VobSub) where they are on the
-     * subtitles' plane, which lies over the picture (Player::subtitlePlane),
+     * subtitles' plane, which lies over the picture (DesktopPlayback::subtitlePlane),
      * scaled with it; their images made once, the last few kept.
      * @param list<SubtitlePicture> $pictures
      */
-    private static function subtitlePictures(Context $c, Player $p, array $pictures): void
+    private static function subtitlePictures(Context $c, DesktopPlayback $p, array $pictures): void
     {
         static $images = []; // by picture: [its weak reference, its image], the last made last
         foreach ($pictures as $pic) {
@@ -2252,7 +2235,7 @@ final class MediaPlayer
     }
 
     /** The quick settings, 360 points wide over the right of the window, sliding in by $slide: the back button, the tabs, the chosen tab's cards. */
-    private static function sidebar(Context $c, MediaPlayerState $s, Player $p, float $slide): Node
+    private static function sidebar(Context $c, AVPlayerViewController $s, DesktopPlayback $p, float $slide): Node
     {
         // Keyed, as the playlist's: the messages, the buffering indicator and the seek bar's preview built before it come and go,
         // which would renumber its nodes (its scroll's place, the state of its controls).
@@ -2301,7 +2284,7 @@ final class MediaPlayer
      * window while its plugin shows it: the pointer through it but where
      * it lets its page's clickable elements take it.
      */
-    private static function pluginOverlays(Context $c, MediaPlayerState $s): void
+    private static function pluginOverlays(Context $c, AVPlayerViewController $s): void
     {
         foreach ($s->plugins() as $i) {
             $o = $i->context->overlay;
@@ -2327,7 +2310,7 @@ final class MediaPlayer
      * whose menu chooses another, and the back button; the plugin's web
      * view (SidebarApi), or the placeholder's text.
      */
-    private static function pluginsSidebar(Context $c, MediaPlayerState $s, float $slide): Node
+    private static function pluginsSidebar(Context $c, AVPlayerViewController $s, float $slide): Node
     {
         $tabs = [];
         foreach ($s->plugins() as $i) {
@@ -2425,7 +2408,7 @@ final class MediaPlayer
      * they last together and the buttons to add films, take the chosen one
      * out and take out all but the one playing.
      */
-    private static function playlistSidebar(Context $c, MediaPlayerState $s, float $slide): Node
+    private static function playlistSidebar(Context $c, AVPlayerViewController $s, float $slide): Node
     {
         $side = $c
             ->key('playlist')
@@ -2455,7 +2438,7 @@ final class MediaPlayer
      */
     public static function playlistPane(
         Context $c,
-        MediaPlayerState $s,
+        AVPlayerViewController $s,
         Node $side,
         float $w,
         float $h,
@@ -2549,7 +2532,7 @@ final class MediaPlayer
                 }
                 $d = $list->duration($i);
                 if ($d !== null) {
-                    $c->text(MediaPlayerState::clock($d), 11, self::$ink)->fontFeatures('tnum')->opacity(0.55);
+                    $c->text(AVPlayerViewController::clock($d), 11, self::$ink)->fontFeatures('tnum')->opacity(0.55);
                 }
                 $c->end();
                 if ($c->doubleClicked($row)) {
@@ -2642,7 +2625,7 @@ final class MediaPlayer
             $total += $list->duration($i) ?? 0.0;
         }
         $c
-            ->text(self::t($c, 'videoTotal', ['time' => MediaPlayerState::clock($total)]), 11, self::$ink)
+            ->text(self::t($c, 'videoTotal', ['time' => AVPlayerViewController::clock($total)]), 11, self::$ink)
             ->fontFeatures('tnum')
             ->opacity(0.5)
             ->textAlign(Node::CENTER)
@@ -2688,7 +2671,7 @@ final class MediaPlayer
      * for it (playlist.registerMenuItemBuilder) under Plugin; Add File…,
      * Add URL…, Clear Playlist.
      */
-    private static function playlistMenu(Context $c, MediaPlayerState $s, Menu $m, int $i): void
+    private static function playlistMenu(Context $c, AVPlayerViewController $s, Menu $m, int $i): void
     {
         $list = $s->playlist;
         $path = $list?->files()[$i] ?? null;
@@ -2820,7 +2803,7 @@ final class MediaPlayer
     }
 
     /** The tabs in a glass pill at the top right: the chosen one with its icon and name, the others their icon, divided. */
-    private static function tabBar(Context $c, MediaPlayerState $s): void
+    private static function tabBar(Context $c, AVPlayerViewController $s): void
     {
         $tabs = [
             ['layout',    'paintbrush.pointed.fill', 'videoLayout'],
@@ -2990,9 +2973,9 @@ final class MediaPlayer
      * when the next does (the last's "End"), lines between them and below;
      * a double click goes to one and plays.
      */
-    private static function chapterList(Context $c, MediaPlayerState $s, float $h): Node
+    private static function chapterList(Context $c, AVPlayerViewController $s, float $h): Node
     {
-        $p = $s->player;
+        $p = $s->engine;
         $chapters = $p?->chapters() ?? [];
         $playing = $p?->chapter() ?? -1;
         $list = $c->scroll()->absolute()->top(0)->left(0)->right(0)->bottom(0);
@@ -3007,10 +2990,10 @@ final class MediaPlayer
             $title = $ch->title !== '' ? $ch->title : self::t($c, 'videoChapterNumber', ['n' => (string) $i]);
             $c->text($title, 13, self::$ink)->opacity(0.9)->noWrap()->ellipsis('…')->tooltip($title);
             $end = isset($chapters[$i + 1])
-                ? MediaPlayerState::clock($chapters[$i + 1]->start)
+                ? AVPlayerViewController::clock($chapters[$i + 1]->start)
                 : self::t($c, 'videoChapterEnd');
             $c
-                ->text(MediaPlayerState::clock($ch->start) . ' → ' . $end, 11, self::$ink)
+                ->text(AVPlayerViewController::clock($ch->start) . ' → ' . $end, 11, self::$ink)
                 ->fontFeatures('tnum')
                 ->opacity(0.55)
                 ->noWrap();
@@ -3159,12 +3142,12 @@ final class MediaPlayer
         return implode(', ', array_filter(match ($t->type) {
             Track::VIDEO => [
                 "{$t->width}×{$t->height}",
-                $t->frameDuration > 0 ? MediaPlayerState::number(1 / $t->frameDuration) . 'fps' : '',
+                $t->frameDuration > 0 ? AVPlayerViewController::number(1 / $t->frameDuration) . 'fps' : '',
             ],
             Track::AUDIO => [
                 $t->channels > 0 ? "{$t->channels}ch" : '',
-                $t->sampleRate > 0 ? MediaPlayerState::number($t->sampleRate / 1000) . 'kHz' : '',
-                Player::playable($t) ? '' : L10n::in(App::locale())->get('videoUnplayable'),
+                $t->sampleRate > 0 ? AVPlayerViewController::number($t->sampleRate / 1000) . 'kHz' : '',
+                DesktopPlayback::playable($t) ? '' : L10n::in(App::locale())->get('videoUnplayable'),
             ],
             default => [],
         }));
@@ -3183,7 +3166,7 @@ final class MediaPlayer
         return "$name ($what)";
     }
 
-    private static function videoTab(Context $c, MediaPlayerState $s, Player $p): void
+    private static function videoTab(Context $c, AVPlayerViewController $s, DesktopPlayback $p): void
     {
         $t = $p->videoTrack();
         $rows = [[self::t($c, 'videoNoTrack'), '']];
@@ -3191,8 +3174,8 @@ final class MediaPlayer
             $rows[] = self::trackRow($c, $t, self::trackDetails($t));
         }
         self::trackList($c, $rows, $t === null ? 0 : 1); // one picture: what it shows
-        $ratios = array_column(MediaPlayerState::ASPECTS, 1);
-        $labels = array_slice(array_column(MediaPlayerState::ASPECTS, 0), 1);
+        $ratios = array_column(AVPlayerViewController::ASPECTS, 1);
+        $labels = array_slice(array_column(AVPlayerViewController::ASPECTS, 0), 1);
         self::card($c, 9);
         self::heading($c, 'aspectratio', self::t($c, 'videoAspectRatio'));
         $i = self::segments(
@@ -3219,8 +3202,8 @@ final class MediaPlayer
         self::heading($c, 'rotate.right', self::t($c, 'videoRotation'));
         $i = self::segments(
             $c,
-            array_map(fn(int $d) => "{$d}°", MediaPlayerState::ROTATIONS),
-            (int) array_search($p->rotation(), MediaPlayerState::ROTATIONS, true),
+            array_map(fn(int $d) => "{$d}°", AVPlayerViewController::ROTATIONS),
+            (int) array_search($p->rotation(), AVPlayerViewController::ROTATIONS, true),
         );
         if ($i !== null) {
             $s->setRotation($i);
@@ -3228,7 +3211,7 @@ final class MediaPlayer
         $c->end();
         self::card($c, 2);
         self::heading($c, 'chevron.forward.2', self::t($c, 'videoSpeed'));
-        $rate = MediaPlayerState::number($p->rate());
+        $rate = AVPlayerViewController::number($p->rate());
         if (self::sideSlider(
             $c,
             $s->speedAt,
@@ -3266,10 +3249,10 @@ final class MediaPlayer
      * knob, and a button that sets it back to 0; the names as wide as the
      * widest.
      */
-    private static function videoEqualizer(Context $c, MediaPlayerState $s): void
+    private static function videoEqualizer(Context $c, AVPlayerViewController $s): void
     {
         $labels = [];
-        foreach (Player::VIDEO_EQUALIZER as $option) {
+        foreach (DesktopPlayback::VIDEO_EQUALIZER as $option) {
             $labels[$option] = self::t($c, 'iinaSidebar' . ucfirst($option));
         }
         $w = max(array_map(fn(string $l) => $c->measureText(0, new Span($l, 11))[0], $labels));
@@ -3301,7 +3284,7 @@ final class MediaPlayer
         }
     }
 
-    private static function audioTab(Context $c, MediaPlayerState $s, Player $p): void
+    private static function audioTab(Context $c, AVPlayerViewController $s, DesktopPlayback $p): void
     {
         $tracks = $p->audioTracks();
         $rows = [[self::t($c, 'videoNoTrack'), '']];
@@ -3310,7 +3293,7 @@ final class MediaPlayer
         }
         $at = array_search($p->audioTrack(), $tracks, true);
         $i = self::trackList($c, $rows, $at === false ? 0 : $at + 1);
-        if ($i !== null && $i > 0 && Player::playable($tracks[$i - 1])) {
+        if ($i !== null && $i > 0 && DesktopPlayback::playable($tracks[$i - 1])) {
             $p->setAudioTrack($tracks[$i - 1]);
         }
         self::card($c);
@@ -3327,7 +3310,7 @@ final class MediaPlayer
         $c->end();
         self::card($c, 2);
         self::heading($c, 'clock.arrow.circlepath', self::t($c, 'videoDelay'));
-        $d = MediaPlayerState::number($p->audioDelay());
+        $d = AVPlayerViewController::number($p->audioDelay());
         $at = ($p->audioDelay() + 5) / 10;
         if (self::sideSlider($c, $at, "{$d}s", ['-5s' => 0, '0s' => 0.5, '+5s' => 1], $d, 21)) {
             $s->setAudioDelay(($at * 10) - 5);
@@ -3377,7 +3360,7 @@ final class MediaPlayer
                 [$s->equalizerPreset, $s->equalizerProfile] = ['', ''];
             } // the gains as they are, called Manual
             $m->separator();
-            foreach (MediaPlayerState::EQUALIZER_PRESETS as $name => $gains) {
+            foreach (AVPlayerViewController::EQUALIZER_PRESETS as $name => $gains) {
                 if ($m->item(self::t($c, "videoEq$name"))->checked($s->equalizerPreset === $name)->chosen()) {
                     $s->setEqualizer($gains, $name);
                 }
@@ -3405,7 +3388,7 @@ final class MediaPlayer
     private static function profileName(Context $c, array $names, bool $new): ?string
     {
         $taken = $names;
-        foreach (array_keys(MediaPlayerState::EQUALIZER_PRESETS) as $preset) {
+        foreach (array_keys(AVPlayerViewController::EQUALIZER_PRESETS) as $preset) {
             $taken[] = self::t($c, "videoEq$preset");
         }
         $key = $new ? 'videoEqNewProfile' : 'videoEqRenameProfile';
@@ -3428,7 +3411,7 @@ final class MediaPlayer
      * sets its gain as it is let go (the sound given again from where it
      * is, filtered), the arrows at once; either makes the preset Manual.
      */
-    private static function equalizer(Context $c, MediaPlayerState $s): void
+    private static function equalizer(Context $c, AVPlayerViewController $s): void
     {
         $gains = $s->equalizerDraft ?? $s->equalizer;
         $moved = false;
@@ -3467,7 +3450,7 @@ final class MediaPlayer
         }
     }
 
-    private static function subtitleTab(Context $c, MediaPlayerState $s, Player $p): void
+    private static function subtitleTab(Context $c, AVPlayerViewController $s, DesktopPlayback $p): void
     {
         $tracks = $p->subtitleTracks();
         $rows = [[self::t($c, 'videoNoTrack'), '']];
@@ -3529,7 +3512,7 @@ final class MediaPlayer
         $c->end();
         self::heading($c, 'clock.arrow.circlepath', self::t($c, 'videoDelay'));
         $delay = $second ? $p->secondarySubtitleDelay() : $p->subtitleDelay();
-        $d = MediaPlayerState::number($delay);
+        $d = AVPlayerViewController::number($delay);
         $at = ($delay + 5) / 10;
         if (self::sideSlider($c, $at, "{$d}s", ['-5s' => 0, '0s' => 0.5, '+5s' => 1], $d, 21)) {
             $second

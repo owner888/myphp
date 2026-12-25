@@ -13,7 +13,7 @@ declare(strict_types=1);
 namespace MyPHP\Tests;
 
 use MyPHP\Media\{MetaVideo, OpenSubtitles, PlayerSettings};
-use MyPHP\UI\{Context, MediaPlayerSettings, MediaPlayerSettingsPages, MediaPlayerState};
+use MyPHP\UI\{Context, MediaPlayerSettings, MediaPlayerSettingsPages, AVPlayerViewController};
 
 $file = sys_get_temp_dir() . '/myphp-hash-' . getmypid() . '.bin';
 $n = 200003;
@@ -199,7 +199,7 @@ unlink($file);
 $pages = [];
 new Headless(
     function (Context $c) use (&$pages) {
-        $pages = new MediaPlayerSettingsPages($c, new MediaPlayerState(), (object) [])->all();
+        $pages = new MediaPlayerSettingsPages($c, new AVPlayerViewController(), (object) [])->all();
         $c->column();
         $c->end();
     },
@@ -233,7 +233,7 @@ same([], MediaPlayerSettings::search($pages, '   '), 'nothing for no words');
 if (PHP_OS_FAMILY === 'Darwin') {
     // The window (Context::mediaPlayerSettings): the pages, the Video page's sections, the hardware decoder's choices; the Subtitles page's account and languages.
     @unlink($file);
-    $s = new MediaPlayerState();
+    $s = new AVPlayerViewController();
     $s->playerSettings = $again = new PlayerSettings($file);
     $again->set('openSubUsername', 'kitty');
     $again->set('subLang', ['zh-Hans']);
@@ -250,7 +250,7 @@ if (PHP_OS_FAMILY === 'Darwin') {
     $h->clickOn($h->byText('Disabled'));
     $h->frame();
     same(0, $again->get('hardwareDecoder'), 'Disabled chosen: kept');
-    check(!\MyPHP\Media\Player::$hardwareDecoding, 'and the films opened next decode in software');
+    check(!\MyPHP\Media\DesktopPlayback::$hardwareDecoding, 'and the films opened next decode in software');
     $s->setSetting('hardwareDecoder', 1);
     $h->clickOn($h->byText('Subtitles'));
     $h->frame();

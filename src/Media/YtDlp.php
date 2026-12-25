@@ -19,11 +19,11 @@ final class YtDlp
 {
     /** The yt-dlp run, null to find it: in $searchPath, PATH, Homebrew's, /usr/local/bin. */
     public static ?string $path = null;
-    /** @internal UI\MediaPlayerState: a folder looked in first (IINA's custom youtube-dl path, before its PATH), '' for none. */
+    /** @internal UI\AVPlayerViewController: a folder looked in first (IINA's custom youtube-dl path, before its PATH), '' for none. */
     public static string $searchPath = '';
-    /** @internal UI\MediaPlayerState: whether pages are read by it (IINA's ytdlEnabled, mpv's ytdl). */
+    /** @internal UI\AVPlayerViewController: whether pages are read by it (IINA's ytdlEnabled, mpv's ytdl). */
     public static bool $enabled = true;
-    /** @internal UI\MediaPlayerState: options given it, "key=value,key=value" (mpv's ytdl-raw-options): --key value, --key alone of none. */
+    /** @internal UI\AVPlayerViewController: options given it, "key=value,key=value" (mpv's ytdl-raw-options): --key value, --key alone of none. */
     public static string $rawOptions = '';
 
     /** The program found, null for none. */
@@ -120,7 +120,7 @@ final class YtDlp
     /** The sites whose pages yt-dlp reads before the URL is opened as a film (mpv's ytdl_hook's include, IINA's): YouTube's, Twitch's. */
     private const FIRST = '~^https?://(?:[\w-]+\.)?(?:youtube\.com|youtu\.be|twitch\.tv)/~i';
 
-    /** Whether $url is read by yt-dlp first (mpv's on_load hook for those it includes), else once it failed to open (its on_load_fail). @internal Media\Player */
+    /** Whether $url is read by yt-dlp first (mpv's on_load hook for those it includes), else once it failed to open (its on_load_fail). @internal Media\DesktopPlayback */
     public static function first(string $url): bool
     {
         return preg_match(self::FIRST, $url) === 1;
@@ -132,7 +132,7 @@ final class YtDlp
      * wait out, its URLs refused meanwhile), 0 when they can at once: what
      * mpv's ytdl_hook waits before it opens them.
      * @param array<string, mixed> $info
-     * @internal Media\Player
+     * @internal Media\DesktopPlayback
      */
     public static function wait(array $info): float
     {

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI;
 
-use MyPHP\Media\Player;
+use MyPHP\Media\DesktopPlayback;
 
 /**
  * IINA's interactive mode (InteractiveModeController and CropBoxView): a
@@ -20,7 +20,7 @@ use MyPHP\Media\Player;
  * window keeps its size meanwhile; it leaves the mode as it goes full
  * screen or comes out of it, as IINA's.
  *
- * @internal MediaPlayer
+ * @internal DesktopPlayerWindow
  */
 final class MediaPlayerInteractive
 {
@@ -30,7 +30,7 @@ final class MediaPlayerInteractive
     private const EDGE = 2.0, SNAP = 4.0;
 
     /** The mode in $box, the player's column: false when the window went full screen or came out of it, and so the mode was left. */
-    public static function build(Context $c, MediaPlayerState $s, Player $p, Node $box): bool
+    public static function build(Context $c, AVPlayerViewController $s, DesktopPlayback $p, Node $box): bool
     {
         $i = $s->interactive;
         if ($i === null) {
@@ -45,7 +45,7 @@ final class MediaPlayerInteractive
         $c->runtime?->askWindow('buttons', false); // hidden with the title bar (hideUI)
         $c->runtime?->askWindow('fixedSize', !$s->fullScreen()); // IINA's windowWillResize: the size it has
         [$vw, $vh] = $p->size();
-        [$x0, $y0, $fw, $fh] = self::frame($c->width, $c->height, MediaPlayer::shownAspect($p) ?? ($vw / $vh));
+        [$x0, $y0, $fw, $fh] = self::frame($c->width, $c->height, DesktopPlayerWindow::shownAspect($p) ?? ($vw / $vh));
         $c
             ->column()
             ->absolute()
@@ -55,7 +55,7 @@ final class MediaPlayerInteractive
             ->background(0x000000)
             ->shadow(0, 0, 10, 0, 0x000000, 0.5);
         $c->end(); // its NSShadow, under the picture
-        $c->movie($p)->absolute()->left($x0)->top($y0)->size($fw, $fh);
+        $s->videoView()->render($c, Declarative\Env::root($c))->absolute()->left($x0)->top($y0)->size($fw, $fh);
 
         $rect = $i['rect'];
         [$bx, $by, $bw, $bh] = self::box($rect, $vw, $vh, $fw, $fh);
@@ -96,7 +96,7 @@ final class MediaPlayerInteractive
         $c->end();
         $c->end();
         if ($chosen !== null) { // IINA's predefinedAspectValueAction: the largest box of the ratio, centered
-            $a = MediaPlayerState::ratio(self::RATIOS[$chosen]);
+            $a = AVPlayerViewController::ratio(self::RATIOS[$chosen]);
             [$cw, $ch] = ($vw / $vh) > $a ? [$vh * $a, (float) $vh] : [(float) $vw, $vw / $a];
             $s->interactive = ['aspect' => $chosen, 'rect' => [($vw - $cw) / 2, ($vh - $ch) / 2, $cw, $ch]] + $i;
             $c->runtime?->changed();
@@ -166,7 +166,7 @@ final class MediaPlayerInteractive
      * chooses the box from where it went down to where it is, the pointer
      * kept on the picture. Whether it was taken.
      */
-    public static function input(MediaPlayerState $s, InputEvent $e, int $vw, int $vh, float $fw, float $fh): bool
+    public static function input(AVPlayerViewController $s, InputEvent $e, int $vw, int $vh, float $fw, float $fh): bool
     {
         $i = $s->interactive;
         if ($i === null || $e->button !== 0) {

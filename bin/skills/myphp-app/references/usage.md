@@ -121,6 +121,41 @@ return fn() => VStack(spacing: 12)(
 )->padding(16);
 ```
 
+## VideoPlayer and AVPlayer
+
+`AVPlayer` is the timeline, `AVPlayerItem` the media, `VideoPlayer` the view. Use the [generated video declarations](api/video.md) for argument labels. Store the player in app state. Never instantiate it per frame, never poll `currentTime()` in a view builder and never call `open()` on an `AVPlayer`.
+
+```php
+$player = new AVPlayer();
+$start = static function (string $url) use ($player) {
+    $player->replaceCurrentItem(with: new AVPlayerItem(url: $url));
+    $player->seek(to: new CMTime(seconds: 12, preferredTimescale: 600));
+    $player->play();
+};
+$view = fn() => VideoPlayer(player: $player)(fn() => Text('Preview'))
+    ->frame(height: 220)
+    ->onDisappear(fn() => $player->pause());
+```
+
+`rate = 0` pauses, `rate = 1.5` starts at 1.5×; `play()` uses `defaultRate`. `isMuted` retains `volume` (0–1). Read `timeControlStatus` (`AVPlayerTimeControlStatus::playing`, `paused`, `waitingToPlayAtSpecifiedRate`), `status`, `error` and `currentItem?->duration` / `presentationSize`. An indefinite `CMTime` has `isIndefinite` true. The `videoOverlay:` builder is for inline content; use `->showsPlaybackControls(false)` for custom controls. Phone full screen is native. Only pass an AVPlayer or null, never a decoder or desktop controller.
+
+A mounted `VideoPlayer` supports `->playbackControls(fn(AVPlayer $p) => …)` (MyPHP extension). Provide a fullscreen exit in a custom bar; assign `$player->isFullScreen` to enter or leave. `->entersFullScreenWhenPlaybackBegins(true)` and `->exitsFullScreenWhenPlaybackEnds(true)` default off. Standard phone full screen uses native controls; custom bars and overlays remain on the native surface during rotation.
+
+```php
+$view = fn() => VideoPlayer(player: $player)
+    ->onReceive(NotificationCenter::default()->publisher(
+        for: AVPlayerItem::didPlayToEndTimeNotification, object: $player->currentItem,
+    ), perform: static function (Notification $note) use ($player) {
+        if ($note->object === $player->currentItem) {
+            $player->seek(to: CMTime::zero());
+        }
+    });
+```
+
+A null object filter matches all senders. `addBoundaryTimeObserver(forTimes: [new CMTime(seconds: 5)], queue: null, using: $action)` registers crossings, not seeks. Remove its token when done. For playlists pass `new AVQueuePlayer(items: $items)` directly to `VideoPlayer`. Append with `insert($item, after: null)`; clear with `removeAllItems()`. A queue replacement with null advances only one item. Retain `new AVPlayerLooper(player: $queue, templateItem: $item)` to repeat a whole item. No promise of gapless playback.
+
+Use `new AVPlayerItem(asset: new AVURLAsset(url: $url))` to share a source. In a task after preparation, load `$item->asset->loadMediaSelectionGroup(for: AVMediaCharacteristic::audible)` or `::legible`; null means no group. Pass a playable member to `$item->select($option, in: $group)`. Use `new AVPictureInPictureController(playerLayer: new AVPlayerLayer(player: $player))` only with a mounted view. Check `isPictureInPictureSupported()` and `isPictureInPicturePossible` on user action. Android opts in via `android.pictureInPicture`, iOS via justified `ios.infoPlist.UIBackgroundModes` audio. `AVAudioSession::sharedInstance()` is iOS only. See `docs/ui/video.md` for limits.
+
 ## Verification discipline
 
 Inspect relevant files and exact APIs once, then implement the requested behavior. Verify analyze, real headless interactions and native screenshot after edits. Test normal and invalid actions, public API contracts, state changes outside the UI, empty/dynamic data and selection, not just the initial screenshot. Fix a specific observed failure and repeat affected checks. Once the acceptance criteria and all required checks pass, report actual evidence rather than adding speculative changes. A successful compile, model claim or headless test alone is not device verification.

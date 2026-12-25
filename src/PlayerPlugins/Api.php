@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\PlayerPlugins;
 
 use MyPHP\Logger;
-use MyPHP\UI\MediaPlayerState;
+use MyPHP\UI\AVPlayerViewController;
 
 /**
  * What IINA's APIs of a plugin share (JavascriptAPI): its instance and
@@ -20,7 +20,7 @@ abstract class Api
     ) {}
 
     /** The player of the instance (none for a global one's: its APIs have none). */
-    protected function player(): MediaPlayerState
+    protected function player(): AVPlayerViewController
     {
         return $this->instance->player ?? throw new PluginError('This API is only available in a player instance');
     }
@@ -105,7 +105,7 @@ abstract class Api
         $this->require(Plugin::FILE_SYSTEM);
         $abs = $path;
         if (str_starts_with($path, '@current/')) {
-            $film = $this->instance->player?->player;
+            $film = $this->instance->player?->engine;
             if ($film === null || $film->remote()) {
                 $this->fail('@current is unavailable when no file playing');
             }
@@ -137,7 +137,7 @@ abstract class Api
     private function trackPath(string $path, string $type): string
     {
         $id = (int) basename($path);
-        $p = $this->player()->player;
+        $p = $this->player()->engine;
         $tracks = match ($type) {
             'video' => [$p?->videoTrack()],
             'audio' => $p?->audioTracks() ?? [],

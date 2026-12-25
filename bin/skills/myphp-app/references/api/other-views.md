@@ -1,6 +1,6 @@
 # other-views
 
-Generated for MyPHP 1.220.0. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
+Generated for MyPHP 2.0.0. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
 
 ## Global functions (`src/UI/Declarative/declarations.php`)
 - `function Accordion(mixed &$selection = D\Accordion::UNBOUND, bool $exclusive = true): D\Accordion;` — An accordion of DisclosureGroups in a bordered box, optionally keeping only one open at a time ($exclusive).
@@ -52,7 +52,6 @@ Generated for MyPHP 1.220.0. Do not edit generated declarations. `D\` = `MyPHP\U
 - `function TimelineView(bool $paused = false, array|Closure|null $explicit = null): D\TimelineView;`
 - `function Toast(string $title, ?string $systemImage = null, ?string $subtitle = null): D\Toast;` — Floating Toast notification pill (SF symbol badge + title + optional subtitle).
 - `function UpdateCapsule( string $version, string $status = 'available', float $progress = 0.0, ?Closure $onAction = null, mixed $tint = null, ?string $actionTitle = null, int $size = 0, ?string $store = null, mixed &$automaticUpdates = D\UpdateCapsule::UNBOUND, ): D\View;`
-- `function VideoPlayer(MyPHP\UI\MediaPlayerState|MyPHP\Media\MobilePlayer $player, ?MyPHP\UI\MediaPlayerOptions $options = null): D\Representable;` — A film and its controls, taking the room it is given, as SwiftUI's VideoPlayer(player:).
 - `function ViewThatFits(?Axis $in = null): D\ViewThatFits;` — ViewThatFits, as SwiftUI's: renders the first candidate view that fits the available space.
 - `function WindowDragGesture(): WindowDragGesture;`
 - `function ZoomableView(float $minScale = 1.0, float $maxScale = 4.0): D\ZoomableView;` — A zoomable, pannable container (double-tap to zoom in/out, drag to pan), as Flutter's InteractiveViewer.

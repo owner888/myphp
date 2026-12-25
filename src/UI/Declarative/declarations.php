@@ -713,6 +713,28 @@ enum DatePickerComponents
 class_alias(D\View::class, 'View');
 class_alias(\MyPHP\Device::class, 'Device');
 class_alias(\MyPHP\DeviceType::class, 'DeviceType');
+class_alias(\MyPHP\Foundation\NotificationCenter::class, 'NotificationCenter');
+class_alias(\MyPHP\Foundation\Notification::class, 'Notification');
+class_alias(\MyPHP\Media\AVMediaCharacteristic::class, 'AVMediaCharacteristic');
+class_alias(\MyPHP\Media\AVMediaSelectionGroup::class, 'AVMediaSelectionGroup');
+class_alias(\MyPHP\Media\AVMediaSelectionOption::class, 'AVMediaSelectionOption');
+class_alias(\MyPHP\Media\AVMediaSelection::class, 'AVMediaSelection');
+class_alias(\MyPHP\Media\AVAudioSession::class, 'AVAudioSession');
+class_alias(\MyPHP\Media\AVAudioSessionCategory::class, 'AVAudioSessionCategory');
+class_alias(\MyPHP\Media\AVAudioSessionMode::class, 'AVAudioSessionMode');
+class_alias(\MyPHP\Media\AVAsset::class, 'AVAsset');
+class_alias(\MyPHP\Media\AVURLAsset::class, 'AVURLAsset');
+class_alias(\MyPHP\Media\AVQueuePlayer::class, 'AVQueuePlayer');
+class_alias(\MyPHP\Media\AVPlayerLooper::class, 'AVPlayerLooper');
+class_alias(\MyPHP\Media\AVPlayerLooperStatus::class, 'AVPlayerLooperStatus');
+class_alias(\MyPHP\Media\AVPlayerLayer::class, 'AVPlayerLayer');
+class_alias(\MyPHP\Media\AVPictureInPictureController::class, 'AVPictureInPictureController');
+class_alias(\MyPHP\Media\AVPlayer::class, 'AVPlayer');
+class_alias(\MyPHP\Media\AVPlayerItem::class, 'AVPlayerItem');
+class_alias(\MyPHP\Media\AVPlayerStatus::class, 'AVPlayerStatus');
+class_alias(\MyPHP\Media\AVPlayerItemStatus::class, 'AVPlayerItemStatus');
+class_alias(\MyPHP\Media\AVPlayerTimeControlStatus::class, 'AVPlayerTimeControlStatus');
+class_alias(\MyPHP\Media\CMTime::class, 'CMTime');
 class_alias(\MyPHP\URLSession::class, 'URLSession');
 class_alias(\MyPHP\URLRequest::class, 'URLRequest');
 class_alias(\MyPHP\HTTPURLResponse::class, 'HTTPURLResponse');
@@ -1466,16 +1488,10 @@ function SceneView(
     );
 }
 
-/** A film and its controls, taking the room it is given, as SwiftUI's VideoPlayer(player:). */
-function VideoPlayer(MyPHP\UI\MediaPlayerState|MyPHP\Media\MobilePlayer $player, ?MyPHP\UI\MediaPlayerOptions $options = null): D\Representable
+/** SwiftUI VideoPlayer(player:videoOverlay:). Keep AVPlayer in app state; the overlay goes below the controls. */
+function VideoPlayer(?AVPlayer $player, Closure|D\View|null $videoOverlay = null): D\VideoPlayer
 {
-    if ($player instanceof MyPHP\Media\MobilePlayer) {
-        if ($options !== null) {
-            throw new InvalidArgumentException('Desktop player options are not available on a native phone surface');
-        }
-        return new D\Representable(static fn(MyPHP\UI\Context $c) => $c->movie($player), true);
-    }
-    return new D\Representable(static fn(MyPHP\UI\Context $c) => $c->mediaPlayer($player, $options), true);
+    return new D\VideoPlayer($player, $videoOverlay);
 }
 
 /** A terminal of the Terminal plugin, taking the room it is given. */

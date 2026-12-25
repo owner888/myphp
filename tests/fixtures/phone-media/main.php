@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use MyPHP\{App, Camera, PathName, Window, WindowOptions};
 use MyPHP\Audio\{Capture, CapturePermission, Recording};
-use MyPHP\Media\MobilePlayer;
 use MyPHP\UI\Content;
 
 // A stock-phone smoke test. No permission prompt, capture or network request before a tap.
@@ -12,8 +11,9 @@ class_exists(App::class) || require __DIR__ . '/../../../src/autoload.php';
 
 final class Lesson
 {
-    public MobilePlayer $player;
-    public string $tab = 'lesson', $url = '', $result = 'Ready', $state = 'Idle';
+    public AVPlayer $player;
+    public string $tab = 'lesson', $url = '', $result = 'Ready';
+    public string $modes = '';
     public ?string $picked = null;
     public ?Recording $recording = null;
     public ?Capture $input = null;
@@ -21,10 +21,13 @@ final class Lesson
 
     public function __construct()
     {
-        $this->player = new MobilePlayer();
-        $this->player->onChange(function (string $state, ?string $reason): void {
-            $this->state = $reason ?? $state;
-        });
+        $this->player = new AVPlayer();
+    }
+
+    public function open(): void
+    {
+        $this->player->replaceCurrentItem(with: new AVPlayerItem(url: trim($this->url)));
+        $this->player->play();
     }
 
     public function perform(Closure $fn): void

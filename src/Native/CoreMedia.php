@@ -10,7 +10,7 @@ use MyPHP\Media\{Packet, Track};
 use RuntimeException;
 
 /**
- * CoreMedia's C side, for playing media (Media\Player): the format of a
+ * CoreMedia's C side, for playing media (Media\DesktopPlayback): the format of a
  * track as its decoder knows it, and a packet as the sample buffer the
  * renderers take. Its pointers are of its own FFI instance: one of
  * ObjC's comes in through ptr(), and goes back through ObjC::import.

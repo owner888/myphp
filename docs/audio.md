@@ -4,7 +4,9 @@
 
 iOS uses the `Playback` audio session for native audio, video and the PCM mixer, so the Ring/Silent switch does not mute them. Media volume and output routing still apply. Recording uses `PlayAndRecord`; stopping the mic restores playback if another output is active. This does not enable background playback.
 
-`Audio::openStream($url)` on phones and Android local `.mp3`, `.aac` and `.m4a` paths return a paused [MobilePlayer](ui/video.md); call `play()` and observe `onChange`/`onEnd`. This path streams asynchronously and does not use mixer effects, `decodeSound()` or the seekable resource decoder. Other local inputs keep the original player.
+Use [AVPlayer](ui/video.md) for network audio and Android local MP3/AAC/M4A. `new AVPlayer(url: $url)` prepares paused; call `play()` to start. No view is needed. This path does not use mixer effects or the PCM decoder.
+
+Playback sessions are managed automatically. For explicit iOS/iPadOS movie mode and activation, see [AVAudioSession](ui/video.md). To switch audio tracks, use the ready item’s `AVMediaCharacteristic::audible` group.
 
 Declare `NSMicrophoneUsageDescription` in `ios.infoPlist` and put `<uses-permission android:name="android.permission.RECORD_AUDIO" />` in `android/manifest-permissions.xml`. Rebuild. From a user action call `Capture::permission()` (NotDetermined, Restricted, Denied or Authorized). Android distinguishes a previous denial by the app's own request history; the OS may reset grants. `requestPermission()` starts the prompt; `authorize()` in a phone task waits for its result without blocking the UI. Show a settings hint when denied.
 
@@ -37,7 +39,7 @@ $hoe = Audio::decodeSound(file_get_contents(__DIR__ . '/sounds/hoe.wav')); // de
 
 $hoe->play(); // as often as it sounds, over itself
 
-$music = Audio::openStream(__DIR__ . '/sounds/spring.ogg'); // decoded as it plays
+$music = Audio::newPlayer(__DIR__ . '/sounds/spring.ogg'); // decoded as it plays
 $music->setLoop(true)->setVolume(0.6)->play();
 ```
 
@@ -163,11 +165,10 @@ starts a new player each time, so a sound plays over itself, and
 $hoe->newPlayer()->setPan(-0.4)->setSpeed(0.95 + mt_rand() / mt_getrandmax() * 0.1)->play();
 ```
 
-`Audio::openStream` decodes a file, or a seekable stream, about a second
-ahead as it plays, for music and other long audio, and
-`Audio::newPlayer` does the same with any `Decoder`. Close a stream's
-player when you are done with it: it closes the file. A sound's players
-need no closing.
+`Audio::newPlayer` decodes a local file or a `Decoder` about a second
+ahead. Close the player when finished to release the file. For a seekable
+resource use `[$decoder] = Audio::newDecoder($stream)` and pass the decoder
+to `newPlayer`; close the resource yourself after closing the player.
 
 ## Players
 

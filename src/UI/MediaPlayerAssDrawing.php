@@ -20,7 +20,7 @@ use MyPHP\Native\VectorMask;
  * display's pixels (fewer for one larger than an image may be), kept for
  * the frames it shows, and tinted as drawn.
  *
- * @internal MediaPlayer
+ * @internal DesktopPlayerWindow
  */
 final class MediaPlayerAssDrawing
 {

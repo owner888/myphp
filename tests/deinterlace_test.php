@@ -8,14 +8,14 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Media\{Matroska, Player, PlayerSettings, Track};
+use MyPHP\Media\{Matroska, DesktopPlayback, PlayerSettings, Track};
 use MyPHP\MenuItem;
 use MyPHP\Native\{CoreMedia, Deinterlacer, ObjC};
-use MyPHP\UI\{MediaPlayerMenus, MediaPlayerState};
+use MyPHP\UI\{MediaPlayerMenus, AVPlayerViewController};
 
 $settings = sys_get_temp_dir() . '/myphp-deinterlace-' . getmypid() . '.json';
 @unlink($settings);
-$s = new MediaPlayerState();
+$s = new AVPlayerViewController();
 $s->playerSettings = new PlayerSettings($settings);
 $find = function (array $items, string $id) use (&$find): ?MenuItem {
     foreach ($items as $it) {
@@ -95,12 +95,12 @@ if (PHP_OS_FAMILY === 'Darwin') {
     );
 
     // The player's: on for this film and the next; the picture given again.
-    Player::$autoLoad = [0, '', '', false];
-    $s->setPlayer($p1 = new Player(__DIR__ . '/testdata/clip.mkv'));
+    DesktopPlayback::$autoLoad = [0, '', '', false];
+    $s->installPreparedItem($p1 = new DesktopPlayback(__DIR__ . '/testdata/clip.mkv'));
     check($p1->deinterlaced(), 'the player deinterlaces');
     $p1->seek(0.5);
     check(abs($p1->time() - 0.5) < 0.05, 'a seek, its frames decoded here');
-    $s->setPlayer($p2 = new Player(__DIR__ . '/testdata/clip.mp4'));
+    $s->installPreparedItem($p2 = new DesktopPlayback(__DIR__ . '/testdata/clip.mp4'));
     check($p2->deinterlaced(), 'kept for the next film, as mpv\'s option');
     $s->setDeinterlace(false);
     check(!$p2->deinterlaced(), 'off');

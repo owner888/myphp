@@ -6,7 +6,7 @@ namespace MyPHP\PlayerPlugins;
 
 use Closure;
 use MyPHP\Logger;
-use MyPHP\UI\MediaPlayerState;
+use MyPHP\UI\AVPlayerViewController;
 
 /**
  * IINA's iina.global of a plugin's global instance (its controller):
@@ -19,7 +19,7 @@ use MyPHP\UI\MediaPlayerState;
 final class GlobalApi extends Api
 {
     public readonly MessageHub $hub;
-    /** @var array<int, MediaPlayerState> */
+    /** @var array<int, AVPlayerViewController> */
     private array $players = [];
     private int $counter = 0;
 
@@ -73,7 +73,7 @@ final class GlobalApi extends Api
             is_int($target) => array_filter([$this->players[$target] ?? null]),
             default => array_filter(
                 Plugins::players(),
-                fn(MediaPlayerState $s) => ($s->managedLabel ?? $s->logName()) === $target,
+                fn(AVPlayerViewController $s) => ($s->managedLabel ?? $s->logName()) === $target,
             ), // the label its messages came with
         };
         foreach ($players as $s) {

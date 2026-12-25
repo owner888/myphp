@@ -1336,13 +1336,13 @@ same('Received URLs: https://example.com/', $right->status, 'a URL dropped is re
 
 // video: a player's window; a file the system cannot read says why (playing is tests/player_test.php's, on macOS).
 Headless::load('video');
-$s = new \MyPHP\UI\MediaPlayerState();
+$s = new \MyPHP\UI\AVPlayerViewController();
 $t = new Headless(Headless::view('video', $s), 900, 600);
 $t->frame();
 $s->open(__DIR__ . '/testdata/upright.jpg');
 $t->frame();
 check(
-    $s->player === null && $s->error !== '' && $t->byText($s->error) !== null,
+    $s->engine === null && $s->error !== '' && $t->byText($s->error) !== null,
     "a file it cannot play shows why: {$s->error}",
 );
 

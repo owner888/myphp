@@ -68,7 +68,7 @@ final class CoreApi extends Api
     public function seekTo(float $seconds): void
     {
         $s = $this->player();
-        $s->seekBy($seconds - ($s->player?->time() ?? 0.0), true);
+        $s->seekBy($seconds - ($s->engine?->time() ?? 0.0), true);
     }
 
     public function setSpeed(float $speed): void
@@ -82,7 +82,7 @@ final class CoreApi extends Api
         return array_map(fn($ch) => [
             'title' => $ch->title,
             'start' => $ch->start,
-        ], $this->player()->player?->chapters() ?? []);
+        ], $this->player()->engine?->chapters() ?? []);
     }
 
     public function playChapter(int $index): void
@@ -117,6 +117,6 @@ final class CoreApi extends Api
     /** The app's version and build, and what plays the films ("mpv" IINA's mpv's: MyPHP's player). @return array<string, string> */
     public function getVersion(): array
     {
-        return ['iina' => App::version(), 'build' => App::version(), 'mpv' => \MyPHP\Media\Player::VIDEO_OUTPUT];
+        return ['iina' => App::version(), 'build' => App::version(), 'mpv' => \MyPHP\Media\DesktopPlayback::VIDEO_OUTPUT];
     }
 }

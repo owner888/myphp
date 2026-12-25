@@ -14,7 +14,7 @@ final class CoreStatus extends Api
     public function __get(string $prop): mixed
     {
         $s = $this->player();
-        $p = $s->player;
+        $p = $s->engine;
         return match ($prop) {
             'paused' => $p !== null && !$p->playing(),
             'idle' => $p === null,

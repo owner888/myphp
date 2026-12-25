@@ -17,6 +17,20 @@ $manifest = str_replace(
 $config = $project !== '' && is_file("$project/myphp.json")
     ? json_decode(file_get_contents("$project/myphp.json"), true, flags: JSON_THROW_ON_ERROR)
     : [];
+$pip = $config['android']['pictureInPicture'] ?? false;
+if (!is_bool($pip)) {
+    Logger::error('android.pictureInPicture must be a boolean', 'build');
+    exit(1);
+}
+if ($pip) {
+    $manifest = str_replace(
+        ['<activity' . "\n", 'android:configChanges="orientation|', '<intent-filter>'],
+        ['<activity android:supportsPictureInPicture="true"' . "\n",
+            'android:configChanges="smallestScreenSize|orientation|',
+            '<meta-data android:name="myphp.pictureInPicture" android:value="true" />' . "\n            <intent-filter>"],
+        $manifest,
+    );
+}
 $hosts = $config['android']['cleartextDomains'] ?? [];
 if (!is_array($hosts) || !array_is_list($hosts)) {
     Logger::error('android.cleartextDomains must be a list of host names', 'build');

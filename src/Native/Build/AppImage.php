@@ -24,6 +24,13 @@ final class AppImage
 {
     public const MAGIC = 'MYPHPAP1';
 
+    /** Bundled desktop decoders are also needed when the app uses only SwiftUI's global aliases. */
+    public static function usesMedia(string $sources): bool
+    {
+        return str_contains($sources, 'MyPHP\\Media\\')
+            || preg_match('/\b(?:AVPlayer(?:Item|ViewController|Layer|Looper)?|AVQueuePlayer|AVURLAsset|AVPictureInPictureController|VideoPlayer)\b/i', $sources) === 1;
+    }
+
     /**
      * Strips PHP comments, docblocks and redundant horizontal whitespace while
      * keeping every newline at its exact line number (`#[Attribute]` metadata,

@@ -101,12 +101,23 @@ static NSNumber *recordingID;
 
 // The UIKit thread owns the session. Players and the mixer share it; a live mic takes precedence.
 static NSUInteger playbackUsers;
+static BOOL manualPlayback, duplexPlayback, moviePlayback;
+
+static BOOL configureAudio(BOOL recording, NSError **error) {
+    AVAudioSession *session = AVAudioSession.sharedInstance;
+    BOOL duplex = recording || duplexPlayback;
+    NSString *category = duplex ? AVAudioSessionCategoryPlayAndRecord : AVAudioSessionCategoryPlayback;
+    NSString *mode = moviePlayback && !duplex ? AVAudioSessionModeMoviePlayback : AVAudioSessionModeDefault;
+    AVAudioSessionCategoryOptions options = duplex ? AVAudioSessionCategoryOptionDefaultToSpeaker : 0;
+    return ([session.category isEqual:category] && session.categoryOptions == options && [session.mode isEqual:mode])
+        || [session setCategory:category mode:mode options:options error:error];
+}
 
 static void restoreAudio(void) {
     AVAudioSession *session = AVAudioSession.sharedInstance;
     NSError *error = nil;
     if (playbackUsers) {
-        if (![session setCategory:AVAudioSessionCategoryPlayback mode:AVAudioSessionModeDefault options:0 error:&error])
+        if (!configureAudio(NO, &error))
             NSLog(@"MyPHP: could not restore playback: %@", error);
         return;
     }
@@ -126,10 +137,7 @@ static BOOL beginAudio(BOOL input, NSError **error) {
         previousOptions = session.categoryOptions;
     }
     BOOL recording = input || pcmInput || fileRecorder != nil;
-    NSString *category = recording ? AVAudioSessionCategoryPlayAndRecord : AVAudioSessionCategoryPlayback;
-    AVAudioSessionCategoryOptions options = recording ? AVAudioSessionCategoryOptionDefaultToSpeaker : 0;
-    if ((![session.category isEqual:category] || session.categoryOptions != options || ![session.mode isEqual:AVAudioSessionModeDefault])
-        && ![session setCategory:category mode:AVAudioSessionModeDefault options:options error:error]) {
+    if (!configureAudio(recording, error)) {
         if (!pcmInput && !fileRecorder) restoreAudio();
         return NO;
     }
@@ -218,6 +226,28 @@ static NSDictionary *mediaCommand(NSDictionary *req) {
                 mediaAnswer(req[@"ticket"], @([AVCaptureDevice authorizationStatusForMediaType:AVMediaTypeAudio]), nil);
             });
         }];
+        return @{};
+    }
+    if ([op isEqual:@"sessionCategory"]) {
+        BOOL wasDuplex = duplexPlayback, wasMovie = moviePlayback;
+        duplexPlayback = [req[@"category"] isEqual:@"playAndRecord"];
+        moviePlayback = [req[@"mode"] isEqual:@"moviePlayback"];
+        NSError *error = nil;
+        if (!configureAudio(pcmInput || fileRecorder != nil, &error)) {
+            duplexPlayback = wasDuplex;
+            moviePlayback = wasMovie;
+            return mediaError(error.localizedDescription);
+        }
+        return @{};
+    }
+    if ([op isEqual:@"sessionActive"]) {
+        BOOL active = [req[@"active"] boolValue];
+        if (active != manualPlayback) {
+            NSError *error = nil;
+            if (active && !beginAudio(NO, &error)) return mediaError(error.localizedDescription);
+            if (!active) endPlayback();
+            manualPlayback = active;
+        }
         return @{};
     }
     if ([op isEqual:@"output"]) {

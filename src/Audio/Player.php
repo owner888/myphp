@@ -10,7 +10,7 @@ namespace MyPHP\Audio;
  * return the player, to chain them. A stream's player dropped while
  * paused closes; one dropped while playing plays to its end.
  */
-final class Player implements \MyPHP\MediaPlayer
+final class Player
 {
     /** @internal */
     public readonly Voice $v;

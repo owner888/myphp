@@ -6,7 +6,7 @@ namespace MyPHP\UI;
 
 use MyPHP\Clipboard;
 use MyPHP\Logger;
-use MyPHP\Media\Player;
+use MyPHP\Media\DesktopPlayback;
 use MyPHP\Native\TextRecognizer;
 
 /**
@@ -19,7 +19,7 @@ use MyPHP\Native\TextRecognizer;
  * text found; the controls hidden while text is chosen, as IINA's. Not of
  * a picture cropped or turned (the frame read is the film's own).
  *
- * @internal MediaPlayer
+ * @internal DesktopPlayerWindow
  */
 final class MediaPlayerLiveText
 {
@@ -27,7 +27,7 @@ final class MediaPlayerLiveText
     private const INSET = 14, BUTTON = 30;
 
     /** Whether text is chosen, or all shown (IINA's isActive): the controls hidden then. */
-    public static function active(MediaPlayerState $s): bool
+    public static function active(AVPlayerViewController $s): bool
     {
         $l = $s->liveText;
         return $l !== null && (($l['sel'] ?? null) !== null || ($l['all'] ?? false));
@@ -36,8 +36,8 @@ final class MediaPlayerLiveText
     /** The analysis of the frame paused at, started, read when done, forgotten where it no longer is; its view over the picture at ($px, $py), $pw by $ph. */
     public static function build(
         Context $c,
-        MediaPlayerState $s,
-        Player $p,
+        AVPlayerViewController $s,
+        DesktopPlayback $p,
         float $px,
         float $py,
         float $pw,
@@ -136,7 +136,7 @@ final class MediaPlayerLiveText
             ->role(Role::BUTTON)
             ->label('Live Text')
             ->tooltip('Live Text');
-        MediaPlayer::sf($c, 'text.viewfinder', 15, $l['all'] ? 1.0 : 0.8, 0.0, $l['all'] ? $c->theme->accent : null);
+        DesktopPlayerWindow::sf($c, 'text.viewfinder', 15, $l['all'] ? 1.0 : 0.8, 0.0, $l['all'] ? $c->theme->accent : null);
         $c->end();
         if ($c->clicked($b)) {
             $l['all'] = !$l['all'];
@@ -155,11 +155,11 @@ final class MediaPlayerLiveText
 
     /**
      * The picture's pointer at ($wx, $wy) of the window, before the
-     * picture's own (MediaPlayer): a press on a word begins choosing, a drag
+     * picture's own (DesktopPlayerWindow): a press on a word begins choosing, a drag
      * chooses on to the word under it (or nearest), a press elsewhere
      * chooses none and is the picture's. Whether it took it.
      */
-    public static function input(MediaPlayerState $s, InputEvent $e, float $wx, float $wy): bool
+    public static function input(AVPlayerViewController $s, InputEvent $e, float $wx, float $wy): bool
     {
         if ($s->liveText === null || ($s->liveText['boxes'] ?? []) === []) {
             return false;

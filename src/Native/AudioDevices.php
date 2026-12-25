@@ -13,7 +13,7 @@ use RuntimeException;
  * audioOutputDeviceUniqueID takes, and its name, as IINA's preferred audio
  * device lists them.
  *
- * @internal UI\MediaPlayerSettingsPages, Media\Player
+ * @internal UI\MediaPlayerSettingsPages, Media\DesktopPlayback
  */
 final class AudioDevices
 {

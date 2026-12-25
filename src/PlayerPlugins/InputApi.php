@@ -6,7 +6,7 @@ namespace MyPHP\PlayerPlugins;
 
 use Closure;
 use MyPHP\UI\MediaPlayerKeys;
-use MyPHP\UI\MediaPlayerState;
+use MyPHP\UI\AVPlayerViewController;
 
 /**
  * IINA's iina.input (JavascriptAPIInput, PluginInputManager): a player's
@@ -97,7 +97,7 @@ final class InputApi extends Api
      * @param array<string, mixed> $args @param ?Closure(): bool $handler
      */
     public static function handle(
-        MediaPlayerState $s,
+        AVPlayerViewController $s,
         string $input,
         int $event,
         array $args,
@@ -126,7 +126,7 @@ final class InputApi extends Api
     }
 
     /** Whether a plugin of player $s listens to $event of $input. */
-    public static function listened(MediaPlayerState $s, string $input, int $event): bool
+    public static function listened(AVPlayerViewController $s, string $input, int $event): bool
     {
         foreach ($s->plugins() as $i) {
             if (isset($i->context->input?->listeners[$input][$event])) {

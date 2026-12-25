@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\Audio;
 
 /**
- * A decoder of a stream openStream opened, which closing closes too
- *.
+ * Owns the local file opened by the mixer and closes it along with the decoder.
  * @internal
  */
 final class ClosingDecoder implements Decoder

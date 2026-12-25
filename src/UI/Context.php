@@ -800,7 +800,7 @@ final class Context
     }
 
     /**
-     * @internal UI\MediaPlayer: the keys pressed this frame that no shortcut
+     * @internal UI\DesktopPlayerWindow: the keys pressed this frame that no shortcut
      * took, offered to $take (their characters, code, modifiers, the
      * characters without the modifiers and whether the key repeats as it
      * is held); those it takes (true) taken.
@@ -814,19 +814,19 @@ final class Context
         $this->runtime?->takeKeys($take);
     }
 
-    /** @internal UI\MediaPlayer: whether the middle button clicked $n this frame. */
+    /** @internal UI\DesktopPlayerWindow: whether the middle button clicked $n this frame. */
     public function middleClicked(Node $n): bool
     {
         return $this->runtime?->middleClicked($n->id) ?? false;
     }
 
-    /** @internal UI\MediaPlayer: whether a Force Touch press went deep on $n this frame (its second stage, NSEvent's pressure). */
+    /** @internal UI\DesktopPlayerWindow: whether a Force Touch press went deep on $n this frame (its second stage, NSEvent's pressure). */
     public function forceClicked(Node $n): bool
     {
         return $this->runtime?->forceClicked($n->id) ?? false;
     }
 
-    /** @internal UI\MediaPlayer: a trackpad's pinch over $n this frame: [the magnification added, whether it began, whether it ended]; null for none. @return ?array{0: float, 1: bool, 2: bool} */
+    /** @internal UI\DesktopPlayerWindow: a trackpad's pinch over $n this frame: [the magnification added, whether it began, whether it ended]; null for none. @return ?array{0: float, 1: bool, 2: bool} */
     public function magnified(Node $n): ?array
     {
         return $this->runtime?->magnified($n->id);
@@ -7451,7 +7451,7 @@ final class Context
      * on from where it stood. Each frame of the video is a frame of the
      * window, which after() asks for as it comes due. While the desktop
      * asks for less motion, it shows its first frame and does not play.
-     * Videos have no sound; Context::movie plays films.
+     * Videos have no sound; Context::videoSurface plays films.
      */
     public function video(VideoPlayer $p, float $w = 0, float $h = 0, float $radius = 0, float $alpha = 1.0): Node
     {
@@ -7527,48 +7527,14 @@ final class Context
     }
 
     /**
-     * Shows the picture of a player (MyPHP\Media\Player) in the node's
-     * content box, fitted and centered in it, black around it. Like a web
-     * view's node, it has no size of its own and stretches across its
-     * container; it paints a hole through the window's content, the
-     * system showing the picture under it, so that what is built over it
-     * shows over the picture (controls, a title, a spinner), rounded by
-     * its radius and cut by the scroll containers and clips around it.
-     * The picture takes no pointer: the node and what is over it do, as
-     * any. It shows while a frame builds its node; one player shows in one
-     * window at a time.
-     *
-     *     $c->column()->grow(1);
-     *       $c->movie($app->player)->grow(1);
-     *       $c->row(12, 8)->absolute()->left(0)->right(0)->bottom(0); // over the picture
-     *         controls($c, $app->player);
-     *       $c->end();
-     *     $c->end();
+     * @internal The native picture under VideoPlayer; clips and controls belong to the GPU layer.
      */
-    public function movie(\MyPHP\Media\Player|\MyPHP\Media\MobilePlayer $p): Node
+    public function videoSurface(\MyPHP\Media\DesktopPlayback|\MyPHP\Native\PhonePlayback $p): Node
     {
         $n = $this->add(new Node(Node::BOX, 0, 0, 0, 0, 0, 0, null, null));
         $n->movie = $p;
         $n->self = Node::STRETCH;
         return $n;
-    }
-
-    /**
-     * A video player of the film $s plays (MediaPlayerState::open), laid
-     * out as IINA's window (UI\MediaPlayer), black before one opens: the
-     * picture, its control bar in the system's glass, the title bar over
-     * it (for a window whose title bar is hidden), the messages at the top
-     * left, the sidebar of quick settings, IINA's keys; $s keeps its state
-     * across builds (the title, the volume, the sidebar), $o leaves parts
-     * out. It fills what it is built in; the window keeps the picture's
-     * shape and hides the traffic lights with the controls.
-     */
-    public function mediaPlayer(MediaPlayerState $s, ?MediaPlayerOptions $o = null): Node
-    {
-        if ($this->nextKey === null) {
-            $this->key('media player ' . spl_object_id($s));
-        } // by its state: whatever the app builds before it, its nodes keep their ids
-        return MediaPlayer::build($this, $s, $o ?? new MediaPlayerOptions());
     }
 
     /**
@@ -7586,7 +7552,7 @@ final class Context
      * titleBarStyle 'hiddenInset', vibrancy 'sidebar'), as IINA's is, 600
      * by 480; it names the window after the page shown.
      */
-    public function mediaPlayerSettings(MediaPlayerState $s): Node
+    public function mediaPlayerSettings(AVPlayerViewController $s): Node
     {
         return MediaPlayerSettings::build($this, $s);
     }

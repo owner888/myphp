@@ -8,6 +8,24 @@ The planned real-device frame profiler is tracked in the [device performance han
 
 Keep the project's own name in source-facing documentation, examples, CLI output and diagnostics. `App::use()` reserves only `myphp`; a valid ordinary plugin name has no historical restriction. The shader compiler's internal-symbol conflict message uses MyPHP, including the exact expected diagnostic in its compressed oracle. The branding test checks tracked files and shader fixtures, while leaving legal attribution intact.
 
+## Player presentation, clocks and queues (AVPLAYER-ADVANCED)
+
+AVFoundation registers real boundary tokens. Android posts only the next deadline on the activity Looper and confirms position against MediaPlayer, resetting on a seek and cancelling on stall, pause, failure and close. The PHP peer dispatches by both peer and token so removed observers cannot receive delayed events. Desktop binds to the decoder's crossing clock. A notification uses the current item's attachment generation, not a URL. `onReceive` scopes the latest filter and callback to a view lifetime, with a weak observer in the center. Deliver natural completion before advancing the queue, checking again that a callback did not replace the item. The queue owns pending items exclusively. The looper rotates three replicas sharing one asset; it does not preload three decoders or promise gapless output.
+
+One stable inline anchor keeps view lifetime while the surface moves into a root modal. Standard phone full screen hands controls to AVKit or MediaController; custom content preserves the native output below Metal/EGL and moves only one view into the window's bounds. Android PiP requires manifest opt-in, temporarily isolates the video's surface and exempts only its player from the activity pause. iOS checks the app's audio background mode and system capability. On macOS the PiP delegate lookup must not retain the controller that unregisters itself on release. Audio-session holds are independent of automatic playback references and never supersede live input. Source metadata comes from preparation, and selectable groups belong to one output. iOS loads the group asynchronously; Android reports system audio and timed text; desktop text cues subscribe to the existing decoder clock only while selected.
+
+## One playback timeline (AVPLAYER)
+
+Keep SwiftUI's `VideoPlayer(player:videoOverlay:)` separate from `AVPlayer` and its current `AVPlayerItem`. Only `AVPlayer` or null may be passed to the view. `Media\DesktopPlayback` and `Native\PhonePlayback` are internal peers. The full desktop `AVPlayerViewController` installs its preloaded item in the same timeline and renders VideoPlayer with its bar hidden. Decoder events and exact desktop boundary observers detach on replacement, with boundary tokens rebound to the new clock. Embedded players open only the selected file; the desktop window alone discovers subtitle sidecars. Network audio uses AVPlayer, while local mixer voices take a decoder or local file in `Audio::newPlayer`. Preparation runs in the host's task when ready, JNI commands on the main stack. A generation per replacement rejects stale loads, errors and timer replies. Ownership is weak from the item and from the native event callbacks. Changing the item does not carry a pending seek to the next timeline. Duration can be indefinite. Property hooks wake views for metadata, buffering, errors and playback; the visible scrubber owns a removable time observer instead of asking a native position every frame. There is no polling timer while paused or when no one subscribes.
+
+On iOS, place the video below the existing transparent Metal view and defer just its overlay subtree to that pass. A ZStack alone previously hid the controls behind the video. On Android, use the existing EGL alpha channel with an RGBA holder at media-overlay order, the decoder surface below, and the display list's video hole to clip it. The app's buttons receive touches in inline mode; native controls are full-screen only. Clear the EGL content for native full screen and redraw on return. Desktop keeps the renderer placement or frame path. None of these sends decoded video through the control bridge.
+
+## Native mobile HDR (PHONE-HDR)
+
+Send the original stream to the native player. AVPlayer already carries Dolby Vision samples and opts into HDR on its inline layer: a baseline run reported `high`, while explicitly assigning `automatic` changed it to `automatic`. Leave the inline layer alone. Keep per-frame metadata enabled and request high range only on the AVKit controller (iOS 26+). Do not change the Metal UI or reinterpret the transfer function. Android's TextureView can tone-map to SDR. The initial implementation used a clipped texture while partially visible, because a parent clip alone cannot reliably crop a second surface. The shared player now clips through the EGL layer instead, keeping the direct SurfaceHolder path even during a scroll. The player, timeline and audio focus outlive output changes.
+
+`AVPlayer::availableHDRModes()` is an on-demand capability query before or during playback, not a stream classifier. It does not start the event drain. On Apple, gate the mode mask with current eligibility; the older mask is still the public per-format query. On Android, report the active display's types, not the profiles of an assumed decoder. An HDR display, RPU presence, playback progress or the HLG base of a Profile 8.4 stream alone cannot demonstrate Dolby Vision output. Repackage the launchers; the embedded PHP binaries did not change.
+
 ## Back requests, playback sessions and photo output (PHONE-220)
 
 `navigationBarBackButtonHidden` recorded a wrapper that no renderer consumed. Read the active route's preferences after building its page, requesting a new bar pass only when the hidden flag changes. The entry keeps flags, never a callback retaining the app. A user Back from the bar, a committed edge gesture, a history control or the key path is delivered to the current page in a task. While the handler waits, additional requests are consumed. Direct history operations remain independent, so accepting a confirmation can pop once. Without a handler the root leaves Android Back to its existing host chain.
@@ -38,7 +56,7 @@ The v1.219.0 release runner saw only `first` where the test expected `first, thi
 
 ## Mobile media, capture, bars and app code (PHONE-MEDIA-01)
 
-Desktop `Media\Player` needs its own platform reader, renderers and clock; a decoder name in a phone backend does not provide them. Keep `Media\MobilePlayer` separate and share `VideoPlayer()` placement with the painter's video rectangles. AVPlayerLayer/TextureView receive frame and clip, not pixel buffers across FFI. The system owns the network, decoding and playback clock. Each open gets a new ID; queued results cannot address a later lesson. In the first simulator trial, MP4 finished but the next video-only HLS stayed at the seek time, despite receipt of every segment. The controller had been replaced without a view change: AVPlayer's new layer was never attached. Explicitly invalidate the window on open, including reopen, and start preroll without waiting for a seek completion. Keep controls beside the native surface. Full screen requests landscape and restores the old orientation or policy; the OS can refuse.
+The phone backend receives frame and clip, not pixel buffers across FFI. The system owns the network, decoding and playback clock. Each open gets a new ID; queued results cannot address a later lesson. In the first simulator trial, MP4 finished but the next video-only HLS stayed at the seek time, despite receipt of every segment. The controller had been replaced without a view change: AVPlayer's new layer was never attached. Explicitly invalidate the window on open, including reopen, and start preroll without waiting for a seek completion. Full screen requests landscape and restores the old orientation or policy; the OS can refuse.
 
 Camera, permission and file-recording replies share a small control queue. Native producers marshal back to the UI queue, signal the existing host, and the waiting task resumes only through `RunLoop::await`. A camera result is a temporary file, not a frame-sized string. The Android camera provider exposes only one random, revocable output URI. Re-encode off the UI thread on the system pool. PCM capture is separate from AAC file capture: Android reads AAudio with timeout zero, iOS uses the existing main-run-loop AudioQueue with an active recording session. The single microphone is exclusive. Only projects declaring microphone use may request it. HTTP exceptions are explicit per host, not a global cleartext opt-in.
 
@@ -3731,7 +3749,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
 
 ## Video, decoded and shown by the system (v1.33)
 
-- **The pipeline.** `Media\Player` reads a file's packets in PHP and
+- **The pipeline.** `Media\DesktopPlayback` reads a file's packets in PHP and
   gives them, encoded, to the system, which decodes and plays them on
   threads of its own: an `AVSampleBufferDisplayLayer` the video (shown by
   the window server, no frame of it through PHP or myphp's renderer), an
@@ -3768,7 +3786,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
   time, not the keyframe. Another audio track is a seek to where the
   player is. Matroska leaves out the frames of the cue's cluster before
   the cue, where a cluster holds several.
-- **The picture in the UI.** `Context::movie` paints a hole as a web
+- **The picture in the UI.** `Context::videoSurface` paints a hole as a web
   view's node does (`Painter::nativeHole`, shared): the window puts the
   player's layer, in a view of its own that clips it, under the native
   view where the frame showed the node (`Window::placeVideos`, without
@@ -3938,11 +3956,9 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
 
 ## A video player for apps; the picture's aspect, crop and rotation; the sound's delay (v1.38)
 
-- **`Context::mediaPlayer(Player, MediaPlayerState, ?MediaPlayerOptions)`**
-  builds what the `video` example built, for any app (`UI\MediaPlayer`):
-  the picture, the title bar, the control bar, the messages, the sidebar
-  of quick settings, IINA's keys; the options leave the title bar, the
-  messages, the sidebar or the keys out. `MediaPlayerState` keeps what
+- **`AVPlayerViewController::view()`** builds the desktop window of the
+  `video` example (`UI\DesktopPlayerWindow`): the picture, title bar, control bar,
+  messages, quick settings and keys. The controller keeps what
   lasts across builds (the title, the volume, which a player built next
   takes, whether the subtitles show, the sidebar's tab, what failed) and
   does what the controls do, telling it as IINA's messages do, for an
@@ -3981,7 +3997,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
 
 ## The wheel, going on from where a film was left (v1.39)
 
-- **The wheel over the picture** (`UI\MediaPlayer`), as IINA's: taken as
+- **The wheel over the picture** (`UI\DesktopPlayerWindow`), as IINA's: taken as
   it comes (`Node::handleInput`, `InputEvent::SCROLL`), up and down the
   volume (200 points all of it), across a seek (a tenth of a second a
   point), the seeks at most one a tenth of a second, what the wheel moved
@@ -3990,7 +4006,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
 - **Where films were left** (`Media\PlaybackPositions`, `Player::path`):
   by the file's path in a JSON file (playback-positions.json in the
   app's user data), written through a temporary one, the most recent 500
-  kept. The player (`MediaPlayerOptions::$resume`, on by default) goes
+  kept. The player (`resumeLastPosition`, on by default) goes
   on from where a film was left when it is more than 5 s in and before
   its last 5, telling it; it notes where it is every 10 s of playing, at
   a pause and when another player comes, and forgets a film played to
@@ -3998,12 +4014,12 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
 
 ## The playlist, picture in picture (v1.40)
 
-- **The state opens films.** `MediaPlayerState::open($path)` makes the
-  player of a film (`setPlayer` takes one the app made), and
-  `Context::mediaPlayer($state, $options)` builds over the one it plays:
+- **The state opens films.** `AVPlayerViewController::open($path)` makes the
+  player of a film (the controller reuses a preloaded decoder), and
+  `$controller->view()` builds over the one it plays:
   going to another film is the player's own (the playlist, the next at
   an end), the app's code a call. A player taken is gone back to where it
-  was left at the first build with it, which knows the options.
+  was left at the first build with it, which knows the window settings.
 - **The playlist** (`Media\Playlist`): the films of the opened film's
   folder (`Playlist::folder`, their names in Finder's order:
   `strnatcasecmp`, episode 2 before episode 10), the one playing, next
@@ -4108,12 +4124,12 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
   chapter, the one playing marked, the title (or "Chapter n", n from 0
   as IINA counts) over "start → next start", the last's "End"; lines
   between and below; a double click goes to it and plays
-  (`MediaPlayerState::playChapter`, IINA's `playChapter`). IINA writes
+  (`AVPlayerViewController::playChapter`, IINA's `playChapter`). IINA writes
   "Chapter" and "End" in English whatever the language; the strings here
   are translated. The progress bar has no chapter marks: IINA's
   `showChapterPos` is off by default. With the sidebar open, which
   chapter plays is part of the look that asks for a frame.
-- **The loop** (`MediaPlayerState::$loop`, `nextLoop`): IINA's button
+- **The loop** (`AVPlayerViewController::$loop`, `nextLoop`): IINA's button
   goes off, the file (`repeat.1`), the playlist (`repeat`), off, in the
   accent while on. The file's plays the film again at its end; the
   playlist's goes from the last to the first at an end and for Cmd+Right
@@ -4131,7 +4147,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
   IINA's SleepPreventer (its default: the screen saver off, sound alone
   too), ended as it pauses, ends or fails, and with the player;
   `pmset -g assertions` lists it as "Playing <file>". `Player::setKeepAwake`
-  turns it off, as `MediaPlayerOptions::$keepAwake` (on) asks.
+  turns it off, as `preventScreenSaver` (on) asks.
 - **Trap: the pointer shown in full screen.** A cursor of `Cursor::None`
   was a transparent NSCursor set once, as the shape changed: in a full
   screen window AppKit set its own back, and the pointer showed over the
@@ -4324,14 +4340,14 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
   of sound changed, a delay set, play() after the end) goes by go(),
   which tells nothing.
 - **Keyframe seeks** (`seek($s, exact: false)`), as mpv's (IINA's arrow
-  keys, buttons and wheel, `MediaPlayerState::seekBy`): the source goes
+  keys, buttons and wheel, `AVPlayerViewController::seekBy`): the source goes
   to the keyframe at or before the time as ever; behind, that one; ahead,
   the packets are read on to the first keyframe at or after it, kept
   (`$ahead`, which the next packets come from) but for the video before
   it, so it shows at once and nothing is decoded unseen. None ahead (past
   the last): to the time itself, as mpv goes to the end. Exact stays the
   default, the bar's (IINA's slider seeks exactly).
-- **Now Playing** (`Native\NowPlaying`, `MediaPlayerOptions::$nowPlaying`):
+- **Now Playing** (`Native\NowPlaying`, `useMediaKeys`):
   IINA's NowPlayingInfoManager and RemoteCommandController. One for the
   process: the state that showed it last takes the commands (play,
   pause, the two, stop, next, previous, 15 s either way exactly, the
@@ -4353,7 +4369,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
   the packets' only when it has none, and the frame showing is found a
   quarter of a frame early let pass, else 0.083 reads as the frame
   before 0.0833 and a step stands still.
-- **Snapshots** (`Player::snapshot`, `MediaPlayerState::screenshot`, ⌘S):
+- **Snapshots** (`Player::snapshot`, `AVPlayerViewController::screenshot`, ⌘S):
   the display layer's video renderer gives the pixel buffer it shows
   (`copyDisplayedPixelBuffer`, macOS 14.4), made a PNG by CoreImage and
   NSBitmapImageRep; no decoder of our own. Only of a layer on screen:
@@ -4399,7 +4415,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
   the main thread after a film opens (some 5 ms each: IINA's thread),
   each right after the window presents a frame (`Runtime::afterFrame`),
   where the next frame has the most time, or 20 ms on when it draws none;
-  the state's once all are (`MediaPlayerState::$thumbnails`,
+  the state's once all are (`AVPlayerViewController::$thumbnails`,
   `thumbnailAt`: the one before the first at or after the time). Over the
   bar of the time: the time there (its chapter's title above it) in glass
   5 points above the bar, the thumbnail 5 above that, round by 4, ringed
@@ -4432,7 +4448,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
   timer of its own, as a subtitle's change does, so it is told within a
   few milliseconds. One that seeks (a loop back) ends the round: the
   boundaries after it were not played past.
-- **The A-B loop** (`MediaPlayerState::abLoop`, ⌘L, mpv's ab-loop of
+- **The A-B loop** (`AVPlayerViewController::abLoop`, ⌘L, mpv's ab-loop of
   IINA's): A where it plays, then B there (the earlier of the two A, it
   loops at once from A when B is where it plays), then none, each told as
   IINA's OSD tells it. B is a boundary that seeks to A. The points show
@@ -4467,7 +4483,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
   element's head here, and the bytes of the block it reads) is asked before next(),
   which returns null for what is not here yet as for the end; the
   player's feed stops there and goes on as it comes. Opening a film over
-  HTTP reads its header and cues, waiting: `MediaPlayerState::open` does
+  HTTP reads its header and cues, waiting: `AVPlayerViewController::open` does
   it in a fiber of its own (App::go), the window going on, IINA's
   "Opening stream…" in the middle meanwhile.
 - **Paused for the cache** (mpv's paused-for-cache, the buffering event):
@@ -4833,12 +4849,12 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
   (a buffer's input or text area). The token field keys its input
   `input`, as the reference implementation's: its chips before it, keyed, no longer took no
   place. The subtitles' overlays and the sidebars stay keyed, and
-  `Context::mediaPlayer` keys its player by its state.
+  `AVPlayerViewController::view()` keys its player by its state.
 
 
 ## The ad's countdown (v1.54)
 - **The indicator counts the ad down** (`Player::__construct`'s
-  `$waiting`, `MediaPlayerState::$adOver`): opening a web page's video
+  `$waiting`, `AVPlayerViewController::$adOver`): opening a web page's video
   after an ad (`YtDlp::wait`), "Skipping ad… 13s", a frame each second,
   then IINA's "Opening stream…". IINA shows only that (mpv logs "Waiting
   N seconds for the stream to become available"): a wait of seconds
@@ -5057,8 +5073,8 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
   software decoders dropped, the next packet decoded the other way), the
   thumbnails' decoder goes, and the film seeks exactly to where it is,
   its frames from the keyframe decoded again. The choice is the player
-  state's, of this film and the next (`MediaPlayerState::$hardwareDecoding`,
-  applied in `setPlayer` as the volume and the equalizer are). The switch
+  state's, of this film and the next (`AVPlayerViewController::$hardwareDecoding`,
+  applied in `installPreparedItem` as the volume and the equalizer are). The switch
   says how the film decodes (`hardwareDecoding()`: H.264 and HEVC only
   on the system's here, AV1 without its decoder only in software) and
   moves only where both ways do (`decodingSwitchable`: AV1, libdav1d
@@ -5068,7 +5084,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
 
 - **Online subtitles are IINA's of OpenSubtitles** (`Media\OpenSubtitles`,
   its REST API as IINA's OpenSubClient and OpenSub.Fetcher use it): the
-  subtitles tab's Search Online (`MediaPlayerState::searchOnlineSubtitles`,
+  subtitles tab's Search Online (`AVPlayerViewController::searchOnlineSubtitles`,
   in a fiber, the requests on CurlLoop) says "Finding online subtitles…"
   until it ends, logs in with the settings' account first (once a
   process, its password the Keychain's; none stored, none), asks for the
@@ -5110,7 +5126,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
   (`OpenSubtitles::KEY`, the developer's): an app built has it, where
   anyone can read it out of the bundle, as of any client (IINA keeps its
   own reversed in OpenSubClient); reversed, a search of the source for
-  keys does not find it. `MediaPlayerOptions::$openSubtitlesKey` gives an
+  keys does not find it. `AVPlayerViewController::$openSubtitlesKey` gives an
   app's own (null: myphp's; '': none, the button disabled). The
   User-Agent is "MyPHP" (IINA's "IINA v<version>"). TMDB's key is the
   developer's too, kept so (`Tmdb::KEY`).
@@ -5129,7 +5145,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
   picture takes the wheel for the volume (its handleInput, given the
   events before the frame's hit test), so a list over it lets the wheel
   through as a sidebar does: the list's box of the last frame
-  (`MediaPlayer::over`) is where the picture leaves the wheel alone.
+  (`DesktopPlayerWindow::over`) is where the picture leaves the wheel alone.
 - **Trap: the size of a file PHP looked at before is its stat cache's.**
   `OpenSubtitles::hash` read a file rewritten in the test at its old
   size; it clears the cache of the path first (a film still being
@@ -5191,7 +5207,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
   the one clicked stays marked until the page is scrolled again (a page
   that ends before the section reaches the band marked its last).
 - **Trap: window asks made between frames were lost.** The runtime's
-  asks start empty with each frame; `MediaPlayerState` keeps those of an
+  asks start empty with each frame; `AVPlayerViewController` keeps those of an
   event (a film opened by the Finder, its end) and asks them as it
   attaches in the next frame.
 - **Trap: a test's arrow function holds a copy.** `fn(Context $c) =>
@@ -6367,8 +6383,8 @@ succeeds are told of, an empty line is none.
   PLAY; only the commands offered reach `onCommand` (0 offers play, pause
   and stop); a seek is clamped to the track, the other commands get where
   playback is, which advances at the rate while playing.
-- `control(MediaPlayer)` lets the commands play, pause, stop and seek a
-  player, `Audio\Player` implementing `MediaPlayer`, offering them on top
+- `control()` lets commands play, pause, stop and seek either an
+  `Audio\Player` or `AVPlayer`, offering these actions on top
   of the info's (seek when it knows its duration), and shows its state;
   `sync()` after the app moves it, and its end (`Player::onEnd`, new,
   called after the mix the player ended in) syncs it.
@@ -6967,12 +6983,11 @@ succeeds are told of, an empty line is none.
   `Context::clip`, `ClipPlayer`, `ClipDecoder` and `ClipFrame`), as
   the reference implementation's `ui.Video`, `VideoPlayer`, `VideoDecoder` and `VideoFrame`; the
   method no longer reads as `Node::clip`, which clips a node's children.
-- What held those names moved aside: a `Media\Player`'s film shows with
-  `Context::movie` (its node's `$movie`), and the player laid out as
-  IINA's is `UI\MediaPlayer` with its `MediaPlayer…` classes, built by
-  `Context::mediaPlayer`, `mediaPlayerSettings`, `mediaPlayerWelcome` and
-  `mediaPlayerHistory` (MoviePlayer… until v1.137, named MediaPlayer
-  then, as players are commonly called); its tests are
+- What held those names moved aside: a `Media\DesktopPlayback`'s film shows with
+  `Context::videoSurface` (its node's `$movie`), and the player laid out as
+  the full desktop app's is `UI\DesktopPlayerWindow`, built by
+  `AVPlayerViewController::view()`, `mediaPlayerSettings`, `mediaPlayerWelcome` and
+  `mediaPlayerHistory`; its tests are
   `tests/mediaplayer*_test.php` and `tests/media_*_test.php`. What they
   store (settings, history, positions) is named as it was. The sections
   above and below speak of them by their present names.
@@ -7373,15 +7388,15 @@ succeeds are told of, an empty line is none.
 - `MenuItem::$alternate`: the item shows in place of the one before it
   while Option is held (Next Frame under Step Forward, the slight
   steps); an alternate of no key takes Option's mask alone.
-- Clicks act on the player directly, or through `MediaPlayerState::perform`
+- Clicks act on the player directly, or through `AVPlayerViewController::perform`
   for what the window's frame does (the panels, full screen, the window's
-  size), which `MediaPlayer::performed` carries out as the next frame
+  size), which `DesktopPlayerWindow::performed` carries out as the next frame
   builds.
 - A key without Command or Control reaches the focused field, the text
   client or a node taking text before the menus' key equivalents
   (`performKeyEquivalent:` of the view first responder): IINA's menus
   take Space and the arrows.
-- New with them: `MediaPlayerState::jumpTo` (Jump to…, IINA's VideoTime
+- New with them: `AVPlayerViewController::jumpTo` (Jump to…, IINA's VideoTime
   read by `videoTime`), `openScreenshotFolder`, `setAspectRatio` and
   `setCropRatio` of IINA's ratios, `setSubEncoding` (the subtitle files
   read again, `Player::reloadSubtitles`, as mpv's sub-codepage and
@@ -7395,7 +7410,7 @@ succeeds are told of, an empty line is none.
 - IINA's video equalizer (SidebarVideoPane's EqualizerView): a row an
   option of mpv's brightness, contrast, saturation, gamma and hue, its
   small slider -100 to 100 filled from 0, a button back to 0. Set by
-  `MediaPlayerState::setVideoEqualizer`, told as IINA's OSD with a bar of
+  `AVPlayerViewController::setVideoEqualizer`, told as IINA's OSD with a bar of
   it (`say(…, 'eq:brightness')`), by key bindings' set, add, cycle and
   cycle-values of the five properties too, and kept from film to film,
   as mpv keeps its options.
@@ -7459,7 +7474,7 @@ succeeds are told of, an empty line is none.
   Error of the rest.
 - Audio > Audio Device: "[Autoselect device] auto" and each output as IINA
   titles mpv's devices, the player's checked; a choice is the player's
-  (`MediaPlayerState::$audioDevice`, mpv's audio-device), the settings'
+  (`AVPlayerViewController::$audioDevice`, mpv's audio-device), the settings'
   preferred device until then.
 
 ## The loading plugin (v1.138)
@@ -7499,7 +7514,7 @@ succeeds are told of, an empty line is none.
 ## assrt.net and shooter.cn (v1.139)
 
 - IINA's three sources of subtitles online (OnlineSubtitle.Providers):
-  `MediaPlayerState::PROVIDERS`, ':opensubtitles', ':assrt' and
+  `AVPlayerViewController::PROVIDERS`, ':opensubtitles', ':assrt' and
   ':shooter' by their names opensubtitles.com, assrt.net and shooter.cn;
   the settings' `onlineSubProvider` the one searched (opensubtitles.com
   at first, and of an id unknown, as IINA's). `searchOnlineSubtitles`
@@ -7507,7 +7522,7 @@ succeeds are told of, an empty line is none.
   settings'; it says "from" the source under "Finding online subtitles…"
   and "Downloading n subtitles", as IINA's OSD. `canSearchOnline` is
   whether one may: a film open, no search going, and of opensubtitles.com
-  a key (`MediaPlayerOptions::$openSubtitlesKey`); assrt.net and
+  a key (`AVPlayerViewController::$openSubtitlesKey`); assrt.net and
   shooter.cn need none.
 - assrt.net (`Media\Assrt`, as IINA's Assrt.Fetcher): sub/search of the
   file's name (`is_file`, `no_muxer`), a row each of its native name, its
@@ -7558,7 +7573,7 @@ succeeds are told of, an empty line is none.
 - A filter is mpv's string (`Media\Filter`, IINA's MPVFilter: a label,
   a name, parameters by place or by name, a lavfi's graph; the same
   whatever its parameters' order). The player's lists
-  (`MediaPlayerState::filters`, `setFilters`, `addFilter`, `removeFilter`,
+  (`AVPlayerViewController::filters`, `setFilters`, `addFilter`, `removeFilter`,
   `toggleFilter`, `filterOn`) stay as films change, as mpv's vf and af;
   the key bindings' `vf` and `af` (set, add, pre, remove, toggle, clr) set
   them. Saved filters are the settings' `savedVideoFilters` and
@@ -7586,7 +7601,7 @@ succeeds are told of, an empty line is none.
 ## Deinterlace (v1.141)
 
 - Video > Deinterlace (IINA's, mpv's deinterlace option; the key
-  bindings' `deinterlace` property): `MediaPlayerState::setDeinterlace`,
+  bindings' `deinterlace` property): `AVPlayerViewController::setDeinterlace`,
   of this player and the next, told "Deinterlace: On"; `Player::
   setDeinterlace` gives the picture again from where it is.
 - On, the video the display layer would decode is decoded here
@@ -7604,13 +7619,13 @@ succeeds are told of, an empty line is none.
 ## The interactive mode (v1.142)
 
 - Video > Crop > Custom… and Video > Delogo enter IINA's interactive
-  mode (`MediaPlayerState::enterInteractive`, IINA's
+  mode (`AVPlayerViewController::enterInteractive`, IINA's
   InteractiveModeController): the film paused (played again on leaving
   unless it was paused before), the sidebars and Live Text gone, the
   state's `interactive` holding the selection in the video's pixels
   from its top left. Without a video track, IINA's alert. Delogo while
   one is on removes it instead (`toggleDelogo`).
-- `MediaPlayer::build` gives the window to `MediaPlayerInteractive`
+- `DesktopPlayerWindow::build` gives the window to `MediaPlayerInteractive`
   then: the window's background color, no title bar, bars, subtitles or
   traffic lights; the picture 20 from the top, as large as leaves 40
   across and 108 down (NSSize.shrink), shadowed; the box over it in the
@@ -7679,7 +7694,7 @@ developer tool the third.
           $iina->menu->addItem($iina->menu->item('Say Hello', fn() => $iina->core->osd('Hello')));
       };
 
-  An `Instance` runs it for each player (`MediaPlayerState::loadPlugins`,
+  An `Instance` runs it for each player (`AVPlayerViewController::loadPlugins`,
   as IINA's PlayerCore) and the globalEntry once for the app. What the
   plugin calls back (events, menu items, timers) runs in a fiber of its
   own where the app runs, so that what IINA's promises give
@@ -7700,7 +7715,7 @@ developer tool the third.
   `set` and `command` are carried out as a key binding's at the next
   frame, beyond IINA's safe options and commands of the file system's
   permission. Its events are the player's (`PlayerPlugins\Events` of
-  `MediaPlayerState::events()`): mpv.start-file, mpv.file-loaded,
+  `AVPlayerViewController::events()`): mpv.start-file, mpv.file-loaded,
   mpv.end-file, mpv.seek, mpv.playback-restart; iina.file-started,
   iina.file-loaded, iina.window-loaded, iina.window-resized,
   iina.window-moved, iina.window-fs.changed, iina.window-main.changed,
@@ -7725,7 +7740,7 @@ developer tool the third.
   sheet), dragged into another order.
 - Subtitle providers: those of the plugins on are sources after a line
   in Find Online Subtitles From and in the settings' source
-  ("name — plugin", `MediaPlayerState::pluginProviders`); their search
+  ("name — plugin", `AVPlayerViewController::pluginProviders`); their search
   and download are the plugin's (`SubtitleApi`), the subtitles found
   listed to choose from as its desc says, the files it gives loaded.
 - `Window` tells the view's listeners it closed ('closed'), and keeps
@@ -7751,7 +7766,7 @@ the pages of its settings and help.
   posting `{"t":"post","n":name,"d":data}` gives its 'message' event.
 - `iina.overlay` (`OverlayApi`, the video-overlay permission): a page
   over the whole player window, over the picture and under the
-  controls (`MediaPlayer::pluginOverlays`), shown, hidden, faded
+  controls (`DesktopPlayerWindow::pluginOverlays`), shown, hidden, faded
   (`WebView::setAlpha`). It takes no clicks unless setClickable(true),
   and then only on its elements of `data-clickable`, whose rectangles
   its page reports as they change (`Node::hitAreas`: a node takes the
@@ -7759,7 +7774,7 @@ the pages of its settings and help.
   loads.
 - `iina.sidebar` (`SidebarApi`): a page in the player's plugins panel,
   the Info.json's sidebarTab its name. The panel
-  (`MediaPlayer::pluginsSidebar`, the toolbar's puzzle button, Plugin >
+  (`DesktopPlayerWindow::pluginsSidebar`, the toolbar's puzzle button, Plugin >
   Show/Hide Plugins Panel) shows the tab chosen in its pop-up of the
   plugins' tabs, else IINA's placeholder; `sidebar.show()` chooses the
   plugin's.
@@ -7793,7 +7808,7 @@ opening; and myphp's official plugins of PHP.
   as they go down, up, or drag; one listener of an instance for each.
   `InputApi::handle` is IINA's PluginInputManager.handle: the listeners
   of PRIORITY_HIGH or more before the player's handling (a key binding),
-  the others after, one returning true stopping it. `MediaPlayer::keys`
+  the others after, one returning true stopping it. `DesktopPlayerWindow::keys`
   and the picture's clicks go through it. The framework gives what that
   needs: `Context::keysReleased` (the keys let go, whoever has the
   focus), `Context::buttonPressed` (where a button went down on a node,
@@ -7804,7 +7819,7 @@ opening; and myphp's official plugins of PHP.
   myphp's own; its state, connections (a UUID each) and messages told;
   text sent as a binary message (IINA's). Its sockets are looked at
   every 20 ms while it listens.
-- The playlist's menu (`MediaPlayer::playlistMenu`, IINA's
+- The playlist's menu (`DesktopPlayerWindow::playlistMenu`, IINA's
   SidebarPlaylistPane.buildMenu): an entry's title, Play Next, Play in
   New Window (`MediaPlayerMenus::$playInNewWindow`, the app's), Remove; a
   URL's Open in Browser and Copy URL, a file's Move to Trash and Show in
@@ -7831,7 +7846,7 @@ opening; and myphp's official plugins of PHP.
   shown, what is thrown and what the instance logs among them
   (`Instance::$logHandler`, `$exceptionHandler`).
 - mpv's hooks of a film opening (`mpv.addHook`: on_load, on_load_fail,
-  on_preloaded; `MediaPlayerState::runHooks`): while one runs, what it
+  on_preloaded; `AVPlayerViewController::runHooks`): while one runs, what it
   gets and sets of the film is a `Media\Opening`'s (stream-open-filename,
   force-media-title, user-agent, http-header-fields, chapter-list,
   audio-add, sub-add); `Player` opens what they made of it in its place,
@@ -7839,7 +7854,7 @@ opening; and myphp's official plugins of PHP.
   on, the player's own yt-dlp is not (IINA's hasYTDL). `iina.menu-update`
   is told as the Plugin menu opens.
 - Reload All Plugins tells the plugins loaded again what was told
-  before (`MediaPlayerState::replayPluginEvents`, IINA's): the window's
+  before (`AVPlayerViewController::replayPluginEvents`, IINA's): the window's
   loading, and a film's starting and loading where one plays.
 - myphp's official plugins (plugins/), IINA's ported to PHP, their pages
   without a framework: Online Media (`io.myphp.ytdl`: pages read by
@@ -8385,7 +8400,7 @@ by default; on Linux the default is now linux, so they name darwin/arm64.
 
 ## The media player on Linux (Linux, step 4)
 
-`Media\Player` reaches the system only through `Platform\Media`
+`Media\DesktopPlayback` reaches the system only through `Platform\Media`
 (`Backend::media()`): the reader of what PHP does not read (`reader`, a
 `Platform\MediaReader`: a Source with tags, ReplayGain and cover), the
 `Platform\Renderers` that decode and play the packets on one clock
@@ -8492,10 +8507,10 @@ end; a thumbnail of 96 pixels in 5 ms.
 
 `UI\Image::symbol` draws through `Platform\Symbols` (`Backend::symbols()`:
 `exists`, `draw`), as the player's views ask whether a symbol is there
-(`MediaPlayer::firstSymbol`, `MediaPlayerSettings::has`); macOS's
+(`DesktopPlayerWindow::firstSymbol`, `MediaPlayerSettings::has`); macOS's
 `Darwin\Symbols` calls `Native\Symbols` as before. `Linux\Symbols` maps the
 SF names to freedesktop icon names (`NAMES`, from every name the core's
-views pass: the literals of MediaPlayer*.php and LogViewer.php, their
+views pass: the literals of DesktopPlayerWindow*.php and LogViewer.php, their
 "base+badge" pairs split) and draws the theme's symbolic icon with
 GTK_ICON_LOOKUP_FORCE_SIZE | FORCE_SYMBOLIC, recolored by
 `gtk_icon_info_load_symbolic`, premultiplied. Two things showed here: the

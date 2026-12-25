@@ -1,8 +1,8 @@
 <?php
 
 // A video player as IINA: a Matroska, WebM, MP4 or MOV file decoded and
-// shown by the system (Media\Player), in a window of the controls
-// Context::mediaPlayer builds over it (the title bar, the control bar,
+// shown by the system (Media\DesktopPlayback), in a window of the controls
+// AVPlayerViewController::view builds over it (the title bar, the control bar,
 // the messages, the sidebars of quick settings and of the playlist,
 // picture in picture, IINA's keys). It starts at the welcome window
 // (Context::mediaPlayerWelcome: the film to resume, the recent ones), or
@@ -24,7 +24,7 @@ declare(strict_types=1);
 use MyPHP\{App, Dialog, FileDropEvent, Menu, MenuItem, OpenDialogOptions, Theme, ThemeSource, Window, WindowOptions};
 use MyPHP\Media\{PlayerSettings, Subtitles};
 use MyPHP\Plugins\Updater\{Options, Updater};
-use MyPHP\UI\{Content, Context, MediaPlayerFilters, MediaPlayerInspector, MediaPlayerMenus, MediaPlayerState};
+use MyPHP\UI\{Content, Context, MediaPlayerFilters, MediaPlayerInspector, MediaPlayerMenus, AVPlayerViewController};
 
 // MyPHP from inside the built app, else from this checkout.
 class_exists(\MyPHP\App::class)
@@ -39,7 +39,7 @@ class_exists(\MyPHP\App::class)
  */
 final class Log
 {
-    /** @var array<int, ?\MyPHP\Media\Player> the player each state was last seen with */
+    /** @var array<int, ?\MyPHP\Media\DesktopPlayback> the player each state was last seen with */
     private static array $players = [];
     /** @var array<int, string> */
     private static array $opening = [], $error = [];
@@ -59,7 +59,7 @@ final class Log
     }
 
     /** Around a frame of a player's window: what changed, how long it took. */
-    public static function frame(MediaPlayerState $s, Closure $draw): mixed
+    public static function frame(AVPlayerViewController $s, Closure $draw): mixed
     {
         if (!self::on()) {
             return $draw();
@@ -80,7 +80,7 @@ final class Log
                 self::line("error: {$s->error}");
             }
         }
-        if ($s->player !== (self::$players[$id] ?? null)) {
+        if ($s->engine !== (self::$players[$id] ?? null)) {
             self::watch($s);
         }
         if (self::$depth === 0) {
@@ -98,9 +98,9 @@ final class Log
         }
     }
 
-    private static function watch(MediaPlayerState $s): void
+    private static function watch(AVPlayerViewController $s): void
     {
-        $p = self::$players[spl_object_id($s)] = $s->player;
+        $p = self::$players[spl_object_id($s)] = $s->engine;
         if ($p === null) {
             return;
         }
@@ -182,7 +182,7 @@ final class Log
  */
 final class Players
 {
-    /** @var array<int, array{Window, MediaPlayerState}> by window id */
+    /** @var array<int, array{Window, AVPlayerViewController}> by window id */
     private static array $players = [];
     private static ?Window $welcome = null, $history = null, $settings = null, $url = null;
     /** @var list<string> the files the Finder opens, in one go as IINA's openFile timer gathers them */
@@ -190,12 +190,12 @@ final class Players
     private static int $gathering = 0;
     /** Whether a film opened since launch (IINA's openFileCalled): the welcome window is not shown then. */
     public static bool $opened = false;
-    private static ?MediaPlayerState $settingsState = null;
+    private static ?AVPlayerViewController $settingsState = null;
 
     /** A new player's window (IINA's PlayerCore.createPlayerCore and its window). */
     private static function create(): array
     {
-        $s = new MediaPlayerState();
+        $s = new AVPlayerViewController();
         $file = \MyPHP\UI\ViewFile::of(__DIR__ . '/view.php', $s); // the player's view (hot reloaded), timed and followed by the menu's state
         $w = new Window(new WindowOptions(
             title: 'Video',
@@ -212,7 +212,7 @@ final class Players
         $w->on('fileDrop', fn(FileDropEvent $e) => self::drop($s, $e->paths));
         $id = $w->id;
         $w->on('closed', function () use ($id, $s): void {
-            $s->player?->pause();
+            $s->engine?->pause();
             unset(self::$players[$id]);
             self::syncMenu();
         });
@@ -237,7 +237,7 @@ final class Players
     private static function fresh(): array
     {
         foreach (self::$players as $p) {
-            if ($p[1]->player === null && $p[1]->opening === null) {
+            if ($p[1]->engine === null && $p[1]->opening === null) {
                 return $p;
             }
         }
@@ -279,7 +279,7 @@ final class Players
     private static function playing(string $path): ?Window
     {
         foreach (self::$players as [$w, $s]) {
-            $p = $s->player?->path();
+            $p = $s->engine?->path();
             if ($p !== null && ($p === $path || realpath($p) !== false && realpath($p) === realpath($path))) {
                 return $w;
             }
@@ -287,7 +287,7 @@ final class Players
         return null;
     }
 
-    /** Plays the first of $paths in $player, the others after it in its playlist. @param array{Window, MediaPlayerState} $player @param list<string> $paths */
+    /** Plays the first of $paths in $player, the others after it in its playlist. @param array{Window, AVPlayerViewController} $player @param list<string> $paths */
     private static function play(array $player, array $paths): void
     {
         [$w, $s] = $player;
@@ -319,10 +319,10 @@ final class Players
     }
 
     /** Dropped on a player's window: subtitle files over its film, films in it. @param list<string> $paths */
-    private static function drop(MediaPlayerState $s, array $paths): void
+    private static function drop(AVPlayerViewController $s, array $paths): void
     {
         foreach ($paths as $i => $path) {
-            if ($s->player !== null && isset(Subtitles::FILES[strtolower(pathinfo($path, PATHINFO_EXTENSION))])) {
+            if ($s->engine !== null && isset(Subtitles::FILES[strtolower(pathinfo($path, PATHINFO_EXTENSION))])) {
                 $s->loadSubtitles($path);
                 unset($paths[$i]);
             }
@@ -461,7 +461,7 @@ final class Players
             self::$settings->invalidate();
             return;
         } // a page asked of it shown (Manage Plugins…)
-        $s = self::$settingsState ??= new MediaPlayerState(); // the settings are the app's, whatever player; this one logs in to OpenSubtitles from them
+        $s = self::$settingsState ??= new AVPlayerViewController(); // the settings are the app's, whatever player; this one logs in to OpenSubtitles from them
         self::$settings = new Window(new WindowOptions(
             title: 'Settings',
             width: 600,
@@ -477,7 +477,7 @@ final class Players
     }
 
     /** A new player's window for a plugin's global instance (its createPlayerInstance). */
-    public static function forPlugin(): MediaPlayerState
+    public static function forPlugin(): AVPlayerViewController
     {
         return self::create()[1];
     }
@@ -513,7 +513,7 @@ final class Players
     private static ?\WeakReference $lastActive = null;
 
     /** The player of the window in front, null for another window. */
-    private static function front(): ?MediaPlayerState
+    private static function front(): ?AVPlayerViewController
     {
         $w = Window::focused();
         if (
@@ -616,7 +616,7 @@ App::whenReady(function () use ($argv): void {
     PlayerSettings::default()->onChange('themeMaterial', $appearance);
     // IINA's plugins, of PHP (the app's user data's "plugins"): their global instances run, the Plugin menu, Settings > Plugins.
     \MyPHP\PlayerPlugins\Plugins::configure();
-    \MyPHP\PlayerPlugins\Plugins::$newPlayer = fn(): MediaPlayerState => Players::forPlugin();
+    \MyPHP\PlayerPlugins\Plugins::$newPlayer = fn(): AVPlayerViewController => Players::forPlugin();
     \MyPHP\PlayerPlugins\Plugins::onChange(fn() => Players::pluginsChanged());
     MediaPlayerMenus::$playInNewWindow = fn(array $paths) => Players::inNewWindow($paths);
     MediaPlayerMenus::$showSettings = function (string $page): void {

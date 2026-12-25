@@ -7,7 +7,7 @@ namespace MyPHP\Media;
 use Closure;
 
 /**
- * A small picture of a film's frame (Player::thumbnail): the keyframe's
+ * A small picture of a film's frame (DesktopPlayback::thumbnail): the keyframe's
  * time, its size and its pixels, RGBA premultiplied, top row first, made
  * when first asked (one read from the thumbnails' cache decodes then).
  */

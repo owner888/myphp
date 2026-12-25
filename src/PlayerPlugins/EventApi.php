@@ -8,7 +8,7 @@ use Closure;
 
 /**
  * IINA's iina.event: on("mpv.<event>"), on("mpv.<property>.changed") and
- * on("iina.<event>") of the player (MediaPlayerState::emit), each its id,
+ * on("iina.<event>") of the player (AVPlayerViewController::emit), each its id,
  * off() by it; its listeners gone with the instance. The properties' are
  * of those MyPHP has the means to give (MpvApi::getString's).
  */

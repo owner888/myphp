@@ -1,6 +1,6 @@
 <?php
 
-// Playing media, on macOS (Media\Player): a Matroska file (H.264 with AAC)
+// Playing media, on macOS (Media\DesktopPlayback): a Matroska file (H.264 with AAC)
 // and an MP4 of the same (AVFoundation's reader), their size, duration,
 // video track and audio tracks; the clock running while it plays and holding while paused;
 // seeking, paused and playing; playing to the end, which is told; VP9 and
@@ -9,18 +9,18 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Media\{Player, Track};
+use MyPHP\Media\{DesktopPlayback, Track};
 use MyPHP\Native\ObjC;
 
 if (PHP_OS_FAMILY === 'Darwin') {
-    \MyPHP\Media\Player::$autoLoad = [0, '', '', false]; // testdata's films: no subtitle files of theirs matched (IINA's matching gives clip.mkv, first, every "clip…" one)
+    \MyPHP\Media\DesktopPlayback::$autoLoad = [0, '', '', false]; // testdata's films: no subtitle files of theirs matched (IINA's matching gives clip.mkv, first, every "clip…" one)
     /** Runs the main run loop for $seconds, as the app would: the player's timer tops up its renderers. */
     $run = function (float $seconds): void {
         $until = ObjC::msg('p:d', ObjC::cls('NSDate'), 'dateWithTimeIntervalSinceNow:', $seconds);
         ObjC::msg('v:p', ObjC::msg('p:', ObjC::cls('NSRunLoop'), 'currentRunLoop'), 'runUntilDate:', $until);
     };
     foreach (['clip.mkv', 'clip.mp4'] as $file) {
-        $p = new Player(__DIR__ . "/testdata/$file");
+        $p = new DesktopPlayback(__DIR__ . "/testdata/$file");
         same([160, 90], $p->size(), "$file: the video's size");
         same(
             ['V_MPEG4/ISO/AVC', 160, 90],
@@ -29,7 +29,7 @@ if (PHP_OS_FAMILY === 'Darwin') {
         );
         check(abs($p->duration() - 2.02) < 0.05, "$file: its duration, {$p->duration()}");
         same(['A_AAC'], array_map(fn(Track $t) => $t->codec, $p->audioTracks()), "$file: its audio track");
-        check(Player::playable($p->audioTrack()), "$file: which plays");
+        check(DesktopPlayback::playable($p->audioTrack()), "$file: which plays");
         same(0.0, $p->time(), "$file: it opens at the start, paused");
         $ticks = 0;
         $p->on('time', function () use (&$ticks) {
@@ -100,12 +100,12 @@ if (PHP_OS_FAMILY === 'Darwin') {
     foreach (['clip-subs.mkv', 'clip-subs.zh.srt'] as $f) {
         copy(__DIR__ . "/testdata/$f", "$subsDir/$f");
     }
-    $withFiles = function () use ($subsDir): Player {
-        \MyPHP\Media\Player::$autoLoad = [2, '', './*', true];
+    $withFiles = function () use ($subsDir): DesktopPlayback {
+        \MyPHP\Media\DesktopPlayback::$autoLoad = [2, '', './*', true];
         try {
-            return new Player("$subsDir/clip-subs.mkv");
+            return new DesktopPlayback("$subsDir/clip-subs.mkv");
         } finally {
-            \MyPHP\Media\Player::$autoLoad = [0, '', '', false];
+            \MyPHP\Media\DesktopPlayback::$autoLoad = [0, '', '', false];
         }
     };
     // What it tells as it changes: play and pause, the rate, where a seek went, a track; each once, when it changes.
@@ -138,7 +138,7 @@ if (PHP_OS_FAMILY === 'Darwin') {
     same(['play', 'pause'], $told, 'it tells the pause at the end too');
 
     // Frame steps (24 a second, the frames' times Matroska's milliseconds), pausing; the last at 1.958 s. A snapshot of the frame showing, as a PNG.
-    $p = new Player(__DIR__ . '/testdata/clip.mkv');
+    $p = new DesktopPlayback(__DIR__ . '/testdata/clip.mkv');
     $p->seek(1.0);
     $steps = [];
     foreach ([1, -2, -1000, 1000, -1] as $n) {
@@ -179,7 +179,7 @@ if (PHP_OS_FAMILY === 'Darwin') {
     same([160, 90], $png === null ? null : array_values(unpack('N2', $png, 16)), 'of the film\'s size');
 
     // Boundaries (at()): told as it plays past a time, within a few milliseconds; not by a seek landing past it; removed, no more.
-    $p = new Player(__DIR__ . '/testdata/clip.mkv');
+    $p = new DesktopPlayback(__DIR__ . '/testdata/clip.mkv');
     $told = [];
     $off = $p->at(1.0, function () use (&$told, &$p) {
         $told[] = round($p->time(), 3);
@@ -205,7 +205,7 @@ if (PHP_OS_FAMILY === 'Darwin') {
 
     // Thumbnails: the keyframe at or before a time, decoded by a reader and a decoder of their own: what plays stays where it is.
     foreach (['clip.mkv', 'clip.mp4', 'clip-hevc.mkv'] as $file) {
-        $p = new Player(__DIR__ . "/testdata/$file");
+        $p = new DesktopPlayback(__DIR__ . "/testdata/$file");
         $p->seek(0.4);
         $t = $p->thumbnail(1.5, 80);
         check(
@@ -228,7 +228,7 @@ if (PHP_OS_FAMILY === 'Darwin') {
 
     // VP9 and AV1, in Matroska and MP4, where this Mac decodes them in hardware (VP9 on Apple silicon, AV1 from M3): the picture plays with the sound.
     foreach (['clip-vp9.mkv', 'clip-vp9.mp4', 'clip-vp9.webm', 'clip-av1.mkv', 'clip-av1.mp4'] as $file) {
-        $p = new Player(__DIR__ . "/testdata/$file");
+        $p = new DesktopPlayback(__DIR__ . "/testdata/$file");
         if ($p->videoTrack() === null) {
             echo "  note: $file: this Mac decodes its video in no hardware, its sound plays alone\n";
             continue;
@@ -253,7 +253,7 @@ if (PHP_OS_FAMILY === 'Darwin') {
     if (($why = \MyPHP\Native\Dav1d::unavailable()) !== null) {
         echo "  skipped: AV1 in software: $why\n";
     } else {
-        $frame = function (Player $p, float $at) use ($run): ?string { // on screen, at $at: the frame's PNG
+        $frame = function (DesktopPlayback $p, float $at) use ($run): ?string { // on screen, at $at: the frame's PNG
             $win = ObjC::msg(
                 'p:rLLb',
                 ObjC::alloc('NSWindow'),
@@ -297,9 +297,9 @@ if (PHP_OS_FAMILY === 'Darwin') {
         $mean = fn(string $a, string $b): float => (
             array_sum(array_map(fn($x, $y) => abs($x - $y), unpack('C*', $a), unpack('C*', $b))) / strlen($a)
         );
-        Player::$hardwareDecoding = false;
+        DesktopPlayback::$hardwareDecoding = false;
         try {
-            $p = new Player(__DIR__ . '/testdata/clip-av1.mkv');
+            $p = new DesktopPlayback(__DIR__ . '/testdata/clip-av1.mkv');
             check($p->videoTrack()?->codec === 'V_AV1', 'AV1 in software: its video track');
             $p->play();
             for ($waited = 0; $p->time() === 0.0 && $waited < 40; $waited++) {
@@ -339,8 +339,8 @@ if (PHP_OS_FAMILY === 'Darwin') {
             );
             // 10 bits (x420 pixel buffers): its frame on screen and its thumbnail as those of its 8-bit twin (the same picture, ffmpeg's
             // libdav1d frames 2.7 apart on average), and another frame far from them.
-            $p10 = new Player(__DIR__ . '/testdata/clip-av1-10.mkv');
-            $p8 = new Player(__DIR__ . '/testdata/clip-av1-10-twin8.mkv');
+            $p10 = new DesktopPlayback(__DIR__ . '/testdata/clip-av1-10.mkv');
+            $p8 = new DesktopPlayback(__DIR__ . '/testdata/clip-av1-10-twin8.mkv');
             $p10->play();
             $run(0.5);
             $p10->pause();
@@ -366,8 +366,8 @@ if (PHP_OS_FAMILY === 'Darwin') {
                 'its thumbnail as its twin\'s: mean error '
                 . ($t10 === null || $t8 === null ? '-' : round($mean($t10->rgba(), $t8->rgba()), 2)),
             );
-            Player::$hardwareDecoding = true;
-            $h = new Player(__DIR__ . '/testdata/clip-av1.mkv');
+            DesktopPlayback::$hardwareDecoding = true;
+            $h = new DesktopPlayback(__DIR__ . '/testdata/clip-av1.mkv');
             if (\MyPHP\Native\CoreMedia::playable($h->videoTrack())) { // this Mac's hardware: the thumbnails alike (its frames on screen are not
                 // compared: a seek's snapshot of the hardware's AV1 now and then shows a frame decoded on the way, 0.375 s's for 1 s)
                 $ht = $h->thumbnail(1.5, 80);
@@ -378,12 +378,12 @@ if (PHP_OS_FAMILY === 'Darwin') {
                 );
             }
         } finally {
-            Player::$hardwareDecoding = true;
+            DesktopPlayback::$hardwareDecoding = true;
         }
     }
 
     // The picture's aspect, crop and rotation (the window lays it out by Media\Picture), and the sound's delay, which plays on.
-    $p = new Player(__DIR__ . '/testdata/clip.mkv');
+    $p = new DesktopPlayback(__DIR__ . '/testdata/clip.mkv');
     check($p->plainPicture(), 'the picture as the file has it');
     $p->setAspectRatio(4 / 3);
     $p->setCrop(21 / 9);
@@ -428,7 +428,7 @@ if (PHP_OS_FAMILY === 'Darwin') {
     $p->pause();
 
     // Opus, as WebM files have it: the system decodes it, and the clock runs on its sound.
-    $p = new Player(__DIR__ . '/testdata/clip-opus.mkv');
+    $p = new DesktopPlayback(__DIR__ . '/testdata/clip-opus.mkv');
     check($p->audioTrack()?->codec === 'A_OPUS', 'an Opus track plays');
     $p->play();
     for ($waited = 0; $p->time() === 0.0 && $waited < 40; $waited++) {
@@ -444,7 +444,7 @@ if (PHP_OS_FAMILY === 'Darwin') {
     $p->pause();
     // FLAC, in Matroska (its dfLa cookie made of the STREAMINFO) and in MP4 (AVFoundation's sample buffers): decoded by the system.
     foreach (['clip-flac.mkv', 'clip-flac.mp4'] as $file) {
-        $p = new Player(__DIR__ . "/testdata/$file");
+        $p = new DesktopPlayback(__DIR__ . "/testdata/$file");
         check($p->audioTrack()?->codec === 'A_FLAC', "$file: a FLAC track plays");
         $p->play();
         for ($waited = 0; $p->time() === 0.0 && $waited < 40; $waited++) {
@@ -461,7 +461,7 @@ if (PHP_OS_FAMILY === 'Darwin') {
     }
     // Vorbis, which the system has no decoder of: decoded in PHP (Native\SoftAudio), played as PCM, stereo and 5.1; a seek plays on.
     foreach (['clip-vorbis.mkv', 'clip-vorbis51.mka'] as $file) {
-        $p = new Player(__DIR__ . "/testdata/$file");
+        $p = new DesktopPlayback(__DIR__ . "/testdata/$file");
         check($p->audioTrack()?->codec === 'A_VORBIS', "$file: a Vorbis track plays");
         $p->play();
         for ($waited = 0; $p->time() === 0.0 && $waited < 40; $waited++) {
@@ -480,7 +480,7 @@ if (PHP_OS_FAMILY === 'Darwin') {
         $p->pause();
     }
     // An external audio file (IINA's Load External Audio, mpv's audio-add): its track beside the film's, chosen, playing from where the film is.
-    $p = new Player(__DIR__ . '/testdata/clip.mp4');
+    $p = new DesktopPlayback(__DIR__ . '/testdata/clip.mp4');
     $p->seek(0.5);
     $added = $p->loadAudio(__DIR__ . '/testdata/clip-vorbis.mkv');
     check(
@@ -503,8 +503,8 @@ if (PHP_OS_FAMILY === 'Darwin') {
     check($err !== null, "what is no audio: $err");
     // The equalizer (IINA's): on, the audio decoded here (by the system, Vorbis in PHP), filtered and played as PCM, from where it is; Flat, as before.
     foreach (['clip.mkv', 'clip.mp4', 'clip-vorbis.mkv'] as $file) {
-        $p = new Player(__DIR__ . "/testdata/$file");
-        $p->setEqualizer(\MyPHP\UI\MediaPlayerState::EQUALIZER_PRESETS['Rock']);
+        $p = new DesktopPlayback(__DIR__ . "/testdata/$file");
+        $p->setEqualizer(\MyPHP\UI\AVPlayerViewController::EQUALIZER_PRESETS['Rock']);
         $p->play();
         for ($waited = 0; $p->time() === 0.0 && $waited < 40; $waited++) {
             $run(0.05);
@@ -526,7 +526,7 @@ if (PHP_OS_FAMILY === 'Darwin') {
         );
         $p->pause();
     }
-    same(\MyPHP\Native\Equalizer::FREQUENCIES, Player::EQUALIZER_BANDS, "the equalizer's bands, IINA's");
+    same(\MyPHP\Native\Equalizer::FREQUENCIES, DesktopPlayback::EQUALIZER_BANDS, "the equalizer's bands, IINA's");
     foreach ([[1, 2], array_fill(0, 10, 13)] as $bad) {
         $err = null;
         try {
@@ -614,14 +614,14 @@ if (PHP_OS_FAMILY === 'Darwin') {
     same([], $p->secondarySubtitles(), 'no secondary track: none');
     $p->setSubtitleTrack(null);
     same([], $at(1.1), 'none');
-    $p = new Player(__DIR__ . '/testdata/clip-subs.mp4');
+    $p = new DesktopPlayback(__DIR__ . '/testdata/clip-subs.mp4');
     $tx3g = array_values(array_filter($p->subtitleTracks(), fn(Track $t) => $t->codec === 'S_TEXT/TX3G'));
     check(count($tx3g) === 1, 'an MP4\'s text track');
     $p->setSubtitleTrack($tx3g[0]);
     same(['第一句 字幕'], $at(0.5), 'its lines');
 
     // Image subtitles: a PGS track's pictures where the player is, cleared between; a VobSub's; the plane over the picture, cut with a crop.
-    $p = new Player(__DIR__ . '/testdata/clip-pgs.mkv');
+    $p = new DesktopPlayback(__DIR__ . '/testdata/clip-pgs.mkv');
     $pgs = array_values(array_filter($p->subtitleTracks(), fn(Track $t) => $t->codec === 'S_HDMV/PGS'));
     check(count($pgs) === 1 && $p->subtitleTrack() === $pgs[0], 'a PGS track, shown as the file marks it default');
     $pics = function (float $t) use (&$p): array {
@@ -649,7 +649,7 @@ if (PHP_OS_FAMILY === 'Darwin') {
         'cut with it by a crop, as the picture is: wider than the box of 4:3',
     );
     $p->setCrop(null);
-    $p = new Player(__DIR__ . '/testdata/clip-vobsub.mkv');
+    $p = new DesktopPlayback(__DIR__ . '/testdata/clip-vobsub.mkv');
     $p->setSubtitleTrack($p->subtitleTracks()[0]);
     $pics = function (float $t) use (&$p): array {
         $p->seek($t);
@@ -662,7 +662,7 @@ if (PHP_OS_FAMILY === 'Darwin') {
     );
 
     // ASS: a track's lines in their styles where the player is (their text as subtitles() gives it); an .ass file loaded, its lines so too.
-    $p = new Player(__DIR__ . '/testdata/clip-ass.mkv');
+    $p = new DesktopPlayback(__DIR__ . '/testdata/clip-ass.mkv');
     check($p->subtitleTrack()?->codec === 'S_TEXT/ASS', 'an ASS track, shown as the file marks it default');
     $p->seek(1.0);
     same([2, 8, 5, 7], array_map(fn($l) => $l->alignment, $p->subtitleLines()), 'its lines in their styles');
@@ -672,18 +672,18 @@ if (PHP_OS_FAMILY === 'Darwin') {
     same([2, 8, 5], array_map(fn($l) => $l->alignment, $p->subtitleLines()), "an .ass file's, before its box shows");
 
     // Chapters: an MP4's chapter track as AVFoundation reads it, the one playing the last started.
-    $p = new Player(__DIR__ . '/testdata/clip-chapters.mp4');
+    $p = new DesktopPlayback(__DIR__ . '/testdata/clip-chapters.mp4');
     same(
         [['Opening', 0.0], ['', 1.0], ['第三章', 1.5]],
         array_map(fn(\MyPHP\Media\Chapter $c) => [$c->title, round($c->start, 3)], $p->chapters()),
         "an MP4's chapters",
     );
     same(0, $p->chapter(), 'the first plays at the start');
-    $p = new Player(__DIR__ . '/testdata/clip-chapters.mkv');
+    $p = new DesktopPlayback(__DIR__ . '/testdata/clip-chapters.mkv');
     same(3, count($p->chapters()), "a Matroska file's, through the player");
 
     // MPEG-TS (Media\Ts): a .ts played, a seek to its keyframe before.
-    $p = new Player(__DIR__ . '/testdata/clip.ts');
+    $p = new DesktopPlayback(__DIR__ . '/testdata/clip.ts');
     check(
         abs($p->duration() - 2.02) < 0.05 && $p->size() === [160, 90] && $p->audioTrack()?->codec === 'A_AAC',
         'an MPEG-TS file: its duration, size and sound',
@@ -722,7 +722,7 @@ if (PHP_OS_FAMILY === 'Darwin') {
     chmod($fake, 0755);
     $ytdlp = \MyPHP\Media\YtDlp::$path;
     try {
-        $p = new Player("$base/clip.mkv");
+        $p = new DesktopPlayback("$base/clip.mkv");
         check(
             $p->remote() && abs($p->duration() - 2.02) < 0.05 && $p->size() === [160, 90],
             'over HTTP: its duration and size, from its header',
@@ -732,7 +732,7 @@ if (PHP_OS_FAMILY === 'Darwin') {
         $run(0.6);
         $p->pause();
         check($p->time() > 0.3, "it plays: {$p->time()}");
-        $p = new Player("$base/front.mkv?rate=6000"); // 19 kB in some three seconds: slower than it plays
+        $p = new DesktopPlayback("$base/front.mkv?rate=6000"); // 19 kB in some three seconds: slower than it plays
         $told = [];
         $percents = [];
         $p->on('buffering', function (bool $on) use (&$told, &$p) {
@@ -760,7 +760,7 @@ if (PHP_OS_FAMILY === 'Darwin') {
         );
         same(null, $p->bufferingPercent(), 'none once it played on');
         // MP4 over HTTP (Media\Mp4): played, its movie box where it is, its chapters.
-        $p = new Player("$base/clip.mp4");
+        $p = new DesktopPlayback("$base/clip.mp4");
         check(
             abs($p->duration() - 2.04) < 0.05 && $p->size() === [160, 90] && $p->audioTrack()?->codec === 'A_AAC',
             'an MP4 over HTTP: its duration, size and sound',
@@ -769,7 +769,7 @@ if (PHP_OS_FAMILY === 'Darwin') {
         $run(0.6);
         $p->pause();
         check($p->time() > 0.3, "it plays: {$p->time()}");
-        $p = new Player("$base/chapters.mp4");
+        $p = new DesktopPlayback("$base/chapters.mp4");
         same(
             ['Opening', '', '第三章'],
             array_map(fn($c) => $c->title, $p->chapters()),
@@ -780,7 +780,7 @@ if (PHP_OS_FAMILY === 'Darwin') {
         $p->pause();
         check($p->time() > 0.3, "it plays too: {$p->time()}");
         // HLS (Media\Hls): played; a master playlist's audio renditions, the one chosen played.
-        $p = new Player("$base/ts.m3u8");
+        $p = new DesktopPlayback("$base/ts.m3u8");
         check(
             $p->remote() && abs($p->duration() - 2.042) < 0.01 && $p->size() === [160, 90],
             'HLS: its duration and size',
@@ -789,7 +789,7 @@ if (PHP_OS_FAMILY === 'Darwin') {
         $run(0.6);
         $p->pause();
         check($p->time() > 0.3 && $p->cacheSpeed() >= 0, "it plays: {$p->time()}");
-        $p = new Player("$base/master.m3u8");
+        $p = new DesktopPlayback("$base/master.m3u8");
         same(
             ['English', 'Français'],
             array_map(fn(Track $t) => $t->name, $p->audioTracks()),
@@ -809,7 +809,7 @@ if (PHP_OS_FAMILY === 'Darwin') {
         // A page (yt-dlp's, as mpv's ytdl_hook): a video's format and an audio's played as one, read with the page's headers; its
         // title, chapters, subtitles (downloaded once chosen); a playlist's entries, the first playing.
         \MyPHP\Media\YtDlp::$path = $fake;
-        $p = new Player("$base/watch?v=x");
+        $p = new DesktopPlayback("$base/watch?v=x");
         same(
             ['A clip of x', ['One', 'Two'], [1, 1001]],
             [
@@ -831,7 +831,7 @@ if (PHP_OS_FAMILY === 'Darwin') {
             'it plays, the subtitles chosen downloaded and shown: ' . json_encode($p->subtitles()) . " at {$p->time()}",
         );
         $p->pause();
-        $p = new Player("$base/list?id=L");
+        $p = new DesktopPlayback("$base/list?id=L");
         same(
             [['First', 'Second'], 0, 'A clip of a'],
             [
@@ -843,7 +843,7 @@ if (PHP_OS_FAMILY === 'Darwin') {
         );
         $err = null;
         try {
-            new Player("$base/nothing.html?fail");
+            new DesktopPlayback("$base/nothing.html?fail");
         } catch (\RuntimeException $e) {
             $err = $e->getMessage();
         }
@@ -855,7 +855,7 @@ if (PHP_OS_FAMILY === 'Darwin') {
 
         $err = null;
         try {
-            new Player("$base/clip.mkv?fail");
+            new DesktopPlayback("$base/clip.mkv?fail");
         } catch (\RuntimeException $e) {
             $err = $e->getMessage();
         }

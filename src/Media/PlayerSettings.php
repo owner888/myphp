@@ -203,7 +203,7 @@ final class PlayerSettings
         'defaultEncoding' => 'auto',
         'autoSearchOnlineSub' => false,
         'autoSearchThreshold' => 20, // minutes: films no shorter
-        'onlineSubProvider' => ':opensubtitles', // ':opensubtitles', ':assrt' or ':shooter' (MediaPlayerState::PROVIDERS)
+        'onlineSubProvider' => ':opensubtitles', // ':opensubtitles', ':assrt' or ':shooter' (AVPlayerViewController::PROVIDERS)
         'openSubUsername' => '',
         'assrtToken' => '',
         'subLang' => [],
@@ -267,7 +267,7 @@ final class PlayerSettings
         $this->listeners[$key][] = $fn;
     }
 
-    /** @internal UI\MediaPlayerState: whether $key was ever set (else the app's own choice holds, as Player::$hardwareDecoding's). */
+    /** @internal UI\AVPlayerViewController: whether $key was ever set (else the app's own choice holds, as DesktopPlayback::$hardwareDecoding's). */
     public function stored(string $key): bool
     {
         return array_key_exists($key, $this->all());

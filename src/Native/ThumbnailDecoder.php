@@ -21,7 +21,7 @@ use RuntimeException;
  * is scaled once the decode returns (tests/player_test.php's thumbnails,
  * docs/architecture.md).
  *
- * @internal Media\Player
+ * @internal Media\DesktopPlayback
  */
 final class ThumbnailDecoder implements \MyPHP\Platform\Thumbnails
 {

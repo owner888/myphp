@@ -20,7 +20,7 @@ use RuntimeException;
  * A filter of another name, or of what it cannot do, throws: IINA's
  * "Error occurred when setting filters".
  *
- * @internal Player, Native\Renderers
+ * @internal DesktopPlayback, Native\Renderers
  */
 final class AudioFilters
 {

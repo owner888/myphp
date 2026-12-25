@@ -31,7 +31,7 @@ $audio = fn(Matroska $m): Track => array_values(array_filter(
 ))[0];
 $m = new Matroska(__DIR__ . '/testdata/clip-vorbis.mkv');
 $a = $audio($m);
-check(SoftAudio::wanted($a) && \MyPHP\Media\Player::playable($a), 'a Vorbis track: decoded so, and playable');
+check(SoftAudio::wanted($a) && \MyPHP\Media\DesktopPlayback::playable($a), 'a Vorbis track: decoded so, and playable');
 $s = new SoftAudio($a);
 same([2, 48000], [$s->channels(), $s->rate()], 'its channels and rate, of its identification header');
 $counts = [];

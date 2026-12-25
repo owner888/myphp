@@ -359,11 +359,11 @@ final class Runtime
     public ?\WeakReference $window = null;
     /** Whether the window is full screen: the window sets it before each frame. */
     public bool $fullScreen = false;
-    /** @internal MediaPlayer: the seconds of the system's double click (NSEvent's doubleClickInterval): the window sets it. */
+    /** @internal DesktopPlayerWindow: the seconds of the system's double click (NSEvent's doubleClickInterval): the window sets it. */
     public float $doubleClickInterval = 0.5;
     /**
      * What the view asked of its window this frame, which the window does
-     * once it is built (Context::mediaPlayer's, mediaPlayerSettings'): 'close'
+     * once it is built (AVPlayerViewController::view's, mediaPlayerSettings'): 'close'
      * => true to close it, 'title' => its title, 'buttons' => whether the
      * traffic lights show, 'aspect' => the content's width over its height
      * to keep (null for none), 'fixedSize' => whether it keeps the size it
@@ -1540,7 +1540,7 @@ final class Runtime
      */
     public array $webPlaces = [];
     /**
-     * Where the last frame showed videos (Context::movie), as $webPlaces
+     * Where the last frame showed videos (Context::videoSurface), as $webPlaces
      * for their players. The picture takes no pointer: what is built over
      * it, or the node itself, does.
      * @var list<array{view: object, id: int, frame: array{0: float, 1: float, 2: float, 3: float}, clip: array{0: float, 1: float, 2: float, 3: float}}>

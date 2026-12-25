@@ -10,7 +10,7 @@ use RuntimeException;
  * OpenSubtitles' downloads allowed are spent (its 406, remaining -1): IINA's
  * "Subtitle download limit reached", told when they come again.
  *
- * @internal UI\MediaPlayerState
+ * @internal UI\AVPlayerViewController
  */
 final class OpenSubtitlesQuota extends RuntimeException
 {

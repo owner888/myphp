@@ -10,7 +10,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\{Context, MediaPlayerState, TextState};
+use MyPHP\UI\{Context, AVPlayerViewController, TextState};
 
 $st = [
     'open' => false,
@@ -124,7 +124,7 @@ $h = new Headless(
 $h->frame(); // their parts keyed under each one's own node: no duplicate (which throws in the tests)
 check($h->byText('2') !== null, 'two collapsibles one after the other: their parts apart');
 
-$s = new MediaPlayerState();
+$s = new AVPlayerViewController();
 $banner = false;
 $id = null;
 $h = new Headless(
@@ -132,7 +132,7 @@ $h = new Headless(
         if ($banner) {
             $c->text('a message above the player');
         }
-        $id = $c->mediaPlayer($s)->id;
+        $id = $s->view()->render($c, \MyPHP\UI\Declarative\Env::root($c))->id;
     },
     800,
     450,

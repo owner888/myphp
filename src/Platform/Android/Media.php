@@ -6,7 +6,7 @@ namespace MyPHP\Platform\Android;
 
 use Closure;
 use MyPHP\Audio\Device;
-use MyPHP\Media\{Player, Track};
+use MyPHP\Media\{DesktopPlayback, Track};
 use MyPHP\Native\AndroidAudio;
 use MyPHP\Platform;
 
@@ -70,7 +70,7 @@ final class Media implements Platform\Media
         throw new Platform\Unsupported('Video playback not implemented on Android');
     }
 
-    public function pictureInPicture(Player $p, Closure $changed): ?object
+    public function pictureInPicture(DesktopPlayback $p, Closure $changed): ?object
     {
         return null;
     }

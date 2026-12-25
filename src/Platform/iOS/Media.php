@@ -6,7 +6,7 @@ namespace MyPHP\Platform\iOS;
 
 use Closure;
 use MyPHP\Audio\Device;
-use MyPHP\Media\{Player, Track};
+use MyPHP\Media\{DesktopPlayback, Track};
 use MyPHP\Native\AudioQueue;
 use MyPHP\Platform;
 
@@ -68,7 +68,7 @@ final class Media implements Platform\Media
         };
     }
 
-    public function pictureInPicture(Player $p, Closure $changed): ?object
+    public function pictureInPicture(DesktopPlayback $p, Closure $changed): ?object
     {
         return null;
     }
