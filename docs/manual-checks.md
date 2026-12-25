@@ -22,10 +22,11 @@ instead.
 - [ ] Open a URL, change it during buffering, pause, seek, mute and reverse those actions. Check the centered overlay remains above the film and the slider stays at the bottom. Toggle custom controls, tap play/pause and clear the item. Check one overlay and one progress subscription after repeated mounts.
 - [ ] Android: check ordinary app startup, native WebViews and the translucent EGL surface, clipped and fully visible SurfaceView, inline controls receiving touches, full-screen Back, background and rotation. On iOS check inline controls above the AVPlayerLayer and AVKit's own controls in full screen. On desktop compare the live window with the GPU-only screenshot.
 
-### Android direct file cookies (P0-01c.2)
+### Android scoped playback (P0-01c.3)
 
 - [ ] On a stock device with system HttpEngine, use two test accounts for the same HTTPS MP4. Check first frame, seeks, simultaneous player isolation and replacement. Check server-side **presence only** for scoped cookies on the original URL, a different host and a different path. No credential values in logs.
-- [ ] Interrupt a delayed range request by removing the item. Check UI responsiveness, no stale ready event and no request under the next account. Confirm a server ignoring Range, an older platform without HttpEngine and a playlist with explicit cookies fail without a shared-store retry. Verify ordinary HLS still plays.
+- [ ] Interrupt a delayed range request by removing the item. Check UI responsiveness, no stale ready event and no request under the next account. Confirm a direct file server ignoring Range and an older platform without HttpEngine fail without a shared-store retry.
+- [ ] Without a loopback exception, confirm ordinary HLS uses no listener and a denied loopback policy fails explicitly for scoped HLS. Repeat with only `127.0.0.1` allowed. Check a master playlist with separate audio, fMP4 initialization, byte ranges, a protected key, live playlist refresh, seek and track switching. Verify every redirected request matches its own scope and the old routes stop responding on replacement. Do not capture the temporary playback URLs.
 
 ## Phone media (tests/fixtures/phone-media)
 

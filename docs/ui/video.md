@@ -122,7 +122,9 @@ Local files ignore HTTP options. To refresh credentials create a new asset and r
 
 - Desktop and iOS/iPadOS match cookies on media requests including HLS resources. Desktop transfers start from the snapshot, not a persistent cookie jar; iOS passes the options to AVFoundation.
 - Android uses the system `MediaPlayer`. For a nonempty cookie list, `MediaDataSource` reads a **direct file** through the platform `HttpEngine` (Android 14+ or Android S SDK Extension 7+). The server must return HTTP 206 with `Content-Range` and a known total length. Each range and redirect matches cookies again. This path does not use a shared cookie store. Rebuild the launcher with Android SDK 34 or later.
-- A missing system HTTP engine, unsupported byte ranges, or HLS with per-asset cookies fails preparation instead of retrying without credentials. Ordinary playback, including HLS without a cookie list, continues through the system URL path.
+- **Android HLS with cookies** uses the same system HTTP engine. Allow only loopback HTTP by adding `"cleartextDomains": ["127.0.0.1"]` under `android` in `myphp.json` and rebuild. This is an app-wide exception for that exact host, **not** permission to fetch remote streams over HTTP. Use HTTPS upstream. No exception is added automatically. If the device already permits loopback traffic, no change is needed.
+- For scoped HLS the player follows temporary local URLs. Each player has its own listener, bound only to loopback, with opaque paths for its playlists, renditions, initialization files, keys and segments. The listener closes on failure, replacement or removal. Do not share or log those URLs. Standard master/media playlists, live reloads and byte ranges are supported by the adapter; low-latency HLS, variable substitution and non-HTTP key schemes are outside this path. Codec support still depends on the system player.
+- Missing platform support or a denied loopback connection fails preparation instead of retrying without credentials. Ordinary playback, including HLS without a cookie list, continues through the system URL path without a listener.
 
 ## Audio tracks, subtitles and picture in picture
 

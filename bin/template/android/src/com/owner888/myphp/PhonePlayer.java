@@ -165,17 +165,19 @@ final class PhonePlayer implements SurfaceHolder.Callback, MediaController.Media
             PhoneAssetSource source = new PhoneAssetSource(app, req);
             scoped = source;
             java.util.concurrent.ForkJoinPool.commonPool().execute(() -> {
+                String playlist;
                 try {
-                    source.prepare();
+                    playlist = source.prepare();
                 } catch (Exception | LinkageError e) {
-                    String message = e instanceof MediaRanges.Rejected ? e.getMessage() : "Cannot read protected media";
+                    String message = e instanceof MediaRequests.Rejected ? e.getMessage() : "Cannot read protected media";
                     main.post(() -> fail(message));
                     return;
                 }
                 main.post(() -> {
                     if (closed || failed) return;
                     try {
-                        player.setDataSource(source);
+                        if (playlist == null) player.setDataSource(source);
+                        else player.setDataSource(playlist);
                         player.prepareAsync();
                     } catch (Exception e) {
                         fail("MediaPlayer rejected the protected media source");

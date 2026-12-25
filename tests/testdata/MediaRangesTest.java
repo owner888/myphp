@@ -32,6 +32,11 @@ public final class MediaRangesTest {
                 return;
             }
             if (path.endsWith("ignore")) { x.sendResponseHeaders(200, -1); return; }
+            if (path.endsWith("plain")) {
+                x.sendResponseHeaders(200, 8);
+                x.getResponseBody().write("#EXTM3U\n".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+                return;
+            }
             String[] range = x.getRequestHeaders().getFirst("Range").substring(6).split("-");
             int from = Integer.parseInt(range[0]), to = Math.min(Integer.parseInt(range[1]), film.length - 1);
             if (path.endsWith("stall") && from > 0) {
@@ -51,12 +56,12 @@ public final class MediaRangesTest {
     }
 
     private static MediaRanges source(String path, String account) throws Exception {
-        List<MediaRanges.Cookie> cookies = List.of(
-            new MediaRanges.Cookie("account", account, "127.0.0.1", "/movies", false, Long.MAX_VALUE),
-            new MediaRanges.Cookie("expired", "old", "127.0.0.1", "/", false, 0),
-            new MediaRanges.Cookie("secure", "only", "127.0.0.1", "/", true, Long.MAX_VALUE));
-        MediaRanges r = new MediaRanges(url -> (HttpURLConnection)url.openConnection(),
-            new URL(base + "/movies/" + path), account, cookies);
+        List<MediaRequests.Cookie> cookies = List.of(
+            new MediaRequests.Cookie("account", account, "127.0.0.1", "/movies", false, Long.MAX_VALUE),
+            new MediaRequests.Cookie("expired", "old", "127.0.0.1", "/", false, 0),
+            new MediaRequests.Cookie("secure", "only", "127.0.0.1", "/", true, Long.MAX_VALUE));
+        MediaRanges r = new MediaRanges(new MediaRequests(url -> (HttpURLConnection)url.openConnection(),
+            new URL(base + "/movies/" + path), account, cookies));
         r.prepare();
         return r;
     }
@@ -77,7 +82,7 @@ public final class MediaRangesTest {
 
     public static void main(String[] args) throws Exception {
         new Random(1).nextBytes(film);
-        MediaRanges.Cookie domain = new MediaRanges.Cookie("id", "a", ".example.org", "/movies", true, 10);
+        MediaRequests.Cookie domain = new MediaRequests.Cookie("id", "a", ".example.org", "/movies", true, 10);
         assert domain.matches(new URL("https://cdn.example.org/movies/a"), 9);
         assert !domain.matches(new URL("https://badexample.org/movies/a"), 9);
         assert !domain.matches(new URL("https://example.org/movies/a"), 10);
@@ -95,9 +100,13 @@ public final class MediaRangesTest {
             assert requests.get() == 8 : requests.get();
             source("redirect", "A").close();
             source("host", "B").close();
-            for (String invalid : List.of("ignore", "wrong", "compressed", "live", "index.m3u8", "%2e%2e/file")) {
+            for (String invalid : List.of("ignore", "wrong", "compressed", "%2e%2e/file")) {
                 try { source(invalid, "A"); throw new AssertionError(invalid); }
                 catch (IOException expected) {}
+            }
+            for (String playlist : List.of("live", "plain", "index.m3u8")) {
+                try { source(playlist, "A"); throw new AssertionError(playlist); }
+                catch (MediaRanges.Playlist expected) {}
             }
             MediaRanges r = source("stall", "A");
             Future<Integer> wait = workers.submit(() -> r.readAt(400000, new byte[1], 0, 1));

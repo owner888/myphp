@@ -100,6 +100,10 @@ check(str_contains($apple, 'options[AVURLAssetHTTPUserAgentKey]') && str_contain
 check(str_contains($apple, 'options[AVURLAssetHTTPCookiesKey] = cookies')
     && !str_contains($apple, 'sharedHTTPCookieStorage'), 'use Apple per-asset cookies');
 $scoped = file_get_contents("$java/PhoneAssetSource.java");
+check(str_contains($scoped, 'isCleartextTrafficPermitted(MediaHls.HOST)')
+    && str_contains($droid, 'else player.setDataSource(playlist);')
+    && str_contains($scoped, 'if (relay != null) relay.close();'),
+    'only explicitly permitted scoped HLS uses a per-asset loopback URL, released with the player');
 check(str_contains(file_get_contents("$root/src/Native/PhonePlayback.php"), "'openScoped'")
     && str_contains($droid, '"openScoped".equals(op)') && str_contains($droid, 'player.setDataSource(source);')
     && str_contains($scoped, 'extends MediaDataSource') && str_contains($scoped, 'engine(app).openConnection(url)')
@@ -141,12 +145,13 @@ mkdir("$project/res", 0700, true);
 try {
     exec('javac -version 2>&1', $jdk, $exit);
     if ($exit === 0 && preg_match('/javac (\d+)/', implode("\n", $jdk), $version) && (int) $version[1] >= 17) {
-        $compile = ['javac', '-d', $project, "$java/MediaRanges.java", __DIR__ . '/testdata/MediaRangesTest.java'];
-        $run = ['java', '-ea', '-cp', $project, 'com.owner888.myphp.MediaRangesTest'];
-        foreach ([$compile, $run] as $cmd) {
+        $compile = ['javac', '-d', $project, "$java/MediaRequests.java", "$java/MediaRanges.java", "$java/MediaHls.java",
+            __DIR__ . '/testdata/MediaRangesTest.java', __DIR__ . '/testdata/MediaHlsTest.java'];
+        $run = ['java', '-ea', '-cp', $project];
+        foreach ([$compile, [...$run, 'com.owner888.myphp.MediaRangesTest'], [...$run, 'com.owner888.myphp.MediaHlsTest']] as $cmd) {
             $output = [];
             exec(implode(' ', array_map(escapeshellarg(...), $cmd)) . ' 2>&1', $output, $exit);
-            same(0, $exit, "Android range reader ($cmd[0]): " . implode("\n", $output));
+            same(0, $exit, "Android media reader (" . basename(end($cmd)) . "): " . implode("\n", $output));
             if ($exit !== 0) break;
         }
     }
@@ -166,6 +171,10 @@ try {
     check(str_contains($pipManifest, 'android:supportsPictureInPicture="true"') &&
         str_contains($pipManifest, 'android:name="myphp.pictureInPicture"'), 'activity flags and capability query agree');
     same(1, $package([], 'yes'), 'reject string opt-in');
+    same(0, $package(['127.0.0.1']), 'protected HLS can request an exact loopback exception');
+    $localPolicy = file_get_contents("$project/res/xml/myphp_network.xml");
+    check(str_contains($localPolicy, 'includeSubdomains="false">127.0.0.1<')
+        && str_contains($localPolicy, '<base-config cleartextTrafficPermitted="false"'), 'the base HTTP policy stays closed');
     same(0, $package(['lessons.example.org']), 'opt in for a particular media host');
     $policy = file_get_contents("$project/res/xml/myphp_network.xml");
     check(str_contains($policy, 'includeSubdomains="false">lessons.example.org<')

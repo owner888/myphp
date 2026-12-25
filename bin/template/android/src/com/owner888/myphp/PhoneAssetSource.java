@@ -19,29 +19,56 @@ final class PhoneAssetSource extends MediaDataSource {
         return engine;
     }
 
+    private final MediaRequests requests;
     private final MediaRanges ranges;
+    private MediaHls relay;
+    private boolean closed;
 
     PhoneAssetSource(Context app, JSONObject req) throws Exception {
         JSONArray values = req.getJSONArray("cookies");
-        ArrayList<MediaRanges.Cookie> cookies = new ArrayList<>();
+        ArrayList<MediaRequests.Cookie> cookies = new ArrayList<>();
         for (int i = 0; i < values.length(); i++) {
             JSONObject c = values.getJSONObject(i);
-            cookies.add(new MediaRanges.Cookie(c.getString("name"), c.getString("value"),
+            cookies.add(new MediaRequests.Cookie(c.getString("name"), c.getString("value"),
                 c.getString("domain"), c.getString("path"), c.getBoolean("secure"),
                 c.isNull("expires") ? Long.MAX_VALUE : c.getLong("expires")));
         }
-        ranges = new MediaRanges(url -> {
+        requests = new MediaRequests(url -> {
             if ("http".equals(url.getProtocol()) &&
                 !NetworkSecurityPolicy.getInstance().isCleartextTrafficPermitted(url.getHost()))
-                throw new MediaRanges.Rejected("Cleartext media not permitted");
+                throw new MediaRequests.Rejected("Cleartext media not permitted");
             return (HttpURLConnection) engine(app).openConnection(url);
         }, new URL(req.getString("source")), req.optString("userAgent", null), cookies);
+        ranges = new MediaRanges(requests);
     }
 
-    void prepare() throws IOException { ranges.prepare(); }
+    /** Null selects the seekable file interface; only playlists need a local URL. */
+    String prepare() throws IOException {
+        try {
+            ranges.prepare();
+            return null;
+        } catch (MediaRanges.Playlist playlist) {
+            if (!NetworkSecurityPolicy.getInstance().isCleartextTrafficPermitted(MediaHls.HOST))
+                throw new MediaRequests.Rejected("Protected HLS requires 127.0.0.1 in android.cleartextDomains");
+            MediaHls hls = new MediaHls(requests);
+            synchronized (this) {
+                if (closed) {
+                    hls.close();
+                    throw new IOException("Media source closed");
+                }
+                relay = hls;
+            }
+            return hls.url();
+        }
+    }
     @Override public long getSize() { return ranges.size(); }
     @Override public int readAt(long position, byte[] buffer, int offset, int size) throws IOException {
         return ranges.readAt(position, buffer, offset, size);
     }
-    @Override public void close() { ranges.close(); }
+    @Override public synchronized void close() {
+        if (closed) return;
+        closed = true;
+        ranges.close();
+        if (relay != null) relay.close();
+    }
 }
