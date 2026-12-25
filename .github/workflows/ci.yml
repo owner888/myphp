@@ -107,31 +107,53 @@ jobs:
           $bin = (Get-ChildItem C:\myphp-ffmpeg -Recurse -Filter avcodec-61.dll | Select-Object -First 1).DirectoryName
           Write-Host "FFmpeg's DLLs: $bin"
           $bin | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+      - name: Windows probe
+        run: php tests/testdata/windows_probe.php
       # Runner toolchains only. No Go build, compiler dependency or probe DLL in ordinary applications.
-      - name: Packaged Go callback (Windows)
+      - name: Build Windows Go DLL
+        shell: pwsh
+        env:
+          CGO_ENABLED: '1'
+          CC: gcc
+        run: |
+          $dll = "$env:RUNNER_TEMP\probe.dll"
+          $log = go build -trimpath -buildmode=c-shared -o $dll tests/testdata/ffi-go/probe.go 2>&1
+          if ($LASTEXITCODE) {
+            Write-Output "::error::c-shared build: $($log -join ' ')"
+            exit 1
+          }
+      - name: Package Windows C ABI probe
         shell: pwsh
         run: |
           $app = "$env:RUNNER_TEMP\ffi-probe"
           $lib = "$app\resources\windows-amd64"
           New-Item -ItemType Directory -Force $lib | Out-Null
           Copy-Item tests/testdata/ffi-go/main.php,tests/testdata/ffi-go/myphp.json $app
-          $env:CGO_ENABLED = "1"
-          $env:CC = "gcc"
-          go build -trimpath -buildmode=c-shared -o "$lib\probe.dll" tests/testdata/ffi-go/probe.go
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          Remove-Item "$lib\probe.h"
+          Copy-Item "$env:RUNNER_TEMP\probe.dll" $lib
           php bin/myphp ffigen -class Probe -lib probe -out "$app\Probe.php" tests/testdata/ffi-go/probe.h
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          php bin/myphp build -platform windows/amd64 -skip-installer $app
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $log = php bin/myphp build -platform windows/amd64 -skip-installer $app 2>&1
+          if ($LASTEXITCODE) {
+            Write-Output "::error::Windows build: $($log -join ' ')"
+            exit 1
+          }
+      - name: Packaged Go callback (Windows)
+        shell: pwsh
+        run: |
           $env:PROBE_RESULT = "$env:RUNNER_TEMP\probe-result.txt"
-          $exe = "$app\dist\windows-amd64\FfiProbe\FfiProbe.exe"
-          $process = Start-Process $exe -PassThru -Wait
-          if ($process.ExitCode -ne 0) { throw "Callback process exited $($process.ExitCode)" }
-          if (!(Select-String -Quiet -Path $env:PROBE_RESULT -Pattern '^PASS calls=32 library=.*probe\.dll$')) { throw "DLL callback failed" }
-      - name: Windows probe
-        run: php tests/testdata/windows_probe.php
+          $dir = "$env:RUNNER_TEMP\ffi-probe\dist\windows-amd64\FfiProbe"
+          if (!(Test-Path "$dir\probe.dll")) { Write-Output "::error::Missing packaged DLL"; exit 1 }
+          $process = Start-Process "$dir\FfiProbe.exe" -PassThru -Wait
+          if ($process.ExitCode -ne 0) {
+            Write-Output "::error::Callback process exited $($process.ExitCode)"
+            exit 1
+          }
+          if (!(Select-String -Quiet -Path $env:PROBE_RESULT -Pattern '^PASS calls=32 library=.*probe\.dll$')) {
+            Write-Output "::error::No packaged DLL callback result"
+            exit 1
+          }
       # The suite, as the backend grows, each test in a process of its own: what fails on Windows yet is listed in one annotation, the job not failed by it.
       - name: PHP tests
+        if: ${{ !cancelled() }}
         continue-on-error: true
         run: php tests/run.php --each
