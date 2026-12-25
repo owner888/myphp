@@ -38,4 +38,6 @@ final class RouteEntry
     public array $barSeen = [];
     /** Whether the page hid its navigation bar (toolbarVisibility(Visibility::hidden, for: ToolbarPlacement::navigationBar)). @internal */
     public bool $navBarHidden = false;
+    /** @internal The bar and shortcuts precede the page in build order. Do not retain its closures here. */
+    public bool $backHidden = false, $handlesBack = false, $backRequested = false, $backRunning = false;
 }

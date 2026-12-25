@@ -24,6 +24,8 @@ final class PhotosPicker extends View
         public readonly array $matching = ['jpg', 'jpeg', 'png', 'heic', 'webp'],
         public readonly ?string $systemImage = 'photo.on.rectangle',
         public readonly ?View $label = null,
+        public readonly ?int $maxDimension = null,
+        public readonly ?float $quality = null,
     ) {
         $this->selection = &$selection;
     }
@@ -40,6 +42,8 @@ final class PhotosPicker extends View
                     $files = Dialog::open(new OpenDialogOptions(
                         filters: [new FileFilter('Photos', $exts)],
                         multiple: $multiple,
+                        maxDimension: $this->maxDimension,
+                        quality: $this->quality,
                     ));
                     if ($files !== []) {
                         $this->selection = is_array($this->selection) ? $files : $files[0];

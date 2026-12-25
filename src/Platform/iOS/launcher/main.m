@@ -4,6 +4,7 @@
 #import <Network/Network.h>
 #import <WebKit/WebKit.h>
 #import <PhotosUI/PhotosUI.h>
+#import <ImageIO/ImageIO.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <os/log.h>
 #import <objc/message.h>
@@ -536,7 +537,45 @@ static NSURL *files_dir(int callback_id) {
     return [NSURL fileURLWithPath:dir isDirectory:YES];
 }
 
+// Shared by the camera and opted-in photo picker. Only called on system worker queues.
+static NSString *photoJPEG(UIImage *photo, CGFloat limit, CGFloat quality, NSError **error) {
+    if (!photo) return nil;
+    CGSize size = photo.size;
+    CGFloat edge = MAX(size.width, size.height);
+    if (edge <= 0) return nil;
+    CGFloat scale = MIN(photo.scale, limit / edge);
+    CGSize pixels = CGSizeMake(MAX(1, round(size.width * scale)), MAX(1, round(size.height * scale)));
+    UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat defaultFormat];
+    format.scale = 1;
+    format.opaque = YES;
+    UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:pixels format:format];
+    NSData *data = [renderer JPEGDataWithCompressionQuality:quality actions:^(UIGraphicsImageRendererContext *ctx) {
+        [photo drawInRect:(CGRect){CGPointZero, pixels}]; // normalize camera orientation
+    }];
+    NSString *path = [NSTemporaryDirectory() stringByAppendingPathComponent:
+        [NSUUID.UUID.UUIDString stringByAppendingPathExtension:@"jpg"]];
+    return data.length && [data writeToFile:path options:NSDataWritingAtomic error:error] ? path : nil;
+}
+
+static UIImage *photoThumbnail(NSURL *url, int limit) {
+    CGImageSourceRef source = CGImageSourceCreateWithURL((__bridge CFURLRef)url, NULL);
+    if (!source) return nil;
+    NSDictionary *options = @{
+        (__bridge NSString *)kCGImageSourceCreateThumbnailFromImageAlways: @YES,
+        (__bridge NSString *)kCGImageSourceCreateThumbnailWithTransform: @YES,
+        (__bridge NSString *)kCGImageSourceThumbnailMaxPixelSize: @(limit)
+    };
+    CGImageRef thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, (__bridge CFDictionaryRef)options);
+    CFRelease(source);
+    if (!thumbnail) return nil;
+    UIImage *photo = [UIImage imageWithCGImage:thumbnail];
+    CGImageRelease(thumbnail);
+    return photo;
+}
+
 @interface MyphpPicker : NSObject <UIDocumentPickerDelegate, PHPickerViewControllerDelegate>
+@property (nonatomic) int photoLimit;
+@property (nonatomic) double photoQuality;
 @property (nonatomic, assign) int callbackId;
 @end
 
@@ -562,10 +601,38 @@ static NSURL *files_dir(int callback_id) {
     set_files_result(self.callbackId, @"");
 }
 
+// One provider at a time bounds memory and preserves selection order even for identically named images.
+- (void)compressPhotos:(NSArray<PHPickerResult *> *)results paths:(NSMutableArray<NSString *> *)paths {
+    NSItemProvider *provider = results[paths.count].itemProvider;
+    [provider loadFileRepresentationForTypeIdentifier:UTTypeImage.identifier completionHandler:^(NSURL *url, NSError *error) {
+        @autoreleasepool {
+            // The provider URL expires when this completion handler returns.
+            NSError *failure = error;
+            NSString *path = url ? photoJPEG(photoThumbnail(url, self.photoLimit), self.photoLimit,
+                                             self.photoQuality, &failure) : nil;
+            if (!path) {
+                for (NSString *file in paths) [NSFileManager.defaultManager removeItemAtPath:file error:NULL];
+                NSString *why = [@"!" stringByAppendingString:failure.localizedDescription ?: @"Cannot encode photo"];
+                dispatch_async(dispatch_get_main_queue(), ^{ set_files_result(self.callbackId, why); });
+                return;
+            }
+            [paths addObject:path];
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (paths.count < results.count) [self compressPhotos:results paths:paths];
+                else set_files_result(self.callbackId, [paths componentsJoinedByString:@"\n"]);
+            });
+        }
+    }];
+}
+
 - (void)picker:(PHPickerViewController *)picker didFinishPicking:(NSArray<PHPickerResult *> *)results {
     [picker dismissViewControllerAnimated:YES completion:nil];
     if (results.count == 0) {
         set_files_result(self.callbackId, @"");
+        return;
+    }
+    if (self.photoLimit > 0) {
+        [self compressPhotos:results paths:[NSMutableArray array]];
         return;
     }
     NSURL *dir = files_dir(self.callbackId);
@@ -606,13 +673,16 @@ static UIViewController *top_view_controller(void) {
     return root;
 }
 
-void myphp_ios_pick_files(const char **extensions, int count, int multiple, int photos, int callback_id) {
+void myphp_ios_pick_files(const char **extensions, int count, int multiple, int photos, int callback_id,
+                          int max_dimension, double quality) {
     NSMutableArray<NSString *> *exts = [NSMutableArray array];
     for (int i = 0; i < count; i++) [exts addObject:[NSString stringWithUTF8String:extensions[i]]];
     dispatch_async(dispatch_get_main_queue(), ^{
         if (!g_pickers) g_pickers = [NSMutableDictionary dictionary];
         MyphpPicker *d = [MyphpPicker new];
         d.callbackId = callback_id;
+        d.photoLimit = max_dimension;
+        d.photoQuality = quality;
         g_pickers[@(callback_id)] = d;
         UIViewController *vc;
         if (photos) {

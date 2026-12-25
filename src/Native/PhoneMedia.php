@@ -16,6 +16,13 @@ final class PhoneMedia
     private static array $pending = [];
     public static bool $active = false;
 
+    public static function validatePhoto(int $maxDimension, float $quality): void
+    {
+        if ($maxDimension < 1 || $maxDimension > 0x7fffffff || !is_finite($quality) || $quality < 0 || $quality > 1) {
+            throw new \InvalidArgumentException('Expected a positive 32-bit pixel limit and JPEG quality in 0…1');
+        }
+    }
+
     public static function id(): int
     {
         return ++self::$next;

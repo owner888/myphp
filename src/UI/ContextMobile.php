@@ -601,7 +601,7 @@ trait ContextMobile
             ->role(Role::TOOLBAR);
         // the leading third, the title and the trailing third share the width, so the title centers in the bar
         $lead = $this->row(0, 0, 1)->basis(0)->alignItems(Node::CENTER)->justify(Node::START);
-        if ($router !== null && $router->canGoBack()) {
+        if ($router !== null && $router->canGoBack() && !$router->entry()->backHidden) {
             $back = $this
                 ->column(0, 0)
                 ->size($button, $button)
@@ -621,7 +621,7 @@ trait ContextMobile
             ));
             $this->end();
             if ($this->clicked($back)) {
-                $router->back();
+                $router->requestBack();
             }
         } elseif ($leading !== null) { // the items at the bar's start, in a circle (single icon) or capsule of glass as the trailing ones are
             $pill = $this

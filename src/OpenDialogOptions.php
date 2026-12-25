@@ -22,6 +22,9 @@ final class OpenDialogOptions
         // (a folder or a .zip) is macOS's alone.
         public ?bool $files = null,
         public ?bool $directories = null,
+        /** Phone photo picker: setting either option requests JPEG copies instead of the original files. */
+        public ?int $maxDimension = null,
+        public ?float $quality = null,
     ) {
         if (!$this->choosesFiles() && !$this->choosesDirectories()) {
             throw new \InvalidArgumentException('OpenDialogOptions: files and directories cannot both be false');

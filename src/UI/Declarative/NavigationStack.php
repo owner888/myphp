@@ -15,7 +15,7 @@ use MyPHP\UI\{Context, Node, Route, RouteEntry, Router, ScrollState, ViewFile};
  * (fn(int $id) => …), as navigationDestination(for:) gives a value — under
  * a navigation bar: the page's navigationTitle, the way back, its toolbar.
  * NavigationLink and $path->append() go to a page; the bar's back button,
- * Back, Escape and the edge swipe come back. A page keeps its state while
+ * Back and the edge swipe come back unless onBack takes over. A page keeps its state while
  * it is in the history.
  */
 final class NavigationStack extends View
@@ -74,7 +74,8 @@ final class NavigationStack extends View
         $toolbar = $entry->toolbar ?? null;
         $hideBar =
             ($entry->navBarHidden ?? false)
-            || $this->router->title() === '' && !$this->router->canGoBack() && $toolbar === null && $large === null;
+            || $this->router->title() === '' && (!$this->router->canGoBack() || $entry->backHidden)
+                && $toolbar === null && $large === null;
         if ($entry->navBarHidden ?? false) {
             $c->safeArea[0] = 0.0;
         }
@@ -114,9 +115,17 @@ final class NavigationStack extends View
                     'toolbar' => null,
                     'backdrop' => $backdrop,
                 ]);
+                foreach ($this->wraps as [$kind, $value]) {
+                    if ($kind === 'backHidden' || $kind === 'onBack') {
+                        $r->$kind = $value; // stack defaults; the page may override them
+                    }
+                }
                 $r->entry->barSeen = [];
                 $backdrop->navBarHidden = false;
                 View::renderAll($c, $e->along(Node::COLUMN), [$this->page($c, $r)]);
+                if (!$c->isInert() && $r->entry === $this->router->entry()) {
+                    $this->applyBack($r);
+                }
                 foreach (['toolbar', 'largeTitle'] as $k) { // what the page no longer puts in the bar goes from it
                     if (!isset($r->entry->barSeen[$k]) && $r->entry->$k !== null) {
                         $r->entry->$k = null;
@@ -181,6 +190,33 @@ final class NavigationStack extends View
             min(1.0, $scrolled / 20),
             0.0,
         );
+    }
+
+    private function applyBack(Route $route): void
+    {
+        $entry = $route->entry;
+        if ($entry->backHidden !== $route->backHidden) {
+            $entry->backHidden = $route->backHidden;
+            $this->router->titleChanged();
+        }
+        $action = $route->onBack;
+        $entry->handlesBack = $action !== null;
+        if (!$entry->backRequested) {
+            return;
+        }
+        $entry->backRequested = false;
+        if ($action === null) {
+            $this->router->back();
+        } elseif (!$entry->backRunning) {
+            $entry->backRunning = true;
+            \MyPHP\App::go(static function () use ($entry, $action): void {
+                try {
+                    $action();
+                } finally {
+                    $entry->backRunning = false;
+                }
+            });
+        }
     }
 
     /** The view of the page $r shows: the root's at "/", else the destination of the first pattern it matches. */

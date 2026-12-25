@@ -22,6 +22,19 @@ final class Dialog
         if ($o->files !== null || $o->directories !== null) {
             $o->directory = $o->choosesDirectories() && !$o->choosesFiles();
         }
+        if ($o->maxDimension !== null || $o->quality !== null) {
+            $o = clone $o;
+            $o->maxDimension ??= 2048;
+            $o->quality ??= 0.85;
+            Native\PhoneMedia::validatePhoto($o->maxDimension, $o->quality);
+            $ext = Platform\FileTypes::extensions($o->filters);
+            if ($o->directory || !Platform\FileTypes::mediaOnly($ext) || Platform\FileTypes::mediaKinds($ext) !== ['image/*']) {
+                throw new \InvalidArgumentException('Photo compression requires image-only filters');
+            }
+            if (!App::isIOS() && !App::isAndroid()) {
+                throw new Platform\Unsupported('Photo picker compression requires iOS or Android');
+            }
+        }
         return App::backend()->dialogs()->open($o);
     }
 

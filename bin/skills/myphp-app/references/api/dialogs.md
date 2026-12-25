@@ -1,6 +1,6 @@
 # dialogs
 
-Generated for MyPHP 1.219.3. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
+Generated for MyPHP 1.220.0. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
 
 ## Global functions (`src/UI/Declarative/declarations.php`)
 - `function Button( string $title = '', ?Closure $action = null, ?ButtonRole $role = null, ?D\View $label = null, ?string $systemImage = null, ): D\Button;`
@@ -43,7 +43,7 @@ DisclosureGroup, as SwiftUI's: $title, and its content shown while expanded: $is
 - `public static function save(SaveDialogOptions $o = new SaveDialogOptions()): string;`
 
 ## `MyPHP\OpenDialogOptions` (`src/OpenDialogOptions.php:7`)
-- `public function __construct( public ?Window $parent = null, public string $title = '', public string $defaultPath = '', public string $buttonLabel = '', public string $message = '', public array $filters = [], public bool $directory = false, public bool $multiple = false, public bool $showHiddenFiles = false, public bool $createDirectories = true,   public ?bool $files = null, public ?bool $directories = null, );`
+- `public function __construct( public ?Window $parent = null, public string $title = '', public string $defaultPath = '', public string $buttonLabel = '', public string $message = '', public array $filters = [], public bool $directory = false, public bool $multiple = false, public bool $showHiddenFiles = false, public bool $createDirectories = true,   public ?bool $files = null, public ?bool $directories = null,  public ?int $maxDimension = null, public ?float $quality = null, );`
 - `public function choosesDirectories(): bool;` — Whether directories can be chosen: $directories, else $directory.
 - `public function choosesFiles(): bool;` — Whether files can be chosen: $files, else not when $directory.
 

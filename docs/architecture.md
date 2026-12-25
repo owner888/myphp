@@ -8,6 +8,14 @@ The planned real-device frame profiler is tracked in the [device performance han
 
 Keep the project's own name in source-facing documentation, examples, CLI output and diagnostics. `App::use()` reserves only `myphp`; a valid ordinary plugin name has no historical restriction. The shader compiler's internal-symbol conflict message uses MyPHP, including the exact expected diagnostic in its compressed oracle. The branding test checks tracked files and shader fixtures, while leaving legal attribution intact.
 
+## Back requests, playback sessions and photo output (PHONE-220)
+
+`navigationBarBackButtonHidden` recorded a wrapper that no renderer consumed. Read the active route's preferences after building its page, requesting a new bar pass only when the hidden flag changes. The entry keeps flags, never a callback retaining the app. A user Back from the bar, a committed edge gesture, a history control or the key path is delivered to the current page in a task. While the handler waits, additional requests are consumed. Direct history operations remain independent, so accepting a confirmation can pop once. Without a handler the root leaves Android Back to its existing host chain.
+
+The default iOS session followed the ringer. Acquire `Playback` when starting AVPlayer or the audio queue, including playback through native controls. Track simultaneous outputs, let active capture use `PlayAndRecord`, and restore playback or the previous category, mode and options when the last corresponding user stops. Do not activate a session merely for app launch or a paused URL.
+
+Photo compression is opt-in for image-only dialogs. Pass the same longest-side and quality arguments through the PHP, launcher and Android JNI signatures. Decode at target size from the provider with orientation applied (ImageIO thumbnail or ImageDecoder); finish the JPEG through the camera encoder. Process one selection at a time, keep ordered, unique output paths and delete partial output on failure. The iOS provider URL expires at callback return. Android uses the shared pool and posts results on the main thread. No additional permission or PHP binary change; both launchers require repackaging.
+
 ## Raised tab action artwork (UI-219-03)
 
 TabAction shared the selectable prominent tab's fixed 24-point icon inside a 48-point accent disk. The bottom bar now receives the requested icon size for both symbol rasterization and layout and a separate disk flag. Default to no disk for actions, not for selectable tabs. Center a raised target of at least 48 points in the fixed bar, growing it with the art so the protruding edge remains tappable without pushing neighboring tabs around. Tablet bar and sidebar metrics are unchanged.

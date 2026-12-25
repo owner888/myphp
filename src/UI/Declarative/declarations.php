@@ -2155,8 +2155,10 @@ function PhotosPicker(
     array $matching = ['jpg', 'jpeg', 'png', 'heic', 'webp'],
     ?string $systemImage = 'photo.on.rectangle',
     ?D\View $label = null,
+    ?int $maxDimension = null,
+    ?float $quality = null,
 ): D\PhotosPicker {
-    return new D\PhotosPicker($title, $selection, $maxSelectionCount, $matching, $systemImage, $label);
+    return new D\PhotosPicker($title, $selection, $maxSelectionCount, $matching, $systemImage, $label, $maxDimension, $quality);
 }
 
 /**

@@ -25,6 +25,9 @@ final class Route
 
     /** @var list<array{0: string, 1: string}> */
     public array $params = [];
+    /** @internal Back preferences of this build, not retained with the history. */
+    public bool $backHidden = false;
+    public ?\Closure $onBack = null;
     public int $rest = -1;
     /** The node holding the page, a column filling the router. */
     public ?Node $page = null;

@@ -101,7 +101,7 @@ final class Android
             void myphp_android_log(int level, const char *message);
             void myphp_show_alert_dialog(const char *title, const char *message, const char **buttons, int button_count, int callback_id);
             void myphp_show_notification(const char *title, const char *body, int id);
-            void myphp_pick_files(const char **mime_types, int mime_count, int multiple, int photos, int callback_id);
+            void myphp_pick_files(const char **mime_types, int mime_count, int multiple, int photos, int callback_id, int max_dimension, double quality);
             void myphp_save_file(const char *mime_type, const char *name, int callback_id);
             int myphp_take_files_result(int callback_id, char *out, int max_len);
             char *myphp_take_web_message(void);

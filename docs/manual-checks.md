@@ -9,6 +9,10 @@ instead.
 
 ## Phone media (tests/fixtures/phone-media)
 
+- [ ] With an unsaved draft, test a hidden chevron and a replacement leading action. Check Android Back after keyboard dismissal, cancel and complete an edge swipe, confirm once and check that explicit pop does not prompt again.
+- [ ] On an iPhone with the silent switch on and media volume up, play video, network audio and a mixer sound. Start and stop recording during playback. Verify the speaker and headphones; release all outputs and check other apps can resume.
+- [ ] Pick upright and rotated library photos, a small image and a large HEIC. Check the JPEG long edge, no upscaling, cancellation, multi-selection and provider failures. Omit both compression arguments to check original files.
+
 - [ ] Stock iPhone, iPad and Android phone/tablet: verify no launch prompt. Check never asked, deny, settings grant and revoke. Start PCM, speak, check peak, stop, record M4A, stop and open the saved file. Verify mono AAC and 16 kHz with a media inspector. Test a too-short recording, interruption and audio-focus loss.
 - [ ] Center camera action and equivalent sidebar action: cancel without a selection change, deny or remove the camera, then capture in both orientations. Check the JPEG orientation, limit, file lifetime and Android temporary grant revocation.
 - [ ] Play actual MP4 and HLS lessons, MP3 and AAC with HTTPS. Check buffering on a slow link, starting offset, seek while paused, speed, end, failure, replacing a lesson without a layout change, full screen, Back and previous orientation. Check clipped inline views, activity recreation and background/foreground.

@@ -14,6 +14,7 @@ final class Lesson
 {
     public MobilePlayer $player;
     public string $tab = 'lesson', $url = '', $result = 'Ready', $state = 'Idle';
+    public ?string $picked = null;
     public ?Recording $recording = null;
     public ?Capture $input = null;
     private bool $working = false;

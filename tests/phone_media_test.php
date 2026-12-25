@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\Tests;
 
 use MyPHP\Audio\Capture;
-use MyPHP\Camera;
+use MyPHP\{Camera, Dialog, FileFilter, OpenDialogOptions};
 use MyPHP\Media\MobilePlayer;
 use MyPHP\Native\Build\AppImage;
 
@@ -19,6 +19,12 @@ foreach ([
     static fn() => Camera::capture(0),
     static fn() => Camera::capture(1, -1),
     static fn() => Camera::capture(1, INF),
+    static fn() => Camera::capture(2147483648),
+    static fn() => Dialog::open(new OpenDialogOptions(filters: [new FileFilter('Photos', ['jpeg'])], maxDimension: 0)),
+    static fn() => Dialog::open(new OpenDialogOptions(filters: [new FileFilter('Photos', ['heic'])], quality: NAN)),
+    static fn() => Dialog::open(new OpenDialogOptions(filters: [new FileFilter('Photos', ['jpg'])], quality: 1.1)),
+    static fn() => Dialog::open(new OpenDialogOptions(filters: [new FileFilter('Movies', ['mp4'])], maxDimension: 640)),
+    static fn() => Dialog::open(new OpenDialogOptions(quality: 0.5)),
     static fn() => Capture::record('relative.m4a'),
     static fn() => Capture::record('/missing-folder/file.wav'),
 ] as $invalid) {
@@ -29,6 +35,11 @@ foreach ([
         check(true, 'invalid input rejected before accessing a phone');
     }
 }
+$photos = [];
+$picker = PhotosPicker('Choose', selection: $photos, maxDimension: 720, quality: 0.0);
+same([720, 0.0], [$picker->maxDimension, $picker->quality], 'photo picker carries the pixel limit and explicit zero quality');
+$picker = PhotosPicker('Originals', selection: $photos);
+same([null, null], [$picker->maxDimension, $picker->quality], 'default photo selection requests no conversion');
 $p->close();
 try {
     $p->play();
@@ -68,10 +79,26 @@ check(!str_contains($manifest, 'permission.RECORD_AUDIO') && !str_contains($mani
 check(str_contains($manifest, 'PhotoOutput') && str_contains($manifest, 'android:exported="false"')
     && str_contains(file_get_contents("$java/PhotoOutput.java"), 'if (!uri.equals(active))'),
     'camera grant only exposes the single active output');
+$appleLauncher = file_get_contents("$ios/main.m");
+$activity = file_get_contents("$java/MyphpActivity.java");
+$bridge = file_get_contents("$root/src/Platform/Android/launcher/myphp_launcher.c");
+check(str_contains($bridge, '"pickFiles", "([Ljava/lang/String;ZZIID)V"')
+    && str_contains($activity, 'int maxDimension, double quality)')
+    && str_contains($activity, 'PhoneMedia.photoJpeg('), 'Android picker forwards JPEG options to the camera encoder');
+check(str_contains($appleLauncher, 'kCGImageSourceCreateThumbnailWithTransform')
+    && str_contains($appleLauncher, 'photoJPEG(photoThumbnail(')
+    && str_contains(file_get_contents("$ios/PhoneMedia.h"), 'photoJPEG(photo,'), 'photo picker and camera share iOS JPEG output');
 $commands = ['camera', 'permission', 'request', 'input', 'inputEnd', 'record', 'finish', 'level', 'discard',
     'open', 'play', 'pause', 'seek', 'position', 'duration', 'speed', 'place', 'fullscreen', 'close'];
 $apple = file_get_contents("$ios/PhoneMedia.h") . file_get_contents("$ios/PhonePlayer.h");
 $droid = file_get_contents("$java/PhoneMedia.java") . file_get_contents("$java/PhonePlayer.java");
+check(str_contains($apple, 'AVAudioSessionCategoryPlayback') && str_contains($apple, 'AVAudioSessionCategoryPlayAndRecord')
+    && str_contains($apple, 'self.ready && [self activateAudio]') && str_contains($apple, 'endPlayback();'),
+    'iOS selects Playback before setting the player rate, keeping simultaneous input in PlayAndRecord');
+$queue = file_get_contents("$root/src/Native/AudioQueue.php");
+foreach (['output', 'outputEnd'] as $op) {
+    check(str_contains($queue, "PhoneMedia::call('$op')") && str_contains($apple, '@"' . $op . '"'), "iOS mixer: $op");
+}
 foreach ($commands as $op) {
     check(str_contains($apple, '@"' . $op . '"') && str_contains($droid, '"' . $op . '"'), "phone command: $op");
 }

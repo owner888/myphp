@@ -9,7 +9,7 @@
 @property(nonatomic, copy) NSString *state;
 @property(nonatomic) double start;
 @property(nonatomic) float speed;
-@property(nonatomic) BOOL desired, ready, ended, closed;
+@property(nonatomic) BOOL desired, ready, ended, closed, audioActive;
 @property(nonatomic) NSUInteger seeking, generation;
 @property(nonatomic) UIInterfaceOrientation previous;
 @end
@@ -17,17 +17,39 @@
 static MyphpPlayer *fullscreenPlayer;
 
 @implementation MyphpPlayer
+- (void)releaseAudio {
+    if (!self.audioActive) return;
+    self.audioActive = NO;
+    endPlayback();
+}
+
 - (void)send:(NSString *)state error:(NSString *)why {
     if (self.closed || [self.state isEqual:state] || [self.state isEqual:@"failed"]) return;
     self.state = state;
+    if ([state isEqual:@"paused"] || [state isEqual:@"ended"] || [state isEqual:@"failed"])
+        [self releaseAudio];
     if (why) mediaSend(@{@"id":self.key, @"state":state, @"error":why});
     else mediaSend(@{@"id":self.key, @"state":state});
+}
+
+- (BOOL)activateAudio {
+    if ([self.state isEqual:@"failed"] || self.closed) return NO;
+    if (self.audioActive) return YES;
+    NSError *error = nil;
+    self.audioActive = beginAudio(NO, &error);
+    if (!self.audioActive) {
+        self.desired = NO;
+        [self.player pause];
+        [self send:@"failed" error:error.localizedDescription ?: @"Cannot activate playback"];
+    }
+    return self.audioActive;
 }
 
 - (void)sync {
     if (!self.ready || self.closed || self.ended || self.seeking) return;
     switch (self.player.timeControlStatus) {
         case AVPlayerTimeControlStatusPlaying:
+            if (![self activateAudio]) return; // native AVKit controls can start playback directly
             self.desired = YES;
             [self send:@"playing" error:nil];
             break;
@@ -43,7 +65,7 @@ static MyphpPlayer *fullscreenPlayer;
 - (void)play {
     self.desired = YES;
     if (self.ended) { [self seek:0]; return; }
-    if (self.ready) self.player.rate = self.speed;
+    if (self.ready && [self activateAudio]) self.player.rate = self.speed;
 }
 
 - (void)pause {
@@ -206,6 +228,7 @@ static MyphpPlayer *fullscreenPlayer;
     [self.player removeObserver:self forKeyPath:@"status"];
     [self.player pause];
     [self.player cancelPendingPrerolls];
+    [self releaseAudio];
     [self.clip removeFromSuperview];
     self.layer.player = nil;
     self.player = nil;

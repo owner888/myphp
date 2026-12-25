@@ -2,6 +2,8 @@
 
 ## Phone playback and recording
 
+iOS uses the `Playback` audio session for native audio, video and the PCM mixer, so the Ring/Silent switch does not mute them. Media volume and output routing still apply. Recording uses `PlayAndRecord`; stopping the mic restores playback if another output is active. This does not enable background playback.
+
 `Audio::openStream($url)` on phones and Android local `.mp3`, `.aac` and `.m4a` paths return a paused [MobilePlayer](ui/video.md); call `play()` and observe `onChange`/`onEnd`. This path streams asynchronously and does not use mixer effects, `decodeSound()` or the seekable resource decoder. Other local inputs keep the original player.
 
 Declare `NSMicrophoneUsageDescription` in `ios.infoPlist` and put `<uses-permission android:name="android.permission.RECORD_AUDIO" />` in `android/manifest-permissions.xml`. Rebuild. From a user action call `Capture::permission()` (NotDetermined, Restricted, Denied or Authorized). Android distinguishes a previous denial by the app's own request history; the OS may reset grants. `requestPermission()` starts the prompt; `authorize()` in a phone task waits for its result without blocking the UI. Show a settings hint when denied.

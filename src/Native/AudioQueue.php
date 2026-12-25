@@ -29,7 +29,7 @@ final class AudioQueue implements Device
     private static array $open = [];
 
     private $q;
-    private bool $closed = false, $started = false;
+    private bool $closed = false, $started = false, $iosSession = false;
     private float $last = 0.0;
 
     /** @internal Shared AudioToolbox bindings for input and output queues. */
@@ -111,6 +111,10 @@ final class AudioQueue implements Device
             }
             $this->fill($b);
         }
+        if (App::isIOS() && !$this->iosSession) {
+            PhoneMedia::call('output');
+            $this->iosSession = true;
+        }
         if (($st = $c->AudioQueueStart($this->q, null)) !== 0) {
             $this->close();
             throw new \RuntimeException("audio: AudioQueueStart failed (OSStatus $st)");
@@ -163,5 +167,9 @@ final class AudioQueue implements Device
         unset(self::$open[Mem::addr($this->q)]);
         $c->AudioQueueStop($this->q, 1);
         $c->AudioQueueDispose($this->q, 1);
+        if ($this->iosSession) {
+            PhoneMedia::call('outputEnd');
+            $this->iosSession = false;
+        }
     }
 }

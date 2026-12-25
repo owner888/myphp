@@ -32,6 +32,8 @@ return fn() => TabView($this->tab)(
     TabAction('Photo', $this->photo(...), systemImage: 'camera.fill'),
     Tab('Access', value: 'access', systemImage: 'mic.fill')(
         VStack()(
+            PhotosPicker('Pick photo', selection: $this->picked, maxDimension: 1024, quality: 0.8),
+            Text(verbatim: $this->picked === null ? 'No photo' : basename($this->picked) . ' · ' . filesize($this->picked) . ' bytes'),
             Button('Check microphone', fn() => $this->perform(function (): void {
                 $this->result = Capture::permission()->name;
             })),

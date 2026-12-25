@@ -1,6 +1,6 @@
 # other-modifiers
 
-Generated for MyPHP 1.219.3. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
+Generated for MyPHP 1.220.0. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
 
 ## View modifiers (`src/UI/Declarative/View.php`)
 - `public function accessibilityHidden(bool $hidden = true): static;`
@@ -52,6 +52,7 @@ Generated for MyPHP 1.219.3. Do not edit generated declarations. `D\` = `MyPHP\U
 - `public function navigationSplitViewColumnWidth(float $width): static;` — The width of the sidebar this view is, in a NavigationSplitView, as SwiftUI's navigationSplitViewColumnWidth.
 - `public function navigationSubtitle(string $subtitle): static;` — Sets the subtitle in the navigation bar while this page shows, as SwiftUI's navigationSubtitle.
 - `public function offset(float $x = 0, float $y = 0): static;` — Moves the view by $x and $y points from where it is laid out, the room it takes staying, as SwiftUI's offset.
+- `public function onBack(?Closure $action): static;` — Takes over user Back requests on this page. Call $path->removeLast() to leave after confirmation.
 - `public function onContinuousHover( Closure $action, \CoordinateSpace $coordinateSpace = \CoordinateSpace::local, ): static;`
 - `public function onHover(Closure $action): static;` — Runs $action(true) as the pointer comes over the view and $action(false) as it leaves, as SwiftUI's onHover.
 - `public function onKeyPress(\KeyEquivalent|string $key, Closure $action): static;`

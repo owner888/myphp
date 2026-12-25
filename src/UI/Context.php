@@ -424,14 +424,18 @@ final class Context
             );
         });
         if ($can && $this->clicked($b)) {
-            $r->go($d);
+            $d < 0 ? $r->requestBack() : $r->forward();
         }
         if ($this->rightClicked($b) && ($w = Window::focused()) !== null && ($pages = $r->pagesToward($d)) !== []) {
             $items = [];
             foreach ($pages as $i => $title) {
                 $steps = $d * ($i + 1);
                 $items[] = new MenuItem($title, function (MenuItem $it, ?Window $win) use ($r, $steps) {
-                    $r->go($steps);
+                    if ($steps < 0 && $r->entry()->handlesBack) {
+                        $r->requestBack();
+                    } else {
+                        $r->go($steps);
+                    }
                     $win?->invalidate();
                 });
             }

@@ -95,7 +95,10 @@ final class Dialogs implements Platform\Dialogs
             \FFI::memcpy($buf, $e, strlen($e));
             $arr[$i] = $f->cast('char*', \FFI::addr($buf));
         }
-        $f->myphp_ios_pick_files(\FFI::addr($arr[0]), $n, $o->multiple ? 1 : 0, $photos ? 1 : 0, $id);
+        $f->myphp_ios_pick_files(
+            \FFI::addr($arr[0]), $n, $o->multiple ? 1 : 0, $photos ? 1 : 0, $id,
+            $o->maxDimension ?? 0, $o->quality ?? 0.0,
+        );
         $buf = $f->new('char[65536]');
         RunLoop::await(static fn() => $f->myphp_ios_take_files_result($id, $buf, 65536) >= 0);
         $answer = \FFI::string($buf);

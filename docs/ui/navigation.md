@@ -53,6 +53,32 @@ deep link (`App::onOpenURL()`) pushes its page.
 
 ## Back and forward
 
+`navigationBarBackButtonHidden()` hides only the standard chevron, leaving room for a leading `ToolbarItem`. Pass `false` to show it again. Hiding it does not block system Back or the edge gesture.
+
+Use `->onBack($action)` on a destination or the stack to take over the button, a committed edge swipe, keyboard/mouse Back and Android system Back. The page overrides the stack; `onBack(null)` restores normal navigation. The action runs in a UI task. Returning (even `true` or `false`) does not pop. Call `$path->removeLast()` or `$path->back()` explicitly to leave; programmatic navigation does not call the handler again. Repeated requests are consumed while the task waits. A cancelled swipe does nothing. An unhandled Android root Back still backgrounds the app.
+
+```php
+$app = (object) [
+    'path' => new \MyPHP\UI\Router(),
+    'draft' => '',
+    'dirty' => false,
+    'showDiscardConfirmation' => false,
+];
+$view = fn() => NavigationStack($app->path)(
+    NavigationLink('Edit', value: '/edit')
+)->navigationDestination('/edit', fn() => TextEditor($app->draft)
+    ->navigationTitle('Edit')
+    ->onBack(function () use ($app) {
+        if ($app->dirty) {
+            $app->showDiscardConfirmation = true;
+            return;
+        }
+        $app->path->removeLast();
+    }));
+```
+
+In the confirmation's discard action call `$app->path->removeLast()`; cancel only dismisses the confirmation.
+
 On a phone the bar's back button and a swipe from the screen's start edge
 go back; on the desktop ⌘[ and ⌘] on macOS, Alt+Left and Alt+Right on
 Linux, the back and forward buttons of a mouse; on Android the Back button

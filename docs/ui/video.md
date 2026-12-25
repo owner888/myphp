@@ -2,6 +2,8 @@
 
 ## Phones and tablets
 
+On iOS, playback uses the [media audio session](../audio.md) rather than following the Ring/Silent switch. Repackage existing apps to update the launcher.
+
 `MyPHP\Media\MobilePlayer` plays local files and HTTP(S) MP4, HLS and audio through AVPlayer on iOS/iPadOS and the Android system MediaPlayer. Keep one player in app state. Open a lesson from an action, not inside the view builder.
 
 ```php

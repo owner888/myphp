@@ -255,6 +255,13 @@ abstract class View
         return $this;
     }
 
+    /** Takes over user Back requests on this page. Call $path->removeLast() to leave after confirmation. */
+    public function onBack(?Closure $action): static
+    {
+        $this->wraps[] = ['onBack', $action];
+        return $this;
+    }
+
     /** Runs $action when a long press is recognized on the view, as SwiftUI's onLongPressGesture. */
     public function onLongPressGesture(Closure $perform, float $minimumDuration = 0.5): static
     {
@@ -1343,6 +1350,9 @@ abstract class View
                 } elseif (!$env->toolbarTaken) {
                     $bar = $a;
                 }
+            }
+            if (($kind === 'backHidden' || $kind === 'onBack') && $env->route !== null && !$this instanceof NavigationStack) {
+                $env->route->$kind = $a;
             }
             if ($kind === 'toolbarVisibility') {
                 [$vis, $for] = $a;

@@ -591,7 +591,7 @@ Java_com_owner888_myphp_MyphpActivity_nativeInit(JNIEnv *env, jclass clazz, jstr
     g_mid_perform_haptic_kind = (*env)->GetStaticMethodID(env, clazz, "performHaptic", "(I)V");
     g_mid_show_alert_dialog = (*env)->GetStaticMethodID(env, clazz, "showAlertDialog", "(Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;I)V");
     g_mid_show_notification = (*env)->GetStaticMethodID(env, clazz, "showNotification", "(Ljava/lang/String;Ljava/lang/String;I)V");
-    g_mid_pick_files = (*env)->GetStaticMethodID(env, clazz, "pickFiles", "([Ljava/lang/String;ZZI)V");
+    g_mid_pick_files = (*env)->GetStaticMethodID(env, clazz, "pickFiles", "([Ljava/lang/String;ZZIID)V");
     g_mid_save_file = (*env)->GetStaticMethodID(env, clazz, "saveFile", "(Ljava/lang/String;Ljava/lang/String;I)V");
     g_mid_finish_activity = (*env)->GetStaticMethodID(env, clazz, "finishActivity", "()V");
     g_mid_move_task_to_back = (*env)->GetStaticMethodID(env, clazz, "backgroundTask", "()V");
@@ -879,7 +879,7 @@ Java_com_owner888_myphp_MyphpActivity_nativeDialogResult(JNIEnv *env, jclass cla
 #define MAX_FILES_RESULTS 8
 static struct { int callback_id; char *paths; } g_files_results[MAX_FILES_RESULTS];
 
-void myphp_pick_files(const char **mime_types, int mime_count, int multiple, int photos, int callback_id) {
+void myphp_pick_files(const char **mime_types, int mime_count, int multiple, int photos, int callback_id, int max_dimension, double quality) {
     JNIEnv *env = get_jni_env();
     if (!env || !g_activity_class || !g_mid_pick_files) return;
     jclass string_cls = (*env)->FindClass(env, "java/lang/String");
@@ -889,7 +889,7 @@ void myphp_pick_files(const char **mime_types, int mime_count, int multiple, int
         (*env)->SetObjectArrayElement(env, jtypes, i, s);
         (*env)->DeleteLocalRef(env, s);
     }
-    (*env)->CallStaticVoidMethod(env, g_activity_class, g_mid_pick_files, jtypes, (jboolean)(multiple ? JNI_TRUE : JNI_FALSE), (jboolean)(photos ? JNI_TRUE : JNI_FALSE), callback_id);
+    (*env)->CallStaticVoidMethod(env, g_activity_class, g_mid_pick_files, jtypes, (jboolean)(multiple ? JNI_TRUE : JNI_FALSE), (jboolean)(photos ? JNI_TRUE : JNI_FALSE), callback_id, max_dimension, quality);
     (*env)->DeleteLocalRef(env, jtypes);
     (*env)->DeleteLocalRef(env, string_cls);
 }

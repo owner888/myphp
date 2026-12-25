@@ -118,7 +118,10 @@ final class Dialogs implements Platform\Dialogs
             \FFI::memcpy($buf, $t, strlen($t));
             $arr[$i] = $f->cast('char*', \FFI::addr($buf));
         }
-        RunLoop::main(static fn() => $f->myphp_pick_files(\FFI::addr($arr[0]), $n, $o->multiple ? 1 : 0, $photos ? 1 : 0, $id));
+        RunLoop::main(static fn() => $f->myphp_pick_files(
+            \FFI::addr($arr[0]), $n, $o->multiple ? 1 : 0, $photos ? 1 : 0, $id,
+            $o->maxDimension ?? 0, $o->quality ?? 0.0,
+        ));
         $answer = $this->waitFiles($id);
         return $answer === '' ? [] : explode("\n", $answer);
     }

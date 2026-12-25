@@ -1,7 +1,6 @@
 // Included by main.m. All delegates return data on the UIKit queue, never through an FFI closure.
 #import <AVFoundation/AVFoundation.h>
 #import <AVKit/AVKit.h>
-#import <ImageIO/ImageIO.h>
 
 static NSMutableArray *mediaEvents;
 static NSString *mediaResponse;
@@ -50,25 +49,9 @@ static MyphpCamera *cameraDelegate;
         cameraDelegate = nil;
         dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
             @autoreleasepool {
-                CGSize size = photo.size;
-                CGFloat edge = MAX(size.width, size.height);
-                NSData *data = nil;
-                if (edge > 0) {
-                    CGFloat scale = MIN(photo.scale, self.limit / edge);
-                    CGSize pixels = CGSizeMake(MAX(1, round(size.width * scale)), MAX(1, round(size.height * scale)));
-                    UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat defaultFormat];
-                    format.scale = 1;
-                    format.opaque = YES;
-                    UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:pixels format:format];
-                    data = [renderer JPEGDataWithCompressionQuality:self.quality actions:^(UIGraphicsImageRendererContext *ctx) {
-                        [photo drawInRect:(CGRect){CGPointZero, pixels}]; // normalize orientation
-                    }];
-                }
-                NSString *path = [NSTemporaryDirectory() stringByAppendingPathComponent:
-                    [NSUUID.UUID.UUIDString stringByAppendingPathExtension:@"jpg"]];
                 NSError *error = nil;
-                BOOL ok = data.length && [data writeToFile:path options:NSDataWritingAtomic error:&error];
-                NSString *why = ok ? nil : (error.localizedDescription ?: @"Camera returned no JPEG");
+                NSString *path = photoJPEG(photo, self.limit, self.quality, &error);
+                NSString *why = path ? nil : (error.localizedDescription ?: @"Camera returned no JPEG");
                 dispatch_async(dispatch_get_main_queue(), ^{ mediaAnswer(self.ticket, path, why); });
             }
         });
@@ -116,14 +99,55 @@ static AVAudioSessionCategoryOptions previousOptions;
 static AVAudioRecorder *fileRecorder;
 static NSNumber *recordingID;
 
-static void endInput(void) {
+// The UIKit thread owns the session. Players and the mixer share it; a live mic takes precedence.
+static NSUInteger playbackUsers;
+
+static void restoreAudio(void) {
     AVAudioSession *session = AVAudioSession.sharedInstance;
     NSError *error = nil;
+    if (playbackUsers) {
+        if (![session setCategory:AVAudioSessionCategoryPlayback mode:AVAudioSessionModeDefault options:0 error:&error])
+            NSLog(@"MyPHP: could not restore playback: %@", error);
+        return;
+    }
+    if (![session setActive:NO withOptions:AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation error:&error])
+        NSLog(@"MyPHP: could not deactivate audio: %@", error);
     if (previousCategory && ![session setCategory:previousCategory mode:previousMode options:previousOptions error:&error])
         NSLog(@"MyPHP: could not restore audio session: %@", error);
     previousCategory = nil;
     previousMode = nil;
+}
+
+static BOOL beginAudio(BOOL input, NSError **error) {
+    AVAudioSession *session = AVAudioSession.sharedInstance;
+    if (!previousCategory) {
+        previousCategory = session.category;
+        previousMode = session.mode;
+        previousOptions = session.categoryOptions;
+    }
+    BOOL recording = input || pcmInput || fileRecorder != nil;
+    NSString *category = recording ? AVAudioSessionCategoryPlayAndRecord : AVAudioSessionCategoryPlayback;
+    AVAudioSessionCategoryOptions options = recording ? AVAudioSessionCategoryOptionDefaultToSpeaker : 0;
+    if ((![session.category isEqual:category] || session.categoryOptions != options || ![session.mode isEqual:AVAudioSessionModeDefault])
+        && ![session setCategory:category mode:AVAudioSessionModeDefault options:options error:error]) {
+        if (!pcmInput && !fileRecorder) restoreAudio();
+        return NO;
+    }
+    if (![session setActive:YES error:error]) {
+        if (!pcmInput && !fileRecorder) restoreAudio();
+        return NO;
+    }
+    if (!input) playbackUsers++;
+    return YES;
+}
+
+static void endPlayback(void) {
+    if (playbackUsers && --playbackUsers == 0 && !pcmInput && !fileRecorder) restoreAudio();
+}
+
+static void endInput(void) {
     pcmInput = NO;
+    restoreAudio();
 }
 
 @interface MyphpRecording : NSObject <AVAudioRecorderDelegate>
@@ -155,17 +179,8 @@ static NSDictionary *startInput(NSDictionary *req, BOOL pcm) {
     if (pcmInput || fileRecorder) return mediaError(@"Microphone already in use");
     if ([AVCaptureDevice authorizationStatusForMediaType:AVMediaTypeAudio] != AVAuthorizationStatusAuthorized)
         return mediaError(@"Microphone permission required");
-    AVAudioSession *session = AVAudioSession.sharedInstance;
-    previousCategory = session.category;
-    previousMode = session.mode;
-    previousOptions = session.categoryOptions;
     NSError *error = nil;
-    if (![session setCategory:AVAudioSessionCategoryPlayAndRecord mode:AVAudioSessionModeDefault
-                     options:AVAudioSessionCategoryOptionDefaultToSpeaker error:&error] ||
-        ![session setActive:YES error:&error]) {
-        endInput();
-        return mediaError(error.localizedDescription);
-    }
+    if (!beginAudio(YES, &error)) return mediaError(error.localizedDescription);
     if (pcm) { pcmInput = YES; return @{}; }
     NSURL *url = [NSURL fileURLWithPath:req[@"path"]];
     if ([NSFileManager.defaultManager fileExistsAtPath:url.path]) {
@@ -205,6 +220,12 @@ static NSDictionary *mediaCommand(NSDictionary *req) {
         }];
         return @{};
     }
+    if ([op isEqual:@"output"]) {
+        NSError *error = nil;
+        if (!beginAudio(NO, &error)) return mediaError(error.localizedDescription);
+        return @{};
+    }
+    if ([op isEqual:@"outputEnd"]) { endPlayback(); return @{}; }
     if ([op isEqual:@"input"]) return startInput(req, YES);
     if ([op isEqual:@"inputEnd"]) { if (pcmInput) endInput(); return @{}; }
     if ([op isEqual:@"record"]) return startInput(req, NO);

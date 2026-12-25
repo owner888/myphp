@@ -1044,11 +1044,17 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
     // /proc/self/fd/N of the descriptor SAF opened, which PHP writes through.
     private static final int REQUEST_PICK_FILES = 0x4d50;
     private static final int REQUEST_SAVE_FILE = 0x4d51;
-    private static int sFilesCallbackId = 0;
+    private static int sFilesCallbackId = 0, sPhotoLimit;
+    private static double sPhotoQuality;
 
-    public static void pickFiles(String[] mimeTypes, boolean multiple, boolean photos, int callbackId) {
+    public static void pickFiles(String[] mimeTypes, boolean multiple, boolean photos, int callbackId,
+                                 int maxDimension, double quality) {
         if (sInstance == null) return;
         sInstance.runOnUiThread(() -> {
+            if (sFilesCallbackId != 0) {
+                nativeFilesResult(callbackId, "!File picker already open");
+                return;
+            }
             Intent intent;
             if (photos && Build.VERSION.SDK_INT >= 33) {
                 intent = new Intent(MediaStore.ACTION_PICK_IMAGES);
@@ -1069,9 +1075,12 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
                 intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, multiple);
             }
             sFilesCallbackId = callbackId;
+            sPhotoLimit = maxDimension;
+            sPhotoQuality = quality;
             try {
                 sInstance.startActivityForResult(intent, REQUEST_PICK_FILES);
             } catch (Exception e) {
+                sFilesCallbackId = 0;
                 Log.e(TAG, "pickFiles", e);
                 nativeFilesResult(callbackId, "!" + e);
             }
@@ -1081,6 +1090,10 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
     public static void saveFile(String mimeType, String name, int callbackId) {
         if (sInstance == null) return;
         sInstance.runOnUiThread(() -> {
+            if (sFilesCallbackId != 0) {
+                nativeFilesResult(callbackId, "!File picker already open");
+                return;
+            }
             Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
             intent.addCategory(Intent.CATEGORY_OPENABLE);
             intent.setType(mimeType.isEmpty() ? "application/octet-stream" : mimeType);
@@ -1091,6 +1104,7 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
             try {
                 sInstance.startActivityForResult(intent, REQUEST_SAVE_FILE);
             } catch (Exception e) {
+                sFilesCallbackId = 0;
                 Log.e(TAG, "saveFile", e);
                 nativeFilesResult(callbackId, "!" + e);
             }
@@ -1109,6 +1123,8 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
         if (PhoneMedia.cameraResult(this, requestCode, resultCode)) return;
         if (requestCode != REQUEST_PICK_FILES && requestCode != REQUEST_SAVE_FILE) return;
         int callbackId = sFilesCallbackId;
+        sFilesCallbackId = 0;
+        if (callbackId == 0) return;
         if (resultCode != RESULT_OK || data == null) {
             nativeFilesResult(callbackId, "");
             return;
@@ -1125,6 +1141,10 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
                 for (int i = 0; i < clip.getItemCount(); i++) uris.add(clip.getItemAt(i).getUri());
             } else if (data.getData() != null) {
                 uris.add(data.getData());
+            }
+            if (sPhotoLimit > 0) {
+                compressPhotos(callbackId, uris, sPhotoLimit, sPhotoQuality);
+                return;
             }
             File dir = new File(getCacheDir(), "open/" + callbackId);
             dir.mkdirs();
@@ -1145,6 +1165,24 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
             Log.e(TAG, "onActivityResult", e);
             nativeFilesResult(callbackId, "!" + e);
         }
+    }
+
+    private void compressPhotos(int callbackId, java.util.List<Uri> uris, int limit, double quality) {
+        // Decode one at a time in selection order, without copying originals out of the provider.
+        java.util.concurrent.ForkJoinPool.commonPool().execute(() -> {
+            java.util.List<String> paths = new java.util.ArrayList<>();
+            try {
+                for (Uri uri : uris) {
+                    File file = PhoneMedia.photoJpeg(android.graphics.ImageDecoder.createSource(getContentResolver(), uri),
+                        getCacheDir(), limit, quality);
+                    paths.add(file.getAbsolutePath());
+                }
+                runOnUiThread(() -> nativeFilesResult(callbackId, String.join("\n", paths)));
+            } catch (Exception e) {
+                for (String path : paths) new File(path).delete();
+                runOnUiThread(() -> nativeFilesResult(callbackId, "!" + e));
+            }
+        });
     }
 
     private String displayName(Uri uri) {

@@ -247,6 +247,18 @@ final class Router
         $this->changed();
     }
 
+    /** @internal User navigation, unlike an explicit back() or removeLast() from a confirmation. */
+    public function requestBack(): void
+    {
+        $entry = $this->current();
+        if (!$entry->handlesBack) {
+            $this->back();
+        } elseif (!$entry->backRunning) {
+            $entry->backRequested = true;
+            $this->changed();
+        }
+    }
+
     /** Shows the page before, if any. */
     public function back(): void
     {
@@ -558,7 +570,7 @@ final class Router
         $edgeId = $c->keyedId("$box->id:pop");
         $rec = $rt->dragRecs[$edgeId] ?? null;
         $x = $rec !== null && ($rec->frame + 1) >= $rt->frameNumber ? abs($rec->shown()[0]) : 0.0; // how far the page is dragged, known before it is built
-        $shown = min($x / $bw, 1.0);
+        $shown = $cur->handlesBack ? 0.0 : min($x / $bw, 1.0); // do not slide away before confirmation
         if ($shown > 0) { // the page before, under the one dragged, as the slide transition shows it
             $box->clip();
             $bg = $c->background();
@@ -588,8 +600,12 @@ final class Router
         $c->dragOffset($edge);
         if (abs($offset[0]) >= $bw && !$c->dragging($edge)) { // let go to go: back, at once, the gesture having been the transition
             $offset = [0.0, 0.0];
-            $c->disableAnimations();
-            $this->back();
+            if ($cur->handlesBack) {
+                $rt->dragRecs[$edgeId]->hold($offset, $rt->now);
+            } else {
+                $c->disableAnimations();
+            }
+            $this->requestBack();
         }
         $rt->dragRecs[$edgeId]->own = $offset;
         return $page;
@@ -618,9 +634,12 @@ final class Router
         if (!($owner === $box->id || $owner === null && $first)) {
             return;
         }
-        // taken only with a page to go to: a Back nothing takes ends the app on Android (Window::back)
-        if ($this->canGoBack() && $c->shortcut(Key::BRACKET_LEFT, Key::COMMAND) | $c->shortcut(Key::BACK)) {
-            $this->back();
+        // An unhandled Back at the root reaches the host (Window::back).
+        if (
+            ($this->canGoBack() || $this->current()->handlesBack)
+            && ($c->shortcut(Key::BRACKET_LEFT, Key::COMMAND) | $c->shortcut(Key::BACK))
+        ) {
+            $this->requestBack();
         }
         if ($this->canGoForward() && $c->shortcut(Key::BRACKET_RIGHT, Key::COMMAND) | $c->shortcut(Key::FORWARD)) {
             $this->forward();

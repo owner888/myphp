@@ -103,6 +103,30 @@ public final class PhoneMedia {
         }
     }
 
+    // Pool only. ImageDecoder applies EXIF orientation and can downsample before allocating pixels.
+    static File photoJpeg(ImageDecoder.Source src, File dir, int limit, double quality) throws IOException {
+        Bitmap b = ImageDecoder.decodeBitmap(src, (decoder, info, source) -> {
+            decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+            int w = info.getSize().getWidth(), h = info.getSize().getHeight();
+            double scale = Math.min(1, (double)limit / Math.max(w, h));
+            decoder.setTargetSize(Math.max(1, (int)Math.round(w * scale)), Math.max(1, (int)Math.round(h * scale)));
+        });
+        File dest = null;
+        boolean written = false;
+        try {
+            dest = File.createTempFile("photo-", ".jpg", dir);
+            try (FileOutputStream stream = new FileOutputStream(dest)) {
+                if (!b.compress(Bitmap.CompressFormat.JPEG, (int)Math.round(100 * quality), stream))
+                    throw new IOException("JPEG encoding failed");
+            }
+            written = true;
+            return dest;
+        } finally {
+            b.recycle();
+            if (!written && dest != null) dest.delete();
+        }
+    }
+
     static boolean cameraResult(Activity a, int code, int result) {
         if (code != PHOTO || camera == null) return false;
         JSONObject req = camera;
@@ -115,23 +139,11 @@ public final class PhoneMedia {
             return true;
         }
         ForkJoinPool.commonPool().execute(() -> {
-            File dest = null;
             try {
-                Bitmap b = ImageDecoder.decodeBitmap(ImageDecoder.createSource(src), (decoder, info, source) -> {
-                    decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
-                    int w = info.getSize().getWidth(), h = info.getSize().getHeight();
-                    double scale = Math.min(1, req.optDouble("max") / Math.max(w, h));
-                    decoder.setTargetSize(Math.max(1, (int)Math.round(w * scale)), Math.max(1, (int)Math.round(h * scale)));
-                });
-                dest = File.createTempFile("photo-", ".jpg", src.getParentFile());
-                try (FileOutputStream stream = new FileOutputStream(dest)) {
-                    if (!b.compress(Bitmap.CompressFormat.JPEG, (int)Math.round(100 * req.optDouble("quality")), stream))
-                        throw new IOException("JPEG encoding failed");
-                } finally { b.recycle(); }
-                String path = dest.getPath();
-                main.post(() -> answer(ticket, path, null));
+                File dest = photoJpeg(ImageDecoder.createSource(src), src.getParentFile(),
+                    req.getInt("max"), req.getDouble("quality"));
+                main.post(() -> answer(ticket, dest.getPath(), null));
             } catch (Exception e) {
-                if (dest != null) dest.delete();
                 main.post(() -> answer(ticket, null, e.toString()));
             } finally { src.delete(); }
         });

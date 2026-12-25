@@ -1,6 +1,6 @@
 # other-views
 
-Generated for MyPHP 1.219.3. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
+Generated for MyPHP 1.220.0. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
 
 ## Global functions (`src/UI/Declarative/declarations.php`)
 - `function Accordion(mixed &$selection = D\Accordion::UNBOUND, bool $exclusive = true): D\Accordion;` — An accordion of DisclosureGroups in a bordered box, optionally keeping only one open at a time ($exclusive).
@@ -34,7 +34,7 @@ Generated for MyPHP 1.219.3. Do not edit generated declarations. `D\` = `MyPHP\U
 - `function MoveKeyframe(float $to): D\Keyframe;` — To $to at once.
 - `function NoiseTexture(string $kind = 'grain', float $opacity = 1.0): D\View;` — Tiled periodic noise texture surface (grain, sand, denim, tweed), FFI-accelerated when available.
 - `function OutlineGroup( iterable $data, string|Closure $children = 'children', string|Closure|null $id = null, ): D\OutlineGroup;` — OutlineGroup, as SwiftUI's: recursively renders tree data with DisclosureGroups. @param iterable<mixed> $data
-- `function PhotosPicker( string $title, mixed &$selection, ?int $maxSelectionCount = null, array $matching = ['jpg', 'jpeg', 'png', 'heic', 'webp'], ?string $systemImage = 'photo.on.rectangle', ?D\View $label = null, ): D\PhotosPicker;` — A button that opens the system photo picker and stores the chosen path(s) in $selection: PhotosPicker('Select Photo', selection: $this->photo).
+- `function PhotosPicker( string $title, mixed &$selection, ?int $maxSelectionCount = null, array $matching = ['jpg', 'jpeg', 'png', 'heic', 'webp'], ?string $systemImage = 'photo.on.rectangle', ?D\View $label = null, ?int $maxDimension = null, ?float $quality = null, ): D\PhotosPicker;` — A button that opens the system photo picker and stores the chosen path(s) in $selection: PhotosPicker('Select Photo', selection: $this->photo).
 - `function QuickLookView(string $path): D\Representable;`
 - `function RadialGradient( array $colors = [], UnitPoint $center = UnitPoint::center, float $startRadius = 0, float $endRadius = 0, array $stops = [], ): D\RadialGradientView;` — A radial gradient view: RadialGradient(colors: [Color::blue, Color::black], center: UnitPoint::center, startRadius: 0, endRadius: 200).
 - `function Rectangle(): D\Shape;`

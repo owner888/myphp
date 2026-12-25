@@ -49,6 +49,7 @@ final class Observer
     private const EVENT_MODIFIERS = [
         'onTapGesture' => true,
         'onAppear' => true,
+        'onBack' => true,
         'onDisappear' => true,
         'task' => true,
         'onChange' => true,

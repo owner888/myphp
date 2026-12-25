@@ -53,7 +53,7 @@ int myphp_ios_poll_memory_warning(void);
             void myphp_ios_haptic_feedback(int style);
             void myphp_ios_show_alert_dialog(const char *title, const char *message, const char **buttons, int button_count, int callback_id);
             int myphp_ios_get_dialog_result(int callback_id);
-            void myphp_ios_pick_files(const char **extensions, int count, int multiple, int photos, int callback_id);
+            void myphp_ios_pick_files(const char **extensions, int count, int multiple, int photos, int callback_id, int max_dimension, double quality);
             int myphp_ios_take_files_result(int callback_id, char *out, int max_len);
             float myphp_ios_get_keyboard_height(void);
             void myphp_ios_set_caret_rect(float x, float y, float w, float h);

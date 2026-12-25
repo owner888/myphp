@@ -25,6 +25,8 @@ Desktop micro runtime source builds use StaticPHP 3.0.0 (Zig/glibc on Linux); pr
 
 **Automatic Observation (SwiftUI `@Observable`)**: ordinary PHP state objects bound to views (e.g. `Content::file(..., $state)`) are automatically observed. No annotation, base class, `State<T>` wrapper, Property Hooks or manual refresh is needed for ordinary properties. `Observer` tracks closure dependencies and detects changes after UI actions, fibers, timers and app events. Use closure children (`fn() => …`) or `Computed` to retain unchanged subtrees. For deeper nested mutations or state reached through globals/statics, use `State<T>` or explicit Property Hooks (`Observer::get` / `Observer::set`). See `docs/ui/views.md` and `docs/ui/performance.md`.
 
+For unsaved work, put `->onBack($action)` on the destination or `NavigationStack`. It consumes user Back; confirm then call `$path->removeLast()` explicitly. `navigationBarBackButtonHidden()` only hides the chevron. On iOS/Android, `PhotosPicker('Choose', selection: $app->photo, maxDimension: 1280, quality: 0.8)` or image-only `OpenDialogOptions` with the same arguments requests temporary JPEGs. Omit both for original files. iOS native playback uses the Playback audio category, not the ringer. Rebuild existing phone apps after upgrading the launcher.
+
 ## One UI across window sizes
 
 **Start with the existing view and model, not a second mobile or landscape view.** Choose by navigation intent, not OS:

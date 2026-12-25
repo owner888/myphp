@@ -2,6 +2,18 @@
 
 ## Camera and media
 
+For the phone photo library, `PhotosPicker('Choose', selection: $app->photo, maxDimension: 1280, quality: 0.8)` returns a temporary JPEG, or an array of paths for an array binding. Cancelling leaves the binding unchanged. Omit both options to keep the provider's files. Setting either opts into JPEG conversion with defaults of 2048 pixels on the longest edge and quality 0.85 (0–1). Orientation is normalized and small images are not enlarged. JPEG does not preserve transparency or animation. This option requires image-only filters on iOS or Android. Rebuild the app for the new launcher.
+
+```php
+// In a button action. Cancel returns []; errors throw.
+$choosePhotos = fn() => \MyPHP\Dialog::open(new \MyPHP\OpenDialogOptions(
+    filters: [new \MyPHP\FileFilter('Photos', ['jpg', 'png', 'heic'])],
+    multiple: true,
+    maxDimension: 1280,
+    quality: 0.8,
+));
+```
+
 Call `\MyPHP\Camera::capture(maxDimension: 2048, quality: 0.85)` in a `Button` action or `App::go()` on a phone. It opens the system camera, returning a temporary JPEG path, `null` on user cancellation, or throwing on failure. Copy or upload the result promptly and delete it when done. The longest edge is limited without upscaling, orientation is normalized and quality is 0–1. Set `ios.infoPlist.NSCameraUsageDescription`. Android grants the external camera a single temporary output URI; no broad storage access or camera permission is needed for this flow. Do not add `CAMERA` just to launch it.
 
 See [microphone and network audio](audio.md), [system video](ui/video.md), [navigation backgrounds](ui/navigation.md), [tab actions](ui/tabs.md) and [iOS native sources](ios.md). Rebuild with the matching launcher.
