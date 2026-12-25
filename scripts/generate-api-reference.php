@@ -199,7 +199,7 @@ foreach (new ReflectionClass($view)->getMethods(ReflectionMethod::IS_PUBLIC) as 
 // a missing API is never manufactured. The fallback pages capture new global views/modifiers.
 $aliases = [];
 foreach ([
-    'NavigationPath',
+    'NavigationPath', 'UIApplication', 'UIBackgroundTaskIdentifier',
     'AVAsset', 'AVURLAsset', 'AVQueuePlayer', 'AVPlayerLooper', 'AVPlayerLooperStatus', 'AVPlayerLayer', 'AVPictureInPictureController', 'AVAudioSession', 'AVAudioSessionMode', 'AVAudioSessionCategory', 'AVMediaCharacteristic', 'AVMediaSelectionGroup', 'AVMediaSelection', 'AVMediaSelectionOption', 'NotificationCenter', 'Notification',
     'AVPlayer', 'AVPlayerItem', 'AVPlayerStatus', 'AVPlayerItemStatus', 'AVPlayerTimeControlStatus', 'CMTime',
     'Binding',
@@ -324,7 +324,7 @@ $groups = [
         '',
         'MyPHP\\Window MyPHP\\WindowOptions MyPHP\\Page MyPHP\\PageOptions MyPHP\\WebView MyPHP\\WebEngine',
     ],
-    'app-runtime' => ['', '', 'MyPHP\\App MyPHP\\Window MyPHP\\WindowOptions MyPHP\\UI\\Content'],
+    'app-runtime' => ['', '', 'UIApplication UIBackgroundTaskIdentifier MyPHP\\App MyPHP\\Window MyPHP\\WindowOptions MyPHP\\UI\\Content'],
 ];
 $words = static fn(string $s): array => preg_split('/\s+/', trim($s), -1, PREG_SPLIT_NO_EMPTY);
 $usedF = $usedM = $usedC = $pages = [];

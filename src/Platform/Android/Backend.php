@@ -103,7 +103,11 @@ final class Backend implements Platform\Backend
                         $win?->onPause();
                         $this->h->didResignActive(); // App::onDidResignActive: an app keeps what a person set when it goes to the background
                         break;
+                    case Android::EVENT_STOP:
+                        \MyPHP\Native\BackgroundTasks::suspend();
+                        break;
                     case Android::EVENT_RESUME:
+                        \MyPHP\Native\BackgroundTasks::resume();
                         $win?->onResume();
                         $this->h->didBecomeActive();
                         break;

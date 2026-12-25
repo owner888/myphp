@@ -53,6 +53,7 @@ enum MyphpEventType {
     MYPHP_EVENT_FILES_RESULT = 16,
     MYPHP_EVENT_BACK = 17,
     MYPHP_EVENT_ACCESS = 18, // an action of TalkBack: .time_ms the node, .action the AccessNode action, .width its index
+    MYPHP_EVENT_STOP = 19,
 };
 
 typedef struct {
@@ -747,6 +748,12 @@ JNIEXPORT void JNICALL
 Java_com_owner888_myphp_MyphpActivity_nativePause(JNIEnv *env, jclass clazz) {
     LOGI("nativePause");
     MyphpEvent ev = {.type = MYPHP_EVENT_PAUSE};
+    enqueue(ev);
+}
+
+JNIEXPORT void JNICALL
+Java_com_owner888_myphp_MyphpActivity_nativeStop(JNIEnv *env, jclass clazz) {
+    MyphpEvent ev = {.type = MYPHP_EVENT_STOP};
     enqueue(ev);
 }
 

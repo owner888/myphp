@@ -13,6 +13,12 @@ instead.
 - [ ] Interrupt image loading, retry manually, reconnect and remount. Replace a failed URL while another window is loading it. Check bottom-bar clearance, all sheet corners, field padding, gradients and switch alignment on a phone and tablet.
 - [ ] On Android confirm pre-ready desktop detection, tablet classification at ready, and a single warning for an unknown system symbol. Verify a conflicting project path stops packaging and live sync without replacing framework PHP.
 
+## Background execution (P0-03)
+
+- [ ] Begin two named tasks while active. End one before leaving the app, twice. From resign-active, save a checkpoint in a short Fiber and end its own request in `finally`. On iOS leave the other task outstanding until UIKit expires it. Check a single main-thread handler, no late completion of cancelled work, no leaked assertion or termination warning. Do not assume a fixed duration.
+- [ ] Android: compare a transient pause, PiP, Home and a return to the app. Expire once on stop, not on pause, refuse new tasks while stopped, then start a fresh identifier on resume. Check that neither a foreground service nor a display wake lock appears.
+- [ ] Desktop: compare application focus loss with system sleep and resume on macOS, Windows and Linux with logind. Check cancellation and fresh requests on wake. On each platform force termination and verify cold launch uses a durable checkpoint, never a saved identifier.
+
 ## Packaged C ABI probe (P0-02)
 
 - Copy `tests/testdata/ffi-go/{myphp.json,main.php}` to an empty project. Run `bin/myphp ffigen -class Probe -lib probe -out "$project/Probe.php" tests/testdata/ffi-go/probe.h`. With cgo and the target compiler enabled, build the Go package and C callback shim from the repository root using `GO111MODULE=off go build -trimpath -buildmode=c-shared -o <library> ./tests/testdata/ffi-go` (iOS `c-archive`, `GOOS=ios`, target SDK and clang target in both `CGO_CFLAGS` and `CGO_LDFLAGS`). Copy only the binary to [the target input](interop.md#packaging-an-app-library).

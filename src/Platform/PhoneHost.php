@@ -11,6 +11,7 @@ use MyPHP\Native\CurlLoop;
 /** @internal Embed ABI only. The launcher arms its one-shot when the callback returns. */
 final class PhoneHost
 {
+    private const BACKGROUND_EXPIRATION = -3; // socket argument; the first argument carries the token
     private static ?Closure $events = null;
     private static ?Closure $present = null;
     private static ?Closure $terminate = null;
@@ -37,21 +38,27 @@ final class PhoneHost
             return -2;
         }
         try {
-            if ($socket === -2) {
-                self::$scheduled = null; // the OS consumed its one-shot, even on an early delivery
-            }
-            if (!self::$stopping && self::$deadline !== null && self::$deadline <= hrtime(true)) {
-                self::$deadline = null;
-                RunLoop::dispatch(true);
-            }
-            if (!self::$stopping) {
-                if ($socket >= 0 && !\MyPHP\Net\StreamScheduler::ready($socket)) {
-                    CurlLoop::socketReady($socket);
+            // UIKit expiration: the first argument is a task token. Finish only
+            // that handler before returning, without running unrelated due work.
+            if ($socket === self::BACKGROUND_EXPIRATION && !self::$stopping) {
+                \MyPHP\Native\BackgroundTasks::expire($frameMs);
+            } else {
+                if ($socket === -2) {
+                    self::$scheduled = null; // the OS consumed its one-shot, even on an early delivery
                 }
-                (self::$events)();
-                RunLoop::notify();
-                if ($frameMs > 0 && !self::$stopping) {
-                    (self::$present)($frameMs);
+                if (!self::$stopping && self::$deadline !== null && self::$deadline <= hrtime(true)) {
+                    self::$deadline = null;
+                    RunLoop::dispatch(true);
+                }
+                if (!self::$stopping) {
+                    if ($socket >= 0 && !\MyPHP\Net\StreamScheduler::ready($socket)) {
+                        CurlLoop::socketReady($socket);
+                    }
+                    (self::$events)();
+                    RunLoop::notify();
+                    if ($frameMs > 0 && !self::$stopping) {
+                        (self::$present)($frameMs);
+                    }
                 }
             }
             if (self::$stopping) {

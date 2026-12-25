@@ -116,6 +116,63 @@ promptly; this does not provide indefinite background execution.
 
 Each returns a function that removes the listener.
 
+### Finishing work before suspension
+
+After `App::whenReady()`, request time **before** starting a short operation.
+Call this example from a Fiber, e.g. an `App::go()` task. Keep each step short.
+
+<!-- no-test -->
+```php
+use MyPHP\App;
+
+// Each step persists its own progress and returns true if there is more.
+function finishSave(Closure $step): void
+{
+    $app = UIApplication::shared();
+    $expired = false;
+    $id = $app->beginBackgroundTask(
+        withName: 'Save changes',
+        expirationHandler: static function () use (&$expired): void {
+            $expired = true;
+        },
+    );
+    if ($id == UIBackgroundTaskIdentifier::invalid()) {
+        return;
+    }
+    try {
+        while (!$expired && $step()) {
+            App::sleep(0);
+        }
+    } finally {
+        $app->endBackgroundTask($id);
+    }
+}
+```
+
+`beginBackgroundTask()` requests execution time, not a worker or a scheduled
+relaunch. Omit either argument if not needed. The opaque identifier is valid
+only in this process. End it on success, error or cancellation. Ending releases
+the request; it does not cancel your Fiber or I/O. Use a cancellation flag or
+cancel a pending timer yourself. The expiration handler runs on the app thread:
+return immediately, never wait. MyPHP releases an expired request even if the
+handler throws. A normal quit expires remaining requests; forced termination
+need not deliver callbacks.
+
+- iOS/iPadOS: UIKit decides whether and for how long to grant time.
+  `$app->backgroundTimeRemaining` is a process estimate in seconds, not a
+  deadline. `PHP_FLOAT_MAX` means no limit is currently reported.
+- Android: no extra execution time is guaranteed. The activity's `onStop`
+  expires outstanding requests, not a transient `onPause`. New requests are
+  refused until `onResume`. No foreground service or wake lock is started.
+- Desktop: losing focus does not expire a request. The system suspend
+  notification does, where available. The request does not prevent sleep.
+  Android and desktop report zero while stopped and `PHP_FLOAT_MAX` otherwise.
+
+Resume from a saved checkpoint in `App::onDidBecomeActive()` on phones or
+`MyPHP\Power::onResume()` on desktop, and check it on a fresh launch too.
+Request a **new** identifier; an expired task is not restarted automatically.
+Repackage existing phone apps for the new launcher.
+
 ### Quitting
 
 When its last window closes, an app quits, unless `onWindowAllClosed()`

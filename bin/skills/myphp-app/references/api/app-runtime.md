@@ -2,6 +2,19 @@
 
 Generated for MyPHP 2.0.2. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
 
+Global aliases: `UIApplication` = `MyPHP\UIApplication`, `UIBackgroundTaskIdentifier` = `MyPHP\UIBackgroundTaskIdentifier`.
+
+## `MyPHP\UIApplication` (`src/UIApplication.php:11`)
+Short, process-local execution time for finishing work already in progress.
+- `public function beginBackgroundTask( ?string $withName = null, ?Closure $expirationHandler = null, ): UIBackgroundTaskIdentifier;` — Request time, not a worker. Always pair a valid identifier with endBackgroundTask.
+- `public function endBackgroundTask(UIBackgroundTaskIdentifier $identifier): void;`
+- `public static function shared(): self;`
+
+## `MyPHP\UIBackgroundTaskIdentifier` (`src/UIBackgroundTaskIdentifier.php:8`)
+Opaque process-local identifier; do not persist it or pass it to UIKit directly.
+- `public function __construct(public int $rawValue);`
+- `public static function invalid(): self;`
+
 ## `MyPHP\App` (`src/App.php:16`)
 The application: one per process. run() starts the native event loop on the main thread and blocks; windows are created from whenReady() callbacks, which run once the app has finished launching.
 - `public static function activationPolicy(): ActivationPolicy;` — How the app shows in the Dock and the app switcher: Regular unless setActivationPolicy() changed it.

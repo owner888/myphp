@@ -817,6 +817,39 @@ int myphp_ios_is_app_active(void) {
     return atomic_load(&g_activity_generation) & 1;
 }
 
+// PHP tokens are unique even if UIKit reuses a task identifier. All access is on the main queue.
+static NSMutableDictionary<NSNumber *, NSNumber *> *backgroundTasks;
+
+void myphp_ios_end_background_task(long long token) {
+    NSNumber *task = backgroundTasks[@(token)];
+    if (!task) return;
+    [backgroundTasks removeObjectForKey:@(token)];
+    [UIApplication.sharedApplication endBackgroundTask:task.unsignedIntegerValue];
+}
+
+int myphp_ios_begin_background_task(long long token, const char *name) {
+    NSString *reason = name ? [NSString stringWithUTF8String:name] : nil;
+    UIBackgroundTaskIdentifier task = [UIApplication.sharedApplication beginBackgroundTaskWithName:reason expirationHandler:^{
+        if (!backgroundTasks[@(token)]) return;
+        // -3 is an expiry-only turn, not a frame or a timer. Never re-enter an active PHP call.
+        if (phone_busy) {
+            dispatch_async(dispatch_get_main_queue(), ^{ phone_turn(token, -3); });
+        } else {
+            phone_turn(token, -3);
+        }
+        // Even if PHP was busy or bailed out, release before returning to UIKit.
+        myphp_ios_end_background_task(token);
+    }];
+    if (task == UIBackgroundTaskInvalid) return 0;
+    if (!backgroundTasks) backgroundTasks = [NSMutableDictionary dictionary];
+    backgroundTasks[@(token)] = @(task);
+    return 1;
+}
+
+double myphp_ios_background_time_remaining(void) {
+    return UIApplication.sharedApplication.backgroundTimeRemaining;
+}
+
 int myphp_ios_poll_activity(void) {
     return g_activity_seen < atomic_load(&g_activity_generation) ? ++g_activity_seen : 0;
 }
@@ -1365,6 +1398,7 @@ const char *myphp_ios_media_command(const char *request) {
 }
 
 static void phone_shutdown(void) {
+    for (NSNumber *token in backgroundTasks.allKeys) myphp_ios_end_background_task(token.longLongValue);
     if (g_timer) { dispatch_source_cancel(g_timer); g_timer = nil; }
     for (dispatch_source_t source in g_sockets.allValues) dispatch_source_cancel(source);
     g_sockets = nil;

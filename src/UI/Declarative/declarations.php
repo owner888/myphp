@@ -711,6 +711,8 @@ enum DatePickerComponents
 
 /** The type of every view, for a parameter or return type: fn(): View => …. */
 class_alias(D\View::class, 'View');
+class_alias(\MyPHP\UIApplication::class, 'UIApplication');
+class_alias(\MyPHP\UIBackgroundTaskIdentifier::class, 'UIBackgroundTaskIdentifier');
 class_alias(\MyPHP\Device::class, 'Device');
 class_alias(\MyPHP\DeviceType::class, 'DeviceType');
 class_alias(\MyPHP\Foundation\NotificationCenter::class, 'NotificationCenter');

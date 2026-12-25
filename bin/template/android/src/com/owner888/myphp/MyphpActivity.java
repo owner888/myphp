@@ -297,6 +297,7 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
 
     @Override
     protected void onStop() {
+        nativeStop();
         PhonePlayer.stopBackgroundVideo(this);
         super.onStop();
     }
@@ -2026,6 +2027,7 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
     private static native void nativeImeDelete();
     private static native void nativeKeyEvent(int keyCode, int action, int metaState);
     private static native void nativePause();
+    private static native void nativeStop();
     private static native void nativeResume();
     private static native void nativeConfigurationChanged(boolean isDark, int insetTop, int insetBottom, int insetLeft, int insetRight, int keyboard, float fontScale, boolean reduceMotion);
     private static native void nativeDialogResult(int callbackId, int buttonIndex);

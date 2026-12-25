@@ -19,6 +19,9 @@ Keep application logic and declarative UI in PHP. Prefer platform APIs for nativ
   - [x] **P0-02b.1** [Linux ARM64 runtime baseline](docs/architecture.md#linux-arm64-micro-baseline-p0-02b1). Local ARMv8-A build verified on a non-SVE host, including JIT, GTK and packaged Go callbacks. Not published.
   - [ ] **P0-02b.2** [Distribution and device acceptance](docs/manual-checks.md#packaged-c-abi-probe-p0-02): released Linux ARM64 runtime adoption, signed Windows distribution, phone hardware load and callbacks, production signing checks.
 - [ ] **P0-03 Background tasks.** Cover suspension, cancellation, expiration and resume under each OS's scheduling rules.
+  - [x] **P0-03a** [Short in-process work](docs/app.md#finishing-work-before-suspension): UIKit execution time and expiry, Android activity stop, desktop suspend, explicit end and cancellation. iOS simulator lifecycle and Mac/Linux foreground probes passed; Android APK verified.
+  - [ ] **P0-03b** System-scheduled work: registration, delivery, cancellation and completion under OS policy. Keep durable checkpoints separate from process-local task identifiers.
+  - [ ] **P0-03c** [Device and resume checks](docs/manual-checks.md#background-execution-p0-03) including forced termination, cold launch and OS pressure.
 - [ ] **P0-04 System media controls.** Verify lock-screen metadata, transport commands, interruptions and handoff between players.
 - [ ] **P0-05 Native download management.** Verify pause, resume, background transfer and recovery after relaunch.
 - [ ] **P0-06 System sharing.** Share text, links and files through the platform UI; handle cancellation and temporary file access.

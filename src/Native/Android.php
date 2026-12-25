@@ -29,6 +29,7 @@ final class Android
     public const EVENT_BACK = 17;
     /** An action of TalkBack on an element: time_ms its node, action the AccessNode action, width its index. */
     public const EVENT_ACCESS = 18;
+    public const EVENT_STOP = 19;
 
     // MotionEvent action constants
     public const ACTION_DOWN = 0;
