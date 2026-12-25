@@ -8,6 +8,10 @@ The planned real-device frame profiler is tracked in the [device performance han
 
 Keep the project's own name in source-facing documentation, examples, CLI output and diagnostics. `App::use()` reserves only `myphp`; a valid ordinary plugin name has no historical restriction. The shader compiler's internal-symbol conflict message uses MyPHP, including the exact expected diagnostic in its compressed oracle. The branding test checks tracked files and shader fixtures, while leaving legal attribution intact.
 
+## Raised tab action artwork (UI-219-03)
+
+TabAction shared the selectable prominent tab's fixed 24-point icon inside a 48-point accent disk. The bottom bar now receives the requested icon size for both symbol rasterization and layout and a separate disk flag. Default to no disk for actions, not for selectable tabs. Center a raised target of at least 48 points in the fixed bar, growing it with the art so the protruding edge remains tappable without pushing neighboring tabs around. Tablet bar and sidebar metrics are unchanged.
+
 ## Declarative presentation and text regressions (UI-219-02)
 
 Fast text passed only node alpha to the glyph painter. Compose the local or inherited foreground alpha with node alpha before drawing glyphs, decorations or numeric transitions; the display list separately composes view opacity. The rich one-line transition calls the same painter.

@@ -1121,15 +1121,23 @@ function Tab(
     return new D\Tab($title, $image, $value, $systemImage, $role);
 }
 
-/** A button in the tab bar; never selects a page. Put it between equal groups for a centered action. */
+/**
+ * A button in the tab bar; never selects a page. Put it between equal groups for a centered action.
+ * $imageSize is in points on a phone's bottom bar. $showsBackground adds the raised action's accent disk.
+ */
 function TabAction(
     string $title,
     Closure $action,
     SVG|UIImage|null $image = null,
     ?string $systemImage = null,
     ?TabRole $role = TabRole::prominentInline,
+    float $imageSize = 24,
+    bool $showsBackground = false,
 ): D\Tab {
-    return new D\Tab($title, $image, null, $systemImage, $role, $action);
+    if (!is_finite($imageSize) || $imageSize <= 0) {
+        throw new InvalidArgumentException('TabAction imageSize must be positive and finite');
+    }
+    return new D\Tab($title, $image, null, $systemImage, $role, $action, $imageSize, $showsBackground);
 }
 
 /** Tabs grouped under a title, as SwiftUI's TabSection: TabView(…)(Tab(…), TabSection('Tools')(Tab(…), Tab(…))). In the sidebar a group with its title; in a phone's "More" list too. */

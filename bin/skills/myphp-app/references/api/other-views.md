@@ -1,6 +1,6 @@
 # other-views
 
-Generated for MyPHP 1.219.2. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
+Generated for MyPHP 1.219.3. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
 
 ## Global functions (`src/UI/Declarative/declarations.php`)
 - `function Accordion(mixed &$selection = D\Accordion::UNBOUND, bool $exclusive = true): D\Accordion;` — An accordion of DisclosureGroups in a bordered box, optionally keeping only one open at a time ($exclusive).
@@ -47,7 +47,7 @@ Generated for MyPHP 1.219.2. Do not edit generated declarations. `D\` = `MyPHP\U
 - `function SpringKeyframe(float $to, float $duration = 0.5, ?MyPHP\UI\Animation $spring = null): D\Keyframe;` — To $to on a spring, for $duration seconds.
 - `function SpriteView(MyPHP\Plugins\Game\Game $scene, ?Closure $overlay = null): D\Representable;` — A game of the Game plugin, its scene, taking the room it is given, as SwiftUI's SpriteView(scene:).
 - `function String(string $localized, ?string $locale = null, mixed ...$placeholders): string;`
-- `function TabAction( string $title, Closure $action, SVG|UIImage|null $image = null, ?string $systemImage = null, ?TabRole $role = TabRole::prominentInline, ): D\Tab;` — A button in the tab bar; never selects a page. Put it between equal groups for a centered action.
+- `function TabAction( string $title, Closure $action, SVG|UIImage|null $image = null, ?string $systemImage = null, ?TabRole $role = TabRole::prominentInline, float $imageSize = 24, bool $showsBackground = false, ): D\Tab;`
 - `function TerminalView(MyPHP\Plugins\Terminal\Terminal $terminal): D\Representable;` — A terminal of the Terminal plugin, taking the room it is given.
 - `function TimelineView(bool $paused = false, array|Closure|null $explicit = null): D\TimelineView;`
 - `function Toast(string $title, ?string $systemImage = null, ?string $subtitle = null): D\Toast;` — Floating Toast notification pill (SF symbol badge + title + optional subtitle).

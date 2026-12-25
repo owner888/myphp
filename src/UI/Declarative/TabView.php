@@ -127,6 +127,19 @@ final class TabView extends View
         return $inner === null ? null : $wrap;
     }
 
+    private function barItems(Env $env): array
+    {
+        return array_map(static fn(Tab $t) => [
+            $t->icon($t->imageSize),
+            Localized::string($t->title, $env),
+            $t->role === \TabRole::prominent,
+            $t->action,
+            $t->role === \TabRole::prominentInline,
+            $t->imageSize,
+            $t->showsBackground,
+        ], $this->tabs);
+    }
+
     private function buildTabs(Context $c, Env $env): ?Node
     {
         $index = array_find_key($this->tabs, fn(Tab $t) => $t->action === null && $t->value === $this->selection)
@@ -186,11 +199,7 @@ final class TabView extends View
                         $c->runtime?->changed();
                     }
                     : null;
-                $items = array_map(fn(Tab $t) => [
-                    $t->icon(24),
-                    Localized::string($t->title, $env),
-                    $t->role === \TabRole::prominent, $t->action, $t->role === \TabRole::prominentInline,
-                ], $this->tabs);
+                $items = $this->barItems($env);
                 $backdrop = new Backdrop();
                 $chosenAtStart = $this->selection;
                 $minimize = match ($this->minimize) {
@@ -239,11 +248,7 @@ final class TabView extends View
                 View::takeRoom($host, $env->axis, View::FLEX_X | View::FLEX_Y);
                 return $host;
             }
-            $items = array_map(fn(Tab $t) => [
-                $t->icon(24),
-                Localized::string($t->title, $env),
-                $t->role === \TabRole::prominent, $t->action, $t->role === \TabRole::prominentInline,
-            ], $this->tabs); // a prominent tab apart, at the bar's end (iOS 27's)
+            $items = $this->barItems($env);
             $backdrop = new Backdrop();
             $chosenAtStart = $this->selection;
             $minimize = match ($this->minimize) {

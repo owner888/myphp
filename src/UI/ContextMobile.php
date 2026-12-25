@@ -54,7 +54,7 @@ trait ContextMobile
      * others (the content is asked for page -1, the list, from a TabView; $backdrop->morePick names the one chosen);
      * a tap on More again, from one of them, goes back to the list. $accessory builds a view floating centered over the page just above the phone's bar
      * (iOS 26's tabViewBottomAccessory, Telegram's update capsule); over the page's bottom where the bar is hidden.
-     * @param list<array{0: SVG|Closure(int): Image|null, 1: string}> $items @param Closure(int, string): void $content
+     * @param list<array{0: SVG|Closure(int): Image|null, 1: string, 2?: bool, 3?: ?Closure, 4?: bool, 5?: float, 6?: bool}> $items @param Closure(int, string): void $content
      */
     public function tabView(
         array $items,
@@ -329,7 +329,7 @@ trait ContextMobile
         return $n;
     }
 
-    /** @param array{2?: bool, 3?: ?Closure, 4?: bool} $item */
+    /** @param array{2?: bool, 3?: ?Closure, 4?: bool, 5?: float, 6?: bool} $item */
     private function activateTab(array $item, int $i, int &$index, Node $bar): void
     {
         if (isset($item[3])) {
@@ -389,7 +389,7 @@ trait ContextMobile
      * true) is apart at the bar's end, a circle of glass 56 wide holding its
      * icon, as iOS 27's TabRole.prominent (iOS 26's search tab); minimized,
      * it stays. Not the reference implementation's.
-     * @param list<array{0: SVG|Closure(int): Image|null, 1: string, 2?: bool, 3?: ?Closure, 4?: bool}> $items an icon (an SVG, or a function of the color drawing one), a label, and whether it is apart (prominent)
+     * @param list<array{0: SVG|Closure(int): Image|null, 1: string, 2?: bool, 3?: ?Closure, 4?: bool, 5?: float, 6?: bool}> $items icon, label, apart, action, raised, icon size, accent disk
      */
     public function tabBar(
         array $items,
@@ -459,24 +459,32 @@ trait ContextMobile
                 ->focusable()
                 ->role(isset($items[$i][3]) ? Role::BUTTON : Role::TAB)
                 ->label($label);
+            $size = $items[$i][5] ?? 24.0;
             $raised = ($items[$i][4] ?? false) && $small < 0.5;
+            $disk = $raised && ($items[$i][6] ?? true);
             if ($raised) {
-                $tab->translate(0, -12);
-                $this->column(0, 0)->size(48, 48)->radius(24)->center()->background($t->accent)->role(Role::NONE);
-                $color = $t->accentText;
+                // Keep the tap target at least as tall as the artwork without resizing the bar.
+                $diameter = max(48.0, $size);
+                $tab->alignSelf(Node::CENTER)->height($diameter)->translate(0, -12);
+                $color = $t->text;
+                if ($disk) {
+                    $this->column(0, 0)->size($diameter, $diameter)->radius($diameter / 2)
+                        ->center()->background($t->accent)->role(Role::NONE);
+                    $color = $t->accentText;
+                }
             } elseif ($on) {
                 $tab->background($t->text, 0.08);
             } // the chosen tab's capsule, a shade of the text over the glass
             $tab->on = $on;
             $tab->checked($on);
             if ($svg instanceof SVG) {
-                $this->icon($svg, 24, $color);
+                $this->icon($svg, $size, $color);
             } elseif ($svg instanceof Closure) {
-                $this->image($svg($color), 24, 24)->role(Role::NONE);
-            } // an SF Symbol's, drawn in the tab's color
-            if ($raised) {
+                $this->image($svg($color), $size, $size)->role(Role::NONE);
+            }
+            if ($disk) {
                 $this->end();
-            } elseif ($small < 0.5) {
+            } elseif (!$raised && $small < 0.5) {
                 $this
                     ->text($label, 10, $color)
                     ->singleLine()
@@ -533,10 +541,11 @@ trait ContextMobile
                     ->role(Role::NONE)
                     ->bgAlpha = 0.08;
             } // chosen: a capsule of its own, as the bar's tabs
+            $size = $items[$search][5] ?? 24.0;
             if ($svg instanceof SVG) {
-                $this->icon($svg, 24, $color);
+                $this->icon($svg, $size, $color);
             } elseif ($svg instanceof Closure) {
-                $this->image($svg($color), 24, 24)->role(Role::NONE);
+                $this->image($svg($color), $size, $size)->role(Role::NONE);
             }
             $this->end();
             if ($this->clicked($circle) && !$on) {
