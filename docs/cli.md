@@ -349,8 +349,16 @@ uses) that the apps `myphp build` makes carry: the prebuilt one of this
 machine, downloaded from MyPHP's releases, else built here once, which
 compiles PHP. `myphp build` does the same the first time it needs one.
 Source builds use pinned StaticPHP 3.0.0; Linux uses its Zig toolchain
-with `SPC_TARGET=native-native-gnu.2.17` to retain glibc FFI loading.
-Cross-platform app packaging still uses prebuilt runtimes; a direct macOS-to-Linux source build is not supported yet. `MYPHP_BUILD_FROM_SOURCE=1 myphp micro` rebuilds the host runtime even when a cached one exists. macOS/Linux micro packages enable OPcache and tracing JIT by default. Use `MYPHP_MICRO_JIT=0 myphp build` to turn both off or use an older runtime. With JIT on, MyPHP replaces an older host runtime with a patched prebuilt or source build. Cross-packaging requires a patched prebuilt for the target; until it is published, build on the target or explicitly turn both off. The desktop runtime publication workflow verifies plain scripts and PHARs with `php -d phar.readonly=0 scripts/check-micro-opcache.php <micro.sfx>`, including Hardened Runtime on macOS. Android and iOS are unchanged.
+with glibc 2.17 as the minimum for FFI loading. On Linux ARM64 MyPHP targets
+`aarch64-linux-gnu.2.17` with `-mcpu=baseline` in a separate build directory.
+Managed runtimes must carry the ARMv8-A marker even with JIT off: a native CPU
+build can require SVE before any PHP runs. If no compatible prebuilt is available,
+build on Linux ARM64 with `MYPHP_BUILD_FROM_SOURCE=1 myphp micro`. To package
+from another OS, put that verified binary in a directory as
+`myphp-micro-linux-arm64-php-8.5.sfx` and set `MYPHP_PREBUILT_URL` to the
+directory's `file:///` URL. Rebuild the app to replace its embedded runtime.
+
+Cross-platform app packaging still uses prebuilt runtimes; a direct macOS-to-Linux source build is not supported yet. `MYPHP_BUILD_FROM_SOURCE=1 myphp micro` rebuilds the host runtime even when a cached one exists. macOS/Linux micro packages enable OPcache and tracing JIT by default. Use `MYPHP_MICRO_JIT=0 myphp build` to turn both off or use an older runtime. With JIT on, MyPHP replaces an older host runtime with a patched prebuilt or source build. Cross-packaging requires a patched prebuilt for the target; until it is published, build on the target. The interpreter opt-out only relaxes the JIT requirement. The desktop runtime publication workflow verifies plain scripts and PHARs with `php -d phar.readonly=0 scripts/check-micro-opcache.php <micro.sfx>`, including Hardened Runtime on macOS. Android and iOS are unchanged.
 
 ## myphp generate
 

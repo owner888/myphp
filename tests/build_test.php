@@ -419,6 +419,13 @@ check(
     'v3 Linux builds use a glibc Zig target for FFI',
 );
 check(
+    str_contains($cli, "putenv('SPC_TARGET=aarch64-linux-gnu.2.17')")
+    && str_contains($cli, "putenv('SPC_COMPILER_EXTRA=-mcpu=baseline')")
+    && str_contains($cli, "\$build .= '-armv8a'")
+    && str_contains($cli, 'defined(__ARM_FEATURE_SVE)'),
+    'Linux ARM64 compiles all packages for the baseline in a separate buildroot, not the CI CPU',
+);
+check(
     str_contains($cli, "'build:php-micro', MICRO_EXTENSIONS") && str_contains($cli, 'patchMicro($build);'),
     'v3 micro build preserves the macOS signing patch',
 );
@@ -2300,7 +2307,8 @@ check(
 check(!is_dir("$root/c/build/linux-$other") && glob("$home/.myphp/*") === [], 'with nothing built and nothing kept');
 mkdir("$home/rel");
 $asset = "$home/rel/myphp-micro-linux-$other-php-8.5.sfx";
-$legacy = "\x7fELF static php";
+$armMarker = "MYPHP_MICRO_LINUX_ARMV8A_V1\0";
+$legacy = "\x7fELF static php" . ($other === 'arm64' ? $armMarker : '');
 file_put_contents($asset, $legacy);
 [$code, $out] = $carry("file://$home/rel", '-platform', "linux/$other");
 check(
@@ -2356,9 +2364,30 @@ check(!str_contains($dctl, '-cli'), 'and its package depends on no PHP: ' . $dct
 unlink($asset);
 [$code, $out] = $carry("file://$home/rel", '-platform', "linux/$other");
 check($code === 0 && !str_contains($out, 'downloading'), 'downloaded once: ' . $out);
-file_put_contents("$home/.myphp/micro-linux-$other-php-8.5.sfx", 'not it');
+file_put_contents("$home/.myphp/micro-linux-$other-php-8.5.sfx", 'not it' . ($other === 'arm64' ? $armMarker : ''));
 [$code, $out] = $carry("file://$home/rel", 'interpreter', '-platform', "linux/$other");
 check(
     $code !== 0 && str_contains($out, "is no micro.sfx of linux/$other"),
     'one that is no program of that system is refused: ' . $out,
 );
+if (PHP_OS_FAMILY !== 'Linux' || $other === 'arm64') {
+    $path = "$home/.myphp/micro-linux-arm64-php-8.5.sfx";
+    $asset = "$home/rel/myphp-micro-linux-arm64-php-8.5.sfx";
+    $nativeCpu = "\x7fELF static php MYPHP_MICRO_JIT_READY_V1\0";
+    file_put_contents($path, $nativeCpu);
+    file_put_contents($asset, $nativeCpu);
+    foreach ([[], ['interpreter']] as $mode) {
+        [$code, $out] = $carry("file://$home/rel", ...[...$mode, '-platform', 'linux/arm64']);
+        check(
+            $code !== 0 && str_contains($out, 'ARMv8-A baseline marker') && !file_exists("$path.part"),
+            'neither JIT capability nor interpreter mode permits an unqualified Linux ARM64 asset',
+        );
+    }
+    file_put_contents($asset, $nativeCpu . $armMarker);
+    [$code, $out] = $carry("file://$home/rel", '-platform', 'linux/arm64');
+    check(
+        $code === 0 && file_get_contents($path) === $nativeCpu . $armMarker
+        && str_starts_with(file_get_contents("$root/c/build/linux-arm64/carry"), $nativeCpu . $armMarker),
+        'replace and embed a fresh ARMv8-A runtime even with an unchanged URL: ' . $out,
+    );
+}

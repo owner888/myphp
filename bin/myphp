@@ -3121,6 +3121,7 @@ function appPhar(string $appDir, string $entry): string
 const MICRO_INTERPRETER_INI = ['ffi.enable=1', 'memory_limit=512M', 'opcache.enable=0', 'opcache.jit=disable'];
 
 const MICRO_JIT_MARKER = 'MYPHP_MICRO_JIT_READY_V1';
+const MICRO_ARM64_MARKER = 'MYPHP_MICRO_LINUX_ARMV8A_V1';
 
 function microJit(): bool
 {
@@ -3145,10 +3146,23 @@ function microIni(): string
     );
 }
 
-function microSupportsJit(string $path): bool
+/** Check runtime markers before executing a probe or embedding a foreign binary. */
+function microCompatibility(string $path, bool $baseline): string
 {
+    if (!$baseline && !microJit()) {
+        return '';
+    }
     $sfx = file_get_contents($path);
-    return $sfx !== false && str_contains($sfx, MICRO_JIT_MARKER . "\0");
+    if ($sfx === false) {
+        return 'cannot be read';
+    }
+    if (microJit() && !str_contains($sfx, MICRO_JIT_MARKER . "\0")) {
+        return 'does not support desktop OPcache/JIT (set MYPHP_MICRO_JIT=0 to use the interpreter)';
+    }
+    if ($baseline && !str_contains($sfx, MICRO_ARM64_MARKER . "\0")) {
+        return 'has no Linux ARMv8-A baseline marker; rebuild on Linux ARM64 with MYPHP_BUILD_FROM_SOURCE=1 myphp micro';
+    }
+    return '';
 }
 
 // What the framework calls: xmlreader/dom/simplexml for SVG icons, curl+openssl for URLSession/fetch/updates, sockets for single-instance, filter, tokenizer for the views' closures (Reactive\Observer, ViewFile: PhpToken); LocalePolyfill covers I18n without the 34 MB ICU table.
@@ -3245,6 +3259,17 @@ function patchMicro(string $build): void
         }
         $marker = MICRO_JIT_MARKER;
         $probe = "#ifdef HAVE_JIT\n        zend_register_bool_constant(ZEND_STRL(\"$marker\"), true, CONST_CS, 0);\n#endif\n";
+        if (PHP_OS_FAMILY === 'Linux' && hostArch() === 'arm64') {
+            // The runner can execute SVE instructions that an ARMv8-A user's machine cannot.
+            $baseline = MICRO_ARM64_MARKER;
+            $probe .= <<<C
+            #if !defined(__aarch64__) || defined(__ARM_FEATURE_SVE) || defined(__ARM_FEATURE_ATOMICS)
+            #error Expected a baseline ARMv8-A target
+            #endif
+                    zend_register_bool_constant(ZEND_STRL("$baseline"), true, CONST_CS, 0);
+
+            C;
+        }
         if (str_contains($c, "\r\n")) {
             $probe = str_replace("\n", "\r\n", $probe);
         }
@@ -3404,11 +3429,16 @@ function ensureMicro(?string $phpVersion = null, ?string $os = null, ?string $ar
     }
     $spc = ensureSpc();
     $build = getenv('HOME') . '/.myphp/build-spc-' . SPC_VERSION . '-' . $php;
-    @mkdir($build, 0755, true);
-    // StaticPHP v3 uses Zig on Linux. A fully static musl PHP cannot dlopen GTK through FFI.
-    if (PHP_OS_FAMILY === 'Linux') {
+    // Zig's native CPU inherits the builder's optional instructions. All static
+    // dependencies need the same baseline; never reuse a native-CPU buildroot.
+    if (PHP_OS_FAMILY === 'Linux' && hostArch() === 'arm64') {
+        $build .= '-armv8a';
+        putenv('SPC_TARGET=aarch64-linux-gnu.2.17');
+        putenv('SPC_COMPILER_EXTRA=-mcpu=baseline');
+    } elseif (PHP_OS_FAMILY === 'Linux') {
         putenv('SPC_TARGET=native-native-gnu.2.17');
     }
+    @mkdir($build, 0755, true);
     sh([$spc, 'doctor', '--auto-fix'], $build) === 0 || fail('spc doctor found problems it could not fix');
     echo
         "myphp: building phpmicro $php with "
@@ -3445,7 +3475,8 @@ function microUrl(string $os, string $arch, string $php): string
 function foreignMicro(string $os, string $arch, string $php): string
 {
     $micro = getenv('HOME') . "/.myphp/micro-$os-$arch-php-$php.sfx";
-    if (!is_file($micro) || microJit() && !microSupportsJit($micro)) {
+    $baseline = $os === 'linux' && $arch === 'arm64';
+    if (!is_file($micro) || microCompatibility($micro, $baseline) !== '') {
         $url = microUrl($os, $arch, $php);
         @mkdir(dirname($micro), 0755, true);
         echo "myphp: downloading the static PHP of $os/$arch from $url\n";
@@ -3455,11 +3486,9 @@ function foreignMicro(string $os, string $arch, string $php): string
                 "no static PHP of $os/$arch at $url: build $os/$arch on such a machine, or pass -launcher exec, whose app runs a PHP installed where it runs",
             );
         }
-        if (microJit() && !microSupportsJit("$micro.part")) {
+        if (($problem = microCompatibility("$micro.part", $baseline)) !== '') {
             @unlink("$micro.part");
-            fail(
-                "the prebuilt $os/$arch micro runtime at $url does not support desktop OPcache/JIT: build on the target platform or set MYPHP_MICRO_JIT=0 to use the interpreter",
-            );
+            fail("the prebuilt $os/$arch micro runtime at $url $problem");
         }
         rename("$micro.part", $micro) || fail("cannot write $micro");
         chmod($micro, 0755);
@@ -3484,8 +3513,10 @@ function microLacks(string $path, ?string $php = null): string
     if (PHP_OS_FAMILY !== 'Linux' && !MachO::hasMicroSection($path)) {
         return 'has no __DATA,' . MachO::MICRO_SECTION . ' section, which a signed app needs';
     }
-    if (microJit() && !microSupportsJit($path)) {
-        return 'does not support desktop OPcache/JIT (set MYPHP_MICRO_JIT=0 to use the interpreter)';
+    // An explicit MYPHP_MICRO is a local build, not a managed distribution.
+    $baseline = $php !== null && PHP_OS_FAMILY === 'Linux' && hostArch() === 'arm64';
+    if (($problem = microCompatibility($path, $baseline)) !== '') {
+        return $problem;
     }
     $probe = tempnam(sys_get_temp_dir(), 'myphp-micro');
     $script = '<?php echo implode(",", get_loaded_extensions()), ",php", PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION;';
@@ -3510,7 +3541,7 @@ function microLacks(string $path, ?string $php = null): string
         return 'is of PHP ' . substr($is, 3) . ", not $php";
     }
     if ($missing === [] && PHP_OS_FAMILY === 'Linux' && !in_array('dlopen', $loaded, true)) {
-        return 'cannot load libraries through FFI (a PHP linked statically with musl): build it against glibc, SPC_TARGET=native-native-gnu.2.17';
+        return 'cannot load libraries through FFI (a PHP linked statically with musl): build it against glibc (myphp micro -manual)';
     }
     return $missing === [] ? '' : 'has no ' . implode(', ', $missing);
 }
@@ -3532,7 +3563,9 @@ function micro(array $args): void
           mkdir -p ~/.myphp/spc-$version ~/.myphp/build-spc-$version-$php
           curl -fsSL $url | tar -xz -C ~/.myphp/spc-$version
           cd ~/.myphp/build-spc-$version-$php
-          # On Linux: export SPC_TARGET=native-native-gnu.2.17
+          # Linux amd64: export SPC_TARGET=native-native-gnu.2.17
+          # Linux arm64: use a fresh build directory with:
+          # export SPC_TARGET=aarch64-linux-gnu.2.17 SPC_COMPILER_EXTRA=-mcpu=baseline
           ~/.myphp/spc-$version/spc doctor --auto-fix
           # On both platforms, extract the runtime and apply patchMicro() in bin/myphp before building:
           ~/.myphp/spc-$version/spc download --for-packages=php-micro --with-php=$php
@@ -3543,7 +3576,7 @@ function micro(array $args): void
         MYPHP_BUILD_FROM_SOURCE=1 myphp micro runs these steps automatically, even with a cached runtime.
         \$MYPHP_MICRO points `myphp build` at another micro.sfx,
         \$MYPHP_PHP_VERSION or --php picks the PHP version to build.
-        MYPHP_MICRO_JIT=0 packages with OPcache and JIT off and permits older runtimes.
+        MYPHP_MICRO_JIT=0 turns off OPcache and JIT, not the managed Linux ARM64 CPU baseline check.
 
         TXT;
         return;

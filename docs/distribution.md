@@ -44,7 +44,7 @@ PHP version. A platform that is not this machine's and has no prebuilt one
 stops the build, as does `darwin/universal`, which has none. macOS/Linux
 micro packages enable OPcache and tracing JIT by default and require a
 patched runtime; `MYPHP_MICRO_JIT=0 myphp build` turns both off and permits
-older runtimes. On macOS only, a JIT-enabled micro app's main executable
+older runtimes subject to the [Linux ARM64 CPU baseline](cli.md#myphp-micro). On macOS only, a JIT-enabled micro app's main executable
 gets `com.apple.security.cs.allow-jit`, merged with `macos.entitlements`
 without changing the nested helpers. A Windows app holds the PHP that
 builds it; Android and iOS use separate Embed runtimes.

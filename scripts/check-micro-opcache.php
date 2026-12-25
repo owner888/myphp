@@ -97,6 +97,8 @@ try {
             if (
                 $status['sapi'] !== 'micro'
                 || !$status['micro_jit_ready']
+                || (PHP_OS_FAMILY === 'Linux' && in_array(php_uname('m'), ['aarch64', 'arm64'], true)
+                    && !$status['linux_armv8a'])
                 || $status['opcache'] !== $enabled
                 || $status['script_cached'] !== $enabled
                 || $status['cached_scripts'] !== ($enabled ? ($format === 'php' ? 1 : 2) : 0)

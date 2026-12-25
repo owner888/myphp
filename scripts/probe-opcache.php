@@ -51,6 +51,7 @@ echo
         'os' => PHP_OS_FAMILY,
         'sapi' => PHP_SAPI,
         'micro_jit_ready' => defined('MYPHP_MICRO_JIT_READY_V1'),
+        'linux_armv8a' => defined('MYPHP_MICRO_LINUX_ARMV8A_V1'),
         'opcache' => $status['opcache_enabled'] ?? false,
         'script_cached' => $status !== false && opcache_is_script_cached(__FILE__),
         'cached_scripts' => $status['opcache_statistics']['num_cached_scripts'] ?? 0,
