@@ -154,9 +154,9 @@ class AVPlayer
         }
         $weak = WeakReference::create($this);
         try {
-            $url = $this->currentItem->url;
+            $asset = $this->currentItem->asset;
             if (App::isIOS() || App::isAndroid()) {
-                $this->engine = new PhonePlayback($url, static function (string $event, ?string $error) use ($weak, $generation): void {
+                $this->engine = new PhonePlayback($asset, static function (string $event, ?string $error) use ($weak, $generation): void {
                     $weak->get()?->event($generation, $event, $error);
                 });
                 foreach ($this->boundaries as $id => $_) {
@@ -165,7 +165,7 @@ class AVPlayer
                 $this->redraw();
             } else {
                 // HTTP can suspend here. installDesktop checks that this is still the current item.
-                $this->installDesktop($generation, new DesktopPlayback($url, loadSubtitleFiles: false));
+                $this->installDesktop($generation, new DesktopPlayback($asset->url, loadSubtitleFiles: false, userAgent: $asset->userAgent));
             }
         } catch (\Throwable $e) {
             $this->event($generation, 'failed', $e->getMessage());

@@ -24,7 +24,7 @@ A reusable source. Individual AVPlayerItems own their playback state, not the as
 
 ## `MyPHP\Media\AVURLAsset` (`src/Media/AVURLAsset.php:8`)
 Local path or HTTP(S) URL. No network request until an item is prepared.
-- `public function __construct(public readonly string $url);`
+- `public function __construct(public readonly string $url, ?array $options = null);`
 
 ## `MyPHP\Media\AVQueuePlayer` (`src/Media/AVQueuePlayer.php:11`)
 A single timeline with ordered, exclusively owned items. Only the current item opens a decoder.

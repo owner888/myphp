@@ -173,6 +173,8 @@ from .myphp/dev. Work in `src/Native/Build/` (`tests/build_test.php`). Project `
 
 ## Roadmap
 
+Track framework work in [ROADMAP.md](ROADMAP.md): P0 native capabilities, P1 developer experience, P2 measured performance improvements, P3 real-app validation.
+
 Done: macOS (Metal/Cocoa/WKWebView), Windows (D3D11/Win32/DirectWrite/WebView2), Linux (GTK 3/OpenGL/WebKitGTK), Android (EGL/GLES 3), iOS/iPadOS (Metal/UIKit), and 5-platform native 3D (`Plugins\Scene`). Not targeted yet: tvOS (needs its own `appletvos`/`appletvsimulator` `libphp.a` slice with `fork`/`system`/`popen` disabled), visionOS. Android TV shares Android's `libphp.so` and starts, but has no D-pad focus engine; Android is 64-bit only (the framework takes 64-bit PHP integers): both in `docs/architecture.md`, "What a stock phone refuses".
 The UI is declarative, as SwiftUI's (docs/swiftui.md, docs/ui/views.md): every example, doc page and the skill show views; the builder (`$c->column()…`) is the engine's own, `@internal`, which apps reach only inside a `Representable`.
 Remaining: what building real apps turns up (examples/logview, notes, photos, http, mobile, model-viewer). The optional CEF plugin and the independent `owner888/agc-browser` application are planned in `docs/browser-roadmap.md`: start with the macOS feasibility gate; keep existing system WebViews unchanged. MyPHP owns the reusable engine and tests, the browser repo owns the product. For each AGC Browser feature, first inspect Nook's relevant interaction, lifecycle and resolved issues; record references/lessons, then independently implement with MyPHP and Chromium, never copy GPL code or blindly port WebKit workarounds (the developer's rule).

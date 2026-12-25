@@ -20,8 +20,9 @@ final class PhonePlayback
     public private(set) bool $fullscreen = false;
     private bool $systemControls = true;
 
-    public function __construct(string $source, private readonly Closure $event)
+    public function __construct(\MyPHP\Media\AVURLAsset $asset, private readonly Closure $event)
     {
+        $source = $asset->url;
         if (!preg_match('~^https?://~i', $source)) {
             if (!is_file($source) || !is_readable($source)) {
                 throw new \InvalidArgumentException('Expected a local media file or HTTP(S) URL');
@@ -29,7 +30,11 @@ final class PhonePlayback
             $source = realpath($source);
         }
         $id = PhoneMedia::id();
-        PhoneMedia::call('open', compact('id', 'source'));
+        $request = compact('id', 'source');
+        if ($asset->userAgent !== null) {
+            $request['userAgent'] = $asset->userAgent;
+        }
+        PhoneMedia::call('open', $request);
         $this->id = $id;
         self::$live[$id] = WeakReference::create($this);
     }

@@ -724,6 +724,7 @@ class_alias(\MyPHP\Media\AVAudioSessionCategory::class, 'AVAudioSessionCategory'
 class_alias(\MyPHP\Media\AVAudioSessionMode::class, 'AVAudioSessionMode');
 class_alias(\MyPHP\Media\AVAsset::class, 'AVAsset');
 class_alias(\MyPHP\Media\AVURLAsset::class, 'AVURLAsset');
+const AVURLAssetHTTPUserAgentKey = 'AVURLAssetHTTPUserAgentKey';
 class_alias(\MyPHP\Media\AVQueuePlayer::class, 'AVQueuePlayer');
 class_alias(\MyPHP\Media\AVPlayerLooper::class, 'AVPlayerLooper');
 class_alias(\MyPHP\Media\AVPlayerLooperStatus::class, 'AVPlayerLooperStatus');

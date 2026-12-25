@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\Tests;
 
 use AVPlayer;
+use AVURLAsset;
 use AVPlayerItem;
 use AVPlayerItemStatus;
 use AVPlayerStatus;
@@ -37,6 +38,12 @@ foreach ([
     static fn() => new CMTime(value: 1, timescale: 0),
     static fn() => new CMTime(seconds: 2, value: 1, timescale: 2),
     static fn() => new AVPlayer(url: ''),
+    static fn() => new AVURLAsset('a', options: ['unknown' => true]),
+    static fn() => new AVURLAsset('a', options: [AVURLAssetHTTPUserAgentKey => null]),
+    static fn() => new AVURLAsset('a', options: [AVURLAssetHTTPUserAgentKey => []]),
+    static fn() => new AVURLAsset('a', options: [AVURLAssetHTTPUserAgentKey => '']),
+    static fn() => new AVURLAsset('a', options: [AVURLAssetHTTPUserAgentKey => "test\r\nX: more"]),
+    static fn() => new AVURLAsset('a', options: [AVURLAssetHTTPUserAgentKey => "test\0agent"]),
     static fn() => new AVPlayer(url: 'one', playerItem: new AVPlayerItem(url: 'two')),
     static fn() => $empty->seek(to: CMTime::indefinite()),
     static fn() => $empty->seek(to: -1),
@@ -54,6 +61,12 @@ foreach ([
         check(true, 'invalid playback argument rejected');
     }
 }
+$options = [AVURLAssetHTTPUserAgentKey => 'MyPHP/Asset'];
+same(null, (new AVURLAsset('local.mp4', options: $options))->userAgent, 'local assets ignore HTTP settings');
+$asset = new AVURLAsset('https://example.org/video', options: $options);
+$options[AVURLAssetHTTPUserAgentKey] = 'Another';
+same('MyPHP/Asset', $asset->userAgent, 'the asset snapshots its options without opening the URL');
+same(null, (new AVURLAsset($asset->url))->userAgent, 'same URL does not inherit another asset’s agent');
 $parameters = (new \ReflectionFunction('VideoPlayer'))->getParameters();
 same(['player', 'videoOverlay'], array_map(static fn($p) => $p->name, $parameters), 'only SwiftUI labels');
 same('?AVPlayer', (string) $parameters[0]->getType(), 'a single optional timeline');
@@ -166,6 +179,25 @@ try {
         same(0.0, $p->rate, 'pause clears effective rate');
         $p->play();
         same(1.5, $p->rate, 'play restores defaultRate');
+
+        [$base, $stop] = rangeServer(__DIR__ . '/testdata');
+        $remote = new AVPlayer();
+        $default = \MyPHP\Media\HttpBytes::$userAgent;
+        try {
+            \MyPHP\Media\HttpBytes::$userAgent = 'Other/Player';
+            foreach (['clip.mp4', 'hls/master.m3u8', 'hls/fm.m3u8'] as $name) {
+                $source = new AVURLAsset("$base/agent/$name", options: [AVURLAssetHTTPUserAgentKey => 'MyPHP/Asset']);
+                $remote->replaceCurrentItem(with: new AVPlayerItem(asset: $source));
+                $jobs = $queue->getValue();
+                end($jobs)();
+                same(AVPlayerStatus::readyToPlay, $remote->status, "asset agent on $name and nested requests: " . $remote->error);
+            }
+            same('Other/Player', \MyPHP\Media\HttpBytes::$userAgent, 'per-asset agent leaves the desktop preference intact');
+        } finally {
+            $remote->replaceCurrentItem(with: null);
+            \MyPHP\Media\HttpBytes::$userAgent = $default;
+            $stop();
+        }
 
         $sub = new AVPlayerItem(url: __DIR__ . '/testdata/clip-subs.mkv');
         $movie = new AVPlayer(playerItem: $sub);

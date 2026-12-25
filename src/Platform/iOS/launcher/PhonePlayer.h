@@ -131,7 +131,10 @@ static MyphpPlayer *fullscreenPlayer;
 - (void)open:(NSURL *)url request:(NSDictionary *)request {
     self.key = request[@"id"];
     self.speed = 1;
-    AVPlayerItem *item = [AVPlayerItem playerItemWithURL:url];
+    NSString *agent = request[@"userAgent"];
+    NSDictionary *options = agent ? @{AVURLAssetHTTPUserAgentKey:agent} : nil;
+    AVURLAsset *asset = [[AVURLAsset alloc] initWithURL:url options:options];
+    AVPlayerItem *item = [AVPlayerItem playerItemWithAsset:asset];
     // Keep Dolby Vision dynamic metadata with the original samples all the way to AVKit.
     item.appliesPerFrameHDRDisplayMetadata = YES;
     self.player = [AVPlayer playerWithPlayerItem:item];

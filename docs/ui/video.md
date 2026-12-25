@@ -101,6 +101,12 @@ $repeat->play();
 
 The two players above illustrate alternatives. Keep the looper alive. `AVURLAsset` describes a path or URL; duration and playability are published by prepared items. `items()` includes the current item. `advanceToNextItem()`, `remove($item)` and `removeAllItems()` operate on the queue. Replacing with null on a **queue** removes the head, not the whole queue. Share assets, not a single attached item. End observers run before automatic advance. Whole-item looping uses three replicas, `loopCount`, `status`, `error` and `disableLooping()`; disabling lets the current iteration finish. Only the current decoder is opened. This is not gapless playback or a time-range looper.
 
+### HTTP User-Agent
+
+For a direct media URL, use `new AVURLAsset(url: $url, options: [AVURLAssetHTTPUserAgentKey => 'MyPHP/1.0'])` and pass it to `new AVPlayerItem(asset: $asset)`. Omit `options` or use `null` for the backend default. Only this key is supported; supply nonempty printable ASCII without leading or trailing spaces. Unknown keys and invalid values throw before opening the URL. Local files ignore the setting.
+
+The setting belongs to the asset, not the app. The desktop reader uses it for ranges, HLS playlists and segments, without invoking a page extractor. iOS uses AVFoundation; Android passes the header to MediaPlayer, whose handling of nested requests depends on the device. Rebuild mobile apps to update their launchers. Never put credentials in a User-Agent: redirects and HLS resources can reach other hosts.
+
 ## Audio tracks, subtitles and picture in picture
 
 - In an app task after the item is ready, call `$group = $item->asset->loadMediaSelectionGroup(for: AVMediaCharacteristic::audible)` or use `AVMediaCharacteristic::legible`. No group returns null. Choose a playable option from `$group->options` by `displayName` or `extendedLanguageTag`. Use `$item->select($option, in: $group)` and `$item->currentMediaSelection->selectedMediaOption(in: $group)`. Select null only if `allowsEmptySelection`. Reload for a new item. The current implementation binds options to the prepared output; do not share groups across outputs. iOS loads asynchronously and draws native subtitles; Android exposes audio and timed text reported by MediaPlayer; desktop embedded views display text tracks, not bitmap subtitles.

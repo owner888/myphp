@@ -270,6 +270,7 @@ What works today, macOS first (the rows name the version that brought them):
 | The [Composer SDK](docs/cli.md#install) includes the full test suite, examples and public guides. Built apps load the bundled framework without a second SDK. [Global upgrades](docs/cli.md#myphp-upgrade) now cross major versions and verify what was installed. | v2.0.2 |
 | [Native math](docs/ui/markdown.md), [gradient text](docs/ui/text.md), [Canvas gradients and caps](docs/ui/drawing.md), [image phases and retries](docs/ui/image.md), Android symbols, phone layout fixes and [timed screenshots / JIT controls](docs/cli.md#myphp-screenshot). | v2.0.1 |
 | [Video playback](docs/ui/video.md): time boundaries, end notifications, custom controls, native full screen, URL assets, queues, loops, audio tracks, subtitles and system picture in picture on supported devices. | v2.0.0 |
+| [Per-asset HTTP User-Agent](docs/ui/video.md#http-user-agent) for direct media and HLS via `AVURLAssetHTTPUserAgentKey`. Rebuild phone apps to update the native launcher. |
 | **Breaking: migrate apps and rebuild.** [SwiftUI-style video](docs/ui/video.md): `new AVPlayer(url: $url)`, `VideoPlayer(player: $player, videoOverlay: …)`, `AVPlayerItem`, `CMTime` and shared controls. Native HDR10, HLG and compatible Dolby Vision on phones. | v2.0.0 |
 | [Android cold start](docs/android.md#cold-start-splash): keep the system splash through the first successful EGL swap. Configure `android.splashBackground` in `myphp.json`. | Android 12+; device verification pending |
 | [UI scheduling](docs/app.md#one-thread): five native event loops share one scheduling implementation, with cancellable timers, time-sliced batches and socket-driven PHP HTTP. Keep `App::run()` last. | macOS, Linux and iOS Simulator checked; Windows and stock phones pending |
@@ -689,6 +690,7 @@ Android 支持按可见矩形裁剪、同步 Activity 生命周期及键盘焦�
 | [Composer SDK](docs/cli.md#install) 附带完整测试、示例和公开指南；打包后的应用直接加载内置框架，无须再带一份 SDK。[全局升级](docs/cli.md#myphp-upgrade) 支持自动跨大版本，并核实实际安装版本。 | v2.0.2 |
 | [公式排版](docs/ui/markdown.md)、[渐变文字](docs/ui/text.md)、[画布渐变与线帽](docs/ui/drawing.md)、[图片加载状态与重试](docs/ui/image.md)、Android 图标、手机布局修复及[定时截图与 JIT 开关](docs/cli.md#myphp-screenshot)。 | v2.0.1 |
 | [视频播放](docs/ui/video.md)：时间点观察、结束通知、自定义控制栏、原生全屏、URL 资源、队列、循环、音轨、字幕及兼容设备上的系统画中画。 | v2.0.0 |
+| [视频请求标识](docs/ui/video.md#http-user-agent)：通过 `AVURLAssetHTTPUserAgentKey` 为媒体直链和 HLS 单独设置 User-Agent。手机应用需重新打包更新启动器。 |
 | **不兼容升级，需迁移应用并重新打包。** [SwiftUI 风格视频播放](docs/ui/video.md)：`new AVPlayer(url: $url)`、`VideoPlayer(player: $player, videoOverlay: …)`、`AVPlayerItem`、`CMTime` 与统一控制栏。手机端原生支持 HDR10、HLG 和兼容的杜比视界片源。 | v2.0.0 |
 | [Android 冷启动](docs/android.md#cold-start-splash)：系统启动画面保留至首次 EGL 交换成功，`myphp.json` 可设置 `android.splashBackground`。 | Android 12+，真机待验 |
 | [UI 调度](docs/app.md#one-thread)：五个平台的系统主循环共用一套调度实现，支持取消定时器与视图任务、分批调度和套接字通知驱动的 PHP HTTP。`App::run()` 请放在入口末尾。 | macOS、Linux 和 iOS 模拟器已验证，Windows 和手机真机待测 |

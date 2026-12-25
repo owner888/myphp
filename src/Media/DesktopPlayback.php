@@ -176,9 +176,13 @@ final class DesktopPlayback
         private readonly ?Closure $waiting = null,
         ?Opening $opening = null,
         bool $loadSubtitleFiles = true,
+        ?string $userAgent = null,
     ) {
         if ($opening !== null && $opening->changed()) {
             $this->hooked($opening);
+        } elseif ($userAgent !== null && self::isUrl($path)) {
+            // Explicit AVURLAsset HTTP settings describe a media resource, never an external page extractor.
+            [$this->source, $this->net] = self::open($path, ['User-Agent' => $userAgent]);
         } elseif (self::isUrl($path) && YtDlp::first($path) && YtDlp::find() !== null) { // YouTube's, Twitch's: read by yt-dlp first, then as a film (mpv's on_load hook)
             try {
                 $this->page($path);

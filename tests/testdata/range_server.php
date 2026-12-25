@@ -8,6 +8,14 @@
 // header X-Myphp-Test: yes (a site's that wants yt-dlp's http_headers).
 $root = (string) getenv('MYPHP_FILES');
 $name = rawurldecode(ltrim((string) parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH), '/'));
+// Require the same per-asset agent for the initial URL and every relative HLS resource.
+if (str_starts_with($name, 'agent/')) {
+    if (($_SERVER['HTTP_USER_AGENT'] ?? '') !== 'MyPHP/Asset') {
+        http_response_code(403);
+        return;
+    }
+    $name = substr($name, strlen('agent/'));
+}
 $path = $root . '/' . (str_contains("/$name/", '/../') ? '' : $name); // the folder's files, those of its folders too
 parse_str((string) parse_url($_SERVER['REQUEST_URI'], PHP_URL_QUERY), $q);
 if (isset($q['redirect'])) {

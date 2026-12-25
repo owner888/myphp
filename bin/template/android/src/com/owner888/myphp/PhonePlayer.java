@@ -140,7 +140,13 @@ final class PhonePlayer implements SurfaceHolder.Callback, MediaController.Media
             if (!closed && !failed) PhoneMedia.send(PhoneMedia.object("id", id, "state", "caption",
                 "caption", cue == null || cue.getText() == null ? "" : cue.getText()));
         });
-        player.setDataSource(req.getString("source"));
+        String source = req.getString("source");
+        if (req.has("userAgent")) {
+            player.setDataSource(app, android.net.Uri.parse(source),
+                Collections.singletonMap("User-Agent", req.getString("userAgent")));
+        } else {
+            player.setDataSource(source);
+        }
         player.prepareAsync();
     }
 
