@@ -1294,6 +1294,25 @@ final class Page
         );
     }
 
+    /** Document token for an explicit popup choice on an isolated, secure iOS 27+ page. Zero if unavailable. */
+    public function popupContext(): int
+    {
+        return !$this->destroyed && $this->untrusted && $this->web instanceof Platform\iOS\Page
+            ? $this->web->popupContext()
+            : 0;
+    }
+
+    /** After user approval only: one same-origin window.open GET with a live opener, within 20 seconds. */
+    public function allowNextSameOriginPopup(int $context): bool
+    {
+        return (
+            !$this->destroyed
+            && $this->untrusted
+            && $this->web instanceof Platform\iOS\Page
+            && $this->web->allowNextSameOriginPopup($context)
+        );
+    }
+
     /**
      * Replace this isolated iOS view's exact HTTPS host preferences for future main-frame loads.
      * @param array<string, 'desktop'|'mobile'> $modes Up to 64 lowercase DNS names. Omit a host for WebKit's default.

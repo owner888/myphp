@@ -64,6 +64,7 @@ The document follows the drag without page snapshots. Optional `swipeNavigationH
 
 On isolated iOS pages `Page::setLinkMenu()` enables explicit link commands, delivered by `linkAction`, not a page bridge.
 
+`Page::popupContext()` and `allowNextSameOriginPopup()` scope an explicit iOS 27+ popup choice to one secure document.
 Opt in to reviewed HTTPS redirects on isolated iOS host loads with `PageOptions::$allowsCrossOriginRedirects`.
 `Page::setWebsiteContentModes()` requests WebKit desktop or mobile content per exact HTTPS host on isolated iOS views.
 

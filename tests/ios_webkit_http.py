@@ -579,8 +579,8 @@ with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as origin, ThreadingHTTPServ
     subprocess.run([*sys.argv[3:], '-I', work, 'tests/ios_webkit_permissions.m',
                     f'-Wl,-sectcreate,__TEXT,__info_plist,{info}', '-o', work / 'permissions'], check=True)
     subprocess.run(['xcrun', 'simctl', 'spawn', device, work / 'permissions', str(a),
-                    Path('tests/ios_webkit_permissions.js').resolve()], check=True, timeout=25)
-    if requests != [(a, '/permissions')]:
+                    Path('tests/ios_webkit_permissions.js').resolve(), str(b)], check=True, timeout=25)
+    if requests != [(a, '/permissions')] + ([] if legacy else [(a, '/popup')]):
         sys.exit('unexpected request from permission fixture')
     requests.clear()
     subprocess.run(['xcrun', 'simctl', 'spawn', device, work / 'history', str(a), str(a), 'storage'],

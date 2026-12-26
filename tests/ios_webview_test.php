@@ -145,6 +145,12 @@ try {
     check(!$frontend->setFormResubmissionPrompt('Repeat?', 'Cancel', 'Send'), 'no repost policy on trusted frontend');
     check(!$page->setFormResubmissionPrompt("Repeat?\0x", 'Cancel', 'Send'), 'no truncated warning');
     check(!$page->setFormResubmissionPrompt('Repeat?', 'Cancel', ' Cancel '), 'distinct repost choices required');
+    same(0, $frontend->popupContext(), 'trusted frontends have no popup grant');
+    check(!$frontend->allowNextSameOriginPopup(1), 'trusted popup grant refused');
+    check(
+        !$page->allowNextSameOriginPopup(0) && !$page->allowNextSameOriginPopup(4294967297),
+        'no truncated popup token',
+    );
     check(!$frontend->setWebsiteContentModes(['example.org' => 'mobile']), 'no host overrides on trusted pages');
     foreach ([
         ['*' => 'desktop'],

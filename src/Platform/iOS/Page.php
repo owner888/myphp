@@ -401,6 +401,25 @@ final class Page implements Platform\Page
         );
     }
 
+    public function popupContext(): int
+    {
+        if (!$this->isolated || $this->closed || $this->url === '' || str_contains($this->url, "\0")) {
+            return 0;
+        }
+        return iOS::ffi()->myphp_ios_popup_context($this->id, $this->url);
+    }
+
+    public function allowNextSameOriginPopup(int $context): bool
+    {
+        return (
+            $this->isolated
+            && !$this->closed
+            && $context > 0
+            && $context <= 2147483647
+            && (bool) iOS::ffi()->myphp_ios_allow_popup($this->id, $context)
+        );
+    }
+
     public function setWebsiteContentModes(array $modes): bool
     {
         if (!$this->isolated || $this->closed || count($modes) > 64) {

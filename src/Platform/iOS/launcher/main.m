@@ -1332,6 +1332,14 @@ int myphp_ios_media_context(int page_id, const char *address, int *policy) {
     return context;
 }
 
+int myphp_ios_popup_context(int page_id, const char *url) {
+    return [g_navigation[@(page_id)] popupContextForAddress:@(url)];
+}
+
+int myphp_ios_allow_popup(int page_id, int context) {
+    return [g_navigation[@(page_id)] allowPopup:context];
+}
+
 int myphp_ios_change_media(int page_id, int context, int policy) {
     return [g_navigation[@(page_id)] changeMedia:policy context:context];
 }

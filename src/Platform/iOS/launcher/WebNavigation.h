@@ -78,7 +78,12 @@ typedef struct {
 @end
 
 #if TARGET_OS_IOS
+@class MyphpWebPopup;
 @interface MyphpWebNavigation () <UIGestureRecognizerDelegate>
+@property(nonatomic, strong) MyphpWebPopup *popup;
+@property(nonatomic) int popupContext;
+@property(nonatomic) NSTimeInterval popupDeadline;
+- (void)closePopup;
 @property(nonatomic, strong) UITapGestureRecognizer *pressObserver;
 @property(nonatomic, strong) UIPanGestureRecognizer *historyPan;
 @property(nonatomic, weak) WKBackForwardListItem *swipeFrom;
@@ -149,6 +154,14 @@ static BOOL web_response(NSURLResponse *response, BOOL displayable, NSURL *origi
     NSString *value = [(NSHTTPURLResponse *)response valueForHTTPHeaderField:@"Content-Disposition"];
     return ![[value.lowercaseString stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet] hasPrefix:@"attachment"];
 }
+
+#if TARGET_OS_IOS
+@interface MyphpWebPopup : MyphpWebNavigation <UIAdaptivePresentationControllerDelegate>
+@property(nonatomic, weak) MyphpWebNavigation *owner;
+@property(nonatomic, strong) UINavigationController *panel;
+@property(nonatomic, strong) NSURL *source;
+@end
+#endif
 
 @implementation MyphpWebNavigation
 - (WKWebViewConfiguration *)configurationWithBridge:(id<WKScriptMessageHandler>)bridge {
@@ -566,7 +579,7 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
     }
     return YES;
 }
-- (BOOL)canAskForMedia:(WKWebView *)view {
+- (BOOL)canUseSecureDocument:(WKWebView *)view {
     return view && view == self.mediaView && self.isolated && !self.scriptless && web_isolated_urls_available()
         && web_https(self.committed) && [self secureFileContext:view] && !self.upload && !self.download;
 }
@@ -579,20 +592,21 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
         [view setMicrophoneCaptureState:WKMediaCaptureStateNone completionHandler:nil];
 }
 - (void)resetMedia {
+    [self closePopup];
     ++self.linkGeneration;
     self.mediaPrompts = 0;
     self.mediaDocument = 0;
     [self stopBlockedCapture];
 }
 - (int)mediaContext:(WKWebView *)view address:(NSString *)address {
-    if (![self.address isEqual:address] || ![self canAskForMedia:view] || ![self mediaDeclared:3]) return 0;
+    if (![self.address isEqual:address] || ![self canUseSecureDocument:view] || ![self mediaDeclared:3]) return 0;
     static int nextContext;
     if (!self.mediaDocument) self.mediaDocument = ++nextContext;
     return self.mediaDocument;
 }
 - (BOOL)changeMedia:(int)mask context:(int)context {
     if (context <= 0 || self.mediaDocument != context || mask < 0 || mask > 3) return NO;
-    if (mask && (![self canAskForMedia:self.mediaView] || ![self mediaDeclared:mask])) return NO;
+    if (mask && (![self canUseSecureDocument:self.mediaView] || ![self mediaDeclared:mask])) return NO;
     self.mediaPrompts = mask;
     [self stopBlockedCapture];
     return YES;
@@ -1044,6 +1058,14 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
         return;
     }
     BOOL newWindow = !action.targetFrame;
+#if TARGET_OS_IOS
+    // WebKit can ask for a new-window policy before creating the related view.
+    // Only the synchronous UIDelegate callback consumes the one-shot grant.
+    if (newWindow && [self permitsPopup:action inView:view]) {
+        reply(WKNavigationActionPolicyAllow);
+        return;
+    }
+#endif
     if (newWindow || (action.targetFrame.mainFrame && action.navigationType == WKNavigationTypeLinkActivated
                       && !web_origin(url, self.committed))) {
         // LinkActivated includes scripted clicks. Only offer the cancelled
@@ -1319,7 +1341,7 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
 - (void)observeValueForKeyPath:(NSString *)key ofObject:(id)object change:(NSDictionary *)change context:(void *)context {
 #if TARGET_OS_IOS
     if ([key isEqual:@"cameraCaptureState"] || [key isEqual:@"microphoneCaptureState"]) {
-        if (self.mediaPrompts && ![self canAskForMedia:object]) [self resetMedia];
+        if (self.mediaPrompts && ![self canUseSecureDocument:object]) [self resetMedia];
         else [self stopBlockedCapture];
         if (self.send) self.send(@[@"capture", @(self.mediaView.cameraCaptureState), @(self.mediaView.microphoneCaptureState)]);
         return;
@@ -1360,8 +1382,90 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
         self.send(@[@"state", @(view.loading), @(view.canGoBack), @(view.canGoForward)]);
     }
 }
+#if TARGET_OS_IOS
+- (void)closePopup {
+    self.popupContext = 0;
+    self.popupDeadline = 0;
+    MyphpWebPopup *popup = self.popup;
+    if (!popup) return;
+    self.popup = nil;
+    popup.owner = nil;
+    WKWebView *child = popup.mediaView;
+    if (@available(iOS 15.0, *)) [child pauseAllMediaPlaybackWithCompletionHandler:nil];
+    [popup detach:child];
+    [popup.panel dismissViewControllerAnimated:YES completion:nil];
+    popup.panel = nil;
+}
+- (int)popupContextForAddress:(NSString *)address {
+    WKWebView *view = self.mediaView;
+    if (self.popup || [self isKindOfClass:MyphpWebPopup.class] || ![self.address isEqual:address]
+        || ![self canUseSecureDocument:view] || self.committed.host.length > 32) return 0;
+    static int generation;
+    if (!self.popupContext) {
+        generation = generation == INT_MAX ? 1 : generation + 1;
+        self.popupContext = generation;
+    }
+    return self.popupContext;
+}
+- (BOOL)allowPopup:(int)context {
+    if (context <= 0 || context != self.popupContext || ![self canUseSecureDocument:self.mediaView]) return NO;
+    self.popupContext = 0;
+    self.popupDeadline = NSProcessInfo.processInfo.systemUptime + 20;
+    return YES;
+}
+- (BOOL)permitsPopup:(WKNavigationAction *)action inView:(WKWebView *)view {
+    if (!self.popupDeadline || self.popupDeadline <= NSProcessInfo.processInfo.systemUptime
+        || self.popup || action.targetFrame || action.navigationType != WKNavigationTypeOther
+        || action.shouldPerformDownload || ![action.request.HTTPMethod isEqual:@"GET"]
+        || !action.sourceFrame.mainFrame || action.sourceFrame.webView != view
+        || ![self canUseSecureDocument:view] || !web_origin(action.request.URL, self.committed)) return NO;
+    WKSecurityOrigin *source = action.sourceFrame.securityOrigin;
+    return [source.protocol isEqual:self.committed.scheme] && [source.host isEqual:self.committed.host]
+        && source.port == self.committed.port.integerValue;
+}
+#endif
 - (WKWebView *)webView:(WKWebView *)view createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
- forNavigationAction:(WKNavigationAction *)action windowFeatures:(WKWindowFeatures *)features { return nil; }
+ forNavigationAction:(WKNavigationAction *)action windowFeatures:(WKWindowFeatures *)features {
+#if TARGET_OS_IOS
+    UIViewController *root = view.window.rootViewController;
+    if (![self permitsPopup:action inView:view] || !root || root.presentedViewController
+        || configuration.websiteDataStore != view.configuration.websiteDataStore
+        || configuration.userContentController != view.configuration.userContentController) return nil;
+    self.popupDeadline = 0;
+    MyphpWebPopup *popup = [MyphpWebPopup new];
+    self.popup = popup;
+    popup.owner = self;
+    popup.isolated = YES;
+    popup.source = self.committed;
+    popup.committed = self.committed;
+    __weak MyphpWebPopup *weak = popup;
+    popup.send = ^(NSArray *event) {
+        if ([event[0] isEqual:@"policy"]) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                MyphpWebPopup *child = weak;
+                [child decide:[event[1] intValue] allow:child.owner && web_origin(child.candidate, child.source)];
+            });
+        } else if ([event[0] isEqual:@"gone"] || [event[0] isEqual:@"fail"]) {
+            dispatch_async(dispatch_get_main_queue(), ^{ [weak.owner closePopup]; });
+        }
+    };
+    // WebKit requires the supplied configuration for a real window.opener.
+    WKWebView *child = [[WKWebView alloc] initWithFrame:CGRectZero configuration:configuration];
+    [popup attach:child];
+    UIViewController *content = [UIViewController new];
+    content.view = child;
+    content.navigationItem.title = self.committed.host;
+    content.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc]
+        initWithBarButtonSystemItem:UIBarButtonSystemItemClose target:self action:@selector(closePopup)];
+    popup.panel = [[UINavigationController alloc] initWithRootViewController:content];
+    popup.panel.modalPresentationStyle = UIModalPresentationFormSheet;
+    popup.panel.presentationController.delegate = popup;
+    [root presentViewController:popup.panel animated:YES completion:nil];
+    return child;
+#else
+    return nil;
+#endif
+}
 - (void)webView:(WKWebView *)view didReceiveAuthenticationChallenge:(NSURLAuthenticationChallenge *)challenge
  completionHandler:(void (^)(NSURLSessionAuthChallengeDisposition, NSURLCredential *))reply {
     BOOL trust = [challenge.protectionSpace.authenticationMethod isEqualToString:NSURLAuthenticationMethodServerTrust];
@@ -1374,7 +1478,7 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
     int required = type == WKMediaCaptureTypeCamera ? 1 : type == WKMediaCaptureTypeMicrophone ? 2
         : type == WKMediaCaptureTypeCameraAndMicrophone ? 3 : 0;
     if (required && self.mediaDocument && (self.mediaPrompts & required) == required
-        && frame.mainFrame && frame.webView == view && [self canAskForMedia:view] && [self mediaDeclared:required]
+        && frame.mainFrame && frame.webView == view && [self canUseSecureDocument:view] && [self mediaDeclared:required]
         && [origin.protocol isEqual:self.committed.scheme] && [origin.host isEqual:self.committed.host]
         && origin.port == self.committed.port.integerValue && [frame.securityOrigin.protocol isEqual:origin.protocol]
         && [frame.securityOrigin.host isEqual:origin.host] && frame.securityOrigin.port == origin.port) {
@@ -1424,3 +1528,23 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
  completionHandler:(void (^)(NSArray<NSURL *> *))reply { reply(nil); }
 #endif
 @end
+
+#if TARGET_OS_IOS
+@implementation MyphpWebPopup
+- (void)webViewDidClose:(WKWebView *)view {
+    if (view == self.mediaView) [self.owner closePopup];
+}
+- (void)presentationControllerDidDismiss:(UIPresentationController *)presentation {
+    [self.owner closePopup];
+}
+- (void)webView:(WKWebView *)view decidePolicyForNavigationAction:(WKNavigationAction *)action
+ decisionHandler:(void (^)(WKNavigationActionPolicy))reply {
+    if (!self.owner || !action.targetFrame.mainFrame || !web_origin(action.request.URL, self.source)
+        || action.shouldPerformDownload || action.navigationType == WKNavigationTypeBackForward) {
+        reply(WKNavigationActionPolicyCancel);
+        return;
+    }
+    [super webView:view decidePolicyForNavigationAction:action decisionHandler:reply];
+}
+@end
+#endif

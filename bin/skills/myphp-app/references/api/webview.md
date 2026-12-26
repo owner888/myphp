@@ -103,6 +103,7 @@ Cross-platform window creation options;  Window::flyout() takes FlyoutOptions.
 
 ## `MyPHP\Page` (`src/Page.php:77`)
 The web page a window shows: what it loads, the scripts it runs, its developer tools and its events; Window::page() returns it, null for a window showing native UI.
+- `public function allowNextSameOriginPopup(int $context): bool;` — After user approval only: one same-origin window.open GET with a live opener, within 20 seconds.
 - `public function applyStyle(string $styleId, string $css): void;` — Upserts or removes an isolated CSS stylesheet by ID in the main frame (zero native bridge).
 - `public function canGoBack(): bool;`
 - `public function canGoForward(): bool;`
@@ -139,6 +140,7 @@ The web page a window shows: what it loads, the scripts it runs, its developer t
 - `public function on(string $event, Closure $fn): Closure;` — Calls $fn on $event, one of EVENTS (see the class). Returns a function that removes it.
 - `public function openDevTools(): void;` — Opens the web inspector, docked in the window; nothing unless PageOptions::$devTools turns it on.
 - `public function pauseDownload(int $id): bool;` — Chromium or a pausable iOS export. Wait for DownloadStatus::Paused before resuming.
+- `public function popupContext(): int;` — Document token for an explicit popup choice on an isolated, secure iOS 27+ page. Zero if unavailable.
 - `public function print(): void;` — Shows the print panel for the page, as a sheet of its window.
 - `public function printToPDF(PDFOptions $opts = new PDFOptions()): string;` — The page as a PDF document, laid out for printing (its print style sheets apply) on pages of the size $opts gives: the PDF's bytes.
 - `public function processID(): int;`

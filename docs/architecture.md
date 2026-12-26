@@ -10452,6 +10452,18 @@ policy: test the predicate separately and still require real redirect and
 attachment checks before qualifying websites. No app bundle or TLS trust
 exceptions are part of the test.
 
+## Related windows are document-scoped (IOS-WK-66)
+
+A new URL load cannot reconstruct an opener. Like Chromium iOS
+`crw_wk_ui_handler.mm`, use WebKit's exact configuration for the child.
+Never infer a gesture from the action type. Recheck the live secure
+foreground document at approval and creation. The short grant admits a
+single top-frame same-origin HTTPS GET. The child has no host page ID,
+no PHP IPC, upload or prompt grants. Reuse the navigation delegate with
+a narrower same-origin policy. Retire on document replacement, hiding,
+process failure, scene background, user dismissal or WebKit close.
+No change to the embedded PHP runtime. Rebuild the launcher.
+
 ## Server-managed authorization fixture (IOS-WK-65)
 
 The two ephemeral servers use distinct hosts as well as ports. Only the

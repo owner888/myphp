@@ -131,7 +131,7 @@ static void exercise(WKWebView *view, NSString *kind, NSString *expected) {
 }
 
 int main(int argc, char **argv) { @autoreleasepool {
-    check(argc == 3 && atoi(argv[1]) > 0, @"loopback port and host exercise script");
+    check(argc == 4 && atoi(argv[1]) > 0 && atoi(argv[3]) > 0, @"loopback ports and host exercise script");
     NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"http://127.0.0.1:%d/permissions", atoi(argv[1])]];
     PermissionAudit *nav = [PermissionAudit new];
     nav.isolated = YES;
@@ -194,6 +194,50 @@ int main(int argc, char **argv) { @autoreleasepool {
           @"no capture");
     check(commits == 1 && finishes == 1 && [nav.committed isEqual:url] && [view.URL isEqual:url]
           && !view.loading && !view.canGoBack && !view.canGoForward && !nav.pending, @"document unchanged");
+    check(![nav popupContextForAddress:nav.address], @"popup requires foreground scene");
+    nav.simulateScene = YES;
+    int context = [nav popupContextForAddress:nav.address];
+    if (nav.scriptless) check(!context && ![nav allowPopup:context], @"no scriptless popup");
+    else {
+        check(context > 0 && ![nav popupContextForAddress:@"https://other.invalid/"], @"exact document");
+        [nav resetMedia];
+        check(![nav allowPopup:context], @"stale popup decision");
+        context = [nav popupContextForAddress:nav.address];
+        check([nav allowPopup:context] && ![nav allowPopup:context], @"one decision");
+        nav.popupDeadline = NSProcessInfo.processInfo.systemUptime - 1;
+        exercise(view, @"popup", @"blocked");
+        check([nav allowPopup:[nav popupContextForAddress:nav.address]], @"fresh popup grant");
+        __block BOOL refused = NO;
+        NSString *foreign = [NSString stringWithFormat:@"window.open('http://127.0.0.1:%d/foreign', '_blank') === null",
+                             atoi(argv[3])];
+        [view evaluateJavaScript:foreign completionHandler:^(id value, NSError *error) {
+            check(!error && [value boolValue], @"same-origin grant cannot create a foreign window");
+            refused = YES;
+        }];
+        until(^BOOL{ return refused; }, @"foreign popup denied");
+        exercise(view, @"popup", @"opened");
+        until(^BOOL{ return [nav.popup.address hasSuffix:@"/popup"] && !nav.popup.mediaView.loading; }, @"popup load");
+        WKWebView *child = nav.popup.mediaView;
+        __block BOOL checked = NO;
+        [child evaluateJavaScript:@"!!window.opener && !window.myphp && !window.webkit?.messageHandlers?.myphp && (window.opener.name='returned') === 'returned'"
+                completionHandler:^(id value, NSError *error) {
+            check(!error && [value boolValue], @"native opener and no app bridge");
+            checked = YES;
+        }];
+        until(^BOOL{ return checked; }, @"child");
+        checked = NO;
+        [view evaluateJavaScript:@"window.name" completionHandler:^(id value, NSError *error) {
+            check(!error && [value isEqual:@"returned"], @"message returned to the correct opener");
+            checked = YES;
+        }];
+        until(^BOOL{ return checked; }, @"parent");
+        check(![nav popupContextForAddress:nav.address] && ![nav.popup popupContextForAddress:nav.popup.address],
+              @"no concurrent or nested grant");
+        [nav resetMedia];
+        check(!nav.popup && !nav.popupDeadline && !child.navigationDelegate, @"revoke on hide");
+        exercise(view, @"popup", @"blocked");
+        puts("PASS: explicit related popup, live opener, no PHP handler, expiry, stale decision and revocation");
+    }
     [nav detach:view];
     [view removeFromSuperview];
     window.hidden = YES;
