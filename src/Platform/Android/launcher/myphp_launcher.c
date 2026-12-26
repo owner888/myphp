@@ -341,13 +341,13 @@ static int clear_jni_exception(JNIEnv *env, const char *operation) {
     return 1;
 }
 
-int myphp_shape_text(const char *text, float size, int style, float *out_buffer, int max_floats) {
+int myphp_shape_utf16(const char *text, int units, float size, int style, float *out_buffer, int max_floats) {
     JNIEnv *env = get_jni_env();
     if (!env || !g_activity_class || !g_mid_shape) return 0;
 
     stack_probe_sample(STACK_SHAPE);
     clear_jni_exception(env, "pending before shapeText");
-    jstring jstr = (*env)->NewStringUTF(env, text);
+    jstring jstr = (*env)->NewString(env, (const jchar *)text, units);
     if (clear_jni_exception(env, "allocating the shapeText string") || !jstr) return 0;
 
     jfloatArray jarr = (jfloatArray)(*env)->CallStaticObjectMethod(env, g_activity_class, g_mid_shape, jstr, size, style);
@@ -355,14 +355,13 @@ int myphp_shape_text(const char *text, float size, int style, float *out_buffer,
     if (clear_jni_exception(env, "in shapeText") || !jarr) return 0;
 
     jsize len = (*env)->GetArrayLength(env, jarr);
-    if (len > max_floats) len = max_floats;
-
-    (*env)->GetFloatArrayRegion(env, jarr, 0, len, out_buffer);
+    // Report the required capacity instead of returning partial glyph records.
+    if (len <= max_floats) (*env)->GetFloatArrayRegion(env, jarr, 0, len, out_buffer);
     (*env)->DeleteLocalRef(env, jarr);
     return clear_jni_exception(env, "reading the shapeText result") ? 0 : (int)len;
 }
 
-int myphp_rasterize_glyph(int glyph_id, float size, int style, int *out_metrics, uint8_t *out_pixels, int max_pixels) {
+int myphp_rasterize_glyph(int glyph_id, float size, int face, int *out_metrics, uint8_t *out_pixels, int max_pixels) {
     JNIEnv *env = get_jni_env();
     if (!env || !g_activity_class || !g_mid_rasterize) {
         LOGE("myphp_rasterize_glyph missing env or method: env=%p class=%p mid=%p", env, g_activity_class, g_mid_rasterize);
@@ -374,7 +373,7 @@ int myphp_rasterize_glyph(int glyph_id, float size, int style, int *out_metrics,
     jintArray jmetrics = (*env)->NewIntArray(env, 4);
     if (clear_jni_exception(env, "allocating rasterizeGlyph metrics") || !jmetrics) return -1;
 
-    jbyteArray jpix = (jbyteArray)(*env)->CallStaticObjectMethod(env, g_activity_class, g_mid_rasterize, glyph_id, size, style, jmetrics);
+    jbyteArray jpix = (jbyteArray)(*env)->CallStaticObjectMethod(env, g_activity_class, g_mid_rasterize, glyph_id, size, face, jmetrics);
     if (clear_jni_exception(env, "in rasterizeGlyph")) {
         (*env)->DeleteLocalRef(env, jmetrics);
         return -1;
@@ -392,9 +391,7 @@ int myphp_rasterize_glyph(int glyph_id, float size, int style, int *out_metrics,
     }
 
     jsize len = (*env)->GetArrayLength(env, jpix);
-    if (len > max_pixels) len = max_pixels;
-
-    (*env)->GetByteArrayRegion(env, jpix, 0, len, (jbyte*)out_pixels);
+    if (len <= max_pixels) (*env)->GetByteArrayRegion(env, jpix, 0, len, (jbyte*)out_pixels);
     (*env)->DeleteLocalRef(env, jpix);
     return clear_jni_exception(env, "reading rasterizeGlyph pixels") ? -1 : (int)len;
 }

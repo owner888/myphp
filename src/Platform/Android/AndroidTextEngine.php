@@ -4,22 +4,16 @@ declare(strict_types=1);
 
 namespace MyPHP\Platform\Android;
 
-use MyPHP\Native\Android;
-use MyPHP\Text\{Engine, Font, Glyph, Span, Style};
+use MyPHP\Native\Jni;
+use MyPHP\Text\{Engine, Font, Glyph, Style};
 
 /**
  * Text Engine for Android using minSdk 31 TextRunShaper & system fonts.
  */
 final class AndroidTextEngine implements Engine
 {
-    /** @var array<int, array{size: float, style: int}> */
-    private array $fontConfigs = [];
-    /** @var array<string, Font> */
-    private array $fonts = [];
     /** @var array<string, array> */
     private array $shapeCache = [];
-    private mixed $shapeBuf = null;
-    private int $nextFontId = 1;
 
     public function __construct(
         private Fonts $fontsPlatform,
@@ -32,41 +26,16 @@ final class AndroidTextEngine implements Engine
         return [[], [['sans-serif', false], ['monospace', true]]];
     }
 
-    public function registerFontConfig(int $fontId, float $size, int $style): void
+    private static function bits(Style $style): int
     {
-        $this->fontConfigs[$fontId] = ['size' => $size, 'style' => $style];
+        $weight = (int) max(100, min(900, round($style->weight() / 100) * 100));
+        return ($weight >= 700 ? 1 : 0) | ($style->italic ? 2 : 0) | ($weight << 2);
     }
 
-    /** @return ?array{size: float, style: int} */
-    public function getFontConfig(int $fontId): ?array
-    {
-        return $this->fontConfigs[$fontId] ?? null;
-    }
-
-    public function font(Style $style): ?Font
+    public function font(Style $style): Font
     {
         $size = $style->fontSize();
-        $weight = (int) max(100, min(900, round($style->weight() / 100) * 100));
-        $fontStyle = ($weight >= 700 ? 1 : 0) | ($style->italic ? 2 : 0) | ($weight << 2); // the weight itself to the shaper (Roboto's 600, a semibold, too), bold and italic as before
-        $key = "{$size}:{$fontStyle}";
-        if (isset($this->fonts[$key])) {
-            return $this->fonts[$key];
-        }
-
-        $id = $this->nextFontId++;
-        $this->fontConfigs[$id] = ['size' => $size, 'style' => $fontStyle];
-
-        return $this->fonts[$key] = new Font(
-            size: $size,
-            ascent: $size * 0.8,
-            descent: $size * 0.2,
-            lineGap: 0.0,
-            id: $id,
-            underlineCenter: $size * 0.1,
-            underlineThick: max(1.0, $size * 0.05),
-            strikeCenter: -$size * 0.25,
-            strikeThick: max(1.0, $size * 0.05),
-        );
+        return $this->fontsPlatform->face(0, $size, self::bits($style), $size * 0.8, $size * 0.2);
     }
 
     public function outline(Font $font, int $glyph): array
@@ -82,8 +51,8 @@ final class AndroidTextEngine implements Engine
      */
     public function shape(array $runes, Style $style, array $spans, float $width, bool $rtl, bool $wholeWords): array
     {
-        if ($runes === [] || $width <= 0 || $this->widthOf($runes, $style, $rtl) <= $width) {
-            return $this->line($runes, $style, $rtl);
+        if ($runes === [] || $width <= 0 || $this->widthOf($runes, $style, $rtl, $spans, 0) <= $width) {
+            return $this->line($runes, $style, $rtl, $spans, 0);
         }
         $lines = [];
         $n = count($runes);
@@ -94,7 +63,7 @@ final class AndroidTextEngine implements Engine
                 if ($i < $n && !self::breaksBefore($runes, $i)) {
                     continue;
                 }
-                if ($this->widthOf(self::trimmed(array_slice($runes, $start, $i - $start)), $style, $rtl) > $width) {
+                if ($this->widthOf(self::trimmed(array_slice($runes, $start, $i - $start)), $style, $rtl, $spans, $start) > $width) {
                     break;
                 }
                 $end = $i;
@@ -110,13 +79,13 @@ final class AndroidTextEngine implements Engine
                 } else {
                     while (
                         $end < $next
-                        && $this->widthOf(array_slice($runes, $start, $end + 1 - $start), $style, $rtl) <= $width
+                        && $this->widthOf(array_slice($runes, $start, $end + 1 - $start), $style, $rtl, $spans, $start) <= $width
                     ) {
                         $end++;
                     }
                 }
             }
-            foreach ($this->line(array_slice($runes, $start, $end - $start), $style, $rtl) as $l) {
+            foreach ($this->line(array_slice($runes, $start, $end - $start), $style, $rtl, $spans, $start) as $l) {
                 $l['start'] += $start;
                 $l['end'] += $start;
                 foreach ($l['runs'] as &$r) {
@@ -174,10 +143,10 @@ final class AndroidTextEngine implements Engine
     }
 
     /** How wide $runes are shaped on one line, in points. */
-    private function widthOf(array $runes, Style $style, bool $rtl): float
+    private function widthOf(array $runes, Style $style, bool $rtl, array $spans, int $offset): float
     {
         $w = 0.0;
-        foreach ($this->line($runes, $style, $rtl) as $l) {
+        foreach ($this->line($runes, $style, $rtl, $spans, $offset) as $l) {
             foreach ($l['runs'] as $r) {
                 foreach ($r['glyphs'] as $g) {
                     $w = max($w, $g->x + $g->advance);
@@ -187,12 +156,60 @@ final class AndroidTextEngine implements Engine
         return $w;
     }
 
+    /** Use the same span styles when measuring candidate breaks and when drawing the final line. */
+    private function line(array $runes, Style $style, bool $rtl, array $spans, int $offset): array
+    {
+        $n = count($runes);
+        if (!$spans || !$n) {
+            return $this->shaped($runes, $style, $rtl);
+        }
+        $start = 0;
+        $pen = 0.0;
+        $runs = [];
+        foreach ($spans as $span) {
+            $end = min($n, $span->end - $offset);
+            if ($end <= $start) {
+                continue;
+            }
+            $part = $span->style($style);
+            if ($end === $n && $start === 0) {
+                return $this->shaped($runes, $part, $rtl);
+            }
+            $pen = $this->append($runs, $pen, $runes, $start, $end, $part, $rtl);
+            $start = $end;
+            if ($start === $n) {
+                break;
+            }
+        }
+        if ($start < $n) {
+            $this->append($runs, $pen, $runes, $start, $n, $style, $rtl);
+        }
+        return [['start' => 0, 'end' => $n, 'runs' => $runs]];
+    }
+
+    private function append(array &$runs, float $pen, array $runes, int $start, int $end, Style $style, bool $rtl): float
+    {
+        $next = $pen;
+        $line = $this->shaped(array_slice($runes, $start, $end - $start), $style, $rtl)[0];
+        foreach ($line['runs'] as $run) {
+            $run['start'] += $start;
+            $run['end'] += $start;
+            foreach ($run['glyphs'] as $g) {
+                $g->cluster += $start;
+                $g->x += $pen;
+                $next = max($next, $g->x + $g->advance);
+            }
+            $runs[] = $run;
+        }
+        return $next;
+    }
+
     /** $runes shaped on one line, kept by their text and font (TextRunShaper). */
-    private function line(array $runes, Style $style, bool $rtl): array
+    private function shaped(array $runes, Style $style, bool $rtl): array
     {
         if (\Fiber::getCurrent() !== null) {
             $args = func_get_args();
-            return \MyPHP\RunLoop::main(fn() => $this->line(...$args));
+            return Jni::onMain(fn() => $this->shaped(...$args));
         }
         if ($runes === []) {
             return [];
@@ -204,9 +221,8 @@ final class AndroidTextEngine implements Engine
         }
 
         $font = $this->font($style);
-        $cfg = $this->fontConfigs[$font->id];
-        $size = $cfg['size'];
-        $fontStyle = $cfg['style'];
+        $size = $font->size;
+        $fontStyle = self::bits($style);
 
         $cacheKey = "{$font->id}:" . ($rtl ? '1:' : '0:') . $text;
         if (isset($this->shapeCache[$cacheKey])) {
@@ -216,56 +232,33 @@ final class AndroidTextEngine implements Engine
             $this->shapeCache = array_slice($this->shapeCache, -1024, null, true);
         }
 
-        $f = Android::ffi();
-        $buf = $this->shapeBuf ??= $f->new('float[2048]');
-        $n = $f->myphp_shape_text($text, $size, $fontStyle, $buf, 2048);
-
-        if ($n < 4) {
-            throw new TextFailure('Android shapeText returned no metrics');
-        }
-
-        $ascent = (float) $buf[1];
-        $descent = (float) $buf[2];
-        if ($ascent > 0 && $descent >= 0) {
-            $font = new Font(
-                size: $size,
-                ascent: $ascent,
-                descent: $descent,
-                lineGap: 0.0,
-                id: $font->id,
-                underlineCenter: $size * 0.1,
-                underlineThick: max(1.0, $size * 0.05),
-                strikeCenter: -$ascent * 0.35,
-                strikeThick: max(1.0, $size * 0.05),
-            );
-            $this->fonts["{$size}:{$fontStyle}"] = $font;
-        }
-
-        $count = min((int) $buf[3], intdiv($n - 4, 3));
-        $glyphs = [];
-
+        $buf = $this->fontsPlatform->shapeBuffer($text, $size, $fontStyle);
+        $count = (int) $buf[3];
+        $n = count($runes);
+        $runs = [];
+        $last = null;
+        $run = -1;
         for ($i = 0; $i < $count; $i++) {
-            $gid = (int) $buf[4 + ($i * 3)];
-            $gx = (float) $buf[4 + ($i * 3) + 1];
-            $gy = (float) $buf[4 + ($i * 3) + 2];
-            $nextX = ($i + 1) < $count ? (float) $buf[4 + (($i + 1) * 3) + 1] : (float) $buf[0];
-            $adv = max(0.0, $nextX - $gx);
-
-            $glyphs[] = new Glyph($font, $gid, $size, $gx, $gy, $adv, $i, 0, $rtl);
+            $at = 4 + $i * 4;
+            $gid = (int) $buf[$at];
+            $gx = (float) $buf[$at + 1];
+            $gy = (float) $buf[$at + 2];
+            $handle = (int) $buf[$at + 3];
+            $nextX = $i + 1 < $count ? (float) $buf[$at + 5] : (float) $buf[0];
+            $cluster = min($i, $n - 1);
+            if ($handle !== $last) {
+                if ($run >= 0) {
+                    $runs[$run]['end'] = $cluster;
+                }
+                $last = $handle;
+                $font = $this->fontsPlatform->face($handle, $size, $fontStyle, (float) $buf[1], (float) $buf[2]);
+                $runs[++$run] = ['font' => $font, 'start' => $cluster, 'end' => $n, 'glyphs' => []];
+            }
+            $runs[$run]['glyphs'][] = new Glyph($font, $gid, $size, $gx, $gy, max(0.0, $nextX - $gx), $cluster, 0, $rtl);
         }
-
-        $run = [
-            'font' => $font,
-            'start' => 0,
-            'end' => count($runes),
-            'glyphs' => $glyphs,
-        ];
-
-        return self::copied(
-            $this->shapeCache[$cacheKey] = [
-                ['start' => 0, 'end' => count($runes), 'runs' => [$run]],
-            ],
-        );
+        return self::copied($this->shapeCache[$cacheKey] = [
+            ['start' => 0, 'end' => $n, 'runs' => $runs],
+        ]);
     }
 
     /**

@@ -9,7 +9,7 @@ declare(strict_types=1);
 namespace MyPHP\Tests;
 
 use MyPHP\Platform\Android\{AndroidTextEngine, Fonts};
-use MyPHP\Text\{Glyph, Style};
+use MyPHP\Text\{Glyph, Span, Style};
 
 $e = new AndroidTextEngine(new Fonts());
 $style = new Style(size: 10);
@@ -96,3 +96,40 @@ same(
     ],
     'lines at the width: after spaces, between CJK characters, a long word broken (or whole), one line with no width',
 );
+
+// Same glyph number, different physical faces. A mask or an empty-glyph cache
+// entry from one face must never be used by another, including the color atlas.
+$fonts = new Fonts();
+$engine = $fonts->engine();
+$regular = $fonts->face(1, 10, 400 << 2, 8, 2);
+$other = $fonts->face(2, 10, 400 << 2, 8, 2);
+$bold = $fonts->face(3, 10, (700 << 2) | 1, 8, 2);
+$emoji = $fonts->face(-4, 10, 400 << 2, 8, 2);
+same($regular, $fonts->face(1, 10, 400 << 2, 8, 2), 'the resolved font is stable');
+same(4, count(array_unique([$regular->id, $other->id, $bold->id, $emoji->id])), 'no shared key for different faces');
+check($regular->id !== $fonts->face(1, 20, 400 << 2, 16, 4)->id, 'size participates in the atlas key');
+check($fonts->isColor($emoji->id) && !$fonts->isColor($other->id), 'signed face selects the RGBA atlas');
+same(null, $fonts->rasterize($emoji->id, 6, stroke: 1), 'a color image is not uploaded as an outline mask');
+
+// Seed only the native runs. Exercise weight selection in both the break
+// candidates and the final lines, including the offsets into a wrapped span.
+$regularId = $engine->font($style)->id;
+$boldId = $engine->font(new Style(size: 10, weight: 700))->id;
+$cached = static function ($face, float $advance): array {
+    $g = new Glyph($face, 6, 10, 0.0, 0.0, $advance, 0, 0, false);
+    return [['start' => 0, 'end' => 1, 'runs' => [['font' => $face, 'start' => 0, 'end' => 1, 'glyphs' => [$g]]]]];
+};
+$cache->setValue($engine, [
+    "$regularId:0:中" => $cached($regular, 10),
+    "$boldId:0:中" => $cached($bold, 12),
+    "$regularId:0:😀" => $cached($emoji, 11),
+]);
+$spans = [new Span(1), new Span(2, weight: 700), new Span(3)];
+$runes = [0x4e2d, 0x4e2d, 0x1f600];
+$shaped = $engine->shape($runes, $style, $spans, 0, false, false);
+same([$regular, $bold, $emoji], array_column($shaped[0]['runs'], 'font'), 'rich spans retain weights and fallback fonts');
+same([0.0, 10.0, 22.0], array_map(static fn($r) => $r['glyphs'][0]->x, $shaped[0]['runs']), 'span advances accumulate');
+$shaped = $engine->shape($runes, $style, $spans, 21, false, false);
+same([1, 2, 3], array_column($shaped, 'end'), 'the wider bold run affects the line break');
+same([0, 1, 2], array_map(static fn($l) => $l['runs'][0]['glyphs'][0]->cluster, $shaped), 'wrapped clusters are paragraph-relative');
+same($bold, $shaped[1]['runs'][0]['font'], 'a new line can start in a strong span');

@@ -117,8 +117,8 @@ final class Android
             void myphp_load_html(int page_id, const char *html, const char *base_url);
             void myphp_eval_js(int page_id, const char *script);
             void myphp_place_web_view(int page_id, int x, int y, int w, int h, int cx, int cy, int cw, int ch);
-            int myphp_shape_text(const char *text, float size, int style, float *out_buffer, int max_floats);
-            int myphp_rasterize_glyph(int glyph_id, float size, int style, int *out_metrics, uint8_t *out_pixels, int max_pixels);
+            int myphp_shape_utf16(const char *text, int units, float size, int style, float *out_buffer, int max_floats);
+            int myphp_rasterize_glyph(int glyph_id, float size, int face, int *out_metrics, uint8_t *out_pixels, int max_pixels);
             void myphp_bt_request_permissions(void);
             void myphp_bt_start_pairing(void);
             void myphp_bt_set_audio_connected(const char *mac, int connect);

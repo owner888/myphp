@@ -101,7 +101,7 @@ check(
     'Android: raw FFI rejects the wrong stack before calling ART',
 );
 
-foreach (['shapeText' => 'NewStringUTF', 'rasterizeGlyph' => 'NewIntArray'] as $method => $allocation) {
+foreach (['shapeText' => 'NewString', 'rasterizeGlyph' => 'NewIntArray'] as $method => $allocation) {
     check(
         preg_match('/clear_jni_exception\(env, "pending before ' . $method . '"\);\s+[^\n]+->' . $allocation
             . '\(env, [^\n]+\);\s+if \(clear_jni_exception/', $android) === 1
@@ -120,6 +120,7 @@ $probe = new Headless(static function (\MyPHP\UI\Context $c) use ($view): void {
     $c->toasts();
 }, 390, 600);
 $probe->frame();
+check($probe->byText('中文 中文  ! ข  😀') !== null, 'Android probe renders a mixed-script row');
 $probe->clickText('192');
 $probe->frame();
 same(192, $state->depth, 'stack fixture: deepest case renders');

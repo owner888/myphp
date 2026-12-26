@@ -18,6 +18,7 @@ return function () {
             Button('192', action: fn() => $this->depth = 192),
         ),
         Button('Show fresh text', action: $this->next(...)),
+        Text('中文 **中文**  ! ข  😀')->font(Font::system(24)),
         $leaf,
         Spacer(),
     )->padding(20))->navigationTitle('Stack Probe')->toast($this->toast);

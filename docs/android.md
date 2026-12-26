@@ -63,6 +63,18 @@ Call `App::setIdleTimerDisabled(true)` in `App::whenReady()` for games or benchm
 
 The Activity hosts one PHP request on the main Looper. Input, socket readiness and the next timer deadline wake it; only a requested `AChoreographer` callback presents a frame. Framework JNI calls from a Fiber must switch back to the main stack. Use `MyPHP\Native\Jni::onMain($fn)` for a batch of raw JNI calls that must return a value or throw back into the task. For a short fire-and-forget call use `App::later()`. `Jni::ffi()` rejects direct access in a Fiber. Never invoke Java on a Fiber stack. A failed text JNI call is not a blank glyph: the renderer logs it, abandons that frame and requests one retry at the next refresh.
 
+## System fonts and color emoji
+
+Use `Text('中文')->bold()` or `Markdown('普通 **粗体** 😀')` without bundling a font.
+Android chooses fallback fonts per glyph. MyPHP keeps those choices when
+rasterizing, uses the requested weight on variable fonts, and asks Android
+to synthesize bold when the selected static face lacks a heavier weight.
+Color fonts use the image atlas rather than a tinted text mask. Available
+glyphs and emoji designs depend on the device's system fonts.
+
+Rebuild existing Android apps for the updated launcher and PHP text bridge;
+hot reload alone cannot update either the Java classes or JNI signatures.
+
 ## Diagnose native text stack overflow
 
 If a package logs `StackOverflowError` or fails to draw newly displayed text,

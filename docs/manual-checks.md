@@ -60,6 +60,10 @@ instead.
 - [ ] Play actual MP4 and HLS lessons, MP3 and AAC with HTTPS. Check buffering on a slow link, starting offset, seek while paused, speed, end, failure, replacing a lesson without a layout change, full screen, Back and previous orientation. Check clipped inline views, activity recreation and background/foreground.
 - [ ] Build release with a nested entry and `ios/native` C, Objective-C, Objective-C++ and Swift. Check FFI exports and signing on a stock device. Recheck simulator AVKit glass-control diagnostics during rotation.
 
+## Android mixed fonts
+
+- [ ] Repackage `tests/fixtures/android-stack-probe` with the current launcher. On stock Android 12 and a current device, compare regular and bold Chinese on the mixed-script row, the Latin exclamation mark and Thai letter, and the colored smiley. Repeat after changing the sample, screen density and theme. Verify emoji retain their colors and that changing the order of other script runs never changes previously shaped glyphs. Cover static and variable CJK fallback fonts where available.
+
 ## Android first-frame splash
 
 - [ ] On stock Android 12 and a current release, record a cold start after process death. With a contrasting `android.splashBackground` and a custom foreground, check the system splash hands off directly to the native first frame. Repeat in dark mode and with the built-in icon. Verify no new wait after Back or Home and no stale gate after Activity recreation.

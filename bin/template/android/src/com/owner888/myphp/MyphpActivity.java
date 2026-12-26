@@ -24,15 +24,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
-import android.graphics.Bitmap;
-import android.graphics.Canvas;
 import android.graphics.Insets;
-import android.graphics.Paint;
-import android.graphics.RectF;
-import android.graphics.Typeface;
-import android.graphics.fonts.Font;
-import android.graphics.text.PositionedGlyphs;
-import android.graphics.text.TextRunShaper;
 import android.media.AudioAttributes;
 import android.media.AudioManager;
 import android.media.AudioPlaybackConfiguration;
@@ -75,7 +67,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.lang.reflect.Constructor;
-import java.nio.ByteBuffer;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -125,42 +116,6 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
     private WebView mMainWebView;
     private boolean mResumed;
     private static final Map<Integer, WebView> sWebViews = new HashMap<>();
-    private static final Paint sTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
-    // The font each glyph was shaped in, by its style and id: Roboto is one variable font, so a glyph's id is the same in
-    // every weight, and the weight is the font's (its 'wght' axis), not the id's.
-    private static final Map<Long, Font> sGlyphFontCache = new HashMap<>();
-    private static final Map<String, Font> sWeightedFonts = new HashMap<>();
-
-    private static long glyphKey(int style, int glyphId) {
-        return ((long) style << 32) | (glyphId & 0xffffffffL);
-    }
-
-    /** style: bit 0 bold, bit 1 italic, the weight (100-900) from bit 2 on; 0 for none given, which bold says. */
-    private static int weightOf(int style) {
-        int weight = style >> 2;
-        return weight >= 100 ? Math.min(weight, 900) : ((style & 1) != 0 ? 700 : 400);
-    }
-
-    /** $font drawn in the style's weight: a variable font's 'wght' axis set, as the shaper used it. */
-    private static Font weighted(Font font, int style) {
-        int weight = weightOf(style);
-        if (weight == 400) {
-            return font;
-        }
-        String key = weight + ":" + System.identityHashCode(font);
-        Font f = sWeightedFonts.get(key);
-        if (f == null) {
-            try {
-                f = new Font.Builder(font).setFontVariationSettings("'wght' " + weight).build();
-            } catch (Exception e) {
-                Log.w("MyPHP", "Weight " + weight + " fallback to base font: " + e);
-                f = font;
-            }
-            sWeightedFonts.put(key, f);
-        }
-        return f;
-    }
-
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -620,101 +575,12 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
         return true;
     }
 
-    // Font shaping via Android 12 TextRunShaper
-    public static synchronized float[] shapeText(String text, float textSize, int style) {
-        if (text == null || text.isEmpty()) {
-            return new float[]{0f, 0f, 0f, 0f};
-        }
-
-        sTextPaint.setTypeface(Typeface.create(Typeface.DEFAULT, weightOf(style), (style & 2) != 0)); // the weight asked, 600 (semibold) too
-        sTextPaint.setTextSize(textSize);
-
-        PositionedGlyphs glyphs = TextRunShaper.shapeTextRun(
-            text, 0, text.length(), 0, text.length(), 0f, 0f, false, sTextPaint
-        );
-
-        int count = glyphs.glyphCount();
-        float advance = glyphs.getAdvance();
-        android.graphics.Paint.FontMetrics fm = sTextPaint.getFontMetrics();
-        float ascent = -fm.ascent;
-        float descent = fm.descent;
-
-        // format: [advance, ascent, descent, count, glyph0, x0, y0, glyph1, x1, y1, ...]
-        float[] result = new float[4 + count * 3];
-        result[0] = advance;
-        result[1] = ascent; // positive ascent in points
-        result[2] = descent;
-        result[3] = (float) count;
-
-        for (int i = 0; i < count; i++) {
-            int gid = glyphs.getGlyphId(i);
-            Font font = glyphs.getFont(i);
-            if (font != null) {
-                Font wf = weighted(font, style);
-                sGlyphFontCache.put(glyphKey(style, gid), wf);
-                sGlyphFontCache.put(glyphKey(0, gid), wf);
-            }
-            result[4 + i * 3] = (float) gid;
-            result[4 + i * 3 + 1] = glyphs.getGlyphX(i);
-            result[4 + i * 3 + 2] = glyphs.getGlyphY(i);
-        }
-
-        return result;
+    public static float[] shapeText(String text, float textSize, int style) {
+        return PhoneText.shapeText(text, textSize, style);
     }
 
-    // Glyph rasterization via Canvas.drawGlyphs into ALPHA_8 Bitmap
-    public static synchronized byte[] rasterizeGlyph(int glyphId, float textSize, int style, int[] outMetrics) {
-        Font font = sGlyphFontCache.get(glyphKey(style, glyphId));
-        if (font == null) {
-            font = sGlyphFontCache.get(glyphKey(0, glyphId));
-        }
-        if (font == null) {
-            outMetrics[0] = 0;
-            outMetrics[1] = 0;
-            outMetrics[2] = 0;
-            outMetrics[3] = 0;
-            return null;
-        }
-
-        sTextPaint.setTextSize(textSize);
-
-        RectF bounds = new RectF();
-        font.getGlyphBounds(glyphId, sTextPaint, bounds);
-
-        int w = (int) Math.ceil(bounds.width());
-        int h = (int) Math.ceil(bounds.height());
-        if (w <= 0 || h <= 0) {
-            outMetrics[0] = 0;
-            outMetrics[1] = 0;
-            outMetrics[2] = 0;
-            outMetrics[3] = 0;
-            return null;
-        }
-
-        // Add 1px padding to avoid edge bleeding
-        int pad = 1;
-        int bmpW = w + pad * 2;
-        int bmpH = h + pad * 2;
-
-        Bitmap bitmap = Bitmap.createBitmap(bmpW, bmpH, Bitmap.Config.ALPHA_8);
-        Canvas canvas = new Canvas(bitmap);
-
-        int[] gids = new int[]{glyphId};
-        float[] positions = new float[]{-bounds.left + pad, -bounds.top + pad};
-
-        canvas.drawGlyphs(gids, 0, positions, 0, 1, font, sTextPaint);
-
-        byte[] pixels = new byte[bmpW * bmpH];
-        ByteBuffer buf = ByteBuffer.wrap(pixels);
-        bitmap.copyPixelsToBuffer(buf);
-        bitmap.recycle();
-
-        outMetrics[0] = bmpW;
-        outMetrics[1] = bmpH;
-        outMetrics[2] = (int) Math.round(bounds.left) - pad; // ox: left offset from origin
-        outMetrics[3] = (int) Math.round(-bounds.bottom) - pad; // oy: CoreText bottom metric relative to baseline, y-up
-
-        return pixels;
+    public static byte[] rasterizeGlyph(int glyphId, float textSize, int face, int[] outMetrics) {
+        return PhoneText.rasterizeGlyph(glyphId, textSize, face, outMetrics);
     }
 
     // What the field with the keyboard asks of it (PHP's Android\Window::editorInfo): the EditorInfo the view gives the keyboard
