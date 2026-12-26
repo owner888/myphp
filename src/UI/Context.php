@@ -1189,6 +1189,12 @@ final class Context
         $rt?->memoBegin();
         $this->key($key);
         if ($scope !== null) {
+            if ($rt->frameCounters !== null) {
+                $rt->frameCounters->scopesBuilt++;
+            }
+            if ($rt->inspector?->open) {
+                $reason = $rt->inspector->rebuildReason($scope);
+            }
             Reactive\Observer::run($scope, $build, $userClosure ?? $build);
         } else {
             $build();
@@ -1199,6 +1205,9 @@ final class Context
             );
         }
         $n = $top->kids[$count];
+        if (isset($reason)) {
+            $rt->inspector->scopeBuilt($n, $reason);
+        }
         $n->placed = $rt?->frameNumber ?? 0;
         $adds = Runtime::memoAdds($before, get_object_vars($this), [
             'root',

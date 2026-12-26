@@ -39,9 +39,15 @@ Keep application logic and declarative UI in PHP. Prefer platform APIs for nativ
 - [ ] **P1-03 SwiftUI API coverage.** Compare missing or divergent APIs against Apple SDK signatures, defaults and behavior; test parity.
 - [ ] **P1-04 Diagnostics.** Point runtime and build errors to actionable app source locations.
 - [ ] **P1-05 DevTools.** Inspect view identity, state changes and layout constraints in a running app.
+  - [x] **P1-05a** [Inspector scope reasons](docs/inspector.md#why-did-this-view-update). [Sibling and batch tests](tests/frame_profile_test.php); macOS timed capture and headless checks. Only scopes built while inspecting are traced.
 - [ ] **P1-06 Performance profiler.** Attribute slow frames to build, layout, recording, native calls and rendering.
+  - [x] **P1-06a** [Scenario profiles](docs/ui/performance.md#reproduce-an-update-framework-checkout). [JSON benchmark](tests/bench.php) and work counts verified headless on macOS; no GPU timings.
 - [ ] **P1-07 Memory profiler.** Track retained views, PHP allocations, native buffers and cache growth across repeated navigation.
+  - [x] **P1-07a** [Repeated navigation](tests/grid-cycles-macos.php). Six macOS grid cycles: live cell scopes 36 → 0, local loads drained and warmed atlas size stable. [Unmount test](tests/scope_lifetime_test.php) also covers uncached timelines. Not process-wide memory profiling.
 - [ ] **P1-08 Cross-platform UI automation.** Replay the same interactions across targets and retain screenshots and failure evidence.
+  - [x] **P1-08a** [Deterministic replay](tests/replay_test.php). Repeated headless geometry and focus; widgets and logview checkpoints passed with [macOS Automation](tests/replay-macos.php). Other native targets remain under P1-08.
+  - [x] **P1-08b** [Visual regression evidence](docs/ui/performance.md#compare-ui-revisions-macos-framework-checkout). Ten light/dark macOS checkpoints; a 4-point toolbar spacing change identified `label:Italic#1` at `light-widgets-open` and generated a pixel mask. [Semantic and environment tests](tests/regression_report_test.php); other native capture backends remain under P1-08.
+  - [x] **P1-08c** [Regression runner](tests/regression.php). A local Git revision against the worktree, alternating profiles, rerun command and evidence. [Control and injected slowdown](docs/architecture.md#visual-and-performance-regression-evidence) verified on macOS; timings are advisory, not a CI gate.
 
 ## P2 — Measured performance improvements
 
@@ -49,6 +55,8 @@ Capture a reproducible baseline first. Compare before/after on the same device, 
 
 - [ ] **P2-01 Frame allocations.** Reduce transient PHP objects and closures on measured hot paths.
 - [ ] **P2-02 Layout.** Reduce redundant measurement and arrangement in large, dynamic trees.
+  - [x] **P2-02a** [Paint-only text styling](tests/frame_profile_test.php). Headless on macOS: equal writes, foreground color, wrapping, font changes, backing scale, zoom and hit targets. Plain text still measures at construction; no general layout bypass.
+  - [x] **P2-02b** [Keyed anchor stress](tests/list_behaviour_test.php). macOS headless: seeded inserts, deletes, reorders, delayed heights and tail following, with and without `keepOffset`. See [measured anchor handling](docs/architecture.md#measured-scroll-anchors-and-text-work).
 - [ ] **P2-03 FFI call count.** Identify and remove repeated native queries and conversions per frame.
 - [ ] **P2-04 Batched native calls.** Compare batched and individual operations, including marshalling costs.
 - [ ] **P2-05 Preallocated buffers.** Reuse hot-path storage and verify bounded memory under load.
@@ -58,6 +66,10 @@ Capture a reproducible baseline first. Compare before/after on the same device, 
 
 Go is a candidate, not a required SDK dependency. Test the actual target toolchain (including cgo and platform linking), not just a standalone executable. Keep PHP callbacks on the system UI loop. Avoid per-element crossings and measure frame deadlines before moving latency-sensitive code.
 
+- [ ] **P2-09 Idle wakeups.** After a scroll, animation or image load ends, measure submitted frames and UI wakeups separately. A settled static window should submit no further frames and leave no periodic UI work active. Verify input, a scheduled state change and resume still wake it; distinguish application timers from UI polling.
+  - [x] **P2-09a** [Covered macOS window](tests/grid-cycles-macos.php): sample presentation callbacks and reactive requests separately, check frame demand and scheduled update. [Headless](tests/scope_lifetime_test.php) checks a removed animation does not request ticks or timers.
+  - [ ] **P2-09b** Verify foreground frame submissions and actual UI wakeups after scroll, animation and image completion, then input and resume on visible native targets. A covered window cannot establish this.
+
 ## P3 — Validation in real applications
 
 - [ ] **P3-01 AGC Player.** Prototype playback and existing Go widget-runtime integration before a rewrite. Compare startup, seeking, overlays, output quality, power and long-session stability with existing clients.
@@ -66,3 +78,10 @@ Go is a candidate, not a required SDK dependency. Test the actual target toolcha
 - [ ] **P3-04 Media manager.** Exercise large libraries, indexing, thumbnail loading and search during scrolling.
 - [ ] **P3-05 Large desktop app.** Test multi-window state, shortcuts, large datasets and long-running memory use.
 - [ ] **P3-06 2D and 3D games.** Measure input latency, frame pacing and resource lifetime in representative scenes of both kinds.
+
+## Loom study — what to adopt
+
+Start with repeatable inputs (P1-08a) and work counts (P1-06a). Use them to catch a one-frame scroll jump (P2-02b) or unnecessary layout (P2-02a) before changing the renderer. Keep PHP closures (`fn() =>`), Automatic Observation and the existing GPU backends. Borrow the testing and measurement methods, not the language or compiler.
+
+- [Frame replay and profiling](https://github.com/TelegramMessenger/Loom/blob/main/docs/performance.md) · [List stability](https://github.com/TelegramMessenger/Loom/blob/main/docs/list-stability.md) · [Regression comparisons](https://github.com/TelegramMessenger/telegram-macos/blob/master/docs/loom/tools/sentinel.md). Alternate baseline and candidate runs. Record unsuccessful experiments, measured costs and reasons to revisit them in the development log.
+- **Deferred:** remote UI documents. Only revisit for a concrete external widget requirement. First review [host permissions and resource limits](https://github.com/TelegramMessenger/Loom/blob/main/docs/security.md); neither arbitrary PHP nor externally supplied bytecode is a safe UI format.

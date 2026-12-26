@@ -285,6 +285,9 @@ final class Layout
         if ($n->memo === 2) {
             return;
         } // a memo placed again: measured as it was (Context::memo)
+        if (($counts = $n->context?->runtime?->frameCounters) !== null) {
+            $counts->nodesMeasured++;
+        }
         if ($n->colFit !== null) {
             $fit = $n->colFit;
             $n->colFit = null;
@@ -548,21 +551,24 @@ final class Layout
     private static function restyle(Node $n): void
     {
         $own = $n->ts;
-        [$ow, $oh] = $n->metrics->measure($n->text ?? '', $n->fontSize, $n->style); // as text() measured it
-        if ($own->size !== null) {
-            $n->fontSize = $own->size;
-        }
         if ($own->color !== null) {
             $n->fg = $own->color;
         }
-        $n->style |= Node::fontBits($own);
         if ($own->underline) {
             $n->underline = true;
         }
         if ($own->strike) {
             $n->strike = true;
         }
-        [$w, $h] = $n->metrics->measure($n->text ?? '', $n->fontSize, $n->style);
+        $size = $own->size ?? $n->fontSize;
+        $style = $n->style | Node::fontBits($own);
+        if ($size === $n->fontSize && $style === $n->style) {
+            return; // color and decorations do not change the measured advances
+        }
+        [$ow, $oh] = $n->metrics->measure($n->text ?? '', $n->fontSize, $n->style);
+        $n->fontSize = $size;
+        $n->style = $style;
+        [$w, $h] = $n->metrics->measure($n->text ?? '', $size, $style);
         if ($n->kind === Node::BUTTON) { // its padding around the label as it measures now
             if (!$n->sizedW) {
                 $n->fw += $w - $ow;
@@ -578,9 +584,6 @@ final class Layout
                 $n->fh = $h;
             }
         }
-        if ($n->kind === Node::BUTTON) {
-            $n->metrics = null;
-        } // once; a text keeps its metrics to wrap at the width it gets (wrapsAtWidth), measured again the same
     }
 
     /** A text field given a text style of its own: exact system font weight, size and color, with its line measured in that same font. */

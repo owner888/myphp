@@ -4,6 +4,7 @@
 // runtime's hit-test rects) and paint (quads into an FFI buffer) for the
 // examples' views and a few dense ones. What it leaves out is the Mac's
 // half: CoreText shaping, the atlas, Metal. php tests/bench.php [frames]
+// --json instead profiles fixed frames, including the cold open, not an average.
 // Compare with the numbers in docs/architecture.md after a change to src/UI.
 declare(strict_types=1);
 
@@ -13,7 +14,67 @@ use Closure;
 use MyPHP\UI\{Context, Input, Layout, ListState, Runtime, ScrollState, TableColumn, TextState};
 use MyPHP\UI\Svg\Doc;
 
+// Suppress Headless's standalone test summary: --json writes a single document.
+define('MYPHP_TEST_SUITE', true);
 require __DIR__ . '/Headless.php';
+
+if (($argv[1] ?? '') === '--json') {
+    $label = State('Counter 0');
+    $accent = State(false);
+    $position = new \ScrollPosition();
+    $rows = array_map(static fn(int $i) => static fn() => Text("Row $i")->frame(height: 24), range(1, 60));
+    $view = static fn() => ScrollView()(VStack(spacing: 0)(
+        static fn() => Text(verbatim: $label->value)->foregroundStyle($accent->value ? \Color::red : \Color::blue),
+        ...$rows,
+    ))->scrollPosition($position)->accessibilityLabel('rows');
+    $h = new Headless($view, 400, 300);
+    $now = 1_000_000_000;
+    $h->rt->clock = static function () use (&$now): int {
+        return $now;
+    };
+    $report = ['backend' => 'headless-php', 'php' => PHP_VERSION, 'viewport' => [$h->w, $h->h], 'frames' => []];
+    foreach (['open', 'change', 'equal', 'color', 'wrap', 'scroll'] as $step) {
+        if ($step === 'change' || $step === 'equal') {
+            $label->value = 'Counter 1';
+        } elseif ($step === 'color') {
+            $accent->value = true;
+        } elseif ($step === 'wrap') {
+            $label->value = str_repeat('Wrapping text ', 10);
+        } elseif ($step === 'scroll') {
+            $position->scrollTo(y: 120);
+        }
+        $h->metrics->textMeasures = 0;
+        // A regression run can execute this workload against a checkout predating counters.
+        $counts = null;
+        if (property_exists($h->rt, 'frameCounters')) {
+            $counts = $h->rt->frameCounters = new \MyPHP\UI\FrameCounters();
+        }
+        $build = $layout = 0;
+        $start = hrtime(true);
+        $h->root = $h->rt->frame(static function () use ($h, $view, &$build, &$layout) {
+            $a = hrtime(true);
+            $c = new Context($h->metrics, $h->rt, $h->w, $h->h, $h->theme);
+            \MyPHP\UI\Content::render($view, $c);
+            $b = hrtime(true);
+            Layout::layout($c, $h->w, $h->h);
+            $build += $b - $a;
+            $layout += hrtime(true) - $b;
+            return $c->root;
+        });
+        $paint = hrtime(true);
+        $quads = $h->paint()->n;
+        $end = hrtime(true);
+        $report['frames'][$step] = [
+            'ns' => ['build' => $build, 'layout' => $layout, 'runtime' => $paint - $start - $build - $layout, 'paint' => $end - $paint],
+            'work' => (array) $counts + ['textMeasures' => $h->metrics->textMeasures],
+            'quads' => $quads,
+            'scrollY' => $h->byLabel('rows')->scroll->y,
+        ];
+        $now += 16_666_667;
+    }
+    printf("%s\n", json_encode($report, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR));
+    exit;
+}
 
 $frames = (int) ($argv[1] ?? 300);
 $phases = function (string $name, Closure $view, float $w, float $h) use ($frames): void {

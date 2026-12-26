@@ -53,6 +53,8 @@ final class Metrics implements TextPainter
 
     /** @var array<int, float> the advance of a character in a style (Font bits) other than 7, for a test of faces; and the texts paint() and paintRuns() painted, [text, style, x], while not null */
     public array $advances = [];
+    /** Calls to measure(), distinct from Layout node visits. */
+    public int $textMeasures = 0;
     public ?array $painted = null;
 
     private function adv(int $style): float
@@ -62,6 +64,7 @@ final class Metrics implements TextPainter
 
     public function measure(string $s, float $size, int $style = 0): array
     {
+        $this->textMeasures++;
         return [mb_strlen($s) * $this->adv($style), 16.0];
     }
 
@@ -407,7 +410,7 @@ final class Headless
             $this->root = $this->rt->frame(function () use ($in) {
                 $in?->startPass();
                 [$w, $h] = [$this->w / $this->rt->frameZoom, $this->h / $this->rt->frameZoom]; // zoomed (Context::setZoom), as a window lays it out; the tester's points stay the window's
-                $c = new Context($this->metrics, $this->rt, $in?->contentWidth($w) ?? $w, $h, $this->theme);
+                $c = new Context($this->metrics, $this->rt, $in?->contentWidth($w) ?? $w, $h, $this->theme, $this->metrics->scale());
                 ($this->view)($c);
                 if ($in !== null && $in->open) {
                     \MyPHP\UI\InspectorPanel::build($c, $this->rt, $in, $w, $h);
@@ -420,7 +423,7 @@ final class Headless
                 }
                 return $c->root;
             });
-            $this->rt->builtAt([$this->w, $this->h, 1.0]);
+            $this->rt->builtAt([$this->w, $this->h, $this->metrics->scale()]);
             $this->metrics->textSystem()->endFrame(); // as a window's frame ages its text layouts (Text::beginFrame), or the cache only grows
             if ($this->paints || $in !== null && $in->open) {
                 $this->paint();
@@ -439,7 +442,7 @@ final class Headless
      */
     public function windowFrame(bool $repaintAsked = true, float $hz = 60.0): bool
     {
-        $repaint = $this->root !== null && $repaintAsked && $this->rt->mayRepaint([$this->w, $this->h, 1.0]);
+        $repaint = $this->root !== null && $repaintAsked && $this->rt->mayRepaint([$this->w, $this->h, $this->metrics->scale()]);
         $parts = false;
         if ($repaint) {
             $this->rt->beginRepaint();

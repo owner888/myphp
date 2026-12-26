@@ -79,11 +79,21 @@ final class Scope
         foreach ($this->plainDeps as [$ref, $prop, $was]) {
             $obj = $ref->get();
             if ($obj !== null && Observer::snapshot($obj->$prop ?? null) !== $was) {
+                $this->changed($prop);
                 $this->invalidate();
                 return false;
             }
         }
         return true;
+    }
+
+    /** Report names only, before batched notifications are coalesced. @internal */
+    public function changed(string|int $property): void
+    {
+        $in = $this->runtime?->get()?->inspector;
+        if ($in?->open) {
+            $in->dependencyChanged($this, $property);
+        }
     }
 
     /** Marks this scope (and its ancestor chain) dirty and wakes its owning window's runtime. */

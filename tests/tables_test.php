@@ -87,6 +87,7 @@ check($s->sort == new SortOrder('Name', true), 'a second click on Name');
 same([2, 0], [header($h, 'Name')->sort, header($h, 'Size')->sort], 'Name descending, Size no longer sorted by');
 $h->clickOn(header($h, 'Kind'));
 check($s->sort == new SortOrder('Name', true) && $sel === -1, 'a click on Kind neither sorts nor chooses');
+unset($sel); // release the typed reference before another test uses $sel for a text selection
 
 // Dragging the end edge of a header resizes its column, a double click there fits it to its cells; a fixed column has none.
 $s = new ListState();

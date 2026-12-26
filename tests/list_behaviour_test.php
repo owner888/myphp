@@ -159,6 +159,76 @@ $h->frame();
 $r = lbRow($h, $n - 1);
 check(($r[1] + $r[3]) == 400.0 && $s->atEnd, 'back at the end, it follows again');
 
+// One displayed frame per mutation: compare the previous visible key and actual
+// movement, not the list's cached estimates. Never remove the anchor itself.
+foreach ([false, true] as $keepOffset) {
+    $seed = 4819;
+    $rng = new \Random\Randomizer(new \Random\Engine\Mt19937($seed));
+    $data = (object) ['keys' => range(0, 199), 'heights' => array_fill(0, 200, 30.0)];
+    $n = count($data->keys);
+    $s = new ListState();
+    $s->key = static fn(int $i) => $data->keys[$i];
+    $s->keepOffset = $keepOffset;
+    $s->followEnd = true;
+    $h = lbList($s, $n, static fn(int $i) => $data->heights[$data->keys[$i]]);
+    $h->frame(1);
+    $s->scrollTo(100, false);
+    $h->frame(1);
+    same(100, lbVisible($h, $s)[0], 'an explicit jump takes over from the pinned tail');
+    for ($frame = 1; $frame <= 160; $frame++) {
+        $top = lbVisible($h, $s)[0];
+        $key = $data->keys[$top];
+        $y = lbRow($h, $top)[1];
+        $i = $rng->getInt(0, $top - 1);
+        $dy = $rng->getInt(-12, 12);
+        switch ($frame % 5) {
+            case 1:
+                array_splice($data->keys, $i, 0, [count($data->heights)]);
+                $data->heights[] = 30.0;
+                break;
+            case 2:
+                array_splice($data->keys, $i, 1);
+                break;
+            case 3:
+                $j = $top + $rng->getInt(1, 3);
+                [$data->keys[$top], $data->keys[$j]] = [$data->keys[$j], $key];
+                break;
+            case 4:
+                // An image just above the viewport resolves as the reader scrolls back.
+                $data->heights[$data->keys[$top - 1]] = (float) $rng->getInt(32, 72);
+                $dy = -12;
+                break;
+            case 0:
+                $data->keys[] = count($data->heights);
+                $data->heights[] = 30.0;
+                break;
+        }
+        $n = count($data->keys);
+        $index = $keepOffset ? $top : array_search($key, $data->keys, true);
+        $expected = $y - $dy;
+        while ($expected + $data->heights[$data->keys[$index]] <= 0) {
+            $expected += $data->heights[$data->keys[$index++]];
+        }
+        $h->input->push(['scroll', 100, 100, 0, -$dy]);
+        $h->frame(1);
+        $actual = lbRow($h, $index)[1] ?? null;
+        if ($actual !== $expected || !lbRowsOk($h, $s) || $s->atEnd) {
+            check(false, "seed $seed frame $frame keepOffset=" . (int) $keepOffset
+                . ": row $index at " . var_export($actual, true) . " expected $expected");
+            break;
+        }
+    }
+    same(161, $frame, "seed $seed: all frames preserve the anchor and fill the viewport");
+    $s->scrollToEnd();
+    $h->frame(1);
+    $data->keys[] = count($data->heights);
+    $data->heights[] = 45.0;
+    $n++;
+    $h->frame(1);
+    $tail = lbRow($h, $n - 1);
+    check($s->atEnd && $tail !== null && $tail[1] + $tail[3] === 400.0, "seed $seed pinned append");
+}
+
 // Following the end from the first frame.
 $s = new ListState();
 $s->followEnd = true;

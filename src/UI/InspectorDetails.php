@@ -50,7 +50,7 @@ final class InspectorDetails
             'w' => max($n->w - $n->padL() - $n->padR(), 0.0),
             'h' => max($n->h - $n->padT() - $n->padB(), 0.0),
             'computed' => self::computed($in, $n, $chain),
-            'props' => self::properties($rt, $in, $n),
+            'props' => self::properties($rt, $in, $n, $chain),
         ];
     }
 
@@ -447,13 +447,14 @@ final class InspectorDetails
     }
 
     /** What $n is, its state, and what assistive technology sees of it. @return list<array{title: string, rows: list<array{0: string, 1: string}>}> */
-    private static function properties(Runtime $rt, Inspector $in, Node $n): array
+    private static function properties(Runtime $rt, Inspector $in, Node $n, array $chain): array
     {
         $yes = fn(bool $b) => $b ? 'true' : 'false';
         $el = [['type', Inspector::name($n, $n->id === $in->nodes[0]['id'] ? 0 : 1)], ['id', sprintf('%016x', $n->id)]];
         if (isset($in->keys[$n->id])) {
             $el[] = ['key', var_export($in->keys[$n->id], true)];
         }
+        array_push($el, ...$in->scopeRows($n, $chain));
         if ($in->source !== '') {
             $el[] = ['built at', $in->source];
         }

@@ -182,6 +182,8 @@ final class Runtime
     public int $dirOverride = 0;
     /** The inspector of the window's nodes, in a window whose developer tools are on (WindowOptions::$devTools); null in others. */
     public ?Inspector $inspector = null;
+    /** Opt-in work counts for one or more passes of a benchmark. @internal */
+    public ?FrameCounters $frameCounters = null;
     /** @var list<string> the mistakes found while building, the latest MAX_WARNINGS, which the inspector lists */
     public array $warnings = [];
 
@@ -384,7 +386,7 @@ final class Runtime
 
     /** A thumb being dragged: its state, the pointer's last y and content points per thumb point. */
     private ?array $drag = null;
-    private int $lastFrame = 0;
+    private ?int $lastFrame = null;
     /** @var array<int, ListState> id => lists whose rows can be chosen, from last frame */
     private array $lists = [];
 
@@ -678,7 +680,7 @@ final class Runtime
     public function beginRepaint(): void
     {
         $this->now = $this->clockNow();
-        $this->lastFrame = hrtime(true);
+        $this->lastFrame = $this->now;
         $this->repaintFull = false;
         $this->repaintAt = null;
         $this->repaintRate = 0.0;
@@ -736,8 +738,8 @@ final class Runtime
         if ($this->pointerPress !== null && !$this->pointerPress['down']) {
             $this->pointerPress = null; // the frame after it was let go saw it
         }
-        $dt = $this->lastFrame === 0 ? 1 / 60 : min(0.1, ($now - $this->lastFrame) / 1e9);
-        $this->lastFrame = $now;
+        $dt = $this->lastFrame === null ? 1 / 60 : max(0.0, min(0.1, ($this->now - $this->lastFrame) / 1e9));
+        $this->lastFrame = $this->now;
         foreach ($this->scrolls as $state) {
             $state->glide($dt, $this->now);
         }
@@ -3165,6 +3167,9 @@ final class Runtime
             ]; // its bars' width, its theme's (Context::themed)
             if ($n->scroll->moving() || $n->scroll instanceof ListState && $n->scroll->gap > 0) {
                 $this->needsFrame = true;
+            }
+            if ($n->scroll instanceof ListState && $n->scroll->key !== null) {
+                $n->scroll->rememberTop();
             }
             if ($n->scroll instanceof ListState && $n->scroll->selected !== null) {
                 $this->focusables[] = $n->id;

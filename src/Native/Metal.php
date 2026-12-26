@@ -1468,17 +1468,7 @@ final class Metal
             self::letGo($key);
             return;
         }
-        if ($this->atlas !== null && $this->atlas->dirty) {
-            $this->upload($this->atlasTexture, 0, $this->atlas);
-        }
-        if ($this->imagesTexture !== null) {
-            $this->growImages(ImageAtlas::slices()); // a page of images or canvases first used this frame
-            foreach ($this->images->pages as $i => $page) {
-                if ($page->dirty) {
-                    $this->upload($this->imagesTexture, ImageAtlas::slice("image:$i"), $page);
-                }
-            }
-        }
+        $this->uploadAtlases();
         $cb = ObjC::msg('p:', $this->queue, 'commandBuffer');
         foreach ($canvases as $canvas) { // before the frame, which shows them
             $this->renderCanvas($cb, $canvas);
@@ -1569,6 +1559,7 @@ final class Metal
         $list->reset();
         $list->zoom = 1.0;
         $draw($view, $list);
+        $this->uploadAtlases(); // this draw can add glyphs even when no drawable will be presented
         return $this->readBack($view, $list, [$buf, $xbuf]);
     }
 
@@ -2279,6 +2270,21 @@ final class Metal
             $to,
         );
         ObjC::msg('v:', $blit, 'endEncoding');
+    }
+
+    private function uploadAtlases(): void
+    {
+        if ($this->atlas !== null && $this->atlas->dirty) {
+            $this->upload($this->atlasTexture, 0, $this->atlas);
+        }
+        if ($this->imagesTexture !== null) {
+            $this->growImages(ImageAtlas::slices()); // a page of images or canvases first used this frame
+            foreach ($this->images->pages as $i => $page) {
+                if ($page->dirty) {
+                    $this->upload($this->imagesTexture, ImageAtlas::slice("image:$i"), $page);
+                }
+            }
+        }
     }
 
     /** Uploads the rows of $atlas that changed since the last upload into slice $slice of $texture. */

@@ -67,6 +67,19 @@ Below the tree, the node chosen has three tabs:
   (focused, under the pointer, pressed, disabled, moving), and what
   assistive technology sees of it.
 
+## Why did this view update?
+
+Open **Elements → Properties** and select a node inside a closure child or
+`Computed`. **scope** reports whether its nearest tracked subtree was rebuilt
+or reused in the latest pass. **last build** survives reuse: `changed: left`
+means a dependency named `left` triggered the last rebuild, not that it
+changed again this frame. `cache miss` means the scope was clean but its
+previous nodes could not be reused. `invalidated` can come from a descendant.
+
+Tracing starts when the inspector opens and is discarded on close. It records
+dependency names, not their values. The usual element text remains visible.
+A root view or a scope not yet built while inspecting may have no trace.
+
 ## Performance and issues
 
 **Performance** shows how long the last frames took to build, lay out and

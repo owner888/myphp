@@ -37,6 +37,77 @@ $view = fn() => VStack(spacing: 8)(
 )->padding();
 ```
 
+## Reproduce an update (framework checkout)
+
+Run `php tests/bench.php --json` for one cold open, a counter change, an equal
+write, a foreground color change, wrapping text and a 120-point scroll in the
+same 60-row view. Compare `work.scopesBuilt` (reactive
+children, not the root closure), `nodesMeasured` (measurement visits, including
+repeat passes), `textMeasures` (calls to the headless text metrics) and
+`quadsReplayed` (cached quads copied into the display list). With a color change
+alone, plain text still measures once at construction; applying its color does
+not measure it again. A new font, width or scale can still require new layout.
+`ns` separates build, layout, remaining runtime work including hit testing,
+and paint. The first frame includes setup. These are individual headless PHP
+samples with stub fonts, not averages, native timings or GPU measurements.
+
+`php tests/run.php replay` repeats the widgets toggle and log append with a
+fixed frame clock, comparing bounds by element ID and focus. On macOS,
+`php tests/replay-macos.php` runs the same actions through Automation in
+real windows. It checks the resulting state, not pixel equality. A covered
+window uses offscreen Metal capture rather than waiting for a display tick.
+
+The Mac replay also opens, scrolls and closes a 36-cell grid six times with
+the same local JPEG. It reports live cell scopes, allocated image atlas page
+bytes and pending fixture loads. Expect the scopes and pending loads to drop
+to zero, not the warmed atlas. This is not total process or GPU memory.
+After closing, the probe counts presentation callbacks and reactive redraw
+requests over 250 ms and checks a scheduled update. `visible=no` tests a
+covered window, not foreground energy use or system wakeups.
+
+## Compare UI revisions (macOS framework checkout)
+
+Use new output directories, preferably outside the checkout. Only run trusted
+local revisions: the first argument to `run` selects the code to execute.
+
+```sh
+php tests/regression.php run worktree /tmp/myphp-noise 9
+php tests/regression.php run HEAD /tmp/myphp-review 7
+```
+
+`worktree` runs the current sources on both sides to show run-to-run noise.
+A Git revision instead exports its `src` and two examples into a temporary
+directory and uses the same current drivers on both sides. No checkout or
+reset. The revision must support those examples and Automation. `run.json`
+identifies the inputs (including a worktree fingerprint) and replay command.
+`base/` and `candidate/` contain the light and dark widgets open/focus/toggle
+and log open/append checkpoints. `report.json` lists the first change,
+element differences, changed pixel counts, bounds and magenta-on-black masks.
+If only pixels changed there may be no element key. A difference needs
+review; a missing glyph fixed in the candidate is also a difference.
+
+To capture or compare already saved checkpoints separately:
+
+```sh
+php tests/replay-macos.php --capture /tmp/myphp-current
+php tests/regression.php compare /tmp/myphp-review/base /tmp/myphp-current /tmp/myphp-diff
+```
+
+Trees match by key, otherwise by label or role and occurrence. Parent, role,
+actions, states, order and focus do not depend on local numeric IDs.
+Only compare geometry and pixels under matching render environments (Metal,
+OS, appearance, scale, locale, region, system font hashes and smoothing).
+A skipped comparison is not pixel parity. Capture is macOS-only; semantic
+comparison accepts equivalent Automation trees from other backends.
+
+`profiles.json` holds alternating headless sample pairs (at least three).
+The report compares stable work counts shared by both revisions and shows
+median and observed min–max for the sum of all phases. Disjoint ranges
+are flagged `slower` or `faster`; `overlap` is inconclusive. These are
+diagnostics, not statistical confidence intervals or a CI timing gate.
+Exit status: 0 no comparable differences, 1 visual or tree differences,
+2 invalid input or incomplete run. Timing alone does not fail the command.
+
 ## What a frame costs
 
 Judge myphp's speed from these mechanisms and from measurements (`php tests/bench.php`, `MYPHP_FRAME_STATS=1`), not from "PHP is slower than native": most frames do far less than build, lay out and paint the whole view. Which of four kinds a frame is decides what it costs:
@@ -71,6 +142,7 @@ To keep frames cheap:
 Just like SwiftUI, a long scrolling list can drop frames even when the framework primitives are fast if the view defeats virtualization or triggers full-page rebuilds during scrolling:
 
 - **Keep virtualization intact**: Use `ListView($items, id: 'key')(fn($item) => ...)` for data-backed lists so only visible rows invoke the row closure. When using `ScrollView`, `LazyVStack` must be its **direct** child (`ScrollView()(LazyVStack()(...))`)—wrapping `VStack` or `LazyVStack` in `HStack`/`ZStack` inside `ScrollView` falls back to eager full-tree rendering.
+- **Keep row IDs stable**: while scrolling through changing data, a keyed list uses measured heights to preserve the reading position across nearby inserts, moves and late height changes. An explicit jump away from the end stops following appends until the end is reached again.
 - **Avoid shared `onHover` mutations in scrolling rows**: Trackpad scrolling moves rows underneath a stationary cursor. Writing to a shared/parent observed property (e.g. `$state->hoveredId`) inside a row's `onHover` invalidates the parent view and rebuilds the visible list on every row crossed.
 - **Avoid heavy draw primitives per row**: Per-row `Canvas` closures and `shadow()` blur passes on tall cards add substantial per-frame work. Prefer SF Symbols, plain text glyphs, and flat fills inside scrolling lists.
 - **Memoize derived data and formatters**: Cache query results, grouping, localized labels, and `IntlDateFormatter`/`DateTimeZone` instances against a store revision counter or query key so scrolling frames never re-query SQLite or reconstruct formatters.

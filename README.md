@@ -380,6 +380,10 @@ myphp run -d macos examples/router                        # a router: a sidebar,
 myphp run -d macos examples/flyout                        # flyouts: a list of colors under its button, a note editor beside its button, an About box in a system popover
 php tests/run.php                      # the headless tests of the UI (no window): layout, keys, focus, the widgets and files examples
 php tests/bench.php                    # the cost of a frame, headless: build, layout, record, paint, for the examples' views
+php tests/bench.php --json             # headless open/change/equal/color/wrap/scroll: timings and work counts
+php tests/run.php replay frame_profile # fixed-clock replay and Inspector rebuild reasons
+php tests/replay-macos.php             # native widget/log replay and photo grid lifetime checks
+php tests/regression.php run HEAD /tmp/myphp-review  # macOS, trusted revision vs worktree; use a new directory
 myphp run -d macos examples/markdown-notes   # Markdown notes: search, toolbar, resizable panes, live preview, autosave
 myphp run -d macos examples/notes            # notes: rich text notes, a toolbar of their formats, the Format menu, links, Copy Markdown
 myphp run -d macos examples/native           # native: a page calling PHP for dialogs, the clipboard, notifications, a context menu, the tray, a global shortcut, dark mode
@@ -808,6 +812,10 @@ myphp run -d macos examples/router                        # 路由：侧栏、�
 myphp run -d macos examples/flyout                        # flyout：按钮下的颜色列表、按钮旁的便签编辑框、系统 popover 里的 About 框
 php tests/run.php                      # UI 的无窗口测试：布局、按键、焦点、widgets 和 files 例子
 php tests/bench.php                    # 无窗口压测：一帧的 build / layout / record / paint 耗时
+php tests/bench.php --json             # 无窗口首次打开、更新、同值写入、换色、换行和滚动的耗时与工作量
+php tests/run.php replay frame_profile # 固定时钟回放与检视器重建原因
+php tests/replay-macos.php             # macOS 原生控件、日志回放及图片网格资源释放检查
+php tests/regression.php run HEAD /tmp/myphp-review  # macOS，可信版本与工作区比较；使用新目录
 myphp run -d macos examples/markdown-notes   # Markdown 笔记：搜索、工具栏、可拖分栏、实时预览、自动保存
 myphp run -d macos examples/notes            # notes：富文本笔记、格式工具栏、格式菜单、链接、复制为 Markdown
 myphp run -d macos examples/native           # native：网页调用 PHP，演示对话框、剪贴板、通知、右键菜单、托盘、全局快捷键、深色模式

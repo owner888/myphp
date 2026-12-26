@@ -745,7 +745,11 @@ trait RuntimeMemo
         if ($p === null || $p['args'] !== $args || !$text->drawnAgain($p['drawn'])) {
             return false;
         }
+        $before = $list->n;
         $list->copyIn($p['quads']);
+        if ($this->frameCounters !== null) {
+            $this->frameCounters->quadsReplayed += $list->n - $before;
+        }
         return true;
     }
 
@@ -829,6 +833,13 @@ trait RuntimeMemo
         foreach ($this->memos as $id => $m) {
             if ($m['frame'] < $this->frameNumber) {
                 unset($this->memos[$id], $this->scopes[$id]);
+            }
+        }
+        // Animation, deadlines, or a discarded memo can leave a mounted scope with
+        // no cache entry. Release it when its node leaves the recorded tree too.
+        foreach ($this->scopes as $id => $_) {
+            if (!isset($this->rects[$id]) && !isset($this->memos[$id])) {
+                unset($this->scopes[$id]);
             }
         }
         $this->noteBuilt();

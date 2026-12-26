@@ -94,6 +94,58 @@ final class Inspector
     /** The window's theme, which the content is built with: what nodes paint with where they set nothing. */
     public ?Theme $base = null;
 
+    /** @var ?\WeakMap<Reactive\Scope, array<string|int, true>> */
+    private ?\WeakMap $dependencies = null;
+    /** @var ?\WeakMap<Node, string> Last build reason survives subsequent reuse, never the node. */
+    private ?\WeakMap $built = null;
+
+    /** @internal */
+    public function dependencyChanged(Reactive\Scope $scope, string|int $property): void
+    {
+        $this->dependencies ??= new \WeakMap();
+        $this->dependencies[$scope] ??= [];
+        $this->dependencies[$scope][$property] = true;
+    }
+
+    /** @internal */
+    public function rebuildReason(Reactive\Scope $scope): string
+    {
+        if (isset($this->dependencies[$scope])) {
+            $names = array_keys($this->dependencies[$scope]);
+            unset($this->dependencies[$scope]);
+            return 'changed: ' . implode(', ', $names);
+        }
+        if (!$scope->dirty) {
+            return 'cache miss';
+        }
+        return $scope->version === 0 ? 'initial build' : 'invalidated';
+    }
+
+    /** @internal */
+    public function scopeBuilt(Node $node, string $reason): void
+    {
+        $this->built ??= new \WeakMap();
+        $this->built[$node] = $reason;
+    }
+
+    /** @internal The nearest observed scope; a retained parent skips even visiting its children. */
+    public function scopeRows(Node $node, array $chain): array
+    {
+        $chain[] = $node;
+        $reason = null;
+        $reused = false;
+        foreach ($chain as $ancestor) {
+            if (isset($this->built[$ancestor])) {
+                $reason = $this->built[$ancestor];
+            }
+            $reused = $reused || $ancestor->memo === 2;
+        }
+        return $reason === null ? [] : [
+            ['scope', $reused ? 'reused' : 'rebuilt'],
+            ['last build', $reason],
+        ];
+    }
+
     public function __construct()
     {
         $this->list = new ListState();
@@ -162,6 +214,7 @@ final class Inspector
         $this->picking = false;
         $this->hovered = null;
         if (!$this->open) {
+            $this->dependencies = $this->built = null;
             $this->nodes = [];
             $this->rows = [];
             $this->sel = null;

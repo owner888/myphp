@@ -286,6 +286,23 @@ final class ListState implements Scrollable
                 : null;
     }
 
+    /** Keep the measured top row across frames, not the row estimated before layout.
+     * Called once after wrapping and alignment; changing the anchor during layout would
+     * make a second arrangement count the preceding rows twice. @internal */
+    public function rememberTop(): void
+    {
+        if ($this->visibleLast < $this->visibleFirst || $this->row !== $this->first) {
+            return;
+        }
+        while ($this->row < $this->visibleFirst) {
+            $this->offset -= $this->step($this->row);
+            $this->row++;
+        }
+        if ($this->anchorRow !== $this->row) {
+            $this->remember();
+        }
+    }
+
     /** The row whose key is $k, looking around row $near. */
     private function find(int|string $k, int $near, int $count): ?int
     {
@@ -387,12 +404,18 @@ final class ListState implements Scrollable
         } // the user, or the app, took over: a list following its end follows it again once Layout finds it there
         $this->offset += $dy;
         while ($this->offset < 0 && $this->row > 0 && $this->isMeasured($this->row - 1)) {
+            if ($this->key !== null && -$this->offset < $this->viewport) {
+                break; // the anchor is still in view: count back with this frame's heights in Layout
+            }
             $this->row--;
             $this->offset += $this->step($this->row);
         }
         // Rows above not measured yet: the place stays on the row it knows, the view's top above it, and the list builds the
         // rows there, which Layout measures and counts the place from, so that a step moves the rows by the step.
         while ($this->row < ($this->count - 1) && $this->offset >= $this->step($this->row)) {
+            if ($this->key !== null && $this->row === $this->anchorRow && $this->offset < $this->viewport) {
+                break; // the top row itself may have grown since its last measurement
+            }
             $this->offset -= $this->step($this->row);
             $this->row++;
         }
@@ -440,6 +463,9 @@ final class ListState implements Scrollable
             return;
         }
         $this->target = null;
+        if ($align !== Node::END || $row !== $this->count - 1) {
+            $this->atEnd = false; // an explicit jump takes precedence over following the previous frame's tail
+        }
         $this->row = $row;
         $room = $this->viewport - $this->height($row);
         $this->offset = match ($align) {
@@ -459,6 +485,7 @@ final class ListState implements Scrollable
         $this->target = null;
         $this->aligning = null;
         $this->scrolled = true;
+        $this->atEnd = false;
         $est = max(1.0, $this->estimate);
         $this->row = max(0, min($this->count - 1, (int) floor($y / $est)));
         $this->offset = $y - ($this->row * $est);

@@ -171,6 +171,7 @@ final class Observer
                 $pruned = true;
                 continue;
             }
+            $scope->changed($property);
             if (self::$batchDepth > 0) {
                 self::$batched[$id] = $scope;
             } else {
