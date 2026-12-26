@@ -9,6 +9,7 @@ import subprocess
 import sys
 import threading
 import uuid
+from urllib.parse import parse_qs, urlsplit
 from email import policy as mail_policy
 from email.parser import BytesParser
 
@@ -85,6 +86,33 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_GET(self):
+        path = urlsplit(self.path).path
+        if path.startswith(('/begin/', '/authorize/', '/callback')):
+            port = self.server.server_port
+            requests.append((port, path))
+            query = parse_qs(urlsplit(self.path).query)
+            self.send_response(302)
+            if port == a and path.startswith('/begin/'):
+                flow = path.split('/')[-1]
+                self.send_header('Set-Cookie', 'flow_state=demo; Path=/; HttpOnly; SameSite=Lax')
+                location = f'http://localhost:{b}/authorize/{flow}?state=demo'
+            elif port == b and path.startswith('/authorize/') and query == {'state': ['demo']}:
+                flow = path.split('/')[-1]
+                value = 'error=access_denied' if flow == 'denied' else 'code=fixture'
+                state = 'invalid' if flow == 'wrong' else 'demo'
+                location = f'http://127.0.0.1:{a}/callback?{value}&state={state}'
+            elif port == a and path == '/callback':
+                if query == {'state': ['demo'], 'code': ['fixture']} and 'flow_state=demo' in self.headers.get('Cookie', ''):
+                    self.send_header('Set-Cookie', 'fixture_session=one; Path=/; HttpOnly; SameSite=Lax')
+                self.send_header('Set-Cookie', 'flow_state=; Max-Age=0; Path=/')
+                location = '/account'
+            else:
+                raise AssertionError('unexpected authorization endpoint')
+            self.send_header('Cache-Control', 'no-store')
+            self.send_header('Location', location)
+            self.send_header('Content-Length', '0')
+            self.end_headers()
+            return
         if self.path == '/account':
             signed = self.headers.get('Cookie') == 'fixture_session=one'
             requests.append((self.server.server_port, self.path, signed))
@@ -372,9 +400,14 @@ with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as origin, ThreadingHTTPServ
     (work / 'LoopbackNavigation.h').write_text(source.replace(scheme, loopback))
     subprocess.run([*sys.argv[3:], '-I', work, 'tests/ios_webkit_account.m', '-o', work / 'account'], check=True)
     subprocess.run(['xcrun', 'simctl', 'spawn', device, work / 'account', str(a), str(b)], check=True, timeout=35)
+    flows = []
+    for flow in ('wrong', 'denied', 'approved'):
+        flows += [(a, '/begin/' + flow), (b, '/authorize/' + flow), (a, '/callback')]
+        flows += [(a, '/account', flow == 'approved')] * 2
+    flows += [(a, '/account', False), (a, '/sign-out', True), (a, '/account', False), (a, '/account', False)]
     if requests != [(a, '/account', False), (a, '/sign-in', False), (a, '/sign-in', False), (a, '/sign-in', False),
                     (a, '/account', True), (a, '/account', True), (a, '/account', False),
-                    (a, '/sign-out', True), (a, '/account', False), (a, '/account', False)]:
+                    (a, '/sign-out', True), (a, '/account', False), (a, '/account', False)] + flows:
         sys.exit(f'unexpected account requests: {requests}')
     requests.clear()
     subprocess.run([*sys.argv[3:], '-I', work, '-framework', 'BackgroundTasks', 'tests/ios_webkit_download.m', '-o', work / 'export'], check=True)

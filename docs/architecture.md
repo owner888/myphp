@@ -10452,6 +10452,14 @@ policy: test the predicate separately and still require real redirect and
 attachment checks before qualifying websites. No app bundle or TLS trust
 exceptions are part of the test.
 
+## Server-managed authorization fixture (IOS-WK-65)
+
+The two ephemeral servers use distinct hosts as well as ports. Only the
+relying site checks the fixture callback against its HttpOnly state cookie
+and issues a session. The browser does not interpret a code as success.
+These GETs model an existing provider session, not an interactive login,
+credential exchange, PKCE implementation or an opener.
+
 ## Opt-in origin changes for a single GET (IOS-WK-64)
 
 Only `loadURL` sets the weak command identity. Require the current provisional

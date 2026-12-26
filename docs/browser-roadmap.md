@@ -203,6 +203,8 @@ UI-DRAG-01 / AGC-271: Use the final tracked lift position on touch releases, not
 UI-POPOVER-01 / AGC-267: in-window touch popover; verified opening,
 outside dismissal and private workspace round-trip on 26.0 and 27.2.
 
+IOS-WK-65 / AGC-326: Two-host loopback authorization code return for a pre-authorized session on 26.0/27.2. No provider, credential or token exchange test.
+
 IOS-WK-64 / AGC-325: Explicit host-load redirect option. iPad simulators 26.0 and 27.2: both origin directions, default and vetoed request receipts and security suite passed. No scripted link grant or change to location support.
 
 IOS-WK-63 / AGC-323: Exact-host iOS content preference. iPad simulators 26.0 and 27.2 echoed Macintosh, mobile iPad and Macintosh again. New regular tab inherited the app-provided map; private page retained its default. No disk or UA override.

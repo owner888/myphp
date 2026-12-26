@@ -18,6 +18,7 @@ static void until(BOOL (^ready)(void), NSString *label) {
 @property(nonatomic, strong) WKWebView *view;
 @property(nonatomic) int finishes, denials, posts;
 @property(nonatomic) BOOL simulatedScene;
+@property(nonatomic) BOOL authorizing;
 @end
 @implementation AccountPage
 - (instancetype)initWithStore:(WKWebsiteDataStore *)store {
@@ -34,7 +35,8 @@ static void until(BOOL (^ready)(void), NSString *label) {
         check(![text containsString:@"test%2Bpass"] && ![text containsString:@"test+pass"]
             && ![text containsString:@"fixture_session"] && ![text containsString:@"pw="], @"no form values in events");
         if ([kind isEqual:@"policy"]) {
-            check(event.count == 7 && ![NSURL URLWithString:event[2]].query, @"URL policy only");
+            check(event.count == 7 && (![NSURL URLWithString:event[2]].query
+                || (weak.authorizing && [event[5] boolValue])), @"query only on authorization redirects");
             dispatch_async(dispatch_get_main_queue(), ^{ [weak decide:[event[1] intValue] allow:YES]; });
         }
         if ([kind isEqual:@"finish"]) weak.finishes++;
@@ -140,6 +142,21 @@ int main(int argc, char **argv) { @autoreleasepool {
     [second submit:@"document.forms[0].requestSubmit()" title:@"Login"];
     check(second.posts == 1, @"one logout");
     [first visit:url title:@"Login"];
+    // A provider with an existing session returns a code via browser redirects.
+    // Only the relying site interprets it; no browser tokens or script bridge.
+    first.authorizing = YES;
+    first.allowsCrossOriginRedirects = YES;
+    for (NSString *flow in @[@"wrong", @"denied", @"approved"]) {
+        NSURL *start = [NSURL URLWithString:[@"/begin/" stringByAppendingString:flow] relativeToURL:url].absoluteURL;
+        BOOL approved = [flow isEqual:@"approved"];
+        [first visit:start title:approved ? @"Member" : @"Login"];
+        check([first.committed isEqual:url], @"clean destination after callback");
+        [second visit:url title:approved ? @"Member" : @"Login"];
+    }
+    [separate visit:url title:@"Login"];
+    [second submit:@"document.forms[0].requestSubmit()" title:@"Login"];
+    [first visit:url title:@"Login"];
+    puts("PASS: two-host authorization redirect, mismatched state and denial, code return, isolated session and logout");
     for (AccountPage *page in @[first, second, separate]) [page detach:page.view];
     puts("PASS: loopback sign-in, failed attempt, form POST/303, HttpOnly across tabs, isolated store, logout and foreign form refusal");
     return 0;
