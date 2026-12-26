@@ -4,6 +4,8 @@
 
 `Markdown('已知$x^2+y^2=1$，求$\frac{1}{\sqrt{2}}$。')` typesets formulas even when the delimiters touch Chinese text. Use `\(...\)` inline, or `$$` and `\[…\]` for display math. Put `$$` on separate lines for a scrollable block. Escape currency with `\$`; a price such as `$5` stays text. If specifying parser flags explicitly, include `Extensions::MATH | Extensions::DOLLAR_MATH` for single dollars.
 
+Inline formulas reserve their full width during line breaking, including on Android. A formula wider than the line stays in one piece; use display math for horizontal scrolling.
+
 The native renderer handles a TeX subset: grouped expressions, superscripts, subscripts, fractions, roots, Greek letters, relations, common functions, sums, products and integrals. It does not run LaTeX, load packages or expand macros. Unsupported commands remain visible as source. `inlineMath` and `math` are optional **closures** that replace the inline and block renderers.
 
 `Markdown($text, $options, streaming: $isStreaming)` renders CommonMark and GitHub Flavored Markdown (tables, task lists, strikethrough, autolinks, footnotes, syntax-highlighted code blocks with a Copy button, and inline/block LaTeX math) directly in native GPU UI:

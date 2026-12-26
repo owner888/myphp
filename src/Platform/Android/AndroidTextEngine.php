@@ -114,7 +114,7 @@ final class AndroidTextEngine implements Engine
         if ($prev === 0x20 || $prev === 0x3000 || $prev === 0x2d || $prev === 0x2010) {
             return true;
         }
-        return self::cjk($prev) || self::cjk($at);
+        return $prev === 0xfffc || $at === 0xfffc || self::cjk($prev) || self::cjk($at);
     }
 
     private static function cjk(int $r): bool
@@ -172,10 +172,19 @@ final class AndroidTextEngine implements Engine
                 continue;
             }
             $part = $span->style($style);
-            if ($end === $n && $start === 0) {
+            if ($span->objectWidth > 0) {
+                // U+FFFC is a box, not a character to measure in the fallback font.
+                $glyphs = [];
+                for ($i = $start; $i < $end; $i++) {
+                    $glyphs[] = new Glyph(null, 0, $part->fontSize(), $pen, 0, $span->objectWidth, $i, 1, $rtl, true);
+                    $pen += $span->objectWidth;
+                }
+                $runs[] = ['font' => null, 'start' => $start, 'end' => $end, 'glyphs' => $glyphs];
+            } elseif ($end === $n && $start === 0) {
                 return $this->shaped($runes, $part, $rtl);
+            } else {
+                $pen = $this->append($runs, $pen, $runes, $start, $end, $part, $rtl);
             }
-            $pen = $this->append($runs, $pen, $runes, $start, $end, $part, $rtl);
             $start = $end;
             if ($start === $n) {
                 break;

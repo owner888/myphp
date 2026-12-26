@@ -280,7 +280,7 @@ What works today, macOS first (the rows name the version that brought them):
 | [Scoped media cookies](docs/ui/video.md#http-cookies) for desktop and iOS/iPadOS including HLS, and for Android via system HttpEngine (byte-range files and HLS with loopback access). |
 | [Per-asset HTTP User-Agent](docs/ui/video.md#http-user-agent) for direct media and HLS via `AVURLAssetHTTPUserAgentKey`. Rebuild phone apps to update the native launcher. |
 | **Breaking: migrate apps and rebuild.** [SwiftUI-style video](docs/ui/video.md): `new AVPlayer(url: $url)`, `VideoPlayer(player: $player, videoOverlay: …)`, `AVPlayerItem`, `CMTime` and shared controls. Native HDR10, HLG and compatible Dolby Vision on phones. | v2.0.0 |
-| [Android system text](docs/android.md#system-fonts-and-color-emoji): rich text weights, separate fallback font glyphs and color emoji. Rebuild the app to update its launcher. |
+| [Android system text](docs/android.md#system-fonts-and-color-emoji): inline formula widths, rich text weights, separate fallback font glyphs and color emoji. Rebuild the app to update its launcher. |
 | [Android cold start](docs/android.md#cold-start-splash): keep the system splash through the first successful EGL swap. Configure `android.splashBackground` in `myphp.json`. | Android 12+; device verification pending |
 | [UI scheduling](docs/app.md#one-thread): five native event loops share one scheduling implementation, with cancellable timers, time-sliced batches and socket-driven PHP HTTP. Keep `App::run()` last. | macOS, Linux and iOS Simulator checked; Windows and stock phones pending |
 | The phone's widgets (v1.173): `tabBar`, `navigationBar`, `sheet`, `actionSheet`, `safeArea` (UIKit's sizes), the system's photo and document pickers, Android's Back in order (keyboard, overlay, page, background), `UITextInput` for Chinese and Japanese, curl + OpenSSL cross-compiled for HTTPS | works (`examples/mobile`, `tests/mobile_test.php`) |
@@ -709,7 +709,7 @@ Android 支持按可见矩形裁剪、同步 Activity 生命周期及键盘焦�
 | [媒体 Cookie](docs/ui/video.md#http-cookies)：桌面端及 iOS/iPadOS 按作用域匹配直链和 HLS 请求；Android 使用系统 HttpEngine 隔离文件直链和 HLS 请求（分别需支持字节范围和本机回环访问）。 |
 | [视频请求标识](docs/ui/video.md#http-user-agent)：通过 `AVURLAssetHTTPUserAgentKey` 为媒体直链和 HLS 单独设置 User-Agent。手机应用需重新打包更新启动器。 |
 | **不兼容升级，需迁移应用并重新打包。** [SwiftUI 风格视频播放](docs/ui/video.md)：`new AVPlayer(url: $url)`、`VideoPlayer(player: $player, videoOverlay: …)`、`AVPlayerItem`、`CMTime` 与统一控制栏。手机端原生支持 HDR10、HLG 和兼容的杜比视界片源。 | v2.0.0 |
-| [Android 系统文字](docs/android.md#system-fonts-and-color-emoji)：富文本保留字重，不同字体的字形独立缓存，表情保留颜色。已有应用需重新打包。 |
+| [Android 系统文字](docs/android.md#system-fonts-and-color-emoji)：行内公式按实际宽度换行，富文本保留字重，不同字体的字形独立缓存，表情保留颜色。已有应用需重新打包。 |
 | [Android 冷启动](docs/android.md#cold-start-splash)：系统启动画面保留至首次 EGL 交换成功，`myphp.json` 可设置 `android.splashBackground`。 | Android 12+，真机待验 |
 | [UI 调度](docs/app.md#one-thread)：五个平台的系统主循环共用一套调度实现，支持取消定时器与视图任务、分批调度和套接字通知驱动的 PHP HTTP。`App::run()` 请放在入口末尾。 | macOS、Linux 和 iOS 模拟器已验证，Windows 和手机真机待测 |
 | 手机控件（v1.173）：`tabBar`、`navigationBar`、`sheet`、`actionSheet`、`safeArea`（尺寸按 UIKit），系统的相册与文件选择器，Android 返回键的顺序（键盘、浮层、页面、退到后台），中日输入法的 `UITextInput`，交叉编译的 curl + OpenSSL 做 HTTPS | 可用（`examples/mobile`、`tests/mobile_test.php`） |

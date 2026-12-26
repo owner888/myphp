@@ -97,6 +97,22 @@ same(
     'lines at the width: after spaces, between CJK characters, a long word broken (or whole), one line with no width',
 );
 
+// A placeholder's font advance (10 here) is not the inline formula's width.
+$fill("a\u{fffc}\u{fffc}b");
+$math = [new Span(1), new Span(2, objectWidth: 36, objectHeight: 21, objectDescent: 6)];
+$sample = [97, 0xfffc, 98];
+$line = $e->shape($sample, $style, $math, 0, false, false)[0];
+same(46.0, $line['runs'][2]['glyphs'][0]->x, 'the suffix starts after the full formula');
+same([2, 3], array_column($e->shape($sample, $style, $math, 46, false, false), 'end'), 'break after an exact fit');
+same([1, 2, 3], array_column($e->shape($sample, $style, $math, 20, false, true), 'end'), 'even a wide object is a separate break unit');
+$boxes = $e->shape([0xfffc, 0xfffc], $style, [new Span(2, objectWidth: 26)], 0, false, false)[0]['runs'][0]['glyphs'];
+same([0.0, 26.0], array_column($boxes, 'x'), 'object-only span advances once per rune');
+check($boxes[0]->object && $boxes[1]->object, 'placeholder glyphs are never painted');
+$layout = (new \MyPHP\Text\System($e))->layout(new \MyPHP\Text\Params("a\u{fffc}b", $style, spans: $math));
+same(56.0, $layout->lines[0]->width, 'line width includes the formula exactly once');
+same(46.0, $layout->lines[0]->glyphs[2]->x, 'final layout and break measurement agree');
+check($layout->lines[0]->ascent >= 21 && $layout->lines[0]->descent >= 6, 'formula height and depth preserved');
+
 // Same glyph number, different physical faces. A mask or an empty-glyph cache
 // entry from one face must never be used by another, including the color atlas.
 $fonts = new Fonts();
