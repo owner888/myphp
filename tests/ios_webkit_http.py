@@ -335,6 +335,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as origin, ThreadingHTTPServ
         '/turn': (307, f'http://127.0.0.1:{b}/other'),
         '/return': (302, f'http://127.0.0.1:{a}/old'),
         '/veto': (302, '/vetoed'),
+        '/away-veto': (302, f'http://127.0.0.1:{b}/vetoed'),
         '/download': (302, '/attachment'),
         '/pending': (302, '/retired'),
         '/next': (302, '/winner'),
@@ -454,12 +455,13 @@ with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as origin, ThreadingHTTPServ
                 (b, '/return'), (a, '/veto'), (a, '/download'), (a, '/attachment'),
                 (a, '/attachment'), (a, '/binary'), (a, '/inline'), (b, '/start'), (b, '/hop'), (b, '/final'),
                 (a, '/pending'), (b, '/attachment'), (a, '/pending'), (b, '/next'), (b, '/winner'),
-                (a, '/slow'), (b, '/fresh'), (b, '/last'), (a, '/repeat')]
+                (a, '/slow'), (b, '/fresh'), (b, '/last'), (a, '/repeat'),
+                (a, '/away-veto'), (a, '/cross'), (a, '/turn'), (b, '/other'), (b, '/return'), (a, '/old')]
     if not retired.wait(1):
         sys.exit('server did not retire the slow request')
     if requests != expected:
         sys.exit(f'unexpected HTTP requests: {requests}; expected {expected}')
-    print('PASS: loopback 302/307 chains, no cross-origin or vetoed target requests, final URL and recovery')
+    print('PASS: loopback 302/307 chains, opt-in cross-origin GETs, no default or vetoed target requests, final URL and recovery')
     print('PASS: redirected and direct attachments, unsupported MIME, one failure each, inline HTML allowed')
     print('PASS: pending redirect replacement, real failure and recovery, delayed GET, rapid and identical URL loads')
 

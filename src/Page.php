@@ -268,6 +268,7 @@ final class Page
                         allowsFileUploads: $o->allowsFileUploads,
                         swipeNavigation: $o->swipeNavigation,
                         swipeNavigationHost: $o->swipeNavigationHost,
+                        allowsCrossOriginRedirects: $o->allowsCrossOriginRedirects,
                     );
                 } catch (\Throwable $error) {
                     $this->session?->detach();

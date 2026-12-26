@@ -8,6 +8,7 @@ use MyPHP\{DevTools, LoadError, Page, PageOptions, TitleEvent, WebView, Window};
 use MyPHP\Platform\iOS\Page as WebKit;
 use MyPHP\Platform\Unsupported;
 
+same(false, new PageOptions(untrusted: true)->allowsCrossOriginRedirects, 'no implicit cross-origin redirects');
 same(false, new PageOptions(untrusted: true)->allowsFileUploads, 'file input default is cancelled');
 try {
     new WebKit(allowsFileUploads: true);

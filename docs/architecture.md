@@ -10452,6 +10452,14 @@ policy: test the predicate separately and still require real redirect and
 attachment checks before qualifying websites. No app bundle or TLS trust
 exceptions are part of the test.
 
+## Opt-in origin changes for a single GET (IOS-WK-64)
+
+Only `loadURL` sets the weak command identity. Require the current provisional
+navigation (27+) or its carried request property (26), GET, HTTPS and a
+remaining hop budget. Move the response origin only when policy accepts
+the same live command. No redirect permission is inferred from URL equality,
+reload, a form or a web click. The iOS 26 location callback remains unavailable.
+
 ## Native per-host content modes without policy changes (IOS-WK-63)
 
 WebKit calls the preferences delegate instead of the original action

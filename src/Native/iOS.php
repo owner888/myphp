@@ -163,6 +163,7 @@ int myphp_ios_poll_memory_warning(void);
             void myphp_ios_resolve_navigation(int page_id, int ticket, int allow, const char *replacement);
             void myphp_ios_enable_history_swipes(int page_id);
             void myphp_ios_show_history_hosts(int page_id);
+            void myphp_ios_allow_cross_redirects(int page_id);
             void myphp_ios_navigate(int page_id, int action);
             void myphp_ios_favicon_requests(int page_id, int enabled);
             void myphp_ios_set_page_zoom(int page_id, double factor);

@@ -88,5 +88,7 @@ final class PageOptions
         public bool $allowsFileUploads = false,
         /** Show the adjacent HTTPS hostname in isolated iOS swipe feedback when eligible. Leave off for private pages. Never shows document pixels, titles or paths. */
         public bool $swipeNavigationHost = false,
+        /** Isolated iOS only: allow up to eight HTTPS origin changes on a host URL load, subject to willNavigate. */
+        public bool $allowsCrossOriginRedirects = false,
     ) {}
 }

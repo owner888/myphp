@@ -32,6 +32,9 @@ typedef struct {
 @property(nonatomic, copy) NSURL *approved;
 @property(nonatomic, strong) WKNavigation *provisional;
 @property(nonatomic, copy) NSURL *provisionalOrigin;
+@property(nonatomic) BOOL allowsCrossOriginRedirects;
+@property(nonatomic, weak) WKNavigation *redirectCommand;
+@property(nonatomic) NSUInteger originChanges;
 @property(nonatomic, strong) WKNavigation *starting;
 @property(nonatomic, copy) NSString *requestLabel;
 @property(nonatomic, copy) NSString *provisionalLabel;
@@ -739,6 +742,10 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
         [NSURLProtocol setProperty:self.requestLabel forKey:web_request_key inRequest:request];
     }
     WKNavigation *navigation = [view loadRequest:request];
+    if (self.isolated && self.allowsCrossOriginRedirects) {
+        self.redirectCommand = navigation;
+        self.originChanges = 0;
+    }
     if (self.isolated) {
         self.starting = navigation;
         if (!navigation) {
@@ -986,6 +993,7 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
     }
 }
 - (void)endProvisional:(WKNavigation *)navigation {
+    if (navigation == self.redirectCommand) self.redirectCommand = nil;
     if (navigation && navigation == self.starting) {
         self.starting = nil;
         self.historyItem = nil;
@@ -1121,14 +1129,31 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
     // veto may arrive too late. Only reload can reissue the local HTML.
     BOOL documentAction = web_origin(url, self.committed)
         && (!web_blank(self.committed) || (!self.stopped && action.navigationType == WKNavigationTypeReload));
-    if (self.requested || (self.provisionalOrigin && !web_origin(url, self.provisionalOrigin))
+    // A direct host GET can change origins only after policy approves this
+    // exact hop. A script navigation, form, reload or history is not that GET.
+    BOOL cross = self.provisionalOrigin && !web_origin(url, self.provisionalOrigin);
+    BOOL eligible = redirect && self.allowsCrossOriginRedirects && self.redirectCommand == self.provisional
+        && self.originChanges < 8 && web_https(url) && [action.request.HTTPMethod isEqual:@"GET"];
+    if (self.requested || (cross && !eligible)
         || ((redirect || history) ? self.stopped : !documentAction)) {
         reply(WKNavigationActionPolicyCancel);
         return;
     }
     // The existing willNavigate callback can narrow, never expand, native policy.
     // At most one outstanding main-frame decision. No reentry into PHP.
-    self.pending = reply;
+    if (cross) {
+        WKNavigation *command = self.provisional;
+        __weak MyphpWebNavigation *weak = self;
+        self.pending = ^(WKNavigationActionPolicy policy) {
+            MyphpWebNavigation *owner = weak;
+            if (policy == WKNavigationActionPolicyAllow && command == owner.provisional
+                && command == owner.redirectCommand && !owner.stopped) {
+                owner.provisionalOrigin = url;
+                owner.originChanges++;
+                reply(policy);
+            } else reply(WKNavigationActionPolicyCancel);
+        };
+    } else self.pending = reply;
 #if TARGET_OS_IOS
     self.repost = repost;
 #endif
