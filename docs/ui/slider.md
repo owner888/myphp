@@ -25,8 +25,12 @@ $app = new class { public float $rating = 3; };
 $view = fn() => Slider(value: $app->rating, in: [1, 5], step: 1)->frame(width: 200)->padding();
 ```
 
-`onEditingChanged:` is called with true as a drag starts and false as it
-ends, as SwiftUI's. For a low and a high value at once, as a price range,
+`onEditingChanged:` receives `true` on press and `false` on release or
+cancellation. A track tap delivers both in order even in a single frame.
+Dragging updates the binding without repeating the start callback. The end
+callback sees the final value, including any step rounding.
+
+For a low and a high value at once, as a price range,
 use a [range slider](range-slider.md); for exact numbers, a
 [stepper](stepper.md).
 

@@ -714,6 +714,7 @@ final class Runtime
         $this->forceClicks = [];
         $this->doubleClicks = [];
         $this->slid = [];
+        $this->sliderPresses = [];
         $this->steps = [];
         $this->jumps = [];
         $this->keys = [];
@@ -814,6 +815,7 @@ final class Runtime
                     foreach ($this->sliders as $id => $r) {
                         if ($e[1] >= $r[0] && $e[1] < ($r[0] + $r[2]) && $e[2] >= $r[1] && $e[2] < ($r[1] + $r[3])) {
                             $this->sliding = $id;
+                            $this->sliderPresses[$id] = ($this->sliderPresses[$id] ?? 0) + 1;
                             $this->slideTo($id, $e[1], $e[2]);
                         }
                     }
@@ -4551,6 +4553,8 @@ final class Runtime
     /** @var array<int, array{0: float, 1: float, 2: float, 3: float}> sliders by id, from last frame */
     private array $sliders = [];
     private ?int $sliding = null;
+    /** @var array<int, int> Starts survive a release in the same input batch. */
+    private array $sliderPresses = [];
     /** @var array<int, float> id => where the pointer set a slider this frame, as a share of its width */
     private array $slid = [];
     /** @var array<int, int> id => arrow steps on a focused slider this frame */
@@ -4562,6 +4566,14 @@ final class Runtime
     public function sliding(int $id): bool
     {
         return $this->sliding === $id;
+    }
+
+    /** @internal Take starts once, even when a state change rebuilds this frame. */
+    public function takeSliderPresses(int $id): int
+    {
+        $count = $this->sliderPresses[$id] ?? 0;
+        unset($this->sliderPresses[$id]);
+        return $count;
     }
 
     /** Where the pointer put slider $id this frame, 0..1, or null. */

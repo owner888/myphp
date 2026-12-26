@@ -155,7 +155,7 @@
         "src/UI/Declarative/Section.php": "d2d66ea33175f4ce808452486e7793961419987e0f17d15445bb79bdc91e2d24",
         "src/UI/Declarative/Shape.php": "012c838c1ee93c5d4ba30a3a1523ddf0023246a201db21f2a030d3edba81b264",
         "src/UI/Declarative/ShareLink.php": "5b1936c1b951f1cc63ff21b5d4ad46c5c13194224cf520f2cc9892d0cec53c98",
-        "src/UI/Declarative/Slider.php": "a85cb5dbd2a8ee2f508664ec0012800c8a00c6482d4d02a4836164b0a8bb658c",
+        "src/UI/Declarative/Slider.php": "112c87e4dca055cacf14c6ea01de63d957c287d31ff1a7fcf8ff0f2bf1ea3c4c",
         "src/UI/Declarative/Spacer.php": "00397a1ba120271666e0ced69d85518d6a2e0ff50f2f233206d989265b484757",
         "src/UI/Declarative/Stack.php": "36d0ad73b62740968b2b8be635374fd8f30ddb90ffcf31f0ee0cb3c6d5e7cfc0",
         "src/UI/Declarative/Stepper.php": "33d060aef0def520ca0345e941e9ab756d1b8fe847e2c56b9750b54383138d52",

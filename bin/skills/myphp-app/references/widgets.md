@@ -14,7 +14,7 @@ Quick lookup from product requirement -> MyPHP SwiftUI view (`src/UI/Declarative
 | Remote HTTP(S) image | `AsyncImage($url, content: fn($img) => $img->resizable()->scaledToFill(), placeholder: fn() => ProgressView())` |
 | Avatar (image or initials) | `Avatar($name, $image)` |
 | Empty state / no search results | `ContentUnavailableView('No Items', systemImage: 'tray', description: '…')(Button(…))`, `ContentUnavailableView::search($query)` |
-| Spinner / progress bar / gauge | `ProgressView()`, `ProgressView('Loading', value: $done, total: $max)`, `Gauge(value: $v, in: [0, 100])` |
+| Spinner / progress bar / gauge | `ProgressView()` (padding adds space, not diameter), `ProgressView('Loading', value: $done, total: $max)`, `Gauge(value: $v, in: [0, 100])` |
 | Charts (bar, line, area, pie) | `Chart($rows)(fn($r) => BarMark(x: PlottableValue::value('X', $r['x']), y: PlottableValue::value('Y', $r['y'])))`, `LineMark`, `AreaMark`, `PointMark`, `RuleMark`, `SectorMark` |
 
 ## 2. Buttons, Pickers & Inputs
@@ -25,7 +25,7 @@ Quick lookup from product requirement -> MyPHP SwiftUI view (`src/UI/Declarative
 | Switch / checkbox | `Toggle('Wi-Fi', isOn: $this->wifi)` (`->toggleStyle(ToggleStyle::switch | checkbox | button)`) |
 | Segmented / menu / radio picker | `Picker('Mode', selection: $this->mode)(Text('A')->tag('a'), …)->pickerStyle(PickerStyle::segmented | menu | radioGroup)` |
 | Date / time / graphical calendar | `DatePicker('Due', selection: $this->due, displayedComponents: [DatePickerComponents::date])` (`->datePickerStyle(DatePickerStyle::graphical)`) |
-| Number / decimal / slider / stepper | `NumberField('Qty', value: $this->n, in: [1, 100], step: 1)`, `DecimalField('Price', value: $this->p, in: ['0', '999'], step: '0.01')`, `EditableText(text: $this->name)`, `Slider(value: $this->v, in: [0, 100])`, `RangeSlider(lower: $this->lo, upper: $this->hi, in: [0, 100])`, `Stepper('Qty', value: $this->n, in: [1, 10])`, `Rating('Score', value: $this->stars)` |
+| Number / decimal / slider / stepper | `NumberField('Qty', value: $this->n, in: [1, 100], step: 1)`, `DecimalField('Price', value: $this->p, in: ['0', '999'], step: '0.01')`, `EditableText(text: $this->name)`, `Slider(value: $this->v, in: [0, 100])` (`onEditingChanged:` reports press and release even for a single-frame tap), `RangeSlider(lower: $this->lo, upper: $this->hi, in: [0, 100])`, `Stepper('Qty', value: $this->n, in: [1, 10])`, `Rating('Score', value: $this->stars)` |
 | Single-line / password / search | `TextField('Name', text: $this->name)->onSubmit(fn() => …)`, `SecureField('Password', text: $this->pwd)`, `->searchable(text: $this->query)` |
 | Exact typography / symbol | `->font(Font::system(13, Weight::medium))` on TextField; `Image(systemName: 'magnifyingglass')->font(Font::system(12, Weight::regular))` (native point size, weight and aspect); `->selectAllOnAppear()` on a newly keyed prefilled TextField selects once, then preserves editing selection |
 | Multi-line / rich text / code | `TextEditor(text: $this->body)`, `TextField('Bio', text: $this->bio, axis: Axis::vertical)`, `TextEditor(document: $this->richDoc)`, `CodeEditor($state)`, `DiffView($diff)` |

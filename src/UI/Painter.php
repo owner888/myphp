@@ -2617,14 +2617,19 @@ final class Painter
      */
     private static function paintSpinner(Node $n, DisplayList $list, Theme $t, ?Runtime $rt): void
     {
+        $width = $n->w - $n->padW;
+        $height = $n->h - $n->padH;
+        $side = min($width, $height);
+        if ($side <= 0) {
+            return;
+        }
         $spokes = 12;
         $turn = 0.9;
         $phase = (fmod(($rt?->now ?? hrtime(true)) / 1e9, $turn) / $turn) * $spokes;
         $lead = (int) $phase;
         $rt?->after((($lead + 1 - $phase) * $turn) / $spokes); // painted again for its next spoke, not every frame
-        $cx = $n->x + ($n->w / 2);
-        $cy = $n->y + ($n->h / 2);
-        $side = min($n->w, $n->h); // the short side: a spinner stretched along a row (refreshable's) keeps its height's size
+        $cx = $n->x + $n->padL() + $width / 2;
+        $cy = $n->y + $n->padT() + $height / 2;
         $in = $side * 0.22;
         $out = $side * 0.46;
         $w = max(1.5, $side * 0.09);

@@ -2,7 +2,9 @@
 
 `ProgressView()` without a value is an indicator of work of unknown length,
 as AppKit's spinning progress indicator: spokes turning in the muted text
-color; with a title, the title beside it.
+color. A title appears above it. `ProgressView()->padding(120)` adds 120
+points on each side without changing the spinner's diameter. Use
+`controlSize` to change the size of the indicator itself.
 
 ```php
 $app = new class { public bool $loading = true; };

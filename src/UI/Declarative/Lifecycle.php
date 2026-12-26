@@ -38,12 +38,20 @@ final class Lifecycle
     public bool $dragActive = false;
     private bool $editing = false;
 
-    /** Whether a control's being edited (a Slider dragged) changed to $now since the frame before. @internal */
-    public function editingChanged(bool $now): bool
+    /** @internal A new press ends any prior hold. The final state also reflects touch cancellation and loss of focus. */
+    public function sliderEditing(int $presses, bool $held, Closure $changed): void
     {
-        $was = $this->editing;
-        $this->editing = $now;
-        return $was !== $now;
+        while ($presses-- > 0) {
+            if ($this->editing) {
+                $changed(false);
+            }
+            $this->editing = true;
+            $changed(true);
+        }
+        if ($this->editing !== $held) {
+            $this->editing = $held;
+            $changed($held);
+        }
     }
 
     /** What focused() bound last frame, null before. */

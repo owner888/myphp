@@ -52,13 +52,13 @@ final class Slider extends View
                 if ($env->disabled) {
                     $n->disabled();
                 }
-                if (
-                    $this->onEditingChanged !== null
-                    && ($life = Lifecycle::of($c, $n)) !== null
-                    && $life->editingChanged($c->dragging($n))
-                ) {
-                    ($this->onEditingChanged)($c->dragging($n));
-                } // as the pointer takes it and lets it go
+                if ($this->onEditingChanged !== null && ($life = Lifecycle::of($c, $n)) !== null) {
+                    $life->sliderEditing(
+                        $c->runtime->takeSliderPresses($n->id),
+                        $c->runtime->sliding($n->id),
+                        $this->onEditingChanged,
+                    );
+                }
                 return $n;
             },
             true,

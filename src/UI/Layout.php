@@ -386,7 +386,8 @@ final class Layout
             $n->minMw = $n->single
                 ? $n->minW
                 : ($needsMinW && $n->wrapsAtWidth() ? min($n->fw, $n->minContentWidth()) : $n->fw); // a single-line text shrinks to its min width (and shows an ellipsis), one that wraps to its widest word; other leaves keep their size
-            if (($n->kind === Node::TEXT || $n->kind === Node::RICH) && !$n->inline) { // a text's padding and border around its lines
+            // Text and spinner dimensions describe the content inside their insets.
+            if ($n->kind === Node::SPINNER || (($n->kind === Node::TEXT || $n->kind === Node::RICH) && !$n->inline)) {
                 $px = $n->padW;
                 $py = $n->padH;
                 $n->mw += $px;
