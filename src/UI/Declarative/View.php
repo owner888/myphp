@@ -703,6 +703,28 @@ abstract class View
      */
     public static function scrollTraits(Context $c, Env $env, Node $n): Node
     {
+        $state = $n->scroll;
+        if ($state !== null && $n->scrollY) {
+            if ($env->refresh !== null) {
+                $was = $state->refreshing;
+                $c->refreshIndicator($n, $state, $state->refreshing);
+                if (!$was && $state->refreshing) {
+                    $action = $env->refresh;
+                    $rt = $c->runtime;
+                    \MyPHP\App::go(static function () use ($action, $state, $rt): void {
+                        try {
+                            $action();
+                        } finally {
+                            $state->refreshing = false;
+                            $rt?->changed();
+                        }
+                    });
+                }
+            } elseif ($state->overscrolls) {
+                $state->overscrolls = $state->released = false;
+                $state->pull = 0.0;
+            }
+        }
         if ($env->scrollIndicators !== null) {
             [$visibility, $axis] = $env->scrollIndicators;
             if (
@@ -2167,12 +2189,9 @@ abstract class View
                     }
                     break;
                 case 'scrollPos':
-                    if ($node->scroll instanceof \MyPHP\UI\ScrollState && ($asked = $a->take()) !== null) {
-                        [$y, $edge] = $asked;
-                        $node->scroll->scrollTo(
-                            $edge === \Edge::bottom ? $node->scroll->maxY : ($edge === \Edge::top ? 0.0 : (float) $y),
-                            false,
-                        );
+                    if ($node->scroll instanceof \MyPHP\UI\ScrollState && ($target = $a->takeY()) !== null) {
+                        $node->scroll->stop();
+                        $node->scrollTargetY = $target;
                     }
                     break;
                 case 'change':

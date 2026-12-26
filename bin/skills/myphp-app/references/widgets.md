@@ -35,6 +35,7 @@ Quick lookup from product requirement -> MyPHP SwiftUI view (`src/UI/Declarative
 
 | Need | View & Modifiers |
 |---|---|
+| Chat and pull to refresh | Vertical `ScrollView` with `VStack` or a single `LazyVStack`: `->defaultScrollAnchor(UnitPoint::bottom)` follows until the reader scrolls away. For a single jump use a bound `ScrollPosition` and `scrollTo(edge: Edge::bottom)` on append. On touch screens wait inside the `->refreshable($action)` callback. |
 | Virtualized list (100k+ rows) | `ListView($items, id: 'id', selection: $this->chosen)(fn(array $item, int $i) => …)` + `->swipeActions(Button('Delete', role: ButtonRole::destructive, action: …))`, `->refreshable(fn() => …)` |
 | Grouped settings / form | `Form()(Section('Account')(TextField(…), Toggle(…), LabeledContent('Version', '1.0')))` |
 | Multi-column sortable table | `Table($rows, id: 'id', selection: $this->sel, sortOrder: $this->sort)(TableColumn('Name', value: 'name'), …)` |

@@ -38,7 +38,7 @@ final class LazyVStack extends View
     }
 
     /** It, scrolling, its end followed when $bottom (ScrollView's defaultScrollAnchor). @internal */
-    public function scrolled(Context $c, Env $env, bool $bottom): Node
+    public function scrolled(Context $c, Env $env, bool $bottom, ?float $target = null): Node
     {
         $rt = $c->runtime;
         $state = $rt === null
@@ -48,6 +48,9 @@ final class LazyVStack extends View
         $state->followAnimation = $bottom ? $env->animation ?? Transaction::current($c) : null;
         $views = ListView::flat($this->content);
         $rowEnv = $env->along(Node::COLUMN);
+        if ($env->refresh !== null) {
+            $rowEnv = $rowEnv->with(['refresh' => null]);
+        }
         $align = match ($this->alignment) {
             \HorizontalAlignment::leading => Node::START,
             \HorizontalAlignment::trailing => Node::END,
@@ -67,7 +70,7 @@ final class LazyVStack extends View
             if ($row !== null && $row->self !== Node::STRETCH) {
                 $row->alignSelf($align);
             } // one that takes the width (frame(maxWidth: .infinity)) keeps it: the alignment is of those narrower
-        })->gap($this->spacing);
+        }, scrollToY: $target)->gap($this->spacing);
         if ($bottom) {
             $n->justify(Node::END);
         } // shorter than its room, it sits at its end, as SwiftUI's anchored at the bottom

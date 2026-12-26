@@ -1247,7 +1247,7 @@ final class Context
      * instead, laid out as a column's content: a message that it is empty,
      * say. A state shows one list at a time.
      */
-    public function list(ListState $state, int $count, Closure $row, ?Closure $empty = null): Node
+    public function list(ListState $state, int $count, Closure $row, ?Closure $empty = null, ?float $scrollToY = null): Node
     {
         if (($state->dragSelect || $state->choosesCells()) && $state->reorder !== null) {
             throw new \LogicException('a list cannot both drag-select (or choose cells) and reorder'); // a drag over the rows is one or the other
@@ -1255,7 +1255,9 @@ final class Context
         $state->went = $count < $state->count;
         $state->sync($count); // rows that came or went above the place and the choice, with keys
         $state->count = $count;
-        if ($state->followEnd && ($state->atEnd || $state->viewport == 0) && !$state->moving()) {
+        if ($scrollToY !== null) {
+            $scrollToY === INF ? $state->scrollToEnd() : $state->scrollToOffset($scrollToY);
+        } elseif ($state->followEnd && ($state->atEnd || $state->viewport == 0) && !$state->moving()) {
             $state->scrollToEnd(); // at the end, or never laid out: the end shows as rows come or grow, until the user scrolls away
         }
         $state->row = min($state->row, max(0, $count - 1));

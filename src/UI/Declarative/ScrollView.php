@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MyPHP\UI\Declarative;
 
 use Closure;
-use MyPHP\App;
 use MyPHP\UI\{Context, Node, ScrollState};
 
 /**
@@ -43,7 +42,14 @@ final class ScrollView extends View
     {
         $only = count($this->content) === 1 ? $this->content[0] : null;
         if ($only instanceof LazyVStack) { // what is lazy scrolls itself, only what shows built
-            return $only->scrolled($c, $env, $this->bottom);
+            // Choose the new row window before building it, not in View's post-build event pass.
+            $target = null;
+            foreach ($this->events as [$kind, $position]) {
+                if ($kind === 'scrollPos') {
+                    $target = $position->takeY() ?? $target;
+                }
+            }
+            return $only->scrolled($c, $env, $this->bottom, $target);
         }
         if ($this->axis === \Axis::horizontal) { // as SwiftUI's: across the room it is given, as high as what it shows
             $state = $c->runtime?->local(
@@ -61,7 +67,7 @@ final class ScrollView extends View
             View::takeRoom($n, $env->axis, View::FLEX_X | (View::flexOfKids($n) & View::FLEX_Y));
             return View::scrollTraits($c, $env, $n);
         }
-        return self::scroller(
+        $n = self::scroller(
             $c,
             $env,
             function (Env $env) use ($c): void {
@@ -70,6 +76,14 @@ final class ScrollView extends View
             false,
             8,
         );
+        if ($this->bottom) {
+            $n->justify(Node::END);
+            $s = $n->scroll;
+            if ($s->y >= $s->maxY && !$s->moving()) {
+                $n->scrollTargetY = INF;
+            }
+        }
+        return $n;
     }
 
     /**
@@ -88,49 +102,20 @@ final class ScrollView extends View
     ): Node {
         $large = $env->stack?->largeTitle($c, $env);
         $inset = $c->takeBottomInset(); // a bar floating over the page's bottom: room after the content, which scrolls under it
-        $inner = $env->with(['refresh' => null]); // what is inside does not refresh again
-        $content = function () use ($c, $env, $inner, $fn, $large, $inset): void {
-            if ($large !== null) {
-                $c->largeTitle(Localized::string($env->title ?? '', $env));
-            }
-            $fn($inner);
-            if ($inset > 0) {
-                $c->attach(new Node(Node::BOX, 0, 0, 0, 0, $inset))->shrink(0);
-            }
-        };
-        $rt = $c->runtime;
-        if ($env->refresh !== null) {
-            $id = $c->upcomingId();
-            $make = static fn() => new class($large ?? new ScrollState()) {
-                public function __construct(
-                    public ScrollState $scroll,
-                    public bool $refreshing = false,
-                ) {}
-            };
-            $kept = $rt === null ? $make() : $rt->local($id, $make, null, 'refreshing');
-            $was = $kept->refreshing;
-            $n = $c->refreshable($large ?? $kept->scroll, $kept->refreshing, $content);
-            if ($kept->refreshing && !$was) { // pulled: the action in a fiber, the spinner until it ends
-                $action = $env->refresh;
-                App::go(function () use ($action, $kept, $rt): void {
-                    try {
-                        $action();
-                    } finally {
-                        $kept->refreshing = false;
-                        $rt?->changed();
-                    }
-                });
-            }
-        } else {
-            $n = $c->open(new Node(Node::CONTAINER, Node::COLUMN, 0, $gap, 0, 0, 1, null, $background));
-            $scroll =
-                $large
-                ?? $c->runtime?->local($n->id, static fn() => new ScrollState(), ScrollState::class)
-                ?? new ScrollState();
-            $n->scroll($scroll, $both, true);
-            $content();
-            $c->end();
+
+        $n = $c->open(new Node(Node::CONTAINER, Node::COLUMN, 0, $gap, 0, 0, 1, null, $background));
+        $scroll = $large
+            ?? $c->runtime?->local($n->id, static fn() => new ScrollState(), ScrollState::class)
+            ?? new ScrollState();
+        $n->scroll($scroll, $both, true);
+        if ($large !== null) {
+            $c->largeTitle(Localized::string($env->title ?? '', $env));
         }
+        $fn($env->with(['refresh' => null])); // what is inside does not refresh again
+        if ($inset > 0) {
+            $c->attach(new Node(Node::BOX, 0, 0, 0, 0, $inset))->shrink(0);
+        }
+        $c->end();
         View::scrollTraits($c, $env, $n);
         $n->alignSelf(Node::STRETCH);
         $n->grow = max($n->grow, 1);

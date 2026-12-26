@@ -187,7 +187,7 @@ final class ListView extends View
         $idOf = static fn(int $i): mixed => $rows[$i][0] ? $rows[$i][1]->tagValue : "\0section$i";
         $state->header = static fn(int $i): bool => !$rows[$i][0]; // a section's space or header is not chosen
         self::bind($state, $count, $idOf, $this->selection);
-        $rowEnv = $env->along(Node::COLUMN)->with(['inList' => true]);
+        $rowEnv = $env->along(Node::COLUMN)->with(['inList' => true, 'refresh' => null]);
         $n = $c->list($state, $count, function (int $i) use ($c, $env, $rowEnv, $rows): void {
             [$isRow, $v] = $rows[$i];
             if ($isRow) {
@@ -269,7 +269,7 @@ final class ListView extends View
         }
         $row = $this->row;
         $menu = $this->menu;
-        $rowEnv = $env->along(Node::COLUMN)->with(['inList' => true]);
+        $rowEnv = $env->along(Node::COLUMN)->with(['inList' => true, 'refresh' => null]);
         $prev = null; // the row built before, whose separator one that hides the separator above it hides
         $n = $c->list($state, $count + $top + $foot, function (int $i) use (
             $c,

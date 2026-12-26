@@ -26,6 +26,10 @@ AsyncImage shares only successful decodes and pending transfers. An identity-loc
 
 The glyph atlas shares the existing gradient path-mask encoding. One gradient origin spans all glyphs. StrokeStyle is applied to a clone, so another draw cannot inherit dashes or caps. Letter spacing goes through native shaping, line gaps enter the layout cache key, and truncated labels with an explicit minimum factor are reshaped at bounded candidate sizes. Markdown uses baseline boxes for fractions, indices, radicals and operators. Native rendering never executes TeX or expands macros. The bounded parser declines unknown, incomplete or excessively nested expressions, leaving readable source. Explicit math closures still take priority. The view opts into dollar math without changing the raw parser’s default flags.
 
+## Scroll anchors and touch refresh
+
+An ordinary vertical scroll view checks whether it was at its end before rebuilding. An explicit position overrides following. The node carries the target (INF for bottom) through each layout and wrap pass, so clamping never uses the previous extent. A lazy stack instead resolves the target after syncing its count and before choosing the visible rows. Both scroll states now share pull and release tracking. Momentum scrolls content but can neither start a pull nor undo release; desktop elastic scrolling is separate. The built rows move under a local absolute indicator, which consumes no row index. The refresh action runs once in a Fiber and clears its flag in finally.
+
 ## Android inline object advances
 
 Correcting the placeholder advance in Text\System is too late to move the following run or change a chosen break. AndroidTextEngine now positions one non-drawing box per object rune before its single-span fast path, advancing by the declared width in both measurement and final shaping. U+FFFC permits a break on either side; height, depth and baseline shift still belong to Text\System.

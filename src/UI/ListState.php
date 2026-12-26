@@ -20,6 +20,7 @@ use Closure;
 final class ListState implements Scrollable
 {
     use ListStateCells;
+    use PullToRefresh;
 
     public int $row = 0;
     public float $offset = 0;

@@ -7,16 +7,9 @@ namespace MyPHP\UI;
 /** Offsets of a scrolling container, kept by the app across frames: y down, and x right when it scrolls horizontally. */
 final class ScrollState implements Scrollable
 {
+    use PullToRefresh;
+
     public float $y = 0;
-    /**
-     * How far a finger pulled the content down past its top, in points of
-     * the finger's travel, while $overscrolls (Context::refreshable sets it):
-     * a touch screen's drag at the top adds to it rather than scrolling, the
-     * view shows it rubber-banded; $released says the finger let go of it.
-     * Not the reference implementation's.
-     */
-    public float $pull = 0.0;
-    public bool $overscrolls = false, $released = false;
     /** Visual vertical rubber-band overscroll past 0 (negative) or maxY (positive) on macOS trackpads. */
     public float $overscrollY = 0.0;
     private float $overscrollRaw = 0.0;

@@ -929,7 +929,10 @@ final class Layout
             if ($n->scrollY) {
                 $s->maxY = max(0.0, $contentH - $ch);
                 $s->viewport = $ch;
-                $s->y = max(0.0, min($s->y, $s->maxY));
+                $s->y = max(0.0, min($n->scrollTargetY ?? $s->y, $s->maxY));
+                if (!$row && $n->justify === Node::END) {
+                    $cy += max(0.0, $ch - $contentH);
+                }
                 $cy -= $s->y + $s->overscrollY;
                 if ($row) {
                     $ch = max($ch, $contentH);

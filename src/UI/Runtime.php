@@ -914,7 +914,7 @@ final class Runtime
                 case 'scrollEnd': // a finger that scrolled lifted (the phone Windows): what it pulled past a top is let go (Context::refreshable)
                     $this->fingerScroll = null;
                     foreach ($this->scrolls as $state) {
-                        if ($state instanceof ScrollState && $state->pull > 0) {
+                        if ($state->pull > 0) {
                             $state->released = true;
                             $this->changed();
                         }
@@ -5334,11 +5334,11 @@ final class Runtime
             unset($this->wheels[spl_object_id($state)]);
             $state->stop();
             if (
-                $state instanceof ScrollState
+                $this->touch
+                && !$momentum
                 && $state->overscrolls
-                && $this->touch
                 && $sy != 0
-                && ($state->pull > 0 || $sy < 0 && $state->y <= 0)
+                && ($state->pull > 0 || $sy < 0 && $state->extent()[0] <= 0)
             ) {
                 // a finger at the top pulls past it (Context::refreshable): down adds to the pull, up takes it back before the content scrolls
                 $back = $sy > 0 ? min($sy, $state->pull) : 0.0;
@@ -5352,6 +5352,7 @@ final class Runtime
             }
             $elastic =
                 PHP_OS_FAMILY === 'Darwin'
+                && !$this->touch
                 && $precise
                 && !$this->reduceMotion
                 && $state instanceof ScrollState

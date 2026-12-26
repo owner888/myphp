@@ -53,7 +53,7 @@ A column of a Table, as SwiftUI's TableColumn: its title in the header and the v
 - `public function valueOf(mixed $row): mixed;` — The value of $row the column shows and sorts by.
 - `public function width(?float $fixed = null, ?float $min = null, ?float $ideal = null, ?float $max = null): static;` — Its width: $fixed, the user not resizing it; or from $min to $max, $ideal at first, as SwiftUI's width(min:ideal:max:).
 
-## `MyPHP\UI\Declarative\ScrollView` (`src/UI/Declarative/ScrollView.php:18`)
+## `MyPHP\UI\Declarative\ScrollView` (`src/UI/Declarative/ScrollView.php:17`)
 - `public function __invoke(View|Closure|array|null ...$content): static;`
 - `public function defaultScrollAnchor(\UnitPoint $anchor): static;` — Where it starts, and stays as its content grows: UnitPoint::bottom, a chat's, as SwiftUI's defaultScrollAnchor.
 

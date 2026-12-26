@@ -55,6 +55,8 @@ final class Node
     /** @internal A horizontal row may prefer its content width but still shrink to the viewport. */
     public bool $fitScrollWidth = false;
     public bool $scrollY = true;
+    /** @internal Offset for this layout, including wrap passes. INF denotes the newly measured bottom. */
+    public ?float $scrollTargetY = null;
     /** For an input field: its text and selection. */
     public ?TextState $edit = null;
     /** Whether this node has the keyboard focus this frame. */

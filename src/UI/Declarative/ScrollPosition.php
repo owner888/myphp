@@ -12,21 +12,21 @@ namespace MyPHP\UI\Declarative;
 final class ScrollPosition
 {
     private ?float $y = null;
-    private ?\Edge $edge = null;
 
     public function scrollTo(?float $y = null, ?\Edge $edge = null): void
     {
-        [$this->y, $this->edge] = [$y, $edge];
+        $this->y = match ($edge) {
+            \Edge::bottom => INF,
+            \Edge::top => 0.0,
+            default => $y,
+        };
     }
 
-    /** What was asked, once: [y, edge]. @internal @return array{0: ?float, 1: ?\Edge}|null */
-    public function take(): ?array
+    /** One request in points, INF for the measured end. @internal */
+    public function takeY(): ?float
     {
-        if ($this->y === null && $this->edge === null) {
-            return null;
-        }
-        $asked = [$this->y, $this->edge];
-        $this->y = $this->edge = null;
+        $asked = $this->y;
+        $this->y = null;
         return $asked;
     }
 }

@@ -58,7 +58,7 @@ Group, as SwiftUI's: views together for the modifiers that flow down (font, fore
 GroupBox, as SwiftUI's: its views in a rounded box on the surface color, leading, its title above it; as wide as it is given.
 - `public function __invoke(View|Closure|array|null ...$content): static;`
 
-## `MyPHP\UI\Declarative\ScrollView` (`src/UI/Declarative/ScrollView.php:18`)
+## `MyPHP\UI\Declarative\ScrollView` (`src/UI/Declarative/ScrollView.php:17`)
 - `public function __invoke(View|Closure|array|null ...$content): static;`
 - `public function defaultScrollAnchor(\UnitPoint $anchor): static;` — Where it starts, and stays as its content grows: UnitPoint::bottom, a chat's, as SwiftUI's defaultScrollAnchor.
 

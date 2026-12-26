@@ -24,6 +24,21 @@ mascot overlays hanging outside its frame stay visible and clickable as
 they scroll with the content. For the rows of a collection, a
 [list](list.md), which builds only those in view.
 
+## Following the bottom and refreshing
+
+On a vertical `ScrollView`, `->defaultScrollAnchor(UnitPoint::bottom)`
+bottom-aligns short content and follows growth while you're at the end.
+Scrolling up to read earlier rows pauses following. This works with a
+`VStack` or a single `LazyVStack`. For a one-time jump, call
+`$position->scrollTo(edge: Edge::bottom)` on the bound `ScrollPosition`
+when you append; the new content height is used in the same frame.
+
+On touch screens, `->refreshable($action)` on either scroll view keeps
+the indicator visible until the action returns. Wait in the action itself,
+not in a detached task. Only the finger's pull counts, never the inertial
+scrolling after release. A single `LazyVStack` keeps building just the visible
+rows and a margin.
+
 ## Scrolling from code
 
 `->scrollPosition($position)` binds a `ScrollPosition`, whose

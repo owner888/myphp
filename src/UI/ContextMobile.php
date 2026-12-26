@@ -1414,17 +1414,21 @@ trait ContextMobile
      */
     public function refreshable(ScrollState $state, bool &$refreshing, Closure $fn): Node
     {
-        $t = $this->theme;
-        $state->overscrolls = true;
         $n = $this->column(0, 0, 1)->alignSelf(Node::STRETCH)->scroll($state);
-        $holder = $this->column(0, 0)->alignSelf(Node::STRETCH);
         $fn();
         $this->end();
-        $this->end();
+        $this->refreshIndicator($n, $state, $refreshing);
+        return $n;
+    }
+
+    /** @internal Pull the built rows without wrapping a virtualized list in another scroll view. */
+    public function refreshIndicator(Node $n, ScrollState|ListState $state, bool &$refreshing): void
+    {
+        $state->overscrolls = true;
         $rest = 60.0;
         $vp = $state->viewport > 0 ? $state->viewport : $this->height;
         if ($state->pull > 0 && !$state->released) { // the finger holds it: rubber-banded, as UIScrollView past its top
-            $shown = $this->jump($holder, 'pull', Motion::rubberband(-$state->pull, 0, 0, $vp) * -1);
+            $shown = $this->jump($n, 'pull', Motion::rubberband(-$state->pull, 0, 0, $vp) * -1);
         } else {
             if ($state->released) {
                 $shownNow = Motion::rubberband(-$state->pull, 0, 0, $vp) * -1;
@@ -1436,21 +1440,20 @@ trait ContextMobile
                 $state->pull = 0.0;
                 $state->released = false;
             }
-            $shown = $this->animateTo($holder, 'pull', $refreshing ? $rest : 0.0, Animation::smooth());
+            $shown = $this->animateTo($n, 'pull', $refreshing ? $rest : 0.0, Animation::smooth());
         }
         if ($shown > 0.5) {
-            $holder->translate(0, $shown);
-            $spin = $this
-                ->spinner()
-                ->absolute()
-                ->top(max(0.0, ($shown - 20) / 2))
-                ->left(0)
-                ->right(0)
-                ->size(0, 20); // in the room the content leaves
-            $spin->opacity($refreshing ? 1.0 : min(1.0, $shown / $rest));
-            $spin->color = $t->textMuted;
+            foreach ($n->kids as $row) {
+                if (!$row->absolute) {
+                    $row->translate(0, $shown);
+                }
+            }
+            $this->into($n, function () use ($shown, $refreshing, $rest): void {
+                $this->spinner()->absolute()->top(max(0.0, ($shown - 20) / 2))
+                    ->left(0)->right(0)->size(0, 20)
+                    ->opacity($refreshing ? 1.0 : min(1.0, $shown / $rest));
+            });
         }
-        return $n;
     }
 
     /**
