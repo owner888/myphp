@@ -6,6 +6,7 @@ namespace MyPHP\UI\Markdown;
 
 use Closure;
 use MyPHP\App;
+use MyPHP\UI\Declarative\View;
 use MyPHP\Transfer\{Data, Format, Item, Representation};
 use MyPHP\UI\{
     Context,
@@ -39,6 +40,7 @@ final class ViewState
     /** @var list<array{0: int, 1: int, 2: int}> for copying, the block each paragraph's node shows, and for a code block's chunk its first line: node id, block, line */
     public array $elems = [];
     public RevealState $reveal;
+    private bool $hasDisplayMath = false;
     /** @var array<int, CodeState> by the block's start */
     public array $codes = [];
     /** @var array<int, array{widths: list<float>}> the tables' column widths, by the block's start, which only grow while a table is being written */
@@ -128,9 +130,13 @@ final class ViewState
             }
         }
         $st->elems = [];
+        $st->hasDisplayMath = false;
         $st->numberNotes();
         $st->blocks(0, false, new SpanStyle());
         $st->footnotes();
+        if ($st->hasDisplayMath && $env !== null) {
+            View::takeRoom($root, $env->axis, View::FLEX_X);
+        }
         $c->end();
         $st->c = null; // what the build reached is let go: the tree, and the footnotes' numbering bound to this state
         $st->sb->notes = null;
@@ -297,6 +303,7 @@ final class ViewState
                     $c->end();
                     return $box;
                 }
+                $this->hasDisplayMath = true;
                 $box = $this->scrollHorizontal()->alignSelf(Node::STRETCH);
                 if (($this->formulas[$i][0] ?? null) !== $tex) {
                     $this->formulas[$i] = [$tex, Formula::layout($c->metrics(), $tex, $th->fontSize, $th->text)];
@@ -348,6 +355,7 @@ final class ViewState
     {
         $c = $this->c;
         $n = $c->row()->alignItems(Node::START);
+        $n->fitScrollWidth = true;
         $state = $c->runtime?->local($n->id, fn() => new \MyPHP\UI\ScrollState()) ?? new \MyPHP\UI\ScrollState();
         return $n->scroll($state, true, false);
     }

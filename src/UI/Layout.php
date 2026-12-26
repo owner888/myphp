@@ -491,7 +491,7 @@ final class Layout
             $l = $n->scroll;
             $main += max(0, $l->count - $l->first - $cnt) * ($l->estimate + $l->rowGap);
         } elseif ($n->scroll !== null && !($n->absolute && $n->attachTarget !== null)) { // a scrolling container takes the room it is given on the axes it scrolls; a popover's is as large as its content, then cut to the window's room (roomAlong)
-            if ($n->dir === Node::COLUMN ? $n->scrollY : $n->scrollX) {
+            if ($n->dir === Node::COLUMN ? $n->scrollY : $n->scrollX && !$n->fitScrollWidth) {
                 $main = $padMain;
             }
             if ($n->dir === Node::COLUMN ? $n->scrollX : $n->scrollY) {
@@ -1082,7 +1082,7 @@ final class Layout
         // The automatic margins along the axis take the free space, before justify does.
         $autos = [];
         $autoCount = 0;
-        if ($n->scroll === null) {
+        if ($n->scroll === null || $n->fitScrollWidth) {
             foreach ($kids as $i => $k) {
                 $a = $row
                     ? (int) is_infinite($k->margins[3]) + (int) is_infinite($k->margins[1])

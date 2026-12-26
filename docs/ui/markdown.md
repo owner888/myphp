@@ -31,6 +31,11 @@ $view = fn() => VStack(alignment: HorizontalAlignment::leading)(
 );
 ```
 
+Tables and horizontally scrolling code blocks contribute their natural
+width in a content-sized stack. They scroll sideways only when wider than
+the space available. A built-in display formula takes a full line and is
+centered when it fits. Wider formulas scroll from the leading edge.
+
 ## Streaming LLM replies
 
 `Markdown` is built for language model replies that stream in token by token: pass `streaming: true` while tokens are arriving, and `streaming: false` once complete. Only the outermost open block is re-parsed on each token ($O(1)$ per token regardless of document length), half-written syntax (`**bol`, unclosed code fences, partial links) renders as what it will become without flashing raw markers, and the user can select and copy text across blocks while the stream is still running.

@@ -77,6 +77,7 @@ final class CodeBlockView
         $st->highlight($cs, $this->index);
         $pad = $th->em($th->codeBlockPadding);
         $outer = $st->o->wrapCode ? $c->column() : $c->row()->alignItems(Node::START)->scroll($cs->scroll, true, false); // sideways
+        $outer->fitScrollWidth = !$st->o->wrapCode;
         // Code reads left to right in a right-to-left interface too, as in editors.
         $outer
             ->direction(Direction::LeftToRight)

@@ -52,6 +52,8 @@ final class Node
     /** Set on a container that scrolls its children, on the axes scrollX/scrollY say. */
     public ?Scrollable $scroll = null;
     public bool $scrollX = false;
+    /** @internal A horizontal row may prefer its content width but still shrink to the viewport. */
+    public bool $fitScrollWidth = false;
     public bool $scrollY = true;
     /** For an input field: its text and selection. */
     public ?TextState $edit = null;

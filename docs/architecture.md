@@ -26,6 +26,10 @@ AsyncImage shares only successful decodes and pending transfers. An identity-loc
 
 The glyph atlas shares the existing gradient path-mask encoding. One gradient origin spans all glyphs. StrokeStyle is applied to a clone, so another draw cannot inherit dashes or caps. Letter spacing goes through native shaping, line gaps enter the layout cache key, and truncated labels with an explicit minimum factor are reshaped at bounded candidate sizes. Markdown uses baseline boxes for fractions, indices, radicals and operators. Native rendering never executes TeX or expands macros. The bounded parser declines unknown, incomplete or excessively nested expressions, leaving readable source. Explicit math closures still take priority. The view opts into dollar math without changing the raw parser’s default flags.
 
+## Markdown horizontal blocks
+
+A scroll row normally reports only padding along the scroll axis. In a fit-content Markdown stack this gave a table the width of the neighboring paragraph (zero when alone). Opt the Markdown rows into `fitScrollWidth`: contribute the measured content to the preferred width, keep the scroll minimum small and distribute only positive free space to automatic margins. A built-in display formula asks for the available line, not just its own width. Other scrollers keep their existing sizing and positioning.
+
 ## Markdown paragraph width
 
 Using the previous parent width to break Markdown lines formed a feedback loop in a fit-content stack. A full reply initially wrapped against the window and set an oversized minimum; a growing reply inherited its first few characters as the next width. The Markdown column now allows shrinking, and paragraphs and opt-in wrapped code use the current layout's wrap pass, including single long tokens. A short reply still measures to its text. Explicit `noWrap` and sideways scrolling for ordinary code remain unchanged.
