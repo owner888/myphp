@@ -604,8 +604,8 @@ $h = poseTester(
 );
 $h->rt->touch = true;
 $at = function () use (&$first): float {
-    return $first->world->y;
-}; // where it shows, through the translation (the node of the last frame)
+    return $first->y + $first->world->y;
+}; // the row's displayed top, including its own transform
 $top = $at();
 $pull = function (float $by) use ($h, &$now): void { // a finger's drag down by $by, in steps, then lifted
     for ($d = 0; $d < $by; $d += 20) {

@@ -4,6 +4,10 @@ Companion to AGENTS.md: the reasoning behind its rules, with the numbers. Histor
 
 The planned real-device frame profiler is tracked in the [device performance handoff](device-performance-handoff.md): reuse existing phase timers and device logs, but do not mistake CPU submission for GPU presentation.
 
+## Pull-to-refresh with retained rows
+
+`refreshIndicator()` used to append a translation to each in-flow child on every build. A closure row kept by `reactiveMemo()` thus drifted even while the finger stood still, and hiding the spinner left the accumulated transform intact. Store the current rubber-band or animated distance on the scroll state instead. Flex layout adds it once to the content origin for both ordinary and virtualized scrolling, leaving absolute overlays, measured extents, scroll anchors and each row's own transform alone. Clear the distance when the indicator closes or the modifier is removed. `refresh_test` checks displayed positions across frames and verifies that the same node survives.
+
 ## Visual and performance regression evidence
 
 **P1-08b.** [Replay](../tests/replay-macos.php) freezes the widgets date and frame clock, but waits for real file polling. Capture and inspect the same frame after the matching action, including while the window is occluded. [The comparison](../tests/RegressionReport.php) resolves numeric focus and parent IDs locally before comparing key/label occurrences. Only equivalent environments compare geometry and decoded pixels. A changed PNG encoding alone is not a visual failure. A temporary edit of the toolbar gap from 4 to 8 points moved `label:Italic#1` from x=81.19 to 85.19 at `light-widgets-open`; the diff mask contained 8,332 changed pixels. Conversely, release `v2.1.0` had missing glyphs in timed Metal captures even with all element trees matching. A pixel-only difference has no fabricated element ID.

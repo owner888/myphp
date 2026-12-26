@@ -722,7 +722,7 @@ abstract class View
                 }
             } elseif ($state->overscrolls) {
                 $state->overscrolls = $state->released = false;
-                $state->pull = 0.0;
+                $state->pull = $state->refreshOffset = 0.0;
             }
         }
         if ($env->scrollIndicators !== null) {

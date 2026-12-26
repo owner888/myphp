@@ -1488,12 +1488,9 @@ trait ContextMobile
             }
             $shown = $this->animateTo($n, 'pull', $refreshing ? $rest : 0.0, Animation::smooth());
         }
-        if ($shown > 0.5) {
-            foreach ($n->kids as $row) {
-                if (!$row->absolute) {
-                    $row->translate(0, $shown);
-                }
-            }
+        // Shift the content origin, not the transforms of rows retained across frames.
+        $state->refreshOffset = $shown > 0.5 ? $shown : 0.0;
+        if ($state->refreshOffset > 0) {
             $this->into($n, function () use ($shown, $refreshing, $rest): void {
                 $this->spinner()->absolute()->top(max(0.0, ($shown - 20) / 2))
                     ->left(0)->right(0)->size(0, 20)

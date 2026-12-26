@@ -39,7 +39,9 @@ On touch screens, `->refreshable($action)` on either scroll view keeps
 the indicator visible until the action returns. Wait in the action itself,
 not in a detached task. Only the finger's pull counts, never the inertial
 scrolling after release. A single `LazyVStack` keeps building just the visible
-rows and a margin.
+rows and a margin. Reused rows move with the content during a pull and
+return to their original positions when the indicator closes. Keep any
+row-specific `->offset()`; no manual reset is needed.
 
 ## Scrolling from code
 

@@ -8,5 +8,7 @@ namespace MyPHP\UI;
 trait PullToRefresh
 {
     public float $pull = 0.0;
+    /** @internal Current space above the content, independent of the scroll position. */
+    public float $refreshOffset = 0.0;
     public bool $overscrolls = false, $released = false, $refreshing = false;
 }

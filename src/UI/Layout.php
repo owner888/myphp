@@ -940,7 +940,7 @@ final class Layout
                 if (!$row && $n->justify === Node::END) {
                     $cy += max(0.0, $ch - $contentH);
                 }
-                $cy -= $s->y + $s->overscrollY;
+                $cy += $s->refreshOffset - ($s->y + $s->overscrollY);
                 if ($row) {
                     $ch = max($ch, $contentH);
                 } // children get their own height
@@ -1041,7 +1041,7 @@ final class Layout
             [$s->shownRow, $s->shownTop] = [$s->first, -$s->offset];
             // The view's top lies $offset below the anchor's top; built rows
             // short of the view's bottom leave a gap this frame.
-            $cy -= $s->offset - $s->lag; // a glide to the end on its way: below its place
+            $cy += $s->refreshOffset + ($s->lag - $s->offset); // a glide to the end on its way: below its place
             $s->gap = max(0.0, $ch - ($used + ($gap * ($cnt - 1)) - $s->offset));
             $s->atEnd = ($s->first + $cnt) >= $s->count && ($used + ($gap * ($cnt - 1)) - $s->offset) <= ($ch + 0.5);
             $top = -$s->offset;
