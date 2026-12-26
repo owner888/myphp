@@ -14,7 +14,7 @@ Quick lookup from product requirement -> MyPHP SwiftUI view (`src/UI/Declarative
 | Remote HTTP(S) image | `AsyncImage($url, content: fn($img) => $img->resizable()->scaledToFill(), placeholder: fn() => ProgressView())` |
 | Avatar (image or initials) | `Avatar($name, $image)` |
 | Empty state / no search results | `ContentUnavailableView('No Items', systemImage: 'tray', description: '…')(Button(…))`, `ContentUnavailableView::search($query)` |
-| Spinner / progress bar / gauge | `ProgressView()` (padding adds space, not diameter), `ProgressView('Loading', value: $done, total: $max)`, `Gauge(value: $v, in: [0, 100])` |
+| Spinner / progress bar / gauge | `ProgressView()->tint(Color::blue)->controlSize(ControlSize::large)` (frame and padding reserve space, not diameter), `ProgressView('Loading', value: $done, total: $max)`, `Gauge(value: $v, in: [0, 100])` |
 | Charts (bar, line, area, pie) | `Chart($rows)(fn($r) => BarMark(x: PlottableValue::value('X', $r['x']), y: PlottableValue::value('Y', $r['y'])))`, `LineMark`, `AreaMark`, `PointMark`, `RuleMark`, `SectorMark` |
 
 ## 2. Buttons, Pickers & Inputs

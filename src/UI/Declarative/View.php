@@ -1785,6 +1785,7 @@ abstract class View
                     );
                     break;
                 case 'frame':
+                    $n->alignOverflow = true;
                     [$w, $h, $minW, $maxW, $minH, $maxH, $align] = $a;
                     // A fixed size is the frame's, as SwiftUI's: neither grown nor shrunk along the stack it is in.
                     // Its size goes over to a new one under an animation in effect; a view with a transition or a match has that move it.

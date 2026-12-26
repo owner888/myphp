@@ -272,7 +272,7 @@ What works today, macOS first (the rows name the version that brought them):
 | [Video playback](docs/ui/video.md): time boundaries, end notifications, custom controls, native full screen, URL assets, queues, loops, audio tracks, subtitles and system picture in picture on supported devices. | v2.0.0 |
 | [System-scheduled work on iOS and iPadOS](docs/ios.md#system-scheduled-work): register refresh and processing handlers before launch, set scheduling constraints, cancel pending work and report completion. |
 | [ScrollView](docs/ui/scroll.md) supports bottom anchoring, same-frame jumps and touch refresh with either a VStack or a single LazyVStack. |
-| [Slider](docs/ui/slider.md) reports both editing transitions on a tap. [ProgressView](docs/ui/spinner.md) padding adds space without enlarging the spinner. |
+| [Slider](docs/ui/slider.md) reports both editing transitions on a tap. [ProgressView](docs/ui/spinner.md) supports tinted spinners; frames center them even on overflow, and `controlSize` adjusts the diameter. |
 | [Short background tasks](docs/app.md#finishing-work-before-suspension): finish work under UIKit execution time, handle Android stop or desktop suspend, and release on cancellation. |
 | [App libraries](docs/interop.md#packaging-an-app-library): one `ffigen` binding for desktop libraries, Android JNI libraries and static iOS archives. Go is optional. |
 | [Hardware decoding](docs/ui/video.md#hardware-decoding): `VTIsHardwareDecodeSupported(kCMVideoCodecType_HEVC)` queries codec support separately from HDR display eligibility. |
@@ -702,7 +702,7 @@ Android 支持按可见矩形裁剪、同步 Activity 生命周期及键盘焦�
 | [视频播放](docs/ui/video.md)：时间点观察、结束通知、自定义控制栏、原生全屏、URL 资源、队列、循环、音轨、字幕及兼容设备上的系统画中画。 | v2.0.0 |
 | [iOS 与 iPadOS 系统调度](docs/ios.md#system-scheduled-work)：在启动阶段注册刷新、处理任务，设置执行条件，取消待执行请求并报告结果。 |
 | [ScrollView](docs/ui/scroll.md) 的普通 VStack 和单个 LazyVStack 均支持贴底、同帧滚到底部和触屏下拉刷新。 |
-| [Slider](docs/ui/slider.md) 点击和拖动均通知编辑开始与结束；[ProgressView](docs/ui/spinner.md) 的留白不再放大旋转指示器。 |
+| [Slider](docs/ui/slider.md) 点击和拖动均通知编辑开始与结束；[ProgressView](docs/ui/spinner.md) 支持 `tint` 设置转圈颜色，超出小框时仍居中，用 `controlSize` 调节直径。 |
 | [短时后台任务](docs/app.md#finishing-work-before-suspension)：申请 UIKit 执行时间，处理 Android 停止与桌面挂起，取消时释放。 |
 | [应用原生库](docs/interop.md#packaging-an-app-library)：同一份 `ffigen` 绑定支持桌面动态库、Android JNI 库与 iOS 静态库。Go 为可选项。 |
 | [硬件解码](docs/ui/video.md#hardware-decoding)：`VTIsHardwareDecodeSupported(kCMVideoCodecType_HEVC)` 查询编码级硬解能力，和 HDR 显示能力分开判断。 |

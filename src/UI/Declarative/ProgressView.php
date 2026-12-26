@@ -18,12 +18,8 @@ final class ProgressView extends View
     protected function build(Context $c, Env $env): ?Node
     {
         $scale = $env->controlScale();
-        $size = $env->theme->fontSize * 1.25 * $scale;
         if ($this->value === null && $this->title === '') {
-            return $c
-                ->attach(new Node(Node::SPINNER, 0, 0, 0, $size, $size))
-                ->role(Role::PROGRESS)
-                ->range(0, 1, -1);
+            return self::spinner($c, $env, $scale);
         }
         $n = $c->open(new Node(Node::CONTAINER, Node::COLUMN, 0, 6 * $scale))->alignSelf(
             $this->value === null ? Node::AUTO : Node::STRETCH,
@@ -32,10 +28,7 @@ final class ProgressView extends View
             new Text($this->title)->render($c, $env->controlLabel()->along(Node::COLUMN));
         }
         if ($this->value === null) {
-            $c
-                ->attach(new Node(Node::SPINNER, 0, 0, 0, $size, $size))
-                ->role(Role::PROGRESS)
-                ->range(0, 1, -1);
+            self::spinner($c, $env, $scale);
         } else {
             $frac = $this->total > 0 ? max(0.0, min(1.0, $this->value / $this->total)) : 0.0;
             $bar = $c->attach(new Node(Node::PROGRESS, 0, 0, 0, 0, $env->theme->space(1.5) * $scale))->alignSelf(
@@ -47,5 +40,15 @@ final class ProgressView extends View
         $c->end();
         $n->label(Localized::string($this->title !== '' ? $this->title : 'Progress', $env));
         return $n;
+    }
+
+    private static function spinner(Context $c, Env $env, float $scale): Node
+    {
+        $size = $env->theme->fontSize * 1.25 * $scale;
+        $spinner = $c->spinner()->size($size, $size);
+        if ($env->tint !== null) {
+            $spinner->textColor($env->tint->rgb($env), $env->tint->alphaIn($env));
+        }
+        return $spinner;
     }
 }

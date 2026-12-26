@@ -1097,13 +1097,15 @@ final class Layout
             }
         }
         $between = 0.0;
-        $free = max(0.0, $avail - $sum);
+        $free = $avail - $sum;
         if ($autoCount > 0) {
+            $free = max(0.0, $free);
             foreach ($autos as $i => $a) {
                 $autos[$i] = ($a * $free) / $autoCount;
             }
         } elseif ($n->scroll === null) { // justify packs the children along the axis
-            [$start, $between] = self::justifyOffsets($n->justify, $free, $cnt);
+            // A frame aligns overflow just as it does on the cross axis (across).
+            [$start, $between] = self::justifyOffsets($n->justify, $n->alignOverflow ? $free : max(0.0, $free), $cnt);
             if ($row) {
                 $cx += $start;
             } else {

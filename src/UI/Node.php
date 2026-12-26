@@ -143,6 +143,8 @@ final class Node
     public bool $sizedW = false;
     /** That the app gave the node its height (height(), size()), which a row's stretch keeps: a button's own is its label's. */
     public bool $sizedH = false;
+    /** @internal SwiftUI frame: align intrinsic content even when it overflows the box. */
+    public bool $alignOverflow = false;
     /** @internal a button's own padding, [top, right, bottom, left], and the size it made, [w, h]: padding() makes it as much bigger or smaller, as the reference implementation's Padding on a button (Layout::repad). @var ?array{0: list<float>, 1: array{0: float, 1: float}} */
     public ?array $madePad = null;
     /** Layout controls the wrap width. Set before measurement for paragraphs that can also break inside a long word. */
