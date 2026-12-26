@@ -142,6 +142,7 @@ int myphp_ios_poll_memory_warning(void);
             void myphp_ios_make_web_view_transparent(int page_id);
             void myphp_ios_create_scriptless_page(int page_id);
             void myphp_ios_enable_file_uploads(int page_id);
+            void myphp_ios_link_menu(int page_id, const char *open, const char *new_tab, const char *background, const char *copy);
             void myphp_ios_repost_prompt(int page_id, const char *message, const char *cancel, const char *send);
             void myphp_ios_export_download(int page_id, const char *target);
             int myphp_ios_cancel_download(int page_id, int identifier);

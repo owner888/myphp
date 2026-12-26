@@ -4,6 +4,8 @@ On isolated iOS WebKit views, `PageOptions(untrusted: true, swipeNavigation: tru
 
 The live document slides inside its own clipped viewport. Short drags spring back; a completed gesture reveals the next document on WebKit commit. Reduce Motion keeps the document stationary. The direction badge uses **no saved page pixels, titles or additional network requests**. To also show the adjacent hostname on ordinary pages, set `swipeNavigationHost: true`. Leave this off (the default) for private or sensitive workspaces. Paths never appear. Credentials, query strings, fragments, nonstandard ports and mismatched original and final hosts suppress the label. A hostname may itself be sensitive; this option is not a sensitive-site detector. Rebuild the app with the matching launcher.
 
+On an isolated iOS HTTPS page, `Page::setLinkMenu($open, $newTab, $background, $copy)` takes four distinct localized labels for the native link menu. This opts the view into WebKit's context-menu interaction, not a destination preview. The host supplies its own menu instead of suggested link actions. Listen for `linkAction(string $url, string $action)` (`open`, `new`, `background`, `copy`); **nothing opens or copies automatically**. Validate the URL and active workspace again. This is not a site permission or proof of trust. Only bounded HTTPS links with a short hostname and default port qualify. A page cannot send this event. Rebuild the matching launcher.
+
 `WebView($page)` embeds a system web view (`MyPHP\WebView`, created once on the window via `$window->newWebView()`) inside a declarative native UI layout, taking the room it is given, as SwiftUI's `WebView`:
 
 <!-- no-test -->

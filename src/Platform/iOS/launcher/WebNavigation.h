@@ -48,6 +48,8 @@ typedef struct {
 @property(nonatomic) int mediaDocument;
 @property(nonatomic) int mediaPrompts;
 @property(nonatomic, copy) NSArray<NSString *> *repostLabels;
+@property(nonatomic, copy) NSArray<NSString *> *linkLabels;
+@property(nonatomic) NSUInteger linkGeneration;
 @property(nonatomic) BOOL repost;
 @property(nonatomic, strong) UIAlertController *repostAlert;
 @property(nonatomic, strong) MyphpWebUpload *upload;
@@ -501,6 +503,53 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
         && self.secureContent.boolValue && view.serverTrust && view.hasOnlySecureContent
         && [self.address isEqual:view.URL.absoluteString] && web_origin(self.committed, view.URL);
 }
+// Only a selected UIKit action can report a link. Do not use the page's
+// menu, follow the target, or load a preview in another WebKit instance.
+- (BOOL)canShowLinkMenu:(WKWebView *)view {
+    // Like blockedLink, this is a URL action, not a permission, export or
+    // assertion of trust. A cached HTTPS page may have no serverTrust.
+    return self.linkLabels.count == 4 && self.isolated && self.send && view && view == self.mediaView
+        && !self.terminated && !self.pending && !self.starting && !self.provisional && !self.stopped
+        && !self.repost && !self.upload && !self.historyCard && !view.loading && !view.hidden
+        && view.window.isKeyWindow && view.window.windowScene
+        && view.window.windowScene.activationState == UISceneActivationStateForegroundActive
+        && view.hasOnlySecureContent && web_origin(self.committed, view.URL)
+        && [self.address isEqual:view.URL.absoluteString] && [view.URL isEqual:view.backForwardList.currentItem.URL];
+}
+- (void)webView:(WKWebView *)view contextMenuConfigurationForElement:(WKContextMenuElementInfo *)element
+ completionHandler:(void (^)(UIContextMenuConfiguration *))reply {
+    NSURL *url = element.linkURL;
+    NSString *source = self.address;
+    NSUInteger generation = ++self.linkGeneration;
+    int ticket = self.ticket;
+    __weak MyphpWebNavigation *weak = self;
+    __weak WKWebView *weakView = view;
+    // A nil configuration can invite WebKit's data-detector fallback.
+    // Always supply our own provider, even for a rejected destination.
+    reply([UIContextMenuConfiguration configurationWithIdentifier:nil previewProvider:nil
+        actionProvider:^UIMenu *(NSArray<UIMenuElement *> *suggested) {
+            MyphpWebNavigation *owner = weak;
+            if (![owner canShowLinkMenu:weakView] || generation != owner.linkGeneration
+                || ticket != owner.ticket || ![source isEqual:owner.address]
+                || !web_https(url) || url.absoluteString.length > 4096 || url.host.length > 32
+                || (url.port && url.port.integerValue != 443)) return nil;
+            NSArray *commands = @[@"open", @"new", @"background", @"copy"];
+            NSArray *symbols = @[@"arrow.right", @"plus.square", @"square.on.square", @"link"];
+            NSMutableArray *items = [NSMutableArray array];
+            for (NSUInteger i = 0; i < commands.count; ++i) {
+                NSString *command = commands[i];
+                [items addObject:[UIAction actionWithTitle:owner.linkLabels[i]
+                    image:[UIImage systemImageNamed:symbols[i]] identifier:nil handler:^(UIAction *action) {
+                        MyphpWebNavigation *nav = weak;
+                        if (generation != nav.linkGeneration || ticket != nav.ticket
+                            || ![source isEqual:nav.address] || ![nav canShowLinkMenu:weakView]) return;
+                        ++nav.linkGeneration;
+                        nav.send(@[@"linkAction", source, url.absoluteString, command]);
+                    }]];
+            }
+            return [UIMenu menuWithTitle:url.host children:items];
+        }]);
+}
 // No automatic grants. Mask bits only allow WebKit to ask, independently
 // of OS consent. The user must enable every kind in a combined request.
 - (BOOL)mediaDeclared:(int)mask {
@@ -526,6 +575,7 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
         [view setMicrophoneCaptureState:WKMediaCaptureStateNone completionHandler:nil];
 }
 - (void)resetMedia {
+    ++self.linkGeneration;
     self.mediaPrompts = 0;
     self.mediaDocument = 0;
     [self stopBlockedCapture];
@@ -622,6 +672,10 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
 - (void)detach:(WKWebView *)view {
 #if TARGET_OS_IOS
     self.faviconRequests = NO;
+    if (self.linkLabels) {
+        view.allowsLinkPreview = NO;
+        self.linkLabels = nil;
+    }
     ++self.iconGeneration;
     [self cancelHistorySwipe];
     if (self.historyPan) {

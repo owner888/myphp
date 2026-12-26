@@ -101,7 +101,7 @@ Generated for MyPHP 2.3.7. Do not edit generated declarations. `D\` = `MyPHP\UI\
 Cross-platform window creation options;  Window::flyout() takes FlyoutOptions.
 - `public function __construct(  public ?string $title = null,  public int $width = 800, public int $height = 600, public bool $useContentSize = false,  public int $x = 0, public int $y = 0,  public int $minWidth = 0, public int $minHeight = 0, public int $maxWidth = 0, public int $maxHeight = 0,  public bool $hidden = false,  public bool $frameless = false, public bool $disableResize = false, public bool $disableMove = false, public bool $disableMinimize = false, public bool $disableMaximize = false, public bool $disableClose = false, public bool $disableFullScreen = false, public bool $disableShadow = false, public bool $alwaysOnTop = false, public bool $fullScreen = false,  public bool $maximized = false,  public bool $transparent = false,  public string $backgroundColor = '',  public string $vibrancy = '',  public float $opacity = 1.0,  public ?Window $parent = null, public bool $modal = false,  public bool $panel = false,  public ?Content $content = null,  public ?string $html = null, public ?string $url = null,  public PageOptions $page = new PageOptions(),  public bool $fitContent = false,  public string $stateKey = '',  public string $titleBarStyle = 'default',  public ?array $trafficLightPosition = null,  public bool $hideWindowButtons = false,  public ?\Closure $onAndroidFrame = null, );`
 
-## `MyPHP\Page` (`src/Page.php:75`)
+## `MyPHP\Page` (`src/Page.php:77`)
 The web page a window shows: what it loads, the scripts it runs, its developer tools and its events; Window::page() returns it, null for a window showing native UI.
 - `public function applyStyle(string $styleId, string $css): void;` — Upserts or removes an isolated CSS stylesheet by ID in the main frame (zero native bridge).
 - `public function canGoBack(): bool;`
@@ -157,6 +157,7 @@ The web page a window shows: what it loads, the scripts it runs, its developer t
 - `public function setContentRules(?ContentRules ...$rules): void;`
 - `public function setFileSelectionHandler(?Closure $fn): void;`
 - `public function setFormResubmissionPrompt(string $message, string $cancel, string $send): bool;` — Isolated iOS: ask before WebKit resends a POST. Without a prompt resubmissions are refused.
+- `public function setLinkMenu(string $open, string $newTab, string $background, string $copy): bool;` — Isolated iOS: opt into a host-owned HTTPS link menu with localized labels. Selection only emits linkAction.
 - `public function setManagePasswordsHandler(?Closure $fn): void;` — Receives Chromium's "Manage passwords..." action from the native autofill popup. The handler receives the current page URL. No-op on non-Chromium engines.
 - `public function setMediaCapturePrompts(int $context, bool $camera, bool $microphone): bool;` — After explicit user action, change Block to Ask (or back) on the current document. Use the context from mediaCapturePrompts(); false if unsupported or stale.
 - `public function setPasswordPromptHandler(?Closure $fn): void;`

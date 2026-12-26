@@ -144,6 +144,9 @@ try {
     check(!$frontend->setFormResubmissionPrompt('Repeat?', 'Cancel', 'Send'), 'no repost policy on trusted frontend');
     check(!$page->setFormResubmissionPrompt("Repeat?\0x", 'Cancel', 'Send'), 'no truncated warning');
     check(!$page->setFormResubmissionPrompt('Repeat?', 'Cancel', ' Cancel '), 'distinct repost choices required');
+    check(!$frontend->setLinkMenu('A', 'B', 'C', 'D'), 'link actions are isolated only');
+    check(!$page->setLinkMenu('Open', 'New', 'New ', 'Copy'), 'no duplicate link action labels');
+    check(!$page->setLinkMenu('Open', 'New', "A\0B", 'Copy'), 'no truncated link labels');
     $hop = 'https://example.invalid/final';
     check(!($wk->onNavigate)($hop, false, false, false), 'no previous origin for a document action');
     check(($wk->onNavigate)($hop, false, false, false, true), 'native-validated server hop before the first commit');
@@ -268,6 +271,13 @@ try {
     $removeOffer();
     $event($link);
     same([[$link[2], true]], $offers->getArrayCopy(), 'only a current native refusal can offer a link for review');
+    $actions = new \ArrayObject();
+    $removeAction = $page->on('linkAction', static function (string $url, string $command) use ($actions): void {
+        $actions[] = [$url, $command];
+    });
+    $chosen = ['linkAction', $link[1], $link[2], 'background'];
+    $event($chosen);
+    same([], $actions->getArrayCopy(), 'no selection during a load');
     $previous = 'https://previous.invalid/page';
     check(!($wk->onNavigate)($previous, false, false, false), 'document cannot choose another origin from history');
     check(($wk->onNavigate)($previous, false, false, false, true), 'native target may return to a different origin');
@@ -280,6 +290,14 @@ try {
     $event(['title', 'Test']);
     $event(['state', false, true, false]);
     $event(['finish']);
+    WebKit::dispatch(1, false, json_encode($chosen));
+    $event(['linkAction', $previous, $link[2], 'open']);
+    $event(['linkAction', $link[1], 'file:///invalid', 'copy']);
+    $event(['linkAction', $link[1], $link[2], 'unknown']);
+    $event($chosen);
+    $removeAction();
+    $event($chosen);
+    same([[$link[2], 'background']], $actions->getArrayCopy(), 'only a current native selection reaches linkAction');
     $event(['address', 'https://example.invalid/#next']);
     $event(['fail', 'https://example.invalid/other', -1200, 'TLS', 'NSURLErrorDomain']);
     $event(['fail', 'about:blank', -1200, 'Other', 'OtherDomain']);

@@ -1356,6 +1356,18 @@ void myphp_ios_export_download(int page_id, const char *target) {
     });
 }
 
+void myphp_ios_link_menu(int page_id, const char *open, const char *new_tab, const char *background, const char *copy) {
+    NSArray *labels = @[@(open), @(new_tab), @(background), @(copy)];
+    dispatch_async(dispatch_get_main_queue(), ^{
+        MyphpWebNavigation *nav = g_navigation[@(page_id)];
+        if (!nav.isolated) return;
+        nav.linkLabels = labels;
+        // WebKit only asks its public context-menu delegate with this
+        // interaction enabled. That delegate supplies no preview provider.
+        nav.mediaView.allowsLinkPreview = YES;
+    });
+}
+
 void myphp_ios_repost_prompt(int page_id, const char *message, const char *cancel, const char *send) {
     NSString *body = @(message), *negative = @(cancel), *positive = @(send);
     dispatch_async(dispatch_get_main_queue(), ^{

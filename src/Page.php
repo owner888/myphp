@@ -49,6 +49,8 @@ use RuntimeException;
  * not to intercept input or authorize actions. On isolated iOS WebKit,
  * blockedLink(string $url, bool $newWindow) reports an already refused
  * HTTPS link. Even scripted clicks can trigger it. Require user review.
+ * linkAction(string $url, string $action) reports a selected native iOS link menu command
+ * (open, new, background or copy). Check the destination and selected tab before acting.
  * downloadLink(string $url) reports a cancelled same-origin download link.
  * downloadExported(string $result, ...$details) reports saved, deferred, cancel or fail on iOS.
  * A saved export also supplies a generated basename and byte count, never a destination path.
@@ -100,6 +102,7 @@ final class Page
         'focus',
         'mouseDown',
         'blockedLink',
+        'linkAction',
         'downloadLink',
         'downloadExported',
         'securityChanged',
@@ -1290,6 +1293,17 @@ final class Page
         );
     }
 
+    /** Isolated iOS: opt into a host-owned HTTPS link menu with localized labels. Selection only emits linkAction. */
+    public function setLinkMenu(string $open, string $newTab, string $background, string $copy): bool
+    {
+        return (
+            !$this->destroyed
+            && $this->untrusted
+            && $this->web instanceof Platform\iOS\Page
+            && $this->web->setLinkMenu($open, $newTab, $background, $copy)
+        );
+    }
+
     /** Isolated iOS: ask before WebKit resends a POST. Without a prompt resubmissions are refused. */
     public function setFormResubmissionPrompt(string $message, string $cancel, string $send): bool
     {
@@ -1913,6 +1927,7 @@ final class Page
             $w->onFavicon = fn(string $url, string $png) => $this->emit('faviconChanged', $url, $png);
             $w->onSecurity = fn(string $url, bool $secure) => $this->emit('securityChanged', $url, $secure);
             $w->onBlockedLink = fn(string $url, bool $new) => $this->emit('blockedLink', $url, $new);
+            $w->onLinkAction = fn(string $url, string $action) => $this->emit('linkAction', $url, $action);
             $w->onDownloadLink = fn(string $url) => $this->emit('downloadLink', $url);
             $w->onDownloadProgress = fn(DownloadProgress $progress) => $this->emit('downloadProgress', $progress);
             $w->onExport = fn(string $result, ...$details) => $this->emit('downloadExported', $result, ...$details);

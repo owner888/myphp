@@ -51,6 +51,7 @@ final class Page implements Platform\Page
     public ?Closure $onGone = null;
     public ?Closure $onMouseDown = null;
     public ?Closure $onBlockedLink = null;
+    public ?Closure $onLinkAction = null;
     public ?Closure $onDownloadLink = null;
     public ?Closure $onExport = null;
     public ?Closure $onDownloadProgress = null;
@@ -198,6 +199,20 @@ final class Page implements Platform\Page
                     } else {
                         $page->onExport?->__invoke($event[1]);
                     }
+                }
+                break;
+            case 'linkAction':
+                if (
+                    !$page->terminated
+                    && !$page->loading
+                    && $page->isolated
+                    && $page->url === ($event[1] ?? null)
+                    && is_string($event[2] ?? null)
+                    && strlen($event[2]) <= 4096
+                    && str_starts_with($event[2], 'https://')
+                    && in_array($event[3] ?? null, ['open', 'new', 'background', 'copy'], true)
+                ) {
+                    $page->onLinkAction?->__invoke($event[2], $event[3]);
                 }
                 break;
             case 'blockedLink':
@@ -380,6 +395,29 @@ final class Page implements Platform\Page
                     'microphone' => (bool) ($mask->cdata & 2),
                 ] : null
         );
+    }
+
+    public function setLinkMenu(string $open, string $newTab, string $background, string $copy): bool
+    {
+        if (!$this->isolated || $this->closed) {
+            return false;
+        }
+        $labels = [$open, $newTab, $background, $copy];
+        foreach ($labels as $label) {
+            if (
+                trim($label) === ''
+                || strlen($label) > 256
+                || str_contains($label, "\0")
+                || !preg_match('//u', $label)
+            ) {
+                return false;
+            }
+        }
+        if (count(array_unique(array_map('trim', $labels))) !== 4) {
+            return false;
+        }
+        iOS::ffi()->myphp_ios_link_menu($this->id, ...$labels);
+        return true;
     }
 
     public function setFormResubmissionPrompt(string $message, string $cancel, string $send): bool

@@ -10452,6 +10452,21 @@ policy: test the predicate separately and still require real redirect and
 attachment checks before qualifying websites. No app bundle or TLS trust
 exceptions are part of the test.
 
+## A selected link command, not implicit navigation (IOS-WK-62)
+
+`setLinkMenu` opts one isolated page into the public WebKit context-menu
+interaction. `WKContentViewInteraction.mm` registers it under
+`allowsLinkPreview` and may fall back to data detectors for a nil
+configuration. For link callbacks always return a configuration, no
+destination preview provider, and ignore suggested actions. A short
+HTTPS host labels the menu. Only a selected UIKit action emits a native
+event. Recheck the current item, committed address, scene, ticket and
+one-shot generation at selection. No JS message channel, clipboard write
+or loading in this delegate. The app must validate the URL and active
+workspace too. The file-export trust check is not a URL-action predicate:
+27.2 reported nil serverTrust on an HTTPS page. TLS, lock indication,
+permission, file and navigation policies remain independent and unchanged.
+
 ## Do not move the WebKit accessibility origin during a swipe (IOS-WK-61)
 
 iPadOS 27.2 sometimes retained a link's last translated coordinates in

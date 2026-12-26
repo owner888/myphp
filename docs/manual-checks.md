@@ -375,6 +375,7 @@ Hold a partial drag: only the document moves. Check cancellation, commit, reject
 
 After cross-origin Back or Forward to a scrolled page, reload immediately. On both iOS 26 and 27 check the original section, new document state and observer cleanup; a document selecting manual scroll restoration must remain in control.
 After cancelling a slow pan over a link, confirm its accessibility frame returns to its pre-drag position as well as checking the rendered page. Verify both ordinary and private workspaces.
+On iPad call `setLinkMenu` on an isolated page. Long press a same-site and off-site link. Confirm the hostname and four localized actions, no destination preview, no change before a choice, and that text selection, scrolling and zoom still work. Dismiss or change pages before selecting and check stale actions do nothing.
 
 Show a two-button message with Delete at index 0 and Cancel at 1. Verify native destructive styling and preferred Cancel, tap both on separate runs, check the original indices, then try Return and Escape with a hardware keyboard.
 
