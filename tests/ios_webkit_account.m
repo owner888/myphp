@@ -18,7 +18,7 @@ static void until(BOOL (^ready)(void), NSString *label) {
 @property(nonatomic, strong) WKWebView *view;
 @property(nonatomic) int finishes, denials, posts;
 @property(nonatomic) BOOL simulatedScene;
-@property(nonatomic) BOOL authorizing;
+@property(nonatomic) BOOL authorizing, refusesReturn;
 @end
 @implementation AccountPage
 - (instancetype)initWithStore:(WKWebsiteDataStore *)store {
@@ -40,7 +40,7 @@ static void until(BOOL (^ready)(void), NSString *label) {
             dispatch_async(dispatch_get_main_queue(), ^{ [weak decide:[event[1] intValue] allow:YES]; });
         }
         if ([kind isEqual:@"finish"]) weak.finishes++;
-        check(![kind isEqual:@"fail"] && ![kind isEqual:@"gone"] && ![kind isEqual:@"blockedLink"], @"ordinary form transition");
+        check((weak.refusesReturn || ![kind isEqual:@"fail"]) && ![kind isEqual:@"gone"] && ![kind isEqual:@"blockedLink"], @"ordinary form transition");
     };
     return self;
 }
@@ -157,6 +157,17 @@ int main(int argc, char **argv) { @autoreleasepool {
     [second submit:@"document.forms[0].requestSubmit()" title:@"Login"];
     [first visit:url title:@"Login"];
     puts("PASS: two-host authorization redirect, mismatched state and denial, code return, isolated session and logout");
+    for (NSString *flow in @[@"off", @"replay", @"third", @"consent"]) {
+        first.allowsFormReturn = ![flow isEqual:@"off"];
+        NSURL *start = [NSURL URLWithString:[@"/form/" stringByAppendingString:flow] relativeToURL:url].absoluteURL;
+        [first visit:start title:@"Login"];
+        BOOL allowed = [flow isEqual:@"consent"] && !web_ios26();
+        first.refusesReturn = !allowed;
+        [first submit:@"document.forms[0].requestSubmit()" title:allowed ? @"Member" : nil];
+        [second visit:url title:allowed ? @"Member" : @"Login"];
+        first.refusesReturn = NO;
+    }
+    puts("PASS: provider-local POST, default refusal, foreign target and 307 refusal, identity-gated 303 return");
     for (AccountPage *page in @[first, second, separate]) [page detach:page.view];
     puts("PASS: loopback sign-in, failed attempt, form POST/303, HttpOnly across tabs, isolated store, logout and foreign form refusal");
     return 0;

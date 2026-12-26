@@ -203,6 +203,8 @@ UI-DRAG-01 / AGC-271: Use the final tracked lift position on touch releases, not
 UI-POPOVER-01 / AGC-267: in-window touch popover; verified opening,
 outside dismissal and private workspace round-trip on 26.0 and 27.2.
 
+IOS-WK-67 / AGC-330: Separate provider form return opt-in; controlled POST/303 back on iPadOS 27.2, no cross-origin POST or third site. No iOS 26 form-navigation identity or live provider verification.
+
 IOS-WK-66 / AGC-329: iPadOS 27.2 one-shot related window; 26.0 no grant. Scripted and native close in installed app, opener and foreign refusal in loopback. Not cross-provider sign-in or payment approval.
 
 IOS-WK-65 / AGC-326: Two-host loopback authorization code return for a pre-authorized session on 26.0/27.2. No provider, credential or token exchange test.

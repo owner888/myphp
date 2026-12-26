@@ -85,6 +85,7 @@ final class Page implements Platform\Page
         bool $swipeNavigation = false,
         bool $swipeNavigationHost = false,
         bool $allowsCrossOriginRedirects = false,
+        bool $allowsFormReturn = false,
     ) {
         if ($allowsFileUploads && !$isolated) {
             throw new Platform\Unsupported('File upload requires isolation');
@@ -120,6 +121,9 @@ final class Page implements Platform\Page
         }
         if ($isolated && $allowsCrossOriginRedirects) {
             iOS::ffi()->myphp_ios_allow_cross_redirects($this->id);
+            if ($allowsFormReturn) {
+                iOS::ffi()->myphp_ios_allow_form_return($this->id);
+            }
         }
         if ($isolated && $swipeNavigation) {
             iOS::ffi()->myphp_ios_enable_history_swipes($this->id);

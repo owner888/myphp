@@ -10452,6 +10452,18 @@ policy: test the predicate separately and still require real redirect and
 attachment checks before qualifying websites. No app bundle or TLS trust
 exceptions are part of the test.
 
+## Provider-local form and a single return (IOS-WK-67)
+
+A host command ending one origin away may remember its initial origin
+only (no path, query or fragment). With separate opt-in the landing
+page's first same-origin main-frame form POST can return through a
+bodyless GET redirect to that exact origin. Require the provisional
+WKNavigation throughout, clear on replacement or completion, consume
+on approval, and do not carry the grant into history. WebKit keeps
+`FormSubmitted` on the 303 and the following GET, unlike a direct URL
+load. The iOS 26 request label cannot identify an HTML form submission.
+Never copy the form or infer authentication success.
+
 ## Related windows are document-scoped (IOS-WK-66)
 
 A new URL load cannot reconstruct an opener. Like Chromium iOS

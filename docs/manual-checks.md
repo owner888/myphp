@@ -378,6 +378,8 @@ After cancelling a slow pan over a link, confirm its accessibility frame returns
 On iPad call `setLinkMenu` on an isolated page. Long press a same-site and off-site link. Confirm the hostname and four localized actions, no destination preview, no change before a choice, and that text selection, scrolling and zoom still work. Dismiss or change pages before selecting and check stale actions do nothing.
 Check that an isolated iOS 27+ page can open one same-origin scripted window after explicit approval. Verify the host, native and scripted close, second attempt, foreground loss and a foreign destination. No option on iOS 26.
 
+Use two controlled origins to exercise a local form POST and a 303 GET back to the starting site on iOS 27+. Require default, 26, third-site and 307 refusal. Never enter real credentials.
+
 Check a direct HTTPS redirect to a different host with `allowsCrossOriginRedirects` off, on and vetoed by `willNavigate`. Check final history and verify that clicking an unrelated cross-origin link still needs review.
 
 Use a controlled HTTPS user-agent echo. Set a mobile preference, reload, compare to desktop, then clear it. Verify independent tabs do not inherit another profile’s host choices. Repeat the script-policy and native navigation veto probes on both iOS baselines.

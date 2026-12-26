@@ -39,6 +39,8 @@ class Handler(BaseHTTPRequestHandler):
         target = '/sign-out' if member else '/sign-in'
         body = f'<!doctype html><title>{title}</title><form method="post" action="{target}">{fields}<button>Submit</button></form>'.encode()
         self.send_response(200)
+        if self.path.startswith('/consent/'):
+            self.send_header('Set-Cookie', 'return_flow=' + self.path.split('/')[-1] + '; Path=/; HttpOnly')
         self.send_header('Content-Type', 'text/html')
         self.send_header('Content-Length', str(len(body)))
         self.send_header('Cache-Control', 'no-store')
@@ -46,6 +48,18 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_POST(self):
+        if self.path == '/sign-in' and self.server.server_port == b:
+            size = int(self.headers.get('Content-Length', '0'))
+            if not 0 < size <= 100 or self.rfile.read(size) != b'user=demo&pw=':
+                return self.send_error(400)
+            flow = self.headers.get('Cookie', '').removeprefix('return_flow=')
+            requests.append((b, self.path, flow))
+            self.send_response(307 if flow == 'replay' else 303)
+            dest = f'127.0.0.1:{b if flow == "third" else a}'
+            self.send_header('Location', f'http://{dest}/callback?code=fixture&state=demo')
+            self.send_header('Content-Length', '0')
+            self.end_headers()
+            return
         if self.path == '/multipart':
             length = int(self.headers.get('Content-Length', '0'))
             if not 0 < length < 131072:
@@ -86,6 +100,17 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_GET(self):
+        if self.path.startswith('/form/') and self.server.server_port == a:
+            requests.append((a, self.path))
+            self.send_response(302)
+            self.send_header('Set-Cookie', 'flow_state=demo; Path=/; HttpOnly; SameSite=Lax')
+            self.send_header('Location', f'http://localhost:{b}/consent/' + self.path.split('/')[-1])
+            self.send_header('Content-Length', '0')
+            self.end_headers()
+            return
+        if self.path.startswith('/consent/') and self.server.server_port == b:
+            requests.append((b, self.path))
+            return self.account('Login')
         path = urlsplit(self.path).path
         if path.startswith(('/begin/', '/authorize/', '/callback')):
             port = self.server.server_port
@@ -405,6 +430,12 @@ with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as origin, ThreadingHTTPServ
         flows += [(a, '/begin/' + flow), (b, '/authorize/' + flow), (a, '/callback')]
         flows += [(a, '/account', flow == 'approved')] * 2
     flows += [(a, '/account', False), (a, '/sign-out', True), (a, '/account', False), (a, '/account', False)]
+    for flow in ('off', 'replay', 'third', 'consent'):
+        flows += [(a, '/form/' + flow), (b, '/consent/' + flow), (b, '/sign-in', flow)]
+        allowed = not legacy and flow == 'consent'
+        if allowed:
+            flows += [(a, '/callback'), (a, '/account', True)]
+        flows.append((a, '/account', allowed))
     if requests != [(a, '/account', False), (a, '/sign-in', False), (a, '/sign-in', False), (a, '/sign-in', False),
                     (a, '/account', True), (a, '/account', True), (a, '/account', False),
                     (a, '/sign-out', True), (a, '/account', False), (a, '/account', False)] + flows:

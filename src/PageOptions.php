@@ -90,5 +90,7 @@ final class PageOptions
         public bool $swipeNavigationHost = false,
         /** Isolated iOS only: allow up to eight HTTPS origin changes on a host URL load, subject to willNavigate. */
         public bool $allowsCrossOriginRedirects = false,
+        /** Isolated iOS 27+ only: allow a provider's own form to redirect by GET back to the direct load's origin. Requires allowsCrossOriginRedirects. */
+        public bool $allowsFormReturn = false,
     ) {}
 }

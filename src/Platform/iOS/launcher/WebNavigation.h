@@ -35,6 +35,10 @@ typedef struct {
 @property(nonatomic) BOOL allowsCrossOriginRedirects;
 @property(nonatomic, weak) WKNavigation *redirectCommand;
 @property(nonatomic) NSUInteger originChanges;
+@property(nonatomic) BOOL allowsFormReturn;
+@property(nonatomic, copy) NSURL *entryOrigin;
+@property(nonatomic, copy) NSURL *returnOrigin;
+@property(nonatomic, weak) WKNavigation *returnCommand;
 @property(nonatomic, strong) WKNavigation *starting;
 @property(nonatomic, copy) NSString *requestLabel;
 @property(nonatomic, copy) NSString *provisionalLabel;
@@ -482,6 +486,10 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
 #endif
     void (^reply)(WKNavigationActionPolicy) = self.pending;
     self.pending = nil;
+    if (!allow && self.returnCommand) {
+        self.returnCommand = nil;
+        self.returnOrigin = nil;
+    }
     if (allow) self.approved = self.candidate;
     else if (self.starting && !self.requested) [self retire:self.starting];
     else if (!self.provisional) {
@@ -658,6 +666,9 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
 }
 #endif
 - (void)supersede {
+    self.entryOrigin = nil;
+    self.returnOrigin = nil;
+    self.returnCommand = nil;
 #if TARGET_OS_IOS
     [self cancelHistorySwipe];
     [self resetMedia];
@@ -759,6 +770,11 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
     if (self.isolated && self.allowsCrossOriginRedirects) {
         self.redirectCommand = navigation;
         self.originChanges = 0;
+#if TARGET_OS_IOS
+        if (navigation && self.allowsFormReturn && web_isolated_urls_available() && !self.scriptless) {
+            self.entryOrigin = [NSURL URLWithString:@"/" relativeToURL:url].absoluteURL;
+        }
+#endif
     }
     if (self.isolated) {
         self.starting = navigation;
@@ -993,6 +1009,10 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
         self.historyContinuation = nil;
         self.historyItem = nil;
     }
+    if (navigation != self.returnCommand) {
+        self.returnOrigin = nil;
+        self.returnCommand = nil;
+    }
     self.provisional = navigation;
 #if TARGET_OS_IOS
     [self resetMedia];
@@ -1007,7 +1027,14 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
     }
 }
 - (void)endProvisional:(WKNavigation *)navigation {
-    if (navigation == self.redirectCommand) self.redirectCommand = nil;
+    if (navigation == self.redirectCommand) {
+        self.redirectCommand = nil;
+        self.entryOrigin = nil;
+    }
+    if (navigation == self.returnCommand) {
+        self.returnOrigin = nil;
+        self.returnCommand = nil;
+    }
     if (navigation && navigation == self.starting) {
         self.starting = nil;
         self.historyItem = nil;
@@ -1144,8 +1171,11 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
     }
     // WebKit asks about a server hop BEFORE didReceiveServerRedirect. Pin it
     // to the approved load, never to the page that happens to be visible.
+    // WebKit keeps FormSubmitted on a 303 GET and subsequent server hops.
+    BOOL formHop = navigation && navigation == self.returnCommand
+        && action.navigationType == WKNavigationTypeFormSubmitted && [action.request.HTTPMethod isEqual:@"GET"];
     BOOL redirect = self.provisional && (navigation == self.provisional || labelledHop)
-        && action.navigationType == WKNavigationTypeOther && web_https(self.provisionalOrigin);
+        && (action.navigationType == WKNavigationTypeOther || formHop) && web_https(self.provisionalOrigin);
     // Without a matching navigation identity require both origins. For a
     // base-less document refuse even fragment links synchronously: a deferred
     // veto may arrive too late. Only reload can reissue the local HTML.
@@ -1154,12 +1184,26 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
     // A direct host GET can change origins only after policy approves this
     // exact hop. A script navigation, form, reload or history is not that GET.
     BOOL cross = self.provisionalOrigin && !web_origin(url, self.provisionalOrigin);
-    BOOL eligible = redirect && self.allowsCrossOriginRedirects && self.redirectCommand == self.provisional
-        && self.originChanges < 8 && web_https(url) && [action.request.HTTPMethod isEqual:@"GET"];
+    BOOL returning = navigation && navigation == self.returnCommand && web_origin(url, self.returnOrigin);
+    BOOL eligible = redirect && self.allowsCrossOriginRedirects && web_https(url)
+        && [action.request.HTTPMethod isEqual:@"GET"] && !action.request.HTTPBody && !action.request.HTTPBodyStream
+        && (returning || (self.redirectCommand == self.provisional && self.originChanges < 8));
     if (self.requested || (cross && !eligible)
         || ((redirect || history) ? self.stopped : !documentAction)) {
         reply(WKNavigationActionPolicyCancel);
         return;
+    }
+    // A provider reached by a single host redirect may submit to itself.
+    // Only its first main-frame form navigation may then return via GET to
+    // the initiating origin. No cross-site POST, inferred identity or replay.
+    if (self.returnOrigin && !self.provisional) {
+        WKSecurityOrigin *source = action.sourceFrame.securityOrigin;
+        if (navigation && !self.returnCommand && action.navigationType == WKNavigationTypeFormSubmitted
+            && action.sourceFrame.mainFrame && action.sourceFrame.webView == view
+            && [source.protocol isEqual:self.committed.scheme] && [source.host isEqual:self.committed.host]
+            && source.port == self.committed.port.integerValue && [action.request.HTTPMethod isEqual:@"POST"]
+            && web_origin(url, self.committed)) self.returnCommand = navigation;
+        else self.returnOrigin = nil;
     }
     // The existing willNavigate callback can narrow, never expand, native policy.
     // At most one outstanding main-frame decision. No reentry into PHP.
@@ -1169,9 +1213,11 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
         self.pending = ^(WKNavigationActionPolicy policy) {
             MyphpWebNavigation *owner = weak;
             if (policy == WKNavigationActionPolicyAllow && command == owner.provisional
-                && command == owner.redirectCommand && !owner.stopped) {
+                && !owner.stopped && (returning ? command == owner.returnCommand && web_origin(url, owner.returnOrigin)
+                                                : command == owner.redirectCommand)) {
                 owner.provisionalOrigin = url;
-                owner.originChanges++;
+                if (returning) owner.returnOrigin = nil;
+                else owner.originChanges++;
                 reply(policy);
             } else reply(WKNavigationActionPolicyCancel);
         };
@@ -1225,7 +1271,10 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
 }
 - (void)webView:(WKWebView *)view didCommitNavigation:(WKNavigation *)navigation {
     if (navigation && [self.retired containsObject:navigation]) return;
+    NSURL *back = navigation && navigation == self.redirectCommand && self.originChanges == 1
+        && !web_origin(view.URL, self.entryOrigin) ? self.entryOrigin : nil;
     [self endProvisional:navigation];
+    self.returnOrigin = back;
     self.departing = nil;
     self.restoredItem = nil;
     if (navigation != self.revisit) self.revisit = nil;
