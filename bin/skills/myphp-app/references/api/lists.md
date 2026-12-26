@@ -94,8 +94,8 @@ How a table's rows are sorted: by the column whose id is $column, ascending unle
 - `public function __construct( public readonly string $column, public readonly bool $descending = false, );`
 
 ## `MyPHP\UI\Declarative\ScrollViewProxy` (`src/UI/Declarative/ScrollViewProxy.php:10`)
-What a ScrollViewReader gives its content, as SwiftUI's ScrollViewProxy: scrollTo($id) brings the row of that id of the ListView inside into view.
-- `public function scrollTo(int|string $id, ?\UnitPoint $anchor = null): void;` — Scrolls the ListView inside to the row of $id, gliding there: at $anchor (top, center, bottom) of it, or only into view when null.
+What a ScrollViewReader gives its content, as SwiftUI's ScrollViewProxy: scrollTo($id) reveals a keyed view in a ScrollView or a row in a ListView.
+- `public function scrollTo(int|string $id, ?\UnitPoint $anchor = null): void;` — Shows the view of $id with minimal scrolling. A ListView also accepts $anchor (top, center, bottom).
 
 ## `MyPHP\UI\Declarative\ScrollPosition` (`src/UI/Declarative/ScrollPosition.php:12`)
 Where to scroll a ScrollView, as SwiftUI's ScrollPosition: kept by the app, given to scrollPosition(), told scrollTo(y:) or scrollTo(edge:); the scroll goes there as it is built next.

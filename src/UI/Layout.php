@@ -119,7 +119,11 @@ final class Layout
                 return true;
             }
         }
-        if ($n->w > 0 && ($n->w + 0.5) < max($n->mw, $n->natW) && $n->wrapsAtWidth()) { // narrower than its lines, also by its maxWidth()
+        if (
+            $n->w > 0
+            && ($n->w + 0.5) < max($n->mw, $n->natW)
+            && ($n->wrapsAtWidth() || ($n->kind === Node::RICH && $n->wrapLast && $n->wrapWidth !== null))
+        ) { // narrower than its lines, also by its maxWidth(); a rich text wrapping at its container's last width wraps at the width layout gives it, inside the padding its build did not know yet
             // Its width stays the one it asked unwrapped (its max-content width, its flex base size in a row, as the reference implementation's
             // leafWidths), so the second pass shares the room as the first did and gives it the width it wraps at; only
             // its height follows its lines.
@@ -385,7 +389,7 @@ final class Layout
             $n->mh = $n->fh;
             $n->minMw = $n->single
                 ? $n->minW
-                : ($needsMinW && $n->wrapsAtWidth() ? min($n->fw, $n->minContentWidth()) : $n->fw); // a single-line text shrinks to its min width (and shows an ellipsis), one that wraps to its widest word; other leaves keep their size
+                : ($needsMinW && ($n->wrapsAtWidth() || ($n->kind === Node::RICH && $n->wrapWidth !== null)) ? min($n->fw, $n->minContentWidth()) : $n->fw); // a single-line text shrinks to its min width (and shows an ellipsis), one that wraps (also one wrapping at its container's last width) to its widest word; other leaves keep their size
             // Text and spinner dimensions describe the content inside their insets.
             if ($n->kind === Node::SPINNER || (($n->kind === Node::TEXT || $n->kind === Node::RICH) && !$n->inline)) {
                 $px = $n->padW;
@@ -1232,10 +1236,10 @@ final class Layout
             )
                 ? $cw
                 : (
-                    $k->single || $k->wrapsAtWidth()
+                    $k->single || $k->wrapsAtWidth() || ($k->kind === Node::RICH && $k->wrapWidth !== null)
                         ? min($k->mw, $cw)
                         : ($k->kind === Node::CONTAINER && $k->fw <= 0 ? min($k->mw, max($k->minMw, $cw)) : $k->mw)
-                ); // a text that wraps no wider than the room; a container as wide as its content, within the room down to its least (CSS's fit-content)
+                ); // a text that wraps (also one wrapping at its container's last width) no wider than the room; a container as wide as its content, within the room down to its least (CSS's fit-content)
         }
         return self::clampW($k, $kw, $cw);
     }

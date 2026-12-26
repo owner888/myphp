@@ -2064,7 +2064,7 @@ if (!function_exists('Link')) {
     }
 }
 
-/** ScrollViewReader, as SwiftUI's: the view $content makes, whose ScrollViewProxy scrolls the ListView inside: $proxy->scrollTo($id). */
+/** ScrollViewReader, as SwiftUI's: the view $content makes, whose ScrollViewProxy reveals a ScrollView item or ListView row: $proxy->scrollTo($id). */
 function ScrollViewReader(Closure $content): D\ScrollViewReader
 {
     return new D\ScrollViewReader($content);

@@ -61,25 +61,49 @@ final class AppController implements Platform\AppController
 
     public function newDataStore(DataStoreOptions $opts): DataStore
     {
-        throw new Platform\Unsupported('DataStore not implemented on iOS yet');
+        return $opts->ephemeral ? new EphemeralStore() : new NamedStore($opts->id);
     }
 
-    public function clearBrowsingData(?DataStore $store, int $types): void {}
+    public function clearBrowsingData(?DataStore $store, int $types): void
+    {
+        if ($store instanceof NamedStore && $types === \MyPHP\SiteData::ALL) {
+            $store->clear();
+            return;
+        }
+        $this->rejectStoreAccess($store);
+    }
+
+    private function rejectStoreAccess(?DataStore $store): void
+    {
+        if ($store !== null) {
+            throw new Platform\Unsupported('Direct website data access is unavailable on iOS');
+        }
+    }
 
     public function listCookies(?DataStore $store): array
     {
+        $this->rejectStoreAccess($store);
         return [];
     }
 
-    public function setCookie(?DataStore $store, \MyPHP\Cookie $cookie): void {}
-
-    public function deleteCookie(?DataStore $store, string $name, string $domain, string $path): void {}
-
-    public function clearCookies(?DataStore $store): void {}
-
-    public function compileContentRules(string $id, string $identifier, string $rules): mixed
+    public function setCookie(?DataStore $store, \MyPHP\Cookie $cookie): void
     {
-        return null;
+        $this->rejectStoreAccess($store);
+    }
+
+    public function deleteCookie(?DataStore $store, string $name, string $domain, string $path): void
+    {
+        $this->rejectStoreAccess($store);
+    }
+
+    public function clearCookies(?DataStore $store): void
+    {
+        $this->rejectStoreAccess($store);
+    }
+
+    public function compileContentRules(string $id, string $identifier, string $rules): ContentRuleList
+    {
+        return ContentRuleList::compile($id, $identifier, $rules);
     }
 
     public function showAboutPanel(\MyPHP\AboutPanelOptions $opts): void

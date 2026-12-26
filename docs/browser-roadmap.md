@@ -31,6 +31,281 @@ Tentative public shape, subject to the validation milestone:
 
 `Window::newWebView(new WebViewOptions(url: $url, engine: WebEngine::Chromium))`, followed by the existing declarative `WebView($view)`. No such engine option exists yet. Browser-specific extensions to APIs should be justified by concrete feature needs.
 
+### Separate iPadOS track (IOS-WK-01 / AGC-212)
+
+The shared workspace uses system WebKit on iPad, not desktop CEF. IOS-WK-02 /
+AGC-213: the iPadOS 27.2 offscreen simulator ran real WebKit, PHP Embed and
+the browser's fixture session. Separate stores, absent bridge, popup/download
+and other-origin actions, pending-close cleanup, history in a second offline
+view and a real rejected loopback certificate passed. Keep external navigation
+closed pending packaged iPadOS tests of real requests, redirects and download
+responses, permission prompts, profile lifetime, GUI and device checks.
+IOS-WK-03 / AGC-214: iPadOS simulator stop passed for both a provisional
+loopback HTTPS request and a bundled reload with a PHP reply in flight.
+A superseding reload committed once. Verify stop with the packaged toolbar
+and real redirect chains separately.
+IOS-WK-04 / AGC-215: two-origin HTTP simulator fixture verified initial and
+replacement 302/307 chains, no GET for either cross-origin target or a veto,
+one final commit and recovery. Xcode/iPadOS 27 identity required for the
+positive cases. Trusted HTTPS, older OS versions and packaged runs remain open.
+
+IOS-WK-05 / AGC-216: the extended HTTP fixture logged 15 expected GETs.
+Direct and redirected HTML attachments and unsupported MIME each yielded
+one policy failure and retained DOM/history. Inline HTML and the next chain
+committed. No download service or positive HTTPS validation is implied.
+
+IOS-WK-06 / AGC-217: 24 expected GETs in the expanded simulator HTTP probe.
+Replace a pending redirect or a stalled GET, retry immediately with the same
+URL, reject an attachment replacement and recover. Only the replacement
+may commit or surface its failure. This covers explicit loads before commit,
+not a rollback, older OS versions, positive TLS or packaged address-bar UI.
+
+IOS-WK-07 / AGC-218: same-origin loopback history on iPadOS 27.2 passed in
+one isolated WebKit view. Back/Forward restored live state without a GET.
+Both reloads fetched new documents. A new branch discarded Forward.
+Five GETs in this probe, separate from the 24 navigation-policy requests.
+Not evidence of cross-origin traversal, cache survival after eviction,
+a packaged toolbar or persistent sessions.
+
+IOS-WK-08 / AGC-219: on iPadOS 27.2, explicit Back/Forward between two
+loopback hosts restored settled drafts, heap and offsets. Scripted traversal
+and application vetoes in both directions preserved the document. Each
+history run recorded five GETs. Older systems without identity fail closed.
+Leaving immediately after scrolling can still lose the restored offset.
+Positive HTTPS, packaged controls, eviction and device checks remain open.
+
+IOS-WK-09 / AGC-220: the iPadOS 27.2 simulator now leaves immediately on
+scrollend with no 350 ms dwell. Cross-origin Forward and the following
+reload recovered 1280; Back recovered 640. Manual restoration, veto and
+teardown checks passed. This covers cached pages with unchanged geometry,
+not nonzero stale offsets, rotation, active gestures, eviction or device UI.
+
+IOS-WK-10 / AGC-221: same- and cross-origin cached articles retained the
+center section across 1024×768, 768×1024 and 420×800 view bounds on the
+iPadOS 27.2 simulator. Native pageZoom changed while away for the same origin;
+the cross-origin article was zoomed before departure. No guarantee for
+irregular reflow, pinch zoom, a different process's zoom setting or real
+rotation.
+
+IOS-WK-11 / AGC-222: the iOS PHP Page API now drives native page zoom.
+Simulator Embed checks verified initial and stepped zoom for trusted and
+isolated local documents, actual layout, successive commands, tab isolation,
+reload and reset. Site preferences, cross-process changes, physical gestures
+and packaged UI are separate from this test.
+
+IOS-WK-12 / AGC-223: isolated iOS `Page::findInPageAsync()` uses native
+text ranges and the shared app controls. iPadOS 27.2 simulator Embed
+verified case, Unicode, split markup, count and active index, actual
+scrolling and cancellation. This is not the CEF scroll gate. Visible
+highlights, keyboard routing and interaction in a packaged window remain.
+
+IOS-WK-13 / AGC-224: opt-in simulator Embed loaded the real example.com
+HTTPS document with WebKit defaults. Its committed certificate chain
+verified independently for that host; the untrusted loopback probe failed
+with -1202. No bridge or certificate exception API on isolated views.
+One successful host is not a general browser gate: packaged permissions,
+data lifetime, device checks and older system behavior remain open.
+
+IOS-WK-14 / AGC-225: iPadOS 27.2 loopback checks verified per-view
+nonpersistent storage at the same URL, through reload, sibling close and
+reopen. Nine GETs, four views. Cache Storage missed on all five reloads;
+neither offline availability nor shared profiles are supported by this
+evidence. Embed also checks weak native references after teardown. No
+physical-device, packaged data lifetime or process restart claim.
+
+IOS-WK-15 / AGC-226: iPadOS 27.2 simulator, separate real foreground
+and background WebContent exits. Same page proxy, different process after
+explicit retry. Reissued committed HTML, isolated pending work, kept the
+other view live. The pre-commit case uses a simulated delegate notification.
+Not a guarantee for website history, app termination or device memory pressure.
+
+IOS-WK-16 / AGC-227: iPadOS and iOS 27.2 simulator loopback documents
+exercised camera, microphone, combined capture, geolocation, motion,
+orientation, file selection and popup paths. Checked the WebKit delegate
+and document outcomes separately. No Notification API was present.
+Isolated pages reject non-null permission and popup handlers. No grant UI,
+older OS policy, physical gesture, device or packaged-app consent claim.
+
+IOS-WK-17 / AGC-228: two-port iOS and iPadOS 27.2 simulator controls.
+Without CSP: 12 GETs, including both WebSocket upgrades. Cross-origin
+script executed; unreadable Fetch and XHR responses did not prevent GETs.
+With restrictive fixture CSP: only the main GET, 13 violation reports.
+The synthetic file fetch failed in both runs. No arbitrary-site isolation
+claim. Qualify native resource filtering before considering that gate.
+
+IOS-WK-18 / AGC-229: native WKContentRuleList compilation and per-page
+installation now use the shared ContentRules API. On iPadOS and iOS 27.2,
+12 GETs without filters, one with CSP, one with native rules alone. Embed
+verified first script, replacement, removal, failed update, cache revision,
+handle release and independent trusted and isolated views. Repackage with
+the four new launcher exports. Not yet qualified for external websites,
+older OS releases, packaged persistence or physical devices.
+
+IOS-WK-19 / AGC-230: selective rule tests, no runtime changes. iOS and
+iPadOS 27.2 simulators recorded 18 → 11 GETs with a single origin exception,
+including 2 → 0 upgrades. The redirected script never reached the other
+port under filtering. One GET served three allowed executions across a
+deny/re-allow cycle. Explicit iPadOS HTTPS root Fetch: 200, TypeError,
+200. No evidence for DNS resolution boundaries or in-flight cancellation.
+Packaged, older OS and physical device checks remain open.
+
+IOS-WK-20 / AGC-231: dual-stack loopback probes only, no runtime changes.
+On iPadOS and iOS 27.2, the same port served 3 unfiltered script requests,
+one for each exact host exception and none offline. Browser Embed checked
+12 denials on iPadOS. WKWebView does not require local network access
+(TN3179). This does not qualify resolved IP policy, LAN traffic, native
+app permissions on hardware or packaged operation. The cached simulator
+PHP stream build lacks getaddrinfo; the probe uses a test-only IPv6 socket.
+
+IOS-WK-21 / AGC-232: fixed iOS PHP Embed stream resolution, not WebKit
+network policy. Local arm64 PHP 8.5.12 simulator and device builds and
+archive checks passed. iOS and iPadOS 27.2 simulator TCP round trips
+passed for 127.0.0.1, [::1] and localhost. Replaces the IOS-WK-20 native
+listener shim. Release assets, app repackaging and hardware tests pending.
+
+IOS-WK-22 / AGC-233: isolated URL loads now require iOS and SDK 27+,
+without changing the deployment target or trusted app frontends. On
+27.2 simulators, reduced SDK paths (18.3, 18.4 and 26) rejected HTTPS
+before loadRequest. iPad Embed confirmed local reload after a refusal
+and recovery after pre-commit loss. Actual older SDKs/OSes, packaged
+behavior and hardware still pending. Rebuild the launcher, not PHP.
+
+UI-SPLIT-03 / AGC-244: compact list retains private workspace actions after Back. Headless only; verify touch and appearance in a real window.
+
+UI-ALERT-01 / AGC-316: Matched iOS launcher and PHP bridge required. Observed both action styles and original-index callbacks on iPadOS 26.0 and 27.2 simulators.
+
+UI-SCROLL-03 / AGC-313: Measured list height limits the number of rendered rows after initial layout. Both iPad simulators passed 13- and 81-item grids. Headless timings are not device frame rates.
+
+UI-DRAG-03 / AGC-312: Window-local `draggable(value:)` separates a swipe from a held drag on both iPad simulators. Short list build cost still tracks window height.
+
+UI-MENU-02 / AGC-310: 26.0/27.2 iPad simulator, the final menu frame removes the preview and action nodes after deleting a folder.
+
+UI-DRAG-02 / AGC-309: iPadOS 26.0 and 27.2 simulator sidebar grips followed the scrolled content. No system transfer required. Native cancellation on hardware pending.
+
+UI-TAP-01 / AGC-306: 26.0/27.2 iPad simulators each closed eleven tabs in five successive foreground cycles using ordinary taps. Repackage iOS with the updated launcher and matching sources.
+
+UI-SCROLL-02 / AGC-300: 26.0/27.2 iPad simulators passed a vertical pan starting between rows of a wheel-enabled sidebar. Preserve explicit reorder drags.
+
+UI-SCROLL-01 / AGC-298: 26.0 and 27.2 iPad simulators revealed an inserted Space by ID. A horizontal strip in a pinned sidebar inset scrolls without switching Spaces. Plain ScrollView supports built targets with no explicit anchor; virtual rows still use ListView.
+
+UI-STACK-01 / AGC-295: 375 pt iPad stack kept Back at 44×44 on 26.0 and 27.2 with secondary page operations in More. No new API.
+
+UI-INSETS-01 / AGC-279: AGC-279 installed 26.0/27.2 simulators: Back starts at +53 pt, list and reselect work; full-size sidebar returns. Hardware unverified.
+
+IOS-DIALOG-01 / AGC-282: Installed 26.0/27.2: rename persisted across process restart. Nested edit menu was disabled; validation UI needs its own test. No login dialog support.
+
+UI-MENU-01 / AGC-282b: Headless checked two levels, Back, original row and exactly-once dispatch. iPadOS installed test follows Edit Pinned Page into its URL validator. Android device unchecked.
+
+IOS-KEY-01 / AGC-285: Headless active/withdrawn bindings, and installed simulator key synthesis on 26.0 and 27.2. Cold-first event on 26 and hardware unqualified.
+
+UI-DRAG-01 / AGC-271: Use the final tracked lift position on touch releases, not a stale move or cleared hover coordinate.
+
+UI-POPOVER-01 / AGC-267: in-window touch popover; verified opening,
+outside dismissal and private workspace round-trip on 26.0 and 27.2.
+
+IOS-WK-61 / AGC-320: Presentation-only translation avoids a stale link frame after visible rollback. Real link frames returned within 1 pt in three modes per iPad simulator. No physical VoiceOver claim.
+
+IOS-WK-60 / AGC-319: Immediate reload after cross-origin restoration now handles a late native reset on 27.2 too. Both full native simulator runs and ten additional 27.2 cross-origin trials passed including manual opt-out and observer cleanup. Not hardware qualification.
+
+IOS-WK-59 / AGC-318: Interactive document drag, rebound, commit fade and opt-in hostname feedback passed on 26.0/27.2 simulators. No document snapshots. A separate immediate reload after cross-origin restoration failed twice on 27.2.
+
+IOS-WK-58 / AGC-317: Opt-in page-local host swipes passed 26.0/27.2 simulators. Script denial and host veto retained. One 27.2 reload-offset miss passed on a full rerun; physical touch, RTL and interactive preview not qualified.
+
+IOS-WK-57 / AGC-287: Simulator-only load barrier snapshot complements idle sampling. 24 distinct WebViews, associated delegates and ephemeral stores released on 26.0/27.2. No application ABI change.
+
+IOS-WK-56 / AGC-273: **e2b25d78 baseline:** file selection originally timed out on both installed previews. 26.0/27.2 cancellation and local file selection verified. Loopback multipart tests use deferred callbacks; no external form submitted.
+
+IOS-WK-55 / AGC-272: **9cce8692 baseline:** reproduced missing source and zero receipts on 26.0/27.2. Local Files now has exactly 14 expected bytes and one completed receipt after cancel and retry. Offscreen delayed presenter and rollback tests passed.
+
+IOS-WK-54 / AGC-266: **On f14fab38:** installed iPad 26.0/27.2 tests tapped a suggestion over WebKit then a real IANA link. Desktop untouched. The separate mobile popover window issue remains.
+
+IOS-WK-53 / AGC-264: **On 8406c5c2:** iPad 26.0 and 27.2 ad hoc simulator app screenshots black before, legible after. Zoom fixture checked all four isolated/trusted and opaque/transparent combinations on both.
+
+IOS-WK-52 / AGC-263: **On a67ca4be:** 26.0/27.2 verified filename, bytes, field, order, 303 and no cross-port body. Disabled upload did not present. Files presentation, providers and protected paths remain device checks.
+
+IOS-WK-51 / AGC-262: **On 7d2bde83:** both iPad simulators reproduced duplicate POST. WebKit now sent no repeat on default refusal, ineligible scene, cancel, hiding or stale reply; only one repeat on simulated explicit Send. Real UIKit taps and signed HTTPS form pending.
+
+IOS-WK-50 / AGC-261: **On b9aecbb9:** 26.0 and 27.2 accepted a failed then successful form attempt, followed a same-origin 303, shared an HttpOnly cookie only within one store, signed out and denied a foreign form. Embedded Secure HttpOnly group removal verified. No real service or account tested.
+
+IOS-WK-49 / AGC-260: **On 9218a54a:** 26.0/27.2 real request construction, simulated launch, 256 MiB staged, 64 MiB partial with 256 KiB system progress, cancellation and stale grant refusal. No real scheduler grant, signed background duration or Live Activity tested.
+
+IOS-WK-48 / AGC-259: **On b325a728:** 26.0/27.2 independent simulator processes requested bytes=262144- after restart and verified 1 MiB. Changed validator, tampering, expiry and clear checked. The CLI initially crashed removing a test store without a WebKit run loop; initialize an ephemeral view first (CGRectZero also needed a different link, use CGRectMake). Real Files and device data protection pending.
+
+IOS-WK-47 / AGC-258: **Simulated transitions on a8b8e059:** 26.0 and 27.2 real loopback WKDownload plus simulated grants, expiry, denial, late callback, hidden owner and delayed picker. Signed OS suspension and Files not tested; no persistent background transport.
+
+IOS-WK-46 / AGC-257: **Simulators on e48b7d6f:** 26.0 and 27.2 each delivered a real 256 MiB loopback download. Verified all bytes, refusal at +1 byte, contention with paused transfer and injected ENOSPC cleanup. Files provider and physical low-space behavior pending.
+
+IOS-WK-45 / AGC-256: **Simulators on 0b135407:** 26.0 and 27.2 paused at 256 and 512 KiB, requested only the suffix and verified every byte of 1 MiB. Changed ETag, wrong range and ignored range failed; paused cancellation cleaned up. No device or real Files acceptance.
+
+IOS-WK-44 / AGC-255: **Blocked on 4a6643d3:** 26.0 and 27.2 both compiled the test rule and applied CSS. Neither exposed the requested Permissions-Policy or CSP response header and the inline marker ran. Only the server CSP blocked it. No geolocation call made. Keep scriptless 26; 27+ still uses the public delegate.
+
+IOS-WK-43 / AGC-254: **Local on 01588fa5:** actual getUserMedia callbacks on 26.0/27.2 simulators still denied by default. The 27.2 test exercised all masks against real request frames with a substituted scene/trust predicate and inspected Prompt without sending it to WebKit. 26 refused even with the substitution. No real prompt, consent, capture, background or physical controls verified.
+
+IOS-WK-42 / AGC-253: **Local on 19bb09be:** 26.0/27.2 simulator Embed removed example.com cookies and localStorage while retaining an example.org control cookie. Named-store deletion kept retention enabled. No wildcard, suffix or cross-store deletion. Signed device, large real profiles and live writers pending.
+
+IOS-WK-41 / AGC-252: **Local on c369d0ff:** 26.0/27.2 simulator loopback WKDownload held an incomplete 1 MiB response; observed partial bytes, rejected stale and repeat cancellation, removed staging and emitted one canceled outcome. Full success waited for the substituted Files response. Actual touch/picker pending.
+
+IOS-WK-40 / AGC-251: **Local on 57c0eec4:** iPadOS 26.0/27.2 loopback WKDownload + substituted export callback verified Download.txt, 7 bytes, cleanup, no metadata on failure/cancel; PHP rejects path-shaped or oversized metadata. Real Files UI and provider renaming pending.
+
+IOS-WK-39 / AGC-250: **Local on a520bf6c:** iPadOS 26.0/27.2 four simulator Embed processes each: regular and private separation, persistent cookie and localStorage on restart, live clear refusal, exact old partition empty, interrupted withdrawal recovery. Signed app, physical devices, forced termination and real account workflows pending.
+
+IOS-WK-38 / AGC-247: **Local on ba70ea44:** iPadOS 26.0 and 27.2 loopback WKDownload verified bytes, hostile filename isolation, cancellation, cleanup, redirect, MIME, size and replay refusal. The scene gate and Files response were substituted. Physical UI and providers pending.
+
+IOS-WK-37 / AGC-246: **Local on 4cdf4e78:** 26.0/27.2 real WebKit file controls with a substituted presenter and synthetic Files callbacks, three exact loopback POST bodies, cancellation, directory, symlink and late result refusals. Native device UI, third-party providers and real gestures pending.
+
+IOS-WK-36 / AGC-243: **Local on 2ef2472e:** iPadOS 26.0 and 27.2 Embed verified a synthetic cookie and localStorage across two tabs, separate sessionStorage, recovery, fresh storage after final close and release. No real accounts, persistent store or device claim.
+
+IOS-WK-35 / AGC-242b: **Local on 82673c2e:** 26.0 loopback received only the declared same-origin icon and negative controls. 26.0/27.2 AGC Embed verified per-tab image delivery, no sharing at the same origin, and teardown. Dynamic replacements and device rendering not qualified.
+
+IOS-WK-34 / AGC-242a: 26.0 and 27.2 AGC Embed observed a secure example.com finish and real title; stale and non-native event tests passed. Not a certificate inspector.
+
+IOS-WK-33 / AGC-240: **Local on 444afcc4:** 26.0 and 27.2 CLI verified blocked cross-site and new-window links, download exclusion, no popup request and native-only event routing. No physical gesture inference.
+
+IOS-WK-32 / AGC-238g: **Local on 3760f706:** 26.0 scriptless and 27.2 standard Embed passed https://example.com/ with system trust; both rejected the untrusted loopback leaf (-1202). Static main and child fixtures loaded; inline, child, load and click scripts executed only in controls. No signed sandbox or device qualification.
+
+IOS-WK-31 / AGC-238f: **Local on 5d4f5711:** 26.0 adapter, cross-origin Back/Forward, script refusal, veto, drafts, 150% zoom and manual opt-out passed. Tested a late zero offset on immediate reload; not a public 26 URL grant.
+
+IOS-WK-30 / AGC-238e3: **Local on 83326aa6:** iPadOS 26.0 two-port adapter, 24 GETs, 302/307, app veto including reload, late reply, failed and identical replacements passed. One cold MIME timeout and an overly broad reload event assertion in development; observe policy separately from title. No public URL grant.
+
+IOS-WK-29 / AGC-238e2: independent loopback probe on 26.0 and 27.2
+distinguished same-URL commands and observed a native property through
+302/307. Reload inherited it, so it is not a replacement for native
+navigation identity. No change to the product gate.
+
+IOS-WK-28 / AGC-238e1: on 26+ reject unrequested cross-origin history
+before the cursor changes. The simulator-only local probe uses two
+synthetic origins, not a remote load. No 26 URL or host traversal grant.
+Real cross-origin Instant Back remains unqualified.
+
+IOS-WK-27 / AGC-238d2: optional read-only host metadata and Core Location
+authorization check before creating a view. Test executables with and
+without a purpose string on iPadOS 26.0. A grant is never requested.
+Packaged upgrade behavior and per-origin denial are separate checks.
+
+IOS-WK-26 / AGC-238c: the iPadOS 26.0 (23A343) simulator ran the local
+baseline with the stock launcher after fixing opaque URL fragments.
+The 27.2 runtime did not reproduce the defect even with reduced SDK
+capabilities. The 26.0 location probe timed out; keep URL loads gated.
+
+IOS-WK-25 / AGC-238b: `--ios26` runs the local simulator baseline
+without requiring the positive iOS 27 URL path. Reduced SDK 26 on
+27.2 passed; a native 26.x runtime, permission policy and navigation
+ownership are still required for the browser's 26 target.
+
+IOS-WK-24 / AGC-237: isolated iOS pages report touch beginnings through
+`mouseDown`. The iPadOS 27.2 Embed delegate probe covered visible, hidden,
+recovered and destroyed views, and a DOM pointer event. Rebuild the
+launcher. Physical input delivery and gesture coexistence still need
+window and device verification.
+
+IOS-WK-23 / AGC-234: isolated failures now include the native NSError
+domain. With or without a navigation identity a first local load can
+retry after Stop. On the iPadOS 27.2 simulator the browser kept its
+mounted document on refusal, retried only local content before a first
+commit and released four views. Older OS and packaged UI checks pending.
+Two website checks require matching source and guide versions: the
+isolated pair passed; the shared website worktree contains newer edits.
+
 ## Milestones and acceptance gates
 
 Do not start the next milestone while the previous gate is red. Keep actual results, measurements, limitations and completed items in this roadmap. No dates or performance promises until the first measurements.

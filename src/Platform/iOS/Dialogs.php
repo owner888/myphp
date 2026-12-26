@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace MyPHP\Platform\iOS;
 
 use Closure;
-use MyPHP\{MessageOptions, MessageResult, OpenDialogOptions, SaveDialogOptions, Window};
+use MyPHP\{App, L10n, MessageOptions, MessageResult, OpenDialogOptions, SaveDialogOptions, Window};
 use MyPHP\Native\iOS;
 use MyPHP\Platform;
-use MyPHP\RunLoop;
 use MyPHP\Platform\FileTypes;
 use MyPHP\Platform\Unsupported;
+use MyPHP\RunLoop;
 
 /**
  * iOS's dialogs: UIAlertController; for files UIDocumentPickerViewController, or PHPickerViewController
@@ -35,21 +35,27 @@ final class Dialogs implements Platform\Dialogs
         $f = iOS::ffi();
         $btnCount = count($buttons);
         $btnArray = null;
+        $destructive = null;
         $keep = [];
         if ($btnCount > 0) {
             $btnArray = $f->new("char*[$btnCount]");
+            $destructive = $f->new("unsigned char[$btnCount]");
             foreach ($buttons as $i => $btn) {
+                $destructive[$i] = (int) in_array($i, $o->destructiveButtons, true);
                 $keep[] = $buf = $f->new('char[' . (strlen($btn) + 1) . ']');
                 \FFI::memcpy($buf, $btn, strlen($btn));
                 $btnArray[$i] = $f->cast('char*', \FFI::addr($buf));
             }
         }
 
-        $f->myphp_ios_show_alert_dialog(
+        $f->myphp_ios_show_message(
             $title,
             $detail,
             $btnArray !== null ? \FFI::addr($btnArray[0]) : null,
             $btnCount,
+            $destructive !== null ? \FFI::addr($destructive[0]) : null,
+            $cancel,
+            $o->defaultButton,
             $id,
         );
 
@@ -69,7 +75,37 @@ final class Dialogs implements Platform\Dialogs
         string $detail = '',
         ?Closure $check = null,
     ): ?string {
-        throw new Unsupported('Dialog::prompt is not supported on iOS: ask in the window, with an input');
+        RunLoop::task();
+        if ($window?->isDestroyed()) {
+            return null;
+        }
+        $id = self::$nextCallbackId++;
+        $f = iOS::ffi();
+        $t = L10n::in(App::locale());
+        if (!$f->myphp_ios_prompt($id, $prompt, $detail, $default, $t->get('ok'), $t->get('cancel'))) {
+            return null;
+        }
+        try {
+            $validated = null;
+            while (true) {
+                RunLoop::await(static fn() => $f->myphp_ios_prompt_state($id) !== 0);
+                $state = $f->myphp_ios_prompt_state($id);
+                if ($window?->isDestroyed() || $state === 3) {
+                    return null;
+                }
+                $text = $f->myphp_ios_prompt_text($id);
+                if ($text === null || $state === 2) {
+                    return $text === $validated ? $text : null;
+                }
+                $error = $check === null ? '' : $check($text);
+                $validated = $error === '' ? $text : null;
+                $f->myphp_ios_prompt_check($id, $text, $error === '' ? $detail : $error, (int) ($error === ''));
+            }
+        } finally {
+            $f->myphp_ios_prompt_close($id);
+            // A native alert can return while the underlying window is idle.
+            $window?->invalidate();
+        }
     }
 
     public function login(?Window $window, string $prompt, string $detail, string $user, string $password): ?array

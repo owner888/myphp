@@ -82,5 +82,11 @@ final class PageOptions
          * was at alone; one that is no state loads the URL.
          */
         public ?string $sessionState = null,
+        /** False disables site-authored scripts in an isolated iOS WebKit view, including its frames. Host evaluation is separate. */
+        public bool $allowsContentJavaScript = true,
+        /** MyPHP extension: isolated iOS 18.4+ only. Let the system Files picker answer secure main-frame file inputs. */
+        public bool $allowsFileUploads = false,
+        /** Show the adjacent HTTPS hostname in isolated iOS swipe feedback when eligible. Leave off for private pages. Never shows document pixels, titles or paths. */
+        public bool $swipeNavigationHost = false,
     ) {}
 }

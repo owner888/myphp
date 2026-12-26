@@ -8,7 +8,7 @@ use MyPHP\Native\iOS;
 use MyPHP\Platform;
 
 /**
- * Embedded WKWebView in native UI on iOS, overlaying the Metal view.
+ * Embedded WKWebView under the iOS Metal surface.
  */
 final class WebView implements Platform\WebView
 {
@@ -19,7 +19,31 @@ final class WebView implements Platform\WebView
         public readonly Page $page,
         bool $scrollToContainer,
         bool $transparent,
-    ) {}
+    ) {
+        if ($transparent) {
+            iOS::ffi()->myphp_ios_make_web_view_transparent($page->id);
+        }
+    }
+
+    private ?array $input = null;
+
+    /** @internal The input clip and later controls, in window points. An empty list blocks the page. */
+    public function setInputRegions(array $regions): void
+    {
+        if ($this->closed || $regions === $this->input) {
+            return;
+        }
+        $this->input = $regions;
+        $ffi = iOS::ffi();
+        $rects = $ffi->new('double[' . max(1, 4 * count($regions)) . ']');
+        $index = 0;
+        foreach ($regions as $rect) {
+            foreach ($rect as $value) {
+                $rects[$index++] = $value;
+            }
+        }
+        $ffi->myphp_ios_web_input($this->page->id, $rects, count($regions));
+    }
 
     public function focus(): void {}
 

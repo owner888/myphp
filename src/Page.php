@@ -21,15 +21,15 @@ use RuntimeException;
  * NavigateEvent, whose preventDefault() keeps the page: a link, a form,
  * the page's script; not loadURL() and friends), didNavigate (the URL: a
  * navigation committed, a new document started), addressChanged (Chromium
- * preview only: main-frame address, including same-document history changes),
- * faviconChanged (Chromium preview only: document URL and bounded PNG bytes),
+ * preview or isolated iOS WebKit: main-frame address changes without a new document),
+ * faviconChanged (Chromium preview and isolated iOS WebKit: document URL and bounded PNG bytes),
  * newTabRequested (Chromium preview only: user-initiated HTTP(S) tab URL
  * and background flag, native popup canceled), domReady, didFinishLoad,
  * didFailLoad (a LoadError), renderProcessGone (the reason: "terminated" for
  * the system WebView; Chromium's as Electron's, "crashed", "killed", "oom",
  * "abnormal-exit", "launch-failed", "integrity-failure"), willDownload
  * (a DownloadEvent, to choose where a download goes or prevent it),
- * downloadDone (a Download), downloadProgress (Chromium preview only:
+ * downloadDone (a Download), downloadProgress (Chromium and isolated iOS exports:
  * DownloadProgress snapshot, native id/status/bytes), themeColorChanged (themeColor()'s, null for
  * none), topColorChanged (Chromium preview only: topColor()'s), audibleChanged (isAudible()'s), pictureInPictureChanged
  * (Chromium preview only: a video in or out of picture in picture, and whether it plays: out of it and playing is the
@@ -43,9 +43,17 @@ use RuntimeException;
  * player's plugins' web views, as IINA's messages of theirs), and focus
  * (Chromium preview only: the page got the focus, a click in it, the
  * keyboard moving into it or WebView::focus(), as Electron's webContents
- * 'focus'), and mouseDown (Chromium preview only: a mouse button pressed
- * in the page, before the page has it, as an NSView's mouseDown; a browser
- * makes the split pane clicked the one in use by it, as Nook's).
+ * 'focus'), and mouseDown (a mouse press before delivery in Chromium
+ * preview; on isolated iOS WebKit, a queued notification at the start of
+ * a touch, including one that becomes a scroll). Use it to select a pane,
+ * not to intercept input or authorize actions. On isolated iOS WebKit,
+ * blockedLink(string $url, bool $newWindow) reports an already refused
+ * HTTPS link. Even scripted clicks can trigger it. Require user review.
+ * downloadLink(string $url) reports a cancelled same-origin download link.
+ * downloadExported(string $result, ...$details) reports saved, deferred, cancel or fail on iOS.
+ * A saved export also supplies a generated basename and byte count, never a destination path.
+ * securityChanged(string $url, bool $secure) reports committed HTTPS
+ * content and server trust on isolated iOS views, not a pending URL.
  *
  *     $page->on('contextMenu', function (ContextMenuEvent $e) {
  *         $e->menu->remove(ContextMenuEvent::RELOAD, ContextMenuEvent::BACK, ContextMenuEvent::FORWARD);
@@ -91,6 +99,10 @@ final class Page
         'statusMessage',
         'focus',
         'mouseDown',
+        'blockedLink',
+        'downloadLink',
+        'downloadExported',
+        'securityChanged',
     ];
     /** How many events wait for a page that never gets ready, as an image. */
     private const MAX_HELD = 1024;
@@ -217,6 +229,49 @@ final class Page
         $this->zoom = $o->zoomFactor > 0 ? $o->zoomFactor : 1.0;
         $this->preloadAllFrames = $o->preloadAllFrames;
         $this->session = $configuration === null ? $o->session : null;
+        if (
+            !$o->allowsContentJavaScript
+            && ($backendPage !== null || !$o->untrusted || !App::backend() instanceof Platform\iOS\Backend)
+        ) {
+            throw new Platform\Unsupported('Disabling content scripts requires an isolated iOS WebKit view');
+        }
+        if (
+            $o->allowsFileUploads
+            && ($backendPage !== null || !$o->untrusted || !App::backend() instanceof Platform\iOS\Backend)
+        ) {
+            throw new Platform\Unsupported('Native file upload requires an isolated iOS WebKit view');
+        }
+        if ($backendPage === null && App::backend() instanceof Platform\iOS\Backend) {
+            if (
+                $o->session !== null
+                && (!$o->untrusted || $o->session === Session::defaultSession() || $configuration !== null)
+            ) {
+                throw new Platform\Unsupported(
+                    'iOS sessions require an isolated view and an explicit non-default session',
+                );
+            }
+            if ($o->untrusted) {
+                if ($o->preloadScript !== '' || $o->sessionState !== null) {
+                    throw new Platform\Unsupported('Isolated iOS pages do not support preload or session state');
+                }
+                // No document scripts or message handler, even for a shared store.
+                $store = $this->session?->attach();
+                try {
+                    $backendPage = new Platform\iOS\Page(
+                        isolated: true,
+                        zoom: $this->zoom,
+                        scriptless: !$o->allowsContentJavaScript,
+                        store: $store,
+                        allowsFileUploads: $o->allowsFileUploads,
+                        swipeNavigation: $o->swipeNavigation,
+                        swipeNavigationHost: $o->swipeNavigationHost,
+                    );
+                } catch (\Throwable $error) {
+                    $this->session?->detach();
+                    throw $error;
+                }
+            }
+        }
         $this->bridgeEnabled = $backendPage === null;
         $this->web = $backendPage ?? App::backend()->newPage(
             $width,
@@ -236,7 +291,15 @@ final class Page
             $this->session?->attach(),
         );
         if ($o->contentRules !== []) {
-            $this->setContentRules(...$o->contentRules);
+            try {
+                $this->setContentRules(...$o->contentRules);
+            } catch (\Throwable $error) {
+                if ($this->web instanceof Platform\iOS\Page) {
+                    $this->web->close();
+                    $this->session?->detach();
+                }
+                throw $error;
+            }
         }
         $this->wire();
     }
@@ -278,7 +341,7 @@ final class Page
         $chromium = $this->web instanceof Plugins\Chromium\LocalPage;
         $tabRequests = $chromium && $event === 'newTabRequested';
         $downloadRequests = $chromium && $event === 'willDownload';
-        $faviconRequests = $chromium && $event === 'faviconChanged';
+        $faviconRequests = ($chromium || $this->web instanceof Platform\iOS\Page) && $event === 'faviconChanged';
         $topRequests = $chromium && $event === 'topColorChanged';
         $audibleRequests = $chromium && $event === 'audibleChanged'; // Chromium's page tells whether it plays sound while it is listened to
         $pipRequests = $chromium && $event === 'pictureInPictureChanged';
@@ -590,15 +653,17 @@ final class Page
      *     $page->setCertificateErrorHandler(fn(CertificateError $e) => $e->host === 'dev.example'
      *         && hash('sha256', $e->certificate) === DEV_CERTIFICATE_SHA256);
      *
-     * System engines only; Chromium preview always rejects invalid
-     * certificates and refuses a non-null exception handler. Null restores
-     * the system default.
+     * System engines only. Chromium preview and isolated iOS pages refuse
+     * a non-null exception handler. Null restores the system default.
      * @param ?Closure(CertificateError): bool $fn
      */
     public function setCertificateErrorHandler(?Closure $fn): void
     {
         if ($this->web instanceof Plugins\Chromium\LocalPage && $fn !== null) {
             throw new Platform\Unsupported('Chromium preview does not allow certificate exceptions');
+        }
+        if ($this->web instanceof Platform\iOS\Page && $this->untrusted && $fn !== null) {
+            throw new Platform\Unsupported('Isolated WebKit pages do not allow certificate exceptions');
         }
         $this->web->onCertificate = $fn === null
             ? null
@@ -650,9 +715,18 @@ final class Page
         return count($parts) === 3 ? [$parts[0], $parts[1], $parts[2]] : null;
     }
 
+    // Isolated WebKit can reject a URL before starting navigation. Its
+    // onCommit handler discards the local source only on replacement.
+    private function prepareURLLoad(): void
+    {
+        if (!$this->untrusted || !$this->web instanceof Platform\iOS\Page) {
+            $this->html = null;
+        }
+    }
+
     public function loadURL(string $url): void
     {
-        $this->html = null;
+        $this->prepareURLLoad();
         $this->restoreQueue = []; // a page the app asks for ends a restore under way
         $this->web->loadURL(Frontend::resolve($url));
     }
@@ -772,13 +846,20 @@ final class Page
     public function loadFile(string $path, string $readAccess = ''): void
     {
         $abs = self::resolveFile($path);
-        $this->html = null;
+        $this->prepareURLLoad();
         $this->web->loadFile($abs, $readAccess !== '' ? $readAccess : dirname($abs));
     }
 
     /** Loads $html, whose relative URLs resolve against $baseURL; the page is at $baseURL, or about:blank. Reloading it, by reload() or from the page, loads $html again. */
     public function loadHTML(string $html, string $baseURL = ''): void
     {
+        // The iOS backend checks the base before queueing the native load.
+        // A refused base must not replace the committed reload source.
+        if ($this->untrusted && $this->web instanceof Platform\iOS\Page) {
+            $this->web->loadHTML($html, $baseURL);
+            $this->html = [$html, $baseURL, false];
+            return;
+        }
         $this->html = [$html, $baseURL, false];
         $this->web->loadHTML($html, $baseURL);
     }
@@ -800,19 +881,36 @@ final class Page
         $this->web->stop();
     }
 
-    /** Chromium native download control by DownloadProgress::$id. */
+    /** Cancel a Chromium download or a live isolated iOS export on its owning page by DownloadProgress::$id. */
     public function cancelDownload(int $id): bool
     {
+        if ($this->web instanceof Platform\iOS\Page) {
+            return !$this->destroyed && $this->web->cancelDownload($id);
+        }
         return $this->controlDownload($id, 0);
     }
 
+    /** Chromium or a pausable iOS export. Wait for DownloadStatus::Paused before resuming. */
     public function pauseDownload(int $id): bool
     {
+        if ($this->web instanceof Platform\iOS\Page) {
+            return !$this->destroyed && $this->web->changeDownload($id, false);
+        }
         return $this->controlDownload($id, 1);
     }
 
+    /** Keep the latest paused iOS export in a named session for a new confirmed offer of the same URL. Wait for downloadExported('deferred'). */
+    public function deferDownload(int $id): bool
+    {
+        return !$this->destroyed && $this->web instanceof Platform\iOS\Page && $this->web->deferDownload($id);
+    }
+
+    /** Resume a paused Chromium download or same-page iOS export by its original token. */
     public function resumeDownload(int $id): bool
     {
+        if ($this->web instanceof Platform\iOS\Page) {
+            return !$this->destroyed && $this->web->changeDownload($id, true);
+        }
         return $this->controlDownload($id, 2);
     }
 
@@ -1018,11 +1116,12 @@ final class Page
     }
 
     /**
-     * Decides what window.open() and links with target="_blank" open
-     *: $fn gets a WindowOpenRequest and
-     * returns the options of the window to open the page in, or null to
-     * deny it. Without a handler, http(s) URLs open in the browser and
-     * the rest is denied. The new page keeps its opener (window.opener).
+     * Decides what window.open() and links with target="_blank" open.
+     * Isolated iOS pages block popups and reject non-null handlers.
+     * $fn gets a WindowOpenRequest and returns window options or null
+     * to deny it. Without a handler, untrusted pages cannot open windows.
+     * Trusted pages open http(s) URLs in the browser and deny the rest.
+     * The new page keeps its opener (window.opener).
      * Chromium preview hands it only a popup a user's gesture opened with
      * window.open's features (a site's sign-in window): the window the
      * handler gives shows the page whole and closes as the page closes
@@ -1030,6 +1129,9 @@ final class Page
      */
     public function setWindowOpenHandler(?Closure $fn): void
     {
+        if ($this->web instanceof Platform\iOS\Page && $this->untrusted && $fn !== null) {
+            throw new Platform\Unsupported('Isolated WebKit pages do not allow popup handlers');
+        }
         $this->openHandler = $fn;
         if ($this->web instanceof Plugins\Chromium\LocalPage) {
             $this->web->setWindowOpenRequests($fn !== null);
@@ -1039,8 +1141,10 @@ final class Page
     /**
      * Decides what the page may use, as the camera and the microphone
      *: return bool or PermissionDecision.
-     * System defaults remain trusted-only; Chromium opts in to explicit
-     * same-origin prompts, never implicitly grants a new permission.
+     * Isolated iOS pages reject non-null handlers; native denials
+     * cannot be overridden by PHP. Other system defaults remain
+     * trusted-only; Chromium opts in to explicit same-origin prompts
+     * and never implicitly grants a new permission.
      * Dismiss is distinct from Deny on Chromium prompts. Existing native
      * remembered site settings are not revoked by removing the handler.
      * macOS media access also requires system authorization and usage
@@ -1048,6 +1152,9 @@ final class Page
      */
     public function setPermissionHandler(?Closure $fn): void
     {
+        if ($this->web instanceof Platform\iOS\Page && $this->untrusted && $fn !== null) {
+            throw new Platform\Unsupported('Isolated WebKit pages do not allow permission handlers');
+        }
         $this->permissionHandler = $fn;
         if ($this->web instanceof Plugins\Chromium\LocalPage) {
             $this->web->setPermissionRequests($fn !== null);
@@ -1058,12 +1165,17 @@ final class Page
      * Downloads $url, an HTTP or HTTPS address, with the page's own session (its profile, cookies and proxy), as a
      * click on Save Link in its context menu does: 'willDownload' then asks where to save it and 'downloadProgress'
      * follows it. For a button of the app's that saves what the page shows, as a PDF. Throws when the page has no
-     * 'willDownload' listener, or is closing. Chromium only.
+     * 'willDownload' listener, or is closing. On isolated iOS WebKit, use only to confirm the current downloadLink
+     * after an explicit user action. Files handles export; downloadExported reports the result instead.
      */
     public function downloadURL(string $url): void
     {
+        if ($this->web instanceof Platform\iOS\Page) {
+            $this->web->downloadURL($url);
+            return;
+        }
         if (!$this->web instanceof Plugins\Chromium\LocalPage) {
-            throw new Platform\Unsupported('Downloading an address requires Chromium');
+            throw new Platform\Unsupported('Downloading an address requires Chromium or an isolated iOS download link');
         }
         $this->web->downloadURL($url);
     }
@@ -1100,6 +1212,9 @@ final class Page
         if ($this->web instanceof Plugins\Chromium\LocalPage) {
             throw new Platform\Unsupported('Chromium find is asynchronous; use findInPageAsync');
         }
+        if ($this->web instanceof Platform\iOS\Page && $this->untrusted) {
+            throw new Platform\Unsupported('Isolated WebKit find is asynchronous; use findInPageAsync');
+        }
         $r = $this->eval(
             'window.__myphp.find('
             . json_encode($text, JSON_THROW_ON_ERROR)
@@ -1114,11 +1229,14 @@ final class Page
 
     /** Search and deliver one final result on the app thread. New searches,
      * stop or document replacement invalidate earlier pending completions.
-     * On Chromium, wait for the final result before a findNext command;
+     * On Chromium and isolated iOS pages, wait for the final result before a findNext command;
      * no webpage JavaScript or PHP bridge is used. */
     public function findInPageAsync(string $text, Closure $completion, FindOptions $opts = new FindOptions()): void
     {
-        if ($this->web instanceof Plugins\Chromium\LocalPage) {
+        if (
+            $this->web instanceof Plugins\Chromium\LocalPage
+            || $this->web instanceof Platform\iOS\Page && $this->untrusted
+        ) {
             $this->web->findAsync($text, $completion, $opts);
             return;
         }
@@ -1138,11 +1256,71 @@ final class Page
     public function stopFindInPage(): void
     {
         ++$this->findSequence;
-        if ($this->web instanceof Plugins\Chromium\LocalPage) {
+        if (
+            $this->web instanceof Plugins\Chromium\LocalPage
+            || $this->web instanceof Platform\iOS\Page && $this->untrusted
+        ) {
             $this->web->stopFind();
             return;
         }
         $this->web->evaluate('window.__myphp && window.__myphp.stopFind()');
+    }
+
+    /** Isolated iOS WebKit: current document's camera and microphone prompt preferences.
+     * Null when unavailable. Neither choice grants access.
+     * @return array{context:int,camera:bool,microphone:bool}|null
+     */
+    public function mediaCapturePrompts(): ?array
+    {
+        return !$this->destroyed && $this->untrusted && $this->web instanceof Platform\iOS\Page
+            ? $this->web->mediaCapturePrompts()
+            : null;
+    }
+
+    /** After explicit user action, change Block to Ask (or back) on the current document.
+     * Use the context from mediaCapturePrompts(); false if unsupported or stale.
+     */
+    public function setMediaCapturePrompts(int $context, bool $camera, bool $microphone): bool
+    {
+        return (
+            !$this->destroyed
+            && $this->untrusted
+            && $this->web instanceof Platform\iOS\Page
+            && $this->web->setMediaCapturePrompts($context, $camera, $microphone)
+        );
+    }
+
+    /** Isolated iOS: ask before WebKit resends a POST. Without a prompt resubmissions are refused. */
+    public function setFormResubmissionPrompt(string $message, string $cancel, string $send): bool
+    {
+        return (
+            !$this->destroyed
+            && $this->untrusted
+            && $this->web instanceof Platform\iOS\Page
+            && $this->web->setFormResubmissionPrompt($message, $cancel, $send)
+        );
+    }
+
+    /** Isolated iOS WebKit: the current store's DNS groups, not individual origins or cookie values.
+     * @return list<array{displayName:string,hasCookies:bool}>
+     */
+    public function websiteDataRecords(): array
+    {
+        if (!$this->web instanceof Platform\iOS\Page || !$this->untrusted || $this->destroyed) {
+            throw new Platform\Unsupported('Website data groups require isolated iOS WebKit');
+        }
+        return $this->web->websiteRecords();
+    }
+
+    /** In an app task, remove one exact confirmed WebKit group from this page's store.
+     * False if absent. Other pages may immediately create new data.
+     */
+    public function removeWebsiteDataRecord(string $displayName): bool
+    {
+        if (!$this->web instanceof Platform\iOS\Page || !$this->untrusted || $this->destroyed) {
+            throw new Platform\Unsupported('Website data groups require isolated iOS WebKit');
+        }
+        return $this->web->websiteRecords($displayName)['removed'] ?? false;
     }
 
     /** Clear the Chromium storage data for the current HTTP(S) origin.
@@ -1644,8 +1822,13 @@ final class Page
     }
 
     /** Whether the page's main frame goes to $url: the reload of HTML loadHTML loaded loads it again; the app's own loads go; an untrusted page's no further than its origin without listeners; else 'willNavigate' listeners decide. */
-    private function decideNavigation(string $url, bool $user, bool $reload, bool $unasked): bool
-    {
+    private function decideNavigation(
+        string $url,
+        bool $user,
+        bool $reload,
+        bool $unasked,
+        bool $nativeTarget = false,
+    ): bool {
         if (
             self::historyStub($url) !== null
             || $this->stubFor !== null
@@ -1666,7 +1849,8 @@ final class Page
             return true;
         }
         if ($this->untrusted && ($this->listeners['willNavigate'] ?? []) === []) {
-            return self::origin($url) === $this->origin; // no further than its page's origin, unless the app decides
+            // iOS pins server hops and explicit history traversals before asking the app.
+            return $nativeTarget && $this->web instanceof Platform\iOS\Page || self::origin($url) === $this->origin;
         }
         $e = new NavigateEvent($url, $user);
         $this->emit('willNavigate', $e);
@@ -1725,7 +1909,19 @@ final class Page
     private function wire(): void
     {
         $w = $this->web;
-        if ($w instanceof Plugins\Chromium\LocalPage) {
+        if ($w instanceof Platform\iOS\Page) {
+            $w->onFavicon = fn(string $url, string $png) => $this->emit('faviconChanged', $url, $png);
+            $w->onSecurity = fn(string $url, bool $secure) => $this->emit('securityChanged', $url, $secure);
+            $w->onBlockedLink = fn(string $url, bool $new) => $this->emit('blockedLink', $url, $new);
+            $w->onDownloadLink = fn(string $url) => $this->emit('downloadLink', $url);
+            $w->onDownloadProgress = fn(DownloadProgress $progress) => $this->emit('downloadProgress', $progress);
+            $w->onExport = fn(string $result, ...$details) => $this->emit('downloadExported', $result, ...$details);
+            // A reload of base-less HTML must reply to WebKit's pending policy
+            // ticket. An unrelated App::later load could outlive Stop.
+            $w->htmlForReload = fn(): ?string => $this->html[2] ?? false ? $this->html[0] : null;
+        }
+        if ($w instanceof Plugins\Chromium\LocalPage || $w instanceof Platform\iOS\Page) {
+            $w->onMouseDown = fn() => $this->emit('mouseDown');
             $w->onLoading = fn(bool $loading, bool $back, bool $forward) => $this->emit(
                 'loadingChanged',
                 $loading,
@@ -1739,6 +1935,8 @@ final class Page
                     $this->emit('addressChanged', $url);
                 }
             };
+        }
+        if ($w instanceof Plugins\Chromium\LocalPage) {
             $w->onNewTab = fn(string $url, bool $background) => $this->emit('newTabRequested', $url, $background);
             $w->onWindowOpen = $this->chromiumPopup(...);
             $w->onPictureInPicture = fn(bool $active, bool $playing) => $this->emit(
@@ -1749,8 +1947,14 @@ final class Page
             $w->onFavicon = fn(string $url, string $png) => $this->emit('faviconChanged', $url, $png);
             $w->onDownloadProgress = fn(DownloadProgress $progress) => $this->emit('downloadProgress', $progress);
         }
-        $w->onNavigate = function (string $url, bool $user, bool $reload, bool $unasked) use ($w): bool {
-            $allow = $this->decideNavigation($url, $user, $reload, $unasked);
+        $w->onNavigate = function (
+            string $url,
+            bool $user,
+            bool $reload,
+            bool $unasked,
+            bool $nativeTarget = false,
+        ) use ($w): bool {
+            $allow = $this->decideNavigation($url, $user, $reload, $unasked, $nativeTarget);
             if ($allow && $this->pip) {
                 $w->leavingPage($this->pipActive); // a page leaving with a video in picture in picture is kept out of the back/forward cache
             }
@@ -1774,7 +1978,9 @@ final class Page
             if ($this->html !== null) {
                 $base = $this->html[1] === '' ? 'about:blank' : $this->html[1];
                 $trim = fn(string $u) => rtrim(explode('#', $u, 2)[0], '/');
-                if ($this->html[2]) {
+                // A ticketed iOS reload recommits the same bundled document.
+                $reissued = $w instanceof Platform\iOS\Page && $url === 'about:blank';
+                if (!$reissued && ($this->html[2] || $this->untrusted && $w instanceof Platform\iOS\Page)) {
                     $this->html = null; // another document replaced it
                 } elseif ($trim($url) === $trim($base)) {
                     $this->html[2] = true;
@@ -1811,17 +2017,16 @@ final class Page
             $this->emit('didFinishLoad');
             $this->window->pageReady($this); // pages without the bridge, as images, never tell their DOM is ready
         };
-        $w->onFail = function (string $url, int $code, string $desc): void {
+        $w->onFail = function (string $url, int $code, string $desc, ?string $domain = null): void {
             if ($this->themeColorPending) {
                 $this->setThemeColor(null);
             }
-            $this->emit('didFailLoad', new LoadError($url, $code, $desc));
+            $this->emit('didFailLoad', new LoadError($url, $code, $desc, $domain));
         };
         $w->onGone = fn(string $reason) => $this->emit('renderProcessGone', $reason);
         if ($w instanceof Plugins\Chromium\LocalPage) {
             $w->onStatusMessage = fn(string $text) => $this->emit('statusMessage', $text);
             $w->onFocus = fn() => $this->emit('focus');
-            $w->onMouseDown = fn() => $this->emit('mouseDown');
             $w->onTopColor = function (string $hex): void {
                 if (preg_match('/^#([0-9a-f]{6})$/iD', $hex, $m) !== 1) {
                     throw new RuntimeException("myphp: the page's top color, \"$hex\", is no color");
@@ -1904,6 +2109,9 @@ final class Page
             });
         };
         $w->onPermission = function (array $kinds, string $origin): bool|PermissionDecision {
+            if ($this->web instanceof Platform\iOS\Page && $this->untrusted) {
+                return false; // Never apply the trusted frontend's opaque-origin default.
+            }
             $chromium = $this->web instanceof Plugins\Chromium\LocalPage;
             if ($this->permissionHandler === null) {
                 return !$chromium && ($origin === '://' || $this->trusts($origin));

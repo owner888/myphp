@@ -26,6 +26,10 @@ $view = fn() => HStack(spacing: 24)(
 
 ## Dragging in-app objects
 
+Use `->draggable(value: $item)` with no data to move a non-null PHP value only inside this window. This MyPHP extension pairs with a typed `->dropDestination(for: …)`; no system drag, transfer options or exported text. On touch, swipe to scroll or pause for 0.2 s before moving to lift. A stationary long press can still open a context menu. A separate `DragGesture` on the same source takes movement immediately, so reserve that combination for dedicated grips.
+
+On touch screens, a local value drag can scroll a list while the finger stays at its edge. When combining a local source with `DragGesture`, use the change in `startLocation` to account for scrolling: `translation` alone measures movement in the window. A cancelled touch stops the drag without calling `onEnded`.
+
 Pass `value: $object` to `->draggable()` and the class name to `->dropDestination(for: MyClass::class, action: fn(MyClass $item) => …)` to drag typed PHP objects directly between views:
 
 ```php

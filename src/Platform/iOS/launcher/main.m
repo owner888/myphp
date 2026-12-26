@@ -3,7 +3,10 @@
 #import <MetalKit/MetalKit.h>
 #import <UserNotifications/UserNotifications.h>
 #import <Network/Network.h>
-#import <WebKit/WebKit.h>
+#import "WebNavigation.h"
+#import "WebContinuation.h"
+#import "WebRules.h"
+#import "LocationAccess.h"
 #import <PhotosUI/PhotosUI.h>
 #import <ImageIO/ImageIO.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
@@ -26,7 +29,7 @@ typedef struct {
 
 typedef struct {
     int type; // 0: insert text, 1: backspace, 2: the text being composed ("" none), 3: text replacing from..to, 4: from..to selected,
-              // 5: an edit menu's command (cut, copy, selectAll, select), 6: the edit menu's Paste, text what the pasteboard held
+              // 5: an edit menu's command (cut, copy, selectAll, select), 6: the edit menu's Paste, text what the pasteboard held, 7: Command-letter
     int from, to; // 3 and 4: UTF-16 offsets in the document (myphp_ios_set_text_document)
     char *text; // strdup'ed, whole (a paste, dictation, Writing Tools' rewrite run long): PHP frees it (myphp_ios_free_string)
 } MyphpInputEvent;
@@ -54,9 +57,10 @@ static struct {
 static int g_dialog_result_count = 0;
 
 // A page's messages, whole and in order, strdup'ed in a list: PHP takes the next with
-// myphp_ios_poll_web_message and frees it with myphp_ios_free_web_message. Nothing is dropped.
+// myphp_ios_poll_page_event and frees it with myphp_ios_free_web_message. Nothing is dropped.
 typedef struct MyphpWebMsg {
     int page_id;
+    int native; // out-of-band: page IPC cannot forge a native event
     char *msg;
     struct MyphpWebMsg *next;
 } MyphpWebMsg;
@@ -170,7 +174,11 @@ static void push_notif_click(const char *ident) {
     request_update();
 }
 
+// Window-space input clip followed by controls painted over this page.
+// No JS round trip or synchronous call into PHP from UIKit hit testing.
+static NSMutableDictionary<NSNumber *, NSData *> *g_web_input;
 static NSMutableDictionary<NSNumber *, WKWebView *> *g_webviews = nil;
+static NSMutableDictionary<NSNumber *, MyphpWebNavigation *> *g_navigation = nil;
 
 static void push_touch_event(int type, float x, float y, double ts) {
     int next = (g_touch_head + 1) % TOUCH_QUEUE_SIZE;
@@ -221,15 +229,16 @@ static void push_open_url_event(const char *url) {
     phone_wake();
 }
 
-static void push_web_msg(int page_id, const char *msg) {
+static void push_web_msg(int page_id, int native, const char *msg) {
     if (!msg) return;
     MyphpWebMsg *m = malloc(sizeof(MyphpWebMsg));
     m->page_id = page_id;
+    m->native = native;
     m->msg = strdup(msg);
     m->next = NULL;
     if (g_web_msg_last) g_web_msg_last->next = m; else g_web_msg_first = m;
     g_web_msg_last = m;
-    phone_wake();
+    if (native) request_update(); else phone_wake();
 }
 
 static void set_dialog_result(int callback_id, int btn_idx) {
@@ -248,12 +257,12 @@ static void set_dialog_result(int callback_id, int btn_idx) {
 @implementation MyphpWebBridge
 - (void)userContentController:(WKUserContentController *)userContentController didReceiveScriptMessage:(WKScriptMessage *)message {
     if ([message.body isKindOfClass:[NSString class]]) {
-        push_web_msg(self.pageId, [(NSString *)message.body UTF8String]);
+        push_web_msg(self.pageId, 0, [(NSString *)message.body UTF8String]);
     } else if ([message.body isKindOfClass:[NSDictionary class]] || [message.body isKindOfClass:[NSArray class]]) {
         NSData *data = [NSJSONSerialization dataWithJSONObject:message.body options:0 error:nil];
         if (data) {
             NSString *str = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
-            push_web_msg(self.pageId, [str UTF8String]);
+            push_web_msg(self.pageId, 0, [str UTF8String]);
         }
     }
 }
@@ -270,6 +279,10 @@ int myphp_ios_get_screen_height(void) {
 
 float myphp_ios_get_screen_scale(void) {
     return (float)[[UIScreen mainScreen] scale];
+}
+
+int myphp_ios_location_undeclared_and_ungranted(void) {
+    return location_undeclared_and_ungranted();
 }
 
 int myphp_ios_get_device_idiom(void) {
@@ -469,21 +482,96 @@ void myphp_ios_haptic_feedback(int style) {
     });
 }
 
-void myphp_ios_show_alert_dialog(const char *title, const char *message, const char **buttons, int button_count, int callback_id) {
+// One foreground scene. UIKit callbacks only notify the PHP run loop;
+// validation runs in the suspended caller's task, never inside UIKit.
+static UIAlertController *g_prompt;
+static int g_prompt_id, g_prompt_state; // waiting, changed, accepted, cancelled
+static void finish_prompt(UIAlertController *alert, int state) {
+    if (!alert || alert != g_prompt || g_prompt_state >= 2) return;
+    g_prompt_state = state;
+    phone_wake();
+}
+
+int myphp_ios_prompt(int token, const char *title, const char *detail, const char *value, const char *ok, const char *cancel) {
+    UIViewController *root = g_window.rootViewController;
+    if (g_prompt || !root.viewIfLoaded.window || root.presentedViewController || root.isBeingDismissed ||
+        g_window.windowScene.activationState != UISceneActivationStateForegroundActive) return 0;
+
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@(title)
+        message:@(detail) preferredStyle:UIAlertControllerStyleAlert];
+    __weak UIAlertController *owner = alert;
+    UIAlertAction *accept = [UIAlertAction actionWithTitle:@(ok) style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        finish_prompt(owner, 2);
+    }];
+    accept.enabled = NO;
+    [alert addAction:[UIAlertAction actionWithTitle:@(cancel) style:UIAlertActionStyleCancel handler:^(UIAlertAction *action) {
+        finish_prompt(owner, 3);
+    }]];
+    [alert addAction:accept];
+    alert.preferredAction = accept;
+    [alert addTextFieldWithConfigurationHandler:^(UITextField *field) {
+        field.text = @(value);
+        field.autocorrectionType = UITextAutocorrectionTypeNo;
+        field.autocapitalizationType = UITextAutocapitalizationTypeNone;
+        [field addAction:[UIAction actionWithHandler:^(UIAction *action) {
+            accept.enabled = NO;
+            finish_prompt(owner, 1);
+        }] forControlEvents:UIControlEventEditingChanged];
+    }];
+    g_prompt_id = token;
+    g_prompt_state = 1;
+    g_prompt = alert;
+    [root presentViewController:alert animated:YES completion:nil];
+    return 1;
+}
+
+int myphp_ios_prompt_state(int token) {
+    return g_prompt && token == g_prompt_id ? g_prompt_state : 3;
+}
+
+const char *myphp_ios_prompt_text(int token) {
+    if (token != g_prompt_id || !g_prompt) return NULL;
+    NSString *text = g_prompt.textFields.firstObject.text;
+    const char *bytes = text.UTF8String;
+    // A value containing NUL cannot round-trip across a C string.
+    return bytes && strlen(bytes) == [text lengthOfBytesUsingEncoding:NSUTF8StringEncoding] ? bytes : NULL;
+}
+
+void myphp_ios_prompt_check(int token, const char *text, const char *message, int valid) {
+    if (myphp_ios_prompt_state(token) != 1 || ![g_prompt.textFields.firstObject.text isEqualToString:@(text)]) return;
+    g_prompt.message = @(message);
+    g_prompt.preferredAction.enabled = valid != 0;
+    g_prompt_state = 0;
+}
+
+void myphp_ios_prompt_close(int token) {
+    if (!g_prompt || token != g_prompt_id) return;
+    if (g_prompt_state != 2 && g_prompt.presentingViewController && !g_prompt.isBeingDismissed)
+        [g_prompt dismissViewControllerAnimated:NO completion:nil];
+    g_prompt = nil;
+}
+
+void myphp_ios_show_message(const char *title, const char *message, const char **buttons, int button_count, const unsigned char *destructive, int cancel, int preferred, int callback_id) {
     NSString *t = title ? [NSString stringWithUTF8String:title] : @"";
     NSString *m = message ? [NSString stringWithUTF8String:message] : @"";
+    // The FFI arrays live only for this call. Copy both before dispatch.
     NSMutableArray<NSString *> *btnList = [NSMutableArray array];
+    NSMutableIndexSet *danger = [NSMutableIndexSet indexSet];
     for (int i = 0; i < button_count; i++) {
         [btnList addObject:[NSString stringWithUTF8String:buttons[i]]];
+        if (destructive[i]) [danger addIndex:i];
     }
     dispatch_async(dispatch_get_main_queue(), ^{
         UIAlertController *alert = [UIAlertController alertControllerWithTitle:t message:m preferredStyle:UIAlertControllerStyleAlert];
         for (int i = 0; i < button_count; i++) {
             int btn_idx = i;
-            UIAlertAction *act = [UIAlertAction actionWithTitle:btnList[i] style:UIAlertActionStyleDefault handler:^(UIAlertAction * _Nonnull action) {
+            UIAlertActionStyle style = [danger containsIndex:i] ? UIAlertActionStyleDestructive
+                : (i == cancel ? UIAlertActionStyleCancel : UIAlertActionStyleDefault);
+            UIAlertAction *act = [UIAlertAction actionWithTitle:btnList[i] style:style handler:^(UIAlertAction * _Nonnull action) {
                 set_dialog_result(callback_id, btn_idx);
             }];
             [alert addAction:act];
+            if (i == preferred && style != UIAlertActionStyleDestructive) alert.preferredAction = act;
         }
         if (button_count == 0) {
             UIAlertAction *act = [UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:^(UIAlertAction * _Nonnull action) {
@@ -938,26 +1026,200 @@ void myphp_ios_finish_resign_active(int generation) {
     dispatch_async(dispatch_get_main_queue(), ^{ finish_resign_task(generation); });
 }
 
-void myphp_ios_create_web_view(int page_id) {
+// An entry is pending (NSNull), a diagnostic, or a retained WKContentRuleList.
+// PHP owns the ticket; queued installs retain the lists, not borrowed IDs.
+static NSMutableDictionary<NSNumber *, id> *g_rule_lists;
+void myphp_ios_compile_rules(int ticket, const char *name, const char *identifier, const char *rules) {
+    if (!g_rule_lists) g_rule_lists = [NSMutableDictionary dictionary];
+    NSNumber *key = @(ticket);
+    g_rule_lists[key] = NSNull.null;
+    web_compile_rules(@(name), @(identifier), [NSString stringWithUTF8String:rules],
+        ^(WKContentRuleList *list, NSString *error) {
+            if (!g_rule_lists[key]) return;
+            g_rule_lists[key] = list ?: (id)error;
+            phone_wake();
+        });
+}
+
+int myphp_ios_poll_rules(int ticket, char **error) {
+    id value = g_rule_lists[@(ticket)];
+    if (value == NSNull.null) return 0;
+    if ([value isKindOfClass:WKContentRuleList.class]) return 1;
+    *error = strdup([(value ?: @"Missing WebKit rule ticket") UTF8String]);
+    return -1;
+}
+
+void myphp_ios_release_rules(int ticket) {
+    [g_rule_lists removeObjectForKey:@(ticket)];
+}
+
+int myphp_ios_set_content_rules(int page_id, const int *tickets, int count) {
+    NSMutableArray<WKContentRuleList *> *lists = [NSMutableArray arrayWithCapacity:count];
+    for (int i = 0; i < count; i++) {
+        id list = g_rule_lists[@(tickets[i])];
+        if (![list isKindOfClass:WKContentRuleList.class]) return 0;
+        [lists addObject:list];
+    }
+    // Same FIFO as create_page and load_*: the first request cannot pass
+    // installation. Resolve the entire replacement before changing anything.
+    dispatch_async(dispatch_get_main_queue(), ^{
+        web_set_rules(g_webviews[@(page_id)], lists);
+    });
+    return 1;
+}
+
+static void discard_page_results(int page_id);
+
+// Session generation -> ephemeral store. Creation, attachment and final
+// release use the same FIFO main queue as WebView creation and destruction.
+static NSMutableDictionary<NSNumber *, WKWebsiteDataStore *> *g_web_stores;
+
+#import "WebRecords.h"
+
+void myphp_ios_web_records(int page_id, int ticket, const char *remove_name) {
+    request_web_records(page_id, ticket, remove_name);
+}
+
+int myphp_ios_poll_web_records(int ticket, char **result) {
+    NSString *json = g_record_results[@(ticket)];
+    if (!json) return 0;
+    *result = strdup(json.UTF8String);
+    [g_record_results removeObjectForKey:@(ticket)];
+    return 1;
+}
+
+void myphp_ios_drop_web_store(int store_id) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [g_web_stores removeObjectForKey:@(store_id)];
+    });
+}
+
+static void create_web_page(int page_id, int isolated, BOOL scriptless, int store_id, WKWebsiteDataStore *named) {
     dispatch_async(dispatch_get_main_queue(), ^{
         if (!g_webviews) g_webviews = [NSMutableDictionary dictionary];
-
-        WKWebViewConfiguration *config = [[WKWebViewConfiguration alloc] init];
-        MyphpWebBridge *bridge = [[MyphpWebBridge alloc] init];
+        if (!g_navigation) g_navigation = [NSMutableDictionary dictionary];
+        MyphpWebNavigation *nav = [MyphpWebNavigation new];
+        nav.isolated = isolated;
+        nav.scriptless = scriptless;
+        nav.send = ^(NSArray *event) {
+            if ([event.firstObject isEqual:@"gone"]) discard_page_results(page_id);
+            NSData *data = [NSJSONSerialization dataWithJSONObject:event options:0 error:nil];
+            NSString *json = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
+            push_web_msg(page_id, 1, json.UTF8String);
+        };
+        MyphpWebBridge *bridge = isolated ? nil : [MyphpWebBridge new];
         bridge.pageId = page_id;
-        [config.userContentController addScriptMessageHandler:bridge name:@"myphp"];
+        WKWebViewConfiguration *config = [nav configurationWithBridge:bridge session:g_web_stores[@(store_id)]];
+        if (isolated && named) config.websiteDataStore = named;
+        if (isolated && store_id > 0) {
+            if (!g_web_stores) g_web_stores = [NSMutableDictionary dictionary];
+            g_web_stores[@(store_id)] = config.websiteDataStore;
+        }
 
         WKWebView *wv = [[WKWebView alloc] initWithFrame:CGRectZero configuration:config];
         wv.hidden = YES;
-        wv.opaque = NO;
-        wv.backgroundColor = [UIColor clearColor];
-        wv.scrollView.backgroundColor = [UIColor clearColor];
+        // WebKit paints the document canvas by default, including pages without author CSS.
+        wv.opaque = YES;
 
         g_webviews[@(page_id)] = wv;
+        g_navigation[@(page_id)] = nav;
+        [nav attach:wv];
         if (g_window.rootViewController.view) {
-            [g_window.rootViewController.view insertSubview:wv atIndex:0]; // under the materials and the view over them, as a page under a bar's glass
+            g_view.opaque = NO;
+            g_view.backgroundColor = UIColor.clearColor;
+            [g_window.rootViewController.view insertSubview:wv atIndex:0];
         }
     });
+}
+
+// Queued after creation and before the first load/placement.
+void myphp_ios_make_web_view_transparent(int page_id) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        WKWebView *wv = g_webviews[@(page_id)];
+        wv.opaque = NO;
+        wv.backgroundColor = UIColor.clearColor;
+        wv.scrollView.backgroundColor = UIColor.clearColor;
+    });
+}
+
+void myphp_ios_create_page(int page_id, int isolated) {
+    create_web_page(page_id, isolated, NO, 0, nil);
+}
+
+void myphp_ios_create_scriptless_page(int page_id) {
+    create_web_page(page_id, YES, YES, 0, nil);
+}
+
+void myphp_ios_create_session_page(int page_id, int scriptless, int store_id) {
+    create_web_page(page_id, YES, scriptless != 0, store_id, nil);
+}
+
+// PHP runs on the main thread. Resolve before queuing page creation: never
+// continue with the default or a fresh temporary store on failure.
+// Named sessions outlive all their views, as Session::newSession does.
+// Dropping the last reference on page teardown lost durable cookies on iOS 26.
+static NSMutableDictionary<NSUUID *, WKWebsiteDataStore *> *g_named_stores;
+static WKWebsiteDataStore *named_web_store(const char *uuid) {
+    if (@available(iOS 17.0, *)) {
+        NSUUID *identifier = uuid ? [[NSUUID alloc] initWithUUIDString:@(uuid)] : nil;
+        if (!identifier || [identifier.UUIDString isEqual:@"00000000-0000-0000-0000-000000000000"]) return nil;
+        WKWebsiteDataStore *store = g_named_stores[identifier];
+        if (store) return store;
+        store = [WKWebsiteDataStore dataStoreForIdentifier:identifier];
+        if (store.isPersistent && [store.identifier isEqual:identifier]) {
+            if (!g_named_stores) g_named_stores = [NSMutableDictionary dictionary];
+            g_named_stores[identifier] = store;
+            return store;
+        }
+    }
+    return nil;
+}
+
+int myphp_ios_create_named_page(int page_id, int scriptless, const char *uuid) {
+    WKWebsiteDataStore *store = named_web_store(uuid);
+    if (!store) return 0;
+    create_web_page(page_id, YES, scriptless != 0, 0, store);
+    return 1;
+}
+
+static NSMutableIndexSet *g_cleared_stores;
+static NSMutableIndexSet *g_failed_clears;
+
+int myphp_ios_clear_named_store(int ticket, const char *uuid) {
+    WKWebsiteDataStore *store = named_web_store(uuid);
+    if (!store) return 0;
+    NSUUID *identifier = [[NSUUID alloc] initWithUUIDString:@(uuid)];
+    // Enqueue behind the last view's detach. Never export cookie values.
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (!web_checkpoint_clear(identifier)) {
+            if (!g_failed_clears) g_failed_clears = [NSMutableIndexSet indexSet];
+            [g_failed_clears addIndex:ticket];
+            phone_wake();
+            return;
+        }
+        [store removeDataOfTypes:WKWebsiteDataStore.allWebsiteDataTypes modifiedSince:NSDate.distantPast
+            completionHandler:^{
+                [g_named_stores removeObjectForKey:identifier];
+                if (!g_cleared_stores) g_cleared_stores = [NSMutableIndexSet indexSet];
+                [g_cleared_stores addIndex:ticket];
+                phone_wake();
+            }];
+    });
+    return 1;
+}
+
+int myphp_ios_store_cleared(int ticket) {
+    if ([g_failed_clears containsIndex:ticket]) {
+        [g_failed_clears removeIndex:ticket];
+        return -1;
+    }
+    if (![g_cleared_stores containsIndex:ticket]) return 0;
+    [g_cleared_stores removeIndex:ticket];
+    return 1;
+}
+
+int myphp_ios_isolated_url_mode(void) {
+    return web_isolated_urls_available() ? 2 : (web_ios26() ? 1 : 0);
 }
 
 void myphp_ios_set_user_scripts(int page_id, const char **scripts, const int *all_frames, int count) {
@@ -969,7 +1231,7 @@ void myphp_ios_set_user_scripts(int page_id, const char **scripts, const int *al
     }
     dispatch_async(dispatch_get_main_queue(), ^{
         WKWebView *wv = g_webviews[@(page_id)];
-        if (wv) {
+        if (wv && !g_navigation[@(page_id)].isolated) {
             WKUserContentController *ucc = wv.configuration.userContentController;
             [ucc removeAllUserScripts];
             for (WKUserScript *s in list) { [ucc addUserScript:s]; }
@@ -981,9 +1243,172 @@ void myphp_ios_destroy_web_view(int page_id) {
     dispatch_async(dispatch_get_main_queue(), ^{
         WKWebView *wv = g_webviews[@(page_id)];
         if (wv) {
+            [g_navigation[@(page_id)].historyViewport removeFromSuperview];
+            [g_navigation[@(page_id)] detach:wv];
+            [g_navigation removeObjectForKey:@(page_id)];
             [wv removeFromSuperview];
             [g_webviews removeObjectForKey:@(page_id)];
+            [g_web_input removeObjectForKey:@(page_id)];
+            discard_page_results(page_id);
         }
+    });
+}
+
+void myphp_ios_resolve_navigation(int page_id, int ticket, int allow, const char *replacement) {
+    NSString *html = replacement ? [NSString stringWithUTF8String:replacement] : nil;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        MyphpWebNavigation *nav = g_navigation[@(page_id)];
+        if (html) {
+            [nav reissue:html ticket:ticket inView:g_webviews[@(page_id)]];
+        } else {
+            [nav decide:ticket allow:allow];
+        }
+    });
+}
+
+// PHP runs on the main thread. Preserve the order of queued create/load/zoom
+// commands, but let consecutive zoom steps read the last request immediately.
+static NSMutableDictionary<NSNumber *, NSNumber *> *g_pending_zoom;
+void myphp_ios_set_page_zoom(int page_id, double factor) {
+    if (!isfinite(factor) || factor <= 0) return;
+    if (!g_pending_zoom) g_pending_zoom = [NSMutableDictionary dictionary];
+    NSNumber *key = @(page_id);
+    g_pending_zoom[key] = @(factor);
+    dispatch_async(dispatch_get_main_queue(), ^{
+        WKWebView *view = g_webviews[key];
+        if (view && view.pageZoom != factor) view.pageZoom = factor;
+        if (g_pending_zoom[key].doubleValue == factor) [g_pending_zoom removeObjectForKey:key];
+    });
+}
+
+double myphp_ios_page_zoom(int page_id) {
+    NSNumber *pending = g_pending_zoom[@(page_id)];
+    if (pending) return pending.doubleValue;
+    WKWebView *view = g_webviews[@(page_id)];
+    return view ? view.pageZoom : 1.0;
+}
+
+// Called on the phone loop's main thread. Results only return through the
+// native event queue, including advances through already known ranges.
+int myphp_ios_find(int page_id, int ticket, const char *text, int match_case, int backward, int next) {
+    MyphpWebNavigation *nav = g_navigation[@(page_id)];
+    if (!nav.isolated || nav.terminated || !nav.committed || !text) return 0;
+    NSString *query = [NSString stringWithUTF8String:text];
+    if (!query.length) return 0;
+    MyphpWebFind *find = nav.find;
+    if (next && find.ready && find.matchCase == match_case && [query isEqualToString:find.query]) {
+        [find advance:backward ticket:ticket];
+        return 1;
+    }
+    [nav stopFind];
+    find = [MyphpWebFind new];
+    find.send = nav.send;
+    find.query = query;
+    find.matchCase = match_case;
+    find.backward = backward;
+    find.ticket = ticket;
+    if (![find start:g_webviews[@(page_id)]]) return 0;
+    nav.find = find;
+    return 1;
+}
+
+void myphp_ios_stop_find(int page_id) {
+    [g_navigation[@(page_id)] stopFind];
+}
+
+void myphp_ios_stop_capture(int page_id, int kind) {
+    MyphpWebNavigation *nav = g_navigation[@(page_id)];
+    if (!nav.isolated || (kind != 0 && kind != 1)) return;
+    nav.mediaPrompts &= ~(1 << kind);
+    [nav stopBlockedCapture];
+}
+
+int myphp_ios_media_context(int page_id, const char *address, int *policy) {
+    MyphpWebNavigation *nav = g_navigation[@(page_id)];
+    int context = [nav mediaContext:g_webviews[@(page_id)] address:@(address)];
+    *policy = context ? nav.mediaPrompts : 0;
+    return context;
+}
+
+int myphp_ios_change_media(int page_id, int context, int policy) {
+    return [g_navigation[@(page_id)] changeMedia:policy context:context];
+}
+
+int myphp_ios_cancel_download(int page_id, int identifier) {
+    return [g_navigation[@(page_id)] cancelTransfer:identifier];
+}
+
+int myphp_ios_defer_download(int page_id, int identifier) {
+    MyphpWebDownload *job = g_navigation[@(page_id)].download;
+    return identifier > 0 && job.identifier == identifier && [job defer];
+}
+
+int myphp_ios_control_download(int page_id, int identifier, int resume) {
+    return [g_navigation[@(page_id)] controlTransfer:identifier resume:resume != 0 inView:g_webviews[@(page_id)]];
+}
+
+void myphp_ios_export_download(int page_id, const char *target) {
+    NSString *url = [NSString stringWithUTF8String:target];
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [g_navigation[@(page_id)] downloadURL:url inView:g_webviews[@(page_id)]];
+    });
+}
+
+void myphp_ios_repost_prompt(int page_id, const char *message, const char *cancel, const char *send) {
+    NSString *body = @(message), *negative = @(cancel), *positive = @(send);
+    dispatch_async(dispatch_get_main_queue(), ^{
+        MyphpWebNavigation *nav = g_navigation[@(page_id)];
+        if (nav.isolated && body.length && negative.length && positive.length && ![negative isEqual:positive])
+            nav.repostLabels = @[body, negative, positive];
+    });
+}
+
+void myphp_ios_enable_file_uploads(int page_id) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        MyphpWebNavigation *nav = g_navigation[@(page_id)];
+        if (nav.isolated) nav.allowsFileUploads = YES;
+    });
+}
+
+void myphp_ios_favicon_requests(int page_id, int enabled) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        MyphpWebNavigation *nav = g_navigation[@(page_id)];
+        if (!nav.isolated) return;
+        nav.faviconRequests = enabled != 0;
+        ++nav.iconGeneration;
+    });
+}
+
+void myphp_ios_enable_history_swipes(int page_id) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [g_navigation[@(page_id)] enableHistorySwipes];
+    });
+}
+
+void myphp_ios_show_history_hosts(int page_id) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        g_navigation[@(page_id)].showHistoryHosts = YES;
+    });
+}
+
+void myphp_ios_navigate(int page_id, int action) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        WKWebView *wv = g_webviews[@(page_id)];
+        MyphpWebNavigation *nav = g_navigation[@(page_id)];
+        if (action == 5) {
+            [nav stop:wv];
+            return;
+        }
+        if (action == 1 || action == 2) {
+            if (nav && ![nav traverse:wv forward:action == 2]) {
+                // A stale or unsupported item starts no load and produces no KVO.
+                nav.send(@[@"state", @(wv.loading), @(wv.canGoBack), @(wv.canGoForward)]);
+            }
+            return;
+        }
+        [nav decide:nav.ticket allow:NO];
+        nav.stopped = NO;
+        if (action == 3 || action == 4) [nav reload:wv fromOrigin:action == 4];
     });
 }
 
@@ -993,10 +1418,13 @@ void myphp_ios_load_url(int page_id, const char *url) {
     dispatch_async(dispatch_get_main_queue(), ^{
         WKWebView *wv = g_webviews[@(page_id)];
         if (wv) {
-            NSURL *nsUrl = [NSURL URLWithString:u];
-            if (nsUrl) {
-                [wv loadRequest:[NSURLRequest requestWithURL:nsUrl]];
+            NSURL *nsUrl = u ? [NSURL URLWithString:u] : nil;
+            if (g_navigation[@(page_id)].isolated && web_https(nsUrl) && !nsUrl.path.length) {
+                NSURLComponents *parts = [NSURLComponents componentsWithURL:nsUrl resolvingAgainstBaseURL:NO];
+                parts.path = @"/";
+                nsUrl = parts.URL;
             }
+            [g_navigation[@(page_id)] loadURL:nsUrl inView:wv];
         }
     });
 }
@@ -1009,7 +1437,7 @@ void myphp_ios_load_html(int page_id, const char *html, const char *base_url) {
         WKWebView *wv = g_webviews[@(page_id)];
         if (wv) {
             NSURL *nsBase = b.length > 0 ? [NSURL URLWithString:b] : nil;
-            [wv loadHTMLString:h baseURL:nsBase];
+            [g_navigation[@(page_id)] loadHTML:h base:nsBase inView:wv];
         }
     });
 }
@@ -1017,24 +1445,47 @@ void myphp_ios_load_html(int page_id, const char *html, const char *base_url) {
 void myphp_ios_eval_js(int page_id, const char *script) {
     if (!script) return;
     NSString *s = [NSString stringWithUTF8String:script];
+    NSUInteger generation = g_navigation[@(page_id)].processGeneration;
     dispatch_async(dispatch_get_main_queue(), ^{
         WKWebView *wv = g_webviews[@(page_id)];
-        if (wv) {
+        MyphpWebNavigation *nav = g_navigation[@(page_id)];
+        if (wv && !nav.terminated && nav.processGeneration == generation) {
             [wv evaluateJavaScript:s completionHandler:nil];
         }
     });
 }
 
 typedef struct MyphpEvalResult {
-    int call_id;
+    int page_id, call_id;
     char *val;
     char *err;
     struct MyphpEvalResult *next;
 } MyphpEvalResult;
 static MyphpEvalResult *g_eval_first = NULL, *g_eval_last = NULL;
 
-static void push_eval_result(int call_id, const char *val, const char *err) {
+// PHP stops waiting when the page closes or its process ends. Discard its unclaimed results and
+// reject completions arriving after teardown, without touching other pages.
+static void discard_page_results(int page_id) {
+    MyphpEvalResult **slot = &g_eval_first;
+    g_eval_last = NULL;
+    while (*slot) {
+        MyphpEvalResult *r = *slot;
+        if (r->page_id == page_id) {
+            *slot = r->next;
+            free(r->val);
+            free(r->err);
+            free(r);
+        } else {
+            g_eval_last = r;
+            slot = &r->next;
+        }
+    }
+}
+
+static void push_eval_result(int page_id, int call_id, const char *val, const char *err) {
+    if (!g_webviews[@(page_id)]) return;
     MyphpEvalResult *r = malloc(sizeof(MyphpEvalResult));
+    r->page_id = page_id;
     r->call_id = call_id;
     r->val = val ? strdup(val) : NULL;
     r->err = err ? strdup(err) : NULL;
@@ -1046,19 +1497,19 @@ static void push_eval_result(int call_id, const char *val, const char *err) {
 
 void myphp_ios_call_async(int page_id, const char *body, int call_id) {
     NSString *b = body ? [NSString stringWithUTF8String:body] : @"";
+    NSUInteger generation = g_navigation[@(page_id)].processGeneration;
     dispatch_async(dispatch_get_main_queue(), ^{
         WKWebView *wv = g_webviews[@(page_id)];
-        if (!wv) {
-            push_eval_result(call_id, NULL, "myphp: the page is gone");
-            return;
-        }
+        MyphpWebNavigation *nav = g_navigation[@(page_id)];
+        if (!wv || nav.terminated || nav.processGeneration != generation) return; // close or gone ends the PHP wait.
         [wv callAsyncJavaScript:b arguments:nil inFrame:nil inContentWorld:[WKContentWorld pageWorld] completionHandler:^(id result, NSError *error) {
+            if (g_navigation[@(page_id)].processGeneration != generation) return;
             if (error) {
                 NSString *msg = error.userInfo[@"WKJavaScriptExceptionMessage"] ?: error.localizedDescription;
-                push_eval_result(call_id, NULL, [msg UTF8String]);
+                push_eval_result(page_id, call_id, NULL, [msg UTF8String]);
             } else {
                 NSString *str = [result isKindOfClass:[NSString class]] ? (NSString *)result : (result ? [result description] : @"");
-                push_eval_result(call_id, [str UTF8String], NULL);
+                push_eval_result(page_id, call_id, [str UTF8String], NULL);
             }
         }];
     });
@@ -1083,29 +1534,64 @@ int myphp_ios_poll_eval_result(int call_id, char **out_val, char **out_err) {
     return found;
 }
 
+void myphp_ios_web_input(int page_id, const double *rects, int count) {
+    NSData *regions = rects && count > 0 ? [NSData dataWithBytes:rects length:sizeof(double) * 4 * count] : nil;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (!g_webviews[@(page_id)]) return;
+        if (!regions) { [g_web_input removeObjectForKey:@(page_id)]; return; }
+        if (!g_web_input) g_web_input = [NSMutableDictionary dictionary];
+        g_web_input[@(page_id)] = regions;
+    });
+}
+
+static BOOL web_takes_point(NSData *regions, CGPoint point) {
+    const double *r = regions.bytes;
+    NSUInteger n = regions.length / (4 * sizeof(double));
+    if (!n || !CGRectContainsPoint(CGRectMake(r[0], r[1], r[2], r[3]), point)) return NO;
+    for (NSUInteger i = 1; i < n; ++i) {
+        r += 4;
+        if (CGRectContainsPoint(CGRectMake(r[0], r[1], r[2], r[3]), point)) return NO;
+    }
+    return YES;
+}
+
 void myphp_ios_place_web_view(int page_id, float x, float y, float w, float h, int visible) {
     dispatch_async(dispatch_get_main_queue(), ^{
         WKWebView *wv = g_webviews[@(page_id)];
         if (wv) {
+            MyphpWebNavigation *nav = g_navigation[@(page_id)];
+            UIView *surface = nav.historyViewport ?: wv;
             if (!visible || w <= 0 || h <= 0) {
+                [nav cancelHistorySwipe];
+                surface.hidden = YES;
                 wv.hidden = YES;
+                [g_navigation[@(page_id)] resetMedia];
+                [g_navigation[@(page_id)] cancelFileActions];
+                [g_navigation[@(page_id)] cancelRepost];
             } else {
-                wv.frame = CGRectMake(x, y, w, h);
+                CGRect frame = CGRectMake(x, y, w, h);
+                if (!CGRectEqualToRect(surface.frame, frame)) {
+                    [nav cancelHistorySwipe];
+                    surface.frame = frame;
+                    if (surface != wv) wv.frame = surface.bounds;
+                }
+                surface.hidden = NO;
                 wv.hidden = NO;
-                [wv.superview bringSubviewToFront:wv];
+                if (g_view && surface.superview == g_view.superview) [surface.superview insertSubview:surface belowSubview:g_view];
             }
         }
     });
 }
 
 // The next message a page sent, whole, or NULL: PHP copies it and frees it with myphp_ios_free_web_message.
-char *myphp_ios_poll_web_message(int *out_page_id) {
+char *myphp_ios_poll_page_event(int *out_page_id, int *out_native) {
     char *msg = NULL;
     MyphpWebMsg *m = g_web_msg_first;
     if (m) {
         g_web_msg_first = m->next;
         if (!g_web_msg_first) g_web_msg_last = NULL;
         *out_page_id = m->page_id;
+        *out_native = m->native;
         msg = m->msg;
         free(m);
     }
@@ -1580,7 +2066,17 @@ static CGRect g_edit_menu_rect;        // the caret or the selection it points a
 - (NSUInteger)hash { return (NSUInteger)(self.from * 31 + self.to); }
 @end
 
+static NSData *g_toolbar_buttons;
+
+void myphp_ios_toolbar_buttons(const double *rects, int count) {
+    NSData *buttons = count > 0 ? [NSData dataWithBytes:rects length:sizeof(double) * 4 * count] : nil;
+    dispatch_async(dispatch_get_main_queue(), ^{ g_toolbar_buttons = buttons; });
+}
+
 @interface MyphpMetalView : MTKView <UITextInput, UIEditMenuInteractionDelegate>
+@property (nonatomic) BOOL lastTapEnded;
+@property (nonatomic) CGPoint lastTapPoint;
+@property (nonatomic) CGRect repeatButton;
 @property (nonatomic, strong) NSMutableString *doc;     // the document: the field's text, with the marked text in it
 @property (nonatomic, assign) NSRange sel;              // the selection in it
 @property (nonatomic, assign) NSRange marked;           // the marked text in it (length 0: none)
@@ -1988,9 +2484,21 @@ static CGRect g_edit_menu_rect;        // the caret or the selection it points a
     // Consume key-up for plain keys handled in pressesBegan so UIResponder does not trigger fallback actions.
 }
 
-- (void)safeAreaInsetsDidChange {
-    [super safeAreaInsetsDidChange];
+- (void)updateContentInsets {
     UIEdgeInsets insets = self.safeAreaInsets;
+#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 260000
+    // UIKit's window controls can obscure the leading item of a custom
+    // navigation bar without changing the rectangular safe area.
+    if (@available(iOS 26.0, *)) {
+        if (self.traitCollection.userInterfaceIdiom == UIUserInterfaceIdiomPad) {
+            UIViewLayoutRegion *region = [UIViewLayoutRegion
+                safeAreaLayoutRegionWithCornerAdaptation:UIViewLayoutRegionAdaptivityAxisVertical];
+            insets.top = MAX(insets.top, [self edgeInsetsForLayoutRegion:region].top);
+        }
+    }
+#endif
+    if (g_safe_top == (float)insets.top && g_safe_bottom == (float)insets.bottom &&
+        g_safe_left == (float)insets.left && g_safe_right == (float)insets.right) return;
     g_safe_top = (float)insets.top;
     g_safe_bottom = (float)insets.bottom;
     g_safe_left = (float)insets.left;
@@ -1998,16 +2506,42 @@ static CGRect g_edit_menu_rect;        // the caret or the selection it points a
     request_update();
 }
 
+- (void)safeAreaInsetsDidChange {
+    [super safeAreaInsetsDidChange];
+    [self updateContentInsets];
+}
+
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    [self updateContentInsets];
+}
+
 // Touches are the Metal view's, which PHP hit-tests against the nodes, wherever they land: the materials over it
 // (UIKit's glass) and the view over them take none, whatever UIKit's glass does with userInteractionEnabled; only a
 // web view's page takes its own.
 - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
     if (![self pointInside:point withEvent:event]) return nil;
-    UIView *hit = [super hitTest:point withEvent:event];
-    for (UIView *v = hit; v != nil && v != self; v = v.superview) {
-        if ([v isKindOfClass:[WKWebView class]]) return hit;
+    // A nil hit lets UIKit descend into the sibling page below the Metal
+    // hole. A modal or a control above the hole keeps the touch here.
+    for (NSNumber *key in g_web_input) {
+        WKWebView *web = g_webviews[key];
+        UIView *surface = g_navigation[key].historyViewport ?: web;
+        if (!web.hidden && CGRectContainsPoint(surface.frame, point) && web_takes_point(g_web_input[key], point)) return nil;
     }
     return self;
+}
+
+// Metal buttons have no UIControl for UIKit's window gestures to recognize.
+// Keep repeated taps inside one toolbar button; the surrounding title bar,
+// pans and multi-finger gestures still belong to UIKit.
+- (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)gesture {
+    if (!CGRectIsNull(self.repeatButton) && gesture.cancelsTouchesInView &&
+        [gesture isKindOfClass:UITapGestureRecognizer.class]) {
+        UITapGestureRecognizer *tap = (UITapGestureRecognizer *)gesture;
+        if (tap.numberOfTouchesRequired == 1 && tap.numberOfTapsRequired == 1 &&
+            CGRectContainsPoint(self.repeatButton, [tap locationInView:self])) return NO;
+    }
+    return [super gestureRecognizerShouldBegin:gesture];
 }
 
 - (void)touchesBegan:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
@@ -2016,6 +2550,18 @@ static CGRect g_edit_menu_rect;        // the caret or the selection it points a
     UITouch *t = [touches anyObject];
     if (t) {
         CGPoint pt = [t locationInView:self];
+        self.repeatButton = CGRectNull;
+        if (t.tapCount > 1 && self.lastTapEnded) {
+            const double *r = g_toolbar_buttons.bytes;
+            for (NSUInteger i = 0; i < g_toolbar_buttons.length / sizeof(double); i += 4) {
+                CGRect button = CGRectMake(r[i], r[i+1], r[i+2], r[i+3]);
+                if (CGRectContainsPoint(button, pt) && CGRectContainsPoint(button, self.lastTapPoint)) {
+                    self.repeatButton = button;
+                    break;
+                }
+            }
+        }
+        self.lastTapEnded = NO;
         push_touch_event(0, (float)pt.x, (float)pt.y, [event timestamp]);
     }
 }
@@ -2032,6 +2578,9 @@ static CGRect g_edit_menu_rect;        // the caret or the selection it points a
     UITouch *t = [touches anyObject];
     if (t) {
         CGPoint pt = [t locationInView:self];
+        self.lastTapPoint = pt;
+        self.lastTapEnded = YES;
+        self.repeatButton = CGRectNull;
         push_touch_event(2, (float)pt.x, (float)pt.y, [event timestamp]);
     }
 }
@@ -2040,6 +2589,8 @@ static CGRect g_edit_menu_rect;        // the caret or the selection it points a
     UITouch *t = [touches anyObject];
     if (t) {
         CGPoint pt = [t locationInView:self];
+        self.lastTapEnded = NO;
+        self.repeatButton = CGRectNull;
         push_touch_event(3, (float)pt.x, (float)pt.y, [event timestamp]);
     }
 }
@@ -2247,6 +2798,22 @@ int myphp_ios_poll_access_action(MyphpAccessAction *out) {
     return has;
 }
 
+// Only the command letters requested by the active declarative surface.
+static NSArray<UIKeyCommand *> *g_commands;
+void myphp_ios_command_letters(const char *letters) {
+    NSMutableArray *commands = [NSMutableArray array];
+    for (const char *p = letters; *p; p++) {
+        if (*p < 'a' || *p > 'z') continue;
+        NSString *key = [NSString stringWithFormat:@"%c", *p];
+        [commands addObject:[UIKeyCommand keyCommandWithInput:key modifierFlags:UIKeyModifierCommand
+            action:@selector(myphpCommand:)]];
+    }
+    UIViewController *controller = g_window.rootViewController;
+    for (UIKeyCommand *command in g_commands) [controller removeKeyCommand:command];
+    for (UIKeyCommand *command in commands) [controller addKeyCommand:command];
+    g_commands = commands;
+}
+
 @interface MyphpViewController : UIViewController
 @end
 
@@ -2254,17 +2821,36 @@ int myphp_ios_poll_access_action(MyphpAccessAction *out) {
     CGSize _laidOutSize;
 }
 
+
+- (void)myphpCommand:(UIKeyCommand *)command {
+    if (self.presentedViewController || !self.view.window.isKeyWindow ||
+        self.view.window.windowScene.activationState != UISceneActivationStateForegroundActive) return;
+    for (UIKeyCommand *registered in g_commands) {
+        if ([registered.input isEqual:command.input] && registered.modifierFlags == command.modifierFlags) {
+            push_input_event(7, registered.input.UTF8String);
+            request_update();
+            return;
+        }
+    }
+}
+
 - (void)loadView {
     id<MTLDevice> device = MTLCreateSystemDefaultDevice();
     MyphpMetalView *v = [[MyphpMetalView alloc] initWithFrame:[[UIScreen mainScreen] bounds] device:device];
+    // Web views belong beneath the renderer's native holes, not above
+    // controls painted later in that same Metal layer.
+    UIView *root = [[UIView alloc] initWithFrame:v.frame];
+    v.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     v.backgroundColor = [UIColor colorWithRed:0.09 green:0.09 blue:0.11 alpha:1.0];
+    [root addSubview:v];
+    root.accessibilityElements = @[v]; // v enumerates its controls and the visible pages
     v.colorPixelFormat = MTLPixelFormatBGRA8Unorm;
     v.clearColor = MTLClearColorMake(0.09, 0.09, 0.11, 1.0);
     v.paused = YES;
     v.enableSetNeedsDisplay = NO;
     v.multipleTouchEnabled = NO;
     g_view = v;
-    self.view = v;
+    self.view = root;
 
     // The view over the materials, as large as the Metal view, clear, taking no touches (myphp_ios_get_over_view).
     MTKView *over = [[MTKView alloc] initWithFrame:v.bounds device:device];
@@ -2370,11 +2956,20 @@ int myphp_ios_poll_access_action(MyphpAccessAction *out) {
 }
 
 - (void)sceneDidEnterBackground:(UIScene *)scene {
+    for (MyphpWebNavigation *nav in g_navigation.allValues) [nav resetMedia];
     g_app_paused = 1;
     if (g_display_link) { g_display_link.paused = YES; }
 }
 
 - (void)sceneWillResignActive:(UIScene *)scene {
+    if (g_window.windowScene == scene) finish_prompt(g_prompt, 3);
+    for (MyphpWebNavigation *nav in g_navigation.allValues)
+        if (nav.download.owner.window.windowScene == scene) [nav.download leaveScene];
+    for (MyphpWebNavigation *nav in g_navigation.allValues)
+        if (nav.mediaView.window.windowScene == scene) {
+            [nav cancelHistorySwipe];
+            [nav cancelRepost];
+        }
     int generation = atomic_load(&g_activity_generation);
     if (!(generation & 1)) return;
     finish_resign_task(g_resign_generation);
@@ -2388,6 +2983,8 @@ int myphp_ios_poll_access_action(MyphpAccessAction *out) {
 }
 
 - (void)sceneDidBecomeActive:(UIScene *)scene {
+    for (MyphpWebNavigation *nav in g_navigation.allValues)
+        if (nav.download.owner.window.windowScene == scene) [nav.download returnToScene];
     int generation = atomic_load(&g_activity_generation);
     if (!(generation & 1)) atomic_store(&g_activity_generation, generation + 1);
     phone_wake();
@@ -2409,6 +3006,9 @@ int myphp_ios_poll_access_action(MyphpAccessAction *out) {
 @implementation MyphpAppDelegate
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)launchOptions {
     g_resign_task = UIBackgroundTaskInvalid;
+#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 260000
+    if (@available(iOS 26.0, *)) web_continue_download = web_request_continuation;
+#endif
     myphp_log_line(OS_LOG_TYPE_DEFAULT, "[myphp-ios]", "Application did finish launching");
 
     // Start network path monitor

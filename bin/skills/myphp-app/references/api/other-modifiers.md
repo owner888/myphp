@@ -21,7 +21,7 @@ Generated for MyPHP 2.0.5. Do not edit generated declarations. `D\` = `MyPHP\UI\
 - `public function datePickerStyle(\DatePickerStyle $style): static;` — How the DatePickers inside draw: a field (compact, field) or the calendar (graphical).
 - `public function defaultFocus(): static;` — The keyboard focus as the view first shows, as SwiftUI's defaultFocus: a terminal, an editor, ready to type in.
 - `public function distortionEffect( \MyPHP\UI\Shader\Shader $shader, CGSize $maxSampleOffset, array $uniforms = [], ): static;` — Moves each pixel of the view where $shader's DistortionEffect samples it, up to $maxSampleOffset away, as SwiftUI's distortionEffect. @param array<string, mixed> $uniforms
-- `public function draggable( \MyPHP\Transfer\Data|Closure|string $data, ?\MyPHP\Transfer\DragOptions $options = null, mixed $value = null, ): static;`
+- `public function draggable( \MyPHP\Transfer\Data|Closure|string|null $data = null, ?\MyPHP\Transfer\DragOptions $options = null, mixed $value = null, ): static;`
 - `public function drawingGroup(bool $opaque = false, int $colorMode = 0): static;`
 - `public function dropDestination( \MyPHP\Transfer\DropOptions|string $for, Closure $action, ?Closure $isTargeted = null, ): static;`
 - `public function dynamicTypeSize(?\DynamicTypeSize $size): static;` — The app's text size, whatever the system's, as SwiftUI's dynamicTypeSize: DynamicTypeSize::xxLarge, say; null follows the system's again.

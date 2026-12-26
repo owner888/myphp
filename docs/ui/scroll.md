@@ -18,6 +18,8 @@ $view = fn() => ScrollView()(
 );
 ```
 
+For a short list inside a tall window, put `LazyVStack` directly inside `ScrollView` and frame the scroll view. After layout the row budget follows the list’s own height, plus overscan. Keep row creation free of side effects: initial estimates and resizing can build extra rows.
+
 A scroll view takes the room it is offered and clips its content to its
 bounds by default; `->scrollClipDisabled()` lets shadows, badges or
 mascot overlays hanging outside its frame stay visible and clickable as
@@ -52,6 +54,22 @@ $app = new class { public array $rows; public function __construct() { $this->ro
 $view = fn() => ScrollViewReader(fn(ScrollViewProxy $proxy) => VStack()(
     Button('Go to 250', action: fn() => $proxy->scrollTo(250, UnitPoint::center)),
     ListView($app->rows, id: 'id')(fn(array $r) => Text(verbatim: "Row {$r['id']}")),
+));
+```
+
+For an ordinary horizontal or vertical `ScrollView`, `scrollTo($id)`
+reveals the whole `->id($id)` view (or `Each` item) with the smallest
+movement needed. Ask on appearance and when selection changes, not on
+every frame: the user can still drag away. Keep one scroll container
+per reader. A missing or unbuilt target is ignored for that request.
+Use `ListView` for offscreen lazy rows or an explicit anchor.
+
+```php
+$view = fn() => ScrollViewReader(fn(ScrollViewProxy $proxy) => VStack()(
+    Button('Last', action: fn() => $proxy->scrollTo(8)),
+    ScrollView(Axis::horizontal)(HStack()(
+        Each(range(1, 8))(fn(int $id) => Text(verbatim: "Part $id")->frame(width: 100)),
+    )),
 ));
 ```
 

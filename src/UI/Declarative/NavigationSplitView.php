@@ -29,7 +29,7 @@ final class NavigationSplitView extends View
 
     /**
      * A view pinned at the bottom of the sidebar on the desktop (Arc's update pill), or floating centered over the
-     * detail's bottom on a touch screen: NavigationSplitView(…)->bottomAccessory(fn() => UpdateCapsule(…)).
+     * detail's bottom on a regular touch screen. A compact stack pins it below the sidebar list.
      */
     public function bottomAccessory(?\Closure $content): static
     {
@@ -106,15 +106,6 @@ final class NavigationSplitView extends View
         $unread = false; // a source list's opacity(), allowsHitTesting(false) and accessibilityHidden()
         if (!$vibrant && !$customBackground) {
             $side->background($t->dark ? \MyPHP\UI\Theme::mix($t->background, $t->surface, 0.55) : $t->surface);
-        }
-        if ($this->sidebar->scrollWheelAction !== null) {
-            $wheel = $this->sidebar->scrollWheelAction;
-            $side->handleInput(
-                static fn(\MyPHP\UI\InputEvent $e): bool => (
-                    $e->kind === \MyPHP\UI\InputEvent::SCROLL
-                    && (bool) $wheel($e->dx, $e->dy, $e->precise, $e->momentum, $e->phase)
-                ),
-            );
         }
         $sideTop = $inset ? $barH : ($showToggle ? $topOffset + $barH : $topOffset);
         if ($sidebarToolbar !== null && !$inset && !$showToggle) {
@@ -227,6 +218,18 @@ final class NavigationSplitView extends View
                 );
             }
             self::sidebarInsets($c, $env, $insets, 2);
+        }
+        // On touch, gestures over pinned content belong to that content.
+        // A full ListView already installs its handler when rendered; the
+        // tagged source list needs it on the rows, not the whole column.
+        if ($this->sidebar->scrollWheelAction !== null && (!$touch || !$asList)) {
+            $wheel = $this->sidebar->scrollWheelAction;
+            ($touch ? $list : $side)->handleInput(
+                static fn(\MyPHP\UI\InputEvent $e): bool => (
+                    $e->kind === \MyPHP\UI\InputEvent::SCROLL
+                    && (bool) $wheel($e->dx, $e->dy, $e->precise, $e->momentum, $e->phase)
+                ),
+            );
         }
         if ($this->accessory !== null && !$touch) { // desktop: pinned at the bottom of the sidebar, as Arc's update pill
             $acc = ($this->accessory)();
@@ -493,9 +496,49 @@ final class NavigationSplitView extends View
             }
         }
         $detail = is_array($this->detail) ? new Group()(...array_values($this->detail)) : $this->detail;
-        return new NavigationStack($kept->path)($this->sidebar)
+        $root = $this->sidebar;
+        if (!$kept->pushed && $root->items === null && $root->selects()) {
+            // Grouped ListView rows have no data source to write selection for them.
+            // Leave the original split intact for the next regular-width frame.
+            $root = (clone $root)(...$this->compactRows($root->content()));
+        }
+        if (!$kept->pushed && $this->accessory !== null) {
+            // Keep actions on the source screen only. Do not accumulate
+            // insets on the caller's ListView across builds or resizes.
+            $root = (clone $root)->safeAreaInset(\Edge::bottom, content: $this->accessory);
+        }
+        return new NavigationStack($kept->path)($root)
             ->navigationDestination(for: '/detail', destination: static fn() => $detail)
             ->render($c, $env);
+    }
+
+    /** Keep the sidebar's sections and actions; only tagged content chooses a detail.
+     * @param array<mixed> $content @return list<View> */
+    private function compactRows(array $content): array
+    {
+        $rows = [];
+        foreach (ListView::flat($content) as $row) {
+            if ($row instanceof Section) {
+                $row = (clone $row)(...$this->compactRows($row->content()));
+            } elseif ($row->hasTag && !$row instanceof Button && !$row instanceof NavigationLink) {
+                $tag = $row->tagValue;
+                $sidebar = $this->sidebar;
+                $row = new Button(
+                    '',
+                    static function () use ($sidebar, $tag): void {
+                        $selection = &$sidebar->selection();
+                        $selection = is_array($selection) ? [$tag] : $tag;
+                        $sidebar->commitBinding();
+                    },
+                    label: $row,
+                )
+                    ->id($row->identity ?? (string) $tag)
+                    ->disabled($row->sets['disabled'] ?? false)
+                    ->buttonStyle(\ButtonStyle::plain);
+            }
+            $rows[] = $row;
+        }
+        return $rows;
     }
 
     /** Render fixed safeAreaInset content outside the native sidebar rows. */

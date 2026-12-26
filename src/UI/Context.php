@@ -1296,7 +1296,10 @@ final class Context
         }
         $state->first = $start;
         $state->editables = false; // until an editable text is built in a row
-        $limit = max($state->viewport, $this->height) * 1.5;
+        // Only the first pass needs a window-sized estimate. For an
+        // inset list overscan its own height. Layout requests another
+        // pass if a larger viewport would otherwise leave a gap.
+        $limit = ($state->viewport > 0 ? $state->viewport : $this->height) * 1.5;
         $outer = $this->row; // a list in a row of another
         $savedRow = $this->listRow;
         $headers = []; // the kids that are headers, by row
@@ -5508,12 +5511,12 @@ final class Context
 
     /**
      * A field for a search, as the reference implementation's SearchField: a glass at its left,
-     * "Search" while empty, and a button clearing it at its right while it
-     * holds any, as Escape does while it has the focus. changed() reports
-     * a change of its text, $state->submitted Enter. A $width of 0 fills
-     * what the row has left.
+     * $prompt while empty ("Search" when none), and a button clearing it at its
+     * right while it holds any, as Escape does while it has the focus.
+     * changed() reports a change of its text, $state->submitted Enter.
+     * A $width of 0 fills what the row has left.
      */
-    public function searchField(TextState $state, float $width = 200, ?float $size = null): Node
+    public function searchField(TextState $state, float $width = 200, ?float $size = null, string $prompt = ''): Node
     {
         $t = $this->theme;
         $size ??= $t->fontSize;
@@ -5531,7 +5534,7 @@ final class Context
         } // iOS 26's: a capsule 44 high, the glass 17 at 13 in, the text 39 in
         $parent = array_last($this->stack);
         $this->row(0, 0, $width <= 0 && $parent->dir === Node::ROW ? 1 : 0); // 0: fills what the parent has across (a column stretches it; a row needs it to grow)
-        $n = $this->input($state, $this->texts()->get('search'), $width, $size)->inset(
+        $n = $this->input($state, $prompt !== '' ? $prompt : $this->texts()->get('search'), $width, $size)->inset(
             $pad + $glass + $gap - Runtime::FIELD_INSET,
             $state->text === '' ? $pad - Runtime::FIELD_INSET : $pad + $clear + $gap - Runtime::FIELD_INSET,
         );

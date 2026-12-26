@@ -51,6 +51,10 @@ $view = fn() => Circle()
 
 `DragGestureValue` provides `location`, `startLocation`, `translation`, `velocity`, `predictedEndLocation`, and `predictedEndTranslation` (for momentum flings; see [`examples/drag`](../../examples/drag)).
 
+On a touch host, the last movement and release can arrive in one
+frame. A changed final translation reaches `onChanged` before `onEnded`.
+Use the gesture value, not a hover coordinate, to finish a drag.
+
 ## Keyboard shortcuts and key presses
 
 - **`->keyboardShortcut('s', modifiers: [EventModifiers::command])`** triggers a `Button` when the shortcut is pressed (`KeyEquivalent::return`, `escape`, `delete`, `space`, or a character). `EventModifiers::command` maps to `Cmd` on macOS/iOS and `Ctrl` on Windows/Linux/Android.

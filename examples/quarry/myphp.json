@@ -1,0 +1,5 @@
+{
+    "name": "Quarry",
+    "identifier": "com.example.myphp.quarry",
+    "entry": "main.php"
+}

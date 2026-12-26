@@ -59,6 +59,38 @@ same(
     trim((string) shell_exec('MYPHP_PHONE_BUILD=/opt/pb MYPHP_ANDROID_JIT= bash -c ' . escapeshellarg($cmd))),
     'Android defaults to JIT',
 );
+// Exercise the cache gate even without an Apple SDK. The archive check
+// independently runs the real nm against both arm64 builds on macOS.
+mkdir("$tmp/php-build/main", 0755, true);
+mkdir("$tmp/libs");
+$config = "$tmp/php-build/main/php_config.h";
+$lib = "$tmp/libs/libphp.a";
+$accepts = static function (string $headers, string $symbols) use ($tmp, $root, $config, $lib): bool {
+    file_put_contents($config, $headers);
+    file_put_contents($lib, $symbols);
+    $cmd =
+        'set -eo pipefail; ROOT_DIR='
+        . escapeshellarg($root)
+        . '; source "$ROOT_DIR/scripts/phone-build-dir.sh"; '
+        . 'xcrun() { cat "${@: -1}"; }; ios_php_has_resolver '
+        . escapeshellarg($tmp)
+        . ' && echo yes';
+    return trim((string) shell_exec('bash -c ' . escapeshellarg($cmd))) === 'yes';
+};
+$old = "#define HAVE_IPV6 1\n";
+$dual = $old . "#define HAVE_GETADDRINFO 1\n";
+$stream = "libphp.a:network.o: _getaddrinfo\n";
+check($accepts($dual, $stream), 'iOS dual-stack stream headers and object agree');
+check(!$accepts($old, $stream), 'IPv6 alone does not enable the PHP resolver');
+check(!$accepts("#define HAVE_GETADDRINFO 1\n", $stream), 'IPv6 must also be enabled');
+check(!$accepts($dual, "libphp.a:other.o: _getaddrinfo\n"), 'unrelated resolver use cannot qualify PHP streams');
+check(!$accepts($dual, "libphp.a:network.o: _gethostbyname\n"), 'new headers cannot hide an old archive');
+unlink($config);
+unlink($lib);
+rmdir("$tmp/php-build/main");
+rmdir("$tmp/php-build");
+rmdir("$tmp/libs");
+
 foreach (array_reverse($dirs) as $d) {
     rmdir($d);
 }

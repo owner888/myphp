@@ -69,6 +69,15 @@ same(
     'every bridge function Native\iOS declares is in main.m and exported',
 );
 
+$dialogs = (string) file_get_contents("$root/src/Platform/iOS/Dialogs.php");
+check(
+    str_contains($dialogs, '$o->destructiveButtons')
+    && str_contains($dialogs, '$o->defaultButton')
+    && str_contains($main, 'UIAlertActionStyleDestructive')
+    && str_contains($main, 'alert.preferredAction = act;'),
+    'iOS carries message roles and a safe preferred action to UIKit',
+);
+
 // libcurl's API must be visible to be exported at all: a static libcurl built with curl's symbol hiding hides every
 // function (CURL_EXTERN is empty then), and no list exports a hidden symbol. build-ios-php.sh builds it without, and
 // again when the one it has hides them; package-ios-app.sh fails when the app does not export them.

@@ -440,6 +440,12 @@ use MyPHP\UI\{Content, TextState};
         'iOS holds a generation-specific background task for resign-active saves',
     );
     check(
+        substr_count($mainM, 'nav.download.owner.window.windowScene == scene') === 2
+        && str_contains($mainM, '[nav.download leaveScene]')
+        && str_contains($mainM, '[nav.download returnToScene]'),
+        'WebKit export transitions are scoped to the receiving scene',
+    );
+    check(
         str_contains($iosBackendSrc, '$this->h->didBecomeActive();')
         && str_contains($iosBackendSrc, '$this->h->didResignActive();')
         && str_contains(
@@ -693,9 +699,12 @@ use MyPHP\UI\{Content, TextState};
         )), 'AppController::showAboutPanel throws Unsupported on iOS');
 
         $dialogs = $b->dialogs();
-        check($throwsUnsupported(
-            fn() => $dialogs->prompt(null, 'Name', ''),
-        ), 'Dialog::prompt throws Unsupported on iOS');
+        try {
+            $dialogs->prompt(null, 'Name', '');
+            check(false, 'a prompt must have a task');
+        } catch (\LogicException $e) {
+            check(str_contains($e->getMessage(), 'App::go'), 'iOS prompts cannot block a UI callback');
+        }
         check($throwsUnsupported(
             fn() => $dialogs->login(null, 'Sign in', '', '', ''),
         ), 'Dialog::login throws Unsupported on iOS');

@@ -21,5 +21,5 @@ Read this when a view misbehaves, throws, or looks wrong in a screenshot.
 
 - **Files excluded from mobile bundles**: `myphp run` / `myphp build` automatically exclude `tests/`, `test/`, `*.local.php`, and patterns in `myphp.json`'s `"exclude"`. Store local API URLs/keys needed on the phone in `config.env.php` (gitignored), not `config.local.php`.
 - **Non-ASCII app names on iOS**: Keep `"name"` in `myphp.json` as an ASCII identifier (`"DrBearTeacher"`) and set `"displayName"` to the localized home-screen title (`"熊博士教师"`).
-- **Unsupported desktop APIs on mobile**: Menu bar (`App::setMenu`), system tray (`Tray`), Dock (`Dock`), global shortcuts (`GlobalShortcut`), window placement (`setBounds`/`minimize`), and save/prompt/login/directory dialogs throw `MyPHP\Platform\Unsupported` on iOS and Android (`docs/mobile.md`).
+- **Unsupported desktop APIs on mobile**: Menu bar (`App::setMenu`), system tray (`Tray`), Dock (`Dock`), global shortcuts (`GlobalShortcut`), window placement (`setBounds`/`minimize`), and login/directory dialogs are not available on both platforms. iOS supports `Dialog::prompt` in `App::go()` but not `Dialog::save`; Android does not support `Dialog::prompt` (`docs/mobile.md`).
 - **PHP keywords**: SwiftUI's `ForEach` is `Each(...)` and `List` is `ListView(...)` because `foreach` and `list` are reserved keywords in PHP.

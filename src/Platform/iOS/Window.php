@@ -35,6 +35,7 @@ final class Window implements Platform\Window
     private int $touchDragAxes = 0; // what the press began on is dragged along (Runtime::dragAxesAt), known before the frame that takes its down
     /** A finger on a node dragged along one axis moved along it: the drag's, not the scroll's, until it lifts. */
     private bool $touchAxisTaken = false;
+    private bool $touchDidDrag = false;
     private ?int $longPressTimer = null;
 
     private function cancelLongPress(): void
@@ -44,6 +45,7 @@ final class Window implements Platform\Window
             $this->longPressTimer = null;
         }
     }
+
     /** The touch opened a context menu: its moves and lift are the menu's (Runtime::$touchMenuFinger). */
     private bool $touchMenuHeld = false;
     /** @var list<array{0: int, 1: float, 2: float}> */
@@ -58,6 +60,7 @@ final class Window implements Platform\Window
     private ?string $documentKey = null;
     /** The edit menu's commands the launcher was last told the field takes (editCommands' bits). */
     private int $editCommands = -1;
+    private string $commandLetters = '';
     /**
      * A touch in the field that had the keyboard as it began: the field, its
      * cursor and anchor then, and whether it lifted (the frame after takes
@@ -73,6 +76,7 @@ final class Window implements Platform\Window
     private $over = null;
     private bool $overShown = false;
     private string $placed = '';
+    private array $toolbarButtons = [];
 
     /**
      * Node::systemMaterial's names as the launcher's kinds: 0 and 1 glass
@@ -191,6 +195,7 @@ final class Window implements Platform\Window
                     4 => $this->onSelect((int) $iev->from, (int) $iev->to),
                     5 => $this->onEditMenu($text),
                     6 => $this->onEditMenu('paste', $text),
+                    7 => $this->w->input?->push(['key', $text, -1, \MyPHP\UI\Key::COMMAND, false]),
                     default => null,
                 };
             }
@@ -346,6 +351,7 @@ final class Window implements Platform\Window
         switch ($type) {
             case 0: // touchesBegan
                 $this->touchActive = true;
+                $this->touchDidDrag = false;
                 $this->touchStartX = $ptX;
                 $this->touchStartY = $ptY;
                 $this->touchLastX = $ptX;
@@ -387,11 +393,7 @@ final class Window implements Platform\Window
                 $this->cancelLongPress();
                 $this->longPressTimer = \MyPHP\RunLoop::timer(0.5, function () use ($ptX, $ptY, $time): void {
                     $this->longPressTimer = null;
-                    if (
-                        $this->touchActive
-                        && !$this->touchIsScrolling
-                        && !$this->touchAxisTaken
-                    ) {
+                    if ($this->touchActive && !$this->touchIsScrolling && !$this->touchAxisTaken) {
                         $input = $this->w->input;
                         if ($input !== null && $this->w->runtime?->hasContextMenuAt($ptX, $ptY)) { // a node with a menu: it opens, as UIKit's context menu on a long press, and the press is no tap
                             $this->w->runtime->cancelTouchPress();
@@ -456,6 +458,7 @@ final class Window implements Platform\Window
                     }
                     if (!$undecided) {
                         $input->mouse($ptX, $ptY);
+                        $this->touchDidDrag = true;
                         $input->push(['drag', $ptX, $ptY, $time]);
                         $this->requestFrame();
                         break;
@@ -549,7 +552,14 @@ final class Window implements Platform\Window
                     }
                     $this->requestFrame();
                 } else {
-                    $input->push(['up', $this->touchStartX, $this->touchStartY, 0, 1, 0, $time]);
+                    if ($this->touchDidDrag) {
+                        // UIKit can report a new position at lift. Record it
+                        // before clearing hover, even on a coalesced frame.
+                        $input->push(['drag', $ptX, $ptY, $time]);
+                        $input->push(['up', $ptX, $ptY, 0, 1, 0, $time]);
+                    } else {
+                        $input->push(['up', $this->touchStartX, $this->touchStartY, 0, 1, 0, $time]);
+                    }
                     $input->mouseInside = false;
                     $input->mouseX = -1;
                     $input->mouseY = -1;
@@ -589,11 +599,17 @@ final class Window implements Platform\Window
         });
         $this->paintOver();
         $this->placeMaterials();
+        $this->placeToolbarButtons();
         $this->placeCaret();
         if ($this->afterPresent !== null) {
             ($this->afterPresent)();
         }
         $this->w->runtime?->framePresented();
+        $letters = $this->w->runtime?->commandLetters() ?? '';
+        if ($letters !== $this->commandLetters) {
+            $this->commandLetters = $letters;
+            iOS::ffi()->myphp_ios_command_letters($letters);
+        }
         if (iOS::ffi()->myphp_ios_take_needs_render() > 0) {
             $this->requestFrame();
         }
@@ -697,6 +713,13 @@ final class Window implements Platform\Window
         }
         foreach ($views as $v) {
             $p = $places[spl_object_id($v)] ?? null;
+            $native = $v->native();
+            if ($native instanceof WebView) {
+                $regions = $p !== null && $rt->reachable($p['id'])
+                    ? [$p['clip'], ...$rt->webViewCovers($p['id'], $p['clip'])]
+                    : [];
+                $native->setInputRegions(array_map($rt->windowRect(...), $regions));
+            }
             $v->place(
                 $p === null ? null : $rt->windowRect($p['frame']),
                 $p === null ? null : $rt->windowRect($p['clip']),
@@ -956,6 +979,25 @@ final class Window implements Platform\Window
             [$x, $y, $w, $h] = $input->caretRect($f === null ? 0 : TextState::utf16Index($f->text, $f->cursor));
         }
         iOS::ffi()->myphp_ios_set_caret_rect($x, $y, max(1.0, $w), max(1.0, $h));
+    }
+
+    private function placeToolbarButtons(): void
+    {
+        $buttons = $this->w->runtime?->toolbarButtons ?? [];
+        if ($buttons === $this->toolbarButtons) {
+            return;
+        }
+        $this->toolbarButtons = $buttons;
+        $f = iOS::ffi();
+        $count = count($buttons);
+        $rects = $count ? $f->new('double[' . (4 * $count) . ']') : null;
+        $i = 0;
+        foreach ($buttons as $button) {
+            foreach ($button as $point) {
+                $rects[$i++] = $point;
+            }
+        }
+        $f->myphp_ios_toolbar_buttons($rects, $count);
     }
 
     private function placeMaterials(): void

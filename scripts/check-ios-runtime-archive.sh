@@ -22,6 +22,11 @@ tar -xzf "${ARCHIVE}" -C "${WORK}"
 
 BUILD_DIR="${WORK}/build/${KIND}"
 PHP_SRC="${WORK}/build/android/php-${PHP_VERSION}"
+source "${ROOT_DIR}/scripts/phone-build-dir.sh"
+if ! ios_php_has_resolver "$BUILD_DIR"; then
+    echo "error: ${KIND} archive lacks dual-stack PHP streams" >&2
+    exit 1
+fi
 echo "==> Compiling the launcher against ${ARCHIVE}"
 # The same includes as package-ios-app.sh
 xcrun --sdk "${IOS_SDK}" clang -target "${TARGET}" -isysroot "$(xcrun --sdk "${IOS_SDK}" --show-sdk-path)" -fobjc-arc -fsyntax-only \

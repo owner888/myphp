@@ -226,6 +226,353 @@ instead.
 
 ## iOS
 
+Before a packaged run, on Apple silicon use `scripts/check-ios-webkit.sh <booted-simulator-UDID>`.
+On a native 26 runtime the separate two-port adapter must see 24 GETs.
+Check one commit after identical commands, no retired redirect GET and
+no extra request when the inherited reload is vetoed.
+
+In the native 26 lane require both history origins, reload and forced
+reload, draft and live DOM restoration, denied script and vetoed host
+traversals, manual opt-out and the reading center at 150%.
+
+Use `--ios26 --example-https` only on a native 26 runtime; expect
+`scriptless`, a trusted Example Domain commit, and the negative TLS
+test. In the static control both frame texts must load in both views
+and all four script markers must differ. This is prevention of site
+execution, not evidence for a geolocation callback on 26.
+
+Check `blockedLink`: the synthetic cross-origin anchor and new-window
+anchor are cancelled, but the download and window.open yield no offers.
+The permission fixture must still receive one GET only.
+
+Confirm `securityChanged` only for the current HTTPS document and
+ignore events from a lost process. Confirm the title after commit.
+
+Check the registered favicon listener on both systems. The test server
+must receive /icon-page, /icon.png, /icon-redirect and /oversize, no
+forwarded GET, Cookie or Referer. Require one 32x32 raster only.
+
+For a shared isolated iOS Session verify a synthetic cookie and
+localStorage in a sibling at the same origin, separate sessionStorage,
+continued access with one tab left and no data after the last closes.
+Reject default, named, trusted or mixed-policy use.
+
+For a secure foreground document, use the actual Files picker with
+single and multiple selection. Verify cancellation, switching documents
+and closing while the picker is open. The simulator loopback test
+substitutes picker presentation; do not count it as a physical tap.
+
+In a real iPad window check a same-origin download anchor. No GET
+before an explicit confirmation; cancel Files, save a copy, navigate
+during download and close the tab. Check cleanup in each case.
+The loopback simulator substitutes only scene eligibility and export UI.
+
+For named storage, test a unique disposable session in separate host
+processes, not two views of a live store. Check expiring cookie and
+localStorage continuity, private isolation, clearing with a page open
+(refuse), then verify the same partition is empty after clear. Use the
+AGC Browser `ipad_webkit_storage.php` fixture with phases `seed`,
+`restart`, `empty`, `recover`. Repeat in a signed app on a device.
+
+For a successful iPad Files export, check the generated name and byte
+count on `downloadExported` even when the provider renames its copy.
+Verify that cancellation and failure never supply receipt fields.
+
+On iPad, check cancel during a slow transfer and before headers arrive.
+After the byte count reaches the total, cancel Files separately. Confirm
+no download record or staged file remains. Verify stale controls cannot
+cancel a second download on the same page.
+
+Use an isolated test profile with two unrelated sites, inspect
+`websiteDataRecords` and confirm one record. Check cookie presence
+and localStorage after removal, then the other site and another
+profile. Test a stale selection and closing the originating page.
+The AGC `ipad_webkit_records.php` probe uses a synthetic control cookie.
+
+On a signed iPadOS 27+ device, verify camera-only, microphone-only
+and combined requests on a trusted test origin. Confirm Block by
+default, WebKit Ask and system decline separately. With consent check
+indicators, stop, switching tabs, background, navigation and late
+responses. Confirm other sites and private pages remain blocked.
+Never infer successful consent or revocation from the CLI policy test.
+
+Inspect the `response policy` lines in both WebKit lanes. Only the
+server CSP stopped the inline marker in 26.0 and 27.2. A changed result
+needs review; even a visible Permissions-Policy header is not proof
+of denial. No actual location request is part of this diagnostic.
+
+Check `paused at 262144 and 524288` in each simulator log. On device
+test Pause, Resume, Cancel, navigation while paused and final Files
+selection. A non-range or weakly validated response has no Pause.
+
+Look for `streamed 256 MiB` and `simulated ENOSPC` in both lanes.
+Check actual Files copy, provider refusal and low-space cancellation on a
+device. Do not fill a development volume for the automated check.
+
+Check `simulated scene grants` on both simulator lanes. In a signed
+app, leave during an accepted response, return before and after its
+completion and check Files opens at most once. Exercise denial, actual
+suspension and expiry; simulated grants are not OS timing evidence.
+
+Check the `deferred suffix across processes` result, including changed
+ETag, corrupted prefix, expiration and cleanup. On device also test
+protected storage while locked, cache eviction and Files. Confirm
+the app does not initiate the download at startup.
+
+Check the `continued request, simulated system grant` line on 26 and
+27. On a signed device accept a large file, check the actual system
+activity and byte progress, cancel from it, repeat until completion,
+then verify Files only appears on returning. Also test scheduler denial
+and disable background refresh. The simulator cannot qualify these.
+
+Look for `loopback sign-in` on both lanes. This uses a test server
+and host-driven form activation, not keyboard entry. Separately verify
+a permitted real test account on a trusted HTTPS endpoint, including
+sign-out. Do not record credentials, cookies or screenshots of secrets.
+
+Look for `POST reload refused by default` on both simulators. On a
+signed app, use a disposable same-origin HTTPS form returning a 200
+(not 303). Verify Cancel, home and switching tabs never repeat it.
+Send should repeat exactly once. Do not test with real payments.
+
+Require `native picker setup, ordinary multipart` on both lanes.
+Then use a signed app with local Files and a provider: single and
+multiple selection, cancel, a non-text file and a successful same-site
+form response. The test host does not present a real Files sheet.
+
+Run the zoom fixture for isolated and trusted views with both opacity
+settings. On an installed iPad simulator app verify actual dark text
+on a light canvas for a default document without background CSS.
+An accessible text node alone does not verify visible pixels.
+
+Drag a split divider 100pt, lift and rotate the iPad. Check the final
+translation, the fraction across rotation and a tap without a drag.
+
+Open a declarative popover in an installed iPad app with embedded web
+content. Verify opening, outside dismissal over a page, reopening and
+selecting an action exactly once. No unsupported second window.
+
+In a simulator app tap a suggestion in the part of its row over a
+WKWebView, then a normal link where the row used to cover the document.
+Verify the material panel, web text and touch targets, not only the AX
+tree. Check hidden tabs and a modal blocking the page.
+
+On an installed iPad simulator use a short same-origin text download.
+Cancel, repeat and save to On My iPad. Verify the actual exported bytes
+and one success, not just disappearance of the sheet or app title.
+
+On disposable iPad simulators open a real file input. Cancel once,
+choose a synthetic local file, and check the input itself shows the
+name, not merely that the panel closed. Do not submit personal files.
+
+With a sidebar wheel handler, pan from a gap between rows and lift over a different row. Verify scroll movement without a click, then tap that row to verify selection.
+
+Delete the last item in a touch sidebar through its context menu. Without another input, check the lifted preview and the action buttons disappear from both the screen and the accessibility tree.
+
+On an isolated view with `swipeNavigation: true`, visit two HTTPS origins. Test each edge, short and vertical drags, a zoomed page and web text selection. Check the document and toolbar after each release. Hide the view mid-pan and confirm there is no navigation. Confirm no implicit cross-origin traversal with the native WebKit script checks.
+
+Hold a partial drag: only the document moves. Check cancellation, commit, rejection, slow-load dismissal and Reduce Motion. Verify `swipeNavigationHost` defaults off; opt in with a plain HTTPS pair and compare a query URL and a private page without the opt-in. No host label in the latter cases. Switch tabs, resize and deactivate during motion. No card or offset may survive.
+
+After cross-origin Back or Forward to a scrolled page, reload immediately. On both iOS 26 and 27 check the original section, new document state and observer cleanup; a document selecting manual scroll restoration must remain in control.
+After cancelling a slow pan over a link, confirm its accessibility frame returns to its pre-drag position as well as checking the rendered page. Verify both ordinary and private workspaces.
+
+Show a two-button message with Delete at index 0 and Cancel at 1. Verify native destructive styling and preferred Cancel, tap both on separate runs, check the original indices, then try Return and Escape with a hardware keyboard.
+
+With a short lazy stack in a tall window, check that offscreen rows stop building after layout. Expand and shrink, scroll to both ends, and check for blank rows or lost selection.
+
+In a short list, swipe over a button with `draggable(value:)`: scroll without a tap or reorder. Hold briefly then drag to the edge and drop on the newly visible row. Verify an outside drop changes nothing, a tap still activates and a stationary long press still opens the menu.
+
+With a local value drag on a trailing grip, hold at each edge. Check that the list continues scrolling and the insertion mark updates. Cancel the touch without a release: no scroll, drop or onEnded should follow.
+
+On iPad, repeatedly tap an enabled toolbar button after Home and foreground. Count one action per tap. Verify disabled and removed buttons, dragging on the title, cancelling a press, and multi-touch on a page. Check both compact and expanded layouts.
+
+In a horizontal ScrollViewReader strip, add and select an item past the edge. It should appear in full. Drag the strip back without changing selection; check it stays put, then tap the first item. Repeat at a narrower width and verify the end controls do not move.
+
+Push a detail with a long title, a menu and two trailing actions. Check the 44 pt Back target, title clearance and that a tap near the outside edge of Back pops exactly once.
+
+On a windowed iPad drag the lower corner until detail becomes compact. Check Back is visually below the window controls, tap it and reselect the document, then expand and check the inset resets.
+
+iOS application dialog: from a task ask for text, cancel and accept, reject invalid text and verify OK is disabled. Check deactivation cancels and a new prompt can open. Do not treat this as a web prompt.
+
+On touch devices open a nested Menu by long press, use Back then choose a leaf. Check the parent stays inert and the chosen command runs once. Check an empty and a disabled branch.
+
+On a physical iPad check Command-letter bindings with and without keyboard focus, menu and sheet dismissal, private workspace and changing scenes. Ensure cut/copy/paste, IME and system commands still work.
+
+For a burst fixture call test-host-only `fixture_observe_isolated()`
+when the cohort has loaded but before it closes. Require the cumulative
+distinct count as well as the host's final weak release line. In AGC's
+`ipad_webkit_smoke.php` use `SIMCTL_CHILD_AGC_TEST_IPAD_TAB_CYCLES=1`
+to request two cohorts of twelve local documents.
+
+Both modes run an independent nonpersistent WebKit test against one
+ephemeral IPv4 loopback listener. Expect exactly three GETs, no synthetic
+property in the headers or request line, one commit of the second load
+and cancellation of both the document replay and reload. Record whether
+the reload inherited metadata. This is not an isolated URL grant.
+Both harness modes should print `location preflight clean` and
+`location preflight refused purpose` without changing OS authorization.
+For apps requiring no location access, also check a signed build after
+an upgrade from an installation with an existing grant. No page should
+open if the app still has access. Check all localized metadata.
+On an actual iOS 26.x simulator use `--ios26` before the optional local
+fixture. Check the reported runtime separately from the reduced SDK probe.
+On 27.x the flag alone must exit 2. `MYPHP_TEST_WEBKIT_SDK=260000` explicitly
+selects the simulation instead. Only native 26 with explicit scriptless
+configuration qualifies for the limited HTTPS test; SDK simulation does not.
+Check that the 26.0 delegate probe reports `about:blank#second` for
+both the address change and reload, never `about:blank%23second`.
+Use Xcode 27 and iOS/iPadOS 27 or newer for navigation identity. The HTTP
+probe compiles a temporary copy of the delegate with only the scheme check
+adapted to the two ephemeral loopback endpoints. Compare the server request
+list with the accepted hops: a refused target must get no GET. This is not
+positive TLS evidence. Attachment and unsupported MIME responses, in
+contrast, must reach the server. Check for cancellation without download
+conversion, one failure for the response URL and unchanged DOM and history.
+Replace a pending redirect and send the first decision again during the
+second. For an in-flight GET the server signals receipt and withholds its
+response until the replacement arrives. Verify the new WebKit identity,
+including two immediate loads of the same URL, and that a genuine failure
+of the replacement still appears. The unmodified launcher requires HTTPS.
+Run the history probe with both same-origin and different-host documents.
+Only the app command may traverse origins; veto both directions as well.
+For a script request to another origin, expect a refusal before the
+cursor moves and no intermediate toolbar update. After an app veto of
+a host traversal, wait for the cursor to roll back. Verify
+`pageshow.persisted`, independent drafts, heap markers and scroll offsets on
+Back/Forward. Both reloads should fetch again and clear the markers. The
+server should see only the initial pair, both reloads and a new branch per run.
+Leave immediately after scrollend. Verify the native and DOM offsets on
+return and immediate reload, and that manual restoration is not corrected.
+For `/control` expect 12 GETs: top document, one same-origin child,
+and image, script, Fetch, XHR and WebSocket upgrade at each port. No
+cross-origin child request. Both classic scripts must execute and only
+same-origin Fetch/XHR may read the response. The server intentionally
+rejects both WebSocket upgrades. For `/restricted` require only its own
+GET and 13 CSP reports (two sets of six and one temporary file). Neither
+document may read the synthetic file. Keep the server check separate from
+the document errors. No private files, services or public hosts are used.
+
+For `/filtered` require one GET and no upgrades, without a document CSP.
+The same-origin child passes frame policy but must not reach the server.
+Run `scripts/check-ios-webkit.sh <booted-UDID> tests/fixtures/ios-webkit-rules/app.php`
+to test the actual Embed FFI. Check first-load filtering, same-ID concurrent
+compiles, retained earlier lists, a rejected update, current cache identifier,
+combination, replacement, removal and zero live tickets. The CLI uses a
+disposable store. Separately verify the default cache across launches on a
+packaged device. Do not infer cross-launch persistence from a warm lookup.
+
+Compare `/baseline` (18 GETs including 2 upgrades) to `/selective` (11
+GETs, no upgrades, no second-port requests). Both start without CSP.
+Expect the same-origin 302 script to run in both, the 302→307 second-port
+script only in the baseline. Check the port emitted by the responding
+server, not the original `script.src`. Expect one GET for `/warm.js`:
+it executes twice, fails under an additional list and executes again
+when that list is removed, all in the same selective document.
+
+The offline probe also compiles the navigation header with simulated SDK
+limits 180300, 180400 and 260000. Expect HTTPS refusal before `loadRequest`,
+unchanged local intent, reload and teardown. For an offline browser Embed
+fixture, set `MYPHP_TEST_WEBKIT_SDK` to one of those values to repeat its
+pre-commit recovery and check one `-1002`, no TLS connection, unchanged
+DOM and a working local reload. Do not combine with `--example-https`.
+The SDK limit affects tests only. It is not an old OS or SDK. Repeat with
+a real older OS and deployment toolchain before claiming compatibility.
+
+For PHP streams, run `scripts/check-ios-webkit.sh <booted-UDID> tests/fixtures/ios-embed-network/app.php`
+with a freshly built or extracted simulator runtime. Require a bidirectional
+exchange on both literal addresses and via localhost on the same port;
+either family is valid for the hostname. Check both arm64 runtime archives
+with `scripts/check-ios-runtime-archive.sh`. Test an old library with fresh
+headers: reject it even if the filename matches. Reusing a compatible
+archive must not download a full PHP source tree. Test packaged device
+networking separately. Loopback is not an external DNS or NAT64 check.
+
+For `hosts`, use only the two test listeners on the same ephemeral port
+(`127.0.0.1`, `::1`). Confirm `localhost` resolves only to loopback.
+Expect 3 control GETs, one for each of the three single-host exceptions
+and zero with no exception. Compare the Host headers, listening addresses,
+load/error events and execution markers. Either family may serve localhost.
+The browser Embed test requires zero queued connections on both families
+after 12 HTTP(S) and WS(S) attempts. This is not a LAN or consent test.
+On hardware, distinguish WebKit traffic from native app operations per
+[Apple TN3179](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy).
+
+For `/permissions` require exactly one GET. No `/popup` or `/new-tab`
+request may reach the server. The separate simulator executable has camera
+and microphone purpose strings and a temporary UIKit window. Do not grant
+OS access. Verify all three media delegate denials and `NotAllowedError`,
+location denial and code 1, motion/orientation denial, and a cancelled
+picker with zero files. Require no active capture. The injected native
+evaluation provides transient activation, not a touch. An unavailable
+Notification API is a separate observation. If the API appears, review
+the new permission path rather than treating it as a successful denial.
+
+The browser Embed fixture calls the public termination delegate in the
+test host, not a process control API. Verify foreground and background
+recovery, a promise resolved late, stale navigation callbacks before the
+first commit and explicit retry. Separately, in a dedicated simulator
+debug session, identify two distinct WebContent processes belonging to the
+fixture via its main-frame finish logs. End only the confirmed test
+renderer. Check one termination, no automatic load, then the same page
+proxy with a new renderer after retry. Test the background view separately.
+Never select a process by name alone. This is not an app restart test.
+
+For `/storage`, require nine GETs and the exact server-side cookie sequence
+for four isolated views. Check empty new stores, HttpOnly cookie invisibility
+to scripts, distinct markers in script cookies, local/session storage and
+IndexedDB, sibling survival and weak references after close. Cache Storage
+must return the just-written response and never a sibling's response. Report
+misses after reload separately. The iPadOS 27.2 simulator missed 5/5.
+For the browser Embed scenario also check four isolated views observed
+and released, not just the PHP success marker. Verify `NSURLErrorDomain`
+on TLS and policy failures. In a fourth tab, stop the initial HTML before
+commit, reject a file URL and retry immediately. Expect one local commit
+and no URL replay. A continuing loading bit need not emit a second start.
+Repeat with reduced SDK capabilities.
+
+The responsive article test checks the center section, native and CSS
+dimensions, retained document and two GETs per run. Test a same-origin zoom
+change while away and a previously zoomed cross-origin article. A getter
+alone does not prove rendered zoom. Separately check irregular content,
+device rotation, system split windows, pinch zoom and gestures in a package.
+Python 3 and OpenSSL serve a one-use loopback certificate that WebKit **must reject**. No trust
+settings change.
+
+For an **explicit online check**, `scripts/check-ios-webkit.sh <booted-UDID> --example-https`
+also runs a dedicated PHP Embed fixture against `https://example.com/`.
+Check both the rejected loopback leaf and `PASS: example.com HTTPS` plus
+successful host exit. Require one commit, finish, `Example Domain` title,
+settled loading, empty history in both directions, a nonpersistent store,
+no bridge, only secure content and a valid committed chain for that host.
+In that same document require a credential-free root Fetch to return 200,
+reject with TypeError after removing the exact URL exception, then return
+200 again. This measures Fetch results, not remote server receipts.
+The check needs network access; service outages or content changes are
+not passes. The ordinary built-in suite does not run the online fixture.
+
+For an offscreen PHP integration test, pass a trusted local
+PHP fixture as the second argument. Use `tests/fixtures/ios-webkit-zoom/app.php`
+to check initial zoom, rapid steps, actual CSS viewport width, reset, script
+bridge isolation and destruction with a queued change for both trusted and
+isolated views. Pass `tests/fixtures/ios-webkit-find/app.php` instead to
+check native text matching, next/previous wrap, markup, Unicode, viewport
+scrolling, cancellation and unchanged HTML on an isolated view. Verify
+highlight appearance, dismissal and keyboard focus separately in a window.
+For side-by-side isolated pages, test fingers, a pointer, scrolling,
+pinch and text selection in the actual window. `mouseDown` should select
+the touched pane without consuming input. Verify no duplicate navigation,
+no selection from DOM events, and no hidden or closed pane activation.
+The Embed fixture calls the recognizer delegate directly, not via UIKit
+input dispatch.
+Each fixture runs in the simulator's CLI host,
+not an app sandbox. It must start `PhoneHost`, release its pages, print
+`PASS: iOS WebKit Embed fixture` and stop. The host needs the cached simulator
+PHP runtime and, for MyPHP Data, the plugin's cached SQLite amalgamation.
+Check the process exit as well as the marker: shutdown checks for retained
+native views, messages, delegates and evaluation results. A temporary-directory
+sandbox-extension warning does not certify file access. This does not replace
+packaged or device verification.
+
 0. [ ] **Running, hot reload and building** (`myphp doctor`, `myphp devices`,
    `myphp run -d ios <dir>`, `myphp build -platform ios/arm64 <dir>`):
    `myphp doctor` shows the Apple & iOS Toolchain and both iOS runtimes

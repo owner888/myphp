@@ -40,7 +40,7 @@ Generated for MyPHP 2.0.5. Do not edit generated declarations. `D\` = `MyPHP\UI\
 - `function RotateGesture(float $minimumAngleDelta = 1.0): D\RotateGesture;` — A two-finger rotation gesture, as SwiftUI's RotateGesture.
 - `function RoundedRectangle(float $cornerRadius): D\Shape;`
 - `function SceneView( MyPHP\Plugins\Scene\Scene $scene, bool $orbitControls = true, ?Closure $onUpdate = null, ?Closure $onPick = null, ?Closure $overlay = null, int $canvasWidth = 800, int $canvasHeight = 600, ): D\Representable;` — A 3D scene of the Scene plugin, taking the room it is given, as SwiftUI's SceneView(scene:).
-- `function ScrollViewReader(Closure $content): D\ScrollViewReader;` — ScrollViewReader, as SwiftUI's: the view $content makes, whose ScrollViewProxy scrolls the ListView inside: $proxy->scrollTo($id).
+- `function ScrollViewReader(Closure $content): D\ScrollViewReader;` — ScrollViewReader, as SwiftUI's: the view $content makes, whose ScrollViewProxy reveals a ScrollView item or ListView row: $proxy->scrollTo($id).
 - `function ShareLink( string $item, string $title = 'Share', ?string $systemImage = 'square.and.arrow.up', ?D\View $label = null, ): D\ShareLink;` — A button that shares an item/URL: ShareLink('https://myphp.ai', title: 'Share').
 - `function SpringKeyframe(float $to, float $duration = 0.5, ?MyPHP\UI\Animation $spring = null): D\Keyframe;` — To $to on a spring, for $duration seconds.
 - `function SpriteView(MyPHP\Plugins\Game\Game $scene, ?Closure $overlay = null): D\Representable;` — A game of the Game plugin, its scene, taking the room it is given, as SwiftUI's SpriteView(scene:).

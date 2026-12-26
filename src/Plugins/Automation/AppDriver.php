@@ -186,7 +186,8 @@ final class AppDriver implements Driver
     {
         $w = $this->window($window);
         if ($w->runtime !== null) {
-            return [$w->id(), !$w->native()->framePending()];
+            // A window that shows nothing holds its frames until some of it does (Metal::requestFrame); that is no work going on, so it is idle.
+            return [$w->id(), !$w->native()->framePending() || !$w->native()->showing()];
         }
         $p = $w->page() ?? throw new Failure(Failure::NO_WINDOW, "window {$w->id()} closed");
         if ($p->isLoading()) {

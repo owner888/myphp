@@ -55,7 +55,8 @@ final class Session
      * one run of the app to the next, as the default one does: every call
      * with the same name returns the same session. The
      * name is any text but "", which the app keeps from run to run to find
-     * the session's data again.
+     * the session's data again. On iOS 17+, isolated WebKit views have
+     * separate named stores for scripted and scriptless pages.
      */
     public static function newSession(string $name): self
     {
@@ -96,12 +97,18 @@ final class Session
      * stored, as SiteData::COOKIES | SiteData::LOCAL_STORAGE, or
      * SiteData::ALL when the user signs out. Open pages
      * keep what they hold in memory until they reload. It returns once
-     * WebKit is done.
+     * WebKit is done. On iOS close all pages first and call clearData(SiteData::ALL)
+     * in an app task to clear both partitions of a named session.
      */
     public function clearData(int $types): void
     {
         if ($types !== 0) {
-            self::controller()->clearBrowsingData($this->dataStore(), $types);
+            $controller = self::controller();
+            $store = $this->dataStore();
+            if ($store instanceof Platform\iOS\NamedStore && $this->pages !== 0) {
+                throw new \LogicException('Close the session’s iOS pages before clearing website data');
+            }
+            $controller->clearBrowsingData($store, $types);
         }
     }
 

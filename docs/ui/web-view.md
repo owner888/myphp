@@ -1,5 +1,9 @@
 # WebView in native UI
 
+On isolated iOS WebKit views, `PageOptions(untrusted: true, swipeNavigation: true)` opts in to single-finger history gestures at the leading and trailing edges of the **page** (20 pt). A qualifying release invokes the same host traversal as Back or Forward. The destination must still be the adjacent HTTPS entry and `willNavigate` can still veto. A short drag cancels. Zoomed pages and horizontal scroll views keep their pans. This does not enable implicit WebKit navigation or snapshot previews. Repackage with the matching launcher.
+
+The live document slides inside its own clipped viewport. Short drags spring back; a completed gesture reveals the next document on WebKit commit. Reduce Motion keeps the document stationary. The direction badge uses **no saved page pixels, titles or additional network requests**. To also show the adjacent hostname on ordinary pages, set `swipeNavigationHost: true`. Leave this off (the default) for private or sensitive workspaces. Paths never appear. Credentials, query strings, fragments, nonstandard ports and mismatched original and final hosts suppress the label. A hostname may itself be sensitive; this option is not a sensitive-site detector. Rebuild the app with the matching launcher.
+
 `WebView($page)` embeds a system web view (`MyPHP\WebView`, created once on the window via `$window->newWebView()`) inside a declarative native UI layout, taking the room it is given, as SwiftUI's `WebView`:
 
 <!-- no-test -->

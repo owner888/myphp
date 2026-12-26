@@ -201,7 +201,7 @@ final class TextField extends View
                 && $touch; // in a phone's form, as SwiftUI's on iOS: no box, the row is the field
             $n = match (true) {
                 $this->editor => $plain ? $c->textAreaBase($state) : $c->textarea($state, '', 0, 0),
-                $this->search => $c->searchField($state, 0),
+                $this->search => $c->searchField($state, 0, null, $this->prompt !== null ? Localized::string($this->prompt, $env) : ''),
                 $this->suggestions !== null => $c->autocomplete($state, $this->suggestions, $placeholder, 0),
                 $this->vertical => $c->textarea(
                     $state,

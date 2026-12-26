@@ -58,8 +58,9 @@ PREBUILT_URL="${MYPHP_PREBUILT_URL:-https://github.com/owner888/myphp/releases/d
 # Made again when this script changed since (an extension added, as curl was), by the prebuilt archive as a first run gets it:
 # in a checkout, whose script a developer edited, from source, as the archive does not have the edit yet.
 FROM_SOURCE="${MYPHP_BUILD_FROM_SOURCE:-0}"
-if runtime_is_stale "${BUILD_DIR}/libs/libphp.a" "$BUILD_SCRIPT"; then
-    echo "==> This script changed since the iOS runtime was made: making it again"
+if runtime_is_stale "${BUILD_DIR}/libs/libphp.a" "$BUILD_SCRIPT" ||
+    { [ -f "${BUILD_DIR}/libs/libphp.a" ] && ! ios_php_has_resolver "$BUILD_DIR"; }; then
+    echo "==> iOS runtime is stale or lacks dual-stack PHP streams: making it again"
     rm -f "${BUILD_DIR}/libs/libphp.a" "${PHP_BUILD_DIR}/Makefile"
     [ -d "${ROOT_DIR}/.git" ] && FROM_SOURCE=1
 fi
@@ -69,7 +70,7 @@ if [ ! -f "${BUILD_DIR}/libs/libphp.a" ] && [ "$FROM_SOURCE" != "1" ]; then
     if curl -fsSL --connect-timeout 10 --max-time 180 -o "${TMP_TAR}" "${PREBUILT_URL}" 2>/dev/null; then
         echo "==> Extracting prebuilt iOS runtime..."
         tar -xzf "${TMP_TAR}" --strip-components=1 -C "${PHONE_BUILD}" && rm -f "${TMP_TAR}" # its members are build/ios*/... and build/android/...
-        if [ -f "${BUILD_DIR}/libs/libphp.a" ] && [ -f "${SYSROOT}/lib/libcurl.a" ] && ! curl_hidden; then
+        if ios_php_has_resolver "$BUILD_DIR" && [ -f "${SYSROOT}/lib/libcurl.a" ] && ! curl_hidden; then
             ensure_php_headers
             touch "${BUILD_DIR}/libs/libphp.a"
             runtime_stamp "${BUILD_DIR}/libs/libphp.a" "$BUILD_SCRIPT"
@@ -77,6 +78,8 @@ if [ ! -f "${BUILD_DIR}/libs/libphp.a" ] && [ "$FROM_SOURCE" != "1" ]; then
             ls -lh "${BUILD_DIR}/libs/libphp.a"
             exit 0
         fi
+        echo "==> Incompatible prebuilt iOS runtime: need dual-stack PHP streams and visible curl"
+        rm -f "${BUILD_DIR}/libs/libphp.a" "${PHP_BUILD_DIR}/Makefile"
     fi
     rm -f "${TMP_TAR}"
     echo "==> Prebuilt runtime not available; building from source..."
@@ -184,8 +187,9 @@ if [ ! -f "${SYSROOT}/lib/libxml2.a" ]; then
     make install
 fi
 
-# The PHP source, shared with the Android build
-if [ ! -f "${PHP_SRC_DIR}/configure" ]; then
+# A validated prebuilt runtime has the launcher headers but no configure
+# script. Do not fetch the full PHP source just to reuse that runtime.
+if [ ! -f "${PHP_SRC_DIR}/configure" ] && { [ ! -f "${BUILD_DIR}/libs/libphp.a" ] || [ ! -f "${PHP_SRC_DIR}/main/php.h" ]; }; then
     mkdir -p "${PHONE_BUILD}/android"
     cd "${PHONE_BUILD}/android"
     if [ ! -f "php-${PHP_VERSION}.tar.gz" ]; then
@@ -220,7 +224,10 @@ if [ ! -f "${BUILD_DIR}/libs/libphp.a" ]; then
     export FFI_CFLAGS="-I${SYSROOT}/include" FFI_LIBS="-L${SYSROOT}/lib -lffi"
     export ZLIB_CFLAGS="-I${SYSROOT}/include" ZLIB_LIBS="-lz" # the SDK's zlib, no .pc of its own; configure takes an empty ZLIB_CFLAGS for unset
 
-    if [ ! -f "Makefile" ]; then
+    # PHP 8.5 cannot run the getaddrinfo probe when cross-compiling and
+    # defaults to no for Darwin, even with IPv6 enabled. Both iOS SDKs
+    # provide it. Reconfigure an interrupted build with the old answer too.
+    if [ ! -f Makefile ] || ! grep -qx '#define HAVE_GETADDRINFO 1' main/php_config.h 2>/dev/null; then
         "${PHP_SRC_DIR}/configure" \
             --host=arm64-apple-darwin \
             --target=arm64-apple-ios \
@@ -261,6 +268,7 @@ if [ ! -f "${BUILD_DIR}/libs/libphp.a" ]; then
             ac_cv_func_setpgrp_void=yes \
             ac_cv_func_posix_spawn_file_actions_addchdir=no \
             ac_cv_func_posix_spawn_file_actions_addchdir_np=no \
+            php_cv_func_getaddrinfo=yes \
             php_cv_shm_mmap_anon=yes \
             php_cv_shm_mmap_posix=no \
             php_cv_shm_ipc=no \
@@ -280,6 +288,10 @@ if [ ! -f "${BUILD_DIR}/libs/libphp.a" ]; then
     make -j8
     mkdir -p "${BUILD_DIR}/libs"
     cp libs/libphp.a "${BUILD_DIR}/libs/libphp.a"
+    if ! ios_php_has_resolver "$BUILD_DIR"; then
+        echo "error: iOS PHP streams were built without IPv6/getaddrinfo" >&2
+        exit 1
+    fi
 fi
 runtime_stamp "${BUILD_DIR}/libs/libphp.a" "$BUILD_SCRIPT"
 

@@ -611,6 +611,11 @@ trait ContextMobile
                 ->focusable()
                 ->role(Role::BUTTON)
                 ->label($this->texts()->get('back'));
+            if ($touch) {
+                // A long title and a trailing capsule must yield to Back.
+                $lead->minWidth($button);
+                $back->shrink(0);
+            }
             $a = $this->box(12, 20, 0)->shrink(0);
             $a->color = null;
             $a->draw(static fn(Painter $p, array $r) => self::disclosure(
@@ -639,6 +644,9 @@ trait ContextMobile
         }
         $this->end();
         $inline = $this->text($title, $size, $t->text)->fontWeight(600)->singleLine()->shrink(1);
+        if ($touch && $router?->canGoBack()) {
+            $inline->marginX(8);
+        }
         if ($largeTitle !== null) { // the large title in the page's scroll: the bar's title fades in over the last 10 points of its 52 going under the bar
             $y = $largeTitle instanceof ListState
                 ? ($largeTitle->row > 0 ? INF : $largeTitle->offset)
@@ -961,6 +969,13 @@ trait ContextMobile
         }
         $t = $this->theme;
         $items = array_values(array_filter($m['items'], static fn(\MyPHP\MenuItem $it) => !$it->hidden));
+        // Menu assigns positive IDs across the entire tree. Keep the original
+        // leaves and the lifted target; zero is a local navigation row only.
+        if (!empty($m['parents'])) {
+            $return = new \MyPHP\MenuItem($this->texts()->get('back'), id: '0');
+            $return->systemImage = $this->direction() === Direction::RightToLeft ? 'chevron.right' : 'chevron.left';
+            array_unshift($items, $return);
+        }
         $high = 0.0;
         $wide = 0.0; // its longest label
         foreach ($items as $it) {
@@ -1085,6 +1100,12 @@ trait ContextMobile
         ): void {
             $this->key('touchMenu');
             $fade = $rt->motions[$this->upcomingId()]['fade'] ?? null;
+            // animate() advances the channel below, after this check. If
+            // this is its final frame there may never be another build
+            // to remove the lifted copy and the invisible menu buttons.
+            if (!$shown) {
+                $fade?->advance($rt->now);
+            }
             if (!$shown && ($fade === null || $fade->value <= 0.001 && !$fade->moving)) { // closed, and faded out
                 $this->nextKey = null;
                 $gone = true;
@@ -1207,7 +1228,8 @@ trait ContextMobile
                         ->singleLine(); // over the labels' column, as iOS's
                     continue;
                 }
-                $off = $it->disabled || $it->submenu !== [];
+                $branch = $it->submenu !== [] || $it->type === \MyPHP\MenuItem::SUBMENU;
+                $off = $it->disabled || $branch && !array_any($it->submenu, static fn($child) => !$child->hidden);
                 $row = $this
                     ->row(0, 12)
                     ->alignSelf(Node::STRETCH)
@@ -1249,9 +1271,16 @@ trait ContextMobile
                     }
                 }
                 $this->text($it->label, $t->fontSize, $fg)->singleLine()->grow(1)->shrink(1)->minWidth(0);
+                if ($branch) {
+                    $symbol = $this->direction() === Direction::RightToLeft ? 'chevron.left' : 'chevron.right';
+                    $this
+                        ->image(Image::symbol($symbol, 13, $fg), 16, 16)
+                        ->shrink(0)
+                        ->role(Role::NONE);
+                }
                 $this->end();
                 if ($shown && !$off && ($this->clicked($row) || $inside($rect, $lift))) {
-                    $chosen = (int) $it->id;
+                    $chosen = $it;
                 }
             }
             $this->end();
@@ -1267,9 +1296,16 @@ trait ContextMobile
             $rt->touchMenu = null;
             $rt->touchMenuFinger = null;
             $rt->liftNode = null;
+        } elseif ($chosen !== null && $chosen->submenu !== []) {
+            $rt->touchMenu['parents'][] = $m['items'];
+            $rt->touchMenu['items'] = $chosen->submenu;
+            $rt->changed();
+        } elseif (!empty($m['parents']) && ($chosen?->id === '0' || $this->overlayShortcut($back, Key::ESCAPE))) {
+            $rt->touchMenu['items'] = array_pop($rt->touchMenu['parents']);
+            $rt->changed();
         } elseif ($chosen !== null) { // chosen: it fades out, the choice reaching the item in the next frame (chosen())
             $rt->touchMenu['closing'] = true;
-            $m['chosen']($chosen);
+            $m['chosen']((int) $chosen->id);
             $rt->changed();
         } elseif ($shown && ($this->overlayShortcut($back, Key::ESCAPE) || $this->clickedOutside($back, $panel))) { // a tap beside, Escape, Back: it fades out, nothing chosen
             $rt->touchMenu['closing'] = true;
@@ -1299,7 +1335,17 @@ trait ContextMobile
         $chosen = -1;
         $back = $panel = $cancel = null;
         $cancelLabel = $cancelLabel !== null && $cancelLabel !== '' ? $cancelLabel : $this->texts()->get('cancel');
-        $this->overlay(function () use (&$back, &$panel, &$cancel, &$chosen, $t, $rt, $title, $actions, $cancelLabel): void {
+        $this->overlay(function () use (
+            &$back,
+            &$panel,
+            &$cancel,
+            &$chosen,
+            $t,
+            $rt,
+            $title,
+            $actions,
+            $cancelLabel,
+        ): void {
             $back = $this
                 ->column(0, 0, 0, 0x000000)
                 ->at(0, 0)

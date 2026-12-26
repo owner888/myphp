@@ -43,6 +43,17 @@ runtime_is_stale() {
     [ "$(cat "$stamp")" != "$(file_sha256 "$2")" ]
 }
 
+# An old iOS archive can have the same filename and HAVE_IPV6, but still
+# use the IPv4-only fallback. Check PHP streams' object, not libcurl or
+# just the headers (an archive can be extracted over a previous build).
+ios_php_has_resolver() {
+    local config="$1/php-build/main/php_config.h" lib="$1/libs/libphp.a"
+    [ -f "$lib" ] && [ -f "$config" ] &&
+        grep -qx '#define HAVE_IPV6 1' "$config" &&
+        grep -qx '#define HAVE_GETADDRINFO 1' "$config" &&
+        xcrun nm -u -o "$lib" 2>/dev/null | grep -E '[:(]network\.o\)?:[[:space:]]+_getaddrinfo$' >/dev/null
+}
+
 # Keeps the SHA-256 of the script $2 beside the runtime $1: it is the one that made it.
 runtime_stamp() {
     local stamp="$(dirname "$1")/.build-script-sha256"

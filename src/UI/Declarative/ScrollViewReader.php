@@ -9,7 +9,7 @@ use MyPHP\UI\{Context, Node};
 
 /**
  * ScrollViewReader, as SwiftUI's: the view $content(ScrollViewProxy) makes,
- * whose proxy scrolls the ListView inside to a row by its id — a Top button
+ * whose proxy scrolls to a keyed view or a list row — a Top button
  * beside a list: $proxy->scrollTo(0).
  */
 final class ScrollViewReader extends View
@@ -23,10 +23,38 @@ final class ScrollViewReader extends View
     {
         $id = $c->upcomingId();
         $proxy = $c->runtime?->local($id, static fn() => new ScrollViewProxy()) ?? new ScrollViewProxy();
+        $proxy->list = null;
         $n = $c->open(new Node(Node::CONTAINER, Node::COLUMN));
         View::renderAll($c, $env->along(Node::COLUMN)->with(['scrollProxy' => $proxy]), ($this->content)($proxy));
         $c->end();
         View::takeRoom($n, $env->axis, View::flexOfKids($n));
+        if ($proxy->pending !== null) {
+            [$target, $anchor] = $proxy->pending;
+            $proxy->pending = null;
+            if ($proxy->list !== null) { // a button before the list in this build
+                ($proxy->list)($target, $anchor);
+            } elseif ($anchor !== null) {
+                throw new \LogicException('scrollTo() with an explicit anchor requires a ListView.');
+            } else {
+                self::target($n, $target)?->scrollIntoView();
+            }
+        }
         return $n;
+    }
+
+    /** Resolve against this build, including inserted views. Only walk on request;
+     * a button beside the scroll view can itself have the requested id. */
+    private static function target(Node $node, int|string $id, bool $inside = false): ?Node
+    {
+        $inside = $inside || $node->scroll instanceof \MyPHP\UI\ScrollState;
+        foreach ($node->kids as $child) {
+            if ($inside && $child->key === $id) {
+                return $child;
+            }
+            if ($child->kids !== [] && ($match = self::target($child, $id, $inside)) !== null) {
+                return $match;
+            }
+        }
+        return null;
     }
 }

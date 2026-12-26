@@ -7,8 +7,8 @@ namespace MyPHP\Platform\iOS;
 use Closure;
 use MyPHP\Native\{CoreText, iOS, ObjC};
 use MyPHP\Platform;
-use MyPHP\Platform\PhoneHost;
 use MyPHP\Platform\{AppHandler, Menu, MenuItem, TrayHandler};
+use MyPHP\Platform\PhoneHost;
 
 final class Backend implements Platform\Backend
 {
@@ -23,6 +23,7 @@ final class Backend implements Platform\Backend
     private ?Network $network = null;
     private mixed $urlBuf = null;
     private mixed $pageIdBuf = null;
+    private mixed $nativeBuf = null;
 
     public function __construct(
         public readonly AppHandler $h,
@@ -124,12 +125,13 @@ final class Backend implements Platform\Backend
             $this->h->networkChanged($this->network->status());
         }
 
-        // Poll web view IPC messages
+        // Native page events and document IPC share order, never authority.
         $pageId = $this->pageIdBuf ??= $f->new('int');
-        while (($msg = $f->myphp_ios_poll_web_message(\FFI::addr($pageId))) !== null) { // whole, however long
+        $native = $this->nativeBuf ??= $f->new('int');
+        while (($msg = $f->myphp_ios_poll_page_event(\FFI::addr($pageId), \FFI::addr($native))) !== null) {
             $msgStr = \FFI::string($msg);
             $f->myphp_ios_free_web_message($msg);
-            Page::onWebMessage((int) $pageId->cdata, $msgStr);
+            Page::dispatch((int) $pageId->cdata, (bool) $native->cdata, $msgStr);
         }
 
         while (($generation = $f->myphp_ios_poll_activity()) > 0) {
@@ -188,7 +190,7 @@ final class Backend implements Platform\Backend
         bool $pip = false,
         $dataStore = null,
     ): Platform\Page {
-        return new Page($onMessage, $scripts);
+        return new Page($onMessage, $scripts, zoom: $zoom);
     }
 
     public function focusedWindow(): ?\MyPHP\Window

@@ -64,6 +64,14 @@ replaced whole by every update, which would take them along, and the Android deb
 apps), as `android`, `ios` and `ios-simulator`; `MYPHP_PHONE_BUILD` names another place. The scripts under `scripts/` are the CLI's
 internals, not to be run by hand.
 
+On iOS, PHP stream sockets need a dual-stack Embed runtime for IPv6 and
+system host resolution. Use brackets around a literal IPv6 address, for
+example `tcp://[::1]:8080`. Older builds could report IPv6 support but
+still fail to bind `::1` with `gethostbyname failed`. The updated build
+checks both cached and downloaded runtimes and builds from source when
+necessary. Rebuild the app for each target; hot reload cannot replace the
+embedded PHP library. This does not change WebKit's network policy.
+
 An iPhone runs an app signed with an Apple Development certificate and a
 provisioning profile, as Xcode's automatic signing signs it (the simulator
 runs one signed ad hoc). `myphp run -d <iPhone>` and `myphp build -platform
@@ -105,9 +113,15 @@ One full-screen window: a second `new Window()`, the tray, global
 shortcuts, the Dock and window placement throw `Platform\Unsupported` —
 never ignored. The menu bar is no error: `App::setMenu` is set to no
 effect, as SwiftUI's `.commands` on an iPhone, so an app sets its menus
-on every platform alike. So do `Dialog::prompt` and
-`Dialog::login` (ask in the window, with inputs), `Dialog::open` of a
-directory, and on iOS `Dialog::save` (write the file, then share it).
+on every platform alike. `Dialog::login` and directory picking are
+unsupported on both platforms, as are saving by dialog on iOS and
+`Dialog::prompt` on Android.
+
+On iOS use `Dialog::prompt($window, $title, $initial, $detail, $check)`
+from `App::go()` for one line of text. A native alert disables OK while
+the validation closure returns a nonempty error. Cancel, scene deactivation
+or an unavailable presenter returns `null`. This is an application dialog,
+not a web page's JavaScript prompt.
 
 An iPhone's sandbox has no `fork` or `exec`: `proc_open` and `exec` fail there
 (on tvOS and visionOS too). What starts a program (`Process::run`, the
@@ -187,6 +201,16 @@ detail; Back clears the selection. Keep one nullable selection and one
 visibility preference, not separate layouts or breakpoints. Use
 `NavigationStack` for sequential drill-down.
 
+On iPadOS 26 and later, the top inset also accounts for the system
+window controls in a floating window. Keep the framework's safe area;
+don't add fixed space for the controls or switch layouts by orientation.
+
+On iOS, visible `keyboardShortcut` and `onKeyPress` bindings can
+receive Command plus one unmodified ASCII letter through UIKit.
+Leave Command-A/C/V/X/Z to system editing. This is not a menu bar
+or global hotkey. A system shortcut or a focused native responder
+may take precedence. Test with a real keyboard before shipping.
+
 On iOS and iPadOS, rotation and window geometry changes lay out native views
 and embedded WebViews again. Retain the page in state; do not open it again
 on resize. Reserve `GeometryReader` for custom content such as form rows,
@@ -198,6 +222,426 @@ closes (what Escape closes); else the navigation stack shown goes back a page.
 At the first page, Back moves the task to the background, like Home. Reopening
 it resumes the same app state if Android has kept the process alive. An
 explicit `App::quit()` still ends the app; the next launch is a cold start.
+
+## Embedded WKWebView on iOS and iPadOS
+
+Keep the `WebView` in state. `goBack()`, `goForward()`, `reload()`,
+`reloadIgnoringCache()` and `stop()` now use WebKit, not document scripts.
+Use `loadingChanged` for the latest loading, back and forward flags. Calls
+are queued on the main loop; don't assume a command has finished when it returns.
+Closing a view cancels pending script evaluations. Their results cannot reach another view.
+
+If `stop()` wins before a reload commits, the last committed page stays visible,
+including its DOM state. Wait for `loadingChanged` to settle. A stopped load
+need not emit `didFinishLoad` or `didFailLoad`. A later explicit reload of
+bundled HTML starts a fresh document in the same view. Rebuild the app with
+the matching iOS launcher: the native navigation reply now carries the HTML.
+
+For a bundled preview use `PageOptions(untrusted: true, devTools: DevTools::Disabled)`
+and `loadHTML()` without a base URL. Give the HTML a restrictive Content
+Security Policy: navigation policy alone does **not** filter subresources.
+By default each isolated view has a separate nonpersistent store, no `window.myphp`,
+no script message handler or preload, and no shared session or session
+restore. Use `didNavigate` for commits, `addressChanged` for reported
+same-document changes, `pageTitleUpdated`, `didFinishLoad`, `didFailLoad`
+and `renderProcessGone` for the rest of the lifecycle. No bridge means
+no `domReady` from a script. A failed request does not replace `url()`.
+
+On `didFailLoad`, inspect the `LoadError` **domain and code together**.
+With the matching iOS launcher an isolated view supplies the native
+`$error->domain` (for example `NSURLErrorDomain`). Older launchers and
+backends without a domain supply `null`. Do not interpret an unknown
+domain's code as a certificate or connectivity error. The failing URL
+and diagnostic text may contain private information. A failure is not
+a commit: keep the previous document if it is still usable.
+
+For two isolated pages side by side, use `$page->on('mouseDown', $select)`
+to select the pane that received a touch. The matching iOS launcher queues
+this no-argument event when a touch begins, including the start of a
+scroll or pinch. Repeated contacts are possible. Check the page still
+belongs to the visible pair. This is not keyboard focus, a completed tap,
+permission to perform an action, or a way to intercept WebKit input.
+
+For base-less HTML, `history.replaceState` can change the address without
+a new document. On iOS 26 use the matching launcher to keep the literal
+`#` in `about:blank#part%23two` distinct from the escaped `%23` inside
+the fragment. Do not decode the whole address. Fragment links remain blocked.
+
+If an iOS host must not have location access, check
+`MyPHP\Native\iOS::locationUndeclaredAndUngranted()` on the main loop
+before creating a page. The matching launcher checks the app's metadata,
+current localization and Core Location authorization without asking for
+permission. An undecided status is not a grant, but it is not a denial
+either. This snapshot does not revoke access, observe later changes,
+or replace a per-origin decision. Check every localization in the built
+app separately. Rebuild the launcher for this native call.
+
+For a local-only baseline, run `scripts/check-ios-webkit.sh <booted-UDID> --ios26`
+with Xcode 27 and an iOS/iPadOS 26.x simulator. An optional trusted offline
+Embed fixture can follow the flag. On a 27.x simulator, explicitly prefix
+the command with `MYPHP_TEST_WEBKIT_SDK=260000` to exercise reduced SDK
+capabilities instead. This is not an OS 26 test. This lane omits the 27-only permission
+probe. With the native SDK on 26 it includes TLS rejection and accepts
+an explicit `--example-https` for a scriptless public HTTPS test.
+
+The iOS 26 test adapter also checks the launcher’s request lifecycle
+on two loopback ports. It requires a pending command and the native
+provisional start, and checks that a vetoed reload sends no request.
+This adapter never grants scripted URLs to the app.
+
+The 26 test adapter exercises native history, including a second item
+check after an approved action during a process swap. It can finish that
+specific traversal, never start a cross-origin Instant Back by itself.
+
+Call `MyPHP\Native\iOS::isolatedURLMode()` on iOS before creating a
+view. `null` means no isolated URLs. For `scriptless`, explicitly pass
+`PageOptions(untrusted: true, allowsContentJavaScript: false)`. WebKit
+disables site scripts in the entire view, including frames, so sites
+cannot invoke JavaScript geolocation. Interactive sites can break. Never
+evaluate page-supplied code: host evaluation remains privileged. For
+`standard`, the default allows scripts with native permission denials.
+
+On isolated iOS pages `blockedLink` passes `(string $url, bool $newWindow)`
+for a cancelled external HTTPS anchor or a new target. Scripts can trigger
+it. Offer an editable draft for user review; never auto-load or trust it.
+
+On isolated iOS WebKit, `securityChanged` passes `(string $url, bool $secure)`
+after an HTTPS document finishes and when its observed security changes.
+True requires WebKit server trust and secure content. Treat a pending
+address as unknown. It does not prove the site is safe.
+
+Subscribe to `faviconChanged` before an isolated iOS load to receive
+the document URL and a normalized 32×32 PNG. WebKit tries the first
+declared icon at finish: inline PNG or a same-origin PNG/ICO, up to
+128 KiB, without credentials, referrer or redirects. There is no
+implicit `/favicon.ico` request. Keep a fallback for unsupported icons.
+
+For isolated tabs that should share website data, create one
+`$session = MyPHP\Session::newEphemeralSession()` and pass that **same**
+object as `PageOptions(untrusted: true, session: $session)` with the
+same script policy. Cookies and localStorage follow WebKit origin rules;
+sessionStorage stays tab-local. Destroying the last page retires that
+store even if you reuse the PHP object. Default sessions,
+direct cookie management and session restoration are unsupported here.
+
+For an isolated secure main-frame file input on iOS, opt into the
+MyPHP extension `PageOptions(untrusted: true, allowsFileUploads: true)`.
+The system Files picker can return regular files to WebKit. The app
+never provides paths or receives the selection in PHP. No folders,
+camera capture, custom file handler or automatic submission. Website
+navigation restrictions still apply. Keep the default off if imported
+temporary copies are unsuitable for your privacy requirements.
+
+On isolated iOS pages, `downloadLink` supplies a cancelled same-origin
+HTTPS download anchor. Ask the user first. Only after confirmation call
+`$page->downloadURL($url)` once with that exact URL. WebKit downloads
+into temporary storage and UIKit asks where to export a copy.
+`downloadExported` reports `saved`, `deferred`, `cancel` or `fail`. Only a 200
+response with known size 1 byte to 256 MiB, no content encoding, no
+redirects, and PDF, PNG, JPEG, plain text, ZIP or octet-stream MIME is
+eligible. No arbitrary URL fetch or automatic opening.
+
+To keep website data across launches on iOS 17+, pass an explicit
+`MyPHP\Session::newSession('work')` to isolated `PageOptions`. The name
+must stay stable. Scriptless and scripted pages get separate partitions;
+switching policies can require a fresh sign-in. WebKit decides cookie
+expiry. Close every page of this session, then call
+`$session->clearData(MyPHP\SiteData::ALL)` inside `App::go()` to clear
+both partitions. Wait for completion before creating new views. Partial
+clears and direct cookie access are unsupported. This does not change
+the OS and SDK requirements for untrusted HTTPS.
+
+For an iOS `downloadExported` listener use
+`function (string $result, ?string $name = null, int $bytes = 0)`.
+On `saved`, current launchers append the generated staging name
+(such as `Download.pdf`) and verified size. This is not the name
+chosen in Files. There is no destination path or file access.
+A cancellation, failure or older launcher can supply just the result.
+
+For isolated iOS exports, subscribe to `downloadProgress` before
+calling `downloadURL()`. The callback receives `MyPHP\DownloadProgress`
+with an ID, status, received bytes and total (`-1` until known); URL
+and path are empty. Cancel on the owning page with
+`$page->cancelDownload($progress->id)`. A full byte count does not mean
+Files saved the copy. Wait for `downloadExported`.
+
+From an app task on a live isolated iOS page,
+`$page->websiteDataRecords()` returns a sorted list of DNS groups with
+`displayName` and `hasCookies`. These MyPHP extensions cover only the
+current page’s store and script partition. Confirm the exact group with
+the user before `$page->removeWebsiteDataRecord($displayName)`. It
+returns false for an absent group. A group can include related hosts.
+Other tabs can write new data. Neither method returns cookie values.
+
+For an isolated iOS page, `mediaCapturePrompts()` returns null unless
+a secure scripted page is eligible and both `NSCameraUsageDescription`
+and `NSMicrophoneUsageDescription` are present. Otherwise it returns
+`context`, `camera` and `microphone`. Only after the user chooses Ask,
+call `$page->setMediaCapturePrompts($context, camera: true, microphone: false)`.
+This MyPHP extension permits a matching top frame to request WebKit’s
+own prompt; it never grants capture. Re-read the context after navigation
+or loss of visibility. Use `captureStateChanged` to show active or muted
+capture and `setCaptureState` with `CaptureState::None` to stop it.
+Display capture, mute and unmute are not implemented here.
+
+Do not enable iOS 26 website scripts based on a compiled content
+rule. In 26.0 and 27.2 simulator controls a CSS action applied, but
+the proposed response headers did not suppress inline content. Only
+the server-supplied CSP did. App-side evaluation is privileged and
+is not a test of what a web document can run.
+
+If `$progress->canPause` is true on iOS, call
+`$page->pauseDownload($progress->id)` and wait for `DownloadStatus::Paused`.
+Resume on that same page with `$page->resumeDownload($progress->id)`.
+A byte-range server with a strong ETag is required. Changed files,
+ignored ranges and mismatched suffixes fail rather than restart.
+Ordinary pauses end when the page closes.
+
+The isolated iOS export limit is **256 MiB of declared payload across
+live transfers in this process**, including paused downloads and pending
+Files sheets. A resume does not reserve twice. Temporary staging and
+provider copies can need more space. Rejection or a failed checkpoint
+does not produce a saved receipt.
+
+An iOS export already receiving an approved response may finish during
+a brief interruption if UIKit grants time. Files waits for the original
+scene to become active and pass its checks again. Denial or expiry
+cancels an unfinished transfer. Do not rely on a duration, continued
+execution after suspension, or automatic recovery after termination.
+
+After explicit confirmation, `$page->deferDownload($id)` can keep one
+paused prefix per named iOS store, replacing the previous one. Wait for
+`downloadExported` with `deferred`, not a saved-file receipt. To resume,
+approve the same link again in that partition within 24 hours. A matching
+checkpoint is consumed once. The protected cache can be evicted sooner;
+expiry is checked on lookup. Clearing the named store deletes the slot.
+There is no background session or automatic request at launch.
+
+To opt into longer iOS 26+ execution for a user-confirmed WebKit export,
+add `processing` to `ios.infoPlist.UIBackgroundModes` and
+`<bundle-id>.myphp.download.*` to `BGTaskSchedulerPermittedIdentifiers`,
+substituting the exact app identifier. A response larger than 32 MiB
+(including a resumed suffix) requests immediate continued processing.
+The system sees the app name and byte size, not the link or filename.
+A grant is not guaranteed. Expiration cancels the active segment.
+The system task finishing does not mean Files saved the copy.
+
+The isolated WebKit simulator probe checks a local form POST, a
+same-origin 303, HttpOnly session sharing, logout and a separate store.
+It uses synthetic data and does not qualify third-party authentication,
+password autofill or real sign-in services.
+
+Isolated iOS pages refuse POST form resubmissions by default. Call
+`$page->setFormResubmissionPrompt($message, $cancel, $send)` with
+localized, distinct choices to allow a native confirmation on a
+foreground secure page. An ordinary navigation approval never suffices.
+This does not block initial submission or a same-origin 303 GET.
+
+The iOS loopback test covers a standard same-origin multipart form,
+single and multiple selection, binary bytes and a 303 response. UIKit
+picker construction is real; scene eligibility and the returned files
+are simulated. No permission for cross-origin form navigation is added.
+
+On iOS, `WebViewOptions` keeps the WebKit document background by
+default. Use `transparent: true` only when you want a clear canvas.
+Do not rely on injected page styles to make default text legible.
+
+On iOS, a control over an embedded WebView can receive taps over the
+page. Keep interactive overlays hit-testable. The renderer supplies
+the visible clip and covering control rectangles to UIKit; the page
+still receives touches in the remaining area.
+
+The iOS Files exporter keeps the temporary file while the remote
+picker starts. A visible picker is not a successful export. Wait for
+the `downloadExported` result. Local simulator Files was verified on
+26.0 and 27.2; other providers may behave differently.
+
+The Files input reply waits for asynchronous UIKit presentation.
+On iPad simulators 26.0 and 27.2 the installed test checked cancel and
+a local file reaching the HTML input. Multipart submission is tested
+separately on loopback; the public test page is not submitted.
+
+Both simulator lanes also run a standalone loopback check for identical
+requests and redirects. The system may copy native request properties
+onto reload. Do not use a request property as proof of a new app command.
+
+**Scripted isolated `loadURL()` requires iOS/iPadOS 27+ and SDK 27+.**
+On iOS 26 with SDK 26+ isolated HTTPS requires an explicitly scriptless
+view. Unsupported combinations report `didFailLoad` (`-1002`) before
+issuing a request and keep the current document reloadable. For other
+systems use only fixed, base-less `loadHTML()` with restrictive CSP and
+native resource rules. Do not
+fetch remote HTML yourself or switch to a trusted view. This check does
+not filter subresources or change trusted app frontends.
+
+On supported systems `willNavigate` can refuse a same-origin redirect but
+cannot authorize another origin. On 26 only the labelled active command can redirect
+before the first commit.
+
+A main-frame attachment or unsupported MIME type is rejected **after** the
+request. Expect one `didFailLoad` for the response URL, not a new page or a
+download. Keep the committed URL and distinguish this from a pre-request veto.
+
+When a host URL load replaces one still awaiting policy or a response, do
+not use URL equality to identify the request. On iOS 27+ the native delegate
+tracks the two navigations separately, even for identical URLs. A change to
+`loadingChanged(false, …)` between requests is not proof of a commit. Use
+`didNavigate` for that and keep the previous page if the new load fails.
+
+Keep the same view for Back and Forward. WebKit may restore a live document
+from its back/forward cache, including form edits and scroll position. Reload
+can keep the scroll position while replacing the document and losing edits.
+Don't rely on the cache for persistence or recreate the view to traverse history.
+
+On iOS 26+ the launcher checks the target history item before WebKit
+moves the cursor. An isolated page cannot use `history.back()` to
+activate another origin. The item identifies a destination, not who
+requested it. A cross-origin Instant Back cannot initiate a traversal.
+Only the approved second check described above can continue one on 26.
+
+For URL-capable isolated views, call `goBack()` or `goForward()` from the app
+to revisit an adjacent HTTPS entry on another origin. WebKit must identify
+both the host navigation and the exact history item. `willNavigate` can veto
+that step. Scripted cross-origin history traversal remains blocked. Without
+navigation identity, only same-origin traversal is available.
+
+On an isolated iOS page, use `findInPageAsync($text, $completion)` after
+the document commits. UIKit searches the page without a script bridge.
+`FindResult` reports the number of ranges WebKit returned and the active
+match (one-based, both zero for no match). Wait for completion before
+passing `new FindOptions(findNext: true)` for the same query. Set
+`backward: true` for the previous match and `matchCase: true` to respect
+case. A new query replaces the old one. Call `stopFindInPage()` on close
+to clear highlights. Document replacement also cancels pending results.
+The synchronous API is unavailable on isolated pages. Counts can be
+limited by WebKit; do not use find as a full-document index.
+
+For whole-page zoom, start with `PageOptions(zoomFactor: 1.25)` or call
+`$page->setZoomFactor(1.25)` for 125%. `zoomIn()`, `zoomOut()` and
+`resetZoom()` use the same WebView. `zoomFactor()` includes the latest
+queued step so repeated commands accumulate. Layout is asynchronous.
+This uses `WKWebView.pageZoom`, not pinch magnification or injected CSS.
+It does not store site preferences or synchronize zoom across web processes.
+Rebuild with the matching iOS launcher.
+
+For explicit Back and Forward, MyPHP remembers vertical geometry per
+history item in memory. With automatic restoration, it can correct a return
+to the top or a stale offset after resizing or page zoom. The target is the
+relative center of the visible area, not a guaranteed text anchor. An isolated
+read checks the page's restoration preference and height. UIKit scrolls the
+view. Do not delay navigation or replay the scroll from PHP. This does not
+persist offsets across launches or override manual restoration.
+
+Use `ContentRules::compile()` in `App::whenReady()` or an `App::go()`
+task to compile WebKit rules. For example, for fixed HTML that needs no
+HTTP(S) or WebSocket resources, prepare the list **before** creating the
+view and pass it in the page options:
+
+```php
+function offlineOptions(): \MyPHP\PageOptions
+{
+    $offline = \MyPHP\ContentRules::compile('preview.offline', <<<'JSON'
+    [
+        {"trigger":{"url-filter":"^https?://"},"action":{"type":"block"}},
+        {"trigger":{"url-filter":"^wss?://"},"action":{"type":"block"}}
+    ]
+    JSON);
+    return new \MyPHP\PageOptions(
+        untrusted: true,
+        devTools: \MyPHP\DevTools::Disabled,
+        contentRules: [$offline],
+    );
+}
+```
+
+Reuse the compiled object across views. `$page->setContentRules($next)`
+replaces one page's lists for subsequent loads; `$page->setContentRules()`
+removes them. Reload to see the change on an existing page. Compile the
+replacement first. If compilation throws, keep the previous rules or stop
+before creating a view that needs them. Do not silently retry unfiltered.
+WebKit caches compiled rules separately from website data. Use app-owned
+rule IDs and do not put sensitive browsing data in the rules. Rebuild with
+the matching iOS launcher. URL filtering is not a network sandbox.
+
+If a test needs one HTTPS exception, put `ignore-previous-rules` **after**
+the blocks in the same list. Match the whole URL, for example
+`^https://example[.]com/$` for the root alone. To allow an origin, include
+the scheme, exact host, any nondefault port and the slash after the
+authority. An exception does not cancel blocks in a separate list. Test
+both ends of a redirect and whether a previously cached script executes
+after a rule change. A rejected Fetch alone does not prove that no request
+was sent. The optional `--example-https` check also fetches the same root
+with and without the exception.
+
+**Local network privacy is not a WebKit filter.** Apple’s
+[TN3179](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy)
+says traffic originating from `WKWebView` does not require local network
+access. The simulator does not implement local network privacy. Do not rely
+on a permission prompt or a missing usage string to keep a document offline.
+An exact URL exception for `localhost` does not also allow `127.0.0.1` or
+`[::1]` on the same port. URL matching is not a check of the resolved IP.
+Test native app networking separately on a real device.
+
+**Navigation policy does not make a document offline.** For fixed HTML
+that needs only inline styles, put this before any resource references:
+
+```html
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+```
+
+In the 27.2 simulator, cross-origin images and classic scripts loaded
+without this policy. Fetch and XMLHttpRequest could not read the other
+origin's responses, but the server received both requests. WebSocket
+upgrade requests also reached it. Check server receipts, not just
+JavaScript errors. This policy protects the document you supply; it does
+not apply to arbitrary sites or replace a network sandbox.
+
+Isolated iOS pages do not support custom permission or popup decisions.
+Non-null `setPermissionHandler()` and `setWindowOpenHandler()` callbacks
+throw `Platform\Unsupported`. Passing `null` leaves native policy in place.
+By default the WebKit delegate denies camera, microphone, motion and orientation
+requests, cancels file selection by default from iOS 18.4 and denies geolocation
+from iOS 27. Missing APIs on older systems are not proof of denial.
+`Notification` was unavailable in the 27.2 simulator probe; this is not
+a notification permission decision.
+
+When an isolated page emits `renderProcessGone` (`terminated`), keep the
+view but treat its document as lost. Pending finds are cancelled and
+outstanding evaluations can fail. Offer a manual retry. After a committed
+base-less `loadHTML()`, `reload()` or `reloadIgnoringCache()` can reissue
+the original HTML even without a WebKit history item. Before the first
+commit, explicitly supply your own initial document again. Wait for
+`didNavigate` before using the new page. Unsaved DOM state is not restored.
+
+Keep the same isolated `WebView` to retain a tab's browsing state.
+Reloading it kept cookies, localStorage, sessionStorage and IndexedDB in
+the iPadOS 27.2 simulator. Without an explicit session, a second view starts
+with a different nonpersistent store. Destroy the view when closing the
+tab. Do not expect persistence across launches. Cache
+Storage entries could disappear on reload even when the cache name
+remained. Handle a cache miss rather than relying on offline availability.
+
+A valid HTTPS certificate does not grant the page access to the app.
+Isolated iOS pages leave certificate checks to WebKit and reject non-null
+`setCertificateErrorHandler()` callbacks with `Platform\Unsupported`.
+For an optional online check, run `scripts/check-ios-webkit.sh <booted-UDID> --example-https`.
+This explicitly loads `https://example.com/` in an isolated simulator test
+view after the loopback rejection test. It does not change trust settings
+or enable website access in your app.
+
+This is a restricted preview, not a general browser. Only an explicit host
+load can request a new HTTPS origin. Document navigations stay on the same
+origin. Links in base-less isolated HTML, including fragment links, are
+refused synchronously. History API changes are not new documents. For HTTPS,
+`willNavigate` can further restrict document loads, but a deferred veto is
+not a reliable way to prevent a same-document fragment change. Popups and
+automatic downloads are refused. WebKit handles server trust. Permission denial depends on available
+OS callbacks (file panels from iOS 18.4, geolocation from iOS 27). Do not
+rely on this as a network sandbox or expose arbitrary sites before qualifying
+redirects, TLS, permissions and storage on the target OS. Trusted app
+frontends retain their existing bridge. Repackage with the matching launcher;
+PHP-only hot reload cannot update its FFI exports.
 
 ## The phone's theme
 
@@ -258,7 +702,9 @@ start, the first nearest the content, a destructive one red; let go past
 half their width the row stays open; dragged past half the row, the row
 slides out and the first action runs (UIKit's full swipe). A flick only
 opens or closes. A long press on a row with a `contextMenu()` lifts it
-over the blurred window with its menu. The row still scrolls: a finger
+over the blurred window with its menu. A nested `Menu` opens its
+choices in the same panel. Back returns one level without running a
+command; only choosing a leaf runs its action. The row still scrolls: a finger
 moving up or down scrolls the list, moving sideways swipes the row.
 
 ```php

@@ -8,7 +8,7 @@ namespace MyPHP;
 final readonly class DownloadProgress
 {
     public function __construct(
-        public int $id, // unique within the Chromium runtime, paired with its owning Page
+        public int $id, // unique within the engine runtime, paired with its owning Page
         public DownloadStatus $status,
         public string $url,
         public string $path = '',
@@ -17,5 +17,6 @@ final readonly class DownloadProgress
         public int $total = -1, // unknown length
         public int $interruptReason = 0, // CEF native code, zero otherwise
         public bool $quarantined = false, // verified macOS quarantine on completed file
+        public bool $canPause = false, // iOS: a validated byte-range checkpoint is available
     ) {}
 }

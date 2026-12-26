@@ -39,6 +39,19 @@ One visibility binding keeps the user's choice through rotation. Try
 show both columns. Shrink a touch window with a selection, go Back, then
 widen again: no item should reopen on its own.
 
+Keep secondary actions in a `Menu` when the toolbar is crowded. On a touch stack, Back keeps its 44 pt target and the inline title leaves 8 pt clear on each side. The title truncates before Back shrinks.
+
+On iPad, use a `Button` for repeatable toolbar actions. Consecutive taps inside one enabled button stay with that button. Leave the title and empty space free for window gestures. Do not fire an action on touch-down or replay a cancelled tap.
+
+Deleting a sidebar item from its touch context menu retires the lifted preview and the menu actions when the dismissal animation ends. No extra tap or manual refresh is needed.
+
+A mixed sidebar can include `Button` actions and tagged `Label` or `Text`
+rows, including inside `Section`s. In a compact stack a tag still selects its
+detail; an ordinary button runs its own action. Keep the selection nullable
+for Back. Don't hide the detail navigation bar on touch solely because the
+sidebar preference is open: the current stack may be showing only the detail.
+For a long list of data, keep using `ListView($items, id:, selection:)`.
+
 ## Sidebar-first desktop chrome
 
 For a sidebar-first desktop window (for example a browser), put `->toolbar()` on the sidebar `ListView`: its controls appear beside the title-bar window buttons, with the sidebar toggle next to them. `->safeAreaInset(Edge::top, content: fn() => …)` or `Edge::bottom` adds fixed content outside the scrolled tagged rows without losing native sidebar selection. Tagged `Label`/`Text` rows can also use `->contextMenu()`, and `->sidebarTrailing(fn(bool $hovered) => $hovered ? Button(...) : null)` for trailing actions. Their buttons act without selecting the row. `->id()` keeps a row's identity independent of its `->tag()` selection value; explicit row `frame(height:)`, font, corner radius, leading `padding()`, `border()`, `gesture(DragGesture)` and icon/title opacity apply without breaking native selection or dimming trailing buttons. Untagged `Button` actions, `Divider()`, and inline `TextField`/`Stack` editors can be placed between these rows in the same native scrolling sidebar; they do not choose a data row. `->onScrollWheel(fn(float $dx, float $dy, bool $precise, bool $momentum, int $phase): bool)` on the sidebar `ListView` intercepts horizontal trackpad swipes when returning `true` while leaving vertical scrolling to the system; `$phase` is one of `MyPHP\UI\InputEvent::PHASE_BEGAN`, `PHASE_CHANGED`, `PHASE_ENDED`, `PHASE_CANCELLED` or `PHASE_MAY_BEGIN` on a trackpad and `0` for a mouse wheel and for momentum. A trackpad swipe stays with the view that took it until it ends, and through its momentum, even when the swipe itself moves that view from under the pointer or makes it stop taking the pointer; when the view is gone by the time the momentum comes (a panel the swipe shut), the momentum scrolls nothing else. `->opacity()`, `->allowsHitTesting(false)` and `->accessibilityHidden()` on this sidebar `ListView` apply to its whole column: the toolbar, the pinned insets, the rows, the split view's `bottomAccessory` and the sidebar toggle fade, stop taking the pointer and are no longer read by assistive technology together, and the fade follows `withAnimation`; `->offset(x:)` slides only the rows. On the detail use `->toolbarVisibility(Visibility::hidden, for: ToolbarPlacement::navigationBar)` to hide its own title/toolbar; restore visible navigation controls when the sidebar is hidden if the app needs them. The default split view geometry and system appearance are unchanged when these modifiers are not used. An explicit color or `LinearGradient` on `NavigationSplitView(...)->background(...)` supplies app-owned chrome across both columns; default fills do not obscure it. Combine a dynamic `navigationSplitViewColumnWidth($width)` with an app-owned drag handle and `->pointerStyle(MyPHP\UI\Cursor::ResizeColumn)` for custom resizable chrome.
@@ -77,6 +90,16 @@ it, so the field stays as the rows go. `examples/notes` is a whole app of
 this shape. `->bottomAccessory(fn() => UpdateCapsule(version: $app->updateVersion, onAction: …))`
 pins an Arc-style update pill at the bottom of the desktop sidebar,
 morphing upward in place on hover without shifting the sidebar rows above it.
+
+On touch, the sidebar list’s `onScrollWheel` handles its rows, not
+a horizontal scroll view pinned in a `safeAreaInset`. Dragging that
+strip scrolls it without firing the sidebar’s paging action. A pan
+starting between rows also scrolls the list, even with a wheel
+handler. Put a reorder gesture on a distinct grip, not the title.
+
+In a compact split, `bottomAccessory` stays below the sidebar list.
+It leaves with the list when a selected detail is pushed and returns
+on Back. Keep essential sidebar actions there without a width test.
 
 ## Accessibility
 

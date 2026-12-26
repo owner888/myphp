@@ -26,6 +26,10 @@ AsyncImage shares only successful decodes and pending transfers. An identity-loc
 
 The glyph atlas shares the existing gradient path-mask encoding. One gradient origin spans all glyphs. StrokeStyle is applied to a clone, so another draw cannot inherit dashes or caps. Letter spacing goes through native shaping, line gaps enter the layout cache key, and truncated labels with an explicit minimum factor are reshaped at bounded candidate sizes. Markdown uses baseline boxes for fractions, indices, radicals and operators. Native rendering never executes TeX or expands macros. The bounded parser declines unknown, incomplete or excessively nested expressions, leaving readable source. Explicit math closures still take priority. The view opts into dollar math without changing the raw parser’s default flags.
 
+## Integrating WebKit with the 2.x launcher
+
+The isolated WebKit branch predates the phone media and headless task hosts. Keep CoreLocation alongside BackgroundTasks and the media frameworks, and keep the extended photo-picker arguments in the FFI declaration. The simulator test host includes the real launcher, so it too links the media frameworks and supplies a paused offscreen MTKView before starting Embed. Otherwise its foreground whenReady fixture waits forever, as it should on a background-only launch. A download may inherit the previous test's byte count until the first transfer event; the range assertion must observe a new token as well as the checkpoint size.
+
 ## Tint and alignment of progress indicators
 
 Both indeterminate ProgressView variants pass the inherited tint and resolved alpha to the existing spinner painter, preserving the muted default. A SwiftUI frame is an alignment box, not a scaling transform. A native macOS SwiftUI Layout probe measured the same 32 pt indicator in 8 and 60 pt frames and placed the small one at −12 pt vertically. The flex algorithm clamped negative spare room to zero on its main axis only, so our indicator overflowed downwards. Frame wrappers now use signed room for alignment like the cross axis; automatic margins and ordinary stacks still use only positive spare space.
@@ -155,6 +159,12 @@ The phone backend receives frame and clip, not pixel buffers across FFI. The sys
 Camera, permission and file-recording replies share a small control queue. Native producers marshal back to the UI queue, signal the existing host, and the waiting task resumes only through `RunLoop::await`. A camera result is a temporary file, not a frame-sized string. The Android camera provider exposes only one random, revocable output URI. Re-encode off the UI thread on the system pool. PCM capture is separate from AAC file capture: Android reads AAudio with timeout zero, iOS uses the existing main-run-loop AudioQueue with an active recording session. The single microphone is exclusive. Only projects declaring microphone use may request it. HTTP exceptions are explicit per host, not a global cleartext opt-in.
 
 Use a stack-sized background instead of repeating the gradient in bar coordinates. Skip the solid scroll-edge fade for that stack. A tab action is not a destination: reserve a normal slot, raise its face in place on phones, keep the original bitmap pixels and never mutate selection. On iOS build native app sources relative to the project rather than the entry file; Swift uses one module, all languages link into the launcher and export `myphp_ext_*` C ABI names past dead stripping. These are launcher and app changes, not a PHP Runtime change.
+
+## Building the Quarry example (EXAMPLE-QUARRY-01)
+
+`examples/quarry` reproduces a TablePlus-style dark database client and ran into engine behaviors worth keeping. (1) A vertical `ScrollView` takes its content's width across the scroll axis, so grid columns wider than the pane widen the whole window and push the fixed panes off-screen; a `GeometryReader` feeding those widths back does not converge either (it builds at the width some measurement pass proposed, e.g. 847 pt, while laid out at 689, and the rebuild does not settle — the rows render centered at the stale width). Fixed column widths summing to the default pane (753 pt at a 1344 pt window) align header and rows deterministically; `frame(minWidth: 0)` on a GeometryReader only removes its least width, it does not make the reader converge. Also: `array_map` over `array_column` keeps numeric keys — a width map keyed by column name must be built with an explicit loop, and the failure is silent (every cell falls back to natural width).
+
+The other three the example hit at first were engine defects, fixed after the example was written. `preferredColorScheme(.dark)` seemed to make the window draw forever: its appearance KVO invalidates mid-build, and on a session reporting every window occluded (a locked screen) the engine holds that frame until some of the window shows — by design — while the automation's idle gate counted a held frame as work (UI-AUTO-01). Joined rich `Text` kept its full line width and overflowed the pane, widening frame after frame: a `wrapLast` rich node's minimum width was its whole wrapped line, so a column sized to its content overflowed the room, and its build-time wrap width knew no padding, so a stable window asked for a frame every frame (UI-RICH-01). `SearchField`'s `$prompt` was dropped before the engine (UI-SEARCH-01). With those, the example uses `preferredColorScheme(.dark)`, a joined bullet with an inline-code chip, and the sidebar's searchable prompt as it was drawn.
 
 ## Android first-frame splash (ANDROID-SPLASH-01)
 
@@ -10170,6 +10180,1045 @@ data item is not a top-level destination: a regular split can stay open in
 portrait even when adaptive tabs would move to the top. The app-writing skill
 now tests the actual same view across resizes and Back, not a copy of the
 framework's thresholds.
+
+## Preserve the split accessory in a compact stack (UI-SPLIT-03)
+
+A compact source list could no longer reach the actions in the split's
+bottom accessory. The regular split rendered it, but `collapsed` passed
+only the list into NavigationStack. The SDK exposes safeAreaInset(edge:
+alignment:spacing:content:) and tabViewBottomAccessory, not a native
+NavigationSplitView bottomAccessory. Keep our existing extension and
+apply a bottom safe-area inset to a clone of the compact source list.
+Never mutate the stored list or add a second dock to the detail.
+
+## Compact selection for a mixed split sidebar (UI-SPLIT-02)
+
+In a regular split the source-list renderer writes a row's tag to selection.
+In a compact stack the same static list went through the grouped renderer,
+where a label displayed without being actionable. At the stack root only,
+project tagged content into plain buttons, preserving tag types, the original
+selection binding, section hierarchy, disabled state and untagged actions.
+Clone the root and sections rather than mutating the views used after a
+resize. Data lists still use their own virtualized selection path. No new
+export, Runtime build or navigation breakpoint.
+
+## iOS embedded WebKit boundary (IOS-WK-01)
+
+The old launcher registered the message handler even for untrusted HTML and
+the PHP facade treated requested URLs as committed. Give isolated pages a
+separate nonpersistent WKWebsiteDataStore, no bridge registration, no user
+scripts, and native navigation and UI delegates. Keep the trusted path intact.
+WebKit's weak delegates have a launcher owner until detach. KVO feeds
+history/loading snapshots for both modes. Isolated document events and IPC
+share queue order, but an out-of-band native flag chooses the decoder. No
+page can turn a posted JSON object into a commit or policy reply. PHP is not
+reentered by WebKit; a single outstanding same-origin decision per view has
+a ticket, supersession and detach cancel it, and a late answer is ignored.
+The action and response use native URLs. Trust uses default handling, never
+a credential exception. A response policy is not a subresource filter or a
+guarantee that a redirect made no request. Keep app fixtures CSP-restricted.
+
+An offline macOS WKWebView probe found no back-forward item for base-less
+HTML even after fragment changes. Observe its local fragment independently;
+test history on separate data documents. The probe is not an iOS permission
+or network qualification. FFI exports changed: repackage, no PHP runtime
+binary change. No new public API or private WebKit selectors.
+
+## Close and same-document races on iPadOS (IOS-WK-02)
+
+An offscreen iPad simulator host links the actual launcher, cached Embed
+runtime and the application's pinned SQLite. It substitutes only the window
+surface; the phone loop, FFI queue, WKWebViews and lifecycle handlers run.
+A tab closed while `eval` waited left its result stranded: the PHP waiter
+had gone. Associate pending native results with the page ID; on close unlink
+and free only its results, ignore later completions, and free pointers that
+PHP already took even if the waiting fiber resumes after close.
+
+On iPadOS 27.2 a fragment change survived a policy cancellation dispatched
+on the next main-loop turn. The same synchronous decision stopped it. For
+isolated HTML with no base, block document actions synchronously except
+reload and the host's explicit initial load. A History API address change
+is still not a commit. Do not port this into a claim that `willNavigate`
+can stop every same-document mutation. `loadSimulatedRequest` skips response
+policy: test the predicate separately and still require real redirect and
+attachment checks before qualifying websites. No app bundle or TLS trust
+exceptions are part of the test.
+
+## Do not move the WebKit accessibility origin during a swipe (IOS-WK-61)
+
+iPadOS 27.2 sometimes retained a link's last translated coordinates in
+the WebKit accessibility tree after the page had visibly snapped back.
+A longer predicate wait did not resolve it. Keep the WKWebView model
+transform at identity; replace one keyed Core Animation presentation
+translation per pan update and settle from the visible layer. Remove
+only that key on rollback, completion, hide or teardown. Never touch
+WebKit's own animations or send move events through PHP.
+
+## Wait for UIKit's late reset after a repaired history entry (IOS-WK-60)
+
+The earlier event-based repair was limited to iOS 26. On 27.2, after a
+cross-origin Forward immediately followed by Reload, the fresh DOM also
+reported zero while UIKit still reported the old 1280 pt offset. Treat
+the measured mismatch as the trigger, not the OS number. Only the exact
+reload of a restored history entry with automatic restoration can observe
+the reset. Include live restores even when WebKit itself recovered the
+position. An IANA reload reported 261 pt twice, then 230.5, 139.5 and
+smaller offsets. Only the actual reset to the top can trigger the repair,
+never an intermediate animation frame. The observer cancels on interaction.
+A view being dragged, mismatched geometry, a new navigation or manual
+restoration remains off limits. Expiry removes the observer without scrolling.
+
+## Protected history transitions on iOS (IOS-WK-59)
+
+Put opted-in WebKit views inside a fixed clipping viewport. UIKit translates
+the live child, not the hit-test region, an image, or the Metal workspace.
+A local directional card may show an eligible host only by explicit opt-in.
+There is no promise that a hostname itself is harmless. Never prefetch,
+rasterize a page or infer privacy from ephemeral storage. Validate the exact
+adjacent entry, URL, frame and decision ticket again after the departure
+animation. Cancel synchronously on hide, replacement, resize, scene loss or
+detach; reject stale completions by card identity. Commit reveals the real
+page. A tap can dismiss the cover even while a slow load is pending.
+
+## Page-local edge history on isolated iOS WebKit (IOS-WK-58)
+
+The isolated constructor bypassed the normal swipe option. System
+interactive history cannot identify a host traversal before the cursor
+moves, and a screen-edge recognizer misses an inset page. Install a
+one-finger UIKit pan only on opted-in views. Remember the two native
+items, frame and ticket, not a URL to reload. At release require the
+same adjacent item on the visible, settled page; use `traverse:forward:`
+so action identity, veto, offsets and repost checks still apply.
+WebKit may start highlighting before a pan begins. Allow simultaneous
+observers in the same view, not competing pans or zoom. Do not inspect
+private recognizer names. No PHP events for movement, no JS bridge,
+page snapshots or synthetic back stack. Repackage the launcher and
+PHP bridge together; no change to the PHP binary.
+
+## Preserve native alert roles on iOS (UI-ALERT-01)
+
+`Dialog::message` lost the PHP roles when passing just labels to the
+launcher. Copy destructive flags with the titles before dispatch and
+use UIKit `UIAlertActionStyle` and `preferredAction`. Destructive wins
+over the automatic cancel fallback and cannot be preferred. Retain
+original callback indices when UIKit changes the layout. Give the new
+FFI signature a distinct symbol: repackage with its corresponding host.
+No PHP binary, extension, or toolchain change.
+
+## Estimate list rows from the measured viewport (UI-SCROLL-03)
+
+`Context::list` used the larger of the viewport and window heights,
+then added half again for overscan. A 160 pt inset in a 1376 pt window
+built rows for 2064 pt. Keep the initial window estimate, then use
+1.5 times the measured list height. No per-list option or native work:
+`Layout` already requests a second pass in the same frame if rows fall
+short when the list grows. This budgets rendered rows, not the model
+or all PHP view descriptions. Do not infer constant-time data access.
+
+## Window-local touch drags (UI-DRAG-03)
+
+SwiftUI's `draggable` describes a transferable; UIKit distinguishes
+the lift from a scroll (`UIDragInteraction.h`). MyPHP already has
+typed window-local targets, but `draggable(value:)` also required
+data for other processes. Allow the documented PHP-only form without
+creating external representations. Keep transfer options with data.
+Use the host down timestamp and the existing 8 pt pan decision. A
+local-only source can lift after 200 ms, between pressed feedback and
+the stationary menu. This is a framework policy, not an Apple timing
+guarantee. Explicit grips and pointers are immediate. Include sources
+around a button, retain ownership after lazy recycling and resolve the
+destination at release. No new timer or native PHP build.
+
+## Retire a lifted touch menu on the last animation frame (UI-MENU-02)
+
+Choosing Delete removed the underlying item, but the closing check
+read the previous frame's fade. animate() then advanced it to zero
+and scheduled no more work. The lifted copy and action labels could
+remain until another input. Advance the closing channel to the frame
+clock before testing for removal. Preserve intermediate fade frames;
+never introduce an app-side delay or force continuous rendering.
+
+## A local reorder under a stationary touch (UI-DRAG-02)
+
+Runtime already auto-scrolls in-app value drags, but a DragGesture
+monitoring the source compared only its window translation. While this
+source is moving under the finger, also compare the local location.
+Keep drag gestures that move their own views translation-driven.
+Cancelling a touch clears a local value drag and never commits an
+onEnded; a real coalesced move and release still deliver the final value.
+No native data transfer or change to desktop drag handling.
+
+## Consecutive toolbar actions on iPad (UI-TAP-01)
+
+On 27.2 a cancelling UIKit single-touch tap recognizer began on the second
+press (UITouch.tapCount 2), followed by touchesCancelled, not touchesEnded.
+Moving the button did not help. During normal recording collect only clipped
+enabled button bounds in toolbars; include toolbar ancestry in memo keys.
+Publish changed bounds through the launcher bridge, independently of VoiceOver.
+UIView.gestureRecognizerShouldBegin declines a cancelling one-finger single-tap
+recognizer only for a repeated touch within the same button rectangle. Never
+manufacture a release. Keep blank title space, pans and multi-touch alone.
+No view hierarchy changes or private selectors. Repackage, no Embed rebuild.
+
+## Start scrolling between rows (UI-SCROLL-02)
+
+The touch hosts ask `Runtime::isDraggingControl()` before turning a
+moving press into a scroll. An input callback alone does not make a
+scroll container a drag control: in a gap the sidebar itself receives
+the press, and its wheel handler needs scroll events, not a simulated
+drag and a click where the finger lifted. Explicit drags, selections,
+thumbs and custom input controls remain separate. One lookup for an
+input node on touch movement, no new API or native rebuild.
+
+## Reveal a keyed item in a pinned strip (UI-SCROLL-01)
+
+The SwiftUI SDK exposes `ScrollViewProxy.scrollTo(_:anchor:)`. Keep
+the existing ListView path for virtual rows and anchors. For a plain
+ScrollView, resolve the last unanchored request against this reader’s
+built descendants after content construction, then let the existing
+layout reveal the complete keyed cell with minimal movement. No
+per-frame ID table, retained nodes or continuous tracking; missing
+targets expire. One scroller per reader; explicit anchors remain
+list-only. In touch splits the source list's wheel handler must be on
+the rows: a handler on the column stole pans from a horizontal inset
+before scrolling could start. Full lists install their own. Keep the
+desktop column behavior. PHP views only, no Embed rebuild required.
+
+## Preserve Back beside a long title (UI-STACK-01)
+
+A touch navigation bar's zero-basis leading group used to shrink to
+the chevron itself. Reserve the standard button width in that group,
+prevent the glass button from shrinking, and let the single-line
+title truncate with 8 pt breathing room. This changes neither the
+desktop bar nor the choice of compact presentation. A product with
+many commands should still group secondary actions in a Menu.
+
+## Clear the floating iPad window controls (UI-INSETS-01)
+
+A Metal surface has no UINavigationBar to arrange custom controls.
+Keep UIKit's default window controls. On iPadOS 26+, query
+`UIViewLayoutRegion` with vertical safe area corner adaptation in
+`layoutSubviews` and `safeAreaInsetsDidChange`. Use only a larger top
+edge: preserve system bottom and sides. Don't force per-frame redraws
+when all four host floats are unchanged. No geometry breakpoint or
+change to the PHP ABI. Repackage iOS apps; no Embed rebuild.
+
+## Single-line application prompts (IOS-DIALOG-01)
+
+`Dialog::prompt` runs inside an app task, not a page delegate. Match
+`UIAlertController` with one text field and a preferred OK action. Only
+the foreground root may present; a concurrent request returns null.
+Disable OK at every edit and deliver the new value to the caller's
+Fiber via the main loop. Match both token and text, recheck the approved
+value on acceptance and release the alert even on validator failure.
+Cancel on resign. The iOS alert presents errors in its message rather
+than a custom accessory. Launcher-only FFI additions: repackage, no PHP
+Embed rebuild. Do not implement `window.prompt` or collect passwords.
+
+## Open nested touch menus (UI-MENU-01)
+
+Like UIKit nested UIMenu actions, present child choices in place.
+The touch menu is a framework overlay already; no new native hosts or
+PHP runtime changes. Preserve the lifted node and dismissal shield;
+keep parent arrays until Back, outside dismissal or leaf activation.
+Leave hidden, empty and disabled submenus unavailable. The global
+positive action sequence is retained regardless of depth. Rerender
+only on interaction and reuse the localised Back label.
+
+## Dispatch Command letters from the active scene (IOS-KEY-01)
+
+Use UIViewController's public addKeyCommand/removeKeyCommand.
+Reuse the declarative runtime's shortcut queries (including Command
+queries from onKeyPress). Send only distinct ASCII letters for the
+current frame, retaining UIKit's first-responder priority. Suppress
+stale and background commands, native presentations and standard
+edit keys. Send accepted letters as modifier events in the existing
+input queue, never as committed text. Do not use private HID APIs,
+global hotkeys or mandate priority over system behavior. Repackage
+iOS launchers; existing Embed libraries work unchanged.
+
+## Deliver the last touch translation (UI-DRAG-01)
+
+On iOS, a finger can end at a new point before PHP builds another frame.
+A moved control needs that last sample. Preserve the press location
+for ordinary taps and leave directional scroll cancellation alone.
+At release of a touch gesture, read `DragTrack`'s window translation
+rather than the cleared hover position. Reuse the normal threshold and
+duplicate filter, then deliver `onEnded`. The headless test interleaves
+a 42pt frame and a final 100pt movement with release in one frame.
+
+## Present declarative popovers inside touch windows (UI-POPOVER-01)
+
+A live mobile runtime has a Window reference, unlike most headless
+tests. That does not mean it can host a second desktop flyout. Use the
+existing `Context::popover` layout and binding when `Runtime::$touch`
+is set. A transparent root tap target beneath it lets the outside
+press reach the runtime instead of a link in a WKWebView. Desktop
+flyouts are unchanged. No UIKit replica or app-only menu. The in-frame
+panel uses automatic placement, not the desktop arrow-edge override.
+
+## Observe every tab at the simulator load barrier (IOS-WK-57)
+
+Before-waiting sampling alone missed a complete cohort on 27.2 when
+two batches each loaded and closed twelve isolated views in sequence.
+An empty registry cannot prove that an object is no longer retained.
+Let the simulator fixture synchronously take the same weak sample at
+its all-loads-finished barrier, before close. Keep the idle observer
+and deadlines. Retain no new strong content, delegate or store handles.
+Test host only: neither a production API nor an Embed runtime change.
+
+## Keep the open panel reply through Files presentation (IOS-WK-56)
+
+Just as with export, a document browser can start asynchronously.
+The in-flight open panel belongs to the selected page. Retain the
+delegate through that owner, not an extra strong completion cycle.
+A late presentation after cancellation cannot reactivate the panel.
+Keep validation of the requesting frame, original address and secure
+foreground context at delivery. No app call can supply arbitrary files.
+
+## Wait for asynchronous Files export presentation (IOS-WK-55)
+
+UIKit may return from presentation with neither controller linked
+while the remote Files service is starting. The old immediate check
+ended a valid WKDownload and unlinked its staged file. A visible
+picker alone is not success. Validate the presenting relationship in
+the completion callback and recheck the identity of the current job.
+Dismiss a late presenter after cancellation. Keep the byte reservation
+and private staging until success, cancellation or failure. No altered
+directory permissions, Documents sharing or PHP file paths.
+
+## Keep iOS controls above embedded pages (IOS-WK-54)
+
+On UIKit keep the Metal input view, its material children and the
+WKWebViews under a common root. The existing Metal hole pipeline now
+actually exposes sibling pages underneath, including rounded corners.
+Keep one accessibility traversal through the renderer. Clear the base
+view background only when creating web content. Like the Linux input
+shape path, compute reachable window clips minus `webViewCovers` from
+the retained UI frame. Copy changed arrays before the asynchronous
+native call. Empty and destroyed regions cannot pass a touch. UIKit
+checks rectangles locally, without calling PHP from `hitTest`. No
+sampled GPU pixels, snapshots, script injection or browser-specific
+layout. This does not qualify arbitrary 3D transforms or layered overlapping
+native documents.
+
+## Respect WebKit document opacity (IOS-WK-53)
+
+UIKit's `WKWebView` owns the page canvas. The iOS backend previously
+discarded `WebViewOptions::transparent` and always cleared both view and
+scroll layer. The native renderer cuts out the document rectangle, so
+black text on a default canvas disappeared even when WebKit reported
+successful navigation. Only enqueue clearing for explicit transparency,
+after creation and before placement. No injected CSS or change to
+document permissions. The zoom Embed test inspects the live UIKit flag;
+validate compositing separately in the installed application.
+
+## Verify native picker wiring and multipart forms (IOS-WK-52)
+
+Keep the loopback scene substitution at `secureFileContext` and
+intercept the final UIKit presentation. Assert actual picker identity,
+delegate and multiselect policy before providing fixture URLs. Use
+`requestSubmit` on a server-provided HTML form, not a hand-built
+multipart payload. The bounded local server checks field names, values,
+basenames and bytes (including a 64 KiB binary file), then returns a
+303. Test exact requests on two origins: no rejected form body reaches
+the second port. The host observes no file names or paths in events.
+The 26 run leaves document scripts disabled; host activation is not a tap.
+
+## Require consent before iOS POST resubmission (IOS-WK-51)
+
+Follow Chromium iOS `crw_wk_navigation_handler.mm` for POST with
+`WKNavigationTypeFormResubmitted`. Normal form submissions and 303 GET
+redirects remain ordinary navigation. Do not reconstruct the request:
+hold the native ticket through `willNavigate` and a UIKit alert, and
+revalidate the same secure, visible foreground page when Send is chosen.
+No body, file, query or form fields are needed for the prompt. The title
+is the destination host. Hiding, resigning, replacement, Stop and detach
+retire the decision. A stale action cannot answer a different ticket.
+The CLI uses real action callbacks with simulated scene eligibility and
+presentation, never a fake POST.
+
+## Verify form sign-in and session retirement (IOS-WK-50)
+
+A test-only loopback handler accepts an exact synthetic form body.
+A failed attempt leaves a retry form; the next POST issues an HttpOnly
+SameSite cookie and redirects to a GET. Verify membership from the
+server, not from JavaScript. Logout expires the cookie and the other
+tab observes the change on the next request. A separate store remains
+signed out. No POST is sent to the second port. The host activates
+forms without enabling document scripts, inspects the IPC shape, and
+waits for the expected title as well as finish: the original immediate
+assertion raced WebKit title KVO. No product transport change.
+
+## Request continued execution for approved large WebKit bodies (IOS-WK-49)
+
+Apple [continued processing](https://developer.apple.com/documentation/backgroundtasks/performing-long-running-tasks-on-ios-and-ipados)
+allows network use while a foreground-initiated job continues. Do not
+substitute a [background URLSession](https://developer.apple.com/documentation/foundation/downloading-files-in-the-background):
+it always follows redirects, contrary to the WebKit export gate.
+Use the public iOS 26+ scheduler only for opted-in apps and a body
+already admitted by WebKit. Submit off the main queue with a unique
+job ID and immediate-only policy, using the asynchronous SDK 27 API
+where available. No GPU request, new network session or cookie copy.
+
+Bind grant, progress and expiry to one WKDownload instance. A pause,
+cancel or error ends the system job; a resumed suffix has its own
+identity. While away publish byte progress to the system only. Finish
+the job at verified segment size, not as a Files receipt. Keep the short
+UIKit path if no grant is active. No expectation of execution after
+suspension, force quit or task expiration.
+
+## Opt in to a one-shot download checkpoint (IOS-WK-48)
+
+`Page::deferDownload` applies only to a paused named-store transfer.
+The main queue commits one slot per store UUID by renaming a file in
+the app sandbox, with complete file protection in Caches. A utility
+queue hashes the prefix and fixed metadata in 64 KiB blocks using
+CommonCrypto. The checksum detects corruption, not a hostile sandbox.
+Keep digests of the URL and representation (MIME and strong ETag), not
+raw header values, requests or opaque resume data. Full named-store
+clearing removes the slot and reports a deletion failure.
+
+Only a new confirmed offer can claim a matching prefix. Reject entries
+24 hours old on lookup; purge is lazy, and the OS can evict sooner.
+After relaunch the original validator is not available for If-Range.
+Require the same validator digest, exact URL, MIME, length and 206
+Content-Range before writing the suffix. No 200 fallback after a claim.
+The active budget includes the entire payload once claimed. A retained
+prefix consumes separate cache space. No launch-time network job.
+
+## Defer export while the scene is inactive (IOS-WK-47)
+
+The owning scene requests a distinct `UIApplication` background task at
+resign for an already admitted WKDownload body only. This is independent
+of the PHP state-save grant, not a background URLSession. Do not start
+new requests, sample progress or open Files while away. A finished
+transfer releases the grant immediately; return to the same scene runs
+the original foreground and file checks before presentation. Activity
+generations reject stale expirations. Denial or expiry cancels a live
+transfer and retires its staging. No new entitlement, background mode,
+cookie export or persistent download state.
+
+## Bound large exports across isolated pages (IOS-WK-46)
+
+Reserve the declared payload when the initial 200 is accepted on the
+main queue. Keep it through pauses, suffixes and Files, release once on
+terminal cleanup. This limits overlapping exports without reading device
+capacity or buffering payloads in PHP. It is not a disk quota: joining a
+suffix or copying to a provider can temporarily need another file's
+worth of space. If a write fails, retire the export without a receipt.
+The test writer alone injects ENOSPC and leaves the host volume intact.
+
+## Pause and resume validated exports (IOS-WK-45)
+
+`WKDownload.cancel:` may return nil resume data. Rather than decode
+private data or assume resumed responses are equivalent, keep the
+sampled prefix using an open descriptor before cancellation. A utility
+queue copies at most 64 KiB per iteration into the private checkpoint;
+report Paused only after the write succeeds. Use the originating view
+and original token. Strong ETag, byte ranges, unchanged MIME, identity
+encoding, exact length and Content-Range are required. Each suffix is
+another WKDownload subject to the same URL, trust and redirect rules.
+No prefix, validator, credential or opaque resume data enters PHP.
+The test adapter replaces scene eligibility and Files, not transport.
+
+## Qualify response policy controls before enabling scripts (IOS-WK-44)
+
+WebKit [parses response header operations](https://github.com/WebKit/WebKit/blob/main/Source/WebCore/contentextensions/ContentExtensionActions.cpp)
+but the request application path alone doesn't establish response
+enforcement. In a separate simulator executable compare a plain
+document, one with server-set Permissions-Policy and CSP, and one
+with the same proposed headers in test-only rule JSON. A matching CSS
+rule proves list installation. Read the navigation response and a
+parser-owned script marker. Both OS versions: plain 0/0/1, server
+1/1/0, rule 0/0/1 (permission header/CSP/inline). Neither document
+policy introspection property was present. This diagnostic does not
+request location or infer denial. It runs no unsupported rule in the
+product. No change to PHP, launcher, SDK gate or runtime binaries.
+
+## Document-scoped media prompts (IOS-WK-43)
+
+WKUIDelegate's media callback and WKWebView capture states are public
+from iOS 15. The isolated scripted HTTPS gate remains iOS/SDK 27.
+Use per-document context identity, the active key scene, live WebKit
+trust, both usage descriptions and a main-frame origin match. A
+combined request needs both Ask flags. Navigation, hiding, background,
+trust loss, process loss and detach revoke the flags. A KVO notification
+after revocation stops late capture. The app can stop but not start
+capture via setCaptureState. Don't substitute an application prompt for
+WebKit or system consent. The first test assumed the permission probe
+had no purpose strings; it deliberately embeds both. Test missing
+strings by substitution, retaining the executable's real strings for
+the Ask matrix. No native permission panel is accepted automatically.
+
+## Inspect and remove exact WebKit website groups (IOS-WK-42)
+
+The WKWebsiteDataStore public record API returns display names and
+types, not a reliable list of individual origins. Keep Page::clearSiteData
+Chromium-only. The iOS Page extensions expose DNS-style display names
+and a cookie-present boolean for one store only. The launcher sorts,
+groups and filters native records. No per-cookie enumeration or raw
+values reach PHP. Removal fetches again, checks view identity and
+process validity, selects exact groups only, calls removeDataOfTypes
+for those records, and waits for completion. A live page can recreate
+storage and some types may apply to multiple subdomains.
+
+## Live WebKit export progress and cancellation (IOS-WK-41)
+
+WKDownload conforms to NSProgressReporting; cancel: is public.
+Reuse Page downloadProgress and cancelDownload. An accepted isolated
+export starts at zero bytes with unknown total. Publish the accepted
+response length and sample completedUnitCount on the main thread up
+to eight times per second while data is in flight. A weak tick neither
+owns the page nor decides completion. Progress and terminal updates
+carry no URL or file path. Only a successful Files reply completes the
+operation. Reject mismatched page/token pairs and ignore stale updates.
+No pause, resume or background task. The loopback test blocks the
+response until disconnect, not for a guessed download duration.
+
+## Path-free WebKit export receipts (IOS-WK-40)
+
+The WKDownload delegate already checks the completed file size.
+Capture only its generated basename before temporary cleanup. Send
+that and the verified count with the existing saved outcome after
+the picker confirms export. No second success event or Files URL.
+The iOS Page backend validates metadata against the launcher's
+fixed extension and size bounds. Older single-result handlers can
+ignore trailing arguments; treat missing details as unavailable.
+
+## Opt-in named website storage (IOS-WK-39)
+
+Nook v1.7.0 `Packages/NookWeb/Sources/NookWeb/Profile.swift` and Chromium
+`ios/web/web_state/ui/wk_web_view_configuration_provider.mm` associate
+named stores with profiles, not individual views. Keep a store per
+UUID on the main thread. Explicit `Session::newSession` only, never the
+default store. A stable name maps to separate identifiers per script
+policy, so upgrading the OS cannot grant script access to scriptless data.
+The UUID API is iOS 17+; the isolated HTTPS gates still apply separately.
+
+A command-line 26.0 probe lost a cookie written directly through
+WKHTTPCookieStore on exit. An early native removal probe without any
+WebKit initialization crashed. Use actual navigation and document
+writes for persistence tests. Releasing the last page's store before
+shutdown in Embed reproduced cookie loss; retaining the named generation
+until explicit clear fixed it on both systems. No delays or private
+flush API. Close all pages, block reattach, await the public
+`removeDataOfTypes:modifiedSince:completionHandler:` for each policy
+and release its registry entry. Completion is not secure disk erasure.
+
+## Explicit same-origin file export (IOS-WK-38)
+
+The iOS WKWebView startDownloadUsingRequest API uses the current
+view and cookies. A download attribute is not proof of a gesture:
+cancel first, report only a secure same-origin main-frame GET, then
+require the app to confirm the exact candidate. Invalidate on navigation,
+hide, loss or detach. Use WKDownloadDelegate to refuse redirects and
+authentication, retaining default TLS. Reject encoding, unknown or
+oversize length, unlisted MIME and non-200 responses. Use a generated
+file name under a private temporary directory and the native
+UIDocumentPickerViewController export sheet. Never return a path to
+the app or launch downloaded bytes. PHP needs no runtime rebuild.
+
+## Keep website file selection inside UIKit (IOS-WK-37)
+
+Apple exposes WKUIDelegate runOpenPanelWithParameters from iOS 18.4,
+not a Boolean WebKit preference. `allowsFileUploads` is a MyPHP
+PageOptions extension, off by default. Use the UIKit Files importer
+with UTTypeData and asCopy:YES. No application paths or directory
+grants, no PHP decision bridge, no camera or photo permission.
+Recheck secure visible main-frame state, reject mixed content, and
+invalidate the one pending reply on navigation, hide, stop or loss.
+The loopback test substitutes only the presenter and scene/trust
+predicate, and invokes the delegate with a synthetic selection. It
+does not prove system presentation. Rebuild the launcher, not PHP.
+
+## Share an explicit temporary website session (IOS-WK-36)
+
+Use `Session::newEphemeralSession()` and `PageOptions(session:)` rather
+than a platform-specific public API. The core owns page accounting;
+the launcher retains one nonpersistent WKWebsiteDataStore per live
+generation, including through queued create/close. Drop the generation
+at zero, also detaching on failed construction. Never bind the same
+generation to both script policies. No copying cookies into PHP.
+Launcher rebuild only; no bundled PHP runtime change.
+
+## Keep favicons in the WebKit sandbox (IOS-WK-35)
+
+Nook v1.7.0 `FaviconCache.swift` deduplicates host downloads; Chromium
+`FaviconHandler::OnUpdateCandidates` consumes document candidates.
+Do not transfer Nook's disk cache to ephemeral tabs. No public iOS
+WKWebView equivalent was found. Use a fixed function in the client
+content world only when subscribed and after finish. WebKit performs
+the HTTP fetch, streaming size check, bitmap decode and canvas raster
+inside the renderer. The application receives a normalized PNG instead
+of decoding arbitrary site files in the host. Only the first declared
+icon is checked. Invalidate on document replacement, process loss,
+unsubscribe or detach. There is no PHP page bridge or site-supplied
+executable input. No PHP runtime rebuild, but rebuild the launcher.
+
+## Bind security and title to the finished document (IOS-WK-34)
+
+Use the system trust decision, not a second evaluator or an exception.
+After a matching finish, observe serverTrust and hasOnlySecureContent
+for the same history item. Suppress speculative transitions. A loss,
+new commit or unconfirmed destination must not inherit the former lock.
+Title KVO alone may precede commit, so publish the final title too.
+
+## Review cancelled links without granting popups (IOS-WK-33)
+
+Nook v1.7.0 `PageSession+Navigation.swift` explicitly calls out scripted
+clicks. Chromium iOS `CRWWKNavigationHandler` separates user initiation
+from link type. WebKit link activation is not an authorization. Emit
+a bounded destination only after cancellation, from the committed main
+origin, without passing a request body, referrer or window handle. PHP
+discards events for a stale address, closed page or lost process. The
+recipient may offer a draft, never grant the original navigation.
+
+## Explicit scriptless HTTPS on iOS 26 (IOS-WK-32)
+
+Choose the mode before constructing the view. `PageOptions` defaults to
+allowing content JavaScript. A false value is supported only by isolated
+iOS views and has a separate FFI creation entry, not an ignored option.
+Use WKWebpagePreferences, not a JS override. In this mode a site cannot
+invoke script-only APIs including geolocation. There is no claim that
+a 26 location prompt would return denial. Host evaluation is privileged
+even in this mode: never pass site-authored code to it. The earlier
+srcdoc experiment returned an empty child, not proof of blocked execution;
+test two real HTTP responses with visible text in each frame instead.
+
+This qualifies static HTTPS only on 26. The 27 path still uses the
+location delegate. No PHP runtime rebuild, deployment target change,
+ATS exception, credential handler, or popup grant. Rebuild the launcher.
+
+## Restore the approved iOS 26 history entry (IOS-WK-31)
+
+On 26 the initial, non-instant item callback precedes action policy.
+A process swap can ask again *after* action approval, either regular
+or Instant Back. Refusing every repeat stranded the cursor. Allow a
+one-shot continuation for the identical item, command and approved
+destination, with no outstanding policy. Mismatched native starts stop
+the traversal. The 27 path retains the WebKit action identity check.
+
+The 26.0 fixture needs `scroll` when `scrollend` is absent. Verify the
+actual target, not elapsed time. With auto restoration a resized cached
+process could put p16 at the old p12 reading center. Reapply the relative
+center on 26. On immediate reload after a repair, the new DOM can report
+zero while UIKit still shows the prior position. Observe the late offset
+only for this mismatch; the existing expiry cancels rather than scrolling.
+
+## Bind identical requests to a native start (IOS-WK-30)
+
+Scope the Foundation property to the 26 path. Only `Other` plus an
+unspent native command can begin a labelled GET. After that, the
+returned WKNavigation at provisional start owns redirects, limited to
+its original origin and still subject to the app's veto. Ignore stale
+actions before touching the pending decision. Reload and history cannot
+consume this grant. A response needs a live provisional load and the
+approved destination excluding fragment; a URL match alone cannot prove
+response identity on 26. Do not turn this into a general URL grant.
+
+## Request properties do not identify a new navigation (IOS-WK-29)
+
+In a separate simulator harness, Foundation's public
+`NSURLProtocol.setProperty:forKey:inRequest:` distinguished two otherwise
+identical native GET commands without using a header. WebKit preserved
+the second label on the 302 and 307 actions. A document assignment to
+the original URL had none, but reload carried the old label on both
+26.0 and 27.2. This is observed behavior, not an API guarantee about
+WebKit process boundaries. Never authorize a new request based on
+metadata alone. The harness does not modify the launcher or grant URLs.
+Response attribution, history and stale replies need separate checks.
+
+## History item policy before cursor movement (IOS-WK-28)
+
+`WKNavigationDelegate` offers `shouldGoToBackForwardListItem` from
+iOS 26. WebKit's `WebPageProxy::shouldGoToBackForwardListItem` consults
+the client before moving the cursor. A script and a host request can
+name the identical object. Reject cross-origin script history there;
+never use an item as proof of a host command. For an explicit cross-origin
+traversal keep the one-shot navigation identity and `willNavigate`
+decision on the normal path. Refuse cross-origin Instant Back: the SDK
+says it can omit action policy. Do not apply a blanket item veto to all
+host requests: experimental rejection there left WKWebView.loading true
+even after stopLoading. Verify real Instant Back behavior in a window.
+The 26 URL restriction and ordinary same-origin checks remain unchanged.
+
+## App-level location preflight (IOS-WK-27)
+
+On iOS, WebKit's `WKGeolocationProviderIOS` can request app authorization
+when a per-site delegate decision is unavailable. Apple documents
+[required purpose strings](https://developer.apple.com/documentation/corelocation/requesting-authorization-to-use-location-services).
+Metadata alone cannot exclude a grant retained after an upgrade.
+Expose an opt-in read-only snapshot through the existing iOS FFI. Check
+the bundle and current localization, then use the instance property on a
+short-lived CLLocationManager. No request, location update, coordinates,
+cached status or private API. Existing grants, unrecognized states, missing
+metadata and off-main calls fail the check. Undecided is not a denial.
+This does not change the default behavior of other apps or enable isolated
+URLs on 26. A previously created view does not inherit a revocation policy.
+
+## Opaque URL fragments on iOS 26 (IOS-WK-26)
+
+On the 26.0 simulator, both `about:blank#second` and `about:blank%23second`
+serialize as the latter via NSURL.absoluteString. NSURLComponents cannot
+recover that boundary. NSURL.dataRepresentation preserves it. Compare the
+original UTF-8 bytes as a string only for absolute `about` URLs without a
+base. Accept the exact blank address or a literal fragment delimiter after it.
+Report the same address for KVO, policy and commit. Never convert `%23`
+into a delimiter or use the special case for HTTPS.
+
+## Local-only iOS 26 test lane (IOS-WK-25)
+
+The standard suite needs a positive URL load for real redirects, server
+receipts and TLS. Running it on 26 would stop before reaching Embed.
+Keep the full suite unchanged by default. The explicit baseline checks
+the simulator runtime and runs local probes and the optional Embed host.
+The host exposes its real OS major and compiled URL capability to tests,
+not to documents. SDK macro reduction cannot install an older WebKit.
+No app policy change. A missing permission callback or a JavaScript
+timeout is not evidence of denial.
+
+## Isolated page presses (IOS-WK-24)
+
+A WKWebView sits above the app's rendered tree. A tap handler on a
+declarative ancestor cannot reliably see the beginning of a touch.
+Observe UIKit's `gestureRecognizer:shouldReceiveTouch:` on the isolated
+view only. Return NO, disable cancellation and delays, and remove the
+observer on detach. Never replace a WebKit gesture delegate. The
+existing native queue carries one page-scoped `press` with no touch
+object, coordinates or document data. The receiver reuses `mouseDown`.
+The application checks current ownership and visibility; this is not a
+synchronous gesture or permission token. A script-generated pointer
+event cannot enter the native channel.
+
+## NSError identity and local retry (IOS-WK-23)
+
+Append the native domain to the isolated failure event. The previous
+four fields and three-argument LoadError constructor remain valid. A
+missing domain stays null. Synthetic Foundation URL failures carry
+NSURLErrorDomain; real failures retain NSError.domain. Keep interpretation,
+localized copy and retry policy in the client, not the engine.
+
+Stop before first commit can produce the same pair of indistinguishable
+about:blank actions as process loss. While a host local load is starting
+without a committed document or action identity, wait for its matching
+didStart before consuming the intent. Never defer consumption for an
+external URL. No new launcher exports or Embed runtime changes.
+
+## Isolated URL capability floor (IOS-WK-22)
+
+On iOS the SDK and runtime must both provide WKNavigationAction and
+WKNavigationResponse main-frame identities, geolocation decisions (27)
+and file panels (18.4). Refuse isolated URL loads before superseding an
+existing navigation or invoking WebKit. Signal an unsupported URL through
+the existing failure queue. Do not change trusted app views or imply a
+network sandbox for supplied HTML. Keep the committed local source until
+a replacement commits. A rejected HTML base must not overwrite it either.
+
+Before the first commit, loss followed by an immediate local retry can
+produce two identical actions without identities. Only in this case keep
+the base-less HTML intent until didStart identifies the retry. Retired
+starts remain ignored. No new URL, link or live document gets this rule.
+The simulator test header limits only the navigation header's SDK paths;
+it cannot simulate older WebKit implementations or OS consent.
+
+## PHP stream resolution on iOS (IOS-WK-21)
+
+PHP 8.5.12 `configure.ac` uses a run test for `getaddrinfo`. Its
+cross-compile default for Darwin is no. In `main/network.c`, IPv6 support
+alone cannot take the dual-stack `php_network_getaddresses` path. Supply
+the known iOS SDK result `php_cv_func_getaddrinfo=yes` only to the iOS
+configure invocation. No PHP source patch, replacement resolver, socket
+FFI or change to Android, WebKit, curl or the scheduler.
+
+A script hash alone can adopt an unstamped old library. Both local and
+prebuilt checks require the two config defines and the resolver reference
+in `network.o` itself. A stale header over an old binary must not pass.
+The same check runs before compiling the launcher from an archive. Reuse
+header-only PHP source subsets when the runtime is already valid. Rebuild
+the two arm64 runtimes independently; existing apps need repackaging.
+
+## Loopback hosts and local network privacy (IOS-WK-20)
+
+`localhost`, `127.0.0.1` and `[::1]` are distinct URL hosts even when
+the resulting requests arrive on the same machine and port. Keep the
+three literal exceptions in the simulator fixture only. Cross-check
+server receipts against script execution; never resolve each web request
+in PHP. Neither WKContentRuleList nor the app's navigation delegate is a
+resolved-address filter. Apple's [TN3179](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy)
+excludes WKWebView traffic from the local network access requirement.
+The simulator cannot validate native local network permissions.
+
+## Selective rule evidence (IOS-WK-19)
+
+Keep the exact-origin exception in the loopback fixture and the exact
+HTTPS root exception in the separate opt-in fixture. A block followed
+by an anchored ignore action in one list leaves another list effective.
+In the same document, re-request a warm script before, during and after
+that additional block. Compare execution to receipts: a memory hit can
+execute without a GET, and a Fetch rejection can follow a real GET.
+The redirect test uses the serving port embedded in each script response.
+No launcher exceptions, trust changes, per-request PHP or claims about
+revoking code already executing. This is WebKit resource reuse, not the
+Cache Storage API or the WKContentRuleListStore compilation cache.
+
+## WebKit content rules on iOS (IOS-WK-18)
+
+Use the existing ContentRules, PageOptions and Page APIs. The iOS
+AppController used to return null, the page setter did nothing, and
+isolated views rejected the option. The launcher now asks the public
+WKContentRuleListStore to look up or compile the identifier already
+derived by ContentRules. The calling Fiber waits for a main-queue wake,
+never a nested loop or a synchronous callback into PHP. Same-ID compiles
+wait for earlier cleanup; cleanup matches only that ID's exact hash suffix
+and never precedes successful compilation. The application cache is
+separate from a nonpersistent WKWebsiteDataStore. The simulator harness
+uses its own disposable directory.
+
+The native ticket retains a compiled list until PHP releases it. Resolve
+every ticket before enqueueing a replacement. Capture the lists, not FFI
+buffers, and install on the page's own WKUserContentController in the same
+FIFO as creation and loading. This orders host loads after installation,
+not a promise of retroactive cancellation or atomicity with in-flight
+page requests. A failed initial installation closes the incomplete page.
+The controller retains installed filters independently of the PHP object.
+No per-request PHP callbacks, JS interception or private API. Four launcher
+exports require repackaging, not a new PHP Embed runtime.
+
+## Resource requests are not frame navigations (IOS-WK-17)
+
+The two-port fixture runs the same operations against two fresh isolated
+views, varying the document policy. Keep the production delegate and only
+adapt its transport predicate in the simulator. Count frame actions, script
+execution, response visibility, CSP violation events and the exact server
+request multiset. A failed network call alone does not distinguish a
+browser refusal from a response the script cannot read. In particular,
+the control server saw WebSocket upgrade requests even though it returned
+403; the restricted constructor instead threw SecurityError synchronously.
+No websocket session is needed to test the first request.
+
+CSP on fixed HTML blocks the tested resource paths. It is not an
+application-wide policy. Neither CORS, WKNavigationDelegate nor the lack
+of an app bridge is a general packet filter. The file check concerns a
+single generated marker accessed with Fetch, not an audit of filesystem
+or OS sandbox behavior. No public API or runtime change.
+
+## Exercise the requesting document and native decisions (IOS-WK-16)
+
+Calling WKUIDelegate methods by hand does not verify that WebKit selects
+the right delegate. A hidden document deferred getCurrentPosition. Without
+usage descriptions, the CLI did not expose navigator.mediaDevices, even
+when linked with AVFoundation. Attach the test view to a temporary UIKit
+window and embed usage strings only in the permission probe executable.
+No app metadata, entitlement, privacy setting or production transport rule
+changes. Check secure context, visibility and transient activation in the
+document and verify main-frame origin and replies in a forwarding delegate.
+The server must see one request. WebKit can share one native decision for
+motion and orientation. Check both web results without assuming two prompts.
+The missing Notification API cannot establish a permission decision.
+
+The public Page API previously retained callbacks never called by the
+isolated iOS launcher. Reject non-null permission and popup handlers rather
+than suggesting they can widen policy. Also deny the generic permission
+callback's opaque-origin shortcut for isolated iOS pages. This is defense
+in depth, not evidence that the native delegate ever granted permission.
+Trusted frontend behavior and Chromium's opt-in policy remain separate.
+No Embed, launcher ABI or PHP runtime rebuild is needed.
+
+## Recovering a base-less page without a history item (IOS-WK-15)
+
+In the simulator, WebKit logged `launchProcessForReload: no current item
+to reload` after a real WebContent exit. In WebKit's `WebPageProxy.cpp`,
+`launchProcessForReload` returns null in this case: no policy ticket can
+request replacement HTML. Keep ordinary Stop/reload policy unchanged.
+Between `webViewWebContentProcessDidTerminate` and the next commit, the
+iOS backend can instead use the existing committed HTML provider on an
+explicit host reload. Do not promote an uncommitted request to a source.
+No automatic replay, URL fallback, bridge or private process API.
+
+Bind HTML starts and unfinished commits to WKNavigation identities. Retire
+them with provisional work on loss. Publish idle before `renderProcessGone`
+and resample loading at provisional start when an immediate retry leaves
+the native loading bit continuously true. Invalidate pending find and
+evaluation work per view. The launcher drops unconsumed replies and checks
+the process generation at scheduling and completion. The PHP wait also
+checks its generation after Fiber resume: a reply could already have
+been removed from the native queue. Never use the page ID alone to infer
+that the same process is still running. The launcher must be rebuilt;
+the PHP Embed binary and FFI signatures did not change.
+
+## Isolated store ownership and release (IOS-WK-14)
+
+A nonpersistent store belongs to one isolated WebView, not to the tab URL,
+window or app. Use a real loopback server to test HttpOnly cookies as well
+as DOM-visible state. A read after a completed IndexedDB transaction and a
+reload distinguishes persistence within a view from a write still pending.
+Give a new view the exact same URL, both with another tab alive and after
+closing every view. No manual purge, shared store or timed grace period.
+
+An empty launcher registry is necessary but not sufficient. The simulator
+host watches isolated views, delegates and stores weakly, drains the CLI
+autorelease pool and lets the main loop process asynchronous teardown.
+This tests object lifetime, not erasure of all OS-managed data.
+In a plain nonpersistent WKWebView control and with MyPHP, Cache Storage
+returned a response in the live document but missed after reload. Do not
+change the store to a persistent one to mask this behavior.
+
+## Transport trust does not grant app trust (IOS-WK-13)
+
+An isolated iOS page leaves server trust to WebKit. A certificate callback
+used to be stored but never consulted. Reject it explicitly rather than
+implying the host can override or additionally validate a certificate this
+way. Clearing the callback remains safe. Trusted app views are unchanged.
+
+The optional CLI check uses the real launcher with a fixed URL and a fresh
+nonpersistent view, not the HTTP test adapter. After finish a test-only
+function reads WKWebView's secure-content flag and serverTrust. It copies
+the committed chain into a new system SSL evaluation for example.com with
+additional network fetches disabled. This is evidence after the connection,
+not a trust decision or an alternate set of anchors. The script's read of
+the page environment checks bridge exposure only; page output cannot prove
+certificate validity. No app, launcher flag or production FFI export is added.
+
+## Isolated iOS find sessions (IOS-WK-12)
+
+`WKFindResult` only reports a boolean. The public UIKit find delegate can
+supply a `UITextSearchingFindSession` for the WebView without presenting
+the system navigator. Use its searchable object and `UITextSearchAggregator`
+to get native ranges, decorate them and reveal the active range. A new
+query owns a new aggregator; the main loop changes only the prior and
+current range on a step. Only a ticket, count and index cross back to
+PHP on the native event channel. No page-controlled script, selection,
+query or text is used as a result. End the session at stop, commit,
+process loss and detach. A stale ticket cannot consume the next completion.
+
+The [WebKit implementation](https://github.com/WebKit/WebKit/blob/6f916b1e53c1a2f8f0ddf2a92230e63a038e6c5c/Source/WebKit/UIProcess/ios/WKContentView%2BFind.mm)
+reports ordered ranges with nil document IDs and requests at most 1,000
+matches. That bound is not an SDK guarantee. Reject synchronous isolated
+find and unavailable native sessions rather than using the trusted app
+bridge. Trusted app content keeps its existing search implementation.
+
+## Page zoom in the iOS launcher (IOS-WK-11)
+
+Both iOS page constructors pass the initial factor before the first load.
+The PHP loop runs on the main thread and queues WKWebView mutations in
+order, including creation. A getter can run before that queue drains.
+Keep the latest requested factor by page ID until applied, then read
+`WKWebView.pageZoom` directly. Do not block the main queue, emulate
+layout with document scripts, or conflate a factor with a completed frame.
+The system Page API owns step selection, while site policy belongs to the
+app. No change to history authorization, pinch scaling or bridge access.
+
+## History after reflow (IOS-WK-10)
+
+A cached process can retain its old CSS layout width even though the
+view's bounds changed. Ask UIKit for layout at commit, not after finish.
+The [WebKit iOS history path](https://github.com/WebKit/WebKit/blob/6f916b1e53c1a2f8f0ddf2a92230e63a038e6c5c/Source/WebKit/WebProcess/WebPage/ios/WebPageIOS.mm#L572)
+also considers the relative visible center when layout sizes differ.
+For explicit history traversal remember the dimensions and native page
+zoom. If WebKit returned to the top or retained the old offset after
+reflow, map the prior visible center into the new content height and
+clamp. Preserve other positions, changed insets, pinch zoom, manual
+restoration and active interaction. Do not identify content by text.
+
+At finish UIKit can still report the previous document's height. Compare
+with the isolated scrolling element height at the current scale. Observe
+native contentSize only on mismatch. Remove the observer on success,
+replacement, Stop or teardown; a 500 ms deadline only abandons a mismatch.
+No navigation waits on this. A relative center approximates a reading
+position, not semantic restoration across arbitrary page changes.
+
+## Immediate cross-origin history and the zero offset (IOS-WK-09)
+
+On the iPadOS simulator pagehide reported 1280 and the same cached document
+returned with scrollY and UIScrollView at zero. Reading interactionState or
+waiting before Forward did not help. Upstream [WebPage.cpp](https://github.com/WebKit/WebKit/blob/6f916b1e53c1a2f8f0ddf2a92230e63a038e6c5c/Source/WebKit/WebProcess/WebPage/WebPage.cpp#L4266)
+updates the history item on pageStoppedScrolling, after a separate 300 ms
+hysteresis in that revision. This is consistent with the race, not an SDK
+timing contract. Do not sleep or serialize interactionState.
+
+For host cross-origin traversal only, keep vertical geometry under weak
+WKBackForwardListItem keys. Recheck navigation and item identity when the
+isolated read of history.scrollRestoration completes. No preload, handler
+or script-driven scrolling. Respect manual restoration, existing nonzero
+offsets, user interaction and changed geometry. Skip a fresh network
+response except an explicit reload of the just-corrected item: the simulator
+could otherwise read zero again. Discard aborted departures and drop state
+on teardown/process loss. This is in-memory correction, not session restore.
+
+## Scope Back and Forward to one adjacent entry (IOS-WK-08)
+
+WebKit moves its history cursor before asking about the action. An action
+type alone cannot distinguish page script from an app command. Capture the
+adjacent HTTPS item before invoking native Back/Forward. For a cross-origin
+step require the same WKNavigation returned by the command, a main-frame
+BackForward action, the exact captured item at the cursor and its URL.
+Consume this authorization once; retire a vetoed request before replying.
+The native policy event distinguishes this from a redirect; both can be
+vetoed by the app. A script gets no grant. Wait for asynchronous cursor
+rollback on denial. Missing identity fails closed. The history test models
+settled edits only; there is no app delay or scripted scroll restoration.
+
+## Verify a live WebKit history traversal, not just its URL (IOS-WK-07)
+
+An unchanged scroll offset can survive a reload. A cached HTTP response
+may avoid network activity without retaining the document. In a dedicated
+simulator view check all three independent signals: server GETs, the
+page's own pageshow.persisted flag and a heap marker plus form draft.
+Wait separately for navigation, title and native scroll restoration.
+Compare every settled history cursor with the loading/back/forward event.
+Leave caching and restoration to WebKit; no production scripts or snapshots.
+
+## Retire an explicit URL load before cancelling its policy (IOS-WK-06)
+
+A URL does not identify an in-flight request. On iPadOS 27.2 two immediate
+loads of one URL let the first action consume the second host authorization.
+The launcher now records the WKNavigation returned by loadRequest until
+provisional start. On replacement or Stop, retire starting and provisional
+identities before cancelling the pending decision. The weak set also covers
+response cancellations. Ignore retired actions before they can cancel a
+new ticket, and ignore their terminal callbacks, not all interruptions:
+the new navigation can fail legitimately. Loading KVO is view-wide and can
+fall between requests. Use document commit for history. These tests cover
+pre-commit replacement on iOS 27, not arbitrary overlapping post-commit work.
+
+## One failure per rejected main-frame response (IOS-WK-05)
+
+The simulator delivered a WebKit interruption after our explicit rejection
+of an attachment. A second failure overwrote the policy reason. Mark the
+navigation before cancelling, report the rejected response URL once and
+ignore its following provisional failure. Weak identity tracking does not
+keep completed loads alive or suppress another request for the same URL.
+Do not filter error code 102 globally: it can be the only notification for
+a different cancelled action. Unlike a veto, a response implies a request.
+
+## Bind server hops to a provisional navigation (IOS-WK-04)
+
+On iPadOS 27.2 the next action arrives before the redirect notification.
+Comparing it with the visible page rejected the first same-origin hop and
+let a new origin redirect back to the old page's origin. Capture the approved
+origin at provisional start. Require it on subsequent actions and responses;
+only a matching WebKit navigation identity may replace the committed-origin
+check. Older SDKs or missing identities require both, so a first redirect
+can fail closed. Keep the PHP veto even for native-validated hops. End the
+pin on the corresponding commit or failure. The HTTP probe adapts transport
+only in a temporary test header and checks both servers' GETs, not just
+page events. No app HTTP exception, trust override or subresource guarantee.
+
+## Stop owns the outstanding navigation decision (IOS-WK-03)
+
+In the iPadOS 27.2 Embed fixture `stopLoading` completed but a deferred
+PHP `loadHTML` immediately replaced the document. Plain `reload` lost the
+HTML (WebKit loaded an empty `about:blank`), and issuing HTML immediately
+could commit before the first observable loading notification. Instead the
+isolated iOS backend returns the committed HTML as part of the pending
+reload decision. WebKit consumes that decision on the main queue only if
+its ticket still matches and both documents are local. Stop cancels the
+ticket and clears the unconsumed host request. Late or repeated replies do
+nothing. A new explicit request clears the stopped state. Keep the source
+across these local commits, not across a different document. Other backends
+still use their existing reload path. The changed C export requires a
+matching launcher rebuild, not a new PHP runtime.
 
 ## What a stock phone refuses (v1.203)
 

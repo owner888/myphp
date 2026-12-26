@@ -174,6 +174,136 @@ $padSplit->frame();
 $toggle = $padSplit->byLabel('Show Sidebar');
 check($toggle !== null && $padSplit->rect($toggle)[1] >= 32.0, 'collapsed split toggle stays in the detail toolbar');
 
+// Unlike the usual headless runtime, an actual touch host has a Window
+// reference but cannot open the desktop flyout window.
+$touchWindow = new \ReflectionClass(\MyPHP\Window::class)->newInstanceWithoutConstructor();
+$touchPanel = (object) ['visible' => false, 'used' => 0];
+$touchUI = new Headless(
+    Content::view(fn() => Button('Options', action: fn() => $touchPanel->visible = true)->popover(
+        isPresented: $touchPanel->visible,
+        content: fn() => Button('Use option', action: function () use ($touchPanel): void {
+            ++$touchPanel->used;
+            $touchPanel->visible = false;
+        }),
+    ))->view,
+    1024,
+    768,
+);
+$touchUI->rt->touch = true;
+$touchUI->rt->window = \WeakReference::create($touchWindow);
+$touchUI->frame(2);
+$touchUI->clickLabel('Options');
+$touchUI->frame(2);
+check($touchUI->byLabel('Use option') !== null, 'attached touch window presents popover inside its frame');
+$touchUI->click(12, 12);
+$touchUI->frame(2);
+check(!$touchPanel->visible && $touchPanel->used === 0, 'an outside press dismisses without choosing');
+$touchUI->clickLabel('Options');
+$touchUI->frame(2);
+$touchUI->clickLabel('Use option');
+$touchUI->frame(2);
+same(1, $touchPanel->used, 'touch popover action delivered once');
+check($touchUI->byLabel('Use option') === null, 'closing the touch popover removes its content');
+
+// A tagged source list in a compact stack must still choose its detail,
+// including when sections, actions and tagged data are interleaved.
+$mixed = new class {
+    public ?int $selected = null;
+    public int $actions = 0;
+};
+$mixedUI = new Headless(
+    Content::view(fn() => NavigationSplitView(
+        sidebar: ListView(selection: $mixed->selected)(
+            Button('Add', action: fn() => ++$mixed->actions),
+            Section(header: 'Pages')(
+                Text('Locked')->tag(4)->disabled(true),
+                Label('Draft', systemImage: 'doc')->tag(7),
+            ),
+        )->navigationTitle('Documents'),
+        detail: Text(verbatim: 'Page ' . $mixed->selected)
+            ->navigationTitle('Document with a very long title that will not fit')
+            ->toolbar(
+                Menu('Options', systemImage: 'ellipsis.circle')(Button('Edit')),
+                Button('Share', systemImage: 'square.and.arrow.up'),
+                Button('Close', systemImage: 'xmark'),
+            ),
+    )->bottomAccessory(fn() => Button('Manage', action: fn() => ++$mixed->actions)))->view,
+    390,
+    844,
+);
+$mixedUI->rt->touch = true;
+$mixedUI->theme = \MyPHP\UI\Theme::phone(false);
+$mixedUI->frame(3);
+$mixedUI->clickText('Add');
+$mixedUI->frame(3);
+same([1, null], [$mixed->actions, $mixed->selected], 'compact split action is not a selection');
+$mixedUI->clickLabel('Manage');
+$mixedUI->frame(3);
+same([2, null], [$mixed->actions, $mixed->selected], 'compact bottom accessory is actionable without selection');
+$mixedUI->clickText('Locked');
+$mixedUI->frame(3);
+same(null, $mixed->selected, 'compact split keeps disabled tags disabled');
+$mixedUI->clickText('Draft');
+$mixedUI->frame(3);
+same(7, $mixed->selected, 'compact section row keeps its integer tag');
+check($mixedUI->byText('Page 7') !== null, 'tag choice pushes the detail');
+check($mixedUI->byLabel('Manage') === null, 'sidebar accessory does not cover the compact detail');
+[$backX, , $backW, $backH] = $mixedUI->rect($mixedUI->byLabel('Back'));
+[$titleX, , $titleW] = $mixedUI->rect($mixedUI->byText('Document with a very long title that will not fit'));
+[$menuX] = $mixedUI->rect($mixedUI->byLabel('Options'));
+[$cx, $cy, $cw, $ch] = $mixedUI->rect($mixedUI->byLabel('Close'));
+$buttons = $mixedUI->rt->toolbarButtons;
+$closeId = array_find_key(
+    $buttons,
+    static fn(array $r) => (
+        $r[0] <= $cx
+        && $r[1] <= $cy
+        && ($r[0] + $r[2]) >= ($cx + $cw)
+        && ($r[1] + $r[3]) >= ($cy + $ch)
+    ),
+);
+check(
+    $closeId !== null && $buttons[$closeId][0] > ($titleX + $titleW),
+    'repeat taps cover Close but not the toolbar title',
+);
+check(
+    $backW === 44.0 && $backH === 44.0 && $titleX >= ($backX + $backW + 8) && ($titleX + $titleW + 8) <= $menuX,
+    "compact Back keeps 44 pt and title clearance ($backX,$backW; $titleX,$titleW; $menuX)",
+);
+$mixedUI->clickLabel('Back');
+$mixedUI->frame(3);
+same(null, $mixed->selected, 'compact Back reveals the tagged list');
+check(
+    $closeId !== null && !isset($mixedUI->rt->toolbarButtons[$closeId]),
+    'popping a page removes the repeat-tap region',
+);
+check($mixedUI->byLabel('Manage') !== null, 'compact Back restores the accessory');
+$mixedUI->w = 1024;
+$mixedUI->frame(3);
+$mixedUI->clickText('Draft');
+$mixedUI->frame(3);
+same(7, $mixed->selected, 'widening restores regular tagged choice');
+
+$many = new class {
+    public array $ids = [];
+};
+$multiSplit = new Headless(
+    Content::view(fn() => NavigationSplitView(
+        sidebar: ListView(selection: $many->ids)(Text('Item')->tag(12)),
+        detail: Text('Detail'),
+    ))->view,
+    390,
+    844,
+);
+$multiSplit->rt->touch = true;
+$multiSplit->frame(3);
+$multiSplit->clickText('Item');
+$multiSplit->frame(3);
+same([12], $many->ids, 'compact tagged selection retains an array binding');
+$multiSplit->clickLabel('Back');
+$multiSplit->frame(3);
+same([], $many->ids, 'Back clears an array selection to an empty array');
+
 // Windows & Linux desktop HIG parity (no hiddenInset traffic lights: titleBar height == 0, touch == false):
 // Still renders the macOS-HIG 44pt unified toolbar, navigationTitle, toolbar actions, and Hide/Show Sidebar toggle!
 $winLinApp = new class {
@@ -713,6 +843,29 @@ same(
     'a row that takes the width is across the list, one that does not in its middle',
 );
 
+// Only three rows fit in this inset, even in a tall window. On resize
+// the first layout can request another pass to fill the new viewport.
+$insetHeight = (object) ['value' => 120];
+$insetUI = new Headless(
+    fn() => ScrollView()(LazyVStack(spacing: 0)(
+        Each(range(1, 100))(fn(int $i) => Text(verbatim: "Inset $i")->frame(height: 40)),
+    ))
+        ->frame(height: $insetHeight->value),
+    320,
+    1400,
+);
+$insetUI->frame(3);
+check(
+    $insetUI->byText('Inset 3') !== null && $insetUI->byText('Inset 7') === null,
+    'lazy rows overscan the inset, not the whole window',
+);
+$insetHeight->value = 800;
+$insetUI->frame(1);
+check($insetUI->byText('Inset 20') !== null, 'enlarging a short list fills the new viewport in one frame');
+$insetHeight->value = 120;
+$insetUI->frame(2);
+check($insetUI->byText('Inset 7') === null, 'shrinking uses the new viewport again');
+
 $card = $h->byText('A card');
 $face = null;
 $up = function (Node $n) use (&$up, $card, &$face): bool {
@@ -1086,6 +1239,51 @@ $h = new Headless(fn(Context $c) => Content::render(fn() => HStack(spacing: 4)(E
 )), $c), 200, 100);
 $h->frame(2);
 same(48.0, $h->rect($h->byLabel('sq 1'))[2], 'a 48-point frame stays 48 in a row too narrow for ten');
+
+// Ordinary ScrollView: reveal the whole keyed cell once, not its label
+// and not a matching sibling outside the viewport. Each supplies its id.
+$strip = (object) ['ids' => [1, 2, 3, 4], 'selected' => 4];
+$view = fn() => ScrollViewReader(fn(ScrollViewProxy $proxy) => VStack(spacing: 0)(
+    Button('First', action: fn() => $proxy->scrollTo(1))->id(1),
+    ScrollView(Axis::horizontal)(HStack(spacing: 0)(
+        Each($strip->ids)(fn(int $id) => Text(verbatim: "Item $id")->frame(width: 50)),
+    ))
+        ->onAppear(fn() => $proxy->scrollTo($strip->selected))
+        ->onChange(of: $strip->selected, action: fn() => $proxy->scrollTo($strip->selected)),
+));
+$h = new Headless(fn(Context $c) => Content::render($view, $c), 120, 80);
+$h->frame(3);
+$mid = static fn(int $id) => $h->middle($h->byText("Item $id"))[0];
+same(95.0, $mid(4), 'reader reveals the last complete cell on appearance');
+$h->clickText('First');
+$h->frame(3);
+same(25.0, $mid(1), 'button scrolls back without pinning the old destination');
+$strip->selected = 3;
+$h->frame(3);
+same(95.0, $mid(3), 'an only partly visible target moves by the minimum');
+$strip->selected = 2;
+$h->frame(3);
+same(45.0, $mid(2), 'a fully visible target stays still');
+$strip->selected = 5;
+$h->frame(3);
+$strip->ids[] = 5;
+$h->frame(3);
+same(45.0, $mid(2), 'missing id is discarded rather than stealing a later scroll');
+$strip->ids[] = 6;
+$strip->selected = 6;
+$h->frame(3);
+same(95.0, $mid(6), 'same-pass insertion and selection reveals the new cell');
+
+$h = new Headless(
+    fn() => ScrollViewReader(fn(ScrollViewProxy $proxy) => ScrollView()(
+        Text('Before')->frame(height: 160),
+        Text('Destination')->frame(height: 40)->id('finish'),
+    )->onAppear(fn() => $proxy->scrollTo('finish'))),
+    200,
+    100,
+);
+$h->frame(3);
+same(80.0, $h->middle($h->byText('Destination'))[1], 'explicit id in a vertical ScrollView');
 
 // ListView(selection:) of a single id: a click chooses, the app's choice is the list's, Return its primary action; a ScrollViewReader's proxy scrolls it.
 $app = new class {
@@ -2284,14 +2482,34 @@ same(
     'one Cancel, its action run as it closes the sheet',
 );
 
+// A UIKit command list is scoped to the current frame, not all shortcuts ever rendered.
+$letters = new Headless(static function (Context $c): void {
+    $c->shortcut('l', \MyPHP\UI\Key::COMMAND);
+    $c->shortcut('L', \MyPHP\UI\Key::COMMAND);
+    $c->shortcut('x', \MyPHP\UI\Key::COMMAND);
+    $c->shortcut('e', \MyPHP\UI\Key::SHIFT);
+    $c->shortcut(\MyPHP\UI\Key::RETURN, \MyPHP\UI\Key::COMMAND);
+});
+$letters->frame(2);
+same('l', $letters->rt->commandLetters(), 'only distinct plain Command letters, excluding editing');
+$letters->rt->shortcut('t', \MyPHP\UI\Key::COMMAND);
+same('lt', $letters->rt->commandLetters(), 'another binding in this frame');
+$letters->frame(2);
+same('l', $letters->rt->commandLetters(), 'stale binding withdrawn');
+
 // A long press on a row with a contextMenu on a phone opens the view's own menu (Context::touchMenu), as UIKit's: a tap on
 // an item runs it and closes the menu; a tap beside closes it, nothing chosen.
 $menuRan = new \ArrayObject();
+$subRan = new \ArrayObject();
 $h = new Headless(
-    function (Context $c) use ($menuRan) {
+    function (Context $c) use ($menuRan, $subRan) {
         Content::render(fn() => ListView(2)(fn(int $i) => Text("Row $i")
             ->contextMenu(
                 Button('Copy Hex', action: fn() => $menuRan->append("copy $i"), systemImage: 'doc.on.doc'),
+                Menu('Organize')(
+                    Menu('Move')(Button('Work', action: fn() => $subRan->append("move $i"))),
+                    Button('Archive', action: fn() => $menuRan->append("archive $i")),
+                ),
                 Button('Delete', role: \ButtonRole::destructive, action: fn() => $menuRan->append("delete $i")),
             ))
             ->listStyle(\ListStyle::plain), $c);
@@ -2310,13 +2528,23 @@ $h->frame(2);
 $h->rightClick($x, $y);
 $h->frame(2);
 $shown = in_array('Copy Hex', $h->texts(), true);
+$h->clickText('Organize');
+$h->frame(2);
+check(in_array('Move', $h->texts(), true) && !in_array('Delete', $h->texts(), true), 'touch submenu replaces the root');
+$h->clickText('Back');
+$h->frame(2);
+check(in_array('Delete', $h->texts(), true) && !$menuRan->count(), 'touch submenu Back runs no command');
 $h->clickText('Delete');
 $h->frame(2);
 $fading = in_array('Copy Hex', $h->texts(), true); // it fades out, not gone at once
-for ($k = 0; $k < 4; $k++) {
-    usleep(100_000);
-    $h->frame(2);
-}
+$endOfFade = $h->rt->now + 300_000_000;
+$h->rt->clock = static fn() => $endOfFade;
+$h->frame(1);
+check(
+    $h->rt->touchMenu === null && $h->rt->liftNode === null && $h->byText('Copy Hex') === null,
+    'the last fading frame retires the lifted preview and actions without a further input',
+);
+$h->rt->clock = null;
 $h->rightClick($x, $y);
 $h->frame(2);
 $h->click(20, 800);
@@ -2329,6 +2557,13 @@ same(
     [$shown, $fading, $menuRan->getArrayCopy(), in_array('Copy Hex', $h->texts(), true), $h->rt->touchMenu],
     'a phone\'s context menu: shown, an item chosen and the menu fading out, a tap beside closes it',
 );
+$h->rightClick($x, $y);
+$h->frame(2);
+foreach (['Organize', 'Move', 'Work'] as $item) {
+    $h->clickText($item);
+    $h->frame(2);
+}
+same(['move 1'], $subRan->getArrayCopy(), 'deep touch choice preserves its original row and runs once');
 // A node on the window's right (a message of one's own): the menu lined up with its right edge, as a messenger's.
 $h2 = new Headless(
     function (Context $c) {
@@ -2443,9 +2678,9 @@ $walk = function (Node $n) use (&$walk, &$images) {
 };
 $walk($h->frame());
 same(
-    ['doc.on.doc', 1],
+    ['doc.on.doc', 2],
     [$h->rt->touchMenu['items'][0]->systemImage, $images],
-    'a Button\'s systemImage at its menu item\'s start',
+    'a Button\'s systemImage plus one submenu disclosure',
 );
 $liftedStart = $sharp[0] + (($sharp[2] * (1 - min(1.02, (393 - 16) / $sharp[2]))) / 2);
 same(
@@ -2892,6 +3127,117 @@ check(
     'promoted Button DragGesture keeps full translation without firing click',
 );
 
+// A moving touch can lift before its last frame. The host has no
+// hovering pointer afterwards; the release is not a point at (-1,-1).
+$touchDrag = (object) ['events' => []];
+$dragUI = new Headless(
+    fn() => Text('Grab')
+        ->frame(width: 80, height: 44)
+        ->gesture(
+            \DragGesture(minimumDistance: 2)
+                ->onChanged(fn($v) => $touchDrag->events[] = ['move', $v->translation->width])
+                ->onEnded(fn($v) => $touchDrag->events[] = ['end', $v->translation->width]),
+        ),
+    400,
+    200,
+);
+$dragUI->rt->touch = true;
+$dragUI->frame(2);
+[$x0, $y0] = $dragUI->middle($dragUI->byText('Grab'));
+$dragUI->press($x0, $y0);
+$dragUI->drag($x0 + 42, $y0);
+$dragUI->input->push(['drag', $x0 + 100, $y0]);
+$dragUI->input->push(['up', $x0 + 100, $y0, 0, 1, 0]);
+$dragUI->input->mouseInside = false;
+$dragUI->input->mouseX = $dragUI->input->mouseY = -1;
+$dragUI->frame(3);
+same(
+    [['move', 42.0], ['move', 100.0], ['end', 100.0]],
+    $touchDrag->events,
+    'the final touch translation arrives exactly once before onEnded',
+);
+
+// A value alone stays in the window. A swipe before the lift belongs
+// to scrolling. Exercise both sides using the host's down timestamps.
+$localDrop = (object) ['clicks' => 0, 'values' => [], 'visible' => true];
+$liftUI = new Headless(
+    fn() => VStack(spacing: 0)(
+        !$localDrop->visible
+            ? Text('New row')->frame(width: 140, height: 48)
+            : Button('Lift', action: fn() => ++$localDrop->clicks)
+                ->frame(width: 140, height: 48)
+                ->draggable(value: 'local'),
+        Text('Land')
+            ->frame(width: 140, height: 48)
+            ->dropDestination(for: 'string', action: fn($v) => $localDrop->values[] = $v),
+    ),
+    140,
+    96,
+);
+$liftUI->rt->touch = $liftUI->rt->touchMode = true;
+$liftUI->frame(3);
+$liftUI->press(70, 24);
+check(!$liftUI->rt->isDraggingControl(), 'a quick swipe on a local source can start scrolling');
+$liftUI->rt->cancelTouchPress();
+$liftUI->frame(2);
+$liftUI->input->mouse(70, 24);
+$liftUI->input->push(['down', 70, 24, 0, 1, 0, hrtime(true) - 300_000_000]);
+$liftUI->frame();
+check($liftUI->rt->isDraggingControl(), 'holding a local source before moving lifts instead');
+$liftUI->drag(70, 72);
+same(false, $liftUI->rt->valueDrag['native'] ?? null, 'value alone starts no platform transfer');
+// Recycle the source while the finger is still down.
+$localDrop->visible = false;
+$liftUI->frame(2);
+check(
+    $liftUI->byText('New row') !== null && $liftUI->rt->isDraggingControl(),
+    'a recycled row does not cancel the lift',
+);
+$liftUI->drag(72, 74);
+$liftUI->release(70, 72);
+$liftUI->frame(2);
+same([['local'], 0], [$localDrop->values, $localDrop->clicks], 'one typed drop without a tap');
+$localDrop->visible = true;
+$liftUI->frame(2);
+$liftUI->rt->touch = $liftUI->rt->touchMode = false;
+$liftUI->press(70, 24);
+check($liftUI->rt->isDraggingControl(), 'pointer dragging requires no hold');
+$liftUI->release(70, 24);
+$liftUI->frame(2);
+same(1, $localDrop->clicks, 'tapping a source still clicks');
+
+// In-app reorder: when scrolling moves the handle under a stationary
+// touch, its local position changes even though its translation does not.
+$tracking = (object) ['ys' => [], 'ends' => 0];
+$localUI = new Headless(
+    fn() => ScrollView()(VStack(spacing: 0)(
+        Representable(static fn($c) => $c->drag($c->box(140, 44, 0), 'local'))
+            ->gesture(
+                \DragGesture(minimumDistance: 6)
+                    ->onChanged(fn($v) => $tracking->ys[] = $v->startLocation->y)
+                    ->onEnded(fn() => ++$tracking->ends),
+            ),
+        Text('Tail')->frame(width: 140, height: 620),
+    )),
+    140,
+    200,
+);
+$localUI->rt->touch = true;
+$localUI->frame(3);
+$localUI->press(70, 22);
+$localUI->drag(70, 186);
+$localUI->frame(8);
+check(
+    $localUI->rt->valueDrag !== null && count($tracking->ys) > 1 && array_last($tracking->ys) > 22,
+    'edge scroll updates the local grip under a stationary touch',
+);
+$localUI->rt->cancelTouchPress();
+$localUI->frame(3);
+check(
+    $localUI->rt->valueDrag === null && $tracking->ends === 0,
+    'a cancelled touch ends local scrolling without committing a drop',
+);
+
 // Sidebar onScrollWheel receives horizontal trackpad swipes while leaving vertical scrolling untouched.
 $wheelLog = new \ArrayObject();
 $wheelSel = 'a';
@@ -2910,6 +3256,43 @@ $wheelUI = new Headless(
 $wheelUI->frame(2);
 $wheelUI->wheel(80, 120, -30, 0);
 same([[30.0, 0.0]], $wheelLog->getArrayCopy(), 'sidebar onScrollWheel receives horizontal wheel delta');
+
+// A touch sidebar's wheel handler belongs to its rows, not the separate
+// horizontal strip in a pinned safe area.
+$wheelLog->exchangeArray([]);
+$stripUI = new Headless(
+    fn() => NavigationSplitView(
+        ListView(selection: $wheelSel)(Text('Row A')->tag('a'), Text('Row B')->tag('b'))
+            ->onScrollWheel(function (float $dx) use ($wheelLog): bool {
+                $wheelLog[] = $dx;
+                return true;
+            })
+            ->safeAreaInset(Edge::bottom, content: fn() => ScrollView(Axis::horizontal)(
+                HStack()(Each(range(1, 8))(fn(int $id) => Text(verbatim: "Cell $id")->frame(width: 64))),
+            )
+                ->frame(height: 44)),
+        Text('Detail'),
+    ),
+    1032,
+    800,
+);
+$stripUI->rt->touch = true;
+$stripUI->theme = \MyPHP\UI\Theme::phone(false);
+$stripUI->frame(3);
+[$x, $y] = $stripUI->middle($stripUI->byText('Cell 2'));
+$stripUI->input->push(['scroll', $x, $y, -48.0, 0.0, true]);
+$stripUI->frame(3);
+same([], $wheelLog->getArrayCopy(), 'the pinned strip owns its own scroll');
+check($stripUI->middle($stripUI->byText('Cell 2'))[0] < $x, 'the strip moved');
+$stripUI->wheel(80, 120, -30, 0);
+same([30.0], $wheelLog->getArrayCopy(), 'swiping the rows still reaches the sidebar handler');
+$stripUI->press(80, 120); // in the scrollable space below the two rows, over the list itself
+check(
+    !$stripUI->rt->isDraggingControl(),
+    'a sidebar wheel callback must not turn a touch between rows into a control drag',
+);
+$stripUI->rt->cancelTouchPress();
+$stripUI->release(80, 120);
 // A source list faded or silenced is so as a column: its toolbar, the rows, the accessory and its toggle together, the
 // fade a pose that withAnimation takes there, as any view's opacity().
 $col = new class {

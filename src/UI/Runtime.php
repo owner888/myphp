@@ -74,6 +74,8 @@ final class Runtime
     public ?Closure $escape = null;
     /** A touch screen (Android, iOS): a press on nothing to focus takes the focus from a field too, which closes the keyboard, as a tap beside a field is meant on a phone; with a mouse a field keeps it. */
     public bool $touch = false;
+    /** @internal iOS: clipped window rectangles of the navigation bar's enabled buttons. */
+    public array $toolbarButtons = [];
 
     /** What plays a haptic (Haptics' kinds), null for the platform's: the tests record them. Not the reference implementation's. */
     public ?\Closure $playHaptic = null;
@@ -788,7 +790,7 @@ final class Runtime
                     }
                     $this->presses[] = [$e[1], $e[2]];
                     if ($this->touchMode) {
-                        $this->touchPressAt = hrtime(true) / 1e9;
+                        $this->touchPressAt = ($e[6] ?? hrtime(true)) / 1e9;
                     } // its pressed look waits (touchSettling)
                     $this->pressMods = ($e[5] ?? 0) & Key::MODIFIERS;
                     $this->pressAt($e[1], $e[2], $e[4] < 2);
@@ -1193,6 +1195,7 @@ final class Runtime
         $this->menuNodes = [];
         $this->menuRtl = [];
         $this->menuAnchors = [];
+        $this->toolbarButtons = [];
         $this->modal = null;
         $this->record($root);
         $this->memoSweep();
@@ -1793,16 +1796,12 @@ final class Runtime
     {
         $p = &$this->pointerPress;
         $src = $p['id'];
-        if ($src === null || !$this->drags($src)) {
+        if ($this->valueDrag === null && ($src === null || !$this->drags($src))) {
             // The press goes to the node around the one pressed that drags a value, once it moves as far as starts a drag: the node pressed has no click then.
             $a = $this->pressDragger;
             $dx = $x - $p['track']->ox;
             $dy = $y - $p['track']->oy;
-            if (
-                $a === null
-                || $this->valueDrag !== null
-                || (($dx * $dx) + ($dy * $dy)) < (self::DRAG_START * self::DRAG_START)
-            ) {
+            if ($a === null || (($dx * $dx) + ($dy * $dy)) < (self::DRAG_START * self::DRAG_START)) {
                 return;
             }
             $p['id'] = $src = $a;
@@ -2815,6 +2814,7 @@ final class Runtime
         bool $inert = false,
         bool $hidden = false,
         int $clipper = 0,
+        bool $toolbar = false,
     ): void {
         if ($n->memo !== 0 && $group === 0) { // a memo's: recorded as it was, when it is where it was in the same frame around it (RuntimeMemo)
             $w = $parent?->world;
@@ -2824,6 +2824,7 @@ final class Runtime
                 $page,
                 $inert,
                 $hidden,
+                $toolbar,
                 $clipper,
                 $parent !== null && ($this->order[$parent->id] ?? 0) === 1,
                 $parent?->isDisabled(),
@@ -2994,6 +2995,10 @@ final class Runtime
         }
         if ($n->rtl) {
             $this->menuRtl[$n->id] = true;
+        }
+        $toolbar = $toolbar || $this->touch && $n->role === Role::TOOLBAR;
+        if ($toolbar && $n->role === Role::BUTTON && !$disabled && !$inert && !$ignoring && $vx1 > $vx && $vy1 > $vy) {
+            $this->toolbarButtons[$n->id] = $this->windowRect($this->visible[$n->id]);
         }
         if ($n->menuAnchor) {
             $this->menuAnchors[$n->id] = true;
@@ -3184,7 +3189,7 @@ final class Runtime
         }
         if ($n->kids !== []) {
             foreach ($n->pinned === null && !$n->zOrdered ? $n->kids : $n->paintOrder() as $k) {
-                $this->record($k, $n, $group, $clip, $n->page ? $n->id : $page, $inert, $hidden, $clipper);
+                $this->record($k, $n, $group, $clip, $n->page ? $n->id : $page, $inert, $hidden, $clipper, $toolbar);
             }
         }
         [$this->recordCell, $this->recordColor] = [$cellWas, $colorWas];
@@ -3870,6 +3875,21 @@ final class Runtime
 
     /** @var array<string, int> the shortcuts asked for ("c|mods", or "#code|mods"), by the frame that last asked: what the Edit menu's items go by (commandShortcut) */
     private array $askedKeys = [];
+
+    /** @internal UIKit hardware commands. Editing stays with the first responder. */
+    public function commandLetters(): string
+    {
+        $letters = '';
+        foreach ($this->askedKeys as $key => $frame) {
+            if ($frame !== $this->frameNumber || $key[0] < 'a' || $key[0] > 'z' || str_contains('acvxz', $key[0])) {
+                continue;
+            }
+            if ($key === $key[0] . '|' . Key::COMMAND) {
+                $letters .= $key[0];
+            }
+        }
+        return $letters;
+    }
 
     /** Whether a shortcut the last frame asked for would take the key of the Edit menu's command $name, as commandKey gives it. */
     private function commandShortcut(string $name): bool
@@ -4989,6 +5009,9 @@ final class Runtime
     private float $touchPressAt = 0.0;
 
     private const TOUCH_PRESS_DELAY = 0.1;
+    // A value-only source lifts after pressed feedback, before the
+    // stationary context menu (0.5 s). Explicit grips stay immediate.
+    private const TOUCH_LIFT_DELAY = 0.2;
 
     /** Whether the finger is down too short a while for what it presses to look pressed (hovered() and the touch flash say no meanwhile); asks for the frame where it will. */
     private function touchSettling(): bool
@@ -5039,14 +5062,21 @@ final class Runtime
             return true;
         }
         $id = $this->pointerPress['id'] ?? null;
+        if ($this->valueDrag !== null && !$this->valueDrag['native']) {
+            return true; // the source row may have scrolled out of a lazy list
+        }
+        $source = $this->pressDragger ?? $id; // a button may be inside a local source
         return (
             $this->pressDraggable !== null
             || $id !== null
             && (
                 isset($this->draggables[$id])
-                || isset($this->dragSources[$id])
+                || isset($this->dragSources[$source])
+                && (!$this->touchMode || ((hrtime(true) / 1e9) - $this->touchPressAt) >= self::TOUCH_LIFT_DELAY)
                 || isset($this->dataSources[$id])
-                || isset($this->inputs[$id])
+                // A scroll container can have a wheel handler (a sidebar).
+                // Its gaps must pan too, not drag and click the row at lift.
+                || isset($this->inputs[$id]) && !isset($this->scrolls[$id])
             )
         );
     }
@@ -5087,6 +5117,9 @@ final class Runtime
         $this->input->mouseDown = false;
         $this->input->mouseInside = false;
         $this->pointerPress = null;
+        if ($this->valueDrag !== null && !$this->valueDrag['native']) {
+            $this->valueDrag = null; // no lift follows cancellation: stop edge scrolling too
+        }
         $this->presses = [];
         $this->hold = null;
         $this->sliding = null;

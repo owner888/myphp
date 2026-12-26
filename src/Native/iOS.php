@@ -10,6 +10,26 @@ final class iOS
 {
     private static ?FFI $ffi = null;
 
+    /**
+     * Main-loop snapshot only: no location purpose strings, no background
+     * location mode and no current grant. Does not request authorization.
+     * This is not a website permission decision.
+     */
+    public static function locationUndeclaredAndUngranted(): bool
+    {
+        return self::ffi()->myphp_ios_location_undeclared_and_ungranted() === 1;
+    }
+
+    /** Isolated HTTPS capability of this launcher and OS. Null means no URL loads. */
+    public static function isolatedURLMode(): ?string
+    {
+        return match (self::ffi()->myphp_ios_isolated_url_mode()) {
+            2 => 'standard',
+            1 => 'scriptless',
+            default => null,
+        };
+    }
+
     public static function ffi(): FFI
     {
         return self::$ffi ??= FFI::cdef('
@@ -41,6 +61,7 @@ final class iOS
             int myphp_ios_get_screen_width(void);
             int myphp_ios_get_screen_height(void);
             float myphp_ios_get_screen_scale(void);
+            int myphp_ios_location_undeclared_and_ungranted(void);
             int myphp_ios_get_device_idiom(void);
             void myphp_ios_get_safe_insets(float *top, float *bottom, float *left, float *right);
             void* myphp_ios_get_view(void);
@@ -48,11 +69,18 @@ final class iOS
             int myphp_ios_take_needs_render(void);
 int myphp_ios_poll_memory_warning(void);
             int myphp_ios_poll_touch_event(MyphpTouchEvent *ev);
+            void myphp_ios_toolbar_buttons(const double *rects, int count);
             int myphp_ios_poll_input_event(MyphpInputEvent *ev);
             int myphp_ios_poll_open_url(char *out, int max_len);
             void myphp_ios_haptic_feedback(int style);
-            void myphp_ios_show_alert_dialog(const char *title, const char *message, const char **buttons, int button_count, int callback_id);
+            void myphp_ios_show_message(const char *title, const char *message, const char **buttons, int button_count, const unsigned char *destructive, int cancel, int preferred, int callback_id);
             int myphp_ios_get_dialog_result(int callback_id);
+            void myphp_ios_command_letters(const char *letters);
+            int myphp_ios_prompt(int token, const char *title, const char *detail, const char *value, const char *ok, const char *cancel);
+            int myphp_ios_prompt_state(int token);
+            const char *myphp_ios_prompt_text(int token);
+            void myphp_ios_prompt_check(int token, const char *text, const char *message, int valid);
+            void myphp_ios_prompt_close(int token);
             void myphp_ios_pick_files(const char **extensions, int count, int multiple, int photos, int callback_id, int max_dimension, double quality);
             int myphp_ios_take_files_result(int callback_id, char *out, int max_len);
             float myphp_ios_get_keyboard_height(void);
@@ -105,7 +133,39 @@ int myphp_ios_poll_memory_warning(void);
             int myphp_ios_poll_activity(void);
             void myphp_ios_finish_resign_active(int generation);
             int myphp_ios_poll_memory_warning(void);
-            void myphp_ios_create_web_view(int page_id);
+            void myphp_ios_compile_rules(int ticket, const char *name, const char *identifier, const char *rules);
+            int myphp_ios_poll_rules(int ticket, char **error);
+            void myphp_ios_release_rules(int ticket);
+            int myphp_ios_set_content_rules(int page_id, const int *tickets, int count);
+            void myphp_ios_create_page(int page_id, int isolated);
+            void myphp_ios_make_web_view_transparent(int page_id);
+            void myphp_ios_create_scriptless_page(int page_id);
+            void myphp_ios_enable_file_uploads(int page_id);
+            void myphp_ios_repost_prompt(int page_id, const char *message, const char *cancel, const char *send);
+            void myphp_ios_export_download(int page_id, const char *target);
+            int myphp_ios_cancel_download(int page_id, int identifier);
+            int myphp_ios_control_download(int page_id, int identifier, int resume);
+            int myphp_ios_defer_download(int page_id, int identifier);
+            int myphp_ios_media_context(int page_id, const char *address, int *policy);
+            int myphp_ios_change_media(int page_id, int context, int policy);
+            void myphp_ios_stop_capture(int page_id, int kind);
+            void myphp_ios_create_session_page(int page_id, int scriptless, int store_id);
+            void myphp_ios_drop_web_store(int store_id);
+            int myphp_ios_create_named_page(int page_id, int scriptless, const char *uuid);
+            int myphp_ios_clear_named_store(int ticket, const char *uuid);
+            int myphp_ios_store_cleared(int ticket);
+            void myphp_ios_web_records(int page_id, int ticket, const char *remove_name);
+            int myphp_ios_poll_web_records(int ticket, char **result);
+            int myphp_ios_isolated_url_mode(void);
+            void myphp_ios_resolve_navigation(int page_id, int ticket, int allow, const char *replacement);
+            void myphp_ios_enable_history_swipes(int page_id);
+            void myphp_ios_show_history_hosts(int page_id);
+            void myphp_ios_navigate(int page_id, int action);
+            void myphp_ios_favicon_requests(int page_id, int enabled);
+            void myphp_ios_set_page_zoom(int page_id, double factor);
+            double myphp_ios_page_zoom(int page_id);
+            int myphp_ios_find(int page_id, int ticket, const char *text, int match_case, int backward, int next);
+            void myphp_ios_stop_find(int page_id);
             void myphp_ios_destroy_web_view(int page_id);
             void myphp_ios_set_user_scripts(int page_id, const char **scripts, const int *all_frames, int count);
             void myphp_ios_load_url(int page_id, const char *url);
@@ -113,8 +173,9 @@ int myphp_ios_poll_memory_warning(void);
             void myphp_ios_eval_js(int page_id, const char *script);
             void myphp_ios_call_async(int page_id, const char *body, int call_id);
             int myphp_ios_poll_eval_result(int call_id, char **out_val, char **out_err);
+            void myphp_ios_web_input(int page_id, const double *rects, int count);
             void myphp_ios_place_web_view(int page_id, float x, float y, float w, float h, int visible);
-            char *myphp_ios_poll_web_message(int *out_page_id);
+            char *myphp_ios_poll_page_event(int *out_page_id, int *out_native);
             void myphp_ios_free_web_message(char *msg);
             void myphp_ios_set_text_traits(int keyboard, int return_key, int autocapitalization, int secure, const char *content_type, int autocorrection);
             void myphp_ios_set_text_document(int on, const char *text, int from, int to, int acked);

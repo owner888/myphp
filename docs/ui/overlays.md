@@ -25,6 +25,11 @@ $view = fn() => HStack(spacing: 12)(
 
 A `sheet` no longer adds inner margins. To cover its panel, use `->frame(maxWidth: INF, maxHeight: INF)->background(Color::blue)` on the content; put `padding()` **inside** the background for readable insets. A sheet can still float and tablets keep the centered page sheet. `fullScreenCover` fills the window, including on tablets, without a grabber, rounded sheet or detents. Keep interactive controls clear of the status bar and home indicator.
 
+On touch hosts `->popover()` opens an anchored panel in the existing
+window, not a desktop flyout. Tap outside it to dismiss. On iOS that
+tap is consumed even over an embedded WebView. Keep the same binding
+and content on desktop, where the separate flyout is unchanged.
+
 ## Keyboard and focus behavior
 
 - **Modal focus trap**: A `sheet`, `fullScreenCover`, or `alert` keeps keyboard focus inside itself while open, starting on its first focusable control (or the one with `->defaultFocus()`). Everything behind it is inert to pointer, keyboard, and screen readers.

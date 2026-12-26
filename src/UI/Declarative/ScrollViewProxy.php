@@ -6,20 +6,22 @@ namespace MyPHP\UI\Declarative;
 
 use Closure;
 
-/** What a ScrollViewReader gives its content, as SwiftUI's ScrollViewProxy: scrollTo($id) brings the row of that id of the ListView inside into view. */
+/** What a ScrollViewReader gives its content, as SwiftUI's ScrollViewProxy: scrollTo($id) reveals a keyed view in a ScrollView or a row in a ListView. */
 final class ScrollViewProxy
 {
     /** @var (Closure(int|string, ?\UnitPoint): void)|null the ListView inside, as its last frame built it @internal */
     public ?Closure $list = null;
 
-    /** Scrolls the ListView inside to the row of $id, gliding there: at $anchor (top, center, bottom) of it, or only into view when null. */
+    /** @var array{int|string, ?\UnitPoint}|null a request for this build, never a retained view tree @internal */
+    public ?array $pending = null;
+
+    /** Shows the view of $id with minimal scrolling. A ListView also accepts $anchor (top, center, bottom). */
     public function scrollTo(int|string $id, ?\UnitPoint $anchor = null): void
     {
-        if ($this->list === null) {
-            throw new \LogicException(
-                'scrollTo() scrolls a ListView inside the ScrollViewReader: ScrollViewReader(fn(ScrollViewProxy $proxy) => VStack()( Button(\'Top\', action: fn() => $proxy->scrollTo(0)), ListView(…)(…) ))',
-            );
+        if ($this->list !== null) {
+            ($this->list)($id, $anchor);
+        } else {
+            $this->pending = [$id, $anchor];
         }
-        ($this->list)($id, $anchor);
     }
 }

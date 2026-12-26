@@ -50,6 +50,26 @@ desktop `myphp run` supplies the framework path and returns the app's exit statu
 
 All five platforms collect `resources/` and `myphp.json`'s listed resources using the same rules, including `resources/android-arm64` and `resources/ios-arm64`. See [Resources](docs/distribution.md#resources).
 
+iOS PHP streams use the system `getaddrinfo` resolver for IPv4 and IPv6. Rebuild the app with the updated Embed runtime for the device or simulator; PHP hot reload cannot fix an older binary. See [mobile builds](docs/mobile.md#building-and-running).
+
+Do not use content-rule compilation as proof of geolocation denial: iOS 26 isolated HTTPS stays scriptless. On iOS and iPadOS, [isolated WebKit previews](docs/mobile.md#embedded-wkwebview-on-ios-and-ipados) have no app bridge and use separate temporary stores by default. Pass the same `Session::newEphemeralSession()` in isolated `PageOptions` to share temporary website data until the last page closes. For opt-in persistence, isolated views can use `Session::newSession($name)` on iOS 17+. Close all session pages before `clearData(SiteData::ALL)`; scripted and scriptless stores are separate. On isolated pages, `websiteDataRecords()` and `removeWebsiteDataRecord()` manage DNS groups in the current store without revealing cookie values. They refuse custom permission and popup handlers. Eligible isolated iOS pages may use `mediaCapturePrompts()` and `setMediaCapturePrompts()` for user-selected camera/microphone Block or Ask, never a direct grant. A `downloadLink` offer requires explicit user confirmation before `downloadURL()` can stage an eligible same-origin file for UIKit export. `downloadProgress` and `cancelDownload()` track and stop the live transfer; up to 256 MiB of declared payload can be active in total; POST resubmissions require `setFormResubmissionPrompt()` and explicit confirmation; eligible byte-range responses support same-page `pauseDownload()` and `resumeDownload()`; `deferDownload()` can keep one explicitly approved checkpoint in a named store for a fresh offer within 24 hours; opted-in iOS 26+ apps can request continued processing for an admitted response over 32 MiB; without a grant only brief UIKit time is available and Files waits for foreground revalidation; `downloadExported` provides the generated name and verified size on success, not the destination. `allowsFileUploads: true` explicitly enables the Files picker for secure main-frame inputs on isolated iOS pages. The isolated page's `mouseDown` event reports a touch beginning, not a completed tap. For `didFailLoad`, check `LoadError::$domain` together with `getCode()`; do not treat a code as portable across engines. Scripted isolated HTTPS requires iOS and SDK 27+. On 26 with SDK 26+, use `PageOptions(untrusted: true, allowsContentJavaScript: false)` for static HTTPS sites. Site scripts cannot run; host evaluation remains privileged. Pass compiled WebKit lists in `PageOptions(contentRules:)` for first-load filtering. Keep restrictive CSP for bundled HTML: navigation policy alone does not filter subresources. Stopping a pending reload keeps the committed document; links in base-less isolated HTML are blocked synchronously. If the content process ends, an explicit reload can reissue committed base-less HTML in the same view. Repackage with the matching launcher; external browsing is not qualified.
+
+iPad [toolbar buttons](docs/ui/sidebar.md) accept consecutive taps without reserving the surrounding title bar. Repackage the iOS launcher together with the PHP sources.
+
+Deleting a sidebar item from its touch context menu retires the lifted preview and the menu actions when the dismissal animation ends. No extra tap or manual refresh is needed.
+
+Isolated iOS WebKit can opt in to [page-edge history](docs/ui/web-view.md) with `swipeNavigation: true`. Requires a matching launcher.
+
+The document follows the drag without page snapshots. Optional `swipeNavigationHost` shows eligible hostnames; keep it off for private workspaces.
+
+iOS [message dialogs](docs/native.md) now preserve cancel and destructive action styles and safe preferred actions. Repackage with the matching iOS host.
+
+Short [lazy lists](docs/ui/scroll.md) budget rows by their own measured height even in a tall window.
+
+Pass only `value:` to `->draggable()` to keep a drag inside one window. On touch, swipe to scroll or hold briefly before dragging.
+
+For [local drag and drop](docs/ui/drag-and-drop.md), use local coordinates to track scrolling under a stationary touch. Cancellation is not a drop.
+
 The optional Chromium engine is currently an experimental macOS arm64 restricted preview (`WebEngine::Chromium`, local fixtures by default and explicit HTTP(S) mode), not a complete browser or production release. Opt in with `"chromium": true` for an ad-hoc macOS arm64 static bundle; `myphp run -d macos` builds and runs it. System WebViews remain the default. See [WebView](docs/ui/web-view.md) and the [browser roadmap](https://github.com/owner888/myphp/blob/main/docs/browser-roadmap.md).
 
 Android supports rectangularly clipped embedded system web views with activity lifecycle and keyboard focus handling, and an HTML-only main window for inline HTML or HTTP(S) pages (`examples/html-window`, no PHP IPC in this mode). Native PCM sound uses AAudio and the same PHP mixer as the desktop and iOS. See [Android](docs/android.md) and [Audio](docs/audio.md).
@@ -58,7 +78,7 @@ Use `App::setIdleTimerDisabled(true)` inside `App::whenReady()` to keep the disp
 
 Desktop micro runtime source builds use StaticPHP 3.0.0 (Zig + glibc on Linux); app packaging still uses prebuilt runtimes by default. macOS/Linux micro apps enable OPcache and tracing JIT by default on patched runtimes; set `MYPHP_MICRO_JIT=0` to turn both off. Linux ARM64 requires an ARMv8-A compatible runtime even with JIT off. See [myphp micro](docs/cli.md#myphp-micro). Android ARM64 enables [Tracing JIT](docs/android.md#php-jit-arm64) by default and downloads the matching prebuilt runtime when available; set `MYPHP_ANDROID_JIT=0` to disable JIT. Compare both runtimes with [`examples/jit-benchmark`](docs/android.md#php-jit-arm64), including repeated runtime and memory samples via Start Monitor. Use `MYPHP_STATS=30` with INFO logging for real-app draw-rate and memory summaries. [iOS](docs/ios.md#opcache-and-jit) and iPadOS enable OPcache by default but keep PHP JIT off for ordinary app distribution; verify actual caching with the same benchmark.
 
-Use [one list and detail](docs/ui/sidebar.md) on desktop, tablet and phone: `NavigationSplitView` adapts to the window. Use [adaptive tabs](docs/ui/tabs.md) for top-level destinations. No orientation switch is needed.
+Use [one list and detail](docs/ui/sidebar.md) on desktop, tablet and phone: `NavigationSplitView` adapts to the window. Use [adaptive tabs](docs/ui/tabs.md) for top-level destinations. Mixed sidebar actions and tagged selections work in the compact stack too. No orientation switch is needed.
 
 ### Status
 
@@ -254,6 +274,7 @@ What works today, macOS first (the rows name the version that brought them):
 | SVG: icons as masks in any color (turned by `rotate`), pictures in their own colors — paths, shapes, transforms, gradients, strokes and dashes, opacity, clip paths, masks, style sheets — drawn by a renderer in PHP, which also rasterizes path masks (no CoreGraphics) | works (`examples/widgets`, `files`) |
 | Languages and regional formats (v1.10): the app's language from the user's (or `App::setLocale`, kept in its defaults); dates, numbers, months, weekdays and day periods in a locale (`I18n`, `DateFormatter`, `NumberFormatter`, ICU through `ext-intl`); CLDR's parents and plural categories; ICU messages (`Message`: plural, selectordinal, select, offsets, number and date styles); the app's catalogs (`Catalog`, `myphp.json` `i18n`), `myphp generate` writing their PHP class and TypeScript module, `myphp i18n check`, `myphp dev --lang`, the pseudo locales en-XA and ar-XB, the bundle's localizations; MyPHP's own strings and menus (en, zh-Hans, zh-Hant) changed by `myphp.<key>` | works (`examples/widgets`) |
 | A file manager: sidebar of places, breadcrumbs, the folder as icons or a sortable table sharing one selection, find bar, image preview, Trash through Finder | works (`examples/files`) |
+| A database client in the dark TablePlus style (Quarry's look): a toolbar with a connection pill over a hidden title bar, a searchable schema tree (tables, views, functions, procedures), a data grid of generated rows with a cursor cell and Data/Structure modes, and an AI assistant panel with tool calls, a results table and an asking field | works (`examples/quarry`) |
 | Code editor: rope text, undo, several carets and selections, soft wraps, folding, find and replace (PCRE), go to line, completions, hovers, diagnostics, inlay hints and suggestions, the changes against a base in the gutter, Zed's commands and key bindings, input methods at every caret; 28 languages highlighted incrementally; only the lines in view laid out. Diff viewer: split or unified, incremental, words or characters changed, collapsed unchanged lines, Revert and Keep, line selection, annotations, git patches | works (`examples/code-editor`) |
 | Accessibility: VoiceOver reads and works every widget, the code editor and the diff viewer (a tree of roles, names, states and actions over `NSAccessibilityElement`s) | new, to try with VoiceOver |
 | Transforms (translate, scale, rotate, skew, and in 3D rotateX/rotateY/perspective, backface hidden) and opacity of a node and its children, drawn by the GPU through each quad's map, hit-tested through its inverse | new |
@@ -351,6 +372,7 @@ myphp run -d macos examples/form             # text fields, input methods; narro
 myphp run -d macos examples/logview /var/log/system.log   # a log viewer: a table that follows the file, filters, highlights, Cmd+F finds
 myphp run -d macos examples/titlebar [hidden|hiddenInset] [x,y]   # a hidden title bar: the view draws its own under the traffic lights (moved to x,y) and drags the window by it
 myphp run -d macos examples/files [folder]                # a file manager: places, breadcrumbs, icons or a sortable table, Cmd+F finds, Space previews, Delete… trashes
+myphp run -d macos examples/quarry                        # a database client: schema tree, data grid and AI assistant panel in a dark TablePlus-style window
 myphp run -d macos examples/code-editor                   # a code editor: files of several languages, completions of their words, hovers, TODO diagnostics, changes in the gutter, and their diff
 myphp run -d macos examples/drag                          # draggable nodes: a card, a puck thrown to stops, a sheet; words dragged into a basket
 myphp run -d macos examples/transfer                      # native drag and drop: a note dragged out to other apps; text, links and files dropped in; cards between lists
@@ -486,6 +508,8 @@ App::run();
 目前能跑的，以 macOS 为先（各行标注引入它的版本）：
 
 五平台统一收集 `resources/` 和 `myphp.json` 的资源列表，支持 `resources/android-arm64` 和 `resources/ios-arm64`。参见 [Resources](docs/distribution.md#resources)。
+
+iOS 和 iPadOS 的 [WebKit 隔离预览](docs/mobile.md#embedded-wkwebview-on-ios-and-ipados) 不注册应用桥接，使用独立的临时存储，刷新提交前停止可保留原页面，无基址隔离 HTML 的链接在原生层同步拦截。需要使用配套启动器重新打包，尚未验收外部网站浏览。
 
 可选 Chromium 内核目前仅为 macOS arm64 实验性受限预览（`WebEngine::Chromium`，默认本地 fixture、显式 HTTP(S) 模式），尚不是完整浏览器或生产发行能力。`myphp.json` 设置 `"chromium": true` 显式启用 macOS arm64 ad-hoc 静态打包，`myphp run -d macos` 构建运行，系统 WebView 仍为默认。见 [WebView](docs/ui/web-view.md) 与[浏览器路线图](https://github.com/owner888/myphp/blob/main/docs/browser-roadmap.md)。
 
@@ -685,6 +709,7 @@ Android 支持按可见矩形裁剪、同步 Activity 生命周期及键盘焦�
 | SVG：图标按蒙版任意着色（`rotate` 可旋转），图片按自身颜色绘制——路径、基本图形、变换、渐变、描边与虚线、不透明度、裁剪、遮罩、样式表——由纯 PHP 渲染器绘制，路径蒙版也由它栅格化（不再用 CoreGraphics） | 可用（`examples/widgets`、`files`） |
 | 语言与地区格式（v1.10）：应用语言随用户设置（或 `App::setLocale`，记在应用 defaults 里）；按 locale 写日期、数字、月份、星期和上下午（`I18n`、`DateFormatter`、`NumberFormatter`，通过 `ext-intl` 用 ICU）；CLDR 的父 locale 和复数类别；ICU 消息（`Message`：plural、selectordinal、select、offset、数字和日期样式）；应用自己的目录（`Catalog`，`myphp.json` 的 `i18n`），`myphp generate` 生成 PHP 类和 TypeScript 模块，`myphp i18n check`，`myphp dev --lang`，伪 locale en-XA 和 ar-XB，bundle 的本地化目录；MyPHP 自带文案和菜单（en、zh-Hans、zh-Hant）可用 `myphp.<key>` 改写 | 可用（`examples/widgets`） |
 | 文件管理器：常用位置侧栏、路径面包屑、目录以图标或可排序表格显示且共用一个选择、查找条、图片预览、经 Finder 移到废纸篓 | 可用（`examples/files`） |
+| 数据库客户端（Quarry 那种 TablePlus 风格深色窗口）：隐藏标题栏上带连接徽章的工具栏、可搜索的架构树侧栏（表、视图、函数、过程）、带光标单元格和 Data/Structure 切换的生成数据网格，以及带工具调用、结果表格和提问框的 AI 助手面板 | 可用（`examples/quarry`） |
 | 无障碍：VoiceOver 可朗读并操作所有控件、代码编辑器和 diff 查看器 | 新加，待 VoiceOver 实测 |
 | 节点及其子节点的变换（平移、缩放、旋转、斜切，以及 3D 的 rotateX/rotateY/perspective、背面隐藏）和透明度，由 GPU 按每个 quad 的映射绘制，命中测试走逆映射 | 新加 |
 | 姿态（在变换之后平移、缩放、旋转、淡出节点）和内容过渡（文字像计数器数字那样滚动或淡入淡出、图标替换、图片交叉淡化） | 新加 |
@@ -776,6 +801,7 @@ myphp run -d macos examples/form             # 文本框、输入法，iOS 和 A
 myphp run -d macos examples/logview /var/log/system.log   # 日志查看器：跟随文件增长、过滤、高亮、Cmd+F 查找
 myphp run -d macos examples/titlebar [hidden|hiddenInset] [x,y]   # 隐藏标题栏：视图在红绿灯下自己画标题栏（x,y 可挪红绿灯），拖它移动窗口
 myphp run -d macos examples/files [目录]                   # 文件管理器：常用位置、路径面包屑、图标或可排序表格、Cmd+F 查找、空格预览、Delete… 移到废纸篓
+myphp run -d macos examples/quarry                        # 数据库客户端：架构树、数据网格与 AI 助手面板的 TablePlus 风格深色窗口
 myphp run -d macos examples/drag                          # 可拖动：卡片、甩到吸附点的圆块、底部弹出面板；把词拖进篮子
 myphp run -d macos examples/transfer                      # 系统拖放：把便签拖到其他应用；拖入文本、链接和文件；卡片在两列间拖动
 myphp run -d macos examples/router                        # 路由：侧栏、前进后退、链接、笔记滑入、设置页布局

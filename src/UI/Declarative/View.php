@@ -995,16 +995,23 @@ abstract class View
      * $data() makes as the drag starts — and to this process's typed
      * targets as $value, as SwiftUI's draggable; $options the operations
      * it permits and done(Result), which hears how it ended.
+     * MyPHP extension: omit $data for a window-local value only.
      */
     public function draggable(
-        \MyPHP\Transfer\Data|Closure|string $data,
+        \MyPHP\Transfer\Data|Closure|string|null $data = null,
         ?\MyPHP\Transfer\DragOptions $options = null,
         mixed $value = null,
     ): static {
+        if ($data === null && ($value === null || $options !== null)) {
+            throw new \InvalidArgumentException('Local drags require a value and no transfer options');
+        }
         if (is_string($data)) {
             [$data, $value] = [\MyPHP\Transfer\Data::text($data), $value ?? $data];
         } // a string, as SwiftUI's draggable("…"): text to other apps, the string to a dropDestination(for: 'string') here
-        $this->events[] = ['drag', [$data, $options ?? new \MyPHP\Transfer\DragOptions(), $value]];
+        $this->events[] = [
+            'drag',
+            [$data, $data === null ? null : $options ?? new \MyPHP\Transfer\DragOptions(), $value],
+        ];
         return $this;
     }
 
@@ -1509,8 +1516,7 @@ abstract class View
         elseif ($env->inSidebar) {
             $row->padding(0);
         } // a sidebar's as wide as its rows, as System Settings'
-        $field = $c->searchField($kept->state, 0)->label(Localized::string($f[1], $env))->grow(1);
-        $field->text = Localized::string($f[1], $env); // the prompt shows in it, as SwiftUI's
+        $field = $c->searchField($kept->state, 0, null, Localized::string($f[1], $env))->label(Localized::string($f[1], $env))->grow(1); // the prompt shows in it, as SwiftUI's
         if ($env->inSidebar) { // a sidebar's, as System Settings': a capsule of a faint fill, no border
             $field->radius($field->fh / 2)->borderWidth(0);
             $field->color = null;
@@ -2137,7 +2143,14 @@ abstract class View
                 new CGSize($px, $py),
             );
         };
-        if ($p !== null && $p['down']) {
+        // A touch host clears the hover point at lift. Deliver the final
+        // tracked move before onEnded, even if it shared a frame with up.
+        $lifted = $rt->touch && ($p['released'] ?? false);
+        if ($lifted) {
+            $track = $p['track'];
+            $mouse = [$track->ox + $track->wx, $track->oy + $track->wy];
+        }
+        if ($p !== null && ($p['down'] || $lifted)) {
             // Use the press origin from DragTrack so an ancestor DragGesture
             // promoted from a child Button keeps the full drag translation.
             $life->dragStart ??= [$p['track']->ox, $p['track']->oy];
@@ -2148,7 +2161,14 @@ abstract class View
             }
             if ($life->dragActive) {
                 $v = $value($life->dragStart, $mouse, $life->dragVelocity);
-                if ($life->dragLast === null || $v->translation != $life->dragLast->translation) {
+                // A local drag source can scroll under a still finger. Its
+                // translation is in the window, but its location is local.
+                $scrolling = $rt->touch && ($rt->valueDrag['src'] ?? null) === $n->id;
+                if (
+                    $life->dragLast === null
+                    || $v->translation != $life->dragLast->translation
+                    || $scrolling && $v->location != $life->dragLast->location
+                ) {
                     $life->dragLast = $v;
                     if ($g->changed !== null) {
                         ($g->changed)($v);
@@ -2156,10 +2176,12 @@ abstract class View
                     }
                 }
             }
-            return;
+            if (!$lifted) {
+                return;
+            }
         }
         if ($life->dragStart !== null) { // let go
-            if ($life->dragActive && $g->ended !== null) {
+            if ($life->dragActive && $g->ended !== null && (!$rt->touch || $lifted)) {
                 ($g->ended)($value($life->dragStart, $mouse, $p['v'] ?? $life->dragVelocity ?? [0.0, 0.0]));
                 $rt->invalidate();
             }
@@ -2258,7 +2280,11 @@ abstract class View
                     if ($value !== null) {
                         $c->drag($whole, $value);
                     }
-                    $data instanceof Closure ? $c->dragDataFrom($whole, $data, $o) : $c->dragData($whole, $data, $o);
+                    if ($data !== null) {
+                        $data instanceof Closure
+                            ? $c->dragDataFrom($whole, $data, $o)
+                            : $c->dragData($whole, $data, $o);
+                    }
                     break;
                 case 'drop':
                     [$o, $action, $targeted] = $a;
@@ -2327,7 +2353,8 @@ abstract class View
                     break;
                 case 'popover':
                     $content = $a[1];
-                    if ($c->runtime?->window?->get() instanceof \MyPHP\Window) { // a window's: in a flyout outside it, as SwiftUI's on a Mac
+                    // Touch hosts have one window. Use the in-frame anchored panel below.
+                    if ($c->runtime?->window?->get() instanceof \MyPHP\Window && !$c->runtime->touch) {
                         $c->runtime->local($whole->id, static fn() => new PopoverKept(), PopoverKept::class)->follow(
                             $c,
                             $whole,
@@ -2336,6 +2363,19 @@ abstract class View
                             $a[2],
                         );
                         break;
+                    }
+                    if ($a[0] && $c->runtime?->touch) {
+                        // Consume an outside tap before a native page can act on it.
+                        // Context::popover handles dismissal on the press.
+                        $c->overlay(static function () use ($c, $whole): void {
+                            $c
+                                ->key('popover-back:' . $whole->id)
+                                ->column()
+                                ->at(0, 0)
+                                ->size($c->width, $c->height)
+                                ->onClick(static function () {});
+                            $c->end();
+                        });
                     }
                     $c->popover($whole, $a[0], static function () use ($c, $env, $content): void {
                         View::renderAll($c, $env->along(Node::COLUMN), $content());
