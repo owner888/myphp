@@ -203,6 +203,8 @@ UI-DRAG-01 / AGC-271: Use the final tracked lift position on touch releases, not
 UI-POPOVER-01 / AGC-267: in-window touch popover; verified opening,
 outside dismissal and private workspace round-trip on 26.0 and 27.2.
 
+IOS-WK-63 / AGC-323: Exact-host iOS content preference. iPad simulators 26.0 and 27.2 echoed Macintosh, mobile iPad and Macintosh again. New regular tab inherited the app-provided map; private page retained its default. No disk or UA override.
+
 IOS-WK-62 / AGC-322: Isolated HTTPS link menu actions use UIKit, a selected command and native event routing. Same-site background and cross-site foreground verified on iPad simulators 26.0/27.2. No automatic destination preview or popup, no blanket sign-in support. XCTest can wait for a menu animation after it is visibly presented.
 
 IOS-WK-61 / AGC-320: Presentation-only translation avoids a stale link frame after visible rollback. Real link frames returned within 1 pt in three modes per iPad simulator. No physical VoiceOver claim.

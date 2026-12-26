@@ -1293,6 +1293,20 @@ final class Page
         );
     }
 
+    /**
+     * Replace this isolated iOS view's exact HTTPS host preferences for future main-frame loads.
+     * @param array<string, 'desktop'|'mobile'> $modes Up to 64 lowercase DNS names. Omit a host for WebKit's default.
+     */
+    public function setWebsiteContentModes(array $modes): bool
+    {
+        return (
+            !$this->destroyed
+            && $this->untrusted
+            && $this->web instanceof Platform\iOS\Page
+            && $this->web->setWebsiteContentModes($modes)
+        );
+    }
+
     /** Isolated iOS: opt into a host-owned HTTPS link menu with localized labels. Selection only emits linkAction. */
     public function setLinkMenu(string $open, string $newTab, string $background, string $copy): bool
     {

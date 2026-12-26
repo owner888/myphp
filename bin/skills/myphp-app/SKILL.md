@@ -261,6 +261,7 @@ For unfamiliar APIs, start with [`references/api/index.md`](references/api/index
 - **Floating iPad windows**: Leave room for system controls via the default safe area. Do not hardcode a top spacer.
 - **Isolated iOS WebKit**: `PageOptions(untrusted: true, swipeNavigation: true)` opts in to page-edge swipes. The live page moves without snapshots. Keep `swipeNavigationHost` off for private or sensitive workspaces; even a hostname may identify a site. Host history and `willNavigate` checks still apply; no implicit history grants. Repackage the launcher.
 - **Link menus on isolated iOS pages**: `Page::setLinkMenu()` opts in with four localized labels. Only act on `linkAction` after rechecking the active page and destination. A `blockedLink` or `mouseDown` is not permission to open a tab.
+- **iOS desktop/mobile requests**: `setWebsiteContentModes()` replaces an isolated view’s exact HTTPS-host map for subsequent main navigations. Apply it before `loadURL` and retain the existing reload/POST policy. Never change script or trust decisions to select a layout.
 - **iOS alerts**: In `Dialog::message()` use a safe `defaultButton`, `cancelButton` and `destructiveButtons`. UIKit can reorder buttons; check the original index. Repackage with the matching launcher.
 - **iOS text prompt**: Call `Dialog::prompt` in `App::go()`. Handle `null` on cancel or inactive scene. Use an in-window form for credentials.
 - **Nested touch menus**: Use ordinary `Menu` children. Back returns within the same panel and only a leaf invokes its action.

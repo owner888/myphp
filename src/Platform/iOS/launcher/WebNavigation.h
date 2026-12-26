@@ -50,6 +50,7 @@ typedef struct {
 @property(nonatomic, copy) NSArray<NSString *> *repostLabels;
 @property(nonatomic, copy) NSArray<NSString *> *linkLabels;
 @property(nonatomic) NSUInteger linkGeneration;
+@property(nonatomic, copy) NSDictionary<NSString *, NSString *> *contentModes;
 @property(nonatomic) BOOL repost;
 @property(nonatomic, strong) UIAlertController *repostAlert;
 @property(nonatomic, strong) MyphpWebUpload *upload;
@@ -998,6 +999,24 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
     self.provisional = nil;
     self.provisionalOrigin = nil;
 }
+#if TARGET_OS_IOS
+// WebKit calls this instead of the shorter selector. Run the existing
+// policy exactly once and return the same preferences (including JS).
+- (void)webView:(WKWebView *)view decidePolicyForNavigationAction:(WKNavigationAction *)action
+ preferences:(WKWebpagePreferences *)preferences
+ decisionHandler:(void (^)(WKNavigationActionPolicy, WKWebpagePreferences *))reply {
+    NSURL *url = action.request.URL;
+    NSString *mode = self.isolated && action.targetFrame.mainFrame && web_https(url)
+        && (!url.port || url.port.integerValue == 443) ? self.contentModes[url.host.lowercaseString] : nil;
+    [self webView:view decidePolicyForNavigationAction:action decisionHandler:^(WKNavigationActionPolicy policy) {
+        if (policy == WKNavigationActionPolicyAllow) {
+            if ([mode isEqual:@"desktop"]) preferences.preferredContentMode = WKContentModeDesktop;
+            if ([mode isEqual:@"mobile"]) preferences.preferredContentMode = WKContentModeMobile;
+        }
+        reply(policy, preferences);
+    }];
+}
+#endif
 - (void)webView:(WKWebView *)view decidePolicyForNavigationAction:(WKNavigationAction *)action
  decisionHandler:(void (^)(WKNavigationActionPolicy))reply {
     NSURL *url = action.request.URL;

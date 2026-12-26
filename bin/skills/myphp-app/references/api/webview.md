@@ -163,6 +163,7 @@ The web page a window shows: what it loads, the scripts it runs, its developer t
 - `public function setPasswordPromptHandler(?Closure $fn): void;`
 - `public function setPermissionHandler(?Closure $fn): void;`
 - `public function setUserAgent(string $ua): void;` — Overrides the user agent; '' restores WebKit's.
+- `public function setWebsiteContentModes(array $modes): bool;` — Replace this isolated iOS view's exact HTTPS host preferences for future main-frame loads.
 - `public function setWindowOpenHandler(?Closure $fn): void;`
 - `public function setZapMode(bool $enabled): bool;` — Enables or disables interactive Boost Zap element picker on the page (zero native bridge).
 - `public function setZoomFactor(float $f): void;` — Zooms the page; 1 is its own size. The title bar's room follows, in the page's pixels.

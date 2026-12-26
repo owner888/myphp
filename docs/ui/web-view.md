@@ -6,6 +6,8 @@ The live document slides inside its own clipped viewport. Short drags spring bac
 
 On an isolated iOS HTTPS page, `Page::setLinkMenu($open, $newTab, $background, $copy)` takes four distinct localized labels for the native link menu. This opts the view into WebKit's context-menu interaction, not a destination preview. The host supplies its own menu instead of suggested link actions. Listen for `linkAction(string $url, string $action)` (`open`, `new`, `background`, `copy`); **nothing opens or copies automatically**. Validate the URL and active workspace again. This is not a site permission or proof of trust. Only bounded HTTPS links with a short hostname and default port qualify. A page cannot send this event. Rebuild the matching launcher.
 
+To request an iOS layout for an exact HTTPS host, call `$page->setWebsiteContentModes(['example.org' => 'desktop'])` on a live isolated view. This replaces its map of up to 64 lowercase DNS hostnames (`desktop` or `mobile`); `[]` resets it. The preference applies to future main-frame loads on port 443. Reload explicitly when appropriate. It does not replace WebKit's user agent with a custom string, enable scripts, bypass navigation decisions, affect another view or persist anything. Apply your preferences when creating other views.
+
 `WebView($page)` embeds a system web view (`MyPHP\WebView`, created once on the window via `$window->newWebView()`) inside a declarative native UI layout, taking the room it is given, as SwiftUI's `WebView`:
 
 <!-- no-test -->

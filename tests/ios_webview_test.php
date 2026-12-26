@@ -144,6 +144,18 @@ try {
     check(!$frontend->setFormResubmissionPrompt('Repeat?', 'Cancel', 'Send'), 'no repost policy on trusted frontend');
     check(!$page->setFormResubmissionPrompt("Repeat?\0x", 'Cancel', 'Send'), 'no truncated warning');
     check(!$page->setFormResubmissionPrompt('Repeat?', 'Cancel', ' Cancel '), 'distinct repost choices required');
+    check(!$frontend->setWebsiteContentModes(['example.org' => 'mobile']), 'no host overrides on trusted pages');
+    foreach ([
+        ['*' => 'desktop'],
+        ['sub.example.org' => 'other'],
+        ['example.org:80' => 'mobile'],
+        ['a.b.com' => 2],
+        ['https://example.org' => 'mobile'],
+        ['EXAMPLE.ORG' => 'desktop'],
+        array_fill_keys(array_map(fn($i) => "host$i.example", range(1, 65)), 'desktop'),
+    ] as $invalid) {
+        check(!$page->setWebsiteContentModes($invalid), 'reject invalid host, mode or oversized map before FFI');
+    }
     check(!$frontend->setLinkMenu('A', 'B', 'C', 'D'), 'link actions are isolated only');
     check(!$page->setLinkMenu('Open', 'New', 'New ', 'Copy'), 'no duplicate link action labels');
     check(!$page->setLinkMenu('Open', 'New', "A\0B", 'Copy'), 'no truncated link labels');

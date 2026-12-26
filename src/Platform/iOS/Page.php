@@ -397,6 +397,25 @@ final class Page implements Platform\Page
         );
     }
 
+    public function setWebsiteContentModes(array $modes): bool
+    {
+        if (!$this->isolated || $this->closed || count($modes) > 64) {
+            return false;
+        }
+        foreach ($modes as $host => $mode) {
+            if (
+                !is_string($host)
+                || !preg_match('/^[a-z0-9.-]+\.[a-z][a-z-]+$/D', $host)
+                || !filter_var($host, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME)
+                || !in_array($mode, ['desktop', 'mobile'], true)
+            ) {
+                return false;
+            }
+        }
+        iOS::ffi()->myphp_ios_content_modes($this->id, json_encode((object) $modes, JSON_THROW_ON_ERROR));
+        return true;
+    }
+
     public function setLinkMenu(string $open, string $newTab, string $background, string $copy): bool
     {
         if (!$this->isolated || $this->closed) {

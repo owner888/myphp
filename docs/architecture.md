@@ -10452,6 +10452,16 @@ policy: test the predicate separately and still require real redirect and
 attachment checks before qualifying websites. No app bundle or TLS trust
 exceptions are part of the test.
 
+## Native per-host content modes without policy changes (IOS-WK-63)
+
+WebKit calls the preferences delegate instead of the original action
+delegate. Forward to the original selector exactly once, including every
+veto and asynchronous decision. Return the original preferences and only
+set preferredContentMode on approved top-level HTTPS requests for an
+exact host and default port. Never change allowsContentJavaScript or
+inject an identifying user-agent string. Each view owns a bounded lookup
+table. No callbacks to PHP per request for this feature and no disk state.
+
 ## A selected link command, not implicit navigation (IOS-WK-62)
 
 `setLinkMenu` opts one isolated page into the public WebKit context-menu

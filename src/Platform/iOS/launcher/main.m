@@ -1356,6 +1356,16 @@ void myphp_ios_export_download(int page_id, const char *target) {
     });
 }
 
+void myphp_ios_content_modes(int page_id, const char *modes) {
+    NSData *data = [@(modes) dataUsingEncoding:NSUTF8StringEncoding];
+    dispatch_async(dispatch_get_main_queue(), ^{
+        MyphpWebNavigation *nav = g_navigation[@(page_id)];
+        if (!nav.isolated) return;
+        NSDictionary *values = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+        if ([values isKindOfClass:NSDictionary.class] && values.count <= 64) nav.contentModes = values;
+    });
+}
+
 void myphp_ios_link_menu(int page_id, const char *open, const char *new_tab, const char *background, const char *copy) {
     NSArray *labels = @[@(open), @(new_tab), @(background), @(copy)];
     dispatch_async(dispatch_get_main_queue(), ^{
