@@ -7,7 +7,7 @@ Quick lookup from product requirement -> MyPHP SwiftUI view (`src/UI/Declarative
 | Need | View & Modifiers |
 |---|---|
 | Text / paragraph | `Text('Key {n}', n: $count)` (i18n) or `Text(verbatim: $raw)` + `->font(Font::headline)`, `->foregroundStyle(Color::secondary)`, `->lineLimit(2)` |
-| Rich text / Markdown | `Text([Text('Bold')->bold(), Text(' normal')])`, `Markdown($md, streaming: $bool)` |
+| Rich text / Markdown | `Text([Text('Bold')->bold(), Text(' normal')])`, `Markdown($md, streaming: $bool)` wraps to the available width; use `->frame(width: 240, alignment: Alignment::leading)` for a fixed column. |
 | System icon | `Image(systemName: 'gearshape')`, `Label('Settings', systemImage: 'gearshape')` |
 | Local image / multi-color SVG | `Image(file: $path)->resizable()->scaledToFit()`, `Image(SVG::parse($xml))->resizable()->scaledToFit()->frame(width: 44, height: 44)` |
 | Repeated bitmap | `Image($tile)->resizable(resizingMode: ImageResizingMode::tile)->frame(width: 300, height: 200)` (cache source, native backing-pixel tiles) |

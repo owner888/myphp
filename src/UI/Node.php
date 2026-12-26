@@ -141,7 +141,7 @@ final class Node
     public bool $sizedH = false;
     /** @internal a button's own padding, [top, right, bottom, left], and the size it made, [w, h]: padding() makes it as much bigger or smaller, as the reference implementation's Padding on a button (Layout::repad). @var ?array{0: list<float>, 1: array{0: float, 1: float}} */
     public ?array $madePad = null;
-    /** That $wrapWidth is the width layout gave the text, narrower than its lines (Layout::wrapTexts, the reference implementation's text wrapping at its width). */
+    /** Layout controls the wrap width. Set before measurement for paragraphs that can also break inside a long word. */
     public bool $autoWrap = false;
     /** For rich text that wraps at no width: the width it was laid out across, wider than its lines, which an alignment or the direction places them in (Layout::arrange); 0 for none. */
     public float $alignWidth = 0.0;
@@ -1940,6 +1940,9 @@ final class Node
             || $this->wrapWidth !== null && !$this->autoWrap
         ) {
             return false;
+        }
+        if ($this->autoWrap) {
+            return true;
         }
         if ($this->breaks !== null) {
             return $this->breaks;

@@ -89,7 +89,12 @@ final class CodeBlockView
             $col->shrink(0);
         }
         foreach ($cs->chunks as $k => $ch) {
-            $el = $st->o->wrapCode ? $c->richText($ch['spans'], wrap: true) : $c->richText($ch['spans'])->noWrap();
+            $el = $c->richText($ch['spans']);
+            if ($st->o->wrapCode) {
+                $el->autoWrap = true;
+            } else {
+                $el->noWrap();
+            }
             $st->note($el->id, $this->index, $k * CodeState::CHUNK_LINES);
         }
         $c->end();

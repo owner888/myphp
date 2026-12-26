@@ -16,6 +16,21 @@ $view = fn() => ScrollView()(
 
 `Markdown($text)->font(Font::system(18, Weight::medium))` sets body size and weight for both complete and streaming text. `fontWeight()` overrides the base weight. Headings and strong spans keep their own theme weights.
 
+## Paragraph width
+
+In a content-sized stack, short replies keep their natural width. Longer
+paragraphs wrap to the room the parent offers after padding, including
+during streaming and on resize. Use a regular `frame(width:)` to constrain
+a message, or omit the frame to use the stack's available width.
+
+```php
+$message = (object) ['text' => 'Hello', 'streaming' => true];
+$view = fn() => VStack(alignment: HorizontalAlignment::leading)(
+    Markdown($message->text, streaming: $message->streaming)
+        ->frame(width: 240, alignment: Alignment::leading),
+);
+```
+
 ## Streaming LLM replies
 
 `Markdown` is built for language model replies that stream in token by token: pass `streaming: true` while tokens are arriving, and `streaming: false` once complete. Only the outermost open block is re-parsed on each token ($O(1)$ per token regardless of document length), half-written syntax (`**bol`, unclosed code fences, partial links) renders as what it will become without flashing raw markers, and the user can select and copy text across blocks while the stream is still running.

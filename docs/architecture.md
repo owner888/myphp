@@ -26,6 +26,10 @@ AsyncImage shares only successful decodes and pending transfers. An identity-loc
 
 The glyph atlas shares the existing gradient path-mask encoding. One gradient origin spans all glyphs. StrokeStyle is applied to a clone, so another draw cannot inherit dashes or caps. Letter spacing goes through native shaping, line gaps enter the layout cache key, and truncated labels with an explicit minimum factor are reshaped at bounded candidate sizes. Markdown uses baseline boxes for fractions, indices, radicals and operators. Native rendering never executes TeX or expands macros. The bounded parser declines unknown, incomplete or excessively nested expressions, leaving readable source. Explicit math closures still take priority. The view opts into dollar math without changing the raw parser’s default flags.
 
+## Markdown paragraph width
+
+Using the previous parent width to break Markdown lines formed a feedback loop in a fit-content stack. A full reply initially wrapped against the window and set an oversized minimum; a growing reply inherited its first few characters as the next width. The Markdown column now allows shrinking, and paragraphs and opt-in wrapped code use the current layout's wrap pass, including single long tokens. A short reply still measures to its text. Explicit `noWrap` and sideways scrolling for ordinary code remain unchanged.
+
 ## HTTP/1.1 reading time
 
 A four-second idle pool worked for bursts but expired between screens. `scripts/sync-net.php` sets a 90-second fallback only on the MyPHP import, with a guard against a changed source default. The standalone packages keep their own defaults. Leave server hints, stale-socket checks, the per-origin cap, HTTP/2 and request timeouts alone. This is a reuse deadline, not a timer waking the app to prune sockets. `tests/http_keepalive_test.php` uses a persistent loopback server and ages the actual entries rather than sleeping through the test.

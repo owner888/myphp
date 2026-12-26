@@ -74,7 +74,8 @@ final class ViewState
     ): Node {
         static $defaults = null;
         $o ??= $defaults ??= new Options();
-        $root = $c->column();
+        // Size to the content up to the parent's offer, not the width of the previous reply.
+        $root = $c->column()->minWidth(0);
         $st = $c->runtime?->local($root->id, fn() => new self()) ?? new self();
         $st->c = $c;
         $st->o = $o;
@@ -415,11 +416,12 @@ final class ViewState
         if ($ps === []) {
             $el = $c->text('');
         } elseif ($ps[0][0] === -1) {
-            $el = $c->richText($ps[0][1], wrap: true);
+            $el = $c->richText($ps[0][1]);
             array_shift($ps);
         } else {
-            $el = $c->richText([], wrap: true);
+            $el = $c->richText([]);
         }
+        $el->autoWrap = true; // use the current content box, even for a single long link or word
         if ($ps !== []) {
             $el->children(function () use ($ps, $i) {
                 foreach ($ps as $pc) {
