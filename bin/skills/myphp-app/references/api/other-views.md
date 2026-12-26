@@ -1,6 +1,6 @@
 # other-views
 
-Generated for MyPHP 2.0.3. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
+Generated for MyPHP 2.0.4. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
 
 ## Global functions (`src/UI/Declarative/declarations.php`)
 - `function Accordion(mixed &$selection = D\Accordion::UNBOUND, bool $exclusive = true): D\Accordion;` — An accordion of DisclosureGroups in a bordered box, optionally keeping only one open at a time ($exclusive).

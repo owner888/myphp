@@ -1,6 +1,6 @@
 # app-runtime
 
-Generated for MyPHP 2.0.3. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
+Generated for MyPHP 2.0.4. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
 
 Global aliases: `BGAppRefreshTask` = `MyPHP\BGAppRefreshTask`, `BGAppRefreshTaskRequest` = `MyPHP\BGAppRefreshTaskRequest`, `BGProcessingTask` = `MyPHP\BGProcessingTask`, `BGProcessingTaskRequest` = `MyPHP\BGProcessingTaskRequest`, `BGTask` = `MyPHP\BGTask`, `BGTaskRequest` = `MyPHP\BGTaskRequest`, `BGTaskScheduler` = `MyPHP\BGTaskScheduler`, `UIApplication` = `MyPHP\UIApplication`, `UIBackgroundTaskIdentifier` = `MyPHP\UIBackgroundTaskIdentifier`.
 
