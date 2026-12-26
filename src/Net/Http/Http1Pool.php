@@ -12,7 +12,7 @@ use MyPHP\Net\Async\Socket;
  *
  * Nothing watches an idle connection, so one the server closed meanwhile is found out when it is
  * taken (`acquire()` reads what is on it) and not before. A connection is kept for as long as the
- * server said it would keep it (`Keep-Alive: timeout=`), or undici's four seconds.
+ * server said it would keep it (`Keep-Alive: timeout=`), or MyPHP's 90 seconds.
  *
  * Process-wide for `HttpClient::$default`'s reason.
  *
@@ -20,8 +20,8 @@ use MyPHP\Net\Async\Socket;
  */
 final class Http1Pool
 {
-    /** undici's `keepAliveTimeout`, in seconds, when the server names none. */
-    public const float DEFAULT_IDLE = 4.0;
+    /** MyPHP keep-alive timeout, in seconds, when the server names none. */
+    public const float DEFAULT_IDLE = 90.0;
 
     /** How many idle connections one origin keeps; the oldest goes first. */
     private const int MAX_IDLE = 8;

@@ -72,6 +72,24 @@ function have(string $dir = ROOT . '/src/Net'): array
 
 $pig = getenv('PIG_HOME') ?: ROOT . '/../pig';
 $wanted = wanted($pig);
+// MyPHP apps often wait a screenful of reading between requests. Set the bundled
+// pool's fallback at import time, never in pig or the standalone HTTP package.
+// A server's Keep-Alive hint still takes precedence in HttpClient.
+$wanted['Http/Http1Pool.php'] = str_replace(
+    'public const float DEFAULT_IDLE = 4.0;',
+    'public const float DEFAULT_IDLE = 90.0;',
+    $wanted['Http/Http1Pool.php'],
+    $changed,
+);
+if ($changed !== 1) {
+    throw new RuntimeException('Review the MyPHP HTTP/1.1 idle policy: the source pool default changed');
+}
+$wanted['Http/Http1Pool.php'] = str_replace(
+    ["undici's four seconds", "undici's `keepAliveTimeout`"],
+    ["MyPHP's 90 seconds", 'MyPHP keep-alive timeout'],
+    $wanted['Http/Http1Pool.php'],
+);
+$wanted['Http/HttpClient.php'] = str_replace('`Http1Pool` (a few seconds, or', '`Http1Pool` (90 seconds, or', $wanted['Http/HttpClient.php']);
 $have = have();
 $differ = array_merge(
     array_map(fn(string $p) => "missing: $p", array_keys(array_diff_key($wanted, $have))),

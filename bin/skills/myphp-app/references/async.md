@@ -9,7 +9,9 @@ Always write networking in SwiftUI / Foundation style using `URLSession::shared(
 `URLRequest`, and `HTTPURLResponse` (globally aliased in declarative apps, or
 `use MyPHP\{URLSession, URLRequest, HTTPURLResponse};`). Reach for the low-level
 `MyPHP\Http` transport only when a low-level custom protocol option is needed.
-The fetch plugin itself is for web pages.
+The fetch plugin itself is for web pages. The default PHP transport reuses
+eligible HTTP/1.1 connections for up to 90 idle seconds without a server
+hint. This is not a request deadline; servers can close connections earlier.
 
 ```php
 use MyPHP\{App, URLRequest, URLSession};

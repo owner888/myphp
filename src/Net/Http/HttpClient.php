@@ -21,7 +21,7 @@ use Throwable;
  * one offers `h2` and `http/1.1` in the TLS handshake: where the server takes `h2` the connection
  * joins `Http2Pool` and every later request to that host goes over it, alongside the others —
  * through a proxy's tunnel as well, where the handshake is the same. Otherwise it is HTTP/1.1, and
- * once a response has been read to its end the connection waits in `Http1Pool` (a few seconds, or
+ * once a response has been read to its end the connection waits in `Http1Pool` (90 seconds, or
  * as long as the server said) for the next request to that origin.
  */
 final class HttpClient implements HttpTransport

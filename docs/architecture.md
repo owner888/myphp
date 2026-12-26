@@ -26,6 +26,10 @@ AsyncImage shares only successful decodes and pending transfers. An identity-loc
 
 The glyph atlas shares the existing gradient path-mask encoding. One gradient origin spans all glyphs. StrokeStyle is applied to a clone, so another draw cannot inherit dashes or caps. Letter spacing goes through native shaping, line gaps enter the layout cache key, and truncated labels with an explicit minimum factor are reshaped at bounded candidate sizes. Markdown uses baseline boxes for fractions, indices, radicals and operators. Native rendering never executes TeX or expands macros. The bounded parser declines unknown, incomplete or excessively nested expressions, leaving readable source. Explicit math closures still take priority. The view opts into dollar math without changing the raw parser’s default flags.
 
+## HTTP/1.1 reading time
+
+A four-second idle pool worked for bursts but expired between screens. `scripts/sync-net.php` sets a 90-second fallback only on the MyPHP import, with a guard against a changed source default. The standalone packages keep their own defaults. Leave server hints, stale-socket checks, the per-origin cap, HTTP/2 and request timeouts alone. This is a reuse deadline, not a timer waking the app to prune sockets. `tests/http_keepalive_test.php` uses a persistent loopback server and ages the actual entries rather than sleeping through the test.
+
 ## Slider editing and spinner insets
 
 A slider owns `Runtime::$sliding`, not a drag gesture record. Reading that state alone still misses a tap between frames. Count accepted track presses by node, consume them once across rebuild passes and reconcile the last hold against `sliding()` after writing the binding. This also ends the edit on cancellation. A spinner's fixed size describes its spokes: measuring only `max(size, padding)` leaves no content area for large insets. Add padding in measurement and paint the shorter dimension of the inset box about its own center.

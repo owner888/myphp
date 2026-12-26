@@ -1,9 +1,13 @@
 # HTTP & URLSession (`URLSession` & `MyPHP\Http`)
 
-MyPHP includes a non-blocking HTTP/HTTPS client powered by system `libcurl` and
-PHP 8.5 `Fiber` concurrency. Requests run on the application's main event loop
-without blocking window rendering or animations, and automatically use the
-operating system's proxy settings and root certificates.
+`URLSession` and `MyPHP\Http` use MyPHP's PHP transport by default. Requests
+wait in Fibers so the application's event loop can keep drawing.
+
+After a response is fully read, an eligible HTTP/1.1 connection can be reused
+for the same origin. When the server gives no `Keep-Alive: timeout` hint,
+the default idle window is 90 seconds. A server hint takes precedence and
+the peer may close earlier. This is **not** a request timeout. HTTP/2 and
+the optional `Http::useTransport('curl')` transport have separate policies.
 
 ## 1. SwiftUI / Foundation style (`URLSession::shared()`)
 
