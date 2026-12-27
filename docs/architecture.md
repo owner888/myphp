@@ -10478,6 +10478,8 @@ Correlate a connection with a one-shot value via a non-indexed, non-Handoff NSUs
 
 ## Opt-in iPad window connections (IOS-WK-82)
 
+The keyboard defaults belong to each zero-initialized scene host (UIKit default keyboard and correction are zero; sentence capitalization is explicit). Check the scene-backed responder accessors, and require the player clip and its upper controls to share the current host. The old process-global source checks no longer describe either path.
+
 Keep one PHP executor and display clock, not one global Metal surface. Main-thread callbacks use their own connection; asynchronous writes capture the initiating host. Route page events by page ID, gate accessibility and native holes by attached UIWindow. Disconnect invalidates drop revisions and detaches a single PHP window. Application activity is aggregate, while individual resign and URL decisions are per connection. Apps not registering the window factory retain the ordinary one-window contract. This changes launcher symbols, not PHP Embed flags, runtime binaries or minimum OS.
 
 ## Modal accessibility isolation (IOS-WK-81)
