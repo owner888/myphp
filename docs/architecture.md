@@ -10452,6 +10452,10 @@ policy: test the predicate separately and still require real redirect and
 attachment checks before qualifying websites. No app bundle or TLS trust
 exceptions are part of the test.
 
+## Remember the first scroll before a host URL load (IOS-WK-84)
+
+WebKit may cache the live document before saving the final scroll. Traversal and reload already recorded offsets, but the preceding host-initiated load did not. Use the same weak history-item map and opt-out-aware, event-driven correction. Only a settled isolated current HTTPS item can seed it. Do not change history permissions, site script policy or how fresh responses are handled. A 383 pt keyboard-only height change is not text reflow: preserve the top line when width, zoom and document size are unchanged. Clamp to the new bottom; keep relative reading center for actual reflow. When the DOM reports zero on this expansion and UIKit still carries the old offset, transition from observing size to observing offset. Apply once at the top or discard the observer on interaction, replacement or expiry. For identical wrapping, also recognize the exact old-center displacement the iPadOS 27.2 scriptless probe supplied (640 − (480 − 320)/2 = 560 pt); preserve other nonzero adjustments.
+
 ## Move an isolated iPad page to a new scene (IOS-WK-83)
 
 Correlate a connection with a one-shot value via a non-indexed, non-Handoff NSUserActivity. No page state or URL in the activity. Validate the live window and document before synchronously reparenting the complete history viewport on the main thread. Clear stale input regions and permission context; do not rebuild the page or change its store. Route future page events to the new host, and ignore old placement work after a move.

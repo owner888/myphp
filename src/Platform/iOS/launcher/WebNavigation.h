@@ -789,6 +789,14 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
 }
 - (WKNavigation *)loadURL:(NSURL *)url inView:(WKWebView *)view {
     if (![self begin:url html:NO] || !url) return nil;
+#if TARGET_OS_IOS
+    // An address-bar load can leave the first page before WebKit copies its
+    // last scroll to the history entry. Remember it before loadRequest changes
+    // the cursor, just as for a toolbar traversal.
+    if (self.isolated && web_https(self.committed) && [self.committed isEqual:view.URL]
+        && [view.backForwardList.currentItem.URL.absoluteString isEqual:self.address])
+        [self rememberOffset:view];
+#endif
     NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url];
     if (self.isolated && web_ios26()) {
         self.requestLabel = NSUUID.UUID.UUIDString;
@@ -807,6 +815,7 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
     if (self.isolated) {
         self.starting = navigation;
         if (!navigation) {
+            [self discardDeparture];
             self.requested = nil;
             self.requestLabel = nil;
         }
@@ -841,6 +850,14 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
     _revisit = navigation;
     if (!navigation) _repairReload = nil;
 }
+// WebKit sometimes restores the old center itself, even with identical text
+// layout. Recognize only that exact displacement, never an arbitrary offset.
+static BOOL web_centered_expansion(UIScrollView *scroll, MyphpHistoryOffset position) {
+    CGFloat delta = scroll.bounds.size.height - position.viewport.height;
+    return delta > 0 && scroll.bounds.size.width == position.viewport.width &&
+        CGSizeEqualToSize(scroll.contentSize, position.content) &&
+        fabs(scroll.contentOffset.y - (position.y - delta / 2)) < 1;
+}
 - (void)applyOffset:(MyphpHistoryOffset)position toView:(WKWebView *)view {
     UIScrollView *scroll = view.scrollView;
     if (scroll.tracking || scroll.dragging || scroll.decelerating || scroll.zooming
@@ -849,7 +866,11 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
     CGFloat top = -position.insets.top;
     CGFloat current = scroll.contentOffset.y;
     CGFloat y = position.y;
-    BOOL resized = !CGSizeEqualToSize(scroll.bounds.size, position.viewport);
+    // Dismissing the address keyboard can expand only the viewport height.
+    // With the same wrapping and document size, keep the top line rather than
+    // shifting a correct native restoration by half the keyboard height.
+    BOOL resized = scroll.bounds.size.width != position.viewport.width ||
+        (scroll.bounds.size.height != position.viewport.height && !CGSizeEqualToSize(scroll.contentSize, position.content));
     BOOL zoomed = view.pageZoom != position.pageZoom;
     if (resized || zoomed) {
         // Keep WebKit's own adjustment unless the view is at the top or
@@ -863,7 +884,11 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
             || scroll.contentSize.height <= height) return;
         CGFloat center = (position.y - top + oldHeight / 2) / position.content.height;
         y = top + MIN(scroll.contentSize.height - height, MAX(0, center * scroll.contentSize.height - height / 2));
-    } else if (fabs(current - top) > 0.5 || !CGSizeEqualToSize(scroll.contentSize, position.content)) return;
+    } else {
+        if (!CGSizeEqualToSize(scroll.contentSize, position.content) ||
+            (fabs(current - top) > 0.5 && !web_centered_expansion(scroll, position))) return;
+        y = MAX(top, MIN(y, scroll.contentSize.height + position.insets.bottom - scroll.bounds.size.height));
+    }
     if (fabs(current - y) < 1) return;
     self.restoredItem = view.backForwardList.currentItem;
     [scroll setContentOffset:CGPointMake(scroll.contentOffset.x, y) animated:NO];
@@ -890,8 +915,13 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
         CGFloat expected = [height doubleValue] * view.pageZoom * scroll.zoomScale;
         // Both 26 and 27 can report DOM zero while UIKit still has the
         // old offset. Even an unchanged y can trigger KVO before reset.
-        BOOL lateReset = navigation == nav.repairReload && [layout[1] isEqual:@0]
-            && fabs(scroll.contentOffset.y - position.y) < 1;
+        // After dismissing the keyboard, UIKit can also publish the correct
+        // offset at layout, then animate it back to the DOM's zero.
+        BOOL expanded = scroll.bounds.size.width == position.viewport.width
+            && scroll.bounds.size.height > position.viewport.height && view.pageZoom == position.pageZoom
+            && fabs(expected - position.content.height) <= 2;
+        BOOL lateReset = [layout[1] isEqual:@0] && (expanded ||
+            (navigation == nav.repairReload && fabs(scroll.contentOffset.y - position.y) < 1));
         void (^apply)(void) = ^{
             MyphpWebNavigation *owner = weak;
             if (navigation != owner.revisit || fabs(scroll.contentSize.height - expected) > 2) return;
@@ -902,18 +932,28 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
                 }
                 // A reset can animate. Neither repeated notifications at
                 // the old position nor intermediate offsets are the top.
-                if (fabs(scroll.contentOffset.y + scroll.adjustedContentInset.top) > .01) return;
+                if (fabs(scroll.contentOffset.y + scroll.adjustedContentInset.top) > .01 &&
+                    !(expanded && web_centered_expansion(scroll, position))) {
+                    if ([owner.layoutKey isEqual:@"contentSize"]) {
+                        [scroll removeObserver:owner forKeyPath:owner.layoutKey];
+                        owner.layoutKey = @"contentOffset";
+                        [scroll addObserver:owner forKeyPath:owner.layoutKey options:0 context:NULL];
+                    }
+                    return;
+                }
             }
             owner.revisit = nil;
             if (!view.loading && view.backForwardList.currentItem == item) [owner applyOffset:position toView:view];
         };
-        if (!lateReset && fabs(scroll.contentSize.height - expected) <= 2) {
+        BOOL laidOut = fabs(scroll.contentSize.height - expected) <= 2;
+        if (laidOut && (!lateReset || fabs(scroll.contentOffset.y + scroll.adjustedContentInset.top) <= .01 ||
+            (expanded && web_centered_expansion(scroll, position)))) {
             apply();
             return;
         }
         nav.waitingScroll = scroll;
         nav.layoutReady = apply;
-        nav.layoutKey = lateReset ? @"contentOffset" : @"contentSize";
+        nav.layoutKey = laidOut ? @"contentOffset" : @"contentSize";
         [scroll addObserver:nav forKeyPath:nav.layoutKey options:0 context:NULL];
         // A dynamic document might never match. Expire, never force, a correction.
         int64_t lifetime = lateReset ? 2 * NSEC_PER_SEC : NSEC_PER_SEC / 2;

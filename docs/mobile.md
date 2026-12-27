@@ -245,6 +245,8 @@ On iPad, opt into UIKit scenes with `UIApplicationSceneManifest` in `ios.infoPli
 
 `MyPHP\Native\iOS::openWindow(bin2hex(random_bytes(16)))` can correlate a new scene. Check the third connect argument against a short-lived, single-use pending ticket (empty for ordinary connections); never trust it alone or place document data in the activity. `$view->moveTo($window)` can transfer a settled, isolated iPad WKWebView including history, not a new load. Require compatible page/session policies. Keep the original tab until success.
 
+An isolated iPad address load now also captures the outgoing history entry’s geometry before WebKit starts loading. This helps an immediate Back that would otherwise land at the top. Restore only on a live matching entry with automatic restoration, not from the URL alone.
+
 ## Embedded WKWebView on iOS and iPadOS
 
 Keep the `WebView` in state. `goBack()`, `goForward()`, `reload()`,

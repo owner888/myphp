@@ -7,6 +7,10 @@ not that a person sees or hears the right thing. Each check says how to
 run it and what should happen; tick it once it does, or note what did
 instead.
 
+## Remember the first scroll before a host URL load (IOS-WK-84)
+
+Scroll the first site, type a second origin, go Back and compare the same marker. Test both scriptless and standard restoration and retain the manual opt-out and navigation veto checks.
+
 ## Move an isolated iPad page to a new scene (IOS-WK-83)
 
 Move a settled isolated page to a fresh scene, then traverse Back, follow a link and close the destination; keep the other page. Verify refusal during downloads and capture on hardware.

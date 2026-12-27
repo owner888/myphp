@@ -306,10 +306,19 @@ int main(int argc, char **argv) { @autoreleasepool {
     [nav attach:view];
     if (nav.scriptless) {
         visit(view, nav, Open, one, NO, NO);
+        until(^BOOL{ return view.scrollView.contentSize.height > 2000; }, @"scriptless document laid out");
+        // The address keyboard shortens the view without changing text wrapping.
+        view.frame = CGRectMake(0,0,640,320);
+        [view layoutIfNeeded];
+        [view.scrollView setContentOffset:CGPointMake(0, 640) animated:NO];
         visit(view, nav, Open, two, YES, NO);
+        check([nav.offsets objectForKey:view.backForwardList.backItem] != nil, @"remember the first scriptless departure");
+        view.frame = CGRectMake(0,0,640,480);
+        [view layoutIfNeeded];
         check([inspect(view, @"typeof window.restored") isEqual:@"undefined"], @"no site pageshow script");
         refused(view, nav, NO, YES);
         visit(view, nav, Back, one, NO, YES);
+        until(^BOOL{ return fabs(view.scrollView.contentOffset.y - 640) < 1; }, @"scriptless first Back after address load");
         visit(view, nav, Forward, two, YES, NO);
         visit(view, nav, Reload, two, YES, NO);
         check([inspect(view, @"typeof window.restored") isEqual:@"undefined"], @"no site script after reload");
@@ -327,6 +336,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     inspect(view, @"window.memory=1;document.querySelector('input').value='alpha';scrollTo(0,640);true");
     document(view, 640, @"alpha", 1, NO);
     visit(view, nav, Open, two, YES, NO);
+    check([nav.offsets objectForKey:view.backForwardList.backItem] != nil, @"host departure captured before traversal");
     if (cross) {
         // Exercise denials before editing so no extra actions delay Back.
         refused(view, nav, NO, NO);
