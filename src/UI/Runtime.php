@@ -2122,6 +2122,47 @@ final class Runtime
         return $this->fileOver === $id;
     }
 
+    /** @internal Object-only native transfers: the value never leaves the runtime. */
+    public function objectDragRegions(): array
+    {
+        $out = [];
+        foreach ($this->dragSources as $id => $value) {
+            if (
+                is_object($value)
+                && !isset($this->dataSources[$id])
+                && $this->reachable($id)
+                && isset($this->rects[$id])
+                && !isset($this->passing[$id])
+            ) {
+                $out[] = [$id, 4, ...$this->windowRect($this->rects[$id]), spl_object_id($value)];
+            }
+        }
+        foreach ($this->dropTargets as $id => $type) {
+            if (
+                class_exists($type, false)
+                && $this->reachable($id)
+                && isset($this->rects[$id])
+                && !isset($this->passing[$id])
+            ) {
+                $out[] = [$id, 8, ...$this->windowRect($this->rects[$id]), $type];
+            }
+        }
+        return $out;
+    }
+
+    /** @internal Revalidate the source after native delivery. */
+    public function objectDragValue(int $id): ?object
+    {
+        $value = $this->dragSources[$id] ?? null;
+        return is_object($value)
+        && !isset($this->dataSources[$id])
+        && $this->reachable($id)
+        && isset($this->rects[$id])
+        && !isset($this->passing[$id])
+            ? $value
+            : null;
+    }
+
     /** @internal Native copy proposals only. dataDrop still checks the actual hit and current formats.
      * @return list<array{int,int,float,float,float,float}> */
     public function textDropRegions(): array

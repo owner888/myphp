@@ -2448,7 +2448,15 @@ void myphp_ios_drop_regions(const char *regions, int revision) {
                                                      options:0 error:nil];
 }
 
-@interface MyphpMetalView : MTKView <UITextInput, UIEditMenuInteractionDelegate, UIDropInteractionDelegate>
+// Private in-process marker, never decoded from a provider or a pasteboard.
+@interface MyphpLocalDrag : NSObject
+@property(nonatomic, copy) NSArray *source;
+@property(nonatomic) CGRect region;
+@end
+@implementation MyphpLocalDrag
+@end
+
+@interface MyphpMetalView : MTKView <UITextInput, UIEditMenuInteractionDelegate, UIDropInteractionDelegate, UIDragInteractionDelegate>
 @property (nonatomic, strong) MyphpSceneHost *host;
 @property (nonatomic) BOOL lastTapEnded;
 @property (nonatomic) CGPoint lastTapPoint;
@@ -2908,9 +2916,47 @@ void myphp_ios_drop_regions(const char *regions, int revision) {
     return self;
 }
 
+- (NSArray<UIDragItem *> *)dragInteraction:(UIDragInteraction *)interaction
+                itemsForBeginningSession:(id<UIDragSession>)session {
+    if (!self.window.isKeyWindow || self.window.rootViewController.presentedViewController) return @[];
+    CGPoint pt = [session locationInView:self];
+    for (NSArray *row in self.host->drop_regions.reverseObjectEnumerator) {
+        if ([row[1] intValue] != 4) continue;
+        CGRect area = CGRectMake([row[2] doubleValue], [row[3] doubleValue], [row[4] doubleValue], [row[5] doubleValue]);
+        if (!CGRectContainsPoint(area, pt)) continue;
+        MyphpLocalDrag *marker = [MyphpLocalDrag new];
+        marker.source = @[@(self.host->token), @(self.host->drop_revision), row[0], row[6]];
+        marker.region = area;
+        UIDragItem *item = [[UIDragItem alloc] initWithItemProvider:[NSItemProvider new]];
+        item.localObject = marker;
+        return @[item];
+    }
+    return @[];
+}
+
+- (BOOL)dragInteraction:(UIDragInteraction *)interaction sessionIsRestrictedToDraggingApplication:(id<UIDragSession>)session {
+    return YES;
+}
+
+- (UITargetedDragPreview *)dragInteraction:(UIDragInteraction *)interaction previewForLiftingItem:(UIDragItem *)item
+                                session:(id<UIDragSession>)session {
+    MyphpLocalDrag *marker = item.localObject;
+    UIDragPreviewParameters *parameters = [UIDragPreviewParameters new];
+    parameters.visiblePath = [UIBezierPath bezierPathWithRoundedRect:marker.region cornerRadius:8];
+    return [[UITargetedDragPreview alloc] initWithView:self parameters:parameters];
+}
+
+- (MyphpLocalDrag *)localDrag:(id<UIDropSession>)session {
+    id value = session.items.firstObject.localObject;
+    if (!session.localDragSession || session.items.count != 1 || ![value isKindOfClass:MyphpLocalDrag.class]) return nil;
+    MyphpSceneHost *origin = scene_hosts[((MyphpLocalDrag *)value).source[0]];
+    return origin && origin != self.host && origin->drop_revision == [((MyphpLocalDrag *)value).source[1] intValue] ? value : nil;
+}
+
 // The runtime publishes eligible copy regions. Only load one item after an actual drop.
 - (int)myphpDropKind:(id<UIDropSession>)session {
-    if (session.items.count != 1 || !self.window.isKeyWindow ||
+    MyphpLocalDrag *local = [self localDrag:session];
+    if (session.items.count != 1 || (!local && !self.window.isKeyWindow) ||
         self.window.windowScene.activationState != UISceneActivationStateForegroundActive ||
         self.window.rootViewController.presentedViewController) return 0;
     CGPoint point = [session locationInView:self];
@@ -2919,6 +2965,7 @@ void myphp_ios_drop_regions(const char *regions, int revision) {
         CGRect rect = CGRectMake([row[2] doubleValue], [row[3] doubleValue], [row[4] doubleValue], [row[5] doubleValue]);
         if (!CGRectContainsPoint(rect, point)) continue;
         int mask = [row[1] intValue];
+        if (mask == 8 && local) return 8;
         if ((mask & 2) && [provider hasItemConformingToTypeIdentifier:@"public.url"] &&
             ![provider hasItemConformingToTypeIdentifier:@"public.file-url"]) return 2;
         if ((mask & 1) && [provider hasItemConformingToTypeIdentifier:@"public.plain-text"]) return 1;
@@ -2928,7 +2975,7 @@ void myphp_ios_drop_regions(const char *regions, int revision) {
 
 - (BOOL)dropInteraction:(UIDropInteraction *)interaction canHandleSession:(id<UIDropSession>)session {
     return self.host->drop_regions.count && session.items.count == 1 &&
-        [session hasItemsConformingToTypeIdentifiers:@[@"public.url", @"public.plain-text"]];
+        ([self localDrag:session] || [session hasItemsConformingToTypeIdentifiers:@[@"public.url", @"public.plain-text"]]);
 }
 
 - (UIDropProposal *)dropInteraction:(UIDropInteraction *)interaction sessionDidUpdate:(id<UIDropSession>)session {
@@ -2942,6 +2989,14 @@ void myphp_ios_drop_regions(const char *regions, int revision) {
     CGPoint pt = [session locationInView:self];
     int revision = self.host->drop_revision;
     NSUInteger sequence = ++self.host->drop_sequence;
+    if (kind == 8) {
+        MyphpLocalDrag *local = [self localDrag:session];
+        if (!local) return;
+        NSData *json = [NSJSONSerialization dataWithJSONObject:@[@(revision), @(pt.x), @(pt.y), @8, local.source]
+                                                       options:0 error:nil];
+        if (json) push_input_event(self.host, 9, [[NSString alloc] initWithData:json encoding:NSUTF8StringEncoding].UTF8String);
+        return;
+    }
     void (^deliver)(NSString *) = ^(NSString *value) {
         if (!value.length || [value lengthOfBytesUsingEncoding:NSUTF8StringEncoding] > 16384) return;
         dispatch_async(dispatch_get_main_queue(), ^{
@@ -3345,6 +3400,7 @@ void myphp_ios_command_letters(const char *letters) {
     v.multipleTouchEnabled = NO;
     [v addGestureRecognizer:[[UIPinchGestureRecognizer alloc] initWithTarget:v action:@selector(myphpPinch:)]];
     [v addInteraction:[[UIDropInteraction alloc] initWithDelegate:v]];
+    [v addInteraction:[[UIDragInteraction alloc] initWithDelegate:v]];
     self.host->view = v;
     self.view = root;
 

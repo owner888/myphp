@@ -247,6 +247,8 @@ On iPad, opt into UIKit scenes with `UIApplicationSceneManifest` in `ios.infoPli
 
 An isolated iPad address load now also captures the outgoing history entry’s geometry before WebKit starts loading. This helps an immediate Back that would otherwise land at the top. Restore only on a live matching entry with automatic restoration, not from the URL alone.
 
+On iPad use `draggable(value: $object)` without public data and `dropDestination(for: YourClass::class, action: ...)` for a long-press transfer to another connected window. Keep the object stable until delivery. No URL or bytes are exported. The receiver must check ownership, eligibility and whether to move the underlying resource.
+
 ## Embedded WKWebView on iOS and iPadOS
 
 Keep the `WebView` in state. `goBack()`, `goForward()`, `reload()`,

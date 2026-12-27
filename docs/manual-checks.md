@@ -7,6 +7,10 @@ not that a person sees or hears the right thing. Each check says how to
 run it and what should happen; tick it once it does, or note what did
 instead.
 
+## In-process iPad object drops (IOS-WK-85)
+
+In two iPad windows, long-press an object-only source, release on the matching target and verify object identity; drag outside or close the source and expect nothing. Check text/URL drops and short local reorders separately.
+
 ## Remember the first scroll before a host URL load (IOS-WK-84)
 
 Scroll the first site, type a second origin, go Back and compare the same marker. Test both scriptless and standard restoration and retain the manual opt-out and navigation veto checks.

@@ -116,6 +116,15 @@ $target = new Headless(
 );
 $source->frame();
 $target->frame();
+same([], $source->rt->objectDragRegions(), 'published data is not a local-only source');
+$isolated = new Headless(static fn(Context $c) => $c->drag($c->box(44, 44, 0xff0000), $value), 90, 90);
+$isolated->frame();
+[$node, $flag, , , , , $identity] = $isolated->rt->objectDragRegions()[0];
+same(4, $flag, 'local object drag');
+same(spl_object_id($value), $identity, 'opaque identity');
+same($value, $isolated->rt->objectDragValue($node), 'source lookup');
+same(null, $isolated->rt->objectDragValue(-1), 'unknown node');
+same(8, $target->rt->objectDragRegions()[0][1], 'local object target');
 beginNativeDrag($source);
 same($value, $source->dataDrag['local'], 'the host drags the value');
 $d = new DataDragEvent(new Offer([Format::TEXT], Operation::COPY));

@@ -659,7 +659,8 @@ final class Window implements Platform\Window
         $this->paintOver();
         $this->placeMaterials();
         $this->placeToolbarButtons();
-        $regions = $this->w->runtime?->textDropRegions() ?? [];
+        $rt = $this->w->runtime;
+        $regions = $rt ? [...$rt->textDropRegions(), ...$rt->objectDragRegions()] : [];
         if ($regions !== $this->dropRegions) {
             $this->dropRegions = $regions;
             iOS::ffi()->myphp_ios_drop_regions(json_encode($regions, JSON_THROW_ON_ERROR), ++$this->dropRevision);
@@ -1048,6 +1049,25 @@ final class Window implements Platform\Window
     private function acceptDrop(string $payload): void
     {
         [$revision, $x, $y, $kind, $value] = json_decode($payload, true, 3, JSON_THROW_ON_ERROR);
+        if ($kind === 8 && $revision === $this->dropRevision && is_array($value)) {
+            [$origin, $version, $node, $identity] = $value;
+            $source = self::$instances[$origin] ?? null;
+            if (!$source || $source === $this || $source->dropRevision !== $version) {
+                return;
+            }
+            $object = $source->w->runtime?->objectDragValue($node);
+            if ($object && spl_object_id($object) === $identity) {
+                $event = new \MyPHP\UI\DataDragEvent(new \MyPHP\Transfer\Offer(
+                    [\MyPHP\Transfer\Format::DRAG_SESSION],
+                    \MyPHP\Transfer\Operation::COPY,
+                ));
+                // A UIKit localObject has no external DataDrag session to resolve.
+                $event->local = $object;
+                $rt = $this->w->runtime;
+                $rt->dataDrop($x / $rt->frameZoom, $y / $rt->frameZoom, $event);
+            }
+            return;
+        }
         if (
             !$this->dropRegions
             || $revision !== $this->dropRevision

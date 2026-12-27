@@ -10452,6 +10452,10 @@ policy: test the predicate separately and still require real redirect and
 attachment checks before qualifying websites. No app bundle or TLS trust
 exceptions are part of the test.
 
+## In-process iPad object drops (IOS-WK-85)
+
+UIKit holds only a marker. PHP resolves the live object in the source runtime, checks node and revision and dispatches an ordinary local value event. Native sessions are app-restricted and do not grant access to the object through the pasteboard.
+
 ## Remember the first scroll before a host URL load (IOS-WK-84)
 
 WebKit may cache the live document before saving the final scroll. Traversal and reload already recorded offsets, but the preceding host-initiated load did not. Use the same weak history-item map and opt-out-aware, event-driven correction. Only a settled isolated current HTTPS item can seed it. Do not change history permissions, site script policy or how fresh responses are handled. A 383 pt keyboard-only height change is not text reflow: preserve the top line when width, zoom and document size are unchanged. Clamp to the new bottom; keep relative reading center for actual reflow. When the DOM reports zero on this expansion and UIKit still carries the old offset, transition from observing size to observing offset. Apply once at the top or discard the observer on interaction, replacement or expiry. For identical wrapping, also recognize the exact old-center displacement the iPadOS 27.2 scriptless probe supplied (640 − (480 − 320)/2 = 560 pt); preserve other nonzero adjustments.
