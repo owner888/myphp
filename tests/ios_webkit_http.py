@@ -3,6 +3,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import base64
 import json
+import os
 import plistlib
 import socket
 import subprocess
@@ -15,6 +16,7 @@ from email.parser import BytesParser
 
 work = Path(sys.argv[1])
 device = sys.argv[2]
+production_deadline = os.environ.get('MYPHP_TEST_DOWNLOAD_DEADLINE') == '1'
 documents = ('/control', '/restricted', '/filtered', '/baseline', '/selective')
 requests = []
 host_requests = []
@@ -208,7 +210,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.end_headers()
                 self.wfile.write(b'x' * 262144)
             # Never finish. Wait for WebKit to close the connection.
-            self.connection.settimeout(12)
+            self.connection.settimeout(40 if production_deadline else 12)
             try:
                 self.connection.recv(1)
             except ConnectionResetError:
@@ -494,8 +496,9 @@ with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as origin, ThreadingHTTPServ
                     (a, '/sign-out', True), (a, '/account', False), (a, '/account', False)] + flows:
         sys.exit(f'unexpected account requests: {requests}')
     requests.clear()
-    subprocess.run([*sys.argv[3:], '-I', work, '-framework', 'BackgroundTasks', 'tests/ios_webkit_download.m', '-o', work / 'export'], check=True)
-    subprocess.run(['xcrun', 'simctl', 'spawn', device, work / 'export', str(a)], check=True, timeout=55)
+    flags = ['-DMYPHP_TEST_DOWNLOAD_DEADLINE=1'] if production_deadline else []
+    subprocess.run([*sys.argv[3:], '-I', work, '-framework', 'BackgroundTasks', *flags, 'tests/ios_webkit_download.m', '-o', work / 'export'], check=True)
+    subprocess.run(['xcrun', 'simctl', 'spawn', device, work / 'export', str(a)], check=True, timeout=115 if production_deadline else 55)
     expected = [(a, path) for path in ('/upload-form', '/export', '/export-cancel', '/export-hop',
                 '/export-local', '/export-next', '/export-final', '/export-foreign', *(['/export-loop'] * 4), '/export-invalid', '/export-big', '/export-no-headers', '/export-stalled', '/export-large', '/export-continued', '/export-stream')]
     for path in ('/range-ok', '/range-change', '/range-ignored', '/range-wrong', '/range-cancel', '/range-io'):

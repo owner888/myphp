@@ -10452,6 +10452,10 @@ policy: test the predicate separately and still require real redirect and
 attachment checks before qualifying websites. No app bundle or TLS trust
 exceptions are part of the test.
 
+## Exercise the real WebKit download inactivity interval (IOS-WK-91)
+
+IOS-WK-88 exercises a one-second subclass limit to keep the regular suite fast. A separate opt-in omits that override and keeps the two loopback connections open past the production interval. Measure monotonic elapsed time until the terminal callback, bounded by five seconds over the selected deadline. Check failure, staging removal, quota release, lack of replay and the entire request list. This cannot distinguish a WebKit transport timeout from the owner timer at the same interval. The app, ordinary callback waits and runtime archive are unchanged.
+
 ## Enable longer simulator WebKit fixtures explicitly (IOS-WK-90)
 
 The simulator CLI host stopped every Embed task at 15 seconds, before an application minute timer could fire. Only MYPHP_TEST_LONG_WEBKIT=1 selects a bounded 110-second test watchdog. The default deadline, four-second object-release check, input policies, launcher and runtime archive are unchanged. Never set this on ordinary short tests to conceal hangs.

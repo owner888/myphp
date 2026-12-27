@@ -7,6 +7,10 @@ not that a person sees or hears the right thing. Each check says how to
 run it and what should happen; tick it once it does, or note what did
 instead.
 
+## Exercise the real WebKit download inactivity interval (IOS-WK-91)
+
+Run `MYPHP_TEST_DOWNLOAD_DEADLINE=1 bash scripts/check-ios-webkit.sh <iPad-simulator-UDID>` (append `--ios26` on 26.0). Expect `limit 30 s` for the silent headers and stalled body, followed by the 256 MiB and Range cases. Repeat without the variable and expect `limit 1 s` for the same two cases. Use only the loopback test harness; these are not Files or background-suspension tests.
+
 ## Enable longer simulator WebKit fixtures explicitly (IOS-WK-90)
 
 Use an explicit simulator UDID with `scripts/check-ios-webkit.sh`. Run a short Embed fixture normally and check the 15-second watchdog, then an idle-tick or capacity fixture with `SIMCTL_CHILD_MYPHP_TEST_LONG_WEBKIT=1` and check the 110-second watchdog. Require final release of native objects on both paths. This setting does not modify download deadlines or production timers.

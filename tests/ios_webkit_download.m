@@ -48,9 +48,11 @@ static void untilLine(int line, BOOL (^ready)(void)) {
 @property(nonatomic) int grants, releases;
 @end
 @implementation ExportAudit
+#ifndef MYPHP_TEST_DOWNLOAD_DEADLINE
 - (NSTimeInterval)inactivityLimit {
     return [self.target.path isEqual:@"/export-no-headers"] || [self.target.path isEqual:@"/export-stalled"] ? 1 : [super inactivityLimit];
 }
+#endif
 - (long long)segmentProgress:(long long)reported {
     // Model a coalesced last progress update on both sides of the first pause.
     if ([self.target.path isEqual:@"/range-ok"]) reported = MIN(reported, 249856);
@@ -307,6 +309,7 @@ int main(int argc, char **argv) { @autoreleasepool {
         until(^BOOL{ return offer != nil; });
         check([offer hasSuffix:path] && !nav.download, @"offer only");
         NSLog(@"checking transfer: %@", path);
+        double start = NSProcessInfo.processInfo.systemUptime;
         [nav downloadURL:offer inView:view];
         if (web_continue_download && [path isEqual:@"/export-large"]) {
             until(^BOOL{ return nav.download.deferredFinish || result; });
@@ -319,11 +322,15 @@ int main(int argc, char **argv) { @autoreleasepool {
             if (body) until(^BOOL{ return received > 0 || result; });
             NSURL *directory = nav.download.file.URLByDeletingLastPathComponent;
             check(!result && (body ? received > 0 && directory : !directory), @"stall phase");
-            NSDate *limit = [NSDate dateWithTimeIntervalSinceNow:5];
-            until(^BOOL{ return result != nil || limit.timeIntervalSinceNow <= 0; });
+            // Wait on the result, not a fixed sleep. Keep all other callback deadlines unchanged.
+            NSTimeInterval deadline = [nav.download inactivityLimit];
+            while (!result && NSProcessInfo.processInfo.systemUptime - start < deadline + 5)
+                CFRunLoopRunInMode(kCFRunLoopDefaultMode, .01, true);
+            double elapsed = NSProcessInfo.processInfo.systemUptime - start;
+            check(elapsed >= deadline - .1 && elapsed < deadline + 5, @"stall elapsed outside deadline");
             check([result isEqual:@"fail"] && !nav.download && !web_export_reserved &&
                 (!directory || ![NSFileManager.defaultManager fileExistsAtPath:directory.path]), @"idle transfer released");
-            NSLog(@"PASS: %@ retired without receipt", path);
+            NSLog(@"PASS: %@ retired without receipt after %.2f s (limit %.0f s)", path, elapsed, deadline);
         }
         until(^BOOL{ return result != nil; });
         if ([path isEqual:@"/export-big"]) check(total == -1, @"reject over cap before selecting destination");
