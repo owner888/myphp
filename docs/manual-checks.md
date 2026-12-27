@@ -7,6 +7,10 @@ not that a person sees or hears the right thing. Each check says how to
 run it and what should happen; tick it once it does, or note what did
 instead.
 
+## UIKit memory warning (IOS-WK-72)
+
+Register an App memory listener, simulate a warning on the simulator, verify a Warning callback and release of disposable views. Remove it and repeat. Device jetsam and timing remain separate checks.
+
 ## Study pages and screenshots
 
 - [ ] Capture long `ScrollView` / `LazyVStack` question pages with vertical plain inputs and `onBack`, with and without `--no-jit`; record PHP build, first blocked stack and page if the JIT stall returns. Compare `--delay 0.5` on continuous animation with a regular idle capture.

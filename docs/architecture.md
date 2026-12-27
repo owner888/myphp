@@ -10452,6 +10452,10 @@ policy: test the predicate separately and still require real redirect and
 attachment checks before qualifying websites. No app bundle or TLS trust
 exceptions are part of the test.
 
+## UIKit memory warnings (IOS-WK-72)
+
+Use the existing launcher flag and wake, not a macOS dispatch source. Drain native page events first so listeners see touches and transfers before releasing pages. `Warning` is an event, not an estimate of free RAM. Preserve cache trimming and report no synthetic recovery.
+
 ## Bounded provider-local consent steps (IOS-WK-71)
 
 After a provider-local POST commits another document at the same origin,

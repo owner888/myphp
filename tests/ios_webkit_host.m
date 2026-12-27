@@ -4,6 +4,13 @@
 #include "../src/Platform/iOS/launcher/main.m"
 #undef main
 
+// Simulate delegate delivery only, never force system-wide memory pressure.
+void fixture_memory_warning(void) {
+    MyphpAppDelegate *delegate = [MyphpAppDelegate new];
+    UIApplication *unused = nil;
+    [delegate applicationDidReceiveMemoryWarning:unused];
+}
+
 // Report the actual OS and compiled launcher capability independently.
 int fixture_ios_major(void) {
     return (int)NSProcessInfo.processInfo.operatingSystemVersion.majorVersion;

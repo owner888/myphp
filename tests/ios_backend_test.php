@@ -409,6 +409,15 @@ use MyPHP\UI\{Content, TextState};
         'paused Metal views update both direct-draw layers on UIKit relayout',
     );
     $iosBackendSrc = (string) file_get_contents(__DIR__ . '/../src/Platform/iOS/Backend.php');
+    check(
+        str_contains($mainM, 'applicationDidReceiveMemoryWarning:')
+        && str_contains($iosBackendSrc, 'App::memoryPressureChanged(\MyPHP\MemoryPressure::Warning)')
+        && strpos($iosBackendSrc, 'myphp_ios_poll_page_event') < strpos(
+            $iosBackendSrc,
+            'myphp_ios_poll_memory_warning',
+        ),
+        'UIKit warnings reach memory observers after pending page events',
+    );
     $appSrc = (string) file_get_contents(__DIR__ . '/../src/App.php');
     $curlLoopSrc = (string) file_get_contents(__DIR__ . '/../src/Native/CurlLoop.php');
     $dateInputDoc = (string) file_get_contents(__DIR__ . '/../docs/ui/date-input.md');

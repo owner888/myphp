@@ -116,11 +116,6 @@ final class Backend implements Platform\Backend
         if ($f->myphp_ios_poll_locale_changed() > 0) {
             $this->h->localeChanged();
         }
-        if ($f->myphp_ios_poll_memory_warning() > 0) {
-            \MyPHP\UI\Declarative\AsyncImage::clearCache();
-            gc_collect_cycles();
-            gc_mem_caches();
-        }
         if ($f->myphp_ios_poll_network_changed() > 0 && $this->network !== null && $this->network->watching) {
             $this->h->networkChanged($this->network->status());
         }
@@ -132,6 +127,14 @@ final class Backend implements Platform\Backend
             $msgStr = \FFI::string($msg);
             $f->myphp_ios_free_web_message($msg);
             Page::dispatch((int) $pageId->cdata, (bool) $native->cdata, $msgStr);
+        }
+
+        // Apply queued page interactions before an observer decides what to release.
+        if ($f->myphp_ios_poll_memory_warning() > 0) {
+            \MyPHP\UI\Declarative\AsyncImage::clearCache();
+            \MyPHP\App::memoryPressureChanged(\MyPHP\MemoryPressure::Warning);
+            gc_collect_cycles();
+            gc_mem_caches();
         }
 
         while (($generation = $f->myphp_ios_poll_activity()) > 0) {

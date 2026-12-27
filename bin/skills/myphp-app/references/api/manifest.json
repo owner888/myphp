@@ -54,7 +54,7 @@
         "UIBackgroundTaskIdentifier": "MyPHP\\UIBackgroundTaskIdentifier"
     },
     "source_sha256": {
-        "src/App.php": "827cad7abf91bf75f092780314c0f9efbb5090735169354464670520d1726a70",
+        "src/App.php": "1e6cae9ffdfe1889aad769575a2270108afa33bdb31c49a39ecd74e78c3708fd",
         "src/BGAppRefreshTask.php": "84396d2d4cdc6166e4fd568c5a89da84f106ef97fb41bd7fe39215969c5f5a32",
         "src/BGAppRefreshTaskRequest.php": "9cc8a8a2cc3303530168183b553648eb31fa238497d9e634fe29941ca0bc250e",
         "src/BGProcessingTask.php": "07b2954d26805ff221a2409a547698012ab03574d4831309e8a4a956be6aef18",
