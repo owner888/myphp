@@ -1302,6 +1302,20 @@ final class Page
         $this->web->evaluate('window.__myphp && window.__myphp.stopFind()');
     }
 
+    /** Snapshot the committed HTTPS page's certificate chain, leaf first, on isolated iOS 18+ WebKit.
+     * Subject summaries are display text, validity dates are Unix seconds, fingerprints uppercase hex.
+     * Empty if unavailable or unsupported. Not a trust decision; never use this to bypass TLS checks.
+     * @return list<array{subject:string,sha256:string,notBefore:int,notAfter:int}>
+     */
+    public function certificateChain(): array
+    {
+        return (
+            !$this->destroyed && $this->untrusted && $this->web instanceof Platform\iOS\Page
+                ? $this->web->certificateChain()
+                : []
+        );
+    }
+
     /** Isolated iOS WebKit: current document's camera and microphone prompt preferences.
      * Null when unavailable. Neither choice grants access.
      * @return array{context:int,camera:bool,microphone:bool}|null

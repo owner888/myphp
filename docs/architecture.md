@@ -10452,6 +10452,10 @@ policy: test the predicate separately and still require real redirect and
 attachment checks before qualifying websites. No app bundle or TLS trust
 exceptions are part of the test.
 
+## Read the current HTTPS certificate chain (IOS-WK-86)
+
+Use the existing WKWebView serverTrust, committed URL, isolated-page and load guards, SecTrustCopyCertificateChain and Security date APIs. The host hashes bounded DER and returns metadata only. No new trust delegate or credential handling. Launcher rebuild, not Embed.
+
 ## In-process iPad object drops (IOS-WK-85)
 
 UIKit holds only a marker. PHP resolves the live object in the source runtime, checks node and revision and dispatches an ordinary local value event. Native sessions are app-restricted and do not grant access to the object through the pasteboard.

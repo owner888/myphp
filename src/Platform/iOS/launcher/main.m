@@ -3,6 +3,8 @@
 #import <MetalKit/MetalKit.h>
 #import <UserNotifications/UserNotifications.h>
 #import <Network/Network.h>
+#import <Security/Security.h>
+#import <CommonCrypto/CommonDigest.h>
 #import "WebNavigation.h"
 #import "WebContinuation.h"
 #import "WebRules.h"
@@ -1495,6 +1497,39 @@ void myphp_ios_stop_capture(int page_id, int kind) {
     if (!nav.isolated || (kind != 0 && kind != 1)) return;
     nav.mediaPrompts &= ~(1 << kind);
     [nav stopBlockedCapture];
+}
+
+// A snapshot of WebKit's current trust, never a new connection or an exception.
+char *myphp_ios_certificate_chain(int page_id, const char *address) {
+    if (@available(iOS 18.0, *)) {
+        WKWebView *view = g_webviews[@(page_id)];
+        MyphpWebNavigation *nav = g_navigation[@(page_id)];
+        if (!address || !view || !nav.isolated || nav.terminated || nav.pending || nav.provisional ||
+            nav.starting || view.loading || !view.hasOnlySecureContent || !nav.secureContent.boolValue ||
+            ![nav.committed isEqual:view.URL] || ![view.URL.absoluteString isEqualToString:@(address)] ||
+            ![view.URL.scheme.lowercaseString isEqual:@"https"] || !view.serverTrust) return NULL;
+        NSArray *chain = CFBridgingRelease(SecTrustCopyCertificateChain(view.serverTrust));
+        if (chain.count == 0 || chain.count > 16) return NULL;
+        NSMutableArray *result = [NSMutableArray arrayWithCapacity:chain.count];
+        for (id item in chain) {
+            SecCertificateRef cert = (__bridge SecCertificateRef)item;
+            NSData *der = CFBridgingRelease(SecCertificateCopyData(cert));
+            NSDate *start = CFBridgingRelease(SecCertificateCopyNotValidBeforeDate(cert));
+            NSDate *end = CFBridgingRelease(SecCertificateCopyNotValidAfterDate(cert));
+            NSString *subject = CFBridgingRelease(SecCertificateCopySubjectSummary(cert));
+            if (!der.length || der.length > 1048576 || !start || !end || subject.length > 2048) return NULL;
+            unsigned char digest[CC_SHA256_DIGEST_LENGTH];
+            CC_SHA256(der.bytes, (CC_LONG)der.length, digest);
+            NSMutableString *hex = [NSMutableString stringWithCapacity:64];
+            for (unsigned int i = 0; i < sizeof(digest); i++) [hex appendFormat:@"%02X", digest[i]];
+            [result addObject:@{@"subject":subject ?: @"", @"sha256":hex,
+                @"notBefore":@((long long)start.timeIntervalSince1970),
+                @"notAfter":@((long long)end.timeIntervalSince1970)}];
+        }
+        NSData *json = [NSJSONSerialization dataWithJSONObject:result options:0 error:nil];
+        return json ? strdup([[NSString alloc] initWithData:json encoding:NSUTF8StringEncoding].UTF8String) : NULL;
+    }
+    return NULL;
 }
 
 int myphp_ios_media_context(int page_id, const char *address, int *policy) {

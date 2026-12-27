@@ -190,6 +190,7 @@ int myphp_ios_poll_memory_warning(void);
             int myphp_ios_cancel_download(int page_id, int identifier);
             int myphp_ios_control_download(int page_id, int identifier, int resume);
             int myphp_ios_defer_download(int page_id, int identifier);
+            char *myphp_ios_certificate_chain(int page_id, const char *address);
             int myphp_ios_media_context(int page_id, const char *address, int *policy);
             int myphp_ios_change_media(int page_id, int context, int policy);
             void myphp_ios_stop_capture(int page_id, int kind);

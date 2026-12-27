@@ -154,6 +154,7 @@ try {
     WebKit::dispatch(42, true, $forged);
     same([['IPC', $forged]], $events, 'document JSON is never native; isolated IPC and destroyed IDs are ignored');
     same('', $page->url(), 'no provisional address reported');
+    same([], $page->certificateChain(), 'no certificate for a provisional page');
     $events = [];
     $removePress = $page->on('mouseDown', fn() => $log('pressed'));
     $frontend->on('mouseDown', fn() => $log('unexpected frontend press'));

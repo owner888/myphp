@@ -399,6 +399,29 @@ final class Page implements Platform\Page
         }
     }
 
+    public function certificateChain(): array
+    {
+        if (
+            !$this->isolated
+            || $this->closed
+            || $this->terminated
+            || $this->loading
+            || !str_starts_with($this->url, 'https://')
+        ) {
+            return [];
+        }
+        $ffi = iOS::ffi();
+        $ptr = $ffi->myphp_ios_certificate_chain($this->id, $this->url);
+        if ($ptr === null) {
+            return [];
+        }
+        try {
+            return json_decode(\FFI::string($ptr), true, 4, JSON_THROW_ON_ERROR);
+        } finally {
+            $ffi->myphp_ios_free_string($ptr);
+        }
+    }
+
     public function mediaCapturePrompts(): ?array
     {
         if (

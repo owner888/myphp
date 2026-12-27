@@ -249,6 +249,8 @@ An isolated iPad address load now also captures the outgoing history entry’s g
 
 On iPad use `draggable(value: $object)` without public data and `dropDestination(for: YourClass::class, action: ...)` for a long-press transfer to another connected window. Keep the object stable until delivery. No URL or bytes are exported. The receiver must check ownership, eligibility and whether to move the underlying resource.
 
+On isolated iOS 18+ WebKit, `Page::certificateChain()` returns display metadata for the committed HTTPS chain, leaf first (`subject`, `sha256` uppercase hex, `notBefore` / `notAfter` Unix seconds). Empty means unavailable, including a cached page without a trust object. Inspect after load, discard on navigation and never use it to grant a TLS exception.
+
 ## Embedded WKWebView on iOS and iPadOS
 
 Keep the `WebView` in state. `goBack()`, `goForward()`, `reload()`,

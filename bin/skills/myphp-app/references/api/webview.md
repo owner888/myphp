@@ -112,6 +112,7 @@ The web page a window shows: what it loads, the scripts it runs, its developer t
 - `public function capture(): string;` — A PNG of the page as it shows.
 - `public function captureState(CaptureKind $kind): CaptureState;`
 - `public function captureToFile(string $path): bool;` — Captures the live page surface to a PNG file at $path (Chromium).
+- `public function certificateChain(): array;`
 - `public function clearCookies(string $url = ''): bool;` — Clears cookies for a single URL/origin or the entire RequestContext when $url is empty (Chromium).
 - `public function clearSiteData(string $url, Closure $completion): void;`
 - `public function closeDevTools(): void;`
