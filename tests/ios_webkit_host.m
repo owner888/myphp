@@ -275,7 +275,11 @@ int main(void) { @autoreleasepool {
             if (!phone_callback) CFRunLoopStop(CFRunLoopGetMain());
         });
     CFRunLoopAddObserver(CFRunLoopGetMain(), end, kCFRunLoopDefaultMode);
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 15*NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+    // Opt in only for fixtures that outlast the default (e.g. one real minute timer).
+    BOOL extended = [NSProcessInfo.processInfo.environment[@"MYPHP_TEST_LONG_WEBKIT"] isEqual:@"1"];
+    int64_t seconds = extended ? 110 : 15;
+    NSLog(@"Embed fixture watchdog: %lld seconds", seconds);
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, seconds * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
         NSLog(@"FAIL: PHP fixture timed out"); exit(1);
     });
     @autoreleasepool { CFRunLoopRun(); }

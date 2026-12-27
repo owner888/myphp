@@ -203,6 +203,7 @@ UI-DRAG-01 / AGC-271: Use the final tracked lift position on touch releases, not
 UI-POPOVER-01 / AGC-267: in-window touch popover; verified opening,
 outside dismissal and private workspace round-trip on 26.0 and 27.2.
 
+IOS-WK-90 / AGC-381: Enable longer simulator WebKit fixtures explicitly. Test host only; explicit long mode for the minute timer and sequential workspace probes. No new application API.
 IOS-WK-89 / AGC-377: Discard unread WebKit messages when a page is destroyed. 26.0/27.2 mixed queue, survivor order, append after tail retirement, late rejection and immediate-close Embed passed. No device pressure claim.
 IOS-WK-88 / AGC-374: Release stalled WebKit transfers. Both simulators failed the new silent-header fixture before the guard. Both now release silent headers and stalled 256 KiB prefixes and accept the next transfer. Prior intermittent result timeout not reproduced in isolated fast transfers.
 IOS-WK-87 / AGC-373: Measure the staged Range prefix. 26.0 trace: reported 249856 with 262144 staged. Capped progress reproduced on both versions before the fix; both passed exact two-pause and byte tests after. Fragment stress 10/10 on 26.0, 9/10 on 27.2 (one timeout before the Range cases).

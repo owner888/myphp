@@ -7,6 +7,10 @@ not that a person sees or hears the right thing. Each check says how to
 run it and what should happen; tick it once it does, or note what did
 instead.
 
+## Enable longer simulator WebKit fixtures explicitly (IOS-WK-90)
+
+Use an explicit simulator UDID with `scripts/check-ios-webkit.sh`. Run a short Embed fixture normally and check the 15-second watchdog, then an idle-tick or capacity fixture with `SIMCTL_CHILD_MYPHP_TEST_LONG_WEBKIT=1` and check the 110-second watchdog. Require final release of native objects on both paths. This setting does not modify download deadlines or production timers.
+
 ## Discard unread WebKit messages when a page is destroyed (IOS-WK-89)
 
 Use the signed simulator preview with repeated creation, dismissal and wake. On the Embed host require the mixed queue check, normal teardown and an immediate stop with newly queued page operations. Check late callbacks, survivor order and process recovery separately.
