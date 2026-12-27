@@ -707,6 +707,33 @@ final class Page implements Platform\Page
         );
     }
 
+    public function viewportThumbnail(string $confirmedURL): ?string
+    {
+        if (
+            !$this->isolated
+            || $this->closed
+            || $this->terminated
+            || $confirmedURL !== $this->url
+            || !str_starts_with($confirmedURL, 'https://')
+            || str_contains($confirmedURL, "\0")
+        ) {
+            return null;
+        }
+        \MyPHP\RunLoop::task();
+        $callId = self::$nextCallId++;
+        $generation = $this->processGeneration;
+        if (!iOS::ffi()->myphp_ios_thumbnail($this->id, $confirmedURL, $callId)) {
+            return null;
+        }
+        $jpeg = null;
+        $this->awaitReply($callId, $generation, static function (?string $value, ?string $error) use (&$jpeg): void {
+            if ($error === null && $value && strlen($value) <= 131072) {
+                $jpeg = base64_decode($value, true) ?: null;
+            }
+        });
+        return $jpeg;
+    }
+
     private function awaitReply(int $callId, int $generation, Closure $done): void
     {
         $f = iOS::ffi();

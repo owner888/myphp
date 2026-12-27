@@ -1169,6 +1169,14 @@ final class Page
         }
     }
 
+    /** Small viewport JPEG for a confirmed visible isolated iOS page, or null. Treat as sensitive. */
+    public function viewportThumbnail(string $confirmedURL): ?string
+    {
+        return !$this->destroyed && $this->web instanceof Platform\iOS\Page
+            ? $this->web->viewportThumbnail($confirmedURL)
+            : null;
+    }
+
     /** Visible main-frame reading text for the confirmed isolated iOS page, or [] when unavailable.
      * @return list<string> Untrusted plain text, never markup. */
     public function articleParagraphs(string $confirmedURL): array

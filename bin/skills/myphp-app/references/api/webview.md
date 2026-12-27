@@ -180,6 +180,7 @@ The web page a window shows: what it loads, the scripts it runs, its developer t
 - `public function topColor(): ?int;`
 - `public function url(): string;` — The URL of the page shown, '' before any; about:blank for HTML loaded without a base URL.
 - `public function userAgent(): string;`
+- `public function viewportThumbnail(string $confirmedURL): ?string;` — Small viewport JPEG for a confirmed visible isolated iOS page, or null. Treat as sensitive.
 - `public function webView(): ?WebView;` — The web view whose page this is, null for a window's.
 - `public function websiteDataRecords(): array;` — Isolated iOS WebKit: the current store's DNS groups, not individual origins or cookie values.
 - `public function window(): Window;` — The window that shows the page: for a web view's, the window it is in.

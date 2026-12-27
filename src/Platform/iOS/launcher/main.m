@@ -1625,6 +1625,32 @@ static void push_eval_result(int page_id, int call_id, const char *val, const ch
     request_update();
 }
 
+// The top of the visible viewport only; never draw another view or background page.
+int myphp_ios_thumbnail(int page_id, const char *target, int call_id) {
+    MyphpWebNavigation *nav = g_navigation[@(page_id)];
+    WKWebView *view = g_webviews[@(page_id)];
+    if (!target || ![nav.address isEqual:@(target)] || ![nav secureFileContext:view] || view.loading) return 0;
+    CGRect rect = view.bounds;
+    if (CGRectIsEmpty(rect)) return 0;
+    rect.size.height = MIN(rect.size.height, rect.size.width * 0.65);
+    WKSnapshotConfiguration *config = [WKSnapshotConfiguration new];
+    config.rect = rect;
+    config.snapshotWidth = @(MIN(rect.size.width, 320.0 / MAX(1, view.traitCollection.displayScale)));
+    NSUInteger generation = nav.processGeneration, document = nav.linkGeneration;
+    NSString *address = nav.address;
+    [view takeSnapshotWithConfiguration:config completionHandler:^(UIImage *image, NSError *error) {
+        MyphpWebNavigation *live = g_navigation[@(page_id)];
+        if (!live || live.processGeneration != generation) return;
+        BOOL valid = !error && image.CGImage && CGImageGetWidth(image.CGImage) <= 322
+            && CGImageGetHeight(image.CGImage) <= 212 && live == nav && live.linkGeneration == document
+            && [live.address isEqual:address] && !view.loading && [live secureFileContext:view];
+        NSData *jpg = valid ? UIImageJPEGRepresentation(image, 0.8) : nil;
+        NSString *value = jpg.length && jpg.length <= 98304 ? [jpg base64EncodedStringWithOptions:0] : @"";
+        push_eval_result(page_id, call_id, value.UTF8String, NULL);
+    }];
+    return 1;
+}
+
 // One read-only client-world operation, not page script, IPC or HTML replay.
 int myphp_ios_article(int page_id, const char *target, int call_id) {
     MyphpWebNavigation *nav = g_navigation[@(page_id)];

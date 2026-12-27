@@ -10452,6 +10452,10 @@ policy: test the predicate separately and still require real redirect and
 attachment checks before qualifying websites. No app bundle or TLS trust
 exceptions are part of the test.
 
+## Visible page thumbnails (IOS-WK-77)
+
+Use WKWebView takeSnapshotWithConfiguration, never capture the window. Limit to the upper viewport, 320 px target and 96 KiB JPEG. Reuse the asynchronous reply queue, not a JavaScript bridge. No on-disk cache.
+
 ## Isolated page reading text (IOS-WK-76)
 
 Use a fixed, read-only main-frame DOM query in the isolated client world without changing page script preferences. Exclude hidden elements, controls, editing, navigation and subframe content. Refuse oversized documents (512 paragraphs or 96 Ki UTF-16 text). Treat results only as text. Check URL, trust, process and document generation before delivery and reuse the existing async result ownership.
