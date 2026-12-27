@@ -51,3 +51,28 @@ same(
     )),
     'at the card\'s corner, rounded less: the card\'s mask, which cuts more there',
 );
+
+same(
+    [88.0, 44.0],
+    $masked(fn($probe) => $probe()->frame(width: 88, height: 88)->clipShape(Circle())
+        ->frame(width: 100, height: 100)->clipShape(Circle())),
+    'inset concentric circles keep the inner arc',
+);
+same(
+    [184.0, 8.0],
+    $masked(fn($probe) => $card(\Alignment::center,
+        $probe()->frame(width: 184, height: 184)->clipShape(RoundedRectangle(cornerRadius: 8)))),
+    'a padded card keeps its concentric inner corners',
+);
+same(
+    [188.0, 4.0],
+    $masked(fn($probe) => $card(\Alignment::center,
+        $probe()->frame(width: 188, height: 188)->clipShape(RoundedRectangle(cornerRadius: 4)))),
+    'nonconcentric arcs are still contained',
+);
+same(
+    [200.0, 16.0],
+    $masked(fn($probe) => $card(\Alignment::center,
+        $probe()->frame(width: 196, height: 196)->clipShape(RoundedRectangle(cornerRadius: 4)))),
+    'an intersecting arc must not replace the outer clip',
+);

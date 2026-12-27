@@ -1,5 +1,7 @@
 # Menu
 
+`Menu` or `contextMenu` can be the only interactive view in a retained closure. For example, `VStack()(fn() => Menu('Options', label: Text('Open'))(Button('One')))` does not need a separate button to receive input.
+
 A `Menu` is a button that opens its content as a menu, as SwiftUI's:
 `Button`s, `Toggle`s (checked items), `Picker`s (their choices inline, the
 chosen one checked), `Divider`s, `Section`s (a header over their items) and

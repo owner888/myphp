@@ -446,7 +446,6 @@ trait RuntimeMemo
             || isset($adds['steppers'])
             || isset($adds['fields'])
             || isset($adds['draggables'])
-            || isset($adds['menuNodes'])
             || isset($adds['toggles']);
         $this->memos[$id] = [
             'deps' => $deps,
@@ -538,6 +537,7 @@ trait RuntimeMemo
                 && (
                     isset($this->clickable[$id])
                     || isset($this->draggables[$id])
+                    || isset($this->menuNodes[$id])
                     || isset($this->lists[$id])
                     || isset($this->listRows[$id])
                     || isset($this->scrolls[$id])

@@ -406,6 +406,8 @@ final class Runtime
     private ?int $enterToggle = null;
     /** @var array<int, array{0: TextState, 1: float, 2: float, 3: float, 4: float, 5: float}> id => state, text x, text y, line h, size, inner width (text areas) */
     private array $fields = [];
+    /** @internal @var array<int, int> TextField id => its padding or frame, for hit testing only */
+    public array $fieldBoxes = [];
     /** @var array{0: int, 1: float, 2: float}|null Unfocused field pressed on a touch screen, awaiting release without scroll (cancelTouchPress clears it so scrolling over a field never pops the keyboard). */
     private ?array $pendingTouchField = null;
     /** @var array<int, Closure> the nodes taking their input as it comes (Node::handleInput), from last frame, and the one that took a press, which the pointer's moves and release go to wherever they are */
@@ -776,7 +778,7 @@ final class Runtime
                         && isset($this->menuNodes[$t])
                         && ($this->menuNodes[$t] & 2) !== 0
                     ) {
-                        $this->pressAt($e[1], $e[2]); // the focus as any press moves it, none inside what keeps it (Node::keepFocus), as the reference implementation's pointerDown
+                        $this->pressAt($e[1], $e[2], $t); // the focus as any press moves it, none inside what keeps it (Node::keepFocus), as the reference implementation's pointerDown
                         $this->openMenuButton($t); // a menu button's menu opens as it goes down, and takes the release
                         $this->menuRelease = true;
                         break;
@@ -799,7 +801,7 @@ final class Runtime
                         $this->touchPressAt = ($e[6] ?? hrtime(true)) / 1e9;
                     } // its pressed look waits (touchSettling)
                     $this->pressMods = ($e[5] ?? 0) & Key::MODIFIERS;
-                    $this->pressAt($e[1], $e[2], $e[4] < 2);
+                    $this->pressAt($e[1], $e[2], $t, $e[4] < 2);
                     if ($e[4] >= 2 && $this->focus !== null && isset($this->fields[$this->focus])) {
                         $this->fields[$this->focus][0]->{$e[4] === 2 ? 'selectWord' : 'selectLine'}(); // a double click takes the word, a triple the line
                     }
@@ -811,7 +813,7 @@ final class Runtime
                         }
                     }
                     $this->pointerPress = [
-                        'id' => $this->pressTarget($e[1], $e[2]),
+                        'id' => $t,
                         'track' => new DragTrack($e[6] ?? $this->now, $e[1], $e[2]),
                         'down' => true,
                         'released' => false,
@@ -1055,6 +1057,7 @@ final class Runtime
         $this->memoFrame($events);
         $this->dragScroll();
         $this->scrollTextSelection();
+        $this->fieldBoxes = [];
         $this->clickable = []; // this frame's build asks again
         $this->swipeActionsOf = [];
         $this->steppers = []; // the keys above used last frame's; this frame's build registers again
@@ -3549,31 +3552,37 @@ final class Runtime
         return $took || $e[0] === 'move' || $e[0] === 'drag' || $e[0] === 'up';
     }
 
-    /** A press at a point focuses the innermost focusable node under it, or nothing, as the reference implementation's pointerDown does before the node pressed hears of it. */
+    /** Focus before delivering a press directly to an input handler. */
     private function focusAt(float $x, float $y): void
     {
-        if ($this->keepsFocus($x, $y)) {
-            return;
-        }
-        $best = null;
-        $bestArea = INF;
-        foreach ($this->focusables as $fid) {
-            $r = $this->rects[$fid];
-            if ($this->under($fid, $x, $y) && ($r[2] * $r[3]) < $bestArea) {
-                $best = $fid;
-                $bestArea = $r[2] * $r[3];
-            }
-        }
-        if ($best !== null && $best !== $this->focus) {
+        $best = $this->focusCandidate($x, $y, $this->pressTarget($x, $y));
+        if (is_int($best) && $best !== $this->focus) {
             $this->focus = $best;
             $this->focusVisible = false;
         }
     }
 
-    /** Whether a press at a point leaves the focus where it is, being on a node that keeps it (Node::keepFocus). */
-    private function keepsFocus(float $x, float $y): bool
+    /** False preserves focus, null hits no control. A field above a background button wins in paint order. */
+    private function focusCandidate(float $x, float $y, ?int $top): int|false|null
     {
-        return array_any(array_keys($this->keepers), fn(int $id): bool => $this->under($id, $x, $y));
+        if ($top !== null && isset($this->fields[$top]) && !isset($this->disabledIds[$top])) {
+            return $top;
+        }
+        foreach ($this->keepers as $id => $_) {
+            if ($this->under($id, $x, $y)) {
+                return false;
+            }
+        }
+        $best = null;
+        $bestArea = INF;
+        foreach ($this->focusables as $id) {
+            $r = $this->rects[$id];
+            if ($this->under($id, $x, $y) && ($r[2] * $r[3]) < $bestArea) {
+                $best = $id;
+                $bestArea = $r[2] * $r[3];
+            }
+        }
+        return $best;
     }
 
     /**
@@ -3623,20 +3632,12 @@ final class Runtime
     }
 
     /** A left press: focuses the innermost field, button or list under it, placing the caret in a field. */
-    private function pressAt(float $x, float $y, bool $deferTouchField = false): void
+    private function pressAt(float $x, float $y, ?int $top, bool $deferTouchField = false): void
     {
         $this->pendingTouchField = null;
-        if ($this->keepsFocus($x, $y)) {
+        $best = $this->focusCandidate($x, $y, $top);
+        if ($best === false) {
             return;
-        }
-        $best = null;
-        $bestArea = INF;
-        foreach ($this->focusables as $id) {
-            $r = $this->rects[$id];
-            if ($this->under($id, $x, $y) && ($r[2] * $r[3]) < $bestArea) {
-                $best = $id;
-                $bestArea = $r[2] * $r[3];
-            }
         }
         if ($best === null) {
             if (
@@ -5002,6 +5003,13 @@ final class Runtime
             [$x, $y] = $inv->point($x, $y);
         }
         [$rx, $ry, $rw, $rh] = $r;
+        if (
+            isset($this->fieldBoxes[$id])
+            && ($x < $rx || $x >= $rx + $rw || $y < $ry || $y >= $ry + $rh)
+            && $this->under($this->fieldBoxes[$id], $wx, $wy)
+        ) {
+            return $this->withinClips($id, $wx, $wy);
+        }
         // On a touch screen, expand small interactive controls (buttons, switches, inputs, sliders, checkboxes)
         // invisibly up to 44x44 points (UIKit's pointInside hit slop) without changing their visual layout size,
         // unless another interactive sibling's actual rect already contains ($x, $y).

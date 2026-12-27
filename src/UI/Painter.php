@@ -391,9 +391,8 @@ final class Painter
     /**
      * Whether the rect x y w h, its corners rounded by $r (top left, top
      * right, bottom right, bottom left), lies wholly inside the rounded
-     * clip $outer (DisplayList::roundedMask): inside its rect, and out of
-     * each of its rounded corners' squares, or at that corner itself,
-     * rounded no less (a picture filling a card's top, clipped as it is).
+     * clip $outer (DisplayList::roundedMask): check its edges and each
+     * quarter circle against the corresponding outer arc.
      * @param array<int, mixed> $outer @param array{0: float, 1: float, 2: float, 3: float} $r
      */
     private static function insideRound(array $outer, float $x, float $y, float $w, float $h, array $r): bool
@@ -404,18 +403,18 @@ final class Painter
             return false;
         }
         $or = [$outer[4], $outer[5], -1.0 - $outer[6], $outer[7]]; // roundedMask keeps the bottom right one as -1 less it
-        $left = $x < ($ox + $e);
-        $top = $y < ($oy + $e);
-        $right = ($x + $w) > ($ox + $ow - $e);
-        $bottom = ($y + $h) > ($oy + $oh - $e); // at the outer's edges
-        $corners = [ // each: whether the rect reaches into the corner's square, and whether it is at the corner itself
-            [$x < ($ox + $or[0]) && $y < ($oy + $or[0]), $left && $top],
-            [($x + $w) > ($ox + $ow - $or[1]) && $y < ($oy + $or[1]), $right && $top],
-            [($x + $w) > ($ox + $ow - $or[2]) && ($y + $h) > ($oy + $oh - $or[2]), $right && $bottom],
-            [$x < ($ox + $or[3]) && ($y + $h) > ($oy + $oh - $or[3]), $left && $bottom],
-        ];
-        foreach ($corners as $k => [$reaches, $at]) {
-            if ($or[$k] > 0 && $reaches && !($at && $r[$k] >= ($or[$k] - $e))) {
+        $left = $x - $ox;
+        $top = $y - $oy;
+        $right = $ow - $w - $left;
+        $bottom = $oh - $h - $top;
+        foreach ($or as $k => $radius) {
+            // Erode the outer corner by the inner radius. The inner arc's
+            // center must be inside that smaller corner. Outside its quadrant
+            // only one straight edge (already checked above) constrains it.
+            $d = $radius - $r[$k];
+            $dx = $d - ($k === 0 || $k === 3 ? $left : $right);
+            $dy = $d - ($k < 2 ? $top : $bottom);
+            if ($d > 0 && $dx > 0 && $dy > 0 && $dx * $dx + $dy * $dy > ($d + $e) ** 2) {
                 return false;
             }
         }
@@ -653,10 +652,10 @@ final class Painter
             );
         if ($rounded) {
             $this->list->setMask(DisplayList::roundedMask($r[0], $r[1], $r[2], $r[3], [
-                $radius,
-                $radius,
-                $radius,
-                $radius,
+                $corner,
+                $corner,
+                $corner,
+                $corner,
             ]));
         }
         try {

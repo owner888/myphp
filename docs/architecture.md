@@ -4,6 +4,10 @@ Companion to AGENTS.md: the reasoning behind its rules, with the numbers. Histor
 
 The planned real-device frame profiler is tracked in the [device performance handoff](device-performance-handoff.md): reuse existing phase timers and device logs, but do not mistake CPU submission for GPU presentation.
 
+## Rounded containment and retained control hits
+
+A rounded clip may replace the outer mask only when contained. For each corner, subtract the inner radius from the outer radius and test the inner center against the reduced quarter circle, after checking the straight edges. The same rule works for a square inner corner. Retained menus need their interaction bit at record time, when menuNodes exists, not when the builder completes. Text fields associate only their explicit padding and frames with their existing edit node; reusing every focusTo link also captured token removal and form labels in testing. Both focus paths prefer the topmost field over a background keeper, while release still decides a deferred touch and caret layout remains in the field.
+
 ## Interactive page turns
 
 The old paged TabView built only the selection and ran a 30-point test on release. Instead a stationary clipped viewport declares a horizontal drag axis, so phone windows can give vertical moves to a scroll view. PageTurn tracks position in page widths from DragTrack, projects release velocity toward the exposed neighbor and uses MotionChannel to settle without crossing the target. Keep the selected page in flow and place just its visible neighbor alongside, with the same key before and after selection; dots stay outside. Record draggable nodes as interactive when collecting retained subtrees, including dotless pagers. A photo at minimum zoom no longer claims a pan it cannot use.

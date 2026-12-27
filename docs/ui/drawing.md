@@ -1,5 +1,7 @@
 # Drawing and Canvas
 
+Nested `clipShape` keeps the inner round mask when its arcs fit within the outer clip, including concentric circles and inset rounded images. Intersecting outlines still use the outer mask; this is not general mask intersection.
+
 ## Gradients and line caps
 
 `fill` and `stroke` accept linear, radial and angular gradients across path bounds. A `StrokeStyle` applies only to that draw; `CGLineCap` has `butt`, `round` and `square`. Without a style the path keeps its own caps.

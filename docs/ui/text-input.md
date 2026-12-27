@@ -1,5 +1,7 @@
 # Text input
 
+A `TextField` accepts taps throughout its padding and frame, including extra room from `minHeight`. The editing line still sets caret geometry. A button behind the field cannot prevent focus; a button over it remains tappable.
+
 `TextField(title, text:)`, `SecureField(title, text:)`, `SearchField(text:)`, and `TextEditor(text:)` bind directly to a `string` property, a `Binding`, or a reactive `State<string>`, as SwiftUI's, with full native IME composition, selection, undo/redo, clipboard shortcuts, and accessibility.
 
 ```php

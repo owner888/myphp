@@ -1587,7 +1587,7 @@ abstract class View
         // keeping its own size in it, placed by the frame's alignment (one that takes the room filling it); a padding
         // after one that paints the box goes on a box around it too.
         $layers = [[]];
-        $painted = $this instanceof TextField && $this->vertical;
+        $painted = $this instanceof TextField;
         foreach ($this->mods as $m) {
             if (
                 in_array($m[0], ['frame', 'overlay', 'search', 'find', 'direction'], true)
@@ -1659,6 +1659,12 @@ abstract class View
             };
             self::takeRoom($box, $at->axis, $flex); // a box around a view that takes the room takes it
             $this->apply($box, $mods, $at, $anim);
+            if ($this instanceof TextField && $node?->edit !== null && ($mods[0][0] === 'padding' || $mods[0][0] === 'frame')) {
+                $box->focusTo = $node;
+                if ($c->runtime !== null) {
+                    $c->runtime->fieldBoxes[$node->id] = $box->id;
+                }
+            }
             if (
                 $this instanceof Button
                 && count($box->kids) === 1
