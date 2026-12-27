@@ -292,6 +292,7 @@ What works today, macOS first (the rows name the version that brought them):
 | [Native math](docs/ui/markdown.md), [gradient text](docs/ui/text.md), [Canvas gradients and caps](docs/ui/drawing.md), [image phases and retries](docs/ui/image.md), Android symbols, phone layout fixes and [timed screenshots / JIT controls](docs/cli.md#myphp-screenshot). | v2.0.1 |
 | [Video playback](docs/ui/video.md): time boundaries, end notifications, custom controls, native full screen, URL assets, queues, loops, audio tracks, subtitles and system picture in picture on supported devices. | v2.0.0 |
 | [System-scheduled work on iOS and iPadOS](docs/ios.md#system-scheduled-work): register refresh and processing handlers before launch, set scheduling constraints, cancel pending work and report completion. |
+| [Paged tabs](docs/ui/tabs.md#swipe-between-pages) follow a horizontal drag and use release velocity to turn a page or spring back. |
 | [Fit photos](docs/ui/image.md) into a vertical stack or [ZoomableView](docs/ui/windows.md) and pinch on iOS, iPadOS or Android. Repackage with the updated launcher for [MagnifyGesture](docs/ui/input.md). |
 | [ScrollView](docs/ui/scroll.md) supports bottom anchoring, same-frame jumps and touch refresh with either a VStack or a single LazyVStack. Reused rows keep their own offsets without drifting during refresh. |
 | [Slider](docs/ui/slider.md) reports both editing transitions on a tap. [ProgressView](docs/ui/spinner.md) supports tinted spinners; frames center them even on overflow, and `controlSize` adjusts the diameter. |
@@ -731,6 +732,7 @@ Android 支持按可见矩形裁剪、同步 Activity 生命周期及键盘焦�
 | [公式排版](docs/ui/markdown.md)、[渐变文字](docs/ui/text.md)、[画布渐变与线帽](docs/ui/drawing.md)、[图片加载状态与重试](docs/ui/image.md)、Android 图标、手机布局修复及[定时截图与 JIT 开关](docs/cli.md#myphp-screenshot)。 | v2.0.1 |
 | [视频播放](docs/ui/video.md)：时间点观察、结束通知、自定义控制栏、原生全屏、URL 资源、队列、循环、音轨、字幕及兼容设备上的系统画中画。 | v2.0.0 |
 | [iOS 与 iPadOS 系统调度](docs/ios.md#system-scheduled-work)：在启动阶段注册刷新、处理任务，设置执行条件，取消待执行请求并报告结果。 |
+| [分页标签](docs/ui/tabs.md#swipe-between-pages) 横向拖动跟手，松手后根据距离和速度翻页或回弹。 |
 | [图片](docs/ui/image.md) 在 VStack 和 [ZoomableView](docs/ui/windows.md) 内按可用宽高等比居中。iOS、iPadOS 和 Android 支持[双指缩放](docs/ui/input.md)，需使用新启动器重新打包。 |
 | [ScrollView](docs/ui/scroll.md) 的普通 VStack 和单个 LazyVStack 均支持贴底、同帧滚到底部和触屏下拉刷新。复用行在刷新时不再逐帧下移，并保留自身偏移。 |
 | [Slider](docs/ui/slider.md) 点击和拖动均通知编辑开始与结束；[ProgressView](docs/ui/spinner.md) 支持 `tint` 设置转圈颜色，超出小框时仍居中，用 `controlSize` 调节直径。 |

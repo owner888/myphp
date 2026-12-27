@@ -35,6 +35,20 @@ floats an update capsule above a phone's tab bar (as Telegram's) and pins
 an Arc-style update pill at the bottom of the desktop sidebar that morphs
 upward on hover into an "Automatic Updates" + "Restart and Update" card.
 
+## Swipe between pages
+
+Use `TabViewStyle::page` without an extra drag gesture. A horizontal drag reveals the adjacent page. Lift to turn one page or spring back, depending on distance and release velocity. Selection changes on a committed release, not while previewing. The dots stay in place; use `TabViewStyle::page(indexDisplayMode: PageIndexDisplayMode::never)` to hide them.
+
+```php
+$state = (object) ['page' => 'lake'];
+$view = fn() => TabView(selection: $state->page)(
+    Tab('Lake', value: 'lake')(Text('Lake')),
+    Tab('Forest', value: 'forest')(Text('Forest')),
+)->tabViewStyle(TabViewStyle::page);
+```
+
+A vertical `ScrollView` inside the page can still scroll. A `ZoomableView` lets the pager handle swipes at minimum scale and pans its own content when zoomed in. Reduce Motion skips the glide, not the drag.
+
 ## Accessibility
 
 Assistive technology sees a tab list of tabs named by their titles, the

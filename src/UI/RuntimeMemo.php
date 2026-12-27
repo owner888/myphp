@@ -537,6 +537,7 @@ trait RuntimeMemo
                 !($m['interactive'] ?? false)
                 && (
                     isset($this->clickable[$id])
+                    || isset($this->draggables[$id])
                     || isset($this->lists[$id])
                     || isset($this->listRows[$id])
                     || isset($this->scrolls[$id])

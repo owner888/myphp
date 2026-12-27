@@ -65,6 +65,7 @@ On iOS/iPadOS, use `PageOptions(untrusted: true, devTools: DevTools::Disabled)` 
 
 | Intent | Use |
 | --- | --- |
+| Swipe between pages | `TabView(...)->tabViewStyle(TabViewStyle::page)` follows the finger and settles on release. Do not layer a drag gesture on top. |
 | Top-level destinations (Home, Settings) | `TabView(...)->tabViewStyle(TabViewStyle::sidebarAdaptable)` |
 | Select a data item (note, thread, browser tab) and show its detail | `NavigationSplitView` + `ListView($items, id: 'id', selection: ...)` |
 | Push a sequence of pages | `NavigationStack` + `NavigationLink` |

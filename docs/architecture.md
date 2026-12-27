@@ -4,6 +4,10 @@ Companion to AGENTS.md: the reasoning behind its rules, with the numbers. Histor
 
 The planned real-device frame profiler is tracked in the [device performance handoff](device-performance-handoff.md): reuse existing phase timers and device logs, but do not mistake CPU submission for GPU presentation.
 
+## Interactive page turns
+
+The old paged TabView built only the selection and ran a 30-point test on release. Instead a stationary clipped viewport declares a horizontal drag axis, so phone windows can give vertical moves to a scroll view. PageTurn tracks position in page widths from DragTrack, projects release velocity toward the exposed neighbor and uses MotionChannel to settle without crossing the target. Keep the selected page in flow and place just its visible neighbor alongside, with the same key before and after selection; dots stay outside. Record draggable nodes as interactive when collecting retained subtrees, including dotless pagers. A photo at minimum zoom no longer claims a pan it cannot use.
+
 ## Fitted images in columns
 
 A resizable fit image gives up its intrinsic width and height. The previous flex pass resolved its height from the offered width only *inside* its parent, after a centered stack had already been placed as if the image were zero high. Mark the image and its auto-height column ancestors during measurement. At the actual cross width, replace each marked child's measured contribution with the proposed aspect height before the parent distributes space. The image can shrink when a bounded column runs out of height; ordinary text, fixed siblings and unbounded scroll content retain their existing rules. The painter still handles proportional letterboxing. In the atlas regression, the first image page is local page zero, not necessarily global texture slice zero: a prior canvas may have that slice.

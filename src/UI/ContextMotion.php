@@ -441,6 +441,7 @@ trait ContextMotion
             $r->bounds = $o->bounds;
         }
         $n->draggable = true;
+        $n->dragAxes = $axes;
         $r->advance($now);
         $shown = $r->shown();
         $still = $rt->reduceMotion || $rt->instant();

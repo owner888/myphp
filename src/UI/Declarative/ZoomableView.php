@@ -67,18 +67,19 @@ final class ZoomableView extends View
                 } else {
                     $kept->scale = min($this->maxScale, 2 * $this->minScale);
                 }
-            }, count: 2)
-                ->gesture(new DragGesture(minimumDistance: 4)
-                    ->onChanged(function (DragGestureValue $v) use ($kept): void {
-                        if ($kept->scale > $this->minScale) {
-                            $kept->x = $kept->baseX + $v->translation->width;
-                            $kept->y = $kept->baseY + $v->translation->height;
-                        }
+            }, count: 2);
+            // At minimum scale a swipe belongs to the enclosing pager or scroll view.
+            if ($kept->scale > $this->minScale) {
+                $inner->gesture(new DragGesture(minimumDistance: 4)
+                    ->onChanged(static function (DragGestureValue $v) use ($kept): void {
+                        $kept->x = $kept->baseX + $v->translation->width;
+                        $kept->y = $kept->baseY + $v->translation->height;
                     })
-                    ->onEnded(function () use ($kept): void {
+                    ->onEnded(static function () use ($kept): void {
                         $kept->baseX = $kept->x;
                         $kept->baseY = $kept->y;
                     }));
+            }
         }
 
         $n = $c->open(new Node(Node::CONTAINER, Node::COLUMN))->alignItems(Node::CENTER)->justify(Node::CENTER)->clip();

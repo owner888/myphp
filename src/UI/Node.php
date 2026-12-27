@@ -220,6 +220,8 @@ final class Node
     public bool $takesFiles = false;
     /** Moved by the pointer from its place in the layout (Context::draggable): its offset joins its pose. */
     public bool $draggable = false;
+    /** @internal Gesture axes for a stationary drag target that moves its content, not its own pose. */
+    public int $dragAxes = 0;
     /** Lays a row out from right to left and a column from bottom to top, as CSS's row-reverse and column-reverse: justify()'s START is then the right or the bottom. A check box or radio button puts its box after its label, a progress bar fills from the right. Rows that wrap and grids keep their order. */
     public bool $reverse = false;
     /** A control that does nothing for now: it takes no focus, and assistive technology hears it is disabled; set on a container, it is painted at half its opacity. And whether a container around it was disabled as it was built (isDisabled). */

@@ -321,7 +321,7 @@ final class Runtime
     private ?array $pointerPress = null;
     /** @var array<int, DragRec> what Context::draggable keeps of each node, by id */
     public array $dragRecs = [];
-    /** @var array<int, true> the nodes that were draggable last frame (Node::$draggable) */
+    /** @var array<int, int> drag axes of the nodes that were draggable last frame (0 for unrestricted gestures) */
     private array $draggables = [];
     /**
      * A value being dragged within the window: the node
@@ -2947,7 +2947,7 @@ final class Runtime
             }
         }
         if ($n->draggable) {
-            $this->draggables[$n->id] = true;
+            $this->draggables[$n->id] = $n->dragAxes;
             if (($d = $this->dragRecs[$n->id] ?? null) !== null && $d->frame === $this->frameNumber) {
                 if (($p = $d->shown()) !== [0.0, 0.0]) {
                     $n->poseM = Affine::translation($p[0], $p[1])->mul($n->poseM); // the drag moves it along with its pose
@@ -5144,10 +5144,7 @@ final class Runtime
     public function pressDragAxes(): int
     {
         $id = $this->pressDraggable ?? $this->pointerPress['id'] ?? null; // a button in a swiped row: the row's axes
-        if ($id === null || !isset($this->draggables[$id])) {
-            return 0;
-        }
-        return $this->dragRecs[$id]->axes ?? 0;
+        return $id === null ? 0 : ($this->draggables[$id] ?? 0);
     }
 
     /**
@@ -5160,7 +5157,7 @@ final class Runtime
     {
         $id = $this->pressTarget($x, $y);
         $id = $id === null || isset($this->draggables[$id]) ? $id : $this->draggableAround($id);
-        return $id === null ? 0 : $this->dragRecs[$id]->axes ?? 0;
+        return $id === null ? 0 : ($this->draggables[$id] ?? 0);
     }
 
     /** Cancels an active touch press when finger movement transitions into a container scroll, preventing accidental clicks on release. */

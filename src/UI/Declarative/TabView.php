@@ -395,10 +395,9 @@ final class TabView extends View
     }
 
     /** A paged carousel of the tabs (TabViewStyle::page), with swipe left/right and page indicator dots at the bottom. */
-    private function paged(Context $c, Env $env, int &$index): Node
+    private function paged(Context $c, Env $env, int $index): Node
     {
-        $count = max(1, count($this->tabs));
-        $index = max(0, min($count - 1, $index));
+        $count = count($this->tabs);
         $showDots = $this->style !== \TabViewStyle::pageNever && $count > 1;
         $accent = $env->tint?->rgb($env) ?? $env->theme->accent;
         $muted = $env->theme->border;
@@ -407,12 +406,28 @@ final class TabView extends View
             ->open(new Node(Node::CONTAINER, Node::COLUMN, 0, 0, 0, 0, 1))
             ->alignSelf(Node::STRETCH)
             ->alignItems(Node::STRETCH);
-        $c->key('page' . $index);
-        $c->open(new Node(Node::CONTAINER, Node::COLUMN, 0, 0, 0, 0, 1))->alignSelf(Node::STRETCH);
-        View::renderAll($c, $env->along(Node::COLUMN), $this->tabs[$index]->content ?? []);
+        $viewport = $c->column(grow: 1)->alignSelf(Node::STRETCH)->clip();
+        $width = $c->layoutBounds($viewport)[2];
+        $position = (float) $index;
+        if (($rt = $c->runtime) !== null && $count > 1 && !$env->disabled) {
+            $viewport->draggable = true;
+            $viewport->dragAxes = Node::HORIZONTAL;
+            $turn = $rt->local($viewport->id, static fn() => new PageTurn(), PageTurn::class);
+            $position = $turn->update($rt, $viewport, $width, $index, $count - 1);
+        }
+        $this->selection = $this->tabs[$index]->value ?? $index;
+        $column = $env->along(Node::COLUMN);
+        // Keep the selected page in flow; the exposed neighbor neither
+        // resizes the viewport nor changes identity when it becomes selected.
+        $span = $viewport->rtl ? -$width : $width;
+        $this->pageContent($c, $column, $index, ($index - $position) * $span);
+        $step = $position <=> $index;
+        if ($step !== 0 && isset($this->tabs[$index + $step])) {
+            $this->pageContent($c, $column, $index + $step, ($index + $step - $position) * $span, true);
+        }
         $c->end();
         if ($showDots) {
-            $c
+            $c->key('page-dots')
                 ->open(new Node(Node::CONTAINER, Node::ROW, 8, 8))
                 ->alignSelf(Node::CENTER)
                 ->alignItems(Node::CENTER)
@@ -435,33 +450,28 @@ final class TabView extends View
                     )
                     ->radius(4)
                     ->cursor(\MyPHP\UI\Cursor::Pointer);
-                if ($c->clicked($dot)) {
-                    $index = $i;
+                if (!$env->disabled && $c->clicked($dot)) {
+                    $this->selection = $this->tabs[$i]->value ?? $i;
                 }
             }
             $c->end();
         }
         $c->end();
-        $drag = new DragGesture(minimumDistance: 24);
-        $drag->onEnded(function (DragGestureValue $v) use (&$index, $count): void {
-            if ($v->translation->width < -30 && ($index + 1) < $count) {
-                $index++;
-            } elseif ($v->translation->width > 30 && $index > 0) {
-                $index--;
-            }
-        });
-        self::attachPageDrag($c, $n, $drag);
-        $this->selection = $this->tabs[$index]->value ?? $index;
         View::takeRoom($n, $env->axis, View::FLEX_X | View::FLEX_Y);
         return $n;
     }
 
-    private static function attachPageDrag(Context $c, Node $n, DragGesture $g): void
+    private function pageContent(Context $c, Env $env, int $index, float $x, bool $neighbor = false): void
     {
-        $v = new Group();
-        $v->gesture($g);
-        $ref = new \ReflectionMethod(View::class, 'dragGesture');
-        $ref->invoke(null, $c, $n, $g);
+        $page = $c->key('page' . $index)->column(grow: 1)->alignSelf(Node::STRETCH)->clip();
+        if ($neighbor) {
+            $page->absolute()->left(0)->right(0)->top(0)->bottom(0)->ignoreInput();
+        }
+        if ($x != 0) {
+            $page->translate($x, 0);
+        }
+        View::renderAll($c, $env, $this->tabs[$index]->content ?? []);
+        $c->end();
     }
 
     /** The tabs across the top, as a Mac's TabView: the chosen one's content under them. */
