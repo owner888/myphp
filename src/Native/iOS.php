@@ -83,6 +83,7 @@ int myphp_ios_poll_memory_warning(void);
             void myphp_ios_show_message(const char *title, const char *message, const char **buttons, int button_count, const unsigned char *destructive, int cancel, int preferred, int callback_id);
             int myphp_ios_get_dialog_result(int callback_id);
             void myphp_ios_command_letters(const char *letters);
+            void myphp_ios_drop_regions(const char *regions, int revision);
             int myphp_ios_prompt(int token, const char *title, const char *detail, const char *value, const char *ok, const char *cancel);
             int myphp_ios_prompt_state(int token);
             const char *myphp_ios_prompt_text(int token);

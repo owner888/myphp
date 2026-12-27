@@ -2122,6 +2122,30 @@ final class Runtime
         return $this->fileOver === $id;
     }
 
+    /** @internal Native copy proposals only. dataDrop still checks the actual hit and current formats.
+     * @return list<array{int,int,float,float,float,float}> */
+    public function textDropRegions(): array
+    {
+        $out = [];
+        foreach ($this->dataTargets as $id => $target) {
+            if (
+                !$this->reachable($id)
+                || !isset($this->rects[$id])
+                || isset($this->passing[$id])
+                || Operation::negotiate(Operation::COPY, $target->operations, Operation::NONE) === Operation::NONE
+            ) {
+                continue;
+            }
+            $mask =
+                (int) in_array(Format::TEXT, $target->formats, true)
+                | (in_array(Format::URI_LIST, $target->formats, true) ? 2 : 0);
+            if ($mask) {
+                $out[] = [$id, $mask, ...$this->windowRect($this->rects[$id])];
+            }
+        }
+        return $out;
+    }
+
     /** Tells the view the formats the drop targets take, when they changed: files, URLs and this process's drags always. */
     private function syncDropFormats(): void
     {

@@ -63,6 +63,8 @@ final class Window implements Platform\Window
     /** The edit menu's commands the launcher was last told the field takes (editCommands' bits). */
     private int $editCommands = -1;
     private string $commandLetters = '';
+    private array $dropRegions = [];
+    private int $dropRevision = 0;
     /**
      * A touch in the field that had the keyboard as it began: the field, its
      * cursor and anchor then, and whether it lifted (the frame after takes
@@ -197,6 +199,7 @@ final class Window implements Platform\Window
                     4 => $this->onSelect((int) $iev->from, (int) $iev->to),
                     5 => $this->onEditMenu($text),
                     6 => $this->onEditMenu('paste', $text),
+                    9 => $this->acceptDrop($text),
                     7, 8 => $this->w->input?->push([
                         'key',
                         $text,
@@ -648,6 +651,11 @@ final class Window implements Platform\Window
         $this->paintOver();
         $this->placeMaterials();
         $this->placeToolbarButtons();
+        $regions = $this->w->runtime?->textDropRegions() ?? [];
+        if ($regions !== $this->dropRegions) {
+            $this->dropRegions = $regions;
+            iOS::ffi()->myphp_ios_drop_regions(json_encode($regions, JSON_THROW_ON_ERROR), ++$this->dropRevision);
+        }
         $this->placeCaret();
         if ($this->afterPresent !== null) {
             ($this->afterPresent)();
@@ -1027,6 +1035,30 @@ final class Window implements Platform\Window
             [$x, $y, $w, $h] = $input->caretRect($f === null ? 0 : TextState::utf16Index($f->text, $f->cursor));
         }
         iOS::ffi()->myphp_ios_set_caret_rect($x, $y, max(1.0, $w), max(1.0, $h));
+    }
+
+    private function acceptDrop(string $payload): void
+    {
+        [$revision, $x, $y, $kind, $value] = json_decode($payload, true, 3, JSON_THROW_ON_ERROR);
+        if (
+            !$this->dropRegions
+            || $revision !== $this->dropRevision
+            || !is_string($value)
+            || $value === ''
+            || strlen($value) > 16384
+            || str_contains($value, "\0")
+        ) {
+            return;
+        }
+        if ($kind === 2 && (!preg_match('~^https?://~i', $value) || strpbrk($value, "\r\n") !== false)) {
+            return;
+        }
+        $data = $kind === 2 ? \MyPHP\Transfer\Data::url($value) : \MyPHP\Transfer\Data::text($value);
+        $event = new \MyPHP\UI\DataDragEvent(
+            new \MyPHP\Transfer\Offer($data->formats(), \MyPHP\Transfer\Operation::COPY),
+        );
+        $event->data = $data;
+        $this->w->dataEvent('drop', $event, $x, $y);
     }
 
     private function placeToolbarButtons(): void

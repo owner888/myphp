@@ -30,7 +30,7 @@ typedef struct {
 
 typedef struct {
     int type; // 0: insert text, 1: backspace, 2: the text being composed ("" none), 3: text replacing from..to, 4: from..to selected,
-              // 5: an edit menu's command (cut, copy, selectAll, select), 6: the edit menu's Paste, text what the pasteboard held, 7: Command, 8: Shift-Command
+              // 5: an edit menu's command (cut, copy, selectAll, select), 6: the edit menu's Paste, text what the pasteboard held, 7: Command, 8: Shift-Command, 9: copy drop
     int from, to; // 3 and 4: UTF-16 offsets in the document (myphp_ios_set_text_document)
     char *text; // strdup'ed, whole (a paste, dictation, Writing Tools' rewrite run long): PHP frees it (myphp_ios_free_string)
 } MyphpInputEvent;
@@ -2264,7 +2264,17 @@ void myphp_ios_toolbar_buttons(const double *rects, int count) {
     dispatch_async(dispatch_get_main_queue(), ^{ g_toolbar_buttons = buttons; });
 }
 
-@interface MyphpMetalView : MTKView <UITextInput, UIEditMenuInteractionDelegate>
+static NSArray *g_drop_regions;
+static int g_drop_revision;
+static NSUInteger g_drop_sequence;
+void myphp_ios_drop_regions(const char *regions, int revision) {
+    g_drop_revision = revision;
+    g_drop_sequence++;
+    g_drop_regions = [NSJSONSerialization JSONObjectWithData:[NSData dataWithBytes:regions length:strlen(regions)]
+                                                     options:0 error:nil];
+}
+
+@interface MyphpMetalView : MTKView <UITextInput, UIEditMenuInteractionDelegate, UIDropInteractionDelegate>
 @property (nonatomic) BOOL lastTapEnded;
 @property (nonatomic) CGPoint lastTapPoint;
 @property (nonatomic) CGRect repeatButton;
@@ -2722,6 +2732,69 @@ void myphp_ios_toolbar_buttons(const double *rects, int count) {
     return self;
 }
 
+// The runtime publishes eligible copy regions. Only load one item after an actual drop.
+- (int)myphpDropKind:(id<UIDropSession>)session {
+    if (session.items.count != 1 || !self.window.isKeyWindow ||
+        self.window.windowScene.activationState != UISceneActivationStateForegroundActive ||
+        self.window.rootViewController.presentedViewController) return 0;
+    CGPoint point = [session locationInView:self];
+    NSItemProvider *provider = session.items.firstObject.itemProvider;
+    for (NSArray *row in g_drop_regions.reverseObjectEnumerator) {
+        CGRect rect = CGRectMake([row[2] doubleValue], [row[3] doubleValue], [row[4] doubleValue], [row[5] doubleValue]);
+        if (!CGRectContainsPoint(rect, point)) continue;
+        int mask = [row[1] intValue];
+        if ((mask & 2) && [provider hasItemConformingToTypeIdentifier:@"public.url"] &&
+            ![provider hasItemConformingToTypeIdentifier:@"public.file-url"]) return 2;
+        if ((mask & 1) && [provider hasItemConformingToTypeIdentifier:@"public.plain-text"]) return 1;
+    }
+    return 0;
+}
+
+- (BOOL)dropInteraction:(UIDropInteraction *)interaction canHandleSession:(id<UIDropSession>)session {
+    return g_drop_regions.count && session.items.count == 1 &&
+        [session hasItemsConformingToTypeIdentifiers:@[@"public.url", @"public.plain-text"]];
+}
+
+- (UIDropProposal *)dropInteraction:(UIDropInteraction *)interaction sessionDidUpdate:(id<UIDropSession>)session {
+    return [[UIDropProposal alloc] initWithDropOperation:[self myphpDropKind:session] ? UIDropOperationCopy : UIDropOperationCancel];
+}
+
+- (void)dropInteraction:(UIDropInteraction *)interaction performDrop:(id<UIDropSession>)session {
+    int kind = [self myphpDropKind:session];
+    if (!kind) return;
+    NSItemProvider *provider = session.items.firstObject.itemProvider;
+    CGPoint pt = [session locationInView:self];
+    int revision = g_drop_revision;
+    NSUInteger sequence = ++g_drop_sequence;
+    void (^deliver)(NSString *) = ^(NSString *value) {
+        if (!value.length || [value lengthOfBytesUsingEncoding:NSUTF8StringEncoding] > 16384) return;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (sequence != g_drop_sequence || revision != g_drop_revision || !self.window.isKeyWindow ||
+                self.window.windowScene.activationState != UISceneActivationStateForegroundActive ||
+                self.window.rootViewController.presentedViewController) return;
+            NSData *json = [NSJSONSerialization dataWithJSONObject:@[@(revision), @(pt.x), @(pt.y), @(kind), value]
+                                                           options:0 error:nil];
+            if (json) push_input_event(9, [[NSString alloc] initWithData:json encoding:NSUTF8StringEncoding].UTF8String);
+        });
+    };
+    if (kind == 2) {
+        [provider loadObjectOfClass:NSURL.class completionHandler:^(id<NSItemProviderReading> obj, NSError *error) {
+            if (!error && [obj isKindOfClass:NSURL.class] && ![(NSURL *)obj isFileURL]) deliver([(NSURL *)obj absoluteString]);
+        }];
+    } else {
+        [provider loadFileRepresentationForTypeIdentifier:@"public.plain-text" completionHandler:^(NSURL *url, NSError *error) {
+            NSNumber *regular = nil, *size = nil;
+            if (error || !url.isFileURL || ![url getResourceValue:&regular forKey:NSURLIsRegularFileKey error:nil]
+                || !regular.boolValue || ![url getResourceValue:&size forKey:NSURLFileSizeKey error:nil]
+                || !size.unsignedLongLongValue || size.unsignedLongLongValue > 16384) return;
+            NSFileHandle *file = [NSFileHandle fileHandleForReadingFromURL:url error:nil];
+            NSData *data = [file readDataUpToLength:16385 error:nil];
+            [file closeAndReturnError:nil];
+            if (data.length == size.unsignedLongLongValue) deliver([[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding]);
+        }];
+    }
+}
+
 // Only the Metal surface receives these. Native WebKit holes keep their own pointer handling.
 - (void)myphpHover:(UIHoverGestureRecognizer *)hover {
     UIGestureRecognizerState state = hover.state;
@@ -3097,6 +3170,8 @@ void myphp_ios_command_letters(const char *letters) {
     // takes only one. Recognition cancels that press, never the sibling WebView.
     v.multipleTouchEnabled = NO;
     [v addGestureRecognizer:[[UIPinchGestureRecognizer alloc] initWithTarget:v action:@selector(myphpPinch:)]];
+    [v addInteraction:[[UIDropInteraction alloc] initWithDelegate:v]];
+
     g_view = v;
     self.view = root;
 
@@ -3210,6 +3285,7 @@ void myphp_ios_command_letters(const char *letters) {
 }
 
 - (void)sceneWillResignActive:(UIScene *)scene {
+    g_drop_sequence++;
     if (g_window.windowScene == scene) finish_prompt(g_prompt, 3);
     for (MyphpWebNavigation *nav in g_navigation.allValues)
         if (nav.download.owner.window.windowScene == scene) [nav.download leaveScene];

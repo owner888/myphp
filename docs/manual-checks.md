@@ -7,6 +7,10 @@ not that a person sees or hears the right thing. Each check says how to
 run it and what should happen; tick it once it does, or note what did
 instead.
 
+## Copy drops on iPad (IOS-WK-80)
+
+Drag a single link and selected text to a matching field. Reject a disabled region, backgrounded transfer and oversized text. Test real external providers separately.
+
 ## Indirect input over native controls (IOS-WK-79)
 
 Hover and click in the toolbar, scroll the middle of a long sheet and confirm no selection. Reorder a row by touch. Exercise a physical wheel and two-finger momentum separately.

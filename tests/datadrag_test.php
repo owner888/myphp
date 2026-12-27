@@ -253,6 +253,9 @@ $t = new Headless(
     200,
 );
 $t->frame();
+$regions = $t->rt->textDropRegions();
+same(1, count($regions), 'one native copy region');
+same(1, $regions[0][1], 'only plain text for this region');
 foreach ([new Offer([Format::PNG], Operation::COPY), new Offer([Format::TEXT], Operation::MOVE)] as $offer) {
     $d = new DataDragEvent($offer);
     check(!$t->dataOver(10, 10, $d) && $d->operation === Operation::NONE, 'an incompatible transfer is not taken');
@@ -263,6 +266,7 @@ check(
     !$t->dataOver(10, 10, new DataDragEvent(new Offer([Format::TEXT], Operation::COPY))),
     'a disabled node takes none',
 );
+same([], $t->rt->textDropRegions(), 'no native proposal on disabled nodes');
 $disabled = false;
 $t->frame();
 $d = new DataDragEvent(new Offer([Format::TEXT], Operation::COPY));

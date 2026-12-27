@@ -10452,6 +10452,10 @@ policy: test the predicate separately and still require real redirect and
 attachment checks before qualifying websites. No app bundle or TLS trust
 exceptions are part of the test.
 
+## Copy drops on iPad (IOS-WK-80)
+
+Use UIDropInteraction on the existing Metal view, not on the WKWebView. Only fetch bytes on performDrop. Copy one URL or bounded regular UTF-8 text representation. Reject stale region revisions and inactive contexts. Do not publish temporary file paths. No bundled PHP change.
+
 ## Indirect input over native controls (IOS-WK-79)
 
 Do not synthesize taps on hover. Coalesce pointer positions. Keep wheel deltas in points at the start location until end; allow all scroll types but no touches on the pan. The existing WebKit hit test keeps native page gestures. No runtime binary change.
