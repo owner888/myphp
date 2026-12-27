@@ -7,6 +7,10 @@ not that a person sees or hears the right thing. Each check says how to
 run it and what should happen; tick it once it does, or note what did
 instead.
 
+## Opt-in iPad window connections (IOS-WK-82)
+
+With a floating regular window, request another, load a distinct site, enter private mode only there, close via UIKit and edit the original. Verify native input, URL, stale connection and WebKit ownership separately. Test suspension and external displays on hardware.
+
 ## Modal accessibility isolation (IOS-WK-81)
 
 Check that the underlying web document is absent from the active sheet hierarchy, then readable after dismissal. Verify two-finger escape and spoken focus separately.

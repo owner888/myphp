@@ -241,6 +241,8 @@ Use `dropDestination(for: new \MyPHP\Transfer\DropOptions([\MyPHP\Transfer\Forma
 
 On iOS, a declarative dialog or menu on top temporarily excludes the underlying WKWebView from the accessibility traversal. Keep action labels and values meaningful; test dismissal and focus with VoiceOver. Rebuild the launcher.
 
+On iPad, opt into UIKit scenes with `UIApplicationSceneManifest` in `ios.infoPlist` (enable `UIApplicationSupportsMultipleScenes`, retain the Default MyphpSceneDelegate application configuration). After startup preparation, call `MyPHP\Native\iOS::windows(connect:, resign:, openURL:)` once. Connect receives an integer connection ID and the UIKit session identifier; synchronously construct one declarative `Window` per connection. Resign receives the connection ID, and openURL receives that ID and an untrusted string. Release state on `closed`, not on resign. To allow later connections, install an `App::onWindowAllClosed()` listener. `iOS::openWindow()` requests activation from the active scene, not proof of creation. Use independent state, keep long-lived tasks bound to explicit windows and recheck ownership after suspension. Repackage with the matching launcher.
+
 ## Embedded WKWebView on iOS and iPadOS
 
 Keep the `WebView` in state. `goBack()`, `goForward()`, `reload()`,

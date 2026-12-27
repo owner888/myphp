@@ -36,19 +36,149 @@ typedef struct {
 } MyphpInputEvent;
 
 #define TOUCH_QUEUE_SIZE 256
-static MyphpTouchEvent g_touch_queue[TOUCH_QUEUE_SIZE];
-static int g_touch_head = 0;
-static int g_touch_tail = 0;
-
 #define INPUT_QUEUE_SIZE 128
-static MyphpInputEvent g_input_queue[INPUT_QUEUE_SIZE];
-static int g_input_head = 0;
-static int g_input_tail = 0;
-
 #define OPEN_URL_QUEUE_SIZE 16
-static char g_open_url_queue[OPEN_URL_QUEUE_SIZE][512];
-static int g_open_url_head = 0;
-static int g_open_url_tail = 0;
+typedef struct {
+    int64_t id;
+    int action; // an AccessNode action: PRESS 0, FOCUS 1, INCREMENT 2, DECREMENT 3, SCROLL_INTO_VIEW 5, SHOW_MENU 10, CUSTOM 11, DISMISS 12
+    int index;  // CUSTOM's: which of the element's custom actions
+} MyphpAccessAction;
+
+#define ACCESS_QUEUE_SIZE 64
+
+// One host per connection, not per persistent session. A reconnect must never inherit
+// queued input, outstanding drops or accessibility actions from its previous view.
+@interface MyphpSceneHost : NSObject {
+@public
+    int token;
+    BOOL active, foreground, resigned;
+    MyphpTouchEvent touch_queue[TOUCH_QUEUE_SIZE];
+    int touch_head;
+    int touch_tail;
+    MyphpInputEvent input_queue[INPUT_QUEUE_SIZE];
+    int input_head;
+    int input_tail;
+    char open_url_queue[OPEN_URL_QUEUE_SIZE][512];
+    int open_url_head;
+    int open_url_tail;
+    float safe_top;
+    float safe_bottom;
+    float safe_left;
+    float safe_right;
+    UIWindow *window;
+    MTKView *view;
+    int needs_render;
+    int wants_keyboard;
+    int keyboard_presenting;
+    double keyboard_attempt_at;
+    int input_pushed;
+    float keyboard_height;
+    CGRect caret_rect;
+    MTKView *over_view;
+    NSMutableDictionary<NSNumber *, UIVisualEffectView *> *materials;
+    UIKeyboardType keyboard_type;
+    UIReturnKeyType return_key;
+    UITextAutocapitalizationType autocapitalization;
+    BOOL secure_entry;
+    UITextContentType content_type;
+    UITextAutocorrectionType autocorrection;
+    BOOL doc_on;
+    int edit_commands;
+    BOOL edit_menu_shown;
+    BOOL edit_menu_at_touch;
+    CGRect edit_menu_rect;
+    NSData *toolbar_buttons;
+    NSArray *drop_regions;
+    int drop_revision;
+    NSUInteger drop_sequence;
+    MyphpAccessAction access_queue[ACCESS_QUEUE_SIZE];
+    int access_head, access_tail;
+    int access_asked;
+    NSArray *access_list;
+    NSMutableDictionary<NSNumber *, id> *access_elements;
+    int64_t access_top, access_focus;
+    NSArray<UIKeyCommand *> *commands;
+}
+@end
+
+@implementation MyphpSceneHost
+- (void)dealloc {
+    while (input_tail != input_head) {
+        free(input_queue[input_tail].text);
+        input_tail = (input_tail + 1) % INPUT_QUEUE_SIZE;
+    }
+}
+@end
+
+// UIKit and the embedded PHP executor share the main thread. Selection is for
+// synchronous PHP -> native calls only. UIKit delegates use their own host, and
+// queued work captures its original host before returning to PHP.
+static NSMutableDictionary<NSNumber *, MyphpSceneHost *> *scene_hosts;
+static MyphpSceneHost *selected_host;
+static MyphpSceneHost *idle_host(void) {
+    static MyphpSceneHost *idle;
+    if (!idle) idle = [MyphpSceneHost new];
+    return idle;
+}
+static MyphpSceneHost *current_host(void) {
+    return selected_host ?: idle_host();
+}
+
+int myphp_ios_select_scene(int token) {
+    selected_host = scene_hosts[@(token)];
+    return selected_host != nil;
+}
+
+int myphp_ios_next_scene(int after) {
+    int next = 0;
+    for (NSNumber *key in scene_hosts) {
+        int token = key.intValue;
+        if (token > after && (!next || token < next)) next = token;
+    }
+    return next;
+}
+
+int myphp_ios_current_scene(void) { return selected_host ? selected_host->token : 0; }
+
+int myphp_ios_scene_resigned(void) {
+    MyphpSceneHost *host = current_host();
+    BOOL resigned = host->resigned;
+    host->resigned = NO;
+    return resigned;
+}
+
+const char *myphp_ios_scene_session(void) {
+    return current_host()->window.windowScene.session.persistentIdentifier.UTF8String;
+}
+
+int myphp_ios_scene_active(void) {
+    return current_host()->active;
+}
+
+int myphp_ios_multiple_scenes(void) { return UIApplication.sharedApplication.supportsMultipleScenes; }
+
+int myphp_ios_open_scene(void) {
+    UIApplication *app = UIApplication.sharedApplication;
+    if (!app.supportsMultipleScenes || !current_host()->active) return 0;
+    void (^failed)(NSError *) = ^(NSError *error) {
+        os_log_error(OS_LOG_DEFAULT, "Scene activation failed (%ld)", (long)error.code);
+    };
+    if (@available(iOS 17.0, *)) {
+        [app activateSceneSessionForRequest:[UISceneSessionActivationRequest request] errorHandler:failed];
+    } else {
+        [app requestSceneSessionActivation:nil userActivity:nil options:nil errorHandler:failed];
+    }
+    return 1;
+}
+
+static MyphpSceneHost *keyboard_host(void) {
+    for (MyphpSceneHost *host in scene_hosts.allValues) {
+        if (host->active && host->window.isKeyWindow && host->view.isFirstResponder) return host;
+    }
+    return idle_host();
+}
+
+
 
 #define MAX_DIALOG_RESULTS 32
 static struct {
@@ -67,10 +197,6 @@ typedef struct MyphpWebMsg {
 } MyphpWebMsg;
 static MyphpWebMsg *g_web_msg_first = NULL, *g_web_msg_last = NULL;
 
-static float g_safe_top = 0.0f;
-static float g_safe_bottom = 0.0f;
-static float g_safe_left = 0.0f;
-static float g_safe_right = 0.0f;
 
 static int g_network_connected = 1;
 static int g_network_is_cellular = 0;
@@ -87,10 +213,7 @@ static UIBackgroundTaskIdentifier g_resign_task; // main thread only; initialize
 static int g_resign_generation = 0;
 static volatile int g_memory_warning = 0;
 
-static UIWindow *g_window = NULL;
-static MTKView *g_view = NULL;
 static CADisplayLink *g_display_link = NULL;
-static int g_needs_render;
 static BOOL g_php_started, g_wake_pending, g_frame_pending;
 static dispatch_source_t g_timer;
 static NSMutableDictionary<NSNumber *, dispatch_source_t> *g_sockets;
@@ -108,8 +231,13 @@ void myphp_ios_signal(void) {
     phone_wake();
 }
 
+static void update_host(MyphpSceneHost *host) {
+    host->needs_render = 1;
+    phone_wake();
+}
+
 static void request_update(void) {
-    g_needs_render = 1;
+    for (MyphpSceneHost *host in scene_hosts.allValues) host->needs_render = 1;
     phone_wake();
 }
 
@@ -154,9 +282,6 @@ int myphp_ios_watch_socket(int fd, int mask) {
     }
     return 1;
 }
-static volatile int g_wants_keyboard = 0;
-static volatile int g_keyboard_presenting = 0;
-static double g_keyboard_attempt_at = 0.0;
 static void myphp_log_line(os_log_type_t type, const char *tag, const char *line);
 
 #define NOTIF_CLICK_QUEUE_SIZE 16
@@ -181,52 +306,51 @@ static NSMutableDictionary<NSNumber *, NSData *> *g_web_input;
 static NSMutableDictionary<NSNumber *, WKWebView *> *g_webviews = nil;
 static NSMutableDictionary<NSNumber *, MyphpWebNavigation *> *g_navigation = nil;
 
-static void push_touch_event(int type, float x, float y, double ts, float factor) {
-    int next = (g_touch_head + 1) % TOUCH_QUEUE_SIZE;
-    if (next != g_touch_tail) {
-        g_touch_queue[g_touch_head].type = type;
-        g_touch_queue[g_touch_head].x = x;
-        g_touch_queue[g_touch_head].y = y;
-        g_touch_queue[g_touch_head].factor = factor;
-        g_touch_queue[g_touch_head].timestamp = ts;
-        g_touch_head = next;
+static void push_touch_event(MyphpSceneHost *host, int type, float x, float y, double ts, float factor) {
+    int next = (host->touch_head + 1) % TOUCH_QUEUE_SIZE;
+    if (next != host->touch_tail) {
+        host->touch_queue[host->touch_head].type = type;
+        host->touch_queue[host->touch_head].x = x;
+        host->touch_queue[host->touch_head].y = y;
+        host->touch_queue[host->touch_head].factor = factor;
+        host->touch_queue[host->touch_head].timestamp = ts;
+        host->touch_head = next;
     }
     phone_wake();
 }
 
 // The input events queued since the start, which PHP counts as it takes them: it tells the document again once it has
 // taken all (myphp_ios_set_text_document's acked), and one it tells before that is not of what the keyboard did.
-static int g_input_pushed = 0;
 
-static void push_input_event_at(int type, int from, int to, const char *text) {
-    int next = (g_input_head + 1) % INPUT_QUEUE_SIZE;
-    if (next != g_input_tail) {
-        g_input_queue[g_input_head].type = type;
-        g_input_queue[g_input_head].from = from;
-        g_input_queue[g_input_head].to = to;
-        g_input_queue[g_input_head].text = strdup(text ? text : "");
-        g_input_head = next;
-        g_input_pushed++;
+static void push_input_event_at(MyphpSceneHost *host, int type, int from, int to, const char *text) {
+    int next = (host->input_head + 1) % INPUT_QUEUE_SIZE;
+    if (next != host->input_tail) {
+        host->input_queue[host->input_head].type = type;
+        host->input_queue[host->input_head].from = from;
+        host->input_queue[host->input_head].to = to;
+        host->input_queue[host->input_head].text = strdup(text ? text : "");
+        host->input_head = next;
+        host->input_pushed++;
     }
     phone_wake();
 }
 
-static void push_input_event(int type, const char *text) {
-    push_input_event_at(type, 0, 0, text);
+static void push_input_event(MyphpSceneHost *host, int type, const char *text) {
+    push_input_event_at(host, type, 0, 0, text);
 }
 
-static int input_pushed(void) {
-    int n = g_input_pushed;
+static int input_pushed(MyphpSceneHost *host) {
+    int n = host->input_pushed;
     return n;
 }
 
-static void push_open_url_event(const char *url) {
+static void push_open_url_event(MyphpSceneHost *host, const char *url) {
     if (!url) return;
-    int next = (g_open_url_head + 1) % OPEN_URL_QUEUE_SIZE;
-    if (next != g_open_url_tail) {
-        strncpy(g_open_url_queue[g_open_url_head], url, 511);
-        g_open_url_queue[g_open_url_head][511] = '\0';
-        g_open_url_head = next;
+    int next = (host->open_url_head + 1) % OPEN_URL_QUEUE_SIZE;
+    if (next != host->open_url_tail) {
+        strncpy(host->open_url_queue[host->open_url_head], url, 511);
+        host->open_url_queue[host->open_url_head][511] = '\0';
+        host->open_url_head = next;
     }
     phone_wake();
 }
@@ -295,38 +419,35 @@ int myphp_ios_get_device_idiom(void) {
 }
 
 void myphp_ios_get_safe_insets(float *top, float *bottom, float *left, float *right) {
-    if (top) *top = g_safe_top;
-    if (bottom) *bottom = g_safe_bottom;
-    if (left) *left = g_safe_left;
-    if (right) *right = g_safe_right;
+    if (top) *top = current_host()->safe_top;
+    if (bottom) *bottom = current_host()->safe_bottom;
+    if (left) *left = current_host()->safe_left;
+    if (right) *right = current_host()->safe_right;
 }
 
 // How high the keyboard stands over the window's bottom, in points (UIKeyboardWillChangeFrameNotification); 0 hidden.
-static volatile float g_keyboard_height = 0.0f;
 
 float myphp_ios_get_keyboard_height(void) {
-    return g_keyboard_height;
+    return current_host()->keyboard_height;
 }
 
 // Where the caret of the field taking the keyboard is, in the Metal view's points (Platform\iOS\Window::placeCaret, each
 // frame): what the text input's geometry gives, so a hardware keyboard's candidates show by it, not at the screen's corner.
-static CGRect g_caret_rect = {{0, 0}, {0, 0}};
 
 void myphp_ios_set_caret_rect(float x, float y, float w, float h) {
-    g_caret_rect = CGRectMake(x, y, w, h);
+    current_host()->caret_rect = CGRectMake(x, y, w, h);
 }
 
 void* myphp_ios_get_view(void) {
-    return (__bridge void*)g_view;
+    return (__bridge void*)current_host()->view;
 }
 
 // The view over the materials (Platform\iOS\Window::paintOver): what a material's node holds paints in it, over the
 // UIVisualEffectViews, which blur the page the Metal view shows under them. Clear, and it takes no touches: they go on to
 // the Metal view, which hit-tests the nodes. Made with the Metal view (loadView).
-static MTKView *g_over_view = NULL;
 
 void* myphp_ios_get_over_view(void) {
-    return (__bridge void*)g_over_view;
+    return (__bridge void*)current_host()->over_view;
 }
 
 // A system material where a frame placed one (Node::systemMaterial), in points from the window's top left: kind 0 and 1
@@ -337,7 +458,6 @@ typedef struct {
     int32_t kind, dark;
 } MyphpMaterialPlace;
 
-static NSMutableDictionary<NSNumber *, UIVisualEffectView *> *g_materials = nil;
 
 // iOS 26's Liquid Glass (UIGlassEffect, looked up at run time so the launcher builds with an older SDK too), or before
 // it the blurs UIKit's bars had: the chrome material for glass, the ultra-thin one for clear glass.
@@ -356,15 +476,16 @@ static UIVisualEffect *myphp_material_effect(int kind) {
 // materials, and takes away those it no longer has. Applied after the frame.
 void myphp_ios_place_materials(const MyphpMaterialPlace *places, int count) {
     NSData *data = [NSData dataWithBytes:places length:sizeof(MyphpMaterialPlace) * (size_t)(count > 0 ? count : 0)];
+    MyphpSceneHost *host = current_host();
     dispatch_async(dispatch_get_main_queue(), ^{
-        if (!g_materials) g_materials = [NSMutableDictionary dictionary];
+        if (!host->materials) host->materials = [NSMutableDictionary dictionary];
         const MyphpMaterialPlace *p = data.bytes;
         NSMutableSet<NSNumber *> *shown = [NSMutableSet set];
         [CATransaction begin];
         [CATransaction setDisableActions:YES];
         for (int i = 0; i < count; i++) {
             NSNumber *key = @(p[i].id);
-            UIVisualEffectView *v = g_materials[key];
+            UIVisualEffectView *v = host->materials[key];
             if (v != nil && v.tag != p[i].kind) { // another material on the same node
                 [v removeFromSuperview];
                 v = nil;
@@ -375,11 +496,11 @@ void myphp_ios_place_materials(const MyphpMaterialPlace *places, int count) {
                 v.userInteractionEnabled = NO; // the Metal view under it takes the touches
                 v.clipsToBounds = YES;
                 v.layer.cornerCurve = kCACornerCurveContinuous;
-                g_materials[key] = v;
-                if (g_over_view != nil) {
-                    [g_view insertSubview:v belowSubview:g_over_view];
+                host->materials[key] = v;
+                if (host->over_view != nil) {
+                    [host->view insertSubview:v belowSubview:host->over_view];
                 } else {
-                    [g_view addSubview:v];
+                    [host->view addSubview:v];
                 }
             }
             v.frame = CGRectMake(p[i].x, p[i].y, p[i].w, p[i].h);
@@ -388,10 +509,10 @@ void myphp_ios_place_materials(const MyphpMaterialPlace *places, int count) {
             v.overrideUserInterfaceStyle = p[i].dark < 0 ? UIUserInterfaceStyleUnspecified : (p[i].dark ? UIUserInterfaceStyleDark : UIUserInterfaceStyleLight);
             [shown addObject:key];
         }
-        for (NSNumber *key in g_materials.allKeys) {
+        for (NSNumber *key in host->materials.allKeys) {
             if (![shown containsObject:key]) {
-                [g_materials[key] removeFromSuperview];
-                [g_materials removeObjectForKey:key];
+                [host->materials[key] removeFromSuperview];
+                [host->materials removeObjectForKey:key];
             }
         }
         [CATransaction commit];
@@ -412,8 +533,8 @@ int myphp_ios_poll_memory_warning(void) {
 }
 
 int myphp_ios_take_needs_render(void) {
-    if (g_needs_render) {
-        g_needs_render = 0;
+    if (current_host()->needs_render) {
+        current_host()->needs_render = 0;
         return 1;
     }
     return 0;
@@ -422,9 +543,9 @@ int myphp_ios_take_needs_render(void) {
 int myphp_ios_poll_touch_event(MyphpTouchEvent *ev) {
     if (!ev) return 0;
     int has = 0;
-    if (g_touch_head != g_touch_tail) {
-        *ev = g_touch_queue[g_touch_tail];
-        g_touch_tail = (g_touch_tail + 1) % TOUCH_QUEUE_SIZE;
+    if (current_host()->touch_head != current_host()->touch_tail) {
+        *ev = current_host()->touch_queue[current_host()->touch_tail];
+        current_host()->touch_tail = (current_host()->touch_tail + 1) % TOUCH_QUEUE_SIZE;
         has = 1;
     }
     return has;
@@ -433,9 +554,9 @@ int myphp_ios_poll_touch_event(MyphpTouchEvent *ev) {
 int myphp_ios_poll_input_event(MyphpInputEvent *ev) {
     if (!ev) return 0;
     int has = 0;
-    if (g_input_head != g_input_tail) {
-        *ev = g_input_queue[g_input_tail];
-        g_input_tail = (g_input_tail + 1) % INPUT_QUEUE_SIZE;
+    if (current_host()->input_head != current_host()->input_tail) {
+        *ev = current_host()->input_queue[current_host()->input_tail];
+        current_host()->input_tail = (current_host()->input_tail + 1) % INPUT_QUEUE_SIZE;
         has = 1;
     }
     return has;
@@ -444,10 +565,10 @@ int myphp_ios_poll_input_event(MyphpInputEvent *ev) {
 int myphp_ios_poll_open_url(char *out, int max_len) {
     if (!out || max_len <= 0) return 0;
     int has = 0;
-    if (g_open_url_head != g_open_url_tail) {
-        strncpy(out, g_open_url_queue[g_open_url_tail], max_len - 1);
+    if (current_host()->open_url_head != current_host()->open_url_tail) {
+        strncpy(out, current_host()->open_url_queue[current_host()->open_url_tail], max_len - 1);
         out[max_len - 1] = '\0';
-        g_open_url_tail = (g_open_url_tail + 1) % OPEN_URL_QUEUE_SIZE;
+        current_host()->open_url_tail = (current_host()->open_url_tail + 1) % OPEN_URL_QUEUE_SIZE;
         has = 1;
     }
     return has;
@@ -484,7 +605,7 @@ void myphp_ios_haptic_feedback(int style) {
     });
 }
 
-// One foreground scene. UIKit callbacks only notify the PHP run loop;
+// One prompt at a time, anchored to its initiating scene. UIKit callbacks only notify the PHP run loop;
 // validation runs in the suspended caller's task, never inside UIKit.
 static UIAlertController *g_prompt;
 static int g_prompt_id, g_prompt_state; // waiting, changed, accepted, cancelled
@@ -495,9 +616,9 @@ static void finish_prompt(UIAlertController *alert, int state) {
 }
 
 int myphp_ios_prompt(int token, const char *title, const char *detail, const char *value, const char *ok, const char *cancel) {
-    UIViewController *root = g_window.rootViewController;
+    UIViewController *root = current_host()->window.rootViewController;
     if (g_prompt || !root.viewIfLoaded.window || root.presentedViewController || root.isBeingDismissed ||
-        g_window.windowScene.activationState != UISceneActivationStateForegroundActive) return 0;
+        current_host()->window.windowScene.activationState != UISceneActivationStateForegroundActive) return 0;
 
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:@(title)
         message:@(detail) preferredStyle:UIAlertControllerStyleAlert];
@@ -563,6 +684,7 @@ void myphp_ios_show_message(const char *title, const char *message, const char *
         [btnList addObject:[NSString stringWithUTF8String:buttons[i]]];
         if (destructive[i]) [danger addIndex:i];
     }
+    MyphpSceneHost *host = current_host();
     dispatch_async(dispatch_get_main_queue(), ^{
         UIAlertController *alert = [UIAlertController alertControllerWithTitle:t message:m preferredStyle:UIAlertControllerStyleAlert];
         for (int i = 0; i < button_count; i++) {
@@ -581,7 +703,7 @@ void myphp_ios_show_message(const char *title, const char *message, const char *
             }];
             [alert addAction:act];
         }
-        UIViewController *root = g_window.rootViewController;
+        UIViewController *root = host->window.rootViewController;
         while (root.presentedViewController) {
             root = root.presentedViewController;
         }
@@ -760,7 +882,7 @@ static UIImage *photoThumbnail(NSURL *url, int limit) {
 
 int myphp_ios_share(const char *item) {
     if (!item || !*item || !NSThread.isMainThread) return 0;
-    UIViewController *root = g_window.rootViewController;
+    UIViewController *root = current_host()->window.rootViewController;
     if (!root.view.window || root.presentedViewController || root.isBeingDismissed ||
         UIApplication.sharedApplication.applicationState != UIApplicationStateActive) return 0;
     NSString *text = [NSString stringWithUTF8String:item];
@@ -779,8 +901,8 @@ int myphp_ios_share(const char *item) {
     return 1;
 }
 
-static UIViewController *top_view_controller(void) {
-    UIViewController *root = g_window.rootViewController;
+static UIViewController *top_view_controller(MyphpSceneHost *host) {
+    UIViewController *root = host->window.rootViewController;
     while (root.presentedViewController) root = root.presentedViewController;
     return root;
 }
@@ -789,6 +911,7 @@ void myphp_ios_pick_files(const char **extensions, int count, int multiple, int 
                           int max_dimension, double quality) {
     NSMutableArray<NSString *> *exts = [NSMutableArray array];
     for (int i = 0; i < count; i++) [exts addObject:[NSString stringWithUTF8String:extensions[i]]];
+    MyphpSceneHost *host = current_host();
     dispatch_async(dispatch_get_main_queue(), ^{
         if (!g_pickers) g_pickers = [NSMutableDictionary dictionary];
         MyphpPicker *d = [MyphpPicker new];
@@ -822,7 +945,7 @@ void myphp_ios_pick_files(const char **extensions, int count, int multiple, int 
             p.delegate = d;
             vc = p;
         }
-        [top_view_controller() presentViewController:vc animated:YES completion:nil];
+        [top_view_controller(host) presentViewController:vc animated:YES completion:nil];
     });
 }
 
@@ -1147,11 +1270,20 @@ static void create_web_page(int page_id, int isolated, BOOL scriptless, int stor
         g_webviews[@(page_id)] = wv;
         g_navigation[@(page_id)] = nav;
         [nav attach:wv];
-        if (g_window.rootViewController.view) {
-            g_view.opaque = NO;
-            g_view.backgroundColor = UIColor.clearColor;
-            [g_window.rootViewController.view insertSubview:wv atIndex:0];
-        }
+    });
+}
+
+// Called by the owning native Window after page construction, before first navigation.
+void myphp_ios_attach_page(int page_id, int token) {
+    MyphpSceneHost *host = scene_hosts[@(token)];
+    if (!host) return;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        WKWebView *wv = g_webviews[@(page_id)];
+        UIView *surface = g_navigation[@(page_id)].historyViewport ?: wv;
+        if (!wv || surface.superview || !host->window) return;
+        host->view.opaque = NO;
+        host->view.backgroundColor = UIColor.clearColor;
+        [host->window.rootViewController.view insertSubview:surface atIndex:0];
     });
 }
 
@@ -1747,6 +1879,7 @@ static BOOL web_takes_point(NSData *regions, CGPoint point) {
 }
 
 void myphp_ios_place_web_view(int page_id, float x, float y, float w, float h, int visible) {
+    MyphpSceneHost *host = current_host();
     dispatch_async(dispatch_get_main_queue(), ^{
         WKWebView *wv = g_webviews[@(page_id)];
         if (wv) {
@@ -1768,7 +1901,7 @@ void myphp_ios_place_web_view(int page_id, float x, float y, float w, float h, i
                 }
                 surface.hidden = NO;
                 wv.hidden = NO;
-                if (g_view && surface.superview == g_view.superview) [surface.superview insertSubview:surface belowSubview:g_view];
+                if (host->view && surface.superview == host->view.superview) [surface.superview insertSubview:surface belowSubview:host->view];
             }
         }
     });
@@ -1868,8 +2001,9 @@ void myphp_ios_open_url(const char *url) {
 // 2 dark, so that UIKit's own views (the glass) follow it. On the main queue, after the frame: UIKit asserts when a
 // window's traits change from another thread or inside a Core Animation commit.
 void myphp_ios_set_interface_style(int style) {
+    MyphpSceneHost *host = current_host();
     dispatch_async(dispatch_get_main_queue(), ^{
-        g_window.overrideUserInterfaceStyle = (UIUserInterfaceStyle)style;
+        host->window.overrideUserInterfaceStyle = (UIUserInterfaceStyle)style;
     });
 }
 
@@ -1922,12 +2056,6 @@ int myphp_ios_draw_symbol(const char *name, float size, float weight, int rgb, f
 // What the field with the keyboard asks of it (TextField's keyboardType(), submitLabel(), textContentType(),
 // textInputAutocapitalization(); a SecureField's secure entry), PHP's (iOS\Window::keyboardTraits): the view answers
 // UITextInputTraits with it, and the keyboard reloads when it changes while it is up.
-static UIKeyboardType g_keyboard_type = UIKeyboardTypeDefault;
-static UIReturnKeyType g_return_key = UIReturnKeyDefault;
-static UITextAutocapitalizationType g_autocapitalization = UITextAutocapitalizationTypeSentences;
-static BOOL g_secure_entry = NO;
-static UITextContentType g_content_type = nil;
-static UITextAutocorrectionType g_autocorrection = UITextAutocorrectionTypeDefault; // autocorrectionDisabled(): No
 
 // TextContentType's cases, by name, as UIKit's content types
 static UITextContentType myphp_content_type(NSString *name) {
@@ -1948,90 +2076,92 @@ static UITextContentType myphp_content_type(NSString *name) {
 
 void myphp_ios_set_text_traits(int keyboard, int return_key, int autocapitalization, int secure, const char *content_type, int autocorrection) {
     NSString *content = content_type ? [NSString stringWithUTF8String:content_type] : nil; // copied before PHP's string goes
+    MyphpSceneHost *host = current_host();
     dispatch_async(dispatch_get_main_queue(), ^{
         UITextContentType type = myphp_content_type(content);
         // Secure entry and the content type the keyboard reads only as a responder becomes first: its password AutoFill
         // (the Passwords bar, the secure keyboard) stays after reloadInputViews, on every field after a password's. A
         // UITextField's are other responders; this one view, as the field it types into changes, becomes first again.
-        BOOL anew = (secure != 0) != g_secure_entry || !(type == g_content_type || [type isEqualToString:g_content_type]);
-        g_keyboard_type = (UIKeyboardType)keyboard;
-        g_return_key = (UIReturnKeyType)return_key;
-        g_autocapitalization = (UITextAutocapitalizationType)autocapitalization;
-        g_secure_entry = secure != 0;
-        g_content_type = type;
-        g_autocorrection = (UITextAutocorrectionType)autocorrection;
-        if (g_view && [g_view isFirstResponder]) {
+        BOOL anew = (secure != 0) != host->secure_entry || !(type == host->content_type || [type isEqualToString:host->content_type]);
+        host->keyboard_type = (UIKeyboardType)keyboard;
+        host->return_key = (UIReturnKeyType)return_key;
+        host->autocapitalization = (UITextAutocapitalizationType)autocapitalization;
+        host->secure_entry = secure != 0;
+        host->content_type = type;
+        host->autocorrection = (UITextAutocorrectionType)autocorrection;
+        if (host->view && [host->view isFirstResponder]) {
             if (anew) {
                 // Defer becomeFirstResponder to the next run-loop turn after resignFirstResponder so UIKit / InputUI
                 // tears down the old keyboard session cleanly instead of dropping the immediate re-activation.
-                g_keyboard_presenting = 1;
-                g_keyboard_attempt_at = CFAbsoluteTimeGetCurrent();
-                [g_view resignFirstResponder];
+                host->keyboard_presenting = 1;
+                host->keyboard_attempt_at = CFAbsoluteTimeGetCurrent();
+                [host->view resignFirstResponder];
                 dispatch_async(dispatch_get_main_queue(), ^{
-                    if (g_view && g_wants_keyboard && ![g_view isFirstResponder]) {
-                        [g_view becomeFirstResponder];
+                    if (host->view && host->wants_keyboard && ![host->view isFirstResponder]) {
+                        [host->view becomeFirstResponder];
                     }
                 });
             } else {
-                [g_view reloadInputViews];
+                [host->view reloadInputViews];
             }
         }
     });
 }
 
-static void myphp_ensure_keyboard_on_main(BOOL allowRecycle) {
-    if (!g_view || !g_wants_keyboard) return;
-    if (g_window && !g_window.isKeyWindow) {
-        [g_window makeKeyAndVisible];
-    }
+static void myphp_ensure_keyboard_on_main(MyphpSceneHost *host, BOOL allowRecycle) {
+    if (!host->view || !host->wants_keyboard) return;
+    if (!host->active || !host->window.isKeyWindow) return;
     double now = CFAbsoluteTimeGetCurrent();
-    if (![g_view isFirstResponder]) {
-        g_keyboard_presenting = 1;
-        g_keyboard_attempt_at = now;
-        BOOL ok = [g_view becomeFirstResponder];
+    if (![host->view isFirstResponder]) {
+        host->keyboard_presenting = 1;
+        host->keyboard_attempt_at = now;
+        BOOL ok = [host->view becomeFirstResponder];
         if (!ok) {
-            g_keyboard_presenting = 0;
+            host->keyboard_presenting = 0;
             myphp_log_line(OS_LOG_TYPE_ERROR, "[myphp-ios]", [[NSString stringWithFormat:
                 @"becomeFirstResponder returned NO (hasWindow=%d keyWindow=%d sceneState=%ld)",
-                g_view.window != nil, g_window.isKeyWindow, (long)g_window.windowScene.activationState] UTF8String]);
+                host->view.window != nil, host->window.isKeyWindow, (long)host->window.windowScene.activationState] UTF8String]);
             return;
         }
         double stamp = now;
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.7 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            if (g_keyboard_attempt_at == stamp && g_wants_keyboard && g_keyboard_height <= 0.0f) {
-                g_keyboard_presenting = 0;
+            if (host->keyboard_attempt_at == stamp && host->wants_keyboard && host->keyboard_height <= 0.0f) {
+                host->keyboard_presenting = 0;
                 myphp_log_line(OS_LOG_TYPE_DEFAULT, "[myphp-ios]", [[NSString stringWithFormat:
                     @"keyboard height still 0 after becomeFirstResponder (firstResponder=%d keyWindow=%d sceneState=%ld hasWindow=%d)",
-                    [g_view isFirstResponder], g_window.isKeyWindow, (long)g_window.windowScene.activationState, g_view.window != nil] UTF8String]);
+                    [host->view isFirstResponder], host->window.isKeyWindow, (long)host->window.windowScene.activationState, host->view.window != nil] UTF8String]);
             }
         });
-    } else if (g_keyboard_height <= 0.0f && allowRecycle && (!g_keyboard_presenting || (now - g_keyboard_attempt_at) > 0.6)) {
+    } else if (host->keyboard_height <= 0.0f && allowRecycle && (!host->keyboard_presenting || (now - host->keyboard_attempt_at) > 0.6)) {
         // reloadInputViews never raises a dismissed software keyboard on iOS (fromBecomeFirstResponder == 0);
         // recycle first responder across a run-loop turn so UIKeyboardSceneDelegate presents it anew.
-        g_keyboard_presenting = 1;
-        g_keyboard_attempt_at = now;
-        [g_view resignFirstResponder];
+        host->keyboard_presenting = 1;
+        host->keyboard_attempt_at = now;
+        [host->view resignFirstResponder];
         dispatch_async(dispatch_get_main_queue(), ^{
-            if (g_view && g_wants_keyboard && ![g_view isFirstResponder]) {
-                [g_view becomeFirstResponder];
+            if (host->view && host->wants_keyboard && ![host->view isFirstResponder]) {
+                [host->view becomeFirstResponder];
             }
         });
     }
 }
 
 void myphp_ios_show_keyboard(void) {
-    g_wants_keyboard = 1;
+    MyphpSceneHost *host = current_host();
+    host->wants_keyboard = 1;
     dispatch_async(dispatch_get_main_queue(), ^{
-        myphp_ensure_keyboard_on_main(YES);
+        myphp_ensure_keyboard_on_main(host, YES);
     });
 }
 
 void myphp_ios_hide_keyboard(void) {
-    g_wants_keyboard = 0;
-    g_keyboard_presenting = 0;
+    MyphpSceneHost *host = current_host();
+    host->wants_keyboard = 0;
+    host->keyboard_presenting = 0;
+    host->keyboard_height = 0;
     dispatch_async(dispatch_get_main_queue(), ^{
-        if (!g_wants_keyboard) {
-            [g_window endEditing:YES];
+        if (!host->wants_keyboard) {
+            [host->window endEditing:YES];
         }
     });
 }
@@ -2220,7 +2350,6 @@ static void start_php(void) {
 // text, 3 a range replaced, 4 a range selected), which PHP applies to the field; PHP tells the document again once it
 // has taken them, and that is the document then. With no document (g_doc_on NO: a secure field, a view taking its own
 // input, none) the document is the marked text alone, and corrections are off.
-static BOOL g_doc_on = NO;
 
 /* The edit menu (UIEditMenuInteraction), as a UITextField's: PHP shows it on a tap at the caret of the field with the
  * keyboard, and over a selection made by touch (myphp_ios_edit_menu); its items are UIKit's for the commands this view
@@ -2228,10 +2357,6 @@ static BOOL g_doc_on = NO;
  * frame they change), Select where the document has text and no selection, and what UIKit adds itself (Writing Tools,
  * AutoFill, Look Up). A touch on the view takes it away; a tap at the caret where it showed leaves it gone. */
 enum { EDIT_CUT = 1, EDIT_COPY = 2, EDIT_PASTE = 4, EDIT_SELECT_ALL = 8 };
-static int g_edit_commands = 0;
-static BOOL g_edit_menu_shown = NO;    // between its willPresent and willDismiss
-static BOOL g_edit_menu_at_touch = NO; // it showed as the last touch began
-static CGRect g_edit_menu_rect;        // the caret or the selection it points at, in the view
 
 @interface MyphpTextPosition : UITextPosition
 @property (nonatomic, assign) NSInteger index;
@@ -2257,24 +2382,22 @@ static CGRect g_edit_menu_rect;        // the caret or the selection it points a
 - (NSUInteger)hash { return (NSUInteger)(self.from * 31 + self.to); }
 @end
 
-static NSData *g_toolbar_buttons;
 
 void myphp_ios_toolbar_buttons(const double *rects, int count) {
     NSData *buttons = count > 0 ? [NSData dataWithBytes:rects length:sizeof(double) * 4 * count] : nil;
-    dispatch_async(dispatch_get_main_queue(), ^{ g_toolbar_buttons = buttons; });
+    MyphpSceneHost *host = current_host();
+    dispatch_async(dispatch_get_main_queue(), ^{ host->toolbar_buttons = buttons; });
 }
 
-static NSArray *g_drop_regions;
-static int g_drop_revision;
-static NSUInteger g_drop_sequence;
 void myphp_ios_drop_regions(const char *regions, int revision) {
-    g_drop_revision = revision;
-    g_drop_sequence++;
-    g_drop_regions = [NSJSONSerialization JSONObjectWithData:[NSData dataWithBytes:regions length:strlen(regions)]
+    current_host()->drop_revision = revision;
+    current_host()->drop_sequence++;
+    current_host()->drop_regions = [NSJSONSerialization JSONObjectWithData:[NSData dataWithBytes:regions length:strlen(regions)]
                                                      options:0 error:nil];
 }
 
 @interface MyphpMetalView : MTKView <UITextInput, UIEditMenuInteractionDelegate, UIDropInteractionDelegate>
+@property (nonatomic, strong) MyphpSceneHost *host;
 @property (nonatomic) BOOL lastTapEnded;
 @property (nonatomic) CGPoint lastTapPoint;
 @property (nonatomic) CGRect repeatButton;
@@ -2289,6 +2412,7 @@ void myphp_ios_drop_regions(const char *regions, int revision) {
 @end
 
 @implementation MyphpMetalView
+- (MyphpSceneHost *)host { return _host ?: idle_host(); }
 @synthesize inputDelegate = _inputDelegate;
 @synthesize markedTextStyle = _markedTextStyle;
 
@@ -2338,25 +2462,25 @@ void myphp_ios_drop_regions(const char *regions, int revision) {
 
 // With no document, what was committed leaves it: it holds the marked text alone
 - (void)settle {
-    if (!g_doc_on && ![self hasMarked]) {
+    if (!self.host->doc_on && ![self hasMarked]) {
         [[self docText] setString:@""];
         _sel = NSMakeRange(0, 0);
     }
 }
 
 - (void)composeChanged {
-    push_input_event(2, [[[self docText] substringWithRange:_marked] UTF8String]);
-    request_update();
+    push_input_event(self.host, 2, [[[self docText] substringWithRange:_marked] UTF8String]);
+    update_host(self.host);
 }
 
 // PHP's document (myphp_ios_set_text_document): taken only once PHP has taken every input event pushed, and not while
 // text is marked, which PHP's text has not; the keyboard is told what changed.
 - (void)takeDocument:(NSString *)text on:(BOOL)on from:(NSInteger)from to:(NSInteger)to acked:(int)acked {
-    if (acked != input_pushed() || [self hasMarked]) {
+    if (acked != input_pushed(self.host) || [self hasMarked]) {
         return;
     }
-    BOOL was = g_doc_on;
-    g_doc_on = on;
+    BOOL was = self.host->doc_on;
+    self.host->doc_on = on;
     NSString *t = on ? text : @"";
     NSInteger n = (NSInteger)t.length;
     NSInteger a = MAX(0, MIN(from, n)), b = MAX(a, MIN(to, n));
@@ -2388,10 +2512,10 @@ void myphp_ios_drop_regions(const char *regions, int revision) {
     _sel = NSMakeRange(at.location + t.length, 0);
     _marked = NSMakeRange(0, 0);
     if (text) {
-        push_input_event(0, [text UTF8String]);
+        push_input_event(self.host, 0, [text UTF8String]);
     }
     [self settle];
-    request_update();
+    update_host(self.host);
 }
 
 - (void)deleteBackward {
@@ -2414,8 +2538,8 @@ void myphp_ios_drop_regions(const char *regions, int revision) {
         [d deleteCharactersInRange:r];
         _sel = NSMakeRange(r.location, 0);
     }
-    push_input_event(1, NULL);
-    request_update();
+    push_input_event(self.host, 1, NULL);
+    update_host(self.host);
 }
 
 // UITextInput: the marked text, in the document where it is typed
@@ -2444,10 +2568,10 @@ void myphp_ios_drop_regions(const char *regions, int revision) {
         _sel = NSMakeRange(NSMaxRange(_marked), 0);
         _marked = NSMakeRange(0, 0);
         [_inputDelegate textDidChange:self];
-        push_input_event(2, "");
-        push_input_event(0, [text UTF8String]);
+        push_input_event(self.host, 2, "");
+        push_input_event(self.host, 0, [text UTF8String]);
         [self settle];
-        request_update();
+        update_host(self.host);
     }
 }
 
@@ -2469,9 +2593,9 @@ void myphp_ios_drop_regions(const char *regions, int revision) {
     [_inputDelegate selectionWillChange:self];
     _sel = [self clamp:r];
     [_inputDelegate selectionDidChange:self];
-    if (g_doc_on) {
-        push_input_event_at(4, (int)_sel.location, (int)NSMaxRange(_sel), NULL);
-        request_update();
+    if (self.host->doc_on) {
+        push_input_event_at(self.host, 4, (int)_sel.location, (int)NSMaxRange(_sel), NULL);
+        update_host(self.host);
     }
 }
 
@@ -2499,13 +2623,13 @@ void myphp_ios_drop_regions(const char *regions, int revision) {
     at = [self clamp:r];
     [[self docText] replaceCharactersInRange:at withString:t];
     _sel = NSMakeRange(at.location + t.length, 0);
-    if (g_doc_on) {
-        push_input_event_at(3, (int)at.location, (int)NSMaxRange(at), [t UTF8String]); // a correction, a prediction, a smart quote
+    if (self.host->doc_on) {
+        push_input_event_at(self.host, 3, (int)at.location, (int)NSMaxRange(at), [t UTF8String]); // a correction, a prediction, a smart quote
     } else {
-        push_input_event(0, [t UTF8String]);
+        push_input_event(self.host, 0, [t UTF8String]);
     }
     [self settle];
-    request_update();
+    update_host(self.host);
 }
 
 // Positions and ranges, over the document
@@ -2557,8 +2681,8 @@ void myphp_ios_drop_regions(const char *regions, int revision) {
 
 // Geometry: the field is PHP's, which tells its caret each frame; a hardware keyboard's candidates show by it (the
 // software keyboard's sit over the keyboard whatever these say)
-- (CGRect)firstRectForRange:(UITextRange *)range { return g_caret_rect; }
-- (CGRect)caretRectForPosition:(UITextPosition *)position { return g_caret_rect; }
+- (CGRect)firstRectForRange:(UITextRange *)range { return self.host->caret_rect; }
+- (CGRect)caretRectForPosition:(UITextPosition *)position { return self.host->caret_rect; }
 - (NSArray<UITextSelectionRect *> *)selectionRectsForRange:(UITextRange *)range { return @[]; }
 - (UITextPosition *)closestPositionToPoint:(CGPoint)point { return [self endOfDocument]; }
 - (UITextPosition *)closestPositionToPoint:(CGPoint)point withinRange:(UITextRange *)range { return range.end; }
@@ -2566,51 +2690,51 @@ void myphp_ios_drop_regions(const char *regions, int revision) {
 
 // The edit menu: how 1 shows it at g_edit_menu_rect, 2 too unless it showed as this touch began (the caret tapped again)
 - (void)myphpShowEditMenu:(int)how {
-    if (how == 2 && g_edit_menu_at_touch) return;
+    if (how == 2 && self.host->edit_menu_at_touch) return;
     if (!_editMenuInteraction) {
         _editMenuInteraction = [[UIEditMenuInteraction alloc] initWithDelegate:self];
         [self addInteraction:_editMenuInteraction];
     }
-    CGPoint at = CGPointMake(CGRectGetMidX(g_edit_menu_rect), CGRectGetMinY(g_edit_menu_rect));
+    CGPoint at = CGPointMake(CGRectGetMidX(self.host->edit_menu_rect), CGRectGetMinY(self.host->edit_menu_rect));
     [_editMenuInteraction presentEditMenuWithConfiguration:[UIEditMenuConfiguration configurationWithIdentifier:nil sourcePoint:at]];
 }
 
 - (void)myphpDismissEditMenu {
-    if (g_edit_menu_shown) [_editMenuInteraction dismissMenu];
+    if (self.host->edit_menu_shown) [_editMenuInteraction dismissMenu];
 }
 
 - (CGRect)editMenuInteraction:(UIEditMenuInteraction *)interaction targetRectForConfiguration:(UIEditMenuConfiguration *)configuration {
-    return g_edit_menu_rect;
+    return self.host->edit_menu_rect;
 }
 
 - (void)editMenuInteraction:(UIEditMenuInteraction *)interaction willPresentMenuForConfiguration:(UIEditMenuConfiguration *)configuration animator:(id<UIEditMenuInteractionAnimating>)animator {
-    g_edit_menu_shown = YES;
+    self.host->edit_menu_shown = YES;
 }
 
 - (void)editMenuInteraction:(UIEditMenuInteraction *)interaction willDismissMenuForConfiguration:(UIEditMenuConfiguration *)configuration animator:(id<UIEditMenuInteractionAnimating>)animator {
-    g_edit_menu_shown = NO;
+    self.host->edit_menu_shown = NO;
 }
 
 // What the edit menu, and a hardware keyboard's Cmd+X, C, V, A, offer: what PHP's field would take; the rest UIKit's
 - (BOOL)canPerformAction:(SEL)action withSender:(id)sender {
-    if (action == @selector(cut:)) return (g_edit_commands & EDIT_CUT) != 0;
-    if (action == @selector(copy:)) return (g_edit_commands & EDIT_COPY) != 0;
-    if (action == @selector(paste:)) return (g_edit_commands & EDIT_PASTE) != 0 && [UIPasteboard generalPasteboard].hasStrings; // asks the user nothing
-    if (action == @selector(selectAll:)) return (g_edit_commands & EDIT_SELECT_ALL) != 0;
-    if (action == @selector(select:)) return g_doc_on && _sel.length == 0 && [self docText].length > 0;
+    if (action == @selector(cut:)) return (self.host->edit_commands & EDIT_CUT) != 0;
+    if (action == @selector(copy:)) return (self.host->edit_commands & EDIT_COPY) != 0;
+    if (action == @selector(paste:)) return (self.host->edit_commands & EDIT_PASTE) != 0 && [UIPasteboard generalPasteboard].hasStrings; // asks the user nothing
+    if (action == @selector(selectAll:)) return (self.host->edit_commands & EDIT_SELECT_ALL) != 0;
+    if (action == @selector(select:)) return self.host->doc_on && _sel.length == 0 && [self docText].length > 0;
     return [super canPerformAction:action withSender:sender];
 }
 
-- (void)cut:(id)sender { push_input_event(5, "cut"); request_update(); }
-- (void)copy:(id)sender { push_input_event(5, "copy"); request_update(); }
-- (void)selectAll:(id)sender { push_input_event(5, "selectAll"); request_update(); }
+- (void)cut:(id)sender { push_input_event(self.host, 5, "cut"); update_host(self.host); }
+- (void)copy:(id)sender { push_input_event(self.host, 5, "copy"); update_host(self.host); }
+- (void)selectAll:(id)sender { push_input_event(self.host, 5, "selectAll"); update_host(self.host); }
 
 // The pasteboard read here, as the user pastes: read later, during a later turn, the system asks the user whether to allow
 // it. Its text ("" for none, an image) goes to the field's paste, which the app may take (TextState::onPaste).
 - (void)paste:(id)sender {
     NSString *text = [UIPasteboard generalPasteboard].string;
-    push_input_event(6, [(text ?: @"") UTF8String]);
-    request_update();
+    push_input_event(self.host, 6, [(text ?: @"") UTF8String]);
+    update_host(self.host);
 }
 
 // Select: the word at the caret, or the one before it (the caret after a word), as a UITextField's
@@ -2620,26 +2744,26 @@ void myphp_ios_drop_regions(const char *regions, int revision) {
         ?: [[self tokenizer] rangeEnclosingPosition:caret withGranularity:UITextGranularityWord inDirection:UITextStorageDirectionBackward];
     if (!word) return;
     [self setSelectedTextRange:word];
-    push_input_event(5, "select"); // the menu shows again over the word, once PHP selected it
-    request_update();
+    push_input_event(self.host, 5, "select"); // the menu shows again over the word, once PHP selected it
+    update_host(self.host);
 }
 
 // UITextInputTraits: what the field with the keyboard asks (myphp_ios_set_text_traits). Corrections, spelling and smart
 // punctuation are UIKit's defaults, as a UITextField's, where the keyboard reads the field's text (g_doc_on), and
 // autocorrectionDisabled() turns corrections and spelling off; off where it reads the marked text alone, as its
 // corrections would replace the wrong text.
-- (UIKeyboardType)keyboardType { return g_keyboard_type; }
-- (UIReturnKeyType)returnKeyType { return g_return_key; }
-- (UITextAutocapitalizationType)autocapitalizationType { return g_autocapitalization; }
-- (BOOL)isSecureTextEntry { return g_secure_entry; }
-- (UITextContentType)textContentType { return g_content_type; }
-- (UITextAutocorrectionType)autocorrectionType { return g_doc_on ? g_autocorrection : UITextAutocorrectionTypeNo; }
-- (UITextSpellCheckingType)spellCheckingType { return g_doc_on && g_autocorrection != UITextAutocorrectionTypeNo ? UITextSpellCheckingTypeDefault : UITextSpellCheckingTypeNo; }
-- (UITextSmartQuotesType)smartQuotesType { return g_doc_on ? UITextSmartQuotesTypeDefault : UITextSmartQuotesTypeNo; }
-- (UITextSmartDashesType)smartDashesType { return g_doc_on ? UITextSmartDashesTypeDefault : UITextSmartDashesTypeNo; }
-- (UITextSmartInsertDeleteType)smartInsertDeleteType { return g_doc_on ? UITextSmartInsertDeleteTypeDefault : UITextSmartInsertDeleteTypeNo; }
+- (UIKeyboardType)keyboardType { return self.host->keyboard_type; }
+- (UIReturnKeyType)returnKeyType { return self.host->return_key; }
+- (UITextAutocapitalizationType)autocapitalizationType { return self.host->autocapitalization; }
+- (BOOL)isSecureTextEntry { return self.host->secure_entry; }
+- (UITextContentType)textContentType { return self.host->content_type; }
+- (UITextAutocorrectionType)autocorrectionType { return self.host->doc_on ? self.host->autocorrection : UITextAutocorrectionTypeNo; }
+- (UITextSpellCheckingType)spellCheckingType { return self.host->doc_on && self.host->autocorrection != UITextAutocorrectionTypeNo ? UITextSpellCheckingTypeDefault : UITextSpellCheckingTypeNo; }
+- (UITextSmartQuotesType)smartQuotesType { return self.host->doc_on ? UITextSmartQuotesTypeDefault : UITextSmartQuotesTypeNo; }
+- (UITextSmartDashesType)smartDashesType { return self.host->doc_on ? UITextSmartDashesTypeDefault : UITextSmartDashesTypeNo; }
+- (UITextSmartInsertDeleteType)smartInsertDeleteType { return self.host->doc_on ? UITextSmartInsertDeleteTypeDefault : UITextSmartInsertDeleteTypeNo; }
 // Writing Tools rewrite the document: UIKit's default where it is the field's text, none where it is the marked text alone
-- (UIWritingToolsBehavior)writingToolsBehavior API_AVAILABLE(ios(18.0)) { return g_doc_on ? UIWritingToolsBehaviorDefault : UIWritingToolsBehaviorNone; }
+- (UIWritingToolsBehavior)writingToolsBehavior API_AVAILABLE(ios(18.0)) { return self.host->doc_on ? UIWritingToolsBehaviorDefault : UIWritingToolsBehaviorNone; }
 
 - (void)pressesBegan:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event {
     NSMutableSet<UIPress *> *pass = nil;
@@ -2698,13 +2822,13 @@ void myphp_ios_drop_regions(const char *regions, int revision) {
         }
     }
 #endif
-    if (g_safe_top == (float)insets.top && g_safe_bottom == (float)insets.bottom &&
-        g_safe_left == (float)insets.left && g_safe_right == (float)insets.right) return;
-    g_safe_top = (float)insets.top;
-    g_safe_bottom = (float)insets.bottom;
-    g_safe_left = (float)insets.left;
-    g_safe_right = (float)insets.right;
-    request_update();
+    if (self.host->safe_top == (float)insets.top && self.host->safe_bottom == (float)insets.bottom &&
+        self.host->safe_left == (float)insets.left && self.host->safe_right == (float)insets.right) return;
+    self.host->safe_top = (float)insets.top;
+    self.host->safe_bottom = (float)insets.bottom;
+    self.host->safe_left = (float)insets.left;
+    self.host->safe_right = (float)insets.right;
+    update_host(self.host);
 }
 
 - (void)safeAreaInsetsDidChange {
@@ -2727,7 +2851,7 @@ void myphp_ios_drop_regions(const char *regions, int revision) {
     for (NSNumber *key in g_web_input) {
         WKWebView *web = g_webviews[key];
         UIView *surface = g_navigation[key].historyViewport ?: web;
-        if (!web.hidden && CGRectContainsPoint(surface.frame, point) && web_takes_point(g_web_input[key], point)) return nil;
+        if (web.window == self.window && !web.hidden && CGRectContainsPoint(surface.frame, point) && web_takes_point(g_web_input[key], point)) return nil;
     }
     return self;
 }
@@ -2739,7 +2863,7 @@ void myphp_ios_drop_regions(const char *regions, int revision) {
         self.window.rootViewController.presentedViewController) return 0;
     CGPoint point = [session locationInView:self];
     NSItemProvider *provider = session.items.firstObject.itemProvider;
-    for (NSArray *row in g_drop_regions.reverseObjectEnumerator) {
+    for (NSArray *row in self.host->drop_regions.reverseObjectEnumerator) {
         CGRect rect = CGRectMake([row[2] doubleValue], [row[3] doubleValue], [row[4] doubleValue], [row[5] doubleValue]);
         if (!CGRectContainsPoint(rect, point)) continue;
         int mask = [row[1] intValue];
@@ -2751,7 +2875,7 @@ void myphp_ios_drop_regions(const char *regions, int revision) {
 }
 
 - (BOOL)dropInteraction:(UIDropInteraction *)interaction canHandleSession:(id<UIDropSession>)session {
-    return g_drop_regions.count && session.items.count == 1 &&
+    return self.host->drop_regions.count && session.items.count == 1 &&
         [session hasItemsConformingToTypeIdentifiers:@[@"public.url", @"public.plain-text"]];
 }
 
@@ -2764,17 +2888,17 @@ void myphp_ios_drop_regions(const char *regions, int revision) {
     if (!kind) return;
     NSItemProvider *provider = session.items.firstObject.itemProvider;
     CGPoint pt = [session locationInView:self];
-    int revision = g_drop_revision;
-    NSUInteger sequence = ++g_drop_sequence;
+    int revision = self.host->drop_revision;
+    NSUInteger sequence = ++self.host->drop_sequence;
     void (^deliver)(NSString *) = ^(NSString *value) {
         if (!value.length || [value lengthOfBytesUsingEncoding:NSUTF8StringEncoding] > 16384) return;
         dispatch_async(dispatch_get_main_queue(), ^{
-            if (sequence != g_drop_sequence || revision != g_drop_revision || !self.window.isKeyWindow ||
+            if (sequence != self.host->drop_sequence || revision != self.host->drop_revision || !self.window.isKeyWindow ||
                 self.window.windowScene.activationState != UISceneActivationStateForegroundActive ||
                 self.window.rootViewController.presentedViewController) return;
             NSData *json = [NSJSONSerialization dataWithJSONObject:@[@(revision), @(pt.x), @(pt.y), @(kind), value]
                                                            options:0 error:nil];
-            if (json) push_input_event(9, [[NSString alloc] initWithData:json encoding:NSUTF8StringEncoding].UTF8String);
+            if (json) push_input_event(self.host, 9, [[NSString alloc] initWithData:json encoding:NSUTF8StringEncoding].UTF8String);
         });
     };
     if (kind == 2) {
@@ -2800,25 +2924,25 @@ void myphp_ios_drop_regions(const char *regions, int revision) {
     UIGestureRecognizerState state = hover.state;
     BOOL inside = state == UIGestureRecognizerStateBegan || state == UIGestureRecognizerStateChanged;
     CGPoint p = [hover locationInView:self];
-    int last = (g_touch_head + TOUCH_QUEUE_SIZE - 1) % TOUCH_QUEUE_SIZE;
-    if (inside && g_touch_head != g_touch_tail && g_touch_queue[last].type == 4) {
-        g_touch_queue[last].x = p.x;
-        g_touch_queue[last].y = p.y;
+    int last = (self.host->touch_head + TOUCH_QUEUE_SIZE - 1) % TOUCH_QUEUE_SIZE;
+    if (inside && self.host->touch_head != self.host->touch_tail && self.host->touch_queue[last].type == 8) {
+        self.host->touch_queue[last].x = p.x;
+        self.host->touch_queue[last].y = p.y;
     } else {
-        push_touch_event(inside ? 8 : 9, p.x, p.y, CACurrentMediaTime(), 1);
+        push_touch_event(self.host, inside ? 8 : 9, p.x, p.y, CACurrentMediaTime(), 1);
     }
 }
 
 - (void)myphpWheel:(UIPanGestureRecognizer *)pan {
     CGPoint p = [pan locationInView:self];
     if (pan.state == UIGestureRecognizerStateBegan) {
-        push_touch_event(10, p.x, p.y, CACurrentMediaTime(), 1);
+        push_touch_event(self.host, 10, p.x, p.y, CACurrentMediaTime(), 1);
     }
     CGPoint delta = [pan translationInView:self];
     [pan setTranslation:CGPointZero inView:self];
-    if (delta.x || delta.y) push_touch_event(11, delta.x, delta.y, CACurrentMediaTime(), 1);
+    if (delta.x || delta.y) push_touch_event(self.host, 11, delta.x, delta.y, CACurrentMediaTime(), 1);
     if (pan.state == UIGestureRecognizerStateEnded || pan.state == UIGestureRecognizerStateCancelled) {
-        push_touch_event(12, p.x, p.y, CACurrentMediaTime(), 1);
+        push_touch_event(self.host, 12, p.x, p.y, CACurrentMediaTime(), 1);
     }
 }
 
@@ -2845,20 +2969,20 @@ void myphp_ios_drop_regions(const char *regions, int revision) {
         default: return;
     }
     CGPoint p = [pinch locationInView:self];
-    push_touch_event(type, p.x, p.y, NSProcessInfo.processInfo.systemUptime, pinch.scale);
+    push_touch_event(self.host, type, p.x, p.y, NSProcessInfo.processInfo.systemUptime, pinch.scale);
     pinch.scale = 1; // the window consumes a factor since the previous sample
 }
 
 - (void)touchesBegan:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
-    g_edit_menu_at_touch = g_edit_menu_shown;
+    self.host->edit_menu_at_touch = self.host->edit_menu_shown;
     [self myphpDismissEditMenu];
     UITouch *t = [touches anyObject];
     if (t) {
         CGPoint pt = [t locationInView:self];
         self.repeatButton = CGRectNull;
         if (t.tapCount > 1 && self.lastTapEnded) {
-            const double *r = g_toolbar_buttons.bytes;
-            for (NSUInteger i = 0; i < g_toolbar_buttons.length / sizeof(double); i += 4) {
+            const double *r = self.host->toolbar_buttons.bytes;
+            for (NSUInteger i = 0; i < self.host->toolbar_buttons.length / sizeof(double); i += 4) {
                 CGRect button = CGRectMake(r[i], r[i+1], r[i+2], r[i+3]);
                 if (CGRectContainsPoint(button, pt) && CGRectContainsPoint(button, self.lastTapPoint)) {
                     self.repeatButton = button;
@@ -2867,7 +2991,7 @@ void myphp_ios_drop_regions(const char *regions, int revision) {
             }
         }
         self.lastTapEnded = NO;
-        push_touch_event(0, (float)pt.x, (float)pt.y, [event timestamp], 1);
+        push_touch_event(self.host, 0, (float)pt.x, (float)pt.y, [event timestamp], 1);
     }
 }
 
@@ -2875,7 +2999,7 @@ void myphp_ios_drop_regions(const char *regions, int revision) {
     UITouch *t = [touches anyObject];
     if (t) {
         CGPoint pt = [t locationInView:self];
-        push_touch_event(1, (float)pt.x, (float)pt.y, [event timestamp], 1);
+        push_touch_event(self.host, 1, (float)pt.x, (float)pt.y, [event timestamp], 1);
     }
 }
 
@@ -2886,7 +3010,7 @@ void myphp_ios_drop_regions(const char *regions, int revision) {
         self.lastTapPoint = pt;
         self.lastTapEnded = YES;
         self.repeatButton = CGRectNull;
-        push_touch_event(2, (float)pt.x, (float)pt.y, [event timestamp], 1);
+        push_touch_event(self.host, 2, (float)pt.x, (float)pt.y, [event timestamp], 1);
     }
 }
 
@@ -2896,7 +3020,7 @@ void myphp_ios_drop_regions(const char *regions, int revision) {
         CGPoint pt = [t locationInView:self];
         self.lastTapEnded = NO;
         self.repeatButton = CGRectNull;
-        push_touch_event(3, (float)pt.x, (float)pt.y, [event timestamp], 1);
+        push_touch_event(self.host, 3, (float)pt.x, (float)pt.y, [event timestamp], 1);
     }
 }
 @end
@@ -2907,9 +3031,10 @@ void myphp_ios_drop_regions(const char *regions, int revision) {
 // reached the field is not taken. PHP's iOS\Window::document, each frame it changed.
 void myphp_ios_set_text_document(int on, const char *text, int from, int to, int acked) {
     NSString *t = on && text ? ([NSString stringWithUTF8String:text] ?: @"") : @""; // copied before PHP's string goes
+    MyphpSceneHost *host = current_host();
     dispatch_async(dispatch_get_main_queue(), ^{
-        if (g_view) {
-            [(MyphpMetalView *)g_view takeDocument:t on:on != 0 from:from to:to acked:acked];
+        if (host->view) {
+            [(MyphpMetalView *)host->view takeDocument:t on:on != 0 from:from to:to acked:acked];
         }
     });
 }
@@ -2917,17 +3042,19 @@ void myphp_ios_set_text_document(int on, const char *text, int from, int to, int
 // Which of the edit menu's commands PHP's field would take now (EDIT_CUT, EDIT_COPY, EDIT_PASTE, EDIT_SELECT_ALL bits):
 // the menu, and a hardware keyboard's shortcuts, offer those. PHP's iOS\Window::editCommands, each frame they change.
 void myphp_ios_set_edit_commands(int mask) {
-    dispatch_async(dispatch_get_main_queue(), ^{ g_edit_commands = mask; });
+    MyphpSceneHost *host = current_host();
+    dispatch_async(dispatch_get_main_queue(), ^{ host->edit_commands = mask; });
 }
 
 // The edit menu over x, y, w, h in the view (the caret, or the selection): how 0 takes it away, 1 shows it, 2 shows it
 // unless it showed as the touch began (a tap at the caret shows it, and the next one takes it away). iOS\Window::editMenu.
 void myphp_ios_edit_menu(int how, float x, float y, float w, float h) {
+    MyphpSceneHost *host = current_host();
     dispatch_async(dispatch_get_main_queue(), ^{
-        MyphpMetalView *v = (MyphpMetalView *)g_view;
+        MyphpMetalView *v = (MyphpMetalView *)host->view;
         if (!v || ![v isFirstResponder]) return;
         if (how == 0) { [v myphpDismissEditMenu]; return; }
-        g_edit_menu_rect = CGRectMake(x, y, MAX(1.0f, w), MAX(1.0f, h));
+        host->edit_menu_rect = CGRectMake(x, y, MAX(1.0f, w), MAX(1.0f, h));
         [v myphpShowEditMenu:how];
     });
 }
@@ -2939,34 +3066,23 @@ void myphp_ios_edit_menu(int how, float x, float y, float w, float h) {
 // adjust, a custom action, escape) goes back as AccessNode actions, which PHP polls (myphp_ios_poll_access_action).
 // PHP describes its frames only once something asked for the elements (myphp_ios_poll_access_on). Not the reference implementation's.
 
-typedef struct {
-    int64_t id;
-    int action; // an AccessNode action: PRESS 0, FOCUS 1, INCREMENT 2, DECREMENT 3, SCROLL_INTO_VIEW 5, SHOW_MENU 10, CUSTOM 11, DISMISS 12
-    int index;  // CUSTOM's: which of the element's custom actions
-} MyphpAccessAction;
-
-#define ACCESS_QUEUE_SIZE 64
-static MyphpAccessAction g_access_queue[ACCESS_QUEUE_SIZE];
-static int g_access_head = 0, g_access_tail = 0;
-static volatile int g_access_asked = 0;       // something asked for the elements: PHP describes its frames from then on
-static NSArray *g_access_list = nil;          // the elements, in reading order
-static NSMutableDictionary<NSNumber *, id> *g_access_elements = nil; // by node id
-static int64_t g_access_top = 0, g_access_focus = 0;
 
 // The AccessNode bits the elements carry.
 enum { ACC_DISABLED = 1 << 1, ACC_CHECKED = 1 << 2, ACC_MIXED = 1 << 3, ACC_PASSWORD = 1 << 7, ACC_OFFSCREEN = 1 << 10 };
 enum { ACC_PRESS = 1 << 0, ACC_FOCUS = 1 << 1, ACC_INCREMENT = 1 << 2, ACC_DECREMENT = 1 << 3, ACC_SHOW_MENU = 1 << 7 };
 
-static void push_access_action(int64_t node, int action, int index) {
-    int next = (g_access_head + 1) % ACCESS_QUEUE_SIZE;
-    if (next != g_access_tail) {
-        g_access_queue[g_access_head] = (MyphpAccessAction){node, action, index};
-        g_access_head = next;
+static void push_access_action(MyphpSceneHost *host, int64_t node, int action, int index) {
+    if (!host || !host->window) return;
+    int next = (host->access_head + 1) % ACCESS_QUEUE_SIZE;
+    if (next != host->access_tail) {
+        host->access_queue[host->access_head] = (MyphpAccessAction){node, action, index};
+        host->access_head = next;
     }
-    request_update();
+    update_host(host);
 }
 
 @interface MyphpAccessElement : UIAccessibilityElement
+@property (nonatomic, weak) MyphpSceneHost *host;
 @property (nonatomic, assign) int64_t nodeId;
 @property (nonatomic, assign) int nodeActions;
 @property (nonatomic, assign) int nodeStates;
@@ -2976,14 +3092,14 @@ static void push_access_action(int64_t node, int action, int index) {
 @implementation MyphpAccessElement
 - (BOOL)accessibilityActivate {
     if (self.tapped) { return NO; } // VoiceOver taps its middle (accessibilityActivationPoint)
-    if (self.nodeActions & ACC_PRESS) { push_access_action(self.nodeId, 0, 0); return YES; }
-    if (self.nodeActions & ACC_FOCUS) { push_access_action(self.nodeId, 1, 0); return YES; }
+    if (self.nodeActions & ACC_PRESS) { push_access_action(self.host, self.nodeId, 0, 0); return YES; }
+    if (self.nodeActions & ACC_FOCUS) { push_access_action(self.host, self.nodeId, 1, 0); return YES; }
     return NO;
 }
 // Reached out of view, as the next row of a list: it scrolls into view (SCROLL_INTO_VIEW), as UIKit's cells.
-- (void)accessibilityElementDidBecomeFocused { if (self.nodeStates & ACC_OFFSCREEN) { push_access_action(self.nodeId, 5, 0); } }
-- (void)accessibilityIncrement { push_access_action(self.nodeId, 2, 0); }
-- (void)accessibilityDecrement { push_access_action(self.nodeId, 3, 0); }
+- (void)accessibilityElementDidBecomeFocused { if (self.nodeStates & ACC_OFFSCREEN) { push_access_action(self.host, self.nodeId, 5, 0); } }
+- (void)accessibilityIncrement { push_access_action(self.host, self.nodeId, 2, 0); }
+- (void)accessibilityDecrement { push_access_action(self.host, self.nodeId, 3, 0); }
 @end
 
 @interface MyphpMetalView (Access)
@@ -2992,17 +3108,17 @@ static void push_access_action(int64_t node, int action, int index) {
 @implementation MyphpMetalView (Access)
 - (BOOL)isAccessibilityElement { return NO; }
 - (NSArray *)accessibilityElements {
-    if (!g_access_asked) { g_access_asked = 1; request_update(); } // PHP starts describing its frames
+    if (!self.host->access_asked) { self.host->access_asked = 1; update_host(self.host); } // PHP starts describing its frames
     // A dialog or menu makes the underlying page inert just like the PHP controls.
-    if (g_access_top) return g_access_list ?: @[];
-    NSMutableArray *all = [NSMutableArray arrayWithArray:g_access_list ?: @[]];
-    for (WKWebView *web in g_webviews.allValues) { if (!web.hidden) { [all addObject:web]; } } // a page's own elements, after the view's
+    if (self.host->access_top) return self.host->access_list ?: @[];
+    NSMutableArray *all = [NSMutableArray arrayWithArray:self.host->access_list ?: @[]];
+    for (WKWebView *web in g_webviews.allValues) { if (!web.hidden && web.window && web.window == self.window) { [all addObject:web]; } } // a page's own elements, after the view's
     return all;
 }
 // The two-finger scrub: what is on top closes (DISMISS), as Escape.
 - (BOOL)accessibilityPerformEscape {
-    if (g_access_top == 0) { return NO; }
-    push_access_action(g_access_top, 12, 0);
+    if (self.host->access_top == 0) { return NO; }
+    push_access_action(self.host, self.host->access_top, 12, 0);
     return YES;
 }
 @end
@@ -3027,16 +3143,18 @@ static UIAccessibilityTraits access_traits(NSString *kind, int states, int actio
 }
 
 // Applies PHP's elements, on the main thread.
-static void apply_access(NSData *data) {
+static void apply_access(MyphpSceneHost *host, NSData *data) {
+    __weak MyphpSceneHost *owner = host;
     NSDictionary *d = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
-    if (![d isKindOfClass:[NSDictionary class]] || g_view == nil) { return; }
-    if (!g_access_elements) { g_access_elements = [NSMutableDictionary dictionary]; }
+    if (![d isKindOfClass:[NSDictionary class]] || host->view == nil) { return; }
+    if (!host->access_elements) { host->access_elements = [NSMutableDictionary dictionary]; }
     NSMutableDictionary *kept = [NSMutableDictionary dictionary];
     NSMutableArray *list = [NSMutableArray array];
     NSString *showMenu = d[@"showMenu"] ?: @"Show Menu";
     for (NSDictionary *e in d[@"elements"]) {
         int64_t node = [e[@"id"] longLongValue];
-        MyphpAccessElement *el = g_access_elements[@(node)] ?: [[MyphpAccessElement alloc] initWithAccessibilityContainer:g_view];
+        MyphpAccessElement *el = host->access_elements[@(node)] ?: [[MyphpAccessElement alloc] initWithAccessibilityContainer:host->view];
+        el.host = host;
         NSString *kind = e[@"kind"];
         int states = [e[@"states"] intValue], actions = [e[@"actions"] intValue];
         el.nodeId = node;
@@ -3054,29 +3172,29 @@ static void apply_access(NSData *data) {
         NSArray *names = e[@"custom"];
         for (NSUInteger i = 0; i < names.count; i++) {
             int index = (int)i;
-            [custom addObject:[[UIAccessibilityCustomAction alloc] initWithName:names[i] actionHandler:^BOOL(UIAccessibilityCustomAction *a) { push_access_action(node, 11, index); return YES; }]];
+            [custom addObject:[[UIAccessibilityCustomAction alloc] initWithName:names[i] actionHandler:^BOOL(UIAccessibilityCustomAction *a) { push_access_action(owner, node, 11, index); return YES; }]];
         }
         if (actions & ACC_SHOW_MENU) {
-            [custom addObject:[[UIAccessibilityCustomAction alloc] initWithName:showMenu actionHandler:^BOOL(UIAccessibilityCustomAction *a) { push_access_action(node, 10, 0); return YES; }]];
+            [custom addObject:[[UIAccessibilityCustomAction alloc] initWithName:showMenu actionHandler:^BOOL(UIAccessibilityCustomAction *a) { push_access_action(owner, node, 10, 0); return YES; }]];
         }
         el.accessibilityCustomActions = custom.count ? custom : nil;
         kept[@(node)] = el;
         [list addObject:el];
     }
-    BOOL changed = list.count != g_access_list.count;
-    for (NSUInteger i = 0; !changed && i < list.count; i++) { changed = list[i] != g_access_list[i]; }
-    g_access_elements = kept;
-    g_access_list = list;
+    BOOL changed = list.count != host->access_list.count;
+    for (NSUInteger i = 0; !changed && i < list.count; i++) { changed = list[i] != host->access_list[i]; }
+    host->access_elements = kept;
+    host->access_list = list;
     int64_t top = [d[@"top"] longLongValue], focus = [d[@"focus"] longLongValue];
-    if (top != g_access_top) { // a dialog or a menu came or went: another screen, VoiceOver on its first element
-        g_access_top = top;
+    if (top != host->access_top) { // a dialog or a menu came or went: another screen, VoiceOver on its first element
+        host->access_top = top;
         UIAccessibilityPostNotification(UIAccessibilityScreenChangedNotification, nil);
-    } else if (focus != g_access_focus && focus != 0 && kept[@(focus)]) {
+    } else if (focus != host->access_focus && focus != 0 && kept[@(focus)]) {
         UIAccessibilityPostNotification(UIAccessibilityLayoutChangedNotification, kept[@(focus)]);
     } else if (changed) {
         UIAccessibilityPostNotification(UIAccessibilityLayoutChangedNotification, nil);
     }
-    g_access_focus = focus;
+    host->access_focus = focus;
     for (NSString *say in d[@"say"]) { UIAccessibilityPostNotification(UIAccessibilityAnnouncementNotification, say); }
 }
 
@@ -3086,27 +3204,27 @@ static void apply_access(NSData *data) {
 void myphp_ios_access_update(const char *json) {
     if (!json) return;
     NSData *data = [NSData dataWithBytes:json length:strlen(json)];
-    dispatch_async(dispatch_get_main_queue(), ^{ apply_access(data); });
+    MyphpSceneHost *host = current_host();
+    dispatch_async(dispatch_get_main_queue(), ^{ apply_access(host, data); });
 }
 
 // 1 once, when something first asked for the elements (VoiceOver, Voice Control, Switch Control): PHP then describes its frames.
 int myphp_ios_poll_access_on(void) {
-    if (g_access_asked == 1) { g_access_asked = 2; return 1; }
+    if (current_host()->access_asked == 1) { current_host()->access_asked = 2; return 1; }
     return 0;
 }
 
 // The next action VoiceOver took on an element, 0 when there is none.
 int myphp_ios_poll_access_action(MyphpAccessAction *out) {
-    int has = g_access_tail != g_access_head;
+    int has = current_host()->access_tail != current_host()->access_head;
     if (has) {
-        *out = g_access_queue[g_access_tail];
-        g_access_tail = (g_access_tail + 1) % ACCESS_QUEUE_SIZE;
+        *out = current_host()->access_queue[current_host()->access_tail];
+        current_host()->access_tail = (current_host()->access_tail + 1) % ACCESS_QUEUE_SIZE;
     }
     return has;
 }
 
 // Only the command letters requested by the active declarative surface.
-static NSArray<UIKeyCommand *> *g_commands;
 void myphp_ios_command_letters(const char *letters) {
     NSMutableArray *commands = [NSMutableArray array];
     for (const char *p = letters; *p; p++) {
@@ -3118,13 +3236,14 @@ void myphp_ios_command_letters(const char *letters) {
         [commands addObject:[UIKeyCommand keyCommandWithInput:key modifierFlags:flags
             action:@selector(myphpCommand:)]];
     }
-    UIViewController *controller = g_window.rootViewController;
-    for (UIKeyCommand *command in g_commands) [controller removeKeyCommand:command];
+    UIViewController *controller = current_host()->window.rootViewController;
+    for (UIKeyCommand *command in current_host()->commands) [controller removeKeyCommand:command];
     for (UIKeyCommand *command in commands) [controller addKeyCommand:command];
-    g_commands = commands;
+    current_host()->commands = commands;
 }
 
 @interface MyphpViewController : UIViewController
+@property (nonatomic, strong) MyphpSceneHost *host;
 @end
 
 @implementation MyphpViewController {
@@ -3135,10 +3254,10 @@ void myphp_ios_command_letters(const char *letters) {
 - (void)myphpCommand:(UIKeyCommand *)command {
     if (self.presentedViewController || !self.view.window.isKeyWindow ||
         self.view.window.windowScene.activationState != UISceneActivationStateForegroundActive) return;
-    for (UIKeyCommand *registered in g_commands) {
+    for (UIKeyCommand *registered in self.host->commands) {
         if ([registered.input isEqual:command.input] && registered.modifierFlags == command.modifierFlags) {
-            push_input_event((registered.modifierFlags & UIKeyModifierShift) ? 8 : 7, registered.input.UTF8String);
-            request_update();
+            push_input_event(self.host, (registered.modifierFlags & UIKeyModifierShift) ? 8 : 7, registered.input.UTF8String);
+            update_host(self.host);
             return;
         }
     }
@@ -3147,6 +3266,7 @@ void myphp_ios_command_letters(const char *letters) {
 - (void)loadView {
     id<MTLDevice> device = MTLCreateSystemDefaultDevice();
     MyphpMetalView *v = [[MyphpMetalView alloc] initWithFrame:[[UIScreen mainScreen] bounds] device:device];
+    v.host = self.host;
     if (@available(iOS 13.4, *)) {
         UIHoverGestureRecognizer *hover = [[UIHoverGestureRecognizer alloc] initWithTarget:v action:@selector(myphpHover:)];
         hover.allowedTouchTypes = @[@(UITouchTypeIndirectPointer)];
@@ -3173,8 +3293,7 @@ void myphp_ios_command_letters(const char *letters) {
     v.multipleTouchEnabled = NO;
     [v addGestureRecognizer:[[UIPinchGestureRecognizer alloc] initWithTarget:v action:@selector(myphpPinch:)]];
     [v addInteraction:[[UIDropInteraction alloc] initWithDelegate:v]];
-
-    g_view = v;
+    self.host->view = v;
     self.view = root;
 
     // The view over the materials, as large as the Metal view, clear, taking no touches (myphp_ios_get_over_view).
@@ -3188,7 +3307,7 @@ void myphp_ios_command_letters(const char *letters) {
     over.userInteractionEnabled = NO;
     over.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     [v addSubview:over];
-    g_over_view = over;
+    self.host->over_view = over;
 }
 
 - (UIInterfaceOrientationMask)supportedInterfaceOrientations {
@@ -3200,7 +3319,7 @@ void myphp_ios_command_letters(const char *letters) {
     // PHP presents the layer's nextDrawable directly, bypassing the MTKView
     // draw cycle that normally propagates drawableSize to its CAMetalLayer.
     BOOL resized = NO;
-    for (MTKView *view in @[g_view, g_over_view]) {
+    for (MTKView *view in @[self.host->view, self.host->over_view]) {
         CAMetalLayer *layer = (CAMetalLayer *)view.layer;
         CGSize pixels = view.drawableSize;
         if (pixels.width > 0 && pixels.height > 0 && !CGSizeEqualToSize(layer.drawableSize, pixels)) {
@@ -3213,16 +3332,16 @@ void myphp_ios_command_letters(const char *letters) {
         _laidOutSize = size;
         // A paused MTKView does not draw its new bounds itself. Wake the PHP
         // frame scheduler so it lays out both the Metal view and its web views.
-        request_update();
+        update_host(self.host);
     }
 }
 
 - (void)viewSafeAreaInsetsDidChange {
     [super viewSafeAreaInsetsDidChange];
-    request_update();
+    update_host(self.host);
 }
 
-- (void)onDisplayLink:(CADisplayLink *)link {
++ (void)onDisplayLink:(CADisplayLink *)link {
     link.paused = YES;
     g_frame_pending = NO;
     phone_turn((int64_t)(link.timestamp * 1000.0), -1);
@@ -3232,7 +3351,7 @@ void myphp_ios_command_letters(const char *letters) {
     [super viewDidAppear:animated];
     update_is_dark(self.traitCollection);
     if (!g_display_link) {
-        g_display_link = [CADisplayLink displayLinkWithTarget:self selector:@selector(onDisplayLink:)];
+        g_display_link = [CADisplayLink displayLinkWithTarget:MyphpViewController.class selector:@selector(onDisplayLink:)];
         if (@available(iOS 15.0, *)) {
             g_display_link.preferredFrameRateRange = CAFrameRateRangeMake(60, 120, 120);
         }
@@ -3245,7 +3364,7 @@ void myphp_ios_command_letters(const char *letters) {
     [super traitCollectionDidChange:previousTraitCollection];
     update_is_dark(self.traitCollection);
     g_theme_changed = 1;
-    request_update();
+    update_host(self.host);
 }
 
 - (BOOL)prefersStatusBarHidden {
@@ -3253,21 +3372,31 @@ void myphp_ios_command_letters(const char *letters) {
 }
 @end
 
-// The one scene: its window holds the Metal view. Unless launched early for scheduled jobs, PHP starts here (a
-// second scene is never asked for: UIApplicationSupportsMultipleScenes is false in Info.plist).
+// Every connected UIWindowScene owns one Metal surface. Only PHP and the frame clock are shared.
 @interface MyphpSceneDelegate : UIResponder <UIWindowSceneDelegate>
 @property (nonatomic, strong) UIWindow *window;
+@property (nonatomic, strong) MyphpSceneHost *host;
 @end
 
 @implementation MyphpSceneDelegate
 - (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)connectionOptions {
     UIWindowScene *ws = (UIWindowScene *)scene;
     self.window = [[UIWindow alloc] initWithWindowScene:ws];
-    self.window.rootViewController = [[MyphpViewController alloc] init];
+    static int serial;
+    if (!scene_hosts) scene_hosts = [NSMutableDictionary dictionary];
+    MyphpSceneHost *host = [MyphpSceneHost new];
+    self.host = host;
+    host->token = ++serial;
+    host->autocapitalization = UITextAutocapitalizationTypeSentences;
+    scene_hosts[@(serial)] = host;
+    if (scene_hosts.count == 1) selected_host = host;
+    host->window = self.window;
+    MyphpViewController *controller = [MyphpViewController new];
+    controller.host = host;
+    self.window.rootViewController = controller;
     [self.window makeKeyAndVisible];
-    g_window = self.window;
-    for (NSUserActivity *a in connectionOptions.userActivities) { if (a.webpageURL) { push_open_url_event([a.webpageURL.absoluteString UTF8String]); } }
-    for (UIOpenURLContext *u in connectionOptions.URLContexts) { push_open_url_event([u.URL.absoluteString UTF8String]); }
+    for (NSUserActivity *a in connectionOptions.userActivities) { if (a.webpageURL) { push_open_url_event(self.host, [a.webpageURL.absoluteString UTF8String]); } }
+    for (UIOpenURLContext *u in connectionOptions.URLContexts) { push_open_url_event(self.host, [u.URL.absoluteString UTF8String]); }
     if (!g_php_started) {
         g_php_started = YES;
         dispatch_async(dispatch_get_main_queue(), ^{ start_php(); });
@@ -3277,18 +3406,21 @@ void myphp_ios_command_letters(const char *letters) {
 }
 
 - (void)scene:(UIScene *)scene openURLContexts:(NSSet<UIOpenURLContext *> *)URLContexts {
-    for (UIOpenURLContext *u in URLContexts) { push_open_url_event([u.URL.absoluteString UTF8String]); }
+    for (UIOpenURLContext *u in URLContexts) { push_open_url_event(self.host, [u.URL.absoluteString UTF8String]); }
 }
 
 - (void)sceneDidEnterBackground:(UIScene *)scene {
-    for (MyphpWebNavigation *nav in g_navigation.allValues) [nav resetMedia];
+    for (MyphpWebNavigation *nav in g_navigation.allValues)
+        if (nav.mediaView.window.windowScene == scene) [nav resetMedia];
+    self.host->foreground = NO;
+    for (MyphpSceneHost *other in scene_hosts.allValues) if (other->foreground) return;
     g_app_paused = 1;
     if (g_display_link) { g_display_link.paused = YES; }
 }
 
 - (void)sceneWillResignActive:(UIScene *)scene {
-    g_drop_sequence++;
-    if (g_window.windowScene == scene) finish_prompt(g_prompt, 3);
+    self.host->drop_sequence++;
+    if (g_prompt.viewIfLoaded.window.windowScene == scene) finish_prompt(g_prompt, 3);
     for (MyphpWebNavigation *nav in g_navigation.allValues)
         if (nav.download.owner.window.windowScene == scene) [nav.download leaveScene];
     for (MyphpWebNavigation *nav in g_navigation.allValues)
@@ -3296,6 +3428,11 @@ void myphp_ios_command_letters(const char *letters) {
             [nav cancelHistorySwipe];
             [nav cancelRepost];
         }
+    self.host->active = NO;
+    self.host->resigned = YES;
+    self.host->keyboard_height = 0;
+    update_host(self.host);
+    for (MyphpSceneHost *other in scene_hosts.allValues) if (other->active) return;
     int generation = atomic_load(&g_activity_generation);
     if (!(generation & 1)) return;
     finish_resign_task(g_resign_generation);
@@ -3311,18 +3448,43 @@ void myphp_ios_command_letters(const char *letters) {
 - (void)sceneDidBecomeActive:(UIScene *)scene {
     for (MyphpWebNavigation *nav in g_navigation.allValues)
         if (nav.download.owner.window.windowScene == scene) [nav.download returnToScene];
+    self.host->active = YES;
+    update_host(self.host);
     int generation = atomic_load(&g_activity_generation);
     if (!(generation & 1)) atomic_store(&g_activity_generation, generation + 1);
     phone_wake();
-    if (g_wants_keyboard && g_view) {
-        myphp_ensure_keyboard_on_main(YES);
+    if (self.host->wants_keyboard && self.host->view) {
+        myphp_ensure_keyboard_on_main(self.host, YES);
     }
 }
 
 - (void)sceneWillEnterForeground:(UIScene *)scene {
+    self.host->foreground = YES;
     g_app_paused = 0;
     g_display_link.paused = !g_frame_pending;
-    request_update();
+    update_host(self.host);
+}
+
+- (void)sceneDidDisconnect:(UIScene *)scene {
+    MyphpSceneHost *host = self.host;
+    if (!host) return;
+    if (host->active) [self sceneWillResignActive:scene];
+    for (MyphpWebNavigation *nav in g_navigation.allValues) {
+        if (nav.mediaView.window.windowScene != scene) continue;
+        [nav resetMedia];
+        [nav cancelFileActions];
+    }
+    [scene_hosts removeObjectForKey:@(host->token)];
+    if (selected_host == host) selected_host = nil;
+    host->drop_sequence++;
+    host->window = nil;
+    host->over_view = nil;
+    host->view = nil;
+    host->access_list = nil;
+    host->access_elements = nil;
+    host->materials = nil;
+    self.window = nil;
+    phone_wake();
 }
 @end
 
@@ -3365,24 +3527,28 @@ void myphp_ios_command_letters(const char *letters) {
     }];
 
     [[NSNotificationCenter defaultCenter] addObserverForName:UIKeyboardWillShowNotification object:nil queue:[NSOperationQueue mainQueue] usingBlock:^(NSNotification *n) {
-        g_keyboard_presenting = 1;
+        MyphpSceneHost *host = keyboard_host();
+        host->keyboard_presenting = 1;
     }];
     [[NSNotificationCenter defaultCenter] addObserverForName:UIKeyboardDidShowNotification object:nil queue:[NSOperationQueue mainQueue] usingBlock:^(NSNotification *n) {
-        g_keyboard_presenting = 0;
+        MyphpSceneHost *host = keyboard_host();
+        host->keyboard_presenting = 0;
     }];
     [[NSNotificationCenter defaultCenter] addObserverForName:UIKeyboardDidHideNotification object:nil queue:[NSOperationQueue mainQueue] usingBlock:^(NSNotification *n) {
-        g_keyboard_presenting = 0;
-        g_keyboard_height = 0.0f;
-        request_update();
+        MyphpSceneHost *host = keyboard_host();
+        host->keyboard_presenting = 0;
+        host->keyboard_height = 0.0f;
+        update_host(host);
     }];
     [[NSNotificationCenter defaultCenter] addObserverForName:UIKeyboardWillChangeFrameNotification object:nil queue:[NSOperationQueue mainQueue] usingBlock:^(NSNotification *n) {
+        MyphpSceneHost *host = keyboard_host();
         CGRect end = [n.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue];
-        CGRect bounds = g_window ? g_window.bounds : [UIScreen mainScreen].bounds;
-        CGRect localEnd = g_window ? [g_window convertRect:end fromView:nil] : end;
+        CGRect bounds = host->window ? host->window.bounds : [UIScreen mainScreen].bounds;
+        CGRect localEnd = host->window ? [host->window convertRect:end fromView:nil] : end;
         float h = (float)(CGRectGetMaxY(bounds) - CGRectGetMinY(localEnd));
-        g_keyboard_height = h > 0 && h <= CGRectGetHeight(bounds) ? h : 0.0f; // off the bottom edge: hidden
-        if (g_keyboard_height > 0.0f) { g_keyboard_presenting = 0; }
-        request_update();
+        host->keyboard_height = h > 0 && h <= CGRectGetHeight(bounds) ? h : 0.0f; // off the bottom edge: hidden
+        if (host->keyboard_height > 0.0f) { host->keyboard_presenting = 0; }
+        update_host(host);
     }];
 
     id identifiers = [NSBundle.mainBundle objectForInfoDictionaryKey:@"BGTaskSchedulerPermittedIdentifiers"];

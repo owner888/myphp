@@ -19,6 +19,12 @@ final class Page implements Platform\Page
 {
     /** @var array<int, self> */
     private static array $pages = [];
+    public int $scene = 0;
+
+    public static function owner(int $pageId): int
+    {
+        return self::$pages[$pageId]->scene ?? 0;
+    }
 
     private const EXPORT_LIMIT = 256 * 1024 * 1024;
 

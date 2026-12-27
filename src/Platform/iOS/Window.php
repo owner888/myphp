@@ -12,7 +12,9 @@ use MyPHP\UI\{AccessElements, AccessTree, DisplayList, Image, Node, TextInputRan
 
 final class Window implements Platform\Window
 {
-    private static ?self $instance = null;
+    /** @var array<int,self> One window per live UIKit connection. */
+    private static array $instances = [];
+    public private(set) int $scene = 0;
     private ?Closure $frame = null;
     private ?Closure $afterPresent = null;
     private bool $asked = false;
@@ -119,12 +121,12 @@ final class Window implements Platform\Window
         WindowOptions $o,
         bool $panel,
     ) {
-        if (self::$instance !== null) {
-            throw new Platform\Unsupported('iOS platform only supports a single full-screen window');
-        }
-        self::$instance = $this;
-
         $f = iOS::ffi();
+        $this->scene = $f->myphp_ios_current_scene();
+        if (!$this->scene || isset(self::$instances[$this->scene])) {
+            throw new Platform\Unsupported('iOS requires one window per connected scene');
+        }
+        self::$instances[$this->scene] = $this;
         $this->width = (float) $f->myphp_ios_get_screen_width();
         $this->height = (float) $f->myphp_ios_get_screen_height();
         $this->scale = max(1.0, $f->myphp_ios_get_screen_scale());
@@ -132,7 +134,13 @@ final class Window implements Platform\Window
 
     public static function instance(): ?self
     {
-        return self::$instance;
+        return self::$instances[iOS::ffi()->myphp_ios_current_scene()] ?? null;
+    }
+
+    /** @internal */
+    public static function connected(): array
+    {
+        return self::$instances;
     }
 
     public function handle(): mixed
@@ -807,14 +815,14 @@ final class Window implements Platform\Window
     public function close(): void
     {
         $this->cancelLongPress();
-        self::$instance = null;
+        unset(self::$instances[$this->scene]);
         $this->frame = null;
         $this->w->closed();
     }
 
     public function isClosed(): bool
     {
-        return self::$instance === null;
+        return (self::$instances[$this->scene] ?? null) !== $this;
     }
 
     public function setTitle(string $title): void {}
@@ -1147,7 +1155,7 @@ final class Window implements Platform\Window
 
     public function isKey(): bool
     {
-        return true;
+        return iOS::ffi()->myphp_ios_scene_active() === 1;
     }
 
     public function setAcceptsFirstMouse(bool $on): void {}

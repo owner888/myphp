@@ -20,6 +20,8 @@ final class WebView implements Platform\WebView
         bool $scrollToContainer,
         bool $transparent,
     ) {
+        $page->scene = $host->scene;
+        iOS::ffi()->myphp_ios_attach_page($page->id, $host->scene);
         if ($transparent) {
             iOS::ffi()->myphp_ios_make_web_view_transparent($page->id);
         }

@@ -10452,6 +10452,10 @@ policy: test the predicate separately and still require real redirect and
 attachment checks before qualifying websites. No app bundle or TLS trust
 exceptions are part of the test.
 
+## Opt-in iPad window connections (IOS-WK-82)
+
+Keep one PHP executor and display clock, not one global Metal surface. Main-thread callbacks use their own connection; asynchronous writes capture the initiating host. Route page events by page ID, gate accessibility and native holes by attached UIWindow. Disconnect invalidates drop revisions and detaches a single PHP window. Application activity is aggregate, while individual resign and URL decisions are per connection. Apps not registering the window factory retain the ordinary one-window contract. This changes launcher symbols, not PHP Embed flags, runtime binaries or minimum OS.
+
 ## Modal accessibility isolation (IOS-WK-81)
 
 Use the existing AccessElements top dialog or menu identity. Once dismissed, a mobile sheet can still animate below the screen. Hide that outgoing subtree from accessibility at the same point it stops taking input. Do not navigate the page or inject JavaScript to isolate the accessibility tree. No bundled PHP binary changes.

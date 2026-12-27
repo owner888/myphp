@@ -209,10 +209,35 @@ int main(void) { @autoreleasepool {
     if (![NSFileManager.defaultManager createDirectoryAtURL:cache withIntermediateDirectories:NO attributes:nil error:nil]) return 1;
     g_rule_store = [WKContentRuleListStore storeWithURL:cache];
     if (!g_rule_store) return 1;
+    // Exercise the actual UIKit bridge queues, not a PHP dictionary proxy.
+    @autoreleasepool {
+        MyphpSceneHost *a = [MyphpSceneHost new], *b = [MyphpSceneHost new];
+        a->token = 1;
+        b->token = 2;
+        scene_hosts = [@{@1:a, @2:b} mutableCopy];
+        push_input_event(a, 0, "first");
+        push_touch_event(b, 4, 14, 39, 0);
+        push_open_url_event(b, "myphp://second");
+        MyphpInputEvent input;
+        MyphpTouchEvent touch;
+        char url[512];
+        if (myphp_ios_next_scene(0) != 1 || myphp_ios_next_scene(1) != 2 || myphp_ios_next_scene(2) != 0 ||
+            !myphp_ios_select_scene(2) || myphp_ios_poll_input_event(&input) ||
+            !myphp_ios_poll_touch_event(&touch) || touch.x != 14 || touch.y != 39 ||
+            !myphp_ios_poll_open_url(url, sizeof(url)) || strcmp(url, "myphp://second") ||
+            !myphp_ios_select_scene(1) || myphp_ios_poll_touch_event(&touch) ||
+            myphp_ios_poll_open_url(url, sizeof(url)) || !myphp_ios_poll_input_event(&input) ||
+            strcmp(input.text, "first")) return 1;
+        free(input.text);
+        [scene_hosts removeObjectForKey:@1];
+        if (myphp_ios_select_scene(1) || myphp_ios_current_scene() || myphp_ios_next_scene(0) != 2) return 1;
+        scene_hosts = nil;
+        NSLog(@"PASS: independent input, touch and URL queues and stale scene rejection");
+    }
     // App::whenReady waits for a view: a viewless Embed is a background
     // launch. Supply an offscreen view without changing production readiness.
-    g_view = [[MTKView alloc] initWithFrame:CGRectMake(0, 0, 640, 480) device:MTLCreateSystemDefaultDevice()];
-    g_view.paused = YES;
+    current_host()->view = [[MTKView alloc] initWithFrame:CGRectMake(0, 0, 640, 480) device:MTLCreateSystemDefaultDevice()];
+    current_host()->view.paused = YES;
     start_php();
     if (!phone_callback) return 1;
     // Empty launcher dictionaries alone do not prove WebKit let go of the

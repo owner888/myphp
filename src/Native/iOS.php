@@ -36,6 +36,18 @@ final class iOS
         return $item !== '' && !str_contains($item, "\0") && self::ffi()->myphp_ios_share($item) === 1;
     }
 
+    /** Install after startup preparation. Connect receives a transient id and UIKit session identifier and builds one Window synchronously. */
+    public static function windows(\Closure $connect, \Closure $resign, \Closure $openURL): void
+    {
+        \MyPHP\Platform\iOS\Backend::windows($connect, $resign, $openURL);
+    }
+
+    /** Request a new UIKit session. A request is not a connection. */
+    public static function openWindow(): bool
+    {
+        return self::ffi()->myphp_ios_open_scene() === 1;
+    }
+
     public static function ffi(): FFI
     {
         return self::$ffi ??= FFI::cdef('
@@ -71,6 +83,15 @@ final class iOS
             int myphp_ios_location_undeclared_and_ungranted(void);
             int myphp_ios_get_device_idiom(void);
             void myphp_ios_get_safe_insets(float *top, float *bottom, float *left, float *right);
+            void myphp_ios_attach_page(int page_id, int token);
+            int myphp_ios_next_scene(int after);
+            int myphp_ios_current_scene(void);
+            int myphp_ios_select_scene(int token);
+            int myphp_ios_scene_active(void);
+            const char *myphp_ios_scene_session(void);
+            int myphp_ios_scene_resigned(void);
+            int myphp_ios_multiple_scenes(void);
+            int myphp_ios_open_scene(void);
             void* myphp_ios_get_view(void);
             void myphp_ios_request_render(void);
             int myphp_ios_take_needs_render(void);

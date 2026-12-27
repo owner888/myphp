@@ -444,12 +444,15 @@ use MyPHP\UI\{Content, TextState};
         && str_contains($mainM, 'viewSafeAreaInsetsDidChange')
         && str_contains($mainM, 'view.drawableSize')
         && str_contains($mainM, 'layer.drawableSize = pixels')
-        && str_contains($mainM, '@[g_view, g_over_view]'),
+        && str_contains($mainM, '@[self.host->view, self.host->over_view]'),
         'paused Metal views update both direct-draw layers on UIKit relayout',
     );
     check(
-        str_contains($mainM, 'if (g_access_top) return g_access_list')
-        && strpos($mainM, 'if (g_access_top) return g_access_list') < strpos($mainM, '[all addObject:web]'),
+        str_contains($mainM, 'if (self.host->access_top) return self.host->access_list')
+        && strpos($mainM, 'if (self.host->access_top) return self.host->access_list') < strpos(
+            $mainM,
+            '[all addObject:web]',
+        ),
         'modal accessibility scope excludes underlying WebKit pages',
     );
     $iosBackendSrc = (string) file_get_contents(__DIR__ . '/../src/Platform/iOS/Backend.php');
@@ -546,7 +549,7 @@ use MyPHP\UI\{Content, TextState};
     check(
         str_contains($mainM, '[[UIEditMenuInteraction alloc] initWithDelegate:self]')
         && str_contains($mainM, '- (void)paste:(id)sender {')
-        && str_contains($mainM, 'push_input_event(6, '),
+        && str_contains($mainM, 'push_input_event(self.host, 6, '),
         'main.m: the edit menu, whose Paste reads the pasteboard as the user pastes',
     );
     check(
@@ -557,14 +560,14 @@ use MyPHP\UI\{Content, TextState};
     // Secure entry and the content type changing (a password's field to another): the view becomes first responder again,
     // as the keyboard reads them only then; reloadInputViews alone left the Passwords bar on every field after it.
     check(
-        str_contains($mainM, 'BOOL anew = (secure != 0) != g_secure_entry')
-        && str_contains($mainM, '[g_view resignFirstResponder];')
-        && str_contains($mainM, 'if (g_view && g_wants_keyboard && ![g_view isFirstResponder])'),
+        str_contains($mainM, 'BOOL anew = (secure != 0) != host->secure_entry')
+        && str_contains($mainM, '[host->view resignFirstResponder];')
+        && str_contains($mainM, 'if (host->view && host->wants_keyboard && ![host->view isFirstResponder])'),
         'main.m: a field after a password\'s recycles first responder across a run-loop turn, not the password\'s',
     );
     check(
-        str_contains($mainM, 'g_wants_keyboard = 1;')
-        && str_contains($mainM, 'myphp_ensure_keyboard_on_main(YES);')
+        str_contains($mainM, 'host->wants_keyboard = 1;')
+        && str_contains($mainM, 'myphp_ensure_keyboard_on_main(self.host, YES);')
         && str_contains($mainM, '- (BOOL)isEditable')
         && str_contains($mainM, '- (UIView *)textInputView')
         && str_contains(
@@ -666,6 +669,25 @@ use MyPHP\UI\{Content, TextState};
     check(
         str_contains($imageSrc, 'decodeGdkPixbuf') && str_contains($imageSrc, 'decodeWic'),
         'Image::fromBytes supports Linux GdkPixbuf and Windows WIC (#31)',
+    );
+
+    check(
+        str_contains($mainM, 'web.window == self.window') && str_contains($mainM, 'host->access_queue['),
+        'a page and its accessibility actions belong to their window',
+    );
+    check(
+        str_contains($mainM, 'sceneDidDisconnect:')
+        && str_contains($mainM, 'removeObjectForKey:@(host->token)')
+        && str_contains($mainM, 'host->drop_sequence++'),
+        'detach disconnected connections and cancel stale drops',
+    );
+    check(
+        str_contains($mainM, 'push_open_url_event(self.host,') && str_contains($mainM, 'push_touch_event(self.host,'),
+        'URL and pointer events originate from their own UIKit delegate',
+    );
+    check(
+        str_contains($mainM, 'UIView *surface = g_navigation[@(page_id)].historyViewport ?: wv;'),
+        'attach an isolated page with its history wrapper, not just the inner WKWebView',
     );
 
     // 9. iOS bundle layout and Unsupported guardrails.
