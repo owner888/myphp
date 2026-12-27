@@ -199,6 +199,21 @@ class Handler(BaseHTTPRequestHandler):
             except (ConnectionResetError, BrokenPipeError):
                 pass
             return
+        if self.path in ('/export-no-headers', '/export-stalled'):
+            requests.append((self.server.server_port, self.path))
+            if self.path == '/export-stalled':
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/octet-stream')
+                self.send_header('Content-Length', '1048576')
+                self.end_headers()
+                self.wfile.write(b'x' * 262144)
+            # Never finish. Wait for WebKit to close the connection.
+            self.connection.settimeout(12)
+            try:
+                self.connection.recv(1)
+            except ConnectionResetError:
+                pass
+            return
         if self.path in ('/export-stream', '/export-continued'):
             requests.append((self.server.server_port, self.path))
             self.send_response(200)
@@ -482,7 +497,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as origin, ThreadingHTTPServ
     subprocess.run([*sys.argv[3:], '-I', work, '-framework', 'BackgroundTasks', 'tests/ios_webkit_download.m', '-o', work / 'export'], check=True)
     subprocess.run(['xcrun', 'simctl', 'spawn', device, work / 'export', str(a)], check=True, timeout=55)
     expected = [(a, path) for path in ('/upload-form', '/export', '/export-cancel', '/export-hop',
-                '/export-local', '/export-next', '/export-final', '/export-foreign', *(['/export-loop'] * 4), '/export-invalid', '/export-big', '/export-large', '/export-continued', '/export-stream')]
+                '/export-local', '/export-next', '/export-final', '/export-foreign', *(['/export-loop'] * 4), '/export-invalid', '/export-big', '/export-no-headers', '/export-stalled', '/export-large', '/export-continued', '/export-stream')]
     for path in ('/range-ok', '/range-change', '/range-ignored', '/range-wrong', '/range-cancel', '/range-io'):
         expected.append((a, path, None, None))
         if path == '/range-cancel':

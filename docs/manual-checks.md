@@ -7,6 +7,10 @@ not that a person sees or hears the right thing. Each check says how to
 run it and what should happen; tick it once it does, or note what did
 instead.
 
+## Release stalled WebKit transfers (IOS-WK-88)
+
+Run the WebKit loopback suite on both iPad versions. Only two blocked fixtures shorten the app deadline to one second; the transport limit stays unchanged. Verify header silence, a stopped partial response, no receipt or leftover reservation, paused and resumed segments, and Files cancellation. Validate on a real intermittent network separately.
+
 ## Measure the staged Range prefix (IOS-WK-87)
 
 Run scripts/check-ios-webkit.sh on 26.0 (--ios26) and 27.2. The Range success case caps reported progress below the staged prefix. Check the two offsets, final bytes, stale tokens, cancellation, quota, ENOSPC and restart. Recheck on a device with an intermittent connection.

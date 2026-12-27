@@ -29,6 +29,7 @@ static void (*web_continue_download)(MyphpWebDownload *);
 
 @interface MyphpWebDownload : NSObject <WKDownloadDelegate, UIDocumentPickerDelegate, UIAdaptivePresentationControllerDelegate>
 @property(nonatomic, strong) WKDownload *transfer;
+@property(nonatomic, strong) NSTimer *inactivity;
 @property(nonatomic, weak) WKWebView *owner;
 @property(nonatomic, strong) NSURL *target;
 @property(nonatomic, copy) BOOL (^canRedirect)(NSURL *);
@@ -98,11 +99,35 @@ static void (*web_continue_download)(MyphpWebDownload *);
     self.systemProgress = nil;
     complete(success);
 }
+// Bound a silent WebKit start or body independently of NSURLRequest's
+// transport timeout. A timeout is failure, never permission to retry.
+- (NSTimeInterval)inactivityLimit { return 30; }
+- (void)stopTracking {
+    [self.inactivity invalidate];
+    self.inactivity = nil;
+}
+- (void)noteActivity {
+    if (!self.finish) return;
+    NSTimeInterval limit = [self inactivityLimit];
+    if (self.inactivity) {
+        self.inactivity.fireDate = [NSDate dateWithTimeIntervalSinceNow:limit];
+        return;
+    }
+    __weak MyphpWebDownload *weak = self;
+    self.inactivity = [NSTimer scheduledTimerWithTimeInterval:limit repeats:NO block:^(NSTimer *timer) {
+        MyphpWebDownload *job = weak;
+        if (job.inactivity != timer || !job.finish) return;
+        WKDownload *source = job.transfer;
+        [job end:@"fail"];
+        [source cancel:nil];
+    }];
+}
 // No new requests or Files presentation from the inactive scene.
 - (void)leaveScene {
     if (self.away || !self.finish || !self.acceptingBytes || !self.transfer) return;
     self.away = YES;
     if (self.completeSystemTask) return;
+    [self stopTracking];
     NSUInteger generation = ++self.generation;
     __weak MyphpWebDownload *weak = self;
     self.task = [self beginTime:^{
@@ -119,7 +144,10 @@ static void (*web_continue_download)(MyphpWebDownload *);
     if (self.deferredFinish) {
         self.deferredFinish = NO;
         [self downloadDidFinish:self.transfer];
-    } else [self sample];
+    } else {
+        [self noteActivity];
+        [self sample];
+    }
 }
 // Sample NSProgress only during the transfer. Do not enqueue a PHP callback
 // for each chunk, or keep a retired download alive with the next tick.
@@ -141,9 +169,12 @@ static void (*web_continue_download)(MyphpWebDownload *);
     if ((self.away && !self.systemProgress) || !self.finish || !self.transfer || !self.expected) return;
     NSUInteger generation = self.generation;
     long long received = self.offset + [self segmentProgress:self.transfer.progress.completedUnitCount];
-    if (self.systemProgress && received > self.systemProgress.completedUnitCount && received < (long long)self.expected)
+    if (self.systemProgress && received > self.systemProgress.completedUnitCount && received < (long long)self.expected) {
+        [self noteActivity];
         self.systemProgress.completedUnitCount = received;
+    }
     if (!self.away && received > self.received && received < (long long)self.expected) {
+        if (!self.systemProgress) [self noteActivity];
         self.received = received;
         self.progress(received, self.expected, 1);
     }
@@ -157,6 +188,7 @@ static void (*web_continue_download)(MyphpWebDownload *);
     void (^finish)(NSString *) = self.finish;
     if (!finish) return;
     self.finish = nil;
+    [self stopTracking];
     [self finishSystemTask:NO];
     [self releaseTime];
     web_export_reserved -= self.expected;
@@ -265,14 +297,19 @@ static void (*web_continue_download)(MyphpWebDownload *);
         [request setValue:[NSString stringWithFormat:@"bytes=%lld-", self.offset] forHTTPHeaderField:@"Range"];
         if (self.validator) [request setValue:self.validator forHTTPHeaderField:@"If-Range"];
     }
+    [self noteActivity];
+    __weak MyphpWebDownload *weak = self;
     [view startDownloadUsingRequest:request completionHandler:^(WKDownload *download) {
-        if (!self.finish || !self.valid() || download.webView != view || ![download.originalRequest.URL isEqual:self.target]) {
+        MyphpWebDownload *job = weak;
+        if (!job.finish || !job.valid() || !job.owner || download.webView != job.owner ||
+            ![download.originalRequest.URL isEqual:job.target]) {
             [download cancel:nil];
-            [self end:@"fail"];
+            [job end:@"fail"];
             return;
         }
-        self.transfer = download;
-        download.delegate = self;
+        job.transfer = download;
+        download.delegate = job;
+        [job noteActivity];
     }];
 }
 - (void)download:(WKDownload *)download willPerformHTTPRedirection:(NSHTTPURLResponse *)response
@@ -284,6 +321,7 @@ static void (*web_continue_download)(MyphpWebDownload *);
         && [response.URL isEqual:(self.redirected ?: self.target)]
         && [request.HTTPMethod isEqual:@"GET"] && !request.HTTPBody && !request.HTTPBodyStream
         && request.URL.absoluteString.length <= 4096 && self.canRedirect(request.URL)) {
+        [self noteActivity];
         self.redirected = request.URL;
         self.redirects++;
         reply(WKDownloadRedirectPolicyAllow);
@@ -335,6 +373,7 @@ static void (*web_continue_download)(MyphpWebDownload *);
         [self end:@"fail"];
         return;
     }
+    [self noteActivity];
     if (resuming) {
         if (self.expectedResponse) {
             NSURL *named = [self.file URLByAppendingPathExtension:ext];
@@ -444,6 +483,7 @@ static void (*web_continue_download)(MyphpWebDownload *);
     int fd = [self openSegment:self.received-self.offset exact:NO];
     if (fd < 0) return NO;
     WKDownload *download = self.transfer;
+    [self stopTracking];
     [self finishSystemTask:NO];
     self.transfer = nil;
     self.acceptingBytes = NO;
@@ -460,6 +500,7 @@ static void (*web_continue_download)(MyphpWebDownload *);
 }
 - (void)downloadDidFinish:(WKDownload *)download {
     if (!self.finish || self.transfer != download) return;
+    [self stopTracking];
     self.acceptingBytes = NO;
     if (self.completeSystemTask) {
         NSDictionary *info = [NSFileManager.defaultManager attributesOfItemAtPath:self.segment.path error:nil];

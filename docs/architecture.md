@@ -10452,6 +10452,10 @@ policy: test the predicate separately and still require real redirect and
 attachment checks before qualifying websites. No app bundle or TLS trust
 exceptions are part of the test.
 
+## Release stalled WebKit transfers (IOS-WK-88)
+
+The transport's timeout does not guarantee delivery of a delegate event to the owner. Use a single weak, main-run-loop inactivity timer on the current segment. Reset on start, accepted redirects, admitted response and measured byte advances. Retire before pausing, completion, terminal cleanup or handing off to a brief UIKit lease. A continued task with live progress remains tracked. Resume creates a fresh deadline; a late start cannot reclaim a retired job. Never timeout a Files decision. The interval is not a substitute for permissions, activation or transfer confirmation. No PHP API change or runtime archive rebuild.
+
 ## Measure the staged Range prefix (IOS-WK-87)
 
 A paused Range transfer checkpoints an actual prefix, not an estimate. With 4 KiB loopback writes, iPadOS 26.0 repeatedly reported 249856 even with a 262144-byte regular file. Do not wait for a final NSProgress notification or push pause sooner than the bytes exist. At the existing 8 Hz sampling point read only the metadata of the current, randomly named segment for validator-backed downloads. Reject missing files, symlinks, nonregular entries and complete or oversized lengths. Never count that metadata as completion. Keep the descriptor, length, ETag, MIME and response checks, utility-queue copying and Files receipt unchanged. No new API or runtime binary.

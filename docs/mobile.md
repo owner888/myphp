@@ -428,6 +428,11 @@ A byte-range server with a strong ETag is required. Changed files,
 ignored ranges and mismatched suffixes fail rather than restart.
 Ordinary pauses end when the page closes.
 
+A WebKit export fails after 30 seconds without a response, accepted
+redirect or measurable progress during active network work. This does
+not limit the total download time, a paused checkpoint or the Files
+sheet. No automatic retry or saved receipt follows a timeout.
+
 The isolated iOS export limit is **256 MiB of declared payload across
 live transfers in this process**, including paused downloads and pending
 Files sheets. A resume does not reserve twice. Temporary staging and
