@@ -21,9 +21,10 @@
 #include "../../../Native/phone_embed.h"
 
 typedef struct {
-    int type; // 0: down, 1: move, 2: up, 3: cancel
+    int type; // 0: down, 1: move, 2: up, 3: cancel, 4..7: pinch begin/change/end/cancel
     float x;
     float y;
+    float factor;
     double timestamp;
 } MyphpTouchEvent;
 
@@ -180,12 +181,13 @@ static NSMutableDictionary<NSNumber *, NSData *> *g_web_input;
 static NSMutableDictionary<NSNumber *, WKWebView *> *g_webviews = nil;
 static NSMutableDictionary<NSNumber *, MyphpWebNavigation *> *g_navigation = nil;
 
-static void push_touch_event(int type, float x, float y, double ts) {
+static void push_touch_event(int type, float x, float y, double ts, float factor) {
     int next = (g_touch_head + 1) % TOUCH_QUEUE_SIZE;
     if (next != g_touch_tail) {
         g_touch_queue[g_touch_head].type = type;
         g_touch_queue[g_touch_head].x = x;
         g_touch_queue[g_touch_head].y = y;
+        g_touch_queue[g_touch_head].factor = factor;
         g_touch_queue[g_touch_head].timestamp = ts;
         g_touch_head = next;
     }
@@ -2544,6 +2546,20 @@ void myphp_ios_toolbar_buttons(const double *rects, int count) {
     return [super gestureRecognizerShouldBegin:gesture];
 }
 
+- (void)myphpPinch:(UIPinchGestureRecognizer *)pinch {
+    int type;
+    switch (pinch.state) {
+        case UIGestureRecognizerStateBegan: type = 4; break;
+        case UIGestureRecognizerStateChanged: type = 5; break;
+        case UIGestureRecognizerStateEnded: type = 6; break;
+        case UIGestureRecognizerStateCancelled: type = 7; break;
+        default: return;
+    }
+    CGPoint p = [pinch locationInView:self];
+    push_touch_event(type, p.x, p.y, NSProcessInfo.processInfo.systemUptime, pinch.scale);
+    pinch.scale = 1; // the window consumes a factor since the previous sample
+}
+
 - (void)touchesBegan:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
     g_edit_menu_at_touch = g_edit_menu_shown;
     [self myphpDismissEditMenu];
@@ -2562,7 +2578,7 @@ void myphp_ios_toolbar_buttons(const double *rects, int count) {
             }
         }
         self.lastTapEnded = NO;
-        push_touch_event(0, (float)pt.x, (float)pt.y, [event timestamp]);
+        push_touch_event(0, (float)pt.x, (float)pt.y, [event timestamp], 1);
     }
 }
 
@@ -2570,7 +2586,7 @@ void myphp_ios_toolbar_buttons(const double *rects, int count) {
     UITouch *t = [touches anyObject];
     if (t) {
         CGPoint pt = [t locationInView:self];
-        push_touch_event(1, (float)pt.x, (float)pt.y, [event timestamp]);
+        push_touch_event(1, (float)pt.x, (float)pt.y, [event timestamp], 1);
     }
 }
 
@@ -2581,7 +2597,7 @@ void myphp_ios_toolbar_buttons(const double *rects, int count) {
         self.lastTapPoint = pt;
         self.lastTapEnded = YES;
         self.repeatButton = CGRectNull;
-        push_touch_event(2, (float)pt.x, (float)pt.y, [event timestamp]);
+        push_touch_event(2, (float)pt.x, (float)pt.y, [event timestamp], 1);
     }
 }
 
@@ -2591,7 +2607,7 @@ void myphp_ios_toolbar_buttons(const double *rects, int count) {
         CGPoint pt = [t locationInView:self];
         self.lastTapEnded = NO;
         self.repeatButton = CGRectNull;
-        push_touch_event(3, (float)pt.x, (float)pt.y, [event timestamp]);
+        push_touch_event(3, (float)pt.x, (float)pt.y, [event timestamp], 1);
     }
 }
 @end
@@ -2848,7 +2864,10 @@ void myphp_ios_command_letters(const char *letters) {
     v.clearColor = MTLClearColorMake(0.09, 0.09, 0.11, 1.0);
     v.paused = YES;
     v.enableSetNeedsDisplay = NO;
+    // UIKit recognizers receive all fingers even when the raw touch path
+    // takes only one. Recognition cancels that press, never the sibling WebView.
     v.multipleTouchEnabled = NO;
+    [v addGestureRecognizer:[[UIPinchGestureRecognizer alloc] initWithTarget:v action:@selector(myphpPinch:)]];
     g_view = v;
     self.view = root;
 

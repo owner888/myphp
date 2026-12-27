@@ -410,6 +410,8 @@ final class Node
     public float $maxW = INF, $maxH = INF;
     /** Width over height, which sets the side not given (aspectRatio); 0 for none. */
     public float $aspect = 0;
+    /** @internal A scaled-to-fit image or an auto-height column measuring one. */
+    public bool $fitsImage = false;
     /** The gaps between columns and between rows, where they differ from $gap (gapX, gapY). */
     public ?float $gapX = null, $gapY = null;
     /** How the lines of a wrapping row share its height (alignContent): AUTO stacks them at its start; and whether they go from its bottom (wrapReverse). */

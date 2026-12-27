@@ -118,8 +118,8 @@ RotateGesture, as SwiftUI's: tracks two-finger rotation changes; onChanged and o
 ViewThatFits, as SwiftUI's: evaluates its candidate views in order and displays the first one whose ideal width/height fits within the container, or the last candidate if none fit.
 - `public function __invoke(View|Closure|array|null ...$content): static;`
 
-## `MyPHP\UI\Declarative\ZoomableView` (`src/UI/Declarative/ZoomableView.php:15`)
-ZoomableView (Flutter's InteractiveViewer / SwiftUI zoomable image container): wraps content with double-tap to toggle zoom ($minScale..$maxScale) and pan dragging while zoomed in.
+## `MyPHP\UI\Declarative\ZoomableView` (`src/UI/Declarative/ZoomableView.php:14`)
+MyPHP zoom container: pinch around the initial center, double-tap to toggle zoom, or drag with one finger while enlarged.
 - `public function __invoke(View|Closure|array|null ...$content): static;`
 
 ## Referenced enum cases

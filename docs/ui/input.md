@@ -27,6 +27,15 @@ $view = fn() => Text($app->hovered ? 'Click me!' : "Tapped {$app->taps}")
 
 ## Drag, magnify and rotate gestures
 
+On iOS, iPadOS and Android, attach `->gesture(MagnifyGesture()->onChanged(…)->onEnded(…))`
+to a native MyPHP view for two-finger scaling. `MagnifyGestureValue::magnification`
+is relative to the start of **this gesture** (1 means unchanged), not a per-frame
+factor. Apply it to the scale saved before the pinch. `minimumScaleDelta` defaults
+to 0.01. Only a recognized, completed gesture fires `onEnded`; cancellation does not.
+Use `startLocation` for the initial center in local points. MyPHP's `UnitPoint`
+has only named positions, so `startAnchor` remains `center`. Repackage mobile
+apps with the matching launcher; native WebViews keep their own gestures.
+
 Attach a `DragGesture`, `MagnifyGesture`, or `RotateGesture` with `->gesture()`:
 
 ```php

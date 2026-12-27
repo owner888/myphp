@@ -35,7 +35,7 @@ final class Lifecycle
     /** @var array{0: float, 1: float}|null where a DragGesture's press started, in the window; its last velocity; whether it moved far enough */
     public ?array $dragStart = null, $dragVelocity = null;
     public ?DragGestureValue $dragLast = null;
-    public bool $dragActive = false;
+    public bool $dragActive = false, $magnifying = false;
     private bool $editing = false;
 
     /** @internal A new press ends any prior hold. The final state also reflects touch cancellation and loss of focus. */

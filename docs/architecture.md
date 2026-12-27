@@ -4,6 +4,14 @@ Companion to AGENTS.md: the reasoning behind its rules, with the numbers. Histor
 
 The planned real-device frame profiler is tracked in the [device performance handoff](device-performance-handoff.md): reuse existing phase timers and device logs, but do not mistake CPU submission for GPU presentation.
 
+## Fitted images in columns
+
+A resizable fit image gives up its intrinsic width and height. The previous flex pass resolved its height from the offered width only *inside* its parent, after a centered stack had already been placed as if the image were zero high. Mark the image and its auto-height column ancestors during measurement. At the actual cross width, replace each marked child's measured contribution with the proposed aspect height before the parent distributes space. The image can shrink when a bounded column runs out of height; ordinary text, fixed siblings and unbounded scroll content retain their existing rules. The painter still handles proportional letterboxing. In the atlas regression, the first image page is local page zero, not necessarily global texture slice zero: a prior canvas may have that slice.
+
+## Pinches from the phone launchers
+
+A UIKit pinch recognizer attached to the Metal surface receives both fingers while UIKit cancels the original single-touch path. Android's ScaleGestureDetector gets the surface stream, without stylus or quick scale. The second pointer cancels the primary press; keep suppressing raw events until the next down, including a last finger lifting after the detector has ended. Cancel an interrupted pull rather than releasing it. The launchers queue factors and sample times, not PHP callbacks. iOS uses the float before the aligned touch timestamp and Android aliases the configuration scale field on a new event type. Runtime captures local centers on the initial hit chain, multiplies successive deltas and delivers samples on the first build pass only. A gesture's recognition threshold lives across builds; a zoom container applies each factor around the captured point. The Apple SDK exposes a continuous start anchor; MyPHP's named UnitPoint cases cannot represent that, so use the actual local startLocation. Repackage both hosts; the PHP binaries are unchanged.
+
 ## Pull-to-refresh with retained rows
 
 `refreshIndicator()` used to append a translation to each in-flow child on every build. A closure row kept by `reactiveMemo()` thus drifted even while the finger stood still, and hiding the spinner left the accumulated transform intact. Store the current rubber-band or animated distance on the scroll state instead. Flex layout adds it once to the content origin for both ordinary and virtualized scrolling, leaving absolute overlays, measured extents, scroll anchors and each row's own transform alone. Clear the distance when the indicator closes or the modifier is removed. `refresh_test` checks displayed positions across frames and verifies that the same node survives.

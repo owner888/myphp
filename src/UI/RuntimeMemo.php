@@ -136,6 +136,10 @@ trait RuntimeMemo
         $this->memoStale = $seen !== $last;
         $this->reactiveStale = $last === null || $global !== $last[1];
         $this->reactiveTouched = [];
+        if ($this->pinchSamples !== []) {
+            // The gesture can end outside the original memo's bounds.
+            $this->reactiveTouched[array_key_first($this->pinchSamples)] = true;
+        }
         if (!$this->reactiveStale && $local !== $last[0]) { // the focus or the press moved: the nodes it left and the ones it went to
             foreach ([$last[0][0], $local[0], $last[0][2], $local[2]] as $id) {
                 if ($id !== null && $id !== 0) {

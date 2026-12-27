@@ -37,6 +37,7 @@ final class iOS
                 int type;
                 float x;
                 float y;
+                float factor;
                 double timestamp;
             } MyphpTouchEvent;
 

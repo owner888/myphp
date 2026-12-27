@@ -40,6 +40,7 @@ enum MyphpEventType {
     MYPHP_EVENT_SURFACE_CHANGED = 2,
     MYPHP_EVENT_SURFACE_DESTROYED = 3,
     MYPHP_EVENT_TOUCH = 4,
+    MYPHP_EVENT_MAGNIFY = 5,
     MYPHP_EVENT_SIGNAL = 6,
     MYPHP_EVENT_IME_COMMIT = 7,
     MYPHP_EVENT_IME_COMPOSE = 8,
@@ -67,7 +68,7 @@ typedef struct {
     int32_t insets[4];
     int32_t night_mode;
     int32_t keyboard;
-    float font_scale;
+    union { float font_scale; float factor; };
     int32_t reduce_motion;
     char text[256];
 } MyphpEvent;
@@ -673,6 +674,13 @@ Java_com_owner888_myphp_MyphpActivity_nativeTouchEvent(JNIEnv *env, jclass clazz
         .time_ms = timeMs
     };
     enqueue(ev);
+}
+
+JNIEXPORT void JNICALL
+Java_com_owner888_myphp_MyphpActivity_nativeMagnify(JNIEnv *env, jclass clazz, jint phase,
+                                                    jfloat x, jfloat y, jfloat factor, jlong timeMs) {
+    enqueue((MyphpEvent){.type = MYPHP_EVENT_MAGNIFY, .action = phase, .x = x, .y = y,
+                          .factor = factor, .time_ms = timeMs});
 }
 
 // What the field with the keyboard asks of it, as EditorInfo's inputType and imeOptions (Android\Window::editorInfo):

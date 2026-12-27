@@ -28,6 +28,13 @@ $view = fn() => HStack(spacing: 12)(
 )->padding();
 ```
 
+`Image($photo)->resizable()->scaledToFit()` inside a `VStack` with
+`->frame(maxHeight: INF)` uses the width and the height left after other
+views and spacing. A tall photo shrinks to fit; a short one is centered
+with its stack. A vertical `ScrollView` offers unbounded height instead,
+so the whole image can scroll. For pinch zoom use
+[`ZoomableView`](windows.md#interactive-zoom-zoomableview).
+
 `Image(file: $path)` decodes a file the first time it shows. `Image::fromFile()`
 and `Image::fromBytes()` decode PNG, JPEG, HEIC, GIF and the other formats
 the system decodes (macOS); `Image::fromPixels($w, $h, $rgba)` makes one of

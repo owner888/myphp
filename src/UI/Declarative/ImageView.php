@@ -35,7 +35,7 @@ final class ImageView extends View
         return $this;
     }
 
-    /** A resizable picture keeps its aspect ratio: as wide as its room, as high as that makes it, as SwiftUI's scaledToFit. */
+    /** A resizable picture keeps its aspect ratio: as large as fits both proposed dimensions, as SwiftUI's scaledToFit. */
     public function scaledToFit(): static
     {
         $this->fit = true;
@@ -140,6 +140,7 @@ final class ImageView extends View
                 View::takeRoom($n, $env->axis, View::FLEX_X | View::FLEX_Y);
             } elseif ($this->fit && $w > 0 && $h > 0) {
                 $n->aspectRatio($w / $h)->fit(Node::CONTAIN);
+                $n->fitsImage = true;
                 View::takeRoom($n, $env->axis, View::FLEX_X);
             } elseif ($this->fill) {
                 $n->fit(Node::COVER);

@@ -87,6 +87,9 @@ final class Backend implements Platform\Backend
                     case Android::EVENT_TOUCH:
                         $win?->onTouch((int) $ev->action, (float) $ev->x, (float) $ev->y, (int) $ev->time_ms);
                         break;
+                    case Android::EVENT_MAGNIFY:
+                        $win?->onMagnify($ev->action, $ev->x, $ev->y, $ev->factor, $ev->time_ms);
+                        break;
                     case Android::EVENT_IME_COMMIT:
                         $win?->onImeCommit(\FFI::string($ev->text));
                         break;

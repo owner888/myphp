@@ -45,4 +45,14 @@ Setting `vibrancy: 'sidebar'` (or `'under-window'`, `'hud'`, `'popover'`, `'mica
 
 ## Interactive zoom (`ZoomableView`)
 
-Wrap content in `ZoomableView(minScale: 1.0, maxScale: 4.0)(…)` to support pinch-to-zoom and double-tap zoom on touchscreens and trackpads.
+`ZoomableView` is a MyPHP container, not a SwiftUI type. Pinch on iOS, iPadOS,
+Android or a Mac trackpad to zoom around the initial pinch center. Drag to pan
+while enlarged. The minimum scale recenters the content. The container handles
+zoom itself; do not multiply its scale again in a gesture callback.
+
+```php
+$photo = Image::fromPixels(4, 8, str_repeat("\x35\x94\xcd\xff", 32));
+$view = fn() => ZoomableView(minScale: 1.0, maxScale: 4.0)(
+    Image($photo)->resizable()->scaledToFit()
+);
+```

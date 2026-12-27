@@ -144,7 +144,9 @@ if (PHP_OS_FAMILY === 'Darwin') {
         $text->beginFrame();
         $slot = $text->imageSlot($a);
         $text->imageSlot($a);
-        $page = $text->images->pages[$slot['page']];
+        // The first page of this atlas may follow a canvas in the shared texture array.
+        same(\MyPHP\UI\ImageAtlas::slice('image:0'), $slot['page'], 'released: first image page has the right slice');
+        $page = $text->images->pages[0];
         $row = \FFI::string(\FFI::addr($page->pix[(($slot['v'] * $page->w) + $slot['u']) * 4]), $w * 4);
         same([$n + 1, substr($rgba, 0, $w * 4)], [$decodes, $row], 'released: the atlas has its pixels, decoded once');
         $page->reset();

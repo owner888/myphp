@@ -871,6 +871,10 @@ final class Window implements Platform\Window
 
             case Android::ACTION_CANCEL:
                 $this->cancelLongPress();
+                if ($this->touchIsScrolling) {
+                    $input->push(['scrollCancel']);
+                }
+                $this->touchInField = $this->touchAxisTaken = false;
                 $this->touchMenuHeld = false;
                 $this->touchActive = false;
                 $this->touchIsScrolling = false;
@@ -878,6 +882,15 @@ final class Window implements Platform\Window
                 $this->requestFrame();
                 break;
         }
+    }
+
+    public function onMagnify(int $phase, float $x, float $y, float $factor, int $timeMs): void
+    {
+        $this->flingActive = false;
+        $this->w->input?->push([
+            'magnify', $x / $this->density, $y / $this->density, $factor - 1.0, $phase, $timeMs / 1000,
+        ]);
+        $this->requestFrame();
     }
 
     public function onImeCommit(string $text): void

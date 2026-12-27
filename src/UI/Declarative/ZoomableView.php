@@ -8,9 +8,8 @@ use Closure;
 use MyPHP\UI\{Context, Node};
 
 /**
- * ZoomableView (Flutter's InteractiveViewer / SwiftUI zoomable image container):
- * wraps content with double-tap to toggle zoom ($minScale..$maxScale) and pan
- * dragging while zoomed in.
+ * MyPHP zoom container: pinch around the initial center, double-tap to
+ * toggle zoom, or drag with one finger while enlarged.
  */
 final class ZoomableView extends View
 {
@@ -20,7 +19,11 @@ final class ZoomableView extends View
     public function __construct(
         public readonly float $minScale = 1.0,
         public readonly float $maxScale = 4.0,
-    ) {}
+    ) {
+        if (!is_finite($minScale) || $minScale <= 0 || !is_finite($maxScale) || $maxScale < $minScale) {
+            throw new \InvalidArgumentException('ZoomableView requires 0 < minScale <= maxScale with finite limits.');
+        }
+    }
 
     public function __invoke(View|Closure|array|null ...$content): static
     {
@@ -31,33 +34,52 @@ final class ZoomableView extends View
     protected function build(Context $c, Env $env): ?Node
     {
         $id = $c->upcomingId();
-        $make = static fn() => new class {
-            public float $scale = 1.0, $x = 0.0, $y = 0.0, $baseX = 0.0, $baseY = 0.0;
+        $make = fn() => new class ($this->minScale) {
+            public float $x = 0.0, $y = 0.0, $baseX = 0.0, $baseY = 0.0;
+            public function __construct(public float $scale) {}
         };
-        $kept = $c->runtime?->local($id, $make, null, 'scale') ?? $make();
+        $rt = $c->runtime;
+        $kept = $rt?->local($id, $make, null, 'scale') ?? $make();
+        $samples = $env->disabled ? [] : ($rt?->pinchSamples($id) ?? []);
+        foreach ($samples as [$phase, $factor, , , $x, $y]) {
+            if (($phase & 16) || $factor === 1.0) {
+                continue;
+            }
+            $scale = max($this->minScale, min($this->maxScale, $kept->scale * $factor));
+            $ratio = $scale / $kept->scale;
+            [, , $w, $h] = $rt->rectOf($id);
+            // Keep the point under the fingers in place as the content scales about its center.
+            $kept->x = $scale <= $this->minScale ? 0.0 : $kept->x * $ratio + ($x - $w / 2) * (1 - $ratio);
+            $kept->y = $scale <= $this->minScale ? 0.0 : $kept->y * $ratio + ($y - $h / 2) * (1 - $ratio);
+            $kept->scale = $scale;
+            $kept->baseX = $kept->x;
+            $kept->baseY = $kept->y;
+        }
 
         $inner = VStack()(...$this->content)
             ->scaleEffect($kept->scale)
-            ->offset($kept->x, $kept->y)
-            ->onTapGesture(function () use ($kept): void {
-                if ($kept->scale > 1.05) {
-                    $kept->scale = 1.0;
+            ->offset($kept->x, $kept->y);
+        if (!$env->disabled) {
+            $inner->onTapGesture(function () use ($kept): void {
+                if ($kept->scale > $this->minScale) {
+                    $kept->scale = $this->minScale;
                     $kept->x = $kept->y = $kept->baseX = $kept->baseY = 0.0;
                 } else {
-                    $kept->scale = min($this->maxScale, 2.0);
+                    $kept->scale = min($this->maxScale, 2 * $this->minScale);
                 }
             }, count: 2)
-            ->gesture(new DragGesture(minimumDistance: 4)
-                ->onChanged(function (DragGestureValue $v) use ($kept): void {
-                    if ($kept->scale > 1.01) {
-                        $kept->x = $kept->baseX + $v->translation->width;
-                        $kept->y = $kept->baseY + $v->translation->height;
-                    }
-                })
-                ->onEnded(function () use ($kept): void {
-                    $kept->baseX = $kept->x;
-                    $kept->baseY = $kept->y;
-                }));
+                ->gesture(new DragGesture(minimumDistance: 4)
+                    ->onChanged(function (DragGestureValue $v) use ($kept): void {
+                        if ($kept->scale > $this->minScale) {
+                            $kept->x = $kept->baseX + $v->translation->width;
+                            $kept->y = $kept->baseY + $v->translation->height;
+                        }
+                    })
+                    ->onEnded(function () use ($kept): void {
+                        $kept->baseX = $kept->x;
+                        $kept->baseY = $kept->y;
+                    }));
+        }
 
         $n = $c->open(new Node(Node::CONTAINER, Node::COLUMN))->alignItems(Node::CENTER)->justify(Node::CENTER)->clip();
         $inner->render($c, $env->along(Node::COLUMN));

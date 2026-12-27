@@ -469,6 +469,9 @@ final class Layout
                 $least += $k->shrink == 0 ? max($k->minMw, $kw) : $k->minMw; // one that cannot shrink takes no less than its size here too, or what wraps it (a background, a padding) would squeeze it (CSS flexbox §9.9.1)
             } else {
                 $main += $k->basis ?? $k->mh;
+                if ($k->fitsImage && $k->basis === null && $n->fh <= 0 && $n->scroll === null) {
+                    $n->fitsImage = true;
+                }
                 if ($k->mw > $cross)
                     $cross = $k->mw;
                 $least = max($least, $k->minMw);
@@ -894,12 +897,14 @@ final class Layout
                             ?? (
                                 $k->hPct !== null
                                     ? $k->hPct * $ch
-                                    : ($k->aspect > 0 && $k->fh <= 0 ? ($cross[$i] - $mx) / $k->aspect : $k->natH)
+                                    : ($k->fitsImage
+                                        ? self::imageHeight($k, $cross[$i] - $mx)
+                                        : ($k->aspect > 0 && $k->fh <= 0 ? ($cross[$i] - $mx) / $k->aspect : $k->natH))
                             )
                     ) + $my;
                 $hi[$i] = ($k->maxHPct !== null ? min($k->maxHPct * $ch, $k->maxH) : $k->maxH) + $my;
                 // A column's children keep their heights where it overflows, within their largest, unless they ask for a least height, down to which they shrink (a split's pane); a least height wins over the largest, as in CSS.
-                $least = $k->minHPct !== null ? $k->minHPct * $ch : ($k->minH > 0 ? $k->minH : null);
+                $least = $k->minHPct !== null ? $k->minHPct * $ch : ($k->minH > 0 || $k->fitsImage ? $k->minH : null);
                 $lo[$i] = $least !== null ? $least + $my : min($b, $hi[$i]);
                 if ($least !== null && $lo[$i] < $b) {
                     $colShrinks = true;
@@ -1213,6 +1218,26 @@ final class Layout
             $stop = $n->pinStop !== null ? $n->pinStop->y - $ph0 : INF;
             self::arrange($p, $px0, max($flowY, min($y + $py, $stop)), $pw0, $ph0);
         }
+    }
+
+    /** Replace the image's unknown intrinsic height in each enclosing column at its proposed width. */
+    private static function imageHeight(Node $n, float $width): float
+    {
+        if ($n->kind === Node::IMAGE) {
+            return $width / $n->aspect;
+        }
+        $height = $n->natH;
+        $cw = max(0.0, $width - $n->padW);
+        foreach ($n->kids as $k) {
+            if (!$k->fitsImage || $k->absolute || $k->hidden || $k->basis !== null) {
+                continue;
+            }
+            $align = $k->self === Node::AUTO ? $n->align : $k->self;
+            $w = self::crossWidth($k, $align, $cw) - $k->marW;
+            $h = self::imageHeight($k, $w);
+            $height += max($k->minH, min($h, $k->maxH)) + $k->marH - $k->mh;
+        }
+        return $height;
     }
 
     /** The width a column's child takes, its margins included: its percentage of the column, stretched across it, or its own, within its least and largest. */

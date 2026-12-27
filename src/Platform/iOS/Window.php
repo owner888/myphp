@@ -179,7 +179,15 @@ final class Window implements Platform\Window
             $f = iOS::ffi();
             $ev = $this->touchEv ??= $f->new('MyphpTouchEvent');
             while ($f->myphp_ios_poll_touch_event(\FFI::addr($ev)) > 0) {
-                $this->onTouch((int) $ev->type, (float) $ev->x, (float) $ev->y);
+                if ($ev->type >= 4) {
+                    $phase = match ((int) $ev->type) {
+                        4 => 1, 5 => 4, 6 => 8, 7 => 16,
+                    };
+                    $this->w->input?->push(['magnify', $ev->x, $ev->y, $ev->factor - 1.0, $phase, $ev->timestamp]);
+                    $this->requestFrame();
+                } else {
+                    $this->onTouch((int) $ev->type, (float) $ev->x, (float) $ev->y);
+                }
             }
 
             $iev = $this->inputEv ??= $f->new('MyphpInputEvent');
@@ -570,6 +578,9 @@ final class Window implements Platform\Window
 
             case 3: // touchesCancelled
                 $this->cancelLongPress();
+                if ($this->touchIsScrolling) {
+                    $input->push(['scrollCancel']);
+                }
                 $this->editMenuTouch = null;
                 $this->touchMenuHeld = false;
                 $this->touchActive = false;

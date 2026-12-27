@@ -15,6 +15,7 @@ final class Android
     public const EVENT_SURFACE_CHANGED = 2;
     public const EVENT_SURFACE_DESTROYED = 3;
     public const EVENT_TOUCH = 4;
+    public const EVENT_MAGNIFY = 5;
     public const EVENT_SIGNAL = 6;
     public const EVENT_IME_COMMIT = 7;
     public const EVENT_IME_COMPOSE = 8;
@@ -76,7 +77,7 @@ final class Android
                 int32_t insets[4];
                 int32_t night_mode;
                 int32_t keyboard;
-                float font_scale;
+                union { float font_scale; float factor; };
                 int32_t reduce_motion;
                 char text[256];
             } MyphpEvent;

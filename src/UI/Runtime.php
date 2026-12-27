@@ -52,6 +52,10 @@ final class Runtime
     private array $middleClicks = []; // and of the middle button's
     /** @var list<array{0: float, 1: float, 2: float, 3: int}> the pinches this frame: where, the magnification, the gesture's phase (NSEventPhase) */
     private array $magnifies = [];
+    /** The initial hit chain and local centers, fixed until the fingers lift. */
+    private ?array $pinchCenters = null;
+    private float $pinchScale = 1.0, $pinchTime = 0.0;
+    private array $pinchSamples = [];
     /** @var list<array{0: float, 1: float}> where a Force Touch's press went deep (its second stage) this frame */
     private array $forceClicks = [];
     private int $pressureStage = 0;
@@ -714,7 +718,7 @@ final class Runtime
         $this->clicks = [];
         $this->rightClicks = [];
         $this->middleClicks = [];
-        $this->magnifies = [];
+        $this->magnifies = $this->pinchSamples = [];
         $this->forceClicks = [];
         $this->doubleClicks = [];
         $this->slid = [];
@@ -915,6 +919,15 @@ final class Runtime
                         $this->touchScrollUntil = ($this->now / 1e9) + 0.65;
                     }
                     break; // ['scroll', x, y, dx, dy, precise]: a mouse wheel's notches are not precise
+                case 'scrollCancel': // a pinch took over; never turn an interrupted pull into a refresh
+                    $this->fingerScroll = null;
+                    foreach ($this->scrolls as $state) {
+                        if ($state->pull > 0) {
+                            $state->pull = 0.0;
+                            $state->released = false;
+                        }
+                    }
+                    break;
                 case 'scrollEnd': // a finger that scrolled lifted (the phone Windows): what it pulled past a top is let go (Context::refreshable)
                     $this->fingerScroll = null;
                     foreach ($this->scrolls as $state) {
@@ -926,6 +939,7 @@ final class Runtime
                     break;
                 case 'magnify':
                     $this->magnifies[] = [$e[1], $e[2], (float) $e[3], (int) $e[4]];
+                    $this->pinch($e[1], $e[2], 1.0 + $e[3], $e[4], $e[5] ?? $this->now / 1e9);
                     break;
                 case 'pressure':
                     if ($e[3] >= 2 && $this->pressureStage < 2) {
@@ -4528,6 +4542,46 @@ final class Runtime
             unset($this->magnifies[$i]);
         }
         return $any ? [$m, $began, $ended] : null;
+    }
+
+    /** Native deltas multiply, including multiple updates delivered before one frame. */
+    private function pinch(float $x, float $y, float $factor, int $phase, float $time): void
+    {
+        if ($factor <= 0 || !is_finite($factor)) {
+            return;
+        }
+        // NSEventPhase: began 1, changed 4, ended 8, cancelled 16. A phase-less wheel step stands alone.
+        if ($phase === 0 || ($phase & 1) || $this->pinchCenters === null) {
+            if ($phase & (8 | 16)) {
+                return;
+            }
+            $this->pinchCenters = [];
+            foreach ($this->hitChain($x, $y) as $id => $_) {
+                if (!isset($this->disabledIds[$id]) && $this->under($id, $x, $y)) {
+                    $this->pinchCenters[$id] = $this->toLocal($id, $x, $y);
+                }
+            }
+            $this->pinchTime = $time;
+            $this->pinchScale = 1.0;
+            $phase = $phase === 0 ? (1 | 8) : ($phase | 1);
+        }
+        $scale = $this->pinchScale * $factor;
+        $velocity = $time > $this->pinchTime ? ($scale - $this->pinchScale) / ($time - $this->pinchTime) : 0.0;
+        foreach ($this->pinchCenters as $id => [$sx, $sy]) {
+            $this->pinchSamples[$id][] = [$phase, $factor, $scale, $velocity, $sx, $sy];
+        }
+        $this->pinchScale = $scale;
+        $this->pinchTime = $time;
+        if ($phase & (8 | 16)) {
+            $this->pinchCenters = null;
+        }
+    }
+
+    /** @internal Phase, incremental scale, total scale, velocity and local start point. */
+    public function pinchSamples(int $id): array
+    {
+        return $this->pass === 0 && !isset($this->disabledIds[$id]) && $this->reachable($id)
+            ? $this->pinchSamples[$id] ?? [] : [];
     }
 
     public function rightClicked(int $id): bool

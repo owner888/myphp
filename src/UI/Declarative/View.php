@@ -2118,6 +2118,40 @@ abstract class View
         }
     }
 
+    /** Keep the recognition threshold across successive view values. */
+    private static function magnifyGesture(Context $c, Node $node, MagnifyGesture $g): void
+    {
+        $rt = $c->runtime;
+        if ($rt === null || ($samples = $rt->pinchSamples($node->id)) === []) {
+            return;
+        }
+        $life = Lifecycle::of($c, $node);
+        foreach ($samples as [$phase, $factor, $scale, $velocity, $x, $y]) {
+            if ($phase & (1 | 16)) {
+                $life->magnifying = false;
+            }
+            if ($phase & 16) {
+                continue;
+            }
+            if (!$life->magnifying && ($factor === 1.0 || abs($scale - 1.0) < $g->minimumScaleDelta)) {
+                continue;
+            }
+            $life->magnifying = true;
+            $value = new MagnifyGestureValue($scale, $velocity, startLocation: new CGPoint($x, $y));
+            if ($factor !== 1.0 && $g->changed !== null) {
+                ($g->changed)($value);
+                $rt->changed();
+            }
+            if ($phase & 8) {
+                $life->magnifying = false;
+                if ($g->ended !== null) {
+                    ($g->ended)($value);
+                    $rt->changed();
+                }
+            }
+        }
+    }
+
     /** Follows the press on $n of DragGesture $g: its onChanged as it moves, its onEnded as it lets go. @internal */
     protected static function dragGesture(Context $c, Node $n, DragGesture $g): void
     {
@@ -2308,6 +2342,11 @@ abstract class View
                         uniforms: $uniforms,
                         maxSampleOffset: $offset === null ? [0, 0] : [$offset->width, $offset->height],
                     )));
+                    break;
+                case 'magnifyGesture':
+                    if (!$env->disabled) {
+                        self::magnifyGesture($c, $whole, $a);
+                    }
                     break;
                 case 'dragGesture':
                     self::dragGesture($c, $whole, $a);

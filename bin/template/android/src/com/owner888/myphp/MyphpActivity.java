@@ -43,6 +43,7 @@ import android.util.Log;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
+import android.view.ScaleGestureDetector;
 import android.view.Surface;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
@@ -164,11 +165,7 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
         surfaceView.setOnTouchListener((v, event) -> {
             int action = event.getActionMasked();
             if (action == MotionEvent.ACTION_DOWN && !v.hasFocus()) v.requestFocus();
-            float x = event.getX();
-            float y = event.getY();
-            long time = event.getEventTime();
-            nativeTouchEvent(action, x, y, time);
-            return true;
+            return onTouchEvent(event);
         });
         // Keep the decoder below the GPU view. The EGL config already has 8 alpha bits;
         // an opaque SurfaceView would discard the video holes at composition.
@@ -565,13 +562,44 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
         nativeSurfaceDestroyed();
     }
 
+    private ScaleGestureDetector pinch;
+    private boolean multiTouch, cancellingScale;
+
+    private ScaleGestureDetector pinchDetector() {
+        ScaleGestureDetector detector = new ScaleGestureDetector(this, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            @Override public boolean onScaleBegin(ScaleGestureDetector d) {
+                nativeMagnify(1, d.getFocusX(), d.getFocusY(), 1, d.getEventTime());
+                return true;
+            }
+
+            @Override public boolean onScale(ScaleGestureDetector d) {
+                nativeMagnify(4, d.getFocusX(), d.getFocusY(), d.getScaleFactor(), d.getEventTime());
+                return true;
+            }
+
+            @Override public void onScaleEnd(ScaleGestureDetector d) {
+                nativeMagnify(cancellingScale ? 16 : 8, d.getFocusX(), d.getFocusY(), 1, d.getEventTime());
+            }
+        });
+        detector.setQuickScaleEnabled(false); // leave double-tap zoom to the view
+        detector.setStylusScaleEnabled(false);
+        return detector;
+    }
+
     @Override
     public boolean onTouchEvent(MotionEvent event) {
         int action = event.getActionMasked();
-        float x = event.getX();
-        float y = event.getY();
-        long time = event.getEventTime();
-        nativeTouchEvent(action, x, y, time);
+        if (pinch == null) pinch = pinchDetector();
+        if (action == MotionEvent.ACTION_DOWN) multiTouch = false;
+        if (action == MotionEvent.ACTION_POINTER_DOWN && !multiTouch) {
+            // End the primary press before scaling. The last finger's lift
+            // must not turn into a tap, drag or fling, even below scale slop.
+            multiTouch = true;
+            nativeTouchEvent(MotionEvent.ACTION_CANCEL, event.getX(), event.getY(), event.getEventTime());
+        }
+        cancellingScale = action == MotionEvent.ACTION_CANCEL;
+        pinch.onTouchEvent(event);
+        if (!multiTouch) nativeTouchEvent(action, event.getX(), event.getY(), event.getEventTime());
         return true;
     }
 
@@ -1888,6 +1916,7 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
     private static native void nativeSurfaceChanged(Surface surface, int width, int height);
     private static native void nativeSurfaceDestroyed();
     private static native void nativeTouchEvent(int action, float x, float y, long time);
+    private static native void nativeMagnify(int phase, float x, float y, float factor, long time);
     private static native void nativeImeCommit(String text);
     private static native void nativeImeCompose(String text);
     private static native void nativeImeDelete();

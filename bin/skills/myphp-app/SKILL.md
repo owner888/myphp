@@ -11,6 +11,8 @@ For examples and regression tests matching the installed SDK, locate it with `co
 
 MyPHP renders SwiftUI-style declarative views directly on the GPU in pure PHP 8.4+/8.5 (`src/UI/Declarative/functions.php`). Use SwiftUI's view names and modifiers in **valid PHP syntax** — never invent React, HTML, or CSS APIs.
 
+For a photo viewer use `ZoomableView()(Image($photo)->resizable()->scaledToFit())`. On iOS, iPadOS and Android repackage with the current launcher for two-finger zoom. For custom scaling `MagnifyGesture` reports the total factor since the pinch began, not a per-frame multiplier.
+
 Use `DragGestureValue::translation` for touch drags. A changed lift position can arrive in `onChanged` immediately before `onEnded`.
 
 On touch hosts, use `->popover()` for an anchored in-window panel. Do not create a second window for it. Desktop flyouts keep their normal behavior.

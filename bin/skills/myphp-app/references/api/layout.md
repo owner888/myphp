@@ -92,7 +92,7 @@ Text, as SwiftUI's Text: in the environment's font and color, wrapping at the ro
 - `public function aspectRatio(\ContentMode $contentMode = \ContentMode::fit): static;` — Sets the aspect ratio and content mode (.fit or .fill), as SwiftUI's aspectRatio(contentMode:).
 - `public function resizable(\ImageResizingMode $resizingMode = \ImageResizingMode::stretch): static;` — Stretch into the available frame, or repeat a bitmap at its natural backing-pixel size with tile mode (SwiftUI Image.ResizingMode).
 - `public function scaledToFill(): static;` — A resizable picture fills its room while keeping its aspect ratio, cropped where needed, as SwiftUI's scaledToFill.
-- `public function scaledToFit(): static;` — A resizable picture keeps its aspect ratio: as wide as its room, as high as that makes it, as SwiftUI's scaledToFit.
+- `public function scaledToFit(): static;` — A resizable picture keeps its aspect ratio: as large as fits both proposed dimensions, as SwiftUI's scaledToFit.
 
 ## `MyPHP\UI\Declarative\AsyncImage` (`src/UI/Declarative/AsyncImage.php:17`)
 - `public function aspectRatio(\ContentMode $contentMode = \ContentMode::fit): static;`

@@ -42,7 +42,7 @@ Quick lookup from product requirement -> MyPHP SwiftUI view (`src/UI/Declarative
 | Responsive grid / 2D grid | `LazyVGrid(columns: [GridItem::adaptive(minimum: 140), GridItem::flexible()])(Each($items, id: 'id')(…))`, `Grid()(GridRow()(…))` |
 | Wrapping tags / chips | `FlowLayout(spacing: 8)(Each($tags)(fn(string $t) => …))` |
 | Tree / collapsible / accordion | `OutlineGroup($tree, children: 'children', id: 'id')(fn($item) => …)`, `Accordion(selection: $this->openSection)(DisclosureGroup('FAQ 1')(…)->tag('q1'), …)`, `DisclosureGroup('Details', isExpanded: $this->open)(…)` |
-| Zoomable / pannable image viewer | `ZoomableView(minScale: 1.0, maxScale: 4.0)(Image(…))`, `->gesture(MagnifyGesture()->onChanged(…))` |
+| Zoomable / pannable image viewer | `ZoomableView(minScale: 1.0, maxScale: 4.0)(Image($photo)->resizable()->scaledToFit())` fits both axes and handles pinch zoom. For custom zoom use `->gesture(MagnifyGesture()->onChanged(…))` and the local `startLocation`. |
 | Top-level app tabs + sidebar | `TabView(selection: $this->tab)(Tab('Home', systemImage: 'house', value: 'home')(…))->tabViewStyle(TabViewStyle::sidebarAdaptable)->tint($accent)->bottomAccessory(fn() => UpdateCapsule(version: $this->newVer, onAction: …))` |
 | In-app update pill / sidebar card | `UpdateCapsule(version: $v, status: 'available'\|'downloading'\|'installing'\|'failed', progress: $p, automaticUpdates: $this->auto, onAction: fn() => …)` (Telegram capsule over mobile tab bar; Arc hover-morphing card at bottom of desktop sidebar) |
 | Paged carousel / onboarding | `TabView(selection: $this->page)(Tab('1', value: 0)(…))->tabViewStyle(TabViewStyle::page(PageIndexDisplayMode::always))` |
