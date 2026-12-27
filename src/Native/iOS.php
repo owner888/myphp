@@ -168,6 +168,7 @@ int myphp_ios_poll_memory_warning(void);
             void myphp_ios_allow_cross_redirects(int page_id);
             void myphp_ios_allow_form_return(int page_id);
             void myphp_ios_allow_cross_frames(int page_id);
+            void myphp_ios_allow_download_redirects(int page_id);
             void myphp_ios_navigate(int page_id, int action);
             void myphp_ios_favicon_requests(int page_id, int enabled);
             void myphp_ios_set_page_zoom(int page_id, double factor);

@@ -10452,6 +10452,14 @@ policy: test the predicate separately and still require real redirect and
 attachment checks before qualifying websites. No app bundle or TLS trust
 exceptions are part of the test.
 
+## Same-origin download hops (IOS-WK-69)
+
+Keep the original target for authorization and a separate last approved
+URL for the response. WKDownload alone follows the redirect. Check live
+transfer and page ownership, GET, origin and hop budget before each
+continuation. Never resume a redirected transfer: a validator belongs to
+one resource. Keep generated names, MIME, length and Files checks.
+
 ## Cross-origin frame documents (IOS-WK-68)
 
 Use the native action and response frame flags, independently from top

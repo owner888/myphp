@@ -210,9 +210,15 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path.startswith('/export'):
             requests.append((self.server.server_port, self.path))
-            self.send_response(302 if self.path == '/export-hop' else 200)
-            if self.path == '/export-hop':
-                self.send_header('Location', '/export-unexpected')
+            hops = {'/export-hop': '/export-unexpected', '/export-local': '/export-next',
+                    '/export-next': '/export-final', '/export-loop': '/export-loop',
+                    '/export-foreign': f'http://127.0.0.1:{b}/export-other'}
+            self.send_response(302 if self.path in hops else 200)
+            if self.path in hops:
+                self.send_header('Location', hops[self.path])
+            if self.path == '/export-final':
+                self.send_header('Accept-Ranges', 'bytes')
+                self.send_header('ETag', '"final"')
             self.send_header('Content-Type', 'text/html' if self.path == '/export-invalid' else 'text/plain')
             self.send_header('Content-Disposition', 'attachment; filename="../../not-allowed.command"')
             sizes = {'/export-big': '268435457', '/export-overlap': '268435456'}
@@ -461,7 +467,8 @@ with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as origin, ThreadingHTTPServ
     requests.clear()
     subprocess.run([*sys.argv[3:], '-I', work, '-framework', 'BackgroundTasks', 'tests/ios_webkit_download.m', '-o', work / 'export'], check=True)
     subprocess.run(['xcrun', 'simctl', 'spawn', device, work / 'export', str(a)], check=True, timeout=55)
-    expected = [(a, path) for path in ('/upload-form', '/export', '/export-cancel', '/export-hop', '/export-invalid', '/export-big', '/export-large', '/export-continued', '/export-stream')]
+    expected = [(a, path) for path in ('/upload-form', '/export', '/export-cancel', '/export-hop',
+                '/export-local', '/export-next', '/export-final', '/export-foreign', *(['/export-loop'] * 4), '/export-invalid', '/export-big', '/export-large', '/export-continued', '/export-stream')]
     for path in ('/range-ok', '/range-change', '/range-ignored', '/range-wrong', '/range-cancel', '/range-io'):
         expected.append((a, path, None, None))
         if path == '/range-cancel':

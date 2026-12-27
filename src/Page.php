@@ -271,6 +271,7 @@ final class Page
                         allowsCrossOriginRedirects: $o->allowsCrossOriginRedirects,
                         allowsFormReturn: $o->allowsFormReturn,
                         allowsCrossOriginFrames: $o->allowsCrossOriginFrames,
+                        allowsSameOriginDownloadRedirects: $o->allowsSameOriginDownloadRedirects,
                     );
                 } catch (\Throwable $error) {
                     $this->session?->detach();

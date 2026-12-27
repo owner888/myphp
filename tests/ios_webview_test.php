@@ -13,6 +13,7 @@ same(
     new PageOptions(untrusted: true, allowsCrossOriginRedirects: true)->allowsFormReturn,
     'form return requires separate opt-in',
 );
+same(false, new PageOptions(untrusted: true)->allowsSameOriginDownloadRedirects, 'download redirects require opt-in');
 same(false, new PageOptions(untrusted: true)->allowsCrossOriginFrames, 'cross-origin frames require opt-in');
 same(false, new PageOptions(untrusted: true)->allowsCrossOriginRedirects, 'no implicit cross-origin redirects');
 same(false, new PageOptions(untrusted: true)->allowsFileUploads, 'file input default is cancelled');

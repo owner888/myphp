@@ -31,6 +31,9 @@ static void (*web_continue_download)(MyphpWebDownload *);
 @property(nonatomic, strong) WKDownload *transfer;
 @property(nonatomic, weak) WKWebView *owner;
 @property(nonatomic, strong) NSURL *target;
+@property(nonatomic, copy) BOOL (^canRedirect)(NSURL *);
+@property(nonatomic, strong) NSURL *redirected;
+@property(nonatomic) NSUInteger redirects;
 @property(nonatomic, strong) NSURL *file;
 @property(nonatomic, strong) NSURL *segment;
 @property(nonatomic, copy) NSString *validator;
@@ -263,6 +266,18 @@ static void (*web_continue_download)(MyphpWebDownload *);
 }
 - (void)download:(WKDownload *)download willPerformHTTPRedirection:(NSHTTPURLResponse *)response
  newRequest:(NSURLRequest *)request decisionHandler:(void (^)(WKDownloadRedirectPolicy))reply {
+    // Keep the original user-approved URL for identity. A Range or If-Range
+    // validator must never be forwarded to a different resource.
+    if (download == self.transfer && self.finish && self.canRedirect && self.valid()
+        && !self.offset && !self.acceptingBytes && self.redirects < 3
+        && [response.URL isEqual:(self.redirected ?: self.target)]
+        && [request.HTTPMethod isEqual:@"GET"] && !request.HTTPBody && !request.HTTPBodyStream
+        && request.URL.absoluteString.length <= 4096 && self.canRedirect(request.URL)) {
+        self.redirected = request.URL;
+        self.redirects++;
+        reply(WKDownloadRedirectPolicyAllow);
+        return;
+    }
     reply(WKDownloadRedirectPolicyCancel);
     if (download == self.transfer) [self end:@"fail"];
 }
@@ -301,7 +316,7 @@ static void (*web_continue_download)(MyphpWebDownload *);
           && response.expectedContentLength == (long long)self.expected - self.offset
         : http.statusCode == 200 && !range;
     if (!ext || !self.finish || !self.valid() || self.acceptingBytes || !validRange
-        || ![response.URL isEqual:self.target] || ![response isKindOfClass:NSHTTPURLResponse.class]
+        || ![response.URL isEqual:(self.redirected ?: self.target)] || ![response isKindOfClass:NSHTTPURLResponse.class]
         || response.expectedContentLength <= 0
         || (!resuming && (unsigned long long)response.expectedContentLength > web_export_limit - web_export_reserved)
         || [((NSHTTPURLResponse *)response) valueForHTTPHeaderField:@"Content-Encoding"].length) {
@@ -327,7 +342,7 @@ static void (*web_continue_download)(MyphpWebDownload *);
         [self sample];
         return;
     }
-    if ([[[http valueForHTTPHeaderField:@"Accept-Ranges"] lowercaseString] isEqual:@"bytes"]
+    if (!self.redirected && [[[http valueForHTTPHeaderField:@"Accept-Ranges"] lowercaseString] isEqual:@"bytes"]
         && etag.length >= 3 && etag.length <= 512
         && [etag rangeOfString:@"^\"[!#-~]+\"$" options:NSRegularExpressionSearch].length == etag.length) {
         self.validator = etag;

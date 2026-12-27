@@ -87,6 +87,7 @@ final class Page implements Platform\Page
         bool $allowsCrossOriginRedirects = false,
         bool $allowsFormReturn = false,
         bool $allowsCrossOriginFrames = false,
+        bool $allowsSameOriginDownloadRedirects = false,
     ) {
         if ($allowsFileUploads && !$isolated) {
             throw new Platform\Unsupported('File upload requires isolation');
@@ -119,6 +120,9 @@ final class Page implements Platform\Page
         }
         if ($allowsFileUploads) {
             iOS::ffi()->myphp_ios_enable_file_uploads($this->id);
+        }
+        if ($isolated && $allowsSameOriginDownloadRedirects) {
+            iOS::ffi()->myphp_ios_allow_download_redirects($this->id);
         }
         if ($isolated && $allowsCrossOriginFrames) {
             iOS::ffi()->myphp_ios_allow_cross_frames($this->id);

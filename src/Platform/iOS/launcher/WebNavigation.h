@@ -37,6 +37,7 @@ typedef struct {
 @property(nonatomic) NSUInteger originChanges;
 @property(nonatomic) BOOL allowsFormReturn;
 @property(nonatomic) BOOL allowsCrossOriginFrames;
+@property(nonatomic) BOOL allowsSameOriginDownloadRedirects;
 @property(nonatomic, copy) NSURL *entryOrigin;
 @property(nonatomic, copy) NSURL *returnOrigin;
 @property(nonatomic, weak) WKNavigation *returnCommand;
@@ -640,6 +641,9 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
     }
     MyphpWebDownload *transfer = [self newTransfer];
     transfer.target = url;
+    if (self.allowsSameOriginDownloadRedirects) {
+        transfer.canRedirect = ^BOOL(NSURL *next) { return web_origin(next, url); };
+    }
     __weak MyphpWebNavigation *weak = self;
     __weak WKWebView *weakView = view;
     static int nextTransfer;

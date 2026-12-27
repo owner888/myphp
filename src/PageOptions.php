@@ -94,5 +94,7 @@ final class PageOptions
         public bool $allowsFormReturn = false,
         /** Isolated iOS only: allow cross-origin HTTPS GET subframes, never subframe navigation of the top page. */
         public bool $allowsCrossOriginFrames = false,
+        /** Isolated iOS only: follow at most three same-origin HTTPS GET redirects on a confirmed fresh download. */
+        public bool $allowsSameOriginDownloadRedirects = false,
     ) {}
 }

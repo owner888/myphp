@@ -337,9 +337,12 @@ HTTPS download anchor. Ask the user first. Only after confirmation call
 `$page->downloadURL($url)` once with that exact URL. WebKit downloads
 into temporary storage and UIKit asks where to export a copy.
 `downloadExported` reports `saved`, `deferred`, `cancel` or `fail`. Only a 200
-response with known size 1 byte to 256 MiB, no content encoding, no
-redirects, and PDF, PNG, JPEG, plain text, ZIP or octet-stream MIME is
-eligible. No arbitrary URL fetch or automatic opening.
+response with known size 1 byte to 256 MiB, no content encoding,
+and PDF, PNG, JPEG, plain text, ZIP or octet-stream MIME is eligible.
+By default redirects are refused. `PageOptions` can opt into
+`allowsSameOriginDownloadRedirects: true` for up to three same-origin
+HTTPS GET hops on a fresh export. Redirected downloads cannot pause or
+resume. No arbitrary URL fetch or automatic opening.
 
 To keep website data across launches on iOS 17+, pass an explicit
 `MyPHP\Session::newSession('work')` to isolated `PageOptions`. The name

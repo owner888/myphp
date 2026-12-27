@@ -22,10 +22,11 @@ static ssize_t fixture_write(int fd, const void *buffer, size_t length) {
 static void check(BOOL ok, NSString *why) {
     if (!ok) { NSLog(@"FAIL: %@", why); exit(1); }
 }
-static void until(BOOL (^ready)(void)) {
+#define until(...) untilLine(__LINE__, __VA_ARGS__)
+static void untilLine(int line, BOOL (^ready)(void)) {
     NSDate *end = [NSDate dateWithTimeIntervalSinceNow:25];
     while (!ready()) {
-        check(end.timeIntervalSinceNow > 0, @"download callback timed out");
+        check(end.timeIntervalSinceNow > 0, [NSString stringWithFormat:@"download callback timed out at line %d", line]);
         CFRunLoopRunInMode(kCFRunLoopDefaultMode, .01, true);
     }
 }
@@ -91,6 +92,11 @@ static void until(BOOL (^ready)(void)) {
         const unsigned char *bytes = data.bytes;
         for (NSUInteger i = 0; i < data.length; i++) check(bytes[i] == i % 251, @"exact resumed bytes");
     } else {
+        if (self.redirected) {
+            check(self.redirects == 2 && [self.target.path isEqual:@"/export-local"]
+                && [self.redirected.path isEqual:@"/export-final"] && !self.validator && !self.canPause,
+                @"same-origin chain keeps original identity and cannot resume");
+        }
         check([destination.lastPathComponent isEqual:@"Download.txt"], @"ignore hostile filename");
         check([[NSData dataWithContentsOfURL:destination] isEqual:[@"fixture" dataUsingEncoding:NSUTF8StringEncoding]], @"export bytes");
     }
@@ -263,7 +269,8 @@ int main(int argc, char **argv) { @autoreleasepool {
     }
 #endif
     web_continue_download = grantTransfer;
-    for (NSString *path in @[@"/export", @"/export-cancel", @"/export-hop", @"/export-invalid", @"/export-big", @"/export-large"]) {
+    for (NSString *path in @[@"/export", @"/export-cancel", @"/export-hop", @"/export-local", @"/export-foreign", @"/export-loop", @"/export-invalid", @"/export-big", @"/export-large"]) {
+        if ([path isEqual:@"/export-local"]) nav.allowsSameOriginDownloadRedirects = YES;
         offer = result = nil;
         [view callAsyncJavaScript:@"const a=document.createElement('a');a.href=path;a.download='unsafe';document.body.append(a);a.click()"
             arguments:@{@"path":path} inFrame:nil inContentWorld:WKContentWorld.defaultClientWorld
@@ -279,12 +286,13 @@ int main(int argc, char **argv) { @autoreleasepool {
         }
         until(^BOOL{ return result != nil; });
         if ([path isEqual:@"/export-big"]) check(total == -1, @"reject over cap before selecting destination");
-        NSString *expected = ([path isEqual:@"/export"] || [path isEqual:@"/export-large"]) ? @"saved" : [path isEqual:@"/export-cancel"] ? @"cancel" : @"fail";
+        NSString *expected = ([path isEqual:@"/export"] || [path isEqual:@"/export-large"] || [path isEqual:@"/export-local"]) ? @"saved" : [path isEqual:@"/export-cancel"] ? @"cancel" : @"fail";
         check([result isEqual:expected] && !nav.download && [view.URL isEqual:url], [NSString stringWithFormat:@"%@: %@", path, result]);
         result = nil;
         [nav downloadURL:offer inView:view];
         check([result isEqual:@"fail"] && !nav.download, @"no replay");
     }
+    puts("PASS: confirmed download redirects, default and foreign refusal, hop cap, final identity and exact bytes");
     if (web_continue_download) {
         offer = result = nil;
         [view callAsyncJavaScript:@"const a=document.createElement('a');a.href='/export-continued';a.download='test';a.click()"

@@ -203,6 +203,8 @@ UI-DRAG-01 / AGC-271: Use the final tracked lift position on touch releases, not
 UI-POPOVER-01 / AGC-267: in-window touch popover; verified opening,
 outside dismissal and private workspace round-trip on 26.0 and 27.2.
 
+IOS-WK-69 / AGC-335: iPad simulator 26.0/27.2 approved download chain and byte checks; no cross-origin or resume redirects. Picker still required.
+
 IOS-WK-68 / AGC-332: Distinct-origin child GETs opt-in, isolated controls and foreign POST refusal on 26.0/27.2. No unrestricted child navigation.
 
 IOS-WK-67 / AGC-330: Separate provider form return opt-in; controlled POST/303 back on iPadOS 27.2, no cross-origin POST or third site. No iOS 26 form-navigation identity or live provider verification.
