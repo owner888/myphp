@@ -10452,6 +10452,10 @@ policy: test the predicate separately and still require real redirect and
 attachment checks before qualifying websites. No app bundle or TLS trust
 exceptions are part of the test.
 
+## Measure the staged Range prefix (IOS-WK-87)
+
+A paused Range transfer checkpoints an actual prefix, not an estimate. With 4 KiB loopback writes, iPadOS 26.0 repeatedly reported 249856 even with a 262144-byte regular file. Do not wait for a final NSProgress notification or push pause sooner than the bytes exist. At the existing 8 Hz sampling point read only the metadata of the current, randomly named segment for validator-backed downloads. Reject missing files, symlinks, nonregular entries and complete or oversized lengths. Never count that metadata as completion. Keep the descriptor, length, ETag, MIME and response checks, utility-queue copying and Files receipt unchanged. No new API or runtime binary.
+
 ## Read the current HTTPS certificate chain (IOS-WK-86)
 
 Use the existing WKWebView serverTrust, committed URL, isolated-page and load guards, SecTrustCopyCertificateChain and Security date APIs. The host hashes bounded DER and returns metadata only. No new trust delegate or credential handling. Launcher rebuild, not Embed.

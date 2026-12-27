@@ -48,6 +48,11 @@ static void untilLine(int line, BOOL (^ready)(void)) {
 @property(nonatomic) int grants, releases;
 @end
 @implementation ExportAudit
+- (long long)segmentProgress:(long long)reported {
+    // Model a coalesced last progress update on both sides of the first pause.
+    if ([self.target.path isEqual:@"/range-ok"]) reported = MIN(reported, 249856);
+    return [super segmentProgress:reported];
+}
 - (UIBackgroundTaskIdentifier)beginTime:(void (^)(void))expire {
     if ([self.target.path isEqual:@"/export-away-denied"]) return UIBackgroundTaskInvalid;
     self.expire = expire;
@@ -169,6 +174,26 @@ int main(int argc, char **argv) { @autoreleasepool {
         }
         return 0;
     }
+    MyphpWebDownload *probe = [MyphpWebDownload new];
+    probe.acceptingBytes = YES;
+    probe.expected = 1024;
+    probe.offset = 512;
+    check([probe segmentProgress:40] == 40, @"ordinary progress uses WebKit");
+    probe.validator = @"\"v1\"";
+    check([probe segmentProgress:40] == 0, @"no pause before a staged prefix exists");
+    NSURL *file = [NSFileManager.defaultManager.temporaryDirectory URLByAppendingPathComponent:NSUUID.UUID.UUIDString];
+    probe.segment = file;
+    check([[NSMutableData dataWithLength:100] writeToURL:file atomically:YES] &&
+        [probe segmentProgress:40] == 100 && [probe segmentProgress:120] == 100, @"use actual prefix, not reported count");
+    NSURL *link = [file URLByAppendingPathExtension:@"link"];
+    probe.segment = link;
+    check([NSFileManager.defaultManager createSymbolicLinkAtURL:link withDestinationURL:file error:nil] &&
+        [probe segmentProgress:40] == 0, @"do not follow links");
+    probe.segment = file;
+    check([[NSMutableData dataWithLength:512] writeToURL:file atomically:YES] &&
+        [probe segmentProgress:40] == 0, @"a full segment is not a checkpoint or a receipt");
+    check([NSFileManager.defaultManager removeItemAtURL:link error:nil] &&
+        [NSFileManager.defaultManager removeItemAtURL:file error:nil], @"remove sample fixtures");
     NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"http://127.0.0.1:%d/upload-form", atoi(argv[1])]];
     DownloadAudit *nav = [DownloadAudit new];
     nav.isolated = YES;

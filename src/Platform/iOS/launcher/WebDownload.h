@@ -127,10 +127,20 @@ static void (*web_continue_download)(MyphpWebDownload *);
     return !self.away && self.validator && self.transfer && self.acceptingBytes && self.received > self.offset
         && self.received < (long long)self.expected;
 }
+- (long long)segmentProgress:(long long)reported {
+    // A coalesced NSProgress update can stay behind the last write until
+    // more data arrives. For Range, advertise only a staged partial prefix.
+    if (!self.validator || !self.acceptingBytes) return reported;
+    struct stat info;
+    if (!self.segment || lstat(self.segment.fileSystemRepresentation, &info) ||
+        !S_ISREG(info.st_mode) || info.st_size <= 0 || info.st_size >= (long long)self.expected - self.offset)
+        return 0;
+    return info.st_size;
+}
 - (void)sample {
     if ((self.away && !self.systemProgress) || !self.finish || !self.transfer || !self.expected) return;
     NSUInteger generation = self.generation;
-    long long received = self.offset + self.transfer.progress.completedUnitCount;
+    long long received = self.offset + [self segmentProgress:self.transfer.progress.completedUnitCount];
     if (self.systemProgress && received > self.systemProgress.completedUnitCount && received < (long long)self.expected)
         self.systemProgress.completedUnitCount = received;
     if (!self.away && received > self.received && received < (long long)self.expected) {
