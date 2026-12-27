@@ -227,6 +227,8 @@ On iOS, `ShareLink($item)` in a view or menu presents UIKit activities, not a cl
 
 On iOS call `$page->downloadCurrentPDF($confirmedURL)` only on explicit Save for the current isolated HTTPS PDF. This is a new same-address GET with PDF MIME required, not a cached byte copy. Observe `downloadExported` for the Files outcome.
 
+On iOS `$page->print()` requests the system print panel for a visible, trusted isolated HTTPS page. Call only from an explicit user action. An unavailable panel throws; presentation is not print completion.
+
 ## Embedded WKWebView on iOS and iPadOS
 
 Keep the `WebView` in state. `goBack()`, `goForward()`, `reload()`,

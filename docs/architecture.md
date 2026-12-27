@@ -10452,6 +10452,10 @@ policy: test the predicate separately and still require real redirect and
 attachment checks before qualifying websites. No app bundle or TLS trust
 exceptions are part of the test.
 
+## WebKit print panel (IOS-WK-75)
+
+Use UIPrintInteractionController with the live WebKit view formatter, a host-only job name, and a source rect on iPad. Refuse a competing modal or transfer. Explicit host command only, never expose window.print as host IPC. Release the formatter when the page retires.
+
 ## Current inline PDF export (IOS-WK-74)
 
 Keep link offers separate. A matching main-frame navigation with PDF MIME marks the live document at commit, never a path suffix. The app must supply the exact address again; require key scene, server trust and no competing transfer. No redirect for this new request. The regular WebKit download limits and cleanup apply.

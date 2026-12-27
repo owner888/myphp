@@ -69,6 +69,7 @@ typedef struct {
 @property(nonatomic, strong) NSURL *downloadOffer;
 @property(nonatomic, weak) WKNavigation *pdfResponse;
 @property(nonatomic) BOOL showingPDF;
+@property(nonatomic, weak) UIPrintInteractionController *printer;
 @property(nonatomic) NSUInteger iconGeneration;
 @property(nonatomic, strong) UIScrollView *waitingScroll;
 @property(nonatomic, copy) NSString *layoutKey;
@@ -523,6 +524,9 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
 }
 #if TARGET_OS_IOS
 - (void)cancelFileActions {
+    [self.printer dismissAnimated:NO];
+    self.printer.printFormatter = nil;
+    self.printer = nil;
     self.downloadOffer = nil;
     [self.download cancel];
     [self.upload cancel];

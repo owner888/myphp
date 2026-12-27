@@ -873,7 +873,20 @@ final class Page implements Platform\Page
         }
     }
 
-    public function print($window): void {}
+    public function print($window): void
+    {
+        if (
+            !$this->isolated
+            || $this->closed
+            || $this->terminated
+            || !str_starts_with($this->url, 'https://')
+            || !iOS::ffi()->myphp_ios_print($this->id, $this->url)
+        ) {
+            throw new Platform\Unsupported(
+                'Printing requires an active isolated HTTPS document and an available print panel',
+            );
+        }
+    }
 
     public function printToPDF(
         $window,

@@ -7,6 +7,10 @@ not that a person sees or hears the right thing. Each check says how to
 run it and what should happen; tick it once it does, or note what did
 instead.
 
+## WebKit print panel (IOS-WK-75)
+
+Request print on an active page and cancel; verify stale and hidden pages cannot present. Never send a printer job in a smoke test.
+
 ## Current inline PDF export (IOS-WK-74)
 
 On iPad open a small HTTPS PDF and explicitly save it. Cancel Files and confirm the document stays open. Reject a different target and non-PDF responses.

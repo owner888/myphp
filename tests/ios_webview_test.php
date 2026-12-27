@@ -233,6 +233,13 @@ try {
     } catch (\MyPHP\Platform\Unsupported) {
         check(true, 'stale PDF refused before native export');
     }
+    $printBridge = file_get_contents(__DIR__ . '/../src/Platform/iOS/launcher/main.m');
+    check(
+        str_contains($printBridge, 'view.viewPrintFormatter')
+        && str_contains($printBridge, 'presentFromRect:anchor inView:view')
+        && str_contains($printBridge, '![nav secureFileContext:view]'),
+        'iOS print requires a trusted page and native iPad presentation',
+    );
     $exports = new \ArrayObject();
     foreach (['downloadLink', 'downloadExported'] as $name) {
         $page->on($name, static function (string $value) use ($exports): void {

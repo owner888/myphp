@@ -1378,6 +1378,37 @@ int myphp_ios_control_download(int page_id, int identifier, int resume) {
     return [g_navigation[@(page_id)] controlTransfer:identifier resume:resume != 0 inView:g_webviews[@(page_id)]];
 }
 
+int myphp_ios_print(int page_id, const char *target) {
+    MyphpWebNavigation *nav = g_navigation[@(page_id)];
+    WKWebView *view = g_webviews[@(page_id)];
+    UIViewController *root = view.window.rootViewController;
+    if (!target || !root || root.presentedViewController || ![nav.address isEqual:@(target)] ||
+        ![nav secureFileContext:view] || nav.upload || nav.download || nav.printer ||
+        !UIPrintInteractionController.isPrintingAvailable) return 0;
+    UIPrintInteractionController *print = UIPrintInteractionController.sharedPrintController;
+    UIViewPrintFormatter *formatter = view.viewPrintFormatter;
+    if (!formatter || print.printFormatter) return 0;
+    UIPrintInfo *info = UIPrintInfo.printInfo;
+    info.jobName = view.URL.host;
+    info.outputType = UIPrintInfoOutputGeneral;
+    print.printInfo = info;
+    print.printFormatter = formatter;
+    nav.printer = print;
+    __weak MyphpWebNavigation *owner = nav;
+    UIPrintInteractionCompletionHandler done = ^(UIPrintInteractionController *controller, BOOL completed, NSError *error) {
+        if (owner.printer == controller && controller.printFormatter == formatter) {
+            controller.printFormatter = nil;
+            owner.printer = nil;
+        }
+    };
+    CGRect anchor = CGRectMake(CGRectGetMidX(view.bounds), CGRectGetMinY(view.bounds), 1, 1);
+    BOOL shown = UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad
+        ? [print presentFromRect:anchor inView:view animated:YES completionHandler:done]
+        : [print presentAnimated:YES completionHandler:done];
+    if (!shown) done(print, NO, nil);
+    return shown;
+}
+
 void myphp_ios_save_pdf(int page_id, const char *target) {
     [g_navigation[@(page_id)] savePDF:@(target) inView:g_webviews[@(page_id)]];
 }
