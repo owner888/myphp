@@ -7,6 +7,10 @@ not that a person sees or hears the right thing. Each check says how to
 run it and what should happen; tick it once it does, or note what did
 instead.
 
+## Indirect input over native controls (IOS-WK-79)
+
+Hover and click in the toolbar, scroll the middle of a long sheet and confirm no selection. Reorder a row by touch. Exercise a physical wheel and two-finger momentum separately.
+
 ## More UIKit command shortcuts (IOS-WK-78)
 
 Check Command-1/9, Shift-Command-T/N and typing after field focus. Try a physical keyboard in non-US layouts separately.

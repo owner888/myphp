@@ -10452,6 +10452,10 @@ policy: test the predicate separately and still require real redirect and
 attachment checks before qualifying websites. No app bundle or TLS trust
 exceptions are part of the test.
 
+## Indirect input over native controls (IOS-WK-79)
+
+Do not synthesize taps on hover. Coalesce pointer positions. Keep wheel deltas in points at the start location until end; allow all scroll types but no touches on the pan. The existing WebKit hit test keeps native page gestures. No runtime binary change.
+
 ## More UIKit command shortcuts (IOS-WK-78)
 
 Mirror explicit shortcut masks to UIKeyCommand, not raw presses. A shifted letter has an uppercase registration token and distinct input event. Only dispatch current commands from an active key window; keep system editing keys out. No bundled PHP changes.

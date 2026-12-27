@@ -246,7 +246,10 @@ use MyPHP\UI\{Content, TextState};
         'LinearGradient sets a linearGradient on its node',
     );
 
-    check(!\MyPHP\Native\iOS::share('') && !\MyPHP\Native\iOS::share("a\0b"), 'empty and truncated shares refused before FFI');
+    check(
+        !\MyPHP\Native\iOS::share('') && !\MyPHP\Native\iOS::share("a\0b"),
+        'empty and truncated shares refused before FFI',
+    );
 
     // 7b. SwiftUI Grid/GridRow, RadialGradient, AngularGradient, ContentUnavailableView, ShareLink, PhotosPicker, EmptyView, interactiveDismissDisabled, URLSession/URLRequest.
     $sheetOpen = false;
@@ -401,6 +404,40 @@ use MyPHP\UI\{Content, TextState};
 
     // 8b. Build script, cold-start whenReady (#27), hardware keyboard (#10), log filter (#11) & DatePicker docs (#18).
     $buildIosSh = (string) file_get_contents(__DIR__ . '/../scripts/build-ios-php.sh');
+    $wrapper = new \ReflectionClass(\MyPHP\Window::class)->newInstanceWithoutConstructor();
+    $pointer = new \MyPHP\UI\Input();
+    new \ReflectionProperty($wrapper, 'input')->setValue($wrapper, $pointer);
+    new \ReflectionProperty($wrapper, 'runtime')->setValue($wrapper, null);
+    $pad = new \ReflectionClass(\MyPHP\Platform\iOS\Window::class)->newInstanceWithoutConstructor();
+    new \ReflectionProperty($pad, 'w')->setValue($pad, $wrapper);
+    new \ReflectionProperty($pad, 'asked')->setValue($pad, true);
+    $pad->onTouch(8, 30, 40);
+    same(
+        [30.0, 40.0, true],
+        [$pointer->mouseX, $pointer->mouseY, $pointer->mouseInside],
+        'pointer enters without a click',
+    );
+    $pad->onTouch(10, 30, 40);
+    $pad->onTouch(11, 0, -18);
+    $pad->onTouch(11, 0, -2);
+    $pad->onTouch(12, 48, 51);
+    $pad->onTouch(11, 0, -5);
+    same(
+        [['scroll', 30.0, 40.0, 0.0, -20.0, true, false], ['scrollEnd', 30.0, 40.0]],
+        $pointer->events,
+        'one wheel origin; late movement ignored',
+    );
+    $pad->onTouch(9, 30, 40);
+    check(!$pointer->mouseInside, 'hover ended');
+    $pointer->events = [];
+    foreach ([4 => 1, 5 => 4, 6 => 8, 7 => 16] as $type => $phase) {
+        $pad->onTouch($type, 12, 14, 1.25, 0.5);
+        same(
+            ['magnify', 12.0, 14.0, 0.25, $phase, 0.5],
+            array_pop($pointer->events),
+            'pinch cannot be a wheel or hover',
+        );
+    }
     $mainM = (string) file_get_contents(__DIR__ . '/../src/Platform/iOS/launcher/main.m');
     check(
         str_contains($mainM, 'viewDidLayoutSubviews')

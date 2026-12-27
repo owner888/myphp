@@ -21,7 +21,7 @@
 #include "../../../Native/phone_embed.h"
 
 typedef struct {
-    int type; // 0: down, 1: move, 2: up, 3: cancel, 4..7: pinch begin/change/end/cancel
+    int type; // 0..3 touch, 4..7 pinch, 8..9 hover/exit, 10..12 wheel start/delta/end
     float x;
     float y;
     float factor;
@@ -2722,6 +2722,33 @@ void myphp_ios_toolbar_buttons(const double *rects, int count) {
     return self;
 }
 
+// Only the Metal surface receives these. Native WebKit holes keep their own pointer handling.
+- (void)myphpHover:(UIHoverGestureRecognizer *)hover {
+    UIGestureRecognizerState state = hover.state;
+    BOOL inside = state == UIGestureRecognizerStateBegan || state == UIGestureRecognizerStateChanged;
+    CGPoint p = [hover locationInView:self];
+    int last = (g_touch_head + TOUCH_QUEUE_SIZE - 1) % TOUCH_QUEUE_SIZE;
+    if (inside && g_touch_head != g_touch_tail && g_touch_queue[last].type == 4) {
+        g_touch_queue[last].x = p.x;
+        g_touch_queue[last].y = p.y;
+    } else {
+        push_touch_event(inside ? 8 : 9, p.x, p.y, CACurrentMediaTime(), 1);
+    }
+}
+
+- (void)myphpWheel:(UIPanGestureRecognizer *)pan {
+    CGPoint p = [pan locationInView:self];
+    if (pan.state == UIGestureRecognizerStateBegan) {
+        push_touch_event(10, p.x, p.y, CACurrentMediaTime(), 1);
+    }
+    CGPoint delta = [pan translationInView:self];
+    [pan setTranslation:CGPointZero inView:self];
+    if (delta.x || delta.y) push_touch_event(11, delta.x, delta.y, CACurrentMediaTime(), 1);
+    if (pan.state == UIGestureRecognizerStateEnded || pan.state == UIGestureRecognizerStateCancelled) {
+        push_touch_event(12, p.x, p.y, CACurrentMediaTime(), 1);
+    }
+}
+
 // Metal buttons have no UIControl for UIKit's window gestures to recognize.
 // Keep repeated taps inside one toolbar button; the surrounding title bar,
 // pans and multi-finger gestures still belong to UIKit.
@@ -3045,6 +3072,16 @@ void myphp_ios_command_letters(const char *letters) {
 - (void)loadView {
     id<MTLDevice> device = MTLCreateSystemDefaultDevice();
     MyphpMetalView *v = [[MyphpMetalView alloc] initWithFrame:[[UIScreen mainScreen] bounds] device:device];
+    if (@available(iOS 13.4, *)) {
+        UIHoverGestureRecognizer *hover = [[UIHoverGestureRecognizer alloc] initWithTarget:v action:@selector(myphpHover:)];
+        hover.allowedTouchTypes = @[@(UITouchTypeIndirectPointer)];
+        [v addGestureRecognizer:hover];
+        UIPanGestureRecognizer *wheel = [[UIPanGestureRecognizer alloc] initWithTarget:v action:@selector(myphpWheel:)];
+        wheel.allowedTouchTypes = @[];
+        wheel.allowedScrollTypesMask = UIScrollTypeMaskAll;
+        wheel.cancelsTouchesInView = NO;
+        [v addGestureRecognizer:wheel];
+    }
     // Web views belong beneath the renderer's native holes, not above
     // controls painted later in that same Metal layer.
     UIView *root = [[UIView alloc] initWithFrame:v.frame];

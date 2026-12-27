@@ -25,6 +25,8 @@ final class Window implements Platform\Window
 
     // Touch gesture tracking
     private bool $touchActive = false;
+    /** @var ?array{float,float} Start of an indirect wheel or trackpad gesture. */
+    private ?array $wheelOrigin = null;
     private float $touchStartX = 0.0;
     private float $touchStartY = 0.0;
     private float $touchLastX = 0.0;
@@ -179,15 +181,7 @@ final class Window implements Platform\Window
             $f = iOS::ffi();
             $ev = $this->touchEv ??= $f->new('MyphpTouchEvent');
             while ($f->myphp_ios_poll_touch_event(\FFI::addr($ev)) > 0) {
-                if ($ev->type >= 4) {
-                    $phase = match ((int) $ev->type) {
-                        4 => 1, 5 => 4, 6 => 8, 7 => 16,
-                    };
-                    $this->w->input?->push(['magnify', $ev->x, $ev->y, $ev->factor - 1.0, $phase, $ev->timestamp]);
-                    $this->requestFrame();
-                } else {
-                    $this->onTouch((int) $ev->type, (float) $ev->x, (float) $ev->y);
-                }
+                $this->onTouch($ev->type, $ev->x, $ev->y, $ev->factor, $ev->timestamp);
             }
 
             $iev = $this->inputEv ??= $f->new('MyphpInputEvent');
@@ -345,13 +339,50 @@ final class Window implements Platform\Window
         $this->requestFrame();
     }
 
-    public function onTouch(int $type, float $x, float $y): void
+    public function onTouch(int $type, float $x, float $y, float $factor = 1.0, float $timestamp = 0.0): void
     {
         $input = $this->w->input;
         if ($input === null) {
             return;
         }
 
+        if ($type >= 4 && $type <= 7) {
+            $phase = match ($type) {
+                4 => 1,
+                5 => 4,
+                6 => 8,
+                7 => 16,
+            };
+            $input->push(['magnify', $x, $y, $factor - 1.0, $phase, $timestamp]);
+            $this->requestFrame();
+            return;
+        }
+        if ($type >= 8) {
+            if ($this->touchActive) {
+                return;
+            }
+            if ($type === 8) {
+                $input->mouse($x, $y);
+                if ($this->w->runtime !== null) {
+                    $this->w->runtime->touchMode = false;
+                }
+            } elseif ($type === 9) {
+                $input->mouseInside = false;
+            } elseif ($type === 10) {
+                $this->wheelOrigin = [$x, $y];
+            } elseif ($this->wheelOrigin !== null) {
+                [$sx, $sy] = $this->wheelOrigin;
+                if ($type === 11) {
+                    $input->push(['scroll', $sx, $sy, $x, $y, true, false]);
+                } elseif ($type === 12) {
+                    $input->push(['scrollEnd', $sx, $sy]);
+                    $this->wheelOrigin = null;
+                }
+            }
+            $this->requestFrame();
+            return;
+        }
+        $this->wheelOrigin = null;
         $ptX = $x;
         $ptY = $y;
         $time = hrtime(true);
