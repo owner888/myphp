@@ -203,6 +203,8 @@ UI-DRAG-01 / AGC-271: Use the final tracked lift position on touch releases, not
 UI-POPOVER-01 / AGC-267: in-window touch popover; verified opening,
 outside dismissal and private workspace round-trip on 26.0 and 27.2.
 
+IOS-WK-71 / AGC-337: Controlled three-step sign-in and consent form test; 27.2 return only with sufficient budget; 26.0 refused. No real accounts.
+
 IOS-WK-70 / AGC-336: Native menu download selection, active page checks and Files cancellation on both iPad simulators. Not automatic downloads.
 
 IOS-WK-69 / AGC-335: iPad simulator 26.0/27.2 approved download chain and byte checks; no cross-origin or resume redirects. Picker still required.

@@ -1440,6 +1440,13 @@ void myphp_ios_allow_cross_frames(int page_id) {
     });
 }
 
+void myphp_ios_form_return_limit(int page_id, int limit) {
+    if (limit < 1 || limit > 3) return;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        g_navigation[@(page_id)].formReturnLimit = limit;
+    });
+}
+
 void myphp_ios_allow_form_return(int page_id) {
     dispatch_async(dispatch_get_main_queue(), ^{
         g_navigation[@(page_id)].allowsFormReturn = YES;

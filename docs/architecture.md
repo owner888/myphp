@@ -10452,6 +10452,14 @@ policy: test the predicate separately and still require real redirect and
 attachment checks before qualifying websites. No app bundle or TLS trust
 exceptions are part of the test.
 
+## Bounded provider-local consent steps (IOS-WK-71)
+
+After a provider-local POST commits another document at the same origin,
+carry only the original return origin and the decremented budget. Clear
+the navigation identity and require a new local POST, not a reload,
+link, third-party POST or unrelated redirect. The first actual return
+consumes the grant. Preserve one-step behavior by default.
+
 ## Explicit link menu downloads (IOS-WK-70)
 
 An optional fifth label exposes a native selection, never a fetch.

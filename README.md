@@ -66,6 +66,7 @@ On isolated iOS pages `Page::setLinkMenu()` enables explicit link commands, deli
 
 `Page::popupContext()` and `allowNextSameOriginPopup()` scope an explicit iOS 27+ popup choice to one secure document.
 `Page::setLinkMenu()` accepts an optional download label on isolated iOS views.
+Use `PageOptions::$formReturnLimit` to bound multi-step iOS 27+ provider forms (1–3, default 1).
 `PageOptions::$allowsSameOriginDownloadRedirects` permits up to three same-origin HTTPS GET hops on a new iOS file export.
 `PageOptions::$allowsCrossOriginFrames` opts isolated iOS views into HTTPS GET embeds. Supply restrictive content rules.
 `PageOptions::$allowsFormReturn` separately enables a narrowly scoped server GET return from a same-origin form on iOS 27+.

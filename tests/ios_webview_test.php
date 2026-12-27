@@ -14,6 +14,15 @@ same(
     'form return requires separate opt-in',
 );
 same(false, new PageOptions(untrusted: true)->allowsSameOriginDownloadRedirects, 'download redirects require opt-in');
+same(1, new PageOptions()->formReturnLimit, 'one local form by default');
+foreach ([0, 4] as $invalidLimit) {
+    try {
+        new PageOptions(formReturnLimit: $invalidLimit);
+        check(false, 'reject invalid form limit');
+    } catch (\InvalidArgumentException) {
+        check(true, 'form step limit enforced');
+    }
+}
 same(false, new PageOptions(untrusted: true)->allowsCrossOriginFrames, 'cross-origin frames require opt-in');
 same(false, new PageOptions(untrusted: true)->allowsCrossOriginRedirects, 'no implicit cross-origin redirects');
 same(false, new PageOptions(untrusted: true)->allowsFileUploads, 'file input default is cancelled');

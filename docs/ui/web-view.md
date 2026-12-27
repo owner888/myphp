@@ -12,6 +12,8 @@ On a visible, isolated iOS 27+ page, obtain `$context = $page->popupContext()` b
 
 For isolated iOS views, `PageOptions(untrusted: true, allowsCrossOriginFrames: true)` admits cross-origin HTTPS GET frames. Use `contentRules` to restrict destinations. The option also blocks child-initiated main-frame navigation. No foreign POST, popup, capture or bridge grant. Script policy, response checks and browser framing restrictions still apply.
 
+With `allowsFormReturn` enabled, `formReturnLimit` on `PageOptions` can be 1 (default), 2 or 3. This permits up to that many consecutive main-frame POST steps on the same provider before a single server GET back to the initial origin. Each step still requires navigation policy approval. No additional return origin or credential handling.
+
 On isolated iOS 27+ pages, `allowsFormReturn: true` is a separate `PageOptions` opt-in requiring `allowsCrossOriginRedirects`. If a direct GET changes origin once, the landing document can submit a main-frame POST to itself and receive a bodyless GET redirect back to the starting origin. WebKit navigation identity and `willNavigate` are required. No cross-site POST, replay or third origin. The site must still authenticate the response and validate state.
 
 For direct URL loads in an isolated iOS view, `PageOptions(untrusted: true, allowsCrossOriginRedirects: true)` opts into up to eight HTTPS origin changes per host GET. Validate each destination with `willNavigate`. Default off. This does not authorize page clicks, new windows, form submissions, reloads or history to change origins. Repackage with the matching launcher.

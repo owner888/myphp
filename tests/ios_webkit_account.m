@@ -105,6 +105,7 @@ static void until(BOOL (^ready)(void), NSString *label) {
     [self expect:title after:previous];
 }
 - (void)submit:(NSString *)script title:(NSString *)title {
+    NSString *original = self.view.title;
     int previous = self.finishes, denied = self.denials;
     [self.view evaluateJavaScript:script completionHandler:^(id result, NSError *error) {
         check(!error, @"fixture form activation");
@@ -112,7 +113,7 @@ static void until(BOOL (^ready)(void), NSString *label) {
     if (title) [self expect:title after:previous];
     else {
         until(^BOOL{ return self.denials > denied && !self.view.loading; }, @"cross-origin form decision");
-        check(self.finishes == previous && [self.view.title isEqual:@"Login"], @"denied form preserves document");
+        check(self.finishes == previous && [self.view.title isEqual:original], @"denied form preserves document");
     }
 }
 @end
@@ -168,6 +169,20 @@ int main(int argc, char **argv) { @autoreleasepool {
         first.refusesReturn = NO;
     }
     puts("PASS: provider-local POST, default refusal, foreign target and 307 refusal, identity-gated 303 return");
+    if (!web_ios26()) [second submit:@"document.forms[0].requestSubmit()" title:@"Login"];
+    for (int limit = 1; limit <= 3; ++limit) {
+        first.formReturnLimit = limit;
+        [first visit:[NSURL URLWithString:@"/form/identify" relativeToURL:url].absoluteURL title:@"Login"];
+        [first submit:@"document.forms[0].requestSubmit()" title:@"Challenge"];
+        [first submit:@"document.forms[0].requestSubmit()" title:@"Confirm"];
+        BOOL allowed = limit == 3 && !web_ios26();
+        first.refusesReturn = !allowed;
+        [first submit:@"document.forms[0].requestSubmit()" title:allowed ? @"Member" : nil];
+        first.refusesReturn = NO;
+        [second visit:url title:allowed ? @"Member" : @"Login"];
+        [separate visit:url title:@"Login"];
+    }
+    puts("PASS: three local form steps, lower budgets refused, isolated session and identity-gated return");
     NSURL *frames = [NSURL URLWithString:@"/frames" relativeToURL:url].absoluteURL;
     [first visit:frames title:@"Parent"];
     first.allowsCrossOriginFrames = YES;

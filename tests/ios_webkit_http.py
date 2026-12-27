@@ -41,6 +41,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(200)
         if self.path.startswith('/consent/'):
             self.send_header('Set-Cookie', 'return_flow=' + self.path.split('/')[-1] + '; Path=/; HttpOnly')
+        if title in ('Challenge', 'Confirm'):
+            step = 'challenge' if title == 'Challenge' else 'confirm'
+            self.send_header('Set-Cookie', 'return_flow=' + step + '; Path=/; HttpOnly')
         self.send_header('Content-Type', 'text/html')
         self.send_header('Content-Length', str(len(body)))
         self.send_header('Cache-Control', 'no-store')
@@ -54,6 +57,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_error(400)
             flow = self.headers.get('Cookie', '').removeprefix('return_flow=')
             requests.append((b, self.path, flow))
+            if flow in ('identify', 'challenge'):
+                return self.account('Challenge' if flow == 'identify' else 'Confirm')
             self.send_response(307 if flow == 'replay' else 303)
             dest = f'127.0.0.1:{b if flow == "third" else a}'
             self.send_header('Location', f'http://{dest}/callback?code=fixture&state=demo')
@@ -459,6 +464,15 @@ with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as origin, ThreadingHTTPServ
         if allowed:
             flows += [(a, '/callback'), (a, '/account', True)]
         flows.append((a, '/account', allowed))
+    if not legacy:
+        flows += [(a, '/sign-out', True), (a, '/account', False)]
+    for limit in (1, 2, 3):
+        flows += [(a, '/form/identify'), (b, '/consent/identify')]
+        flows += [(b, '/sign-in', stage) for stage in ('identify', 'challenge', 'confirm')]
+        allowed = not legacy and limit == 3
+        if allowed:
+            flows += [(a, '/callback'), (a, '/account', True)]
+        flows += [(a, '/account', allowed), (a, '/account', False)]
     flows += [(a, '/frames'), (a, '/frames'), (b, '/foreign-child')]
     if requests != [(a, '/account', False), (a, '/sign-in', False), (a, '/sign-in', False), (a, '/sign-in', False),
                     (a, '/account', True), (a, '/account', True), (a, '/account', False),

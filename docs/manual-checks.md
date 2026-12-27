@@ -380,6 +380,8 @@ Check that an isolated iOS 27+ page can open one same-origin scripted window aft
 
 Check long-press Save on the active secure view and cancel Files. Check that a foreign link or a menu without a download label cannot offer Save.
 
+Check three local provider form steps with budgets 1, 2 and 3, no real credentials. Only 3 on iOS 27+ may return to the initiating site.
+
 Check an approved same-origin download with two server hops and compare exported bytes. Reject foreign, over-budget, resumed and default redirects.
 
 Verify default and opted-in frame receipts on distinct origins. Check parent identity, cross-origin DOM denial, blocked POST and scriptless behavior.

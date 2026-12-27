@@ -86,6 +86,7 @@ final class Page implements Platform\Page
         bool $swipeNavigationHost = false,
         bool $allowsCrossOriginRedirects = false,
         bool $allowsFormReturn = false,
+        int $formReturnLimit = 1,
         bool $allowsCrossOriginFrames = false,
         bool $allowsSameOriginDownloadRedirects = false,
     ) {
@@ -131,6 +132,9 @@ final class Page implements Platform\Page
             iOS::ffi()->myphp_ios_allow_cross_redirects($this->id);
             if ($allowsFormReturn) {
                 iOS::ffi()->myphp_ios_allow_form_return($this->id);
+                if ($formReturnLimit > 1) {
+                    iOS::ffi()->myphp_ios_form_return_limit($this->id, $formReturnLimit);
+                }
             }
         }
         if ($isolated && $swipeNavigation) {

@@ -270,6 +270,7 @@ final class Page
                         swipeNavigationHost: $o->swipeNavigationHost,
                         allowsCrossOriginRedirects: $o->allowsCrossOriginRedirects,
                         allowsFormReturn: $o->allowsFormReturn,
+                        formReturnLimit: $o->formReturnLimit,
                         allowsCrossOriginFrames: $o->allowsCrossOriginFrames,
                         allowsSameOriginDownloadRedirects: $o->allowsSameOriginDownloadRedirects,
                     );

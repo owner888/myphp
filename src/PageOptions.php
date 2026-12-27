@@ -96,5 +96,11 @@ final class PageOptions
         public bool $allowsCrossOriginFrames = false,
         /** Isolated iOS only: follow at most three same-origin HTTPS GET redirects on a confirmed fresh download. */
         public bool $allowsSameOriginDownloadRedirects = false,
-    ) {}
+        /** Maximum provider-local form steps before one return GET on iOS 27+. Requires allowsFormReturn. */
+        public int $formReturnLimit = 1,
+    ) {
+        if ($formReturnLimit < 1 || $formReturnLimit > 3) {
+            throw new \InvalidArgumentException('formReturnLimit must be between 1 and 3');
+        }
+    }
 }

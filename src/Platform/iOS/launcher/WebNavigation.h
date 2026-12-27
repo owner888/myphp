@@ -36,6 +36,8 @@ typedef struct {
 @property(nonatomic, weak) WKNavigation *redirectCommand;
 @property(nonatomic) NSUInteger originChanges;
 @property(nonatomic) BOOL allowsFormReturn;
+@property(nonatomic) NSUInteger formReturnLimit;
+@property(nonatomic) NSUInteger formsLeft;
 @property(nonatomic) BOOL allowsCrossOriginFrames;
 @property(nonatomic) BOOL allowsSameOriginDownloadRedirects;
 @property(nonatomic, copy) NSURL *entryOrigin;
@@ -1222,7 +1224,7 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
         return;
     }
     // A provider reached by a single host redirect may submit to itself.
-    // Only its first main-frame form navigation may then return via GET to
+    // Only a bounded sequence of local main-frame forms may return via GET to
     // the initiating origin. No cross-site POST, inferred identity or replay.
     if (self.returnOrigin && !self.provisional) {
         WKSecurityOrigin *source = action.sourceFrame.securityOrigin;
@@ -1301,10 +1303,22 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
 }
 - (void)webView:(WKWebView *)view didCommitNavigation:(WKNavigation *)navigation {
     if (navigation && [self.retired containsObject:navigation]) return;
-    NSURL *back = navigation && navigation == self.redirectCommand && self.originChanges == 1
-        && !web_origin(view.URL, self.entryOrigin) ? self.entryOrigin : nil;
+    NSURL *back = nil;
+    NSUInteger remaining = 0;
+    if (navigation && navigation == self.redirectCommand && self.originChanges == 1
+        && self.entryOrigin && !web_origin(view.URL, self.entryOrigin)) {
+        back = self.entryOrigin;
+        remaining = MIN(3, MAX(1, self.formReturnLimit));
+    } else if (navigation && navigation == self.returnCommand && self.returnOrigin
+               && self.formsLeft > 1 && web_origin(view.URL, self.committed)) {
+        // Continue on the same provider after an intermediate form response.
+        // Never carry back the previous navigation object, request or body.
+        back = self.returnOrigin;
+        remaining = self.formsLeft - 1;
+    }
     [self endProvisional:navigation];
     self.returnOrigin = back;
+    self.formsLeft = remaining;
     self.departing = nil;
     self.restoredItem = nil;
     if (navigation != self.revisit) self.revisit = nil;
