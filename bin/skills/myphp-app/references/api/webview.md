@@ -105,6 +105,7 @@ Cross-platform window creation options;  Window::flyout() takes FlyoutOptions.
 The web page a window shows: what it loads, the scripts it runs, its developer tools and its events; Window::page() returns it, null for a window showing native UI.
 - `public function allowNextSameOriginPopup(int $context): bool;` — After user approval only: one same-origin window.open GET with a live opener, within 20 seconds.
 - `public function applyStyle(string $styleId, string $css): void;` — Upserts or removes an isolated CSS stylesheet by ID in the main frame (zero native bridge).
+- `public function articleParagraphs(string $confirmedURL): array;` — Visible main-frame reading text for the confirmed isolated iOS page, or [] when unavailable.
 - `public function canGoBack(): bool;`
 - `public function canGoForward(): bool;`
 - `public function cancelDownload(int $id): bool;` — Cancel a Chromium download or a live isolated iOS export on its owning page by DownloadProgress::$id.

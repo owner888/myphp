@@ -1625,6 +1625,41 @@ static void push_eval_result(int page_id, int call_id, const char *val, const ch
     request_update();
 }
 
+// One read-only client-world operation, not page script, IPC or HTML replay.
+int myphp_ios_article(int page_id, const char *target, int call_id) {
+    MyphpWebNavigation *nav = g_navigation[@(page_id)];
+    WKWebView *view = g_webviews[@(page_id)];
+    if (!target || ![nav.address isEqual:@(target)] || ![nav secureFileContext:view] || nav.showingPDF) return 0;
+    NSUInteger generation = nav.processGeneration, document = nav.linkGeneration;
+    NSString *address = nav.address;
+    NSString *source =
+        @"if (location.href !== expected || document.contentType !== 'text/html') return '';"
+         "const root = document.querySelector('article') || document.querySelector('main,[role=main]') || document.body;"
+         "if (!root) return '';"
+         "const rows = []; let size = 0, prose = 0, seen = 0;"
+         "for (const el of root.querySelectorAll('h1,h2,h3,p,blockquote,pre,li')) {"
+         " if (++seen > 2048 || rows.length >= 512 || size >= 98304) return '';"
+         " if (el.closest('nav,footer,aside,form,dialog,[hidden],[inert],[aria-hidden=true],[contenteditable]')"
+         " || el.querySelector('p,li,pre,input,textarea,select,[contenteditable]') || !el.checkVisibility({visibilityProperty:true,opacityProperty:true})) continue;"
+         " const text = el.innerText.trim();"
+         " if (!text || text.includes('\\u0000')) continue;"
+         " size += text.length; if (size > 98304 || text.length > 8192) return '';"
+         " if (el.tagName === 'P') prose += text.length;"
+         " rows.push(text);"
+         "}"
+         "return prose >= 60 ? JSON.stringify(rows) : '';";
+    [view callAsyncJavaScript:source arguments:@{@"expected":address} inFrame:nil
+        inContentWorld:WKContentWorld.defaultClientWorld completionHandler:^(id result, NSError *error) {
+            MyphpWebNavigation *live = g_navigation[@(page_id)];
+            if (!live || live.processGeneration != generation) return;
+            BOOL valid = !error && live == nav && live.linkGeneration == document && [live.address isEqual:address]
+                && [live secureFileContext:g_webviews[@(page_id)]] && [result isKindOfClass:NSString.class]
+                && [result length] <= 196608;
+            push_eval_result(page_id, call_id, valid ? [result UTF8String] : "", NULL);
+        }];
+    return 1;
+}
+
 void myphp_ios_call_async(int page_id, const char *body, int call_id) {
     NSString *b = body ? [NSString stringWithUTF8String:body] : @"";
     NSUInteger generation = g_navigation[@(page_id)].processGeneration;

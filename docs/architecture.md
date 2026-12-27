@@ -10452,6 +10452,10 @@ policy: test the predicate separately and still require real redirect and
 attachment checks before qualifying websites. No app bundle or TLS trust
 exceptions are part of the test.
 
+## Isolated page reading text (IOS-WK-76)
+
+Use a fixed, read-only main-frame DOM query in the isolated client world without changing page script preferences. Exclude hidden elements, controls, editing, navigation and subframe content. Refuse oversized documents (512 paragraphs or 96 Ki UTF-16 text). Treat results only as text. Check URL, trust, process and document generation before delivery and reuse the existing async result ownership.
+
 ## WebKit print panel (IOS-WK-75)
 
 Use UIPrintInteractionController with the live WebKit view formatter, a host-only job name, and a source rect on iPad. Refuse a competing modal or transfer. Explicit host command only, never expose window.print as host IPC. Release the formatter when the page retires.

@@ -7,6 +7,10 @@ not that a person sees or hears the right thing. Each check says how to
 run it and what should happen; tick it once it does, or note what did
 instead.
 
+## Isolated page reading text (IOS-WK-76)
+
+Open Reading on an article, zoom and close, check an empty or changed document cannot reveal previous text. Verify both 26 scriptless and 27 standard.
+
 ## WebKit print panel (IOS-WK-75)
 
 Request print on an active page and cancel; verify stale and hidden pages cannot present. Never send a printer job in a smoke test.

@@ -203,6 +203,8 @@ UI-DRAG-01 / AGC-271: Use the final tracked lift position on touch releases, not
 UI-POPOVER-01 / AGC-267: in-window touch popover; verified opening,
 outside dismissal and private workspace round-trip on 26.0 and 27.2.
 
+IOS-WK-76 / AGC-350: Isolated page reading text. Open Reading on an article, zoom and close, check an empty or changed document cannot reveal previous text. Verify both 26 scriptless and 27 standard.
+
 IOS-WK-75 / AGC-347: WebKit print panel. Request print on an active page and cancel; verify stale and hidden pages cannot present. Never send a printer job in a smoke test.
 
 IOS-WK-74 / AGC-346: Current inline PDF export. On iPad open a small HTTPS PDF and explicitly save it. Cancel Files and confirm the document stays open. Reject a different target and non-PDF responses.

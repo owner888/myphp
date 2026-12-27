@@ -669,6 +669,47 @@ final class Page implements Platform\Page
         $generation = $this->processGeneration;
         $callId = self::$nextCallId++;
         $f->myphp_ios_call_async($this->id, $body, $callId);
+        $this->awaitReply($callId, $generation, $done);
+    }
+
+    /** @return list<string> */
+    public function articleParagraphs(string $confirmedURL): array
+    {
+        if (
+            !$this->isolated
+            || $this->closed
+            || $this->terminated
+            || $confirmedURL !== $this->url
+            || !str_starts_with($confirmedURL, 'https://')
+            || str_contains($confirmedURL, "\0")
+        ) {
+            return [];
+        }
+        \MyPHP\RunLoop::task();
+        $callId = self::$nextCallId++;
+        $generation = $this->processGeneration;
+        if (!iOS::ffi()->myphp_ios_article($this->id, $confirmedURL, $callId)) {
+            return [];
+        }
+        $rows = [];
+        $this->awaitReply($callId, $generation, static function (?string $value, ?string $error) use (&$rows): void {
+            if ($error === null && $value) {
+                $rows = json_decode($value, true, 3, JSON_INVALID_UTF8_SUBSTITUTE);
+            }
+        });
+        return (
+            is_array($rows)
+            && array_is_list($rows)
+            && count($rows) <= 512
+            && array_all($rows, static fn($row) => is_string($row))
+                ? $rows
+                : []
+        );
+    }
+
+    private function awaitReply(int $callId, int $generation, Closure $done): void
+    {
+        $f = iOS::ffi();
         $valPtr = $f->new('char*');
         $errPtr = $f->new('char*');
         \MyPHP\RunLoop::await(function () use ($f, $callId, $valPtr, $errPtr, $generation): bool {

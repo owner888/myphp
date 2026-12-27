@@ -233,6 +233,7 @@ try {
     } catch (\MyPHP\Platform\Unsupported) {
         check(true, 'stale PDF refused before native export');
     }
+    same([], $page->articleParagraphs('https://other.invalid/'), 'stale reader target refused before native work');
     $printBridge = file_get_contents(__DIR__ . '/../src/Platform/iOS/launcher/main.m');
     check(
         str_contains($printBridge, 'view.viewPrintFormatter')

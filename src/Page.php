@@ -1169,6 +1169,17 @@ final class Page
         }
     }
 
+    /** Visible main-frame reading text for the confirmed isolated iOS page, or [] when unavailable.
+     * @return list<string> Untrusted plain text, never markup. */
+    public function articleParagraphs(string $confirmedURL): array
+    {
+        return (
+            !$this->destroyed && $this->web instanceof Platform\iOS\Page
+                ? $this->web->articleParagraphs($confirmedURL)
+                : []
+        );
+    }
+
     /** Explicit iOS Files export of a live inline PDF. Fetches a fresh copy; see downloadExported. */
     public function downloadCurrentPDF(string $confirmedURL): void
     {
