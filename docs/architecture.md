@@ -10452,6 +10452,10 @@ policy: test the predicate separately and still require real redirect and
 attachment checks before qualifying websites. No app bundle or TLS trust
 exceptions are part of the test.
 
+## Discard unread WebKit messages when a page is destroyed (IOS-WK-89)
+
+The close path already frees evaluation results. The message FIFO also owns duplicated strings until PHP polls. A host stopping just after a burst can no longer consume those messages. Both simulators reported no live views, delegates, stores or zoom entries but a nonempty FIFO with state notifications. Unlink only the retired page on actual destruction, rebuild the tail while traversing, and reject subsequent callbacks without a live native view. Keep the native/IPC flag and FIFO of every survivor. Do not discard notifications on renderer loss: the page is still registered for recovery. No new public API, runtime build or store lifetime change.
+
 ## Release stalled WebKit transfers (IOS-WK-88)
 
 The transport's timeout does not guarantee delivery of a delegate event to the owner. Use a single weak, main-run-loop inactivity timer on the current segment. Reset on start, accepted redirects, admitted response and measured byte advances. Retire before pausing, completion, terminal cleanup or handing off to a brief UIKit lease. A continued task with live progress remains tracked. Resume creates a fresh deadline; a late start cannot reclaim a retired job. Never timeout a Files decision. The interval is not a substitute for permissions, activation or transfer confirmation. No PHP API change or runtime archive rebuild.

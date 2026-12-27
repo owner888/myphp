@@ -209,7 +209,7 @@ static struct {
 static int g_dialog_result_count = 0;
 
 // A page's messages, whole and in order, strdup'ed in a list: PHP takes the next with
-// myphp_ios_poll_page_event and frees it with myphp_ios_free_web_message. Nothing is dropped.
+// myphp_ios_poll_page_event and frees it with myphp_ios_free_web_message. Destroy retires unread events.
 typedef struct MyphpWebMsg {
     int page_id;
     int native; // out-of-band: page IPC cannot forge a native event
@@ -377,7 +377,7 @@ static void push_open_url_event(MyphpSceneHost *host, const char *url) {
 }
 
 static void push_web_msg(int page_id, int native, const char *msg) {
-    if (!msg) return;
+    if (!msg || !g_webviews[@(page_id)]) return;
     MyphpWebMsg *m = malloc(sizeof(MyphpWebMsg));
     m->page_id = page_id;
     m->native = native;
@@ -1415,6 +1415,24 @@ void myphp_ios_set_user_scripts(int page_id, const char **scripts, const int *al
     });
 }
 
+// Main queue only. Do not drain another page or discard a process-loss
+// notification while the page itself still has a PHP owner.
+static void discard_page_messages(int page_id) {
+    MyphpWebMsg **slot = &g_web_msg_first;
+    g_web_msg_last = NULL;
+    while (*slot) {
+        MyphpWebMsg *m = *slot;
+        if (m->page_id == page_id) {
+            *slot = m->next;
+            free(m->msg);
+            free(m);
+        } else {
+            g_web_msg_last = m;
+            slot = &m->next;
+        }
+    }
+}
+
 void myphp_ios_destroy_web_view(int page_id) {
     dispatch_async(dispatch_get_main_queue(), ^{
         WKWebView *wv = g_webviews[@(page_id)];
@@ -1425,6 +1443,7 @@ void myphp_ios_destroy_web_view(int page_id) {
             [wv removeFromSuperview];
             [g_webviews removeObjectForKey:@(page_id)];
             [g_web_input removeObjectForKey:@(page_id)];
+            discard_page_messages(page_id);
             discard_page_results(page_id);
         }
     });

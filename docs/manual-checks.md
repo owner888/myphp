@@ -7,6 +7,10 @@ not that a person sees or hears the right thing. Each check says how to
 run it and what should happen; tick it once it does, or note what did
 instead.
 
+## Discard unread WebKit messages when a page is destroyed (IOS-WK-89)
+
+Use the signed simulator preview with repeated creation, dismissal and wake. On the Embed host require the mixed queue check, normal teardown and an immediate stop with newly queued page operations. Check late callbacks, survivor order and process recovery separately.
+
 ## Release stalled WebKit transfers (IOS-WK-88)
 
 Run the WebKit loopback suite on both iPad versions. Only two blocked fixtures shorten the app deadline to one second; the transport limit stays unchanged. Verify header silence, a stopped partial response, no receipt or leftover reservation, paused and resumed segments, and Files cancellation. Validate on a real intermittent network separately.

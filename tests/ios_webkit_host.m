@@ -234,6 +234,31 @@ int main(void) { @autoreleasepool {
         scene_hosts = nil;
         NSLog(@"PASS: independent input, touch and URL queues and stale scene rejection");
     }
+    // Real FIFO, synthetic page identities only. No message is delivered to PHP.
+    @autoreleasepool {
+        g_webviews = [@{@1:NSNull.null, @2:NSNull.null} mutableCopy];
+        push_web_msg(1, 1, "closed head");
+        push_web_msg(2, 0, "first");
+        push_web_msg(1, 0, "closed middle");
+        push_web_msg(2, 1, "second");
+        push_web_msg(1, 1, "closed tail");
+        [g_webviews removeObjectForKey:@1];
+        discard_page_messages(1);
+        push_web_msg(1, 1, "too late");
+        push_web_msg(2, 0, "third");
+        int page, native;
+        int i = 0;
+        for (NSString *expected in @[@"first", @"second", @"third"]) {
+            char *value = myphp_ios_poll_page_event(&page, &native);
+            if (!value || page != 2 || native != (i++ == 1) || strcmp(value, expected.UTF8String)) return 1;
+            myphp_ios_free_web_message(value);
+        }
+        push_web_msg(2, 0, "last page");
+        discard_page_messages(2);
+        if (g_web_msg_first || g_web_msg_last) return 1;
+        g_webviews = nil;
+        NSLog(@"PASS: retired page messages, survivor order and late rejection");
+    }
     // App::whenReady waits for a view: a viewless Embed is a background
     // launch. Supply an offscreen view without changing production readiness.
     current_host()->view = [[MTKView alloc] initWithFrame:CGRectMake(0, 0, 640, 480) device:MTLCreateSystemDefaultDevice()];
