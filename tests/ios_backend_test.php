@@ -246,6 +246,8 @@ use MyPHP\UI\{Content, TextState};
         'LinearGradient sets a linearGradient on its node',
     );
 
+    check(!\MyPHP\Native\iOS::share('') && !\MyPHP\Native\iOS::share("a\0b"), 'empty and truncated shares refused before FFI');
+
     // 7b. SwiftUI Grid/GridRow, RadialGradient, AngularGradient, ContentUnavailableView, ShareLink, PhotosPicker, EmptyView, interactiveDismissDisabled, URLSession/URLRequest.
     $sheetOpen = false;
     $photoChosen = null;

@@ -203,6 +203,8 @@ UI-DRAG-01 / AGC-271: Use the final tracked lift position on touch releases, not
 UI-POPOVER-01 / AGC-267: in-window touch popover; verified opening,
 outside dismissal and private workspace round-trip on 26.0 and 27.2.
 
+IOS-WK-73 / AGC-344: System share sheet. Open Share on iPad, inspect the activity sheet and dismiss outside it without choosing a destination. Check a second modal is refused.
+
 IOS-WK-72 / AGC-342: App memory warnings from the existing UIKit callback; both simulators released an inactive browser view and retained a touched one. Physical memory limits pending.
 
 IOS-WK-71 / AGC-337: Controlled three-step sign-in and consent form test; 27.2 return only with sufficient budget; 26.0 refused. No real accounts.

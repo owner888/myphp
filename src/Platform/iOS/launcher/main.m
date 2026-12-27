@@ -758,6 +758,27 @@ static UIImage *photoThumbnail(NSURL *url, int limit) {
 }
 @end
 
+int myphp_ios_share(const char *item) {
+    if (!item || !*item || !NSThread.isMainThread) return 0;
+    UIViewController *root = g_window.rootViewController;
+    if (!root.view.window || root.presentedViewController || root.isBeingDismissed ||
+        UIApplication.sharedApplication.applicationState != UIApplicationStateActive) return 0;
+    NSString *text = [NSString stringWithUTF8String:item];
+    if (!text.length) return 0;
+    // Share only ordinary web links as URLs. A path or file: string never grants file access.
+    NSURL *url = [NSURL URLWithString:text];
+    BOOL link = url.host.length && !url.user && !url.password &&
+        ([@[@"https", @"http"] containsObject:url.scheme.lowercaseString]);
+    UIActivityViewController *sheet = [[UIActivityViewController alloc]
+        initWithActivityItems:@[link ? (id)url : text] applicationActivities:nil];
+    UIPopoverPresentationController *popover = sheet.popoverPresentationController;
+    popover.sourceView = root.view;
+    popover.sourceRect = CGRectMake(CGRectGetMidX(root.view.bounds), CGRectGetMidY(root.view.bounds), 1, 1);
+    popover.permittedArrowDirections = 0;
+    [root presentViewController:sheet animated:YES completion:nil];
+    return 1;
+}
+
 static UIViewController *top_view_controller(void) {
     UIViewController *root = g_window.rootViewController;
     while (root.presentedViewController) root = root.presentedViewController;

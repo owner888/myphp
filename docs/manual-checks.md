@@ -7,6 +7,10 @@ not that a person sees or hears the right thing. Each check says how to
 run it and what should happen; tick it once it does, or note what did
 instead.
 
+## System share sheet (IOS-WK-73)
+
+Open Share on iPad, inspect the activity sheet and dismiss outside it without choosing a destination. Check a second modal is refused.
+
 ## UIKit memory warning (IOS-WK-72)
 
 Register an App memory listener, simulate a warning on the simulator, verify a Warning callback and release of disposable views. Remove it and repeat. Device jetsam and timing remain separate checks.

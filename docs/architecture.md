@@ -10452,6 +10452,10 @@ policy: test the predicate separately and still require real redirect and
 attachment checks before qualifying websites. No app bundle or TLS trust
 exceptions are part of the test.
 
+## System share sheet (IOS-WK-73)
+
+Use UIActivityViewController on the active main window. An explicit choice is required; only HTTP(S) URLs without credentials become URL items, all other strings remain text. Never coerce paths to file exports.
+
 ## UIKit memory warnings (IOS-WK-72)
 
 Use the existing launcher flag and wake, not a macOS dispatch source. Drain native page events first so listeners see touches and transfers before releasing pages. `Warning` is an event, not an estimate of free RAM. Preserve cache trimming and report no synthetic recovery.

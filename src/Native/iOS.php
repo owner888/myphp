@@ -30,6 +30,12 @@ final class iOS
         };
     }
 
+    /** Present a system activity sheet. True means presented, not shared. */
+    public static function share(string $item): bool
+    {
+        return $item !== '' && !str_contains($item, "\0") && self::ffi()->myphp_ios_share($item) === 1;
+    }
+
     public static function ffi(): FFI
     {
         return self::$ffi ??= FFI::cdef('
@@ -97,6 +103,7 @@ int myphp_ios_poll_memory_warning(void);
             void myphp_ios_access_update(const char *json);
             int myphp_ios_poll_access_on(void);
             int myphp_ios_poll_access_action(MyphpAccessAction *out);
+            int myphp_ios_share(const char *item);
             char *myphp_ios_clipboard_get_text(void);
             void myphp_ios_clipboard_set_text(const char *text);
             uint8_t *myphp_ios_clipboard_get_image(int *out_len);

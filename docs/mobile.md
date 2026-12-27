@@ -223,6 +223,8 @@ At the first page, Back moves the task to the background, like Home. Reopening
 it resumes the same app state if Android has kept the process alive. An
 explicit `App::quit()` still ends the app; the next launch is a cold start.
 
+On iOS, `ShareLink($item)` in a view or menu presents UIKit activities, not a clipboard fallback. For a custom action, `MyPHP\Native\iOS::share($item)` reports presentation, not delivery. Share only intended public web links or plain text.
+
 ## Embedded WKWebView on iOS and iPadOS
 
 Keep the `WebView` in state. `goBack()`, `goForward()`, `reload()`,
