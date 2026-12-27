@@ -4,6 +4,10 @@ Companion to AGENTS.md: the reasoning behind its rules, with the numbers. Histor
 
 The planned real-device frame profiler is tracked in the [device performance handoff](device-performance-handoff.md): reuse existing phase timers and device logs, but do not mistake CPU submission for GPU presentation.
 
+## Text input in an alert
+
+The actions builder used to assume every element was a Button. Partition TextField and SecureField views from buttons before localization so button indices and cancel callbacks remain stable. Render the fields in the existing blocking overlay with their own bindings, traits and ordinary field identities. Opening focuses the first enabled input instead of the default button. Submit uses the last non-cancel button unless a field handles its own submit. The keyboard initially came up against the action row; pad the full-window scrim's content by the keyboard inset to center the panel in the remaining space without exposing underlying controls.
+
 ## Rounded containment and retained control hits
 
 A rounded clip may replace the outer mask only when contained. For each corner, subtract the inner radius from the outer radius and test the inner center against the reduced quarter circle, after checking the straight edges. The same rule works for a square inner corner. Retained menus need their interaction bit at record time, when menuNodes exists, not when the builder completes. Text fields associate only their explicit padding and frames with their existing edit node; reusing every focusTo link also captured token removal and form labels in testing. Both focus paths prefer the topmost field over a background keeper, while release still decides a deferred touch and caret layout remains in the field.

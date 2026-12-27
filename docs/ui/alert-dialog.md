@@ -1,9 +1,8 @@
 # Alert
 
 `->alert()` asks a question while a `bool` (bound by reference) is true, as
-SwiftUI's: a title, a message, and its actions, each a `Button`, which
-closes it as it runs. A `ButtonRole::cancel` button is the alert's Cancel,
-Escape's; a `ButtonRole::destructive` one is red.
+SwiftUI's: a title, a message, optional fields and buttons. The alert closes
+before the chosen button runs. Use `ButtonRole::cancel` for the cancel action.
 
 ```php
 $app = new class { public bool $asking = true; public int $deleted = 0; };
@@ -13,10 +12,25 @@ $view = fn() => Text('A note')->padding()->alert('Delete the note?', isPresented
 ], message: 'This cannot be undone.');
 ```
 
-What is behind it takes no input while it shows; the focus goes to its
-default button and comes back as it closes. On a phone it is UIKit's alert,
-its buttons across or stacked; for choices from the bottom of a phone, a
-`->confirmationDialog()` ([mobile](../mobile.md)).
+The alert blocks input behind it. Without fields, the default button receives focus. Use `->confirmationDialog()` for choices from the bottom of a phone ([mobile](../mobile.md)).
+
+## Ask for text
+
+Place `TextField` or `SecureField` in `actions:`. Fields appear above the buttons and the first enabled field receives focus. The binding updates as the user types, so bind a draft and copy it on Save if Cancel should discard edits.
+
+```php
+$app = (object) ['name' => 'Notes', 'draft' => '', 'asking' => false];
+$view = fn() => Button('Rename', action: function () use ($app) {
+    $app->draft = $app->name;
+    $app->asking = true;
+})->alert('Rename', isPresented: $app->asking, actions: [
+    TextField('Name', text: $app->draft),
+    Button('Cancel', role: ButtonRole::cancel),
+    Button('Save', action: fn() => $app->name = $app->draft),
+]);
+```
+
+Return in a single-line field without an `onSubmit` handler chooses the last non-cancel action. Escape runs the cancel action. If you supply fields but no buttons, the alert adds a localized OK. For a phone number, use `TextField('Phone', text: $app->draft)->keyboardType(KeyboardType::phonePad)` and keep a visible confirmation button.
 
 ## Confirmation dialog
 

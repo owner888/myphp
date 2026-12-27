@@ -11,7 +11,7 @@ Generated for MyPHP 2.2.2. Do not edit generated declarations. `D\` = `MyPHP\UI\
 
 ## View modifiers (`src/UI/Declarative/View.php`)
 - `public function sheet(bool &$isPresented, Closure $content): static;` — A sheet rising from the bottom while $isPresented, of the view $content returns; a tap outside, Escape or Back closes it.
-- `public function alert(string $title, bool &$isPresented, array $actions = [], string $message = ''): static;` — An alert while $isPresented: $title, $message, and $actions, Buttons whose action runs as one is chosen (a cancel role's last, the default one), as SwiftUI's .alert(_:isPresented:actions:message:).
+- `public function alert(string $title, bool &$isPresented, array $actions = [], string $message = ''): static;` — An alert while $isPresented, as SwiftUI's .alert(_:isPresented:actions:message:). TextField and SecureField entries appear above the buttons.
 - `public function confirmationDialog(string $title, bool &$isPresented, array $actions): static;` — Choices from the bottom while $isPresented, as SwiftUI's .confirmationDialog: an action sheet on a phone. @param list<Button> $actions
 - `public function popover(bool &$isPresented, Closure $content, ?\Edge $arrowEdge = null): static;`
 - `public function interactiveDismissDisabled(bool $isDisabled = true): static;` — Prevents a sheet from being dismissed by tapping outside, dragging down or pressing Escape, as SwiftUI's interactiveDismissDisabled.

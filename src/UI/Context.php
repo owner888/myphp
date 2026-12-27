@@ -4967,6 +4967,18 @@ final class Context
      */
     public function alertDialog(bool &$open, string $title, string $message, string ...$buttons): int
     {
+        return $this->alertPanel($open, $title, $message, $buttons, count($buttons) - 1);
+    }
+
+    /** @internal @param list<string> $buttons @param ?Closure(): list<Node> $fields */
+    public function alertPanel(
+        bool &$open,
+        string $title,
+        string $message,
+        array $buttons,
+        int $primary,
+        ?Closure $fields = null,
+    ): int {
         $rt = $this->runtime;
         $this->key('alert'); // keyed: it comes and goes, and its state must not be another node's
         if (!$open) { // closed, by a button, Escape or the app: the next opening focuses the default again
@@ -4982,9 +4994,13 @@ final class Context
         $t = $this->theme;
         $chosen = -1;
         $back = null;
-        $this->overlay(function () use (&$back, &$chosen, $t, $rt, $title, $message, $buttons): void { // over the window, wherever it is built
+        $this->overlay(function () use (&$back, &$chosen, $t, $rt, $title, $message, $buttons, $primary, $fields): void { // over the window, wherever it is built
             $back = $this->column(0, 0, 0, 0x000000)->at(0, 0)->size($this->width, $this->height)->center()->block();
             $back->alpha = 0.4;
+            if ($fields !== null && $this->keyboard > 0) {
+                // Dim the entire window but center the prompt above the keyboard.
+                $back->padding($this->windowSafeArea[0], 0, $this->keyboard, 0);
+            }
             $panel = $this
                 ->column($t->space(5), $t->space(3), 0, $t->background)
                 ->size(min($t->space(75), $this->width - $t->space(10)), 0)
@@ -4997,14 +5013,26 @@ final class Context
             if ($message !== '') {
                 $this->text($message, $t->fontSize, $t->textMuted);
             }
-            $this->row(0, $t->space(2))->justify(Node::END)->margin($t->space(2), 0, 0, 0);
             $make = static fn() => new class {
                 public bool $opening = true;
             };
             $local = $rt?->local($back->id, $make) ?? $make();
+            if ($fields !== null) {
+                foreach ($fields() as $field) {
+                    if ($local->opening && !$field->isDisabled() && $field->edit !== null) {
+                        $rt?->focusOn($field->id);
+                        $local->opening = false;
+                    }
+                    if ($this->submitted($field)) {
+                        $chosen = $primary;
+                        $rt?->changed();
+                    }
+                }
+            }
+            $this->row(0, $t->space(2))->justify(Node::END)->margin($t->space(2), 0, 0, 0);
             foreach ($buttons as $i => $label) {
-                $b = $i === (count($buttons) - 1) ? $this->primaryButton($label) : $this->button($label);
-                if ($i === (count($buttons) - 1) && $local->opening && $rt !== null) {
+                $b = $i === $primary ? $this->primaryButton($label) : $this->button($label);
+                if ($i === $primary && $local->opening && $rt !== null) {
                     $local->opening = false;
                     $rt->focusOn($b->id);
                 } // AutoFocus: the default, which Enter clicks

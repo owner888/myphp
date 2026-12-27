@@ -16,6 +16,8 @@ final class Presentation
     public string $title = '', $message = '';
     /** @var list<Button> */
     public array $actions = [];
+    /** @var list<TextField> */
+    public array $fields = [];
 
     public function __construct(
         public readonly string $kind,
@@ -85,11 +87,31 @@ final class Presentation
                 $labels = $this->actions === []
                     ? [L10n::in($env->locale ?? I18n::locale())->get('ok')]
                     : array_map(fn(Button $b) => Localized::string($b->title, $env), $this->actions);
-                $chosen = $c->alertDialog(
+                $fields = null;
+                $primary = count($labels) - 1;
+                if ($this->fields !== [] && $this->shown) {
+                    foreach ($this->actions as $i => $button) {
+                        if ($button->role !== \ButtonRole::cancel) {
+                            $primary = $i;
+                        }
+                    }
+                    $fields = function () use ($c, $env): array {
+                        $column = $env->inBox()->with(['directFormRow' => false, 'formRow' => false]);
+                        $nodes = [];
+                        foreach ($this->fields as $field) {
+                            $node = $field->render($c, $column);
+                            $nodes[] = $node->focusTo ?? $node;
+                        }
+                        return $nodes;
+                    };
+                }
+                $chosen = $c->alertPanel(
                     $this->shown,
                     Localized::string($this->title, $env),
                     Localized::string($this->message, $env),
-                    ...$labels,
+                    $labels,
+                    $primary,
+                    $fields,
                 );
                 if ($chosen >= 0) {
                     ($this->actions[$chosen] ?? null)?->run();

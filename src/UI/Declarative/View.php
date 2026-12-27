@@ -1301,15 +1301,24 @@ abstract class View
     }
 
     /**
-     * An alert while $isPresented: $title, $message, and $actions, Buttons
-     * whose action runs as one is chosen (a cancel role's last, the default
-     * one), as SwiftUI's .alert(_:isPresented:actions:message:).
-     * @param list<Button> $actions
+     * An alert while $isPresented, as SwiftUI's .alert(_:isPresented:actions:message:).
+     * TextField and SecureField entries appear above the buttons.
+     * @param list<Button|TextField> $actions
      */
     public function alert(string $title, bool &$isPresented, array $actions = [], string $message = ''): static
     {
         $p = new Presentation('alert', $isPresented);
-        [$p->title, $p->actions, $p->message] = [$title, $actions, $message]; // none: the system's OK, which Presentation says
+        $p->title = $title;
+        $p->message = $message;
+        foreach ($actions as $action) {
+            if ($action instanceof Button) {
+                $p->actions[] = $action;
+            } elseif ($action instanceof TextField && !$action->editor && !$action->search) {
+                $p->fields[] = $action;
+            } else {
+                throw new \InvalidArgumentException('Alert actions must be Button, TextField or SecureField views.');
+            }
+        }
         $this->presentations[] = $p;
         return $this;
     }

@@ -50,6 +50,7 @@ Quick lookup from product requirement -> MyPHP SwiftUI view (`src/UI/Declarative
 | In-app update pill / sidebar card | `UpdateCapsule(version: $v, status: 'available'\|'downloading'\|'installing'\|'failed', progress: $p, automaticUpdates: $this->auto, onAction: fn() => …)` (Telegram capsule over mobile tab bar; Arc hover-morphing card at bottom of desktop sidebar) |
 | Paged carousel / onboarding | `TabView(selection: $this->page)(Tab('1', value: 0)(…))->tabViewStyle(TabViewStyle::page(PageIndexDisplayMode::always))` follows horizontal drags, settles by distance and velocity, and leaves vertical scrolling to the page. A zoomed-in `ZoomableView` takes the pan. |
 | Push navigation stack | `NavigationStack(path: $this->path)(…)->navigationDestination(for: '/item/{id}', destination: __DIR__ . '/pages/item.php')`, `NavigationLink('Open', value: '/item/1')` |
+| Prompt for a name | `->alert('Rename', isPresented: $this->open, actions: [TextField('Name', text: $this->draft), Button('Cancel', role: ButtonRole::cancel), Button('Save', action: fn() => $this->save())])`. Fields update while typing. `SecureField` masks input. |
 | Modals, sheets & alerts | `->sheet(isPresented: $this->open, content: fn() => …)` (`->presentationDetents([PresentationDetent::medium(), PresentationDetent::large()])`, `->interactiveDismissDisabled()`), `->fullScreenCover()`, `->alert()`, `->confirmationDialog()`, `->popover()`, `->toast($this->toast)` |
 
 ## 4. 3D, Games & Native OS Interop
