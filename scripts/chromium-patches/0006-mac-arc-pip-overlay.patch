@@ -1,0 +1,673 @@
+diff -ruN a/chrome/browser/ui/views/overlay/playback_image_button.cc b/chrome/browser/ui/views/overlay/playback_image_button.cc
+--- a/chrome/browser/ui/views/overlay/playback_image_button.cc	2026-12-27 15:42:43
++++ b/chrome/browser/ui/views/overlay/playback_image_button.cc	2026-12-27 15:13:08
+@@ -17,9 +17,15 @@
+ #include "ui/views/animation/ink_drop.h"
+ #include "ui/views/background.h"
+ 
++#include "build/build_config.h"
++
+ namespace {
+ 
++#if BUILDFLAG(IS_MAC)
++constexpr int kPlaybackButtonIconSize = 20;
++#else
+ constexpr int kPlaybackButtonIconSize = 24;
++#endif
+ 
+ }  // namespace
+ 
+@@ -35,7 +41,12 @@
+       features::IsRoundedIconsEnabled()
+           ? vector_icons::kPlayArrowFilledFlippableIcon
+           : vector_icons::kPlayArrowOldIcon,
+-      ui::kColorSysOnSecondaryContainer, kPlaybackButtonIconSize);
++#if BUILDFLAG(IS_MAC)
++      kColorPipWindowForeground,
++#else
++      ui::kColorSysOnSecondaryContainer,
++#endif
++      kPlaybackButtonIconSize);
+   pause_image_ = ui::ImageModel::FromVectorIcon(
+       features::IsRoundedIconsEnabled() ? vector_icons::kPauseFilledIcon
+                                         : vector_icons::kPauseOldIcon,
+@@ -99,12 +110,20 @@
+ }
+ 
+ void PlaybackImageButton::SetPlayButtonBackground() {
++#if BUILDFLAG(IS_MAC)
++  SetBackground(nullptr);
++#else
+   SetBackground(views::CreatePillBackground(ui::kColorSysSecondaryContainer));
++#endif
+ }
+ 
+ void PlaybackImageButton::SetPauseButtonBackground() {
++#if BUILDFLAG(IS_MAC)
++  SetBackground(nullptr);
++#else
+   SetBackground(
+       views::CreatePillBackground(SkColorSetARGB(0x33, 0xFF, 0xFF, 0xFF)));
++#endif
+ }
+ 
+ BEGIN_METADATA(PlaybackImageButton)
+diff -ruN a/chrome/browser/ui/views/overlay/simple_overlay_window_image_button.cc b/chrome/browser/ui/views/overlay/simple_overlay_window_image_button.cc
+--- a/chrome/browser/ui/views/overlay/simple_overlay_window_image_button.cc	2026-12-27 15:42:43
++++ b/chrome/browser/ui/views/overlay/simple_overlay_window_image_button.cc	2026-12-27 15:13:08
+@@ -43,7 +43,21 @@
+   UpdateImage();
+ }
+ 
++#if BUILDFLAG(IS_MAC)
++void SimpleOverlayWindowImageButton::SetCustomImage(ui::ImageModel image) {
++  custom_image_ = std::move(image);
++  UpdateImage();
++}
++#endif
++
+ void SimpleOverlayWindowImageButton::UpdateImage() {
++#if BUILDFLAG(IS_MAC)
++  if (custom_image_) {
++    SetImageModel(views::Button::STATE_NORMAL, *custom_image_);
++    SetImageModel(views::Button::STATE_DISABLED, *custom_image_);
++    return;
++  }
++#endif
+   const int icon_size = std::max(0, width() - (2 * kPipWindowIconPadding));
+   SetImageModel(views::Button::STATE_NORMAL,
+                 ui::ImageModel::FromVectorIcon(
+diff -ruN a/chrome/browser/ui/views/overlay/simple_overlay_window_image_button.h b/chrome/browser/ui/views/overlay/simple_overlay_window_image_button.h
+--- a/chrome/browser/ui/views/overlay/simple_overlay_window_image_button.h	2026-12-27 15:42:43
++++ b/chrome/browser/ui/views/overlay/simple_overlay_window_image_button.h	2026-12-27 15:13:08
+@@ -5,9 +5,13 @@
+ #ifndef CHROME_BROWSER_UI_VIEWS_OVERLAY_SIMPLE_OVERLAY_WINDOW_IMAGE_BUTTON_H_
+ #define CHROME_BROWSER_UI_VIEWS_OVERLAY_SIMPLE_OVERLAY_WINDOW_IMAGE_BUTTON_H_
+ 
++#include <optional>
++
+ #include "base/memory/raw_ref.h"
++#include "build/build_config.h"
+ #include "chrome/browser/ui/views/overlay/overlay_window_image_button.h"
+ #include "ui/base/metadata/metadata_header_macros.h"
++#include "ui/base/models/image_model.h"
+ 
+ namespace gfx {
+ struct VectorIcon;
+@@ -30,6 +34,10 @@
+   // Overridden from views::View.
+   void SetVisible(bool is_visible) override;
+ 
++#if BUILDFLAG(IS_MAC)
++  void SetCustomImage(ui::ImageModel image);
++#endif
++
+  protected:
+   // Overridden from views::View.
+   void OnBoundsChanged(const gfx::Rect& previous_bounds) override;
+@@ -41,6 +49,10 @@
+ 
+   // Last visible size of the image button.
+   gfx::Size last_visible_size_;
++
++#if BUILDFLAG(IS_MAC)
++  std::optional<ui::ImageModel> custom_image_;
++#endif
+ };
+ 
+ #endif  // CHROME_BROWSER_UI_VIEWS_OVERLAY_SIMPLE_OVERLAY_WINDOW_IMAGE_BUTTON_H_
+diff -ruN a/chrome/browser/ui/views/overlay/video_overlay_window_native_widget_mac.h b/chrome/browser/ui/views/overlay/video_overlay_window_native_widget_mac.h
+--- a/chrome/browser/ui/views/overlay/video_overlay_window_native_widget_mac.h	2026-12-27 15:42:43
++++ b/chrome/browser/ui/views/overlay/video_overlay_window_native_widget_mac.h	2026-12-27 15:13:08
+@@ -26,6 +26,7 @@
+   void PopulateCreateWindowParams(
+       const views::Widget::InitParams& widget_params,
+       remote_cocoa::mojom::CreateWindowParams* params) override;
++  void OnWidgetInitDone() override;
+ };
+ 
+ #endif  // CHROME_BROWSER_UI_VIEWS_OVERLAY_VIDEO_OVERLAY_WINDOW_NATIVE_WIDGET_MAC_H_
+diff -ruN a/chrome/browser/ui/views/overlay/video_overlay_window_native_widget_mac.mm b/chrome/browser/ui/views/overlay/video_overlay_window_native_widget_mac.mm
+--- a/chrome/browser/ui/views/overlay/video_overlay_window_native_widget_mac.mm	2026-12-27 15:42:43
++++ b/chrome/browser/ui/views/overlay/video_overlay_window_native_widget_mac.mm	2026-12-27 15:13:08
+@@ -5,10 +5,26 @@
+ #include "chrome/browser/ui/views/overlay/video_overlay_window_native_widget_mac.h"
+ 
+ #import <Cocoa/Cocoa.h>
++#import <QuartzCore/QuartzCore.h>
+ 
+ #include "chrome/browser/ui/views/overlay/video_overlay_window_views.h"
+ #include "components/remote_cocoa/common/native_widget_ns_window.mojom.h"
++#include "ui/gfx/native_ui_types.h"
+ 
++namespace {
++constexpr CGFloat kMacPipCornerRadius = 14.0;
++constexpr CGFloat kMacPipBorderWidth = 0.5;
++}  // namespace
++
++@interface MyPHPPipBorderOverlayView : NSView
++@end
++
++@implementation MyPHPPipBorderOverlayView
++- (NSView*)hitTest:(NSPoint)point {
++  return nil;
++}
++@end
++
+ VideoOverlayWindowNativeWidgetMac::VideoOverlayWindowNativeWidgetMac(
+     VideoOverlayWindowViews* widget)
+     : NativeWidgetMac(widget) {}
+@@ -21,4 +37,37 @@
+     remote_cocoa::mojom::CreateWindowParams* params) {
+   params->window_class = remote_cocoa::mojom::WindowClass::kFrameless;
+   params->style_mask = NSWindowStyleMaskFullSizeContentView;
++}
++
++void VideoOverlayWindowNativeWidgetMac::OnWidgetInitDone() {
++  views::NativeWidgetMac::OnWidgetInitDone();
++  NSWindow* window = GetNativeWindow().GetNativeNSWindow();
++  if (!window) {
++    return;
++  }
++  window.opaque = NO;
++  window.backgroundColor = NSColor.clearColor;
++  window.hasShadow = YES;
++  [window invalidateShadow];
++  NSView* content_view = window.contentView;
++  if (!content_view) {
++    return;
++  }
++  content_view.wantsLayer = YES;
++  content_view.layer.cornerRadius = kMacPipCornerRadius;
++  content_view.layer.cornerCurve = kCACornerCurveContinuous;
++  content_view.layer.masksToBounds = YES;
++
++  MyPHPPipBorderOverlayView* border_view =
++      [[MyPHPPipBorderOverlayView alloc] initWithFrame:content_view.bounds];
++  border_view.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
++  border_view.wantsLayer = YES;
++  border_view.layer.cornerRadius = kMacPipCornerRadius;
++  border_view.layer.cornerCurve = kCACornerCurveContinuous;
++  border_view.layer.masksToBounds = YES;
++  border_view.layer.borderWidth = kMacPipBorderWidth;
++  border_view.layer.borderColor =
++      [NSColor colorWithWhite:1.0 alpha:0.22].CGColor;
++  border_view.layer.zPosition = 999.0;
++  [content_view addSubview:border_view positioned:NSWindowAbove relativeTo:nil];
+ }
+diff -ruN a/chrome/browser/ui/views/overlay/video_overlay_window_views.cc b/chrome/browser/ui/views/overlay/video_overlay_window_views.cc
+--- a/chrome/browser/ui/views/overlay/video_overlay_window_views.cc	2026-12-27 15:42:43
++++ b/chrome/browser/ui/views/overlay/video_overlay_window_views.cc	2026-12-27 15:42:11
+@@ -99,7 +99,12 @@
+ #endif
+ 
+ #if BUILDFLAG(IS_MAC)
++#include "cc/paint/paint_flags.h"
+ #include "chrome/browser/ui/views/overlay/video_overlay_window_native_widget_mac.h"
++#include "third_party/skia/include/core/SkRect.h"
++#include "ui/gfx/font_list.h"
++#include "ui/gfx/image/canvas_image_source.h"
++#include "ui/views/border.h"
+ #endif  // BUILDFLAG(IS_MAC)
+ 
+ namespace {
+@@ -117,7 +122,106 @@
+ constexpr gfx::Size kActionButtonSize(28, 28);
+ 
+ // The amount of time the seek buttons next to the play button seek.
++#if BUILDFLAG(IS_MAC)
++constexpr base::TimeDelta kSeekTime = base::Seconds(15);
++
++constexpr float kMacPipWindowCornerRadius = 14.0f;
++constexpr SkColor kMacPipPillBackgroundColor =
++    SkColorSetARGB(0xB8, 0x18, 0x18, 0x1A);
++constexpr SkColor kMacPipPillBorderColor =
++    SkColorSetARGB(0x40, 0xFF, 0xFF, 0xFF);
++constexpr gfx::Size kMacPipTopButtonSize(26, 26);
++constexpr gfx::Size kMacPipSeekButtonSize(28, 28);
++constexpr gfx::Size kMacPipPlayButtonSize(32, 32);
++constexpr gfx::Size kMacPipPillSize(120, 36);
++
++void ApplyMacPipPillChrome(views::View* view, float radius) {
++  view->SetBackground(
++      views::CreateRoundedRectBackground(kMacPipPillBackgroundColor, radius, 0));
++  view->SetBorder(
++      views::CreateRoundedRectBorder(1, radius, kMacPipPillBorderColor));
++}
++
++// Centered macOS-style minus glyph so minimize sits vertically centered in the circle.
++class MacPipMinimizeIconSource : public gfx::CanvasImageSource {
++ public:
++  explicit MacPipMinimizeIconSource(int size)
++      : gfx::CanvasImageSource(gfx::Size(size, size)) {}
++
++  void Draw(gfx::Canvas* canvas) override {
++    const float w = static_cast<float>(size().width());
++    const float h = static_cast<float>(size().height());
++    cc::PaintFlags fill;
++    fill.setAntiAlias(true);
++    fill.setColor(SK_ColorWHITE);
++    fill.setStyle(cc::PaintFlags::kFill_Style);
++    const float bar_w = 10.0f;
++    const float bar_h = 1.6f;
++    canvas->DrawRoundRect(
++        gfx::RectF((w - bar_w) * 0.5f, (h - bar_h) * 0.5f, bar_w, bar_h),
++        bar_h * 0.5f, fill);
++  }
++};
++
++ui::ImageModel MakeMacPipMinimizeIcon(int size) {
++  return ui::ImageModel::FromImageSkia(
++      gfx::CanvasImageSource::MakeImageSkia<MacPipMinimizeIconSource>(size));
++}
++
++// Crisp Retina circular 15-second seek glyph matching macOS/Arc PiP controls.
++class MacPipSeekIconSource : public gfx::CanvasImageSource {
++ public:
++  MacPipSeekIconSource(bool forward, int size)
++      : gfx::CanvasImageSource(gfx::Size(size, size)), forward_(forward) {}
++
++  void Draw(gfx::Canvas* canvas) override {
++    const float s = static_cast<float>(size().width());
++    const float cx = s * 0.5f;
++    const float cy = s * 0.54f;
++    const float r = s * 0.34f;
++
++    cc::PaintFlags stroke;
++    stroke.setAntiAlias(true);
++    stroke.setColor(SK_ColorWHITE);
++    stroke.setStyle(cc::PaintFlags::kStroke_Style);
++    stroke.setStrokeWidth(1.5f);
++    stroke.setStrokeCap(cc::PaintFlags::kRound_Cap);
++
++    const SkRect oval = SkRect::MakeLTRB(cx - r, cy - r, cx + r, cy + r);
++    const float start_angle = forward_ ? -55.0f : -125.0f;
++    const float sweep_angle = forward_ ? -295.0f : 295.0f;
++    canvas->sk_canvas()->drawArc(oval, start_angle, sweep_angle, stroke);
++
++    const float tip_x = forward_ ? (cx + 1.0f) : (cx - 1.0f);
++    const float tip_y = cy - r;
++    const float dir = forward_ ? 1.0f : -1.0f;
++    canvas->DrawLine(gfx::PointF(tip_x - dir * 3.0f, tip_y - 2.6f),
++                     gfx::PointF(tip_x, tip_y), stroke);
++    canvas->DrawLine(gfx::PointF(tip_x - dir * 3.0f, tip_y + 2.6f),
++                     gfx::PointF(tip_x, tip_y), stroke);
++
++    gfx::FontList font =
++        gfx::FontList().DeriveWithSizeDelta(-5).DeriveWithWeight(
++            gfx::Font::Weight::SEMIBOLD);
++    const gfx::Rect text_bounds(0, static_cast<int>(cy - 4.5f),
++                                size().width(), 10);
++    canvas->DrawStringRectWithFlags(
++        u"15", font, SK_ColorWHITE, text_bounds,
++        gfx::Canvas::TEXT_ALIGN_CENTER | gfx::Canvas::NO_SUBPIXEL_RENDERING);
++  }
++
++ private:
++  const bool forward_;
++};
++
++ui::ImageModel MakeMacPipSeekIcon(bool forward, int size) {
++  return ui::ImageModel::FromImageSkia(
++      gfx::CanvasImageSource::MakeImageSkia<MacPipSeekIconSource>(forward,
++                                                                  size));
++}
++#else
+ constexpr base::TimeDelta kSeekTime = base::Seconds(10);
++#endif
+ 
+ // The size of the view containing the favicon.
+ constexpr gfx::Size kFaviconSize(24, 24);
+@@ -354,10 +458,12 @@
+ 
+ #if BUILDFLAG(IS_MAC)
+   // On Mac, we override the default native widget with our own subclass, which
+-  // allows us to get the default window styling (e.g. corner radius) even
+-  // though we're using `views::Widget::InitParams::remove_standard_frame`.
++  // allows us to get the default window styling (e.g. continuous corner radius,
++  // hairline border, and drop shadow) even without a standard frame.
+   params.native_widget =
+       new VideoOverlayWindowNativeWidgetMac(overlay_window.get());
++  params.rounded_corners = gfx::RoundedCornersF(kMacPipWindowCornerRadius);
++  params.shadow_type = views::Widget::InitParams::ShadowType::kDrop;
+ #endif  // BUILDFLAG(IS_MAC)
+ 
+ #if BUILDFLAG(IS_CHROMEOS)
+@@ -821,17 +927,28 @@
+   //   * We are in the initial "show" period, or
+   //   * The overlay window does not meet the user interaction criteria and is
+   //   not trusted for media playback
++#if BUILDFLAG(IS_MAC)
++  // Match Arc/macOS native PiP: never pin a dark origin header bar over video.
++  const bool title_is_visible = wanted_visibility;
++  title_view_->SetVisible(false);
++  title_view_->layer()->SetOpacity(0.0f);
++#else
+   const bool title_is_visible =
+       force_title_and_scrim_visible_.has_value()
+           ? force_title_and_scrim_visible_.value()
+           : wanted_visibility || initial_title_hide_timer_.IsRunning() ||
+                 !can_hide_title_and_scrim;
++#endif
+ 
+   if (should_animate) {
+     // Animate the title and top scrim.
+     if (title_is_visible != AreTitleAndScrimVisible()) {
+       const std::vector<raw_ptr<views::View>> title_and_scrim = {
++#if BUILDFLAG(IS_MAC)
++          controls_top_scrim_view_};
++#else
+           title_view_, controls_top_scrim_view_};
++#endif
+       title_and_top_scrim_fade_animation_ =
+           std::make_unique<OverlayControlsFadeAnimation>(
+               title_and_scrim,
+@@ -856,7 +973,12 @@
+     title_and_top_scrim_fade_animation_.reset();
+     fade_animation_.reset();
+ 
++#if BUILDFLAG(IS_MAC)
++    GetTitleView()->layer()->SetOpacity(0.0);
++    GetTitleView()->SetVisible(false);
++#else
+     GetTitleView()->layer()->SetOpacity(title_is_visible ? 1.0 : 0.0);
++#endif
+     GetControlsTopScrimView()->layer()->SetOpacity(title_is_visible ? 1.0
+                                                                     : 0.0);
+     controls_scrim_view_->layer()->SetOpacity(wanted_visibility ? 1.0 : 0.0);
+@@ -1068,8 +1190,13 @@
+   auto video_view = std::make_unique<views::View>();
+ 
+   auto controls_scrim_view = std::make_unique<views::View>();
++#if BUILDFLAG(IS_MAC)
+   controls_scrim_view->SetBackground(
++      views::CreateSolidBackground(SK_ColorTRANSPARENT));
++#else
++  controls_scrim_view->SetBackground(
+       views::CreateSolidBackground(kColorPipWindowScrimFull));
++#endif
+ 
+   auto controls_container_view = std::make_unique<views::View>();
+   auto title_view = std::make_unique<views::View>();
+@@ -1088,19 +1215,28 @@
+   auto vc_controls_container_view = std::make_unique<views::View>();
+ 
+   auto controls_top_scrim_view = std::make_unique<views::View>();
++  auto controls_bottom_scrim_view = std::make_unique<views::View>();
++#if BUILDFLAG(IS_MAC)
+   controls_top_scrim_view->SetBackground(std::make_unique<GradientBackground>(
++      SkColor4f::FromColor(SkColorSetA(SK_ColorBLACK, 0x48)),
++      SkColor4f::FromColor(SkColorSetA(SK_ColorBLACK, 0x00))));
++  controls_bottom_scrim_view->SetBackground(
++      std::make_unique<GradientBackground>(
++          SkColor4f::FromColor(SkColorSetA(SK_ColorBLACK, 0x00)),
++          SkColor4f::FromColor(SkColorSetA(SK_ColorBLACK, 0x80))));
++#else
++  controls_top_scrim_view->SetBackground(std::make_unique<GradientBackground>(
+       SkColor4f::FromColor(
+           GetColorProvider()->GetColor(kColorPipWindowScrimTopGradientStart)),
+       SkColor4f::FromColor(
+           GetColorProvider()->GetColor(kColorPipWindowScrimTopGradientEnd))));
+-
+-  auto controls_bottom_scrim_view = std::make_unique<views::View>();
+   controls_bottom_scrim_view->SetBackground(
+       std::make_unique<GradientBackground>(
+           SkColor4f::FromColor(GetColorProvider()->GetColor(
+               kColorPipWindowScrimBottomGradientStart)),
+           SkColor4f::FromColor(GetColorProvider()->GetColor(
+               kColorPipWindowScrimBottomGradientEnd))));
++#endif
+ 
+   auto favicon_view = std::make_unique<views::ImageView>();
+   favicon_view->SetSize(kFaviconSize);
+@@ -1195,10 +1331,17 @@
+   auto progress_view =
+       std::make_unique<global_media_controls::MediaProgressView>(
+           /*use_squiggly_line=*/false,
++#if BUILDFLAG(IS_MAC)
++          /*playing_foreground_color_id=*/kColorPipWindowForeground,
++          /*playing_background_color_id=*/ui::kColorSysStateDisabled,
++          /*paused_foreground_color_id=*/kColorPipWindowForeground,
++          /*paused_background_color_id=*/ui::kColorSysStateDisabled,
++#else
+           /*playing_foreground_color_id=*/ui::kColorSysPrimary,
+           /*playing_background_color_id=*/ui::kColorSysStateDisabled,
+           /*paused_foreground_color_id=*/ui::kColorSysStateDisabled,
+           /*paused_background_color_id=*/ui::kColorSysStateDisabled,
++#endif
+           /*focus_ring_color_id=*/ui::kColorSysStateFocusRing,
+           /*drag_state_change_callback=*/
+           base::BindRepeating(
+@@ -1220,7 +1363,11 @@
+   auto timestamp = std::make_unique<views::Label>(std::u16string(),
+                                                   views::style::CONTEXT_LABEL,
+                                                   views::style::STYLE_BODY_4);
++#if BUILDFLAG(IS_MAC)
++  timestamp->SetEnabledColor(SkColorSetA(SK_ColorWHITE, 0xE6));
++#else
+   timestamp->SetEnabledColor(ui::kColorSysOnSurfaceSubtle);
++#endif
+   timestamp->SetBackgroundColor(SK_ColorTRANSPARENT);
+   timestamp->SetHorizontalAlignment(gfx::ALIGN_LEFT);
+ 
+@@ -1354,6 +1501,37 @@
+ 
+   origin_ = title_view_->AddChildView(std::move(origin));
+ 
++#if BUILDFLAG(IS_MAC)
++  title_view_->SetVisible(false);
++  close_controls_view->SetSize(kMacPipTopButtonSize);
++  minimize_button->SetSize(kMacPipTopButtonSize);
++  minimize_button->SetImageModel(views::Button::STATE_NORMAL,
++                                 MakeMacPipMinimizeIcon(16));
++  back_to_tab_button->SetSize(kMacPipTopButtonSize);
++  ApplyMacPipPillChrome(close_controls_view.get(), 13.0f);
++  ApplyMacPipPillChrome(minimize_button.get(), 13.0f);
++  ApplyMacPipPillChrome(back_to_tab_button.get(), 13.0f);
++  if (toggle_mute_button) {
++    toggle_mute_button->SetSize(kMacPipTopButtonSize);
++    ApplyMacPipPillChrome(toggle_mute_button.get(), 13.0f);
++  }
++  live_caption_button->SetSize(kMacPipTopButtonSize);
++  ApplyMacPipPillChrome(live_caption_button.get(), 13.0f);
++  replay_10_seconds_button->SetSize(kMacPipSeekButtonSize);
++  replay_10_seconds_button->SetCustomImage(MakeMacPipSeekIcon(false, 20));
++  replay_10_seconds_button->SetTooltipText(u"Rewind 15 seconds");
++  forward_10_seconds_button->SetSize(kMacPipSeekButtonSize);
++  forward_10_seconds_button->SetCustomImage(MakeMacPipSeekIcon(true, 20));
++  forward_10_seconds_button->SetTooltipText(u"Forward 15 seconds");
++  play_pause_controls_view->SetSize(kMacPipPlayButtonSize);
++
++  auto mac_playback_pill = std::make_unique<views::View>();
++  ApplyMacPipPillChrome(mac_playback_pill.get(), 18.0f);
++  mac_playback_pill->SetCanProcessEventsWithinSubtree(false);
++  mac_playback_pill_ = playback_controls_container_view_->AddChildView(
++      std::move(mac_playback_pill));
++#endif
++
+   minimize_button_ =
+       controls_container_view_->AddChildView(std::move(minimize_button));
+   back_to_tab_button_ =
+@@ -1499,20 +1677,27 @@
+ 
+   constexpr int kTopControlsHeight = 34;
+   constexpr int kBottomControlsHeight = 64;
++#if BUILDFLAG(IS_MAC)
++  constexpr int kTopScrimHeight = 52;
++  constexpr int kBottomScrimHeight = 84;
++#else
+   constexpr int kTopScrimHeight = 160;
+   constexpr int kBottomScrimHeight = 160;
++#endif
+   constexpr int kFaviconLeftMargin = 8;
+   constexpr int kFaviconTopMargin = 5;
+   constexpr int kFaviconRightMargin = 4;
+   constexpr int kOriginTopMargin = 5;
+   constexpr int kOriginHeight = 24;
+   constexpr int kOriginRightMargin = 80;
++#if !BUILDFLAG(IS_MAC)
+   constexpr int kProgressBarHeight = 26;
+-  constexpr int kCenterControlMargin = 16;
+   constexpr int kBottomControlsHorizontalMargin = 12;
+   constexpr int kBottomControlsVerticalMargin = 4;
+   constexpr int kTimestampHorizontalMargin = 16;
+   constexpr int kTimestampVerticalMargin = 10;
++#endif
++  constexpr int kCenterControlMargin = 16;
+   constexpr int kTimestampHeight = 16;
+ 
+   gfx::Rect bounds = GetBounds();
+@@ -1573,8 +1758,24 @@
+       {top_controls_bounds.width() - origin_position.x() - kOriginRightMargin,
+        kOriginHeight});
+ 
++#if BUILDFLAG(IS_MAC)
++  title_view_->SetVisible(false);
++  close_controls_view_->SetSize(kMacPipTopButtonSize);
++  close_controls_view_->views::ImageButton::SetPosition({10, 10});
++  minimize_button_->SetSize(kMacPipTopButtonSize);
++  minimize_button_->views::ImageButton::SetPosition({42, 10});
++  back_to_tab_button_->SetSize(kMacPipTopButtonSize);
++  back_to_tab_button_->views::ImageButton::SetPosition(
++      {bounds.width() - kMacPipTopButtonSize.width() - 10, 10});
++  if (toggle_mute_button_) {
++    toggle_mute_button_->SetSize(kMacPipTopButtonSize);
++    toggle_mute_button_->SetPosition(
++        {bounds.width() - (2 * kMacPipTopButtonSize.width()) - 16, 10});
++  }
++#else
+   minimize_button_->SetPosition(GetBounds().size());
+   back_to_tab_button_->SetPosition(GetBounds().size());
++#endif
+ 
+   const bool showing_vc_controls = show_toggle_camera_button_ ||
+                                    show_toggle_microphone_button_ ||
+@@ -1604,6 +1805,11 @@
+   toggle_camera_button_->SetVisible(show_toggle_camera_button_);
+   toggle_microphone_button_->SetVisible(show_toggle_microphone_button_);
+   if (showing_vc_controls) {
++#if BUILDFLAG(IS_MAC)
++    if (mac_playback_pill_) {
++      mac_playback_pill_->SetVisible(false);
++    }
++#endif
+     hang_up_button_->SetPosition(center_control_position);
+     toggle_camera_button_->SetPosition(center_left_control_position);
+     toggle_microphone_button_->SetPosition(center_right_control_position);
+@@ -1614,6 +1820,31 @@
+   playback_controls_container_view_->SetVisible(show_playback_controls_);
+   vc_controls_container_view_->SetVisible(false);
+ 
++  const bool is_dragging_progress_bar =
++      progress_view_drag_state_ ==
++      global_media_controls::DragState::kDragStarted;
++
++#if BUILDFLAG(IS_MAC)
++  const int pill_x = (bounds.width() - kMacPipPillSize.width()) / 2;
++  const int pill_y = bounds.height() - 66;
++  if (mac_playback_pill_) {
++    mac_playback_pill_->SetBoundsRect(
++        gfx::Rect({pill_x, pill_y}, kMacPipPillSize));
++    mac_playback_pill_->SetVisible(show_playback_controls_ &&
++                                   !is_dragging_progress_bar);
++  }
++  replay_10_seconds_button_->SetSize(kMacPipSeekButtonSize);
++  replay_10_seconds_button_->SetPosition({pill_x + 10, pill_y + 4});
++  play_pause_controls_view_->SetSize(kMacPipPlayButtonSize);
++  play_pause_controls_view_->SetPosition({pill_x + 44, pill_y + 2});
++  forward_10_seconds_button_->SetSize(kMacPipSeekButtonSize);
++  forward_10_seconds_button_->SetPosition({pill_x + 82, pill_y + 4});
++
++  previous_track_controls_view_->SetPosition(
++      {pill_x - kActionButtonSize.width() - 8, pill_y + 4});
++  next_track_controls_view_->SetPosition(
++      {pill_x + kMacPipPillSize.width() + 8, pill_y + 4});
++#else
+   play_pause_controls_view_->SetPosition(center_control_position);
+   replay_10_seconds_button_->SetPosition(center_left_control_position);
+   forward_10_seconds_button_->SetPosition(center_right_control_position);
+@@ -1627,6 +1858,7 @@
+       {bottom_controls_bounds.x() + bottom_controls_bounds.width() -
+            (kBottomControlsHorizontalMargin + kActionButtonSize.width()),
+        bottom_controls_bounds.y() + kBottomControlsVerticalMargin});
++#endif
+ 
+   // The previous and next track buttons are always both visible if at least
+   // one of them is visible.
+@@ -1640,6 +1872,32 @@
+   previous_track_controls_view_->SetEnabled(should_enable_prev);
+   next_track_controls_view_->SetEnabled(should_enable_next);
+ 
++#if BUILDFLAG(IS_MAC)
++  progress_view_->SetPosition({12, bounds.height() - 22});
++  progress_view_->SetSize({std::max(0, bounds.width() - 24), 16});
++
++  const gfx::Point timestamp_position(14, pill_y + 10);
++  const int max_timestamp_width = std::max(0, pill_x - 20);
++  timestamp_->SetPosition(timestamp_position);
++  timestamp_->SetSize({max_timestamp_width, kTimestampHeight});
++  timestamp_->SetVisible(!is_live_ && max_timestamp_width >= 44);
++
++  live_status_->SetPosition(timestamp_position);
++  live_status_->SetMaximumWidthSingleLine(max_timestamp_width);
++  live_status_->SetSize(
++      {live_status_->GetPreferredSize({max_timestamp_width, kTimestampHeight})
++           .width(),
++       kTimestampHeight});
++  live_status_->SetVisible(is_live_ && max_timestamp_width >= 28);
++
++  const gfx::Rect live_caption_button_bounds(
++      bounds.width() - 12 - live_caption_button_->width(), pill_y + 5,
++      live_caption_button_->width(), live_caption_button_->height());
++  live_caption_button_->SetPosition(live_caption_button_bounds.origin());
++  live_caption_dialog_->SetPosition(
++      {live_caption_button_bounds.right() - live_caption_dialog_->width(),
++       live_caption_button_bounds.y() - live_caption_dialog_->height()});
++#else
+   // The progress bars should take up all the space that is left after the
+   // previous and next buttons. Here we calculate how much horizontal space
+   // one of those buttons takes up and use that to calculate the width and x
+@@ -1692,12 +1950,10 @@
+   live_caption_dialog_->SetPosition(
+       {live_caption_button_bounds.right() - live_caption_dialog_->width(),
+        live_caption_button_bounds.y() - live_caption_dialog_->height()});
++#endif
+ 
+   // The play/pause button and replay/forward 10 seconds buttons should not be
+   // visible while dragging the progress bar or for live media.
+-  const bool is_dragging_progress_bar =
+-      progress_view_drag_state_ ==
+-      global_media_controls::DragState::kDragStarted;
+   play_pause_controls_view_->SetVisible(show_play_pause_button_ &&
+                                         !is_dragging_progress_bar);
+   replay_10_seconds_button_->SetVisible(!is_dragging_progress_bar && !is_live_);
+@@ -2475,12 +2731,16 @@
+             OverlayControlsFadeAnimation::Type::kToShown);
+   }
+ 
++#if BUILDFLAG(IS_MAC)
++  return GetControlsTopScrimView()->layer()->opacity() > 0;
++#else
+   // If no animation is active, check the opacity of the layers. They should
+   // also be in sync.
+   CHECK_EQ(GetTitleView()->layer()->opacity(),
+            GetControlsTopScrimView()->layer()->opacity(),
+            base::NotFatalUntil::M162);
+   return GetTitleView()->layer()->opacity() > 0;
++#endif
+ }
+ 
+ void VideoOverlayWindowViews::MaybeUpdateMeetsUserInteraction(
+diff -ruN a/chrome/browser/ui/views/overlay/video_overlay_window_views.h b/chrome/browser/ui/views/overlay/video_overlay_window_views.h
+--- a/chrome/browser/ui/views/overlay/video_overlay_window_views.h	2026-12-27 15:42:43
++++ b/chrome/browser/ui/views/overlay/video_overlay_window_views.h	2026-12-27 15:13:08
+@@ -476,6 +476,9 @@
+   raw_ptr<views::View> controls_bottom_scrim_view_ = nullptr;
+   raw_ptr<views::View> controls_container_view_ = nullptr;
+   raw_ptr<views::View> playback_controls_container_view_ = nullptr;
++#if BUILDFLAG(IS_MAC)
++  raw_ptr<views::View> mac_playback_pill_ = nullptr;
++#endif
+   raw_ptr<views::View> vc_controls_container_view_ = nullptr;
+   raw_ptr<views::ImageView> favicon_view_ = nullptr;
+   raw_ptr<views::Label> origin_ = nullptr;
