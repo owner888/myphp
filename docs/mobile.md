@@ -432,6 +432,8 @@ A WebKit export fails after 30 seconds without a response, accepted
 redirect or measurable progress during active network work. This does
 not limit the total download time, a paused checkpoint or the Files
 sheet. No automatic retry or saved receipt follows a timeout.
+If WebKit progress lags, the host can also count staged partial bytes.
+This neither makes an ordinary transfer resumable nor confirms a save.
 
 The isolated iOS export limit is **256 MiB of declared payload across
 live transfers in this process**, including paused downloads and pending

@@ -7,6 +7,10 @@ not that a person sees or hears the right thing. Each check says how to
 run it and what should happen; tick it once it does, or note what did
 instead.
 
+## Report stalled non-Range progress from verified staged bytes (IOS-WK-92)
+
+With the loopback WKDownload suite, check that an artificially capped 249856-byte report still yields 262144 bytes on the continued-task progress object with zero foreground bytes while away. A separate non-resumable foreground transfer must also reach 262144 and refuse pause. Check cancellation, stale grants, exact Range checkpoints, byte counts and cleanup. Real OS grants and suspension require a device.
+
 ## Exercise the real WebKit download inactivity interval (IOS-WK-91)
 
 Run `MYPHP_TEST_DOWNLOAD_DEADLINE=1 bash scripts/check-ios-webkit.sh <iPad-simulator-UDID>` (append `--ios26` on 26.0). Expect `limit 30 s` for the silent headers and stalled body, followed by the 256 MiB and Range cases. Repeat without the variable and expect `limit 1 s` for the same two cases. Use only the loopback test harness; these are not Files or background-suspension tests.

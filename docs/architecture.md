@@ -10452,6 +10452,10 @@ policy: test the predicate separately and still require real redirect and
 attachment checks before qualifying websites. No app bundle or TLS trust
 exceptions are part of the test.
 
+## Report stalled non-Range progress from verified staged bytes (IOS-WK-92)
+
+IOS-WK-87 always measured the staged partial segment for a Range checkpoint, but a non-resumable body still depended entirely on NSProgress. IOS-WK-91 exposed a separate intermittent background-progress mismatch; capping the report at 249856 after a 262144-byte write reproduced it on both simulators. For an ordinary advancing count, avoid another filesystem query. If it stops, compare against the current recipient’s count (the granted system task while away, not the frozen foreground counter). A private regular file can advance the estimate, never enable pause, override expected length, authorize completion or grant a Files receipt. Ignore missing, empty, linked or complete samples. Keep the existing strict Range path. No Embed PHP rebuild, public signature or manifest change.
+
 ## Exercise the real WebKit download inactivity interval (IOS-WK-91)
 
 IOS-WK-88 exercises a one-second subclass limit to keep the regular suite fast. A separate opt-in omits that override and keeps the two loopback connections open past the production interval. Measure monotonic elapsed time until the terminal callback, bounded by five seconds over the selected deadline. Check failure, staging removal, quota release, lack of replay and the entire request list. This cannot distinguish a WebKit transport timeout from the owner timer at the same interval. The app, ordinary callback waits and runtime archive are unchanged.

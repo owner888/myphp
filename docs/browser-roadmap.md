@@ -203,6 +203,7 @@ UI-DRAG-01 / AGC-271: Use the final tracked lift position on touch releases, not
 UI-POPOVER-01 / AGC-267: in-window touch popover; verified opening,
 outside dismissal and private workspace round-trip on 26.0 and 27.2.
 
+IOS-WK-92 / AGC-386: Report stalled non-Range progress from verified staged bytes. Capped report reproduced both versions. Non-resumable foreground and simulated system grant counters now catch up independently. Real background scheduling not established.
 IOS-WK-91 / AGC-385: Exercise the real WebKit download inactivity interval. Optional loopback gate exercises the unmodified deadline on 26.0 and 27.2. The original intermittent callback stall is not attributed to a specific cause.
 IOS-WK-90 / AGC-381: Enable longer simulator WebKit fixtures explicitly. Test host only; explicit long mode for the minute timer and sequential workspace probes. No new application API.
 IOS-WK-89 / AGC-377: Discard unread WebKit messages when a page is destroyed. 26.0/27.2 mixed queue, survivor order, append after tail retirement, late rejection and immediate-close Embed passed. No device pressure claim.

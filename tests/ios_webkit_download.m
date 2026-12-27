@@ -54,8 +54,9 @@ static void untilLine(int line, BOOL (^ready)(void)) {
 }
 #endif
 - (long long)segmentProgress:(long long)reported {
-    // Model a coalesced last progress update on both sides of the first pause.
-    if ([self.target.path isEqual:@"/range-ok"]) reported = MIN(reported, 249856);
+    // Hold back the last notification for a staged Range prefix and two non-resumable transfers.
+    if ([self.target.path isEqual:@"/range-ok"] || [self.target.path isEqual:@"/export-continued"] ||
+        [self.target.path isEqual:@"/export-stream"]) reported = MIN(reported, 249856);
     return [super segmentProgress:reported];
 }
 - (UIBackgroundTaskIdentifier)beginTime:(void (^)(void))expire {
@@ -198,6 +199,21 @@ int main(int argc, char **argv) { @autoreleasepool {
     probe.segment = file;
     check([[NSMutableData dataWithLength:512] writeToURL:file atomically:YES] &&
         [probe segmentProgress:40] == 0, @"a full segment is not a checkpoint or a receipt");
+    probe.validator = nil;
+    probe.offset = 0;
+    probe.expected = 512;
+    probe.received = 40;
+    check([probe segmentProgress:40] == 40, @"do not infer ordinary completion");
+    probe.segment = link;
+    check([probe segmentProgress:40] == 40, @"ignore ordinary symlink");
+    probe.segment = file;
+    check([[NSMutableData dataWithLength:100] writeToURL:file atomically:YES] &&
+        [probe segmentProgress:50] == 50 && [probe segmentProgress:40] == 100 && !probe.canPause,
+        @"only stalled ordinary progress consults the prefix; no new pause eligibility");
+    probe.received = 0;
+    probe.systemProgress = [NSProgress progressWithTotalUnitCount:512];
+    probe.systemProgress.completedUnitCount = 40;
+    check([probe segmentProgress:40] == 100 && probe.received == 0, @"system progress does not publish foreground bytes");
     check([NSFileManager.defaultManager removeItemAtURL:link error:nil] &&
         [NSFileManager.defaultManager removeItemAtURL:file error:nil], @"remove sample fixtures");
     NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"http://127.0.0.1:%d/upload-form", atoi(argv[1])]];
@@ -350,6 +366,7 @@ int main(int argc, char **argv) { @autoreleasepool {
         until(^BOOL{ return systemProgress.completedUnitCount == 262144 || result; });
         MyphpWebDownload *job = nav.download;
         WKDownload *source = job.transfer;
+        NSLog(@"system progress: %lld, foreground: %lld", systemProgress.completedUnitCount, received);
         check(!result && job.away && received == 0 && systemProgress.totalUnitCount == 67108864, @"inactive system progress only");
         [job expireTransfer:source];
         [job expireTransfer:source];
@@ -362,9 +379,9 @@ int main(int argc, char **argv) { @autoreleasepool {
         arguments:@{} inFrame:nil inContentWorld:WKContentWorld.defaultClientWorld completionHandler:nil];
     until(^BOOL{ return offer != nil; });
     [nav downloadURL:offer inView:view];
-    until(^BOOL{ return total == 1048576 && received > 0; });
+    until(^BOOL{ return (total == 1048576 && received == 262144) || result; });
     NSURL *partial = nav.download.file;
-    check(received <= 262144 && status == 1 && partial && last && ![nav cancelTransfer:last], @"partial and stale cancel");
+    check(!result && received == 262144 && status == 1 && partial && last && ![nav cancelTransfer:last], @"partial and stale cancel");
     check(!pausable && ![nav controlTransfer:current resume:NO inView:view], @"no validator, no pause");
     check([nav cancelTransfer:current] && ![nav cancelTransfer:current], @"cancel once");
     check(status == 4 && [result isEqual:@"cancel"] && !nav.download, @"canceled before Files");

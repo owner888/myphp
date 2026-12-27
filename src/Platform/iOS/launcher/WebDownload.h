@@ -156,14 +156,19 @@ static void (*web_continue_download)(MyphpWebDownload *);
         && self.received < (long long)self.expected;
 }
 - (long long)segmentProgress:(long long)reported {
-    // A coalesced NSProgress update can stay behind the last write until
-    // more data arrives. For Range, advertise only a staged partial prefix.
-    if (!self.validator || !self.acceptingBytes) return reported;
+    if (!self.acceptingBytes) return reported;
+    // Ordinary downloads use WebKit while its count advances. If the last
+    // update was coalesced, the staged prefix can still prove activity.
+    if (!self.validator) {
+        long long previous = self.systemProgress ? self.systemProgress.completedUnitCount : self.received;
+        if (reported > previous) return reported;
+    }
+    // Range always needs a real partial prefix. Never infer completion from size.
     struct stat info;
     if (!self.segment || lstat(self.segment.fileSystemRepresentation, &info) ||
         !S_ISREG(info.st_mode) || info.st_size <= 0 || info.st_size >= (long long)self.expected - self.offset)
-        return 0;
-    return info.st_size;
+        return self.validator ? 0 : reported;
+    return self.validator ? info.st_size : MAX(info.st_size, reported);
 }
 - (void)sample {
     if ((self.away && !self.systemProgress) || !self.finish || !self.transfer || !self.expected) return;
