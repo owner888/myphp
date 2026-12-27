@@ -203,6 +203,8 @@ UI-DRAG-01 / AGC-271: Use the final tracked lift position on touch releases, not
 UI-POPOVER-01 / AGC-267: in-window touch popover; verified opening,
 outside dismissal and private workspace round-trip on 26.0 and 27.2.
 
+IOS-WK-78 / AGC-354: More UIKit command shortcuts. Check Command-1/9, Shift-Command-T/N and typing after field focus. Try a physical keyboard in non-US layouts separately.
+
 IOS-WK-77 / AGC-353: Visible page thumbnails. Test a visible secure example.com page and a stale address. Switch back from another tab and close it. Check both 26 and 27.2. Verify background refusal on device.
 
 IOS-WK-76 / AGC-350: Isolated page reading text. Open Reading on an article, zoom and close, check an empty or changed document cannot reveal previous text. Verify both 26 scriptless and 27 standard.

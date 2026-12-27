@@ -30,7 +30,7 @@ typedef struct {
 
 typedef struct {
     int type; // 0: insert text, 1: backspace, 2: the text being composed ("" none), 3: text replacing from..to, 4: from..to selected,
-              // 5: an edit menu's command (cut, copy, selectAll, select), 6: the edit menu's Paste, text what the pasteboard held, 7: Command-letter
+              // 5: an edit menu's command (cut, copy, selectAll, select), 6: the edit menu's Paste, text what the pasteboard held, 7: Command, 8: Shift-Command
     int from, to; // 3 and 4: UTF-16 offsets in the document (myphp_ios_set_text_document)
     char *text; // strdup'ed, whole (a paste, dictation, Writing Tools' rewrite run long): PHP frees it (myphp_ios_free_string)
 } MyphpInputEvent;
@@ -3008,9 +3008,12 @@ static NSArray<UIKeyCommand *> *g_commands;
 void myphp_ios_command_letters(const char *letters) {
     NSMutableArray *commands = [NSMutableArray array];
     for (const char *p = letters; *p; p++) {
-        if (*p < 'a' || *p > 'z') continue;
-        NSString *key = [NSString stringWithFormat:@"%c", *p];
-        [commands addObject:[UIKeyCommand keyCommandWithInput:key modifierFlags:UIKeyModifierCommand
+        BOOL shifted = *p >= 'A' && *p <= 'Z';
+        char input = shifted ? *p - 'A' + 'a' : *p;
+        if (!strchr("bdefghijklmnopqrstuwy0123456789[]=-+", input)) continue;
+        NSString *key = [NSString stringWithFormat:@"%c", input];
+        UIKeyModifierFlags flags = UIKeyModifierCommand | (shifted ? UIKeyModifierShift : 0);
+        [commands addObject:[UIKeyCommand keyCommandWithInput:key modifierFlags:flags
             action:@selector(myphpCommand:)]];
     }
     UIViewController *controller = g_window.rootViewController;
@@ -3032,7 +3035,7 @@ void myphp_ios_command_letters(const char *letters) {
         self.view.window.windowScene.activationState != UISceneActivationStateForegroundActive) return;
     for (UIKeyCommand *registered in g_commands) {
         if ([registered.input isEqual:command.input] && registered.modifierFlags == command.modifierFlags) {
-            push_input_event(7, registered.input.UTF8String);
+            push_input_event((registered.modifierFlags & UIKeyModifierShift) ? 8 : 7, registered.input.UTF8String);
             request_update();
             return;
         }

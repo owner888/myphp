@@ -10452,6 +10452,10 @@ policy: test the predicate separately and still require real redirect and
 attachment checks before qualifying websites. No app bundle or TLS trust
 exceptions are part of the test.
 
+## More UIKit command shortcuts (IOS-WK-78)
+
+Mirror explicit shortcut masks to UIKeyCommand, not raw presses. A shifted letter has an uppercase registration token and distinct input event. Only dispatch current commands from an active key window; keep system editing keys out. No bundled PHP changes.
+
 ## Visible page thumbnails (IOS-WK-77)
 
 Use WKWebView takeSnapshotWithConfiguration, never capture the window. Limit to the upper viewport, 320 px target and 96 KiB JPEG. Reuse the asynchronous reply queue, not a JavaScript bridge. No on-disk cache.

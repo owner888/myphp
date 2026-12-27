@@ -3940,11 +3940,14 @@ final class Runtime
     {
         $letters = '';
         foreach ($this->askedKeys as $key => $frame) {
-            if ($frame !== $this->frameNumber || $key[0] < 'a' || $key[0] > 'z' || str_contains('acvxz', $key[0])) {
+            if ($frame !== $this->frameNumber || !str_contains('bdefghijklmnopqrstuwy0123456789[]=-+', $key[0])) {
                 continue;
             }
             if ($key === $key[0] . '|' . Key::COMMAND) {
                 $letters .= $key[0];
+            } elseif ($key === $key[0] . '|' . (Key::COMMAND | Key::SHIFT) && $key[0] >= 'a' && $key[0] <= 'z') {
+                // Uppercase encodes an explicitly requested Shift-Command letter.
+                $letters .= strtoupper($key[0]);
             }
         }
         return $letters;

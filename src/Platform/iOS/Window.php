@@ -203,7 +203,13 @@ final class Window implements Platform\Window
                     4 => $this->onSelect((int) $iev->from, (int) $iev->to),
                     5 => $this->onEditMenu($text),
                     6 => $this->onEditMenu('paste', $text),
-                    7 => $this->w->input?->push(['key', $text, -1, \MyPHP\UI\Key::COMMAND, false]),
+                    7, 8 => $this->w->input?->push([
+                        'key',
+                        $text,
+                        -1,
+                        \MyPHP\UI\Key::COMMAND | ((int) $iev->type === 8 ? \MyPHP\UI\Key::SHIFT : 0),
+                        false,
+                    ]),
                     default => null,
                 };
             }

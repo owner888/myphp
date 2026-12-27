@@ -7,6 +7,10 @@ not that a person sees or hears the right thing. Each check says how to
 run it and what should happen; tick it once it does, or note what did
 instead.
 
+## More UIKit command shortcuts (IOS-WK-78)
+
+Check Command-1/9, Shift-Command-T/N and typing after field focus. Try a physical keyboard in non-US layouts separately.
+
 ## Visible page thumbnails (IOS-WK-77)
 
 Test a visible secure example.com page and a stale address. Switch back from another tab and close it. Check both 26 and 27.2. Verify background refusal on device.
