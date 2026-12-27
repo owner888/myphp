@@ -14,6 +14,14 @@ same(
     'form return requires separate opt-in',
 );
 same(false, new PageOptions(untrusted: true)->allowsSameOriginDownloadRedirects, 'download redirects require opt-in');
+foreach (['https://example.org/', str_repeat('a', 31), str_repeat('F', 32), str_repeat('a', 32) . "\0"] as $bad) {
+    try {
+        \MyPHP\Native\iOS::openWindow($bad);
+        check(false, 'reject non-ticket activation data before FFI');
+    } catch (\InvalidArgumentException) {
+        check(true, 'no arbitrary activity data');
+    }
+}
 same(1, new PageOptions()->formReturnLimit, 'one local form by default');
 foreach ([0, 4] as $invalidLimit) {
     try {

@@ -203,6 +203,8 @@ UI-DRAG-01 / AGC-271: Use the final tracked lift position on touch releases, not
 UI-POPOVER-01 / AGC-267: in-window touch popover; verified opening,
 outside dismissal and private workspace round-trip on 26.0 and 27.2.
 
+IOS-WK-83 / AGC-361: Move an isolated iPad page to a new scene. Move a settled isolated page to a fresh scene, then traverse Back, follow a link and close the destination; keep the other page. Verify refusal during downloads and capture on hardware.
+
 IOS-WK-82 / AGC-360: Opt-in iPad window connections. With a floating regular window, request another, load a distinct site, enter private mode only there, close via UIKit and edit the original. Verify native input, URL, stale connection and WebKit ownership separately. Test suspension and external displays on hardware.
 
 IOS-WK-81 / AGC-357: Modal accessibility isolation. Check that the underlying web document is absent from the active sheet hierarchy, then readable after dismissal. Verify two-finger escape and spoken focus separately.

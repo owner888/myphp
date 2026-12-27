@@ -85,7 +85,7 @@ final class WebView
      * is, its document, history, scroll and what is typed in it, not loaded again. $window's view places it from its next
      * frame, hidden until then; the window it was in no longer does. Its page's window(), and CallContext::window() of
      * the calls from it, become $window. $window must show native UI and be open, as for Window::newWebView, and the web
-     * view's own window not be closing; where the system shows one window (iOS, Android) it throws Platform\Unsupported.
+     * view's own window not be closing; on iPad only idle isolated pages can move between live scenes; Android throws Platform\Unsupported.
      *
      *     $tab->moveTo($otherWindow); // the page shows there, where its view places it
      */

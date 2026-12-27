@@ -186,7 +186,7 @@
         "src/UIApplication.php": "4254003eda8b3f11b1a391bbf9005cea8e12cb31a610bc3eaa1660369b19d8cc",
         "src/UIBackgroundTaskIdentifier.php": "109408f5acfed89c91848b687449a89979c4eeb46cc2ebf0fe64ffcacabf03df",
         "src/WebEngine.php": "df89c680666df0eadf50908b475075855c1030f07acf852cac5ce125ea7282bb",
-        "src/WebView.php": "091e46f852e7fb0cbfa8a1ad602a303dae4edc6413b019bf5fde355c769a09d4",
+        "src/WebView.php": "7f3a708725196209159756a1c960747b5a708cc7435bbcb01f01ce5e68456e94",
         "src/Window.php": "f0379915edda7b3915ce4d3a9e4284c2747708742199a75aeda4f746588e665d",
         "src/WindowOptions.php": "3369b12fa11a1f05c290b0d659ac32bc6845e9c7c9c0e8c215a801429390b4ad",
         "src/autoload.php": "a9d45ab06e13b5d0394ac68e42fc9b940bda47b4efe8aa5195128cfb67065903"

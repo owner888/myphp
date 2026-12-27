@@ -10452,6 +10452,10 @@ policy: test the predicate separately and still require real redirect and
 attachment checks before qualifying websites. No app bundle or TLS trust
 exceptions are part of the test.
 
+## Move an isolated iPad page to a new scene (IOS-WK-83)
+
+Correlate a connection with a one-shot value via a non-indexed, non-Handoff NSUserActivity. No page state or URL in the activity. Validate the live window and document before synchronously reparenting the complete history viewport on the main thread. Clear stale input regions and permission context; do not rebuild the page or change its store. Route future page events to the new host, and ignore old placement work after a move.
+
 ## Opt-in iPad window connections (IOS-WK-82)
 
 Keep one PHP executor and display clock, not one global Metal surface. Main-thread callbacks use their own connection; asynchronous writes capture the initiating host. Route page events by page ID, gate accessibility and native holes by attached UIWindow. Disconnect invalidates drop revisions and detaches a single PHP window. Application activity is aggregate, while individual resign and URL decisions are per connection. Apps not registering the window factory retain the ordinary one-window contract. This changes launcher symbols, not PHP Embed flags, runtime binaries or minimum OS.

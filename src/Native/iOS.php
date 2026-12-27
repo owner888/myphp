@@ -36,16 +36,19 @@ final class iOS
         return $item !== '' && !str_contains($item, "\0") && self::ffi()->myphp_ios_share($item) === 1;
     }
 
-    /** Install after startup preparation. Connect receives a transient id and UIKit session identifier and builds one Window synchronously. */
+    /** Install after startup preparation. Connect receives a transient id, UIKit session identifier and untrusted request ticket and builds one Window synchronously. */
     public static function windows(\Closure $connect, \Closure $resign, \Closure $openURL): void
     {
         \MyPHP\Platform\iOS\Backend::windows($connect, $resign, $openURL);
     }
 
     /** Request a new UIKit session. A request is not a connection. */
-    public static function openWindow(): bool
+    public static function openWindow(string $ticket = ''): bool
     {
-        return self::ffi()->myphp_ios_open_scene() === 1;
+        if ($ticket !== '' && !preg_match('/\A[a-f0-9]{32}\z/', $ticket)) {
+            throw new \InvalidArgumentException('Use a random 16-byte lowercase hex window ticket');
+        }
+        return self::ffi()->myphp_ios_open_scene($ticket) === 1;
     }
 
     public static function ffi(): FFI
@@ -91,7 +94,9 @@ final class iOS
             const char *myphp_ios_scene_session(void);
             int myphp_ios_scene_resigned(void);
             int myphp_ios_multiple_scenes(void);
-            int myphp_ios_open_scene(void);
+            int myphp_ios_open_scene(const char *ticket);
+            const char *myphp_ios_scene_request(void);
+            int myphp_ios_move_page(int page_id, int from, int to);
             void* myphp_ios_get_view(void);
             void myphp_ios_request_render(void);
             int myphp_ios_take_needs_render(void);

@@ -51,6 +51,7 @@ typedef struct {
 @interface MyphpSceneHost : NSObject {
 @public
     int token;
+    NSString *request;
     BOOL active, foreground, resigned;
     MyphpTouchEvent touch_queue[TOUCH_QUEUE_SIZE];
     int touch_head;
@@ -157,16 +158,34 @@ int myphp_ios_scene_active(void) {
 
 int myphp_ios_multiple_scenes(void) { return UIApplication.sharedApplication.supportsMultipleScenes; }
 
-int myphp_ios_open_scene(void) {
+static NSString *scene_activity(void) {
+    return [NSBundle.mainBundle.bundleIdentifier stringByAppendingString:@".new-window"];
+}
+
+const char *myphp_ios_scene_request(void) {
+    return (current_host()->request ?: @"").UTF8String;
+}
+
+int myphp_ios_open_scene(const char *ticket) {
     UIApplication *app = UIApplication.sharedApplication;
     if (!app.supportsMultipleScenes || !current_host()->active) return 0;
     void (^failed)(NSError *) = ^(NSError *error) {
         os_log_error(OS_LOG_DEFAULT, "Scene activation failed (%ld)", (long)error.code);
     };
+    NSUserActivity *activity = nil;
+    if (ticket && *ticket) {
+        activity = [[NSUserActivity alloc] initWithActivityType:scene_activity()];
+        activity.eligibleForHandoff = NO;
+        activity.eligibleForSearch = NO;
+        activity.eligibleForPublicIndexing = NO;
+        activity.userInfo = @{@"request": @(ticket)};
+    }
     if (@available(iOS 17.0, *)) {
-        [app activateSceneSessionForRequest:[UISceneSessionActivationRequest request] errorHandler:failed];
+        UISceneSessionActivationRequest *request = [UISceneSessionActivationRequest request];
+        request.userActivity = activity;
+        [app activateSceneSessionForRequest:request errorHandler:failed];
     } else {
-        [app requestSceneSessionActivation:nil userActivity:nil options:nil errorHandler:failed];
+        [app requestSceneSessionActivation:nil userActivity:activity options:nil errorHandler:failed];
     }
     return 1;
 }
@@ -1878,6 +1897,38 @@ static BOOL web_takes_point(NSData *regions, CGPoint point) {
     return YES;
 }
 
+// Synchronous on the UI thread. Validate both endpoints before modifying either.
+// Keep the original WKWebView, website data store, delegates and history viewport.
+int myphp_ios_move_page(int page_id, int from, int to) {
+    MyphpSceneHost *source = scene_hosts[@(from)], *target = scene_hosts[@(to)];
+    if (!source || !target || source == target || !source->window || !target->window ||
+        !target->view.superview || target->window.rootViewController.presentedViewController ||
+        source->window.rootViewController.presentedViewController) return 0;
+    WKWebView *view = g_webviews[@(page_id)];
+    MyphpWebNavigation *nav = g_navigation[@(page_id)];
+    UIView *surface = nav.historyViewport ?: view;
+    if (!view || !nav.isolated || nav.terminated || nav.stopped || nav.pending || nav.provisional ||
+        nav.starting || nav.repost || nav.upload || nav.download || nav.printer || nav.popup ||
+        nav.mediaPrompts || nav.historyCard || nav.swipeNavigation || nav.waitingScroll ||
+        view.hidden || view.loading || view.window != source->window || surface.superview != source->view.superview ||
+        !nav.committed || ![nav.committed isEqual:view.URL] ||
+        view.cameraCaptureState != WKMediaCaptureStateNone || view.microphoneCaptureState != WKMediaCaptureStateNone)
+        return 0;
+    [view endEditing:YES];
+    [nav resetMedia];
+    [nav stopFind];
+    [nav cancelHistorySwipe];
+    [g_web_input removeObjectForKey:@(page_id)];
+    surface.hidden = YES;
+    view.hidden = YES;
+    target->view.opaque = NO;
+    target->view.backgroundColor = UIColor.clearColor;
+    [target->view.superview insertSubview:surface belowSubview:target->view];
+    update_host(source);
+    update_host(target);
+    return 1;
+}
+
 void myphp_ios_place_web_view(int page_id, float x, float y, float w, float h, int visible) {
     MyphpSceneHost *host = current_host();
     dispatch_async(dispatch_get_main_queue(), ^{
@@ -1885,6 +1936,7 @@ void myphp_ios_place_web_view(int page_id, float x, float y, float w, float h, i
         if (wv) {
             MyphpWebNavigation *nav = g_navigation[@(page_id)];
             UIView *surface = nav.historyViewport ?: wv;
+            if (host->token && (!host->window || surface.superview != host->view.superview)) return;
             if (!visible || w <= 0 || h <= 0) {
                 [nav cancelHistorySwipe];
                 surface.hidden = YES;
@@ -3387,6 +3439,13 @@ void myphp_ios_command_letters(const char *letters) {
     MyphpSceneHost *host = [MyphpSceneHost new];
     self.host = host;
     host->token = ++serial;
+    if (connectionOptions.userActivities.count == 1 && !connectionOptions.URLContexts.count) {
+        NSUserActivity *activity = connectionOptions.userActivities.anyObject;
+        id request = activity.userInfo[@"request"];
+        if ([activity.activityType isEqual:scene_activity()] && !activity.webpageURL &&
+            [request isKindOfClass:NSString.class] && [request length] == 32)
+            host->request = [request copy];
+    }
     host->autocapitalization = UITextAutocapitalizationTypeSentences;
     scene_hosts[@(serial)] = host;
     if (scene_hosts.count == 1) selected_host = host;

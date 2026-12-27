@@ -130,7 +130,7 @@ final class Backend implements Platform\Backend
         foreach ($slots as $id => $_) {
             $f->myphp_ios_select_scene($id);
             if (!Window::instance() && self::$connect !== null) {
-                (self::$connect)($id, $f->myphp_ios_scene_session());
+                (self::$connect)($id, $f->myphp_ios_scene_session(), $f->myphp_ios_scene_request());
             }
             Window::instance()?->pollEvents();
             if (self::$resign && $f->myphp_ios_scene_resigned()) {
