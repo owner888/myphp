@@ -50,7 +50,7 @@ use RuntimeException;
  * blockedLink(string $url, bool $newWindow) reports an already refused
  * HTTPS link. Even scripted clicks can trigger it. Require user review.
  * linkAction(string $url, string $action) reports a selected native iOS link menu command
- * (open, new, background or copy). Check the destination and selected tab before acting.
+ * (open, new, background, copy or download). Check the destination and selected tab before acting.
  * downloadLink(string $url) reports a cancelled same-origin download link.
  * downloadExported(string $result, ...$details) reports saved, deferred, cancel or fail on iOS.
  * A saved export also supplies a generated basename and byte count, never a destination path.
@@ -1172,7 +1172,7 @@ final class Page
      * Downloads $url, an HTTP or HTTPS address, with the page's own session (its profile, cookies and proxy), as a
      * click on Save Link in its context menu does: 'willDownload' then asks where to save it and 'downloadProgress'
      * follows it. For a button of the app's that saves what the page shows, as a PDF. Throws when the page has no
-     * 'willDownload' listener, or is closing. On isolated iOS WebKit, use only to confirm the current downloadLink
+     * 'willDownload' listener, or is closing. On isolated iOS WebKit, use only to confirm the current downloadLink or download menu selection
      * after an explicit user action. Files handles export; downloadExported reports the result instead.
      */
     public function downloadURL(string $url): void
@@ -1331,13 +1331,18 @@ final class Page
     }
 
     /** Isolated iOS: opt into a host-owned HTTPS link menu with localized labels. Selection only emits linkAction. */
-    public function setLinkMenu(string $open, string $newTab, string $background, string $copy): bool
-    {
+    public function setLinkMenu(
+        string $open,
+        string $newTab,
+        string $background,
+        string $copy,
+        ?string $download = null,
+    ): bool {
         return (
             !$this->destroyed
             && $this->untrusted
             && $this->web instanceof Platform\iOS\Page
-            && $this->web->setLinkMenu($open, $newTab, $background, $copy)
+            && $this->web->setLinkMenu($open, $newTab, $background, $copy, $download)
         );
     }
 

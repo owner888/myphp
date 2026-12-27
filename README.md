@@ -65,6 +65,7 @@ The document follows the drag without page snapshots. Optional `swipeNavigationH
 On isolated iOS pages `Page::setLinkMenu()` enables explicit link commands, delivered by `linkAction`, not a page bridge.
 
 `Page::popupContext()` and `allowNextSameOriginPopup()` scope an explicit iOS 27+ popup choice to one secure document.
+`Page::setLinkMenu()` accepts an optional download label on isolated iOS views.
 `PageOptions::$allowsSameOriginDownloadRedirects` permits up to three same-origin HTTPS GET hops on a new iOS file export.
 `PageOptions::$allowsCrossOriginFrames` opts isolated iOS views into HTTPS GET embeds. Supply restrictive content rules.
 `PageOptions::$allowsFormReturn` separately enables a narrowly scoped server GET return from a same-origin form on iOS 27+.

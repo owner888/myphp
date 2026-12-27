@@ -145,6 +145,7 @@ int myphp_ios_poll_memory_warning(void);
             int myphp_ios_popup_context(int page_id, const char *url);
             int myphp_ios_allow_popup(int page_id, int context);
             void myphp_ios_content_modes(int page_id, const char *modes);
+            void myphp_ios_link_download_label(int page_id, const char *label);
             void myphp_ios_link_menu(int page_id, const char *open, const char *new_tab, const char *background, const char *copy);
             void myphp_ios_repost_prompt(int page_id, const char *message, const char *cancel, const char *send);
             void myphp_ios_export_download(int page_id, const char *target);

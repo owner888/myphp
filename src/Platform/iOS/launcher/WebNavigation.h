@@ -535,7 +535,7 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
 - (BOOL)canShowLinkMenu:(WKWebView *)view {
     // Like blockedLink, this is a URL action, not a permission, export or
     // assertion of trust. A cached HTTPS page may have no serverTrust.
-    return self.linkLabels.count == 4 && self.isolated && self.send && view && view == self.mediaView
+    return (self.linkLabels.count == 4 || self.linkLabels.count == 5) && self.isolated && self.send && view && view == self.mediaView
         && !self.terminated && !self.pending && !self.starting && !self.provisional && !self.stopped
         && !self.repost && !self.upload && !self.historyCard && !view.loading && !view.hidden
         && view.window.isKeyWindow && view.window.windowScene
@@ -560,16 +560,23 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
                 || ticket != owner.ticket || ![source isEqual:owner.address]
                 || !web_https(url) || url.absoluteString.length > 4096 || url.host.length > 32
                 || (url.port && url.port.integerValue != 443)) return nil;
-            NSArray *commands = @[@"open", @"new", @"background", @"copy"];
-            NSArray *symbols = @[@"arrow.right", @"plus.square", @"square.on.square", @"link"];
+            NSArray *commands = @[@"open", @"new", @"background", @"copy", @"download"];
+            NSArray *symbols = @[@"arrow.right", @"plus.square", @"square.on.square", @"link", @"arrow.down.circle"];
             NSMutableArray *items = [NSMutableArray array];
-            for (NSUInteger i = 0; i < commands.count; ++i) {
+            for (NSUInteger i = 0; i < owner.linkLabels.count; ++i) {
+                if (i == 4 && (![owner secureFileContext:weakView] || owner.download
+                    || !web_origin(url, owner.committed))) continue;
                 NSString *command = commands[i];
                 [items addObject:[UIAction actionWithTitle:owner.linkLabels[i]
                     image:[UIImage systemImageNamed:symbols[i]] identifier:nil handler:^(UIAction *action) {
                         MyphpWebNavigation *nav = weak;
                         if (generation != nav.linkGeneration || ticket != nav.ticket
                             || ![source isEqual:nav.address] || ![nav canShowLinkMenu:weakView]) return;
+                        if ([command isEqual:@"download"]) {
+                            if (nav.linkLabels.count != 5 || ![nav secureFileContext:weakView] || nav.download
+                                || !web_origin(url, nav.committed)) return;
+                            nav.downloadOffer = url;
+                        }
                         ++nav.linkGeneration;
                         nav.send(@[@"linkAction", source, url.absoluteString, command]);
                     }]];

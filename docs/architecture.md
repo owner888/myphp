@@ -10452,6 +10452,14 @@ policy: test the predicate separately and still require real redirect and
 attachment checks before qualifying websites. No app bundle or TLS trust
 exceptions are part of the test.
 
+## Explicit link menu downloads (IOS-WK-70)
+
+An optional fifth label exposes a native selection, never a fetch.
+Check the offer, page generation, navigation ticket, secure foreground
+document and same-origin rule at selection. Only the exact URL may
+subsequently be used by the normal single-consumption download path.
+No navigation, speculative request, new storage or permission policy.
+
 ## Same-origin download hops (IOS-WK-69)
 
 Keep the original target for authorization and a separate last approved

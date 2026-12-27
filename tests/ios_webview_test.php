@@ -171,6 +171,8 @@ try {
         check(!$page->setWebsiteContentModes($invalid), 'reject invalid host, mode or oversized map before FFI');
     }
     check(!$frontend->setLinkMenu('A', 'B', 'C', 'D'), 'link actions are isolated only');
+    check(!$page->setLinkMenu('Open', 'New', 'Back', 'Copy', 'Copy'), 'download choice needs a separate label');
+    check(!$page->setLinkMenu('Open', 'New', 'Back', 'Copy', "Save\0"), 'no truncated download label');
     check(!$page->setLinkMenu('Open', 'New', 'New ', 'Copy'), 'no duplicate link action labels');
     check(!$page->setLinkMenu('Open', 'New', "A\0B", 'Copy'), 'no truncated link labels');
     $hop = 'https://example.invalid/final';

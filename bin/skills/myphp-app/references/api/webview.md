@@ -159,7 +159,7 @@ The web page a window shows: what it loads, the scripts it runs, its developer t
 - `public function setContentRules(?ContentRules ...$rules): void;`
 - `public function setFileSelectionHandler(?Closure $fn): void;`
 - `public function setFormResubmissionPrompt(string $message, string $cancel, string $send): bool;` — Isolated iOS: ask before WebKit resends a POST. Without a prompt resubmissions are refused.
-- `public function setLinkMenu(string $open, string $newTab, string $background, string $copy): bool;` — Isolated iOS: opt into a host-owned HTTPS link menu with localized labels. Selection only emits linkAction.
+- `public function setLinkMenu( string $open, string $newTab, string $background, string $copy, ?string $download = null, ): bool;` — Isolated iOS: opt into a host-owned HTTPS link menu with localized labels. Selection only emits linkAction.
 - `public function setManagePasswordsHandler(?Closure $fn): void;` — Receives Chromium's "Manage passwords..." action from the native autofill popup. The handler receives the current page URL. No-op on non-Chromium engines.
 - `public function setMediaCapturePrompts(int $context, bool $camera, bool $microphone): bool;` — After explicit user action, change Block to Ask (or back) on the current document. Use the context from mediaCapturePrompts(); false if unsupported or stale.
 - `public function setPasswordPromptHandler(?Closure $fn): void;`

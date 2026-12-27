@@ -1379,10 +1379,21 @@ void myphp_ios_link_menu(int page_id, const char *open, const char *new_tab, con
     dispatch_async(dispatch_get_main_queue(), ^{
         MyphpWebNavigation *nav = g_navigation[@(page_id)];
         if (!nav.isolated) return;
+        ++nav.linkGeneration;
         nav.linkLabels = labels;
         // WebKit only asks its public context-menu delegate with this
         // interaction enabled. That delegate supplies no preview provider.
         nav.mediaView.allowsLinkPreview = YES;
+    });
+}
+
+void myphp_ios_link_download_label(int page_id, const char *label) {
+    NSString *title = @(label);
+    dispatch_async(dispatch_get_main_queue(), ^{
+        MyphpWebNavigation *nav = g_navigation[@(page_id)];
+        if (!nav.isolated || nav.linkLabels.count != 4) return;
+        ++nav.linkGeneration;
+        nav.linkLabels = [nav.linkLabels arrayByAddingObject:title];
     });
 }
 

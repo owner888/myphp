@@ -226,7 +226,7 @@ final class Page implements Platform\Page
                     && is_string($event[2] ?? null)
                     && strlen($event[2]) <= 4096
                     && str_starts_with($event[2], 'https://')
-                    && in_array($event[3] ?? null, ['open', 'new', 'background', 'copy'], true)
+                    && in_array($event[3] ?? null, ['open', 'new', 'background', 'copy', 'download'], true)
                 ) {
                     $page->onLinkAction?->__invoke($event[2], $event[3]);
                 }
@@ -451,12 +451,20 @@ final class Page implements Platform\Page
         return true;
     }
 
-    public function setLinkMenu(string $open, string $newTab, string $background, string $copy): bool
-    {
+    public function setLinkMenu(
+        string $open,
+        string $newTab,
+        string $background,
+        string $copy,
+        ?string $download = null,
+    ): bool {
         if (!$this->isolated || $this->closed) {
             return false;
         }
         $labels = [$open, $newTab, $background, $copy];
+        if ($download !== null) {
+            $labels[] = $download;
+        }
         foreach ($labels as $label) {
             if (
                 trim($label) === ''
@@ -467,10 +475,13 @@ final class Page implements Platform\Page
                 return false;
             }
         }
-        if (count(array_unique(array_map('trim', $labels))) !== 4) {
+        if (count(array_unique(array_map('trim', $labels))) !== count($labels)) {
             return false;
         }
-        iOS::ffi()->myphp_ios_link_menu($this->id, ...$labels);
+        iOS::ffi()->myphp_ios_link_menu($this->id, $open, $newTab, $background, $copy);
+        if ($download !== null) {
+            iOS::ffi()->myphp_ios_link_download_label($this->id, $download);
+        }
         return true;
     }
 
