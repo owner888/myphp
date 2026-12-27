@@ -168,6 +168,26 @@ int main(int argc, char **argv) { @autoreleasepool {
         first.refusesReturn = NO;
     }
     puts("PASS: provider-local POST, default refusal, foreign target and 307 refusal, identity-gated 303 return");
+    NSURL *frames = [NSURL URLWithString:@"/frames" relativeToURL:url].absoluteURL;
+    [first visit:frames title:@"Parent"];
+    first.allowsCrossOriginFrames = YES;
+    [first visit:frames title:@"Parent"];
+    __block BOOL framed = NO;
+    [first.view evaluateJavaScript:@"[frames.length,document.querySelector('iframe').contentDocument===null,document.body.dataset.child || 'none']"
+        completionHandler:^(id result, NSError *error) {
+            check(!error && [result isEqual:@[@1, @YES, web_ios26() ? @"none" : @"isolated"]], @"child origin, script and bridge isolation");
+            framed = YES;
+        }];
+    until(^BOOL{ return framed; }, @"child frame");
+    int before = first.denials;
+    [first.view evaluateJavaScript:@"const f=document.querySelector('iframe'); f.name='receiver';"
+        "const form=document.createElement('form'); form.target='receiver'; form.method='POST';"
+        "form.action=f.src; document.body.append(form); form.submit()" completionHandler:^(id result, NSError *error) {
+            check(!error, @"frame form submission");
+        }];
+    until(^BOOL{ return first.denials > before; }, @"foreign child POST denied");
+    check([first.view.URL isEqual:frames] && [first.committed isEqual:frames], @"no child main commit");
+    puts("PASS: opt-in foreign GET frame, parent identity, script policy and isolation");
     for (AccountPage *page in @[first, second, separate]) [page detach:page.view];
     puts("PASS: loopback sign-in, failed attempt, form POST/303, HttpOnly across tabs, isolated store, logout and foreign form refusal");
     return 0;

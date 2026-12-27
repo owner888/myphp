@@ -10452,6 +10452,13 @@ policy: test the predicate separately and still require real redirect and
 attachment checks before qualifying websites. No app bundle or TLS trust
 exceptions are part of the test.
 
+## Cross-origin frame documents (IOS-WK-68)
+
+Use the native action and response frame flags, independently from top
+navigation. Allow only bodyless HTTPS GETs to a foreign frame. Reject
+child-initiated top loads and retain the configured website data store,
+content rules, script and permission policies. No PHP per-resource calls.
+
 ## Provider-local form and a single return (IOS-WK-67)
 
 A host command ending one origin away may remember its initial origin

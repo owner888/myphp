@@ -100,6 +100,23 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_GET(self):
+        if self.path in ('/frames', '/foreign-child'):
+            requests.append((self.server.server_port, self.path))
+            if self.path == '/frames':
+                body = (f'<!doctype html><title>Parent</title><body><script>onmessage=e=>{{'
+                        f'if (e.origin==="http://127.0.0.1:{b}") document.body.dataset.child=e.data'
+                        f'}}</script><iframe name="receiver" src="http://127.0.0.1:{b}/foreign-child"></iframe>').encode()
+            else:
+                body = (b'<!doctype html><title>Child</title><p>Frame</p><script>'
+                        b'if (!window.myphp && !window.webkit?.messageHandlers?.myphp) '
+                        b'parent.postMessage("isolated","*")</script>')
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/html')
+            self.send_header('Cache-Control', 'no-store')
+            self.send_header('Content-Length', str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if self.path.startswith('/form/') and self.server.server_port == a:
             requests.append((a, self.path))
             self.send_response(302)
@@ -436,6 +453,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as origin, ThreadingHTTPServ
         if allowed:
             flows += [(a, '/callback'), (a, '/account', True)]
         flows.append((a, '/account', allowed))
+    flows += [(a, '/frames'), (a, '/frames'), (b, '/foreign-child')]
     if requests != [(a, '/account', False), (a, '/sign-in', False), (a, '/sign-in', False), (a, '/sign-in', False),
                     (a, '/account', True), (a, '/account', True), (a, '/account', False),
                     (a, '/sign-out', True), (a, '/account', False), (a, '/account', False)] + flows:

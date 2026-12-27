@@ -1417,6 +1417,12 @@ void myphp_ios_enable_history_swipes(int page_id) {
     });
 }
 
+void myphp_ios_allow_cross_frames(int page_id) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        g_navigation[@(page_id)].allowsCrossOriginFrames = YES;
+    });
+}
+
 void myphp_ios_allow_form_return(int page_id) {
     dispatch_async(dispatch_get_main_queue(), ^{
         g_navigation[@(page_id)].allowsFormReturn = YES;

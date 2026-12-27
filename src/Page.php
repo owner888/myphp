@@ -270,6 +270,7 @@ final class Page
                         swipeNavigationHost: $o->swipeNavigationHost,
                         allowsCrossOriginRedirects: $o->allowsCrossOriginRedirects,
                         allowsFormReturn: $o->allowsFormReturn,
+                        allowsCrossOriginFrames: $o->allowsCrossOriginFrames,
                     );
                 } catch (\Throwable $error) {
                     $this->session?->detach();

@@ -36,6 +36,7 @@ typedef struct {
 @property(nonatomic, weak) WKNavigation *redirectCommand;
 @property(nonatomic) NSUInteger originChanges;
 @property(nonatomic) BOOL allowsFormReturn;
+@property(nonatomic) BOOL allowsCrossOriginFrames;
 @property(nonatomic, copy) NSURL *entryOrigin;
 @property(nonatomic, copy) NSURL *returnOrigin;
 @property(nonatomic, weak) WKNavigation *returnCommand;
@@ -1114,8 +1115,24 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
         return;
     }
 #endif
+    if (self.allowsCrossOriginFrames && action.targetFrame.mainFrame && action.sourceFrame
+        && !action.sourceFrame.mainFrame) {
+        reply(WKNavigationActionPolicyCancel);
+        return;
+    }
     if (!action.targetFrame.mainFrame) {
-        reply(web_origin(url, self.committed) ? WKNavigationActionPolicyAllow : WKNavigationActionPolicyCancel);
+        BOOL allow = web_origin(url, self.committed);
+        if (self.allowsCrossOriginFrames && self.isolated && web_https(self.committed)) {
+            // A foreign child must not be able to POST back to the parent
+            // simply because the destination matches the committed origin.
+            WKSecurityOrigin *source = action.sourceFrame.securityOrigin;
+            BOOL local = [source.protocol isEqual:self.committed.scheme] && [source.host isEqual:self.committed.host]
+                && source.port == self.committed.port.integerValue;
+            BOOL read = web_https(url) && [action.request.HTTPMethod isEqual:@"GET"]
+                && !action.request.HTTPBody && !action.request.HTTPBodyStream;
+            allow = read || (allow && local);
+        }
+        reply(allow ? WKNavigationActionPolicyAllow : WKNavigationActionPolicyCancel);
         return;
     }
     WKNavigation *navigation = nil;
@@ -1243,6 +1260,8 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
         reply(WKNavigationResponsePolicyCancel);
         return;
     }
+    if (!response.forMainFrame && self.isolated && self.allowsCrossOriginFrames
+        && web_https(self.committed) && web_https(r.URL)) origin = r.URL;
     BOOL allow = web_response(r, response.canShowMIMEType, origin);
     WKNavigation *navigation = self.provisional;
 #if (__IPHONE_OS_VERSION_MAX_ALLOWED >= 270000) || (__MAC_OS_X_VERSION_MAX_ALLOWED >= 270000)

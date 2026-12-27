@@ -92,5 +92,7 @@ final class PageOptions
         public bool $allowsCrossOriginRedirects = false,
         /** Isolated iOS 27+ only: allow a provider's own form to redirect by GET back to the direct load's origin. Requires allowsCrossOriginRedirects. */
         public bool $allowsFormReturn = false,
+        /** Isolated iOS only: allow cross-origin HTTPS GET subframes, never subframe navigation of the top page. */
+        public bool $allowsCrossOriginFrames = false,
     ) {}
 }
