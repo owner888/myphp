@@ -2360,8 +2360,16 @@ $detentApp->open = true;
 $settle();
 $settle();
 $up = $sheetTop();
+$h->rt->accessibilityOn();
+$h->frame();
+$hasDialog = static fn() => array_any(
+    $h->rt->accessTree->nodes,
+    static fn($node) => $node->role === \MyPHP\UI\Role::DIALOG,
+);
+check($hasDialog(), 'a presented sheet owns accessibility');
 $detentApp->open = false;
 $h->frame();
+check(!$hasDialog(), 'a dismissing sheet immediately releases accessibility');
 usleep(100_000);
 $h->frame();
 $goingDown = $sheetTop();

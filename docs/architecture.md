@@ -10452,6 +10452,10 @@ policy: test the predicate separately and still require real redirect and
 attachment checks before qualifying websites. No app bundle or TLS trust
 exceptions are part of the test.
 
+## Modal accessibility isolation (IOS-WK-81)
+
+Use the existing AccessElements top dialog or menu identity. Once dismissed, a mobile sheet can still animate below the screen. Hide that outgoing subtree from accessibility at the same point it stops taking input. Do not navigate the page or inject JavaScript to isolate the accessibility tree. No bundled PHP binary changes.
+
 ## Copy drops on iPad (IOS-WK-80)
 
 Use UIDropInteraction on the existing Metal view, not on the WKWebView. Only fetch bytes on performDrop. Copy one URL or bounded regular UTF-8 text representation. Reject stale region revisions and inactive contexts. Do not publish temporary file paths. No bundled PHP change.

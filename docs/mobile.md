@@ -239,6 +239,8 @@ On iPadOS 13.4+ the Metal surface routes indirect pointer hover and continuous o
 
 Use `dropDestination(for: new \MyPHP\Transfer\DropOptions([\MyPHP\Transfer\Format::URI_LIST, \MyPHP\Transfer\Format::TEXT]), action: ...)` on a visible native iOS control. One copy only: HTTP(S) URL or a UTF-8 plain text provider up to 16 KiB. No file paths, HTML, drag source, hover feedback or privileged meaning. Review before use. Rebuild the launcher and PHP together.
 
+On iOS, a declarative dialog or menu on top temporarily excludes the underlying WKWebView from the accessibility traversal. Keep action labels and values meaningful; test dismissal and focus with VoiceOver. Rebuild the launcher.
+
 ## Embedded WKWebView on iOS and iPadOS
 
 Keep the `WebView` in state. `goBack()`, `goForward()`, `reload()`,

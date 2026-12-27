@@ -447,6 +447,11 @@ use MyPHP\UI\{Content, TextState};
         && str_contains($mainM, '@[g_view, g_over_view]'),
         'paused Metal views update both direct-draw layers on UIKit relayout',
     );
+    check(
+        str_contains($mainM, 'if (g_access_top) return g_access_list')
+        && strpos($mainM, 'if (g_access_top) return g_access_list') < strpos($mainM, '[all addObject:web]'),
+        'modal accessibility scope excludes underlying WebKit pages',
+    );
     $iosBackendSrc = (string) file_get_contents(__DIR__ . '/../src/Platform/iOS/Backend.php');
     check(
         str_contains($mainM, 'applicationDidReceiveMemoryWarning:')

@@ -7,6 +7,10 @@ not that a person sees or hears the right thing. Each check says how to
 run it and what should happen; tick it once it does, or note what did
 instead.
 
+## Modal accessibility isolation (IOS-WK-81)
+
+Check that the underlying web document is absent from the active sheet hierarchy, then readable after dismissal. Verify two-finger escape and spoken focus separately.
+
 ## Copy drops on iPad (IOS-WK-80)
 
 Drag a single link and selected text to a matching field. Reject a disabled region, backgrounded transfer and oversized text. Test real external providers separately.

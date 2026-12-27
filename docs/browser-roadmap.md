@@ -203,6 +203,8 @@ UI-DRAG-01 / AGC-271: Use the final tracked lift position on touch releases, not
 UI-POPOVER-01 / AGC-267: in-window touch popover; verified opening,
 outside dismissal and private workspace round-trip on 26.0 and 27.2.
 
+IOS-WK-81 / AGC-357: Modal accessibility isolation. Check that the underlying web document is absent from the active sheet hierarchy, then readable after dismissal. Verify two-finger escape and spoken focus separately.
+
 IOS-WK-80 / AGC-356: Copy drops on iPad. Drag a single link and selected text to a matching field. Reject a disabled region, backgrounded transfer and oversized text. Test real external providers separately.
 
 IOS-WK-79 / AGC-355: Indirect input over native controls. Hover and click in the toolbar, scroll the middle of a long sheet and confirm no selection. Reorder a row by touch. Exercise a physical wheel and two-finger momentum separately.

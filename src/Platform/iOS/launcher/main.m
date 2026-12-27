@@ -2993,6 +2993,8 @@ static void push_access_action(int64_t node, int action, int index) {
 - (BOOL)isAccessibilityElement { return NO; }
 - (NSArray *)accessibilityElements {
     if (!g_access_asked) { g_access_asked = 1; request_update(); } // PHP starts describing its frames
+    // A dialog or menu makes the underlying page inert just like the PHP controls.
+    if (g_access_top) return g_access_list ?: @[];
     NSMutableArray *all = [NSMutableArray arrayWithArray:g_access_list ?: @[]];
     for (WKWebView *web in g_webviews.allValues) { if (!web.hidden) { [all addObject:web]; } } // a page's own elements, after the view's
     return all;

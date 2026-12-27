@@ -799,7 +799,8 @@ trait ContextMobile
                 $back->block();
             } else {
                 $back->passThrough();
-            } // going down, the window under it takes the pointer again
+                $back->accessHidden = true;
+            } // going down, the window under it takes the pointer and accessibility focus again
             $large = max(120.0, $this->height - $this->windowSafeArea[0] - 10 - ($detents === [] ? $kbd : 0.0));
             $panel = $this->column(0, 0)->alignSelf(Node::STRETCH)->maxHeight($large)->role(Role::DIALOG);
             if ($cover) {
