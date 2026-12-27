@@ -832,6 +832,21 @@ final class Page implements Platform\Page
         );
     }
 
+    public function downloadCurrentPDF(string $confirmedURL): void
+    {
+        if (
+            !$this->isolated
+            || $this->closed
+            || $this->terminated
+            || $confirmedURL !== $this->url
+            || !str_starts_with($confirmedURL, 'https://')
+            || str_contains($confirmedURL, "\0")
+        ) {
+            throw new Platform\Unsupported('A current isolated PDF document is required');
+        }
+        iOS::ffi()->myphp_ios_save_pdf($this->id, $confirmedURL);
+    }
+
     public function downloadURL(string $url): void
     {
         if (

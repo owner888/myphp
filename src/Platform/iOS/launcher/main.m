@@ -1378,6 +1378,10 @@ int myphp_ios_control_download(int page_id, int identifier, int resume) {
     return [g_navigation[@(page_id)] controlTransfer:identifier resume:resume != 0 inView:g_webviews[@(page_id)]];
 }
 
+void myphp_ios_save_pdf(int page_id, const char *target) {
+    [g_navigation[@(page_id)] savePDF:@(target) inView:g_webviews[@(page_id)]];
+}
+
 void myphp_ios_export_download(int page_id, const char *target) {
     NSString *url = [NSString stringWithUTF8String:target];
     dispatch_async(dispatch_get_main_queue(), ^{

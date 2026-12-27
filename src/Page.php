@@ -1169,6 +1169,15 @@ final class Page
         }
     }
 
+    /** Explicit iOS Files export of a live inline PDF. Fetches a fresh copy; see downloadExported. */
+    public function downloadCurrentPDF(string $confirmedURL): void
+    {
+        if (!$this->web instanceof Platform\iOS\Page || $this->destroyed) {
+            throw new Platform\Unsupported('An isolated iOS PDF document is required');
+        }
+        $this->web->downloadCurrentPDF($confirmedURL);
+    }
+
     /**
      * Downloads $url, an HTTP or HTTPS address, with the page's own session (its profile, cookies and proxy), as a
      * click on Save Link in its context menu does: 'willDownload' then asks where to save it and 'downloadProgress'

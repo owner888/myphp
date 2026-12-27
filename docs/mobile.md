@@ -225,6 +225,8 @@ explicit `App::quit()` still ends the app; the next launch is a cold start.
 
 On iOS, `ShareLink($item)` in a view or menu presents UIKit activities, not a clipboard fallback. For a custom action, `MyPHP\Native\iOS::share($item)` reports presentation, not delivery. Share only intended public web links or plain text.
 
+On iOS call `$page->downloadCurrentPDF($confirmedURL)` only on explicit Save for the current isolated HTTPS PDF. This is a new same-address GET with PDF MIME required, not a cached byte copy. Observe `downloadExported` for the Files outcome.
+
 ## Embedded WKWebView on iOS and iPadOS
 
 Keep the `WebView` in state. `goBack()`, `goForward()`, `reload()`,

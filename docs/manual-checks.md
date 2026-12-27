@@ -7,6 +7,10 @@ not that a person sees or hears the right thing. Each check says how to
 run it and what should happen; tick it once it does, or note what did
 instead.
 
+## Current inline PDF export (IOS-WK-74)
+
+On iPad open a small HTTPS PDF and explicitly save it. Cancel Files and confirm the document stays open. Reject a different target and non-PDF responses.
+
 ## System share sheet (IOS-WK-73)
 
 Open Share on iPad, inspect the activity sheet and dismiss outside it without choosing a destination. Check a second modal is refused.

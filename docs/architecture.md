@@ -10452,6 +10452,10 @@ policy: test the predicate separately and still require real redirect and
 attachment checks before qualifying websites. No app bundle or TLS trust
 exceptions are part of the test.
 
+## Current inline PDF export (IOS-WK-74)
+
+Keep link offers separate. A matching main-frame navigation with PDF MIME marks the live document at commit, never a path suffix. The app must supply the exact address again; require key scene, server trust and no competing transfer. No redirect for this new request. The regular WebKit download limits and cleanup apply.
+
 ## System share sheet (IOS-WK-73)
 
 Use UIActivityViewController on the active main window. An explicit choice is required; only HTTP(S) URLs without credentials become URL items, all other strings remain text. Never coerce paths to file exports.

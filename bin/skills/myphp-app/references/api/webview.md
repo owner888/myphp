@@ -117,6 +117,7 @@ The web page a window shows: what it loads, the scripts it runs, its developer t
 - `public function cookiesSnapshot(): array;` — Returns the latest visited cookies snapshot for this page (Chromium).
 - `public function deferDownload(int $id): bool;` — Keep the latest paused iOS export in a named session for a new confirmed offer of the same URL. Wait for downloadExported('deferred').
 - `public function deleteCookie(string $url, string $name): bool;` — Deletes a single named cookie for $url in this page's RequestContext (Chromium).
+- `public function downloadCurrentPDF(string $confirmedURL): void;` — Explicit iOS Files export of a live inline PDF. Fetches a fresh copy; see downloadExported.
 - `public function downloadURL(string $url): void;`
 - `public function eval(string $code): mixed;`
 - `public function fetchCookies(string $url): bool;` — Starts an async cookie snapshot for $url in this page's RequestContext (Chromium).

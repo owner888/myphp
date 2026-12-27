@@ -227,6 +227,12 @@ try {
         $security->getArrayCopy(),
         'native security for the committed URL only',
     );
+    try {
+        $page->downloadCurrentPDF('https://other.invalid/out.pdf');
+        check(false, 'stale PDF cannot reach Files');
+    } catch (\MyPHP\Platform\Unsupported) {
+        check(true, 'stale PDF refused before native export');
+    }
     $exports = new \ArrayObject();
     foreach (['downloadLink', 'downloadExported'] as $name) {
         $page->on($name, static function (string $value) use ($exports): void {

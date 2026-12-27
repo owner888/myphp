@@ -39,6 +39,7 @@ static void (*web_continue_download)(MyphpWebDownload *);
 @property(nonatomic, copy) NSString *validator;
 @property(nonatomic, strong) NSData *expectedResponse;
 @property(nonatomic) BOOL retainingPrefix;
+@property(nonatomic) BOOL requiresPDF;
 @property(nonatomic, copy) NSString *mime;
 @property(nonatomic) long long offset;
 @property(nonatomic) BOOL paused;
@@ -315,7 +316,7 @@ static void (*web_continue_download)(MyphpWebDownload *);
           && [range isEqual:[NSString stringWithFormat:@"bytes %lld-%llu/%llu", self.offset, self.expected-1, self.expected]]
           && response.expectedContentLength == (long long)self.expected - self.offset
         : http.statusCode == 200 && !range;
-    if (!ext || !self.finish || !self.valid() || self.acceptingBytes || !validRange
+    if (!ext || (self.requiresPDF && ![ext isEqual:@"pdf"]) || !self.finish || !self.valid() || self.acceptingBytes || !validRange
         || ![response.URL isEqual:(self.redirected ?: self.target)] || ![response isKindOfClass:NSHTTPURLResponse.class]
         || response.expectedContentLength <= 0
         || (!resuming && (unsigned long long)response.expectedContentLength > web_export_limit - web_export_reserved)

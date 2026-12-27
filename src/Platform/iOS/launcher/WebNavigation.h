@@ -67,6 +67,8 @@ typedef struct {
 @property(nonatomic, strong) MyphpWebUpload *upload;
 @property(nonatomic, strong) MyphpWebDownload *download;
 @property(nonatomic, strong) NSURL *downloadOffer;
+@property(nonatomic, weak) WKNavigation *pdfResponse;
+@property(nonatomic) BOOL showingPDF;
 @property(nonatomic) NSUInteger iconGeneration;
 @property(nonatomic, strong) UIScrollView *waitingScroll;
 @property(nonatomic, copy) NSString *layoutKey;
@@ -643,6 +645,13 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
 - (void)downloadURL:(NSString *)target inView:(WKWebView *)view {
     NSURL *url = self.downloadOffer;
     self.downloadOffer = nil;
+    [self startExport:url target:target inView:view pdf:NO];
+}
+- (void)savePDF:(NSString *)target inView:(WKWebView *)view {
+    NSURL *url = self.showingPDF && [self.address isEqual:target] ? self.committed : nil;
+    [self startExport:url target:target inView:view pdf:YES];
+}
+- (void)startExport:(NSURL *)url target:(NSString *)target inView:(WKWebView *)view pdf:(BOOL)pdf {
     if (![target isEqual:url.absoluteString] || !web_origin(url, self.committed) || self.upload
         || self.download || ![self secureFileContext:view]) {
         if (self.send) self.send(@[@"export", @"fail"]);
@@ -650,7 +659,8 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
     }
     MyphpWebDownload *transfer = [self newTransfer];
     transfer.target = url;
-    if (self.allowsSameOriginDownloadRedirects) {
+    transfer.requiresPDF = pdf;
+    if (!pdf && self.allowsSameOriginDownloadRedirects) {
         transfer.canRedirect = ^BOOL(NSURL *next) { return web_origin(next, url); };
     }
     __weak MyphpWebNavigation *weak = self;
@@ -1287,6 +1297,11 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
         reply(WKNavigationResponsePolicyCancel);
         return;
     }
+#if TARGET_OS_IOS
+    if (response.forMainFrame && navigation && navigation == self.provisional) {
+        self.pdfResponse = allow && [r.MIMEType.lowercaseString isEqual:@"application/pdf"] ? navigation : nil;
+    }
+#endif
     if (!allow && response.forMainFrame) {
         // Cancellation can produce a second, generic interruption callback.
         [self retire:navigation];
@@ -1332,6 +1347,8 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
     self.active = navigation;
     self.committed = view.URL;
 #if TARGET_OS_IOS
+    self.showingPDF = navigation && self.pdfResponse == navigation;
+    self.pdfResponse = nil;
     if (navigation && navigation == self.swipeNavigation) [self revealHistoryPage];
     else [self cancelHistorySwipe];
     [self resetMedia];
