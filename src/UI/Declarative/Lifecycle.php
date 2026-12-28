@@ -6,7 +6,7 @@ namespace MyPHP\UI\Declarative;
 
 use Closure;
 use MyPHP\Native\ViewTask;
-use MyPHP\UI\{Context, Node};
+use MyPHP\UI\{Context, Node, Theme};
 use MyPHP\UI\Reactive\Observer;
 
 /**
@@ -26,6 +26,8 @@ final class Lifecycle
     private array $tasks = [];
     private array $receivers = [];
     public ?VideoPresentation $video = null;
+    public ?PopoverKept $popover = null;
+    private ?Theme $tintSource = null, $tinted = null;
     /** @var array<int, mixed> the values onChange() saw last, by its place among the view's */
     private array $seen = [];
     private bool $targeted = false;
@@ -70,6 +72,19 @@ final class Lifecycle
     {
         $rt = $c->runtime;
         return $rt === null ? null : ($rt->lifecycles[$id] ??= new self());
+    }
+
+    /** One derived theme per mounted TabView. The source can be edited in place. @internal */
+    public function tabTheme(Theme $source, int $accent): Theme
+    {
+        if ($this->tinted?->accent !== $accent || $this->tintSource != $source) {
+            $this->tintSource = clone $source;
+            $t = clone $source;
+            $t->accent = $accent;
+            [$t->accentHover, $t->accentPressed] = $source->shades($accent);
+            $this->tinted = $t;
+        }
+        return $this->tinted;
     }
 
     private bool $animatedSeen = false;

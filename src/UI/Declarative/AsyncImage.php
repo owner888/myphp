@@ -93,12 +93,15 @@ final class AsyncImage extends View
         $image = self::$cache[$key] ?? null;
         if ($image === null && $url !== '') {
             Observer::track($request, 'phase');
-            if ($request->error === null || isset(self::$loading[$key])) {
+            if ($request->error === null) {
                 $request->runtime = $rt === null ? null : \WeakReference::create($rt);
-                $request->cancelRetry();
-                $request->error = null;
                 $this->load($key, $url, $request);
+            } elseif (isset(self::$loading[$key])) {
+                // A different mount can supply a success, not reset this mount's retry budget.
+                self::$loading[$key][$request] = true;
             }
+        } elseif ($image !== null && $request->error !== null) {
+            $request->reset();
         }
         $view = $image === null ? null : new ImageView($image);
         if ($this->phase !== null) {
@@ -160,12 +163,15 @@ final class AsyncImage extends View
                     self::$cache[$key] = $image;
                 }
             } catch (\Throwable $e) {
-                $error = $e;
+                // A synchronous failure's trace can run through Fiber::start into the
+                // view build. Keep the message and code, never its arguments or chain.
+                $error = new \RuntimeException($e->getMessage(), (int) $e->getCode());
+                (new \ReflectionProperty(\Exception::class, 'trace'))->setValue($error, []);
             }
             $listeners = self::$loading[$key];
             unset(self::$loading[$key]);
             foreach ($listeners as $listener => $_) {
-                if ($listener->key === $key) {
+                if ($listener->key === $key && ($error === null || $listener->error === null)) {
                     $listener->complete($error);
                 }
             }
@@ -185,17 +191,12 @@ final class AsyncImageRequest
 
     public function reset(): void
     {
-        $this->cancelRetry();
-        $this->error = null;
-        $this->failures = 0;
-    }
-
-    public function cancelRetry(): void
-    {
         if ($this->timer !== null) {
             App::cancelTimer($this->timer);
             $this->timer = null;
         }
+        $this->error = null;
+        $this->failures = 0;
     }
 
     public function complete(?\Throwable $error): void

@@ -2,6 +2,8 @@
 
 ## Remote images and retry
 
+Keep row IDs stable. Rebuilding a mounted `AsyncImage` with the same URL preserves its failure and retry schedule, even when the image anchors a desktop `popover()`. Another row loading the same URL can supply a success without clearing the first row's error while it waits. The phase error carries the message and code, not the original call stack or exception chain.
+
 Use a typed `AsyncImagePhase` content closure, or the explicit `phase:` equivalent for an untyped closure. With no URL the phase is `empty`. Set `$url` to an HTTPS image URL to load. `image` and `error` are nullable. Only successful images are cached; a new mount can try again. A mounted image retries after 1 and 4 seconds. `retry()` is a MyPHP extension for immediate user retry. The image-only `content` plus `placeholder` form still works.
 
 ```php

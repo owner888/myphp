@@ -161,9 +161,9 @@ final class TabView extends View
         }
         $prevTheme = $c->theme;
         if ($env->tint !== null) {
-            $tinted = clone $prevTheme;
-            $tinted->accent = $env->tint->rgb($env);
-            [$tinted->accentHover, $tinted->accentPressed] = $tinted->shades($tinted->accent); // its shades with it: the theme's are its own accent's
+            // Memoized rows compare themes by identity, not by their accent alone.
+            $life = Lifecycle::ofId($c, $c->upcomingId()) ?? new Lifecycle();
+            $tinted = $life->tabTheme($prevTheme, $env->tint->rgb($env));
             $c->theme = $tinted;
             $env = $env->with(['theme' => $tinted]);
         }

@@ -158,7 +158,9 @@ Use `new AVPlayerItem(asset: new AVURLAsset(url: $url))` to share a source. In a
 
 ## Image phases, drawing and math
 
-`AsyncImage(url: $url, content: fn(AsyncImagePhase $phase) => …)` exposes `$phase->state` (`AsyncImagePhase::empty`, `::success`, `::failure`), `image`, `error` and the MyPHP extension `retry()`. An untyped phase callback uses `phase:`; the original untyped `content:` receives the loaded image. Failed requests retry after 1 and 4 seconds while mounted. A new mount is not poisoned by a previous failure.
+`AsyncImage(url: $url, content: fn(AsyncImagePhase $phase) => …)` exposes `$phase->state` (`AsyncImagePhase::empty`, `::success`, `::failure`), `image`, `error` and the MyPHP extension `retry()`. An untyped phase callback uses `phase:`; the original untyped `content:` receives the loaded image. Failed requests retry after 1 and 4 seconds while mounted. Keep row IDs stable: rebuilding the same image preserves backoff, including with a desktop popover. Phase errors carry the message and code without a retained stack. A fresh mount can try again.
+
+`TabView(...)->tint(...)` reuses the derived theme while the tint and source theme stay the same; no per-row tint workaround is needed.
 
 `background($gradient->overlay($badge))` keeps the badge above the gradient and behind the foreground, sized to the foreground. Use a plain gradient for the style overload with `ignoresSafeAreaEdges`. Leave solid rounded rectangles and long capsules intact; the renderer splits straight areas when worthwhile.
 

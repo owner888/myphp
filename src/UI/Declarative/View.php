@@ -2416,7 +2416,9 @@ abstract class View
                     $content = $a[1];
                     // Touch hosts have one window. Use the in-frame anchored panel below.
                     if ($c->runtime?->window?->get() instanceof \MyPHP\Window && !$c->runtime->touch) {
-                        $c->runtime->local($whole->id, static fn() => new PopoverKept(), PopoverKept::class)->follow(
+                        // The anchor may already own local state (e.g. an AsyncImage request).
+                        $owner = Lifecycle::of($c, $whole);
+                        ($owner->popover ??= new PopoverKept())->follow(
                             $c,
                             $whole,
                             $a[0],

@@ -4,6 +4,12 @@ Companion to AGENTS.md: the reasoning behind its rules, with the numbers. Histor
 
 The planned real-device frame profiler is tracked in the [device performance handoff](device-performance-handoff.md): reuse existing phase timers and device logs, but do not mistake CPU submission for GPU presentation.
 
+## Image failure lifetime and tab tints
+
+An `AsyncImage` and a desktop `popover()` on its own node both used `Runtime::local` with the same ID. Each replaced the other's object on rebuild. The popover now belongs to the modifier lifecycle. An already failed image may observe a pending peer's success but keeps its own failure and retry budget while waiting. With exception arguments enabled, an error raised before a fiber suspends can capture the caller's `Context` and `Env` through `Fiber::start`. A phase and its timer now hold a separate exception with the message and code, no previous exception and no trace. No global PHP settings or shared transport exceptions are modified. With a loopback 404, two warm-up builds and 128 updates of the same row, the popover case went from 130 requests to one before timer dispatch. Without a popover the stable row already made just one request. A fresh mount is intentionally different from a rebuild.
+
+`TabView` used to clone the theme at every build for an inherited tint. The retained row key compares the theme by identity. Its mounted tab now keeps the derived theme and a snapshot of the source values in `Lifecycle`, separate from sidebar and minimization state. Reuse depends on the resolved accent and the full source theme, including changes made in place. An ordinary tinted stack without a `TabView` did not have the clone problem.
+
 ## Gradient backgrounds and GL coverage
 
 `background()` used to convert even a decorated gradient to a paint, dropping the overlay before layout. Only an unmodified gradient can take the style path (including its safe-area bleed). Render a modified gradient through the existing background cell, behind its size-defining base. `gradient_background` covers all three gradient views and an event-only modifier.

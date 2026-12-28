@@ -293,6 +293,7 @@ What works today, macOS first (the rows name the version that brought them):
 | [Video playback](docs/ui/video.md): time boundaries, end notifications, custom controls, native full screen, URL assets, queues, loops, audio tracks, subtitles and system picture in picture on supported devices. | v2.0.0 |
 | [System-scheduled work on iOS and iPadOS](docs/ios.md#system-scheduled-work): register refresh and processing handlers before launch, set scheduling constraints, cancel pending work and report completion. |
 | [Navigation](docs/ui/navigation.md#titles-and-bars) keeps bars and insets with each page and [reuses unchanged rows during transitions](docs/ui/performance.md#what-a-frame-costs). [Overlay geometry](docs/ui/views.md#how-views-render) follows the base view, not the decoration. [Canvas](docs/ui/drawing.md) protects text and gradients when masks move or fill the atlas. Reused canvas rows no longer retain earlier navigation pages. [Gradient backgrounds](docs/ui/drawing.md#gradient-backgrounds) preserve overlays. |
+| [AsyncImage](docs/ui/image.md#remote-images-and-retry) keeps retry state across row rebuilds. A stable [TabView tint](docs/ui/tabs.md) no longer invalidates unchanged rows. |
 | [Alerts](docs/ui/alert-dialog.md#ask-for-text) accept `TextField` and `SecureField` alongside buttons for renaming and short prompts. |
 | [Nested rounded clips](docs/ui/drawing.md) preserve inset circles. [Menus](docs/ui/menu-button.md) work alone in view closures, and [text fields](docs/ui/text-input.md) accept taps across their padding and frame. |
 | [Paged tabs](docs/ui/tabs.md#swipe-between-pages) follow a horizontal drag and use release velocity to turn a page or spring back. |
@@ -758,6 +759,7 @@ Android 支持按可见矩形裁剪、同步 Activity 生命周期及键盘焦�
 | [视频播放](docs/ui/video.md)：时间点观察、结束通知、自定义控制栏、原生全屏、URL 资源、队列、循环、音轨、字幕及兼容设备上的系统画中画。 | v2.0.0 |
 | [iOS 与 iPadOS 系统调度](docs/ios.md#system-scheduled-work)：在启动阶段注册刷新、处理任务，设置执行条件，取消待执行请求并报告结果。 |
 | [导航转场](docs/ui/navigation.md#titles-and-bars) 保留各页的栏和安全区；[Canvas](docs/ui/drawing.md) 修复平移杂线与图集满时的错字，复用画布行时不再持有旧页面。[渐变背景](docs/ui/drawing.md#gradient-backgrounds) 保留叠加内容。 |
+| [AsyncImage](docs/ui/image.md#remote-images-and-retry) 重建行时保留重试状态；[TabView](docs/ui/tabs.md) 的 tint 不变时不再使行缓存失效。 |
 | [警告框](docs/ui/alert-dialog.md#ask-for-text) 的 `actions:` 可直接放 `TextField` 和 `SecureField`，用于改名、填写手机号等。 |
 | [嵌套裁切](docs/ui/drawing.md) 保留同心圆角，[菜单](docs/ui/menu-button.md) 单独放在闭包中也能打开，[输入框](docs/ui/text-input.md) 在整个边距和外框内都可点击。 |
 | [分页标签](docs/ui/tabs.md#swipe-between-pages) 横向拖动跟手，松手后根据距离和速度翻页或回弹。 |

@@ -1,5 +1,7 @@
 # Tabs
 
+You can put `->tint(Color::blue)` on the root `TabView`. An unchanged tint and base theme reuse the derived theme, so tint alone does not rebuild retained rows. A new tint or appearance still updates the content.
+
 Use `TabAction('Create', $create, systemImage: 'plus', lift: 6)` to raise a prominent inline action by 6 points above its normal position (default 12, zero for no lift). The hit target moves with it. A `ScrollView` containing a `LazyVStack` scrolls behind the floating bar and adds clearance after its last item.
 
 `Tab` and `TabAction` accept a `MyPHP\UI\Image` bitmap (original colors), SVG or `systemImage:`. Put `TabAction("Camera", $takePhoto, image: $picture)` between equal groups of tabs for a raised center button on phones. Its action runs in a task without changing selection. Use `role: TabRole::prominentInline` on a selectable tab to raise it in place; `prominent` remains trailing. Action items require a bar, not a paged TabView, and count toward the five-item limit.
