@@ -1722,7 +1722,8 @@ abstract class View
     /** Builds $a's view over the one view in $box, an overlay's cell, as large as it. @param array{View, \Alignment} $a */
     private static function overlaid(Context $c, Node $box, array $a, Env $env): void
     {
-        $box->kids[0]?->columnStart(1)->rowStart(1);
+        $box->overlayBase = $box->kids[0] ?? null;
+        $box->overlayBase?->columnStart(1)->rowStart(1);
         $kid = $a[0]->render($c, $env->along(Node::COLUMN));
         if ($kid === null) {
             return;

@@ -181,6 +181,8 @@ final class Node
     /** A grid's column tracks and its first rows' (Track); null for a flex container. The rows beyond fit their content. */
     public ?array $gridCols = null;
     public array $gridRows = [];
+    /** @internal In an overlay or background cell only the modified view determines the size. */
+    public ?self $overlayBase = null;
     /** A grid whose columns are counted in the width layout gives it (adaptiveGrid()): a Track each, or the least width of as many equal columns as fit; null otherwise. @var ?list<Track|float> */
     public ?array $gridAdaptive = null;
     /** Where this node goes in its grid: lines from 1, 0 for automatic placement, and spans, 0 for 1 and negative to the last line. */

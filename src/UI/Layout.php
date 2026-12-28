@@ -1633,6 +1633,15 @@ final class Layout
     private static function gridTracks(Node $n, float $availW, float $availH): array
     {
         [$items, $nc, $nr] = self::gridPlace($n);
+        if (($base = $n->overlayBase) !== null && $nc === 1 && $nr === 1) {
+            // A decoration receives the base's proposal. Its own contents
+            // (including a GeometryReader's previous size) cannot enlarge it.
+            return [
+                [is_finite($availW) ? $availW : $base->mw],
+                [is_finite($availH) ? $availH : $base->mh],
+                $items,
+            ];
+        }
         $cols = self::sizeTracks($n->gridCols, $nc, $availW, $n->gapX ?? $n->gap, array_map(fn($it) => [
             $it[1],
             $it[3],

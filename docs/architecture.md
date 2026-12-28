@@ -4,6 +4,10 @@ Companion to AGENTS.md: the reasoning behind its rules, with the numbers. Histor
 
 The planned real-device frame profiler is tracked in the [device performance handoff](device-performance-handoff.md): reuse existing phase timers and device logs, but do not mistake CPU submission for GPU presentation.
 
+## Overlay measurement
+
+A padded text row 56 points tall in a 460-point window supplied its overlay reader with heights 460, 446 and 432 in the first frame alone. The ordinary grid measured both children, so a line asking for the previous height minus 14 fed its height back into the next pass, even while stationary. Retaining by size cannot stop a changing proposal. Keep the primary child across background paint-order reversal; only it sets the cell's intrinsic size. Arrange both children in the allocated space. The same test now resolves to 56 on the first frame and uses one pass thereafter. An isolated callback test on 2.2.3, 2.2.5 and 2.3.0 used one build pass each for appearance and change: a later frame request is not another pass in the current frame. The extra page build in the original report came from hidden navigation chrome.
+
 ## LogView find and retest
 
 M13 used two copies of `examples/logview`, identical except for `Log::hits()` and its private state, with a test entry setting the initial Find query `disk` and file before the window opened. Generate 200,000 lines (`line i ERROR disk full` for `i % 50 == 7`, `WARN slow` for `i % 30 == 3`, otherwise `ok`, starting at 0). No injected delay. The initial frame peak pointed to the reader builder; the callback and `Log::hits` took 83 of the first 128 self samples, not a duration estimate. Virtualization did not help two whole-result scans for count and selection. Retain one packed index list by query and existing generation, scan only the appended suffix, drop it on clear or close. A first search still costs a scan. `examples` covers partial lines, append, filter, case, clearing, truncation and reopening at equal row count.

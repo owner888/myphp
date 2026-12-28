@@ -292,7 +292,7 @@ What works today, macOS first (the rows name the version that brought them):
 | [Native math](docs/ui/markdown.md), [gradient text](docs/ui/text.md), [Canvas gradients and caps](docs/ui/drawing.md), [image phases and retries](docs/ui/image.md), Android symbols, phone layout fixes and [timed screenshots / JIT controls](docs/cli.md#myphp-screenshot). | v2.0.1 |
 | [Video playback](docs/ui/video.md): time boundaries, end notifications, custom controls, native full screen, URL assets, queues, loops, audio tracks, subtitles and system picture in picture on supported devices. | v2.0.0 |
 | [System-scheduled work on iOS and iPadOS](docs/ios.md#system-scheduled-work): register refresh and processing handlers before launch, set scheduling constraints, cancel pending work and report completion. |
-| [Navigation](docs/ui/navigation.md#titles-and-bars) keeps bars and insets with each page. [Canvas](docs/ui/drawing.md) protects text and gradients when masks move or fill the atlas. |
+| [Navigation](docs/ui/navigation.md#titles-and-bars) keeps bars and insets with each page. [Overlay geometry](docs/ui/views.md#how-views-render) follows the base view, not the decoration. [Canvas](docs/ui/drawing.md) protects text and gradients when masks move or fill the atlas. |
 | [Alerts](docs/ui/alert-dialog.md#ask-for-text) accept `TextField` and `SecureField` alongside buttons for renaming and short prompts. |
 | [Nested rounded clips](docs/ui/drawing.md) preserve inset circles. [Menus](docs/ui/menu-button.md) work alone in view closures, and [text fields](docs/ui/text-input.md) accept taps across their padding and frame. |
 | [Paged tabs](docs/ui/tabs.md#swipe-between-pages) follow a horizontal drag and use release velocity to turn a page or spring back. |

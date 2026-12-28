@@ -145,6 +145,8 @@ changed.
 
 `onAppear` and `onChange` do not require an extra frame just because a callback ran. Change observed state to update the view. `GeometryReader` can reuse its content during translation; a size change, new captured value, observed state change or relevant interaction can still rebuild it. Keep side effects out of its builder.
 
+In `Text('Row')->padding(20)->overlay(GeometryReader(fn($g) => Rectangle()->frame(width: 1, height: $g->size[1] - 14)))`, the reader fills the padded text. Only the line is 14 points shorter. The base view sets the size for both `overlay()` and view-based `background()`, not the decoration.
+
 `View` values are rendered every frame by `View::render(Context)` into the
 engine's builder, which does layout, hit-testing, focus, accessibility,
 text, painting and the GPU: a `Button`'s action runs when its node was
