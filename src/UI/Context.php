@@ -60,6 +60,8 @@ final class Context
     /** The router whose page is being built, which a link to a path goes through, and whether what is built is inert (a page going away). */
     private ?Router $router = null;
     private bool $inert = false;
+    /** Count route-sensitive reads, including those of nested retained children. */
+    private int $routeReads = 0;
     /** Whether the overlay built now was opened from inside the dialog on top. */
     private bool $overlayInModal = false;
 
@@ -359,12 +361,14 @@ final class Context
     /** The router whose page is being built, which links to paths go through, or null outside one. */
     public function router(): ?Router
     {
+        $this->routeReads++;
         return $this->router;
     }
 
     /** @internal Runtime::drawMenu: whether what is built now is inert, a page going away. */
     public function isInert(): bool
     {
+        $this->routeReads++;
         return $this->inert;
     }
 
@@ -810,7 +814,7 @@ final class Context
      */
     public function takeKeys(Closure $take): void
     {
-        if ($this->inert || !$this->insideModal()) {
+        if ($this->isInert() || !$this->insideModal()) {
             return;
         }
         $this->runtime?->takeKeys($take);
@@ -1006,6 +1010,8 @@ final class Context
      */
     public function memo(int|string $key, array $deps, Closure $build): Node
     {
+        // An explicit memo always keys on both route values, even on a hit.
+        $this->routeReads++;
         $top = array_last($this->stack);
         [$base] = $this->place($top);
         $id = self::mix($base, self::keyHash($key));
@@ -1089,6 +1095,7 @@ final class Context
             'scopeTop',
             'scopeFlags',
             'scopeVal',
+            'routeReads',
         ]);
         if ($rt !== null && $rt->memoEnd($id, $deps, $ctx, $style, $n, $adds !== null)) {
             $rt->memoKeepContext($id, $adds);
@@ -1122,6 +1129,8 @@ final class Context
         $id = self::mix($base, self::keyHash($key));
         $rt = $this->runtime;
         $scope = $rt?->reactiveScope($id);
+        $kept = $rt?->memoContextAdds($id);
+        $route = $kept['@route'][1] ?? null;
         $ctx = [
             $top->rtl,
             $top->isDisabled(),
@@ -1131,10 +1140,10 @@ final class Context
             $this->width,
             $this->height,
             $this->toolbars,
-            $this->inert,
             $this->inOverlay,
             $this->overlayInModal,
-            $this->router,
+            // Keep the owner identity even when the outgoing page yields input to its parent.
+            $env->route?->router ?? $this->router,
             $this->form,
             $this->checks !== null,
             $this->listRow[0] ?? null,
@@ -1156,18 +1165,24 @@ final class Context
             $rt !== null
             && $scope !== null
             && $scope->isClean()
+            && ($route === null || ($route[0] === $this->inert && $route[1] === $this->router))
             && ($n = $rt->reactiveMemoHit(
                 $id,
                 $value === null ? [$scope->version] : [$scope->version, $value],
                 $ctx,
                 $style,
+                $this->inert,
             )) !== null
         ) {
             if (isset($this->keyed[$id])) {
                 $rt->duplicateKey($id, $key, Inspector::callSite());
             }
             $this->keyed[$id] = true;
-            foreach ($rt->memoContextAdds($id) as $prop => [$list, $added]) {
+            foreach ($kept as $prop => [$list, $added]) {
+                if ($prop === '@route') {
+                    $this->routeReads++;
+                    continue;
+                }
                 if ($prop === '@bars') {
                     [$env->backdrop->navBarHidden, $env->backdrop->tabBarHidden, $seen, $env->backdrop->color] = $added;
                     if (isset($added[4])) {
@@ -1248,6 +1263,7 @@ final class Context
             'scopeTop',
             'scopeFlags',
             'scopeVal',
+            'routeReads',
         ]);
         if (
             $rt !== null
@@ -1261,6 +1277,12 @@ final class Context
                 $adds !== null,
             )
         ) {
+            // Runtime::record still applies inertness to the whole page.
+            // Only builders that consulted it (lifecycle, shortcuts, menus)
+            // or the active router must run again when the page leaves.
+            if ($before['routeReads'] !== $this->routeReads) {
+                $adds['@route'] = [false, [$this->inert, $this->router]];
+            }
             if ($env->backdrop !== null) {
                 $adds['@bars'] = [false, [
                     $env->backdrop->navBarHidden,
@@ -2151,7 +2173,7 @@ final class Context
         $n->underline = $this->hovered($n); // underlined under the pointer, as the reference implementation's
         $n->url = $url;
         $n->role = Role::LINK;
-        $router = $this->router;
+        $router = $this->router();
         if ($url !== '' && $this->runtime?->clicked($n->id)) { // a link going nowhere leaves its click to clicked()
             if ($router !== null && Router::isPath($url)) {
                 $router->push($url);
@@ -2653,7 +2675,7 @@ final class Context
     /** Whether $key (a Key code or a character) was pressed this frame with exactly $mods, unless a focused control took it. */
     public function shortcut(int|string $key, int $mods = 0): bool
     {
-        if ($this->inert || !$this->insideModal()) {
+        if ($this->isInert() || !$this->insideModal()) {
             return false; // a page going away takes no keys, nor a window behind a dialog
         }
         return $this->runtime?->shortcut($key, $mods) ?? false;

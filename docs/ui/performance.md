@@ -129,6 +129,8 @@ A kept subtree is built again, not reused, when:
 - a scroll position, list or text field inside it moved;
 - its build asked for a frame of its own (an animation, a timer, a measurement) or handled an input: such a build is not kept.
 
+**Navigation transitions.** A `NavigationStack` can reuse unchanged closure rows while the outgoing page stops accepting input, even if a tap triggered another pass. Moving focus to the new page container without a visible ring does not by itself rebuild its rows. The destination still builds the first time. Controls with real focus changes, lifecycle handlers, shortcuts and rows with changed dependencies still update. To check a slow push, compare row builder calls on the first two transition frames with `myphp replay --frame-views`; count the initiating press separately.
+
 **Stacks told by value.** A `VStack`, `HStack` or `ZStack` of 8 views or more is compared with the frame before's as a value (`ViewKey`), as SwiftUI diffs its views: the same value, environment and states keep its subtree with no closure child needed. It is told by value only when everything in it is `Text`, `Label`, `Image`, `Spacer`, `Divider`, a color, a shape or such a stack, with modifiers that only box, place or paint (`padding`, `frame`, `background`, `overlay`, `opacity`…) and no closure, binding, state object, event, transition or animation anywhere in it. Any other stack is built as before: put its changing parts in closure children.
 
 To keep frames cheap:

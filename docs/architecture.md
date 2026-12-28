@@ -4,6 +4,12 @@ Companion to AGENTS.md: the reasoning behind its rules, with the numbers. Histor
 
 The planned real-device frame profiler is tracked in the [device performance handoff](device-performance-handoff.md): reuse existing phase timers and device logs, but do not mistake CPU submission for GPU presentation.
 
+## Retaining rows across route changes
+
+A push changed both the inert flag and the active router for the outgoing page. Keep the owning router in the reactive key, but track reads of active routing and inertness (including hits inside a retained parent) separately. Recording still propagates inertness to hit testing and focus order. A direct tap can cause a second pass: allow already placed clean rows on the departing page through that guard, not the control losing focus. Snapshot whether focus was parked on a page without a ring, since the old target can be inert by the next frame. Ancestors still observe that focus change; it does not propagate down to every row. A press, pinch, visible focus or ordinary focused control still counts.
+
+With 72 interactive closure rows per page in a non-lazy stack, align samples on the first destination row, not launch or the initiating press. Against 2.3.2, five alternating macOS replay pairs and three iPhone 17 simulator pairs with builder tracing all changed row calls from 144 then 72 to 72 then 0. Both settled desktop PNGs matched; six fixed-clock headless push/pop runs matched all 48 display-list hashes. Simulator build medians were 38.93 → 31.71 and 6.83 → 1.29 ms. The first sample pair alone went the other way on the first frame. These are traced CPU timings, not device presentation times. The destination's first layout and the cost of recording two moving trees remain.
+
 ## Discovering performance tools
 
 A host can select `myphp-app` from its description before seeing any capture instructions. Advertise debugging symptoms there, put a symptom-to-command index before the app guide, and include a short independent route in both generated `AGENTS.md` files. A project can then point to `profile` even without a skill loader. These are conditional instructions, not startup hooks: prefer existing evidence and never automatically replay real actions. A CLI and skill linked to an older checkout can both lack features present in a release. Verify the intended SDK and test installations in an isolated home. Discovery hints cannot guarantee a host's skill choice.

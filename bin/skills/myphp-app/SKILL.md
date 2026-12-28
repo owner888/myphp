@@ -16,7 +16,7 @@ For a reported slowdown or a performance check, measure the affected action befo
 | Symptom or task | Start here |
 |---|---|
 | Stutter or slow scrolling | Capture `MYPHP_FRAME_TRACE=120` in desktop development; `myphp profile --frames frames.log` separates build, layout, paint and callback costs. |
-| Repeated or expensive view builds | Add `--frame-views` to native desktop replay for project sites; check Inspector for rebuild reasons. |
+| Repeated or expensive view builds | Add `--frame-views` to native desktop replay for project sites; check Inspector for rebuild reasons. For a slow push, compare outgoing and incoming row calls over the first two transition frames, separate from the press. |
 | High PHP CPU | `myphp profile --cpu cpu.log` needs a separate capture with the optional trusted host probe. |
 | Memory growth after navigation | `myphp profile --memory memory.log`; compare repeated closed states after GC. |
 | Slow or duplicate requests | `myphp profile --http http.log`; check transport, timing, retries and intent. |

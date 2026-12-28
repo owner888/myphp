@@ -37,7 +37,7 @@ trait RuntimeMemo
     private ?array $memoSeen = null;
     /** For Computed memos: whether what every node may read changed since the frame before (memoStale, but for the focus and the press), and the ids the focus or the press left or went to, whose memos alone are built again. */
     private bool $reactiveStale = true;
-    /** @var array<int, true> */
+    /** @var array<int, bool> Whether a touch also invalidates descendants of this node. */
     private array $reactiveTouched = [];
     private ?array $memoPointer = null;
     /** Whether what is being built read the keys of the frame (shortcut(), takeKeys(), submitMods()). */
@@ -107,6 +107,8 @@ trait RuntimeMemo
             $this->focusVisible,
             $this->pointerPress['id'] ?? null,
             $this->pointerPress['down'] ?? null,
+            // Remember the old target too: it may be inert by the next frame.
+            $this->focus !== null && !$this->focusVisible && isset($this->targets[$this->focus]),
         ];
         $global = [
             $this->tip,
@@ -141,9 +143,14 @@ trait RuntimeMemo
             $this->reactiveTouched[array_key_first($this->pinchSamples)] = true;
         }
         if (!$this->reactiveStale && $local !== $last[0]) { // the focus or the press moved: the nodes it left and the ones it went to
-            foreach ([$last[0][0], $local[0], $last[0][2], $local[2]] as $id) {
-                if ($id !== null && $id !== 0) {
-                    $this->reactiveTouched[$id] = true;
+            foreach ([$last[0], $local] as [$focus, , $press, , $page]) {
+                if ($focus) {
+                    // A router parks focus on the page, not its rows. Memos
+                    // containing the page must still see focusWithin change.
+                    $this->reactiveTouched[$focus] = !$page || ($this->reactiveTouched[$focus] ?? false);
+                }
+                if ($press) {
+                    $this->reactiveTouched[$press] = true;
                 }
             }
         }
@@ -197,13 +204,18 @@ trait RuntimeMemo
     /** Whether Computed memo $id holds a node the focus or the press moved from or to, or sits inside one (a row of the list that took the focus). */
     private function touchedByFocus(int $id, array $ids): bool
     {
-        foreach ($this->reactiveTouched as $t => $_) {
+        $checkParents = false;
+        foreach ($this->reactiveTouched as $t => $descendants) {
             if (isset($ids[$t])) {
                 return true;
             }
+            $checkParents = $checkParents || $descendants;
+        }
+        if (!$checkParents) {
+            return false;
         }
         for ($a = $this->parents[$id] ?? 0, $n = 0; $a !== 0 && $n < 1024; $a = $this->parents[$a] ?? 0, $n++) {
-            if (isset($this->reactiveTouched[$a])) {
+            if ($this->reactiveTouched[$a] ?? false) {
                 return true;
             }
         }
@@ -335,10 +347,15 @@ trait RuntimeMemo
      * Reactive subtree cache lookup for Computed: reuses the retained Node
      * subtree when its reactive Scope is clean, $deps (its scope's version,
      * and a stack's value: ViewKey) are as they were, and no targeted input
-     * event reached an interactive node inside it.
+     * event reached an interactive node inside it. @internal Context::reactiveMemo
      */
-    public function reactiveMemoHit(int $id, array $deps, array $ctx, TextStyle $style): ?Node
-    {
+    public function reactiveMemoHit(
+        int $id,
+        array $deps,
+        array $ctx,
+        TextStyle $style,
+        bool $inert = false,
+    ): ?Node {
         $m = $this->memos[$id] ?? null;
         if (
             $m === null
@@ -352,9 +369,14 @@ trait RuntimeMemo
         if ($this->memoKeyed && ($m['keys'] || $this->focus !== null && isset($m['ids'][$this->focus]))) {
             return null;
         }
+        $sameFrame = $m['frame'] === $this->frameNumber;
         if ($m['interactive'] ?? true) {
+            // A tap can push on a later pass of this very frame. Rows already
+            // placed on the outgoing page no longer take input. Still refresh
+            // the control whose focus Router::show cleared during this build.
             if (
-                $this->pass !== 0
+                ($this->pass !== 0 && !($inert && $sameFrame))
+                || ($inert && ($old = $this->memoSeen[0][0] ?? null) !== null && isset($m['ids'][$old]))
                 || $this->reactiveStale
                 || $this->reactiveTouched !== [] && $this->touchedByFocus($id, $m['ids'])
             ) {
@@ -374,7 +396,6 @@ trait RuntimeMemo
                 return null;
             }
         }
-        $sameFrame = $m['frame'] === $this->frameNumber;
         foreach ($m['adds'] as $prop => [$list, $added]) {
             if ($list) {
                 if (!$sameFrame || in_array($prop, ['kept', 'routers', 'uses', 'actions'], true)) {
