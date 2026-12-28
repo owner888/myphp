@@ -394,7 +394,7 @@ The Composer SDK includes this version's tests, examples, public guides and `AGE
 Start new apps with `myphp init <dir>` or `myphp create <dir>`. Both generate
 `README.md`, `AGENTS.md`, `ROADMAP.md`, `docs/architecture.md`, `docs/development-log.md` and headless tests,
 so people and agents share a product goal, architecture, milestones, feature/fix history and evidence.
-See the [standard project workflow](docs/project-workflow.md), [framework development log](https://github.com/owner888/myphp/blob/main/docs/development-log.md), [optional crash reporter](docs/crash-reporter.md) and [CLI](docs/cli.md).
+Keep one product name, identifier, release version and icon source across targets. See the [standard project workflow](docs/project-workflow.md), [framework development log](https://github.com/owner888/myphp/blob/main/docs/development-log.md), [optional crash reporter](docs/crash-reporter.md) and [CLI](docs/cli.md).
 
 ### Requirements
 
@@ -855,7 +855,7 @@ Composer 安装的 SDK 包含同版本的完整测试、示例、公开文档和
 
 [`myphp upgrade`](docs/cli.md#myphp-upgrade) 支持全局 SDK 自动跨大版本升级，升级后核对实际版本，不修改项目依赖约束。可先用 `myphp upgrade --check` 查看目标版本。
 
-新项目统一使用 `myphp init <dir>` 或 `myphp create <dir>` 创建，两者都会生成 `README.md`、`AGENTS.md`、`ROADMAP.md`、`docs/architecture.md`、`docs/development-log.md` 及无头测试，使人类与 AI 共用产品目标、架构、里程碑和验收证据。见[标准开发流程](docs/project-workflow.md)与[命令行](docs/cli.md)。
+同一应用的各平台共用产品名称、标识符、发布版本和图标原稿。新项目统一使用 `myphp init <dir>` 或 `myphp create <dir>` 创建，两者都会生成 `README.md`、`AGENTS.md`、`ROADMAP.md`、`docs/architecture.md`、`docs/development-log.md` 及无头测试，使人类与 AI 共用产品目标、架构、里程碑和验收证据。见[标准开发流程](docs/project-workflow.md)与[命令行](docs/cli.md)。
 
 ### 环境要求
 

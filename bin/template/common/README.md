@@ -6,6 +6,10 @@ Describe the application, its users, the problem it solves, and the intended
 platforms. State what is out of scope for the first release. The generated
 starter is a runnable example, not a finished product.
 
+Set the shared product name, identifier, version and icon in `myphp.json`.
+Use the same identity when adding platforms; replace the starter's example
+identifier before registering the app.
+
 ## Develop
 
 Run these commands from this directory:

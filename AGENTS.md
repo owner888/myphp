@@ -153,6 +153,12 @@ Measured on an M-series Mac: 9 000 nodes rebuilt, laid out and painted in ~4–6
 
 ## Projects and bundles
 
+**One app identity:** use the root `myphp.json` for the product name,
+`identifier`, release version and icon artwork across targets. Adapt packaging,
+permissions, signing and icon formats, not the product identity. Document and
+confirm exceptions before splitting IDs. Never change a shipped ID just for
+consistency.
+
 `bin/myphp` is the framework CLI (`myphp help`; templates, skills in `bin/`);
 myphp.json configures the project. `build` makes
 `<out>/darwin-<arch>/<name>.app` (carrying a static PHP, phpmicro, prebuilt per platform: `ensureMicro`; or

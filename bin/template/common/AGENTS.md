@@ -56,6 +56,12 @@ affected action **before** changing code. Skip profiling for routine work.
 
 ## MyPHP conventions
 
+**One app identity:** use the root `myphp.json` for the product name,
+`identifier`, release version and icon artwork across targets. Adapt packaging,
+permissions, signing and icon formats, not the product identity. Document and
+confirm exceptions before splitting IDs. Never change a shipped ID just for
+consistency.
+
 - PHP 8.4+ / 8.5 with native SwiftUI-style declarative views, no invented
   HTML/CSS/React syntax. Put state and business actions in `src/`, return view
   closures from `view.php` and `pages/*.php`; no named classes or functions

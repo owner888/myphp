@@ -400,6 +400,8 @@ This supersedes the older phone worker notes below. The two launchers used to ho
 
 ## Project creation and a persistent development workflow
 
+WF-05: Put the cross-platform identity rule in the common project template, not in individual launchers. A platform-specific staging directory must not silently become a separate app. Check built names, identifiers, versions and icons at release. This is a workflow check, not a rewrite of existing project IDs or automatic asset conversion.
+
 `myphp init` and `myphp create` already share the same implementation. Write `bin/template/common/` before the selected `native` or `3d` template, so README, AGENTS, ROADMAP, architecture and development log have a single maintained source rather than drifting copies. The project still starts in an empty directory, and no framework path or local agent skill copy is embedded. These documents are project-owned planning and evidence, not generated runtime state; initial verification remains unchecked. `tests/test_command_test.php` compares the generated files for both templates and the alias, runs the starter tests, and checks that recreating an existing project refuses to overwrite the roadmap or development log. See [project workflow](project-workflow.md).
 
 The developer requested a compact feature/problem/cause/fix/verification comparison. `docs/development-log.md` is the searchable evidence index; roadmap remains the plan/acceptance record and architecture retains technical reasoning. Add the empty log scaffold to both templates and require updates in AGENTS and the app skill. Existing projects retain their history; no checks are pre-marked passed.
