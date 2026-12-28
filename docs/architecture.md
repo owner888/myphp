@@ -10391,6 +10391,10 @@ portrait even when adaptive tabs would move to the top. The app-writing skill
 now tests the actual same view across resizes and Back, not a copy of the
 framework's thresholds.
 
+## Tablet sidebar toolbar (UI-SPLIT-04)
+
+The regular touch branch silently dropped explicit sidebar toolbar items. Honor them in the existing title band and leave room for the toggle and safe area. The compact stack owns its navigation bar and returns before this placement. Do not infer size from device or orientation.
+
 ## Preserve the split accessory in a compact stack (UI-SPLIT-03)
 
 A compact source list could no longer reach the actions in the split's

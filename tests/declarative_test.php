@@ -2967,6 +2967,21 @@ $row = $chromeUI->byText('First Row');
 $chromeUI->rightClick(...$chromeUI->middle($row));
 $chromeUI->chooseMenuItem('Close Row');
 same(1, $chrome->closed, 'tagged sidebar row context menu reaches its declarative action');
+// The regular touch split must honor the same explicit toolbar as the desktop.
+$chromeUI->rt->touch = true;
+$chromeUI->frame(4);
+$action = $chromeUI->byText('Sidebar Action');
+check(
+    $action !== null
+    && $chromeUI->rect($action)[0] < 260
+    && $chromeUI->rect($action)[1] < $chromeUI->rect($chromeUI->byLabel('Sidebar Address'))[1],
+    'tablet sidebar toolbar is above the fixed address field',
+);
+if ($action !== null) {
+    $chromeUI->clickText('Sidebar Action');
+    $chromeUI->frame(2);
+}
+same([2, 'b'], [$chrome->clicks, $chrome->selection], 'tablet sidebar toolbar acts without changing selection');
 // A tagged native sidebar can reveal trailing buttons without selecting
 // or changing the stable row identity when its selection tag changes.
 $rows = new class {

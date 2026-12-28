@@ -85,7 +85,9 @@ final class NavigationSplitView extends View
         $width = $this->sidebar->columnWidth ?? ($touch ? 260.0 : 220.0); // iPadOS primary column width (260pt at 17pt UIKit text) vs macOS 220pt
         $button = $touch ? 36.0 : 28.0;
         $iconSz = $touch ? 18 : 16;
-        $sidebarToolbar = !$touch ? $this->sidebar->sets['toolbar'] ?? null : null;
+        // The compact stack above owns its own navigation bar. In a regular
+        // split, explicit sidebar actions belong in the column on touch too.
+        $sidebarToolbar = $this->sidebar->sets['toolbar'] ?? null;
         // A sidebar-owned toolbar needs the full remaining title-band width.
         // Place its native 28pt toggle immediately after the traffic lights,
         // rather than reserving the separate detail-toolbar gap twice.
