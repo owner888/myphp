@@ -10452,6 +10452,10 @@ policy: test the predicate separately and still require real redirect and
 attachment checks before qualifying websites. No app bundle or TLS trust
 exceptions are part of the test.
 
+## Compile iOS AppIcon catalogs (IOS-ICON-01)
+
+For projects supplying `ios/Assets.xcassets/AppIcon.appiconset`, compile with actool against the current platform, 16.0 launcher minimum and merged device families. Verify icon names, refuse resource collisions and merge only the generated icon dictionaries before signing. Keep legacy builds unchanged. This is a packaging change, not an Embed/runtime rebuild or a distribution claim.
+
 ## Explicit WebKit system location on iOS 26 (IOS-WK-93)
 
 An app may opt in via a typed Info.plist Boolean, not a site preference. Standard mode still needs the iOS 27 per-origin WKUIDelegate callback. On 26, return mode 3 (`system-location`) only with opt-in and `location_undeclared_and_ungranted()`. Recheck at native host URL start and cross-origin traversal, not in layout or for each resource. No location usage keys or background mode, no existing grants, no shim or assumption that a missing callback is a denial. Keep the original media, popup, navigation identity, form and store boundaries. The HTTP harness now changes only the two-port transport predicate; this replaces its scripted URL gate bypass. Repackage the launcher and PHP together; no new FFI symbol or change to bundled PHP, extensions, SDK minimum or runtime libraries.

@@ -42,6 +42,15 @@ On phones, keep `App::run()` last: it registers callbacks and returns to the sys
 
 ## Building and running
 
+On iOS, put a native `AppIcon.appiconset` in `ios/Assets.xcassets`
+beside the entry script. Include `Contents.json` and an opaque 1024 × 1024
+PNG for the universal iOS slot. `myphp run` and `myphp build` use Xcode's
+asset compiler for the selected SDK and `UIDeviceFamily`, including iPad-only
+apps. The catalog takes precedence over `resources/icon.png`. Without it
+the previous PNG and default icon paths are unchanged. Do not also ship
+`Assets.car` or the generated icon files as resources. Repackage to see
+icon changes on the Home Screen.
+
 As with Flutter, the CLI is the one way to a device, on every platform:
 
 ```sh

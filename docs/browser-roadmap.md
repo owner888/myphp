@@ -203,6 +203,7 @@ UI-DRAG-01 / AGC-271: Use the final tracked lift position on touch releases, not
 UI-POPOVER-01 / AGC-267: in-window touch popover; verified opening,
 outside dismissal and private workspace round-trip on 26.0 and 27.2.
 
+IOS-ICON-01 / AGC-388: Optional iOS asset catalog, native icon metadata and Home Screen launch on 26.0/27.2 simulators. Device distribution not tested.
 IOS-WK-93 / AGC-387: Explicit WebKit system location on iOS 26. Default static mode retained. Actual simulator 26.0 opt-in exercised scripted navigation, history, permissions, storage and Embed without patching their capability gates. 27.2 keeps its native denial. No physical device qualification.
 IOS-WK-92 / AGC-386: Report stalled non-Range progress from verified staged bytes. Capped report reproduced both versions. Non-resumable foreground and simulated system grant counters now catch up independently. Real background scheduling not established.
 IOS-WK-91 / AGC-385: Exercise the real WebKit download inactivity interval. Optional loopback gate exercises the unmodified deadline on 26.0 and 27.2. The original intermittent callback stall is not attributed to a specific cause.

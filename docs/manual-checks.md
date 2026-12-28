@@ -7,6 +7,10 @@ not that a person sees or hears the right thing. Each check says how to
 run it and what should happen; tick it once it does, or note what did
 instead.
 
+## Compile iOS AppIcon catalogs (IOS-ICON-01)
+
+Run `php tests/run.php ios_infoplist` with Xcode. Verify iPhone, iPad and universal metadata and collision refusal. Build a simulator target with a native AppIcon, verify the signature and check the Home Screen icon opens the correct app. Inspect both the device and simulator catalog before distribution.
+
 ## Explicit WebKit system location on iOS 26 (IOS-WK-93)
 
 Run `scripts/check-ios-webkit.sh <UDID> --ios26` and the normal 27+ suite. Check absent key, numeric 1, Boolean true and purpose conflict with no grant changes. Use `MYPHP_TEST_WEBKIT_SYSTEM_LOCATION=1` only with a native SDK Embed fixture to model the browser bundle; without it, 26 stays scriptless. Verify real document handlers, no bridge, blocked media on 26 and 27 native location denial. A 26 request may stay pending; check authorized test devices for system behavior without recording coordinates or accepting a prompt.
