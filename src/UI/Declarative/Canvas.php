@@ -23,8 +23,11 @@ final class Canvas extends View
     protected function build(Context $c, Env $env): ?Node
     {
         $renderer = $this->renderer;
-        $n = $c->column()->draw(static function (Painter $p, array $r) use ($renderer, $env): void {
-            $renderer(new GraphicsContext($p, $env, $r), new CGSize($r[2], $r[3]));
+        // Colors and gradient stops only read the theme. A retained draw
+        // closure must not keep the page tree through $env->route->page.
+        $paint = new Env($env->theme);
+        $n = $c->column()->draw(static function (Painter $p, array $r) use ($renderer, $paint): void {
+            $renderer(new GraphicsContext($p, $paint, $r), new CGSize($r[2], $r[3]));
         });
         $c->end();
         View::takeRoom($n, $env->axis, View::FLEX_X | View::FLEX_Y);

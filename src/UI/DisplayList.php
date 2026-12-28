@@ -551,7 +551,9 @@ final class DisplayList
      * all but its corners. The pixels are the same either way: outside
      * the corners' squares the shaders cover a pixel by its overlap with
      * the rect alone, and the pieces meet on whole pixels. Only an upright
-     * quad, through no map nor mask, large enough to pay for six quads more.
+     * quad, through no map nor mask, large enough to pay for the extra quads.
+     * Where two corners meet, keep the entire curved end and split only
+     * along the long axis: a capsule still has a straight middle.
      */
     private function betweenCorners(float $x, float $y, float $w, float $h, float $radius): void
     {
@@ -560,28 +562,48 @@ final class DisplayList
         }
         $s = $this->pixels * $this->zoom;
         $e = ceil(self::CORNER_EXTENT * $radius * $s) / $s;
-        if ($w < (2 * $e) || $h < (2 * $e) || (($w * $h) - (4 * $e * $e)) <= (6 * Bands::COST)) {
+        $wide = $w > 2 * $e;
+        $tall = $h > 2 * $e;
+        if (!$wide && !$tall) {
             return;
-        } // corners that meet are flattened into each other: left whole
+        }
+        $fourCorners = $wide && $tall;
+        $extra = $fourCorners ? 6 : 2;
+        $ew = $wide ? $e : $w;
+        $eh = $tall ? $e : $h;
+        $saved = $w * $h - ($fourCorners ? 4 : 2) * $ew * $eh;
+        if ($saved <= $extra * Bands::COST || $this->n + $extra > $this->capacity) {
+            return;
+        }
         $b = $this->buf;
         $k = ($this->n - 1) * 16;
         $clip = [$b[$k + 12], $b[$k + 13], $b[$k + 12] + $b[$k + 14], $b[$k + 13] + $b[$k + 15]];
         $run = $this->copyOut($this->n - 1, $this->n);
-        $b[$k + 1] = $y + $e;
-        $b[$k + 3] = $h - (2 * $e);
-        $b[$k + 8] = 0.0; // the rows between the corners
-        foreach ([$y, $y + $h - $e] as $py) { // the columns between them, above and below
-            $at = $this->n * 16;
-            $this->copyIn($run);
-            $b[$at] = $x + $e;
-            $b[$at + 1] = $py;
-            $b[$at + 2] = $w - (2 * $e);
-            $b[$at + 3] = $e;
-            $b[$at + 8] = 0.0;
+        $b[$k + 8] = 0.0;
+        if ($tall) {
+            $b[$k + 1] = $y + $e;
+            $b[$k + 3] = $h - 2 * $e;
+        } else {
+            $b[$k] = $x + $e;
+            $b[$k + 2] = $w - 2 * $e;
         }
-        foreach ([[$x, $y], [$x + $w - $e, $y], [$x, $y + $h - $e], [$x + $w - $e, $y + $h - $e]] as [$px, $py]) {
+        if ($fourCorners) {
+            foreach ([$y, $y + $h - $e] as $py) { // the columns between the corners, above and below
+                $at = $this->n * 16;
+                $this->copyIn($run);
+                $b[$at] = $x + $e;
+                $b[$at + 1] = $py;
+                $b[$at + 2] = $w - 2 * $e;
+                $b[$at + 3] = $e;
+                $b[$at + 8] = 0.0;
+            }
+        }
+        $ends = $fourCorners
+            ? [[$x, $y], [$x + $w - $e, $y], [$x, $y + $h - $e], [$x + $w - $e, $y + $h - $e]]
+            : [[$x, $y], [$x + $w - $ew, $y + $h - $eh]];
+        foreach ($ends as [$px, $py]) {
             [$cx, $cy] = [max($px, $clip[0]), max($py, $clip[1])];
-            [$cw, $ch] = [min($px + $e, $clip[2]) - $cx, min($py + $e, $clip[3]) - $cy];
+            [$cw, $ch] = [min($px + $ew, $clip[2]) - $cx, min($py + $eh, $clip[3]) - $cy];
             if ($cw <= 0 || $ch <= 0) {
                 continue;
             } // clipped out

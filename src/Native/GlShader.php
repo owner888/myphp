@@ -111,11 +111,12 @@ final class GlShader
     flat out vec4 vR4; flat out vec4 vB4; flat out vec4 vE4; flat out vec4 vG4;
     flat out vec4 vMrect; flat out vec4 vMslot;
     flat out int vInst;
+    flat out int vAligned;
     void nothing() {
         gl_Position = vec4(0.0, 0.0, 0.0, 1.0);
         vLocal = vec2(0.0); vUV = vec2(0.0); vExtent = vec2(0.0); vColor = vec4(0.0); vRadius = 0.0; vKind = 0.0;
         vClip = vec4(0.0); vRect = vec4(0.0); vR4 = vec4(0.0); vB4 = vec4(0.0); vE4 = vec4(0.0); vG4 = vec4(0.0);
-        vMrect = vec4(0.0); vMslot = vec4(0.0); vInst = 0;
+        vMrect = vec4(0.0); vMslot = vec4(0.0); vInst = 0; vAligned = 0;
     }
     void main() {
         int iid = uFrom + gl_InstanceID;
@@ -148,6 +149,7 @@ final class GlShader
         vClip = vec4(i.clip.xy, i.clip.xy + i.clip.zw) * uScale;
         vMrect = texelFetch(uXforms, e * 4 + 2); vMslot = texelFetch(uXforms, e * 4 + 3);
         vRect = i.rect * uScale;
+        vAligned = i.params.y == 0.0 && all(equal(vRect, round(vRect))) ? 1 : 0;
         vInst = iid;
         if (kind > 13.5) {
             Inst x = inst(iid + 1);
@@ -174,6 +176,7 @@ final class GlShader
     flat in vec4 vR4; flat in vec4 vB4; flat in vec4 vE4; flat in vec4 vG4;
     flat in vec4 vMrect; flat in vec4 vMslot;
     flat in int vInst;
+    flat in int vAligned;
     out vec4 fragColor;
     vec2 pos;   // the fragment's pixel, from the top left, as Metal's [[position]]
 
@@ -301,7 +304,11 @@ final class GlShader
         bool curved;
         return contValue(p, vec4(0.0, 0.0, size), c, curved);
     }
+    float squareCover() {
+        return areaCoverage((vLocal + vExtent) * uScale, vec4(0.0, 0.0, 2.0 * vExtent * uScale));
+    }
     float rectCover(float radius, float scale) {
+        if (radius <= 0.0) { return squareCover(); }   // axis gradients (6, 10, 11) and masked square fills
         return shapeCover(vLocal + vExtent, 2.0 * vExtent, vec4(radius), scale);
     }
     vec4 glass() {
@@ -478,6 +485,9 @@ final class GlShader
         if (uv.x < 1.5) { return texture(uAtlasTex, uv).r; }
         return texture(uImages, vec3(fract(uv.x), uv.y, floor(uv.x) - 2.0)).a;
     }
+    vec4 straightColor(vec4 res) {
+        return vec4(res.a > 0.0 ? res.rgb / res.a : vec3(0.0), res.a);
+    }
     vec4 box() {
         float scale = uScale;
         vec2 size = 2.0 * vExtent;
@@ -491,9 +501,15 @@ final class GlShader
         bool dashed = flags > 15.5;
         if (dashed) { flags -= 16.0; }
         if (mask && (any(lessThan(p, vec2(0.0))) || any(greaterThanEqual(p, size)))) { return vec4(0.0); }
-        float outer = mask ? maskCoverage((rad.xy + p * uAtlasScale) / uAtlas) : shapeCover(p, size, rad, scale);
         vec4 pc = paintAt(p, flags, vColor, vec4(unpackRGB(vUV.x), vUV.y), vG4, scale, vInst + 2, flags > 3.5 ? int(vUV.x + 0.5) : 0);
         if (flags > 0.5 && (flags < 2.5 || flags > 3.5) && pc.a > 0.0) { pc.rgb += ditherAt(pos); }   // a gradient, where it paints: neither a plain color nor stripes
+        // Branch only on flat inputs. A square gradient (including a full-page background)
+        // keeps its stops, dither and fractional edge coverage, but needs no corner or border math.
+        if (!mask && !borderPaint && !dashed && vMrect.z == 0.0
+            && all(equal(rad, vec4(0.0))) && all(equal(vB4, vec4(0.0)))) {
+            return straightColor(pc * squareCover());
+        }
+        float outer = mask ? maskCoverage((rad.xy + p * uAtlasScale) / uAtlas) : shapeCover(p, size, rad, scale);
         vec4 res = (borderPaint ? premul(vColor) : pc) * outer;
         vec4 bw = vB4;
         if (!mask && any(greaterThan(bw, vec4(0.0)))) {
@@ -508,7 +524,7 @@ final class GlShader
             vec4 b = (borderPaint ? pc : vec4(1.0)) * vec4(unpackRGB(vE4.x) * vE4.z, vE4.z) * bc;
             res = b + res * (1.0 - b.a);
         }
-        return vec4(res.a > 0.0 ? res.rgb / res.a : vec3(0.0), res.a);
+        return straightColor(res);
     }
     vec4 boxShadowQuad(float scale) {
         vec2 size = 2.0 * vExtent;
@@ -609,7 +625,11 @@ final class GlShader
         // fill, but branches on what a whole quad decides (flat). Measured on a 1440 x 3200 screen at 120 Hz: a third of the GPU's time.
         if (vMrect.z == 0.0 && vKind < 1.5) {
             if (vKind > 0.5) { fragColor = vec4(vColor.rgb, vColor.a * maskCoverage(vUV)); return; }
-            if (vRadius <= 0.0) { fragColor = vec4(vColor.rgb, vColor.a * areaCoverage((vLocal + vExtent) * uScale, vec4(0.0, 0.0, 2.0 * vExtent * uScale))); return; }
+            if (vRadius <= 0.0) {
+                // Interpolated coordinates can lose a step of alpha at a join between whole-pixel bands.
+                fragColor = vAligned != 0 ? vColor : vec4(vColor.rgb, vColor.a * squareCover());
+                return;
+            }
         }
         vec4 c = quadPaint();
         if (vMrect.z != 0.0) {

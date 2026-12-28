@@ -306,10 +306,12 @@ abstract class View
         \Alignment $alignment = \Alignment::center,
         ?\Edge $ignoresSafeAreaEdges = \Edge::all,
     ): static {
-        if (
-            $color instanceof LinearGradientView
+        // A modified gradient is a view, not just its underlying style.
+        $gradient = $color instanceof LinearGradientView
             || $color instanceof RadialGradientView
-            || $color instanceof AngularGradientView
+            || $color instanceof AngularGradientView;
+        if (
+            ($gradient && $color->modifiersless() && $color->identity === null && $color->animated === null && $color->moves === null)
             || $color instanceof \MyPHP\UI\LinearGradient
             || $color instanceof \MyPHP\UI\RadialGradient
             || $color instanceof \MyPHP\UI\ConicGradient

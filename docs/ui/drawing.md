@@ -2,6 +2,21 @@
 
 Nested `clipShape` keeps the inner round mask when its arcs fit within the outer clip, including concentric circles and inset rounded images. Intersecting outlines still use the outer mask; this is not general mask intersection.
 
+A `Canvas` in a reused row can resolve system colors and gradients without keeping an earlier `NavigationStack` page alive. The row still retains your renderer, so capture only the inputs it needs. Do not store the `GraphicsContext` or painter after the draw returns.
+
+## Gradient backgrounds
+
+Pass a plain gradient to `background()` for a style that can extend into the safe area. A gradient with `overlay()` is a **view**: the overlay draws above the gradient but behind the foreground content. The foreground sets the size. This works with linear, radial and angular gradients.
+
+```php
+$view = fn() => Text('Today')->frame(width: 240, height: 96)->background(
+    LinearGradient(colors: [Color::blue, Color::purple])
+        ->overlay(Text('New')->padding(8), alignment: Alignment::topTrailing)
+);
+```
+
+No manual tiling is needed. The renderer can split large solid rounded fills and long capsules on pixel boundaries. On Android and Linux, rectangular gradients without borders or masks skip rounded-corner calculations.
+
 ## Gradients and line caps
 
 Text, monochrome SVGs and path masks snap to device pixels after a translation, including gradient paths. Keep fractional offsets in points. Large masks can share tiles; when one frame fills the glyph atlas, extra masks use free image slices. If both pools are exhausted, MyPHP logs a warning and skips excess masks rather than replacing visible glyphs.

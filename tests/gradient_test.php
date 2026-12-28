@@ -434,6 +434,16 @@ same(
     array_values(array_unique($drawn(40.0))),
     'a color that is a level stays that level in every pixel: plain where it was plain',
 );
+// The GL fast path must finish after dithering but before either curved edge.
+// The branch is uniform for the whole quad, not a test of the pixel position.
+$box = strstr(\MyPHP\Native\GlShader::FRAGMENT, 'vec4 box()') ?: '';
+$dither = strpos($box, 'pc.rgb += ditherAt(pos)');
+$fast = strpos($box, 'return straightColor(pc * squareCover());');
+check(
+    $dither !== false && $fast !== false && $dither < $fast && $fast < strpos($box, 'shapeCover('),
+    'square gradient skips continuous corners without losing dither or edge coverage',
+);
+
 // The three shaders: the same ditherAt but for a vector's name, added to a gradient's paint and to nothing else.
 $shaders = [];
 foreach (['Metal' => 'v.pos.xy', 'GlShader' => 'pos', 'D3dShader' => 'pos'] as $name => $pixel) {

@@ -4,6 +4,16 @@ Companion to AGENTS.md: the reasoning behind its rules, with the numbers. Histor
 
 The planned real-device frame profiler is tracked in the [device performance handoff](device-performance-handoff.md): reuse existing phase timers and device logs, but do not mistake CPU submission for GPU presentation.
 
+## Gradient backgrounds and GL coverage
+
+`background()` used to convert even a decorated gradient to a paint, dropping the overlay before layout. Only an unmodified gradient can take the style path (including its safe-area bleed). Render a modified gradient through the existing background cell, behind its size-defining base. `gradient_background` covers all three gradient views and an event-only modifier.
+
+For OpenGL and GLES, `box()` resolves stops and dither once. A flat branch for unmasked, borderless, square boxes then returns the same straight color with rectangular coverage before evaluating continuous corners. Axis gradients use the same coverage shortcut. Long capsules use the existing display-list split along one axis only; a 400 × 60 pt capsule at 2× keeps two 46 pt ends and a 308 pt middle (77% of bounding area, not a timing estimate). Treating all aligned gradients as fully covered changed some dithered channels by one level in the Mesa probe. Restrict that shortcut to untransformed, pixel-aligned solid rectangles: it avoids interpolation rounding in the straight middle without changing gradient bytes. See `cull` and `gradient`.
+
+## Canvas row lifetime
+
+A retained canvas draw closure captured the build environment, including `route → page → children`. Alternating updates to two rows linked the current page through the surviving row to every earlier page. Detaching the old context or collecting cycles cannot release reachable objects. Give `GraphicsContext` a fresh theme-only environment at build time, not a clone of the page environment or a new allocation on every paint. Solid colors, opacity and all gradient stops resolve against that theme. The renderer itself remains app-owned. In a 512-update headless probe, weakly tracked page counts after GC fell from 513 to 1. Memory trace reported 1,024 extra live builders before and none after; the post-fix heap was flat from update 32 through 512.
+
 ## Retaining rows across route changes
 
 A push changed both the inert flag and the active router for the outgoing page. Keep the owning router in the reactive key, but track reads of active routing and inertness (including hits inside a retained parent) separately. Recording still propagates inertness to hit testing and focus order. A direct tap can cause a second pass: allow already placed clean rows on the departing page through that guard, not the control losing focus. Snapshot whether focus was parked on a page without a ring, since the old target can be inert by the next frame. Ancestors still observe that focus change; it does not propagate down to every row. A press, pinch, visible focus or ordinary focused control still counts.
@@ -10297,8 +10307,8 @@ What the cycles went to, found by leaving kinds of quads out in the vertex shade
   (`DisplayList::betweenCorners`): three square fills where its edges are straight, and its four corners, copies of
   the quad clipped to the squares their curves stay in (1.528665 radii, the shaders' `contExtent`), as `Bands` cuts a
   ring. Outside those squares the shaders cover a pixel by its overlap with the rect alone, so the pixels are the
-  same; `noBands` draws it whole to compare. Not through a map (the clip is the window's), nor where corners meet (a
-  capsule).
+  same in exact arithmetic; `noBands` draws it whole to compare. Not through a map (the clip is the window's).
+  Where corners meet across one axis only, keep both curved ends and split off just the straight middle.
 - **The same rect filled again hid nothing.** `cull()` kept an occluder half a point inside its rect for its smoothed
   edge, so a page's background over the window's, both the window's size, left both drawn: three screens of black
   under the content. A square fill on whole pixels (`pixels`) covers each of its pixels whole: its occluder is its

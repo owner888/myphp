@@ -203,8 +203,42 @@ same(
     array_values(array_unique(array_map(fn(array $q) => $q['clip'], array_slice($p, 0, 3)), SORT_REGULAR)),
     'the bands keep the clip',
 );
+// Curves can meet across the short axis without reaching the middle of the long one.
 foreach ([
-    'a capsule, all corners' => fn(DisplayList $l) => $l->rect(100, 100, 400, 60, 0xffffff, 1.0, 30),
+    [400, 60, [146.0, 100.0, 308.0, 60.0], [100.0, 100.0, 46.0, 60.0], [454.0, 100.0, 46.0, 60.0]],
+    [60, 400, [100.0, 146.0, 60.0, 308.0], [100.0, 100.0, 60.0, 46.0], [100.0, 454.0, 60.0, 46.0]],
+] as [$w, $h, $center, $start, $end]) {
+    $l = cullList();
+    $l->pixels = 2.0;
+    $l->rect(100, 100, $w, $h, 0xffffff, 0.5, 30);
+    $p = $piecesOf($l);
+    same([0.0, 30.0, 30.0], array_column($p, 'radius'), 'only the two ends use curves');
+    same($center, $p[0]['rect'], 'straight middle spans the short axis');
+    same([$start, $end], array_column(array_slice($p, 1), 'clip'), 'ends meet the straight fill on whole pixels');
+    foreach ($p as $i => $part) {
+        same(0.5, $l->buf[$i * 16 + 7], 'each piece keeps the fill opacity');
+        if ($i > 0) {
+            same([100.0, 100.0, (float) $w, (float) $h], $part['rect'], 'original curve geometry');
+        }
+    }
+}
+$l = cullList();
+$l->pixels = 2.0;
+$l->pushClip(115, 120, 100, 10);
+$l->rect(100, 100, 400, 60, 0xffffff, 1.0, 30);
+same([[115.0, 120.0, 31.0, 10.0]], array_column(array_slice($piecesOf($l), 1), 'clip'), 'clip trims one end and drops the other');
+
+foreach ([
+    'a circle, all corners' => fn(DisplayList $l) => $l->rect(100, 100, 100, 100, 0xffffff, 1.0, 50),
+    'a masked capsule' => function (DisplayList $l) {
+        $l->setMask(DisplayList::roundedMask(100, 100, 400, 60, [10, 10, 10, 10]));
+        $l->rect(100, 100, 400, 60, 0xffffff, 1.0, 30);
+    },
+    'a capsule without room for extra quads' => function (DisplayList $l) {
+        $l->capacity = 2;
+        $l->rect(100, 100, 400, 60, 0xffffff, 1.0, 30);
+    },
+    'a short capsule' => fn(DisplayList $l) => $l->rect(100, 100, 120, 60, 0xffffff, 1.0, 30),
     'a small rounded fill' => fn(DisplayList $l) => $l->rect(100, 100, 80, 70, 0xffffff, 1.0, 8),
     'a rounded fill through a map' => function (DisplayList $l) {
         $l->setWorld(Affine::translation(1, 1));
