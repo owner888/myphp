@@ -473,6 +473,8 @@ side: [the app](docs/app.md), [windows](docs/windows.md), [menus](docs/menus.md)
 For coding agents: `myphp install-skills` installs the bundled `myphp-app` skill globally;
 `myphp upgrade` refreshes it. It includes a [version-matched, generated API index](bin/skills/myphp-app/references/api/index.md)
 for on-demand lookup and [headless-tested native usage patterns](bin/skills/myphp-app/references/usage.md).
+For a slowdown, the skill maps symptoms to `myphp profile` and `myphp replay`.
+New projects also include the entry points in `AGENTS.md`. See [setup for existing projects](docs/cli.md#myphp-install-skills).
 It guides the agent from a request to the app's shape, interaction tests and screenshot checks.
 
 ### Layout
@@ -928,6 +930,7 @@ myphp run -d macos examples/loading          # loading.dev 的 29 个加载指�
 
 给 coding agent：`myphp install-skills` 全局安装内置的 `myphp-app` 技能，`myphp upgrade` 自动更新。
 技能包含与当前 SDK 匹配的[自动生成 API 索引](bin/skills/myphp-app/references/api/index.md)（按需查阅），以及[经过 headless 交互验证的原生使用示例](bin/skills/myphp-app/references/usage.md)，指导应用骨架、交互测试和截图自检。
+遇到卡顿等性能问题时，技能会按现象列出 `myphp profile` 和 `myphp replay` 的用法。新项目的 `AGENTS.md` 也有诊断入口，已有项目见[配置说明](docs/cli.md#myphp-install-skills)。
 
 ### 目录
 

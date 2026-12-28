@@ -35,6 +35,22 @@ globally installed `myphp-app` skill for exact MyPHP APIs
    Commit/push and publish only as requested; never include secrets, personal
    machine paths, or private data in source, logs committed to Git, or history.
 
+## Performance debugging
+
+For slow scrolling, repeated builds, high CPU/GPU use, memory growth, slow
+requests or a performance regression, use `myphp-app` and measure the
+affected action **before** changing code. Skip profiling for routine work.
+
+- Check `myphp version` and `myphp profile --help`. Prefer existing evidence:
+  `myphp profile --diagnose report.json` accepts a single-session profile.
+- For trusted native desktop scenarios, see `myphp replay --help` and use
+  `myphp replay --diagnostics --out NEW_DIR scenario.json .` only with
+  disposable data. It repeats real actions. For phone development builds,
+  use `--frame-trace` instead of replay.
+- Change one thing. Repeat the same action and check state, stable screenshots
+  and `myphp profile --compare before.json after.json`. Confirm without
+  probes. Report missing evidence, not a guessed cause or speedup.
+
 ## MyPHP conventions
 
 - PHP 8.4+ / 8.5 with native SwiftUI-style declarative views, no invented

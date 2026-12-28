@@ -1,6 +1,6 @@
 ---
 name: myphp-app
-description: Write PHP desktop (macOS, Windows, Linux) and mobile (iOS, iPadOS, Android) apps with MyPHP's native GPU SwiftUI-style declarative views, from project creation to headless tests, screenshots, and packaging.
+description: Build, debug and optimize PHP apps with MyPHP's native GPU SwiftUI-style views on macOS, Windows, Linux, iOS, iPadOS and Android. Use for project setup, headless tests, screenshots, packaging, UI automation and replay, performance profiling, scroll jank, repeated view builds, memory leaks, slow HTTP requests, CPU/GPU bottlenecks and regression testing.
 ---
 
 # Writing MyPHP Apps
@@ -8,6 +8,26 @@ description: Write PHP desktop (macOS, Windows, Linux) and mobile (iOS, iPadOS, 
 Use `myphp upgrade --check` for a read-only check. A requested `myphp upgrade` can change the global SDK major constraint and affect all apps using it. Verify with `myphp version`. Project-local dependencies are separate; never change their constraints as part of a global SDK upgrade.
 
 For examples and regression tests matching the installed SDK, locate it with `composer global show owner888/myphp --path` (or `vendor/owner888/myphp` for a local install). Read its `examples/`, `tests/` and public `docs/` in place. Do not copy those directories into the app.
+
+## Performance debugging and optimization
+
+For a reported slowdown or a performance check, measure the affected action before editing. Routine feature work does not require profiling. Check `myphp version`, `myphp profile --help` and `myphp replay --help` against the project's SDK first. If a command is missing, report the mismatch; don't silently change SDKs.
+
+| Symptom or task | Start here |
+|---|---|
+| Stutter or slow scrolling | Capture `MYPHP_FRAME_TRACE=120` in desktop development; `myphp profile --frames frames.log` separates build, layout, paint and callback costs. |
+| Repeated or expensive view builds | Add `--frame-views` to native desktop replay for project sites; check Inspector for rebuild reasons. |
+| High PHP CPU | `myphp profile --cpu cpu.log` needs a separate capture with the optional trusted host probe. |
+| Memory growth after navigation | `myphp profile --memory memory.log`; compare repeated closed states after GC. |
+| Slow or duplicate requests | `myphp profile --http http.log`; check transport, timing, retries and intent. |
+| GPU bottleneck | `--frame-gpu` for macOS replay or iOS frame tracing; check Metal coverage, not inferred FPS. |
+| Android or iOS draw costs | Development `--frame-trace` and `myphp profile --frames phone.log`, not desktop replay. |
+| Unknown cause | Prefer `myphp profile --diagnose report.json` on existing evidence. For a safe native desktop scenario, use `myphp replay --diagnostics`. |
+| Verify a fix | `myphp profile --compare before.json after.json` or paired desktop `--diagnostics --rounds 3 --against PROJECT`. |
+
+Read [capture and replay instructions](#capture-and-replay) before launching. Replay repeats real actions; use trusted projects and disposable data only. Verify the same state and stable screenshots after one change, then check without probes. Report incomplete evidence rather than claiming a speedup.
+
+## App development
 
 MyPHP renders SwiftUI-style declarative views directly on the GPU in pure PHP 8.4+/8.5 (`src/UI/Declarative/functions.php`). Use SwiftUI's view names and modifiers in **valid PHP syntax** — never invent React, HTML, or CSS APIs.
 
@@ -49,6 +69,8 @@ Desktop micro runtime source builds use StaticPHP 3.0.0 (Zig/glibc on Linux); pr
 
 **Automatic Observation (SwiftUI `@Observable`)**: ordinary PHP state objects bound to views (e.g. `Content::file(..., $state)`) are automatically observed. No annotation, base class, `State<T>` wrapper, Property Hooks or manual refresh is needed for ordinary properties. `Observer` tracks closure dependencies and detects changes after UI actions, fibers, timers and app events. Use closure children (`fn() => …`) or `Computed` to retain unchanged subtrees. For deeper nested mutations or state reached through globals/statics, use `State<T>` or explicit Property Hooks (`Observer::get` / `Observer::set`). See `docs/ui/views.md` and `docs/ui/performance.md`. To diagnose updates, open Inspector → Elements → Properties: `scope` describes the latest pass, `last build` the reason for the last rebuild (dependency names only). In a framework checkout, `php tests/bench.php --json` counts headless work, not GPU time; `php tests/run.php replay` compares fixed-clock checkpoints. Compare `work.textMeasures` separately from layout visits. `php tests/replay-macos.php` checks grid scope release and warm atlas stability. A covered window is not evidence of foreground idle power.
 
+## Capture and replay
+
 For a repeatable native desktop workflow, inspect `myphp screenshot -tree nodes.json .`, then write a bounded JSON plan (`docs/automation.md#desktop-scenarios`). Run `myphp replay --out NEW_BASE scenario.json .` then `myphp replay --baseline NEW_BASE --out NEW_RESULT scenario.json .`. Use the same optional `--frame-views` and macOS `--frame-gpu` flags. Assert the result after each action, request captures only with synthetic data, check `report.json` and `comparison.json`. Exit 0 does not mean faster. A missing capture is not visual parity. Never replay untrusted actions or assume temporary app data is a sandbox.
 
 When a scenario is safe to repeat three or four times with fresh data, add `--diagnostics` on both sides. Inspect `diagnostics.json` first, then each pass's report. Only frames capture PNGs. Mark equivalent `expect` steps with `"memory":"mounted"` or `"memory":"closed"`; assert a consumed response, not just idle. Add `--sources` only with permission for project-relative locations. A fourth CPU run needs a trusted host `--cpu-probe FILE` (docs/cli.md#isolated-diagnostics). A capped CPU profile covers a prefix. Do not align sessions by sample ID or treat absent observations as zero.
@@ -78,6 +100,8 @@ For `URLSession` / `Http` diagnostics, set `MYPHP_HTTP_TRACE=40` for the desktop
 For retention, run the desktop app with `MYPHP_MEMORY_TRACE=20` and capture stderr. Use `memory` with `phase: mounted` / `closed` in existing Automation runs after verifying each state, or wait for 10-second periodic samples. Quit normally. Run `myphp profile --memory memory.log`; require `complete` and compare repeated closed snapshots only within the same session. `strictGrowth` is a lead, not a leak verdict. Opt in to relative `Computed` closure definition sites with `MYPHP_MEMORY_VIEWS`. Separate PHP heap, resident CPU pixels and warm atlas capacity; none is process RSS or GPU usage. See `docs/cli.md#memory-snapshots`.
 
 For a macOS framework regression review, use `php tests/regression.php run worktree NEW_DIR` to sample repeatability, then `php tests/regression.php run HEAD ANOTHER_NEW_DIR` for a trusted local revision. Review `report.json`, the trees and the PNGs together. Pixel comparisons skipped for environment differences are not passes. Timing is advisory; see `docs/ui/performance.md`.
+
+## Navigation and platform integration
 
 For unsaved work, put `->onBack($action)` on the destination or `NavigationStack`. It consumes user Back; confirm then call `$path->removeLast()` explicitly. `navigationBarBackButtonHidden()` only hides the chevron. On iOS/Android, `PhotosPicker('Choose', selection: $app->photo, maxDimension: 1280, quality: 0.8)` or image-only `OpenDialogOptions` with the same arguments requests temporary JPEGs. Omit both for original files. iOS native playback uses the Playback audio category, not the ringer. Rebuild existing phone apps after upgrading the launcher.
 

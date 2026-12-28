@@ -454,6 +454,23 @@ Links the bundled `myphp-app` agent skill (`bin/skills/myphp-app`) globally into
 when `~/.claude` exists on macOS/Linux, and copies on
 Windows (automatically refreshed by `myphp upgrade`).
 
+The skill description advertises performance debugging before an agent
+loads it. New native and 3D projects also name the tools in `AGENTS.md`.
+Agents differ in how they select skills. If the commands are missing,
+check `myphp version` and `myphp profile --help` in the app directory.
+Make sure the CLI and installed skill come from the intended SDK.
+
+Upgrades do not rewrite existing project rules. To make the tools
+discoverable without a skill loader, add this to your project's `AGENTS.md`:
+
+> For a performance issue, use `myphp-app` to measure before editing.
+> Inspect saved profiles with `myphp profile --diagnose`. Use
+> `myphp replay --diagnostics` only for repeatable native desktop scenarios
+> with disposable data. Use `--frame-trace` on phones. Recheck the same
+> action, state and screenshots after the change. Skip profiling for routine work.
+
+See [profile diagnosis](#diagnose-a-profile) and [desktop replay](#myphp-replay).
+
 ## myphp dev
 
 `myphp dev --no-jit .` disables the PHP JIT for the desktop app and its restarts, not for packaged builds or the system PHP configuration.

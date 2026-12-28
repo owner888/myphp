@@ -107,6 +107,10 @@ try {
             ),
             'starter development log claims no unrun checks',
         );
+        $rules = (string) file_get_contents("$made/AGENTS.md");
+        foreach (['myphp-app', 'myphp profile', 'myphp replay --diagnostics', '--frame-trace'] as $entry) {
+            check(str_contains($rules, $entry), "$template exposes $entry without loading the skill");
+        }
         $roadmap = (string) file_get_contents("$made/ROADMAP.md");
         check(
             str_contains($roadmap, 'Acceptance:')
@@ -280,6 +284,16 @@ try {
         "myphp install-skills installs globally: $out",
     );
     foreach (['.agents', '.claude'] as $target) {
+        $skill = (string) file_get_contents("$fakeHome/$target/skills/myphp-app/SKILL.md");
+        // Hosts can see only the description until they decide to load this skill.
+        preg_match('/^description: (.+)$/m', $skill, $description);
+        foreach (['profiling', 'memory', 'CPU', 'GPU', 'replay'] as $term) {
+            check(stripos($description[1] ?? '', $term) !== false, "$target advertises $term before loading the skill");
+        }
+        $index = strstr($skill, '## App development', true);
+        foreach (['--frame-views', '--cpu', '--memory', '--http', '--frame-gpu', '--diagnose', '--rounds'] as $option) {
+            check(is_string($index) && str_contains($index, $option), "$target indexes $option before app instructions");
+        }
         $references = "$fakeHome/$target/skills/myphp-app/references";
         check(
             is_file("$references/api/index.md")

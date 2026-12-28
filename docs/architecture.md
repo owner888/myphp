@@ -4,6 +4,10 @@ Companion to AGENTS.md: the reasoning behind its rules, with the numbers. Histor
 
 The planned real-device frame profiler is tracked in the [device performance handoff](device-performance-handoff.md): reuse existing phase timers and device logs, but do not mistake CPU submission for GPU presentation.
 
+## Discovering performance tools
+
+A host can select `myphp-app` from its description before seeing any capture instructions. Advertise debugging symptoms there, put a symptom-to-command index before the app guide, and include a short independent route in both generated `AGENTS.md` files. A project can then point to `profile` even without a skill loader. These are conditional instructions, not startup hooks: prefer existing evidence and never automatically replay real actions. A CLI and skill linked to an older checkout can both lack features present in a release. Verify the intended SDK and test installations in an isolated home. Discovery hints cannot guarantee a host's skill choice.
+
 ## Overlay measurement
 
 A padded text row 56 points tall in a 460-point window supplied its overlay reader with heights 460, 446 and 432 in the first frame alone. The ordinary grid measured both children, so a line asking for the previous height minus 14 fed its height back into the next pass, even while stationary. Retaining by size cannot stop a changing proposal. Keep the primary child across background paint-order reversal; only it sets the cell's intrinsic size. Arrange both children in the allocated space. The same test now resolves to 56 on the first frame and uses one pass thereafter. An isolated callback test on 2.2.3, 2.2.5 and 2.3.0 used one build pass each for appearance and change: a later frame request is not another pass in the current frame. The extra page build in the original report came from hidden navigation chrome.
