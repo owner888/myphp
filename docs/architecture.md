@@ -10454,6 +10454,10 @@ policy: test the predicate separately and still require real redirect and
 attachment checks before qualifying websites. No app bundle or TLS trust
 exceptions are part of the test.
 
+## Distribution signing at export (IOS-TF-02)
+
+On an authorized device export the archive stage chose a local development key and failed with `errSecInternalComponent` (exit 65). The distribution team needs no such development signature: always archive unsigned, sending the team and API credentials only to `-exportArchive`. Xcode 27.3 returned a signed internal-only IPA. Check its echoed export settings, not just the request. `codesign -d --entitlements` can produce a human-readable `[Dict]`; require `--xml` for plist parsing. Validation then reached Apple but could not resolve an app record for a registered ID. Keep the IPA; never attempt upload on this response.
+
 ## Internal TestFlight archive (IOS-TF-01)
 
 Keep the device launcher, embedded PHP, resources and actool pipeline identical to release packaging. Pass the unsigned payload to a disposable Xcode app target, not a fabricated archive or an ad hoc IPA. Xcode processes Info.plist, signs and exports only as requested. Disabling plist expansion left literal SDK and toolchain placeholders in the first real archive; keep expansion and assert the final metadata, platform, minimum version and embedded symbols. The local default disables signing. Online modes require explicit selection and team credentials outside the project. Export always targets a local internal-only IPA. Verify the unpacked product and profile (`devices` is empty for the store, null for enterprise), and validate before any upload. Do not assume acceptance, retry ambiguous submissions or grant managed entitlements.

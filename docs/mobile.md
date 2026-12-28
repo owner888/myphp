@@ -124,7 +124,9 @@ a version supported by your app, runtime and SDK. Review data flows and supply
 `ios/PrivacyInfo.xcprivacy` with your actual required-reason API uses before
 export. The CLI checks its presence and basic structure, not compliance.
 
-Online modes require a matching Apple app record, team and provisioning access.
+Register the explicit bundle ID first. Online modes require the matching team
+and provisioning access. For validation and upload, also [add an iOS app record](https://developer.apple.com/help/app-store-connect/create-an-app-record/add-a-new-app/)
+in App Store Connect. Registering a bundle ID does not create this record.
 Configure `MYPHP_IOS_TEAM_ID` (or `ios.teamId`) and a team App Store Connect
 key via `MYPHP_ASC_KEY_ID`, `MYPHP_ASC_ISSUER_ID` and `MYPHP_ASC_KEY_PATH`
 (path to the private .p8 outside the project). Never commit credentials.
@@ -134,15 +136,18 @@ entitlements here. `MYPHP_NO_XCODE_PROVISION=1` blocks online modes.
 
 Choose **one** flag per run, only with authorization:
 
-- `-export`: archive with automatic signing and export an internal-only IPA.
+- `-export`: archive unsigned, then use Xcode automatic signing at export to make an internal-only IPA.
 - `-validate`: also send the IPA to Apple for validation, not distribution.
 - `-upload`: validate and upload the same IPA once. Check processing, compliance
   and internal group availability in App Store Connect. If the result is
   unclear, check there before retrying. This is not an App Store submission.
 
-The unsigned path has been exercised with Xcode 27.3. Transport tests use a
-stand-in; real signing, validation and TestFlight availability require a
-separate authorized run.
+With Xcode 27.3, the signed export was verified without unlocking a local
+development key. The `.xcarchive` remains unsigned. Only the `.ipa` is signed.
+The CLI checks Xcode's returned export options, the IPA signature, entitlements
+and distribution profile. If Apple cannot find the app record, confirm the
+team, platform, bundle ID and key access before retrying validation. A signed
+export alone does not prove TestFlight availability.
 
 ## Native code, Java and manifest entries of your own
 

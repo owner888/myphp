@@ -376,7 +376,7 @@ myphp devices                      # phones over adb, and the simulators
 myphp emulators --launch <id>      # starts an Android emulator or the iOS Simulator (--create makes one)
 myphp run -d macos|linux|windows|android|ios   # packages, installs, starts, follows the log (the first run builds a phone's PHP runtime); on Windows bin\myphp.cmd is the command
 myphp dev                          # the desktop app in development: confirmed view reloads; R restarts, rebuilding only when needed
-myphp testflight -build 1          # unsigned iOS device archive only; see docs/mobile.md for authorized internal testing
+myphp testflight -build 1          # unsigned iOS archive; -export signs the IPA, see docs/mobile.md
 myphp build                        # build/darwin-arm64/my-app.app and its .dmg, carrying a static PHP (downloaded once); -platform linux/amd64 the Linux packages, android/arm64 the APK, ios/arm64 the .ipa
 myphp build -launcher exec         # a launcher that runs this machine's PHP instead, with the JIT: an app for this machine
 myphp screenshot                   # runs the app once, saves a PNG of its window and its elements (for agents without a display)
@@ -841,7 +841,7 @@ myphp devices                      # adb 连着的手机和模拟器
 myphp emulators --launch <id>      # 启动 Android 模拟器或 iOS 模拟器（--create 新建一个）
 myphp run -d macos|linux|windows|android|ios   # 打包、安装、启动、跟日志（手机第一次运行会先编它的 PHP 运行时）；Windows 上命令是 bin\myphp.cmd
 myphp dev                          # 桌面开发模式：文件改动自动重启，重新生成 TS client
-myphp testflight -build 1          # 仅生成未签名的 iOS 真机归档；授权内测流程见 docs/mobile.md
+myphp testflight -build 1          # 默认无签名归档，-export 签名导出 IPA；详见 docs/mobile.md
 myphp build                        # build/darwin-arm64/my-app.app 和 .dmg，自带静态 PHP（只下载一次）；-platform linux/amd64 出 Linux 包，android/arm64 出 APK，ios/arm64 出 .ipa
 myphp build -launcher exec         # 改用启动器运行本机的 PHP（带 JIT）：只给本机用的应用
 myphp screenshot                   # 跑一次应用，存窗口的 PNG 和元素树（给没有显示器的 agent 自检）

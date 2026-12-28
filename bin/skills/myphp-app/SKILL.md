@@ -328,7 +328,7 @@ See the independent [Live Translation app](https://github.com/owner888/live-tran
 
 ## 4. Verify & Package
 
-For internal iOS testing, `myphp testflight -build 1` creates an unsigned Release device archive only. Use a fresh `-o` directory and set `ios.minimumVersion` (default `"16.0"`) to match the product. Never infer upload consent. `-export` can update Apple signing assets, `-validate` also sends the IPA to Apple, and only `-upload` distributes after validation. See `docs/mobile.md` for credentials, privacy manifest and verification boundaries. Never retry an ambiguous upload without checking App Store Connect.
+For internal iOS testing, `myphp testflight -build 1` creates an unsigned Release device archive only. Use a fresh `-o` directory and set `ios.minimumVersion` (default `"16.0"`) to match the product. The archive stays unsigned. `-export` signs the IPA with Xcode. A registered identifier is not an App Store Connect app record. Never infer upload consent. `-export` can update Apple signing assets, `-validate` also sends the IPA to Apple, and only `-upload` distributes after validation. See `docs/mobile.md` for credentials, privacy manifest and verification boundaries. Never retry an ambiguous upload without checking App Store Connect.
 
 For a native iOS icon, supply `ios/Assets.xcassets/AppIcon.appiconset` beside the entry script (`Contents.json` and an opaque 1024 px square PNG). Repackage; check `Assets.car` and the Home Screen for each target family.
 

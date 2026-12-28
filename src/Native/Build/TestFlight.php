@@ -110,9 +110,8 @@ final class TestFlight
             copy($this->manifest, "$app/PrivacyInfo.xcprivacy")
                 || throw new RuntimeException('cannot copy the privacy manifest');
         }
-        $sign = $this->mode === 'archive'
-            ? ['CODE_SIGNING_ALLOWED=NO', 'CODE_SIGNING_REQUIRED=NO']
-            : ["DEVELOPMENT_TEAM=$this->team", ...$this->auth];
+        // Signing the archive needs an unlocked development key. Xcode can sign
+        // the unsigned archive at export with the authorized distribution team.
         $this->runApple([
             'xcodebuild',
             '-quiet',
@@ -132,7 +131,8 @@ final class TestFlight
             "PRODUCT_NAME=$this->exe",
             'TARGETED_DEVICE_FAMILY=' . implode(',', $this->families),
             "IPHONEOS_DEPLOYMENT_TARGET={$this->c['ios']['minimumVersion']}",
-            ...$sign,
+            'CODE_SIGNING_ALLOWED=NO',
+            'CODE_SIGNING_REQUIRED=NO',
             'archive',
         ], 'archive');
         $this->verify("$archive/Products/Applications/$this->exe.app");
@@ -153,13 +153,24 @@ final class TestFlight
             $options,
             ...$this->auth,
         ], 'export');
+        $actual = json_decode(Cmd::run([
+            'plutil',
+            '-convert',
+            'json',
+            '-o',
+            '-',
+            "$work/export/ExportOptions.plist",
+        ]), true);
+        foreach ($this->exportOptions() as $key => $expected) {
+            ($actual[$key] ?? null) === $expected || throw new RuntimeException("unexpected export option $key");
+        }
         $ipas = glob("$work/export/*.ipa") ?: [];
         count($ipas) === 1 || throw new RuntimeException('expected one freshly exported IPA');
         Cmd::run(['ditto', '-x', '-k', $ipas[0], "$work/verify"]);
         $signed = "$work/verify/Payload/$this->exe.app";
         $this->verify($signed);
         Cmd::run(['codesign', '--verify', '--deep', '--strict', $signed]);
-        Cmd::run(['codesign', '-d', '--entitlements', "$work/signed.plist", $signed]);
+        Cmd::run(['codesign', '-d', '--xml', '--entitlements', "$work/signed.plist", $signed]);
         $profile = Provisioning::read((string) @file_get_contents("$signed/embedded.mobileprovision"));
         $entitlements = json_decode(Cmd::run(['plutil', '-convert', 'json', '-o', '-', "$work/signed.plist"]), true);
         if (!$profile || !$this->matchesStoreProfile($profile, $entitlements)) {
@@ -260,6 +271,11 @@ final class TestFlight
         if ($code !== 0) {
             if ($stage === 'upload') {
                 throw new RuntimeException('Upload not confirmed. Check App Store Connect before retrying.');
+            }
+            if ($stage === 'validation' && str_contains($log, 'Unable to find Apple ID for Bundle ID')) {
+                throw new RuntimeException(
+                    'Apple cannot find the iOS app record. Check App Store Connect and key access; registering a bundle ID alone is not enough.',
+                );
             }
             $errors = preg_grep('/\berror[: ]/i', explode("\n", $log));
             $message = implode("\n", array_slice($errors, -4));

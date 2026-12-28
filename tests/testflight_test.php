@@ -56,6 +56,18 @@ try {
         [$code, $out] = Cmd::output([...$bin, ...$args, $app]);
         check($code !== 0 && str_contains($out, $text), "testflight refuses $text");
     }
+    $driver = (string) file_get_contents(dirname(__DIR__) . '/src/Native/Build/TestFlight.php');
+    $archive = explode("], 'archive');", explode('public function archive(', $driver, 2)[1], 2)[0];
+    check(
+        str_contains($archive, 'CODE_SIGNING_ALLOWED=NO')
+        && !str_contains($archive, '$this->auth')
+        && !str_contains($archive, 'DEVELOPMENT_TEAM='),
+        'all archive modes avoid the local development key; only export provisions',
+    );
+    check(
+        str_contains($driver, "'codesign', '-d', '--xml', '--entitlements'"),
+        'request an XML entitlement plist rather than a human-readable dictionary',
+    );
     $offline = new TestFlight($config, '11', 'archive');
     same(['my-app', '0.2.3'], [$offline->exe, $offline->version], 'archive preserves the marketing version');
     putenv('MYPHP_NO_XCODE_PROVISION=0');
