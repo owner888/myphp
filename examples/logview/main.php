@@ -29,6 +29,10 @@ final class Log
     public bool $finding = false;
     public string $find = '';
     public int $found = 0;
+    private int $searchedGeneration = -1, $searchedRows = 0;
+    private string $searchedQuery = '';
+    /** @var list<int> matching line indexes for the current query only */
+    private array $hits = [];
     private string $applied = '';
     /** @var list<int> indexes of the lines the filter shows */
     public array $shown = [];
@@ -121,10 +125,25 @@ final class Log
     /** The rows shown holding the find bar's query. @return list<int> */
     public function hits(): array
     {
-        if (!$this->finding || $this->find === '') {
-            return [];
+        $query = $this->finding ? $this->find : '';
+        if ($query !== $this->searchedQuery || $this->generation !== $this->searchedGeneration) {
+            $this->hits = [];
+            $this->searchedRows = 0;
+            $this->searchedGeneration = $this->generation;
+            $this->searchedQuery = $query;
         }
-        return array_values(array_filter($this->shown, fn(int $i) => stripos($this->lines[$i], $this->find) !== false));
+        // Within one generation poll() only appends complete rows. Stepping through hits scans nothing.
+        if ($query !== '') {
+            $count = count($this->shown);
+            for ($i = $this->searchedRows; $i < $count; $i++) {
+                $index = $this->shown[$i];
+                if (stripos($this->lines[$index], $query) !== false) {
+                    $this->hits[] = $index;
+                }
+            }
+            $this->searchedRows = $count;
+        }
+        return $this->hits;
     }
 }
 

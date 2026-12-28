@@ -180,6 +180,23 @@ For example, fewer requests in every pair can coexist with mixed response
 times. Report the request reduction, not a latency win. Repeat under
 controlled load and check user-visible behavior without tracing.
 
+### Example: searching a large log
+
+`examples/logview` displays a virtual table. With 200,000 test lines and
+4,000 matches, stepping through a single query still scanned every filtered
+line to supply the match count and current row. Frame evidence pointed to
+the build; CPU samples pointed to `Log::hits()` and its filter callback.
+The viewer now keeps just the current query's matching line indexes. It
+checks only new complete rows on append and invalidates on a new query,
+filter or file generation. The first search still scans the filtered log.
+
+To check a similar change, warm up once, then alternate Next and Previous.
+Assert both the result number and the actual row after each action. Capture
+after closing Find so that a blinking caret cannot spoil an exact PNG check.
+In a five-pair macOS test the candidate had lower draw-only P95 in each
+pair, but both versions still exceeded the test budget. Verify the operation
+without probes as well. This is not a display frame-rate measurement.
+
 ## Reading diagnostic findings
 
 [Profile diagnosis](../cli.md#diagnose-a-profile) suggests a check, not

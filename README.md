@@ -379,7 +379,7 @@ myphp run -d macos examples/webview          # Notes: a page calling a bound PHP
 myphp generate examples/webview       # writes examples/webview/myphp.ts, the TypeScript client
 myphp run -d macos examples/desktop          # menus and dialogs
 myphp run -d macos examples/form             # text fields, input methods; narrow layouts on iOS and Android too
-myphp run -d macos examples/logview /var/log/system.log   # a log viewer: a table that follows the file, filters, highlights, Cmd+F finds
+myphp run -d macos examples/logview /var/log/system.log   # a log viewer: follow, filter, highlight, reuse Cmd+F matches as lines arrive
 myphp run -d macos examples/titlebar [hidden|hiddenInset] [x,y]   # a hidden title bar: the view draws its own under the traffic lights (moved to x,y) and drags the window by it
 myphp run -d macos examples/files [folder]                # a file manager: places, breadcrumbs, icons or a sortable table, Cmd+F finds, Space previews, Delete… trashes
 myphp run -d macos examples/quarry                        # a database client: schema tree, data grid and AI assistant panel in a dark TablePlus-style window
@@ -837,7 +837,7 @@ myphp run -d macos examples/webview          # Notes：页面调用绑定的 PHP
 myphp generate examples/webview       # 生成 examples/webview/myphp.ts（TypeScript client）
 myphp run -d macos examples/desktop          # 菜单和对话框
 myphp run -d macos examples/form             # 文本框、输入法，iOS 和 Android 也支持窄屏布局
-myphp run -d macos examples/logview /var/log/system.log   # 日志查看器：跟随文件增长、过滤、高亮、Cmd+F 查找
+myphp run -d macos examples/logview /var/log/system.log   # 日志查看器：跟随文件增长、过滤、高亮、增量更新 Cmd+F 匹配结果
 myphp run -d macos examples/titlebar [hidden|hiddenInset] [x,y]   # 隐藏标题栏：视图在红绿灯下自己画标题栏（x,y 可挪红绿灯），拖它移动窗口
 myphp run -d macos examples/files [目录]                   # 文件管理器：常用位置、路径面包屑、图标或可排序表格、Cmd+F 查找、空格预览、Delete… 移到废纸篓
 myphp run -d macos examples/quarry                        # 数据库客户端：架构树、数据网格与 AI 助手面板的 TablePlus 风格深色窗口

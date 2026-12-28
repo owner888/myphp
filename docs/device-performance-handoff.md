@@ -4,6 +4,10 @@
 
 先读 [`myphp profile`](cli.md#myphp-profile) 和[实测记录](architecture.md#native-frame-traces-for-agents)。`MYPHP_FRAME_TRACE` 在开发进程创建首个窗口前显式开启，`MYPHP_FRAME ` 事件通过 INFO 日志输出。`drawOnly` 和 `throughCallback` 不能混算。刷新预算目前由分析端指定；没有可靠信息时保持 null。Android 的回调在 `eglSwapBuffers` 尝试之后，失败也可到达；iOS 在 Metal render 及原生控件放置之后。两端 `displayRate()` 都可能只是固定的 120，不能当实测刷新率。源码检查不等于真机跑通。
 
+## M13：真实应用复测
+
+[LogView 查找](architecture.md#logview-find-and-retest)已完成桌面实测、源码优化、状态和截图验收及关闭探针复测。五组配对均改善，不代表预算达标。至此首期桌面诊断流程已验证；下述真机验收仍独立待办。
+
 ## M12：多轮复测
 
 [桌面多轮复测](cli.md#repeated-diagnostics)支持同版本重复及两版本交替运行。查看 `series.json` 的 `runs`、`screenshotsCompared`、`signals`、`metrics` 和 `retest`。不要拿子目录相对首次运行的差值当同轮差值，也不能把桌面离屏复测当成真机帧率验收。手机端未接入场景回放。
