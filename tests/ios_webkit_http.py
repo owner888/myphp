@@ -451,6 +451,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as origin, ThreadingHTTPServ
     (work / 'WebIcon.h').symlink_to((launcher / 'WebIcon.h').resolve())
     (work / 'WebSwipe.h').symlink_to((launcher / 'WebSwipe.h').resolve())
     (work / 'WebFind.h').symlink_to((launcher / 'WebFind.h').resolve())
+    (work / 'LocationAccess.h').symlink_to((launcher / 'LocationAccess.h').resolve())
     source = (launcher / 'WebNavigation.h').read_text()
     scheme = '[url.scheme.lowercaseString isEqualToString:@"https"]'
     if source.count(scheme) != 1:
@@ -458,9 +459,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as origin, ThreadingHTTPServ
     loopback = ('[url.scheme isEqualToString:@"http"] && (([url.host isEqualToString:@"127.0.0.1"]'
                 f' && (url.port.intValue == {a} || url.port.intValue == {b}))'
                 f' || ([url.host isEqualToString:@"localhost"] && url.port.intValue == {b}))')
-    # The 26 harness exercises the navigation lifecycle in isolation.
-    # Bypass the capability gate only for the two exact loopback origins
-    # above. Do not compile this adapter into the launcher or Embed host.
+    # Adapt the test transport, never the URL capability gate.
     legacy = sys.argv[3] == '--ios26'
     if legacy:
         del sys.argv[3]
@@ -550,12 +549,11 @@ with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as origin, ThreadingHTTPServ
         sys.exit(f'unexpected static history requests: {requests}')
     print('PASS: scriptless native Back/Forward, veto and reload; three requests')
     requests.clear()
-    if legacy:
-        gate = 'if (!html && !web_isolated_urls_available() && !(web_ios26() && self.scriptless))'
-        if source.count(gate) != 1:
-            sys.exit('review the test-only capability adapter')
-        source = source.replace(gate, 'if (!html && !web_ios26())')
-        source = source.replace('supported = web_ios26() && self.scriptless;', 'supported = web_ios26();')
+    # Use the same typed app opt-in as a signed 26 browser. Earlier
+    # executables run with the unchanged default (no key).
+    info = work / 'system.plist'
+    info.write_bytes(plistlib.dumps({'MyPHPWebKitSystemLocationOnIOS26': True}))
+    scripts = [*sys.argv[3:], '-I', work, f'-Wl,-sectcreate,__TEXT,__info_plist,{info}']
     policy = work / 'policy-store'
     policy.mkdir()
     subprocess.run([*sys.argv[3:], 'tests/ios_webkit_policy.m', '-o', work / 'policy'], check=True)
@@ -569,8 +567,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as origin, ThreadingHTTPServ
     if requests != [(a, '/static'), (a, '/child')] * 2:
         sys.exit('expected the same main and child documents with and without content scripts')
     requests.clear()
-    (work / 'LoopbackNavigation.h').write_text(source.replace(scheme, loopback))
-    subprocess.run([*sys.argv[3:], '-I', work, 'tests/ios_webkit_http.m', '-o', work / 'http'], check=True)
+    subprocess.run([*scripts, 'tests/ios_webkit_http.m', '-o', work / 'http'], check=True)
     subprocess.run(['xcrun', 'simctl', 'spawn', device, work / 'http', str(a), str(b), work / 'received'], check=True, timeout=40)
     expected = [(a, '/start'), (a, '/hop'), (a, '/final'), (a, '/cross'), (a, '/turn'),
                 (b, '/return'), (a, '/veto'), (a, '/download'), (a, '/attachment'),
@@ -587,7 +584,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as origin, ThreadingHTTPServ
     print('PASS: pending redirect replacement, real failure and recovery, delayed GET, rapid and identical URL loads')
 
     requests.clear()
-    subprocess.run([*sys.argv[3:], '-I', work, 'tests/ios_webkit_history.m', '-o', work / 'history'], check=True)
+    subprocess.run([*scripts, 'tests/ios_webkit_history.m', '-o', work / 'history'], check=True)
     for second in (a, b):
         subprocess.run(['xcrun', 'simctl', 'spawn', device, work / 'history', str(a), str(second), 'geometry'],
                        check=True, timeout=35)
@@ -606,7 +603,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as origin, ThreadingHTTPServ
         print(f'PASS: {label} history, live DOM, drafts and scroll, reload and forward branch pruning')
         requests.clear()
 
-    subprocess.run([*sys.argv[3:], '-I', work, 'tests/ios_webkit_resources.m', '-o', work / 'resources'], check=True)
+    subprocess.run([*scripts, 'tests/ios_webkit_resources.m', '-o', work / 'resources'], check=True)
     script = Path('tests/ios_webkit_resources.js').resolve()
     marker = work / 'synthetic.txt'
     marker.write_text('synthetic')
@@ -661,16 +658,18 @@ with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as origin, ThreadingHTTPServ
     info = work / 'permissions.plist'
     info.write_bytes(plistlib.dumps({
         'CFBundleIdentifier': 'test.local.webkit-delegate-check',
+        'MyPHPWebKitSystemLocationOnIOS26': True,
         'NSCameraUsageDescription': 'Simulator denial test only. Do not allow.',
         'NSMicrophoneUsageDescription': 'Simulator denial test only. Do not allow.',
     }))
     subprocess.run([*sys.argv[3:], '-I', work, 'tests/ios_webkit_permissions.m',
                     f'-Wl,-sectcreate,__TEXT,__info_plist,{info}', '-o', work / 'permissions'], check=True)
-    subprocess.run(['xcrun', 'simctl', 'spawn', device, work / 'permissions', str(a),
-                    Path('tests/ios_webkit_permissions.js').resolve(), str(b)], check=True, timeout=25)
-    if requests != [(a, '/permissions')] + ([] if legacy else [(a, '/popup')]):
-        sys.exit('unexpected request from permission fixture')
-    requests.clear()
+    for mode in (['static', 'scripted'] if legacy else ['scripted']):
+        subprocess.run(['xcrun', 'simctl', 'spawn', device, work / 'permissions', str(a),
+                        Path('tests/ios_webkit_permissions.js').resolve(), str(b), mode], check=True, timeout=25)
+        if requests != [(a, '/permissions')] + ([] if legacy else [(a, '/popup')]):
+            sys.exit('unexpected request from permission fixture')
+        requests.clear()
     subprocess.run(['xcrun', 'simctl', 'spawn', device, work / 'history', str(a), str(a), 'storage'],
                    check=True, timeout=35)
     expected_cookies = [[], [], ['client=A', 'server=1'], ['client=B', 'server=2'], [],

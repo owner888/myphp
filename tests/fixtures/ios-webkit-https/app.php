@@ -30,7 +30,7 @@ App::whenReady(static function () use ($window): void {
             untrusted: true,
             devTools: DevTools::Disabled,
             contentRules: [$root],
-            allowsContentJavaScript: $mode === 'standard',
+            allowsContentJavaScript: $mode !== 'scriptless',
         ),
     ));
     $view->native()->place([0, 0, 900, 700], null, 700);

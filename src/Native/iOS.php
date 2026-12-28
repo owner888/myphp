@@ -24,6 +24,7 @@ final class iOS
     public static function isolatedURLMode(): ?string
     {
         return match (self::ffi()->myphp_ios_isolated_url_mode()) {
+            3 => 'system-location',
             2 => 'standard',
             1 => 'scriptless',
             default => null,

@@ -310,7 +310,9 @@ Embed fixture can follow the flag. On a 27.x simulator, explicitly prefix
 the command with `MYPHP_TEST_WEBKIT_SDK=260000` to exercise reduced SDK
 capabilities instead. This is not an OS 26 test. This lane omits the 27-only permission
 probe. With the native SDK on 26 it includes TLS rejection and accepts
-an explicit `--example-https` for a scriptless public HTTPS test.
+an explicit `--example-https` for a scriptless public HTTPS test. Set
+`MYPHP_TEST_WEBKIT_SYSTEM_LOCATION=1` with the native SDK to link the
+opt-in into the simulator Embed fixture only.
 
 The iOS 26 test adapter also checks the launcher’s request lifecycle
 on two loopback ports. It requires a pending command and the native
@@ -328,6 +330,18 @@ disables site scripts in the entire view, including frames, so sites
 cannot invoke JavaScript geolocation. Interactive sites can break. Never
 evaluate page-supplied code: host evaluation remains privileged. For
 `standard`, the default allows scripts with native permission denials.
+
+On iOS 26 only, a browser can set the Boolean
+`ios.infoPlist.MyPHPWebKitSystemLocationOnIOS26` to `true` and repackage.
+With SDK 26+ and **no** app location declarations, background location or
+current grant, `system-location` permits website JavaScript. Location
+decisions belong to WebKit and the OS, not a site delegate. This is not
+a grant or a guarantee of a denial callback. A location request remained
+pending for 12 seconds on the 26.0 simulator, with a missing usage description
+diagnostic and no grant. Sites that wait for a position may stall. If you
+need to prevent such requests, use `scriptless` instead. Camera and
+microphone prompts, related popups and form returns still require standard
+mode. Never substitute a trusted view when a load is refused.
 
 On isolated iOS pages `blockedLink` passes `(string $url, bool $newWindow)`
 for a cancelled external HTTPS anchor or a new target. Scripts can trigger
@@ -404,7 +418,7 @@ the user before `$page->removeWebsiteDataRecord($displayName)`. It
 returns false for an absent group. A group can include related hosts.
 Other tabs can write new data. Neither method returns cookie values.
 
-For an isolated iOS page, `mediaCapturePrompts()` returns null unless
+For an isolated standard-mode iOS page, `mediaCapturePrompts()` returns null unless
 a secure scripted page is eligible and both `NSCameraUsageDescription`
 and `NSMicrophoneUsageDescription` are present. Otherwise it returns
 `context`, `camera` and `microphone`. Only after the user chooses Ask,
@@ -503,9 +517,9 @@ Both simulator lanes also run a standalone loopback check for identical
 requests and redirects. The system may copy native request properties
 onto reload. Do not use a request property as proof of a new app command.
 
-**Scripted isolated `loadURL()` requires iOS/iPadOS 27+ and SDK 27+.**
-On iOS 26 with SDK 26+ isolated HTTPS requires an explicitly scriptless
-view. Unsupported combinations report `didFailLoad` (`-1002`) before
+**Standard isolated `loadURL()` requires iOS/iPadOS 27+ and SDK 27+.**
+On iOS 26 with SDK 26+, use an explicitly scriptless view unless the
+host opts into `system-location` as described above. Unsupported combinations report `didFailLoad` (`-1002`) before
 issuing a request and keep the current document reloadable. For other
 systems use only fixed, base-less `loadHTML()` with restrictive CSP and
 native resource rules. Do not

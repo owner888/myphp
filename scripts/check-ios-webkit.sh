@@ -10,7 +10,7 @@ usage() { echo "usage: $0 <booted-simulator-UDID> [--ios26] [fixture.php|--examp
 local26=0
 device=$1
 fixture=${2:-}
-# Native 26 includes a scriptless HTTPS path. Reduced SDK runs stay offline.
+# Native 26 defaults to scriptless HTTPS. Only the opted-in host delegates location to WebKit.
 # Never mistake a reduced SDK on a newer simulator for a 26.x runtime.
 if [[ $fixture == --ios26 ]]; then
     fixture=${3:-}
@@ -51,16 +51,25 @@ ROOT_DIR=$PWD
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cc=(xcrun --sdk iphonesimulator clang -target arm64-apple-ios16.0-simulator -isysroot "$(xcrun --sdk iphonesimulator --show-sdk-path)")
-objc=(-fobjc-arc -framework Foundation -framework UIKit -framework WebKit -framework UniformTypeIdentifiers -framework CoreGraphics -framework QuartzCore)
-# Read-only app location preflight; the synthetic key belongs to this
-# second CLI executable only, never the application or the Embed host.
-"${cc[@]}" "${objc[@]}" -framework CoreLocation -Werror tests/ios_webkit_location.m -o "$work/clean"
+objc=(-fobjc-arc -framework Foundation -framework UIKit -framework WebKit -framework UniformTypeIdentifiers -framework CoreGraphics -framework QuartzCore -framework CoreLocation)
+# Read-only checks with synthetic app metadata. A numeric 1 is not a Boolean.
+"${cc[@]}" "${objc[@]}" -Werror tests/ios_webkit_location.m -o "$work/clean"
 xcrun simctl spawn "$device" "$work/clean" clean
-plutil -create xml1 "$work/purpose.plist"
-plutil -insert NSLocationWhenInUseUsageDescription -string Fixture "$work/purpose.plist"
-"${cc[@]}" "${objc[@]}" -framework CoreLocation -Werror tests/ios_webkit_location.m \
-    -Wl,-sectcreate,__TEXT,__info_plist,"$work/purpose.plist" -o "$work/purpose"
-xcrun simctl spawn "$device" "$work/purpose" purpose
+for mode in number system purpose; do
+    info="$work/$mode-info.plist"
+    plutil -create xml1 "$info"
+    if [[ $mode == number ]]; then
+        plutil -insert MyPHPWebKitSystemLocationOnIOS26 -integer 1 "$info"
+    else
+        plutil -insert MyPHPWebKitSystemLocationOnIOS26 -bool true "$info"
+    fi
+    if [[ $mode == purpose ]]; then
+        plutil -insert NSLocationWhenInUseUsageDescription -string Fixture "$info"
+    fi
+    "${cc[@]}" "${objc[@]}" -Werror tests/ios_webkit_location.m \
+        -Wl,-sectcreate,__TEXT,__info_plist,"$info" -o "$work/$mode"
+    xcrun simctl spawn "$device" "$work/$mode" "$mode"
+done
 
 # Independent native request-property experiment. Only a temporary
 # loopback fixture; never relax the launcher's 26 URL policy.
@@ -78,7 +87,7 @@ if [[ $local26 == 1 ]]; then
     if [[ -z ${MYPHP_TEST_WEBKIT_SDK:-} ]]; then
         xcrun python3 tests/ios_webkit_http.py "$work" "$device" --ios26 "${cc[@]}" "${objc[@]}" -Werror
     fi
-    echo 'iOS 26: no scripted isolated URL loads or location delegate'
+    echo 'iOS 26: no per-origin location delegate; scriptless unless the host opts in'
 fi
 for sdk in "${sdks[@]}"; do
     "${cc[@]}" "${objc[@]}" -Werror -DMYPHP_TEST_WEBKIT_SDK="$sdk" -include tests/ios_webkit_sdk.h \
@@ -88,6 +97,10 @@ done
 
 if [[ $local26 == 0 || -z ${MYPHP_TEST_WEBKIT_SDK:-} ]]; then
 "${cc[@]}" "${objc[@]}" -Werror tests/ios_webkit_security.m -o "$work/security"
+if [[ $local26 == 1 ]]; then
+    "${cc[@]}" "${objc[@]}" -Werror tests/ios_webkit_security.m \
+        -Wl,-sectcreate,__TEXT,__info_plist,"$work/system-info.plist" -o "$work/security-system"
+fi
 if [[ $local26 == 0 ]]; then
     xcrun python3 tests/ios_webkit_http.py "$work" "$device" "${cc[@]}" "${objc[@]}" -Werror
 fi
@@ -98,6 +111,7 @@ openssl req -x509 -newkey rsa:2048 -nodes -subj '/CN=127.0.0.1' -days 1 \
     -keyout "$work/key.pem" -out "$work/test.pem" 2>"$work/openssl.log"
 xcrun python3 - "$work" "$device" <<'PY'
 import socket, ssl, subprocess, sys, threading
+from pathlib import Path
 work, device = sys.argv[1:]
 ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
 ctx.load_cert_chain(work+'/test.pem', work+'/key.pem')
@@ -118,9 +132,13 @@ def server():
         except OSError:
             pass
 threading.Thread(target=server, daemon=True).start()
-subprocess.run(['xcrun','simctl','spawn',device,work+'/security',str(sock.getsockname()[1])], check=True, timeout=20)
-if not refused.wait(1) or accepted.is_set():
-    sys.exit('expected the local certificate to be rejected')
+for probe in ['security', 'security-system']:
+    if probe == 'security-system' and not Path(work, probe).exists():
+        continue
+    refused.clear()
+    subprocess.run(['xcrun', 'simctl', 'spawn', device, work+'/'+probe, str(sock.getsockname()[1])], check=True, timeout=20)
+    if not refused.wait(1) or accepted.is_set():
+        sys.exit('expected the local certificate to be rejected')
 PY
 rm -f "$work/key.pem" "$work/test.pem"
 fi
@@ -149,6 +167,12 @@ if app_uses_sqlite "$(dirname "$fixture")"; then
     done
     [[ ${#sqlite[@]} -eq 1 ]] || { echo "missing cached $name/sqlite3.c" >&2; exit 1; }
 fi
+if [[ ${MYPHP_TEST_WEBKIT_SYSTEM_LOCATION:-0} == 1 ]]; then
+    [[ -z ${MYPHP_TEST_WEBKIT_SDK:-} ]] || exit 2
+    plutil -create xml1 "$work/system.plist"
+    plutil -insert MyPHPWebKitSystemLocationOnIOS26 -bool true "$work/system.plist"
+    objc+=("-Wl,-sectcreate,__TEXT,__info_plist,$work/system.plist")
+fi
 ln -s "$fixture" "$work/app.php"
 ln -s "$PWD/src" "$work/src"
 "${cc[@]}" "${objc[@]}" -Os -Wl,-U,_myphp_app_blob -Wl,-U,_myphp_app_blob_end \
@@ -159,6 +183,7 @@ ln -s "$PWD/src" "$work/src"
     -framework AVFoundation -framework AVKit -framework CoreMedia -framework ImageIO \
     -framework UserNotifications -framework Network -framework Security -framework CoreLocation -framework BackgroundTasks -framework AudioToolbox \
     -framework PhotosUI -framework UniformTypeIdentifiers -o "$work/host"
-SIMCTL_CHILD_MYPHP_TEST_WEBKIT_SDK=${MYPHP_TEST_WEBKIT_SDK:-} SIMCTL_CHILD_MYPHP_TEST_EXAMPLE_HTTPS=$online \
+SIMCTL_CHILD_MYPHP_TEST_WEBKIT_SYSTEM_LOCATION=${MYPHP_TEST_WEBKIT_SYSTEM_LOCATION:-0} \
+    SIMCTL_CHILD_MYPHP_TEST_WEBKIT_SDK=${MYPHP_TEST_WEBKIT_SDK:-} SIMCTL_CHILD_MYPHP_TEST_EXAMPLE_HTTPS=$online \
     xcrun simctl spawn "$device" "$work/host" 2>&1 | tee "$work/host.log"
 grep -qF 'PASS: iOS WebKit Embed fixture' "$work/host.log"

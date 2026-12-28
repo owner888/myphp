@@ -77,7 +77,10 @@ int main(int argc, char **argv) { @autoreleasepool {
     responses(url);
     Decisions *a = [Decisions new], *b = [Decisions new];
     a.isolated = b.isolated = YES;
-    a.scriptless = b.scriptless = web_ios26();
+    BOOL system = [@(argv[0]) hasSuffix:@"/security-system"];
+    check(web_ios26_system_location() == system, @"expected location capability");
+    a.scriptless = b.scriptless = web_ios26() && !system;
+    NSLog(@"TLS control: %@", system ? @"system-location" : a.scriptless ? @"scriptless" : @"standard");
     WKWebView *first = [[WKWebView alloc] initWithFrame:CGRectMake(0,0,640,480) configuration:[a configurationWithBridge:nil]];
     WKWebView *second = [[WKWebView alloc] initWithFrame:first.frame configuration:[b configurationWithBridge:nil]];
     [a attach:first];

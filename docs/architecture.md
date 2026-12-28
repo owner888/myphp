@@ -10452,6 +10452,10 @@ policy: test the predicate separately and still require real redirect and
 attachment checks before qualifying websites. No app bundle or TLS trust
 exceptions are part of the test.
 
+## Explicit WebKit system location on iOS 26 (IOS-WK-93)
+
+An app may opt in via a typed Info.plist Boolean, not a site preference. Standard mode still needs the iOS 27 per-origin WKUIDelegate callback. On 26, return mode 3 (`system-location`) only with opt-in and `location_undeclared_and_ungranted()`. Recheck at native host URL start and cross-origin traversal, not in layout or for each resource. No location usage keys or background mode, no existing grants, no shim or assumption that a missing callback is a denial. Keep the original media, popup, navigation identity, form and store boundaries. The HTTP harness now changes only the two-port transport predicate; this replaces its scripted URL gate bypass. Repackage the launcher and PHP together; no new FFI symbol or change to bundled PHP, extensions, SDK minimum or runtime libraries.
+
 ## Report stalled non-Range progress from verified staged bytes (IOS-WK-92)
 
 IOS-WK-87 always measured the staged partial segment for a Range checkpoint, but a non-resumable body still depended entirely on NSProgress. IOS-WK-91 exposed a separate intermittent background-progress mismatch; capping the report at 249856 after a 262144-byte write reproduced it on both simulators. For an ordinary advancing count, avoid another filesystem query. If it stops, compare against the current recipient’s count (the granted system task while away, not the frozen foreground counter). A private regular file can advance the estimate, never enable pause, override expected length, authorize completion or grant a Files receipt. Ignore missing, empty, linked or complete samples. Keep the existing strict Range path. No Embed PHP rebuild, public signature or manifest change.

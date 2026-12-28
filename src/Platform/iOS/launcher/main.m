@@ -1395,7 +1395,9 @@ int myphp_ios_store_cleared(int ticket) {
 }
 
 int myphp_ios_isolated_url_mode(void) {
-    return web_isolated_urls_available() ? 2 : (web_ios26() ? 1 : 0);
+    if (web_isolated_urls_available()) return 2;
+    if (web_ios26_system_location()) return 3;
+    return web_ios26() ? 1 : 0;
 }
 
 void myphp_ios_set_user_scripts(int page_id, const char **scripts, const int *all_frames, int count) {

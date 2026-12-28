@@ -7,6 +7,10 @@ not that a person sees or hears the right thing. Each check says how to
 run it and what should happen; tick it once it does, or note what did
 instead.
 
+## Explicit WebKit system location on iOS 26 (IOS-WK-93)
+
+Run `scripts/check-ios-webkit.sh <UDID> --ios26` and the normal 27+ suite. Check absent key, numeric 1, Boolean true and purpose conflict with no grant changes. Use `MYPHP_TEST_WEBKIT_SYSTEM_LOCATION=1` only with a native SDK Embed fixture to model the browser bundle; without it, 26 stays scriptless. Verify real document handlers, no bridge, blocked media on 26 and 27 native location denial. A 26 request may stay pending; check authorized test devices for system behavior without recording coordinates or accepting a prompt.
+
 ## Report stalled non-Range progress from verified staged bytes (IOS-WK-92)
 
 With the loopback WKDownload suite, check that an artificially capped 249856-byte report still yields 262144 bytes on the continued-task progress object with zero foreground bytes while away. A separate non-resumable foreground transfer must also reach 262144 and refuse pause. Check cancellation, stale grants, exact Range checkpoints, byte counts and cleanup. Real OS grants and suspension require a device.

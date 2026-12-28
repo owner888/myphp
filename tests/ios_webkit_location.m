@@ -1,7 +1,8 @@
 // Simulator CLI, no location request or privacy settings changes. Also run
 // with a synthetic purpose string linked into the main executable.
 #import <Foundation/Foundation.h>
-#import "../src/Platform/iOS/launcher/LocationAccess.h"
+#import <UIKit/UIKit.h>
+#import "../src/Platform/iOS/launcher/WebNavigation.h"
 
 static void check(BOOL ok, NSString *message) {
     if (!ok) { NSLog(@"FAIL: %@", message); exit(1); }
@@ -10,7 +11,8 @@ static void check(BOOL ok, NSString *message) {
 int main(int argc, char **argv) { @autoreleasepool {
     check(argc == 2, @"expected a metadata case");
     BOOL purpose = !strcmp(argv[1], "purpose");
-    check(purpose || !strcmp(argv[1], "clean"), @"unexpected case");
+    BOOL opted = !strcmp(argv[1], "system");
+    check(purpose || opted || !strcmp(argv[1], "clean") || !strcmp(argv[1], "number"), @"unexpected case");
     check(!location_metadata_clear(nil), @"missing metadata");
     check(location_metadata_clear(@{@"NSLocalNetworkUsageDescription":@"Fixture", @"UIBackgroundModes":@[@"audio"]}),
           @"local network and audio are not location");
@@ -32,7 +34,21 @@ int main(int argc, char **argv) { @autoreleasepool {
     CLAuthorizationStatus before = manager.authorizationStatus;
     check(location_not_granted(before), @"use an ungranted simulator");
     check(location_undeclared_and_ungranted() == !purpose, @"live metadata and current authorization");
+    check(web_ios26_system_location() == (web_ios26() && opted), @"typed opt-in, OS and app preflight");
+    if (web_ios26()) {
+        MyphpWebNavigation *nav = [MyphpWebNavigation new];
+        nav.isolated = YES;
+        __block int failures = 0;
+        nav.send = ^(NSArray *event) {
+            check([event[0] isEqual:@"fail"] && [event[2] intValue] == NSURLErrorUnsupportedURL, @"unsupported mode");
+            failures++;
+        };
+        NSURL *url = [NSURL URLWithString:@"https://example.invalid/"];
+        check([nav begin:url html:NO] == opted && failures == !opted, @"scripted preflight before any request");
+        nav.scriptless = YES;
+        check([nav begin:url html:NO], @"explicit static mode remains available");
+    }
     check(before == manager.authorizationStatus, @"no change to OS authorization");
-    printf("PASS: location preflight %s, no authorization change\n", purpose ? "refused purpose" : "clean");
+    printf("PASS: location preflight %s, no authorization change\n", argv[1]);
     return 0;
 } }

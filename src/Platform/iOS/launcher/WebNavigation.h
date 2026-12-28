@@ -1,6 +1,7 @@
 #import <WebKit/WebKit.h>
 
 #if TARGET_OS_IOS
+#import "LocationAccess.h"
 #import "WebFind.h"
 #import "WebIcon.h"
 #import "WebSwipe.h"
@@ -113,7 +114,7 @@ typedef struct {
 @end
 #endif
 
-// Script-capable URL loads require the public location decision callback.
+// Standard mode requires the public per-origin location decision callback.
 // A newer SDK cannot add that callback to an older WebKit.
 #if TARGET_OS_IOS
 static BOOL web_isolated_urls_available(void) {
@@ -135,6 +136,20 @@ static BOOL web_ios26(void) {
 #endif
     return NO;
 }
+
+#if TARGET_OS_IOS
+// Only a host that explicitly delegates geolocation to the system, has
+// no location declarations and holds no grant may opt in on iOS 26.
+// Never extend the 27-only media, popup or form-return capabilities.
+static BOOL web_ios26_system_location(void) {
+    return web_ios26() && NSBundle.mainBundle.infoDictionary[@"MyPHPWebKitSystemLocationOnIOS26"] == (__bridge id)kCFBooleanTrue
+        && location_undeclared_and_ungranted();
+}
+
+static BOOL web_ios26_urls(BOOL scriptless) {
+    return scriptless ? web_ios26() : web_ios26_system_location();
+}
+#endif
 
 static BOOL web_https(NSURL *url) {
     return [url.scheme.lowercaseString isEqualToString:@"https"] && url.host.length && !url.user && !url.password;
@@ -768,9 +783,9 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
         return NO;
     }
 #if TARGET_OS_IOS
-    if (!html && !web_isolated_urls_available() && !(web_ios26() && self.scriptless)) {
+    if (!html && !web_isolated_urls_available() && !web_ios26_urls(self.scriptless)) {
         self.send(@[@"fail", url.absoluteString, @(NSURLErrorUnsupportedURL),
-                    @"Scripted isolated URL loads require iOS 27 and SDK 27 or later", NSURLErrorDomain]);
+                    @"Scripted isolated URLs require iOS 27 and SDK 27 or an eligible iOS 26 system location opt-in", NSURLErrorDomain]);
         return NO;
     }
 #endif
@@ -1024,7 +1039,7 @@ static BOOL web_centered_expansion(UIScrollView *scroll, MyphpHistoryOffset posi
         // matching action and native start. Never infer it from a URL.
         BOOL supported = NO;
 #if TARGET_OS_IOS
-        supported = web_ios26() && self.scriptless;
+        supported = web_ios26_urls(self.scriptless);
 #endif
 #if (__IPHONE_OS_VERSION_MAX_ALLOWED >= 270000) || (__MAC_OS_X_VERSION_MAX_ALLOWED >= 270000)
         if (@available(iOS 27.0, macOS 27.0, *)) supported = YES;

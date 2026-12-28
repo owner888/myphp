@@ -61,8 +61,8 @@ static void until(BOOL (^ready)(void), NSString *name) {
     check(![self mediaContext:view address:self.address], @"no purpose strings, no policy");
     self.missingUsage = NO;
     int token = [self mediaContext:view address:self.address];
-    if (self.scriptless) {
-        check(!token && ![self changeMedia:3 context:token], @"no prompts in scriptless mode");
+    if (web_ios26()) {
+        check(!token && ![self changeMedia:3 context:token], @"system location mode cannot enable media prompts");
     } else {
         check(token && ![self mediaContext:view address:@"https://different.invalid/"], @"address checked");
         for (int mask = 0; mask < 4; mask++) {
@@ -131,11 +131,11 @@ static void exercise(WKWebView *view, NSString *kind, NSString *expected) {
 }
 
 int main(int argc, char **argv) { @autoreleasepool {
-    check(argc == 4 && atoi(argv[1]) > 0 && atoi(argv[3]) > 0, @"loopback ports and host exercise script");
+    check(argc == 5 && atoi(argv[1]) > 0 && atoi(argv[3]) > 0, @"loopback ports and host exercise script");
     NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"http://127.0.0.1:%d/permissions", atoi(argv[1])]];
     PermissionAudit *nav = [PermissionAudit new];
     nav.isolated = YES;
-    nav.scriptless = web_ios26();
+    nav.scriptless = !strcmp(argv[4], "static");
     WKWebView *view = [[WKWebView alloc] initWithFrame:CGRectMake(0,0,640,480) configuration:[nav configurationWithBridge:nil]];
     [nav attach:view];
     // A hidden document defers geolocation indefinitely. This is a UIKit
@@ -177,7 +177,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     exercise(view, @"combined", @"NotAllowedError");
     exercise(view, @"camera", @"NotAllowedError");
     exercise(view, @"microphone", @"NotAllowedError");
-    if (!nav.scriptless) exercise(view, @"location", @"error:1");
+    if (!web_ios26()) exercise(view, @"location", @"error:1");
     exercise(view, @"motion", @"denied");
     exercise(view, @"orientation", @"denied");
     exercise(view, @"file", @"cancel:0");
@@ -188,7 +188,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     exercise(view, @"notifications", @"unavailable");
     NSUInteger media = (1u << WKMediaCaptureTypeCameraAndMicrophone) | (1u << WKMediaCaptureTypeCamera)
                       | (1u << WKMediaCaptureTypeMicrophone);
-    check(nav.media == media && nav.motion && nav.location == (nav.scriptless ? 0 : 1) && nav.panels == 1 && nav.popups == 1 && offers == 1,
+    check(nav.media == media && nav.motion && nav.location == (web_ios26() ? 0 : 1) && nav.panels == 1 && nav.popups == 1 && offers == 1,
           @"expected native decisions");
     check(view.cameraCaptureState == WKMediaCaptureStateNone && view.microphoneCaptureState == WKMediaCaptureStateNone,
           @"no capture");
@@ -197,7 +197,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     check(![nav popupContextForAddress:nav.address], @"popup requires foreground scene");
     nav.simulateScene = YES;
     int context = [nav popupContextForAddress:nav.address];
-    if (nav.scriptless) check(!context && ![nav allowPopup:context], @"no scriptless popup");
+    if (web_ios26()) check(!context && ![nav allowPopup:context], @"no popup on 26");
     else {
         check(context > 0 && ![nav popupContextForAddress:@"https://other.invalid/"], @"exact document");
         [nav resetMedia];
@@ -242,7 +242,8 @@ int main(int argc, char **argv) { @autoreleasepool {
     [view removeFromSuperview];
     window.hidden = YES;
     puts("PASS: media policy checks, no real permission prompt or capture");
-    if (nav.scriptless) puts("PASS: no site scripts; host verified media, motion, file, popup and dialogs; no location callback tested");
+    if (nav.scriptless) puts("PASS: static mode retained; host-only permission checks");
+    else if (web_ios26()) puts("PASS: site scripts, media and motion denied, popup blocked, no bridge or capture; no location delegate");
     else puts("PASS: WebKit media (3 types), location and motion denied, file cancelled, popup blocked, dialogs dismissed; Notification unavailable");
     return 0;
 } }
