@@ -148,15 +148,27 @@ try {
         }
     };
     $h = $view('navigation', $state);
+    // Toolbar controls now slide with the destination. Frame count is
+    // not elapsed time, particularly on a fast headless runner.
+    $now = $h->rt->now;
+    $h->rt->clock = static function () use (&$now): int {
+        return $now;
+    };
     check($h->byText('Help library') !== null, 'root page title');
     $h->clickText('Setup');
+    $now += 1_000_000_000;
     $h->frame(3);
     same('/manual/setup', $state->path->path(), 'native route');
     check($h->byText('Manual: setup') !== null, 'typed destination param');
+    [$x, , $width] = $h->rect($h->byLabel('Back'));
+    check($x >= 0 && $x + $width <= $h->w, 'the destination Back button is on screen');
     $h->clickLabel('Back');
+    $now += 1_000_000_000;
     $h->frame(3);
     check($state->path->isEmpty() && $h->byText('Help library') !== null, 'native back and root title');
     $state->path->append('/manual/maintenance');
+    $h->frame(1);
+    $now += 1_000_000_000;
     $h->frame(3);
     check($h->byText('Manual: maintenance') !== null, 'programmatic route');
 

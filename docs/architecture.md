@@ -4,6 +4,10 @@ Companion to AGENTS.md: the reasoning behind its rules, with the numbers. Histor
 
 The planned real-device frame profiler is tracked in the [device performance handoff](device-performance-handoff.md): reuse existing phase timers and device logs, but do not mistake CPU submission for GPU presentation.
 
+## Testing a moving toolbar
+
+Once Back moves with its route, the headless test must advance elapsed time, not count frames. The usage snippet test hit a partially clipped button on fast runners. Keep the real animation and check the entire Back control is in bounds before sending its click. The separate route test samples intermediate positions.
+
 ## Route-local bars and retained updates
 
 A single bar above both pages changed their origin on the first frame. Each route now resolves its preferences in a keyed body before laying out its own bar. Its share of the viewport drives the phone tab bar, also on interactive pop. Retained builds replay bar visibility, scroll inset consumption and bar contributions. GeometryReader measures the outer container and retains its inner content by size and dependencies, not position. Lifecycle callbacks compare observed plain state before the enclosing scope takes its end-of-build snapshot. Removing unconditional invalidation exposed missing earlier-pass click registrations and cached field submissions: record actual clickable IDs and rebuild on submit.
