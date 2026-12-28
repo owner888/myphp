@@ -16,7 +16,7 @@ case "$families" in
     *) echo "Unsupported iOS device family: $families" >&2; exit 1 ;;
 esac
 mkdir "$work/assets"
-xcrun actool --platform "$sdk" --minimum-deployment-target 16.0 "${targets[@]}" \
+xcrun actool --platform "$sdk" --minimum-deployment-target "${MYPHP_IOS_MINIMUM:-16.0}" "${targets[@]}" \
     --app-icon AppIcon --compile "$work/assets" --output-partial-info-plist "$work/icons.plist" \
     --output-format human-readable-text --warnings --errors "$catalog"
 test -s "$work/assets/Assets.car" || { echo 'Missing compiled iOS asset catalog' >&2; exit 1; }

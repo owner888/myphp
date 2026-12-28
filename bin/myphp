@@ -39,6 +39,7 @@ Project:
 	dev                  run the app in development with state-preserving view reloads
 	run [flags] [dir]    run the app on an Android device, iOS simulator or desktop
 	build                build production apps (.app/.dmg, .exe, .deb, APK/AAB, .ipa)
+	testflight           archive for internal iOS testing; upload only with -upload
 	test [file ...]      run the project's tests (tests/*_test.php) on this MyPHP
 	analyze [dir]        check PHP syntax, view hot-reload rules, and SwiftUI hints
 	fmt [flags] [path]   format PHP code with mago (alias: format)
@@ -96,6 +97,7 @@ use MyPHP\Native\Build\{
     Slug,
     Strings,
     TargetDevice,
+    TestFlight,
     Upload,
     Windows,
     WinSign
@@ -552,6 +554,9 @@ function project(array $args): array
             . json_encode($i['teamId'])
             . ' is not a team ID (ten letters and digits, as Xcode → Settings → Accounts shows it)',
         );
+    $i['minimumVersion'] ??= '16.0';
+    is_string($i['minimumVersion']) && preg_match('/^(1[6-9]|[2-9][0-9])\.[0-9]{1,2}$/D', $i['minimumVersion'])
+        || $bad('ios.minimumVersion must be a string like 16.0 or later');
     $i['frameworks'] ??= [];
     is_array($i['frameworks']) && array_is_list($i['frameworks'])
         && array_all($i['frameworks'], static fn($name) => is_string($name) && preg_match('/^[A-Za-z][A-Za-z0-9_]*$/D', $name))
@@ -1937,6 +1942,64 @@ function buildAndroid(string $dir, array $c, string $arch, array $opts): array
     $cmd = [$script, $dir, $apk, $name, $opts['frameTrace']];
     sh($cmd, $dir) === 0 || fail('Failed to package the Android ' . strtoupper($format));
     return [$apk];
+}
+
+function testFlightCommand(array $args): void
+{
+    help($args, <<<'TXT'
+    testflight -build N [-o directory] [-export | -validate | -upload] [dir]
+
+    Default: unsigned iphoneos Release archive only. No Apple account or upload.
+    -export    use Xcode automatic signing and export an internal-only IPA
+    -validate  export and validate with Apple, without distribution
+    -upload    export, validate, then upload the same IPA once to App Store Connect
+
+    Online modes may change Apple signing assets. Set MYPHP_IOS_TEAM_ID or ios.teamId,
+    MYPHP_ASC_KEY_PATH, MYPHP_ASC_KEY_ID and MYPHP_ASC_ISSUER_ID. See docs/mobile.md.
+    TXT);
+    $number = option($args, 'build', '');
+    $out = option($args, 'o', '');
+    $modes = array_filter(['export', 'validate', 'upload'], static function ($mode) use (&$args) {
+        return flag($args, $mode);
+    });
+    count($modes) <= 1 && count($args) <= 1 && !str_starts_with($args[0] ?? '', '-')
+        || fail('expected one project and at most one of -export, -validate or -upload');
+    $mode = reset($modes) ?: 'archive';
+    ['dir' => $dir, 'config' => $c] = project($args);
+    $dest = path($dir, $out !== '' ? $out : $c['out'] . '/testflight');
+    $work = dirname($dest) . '/.testflight-' . bin2hex(random_bytes(8));
+    try {
+        $plan = new TestFlight($c, $number, $mode);
+        hostOs() === 'darwin' || fail('testflight requires macOS and Xcode');
+        !file_exists($dest) && !is_link($dest) || fail("choose a fresh -o directory: $dest");
+        mkdir($work, 0700, true) || fail('cannot create archive workspace');
+        generateI18n($dir, $c);
+        iosSigning($dir, $c, $c['identifier'], null, $work);
+        putenv('MYPHP_EXCLUDE=' . implode(':', $c['exclude'] ?? []));
+        putenv('MYPHP_IOS_SDK=iphoneos');
+        putenv('MYPHP_IOS_RUN=');
+        putenv('MYPHP_IOS_RELEASE=1');
+        $cmd = [
+            'bash', FRAMEWORK . '/scripts/package-ios-app.sh', path($dir, $c['entry']), $c['identifier'],
+            $plan->exe, $work, $plan->version . '+' . $number, orElse($c['displayName'] ?? '', $c['name']), 'archive-payload',
+        ];
+        sh($cmd, $dir) === 0 || fail('failed to prepare the iOS Release payload');
+        $plan->archive($work);
+        rename("$work/result", $dest) || fail('cannot save the archive');
+        logf(($mode === 'archive' ? 'Unsigned device archive (not for distribution)' : 'Signed internal build') . ": $dest");
+        $plan->deliver($dest);
+        if ($mode === 'validate') {
+            logf('Apple validation passed. No upload.');
+        } elseif ($mode === 'upload') {
+            logf('Upload completed. Check processing and internal group availability in App Store Connect.');
+        }
+    } catch (RuntimeException $e) {
+        fail($e->getMessage());
+    } finally {
+        if (is_dir($work)) {
+            removeTree($work);
+        }
+    }
 }
 
 /** Packages the iOS App Bundle and .ipa archive. @return list<string> */
@@ -3853,6 +3916,7 @@ function iosSigning(string $dir, array $c, string $bundleId, ?string $udid, stri
             'MYPHP_IOS_ENTITLEMENTS' => $entitlements,
         ];
     }
+    $env['MYPHP_IOS_MINIMUM'] = $c['ios']['minimumVersion'];
     $env['MYPHP_IOS_NATIVE'] = path($dir, 'ios/native');
     $env['MYPHP_IOS_FRAMEWORKS'] = implode(':', $c['ios']['frameworks'] ?? []);
     $env['MYPHP_IOS_INFO_PLIST'] = json_encode(
@@ -6947,6 +7011,7 @@ function run(string $cmd, array $args): void
         'jnigen' => jnigen($args),
         'i18n' => i18nCheck($args),
         'build' => build($args),
+        'testflight' => testFlightCommand($args),
         'sign-uninstaller' => signUninstaller($args),
         'run' => runCommand($args),
         'devices' => devices($args),

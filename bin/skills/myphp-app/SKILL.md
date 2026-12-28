@@ -328,6 +328,8 @@ See the independent [Live Translation app](https://github.com/owner888/live-tran
 
 ## 4. Verify & Package
 
+For internal iOS testing, `myphp testflight -build 1` creates an unsigned Release device archive only. Use a fresh `-o` directory and set `ios.minimumVersion` (default `"16.0"`) to match the product. Never infer upload consent. `-export` can update Apple signing assets, `-validate` also sends the IPA to Apple, and only `-upload` distributes after validation. See `docs/mobile.md` for credentials, privacy manifest and verification boundaries. Never retry an ambiguous upload without checking App Store Connect.
+
 For a native iOS icon, supply `ios/Assets.xcassets/AppIcon.appiconset` beside the entry script (`Contents.json` and an opaque 1024 px square PNG). Repackage; check `Assets.car` and the Home Screen for each target family.
 
 Ordinary desktop `myphp run` sets `MYPHP_HOME` to the resolved framework checkout and returns the app's exit status. Desktop `myphp dev` hot reloads `Content::file()` views on save (or `r`) in the same process and waits for the app's result. Changes the current process cannot apply are reported without restarting it. Save your work and press `R` to restart; a PHP-only edit normally reuses the existing development bundle. `--auto-restart` is opt-in.

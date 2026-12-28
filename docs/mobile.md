@@ -106,6 +106,44 @@ Text is the system's: `TextRunShaper` and `Canvas.drawGlyphs` on Android,
 CoreText on iOS, so Chinese, Japanese and emoji come with the system's
 fonts and fallbacks; nothing is bundled.
 
+### Internal TestFlight for iPhone and iPad
+
+`myphp testflight -build 1` uses the local Xcode toolchain to make an **unsigned**
+`iphoneos` Release `.xcarchive` under `dist/testflight` (or the project's
+configured output). It does not use Apple account credentials, sign for
+distribution or upload. Use `-o` to choose a **new** output directory per run.
+An unsigned archive is for inspection, not installation. This does not change
+`myphp build -platform ios/arm64` or the separate project updater.
+
+Use a single iOS app target with a root PHP entry, explicit `name`, `identifier`,
+numeric `version` like `1.0.0` and `ios/Assets.xcassets/AppIcon.appiconset`.
+`-build` is a required positive integer (1–9999), independent of the marketing
+version; it takes precedence over a `+` suffix. `ios.minimumVersion` (string,
+default `"16.0"`) controls the launcher, icon catalog and Xcode target. Choose
+a version supported by your app, runtime and SDK. Review data flows and supply
+`ios/PrivacyInfo.xcprivacy` with your actual required-reason API uses before
+export. The CLI checks its presence and basic structure, not compliance.
+
+Online modes require a matching Apple app record, team and provisioning access.
+Configure `MYPHP_IOS_TEAM_ID` (or `ios.teamId`) and a team App Store Connect
+key via `MYPHP_ASC_KEY_ID`, `MYPHP_ASC_ISSUER_ID` and `MYPHP_ASC_KEY_PATH`
+(path to the private .p8 outside the project). Never commit credentials.
+Use an Xcode whose `altool` supports `--p8-file-path`. Automatic signing can
+create or change Apple signing assets. No manual signing overrides or custom
+entitlements here. `MYPHP_NO_XCODE_PROVISION=1` blocks online modes.
+
+Choose **one** flag per run, only with authorization:
+
+- `-export`: archive with automatic signing and export an internal-only IPA.
+- `-validate`: also send the IPA to Apple for validation, not distribution.
+- `-upload`: validate and upload the same IPA once. Check processing, compliance
+  and internal group availability in App Store Connect. If the result is
+  unclear, check there before retrying. This is not an App Store submission.
+
+The unsigned path has been exercised with Xcode 27.3. Transport tests use a
+stand-in; real signing, validation and TestFlight availability require a
+separate authorized run.
+
 ## Native code, Java and manifest entries of your own
 
 An Android app's `android/` folder (beside `myphp.json`) is packaged as it is, no Gradle:
