@@ -67,18 +67,107 @@ final class NavigationStack extends View
                     ? new Router('/')
                     : $rt->local($c->upcomingId(), static fn() => new Router('/'), Router::class)
             );
-        $entry = $this->router->entry();
-        $large = $entry->largeTitle ?? null;
         $n = $c->open(new Node(Node::CONTAINER, Node::COLUMN, 0, 0, 0, 0, 1))->alignSelf(Node::STRETCH);
-        $backdrop = new Backdrop(tabBarHidden: $env->backdrop->tabBarHidden ?? false);
-        $toolbar = $entry->toolbar ?? null;
-        $hideBar =
-            ($entry->navBarHidden ?? false)
-            || $this->router->title() === '' && (!$this->router->canGoBack() || $entry->backHidden)
-                && $toolbar === null && $large === null;
-        if ($entry->navBarHidden ?? false) {
+        $tabs = $env->backdrop;
+        $inherited = $tabs->tabBarHidden ?? false;
+        $c->key('navigation-content');
+        $this->router->view($c, function (Route $r) use ($c, $env, $tabs, $inherited, $n): void {
+            $entry = $r->entry;
+            $backdrop = new Backdrop(tabBarHidden: $inherited);
+            $e = $env->with([
+                'route' => $r,
+                'stack' => $this,
+                'title' => null,
+                'titleMode' => null,
+                'toolbar' => null,
+                'backdrop' => $backdrop,
+            ]);
+            foreach ($this->wraps as [$kind, $value]) {
+                if ($kind === 'backHidden' || $kind === 'onBack') {
+                    $r->$kind = $value;
+                }
+            }
+            $safe = $c->safeArea;
             $c->safeArea[0] = 0.0;
-        }
+            $inset = $tabs->tabInset ?? 0.0;
+            $savedInset = $c->bottomInset;
+            $savedScroll = $c->insetScroll;
+            $outer = $c->pageBackdrop;
+            if ($inset > 0) {
+                $c->bottomInset = $inset;
+                $c->insetScroll = null;
+                $c->pageBackdrop = $backdrop;
+            }
+            // Resolve the page's preferences once, then put its bar first in layout order.
+            $entry->barSeen = [];
+            $panel = $c->column(0, 0, 1)->alignSelf(Node::STRETCH);
+            $body = $c->key('body')->column(0, 0, 1)->alignSelf(Node::STRETCH);
+            View::renderAll($c, $e->along(Node::COLUMN), [$this->page($c, $r)]);
+            $c->end();
+            $active = !$c->isInert() && $entry === $this->router->entry();
+            if ($active) {
+                $this->applyBack($r);
+            }
+            foreach (['toolbar', 'largeTitle'] as $k) {
+                if (!isset($entry->barSeen[$k])) {
+                    $entry->$k = null;
+                }
+            }
+            $entry->navBarHidden = $backdrop->navBarHidden;
+            $bar = !$entry->navBarHidden && ($entry->title !== '' || $r->hasBack && !$entry->backHidden
+                || $entry->toolbar !== null || $entry->largeTitle !== null);
+            $c->safeArea = $safe;
+            $bottom = $safe[2];
+            if ($inset > 0) {
+                $tabs->pageInsets = true;
+                if ($backdrop->tabBarHidden) {
+                    $tabs->tabSlide += $r->coverage;
+                    $bottom = $tabs->safeBottom;
+                } elseif ($c->bottomInset > 0) {
+                    $bottom = $inset;
+                } else {
+                    $color = $backdrop->color;
+                    $body->drawOver(static function (\MyPHP\UI\Painter $p, array $rect) use ($inset, $color): void {
+                        $p->displayList()->gradient($rect[0], $rect[1] + $rect[3] - $inset - 16, $rect[2],
+                            $inset + 16, $color ?? $p->theme()->background, 0.0, 0.9);
+                    });
+                }
+                $c->bottomInset = $savedInset;
+                $c->pageBackdrop = $outer;
+                if (!$active) {
+                    $c->insetScroll = $savedScroll;
+                }
+            }
+            $body->padding($bar || $entry->navBarHidden ? 0 : $safe[0], $safe[1], max($bottom, $c->keyboard), $safe[3]);
+            if ($bar) {
+                $this->bar($c, $env, $r);
+                $panel->kids = [$panel->kids[1], $body];
+                $c->safeArea = $safe;
+                if (!$this->continuousBackground && ($c->runtime?->touch ?? false)) {
+                    $panel->drawOver(self::scrollEdge(...));
+                }
+            }
+            $c->end();
+            if ($active && $tabs !== null) {
+                $tabs->tabBarHidden = $backdrop->tabBarHidden;
+            }
+            if (!$this->continuousBackground && $backdrop->color !== null && ($c->runtime?->touch ?? false)) {
+                $panel->background($backdrop->color);
+                if ($active) {
+                    $n->background($backdrop->color);
+                }
+                if ($active && $tabs !== null) {
+                    $tabs->color ??= $backdrop->color;
+                }
+            }
+        });
+        $c->end();
+        return $n;
+    }
+
+    private function bar(Context $c, Env $env, Route $route): void
+    {
+        $toolbar = $route->entry->toolbar;
         $leadingItems = array_values(array_filter($toolbar ?? [], fn($i) => $i instanceof Group && $i->isLeading()));
         $trailingItems = array_values(array_filter(
             $toolbar ?? [],
@@ -94,68 +183,15 @@ final class NavigationStack extends View
                 $items,
             );
         };
-        $navBarNode = $hideBar
-            ? null
-            : $c->navigationBar(
-                $this->router->title(),
-                $this->router,
-                $trailingItems === [] ? null : $renderItems($trailingItems),
-                $large,
-                $leadingItems === [] ? null : $renderItems($leadingItems),
-                $env->androidBarGlass,
-            );
-        // The bar may appear on the second pass, once the page has supplied its title.
-        $c->key('navigation-content')->safeArea(function () use ($c, $env, $backdrop): void {
-            $this->router->view($c, function (Route $r) use ($c, $env, $backdrop): void {
-                $e = $env->with([
-                    'route' => $r,
-                    'stack' => $this,
-                    'title' => null,
-                    'titleMode' => null,
-                    'toolbar' => null,
-                    'backdrop' => $backdrop,
-                ]);
-                foreach ($this->wraps as [$kind, $value]) {
-                    if ($kind === 'backHidden' || $kind === 'onBack') {
-                        $r->$kind = $value; // stack defaults; the page may override them
-                    }
-                }
-                $r->entry->barSeen = [];
-                $backdrop->navBarHidden = false;
-                View::renderAll($c, $e->along(Node::COLUMN), [$this->page($c, $r)]);
-                if (!$c->isInert() && $r->entry === $this->router->entry()) {
-                    $this->applyBack($r);
-                }
-                foreach (['toolbar', 'largeTitle'] as $k) { // what the page no longer puts in the bar goes from it
-                    if (!isset($r->entry->barSeen[$k]) && $r->entry->$k !== null) {
-                        $r->entry->$k = null;
-                        $this->router->titleChanged();
-                    }
-                }
-                if (($r->entry->navBarHidden ?? false) !== $backdrop->navBarHidden) {
-                    $r->entry->navBarHidden = $backdrop->navBarHidden;
-                    $this->router->titleChanged();
-                }
-            });
-        });
-        $c->end();
-        if ($backdrop->navBarHidden && $navBarNode !== null) {
-            $navBarNode->size(0, 0)->padding(0)->invisible();
-        }
-        if ($env->backdrop !== null && $backdrop->tabBarHidden) {
-            $env->backdrop->tabBarHidden = true;
-        }
-        if (!$this->continuousBackground && $backdrop->color !== null && ($c->runtime?->touch ?? false)) { // a phone's bar is clear: the page's color behind it, up to the window's top
-            $n->background($backdrop->color);
-            if ($env->backdrop !== null) {
-                $env->backdrop->color ??= $backdrop->color;
-            }
-        }
-        if (!$this->continuousBackground && ($c->runtime?->touch ?? false) && !$hideBar && !$backdrop->navBarHidden) {
-            $n->drawOver(self::scrollEdge(...));
-        }
-        $n->grow = max($n->grow, 1); // it takes the room it is given, along the stack it is in and across it
-        return $n;
+        $c->key('bar')->navigationBar(
+            $route->entry->title,
+            $this->router,
+            $trailingItems === [] ? null : $renderItems($trailingItems),
+            $route->entry->largeTitle,
+            $leadingItems === [] ? null : $renderItems($leadingItems),
+            $env->androidBarGlass,
+            $route,
+        );
     }
 
     /**
@@ -195,10 +231,7 @@ final class NavigationStack extends View
     private function applyBack(Route $route): void
     {
         $entry = $route->entry;
-        if ($entry->backHidden !== $route->backHidden) {
-            $entry->backHidden = $route->backHidden;
-            $this->router->titleChanged();
-        }
+        $entry->backHidden = $route->backHidden;
         $action = $route->onBack;
         $entry->handlesBack = $action !== null;
         if (!$entry->backRequested) {
@@ -272,9 +305,6 @@ final class NavigationStack extends View
         }
         $entry = $env->route->entry;
         $entry->barSeen['toolbar'] = true;
-        if ($entry->toolbar === null) {
-            $this->router->titleChanged();
-        } // the bar, built before the page, shows it in another pass
         $entry->toolbar = $items;
     }
 
@@ -295,10 +325,6 @@ final class NavigationStack extends View
         } // the page's first scroll has it, not one inside it
         $entry->barSeen['largeTitle'] = true;
         $scroll ??= $entry->largeScroll ??= new ScrollState(); // a ScrollView's, kept by the page; or a list's own
-        if ($entry->largeTitle !== $scroll) {
-            $entry->largeTitle = $scroll;
-            $this->router->titleChanged();
-        }
-        return $entry->largeTitle;
+        return $entry->largeTitle = $scroll;
     }
 }

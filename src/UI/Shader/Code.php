@@ -165,7 +165,7 @@ final class Code
         constexpr sampler s(filter::linear);
         float cov;
         if (v.kind > 16.5) {
-            cov = atlas.sample(s, v.uv).r;
+            cov = v.uv.x < 1.5 ? atlas.sample(s, v.uv).r : images.sample(s, float2(fract(v.uv.x), v.uv.y), uint(floor(v.uv.x) - 2.0)).a;
         } else {
             float2 q = abs(v.local) - (v.extent - v.radius);
             float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - v.radius;

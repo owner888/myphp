@@ -474,6 +474,10 @@ final class GlShader
         m += 2.0 * abs(q.x - q.y) + q.y;
         return ((m + 0.5) / 64.0 - 0.5) / 255.0;
     }
+    float maskCoverage(vec2 uv) {
+        if (uv.x < 1.5) { return texture(uAtlasTex, uv).r; }
+        return texture(uImages, vec3(fract(uv.x), uv.y, floor(uv.x) - 2.0)).a;
+    }
     vec4 box() {
         float scale = uScale;
         vec2 size = 2.0 * vExtent;
@@ -486,7 +490,8 @@ final class GlShader
         if (mask) { flags -= 32.0; }
         bool dashed = flags > 15.5;
         if (dashed) { flags -= 16.0; }
-        float outer = mask ? texture(uAtlasTex, (rad.xy + p * uAtlasScale) / uAtlas).r : shapeCover(p, size, rad, scale);
+        if (mask && (any(lessThan(p, vec2(0.0))) || any(greaterThanEqual(p, size)))) { return vec4(0.0); }
+        float outer = mask ? maskCoverage((rad.xy + p * uAtlasScale) / uAtlas) : shapeCover(p, size, rad, scale);
         vec4 pc = paintAt(p, flags, vColor, vec4(unpackRGB(vUV.x), vUV.y), vG4, scale, vInst + 2, flags > 3.5 ? int(vUV.x + 0.5) : 0);
         if (flags > 0.5 && (flags < 2.5 || flags > 3.5) && pc.a > 0.0) { pc.rgb += ditherAt(pos); }   // a gradient, where it paints: neither a plain color nor stripes
         vec4 res = (borderPaint ? premul(vColor) : pc) * outer;
@@ -590,7 +595,7 @@ final class GlShader
             return vec4(vColor.rgb, vColor.a * a);
         }
         if (vKind > 0.5) {
-            return vec4(vColor.rgb, vColor.a * texture(uAtlasTex, vUV).r);
+            return vec4(vColor.rgb, vColor.a * maskCoverage(vUV));
         }
         return vec4(vColor.rgb, vColor.a * rectCover(vRadius, uScale));
     }
@@ -603,7 +608,7 @@ final class GlShader
         // gives them: a phone's GPU (Adreno) works out both sides of what a pixel decides, a corner's curve in every pixel of a
         // fill, but branches on what a whole quad decides (flat). Measured on a 1440 x 3200 screen at 120 Hz: a third of the GPU's time.
         if (vMrect.z == 0.0 && vKind < 1.5) {
-            if (vKind > 0.5) { fragColor = vec4(vColor.rgb, vColor.a * texture(uAtlasTex, vUV).r); return; }
+            if (vKind > 0.5) { fragColor = vec4(vColor.rgb, vColor.a * maskCoverage(vUV)); return; }
             if (vRadius <= 0.0) { fragColor = vec4(vColor.rgb, vColor.a * areaCoverage((vLocal + vExtent) * uScale, vec4(0.0, 0.0, 2.0 * vExtent * uScale))); return; }
         }
         vec4 c = quadPaint();
@@ -753,7 +758,7 @@ final class GlShader
         }
         float cov;
         if (vKind > 16.5) {
-            cov = texture(uAtlasTex, vUV).r;
+            cov = vUV.x < 1.5 ? texture(uAtlasTex, vUV).r : texture(uImages, vec3(fract(vUV.x), vUV.y, floor(vUV.x) - 2.0)).a;
         } else {
             vec2 q = abs(vLocal) - (vExtent - vRadius);
             float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - vRadius;

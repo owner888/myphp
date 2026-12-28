@@ -523,23 +523,23 @@ final class Router
             $shown = $v->dir > 0 ? $progress : 1 - $progress;
             // The lower page first: it paints under the upper.
             if ($v->dir > 0) {
-                $old = $this->page($c, $box, $parent, $v->leaving, $fn, true);
-                $page = $this->page($c, $box, $parent, $cur, $fn, false);
+                $old = $this->page($c, $box, $parent, $v->leaving, $fn, true, 1 - $shown);
+                $page = $this->page($c, $box, $parent, $cur, $fn, false, $shown);
                 [$upper, $lower] = [$page, $old];
             } else {
-                $page = $this->page($c, $box, $parent, $cur, $fn, false);
-                $old = $this->page($c, $box, $parent, $v->leaving, $fn, true);
+                $page = $this->page($c, $box, $parent, $cur, $fn, false, 1 - $shown);
+                $old = $this->page($c, $box, $parent, $v->leaving, $fn, true, $shown);
                 [$upper, $lower] = [$old, $page];
             }
             $upper->at($bw * (1 - $shown), 0)->size($bw, $bh)->shadow(0, 0, 16, 0, 0x000000, 0.15);
-            $upper->color = $bg;
+            $upper->color ??= $bg;
             $lower
                 ->at(-0.3 * $shown * $bw, 0)
                 ->size($bw, $bh)
                 ->drawOver(static function (Painter $p, array $r) use ($shown) {
                     $p->fill($r, 0x000000, 0, 0.06 * $shown);
                 });
-            $lower->color = $bg;
+            $lower->color ??= $bg;
         }
         $this->keep($c, $box, $v, $level, $cur);
         if ($v->focusing) {
@@ -574,19 +574,19 @@ final class Router
         if ($shown > 0) { // the page before, under the one dragged, as the slide transition shows it
             $box->clip();
             $bg = $c->background();
-            $old = $this->page($c, $box, null, $this->entries[$this->at - 1], $fn, true);
+            $old = $this->page($c, $box, null, $this->entries[$this->at - 1], $fn, true, $shown);
             $old->at(($rtl ? 0.3 : -0.3) * (1 - $shown) * $bw, 0)->size($bw, $bh)->drawOver(static function (
                 Painter $p,
                 array $r,
             ) use ($shown) {
                 $p->fill($r, 0x000000, 0, 0.06 * (1 - $shown));
             });
-            $old->color = $bg;
+            $old->color ??= $bg;
         }
-        $page = $this->page($c, $box, null, $cur, $fn, false);
+        $page = $this->page($c, $box, null, $cur, $fn, false, 1 - $shown);
         if ($shown > 0) {
             $page->at(($rtl ? -1 : 1) * $x, 0)->size($bw, $bh)->shadow(0, 0, 16, 0, 0x000000, 0.15);
-            $page->color = $c->background();
+            $page->color ??= $c->background();
         }
         $edge = $c->key("$box->id:pop")->column()->absolute()->top(0)->bottom(0)->start(0)->size(20, 0); // the finger's 20 points at the edge, over the page
         $c->end();
@@ -707,7 +707,7 @@ final class Router
     }
 
     /** Builds the page of entry $e with $fn, in $box, inside the page of route $parent: inert while it goes away. */
-    private function page(Context $c, Node $box, ?Route $parent, RouteEntry $e, \Closure $fn, bool $leaving): Node
+    private function page(Context $c, Node $box, ?Route $parent, RouteEntry $e, \Closure $fn, bool $leaving, float $coverage = 1.0): Node
     {
         $level = 0;
         $offset = 0;
@@ -721,6 +721,8 @@ final class Router
         $route = new Route($this, $e, $level, $offset, array_slice($segments, min($offset, count($segments))), $base);
         $pg = $c->key("$box->id:" . $this->pageAt($e, $level))->column(0, 0, 1);
         $route->page = $pg;
+        $route->coverage = $coverage;
+        $route->hasBack = $e !== $this->entries[0];
         $pg->page = true;
         if ($leaving) {
             $pg->inert = true;

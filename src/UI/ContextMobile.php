@@ -77,6 +77,10 @@ trait ContextMobile
             }
             $bottom = $this->safeArea[2];
             $inset = $this->tabBarInset();
+            if ($backdrop instanceof Declarative\Backdrop) {
+                $backdrop->tabInset = $inset;
+                $backdrop->safeBottom = $bottom;
+            }
             $n = $this->column(0, 0, 1)->fill();
             $makeSmall = static fn() => new class($index) {
                 public ?float $y = null;
@@ -107,7 +111,9 @@ trait ContextMobile
                 $this->runtime?->changed();
             }
             $hiddenNow = (bool) ($backdrop->tabBarHidden ?? false);
-            if ($hiddenNow !== $wasHidden) {
+            $perPage = $backdrop->pageInsets ?? false;
+            $slide = $perPage ? $backdrop->tabSlide : (float) $hiddenNow;
+            if (!$perPage && $hiddenNow !== $wasHidden) {
                 $small->hidden = $hiddenNow;
                 $this->runtime?->changed();
             }
@@ -126,7 +132,7 @@ trait ContextMobile
             } else {
                 $small->small = false;
             }
-            if (!$hiddenNow) {
+            if (!$hiddenNow && !$perPage) {
                 if ($this->bottomInset > 0) {
                     $page->padding(0, 0, $inset, 0);
                 } // no scroll took it: the page above the bar
@@ -149,7 +155,7 @@ trait ContextMobile
             $this->bottomInset = $was;
             $this->safeArea[2] = $bottom;
             if ($accessory !== null) {
-                $above = $hiddenNow ? $bottom + 8.0 : $inset + 8.0;
+                $above = $inset + 8.0 - ($inset - $bottom) * $slide;
                 $row = $this
                     ->row(0, 0)
                     ->absolute()
@@ -162,7 +168,7 @@ trait ContextMobile
                 $accessory();
                 $this->end();
             }
-            if (!$hiddenNow) {
+            if ($slide < 1.0) {
                 $barItems = $items;
                 $barIndex = $index;
                 if ($moreFrom !== null) { // the first four, and More for the rest: highlighted while the list or one of them shows
@@ -198,7 +204,8 @@ trait ContextMobile
                     $small->small = false;
                     $this->runtime?->changed();
                 } // a tap on the shrunk bar
-                $bar->absolute()->bottom(0)->start(0)->end(0);
+                $bar->absolute()->bottom(-$slide * $inset)->start(0)->end(0);
+                $bar->inert = $hiddenNow || $slide > 0;
                 $bar->floats = true; // a tap on it is its, not the page's under it
                 if ($bar->changed) {
                     $n->changed = true;
@@ -585,6 +592,7 @@ trait ContextMobile
         ?Scrollable $largeTitle = null,
         ?Closure $leading = null,
         bool $androidBarGlass = false,
+        ?Route $route = null,
     ): Node {
         $t = $this->theme;
         $top = $this->safeArea[0];
@@ -601,7 +609,8 @@ trait ContextMobile
             ->role(Role::TOOLBAR);
         // the leading third, the title and the trailing third share the width, so the title centers in the bar
         $lead = $this->row(0, 0, 1)->basis(0)->alignItems(Node::CENTER)->justify(Node::START);
-        if ($router !== null && $router->canGoBack() && !$router->entry()->backHidden) {
+        $hasBack = $route?->hasBack ?? $router?->canGoBack();
+        if ($router !== null && $hasBack && !($route?->entry ?? $router->entry())->backHidden) {
             $back = $this
                 ->column(0, 0)
                 ->size($button, $button)
@@ -644,7 +653,7 @@ trait ContextMobile
         }
         $this->end();
         $inline = $this->text($title, $size, $t->text)->fontWeight(600)->singleLine()->shrink(1);
-        if ($touch && $router?->canGoBack()) {
+        if ($touch && $hasBack) {
             $inline->marginX(8);
         }
         if ($largeTitle !== null) { // the large title in the page's scroll: the bar's title fades in over the last 10 points of its 52 going under the bar

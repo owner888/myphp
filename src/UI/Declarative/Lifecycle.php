@@ -7,6 +7,7 @@ namespace MyPHP\UI\Declarative;
 use Closure;
 use MyPHP\Native\ViewTask;
 use MyPHP\UI\{Context, Node};
+use MyPHP\UI\Reactive\Observer;
 
 /**
  * A view's onAppear, onDisappear and task: kept by the runtime with its
@@ -82,6 +83,40 @@ final class Lifecycle
         return $changed;
     }
 
+    /** Compare the plain UI dependencies before the build takes its final snapshot.
+     * State and hooked properties already signal their own writes. @internal */
+    public static function perform(Context $c, Closure $action, mixed ...$args): void
+    {
+        $scope = Observer::current();
+        $root = $c->runtime?->rootScope();
+        $targets = $scope?->targets() ?? [];
+        if ($scope !== $root && $root !== null) {
+            array_push($targets, ...$root->targets());
+        }
+        // Nested closures can share the same source range. If it yielded no
+        // targets, compare the captured state rather than assuming a write.
+        if ($targets === []) {
+            $fn = new \ReflectionFunction($action);
+            $before = Observer::snapshot([$fn->getClosureThis(), ...$fn->getClosureUsedVariables()]);
+            $action(...$args);
+            if ($before !== Observer::snapshot([$fn->getClosureThis(), ...$fn->getClosureUsedVariables()])) {
+                $scope?->invalidate();
+            }
+            return;
+        }
+        $before = [];
+        foreach ($targets as [$ref, $prop]) {
+            $before[] = Observer::snapshot($ref->get()?->$prop ?? null);
+        }
+        $action(...$args);
+        foreach ($targets as $i => [$ref, $prop]) {
+            if (Observer::snapshot($ref->get()?->$prop ?? null) !== $before[$i]) {
+                $scope?->invalidate();
+                break;
+            }
+        }
+    }
+
     /** Appear/disappear once per node; a task also restarts when its id changes. @internal */
     public static function note(Context $c, Node $node, array $events): void
     {
@@ -131,7 +166,7 @@ final class Lifecycle
                     $self->receivers[$index][2] = $perform;
                 }
             } elseif ($first && $kind === 'appear') {
-                $action();
+                self::perform($c, $action);
             } elseif ($first) {
                 $self->gone[] = $action;
             }

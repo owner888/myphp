@@ -33,6 +33,10 @@ final class D3dShader
     Texture2DArray uImages : register(t3);
     Texture2D uBackdrop : register(t4);
     SamplerState sLinear : register(s0);
+    float maskCoverage(float2 uv) {
+        if (uv.x < 1.5) { return uAtlasTex.SampleLevel(sLinear, uv, 0).r; }
+        return uImages.SampleLevel(sLinear, float3(frac(uv.x), uv.y, floor(uv.x) - 2.0), 0).a;
+    }
     struct Inst { float4 rect; float4 color; float4 params; float4 clip; };
     Inst inst(int i) { Inst r; r.rect = uQuads.Load(i * 4); r.color = uQuads.Load(i * 4 + 1); r.params = uQuads.Load(i * 4 + 2); r.clip = uQuads.Load(i * 4 + 3); return r; }
     HLSL;
@@ -421,7 +425,8 @@ final class D3dShader
         if (mask) { flags -= 32.0; }
         bool dashed = flags > 15.5;
         if (dashed) { flags -= 16.0; }
-        float outer = mask ? uAtlasTex.SampleLevel(sLinear, (rad.xy + p * uAtlasScale) / uAtlas, 0).r : shapeCover(p, size, rad, scale);
+        if (mask && (any(p < 0.0) || any(p >= size))) { return (float4)0; }
+        float outer = mask ? maskCoverage((rad.xy + p * uAtlasScale) / uAtlas) : shapeCover(p, size, rad, scale);
         float4 pc = paintAt(p, flags, vColor, float4(unpackRGB(vUV.x), vUV.y), vG4, scale, vInst + 2, flags > 3.5 ? int(vUV.x + 0.5) : 0);
         if (flags > 0.5 && (flags < 2.5 || flags > 3.5) && pc.a > 0.0) { pc.rgb += ditherAt(pos); }   // a gradient, where it paints: neither a plain color nor stripes
         float4 res = (borderPaint ? premul(vColor) : pc) * outer;
@@ -525,7 +530,7 @@ final class D3dShader
             return float4(vColor.rgb, vColor.a * a);
         }
         if (vKind > 0.5) {
-            return float4(vColor.rgb, vColor.a * uAtlasTex.SampleLevel(sLinear, vUV, 0).r);
+            return float4(vColor.rgb, vColor.a * maskCoverage(vUV));
         }
         return float4(vColor.rgb, vColor.a * rectCover(vRadius, uScale));
     }
@@ -620,7 +625,7 @@ final class D3dShader
         }
         float cov;
         if (v.kind > 16.5) {
-            cov = uAtlasTex.SampleLevel(sLinear, v.uv, 0).r;
+            cov = maskCoverage(v.uv);
         } else {
             float2 q = abs(v.local) - (v.extent - v.radius);
             float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - v.radius;

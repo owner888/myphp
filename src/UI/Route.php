@@ -31,6 +31,10 @@ final class Route
     public int $rest = -1;
     /** The node holding the page, a column filling the router. */
     public ?Node $page = null;
+    /** @internal Fraction of the viewport showing this route during a slide. */
+    public float $coverage = 1.0;
+    /** @internal A departing page can still show Back after the router has popped. */
+    public bool $hasBack = false;
 
     /** The path of the page, as "/notes/42"; in a Route::view, the part of the path its layout leaves, as "/fonts" of "/settings/fonts". */
     public function path(): string

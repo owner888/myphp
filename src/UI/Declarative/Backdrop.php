@@ -10,6 +10,10 @@ namespace MyPHP\UI\Declarative;
  */
 final class Backdrop
 {
+    /** The phone tab bar's reserved space and the visible share of pages hiding it. */
+    public float $tabInset = 0.0, $safeBottom = 0.0, $tabSlide = 0.0;
+    public bool $pageInsets = false;
+
     public function __construct(
         public ?int $color = null,
         public bool $tabBarHidden = false,

@@ -143,6 +143,8 @@ changed.
 
 ## How views render
 
+`onAppear` and `onChange` do not require an extra frame just because a callback ran. Change observed state to update the view. `GeometryReader` can reuse its content during translation; a size change, new captured value, observed state change or relevant interaction can still rebuild it. Keep side effects out of its builder.
+
 `View` values are rendered every frame by `View::render(Context)` into the
 engine's builder, which does layout, hit-testing, focus, accessibility,
 text, painting and the GPU: a `Button`'s action runs when its node was

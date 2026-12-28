@@ -4,6 +4,18 @@ Companion to AGENTS.md: the reasoning behind its rules, with the numbers. Histor
 
 The planned real-device frame profiler is tracked in the [device performance handoff](device-performance-handoff.md): reuse existing phase timers and device logs, but do not mistake CPU submission for GPU presentation.
 
+## Route-local bars and retained updates
+
+A single bar above both pages changed their origin on the first frame. Each route now resolves its preferences in a keyed body before laying out its own bar. Its share of the viewport drives the phone tab bar, also on interactive pop. Retained builds replay bar visibility, scroll inset consumption and bar contributions. GeometryReader measures the outer container and retains its inner content by size and dependencies, not position. Lifecycle callbacks compare observed plain state before the enclosing scope takes its end-of-build snapshot. Removing unconditional invalidation exposed missing earlier-pass click registrations and cached field submissions: record actual clickable IDs and rebuild on submit.
+
+## Mask edges and atlas pressure
+
+The transformed gradient box included the SDF antialias fringe in its texture coordinates. Reject fragments outside the mask and align the final translated origin, not the UV extent. Reset must clear old gutter ink. A full R8 texture previously restarted mid-frame, and a second paint could restart it again, invalidating already emitted glyphs. Overflow uses the existing image array's alpha channel (normalized U starts at 2 plus the slice); revalidate by key and do not pin packed lines containing spilled glyphs. Large covers share identical tiles. Both pools remain bounded; if no space remains, warn and omit additional masks rather than aliasing a live glyph.
+
+## Android outline icons
+
+The symbol table contained filled variants but not four common bare names. Use the outlined Material Symbols paths for calendar_month, circle, priority_high and photo_camera; test actual alpha output for each, not just the dictionary.
+
 ## Text input in an alert
 
 The actions builder used to assume every element was a Button. Partition TextField and SecureField views from buttons before localization so button indices and cancel callbacks remain stable. Render the fields in the existing blocking overlay with their own bindings, traits and ordinary field identities. Opening focuses the first enabled input instead of the default button. Submit uses the last non-cancel button unless a field handles its own submit. The keyboard initially came up against the action row; pad the full-window scrim's content by the keyboard inset to center the panel in the remaining space without exposing underlying controls.

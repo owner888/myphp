@@ -239,6 +239,7 @@ final class TextField extends View
             $kept->app = $this->text;
             if ($this->submit !== null && $c->submitted($n)) {
                 ($this->submit)();
+                $c->runtime?->changed();
             }
             if ($box !== null) {
                 $n->grow = max($n->grow, 1);

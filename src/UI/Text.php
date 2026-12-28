@@ -12,8 +12,8 @@ use MyPHP\Text\{Layout, System};
  * Shaped lines, cached by size and string, painted as glyph quads from the
  * atlas. A cache hit costs one array lookup per frame. Lines unused for
  * KEEP_FRAMES frames are dropped, so a list scrolled through a million
- * strings keeps only what it showed lately. When the atlas fills, it and
- * the line cache start over: one frame re-shapes what is in view.
+ * strings keeps only what it showed lately. When the frame fills the
+ * glyph texture, more masks use the alpha channel of image slices.
  */
 final class Text implements TextPainter
 {
@@ -31,7 +31,10 @@ final class Text implements TextPainter
     /** @var array<string, int> the index in $colors of each color glyph, by glyph key */
     private array $colorIndex = [];
     private int $gen = 0;
-    /** How many times the atlas filled and was rebuilt; a diagnostic. */
+    /** @var array<string, int> masks in the image atlas and their last use */
+    private array $spilled = [];
+    private bool $full = false;
+    /** How many times the atlas was rebuilt on rescaling; a diagnostic. */
     public int $resets = 0;
     /** @var array<string, array<string, true>> the lines whose quads draw from each slot of the atlas, by its key (place: made again when it goes) */
     private array $users = [];
@@ -170,6 +173,8 @@ final class Text implements TextPainter
             return;
         }
         $this->ct->setScale($scale);
+        $this->resets++;
+        $this->spilled = $this->sharedTiles = $this->emptyTiles = [];
         $this->atlas->reset();
         $this->lines = [];
         $this->users = [];
@@ -237,7 +242,7 @@ final class Text implements TextPainter
             }
         }
         $key = "s{$svg->id}/{$pw}x{$ph}/$rotate";
-        $slot = $this->atlas->get($key);
+        $slot = $this->maskSlot($key);
         if ($slot === null) {
             $mask = $rotate != 0
                 ? $svg->doc->rotatedAlphaBytes($pw, $ph, $cw, $ch, $rotate)
@@ -246,6 +251,9 @@ final class Text implements TextPainter
             \FFI::memcpy($rows, $mask, $cw * $ch);
             $slot = $this->place($key, $cw, $ch, Mem::addr($rows));
             Mem::free($rows);
+            if ($slot === null) {
+                return null;
+            }
         }
         $this->drawn[] = ['a', $key, $slot['u'], $slot['v']];
         return [
@@ -283,8 +291,8 @@ final class Text implements TextPainter
      * the reference implementation's drawPath: x, y, w, h in points and the slot's u, v each; none
      * for an empty path. The key covers the shape relative to the pixel
      * grid in quarters of a pixel, so a path looks the same wherever it is.
-     * A mask the atlas cannot hold (past 4095 pixels a side) is drawn in
-     * tiles of it, PATH_TILE a side: each a mask of the
+     * A mask the atlas cannot hold is drawn in tiles up to PATH_TILE a
+     * side. Large fills also tile to share identical interiors. Each is a mask of the
      * whole path cut to the tile, so tiles meet as the pixels of one mask
      * do; those $visible(x, y, w, h) says do not show, and those the path
      * leaves empty, are not made, and those it covers whole share one.
@@ -303,7 +311,7 @@ final class Text implements TextPainter
         $y0 = floor(($b[1] - $hw) * $s) / $s; // on the device grid
         $w = (int) ceil(($b[2] + $hw - $x0) * $s) + 1;
         $h = (int) ceil(($b[3] + $hw - $y0) * $s) + 1;
-        $key = 'p' . (max($width, 0) / 2);
+        $key = "p$w,$h:" . (max($width, 0) / 2);
         if ($width > 0 && ($path->cap !== Path::CAP_ROUND || $path->join !== Path::JOIN_ROUND || $path->dash !== [])) {
             $key .=
                 "|$path->cap,$path->join,"
@@ -334,10 +342,13 @@ final class Text implements TextPainter
                 );
             }
         }
-        if ($w < $this->atlas->w && $h < $this->atlas->h) { // the atlas keeps a pixel of padding beside each bitmap
-            return [$this->pathMask($key, $path, $width, $x0, $y0, $w, $h)];
+        $fits = $w < $this->atlas->w && $h < $this->atlas->h;
+        if ($fits && min($w, $h) <= self::PATH_TILE) {
+            $q = $this->pathMask($key, $path, $width, $x0, $y0, $w, $h);
+            return $q === null ? [] : [$q];
         }
-        $t = self::PATH_TILE;
+        // Smaller tiles on covers share their flat interiors and straight edges.
+        $t = $fits ? self::PATH_TILE >> 1 : max(1, min(self::PATH_TILE, $this->atlas->w - 1, $this->atlas->h - 1));
         $quads = [];
         for ($ty = 0; $ty < $h; $ty += $t) {
             for ($tx = 0; $tx < $w; $tx += $t) {
@@ -347,7 +358,7 @@ final class Text implements TextPainter
                 if ($visible !== null && !$visible($qx, $qy, $tw / $s, $th / $s)) {
                     continue;
                 }
-                $q = $this->pathMask($key . "/$tx,$ty", $path, $width, $qx, $qy, $tw, $th);
+                $q = $this->pathMask($key . "/$tx,$ty,$tw,$th", $path, $width, $qx, $qy, $tw, $th, true);
                 if ($q !== null) {
                     $quads[] = $q;
                 }
@@ -357,28 +368,31 @@ final class Text implements TextPainter
     }
 
     /** The quad of the mask $key of $path, $w × $h pixels from ($x0, $y0) in points, made and placed in the atlas once; null for a tile the path leaves empty. @return ?array{0: float, 1: float, 2: float, 3: float, 4: int, 5: int} */
-    private function pathMask(string $key, Path $path, float $width, float $x0, float $y0, int $w, int $h): ?array
+    private function pathMask(string $key, Path $path, float $width, float $x0, float $y0, int $w, int $h, bool $tile = false): ?array
     {
         $s = $this->ct->scale();
         if (isset($this->emptyTiles[$key])) {
             return null;
         }
-        $slot = $this->atlas->get($this->sharedTiles[$key] ?? $key);
+        $slot = $this->maskSlot($this->sharedTiles[$key] ?? $key);
         if ($slot === null) {
             $mask = Svg\Mask::of($path, $width, $s, $x0, $y0, $w, $h);
             if (strspn($mask, "\0") === strlen($mask)) {
                 $this->emptyTiles[$key] = true;
                 return null;
             }
-            if ($w === self::PATH_TILE && $h === self::PATH_TILE && strspn($mask, "\xff") === strlen($mask)) {
-                $key = $this->sharedTiles[$key] = 'full-tile';
-            } // covered whole: one mask for all such
-            $slot = $this->atlas->get($key);
+            if ($tile) {
+                $key = $this->sharedTiles[$key] = "tile:$w,$h:" . hash('xxh128', $mask, true);
+            }
+            $slot = $this->maskSlot($key);
             if ($slot === null) {
                 $rows = Mem::alloc($w * $h);
                 \FFI::memcpy($rows, $mask, $w * $h);
                 $slot = $this->place($key, $w, $h, Mem::addr($rows));
                 Mem::free($rows);
+                if ($slot === null) {
+                    return null;
+                }
             }
         } else {
             $key = $this->sharedTiles[$key] ?? $key;
@@ -406,13 +420,16 @@ final class Text implements TextPainter
         $base = $q === 0 ? "$font:$id" : "$font:$id/$q"; // drawn at position $q of the $n within a pixel (Fonts::positions)
         if ($stroke > 0 || $blur > 0) { // its outline (a mask of the glyph grown by it, the glyph cut out of it or not), or it blurred: unsmoothed, of no shade
             $key = "$base:o$stroke" . ($blur > 0 ? ":b$blur" : '') . ($cutOut ? ':c' : '');
-            $slot = $this->atlas->get($key);
+            $slot = $this->maskSlot($key);
             $b = $slot !== null || isset($this->colorIndex[$base])
                 ? null
                 : $this->ct->rasterize($font, $id, null, -1, $stroke, $blur, $cutOut, $q / $n);
             if ($b !== null) {
                 $slot = $this->place($key, $b['w'], $b['h'], $b['addr']);
                 Mem::free($b['rows']);
+                if ($slot === null) {
+                    return null;
+                }
                 $this->offsets[$key] = [$b['ox'], $b['oy']];
             }
             if ($slot !== null) {
@@ -431,7 +448,7 @@ final class Text implements TextPainter
             return [null, $img, $ox, $oy, $img->w, $img->h];
         }
         $key = "$base:$shade"; // a mask for each shade of text, as font smoothing draws it
-        $slot = $this->atlas->get($key);
+        $slot = $this->maskSlot($key);
         if ($slot === null) {
             $b = $this->ct->rasterize($font, $id, null, $shade, dx: $q / $n);
             if ($b === null) {
@@ -447,6 +464,9 @@ final class Text implements TextPainter
             }
             $slot = $this->place($key, $b['w'], $b['h'], $b['addr']);
             Mem::free($b['rows']);
+            if ($slot === null) {
+                return null;
+            }
             $this->offsets[$key] = [$b['ox'], $b['oy']];
         }
         [$ox, $oy] = $this->offsets[$key];
@@ -457,11 +477,10 @@ final class Text implements TextPainter
      * Puts the w*h bitmap at $src in the atlas as $key: where there is
      * room, else where the bitmaps drawn least recently were (Atlas::evict,
      * none this frame draws from: the cached lines' quads made again from
-     * what is left, as they may name a slot gone), else in the atlas
-     * started over, as a frame that draws more than it holds must.
-     * @return array{u: int, v: int, w: int, h: int}
+     * what is left), else in a free image slot.
+     * @return ?array{u: int, v: int, w: int, h: int, page?: int}
      */
-    private function place(string $key, int $w, int $h, int $src): array
+    private function place(string $key, int $w, int $h, int $src): ?array
     {
         $slot = $this->atlas->add($key, $w, $h, $src);
         if ($slot === null) {
@@ -477,24 +496,52 @@ final class Text implements TextPainter
             }
             $slot = $this->atlas->add($key, $w, $h, $src);
         }
-        if ($slot === null) {
-            $this->resetAtlas();
-            $slot = $this->atlas->add($key, $w, $h, $src) ?? throw new \RuntimeException(
-                "myphp: a bitmap of {$w}x{$h} is larger than the glyph atlas",
-            );
+        if ($slot !== null) {
+            return $slot;
         }
+        // Every remaining R8 slot is live. Repainting the same oversized
+        // working set after reset would overwrite the first glyphs again.
+        if ($w <= $this->images->w && $h <= $this->images->h) {
+            static $rgba = null;
+            $rgba ??= array_combine(array_map(chr(...), range(0, 255)),
+                array_map(static fn(int $a) => "\0\0\0" . chr($a), range(0, 255)));
+            $rows = Mem::alloc($w * $h * 4);
+            try {
+                \FFI::memcpy($rows, strtr(Mem::read($src, $w * $h), $rgba), $w * $h * 4);
+                $image = $this->images->addMask("mask:$key", $w, $h, Mem::addr($rows));
+            } finally {
+                Mem::free($rows);
+            }
+            if ($image !== null) {
+                return $this->spill($key, $image);
+            }
+        }
+        if (!$this->full) {
+            $this->full = true;
+            \MyPHP\Logger::warn('All mask and image pages in use; skipping excess masks', 'UI');
+        }
+        $this->drawn[] = ['missing'];
+        return null;
+    }
+
+    /** Normalized U in [0,1] is R8. From 2 onwards its integer part minus
+     * two names an RGBA slice. The unused interval separates the samplers. */
+    private function spill(string $key, array $slot): array
+    {
+        $this->spilled[$key] = $this->gen;
+        $slot['u'] += ($slot['page'] + 2) * $this->atlas->w;
         return $slot;
     }
 
-    /** Starts the atlas over: every cached line refers to slots that are gone; the color glyphs, in the image atlas, keep theirs. */
-    private function resetAtlas(): void
+    private function maskSlot(string $key): ?array
     {
-        $this->atlas->reset();
-        $this->lines = [];
-        $this->users = [];
-        $this->resets++;
-        $this->repaint = true;
-        $this->offsets = array_intersect_key($this->offsets, $this->colorIndex);
+        if (isset($this->spilled[$key])) {
+            if (($slot = $this->images->get("mask:$key")) !== null) {
+                return $this->spill($key, $slot);
+            }
+            unset($this->spilled[$key], $this->offsets[$key]);
+        }
+        return $this->atlas->get($key);
     }
 
     /** A color glyph's picture with its top left at ($x, $y), at $alpha: in its own colors, as the reference implementation's. */
@@ -519,6 +566,7 @@ final class Text implements TextPainter
     /** Call once per frame: ages the cache and sweeps stale lines now and then. */
     public function beginFrame(): void
     {
+        $this->full = false;
         $this->gen++;
         $this->drawn = [];
         $this->atlas->frame = $this->gen; // what this frame draws from stays
@@ -526,6 +574,14 @@ final class Text implements TextPainter
         $this->images->beginFrame();
         if (($this->gen % self::SWEEP_EVERY) === 0) {
             $limit = $this->gen - self::KEEP_FRAMES;
+            $this->sharedTiles = array_filter($this->sharedTiles,
+                fn(string $key) => isset($this->spilled[$key]) || $this->atlas->contains($key));
+            $this->emptyTiles = [];
+            foreach ($this->spilled as $k => $last) {
+                if ($last < $limit) {
+                    unset($this->spilled[$k], $this->offsets[$k]);
+                }
+            }
             foreach ($this->lines as $key => $l) {
                 if ($l['gen'] < $limit) {
                     unset($this->lines[$key]);
@@ -577,8 +633,10 @@ final class Text implements TextPainter
                     $this->lines[$d[1]]['gen'] = $this->gen;
                     $this->quads($d[1], $d[2]); // its slots kept for this frame, its quads hot
                     break;
+                case 'missing':
+                    return false;
                 case 'a':
-                    $slot = $this->atlas->get($d[1]);
+                    $slot = $this->maskSlot($d[1]);
                     if ($slot === null || $slot['u'] !== $d[2] || $slot['v'] !== $d[3]) {
                         return false;
                     }
@@ -803,6 +861,7 @@ final class Text implements TextPainter
             $n = $this->lines[$key]['n'];
             $packed = '';
             $slots = [];
+            $spill = false;
             foreach (str_split($this->lines[$key]['glyphs'], self::GLYPH_BYTES) as $g) {
                 ['x' => $px, 'y' => $py, 'font' => $font, 'id' => $id, 'index' => $index] = unpack(
                     'ex/ey/qfont/Vid/Vindex',
@@ -818,13 +877,14 @@ final class Text implements TextPainter
                 [$slot, $color, $ox, $oy, $w, $h] = $glyph;
                 if ($color === null) {
                     $slots[$glyph[6]] = true;
+                    $spill = $spill || isset($slot['page']);
                 }
                 [$u, $uv] = $color === null
                     ? [$slot['u'], $slot['v']]
                     : [-1, $this->colorIndex[$q === 0 ? "$font:$id" : "$font:$id/$q"]]; // a color glyph's u is -1, its v the index of its picture
                 $packed .= pack('g7', ($ix + $ox) / $s, ($py - $oy - $h) / $s, $w / $s, $h / $s, $u, $uv, $index);
             }
-            if (!isset($this->lines[$key])) { // the atlas started over meanwhile: the frame paints again
+            if ($spill || $this->full) { // image slots are validated by key, not pinned by packed lines
                 return unpack('g*', $packed) ?: [];
             }
             $this->lines[$key]['quads'][$v] = $packed;

@@ -399,7 +399,8 @@ trait RuntimeMemo
     public function reactiveMemoEnd(int $id, array $deps, array $ctx, TextStyle $style, Node $n, bool $clean): bool
     {
         [$before, $keys, $animating, $wake, $unmeasured] = array_pop($this->memoMarks);
-        $asked = $this->animating || $this->wakeAt !== null || $this->unmeasuredRect;
+        $asked = $this->animating || $this->wakeAt !== null || $this->unmeasuredRect
+            || count($this->geometryReaders) !== count($before['geometryReaders']);
         $readKeys = $this->readsKeys;
         $this->readsKeys = $keys || $readKeys;
         $this->animating = $animating || $this->animating;
@@ -516,6 +517,12 @@ trait RuntimeMemo
         $states = [];
         foreach (array_slice($this->order, $from, null, true) as $id => $_) {
             $ids[$id] = true;
+            // Later passes inherit earlier click registrations. They aren't
+            // in the build delta but must be replayed on the next frame.
+            if ($this->pass > 0 && isset($this->clickable[$id])) {
+                $m['adds']['clickable'] ??= [false, []];
+                $m['adds']['clickable'][1][$id] = true;
+            }
             $v = $this->visible[$id];
             if ($v[2] > 0 && $v[3] > 0) {
                 $x0 = min($x0, $v[0]);
@@ -583,6 +590,7 @@ trait RuntimeMemo
                 $s->cursor ?? null,
                 $s->anchor ?? null,
                 $s->marked ?? null,
+                $s->submitted ?? false,
                 $s->scrollY ?? null,
             ],
         };

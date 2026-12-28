@@ -1407,7 +1407,12 @@ abstract class View
         $bar = null; // a toolbar no stack's bar nor split view takes: a bar of its own over the view, as a Mac window's toolbar
         foreach ($this->wraps as [$kind, $a]) {
             if ($kind === 'title') {
-                $env->route?->title(Localized::string($a, $env));
+                if ($env->stack !== null && $env->route !== null) {
+                    // A declarative stack builds its bar after the page supplies its title.
+                    $env->route->entry->title = Localized::string($a, $env);
+                } else {
+                    $env->route?->title(Localized::string($a, $env));
+                }
             }
             if ($kind === 'toolbar') {
                 if ($env->stack !== null) {
@@ -2268,9 +2273,8 @@ abstract class View
                     break;
                 case 'change':
                     if (Lifecycle::of($c, $node)?->changed($changes++, $a[0], $old)) {
-                        $a[1]($old, $a[0]);
-                        $c->runtime?->invalidate();
-                    } // what it changed shows in the next frame, built anew
+                        Lifecycle::perform($c, $a[1], $old, $a[0]);
+                    }
                     break;
                 case 'pointerStyle':
                     $whole->cursor($a);

@@ -86,6 +86,8 @@ final class Context
     public array $safeArea = [0.0, 0.0, 0.0, 0.0];
     /** How far a bar floating over the page covers its bottom (a phone's tabBar), which the page's first scroll takes as room after its content, scrolling under the bar as iOS's do (takeBottomInset); what no scroll takes, the page keeps out of. Not the reference implementation's. */
     public float $bottomInset = 0.0;
+    /** @internal The current route may hide the enclosing phone tab bar. */
+    public ?Declarative\Backdrop $pageBackdrop = null;
 
     /** The scroll that took the bottom inset (a page's under a tab bar), which the bar follows to shrink as it scrolls. @internal */
     public ?Scrollable $insetScroll = null;
@@ -93,7 +95,7 @@ final class Context
     /** The bottom inset for the scroll being built, which takes it: the next one gets none. @internal */
     public function takeBottomInset(): float
     {
-        $v = $this->bottomInset;
+        $v = ($this->pageBackdrop->tabBarHidden ?? false) ? 0.0 : $this->bottomInset;
         $this->bottomInset = 0.0;
         return $v;
     }
@@ -1142,6 +1144,12 @@ final class Context
             $this->vibrancy,
             $this->titleBar,
             $env->memoKey(),
+            $env->backdrop?->navBarHidden,
+            $env->backdrop?->tabBarHidden,
+            $env->backdrop?->color,
+            $env->title,
+            $env->titleMode,
+            $this->bottomInset,
         ];
         $style = $this->inheritedText();
         if (
@@ -1160,6 +1168,16 @@ final class Context
             }
             $this->keyed[$id] = true;
             foreach ($rt->memoContextAdds($id) as $prop => [$list, $added]) {
+                if ($prop === '@bars') {
+                    [$env->backdrop->navBarHidden, $env->backdrop->tabBarHidden, $seen, $env->backdrop->color] = $added;
+                    if (isset($added[4])) {
+                        [$this->bottomInset, $this->insetScroll] = $added[4];
+                    }
+                    if ($env->route !== null) {
+                        $env->route->entry->barSeen += $seen;
+                    }
+                    continue;
+                }
                 if ($list) {
                     array_push($this->$prop, ...$added);
                 } else {
@@ -1186,6 +1204,7 @@ final class Context
             $before['row'],
             $before['base'],
         );
+        $seen = $env->route?->entry->barSeen;
         $rt?->memoBegin();
         $this->key($key);
         if ($scope !== null) {
@@ -1207,6 +1226,14 @@ final class Context
         $n = $top->kids[$count];
         if (isset($reason)) {
             $rt->inspector->scopeBuilt($n, $reason);
+        }
+        // A page scroll consumes the floating bar inset. Replay it together
+        // with the bar preferences instead of rejecting the retained subtree.
+        $taken = null;
+        if ($env->backdrop !== null && $before['bottomInset'] !== $this->bottomInset) {
+            $taken = [$this->bottomInset, $this->insetScroll];
+            $before['bottomInset'] = $this->bottomInset;
+            $before['insetScroll'] = $this->insetScroll;
         }
         $n->placed = $rt?->frameNumber ?? 0;
         $adds = Runtime::memoAdds($before, get_object_vars($this), [
@@ -1234,6 +1261,15 @@ final class Context
                 $adds !== null,
             )
         ) {
+            if ($env->backdrop !== null) {
+                $adds['@bars'] = [false, [
+                    $env->backdrop->navBarHidden,
+                    $env->backdrop->tabBarHidden,
+                    $seen === null ? [] : array_diff_key($env->route->entry->barSeen, $seen),
+                    $env->backdrop->color,
+                    $taken,
+                ]];
+            }
             $rt->memoKeepContext($id, $adds);
             $keeper = $rt->memoKeeper(fn(): self => new self($this->metrics, $rt, 0, 0, $this->theme, $this->scale));
             $stack = [$n];

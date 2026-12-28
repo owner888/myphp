@@ -65,6 +65,8 @@ The Activity hosts one PHP request on the main Looper. Input, socket readiness a
 
 ## System fonts and color emoji
 
+`Image(systemName:)` maps `calendar`, `circle`, `exclamationmark` and `camera` to bundled Material Symbols. Use `circle.fill` or `camera.fill` for the filled variants.
+
 Use `Text('中文')->bold()` or `Markdown('普通 **粗体** 😀')` without bundling a font.
 Android chooses fallback fonts per glyph. MyPHP keeps those choices when
 rasterizing, uses the requested weight on variable fonts, and asks Android

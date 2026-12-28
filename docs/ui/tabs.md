@@ -35,6 +35,8 @@ floats an update capsule above a phone's tab bar (as Telegram's) and pins
 an Arc-style update pill at the bottom of the desktop sidebar that morphs
 upward on hover into an "Automatic Updates" + "Restart and Update" card.
 
+To hide the phone tab bar on a stack destination, put `->toolbarVisibility(Visibility::hidden, for: ToolbarPlacement::tabBar)` on the destination. The bottom bar slides with the route transition, including interactive back and cancellation. Each page keeps its own bottom clearance.
+
 ## Swipe between pages
 
 Use `TabViewStyle::page` without an extra drag gesture. A horizontal drag reveals the adjacent page. Lift to turn one page or spring back, depending on distance and release velocity. Selection changes on a committed release, not while previewing. The dots stay in place; use `TabViewStyle::page(indexDisplayMode: PageIndexDisplayMode::never)` to hide them.

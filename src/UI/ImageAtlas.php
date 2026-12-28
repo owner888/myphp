@@ -91,6 +91,17 @@ final class ImageAtlas
      */
     public function add(string $key, int $w, int $h, int $src): array
     {
+        return $this->place($key, $w, $h, $src, true);
+    }
+
+    /** @internal A mask may borrow space but must never invalidate a live image. */
+    public function addMask(string $key, int $w, int $h, int $src): ?array
+    {
+        return $this->place($key, $w, $h, $src, false)[0] ?? null;
+    }
+
+    private function place(string $key, int $w, int $h, int $src, bool $reset): ?array
+    {
         if ($w > $this->w || $h > $this->h) {
             throw new RuntimeException("image {$w}x{$h} is larger than a page ({$this->w}x{$this->h})");
         }
@@ -119,6 +130,9 @@ final class ImageAtlas
                     break;
                 }
             }
+        }
+        if ($slot === null && !$reset) {
+            return null;
         }
         if ($slot === null) { // this frame draws from all of it: the page drawn from least recently emptied, what drew from it painted again
             $i = array_key_first($this->pages);

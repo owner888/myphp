@@ -4,6 +4,8 @@ Nested `clipShape` keeps the inner round mask when its arcs fit within the outer
 
 ## Gradients and line caps
 
+Text, monochrome SVGs and path masks snap to device pixels after a translation, including gradient paths. Keep fractional offsets in points. Large masks can share tiles; when one frame fills the glyph atlas, extra masks use free image slices. If both pools are exhausted, MyPHP logs a warning and skips excess masks rather than replacing visible glyphs.
+
 `fill` and `stroke` accept linear, radial and angular gradients across path bounds. A `StrokeStyle` applies only to that draw; `CGLineCap` has `butt`, `round` and `square`. Without a style the path keeps its own caps.
 
 ```php

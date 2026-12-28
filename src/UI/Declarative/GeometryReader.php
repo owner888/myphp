@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Declarative;
 
 use Closure;
-use MyPHP\UI\{Context, Node, Painter};
+use MyPHP\UI\{Context, Node};
 
 /**
  * GeometryReader, as SwiftUI's: takes the room it is given and builds the
@@ -31,14 +31,23 @@ final class GeometryReader extends View
         if ($rt !== null) {
             $rt->geometryReaders[] = [$n, $id, $size];
         } // checked once the pass is laid out: another size, built again
-        View::renderAll($c, $env->along(Node::COLUMN), ($this->content)(new GeometryProxy($size, $c->titleBar())));
+        $content = $this->content;
+        $proxy = new GeometryProxy($size, $c->titleBar());
+        $source = new \ReflectionFunction($content);
+        // Observe properties normally; replace the memo when a new closure
+        // captures a different row, scalar value or bound model.
+        $captures = [];
+        foreach ($source->getClosureUsedVariables() as $name => $value) {
+            $captures[$name] = is_object($value) ? spl_object_id($value) : $value;
+        }
+        $owner = $source->getClosureThis();
+        $c->reactiveMemo('geometry', $env, static function () use ($content, $proxy, $c, $env): void {
+            $c->column(0, 0, 1)->alignSelf(Node::STRETCH);
+            View::renderAll($c, $env->along(Node::COLUMN), $content($proxy));
+            $c->end();
+        }, $content, [$size, $source->getFileName(), $source->getStartLine(), $source->getEndLine(),
+            $owner === null ? null : spl_object_id($owner), $captures]);
         $c->end();
-        // Built with the size of the frame before: laid out to another (the window resized), it builds again with it.
-        $n->draw(static function (Painter $p, array $r) use ($size): void {
-            if (abs($r[2] - $size[0]) > 0.5 || abs($r[3] - $size[1]) > 0.5) {
-                $p->invalidate();
-            }
-        });
         View::takeRoom($n, $env->axis, View::FLEX_X | View::FLEX_Y);
         return $n;
     }

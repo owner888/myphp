@@ -233,6 +233,12 @@ $mixedUI = new Headless(
 );
 $mixedUI->rt->touch = true;
 $mixedUI->theme = \MyPHP\UI\Theme::phone(false);
+// The toolbar travels with its page. Finish the slide before testing its hit regions.
+$settleRoute = static function (Headless $ui): void {
+    $at = $ui->rt->now + 1_000_000_000;
+    $ui->rt->clock = static fn(): int => $at;
+    $ui->frame(1);
+};
 $mixedUI->frame(3);
 $mixedUI->clickText('Add');
 $mixedUI->frame(3);
@@ -245,6 +251,7 @@ $mixedUI->frame(3);
 same(null, $mixed->selected, 'compact split keeps disabled tags disabled');
 $mixedUI->clickText('Draft');
 $mixedUI->frame(3);
+$settleRoute($mixedUI);
 same(7, $mixed->selected, 'compact section row keeps its integer tag');
 check($mixedUI->byText('Page 7') !== null, 'tag choice pushes the detail');
 check($mixedUI->byLabel('Manage') === null, 'sidebar accessory does not cover the compact detail');
@@ -271,6 +278,7 @@ check(
     "compact Back keeps 44 pt and title clearance ($backX,$backW; $titleX,$titleW; $menuX)",
 );
 $mixedUI->clickLabel('Back');
+$settleRoute($mixedUI);
 $mixedUI->frame(3);
 same(null, $mixed->selected, 'compact Back reveals the tagged list');
 check(
@@ -298,6 +306,7 @@ $multiSplit = new Headless(
 $multiSplit->rt->touch = true;
 $multiSplit->frame(3);
 $multiSplit->clickText('Item');
+$settleRoute($multiSplit);
 $multiSplit->frame(3);
 same([12], $many->ids, 'compact tagged selection retains an array binding');
 $multiSplit->clickLabel('Back');
@@ -479,6 +488,7 @@ check(
     "a frame's width is a box around the text, as SwiftUI's, the text its own width",
 );
 $h->clickText('Ideas');
+$settleRoute($h);
 $h->frame(3);
 same('/notes/2', $nav->path->path(), 'a NavigationLink of Each in a section pushes its value');
 check($h->byText('Note 2 is an int: int') !== null, 'navigationDestination gets {id} as the int it asks for');
@@ -3512,9 +3522,11 @@ $h->frame(3);
 $collapse = ['list alone' => $h->byText('Groceries') !== null && $h->byText('No note') === null];
 $h->clickText('Ideas');
 $h->frame(3);
+$settleRoute($h);
 $collapse['pushed'] = [$splitApp->chosen, $h->byText('Showing 2') !== null];
 $h->clickLabel('Back');
 $h->frame(3);
+$settleRoute($h);
 $collapse['back'] = [$splitApp->chosen, $h->byText('Groceries') !== null];
 $h->clickText('Groceries');
 $h->frame(3);

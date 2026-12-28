@@ -390,8 +390,12 @@ final class Metal
         m += 2.0 * abs(q.x - q.y) + q.y;
         return ((m + 0.5) / 64.0 - 0.5) / 255.0;
     }
-    float4 box(V v, constant Uniforms& u, texture2d<float> atlas, const device Inst* in) {   // the slot after: radii (or, for a mask, its place in the glyph atlas), border widths (top right bottom left), the border's rgb (packed), its alpha, the paint + 16 when dashed + 32 for a mask + 64 for a border the gradient paints, the paint's g; u: its stops, which follow the slot
+    float maskCoverage(float2 uv, texture2d<float> atlas, texture2d_array<float> images) {
         constexpr sampler s(filter::linear);
+        if (uv.x < 1.5) { return atlas.sample(s, uv).r; }
+        return images.sample(s, float2(fract(uv.x), uv.y), uint(floor(uv.x) - 2.0)).a;
+    }
+    float4 box(V v, constant Uniforms& u, texture2d<float> atlas, texture2d_array<float> images, const device Inst* in) {   // the slot after: radii (or, for a mask, its place in the glyph atlas), border widths (top right bottom left), the border's rgb (packed), its alpha, the paint + 16 when dashed + 32 for a mask + 64 for a border the gradient paints, the paint's g; u: its stops, which follow the slot
         float scale = u.scale;
         float2 size = 2.0 * v.extent;
         float2 p = v.local + v.extent;
@@ -403,7 +407,9 @@ final class Metal
         if (mask) { flags -= 32.0; }
         bool dashed = flags > 15.5;
         if (dashed) { flags -= 16.0; }
-        float outer = mask ? atlas.sample(s, (rad.xy + p * u.atlasScale) / u.atlas).r : shapeCover(p, size, rad, scale);
+        // SDF quads expand beyond the shape. A bitmap has no coverage there.
+        if (mask && (any(p < 0.0) || any(p >= size))) { return float4(0.0); }
+        float outer = mask ? maskCoverage((rad.xy + p * u.atlasScale) / u.atlas, atlas, images) : shapeCover(p, size, rad, scale);
         float4 pc = paintAt(p, flags, v.color, float4(unpackRGB(v.uv.x), v.uv.y), v.g4, scale, in, v.inst + 2, flags > 3.5 ? int(v.uv.x + 0.5) : 0);
         if (flags > 0.5 && (flags < 2.5 || flags > 3.5) && pc.a > 0.0) { pc.rgb += ditherAt(v.pos.xy); }   // a gradient, where it paints: neither a plain color nor stripes
         float4 res = (borderPaint ? premul(v.color) : pc) * outer;
@@ -468,7 +474,7 @@ final class Metal
         constexpr sampler s(filter::linear);
         constexpr sampler nearest(filter::nearest);
         if (v.kind > 14.5) { return boxShadowQuad(v, u.scale); }
-        if (v.kind > 13.5) { return box(v, u, atlas, in); }
+        if (v.kind > 13.5) { return box(v, u, atlas, images, in); }
         if (v.kind > 1.5 && (v.kind < 2.5 || v.kind > 11.5)) {   // an image from the atlas page color.z (2), in shades of gray (12): BT.709 luminance of the premultiplied color; pixelated (13)
             float4 c = v.kind > 12.5 ? images.sample(nearest, v.uv, uint(v.color.z + 0.5)) : images.sample(s, v.uv, uint(v.color.z + 0.5));   // premultiplied; the blend expects straight alpha
             if (v.kind > 11.5 && v.kind < 12.5) { c.rgb = float3(dot(c.rgb, float3(0.2126, 0.7152, 0.0722))); }
@@ -531,7 +537,7 @@ final class Metal
             return float4(v.color.rgb, v.color.a * a);
         }
         if (v.kind > 0.5) {
-            return float4(v.color.rgb, v.color.a * atlas.sample(s, v.uv).r);
+            return float4(v.color.rgb, v.color.a * maskCoverage(v.uv, atlas, images));
         }
         return float4(v.color.rgb, v.color.a * rectCover(v, v.radius, u.scale));
     }

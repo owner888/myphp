@@ -87,6 +87,8 @@ stack holding the keyboard focus, else to the first of the window.
 
 ## Titles and bars
 
+Set `->toolbarVisibility(Visibility::hidden, for: ToolbarPlacement::navigationBar)` on the page that needs it, including a page returned by a closure. Each route keeps its own top inset and bar during push, pop and a swipe preview. Do not add a compensating 44-point offset.
+
 `->navigationTitle()` on a page is its title in the bar;
 `->navigationBarTitleDisplayMode(TitleDisplayMode::large)` makes it a large
 title in the page's scroll, going under the bar as it scrolls, as iOS's;

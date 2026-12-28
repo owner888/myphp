@@ -69,6 +69,12 @@ final class Atlas
         return $s;
     }
 
+    /** @internal Cache maintenance without pinning a slot for this frame. */
+    public function contains(string $key): bool
+    {
+        return isset($this->slots[$key]);
+    }
+
     /** Notes that slot $key is drawn from this frame, by what keeps its place (a line's quads). */
     public function mark(string $key): void
     {
@@ -81,6 +87,8 @@ final class Atlas
     /** Forgets every bitmap; what used them must be added again. */
     public function reset(): void
     {
+        // Newly exposed gutters must not sample a previous generation.
+        \FFI::memset($this->pix, 0, $this->w * $this->h * $this->bpp);
         $this->slots = [];
         $this->used = [];
         $this->keys = [];

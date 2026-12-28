@@ -1266,6 +1266,17 @@ final class DisplayList
         }
     }
 
+    /** Only translations preserve the raster grid. Keep the mask's original extent and UVs. */
+    private function snapMask(float &$x, float &$y): void
+    {
+        $m = $this->world;
+        if ($m->a == 1 && $m->d == 1 && $m->b == 0 && $m->c == 0 && $m->g == 0 && $m->h == 0) {
+            $s = $this->pixels * $this->zoom;
+            $x = round(($x + $m->x) * $s) / $s - $m->x;
+            $y = round(($y + $m->y) * $s) / $s - $m->y;
+        }
+    }
+
     /** @internal Text and paths use the same atlas coverage mask, offset within one gradient. */
     public ?array $glyphGradient = null;
 
@@ -1275,6 +1286,11 @@ final class DisplayList
     ): void {
         $n = $paint >= self::PAINT_LINEAR_STOPS ? min(count($stops), self::MAX_STOPS) : 0;
         $around = $paint >= self::PAINT_CONIC;
+        $dx = $ox - $x;
+        $dy = $oy - $y;
+        if ($this->world->set && $this->pixels > 0) {
+            $this->snapMask($x, $y);
+        }
         if ($n > 0) {
             $this->quad($x, $y, $w, $h, $rgb, $alpha * $opacity, 0.0, 14.0, (float) $n, 0.0, 2 + $n);
         } else {
@@ -1292,7 +1308,6 @@ final class DisplayList
                 2,
             );
         }
-        [$dx, $dy] = [$ox - $x, $oy - $y];
         $this->slot([(float) $u, (float) $v, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], 0.0, 0.0, $paint + self::MASK, [
             $l[0] + $dx,
             $l[1] + $dy,
@@ -1414,6 +1429,9 @@ final class DisplayList
         if ($this->glyphGradient !== null) {
             $this->gradientMask($x, $y, $w, $h, $u, $v, $alpha, ...$this->glyphGradient);
             return;
+        }
+        if ($this->world->set && $this->pixels > 0) {
+            $this->snapMask($x, $y);
         }
         if ($this->n === $this->capacity) {
             throw new RuntimeException("display list full ({$this->capacity} quads)");
