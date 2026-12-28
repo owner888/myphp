@@ -1,0 +1,6 @@
+{
+    "name": "FrameProbe",
+    "identifier": "com.example.myphp.traceprobe.m3",
+    "entry": "main.php",
+    "version": "1.0.0"
+}

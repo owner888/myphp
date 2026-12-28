@@ -46,6 +46,9 @@ use RuntimeException;
  */
 final class DisplayList
 {
+    /** @internal Tied to this draw, not to a window's last callback or the ring slot. */
+    public ?\MyPHP\Native\MetalTiming $gpuTiming = null;
+
     public const FLOATS_PER_RECT = 16, FLOATS_PER_TRANSFORM = 16;
     public const KIND_STRIDE = 32.0;
     /** The kinds of what a shader draws (Shader\Shader): its rectangle (u: its draw among $shaders), and a glyph's mask it fills (color: its draw, and the corner of the box it fills, x y), which Metal draws with the shader's pipeline. */
@@ -402,6 +405,7 @@ final class DisplayList
 
     public function reset(): void
     {
+        $this->gpuTiming = null;
         $this->n = 0;
         $this->glyphGradient = null;
         $this->pixels = 0.0; // until the window drawing it says

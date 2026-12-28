@@ -9,7 +9,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Native\{FrameDamage, Metal};
+use MyPHP\Native\{FrameDamage, Metal, MetalTiming};
 use MyPHP\UI\{Affine, DisplayList};
 
 if (PHP_OS_FAMILY === 'Darwin') {
@@ -117,6 +117,14 @@ if (PHP_OS_FAMILY === 'Darwin') { // on the GPU: a frame drawn in part over the 
     $metal = new \MyPHP\Native\Metal(1024);
     $get = fn(string $p) => new \ReflectionProperty($metal, $p)->getValue($metal);
     $drawList = new \ReflectionMethod($metal, 'drawList');
+    $pending = new MetalTiming();
+    $pending->committed(\MyPHP\Native\ObjC::msg('p:', $get('queue'), 'commandBuffer'));
+    same(null, $pending->poll(false), 'unfinished Metal work can be retried without blocking');
+    same(['gpuStatus' => 'pending', 'gpuNs' => null], $pending->poll(true), 'quit does not wait for an unfinished buffer');
+    $slot = $get('lists')[0];
+    $slot->gpuTiming = new MetalTiming();
+    $slot->reset();
+    same(null, $slot->gpuTiming, 'ring slot reuse does not carry the previous draw token');
     [$W, $H] = [400, 300]; // points, at 2 pixels a point
     $u = $get('uniforms');
     $u[0] = $W;
@@ -158,7 +166,12 @@ if (PHP_OS_FAMILY === 'Darwin') { // on the GPU: a frame drawn in part over the 
             $clear,
         );
         $ObjC::msg('v:', $cb, 'commit');
+        $timing = new MetalTiming();
+        $timing->committed($cb);
         $ObjC::msg('v:', $cb, 'waitUntilCompleted');
+        $duration = MetalTiming::duration($ObjC::msg('d:', $cb, 'GPUStartTime'), $ObjC::msg('d:', $cb, 'GPUEndTime'));
+        same(['gpuStatus' => $duration === null ? 'unavailable' : 'measured', 'gpuNs' => $duration],
+            $timing->poll(false), 'same interval as the actual completed buffer');
     };
     $pixels = function ($texture) use ($ObjC, $W, $H): string {
         $bytes = $ObjC::$c->new('char[' . (4 * $W * $H * 4) . ']');

@@ -12,7 +12,7 @@ use MyPHP\Logger;
  * window logs each frame slower than a threshold, with how long each part
  * took, how many passes built it, what the process came to hold
  * meanwhile, the text layouts made and whether PHP's collector ran.
- * Unset, frames measure nothing. MYPHP_STATS separately logs aggregated
+ * Unset, only an explicit development trace measures frames. MYPHP_STATS separately logs aggregated
  * drawing statistics at the requested interval.
  */
 final class FrameStats
@@ -24,9 +24,9 @@ final class FrameStats
     public static ?Closure $log = null;
     /** How many passes built the frame, which the window sets. */
     public int $passes = 0;
-    private float $start = 0.0, $last = 0.0;
-    /** @var array{0: float, 1: float, 2: float, 3: float} seconds of each part */
-    private array $laps = [0.0, 0.0, 0.0, 0.0];
+    private int $start = 0, $last = 0;
+    /** @var array{0: int, 1: int, 2: int, 3: int} nanoseconds of each part */
+    private array $laps = [0, 0, 0, 0];
     private int $memory = 0, $runs = 0, $layouts = 0;
 
     /** $threshold: how long, in seconds, a frame takes before it is logged. */
@@ -75,30 +75,49 @@ final class FrameStats
     /** Starts measuring a frame; $layouts is how many layouts the text system made so far. */
     public function begin(int $layouts): void
     {
-        $this->laps = [0.0, 0.0, 0.0, 0.0];
+        $this->laps = [0, 0, 0, 0];
         $this->passes = 0;
         $this->memory = memory_get_usage();
         $this->runs = gc_status()['runs'];
         $this->layouts = $layouts;
-        $this->start = $this->last = hrtime(true) / 1e9;
+        $this->start = $this->last = hrtime(true);
+    }
+
+    /** @internal Leave setup, hit testing and runtime bookkeeping in "other". */
+    public function startPhase(): void
+    {
+        $this->last = hrtime(true);
     }
 
     /** Ends a part of the frame, which adds up over the passes of a frame. */
     public function lap(int $phase): void
     {
-        $now = hrtime(true) / 1e9;
+        $now = hrtime(true);
         $this->laps[$phase] += $now - $this->last;
         $this->last = $now;
+    }
+
+    /** @internal Snapshot before the renderer receives the display list. */
+    public function sample(int $origin, int $layouts): array
+    {
+        $elapsed = hrtime(true) - $this->start;
+        return [
+            'startNs' => $this->start - $origin, 'drawNs' => $elapsed,
+            'buildNs' => $this->laps[self::BUILD], 'layoutNs' => $this->laps[self::LAYOUT],
+            'paintNs' => $this->laps[self::PAINT], 'otherNs' => $elapsed - array_sum($this->laps),
+            'passes' => $this->passes, 'textLayouts' => $layouts - $this->layouts,
+            'gcRuns' => gc_status()['runs'] - $this->runs,
+        ];
     }
 
     /** Logs frame $frame when it took the threshold or longer, and returns the line, or null; $path says what drew it. */
     public function end(int $frame, int $layouts, string $path): ?string
     {
-        $total = (hrtime(true) / 1e9) - $this->start;
-        if ($total < $this->threshold) {
+        $total = hrtime(true) - $this->start;
+        if ($total / 1e9 < $this->threshold) {
             return null;
         }
-        $ms = static fn(float $s): string => number_format($s * 1000, 1, '.', '');
+        $ms = static fn(int $ns): string => number_format($ns / 1e6, 1, '.', '');
         $other = $total - array_sum($this->laps);
         $passes = $this->passes > 1 ? " ({$this->passes} passes)" : '';
         $runs = gc_status()['runs'] - $this->runs;

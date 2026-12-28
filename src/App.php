@@ -484,6 +484,9 @@ final class App
             }
         }
         self::$ready = true;
+        if (getenv('MYPHP_CPU_TRACE')) {
+            Native\CpuTrace::start();
+        }
         Locales::start(); // the language the app shows and the user's formats, before the menus and windows show them
         MemoryWatch::start(); // in development: what the process holds, logged every 10 s, and a warning as it nears memory_limit or keeps growing
         self::installMenu(self::$menu ?? Menu::default());

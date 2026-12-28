@@ -281,6 +281,46 @@ final class Protocol
             case 'eval':
                 $p = self::fields("params of $method", $params, ['window' => 'int', 'script' => 'string']);
                 return ['value' => $d->eval($p['window'], $p['script'])];
+            case 'refresh':
+                $window = self::fields('params of refresh', $params, ['window' => 'int'])['window'];
+                $d->refresh($window);
+                return new stdClass();
+            case 'beginTrace':
+                $kind = self::fields('params of beginTrace', $params, ['kind' => 'string'])['kind'];
+                if (!in_array($kind, ['frame', 'cpu', 'http', 'memory'], true)) {
+                    throw new Failure(Failure::INVALID, 'unknown trace kind');
+                }
+                if (!\MyPHP\App::isDev() || \MyPHP\App::isPackaged() || getenv('MYPHP_REPLAY_REGION') !== $kind) {
+                    throw new Failure(Failure::FAILED, 'no deferred development trace');
+                }
+                return match ($kind) {
+                    'frame' => \MyPHP\UI\FrameTrace::beginReplay(),
+                    'cpu' => \MyPHP\Native\CpuTrace::start(region: true),
+                    'http' => \MyPHP\Net\HttpTrace::beginReplay(),
+                    'memory' => \MyPHP\MemoryTrace::beginReplay(),
+                } ?? throw new Failure(Failure::FAILED, 'no deferred trace');
+            case 'finishTrace':
+                $kind = self::fields('params of finishTrace', $params, ['kind' => 'string'])['kind'];
+                if (!\MyPHP\App::isDev() || \MyPHP\App::isPackaged()) {
+                    throw new Failure(Failure::FAILED, 'development traces only');
+                }
+                return match ($kind) {
+                    'cpu' => \MyPHP\Native\CpuTrace::finishReplay(),
+                    'http' => \MyPHP\Net\HttpTrace::finishReplay(),
+                    'memory' => \MyPHP\MemoryTrace::finishReplay(),
+                    default => throw new Failure(Failure::INVALID, 'unknown trace kind'),
+                } ?? throw new Failure(Failure::FAILED, 'no active trace');
+            case 'frameTrace':
+                $finish = self::fields('params of frameTrace', $params, ['finish' => 'bool'])['finish'];
+                return \MyPHP\UI\FrameTrace::checkpoint($finish)
+                    ?? throw new Failure(Failure::FAILED, 'no active frame trace');
+            case 'memory':
+                $phase = self::fields('params of memory', $params, ['phase' => 'string'])['phase'];
+                if (!in_array($phase, ['mounted', 'closed', 'checkpoint'], true)) {
+                    throw new Failure(Failure::INVALID, 'memory needs phase mounted, closed or checkpoint');
+                }
+                $trace = \MyPHP\MemoryTrace::$active ?? throw new Failure(Failure::FAILED, 'no active memory trace');
+                return ['seq' => $trace->checkpoint($phase)];
             case 'idle':
                 $p = self::fields("params of $method", $params, ['window' => 'int', 'timeout' => 'int']);
                 if ($p['timeout'] < 0) {

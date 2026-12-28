@@ -84,8 +84,11 @@ final class Window
     public readonly ?Input $input;
     public readonly ?Runtime $runtime;
     private array $stats = ['frames' => 0, 'ms' => 0, 'since' => 0];
-    /** The statistics of each frame MYPHP_FRAME_STATS asks for, or null. */
-    private ?UI\FrameStats $frameStats = null;
+    private ?UI\FrameTrace $trace = null;
+    private ?UI\ViewTrace $viewTrace = null;
+    private int $traceSeq = 0;
+    /** Per-frame timing for slow-frame logs or a bounded development trace. */
+    private ?UI\FrameStats $frameStats = null, $frameLog = null;
     /** @var ?\Closure(string): void Android diagnostic launcher only. */
     private ?\Closure $stackProbe = null;
     /** @var array<string, list<\Closure>> listeners by event */
@@ -289,10 +292,20 @@ final class Window
                 $this->stackProbe = $this->native->stackProbe();
             }
             $after = null;
-            if (($this->frameStats = UI\FrameStats::fromEnv()) !== null) {
+            $this->trace = UI\FrameTrace::fromEnv();
+            if ($this->trace?->viewRoot !== null) {
+                $this->viewTrace = new UI\ViewTrace($this->trace->viewRoot);
+            }
+            $this->frameStats = $this->frameLog = UI\FrameStats::fromEnv();
+            if ($this->trace !== null || $this->frameStats !== null) {
+                $this->frameStats ??= new UI\FrameStats(0.0);
                 $after = function (): void {
-                    $this->frameStats->lap(UI\FrameStats::PRESENT);
-                    $this->frameStats->end(
+                    $this->trace?->submitted($this->traceSeq);
+                    if ($this->frameLog === null) {
+                        return;
+                    }
+                    $this->frameLog->lap(UI\FrameStats::PRESENT);
+                    $this->frameLog->end(
                         $this->runtime->frameNumber,
                         App::text()->textSystem()->made,
                         $this->native->lastDraw(),
@@ -374,6 +387,10 @@ final class Window
         $text = App::text();
         $n = $this->native;
         $t0 = hrtime(true);
+        if ($this->trace !== null && $this->trace->full()) {
+            $this->trace = $this->viewTrace = null;
+            $this->frameStats = $this->frameLog;
+        }
         $this->frameStats?->begin($text->textSystem()->made);
         $text->beginFrame();
         $list->pathQuad ??= $text->pathQuad(...);
@@ -397,6 +414,7 @@ final class Window
             $stage = $this->backStage;
             $root =
                 $this->drawnRoot = $this->runtime->frame(function () use ($content, $text, $width, $height, $in) {
+                    $this->frameStats?->startPhase();
                     $in?->startPass();
                     $z = $this->runtime->frameZoom; // zoomed (Context::setZoom), laid out in a window 1/z its size
                     [$w, $h] = [$width / $z, $height / $z];
@@ -420,7 +438,12 @@ final class Window
                     $this->runtime->quickLookViews = App::isMacOS(); // else Context::quickLook's box is empty
                     $this->stackProbe?->__invoke('build');
                     if (App::isDev()) { // a view that throws shows its error, the app and its state kept, until a hot reload fixes it (UI\ViewError)
-                        $c = UI\ViewError::guard($make, $content->view);
+                        $this->runtime->viewTrace = $this->viewTrace;
+                        try {
+                            $c = UI\ViewError::guard($make, $content->view);
+                        } finally {
+                            $this->runtime->viewTrace = null;
+                        }
                     } else {
                         $c = $make();
                         ($content->view)($c);
@@ -485,6 +508,7 @@ final class Window
             }
             Painter::endParts($this->runtime, $list);
         };
+        $this->frameStats?->startPhase();
         $this->stackProbe?->__invoke('paint');
         $parts = false;
         if ($repaint) { // only the drawings that asked painted again, the rest of the last frame as it was
@@ -509,7 +533,7 @@ final class Window
         $this->stackProbe?->__invoke('other');
         $in?->lap(2);
         if ($this->frameStats !== null) {
-            $this->frameStats->passes = $this->runtime->passes;
+            $this->frameStats->passes = $repaint ? 0 : $this->runtime->passes;
             $this->frameStats->lap(UI\FrameStats::PAINT);
         }
         if ($this->runtime->previewPlaces !== [] && !$this->pointerPasses) {
@@ -529,7 +553,7 @@ final class Window
             // Nothing of the window shows (covered, minimized, on another space): what moves waits until some of it
             // does (shownAgain) rather than draw frames nobody sees, as browsers pause the
             // animation frames of windows out of sight. It goes on from where the time puts it.
-            if (!$this->held && $this->frameStats !== null) {
+            if (!$this->held && $this->frameLog !== null) {
                 Logger::debug(
                     'frames held: none of the window shows (its occlusion state), until some of it does',
                     'frames',
@@ -547,6 +571,11 @@ final class Window
         }
         if ($stats = getenv('MYPHP_STATS')) {
             $this->stat($t0, $list, UI\FrameStats::summaryInterval($stats));
+        }
+        if ($this->trace !== null) {
+            $this->traceSeq = $this->trace->draw(
+                $this->id, $this->runtime->frameNumber, $this->frameStats, $text->textSystem()->made, $list->n, $this->viewTrace, $list,
+            );
         }
         $this->readyToShow(); // it drew its first frame
     }

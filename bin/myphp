@@ -51,6 +51,8 @@ Tools & Devices:
 	devices              list connected devices and available simulators
 	emulators [flags]    list, launch and create emulators (Android AVDs, the iOS Simulator)
 	logs [flags] [dir]   stream live logs from a running Android or iOS app
+	profile [flags] log  summarize a trace, --compare reports or --diagnose evidence
+	replay [flags] file  replay a native desktop scenario, check its state and record a frame profile
 	screenshot [dir]     run the app once and save a PNG of its window, and its elements
 	ffigen [flags]       generate type-safe PHP bindings for C headers or Apple Objective-C classes
 	jnigen [flags]       generate type-safe PHP bindings for Android Java/Kotlin classes over JNI
@@ -88,6 +90,9 @@ use MyPHP\Native\Build\{
     Pkgbuild,
     Provisioning,
     Resources,
+    ReplayDiagnostics,
+    ReplaySeries,
+    Scenario,
     Slug,
     Strings,
     TargetDevice,
@@ -118,11 +123,13 @@ function logf(string $msg): void
  * the level when the output is a terminal (NO_COLOR turns it off). Without $all only what tells something is printed:
  * the app's own lines (MyPHP\Logger's, at the level it logs at), PHP's warnings and errors, and the system's warnings,
  * errors and faults about the app, less the system's noise; with it every line. $tick, when given, is called about
- * four times a second between the lines, and ends the log by returning false.
+ * four times a second between the lines, and ends the log by returning false. A bounded capture instead
+ * follows the launch console through its footer. Never put ANSI escapes in those records.
  */
-function streamLog(string $cmd, string $platform, bool $all = false, ?Closure $tick = null): void
+function streamLog(string $cmd, string $platform, bool $all = false, ?Closure $tick = null, bool $capture = false): void
 {
-    $color = stream_isatty(STDOUT) && getenv('NO_COLOR') === false;
+    $color = !$capture && stream_isatty(STDOUT) && getenv('NO_COLOR') === false;
+    $ended = false;
     $proc = proc_open("exec $cmd 2>&1", [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w']], $pipes) ?: fail(
         "cannot run $cmd",
     ); // the tool's own complaints too, through the same filter
@@ -143,13 +150,29 @@ function streamLog(string $cmd, string $platform, bool $all = false, ?Closure $t
             break;
         }
         while (($nl = strpos($buf, "\n")) !== false) {
-            printLogLine(substr($buf, 0, $nl + 1), $platform, $all, $color);
+            $line = substr($buf, 0, $nl + 1);
+            printLogLine($line, $platform, $all, $color);
             $buf = substr($buf, $nl + 1);
+            if ($capture && str_contains($line, MyPHP\UI\FrameTrace::PREFIX)) {
+                $entry = logEntry(rtrim($line), $platform);
+                $prefix = '[frames] ' . MyPHP\UI\FrameTrace::PREFIX;
+                if (($entry['ours'] ?? false) && str_starts_with($entry['msg'], $prefix)) {
+                    $event = json_decode(substr($entry['msg'], strlen($prefix)), true, 4);
+                    if (is_int($event['end'] ?? null) && is_int($event['limit'] ?? null)
+                        && is_string($event['session'] ?? null) && preg_match('/^[a-f0-9]{16}$/D', $event['session'])) {
+                        $ended = true;
+                        break 2; // myphp profile verifies versions, gaps and the final count
+                    }
+                }
+            }
         }
     }
     proc_terminate($proc); // q: the tool, which follows the log for ever, ends with it
     fclose($p);
     proc_close($proc);
+    if ($capture && !$ended) {
+        fail('device log ended before the frame trace footer; check the app and analyze the partial log');
+    }
 }
 
 /** Prints a line of a device's log as streamLog() does: short and colored, or not at all when it tells nothing. */
@@ -1607,6 +1630,9 @@ Flags:
                         apps hold the PHP that builds them (exec), phones' their own runtime
   -php version          the PHP version of micro.sfx
   -debug                keep development features such as the inspector
+  --frame-trace N       debug APK/iOS only: record 1–600 native draws for myphp profile
+  --frame-views         also include relative view source locations (requires --frame-trace)
+  --frame-gpu           include Metal command buffer timing (iOS --frame-trace only)
   -skip-build-command   do not run buildCommand
   -skip-dmg             do not create a disk image
   -skip-notarize        do not notarize even when macos.notarize is set
@@ -1632,6 +1658,27 @@ function hostArch(): string
     return in_array(strtolower(php_uname('m')), ['arm64', 'aarch64'], true) ? 'arm64' : 'amd64';
 }
 
+/** Explicit phone diagnostics. Pass a count and mode to the packager, never the host environment or a path. */
+function phoneTraceOption(array &$args): string
+{
+    $count = option($args, 'frame-trace');
+    $views = flag($args, 'frame-views');
+    $gpu = flag($args, 'frame-gpu');
+    foreach ($args as $arg) {
+        if (preg_match('/^--?frame-(trace|views|gpu)(=|$)/D', $arg)) {
+            fail('use --frame-trace N [--frame-views] [--frame-gpu] once');
+        }
+    }
+    if ($count === null) {
+        !$views || fail('--frame-views requires --frame-trace N');
+        !$gpu || fail('--frame-gpu requires --frame-trace N');
+        return '';
+    }
+    preg_match('/^[1-9][0-9]{0,2}$/D', $count) && (int) $count <= MyPHP\UI\FrameTrace::LIMIT
+        || fail('--frame-trace expects a frame count from 1 to ' . MyPHP\UI\FrameTrace::LIMIT);
+    return $count . ($views ? ':views' : '') . ($gpu ? ':gpu' : '');
+}
+
 function build(array $args): void
 {
     help($args, BUILD_USAGE);
@@ -1644,6 +1691,7 @@ function build(array $args): void
     in_array($format, ['apk', 'aab'], true) || fail("-format is apk or aab, not $format");
     $out = option($args, 'o', '');
     $opts = [
+        'frameTrace' => phoneTraceOption($args),
         'format' => $format,
         'debug' => flag($args, 'debug'),
         'skipDMG' => flag($args, 'skip-dmg'),
@@ -1690,6 +1738,13 @@ function build(array $args): void
         $targets[] = [$os, $arch, $with];
     }
     $targets !== [] || fail('-platform names no platform');
+    if ($opts['frameTrace'] !== '') {
+        $opts['debug'] && !$upload && $format === 'apk' && !array_diff(array_column($targets, 0), ['android', 'ios'])
+            || fail('--frame-trace requires a phone -debug build without AAB or upload');
+        if (str_ends_with($opts['frameTrace'], ':gpu') && array_diff(array_column($targets, 0), ['ios'])) {
+            fail('--frame-gpu requires an iOS target');
+        }
+    }
     if ($upload) {
         try {
             Upload::check($c, $c['configFile']);
@@ -1879,7 +1934,7 @@ function buildAndroid(string $dir, array $c, string $arch, array $opts): array
     logf("Making android/$arch: $apk");
     $script = dirname(__DIR__) . '/scripts/package-android-apk.sh';
     is_executable($script) || chmod($script, 0755);
-    $cmd = [$script, $dir, $apk, $name];
+    $cmd = [$script, $dir, $apk, $name, $opts['frameTrace']];
     sh($cmd, $dir) === 0 || fail('Failed to package the Android ' . strtoupper($format));
     return [$apk];
 }
@@ -1901,7 +1956,7 @@ function buildIOS(string $dir, array $c, string $arch, array $opts): array
     iosSigning($dir, $c, $bundleId, '', $out);
     putenv('MYPHP_IOS_RUN=');
     putenv('MYPHP_IOS_RELEASE=' . ($opts['debug'] ? '' : '1'));
-    $cmd = [$script, $mainPhp, $bundleId, $exeName, $out, $c['version'], $displayName];
+    $cmd = [$script, $mainPhp, $bundleId, $exeName, $out, $c['version'], $displayName, $opts['frameTrace']];
     sh($cmd, $dir) === 0 || fail('Failed to package iOS App');
     return ["$out/$exeName.app", "$out/$exeName.ipa"];
 }
@@ -4865,7 +4920,117 @@ Flags:
   -timeout s     seconds to wait for the window and for it to settle (default 30)
 TXT;
 
-function screenshot(array $args): void
+function replayCommand(array $args): void
+{
+    help($args, <<<'TXT'
+replay --out NEW_DIR [--baseline DIR] [--frame-views] [--frame-gpu]
+       [--diagnostics [--sources] [--cpu-probe FILE] [--rounds N [--against PROJECT]]]
+       scenario.json [dir | file.php]
+
+Launch one trusted desktop development app and drive its native window using
+Automation. A JSON scenario lists expect, press, scroll and repeat steps.
+See docs/automation.md. Only use test data: actions are real and captures may
+contain private content. A run uses a fresh app data directory, not a sandbox.
+  --out NEW_DIR    write report.json, profile.json and requested PNGs
+  --baseline DIR   require matching previous scenario and PNGs; compare profiles
+  --frame-views    include relative builder locations under the project
+  --frame-gpu      include Metal timings on macOS
+  --diagnostics    separate frame, memory and HTTP runs; write diagnostics.json
+  --cpu-probe FILE add a CPU pass with a trusted local myphp_cpu.so (--diagnostics)
+  --sources        include project sites for memory, HTTP and CPU (--diagnostics)
+  --rounds N       repeat diagnostics 3-10 times; write series.json (no --baseline)
+  --against PROJECT  also launch this trusted reference app each round, alternating order
+Actions repeat in each pass (up to 80 launches). Use only repeatable test data; this is not a sandbox.
+Exit: 0 scenario passed (not a timing verdict), 1 invalid input, 2 replay failed.
+TXT);
+    $out = option($args, 'out');
+    $baseline = option($args, 'baseline');
+    $views = flag($args, 'frame-views');
+    $gpu = flag($args, 'frame-gpu');
+    $diagnostics = flag($args, 'diagnostics');
+    $probe = option($args, 'cpu-probe');
+    $sources = flag($args, 'sources');
+    $rounds = option($args, 'rounds');
+    $against = option($args, 'against');
+    $rounds === null || $diagnostics && $baseline === null && preg_match('/^(?:[3-9]|10)$/D', $rounds)
+        || fail('--rounds requires --diagnostics, 3-10 rounds and no --baseline');
+    $against === null || $rounds !== null && $against !== '' && !str_starts_with($against, '-')
+        || fail('--against requires --rounds and a trusted project directory or PHP file');
+    $diagnostics || (!$sources && $probe === null) || fail('--sources and --cpu-probe require --diagnostics');
+    count($args) >= 1 && count($args) <= 2 && !str_starts_with($args[0], '-') && !str_starts_with($args[1] ?? '', '-')
+        && $out !== null && $out !== '' && !str_starts_with($out, '-')
+        && ($baseline === null || $baseline !== '' && !str_starts_with($baseline, '-'))
+        || fail('usage: myphp replay --out NEW_DIR [flags] scenario.json [dir | file.php]');
+    getenv('MYPHP_ENV') !== 'production' || fail('replay is for development only');
+    !$gpu || PHP_OS_FAMILY === 'Darwin' || fail('--frame-gpu requires macOS');
+    $file = array_shift($args);
+    if ($diagnostics) {
+        if (extension_loaded('myphp_cpu')) {
+            fail('disable the global CPU probe; supply --cpu-probe for the CPU pass only');
+        }
+        try {
+            $capture = static function (string $dir, ?string $anchor, string $role) use (
+                $file, $views, $gpu, $sources, $probe, $args, $against,
+            ): array {
+                $app = $role === 'reference' ? [$against] : $args;
+                return ReplayDiagnostics::run($file, $dir, $anchor, $views, $gpu, $sources, $probe,
+                    static fn(Scenario $pass, ?string $extension) => screenshot($app, $pass, $extension));
+            };
+            if ($against !== null) {
+                // Check both entries before sending any real input to either app.
+                screenshotProject([$against]);
+                screenshotProject($args);
+            }
+            $result = $rounds === null ? $capture($out, $baseline, 'candidate')
+                : ReplaySeries::run($out, (int) $rounds, $against !== null, $capture);
+        } catch (RuntimeException $e) {
+            fail($e->getMessage());
+        }
+        echo json_encode($result, JSON_THROW_ON_ERROR), "\n";
+        exit($result['complete'] ? 0 : 2);
+    }
+    try {
+        $scenario = new Scenario($file, $out, $baseline, $views, $gpu);
+    } catch (RuntimeException $e) {
+        fail($e->getMessage());
+    }
+    try {
+        screenshot($args, $scenario);
+        $scenario->finish();
+    } catch (RuntimeException) {
+        // Automation errors may contain app logs, window titles or element text.
+        $scenario->failed();
+    }
+    try {
+        $result = $scenario->report();
+    } catch (RuntimeException) {
+        fail('could not save replay report');
+    }
+    echo json_encode($result, JSON_THROW_ON_ERROR), "\n";
+    if (!$result['complete']) {
+        exit(2);
+    }
+}
+
+/** @return array{string, array, string} */
+function screenshotProject(array $args): array
+{
+    count($args) <= 1 || fail('expected at most one project directory or PHP file');
+    $file = isset($args[0]) && is_file($args[0]) ? $args[0] : null; // a script: its folder the project, it the entry, whatever the config names
+    $file === null || str_ends_with($file, '.php') || fail("$file is not a PHP file");
+    ['dir' => $dir, 'config' => $c] = project($file === null ? $args : [dirname($file)]);
+    if ($c['chromium']) {
+        fail(
+            'Chromium preview screenshot needs packaged-window capture; use myphp run -d macos and inspect the window',
+        );
+    }
+    $entry = $file === null ? path($dir, $c['entry']) : (string) realpath($file);
+    is_file($entry) || fail("$entry does not exist: name the app's entry with \"entry\" in {$c['configFile']}");
+    return [$dir, $c, $entry];
+}
+
+/** Both commands own one short-lived local Automation connection and its child process. */
+function screenshot(array $args, ?Scenario $scenario = null, ?string $probe = null): void
 {
     help($args, SCREENSHOT_USAGE);
     $out = option($args, 'out');
@@ -4875,7 +5040,11 @@ function screenshot(array $args): void
     $theme = option($args, 'theme');
     $data = option($args, 'data');
     $phpFlags = developmentFlags($args);
-    $timeout = option($args, 'timeout', '30');
+    if ($probe !== null) {
+        $phpFlags[] = '-d';
+        $phpFlags[] = "extension=$probe";
+    }
+    $timeout = option($args, 'timeout', $scenario === null ? '30' : '60');
     $delay = option($args, 'delay');
     if ($delay !== null && (!is_numeric($delay) || !is_finite((float) $delay) || (float) $delay < 0)) {
         fail('--delay must be a non-negative number of seconds');
@@ -4889,24 +5058,22 @@ function screenshot(array $args): void
             || fail("-size \"$size\" is not WxH in points, as 800x600");
         $wh = [(int) $m[1], (int) $m[2]];
     }
-    count($args) <= 1 || fail('expected at most one project directory or PHP file');
-    $file = isset($args[0]) && is_file($args[0]) ? $args[0] : null; // a script: its folder the project, it the entry, whatever the config names
-    $file === null || str_ends_with($file, '.php') || fail("$file is not a PHP file");
-    ['dir' => $dir, 'config' => $c] = project($file === null ? $args : [dirname($file)]);
-    if ($c['chromium']) {
-        fail(
-            'Chromium preview screenshot needs packaged-window capture; use myphp run -d macos and inspect the window',
-        );
-    }
-    $entry = $file === null ? path($dir, $c['entry']) : (string) realpath($file);
-    is_file($entry) || fail("$entry does not exist: name the app's entry with \"entry\" in {$c['configFile']}");
+    [$dir, $c, $entry] = screenshotProject($args);
     $out = $out === null ? "$dir/.myphp/screenshot.png" : path((string) getcwd(), $out);
     $treeOut = $treeOut === null ? null : path((string) getcwd(), $treeOut);
     generateI18n($dir, $c); // the app loads the accessors of its catalogs
     $deadline = microtime(true) + (float) $timeout;
-    $tmp = sys_get_temp_dir() . '/myphp-screenshot-' . getmypid(); // short: a socket's path has about 100 bytes
+    $tmp = sys_get_temp_dir() . '/myphp-screenshot-' . bin2hex(random_bytes(6)); // short: a socket's path has about 100 bytes
     @mkdir($tmp, 0700) || fail("cannot create $tmp");
     $env = ['MYPHP_AUTOMATION' => "$tmp/app.sock", 'MYPHP_ENV' => 'development', 'MYPHP_HOME' => frameworkOf($c)];
+    if ($scenario !== null) {
+        $data = "$tmp/data";
+        $env += $scenario->environment($dir);
+        if (PHP_OS_FAMILY === 'Windows') {
+            $env['APPDATA'] = "$data/roaming";
+            $env['LOCALAPPDATA'] = "$data/local";
+        }
+    }
     if ($delay !== null) {
         $env['MYPHP_TIMED_CAPTURE'] = '1';
     }
@@ -4959,9 +5126,16 @@ function screenshot(array $args): void
             $env + getenv(),
         );
         $app !== false || fail("cannot run $entry");
-        $s = new ScreenshotSession($app, $log, $env['MYPHP_AUTOMATION'], $deadline, (float) $timeout);
+        $s = new ScreenshotSession($app, $log, $env['MYPHP_AUTOMATION'], $deadline, (float) $timeout, $scenario !== null);
         $s->connect();
         $w = $s->window((int) $want);
+        if ($scenario !== null) {
+            $scenario->run($w, $s->call(...), $deadline);
+            $s->quit();
+            $app = null;
+            $scenario->profile($log);
+            return;
+        }
         if ($treeOut !== null && $w['kind'] !== 'content') {
             warnf(
                 "window {$w['id']} shows a web page, which has no tree of elements: saving its PNG alone; read the page with eval (docs/automation.md)",
@@ -5010,6 +5184,9 @@ function screenshot(array $args): void
         if ($xvfb !== null) {
             proc_terminate($xvfb, 15);
             proc_close($xvfb);
+        }
+        if ($scenario !== null) {
+            removeTree("$tmp/data");
         }
         array_map('unlink', glob("$tmp/*")); // the socket, the logs
         @rmdir($tmp);
@@ -5126,6 +5303,7 @@ final class ScreenshotSession
         private readonly string $sock,
         private readonly float $deadline,
         private readonly float $timeout,
+        private readonly bool $replay,
     ) {}
 
     /** Fails when the app has ended. */
@@ -5176,6 +5354,9 @@ final class ScreenshotSession
             fail("the app did not answer $method in {$this->timeout} s");
         }
         $m = json_decode($answer, true);
+        if ($this->replay && (($m['id'] ?? null) !== $this->id || !isset($m['result']) && !isset($m['error']))) {
+            fail('invalid Automation response');
+        }
         if (isset($m['error'])) {
             if (in_array($m['error']['code'], $tolerate, true)) {
                 return ['error' => $m['error']['code']];
@@ -5189,8 +5370,9 @@ final class ScreenshotSession
     private function read(): string|false
     {
         $line = '';
-        $end = microtime(true) + $this->timeout;
+        $end = $this->replay ? $this->deadline : microtime(true) + $this->timeout;
         while (!str_ends_with($line, "\n")) {
+
             $r = [$this->conn];
             $w = $e = null;
             if (microtime(true) > $end || @stream_select($r, $w, $e, 0, 200_000) === false) {
@@ -5207,6 +5389,9 @@ final class ScreenshotSession
                 return false;
             }
             $line .= $b;
+            if ($this->replay && strlen($line) > MyPHP\Plugins\Automation\Protocol::MAX_LINE) {
+                fail('replay response exceeded 16 MiB');
+            }
         }
         return $line;
     }
@@ -6231,11 +6416,12 @@ function runCommand(array $args): void
 {
     help(
         $args,
-        "run [flags] [dir] [args...]\n\nBuilds and runs the application on an Android device, iOS simulator, or desktop, and prints its log:\nthe app's own lines, PHP's warnings and errors, and the system's warnings and errors about it.\nOn the desktop, what follows dir goes to the app, its \$argv, a path made absolute: myphp run -d macos examples/photos ~/Pictures.\n\nOn a phone, as Flutter's run: a saved PHP file, or r, hot reloads the app: it loads its views of files\n(Content::file) again, its state kept; R hot restarts it, its state lost; c clears the console, q quits.\nNeither builds it again; a change to the native code (the launcher, the Java, the runtime) needs myphp run again.\n\nFlags:\n  -d, --device id|platform   target device ID, name or platform keyword (android, ios, macos, linux, windows)\n  -v, --verbose              the build's output and every line of the log\n  -sign identity             signing identity of a Chromium app run on this Mac (default: the keychain's Apple Development; \"-\" for ad hoc)",
+        "run [flags] [dir] [args...]\n\nBuilds and runs the application on an Android device, iOS simulator, or desktop, and prints its log:\nthe app's own lines, PHP's warnings and errors, and the system's warnings and errors about it.\nOn the desktop, what follows dir goes to the app, its \$argv, a path made absolute: myphp run -d macos examples/photos ~/Pictures.\n\nOn a phone, as Flutter's run: a saved PHP file, or r, hot reloads the app: it loads its views of files\n(Content::file) again, its state kept; R hot restarts it, its state lost; c clears the console, q quits.\nNeither builds it again; a change to the native code (the launcher, the Java, the runtime) needs myphp run again.\n\nFlags:\n  -d, --device id|platform   target device ID, name or platform keyword (android, ios, macos, linux, windows)\n  -v, --verbose              the build's output and every line of the log\n  --frame-trace N            phones: log 1–600 native draws; stop following on trace end (no hot reload)\n  --frame-views              include relative builder locations (requires --frame-trace)\n  --frame-gpu                include Metal command buffer timing (iOS --frame-trace only)\n  -sign identity             signing identity of a Chromium app run on this Mac (default: the keychain's Apple Development; \"-\" for ad hoc)",
     );
     $deviceId = option($args, 'd') ?: (option($args, 'device') ?: (option($args, '-device') ?: ''));
     $all = flag($args, 'v') || flag($args, 'verbose');
     $sign = option($args, 'sign', '');
+    $trace = phoneTraceOption($args);
     $step = fn(array $cmd, ?string $cwd = null): int => $all ? sh($cmd, $cwd) : quiet($cmd, $cwd); // the build's output only when it fails
     $say = function (string $msg) use ($all): void {
         if ($all) {
@@ -6245,6 +6431,7 @@ function runCommand(array $args): void
 
     ['dir' => $dir, 'config' => $c] = project($args);
     if ($c['chromium']) {
+        $trace === '' || fail('--frame-trace is for phone targets');
         hostOs() === 'darwin' && hostArch() === 'arm64' && in_array($deviceId, ['', 'macos'], true)
             || fail('Chromium preview runs only on the local arm64 Mac (-d macos)');
         build([
@@ -6275,6 +6462,13 @@ function runCommand(array $args): void
     }
 
     $say("Selected target device: {$targetDev->name} ({$targetDev->platform})");
+    if ($trace !== '') {
+        in_array($targetDev->platform, ['android', 'ios'], true) || fail('--frame-trace is for phone targets');
+        if (str_ends_with($trace, ':gpu') && $targetDev->platform !== 'ios') {
+            fail('--frame-gpu requires an iOS target');
+        }
+        logf('Frame trace: no hot reload. Background the app to finish early. Analyze this log with myphp profile.');
+    }
 
     if ($targetDev->platform === 'android') {
         // 1. Android Workflow
@@ -6285,19 +6479,29 @@ function runCommand(array $args): void
         logf("building $name for Android");
         $apk = "$out/$name.apk";
         $script = FRAMEWORK . '/scripts/package-android-apk.sh';
-        $files = phoneFiles($dir, 'android', '');
-        $seen = fileStamps($files); // before the build: what changes during it is restarted with
+        $seen = $trace === '' ? fileStamps(phoneFiles($dir, 'android', '')) : [];
         putenv('MYPHP_ANDROID_DEBUGGABLE=1'); // run-as copies the changed files into it (phoneSync)
-        $step([$script, $dir, $apk, $name], $dir) === 0 || fail('Failed to build Android APK');
+        $step([$script, $dir, $apk, $name, $trace], $dir) === 0 || fail('Failed to build Android APK');
 
         $say("Installing APK on device {$targetDev->id}...");
         $step(['adb', '-s', $targetDev->id, 'install', '-r', $apk]) === 0 || fail('Failed to install APK via adb');
 
         $say('Launching application...');
-        $step(['adb', '-s', $targetDev->id, 'logcat', '-c']); // cleared before the start: a crash in the first moments is in the log
-        $step(['adb', '-s', $targetDev->id, 'shell', 'am', 'start', '-n', "$bundleId/com.owner888.myphp.MyphpActivity"])
-            === 0
-            || fail('Failed to start activity');
+        $start = ['adb', '-s', $targetDev->id, 'shell', 'am', 'start'];
+        if ($trace === '') {
+            $step(['adb', '-s', $targetDev->id, 'logcat', '-c']); // include crashes from the first moments
+        } else {
+            $start[] = '-W'; // wait for the target process before resolving its PID
+        }
+        $step([...$start, '-n', "$bundleId/com.owner888.myphp.MyphpActivity"]) === 0 || fail('Failed to start activity');
+        $filter = '';
+        if ($trace !== '') {
+            // Other MyPHP apps use the same log tag. Never end this capture on their footer.
+            [$status, $pid] = Cmd::output(['adb', '-s', $targetDev->id, 'shell', 'pidof', '-s', $bundleId]);
+            $pid = trim($pid);
+            $status === 0 && preg_match('/^[1-9][0-9]*$/D', $pid) || fail('Cannot identify the Android app process for tracing');
+            $filter = " --pid=$pid";
+        }
 
         logf(
             "$name is running on {$targetDev->name}; its log follows"
@@ -6306,10 +6510,11 @@ function runCommand(array $args): void
         );
         // the launcher (MyPHP), the activity (MyPHP_Java), Java crashes, native crashes (DEBUG: the tombstone's lines)
         streamLog(
-            "adb -s {$targetDev->id} logcat -v threadtime -s MyPHP:V MyPHP_Java:V AndroidRuntime:E DEBUG:I",
+            'adb -s ' . escapeshellarg($targetDev->id) . " logcat$filter -v threadtime -s MyPHP:V MyPHP_Java:V AndroidRuntime:E DEBUG:I",
             'android',
             $all,
-            phoneHot($targetDev, $bundleId, $name, fn() => phoneFiles($dir, 'android', ''), $seen, $step),
+            $trace === '' ? phoneHot($targetDev, $bundleId, $name, fn() => phoneFiles($dir, 'android', ''), $seen, $step) : null,
+            capture: $trace !== '',
         );
     } elseif ($targetDev->platform === 'ios') {
         // 2. iOS Workflow
@@ -6335,7 +6540,7 @@ function runCommand(array $args): void
         $mainPhp = path($dir, $c['entry']);
         $script = FRAMEWORK . '/scripts/package-ios-app.sh';
         $exclude = $c['exclude'] ?? [];
-        $seen = fileStamps(phoneFiles($dir, 'ios', $mainPhp, $exclude)); // before the build: what changes during it is restarted with
+        $seen = $trace === '' ? fileStamps(phoneFiles($dir, 'ios', $mainPhp, $exclude)) : [];
         putenv('MYPHP_IOS_SDK=' . ($targetDev->type === 'simulator' ? 'iphonesimulator' : 'iphoneos')); // the simulator's runtime and binary are another architecture slice
         if ($targetDev->type === 'device') {
             iosSigning($dir, $c, $bundleId, $targetDev->id, $out); // before the build: a device it cannot sign for stops here
@@ -6345,7 +6550,7 @@ function runCommand(array $args): void
         putenv('MYPHP_EXCLUDE=' . implode(':', $exclude));
         putenv('MYPHP_IOS_RELEASE=');
         putenv('MYPHP_IOS_RUN=' . ($targetDev->type === 'device' ? '1' : '')); // on a device the app runs a copy of its PHP, which phoneSync changes (main.m's myphp_run_root)
-        $step([$script, $mainPhp, $bundleId, $exeName, $out, $c['version'], $displayName], $dir) === 0
+        $step([$script, $mainPhp, $bundleId, $exeName, $out, $c['version'], $displayName, $trace], $dir) === 0
             || fail('Failed to build iOS application');
 
         $appBundle = "$out/$exeName.app";
@@ -6362,7 +6567,7 @@ function runCommand(array $args): void
             // its log is what devicectl's --console forwards, the app's stdout and stderr, for as long as that launch runs:
             // a hot restart (R) launches it again, and the log follows the new launch
             $relaunch = false;
-            $hot = phoneHot(
+            $hot = $trace === '' ? phoneHot(
                 $targetDev,
                 $bundleId,
                 $displayName,
@@ -6370,7 +6575,7 @@ function runCommand(array $args): void
                 $seen,
                 $step,
                 $relaunch,
-            );
+            ) : null;
             do {
                 $relaunch = false;
                 streamLog(
@@ -6389,6 +6594,7 @@ function runCommand(array $args): void
                     'ios-device',
                     $all,
                     $hot,
+                    capture: $trace !== '',
                 );
             } while ($relaunch);
         } else {
@@ -6397,6 +6603,18 @@ function runCommand(array $args): void
                 || fail('Failed to install app on iOS simulator');
 
             $say("Launching application ($bundleId)...");
+            if ($trace !== '') {
+                // Attach before launch: a later os_log stream can miss startup and truncate long view samples.
+                streamLog(
+                    implode(' ', array_map('escapeshellarg', [
+                        'xcrun', 'simctl', 'launch', '--console', '--terminate-running-process', $targetDev->id, $bundleId,
+                    ])),
+                    'ios-device',
+                    $all,
+                    capture: true,
+                );
+                return;
+            }
             $step(['xcrun', 'simctl', 'launch', $targetDev->id, $bundleId]) === 0
                 || fail('Failed to launch app on iOS simulator');
 
@@ -6601,6 +6819,106 @@ function jnigen(array $args): void
     }
 }
 
+function profileCommand(array $args): void
+{
+    help($args, <<<'TXT'
+profile [--budget-ms N] [--frames] <log|->
+profile --memory <log|->
+profile --http <log|->
+profile --cpu <log|->
+profile --compare [--by-order] before.json after.json
+profile --diagnose [--baseline BEFORE] PROFILE.json|DIAGNOSTICS_DIR
+
+Read a development log or stdin and print a JSON report. Set MYPHP_FRAME_TRACE=120
+before launching the app to record its first 120 native draws (1–600 per process).
+Quit normally to flush the tail. No inferred refresh rate or presentation time.
+MYPHP_FRAME_GPU=1 on macOS (or --frame-gpu with --frame-trace on iOS) adds
+Metal command buffer durations. Check gpu.statuses; missing times are not zero.
+Also set MYPHP_FRAME_VIEWS to your app directory to include relative PHP source
+locations and builder hotspots. Inspect seq within a session, window and mode.
+  --budget-ms N   count samples over this positive budget (CPU and GPU separately)
+  --frames        include every valid sample in sequence order within each group
+  --memory        instead compare post-GC snapshots by phase (MYPHP_MEMORY_TRACE=1–120;
+                  optionally set MYPHP_MEMORY_VIEWS to an application source directory)
+  --cpu           instead summarize PHP call trees. Build the host-only observer with
+                  php scripts/build-cpu-probe.php NEW_DIR, then launch the app with
+                  MYPHP_CPU_TRACE=128 php -d extension=/absolute/path/myphp_cpu.so main.php
+                  (optionally set MYPHP_CPU_SOURCE to an application directory).
+  --http          instead analyze Http and URLSession calls (MYPHP_HTTP_TRACE=1–600;
+                  optionally set MYPHP_HTTP_SOURCE to an application source directory)
+  --compare       compare like reports; use --frames when generating detailed frame reports
+  --by-order      explicitly pair multiple sessions in capture order (same scenarios only)
+  --diagnose      offline findings from one complete single-session profile or replay --diagnostics directory
+  --baseline      optional matching input for diagnosing newly observed signals
+Exit: 0 complete (not a performance verdict), 1 input error, 2 incomplete or incompatible evidence.
+TXT);
+    if (flag($args, 'diagnose')) {
+        $before = option($args, 'baseline');
+        count($args) === 1 && $args[0] !== '' && !str_starts_with($args[0], '-')
+            && ($before === null || $before !== '' && !str_starts_with($before, '-'))
+            || fail('usage: myphp profile --diagnose [--baseline BEFORE] PROFILE.json|DIAGNOSTICS_DIR');
+        try {
+            $diagnosis = MyPHP\Native\Build\ProfileDiagnosis::run($args[0], $before);
+        } catch (RuntimeException $e) {
+            fail($e->getMessage());
+        }
+        echo json_encode($diagnosis, JSON_THROW_ON_ERROR), "\n";
+        exit($diagnosis['complete'] ? 0 : 2);
+    }
+    if (flag($args, 'compare')) {
+        $ordered = flag($args, 'by-order');
+        count($args) === 2 && !str_starts_with($args[0], '-') && !str_starts_with($args[1], '-')
+            || fail('usage: myphp profile --compare [--by-order] before.json after.json');
+        try {
+            $diff = MyPHP\Native\Build\ProfileCompare::files($args[0], $args[1], $ordered);
+        } catch (RuntimeException $e) {
+            fail($e->getMessage());
+        }
+        echo json_encode($diff, JSON_THROW_ON_ERROR), "\n";
+        if (!$diff['complete']) {
+            exit(2);
+        }
+        return;
+    }
+    $ms = option($args, 'budget-ms');
+    $frames = flag($args, 'frames');
+    $memory = flag($args, 'memory');
+    $http = flag($args, 'http');
+    $cpu = flag($args, 'cpu');
+    count($args) === 1 && (int) $memory + (int) $http + (int) $cpu + (int) ($frames || $ms !== null) <= 1
+        || fail('usage: myphp profile [--memory | --http | --cpu | --budget-ms N --frames] <log|->');
+    $budget = null;
+    if ($ms !== null) {
+        $ns = is_numeric($ms) ? round((float) $ms * 1e6) : 0;
+        ($ns >= 1 && $ns < PHP_INT_MAX) || fail('--budget-ms expects a positive duration in milliseconds');
+        $budget = (int) $ns;
+    }
+    $input = $args[0];
+    if ($input === '-') {
+        $stream = STDIN;
+    } else {
+        (is_file($input) && ($stream = @fopen($input, 'rb')) !== false) || fail('cannot open diagnostic log');
+    }
+    try {
+        $report = match (true) {
+            $cpu => MyPHP\Native\Build\CpuProfile::read($stream),
+            $http => MyPHP\Native\Build\HttpProfile::read($stream),
+            $memory => MyPHP\Native\Build\MemoryProfile::read($stream),
+            default => MyPHP\Native\Build\FrameProfile::read($stream, $budget, $frames),
+        };
+    } catch (RuntimeException $e) {
+        fail($e->getMessage());
+    } finally {
+        if ($stream !== STDIN) {
+            fclose($stream);
+        }
+    }
+    echo json_encode($report, JSON_THROW_ON_ERROR), "\n";
+    if (!$report['complete']) {
+        exit(2);
+    }
+}
+
 // ---- main ---------------------------------------------------------------
 $args = array_slice($_SERVER['argv'], 1);
 $cmd = array_shift($args);
@@ -6632,7 +6950,9 @@ function run(string $cmd, array $args): void
         'devices' => devices($args),
         'emulators' => emulators($args),
         'logs' => logsCommand($args),
+        'profile' => profileCommand($args),
         'screenshot' => screenshot($args),
+        'replay' => replayCommand($args),
         'test' => test($args),
         'analyze' => analyze($args),
         'fmt', 'format' => fmt($args),

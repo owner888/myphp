@@ -143,7 +143,7 @@ final class Table extends View
         }
         $cellEnv = $env->along(Node::ROW);
         $n = $c->table($state, $kept->columns, $count, function (int $r, int $col) use ($c, $cellEnv, $items): void {
-            View::renderAll($c, $cellEnv, [$this->columns[$col]->cell($items === null ? $r : $items[$r])]);
+            View::renderAll($c, $cellEnv, [$this->columns[$col]->cell($items === null ? $r : $items[$r], $c->runtime?->viewTrace)]);
         });
         $n->alignSelf(Node::STRETCH);
         $c->end();

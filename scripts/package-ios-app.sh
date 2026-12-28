@@ -282,6 +282,9 @@ if [ "${MYPHP_IOS_RELEASE:-}" != "1" ]; then
     echo "==> Bundling app source..."
     cp "${ENTRY}" "${APP_DIR}/app.php"
     cp -R "${ROOT_DIR}/src" "${APP_DIR}/src"
+    if [ -n "${7:-}" ]; then
+        php "${ROOT_DIR}/scripts/phone-frame-trace.php" "${APP_DIR}/src/autoload.php" "$7" "$(basename "$ENTRY")"
+    fi
     if [ "${ENTRY_DIR}" != "${ROOT_DIR}" ]; then
         [ -f "${ENTRY_DIR}/myphp.json" ] && cp "${ENTRY_DIR}/myphp.json" "${APP_DIR}/myphp.json"
         (cd "${ENTRY_DIR}" && find . -name '*.php' -not -path './dist/*' -not -path './build/*' -not -path './vendor/owner888/myphp/*' -not -path './node_modules/*' -not -path './tests/*' -not -path './test/*' -not -name '*.local.php' -not -path './.*') | while read -r rel; do

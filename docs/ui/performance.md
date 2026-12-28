@@ -108,6 +108,8 @@ diagnostics, not statistical confidence intervals or a CI timing gate.
 Exit status: 0 no comparable differences, 1 visual or tree differences,
 2 invalid input or incomplete run. Timing alone does not fail the command.
 
+For actual app draws rather than a headless benchmark, use [myphp profile](../cli.md#myphp-profile). Check sample completeness and compare the same callback coverage before drawing conclusions. For slow builds, [trace builder source locations](../cli.md#locate-expensive-view-builders) and check whether one call is expensive or many small calls add up.
+
 ## What a frame costs
 
 Judge myphp's speed from these mechanisms and from measurements (`php tests/bench.php`, `MYPHP_FRAME_STATS=1`), not from "PHP is slower than native": most frames do far less than build, lay out and paint the whole view. Which of four kinds a frame is decides what it costs:
@@ -135,7 +137,7 @@ To keep frames cheap:
 - Use `ListView` or `Table` for long collections: only the rows in view are built.
 - Use `->drawingGroup()` for a static subtree that is expensive to paint.
 - In development, a declarative view whose frames build 1,000 nodes or more anew, 30 frames in a row, is told once in the log and the inspector to split into closure children.
-- Measure before optimizing: `MYPHP_FRAME_STATS=1` logs frames over 8 ms with their build, layout, quad recording and presentation times.
+- Measure before optimizing: `MYPHP_FRAME_STATS=1` logs frames over 8 ms with their build, layout, quad recording and time through the backend callback.
 
 ## Scrollable list pitfalls
 
@@ -148,7 +150,145 @@ Just like SwiftUI, a long scrolling list can drop frames even when the framework
 - **Memoize derived data and formatters**: Cache query results, grouping, localized labels, and `IntlDateFormatter`/`DateTimeZone` instances against a store revision counter or query key so scrolling frames never re-query SQLite or reconstruct formatters.
 - **Verify with a headless benchmark**: Confirm new list views stay well below 8.3 ms/frame (120 Hz budget) as row count grows, with no `1000 nodes built anew` warning.
 
+## Reading a replay series
+
+[Repeat the same scenario](../cli.md#repeated-diagnostics) to distinguish
+a recurring signal from one unusual run. Inspect `complete`, `runs` coverage,
+`screenshotsCompared` and `retest` first.
+
+- `metrics` keeps values in round order. Frame P95s stay separate by window
+  and mode; GPU P95 needs full coverage. Memory growth is last minus first
+  at the same phase. Zero HTTP requests means no latency observation.
+  A missing value stays `null`. Check draw and request counts as well.
+- Each summary gives `available`, `median` and `mad` (median absolute
+  deviation from the median). With at least five observations, `outlierRounds`
+  flags values beyond the quartiles by more than 1.5 interquartile ranges
+  (linear interpolation at 25% and 75%). These one-based indices are for
+  inspection only. No values are discarded. Otherwise the field is `null`.
+- `pairedDelta.median` is the median of the within-round changes, not
+  the difference of the two medians. `direction` requires all pairs:
+  `lowerEveryPair`, `higherEveryPair`, `equalEveryPair`, `mixed` (including
+  ties with changes) or `insufficient` (missing data). A consistent sign
+  does not establish significance, causation or a meaningful improvement.
+- `signals` counts each reported rule at most once per group per run,
+  distinguishing memory metrics and CPU functions (closures by location).
+  `everyRound`, `intermittent` and `notReported` describe the returned
+  findings, not the probability of a defect. Inspect each run's sites,
+  omitted findings, truncated stacks and CPU limits before inferring a fix.
+
+For example, fewer requests in every pair can coexist with mixed response
+times. Report the request reduction, not a latency win. Repeat under
+controlled load and check user-visible behavior without tracing.
+
+## Reading diagnostic findings
+
+[Profile diagnosis](../cli.md#diagnose-a-profile) suggests a check, not
+a patch. Start with one reproducible signal and verify it in the
+corresponding profile. For example, two GETs to the same target may be
+two legitimate refreshes. Isolate one click before changing request reuse.
+
+| Evidence | What to check |
+| --- | --- |
+| `frame_budget_exceeded` | An explicit budget was exceeded. Inspect the largest phase on the worst draw, not a supposed P95 frame. Text layouts, passes and quads are counts. Without a budget, `frame_phase_peak` is context only. |
+| `repeated_root_build` | On a build-dominated overrun the leading measured site was a repeated root. Even excluding its longest call, the other calls together could account for the excess. This does not prove any call can be removed. |
+| `gpu_budget_exceeded` | Measured Metal execution crossed the budget. Check coverage and draw mode. Do not add this time to the CPU-side interval. |
+| `cpu_hotspot` | At least two self samples. Prefer the leading located project leaf, otherwise a named function. A cap covers only a prefix; a missing sample does not mean zero cost. |
+| `duplicate_http_request`, `serial_http_requests`, `http_failure` | GETs sharing an exact target within a transport, a sequence of non-overlapping responses to successively different targets, or a failure/status ≥400. Repeat examples with a known second call site are grouped. Check retries, separate actions and dependencies first. |
+| `retained_builder_growth`, `image_growth`, `live_object_growth`, `heap_growth` | Strict increases at three or more same-phase post-GC checkpoints. A builder location requires the same site to appear and increase every time. Two checkpoints give only `memory_boundary_increase`. Check warm-up, cache limits and equivalent UI state. |
+
+New-signal checks cover budget crossings, the first failure or repeated
+GET group, and the onset of strict growth over equal snapshot counts.
+The group can have changed in other ways even when `newSignal` is false.
+Compare detailed reports, repeat with alternating baselines, and verify
+state and requested images independently.
+
+## Checking a performance change
+
+If startup consumes the sampling budget, use a [named region](../automation.md#profile-one-operation).
+The CPU probe is loaded with the process but starts sampling at `beginProfile`;
+the limit still applies. Frame samples exclude setup draws. HTTP only counts
+requests started inside the region; a request still in flight at the end
+makes the report incomplete. Memory tracks live objects from startup;
+snapshots are inside the region, but peak heap is process-wide. The
+interval includes UI verification and any concurrent work in this process.
+It is neither causal attribution to the button nor input-to-display latency.
+
+[Isolated diagnostics](../cli.md#isolated-diagnostics) repeats the scenario
+in separate processes. Compare each group to its own baseline; never line
+up a CPU stack, request and frame by sequence or add their times. On a
+covered Mac the non-frame passes update the display list without reading
+pixels or encoding PNGs. Full-run samples still include app startup, UI and
+Automation work. A sampled project hotspot is not necessarily the overall
+leader. Missing samples are not zero cost. Inspect `strictGrowth` and the
+last live builder sites at equivalent checkpoints, not just heap growth.
+A repeated GET group means one exact target was fetched more than once
+within that transport and run, possibly across different user actions.
+Confirm that reuse is correct before caching anything.
+
+Use [myphp replay](../cli.md#myphp-replay) for a repeatable sequence of
+native actions and assertions. The macOS runner requests fresh offscreen
+draws even when a covered window reports idle. These appear in `drawOnly`
+and include the cost of drawing for verification, not the CLI's PNG transfer
+or a display refresh. Inspect them separately from `throughCallback`. Check
+the state and image evidence before interpreting `comparison.json`.
+
+1. Record a short scenario and verify its final state. Keep the input data,
+   window order, appearance, scale, device and warm-up the same. Save a
+   baseline report and the corresponding source revision.
+2. Make one change. Repeat the scenario with the same diagnostics. Run
+   `myphp profile --compare before.json after.json` and check
+   [compatibility and flags](../cli.md#compare-two-profile-reports).
+   Follow a rising timing to the relevant phase, measured GPU buffer or
+   source peak. Check for work lost to errors or a shorter run.
+3. Alternate baseline and candidate runs for at least three pairs. Compare
+   each pair separately. A small change that reverses between runs is
+   inconclusive. Verify state and screenshots separately, then time the
+   workload again without instrumentation. A report cannot verify pixels
+   or prove that a cache still returns the correct data.
+
+## Comparing GPU and CPU work
+
+For a [Metal frame trace](../cli.md#metal-gpu-execution), compare the same
+scene, resolution, scale, appearance and draw mode. Check `gpu.statuses`
+before comparing timing distributions. Look up the slowest GPU draw by
+`seq`; its CPU phases and builder locations may be ordinary. Conversely, a
+slow builder need not make the GPU work harder. Verify pixels and state
+after a change, and repeat without tracing to check its overhead.
+
+## CPU sampling
+
+Use the [optional CLI probe](../cli.md#php-cpu-call-trees) to look inside a
+slow builder. It reads the current thread's CPU clock at PHP user function
+boundaries and takes a stack when at least 1 ms of CPU has elapsed. A
+Fiber switch restarts the interval. Sleeping does not advance the CPU
+clock. Short tasks may yield no samples. A long loop with no function
+boundary may produce only one. `maxGapNs` is the largest observed interval,
+not time attributable to the leaf. Native work can appear under a PHP
+caller. Never multiply sample counts by the threshold to get durations.
+
+Loading the observer changes call overhead. Compare like-for-like runs,
+check UI state and pixels, then remove the probe and measure the original
+workload again. Use frame traces separately for wall-time regressions.
+
 ## Memory
+
+Use [post-GC snapshots](../cli.md#memory-snapshots) to compare repeated
+**closed** states after the same work. A mounted page generally costs more;
+comparing open to closed measures a different thing. Allow for cache warm-up.
+The process-wide counters track objects constructed since the development
+memory watch started, not everything in the PHP heap.
+
+- `computed` counts live `Computed` wrappers, `builders` their distinct body
+  closures, `scopes` the reactive scopes including window roots. A shared
+  body counts once. A scope can outlive the temporary view that created it.
+- `images` includes cached images and smaller levels. `imageBytes` counts
+  resident CPU RGBA pixels only, not encoded data or GPU canvases. `atlases`,
+  `atlasBytes` and `atlasSlots` include glyph and image atlas capacity and
+  occupancy. A warm cache need not shrink to zero.
+- `heapBytes`, `allocatedBytes` and `peakHeapBytes` are PHP usage, allocator
+  reservation and peak usage. `collected` is the cycle collector's return
+  value. The trace uses weak keys but still consumes some PHP memory. Do not
+  add these counters together or interpret them as RSS or GPU memory.
 
 A development run (`myphp dev`, `myphp run`) logs memory every 10 seconds after collecting cycles (`MemoryWatch`), warning if memory grows steadily or if closures form reference cycles. All reactive `Observer` and `Scope` subscriptions use `WeakMap` and `WeakReference`, leaving `0` reference cycles (`gc_collect_cycles() === 0`).
 

@@ -188,6 +188,8 @@ final class Runtime
     public ?Inspector $inspector = null;
     /** Opt-in work counts for one or more passes of a benchmark. @internal */
     public ?FrameCounters $frameCounters = null;
+    /** Only installed during an explicitly traced build pass. @internal */
+    public ?ViewTrace $viewTrace = null;
     /** @var list<string> the mistakes found while building, the latest MAX_WARNINGS, which the inspector lists */
     public array $warnings = [];
 

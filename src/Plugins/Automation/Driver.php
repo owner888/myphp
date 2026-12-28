@@ -38,6 +38,9 @@ interface Driver
     /** Resizes the window so that its content is $width × $height points, as Window::setContentSize (myphp's: the reference implementation's protocol has no resize). */
     public function resize(int $window, int $width, int $height): void;
 
+    /** Update the native tree without capturing pixels on an occluded Mac. */
+    public function refresh(int $window): void;
+
     /** A PNG of what the window shows. */
     public function capture(int $window): string;
 

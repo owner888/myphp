@@ -29,6 +29,7 @@ final class Scope
     public function __construct(?Runtime $runtime = null)
     {
         $this->runtime = $runtime !== null ? WeakReference::create($runtime) : null;
+        \MyPHP\MemoryTrace::$active?->track($this);
     }
 
     /** Links this scope to the enclosing parent scope during build. @internal */

@@ -54,6 +54,13 @@ final class Image
         $this->h = $decoded['h'];
         $this->pix = $decoded['pix'];
         $this->addr = $decoded['addr'];
+        \MyPHP\MemoryTrace::$active?->track($this);
+    }
+
+    /** @internal CPU RGBA only. Do not restore dropped pixels or count a canvas's GPU bitmap. */
+    public function residentPixelBytes(): int
+    {
+        return $this->pix !== null && $this->canvas === null ? $this->w * $this->h * 4 : 0;
     }
 
     /**

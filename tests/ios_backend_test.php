@@ -564,7 +564,7 @@ use MyPHP\UI\{Content, TextState};
     );
     check(
         preg_match(
-            "/do \\{\\s*\\\$relaunch = false;\\s*streamLog\\(.*'--console'.*'ios-device', \\\$all, \\\$hot\\);\\s*\\} while \\(\\\$relaunch\\);/s",
+            "/do \\{\\s*\\\$relaunch = false;\\s*streamLog\\(.*'--console'.*'ios-device', \\\$all, \\\$hot, capture: \\\$trace !== ''\\);\\s*\\} while \\(\\\$relaunch\\);/s",
             $binMyphpFlat,
         ) === 1,
         'myphp run follows a device\'s console through phoneHot (r, R), launching it again on R',

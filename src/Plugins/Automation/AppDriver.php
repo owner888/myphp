@@ -158,6 +158,15 @@ final class AppDriver implements Driver
         $this->window($window)->setContentSize($width, $height);
     }
 
+    public function refresh(int $window): void
+    {
+        $w = $this->content($window);
+        if (!$w->native() instanceof \MyPHP\Platform\Darwin\Window || !\MyPHP\App::isDev() || \MyPHP\App::isPackaged()) {
+            throw new Failure(Failure::UNSUPPORTED, 'refresh requires a native macOS development window');
+        }
+        \MyPHP\Platform\Darwin\Backend::metal()->drawOffscreen($w->contentView(), readPixels: false);
+    }
+
     public function capture(int $window): string
     {
         $w = $this->window($window);

@@ -87,6 +87,17 @@ final class Logger
     /** Logs $message at $level (VERBOSE to FAULT) of $subsystem, unless it is under the level set. */
     public static function log(int $level, string $message, string $subsystem = self::APP): void
     {
+        self::write($level, $message, $subsystem, true);
+    }
+
+    /** @internal Send samples to the log sinks without growing the heap being measured. */
+    public static function memorySample(string $message): void
+    {
+        self::write(self::INFO, $message, 'memory', false);
+    }
+
+    private static function write(int $level, string $message, string $subsystem, bool $keep): void
+    {
         if ($level < self::VERBOSE || $level > self::FAULT) {
             throw new \InvalidArgumentException("Logger: no level $level");
         }
@@ -106,11 +117,13 @@ final class Logger
             'subsystem' => $subsystem,
             'message' => $message,
         ];
-        self::$entries[] = $e;
-        if (count(self::$entries) > self::KEEP) {
-            array_shift(self::$entries);
+        if ($keep) {
+            self::$entries[] = $e;
+            if (count(self::$entries) > self::KEEP) {
+                array_shift(self::$entries);
+            }
+            self::$count++;
         }
-        self::$count++;
         $line = self::line($e);
         if (App::isIOS()) { // a phone's standard error goes nowhere: the system log, where `myphp run` shows it
             Native\iOS::ffi()->myphp_ios_log($level, rtrim($line));

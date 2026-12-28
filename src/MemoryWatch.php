@@ -44,6 +44,7 @@ final class MemoryWatch
             return;
         }
         $started = true;
+        MemoryTrace::start();
         // Whether the compiled code counts in "live": in opcache's shared memory it does not, without opcache it does (the
         // framework's few MB), so that two platforms' numbers compare only with the same answer.
         $st = function_exists('opcache_get_status') ? @opcache_get_status(false) : false;
@@ -60,6 +61,10 @@ final class MemoryWatch
         $tick = null;
         $tick = static function () use ($w, &$tick): void {
             $freed = gc_collect_cycles();
+            // Replay compares explicit checkpoints, independent of how many ten-second ticks elapsed.
+            if (MemoryTrace::$active !== null && getenv('MYPHP_REPLAY_MEMORY') !== '1') {
+                MemoryTrace::$active->checkpoint('periodic', $freed);
+            }
             $w->sample(memory_get_usage(), $freed);
             App::after(self::EVERY, $tick);
         };

@@ -265,6 +265,11 @@ if [ "${MYPHP_ANDROID_DEBUGGABLE:-}" = "1" ]; then
     # Development (`myphp run`): ship `.php` source in assets/ so hot reload / phoneSync can replace files on device.
     mkdir -p "assets/src"
     cp -r "${ROOT_DIR}/src/"* "assets/src/"
+    if [ -n "${4:-}" ]; then
+        trace_entry=app.php
+        if [ -f "${PROJECT_DIR}/main.php" ]; then trace_entry=main.php; fi
+        php "${ROOT_DIR}/scripts/phone-frame-trace.php" assets/src/autoload.php "$4" "$trace_entry"
+    fi
     if [ -n "$PROJECT_DIR" ] && [ -d "$PROJECT_DIR" ]; then
         [ -f "${PROJECT_DIR}/myphp.json" ] && cp "${PROJECT_DIR}/myphp.json" "assets/myphp.json"
         # The project's PHP, its folders too (view files, pages/): main.php as app.php, the rest where it is, rejecting collisions with the framework

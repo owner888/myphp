@@ -1,0 +1,13 @@
+{
+    "v": 1,
+    "steps": [
+        {"expect": {"role": "text", "label": "0"}, "capture": true},
+        {"repeat": 3, "steps": [
+            {"press": {"key": "increment"}},
+            {"expect": {"role": "text", "label": "1"}, "capture": true},
+            {"press": {"key": "reset"}},
+            {"expect": {"key": "reset", "disabled": true}},
+            {"expect": {"role": "text", "label": "0"}}
+        ]}
+    ]
+}

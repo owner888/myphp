@@ -297,7 +297,10 @@ final class ListView extends View
                 return;
             }
             $at = $i - $top; // the item's index; $i the state's row
-            $v = $row($items === null ? $at : $items[$at], $keys === null ? $at : $keys[$at]);
+            $trace = $c->runtime?->viewTrace;
+            $item = $items === null ? $at : $items[$at];
+            $key = $keys === null ? $at : $keys[$at];
+            $v = $trace !== null ? $trace->call('ListView', $row, $item, $key) : $row($item, $key);
             if ($v === null) {
                 return;
             }

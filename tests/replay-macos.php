@@ -11,9 +11,10 @@ require __DIR__ . '/Replay.php';
 if (PHP_OS_FAMILY !== 'Darwin') {
     throw new RuntimeException('Native replay requires macOS');
 }
-if ($argc === 1 || ($argc === 3 && $argv[1] === '--capture')) {
+$gridOnly = $argc === 2 && $argv[1] === '--grid';
+if ($argc === 1 || $gridOnly || ($argc === 3 && $argv[1] === '--capture')) {
     $outDir = $argv[2] ?? null;
-    $examples = array_keys(Replay::SIZES);
+    $examples = $gridOnly ? [] : array_keys(Replay::SIZES);
     if ($outDir === null) {
         $examples[] = 'grid';
     } elseif (file_exists($outDir) || !mkdir($outDir, 0700)) {
@@ -57,7 +58,7 @@ if ($argc === 1 || ($argc === 3 && $argv[1] === '--capture')) {
 
 require __DIR__ . '/../src/autoload.php';
 if ($argc !== 6) {
-    throw new InvalidArgumentException('Usage: php tests/replay-macos.php [--capture NEW_DIR]');
+    throw new InvalidArgumentException('Usage: php tests/replay-macos.php [--grid | --capture NEW_DIR]');
 }
 [, $example, $dir, $path, $theme, $prefix] = $argv;
 if ($example !== 'grid' && !isset(Replay::SIZES[$example])) {

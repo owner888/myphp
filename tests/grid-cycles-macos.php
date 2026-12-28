@@ -68,6 +68,7 @@ App::whenReady(static function (): void {
             if ($photo->value === null || $mounted !== 36 || $rect === null || abs($title['bounds']['y'] - $rect[1] - 160) > 0.01) {
                 throw new RuntimeException("Cycle $cycle did not load and scroll all cells ($mounted)");
             }
+            MyPHP\MemoryTrace::$active?->checkpoint('mounted');
             $open->value = false;
             $nodes = $sample();
             $previous = $requests;
@@ -75,6 +76,7 @@ App::whenReady(static function (): void {
             if ($requests !== $previous) {
                 throw new RuntimeException('A detached cell requested a redraw');
             }
+            MyPHP\MemoryTrace::$active?->checkpoint('closed');
             $atlas = App::text()->images;
             $bytes = 0;
             foreach ($atlas->pages as $page) {

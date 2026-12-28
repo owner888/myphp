@@ -19,7 +19,12 @@ final class Computed extends View
     public function __construct(
         private readonly Closure $body,
         private readonly string|int|null $key = null,
-    ) {}
+    ) {
+        if (($trace = \MyPHP\MemoryTrace::$active) !== null) {
+            $trace->track($this);
+            $trace->track($body);
+        }
+    }
 
     protected function build(Context $c, Env $env): ?Node
     {
@@ -37,7 +42,8 @@ final class Computed extends View
             $memoKey,
             $env,
             function () use ($c, $env): void {
-                $res = ($this->body)();
+                $trace = $c->runtime->viewTrace;
+                $res = $trace !== null ? $trace->call('Computed', $this->body) : ($this->body)();
                 if (
                     $res instanceof View
                     && !$res instanceof Group

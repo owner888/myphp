@@ -75,6 +75,8 @@ $fake = fn() => new class implements Driver {
         $this->sizes[] = [$window, $width, $height];
     }
 
+    public function refresh(int $window): void {}
+
     public function capture(int $window): string
     {
         return $this->png;
@@ -104,6 +106,14 @@ foreach ([
     ['not json',                                                             Failure::PARSE],
     ['[1, 2]',                                                               Failure::PARSE],
     ['{"id": 1}',                                                            Failure::INVALID],
+    ['{"id": 1, "method": "beginTrace", "params": {"kind": "other"}}',       Failure::INVALID],
+    ['{"id": 1, "method": "beginTrace", "params": {"kind": "cpu"}}',         Failure::FAILED],
+    ['{"id": 1, "method": "beginTrace", "params": {"kind": "frame"}}',       Failure::FAILED],
+    ['{"id": 1, "method": "frameTrace"}',                                   Failure::FAILED],
+    ['{"id": 1, "method": "frameTrace", "params": {"finish": "yes"}}',       Failure::INVALID],
+    ['{"id": 1, "method": "finishTrace", "params": {"kind": "frame"}}',   Failure::INVALID],
+    ['{"id": 1, "method": "finishTrace", "params": {"kind": "cpu"}}',     Failure::FAILED],
+    ['{"id": 1, "method": "refresh", "params": {"window": "1"}}',         Failure::INVALID],
     ['{"id": 1, "method": "fly"}',                                           Failure::UNKNOWN_METHOD],
     ['{"id": 1, "method": "tree", "params": {"window": 1, "windwo": 2}}',    Failure::INVALID],
     ['{"id": 1, "method": "tree", "params": {"window": "one"}}',             Failure::INVALID],

@@ -336,6 +336,11 @@ myphp dev                          # the desktop app in development: confirmed v
 myphp build                        # build/darwin-arm64/my-app.app and its .dmg, carrying a static PHP (downloaded once); -platform linux/amd64 the Linux packages, android/arm64 the APK, ios/arm64 the .ipa
 myphp build -launcher exec         # a launcher that runs this machine's PHP instead, with the JIT: an app for this machine
 myphp screenshot                   # runs the app once, saves a PNG of its window and its elements (for agents without a display)
+myphp replay --out /tmp/replay-before scenario.json .  # Desktop JSON scenario: docs/automation.md
+myphp replay --baseline /tmp/replay-before --out /tmp/replay-after scenario.json .
+myphp replay --diagnostics --out /tmp/replay-all scenario.json .  # Separate frame, memory and HTTP runs
+myphp replay --diagnostics --rounds 5 --against ../before --out /tmp/pairs scenario.json .  # 30 real app launches; test data only
+myphp replay --out /tmp/detail tests/fixtures/replay/open-detail.json tests/fixtures/replay  # Profile one operation
 myphp install-skills               # install bundled agent skills globally
 ```
 
@@ -389,6 +394,21 @@ php tests/bench.php --json             # headless open/change/equal/color/wrap/s
 php tests/run.php replay frame_profile # fixed-clock replay and Inspector rebuild reasons
 php tests/replay-macos.php             # native widget/log replay and photo grid lifetime checks
 php tests/regression.php run HEAD /tmp/myphp-review  # macOS, trusted revision vs worktree; use a new directory
+MYPHP_FRAME_TRACE=120 php tests/replay-macos.php 2>frames.log
+myphp profile --budget-ms 16.67 frames.log  # JSON CPU-side report; check complete first
+myphp profile --compare before.json after.json >change.json  # One session each; --by-order for matching replay sequences.
+myphp profile --diagnose --baseline before.json after.json >findings.json  # Single-session profiles or replay --diagnostics directories
+# Add MYPHP_FRAME_VIEWS="$PWD/examples" during capture to locate expensive builders.
+# Metal: MYPHP_FRAME_GPU=1 on macOS or --frame-gpu with --frame-trace on iOS; check gpu.statuses.
+probe=$(php scripts/build-cpu-probe.php "$(mktemp -d)/probe") || exit 1
+MYPHP_CPU_TRACE=128 php -d "extension=$probe" tests/replay-cpu.php 2>cpu.log
+myphp profile --cpu cpu.log >cpu.json
+MYPHP_HTTP_TRACE=20 php -d ffi.enable=1 tests/replay-http.php 2>http.log
+myphp profile --http http.log >http.json
+MYPHP_MEMORY_TRACE=20 php tests/replay-macos.php --grid 2>memory.log
+myphp profile --memory memory.log >memory.json
+myphp run -d ios --frame-trace 8 --frame-views tests/fixtures/frame-trace >phone.log
+myphp profile --frames phone.log >phone.json
 myphp run -d macos examples/markdown-notes   # Markdown notes: search, toolbar, resizable panes, live preview, autosave
 myphp run -d macos examples/notes            # notes: rich text notes, a toolbar of their formats, the Format menu, links, Copy Markdown
 myphp run -d macos examples/native           # native: a page calling PHP for dialogs, the clipboard, notifications, a context menu, the tray, a global shortcut, dark mode
@@ -777,6 +797,11 @@ myphp dev                          # 桌面开发模式：文件改动自动重�
 myphp build                        # build/darwin-arm64/my-app.app 和 .dmg，自带静态 PHP（只下载一次）；-platform linux/amd64 出 Linux 包，android/arm64 出 APK，ios/arm64 出 .ipa
 myphp build -launcher exec         # 改用启动器运行本机的 PHP（带 JIT）：只给本机用的应用
 myphp screenshot                   # 跑一次应用，存窗口的 PNG 和元素树（给没有显示器的 agent 自检）
+myphp replay --out /tmp/replay-before scenario.json .  # Desktop JSON scenario: docs/automation.md
+myphp replay --baseline /tmp/replay-before --out /tmp/replay-after scenario.json .
+myphp replay --diagnostics --out /tmp/replay-all scenario.json .  # Separate frame, memory and HTTP runs
+myphp replay --diagnostics --rounds 5 --against ../before --out /tmp/pairs scenario.json .  # 30 real app launches; test data only
+myphp replay --out /tmp/detail tests/fixtures/replay/open-detail.json tests/fixtures/replay  # Profile one operation
 myphp install-skills               # 全局安装内置的 agent skill
 ```
 
@@ -826,6 +851,21 @@ php tests/bench.php --json             # 无窗口首次打开、更新、同值
 php tests/run.php replay frame_profile # 固定时钟回放与检视器重建原因
 php tests/replay-macos.php             # macOS 原生控件、日志回放及图片网格资源释放检查
 php tests/regression.php run HEAD /tmp/myphp-review  # macOS，可信版本与工作区比较；使用新目录
+MYPHP_FRAME_TRACE=120 php tests/replay-macos.php 2>frames.log
+myphp profile --budget-ms 16.67 frames.log  # CPU 侧 JSON 报告，先检查 complete
+myphp profile --compare before.json after.json >change.json  # One session each; --by-order for matching replay sequences.
+myphp profile --diagnose --baseline before.json after.json >findings.json  # Single-session profiles or replay --diagnostics directories
+# 采集时同时设置 MYPHP_FRAME_VIEWS="$PWD/examples" 即可定位耗时的构建闭包。
+# Metal: MYPHP_FRAME_GPU=1 on macOS or --frame-gpu with --frame-trace on iOS; check gpu.statuses.
+probe=$(php scripts/build-cpu-probe.php "$(mktemp -d)/probe") || exit 1
+MYPHP_CPU_TRACE=128 php -d "extension=$probe" tests/replay-cpu.php 2>cpu.log
+myphp profile --cpu cpu.log >cpu.json
+MYPHP_HTTP_TRACE=20 php -d ffi.enable=1 tests/replay-http.php 2>http.log
+myphp profile --http http.log >http.json
+MYPHP_MEMORY_TRACE=20 php tests/replay-macos.php --grid 2>memory.log
+myphp profile --memory memory.log >memory.json
+myphp run -d ios --frame-trace 8 --frame-views tests/fixtures/frame-trace >phone.log
+myphp profile --frames phone.log >phone.json
 myphp run -d macos examples/markdown-notes   # Markdown 笔记：搜索、工具栏、可拖分栏、实时预览、自动保存
 myphp run -d macos examples/notes            # notes：富文本笔记、格式工具栏、格式菜单、链接、复制为 Markdown
 myphp run -d macos examples/native           # native：网页调用 PHP，演示对话框、剪贴板、通知、右键菜单、托盘、全局快捷键、深色模式

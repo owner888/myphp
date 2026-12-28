@@ -56,6 +56,7 @@ final class Atlas
     ) {
         $this->pix = Mem::alloc($w * $h * $bpp);
         $this->base = Mem::addr($this->pix);
+        \MyPHP\MemoryTrace::$active?->track($this);
     }
 
     /** The slot of $key, now asked for; null when the atlas has it not. */

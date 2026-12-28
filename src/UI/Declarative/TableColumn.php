@@ -43,9 +43,12 @@ final class TableColumn
     }
 
     /** The view of $row's cell. @internal */
-    public function cell(mixed $row): View|array|null
+    public function cell(mixed $row, ?\MyPHP\UI\ViewTrace $trace = null): View|array|null
     {
-        return $this->content !== null ? ($this->content)($row) : new Text((string) $this->valueOf($row), true);
+        if ($this->content === null) {
+            return new Text((string) $this->valueOf($row), true);
+        }
+        return $trace !== null ? $trace->call('TableColumn', $this->content, $row) : ($this->content)($row);
     }
 
     /** The id its sort goes by: the key of its value, or its title. */

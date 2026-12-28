@@ -14,6 +14,110 @@ keys the app gave nodes with `Context::key`. The headless harness of
 `tests/` remains the way to test a view inside the test suite; this
 plugin is for the running app, from outside.
 
+## Desktop scenarios
+
+[myphp replay](cli.md#myphp-replay) starts a development app using the local
+Automation connection. A scenario is data, not PHP or an arbitrary sequence
+of protocol methods. For `examples/counter-native`:
+
+```json
+{
+  "v": 1,
+  "steps": [
+    {"expect": {"role": "text", "label": "0"}},
+    {"repeat": 3, "steps": [
+      {"press": {"key": "increment"}},
+      {"expect": {"role": "text", "label": "1"}, "capture": true},
+      {"press": {"key": "reset"}},
+      {"expect": {"key": "reset", "disabled": true}},
+      {"expect": {"role": "text", "label": "0"}}
+    ]}
+  ]
+}
+```
+
+- `expect` waits for exactly one matching accessibility node. Prefer an
+  exposed `key` (string or integer), otherwise use `role` and exact `label`.
+  Optional filters: `value`, `checked`, `disabled`, `selected`, `focused`.
+  Inspect a `myphp screenshot -tree nodes.json` tree first. A matching node
+  need not be fully visible. Ambiguity fails rather than choosing a match.
+- `press` uses the same selector and the node's enabled press action.
+  `{"scroll":{"x":180,"y":160,"dy":-1400}}` sends a precise wheel event
+  in content points; negative `dy` moves down the list. Supply integer
+  `x`, `y` and a nonzero `dx` or `dy` (absolute values at most 10000).
+  Verify the result with an `expect`; end with one or with `endProfile`
+  immediately after one.
+- `capture: true` on an `expect` saves a PNG and checks the same target
+  again after capture. It is not a full tree comparison. `throughSeq` is
+  the process-wide draw sequence observed after the step, not a causal
+  attribution: input may first be painted at the next checkpoint.
+- One level of `repeat` (1–20), 200 expanded steps, 32 saved captures,
+  64 KiB JSON. Optional top-level `timeoutMs` (100–10000, default 3000)
+  controls waiting per step. `budgetMs` (0.000001–60000) sets the profile
+  budget. The CLI bounds the whole Automation session to 60 seconds and
+  each reply to 16 MiB. Reaching the 600-draw limit fails the run.
+- Only use trusted plans. There is no scenario command for scripts, menus,
+  text entry, arbitrary output paths or shell commands, but buttons can
+  still have real side effects. Use only synthetic, non-sensitive data.
+
+Scenario `repeat` loops inside a process. For independent runs, use
+[repeated diagnostics](cli.md#repeated-diagnostics): `--rounds 3` runs
+each pass three times in fresh processes. These counts multiply.
+
+With [isolated diagnostics](cli.md#isolated-diagnostics), all passes recheck
+the same selectors. Add `"memory":"mounted"` or `"memory":"closed"` to
+an `expect` to collect a post-GC snapshot in the memory pass only:
+
+```json
+{"v":1,"steps":[{"repeat":3,"steps":[
+  {"press":{"key":"increment"}},
+  {"expect":{"role":"text","label":"1"},"memory":"mounted","capture":true},
+  {"press":{"key":"reset"}},
+  {"expect":{"role":"text","label":"0"},"memory":"closed"}
+]}]}
+```
+
+Without a profile region or markers, memory samples the final `expect`, once per
+iteration if it ends a trailing `repeat`. These samples use `checkpoint`,
+not an inferred page state. Explicit markers replace this default. Use
+at most 119 expanded markers and compare only equivalent states. Ordinary
+frame replay ignores memory markers. An idle window is not a network
+barrier: end on a state that proves the expected response was consumed.
+
+### Profile one operation
+
+Place one matching pair of `beginProfile` and `endProfile` around the
+steps to measure. This example for `examples/counter-native` checks the
+initial state and the reset, but only profiles the increment:
+
+```json
+{"v":1,"steps":[
+  {"expect":{"role":"text","label":"0"}},
+  {"beginProfile":"increment"},
+  {"press":{"key":"increment"}},
+  {"expect":{"role":"text","label":"1"},"capture":true},
+  {"endProfile":"increment"},
+  {"press":{"key":"reset"}},
+  {"expect":{"role":"text","label":"0"}}
+]}
+```
+
+- Both markers must follow an `expect`. They count toward the 200-step
+  limit and must be outside `repeat`. A region may contain a `repeat`,
+  but it must include at least one `press` or `scroll`. No nested or
+  second pair. Use a non-sensitive identifier (ASCII letter followed by
+  up to 47 letters, digits or underscores); reports include its name.
+- Setup and cleanup still run. Assertions and requested PNG comparisons
+  anywhere can fail the run. Only steps from the opening through closing
+  marker get frame `throughSeq` values, starting at zero.
+- In the memory pass, the default is a post-GC `checkpoint` at each
+  boundary. Explicit `memory` markers replace both and must be inside
+  the region. For retention checks return to the same UI state before
+  closing the region, or compare repeated `closed` checkpoints.
+- Without a pair the existing full replay is unchanged. See
+  [CLI examples](cli.md#profile-one-operation) and
+  [what is measured](ui/performance.md#checking-a-performance-change).
+
 ## Turning it on
 
 An app adds the plugin, in the runs it is driven in only:
@@ -72,7 +176,7 @@ connections.
 | `timeout` | `idle` gave up after its `timeout`. |
 | `failed` | The app could not do it, as a script that threw. |
 
-Every method but `windows` takes a `window`, the ID `windows` lists; left
+Every method but `windows`, `memory`, `beginTrace`, `finishTrace` and `frameTrace` takes a `window`, the ID `windows` lists; left
 out, it is the focused window, else the first. Coordinates and sizes are
 in points, relative to the window's content, as the elements' bounds are.
 
@@ -87,6 +191,11 @@ in points, relative to the window's content, as the elements' bounds are.
 | `capture` | `window` | `{png, width, height}` |
 | `eval` | `window`, `script` | `{value}` |
 | `idle` | `window`, `timeout?` | `{}` |
+| `refresh` | `window` | `{}` |
+| `beginTrace` | `kind` | `{session, seq, limit}` |
+| `finishTrace` | `kind` | `{session, seq, limit}` |
+| `memory` | `phase` | `{seq}` |
+| `frameTrace` | `finish?` | `{session, seq, limit, closed}` |
 
 ### windows
 
@@ -240,6 +349,43 @@ milliseconds, to have it fail with `timeout` instead.
 ```json
 {"id": 8, "method": "idle", "params": {"window": 1, "timeout": 5000}}
 ```
+
+### refresh and trace boundaries
+
+`beginTrace` opens only a preconfigured, deferred development trace of
+the matching kind (`frame`, `memory`, `http`, `cpu`), once. It cannot
+enable an unrequested probe. Require sequence zero and the same session
+at close. Use `frameTrace` with `finish: true` to close a frame region.
+
+In native macOS development windows `refresh` updates the current tree
+without requesting pixels. `finishTrace` closes the enabled `memory`,
+`http` or `cpu` probe before terminating the development child. It does
+not wait for outstanding requests. Match the returned session, count and
+limit against the log footer, including for an empty HTTP trace.
+
+### frameTrace
+
+Reads the current process-wide draw boundary of an explicitly enabled
+development frame trace; it cannot start one. With `finish: true`, flush
+and close that trace before returning, without waiting for GPU completion.
+The trace cannot be restarted in the same run. A missing trace returns
+`failed`. The client checks the footer against this boundary.
+
+### memory
+
+With `MYPHP_MEMORY_TRACE` enabled separately in a desktop development run,
+send a checkpoint after verifying the UI state. Use `mounted` for a loaded
+page and `closed` after navigating away and draining its tasks. Use
+`checkpoint` for a neutral replay boundary. This collects PHP cycles synchronously
+and writes a process-wide INFO record to the app log. The reply contains
+only the sequence number; disabled or exhausted capture returns `failed`.
+Do not use this during timing runs.
+
+```json
+{"id":9,"method":"memory","params":{"phase":"closed"}}
+```
+
+Repeat the same navigation, quit normally, then [analyze the log](cli.md#memory-snapshots).
 
 ## A client
 

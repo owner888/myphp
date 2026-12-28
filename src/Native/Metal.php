@@ -1458,6 +1458,7 @@ final class Metal
         }
         if ($changed === [] && !$resized) {
             self::$redrew[$key] = 'nothing';
+            $list->gpuTiming?->skipped('unchanged');
             return; // the same frame: the drawable shows it
         }
         $list->cull(); // what later opaque fills hide whole is left out, the damage taken first: the pixels are the same
@@ -1471,6 +1472,7 @@ final class Metal
             $drawable = ObjC::msg('p:', $view, 'currentDrawable');
         }
         if ($pass === null || $drawable === null) {
+            $list->gpuTiming?->skipped('noDrawable');
             self::letGo($key);
             return;
         }
@@ -1517,6 +1519,7 @@ final class Metal
             ObjC::msg('v:p', $cb, 'presentDrawable:', $drawable);
             ObjC::msg('v:', $cb, 'commit');
         }
+        $list->gpuTiming?->committed($cb);
     }
 
     private const LOAD_LOAD = 1, LOAD_CLEAR = 2; // MTLLoadAction: dontCare 0, load 1, clear 2
@@ -1538,9 +1541,10 @@ final class Metal
      * of its own, not the ring's, which another view's frames come round
      * on): BGRA pixels, premultiplied, rows top down, [bytes, width,
      * height]. For a player's screenshot of its subtitles, the window's
-     * view under its materials'; it waits for the GPU.
+     * view under its materials'; it waits for the GPU. Automation can
+     * refresh the tree alone, with no pixel readback or GPU wait.
      */
-    public function drawOffscreen($view): array
+    public function drawOffscreen($view, bool $readPixels = true): array
     {
         $draw = self::$draws[Mem::addr($view)] ?? throw new RuntimeException(
             'myphp: drawOffscreen: not a view of this Metal',
@@ -1566,7 +1570,7 @@ final class Metal
         $list->zoom = 1.0;
         $draw($view, $list);
         $this->uploadAtlases(); // this draw can add glyphs even when no drawable will be presented
-        return $this->readBack($view, $list, [$buf, $xbuf]);
+        return $readPixels ? $this->readBack($view, $list, [$buf, $xbuf], $list->gpuTiming) : [];
     }
 
     /**
@@ -1593,7 +1597,7 @@ final class Metal
     }
 
     /** $list drawn on a texture of $view's drawable's size, read back. */
-    private function readBack($view, DisplayList $list, array $buffers): array
+    private function readBack($view, DisplayList $list, array $buffers, ?MetalTiming $timing = null): array
     {
         $this->viewUniforms($view, $list); // its own, not those of the view drawn last
         $ds = ObjC::msg('z:', $view, 'drawableSize');
@@ -1624,6 +1628,7 @@ final class Metal
         $this->drawList($cb, $pass, $texture, $list, $buffers);
         ObjC::msg('v:', $cb, 'commit');
         ObjC::msg('v:', $cb, 'waitUntilCompleted');
+        $timing?->committed($cb); // A fresh offscreen draw only, not lastFrame's copy of a previous list.
         $bytes = ObjC::$c->new('char[' . ($pw * $ph * 4) . ']');
         $region = ObjC::$c->new('MTLRegion');
         $region->w = $pw;

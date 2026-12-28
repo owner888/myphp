@@ -39,17 +39,24 @@ final class PhpHttp
      * @param array<string, string> $headers
      * @param list<string> $protocols the URL schemes allowed, the redirects' too
      */
-    public static function send(string $method, string $url, array $headers, ?string $body, float $timeout, array $protocols, string $agent, string $who, ?Closure $progress, ?string $saveTo, ?Closure $onData, bool $followRedirects = true): HttpResponse
-    {
+    public static function send(
+        string $method, string $url, array $headers, ?string $body, float $timeout, array $protocols,
+        string $agent, string $who, ?Closure $progress, ?string $saveTo, ?Closure $onData,
+        bool $followRedirects = true, ?HttpTrace $trace = null,
+    ): HttpResponse {
         $scheme = strtolower((string)parse_url($url, PHP_URL_SCHEME));
         in_array($scheme, $protocols, true) || throw new RuntimeException("$who: unsupported protocol \"$scheme\"");
         $scheme !== 'https' || extension_loaded('openssl') || throw new RuntimeException("$who: https over the php transport needs PHP's openssl extension");
         $lower = array_change_key_case($headers, CASE_LOWER);
         if (!isset($lower['user-agent'])) { $headers['User-Agent'] = $agent; }
         if (!isset($lower['accept-encoding'])) { $headers['Accept-Encoding'] = 'gzip'; } // undone by the stack (InflatedBody)
-        return self::drive(static function () use ($method, $url, $headers, $body, $timeout, $who, $progress, $saveTo, $onData, $followRedirects): HttpResponse {
+        return self::drive(static function () use (
+            $method, $url, $headers, $body, $timeout, $who, $progress, $saveTo, $onData, $followRedirects, $trace,
+        ): HttpResponse {
             try {
-                return self::exchange(new Request($method, $url, $headers, $body), $timeout, $who, $progress, $saveTo, $onData, $followRedirects);
+                return self::exchange(
+                    new Request($method, $url, $headers, $body), $timeout, $who, $progress, $saveTo, $onData, $followRedirects, $trace,
+                );
             } catch (URLError $e) {
                 throw $e;
             } catch (Async\AsyncError | Async\SocketError | Http\HttpError $e) { // the stack's own: told as Http's failures are
@@ -59,8 +66,10 @@ final class PhpHttp
     }
 
     /** The request sent, redirects followed, and its body read to the end: kept, written to $saveTo, each piece given to $onData. */
-    private static function exchange(Request $request, float $timeout, string $who, ?Closure $progress, ?string $saveTo, ?Closure $onData, bool $followRedirects): HttpResponse
-    {
+    private static function exchange(
+        Request $request, float $timeout, string $who, ?Closure $progress, ?string $saveTo, ?Closure $onData,
+        bool $followRedirects, ?HttpTrace $trace,
+    ): HttpResponse {
         $proxy = match ($p = NetProxy::decide($request->url)) { // the system's proxy, as curl's requests take it
             null => null,
             false => Proxy::fromEnvironment(getenv()),
@@ -80,6 +89,7 @@ final class PhpHttp
         }
         $client = new HttpClient($timeout > 0 ? $timeout : null, $proxy);
         $response = $followRedirects ? $client->follow($request) : $client->send($request);
+        $trace?->headers();
         $out = null;
         try {
             if ($saveTo !== null) {
@@ -89,6 +99,7 @@ final class PhpHttp
             $text = '';
             $got = 0;
             foreach ($response->body as $chunk) {
+                $trace?->chunk(strlen($chunk));
                 $got += strlen($chunk);
                 if ($out === null) {
                     $text .= $chunk;

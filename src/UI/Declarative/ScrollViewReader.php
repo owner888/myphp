@@ -25,7 +25,9 @@ final class ScrollViewReader extends View
         $proxy = $c->runtime?->local($id, static fn() => new ScrollViewProxy()) ?? new ScrollViewProxy();
         $proxy->list = null;
         $n = $c->open(new Node(Node::CONTAINER, Node::COLUMN));
-        View::renderAll($c, $env->along(Node::COLUMN)->with(['scrollProxy' => $proxy]), ($this->content)($proxy));
+        $trace = $c->runtime?->viewTrace;
+        $views = $trace !== null ? $trace->call('ScrollViewReader', $this->content, $proxy) : ($this->content)($proxy);
+        View::renderAll($c, $env->along(Node::COLUMN)->with(['scrollProxy' => $proxy]), $views);
         $c->end();
         View::takeRoom($n, $env->axis, View::flexOfKids($n));
         if ($proxy->pending !== null) {

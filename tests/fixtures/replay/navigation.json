@@ -1,0 +1,15 @@
+{
+    "v": 1,
+    "steps": [
+        {"expect": {"role": "button", "label": "Item 1"}, "capture": true},
+        {"repeat": 10, "steps": [
+            {"scroll": {"x": 180, "y": 160, "dy": -1400}},
+            {"expect": {"role": "button", "label": "Item 30"}},
+            {"press": {"role": "button", "label": "Item 30"}},
+            {"expect": {"role": "text", "label": "Detail 30"}, "capture": true},
+            {"press": {"key": "back"}},
+            {"scroll": {"x": 180, "y": 160, "dy": 1400}},
+            {"expect": {"role": "button", "label": "Item 1"}}
+        ]}
+    ]
+}

@@ -166,7 +166,7 @@ check(
     'Metal makes the slices in use, grown with the old ones copied',
 );
 check(
-    preg_match('/function drawOffscreen\b.*?\$draw\(\$view, \$list\);\s*\$this->uploadAtlases\(\);[^\n]*\s*return \$this->readBack/s', $metal) === 1,
+    preg_match('/function drawOffscreen\b.*?\$draw\(\$view, \$list\);\s*\$this->uploadAtlases\(\);[^\n]*\s*return \$readPixels \? \$this->readBack/s', $metal) === 1,
     'offscreen capture uploads the glyphs and image pages produced by this draw before reading pixels',
 );
 unset($sliceProp, $sliceWas, $ia, $src, $metal);

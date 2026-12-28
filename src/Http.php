@@ -239,22 +239,31 @@ final class Http
         if (preg_match('/^[!#$%&\'*+.^_`|~0-9A-Za-z-]+$/', $method) !== 1) {
             throw new RuntimeException("$who: invalid method \"$method\"");
         }
-        if (self::transport() === 'php') {
-            return Net\PhpHttp::send(
-                $method,
-                $url,
-                $headers,
-                $body,
-                $timeout,
-                explode(',', $protocols),
-                $agent,
-                $who,
-                $progress,
-                $saveTo,
-                $onData,
-                $followRedirects,
-            );
+        $transport = self::transport();
+        $trace = Net\HttpTrace::begin($transport, $method, $url, strlen($body ?? ''));
+        try {
+            $response = $transport === 'php'
+                ? Net\PhpHttp::send(
+                    $method, $url, $headers, $body, $timeout, explode(',', $protocols), $agent, $who,
+                    $progress, $saveTo, $onData, $followRedirects, $trace,
+                )
+                : self::curl(
+                    $method, $url, $headers, $body, $timeout, $protocols, $agent, $who,
+                    $progress, $saveTo, $onData, $followRedirects, $trace,
+                );
+        } catch (\Throwable $error) {
+            $trace?->finish(null, $error instanceof URLError && $error->isCancelled());
+            throw $error;
         }
+        $trace?->finish($response->status);
+        return $response;
+    }
+
+    private static function curl(
+        string $method, string $url, array $headers, ?string $body, float $timeout, string $protocols,
+        string $agent, string $who, ?Closure $progress, ?string $saveTo, ?Closure $onData,
+        bool $followRedirects, ?Net\HttpTrace $trace,
+    ): HttpResponse {
         if (App::running()) {
             RunLoop::task(); // reject before opening the destination file or adding a handle
         }
@@ -271,20 +280,24 @@ final class Http
         }
         $thrown = null; // what $progress or $onData threw: the transfer is ended and it is thrown after
         $cbs = $f->new('myphp_curl_callbacks');
-        $cbs->header = function ($ptr, $size, $n, $user) use ($state, &$out): int {
+        $cbs->header = function ($ptr, $size, $n, $user) use ($state, &$out, $trace): int {
             $line = FFI::string($ptr, $size * $n);
             if (preg_match('~^HTTP/\S+\s+(\d{3})~', $line, $m) === 1) { // the last response's, after redirects
+                $trace?->resetResponse();
                 [$state->status, $state->body, $state->headers] = [(int) $m[1], '', []];
                 if ($out !== null) {
                     ftruncate($out, 0);
                     rewind($out);
                 }
+            } elseif ($line === "\r\n" || $line === "\n") {
+                $trace?->headers();
             } elseif (($at = strpos($line, ':')) !== false) {
                 $state->headers[strtolower(substr($line, 0, $at))] = trim(substr($line, $at + 1));
             }
             return $size * $n;
         };
-        $cbs->write = function ($ptr, $size, $n, $user) use ($state, &$out, $onData, &$thrown): int {
+        $cbs->write = function ($ptr, $size, $n, $user) use ($state, &$out, $onData, &$thrown, $trace): int {
+            $trace?->chunk($size * $n);
             $chunk = FFI::string($ptr, $size * $n);
             if ($out !== null) {
                 if (fwrite($out, $chunk) !== strlen($chunk)) {

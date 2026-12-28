@@ -72,7 +72,8 @@ final class Content
         if ($c->vibrancy()) {
             $c->root->color = null;
         } // a window of a material: it shows through, a SwiftUI view having no background of its own
-        $root = $view();
+        $trace = $c->runtime?->viewTrace;
+        $root = $trace !== null ? $trace->call('root', $view) : $view();
         if (
             $root instanceof Declarative\NavigationStack
             || $root instanceof Declarative\TabView
