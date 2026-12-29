@@ -122,13 +122,23 @@ final class ProfileFindings
                     'baselineOverBudget' => $old['overBudget'] ?? null,
                     'passes' => $row['passes'], 'textLayouts' => $row['textLayouts'], 'quads' => $row['quads'],
                     'builderSelfNs' => $builder['selfNs'] ?? null,
+                    'drawNs' => $row['drawNs'], 'threadCpuNs' => $row['threadCpuNs'] ?? null,
                 ], $check, 'Repeat the same window and draw mode with an explicit budget and detailed frame samples.',
                 $budget === null ? null : ($old['overBudget'] ?? null) === 0);
         }
         // Only detailed reports have been replayed through the work reducer.
         if (isset($g['frames'], $g['workload'])) {
-            foreach (['scrollFirstTwo', 'scrollLater', 'imageLevel'] as $part) {
+            foreach (['touchDown', 'scrollFirstTwo', 'scrollLater', 'scrollEnd', 'slideForward', 'slideBack', 'buildImageDecode', 'imageStart', 'imageJoin', 'paintImageRestore', 'imageLevel'] as $part) {
                 $stats = $g['workload'][$part] ?? null;
+                $buffer = $stats['gpu'] ?? null;
+                if (($buffer['overBudget'] ?? 0) > 0) {
+                    $this->add('gpu_work_over_budget', 'observed', 2, null, [
+                        'part' => $part, 'seq' => $buffer['worst']['seq'], 'gpuNs' => $buffer['worst']['gpuNs'],
+                        'p95Ns' => $buffer['p95Ns'], 'p99Ns' => $buffer['p99Ns'], 'budgetNs' => $budget,
+                        'measured' => $buffer['samples'], 'draws' => $stats['samples'], 'overBudget' => $buffer['overBudget'],
+                    ], 'Inspect the Metal passes on this draw. CPU builder sites cannot attribute buffer cost.',
+                        'Repeat at the same scale and input cadence. Check measured coverage before comparing GPU tails.');
+                }
                 if (!($stats['overBudget'] ?? 0)) {
                     continue;
                 }
@@ -136,9 +146,16 @@ final class ProfileFindings
                     'seq' => $stats['peak']['seq'], 'peakNs' => $stats['peak']['totalNs'],
                     'part' => $part, 'samples' => $stats['samples'], 'overBudget' => $stats['overBudget'],
                     'budgetNs' => $budget, 'p95' => $stats['p95'],
-                ], $part === 'imageLevel'
-                    ? 'Check imageLevelNs inside paintNs; it is not decode time. The listed builder is context, not the image call site.'
-                    : 'Compare first and later scroll inputs. Check nodesBuilt, nodesMeasured and movedNodes; recordNs is inside otherNs. The listed builder is from the peak, not necessarily the cause.',
+                    'peakDrawNs' => $stats['peak']['drawNs'] ?? null, 'peakThreadCpuNs' => $stats['peak']['threadCpuNs'] ?? null,
+                ], match ($part) {
+                    'scrollFirstTwo' => 'Compare scrollFirst with scrollFirstTwo and scrollLater. Check nodesBuilt and movedNodes against touchDown to isolate reconstruction on the first delta.',
+                    'buildImageDecode' => 'Inspect buildImageDecodeNs inside buildNs on this draw, including decoder waits. Compare first use with a repeat. The builder is context, not the image call site.',
+                    'imageStart' => 'Check imageStartNs inside buildNs. A queued decode can finish later. Inspect imageAdvanceNs and imageJoinNs on subsequent draws.',
+                    'imageJoin' => 'A first pixel read completed a queued decode. Compare imageJoinNs with the draw cost. It can overlap imageLevelNs; do not add them.',
+                    'paintImageRestore' => 'Check paintImageRestoreNs inside paintNs. Rebuilding released pixels can include a decode and scaling. It can overlap imageLevelNs; do not add them.',
+                    'imageLevel' => 'Check imageLevelNs inside paintNs, including any restore it triggered. Inspect paintImageRestoreNs on the same draw when available.',
+                    default => 'Compare peakThreadCpuNs with peakDrawNs on the same draw. A gap can include waits or preemption. Check nodesBuilt, nodesMeasured and movedNodes; recordNs is inside otherNs. The peak builder is context, not necessarily the cause.',
+                },
                     'Repeat at the same input cadence. Check total p95 and over-budget counts, not just median paint.');
             }
         }

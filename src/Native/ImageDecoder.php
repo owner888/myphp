@@ -25,25 +25,42 @@ final class ImageDecoder
     private const ERRORS = [
         -1 => 'incomplete',
         -2 => 'erroneous',
-        -3 => 'out of memory',
-        -4 => 'bad parameter',
-        -5 => 'invalid conversion',
-        -6 => 'invalid scale',
+        -3 => 'invalid conversion',
+        -4 => 'invalid scale',
+        -5 => 'bad parameter',
+        -6 => 'invalid input',
         -7 => 'seek error',
         -8 => 'internal error',
-        -9 => 'invalid input',
-        -10 => 'unsupported format',
+        -9 => 'unsupported format',
+        -10 => 'finished',
+        -11 => 'invalid state',
         -100 => 'out of memory',
     ];
 
+    private function __construct(private readonly FFI $decoder, private ?FFI\CData $job) {}
+
+    private function __clone() {}
+
+    public function __destruct()
+    {
+        if ($this->job !== null) {
+            $this->decoder->myphp_image_decode_free($this->job);
+        }
+    }
+
+    // Only the immutable result prefix is visible to PHP. Atomic state and
+    // allocation ownership are handled by the launcher.
+    private const API = '
+        typedef struct { int w, h, error; } myphp_image_job;
+        myphp_image_job *myphp_image_decode_start(const void *bytes, size_t len, int max, int mode);
+        int myphp_image_decode_state(myphp_image_job *job);
+        void *myphp_image_decode_take(myphp_image_job *job);
+        void myphp_image_decode_free(myphp_image_job *job);
+    ';
+
     private static function ffi(): FFI
     {
-        return self::$f ??= FFI::cdef('
-            typedef struct { int state; int w, h, error; void *pix; void *bytes; size_t len; int max; } myphp_image_job;
-            myphp_image_job *myphp_image_decode_start(const void *bytes, size_t len, int max, int async);
-            int myphp_image_decode_state(myphp_image_job *job);
-            void myphp_image_decode_free(myphp_image_job *job);
-        ', 'libmyphp.so');
+        return self::$f ??= FFI::cdef(self::API, 'libmyphp.so');
     }
 
     /**
@@ -59,15 +76,46 @@ final class ImageDecoder
         if ($job === null) {
             throw new RuntimeException('myphp: could not start image decode');
         }
+        $decode = new self($f, $job);
         if ($async) {
-            RunLoop::await(static fn(): bool => $f->myphp_image_decode_state($job) !== 0);
+            RunLoop::await($decode->advance(...));
         }
-        $state = $f->myphp_image_decode_state($job);
-        [$w, $h, $error, $addr] = [$job->w, $job->h, $job->error, $state === 1 ? Mem::addr($job->pix) : 0];
-        $f->myphp_image_decode_free($job);
-        if ($state !== 1) {
+        return $decode->finish();
+    }
+
+    /** @internal Check the target on the UI stack; declined work uses the normal path. */
+    public static function prepare(string $bytes, int $max): ?self
+    {
+        $f = self::ffi();
+        $job = $f->myphp_image_decode_start($bytes, strlen($bytes), $max, 2);
+        return $job === null ? null : new self($f, $job);
+    }
+
+    /** @internal The NDK's actual rounding, not a second implementation in PHP. */
+    public function size(): array
+    {
+        $job = $this->job ?? throw new \LogicException('image job already consumed');
+        return [$job->w, $job->h];
+    }
+
+    /** @internal Poll on a draw, or on the pool's completion wake for a Fiber. */
+    public function advance(): bool
+    {
+        return $this->job === null || $this->decoder->myphp_image_decode_state($this->job) !== 0;
+    }
+
+    /** @internal Only a synchronous pixel read may join a preparation in progress. */
+    public function finish(): array
+    {
+        $job = $this->job ?? throw new \LogicException('image job already consumed');
+        $pix = $this->decoder->myphp_image_decode_take($job);
+        [$w, $h, $error] = [$job->w, $job->h, $job->error];
+        $this->job = null;
+        $this->decoder->myphp_image_decode_free($job);
+        if ($pix === null) {
             throw new RuntimeException('not an image Android can decode: ' . (self::ERRORS[$error] ?? "error $error"));
         }
+        $addr = Mem::addr($pix);
         return ['w' => $w, 'h' => $h, 'pix' => Mem::pointer($addr), 'addr' => $addr];
     }
 }

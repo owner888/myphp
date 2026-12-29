@@ -213,6 +213,9 @@ final class Metal
         return contValue(p, float4(0.0, 0.0, size), c, curved);
     }
     float rectCover(V v, float radius, float scale) {   // shapeCover of the quad's own rounded rect
+        if (radius <= 0.0) {   // square fills and gradients, including the straight bands between corners
+            return areaCoverage((v.local + v.extent) * scale, float4(0.0, 0.0, 2.0 * v.extent * scale));
+        }
         return shapeCover(v.local + v.extent, 2.0 * v.extent, float4(radius), scale);
     }
     float4 glass(V v, constant Uniforms& u, texture2d<float> backdrop, const device Inst* in) {   // the slot after: the bezel's width in points, the rim's light, what black maps to in light mode, then black and white in dark mode (DisplayList::glass)
@@ -1570,7 +1573,11 @@ final class Metal
         $list->zoom = 1.0;
         $draw($view, $list);
         $this->uploadAtlases(); // this draw can add glyphs even when no drawable will be presented
-        return $readPixels ? $this->readBack($view, $list, [$buf, $xbuf], $list->gpuTiming) : [];
+        if (!$readPixels) {
+            return [];
+        }
+        $list->cull(); // Match the visible pass before measuring this buffer or reading its pixels.
+        return $this->readBack($view, $list, [$buf, $xbuf], $list->gpuTiming);
     }
 
     /**

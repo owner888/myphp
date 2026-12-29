@@ -89,13 +89,14 @@ final class Router
     /** SwiftUI's NavigationPath.count: the pages over the first. */
     public function count(): int
     {
+        Reactive\Observer::track($this, 'location');
         return $this->at;
     }
 
     /** SwiftUI's NavigationPath.isEmpty: whether the first page shows. */
     public function isEmpty(): bool
     {
-        return $this->at === 0;
+        return $this->count() === 0;
     }
 
     private function current(): RouteEntry
@@ -284,30 +285,32 @@ final class Router
 
     public function canGoBack(): bool
     {
-        return $this->at > 0;
+        return $this->count() > 0;
     }
 
     public function canGoForward(): bool
     {
+        Reactive\Observer::track($this, 'location');
         return $this->at < (count($this->entries) - 1);
     }
 
     /** The path of the page shown, as "/notes/42", without its query. */
     public function path(): string
     {
-        return self::pathOf($this->current()->loc);
+        return self::pathOf($this->location());
     }
 
     /** The path and the query of the page shown, as "/notes/42?tab=info", which push() and replace() take, to show the page again when the app starts. */
     public function location(): string
     {
+        Reactive\Observer::track($this, 'location');
         return $this->current()->loc;
     }
 
     /** The value of the query parameter $name of the page shown, '' if it has none. */
     public function query(string $name): string
     {
-        return self::queryOf($this->current()->loc, $name);
+        return self::queryOf($this->location(), $name);
     }
 
     /** The title of the page shown, as its Route set it in the last frame. */
@@ -325,6 +328,7 @@ final class Router
     /** Asks for a frame showing the page now current: another pass of the frame being built, or a frame. */
     private function changed(): void
     {
+        Reactive\Observer::trigger($this, 'location');
         $this->rt?->changed();
     }
 
@@ -516,6 +520,13 @@ final class Router
             // Across, the page fades in in place of the other, which goes at once: the two would blur into each other.
             $page = $this->page($c, $box, $parent, $cur, $fn, false)->opacity($progress);
         } else {
+            if (($counts = $rt->frameCounters) !== null) {
+                if ($v->dir > 0) {
+                    $counts->slideForward++;
+                } else {
+                    $counts->slideBack++;
+                }
+            }
             // The page going away and the one coming: the one in front in the history slides over the other, which moves less, dimmed.
             $box->clip();
             $bg = $c->background();
@@ -524,7 +535,13 @@ final class Router
             // The lower page first: it paints under the upper.
             if ($v->dir > 0) {
                 $old = $this->page($c, $box, $parent, $v->leaving, $fn, true, 1 - $shown);
-                $page = $this->page($c, $box, $parent, $cur, $fn, false, $shown);
+                $previous = Image::$offscreenBuild;
+                Image::$offscreenBuild = $previous || $shown === 0.0;
+                try {
+                    $page = $this->page($c, $box, $parent, $cur, $fn, false, $shown);
+                } finally {
+                    Image::$offscreenBuild = $previous;
+                }
                 [$upper, $lower] = [$page, $old];
             } else {
                 $page = $this->page($c, $box, $parent, $cur, $fn, false, 1 - $shown);
@@ -768,7 +785,7 @@ final class Router
                 ) {
                     continue;
                 }
-                $rt->keep($id);
+                $rt->keep($id, $i === $this->at - 1);
                 $n++;
             }
         }

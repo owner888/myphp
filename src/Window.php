@@ -395,7 +395,10 @@ final class Window
         if ($this->trace !== null) {
             $this->runtime->frameCounters = new UI\FrameCounters();
         }
-        $this->frameStats?->begin($text->textSystem()->made);
+        $this->frameStats?->begin($text->textSystem()->made, $this->trace !== null);
+        if (PHP_OS_FAMILY === 'Darwin') {
+            UI\Image::advanceDecode($this->runtime->frameCounters);
+        }
         $text->beginFrame();
         $list->pathQuad ??= $text->pathQuad(...);
         $this->runtime->scrollbarWidth = App::theme()->scrollbarWidth;
@@ -443,9 +446,12 @@ final class Window
                     $this->stackProbe?->__invoke('build');
                     if (App::isDev()) { // a view that throws shows its error, the app and its state kept, until a hot reload fixes it (UI\ViewError)
                         $this->runtime->viewTrace = $this->viewTrace;
+                        $outer = UI\FrameCounters::building();
+                        UI\FrameCounters::setBuilding($this->runtime->frameCounters);
                         try {
                             $c = UI\ViewError::guard($make, $content->view);
                         } finally {
+                            UI\FrameCounters::setBuilding($outer);
                             $this->runtime->viewTrace = null;
                         }
                     } else {

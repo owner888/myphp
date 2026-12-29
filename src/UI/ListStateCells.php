@@ -128,7 +128,7 @@ trait ListStateCells
     /** Whether a drag choosing rows ($dragSelect), or the cells of a table, goes on: the pointer holds it. An app can put off work that follows the choice until it ends. */
     public function dragSelecting(): bool
     {
-        return $this->dragSel !== null && ($this->ownerContext?->runtime?->held() ?? false);
+        return $this->dragSel !== null && ($this->owner?->get()?->context?->runtime?->held() ?? false);
     }
 
     /** Whether row $i is chosen and, in a table choosing cells, the cell at the window's point ($x, $y) is in the block. @internal */

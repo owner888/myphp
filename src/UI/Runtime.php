@@ -2353,9 +2353,11 @@ final class Runtime
     }
 
     /** Keeps, this pass, the state of the nodes of page $id, which is not built: one of a router's history (Router's). */
-    public function keep(int $id): void
+    public function keep(int $id, bool $previous = false): void
     {
-        $this->kept[$id] = true;
+        // Presence keeps local state. Only the immediate predecessor can
+        // also keep a clean lazy description for the first return draw.
+        $this->kept[$id] = $previous;
     }
 
     public function isKept(int $id): bool
@@ -2364,14 +2366,14 @@ final class Runtime
     }
 
     /** Whether the state of node $id, not built, is in a page a router keeps: one of its history, or inside one. */
-    private function keptAlive(int $id): bool
+    private function keptAlive(int $id, bool $previous = false): bool
     {
         if ($this->kept === []) {
             return false;
         }
         for ($n = 0; $n < 64; $n++) {
             if (isset($this->kept[$id])) {
-                return true;
+                return !$previous || $this->kept[$id];
             }
             $id = $this->pageOf[$id] ?? 0;
             if ($id === 0) {
@@ -2850,34 +2852,13 @@ final class Runtime
             $this->shown[$n->id] = true;
         }
         $this->visible[$n->id] = [$vx, $vy, $vx1 > $vx ? $vx1 - $vx : 0.0, $vy1 > $vy ? $vy1 - $vy : 0.0];
-        if (($axes & Node::CLIP_X) !== 0) {
-            if ($bx > $clip[0]) {
-                $clip[0] = $bx;
-            }
-            if ($bx1 < $clip[2]) {
-                $clip[2] = $bx1;
-            }
-        }
-        if (($axes & Node::CLIP_Y) !== 0) {
-            if ($by > $clip[1]) {
-                $clip[1] = $by;
-            }
-            if ($by1 < $clip[3]) {
-                $clip[3] = $by1;
-            }
-        }
-        return $clip;
-    }
-
-    /** Layout moved every node. Keep its registrations, not its old screen coordinates. */
-    private function recordMoved(Node $n, array $clip): void
-    {
-        $this->rects[$n->id] = [$n->x, $n->y, $n->w, $n->h];
-        $clip = $this->recordBox($n, $n->x, $n->y, $n->w, $n->h, $clip, $n->clip, false);
-        foreach ($n->zOrdered || $n->pinned !== null ? $n->paintOrder() : $n->kids as $child) {
-            $this->recordMoved($child, $clip);
-        }
-        $this->setInk($n);
+        // Reuse the intersection, including reversed edges outside the clip.
+        return match ($axes & (Node::CLIP_X | Node::CLIP_Y)) {
+            0 => $clip,
+            Node::CLIP_X => [$vx, $clip[1], $vx1, $clip[3]],
+            Node::CLIP_Y => [$clip[0], $vy, $clip[2], $vy1],
+            default => [$vx, $vy, $vx1, $vy1],
+        };
     }
 
     private function record(
@@ -3279,8 +3260,14 @@ final class Runtime
      * transitions' copies; and drawings of the app's own (draw, drawOver,
      * drawObjects), which may paint anywhere.
      */
-    private function setInk(Node $n): void
+    private function setInk(Node $n, ?array $moveClip = null): void
     {
+        // A moved replay needs new hit boxes in paint order. Fold the ink
+        // union into that walk, using current layout even for fractional moves.
+        if ($moveClip !== null) {
+            $this->rects[$n->id] = [$n->x, $n->y, $n->w, $n->h];
+            $moveClip = $this->recordBox($n, $n->x, $n->y, $n->w, $n->h, $moveClip, $n->clip, false);
+        }
         $m = $n->shadows === [] ? 4.0 : $n->inkMargin();
         if ($n->world->set) {
             [$x, $y, $w, $h] = $n->world->bounds($n->x - $m, $n->y - $m, $n->w + (2 * $m), $n->h + (2 * $m));
@@ -3294,19 +3281,25 @@ final class Runtime
             $x1 = $n->x + $n->w + $m;
             $y1 = $n->y + $n->h + $m;
         }
-        $no =
-            $n->frags !== []
-            || $n->kind === Node::TEXT && $n->kids !== []
-            || $n->effect !== null
-            || $n->blur > 0
-            || $n->dividers !== null
-            || $n->debug
-            || $n->ghosts !== []
-            || $n->leaving !== 0
-            || $n->draw !== null
-            || $n->drawOver !== null
-            || $n->drawObjects !== null;
-        foreach ($n->kids as $k) {
+        // Moving a retained tree changes bounds, not culling eligibility.
+        $no = $moveClip !== null
+            ? $n->noCull
+            : $n->frags !== []
+                || $n->kind === Node::TEXT && $n->kids !== []
+                || $n->effect !== null
+                || $n->blur > 0
+                || $n->dividers !== null
+                || $n->debug
+                || $n->ghosts !== []
+                || $n->leaving !== 0
+                || $n->draw !== null
+                || $n->drawOver !== null
+                || $n->drawObjects !== null;
+        $kids = $moveClip !== null && ($n->zOrdered || $n->pinned !== null) ? $n->paintOrder() : $n->kids;
+        foreach ($kids as $k) {
+            if ($moveClip !== null) {
+                $this->setInk($k, $moveClip);
+            }
             $ki = $k->ink;
             if ($ki === null) {
                 $no = true;

@@ -843,6 +843,17 @@ same(844.0 - 34.0 - 22.0, $middle($h, 'Bar'), 'a view inside the safe area: the 
 $r = $h->rect($h->byText('Bottom'));
 same(844.0 - 34.0 - 44.0, $r[1] + $r[3], 'the view ends where the bar begins');
 
+$h = $phone(fn() => \Text('Content')->frame(maxWidth: INF, maxHeight: INF)
+    ->safeAreaInset(\Edge::top, content: fn() => \Text('Near top')->frame(height: 20))
+    ->safeAreaInset(\Edge::bottom, content: fn() => \Text('Near bottom')->frame(height: 24))
+    ->safeAreaInset(\Edge::top, content: fn() => \Text('Far top')->frame(height: 30))
+    ->safeAreaInset(\Edge::bottom, content: fn() => \Text('Far bottom')->frame(height: 40)));
+$h->frame();
+same(50.0 + 15.0, $middle($h, 'Far top'), 'outer top inset owns the status area');
+same(50.0 + 30.0 + 10.0, $middle($h, 'Near top'), 'first top inset stays closest to content');
+same(844.0 - 34.0 - 20.0, $middle($h, 'Far bottom'), 'outer bottom inset owns the home indicator');
+same(844.0 - 34.0 - 40.0 - 12.0, $middle($h, 'Near bottom'), 'first bottom inset stays closest to content');
+
 // A tap on a field in a sheet takes the focus and does not close it; a tap outside does.
 $sheetApp = new class {
     public bool $open = true;

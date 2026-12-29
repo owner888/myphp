@@ -95,6 +95,7 @@ fi
 EXPORT_LIST="${BUILD_DIR}/myphp_ios_exports.txt"
 grep -oE 'myphp_ios_[a-zA-Z0-9_]+' "${ROOT_DIR}/src/Platform/iOS/launcher/main.m" | sort -u | sed 's/^/_/' > "${EXPORT_LIST}"
 echo '_curl_*' >> "${EXPORT_LIST}"
+echo '_myphp_image_half' >> "${EXPORT_LIST}"
 # Native application sources are linked into the same executable in dev and release.
 # Only prefixed C entry points are exported for FFI. No project-supplied shell flags.
 NATIVE_FLAGS=()
@@ -154,6 +155,8 @@ xcrun --sdk "$IOS_SDK" clang -target ${IOS_TARGET} -isysroot "${SDK_PATH}" -Os -
     -I"${PHP_SRC}/TSRM" \
     -I"${SYSROOT}/include" \
     "${ROOT_DIR}/src/Platform/iOS/launcher/main.m" \
+    "${ROOT_DIR}/src/Platform/iOS/launcher/ImageOperation.m" \
+    "${ROOT_DIR}/src/Native/image_half.c" \
     ${NATIVE_FLAGS[@]+"${NATIVE_FLAGS[@]}"} \
     ${APP_IMAGE_ASM:+"${APP_IMAGE_ASM}"} \
     ${SQLITE_O:+"${SQLITE_O}"} \
@@ -162,7 +165,7 @@ xcrun --sdk "$IOS_SDK" clang -target ${IOS_TARGET} -isysroot "${SDK_PATH}" -Os -
     -Wl,-force_load,"${SYSROOT}/lib/libcurl.a" \
     "${SYSROOT}/lib/libssl.a" "${SYSROOT}/lib/libcrypto.a" "${SYSROOT}/lib/libxml2.a" \
     -lz -lm -lresolv \
-    -framework UIKit -framework BackgroundTasks -framework Foundation -framework CoreGraphics -framework Metal -framework MetalKit -framework QuartzCore -framework UserNotifications -framework Network -framework Security -framework WebKit -framework CoreLocation -framework AVFoundation -framework AVKit -framework CoreMedia -framework AudioToolbox -framework ImageIO -framework PhotosUI -framework UniformTypeIdentifiers \
+    -framework UIKit -framework BackgroundTasks -framework Foundation -framework CoreGraphics -framework Metal -framework MetalKit -framework QuartzCore -framework UserNotifications -framework Network -framework Security -framework WebKit -framework CoreLocation -framework AVFoundation -framework AVKit -framework CoreMedia -framework AudioToolbox -framework ImageIO -framework CoreImage -framework PhotosUI -framework UniformTypeIdentifiers \
     -o "${APP_DIR}/${APP_NAME}"
 xcrun --sdk "$IOS_SDK" strip -x "${APP_DIR}/${APP_NAME}"
 # What FFI finds in the process is in the app's exports, or the build fails here rather than every request in the app

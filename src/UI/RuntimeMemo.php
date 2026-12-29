@@ -31,6 +31,7 @@ trait RuntimeMemo
     private array $reactivePoints = [];
     /** Whether a key, a command or text came this frame: what reads keys (shortcut()) or holds the focus is built again. */
     private bool $memoKeyed = false;
+    private bool $tapNeutral = false;
     /** Whether the state the build reads outside the nodes (the focus, a press, a tip, a menu, a drag…) changed since the frame before: every memo is built again. */
     private bool $memoStale = true;
     /** That state last frame, and the pointer then (null outside the window). */
@@ -72,13 +73,38 @@ trait RuntimeMemo
         return $this->keeper ??= $make();
     }
 
+    /** @internal Input permits retaining a lazy view description. Rows still handle their own input. */
+    public bool $allowsLazyReuse = false;
+
     /** Notes, once the frame's input is in, what reaches memos this frame: the points the pointer touched, the keys, the state they read. */
     private function memoFrame(array $events): void
     {
+        $this->allowsLazyReuse = true;
         $this->memoPoints = [];
         $this->reactivePoints = [];
         $this->memoKeyed = false;
+        $this->tapNeutral = false;
         foreach ($events as $e) {
+            // A lone primary down or a scroll after press cancellation
+            // cannot activate a tap. Never extend this to a release.
+            if ($this->touch && $this->touchMode && count($events) === 1) {
+                $this->tapNeutral = ($e[0] === 'down' && $e[3] === 0 && $e[4] === 1)
+                    || ($e[0] === 'scroll' && !$this->input->mouseInside && ($e[5] ?? true));
+            }
+            // A quiet animation or a scroll-only batch can keep the description.
+            // Only extend this to an isolated touch boundary, never a complete tap.
+            if ($this->touch && $this->touchMode && ($e[0] === 'scrollEnd' || $e[0] === 'down' && $e[3] === 0)) {
+                $this->allowsLazyReuse = count($events) === 1;
+                if ($this->frameCounters !== null) {
+                    if ($e[0] === 'down') {
+                        $this->frameCounters->touchDowns++;
+                    } else {
+                        $this->frameCounters->scrollEnds++;
+                    }
+                }
+            } elseif ($e[0] !== 'scroll') {
+                $this->allowsLazyReuse = false;
+            }
             if (in_array($e[0], ['down', 'up', 'drag', 'scroll', 'magnify', 'pressure'], true)) {
                 $pt = [(float) $e[1], (float) $e[2]];
                 $this->memoPoints[] = $pt;
@@ -106,13 +132,18 @@ trait RuntimeMemo
         }
         $this->memoPointer = $pointer;
         // What only the nodes it names show (the focus and its ring, the press), apart from what every node may read.
+        $press = $this->pointerPress['id'] ?? null;
         $local = [
             $this->focus,
             $this->focusVisible,
-            $this->pointerPress['id'] ?? null,
+            $press,
             $this->pointerPress['down'] ?? null,
             // Remember the old target too: it may be inert by the next frame.
             $this->focus !== null && !$this->focusVisible && isset($this->targets[$this->focus]),
+            // A gap between controls can hit the router's page itself.
+            // Its descendants still see the real press and exit points.
+            $this->touch && $this->touchMode && $press !== null && isset($this->targets[$press])
+                && !isset($this->clickable[$press]) && !isset($this->inputs[$press]) && !isset($this->draggables[$press]),
         ];
         $global = [
             $this->tip,
@@ -147,16 +178,19 @@ trait RuntimeMemo
             $this->reactiveTouched[array_key_first($this->pinchSamples)] = true;
         }
         if (!$this->reactiveStale && $local !== $last[0]) { // the focus or the press moved: the nodes it left and the ones it went to
-            foreach ([$last[0], $local] as [$focus, , $press, , $page]) {
+            foreach ([$last[0], $local] as [$focus, , $press, , $page, $pagePress]) {
                 if ($focus) {
                     // A router parks focus on the page, not its rows. Memos
                     // containing the page must still see focusWithin change.
                     $this->reactiveTouched[$focus] = !$page || ($this->reactiveTouched[$focus] ?? false);
                 }
                 if ($press) {
-                    $this->reactiveTouched[$press] = true;
+                    $this->reactiveTouched[$press] = !$pagePress || ($this->reactiveTouched[$press] ?? false);
                 }
             }
+        }
+        if ($last === null || $this->focus !== $last[0][0] || $this->focusVisible !== $last[0][1]) {
+            $this->tapNeutral = false;
         }
         $this->memoSeen = $seen;
     }
@@ -378,6 +412,8 @@ trait RuntimeMemo
         }
         $sameFrame = $m['frame'] === $this->frameNumber;
         if ($m['interactive'] ?? true) {
+            $passive = $this->tapNeutral && ($this->scopes[$id]->tapOnly ?? false)
+                && !($m['scrollInput'] ?? true) && $this->activated === null && $this->clicks === [];
             // A tap can push on a later pass of this very frame. Rows already
             // placed on the outgoing page no longer take input. Still refresh
             // the control whose focus Router::show cleared during this build.
@@ -385,11 +421,11 @@ trait RuntimeMemo
                 ($this->pass !== 0 && !($inert && $sameFrame))
                 || ($inert && ($old = $this->memoSeen[0][0] ?? null) !== null && isset($m['ids'][$old]))
                 || $this->reactiveStale
-                || $this->reactiveTouched !== [] && $this->touchedByFocus($id, $m['ids'])
+                || !$passive && $this->reactiveTouched !== [] && $this->touchedByFocus($id, $m['ids'])
             ) {
                 return null;
             }
-            if ($m['area'] !== null) {
+            if (!$passive && $m['area'] !== null) {
                 [$x0, $y0, $x1, $y1] = $m['area'];
                 // Scroll containers, editors and custom handlers still receive
                 // the origin. With a live pointer keep the usual hover rules.
@@ -726,7 +762,7 @@ trait RuntimeMemo
 
     // Everything except the three boxes is independent of the row's position.
     // Unknown registrations, transforms, editors and nested clips from scroll
-    // views must take the full path, as must nested memos with their own areas.
+    // views must take the full path. Nested areas follow their own member ids.
     private const MOVABLE_ADDS = [
         'rects' => true, 'visible' => true, 'shown' => true, 'parents' => true,
         'hitTestables' => true, 'order' => true, 'clippedBy' => true, 'clipAxes' => true,
@@ -745,7 +781,7 @@ trait RuntimeMemo
             if (
                 !$this->touch || !$this->wheeled || $this->memoPointer !== null || $this->input->mouseInside
                 || $this->touchMenu !== null || $this->pass !== 0 || $clip === null
-                || $r['cursor'] !== null || $r['inner'] !== []
+                || $r['cursor'] !== null
                 || $this->uses !== [] || $this->trans !== []
             ) {
                 return false;
@@ -758,12 +794,17 @@ trait RuntimeMemo
                 // delta. Capture them once again when the row comes to rest.
                 unset($r['adds']['rects'], $r['adds']['visible'], $r['adds']['shown']);
                 unset($this->memos[$n->id]['paint']);
+                // A retained parent owns the whole move. Its children may
+                // later be reused on their own, but never at the old clip.
+                foreach ($r['inner'] as $id) {
+                    unset($this->memos[$id]['rec'], $this->memos[$id]['paint']);
+                }
                 $r['moving'] = true;
             }
             $r['x'] = $n->x;
             $r['y'] = $n->y;
             $this->memos[$n->id]['rec'] = $r;
-            $this->recordMoved($n, $clip);
+            $this->setInk($n, $clip);
             if ($this->frameCounters !== null) {
                 $this->frameCounters->movedNodes += $r['nodes'];
             }
@@ -811,6 +852,9 @@ trait RuntimeMemo
         foreach ($r['inner'] as $id) {
             if (isset($this->memos[$id])) {
                 $this->memos[$id]['frame'] = $this->frameNumber;
+                if ($moved) {
+                    $this->memoRecorded($this->memos[$id]['node'], null);
+                }
             }
         }
         return true;
@@ -924,18 +968,33 @@ trait RuntimeMemo
         unset($this->memos[$id]);
     }
 
+    // Budget one standard Zend heap chunk per window across all previous
+    // pages. Builder growth is an estimate, not a limit on native resources.
+    private const HISTORY_DESCRIPTION_BYTES = 2 * 1024 * 1024;
+
     /** Lets the memos no frame placed go, after the frame is recorded. */
     private function memoSweep(): void
     {
         foreach ($this->memos as $id => $m) {
             if ($m['frame'] < $this->frameNumber) {
-                unset($this->memos[$id], $this->scopes[$id]);
+                unset($this->memos[$id]);
             }
         }
-        // Animation, deadlines, or a discarded memo can leave a mounted scope with
-        // no cache entry. Release it when its node leaves the recorded tree too.
-        foreach ($this->scopes as $id => $_) {
-            if (!isset($this->rects[$id]) && !isset($this->memos[$id])) {
+        // A slide back can reuse a lazy description, never the old nodes,
+        // hit targets or tasks. Discard it once the page is no longer next.
+        $remaining = self::HISTORY_DESCRIPTION_BYTES;
+        foreach ($this->scopes as $id => $scope) {
+            if (isset($this->rects[$id]) || isset($this->memos[$id])) {
+                continue;
+            }
+            if ($scope->lazyBody !== null && !$scope->dirty
+                && $this->keptAlive($id, previous: true)
+                && $scope->lazyBody[0]->get() !== null
+                && $scope->lazyBody[4] > 0 && $scope->lazyBody[4] <= $remaining
+                && \MyPHP\App::memoryPressure() === \MyPHP\MemoryPressure::Normal) {
+                $remaining -= $scope->lazyBody[4];
+                $scope->park();
+            } else {
                 unset($this->scopes[$id]);
             }
         }

@@ -44,8 +44,18 @@ affected action **before** changing code. Skip profiling for routine work.
 - Check `myphp version` and `myphp profile --help`. Prefer existing evidence:
   `myphp profile --diagnose report.json` accepts a single-session profile.
   For scroll stutter use `myphp profile --frames --budget-ms 8.333 scroll.log`
-  (120 Hz example). Compare `workload.scrollFirstTwo` with `scrollLater`,
-  including `nodesBuilt`, `recordNs` and `imageLevelNs`. Avoid app-side caches.
+  (120 Hz example). Compare `workload.touchDown`, `scrollFirst` (part of `scrollFirstTwo`), `scrollLater` and `scrollEnd`,
+  including `nodesBuilt`, `recordNs` and `imageLevelNs`. Compare `imageLevels`
+  at the same display scale and separate cache hits. Compare `threadCpuNs`
+  (if present) with `drawNs` on the same frame. For navigation compare
+  `slideForward` and `slideBack`, separating first mount from repeated
+  builds (`lazyBodiesReused`, `nodesBuilt`). Compare `buildImageDecodeNs`
+  within `buildNs` on the first and second visit. Check `paintImageRestoreNs`
+  on the first visible draw; it can overlap `imageLevelNs`. For queued images
+  compare `imageStartNs`, `imageAdvanceNs` and `imageJoinNs` across the slide.
+  On iOS `imageAdvanceNs` is not worker time; compare the full slide.
+  On Android distinguish a smaller variant after a larger decode from first use.
+  Avoid app-side caches.
 - For trusted native desktop scenarios, see `myphp replay --help` and use
   `myphp replay --diagnostics --out NEW_DIR scenario.json .` only with
   disposable data. It repeats real actions. For phone development builds,

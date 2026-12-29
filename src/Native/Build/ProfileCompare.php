@@ -115,9 +115,14 @@ final class ProfileCompare
             foreach (['samples', 'overBudget'] as $key) {
                 $metrics["$name.$key"] = self::delta($before[$key], $after[$key]);
             }
-            foreach (['p50', 'p95'] as $rank) {
-                foreach ($before[$rank] as $key => $value) {
-                    $metrics["$name.$rank.$key"] = self::delta($value, $after[$rank][$key]);
+            if (isset($before['gpu'], $after['gpu'])) {
+                foreach (['samples', 'overBudget', 'p50Ns', 'p95Ns', 'p99Ns'] as $key) {
+                    $metrics["$name.gpu.$key"] = self::delta($before['gpu'][$key], $after['gpu'][$key]);
+                }
+            }
+            foreach (['p50', 'p95', 'p99'] as $rank) {
+                foreach ($before[$rank] + $after[$rank] as $key => $_) {
+                    $metrics["$name.$rank.$key"] = self::delta($before[$rank][$key] ?? null, $after[$rank][$key] ?? null);
                 }
             }
         }

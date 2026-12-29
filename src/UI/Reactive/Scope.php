@@ -16,19 +16,25 @@ final class Scope
 {
     public int $version = 0;
     public bool $dirty = true;
-    /** @internal Only a Computed rendering a lazy stack retains a view description across scroll inputs. */
+    /** @internal Only the first remount may consume the hidden page description. */
+    public bool $parked = false;
+    /** @internal Lazy row made entirely of passive views and plain button labels. */
+    public bool $tapOnly = false;
+    /** @internal Only a Computed rendering a lazy stack retains a view description across frames. */
     public bool $buildingBody = false, $lazyRows = false, $capturesReference = false;
-    /** @internal [weak builder, version, environment, view] */
+    /** @internal [weak builder, version, environment, view, estimated PHP heap growth] */
     public ?array $lazyBody = null;
     /** @var ?WeakReference<Runtime> */
     private ?WeakReference $runtime;
     /** @var ?WeakReference<self> */
     private ?WeakReference $parent = null;
+    /** @internal Weak view, weak state, public property names and source generations of a state-only root. */
+    public ?array $rootBinding = null;
     private ?string $closureKey = null;
     /** @var list<array{0: WeakReference<object>, 1: string}>|null */
     private ?array $targets = null;
-    /** @var list<array{0: WeakReference<object>, 1: string, 2: mixed}> */
-    private array $plainDeps = [];
+    /** @var array<int, mixed> Last values by target index; do not rebuild a triple per property per pass. */
+    private array $plainValues = [];
 
     public function __construct(?Runtime $runtime = null)
     {
@@ -51,8 +57,12 @@ final class Scope
     /** @param list<array{0: WeakReference<object>, 1: string}> $targets @internal */
     public function setTargets(string $key, array $targets): void
     {
+        $this->rootBinding = null;
+        $this->parked = false;
+        $this->lazyBody = null; // New dependency targets, including a hot reload at the same site.
         $this->closureKey = $key;
         $this->targets = $targets;
+        $this->plainValues = [];
     }
 
     /** @return list<array{0: WeakReference<object>, 1: string}> @internal */
@@ -64,12 +74,12 @@ final class Scope
     /** Snapshots the current values of all plain properties this scope depends on. @internal */
     public function snapshotPlain(): void
     {
-        $this->plainDeps = [];
-        foreach ($this->targets ?? [] as [$ref, $prop]) {
+        $this->plainValues = [];
+        foreach ($this->targets ?? [] as $i => [$ref, $prop]) {
             $obj = $ref->get();
             if ($obj !== null) {
                 $val = Observer::snapshot($obj->$prop ?? null);
-                $this->plainDeps[] = [$ref, $prop, $val];
+                $this->plainValues[$i] = $val;
                 Observer::watchPlain($obj, $prop, $val);
             }
         }
@@ -81,7 +91,8 @@ final class Scope
         if ($this->dirty) {
             return false;
         }
-        foreach ($this->plainDeps as [$ref, $prop, $was]) {
+        foreach ($this->plainValues as $i => $was) {
+            [$ref, $prop] = $this->targets[$i];
             $obj = $ref->get();
             if ($obj !== null && Observer::snapshot($obj->$prop ?? null) !== $was) {
                 $this->changed($prop);
@@ -101,12 +112,23 @@ final class Scope
         }
     }
 
+    /** Keep dependency evidence, but never wake a window for a hidden page. @internal */
+    public function park(): void
+    {
+        $this->parent = null;
+        $this->parked = true;
+    }
+
     /** Marks this scope (and its ancestor chain) dirty and wakes its owning window's runtime. */
     public function invalidate(): void
     {
         if (!$this->dirty) {
             $this->dirty = true;
             $this->version++;
+        }
+        if ($this->parked) {
+            $this->lazyBody = null;
+            return;
         }
         $this->parent?->get()?->invalidate();
         $this->runtime?->get()?->invalidate();
@@ -116,5 +138,6 @@ final class Scope
     public function begin(): void
     {
         $this->dirty = false;
+        $this->tapOnly = false;
     }
 }

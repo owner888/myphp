@@ -16,7 +16,8 @@ use RuntimeException;
  * thread. An NSOperationQueue's thread makes the CIImage, which reads
  * the file, and renders it into the pixels, which decodes it; the main
  * thread only builds the two NSInvocations and the scaling, a fraction of
- * a millisecond, and no PHP runs elsewhere. In a fiber (App::go) the
+ * a millisecond. For a pre-sized iOS slide, one native operation does
+ * both steps. No PHP runs elsewhere. In a fiber (App::go) the
  * decoding waits letting the app run; outside one it blocks until done.
  */
 final class CoreImage
@@ -52,20 +53,108 @@ final class CoreImage
      */
     public static function decode(string $bytes, int $max): array
     {
+        return self::start($bytes, $max)->finish();
+    }
+
+    /** @var ?array{w: int, h: int, pix: FFI\CData, addr: int} */
+    private ?array $pixels = null;
+
+    /** @param ?array{w:int,h:int} $target Known only for a single-operation iOS slide. */
+    private function __construct(private ?FFI\CData $operation, private readonly int $max, private readonly ?array $target) {}
+
+    private function __clone() {}
+
+    /** Start rendering only once the native decoder is ready. True when the bitmap is ready. @internal */
+    public function advance(): bool
+    {
+        if (!ObjC::msg('b:', $this->operation, 'isFinished')) {
+            return false;
+        }
+        if ($this->target === null && $this->pixels === null) {
+            $this->render();
+            return false;
+        }
+        return true;
+    }
+
+    public function __destruct()
+    {
+        if ($this->operation !== null) {
+            if ($this->target !== null) {
+                ObjC::msg('v:', $this->operation, 'cancel');
+            } elseif ($this->pixels !== null) {
+                // A native render still owns the write side of the buffer.
+                ObjC::msg('v:', $this->operation, 'waitUntilFinished');
+                Mem::free($this->pixels['pix']);
+            }
+            ObjC::msg('v:', $this->operation, 'release');
+        }
+    }
+
+    /**
+     * @internal The queue owns the input until it finishes, even if the page closes.
+     * @param ?array{w:int,h:int} $target Checked downscaled size of a VP8L slide on iOS.
+     */
+    public static function start(string $bytes, int $max, ?array $target = null): self
+    {
         self::boot();
-        // On the queue: the CIImage of the bytes, upright.
-        $pool = ObjC::msg('p:', ObjC::alloc('NSAutoreleasePool'), 'init'); // drained before each wait: a fiber's wait is no scope of the main thread's pools
-        $data = ObjC::msg('p:sL', ObjC::cls('NSData'), 'dataWithBytes:length:', $bytes, strlen($bytes));
-        $options = ObjC::msg(
-            'p:pp',
-            ObjC::cls('NSDictionary'),
-            'dictionaryWithObject:forKey:',
-            ObjC::msg('p:b', ObjC::cls('NSNumber'), 'numberWithBool:', true),
-            self::$orientKey,
-        );
-        $made = self::run(ObjC::cls('CIImage'), 'imageWithData:options:', [2 => ['p', $data], 3 => ['p', $options]]);
-        ObjC::msg('v:', $pool, 'drain');
-        self::wait($made);
+        $pool = ObjC::msg('p:', ObjC::alloc('NSAutoreleasePool'), 'init');
+        try {
+            $data = ObjC::msg('p:sL', ObjC::cls('NSData'), 'dataWithBytes:length:', $bytes, strlen($bytes));
+            if ($target !== null) {
+                $op = ObjC::msg(
+                    'p:pppLL', ObjC::alloc('MyPHPImageOperation'), 'initWithData:context:colorSpace:width:height:',
+                    $data, self::$context, ObjC::$c->cast('void*', self::$colorSpace), $target['w'], $target['h'],
+                );
+                ObjC::msg('v:p', self::$queue, 'addOperation:', $op);
+            } else {
+                $options = ObjC::msg(
+                    'p:pp',
+                    ObjC::cls('NSDictionary'),
+                    'dictionaryWithObject:forKey:',
+                    ObjC::msg('p:b', ObjC::cls('NSNumber'), 'numberWithBool:', true),
+                    self::$orientKey,
+                );
+                $op = self::run(ObjC::cls('CIImage'), 'imageWithData:options:', [2 => ['p', $data], 3 => ['p', $options]]);
+            }
+            return new self($op, $max, $target);
+        } finally {
+            ObjC::msg('v:', $pool, 'drain');
+        }
+    }
+
+    /** @internal Transfers the completed bitmap exactly once. */
+    public function finish(): array
+    {
+        if ($this->operation === null) {
+            throw new RuntimeException('image operation already consumed');
+        }
+        if ($this->target === null && $this->pixels === null) {
+            self::wait($this->operation);
+            $this->render();
+        }
+        self::wait($this->operation);
+        $op = $this->operation;
+        $this->operation = null;
+        if ($this->target !== null) {
+            $pix = ObjC::msg('p:', $op, 'takePixels');
+            ObjC::msg('v:', $op, 'release');
+            if ($pix === null) {
+                throw new RuntimeException('not an image ImageIO can read');
+            }
+            return $this->target + ['pix' => $pix, 'addr' => Mem::addr($pix)];
+        }
+        ObjC::msg('v:', $op, 'release');
+        $pixels = $this->pixels;
+        $this->pixels = null;
+        return $pixels;
+    }
+
+    private function render(): void
+    {
+        $max = $this->max;
+        $made = $this->operation;
+        $this->operation = null;
         $pool = ObjC::msg('p:', ObjC::alloc('NSAutoreleasePool'), 'init');
         $image = ObjC::msg('p:', $made, 'result');
         if ($image === null) {
@@ -112,9 +201,8 @@ final class CoreImage
             7 => ['L', self::$colorSpace],
         ]);
         ObjC::msg('v:', $pool, 'drain');
-        self::wait($rendered);
-        ObjC::msg('v:', $rendered, 'release');
-        return ['w' => $w, 'h' => $h, 'pix' => $pix, 'addr' => $addr];
+        $this->operation = $rendered;
+        $this->pixels = ['w' => $w, 'h' => $h, 'pix' => $pix, 'addr' => $addr];
     }
 
     /**

@@ -40,6 +40,7 @@ final class ImageIO
                 void* CGImageSourceCreateWithData(void*, void*);
                 void* CGImageSourceCreateImageAtIndex(void*, unsigned long, void*);
                 unsigned long CGImageSourceGetCount(void*);
+                int CGImageSourceGetStatusAtIndex(void*, unsigned long);
                 unsigned long CGImageGetWidth(void*);
                 unsigned long CGImageGetHeight(void*);
                 void  CGImageRelease(void*);
@@ -129,6 +130,27 @@ final class ImageIO
         Mem::copy($addr, Mem::addr($c->CGBitmapContextGetData($ctx)), $w * $h * 4);
         $c->CGContextRelease($ctx);
         return ['w' => $w, 'h' => $h, 'pix' => $pix, 'addr' => $addr];
+    }
+
+    /** @internal Validate the still image and read its size without drawing it. No orientation metadata allowed. */
+    public static function stillSize(string $bytes): ?array
+    {
+        $c = self::c();
+        [$source, $count] = self::openFrames($bytes);
+        try {
+            $im = $count === 1 ? $c->CGImageSourceCreateImageAtIndex($source, 0, null) : null;
+            if ($im === null) {
+                return null;
+            }
+            try {
+                return $c->CGImageSourceGetStatusAtIndex($source, 0) === 0 // kCGImageStatusComplete
+                    ? [$c->CGImageGetWidth($im), $c->CGImageGetHeight($im)] : null;
+            } finally {
+                $c->CGImageRelease($im);
+            }
+        } finally {
+            self::closeFrames($source);
+        }
     }
 
     /** The image source of an animated image's $bytes, and how many frames it has (UI\GifDecoder); release it with closeFrames(). @return array{0: CData, 1: int} */

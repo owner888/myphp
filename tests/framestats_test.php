@@ -64,3 +64,15 @@ $f->begin(0);
 same(null, $f->end(8, 0, 'Metal'), 'a fast frame logs nothing');
 same([], $logged, 'nothing logged');
 FrameStats::$log = null;
+
+$f->begin(0, true);
+usleep(10_000);
+$sample = $f->sample(0, 0);
+if (in_array(PHP_OS_FAMILY, ['Darwin', 'Linux'], true)) {
+    check(isset($sample['threadCpuNs']) && $sample['threadCpuNs'] >= 0
+        && $sample['threadCpuNs'] < $sample['drawNs'], 'thread CPU excludes a sleep during the draw');
+} else {
+    check(!isset($sample['threadCpuNs']), 'no invented time on platforms without a thread clock');
+}
+$f->begin(0);
+check(!isset($f->sample(0, 0)['threadCpuNs']), 'ordinary frame stats do not sample a thread clock');
