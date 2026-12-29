@@ -1,5 +1,7 @@
 # Overlays, sheets, alerts and popovers
 
+`$env->prefersAuxiliaryWindow()` is a MyPHP presentation preference, not a SwiftUI API or a check for multiple scenes. Desktop windows prefer a separate utility window. In a size-class environment use a sheet, even on a wide tablet with a pointer. Use the preference when opening, not to move a live sheet during resize. Only open a window if the host supplies one.
+
 Declarative views present overlays above the window's content with `->sheet()`, `->fullScreenCover()`, `->popover()`, `->alert()`, `->confirmationDialog()`, `->contextMenu()`, `->help()`, and `->toast()`.
 
 ```php

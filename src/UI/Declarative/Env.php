@@ -114,6 +114,12 @@ final class Env
         return $env;
     }
 
+    /** MyPHP extension: a desktop utility window rather than a sheet, independent of pointer presence. */
+    public function prefersAuxiliaryWindow(): bool
+    {
+        return $this->horizontalSizeClass === null && $this->verticalSizeClass === null;
+    }
+
     /** MyPHP extension: whether the split uses a stack, independent of column visibility. */
     public function navigationSplitViewCollapsed(): bool
     {

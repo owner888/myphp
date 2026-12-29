@@ -119,7 +119,9 @@ Opt in to reviewed HTTPS redirects on isolated iOS host loads with `PageOptions:
 
 iOS [message dialogs](docs/native.md) now preserve cancel and destructive action styles and safe preferred actions. Repackage with the matching iOS host.
 
-`onScrollGeometryChange` reports offsets including gaps for a virtual stack. Short [lazy lists](docs/ui/scroll.md) budget rows by their own measured height even in a tall window.
+`onScrollGeometryChange` reports offsets including gaps for a virtual stack. See [auxiliary presentation](docs/ui/overlays.md) for window versus sheet preferences.
+
+Short [lazy lists](docs/ui/scroll.md) budget rows by their own measured height even in a tall window.
 During [touch scrolling](docs/ui/performance.md#scrollable-list-pitfalls), unchanged button rows can move without rebuilding at the finger's starting point. Repeated text and card shadows can reuse drawing work automatically. For stutter, use [the scroll workload report](docs/cli.md#slow-scrolling-and-first-image-paint) to separate early input, retained rows and image work.
 
 Pass only `value:` to `->draggable()` to keep a drag inside one window. On touch, swipe to scroll or hold briefly before dragging.
@@ -809,7 +811,7 @@ Android 支持按可见矩形裁剪、同步 Activity 生命周期及键盘焦�
 | Android（v1.147–v1.158、v1.172）：NDK 交叉编译 libphp，C 启动器加薄 Java 壳，GLES 3 渲染，系统排版（`TextRunShaper`），触摸与惯性滑动，输入法，生命周期与 EGL 保留，系统服务，内嵌 WebView 与 IPC 桥，`myphp build -platform android/arm64`（aapt2/d8/apksigner，不用 Gradle；16 KB 对齐），120 Hz VSync 与字形缓存 | 可用（`myphp run -d android`） |
 | iOS（v1.159–v1.169）：Metal 与 CoreText，MTKView 与 CADisplayLink，触摸与安全区，软键盘，UIAlertController，SF Symbols，本地通知，Network.framework，跟随系统的深浅模式，Keychain，深链接，Taptic Engine，模拟器 | 可用（`myphp run -d ios`） |
 | [手机多媒体](docs/mobile.md#camera-and-media)：系统 MP4/HLS 与网络音频、麦克风 PCM 与 M4A、拍照、连续导航背景、[可设图标大小和圆底的标签栏动作](docs/ui/tabs.md)和 [iOS 原生扩展](docs/ios.md#native-app-code)。 | v1.219，真机待验 |
-| [界面修复](docs/ui/overlays.md)：弹层内容可铺满、导航页面生命周期回调、无边框多行输入、普通字重文字透明度与 Markdown 字重。 | v1.219.2 |
+| [界面修复](docs/ui/overlays.md)：辅助窗口与 Sheet 偏好、弹层内容可铺满、导航页面生命周期回调、无边框多行输入、普通字重文字透明度与 Markdown 字重。 | v1.219.2 |
 | [拦截导航返回](docs/ui/navigation.md#back-and-forward)、[手机相册选图压缩](docs/mobile.md#camera-and-media)与 [iOS 媒体播放模式](docs/audio.md)。 | v1.220 |
 | [Composer SDK](docs/cli.md#install) 附带完整测试、示例和公开指南；打包后的应用直接加载内置框架，无须再带一份 SDK。[全局升级](docs/cli.md#myphp-upgrade) 支持自动跨大版本，并核实实际安装版本。 | v2.0.2 |
 | [公式排版](docs/ui/markdown.md)、[渐变文字](docs/ui/text.md)、[画布渐变与线帽](docs/ui/drawing.md)、[图片加载状态与重试](docs/ui/image.md)、Android 图标、手机布局修复及[定时截图与 JIT 开关](docs/cli.md#myphp-screenshot)。 | v2.0.1 |

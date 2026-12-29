@@ -4,6 +4,10 @@ Companion to AGENTS.md: the reasoning behind its rules, with the numbers. Histor
 
 The planned real-device frame profiler is tracked in the [device performance handoff](device-performance-handoff.md): reuse existing phase timers and device logs, but do not mistake CPU submission for GPU presentation.
 
+## Auxiliary presentation (UI-PRESENT-01)
+
+SwiftUI openSettings is a scene action; it does not choose an arbitrary utility window on every platform. Keep a MyPHP-specific preference derived from existing size-class traits. Opening, target validation, focus and lifetime belong to the host. No pointer-dependent presentation switch.
+
 ## Lazy stack geometry (UI-SCROLL-04)
 
 The direct stack hands its ListState to ScrollView instead of using ScrollState. Report content offset using the measured mean height plus the actual gap, excluding the final gap from total content size. Constant time, no row materialization or change to thumb tracking. Variable heights are estimates.
