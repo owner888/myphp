@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\UI;
 
 use Closure;
+use WeakReference;
 
 /**
  * A virtualized list's place among its rows, kept by the app: the anchor
@@ -110,9 +111,11 @@ final class ListState implements Scrollable
         $this->cells = new ColumnRange();
     }
 
-    /** The list built with this state in a pass of a context, the focus owner, and the pass. */
-    private ?Node $owner = null;
-    private ?Context $ownerContext = null;
+    // The tree owns the list state. Neither a hidden list nor a discarded pass should keep that tree.
+    /** @var ?WeakReference<Node> */
+    private ?WeakReference $owner = null;
+    /** @var ?WeakReference<Context> */
+    private ?WeakReference $ownerContext = null;
     private int $ownerPass = -1;
 
     /** Notes the list Context::list builds with this state in this pass of $c. @internal */
@@ -121,7 +124,8 @@ final class ListState implements Scrollable
         if ($this->current($c) !== null) {
             throw new \LogicException('a ListState shown by two lists'); // the place, the heights and the choice are one list's
         }
-        [$this->owner, $this->ownerContext] = [$n, $c];
+        $this->owner = WeakReference::create($n);
+        $this->ownerContext = WeakReference::create($c);
         $this->ownerPass = $c->runtime === null ? -1 : ($c->runtime->frameNumber * 8) + $c->runtime->pass;
     }
 
@@ -129,9 +133,10 @@ final class ListState implements Scrollable
     private function current(Context $c): ?Node
     {
         $rt = $c->runtime;
-        return $rt !== null && $this->ownerContext === $c && $this->ownerPass === (($rt->frameNumber * 8) + $rt->pass)
-            ? $this->owner
-            : null;
+        if ($rt === null || $this->ownerContext?->get() !== $c) {
+            return null;
+        }
+        return $this->ownerPass === (($rt->frameNumber * 8) + $rt->pass) ? $this->owner?->get() : null;
     }
 
     /** Whether the list, table or outline using this state has the keyboard focus; false when it was not built in the current pass of $c, as when hidden. Call it after building the list, or while building its rows. */

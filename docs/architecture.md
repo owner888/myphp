@@ -4,6 +4,10 @@ Companion to AGENTS.md: the reasoning behind its rules, with the numbers. Histor
 
 The planned real-device frame profiler is tracked in the [device performance handoff](device-performance-handoff.md): reuse existing phase timers and device logs, but do not mistake CPU submission for GPU presentation.
 
+## Keep list focus ownership weak (UI-LIST-LIFE)
+
+A list node holds its ListState. Its reverse focus lookup must not own either that node or the layout context: even after Runtime detaches a node, a hidden list can otherwise retain a whole old tree, and a discarded state can leave it to cyclic GC. Keep both handles weak and retain the same pass and context checks. The displayed tree owns the current node. Drag selection treats an expired context as no active hold. No API or collection policy change.
+
 ## Discard uncached intermediate passes (UI-MEMO-LIFE)
 
 Runtime::detach skips nodes marked placed in this frame because a retained subtree may be reused by the next pass. Both explicit and reactive builders marked even a rejected cache entry as placed. If a tap or a geometry change requested another pass, the rejected node still referenced its original Context, which held the discarded root. Mark only successful cache entries; hits still use the keeper context. Weak references must expire after the replacement pass without forcing collection. No API, cache policy or runtime binary change; repackage PHP sources.

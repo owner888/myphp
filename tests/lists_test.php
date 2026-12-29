@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace MyPHP\Tests;
 
 use MyPHP\UI\{Context, Key, ListState, Selection};
+use WeakReference;
 
 // Rows added and removed above: the same items stay where they show, each row's state with its item.
 $ids = range(1000, 1199);
@@ -267,6 +268,30 @@ $h->frame();
 $h->frame();
 $h->shortcut('k', Key::COMMAND);
 check(!$asked && $rowFocused && $listKeys === 2 && $windowKeys === 1, 'the list back takes the focus and its shortcut');
+
+// A hidden list may retain its selection, never the previous layout, even without a GC sweep.
+(static function (): void {
+    $state = new ListState();
+    $show = true;
+    $h = new Headless(
+        static function (Context $c) use ($state, &$show, &$node, &$context): void {
+            if ($show) {
+                $context = WeakReference::create($c);
+                $node = WeakReference::create($c->list($state, 3, static fn(int $i) => $c->text("Item $i")));
+            } else {
+                $c->text('Hidden');
+            }
+        },
+        300,
+        400,
+    );
+    $h->frame();
+    check($context->get() !== null && $node->get() !== null, 'visible list belongs to the current layout');
+    $show = false;
+    $h->frame();
+    check($context->get() === null, 'hidden list releases its old context');
+    check($node->get() === null, 'hidden list releases its old node');
+})();
 
 // Without rows, what the list shows instead; one state shows one list.
 $n = 0;
