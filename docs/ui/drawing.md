@@ -1,5 +1,7 @@
 # Drawing and Canvas
 
+`NoiseTexture()` reuses an active Chromium renderer when present. Drawing a texture never loads the browser plugin; other hosts keep the cached local tile.
+
 Nested `clipShape` keeps the inner round mask when its arcs fit within the outer clip, including concentric circles and inset rounded images. Intersecting outlines still use the outer mask; this is not general mask intersection.
 
 A `Canvas` in a reused row can resolve system colors and gradients without keeping an earlier `NavigationStack` page alive. The row still retains your renderer, so capture only the inputs it needs. Do not store the `GraphicsContext` or painter after the draw returns.

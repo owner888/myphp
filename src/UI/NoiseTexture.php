@@ -21,7 +21,7 @@ final class NoiseTexture
         }
         $n = self::SIZE[$kind] ?? throw new InvalidArgumentException('Unknown noise texture: ' . $kind);
         if (
-            class_exists(\MyPHP\Plugins\Chromium\Runtime::class)
+            class_exists(\MyPHP\Plugins\Chromium\Runtime::class, false)
             && method_exists(\MyPHP\Plugins\Chromium\Runtime::class, 'generateNoiseTile')
             && ($native = \MyPHP\Plugins\Chromium\Runtime::generateNoiseTile($kind, $n)) !== null
         ) {
