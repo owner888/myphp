@@ -76,7 +76,7 @@ Use the gesture value, not a hover coordinate, to finish a drag.
 
 ## Focus management
 
-On iOS, dismissing the editor and releasing input focus still synchronizes the document and keyboard traits, without refreshing a keyboard that is already on its way out. Switching directly between fields still updates secure entry and content type. Repackage the launcher for this fix; hot reload cannot replace it.
+On iOS, dismissing the editor and releasing input focus still synchronizes the document and keyboard traits. The launcher skips the redundant trait refresh but keeps the final refresh when the input document switches off. Switching directly between fields still updates secure entry and content type. Repackage the launcher for this fix; hot reload cannot replace it.
 
 - **`->defaultFocus()`** gives a control the initial keyboard focus when the window or sheet opens.
 - **`->focused($app->isFieldFocused)`** binds a `bool` property to whether the control currently holds keyboard focus; setting the property to `true` moves focus to it, and setting it to `false` explicitly resigns its own focus. On macOS, an explicit native focus request makes the native content view the AppKit first responder, even after an embedded WebView has been hidden. Ordinary redraws do not steal focus from the page. When a field represents a different editable item, key it by that item's ID so a new view can request focus even if the binding was already true.

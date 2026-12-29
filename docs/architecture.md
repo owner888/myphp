@@ -4,6 +4,10 @@ Companion to AGENTS.md: the reasoning behind its rules, with the numbers. Histor
 
 The planned real-device frame profiler is tracked in the [device performance handoff](device-performance-handoff.md): reuse existing phase timers and device logs, but do not mistake CPU submission for GPU presentation.
 
+## Preserve the outgoing document transition (IOS-INPUT-DOC-END)
+
+Refine IOS-INPUT-HIDE. Skipping both outgoing refreshes reduced short-run work but increased the CoreAnimation dirty category by 6.64 MB in a 26-pass tablet integration run with Home/return. Short controls reproduced an extra 294,912 B per return relative to the old build. Retain the traits guard only: `takeDocument:` still reloads input views when the document actually changes from on to off under first responder. The one-refresh diagnostic control returned to the earlier range; it does not establish which UIKit objects account for the change. Repackage the launcher, not the PHP runtime.
+
 ## Do not reload a keyboard already leaving (IOS-INPUT-HIDE)
 
 Window sends changes to the traits and document before synchronizing keyboard visibility. Their main-queue blocks can run after the same turn has cleared wants_keyboard, but before endEditing actually removes first responder. Keep updating the fields and selection, including secure state. Only refresh input views or recycle the active responder while that host still requests a keyboard. Continue to respect marked text, input acknowledgements and direct transitions between focused fields. No private UIKit selector or timer. Repackage the launcher without rebuilding PHP.

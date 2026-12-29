@@ -33,7 +33,7 @@ static BOOL fixture_keyboard_refresh(void) {
         while (!done && CFAbsoluteTimeGetCurrent() < deadline) CFRunLoopRunInMode(kCFRunLoopDefaultMode, .01, true);
         passed &= done && host->doc_on == on && view.doc.length == (on ? 3 : 0)
             && host->keyboard_type == (on ? UIKeyboardTypeURL : UIKeyboardTypeDefault)
-            && (on ? view.refreshes > 0 : view.refreshes == 0);
+            && view.refreshes == (on ? 2 : 1);
         NSLog(@"Keyboard fixture: requested=%d refreshes=%d", on, view.refreshes);
     }
     host->view = nil;
@@ -298,7 +298,7 @@ int main(void) { @autoreleasepool {
         g_webviews = nil;
         NSLog(@"PASS: retired page messages, survivor order and late rejection");
     }
-    if (!fixture_keyboard_refresh()) { NSLog(@"FAIL: keyboard refresh after dismissal or stale input state"); return 1; }
+    if (!fixture_keyboard_refresh()) { NSLog(@"FAIL: duplicate keyboard refresh or stale input state"); return 1; }
     // App::whenReady waits for a view: a viewless Embed is a background
     // launch. Supply an offscreen view without changing production readiness.
     current_host()->view = [[MTKView alloc] initWithFrame:CGRectMake(0, 0, 640, 480) device:MTLCreateSystemDefaultDevice()];

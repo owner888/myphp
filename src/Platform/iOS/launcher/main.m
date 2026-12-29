@@ -2197,8 +2197,8 @@ void myphp_ios_set_text_traits(int keyboard, int return_key, int autocapitalizat
         host->secure_entry = secure != 0;
         host->content_type = type;
         host->autocorrection = (UITextAutocorrectionType)autocorrection;
-        // A hide queued in this turn clears wants_keyboard synchronously. Keep the new
-        // traits, but do not restart or reload a keyboard already being dismissed.
+        // A hide queued in this turn clears wants_keyboard synchronously. Keep the
+        // new traits, but leave the final document transition to takeDocument:.
         if (host->wants_keyboard && host->view && [host->view isFirstResponder]) {
             if (anew) {
                 // Defer becomeFirstResponder to the next run-loop turn after resignFirstResponder so UIKit / InputUI
@@ -2612,7 +2612,9 @@ void myphp_ios_drop_regions(const char *regions, int revision) {
         if (selChanged) [_inputDelegate selectionDidChange:self];
         if (textChanged) [_inputDelegate textDidChange:self];
     }
-    if (was != on && self.host->wants_keyboard && [self isFirstResponder]) {
+    // A real document transition still needs to reach UIKit before endEditing.
+    // Skipping it on dismissal accumulated CoreAnimation memory across Home cycles.
+    if (was != on && [self isFirstResponder]) {
         [self reloadInputViews]; // corrections on or off
     }
 }
