@@ -73,6 +73,19 @@ $t->frame(1);
 same([$was[0] + 1, $was[1] + 1, $was[2] + 1], $builds, 'the window narrower: each built again');
 same(300.0, $t->byLabel('part-0')->w, 'at its width');
 
+// An outer key is consumed even if the memo supplies its own key.
+$keyedMemo = new Headless(static function (Context $c): void {
+    $c->key('item')->memo('row', [], static fn() => $c->text('Row'));
+    $c->text('After');
+});
+$keyedMemo->input->mouseInside = false;
+$keyedMemo->frame(1);
+$row = $keyedMemo->byText('Row');
+$after = $keyedMemo->byText('After')->id;
+$keyedMemo->frame(1);
+check($keyedMemo->byText('Row') === $row, 'explicit memo was reused');
+same($after, $keyedMemo->byText('After')->id, 'a reused memo consumes the pending key just like a fresh build');
+
 // A memo that builds two nodes, or none, says so.
 $bad = new Headless(function (Context $c): void {
     $c->memo('two', [], function () use ($c): void {

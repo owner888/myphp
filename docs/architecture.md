@@ -4,6 +4,10 @@ Companion to AGENTS.md: the reasoning behind its rules, with the numbers. Histor
 
 The planned real-device frame profiler is tracked in the [device performance handoff](device-performance-handoff.md): reuse existing phase timers and device logs, but do not mistake CPU submission for GPU presentation.
 
+## Pending keys on memo hits
+
+An `Each` item returning a closure passes its key through a transparent `Group`. A fresh build consumes `Context::$nextKey` in `add()`. A retained node skips `add()` and used to leave the key for the next sibling, even outside the stack. Scrolling over the last button alternated hits and rebuilds, giving the following stack two identities. `Runtime` correctly swept the old IDs absent from `rects`, including their image requests. Both memo hit paths now consume the pending key in `took()` alongside the child position. Keeping orphaned locals longer or caching failed URLs would hide the identity error and change real remounts. In a 150-frame touch-mode probe with four loopback 404s and no timer dispatch, 2.3.4 and 2.3.5 each issued 202 requests; the fix issued four. The precise count depends on the input path.
+
 ## Image failure lifetime and tab tints
 
 An `AsyncImage` and a desktop `popover()` on its own node both used `Runtime::local` with the same ID. Each replaced the other's object on rebuild. The popover now belongs to the modifier lifecycle. An already failed image may observe a pending peer's success but keeps its own failure and retry budget while waiting. With exception arguments enabled, an error raised before a fiber suspends can capture the caller's `Context` and `Env` through `Fiber::start`. A phase and its timer now hold a separate exception with the message and code, no previous exception and no trace. No global PHP settings or shared transport exceptions are modified. With a loopback 404, two warm-up builds and 128 updates of the same row, the popover case went from 130 requests to one before timer dispatch. Without a popover the stable row already made just one request. A fresh mount is intentionally different from a rebuild.

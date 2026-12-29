@@ -240,9 +240,10 @@ final class Context
         return [$top->id, count($top->kids)];
     }
 
-    /** Counts the node just built in $top where place() does not count its kids. */
+    /** A memo hit bypasses add() but consumes the same pending key and child position. */
     private function took(Node $top): void
     {
+        $this->nextKey = null; // an Each row's key must not reach the following sibling
         if ($this->row !== null && $top === $this->row[0]) {
             $this->row[2]++;
         } elseif ($top === $this->root) {
