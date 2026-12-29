@@ -4,6 +4,10 @@ Companion to AGENTS.md: the reasoning behind its rules, with the numbers. Histor
 
 The planned real-device frame profiler is tracked in the [device performance handoff](device-performance-handoff.md): reuse existing phase timers and device logs, but do not mistake CPU submission for GPU presentation.
 
+## Phone UI is not a phone launcher
+
+A desktop headless run can set `MYPHP_PLATFORM` to exercise phone controls. Loading the native bitmap kernel on that flag alone broke `android_bar_glass` in the 2.3.8 Linux release job and locally on macOS. Only the phone Embed SAPI loads the symbol automatically. Desktop previews use the existing byte-equivalent PHP path; kernel tests inject their compiled binding. A missing symbol on a real phone is still an error.
+
 ## Touch start in a retained lazy row
 
 `reactiveMemoHit` correctly rebuilt interactive rows on down and again on the first scroll after cancellation. But a plain button with a custom label (not an icon-only label) does not draw a pressed face, and `clicked` only activates it on release or a separate activation. Rebuilding a whole card to process those two input boundaries could dwarf its steady scroll cost. A touch `LazyVStack` row now starts its build as a tap-only candidate. Check the actual views as they render, including nested labels, overlays and inherited styles; reject unrecognized views, custom controls, gestures, hover and other active modifiers. The flag resets on every scope build. Only an isolated primary down or a touch scroll without a live pointer can bypass point and press invalidation. Keep the ordinary dependency, focus, context, activation and scroll-input checks, replay click registrations, and handle releases normally. Do not split the card or cache actions in the application.

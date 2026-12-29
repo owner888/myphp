@@ -757,7 +757,9 @@ final class Image
         $w = max(1, intdiv($this->w + 1, 2));
         $h = max(1, intdiv($this->h + 1, 2));
         $this->restore();
-        if (App::isAndroid() || App::isIOS()) {
+        // A desktop preview can request phone UI without a phone launcher.
+        // Only Embed can load the kernel; host tests can bind it explicitly.
+        if ((PHP_SAPI === 'embed' || self::$half !== null) && (App::isAndroid() || App::isIOS())) {
             // One synchronous call per new level. Both buffers are still
             // owned here; the launcher neither allocates nor frees pixels.
             $f = self::$half ??= \FFI::cdef(self::HALF_API, App::isAndroid() ? 'libmyphp.so' : null);

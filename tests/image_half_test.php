@@ -16,12 +16,21 @@ use MyPHP\UI\{FrameCounters, Image};
         check(str_contains($script, '/src/Native/image_half.c'), "$name builds the shared RGBA kernel");
     }
     check(str_contains($script, "echo '_myphp_image_half' >> \"\${EXPORT_LIST}\""), 'iOS keeps the image kernel for FFI');
+    $platform = getenv('MYPHP_PLATFORM');
+    try {
+        foreach (['android', 'ios'] as $preview) {
+            putenv("MYPHP_PLATFORM=$preview");
+            $source = Image::fromPixels(2, 1, "\x00\x00\x00\xff\xff\xff\xff\xff");
+            same("\x80\x80\x80\xff", $source->smaller(2)->pixels(), "$preview preview needs no phone library");
+        }
+    } finally {
+        putenv($platform === false ? 'MYPHP_PLATFORM' : "MYPHP_PLATFORM=$platform");
+    }
     if (!in_array(PHP_OS_FAMILY, ['Darwin', 'Linux'], true) || !shell_exec('command -v cc')) {
         return;
     }
 
     $lib = tempnam(sys_get_temp_dir(), 'half-');
-    $platform = getenv('MYPHP_PLATFORM');
     $outer = FrameCounters::$painting;
     $binding = new \ReflectionProperty(Image::class, 'half');
     $before = $binding->getValue();

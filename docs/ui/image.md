@@ -12,7 +12,7 @@ On Android, the same slide can prepare a **smaller variant** only if a larger su
 
 When a bitmap is drawn much smaller than its decoded size, MyPHP builds half-size levels on demand. It averages each 2×2 block of premultiplied RGBA pixels, repeating an odd final row or column and rounding only once per level. Android and iOS do this in the native launcher (ARM64 NEON); desktops use the same arithmetic in PHP. **Repackage mobile apps** to include the matching launcher. This changes neither the decoder nor the size selected for display.
 
-No extra app cache is needed. A cold synchronous decode can still block the first build. In a [frame trace](../cli.md#slow-scrolling-and-first-image-paint), distinguish the build from the first visible paint, which may happen several frames later.
+Desktop previews of phone layouts use the same pixel averaging without loading a phone launcher. No extra app cache is needed. A cold synchronous decode can still block the first build. In a [frame trace](../cli.md#slow-scrolling-and-first-image-paint), distinguish the build from the first visible paint, which may happen several frames later.
 
 ## Remote images and retry
 
