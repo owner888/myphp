@@ -88,6 +88,11 @@ final class Env
         public Theme $theme,
     ) {}
 
+    /** This window uses touch controls, even when a pointer is present. */
+    public bool $supportsTouch = false;
+    /** An indirect pointer is inside the window, not a finger tracking a touch. */
+    public bool $pointerActive = false;
+
     public ?\UserInterfaceSizeClass $horizontalSizeClass = null;
     public ?\UserInterfaceSizeClass $verticalSizeClass = null;
 
@@ -95,7 +100,10 @@ final class Env
     public static function root(Context $c): self
     {
         $env = new self($c->theme);
-        if ($c->runtime?->touch) {
+        $rt = $c->runtime;
+        $env->supportsTouch = $rt?->touch ?? false;
+        $env->pointerActive = $rt !== null && !$rt->touchMode && $rt->input->mouseInside;
+        if ($env->supportsTouch) {
             $env->horizontalSizeClass = $c->compactWidth()
                 ? \UserInterfaceSizeClass::compact
                 : \UserInterfaceSizeClass::regular;

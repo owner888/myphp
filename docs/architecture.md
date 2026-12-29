@@ -4,6 +4,10 @@ Companion to AGENTS.md: the reasoning behind its rules, with the numbers. Histor
 
 The planned real-device frame profiler is tracked in the [device performance handoff](device-performance-handoff.md): reuse existing phase timers and device logs, but do not mistake CPU submission for GPU presentation.
 
+## Input in the view environment (UI-INPUT-02)
+
+A touch host can have a pointer over it. `Env::root()` takes two booleans from this window’s runtime: touch controls remain available, while an in-window pointer requires `mouseInside` outside touch tracking. No hardware inventory, process-wide device check or raw coordinates in the environment memo key. Filter only `onHover` and `onContinuousHover`; press feedback and hit testing still need the finger location. On iPad the indirect contact phases 13–16 retain their source through the same down/move/up/cancel decoder instead of turning a click into a finger at down and erasing the pointer at up. Web views retain native event ownership. Repackage the launcher; no PHP runtime rebuild.
+
 ## Per-scene pinch and indirect input (IOS-INPUT-01)
 
 The 2.3.7 launcher uses 4–7 for pinch, overlapping the original hover and wheel codes of IOS-WK-79. Simply merging the switch would turn hover into zoom, and a wheel end could reach an incomplete phase match. Keep 0–3 for contact and 4–7 for pinch. Use 8–9 for hover/exit and 10–12 for wheel origin/deltas/end. Only a trailing 8 can be coalesced. Queue the factor in the originating scene, including a neutral 1 for other events. Pass the complete sample to `onTouch` so the headless routing check uses the same decoder as FFI. Rebuild the launcher, not PHP.

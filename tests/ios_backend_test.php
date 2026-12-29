@@ -405,9 +405,12 @@ use MyPHP\UI\{Content, TextState};
     // 8b. Build script, cold-start whenReady (#27), hardware keyboard (#10), log filter (#11) & DatePicker docs (#18).
     $buildIosSh = (string) file_get_contents(__DIR__ . '/../scripts/build-ios-php.sh');
     $wrapper = new \ReflectionClass(\MyPHP\Window::class)->newInstanceWithoutConstructor();
-    $pointer = new \MyPHP\UI\Input();
+    $host = new Headless(fn() => Button('Action'));
+    $host->rt->touch = true;
+    $host->frame();
+    $pointer = $host->input;
     new \ReflectionProperty($wrapper, 'input')->setValue($wrapper, $pointer);
-    new \ReflectionProperty($wrapper, 'runtime')->setValue($wrapper, null);
+    new \ReflectionProperty($wrapper, 'runtime')->setValue($wrapper, $host->rt);
     $pad = new \ReflectionClass(\MyPHP\Platform\iOS\Window::class)->newInstanceWithoutConstructor();
     new \ReflectionProperty($pad, 'w')->setValue($pad, $wrapper);
     new \ReflectionProperty($pad, 'asked')->setValue($pad, true);
@@ -454,7 +457,23 @@ use MyPHP\UI\{Content, TextState};
         $pointer->events,
         'pinch cancellation and hover do not overwrite the wheel anchor',
     );
+    $pad->onTouch(13, 30, 40);
+    $pad->onTouch(15, 30, 40);
+    check(!$host->rt->touchMode && $host->input->mouseInside, 'indirect click preserves the pointer');
+    $pad->onTouch(0, 30, 40);
+    $pad->onTouch(2, 30, 40);
+    check($host->rt->touchMode && !$host->input->mouseInside, 'a finger takes over and leaves no pointer at lift');
+    $pad->onTouch(8, 30, 40);
+    check(
+        !$host->rt->touchMode && $host->input->mouseInside && $host->rt->touch,
+        'hover resumes in the same touch window',
+    );
     $mainM = (string) file_get_contents(__DIR__ . '/../src/Platform/iOS/launcher/main.m');
+    check(
+        str_contains($mainM, 'touch.type == UITouchTypeIndirectPointer) phase += 13')
+        && substr_count($mainM, '[self myphpContact:t phase:') === 4,
+        'all UIKit contact phases preserve an indirect source',
+    );
     check(
         str_contains($mainM, 'touch_queue[last].type == 8)')
         && str_contains($mainM, 'push_touch_event(self.host, inside ? 8 : 9,')

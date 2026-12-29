@@ -368,7 +368,7 @@ final class Window implements Platform\Window
             $this->requestFrame();
             return;
         }
-        if ($type >= 8) {
+        if ($type >= 8 && $type <= 12) {
             if ($this->touchActive) {
                 return;
             }
@@ -393,6 +393,10 @@ final class Window implements Platform\Window
             $this->requestFrame();
             return;
         }
+        $indirect = $type >= 13 && $type <= 16;
+        if ($indirect) {
+            $type -= 13;
+        }
         $this->wheelOrigin = null;
         $ptX = $x;
         $ptY = $y;
@@ -401,7 +405,7 @@ final class Window implements Platform\Window
         $input->mouse($ptX, $ptY);
         $input->mods = 0;
         if ($this->w->runtime !== null) {
-            $this->w->runtime->touchMode = true;
+            $this->w->runtime->touchMode = !$indirect;
         }
 
         switch ($type) {
@@ -616,9 +620,11 @@ final class Window implements Platform\Window
                     } else {
                         $input->push(['up', $this->touchStartX, $this->touchStartY, 0, 1, 0, $time]);
                     }
-                    $input->mouseInside = false;
-                    $input->mouseX = -1;
-                    $input->mouseY = -1;
+                    if (!$indirect) {
+                        $input->mouseInside = false;
+                        $input->mouseX = -1;
+                        $input->mouseY = -1;
+                    }
                     $this->keyboardVisible = null; // resync keyboard on next frame (re-show on field tap, hide if a button's up action removed focus)
                     $this->requestFrame();
                 }

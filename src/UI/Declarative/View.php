@@ -2291,14 +2291,14 @@ abstract class View
                     );
                     break;
                 case 'hover':
-                    $over = $c->hovered($whole);
+                    $over = $env->pointerActive && $c->hovered($whole);
                     if (Lifecycle::of($c, $whole)?->hoverChanged($hovers++, $over)) {
                         $a($over);
                     }
                     break;
                 case 'continuousHover':
                     $rt = $c->runtime;
-                    $at = $rt === null || !$c->hovered($whole)
+                    $at = $rt === null || !$env->pointerActive || !$c->hovered($whole)
                         ? null
                         : (
                             $a[1] === \CoordinateSpace::global

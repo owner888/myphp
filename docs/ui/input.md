@@ -27,6 +27,8 @@ $view = fn() => Text($app->hovered ? 'Click me!' : "Tapped {$app->taps}")
 
 ## Drag, magnify and rotate gestures
 
+`Env::$supportsTouch` describes the window’s touch controls, not the last event. `Env::$pointerActive` means a pointer is currently inside the window, not that a mouse is connected. Both can be true. Use `onHover` and `onContinuousHover` for pointer feedback: a finger can still press, drag or scroll but does not enter hover. Never remove a touch action just because a pointer entered.
+
 Pinching a native view, hovering over a control and scrolling a list with a wheel use separate events in the same iPad window. Package the launcher and PHP bindings together; a live PHP reload cannot update the native event layout.
 
 On iOS, iPadOS and Android, attach `->gesture(MagnifyGesture()->onChanged(…)->onEnded(…))`

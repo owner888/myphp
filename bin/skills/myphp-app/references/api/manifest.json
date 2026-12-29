@@ -172,7 +172,7 @@
         "src/UI/Declarative/Toggle.php": "7a2714b25b0540c2a29731dcf7f05bd790c7a83d4f44c88f9437cff77cb7b091",
         "src/UI/Declarative/VSplitView.php": "89780dd6bf893d42243fc76c39521e0522ef6c33f881fea08c7becf5e0fde9b7",
         "src/UI/Declarative/VideoPlayer.php": "065acc111f306fa01098814c2d860f86c37f7ce7924480d69b5df782ecd929b7",
-        "src/UI/Declarative/View.php": "50ad143a9587608547829945a4ff8c4ad32e66aacce354765f8e54cf8e077cf9",
+        "src/UI/Declarative/View.php": "6ba530a740b7ed53fc9b0317ba642777153c787665eb78ea9163d6603b299d89",
         "src/UI/Declarative/ViewThatFits.php": "bbb53d18d7c1759cf1e0cdf91ae5a71c6da4ad8775281840c5dd8d3444e15167",
         "src/UI/Declarative/WebLink.php": "885f45de1c44e74ec56b2f6742a3230741272cf06b7ef9cd4e2f8eafd7bedc2f",
         "src/UI/Declarative/ZStack.php": "536fb5fd197cd9c7e55e548c449474a007b7f1bb274944324807c1cc7a14db6d",

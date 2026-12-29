@@ -49,7 +49,9 @@ From an app task, `$page->viewportThumbnail($confirmedHTTPSURL)` returns a small
 
 On iOS, current-frame `keyboardShortcut` registrations can also use Command with digits, brackets or `-`, `=`, `+`, and Shift-Command with an ASCII letter. Editing A/C/V/X/Z remains with the responder. System shortcuts may win. Repackage the launcher and PHP together.
 
-On iPadOS 13.4+ the Metal surface routes indirect pointer hover and continuous or discrete scroll gestures. Set `UIApplicationSupportsIndirectInputEvents` to `true` in `ios.infoPlist` for distinct pointer events. Existing scroll containers handle deltas. WebKit owns input in web regions. Pinching a native view, hovering over a control and scrolling a list with a wheel use separate events in the same iPad window. Package the launcher and PHP bindings together; a live PHP reload cannot update the native event layout.
+On iPadOS 13.4+ the Metal surface routes indirect pointer hover and continuous or discrete scroll gestures. Set `UIApplicationSupportsIndirectInputEvents` to `true` in `ios.infoPlist` for distinct pointer events. Existing scroll containers handle deltas. WebKit owns input in web regions. `Env::$supportsTouch` describes the window’s touch controls, not the last event. `Env::$pointerActive` means a pointer is currently inside the window, not that a mouse is connected. Both can be true. Use `onHover` and `onContinuousHover` for pointer feedback: a finger can still press, drag or scroll but does not enter hover. Never remove a touch action just because a pointer entered.
+
+Pinching a native view, hovering over a control and scrolling a list with a wheel use separate events in the same iPad window. Package the launcher and PHP bindings together; a live PHP reload cannot update the native event layout.
 
 Use `dropDestination(for: new \MyPHP\Transfer\DropOptions([\MyPHP\Transfer\Format::URI_LIST, \MyPHP\Transfer\Format::TEXT]), action: ...)` on a visible native iOS control. One copy only: HTTP(S) URL or a UTF-8 plain text provider up to 16 KiB. No file paths, HTML, drag source, hover feedback or privileged meaning. Review before use. Rebuild the launcher and PHP together.
 

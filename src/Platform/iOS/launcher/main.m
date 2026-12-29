@@ -23,7 +23,7 @@
 #include "../../../Native/phone_embed.h"
 
 typedef struct {
-    int type; // 0..3 touch, 4..7 pinch, 8..9 hover/exit, 10..12 wheel start/delta/end
+    int type; // 0..3 touch, 4..7 pinch, 8..9 hover/exit, 10..12 wheel start/delta/end, 13..16 pointer contact
     float x;
     float y;
     float factor;
@@ -3136,6 +3136,14 @@ void myphp_ios_drop_regions(const char *regions, int revision) {
     pinch.scale = 1; // the window consumes a factor since the previous sample
 }
 
+// A trackpad click is a contact too. Preserve its source through release.
+- (void)myphpContact:(UITouch *)touch phase:(int)phase point:(CGPoint)point timestamp:(double)timestamp {
+    if (@available(iOS 13.4, *)) {
+        if (touch.type == UITouchTypeIndirectPointer) phase += 13;
+    }
+    push_touch_event(self.host, phase, point.x, point.y, timestamp, 1);
+}
+
 - (void)touchesBegan:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
     self.host->edit_menu_at_touch = self.host->edit_menu_shown;
     [self myphpDismissEditMenu];
@@ -3154,7 +3162,7 @@ void myphp_ios_drop_regions(const char *regions, int revision) {
             }
         }
         self.lastTapEnded = NO;
-        push_touch_event(self.host, 0, (float)pt.x, (float)pt.y, [event timestamp], 1);
+        [self myphpContact:t phase:0 point:pt timestamp:event.timestamp];
     }
 }
 
@@ -3162,7 +3170,7 @@ void myphp_ios_drop_regions(const char *regions, int revision) {
     UITouch *t = [touches anyObject];
     if (t) {
         CGPoint pt = [t locationInView:self];
-        push_touch_event(self.host, 1, (float)pt.x, (float)pt.y, [event timestamp], 1);
+        [self myphpContact:t phase:1 point:pt timestamp:event.timestamp];
     }
 }
 
@@ -3173,7 +3181,7 @@ void myphp_ios_drop_regions(const char *regions, int revision) {
         self.lastTapPoint = pt;
         self.lastTapEnded = YES;
         self.repeatButton = CGRectNull;
-        push_touch_event(self.host, 2, (float)pt.x, (float)pt.y, [event timestamp], 1);
+        [self myphpContact:t phase:2 point:pt timestamp:event.timestamp];
     }
 }
 
@@ -3183,7 +3191,7 @@ void myphp_ios_drop_regions(const char *regions, int revision) {
         CGPoint pt = [t locationInView:self];
         self.lastTapEnded = NO;
         self.repeatButton = CGRectNull;
-        push_touch_event(self.host, 3, (float)pt.x, (float)pt.y, [event timestamp], 1);
+        [self myphpContact:t phase:3 point:pt timestamp:event.timestamp];
     }
 }
 @end
