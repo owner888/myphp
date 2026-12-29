@@ -4,6 +4,10 @@ Companion to AGENTS.md: the reasoning behind its rules, with the numbers. Histor
 
 The planned real-device frame profiler is tracked in the [device performance handoff](device-performance-handoff.md): reuse existing phase timers and device logs, but do not mistake CPU submission for GPU presentation.
 
+## Discard uncached intermediate passes (UI-MEMO-LIFE)
+
+Runtime::detach skips nodes marked placed in this frame because a retained subtree may be reused by the next pass. Both explicit and reactive builders marked even a rejected cache entry as placed. If a tap or a geometry change requested another pass, the rejected node still referenced its original Context, which held the discarded root. Mark only successful cache entries; hits still use the keeper context. Weak references must expire after the replacement pass without forcing collection. No API, cache policy or runtime binary change; repackage PHP sources.
+
 ## Exercise the current touch queue in WebKit Embed (IOS-WK-QUEUE)
 
 The scene-isolation probe used the pre-pinch helper signature. Send the neutral scale used by the launcher for a non-magnification event and check that it survives the scene queue. Test host only; no public API, launcher or PHP runtime change.

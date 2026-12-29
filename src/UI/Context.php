@@ -1089,7 +1089,6 @@ final class Context
             );
         }
         $n = $top->kids[$count];
-        $n->placed = $rt?->frameNumber ?? 0;
         $adds = Runtime::memoAdds($before, get_object_vars($this), [
             'root',
             'stack',
@@ -1105,6 +1104,8 @@ final class Context
             'routeReads',
         ]);
         if ($rt !== null && $rt->memoEnd($id, $deps, $ctx, $style, $n, $adds !== null)) {
+            // Only retained nodes may skip detachment when another pass replaces this tree.
+            $n->placed = $rt->frameNumber;
             $rt->memoKeepContext($id, $adds);
             $keeper = $rt->memoKeeper(fn(): self => new self($this->metrics, $rt, 0, 0, $this->theme, $this->scale));
             $stack = [$n];
@@ -1257,7 +1258,6 @@ final class Context
             $before['bottomInset'] = $this->bottomInset;
             $before['insetScroll'] = $this->insetScroll;
         }
-        $n->placed = $rt?->frameNumber ?? 0;
         $adds = Runtime::memoAdds($before, get_object_vars($this), [
             'root',
             'stack',
@@ -1284,6 +1284,7 @@ final class Context
                 $adds !== null,
             )
         ) {
+            $n->placed = $rt->frameNumber;
             // Runtime::record still applies inertness to the whole page.
             // Only builders that consulted it (lifecycle, shortcuts, menus)
             // or the active router must run again when the page leaves.

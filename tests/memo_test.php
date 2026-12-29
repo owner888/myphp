@@ -101,6 +101,29 @@ try {
 }
 check($threw !== null && str_contains($threw, 'one node'), 'two nodes in a memo: ' . $threw);
 
+// A first pass that cannot be cached must release its tree without waiting for cyclic GC.
+foreach (['explicit', 'reactive'] as $kind) {
+    $discarded = null;
+    $retry = new Headless(static function (Context $c) use ($kind, &$discarded): void {
+        $build = static function () use ($c): void {
+            $c->animationFrame();
+            $c->text('moving');
+        };
+        if ($kind === 'explicit') {
+            $c->memo('moving', [], $build);
+        } else {
+            $c->reactiveMemo('moving', \MyPHP\UI\Declarative\Env::root($c), $build);
+        }
+        if ($c->runtime->pass === 0) {
+            $discarded = \WeakReference::create($c);
+            $c->runtime->changed();
+        }
+    });
+    $retry->frame(1);
+    same(2, $retry->rt->passes, "$kind: second pass replaces the animated tree");
+    check($discarded !== null && $discarded->get() === null, "$kind: no discarded context held by uncached nodes");
+}
+
 // One that reads keys is built again when they come; one that asks for frames, every frame.
 $keyed = 0;
 $animated = 0;
