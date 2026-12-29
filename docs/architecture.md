@@ -4,6 +4,10 @@ Companion to AGENTS.md: the reasoning behind its rules, with the numbers. Histor
 
 The planned real-device frame profiler is tracked in the [device performance handoff](device-performance-handoff.md): reuse existing phase timers and device logs, but do not mistake CPU submission for GPU presentation.
 
+## Do not reload a keyboard already leaving (IOS-INPUT-HIDE)
+
+Window sends changes to the traits and document before synchronizing keyboard visibility. Their main-queue blocks can run after the same turn has cleared wants_keyboard, but before endEditing actually removes first responder. Keep updating the fields and selection, including secure state. Only refresh input views or recycle the active responder while that host still requests a keyboard. Continue to respect marked text, input acknowledgements and direct transitions between focused fields. No private UIKit selector or timer. Repackage the launcher without rebuilding PHP.
+
 ## Disconnect retired iOS page graphs (IOS-WK-LIFE)
 
 Unregistering the WebKit ID and removing the native view does not disconnect the PHP graph. The public Page and WebView own each other; the backend's installed hooks capture the public page and sometimes the backend itself. On iOS close, drop the retired backend's closures, listeners and strong back-reference. A weak reference preserves identity if a caller still holds the destroyed view and still distinguishes it from a window page internally. Do not change live routing, desktop callback lifetime or collection policy. In an instrumented 26.0 simulator Release app, ten batches of eleven HTTPS closes left 111 PHP views/pages before manual GC but only one native view and delegate. After disconnection both sides retained just the live one; the end-only test collection reclaimed zero cycles instead of 7,700. No native ABI or Embed rebuild required.

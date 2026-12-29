@@ -2197,7 +2197,9 @@ void myphp_ios_set_text_traits(int keyboard, int return_key, int autocapitalizat
         host->secure_entry = secure != 0;
         host->content_type = type;
         host->autocorrection = (UITextAutocorrectionType)autocorrection;
-        if (host->view && [host->view isFirstResponder]) {
+        // A hide queued in this turn clears wants_keyboard synchronously. Keep the new
+        // traits, but do not restart or reload a keyboard already being dismissed.
+        if (host->wants_keyboard && host->view && [host->view isFirstResponder]) {
             if (anew) {
                 // Defer becomeFirstResponder to the next run-loop turn after resignFirstResponder so UIKit / InputUI
                 // tears down the old keyboard session cleanly instead of dropping the immediate re-activation.
@@ -2610,7 +2612,7 @@ void myphp_ios_drop_regions(const char *regions, int revision) {
         if (selChanged) [_inputDelegate selectionDidChange:self];
         if (textChanged) [_inputDelegate textDidChange:self];
     }
-    if (was != on && [self isFirstResponder]) {
+    if (was != on && self.host->wants_keyboard && [self isFirstResponder]) {
         [self reloadInputViews]; // corrections on or off
     }
 }

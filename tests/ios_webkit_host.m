@@ -4,6 +4,43 @@
 #include "../src/Platform/iOS/launcher/main.m"
 #undef main
 
+// Count the refresh requests sent to a responder, without opening a system keyboard.
+@interface FixtureResponder : MyphpMetalView
+@property (nonatomic) int refreshes;
+@end
+@implementation FixtureResponder
+- (BOOL)isFirstResponder { return YES; }
+- (void)reloadInputViews { ++_refreshes; }
+@end
+
+static BOOL fixture_keyboard_refresh(void) {
+    MyphpSceneHost *previous = selected_host;
+    MyphpSceneHost *host = selected_host = [MyphpSceneHost new];
+    FixtureResponder *view = [[FixtureResponder alloc] initWithFrame:CGRectZero device:MTLCreateSystemDefaultDevice()];
+    view.paused = YES;
+    view.host = host;
+    host->view = view;
+    BOOL passed = YES;
+    for (int on = 1; on >= 0; --on) {
+        host->wants_keyboard = 1;
+        view.refreshes = 0;
+        myphp_ios_set_text_traits(on ? UIKeyboardTypeURL : UIKeyboardTypeDefault, 0, 0, 0, NULL, 0);
+        myphp_ios_set_text_document(on, on ? "abc" : "", 0, 0, 0);
+        if (!on) myphp_ios_hide_keyboard();
+        __block BOOL done = NO;
+        dispatch_async(dispatch_get_main_queue(), ^{ done = YES; });
+        double deadline = CFAbsoluteTimeGetCurrent() + 2;
+        while (!done && CFAbsoluteTimeGetCurrent() < deadline) CFRunLoopRunInMode(kCFRunLoopDefaultMode, .01, true);
+        passed &= done && host->doc_on == on && view.doc.length == (on ? 3 : 0)
+            && host->keyboard_type == (on ? UIKeyboardTypeURL : UIKeyboardTypeDefault)
+            && (on ? view.refreshes > 0 : view.refreshes == 0);
+        NSLog(@"Keyboard fixture: requested=%d refreshes=%d", on, view.refreshes);
+    }
+    host->view = nil;
+    selected_host = previous;
+    return passed;
+}
+
 // Simulate delegate delivery only, never force system-wide memory pressure.
 void fixture_memory_warning(void) {
     MyphpAppDelegate *delegate = [MyphpAppDelegate new];
@@ -261,6 +298,7 @@ int main(void) { @autoreleasepool {
         g_webviews = nil;
         NSLog(@"PASS: retired page messages, survivor order and late rejection");
     }
+    if (!fixture_keyboard_refresh()) { NSLog(@"FAIL: keyboard refresh after dismissal or stale input state"); return 1; }
     // App::whenReady waits for a view: a viewless Embed is a background
     // launch. Supply an offscreen view without changing production readiness.
     current_host()->view = [[MTKView alloc] initWithFrame:CGRectMake(0, 0, 640, 480) device:MTLCreateSystemDefaultDevice()];
