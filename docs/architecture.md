@@ -10391,6 +10391,10 @@ portrait even when adaptive tabs would move to the top. The app-writing skill
 now tests the actual same view across resizes and Back, not a copy of the
 framework's thresholds.
 
+## Sidebar toolbar metrics (UI-SPLIT-07)
+
+Set the implicit symbol base in the sidebar toolbar, not the theme. Keep text, explicit fonts, detail toolbar, compact stack and desktop unchanged. Overflow measures actual widths. PHP only; repackage.
+
 ## Respect plain sections after collapse (UI-LIST-PLAIN)
 
 The explicit-row path synthesized inset `Section` cards regardless of `ListStyle::plain`, including for collapsed splits. The SwiftUI plain list style is independent of scroll background visibility. Keep the existing touch cells, header, footer, separators and selection; remove only the automatic section inset, card fill and radius for a plain touch list. A plain list still supplies the normal window background unless hidden. Leave automatic groups, desktop and the virtualized data path alone. No platform code or new public interface.

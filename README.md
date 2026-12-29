@@ -90,6 +90,8 @@ A declarative `popover` on touch takes its size and padding from its content, no
 
 On touch windows, [plain lists](docs/ui/list.md) of explicit rows use full-width sections without inset cards.
 
+Implicit tablet sidebar toolbar symbols follow the scaled footnote base. Let the toolbar handle spacing and overflow; explicit fonts still win.
+
 Regular tablet splits honor a sidebar `ListView` toolbar. Tagged rows keep their 44 pt minimum unless explicitly styled with `ControlSize::small`. iPad [toolbar buttons](docs/ui/sidebar.md) accept consecutive taps without reserving the surrounding title bar. Repackage the iOS launcher together with the PHP sources.
 
 Deleting a sidebar item from its touch context menu retires the lifted preview and the menu actions when the dismissal animation ends. No extra tap or manual refresh is needed.

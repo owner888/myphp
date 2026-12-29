@@ -1,5 +1,7 @@
 # Sidebar
 
+
+Implicit tablet sidebar toolbar symbols follow the scaled footnote base. Let the toolbar handle spacing and overflow; explicit fonts still win.
 A `NavigationSplitView` is a sidebar beside the view it chooses, as Notes'
 and Mail's, and SwiftUI's on the Mac: its sidebar a `ListView` with a
 `selection:`, its detail what the selection shows. A button by the window's

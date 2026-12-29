@@ -77,7 +77,7 @@ final class ImageView extends View
                 );
                 $weight = $env->weight?->value ?? $env->font?->weight?->value ?? $preferredWeight;
             }
-            $size = $explicit ?? ($env->theme->fontSize * 1.2); // preserve implicit control sizing
+            $size = $explicit ?? (($env->symbolBase ?? $env->theme->fontSize) * 1.2); // preserve implicit control sizing
             $scale = $explicit === null ? 2.0 : $c->scale;
             $img = Image::symbol(
                 $this->systemName,

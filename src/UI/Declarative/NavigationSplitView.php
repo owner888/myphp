@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
 
-use MyPHP\UI\{Context, Image, Node, Role, Router};
+use MyPHP\UI\{Context, Font, Image, Node, Role, Router};
 
 /**
  * NavigationSplitView, as SwiftUI's: a sidebar beside the detail. The
@@ -130,12 +130,17 @@ final class NavigationSplitView extends View
                 }
                 $c
                     ->toolbar(
-                        function () use ($c, $env, $sidebarToolbar): void {
+                        function () use ($c, $env, $sidebarToolbar, $touch): void {
+                            // Sidebar controls share a narrow band with the toggle.
+                            $base = $touch
+                                ? Font::preferred(Font::FOOTNOTE, true, $env->theme->textScale())[0]
+                                : $env->symbolBase;
                             View::renderAll(
                                 $c,
                                 $env->along(Node::ROW)->with([
                                     'buttonStyle' => \ButtonStyle::borderless,
                                     'labelStyle' => Label::inToolbar($env),
+                                    'symbolBase' => $base,
                                 ]),
                                 $sidebarToolbar,
                             );

@@ -16,6 +16,8 @@ use MyPHP\UI\{Context, Node, Route, Theme};
 final class Env
 {
     public ?FontSpec $font = null;
+    /** Base for implicit symbols only. Explicit fonts and text keep their own metrics. */
+    public ?float $symbolBase = null;
     public ?\Weight $weight = null;
     public bool $italic = false, $mono = false, $disabled = false, $underline = false, $strikethrough = false;
     public ?ColorValue $color = null, $tint = null;

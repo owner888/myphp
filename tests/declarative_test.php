@@ -226,6 +226,30 @@ foreach ([\ListStyle::automatic, \ListStyle::plain] as $style) {
     check($cells->byText('Topics') !== null && $cells->byText('Two') !== null, 'section title and rows remain');
 }
 
+// Sidebar symbols use the same compact pitch. A different glyph must not shift its neighbors.
+$icons = new Headless(
+    Content::view(fn() => NavigationSplitView(
+        sidebar: ListView()(Text('Items'))
+            ->navigationSplitViewColumnWidth(260)
+            ->toolbar(
+                Button('Earlier', action: fn() => null, systemImage: 'arrow.left'),
+                Button('Later', action: fn() => null, systemImage: 'arrow.right'),
+                Button('Add', action: fn() => null, systemImage: 'plus'),
+            ),
+        detail: Text('Detail'),
+    ))->view,
+    960,
+    780,
+);
+foreach ([false, true] as $touch) {
+    $icons->rt->touch = $touch;
+    $icons->theme = $touch ? \MyPHP\UI\Theme::phone(false) : \MyPHP\UI\Theme::light();
+    $icons->frame(3);
+    $pitch = $icons->middle($icons->byLabel('Later'))[0] - $icons->middle($icons->byLabel('Earlier'))[0];
+    check(abs($pitch - 34) <= 1, "sidebar toolbar pitch follows compact metrics: $pitch");
+    check(abs($icons->middle($icons->byLabel('Add'))[0] - 240) <= 1, 'last item is aligned to the trailing edge');
+}
+
 // Both axes are window-local. A compact height also collapses a split.
 $reading = new class extends \MyPHP\UI\Declarative\View {
     public ?string $selection = 'one';
