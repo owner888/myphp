@@ -501,6 +501,26 @@ try {
     $pages->setValue(null, $savedPages);
 }
 
+// The host is already retired here, so closing the PHP wrapper must not need an FFI call or a GC pass.
+(static function () use ($backend, $win): void {
+    $retired = $backend->newInstanceWithoutConstructor();
+    $backend->getProperty('closed')->setValue($retired, true);
+    $view = new \ReflectionClass(WebView::class)->newInstanceWithoutConstructor();
+    $page = new Page($win, $view, 0, 0, new PageOptions(untrusted: true), backendPage: $retired);
+    new \ReflectionProperty(WebView::class, 'page')->setValue($view, $page);
+    $owner = \WeakReference::create($view);
+    $wired = \WeakReference::create($page);
+    $page->on('didFinishLoad', static fn() => $view->page());
+    check($page->webView() === $view && $retired->onCommit !== null, 'wired page knows its active view');
+    $page->destroy();
+    $page->destroy();
+    check($page->webView() === $view, 'a caller still holding the view sees the same object');
+    unset($view);
+    check($owner->get() === null && $page->webView() === null, 'a retired page releases its view and listener');
+    unset($page);
+    check($wired->get() === null, 'a retired WebKit backend does not retain the page through wire callbacks');
+})();
+
 $dir = dirname(__DIR__) . '/src/Platform/iOS';
 $main = file_get_contents("$dir/launcher/main.m");
 $nav = file_get_contents("$dir/launcher/WebNavigation.h");

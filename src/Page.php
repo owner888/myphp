@@ -213,16 +213,20 @@ final class Page
     /** The zoom the page was made with, which its first scripts tell the title bar's room in. */
     private float $zoom;
 
+    /** A retired iOS page can still identify a held view, but must not keep it alive. */
+    private WebView|\WeakReference|null $webView;
+
     /** @internal a window's page, or a web view's ($webView); $configuration the one WebKit hands over for window.open() */
     public function __construct(
         private Window $window,
-        private readonly ?WebView $webView,
+        ?WebView $webView,
         int $width,
         int $height,
         PageOptions $o,
         $configuration = null,
         ?Platform\Page $backendPage = null,
     ) {
+        $this->webView = $webView;
         $this->secret = bin2hex(random_bytes(16));
         $this->trustedOrigins = $o->trustedOrigins;
         $this->untrusted = $o->untrusted;
@@ -333,7 +337,7 @@ final class Page
     /** The web view whose page this is, null for a window's. */
     public function webView(): ?WebView
     {
-        return $this->webView;
+        return $this->webView instanceof \WeakReference ? $this->webView->get() : $this->webView;
     }
 
     /**
@@ -1719,6 +1723,12 @@ final class Page
         RunLoop::completed();
         $this->web->close();
         $this->session?->detach(); // the last page of an ephemeral session takes its data with it
+        if ($this->web instanceof Platform\iOS\Page) {
+            $this->listeners = [];
+            if ($this->webView instanceof WebView) {
+                $this->webView = \WeakReference::create($this->webView);
+            }
+        }
     }
 
     /** @internal whether the page went with its window or web view */

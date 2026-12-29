@@ -87,7 +87,7 @@
         "src/Media/AVURLAsset.php": "2ae7dbcc9eaa1ef5482e64ab81454f26dab9ad6f96e09c0992d41c6f9ed586a3",
         "src/Media/CMTime.php": "2f979324092df95af605db3ffb8ad47297aed0d1a05d43e36e049287814fd397",
         "src/OpenDialogOptions.php": "db20064f337010503e5579731cc11498489bddc2e3ddd957ff9b76f70e2dabbc",
-        "src/Page.php": "50c3440022e9e8ae7fa081659c158e07ac5401a8d2b8b3e8b1b7939c249d7cd5",
+        "src/Page.php": "2b5533179402eaa3bc9fe669ca8e79173b30ad6056e66a390138be9c8a61a67a",
         "src/PageOptions.php": "ce2e6a25905378d3ab29a37cf3c3b34df2ed8e6100de13266ba1ef40d4806cce",
         "src/SaveDialogOptions.php": "be5b2b031dc8760bf55eb488c55c87dd78478b0e2b4b28dbf9227feac7596ffc",
         "src/UI/Animation.php": "9b375da5998273f3a1d3663854319f955306d420f0a13024a9404dfe39e201cf",

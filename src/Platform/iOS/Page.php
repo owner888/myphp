@@ -1031,9 +1031,15 @@ final class Page implements Platform\Page
     {
         if (!$this->closed) {
             $this->closed = true;
-            $this->findCompletion = null;
             unset(self::$pages[$this->id]);
             iOS::ffi()->myphp_ios_destroy_web_view($this->id);
+        }
+        // Every closure here is a page hook or completion. Some capture both the public
+        // page and this backend. No event can target the retired ID after unregistering.
+        foreach ($this as $name => $callback) {
+            if ($callback instanceof Closure) {
+                $this->$name = null;
+            }
         }
     }
 }

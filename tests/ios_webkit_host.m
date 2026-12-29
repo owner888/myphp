@@ -183,6 +183,8 @@ int fixture_observe_isolated(void) {
         [seen addIndex:key.unsignedIntegerValue];
         [objects addObject:g_webviews[key]];
         [objects addObject:g_navigation[key]];
+        [objects addObject:g_navigation[key].send];
+        [objects addObject:g_webviews[key].configuration.userContentController];
         WKWebsiteDataStore *store = g_webviews[key].configuration.websiteDataStore;
         if (!store.persistent) [objects addObject:store];
         else if (![g_named_stores.allValues containsObject:store]) {
@@ -306,7 +308,8 @@ int main(void) { @autoreleasepool {
         NSLog(@"FAIL: unexpected named store lifetime");
         return 1;
     }
-    if (g_web_stores.count || g_webviews.count || g_navigation.count || g_pending_zoom.count || g_web_msg_first) {
+    if (g_web_stores.count || g_webviews.count || g_navigation.count || g_pending_zoom.count || g_web_input.count
+        || g_web_msg_first || g_web_msg_last) {
         NSLog(@"FAIL: native WebKit resources still present at shutdown");
         return 1;
     }

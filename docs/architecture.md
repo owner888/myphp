@@ -4,6 +4,10 @@ Companion to AGENTS.md: the reasoning behind its rules, with the numbers. Histor
 
 The planned real-device frame profiler is tracked in the [device performance handoff](device-performance-handoff.md): reuse existing phase timers and device logs, but do not mistake CPU submission for GPU presentation.
 
+## Disconnect retired iOS page graphs (IOS-WK-LIFE)
+
+Unregistering the WebKit ID and removing the native view does not disconnect the PHP graph. The public Page and WebView own each other; the backend's installed hooks capture the public page and sometimes the backend itself. On iOS close, drop the retired backend's closures, listeners and strong back-reference. A weak reference preserves identity if a caller still holds the destroyed view and still distinguishes it from a window page internally. Do not change live routing, desktop callback lifetime or collection policy. In an instrumented 26.0 simulator Release app, ten batches of eleven HTTPS closes left 111 PHP views/pages before manual GC but only one native view and delegate. After disconnection both sides retained just the live one; the end-only test collection reclaimed zero cycles instead of 7,700. No native ABI or Embed rebuild required.
+
 ## Integrate 2.3.9 with the adaptive workspace (UI-ADAPT-239)
 
 Merge the published 2.3.9 tag into the 53-commit adaptive line rather than replacing the SDK. The release independently made list ownership weak. Use its ListState and ListStateCells together, including the live node's context for drag selection, and retain the hidden-owner and rejected-memo lifetime tests. Regenerate the API index from the combined source. The adaptive environment, auxiliary presentation, WebKit lifecycle and same-frame memo changes are additional to the official release. A version string alone cannot identify a compatible checkout.
