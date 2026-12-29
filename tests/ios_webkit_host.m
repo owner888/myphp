@@ -216,14 +216,14 @@ int main(void) { @autoreleasepool {
         b->token = 2;
         scene_hosts = [@{@1:a, @2:b} mutableCopy];
         push_input_event(a, 0, "first");
-        push_touch_event(b, 4, 14, 39, 0);
+        push_touch_event(b, 4, 14, 39, 0, 1);
         push_open_url_event(b, "myphp://second");
         MyphpInputEvent input;
         MyphpTouchEvent touch;
         char url[512];
         if (myphp_ios_next_scene(0) != 1 || myphp_ios_next_scene(1) != 2 || myphp_ios_next_scene(2) != 0 ||
             !myphp_ios_select_scene(2) || myphp_ios_poll_input_event(&input) ||
-            !myphp_ios_poll_touch_event(&touch) || touch.x != 14 || touch.y != 39 ||
+            !myphp_ios_poll_touch_event(&touch) || touch.x != 14 || touch.y != 39 || touch.factor != 1 ||
             !myphp_ios_poll_open_url(url, sizeof(url)) || strcmp(url, "myphp://second") ||
             !myphp_ios_select_scene(1) || myphp_ios_poll_touch_event(&touch) ||
             myphp_ios_poll_open_url(url, sizeof(url)) || !myphp_ios_poll_input_event(&input) ||

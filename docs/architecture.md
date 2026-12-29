@@ -4,6 +4,10 @@ Companion to AGENTS.md: the reasoning behind its rules, with the numbers. Histor
 
 The planned real-device frame profiler is tracked in the [device performance handoff](device-performance-handoff.md): reuse existing phase timers and device logs, but do not mistake CPU submission for GPU presentation.
 
+## Exercise the current touch queue in WebKit Embed (IOS-WK-QUEUE)
+
+The scene-isolation probe used the pre-pinch helper signature. Send the neutral scale used by the launcher for a non-magnification event and check that it survives the scene queue. Test host only; no public API, launcher or PHP runtime change.
+
 ## Punctuation in current-scene commands (IOS-KEY-COMMA)
 
 A Command-comma binding was accepted by the view but dropped by both the runtime command list and the UIKit registration filter. Include comma in both. The command remains per-frame and exact-mask; do not opt into priority over system behavior or register editing letters.
