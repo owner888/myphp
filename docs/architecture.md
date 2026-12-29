@@ -10391,6 +10391,10 @@ portrait even when adaptive tabs would move to the top. The app-writing skill
 now tests the actual same view across resizes and Back, not a copy of the
 framework's thresholds.
 
+## Let companion controls follow the split (UI-SPLIT-06)
+
+The SwiftUICore SDK defines optional `horizontalSizeClass` and `verticalSizeClass` with `UserInterfaceSizeClass.compact` and `.regular`. MyPHP exposes those values in `Env`, derived from the existing window metrics rather than global device type or UIKit traits. Desktop has neither class. Environment memo keys include both axes. `Env::navigationSplitViewCollapsed()` is a MyPHP query used by the split itself: either compact axis selects a stack; a hidden sidebar does not. Keep layout policy separate from tab placement. No changes to selection, native pages, runtime binaries or breakpoints.
+
 ## Explicit small sidebar controls (UI-SPLIT-05)
 
 The regular source list draws a single row for a tagged Label or Text. Its tablet minimum overruled a fixed frame, while adjacent untagged stacks honored theirs. Use the existing small control size to opt that item into the desktop icon, spacing and padding path. Do not change runtime touch detection, selection, toolbar, default row minimum or compact stack. PHP-only; repackage without rebuilding the phone Embed binary.

@@ -61,6 +61,7 @@ Generated for MyPHP 2.3.7. Do not edit generated declarations. `D\` = `MyPHP\UI\
 - `TruncationMode`: head, middle, tail
 - `UnitCurve`: linear, easeIn, easeOut, easeInOut
 - `UnitPoint`: top, center, bottom, leading, trailing, topLeading, topTrailing, bottomLeading, bottomTrailing
+- `UserInterfaceSizeClass`: compact, regular
 - `VerticalAlignment`: top, center, bottom, firstTextBaseline, lastTextBaseline
 - `Visibility`: automatic, visible, hidden
 - `Weight`: ultraLight, thin, light, regular, medium, semibold, bold, heavy, black

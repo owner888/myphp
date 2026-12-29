@@ -86,10 +86,31 @@ final class Env
         public Theme $theme,
     ) {}
 
+    public ?\UserInterfaceSizeClass $horizontalSizeClass = null;
+    public ?\UserInterfaceSizeClass $verticalSizeClass = null;
+
     /** The environment of a window's root view. */
     public static function root(Context $c): self
     {
-        return new self($c->theme);
+        $env = new self($c->theme);
+        if ($c->runtime?->touch) {
+            $env->horizontalSizeClass = $c->compactWidth()
+                ? \UserInterfaceSizeClass::compact
+                : \UserInterfaceSizeClass::regular;
+            $env->verticalSizeClass = $c->compactHeight()
+                ? \UserInterfaceSizeClass::compact
+                : \UserInterfaceSizeClass::regular;
+        }
+        return $env;
+    }
+
+    /** MyPHP extension: whether the split uses a stack, independent of column visibility. */
+    public function navigationSplitViewCollapsed(): bool
+    {
+        return (
+            $this->horizontalSizeClass === \UserInterfaceSizeClass::compact
+            || $this->verticalSizeClass === \UserInterfaceSizeClass::compact
+        );
     }
 
     /** This environment with $sets (View::$sets) over it. @param array<string, mixed> $sets */

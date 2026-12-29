@@ -201,6 +201,37 @@ $padSplit->frame();
 $toggle = $padSplit->byLabel('Show Sidebar');
 check($toggle !== null && $padSplit->rect($toggle)[1] >= 32.0, 'collapsed split toggle stays in the detail toolbar');
 
+// Both axes are window-local. A compact height also collapses a split.
+$reading = new class extends \MyPHP\UI\Declarative\View {
+    public ?string $selection = 'one';
+
+    protected function build(Context $c, \MyPHP\UI\Declarative\Env $env): ?Node
+    {
+        $width = $env->horizontalSizeClass?->name ?? 'none';
+        $height = $env->verticalSizeClass?->name ?? 'none';
+        $layout = $env->navigationSplitViewCollapsed() ? 'stack' : 'split';
+        return NavigationSplitView(
+            sidebar: ListView(selection: $this->selection)(Text('Document')->tag('one')),
+            detail: Text("$width/$height/$layout"),
+        )->render($c, $env);
+    }
+};
+$sized = new Headless(Content::view(fn() => $reading)->view);
+foreach ([
+    [true,  600, 500,  'regular/regular/split', true],
+    [true,  599, 840,  'compact/regular/stack', false],
+    [true,  920, 499,  'regular/compact/stack', false],
+    [true,  390, 380,  'compact/compact/stack', false],
+    [true,  768, 1024, 'regular/regular/split', true],
+    [false, 540, 490,  'none/none/split',       true],
+] as [$touch, $sized->w, $sized->h, $caption, $split]) {
+    $sized->rt->touch = $touch;
+    $sized->frame(3);
+    check($sized->byText($caption) !== null, "window environment reports $caption");
+    same($split, $sized->byText('Document') !== null, 'split and environment agree after resize');
+    same('one', $reading->selection, 'changing size class preserves selection');
+}
+
 // Unlike the usual headless runtime, an actual touch host has a Window
 // reference but cannot open the desktop flyout window.
 $touchWindow = new \ReflectionClass(\MyPHP\Window::class)->newInstanceWithoutConstructor();

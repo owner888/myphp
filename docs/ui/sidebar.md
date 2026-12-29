@@ -24,6 +24,8 @@ groups, their headers muted. It is for a sidebar of the app's data; an
 app's top-level pages are a `TabView(.sidebarAdaptable)` ([tabs](tabs.md)),
 which a phone shows as its tab bar.
 
+Declare one split and selection. In a custom declarative view's `build`, `$env->horizontalSizeClass` and `$env->verticalSizeClass` are `UserInterfaceSizeClass::compact` or `::regular` on touch windows and `null` on desktop. These are per-window MyPHP layout metrics, not a query of UIKit traits. If companion controls need to follow the split, use `$env->navigationSplitViewCollapsed()` (a MyPHP extension), not a device check or tab-bar placement. It reports stack layout, **not** whether the user hid a column.
+
 On a compact touch screen (where a `TabView`
 puts its tabs at the bottom), it collapses as SwiftUI's does on an iPhone:
 the sidebar fills the screen as a `NavigationStack`'s root, under its

@@ -1490,6 +1490,13 @@ function NavigationSplitView(
     ); // columnVisibility: the sidebar shown or hidden, and its button
 }
 
+/** SwiftUI's horizontal and vertical size classes. */
+enum UserInterfaceSizeClass
+{
+    case compact;
+    case regular;
+}
+
 /** Which columns of a NavigationSplitView show, as SwiftUI's: all, or the detail only. */
 enum NavigationSplitViewVisibility
 {

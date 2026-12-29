@@ -350,13 +350,25 @@ trait ContextMobile
         }
     }
 
+    /** @internal The same window metrics serve declarative environments and tab bars. */
+    public function compactWidth(): bool
+    {
+        return ($this->runtime?->touch ?? false) && $this->width < 600;
+    }
+
+    /** @internal */
+    public function compactHeight(): bool
+    {
+        return ($this->runtime?->touch ?? false) && $this->height < 500;
+    }
+
     /** Where tabView puts the tabs for this window (TABS_BOTTOM, TABS_TOP, TABS_SIDEBAR): by the screen being touched and the window's size. */
     public function tabsPlacement(): string
     {
         if (!($this->runtime?->touch ?? false)) {
             return self::TABS_SIDEBAR;
         }
-        if ($this->width < 600 || $this->height < 500) {
+        if ($this->compactWidth() || $this->compactHeight()) {
             return self::TABS_BOTTOM;
         }
         return $this->width < $this->height ? self::TABS_TOP : self::TABS_SIDEBAR;

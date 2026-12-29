@@ -52,7 +52,7 @@ final class NavigationSplitView extends View
 
     protected function build(Context $c, Env $env): ?Node
     {
-        if ($c->tabsPlacement() === Context::TABS_BOTTOM) { // a compact width, where TabView puts its tabs at the bottom
+        if ($env->navigationSplitViewCollapsed()) {
             return $this->collapsed($c, $env);
         }
         $t = $env->theme;
