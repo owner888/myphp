@@ -10863,6 +10863,10 @@ rather than the cleared hover position. Reuse the normal threshold and
 duplicate filter, then deliver `onEnded`. The headless test interleaves
 a 42pt frame and a final 100pt movement with release in one frame.
 
+## Content-sized anchored panels (UI-POPOVER-02)
+
+SwiftUI’s `popover(isPresented:attachmentAnchor:arrowEdge:content:)` and `frame(width:height:alignment:)` leave the content declaration independent of the anchor. Follow our Mac flyout’s ideal-size contract for in-window declarative popovers. Reset the generic dropdown’s anchor minimum, border footprint and automatic padding before layout, retaining the shadow, backdrop, clipping constraints, placement and dismissal. Internal pickers and menus still use their original metrics. This changes in-window content without explicit padding too; add padding to the shared view if desired. No new API or runtime binary.
+
 ## Present declarative popovers inside touch windows (UI-POPOVER-01)
 
 A live mobile runtime has a Window reference, unlike most headless

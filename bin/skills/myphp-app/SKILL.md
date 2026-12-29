@@ -35,7 +35,7 @@ For a photo viewer use `ZoomableView()(Image($photo)->resizable()->scaledToFit()
 
 Use `DragGestureValue::translation` for touch drags. A changed lift position can arrive in `onChanged` immediately before `onEnded`.
 
-On touch hosts, use `->popover()` for an anchored in-window panel. Do not create a second window for it. Desktop flyouts keep their normal behavior.
+On touch hosts, use `->popover()` for an anchored in-window panel. Do not create a second window for it. Desktop flyouts keep their normal behavior. The content sets the panel size. Put `padding()` inside its `frame()`; do not subtract platform insets. A wide anchor does not stretch the panel.
 
 On iOS, `ShareLink($item)` in a view or menu presents UIKit activities, not a clipboard fallback. For a custom action, `MyPHP\Native\iOS::share($item)` reports presentation, not delivery. Share only intended public web links or plain text.
 

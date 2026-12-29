@@ -29,6 +29,7 @@ On touch hosts `->popover()` opens an anchored panel in the existing
 window, not a desktop flyout. Tap outside it to dismiss. On iOS that
 tap is consumed even over an embedded WebView. Keep the same binding
 and content on desktop, where the separate flyout is unchanged.
+The content sets the panel size. Put `padding()` inside its `frame()`; do not subtract platform insets. A wide anchor does not stretch the panel.
 
 ## Keyboard and focus behavior
 

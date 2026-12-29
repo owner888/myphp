@@ -232,6 +232,31 @@ $touchUI->frame(2);
 same(1, $touchPanel->used, 'touch popover action delivered once');
 check($touchUI->byLabel('Use option') === null, 'closing the touch popover removes its content');
 
+// A declarative flyout takes the content's size even at a wider anchor.
+$panelState = (object) ['open' => true, 'width' => 168.0];
+$anchored = new Headless(
+    Content::view(fn() => Button('Wide anchor', action: static function () {})
+        ->frame(width: 300)
+        ->popover(
+            isPresented: $panelState->open,
+            content: fn() => Text('Panel')->padding(8)->frame(width: $panelState->width, height: 96),
+        ))->view,
+    860,
+    720,
+);
+$anchored->rt->touch = true;
+$anchored->rt->window = \WeakReference::create($touchWindow);
+foreach ([168.0, 340.0] as $width) {
+    $panelState->width = $width;
+    $anchored->frame(2);
+    $panel = array_find($anchored->root->kids, static fn($n) => $n->role === \MyPHP\UI\Role::POPUP);
+    same(
+        [$width, 96.0],
+        array_slice($anchored->rect($panel), 2),
+        'popover follows content, not anchor or theme insets',
+    );
+}
+
 // A tagged source list in a compact stack must still choose its detail,
 // including when sections, actions and tagged data are interleaved.
 $mixed = new class {

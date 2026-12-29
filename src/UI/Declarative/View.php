@@ -2440,9 +2440,11 @@ abstract class View
                             $c->end();
                         });
                     }
-                    $c->popover($whole, $a[0], static function () use ($c, $env, $content): void {
+                    // As in a desktop flyout, the content owns its insets and ideal size.
+                    $panel = $c->popover($whole, $a[0], static function () use ($c, $env, $content): void {
                         View::renderAll($c, $env->along(Node::COLUMN), $content());
                     }); // $a[0] the binding: an array's reference stays one in its copies
+                    $panel?->padding(0)->border(0)->minWidth(0);
                     break;
                 case 'longPress':
                     [$perform] = $a;
