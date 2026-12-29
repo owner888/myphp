@@ -1755,6 +1755,19 @@ abstract class View
     /** Where scroll $n is, as the frame before laid it out: a ScrollView's or a TextEditor's. */
     private static function scrollGeometry(Context $c, Node $n): ?ScrollGeometry
     {
+        if ($n->scroll instanceof \MyPHP\UI\ListState) {
+            $list = $n->scroll;
+            // The lazy stack owns its scroll. The scrollbar's estimate
+            // excludes row spacing, but content coordinates include it.
+            $stride = $list->estimate + $list->rowGap;
+            $height = max(0.0, $list->count * $stride - $list->rowGap);
+            [$x, $range, $width] = $list->extentX();
+            return new ScrollGeometry(
+                [$x, $list->row * $stride + $list->offset],
+                [$width + $range, $height],
+                [$width, $list->viewport],
+            );
+        }
         if ($n->scroll instanceof \MyPHP\UI\ScrollState) {
             $r = $c->runtime?->rectOf($n->id) ?? [0, 0, 0, 0];
             return new ScrollGeometry(

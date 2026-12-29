@@ -48,6 +48,7 @@ row-specific `->offset()`; no manual reset is needed.
 `->scrollPosition($position)` binds a `ScrollPosition`, whose
 `scrollTo(y:)` and `scrollTo(edge: Edge::bottom)` move the view, as
 SwiftUI's; `->onScrollGeometryChange(for:, action:)` follows where it is.
+With a direct `LazyVStack` child the offset includes row spacing. Height and offset use the measured average for virtual rows, so variable heights are estimates. Return a scalar or array from the transform, not a fresh object.
 A `ScrollViewReader` gives its content a proxy whose `scrollTo($id,
 UnitPoint::center)` glides a list inside to a row:
 

@@ -119,7 +119,7 @@ Opt in to reviewed HTTPS redirects on isolated iOS host loads with `PageOptions:
 
 iOS [message dialogs](docs/native.md) now preserve cancel and destructive action styles and safe preferred actions. Repackage with the matching iOS host.
 
-Short [lazy lists](docs/ui/scroll.md) budget rows by their own measured height even in a tall window.
+`onScrollGeometryChange` reports offsets including gaps for a virtual stack. Short [lazy lists](docs/ui/scroll.md) budget rows by their own measured height even in a tall window.
 During [touch scrolling](docs/ui/performance.md#scrollable-list-pitfalls), unchanged button rows can move without rebuilding at the finger's starting point. Repeated text and card shadows can reuse drawing work automatically. For stutter, use [the scroll workload report](docs/cli.md#slow-scrolling-and-first-image-paint) to separate early input, retained rows and image work.
 
 Pass only `value:` to `->draggable()` to keep a drag inside one window. On touch, swipe to scroll or hold briefly before dragging.
@@ -821,7 +821,7 @@ Android 支持按可见矩形裁剪、同步 Activity 生命周期及键盘焦�
 | [嵌套裁切](docs/ui/drawing.md) 保留同心圆角，[菜单](docs/ui/menu-button.md) 单独放在闭包中也能打开，[输入框](docs/ui/text-input.md) 在整个边距和外框内都可点击。 |
 | [分页标签](docs/ui/tabs.md#swipe-between-pages) 横向拖动跟手，松手后根据距离和速度翻页或回弹。 |
 | [图片](docs/ui/image.md) 在 VStack 和 [ZoomableView](docs/ui/windows.md) 内按可用宽高等比居中。iOS、iPadOS 和 Android 支持[双指缩放](docs/ui/input.md)，需使用新启动器重新打包。 |
-| [ScrollView](docs/ui/scroll.md) 的普通 VStack 和单个 LazyVStack 均支持贴底、同帧滚到底部和触屏下拉刷新。复用行在刷新时不再逐帧下移，并保留自身偏移。 |
+| [ScrollView](docs/ui/scroll.md) 的单个 LazyVStack 支持报告含间距的滚动偏移。普通 VStack 和单个 LazyVStack 均支持贴底、同帧滚到底部和触屏下拉刷新。复用行在刷新时不再逐帧下移，并保留自身偏移。 |
 | [Slider](docs/ui/slider.md) 点击和拖动均通知编辑开始与结束；[ProgressView](docs/ui/spinner.md) 支持 `tint` 设置转圈颜色，超出小框时仍居中，用 `controlSize` 调节直径。 |
 | [短时后台任务](docs/app.md#finishing-work-before-suspension)：申请 UIKit 执行时间，处理 Android 停止与桌面挂起，取消时释放。 |
 | [应用原生库](docs/interop.md#packaging-an-app-library)：同一份 `ffigen` 绑定支持桌面动态库、Android JNI 库与 iOS 静态库。Go 为可选项。 |

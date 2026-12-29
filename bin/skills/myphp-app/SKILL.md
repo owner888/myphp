@@ -177,6 +177,8 @@ On iPad, use a `Button` for repeatable toolbar actions. Consecutive taps inside 
 
 Deleting a sidebar item from its touch context menu retires the lifted preview and the menu actions when the dismissal animation ends. No extra tap or manual refresh is needed.
 
+Use `onScrollGeometryChange` for scrolling offsets. With a direct `LazyVStack` child the offset includes row spacing. Height and offset use the measured average for virtual rows, so variable heights are estimates. Return a scalar or array from the transform, not a fresh object.
+
 For a short list inside a tall window, put `LazyVStack` directly inside `ScrollView` and frame the scroll view. After layout the row budget follows the list’s own height, plus overscan. Keep row creation free of side effects: initial estimates and resizing can build extra rows.
 
 Use one `ScrollView` per `ScrollViewReader`: `$proxy->scrollTo($id)` reveals a built `Each` item or `->id($id)` view with minimal movement. Request it on selection change, not every frame. Use `ListView` for unbuilt rows and explicit anchors.
