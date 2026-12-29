@@ -10391,6 +10391,10 @@ portrait even when adaptive tabs would move to the top. The app-writing skill
 now tests the actual same view across resizes and Back, not a copy of the
 framework's thresholds.
 
+## Explicit small sidebar controls (UI-SPLIT-05)
+
+The regular source list draws a single row for a tagged Label or Text. Its tablet minimum overruled a fixed frame, while adjacent untagged stacks honored theirs. Use the existing small control size to opt that item into the desktop icon, spacing and padding path. Do not change runtime touch detection, selection, toolbar, default row minimum or compact stack. PHP-only; repackage without rebuilding the phone Embed binary.
+
 ## Tablet sidebar toolbar (UI-SPLIT-04)
 
 The regular touch branch silently dropped explicit sidebar toolbar items. Honor them in the existing title band and leave room for the toggle and safe area. The compact stack owns its navigation bar and returns before this placement. Do not infer size from device or orientation.

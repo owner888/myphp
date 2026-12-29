@@ -715,6 +715,7 @@ final class NavigationSplitView extends View
                 $rowEnv->tint?->rgb($rowEnv),
                 $v->identity === null ? null : (string) $v->identity,
                 $style,
+                small: $rowEnv->controlSize === \ControlSize::small,
             );
             foreach ($v->events as [$kind, $a]) {
                 if ($kind === 'help') {

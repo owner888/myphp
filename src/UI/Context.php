@@ -3515,6 +3515,7 @@ final class Context
         ?int $tint = null,
         ?string $identity = null,
         ?Closure $style = null,
+        bool $small = false,
     ): Node {
         $t = $this->theme;
         $accent = $tint ?? $t->accent;
@@ -3522,7 +3523,7 @@ final class Context
         $chosen = $sb['selected'] === $id;
         $sb['items'][] = $id;
         $sb['labels'][] = $label;
-        $touch = $t->controlHeight > 0;
+        $touch = $t->controlHeight > 0 && !$small;
         $iconSz = $touch ? 20 : 16;
         $pillColor = $t->dark ? 0xffffff : 0x000000;
         $n = $this

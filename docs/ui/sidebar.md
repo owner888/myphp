@@ -52,6 +52,8 @@ for Back. Don't hide the detail navigation bar on touch solely because the
 sidebar preference is open: the current stack may be showing only the detail.
 For a long list of data, keep using `ListView($items, id:, selection:)`.
 
+A tagged `Label` or `Text` in a regular tablet split keeps its 44 pt minimum by default. For a denser source list, opt in per row with `->controlSize(ControlSize::small)->frame(height: 36)`. Small rows use 16 pt icons and desktop insets. Set the title font separately; check adjacent taps and scrolling on a touch screen. This does not size a compact navigation stack.
+
 In a regular tablet split, an explicit `toolbar` on the sidebar `ListView` appears next to the sidebar toggle, above the fixed top inset. Do not repeat those actions in the detail unless both columns need them. Keep detail navigation available in a compact stack.
 
 ## Sidebar-first desktop chrome

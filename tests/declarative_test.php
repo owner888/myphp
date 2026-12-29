@@ -129,6 +129,33 @@ $findKey = function (\MyPHP\UI\Node $n, string $k) use (&$findKey): ?\MyPHP\UI\N
     }
     return null;
 };
+$dense = new Headless(
+    fn() => NavigationSplitView(
+        ListView(selection: $ipadApp->tab)(
+            Label('Default', systemImage: 'tray')->tag('lab')->frame(height: 36),
+            Label('Condensed', systemImage: 'folder')
+                ->tag('dense')
+                ->controlSize(\ControlSize::small)
+                ->font(\Font::system(13))
+                ->frame(height: 36),
+        ),
+        Text('Detail'),
+    ),
+    1024,
+    768,
+);
+$dense->rt->touch = true;
+$dense->theme = \MyPHP\UI\Theme::phone(false);
+$dense->frame(3);
+$normalRow = $findKey($dense->root, 'item:lab');
+$smallRow = $findKey($dense->root, 'item:dense');
+same(44.0, $dense->rect($normalRow)[3], 'regular tablet rows keep their touch minimum');
+same(36.0, $dense->rect($smallRow)[3], 'an explicit small row honors its frame');
+same(16.0, $dense->rect($smallRow->kids[0])[2], 'small row uses the compact source-list icon');
+$dense->clickText('Condensed');
+$dense->frame(3);
+same('dense', $ipadApp->tab, 'small row retains tagged selection');
+$ipadApp->tab = 'lab';
 $labRow = $findKey($ipadH->root, 'item:lab');
 $findKey = null;
 check(
