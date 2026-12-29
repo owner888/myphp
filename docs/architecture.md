@@ -10395,6 +10395,10 @@ framework's thresholds.
 
 Set the implicit symbol base in the sidebar toolbar, not the theme. Keep text, explicit fonts, detail toolbar, compact stack and desktop unchanged. Overflow measures actual widths. PHP only; repackage.
 
+## Separate control targets from button artwork (UI-BUTTON-01)
+
+For plain label and styled buttons a direct regular control size opts into the theme target. Reserve it on the focusable button, center the original face and leave pointer hit slop and siblings alone. Inherited sizes continue to affect typography, not descendant hit frames. SwiftUI controlSize signature retained; this minimum is MyPHP layout policy.
+
 ## Respect plain sections after collapse (UI-LIST-PLAIN)
 
 The explicit-row path synthesized inset `Section` cards regardless of `ListStyle::plain`, including for collapsed splits. The SwiftUI plain list style is independent of scroll background visibility. Keep the existing touch cells, header, footer, separators and selection; remove only the automatic section inset, card fill and radius for a plain touch list. A plain list still supplies the normal window background unless hidden. Leave automatic groups, desktop and the virtualized data path alone. No platform code or new public interface.

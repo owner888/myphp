@@ -62,3 +62,52 @@ $phone->rt->touch = true;
 $phone->theme = Theme::phone(false);
 $phone->frame();
 check($phone->rect($phone->byText('Tap'))[3] >= 44, 'a smaller touch button preserves the minimum tap height');
+
+$tap = new Headless(
+    fn() => HStack(spacing: 0)(
+        Button('Archive', action: fn() => $app->presses++, label: Text('A')->frame(width: 30, height: 30))
+            ->buttonStyle(static fn(\ButtonStyleConfiguration $style) => $style->label)
+            ->accessibilityLabel('Archive')
+            ->controlSize(\ControlSize::regular),
+        Button('Add', action: fn() => $app->presses += 10, label: Text('B')->frame(width: 30, height: 30))
+            ->buttonStyle(\ButtonStyle::plain)
+            ->accessibilityLabel('Add')
+            ->controlSize(\ControlSize::regular),
+    ),
+    350,
+    180,
+);
+foreach ([false, true] as $touch) {
+    $tap->rt->touch = $touch;
+    $tap->theme = $touch ? Theme::phone(false) : Theme::light();
+    $tap->frame(3);
+    $side = $touch ? 44.0 : 30.0;
+    foreach (['Archive', 'Add'] as $label) {
+        $button = $tap->byLabel($label);
+        same([$side, $side], array_slice($tap->rect($button), 2), "$label follows the platform target");
+        same([30.0, 30.0], array_slice($tap->rect($button->kids[0]), 2), "$label keeps its visible label size");
+    }
+}
+[$x, $y] = $tap->middle($tap->byLabel('Archive'));
+$tap->click($x + 20, $y);
+same(2, $app->presses, 'the transparent rim activates its button');
+$tap->click($x + 24, $y);
+same(12, $app->presses, 'the next target owns its own edge');
+
+$open = (object) ['value' => true];
+$nested = new Headless(
+    fn() => Button('Menu')
+        ->controlSize(\ControlSize::regular)
+        ->popover(
+            isPresented: $open->value,
+            content: fn() => Button(label: Text('Inside')->frame(width: 88, height: 32))
+                ->buttonStyle(\ButtonStyle::plain)
+                ->accessibilityLabel('Menu item'),
+        ),
+    350,
+    240,
+);
+$nested->theme = Theme::phone(false);
+$nested->rt->touch = true;
+$nested->frame();
+same(32.0, $nested->rect($nested->byLabel('Menu item'))[3], 'the anchor target does not resize popover actions');
