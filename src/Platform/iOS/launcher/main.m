@@ -3401,7 +3401,7 @@ void myphp_ios_command_letters(const char *letters) {
     for (const char *p = letters; *p; p++) {
         BOOL shifted = *p >= 'A' && *p <= 'Z';
         char input = shifted ? *p - 'A' + 'a' : *p;
-        if (!strchr("bdefghijklmnopqrstuwy0123456789[]=-+", input)) continue;
+        if (!strchr("bdefghijklmnopqrstuwy0123456789[]=-+,", input)) continue;
         NSString *key = [NSString stringWithFormat:@"%c", input];
         UIKeyModifierFlags flags = UIKeyModifierCommand | (shifted ? UIKeyModifierShift : 0);
         [commands addObject:[UIKeyCommand keyCommandWithInput:key modifierFlags:flags

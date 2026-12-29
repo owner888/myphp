@@ -285,7 +285,7 @@ On iOS `$page->articleParagraphs($confirmedURL)` returns a bounded list of untru
 
 From an app task, `$page->viewportThumbnail($confirmedHTTPSURL)` returns a small JPEG of the upper visible viewport of a secure isolated iOS page, or null. Check page identity again before presenting. Never retain private snapshots. Rebuild the matching launcher.
 
-On iOS, current-frame `keyboardShortcut` registrations can also use Command with digits, brackets or `-`, `=`, `+`, and Shift-Command with an ASCII letter. Editing A/C/V/X/Z remains with the responder. System shortcuts may win. Repackage the launcher and PHP together.
+On iOS, current-frame `keyboardShortcut` registrations can also use Command with digits, brackets, comma or `-`, `=`, `+`, and Shift-Command with an ASCII letter. Editing A/C/V/X/Z remains with the responder. System shortcuts may win. Repackage the launcher and PHP together.
 
 On iPadOS 13.4+ the Metal surface routes indirect pointer hover and continuous or discrete scroll gestures. Set `UIApplicationSupportsIndirectInputEvents` to `true` in `ios.infoPlist` for distinct pointer events. Existing scroll containers handle deltas. WebKit owns input in web regions. Rebuild with the matching launcher.
 

@@ -2644,13 +2644,13 @@ $letters->frame(2);
 same('l', $letters->rt->commandLetters(), 'only distinct plain Command letters, excluding editing');
 $letters->rt->shortcut('t', \MyPHP\UI\Key::COMMAND);
 same('lt', $letters->rt->commandLetters(), 'another binding in this frame');
-foreach (['1', '9', '0', '[', ']', '=', '-', '+', 'x', 'z', 'ab'] as $input) {
+foreach (['1', '9', '0', '[', ']', '=', '-', '+', ',', 'x', 'z', 'ab'] as $input) {
     $letters->rt->shortcut($input, \MyPHP\UI\Key::COMMAND);
 }
 $letters->rt->shortcut('t', \MyPHP\UI\Key::COMMAND | \MyPHP\UI\Key::SHIFT);
 $letters->rt->shortcut('z', \MyPHP\UI\Key::COMMAND | \MyPHP\UI\Key::SHIFT);
 same(
-    'lt190[]=-+T',
+    'lt190[]=-+,T',
     $letters->rt->commandLetters(),
     'digits and explicit Shift-Command, not editing or multi-character keys',
 );

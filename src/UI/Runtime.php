@@ -4005,7 +4005,7 @@ final class Runtime
     {
         $letters = '';
         foreach ($this->askedKeys as $key => $frame) {
-            if ($frame !== $this->frameNumber || !str_contains('bdefghijklmnopqrstuwy0123456789[]=-+', $key[0])) {
+            if ($frame !== $this->frameNumber || !str_contains('bdefghijklmnopqrstuwy0123456789[]=-+,', $key[0])) {
                 continue;
             }
             if ($key === $key[0] . '|' . Key::COMMAND) {

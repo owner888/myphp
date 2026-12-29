@@ -4,6 +4,10 @@ Companion to AGENTS.md: the reasoning behind its rules, with the numbers. Histor
 
 The planned real-device frame profiler is tracked in the [device performance handoff](device-performance-handoff.md): reuse existing phase timers and device logs, but do not mistake CPU submission for GPU presentation.
 
+## Punctuation in current-scene commands (IOS-KEY-COMMA)
+
+A Command-comma binding was accepted by the view but dropped by both the runtime command list and the UIKit registration filter. Include comma in both. The command remains per-frame and exact-mask; do not opt into priority over system behavior or register editing letters.
+
 ## Auxiliary presentation (UI-PRESENT-01)
 
 SwiftUI openSettings is a scene action; it does not choose an arbitrary utility window on every platform. Keep a MyPHP-specific preference derived from existing size-class traits. Opening, target validation, focus and lifetime belong to the host. No pointer-dependent presentation switch.
