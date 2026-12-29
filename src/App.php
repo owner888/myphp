@@ -867,6 +867,12 @@ final class App
         if (isset(self::$paths[$name->value])) {
             return self::$paths[$name->value];
         }
+        // A view can ask for each icon on every build. Resolving resources
+        // needs neither the data home nor the platform's user directories.
+        if ($name === PathName::Resources) {
+            return Native\Bundle::resources()
+                ?? dirname((string) realpath($_SERVER['argv'][0] ?? '.')) . DIRECTORY_SEPARATOR . 'resources';
+        }
         $home = (string) getenv('HOME');
         $lib = self::devDataHome() ?? "$home/Library";
         [$dir, $make] = !self::isIOS() && PHP_OS_FAMILY === 'Linux'
@@ -881,11 +887,6 @@ final class App
                         PathName::Cache => ["$lib/Caches/" . self::name(), true],
                         PathName::Logs => ["$lib/Logs/" . self::name(), true],
                         PathName::Temp => [rtrim(sys_get_temp_dir(), '/'), false],
-                        PathName::Resources => [
-                            Native\Bundle::resources()
-                            ?? dirname((string) realpath($_SERVER['argv'][0] ?? '.')) . '/resources',
-                            false,
-                        ],
                         PathName::Exe => [Native\Bundle::command()[0], false],
                         PathName::Desktop => ["$home/Desktop", false],
                         PathName::Documents => ["$home/Documents", false],
@@ -920,10 +921,6 @@ final class App
             PathName::Cache => ["$local\\" . self::name(), true],
             PathName::Logs => ["$roaming\\" . self::name() . '\\logs', true],
             PathName::Temp => [rtrim(sys_get_temp_dir(), '\\/'), false],
-            PathName::Resources => [
-                Native\Bundle::resources() ?? dirname((string) realpath($_SERVER['argv'][0] ?? '.')) . '\\resources',
-                false,
-            ],
             PathName::Exe => [$exe, false],
             PathName::Desktop => ["$home\\Desktop", false],
             PathName::Documents => ["$home\\Documents", false],
@@ -961,10 +958,6 @@ final class App
             PathName::Cache => ["$cache/" . self::name(), true],
             PathName::Logs => ["$config/" . self::name() . '/logs', true],
             PathName::Temp => [rtrim(sys_get_temp_dir(), '/'), false],
-            PathName::Resources => [
-                Native\Bundle::resources() ?? dirname((string) realpath($_SERVER['argv'][0] ?? '.')) . '/resources',
-                false,
-            ],
             PathName::Exe => [
                 Native\Bundle::path() !== null ? Native\Bundle::command()[0] : (string) realpath('/proc/self/exe'),
                 false,

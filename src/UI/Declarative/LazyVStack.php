@@ -78,7 +78,10 @@ final class LazyVStack extends View
                 && ($v instanceof Stack || $v instanceof ZStack || $v instanceof Button || $v instanceof Text)) {
                 $row = $c->reactiveMemo(
                     '__lazy_' . $c->upcomingId(), $rowEnv,
-                    static fn() => $v->render($c, $rowEnv), static fn() => null, [$keep, $v],
+                    static function () use ($v, $c, $rowEnv): void {
+                        \MyPHP\UI\Reactive\Observer::current()->tapOnly = $c->runtime->touch;
+                        $v->render($c, $rowEnv);
+                    }, static fn() => null, [$keep, $v],
                 );
             } else {
                 $row = $v->render($c, $rowEnv);

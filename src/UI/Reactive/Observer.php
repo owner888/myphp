@@ -88,20 +88,57 @@ final class Observer
         if (self::$untracked) {
             return;
         }
-        self::bindClosure($scope, $view);
-        if ($state !== null && !self::isEngineObject($state)) {
-            $targets = $scope->targets();
-            $seen = [];
-            foreach ($targets as [$ref, $prop]) {
-                if (($o = $ref->get()) !== null) {
-                    $seen[spl_object_id($o) . ':' . $prop] = true;
-                }
-            }
-            foreach (array_keys(get_object_vars($state)) as $prop) {
-                self::addTarget($scope, $targets, $seen, $state, (string) $prop);
-            }
-            $scope->setTargets('root:' . spl_object_id($state), $targets);
+        if ($state === null || self::isEngineObject($state)) {
+            self::bindClosure($scope, $view);
+            return;
         }
+        // Content::file keeps its root closure. Its subscriptions survive
+        // begin(); only the values need fresh snapshots after this build.
+        $binding = $scope->rootBinding;
+        if ($binding !== null && $binding[0]->get() === $view && $binding[1]->get() === $state
+            && $binding[2] === array_keys(get_object_vars($state)) && $binding[3] === self::$fileGen) {
+            return;
+        }
+        self::bindClosure($scope, $view);
+        $targets = $scope->targets();
+        $seen = [];
+        foreach ($targets as [$ref, $prop]) {
+            if (($o = $ref->get()) !== null) {
+                $seen[spl_object_id($o) . ':' . $prop] = true;
+            }
+        }
+        $props = array_keys(get_object_vars($state));
+        foreach ($props as $prop) {
+            self::addTarget($scope, $targets, $seen, $state, (string) $prop);
+        }
+        $scope->setTargets('root:' . spl_object_id($state), $targets);
+        $visited = [];
+        if (!method_exists($state, '__isset') && self::stateOnly($view, $state, $visited)) {
+            $scope->rootBinding = [WeakReference::create($view), WeakReference::create($state), $props, self::$fileGen];
+        }
+    }
+
+    /** A captured reference can change its target; other objects have their own changing property sets. */
+    private static function stateOnly(Closure $fn, object $state, array &$visited): bool
+    {
+        $id = spl_object_id($fn);
+        if (isset($visited[$id])) {
+            return true;
+        }
+        $visited[$id] = true;
+        $rf = new ReflectionFunction($fn);
+        if (($rf->getClosureThis() ?? $state) !== $state) {
+            return false;
+        }
+        $used = $rf->getClosureUsedVariables();
+        foreach ($used as $key => $value) {
+            if (\ReflectionReference::fromArrayElement($used, $key) !== null
+                || is_object($value) && $value !== $state
+                    && (!$value instanceof Closure || !self::stateOnly($value, $state, $visited))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** Runs $fn without recording any reactive dependencies. */
@@ -145,11 +182,12 @@ final class Observer
     private static function subscribe(Scope $scope, object $target, string|int $property): void
     {
         self::$deps ??= new WeakMap();
-        $map = self::$deps[$target] ?? [];
         $id = spl_object_id($scope);
-        if (($map[$property][$id] ?? null)?->get() !== $scope) { // none, or a freed scope's whose id this one took
-            $map[$property][$id] = WeakReference::create($scope);
-            self::$deps[$target] = $map;
+        if ((self::$deps[$target][$property][$id] ?? null)?->get() !== $scope) {
+            // Write in place: a local copy would separate the entire property
+            // table for each new field and the subscriber list for each row.
+            self::$deps[$target] ??= [];
+            self::$deps[$target][$property][$id] = WeakReference::create($scope);
         }
     }
 
@@ -324,11 +362,8 @@ final class Observer
             }
         }
         if ($scope->hasClosureKey($key)) {
-            foreach ($scope->targets() as [$ref, $prop]) {
-                if (($obj = $ref->get()) !== null) {
-                    self::subscribe($scope, $obj, $prop);
-                }
-            }
+            // begin() keeps subscriptions. trigger() prunes only dead scopes;
+            // snapshotPlain() still reads every live target after this build.
             return;
         }
         // A reference capture can change without notifying the scope. Do not

@@ -42,11 +42,38 @@ final class FrameProfile
         $withViews = in_array($row['v'], [2, 4], true);
         $withGpu = $row['v'] >= 3;
         $fields = count(self::FIELDS) + 3 + ($withViews ? 2 : 0) + ($withGpu ? 2 : 0);
+        if (array_key_exists('threadCpuNs', $row)) {
+            if (!is_int($row['threadCpuNs']) || $row['threadCpuNs'] < 0) {
+                return false;
+            }
+            $fields++;
+        }
         // Older captures have no work block. Never treat missing counts as zero.
         if (array_key_exists('work', $row)) {
             $work = $row['work'];
             $keys = get_object_vars(new FrameCounters());
-            if (!is_array($work) || count($work) !== count($keys) || array_diff_key($work, $keys) !== []) {
+            if (!is_array($work)) {
+                return false;
+            }
+            if (!array_key_exists('buildImageDecodes', $work) && !array_key_exists('buildImageDecodeNs', $work)) {
+                unset($keys['buildImageDecodes'], $keys['buildImageDecodeNs']);
+            }
+            if (!array_key_exists('imageStarts', $work) && !array_key_exists('imageStartNs', $work)
+                && !array_key_exists('imageJoins', $work) && !array_key_exists('imageJoinNs', $work)
+                && !array_key_exists('imageAdvanceNs', $work)) {
+                unset($keys['imageStarts'], $keys['imageStartNs'], $keys['imageJoins'], $keys['imageJoinNs'], $keys['imageAdvanceNs']);
+            }
+            if (!array_key_exists('paintImageRestores', $work) && !array_key_exists('paintImageRestoreNs', $work)) {
+                unset($keys['paintImageRestores'], $keys['paintImageRestoreNs']);
+            }
+            if (!array_key_exists('slideForward', $work) && !array_key_exists('slideBack', $work)) {
+                unset($keys['slideForward'], $keys['slideBack']);
+            }
+            // The original work block did not record finger contact or release.
+            if (!array_key_exists('touchDowns', $work) && !array_key_exists('scrollEnds', $work)) {
+                unset($keys['touchDowns'], $keys['scrollEnds']);
+            }
+            if (count($work) !== count($keys) || array_diff_key($work, $keys) !== []) {
                 return false;
             }
             foreach ($work as $value) {
@@ -69,7 +96,8 @@ final class FrameProfile
                 return false;
             }
         }
-        return (!isset($work) || $work['recordNs'] <= $row['otherNs'] && $work['imageLevelNs'] <= $row['paintNs'])
+        return (!isset($work) || $work['recordNs'] <= $row['otherNs'] && $work['imageLevelNs'] <= $row['paintNs']
+            && ($work['paintImageRestoreNs'] ?? 0) <= $row['paintNs'])
             && (!$withViews || self::validViews($row))
             && $row['window'] > 0
             && ($row['submitNs'] === null || (is_int($row['submitNs']) && $row['submitNs'] >= 0
@@ -119,7 +147,7 @@ final class FrameProfile
     }
 
     /** A buffer can run concurrently with the CPU. Never add its interval to the callback time. */
-    private static function gpu(array $rows, ?int $budgetNs): array
+    private static function gpu(array $rows, ?int $budgetNs, bool $workload = false): array
     {
         $times = [];
         $worst = null;
@@ -138,18 +166,22 @@ final class FrameProfile
             }
         }
         sort($times, SORT_NUMERIC);
+        $n = count($times);
         return [
-            'backend' => 'metal', 'samples' => count($times),
+            'backend' => 'metal', 'samples' => $n,
             'statuses' => array_count_values(array_column($rows, 'gpuStatus')),
-            'p95Ns' => $times === [] ? null : $times[(int) ceil(count($times) * 0.95) - 1],
-            'overBudget' => $budgetNs === null || $times === [] ? null : $over, 'worst' => $worst,
-        ];
+            'p95Ns' => $n === 0 ? null : $times[(int) ceil($n * 0.95) - 1],
+            'overBudget' => $budgetNs === null || $n === 0 ? null : $over, 'worst' => $worst,
+        ] + ($workload ? [
+            'p50Ns' => $n === 0 ? null : $times[intdiv($n - 1, 2)],
+            'p99Ns' => $n === 0 ? null : $times[(int) ceil($n * 0.99) - 1],
+        ] : []);
     }
 
     /** Consecutive draws with nonzero scroll input, not inferred gestures or measured displacement. */
     private static function work(array $rows, ?int $budget): array
     {
-        $sets = $peaks = [];
+        $sets = $peaks = $buffers = [];
         $run = 0;
         foreach ($rows as $row) {
             $work = $row['work'];
@@ -158,21 +190,57 @@ final class FrameProfile
                 'layoutNs' => $row['layoutNs'], 'paintNs' => $row['paintNs'],
                 'otherNs' => $row['otherNs'], 'passes' => $row['passes'], 'gcRuns' => $row['gcRuns'],
             ];
+            if (isset($row['threadCpuNs'])) {
+                $sample['threadCpuNs'] = $row['threadCpuNs'];
+            }
             $parts = ['all'];
+            if (($work['buildImageDecodes'] ?? 0) > 0) {
+                $parts[] = 'buildImageDecode';
+            }
+            if (($work['imageStarts'] ?? 0) > 0) {
+                $parts[] = 'imageStart';
+            }
+            if (($work['imageJoins'] ?? 0) > 0) {
+                $parts[] = 'imageJoin';
+            }
+            if (($work['paintImageRestores'] ?? 0) > 0) {
+                $parts[] = 'paintImageRestore';
+            }
             if ($work['imageLevels'] > 0) {
                 $parts[] = 'imageLevel';
+            }
+            if (($work['touchDowns'] ?? 0) > 0) {
+                $parts[] = 'touchDown';
+            }
+            if (($work['scrollEnds'] ?? 0) > 0) {
+                $parts[] = 'scrollEnd';
+            }
+            foreach (['slideForward', 'slideBack'] as $slide) {
+                if (($work[$slide] ?? 0) > 0) {
+                    $parts[] = $slide;
+                }
             }
             if ($work['scrollInputs'] === 0) {
                 $run = 0;
             } else {
                 $parts[] = 'scroll';
-                $parts[] = ++$run <= 2 ? 'scrollFirstTwo' : 'scrollLater';
+                if (++$run === 1) {
+                    $parts[] = 'scrollFirst';
+                }
+                $parts[] = $run <= 2 ? 'scrollFirstTwo' : 'scrollLater';
             }
             foreach ($parts as $name) {
                 $sets[$name][] = $sample;
+                if (isset($row['gpuStatus'])) {
+                    $buffers[$name][] = $row;
+                }
                 if ($sample['totalNs'] > ($peaks[$name]['totalNs'] ?? -1)) {
                     $peaks[$name] = ['seq' => $row['seq'], 'totalNs' => $sample['totalNs'],
                         'builder' => $row['views'][0] ?? null];
+                    if (isset($row['threadCpuNs'])) {
+                        $peaks[$name]['threadCpuNs'] = $row['threadCpuNs'];
+                        $peaks[$name]['drawNs'] = $row['drawNs'];
+                    }
                 }
             }
         }
@@ -185,9 +253,16 @@ final class FrameProfile
             }
             foreach ($samples[0] as $key => $_) {
                 $values = array_column($samples, $key);
+                if (count($values) !== $n) {
+                    continue; // Never mix unavailable thread clocks into a percentile.
+                }
                 sort($values, SORT_NUMERIC);
                 $summary['p50'][$key] = $values[intdiv($n - 1, 2)];
                 $summary['p95'][$key] = $values[(int) ceil($n * 0.95) - 1];
+                $summary['p99'][$key] = $values[(int) ceil($n * 0.99) - 1];
+            }
+            if (isset($buffers[$name])) {
+                $summary['gpu'] = self::gpu($buffers[$name], $budget, true);
             }
             $report[$name] = $summary;
         }

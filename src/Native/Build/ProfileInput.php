@@ -139,7 +139,24 @@ final class ProfileInput
         self::expect($report['complete'] && count($report['groups']) === count($s['items']));
         foreach ($report['groups'] as $group) {
             $key = self::key($group, $kind);
-            self::expect(isset($s['items'][$key]) && self::sameFields($s['items'][$key], $group));
+            $input = $s['items'][$key] ?? null;
+            self::expect(is_array($input));
+            // 2.3.7 detailed reports included work counters but neither tail nor
+            // Metal subsets. Accept only the complete legacy shape, then use
+            // the freshly reduced group (never a supplied summary) below.
+            $expected = $group;
+            if ($kind === 'frame' && isset($group['workload']) && !isset($input['workload']['all']['p99'])) {
+                foreach ($group['workload'] as $name => $_) {
+                    unset($expected['workload'][$name]['p99'], $expected['workload'][$name]['gpu']);
+                }
+            }
+            // Older reports grouped the first two deltas only. Recover the
+            // first draw from frames, but verify it when explicitly supplied.
+            if ($kind === 'frame' && isset($group['workload']['scrollFirst'])
+                && is_array($input['workload'] ?? null) && !array_key_exists('scrollFirst', $input['workload'])) {
+                unset($expected['workload']['scrollFirst']);
+            }
+            self::expect(self::sameFields($input, $expected));
             $s['items'][$key] = $group;
         }
     }

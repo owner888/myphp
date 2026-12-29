@@ -1025,8 +1025,8 @@ final class Painter
             $list->setOpacity($o);
         }
         $list->setWorld($n->world);
-        $mask = $list->mask();
         if ($n->clipMask !== null) { // its box where it shows, upright, the image's slot over it
+            $mask = $list->mask();
             if ($mask !== null && !DisplayList::roundMask($mask)) {
                 throw new \LogicException('a clip mask inside another');
             } // inside a rounded clip, the clip mask takes its place
@@ -1479,8 +1479,8 @@ final class Painter
     private static function node(Node $n, DisplayList $list, TextPainter $text, Theme $t, ?Runtime $rt): void
     {
         if (
-            $list->clipped($n->x, $n->y, $n->w, $n->h)
-            && ($n->kids === [] || $n->clip !== 0 || $n->scroll !== null && !$n->scrollUnclipped)
+            ($n->kids === [] || $n->clip !== 0 || $n->scroll !== null && !$n->scrollUnclipped)
+            && $list->clipped($n->x, $n->y, $n->w, $n->h)
         ) {
             return; // out of the clip; a container that clips nothing goes on, its children reaching past its box (absolute, transformed, overflowing)
         }
@@ -1900,12 +1900,15 @@ final class Painter
                 ($n->clip & Node::CLIP_Y) !== 0 ? $n->h : 2e6,
             );
         }
-        $outerMask = $list->mask();
-        $rounded = ($scrollClips || $n->clip === (Node::CLIP_X | Node::CLIP_Y)) && self::roundClip($n, $list);
+        $rounded = false;
+        if ($scrollClips || $n->clip === (Node::CLIP_X | Node::CLIP_Y)) {
+            $outerMask = $list->mask();
+            $rounded = self::roundClip($n, $list);
+        }
         foreach ($n->ghosts as $g) { // children leaving go under the others
             self::paint($g, $list, $text, $t, $rt);
         }
-        foreach ($n->paintOrder() as $k) {
+        foreach ($n->pinned === null && !$n->zOrdered ? $n->kids : $n->paintOrder() as $k) {
             self::paint($k, $list, $text, $t, $rt);
         }
         if ($n->dividers !== null && $n->gridCols === null) {

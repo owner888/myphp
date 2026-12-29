@@ -17,6 +17,10 @@ use MyPHP\Text\{Layout, System};
  */
 final class Text implements TextPainter
 {
+    // A retained row moves by fractional deltas. Use the layout solver's
+    // 1e-9 pt precision at both glyph origins, before splitting off the
+    // pixel phase: 35.99999999999999 must not select the preceding pixel.
+    private const ORIGIN_DECIMALS = 9;
     private const KEEP_FRAMES = 30;
     private const SWEEP_EVERY = 15;
     /** The bytes of a glyph of a shaped line: its pen's x and y (float64s), its font's id (int64), its glyph and its UTF-16 index (uint32s). */
@@ -78,6 +82,7 @@ final class Text implements TextPainter
         bool $cutOut = false,
     ): void {
         $s = $this->ct->scale();
+        $x = round($x, self::ORIGIN_DECIMALS);
         $stroke = round($stroke * 4) / 4; // the outlines of a few widths in the atlas, a quarter point apart
         $blur = round($blur * 8) / 8; // and blurs an eighth of a point apart
         foreach ($l->lines as $line) {
@@ -131,6 +136,7 @@ final class Text implements TextPainter
 
     public function glyphCoverage(array $glyphs, float $x, float $y, int $w, int $h, float $scale): string
     {
+        $x = round($x, self::ORIGIN_DECIMALS);
         $out = str_repeat("\0", $w * $h);
         foreach ($glyphs as $g) {
             if ($g->object || $g->font === null) {
@@ -274,12 +280,13 @@ final class Text implements TextPainter
             $doc = $svg->doc;
             $rgba = [(($current >> 16) & 255) / 255, (($current >> 8) & 255) / 255, ($current & 255) / 255, 1.0];
             $pic = Image::decoded(static fn(): array => $doc->decodePixels($w, $h, $rgba, true));
-            $pic->releasePixels(); // freed from CPU RAM as soon as imageSlot() uploads it to the GPU atlas
             $this->pictures[$key] = $pic;
         }
         $this->pictureUsed[$key] = $this->gen;
         $this->drawn[] = ['p', $key];
-        return $this->imageSlot($pic);
+        $slot = $this->imageSlot($pic);
+        $pic->releasePixels(); // The atlas must take the first raster before we drop it.
+        return $slot;
     }
 
     /** The side of a tile of a path's mask too large for the atlas, in device pixels. */
@@ -864,8 +871,9 @@ final class Text implements TextPainter
     private function origin(float $x, float $baseline): array
     {
         $s = $this->ct->scale();
-        $ix = floor($x * $s);
-        return [$ix / $s, $this->ct->baseline($baseline * $s) / $s, ($x * $s) - $ix];
+        $pen = round($x, self::ORIGIN_DECIMALS) * $s;
+        $ix = floor($pen);
+        return [$ix / $s, $this->ct->baseline($baseline * $s) / $s, $pen - $ix];
     }
 
     /**

@@ -6,7 +6,8 @@ namespace MyPHP\UI;
 
 use Closure;
 use FFI\CData;
-use MyPHP\Native\{CoreImage, ImageDecoder};
+use MyPHP\{App, MemoryPressure, RunLoop};
+use MyPHP\Native\{CoreImage, Fibers, ImageDecoder};
 use MyPHP\Native\Mem;
 use RuntimeException;
 
@@ -21,6 +22,137 @@ use RuntimeException;
 final class Image
 {
     private static int $next = 0;
+    /** @internal Only while the incoming page is outside the clip, on the UI stack. */
+    public static bool $offscreenBuild = false;
+    private CoreImage|ImageDecoder|null $preparing = null;
+    // Shares the successful decoder's CoW input, not a second copy or a path-based guess.
+    private ?string $androidSource = null;
+    /** @var ?\WeakReference<self> At most one upcoming image, without keeping it alive. */
+    private static ?\WeakReference $ahead = null;
+
+    /** @internal Advance native work only on frames the app was already drawing. */
+    public static function advanceDecode(?FrameCounters $counts): void
+    {
+        $img = self::$ahead?->get();
+        if ($img === null) {
+            return;
+        }
+        if ($counts !== null) {
+            $start = hrtime(true);
+        }
+        try {
+            if ($img->preparing->advance()) {
+                $img->takePixels();
+                if ($img->released) {
+                    $img->stageForUpload();
+                }
+            }
+        } catch (RuntimeException $e) {
+            // Do not fail a different window's frame. The consuming view
+            // will use the normal decoder with the original input.
+            $img->cancelPreparation();
+            \MyPHP\Logger::warn('Image preparation failed: ' . $e->getMessage(), 'image');
+        }
+        if ($counts !== null) {
+            $counts->imageAdvanceNs += hrtime(true) - $start;
+        }
+    }
+
+    // Only a single, unextended lossless WebP chunk: no EXIF rotation,
+    // animation or alternate frames. Keep the normal decoder for anything
+    // else, including unsupported files and invalid or incomplete headers.
+    private static function prepare(string $bytes, int $max): ?self
+    {
+        $len = strlen($bytes);
+        if ($max < 1 || $len < 25 || $len > self::STAGING_BYTES || self::$ahead?->get() !== null
+            || App::memoryPressure() !== MemoryPressure::Normal || substr($bytes, 0, 4) !== 'RIFF'
+            || substr($bytes, 8, 8) !== 'WEBPVP8L' || $bytes[20] !== "\x2f" || (ord($bytes[24]) >> 5) !== 0
+            || unpack('V', $bytes, 4)[1] !== $len - 8
+            || ((unpack('V', $bytes, 16)[1] + 1) & ~1) !== $len - 20) {
+            return null;
+        }
+        $counts = FrameCounters::building();
+        if ($counts !== null) {
+            $start = hrtime(true);
+        }
+        // VP8L stores the two dimensions minus one, in 14 bits each.
+        $bits = unpack('V', $bytes, 21)[1];
+        $w = ($bits & 0x3fff) + 1;
+        $h = (($bits >> 14) & 0x3fff) + 1;
+        if (max($w, $h) <= $max || $w * $h * 4 > self::STAGING_BYTES) {
+            return null;
+        }
+        $android = App::isAndroid();
+        if ($android) {
+            // A valid Android header is not proof of a decodable payload. Only
+            // overlap a smaller variant of an already successful file.
+            if (!self::decodedLarger($bytes, $max) || ($job = ImageDecoder::prepare($bytes, $max)) === null) {
+                return null;
+            }
+            [$tw, $th] = $job->size();
+        } else {
+            if (\MyPHP\Native\ImageIO::stillSize($bytes) !== [$w, $h]) {
+                return null;
+            }
+            $k = $max / max($w, $h);
+            $tw = max(1, (int) round($w * $k));
+            $th = max(1, (int) round($h * $k));
+            $job = CoreImage::start($bytes, $max, App::isIOS() ? ['w' => $tw, 'h' => $th] : null);
+        }
+        $img = new self(['w' => $tw, 'h' => $th, 'pix' => null, 'addr' => 0]);
+        $img->decode = $android
+            ? static fn() => ImageDecoder::decode($bytes, $max)
+            : static fn() => CoreImage::decode($bytes, $max);
+        $img->preparing = $job;
+        $img->released = $android || App::isIOS();
+        self::watchPressure();
+        self::$ahead = \WeakReference::create($img);
+        if ($counts !== null) {
+            $counts->imageStarts++;
+            $counts->imageStartNs += hrtime(true) - $start;
+        }
+        return $img;
+    }
+
+    private static function decodedLarger(string $bytes, int $max): bool
+    {
+        foreach (self::$fileCache as $image) {
+            if ($image->androidSource === $bytes && max($image->w, $image->h) > $max) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private function takePixels(): void
+    {
+        try {
+            $d = $this->preparing->finish();
+            if ($d['w'] !== $this->w || $d['h'] !== $this->h) {
+                Mem::free($d['pix']);
+                throw new RuntimeException('inconsistent decoded image dimensions');
+            }
+        } catch (RuntimeException $e) {
+            // Do not leave a failed preparation in the successful file cache.
+            $key = array_search($this, self::$fileCache, true);
+            if ($key !== false) {
+                unset(self::$fileCache[$key]);
+            }
+            throw $e;
+        } finally {
+            $this->cancelPreparation();
+        }
+        [$this->pix, $this->addr] = [$d['pix'], $d['addr']];
+    }
+
+    private function cancelPreparation(): void
+    {
+        if ($this->preparing !== null) {
+            self::$ahead = null;
+            $this->preparing = null;
+        }
+    }
+
     /** What the atlas holds it by, and its size: update() changes them where the size changes. */
     public string $key;
     public int $w, $h;
@@ -73,14 +205,22 @@ final class Image
      */
     public static function fromBytes(string $bytes, int $max = 1024): self
     {
+        $counts = FrameCounters::building();
+        if ($counts !== null) {
+            $start = hrtime(true);
+        }
         $img = self::decoded(match (true) {
-            \MyPHP\App::isAndroid() => static fn(): array => ImageDecoder::decode($bytes, $max),
+            App::isAndroid() => static fn(): array => ImageDecoder::decode($bytes, $max),
             PHP_OS_FAMILY === 'Linux' => static fn(): array => self::decodeGdkPixbuf($bytes, $max),
             PHP_OS_FAMILY === 'Windows' => static fn(): array => self::decodeWic($bytes, $max),
             default => static fn(): array => CoreImage::decode($bytes, $max),
         });
-        if (\MyPHP\App::isIOS() || \MyPHP\App::isAndroid()) {
-            $img->releasePixels(); // free the 4MB CPU RGBA buffer once uploaded to the GPU texture atlas
+        if ($counts !== null) {
+            $counts->buildImageDecodes++;
+            $counts->buildImageDecodeNs += hrtime(true) - $start;
+        }
+        if (App::isIOS() || App::isAndroid()) {
+            $img->stageForUpload();
         }
         return $img;
     }
@@ -222,6 +362,68 @@ final class Image
         return $img;
     }
 
+    /** @var array<string, self> cached system symbols by name/size/rgb/weight/scale */
+    private static array $symbolCache = [];
+    /** @var array<string, self> cached file images by path/mtime/max */
+    private static array $fileCache = [];
+    private const FILE_LIMIT = 64;
+    /** @var array<string, object{done: bool, image: ?self, error: ?string}> file requests currently suspended in a decoder */
+    private static array $loading = [];
+
+    // Phones discard CPU pixels after upload. Discarding them at decode
+    // time makes the first paint decode again on the UI stack. Stage at
+    // most one default atlas page, without keeping the images themselves.
+    private const STAGING_BYTES = 2048 * 2048 * 4;
+    /** @var ?\WeakMap<self, int> Pending first reads, oldest first. */
+    private static ?\WeakMap $pending = null;
+
+    private function stageForUpload(): void
+    {
+        $this->released = true;
+        $size = $this->residentPixelBytes();
+        if ($size > self::STAGING_BYTES || App::memoryPressure() !== MemoryPressure::Normal) {
+            $this->drop();
+            return;
+        }
+        self::watchPressure();
+        foreach (self::$pending as $bytes) {
+            $size += $bytes;
+        }
+        // Removing the current key advances a WeakMap iterator. Walk a
+        // snapshot only on eviction, so adjacent images are not skipped.
+        if ($size > self::STAGING_BYTES || count(self::$pending) >= self::FILE_LIMIT) {
+            foreach (clone self::$pending as $image => $bytes) {
+                $size -= $bytes;
+                $image->drop();
+                if ($size <= self::STAGING_BYTES && count(self::$pending) < self::FILE_LIMIT) {
+                    break;
+                }
+            }
+        }
+        self::$pending[$this] = $this->residentPixelBytes();
+    }
+
+    private static function watchPressure(): void
+    {
+        if (self::$pending === null) {
+            self::$pending = new \WeakMap();
+            App::onDidResignActive(self::discardPending(...));
+            App::onMemoryPressure(static function (MemoryPressure $level): void {
+                if ($level !== MemoryPressure::Normal) {
+                    self::discardPending();
+                }
+            });
+        }
+    }
+
+    private static function discardPending(): void
+    {
+        self::$ahead?->get()?->cancelPreparation();
+        foreach (clone self::$pending as $image => $_) {
+            $image->drop();
+        }
+    }
+
     /**
      * SF Symbol $name (gearshape, play.fill, speaker.wave.2.fill…), the
      * system's icon of that name, at $size points in $rgb, of $weight
@@ -234,11 +436,6 @@ final class Image
      * transparent square of the size, told once in the log, for a name
      * with none.
      */
-    /** @var array<string, self> cached system symbols by name/size/rgb/weight/scale */
-    private static array $symbolCache = [];
-    /** @var array<string, self> cached file images by path/mtime/max */
-    private static array $fileCache = [];
-
     public static function symbol(
         string $name,
         float $size,
@@ -257,7 +454,7 @@ final class Image
         return self::$symbolCache[$key] = self::fromPixels($w, $h, $rgba);
     }
 
-    /** The image of file $path, as fromBytes decodes it, cached by path and mtime. */
+    /** Decodes as fromBytes; caches by path, mtime and max. Concurrent Fiber requests share the result. */
     public static function fromFile(string $path, int $max = 1024): self
     {
         $mtime = @filemtime($path);
@@ -265,18 +462,71 @@ final class Image
         if ($mtime !== false && isset(self::$fileCache[$key])) {
             return self::$fileCache[$key];
         }
+        // Only a Fiber can join. A synchronous caller must never pump the
+        // loop waiting for the Fiber that will publish the result.
+        $join = $mtime !== false && \Fiber::getCurrent() !== null;
+        while ($join && isset(self::$loading[$key])) {
+            $pending = self::$loading[$key];
+            $ready = static fn(): bool => $pending->done;
+            if (App::running()) {
+                RunLoop::await($ready);
+            } else {
+                Fibers::until($ready);
+            }
+            if ($pending->image !== null) {
+                return $pending->image;
+            }
+            if ($pending->error !== null) {
+                throw new RuntimeException($pending->error);
+            }
+            // A cancelled owner left no result. Recheck for a successor.
+        }
         $bytes = @file_get_contents($path);
         if ($bytes === false) {
             throw new RuntimeException("cannot read image $path");
         }
-        $img = self::fromBytes($bytes, $max);
-        if ($mtime !== false) {
-            if (count(self::$fileCache) >= 64) {
-                array_shift(self::$fileCache);
-            }
-            self::$fileCache[$key] = $img;
+        if ($mtime === false) {
+            return self::fromBytes($bytes, $max);
         }
-        return $img;
+        if ($join) {
+            $pending = self::$loading[$key] = (object) ['done' => false, 'image' => null, 'error' => null];
+        }
+        try {
+            $img = self::$offscreenBuild && !$join && !isset(self::$loading[$key]) && (PHP_OS_FAMILY === 'Darwin' || App::isAndroid())
+                ? self::prepare($bytes, $max) : null;
+            if ($img === null) {
+                $img = self::fromBytes($bytes, $max);
+                if (App::isAndroid() && strlen($bytes) <= self::STAGING_BYTES && substr($bytes, 8, 8) === 'WEBPVP8L') {
+                    $img->androidSource = $bytes;
+                }
+            }
+            // A synchronous lookup may have won while the decoder ran.
+            if (isset(self::$fileCache[$key])) {
+                $img = self::$fileCache[$key];
+            } else {
+                if (count(self::$fileCache) >= self::FILE_LIMIT) {
+                    array_shift(self::$fileCache);
+                }
+                self::$fileCache[$key] = $img;
+            }
+            if ($join) {
+                $pending->image = $img;
+            }
+            return $img;
+        } catch (RuntimeException $e) {
+            if ($join) {
+                $pending->error = $e->getMessage();
+            }
+            throw $e;
+        } finally {
+            if ($join) {
+                unset(self::$loading[$key]);
+                $pending->done = true;
+                if (App::running()) {
+                    RunLoop::completed();
+                }
+            }
+        }
     }
 
     /**
@@ -295,6 +545,9 @@ final class Image
         if (strlen($rgba) !== $n) {
             throw new RuntimeException("image {$w}x{$h} needs $n bytes, got " . strlen($rgba));
         }
+        $this->cancelPreparation();
+        unset(self::$pending[$this]);
+        $this->androidSource = null;
         // The pixels are no longer what it decoded: it keeps them.
         [$this->decode, $this->released] = [null, false];
         if ($w !== $this->w || $h !== $this->h) {
@@ -353,7 +606,14 @@ final class Image
      */
     public function releasePixels(): void
     {
-        if ($this->decode === null || $this->canvas !== null || $this->released) {
+        $this->cancelPreparation();
+        if ($this->released) {
+            if (isset(self::$pending[$this])) {
+                $this->drop();
+            }
+            return;
+        }
+        if ($this->decode === null || $this->canvas !== null) {
             return;
         }
         $this->released = true;
@@ -372,6 +632,7 @@ final class Image
     public function address(): int
     {
         $this->restore();
+        unset(self::$pending[$this]); // A borrowed pointer is no longer evictable.
         return $this->addr;
     }
 
@@ -388,7 +649,40 @@ final class Image
         if ($this->pix !== null || $this->decode === null) {
             return;
         }
+        if ($this->preparing !== null) {
+            if (\Fiber::getCurrent() !== null) {
+                // A frame or another reader may take the result while we sleep.
+                $ready = fn(): bool => $this->preparing === null || $this->preparing->advance();
+                if ($this->preparing instanceof ImageDecoder && App::running()) {
+                    RunLoop::await($ready);
+                } else {
+                    Fibers::until($ready);
+                }
+                if ($this->preparing === null) {
+                    $this->restore();
+                    return;
+                }
+            }
+            $counts = FrameCounters::$painting ?? FrameCounters::building();
+            if ($counts !== null) {
+                $started = hrtime(true);
+            }
+            $this->takePixels();
+            if ($counts !== null) {
+                $counts->imageJoins++;
+                $counts->imageJoinNs += hrtime(true) - $started;
+            }
+            return;
+        }
+        $counts = FrameCounters::$painting;
+        if ($counts !== null) {
+            $started = hrtime(true);
+        }
         $d = ($this->decode)();
+        if ($counts !== null) {
+            $counts->paintImageRestores++;
+            $counts->paintImageRestoreNs += hrtime(true) - $started;
+        }
         [$this->pix, $this->addr] = [$d['pix'], $d['addr']];
     }
 
@@ -397,6 +691,7 @@ final class Image
         if ($this->pix === null) {
             return;
         }
+        unset(self::$pending[$this]);
         Mem::free($this->pix);
         [$this->pix, $this->addr] = [null, 0];
     }
@@ -453,12 +748,34 @@ final class Image
         return $img;
     }
 
+    private const HALF_API = 'void myphp_image_half(const void *src, void *dst, size_t w, size_t h);';
+    private static ?\FFI $half = null;
+
     /** This image half as large, each pixel the average of the 2 × 2 it covers, of premultiplied colors; an odd last row or column counts twice. */
     private function halved(): self
     {
         $w = max(1, intdiv($this->w + 1, 2));
         $h = max(1, intdiv($this->h + 1, 2));
         $this->restore();
+        // A desktop preview can request phone UI without a phone launcher.
+        // Only Embed can load the kernel; host tests can bind it explicitly.
+        if ((PHP_SAPI === 'embed' || self::$half !== null) && (App::isAndroid() || App::isIOS())) {
+            // One synchronous call per new level. Both buffers are still
+            // owned here; the launcher neither allocates nor frees pixels.
+            $f = self::$half ??= \FFI::cdef(self::HALF_API, App::isAndroid() ? 'libmyphp.so' : null);
+            $raw = Mem::alloc($w * $h * 4);
+            $f->myphp_image_half($this->pix, $raw, $this->w, $this->h);
+        } else {
+            $raw = $this->halfPixels($w, $h);
+        }
+        if ($this->released) {
+            $this->drop();
+        }
+        return new self(['w' => $w, 'h' => $h, 'pix' => $raw, 'addr' => Mem::addr($raw)]);
+    }
+
+    private function halfPixels(int $w, int $h): CData
+    {
         $f = Svg\Layer::ffi();
         $raw = Mem::alloc($w * $h * 4);
         $dst = $f->cast('uint32_t*', $raw);
@@ -491,10 +808,7 @@ final class Image
                     | ((($ga + ($ga >> 32) + 0x00020002) << 6) & 0xff00ff00);
             }
         }
-        if ($this->released) {
-            $this->drop();
-        }
-        return new self(['w' => $w, 'h' => $h, 'pix' => $raw, 'addr' => Mem::addr($raw)]);
+        return $raw;
     }
 
     public function __destruct()

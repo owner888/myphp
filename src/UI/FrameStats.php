@@ -6,6 +6,7 @@ namespace MyPHP\UI;
 
 use Closure;
 use MyPHP\Logger;
+use MyPHP\Native\ThreadClock;
 
 /**
  * Frame statistics: with MYPHP_FRAME_STATS set, a
@@ -25,6 +26,7 @@ final class FrameStats
     /** How many passes built the frame, which the window sets. */
     public int $passes = 0;
     private int $start = 0, $last = 0;
+    private ?int $cpuStart = null;
     /** @var array{0: int, 1: int, 2: int, 3: int} nanoseconds of each part */
     private array $laps = [0, 0, 0, 0];
     private int $memory = 0, $runs = 0, $layouts = 0;
@@ -73,7 +75,7 @@ final class FrameStats
     }
 
     /** Starts measuring a frame; $layouts is how many layouts the text system made so far. */
-    public function begin(int $layouts): void
+    public function begin(int $layouts, bool $threadCpu = false): void
     {
         $this->laps = [0, 0, 0, 0];
         $this->passes = 0;
@@ -81,6 +83,7 @@ final class FrameStats
         $this->runs = gc_status()['runs'];
         $this->layouts = $layouts;
         $this->start = $this->last = hrtime(true);
+        $this->cpuStart = $threadCpu ? ThreadClock::now() : null;
     }
 
     /** @internal Leave setup, hit testing and runtime bookkeeping in "other". */
@@ -100,14 +103,19 @@ final class FrameStats
     /** @internal Snapshot before the renderer receives the display list. */
     public function sample(int $origin, int $layouts): array
     {
+        $cpu = $this->cpuStart === null ? null : ThreadClock::now();
         $elapsed = hrtime(true) - $this->start;
-        return [
+        $sample = [
             'startNs' => $this->start - $origin, 'drawNs' => $elapsed,
             'buildNs' => $this->laps[self::BUILD], 'layoutNs' => $this->laps[self::LAYOUT],
             'paintNs' => $this->laps[self::PAINT], 'otherNs' => $elapsed - array_sum($this->laps),
             'passes' => $this->passes, 'textLayouts' => $layouts - $this->layouts,
             'gcRuns' => gc_status()['runs'] - $this->runs,
         ];
+        if ($cpu !== null && $cpu >= $this->cpuStart) {
+            $sample['threadCpuNs'] = $cpu - $this->cpuStart;
+        }
+        return $sample;
     }
 
     /** Logs frame $frame when it took the threshold or longer, and returns the line, or null; $path says what drew it. */

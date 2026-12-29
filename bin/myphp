@@ -9,7 +9,7 @@ declare(strict_types=1);
 @ini_set('memory_limit', '512M');
 const FRAMEWORK = __DIR__ . '/..';
 
-const VERSION = '2.3.7';
+const VERSION = '2.3.9';
 
 const CONFIG = 'myphp.json';
 
@@ -6901,9 +6901,17 @@ Metal command buffer durations. Check gpu.statuses; missing times are not zero.
 Also set MYPHP_FRAME_VIEWS to your app directory to include relative PHP source
 locations and builder hotspots. Inspect seq within a session, window and mode.
   --budget-ms N   count samples over this positive budget (CPU and GPU separately)
-  --frames        include ordered samples and workload p50/p95 where work counters are present
-                  For scroll stutter compare scrollFirstTwo and scrollLater, nodesBuilt, recordNs
+  --frames        include ordered samples and workload p50/p95/p99 with work counters
+                  For scroll stutter compare touchDown, scrollFirst, scrollFirstTwo, scrollLater and scrollEnd.
+                  For navigation compare slideForward and slideBack, first mount vs later draws.
+                  Check buildImageDecodeNs inside buildNs on cold image loads.
+                  Compare imageStartNs with imageAdvanceNs and imageJoinNs across the slide.
+                  First visible paint may be later. paintImageRestoreNs inside paintNs
+                  can overlap imageLevelNs; never add them.
+                  Check nodesBuilt, lazyBodiesReused, recordNs
                   (inside otherNs) and imageLevelNs (inside paintNs). Check total overBudget too.
+                  Compare threadCpuNs (when available) to drawNs on the same draw, not submitNs.
+                  For Metal check gpu.samples, gpu.p95Ns and gpu.p99Ns in each workload separately.
   --memory        instead compare post-GC snapshots by phase (MYPHP_MEMORY_TRACE=1–120;
                   optionally set MYPHP_MEMORY_VIEWS to an application source directory)
   --cpu           instead summarize PHP call trees. Build the host-only observer with

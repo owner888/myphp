@@ -1,5 +1,19 @@
 # Image
 
+## First decode and first paint
+
+`Image::fromFile()` shares a cached bitmap by path, modification time and maximum side. Overlapping Fiber requests for that key can share one decode. A synchronous caller does not wait for another Fiber: it may decode separately. Failures do not populate the cache. This does not change `AsyncImage` retry rules.
+
+On iOS and Android, a newly decoded bitmap can supply the first atlas upload or smaller level without being decoded again. The framework temporarily keeps up to 64 pending images within 16 MiB of CPU pixels across the app, oldest evicted first. This is not a cap on the atlas or total memory. Explicit `releasePixels()`, reported memory pressure or loss of app activity can discard pending pixels early. A later atlas reset may require another decode. SVG pictures also upload their first raster before releasing its pixels.
+
+When a page starts sliding in from outside the clip on macOS or iOS, MyPHP can start **one** local decode on the native queue. This targets a plain, single-chunk lossless WebP (`VP8L`) reduced to a smaller maximum side, with encoded input and source RGBA each at most 16 MiB. ImageIO checks the image and dimensions first. On iOS, one native task creates the image, scales it with Lanczos and writes the pixels without waiting for another frame. Repackage the app with the matching launcher. On macOS, a later draw submits the scale. Both collect completed pixels on an existing draw. An early pixel read waits for the real bitmap; no blank frame or lower-resolution preview is substituted. It uses `Image::fromFile()` as usual. Other formats, `fromBytes()`, Fiber requests and other backends retain their existing decoding paths.
+
+On Android, the same slide can prepare a **smaller variant** only if a larger successful `fromFile()` decode of the exact same encoded bytes is still cached. The same WebP and size limits apply. Reading the header alone cannot detect a damaged payload. The first request stays synchronous outside a Fiber. The framework checks the new target size and uses the Android shared pool, not a scaled copy of the larger bitmap. If the first read comes early, it takes over queued work or waits for an active decode. A failed job never supplies partial pixels and is evicted; a decoder error during a join can surface on that read. Rebuild the APK to include the matching native launcher.
+
+When a bitmap is drawn much smaller than its decoded size, MyPHP builds half-size levels on demand. It averages each 2×2 block of premultiplied RGBA pixels, repeating an odd final row or column and rounding only once per level. Android and iOS do this in the native launcher (ARM64 NEON); desktops use the same arithmetic in PHP. **Repackage mobile apps** to include the matching launcher. This changes neither the decoder nor the size selected for display.
+
+Desktop previews of phone layouts use the same pixel averaging without loading a phone launcher. No extra app cache is needed. A cold synchronous decode can still block the first build. In a [frame trace](../cli.md#slow-scrolling-and-first-image-paint), distinguish the build from the first visible paint, which may happen several frames later.
+
 ## Remote images and retry
 
 For offline SDK tests and previews, load `tests/AsyncImageFixture.php` from the SDK and call `MyPHP\Tests\AsyncImageFixture::seed($url, $image)` before rendering. This MyPHP test helper accepts a decoded `MyPHP\UI\Image` and an optional `maxSize` matching the request. Clear fixtures with `MyPHP\UI\Declarative\AsyncImage::clearCache()`. Do not ship fixtures in an app.

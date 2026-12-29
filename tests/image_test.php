@@ -12,7 +12,7 @@ namespace MyPHP\Tests;
 
 use MyPHP\App;
 use MyPHP\Native\Fibers;
-use MyPHP\UI\Image;
+use MyPHP\UI\{FrameCounters, Image};
 use RuntimeException;
 
 // Compare packed averaging with a byte-wise reference, including signed
@@ -58,7 +58,31 @@ if (PHP_OS_FAMILY === 'Darwin') {
         4 * (($y * $img->w) + $x),
     ));
 
+    // A warm file lookup does not decode again. A concurrent image
+    // request in another Fiber is not part of this view build.
+    $counts = new FrameCounters();
+    FrameCounters::setBuilding($counts);
+    try {
+        $file = __DIR__ . '/testdata/upright.jpg';
+        $one = Image::fromFile($file, 13);
+        check(Image::fromFile($file, 13) === $one, 'same cached file');
+        $other = new FrameCounters();
+        $fiber = new \Fiber(static function () use ($other): void {
+            same(null, FrameCounters::building(), 'no inherited build from another stack');
+            FrameCounters::setBuilding($other);
+            \Fiber::suspend();
+            check(FrameCounters::building() === $other, 'suspended capture resumes with its own counts');
+            FrameCounters::setBuilding(null);
+        });
+        $fiber->start();
+        check(FrameCounters::building() === $counts, 'main draw remains the current build');
+        $fiber->resume();
+    } finally {
+        FrameCounters::setBuilding(null);
+    }
     $img = Image::fromBytes($jpg);
+    same(1, $counts->buildImageDecodes, 'only the cold file decoded during the measured build');
+    check($counts->buildImageDecodeNs > 0, 'decode elapsed time measured');
     same([8, 16], $img->size(), 'a photo turned a quarter comes upright');
     [$r, $g, $b] = $pixel($img, 4, 2);
     check($r > 200 && $b < 60, "red on top: $r, $g, $b");

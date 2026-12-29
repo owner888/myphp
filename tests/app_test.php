@@ -73,6 +73,11 @@ if (PHP_OS_FAMILY === 'Windows') {
         'the Mac\'s names',
     );
 }
+same(
+    \MyPHP\Native\Bundle::resources() ?? dirname((string) realpath($_SERVER['argv'][0])) . DIRECTORY_SEPARATOR . 'resources',
+    App::path(PathName::Resources),
+    'resource lookup still follows the bundle or the entry script',
+);
 App::setPath(PathName::Downloads, '/tmp/dl');
 same('/tmp/dl', App::path(PathName::Downloads), 'setPath overrides');
 

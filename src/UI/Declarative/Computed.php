@@ -45,11 +45,16 @@ final class Computed extends View
                 $trace = $c->runtime->viewTrace;
                 $scope = Observer::current();
                 $last = $scope->lazyBody;
+                $returning = $scope->parked;
+                $scope->parked = false;
                 $scope->lazyBody = null;
                 $scope->lazyRows = false;
-                // A scroll must still lay out the list at its new anchor. A
-                // stable builder need not recreate every offscreen View.
-                $reuse = $last !== null && $c->runtime->wheeled && $c->runtime->pass === 0
+                // A moving page still renders the list at its current anchor.
+                // Retain its description, not its layout or hit targets.
+                // A back tap belongs to the page above. The remount may be
+                // on pass two and has no old controls to receive that input.
+                $reuse = $last !== null && ($returning || ($c->runtime->allowsLazyReuse && $c->runtime->pass === 0))
+                    && Observer::isTracking() && !$scope->capturesReference
                     && $last[0]->get() === $this->body && $last[1] === $scope->version
                     && $last[2] === [$c->width, $c->height, $c->scale, $c->safeArea, $c->theme, $env->memoKey()];
                 if ($reuse) {
@@ -58,7 +63,11 @@ final class Computed extends View
                         $counts->lazyBodiesReused++;
                     }
                 } else {
+                    // Estimate the description alone, before mounting any
+                    // nodes. A large offscreen list should not stay in history.
+                    $before = memory_get_usage();
                     $res = $trace !== null ? $trace->call('Computed', $this->body) : ($this->body)();
+                    $growth = memory_get_usage() - $before;
                 }
                 if (
                     $res instanceof View
@@ -75,7 +84,7 @@ final class Computed extends View
                     if ($scope->lazyRows && $n !== null && !$scope->dirty) {
                         $scope->lazyBody = $reuse ? $last : [
                             \WeakReference::create($this->body), $scope->version,
-                            [$c->width, $c->height, $c->scale, $c->safeArea, $c->theme, $env->memoKey()], $res,
+                            [$c->width, $c->height, $c->scale, $c->safeArea, $c->theme, $env->memoKey()], $res, $growth,
                         ];
                     }
                     if ($n !== null) {

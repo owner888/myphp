@@ -389,6 +389,85 @@ Observer::run($scope, $c, $c);
 $o2->a = 7;
 check(!$scope->isClean(), 'the same closure made again over another object tracks that object, not the first');
 
+// A clean binding keeps its subscriptions through repeated builds and pruning.
+(static function (): void {
+    $store = (object) ['a' => null, 'b' => 1];
+    $view = static fn() => [$store->a, $store->b];
+    $scopes = [];
+    for ($i = 0; $i < 32; $i++) {
+        $scopes[] = $scope = new \MyPHP\UI\Reactive\Scope();
+        Observer::run($scope, $view, $view);
+    }
+    $weak = \WeakReference::create($scopes[0]);
+    unset($scopes[0]);
+    same(null, $weak->get(), 'subscriptions do not hold the first reader');
+    Observer::trigger($store, 'a');
+    foreach ($scopes as $scope) {
+        check($scope->dirty, 'every live reader survives pruning');
+        Observer::run($scope, $view, $view);
+    }
+    Observer::trigger($store, 'b');
+    check(array_all($scopes, static fn($s) => $s->dirty), 'cached bindings still receive the other property');
+    $store->b++;
+    Observer::run($scope, $view, $view);
+    check($scope->isClean(), 'repeat build samples the new value');
+    $store->a = false;
+    check(!$scope->isClean(), 'a null snapshot is not an absent target');
+
+    // A dead target leaves a hole. Later snapshots keep their own indices.
+    $gone = (object) ['x' => 0];
+    $scope->setTargets('sparse', [[\WeakReference::create($gone), 'x'], [\WeakReference::create($store), 'b']]);
+    unset($gone);
+    $scope->begin();
+    $scope->snapshotPlain();
+    check($scope->isClean(), 'dead targets are skipped');
+    $store->b++;
+    check(!$scope->isClean(), 'a change after a dead target still invalidates');
+})();
+
+// A state-bound view file runs each build. Reuse only dependency discovery,
+// not its values, and only while the entire captured graph stays stable.
+$root = new \MyPHP\UI\Reactive\Scope();
+$model = (object) ['value' => 1];
+$leaf = static fn() => $model->value;
+$view = static fn() => $leaf();
+$bind = static function ($view, $model) use ($root): void {
+    Observer::run($root, static fn() => Observer::bindRoot($root, $view, $model));
+};
+$bind($view, $model);
+check($root->rootBinding !== null, 'root captures only its own state through nested closures');
+$bind($view, $model);
+$model->value++;
+Observer::sync();
+check($root->dirty, 'a reused root still sees a later event');
+$bind($view, $model);
+check($root->isClean(), 'values are sampled again on rebuild');
+$model->late = 1;
+$bind($view, $model);
+$model->late++;
+check(!$root->isClean(), 'new public state joins the root subscriptions');
+unset($model->late);
+$bind($view, $model);
+check(!in_array('late', array_column($root->targets(), 1), true), 'removed property leaves the snapshot');
+$other = (object) ['value' => 3];
+$read = static fn() => $other->value;
+$bind($read, $model);
+same(null, $root->rootBinding, 'a different captured object can grow more properties');
+$dynamic = static function () use (&$other) { return $other->value; };
+$outer = static fn() => $dynamic();
+$other = $model;
+$bind($outer, $model);
+same(null, $root->rootBinding, 'a nested reference is not a stable capture');
+$other = (object) ['value' => 4];
+$bind($outer, $model);
+$other->value++;
+check(!$root->isClean(), 'replacing a reference capture binds the new object');
+$bind($view, $model);
+$weak = \WeakReference::create($view);
+unset($view);
+same(null, $weak->get(), 'the scope does not retain its view file closure');
+unset($bind, $root, $leaf, $read, $other, $outer, $dynamic, $model);
+
 // A view file loaded again (hot reload) is parsed from its new source
 $file = sys_get_temp_dir() . '/myphp_reactive_view_' . getmypid() . '.php';
 $s = $newState();

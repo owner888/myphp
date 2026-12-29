@@ -53,6 +53,7 @@ $CC -shared -fPIC -Os -ffunction-sections -fdata-sections \
     "${ROOT_DIR}/src/Platform/Android/launcher/myphp_launcher.c" \
     "${ROOT_DIR}/src/Platform/Android/launcher/gl_bridge.c" \
     "${ROOT_DIR}/src/Platform/Android/launcher/image_decoder.c" \
+    "${ROOT_DIR}/src/Native/image_half.c" \
     -L"${PHP_DIR}/libs" -lphp \
     -llog -landroid -lEGL -lGLESv3 -ljnigraphics -lm \
     -Wl,-rpath,'$ORIGIN' \

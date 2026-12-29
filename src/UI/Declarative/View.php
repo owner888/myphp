@@ -1358,8 +1358,21 @@ abstract class View
     /** Builds the view into $c in the environment $env: an app's view never calls it, Content and the views inside do. @internal */
     public function render(Context $c, Env $env): ?Node
     {
-        $insets = array_column(array_filter($this->wraps, fn(array $w): bool => $w[0] === 'safeAreaInset'), 1);
-        if ($insets === []) {
+        if ($this->wraps === []) {
+            return $this->renderBody($c, $this->sets === [] ? $env : $env->with($this->sets));
+        }
+        $above = $below = [];
+        foreach ($this->wraps as [$kind, $inset]) {
+            if ($kind !== 'safeAreaInset') {
+                continue;
+            }
+            if ($inset[0] === 0) {
+                $above[] = $inset[1];
+            } else {
+                $below[] = $inset[1];
+            }
+        }
+        if ($above === [] && $below === []) {
             return $this->renderInSafeArea($c, $env);
         }
         // safeAreaInset(): a column of the views along the top, the view, the views along the bottom, each of those inside the safe area on its side, which the view then has none of
@@ -1373,8 +1386,7 @@ abstract class View
             $v->render($c, $env->along(Node::COLUMN));
             $c->end();
         };
-        $above = array_reverse(array_column(array_filter($insets, fn(array $i): bool => $i[0] === 0), 1)); // the first given the nearest to the view, as SwiftUI's
-        $below = array_column(array_filter($insets, fn(array $i): bool => $i[0] === 2), 1);
+        $above = array_reverse($above); // The first inset is nearest to the view.
         $col = $c
             ->open(new Node(Node::CONTAINER, Node::COLUMN, 0, 0, 0, 0, 1))
             ->alignSelf(Node::STRETCH)
@@ -1479,9 +1491,39 @@ abstract class View
         return $this->renderBody($c, $env);
     }
 
+    // Only a retained lazy row may start as tap-only. Every view rendered
+    // inside it can opt out, including button labels, backgrounds and overlays.
+    private const PASSIVE = [
+        Stack::class => true, ZStack::class => true, FlowLayout::class => true,
+        Text::class => true, Spacer::class => true, Shape::class => true,
+        Divider::class => true, ColorView::class => true, ImageView::class => true,
+        Label::class => true,
+    ];
+
+    private function tapOnly(Env $env): bool
+    {
+        if ($this->wraps !== [] || $this->presentations !== [] || $this->swipe !== null
+            || $this->animated !== null || $this->moves !== null) {
+            return false;
+        }
+        foreach ($this->events as [$name]) {
+            if ($name !== 'hit' && $name !== 'label') {
+                return false;
+            }
+        }
+        // A plain custom label uses clicked() on release but has no
+        // pressed face. Title buttons, icon buttons and custom styles can.
+        return isset(self::PASSIVE[$this::class])
+            || $this instanceof Button && $this->label !== null
+                && $env->buttonStyle === \ButtonStyle::plain && $env->labelStyle !== \LabelStyle::iconOnly;
+    }
+
     /** render() past the title and the toolbar: the swipe actions, the view and its boxes, its presentations. */
     private function renderBody(Context $c, Env $env): ?Node
     {
+        if (($scope = \MyPHP\UI\Reactive\Observer::current())?->tapOnly && !$this->tapOnly($env)) {
+            $scope->tapOnly = false;
+        }
         if ($this->swipe !== null) {
             $labels = array_map(
                 fn(Button $b) => ($b->role === \ButtonRole::destructive ? '!' : '') . $b->title,
@@ -1657,11 +1699,14 @@ abstract class View
         }
         $whole = $outer === [] ? $node : $outer[0][0];
         if ($node !== null) {
-            $this->apply($node, $layers[0], $env, $anim);
+            if ($layers[0] !== []) {
+                $this->apply($node, $layers[0], $env, $anim);
+            }
             $this->events($c, $node, $whole ?? $node, $env);
         }
         [$fixedW, $fixedH] = [$node !== null && $node->sizedW, $node !== null && $node->sizedH]; // a size of its own inside, which the boxes around keep
-        foreach (array_reverse($outer, true) as $k => [$box, $mods]) {
+        for ($k = count($outer) - 1; $k >= 0; $k--) {
+            [$box, $mods] = $outer[$k];
             $at = $k === 0 ? $env : $env->inBox(); // the outermost box is in the stack; the others in the box around them, a column
             $view = $box->kids[0] ?? null; // the view, before an overlay's or a background's (which goes under it) is built
             if ($mods[0][0] === 'overlay') {

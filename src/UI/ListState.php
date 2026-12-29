@@ -111,10 +111,9 @@ final class ListState implements Scrollable
         $this->cells = new ColumnRange();
     }
 
-    // The tree owns the list state. Neither a hidden list nor a discarded pass should keep that tree.
-    /** @var ?WeakReference<Node> */
+    // Only used for focus during this pass. History can keep the state
+    // without retaining a detached list, its siblings or its build context.
     private ?WeakReference $owner = null;
-    /** @var ?WeakReference<Context> */
     private ?WeakReference $ownerContext = null;
     private int $ownerPass = -1;
 
@@ -133,10 +132,9 @@ final class ListState implements Scrollable
     private function current(Context $c): ?Node
     {
         $rt = $c->runtime;
-        if ($rt === null || $this->ownerContext?->get() !== $c) {
-            return null;
-        }
-        return $this->ownerPass === (($rt->frameNumber * 8) + $rt->pass) ? $this->owner?->get() : null;
+        return $rt !== null && $this->ownerPass === (($rt->frameNumber * 8) + $rt->pass) && $this->ownerContext?->get() === $c
+            ? $this->owner?->get()
+            : null;
     }
 
     /** Whether the list, table or outline using this state has the keyboard focus; false when it was not built in the current pass of $c, as when hidden. Call it after building the list, or while building its rows. */

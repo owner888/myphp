@@ -853,6 +853,7 @@ final class Headless
             }
         };
         $walk($this->root);
+        $walk = null; // Do not keep the matched node alive until GC.
         return $found ?? $first($this->root);
     }
 

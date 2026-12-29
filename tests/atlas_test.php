@@ -151,6 +151,21 @@ if (PHP_OS_FAMILY === 'Darwin') { // the text painter: a glyph atlas far smaller
         $lines->setValue($text, $fresh);
         check($render($mode, 33.625) === $actual, "$mode: same bytes and metadata as individual glyphs");
     }
+    // A slide can return one floating point step short of its starting
+    // coordinate. Both text paths must choose the original glyph phase.
+    $layout = $text->textSystem()->layout(new \MyPHP\Text\Params('Moving'));
+    $at = static function (float $x) use ($text, $list, $layout): array {
+        $list->reset();
+        $text->paint($list, 'Moving', 16, $x, 0, 0);
+        $line = $list->copyOut(0, $list->n);
+        $list->reset();
+        $text->paintLayout($list, $layout, $x, 0, static fn() => [0, 1.0]);
+        return [$line, $list->copyOut(0, $list->n)];
+    };
+    $origin = $at(36.0);
+    check($at(35.99999999999999) === $origin, 'a settled slide does not move glyphs to the previous pixel');
+    check($at(35.75) !== $origin, 'a genuine half-pixel offset still changes the glyphs');
+
     $render('plain', 0);
     $mark = $text->drawnMark();
     $render('move', 10);
@@ -216,7 +231,7 @@ check(
     'Metal makes the slices in use, grown with the old ones copied',
 );
 check(
-    preg_match('/function drawOffscreen\b.*?\$draw\(\$view, \$list\);\s*\$this->uploadAtlases\(\);[^\n]*\s*return \$readPixels \? \$this->readBack/s', $metal) === 1,
-    'offscreen capture uploads the glyphs and image pages produced by this draw before reading pixels',
+    preg_match('/function drawOffscreen\b.*?\$draw\(\$view, \$list\);\s*\$this->uploadAtlases\(\);[^\n]*\s*if \(!\$readPixels\) \{\s*return \[\];\s*\}\s*\$list->cull\(\);[^\n]*\s*return \$this->readBack/s', $metal) === 1,
+    'upload the glyphs and image pages from this draw even for tree-only capture; cull before Metal readback',
 );
 unset($sliceProp, $sliceWas, $ia, $src, $metal);
