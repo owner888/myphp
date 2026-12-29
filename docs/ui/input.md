@@ -27,6 +27,8 @@ $view = fn() => Text($app->hovered ? 'Click me!' : "Tapped {$app->taps}")
 
 ## Drag, magnify and rotate gestures
 
+Pinching a native view, hovering over a control and scrolling a list with a wheel use separate events in the same iPad window. Package the launcher and PHP bindings together; a live PHP reload cannot update the native event layout.
+
 On iOS, iPadOS and Android, attach `->gesture(MagnifyGesture()->onChanged(…)->onEnded(…))`
 to a native MyPHP view for two-finger scaling. `MagnifyGestureValue::magnification`
 is relative to the start of **this gesture** (1 means unchanged), not a per-frame

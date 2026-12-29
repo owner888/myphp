@@ -438,7 +438,36 @@ use MyPHP\UI\{Content, TextState};
             'pinch cannot be a wheel or hover',
         );
     }
+    $pad->onTouch(10, 90, 100);
+    $pad->onTouch(4, 1, 2, 1.0, 1.0);
+    $pad->onTouch(8, 30, 40);
+    $pad->onTouch(7, 1, 2, 1.0, 1.1);
+    $pad->onTouch(11, 0, -12);
+    $pad->onTouch(12, 50, 60);
+    same(
+        [
+            ['magnify', 1.0, 2.0, 0.0, 1, 1.0],
+            ['magnify', 1.0, 2.0, 0.0, 16, 1.1],
+            ['scroll', 90.0, 100.0, 0.0, -12.0, true, false],
+            ['scrollEnd', 90.0, 100.0],
+        ],
+        $pointer->events,
+        'pinch cancellation and hover do not overwrite the wheel anchor',
+    );
     $mainM = (string) file_get_contents(__DIR__ . '/../src/Platform/iOS/launcher/main.m');
+    check(
+        str_contains($mainM, 'touch_queue[last].type == 8)')
+        && str_contains($mainM, 'push_touch_event(self.host, inside ? 8 : 9,')
+        && str_contains($mainM, 'push_touch_event(self.host, 10, p.x, p.y,')
+        && str_contains($mainM, 'push_touch_event(self.host, 11, delta.x, delta.y,')
+        && str_contains($mainM, 'push_touch_event(self.host, 12, p.x, p.y,')
+        && str_contains(
+            $mainM,
+            'push_touch_event(self.host, type, p.x, p.y, NSProcessInfo.processInfo.systemUptime, pinch.scale)',
+        )
+        && str_contains($mainM, 'touch_queue[host->touch_head].factor = factor;'),
+        'each scene queues the pinch scale and coalesces hover only, never a pinch start',
+    );
     check(
         str_contains($mainM, 'viewDidLayoutSubviews')
         && str_contains($mainM, 'viewSafeAreaInsetsDidChange')
