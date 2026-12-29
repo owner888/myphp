@@ -201,6 +201,31 @@ $padSplit->frame();
 $toggle = $padSplit->byLabel('Show Sidebar');
 check($toggle !== null && $padSplit->rect($toggle)[1] >= 32.0, 'collapsed split toggle stays in the detail toolbar');
 
+// A plain list of explicit views should not gain an inset card on collapse.
+foreach ([\ListStyle::automatic, \ListStyle::plain] as $style) {
+    $cells = new Headless(
+        Content::view(
+            fn() => ListView()(Section('Topics')(Text('One'), Text('Two')))
+                ->listStyle($style)
+                ->scrollContentBackground(\Visibility::hidden),
+        )->view,
+        390,
+        844,
+    );
+    $cells->theme = \MyPHP\UI\Theme::phone(false);
+    $cells->rt->touch = true;
+    $cells->frame(2);
+    $section = array_find(
+        $cells->root->kids[0]->kids,
+        static fn($n) => $n->role === \MyPHP\UI\Role::GROUP,
+    );
+    $rows = $section->kids[1];
+    $plain = $style === \ListStyle::plain;
+    same($plain ? null : $cells->theme->groupSurface, $rows->color, 'only grouped sections paint a card');
+    same($plain ? 390.0 : 358.0, $cells->rect($rows)[2], 'plain sections fill the list width');
+    check($cells->byText('Topics') !== null && $cells->byText('Two') !== null, 'section title and rows remain');
+}
+
 // Both axes are window-local. A compact height also collapses a split.
 $reading = new class extends \MyPHP\UI\Declarative\View {
     public ?string $selection = 'one';

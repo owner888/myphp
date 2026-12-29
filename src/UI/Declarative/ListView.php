@@ -592,6 +592,7 @@ final class ListView extends View
         if ($loose !== []) {
             $sections[] = Section()(...$loose);
         }
+        $plain = $env->listStyle === \ListStyle::plain && ($c->runtime?->touch ?? false);
         $n = ScrollView::scroller(
             $c,
             $env,
@@ -603,7 +604,9 @@ final class ListView extends View
             },
             false,
             0,
-            $env->scrollContentBackground === \Visibility::hidden ? null : $t->groupBackground ?? $t->background,
+            $env->scrollContentBackground === \Visibility::hidden
+                ? null
+                : ($plain ? $t->background : $t->groupBackground ?? $t->background),
         ); // hidden: what is behind the list shows (scrollContentBackground)
         return $n;
     }

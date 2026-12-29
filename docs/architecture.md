@@ -10391,6 +10391,10 @@ portrait even when adaptive tabs would move to the top. The app-writing skill
 now tests the actual same view across resizes and Back, not a copy of the
 framework's thresholds.
 
+## Respect plain sections after collapse (UI-LIST-PLAIN)
+
+The explicit-row path synthesized inset `Section` cards regardless of `ListStyle::plain`, including for collapsed splits. The SwiftUI plain list style is independent of scroll background visibility. Keep the existing touch cells, header, footer, separators and selection; remove only the automatic section inset, card fill and radius for a plain touch list. A plain list still supplies the normal window background unless hidden. Leave automatic groups, desktop and the virtualized data path alone. No platform code or new public interface.
+
 ## Let companion controls follow the split (UI-SPLIT-06)
 
 The SwiftUICore SDK defines optional `horizontalSizeClass` and `verticalSizeClass` with `UserInterfaceSizeClass.compact` and `.regular`. MyPHP exposes those values in `Env`, derived from the existing window metrics rather than global device type or UIKit traits. Desktop has neither class. Environment memo keys include both axes. `Env::navigationSplitViewCollapsed()` is a MyPHP query used by the split itself: either compact axis selects a stack; a hidden sidebar does not. Keep layout policy separate from tab placement. No changes to selection, native pages, runtime binaries or breakpoints.

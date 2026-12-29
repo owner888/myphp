@@ -1583,13 +1583,14 @@ trait ContextMobile
      * builds a row of UIKit's. Not the reference implementation's.
      * @param Closure(): void $rows
      */
-    public function section(string $header, Closure $rows, string $footer = ''): Node
+    public function section(string $header, Closure $rows, string $footer = '', bool $plain = false): Node
     {
         $t = $this->theme;
+        $inset = $plain ? 0 : 16;
         $n = $this
             ->column(0, 0)
             ->alignSelf(Node::STRETCH)
-            ->padding($header === '' ? 16 : 0, 16, 0, 16)
+            ->padding($header === '' ? $inset : 0, $inset, 0, $inset)
             ->role(Role::GROUP); // without a header, as much room above its group as at its sides
         if ($header !== '') {
             $n->label($header);
@@ -1603,9 +1604,9 @@ trait ContextMobile
                 ->role(Role::HEADING);
         }
         $group = $this
-            ->column(0, 0, 0, $t->groupSurface ?? $t->surface)
+            ->column(0, 0, 0, $plain ? null : $t->groupSurface ?? $t->surface)
             ->alignSelf(Node::STRETCH)
-            ->radius($t->groupRadius)
+            ->radius($plain ? 0 : $t->groupRadius)
             ->clip();
         $rows();
         $this->end();
