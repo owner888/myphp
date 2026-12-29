@@ -275,9 +275,10 @@ final class Observer
     public static function watchPlain(object $target, string $property, mixed $snapshot): void
     {
         self::$plainObjects ??= new WeakMap();
-        $props = self::$plainObjects[$target] ?? [];
-        $props[$property] = $snapshot;
-        self::$plainObjects[$target] = $props;
+        // Writing back a local copy separates the entire property table
+        // for every visited field on large observed page models.
+        self::$plainObjects[$target] ??= [];
+        self::$plainObjects[$target][$property] = $snapshot;
     }
 
     /**
@@ -330,6 +331,9 @@ final class Observer
             }
             return;
         }
+        // A reference capture can change without notifying the scope. Do not
+        // retain a lazy list description across input for such builders.
+        $scope->capturesReference = false;
         $targets = [];
         $seen = [];
         $visitedClosures = [];
@@ -360,6 +364,12 @@ final class Observer
         $end = (int) $rf->getEndLine();
         $thisObj = $rf->getClosureThis();
         $used = $rf->getClosureUsedVariables();
+        foreach ($used as $name => $_) {
+            if (\ReflectionReference::fromArrayElement($used, $name) !== null) {
+                $scope->capturesReference = true;
+                break;
+            }
+        }
         $vars = $used;
         if ($thisObj !== null) {
             $vars['this'] = $thisObj;

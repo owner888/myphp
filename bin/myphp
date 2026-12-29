@@ -9,7 +9,7 @@ declare(strict_types=1);
 @ini_set('memory_limit', '512M');
 const FRAMEWORK = __DIR__ . '/..';
 
-const VERSION = '2.3.6';
+const VERSION = '2.3.7';
 
 const CONFIG = 'myphp.json';
 
@@ -6837,7 +6837,9 @@ Metal command buffer durations. Check gpu.statuses; missing times are not zero.
 Also set MYPHP_FRAME_VIEWS to your app directory to include relative PHP source
 locations and builder hotspots. Inspect seq within a session, window and mode.
   --budget-ms N   count samples over this positive budget (CPU and GPU separately)
-  --frames        include every valid sample in sequence order within each group
+  --frames        include ordered samples and workload p50/p95 where work counters are present
+                  For scroll stutter compare scrollFirstTwo and scrollLater, nodesBuilt, recordNs
+                  (inside otherNs) and imageLevelNs (inside paintNs). Check total overBudget too.
   --memory        instead compare post-GC snapshots by phase (MYPHP_MEMORY_TRACE=1–120;
                   optionally set MYPHP_MEMORY_VIEWS to an application source directory)
   --cpu           instead summarize PHP call trees. Build the host-only observer with

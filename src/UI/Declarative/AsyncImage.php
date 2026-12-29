@@ -22,6 +22,8 @@ final class AsyncImage extends View
     private static array $cache = [];
     /** @var array<string, \WeakMap<AsyncImageRequest, true>> */
     private static array $loading = [];
+    /** @var ?\WeakMap<\MyPHP\UI\ListState, array<string, AsyncImageRequest>> */
+    private static ?\WeakMap $lists = null;
     private static int $generation = 0;
     private readonly ?Closure $phase;
 
@@ -75,6 +77,7 @@ final class AsyncImage extends View
     public static function clearCache(): void
     {
         self::$cache = [];
+        self::$lists = null;
         self::$generation++;
     }
 
@@ -84,8 +87,27 @@ final class AsyncImage extends View
         $key = self::$generation . ':' . $this->maxSize . ':' . $url;
         $box = $c->column(0, 0)->center();
         $rt = $c->runtime;
-        $request = $rt?->local($box->id, static fn() => new AsyncImageRequest(), AsyncImageRequest::class)
-            ?? new AsyncImageRequest();
+        $list = $c->rowList();
+        if ($list !== null && $rt !== null && $url !== '') {
+            // A lazy row leaving the viewport is not a new user retry.
+            // Share the request, not a negative result in the global image cache.
+            $mount = $rt->local($box->id, static fn() => new AsyncImageMount(), AsyncImageMount::class);
+            if ($mount->request?->key !== $key) {
+                self::$lists ??= new \WeakMap();
+                self::$lists[$list] ??= [];
+                if (!isset(self::$lists[$list][$key])) {
+                    if (count(self::$lists[$list]) >= self::MAX_CACHE) {
+                        array_shift(self::$lists[$list]);
+                    }
+                    self::$lists[$list][$key] = new AsyncImageRequest();
+                }
+                $mount->request = self::$lists[$list][$key];
+            }
+            $request = $mount->request;
+        } else {
+            $request = $rt?->local($box->id, static fn() => new AsyncImageRequest(), AsyncImageRequest::class)
+                ?? new AsyncImageRequest();
+        }
         if ($request->key !== $key) {
             $request->key = $key;
             $request->reset();
@@ -153,7 +175,7 @@ final class AsyncImage extends View
             try {
                 $r = Http::get($url);
                 if (!$r->ok() || $r->body === '') {
-                    throw new \RuntimeException("Image request failed (HTTP {$r->status})");
+                    throw new \RuntimeException("Image request failed (HTTP {$r->status})", $r->status);
                 }
                 $image = Image::fromBytes($r->body, $max);
                 if ($generation === self::$generation) {
@@ -179,10 +201,19 @@ final class AsyncImage extends View
     }
 }
 
-/** @internal A failed URL belongs to a mount, never to the shared success cache. */
+/** @internal Keep visible requests alive even when the list's rolling history fills. */
+final class AsyncImageMount
+{
+    public ?AsyncImageRequest $request = null;
+}
+
+/** @internal A failed URL belongs to a mount or list, never to the shared success cache. */
 final class AsyncImageRequest
 {
     private const RETRY_DELAYS = [1, 4];
+    // Missing assets may be published late. Do not poll them at the
+    // transport-error rate while a list repeatedly exposes the same URL.
+    private const MISSING_DELAYS = [10, 10, 10];
     public string $key = '';
     public ?\WeakReference $runtime = null;
     public ?\Throwable $error = null;
@@ -202,9 +233,10 @@ final class AsyncImageRequest
     public function complete(?\Throwable $error): void
     {
         $this->error = $error;
+        $delays = in_array($error?->getCode(), [404, 410], true) ? self::MISSING_DELAYS : self::RETRY_DELAYS;
         if ($error === null) {
             $this->reset();
-        } elseif (($delay = self::RETRY_DELAYS[$this->failures++] ?? null) !== null) {
+        } elseif (($delay = $delays[$this->failures++] ?? null) !== null) {
             $weak = \WeakReference::create($this);
             $this->timer = App::after($delay, static function () use ($weak, $error): void {
                 $request = $weak->get();

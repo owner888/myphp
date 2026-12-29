@@ -15,6 +15,40 @@ use MyPHP\Native\Fibers;
 use MyPHP\UI\Image;
 use RuntimeException;
 
+// Compare packed averaging with a byte-wise reference, including signed
+// high bits, rounding ties, repeated edges and successively smaller levels.
+foreach ([[1, 9], [9, 1], [2, 2], [3, 3], [12, 7], [17, 16], [48, 32]] as [$w, $h]) {
+    $bytes = '';
+    for ($i = 0; $i < $w * $h; $i++) {
+        $bytes .= match ($i % 7) {
+            0 => "\0\0\0\0",
+            1 => "\xff\xff\xff\xff",
+            2 => "\xff\0\xfe\xff",
+            default => chr($i * 17 % 128) . chr($i * 73 % 128) . chr($i * 11 % 128) . chr(128 + $i % 128),
+        };
+    }
+    $image = Image::fromPixels($w, $h, $bytes);
+    for ($scale = 2; $w > 1 || $h > 1; $scale *= 2) {
+        $expected = '';
+        for ($y = 0; $y < $h; $y += 2) {
+            for ($x = 0; $x < $w; $x += 2) {
+                $a = 4 * ($y * $w + $x);
+                $dx = $x + 1 < $w ? 4 : 0;
+                $dy = $y + 1 < $h ? 4 * $w : 0;
+                for ($j = $a; $j < $a + 4; $j++) {
+                    $sum = ord($bytes[$j]) + ord($bytes[$j + $dx]) + ord($bytes[$j + $dy]) + ord($bytes[$j + $dx + $dy]);
+                    $expected .= chr(intdiv($sum + 2, 4));
+                }
+            }
+        }
+        $level = $image->smaller($scale);
+        check($level->pixels() === $expected, "exact RGBA box filter for $w x $h");
+        $bytes = $expected;
+        $w = intdiv($w + 1, 2);
+        $h = intdiv($h + 1, 2);
+    }
+}
+
 if (PHP_OS_FAMILY === 'Darwin') {
     $jpg = (string) file_get_contents(__DIR__ . '/testdata/upright.jpg');
     /** The RGBA of the pixel at ($x, $y) of $img, y down. */

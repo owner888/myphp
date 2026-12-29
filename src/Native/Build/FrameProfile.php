@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Native\Build;
 
-use MyPHP\UI\{FrameTrace, ViewTrace};
+use MyPHP\UI\{FrameCounters, FrameTrace, ViewTrace};
 use MyPHP\Native\MetalTiming;
 
 /** @internal Read bounded trace records from a mixed development log. Never echo log text. */
@@ -42,6 +42,20 @@ final class FrameProfile
         $withViews = in_array($row['v'], [2, 4], true);
         $withGpu = $row['v'] >= 3;
         $fields = count(self::FIELDS) + 3 + ($withViews ? 2 : 0) + ($withGpu ? 2 : 0);
+        // Older captures have no work block. Never treat missing counts as zero.
+        if (array_key_exists('work', $row)) {
+            $work = $row['work'];
+            $keys = get_object_vars(new FrameCounters());
+            if (!is_array($work) || count($work) !== count($keys) || array_diff_key($work, $keys) !== []) {
+                return false;
+            }
+            foreach ($work as $value) {
+                if (!is_int($value) || $value < 0) {
+                    return false;
+                }
+            }
+            $fields++;
+        }
         if (count($row) !== $fields || !array_key_exists('submitNs', $row)) {
             return false;
         }
@@ -55,7 +69,8 @@ final class FrameProfile
                 return false;
             }
         }
-        return (!$withViews || self::validViews($row))
+        return (!isset($work) || $work['recordNs'] <= $row['otherNs'] && $work['imageLevelNs'] <= $row['paintNs'])
+            && (!$withViews || self::validViews($row))
             && $row['window'] > 0
             && ($row['submitNs'] === null || (is_int($row['submitNs']) && $row['submitNs'] >= 0
                 && $row['submitNs'] <= PHP_INT_MAX - $row['drawNs']))
@@ -131,6 +146,54 @@ final class FrameProfile
         ];
     }
 
+    /** Consecutive draws with nonzero scroll input, not inferred gestures or measured displacement. */
+    private static function work(array $rows, ?int $budget): array
+    {
+        $sets = $peaks = [];
+        $run = 0;
+        foreach ($rows as $row) {
+            $work = $row['work'];
+            $sample = $work + [
+                'totalNs' => $row['drawNs'] + ($row['submitNs'] ?? 0), 'buildNs' => $row['buildNs'],
+                'layoutNs' => $row['layoutNs'], 'paintNs' => $row['paintNs'],
+                'otherNs' => $row['otherNs'], 'passes' => $row['passes'], 'gcRuns' => $row['gcRuns'],
+            ];
+            $parts = ['all'];
+            if ($work['imageLevels'] > 0) {
+                $parts[] = 'imageLevel';
+            }
+            if ($work['scrollInputs'] === 0) {
+                $run = 0;
+            } else {
+                $parts[] = 'scroll';
+                $parts[] = ++$run <= 2 ? 'scrollFirstTwo' : 'scrollLater';
+            }
+            foreach ($parts as $name) {
+                $sets[$name][] = $sample;
+                if ($sample['totalNs'] > ($peaks[$name]['totalNs'] ?? -1)) {
+                    $peaks[$name] = ['seq' => $row['seq'], 'totalNs' => $sample['totalNs'],
+                        'builder' => $row['views'][0] ?? null];
+                }
+            }
+        }
+        $report = [];
+        foreach ($sets as $name => $samples) {
+            $n = count($samples);
+            $summary = ['samples' => $n, 'overBudget' => null, 'peak' => $peaks[$name]];
+            if ($budget !== null) {
+                $summary['overBudget'] = count(array_filter($samples, static fn($s) => $s['totalNs'] > $budget));
+            }
+            foreach ($samples[0] as $key => $_) {
+                $values = array_column($samples, $key);
+                sort($values, SORT_NUMERIC);
+                $summary['p50'][$key] = $values[intdiv($n - 1, 2)];
+                $summary['p95'][$key] = $values[(int) ceil($n * 0.95) - 1];
+            }
+            $report[$name] = $summary;
+        }
+        return $report;
+    }
+
     /** Nearest-rank p95; no interpolation or inferred refresh rate. */
     private static function summarize(array $rows, ?int $budgetNs, bool $frames): array
     {
@@ -154,7 +217,8 @@ final class FrameProfile
         return [
             'samples' => count($rows), 'p95Ns' => $times[(int) ceil(count($times) * 0.95) - 1],
             'overBudget' => $budgetNs === null ? null : $over, 'worst' => $worst,
-        ] + (isset($worst['gpuStatus']) ? ['gpu' => self::gpu($rows, $budgetNs)] : [])
+        ] + ($frames && count(array_column($rows, 'work')) === count($rows) ? ['workload' => self::work($rows, $budgetNs)] : [])
+            + (isset($worst['gpuStatus']) ? ['gpu' => self::gpu($rows, $budgetNs)] : [])
             + (isset($worst['views']) ? [
                 'hotspots' => self::hotspots($rows), 'omittedCalls' => array_sum(array_column($rows, 'omittedCalls')),
             ] : []) + ($frames ? ['frames' => $rows] : []);

@@ -22,7 +22,7 @@ final class Text implements TextPainter
     /** The bytes of a glyph of a shaped line: its pen's x and y (float64s), its font's id (int64), its glyph and its UTF-16 index (uint32s). */
     private const GLYPH_BYTES = 32;
 
-    /** @var array<string, array{key: string, w: float, h: float, ascent: float, n: int, glyphs: string, quads: array<string, string>, carets: ?array<int, float>, hot?: array<string, array<int, float>>, gen: int}> glyphs: the line's shaped glyphs, packed, their pens in device pixels; n: the positions within a pixel its glyphs take (Fonts::positions); quads, by the shade of the text painted and where in its pixel the line starts ("shade|phase", quads()): x y w h u v per glyph, float32s packed (a kilobyte a line, not nine), unpacked in hot while the line is in view; carets only once a field asked */
+    /** @var array<string, array{key: string, w: float, h: float, ascent: float, n: int, glyphs: string, quads: array<string, string>, carets: ?array<int, float>, hot?: array<string, array<int, float>>, batch?: array, gen: int}> glyphs: the line's shaped glyphs, packed, their pens in device pixels; n: the positions within a pixel its glyphs take (Fonts::positions); quads, by the shade of the text painted and where in its pixel the line starts ("shade|phase", quads()): x y w h u v per glyph, float32s packed (a kilobyte a line, not nine), unpacked in hot while the line is in view; carets only once a field asked */
     private array $lines = [];
     /** @var array<string, array{0: int, 1: int}> bitmap offsets by glyph key, in device pixels */
     private array $offsets = [];
@@ -489,7 +489,12 @@ final class Text implements TextPainter
                 foreach ($this->users[$k] ?? [] as $line => $_) {
                     if (isset($this->lines[$line])) {
                         $this->lines[$line]['quads'] = [];
-                        unset($this->lines[$line]['hot'], $this->lines[$line]['marked'], $this->lines[$line]['made']);
+                        unset(
+                            $this->lines[$line]['batch'],
+                            $this->lines[$line]['hot'],
+                            $this->lines[$line]['marked'],
+                            $this->lines[$line]['made'],
+                        );
                     }
                 }
                 unset($this->users[$k]);
@@ -586,7 +591,7 @@ final class Text implements TextPainter
                 if ($l['gen'] < $limit) {
                     unset($this->lines[$key]);
                 } elseif ($l['gen'] < ($this->gen - 1) && isset($l['hot'])) {
-                    unset($this->lines[$key]['hot']); // out of view: the packed quads are enough until it shows again
+                    unset($this->lines[$key]['batch'], $this->lines[$key]['hot']); // out of view: the packed quads are enough until it shows again
                 }
             }
             foreach ($this->users as $k => $lines) { // the lines gone let go of the slots they drew from
@@ -734,9 +739,38 @@ final class Text implements TextPainter
             return;
         }
         [$x, $baseline, $phase] = $this->origin($x, $y + $l['ascent']);
-        $q = $this->quads($l['key'], self::shadeOf($rgb) . "|$phase");
+        $key = $l['key'];
+        $v = self::shadeOf($rgb) . "|$phase";
+        $q = $this->quads($key, $v); // mark the line and its slots even on a batch hit
+        $from = $list->n;
+        // One hot batch per line. Copying a single glyph costs more than
+        // emitting it (seven values per glyph). Never cache a cold or spilled
+        // run, or a mask, transform or gradient tied to this list's entries.
+        $keep = count($q) > 7 && isset($l['hot'][$v]) && $rgb <= 0xffffff
+            && $list->glyphGradient === null && !$list->transformed() && $list->mask() === null;
+        if ($keep) {
+            $batch = $l['batch'] ?? null;
+            $opacity = $alpha * $list->opacity();
+            $clip = $list->clip();
+            if ($batch !== null && $batch[0] === $v && $batch[1] === $rgb && $batch[2] === $opacity && $batch[3] === $clip) {
+                $list->copyIn($batch[4]);
+                if (($counts = FrameCounters::$painting) !== null) {
+                    $counts->glyphsReplayed += $list->n - $from;
+                }
+                // Recompute from the original offsets, not the previous
+                // float32 positions: fractional scrolling must not drift.
+                $b = $list->buf;
+                $stride = DisplayList::FLOATS_PER_RECT;
+                for ($k = $from * $stride, $i = 1, $end = $list->n * $stride; $k < $end; $k += $stride, $i += 7) {
+                    $b[$k] = $x + $q[$i];
+                    $b[$k + 1] = $baseline + $q[$i + 1];
+                }
+                return;
+            }
+        }
         for ($i = 1, $n = count($q); $i <= $n; $i += 7) {
             if ($q[$i + 4] < 0) { // a color glyph: v is its picture
+                $keep = false;
                 $this->paintColor($list, $this->colors[(int) $q[$i + 5]], $x + $q[$i], $baseline + $q[$i + 1], $alpha);
                 continue;
             }
@@ -750,6 +784,9 @@ final class Text implements TextPainter
                 (int) $q[$i + 4],
                 (int) $q[$i + 5],
             );
+        }
+        if ($keep) {
+            $this->lines[$key]['batch'] = [$v, $rgb, $opacity, $clip, $list->copyOut($from, $list->n)];
         }
     }
 

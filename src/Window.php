@@ -389,7 +389,11 @@ final class Window
         $t0 = hrtime(true);
         if ($this->trace !== null && $this->trace->full()) {
             $this->trace = $this->viewTrace = null;
+            $this->runtime->frameCounters = null;
             $this->frameStats = $this->frameLog;
+        }
+        if ($this->trace !== null) {
+            $this->runtime->frameCounters = new UI\FrameCounters();
         }
         $this->frameStats?->begin($text->textSystem()->made);
         $text->beginFrame();
@@ -510,25 +514,31 @@ final class Window
         };
         $this->frameStats?->startPhase();
         $this->stackProbe?->__invoke('paint');
-        $parts = false;
-        if ($repaint) { // only the drawings that asked painted again, the rest of the last frame as it was
-            $this->runtime->painting = true;
-            try {
-                $parts = Painter::repaintParts($this->runtime, $list, $text);
-            } finally {
-                $this->runtime->painting = false;
+        $outer = UI\FrameCounters::$painting;
+        UI\FrameCounters::$painting = $this->runtime->frameCounters;
+        try {
+            $parts = false;
+            if ($repaint) { // only the drawings that asked painted again, the rest of the last frame as it was
+                $this->runtime->painting = true;
+                try {
+                    $parts = Painter::repaintParts($this->runtime, $list, $text);
+                } finally {
+                    $this->runtime->painting = false;
+                }
             }
-        }
-        if (!$parts) {
-            $paint();
-        }
-        if ($text->repaint) {
-            // An atlas started over during the paint: what was painted before points at slots that are gone.
-            $text->repaint = false;
-            $pixels = $list->pixels;
-            $list->reset();
-            $list->pixels = $pixels;
-            $paint();
+            if (!$parts) {
+                $paint();
+            }
+            if ($text->repaint) {
+                // An atlas started over during the paint: what was painted before points at slots that are gone.
+                $text->repaint = false;
+                $pixels = $list->pixels;
+                $list->reset();
+                $list->pixels = $pixels;
+                $paint();
+            }
+        } finally {
+            UI\FrameCounters::$painting = $outer;
         }
         $this->stackProbe?->__invoke('other');
         $in?->lap(2);
@@ -574,7 +584,7 @@ final class Window
         }
         if ($this->trace !== null) {
             $this->traceSeq = $this->trace->draw(
-                $this->id, $this->runtime->frameNumber, $this->frameStats, $text->textSystem()->made, $list->n, $this->viewTrace, $list,
+                $this->id, $this->runtime->frameNumber, $this->frameStats, $text->textSystem()->made, $list->n, $this->viewTrace, $list, $this->runtime->frameCounters,
             );
         }
         $this->readyToShow(); // it drew its first frame

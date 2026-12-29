@@ -918,6 +918,9 @@ final class Runtime
                 case 'scroll':
                     $this->scrollAt($e[1], $e[2], $e[3], $e[4], $e[5] ?? true, $e[6] ?? false, (int) ($e[7] ?? 0));
                     $this->wheeled = true;
+                    if ($this->frameCounters !== null && ($e[3] != 0 || $e[4] != 0)) {
+                        $this->frameCounters->scrollInputs++;
+                    }
                     if ($this->touchMode) {
                         $this->pendingTouchField = null;
                         $this->touchScrollUntil = ($this->now / 1e9) + 0.65;
@@ -1218,7 +1221,14 @@ final class Runtime
         $this->menuAnchors = [];
         $this->toolbarButtons = [];
         $this->modal = null;
+        $counts = $this->frameCounters;
+        if ($counts !== null) {
+            $startRecord = hrtime(true);
+        }
         $this->record($root);
+        if ($counts !== null) {
+            $counts->recordNs += hrtime(true) - $startRecord;
+        }
         $this->memoSweep();
         if ($still && $this->pressTarget($this->input->mouseX, $this->input->mouseY) !== $wasUnder) {
             $this->needsFrame = true;
@@ -2826,6 +2836,50 @@ final class Runtime
         return $phase >= self::BLINK_FOR && $shown ? null : self::BLINK - fmod($phase, self::BLINK); // rested: one frame more if it is off, so that it stops on
     }
 
+    /** The visible box and the clip passed to children, including single-axis clips. */
+    private function recordBox(
+        Node $n, float $bx, float $by, float $bw, float $bh, array $clip, int $axes, bool $hidden,
+    ): array {
+        $bx1 = $bx + $bw;
+        $by1 = $by + $bh;
+        $vx = $bx > $clip[0] ? $bx : $clip[0];
+        $vy = $by > $clip[1] ? $by : $clip[1];
+        $vx1 = $bx1 < $clip[2] ? $bx1 : $clip[2];
+        $vy1 = $by1 < $clip[3] ? $by1 : $clip[3];
+        if ($vx1 > $vx && $vy1 > $vy && !($n->backface && $n->transform->facesAway()) && !$hidden) {
+            $this->shown[$n->id] = true;
+        }
+        $this->visible[$n->id] = [$vx, $vy, $vx1 > $vx ? $vx1 - $vx : 0.0, $vy1 > $vy ? $vy1 - $vy : 0.0];
+        if (($axes & Node::CLIP_X) !== 0) {
+            if ($bx > $clip[0]) {
+                $clip[0] = $bx;
+            }
+            if ($bx1 < $clip[2]) {
+                $clip[2] = $bx1;
+            }
+        }
+        if (($axes & Node::CLIP_Y) !== 0) {
+            if ($by > $clip[1]) {
+                $clip[1] = $by;
+            }
+            if ($by1 < $clip[3]) {
+                $clip[3] = $by1;
+            }
+        }
+        return $clip;
+    }
+
+    /** Layout moved every node. Keep its registrations, not its old screen coordinates. */
+    private function recordMoved(Node $n, array $clip): void
+    {
+        $this->rects[$n->id] = [$n->x, $n->y, $n->w, $n->h];
+        $clip = $this->recordBox($n, $n->x, $n->y, $n->w, $n->h, $clip, $n->clip, false);
+        foreach ($n->zOrdered || $n->pinned !== null ? $n->paintOrder() : $n->kids as $child) {
+            $this->recordMoved($child, $clip);
+        }
+        $this->setInk($n);
+    }
+
     private function record(
         Node $n,
         ?Node $parent = null,
@@ -2851,12 +2905,15 @@ final class Runtime
                 $parent?->isDisabled(),
                 $this->focus,
                 $this->focusVisible,
-                $n->x,
-                $n->y,
+                $parent?->id,
+                $parent?->ignoringIn,
+                $parent?->ignoreInput,
                 $n->w,
                 $n->h,
             ];
-            if ($n->memo === 2 && $this->memoReplay($n, $args)) {
+            // A transform on the parent can cancel the child's at one
+            // position but not another. Only move in plain window space.
+            if ($n->memo === 2 && $this->memoReplay($n, $args, $w?->set ? null : $clip)) {
                 return;
             }
             $mark = $this->memoRecordBegin();
@@ -2975,16 +3032,6 @@ final class Runtime
             $bh = $n->h;
         }
         $clip ??= [$n->x, $n->y, $n->x + $n->w, $n->y + $n->h]; // the root: the window
-        $bx1 = $bx + $bw;
-        $by1 = $by + $bh;
-        $vx = $bx > $clip[0] ? $bx : $clip[0];
-        $vy = $by > $clip[1] ? $by : $clip[1];
-        $vx1 = $bx1 < $clip[2] ? $bx1 : $clip[2];
-        $vy1 = $by1 < $clip[3] ? $by1 : $clip[3];
-        if ($vx1 > $vx && $vy1 > $vy && !($n->backface && $n->transform->facesAway()) && !$hidden) {
-            $this->shown[$n->id] = true;
-        }
-        $this->visible[$n->id] = [$vx, $vy, $vx1 > $vx ? $vx1 - $vx : 0.0, $vy1 > $vy ? $vy1 - $vy : 0.0]; // as it shows, clipped (the reference implementation's vx, vy, vw, vh)
         if ($clipper !== 0) {
             $this->clippedBy[$n->id] = $clipper;
         }
@@ -2994,22 +3041,7 @@ final class Runtime
             $this->clipAxes[$n->id] = $axes;
             $clipper = $n->id;
         }
-        if ($scrollClips || ($n->clip & Node::CLIP_X) !== 0) {
-            if ($bx > $clip[0]) {
-                $clip[0] = $bx;
-            }
-            if ($bx1 < $clip[2]) {
-                $clip[2] = $bx1;
-            }
-        }
-        if ($scrollClips || ($n->clip & Node::CLIP_Y) !== 0) {
-            if ($by > $clip[1]) {
-                $clip[1] = $by;
-            }
-            if ($by1 < $clip[3]) {
-                $clip[3] = $by1;
-            }
-        }
+        $clip = $this->recordBox($n, $bx, $by, $bw, $bh, $clip, $axes, $hidden);
         $this->order[$n->id] = ++$this->counter;
         if ($n->selectable || $n->unselectable || $n->scope !== 0 || $parent !== null && $parent->textScope !== 0) {
             $this->recordSelectable($n, $parent);
@@ -3018,8 +3050,13 @@ final class Runtime
             $this->menuRtl[$n->id] = true;
         }
         $toolbar = $toolbar || $this->touch && $n->role === Role::TOOLBAR;
-        if ($toolbar && $n->role === Role::BUTTON && !$disabled && !$inert && !$ignoring && $vx1 > $vx && $vy1 > $vy) {
-            $this->toolbarButtons[$n->id] = $this->windowRect($this->visible[$n->id]);
+        if ($toolbar && $n->role === Role::BUTTON && !$disabled && !$inert && !$ignoring) {
+            $v = $this->visible[$n->id];
+            if ($v[2] > 0 && $v[3] > 0) {
+                $this->toolbarButtons[$n->id] = $this->windowRect($v);
+            } else {
+                $this->recordTaint = true; // entering the clip would add a native toolbar hit region
+            }
         }
         if ($n->menuAnchor) {
             $this->menuAnchors[$n->id] = true;

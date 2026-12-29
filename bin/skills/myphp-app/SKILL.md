@@ -15,7 +15,7 @@ For a reported slowdown or a performance check, measure the affected action befo
 
 | Symptom or task | Start here |
 |---|---|
-| Stutter or slow scrolling | Capture `MYPHP_FRAME_TRACE=120` in desktop development; `myphp profile --frames frames.log` separates build, layout, paint and callback costs. |
+| Stutter or slow scrolling | Capture `MYPHP_FRAME_TRACE=120` in desktop development; `myphp profile --frames --budget-ms 8.333 frames.log` (120 Hz example) separates build, layout, paint and callback costs. Check `workload.scrollFirstTwo` vs `scrollLater`, `nodesBuilt`, `lazyBodiesReused`, `recordNs` inside `otherNs` and `imageLevelNs` inside `paintNs`. Check total P95 and over-budget counts, not just median paint. Measure press cancellation, steady touch scrolling and first image paint separately. Reused rows still update hit geometry and paint. Plain text and matching card shadows can reuse drawing work automatically; compare paced and continuous runs. Do not split cards or duplicate the image cache to work around scroll costs. |
 | Repeated or expensive view builds | Add `--frame-views` to native desktop replay for project sites; check Inspector for rebuild reasons. For a slow push, compare outgoing and incoming row calls over the first two transition frames, separate from the press. |
 | High PHP CPU | `myphp profile --cpu cpu.log` needs a separate capture with the optional trusted host probe. |
 | Memory growth after navigation | `myphp profile --memory memory.log`; compare repeated closed states after GC. |

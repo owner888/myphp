@@ -43,6 +43,9 @@ affected action **before** changing code. Skip profiling for routine work.
 
 - Check `myphp version` and `myphp profile --help`. Prefer existing evidence:
   `myphp profile --diagnose report.json` accepts a single-session profile.
+  For scroll stutter use `myphp profile --frames --budget-ms 8.333 scroll.log`
+  (120 Hz example). Compare `workload.scrollFirstTwo` with `scrollLater`,
+  including `nodesBuilt`, `recordNs` and `imageLevelNs`. Avoid app-side caches.
 - For trusted native desktop scenarios, see `myphp replay --help` and use
   `myphp replay --diagnostics --out NEW_DIR scenario.json .` only with
   disposable data. It repeats real actions. For phone development builds,

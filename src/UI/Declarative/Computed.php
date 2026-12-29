@@ -43,14 +43,41 @@ final class Computed extends View
             $env,
             function () use ($c, $env): void {
                 $trace = $c->runtime->viewTrace;
-                $res = $trace !== null ? $trace->call('Computed', $this->body) : ($this->body)();
+                $scope = Observer::current();
+                $last = $scope->lazyBody;
+                $scope->lazyBody = null;
+                $scope->lazyRows = false;
+                // A scroll must still lay out the list at its new anchor. A
+                // stable builder need not recreate every offscreen View.
+                $reuse = $last !== null && $c->runtime->wheeled && $c->runtime->pass === 0
+                    && $last[0]->get() === $this->body && $last[1] === $scope->version
+                    && $last[2] === [$c->width, $c->height, $c->scale, $c->safeArea, $c->theme, $env->memoKey()];
+                if ($reuse) {
+                    $res = $last[3];
+                    if (($counts = $c->runtime->frameCounters) !== null) {
+                        $counts->lazyBodiesReused++;
+                    }
+                } else {
+                    $res = $trace !== null ? $trace->call('Computed', $this->body) : ($this->body)();
+                }
                 if (
                     $res instanceof View
                     && !$res instanceof Group
                     && !$res instanceof Each
                     && $res->identity === null
                 ) {
-                    $n = $res->render($c, $env);
+                    $scope->buildingBody = Observer::isTracking() && !$scope->capturesReference;
+                    try {
+                        $n = $res->render($c, $env);
+                    } finally {
+                        $scope->buildingBody = false;
+                    }
+                    if ($scope->lazyRows && $n !== null && !$scope->dirty) {
+                        $scope->lazyBody = $reuse ? $last : [
+                            \WeakReference::create($this->body), $scope->version,
+                            [$c->width, $c->height, $c->scale, $c->safeArea, $c->theme, $env->memoKey()], $res,
+                        ];
+                    }
                     if ($n !== null) {
                         return;
                     }

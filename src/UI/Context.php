@@ -50,6 +50,12 @@ final class Context
     private ?object $field = null;
     /** The list, the row and the list's node of the row being built (Context::list), for an editable text in it: [ListState, int, Node], or null. */
     private ?array $listRow = null;
+
+    /** @internal The lifetime shared by rows that leave and reenter the lazy viewport. */
+    public function rowList(): ?ListState
+    {
+        return $this->listRow[0] ?? null;
+    }
     /** The checkbox group being built (Context::checkboxGroup): references to its check boxes' values, or null outside one. */
     private ?array $checks = null;
 

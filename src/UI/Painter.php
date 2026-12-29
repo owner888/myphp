@@ -3053,9 +3053,14 @@ final class Painter
         ?\Closure $under = null,
         ?\Closure $glyphs = null,
     ): void {
+        // Only backgrounds and decorations need glyph run bounds. Most
+        // styled labels need neither, even when several colors are used.
         $ends = [];
         $end = 0;
+        $backgrounds = $decorations = false;
         foreach ($spans as $sp) {
+            $backgrounds = $backgrounds || $sp->background !== null;
+            $decorations = $decorations || $sp->underline || $sp->wavyUnderline || $sp->dottedUnderline || $sp->strikethrough;
             $end += mb_strlen($sp->text, 'UTF-8');
             $ends[] = $end;
         }
@@ -3073,7 +3078,7 @@ final class Painter
             return $lo === count($ends) ? -1 : $lo;
         };
         // The runs of the glyphs of a line in one span: the span's index, the glyphs [i, j), and their left and right.
-        $runs = static function (\MyPHP\Text\Line $line) use ($at): array {
+        $runs = $backgrounds || $decorations ? static function (\MyPHP\Text\Line $line) use ($at): array {
             $out = [];
             $gs = $line->glyphs;
             $c = count($gs);
@@ -3089,10 +3094,13 @@ final class Painter
                 $i = $j;
             }
             return $out;
-        };
+        } : null;
         foreach ($l->lines as $line) { // the backgrounds, under the glyphs
             if ($ts?->background !== null && $line->width > 0) {
                 $list->rect($x + $line->x, $y + $line->y, $line->width, $line->height, $ts->background, $alpha);
+            }
+            if (!$backgrounds) {
+                continue;
             }
             foreach ($runs($line) as [$k, $i, , $x0, $x1]) {
                 if ($k < 0 || $spans[$k]->background === null || $spans[$k]->ghost) {
@@ -3172,6 +3180,9 @@ final class Painter
                 0.0,
                 $ts?->outline === null ? $blur : 0.0,
             );
+        if (!$decorations && !$ts?->underline && !$ts?->strike) {
+            return;
+        }
         $sys = $text->textSystem();
         $scale = $text->scale();
         $base = [
@@ -3183,7 +3194,7 @@ final class Painter
             $ts?->dotted ?? false,
         ];
         foreach ($l->lines as $li => $line) {
-            foreach ($runs($line) as [$k, $i, $j]) {
+            foreach ($decorations ? $runs($line) : [] as [$k, $i, $j]) {
                 if ($k < 0 || $spans[$k]->ghost) {
                     continue;
                 }

@@ -16,6 +16,10 @@ final class Scope
 {
     public int $version = 0;
     public bool $dirty = true;
+    /** @internal Only a Computed rendering a lazy stack retains a view description across scroll inputs. */
+    public bool $buildingBody = false, $lazyRows = false, $capturesReference = false;
+    /** @internal [weak builder, version, environment, view] */
+    public ?array $lazyBody = null;
     /** @var ?WeakReference<Runtime> */
     private ?WeakReference $runtime;
     /** @var ?WeakReference<self> */

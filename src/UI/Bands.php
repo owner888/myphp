@@ -49,16 +49,19 @@ final class Bands
         $top = $y < ($sy + ($h / 2));
         [$left, $right] = $top ? [$radii[0], $radii[1]] : [$radii[3], $radii[2]];
         $dy = $top ? $y - $y0 : $y1 - $y; // from the nearer of the top and the bottom
-        $in = function (float $radius) use ($t, $dy): float {
-            $rho = max($radius + $t, 0.0); // the corner's radius grown by t
-            if ($dy >= $rho) {
-                return 0.0;
-            }
-            $d = $rho - $dy;
-            return $rho - sqrt(max(($rho * $rho) - ($d * $d), 0.0));
-        };
-        [$l, $r] = [$x0 + $in($left), $x1 - $in($right)];
+        $inset = self::inset($left + $t, $dy);
+        $l = $x0 + $inset;
+        $r = $x1 - ($right === $left ? $inset : self::inset($right + $t, $dy));
         return $l < $r ? [$l, $r] : null;
+    }
+
+    private static function inset(float $rho, float $dy): float
+    {
+        if ($dy >= $rho) {
+            return 0.0;
+        }
+        $d = $rho - $dy;
+        return $rho - sqrt(max(($rho * $rho) - ($d * $d), 0.0));
     }
 
     /** The columns the shape, grown by $t, covers at some row between $y0 and $y1: those at the row nearest its middle, the widest of a convex shape. */

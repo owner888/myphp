@@ -22,12 +22,12 @@ trait RuntimeMemo
      * in, the node, what the build registered, the ids recorded under it (last frame) and where they showed, the states
      * inside it and how they were, the frame it was last placed in, whether its build read the keys; what it added to
      * the context (ctxAdds), what recording it added (rec, memoRecordEnd) and its quads (paint, memoPaintEnd).
-     * @var array<int, array{deps: array, ctx: array, style: TextStyle, node: Node, adds: array, ids: array<int, true>, area: ?array{0: float, 1: float, 2: float, 3: float}, states: list<array{0: object, 1: array}>, frame: int, keys: bool, ctxAdds?: array, rec?: array, paint?: array}>
+     * @var array<int, array{deps: array, ctx: array, style: TextStyle, node: Node, adds: array, ids: array<int, true>, area: ?array{0: float, 1: float, 2: float, 3: float}, states: list<array{0: object, 1: array}>, frame: int, keys: bool, scrollInput?: bool, ctxAdds?: array, rec?: array, paint?: array}>
      */
     private array $memos = [];
     /** @var list<array{0: float, 1: float}> where the pointer was, went, pressed or scrolled since the frame before: a memo there is built again */
     private array $memoPoints = [];
-    /** @var list<array{0: float, 1: float}> actual pointer events or moved pointer coordinates for reactive scopes */
+    /** @var list<array{0: float, 1: float}> Actual pointer input for reactive scopes, excluding touch scroll routing. */
     private array $reactivePoints = [];
     /** Whether a key, a command or text came this frame: what reads keys (shortcut()) or holds the focus is built again. */
     private bool $memoKeyed = false;
@@ -82,7 +82,11 @@ trait RuntimeMemo
             if (in_array($e[0], ['down', 'up', 'drag', 'scroll', 'magnify', 'pressure'], true)) {
                 $pt = [(float) $e[1], (float) $e[2]];
                 $this->memoPoints[] = $pt;
-                $this->reactivePoints[] = $pt;
+                // After cancelTouchPress the phone keeps sending the gesture's
+                // origin for scroll routing. It is no longer a press or hover.
+                if ($e[0] !== 'scroll' || !$this->touch || $this->input->mouseInside || !($e[5] ?? true)) {
+                    $this->reactivePoints[] = $pt;
+                }
             } elseif (in_array($e[0], ['key', 'edit', 'command', 'insert', 'access', 'accessOn'], true)) {
                 $this->memoKeyed = true;
             }
@@ -176,6 +180,9 @@ trait RuntimeMemo
     private function noteBuilt(): void
     {
         $built = $this->builtNodes;
+        if ($this->frameCounters !== null) {
+            $this->frameCounters->nodesBuilt += $built;
+        }
         $declarative = $this->declarative;
         $this->builtNodes = 0;
         $this->declarative = false;
@@ -384,7 +391,11 @@ trait RuntimeMemo
             }
             if ($m['area'] !== null) {
                 [$x0, $y0, $x1, $y1] = $m['area'];
-                foreach ($this->reactivePoints as [$x, $y]) {
+                // Scroll containers, editors and custom handlers still receive
+                // the origin. With a live pointer keep the usual hover rules.
+                $points = !$this->input->mouseInside && ($m['scrollInput'] ?? true)
+                    ? $this->memoPoints : $this->reactivePoints;
+                foreach ($points as [$x, $y]) {
                     if ($x >= ($x0 - 2) && $x <= ($x1 + 2) && $y >= ($y0 - 2) && $y <= ($y1 + 2)) {
                         return null;
                     }
@@ -525,8 +536,8 @@ trait RuntimeMemo
         return $adds;
     }
 
-    /** Notes, as the frame is recorded, the ids under memo node $n and the room they show in, the states inside it, from $from on in the order of the frame's nodes. */
-    private function memoRecorded(Node $n, int $from): void
+    /** Record membership, controls and visible area. A moved replay (null) only needs the new area. */
+    private function memoRecorded(Node $n, ?int $from): void
     {
         if (!isset($this->memos[$n->id])) {
             return;
@@ -536,14 +547,9 @@ trait RuntimeMemo
         $x0 = $y0 = INF;
         $x1 = $y1 = -INF;
         $states = [];
-        foreach (array_slice($this->order, $from, null, true) as $id => $_) {
-            $ids[$id] = true;
-            // Later passes inherit earlier click registrations. They aren't
-            // in the build delta but must be replayed on the next frame.
-            if ($this->pass > 0 && isset($this->clickable[$id])) {
-                $m['adds']['clickable'] ??= [false, []];
-                $m['adds']['clickable'][1][$id] = true;
-            }
+        $hasInput = false;
+        $members = $from === null ? $m['ids'] : array_slice($this->order, $from, null, true);
+        foreach ($members as $id => $_) {
             $v = $this->visible[$id];
             if ($v[2] > 0 && $v[3] > 0) {
                 $x0 = min($x0, $v[0]);
@@ -551,6 +557,17 @@ trait RuntimeMemo
                 $x1 = max($x1, $v[0] + $v[2]);
                 $y1 = max($y1, $v[1] + $v[3]);
             }
+            if ($from === null) {
+                continue;
+            }
+            $ids[$id] = true;
+            // Later passes inherit earlier click registrations. They aren't
+            // in the build delta but must be replayed on the next frame.
+            if ($this->pass > 0 && isset($this->clickable[$id])) {
+                $m['adds']['clickable'] ??= [false, []];
+                $m['adds']['clickable'][1][$id] = true;
+            }
+            $hasInput = $hasInput || isset($this->inputs[$id]);
             if (isset($this->scrolls[$id])) {
                 $states[] = $this->scrolls[$id];
             }
@@ -588,8 +605,12 @@ trait RuntimeMemo
             $this->needsFrame = true;
             return;
         }
-        $m['ids'] = $ids;
         $m['area'] = $area;
+        if ($from === null) {
+            return;
+        }
+        $m['ids'] = $ids;
+        $m['scrollInput'] = $hasInput || $states !== [];
         $m['states'] = array_map(fn(object $s): array => [$s, self::stateSeen($s)], $states);
         $m['frame'] = $this->frameNumber;
         unset($m);
@@ -692,6 +713,8 @@ trait RuntimeMemo
         }
         $this->memos[$n->id]['rec'] = [
             'args' => $args,
+            'x' => $n->x,
+            'y' => $n->y,
             'adds' => $adds,
             'cursor' => $cursor,
             'counter' => $before['counter'],
@@ -701,11 +724,51 @@ trait RuntimeMemo
         ];
     }
 
-    /** Records memo node $n, placed again, as it was recorded, when it is with the same $args; whether it was. */
-    private function memoReplay(Node $n, array $args): bool
+    // Everything except the three boxes is independent of the row's position.
+    // Unknown registrations, transforms, editors and nested clips from scroll
+    // views must take the full path, as must nested memos with their own areas.
+    private const MOVABLE_ADDS = [
+        'rects' => true, 'visible' => true, 'shown' => true, 'parents' => true,
+        'hitTestables' => true, 'order' => true, 'clippedBy' => true, 'clipAxes' => true,
+        'focusables' => true, 'keepers' => true, 'passing' => true, 'menuNodes' => true,
+    ];
+
+    /** Replay an unchanged record, or just its registrations during a touch scroll. */
+    private function memoReplay(Node $n, array $args, ?array $clip): bool
     {
         $r = $this->memos[$n->id]['rec'] ?? null;
         if ($r === null || $r['args'] !== $args) {
+            return false;
+        }
+        $moved = $n->x !== $r['x'] || $n->y !== $r['y'];
+        if ($moved) {
+            if (
+                !$this->touch || !$this->wheeled || $this->memoPointer !== null || $this->input->mouseInside
+                || $this->touchMenu !== null || $this->pass !== 0 || $clip === null
+                || $r['cursor'] !== null || $r['inner'] !== []
+                || $this->uses !== [] || $this->trans !== []
+            ) {
+                return false;
+            }
+            if (!isset($r['moving'])) {
+                if (array_diff_key($r['adds'], self::MOVABLE_ADDS) !== []) {
+                    return false;
+                }
+                // Do not snapshot fresh screen-space arrays and quads on every
+                // delta. Capture them once again when the row comes to rest.
+                unset($r['adds']['rects'], $r['adds']['visible'], $r['adds']['shown']);
+                unset($this->memos[$n->id]['paint']);
+                $r['moving'] = true;
+            }
+            $r['x'] = $n->x;
+            $r['y'] = $n->y;
+            $this->memos[$n->id]['rec'] = $r;
+            $this->recordMoved($n, $clip);
+            if ($this->frameCounters !== null) {
+                $this->frameCounters->movedNodes += $r['nodes'];
+            }
+            $this->memoRecorded($n, null);
+        } elseif (isset($r['moving'])) {
             return false;
         }
         $dOrder = $this->counter - $r['counter'];
@@ -762,7 +825,7 @@ trait RuntimeMemo
         $m = $this->memos[$n->id] ?? null;
         if (
             $m === null
-            || !isset($m['rec'])
+            || !isset($m['rec']) || isset($m['rec']['moving'])
             || $this->focus !== null && isset($m['ids'][$this->focus])
             || $list->world()->set
             || $list->mask() !== null

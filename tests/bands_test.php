@@ -185,6 +185,45 @@ foreach ($cases as [$what, $draw, $draws]) {
     ));
 }
 
+// Compare repeated and clipped shadows with planning each one in window
+// coordinates. A fractional-scale edge can be just below an integer even
+// when its float32 copy in the display list is exactly on that integer.
+$l = $bandList(true);
+foreach ([
+    [20.0, 30.5, 2.0, 16, false, 174],
+    [208.0, 30.5, 2.0, 16, false, 174],
+    [208.0, 210.5, 2.0, 16, true, 174],
+    [208.0, 210.5, 2.0, 16, false, 174],
+    [208.0, 211.0, 2.0, 16, false, 174],
+    [208.0, 211.0, 2.0, 12, false, 174],
+    [425.0, -1149.0, 2.75, 22, false, 111],
+    [388.8, 190.9, 1.25, 3, false, 261],
+] as [$x, $y, $scale, $radius, $partial, $width]) {
+    $l->reset();
+    $l->pixels = $scale;
+    $r = array_fill(0, 4, $radius);
+    if ($partial) {
+        $l->pushClip(0, 250, 400, 100);
+    }
+    $l->boxShadow($x, $y + 4, $width, 165, $r, 0x123456, 0.5, 3, false, [$x, $y, $width, 165], $r);
+    $left = round($x * $scale);
+    $top = round($y * $scale);
+    $hole = [
+        $left / $scale, $top / $scale,
+        (round(($x + $width) * $scale) - $left) / $scale,
+        (round(($y + 165) * $scale) - $top) / $scale,
+    ];
+    $quads = $quadsOf($l);
+    [$sx, $sy, $sw, $sh] = $quads[0][0];
+    $whole = [$sx, $partial ? 250.0 : $sy, $sx + $sw, $partial ? 350.0 : $sy + $sh];
+    $expected = Bands::plan($whole, null, [[$hole, $r]]);
+    $actual = [];
+    foreach ($quads as [, [$cx, $cy, $cw, $ch]]) {
+        $actual[] = [floor($cx), floor($cy), ceil($cx + $cw), ceil($cy + $ch)];
+    }
+    same($expected, $actual, "shadow bands at $x, $y scale $scale match a fresh plan");
+}
+
 // Other fills are drawn whole: a filled box, a ring too small to pay for its pieces, a turned ring, an inset shadow.
 $l = $bandList(true);
 $l->box(0, 0, 400, 400, [20, 20, 20, 20], 0xffffff, 1.0, [1, 1, 1, 1], 0x333333, 1.0);

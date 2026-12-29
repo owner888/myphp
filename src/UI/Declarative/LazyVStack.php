@@ -60,13 +60,29 @@ final class LazyVStack extends View
         if ($inset > 0) {
             $c->insetScroll = $state;
         }
+        $scope = \MyPHP\UI\Reactive\Observer::current();
+        $keep = $scope?->buildingBody === true ? $scope->version : null;
+        if ($keep !== null) {
+            $scope->lazyRows = true;
+        }
         $count = count($views);
-        $n = $c->list($state, $count + (int) ($inset > 0), function (int $i) use ($c, $rowEnv, $views, $align, $count, $inset): void {
+        $n = $c->list($state, $count + (int) ($inset > 0), function (int $i) use ($c, $rowEnv, $views, $align, $count, $inset, $keep): void {
             if ($i === $count) {
                 $c->box(0, $inset, 0)->color = null;
                 return;
             }
-            $row = $views[$i]->render($c, $rowEnv);
+            $v = $views[$i];
+            // Identity matters: fresh values can contain different actions
+            // even at the same position. Keyed and custom rows render normally.
+            if ($keep !== null && $v->identity === null
+                && ($v instanceof Stack || $v instanceof ZStack || $v instanceof Button || $v instanceof Text)) {
+                $row = $c->reactiveMemo(
+                    '__lazy_' . $c->upcomingId(), $rowEnv,
+                    static fn() => $v->render($c, $rowEnv), static fn() => null, [$keep, $v],
+                );
+            } else {
+                $row = $v->render($c, $rowEnv);
+            }
             if ($row !== null && $row->self !== Node::STRETCH) {
                 $row->alignSelf($align);
             } // one that takes the width (frame(maxWidth: .infinity)) keeps it: the alignment is of those narrower

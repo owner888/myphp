@@ -99,6 +99,8 @@ final class DisplayList
     public array $shaderRuns = [];
     /** @var list<array{0: int, 1: float, 2: float, 3: float, 4: float}> the opaque fills large enough to hide what is under them (cull()): their quad and the part of the window they certainly cover whole, x0 y0 x1 y1, within their clip */
     private array $occluders = [];
+    /** Last fully visible outer shadow: the bounds and hole in local points, and their band plan. */
+    private ?array $shadowShape = null, $shadowBands = null;
     /** How many quads the last cull() left out. */
     public int $culled = 0;
 
@@ -969,7 +971,34 @@ final class DisplayList
         if ($x1 <= $x0 || $y1 <= $y0) {
             return;
         }
-        $pieces = Bands::plan([$x0, $y0, $x1, $y1], $outer, $holes);
+        $dx = $dy = 0.0;
+        if (
+            $slots === 2 && $outer === null && count($holes) === 1
+            && $x0 === $b[$k] && $y0 === $b[$k + 1]
+            && $x1 === $x0 + $b[$k + 2] && $y1 === $y0 + $b[$k + 3]
+            // Only normalize an exact hole. Fractional-scale snapping can
+            // leave doubles just across an integer boundary from slot two.
+            && $holes[0][0] === [$b[$k + 20], $b[$k + 21], $b[$k + 22], $b[$k + 23]]
+        ) {
+            // Adjacent cards often cast the same shadow. Bands rounds the
+            // bounds outwards: keep the fractional phase of the hole and
+            // translate only by whole points. Clipped plans are never kept.
+            $dx = floor($x0);
+            $dy = floor($y0);
+            $whole = [0.0, 0.0, ceil($x1) - $dx, ceil($y1) - $dy];
+            [[$hx, $hy, $hw, $hh], $radii] = $holes[0];
+            $hole = [[$hx - $dx, $hy - $dy, $hw, $hh], $radii];
+            $shape = [$whole, $hole];
+            if ($this->shadowShape !== $shape) {
+                $this->shadowBands = Bands::plan($whole, null, [$hole]);
+                $this->shadowShape = $shape;
+            } elseif (($counts = FrameCounters::$painting) !== null) {
+                $counts->shadowPlansReused++;
+            }
+            $pieces = $this->shadowBands;
+        } else {
+            $pieces = Bands::plan([$x0, $y0, $x1, $y1], $outer, $holes);
+        }
         if ($pieces === null) {
             return;
         }
@@ -982,12 +1011,12 @@ final class DisplayList
         foreach ($pieces as [$px0, $py0, $px1, $py1]) {
             $at = $this->n * 16;
             $this->copyIn($run);
-            [$cx0, $cy0] = [max($px0, $x0), max($py0, $y0)];
+            [$cx0, $cy0] = [max($dx + $px0, $x0), max($dy + $py0, $y0)];
             [$b[$at + 12], $b[$at + 13], $b[$at + 14], $b[$at + 15]] = [
                 $cx0,
                 $cy0,
-                max(0.0, min($px1, $x1) - $cx0),
-                max(0.0, min($py1, $y1) - $cy0),
+                max(0.0, min($dx + $px1, $x1) - $cx0),
+                max(0.0, min($dy + $py1, $y1) - $cy0),
             ];
         }
     }

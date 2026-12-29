@@ -107,6 +107,20 @@ final class ProfileCompare
         } else {
             $flags[] = 'summaryOnly';
         }
+        foreach (isset($x['frames']) ? ($x['workload'] ?? []) : [] as $name => $before) {
+            $after = $y['workload'][$name] ?? null;
+            if ($after === null) {
+                continue;
+            }
+            foreach (['samples', 'overBudget'] as $key) {
+                $metrics["$name.$key"] = self::delta($before[$key], $after[$key]);
+            }
+            foreach (['p50', 'p95'] as $rank) {
+                foreach ($before[$rank] as $key => $value) {
+                    $metrics["$name.$rank.$key"] = self::delta($value, $after[$rank][$key]);
+                }
+            }
+        }
         if (isset($x['gpu'])) {
             foreach (['samples', 'p95Ns', 'overBudget'] as $key) {
                 $metrics['gpu.' . $key] = self::delta($x['gpu'][$key], $y['gpu'][$key]);

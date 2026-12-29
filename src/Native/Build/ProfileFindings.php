@@ -125,6 +125,23 @@ final class ProfileFindings
                 ], $check, 'Repeat the same window and draw mode with an explicit budget and detailed frame samples.',
                 $budget === null ? null : ($old['overBudget'] ?? null) === 0);
         }
+        // Only detailed reports have been replayed through the work reducer.
+        if (isset($g['frames'], $g['workload'])) {
+            foreach (['scrollFirstTwo', 'scrollLater', 'imageLevel'] as $part) {
+                $stats = $g['workload'][$part] ?? null;
+                if (!($stats['overBudget'] ?? 0)) {
+                    continue;
+                }
+                $this->add('frame_work_over_budget', 'observed', 2, $stats['peak']['builder'], [
+                    'seq' => $stats['peak']['seq'], 'peakNs' => $stats['peak']['totalNs'],
+                    'part' => $part, 'samples' => $stats['samples'], 'overBudget' => $stats['overBudget'],
+                    'budgetNs' => $budget, 'p95' => $stats['p95'],
+                ], $part === 'imageLevel'
+                    ? 'Check imageLevelNs inside paintNs; it is not decode time. The listed builder is context, not the image call site.'
+                    : 'Compare first and later scroll inputs. Check nodesBuilt, nodesMeasured and movedNodes; recordNs is inside otherNs. The listed builder is from the peak, not necessarily the cause.',
+                    'Repeat at the same input cadence. Check total p95 and over-budget counts, not just median paint.');
+            }
+        }
         $gpu = $g['gpu'] ?? null;
         if (($gpu['overBudget'] ?? 0) > 0) {
             $covered = $gpu['samples'] === $g['samples'] && ($old['gpu']['samples'] ?? null) === ($old['samples'] ?? null);

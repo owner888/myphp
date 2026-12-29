@@ -65,6 +65,7 @@ The document follows the drag without page snapshots. Optional `swipeNavigationH
 iOS [message dialogs](docs/native.md) now preserve cancel and destructive action styles and safe preferred actions. Repackage with the matching iOS host.
 
 Short [lazy lists](docs/ui/scroll.md) budget rows by their own measured height even in a tall window.
+During [touch scrolling](docs/ui/performance.md#scrollable-list-pitfalls), unchanged button rows can move without rebuilding at the finger's starting point. Repeated text and card shadows can reuse drawing work automatically. For stutter, use [the scroll workload report](docs/cli.md#slow-scrolling-and-first-image-paint) to separate early input, retained rows and image work.
 
 Pass only `value:` to `->draggable()` to keep a drag inside one window. On touch, swipe to scroll or hold briefly before dragging.
 

@@ -148,6 +148,22 @@ A desktop environment variable does **not** enable capture on a phone.
   the explicit budget and is null without one. A CPU-side overrun is not
   proof of a dropped frame. CPU phases do not measure GPU execution, screen FPS or PHP call stacks.
 
+### Slow scrolling and first image paint
+
+Capture the same action and device cadence before and after a change. Include view locations when possible. For example, for a 120 Hz target:
+
+```sh
+myphp profile --frames --budget-ms 8.333 scroll.log >scroll.json
+myphp profile --diagnose scroll.json
+myphp profile --compare before.json scroll.json
+```
+
+With work counters on every draw, `--frames` includes `groups[].workload`. `all` covers the entire group. `scroll` means draws receiving nonzero scroll input, not proof of displacement. `scrollFirstTwo` and `scrollLater` split runs of consecutive such draws; a draw with no scroll delta resets the run. These are **not** gesture boundaries. `imageLevel` overlaps other sets. Empty sets are absent. Older traces without counters keep their existing output.
+
+- Each set has `samples`, `overBudget`, nearest-rank `p50` and `p95`, and a `peak` sequence and top reported builder, if available. A builder on the peak draw is context, not proof of cause. The `frame_work_over_budget` finding identifies the affected set.
+- Check `frames[].work`: `nodesBuilt`, `scopesBuilt`, `lazyBodiesReused`, `nodesMeasured` and `movedNodes` distinguish rebuilding from moving a retained row. `recordNs` is time recording the hit tree **inside** `otherNs`. `imageLevels` and `imageLevelNs` cover newly built bitmap levels **inside** `paintNs`, not HTTP or initial decode. Do not add nested times again. `quadsReplayed`, `glyphsReplayed` and `shadowPlansReused` count different kinds of reuse.
+- Check total P95 and the number over budget even if median paint fell. Neither is a display FPS measurement. For repeated downloads use a separate `myphp profile --http` capture.
+
 ### Diagnose a profile
 
 `myphp profile --diagnose [--baseline BEFORE] INPUT` prints a local,

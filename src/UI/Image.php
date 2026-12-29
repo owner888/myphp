@@ -434,7 +434,15 @@ final class Image
                 if ($img->w < 2 && $img->h < 2) {
                     return $img;
                 }
+                $counts = FrameCounters::$painting;
+                if ($counts !== null) {
+                    $started = hrtime(true);
+                }
                 $lvl = $img->halved();
+                if ($counts !== null) {
+                    $counts->imageLevels++;
+                    $counts->imageLevelNs += hrtime(true) - $started;
+                }
                 if ($this->released) {
                     [$lvl->decode, $lvl->released] = [$this->levelDecode($i), true];
                 }
@@ -452,24 +460,35 @@ final class Image
         $h = max(1, intdiv($this->h + 1, 2));
         $this->restore();
         $f = Svg\Layer::ffi();
-        $src = $f->cast('uint8_t*', $this->pix);
         $raw = Mem::alloc($w * $h * 4);
-        $dst = $f->cast('uint8_t*', $raw);
-        $stride = 4 * $this->w;
+        $dst = $f->cast('uint32_t*', $raw);
+        // Two neighboring pixels per word. Odd strides would misalign every
+        // second row, so assemble those pairs and repeat the last pixel.
+        $pairs = $this->w % 2 === 0;
+        $src = $f->cast($pairs ? 'int64_t*' : 'uint32_t*', $this->pix);
+        $stride = $pairs ? $w : $this->w;
+        $mask = 0x00ff00ff00ff00ff;
         $di = 0;
         for ($y = 0; $y < $h; $y++) {
             $r0 = 2 * $y * $stride;
             $r1 = min((2 * $y) + 1, $this->h - 1) * $stride;
-            for ($x = 0; $x < $w; $x++, $di += 4) {
-                $x0 = 8 * $x;
-                $x1 = 4 * min((2 * $x) + 1, $this->w - 1);
-                $dst[$di] = ($src[$r0 + $x0] + $src[$r0 + $x1] + $src[$r1 + $x0] + $src[$r1 + $x1] + 2) >> 2;
-                $dst[$di + 1] =
-                    ($src[$r0 + $x0 + 1] + $src[$r0 + $x1 + 1] + $src[$r1 + $x0 + 1] + $src[$r1 + $x1 + 1] + 2) >> 2;
-                $dst[$di + 2] =
-                    ($src[$r0 + $x0 + 2] + $src[$r0 + $x1 + 2] + $src[$r1 + $x0 + 2] + $src[$r1 + $x1 + 2] + 2) >> 2;
-                $dst[$di + 3] =
-                    ($src[$r0 + $x0 + 3] + $src[$r0 + $x1 + 3] + $src[$r1 + $x0 + 3] + $src[$r1 + $x1 + 3] + 2) >> 2;
+            for ($x = 0; $x < $w; $x++) {
+                if ($pairs) {
+                    $a = $src[$r0 + $x];
+                    $b = $src[$r1 + $x];
+                } else {
+                    $left = 2 * $x;
+                    $right = min($left + 1, $stride - 1);
+                    $a = $src[$r0 + $left] | ($src[$r0 + $right] << 32);
+                    $b = $src[$r1 + $left] | ($src[$r1 + $right] << 32);
+                }
+                // Sum vertically in 16-bit lanes, then fold the right pixel
+                // onto the left. Round each channel with (sum + 2) >> 2;
+                // for the high bytes combine the division and placement.
+                $rb = ($a & $mask) + ($b & $mask);
+                $ga = (($a >> 8) & $mask) + (($b >> 8) & $mask);
+                $dst[$di++] = ((($rb + ($rb >> 32) + 0x00020002) >> 2) & 0x00ff00ff)
+                    | ((($ga + ($ga >> 32) + 0x00020002) << 6) & 0xff00ff00);
             }
         }
         if ($this->released) {

@@ -93,7 +93,7 @@ final class FrameTrace
     /** Record before returning to the renderer. A timed offscreen draw has no submit callback. */
     public function draw(
         int $window, int $frame, FrameStats $stats, int $layouts, int $quads, ?ViewTrace $views = null,
-        ?DisplayList $list = null,
+        ?DisplayList $list = null, ?FrameCounters $work = null,
     ): int
     {
         if ($this->full()) {
@@ -108,6 +108,9 @@ final class FrameTrace
             'seq' => $seq, 'window' => $window, 'frame' => $frame, 'quads' => $quads,
             'submitNs' => null,
         ] + $stats->sample($this->origin, $layouts);
+        if ($work !== null) {
+            $this->pending[$seq]['work'] = get_object_vars($work);
+        }
         if ($sites !== null) {
             $this->pending[$seq] += $sites;
         }

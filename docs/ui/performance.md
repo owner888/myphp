@@ -143,6 +143,12 @@ To keep frames cheap:
 
 ## Scrollable list pitfalls
 
+**Touch scrolling.** Once scrolling cancels a press, the finger's starting point routes the scroll; it is not another press on each button that passes underneath. Unchanged reactive rows can move as a unit. There is no need to split a card into small groups for this. As a simple retained row moves, MyPHP can reuse its focus order and hit targets while updating their rectangles and clipping. The row still paints at its new position. Nested scroll views and transformed content use the full recording path. Scroll containers, editors, custom input handlers and live pointer hover still see input. Measure the initial press, steady scrolling and the first appearance of a large image separately. The framework builds and keeps smaller bitmap levels automatically; resizing an image for display does not require a second application cache.
+
+**Lazy pages.** When a stable `Computed` builder returns a lazy list, scrolling can reuse its view description while still mounting newly visible rows. Tracked changes, a different builder, geometry changes and by-reference captures require a fresh description. Use ordinary `LazyVStack` content, not a separate page cache or a global revision counter. To distinguish a repeated build from layout, hit recording, first image paint or a renderer wait, inspect [the scroll workload](../cli.md#slow-scrolling-and-first-image-paint).
+
+**Painting moving rows.** MyPHP can reuse drawing commands for a repeated plain text line, placing each glyph at its current pixel-aligned origin. A different clip, opacity, color or subpixel phase needs fresh commands. Card shadows can reuse a drawing plan when the full shadow is visible and the geometry matches. No view modifier or app cache is required. Compare the paint phase with total frame time: faster painting alone does not establish a higher display frame rate.
+
 Just like SwiftUI, a long scrolling list can drop frames even when the framework primitives are fast if the view defeats virtualization or triggers full-page rebuilds during scrolling:
 
 - **Keep virtualization intact**: Use `ListView($items, id: 'key')(fn($item) => ...)` for data-backed lists so only visible rows invoke the row closure. When using `ScrollView`, `LazyVStack` must be its **direct** child (`ScrollView()(LazyVStack()(...))`)—wrapping `VStack` or `LazyVStack` in `HStack`/`ZStack` inside `ScrollView` falls back to eager full-tree rendering.

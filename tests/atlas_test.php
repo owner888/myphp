@@ -10,7 +10,7 @@ declare(strict_types=1);
 namespace MyPHP\Tests;
 
 use MyPHP\Native\Mem;
-use MyPHP\UI\{Atlas, ImageAtlas};
+use MyPHP\UI\{Affine, Atlas, DisplayList, ImageAtlas, Oklch};
 
 $bitmap = function (int $w, int $h, int $v, int $bpp = 1): array { // a w*h bitmap of byte $v, and its address (freed with the first)
     $p = Mem::alloc($w * $h * $bpp);
@@ -108,6 +108,54 @@ if (PHP_OS_FAMILY === 'Darwin') { // the text painter: a glyph atlas far smaller
         $ffi->new('float[' . (16 * \MyPHP\UI\DisplayList::FLOATS_PER_TRANSFORM) . ']'),
         16,
     );
+    // Repaint a hot native line after a fractional move. The reference
+    // keeps the same slots and shaping but emits every glyph individually.
+    $lines = new \ReflectionProperty($text, 'lines');
+    $render = static function (string $mode, float $y) use ($text, $list): array {
+        $list->reset();
+        $list->rect(0, 0, 50, 20, 0x102030);
+        $list->pushClip(0, 0, $mode === 'clip' ? 80 : 160, 120);
+        $list->setOpacity($mode === 'opacity' ? 0.5 : 1);
+        if ($mode === 'mask') {
+            $list->setMask(DisplayList::roundedMask(0, 0, 100, 100, [4, 4, 4, 4]));
+        } elseif ($mode === 'base') {
+            $list->setBase(Affine::translation(5, 7));
+        } elseif ($mode === 'gradient') {
+            $list->glyphGradient = [0, 0, DisplayList::PAINT_LINEAR, 0xff0000, 1, 0x00ff00, 1, [0, 0, 60, 0], []];
+        }
+        $color = match ($mode) {
+            'color' => 0x223344,
+            'wide' => Oklch::rgb(0.85, 0.3, 145),
+            default => 0x112233,
+        };
+        $x = $mode === 'phase' ? 3.25 : ($mode === 'move' ? 7 : 3);
+        $text->paint($list, 'Moving', 16, $x, $y, $color);
+        return [$list->copyOut(0, $list->n), $list->transformBytes(), $list->wide];
+    };
+    $text->beginFrame();
+    for ($i = 0; $i < 3; $i++) {
+        $list->reset();
+        $text->paint($list, 'A', 16, 0, $i, 0);
+    }
+    check(!isset($lines->getValue($text)["16:0\0A"]['batch']), 'single glyphs use no batch');
+    $render('plain', 0);
+    $render('plain', 1);
+    $key = "16:0\0Moving";
+    check(isset($lines->getValue($text)[$key]['batch']), 'hot line has a glyph batch');
+    foreach (['move', 'mask', 'base', 'gradient', 'wide', 'opacity', 'clip', 'phase', 'color'] as $mode) {
+        $render('plain', 0);
+        $text->beginFrame();
+        $actual = $render($mode, 33.625);
+        $fresh = $lines->getValue($text);
+        unset($fresh[$key]['batch']);
+        $lines->setValue($text, $fresh);
+        check($render($mode, 33.625) === $actual, "$mode: same bytes and metadata as individual glyphs");
+    }
+    $render('plain', 0);
+    $mark = $text->drawnMark();
+    $render('move', 10);
+    $deps = $text->drawnSince($mark);
+    check($deps !== [] && $text->drawnAgain($deps), 'replayed glyphs still mark their atlas dependency');
     for ($f = 0; $f < 40; $f++) { // a frame of a new line of glyphs each time
         $text->beginFrame();
         $list->reset();
@@ -128,6 +176,8 @@ if (PHP_OS_FAMILY === 'Darwin') { // the text painter: a glyph atlas far smaller
     $text->beginFrame();
     $list->reset();
     $text->paint($list, $line, 16.0, 0, 0, 0xffffff);
+    check(!$text->drawnAgain($deps), 'eviction invalidates the glyph batch dependency');
+    check(!isset($lines->getValue($text)[$key]['batch']), 'cold batches are released');
     $again = $list->n;
     check($again === 20 && $text->resets === 0, 'the last line again, from its glyphs kept: ' . $again . ' quads');
 }
