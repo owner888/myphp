@@ -4,6 +4,10 @@ Companion to AGENTS.md: the reasoning behind its rules, with the numbers. Histor
 
 The planned real-device frame profiler is tracked in the [device performance handoff](device-performance-handoff.md): reuse existing phase timers and device logs, but do not mistake CPU submission for GPU presentation.
 
+## Android Keystore
+
+`Secrets` used to keep a 32-byte OpenSSL key beside its AES-GCM ciphertext. A copy of UserData therefore included both. The Android launcher now generates a non-exportable AES-256 key per UserData scope in AndroidKeyStore, requesting StrongBox where advertised and retrying standard Keystore only for `StrongBoxUnavailableException`. The provider supplies a new IV for each write. PHP runs the complete transaction on the JNI stack under a file lock, never suspending with the lock held. First access authenticates legacy `IV | tag | ciphertext`, verifies a synced temporary `IV | ciphertext | tag` under `getNoBackupFilesDir()`, then atomically renames it before deleting the old files. The new copy wins after an interrupted cleanup; unreadable data never authorizes replacement. Android backups made before migration are outside this cleanup. The JNI string reader must retry a full 65,535-byte buffer: many individually small values can exceed it as one Base64 message. Repackage PHP and the Java launcher together; no Embed runtime build required.
+
 ## Phone UI is not a phone launcher
 
 A desktop headless run can set `MYPHP_PLATFORM` to exercise phone controls. Loading the native bitmap kernel on that flag alone broke `android_bar_glass` in the 2.3.8 Linux release job and locally on macOS. Only the phone Embed SAPI loads the symbol automatically. Desktop previews use the existing byte-equivalent PHP path; kernel tests inject their compiled binding. A missing symbol on a real phone is still an error.

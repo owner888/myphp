@@ -177,13 +177,25 @@ final class Jni
             return null;
         }
         $f = self::ffi();
-        $buf = $f->new('char[65536]');
-        $len = $f->myphp_jni_get_string($jstr, $buf, 65536);
-        $str = FFI::string($buf, max(0, $len));
-        if ($release) {
-            $f->myphp_jni_delete_ref($jstr);
+        try {
+            $capacity = 65536;
+            $buf = $f->new("char[$capacity]");
+            $len = $f->myphp_jni_get_string($jstr, $buf, $capacity);
+            if ($len === $capacity - 1) {
+                // The bridge clips to capacity - 1. Modified UTF-8 needs at most three bytes per UTF-16 unit.
+                $capacity = 3 * self::call($jstr, 'java/lang/String', 'length', '()I') + 1;
+                if ($capacity > 0x7fffffff) {
+                    throw new RuntimeException('JNI: string too large');
+                }
+                $buf = $f->new("char[$capacity]");
+                $len = $f->myphp_jni_get_string($jstr, $buf, $capacity);
+            }
+            return FFI::string($buf, max(0, $len));
+        } finally {
+            if ($release) {
+                $f->myphp_jni_delete_ref($jstr);
+            }
         }
-        return $str;
     }
 
     /**

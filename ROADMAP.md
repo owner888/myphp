@@ -32,6 +32,8 @@ Keep application logic and declarative UI in PHP. Prefer platform APIs for nativ
 - [ ] **P0-08 TV platforms.** Verify Android TV remote navigation and focus restoration; establish tvOS runtime and input feasibility before claiming support.
 - [ ] **P0-09 Accessibility.** Test semantic roles, labels, actions, focus order and text scaling with platform assistive technologies.
 
+- [ ] **P0-10 Android Keystore.** [Storage and upgrade path](docs/architecture.md#android-keystore) checked on the host and in a packaged APK. Pending on stock Android: upgrade, process restart, StrongBox and standard providers, deletion and new-device login.
+
 ## P1 — Developer experience
 
 - [ ] **P1-01 IDE completion.** Improve suggestions for views, modifiers, named arguments and callbacks.

@@ -129,11 +129,13 @@ stops it (`docs/native.md`, Processes).
 
 ## Secrets, SQLite and files
 
-- **Secrets (tokens, API keys, passwords)**: `Secrets::set($key, $secret)`,
-  `Secrets::get($key)`, `Secrets::delete($key)` store credentials in the OS keychain
-  (macOS/iOS Keychain, Windows Credential Manager, Linux Secret Service, Android
-  AES-256-GCM encrypted store); `Secrets::service($name)` reads or writes another
-  service's, such as the app's shared one. `get()` throws `SecretNotFound`.
+- **Runtime credentials**: `Secrets::set($key, $secret)`, `Secrets::get($key)`,
+  `Secrets::delete($key)` use macOS/iOS Keychain, Windows Credential Manager,
+  Linux Secret Service or Android Keystore (non-exportable AES-256 key, GCM
+  ciphertext excluded from backup). `Secrets::service($name)` selects a namespace.
+  Repackage Android with the matching launcher; first access migrates legacy data.
+  `SecretNotFound` means an absent entry. Handle unavailable storage separately;
+  never fall back to files or ship a server key.
 - **Models (SwiftData)**: `#[Model]` classes using `PersistentModel` (a
   `?Other` property is a to-one, `#[Relationship(inverse: [Other::class,
   'prop'])] array` a to-many; `#[Attribute(Attribute::unique)]`,
