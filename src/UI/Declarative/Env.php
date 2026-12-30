@@ -81,6 +81,8 @@ final class Env
     public ?\ScrollDismissesKeyboardMode $scrollDismissesKeyboard = null;
     /** Whether a List's or Form's own background shows behind its sections (scrollContentBackground), null for the system's (it does). */
     public ?\Visibility $scrollContentBackground = null;
+    /** Whether the view is inside a window whose NavigationSplitView collapses to a compact stack. @internal */
+    public bool $navigationSplitViewCollapsed = false;
     /** Whether the scroll views inside leave their content unclipped at their edges (scrollClipDisabled). */
     public bool $scrollClipDisabled = false;
 
@@ -111,6 +113,7 @@ final class Env
                 ? \UserInterfaceSizeClass::compact
                 : \UserInterfaceSizeClass::regular;
         }
+        $env->navigationSplitViewCollapsed = $c->tabsPlacement() === Context::TABS_BOTTOM;
         return $env;
     }
 
@@ -120,13 +123,10 @@ final class Env
         return $this->horizontalSizeClass === null && $this->verticalSizeClass === null;
     }
 
-    /** MyPHP extension: whether the split uses a stack, independent of column visibility. */
+    /** Whether a NavigationSplitView in this window collapses into a compact stack. */
     public function navigationSplitViewCollapsed(): bool
     {
-        return (
-            $this->horizontalSizeClass === \UserInterfaceSizeClass::compact
-            || $this->verticalSizeClass === \UserInterfaceSizeClass::compact
-        );
+        return $this->navigationSplitViewCollapsed;
     }
 
     /** This environment with $sets (View::$sets) over it. @param array<string, mixed> $sets */
