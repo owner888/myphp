@@ -1,6 +1,7 @@
-diff -ruN a/chrome/browser/ui/views/overlay/video_overlay_window_native_widget_mac.h b/chrome/browser/ui/views/overlay/video_overlay_window_native_widget_mac.h
---- a/chrome/browser/ui/views/overlay/video_overlay_window_native_widget_mac.h	2026-12-27 18:48:04
-+++ b/chrome/browser/ui/views/overlay/video_overlay_window_native_widget_mac.h	2026-12-27 18:46:59
+diff --git a/chrome/browser/ui/views/overlay/video_overlay_window_native_widget_mac.h b/chrome/browser/ui/views/overlay/video_overlay_window_native_widget_mac.h
+index 51526b85c1017..d1929b04b5d04 100644
+--- a/chrome/browser/ui/views/overlay/video_overlay_window_native_widget_mac.h
++++ b/chrome/browser/ui/views/overlay/video_overlay_window_native_widget_mac.h
 @@ -5,15 +5,20 @@
  #ifndef CHROME_BROWSER_UI_VIEWS_OVERLAY_VIDEO_OVERLAY_WINDOW_NATIVE_WIDGET_MAC_H_
  #define CHROME_BROWSER_UI_VIEWS_OVERLAY_VIDEO_OVERLAY_WINDOW_NATIVE_WIDGET_MAC_H_
@@ -25,7 +26,7 @@ diff -ruN a/chrome/browser/ui/views/overlay/video_overlay_window_native_widget_m
    VideoOverlayWindowNativeWidgetMac(const VideoOverlayWindowNativeWidgetMac&) =
        delete;
    VideoOverlayWindowNativeWidgetMac& operator=(
-@@ -21,11 +26,36 @@
+@@ -21,11 +26,36 @@ class VideoOverlayWindowNativeWidgetMac : public views::NativeWidgetMac {
  
    ~VideoOverlayWindowNativeWidgetMac() override;
  
@@ -62,10 +63,11 @@ diff -ruN a/chrome/browser/ui/views/overlay/video_overlay_window_native_widget_m
  };
  
  #endif  // CHROME_BROWSER_UI_VIEWS_OVERLAY_VIDEO_OVERLAY_WINDOW_NATIVE_WIDGET_MAC_H_
-diff -ruN a/chrome/browser/ui/views/overlay/video_overlay_window_native_widget_mac.mm b/chrome/browser/ui/views/overlay/video_overlay_window_native_widget_mac.mm
---- a/chrome/browser/ui/views/overlay/video_overlay_window_native_widget_mac.mm	2026-12-27 18:48:04
-+++ b/chrome/browser/ui/views/overlay/video_overlay_window_native_widget_mac.mm	2026-12-27 18:46:59
-@@ -5,20 +5,883 @@
+diff --git a/chrome/browser/ui/views/overlay/video_overlay_window_native_widget_mac.mm b/chrome/browser/ui/views/overlay/video_overlay_window_native_widget_mac.mm
+index ba3d0d20187e8..fff7ef412a187 100644
+--- a/chrome/browser/ui/views/overlay/video_overlay_window_native_widget_mac.mm
++++ b/chrome/browser/ui/views/overlay/video_overlay_window_native_widget_mac.mm
+@@ -5,16 +5,821 @@
  #include "chrome/browser/ui/views/overlay/video_overlay_window_native_widget_mac.h"
  
  #import <Cocoa/Cocoa.h>
@@ -79,7 +81,7 @@ diff -ruN a/chrome/browser/ui/views/overlay/video_overlay_window_native_widget_m
  #include "chrome/browser/ui/views/overlay/video_overlay_window_views.h"
  #include "components/remote_cocoa/common/native_widget_ns_window.mojom.h"
 +#include "ui/gfx/native_ui_types.h"
- 
++
 +namespace {
 +
 +constexpr CGFloat kMaxCornerRadius = 20.0;
@@ -135,6 +137,7 @@ diff -ruN a/chrome/browser/ui/views/overlay/video_overlay_window_native_widget_m
 +@property(nonatomic, copy) NSString* symbolName;
 +@property(nonatomic, assign) CGFloat symbolPointSize;
 +@property(nonatomic, assign) NSFontWeight symbolWeight;
++@property(nonatomic, assign) BOOL isPressed;
 +- (void)updateSymbol:(NSString*)name
 +           pointSize:(CGFloat)pointSize
 +              weight:(NSFontWeight)weight;
@@ -219,12 +222,34 @@ diff -ruN a/chrome/browser/ui/views/overlay/video_overlay_window_native_widget_m
 +  [self addCursorRect:self.bounds cursor:NSCursor.pointingHandCursor];
 +}
 +
++- (BOOL)acceptsFirstMouse:(NSEvent*)event {
++  return YES;
++}
++
++- (BOOL)mouseDownCanMoveWindow {
++  return NO;
++}
++
 +- (void)mouseDown:(NSEvent*)event {
++  _isPressed = YES;
 +  self.alphaValue = 0.78;
 +}
 +
++- (void)mouseDragged:(NSEvent*)event {
++  if (!_isPressed) {
++    return;
++  }
++  NSPoint pt = [self convertPoint:event.locationInWindow fromView:nil];
++  self.alphaValue = NSPointInRect(pt, self.bounds) ? 0.78 : 1.0;
++}
++
 +- (void)mouseUp:(NSEvent*)event {
++  BOOL wasPressed = _isPressed;
++  _isPressed = NO;
 +  self.alphaValue = 1.0;
++  if (!wasPressed) {
++    return;
++  }
 +  NSPoint pt = [self convertPoint:event.locationInWindow fromView:nil];
 +  if (NSPointInRect(pt, self.bounds) && _onClick) {
 +    _onClick();
@@ -292,6 +317,14 @@ diff -ruN a/chrome/browser/ui/views/overlay/video_overlay_window_native_widget_m
 +  if (_onSeek) {
 +    _onSeek(frac);
 +  }
++}
++
++- (BOOL)acceptsFirstMouse:(NSEvent*)event {
++  return YES;
++}
++
++- (BOOL)mouseDownCanMoveWindow {
++  return NO;
 +}
 +
 +- (void)mouseDown:(NSEvent*)event {
@@ -536,11 +569,11 @@ diff -ruN a/chrome/browser/ui/views/overlay/video_overlay_window_native_widget_m
 +}
 +
 +// Pass clicks outside controls directly through to Chromium's HTCAPTION drag!
-+- (NSView*)hitTest:(NSPoint)point {
++- (NSView*)myphpNativeOverlayHitTest:(NSPoint)pointInSuperview {
 +  if (!_glassEnabled || !_controlsShown) {
 +    return nil;
 +  }
-+  NSPoint local = [self convertPoint:point fromView:self.superview];
++  NSPoint local = [self convertPoint:pointInSuperview fromView:self.superview];
 +  for (NSView* v in @[
 +         _closeButton, _backToTabButton, _replayButton, _playPauseButton,
 +         _forwardButton, _bottomBarGlass
@@ -555,12 +588,28 @@ diff -ruN a/chrome/browser/ui/views/overlay/video_overlay_window_native_widget_m
 +        if (!_scrubber.hidden && NSPointInRect(sp, _scrubber.bounds)) {
 +          return _scrubber;
 +        }
-+        return _bottomBarGlass;
++        return self;
 +      }
 +      return v;
 +    }
 +  }
 +  return nil;
++}
++
++- (NSView*)hitTest:(NSPoint)point {
++  return [self myphpNativeOverlayHitTest:point];
++}
++
++- (BOOL)acceptsFirstMouse:(NSEvent*)event {
++  return YES;
++}
++
++- (BOOL)mouseDownCanMoveWindow {
++  return NO;
++}
++
++- (void)mouseDown:(NSEvent*)event {
++  [self resetHideTimer];
 +}
 +
 +- (void)mouseEntered:(NSEvent*)event {
@@ -814,7 +863,7 @@ diff -ruN a/chrome/browser/ui/views/overlay/video_overlay_window_native_widget_m
 +struct VideoOverlayWindowNativeWidgetMac::OverlayHolder {
 +  MyPHPPipGlassOverlayView* view = nil;
 +};
-+
+ 
  VideoOverlayWindowNativeWidgetMac::VideoOverlayWindowNativeWidgetMac(
      VideoOverlayWindowViews* widget)
 -    : NativeWidgetMac(widget) {}
@@ -831,7 +880,7 @@ diff -ruN a/chrome/browser/ui/views/overlay/video_overlay_window_native_widget_m
 +    overlay_holder_->view = nil;
 +  }
 +}
- 
++
 +void VideoOverlayWindowNativeWidgetMac::DetachOverlayWindow() {
 +  overlay_window_ = nullptr;
 +  if (overlay_holder_ && overlay_holder_->view) {
@@ -840,13 +889,13 @@ diff -ruN a/chrome/browser/ui/views/overlay/video_overlay_window_native_widget_m
 +    [v invalidateTimers];
 +  }
 +}
-+
+ 
  void VideoOverlayWindowNativeWidgetMac::PopulateCreateWindowParams(
      const views::Widget::InitParams& widget_params,
-     remote_cocoa::mojom::CreateWindowParams* params) {
+@@ -22,3 +827,108 @@
    params->window_class = remote_cocoa::mojom::WindowClass::kFrameless;
    params->style_mask = NSWindowStyleMaskFullSizeContentView;
-+}
+ }
 +
 +void VideoOverlayWindowNativeWidgetMac::OnWidgetInitDone() {
 +  views::NativeWidgetMac::OnWidgetInitDone();
@@ -951,11 +1000,12 @@ diff -ruN a/chrome/browser/ui/views/overlay/video_overlay_window_native_widget_m
 +  if (overlay_window_) {
 +    overlay_window_->SeekForProgressBarInteraction(fraction);
 +  }
- }
-diff -ruN a/chrome/browser/ui/views/overlay/video_overlay_window_views.cc b/chrome/browser/ui/views/overlay/video_overlay_window_views.cc
---- a/chrome/browser/ui/views/overlay/video_overlay_window_views.cc	2026-12-27 18:48:04
-+++ b/chrome/browser/ui/views/overlay/video_overlay_window_views.cc	2026-12-27 18:46:02
-@@ -117,7 +117,11 @@
++}
+diff --git a/chrome/browser/ui/views/overlay/video_overlay_window_views.cc b/chrome/browser/ui/views/overlay/video_overlay_window_views.cc
+index a20b96209b1a4..cfb79c74c412c 100644
+--- a/chrome/browser/ui/views/overlay/video_overlay_window_views.cc
++++ b/chrome/browser/ui/views/overlay/video_overlay_window_views.cc
+@@ -117,7 +117,11 @@ constexpr gfx::Size kOverlayViewPadding(64, 46);
  constexpr gfx::Size kActionButtonSize(28, 28);
  
  // The amount of time the seek buttons next to the play button seek.
@@ -967,7 +1017,7 @@ diff -ruN a/chrome/browser/ui/views/overlay/video_overlay_window_views.cc b/chro
  
  // The size of the view containing the favicon.
  constexpr gfx::Size kFaviconSize(24, 24);
-@@ -353,11 +357,13 @@
+@@ -353,11 +357,13 @@ std::unique_ptr<VideoOverlayWindowViews> VideoOverlayWindowViews::Create(
  #endif
  
  #if BUILDFLAG(IS_MAC)
@@ -985,7 +1035,7 @@ diff -ruN a/chrome/browser/ui/views/overlay/video_overlay_window_views.cc b/chro
  #endif  // BUILDFLAG(IS_MAC)
  
  #if BUILDFLAG(IS_CHROMEOS)
-@@ -448,6 +454,12 @@
+@@ -448,6 +454,12 @@ VideoOverlayWindowViews::VideoOverlayWindowViews(
  }
  
  VideoOverlayWindowViews::~VideoOverlayWindowViews() {
@@ -998,7 +1048,7 @@ diff -ruN a/chrome/browser/ui/views/overlay/video_overlay_window_views.cc b/chro
    if (overlay_view_) {
      overlay_view_->RemoveObserver(this);
    }
-@@ -777,6 +789,19 @@
+@@ -777,6 +789,19 @@ bool VideoOverlayWindowViews::AreControlsVisible() const {
  
  void VideoOverlayWindowViews::UpdateControlsVisibility(bool is_visible,
                                                         bool should_animate) {
@@ -1018,7 +1068,7 @@ diff -ruN a/chrome/browser/ui/views/overlay/video_overlay_window_views.cc b/chro
    if (is_moving_) {
      // If we've already queued a visibility change for the same visibility, then
      // only animate if both should animate (which matches what would have
-@@ -1579,6 +1604,19 @@
+@@ -1579,6 +1604,19 @@ void VideoOverlayWindowViews::OnUpdateControlsBounds() {
    const bool showing_vc_controls = show_toggle_camera_button_ ||
                                     show_toggle_microphone_button_ ||
                                     show_hang_up_button_;
@@ -1038,7 +1088,7 @@ diff -ruN a/chrome/browser/ui/views/overlay/video_overlay_window_views.cc b/chro
    gfx::Rect effective_middle_controls_bounds =
        showing_vc_controls ? vc_middle_controls_bounds : middle_controls_bounds;
  
-@@ -1844,6 +1882,12 @@
+@@ -1844,6 +1882,12 @@ void VideoOverlayWindowViews::UpdateNaturalSize(const gfx::Size& natural_size) {
  void VideoOverlayWindowViews::SetPlaybackState(PlaybackState playback_state) {
    playback_state_for_testing_ = playback_state;
    play_pause_controls_view_->SetPlaybackState(playback_state);
@@ -1051,7 +1101,7 @@ diff -ruN a/chrome/browser/ui/views/overlay/video_overlay_window_views.cc b/chro
  }
  
  void VideoOverlayWindowViews::SetPlayPauseButtonVisibility(bool is_visible) {
-@@ -1852,6 +1896,12 @@
+@@ -1852,6 +1896,12 @@ void VideoOverlayWindowViews::SetPlayPauseButtonVisibility(bool is_visible) {
    }
  
    show_play_pause_button_ = is_visible;
@@ -1064,7 +1114,7 @@ diff -ruN a/chrome/browser/ui/views/overlay/video_overlay_window_views.cc b/chro
    UpdateControlsBounds();
  }
  
-@@ -1949,6 +1999,11 @@
+@@ -1949,6 +1999,11 @@ void VideoOverlayWindowViews::SetMediaPosition(
    position_ = position;
    progress_view_->UpdateProgress(position);
    UpdateTimestampLabel(position_.GetPosition(), position_.duration());
@@ -1076,7 +1126,7 @@ diff -ruN a/chrome/browser/ui/views/overlay/video_overlay_window_views.cc b/chro
  }
  
  void VideoOverlayWindowViews::SetSourceTitle(
-@@ -2470,6 +2525,9 @@
+@@ -2470,6 +2525,9 @@ void VideoOverlayWindowViews::OnInitialTitleTimerFired() {
  }
  
  bool VideoOverlayWindowViews::AreTitleAndScrimVisible() const {
@@ -1086,7 +1136,7 @@ diff -ruN a/chrome/browser/ui/views/overlay/video_overlay_window_views.cc b/chro
    if (title_and_top_scrim_fade_animation_) {
      return (title_and_top_scrim_fade_animation_->type() ==
              OverlayControlsFadeAnimation::Type::kToShown);
-@@ -2481,6 +2539,7 @@
+@@ -2481,6 +2539,7 @@ bool VideoOverlayWindowViews::AreTitleAndScrimVisible() const {
             GetControlsTopScrimView()->layer()->opacity(),
             base::NotFatalUntil::M162);
    return GetTitleView()->layer()->opacity() > 0;
@@ -1094,10 +1144,11 @@ diff -ruN a/chrome/browser/ui/views/overlay/video_overlay_window_views.cc b/chro
  }
  
  void VideoOverlayWindowViews::MaybeUpdateMeetsUserInteraction(
-diff -ruN a/chrome/browser/ui/views/overlay/video_overlay_window_views.h b/chrome/browser/ui/views/overlay/video_overlay_window_views.h
---- a/chrome/browser/ui/views/overlay/video_overlay_window_views.h	2026-12-27 18:48:04
-+++ b/chrome/browser/ui/views/overlay/video_overlay_window_views.h	2026-12-27 18:46:02
-@@ -52,6 +52,9 @@
+diff --git a/chrome/browser/ui/views/overlay/video_overlay_window_views.h b/chrome/browser/ui/views/overlay/video_overlay_window_views.h
+index 222a5167b5e71..455a2bbfcb008 100644
+--- a/chrome/browser/ui/views/overlay/video_overlay_window_views.h
++++ b/chrome/browser/ui/views/overlay/video_overlay_window_views.h
+@@ -52,6 +52,9 @@ class SkipAdLabelButton;
  class ToggleMicrophoneButton;
  class ToggleCameraButton;
  class ToggleMuteButton;
@@ -1107,7 +1158,7 @@ diff -ruN a/chrome/browser/ui/views/overlay/video_overlay_window_views.h b/chrom
  
  // The Chrome desktop implementation of VideoOverlayWindow. This will only be
  // implemented in views, which will support all desktop platforms.
-@@ -283,6 +286,9 @@
+@@ -283,6 +286,9 @@ class VideoOverlayWindowViews : public content::VideoOverlayWindow,
  
   private:
    friend class VideoPictureInPictureWindowControllerBrowserTest;
@@ -1117,7 +1168,7 @@ diff -ruN a/chrome/browser/ui/views/overlay/video_overlay_window_views.h b/chrom
  
    // Return the work area for the nearest display the widget is on.
    gfx::Rect GetWorkAreaForWindow() const;
-@@ -476,6 +482,9 @@
+@@ -476,6 +482,9 @@ class VideoOverlayWindowViews : public content::VideoOverlayWindow,
    raw_ptr<views::View> controls_bottom_scrim_view_ = nullptr;
    raw_ptr<views::View> controls_container_view_ = nullptr;
    raw_ptr<views::View> playback_controls_container_view_ = nullptr;
@@ -1127,3 +1178,38 @@ diff -ruN a/chrome/browser/ui/views/overlay/video_overlay_window_views.h b/chrom
    raw_ptr<views::View> vc_controls_container_view_ = nullptr;
    raw_ptr<views::ImageView> favicon_view_ = nullptr;
    raw_ptr<views::Label> origin_ = nullptr;
+diff --git a/components/remote_cocoa/app_shim/bridged_content_view.mm b/components/remote_cocoa/app_shim/bridged_content_view.mm
+index 848f75c567e66..4c22f204ef206 100644
+--- a/components/remote_cocoa/app_shim/bridged_content_view.mm
++++ b/components/remote_cocoa/app_shim/bridged_content_view.mm
+@@ -215,6 +215,10 @@ - (void)selectAll:(id)sender;
+ 
+ @end
+ 
++@protocol MyPHPNativeOverlayHitTesting <NSObject>
++- (NSView*)myphpNativeOverlayHitTest:(NSPoint)pointInSuperview;
++@end
++
+ @implementation BridgedContentView
+ 
+ @synthesize bridge = _bridge;
+@@ -369,6 +373,19 @@ - (NSView*)hitTest:(NSPoint)point {
+   // This is important when the window has a native titlebar, in which case the
+   // superview is taller than the contentView.
+   NSPoint pointInView = [self convertPoint:point fromView:self.superview];
++  // Allow native AppKit overlay subviews (e.g., macOS Liquid Glass PiP controls)
++  // to claim clicks before Views classifies the frameless window as HTCAPTION
++  // or routes hits solely to RootView.
++  for (NSView* subview in [self.subviews reverseObjectEnumerator]) {
++    if ([subview respondsToSelector:@selector(myphpNativeOverlayHitTest:)]) {
++      NSView* hit =
++          [(id<MyPHPNativeOverlayHitTesting>)subview
++              myphpNativeOverlayHitTest:pointInView];
++      if (hit) {
++        return hit;
++      }
++    }
++  }
+   gfx::Point flippedPoint(point.x, NSHeight(self.frame) - pointInView.y);
+   remote_cocoa::mojom::HitTestResult hitTestResult;
+   _bridge->host()->GetHitTestResult(flippedPoint, &hitTestResult);
