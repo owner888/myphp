@@ -79,6 +79,8 @@ final class Env
     public ?\ScrollDismissesKeyboardMode $scrollDismissesKeyboard = null;
     /** Whether a List's or Form's own background shows behind its sections (scrollContentBackground), null for the system's (it does). */
     public ?\Visibility $scrollContentBackground = null;
+    /** Whether the view is inside a window whose NavigationSplitView collapses to a compact stack. @internal */
+    public bool $navigationSplitViewCollapsed = false;
     /** Whether the scroll views inside leave their content unclipped at their edges (scrollClipDisabled). */
     public bool $scrollClipDisabled = false;
 
@@ -89,7 +91,15 @@ final class Env
     /** The environment of a window's root view. */
     public static function root(Context $c): self
     {
-        return new self($c->theme);
+        $e = new self($c->theme);
+        $e->navigationSplitViewCollapsed = $c->tabsPlacement() === Context::TABS_BOTTOM;
+        return $e;
+    }
+
+    /** Whether a NavigationSplitView in this window collapses into a compact stack. */
+    public function navigationSplitViewCollapsed(): bool
+    {
+        return $this->navigationSplitViewCollapsed;
     }
 
     /** This environment with $sets (View::$sets) over it. @param array<string, mixed> $sets */
