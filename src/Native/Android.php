@@ -7,7 +7,7 @@ namespace MyPHP\Native;
 use FFI;
 
 /**
- * FFI bridge to Android NDK and launcher primitives (EGL, ANativeWindow, AChoreographer, events).
+ * FFI bridge to Android NDK and launcher primitives (EGL, ANativeWindow, frames, events).
  */
 final class Android
 {
@@ -90,7 +90,7 @@ final class Android
             int myphp_stream_fd(int id);
             int myphp_watch_socket(int fd, int mask);
             void myphp_signal_backend(void);
-            void myphp_request_frame(void);
+            void myphp_frame_pending(int pending);
             void myphp_move_task_to_back(void);
             void myphp_set_text_input_traits(int input_type, int ime_options);
             void myphp_show_keyboard(void);
@@ -145,7 +145,13 @@ final class Android
             typedef void *EGLSurface;
             typedef void *EGLNativeDisplayType;
             typedef void *EGLNativeWindowType;
+            typedef EGLBoolean (*MyphpEglNextFrameId)(EGLDisplay, EGLSurface, uint64_t *);
+            typedef EGLBoolean (*MyphpEglFrameTimestamps)(EGLDisplay, EGLSurface, uint64_t, EGLint, const EGLint *, int64_t *);
+            typedef EGLBoolean (*MyphpEglTimestampSupported)(EGLDisplay, EGLSurface, EGLint);
 
+            const char *eglQueryString(EGLDisplay dpy, EGLint name);
+            void *eglGetProcAddress(const char *name);
+            EGLBoolean eglSurfaceAttrib(EGLDisplay dpy, EGLSurface surface, EGLint attribute, EGLint value);
             EGLDisplay eglGetDisplay(EGLNativeDisplayType display_id);
             EGLBoolean eglInitialize(EGLDisplay dpy, EGLint *major, EGLint *minor);
             EGLBoolean eglChooseConfig(EGLDisplay dpy, const EGLint *attrib_list, EGLConfig *configs, EGLint config_size, EGLint *num_config);

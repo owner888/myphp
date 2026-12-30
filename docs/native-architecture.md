@@ -68,7 +68,7 @@ for the compatibility cases.
 
 The OS dispatches input and owns the display clock. MyPHP queues tasks, suspends Fibers for native replies and arms only the earliest delayed callback. Each window has at most one delayed frame request; an intervening frame or window close cancels it. Native presentation stays with the platform.
 
-On Android and iOS the system main thread owns a single long-lived Embed request. Notifications and one-shot deadlines deliver nonblocking turns; only requested `AChoreographer` / `CADisplayLink` refreshes present frames. A Fiber can suspend a task, not the UI loop. Native decoders may use system-managed workers; they do not enter PHP.
+On Android and iOS the system main thread owns a single long-lived Embed request. Notifications and one-shot deadlines deliver nonblocking turns; only requested `Choreographer` / `CADisplayLink` refreshes present frames. A Fiber can suspend a task, not the UI loop. Native decoders may use system-managed workers; they do not enter PHP.
 
 See [app lifecycle](app.md), [input](ui/input.md), [text input](ui/text-input.md), and [menus](menus.md).
 

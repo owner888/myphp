@@ -17,6 +17,7 @@ void (*epoxy_glBufferData)(GLenum, GLsizeiptr, const void*, GLenum) = glBufferDa
 void (*epoxy_glBufferSubData)(GLenum, GLintptr, GLsizeiptr, const void*) = glBufferSubData;
 GLenum (*epoxy_glCheckFramebufferStatus)(GLenum) = glCheckFramebufferStatus;
 void (*epoxy_glClear)(GLbitfield) = glClear;
+void (*epoxy_glScissor)(GLint, GLint, GLsizei, GLsizei) = glScissor;
 void (*epoxy_glClearColor)(GLfloat, GLfloat, GLfloat, GLfloat) = glClearColor;
 void (*epoxy_glCompileShader)(GLuint) = glCompileShader;
 void (*epoxy_glCopyTexSubImage2D)(GLenum, GLint, GLint, GLint, GLint, GLint, GLsizei, GLsizei) = glCopyTexSubImage2D;

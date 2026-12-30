@@ -6,7 +6,6 @@
 #include <android/looper.h>
 #include <android/native_window.h>
 #include <android/native_window_jni.h>
-#include <android/choreographer.h>
 #include <sys/eventfd.h>
 #include <sys/timerfd.h>
 #if MYPHP_ANDROID_STACK_PROBE
@@ -85,8 +84,8 @@ static int g_surface_width = 0;
 static int g_surface_height = 0;
 static float g_density = 1.0f;
 
-static AChoreographer *g_choreographer;
-static int g_frame_requested;
+static jmethodID g_mid_post_frame;
+static int g_post_frame;
 static ALooper *g_looper;
 static int g_wake = -1, g_timer = -1;
 static atomic_int g_signal;
@@ -169,10 +168,30 @@ void myphp_signal_backend(void) {
     if (!atomic_exchange(&g_signal, 1)) phone_wake();
 }
 
+// PHP can invalidate from a Fiber. Defer the JNI call to the native stack.
+// An invalidation during input delivery is consumed by the current draw;
+// only requests still pending after the turn need another callback.
+void myphp_frame_pending(int pending) {
+    g_post_frame = pending;
+}
+
+static JNIEnv *get_jni_env(void);
+static int clear_jni_exception(JNIEnv *env, const char *operation);
+
 static void ui_turn(int64_t frame_ms, int socket_fd) {
     if (atomic_load(&g_php_stopping)) return;
     if (atomic_exchange(&g_signal, 0)) enqueue((MyphpEvent){.type = MYPHP_EVENT_SIGNAL});
     phone_turn(frame_ms, socket_fd);
+    if (g_post_frame && !phone_busy && !atomic_load(&g_php_stopping)) {
+        g_post_frame = 0;
+        JNIEnv *env = get_jni_env();
+        if (!env) {
+            LOGE("Cannot post a frame outside the UI thread");
+            return;
+        }
+        (*env)->CallStaticVoidMethod(env, g_activity_class, g_mid_post_frame);
+        clear_jni_exception(env, "posting a frame");
+    }
 }
 
 static int on_ready(int fd, int mask, void *data) {
@@ -203,19 +222,9 @@ int myphp_watch_socket(int fd, int mask) {
     return 1;
 }
 
-static void on_choreographer_frame(int64_t frameTimeNanos, void *data) {
-    g_frame_requested = 0;
+JNIEXPORT void JNICALL
+Java_com_owner888_myphp_MyphpActivity_nativeFrame(JNIEnv *env, jclass clazz, jlong frameTimeNanos) {
     ui_turn(frameTimeNanos / 1000000, -1);
-}
-
-void myphp_request_frame(void) {
-    if (!g_choreographer) {
-        g_choreographer = AChoreographer_getInstance();
-    }
-    if (g_choreographer && !g_frame_requested) {
-        g_frame_requested = 1;
-        AChoreographer_postFrameCallback64(g_choreographer, on_choreographer_frame, NULL);
-    }
 }
 
 // JNI font shaping & rasterizing helpers
@@ -458,10 +467,9 @@ static void start_php(void) {
     setenv("SSL_CERT_FILE", ca_file, 1); // what libcurl.so's OpenSSL trusts: the system's certificates (MyphpActivity.writeCaCertificates)
 
     g_looper = ALooper_forThread();
-    g_choreographer = AChoreographer_getInstance();
     g_wake = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
     g_timer = timerfd_create(CLOCK_MONOTONIC, TFD_CLOEXEC | TFD_NONBLOCK);
-    if (!g_looper || !g_choreographer || g_wake < 0 || g_timer < 0 ||
+    if (!g_looper || g_wake < 0 || g_timer < 0 ||
         ALooper_addFd(g_looper, g_wake, ALOOPER_POLL_CALLBACK, ALOOPER_EVENT_INPUT, on_ready, NULL) < 0 ||
         ALooper_addFd(g_looper, g_timer, ALOOPER_POLL_CALLBACK, ALOOPER_EVENT_INPUT, on_ready, NULL) < 0) {
         LOGE("Cannot register with the main Looper: %s", strerror(errno));
@@ -578,6 +586,8 @@ Java_com_owner888_myphp_MyphpActivity_nativeInit(JNIEnv *env, jclass clazz, jstr
     (*env)->ReleaseStringUTFChars(env, cacheDir, cache_c);
 
     g_activity_class = (jclass)(*env)->NewGlobalRef(env, clazz);
+    g_mid_post_frame = (*env)->GetStaticMethodID(env, clazz, "postFrame", "()V");
+    if (!g_mid_post_frame) return; // Propagate the linkage error to the Activity.
     g_mid_shape = (*env)->GetStaticMethodID(env, clazz, "shapeText", "(Ljava/lang/String;FI)[F");
     g_mid_rasterize = (*env)->GetStaticMethodID(env, clazz, "rasterizeGlyph", "(IFI[I)[B");
     g_mid_show_keyboard = (*env)->GetStaticMethodID(env, clazz, "showSoftKeyboard", "()V");

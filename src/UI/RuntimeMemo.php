@@ -76,6 +76,31 @@ trait RuntimeMemo
     /** @internal Input permits retaining a lazy view description. Rows still handle their own input. */
     public bool $allowsLazyReuse = false;
 
+    /**
+     * A cancelled touch press can hand off to momentum within a single frame:
+     * optional final finger deltas, one scrollEnd, then the first fling delta.
+     * No press, release, wheel or other interaction may share this exception.
+     */
+    private function flingHandoff(array $events): bool
+    {
+        if ($this->input->mouseInside || $this->input->mouseDown || $this->pointerPress !== null) {
+            return false;
+        }
+        $last = count($events) - 1;
+        if (($events[$last - 1][0] ?? null) !== 'scrollEnd') {
+            return false;
+        }
+        foreach ($events as $i => $e) {
+            if ($i === $last - 1) {
+                continue;
+            }
+            if ($e[0] !== 'scroll' || !($e[5] ?? false) || ($e[6] ?? false) !== ($i === $last)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /** Notes, once the frame's input is in, what reaches memos this frame: the points the pointer touched, the keys, the state they read. */
     private function memoFrame(array $events): void
     {
@@ -92,9 +117,10 @@ trait RuntimeMemo
                     || ($e[0] === 'scroll' && !$this->input->mouseInside && ($e[5] ?? true));
             }
             // A quiet animation or a scroll-only batch can keep the description.
-            // Only extend this to an isolated touch boundary, never a complete tap.
+            // A scrollEnd paired with the first inertial delta is still scroll-only.
             if ($this->touch && $this->touchMode && ($e[0] === 'scrollEnd' || $e[0] === 'down' && $e[3] === 0)) {
-                $this->allowsLazyReuse = count($events) === 1;
+                $this->allowsLazyReuse = count($events) === 1
+                    || $e[0] === 'scrollEnd' && $this->flingHandoff($events);
                 if ($this->frameCounters !== null) {
                     if ($e[0] === 'down') {
                         $this->frameCounters->touchDowns++;

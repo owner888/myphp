@@ -12,6 +12,7 @@ use MyPHP\UI\{
     AccessElements,
     AccessTree,
     DisplayList,
+    FrameTrace,
     Image,
     Input,
     Key,
@@ -33,6 +34,7 @@ final class Window implements Platform\Window
     private bool $mainVisible = false;
     private ?\Closure $afterPresent = null;
     private ?\Closure $onAndroidFrame = null;
+    private ?FramePerfetto $perfetto = null;
     private bool $asked = false;
     /** What TalkBack was last given of the frames, which it is given again only as it changes. */
     private ?AccessElements $access = null;
@@ -99,6 +101,7 @@ final class Window implements Platform\Window
         $this->frame = $frame;
         $this->afterPresent = $afterPresent;
         $this->onAndroidFrame = $o->onAndroidFrame;
+        $this->perfetto = FramePerfetto::create(FrameTrace::fromEnv());
         // TalkBack reads the frames' elements, once a screen reader is on (onAccessOn): the activity's virtual views (MyphpAccess)
         $this->access = new AccessElements();
         $this->w->runtime->onAccess = function (AccessTree $t): void {
@@ -247,6 +250,7 @@ final class Window implements Platform\Window
         $egl = Android::egl();
         if ($this->eglSurface !== null) {
             $egl->eglMakeCurrent($this->eglDisplay, null, null, null);
+            $this->perfetto?->resetSurface();
             $egl->eglDestroySurface($this->eglDisplay, $this->eglSurface);
             $this->eglSurface = null;
         }
@@ -275,6 +279,7 @@ final class Window implements Platform\Window
         if ($this->eglDisplay !== null && $this->eglSurface !== null) {
             $egl = Android::egl();
             $egl->eglMakeCurrent($this->eglDisplay, null, null, null);
+            $this->perfetto?->resetSurface();
             $egl->eglDestroySurface($this->eglDisplay, $this->eglSurface);
             $this->eglSurface = null;
         }
@@ -288,7 +293,7 @@ final class Window implements Platform\Window
         }
         $this->repaintOnly = $this->asked ? $this->repaintOnly && $repaint : $repaint;
         $this->asked = true;
-        Android::ffi()->myphp_request_frame();
+        Android::ffi()->myphp_frame_pending(1);
     }
 
     public function isFrameRequested(): bool
@@ -297,19 +302,18 @@ final class Window implements Platform\Window
     }
 
     // Touch gesture state
+    private const SCROLL_SLOP = 6.0;
+    private const AXIS_SLOP = 8.0;
     private bool $touchActive = false;
     private float $touchStartX = 0.0;
     private float $touchStartY = 0.0;
     private float $touchLastX = 0.0;
     private float $touchLastY = 0.0;
-    private int $touchStartTime = 0;
-    private int $touchLastTime = 0;
     private bool $touchIsScrolling = false;
     private bool $touchInField = false;
     private int $touchDragAxes = 0; // what the press began on is dragged along (Runtime::dragAxesAt), known before the frame that takes its down
     /** A finger on a node dragged along one axis moved along it: the drag's, not the scroll's, until it lifts. */
     private bool $touchAxisTaken = false;
-    private bool $downFrameDrawn = false;
     private ?int $longPressTimer = null;
 
     private function cancelLongPress(): void
@@ -321,7 +325,6 @@ final class Window implements Platform\Window
     }
     /** The touch opened a context menu: its moves and lift are the menu's (Runtime::$touchMenuFinger). */
     private bool $touchMenuHeld = false;
-    private int $releaseSeq = 0;
     /** @var list<array{0: int, 1: float, 2: float}> [timeNs, x, y] */
     private array $touchHistory = [];
 
@@ -397,6 +400,12 @@ final class Window implements Platform\Window
 
     public function onFrame(int $frameTimeMs = 0): void
     {
+        // A batched MOVE reserved this opportunity before recognition.
+        // No rebuild for a sub-threshold move that changed nothing.
+        if (!$this->asked) {
+            return;
+        }
+        Android::ffi()->myphp_frame_pending(0);
         $this->drawFrame($frameTimeMs);
     }
 
@@ -446,14 +455,24 @@ final class Window implements Platform\Window
                     true,
                 ]);
                 $this->requestFrame();
+                // Reserve the next animation tick before building this frame. Waiting until
+                // after swap can miss its VSYNC when this draw uses the entire period.
+                Jni::callStatic('com/owner888/myphp/MyphpActivity', 'postFrame', '()V');
             }
         }
 
         $list = $this->gl->nextList();
         $this->gl->setDark(App::theme()->dark);
 
+        $perfetto = $this->perfetto;
+        if ($perfetto !== null && !$perfetto->start($this->eglDisplay, $this->eglSurface, $frameTimeMs)) {
+            $perfetto = null;
+        }
         try {
+            $eglId = $perfetto?->nextFrame($this->eglDisplay, $this->eglSurface);
+            $perfetto?->phase('displayList');
             ($this->frame)($list, (float) $widthPts, (float) $heightPts);
+            $perfetto?->phase('platformViews');
             $fullscreen = \MyPHP\Native\PhoneMedia::$active && $this->w->runtime !== null
                 && \MyPHP\Native\PhonePlayback::place($this->w->runtime);
             if ($fullscreen) {
@@ -477,13 +496,19 @@ final class Window implements Platform\Window
             }
 
             $clear = [0.0, 0.0, 0.0, $fullscreen ? 0.0 : 1.0];
+            $perfetto?->phase('glesSubmit');
             $t0 = hrtime(true);
             $this->gl->draw($list, max(1, $wPx), max(1, $hPx), $density * $list->zoom, $clear);
             $t1 = hrtime(true);
 
             $egl = Android::egl();
+            $perfetto?->phase('eglSwap');
             $ret = $egl->eglSwapBuffers($this->eglDisplay, $this->eglSurface);
             $t2 = hrtime(true);
+            $perfetto?->phase('afterSwap');
+            if ($ret && $eglId !== null) {
+                $perfetto->submitted($eglId);
+            }
             $this->drawn = [$list->n, $this->gl->backdropBlurs, ($t1 - $t0) / 1e6, ($t2 - $t1) / 1e6];
             if (!$ret) {
                 Logger::error('eglSwapBuffers failed: ' . $egl->eglGetError(), 'android');
@@ -493,9 +518,6 @@ final class Window implements Platform\Window
                     $this->awaitingFirstFrame = false;
                 }
                 $this->onAndroidFrame?->__invoke($t2, $this->drawn[2], $this->drawn[3]);
-                if ($this->touchActive && ($this->w->input?->mouseDown ?? false)) {
-                    $this->downFrameDrawn = true;
-                }
             }
 
             $this->afterPresent?->__invoke();
@@ -511,6 +533,8 @@ final class Window implements Platform\Window
         } catch (\Throwable $e) {
             Logger::error('drawFrame exception: ' . $e->getMessage() . "\n" . $e->getTraceAsString(), 'android');
             throw $e;
+        } finally {
+            $perfetto?->finish();
         }
 
         // Check if soft keyboard should be shown or hidden based on text focus, told what the field asks of it first
@@ -666,14 +690,10 @@ final class Window implements Platform\Window
             case Android::ACTION_DOWN:
                 $this->flingActive = false;
                 $this->touchActive = true;
-                $this->downFrameDrawn = false;
-                $this->releaseSeq++;
                 $this->touchStartX = $ptX;
                 $this->touchStartY = $ptY;
                 $this->touchLastX = $ptX;
                 $this->touchLastY = $ptY;
-                $this->touchStartTime = $time;
-                $this->touchLastTime = $time;
                 $this->touchIsScrolling = false;
                 $this->touchAxisTaken = false;
                 $this->touchMenuHeld = false;
@@ -744,33 +764,35 @@ final class Window implements Platform\Window
                     break;
                 }
                 $rt = $this->w->runtime;
-                if (hypot($ptX - $this->touchStartX, $ptY - $this->touchStartY) > 10.0) { // moved off: no long press (UILongPressGestureRecognizer's allowableMovement)
-                    $this->cancelLongPress();
+                $dx = $ptX - $this->touchLastX;
+                $dy = $ptY - $this->touchLastY;
+                if (!$this->touchIsScrolling) {
+                    // Until scrolling wins, the last point is still the original down.
+                    $distance = hypot($dx, $dy);
+                    $slop = self::SCROLL_SLOP;
                 }
                 if (
-                    $this->touchInField
-                    || $rt !== null
-                    && !$this->touchIsScrolling
-                    && ($rt->isDraggingControl() || $this->touchDragAxes !== 0)
+                    !$this->touchIsScrolling
+                    && ($this->touchInField || $rt !== null && ($rt->isDraggingControl() || $this->touchDragAxes !== 0))
                 ) {
+                    if ($distance > 10.0) { // moved off: no long press
+                        $this->cancelLongPress();
+                    }
                     // A node dragged along one axis alone (a row swiped sideways, a sheet pulled down) takes the finger
                     // once it moved 8 points along that axis; moved across it first, the container scrolls instead, as
                     // UIScrollView's directional lock; until either, nothing moves (the slop).
                     $axes = $this->touchInField ? 0 : ($rt->pressDragAxes() ?: $this->touchDragAxes);
                     $undecided = ($axes === Node::HORIZONTAL || $axes === Node::VERTICAL) && !$this->touchAxisTaken;
                     if ($undecided) {
-                        $along = abs(
-                            $axes === Node::HORIZONTAL ? $ptX - $this->touchStartX : $ptY - $this->touchStartY,
-                        );
-                        $across = abs(
-                            $axes === Node::HORIZONTAL ? $ptY - $this->touchStartY : $ptX - $this->touchStartX,
-                        );
-                        if ($along > 8.0) {
+                        $along = abs($axes === Node::HORIZONTAL ? $dx : $dy);
+                        $across = abs($axes === Node::HORIZONTAL ? $dy : $dx);
+                        if ($along > self::AXIS_SLOP) {
                             $this->touchAxisTaken = true;
                             $undecided = false;
                             $this->cancelLongPress(); // the swipe took the touch: no long press
-                        } elseif ($across > 8.0) {
-                            $rt->cancelTouchPress(); // the move is the scroll's: below, as any touch moving on a container
+                        } elseif ($across > self::AXIS_SLOP) {
+                            $slop = self::AXIS_SLOP;
+                            $distance = $across;
                         } else {
                             break;
                         }
@@ -789,23 +811,29 @@ final class Window implements Platform\Window
                     array_shift($this->touchHistory);
                 }
 
-                $dist = hypot($ptX - $this->touchStartX, $ptY - $this->touchStartY);
-                if (!$this->touchIsScrolling && $dist > 6.0) {
+                if (!$this->touchIsScrolling) {
+                    if ($distance <= $slop) {
+                        break;
+                    }
                     $this->touchIsScrolling = true;
+                    $this->cancelLongPress();
                     $rt?->cancelTouchPress();
-                    $this->touchLastX = $ptX;
-                    $this->touchLastY = $ptY;
+                    // Consume only the dead zone, not the entire crossing sample.
+                    // Keep the direction and the raw history used for a fling.
+                    $fraction = ($distance - $slop) / $distance;
+                    $dx *= $fraction;
+                    $dy *= $fraction;
                 }
-
-                if ($this->touchIsScrolling) {
-                    $dx = $ptX - $this->touchLastX;
-                    $dy = $ptY - $this->touchLastY;
-                    $this->touchLastX = $ptX;
-                    $this->touchLastY = $ptY;
-
-                    $input->push(['scroll', $this->touchStartX, $this->touchStartY, $dx, $dy, true, false]);
-                    $this->requestFrame();
+                $this->touchLastX = $ptX;
+                $this->touchLastY = $ptY;
+                // mouse() saved the sample, but once scrolling owns the finger
+                // it is no longer a hover pointer. The scroll routes by its origin.
+                $input->mouseInside = false;
+                $input->push(['scroll', $this->touchStartX, $this->touchStartY, $dx, $dy, true, false]);
+                if ($this->perfetto !== null && ($dx != 0 || $dy != 0)) {
+                    $this->perfetto->scrollQueued($timeMs);
                 }
+                $this->requestFrame();
                 break;
 
             case Android::ACTION_UP:

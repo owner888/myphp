@@ -52,6 +52,16 @@ foreach ([false, true] as $explicit) {
     $c = $frame();
     same([1, 0], [$c->scrollEnds, $c->scrollInputs], 'release without delta');
     check($c->scopesBuilt === 0 && $unrelated === $h->byText('Row 6'), 'an unchanged page can skip even the list scope on release');
+    // A phone can deliver the last move, scrollEnd and the first fling on the same tick.
+    $h->input->push(['scroll', $gap, $y, 0, -4, true, false]);
+    $h->input->push(['scrollEnd', $gap, $y]);
+    $h->input->push(['scroll', $gap, $y, 0, -6, true, true]);
+    $c = $frame();
+    same([1, 1, 2], [$c->lazyBodiesReused, $c->scrollEnds, $c->scrollInputs], 'last delta and first fling keep the description');
+    check($unrelated === $h->byText('Row 6'), 'fling handoff keeps distant rows');
+    $h->input->push(['scrollEnd', $gap, $y]);
+    $h->input->push(['scroll', $gap, $y, 0, 10, true, true]);
+    same(1, $frame()->lazyBodiesReused, 'release and first fling alone also reuse');
     same(-1, $state->picked, 'a scroll never clicks');
     $h->click($x, $y);
     same(3, $state->picked, 'same coordinates hit the new occupant');
@@ -80,6 +90,29 @@ foreach ([false, true] as $explicit) {
     $h->input->push(['down', $x, $y, 0, 1, 0]);
     $h->input->push(['up', $x, $y, 0, 1, 0]);
     same(0, $frame()->lazyBodiesReused, 'a complete tap in one batch is not a lone press');
+    $h->rt->cancelTouchPress();
+    $end = ['scrollEnd', $gap, $y];
+    $momentum = ['scroll', $gap, $y, 0, -1, true, true];
+    $finger = ['scroll', $gap, $y, 0, -1, true, false];
+    $wheel = ['scroll', $gap, $y, 0, -1, false, true];
+    foreach ([[$end, $finger], [$end, $wheel], [$end, $end, $momentum], [$momentum, $end, $momentum]] as $mixed) {
+        foreach ($mixed as $event) {
+            $h->input->push($event);
+        }
+        $frame();
+        check(!$h->rt->allowsLazyReuse, 'a different mixed batch is not a fling handoff');
+    }
+    $h->input->mouse($gap, $y);
+    $h->input->push($end);
+    $h->input->push($momentum);
+    $frame();
+    check(!$h->rt->allowsLazyReuse, 'a live pointer is not a cancelled press');
+    $h->rt->cancelTouchPress();
+    $state->prefix = 'Fling';
+    $h->input->push($end);
+    $h->input->push($momentum);
+    same(0, $frame()->lazyBodiesReused, 'a changed dependency wins over the fling handoff');
+    check($h->byText('Fling 3') !== null, 'changed data is visible on the first inertial frame');
     $state->tab = 2;
     $h->frame(3);
     check($h->byText('Elsewhere') !== null, 'tab selection still changes');

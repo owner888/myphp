@@ -45,7 +45,9 @@ affected action **before** changing code. Skip profiling for routine work.
   `myphp profile --diagnose report.json` accepts a single-session profile.
   For scroll stutter use `myphp profile --frames --budget-ms 8.333 scroll.log`
   (120 Hz example). Compare `workload.touchDown`, `scrollFirst` (part of `scrollFirstTwo`), `scrollLater` and `scrollEnd`,
-  including `nodesBuilt`, `recordNs` and `imageLevelNs`. Compare `imageLevels`
+  including `nodesBuilt`, `recordNs` and `imageLevelNs`. For Android lag
+  drag from rest and reverse without lifting: injection skips touch scheduling, and
+  `scrollFirst` does not measure input-to-display latency. Compare `imageLevels`
   at the same display scale and separate cache hits. Compare `threadCpuNs`
   (if present) with `drawNs` on the same frame. For navigation compare
   `slideForward` and `slideBack`, separating first mount from repeated

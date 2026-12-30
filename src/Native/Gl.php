@@ -43,6 +43,7 @@ final class Gl
     ;
     private const
         R8 = 0x8229,
+        R32F = 0x822E,
         RED = 0x1903,
         RGBA8 = 0x8058,
         RGBA = 0x1908,
@@ -106,6 +107,10 @@ final class Gl
     private int $fbo = 0, $snapshot = 0, $blurTemp = 0, $backdrop = 0;
     private array $backdropSize = [0, 0];
     private ?GlBackdrop $savedBackdrop = null;
+    private const SHADOW_UNIT = 9; // 0–4 are shared, 5–8 are custom shader inputs
+    private ?GlShadowCache $shadows = null;
+    private int $shadowAtlas = 0, $shadowProgram = 0;
+    private array $su = [];
     /** Actual two-pass backdrop blurs in the last draw, not the number of glass controls. */
     public private(set) int $backdropBlurs = 0;
     /** @var array<string, int> the textures canvases render into, by size, and those their blurs go through */
@@ -132,13 +137,17 @@ final class Gl
         public int $capacity = 65536,
     ) {
         $f = self::ffi();
+        $extensions = \MyPHP\App::isAndroid() ? self::extensions() : '';
         self::$esVersion ??= \MyPHP\App::isAndroid()
             ? GlShader::esVersion(
                 (string) (self::$f->epoxy_glGetString)(self::SHADING_LANGUAGE_VERSION),
-                self::extensions(),
+                $extensions,
             )
             : '';
         $this->rows = GlShader::texelRows(self::$esVersion);
+        if (in_array('GL_EXT_color_buffer_float', explode(' ', $extensions), true)) {
+            $this->shadows = new GlShadowCache();
+        }
         if (!$this->rows) {
             $max = $f->new('int[1]');
             (self::$f->epoxy_glGetIntegerv)(self::MAX_TEXTURE_BUFFER_SIZE, $max);
@@ -246,6 +255,7 @@ final class Gl
             void (*epoxy_glBlendFuncSeparate)(GLenum, GLenum, GLenum, GLenum);
             void (*epoxy_glClearColor)(GLfloat, GLfloat, GLfloat, GLfloat);
             void (*epoxy_glClear)(GLbitfield);
+            void (*epoxy_glScissor)(GLint, GLint, GLsizei, GLsizei);
             void (*epoxy_glDrawArrays)(GLenum, GLint, GLsizei);
             void (*epoxy_glDrawArraysInstanced)(GLenum, GLint, GLsizei, GLsizei);
             void (*epoxy_glDrawElements)(GLenum, GLsizei, GLenum, const void*);
@@ -693,6 +703,11 @@ final class Gl
                 ($g->epoxy_glUniform1i)($u[$name], $unit);
             }
         }
+        if ($program === $this->shadowProgram && $program !== 0) {
+            ($g->epoxy_glActiveTexture)(self::TEXTURE0 + self::SHADOW_UNIT);
+            ($g->epoxy_glBindTexture)(self::TEXTURE_2D, $this->shadowAtlas);
+            ($g->epoxy_glUniform1i)($u['uShadows'], self::SHADOW_UNIT);
+        }
         ($g->epoxy_glActiveTexture)(self::TEXTURE0);
     }
 
@@ -913,6 +928,119 @@ final class Gl
         $this->useProgram($this->quadProgram, $this->u);
     }
 
+    /**
+     * A leading opaque fill in a GLES window can clear its pixels instead of blending a quad.
+     * Rounded point dimensions can leave a strip of the original clear exposed, so keep the
+     * exact pixel bounds. Never look through a visible draw (including a custom shader).
+     * @internal
+     * @return ?array{int,int,int} slot, width and height in pixels from the top left
+     */
+    public static function backgroundFill(DisplayList $list, int $pw, int $ph, float $scale): ?array
+    {
+        if ($list->holes !== [] || $list->glass !== []) {
+            return null;
+        }
+        $b = $list->buf;
+        $i = 0;
+        while ($i < $list->n && $b[$i * 16 + 9] < 0) {
+            ++$i;
+        }
+        $k = $i * 16;
+        if (
+            $i === $list->n || $b[$k + 9] != 0 || $b[$k + 8] != 0 || $b[$k + 7] != 1
+            || $b[$k] != 0 || $b[$k + 1] != 0
+            || $b[$k + 12] != 0 || $b[$k + 13] != 0
+            || $b[$k + 14] < $b[$k + 2] || $b[$k + 15] < $b[$k + 3]
+        ) {
+            return null;
+        }
+        // Match the vertex shader's float uniform and float product (vAligned), not PHP doubles.
+        static $px = null;
+        $px ??= FFI::cdef()->new('float[3]');
+        $px[0] = $scale;
+        $px[1] = $b[$k + 2] * $px[0];
+        $px[2] = $b[$k + 3] * $px[0];
+        $w = (int) $px[1];
+        $h = (int) $px[2];
+        if ($px[1] != $w || $px[2] != $h || $w <= 0 || $w > $pw || $h <= 0 || $h > $ph) {
+            return null;
+        }
+        return [$i, $w, $h];
+    }
+
+    /** @return list<array{int,int,int,int,int}> cached shadow runs in painter's order */
+    private function shadowRuns(DisplayList $list, int $fbo): array
+    {
+        if ($this->shadows === null || $this->target[3] < 0 || $list->glass !== []) {
+            return [];
+        }
+        $tiles = $this->shadows->plan($list, $this->target[2]);
+        $runs = $this->shadows->runs;
+        if ($runs === []) {
+            return [];
+        }
+        // A separate variant leaves interpolation and shading of every other draw alone.
+        try {
+            if ($this->shadowProgram === 0) {
+                $src = GlShader::COMMON . "\n#define SHADOW_ATLAS\n";
+                $this->shadowProgram = $this->program($src . GlShader::VERTEX, $src . GlShader::FRAGMENT);
+                $this->su = $this->locations($this->shadowProgram, [...self::COMMON_UNIFORMS, 'uShadows', 'uBake', 'uTile']);
+            }
+            $this->useProgram($this->shadowProgram, $this->su);
+            if ($tiles !== []) {
+                $this->bakeShadows($fbo, $tiles);
+            }
+            return $runs;
+        } catch (RuntimeException $e) {
+            Logger::warn('Shadow atlas disabled: ' . $e->getMessage(), 'opengl');
+            $this->shadows = null;
+            return [];
+        } finally {
+            $this->useProgram($this->quadProgram, $this->u);
+        }
+    }
+
+    /** @param list<array{int,int,int,int,int}> $tiles */
+    private function bakeShadows(int $fbo, array $tiles): void
+    {
+        $g = self::$f;
+        ($g->epoxy_glActiveTexture)(self::TEXTURE0 + self::SHADOW_UNIT);
+        if ($this->shadowAtlas === 0) {
+            $ids = $g->new('unsigned int[1]');
+            ($g->epoxy_glGenTextures)(1, $ids);
+            $this->shadowAtlas = $ids[0];
+            ($g->epoxy_glBindTexture)(self::TEXTURE_2D, $this->shadowAtlas);
+            $size = GlShadowCache::SIZE;
+            ($g->epoxy_glTexImage2D)(self::TEXTURE_2D, 0, self::R32F, $size, $size, 0, self::RED, self::FLOAT, null);
+            $this->params(self::TEXTURE_2D, self::NEAREST, self::CLAMP_TO_EDGE);
+        }
+        ($g->epoxy_glBindTexture)(self::TEXTURE_2D, 0);
+        ($g->epoxy_glBindFramebuffer)(self::FRAMEBUFFER, $this->fbo);
+        ($g->epoxy_glFramebufferTexture2D)(self::FRAMEBUFFER, self::COLOR_ATTACHMENT0, self::TEXTURE_2D, $this->shadowAtlas, 0);
+        try {
+            if (($g->epoxy_glCheckFramebufferStatus)(self::FRAMEBUFFER) !== self::FRAMEBUFFER_COMPLETE) {
+                throw new RuntimeException('R32F framebuffer incomplete');
+            }
+            ($g->epoxy_glDisable)(self::BLEND);
+            ($g->epoxy_glUniform1i)($this->su['uBake'], 1);
+            foreach ($tiles as [$i, $x, $y, $w, $h]) {
+                ($g->epoxy_glViewport)($x, $y, $w, $h);
+                ($g->epoxy_glUniform2f)($this->su['uTile'], $x, $y);
+                ($g->epoxy_glUniform1i)($this->su['uFrom'], $i);
+                ($g->epoxy_glDrawArraysInstanced)(self::TRIANGLE_STRIP, 0, 4, 1);
+            }
+            $error = ($g->epoxy_glGetError)();
+            if ($error !== 0) {
+                throw new RuntimeException('GL error 0x' . dechex($error));
+            }
+        } finally {
+            ($g->epoxy_glUniform1i)($this->su['uBake'], 0);
+            ($g->epoxy_glBindFramebuffer)(self::FRAMEBUFFER, $fbo);
+            ($g->epoxy_glBindTexture)(self::TEXTURE_2D, $this->shadowAtlas);
+            ($g->epoxy_glActiveTexture)(self::TEXTURE0);
+        }
+    }
+
     /** Draws $list into $fbo ($pw × $ph): one pass, split at each glass quad, which reads what is below it blurred. */
     private function drawList(DisplayList $list, int $fbo, int $pw, int $ph, array $clear): void
     {
@@ -921,16 +1049,34 @@ final class Gl
         ($g->epoxy_glDisable)(self::SCISSOR_TEST);
         ($g->epoxy_glDisable)(self::DEPTH_TEST);
         ($g->epoxy_glDisable)(self::CULL_FACE);
+        if ($list->n > 0) {
+            $list->cull();
+            $this->bindList($list);
+            $runs = $this->shadowRuns($list, $fbo);
+        }
         ($g->epoxy_glViewport)(0, 0, $pw, $ph);
         ($g->epoxy_glClearColor)($clear[0] * $clear[3], $clear[1] * $clear[3], $clear[2] * $clear[3], $clear[3]);
         ($g->epoxy_glClear)(self::COLOR_BUFFER_BIT);
         if ($list->n === 0) {
             return;
         }
-        $list->cull();
-        $this->bindList($list);
         if ($list->glass === []) {
-            $this->drawRuns($list, 0, $list->n);
+            $start = 0;
+            if (self::$esVersion !== '' && $this->target[3] > 0) {
+                $fill = self::backgroundFill($list, $pw, $ph, $this->target[2]);
+                if ($fill !== null) {
+                    [$i, $w, $h] = $fill;
+                    $b = $list->buf;
+                    $k = $i * 16;
+                    ($g->epoxy_glEnable)(self::SCISSOR_TEST);
+                    ($g->epoxy_glScissor)(0, $ph - $h, $w, $h);
+                    ($g->epoxy_glClearColor)($b[$k + 4], $b[$k + 5], $b[$k + 6], 1.0);
+                    ($g->epoxy_glClear)(self::COLOR_BUFFER_BIT);
+                    ($g->epoxy_glDisable)(self::SCISSOR_TEST);
+                    $start = $i + 1;
+                }
+            }
+            $this->drawRuns($list, $start, $list->n - $start, false, $runs);
             return;
         }
         $passes = GlBackdrop::passes($list, $pw, $ph, $this->target[2], $this->target[3] > 0);
@@ -953,9 +1099,8 @@ final class Gl
     }
 
     /** Draws quads [$from, $from + $count): blended, but the web views' holes, which take away what is there, and the runs shaders draw, which are left out for now. */
-    private function drawRuns(DisplayList $list, int $from, int $count, bool $premultiplied = false): void
+    private function drawRuns(DisplayList $list, int $from, int $count, bool $premultiplied = false, array $runs = []): void
     {
-        $runs = [];
         foreach ($list->holes as [$h, $slots]) {
             if ($h >= $from && $h < ($from + $count)) {
                 $runs[] = [$h, $slots, -1];
@@ -968,9 +1113,17 @@ final class Gl
         }
         usort($runs, fn(array $a, array $b): int => $a[0] <=> $b[0]);
         $at = $from;
-        foreach ($runs as [$r, $n, $d]) {
+        foreach ($runs as $run) {
+            [$r, $n, $d] = $run;
             $this->drawQuads($at, $r - $at, $premultiplied ? 'canvas' : 'blend');
-            if ($d < 0) {
+            if ($d === GlShadowCache::RUN) {
+                (self::$f->epoxy_glUseProgram)($this->shadowProgram);
+                (self::$f->epoxy_glUniform2f)($this->su['uTile'], $run[3], $run[4]);
+                $this->current = $this->su;
+                $this->drawQuads($r, $n, 'blend');
+                (self::$f->epoxy_glUseProgram)($this->quadProgram);
+                $this->current = $this->u;
+            } elseif ($d < 0) {
                 $this->drawQuads($r, $n, 'hole');
             } else {
                 $this->drawShader($list, $d, $r, $n, $premultiplied);

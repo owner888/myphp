@@ -431,6 +431,14 @@ package on every launch. Build without the flags to remove it. Release, AAB
 and upload targets reject tracing. The simulator path has been exercised;
 physical Android and iOS log delivery still need device verification.
 
+### Android system frame traces
+
+Build with `myphp build -platform android/arm64 -debug --frame-trace 600 .` and install the APK on the intended device. Record a system trace with the app package in Perfetto's `atrace_apps` and the `gfx`, `view`, and `input` categories; start before the gesture (or launch). Only development frame captures emit `MyPHP/` slices. Open the trace in Perfetto; `myphp profile --frames` still reads the separate phone log.
+
+- `displayList` covers the PHP frame callback, including view work and creation of draw commands. `platformViews`, `glesSubmit` (CPU-side GLES calls), and `eglSwap` (elapsed CPU-side swap call) are separate slices. Neither a GLES slice nor a swap measures GPU execution or display cadence.
+- Where the EGL driver supports frame timestamps, join `eglSubmit` to `eglResult` by process, `surface` generation and `id`. The reported `readyNs`, `latchNs` and `presentNs` are monotonic nanoseconds for rendering completion, compositor latch and display present. Use the values, not the timestamp of the polling marker. Unsupported fields are absent; `-1` means invalid and `-2` pending. The final draws may have no result. Compare valid presents with the content layer in SurfaceFlinger; rendering completion is not the start or duration of GPU work.
+- `frameInfo` includes Choreographer's frame time when known and a count and last time of nonzero MOVE samples queued since the previous draw. Times with suffix `Ms` are monotonic milliseconds. They record neither raw touch sampling nor which moves changed the displayed content. Do not subtract them from `presentNs` to claim end-to-end input latency. Check diagnosis separately from a normal package used for cadence comparisons.
+
 ### Locate expensive view builders
 
 To include source locations, also set `MYPHP_FRAME_VIEWS` to the **narrowest
