@@ -4,6 +4,17 @@
 
 先读 [`myphp profile`](cli.md#myphp-profile) 和[实测记录](architecture.md#native-frame-traces-for-agents)。`MYPHP_FRAME_TRACE` 在开发进程创建首个窗口前显式开启，`MYPHP_FRAME ` 事件通过 INFO 日志输出。`drawOnly` 和 `throughCallback` 不能混算。刷新预算目前由分析端指定；没有可靠信息时保持 null。Android 的回调在 `eglSwapBuffers` 尝试之后，失败也可到达；iOS 在 Metal render 及原生控件放置之后。两端 `displayRate()` 都可能只是固定的 120，不能当实测刷新率。源码检查不等于真机跑通。
 
+## Android：持续拖动不跟手（实验分支，未解决）
+
+**先测普通包，不要先改代码。** `v2.3.9` 是基线。第 18 轮只改了 `Window::onTouch()` 越界位移；第 19 轮在此基础上让 MOVE 和绘制共用 Java `Choreographer`。两轮都收到“不跟手”的真机反馈。主机识别器测试和模拟回调测试只能证明局部行为，不能证明产品改善。新旧 launcher、Java Activity 与 PHP FFI 不能混用，必须整包重建；不需重编 PHP Runtime。
+
+1. 同机先核对前台包名、实际显示模式和刷新周期。确认目标是内容 `SurfaceView` 的缓冲图层，而非启动图、Activity 外壳或窗口装饰。参考应用与 MyPHP 交替运行，固定数据、位置、缓存和温度条件。分别测静止起拖、持续匀速拖动、按住反向和松手惯性。每种至少三对；手指输入与脚本注入分组。
+2. 先用系统跟踪查主线程何时收到批量输入、何时运行帧回调、提交缓冲，以及目标图层实际何时呈现。检查 Perfetto 数据源和轨道覆盖，部分系统不提供 SurfaceView 的 FrameTimeline。`gfxinfo`、窗口帧率、交换返回时间都不能替代目标图层的呈现。按连续活动区间统计相邻有效呈现时间差，报告样本数、P50/P95/P99、长间隔及缺失，不把停手时间算掉帧。
+3. 再用相同源码的开发包采集 `--frame-trace` 并离线 `profile --frames`。`scrollFirst` 从非零输入开始，而非触摸采样开始。对比 `scrollLater` 的 `drawNs`、`threadCpuNs`（如有）与 `submitNs`。要区分 GL 调用与交换，检查 `Platform/Android/Window.php` 的 `drawFrame()` / `lastDraw()`，不能把两者之和当作 GPU 时间。
+4. 若缺少可关联的输入或呈现时间，明确写“未测得”。记录时钟、精度、图层、帧标识和匹配范围；只有同一时间基准且能匹配消费该输入的帧时才计算输入到呈现延迟。不要跨轮按序号配对，不要把相邻时间戳直接相减。优先在框架补充可关闭的诊断与机器可读报告，再单变量修改并用普通包复测。
+
+排查入口：`MyphpActivity.onTouchEvent/postFrame` → `myphp_launcher.c` 的 `enqueue/ui_turn/nativeFrame` → `PhoneHost::turn` → `Android\Backend::step` → `Android\Window::onTouch/onFrame/drawFrame` → `Native\Gl` → `eglSwapBuffers` → 系统合成。检查同一刷新周期内先后次序、连续反向时输入合并与实际内容位移；分别验证延迟和帧间隔，不预设是 CPU 还是 GPU。另见 [Android 帧调度记录](architecture.md#android-batched-input-and-frame-order)。
+
 ## M13：真实应用复测
 
 [LogView 查找](architecture.md#logview-find-and-retest)已完成桌面实测、源码优化、状态和截图验收及关闭探针复测。五组配对均改善，不代表预算达标。至此首期桌面诊断流程已验证；下述真机验收仍独立待办。

@@ -61,7 +61,7 @@ Call `App::setIdleTimerDisabled(true)` in `App::whenReady()` for games or benchm
 
 ## Main Looper
 
-The Activity hosts one PHP request on the main Looper. Input, socket readiness and the next timer deadline wake it; only a requested `AChoreographer` callback presents a frame. Framework JNI calls from a Fiber must switch back to the main stack. Use `MyPHP\Native\Jni::onMain($fn)` for a batch of raw JNI calls that must return a value or throw back into the task. For a short fire-and-forget call use `App::later()`. `Jni::ffi()` rejects direct access in a Fiber. Never invoke Java on a Fiber stack. A failed text JNI call is not a blank glyph: the renderer logs it, abandons that frame and requests one retry at the next refresh.
+The Activity hosts one PHP request on the main Looper. Input, socket readiness and the next timer deadline wake it; drawing uses the same `Choreographer` as Android touch input. A batched move can reserve the animation phase of the current refresh. Input is processed before drawing, multiple requests share one callback, and a move below the drag threshold alone does not trigger a draw. This does not guarantee same-refresh display: GPU work and composition still follow. Framework JNI calls from a Fiber must switch back to the main stack. Use `MyPHP\Native\Jni::onMain($fn)` for a batch of raw JNI calls that must return a value or throw back into the task. For a short fire-and-forget call use `App::later()`. `Jni::ffi()` rejects direct access in a Fiber. Never invoke Java on a Fiber stack. A failed text JNI call is not a blank glyph: the renderer logs it, abandons that frame and requests one retry at the next refresh.
 
 ## System fonts and color emoji
 

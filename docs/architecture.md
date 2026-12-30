@@ -4,6 +4,14 @@ Companion to AGENTS.md: the reasoning behind its rules, with the numbers. Histor
 
 The planned real-device frame profiler is tracked in the [device performance handoff](device-performance-handoff.md): reuse existing phase timers and device logs, but do not mistake CPU submission for GPU presentation.
 
+## Android batched input and frame order
+
+Keeping the threshold excess fixed the onset calculation but did not resolve reported drag lag. `ViewRootImpl` consumes batched moves in `Choreographer.CALLBACK_INPUT`, before `CALLBACK_ANIMATION`. Waking an eventfd to request a separate NDK callback does not reserve that animation phase. The Activity now posts a shared one-shot `FrameCallback` on MOVE, without calling PHP in the touch handler. `PhoneHost` drains queued input before presentation. `Window::onFrame()` skips unrequested draws and consumes the pending flag before EGL, so only later invalidations (including a fling) rearm. Native code posts after returning from PHP, never from a Fiber. This changes the launcher and PHP bridge together: repackage, no PHP binary rebuild. A phase-order test cannot establish input-to-display time on a device.
+
+## Android scroll threshold crossing
+
+Android previously started a scroll by copying the crossing point to the last point before subtraction. That produced a zero delta and discarded a distance that depended on sampling cadence. A direct scroll injection bypassed this bug and `scrollFirst` only saw the next nonzero input. Keep the down as the hit location, subtract the 6 pt radial threshold once along the finger vector (or the 8 pt transverse threshold for a one-axis control), and use raw positions for later deltas and fling history. `android_touch_start` drives `Window::onTouch()` with a host density stub through actual input and layout. In three paired home-view runs all 18 crossings moved the list on that draw versus none before; all 170 pixel and anchor pairs agreed at equal displacement. This checks recognition and offscreen drawing, not Android frame delivery or presentation. Repackage the app, no PHP Runtime change.
+
 ## Phone UI is not a phone launcher
 
 A desktop headless run can set `MYPHP_PLATFORM` to exercise phone controls. Loading the native bitmap kernel on that flag alone broke `android_bar_glass` in the 2.3.8 Linux release job and locally on macOS. Only the phone Embed SAPI loads the symbol automatically. Desktop previews use the existing byte-equivalent PHP path; kernel tests inject their compiled binding. A missing symbol on a real phone is still an error.

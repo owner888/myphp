@@ -7,7 +7,7 @@ namespace MyPHP\Native;
 use FFI;
 
 /**
- * FFI bridge to Android NDK and launcher primitives (EGL, ANativeWindow, AChoreographer, events).
+ * FFI bridge to Android NDK and launcher primitives (EGL, ANativeWindow, frames, events).
  */
 final class Android
 {
@@ -90,7 +90,7 @@ final class Android
             int myphp_stream_fd(int id);
             int myphp_watch_socket(int fd, int mask);
             void myphp_signal_backend(void);
-            void myphp_request_frame(void);
+            void myphp_frame_pending(int pending);
             void myphp_move_task_to_back(void);
             void myphp_set_text_input_traits(int input_type, int ime_options);
             void myphp_show_keyboard(void);
