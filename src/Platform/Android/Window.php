@@ -310,6 +310,7 @@ final class Window implements Platform\Window
     private float $touchLastX = 0.0;
     private float $touchLastY = 0.0;
     private bool $touchIsScrolling = false;
+    private bool $touchStopsFling = false;
     private bool $touchInField = false;
     private int $touchDragAxes = 0; // what the press began on is dragged along (Runtime::dragAxesAt), known before the frame that takes its down
     /** A finger on a node dragged along one axis moved along it: the drag's, not the scroll's, until it lifts. */
@@ -328,11 +329,9 @@ final class Window implements Platform\Window
     /** @var list<array{0: int, 1: float, 2: float}> [timeNs, x, y] */
     private array $touchHistory = [];
 
-    // Fling inertial scrolling state
-    private bool $flingActive = false;
-    private float $flingVx = 0.0;
-    private float $flingVy = 0.0;
-    private int $flingLastTime = 0;
+    private ?Fling $fling = null;
+    /** VSYNC that consumed the last finger scroll; zero if the delta is still pending. */
+    private int $dragFrameNs = 0;
 
     // Keyboard state
     private bool $keyboardVisible = false;
@@ -352,7 +351,7 @@ final class Window implements Platform\Window
     public function onPause(): void
     {
         $this->paused = true;
-        $this->flingActive = false;
+        $this->fling = null;
         Logger::verbose('Window paused', 'android');
     }
 
@@ -398,7 +397,7 @@ final class Window implements Platform\Window
         return $this->keyboard;
     }
 
-    public function onFrame(int $frameTimeMs = 0): void
+    public function onFrame(int $frameTimeNs = 0): void
     {
         // A batched MOVE reserved this opportunity before recognition.
         // No rebuild for a sub-threshold move that changed nothing.
@@ -406,10 +405,10 @@ final class Window implements Platform\Window
             return;
         }
         Android::ffi()->myphp_frame_pending(0);
-        $this->drawFrame($frameTimeMs);
+        $this->drawFrame($frameTimeNs);
     }
 
-    public function drawFrame(int $frameTimeMs = 0): void
+    public function drawFrame(int $frameTimeNs = 0): void
     {
         if ($this->paused || $this->frame === null) {
             return;
@@ -433,27 +432,17 @@ final class Window implements Platform\Window
         $widthPts = (int) round($wPx / $density);
         $heightPts = (int) round($hPx / $density);
 
-        if ($this->flingActive && ($inp = $this->w->input) !== null) {
-            $nowNs = $frameTimeMs > 0 ? $frameTimeMs * 1_000_000 : hrtime(true);
-            $rawDt = $this->flingLastTime > 0 ? ($nowNs - $this->flingLastTime) / 1e9 : 0.008333;
-            $dt = $rawDt >= 0.004 && $rawDt <= 0.050 ? $rawDt : 0.008333;
-            $this->flingLastTime = $nowNs;
-            // Native mobile scroll deceleration time constant (~0.55s, matching UIScrollView/SplineOverScroller glide)
-            $decay = exp(-$dt / 0.55);
-            $this->flingVx *= $decay;
-            $this->flingVy *= $decay;
-            if (hypot($this->flingVx, $this->flingVy) < 8.0) {
-                $this->flingActive = false;
+        if ($this->touchIsScrolling) {
+            $this->dragFrameNs = $frameTimeNs;
+        }
+        if ($this->fling !== null && ($inp = $this->w->input) !== null) {
+            [$dx, $dy] = $this->fling->step($frameTimeNs ?: hrtime(true));
+            if ($dx != 0 || $dy != 0) {
+                $inp->push(['scroll', $this->touchStartX, $this->touchStartY, $dx, $dy, true, true]);
+            }
+            if ($this->fling->done) {
+                $this->fling = null;
             } else {
-                $inp->push([
-                    'scroll',
-                    $this->touchStartX,
-                    $this->touchStartY,
-                    $this->flingVx * $dt,
-                    $this->flingVy * $dt,
-                    true,
-                    true,
-                ]);
                 $this->requestFrame();
                 // Reserve the next animation tick before building this frame. Waiting until
                 // after swap can miss its VSYNC when this draw uses the entire period.
@@ -465,7 +454,7 @@ final class Window implements Platform\Window
         $this->gl->setDark(App::theme()->dark);
 
         $perfetto = $this->perfetto;
-        if ($perfetto !== null && !$perfetto->start($this->eglDisplay, $this->eglSurface, $frameTimeMs)) {
+        if ($perfetto !== null && !$perfetto->start($this->eglDisplay, $this->eglSurface, intdiv($frameTimeNs, 1_000_000))) {
             $perfetto = null;
         }
         try {
@@ -667,6 +656,27 @@ final class Window implements Platform\Window
         IME_FLAG_NO_ENTER_ACTION = 0x40000000
     ;
 
+    /** UP can be the first sample beyond slop. Only a real MOVE contributes to velocity. */
+    private function scrollToTouch(Input $input, float $x, float $y, int $timeMs, float $fraction = 1.0): void
+    {
+        if (!$this->touchIsScrolling) {
+            $this->touchIsScrolling = true;
+            $this->cancelLongPress();
+            $this->w->runtime?->cancelTouchPress();
+        }
+        $dx = ($x - $this->touchLastX) * $fraction;
+        $dy = ($y - $this->touchLastY) * $fraction;
+        $this->touchLastX = $x;
+        $this->touchLastY = $y;
+        // Once scrolling owns the finger, it is not a hover pointer.
+        $input->mouseInside = false;
+        if ($dx != 0 || $dy != 0) {
+            $this->dragFrameNs = 0;
+            $input->push(['scroll', $this->touchStartX, $this->touchStartY, $dx, $dy, true, false]);
+            $this->perfetto?->scrollQueued($timeMs);
+        }
+    }
+
     public function onTouch(int $action, float $x, float $y, int $timeMs): void
     {
         $input = $this->w->input;
@@ -688,7 +698,8 @@ final class Window implements Platform\Window
 
         switch ($action) {
             case Android::ACTION_DOWN:
-                $this->flingActive = false;
+                $interrupted = $this->fling !== null;
+                $this->fling = null;
                 $this->touchActive = true;
                 $this->touchStartX = $ptX;
                 $this->touchStartY = $ptY;
@@ -699,9 +710,18 @@ final class Window implements Platform\Window
                 $this->touchMenuHeld = false;
                 $this->touchHistory = [[$sampleTime, $ptX, $ptY]];
 
-                // Check if touch begins inside the focused text field box
                 $this->touchInField = false;
                 $rt = $this->w->runtime;
+                $hitId = $rt?->pressTarget($ptX, $ptY);
+                $this->touchStopsFling = $interrupted && $rt?->catchesScroll($ptX, $ptY, $hitId);
+                if ($this->touchStopsFling) {
+                    // A new pan may still start at this point, but no button owns the press.
+                    $this->touchDragAxes = 0;
+                    $input->mouseInside = false;
+                    $this->cancelLongPress();
+                    $this->requestFrame();
+                    break;
+                }
                 if ($input->focus !== null && $rt !== null && $rt->focus !== null) {
                     $r = $rt->rectOf($rt->focus);
                     if (
@@ -717,7 +737,6 @@ final class Window implements Platform\Window
 
                 // Push pointer down immediately so all controls (buttons, checkboxes, switches, sliders, steppers) enter their native pressed/dragging state
                 $input->push(['down', $ptX, $ptY, 0, 1, 0, $time]);
-                $hitId = $rt?->pressTarget($ptX, $ptY);
                 $this->touchDragAxes = $this->touchInField ? 0 : $rt?->dragAxesAt($ptX, $ptY) ?? 0;
                 if ($hitId !== null) {
                     $rt->flashTouch($hitId, 2.0);
@@ -764,9 +783,9 @@ final class Window implements Platform\Window
                     break;
                 }
                 $rt = $this->w->runtime;
-                $dx = $ptX - $this->touchLastX;
-                $dy = $ptY - $this->touchLastY;
                 if (!$this->touchIsScrolling) {
+                    $dx = $ptX - $this->touchLastX;
+                    $dy = $ptY - $this->touchLastY;
                     // Until scrolling wins, the last point is still the original down.
                     $distance = hypot($dx, $dy);
                     $slop = self::SCROLL_SLOP;
@@ -807,31 +826,16 @@ final class Window implements Platform\Window
                 }
 
                 $this->touchHistory[] = [$sampleTime, $ptX, $ptY];
-                while (count($this->touchHistory) > 2 && ($sampleTime - $this->touchHistory[0][0]) > 100_000_000) {
+                if (count($this->touchHistory) > Fling::HISTORY) {
                     array_shift($this->touchHistory);
                 }
 
-                if (!$this->touchIsScrolling) {
-                    if ($distance <= $slop) {
-                        break;
-                    }
-                    $this->touchIsScrolling = true;
-                    $this->cancelLongPress();
-                    $rt?->cancelTouchPress();
-                    // Consume only the dead zone, not the entire crossing sample.
-                    // Keep the direction and the raw history used for a fling.
-                    $fraction = ($distance - $slop) / $distance;
-                    $dx *= $fraction;
-                    $dy *= $fraction;
-                }
-                $this->touchLastX = $ptX;
-                $this->touchLastY = $ptY;
-                // mouse() saved the sample, but once scrolling owns the finger
-                // it is no longer a hover pointer. The scroll routes by its origin.
-                $input->mouseInside = false;
-                $input->push(['scroll', $this->touchStartX, $this->touchStartY, $dx, $dy, true, false]);
-                if ($this->perfetto !== null && ($dx != 0 || $dy != 0)) {
-                    $this->perfetto->scrollQueued($timeMs);
+                if ($this->touchIsScrolling) {
+                    $this->scrollToTouch($input, $ptX, $ptY, $timeMs);
+                } elseif ($distance > $slop) {
+                    $this->scrollToTouch($input, $ptX, $ptY, $timeMs, ($distance - $slop) / $distance);
+                } else {
+                    break;
                 }
                 $this->requestFrame();
                 break;
@@ -865,27 +869,31 @@ final class Window implements Platform\Window
                     break;
                 }
 
+                if (!$this->touchIsScrolling && !$this->touchAxisTaken) {
+                    $dx = abs($ptX - $this->touchStartX);
+                    $dy = abs($ptY - $this->touchStartY);
+                    $axes = $rt?->pressDragAxes() ?: $this->touchDragAxes;
+                    if ($axes === Node::HORIZONTAL || $axes === Node::VERTICAL) {
+                        // Respect the same axis lock as MOVE, even if the pager has seen no drag yet.
+                        $along = $axes === Node::HORIZONTAL ? $dx : $dy;
+                        $across = $axes === Node::HORIZONTAL ? $dy : $dx;
+                        if ($along > self::AXIS_SLOP) {
+                            $input->push(['drag', $ptX, $ptY, $time]);
+                        } elseif ($across > self::AXIS_SLOP) {
+                            $this->scrollToTouch($input, $ptX, $ptY, $timeMs, 1 - self::AXIS_SLOP / $across);
+                        }
+                    } elseif (!$axes && !$rt?->isDraggingControl() && ($distance = hypot($dx, $dy)) > self::SCROLL_SLOP) {
+                        $this->scrollToTouch($input, $ptX, $ptY, $timeMs, 1 - self::SCROLL_SLOP / $distance);
+                    }
+                }
                 if ($this->touchIsScrolling) {
                     $this->touchIsScrolling = false;
                     $rt?->cancelTouchPress();
                     $input->push(['scrollEnd', $ptX, $ptY]); // what the finger pulled past a top is let go (Context::refreshable)
-                    if (count($this->touchHistory) >= 2) {
-                        $first = $this->touchHistory[0];
-                        $last = array_last($this->touchHistory);
-                        $dt = ($last[0] - $first[0]) / 1e9;
-                        if ($dt > 0.004 && $dt < 0.25 && ($sampleTime - $last[0]) < 80_000_000) {
-                            $vx = ($last[1] - $first[1]) / $dt;
-                            $vy = ($last[2] - $first[2]) / $dt;
-                            $speed = hypot($vx, $vy);
-                            if ($speed > 45.0) {
-                                $this->flingActive = true;
-                                $this->flingVx = max(-6000.0, min(6000.0, $vx));
-                                $this->flingVy = max(-6000.0, min(6000.0, $vy));
-                                $this->flingLastTime = 0;
-                            }
-                        }
-                    }
+                    $this->fling = Fling::release($this->touchHistory, $sampleTime, $this->dragFrameNs);
                     $this->requestFrame();
+                } elseif ($this->touchStopsFling) {
+                    $input->mouseInside = false;
                 } else {
                     $this->keyboardDismissed = false;
                     // Release the press at the touch point and clear hover so all controls bounce back to their un-hovered base state
@@ -914,7 +922,7 @@ final class Window implements Platform\Window
 
     public function onMagnify(int $phase, float $x, float $y, float $factor, int $timeMs): void
     {
-        $this->flingActive = false;
+        $this->fling = null;
         $this->w->input?->push([
             'magnify', $x / $this->density, $y / $this->density, $factor - 1.0, $phase, $timeMs / 1000,
         ]);

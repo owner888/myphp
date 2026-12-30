@@ -94,6 +94,21 @@ if (!in_array(PHP_OS_FAMILY, ['Darwin', 'Linux'], true) || !shell_exec('command 
             $h->frame(2);
             same(1, $state->taps, 'tap delivered once');
 
+            // The platform can deliver a fast swipe as DOWN/UP with no intermediate MOVE.
+            foreach ([false, true] as $drawDown) {
+                [$x, $y] = $h->middle($h->byText('Row 3'));
+                $touch(Android::ACTION_DOWN, $x, $y, 120);
+                if ($drawDown) {
+                    $h->frame(1);
+                    $touch(Android::ACTION_MOVE, $x, $y - 4, 126);
+                }
+                $touch(Android::ACTION_UP, $x, $y - 19, 142);
+                same(['scroll', 'scrollEnd'], array_column($h->input->events, 0), 'lift can be the first sample past slop');
+                same(-13.0, $h->input->events[0][4] ?? null, 'a late crossing consumes slop only once');
+                $h->frame(2);
+                same(1, $state->taps, 'a swipe with no crossing MOVE never activates the row');
+            }
+
             $start = $h->byText('Row 3')->y;
             $touch(Android::ACTION_DOWN, $x, $y, 200);
             $h->frame(1);
@@ -115,11 +130,38 @@ if (!in_array(PHP_OS_FAMILY, ['Darwin', 'Linux'], true) || !shell_exec('command 
             $touch(Android::ACTION_UP, $x, $y - 20.5, 225);
             $h->frame(1);
             same(1, $state->taps, 'release after scrolling is not a tap');
-            $vy = new \ReflectionProperty($phone, 'flingVy')->getValue($phone);
-            check(abs($vy + 20.5 / .024) < 1e-6, 'fling velocity uses raw samples');
+            $fling = new \ReflectionProperty($phone, 'fling')->getValue($phone);
+            same([0.0, 0.0], $fling->step(230_000_000), 'pending finger displacement is not doubled at release');
+            check(abs($fling->vy - 901.319296) < 1e-6, 'raw samples include the reversal before lift, not just the net drag');
+
+            // The first tap inside the moving list stops it. A fresh one may click.
+            [$x, $y] = $h->middle($h->byText('Row 3'));
+            $touch(Android::ACTION_DOWN, $x, $y, 240);
+            $h->frame(1);
+            $touch(Android::ACTION_UP, $x, $y, 256);
+            $h->frame(2);
+            same(1, $state->taps, 'catching inertia does not click a passing row');
+            $touch(Android::ACTION_DOWN, $x, $y, 260);
+            $touch(Android::ACTION_UP, $x, $y, 282);
+            $h->frame(2);
+            same(2, $state->taps, 'next deliberate tap is not blocked by a timeout');
+
+            // Interrupt and reverse without lifting. Only the moving container may take a stop.
+            $active = new \ReflectionProperty($phone, 'fling');
+            $active->setValue($phone, $fling);
+            check(!$h->rt->catchesScroll(400, $y, null), 'a tap outside the moving list is not intercepted');
+            check(!$h->rt->catchesScroll($x, $y, -999), 'a target outside the list is not intercepted');
+            $touch(Android::ACTION_DOWN, $x, $y, 284);
+            $touch(Android::ACTION_MOVE, $x, $y + 15, 292);
+            same(['scroll'], array_column($h->input->events, 0), 'a stopping finger can immediately reverse');
+            same(9.0, $h->input->events[0][4], 'reverse pan consumes only one slop');
+            $touch(Android::ACTION_UP, $x, $y + 15, 296);
+            $h->frame(2);
+            same(2, $state->taps, 'catch then reverse never clicks');
 
             // The down and both moves can all arrive before the display tick.
             $touch(Android::ACTION_DOWN, 80, 140, 300);
+            same(null, new \ReflectionProperty($phone, 'fling')->getValue($phone), 'a fresh touch stops inertia immediately');
             $touch(Android::ACTION_MOVE, 86, 148, 305);
             $touch(Android::ACTION_MOVE, 88, 151, 308);
             same(1, count($h->input->events), 'pending press cancelled and deltas coalesced');
@@ -137,6 +179,16 @@ if (!in_array(PHP_OS_FAMILY, ['Darwin', 'Linux'], true) || !shell_exec('command 
             $h->frame(3);
             [$x, $y] = $h->middle($h->byText('Row 3'));
             same(Node::HORIZONTAL, $h->rt->dragAxesAt($x, $y), 'press starts inside the horizontal pager');
+            $touch(Android::ACTION_DOWN, $x, $y, 330);
+            $touch(Android::ACTION_UP, $x, $y - 12, 355);
+            same(['scroll', 'scrollEnd'], array_column($h->input->events, 0), 'pager yields to an across-axis lift');
+            same(-4.0, $h->input->events[0][4], 'late crossing honors the pager threshold');
+            $h->frame(2);
+            $touch(Android::ACTION_DOWN, $x, $y, 360);
+            $touch(Android::ACTION_UP, $x - 12, $y, 380);
+            same(['down', 'drag', 'up'], array_column($h->input->events, 0), 'along-axis lift remains a pager drag');
+            $h->frame(2);
+            same(2, $state->taps, 'a late axis decision is never a tap');
             $touch(Android::ACTION_DOWN, $x, $y, 400);
             $h->frame(1);
             $touch(Android::ACTION_MOVE, $x, $y - 8, 408);

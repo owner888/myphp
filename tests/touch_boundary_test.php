@@ -95,6 +95,15 @@ foreach ([false, true] as $explicit) {
     $momentum = ['scroll', $gap, $y, 0, -1, true, true];
     $finger = ['scroll', $gap, $y, 0, -1, true, false];
     $wheel = ['scroll', $gap, $y, 0, -1, false, true];
+    $h->input->push($finger);
+    $h->input->push($end);
+    same(1, $frame()->lazyBodiesReused, 'the final finger delta and lift do not require an extra momentum event');
+    foreach ([[$wheel, $end], [$momentum, $end], [$end, $end]] as $invalid) {
+        foreach ($invalid as $event) {
+            $h->input->push($event);
+        }
+        same(0, $frame()->lazyBodiesReused, 'only precise finger deltas may precede the lift');
+    }
     foreach ([[$end, $finger], [$end, $wheel], [$end, $end, $momentum], [$momentum, $end, $momentum]] as $mixed) {
         foreach ($mixed as $event) {
             $h->input->push($event);

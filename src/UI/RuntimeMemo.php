@@ -78,7 +78,7 @@ trait RuntimeMemo
 
     /**
      * A cancelled touch press can hand off to momentum within a single frame:
-     * optional final finger deltas, one scrollEnd, then the first fling delta.
+     * final finger deltas, one scrollEnd, and/or the first fling delta.
      * No press, release, wheel or other interaction may share this exception.
      */
     private function flingHandoff(array $events): bool
@@ -87,14 +87,15 @@ trait RuntimeMemo
             return false;
         }
         $last = count($events) - 1;
-        if (($events[$last - 1][0] ?? null) !== 'scrollEnd') {
+        $end = $events[$last][0] === 'scrollEnd' ? $last : $last - 1;
+        if (($events[$end][0] ?? null) !== 'scrollEnd') {
             return false;
         }
         foreach ($events as $i => $e) {
-            if ($i === $last - 1) {
+            if ($i === $end) {
                 continue;
             }
-            if ($e[0] !== 'scroll' || !($e[5] ?? false) || ($e[6] ?? false) !== ($i === $last)) {
+            if ($e[0] !== 'scroll' || !($e[5] ?? false) || ($e[6] ?? false) !== ($i > $end)) {
                 return false;
             }
         }
@@ -117,7 +118,7 @@ trait RuntimeMemo
                     || ($e[0] === 'scroll' && !$this->input->mouseInside && ($e[5] ?? true));
             }
             // A quiet animation or a scroll-only batch can keep the description.
-            // A scrollEnd paired with the first inertial delta is still scroll-only.
+            // A lift paired with the last finger or first inertial delta is still scroll-only.
             if ($this->touch && $this->touchMode && ($e[0] === 'scrollEnd' || $e[0] === 'down' && $e[3] === 0)) {
                 $this->allowsLazyReuse = count($events) === 1
                     || $e[0] === 'scrollEnd' && $this->flingHandoff($events);

@@ -4,6 +4,10 @@
 
 先读 [`myphp profile`](cli.md#myphp-profile) 和[实测记录](architecture.md#native-frame-traces-for-agents)。`MYPHP_FRAME_TRACE` 在开发进程创建首个窗口前显式开启，`MYPHP_FRAME ` 事件通过 INFO 日志输出。`drawOnly` 和 `throughCallback` 不能混算。刷新预算目前由分析端指定；没有可靠信息时保持 null。Android 的回调在 `eglSwapBuffers` 尝试之后，失败也可到达；iOS 在 Metal render 及原生控件放置之后。两端 `displayRate()` 都可能只是固定的 120，不能当实测刷新率。源码检查不等于真机跑通。
 
+## Android：惯性与误触复测（2.3.12）
+
+真人复测：轻划自然，快速甩动不再慢半拍，刹停和反向正常；从静止快速甩动仍会顿一下。抬手首次越界和按停惯性误点修复后，真人复测未再误入详情，普通点击正常。下一轮从静止直接甩动约 160 ms，重点看起拖和松手前后的呈现与位移，不要用长拖末尾的甩动替代。见[短甩记录](architecture.md#catching-a-fling-and-testing-a-short-flick)。另一台设备的慢拖抖动和反向流畅度反馈单独验收，不跨机型套用结果。新启动器用纳秒传递帧时间，必须整包重打。脚本已验证惯性时长和逐帧位移改善；起拖卡顿仍可复现，快速松手的偶发大步仍需定位。见[惯性测量](architecture.md#android-fling-motion-after-2311)。
+
 ## Android：持续拖动与松手惯性（2.3.11）
 
 本轮真人反馈：慢拖不再抖动，按住反向跟手；松手滑行仍不如对照流畅。下一轮先用 2.3.11 普通包复测惯性，分开检查首帧交接、匀速段和接近停止时的位移与呈现间隔。以下为阶段记录，脚本结果不能代替真人反馈。

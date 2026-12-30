@@ -36,6 +36,8 @@ final class ListState implements Scrollable
     /** Set by Context::list and Layout each frame. */
     public int $count = 0;
     public int $first = 0;
+    /** Exclusive end of the last contiguous build, excluding a pinned header or focus row. @internal */
+    public int $builtEnd = 0;
     /** The gap between rows, which Layout sets from the list's. @internal */
     public float $rowGap = 0.0;
     /** The row holding the keyboard focus, which the list keeps building out of view. @internal */

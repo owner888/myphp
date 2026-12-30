@@ -1374,6 +1374,14 @@ final class Context
         // inset list overscan its own height. Layout requests another
         // pass if a larger viewport would otherwise leave a gap.
         $limit = ($state->viewport > 0 ? $state->viewport : $this->height) * 1.5;
+        // During a touch pan reuse the existing overscan. Do not mount another
+        // offscreen row just because its top crossed the far prefetch boundary.
+        // Keep at least one estimated row ahead, within the usual half-view margin.
+        $ahead = $limit;
+        if ($state->viewport > 0 && $this->runtime?->wheeled && $this->runtime->movedTouchScroll === $node->id
+            && !$state->followEnd && !$node->sizedByRows && App::isAndroid()) {
+            $ahead = $state->viewport + $state->estimate + $state->rowGap;
+        }
         $outer = $this->row; // a list in a row of another
         $savedRow = $this->listRow;
         $headers = []; // the kids that are headers, by row
@@ -1381,6 +1389,9 @@ final class Context
             $empty();
         }
         for ($i = $start; $i < $count && $y < $limit; $i++) {
+            if ($y >= $ahead && $i >= $state->builtEnd) {
+                break;
+            }
             $this->row = [$node, self::rowBase($node, $state, $i), 0]; // the row's nodes are numbered under its item's key, else its index
             $k = count($node->kids);
             $this->listRow = [$state, $i, $node];
@@ -1461,6 +1472,7 @@ final class Context
                 }
             }
         }
+        $state->builtEnd = $i;
         if (
             $state->focusRow !== null
             && ($state->focusRow < $start || $state->focusRow >= $i)

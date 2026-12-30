@@ -178,10 +178,10 @@ void myphp_frame_pending(int pending) {
 static JNIEnv *get_jni_env(void);
 static int clear_jni_exception(JNIEnv *env, const char *operation);
 
-static void ui_turn(int64_t frame_ms, int socket_fd) {
+static void ui_turn(int64_t frame_ns, int socket_fd) {
     if (atomic_load(&g_php_stopping)) return;
     if (atomic_exchange(&g_signal, 0)) enqueue((MyphpEvent){.type = MYPHP_EVENT_SIGNAL});
-    phone_turn(frame_ms, socket_fd);
+    phone_turn(frame_ns, socket_fd);
     if (g_post_frame && !phone_busy && !atomic_load(&g_php_stopping)) {
         g_post_frame = 0;
         JNIEnv *env = get_jni_env();
@@ -224,7 +224,7 @@ int myphp_watch_socket(int fd, int mask) {
 
 JNIEXPORT void JNICALL
 Java_com_owner888_myphp_MyphpActivity_nativeFrame(JNIEnv *env, jclass clazz, jlong frameTimeNanos) {
-    ui_turn(frameTimeNanos / 1000000, -1);
+    ui_turn(frameTimeNanos, -1);
 }
 
 // JNI font shaping & rasterizing helpers
