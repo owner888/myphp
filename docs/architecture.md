@@ -4,6 +4,14 @@ Companion to AGENTS.md: the reasoning behind its rules, with the numbers. Histor
 
 The planned real-device frame profiler is tracked in the [device performance handoff](device-performance-handoff.md): reuse existing phase timers and device logs, but do not mistake CPU submission for GPU presentation.
 
+## Rebinding Android lazy rows
+
+A memo still belongs to one item. Separately, keep up to two simple detached rows per runtime during a touch pan, including a hold that stops inertia. One spare missed quick reversals; three and four did no better than two. Reinitializing every field of pooled nodes with reflection was slower than building fresh. Instead, take a snapshot of the supported declarative structure when mounting and compare it strictly within the same list and environment. The pool accepts at most 128 recorded nodes per row. No custom builders, independent keys, nested memos, lifecycle hooks or editable state. Never reuse a live node, the old reactive scope, button action, hit regions or drawing record. Stop on memory pressure or leaving the gesture.
+
+The root takes the new row key. `Context::mix` uses XOR and shifts, so the parent ID difference propagates equally to siblings, including reordered background layers. A verbatim text leaf may have become rich during layout: reset its wrapping, direction and measurements. Bind current images and literal text colors, register the new clickable IDs and animation inputs, and run layout, recording and painting normally. Input that activates a button still evaluates the current view. `nodesRebound` distinguishes this from `nodesBuilt` and `movedNodes`.
+
+Eight alternating headless runs with tracing JIT, macOS CoreText and two drawing buffers: 744 of 776 new-row frames reused 44 nodes each. Median build on those 776 frames fell from 637 to 474 µs and frame time from 1,932 to 1,712 µs. Sampled peak heap rose about 357 KiB. The first ten frames had no compatible spare and median time rose from 2,287 to 2,394 µs. Fixed-width fixtures, mixed scripts, image changes, reverse drags and button actions were checked against rebuilding. Not an Android presentation measurement.
+
 ## Shadow partitions across vertical moves
 
 Retaining an entire moving row would also retain glyph positions and viewport cuts. Instead, keep the existing fully visible shadow shortcut and reuse just the integer partition of other outer shadows. The rounded horizontal bounds stay absolute. For a single hole, `Bands::span` needs the inset top and bottom and the first integer row of the lower half. Calculate these in window coordinates before subtracting the integer origin. A key based on local y and height alone changed a corner span at scale 1.25 after a 384-point move (`bands` regression). The current quad and fractional clip still determine every emitted piece.

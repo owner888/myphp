@@ -15,6 +15,7 @@ final class FrameCounters
     public int $slideForward = 0;
     public int $slideBack = 0;
     public int $nodesBuilt = 0;
+    public int $nodesRebound = 0;
     public int $scopesBuilt = 0;
     public int $lazyBodiesReused = 0;
     public int $recordNs = 0;

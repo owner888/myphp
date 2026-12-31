@@ -69,6 +69,9 @@ final class FrameProfile
             if (!array_key_exists('slideForward', $work) && !array_key_exists('slideBack', $work)) {
                 unset($keys['slideForward'], $keys['slideBack']);
             }
+            if (!array_key_exists('nodesRebound', $work)) {
+                unset($keys['nodesRebound']); // absent, not zero, before row recycling
+            }
             // The original work block did not record finger contact or release.
             if (!array_key_exists('touchDowns', $work) && !array_key_exists('scrollEnds', $work)) {
                 unset($keys['touchDowns'], $keys['scrollEnds']);

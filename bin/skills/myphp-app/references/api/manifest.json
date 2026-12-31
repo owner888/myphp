@@ -1,5 +1,5 @@
 {
-    "version": "2.3.21",
+    "version": "2.3.22",
     "functions": 123,
     "view_modifiers": 130,
     "global_enums": 55,
@@ -131,7 +131,7 @@
         "src/UI/Declarative/LazyHGrid.php": "191f20bbceb2d7b9bfcf60988434a83a18959578b7ed94c69ea28387cee551a0",
         "src/UI/Declarative/LazyHStack.php": "90823029affec7b83634669e7d3e0a0c7d1c497fdf1fbd8674c21c8064e2cf46",
         "src/UI/Declarative/LazyVGrid.php": "5f1ebe54052dd273a9f3ce84adb0d63513195ddadf1f036d918c5e398d36140e",
-        "src/UI/Declarative/LazyVStack.php": "c865df923e65ccb372cc035b900572df43a7ac6b863d28c7a0333d822c195ba8",
+        "src/UI/Declarative/LazyVStack.php": "c0f6630a8a2706f4bfb8382aa031e584797e1667d25c10269e648be6ec567ed0",
         "src/UI/Declarative/LinearGradientView.php": "b73fadd20f1fd0177d614c39af893a1150d1cef7cfdf776475610a7292531b2b",
         "src/UI/Declarative/ListView.php": "69539ee346e171ee0974ffbad0e7fb799384780317c317cf60d66742970a6212",
         "src/UI/Declarative/MagnifyGesture.php": "d78eac5780e6ba9d6aa8498bd7b54e6a6673790bbeb4eb3ca11d29179152e0ad",
@@ -192,19 +192,19 @@
         "src/autoload.php": "a9d45ab06e13b5d0394ac68e42fc9b940bda47b4efe8aa5195128cfb67065903"
     },
     "pages_sha256": {
-        "forms.md": "91ae1b0b8d95c55c702d9a4402b592568e3b94596fe845552053b4ee4abfd59a",
-        "lists.md": "cda48be54e9238dd1e948c9417bbdde71ac1555572187785f61d14caf01fe33a",
-        "navigation.md": "33e12b3424aa590dc6184d59f1767513e169fb365194a8c4ce9b9f44c3433a19",
-        "observation.md": "5114ee9bc44c160abb537c57e2846f4d01379779e9f48409bd02ccf661231ff7",
-        "layout.md": "76da8cec4646957e9a14f06489d65ad73af66ea08681e4d300ce110c78a3f1e1",
-        "dialogs.md": "6d19ed07f4a9a9d30cc4c08dbcf95cd33dbc792a7a339986cd6b08f6d7ddaccf",
-        "charts.md": "37ed33a307a88cddce8417ade6cc9f871b324af74cb163f2e679d4a71df287c3",
-        "video.md": "7af1da92221dfdd63312ecec8404994aa42c5da8072fa842f1bfc3980427f4e4",
-        "webview.md": "58aa23fe31ef7e0b03e78a58840e4b1f0f5644aa6c5764a0edc5f772c1f908fe",
-        "app-runtime.md": "560052cadd0225f84a55302c9521d3fd70964ea4203c486474a5c0f1e402f42c",
-        "other-views.md": "f1d7c764f0ed105ae2c251b4bfcd1b1ab675d75979c5bc787156eb343781a3f1",
-        "other-modifiers.md": "a211517e623de1f21f5a4120f151c032875792fad19f82950220cda1780bee2d",
-        "enums.md": "2eeae0a7ecc66b052bf24784c5de84ba2dad58907b8c81087b689363f153bc71",
-        "index.md": "d0602c88e3c21bbb7b1a6811864a40743b6de1755cdec9c5471e7a0d1f31d0d7"
+        "forms.md": "871de7abf3d21ae909c5f90c4845466d856f08ba826e5af3d791bfe4656643d9",
+        "lists.md": "23268acfbbd30fd145efdd94e323f80ab13fef79c6dccc5df627580bd7d0be2e",
+        "navigation.md": "a2792f5a3aea5c50f2fe3d8b2e468048a393d570760377a3f1c954036ecc460a",
+        "observation.md": "9fd3746b81ce6a6de652482c37add287b76e6fb5742b41bbab6e8dae49290a98",
+        "layout.md": "7c149018f132b7ee8864aa7fc48494b4bab6b7abab18ec5049619e3cac1bffa2",
+        "dialogs.md": "d77ab8814e643ef8bba9b37ecba176e2d1b79cc6e31dc5a9a1ee93fbc5402cb7",
+        "charts.md": "bd57807ab77a95242df8b4e03ee288daa9ea098fc22dfe43b3a5c538199d26a7",
+        "video.md": "f88946ffe6c07986126372ba6bfdf69edbec6582519816e705064ea123335726",
+        "webview.md": "9ab82a6f298f49dc70c3fbf4cddb80f23beb81f9df9d7f99509d9f10d1dab789",
+        "app-runtime.md": "115915ed29cf25954631e5f10957bf58ac3cc8be237cc4a9015cba89f75a4224",
+        "other-views.md": "d52f236da934b4deb8d920fd1fff5688af361577829ac76933402885a9ad13d5",
+        "other-modifiers.md": "2ce85a62ca7ae6b8cbd823fa34dc2ea93f0d7e7664f94f639a9eb7b6327e4c3f",
+        "enums.md": "84bea59386add6e16a8be406b042ee5265e138527dbf3862a36a489ac66b4802",
+        "index.md": "ee55eb60394822ff6d6abb15dd3deed8d2f54bcc3c43bc92573a6d69357abfc7"
     }
 }

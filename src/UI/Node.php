@@ -2662,6 +2662,25 @@ final class Node
         return ($this->padT() + $this->padB()) / 2;
     }
 
+    /** @internal Restore a verbatim leaf before normal layout, including one promoted to rich text. */
+    public function rebindText(string $text, ?Declarative\ColorValue $color): void
+    {
+        $this->kind = self::TEXT;
+        $this->text = $text;
+        $this->spans = [];
+        $this->layout = $this->wrapWidth = $this->breaks = $this->directionText = null;
+        $this->autoWrap = false;
+        $this->alignWidth = 0;
+        $this->maxLines = 0;
+        $this->style = self::fontBits($this->inherit);
+        $this->fontSize = $this->inherit->size;
+        $this->fg = $this->inherit->color;
+        if ($color !== null) {
+            $this->textColor($color->value, $color->alpha);
+        }
+        [$this->fw, $this->fh] = $this->metrics->measure($text, $this->fontSize, $this->style);
+    }
+
     /** Where a text's lines start: inside its padding and border, a paragraph's text inside it at the paragraph's. @return array{0: float, 1: float} */
     public function textOrigin(): array
     {
