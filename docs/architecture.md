@@ -4,6 +4,12 @@ Companion to AGENTS.md: the reasoning behind its rules, with the numbers. Histor
 
 The planned real-device frame profiler is tracked in the [device performance handoff](device-performance-handoff.md): reuse existing phase timers and device logs, but do not mistake CPU submission for GPU presentation.
 
+## Value keys for small stacks in list rows
+
+Building a full comparison key for a five- or seven-view group cannot help `renderKept`, which needs at least eight. In a retained list description those keys can stay in the weak map while their views remain alive. For small row stacks, count potential view occurrences without copying the values. Include arrays, modifiers and value objects. A wide stack, a complex child, a cached child or an exhausted scan budget falls back to the ordinary key. Counting direct children alone would miss clip shapes and overlays. Do not cache a negative answer: a parent can need the very same child as part of a larger key.
+
+Four alternating headless runs per scenario compared a two-column list with 180 items. The forward run had 124 new-row frames per version. Median build time was 583 vs 541 µs (543 vs 527 µs with tracing JIT); peak sampled PHP heap fell by about 2.46 MiB without JIT. The nodes, layout and drawing commands did not change. The precheck itself costs time on some eligible stacks. Tail timings did not improve in every scenario. These are host measurements, not Android presentation results.
+
 ## Holding a flinging list on Android
 
 A touch that stops inertia does not press a button or deliver a scroll delta. That used to restore the full half-viewport margin and rebuild stationary records together. In a headless two-column list, 37 regular nodes plus two offscreen rows of 44 nodes made 125. Deferring all new rows moved work into the next drag. Instead, while held, keep the viewport and normal pan lookahead covered, allowing the prepared frontier to advance one more row per build. Do not request frames just to prefetch. For unchanged direct children with a moving record, refresh the hit geometry under the existing clip and replay the registrations. Do not report displacement or replay old screen-space quads. A new pan, lift, cancellation or pause ends the hold.

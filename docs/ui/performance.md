@@ -133,6 +133,8 @@ A kept subtree is built again, not reused, when:
 
 **Stacks told by value.** A `VStack`, `HStack` or `ZStack` of 8 views or more is compared with the frame before's as a value (`ViewKey`), as SwiftUI diffs its views: the same value, environment and states keep its subtree with no closure child needed. It is told by value only when everything in it is `Text`, `Label`, `Image`, `Spacer`, `Divider`, a color, a shape or such a stack, with modifiers that only box, place or paint (`padding`, `frame`, `background`, `overlay`, `opacity`…) and no closure, binding, state object, event, transition or animation anywhere in it. Any other stack is built as before: put its changing parts in closure children.
 
+In list rows, MyPHP can skip building a comparison key for a stack that is too small to reuse. Clip shapes and overlays can count as views too. This saves comparison work, not the first layout of a new row. No special grouping or app setting is needed.
+
 To keep frames cheap:
 
 - Split a page into closure children (`VStack()(fn() => …, fn() => …)`) along the state each part reads, so a change rebuilds only its part. The root closure should read little and build little.

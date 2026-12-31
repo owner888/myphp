@@ -2620,7 +2620,7 @@ abstract class View
             $rt !== null
             && $v->identity === null
             && ($v instanceof Stack || $v instanceof ZStack)
-            && ($key = ViewKey::of($v, $rt->frameNumber)) !== null
+            && ($key = ViewKey::of($v, $rt->frameNumber, $c->rowList() !== null ? self::KEPT_FROM : 1)) !== null
             && $key[1] >= self::KEPT_FROM
         ) {
             $c->reactiveMemo(
