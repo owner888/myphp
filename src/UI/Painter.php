@@ -1015,6 +1015,31 @@ final class Painter
             return;
         }
         $world = $list->world();
+        // A layout-only container contributes no commands or state of its
+        // own. Check at paint time: a retained node can acquire a focus
+        // ring or a decoration. Keep this in sync with node() below.
+        if (
+            $n->kind === Node::CONTAINER && $n->color === null && $n->clip === 0 && $n->scroll === null
+            && $n->world === $world && $n->opacity === 1.0 && $n->poseFade === 0.0 && !$n->disabled
+            && $n->clipMask === null && $n->shadows === [] && !$n->bordered && $n->borders === [0.0, 0.0, 0.0, 0.0]
+            && $n->gradient === null && $n->borderGradient === null && $n->stripes === null && $n->material === null
+            && $n->systemMaterial === null && $n->webView === null && $n->movie === null && $n->quickLook === null
+            && !$n->selected && !$n->focusVisible && $n->text === null && $n->textGradient === null
+            && $n->draw === null && $n->drawOver === null && $n->drawObjects === null
+            && $n->dividers === null && !$n->debug
+            && $n->ghosts === [] && !$n->zOrdered && $n->pinned === null
+        ) {
+            // Children still inherit the theme and keep their own culling and memo boundaries.
+            $t = $n->theme ?? $t;
+            foreach ($n->kids as $k) {
+                if ($k->memo === 0) {
+                    self::paintNode($k, $list, $text, $t, $rt);
+                } else {
+                    self::paint($k, $list, $text, $t, $rt);
+                }
+            }
+            return;
+        }
         $opacity = $list->opacity();
         $dim = $n->disabled; // disabled, at half its opacity, and what is inside it with it
         if ($n->opacity < 1 || $n->poseFade > 0 || $dim) {

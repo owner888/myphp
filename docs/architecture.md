@@ -4,6 +4,14 @@ Companion to AGENTS.md: the reasoning behind its rules, with the numbers. Histor
 
 The planned real-device frame profiler is tracked in the [device performance handoff](device-performance-handoff.md): reuse existing phase timers and device logs, but do not mistake CPU submission for GPU presentation.
 
+## Painting layout-only containers
+
+A stack that contributes only geometry need not set and restore identical paint state or enter the full widget painter. Check the current node in `Painter::paintNode` after culling, material routing and effects, not a flag saved at build time: focus or decoration can change before a repaint. Require the same world map and ordinary child order. Pass down the theme and keep memo children on `paint` for recording and replay. Any new container drawing in `node` must also be considered in this check. Hit registration and layout are unchanged.
+
+Apple's [Layout protocol](https://developer.apple.com/documentation/swiftui/layout) describes measurement and placement, not the internal painter. The independent [OpenSwiftUI display list](https://github.com/OpenSwiftUIProject/OpenSwiftUI/blob/2dd4001af4f06f603495866b1bd52f851904becc/Sources/OpenSwiftUICore/Render/DisplayList/DisplayList.swift#L94-L101) omits empty items. More direct precedents are Flutter's `RenderProxyBoxMixin.paint` and Android's `View` dispatching children with `PFLAG_SKIP_DRAW`. None establishes how Apple's renderer implements this.
+
+In 322 headless two-column list frames, 51,872 of 61,340 container visits reaching the check passed through. Four alternating runs gave median paint times of 622 vs 593 µs (586 vs 548 µs with tracing JIT). Skipping only state changes did not give a consistent gain. Two macOS window sizes matched in screenshots and element trees. Headless timing does not measure Android presentation.
+
 ## Bounding shadow band refinement
 
 `Bands::plan` tries successively finer corner bands. With no outer boundary and the excluded rectangle strictly inside the horizontal clip, each nonempty band draws either its full width or both sides of the hole. Halving a band cannot draw less area for the same number of pieces: two full-width halves would cover the entire band. The hole's bounding rectangle overestimates the area that can be omitted. If omitting all of it would not pay for even one more piece, keep the best plan so far. Limit this comparison to integer areas with room for piece costs in the double's significand. Do not apply the bound when a side is clipped: a strip may disappear entirely. The clipped case in `bands` keeps six pieces but shades fewer rows on the second try.
