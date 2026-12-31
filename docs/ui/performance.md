@@ -135,6 +135,8 @@ A kept subtree is built again, not reused, when:
 
 In list rows, MyPHP can skip building a comparison key for a stack that is too small to reuse. Clip shapes and overlays can count as views too. This saves comparison work, not the first layout of a new row. No special grouping or app setting is needed.
 
+When a column has just one child in the normal flow, MyPHP can often place it without calculating how to share space among siblings. It still measures the current content. When profiling a scroll, compare layout time for frames that add rows and frames that only move existing rows separately.
+
 To keep frames cheap:
 
 - Split a page into closure children (`VStack()(fn() => …, fn() => …)`) along the state each part reads, so a change rebuilds only its part. The root closure should read little and build little.

@@ -4,6 +4,12 @@ Companion to AGENTS.md: the reasoning behind its rules, with the numbers. Histor
 
 The planned real-device frame profiler is tracked in the [device performance handoff](device-performance-handoff.md): reuse existing phase timers and device logs, but do not mistake CPU submission for GPU presentation.
 
+## Single-child column layout
+
+A two-column list took 18 single-child column arrangements on a typical moving frame and 35 when mounting a row. Each prepared arrays for distributing space among siblings. Pass the content box already computed by `arrange` to `arrangeFlex`. For a single in-flow child in a plain forward column, `natH` already includes padding and is the shrink floor. Keep the usual width and justification helpers and the order of floating-point operations when growing. The caller still handles absolute children and baselines. Scrolling, mirroring, reverse order, margins, offsets, image fitting and competing height rules take the general path. Do not copy geometry between rows.
+
+Four alternating headless runs on a 180-item list gave median layout times of 130 vs 116 µs on 37-node frames and 257 vs 233 µs on 81-node frames (111 vs 100 and 222 vs 197 µs with tracing JIT). Median whole-frame savings were smaller and tail times varied. A separate comparison across five simulated windows matched node geometry, sampled hit targets and drawing commands. Two macOS mobile-example window sizes produced identical screenshots and element trees. Android presentation and touch response still need device testing.
+
 ## Value keys for small stacks in list rows
 
 Building a full comparison key for a five- or seven-view group cannot help `renderKept`, which needs at least eight. In a retained list description those keys can stay in the weak map while their views remain alive. For small row stacks, count potential view occurrences without copying the values. Include arrays, modifiers and value objects. A wide stack, a complex child, a cached child or an exhausted scan budget falls back to the ordinary key. Counting direct children alone would miss clip shapes and overlays. Do not cache a negative answer: a parent can need the very same child as part of a larger key.
