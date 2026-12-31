@@ -24,6 +24,8 @@ On Android, the renderer can use a bounded GPU clear for the first visible opaqu
 
 On GPUs with `GL_EXT_color_buffer_float`, repeated pixel-aligned outer box shadows can reuse a full-resolution, single-channel float mask. The page is allocated on demand (up to 16 MiB per renderer). Each draw still applies its own color, opacity, cutout and clip. Unsupported devices and ineligible shapes draw normally. There is no application setting.
 
+The box edges must align with device pixels, but the three-sigma margin may be fractional. Only the mask allocation rounds outward; do not change the shadow radius for a particular screen density. For fully covered backgrounds, the renderer compares the snapped fill and clip in the same precision as the draw buffer. A visible strip as narrow as one pixel must remain visible.
+
 When touch scrolling hands off to inertia, unchanged lazy descriptions can survive the last finger movement and the first momentum delta. Android estimates release velocity from recent, continuous touch samples. Slowing down before lifting can stop the list without a long coast. Faster swipes travel farther, with a finite deceleration curve sampled at the display's actual frame times. The renderer reserves the next tick before drawing a continuing fling.
 
 A touch on a moving list stops the fling without opening the row under the finger. Keep dragging to reverse, or tap again to activate the row. A lift beyond the drag threshold can start a scroll even when no intermediate move was delivered. During a pan the active virtual list keeps prepared rows and can postpone building additional offscreen rows. Do not depend on an exact prefetch count.

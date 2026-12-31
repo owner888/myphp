@@ -628,15 +628,23 @@ final class DisplayList
      */
     private function occluder(int $i, float $x, float $y, float $w, float $h, float $radius, float $border): void
     {
-        $m =
-            $radius <= 0.0 && $border <= 0.0 && $this->pixels > 0
-                ? 0.0 // square, on whole pixels: it covers each of its pixels whole, so another fill of the same rect over it hides it (a page's background over the window's)
-                : (0.3 * $radius) + 0.5 + $border; // a rounded corner's curve stays outside the rect in by 0.29 of its radius
-        $c = $this->clip;
-        $x0 = max($x + $m, $c[0]);
-        $y0 = max($y + $m, $c[1]);
-        $x1 = min($x + $w - $m, $c[0] + $c[2]);
-        $y1 = min($y + $h - $m, $c[1] + $c[3]);
+        if ($radius <= 0.0 && $border <= 0.0 && $this->pixels > 0) {
+            // Compare snapped fills and their clips in the same float32 representation
+            // as cull(). A window edge in points can round up in the quad buffer.
+            $b = $this->buf;
+            $k = $i * 16;
+            $x0 = max($b[$k], $b[$k + 12]);
+            $y0 = max($b[$k + 1], $b[$k + 13]);
+            $x1 = min($b[$k] + $b[$k + 2], $b[$k + 12] + $b[$k + 14]);
+            $y1 = min($b[$k + 1] + $b[$k + 3], $b[$k + 13] + $b[$k + 15]);
+        } else {
+            $m = (0.3 * $radius) + 0.5 + $border; // rounded corners stay outside a rect inset by 0.29 of the radius
+            $c = $this->clip;
+            $x0 = max($x + $m, $c[0]);
+            $y0 = max($y + $m, $c[1]);
+            $x1 = min($x + $w - $m, $c[0] + $c[2]);
+            $y1 = min($y + $h - $m, $c[1] + $c[3]);
+        }
         if ($x1 > $x0 && $y1 > $y0) {
             $this->occluders[] = [$i, $x0, $y0, $x1, $y1];
         }

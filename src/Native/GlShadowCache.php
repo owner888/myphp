@@ -58,19 +58,29 @@ final class GlShadowCache
                 continue;
             }
             $sigma = $b[$k + 10];
-            $pad = 3 * $sigma * $scale;
-            if ($sigma <= 0 || round($pad) != $pad) {
+            if ($sigma <= 0) {
                 continue;
             }
-            // Test the stored float against the snapped coordinate, not a tolerance.
+            // Only the box is snapped. Its quad extends three sigma on each side.
+            // Round out the tile, never the blur. Match the vertex shader's float pad.
+            $edge = 3 * $sigma;
+            $snap[0] = $edge;
+            $snap[1] = $scale;
+            $snap[2] = $snap[0] * $snap[1];
+            $pad = (int) ceil($snap[2]);
+            if ($pad !== (int) ceil($edge * $scale)) {
+                continue;
+            }
+            // Reconstruct boxShadow()'s stored quad exactly, not within a tolerance.
             for ($j = 0; $j < 4; $j++) {
-                $snap[$j] = round($b[$k + $j] * $scale) / $scale;
+                $margin = $j < 2 ? $edge : -2 * $edge;
+                $snap[$j] = round(($b[$k + $j] + $margin) * $scale) / $scale - $margin;
                 if ($snap[$j] != $b[$k + $j]) {
                     continue 2;
                 }
             }
-            $w = (int) round($b[$k + 2] * $scale);
-            $h = (int) round($b[$k + 3] * $scale);
+            $w = (int) round(($b[$k + 2] - 2 * $edge) * $scale) + 2 * $pad;
+            $h = (int) round(($b[$k + 3] - 2 * $edge) * $scale) + 2 * $pad;
             if ($w <= 2 * $pad || $h <= 2 * $pad || $w > self::SIZE || $h > self::SIZE) {
                 continue;
             }

@@ -159,6 +159,12 @@ final class GlShader
             vR4 = x.rect; vB4 = x.color; vE4 = x.params; vG4 = x.clip;
             if (kind > 14.5) { vB4.xy -= i.rect.xy; }
         #ifdef SHADOW_ATLAS
+            // Only the atlas surrounds the snapped box with a whole-pixel margin.
+            // Keep the quad, hole and Gaussian at their original positions.
+            float margin = 3.0 * i.params.z * uScale;
+            float extra = ceil(margin) - margin;
+            vRect.xy = round(vRect.xy - extra);
+            vRect.z = extra;
             if (uBake) { gl_Position = vec4(corner * 2.0 - 1.0, 0.0, 1.0); }
         #endif
         } else {
@@ -630,7 +636,7 @@ final class GlShader
     #ifdef SHADOW_ATLAS
         // One full-precision sample per device pixel, before the moving cutout and tint.
         if (uBake) {
-            vec2 p = (gl_FragCoord.xy - uTile) / uScale;
+            vec2 p = (gl_FragCoord.xy - uTile - vRect.z) / uScale;
             float e = 3.0 * vUV.x;
             fragColor = vec4(boxShadow(p - e, 2.0 * vExtent - 2.0 * e, vUV.x, vR4));
             return;
@@ -641,7 +647,7 @@ final class GlShader
             discard;
         }
     #ifdef SHADOW_ATLAS
-        ivec2 pixel = ivec2(floor(pos - round(vRect.xy)));
+        ivec2 pixel = ivec2(floor(pos - vRect.xy));
         float a = texelFetch(uShadows, ivec2(uTile) + pixel, 0).r;
         if (vB4.z > 0.0 && vB4.w > 0.0) {
             vec4 r = vec4(vE4.x, vE4.z, vE4.w, vG4.x);
