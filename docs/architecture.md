@@ -4,6 +4,12 @@ Companion to AGENTS.md: the reasoning behind its rules, with the numbers. Histor
 
 The planned real-device frame profiler is tracked in the [device performance handoff](device-performance-handoff.md): reuse existing phase timers and device logs, but do not mistake CPU submission for GPU presentation.
 
+## GLES background clear at rounded window edges
+
+On Android, rounding a 1080-pixel window to whole points at 2.75× gives 393 points, or 1081 pixels after snapping. A normal quad is clipped by the viewport. Use the same intersection for the clear, clamping each dimension independently only after the existing opacity, alignment and clip guards. Never widen a smaller background. Eleven offline software GLES shader comparisons against the equivalent scissored clear matched byte for byte, including an exposed row and column. Device timings remain unmeasured.
+
+A separate lazy-list experiment kept the two or four most recently detached eligible rows during a touch scroll. Keeping the same view identity reduced rebuilding on short reversals but did not reduce the first mount of a new row on a continuous forward scroll. A different row can have different actions, text, images or state even if the tree shape matches. No offscreen node cache was retained.
+
 ## Fractional density: opaque fills and shadow margins
 
 Use the stored float32 rect and clip for both sides of snapped square-fill occlusion. A rounded-up window edge in the clip used to exceed the double-precision panel edge. Do not widen coverage with a global tolerance. On GLES the cache checks the underlying snapped box, not the three-sigma quad. Allocate ceil(3 × sigma × scale) pixels per side, subtract the spare margin at bake time and anchor sampling to the tile's integer origin. Keep the original quad, sigma and hole. The previous integral-padding restriction described below was conservative. Fallbacks include off-grid geometry, mismatched padding calculations and oversized masks. In offline GLSL ES 3.00 software rendering, all five background pairs matched; 77 of 90 shadow pairs matched the previous path byte-for-byte. The other 13 differed at 27 pixels total, at most one level per eight-bit channel. Existing integral-margin samples matched. These are synthetic scenes, not Android GPU results or performance evidence.

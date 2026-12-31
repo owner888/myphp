@@ -962,10 +962,12 @@ final class Gl
         $px[2] = $b[$k + 3] * $px[0];
         $w = (int) $px[1];
         $h = (int) $px[2];
-        if ($px[1] != $w || $px[2] != $h || $w <= 0 || $w > $pw || $h <= 0 || $h > $ph) {
+        if ($px[1] != $w || $px[2] != $h || $w <= 0 || $h <= 0 || $pw <= 0 || $ph <= 0) {
             return null;
         }
-        return [$i, $w, $h];
+        // The viewport clips an oversized quad. Match that intersection without
+        // expanding a smaller fill or passing a negative bottom to glScissor.
+        return [$i, min($w, $pw), min($h, $ph)];
     }
 
     /** @return list<array{int,int,int,int,int}> cached shadow runs in painter's order */

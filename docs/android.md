@@ -20,7 +20,7 @@ The Android runtime ships for `arm64-v8a` only. It does not support Android devi
 
 Once a touch drag is recognized as scrolling, the ongoing touches do not simulate mouse hover. This lets unchanged rows keep their existing layout and hit records without changing gesture thresholds, displacement, or control dragging. No app flag is required. Compare ordinary APKs on the device; see [Android system frame traces](cli.md#android-system-frame-traces) to inspect a development package.
 
-On Android, the renderer can use a bounded GPU clear for the first visible opaque, pixel-aligned rectangular background. It preserves uncovered edge pixels and falls back to normal drawing for masks, rounded corners, transparency and backdrop effects. No view changes are needed. Rebuild the APK so the GLES bridge and framework ship together.
+On Android, the renderer can use a bounded GPU clear for the first visible opaque, pixel-aligned rectangular background. If rounding the window size in points makes the fill larger than the render target, the clear stops at the target edges. A smaller fill leaves uncovered edge pixels intact. Masks, rounded corners, transparency and backdrop effects keep their normal drawing path. No view changes are needed. Rebuild the APK so the GLES bridge and framework ship together.
 
 On GPUs with `GL_EXT_color_buffer_float`, repeated pixel-aligned outer box shadows can reuse a full-resolution, single-channel float mask. The page is allocated on demand (up to 16 MiB per renderer). Each draw still applies its own color, opacity, cutout and clip. Unsupported devices and ineligible shapes draw normally. There is no application setting.
 
