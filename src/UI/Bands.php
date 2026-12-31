@@ -34,6 +34,32 @@ final class Bands
     private const MIN_ROWS = 8;
 
     /**
+     * Key for one shadow hole moving vertically. Keep horizontal clipping
+     * in window coordinates. The planner samples integer rows and span()
+     * only sees the inset edges and which half the row belongs to. Compute
+     * those edges in the original order, BEFORE subtracting the origin:
+     * translating the hole first can move an edge across an integer.
+     * @param array{0: array, 1: array} $hole
+     */
+    public static function shadowKey(float $x0, float $y0, float $x1, float $y1, array $hole): ?string
+    {
+        [[$x, $y, $w, $h], $r] = $hole;
+        $top = floor($y0);
+        $bottom = ceil($y1);
+        // Stay within exact integer rows of a float32 quad. Subtracting
+        // a nonnegative integer no greater than either edge is exact.
+        if ($top < 0 || $bottom > (1 << 24) || $y < $top || $y + $h > $bottom || $h < 2 * self::MARGIN) {
+            return null;
+        }
+        return pack(
+            'd*',
+            floor($x0), ceil($x1), $bottom - $top, $x, $w,
+            ($y + self::MARGIN) - $top, ($y + $h - self::MARGIN) - $top, ceil($y + $h / 2) - $top,
+            ...$r,
+        );
+    }
+
+    /**
      * The columns that rounded rect $s, grown by $t (shrunk when negative),
      * covers at row $y, or null for none.
      * @param array{0: array{0: float, 1: float, 2: float, 3: float}, 1: array{0: float, 1: float, 2: float, 3: float}} $s the rect (x, y, w, h) and its radii

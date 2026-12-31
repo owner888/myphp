@@ -4,6 +4,12 @@ Companion to AGENTS.md: the reasoning behind its rules, with the numbers. Histor
 
 The planned real-device frame profiler is tracked in the [device performance handoff](device-performance-handoff.md): reuse existing phase timers and device logs, but do not mistake CPU submission for GPU presentation.
 
+## Shadow partitions across vertical moves
+
+Retaining an entire moving row would also retain glyph positions and viewport cuts. Instead, keep the existing fully visible shadow shortcut and reuse just the integer partition of other outer shadows. The rounded horizontal bounds stay absolute. For a single hole, `Bands::span` needs the inset top and bottom and the first integer row of the lower half. Calculate these in window coordinates before subtracting the integer origin. A key based on local y and height alone changed a corner span at scale 1.25 after a 384-point move (`bands` regression). The current quad and fractional clip still determine every emitted piece.
+
+Per display list, evict the oldest of 64 entries on insertion and skip storing plans over 16 pieces. In a two-column fixture, 32 entries lost hits and doubling 64 gave little further benefit. Rotating two lists as in `Gl` increased sampled PHP heap by about 302 KiB with tracing JIT. A diagnostic run at simulated scale 2.75 reduced planning calls from 3,632 to 1,812 in 322 frames. Eight alternating macOS CoreText runs gave median paint of 683 vs 650 µs and median headless frame time of 1,463 vs 1,430 µs. Paint P99 rose from 936 to 1,024 µs, and median time for the first ten frames from 2,108 to 2,142 µs. This is a steady scrolling optimization, not a startup or Android presentation result.
+
 ## Reading direction of moving labels
 
 A retained plain label was converting the same UTF-8 line to code points to find its first strong character on every scroll delta. Keep one direction result on the node, keyed by the **displayed** non-ASCII string, not the source: cutting the head can change which script comes first. Recheck malformed input because the substitution character can change. Explicit direction and alignment still take precedence. Never keep the old width, clip, glyph coordinates or atlas slots here. A per-display-list dictionary lost reuse across frames.

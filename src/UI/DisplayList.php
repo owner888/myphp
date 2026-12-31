@@ -101,6 +101,13 @@ final class DisplayList
     private array $occluders = [];
     /** Last fully visible outer shadow: the bounds and hole in local points, and their band plan. */
     private ?array $shadowShape = null, $shadowBands = null;
+
+    // One display list keeps a bounded set of common vertical phases.
+    // At most 1,024 pieces; a more complex shadow still draws in full detail.
+    private const ROW_PLANS = 64;
+    private const PLAN_PIECES = 16;
+    /** @var array<string, array{float, list<array>}> original top and pieces in window coordinates */
+    private array $rowBands = [];
     /** How many quads the last cull() left out. */
     public int $culled = 0;
 
@@ -1005,7 +1012,26 @@ final class DisplayList
             }
             $pieces = $this->shadowBands;
         } else {
-            $pieces = Bands::plan([$x0, $y0, $x1, $y1], $outer, $holes);
+            // At fractional scales, or with a clipped side, reuse only the
+            // integer partition. The loop below still clips today's quad.
+            $key = $slots === 2 && $outer === null && count($holes) === 1
+                ? Bands::shadowKey($x0, $y0, $x1, $y1, $holes[0])
+                : null;
+            if ($key !== null && isset($this->rowBands[$key])) {
+                [$base, $pieces] = $this->rowBands[$key];
+                $dy = floor($y0) - $base;
+                if (($counts = FrameCounters::$painting) !== null) {
+                    $counts->shadowPlansReused++;
+                }
+            } else {
+                $pieces = Bands::plan([$x0, $y0, $x1, $y1], $outer, $holes);
+                if ($key !== null && $pieces !== null && count($pieces) <= self::PLAN_PIECES) {
+                    if (count($this->rowBands) >= self::ROW_PLANS) {
+                        unset($this->rowBands[array_key_first($this->rowBands)]);
+                    }
+                    $this->rowBands[$key] = [floor($y0), $pieces];
+                }
+            }
         }
         if ($pieces === null) {
             return;
