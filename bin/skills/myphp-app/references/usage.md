@@ -168,6 +168,10 @@ Use `Text('Title')->lineLimit(1)->minimumScaleFactor(0.6)->kerning(1)` to shrink
 
 `Markdown('已知$x^2=4$，求$\sqrt{4}$。')` handles common inline and display TeX natively. Use single-quoted PHP strings or nowdocs for math. Fractions, roots, indices, common operators, functions and Greek letters need no hooks. Unsupported commands remain source; custom `inlineMath` and `math` are closures, not booleans.
 
+## Chromium image context menu
+
+Do not implement **Copy Image** in PHP or inject a clipboard script. On the macOS Chromium preview the native context menu already writes the image to the system pasteboard on explicit selection, independently of **Copy Image Address**. Rebuild the bundle for native host changes; verify an actual bitmap with a synthetic image in a real window.
+
 ## Verification discipline
 
 Inspect relevant files and exact APIs once, then implement the requested behavior. Verify analyze, real headless interactions and native screenshot after edits. Test normal and invalid actions, public API contracts, state changes outside the UI, empty/dynamic data and selection, not just the initial screenshot. Fix a specific observed failure and repeat affected checks. Once the acceptance criteria and all required checks pass, report actual evidence rather than adding speculative changes. A successful compile, model claim or headless test alone is not device verification.

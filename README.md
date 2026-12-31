@@ -128,7 +128,7 @@ Pass only `value:` to `->draggable()` to keep a drag inside one window. On touch
 
 For [local drag and drop](docs/ui/drag-and-drop.md), use local coordinates to track scrolling under a stationary touch. Cancellation is not a drop.
 
-The optional Chromium engine is currently an experimental macOS arm64 restricted preview (`WebEngine::Chromium`, local fixtures by default and explicit HTTP(S) mode), not a complete browser or production release. Opt in with `"chromium": true` for an ad-hoc macOS arm64 static bundle; `myphp run -d macos` builds and runs it. System WebViews remain the default. See [WebView](docs/ui/web-view.md) and the [browser roadmap](https://github.com/owner888/myphp/blob/main/docs/browser-roadmap.md).
+The optional Chromium engine is currently an experimental macOS arm64 restricted preview (`WebEngine::Chromium`, local fixtures by default and explicit HTTP(S) mode), not a complete browser or production release. Opt in with `"chromium": true` for an ad-hoc macOS arm64 static bundle; `myphp run -d macos` builds and runs it. Its native context menu can copy an image itself, not just its address. System WebViews remain the default. See [WebView](docs/ui/web-view.md) and the [browser roadmap](https://github.com/owner888/myphp/blob/main/docs/browser-roadmap.md).
 
 Android supports rectangularly clipped embedded system web views with activity lifecycle and keyboard focus handling, and an HTML-only main window for inline HTML or HTTP(S) pages (`examples/html-window`, no PHP IPC in this mode). Native PCM sound uses AAudio and the same PHP mixer as the desktop and iOS. See [Android](docs/android.md) and [Audio](docs/audio.md).
 
@@ -602,7 +602,7 @@ App::run();
 
 iOS 和 iPadOS 的 [WebKit 隔离预览](docs/mobile.md#embedded-wkwebview-on-ios-and-ipados) 不注册应用桥接，使用独立的临时存储，刷新提交前停止可保留原页面，无基址隔离 HTML 的链接在原生层同步拦截。需要使用配套启动器重新打包，尚未验收外部网站浏览。
 
-可选 Chromium 内核目前仅为 macOS arm64 实验性受限预览（`WebEngine::Chromium`，默认本地 fixture、显式 HTTP(S) 模式），尚不是完整浏览器或生产发行能力。`myphp.json` 设置 `"chromium": true` 显式启用 macOS arm64 ad-hoc 静态打包，`myphp run -d macos` 构建运行，系统 WebView 仍为默认。见 [WebView](docs/ui/web-view.md) 与[浏览器路线图](https://github.com/owner888/myphp/blob/main/docs/browser-roadmap.md)。
+可选 Chromium 内核目前仅为 macOS arm64 实验性受限预览（`WebEngine::Chromium`，默认本地 fixture、显式 HTTP(S) 模式），尚不是完整浏览器或生产发行能力。`myphp.json` 设置 `"chromium": true` 显式启用 macOS arm64 ad-hoc 静态打包，`myphp run -d macos` 构建运行，原生右键菜单可分别复制图片本身和图片地址。系统 WebView 仍为默认。见 [WebView](docs/ui/web-view.md) 与[浏览器路线图](https://github.com/owner888/myphp/blob/main/docs/browser-roadmap.md)。
 
 Android 支持按可见矩形裁剪、同步 Activity 生命周期及键盘焦点的内嵌系统 WebView，也支持内联 HTML 或 HTTP(S) 网页的独占主窗口（`examples/html-window`，该模式暂不开放 PHP IPC）。原生 PCM 音频通过 AAudio 复用与桌面、iOS 相同的 PHP 混音器。参见 [Android](docs/android.md) 和 [Audio](docs/audio.md)。
 

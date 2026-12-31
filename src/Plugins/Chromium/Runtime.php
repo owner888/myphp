@@ -240,6 +240,7 @@ final class Runtime
         'pageSaveLinkAs',
         'pageOpenImageInNewTab',
         'pageSaveImageAs',
+        'pageCopyImage',
         'pageCopyImageAddress',
         'pageOpenVideoInNewTab',
         'pageSaveVideoAs',

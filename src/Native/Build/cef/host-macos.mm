@@ -22,6 +22,7 @@
 #include <unordered_set>
 #include <vector>
 #include "include/cef_application_mac.h"
+#include "include/cef_command_ids.h"
 #include "include/capi/cef_app_capi.h"
 #include "include/capi/cef_browser_capi.h"
 #include "include/capi/cef_client_capi.h"
@@ -161,6 +162,8 @@ struct PageState {
     std::unique_ptr<NativeFileSelection> fileSelection;
     std::atomic<bool> downloadRequests{false}; // also read by the IO-thread policy
     std::string approvedDownloadURL; // one explicit user request, consumed once
+    uint64_t pendingMenuImageCopy = 0;
+    NSInteger menuImagePasteboardChange = 0;
     std::unordered_map<uint32_t, NativeDownload> downloads;
     bool faviconRequests = false, faviconBusy = false;
     uint64_t faviconRevision = 0;
@@ -1038,8 +1041,9 @@ cef_load_handler_t* loadHandler(cef_client_t* client) {
         release(source);
     };
     handler->on_load_start = [](cef_load_handler_t* self, cef_browser_t* source, cef_frame_t* frame, cef_transition_type_t transition) {
+        auto& page = Ref<cef_load_handler_t>::fromApi(self)->page;
+        page->pendingMenuImageCopy = 0;
         if (frame->is_main(frame)) {
-            auto& page = Ref<cef_load_handler_t>::fromApi(self)->page;
             cancelPermission(page);
             cancelFileSelection(page);
             page->findRequest = 0; // old document's pending search is no longer current
@@ -1204,6 +1208,7 @@ cef_request_handler_t* requestHandler(cef_client_t* client) {
     handler->on_render_process_terminated = [](cef_request_handler_t* self, cef_browser_t* source, cef_termination_status_t status, int code, const cef_string_t*) {
         // The page's process ended while it showed: it shows nothing until it loads again. What it asked goes with it.
         auto page = Ref<cef_request_handler_t>::fromApi(self)->page;
+        page->pendingMenuImageCopy = 0;
         cancelPermission(page); cancelFileSelection(page);
         page->post({Gone, code, 0, {}, terminationReason(status)});
         release(source);
@@ -1221,13 +1226,13 @@ cef_request_handler_t* requestHandler(cef_client_t* client) {
 // The system renders this menu. Build only supported actions from CEF's
 // validated hit-test snapshot; never pass renderer menu objects to PHP.
 enum ContextCommand { OpenLink = MENU_ID_USER_FIRST, CopyLink, OpenImage, CopyImageAddress, CopyPageAddress, SaveLink, InspectElement,
-    SaveImage, OpenMedia, SaveMedia, CopyMediaAddress };
+    SaveImage, OpenMedia, SaveMedia, CopyMediaAddress, CopyImage };
 // The menu's words, in this order, as the app's language says them (myphp_cef_set_menu_labels, MyPHP's L10n); English until then.
-enum MenuLabel { LOpenLink, LCopyLink, LSaveLink, LOpenImage, LSaveImage, LCopyImage, LOpenVideo, LSaveVideo, LCopyVideo,
+enum MenuLabel { LOpenLink, LCopyLink, LSaveLink, LOpenImage, LSaveImage, LCopyImage, LCopyImageAddress, LOpenVideo, LSaveVideo, LCopyVideo,
     LOpenAudio, LSaveAudio, LCopyAudio, LUndo, LRedo, LCut, LCopy, LPaste, LDelete, LSelectAll, LBack, LForward, LReload, LStop,
     LCopyPage, LInspect, MenuLabelCount };
 std::vector<std::string> menuLabels = {"Open Link in New Tab", "Copy Link Address", "Save Link As…", "Open Image in New Tab",
-    "Save Image As…", "Copy Image Address", "Open Video in New Tab", "Save Video As…", "Copy Video Address", "Open Audio in New Tab",
+    "Save Image As…", "Copy Image", "Copy Image Address", "Open Video in New Tab", "Save Video As…", "Copy Video Address", "Open Audio in New Tab",
     "Save Audio As…", "Copy Audio Address", "Undo", "Redo", "Cut", "Copy", "Paste", "Delete", "Select All", "Back", "Forward",
     "Reload Page", "Stop Loading", "Copy Page Address", "Inspect Element"};
 std::string contextString(cef_string_userfree_t value) {
@@ -1249,11 +1254,63 @@ void copyMenuAddress(const std::string& url) {
     [board clearContents];
     [board setString:value forType:NSPasteboardTypeString];
 }
+bool canCopyMenuImage(cef_context_menu_params_t* params) {
+    return params->get_media_type(params) == CM_MEDIATYPE_IMAGE && params->has_image_contents(params);
+}
+bool canLoadMenuImage(const std::string& url, bool main) {
+    return menuURL(url) || (url.size() <= 4 * 1024 * 1024 && url.rfind("data:image/", 0) == 0)
+        || (main && remoteEnabled && url.rfind("blob:", 0) == 0);
+}
+uint64_t newestMenuImageCopy = 0; // CEF UI thread, shared by all pages writing to the same pasteboard
+// The macOS native child uses Alloy, which has no Copy Image command. Fetch through this browser's
+// renderer and cache, not PHP or a global downloader. Unlike Chromium's hit-test copy, this may reload the resource.
+void copyMenuImage(const std::shared_ptr<PageState>& page, cef_browser_t* browser, const std::string& url) {
+    auto* host = browser->get_host(browser);
+    if (!host) return;
+    page->pendingMenuImageCopy = ++newestMenuImageCopy;
+    page->menuImagePasteboardChange = NSPasteboard.generalPasteboard.changeCount;
+    auto* callback = Ref<cef_download_image_callback_t>::make(page);
+    Ref<cef_download_image_callback_t>::fromApi(callback)->generation = page->pendingMenuImageCopy;
+    callback->on_download_image_finished = [](cef_download_image_callback_t* self, const cef_string_t*, int status, cef_image_t* image) {
+        auto* ref = Ref<cef_download_image_callback_t>::fromApi(self);
+        auto& page = ref->page;
+        if (ref->generation == page->pendingMenuImageCopy) {
+            page->pendingMenuImageCopy = 0;
+            NSPasteboard* board = NSPasteboard.generalPasteboard;
+            if (image && (status == 0 || (status >= 200 && status < 300)) && !page->closing && !page->closed
+                && page->parent.window && !page->parent.hiddenOrHasHiddenAncestor
+                && ref->generation == newestMenuImageCopy && page->menuImagePasteboardChange == board.changeCount) {
+                float scale = 0; int width = 0, height = 0;
+                if (image->get_representation_info(image, 1.0f, &scale, &width, &height) && width > 0 && height > 0
+                    && width <= 8192 && height <= 8192 && static_cast<int64_t>(width) * height <= 32 * 1024 * 1024) {
+                    auto* png = image->get_as_png(image, scale, 1, &width, &height);
+                    if (png) {
+                        const auto size = png->get_size(png);
+                        if (size > 0 && size <= 64 * 1024 * 1024) {
+                            NSMutableData* data = [NSMutableData dataWithLength:size];
+                            if (data && png->get_data(png, data.mutableBytes, size, 0) == size
+                                && page->menuImagePasteboardChange == board.changeCount) {
+                                [board clearContents];
+                                [board setData:data forType:NSPasteboardTypePNG];
+                            }
+                        }
+                        release(png);
+                    }
+                }
+            }
+        }
+        release(image);
+    };
+    String address(url.c_str());
+    host->download_image(host, &address.value, 0, 0, 0, callback); // no favicon rules, resizing or cache bypass
+    release(host);
+}
 cef_context_menu_handler_t* contextMenuHandler(cef_client_t* client) {
     auto* handler = Ref<cef_context_menu_handler_t>::make(Ref<cef_client_t>::fromApi(client)->page);
     handler->on_before_context_menu = [](cef_context_menu_handler_t* self, cef_browser_t* source, cef_frame_t* frame,
         cef_context_menu_params_t* params, cef_menu_model_t* model) {
         auto& page = Ref<cef_context_menu_handler_t>::fromApi(self)->page;
+        const bool nativeImageCopy = model->get_index_of(model, IDC_CONTENT_CONTEXT_COPYIMAGE) >= 0;
         model->clear(model); // deny unsupported built-ins and renderer custom commands
         if (!page->closing && !page->closed) {
             const auto types = params->get_type_flags(params);
@@ -1275,11 +1332,15 @@ cef_context_menu_handler_t* contextMenuHandler(cef_client_t* client) {
                 menuItem(model, CopyLink, LCopyLink);
                 if (saves) menuItem(model, SaveLink, LSaveLink);
             }
-            if (menuURL(image)) {
+            const bool imageURL = menuURL(image), loadableImage = canLoadMenuImage(image, main);
+            if (imageURL || nativeImageCopy || loadableImage) {
                 separate();
-                if (main && page->tabRequests) menuItem(model, OpenImage, LOpenImage);
-                if (saves) menuItem(model, SaveImage, LSaveImage);
-                menuItem(model, CopyImageAddress, LCopyImage);
+                if (imageURL && main && page->tabRequests) menuItem(model, OpenImage, LOpenImage);
+                if (imageURL && saves) menuItem(model, SaveImage, LSaveImage);
+                if (nativeImageCopy || loadableImage) {
+                    menuItem(model, nativeImageCopy ? IDC_CONTENT_CONTEXT_COPYIMAGE : CopyImage, LCopyImage, canCopyMenuImage(params));
+                }
+                if (imageURL) menuItem(model, CopyImageAddress, LCopyImageAddress);
             }
             if (menuURL(media)) {
                 separate();
@@ -1344,6 +1405,13 @@ cef_context_menu_handler_t* contextMenuHandler(cef_client_t* client) {
                 case OpenMedia: if (media(params)) open(contextString(params->get_source_url(params))); break;
                 case SaveMedia: if (media(params)) save(contextString(params->get_source_url(params))); break;
                 case CopyMediaAddress: if (media(params)) copyMenuAddress(contextString(params->get_source_url(params))); break;
+                case CopyImage: {
+                    if (frame && frame->is_valid(frame) && canCopyMenuImage(params)) {
+                        auto url = contextString(params->get_source_url(params));
+                        if (canLoadMenuImage(url, frame->is_main(frame))) copyMenuImage(page, source, url);
+                    }
+                    break;
+                }
                 case CopyImageAddress: if (params->get_media_type(params) == CM_MEDIATYPE_IMAGE) copyMenuAddress(contextString(params->get_source_url(params))); break;
                 case CopyPageAddress: copyMenuAddress(contextString(params->get_page_url(params))); break;
                 case MENU_ID_BACK: if (source->can_go_back(source)) source->go_back(source); break;
@@ -1368,8 +1436,12 @@ cef_context_menu_handler_t* contextMenuHandler(cef_client_t* client) {
                 }
             }
         }
+        // Chromium copies the hit-tested image from its owning render frame, not from a new URL request.
+        const bool nativeImageCopy = command == IDC_CONTENT_CONTEXT_COPYIMAGE && !page->closing && !page->closed
+            && frame && frame->is_valid(frame) && canCopyMenuImage(params);
+        if (nativeImageCopy) ++newestMenuImageCopy;
         release(params); release(frame); release(source);
-        return 1; // consume every command; never fall through to unsupported Chromium actions
+        return nativeImageCopy ? 0 : 1; // never fall through to unsupported Chromium actions
     };
     return handler;
 }
