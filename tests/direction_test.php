@@ -230,6 +230,51 @@ for ($i = 0; $i < $list->n; $i++) {
 }
 same([286.0, 293.0], $glyphs, 'right to left, a line starts at the right');
 
+// Repaint one retained line: only its reading direction can be reused,
+// not the old position, width, alignment or the direction before truncation.
+$h = new Headless(static function (Context $c): void {
+    $c->text('12中文אב')->singleLine()->label('line');
+});
+$h->frame();
+$line = $h->byLabel('line');
+$paintLine = static function () use ($h): array {
+    $h->metrics->painted = [];
+    $h->paint();
+    [[$shown, , $x]] = $h->metrics->painted;
+    return [$shown, $x];
+};
+$line->x = 1.25;
+$line->w = 24.0;
+same(['12…', 1.25], $paintLine(), 'neutral tail starts at the left');
+$line->truncation = 'head';
+same(['…אב', 4.25], $paintLine(), 'same source and width, first strong character now Hebrew');
+$line->x += 0.375;
+$line->w += 1;
+same(['…אב', 5.625], $paintLine(), 'same visible suffix uses fresh geometry');
+$line->w = 64;
+same(['12中文אב', 1.625], $paintLine(), 'full line starts with a Chinese letter after digits');
+$line->text = '12אב中文';
+same(['12אב中文', 23.625], $paintLine(), 'same length, different direction');
+$line->text = 'test';
+same(['test', 1.625], $paintLine(), 'ASCII after a right-to-left label');
+$line->rtl = true;
+same(['test', 37.625], $paintLine(), 'explicit right-to-left layout still wins');
+$line->rtl = false;
+$line->text = 'عرب';
+same(['عرب', 44.625], $paintLine(), 'Arabic starts on the right');
+$line->textAlign(Node::CENTER);
+same(['عرب', 1.625], $paintLine(), 'center alignment bypasses start alignment on repaint');
+
+$substitute = mb_substitute_character();
+try {
+    mb_substitute_character(0x05D0);
+    check($line->readsRTL("\xff"), 'invalid input replaced with a Hebrew letter');
+    mb_substitute_character(0x41);
+    check(!$line->readsRTL("\xff"), 'invalid input rechecked after changing the substitution');
+} finally {
+    mb_substitute_character($substitute);
+}
+
 // Controls: the arrows go along the line, from the right.
 $val = 2;
 $h = new Headless(

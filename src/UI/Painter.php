@@ -1877,11 +1877,7 @@ final class Painter
                 $n->kind === Node::TEXT
                 && $tsAlign !== Node::CENTER
                 && $tsAlign !== Node::END
-                && (
-                    $n->rtl
-                    || !mb_check_encoding($shown, 'ASCII')
-                    && \MyPHP\Text\System::isRTL(\MyPHP\Text\System::runes($shown), false)
-                )
+                && ($n->rtl || $n->readsRTL($shown))
             ) {
                 [$tw] = $text->measure($shown, $n->fontSize, $n->style);
                 $x += max(0.0, $room - $tw); // right to left, a line starts at the right of its box; so does one that reads right to left (Arabic, Hebrew), as its paragraph's start

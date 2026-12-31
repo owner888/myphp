@@ -4,6 +4,12 @@ Companion to AGENTS.md: the reasoning behind its rules, with the numbers. Histor
 
 The planned real-device frame profiler is tracked in the [device performance handoff](device-performance-handoff.md): reuse existing phase timers and device logs, but do not mistake CPU submission for GPU presentation.
 
+## Reading direction of moving labels
+
+A retained plain label was converting the same UTF-8 line to code points to find its first strong character on every scroll delta. Keep one direction result on the node, keyed by the **displayed** non-ASCII string, not the source: cutting the head can change which script comes first. Recheck malformed input because the substitution character can change. Explicit direction and alignment still take precedence. Never keep the old width, clip, glyph coordinates or atlas slots here. A per-display-list dictionary lost reuse across frames.
+
+In a two-column scrolling fixture with longer Chinese titles, a diagnostic pass including warmup reused 11,661 of 12,447 non-ASCII direction checks. Eight alternating 322-frame runs with tracing JIT and macOS CoreText matched drawing commands. Median paint fell from 708 to 686 µs and median headless frame time from 1,499 to 1,472 µs. With fixed-width test glyphs the paint gain was smaller and overall timing varied: the initial four JIT runs went from 1,326 to 1,342 µs, the eight-run repeat from 1,337 to 1,330 µs. No claim about device frame pacing.
+
 ## Painting layout-only containers
 
 A stack that contributes only geometry need not set and restore identical paint state or enter the full widget painter. Check the current node in `Painter::paintNode` after culling, material routing and effects, not a flag saved at build time: focus or decoration can change before a repaint. Require the same world map and ordinary child order. Pass down the theme and keep memo children on `paint` for recording and replay. Any new container drawing in `node` must also be considered in this check. Hit registration and layout are unchanged.

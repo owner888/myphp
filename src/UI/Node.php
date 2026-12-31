@@ -1966,6 +1966,28 @@ final class Node
     /** Whether a line may break in the node's text, once known (wrapsAtWidth). */
     private ?bool $breaks = null;
 
+    private ?string $directionText = null;
+    private bool $textRTL = false;
+
+    /** @internal Direction of the displayed line, not the layout direction or the uncut label. */
+    public function readsRTL(string $shown): bool
+    {
+        if ($this->directionText === $shown) {
+            return $this->textRTL;
+        }
+        if (mb_check_encoding($shown, 'ASCII')) {
+            return false;
+        }
+        $rtl = \MyPHP\Text\System::isRTL(\MyPHP\Text\System::runes($shown), false);
+        // A retained label may move every frame. Only keep the last valid
+        // line: conversion of malformed input depends on mbstring settings.
+        if (mb_check_encoding($shown, 'UTF-8')) {
+            $this->directionText = $shown;
+            $this->textRTL = $rtl;
+        }
+        return $rtl;
+    }
+
     /** The width of the widest part of the text no line breaks in (CSS's min-content): laid out by the text system at no width. */
     public function minContentWidth(): float
     {
