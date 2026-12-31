@@ -137,8 +137,10 @@ if (!in_array(PHP_OS_FAMILY, ['Darwin', 'Linux'], true) || !shell_exec('command 
             // The first tap inside the moving list stops it. A fresh one may click.
             [$x, $y] = $h->middle($h->byText('Row 3'));
             $touch(Android::ACTION_DOWN, $x, $y, 240);
+            check($h->rt->movedTouchScroll !== null && $h->rt->heldTouchScroll === $h->rt->movedTouchScroll, 'hold the stopped container');
             $h->frame(1);
             $touch(Android::ACTION_UP, $x, $y, 256);
+            same(null, $h->rt->heldTouchScroll, 'lifting ends the hold');
             $h->frame(2);
             same(1, $state->taps, 'catching inertia does not click a passing row');
             $touch(Android::ACTION_DOWN, $x, $y, 260);
@@ -153,11 +155,25 @@ if (!in_array(PHP_OS_FAMILY, ['Darwin', 'Linux'], true) || !shell_exec('command 
             check(!$h->rt->catchesScroll($x, $y, -999), 'a target outside the list is not intercepted');
             $touch(Android::ACTION_DOWN, $x, $y, 284);
             $touch(Android::ACTION_MOVE, $x, $y + 15, 292);
+            same(null, $h->rt->heldTouchScroll, 'reversing ends the hold before the next tick');
             same(['scroll'], array_column($h->input->events, 0), 'a stopping finger can immediately reverse');
             same(9.0, $h->input->events[0][4], 'reverse pan consumes only one slop');
             $touch(Android::ACTION_UP, $x, $y + 15, 296);
             $h->frame(2);
             same(2, $state->taps, 'catch then reverse never clicks');
+
+            foreach (['cancel', 'pause'] as $reason) {
+                $active->setValue($phone, $fling);
+                $touch(Android::ACTION_DOWN, $x, $y, 298);
+                check($h->rt->heldTouchScroll !== null, "hold before $reason");
+                if ($reason === 'pause') {
+                    $phone->onPause();
+                    $phone->onResume();
+                } else {
+                    $touch(Android::ACTION_CANCEL, $x, $y, 299);
+                }
+                same(null, $h->rt->heldTouchScroll, "$reason ends the hold");
+            }
 
             // The down and both moves can all arrive before the display tick.
             $touch(Android::ACTION_DOWN, 80, 140, 300);

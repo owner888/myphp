@@ -4,6 +4,12 @@ Companion to AGENTS.md: the reasoning behind its rules, with the numbers. Histor
 
 The planned real-device frame profiler is tracked in the [device performance handoff](device-performance-handoff.md): reuse existing phase timers and device logs, but do not mistake CPU submission for GPU presentation.
 
+## Holding a flinging list on Android
+
+A touch that stops inertia does not press a button or deliver a scroll delta. That used to restore the full half-viewport margin and rebuild stationary records together. In a headless two-column list, 37 regular nodes plus two offscreen rows of 44 nodes made 125. Deferring all new rows moved work into the next drag. Instead, while held, keep the viewport and normal pan lookahead covered, allowing the prepared frontier to advance one more row per build. Do not request frames just to prefetch. For unchanged direct children with a moving record, refresh the hit geometry under the existing clip and replay the registrations. Do not report displacement or replay old screen-space quads. A new pan, lift, cancellation or pause ends the hold.
+
+Four alternating runs per scenario used the Android recognizer and fling curve with simulated input, a headless display and a 2.75 scale. Of 288 stops per version (continuing, sometimes reversing, or waiting three ticks), 108 previously built 125 nodes; none did after the change. Median stop frame time fell from 2.410 to 1.864 ms on the host. The second row can now be built on a later tick. Across 4,492 frame pairs including uninterrupted scrolls, visible row geometry, display-list bytes and transforms matched. These are not device presentation times. The cost of mounting an unseen row on a continuous forward scroll remains.
+
 ## GLES background clear at rounded window edges
 
 On Android, rounding a 1080-pixel window to whole points at 2.75× gives 393 points, or 1081 pixels after snapping. A normal quad is clipped by the viewport. Use the same intersection for the clear, clamping each dimension independently only after the existing opacity, alignment and clip guards. Never widen a smaller background. Eleven offline software GLES shader comparisons against the equivalent scissored clear matched byte for byte, including an exposed row and column. Device timings remain unmeasured.

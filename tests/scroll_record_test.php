@@ -66,6 +66,46 @@ foreach ([12.5, 40, 100, 130, -130, -100, -40, -12.5, 0, 0] as $step => $delta) 
 check($scrolling->rt->frameCounters->quadsReplayed > 0, 'stationary quads replay again after a scroll');
 check($top === $scrolling->byText('top 0'), 'original row retained throughout');
 
+// Compare a stationary fling catch with a freshly recorded lazy list.
+$heldScene = static function (): Headless {
+    $rows = [];
+    foreach (range(0, 19) as $i) {
+        $rows[] = Button("held $i", action: static fn() => null)->frame(width: 180, height: 44);
+    }
+    $body = static fn() => ScrollView()(LazyVStack(spacing: 0)(...$rows));
+    $h = new Headless(static fn() => VStack()($body), 200, 240);
+    $h->rt->touch = $h->rt->touchMode = $h->paints = true;
+    $h->theme = Theme::phone(false);
+    $h->frame(3);
+    $h->rt->cancelTouchPress();
+    $h->input->push(['scroll', 90, 110, 0, -51.5, true, true]);
+    $h->frame(1);
+    $h->rt->heldTouchScroll = $h->rt->movedTouchScroll;
+    return $h;
+};
+$held = $heldScene();
+$fresh = $heldScene();
+check(count($moving($held)) > 0, 'moving lazy rows before the stop');
+foreach (['stop', 'hold', 'release'] as $stage) {
+    $forceRecord($fresh);
+    foreach ([$held, $fresh] as $h) {
+        if ($stage === 'release') {
+            $h->rt->heldTouchScroll = null;
+        }
+        $h->rt->frameCounters = new FrameCounters();
+        $h->frame(1);
+    }
+    same($stage !== 'release', count($moving($held)) > 0, "$stage: only keep moving records while held");
+    same(0, $held->rt->frameCounters->movedNodes, "$stage: no phantom movement");
+    foreach ($props as $name) {
+        $prop = new \ReflectionProperty(Runtime::class, $name);
+        check($prop->getValue($fresh->rt) === $prop->getValue($held->rt), "$stage: $name matches full record");
+    }
+    $a = $fresh->painted();
+    $b = $held->painted();
+    check($a->copyOut(0, $a->n) === $b->copyOut(0, $b->n) && $a->transformBytes() === $b->transformBytes(), "$stage: same paint");
+}
+
 // An outer row may contain retained groups which later outlive the
 // enclosing record. Keep each group's visible area, not the parent's.
 $selection = (object) ['picked' => null];

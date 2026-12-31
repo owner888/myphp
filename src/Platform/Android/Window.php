@@ -352,6 +352,9 @@ final class Window implements Platform\Window
     {
         $this->paused = true;
         $this->fling = null;
+        if (isset($this->w->runtime)) {
+            $this->w->runtime->heldTouchScroll = null;
+        }
         Logger::verbose('Window paused', 'android');
     }
 
@@ -694,6 +697,9 @@ final class Window implements Platform\Window
         $input->mods = 0;
         if ($this->w->runtime !== null) {
             $this->w->runtime->touchMode = true;
+            if ($action !== Android::ACTION_MOVE) {
+                $this->w->runtime->heldTouchScroll = null;
+            }
         }
 
         switch ($action) {
@@ -716,6 +722,7 @@ final class Window implements Platform\Window
                 $this->touchStopsFling = $interrupted && $rt?->catchesScroll($ptX, $ptY, $hitId);
                 if ($this->touchStopsFling) {
                     // A new pan may still start at this point, but no button owns the press.
+                    $rt->heldTouchScroll = $rt->movedTouchScroll;
                     $this->touchDragAxes = 0;
                     $input->mouseInside = false;
                     $this->cancelLongPress();

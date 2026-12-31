@@ -1378,9 +1378,16 @@ final class Context
         // offscreen row just because its top crossed the far prefetch boundary.
         // Keep at least one estimated row ahead, within the usual half-view margin.
         $ahead = $limit;
-        if ($state->viewport > 0 && $this->runtime?->wheeled && $this->runtime->movedTouchScroll === $node->id
+        $prepared = $state->builtEnd;
+        $held = $this->runtime?->heldTouchScroll === $node->id;
+        if ($state->viewport > 0 && ($held || $this->runtime?->wheeled && $this->runtime->movedTouchScroll === $node->id)
             && !$state->followEnd && !$node->sizedByRows && App::isAndroid()) {
             $ahead = $state->viewport + $state->estimate + $state->rowGap;
+            // A finger stopping inertia may reverse immediately. Restore the
+            // optional margin one row at a time, never limiting visible rows.
+            if ($held) {
+                $prepared++;
+            }
         }
         $outer = $this->row; // a list in a row of another
         $savedRow = $this->listRow;
@@ -1389,7 +1396,7 @@ final class Context
             $empty();
         }
         for ($i = $start; $i < $count && $y < $limit; $i++) {
-            if ($y >= $ahead && $i >= $state->builtEnd) {
+            if ($y >= $ahead && $i >= $prepared) {
                 break;
             }
             $this->row = [$node, self::rowBase($node, $state, $i), 0]; // the row's nodes are numbered under its item's key, else its index

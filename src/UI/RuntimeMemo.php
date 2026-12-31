@@ -797,16 +797,21 @@ trait RuntimeMemo
     ];
 
     /** Replay an unchanged record, or just its registrations during a touch scroll. */
-    private function memoReplay(Node $n, array $args, ?array $clip): bool
+    private function memoReplay(Node $n, array $args, ?array $clip, ?Node $parent): bool
     {
         $r = $this->memos[$n->id]['rec'] ?? null;
         if ($r === null || $r['args'] !== $args) {
             return false;
         }
         $moved = $n->x !== $r['x'] || $n->y !== $r['y'];
-        if ($moved) {
+        if ($moved || isset($r['moving'])) {
+            // A held list has not moved, but its rows still have only the
+            // structural record. Refresh their hit boxes as during the pan.
+            $reuse = $moved ? $this->wheeled
+                : $this->heldTouchScroll !== null && $parent?->id === $this->heldTouchScroll
+                    && $parent->scroll instanceof ListState;
             if (
-                !$this->touch || !$this->wheeled || $this->memoPointer !== null || $this->input->mouseInside
+                !$this->touch || !$reuse || $this->memoPointer !== null || $this->input->mouseInside
                 || $this->touchMenu !== null || $this->pass !== 0 || $clip === null
                 || $r['cursor'] !== null
                 || $this->uses !== [] || $this->trans !== []
@@ -828,16 +833,16 @@ trait RuntimeMemo
                 }
                 $r['moving'] = true;
             }
-            $r['x'] = $n->x;
-            $r['y'] = $n->y;
-            $this->memos[$n->id]['rec'] = $r;
-            $this->setInk($n, $clip);
-            if ($this->frameCounters !== null) {
-                $this->frameCounters->movedNodes += $r['nodes'];
+            if ($moved) {
+                $r['x'] = $n->x;
+                $r['y'] = $n->y;
+                $this->memos[$n->id]['rec'] = $r;
+                if ($this->frameCounters !== null) {
+                    $this->frameCounters->movedNodes += $r['nodes'];
+                }
             }
+            $this->setInk($n, $clip);
             $this->memoRecorded($n, null);
-        } elseif (isset($r['moving'])) {
-            return false;
         }
         $dOrder = $this->counter - $r['counter'];
         $dText = count($this->texts) - $r['texts'];

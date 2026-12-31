@@ -41,6 +41,8 @@ final class Runtime
     private ?int $fingerScroll = null;
     /** Which container actually moved on the latest precise touch delta, including momentum. @internal */
     public private(set) ?int $movedTouchScroll = null;
+    /** @internal A finger stopped this container's inertia without pressing a control. */
+    public ?int $heldTouchScroll = null;
     /** @var array<int, array{0: bool, 1: bool}> id => scrolls horizontally, vertically */
     private array $scrollAxes = [];
     /** @var array<int, TextState> text areas by id, from last frame: the wheel scrolls them too */
@@ -2896,7 +2898,7 @@ final class Runtime
             ];
             // A transform on the parent can cancel the child's at one
             // position but not another. Only move in plain window space.
-            if ($n->memo === 2 && $this->memoReplay($n, $args, $w?->set ? null : $clip)) {
+            if ($n->memo === 2 && $this->memoReplay($n, $args, $w?->set ? null : $clip, $parent)) {
                 return;
             }
             $mark = $this->memoRecordBegin();
@@ -5214,6 +5216,7 @@ final class Runtime
     public function cancelTouchPress(): void
     {
         $this->touchFlash = [];
+        $this->heldTouchScroll = null;
         $this->pressDraggable = null;
         $this->pendingTouchField = null;
         $this->input->events = array_values(array_filter(
