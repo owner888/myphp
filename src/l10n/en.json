@@ -5785,6 +5785,10 @@
   "@pageSaveImageAs": {
     "description": "An item of a web page's context menu on an image: downloads it, asking where."
   },
+  "pageCopyImage": "Copy Image",
+  "@pageCopyImage": {
+    "description": "An item of a web page's context menu: copies the image itself, not its address."
+  },
   "pageCopyImageAddress": "Copy Image Address",
   "@pageCopyImageAddress": {
     "description": "An item of a web page's context menu on an image."

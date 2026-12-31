@@ -735,14 +735,14 @@ foreach (\MyPHP\L10n::languages() as $lang) {
     }
 }
 same(
-    [25, 25, 25, [], 34],
+    [26, 26, 26, [], 34],
     [$wordCount, $enumCount, count($menuKeys), $untranslated, count(\MyPHP\L10n::languages())],
     'CEF: the context menu\'s words, as many in host and runtime, each in every language',
 );
 check(
     str_contains($host, 'case SaveImage: if (params->get_media_type(params) == CM_MEDIATYPE_IMAGE) save(')
     && str_contains($host, 'case SaveMedia: if (media(params)) save(')
-    && str_contains($host, 'if (saves) menuItem(model, SaveImage, LSaveImage);')
+    && str_contains($host, 'if (imageURL && saves) menuItem(model, SaveImage, LSaveImage);')
     && str_contains($host, 'int myphp_cef_set_menu_labels(const char* labels) {'),
     'CEF: Save Image, Video and Audio As… download as Save Link As… does',
 );
@@ -1052,6 +1052,26 @@ check(
     && str_contains($host, 'menuItem(model, CopyLink, LCopyLink);')
     && str_contains($host, 'menuItem(model, OpenLink, LOpenLink);'),
     'CEF: context menu uses native edit flags and explicit link actions',
+);
+check(
+    str_contains($host, 'model->get_index_of(model, IDC_CONTENT_CONTEXT_COPYIMAGE) >= 0')
+    && str_contains($host, 'if (imageURL || nativeImageCopy || loadableImage)')
+    && str_contains($host, 'IDC_CONTENT_CONTEXT_COPYIMAGE : CopyImage, LCopyImage, canCopyMenuImage(params)')
+    && str_contains($host, 'params->has_image_contents(params)')
+    && str_contains($host, 'frame && frame->is_valid(frame) && canCopyMenuImage(params)')
+    && str_contains($host, 'return nativeImageCopy ? 0 : 1;'),
+    'CEF: only Chromium’s image-copy command can fall through, independently of the image URL',
+);
+check(
+    str_contains($host, 'if (canLoadMenuImage(url, frame->is_main(frame))) copyMenuImage(page, source, url);')
+    && str_contains($host, 'host->download_image(host, &address.value, 0, 0, 0, callback);')
+    && str_contains(
+        $host,
+        'ref->generation == newestMenuImageCopy && page->menuImagePasteboardChange == board.changeCount',
+    )
+    && str_contains($host, 'page->pendingMenuImageCopy = 0;')
+    && str_contains($host, '[board setData:data forType:NSPasteboardTypePNG];'),
+    'CEF: Alloy image copy stays in the source browser and cannot overwrite a newer clipboard change',
 );
 check(
     str_contains($host, 'tabRequests = false')

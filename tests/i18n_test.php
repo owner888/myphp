@@ -769,7 +769,8 @@ foreach (L10n::languages() as $tag) {
         }
     }
 }
-same([242, []], [count($shared), $bad], 'the strings every language has, and their messages');
+same([243, []], [count($shared), $bad], 'the strings every language has, and their messages');
+same('复制图片', L10n::in('zh-Hans')->get('pageCopyImage'), 'the Chromium menu names image copy, not address copy');
 try {
     L10n::in('en')->get('noSuchString');
     check(false, 'a string MyPHP has not');
