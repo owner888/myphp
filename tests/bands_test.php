@@ -185,6 +185,26 @@ foreach ($cases as [$what, $draw, $draws]) {
     ));
 }
 
+// An ordinary shadow cannot recover the cost of another piece by
+// subdividing its corners. A larger radius can still justify a split.
+$shadowHole = static fn(float $radius) => [[[0.0, 0.0, 200.0, 200.0], array_fill(0, 4, $radius)]];
+$fullShadow = [-4.0, -4.0, 204.0, 204.0];
+same(8, count(Bands::plan($fullShadow, null, $shadowHole(16))), 'ordinary shadow keeps the coarse plan');
+same(12, count(Bands::plan($fullShadow, null, $shadowHole(90))), 'large corners still pay for finer bands');
+
+// When the sides are clipped off, splitting can remove entire strips.
+// Both plans have six pieces but the finer one shades fewer rows.
+same(
+    [
+        [4.0, -8.0, 196.0, 2.0],
+        [4.0, 2.0, 16.0, 10.0], [184.0, 2.0, 196.0, 10.0],
+        [4.0, 190.0, 16.0, 198.0], [184.0, 190.0, 196.0, 198.0],
+        [4.0, 198.0, 196.0, 208.0],
+    ],
+    Bands::plan([4.0, -8.0, 196.0, 208.0], null, $shadowHole(16)),
+    'clipped shadow can improve without extra pieces',
+);
+
 // Compare repeated and clipped shadows with planning each one in window
 // coordinates. A fractional-scale edge can be just below an integer even
 // when its float32 copy in the display list is exactly on that integer.

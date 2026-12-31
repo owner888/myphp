@@ -4,6 +4,12 @@ Companion to AGENTS.md: the reasoning behind its rules, with the numbers. Histor
 
 The planned real-device frame profiler is tracked in the [device performance handoff](device-performance-handoff.md): reuse existing phase timers and device logs, but do not mistake CPU submission for GPU presentation.
 
+## Bounding shadow band refinement
+
+`Bands::plan` tries successively finer corner bands. With no outer boundary and the excluded rectangle strictly inside the horizontal clip, each nonempty band draws either its full width or both sides of the hole. Halving a band cannot draw less area for the same number of pieces: two full-width halves would cover the entire band. The hole's bounding rectangle overestimates the area that can be omitted. If omitting all of it would not pay for even one more piece, keep the best plan so far. Limit this comparison to integer areas with room for piece costs in the double's significand. Do not apply the bound when a side is clipped: a strip may disappear entirely. The clipped case in `bands` keeps six pieces but shades fewer rows on the second try.
+
+Replaying 3,574 inputs from a two-column list reduced trial plans from 6,817 to 3,417 with identical output. Across ten scale settings, 50,000 seeded plan comparisons and 50,000 display lists matched the previous implementation. Four alternating headless runs gave median paint times of 678 vs 634 µs (630 vs 587 µs with tracing JIT). Total frame P95 did not improve consistently with JIT. These results measure CPU work, not Android presentation.
+
 ## Single-child column layout
 
 A two-column list took 18 single-child column arrangements on a typical moving frame and 35 when mounting a row. Each prepared arrays for distributing space among siblings. Pass the content box already computed by `arrange` to `arrangeFlex`. For a single in-flow child in a plain forward column, `natH` already includes padding and is the shrink floor. Keep the usual width and justification helpers and the order of floating-point operations when growing. The caller still handles absolute children and baselines. Scrolling, mirroring, reverse order, margins, offsets, image fitting and competing height rules take the general path. Do not copy geometry between rows.

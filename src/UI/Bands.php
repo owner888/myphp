@@ -112,7 +112,8 @@ final class Bands
     {
         $m = self::MARGIN;
         $whole = [floor($whole[0]), floor($whole[1]), ceil($whole[2]), ceil($whole[3])];
-        if (self::area($whole) <= self::COST || $holes === []) {
+        $area = self::area($whole);
+        if ($area <= self::COST || $holes === []) {
             return null;
         } // two pieces cost more than it
         [$top, $bottom] = [$whole[1], $whole[3]];
@@ -148,7 +149,7 @@ final class Bands
                 min($whole[2], ceil($o[0] + $o[2] + $m)),
                 min($whole[3], ceil($o[1] + $o[3] + $m)),
             ];
-            $saved += self::area($whole) - self::area($in);
+            $saved += $area - self::area($in);
             foreach ($outer[1] as $r) {
                 $saved += ($r + $m) * ($r + $m);
             }
@@ -236,7 +237,7 @@ final class Bands
             return $out;
         };
         // As many bands across the corners as pay for their pieces: twice as many while that costs less.
-        [$best, $found, $last] = [self::area($whole) + self::COST, null, INF];
+        [$best, $found, $last] = [$area + self::COST, null, INF];
         $rows = max($mTop - $hTop, $hBottom - $mBottom);
         for ($k = 1; $k <= 32 && ($k === 1 || ($rows / $k) >= self::MIN_ROWS); $k *= 2) {
             $try = $plan($k);
@@ -245,6 +246,17 @@ final class Bands
                 [$best, $found] = [$c, $try];
             }
             if ($c >= $last) {
+                break;
+            }
+            // Without an outer edge, a hole strictly inside both sides
+            // leaves either two strips or one full-width piece per band.
+            // Bisecting a band cannot save area without adding at least
+            // one piece. Even a perfect split can omit at most $saved.
+            // Keep the integer areas plus piece costs exact in a double.
+            if (
+                $outer === null && $hole[0] > $whole[0] && $hole[2] < $whole[2]
+                && $area < (1 << 52) && $c <= $area - $saved + (count($try) + 1) * self::COST
+            ) {
                 break;
             }
             $last = $c;
