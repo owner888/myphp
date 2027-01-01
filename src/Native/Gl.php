@@ -114,6 +114,7 @@ final class Gl
     private array $small = [];
     /** @var array<int, true> of them, those that have the uniforms of the list drawing now */
     private array $given = [];
+    private ?GlShown $shown = null;
     /** How what is drawn now mixes with what is there (drawQuads), '' when something else may have set it. */
     private string $blending = '';
     private ?GlShadowCache $shadows = null;
@@ -507,12 +508,36 @@ final class Gl
         $err = ($g->epoxy_glGetError)();
         if ($err !== 0) {
             $this->savedBackdrop?->forget();
+            $this->shown?->forget();
             Logger::error('GL error after drawList: 0x' . dechex($err), 'opengl');
         }
         // a new frame's list is the last from now; the last drawn again (the render signal's) stays so
         if ($list === $this->lists[$this->frame % 2]) {
             $this->frame++;
         }
+    }
+
+    /**
+     * Whether the window drawn into shows $list already, at what draw() would be given: then there is nothing to draw, nor to
+     * swap. Else it is to be drawn now.
+     * @internal
+     * @param array{0: float, 1: float, 2: float, 3: float} $clear
+     */
+    public function shows(DisplayList $list, int $pw, int $ph, float $scale, array $clear, int $window): bool
+    {
+        $this->shown ??= new GlShown();
+        $shows = $this->shown->shows($list, [$window, $pw, $ph, $scale, $clear, $this->atlasScale, $this->dark]);
+        // Pixels can change under the same quads: those an atlas was given since, or a canvas is to be given.
+        if (!$shows || CanvasAtlas::waiting() || $this->pending !== [] || $this->atlas?->dirty) {
+            return false;
+        }
+        return !array_any($this->images?->pages ?? [], static fn(Atlas $page): bool => $page->dirty);
+    }
+
+    /** @internal The window has no picture, or did not get the last one: the next frame is drawn whatever it shows. */
+    public function forgetShown(): void
+    {
+        $this->shown?->forget();
     }
 
     /**

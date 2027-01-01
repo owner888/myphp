@@ -346,6 +346,66 @@ final class DisplayList
         $this->n += $n;
     }
 
+    /** @internal RowTape: clips what follows by $clip alone, in the window's points. @param array{0: float, 1: float, 2: float, 3: float} $clip */
+    public function setClip(array $clip): void
+    {
+        $this->clip = $clip;
+    }
+
+    /** @internal RowTape: the bytes of the transforms from $from on. */
+    public function copyMaps(int $from): string
+    {
+        $n = $this->transforms - $from;
+        return $n > 0 ? \FFI::string(\FFI::addr($this->xforms[$from * self::FLOATS_PER_TRANSFORM]), $n * self::FLOATS_PER_TRANSFORM * 4) : '';
+    }
+
+    /** @internal RowTape: transforms copyMaps() gave, written after those there are; returns the first's entry. */
+    public function pasteMaps(string $maps): int
+    {
+        $first = $this->transforms;
+        $n = intdiv(strlen($maps), self::FLOATS_PER_TRANSFORM * 4);
+        if ($first + $n > $this->xformCapacity) {
+            throw new RuntimeException("display list full ({$this->xformCapacity} transforms)");
+        }
+        \FFI::memcpy(\FFI::addr($this->xforms[$first * self::FLOATS_PER_TRANSFORM]), $maps, strlen($maps));
+        $this->transforms += $n;
+        return $first;
+    }
+
+    /** @internal RowTape: takes back the quads from $n on, and the transforms from $maps on. */
+    public function rewind(int $n, int $maps): void
+    {
+        $this->n = $n;
+        if ($maps < $this->transforms) {
+            $this->transforms = $maps;
+            $this->entries = array_filter($this->entries, static fn(array $e): bool => $e[0] < $maps);
+        }
+        while ($this->occluders !== [] && array_last($this->occluders)[0] >= $n) {
+            array_pop($this->occluders);
+        }
+    }
+
+    /** @internal RowTape: clips the quads from $from on, drawn in a wider clip, by the one in effect. */
+    public function cut(int $from): void
+    {
+        [$n, $b] = [$this->n, $this->buf];
+        $this->rewind($from, $this->transforms); // what those would hide was worked out in the wider clip
+        $this->n = $n;
+        [$x0, $y0, $w, $h] = $this->clip;
+        for ($i = $from; $i < $n; $i++) {
+            $k = $i * 16;
+            if ($b[$k + 9] < 0) {
+                continue; // the slot after a box's holds something else there
+            }
+            $cx = max($b[$k + 12], $x0);
+            $cy = max($b[$k + 13], $y0);
+            $b[$k + 14] = max(0.0, min($b[$k + 12] + $b[$k + 14], $x0 + $w) - $cx);
+            $b[$k + 15] = max(0.0, min($b[$k + 13] + $b[$k + 15], $y0 + $h) - $cy);
+            $b[$k + 12] = $cx;
+            $b[$k + 13] = $cy;
+        }
+    }
+
     /**
      * @internal Painter::repaintParts: what drawing goes through now, the
      * map, the mask, the opacity and the clips, which a drawing painted
@@ -544,6 +604,8 @@ final class DisplayList
         } // a wide color that shows
         $b[$k + 8] = $radius;
         $b[$k + 9] = $this->xk;
+        $b[$k + 10] = 0.0; // a fill reads neither, but lists are compared whole
+        $b[$k + 11] = 0.0;
         $b[$k + 12] = $c[0];
         $b[$k + 13] = $c[1];
         $b[$k + 14] = $c[2];
@@ -1075,6 +1137,8 @@ final class DisplayList
 
     /** @internal tests: draws shapes whole, never in bands, to compare */
     public bool $noBands = false;
+    /** @internal tests: paints the rows a list scrolls each time, never from a tape (RowTape), to compare */
+    public bool $noTapes = false;
 
     /** A line from (x0, y0) to (x1, y1), $thickness points wide with round ends: a capsule across the corners of its bounding rect. */
     public function line(float $x0, float $y0, float $x1, float $y1, int $rgb, float $alpha, float $thickness): void

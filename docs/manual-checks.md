@@ -246,6 +246,11 @@ Register an App memory listener, simulate a warning on the simulator, verify a W
 - [ ] Play actual MP4 and HLS lessons, MP3 and AAC with HTTPS. Check buffering on a slow link, starting offset, seek while paused, speed, end, failure, replacing a lesson without a layout change, full screen, Back and previous orientation. Check clipped inline views, activity recreation and background/foreground.
 - [ ] Build release with a nested entry and `ios/native` C, Objective-C, Objective-C++ and Swift. Check FFI exports and signing on a stock device. Recheck simulator AVKit glass-control diagnostics during rotation.
 
+## Android touch scrolling
+
+- [ ] On a 120 Hz phone and an older one, with a list of cards and the launcher rebuilt: drag slowly from rest, hold and reverse, flick from rest, stop the fling with a touch. Edges, labels and shadows should move together, without pale lines across a shadow, and the touch that stops the list should open nothing. Repeat in dark mode and with a large system font.
+- [ ] Leave a page at rest and let something open over it later (an alert or a sheet after an answer from a server). It should open at once, and again the second time. Return from the background and rotate: the page should be there, not black or old.
+
 ## Android mixed fonts
 
 - [ ] Repackage `tests/fixtures/android-stack-probe` with the current launcher. On stock Android 12 and a current device, compare regular and bold Chinese on the mixed-script row, the Latin exclamation mark and Thai letter, and the colored smiley. Repeat after changing the sample, screen density and theme. Verify emoji retain their colors and that changing the order of other script runs never changes previously shaped glyphs. Cover static and variable CJK fallback fonts where available.

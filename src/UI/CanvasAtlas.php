@@ -94,6 +94,12 @@ final class CanvasAtlas
         ));
     }
 
+    /** Whether the next frame renders a canvas. */
+    public static function waiting(): bool
+    {
+        return self::$pending !== [];
+    }
+
     /** Forgets every canvas, for tests. */
     public static function reset(): void
     {

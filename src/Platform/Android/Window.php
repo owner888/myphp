@@ -123,6 +123,7 @@ final class Window implements Platform\Window
         $this->perfetto = FramePerfetto::create(FrameTrace::fromEnv());
         // TalkBack reads the frames' elements, once a screen reader is on (onAccessOn): the activity's virtual views (MyphpAccess)
         $this->access = new AccessElements();
+        $this->w->runtime->wholePixels = true; // as scrollToTouch() and the fling scroll
         $this->w->runtime->onAccess = function (AccessTree $t): void {
             if ($this->sheet || $this->owner && !$this->owner->sheet?->token) {
                 return;
@@ -170,6 +171,7 @@ final class Window implements Platform\Window
                 return false;
             }
             $this->eglSurface = $surface;
+            $this->gl?->forgetShown();
             $this->surfaceWidth = $f->myphp_get_surface_width();
             $this->surfaceHeight = $f->myphp_get_surface_height();
             Logger::verbose('EGLSurface seamlessly restored with existing Context', 'android');
@@ -294,6 +296,7 @@ final class Window implements Platform\Window
         }
 
         $this->eglSurface = $surface;
+        $this->gl?->forgetShown();
         $this->surfaceWidth = $wPx;
         $this->surfaceHeight = $hPx;
         Logger::verbose("Surface recreated on size change: {$wPx}x{$hPx}", 'android');
@@ -602,27 +605,36 @@ final class Window implements Platform\Window
 
             $clear = [0.0, 0.0, 0.0, $fullscreen ? 0.0 : 1.0];
             $perfetto?->phase('glesSubmit');
-            $t0 = hrtime(true);
-            $this->gl->draw($list, max(1, $wPx), max(1, $hPx), $density * $list->zoom, $clear);
-            $t1 = hrtime(true);
+            // A frame that shows nothing new is not submitted: it would hold up the next one, and the display's way to a
+            // higher rate, for a picture that is there (GlShown). A decoder or a web view under the surface goes on as before.
+            // A sheet's window draws each frame: it shares the renderer, and its surface can be replaced under it.
+            $shows = $this->gl->shows($list, max(1, $wPx), max(1, $hPx), $density * $list->zoom, $clear, spl_object_id($this))
+                && !$this->owner && !$this->awaitingFirstFrame && $views === [] && !\MyPHP\Native\PhoneMedia::$active;
+            $ret = $shows; // the picture is there: a dialog or a sheet may open over it
+            if (!$shows) {
+                $t0 = hrtime(true);
+                $this->gl->draw($list, max(1, $wPx), max(1, $hPx), $density * $list->zoom, $clear);
+                $t1 = hrtime(true);
 
-            $egl = Android::egl();
-            $perfetto?->phase('eglSwap');
-            $ret = $egl->eglSwapBuffers($this->eglDisplay, $this->eglSurface);
-            $t2 = hrtime(true);
-            $perfetto?->phase('afterSwap');
-            if ($ret && $eglId !== null) {
-                $perfetto->submitted($eglId);
-            }
-            $this->drawn = [$list->n, $this->gl->backdropBlurs, ($t1 - $t0) / 1e6, ($t2 - $t1) / 1e6];
-            if (!$ret) {
-                Logger::error('eglSwapBuffers failed: ' . $egl->eglGetError(), 'android');
-            } else {
-                if ($this->awaitingFirstFrame && !$this->owner) {
-                    Jni::callStatic('com/owner888/myphp/MyphpActivity', 'onFirstFrame', '()V');
-                    $this->awaitingFirstFrame = false;
+                $egl = Android::egl();
+                $perfetto?->phase('eglSwap');
+                $ret = $egl->eglSwapBuffers($this->eglDisplay, $this->eglSurface);
+                $t2 = hrtime(true);
+                $perfetto?->phase('afterSwap');
+                if ($ret && $eglId !== null) {
+                    $perfetto->submitted($eglId);
                 }
-                $this->onAndroidFrame?->__invoke($t2, $this->drawn[2], $this->drawn[3]);
+                $this->drawn = [$list->n, $this->gl->backdropBlurs, ($t1 - $t0) / 1e6, ($t2 - $t1) / 1e6];
+                if (!$ret) {
+                    $this->gl->forgetShown();
+                    Logger::error('eglSwapBuffers failed: ' . $egl->eglGetError(), 'android');
+                } else {
+                    if ($this->awaitingFirstFrame && !$this->owner) {
+                        Jni::callStatic('com/owner888/myphp/MyphpActivity', 'onFirstFrame', '()V');
+                        $this->awaitingFirstFrame = false;
+                    }
+                    $this->onAndroidFrame?->__invoke($t2, $this->drawn[2], $this->drawn[3]);
+                }
             }
 
             $this->afterPresent?->__invoke();
@@ -636,6 +648,7 @@ final class Window implements Platform\Window
             }
             return;
         } catch (\Throwable $e) {
+            $this->gl?->forgetShown(); // it may not have been drawn
             Logger::error('drawFrame exception: ' . $e->getMessage() . "\n" . $e->getTraceAsString(), 'android');
             throw $e;
         } finally {
@@ -852,7 +865,8 @@ final class Window implements Platform\Window
 
     /**
      * Scrolls by whole device pixels, what is left over kept for the next step, as UIScrollView's offset and Android's own
-     * lists: every edge and glyph is drawn on a pixel, so that a fraction would move them at different frames.
+     * lists: every edge and glyph is drawn on a pixel, so that a fraction would move them at different frames, and a row that
+     * moved whole pixels is drawn again as it was (RowTape).
      * @return array{float, float}
      */
     private function wholePixels(float $dx, float $dy): array

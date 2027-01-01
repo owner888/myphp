@@ -965,6 +965,21 @@ final class Painter
             $rt->memoPaintEnd($n, $args, $mark, $list, $text);
             return;
         }
+        if ($n->memo === 2 && $rt !== null && ($tape = $rt->memoTape($n, $list)) !== false) { // a row its list scrolls: as it was drawn, moved
+            if ($tape?->draw($n, $list, $text, $t)) {
+                return;
+            }
+            if (($open = RowTape::open($n, $list)) !== null) {
+                $clip = $list->clip();
+                $mark = $rt->memoPaintBegin($list, $text);
+                $map = $list->transforms;
+                $list->setClip($open);
+                self::paintNode($n, $list, $text, $t, $rt);
+                $list->setClip($clip);
+                $rt->memoTapeEnd($n, $open, $map, $mark, $list, $text, $t);
+                return;
+            }
+        }
         self::paintNode($n, $list, $text, $t, $rt);
     }
 

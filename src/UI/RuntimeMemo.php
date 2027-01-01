@@ -22,7 +22,7 @@ trait RuntimeMemo
      * in, the node, what the build registered, the ids recorded under it (last frame) and where they showed, the states
      * inside it and how they were, the frame it was last placed in, whether its build read the keys; what it added to
      * the context (ctxAdds), what recording it added (rec, memoRecordEnd) and its quads (paint, memoPaintEnd).
-     * @var array<int, array{deps: array, ctx: array, style: TextStyle, node: Node, adds: array, ids: array<int, true>, area: ?array{0: float, 1: float, 2: float, 3: float}, states: list<array{0: object, 1: array}>, frame: int, keys: bool, scrollInput?: bool, ctxAdds?: array, rec?: array, paint?: array, rowShape?: array}>
+     * @var array<int, array{deps: array, ctx: array, style: TextStyle, node: Node, adds: array, ids: array<int, true>, area: ?array{0: float, 1: float, 2: float, 3: float}, states: list<array{0: object, 1: array}>, frame: int, keys: bool, scrollInput?: bool, ctxAdds?: array, rec?: array, paint?: array, tape?: RowTape|false, rowShape?: array}>
      */
     private array $memos = [];
     // A second spare covers a quick reversal. More did not improve reuse.
@@ -955,25 +955,69 @@ trait RuntimeMemo
     /** After memo node $n is painted with $args: its quads kept, when they drew through nothing else, asked for no frame, and drew nothing the window places. */
     public function memoPaintEnd(Node $n, array $args, array $mark, DisplayList $list, TextPainter $text): void
     {
-        [$from, $throughs, $specials, $drawn, $places, $asks, $wake, $needs] = $mark;
         unset($this->memos[$n->id]['paint']);
         if (
             !isset($this->memos[$n->id])
-            || ($list->throughs + $list->transforms) !== $throughs
-            || self::specials($list) !== $specials
-            || $this->places() !== $places
-            || $this->frameAsks !== $asks
-            || [$this->wakeAt, $this->repaintAt] !== $wake
-            || $this->needsFrame && !$needs
-            || $text instanceof Text && $text->repaint
+            || ($list->throughs + $list->transforms) !== $mark[1] // drawn through a map or a mask, whose entry is this frame's
+            || !$this->memoPaintWhole($mark, $list, $text)
         ) {
             return;
         }
         $this->memos[$n->id]['paint'] = [
             'args' => $args,
-            'quads' => $list->copyOut($from, $list->n),
-            'drawn' => $text->drawnSince($drawn),
+            'quads' => $list->copyOut($mark[0], $list->n),
+            'drawn' => $text->drawnSince($mark[3]),
         ];
+    }
+
+    /** The window scrolls lists by whole pixels, as Android's does: their rows are drawn again from tapes. By parts of one, each move would take a new tape. @internal */
+    public bool $wholePixels = false;
+
+    /** The tape of memo node $n, which its list scrolls: null for one to be made, false for a row to be painted as any other. */
+    public function memoTape(Node $n, DisplayList $list): RowTape|false|null
+    {
+        $m = $this->memos[$n->id] ?? null;
+        if (
+            !$this->wholePixels || !isset($m['rec']['moving'])
+            || $this->focus !== null && isset($m['ids'][$this->focus])
+            || $list->noTapes || !$list->cull || $list->pixels <= 0 || $list->outOfClip($n->ink)
+            || $list->world()->set || $list->mask() !== null
+        ) {
+            return false;
+        }
+        return $m['tape'] ?? null;
+    }
+
+    /** After memo node $n is painted in the clip $open, which cuts nothing of it above or below: kept as a tape when it can be, and cut by the view. */
+    public function memoTapeEnd(Node $n, array $open, int $map, array $mark, DisplayList $list, TextPainter $text, Theme $t): void
+    {
+        $from = $mark[0];
+        $tape = $this->memoPaintWhole($mark, $list, $text)
+            ? RowTape::of($n, $from, $map, $open, $text->drawnSince($mark[3]), $list, $t)
+            : null;
+        if (!$text instanceof Text || !$text->repaint) { // else the atlas started over: what it drew is gone, not the row's fault
+            $this->memos[$n->id]['tape'] = $tape ?? false;
+        }
+        if ($tape !== null) {
+            $list->rewind($from, $map);
+            if ($tape->draw($n, $list, $text, $t)) {
+                return;
+            }
+            throw new \LogicException('a row that cannot be drawn where it was painted');
+        }
+        $list->cut($from);
+    }
+
+    /** Whether what was painted since $mark (memoPaintBegin) is all in the list: it asked for no frame, and drew nothing the window places or the renderer reads apart. */
+    private function memoPaintWhole(array $mark, DisplayList $list, TextPainter $text): bool
+    {
+        [, , $specials, , $places, $asks, $wake, $needs] = $mark;
+        return self::specials($list) === $specials
+            && $this->places() === $places
+            && $this->frameAsks === $asks
+            && [$this->wakeAt, $this->repaintAt] === $wake
+            && !($this->needsFrame && !$needs)
+            && !($text instanceof Text && $text->repaint);
     }
 
     /** The quads of the list the renderer reads apart (glass, holes, wide colors, shaders), which it counts by their index. */

@@ -1,5 +1,5 @@
 {
-    "version": "2.4.2",
+    "version": "2.4.3",
     "functions": 123,
     "view_modifiers": 130,
     "global_enums": 56,
@@ -192,19 +192,19 @@
         "src/autoload.php": "a9d45ab06e13b5d0394ac68e42fc9b940bda47b4efe8aa5195128cfb67065903"
     },
     "pages_sha256": {
-        "forms.md": "7346acb4d880cc3ab9b050f429fb433e270a50d56021e606b8e2104156279996",
-        "lists.md": "4881d7e5e78065c6790fb0be3e7ff3cc7b9049e060e3fae56b37781aec9c9737",
-        "navigation.md": "3a01df3f00b31793f5a8cb072ab4fbcd2d80b0a5fb90e7d2a819ea1308336011",
-        "observation.md": "dfc817eeac9f4dae0de614ff36e91295578bc77110d3225c0652bbabdc613361",
-        "layout.md": "8daacc727316b9894c5f4b7720154906262aba149788d4ac5d2613528981f813",
-        "dialogs.md": "463121ceb19ec150b793d1001bbb6af886b0039173a7e3294efa921dffd02a91",
-        "charts.md": "1d8722a67a005af32ee4c020055a797b13109cc776a434614c206a3156a2636e",
-        "video.md": "b7ff89321ca68ce4d2f2544b46f56b862503416148654d88df439114fc091348",
-        "webview.md": "cd2a7fc360008c3169ab105fad4d3114c9137b4b401e2f3002f1d24708c05a80",
-        "app-runtime.md": "0e2318a8d212f9b1140d9543377f92d7013f0ae19726df2c6899a7e07b2cdf03",
-        "other-views.md": "6e5da2e37d6540ec18d23b99eae412f7d01f74cbb6c461225baaa3bd84590ce5",
-        "other-modifiers.md": "5ab2f53e1a87b19b1f9c9142bcb0724518a6cf6871094b2b9130de95ad542cdd",
-        "enums.md": "1669f292cc95870f4c7dd633ce48aa9da2704cd66d5d841ae3cfabcdf35553f1",
-        "index.md": "3b00f7e00734c972bbeb9459b03173adfc85af48ec50b7c2e86386e7a3778e67"
+        "forms.md": "5a52f0dbb9ae2364ad9efa7ad8ede9376261c94b5b06fdc667a1832f2cdc76d3",
+        "lists.md": "7d41e792fe0cf3fcafb2946b9eb53376b80bcfee8518466888544fc51dfa3e1f",
+        "navigation.md": "8de65c51425d16c83950b74b14d919a82ba6e6df14d2054436ac5637d67178c6",
+        "observation.md": "d7e0ecaf7e6a522537e3d86108297ad7a4dcb99fec7e576c3f219439585408cd",
+        "layout.md": "33877cacb27cd3dbbf93d02241f3d520619aac4f69e50c1d400dfc3b4d2eedcd",
+        "dialogs.md": "3908b6ed876cda4e5200760a65447d929adb3423850f619ac55b35d6ebf6290b",
+        "charts.md": "7ad6eee3b76245872b3251cfe47eba3dba5397c3e5615085a0df4ce49e29430d",
+        "video.md": "cb6b97833cc1bb6bd989ea40e2a0fdf6f4c5a5feabc1ef3458e58ba7493f296b",
+        "webview.md": "c8caefd89186cfabb99097def9850a686d0824119671052f2533b76c239646ca",
+        "app-runtime.md": "c3acef57e73ab48a65b4bf0317952a873b3f9e7d931b33779e24a34eca73df80",
+        "other-views.md": "07ecf04fa5ee7325c5e060d56181cdbbfd57451e10ea1d4686eb0536d7478bc6",
+        "other-modifiers.md": "0c83b80190e78a145bc15279b7c90a069ea0d9ab216fb246fb5bfb3d114ad513",
+        "enums.md": "739b2ac4125f465408c77c4fc7d478c5380072ee1d716e6327b720ed5a7e348d",
+        "index.md": "61955505e24d13f216f01896a08756479aaaa7ad299df0db56b72d9ed9524ea1"
     }
 }
