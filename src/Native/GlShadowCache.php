@@ -15,7 +15,8 @@ final class GlShadowCache
 {
     /** One R32F page (16 MiB), within the GLES 3 minimum texture size limit. */
     public const SIZE = 2048;
-    public const RUN = -2;
+    /** A run of one mask's quads; CORNERS, of those whose cutout has corners that differ. */
+    public const RUN = -2, CORNERS = -3;
     private Atlas $atlas;
     private float $scale = 0;
     private \FFI\CData $snapped;
@@ -87,7 +88,11 @@ final class GlShadowCache
             // boxShadow() takes the largest of the four fitted radii.
             $corner = max($b[$k + 16], $b[$k + 17], $b[$k + 18], $b[$k + 19]);
             $key = pack('f4', $b[$k + 2], $b[$k + 3], $sigma, $corner);
-            if ($key === $previous && $this->runs[$last][0] + $this->runs[$last][1] === $i) {
+            $r = $b[$k + 24];
+            $run = $b[$k + 22] > 0 && $b[$k + 23] > 0 && ($r != $b[$k + 26] || $r != $b[$k + 27] || $r != $b[$k + 28])
+                ? self::CORNERS
+                : self::RUN;
+            if ($key === $previous && $this->runs[$last][2] === $run && $this->runs[$last][0] + $this->runs[$last][1] === $i) {
                 $this->runs[$last][1] += 2;
                 $i++;
                 continue;
@@ -110,7 +115,7 @@ final class GlShadowCache
                 }
                 $tiles[] = [$i, $slot['u'], $slot['v'], $w, $h];
             }
-            $this->runs[++$last] = [$i, 2, self::RUN, $slot['u'], $slot['v']];
+            $this->runs[++$last] = [$i, 2, $run, $slot['u'], $slot['v']];
             $previous = $key;
             $i++;
         }

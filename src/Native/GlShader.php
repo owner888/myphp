@@ -173,9 +173,54 @@ final class GlShader
     }
     GLSL;
 
-    public const FRAGMENT = <<<'GLSL'
+    /** A continuous corner, as both stages read it: how far it reaches and how the two beside it share a short side. */
+    private const CORNER = <<<'GLSL'
+    const float contExtent = 1.528665;
+    struct ContCorner { float r; float e; float eff; float cx; float cy; };
+    ContCorner contCorner(float r, float rh, float rv, float w, float h) {
+        ContCorner c;
+        c.r = r;
+        c.e = contExtent * r;
+        c.cx = saturate((contExtent - w / max(r + rh, 1e-6)) / (contExtent - 1.0));
+        c.cy = saturate((contExtent - h / max(r + rv, 1e-6)) / (contExtent - 1.0));
+        c.eff = c.e + (r - c.e) * max(c.cx, c.cy);
+        return c;
+    }
+    GLSL . "\n";
+
+    /** What the fragment stages have in common: a corner's outline, a pixel's part of a rect, a packed color, a mask in an atlas. */
+    private const COVERAGE = self::CORNER . <<<'GLSL'
     uniform sampler2D uAtlasTex;
     uniform sampler2DArray uImages;
+    float contDist(ContCorner c, float u, float v) {
+        vec2 a = max(vec2(0.0), 1.0 - vec2(u, v) / c.e);
+        float l = length(a);
+        float hi = max(a.x, a.y);
+        float rho = hi > 0.0 ? min(min(a.x, a.y) / hi, 1.0) : 0.0;
+        float pp = (((-0.926054 * rho + 3.15601) * rho - 3.64122) * rho + 1.26803) * rho + 0.268531;
+        float f1 = l + 1.0 - 1.0 / (1.0 - rho * rho * min(l, 1.0) * pp);
+        float f2 = length(max(vec2(0.0), a * contExtent - (contExtent - 1.0))) * 0.654166 + 0.345834;
+        float sg = a.y > a.x ? 1.0 : -1.0;
+        float w = saturate(0.5 - sg + sg * rho);
+        float fx = f1 + (f2 - f1) * c.cx, fy = f1 + (f2 - f1) * c.cy;
+        return min(max(c.eff - u, c.eff - v), 0.0) + c.e * (fx + (fy - fx) * w - 1.0);
+    }
+    float areaCoverage(vec2 p, vec4 rect) {
+        vec2 c = saturate(min(rect.xy + rect.zw, p + 0.5) - max(rect.xy, p - 0.5));
+        return c.x * c.y;
+    }
+    vec3 unpackRGB(float v) {
+        uint p = uint(roundEven(v));
+        return vec3(float((p >> 16) & 255u), float((p >> 8) & 255u), float(p & 255u)) / 255.0;
+    }
+    float maskCoverage(vec2 uv) {
+        if (uv.x < 1.5) { return texture(uAtlasTex, uv).r; }
+        return texture(uImages, vec3(fract(uv.x), uv.y, floor(uv.x) - 2.0)).a;
+    }
+    GLSL . "\n";
+
+    /** Every kind of quad. With BOXES defined, boxes alone: on a phone's GPU what the other kinds need in registers costs a box's pixels too. */
+    public const FRAGMENT = self::COVERAGE . <<<'GLSL'
     uniform sampler2D uBackdrop;
     in vec2 vLocal;
     in vec2 vUV;
@@ -231,30 +276,6 @@ final class GlShader
         return clamp(t + (c - l) * k, 0.0, 1.0);
     }
     float cover(float d, float scale) { return saturate(0.5 - d * scale); }
-    const float contExtent = 1.528665;
-    struct ContCorner { float r; float e; float eff; float cx; float cy; };
-    ContCorner contCorner(float r, float rh, float rv, float w, float h) {
-        ContCorner c;
-        c.r = r;
-        c.e = contExtent * r;
-        c.cx = saturate((contExtent - w / max(r + rh, 1e-6)) / (contExtent - 1.0));
-        c.cy = saturate((contExtent - h / max(r + rv, 1e-6)) / (contExtent - 1.0));
-        c.eff = c.e + (r - c.e) * max(c.cx, c.cy);
-        return c;
-    }
-    float contDist(ContCorner c, float u, float v) {
-        vec2 a = max(vec2(0.0), 1.0 - vec2(u, v) / c.e);
-        float l = length(a);
-        float hi = max(a.x, a.y);
-        float rho = hi > 0.0 ? min(min(a.x, a.y) / hi, 1.0) : 0.0;
-        float pp = (((-0.926054 * rho + 3.15601) * rho - 3.64122) * rho + 1.26803) * rho + 0.268531;
-        float f1 = l + 1.0 - 1.0 / (1.0 - rho * rho * min(l, 1.0) * pp);
-        float f2 = length(max(vec2(0.0), a * contExtent - (contExtent - 1.0))) * 0.654166 + 0.345834;
-        float sg = a.y > a.x ? 1.0 : -1.0;
-        float w = saturate(0.5 - sg + sg * rho);
-        float fx = f1 + (f2 - f1) * c.cx, fy = f1 + (f2 - f1) * c.cy;
-        return min(max(c.eff - u, c.eff - v), 0.0) + c.e * (fx + (fy - fx) * w - 1.0);
-    }
     float contInset(ContCorner c, float v) {
         if (v >= c.e || c.r <= 0.0) { return 0.0; }
         float lo = v < c.r ? c.r - sqrt(v * (2.0 * c.r - v)) : 0.0;
@@ -277,10 +298,6 @@ final class GlShader
             }
         }
         return (lo * dhi - hi * dlo) / (dhi - dlo);
-    }
-    float areaCoverage(vec2 p, vec4 rect) {
-        vec2 c = saturate(min(rect.xy + rect.zw, p + 0.5) - max(rect.xy, p - 0.5));
-        return c.x * c.y;
     }
     float contValue(vec2 p, vec4 rect, ContCorner c[4], out bool curved) {
         vec4 d = vec4(p - rect.xy, rect.xy + rect.zw - p);
@@ -356,10 +373,6 @@ final class GlShader
         if (r.x + r.w > size.y) { f = min(f, size.y / (r.x + r.w)); }
         if (r.y + r.z > size.y) { f = min(f, size.y / (r.y + r.z)); }
         return max(r * f, vec4(0.0));
-    }
-    vec3 unpackRGB(float v) {
-        uint p = uint(roundEven(v));
-        return vec3(float((p >> 16) & 255u), float((p >> 8) & 255u), float(p & 255u)) / 255.0;
     }
     vec3 toLinear(vec3 c) { vec3 a = abs(c); return sign(c) * mix(pow((a + 0.055) / 1.055, vec3(2.4)), a / 12.92, lessThanEqual(a, vec3(0.04045))); }
     vec3 toSRGB(vec3 c) { vec3 a = abs(c); return sign(c) * mix(1.055 * pow(a, vec3(1.0 / 2.4)) - 0.055, a * 12.92, lessThanEqual(a, vec3(0.0031308))); }
@@ -492,10 +505,6 @@ final class GlShader
         q = floor(q / 2.0);
         m += 2.0 * abs(q.x - q.y) + q.y;
         return ((m + 0.5) / 64.0 - 0.5) / 255.0;
-    }
-    float maskCoverage(vec2 uv) {
-        if (uv.x < 1.5) { return texture(uAtlasTex, uv).r; }
-        return texture(uImages, vec3(fract(uv.x), uv.y, floor(uv.x) - 2.0)).a;
     }
     vec4 straightColor(vec4 res) {
         return vec4(res.a > 0.0 ? res.rgb / res.a : vec3(0.0), res.a);
@@ -655,6 +664,9 @@ final class GlShader
         }
         fragColor = vec4(vColor.rgb, vColor.a * a);
     #else
+    #ifdef BOXES
+        vec4 c = box();
+    #else
         // The two quads that fill most of a frame, a square fill and a glyph through no mask, leave here with what quadPaint()
         // gives them: a phone's GPU (Adreno) works out both sides of what a pixel decides, a corner's curve in every pixel of a
         // fill, but branches on what a whole quad decides (flat). Measured on a 1440 x 3200 screen at 120 Hz: a third of the GPU's time.
@@ -667,6 +679,7 @@ final class GlShader
             }
         }
         vec4 c = quadPaint();
+    #endif
         if (vMrect.z != 0.0) {
             vec2 t = (pos / uScale - vMrect.xy) / vec2(abs(vMrect.z), vMrect.w);
             float m = 0.0;
@@ -681,6 +694,137 @@ final class GlShader
         }
         fragColor = c;
     #endif
+    }
+    GLSL;
+
+    /**
+     * The quads that cover most of a phone's screen, in a program of their own (Gl::programRuns): fills, glyphs, images,
+     * fades and the shadows GlShadowCache keeps, cut by no mask. A GPU gives every pixel the registers and the inputs of the whole program it runs, so that a plain
+     * color costs as much as the most a pixel of FRAGMENT could need: as Impeller's, one small program per common kind of
+     * content. The places, the coverage and the colors are those FRAGMENT works out, in the same operations. Its corners are
+     * four equal ones, which the vertex stage works out once.
+     */
+    public const PLAIN_VERTEX = self::CORNER . <<<'GLSL'
+    uniform samplerBuffer uXforms;
+    uniform int uFrom;
+    out vec2 vLocal;
+    out vec2 vUV;
+    flat out vec2 vExtent;
+    flat out vec4 vColor;
+    flat out vec4 vClip;
+    flat out vec4 vCorner;    // e, eff, cx and cy of a ContCorner, in pixels or, an image's, points; e 0: square
+    flat out vec2 vPaint;     // 0 a color, 1 a glyph, 2 an image, 3 a gray one, 4 a fill, 5 a fade, 6 a shadow; an image's tint
+    flat out vec4 vCut;       // a shadow's cutout, from its quad's corner, in points
+    flat out vec2 vMask;      // where the shadow's mask would start for the window's first pixel
+    void main() {
+        int iid = uFrom + gl_InstanceID;
+        Inst i = inst(iid);
+        gl_Position = vec4(0.0, 0.0, 0.0, 1.0);
+        vLocal = vec2(0.0); vUV = vec2(0.0); vExtent = vec2(0.0); vColor = vec4(0.0); vClip = vec4(0.0);
+        vCorner = vec4(0.0); vPaint = vec2(0.0); vCut = vec4(0.0); vMask = vec2(0.0);
+        if (i.params.y < 0.0) { return; }   // the slot after a shadow's, or hidden (DisplayList::cull)
+        float entry = floor(i.params.y / 32.0);
+        float kind = i.params.y - entry * 32.0;
+        int e = int(entry);
+        vec4 abcd = texelFetch(uXforms, e * 4), xygh = texelFetch(uXforms, e * 4 + 1);
+        vec2 corner = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1));
+        bool glyph = kind > 0.5 && kind < 1.5;
+        bool fade = kind > 5.5 && kind < 6.5;
+        bool shadow = kind > 14.5;
+        bool fill = kind < 0.5 || fade || shadow;
+        float pad = entry > 0.5 && fill ? 1.0 : 0.0;
+        vec2 p = i.rect.xy - pad + corner * (i.rect.zw + 2.0 * pad);
+        if (entry < 0.5 && fill) {
+            vec2 a = max(i.rect.xy, i.clip.xy), b = min(i.rect.xy + i.rect.zw, i.clip.xy + i.clip.zw);
+            if (b.x <= a.x || b.y <= a.y) { return; }
+            p = mix(a, b, corner);
+        }
+        float w = xygh.z * p.x + xygh.w * p.y + 1.0;
+        vec2 q = vec2(abcd.x * p.x + abcd.z * p.y + xygh.x, abcd.y * p.x + abcd.w * p.y + xygh.y);
+        gl_Position = vec4(q.x / uViewport.x * 2.0 - w, (w - q.y / uViewport.y * 2.0) * uFlip, 0.0, w);
+        vLocal = p - (i.rect.xy + 0.5 * i.rect.zw);
+        vExtent = i.rect.zw * 0.5;
+        vUV = fade ? i.params.zw : (i.params.zw + corner * (glyph || fill ? i.rect.zw * uAtlasScale : i.color.xy)) / uAtlas;
+        vColor = i.color;
+        vClip = vec4(i.clip.xy, i.clip.xy + i.clip.zw) * uScale;
+        vec4 pixels = i.rect * uScale;
+        bool aligned = i.params.y == 0.0 && i.params.x <= 0.0 && all(equal(pixels, round(pixels)));
+        vPaint = vec2(glyph ? 1.0 : shadow ? 6.0 : fade ? 5.0 : fill ? (aligned ? 0.0 : 4.0) : kind > 11.5 ? 3.0 : 2.0, i.params.x);
+        float scale = fill ? uScale : 1.0, r = glyph ? 0.0 : i.params.x * scale;
+        vec2 size = 2.0 * vExtent * scale;
+        if (shadow) {
+            Inst x = inst(iid + 1);
+            vCut = vec4(x.color.xy - i.rect.xy, x.color.zw);
+            size = vCut.zw * scale;
+            r = x.params.x * scale;
+            float margin = 3.0 * i.params.z * uScale;
+            vMask = x.clip.yz - round(i.rect.xy * uScale - (ceil(margin) - margin));
+        }
+        if (r > 0.0) {
+            ContCorner c = contCorner(r, r, r, size.x, size.y);
+            vCorner = vec4(c.e, c.eff, c.cx, c.cy);
+        }
+    }
+    GLSL;
+
+    /** The coverage of a box of four equal corners, the vertex stage's: of them only the nearest can be the greatest distance, contValue()'s. */
+    private const EQUAL_CORNERS = <<<'GLSL'
+    flat in vec4 vCorner;
+    float nearestValue(vec2 p, vec2 size) {
+        vec2 at = min(p, size - p);
+        float value = max(-at.x, -at.y);
+        if (vCorner.x <= 0.0 || at.x >= vCorner.x || at.y >= vCorner.x) { return value; }
+        return max(value, contDist(ContCorner(0.0, vCorner.x, vCorner.y, vCorner.z, vCorner.w), at.x, at.y));
+    }
+    float equalCover(vec2 p, vec2 size) {   // shapeCover(), in pixels
+        vec2 at = min(p, size - p);
+        if (vCorner.x <= 0.0 || at.x >= vCorner.x || at.y >= vCorner.x) { return areaCoverage(p, vec4(0.0, 0.0, size)); }
+        float d = nearestValue(p, size);
+        if (abs(d) > 2.0) { return d < 0.0 ? 1.0 : 0.0; }
+        const float h = 1.0 / 16.0;
+        float dx = nearestValue(p + vec2(h, 0.0), size);
+        float dy = nearestValue(p + vec2(0.0, h), size);
+        return saturate(0.5 - d * h / max(abs(dx - d) + abs(dy - d), 1e-6));
+    }
+    GLSL . "\n";
+
+    public const PLAIN_FRAGMENT = self::COVERAGE . self::EQUAL_CORNERS . <<<'GLSL'
+    in vec2 vLocal;
+    in vec2 vUV;
+    flat in vec2 vExtent;
+    flat in vec4 vColor;
+    flat in vec4 vClip;
+    flat in vec2 vPaint;
+    flat in vec4 vCut;
+    flat in vec2 vMask;
+    uniform sampler2D uShadows;
+    out vec4 fragColor;
+    void main() {
+        vec2 pos = vec2(gl_FragCoord.x, uFlip > 0.0 ? uTargetH - gl_FragCoord.y : gl_FragCoord.y);
+        if (pos.x < vClip.x || pos.y < vClip.y || pos.x >= vClip.z || pos.y >= vClip.w) {
+            discard;
+        }
+        if (vPaint.x < 0.5) { fragColor = vColor; return; }
+        if (vPaint.x < 1.5) { fragColor = vec4(vColor.rgb, vColor.a * maskCoverage(vUV)); return; }
+        vec2 p = vLocal + vExtent, size = 2.0 * vExtent;
+        if (vPaint.x < 3.5) {
+            vec4 c = texture(uImages, vec3(vUV, floor(vColor.z + 0.5)));
+            if (vPaint.x > 2.5) { c.rgb = vec3(dot(c.rgb, vec3(0.2126, 0.7152, 0.0722))); }
+            if (vPaint.y < -0.5) { c.rgb *= unpackRGB(-vPaint.y - 1.0); }
+            float d = nearestValue(p, size);
+            float aa = max(fwidth(d), 1e-4);
+            fragColor = vec4(c.rgb / max(c.a, 1e-4), c.a * vColor.a * (1.0 - smoothstep(-0.5 * aa, 0.5 * aa, d)));
+            return;
+        }
+        if (vPaint.x > 5.5) {
+            float a = texelFetch(uShadows, ivec2(floor(pos + vMask)), 0).r;
+            if (vCut.z > 0.0 && vCut.w > 0.0) { a *= 1.0 - equalCover((p - vCut.xy) * uScale, vCut.zw * uScale); }
+            fragColor = vec4(vColor.rgb, vColor.a * a);
+            return;
+        }
+        float alpha = vColor.a;
+        if (vPaint.x > 4.5) { alpha += (vUV.x - vColor.a) * (p.y / max(size.y, 1.0)); }
+        fragColor = vec4(vColor.rgb, alpha * equalCover(p * uScale, size * uScale));
     }
     GLSL;
 

@@ -108,6 +108,14 @@ final class Gl
     private array $backdropSize = [0, 0];
     private ?GlBackdrop $savedBackdrop = null;
     private const SHADOW_UNIT = 9; // 0–4 are shared, 5–8 are custom shader inputs
+    /** What draws a quad on a phone: the program of the common ones (GlShader::PLAIN_VERTEX), of boxes, or of every kind. */
+    public const PLAIN = 0, BOXES = 1, ANY = 2;
+    /** @var array<int, array{0: int, 1: array<string, int>}> those programs, each made when a list first needs it, and their uniforms' locations */
+    private array $small = [];
+    /** @var array<int, true> of them, those that have the uniforms of the list drawing now */
+    private array $given = [];
+    /** How what is drawn now mixes with what is there (drawQuads), '' when something else may have set it. */
+    private string $blending = '';
     private ?GlShadowCache $shadows = null;
     private int $shadowAtlas = 0, $shadowProgram = 0;
     private array $su = [];
@@ -645,6 +653,8 @@ final class Gl
             );
         }
         $this->useProgram($this->quadProgram, $this->u);
+        $this->given = [self::ANY => true];
+        $this->blending = '';
     }
 
     /** Uploads the first $texels RGBA float texels of $floats into the rows of $tex: the whole rows, then what is left of the last. */
@@ -703,7 +713,7 @@ final class Gl
                 ($g->epoxy_glUniform1i)($u[$name], $unit);
             }
         }
-        if ($program === $this->shadowProgram && $program !== 0) {
+        if (($u['uShadows'] ?? -1) >= 0) {
             ($g->epoxy_glActiveTexture)(self::TEXTURE0 + self::SHADOW_UNIT);
             ($g->epoxy_glBindTexture)(self::TEXTURE_2D, $this->shadowAtlas);
             ($g->epoxy_glUniform1i)($u['uShadows'], self::SHADOW_UNIT);
@@ -970,15 +980,27 @@ final class Gl
         return [$i, min($w, $pw), min($h, $ph)];
     }
 
-    /** @return list<array{int,int,int,int,int}> cached shadow runs in painter's order */
-    private function shadowRuns(DisplayList $list, int $fbo): array
+    /**
+     * Uploads $list with its cached shadows, each told where its mask is, and makes the masks that are new.
+     * @return list<array{int,int,int,int,int}> the runs of cached shadows the plain program does not draw, in painter's order
+     */
+    private function bindShadowed(DisplayList $list, int $fbo): array
     {
         if ($this->shadows === null || $this->target[3] < 0 || $list->glass !== []) {
+            $this->bindList($list);
             return [];
         }
         $tiles = $this->shadows->plan($list, $this->target[2]);
-        $runs = $this->shadows->runs;
-        if ($runs === []) {
+        $corners = [];
+        foreach ($this->shadows->runs as $run) {
+            if ($run[2] === GlShadowCache::CORNERS) {
+                $corners[] = $run;
+            } else {
+                self::tell($list, $run, 1.0);
+            }
+        }
+        $this->bindList($list);
+        if ($tiles === [] && $corners === []) {
             return [];
         }
         // A separate variant leaves interpolation and shading of every other draw alone.
@@ -992,13 +1014,29 @@ final class Gl
             if ($tiles !== []) {
                 $this->bakeShadows($fbo, $tiles);
             }
-            return $runs;
         } catch (RuntimeException $e) {
             Logger::warn('Shadow atlas disabled: ' . $e->getMessage(), 'opengl');
+            foreach ($this->shadows->runs as $run) {
+                self::tell($list, $run, 0.0);
+            }
             $this->shadows = null;
+            $this->bindList($list);
             return [];
-        } finally {
-            $this->useProgram($this->quadProgram, $this->u);
+        }
+        $this->useProgram($this->quadProgram, $this->u);
+        return $corners;
+    }
+
+    /** Writes where the mask of a run's shadows is into floats their second slots leave unused, for programRuns() and PLAIN_VERTEX; $cached 0 takes it back. */
+    private static function tell(DisplayList $list, array $run, float $cached): void
+    {
+        [$at, $n, , $u, $v] = $run;
+        $b = $list->buf;
+        for ($i = $at + 1, $to = $at + $n; $i < $to; $i += 2) {
+            $k = $i * DisplayList::FLOATS_PER_RECT;
+            $b[$k + 13] = $u;
+            $b[$k + 14] = $v;
+            $b[$k + 15] = $cached;
         }
     }
 
@@ -1036,6 +1074,7 @@ final class Gl
                 throw new RuntimeException('GL error 0x' . dechex($error));
             }
         } finally {
+            $this->blending = '';
             ($g->epoxy_glUniform1i)($this->su['uBake'], 0);
             ($g->epoxy_glBindFramebuffer)(self::FRAMEBUFFER, $fbo);
             ($g->epoxy_glBindTexture)(self::TEXTURE_2D, $this->shadowAtlas);
@@ -1053,8 +1092,7 @@ final class Gl
         ($g->epoxy_glDisable)(self::CULL_FACE);
         if ($list->n > 0) {
             $list->cull();
-            $this->bindList($list);
-            $runs = $this->shadowRuns($list, $fbo);
+            $runs = $this->bindShadowed($list, $fbo);
         }
         ($g->epoxy_glViewport)(0, 0, $pw, $ph);
         ($g->epoxy_glClearColor)($clear[0] * $clear[3], $clear[1] * $clear[3], $clear[2] * $clear[3], $clear[3]);
@@ -1100,6 +1138,90 @@ final class Gl
         $this->drawRuns($list, $start, $list->n - $start);
     }
 
+    /** Draws with one of the small programs from now, its uniforms set the first time in a list; the textures are the list's already. */
+    private function useSmall(int $which): void
+    {
+        [$program, $u] = $which === self::ANY ? [$this->quadProgram, $this->u] : $this->small[$which] ??= $this->smallProgram($which);
+        if (!isset($this->given[$which])) {
+            $this->given[$which] = true;
+            $this->useProgram($program, $u);
+        } elseif ($this->current !== $u) {
+            (self::$f->epoxy_glUseProgram)($program);
+            $this->current = $u;
+        }
+    }
+
+    /** @return array{0: int, 1: array<string, int>} */
+    private function smallProgram(int $which): array
+    {
+        [$vertex, $fragment] = match ($which) {
+            self::PLAIN => [GlShader::PLAIN_VERTEX, GlShader::PLAIN_FRAGMENT],
+            self::BOXES => ["#define BOXES\n" . GlShader::VERTEX, "#define BOXES\n" . GlShader::FRAGMENT],
+        };
+        try {
+            $p = $this->program(GlShader::COMMON . "\n" . $vertex, GlShader::COMMON . "\n" . $fragment);
+        } catch (RuntimeException $e) {
+            Logger::warn('A GPU program is not used: ' . $e->getMessage(), 'opengl');
+            return [$this->quadProgram, $this->u]; // the same pixels, by the program of every kind
+        }
+        return [$p, $this->locations($p, [...self::COMMON_UNIFORMS, 'uShadows'])];
+    }
+
+    /**
+     * Splits quads [$from, $from + $count) between the programs that draw them, in painter's order. What draws nothing (the
+     * slots after a box's first, a quad cull() left out) goes with what is before it.
+     * @internal
+     * @return list<array{0: int, 1: int, 2: int}> the first quad, how many, and PLAIN, BOXES or ANY
+     */
+    public static function programRuns(DisplayList $list, int $from, int $count): array
+    {
+        $b = $list->buf;
+        $runs = [];
+        $start = $was = -1;
+        for ($i = $from, $k = ($from * 16) + 9, $to = $from + $count; $i < $to; ++$i, $k += 16) {
+            $kind = $b[$k];
+            if ($kind < 0.0) {
+                continue;
+            }
+            $masked = false;
+            if ($kind >= DisplayList::KIND_STRIDE) {
+                $entry = (int) ($kind / DisplayList::KIND_STRIDE);
+                $kind -= $entry * DisplayList::KIND_STRIDE;
+                $masked = $list->xforms[($entry * DisplayList::FLOATS_PER_TRANSFORM) + 10] != 0.0;
+            }
+            $program = match (true) {
+                $kind === 14.0 => self::BOXES,
+                !$masked && ($kind < 2.5 || $kind === 6.0 || $kind === 12.0) => self::PLAIN,
+                $kind === 15.0 && $b[$k + 22] === 1.0 => self::PLAIN, // a cached shadow (tell())
+                default => self::ANY,
+            };
+            if ($program !== $was) {
+                if ($start >= 0) {
+                    $runs[] = [$start, $i - $start, $was];
+                }
+                [$start, $was] = [$i, $program];
+            }
+        }
+        if ($start >= 0) {
+            $runs[] = [$start, $to - $start, $was];
+        }
+        return $runs;
+    }
+
+    /** Quads [$at, $at + $n) between the runs: on a phone each by the smallest program that draws it. */
+    private function drawBetween(DisplayList $list, int $at, int $n, bool $premultiplied): void
+    {
+        if (self::$esVersion === '' || $premultiplied) {
+            $this->drawQuads($at, $n, $premultiplied ? 'canvas' : 'blend');
+            return;
+        }
+        foreach (self::programRuns($list, $at, $n) as [$from, $count, $which]) {
+            $this->useSmall($which);
+            $this->drawQuads($from, $count, 'blend');
+        }
+        $this->useSmall(self::ANY);
+    }
+
     /** Draws quads [$from, $from + $count): blended, but the web views' holes, which take away what is there, and the runs shaders draw, which are left out for now. */
     private function drawRuns(DisplayList $list, int $from, int $count, bool $premultiplied = false, array $runs = []): void
     {
@@ -1117,14 +1239,13 @@ final class Gl
         $at = $from;
         foreach ($runs as $run) {
             [$r, $n, $d] = $run;
-            $this->drawQuads($at, $r - $at, $premultiplied ? 'canvas' : 'blend');
-            if ($d === GlShadowCache::RUN) {
+            $this->drawBetween($list, $at, $r - $at, $premultiplied);
+            if ($d === GlShadowCache::CORNERS) {
                 (self::$f->epoxy_glUseProgram)($this->shadowProgram);
                 (self::$f->epoxy_glUniform2f)($this->su['uTile'], $run[3], $run[4]);
                 $this->current = $this->su;
                 $this->drawQuads($r, $n, 'blend');
-                (self::$f->epoxy_glUseProgram)($this->quadProgram);
-                $this->current = $this->u;
+                $this->useSmall(self::ANY);
             } elseif ($d < 0) {
                 $this->drawQuads($r, $n, 'hole');
             } else {
@@ -1132,7 +1253,7 @@ final class Gl
             }
             $at = $r + $n;
         }
-        $this->drawQuads($at, $from + $count - $at, $premultiplied ? 'canvas' : 'blend');
+        $this->drawBetween($list, $at, $from + $count - $at, $premultiplied);
     }
 
     private function drawQuads(int $at, int $n, string $blend): void
@@ -1140,6 +1261,22 @@ final class Gl
         if ($n <= 0) {
             return;
         }
+        $g = self::$f;
+        if ($this->blending !== $blend) {
+            $this->blending = $blend;
+            $this->blend($blend);
+        }
+        ($g->epoxy_glUniform1i)($this->current['uFrom'], $at);
+        ($g->epoxy_glDrawArraysInstanced)(self::TRIANGLE_STRIP, 0, 4, $n);
+        $err = ($g->epoxy_glGetError)();
+        if ($err !== 0) {
+            $this->savedBackdrop?->forget();
+            Logger::error("GL error in drawQuads at=$at, n=$n: 0x" . dechex($err), 'opengl');
+        }
+    }
+
+    private function blend(string $blend): void
+    {
         $g = self::$f;
         ($g->epoxy_glEnable)(self::BLEND);
         match ($blend) {
@@ -1162,13 +1299,6 @@ final class Gl
                 self::ONE_MINUS_SRC_ALPHA,
             ), // what is there goes, by the quad's coverage
         };
-        ($g->epoxy_glUniform1i)($this->current['uFrom'], $at);
-        ($g->epoxy_glDrawArraysInstanced)(self::TRIANGLE_STRIP, 0, 4, $n);
-        $err = ($g->epoxy_glGetError)();
-        if ($err !== 0) {
-            $this->savedBackdrop?->forget();
-            Logger::error("GL error in drawQuads at=$at, n=$n: 0x" . dechex($err), 'opengl');
-        }
     }
 
     /**
@@ -1296,6 +1426,7 @@ final class Gl
         ($g->epoxy_glFramebufferTexture2D)(self::FRAMEBUFFER, self::COLOR_ATTACHMENT0, self::TEXTURE_2D, $dst, 0);
         ($g->epoxy_glViewport)(...$viewport ?? [0, 0, $w, $h]);
         ($g->epoxy_glDisable)(self::BLEND);
+        $this->blending = '';
         ($g->epoxy_glUseProgram)($this->blurProgram);
         ($g->epoxy_glBindVertexArray)($this->vao);
         ($g->epoxy_glActiveTexture)(self::TEXTURE0);
