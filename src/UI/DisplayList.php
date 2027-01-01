@@ -826,6 +826,20 @@ final class DisplayList
         $this->holes[] = [$at, $this->n - $at];
     }
 
+    /**
+     * What lies outside the corners of the window, rounded by $radius, taken away from all that was drawn: a system window that
+     * has corners of its own shows there. @internal
+     */
+    public function corners(float $w, float $h, float $radius): void
+    {
+        $at = $this->n;
+        $round = [$radius, $radius, $radius, $radius];
+        [$clip, $this->clip] = [$this->clip, self::NO_CLIP]; // the window's own can end a pixel before its edge
+        $this->boxShadow(0, 0, $w, $h, [0.0, 0.0, 0.0, 0.0], 0, 1.0, 0.0, false, [0.0, 0.0, $w, $h], $round);
+        $this->clip = $clip;
+        $this->holes[] = [$at, $this->n - $at];
+    }
+
     /** The glass's material as macOS measures it: the bezel's width in points, the rim's light, what black maps to in light mode, black and white in dark mode (Plugins\Glass\Glass::paneMaterial at clarity 0). */
     public const GLASS_TONE = [36.0, 0.35, 0.541, 0.15, 0.51];
 

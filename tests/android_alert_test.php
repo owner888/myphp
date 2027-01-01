@@ -82,4 +82,16 @@ require_once __DIR__ . '/fixtures/dialogs-android/DialogAudit.php';
     $p->actions[] = \Button('Save')->keyboardShortcut(\KeyEquivalent::return, []);
     $data = json_decode(new AlertDialog($p)->payload(), true, flags: JSON_THROW_ON_ERROR);
     same([2, 1], [$data['cancel'], $data['focus']], 'safe explicit shortcut');
+
+    // The shell's theme is the dark one: a dialog that names none is dark over a light app. Every one takes the app's.
+    $java = __DIR__ . '/../bin/template/android/src/com/owner888/myphp/';
+    $builders = [];
+    foreach (glob($java . '*.java') as $file) {
+        preg_match_all('/new AlertDialog\.Builder\(([^;]*)\);/', file_get_contents($file), $m);
+        array_push($builders, ...$m[1]);
+    }
+    same(['sInstance, alertTheme()', 'context, MyphpActivity.alertTheme()'], $builders, 'system dialogs have the app\'s appearance');
+    $window = file_get_contents(__DIR__ . '/../src/Platform/Android/Window.php');
+    check(preg_match("/\\\$dark = App::theme\(\)->dark;.*?if \(!\\\$this->owner && \\\$this->dark !== \\\$dark\) \{.*?'setAppearance', '\(Z\)V', \\\$dark\)/s", $window) === 1, 'the activity is told when the app\'s theme turns');
+    check(str_contains($window, '$rgb = App::theme()->background;') && !str_contains($window, '$clear = [0.0, 0.0, 0.0, $fullscreen'), 'what the layout leaves at the edge has the theme\'s color');
 })();

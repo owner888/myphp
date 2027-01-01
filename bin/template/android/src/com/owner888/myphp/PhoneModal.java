@@ -7,6 +7,7 @@ import android.app.Dialog;
 import android.content.Context;
 import android.graphics.Insets;
 import android.graphics.Rect;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -49,7 +50,7 @@ final class PhoneModal extends Dialog implements SurfaceHolder.Callback {
     private final int[] location = new int[2];
 
     PhoneModal(Context owner, int token, SurfaceView view, Host host, boolean cover) {
-        super(owner, cover ? android.R.style.Theme_DeviceDefault_NoActionBar : 0);
+        super(owner, theme(cover));
         this.owner = owner;
         this.host = host;
         this.token = token;
@@ -57,7 +58,10 @@ final class PhoneModal extends Dialog implements SurfaceHolder.Callback {
         this.cover = cover;
         requestWindowFeature(Window.FEATURE_NO_TITLE);
         Window window = getWindow();
-        if (cover) window.setDecorFitsSystemWindows(false);
+        if (cover) {
+            window.setDecorFitsSystemWindows(false);
+            MyphpActivity.colorBars(window);
+        }
         // The view always is a text editor: a window that resizes would open the keyboard for it. PHP asks once a field has the focus.
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
             | WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN);
@@ -80,6 +84,18 @@ final class PhoneModal extends Dialog implements SurfaceHolder.Callback {
         });
         setContentView(view);
         setOnDismissListener(dialog -> finish(DISMISS));
+    }
+
+    private static int theme(boolean cover) {
+        if (MyphpActivity.dark()) return cover ? android.R.style.Theme_DeviceDefault_NoActionBar : android.R.style.Theme_DeviceDefault_Dialog;
+        return cover ? android.R.style.Theme_DeviceDefault_Light_NoActionBar : android.R.style.Theme_DeviceDefault_Light_Dialog;
+    }
+
+    /** The system draws the dialog's frame, its corners and shadow with it; the surface in it is square. */
+    float cornerRadius() {
+        TypedValue radius = new TypedValue();
+        return !cover && getContext().getTheme().resolveAttribute(android.R.attr.dialogCornerRadius, radius, true)
+            ? radius.getDimension(owner.getResources().getDisplayMetrics()) : 0;
     }
 
     void configure(JSONObject spec) throws JSONException {

@@ -46,6 +46,11 @@ $cover = fn(float $d): float => min(max(0.5 - $d, 0.0), 1.0);
 $cases = [
     // [what, draw(list), the region it may draw in, draws(x, y): whether it may draw there, a point nearer]
     [
+        'what lies outside a window\'s corners',
+        fn(DisplayList $l) => $l->corners(380, 400, 28),
+        fn(float $x, float $y) => $cover($sd($x, $y, [0, 0, 380, 400], [28, 28, 28, 28])) < 1,
+    ],
+    [
         'a circle a point wide',
         fn(DisplayList $l) => $l->ring(100, 100, 300, 300, 0x000000, 1.0, 150, 1),
         fn(float $x, float $y) => (
@@ -349,4 +354,20 @@ foreach ([2.0, 2.625, 2.75, 3.0, 3.5, 4.0] as $scale) {
     }
     check($loose > 500, "pieces to compare at $scale");
     same(0, $odd, "no piece of a shadow or a ring ends between two pixels at $scale");
+}
+
+// A system window's own corners show where the picture is taken away: nothing but the corners, all of it a hole, at any scale.
+foreach ([1.0, 2.625, 3.0, 3.5] as $scale) {
+    $l = $bandList(true);
+    $l->pixels = $scale;
+    $l->popClip();
+    $l->pushClip(0, 0, round(1328 / $scale), round(1960 / $scale)); // as a window lays its content out: in whole points
+    $l->rect(0, 0, 400, 700, 0xffffff);
+    $before = $l->n;
+    $l->corners(1328 / $scale, 1960 / $scale, 28);
+    $ends = max(array_map(static fn(array $q): float => $q[1][0] + $q[1][2], array_slice($quadsOf($l), 1)));
+    check(abs($ends * $scale - 1328) < 0.01, "$scale: as far as the last pixel, $ends points");
+    same([[$before, $l->n - $before]], $l->holes, "$scale: the corners alone are the hole");
+    $shaded = array_sum(array_map(static fn(array $q): float => $q[1][2] * $q[1][3], array_slice($quadsOf($l), 1)));
+    check($l->n > $before && $shaded < 0.04 * 1328 * 1960 / $scale ** 2, "$scale: only the corners and the rim are shaded, $shaded points");
 }

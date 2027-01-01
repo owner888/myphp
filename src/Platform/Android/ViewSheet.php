@@ -106,6 +106,9 @@ final class ViewSheet
             return;
         }
         $this->applied = $this->options;
+        if ($window = $this->window()) {
+            $window->corner = Jni::callStatic(self::ACTIVITY, 'modalCornerRadius', '()F');
+        }
     }
 
     /** A top drag needs no scroll view. Elsewhere only a vertical scroller at its start hands off. */

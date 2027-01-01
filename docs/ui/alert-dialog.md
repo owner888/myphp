@@ -132,7 +132,8 @@ MyPHP withdraws the new request with a warning.
 
 On Android phones and larger windows, both button-only modifiers present
 a system `AlertDialog` in the current Activity. The system chooses the
-size, placement and appearance. Use `message:` for context and give
+size, placement and colors; it is light or dark as the app's theme is,
+also one fixed with `App::setTheme()`. Use `message:` for context and give
 destructive actions clear names; Android need not color them red.
 
 - Up to two choices use the positive and neutral buttons. Cancel uses the

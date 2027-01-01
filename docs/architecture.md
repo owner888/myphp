@@ -4,6 +4,16 @@ Companion to AGENTS.md: the reasoning behind its rules, with the numbers. Histor
 
 The planned real-device frame profiler is tracked in the [device performance handoff](device-performance-handoff.md): reuse existing phase timers and device logs, but do not mistake CPU submission for GPU presentation.
 
+## Android's own views follow the app's theme
+
+Since 2.4.0 alerts and sheets on Android are system windows, and over a light app they were dark. The Activity's theme is `Theme.DeviceDefault`, the dark one, and a dialog that names no theme takes the Activity's. The system's night mode would not do either, as an app can fix its theme (`App::setTheme()`). `Android\Window` now tells the Activity when `App::theme()->dark` turns (`setAppearance()`), as `overrideUserInterfaceStyle` does for UIKit's views. Dialogs, sheets and covers take the light or the dark DeviceDefault theme by it. So do the icons of the status and navigation bars, which were white on a light page while the phone was in night mode. Colors, shapes and placement stay the system's.
+
+Outside its round corners a sheet showed square ones. The system draws the dialog's frame and shadow rounded (`dialogCornerRadius`), but the surface in it is square, and `SurfaceView` has no public way to round it. `DisplayList::corners()` takes what lies outside them away from the finished picture, as the hole of a web view does: a box shadow without blur, in bands, some 3% of the window. Clipping the content instead would have every quad of it work the corners out. `setZOrderOnTop()` would show the system's background, but a sheet that fills its own would still be square.
+
+On a phone 1440 pixels wide at 3.5 pixels a point, the last column of the screen was black, and the last one of a sheet. Content is laid out in whole points, 411 of them, and what is left keeps the color the window is cleared to. That is the theme's background now, as on Linux and Windows.
+
+`android_alert`, `android_sheet` and `bands` check it. An API 35 emulator and a phone in night mode: an app with a fixed light theme, and one that follows the system, each with alert and sheet.
+
 ## Every touch point for the speed at the lift
 
 A person flicking a page at rest found that now and then it went only as far as the finger. Android hands an app the touches of a frame as one batch, and the Activity passed PHP the newest of them alone. At rest a phone's display draws some 30 times a second and takes about 0.1 s to speed up, so a short flick is two or three batches. In 3 of 16 captures of 2.4.3 one of the first came 42 to 46 ms after the one before, with 10 to 12 points in it. `Fling::release()` takes more than 40 ms between two points for a finger that stopped, and fewer than three points for no flick.

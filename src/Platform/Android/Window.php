@@ -48,6 +48,10 @@ final class Window implements Platform\Window
 
     private int $surfaceWidth = 0;
     private int $surfaceHeight = 0;
+    /** @internal How far the system rounds the corners of a sheet's window, in pixels (ViewSheet). */
+    public float $corner = 0.0;
+    /** What the system's views over the window were last told of the app's theme (Java's setAppearance). */
+    private ?bool $dark = null;
     private float $density = 1.0;
 
     // EGL resources
@@ -595,7 +599,12 @@ final class Window implements Platform\Window
         }
 
         $list = $this->gl->nextList();
-        $this->gl->setDark(App::theme()->dark);
+        $dark = App::theme()->dark;
+        $this->gl->setDark($dark);
+        if (!$this->owner && $this->dark !== $dark) { // dialogs, sheets and the bars' icons follow the app, as iOS's overrideUserInterfaceStyle has UIKit's
+            $this->dark = $dark;
+            Jni::callStatic('com/owner888/myphp/MyphpActivity', 'setAppearance', '(Z)V', $dark);
+        }
 
         $perfetto = $this->perfetto;
         if ($perfetto !== null && !$perfetto->start($this->eglDisplay, $this->eglSurface, intdiv($frameTimeNs, 1_000_000))) {
@@ -605,6 +614,10 @@ final class Window implements Platform\Window
             $eglId = $perfetto?->nextFrame($this->eglDisplay, $this->eglSurface);
             $perfetto?->phase('displayList');
             ($this->frame)($list, (float) $widthPts, (float) $heightPts);
+            if ($this->corner > 0.0) { // the surface is square, the system's frame around it is not
+                $scale = $density * $list->zoom;
+                $list->corners($wPx / $scale, $hPx / $scale, $this->corner / $scale);
+            }
             $perfetto?->phase('platformViews');
             $fullscreen = \MyPHP\Native\PhoneMedia::$active && $this->w->runtime !== null
                 && \MyPHP\Native\PhonePlayback::place($this->w->runtime);
@@ -628,7 +641,9 @@ final class Window implements Platform\Window
                 }
             }
 
-            $clear = [0.0, 0.0, 0.0, $fullscreen ? 0.0 : 1.0];
+            // A width of 1440 pixels at 3.5 a point is laid out as 411 points: a pixel is left at the edge, of what is cleared to.
+            $rgb = App::theme()->background;
+            $clear = $fullscreen ? [0.0, 0.0, 0.0, 0.0] : [($rgb >> 16 & 0xff) / 255, ($rgb >> 8 & 0xff) / 255, ($rgb & 0xff) / 255, 1.0];
             $perfetto?->phase('glesSubmit');
             // A frame that shows nothing new is not submitted: it would hold up the next one, and the display's way to a
             // higher rate, for a picture that is there (GlShown). A decoder or a web view under the surface goes on as before.

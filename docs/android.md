@@ -67,6 +67,13 @@ and covers the empty surface with the same color until a frame arrives.
 This cannot interrupt a blocked main thread or shorten startup. Defer
 nonessential work rather than blocking the first frame.
 
+## Light and dark
+
+System dialogs, sheets and the icons of the status and navigation bars are
+light or dark as the app's theme is, also one fixed with `App::setTheme()`
+while the phone is in the other mode. Their colors stay the system's.
+Rebuild the APK with the matching launcher.
+
 ## Native audio output
 
 Android uses AAudio through FFI for the shared PHP audio mixer. Synthesized PCM, WAV and Ogg Vorbis sounds use the regular `MyPHP\Audio` API without additional permissions or a Java/Swift helper. The app loop feeds 48 kHz stereo floats with nonblocking writes. `examples/piano` demonstrates the output and a compact octave selector. For system MP3/AAC and video playback use [AVPlayer](ui/video.md). Capture uses AAudio input or MediaRecorder; declare `RECORD_AUDIO` only in apps that need it. See [Audio](audio.md).

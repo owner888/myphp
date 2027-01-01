@@ -260,6 +260,11 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback, P
         }
     }
 
+    /** How far the system rounds the corners of the sheet's window, in pixels: PHP's picture leaves them out. */
+    public static float modalCornerRadius() {
+        return sInstance == null || sInstance.modal == null ? 0 : sInstance.modal.cornerRadius();
+    }
+
     public static float dragModal(int token, int action, float value) {
         MyphpActivity owner = sInstance;
         PhoneModal dialog = owner == null ? null : owner.modal;
@@ -424,13 +429,40 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback, P
         if (!posted) android.os.Process.killProcess(android.os.Process.myPid());
     }
 
+    /**
+     * Whether the app draws dark, once it has drawn. Its theme can differ from the system's night mode; what the system draws
+     * over it follows the app: dialogs, sheets and the icons of the bars.
+     */
+    private static Boolean sDark;
+
+    public static void setAppearance(boolean dark) {
+        sDark = dark;
+        if (sInstance != null) colorBars(sInstance.getWindow());
+    }
+
+    static boolean dark() {
+        return sDark != null ? sDark : sInstance != null && sInstance.night();
+    }
+
+    private boolean night() {
+        return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    /** Dark icons on a light app's bars, light ones on a dark app's. */
+    static void colorBars(android.view.Window window) {
+        android.view.WindowInsetsController bars = window.getInsetsController();
+        if (bars == null) return;
+        int light = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+        bars.setSystemBarsAppearance(dark() ? 0 : light, light);
+    }
+
+    static int alertTheme() {
+        return dark() ? android.R.style.Theme_DeviceDefault_Dialog_Alert : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert;
+    }
+
     private void notifyConfiguration(WindowInsets windowInsets) {
-        boolean isDark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
-        android.view.WindowInsetsController bars = getWindow().getInsetsController();
-        if (bars != null) { // dark icons on the light theme's bars, light ones on the dark theme's
-            int light = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-            bars.setSystemBarsAppearance(isDark ? 0 : light, light);
-        }
+        boolean isDark = night();
+        colorBars(getWindow());
         if (windowInsets == null && mRootLayout != null) {
             windowInsets = mRootLayout.getRootWindowInsets();
         }
@@ -1035,7 +1067,7 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback, P
         if (sInstance == null) return;
         sInstance.runOnUiThread(() -> {
             try {
-                AlertDialog.Builder builder = new AlertDialog.Builder(sInstance);
+                AlertDialog.Builder builder = new AlertDialog.Builder(sInstance, alertTheme());
                 if (title != null && !title.isEmpty()) {
                     builder.setTitle(title);
                 }

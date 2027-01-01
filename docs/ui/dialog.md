@@ -123,6 +123,8 @@ the Android launcher and the matching framework PHP.
   and open menus keep their gestures. Centered pages don't drag.
   This is MyPHP behavior on an Android `Dialog`, not a dependency on
   Material Components or a way to customize the system window corners.
+- The system rounds the corners and draws the shadow, light or dark as the
+  app's theme is. Fill the sheet to its edges; do not round it again.
 - The keyboard opens once a field has the focus: as it is tapped, or from
   the start with `->defaultFocus()`. The sheet moves above it.
 - Outside cancellation, Back and Escape respect `->interactiveDismissDisabled()`.

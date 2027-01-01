@@ -102,6 +102,8 @@ require_once __DIR__ . '/fixtures/modals-mobile/ModalAudit.php';
     $dialog = file_get_contents($java . 'PhoneModal.java');
     check(str_contains($activity, 'dialog.token == token ? dialog.drag(action, value)')
         && str_contains($activity, 'modal.touchY(event)'), 'gesture bridge checks generation and corrects moving window coordinates');
+    check(str_contains($dialog, 'super(owner, theme(cover));') && str_contains($dialog, 'if (MyphpActivity.dark())')
+        && str_contains($dialog, 'android.R.attr.dialogCornerRadius'), 'a sheet has the app\'s appearance, and tells how round the system draws it');
     check(preg_match('/setSoftInputMode\([^;]*ADJUST_RESIZE[^;]*STATE_HIDDEN\)/s', $dialog) === 1, 'opening a sheet opens no keyboard');
     check(str_contains($dialog, 'insets.isVisible(WindowInsets.Type.ime()) ? 1 : 0'), 'the host tells whether the keyboard is up');
     check(str_contains($activity, 'sKeyboardFor = surface.hasWindowFocus() ? null : surface;')

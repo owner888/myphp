@@ -40,7 +40,7 @@ final class PhoneAlert {
             int focus = spec.getInt("focus");
             // DialogSession puts Cancel last. All other indices are the original PHP response indices.
             int choices = cancel < 0 ? labels.length() : cancel;
-            AlertDialog.Builder builder = new AlertDialog.Builder(context);
+            AlertDialog.Builder builder = new AlertDialog.Builder(context, MyphpActivity.alertTheme());
             if (!title.isEmpty()) builder.setTitle(title);
             builder.setOnCancelListener(dialog -> finish(dialog, cancel));
             builder.setOnDismissListener(dialog -> finish(dialog, DISMISSED));
