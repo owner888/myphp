@@ -577,13 +577,18 @@ check(
     \MyPHP\Plugins\Chromium\PageEventKind::MouseDown->value === 23
     && str_contains(
         $host,
-        'addLocalMonitorForEventsMatchingMask:(NSEventMaskLeftMouseDown | NSEventMaskRightMouseDown | NSEventMaskOtherMouseDown)',
+        'addLocalMonitorForEventsMatchingMask:(NSEventMaskLeftMouseDown | NSEventMaskRightMouseDown',
     )
-    && str_contains($host, '[hit isDescendantOf:page->parent]) { page->post({MouseDown, 0, 0, {}, {}}); break; }')
+    && str_contains($host, '![hit isDescendantOf:page->parent]) continue;')
+    && str_contains($host, 'if (!release) page->post({MouseDown, 0, 0, {}, {}});')
     && str_contains($host, 'return event;')
     && str_contains($host, "    watchMouseDowns();\n    NSView* host = (__bridge NSView*)container;")
     && str_contains($host, '[NSEvent removeMonitor:mouseDownWatcher]'),
     'CEF: a mouse press in a page is posted to it as MouseDown, and goes on to the page',
+);
+check(
+    str_contains($host, '| NSEventMaskOtherMouseDown | NSEventMaskLeftMouseUp | NSEventMaskKeyDown)'),
+    'CEF: the click-hint monitor leaves mouse-move and dragged samples to Chromium',
 );
 $pressed = 0;
 $focusPage->onMouseDown = function () use (&$pressed): void {
@@ -992,6 +997,24 @@ check(
     'CEF: public Page exposes main-frame address notifications separately from commit',
 );
 check(in_array('newTabRequested', \MyPHP\Page::EVENTS, true), 'CEF: public Page exposes opt-in URL-only tab request');
+$tabEventPage = new \ReflectionClass(LocalPage::class)->newInstanceWithoutConstructor();
+$tabEventDispatch = new \ReflectionMethod(LocalPage::class, 'dispatch');
+$tabEventFlags = [];
+$tabEventPage->onNewTab = static function (string $url, bool $background, bool $plainClick) use (
+    &$tabEventFlags,
+): void {
+    $tabEventFlags[] = [$background, $plainClick];
+};
+foreach ([0, 1, 2] as $flags) {
+    $tabEventDispatch->invoke($tabEventPage, new \MyPHP\Plugins\Chromium\PageEvent(
+        PageEventKind::NewTab,
+        0,
+        $flags,
+        'https://example.com/',
+        '',
+    ));
+}
+same([[false, false], [true, false], [false, true]], $tabEventFlags, 'CEF: click hint does not change tab disposition');
 check(method_exists(\MyPHP\Page::class, 'findInPageAsync'), 'CEF: public async find uses native results');
 check(
     str_contains($smoke, 'CefFindScrollSmoke')

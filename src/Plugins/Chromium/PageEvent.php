@@ -10,7 +10,7 @@ final readonly class PageEvent
     public function __construct(
         public PageEventKind $kind,
         public int $code, // HTTP/error/transition code, loading 0/1, or find match count
-        public int $flags, // Loading: back=1, forward=2; NewTab: background=1; FindResult: active ordinal
+        public int $flags, // Loading: back=1, forward=2; NewTab: background=1, plain click=2; FindResult: active ordinal
         public string $url,
         public string $text,
         public int $request = 0, // find command token or download id

@@ -24,7 +24,7 @@ use RuntimeException;
  * preview or isolated iOS WebKit: main-frame address changes without a new document),
  * faviconChanged (Chromium preview and isolated iOS WebKit: document URL and bounded PNG bytes),
  * newTabRequested (Chromium preview only: user-initiated HTTP(S) tab URL
- * and background flag, native popup canceled), domReady, didFinishLoad,
+ * with background and plain primary-click flags, native popup canceled), domReady, didFinishLoad,
  * didFailLoad (a LoadError), renderProcessGone (the reason: "terminated" for
  * the system WebView; Chromium's as Electron's, "crashed", "killed", "oom",
  * "abnormal-exit", "launch-failed", "integrity-failure"), willDownload
@@ -2037,7 +2037,12 @@ final class Page
             };
         }
         if ($w instanceof Plugins\Chromium\LocalPage) {
-            $w->onNewTab = fn(string $url, bool $background) => $this->emit('newTabRequested', $url, $background);
+            $w->onNewTab = fn(string $url, bool $background, bool $plainClick) => $this->emit(
+                'newTabRequested',
+                $url,
+                $background,
+                $plainClick,
+            );
             $w->onWindowOpen = $this->chromiumPopup(...);
             $w->onPictureInPicture = fn(bool $active, bool $playing) => $this->emit(
                 'pictureInPictureChanged',

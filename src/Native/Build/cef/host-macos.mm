@@ -1106,6 +1106,18 @@ cef_find_handler_t* findHandler(cef_client_t* client) {
 // Never create a native popup from a renderer request. A user-initiated
 // HTTP(S) tab disposition can instead be offered as a URL-only request to
 // the owning PHP application (no opener, POST replay or JS access).
+// CEF reports the same foreground disposition for an unmodified click and
+// an explicit modifier chord. Correlate once with AppKit input on this page.
+std::weak_ptr<PageState> plainLeftDown, plainLeftClick;
+NSTimeInterval plainLeftClickTime = 0;
+bool takePlainLeftClick(const std::shared_ptr<PageState>& page) {
+    const auto clicked = plainLeftClick.lock();
+    if (clicked != page) return false;
+    plainLeftClick.reset();
+    // The renderer delivers the navigation asynchronously after mouse-up.
+    // Older input is ambiguous and only gets the ordinary CEF disposition.
+    return NSProcessInfo.processInfo.systemUptime - plainLeftClickTime <= 1;
+}
 void requestNewTab(const std::shared_ptr<PageState>& page, cef_frame_t* frame, const cef_string_t* target,
                    cef_window_open_disposition_t disposition, int userGesture) {
     // Every popup Chromium would make is refused (on_before_popup returns 1); one that becomes no tab request is said so,
@@ -1117,7 +1129,12 @@ void requestNewTab(const std::shared_ptr<PageState>& page, cef_frame_t* frame, c
         return;
     }
     const auto url = utf8(target);
-    if (httpURL(url)) page->post({NewTab, 0, disposition == CEF_WOD_NEW_BACKGROUND_TAB ? 1 : 0, url, {}});
+    if (httpURL(url)) {
+        const bool plainClick = takePlainLeftClick(page);
+        const int flags = disposition == CEF_WOD_NEW_BACKGROUND_TAB ? 1
+            : (disposition == CEF_WOD_NEW_FOREGROUND_TAB && plainClick ? 2 : 0);
+        page->post({NewTab, 0, flags, url, {}});
+    }
 }
 // Why a page's process ended, in Electron's words for its render-process-gone.
 std::string terminationReason(cef_termination_status_t status) {
@@ -1682,14 +1699,34 @@ cef_focus_handler_t* focusHandler(cef_client_t* client) {
 id mouseDownWatcher = nil; // main-thread owned
 void watchMouseDowns() {
     if (mouseDownWatcher) return;
-    mouseDownWatcher = [NSEvent addLocalMonitorForEventsMatchingMask:(NSEventMaskLeftMouseDown | NSEventMaskRightMouseDown | NSEventMaskOtherMouseDown)
+    // AppKit delivers dragged samples even for tiny moves during a click.
+    // Preserve the press until release; Chromium decides if a drag cancels
+    // its click and whether there is a user-gesture URL request at all.
+    mouseDownWatcher = [NSEvent addLocalMonitorForEventsMatchingMask:(NSEventMaskLeftMouseDown | NSEventMaskRightMouseDown
+        | NSEventMaskOtherMouseDown | NSEventMaskLeftMouseUp | NSEventMaskKeyDown)
         handler:^NSEvent*(NSEvent* event) {
+            const auto press = plainLeftDown.lock();
+            plainLeftDown.reset();
+            plainLeftClick.reset();
+            if (event.type == NSEventTypeKeyDown) return event;
+            const bool release = event.type == NSEventTypeLeftMouseUp;
+            const auto modifiers = NSEventModifierFlagCommand | NSEventModifierFlagShift
+                | NSEventModifierFlagControl | NSEventModifierFlagOption;
             NSView* content = event.window.contentView;
             NSView* hit = content ? [content hitTest:[content convertPoint:event.locationInWindow fromView:nil]] : nil;
             if (hit) {
                 for (const auto& entry : pages) {
                     const auto& page = entry.second;
-                    if (!page->closing && page->parent && !page->parent.hidden && [hit isDescendantOf:page->parent]) { page->post({MouseDown, 0, 0, {}, {}}); break; }
+                    if (page->closing || !page->parent || page->parent.hidden || ![hit isDescendantOf:page->parent]) continue;
+                    if (!(event.modifierFlags & modifiers)) {
+                        if (!release && event.type == NSEventTypeLeftMouseDown) plainLeftDown = page;
+                        if (release && press == page) {
+                            plainLeftClick = page;
+                            plainLeftClickTime = NSProcessInfo.processInfo.systemUptime;
+                        }
+                    }
+                    if (!release) page->post({MouseDown, 0, 0, {}, {}});
+                    break;
                 }
             }
             return event;
@@ -3472,6 +3509,7 @@ int myphp_cef_shutdown() {
     if (!initialized || !pages.empty() || ![NSThread isMainThread]) return 0;
     stopPump();
     if (mouseDownWatcher) { [NSEvent removeMonitor:mouseDownWatcher]; mouseDownWatcher = nil; }
+    plainLeftDown.reset(); plainLeftClick.reset();
     if (bridgePasswordSetCallbacks) bridgePasswordSetCallbacks(nullptr, nullptr);
     bridgePasswordsReady = false;
     bridgeWebStore = nullptr;

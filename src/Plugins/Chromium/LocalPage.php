@@ -263,7 +263,7 @@ final class LocalPage implements Platform\Page
                     Runtime::allowsDocumentURL($e->url, true)
                     && (str_starts_with($e->url, 'https://') || str_starts_with($e->url, 'http://'))
                 ) {
-                    $this->onNewTab?->__invoke($e->url, ($e->flags & 1) !== 0);
+                    $this->onNewTab?->__invoke($e->url, ($e->flags & 1) !== 0, ($e->flags & 2) !== 0);
                 }
                 break;
             case PageEventKind::PasswordPrompt:
