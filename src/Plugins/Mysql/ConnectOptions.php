@@ -19,7 +19,7 @@ final class ConnectOptions
         public string $database = '',
         /** Seconds each connect, read and write step may take; 0 waits forever. */
         public float $timeout = 10.0,
-        /** The connection's collation id (33 = utf8mb4_general_ci, understood by MySQL, MariaDB, TiDB and ClickHouse alike). */
+        /** The connection's collation id (33 = utf8_general_ci (utf8mb3_general_ci), understood by MySQL, MariaDB, TiDB and ClickHouse alike). */
         public int $charset = 33,
     ) {}
 }

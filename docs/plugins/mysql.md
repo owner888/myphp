@@ -35,7 +35,7 @@ try {
 `Mysql::connect()` takes a `ConnectOptions`: `tls` (encrypt with TLS, off by
 default), `database` (the schema to connect into), `timeout` (seconds each
 connect, read and write step may take, 10 by default) and `charset` (the
-connection's collation id, 33 = utf8mb4_general_ci, which MySQL, MariaDB, TiDB
+connection's collation id, 33 = utf8_general_ci (utf8mb3_general_ci), which MySQL, MariaDB, TiDB
 and ClickHouse all understand).
 
 <!-- no-test -->
