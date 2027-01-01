@@ -487,6 +487,8 @@ An iOS message through `Dialog::message` has no source node or way to withdraw a
 
 ## GTK 3 owner dialogs (P0-11)
 
+The same GTK 3 button reports “push button” in ATK 2.46 and “button” in newer versions. The [ATK role enum](https://gnome.pages.gitlab.gnome.org/at-spi2-core/atk/enum.Role.html#button) keeps both constants at 42. Check the numeric role and the actual accessible action label rather than a library's name for the role.
+
 A transient parent alone does not limit a GTK modal grab. A standalone GTK 3.24 probe blocked the second top-level in the default group. Temporarily place the ordinary owner in a [GtkWindowGroup](https://docs.gtk.org/gtk3/class.WindowGroup.html) before creating its transient `GtkMessageDialog`, preserve explicit groups and existing grabs, and remove only the group we installed. After the GL frame, `Linux\AlertPresenter` reconciles the last build pass with `DialogSession`; it shares construction with `Dialogs` but never calls `gtk_dialog_run`. Two shared FFI thunks route by live widget address. Escape emitted `response(GTK_RESPONSE_DELETE_EVENT)` **before** `destroy`, whereas direct destruction emitted only `destroy`. Queue the first result via `App::later`, forget destroyed pointers immediately and verify the session and binding before dispatch. A hide, unmount, replacement or owner close withdraws without choosing an action. Cancel comes first; focus it without assigning an irreversible default. GTK supplies layout, destructive styling and ATK controls. [Evidence and gaps](manual-checks.md#alerts-and-confirmations-p0-11).
 
 ## Android Activity dialogs (P0-11)

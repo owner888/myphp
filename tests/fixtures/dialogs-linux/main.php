@@ -10,6 +10,9 @@ use MyPHP\UI\Content;
 
 class_exists(App::class) || require __DIR__ . '/../../../src/autoload.php';
 
+// ATK_ROLE_PUSH_BUTTON and its newer name ATK_ROLE_BUTTON have the same ABI value.
+const ATK_ROLE_BUTTON = 42;
+
 function verifyDialog(bool $ok, string $message): void
 {
     if (!$ok) {
@@ -92,7 +95,7 @@ App::whenReady(static function () use ($dir, &$passed): void {
             int gtk_window_activate_default(void*); void gtk_button_clicked(void*);
             int gtk_style_context_has_class(void*, const char*);
             void *gtk_widget_get_accessible(void*); const char *atk_object_get_name(void*);
-            int atk_object_get_role(void*); const char *atk_role_get_name(int);
+            int atk_object_get_role(void*);
             int gdk_window_get_width(void*); int gdk_window_get_height(void*);
             void *gdk_pixbuf_get_from_window(void*, int, int, int, int);
             int gdk_pixbuf_save(void*, const char*, const char*, void*, ...);
@@ -120,7 +123,7 @@ App::whenReady(static function () use ($dir, &$passed): void {
                 && $api->gtk_style_context_has_class($f->gtk_widget_get_style_context($button($d, 0)), 'destructive-action'),
                 'No destructive default; native Keep focus and destructive class');
             $accessible = $api->gtk_widget_get_accessible($button($d, 0));
-            verifyDialog($api->atk_role_get_name($api->atk_object_get_role($accessible)) === 'push button'
+            verifyDialog($api->atk_object_get_role($accessible) === ATK_ROLE_BUTTON
                 && $api->atk_object_get_name($accessible) === 'Remove', 'ATK push button role and action label');
             $w->invalidate();
             App::sleep(0.1);
