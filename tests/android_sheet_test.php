@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\Tests;
 
 use MyPHP\Platform\Android\ViewSheet;
+use MyPHP\Platform\Android\Window as Phone;
 use MyPHP\UI\Context;
 
 require_once __DIR__ . '/fixtures/modals-mobile/ModalAudit.php';
@@ -57,11 +58,54 @@ require_once __DIR__ . '/fixtures/modals-mobile/ModalAudit.php';
     same($samples[1], ViewSheet::velocityStart($samples), 'flicking back up must not inherit the initial downward velocity');
     same($samples[0], ViewSheet::velocityStart(array_slice($samples, 0, 2)), 'single move still has a velocity');
 
+    // The keyboard covers a sheet for a moment, until the window has moved clear of it. The field it came for keeps the focus:
+    // without it, PHP would put the keyboard away again.
+    $audit = new \ModalAudit();
+    $audit->sheet = true;
+    $parent = new Headless($audit->body(...), 360, 800);
+    $parent->rt->nativeSheets = $parent->rt->touch = true;
+    $parent->frame();
+    $covered = 0.0;
+    $h = new Headless(static function (Context $c) use ($parent, &$covered): void {
+        $c->keyboard = $covered;
+        $parent->rt->sheet->renderSheet($c);
+    }, 360, 400);
+    $h->rt->touch = $h->rt->touchMode = true;
+    $h->frame();
+    $h->clickText('Title');
+    $h->frame();
+    $field = $h->rt->focus;
+    check($field !== null && $h->input->focus !== null, 'a tap focuses the field of a sheet');
+    foreach ([272.0, 0.0] as $covered) {
+        $h->frame(2);
+        same($field, $h->rt->focus, "the field keeps the focus with $covered points covered");
+    }
+
+    // Covering nothing is not being away: only then is the keyboard dismissed, and PHP must know to put it away itself.
+    $class = new \ReflectionClass(Phone::class);
+    $phone = $class->newInstanceWithoutConstructor();
+    $state = static fn(): array => array_map(static fn(string $p) => $class->getProperty($p)->getValue($phone), ['keyboardVisible', 'keyboardDismissed']);
+    $insets = static fn(int $covers, ?bool $up) => $phone->setInsets(0, 0, 0, 0, $covers, $up);
+    $insets(816, true);
+    same([true, false], $state(), 'the keyboard covers the sheet');
+    $insets(0, true);
+    same([true, false], $state(), 'the sheet moved clear of it: still up');
+    $insets(0, false);
+    same([false, true], $state(), 'the user put it away');
+    $insets(1008, null);
+    same([true, false], $state(), 'a page tells by what is covered');
+    $insets(0, null);
+    same([false, true], $state(), 'and by nothing');
+
     $java = __DIR__ . '/../bin/template/android/src/com/owner888/myphp/';
     $activity = file_get_contents($java . 'MyphpActivity.java');
     $dialog = file_get_contents($java . 'PhoneModal.java');
     check(str_contains($activity, 'dialog.token == token ? dialog.drag(action, value)')
         && str_contains($activity, 'modal.touchY(event)'), 'gesture bridge checks generation and corrects moving window coordinates');
+    check(preg_match('/setSoftInputMode\([^;]*ADJUST_RESIZE[^;]*STATE_HIDDEN\)/s', $dialog) === 1, 'opening a sheet opens no keyboard');
+    check(str_contains($dialog, 'insets.isVisible(WindowInsets.Type.ime()) ? 1 : 0'), 'the host tells whether the keyboard is up');
+    check(str_contains($activity, 'sKeyboardFor = surface.hasWindowFocus() ? null : surface;')
+        && str_contains($activity, 'if (hasWindowFocus && sKeyboardFor == this) post(MyphpActivity::showSoftKeyboard);'), 'a field focused from the start gets it once the window has the focus');
     check(str_contains($dialog, 'ValueAnimator.areAnimatorsEnabled()')
         && str_contains($dialog, 'if (settling != a) return;'), 'respect disabled animations and reject a cancelled completion');
 })();

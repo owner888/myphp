@@ -4,6 +4,18 @@ Companion to AGENTS.md: the reasoning behind its rules, with the numbers. Histor
 
 The planned real-device frame profiler is tracked in the [device performance handoff](device-performance-handoff.md): reuse existing phase timers and device logs, but do not mistake CPU submission for GPU presentation.
 
+## The keyboard of an Android sheet
+
+Since 2.4.0 a sheet on Android is a window of its own (`PhoneModal`), and the keyboard went wrong there in three ways.
+
+It opened with the sheet, though no field had the focus. The surface always says that it is a text editor, and the system shows the keyboard for one in a new window that resizes for it (`SOFT_INPUT_ADJUST_RESIZE`). The Activity has `adjustNothing` and never did. `SOFT_INPUT_STATE_HIDDEN` leaves it to PHP, which asks once a field has the focus. Alone that broke `->defaultFocus()`: PHP asks before the new window has the system's focus, and the system ignores it. `showSoftKeyboard()` keeps such a request until `onWindowFocusChanged()`, and posts it, as the hidden state is applied after that call.
+
+It went away 0.35 s after a field was tapped. Until the system has moved the window above the keyboard, for some 40 ms, the keyboard covers part of it. `Content::renderRoot()` put the views in a column of their own only where there was a safe area or a keyboard. A page always has the status bar's; a sheet has none, so there the column came with the keyboard, every view got another id, the field was not found again and lost the focus, and PHP put the keyboard away. A touch sheet now has the column from the start. Doing so in every touch window was tried first: it changed trees that had no such problem, and `declarative` and `field_hit` failed.
+
+It stayed when the field was left. Once the window is clear of it, the keyboard covers nothing, and PHP took that for the user putting it away. The host now tells whether the keyboard is up, apart from what it covers (the width of the insets event).
+
+`android_sheet` fails without each of these. On an API 35 emulator with a software keyboard: opening, typing, a tap beside the field, Back, Done, and fields focused from the start, later, and in a cover; a sheet takes as many Backs to close as before. The same on a phone, but for Done; there a real app's sheet without a field had opened the keyboard each time before.
+
 ## Rows drawn again as they scroll
 
 A row that only moved kept its layout and its records, but was painted anew in each frame: about 2.5 of the 7 ms the main thread took for a frame of the page of cards on the Adreno 750 phone. Flutter keeps the picture of such a row in a layer and moves that.

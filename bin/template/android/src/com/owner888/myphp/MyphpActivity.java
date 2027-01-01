@@ -192,6 +192,13 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback, P
                 return true;
             }
 
+            @Override
+            public void onWindowFocusChanged(boolean hasWindowFocus) {
+                super.onWindowFocusChanged(hasWindowFocus);
+                // Posted: the system applies the window's soft input state after this, which hides the keyboard as a sheet opens.
+                if (hasWindowFocus && sKeyboardFor == this) post(MyphpActivity::showSoftKeyboard);
+            }
+
             // TalkBack's elements are PHP's (MyphpAccess): the virtual views of the surface, found under the finger as it explores
             @Override
             public android.view.accessibility.AccessibilityNodeProvider getAccessibilityNodeProvider() {
@@ -715,14 +722,20 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback, P
         });
     }
 
+    /** The surface PHP asked the keyboard for before its window had the focus, as a sheet whose field has it from the start. */
+    private static View sKeyboardFor;
+
     public static void showSoftKeyboard() {
         if (sInstance != null && sInstance.inputSurface() != null) {
             sInstance.runOnUiThread(() -> {
-                sInstance.inputSurface().requestFocus();
+                SurfaceView surface = sInstance.inputSurface();
+                surface.requestFocus();
+                sKeyboardFor = surface.hasWindowFocus() ? null : surface;
+                if (sKeyboardFor != null) return; // ignored now: shown once the window has it
                 InputMethodManager imm = (InputMethodManager) sInstance.getSystemService(Context.INPUT_METHOD_SERVICE);
                 if (imm != null) {
-                    imm.restartInput(sInstance.inputSurface());
-                    imm.showSoftInput(sInstance.inputSurface(), InputMethodManager.SHOW_IMPLICIT);
+                    imm.restartInput(surface);
+                    imm.showSoftInput(surface, InputMethodManager.SHOW_IMPLICIT);
                 }
             });
         }
@@ -731,6 +744,7 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback, P
     public static void hideSoftKeyboard() {
         if (sInstance != null && sInstance.inputSurface() != null) {
             sInstance.runOnUiThread(() -> {
+                sKeyboardFor = null;
                 InputMethodManager imm = (InputMethodManager) sInstance.getSystemService(Context.INPUT_METHOD_SERVICE);
                 if (imm != null) {
                     imm.hideSoftInputFromWindow(sInstance.inputSurface().getWindowToken(), 0);

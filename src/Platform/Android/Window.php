@@ -380,6 +380,8 @@ final class Window implements Platform\Window
     private array $insets = [0.0, 0.0, 0.0, 0.0];
     /** How high the keyboard stands over the window's bottom, in points; 0 while hidden. */
     private float $keyboard = 0.0;
+    /** Whether the keyboard is up: it covers nothing of a sheet that moved clear of it. */
+    private bool $keyboardUp = false;
 
     public function onPause(): void
     {
@@ -408,8 +410,15 @@ final class Window implements Platform\Window
         $this->requestFrame();
     }
 
-    public function setInsets(int $topPx, int $bottomPx, int $leftPx, int $rightPx, int $keyboardPx): void
-    {
+    /** $up: whether the keyboard is, where what it covers does not tell (a sheet's window); null where it does. */
+    public function setInsets(
+        int $topPx,
+        int $bottomPx,
+        int $leftPx,
+        int $rightPx,
+        int $keyboardPx,
+        ?bool $up = null,
+    ): void {
         $density = max(1.0, $this->density);
         $this->insets = [
             $topPx / $density,
@@ -417,14 +426,15 @@ final class Window implements Platform\Window
             $leftPx / $density,
             $rightPx / $density,
         ];
-        $wasKeyboard = $this->keyboard;
         $this->keyboard = $keyboardPx / $density;
-        if ($wasKeyboard > 0.0 && $this->keyboard <= 0.0) {
-            $this->keyboardVisible = false;
-            $this->keyboardDismissed = true;
-        } elseif ($this->keyboard > 0.0) {
+        $wasUp = $this->keyboardUp;
+        $this->keyboardUp = $up ?? $keyboardPx > 0;
+        if ($this->keyboardUp) {
             $this->keyboardVisible = true;
             $this->keyboardDismissed = false;
+        } elseif ($wasUp) {
+            $this->keyboardVisible = false;
+            $this->keyboardDismissed = true;
         }
         Logger::verbose(
             "Window insets updated (pt): top={$this->insets[0]}, bottom={$this->insets[1]}, left={$this->insets[2]}, right={$this->insets[3]}, keyboard={$this->keyboard}",
@@ -463,7 +473,14 @@ final class Window implements Platform\Window
         if ($event->action === 3) {
             $this->sheet->dismiss();
         } elseif ($event->action === 2) {
-            $child->setInsets($event->insets[0], $event->insets[1], $event->insets[2], $event->insets[3], $event->keyboard);
+            $child->setInsets(
+                $event->insets[0],
+                $event->insets[1],
+                $event->insets[2],
+                $event->insets[3],
+                $event->keyboard,
+                $event->width > 0,
+            );
         } else {
             if ($event->action !== self::MODAL_RESIZE) { // A resize on the same ANativeWindow keeps its EGL surface.
                 $child->destroySurface();

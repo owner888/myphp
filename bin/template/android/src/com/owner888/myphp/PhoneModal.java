@@ -58,7 +58,9 @@ final class PhoneModal extends Dialog implements SurfaceHolder.Callback {
         requestWindowFeature(Window.FEATURE_NO_TITLE);
         Window window = getWindow();
         if (cover) window.setDecorFitsSystemWindows(false);
-        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        // The view always is a text editor: a window that resizes would open the keyboard for it. PHP asks once a field has the focus.
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+            | WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN);
         view.getHolder().addCallback(this);
         view.setOnApplyWindowInsetsListener((v, insets) -> {
             if (!closed) {
@@ -70,7 +72,9 @@ final class PhoneModal extends Dialog implements SurfaceHolder.Callback {
                     v.getLocationOnScreen(location);
                     ime = Math.max(0, Math.min(v.getHeight(), location[1] + v.getHeight() - (bounds.bottom - ime)));
                 }
-                host.event(token, INSETS, null, 0, 0, bars.top, bars.bottom, bars.left, bars.right, ime);
+                // Moved clear, the window has nothing covered though the keyboard is up: the width tells PHP that it is.
+                int up = insets.isVisible(WindowInsets.Type.ime()) ? 1 : 0;
+                host.event(token, INSETS, null, up, 0, bars.top, bars.bottom, bars.left, bars.right, ime);
             }
             return insets;
         });

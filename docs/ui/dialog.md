@@ -123,6 +123,8 @@ the Android launcher and the matching framework PHP.
   and open menus keep their gestures. Centered pages don't drag.
   This is MyPHP behavior on an Android `Dialog`, not a dependency on
   Material Components or a way to customize the system window corners.
+- The keyboard opens once a field has the focus: as it is tapped, or from
+  the start with `->defaultFocus()`. The sheet moves above it.
 - Outside cancellation, Back and Escape respect `->interactiveDismissDisabled()`.
   Provide a visible way to finish. The keyboard and nested alerts handle
   their own input first. Place the alert on the task's content.

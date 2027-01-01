@@ -77,13 +77,17 @@ final class Content
         self::renderRoot($c, $root, Declarative\Env::root($c));
     }
 
-    /** @internal Shared safe-area handling for windows and presented content. */
-    public static function renderRoot(Context $c, mixed $root, Declarative\Env $env): void
+    /**
+     * Shared safe-area handling for windows and presented content. $keep: the column stays where there is nothing to keep out
+     * of yet, as in a touch sheet, a window without a safe area: one that came with the keyboard would give every view another
+     * id, and the field the keyboard is for would lose the focus. @internal
+     */
+    public static function renderRoot(Context $c, mixed $root, Declarative\Env $env, bool $keep = false): void
     {
         if (
             $root instanceof Declarative\NavigationStack
             || $root instanceof Declarative\TabView
-            || $c->safeArea === [0.0, 0.0, 0.0, 0.0] && $c->keyboard == 0.0
+            || !$keep && $c->safeArea === [0.0, 0.0, 0.0, 0.0] && $c->keyboard == 0.0
         ) {
             Declarative\View::renderAll($c, $env, $root);
             return;

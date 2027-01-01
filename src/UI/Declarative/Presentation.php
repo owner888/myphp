@@ -89,7 +89,7 @@ final class Presentation
             $z = $c->runtime->frameZoom;
             $this->preferredSize = [max(1, (int) ceil($w * $z)), max(1, (int) ceil($h * $z))];
         } else {
-            \MyPHP\UI\Content::renderRoot($c, $views, $env);
+            \MyPHP\UI\Content::renderRoot($c, $views, $env, $c->runtime->touch);
         }
         $first = is_array($views) ? $views[0] ?? null : $views;
         return $first instanceof View ? $first : null;
