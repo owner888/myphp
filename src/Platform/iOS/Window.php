@@ -8,15 +8,22 @@ use Closure;
 use MyPHP\{App, L10n, Logger, Rectangle, WindowOptions};
 use MyPHP\Native\{iOS, Metal, ObjC};
 use MyPHP\Platform;
+use MyPHP\UI\Declarative\{DialogSession, Localized};
 use MyPHP\UI\{AccessElements, AccessTree, DisplayList, Image, Node, TextInputRange, TextInputTraits, TextState};
 
 final class Window implements Platform\Window
 {
-    private static ?self $instance = null;
+    /** @var array<int,self> One window per live UIKit connection. */
+    private static array $instances = [];
+    public private(set) int $scene = 0;
     private ?Closure $frame = null;
     private ?Closure $afterPresent = null;
     private bool $asked = false;
     private bool $repaintOnly = false;
+    private ?DialogSession $dialog = null;
+    private ?ViewSheet $sheet = null;
+    public ?ViewSheet $hostedSheet = null;
+    private ?array $dialogRect = null;
     /** What VoiceOver was last given of the frames, which it is given again only as it changes. */
     private AccessElements $access;
     private float $scale = 3.0;
@@ -25,6 +32,8 @@ final class Window implements Platform\Window
 
     // Touch gesture tracking
     private bool $touchActive = false;
+    /** @var ?array{float,float} Start of an indirect wheel or trackpad gesture. */
+    private ?array $wheelOrigin = null;
     private float $touchStartX = 0.0;
     private float $touchStartY = 0.0;
     private float $touchLastX = 0.0;
@@ -61,6 +70,8 @@ final class Window implements Platform\Window
     /** The edit menu's commands the launcher was last told the field takes (editCommands' bits). */
     private int $editCommands = -1;
     private string $commandLetters = '';
+    private array $dropRegions = [];
+    private int $dropRevision = 0;
     /**
      * A touch in the field that had the keyboard as it began: the field, its
      * cursor and anchor then, and whether it lifted (the frame after takes
@@ -115,12 +126,12 @@ final class Window implements Platform\Window
         WindowOptions $o,
         bool $panel,
     ) {
-        if (self::$instance !== null) {
-            throw new Platform\Unsupported('iOS platform only supports a single full-screen window');
-        }
-        self::$instance = $this;
-
         $f = iOS::ffi();
+        $this->scene = $f->myphp_ios_current_scene();
+        if (!$this->scene || isset(self::$instances[$this->scene])) {
+            throw new Platform\Unsupported('iOS requires one window per connected scene');
+        }
+        self::$instances[$this->scene] = $this;
         $this->width = (float) $f->myphp_ios_get_screen_width();
         $this->height = (float) $f->myphp_ios_get_screen_height();
         $this->scale = max(1.0, $f->myphp_ios_get_screen_scale());
@@ -128,7 +139,13 @@ final class Window implements Platform\Window
 
     public static function instance(): ?self
     {
-        return self::$instance;
+        return self::$instances[iOS::ffi()->myphp_ios_current_scene()] ?? null;
+    }
+
+    /** @internal */
+    public static function connected(): array
+    {
+        return self::$instances;
     }
 
     public function handle(): mixed
@@ -150,6 +167,8 @@ final class Window implements Platform\Window
         $this->metal = Backend::metal();
         $this->metal->adopt($this->view);
         // UIKit's materials go over the Metal view, blurring the page it shows, and what they hold paints over them: nodes belowMaterials() are under them as they are
+        $this->w->runtime->nativeDialogs = true;
+        $this->w->runtime->nativeSheets = $this->scene > 0;
         $this->w->runtime->underLayer = false;
         $this->w->runtime->overLayer = true;
         Metal::setClearColor($this->view, App::theme()->background);
@@ -173,15 +192,20 @@ final class Window implements Platform\Window
         iOS::ffi()->myphp_ios_request_render();
     }
 
+    public function pollSheet(): void
+    {
+        $this->sheet?->poll();
+    }
+
     public function pollEvents(): void
     {
         try {
             $f = iOS::ffi();
             $ev = $this->touchEv ??= $f->new('MyphpTouchEvent');
             while ($f->myphp_ios_poll_touch_event(\FFI::addr($ev)) > 0) {
-                if ($ev->type >= 4) {
+                if ($ev->type >= 9) {
                     $phase = match ((int) $ev->type) {
-                        4 => 1, 5 => 4, 6 => 8, 7 => 16,
+                        9 => 1, 10 => 4, 11 => 8, 12 => 16,
                     };
                     $this->w->input?->push(['magnify', $ev->x, $ev->y, $ev->factor - 1.0, $phase, $ev->timestamp]);
                     $this->requestFrame();
@@ -203,7 +227,14 @@ final class Window implements Platform\Window
                     4 => $this->onSelect((int) $iev->from, (int) $iev->to),
                     5 => $this->onEditMenu($text),
                     6 => $this->onEditMenu('paste', $text),
-                    7 => $this->w->input?->push(['key', $text, -1, \MyPHP\UI\Key::COMMAND, false]),
+                    9 => $this->acceptDrop($text),
+                    7, 8 => $this->w->input?->push([
+                        'key',
+                        $text,
+                        -1,
+                        \MyPHP\UI\Key::COMMAND | ((int) $iev->type === 8 ? \MyPHP\UI\Key::SHIFT : 0),
+                        false,
+                    ]),
                     default => null,
                 };
             }
@@ -226,6 +257,13 @@ final class Window implements Platform\Window
 
             if ($f->myphp_ios_take_needs_render() > 0) {
                 $this->requestFrame();
+            }
+            if ($this->dialog !== null && ($answer = $f->myphp_ios_dialog_answer()) >= 0) {
+                $dialog = $this->dialog;
+                $this->dialog = null;
+                $this->dialogRect = null;
+                $this->requestFrame();
+                $dialog->answer($answer);
             }
         } catch (\Throwable $e) {
             Logger::error('pollEvents: ' . $e->getMessage(), 'ios');
@@ -346,6 +384,32 @@ final class Window implements Platform\Window
             return;
         }
 
+        if ($type >= 4) {
+            if ($this->touchActive) {
+                return;
+            }
+            if ($type === 4) {
+                $input->mouse($x, $y);
+                if ($this->w->runtime !== null) {
+                    $this->w->runtime->touchMode = false;
+                }
+            } elseif ($type === 5) {
+                $input->mouseInside = false;
+            } elseif ($type === 6) {
+                $this->wheelOrigin = [$x, $y];
+            } elseif ($this->wheelOrigin !== null) {
+                [$sx, $sy] = $this->wheelOrigin;
+                if ($type === 7) {
+                    $input->push(['scroll', $sx, $sy, $x, $y, true, false]);
+                } elseif ($type === 8) {
+                    $input->push(['scrollEnd', $sx, $sy]);
+                    $this->wheelOrigin = null;
+                }
+            }
+            $this->requestFrame();
+            return;
+        }
+        $this->wheelOrigin = null;
         $ptX = $x;
         $ptY = $y;
         $time = hrtime(true);
@@ -601,7 +665,11 @@ final class Window implements Platform\Window
         $this->asked = false;
 
         $this->metal->setDark(App::theme()->dark);
-        Metal::setClearColor($this->view, App::theme()->background);
+        if ($this->hostedSheet) {
+            Metal::setClearColor($this->view, 0, 0.0); // Premultiplied transparent black reveals UIKit's own background.
+        } else {
+            Metal::setClearColor($this->view, App::theme()->background);
+        }
         $this->metal->render($this->view, function (DisplayList $list): void {
             $bounds = ObjC::msg('r:', $this->view, 'bounds');
             $this->width = (float) $bounds->w;
@@ -611,6 +679,12 @@ final class Window implements Platform\Window
         $this->paintOver();
         $this->placeMaterials();
         $this->placeToolbarButtons();
+        $rt = $this->w->runtime;
+        $regions = $rt ? [...$rt->textDropRegions(), ...$rt->objectDragRegions()] : [];
+        if ($regions !== $this->dropRegions) {
+            $this->dropRegions = $regions;
+            iOS::ffi()->myphp_ios_drop_regions(json_encode($regions, JSON_THROW_ON_ERROR), ++$this->dropRevision);
+        }
         $this->placeCaret();
         if ($this->afterPresent !== null) {
             ($this->afterPresent)();
@@ -623,6 +697,34 @@ final class Window implements Platform\Window
         }
         if (iOS::ffi()->myphp_ios_take_needs_render() > 0) {
             $this->requestFrame();
+        }
+
+        if ($this->hostedSheet && !$this->hostedSheet->presented()) {
+            return;
+        }
+        if ($rt?->sheet?->kind === 'popover' && !$rt->presentationAnchor($rt->sheet)) {
+            $rt->sheet->shown = false;
+        }
+        if ($this->sheet) {
+            if ($this->sheet->update($rt->sheet)) {
+                return;
+            }
+            $this->sheet->dismiss();
+            $this->sheet = null;
+        }
+        if ($this->dialog || $rt?->dialog) {
+            $this->updateDialog();
+            if ($this->dialog !== null) {
+                return;
+            }
+        }
+
+        if ($rt?->sheet?->shown) {
+            if ($token = iOS::ffi()->myphp_ios_create_sheet($rt->sheet->kind)) {
+                $this->sheet = new ViewSheet($this->w, $rt->sheet, $token);
+                $this->keyboardVisible = null;
+            }
+            return;
         }
 
         // Manage soft keyboard visibility: told what the field asks of it first, so that it shows as asked
@@ -646,6 +748,58 @@ final class Window implements Platform\Window
         } elseif ($action < 0) {
             $this->keyboardVisible = false;
             iOS::ffi()->myphp_ios_hide_keyboard();
+        }
+    }
+
+    /** The scene is selected and Metal has returned. No presentation from inside the view builder. */
+    private function updateDialog(): void
+    {
+        if ($this->isClosed()) {
+            return;
+        }
+        $rt = $this->w->runtime;
+        $next = $rt->dialog;
+        $sheet = $next?->kind === 'confirm';
+        $rect = $sheet ? $rt->dialogAnchor() : null;
+        if ($sheet && $rect === null) {
+            $next->shown = false; // No visible source for this popover.
+        }
+        $f = iOS::ffi();
+        if ($this->dialog?->matches($next)) {
+            if ($rect !== null && $rect !== $this->dialogRect) {
+                $f->myphp_ios_move_dialog(...$rect);
+                $this->dialogRect = $rect;
+            }
+            return;
+        }
+        if ($this->dialog !== null) {
+            $this->dialog->withdraw($next);
+            $this->dialog = null;
+            $this->dialogRect = null;
+            $f->myphp_ios_end_dialog($this->scene);
+        }
+        if (!$next?->shown) {
+            return;
+        }
+
+        $dialog = new DialogSession($next);
+        $json = json_encode([
+            'sheet' => $sheet,
+            'title' => Localized::say($next->title, $next->locale),
+            'message' => Localized::say($next->message, $next->locale),
+            'buttons' => $dialog->labels,
+            'cancel' => $dialog->cancel,
+            'destructive' => $dialog->destructive,
+            'preferred' => $dialog->default,
+        ], JSON_THROW_ON_ERROR);
+        $status = $f->myphp_ios_present_dialog($json, ...($rect ?? [0, 0, 0, 0]));
+        if ($status > 0) {
+            $this->dialog = $dialog;
+            $this->dialogRect = $rect;
+            $this->keyboardVisible = null; // Resync the field on dismissal, never compete with UIKit.
+        } elseif ($status < 0) {
+            $dialog->withdraw();
+            Logger::warn('Cannot present the dialog: the scene has no available presenter', 'ios');
         }
     }
 
@@ -751,7 +905,29 @@ final class Window implements Platform\Window
         return null;
     }
 
-    public function release(): void {}
+    public function release(): void
+    {
+        $this->sheet = $this->hostedSheet = null;
+        if (($pending = $this->w->runtime?->sheet) !== null) {
+            $pending->shown = false;
+            $this->w->runtime->sheet = null;
+        }
+        if ($this->view !== null) {
+            $this->metal->unadopt($this->view);
+        }
+        if ($this->over !== null) {
+            $this->metal->unadopt($this->over);
+        }
+        if ($this->dialog !== null) {
+            $this->dialog->withdraw();
+            $this->dialog = null;
+            iOS::ffi()->myphp_ios_end_dialog($this->scene);
+        }
+        if (($pending = $this->w->runtime?->dialog) !== null) {
+            $pending->shown = false;
+            $this->w->runtime->dialog = null;
+        }
+    }
 
     public function show(): void {}
 
@@ -762,14 +938,14 @@ final class Window implements Platform\Window
     public function close(): void
     {
         $this->cancelLongPress();
-        self::$instance = null;
+        unset(self::$instances[$this->scene]);
         $this->frame = null;
         $this->w->closed();
     }
 
     public function isClosed(): bool
     {
-        return self::$instance === null;
+        return (self::$instances[$this->scene] ?? null) !== $this;
     }
 
     public function setTitle(string $title): void {}
@@ -992,6 +1168,49 @@ final class Window implements Platform\Window
         iOS::ffi()->myphp_ios_set_caret_rect($x, $y, max(1.0, $w), max(1.0, $h));
     }
 
+    private function acceptDrop(string $payload): void
+    {
+        [$revision, $x, $y, $kind, $value] = json_decode($payload, true, 3, JSON_THROW_ON_ERROR);
+        if ($kind === 8 && $revision === $this->dropRevision && is_array($value)) {
+            [$origin, $version, $node, $identity] = $value;
+            $source = self::$instances[$origin] ?? null;
+            if (!$source || $source === $this || $source->dropRevision !== $version) {
+                return;
+            }
+            $object = $source->w->runtime?->objectDragValue($node);
+            if ($object && spl_object_id($object) === $identity) {
+                $event = new \MyPHP\UI\DataDragEvent(new \MyPHP\Transfer\Offer(
+                    [\MyPHP\Transfer\Format::DRAG_SESSION],
+                    \MyPHP\Transfer\Operation::COPY,
+                ));
+                // A UIKit localObject has no external DataDrag session to resolve.
+                $event->local = $object;
+                $rt = $this->w->runtime;
+                $rt->dataDrop($x / $rt->frameZoom, $y / $rt->frameZoom, $event);
+            }
+            return;
+        }
+        if (
+            !$this->dropRegions
+            || $revision !== $this->dropRevision
+            || !is_string($value)
+            || $value === ''
+            || strlen($value) > 16384
+            || str_contains($value, "\0")
+        ) {
+            return;
+        }
+        if ($kind === 2 && (!preg_match('~^https?://~i', $value) || strpbrk($value, "\r\n") !== false)) {
+            return;
+        }
+        $data = $kind === 2 ? \MyPHP\Transfer\Data::url($value) : \MyPHP\Transfer\Data::text($value);
+        $event = new \MyPHP\UI\DataDragEvent(
+            new \MyPHP\Transfer\Offer($data->formats(), \MyPHP\Transfer\Operation::COPY),
+        );
+        $event->data = $data;
+        $this->w->dataEvent('drop', $event, $x, $y);
+    }
+
     private function placeToolbarButtons(): void
     {
         $buttons = $this->w->runtime?->toolbarButtons ?? [];
@@ -1078,7 +1297,7 @@ final class Window implements Platform\Window
 
     public function isKey(): bool
     {
-        return true;
+        return iOS::ffi()->myphp_ios_scene_active() === 1;
     }
 
     public function setAcceptsFirstMouse(bool $on): void {}

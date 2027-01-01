@@ -88,5 +88,19 @@ final class PageOptions
         public bool $allowsFileUploads = false,
         /** Show the adjacent HTTPS hostname in isolated iOS swipe feedback when eligible. Leave off for private pages. Never shows document pixels, titles or paths. */
         public bool $swipeNavigationHost = false,
-    ) {}
+        /** Isolated iOS only: allow up to eight HTTPS origin changes on a host URL load, subject to willNavigate. */
+        public bool $allowsCrossOriginRedirects = false,
+        /** Isolated iOS 27+ only: allow a provider's own form to redirect by GET back to the direct load's origin. Requires allowsCrossOriginRedirects. */
+        public bool $allowsFormReturn = false,
+        /** Isolated iOS only: allow cross-origin HTTPS GET subframes, never subframe navigation of the top page. */
+        public bool $allowsCrossOriginFrames = false,
+        /** Isolated iOS only: follow at most three same-origin HTTPS GET redirects on a confirmed fresh download. */
+        public bool $allowsSameOriginDownloadRedirects = false,
+        /** Maximum provider-local form steps before one return GET on iOS 27+. Requires allowsFormReturn. */
+        public int $formReturnLimit = 1,
+    ) {
+        if ($formReturnLimit < 1 || $formReturnLimit > 3) {
+            throw new \InvalidArgumentException('formReturnLimit must be between 1 and 3');
+        }
+    }
 }

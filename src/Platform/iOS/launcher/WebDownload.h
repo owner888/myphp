@@ -29,13 +29,18 @@ static void (*web_continue_download)(MyphpWebDownload *);
 
 @interface MyphpWebDownload : NSObject <WKDownloadDelegate, UIDocumentPickerDelegate, UIAdaptivePresentationControllerDelegate>
 @property(nonatomic, strong) WKDownload *transfer;
+@property(nonatomic, strong) NSTimer *inactivity;
 @property(nonatomic, weak) WKWebView *owner;
 @property(nonatomic, strong) NSURL *target;
+@property(nonatomic, copy) BOOL (^canRedirect)(NSURL *);
+@property(nonatomic, strong) NSURL *redirected;
+@property(nonatomic) NSUInteger redirects;
 @property(nonatomic, strong) NSURL *file;
 @property(nonatomic, strong) NSURL *segment;
 @property(nonatomic, copy) NSString *validator;
 @property(nonatomic, strong) NSData *expectedResponse;
 @property(nonatomic) BOOL retainingPrefix;
+@property(nonatomic) BOOL requiresPDF;
 @property(nonatomic, copy) NSString *mime;
 @property(nonatomic) long long offset;
 @property(nonatomic) BOOL paused;
@@ -94,11 +99,35 @@ static void (*web_continue_download)(MyphpWebDownload *);
     self.systemProgress = nil;
     complete(success);
 }
+// Bound a silent WebKit start or body independently of NSURLRequest's
+// transport timeout. A timeout is failure, never permission to retry.
+- (NSTimeInterval)inactivityLimit { return 30; }
+- (void)stopTracking {
+    [self.inactivity invalidate];
+    self.inactivity = nil;
+}
+- (void)noteActivity {
+    if (!self.finish) return;
+    NSTimeInterval limit = [self inactivityLimit];
+    if (self.inactivity) {
+        self.inactivity.fireDate = [NSDate dateWithTimeIntervalSinceNow:limit];
+        return;
+    }
+    __weak MyphpWebDownload *weak = self;
+    self.inactivity = [NSTimer scheduledTimerWithTimeInterval:limit repeats:NO block:^(NSTimer *timer) {
+        MyphpWebDownload *job = weak;
+        if (job.inactivity != timer || !job.finish) return;
+        WKDownload *source = job.transfer;
+        [job end:@"fail"];
+        [source cancel:nil];
+    }];
+}
 // No new requests or Files presentation from the inactive scene.
 - (void)leaveScene {
     if (self.away || !self.finish || !self.acceptingBytes || !self.transfer) return;
     self.away = YES;
     if (self.completeSystemTask) return;
+    [self stopTracking];
     NSUInteger generation = ++self.generation;
     __weak MyphpWebDownload *weak = self;
     self.task = [self beginTime:^{
@@ -115,7 +144,10 @@ static void (*web_continue_download)(MyphpWebDownload *);
     if (self.deferredFinish) {
         self.deferredFinish = NO;
         [self downloadDidFinish:self.transfer];
-    } else [self sample];
+    } else {
+        [self noteActivity];
+        [self sample];
+    }
 }
 // Sample NSProgress only during the transfer. Do not enqueue a PHP callback
 // for each chunk, or keep a retired download alive with the next tick.
@@ -123,13 +155,31 @@ static void (*web_continue_download)(MyphpWebDownload *);
     return !self.away && self.validator && self.transfer && self.acceptingBytes && self.received > self.offset
         && self.received < (long long)self.expected;
 }
+- (long long)segmentProgress:(long long)reported {
+    if (!self.acceptingBytes) return reported;
+    // Ordinary downloads use WebKit while its count advances. If the last
+    // update was coalesced, the staged prefix can still prove activity.
+    if (!self.validator) {
+        long long previous = self.systemProgress ? self.systemProgress.completedUnitCount : self.received;
+        if (reported > previous) return reported;
+    }
+    // Range always needs a real partial prefix. Never infer completion from size.
+    struct stat info;
+    if (!self.segment || lstat(self.segment.fileSystemRepresentation, &info) ||
+        !S_ISREG(info.st_mode) || info.st_size <= 0 || info.st_size >= (long long)self.expected - self.offset)
+        return self.validator ? 0 : reported;
+    return self.validator ? info.st_size : MAX(info.st_size, reported);
+}
 - (void)sample {
     if ((self.away && !self.systemProgress) || !self.finish || !self.transfer || !self.expected) return;
     NSUInteger generation = self.generation;
-    long long received = self.offset + self.transfer.progress.completedUnitCount;
-    if (self.systemProgress && received > self.systemProgress.completedUnitCount && received < (long long)self.expected)
+    long long received = self.offset + [self segmentProgress:self.transfer.progress.completedUnitCount];
+    if (self.systemProgress && received > self.systemProgress.completedUnitCount && received < (long long)self.expected) {
+        [self noteActivity];
         self.systemProgress.completedUnitCount = received;
+    }
     if (!self.away && received > self.received && received < (long long)self.expected) {
+        if (!self.systemProgress) [self noteActivity];
         self.received = received;
         self.progress(received, self.expected, 1);
     }
@@ -143,6 +193,7 @@ static void (*web_continue_download)(MyphpWebDownload *);
     void (^finish)(NSString *) = self.finish;
     if (!finish) return;
     self.finish = nil;
+    [self stopTracking];
     [self finishSystemTask:NO];
     [self releaseTime];
     web_export_reserved -= self.expected;
@@ -251,18 +302,36 @@ static void (*web_continue_download)(MyphpWebDownload *);
         [request setValue:[NSString stringWithFormat:@"bytes=%lld-", self.offset] forHTTPHeaderField:@"Range"];
         if (self.validator) [request setValue:self.validator forHTTPHeaderField:@"If-Range"];
     }
+    [self noteActivity];
+    __weak MyphpWebDownload *weak = self;
     [view startDownloadUsingRequest:request completionHandler:^(WKDownload *download) {
-        if (!self.finish || !self.valid() || download.webView != view || ![download.originalRequest.URL isEqual:self.target]) {
+        MyphpWebDownload *job = weak;
+        if (!job.finish || !job.valid() || !job.owner || download.webView != job.owner ||
+            ![download.originalRequest.URL isEqual:job.target]) {
             [download cancel:nil];
-            [self end:@"fail"];
+            [job end:@"fail"];
             return;
         }
-        self.transfer = download;
-        download.delegate = self;
+        job.transfer = download;
+        download.delegate = job;
+        [job noteActivity];
     }];
 }
 - (void)download:(WKDownload *)download willPerformHTTPRedirection:(NSHTTPURLResponse *)response
  newRequest:(NSURLRequest *)request decisionHandler:(void (^)(WKDownloadRedirectPolicy))reply {
+    // Keep the original user-approved URL for identity. A Range or If-Range
+    // validator must never be forwarded to a different resource.
+    if (download == self.transfer && self.finish && self.canRedirect && self.valid()
+        && !self.offset && !self.acceptingBytes && self.redirects < 3
+        && [response.URL isEqual:(self.redirected ?: self.target)]
+        && [request.HTTPMethod isEqual:@"GET"] && !request.HTTPBody && !request.HTTPBodyStream
+        && request.URL.absoluteString.length <= 4096 && self.canRedirect(request.URL)) {
+        [self noteActivity];
+        self.redirected = request.URL;
+        self.redirects++;
+        reply(WKDownloadRedirectPolicyAllow);
+        return;
+    }
     reply(WKDownloadRedirectPolicyCancel);
     if (download == self.transfer) [self end:@"fail"];
 }
@@ -300,8 +369,8 @@ static void (*web_continue_download)(MyphpWebDownload *);
           && [range isEqual:[NSString stringWithFormat:@"bytes %lld-%llu/%llu", self.offset, self.expected-1, self.expected]]
           && response.expectedContentLength == (long long)self.expected - self.offset
         : http.statusCode == 200 && !range;
-    if (!ext || !self.finish || !self.valid() || self.acceptingBytes || !validRange
-        || ![response.URL isEqual:self.target] || ![response isKindOfClass:NSHTTPURLResponse.class]
+    if (!ext || (self.requiresPDF && ![ext isEqual:@"pdf"]) || !self.finish || !self.valid() || self.acceptingBytes || !validRange
+        || ![response.URL isEqual:(self.redirected ?: self.target)] || ![response isKindOfClass:NSHTTPURLResponse.class]
         || response.expectedContentLength <= 0
         || (!resuming && (unsigned long long)response.expectedContentLength > web_export_limit - web_export_reserved)
         || [((NSHTTPURLResponse *)response) valueForHTTPHeaderField:@"Content-Encoding"].length) {
@@ -309,6 +378,7 @@ static void (*web_continue_download)(MyphpWebDownload *);
         [self end:@"fail"];
         return;
     }
+    [self noteActivity];
     if (resuming) {
         if (self.expectedResponse) {
             NSURL *named = [self.file URLByAppendingPathExtension:ext];
@@ -327,7 +397,7 @@ static void (*web_continue_download)(MyphpWebDownload *);
         [self sample];
         return;
     }
-    if ([[[http valueForHTTPHeaderField:@"Accept-Ranges"] lowercaseString] isEqual:@"bytes"]
+    if (!self.redirected && [[[http valueForHTTPHeaderField:@"Accept-Ranges"] lowercaseString] isEqual:@"bytes"]
         && etag.length >= 3 && etag.length <= 512
         && [etag rangeOfString:@"^\"[!#-~]+\"$" options:NSRegularExpressionSearch].length == etag.length) {
         self.validator = etag;
@@ -418,6 +488,7 @@ static void (*web_continue_download)(MyphpWebDownload *);
     int fd = [self openSegment:self.received-self.offset exact:NO];
     if (fd < 0) return NO;
     WKDownload *download = self.transfer;
+    [self stopTracking];
     [self finishSystemTask:NO];
     self.transfer = nil;
     self.acceptingBytes = NO;
@@ -434,6 +505,7 @@ static void (*web_continue_download)(MyphpWebDownload *);
 }
 - (void)downloadDidFinish:(WKDownload *)download {
     if (!self.finish || self.transfer != download) return;
+    [self stopTracking];
     self.acceptingBytes = NO;
     if (self.completeSystemTask) {
         NSDictionary *info = [NSFileManager.defaultManager attributesOfItemAtPath:self.segment.path error:nil];

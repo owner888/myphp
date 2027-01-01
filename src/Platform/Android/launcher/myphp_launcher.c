@@ -54,7 +54,11 @@ enum MyphpEventType {
     MYPHP_EVENT_BACK = 17,
     MYPHP_EVENT_ACCESS = 18, // an action of TalkBack: .time_ms the node, .action the AccessNode action, .width its index
     MYPHP_EVENT_STOP = 19,
+    MYPHP_EVENT_MODAL = 20,
 };
+
+// Modal action in addition to PhoneModal's Java events: no replacement of the buffer producer.
+enum { MYPHP_MODAL_RESIZE = 5 };
 
 typedef struct {
     int32_t type;
@@ -69,6 +73,7 @@ typedef struct {
     int32_t keyboard;
     union { float font_scale; float factor; };
     int32_t reduce_motion;
+    int32_t modal;
     char text[256];
 } MyphpEvent;
 
@@ -80,6 +85,8 @@ static jobject g_activity_obj = NULL;
 static jclass g_activity_class = NULL;
 
 static ANativeWindow *g_native_window = NULL;
+static ANativeWindow *g_modal_window = NULL;
+static int g_modal_token;
 static int g_surface_width = 0;
 static int g_surface_height = 0;
 static float g_density = 1.0f;
@@ -115,6 +122,8 @@ static void enqueue(MyphpEvent ev) {
         capacity = count;
     }
     if (head == tail && ev.type != MYPHP_EVENT_SIGNAL) phone_wake();
+    // Input queued for a retired controller must never reach its successor.
+    if (ev.type != MYPHP_EVENT_MODAL) ev.modal = g_modal_token;
     events[tail++] = ev;
 }
 
@@ -141,6 +150,32 @@ static void myphp_log_message(const char *message, int syslog_type_int) {
 }
 
 // Public API for PHP FFI to query native state
+ANativeWindow* myphp_modal_window(int token) {
+    return token == g_modal_token ? g_modal_window : NULL;
+}
+
+// Dialog surface callbacks run on the Activity thread. PHP only consumes them on its next turn.
+JNIEXPORT void JNICALL
+Java_com_owner888_myphp_MyphpActivity_nativeModal(JNIEnv *env, jclass clazz, jint token, jint action,
+    jobject surface, jint width, jint height, jint top, jint bottom, jint left, jint right, jint ime) {
+    if (action == 0) { // Start an input generation before the first surface is created.
+        g_modal_token = token;
+    } else if (token != g_modal_token) {
+        return;
+    }
+    if (action != 2) { // Insets alone do not replace the surface.
+        ANativeWindow *next = surface ? ANativeWindow_fromSurface(env, surface) : NULL;
+        // A height-only change can keep both the buffer producer and the EGL surface.
+        if (action == 1 && next && next == g_modal_window) action = MYPHP_MODAL_RESIZE;
+        if (g_modal_window) ANativeWindow_release(g_modal_window);
+        g_modal_window = next;
+    }
+    if (action == 3 || action == 4) g_modal_token = 0;
+    if (action == 0 || action == 4) return; // Begin or silent withdrawal.
+    enqueue((MyphpEvent){.type = MYPHP_EVENT_MODAL, .modal = token, .action = action, .width = width,
+        .height = height, .insets = {top, bottom, left, right}, .keyboard = ime});
+}
+
 ANativeWindow* myphp_get_native_window(void) {
     return g_native_window;
 }

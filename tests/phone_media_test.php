@@ -143,7 +143,10 @@ check(str_contains($activity, 'surfaceView.setZOrderMediaOverlay(true)')
     && str_contains($droid, 'getHolder().removeCallback(this)'), 'direct video below translucent EGL, detached before release');
 check(!str_contains($droid, 'TextureView') && str_contains($droid, 'nativeBar != box.isClickable()')
     && str_contains($droid, 'box.setClickable(nativeBar)'), 'GPU controls get touches; clipping never flattens HDR into a texture');
-check(str_contains($apple, 'insertSubview:self.clip belowSubview:g_over_view'), 'Apple controls draw above the AVPlayerLayer');
+check(
+    str_contains($apple, 'current_host()->view insertSubview:self.clip belowSubview:current_host()->over_view'),
+    'Apple controls draw above the AVPlayerLayer',
+);
 $queue = file_get_contents("$root/src/Native/AudioQueue.php");
 foreach (['output', 'outputEnd'] as $op) {
     check(str_contains($queue, "PhoneMedia::call('$op')") && str_contains($apple, '@"' . $op . '"'), "iOS mixer: $op");

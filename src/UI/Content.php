@@ -74,19 +74,25 @@ final class Content
         } // a window of a material: it shows through, a SwiftUI view having no background of its own
         $trace = $c->runtime?->viewTrace;
         $root = $trace !== null ? $trace->call('root', $view) : $view();
+        self::renderRoot($c, $root, Declarative\Env::root($c));
+    }
+
+    /** @internal Shared safe-area handling for windows and presented content. */
+    public static function renderRoot(Context $c, mixed $root, Declarative\Env $env): void
+    {
         if (
             $root instanceof Declarative\NavigationStack
             || $root instanceof Declarative\TabView
             || $c->safeArea === [0.0, 0.0, 0.0, 0.0] && $c->keyboard == 0.0
         ) {
-            Declarative\View::renderAll($c, Declarative\Env::root($c), $root);
+            Declarative\View::renderAll($c, $env, $root);
             return;
         }
         $c
-            ->safeArea(function () use ($c, $root): void {
+            ->safeArea(static function () use ($c, $root, $env): void {
                 // what it builds is inside: a NavigationStack in it keeps out of nothing more
                 $c->safeArea = [0.0, 0.0, 0.0, 0.0];
-                Declarative\View::renderAll($c, Declarative\Env::root($c), $root);
+                Declarative\View::renderAll($c, $env, $root);
             })
             ->alignItems(Node::CENTER)
             ->justify(Node::CENTER);

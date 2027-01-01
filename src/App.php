@@ -335,12 +335,12 @@ final class App
 
     /**
      * Calls $fn(MemoryPressure) as the system's memory pressure changes, on the main thread: Warning asks the app to free
-     * what it can make again, Critical all it can; Normal again once it eased. macOS tells it; elsewhere it stays Normal
-     * and $fn is not called. Returns a function that removes it.
+     * what it can make again, Critical all it can; Normal again once it eased on macOS. iOS reports only UIKit
+     * warnings, not recovery. Other platforms stay Normal. Returns a function that removes the listener.
      */
     public static function onMemoryPressure(Closure $fn): Closure
     {
-        if (PHP_OS_FAMILY === 'Darwin') {
+        if (PHP_OS_FAMILY === 'Darwin' && !self::isIOS()) {
             Native\MemoryPressure::watch(self::memoryPressureChanged(...));
         }
         return self::listen(self::$onMemoryPressure, $fn);

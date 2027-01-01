@@ -8,6 +8,7 @@ use FFI\CData;
 use MyPHP\Logger;
 use MyPHP\MenuIcon;
 use MyPHP\Native\Mem;
+use MyPHP\RunLoop;
 use MyPHP\Platform\{Accelerator, AppHandler, Menu, MenuItem};
 
 /**
@@ -78,8 +79,9 @@ final class Menus
     public array $onceKeys = [];
     /** @var array<int, int> the owner of the items a submenu was filled with anew, by the GtkMenu's address */
     private array $subOwners = [];
-    /** @var list<CData> the main loops of the context menus showing, innermost last */
-    private array $loops = [];
+    /** The snapshot's IDs are weak. Keep the original items until GTK finishes activation.
+     * @var array<int, array{menu:CData, window:Window, items:list<?\MyPHP\MenuItem>}> */
+    private array $popups = [];
     /** gtk_check_menu_item_set_active emits "activate" as if the user clicked: set while a check item is changed here. */
     private bool $settingState = false;
     private CData $onActivate, $onOpen, $onDeactivate;
@@ -94,9 +96,9 @@ final class Menus
         $this->onOpen->fn = fn($menu, $data) => $this->h->menuWillOpen(Mem::addr($data));
         $this->onDeactivate = $f->new('HWidget', false);
         $this->onDeactivate->fn = function ($menu, $data): void {
-            if ($this->loops !== []) {
-                Gtk::ffi()->g_main_loop_quit(array_last($this->loops));
-            }
+            // GTK can deactivate before the selected item's activate signal.
+            $owner = Mem::addr($data);
+            RunLoop::later(fn() => $this->closePopup($owner));
         };
     }
 
@@ -113,16 +115,21 @@ final class Menus
     /** Forgets the native items of $owner, and of the owners made in it. */
     public function dropOwner(int $owner): void
     {
+        unset($this->parents[$owner]);
+        foreach ($this->subOwners as $address => $child) {
+            if ($child === $owner) {
+                unset($this->subOwners[$address]);
+            }
+        }
         foreach ($this->parents as $child => $parent) {
             if ($parent === $owner) {
-                unset($this->parents[$child]);
                 $this->dropOwner($child);
             }
         }
         foreach ($this->items as $id => $list) {
             $kept = array_values(array_filter($list, fn(array $n): bool => $n['owner'] !== $owner));
             if ($kept === []) {
-                unset($this->items[$id]);
+                unset($this->items[$id], $this->roles[$id]);
             } else {
                 $this->items[$id] = $kept;
             }
@@ -337,8 +344,8 @@ final class Menus
     /**
      * Shows $m as a context menu over the content of $w, at $at points
      * from its top-left corner, else at the press or key that brought it
-     * up, else at the pointer; it returns once the menu closes (the reference implementation's
-     * PopupMenu). @param ?array{0: float, 1: float} $at
+     * up, else at the pointer. A task can wait; a system callback must return to GTK.
+     * @param ?array{0: float, 1: float} $at
      */
     public function popup(Menu $m, Window $w, ?array $at): void
     {
@@ -378,16 +385,42 @@ final class Menus
                 Logger::warn('GTK could not show the context menu', 'linux');
                 return;
             }
-            $loop = $f->g_main_loop_new(null, 0);
-            Gtk::connectShared($menu, 'deactivate', $this->onDeactivate->fn, 0);
-            $this->loops[] = $loop;
-            $f->g_main_loop_run($loop);
-            array_pop($this->loops);
-            $f->g_main_loop_unref($loop);
+            Gtk::connectShared($menu, 'deactivate', $this->onDeactivate->fn, $owner);
+            $this->popups[$owner] = [
+                'menu' => $menu,
+                'window' => $w,
+                'items' => array_map(static fn(MenuItem $item) => \MyPHP\Menu::lookup($item->id), $m->items),
+            ];
         } finally {
-            $f->gtk_widget_destroy($menu);
-            $this->dropOwner($owner);
+            if (!isset($this->popups[$owner])) {
+                $f->gtk_widget_destroy($menu);
+                $this->dropOwner($owner);
+            }
         }
+        if (RunLoop::inTask()) {
+            RunLoop::await(fn() => !isset($this->popups[$owner]));
+        }
+    }
+
+    public function dismissPopups(Window $window): void
+    {
+        foreach ($this->popups as $owner => $popup) {
+            if ($popup['window'] === $window) {
+                $this->closePopup($owner);
+            }
+        }
+    }
+
+    private function closePopup(int $owner): void
+    {
+        if (!isset($this->popups[$owner])) {
+            return;
+        }
+        $menu = $this->popups[$owner]['menu'];
+        unset($this->popups[$owner]);
+        $this->dropOwner($owner);
+        Gtk::ffi()->gtk_widget_destroy($menu);
+        RunLoop::completed();
     }
 
     /** The keyval and GDK modifiers of an accelerator, null for one GTK has no key of. @return ?array{0: int, 1: int} */

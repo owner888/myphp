@@ -173,9 +173,12 @@ same(
 );
 $m = (string) file_get_contents(__DIR__ . '/../src/Platform/iOS/launcher/main.m');
 check(
-    str_contains($m, 'g_keyboard_type = UIKeyboardTypeDefault;')
-    && str_contains($m, 'g_autocapitalization = UITextAutocapitalizationTypeSentences;')
-    && str_contains($m, 'g_autocorrection = UITextAutocorrectionTypeDefault;'),
+    // UIKit's default keyboard and autocorrection are zero in a new scene host.
+    str_contains($m, 'MyphpSceneHost *host = [MyphpSceneHost new];')
+    && str_contains($m, 'host->autocapitalization = UITextAutocapitalizationTypeSentences;')
+    && str_contains($m, 'return self.host->keyboard_type;')
+    && str_contains($m, 'return self.host->autocapitalization;')
+    && str_contains($m, 'self.host->doc_on ? self.host->autocorrection : UITextAutocorrectionTypeNo;'),
     'the launcher starts as keyboardTraits(null)',
 );
 foreach (\TextContentType::cases() as $case) {

@@ -1,0 +1,6 @@
+{
+    "name": "ToolbarAudit",
+    "identifier": "com.example.myphp.toolbaraudit",
+    "version": "0.1.0",
+    "entry": "main.php"
+}

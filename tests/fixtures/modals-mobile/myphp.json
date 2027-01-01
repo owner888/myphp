@@ -1,0 +1,6 @@
+{
+    "name": "ModalAudit",
+    "identifier": "com.example.myphp.modalaudit",
+    "version": "0.1.0",
+    "entry": "main.php"
+}

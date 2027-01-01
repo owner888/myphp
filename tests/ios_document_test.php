@@ -74,13 +74,13 @@ check(
     'myphp_ios_set_text_traits, with the correction, in both',
 );
 check(
-    str_contains($m, 'if (acked != input_pushed() || [self hasMarked]) {'),
+    str_contains($m, 'if (acked != input_pushed(self.host) || [self hasMarked]) {'),
     'a document told before PHP took the keyboard\'s edits, or while it composes, is not taken',
 );
 check(
     str_contains(
         $m,
-        '- (UITextAutocorrectionType)autocorrectionType { return g_doc_on ? g_autocorrection : UITextAutocorrectionTypeNo; }',
+        '- (UITextAutocorrectionType)autocorrectionType { return self.host->doc_on ? self.host->autocorrection : UITextAutocorrectionTypeNo; }',
     ),
     'corrections only where the keyboard reads the field\'s text',
 );

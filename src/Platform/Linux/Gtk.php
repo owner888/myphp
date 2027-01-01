@@ -19,8 +19,10 @@ use RuntimeException;
 final class Gtk
 {
     private static ?FFI $f = null;
-    /** @var array<int, list<CData>> the holders of the closures connected to each object, by its address */
-    private static array $kept = [];
+    /** @var array<string,CData> One FFI callback per signature, not per window. */
+    private static array $dispatch = [];
+    /** @var array<int,Closure> Signal closures live only until GObject disconnects them. */
+    private static array $handlers = [];
 
     public static function ffi(): FFI
     {
@@ -32,6 +34,8 @@ final class Gtk
             typedef int gboolean; typedef unsigned int guint; typedef unsigned long gulong; typedef void* gpointer;
             typedef int (*CbEvent)(void*, void*, void*);
             typedef void (*CbWidget)(void*, void*);
+            typedef void (*CbResponse)(void*, int, void*);
+            typedef struct { CbResponse fn; } HResponse;
             typedef void (*CbSize)(void*, int, int, void*);
             typedef void (*CbString)(void*, const char*, void*);
             typedef int (*CbSource)(void*);
@@ -101,6 +105,12 @@ final class Gtk
             gboolean gtk_window_is_active(void*);
             void gtk_window_set_urgency_hint(void*, gboolean);
             void gtk_window_set_modal(void*, gboolean);
+            gboolean gtk_window_has_group(void*);
+            void* gtk_window_get_group(void*);
+            void* gtk_window_group_new(void);
+            void gtk_window_group_add_window(void*, void*);
+            void gtk_window_group_remove_window(void*, void*);
+            void* gtk_window_group_get_current_grab(void*);
             void gtk_window_set_transient_for(void*, void*);
             void gtk_window_set_type_hint(void*, int);
             void gtk_window_set_skip_taskbar_hint(void*, gboolean);
@@ -211,7 +221,6 @@ final class Gtk
             void* gdk_keymap_get_for_display(void*);
             gboolean gdk_keymap_get_entries_for_keyval(void*, guint, void**, int*);
             gboolean gdk_keymap_translate_keyboard_state(void*, guint, int, int, guint*, int*, int*, int*);
-            void* g_main_loop_new(void*, gboolean); void g_main_loop_run(void*); void g_main_loop_quit(void*); void g_main_loop_unref(void*);
             void* gtk_bin_get_child(void*); void* gtk_image_new(void); void gtk_image_set_from_surface(void*, void*);
             void gtk_label_set_label(void*, const char*);
             void* gdk_pixbuf_loader_new(void);
@@ -371,21 +380,30 @@ final class Gtk
     public static function connect(CData $obj, string $signal, string $kind, Closure $fn): void
     {
         $f = self::ffi();
-        $h = match ($kind) {
-            'event' => $f->new('HEvent', false),
-            'widget' => $f->new('HWidget', false),
-            'size' => $f->new('HSize', false),
-            'string' => $f->new('HString', false),
-            'dragAt' => $f->new('HDragAt', false),
-            'dragLeave' => $f->new('HDragLeave', false),
-            'dragReceived' => $f->new('HDragReceived', false),
-            'dragGet' => $f->new('HDragGet', false),
-            'dragFailed' => $f->new('HDragFailed', false),
-            'focus' => $f->new('HFocus', false),
-        };
-        $h->fn = $fn;
-        self::$kept[Mem::addr($obj)][] = $h;
-        $f->g_signal_connect_data($obj, $signal, $f->cast('void*', $h->fn), null, null, 0);
+        if (!isset(self::$dispatch[$kind])) {
+            $h = self::$dispatch[$kind] = $f->new('H' . ucfirst($kind), false);
+            $h->fn = match ($kind) {
+                'widget' => static fn($w, $k) => self::$handlers[Mem::addr($k)]($w, null),
+                'event', 'string', 'focus' => static fn($w, $a, $k) => self::$handlers[Mem::addr($k)]($w, $a, null),
+                'size', 'dragLeave', 'dragFailed' => static fn($w, $a, $b, $k) =>
+                    self::$handlers[Mem::addr($k)]($w, $a, $b, null),
+                'dragAt', 'dragGet' => static fn($w, $a, $b, $c, $d, $k) =>
+                    self::$handlers[Mem::addr($k)]($w, $a, $b, $c, $d, null),
+                'dragReceived' => static fn($w, $a, $b, $c, $d, $e, $t, $k) =>
+                    self::$handlers[Mem::addr($k)]($w, $a, $b, $c, $d, $e, $t, null),
+            };
+        }
+        if (!isset(self::$dispatch['notify'])) {
+            // GClosureNotify(data, closure) has the same two-pointer ABI as CbWidget.
+            $notify = self::$dispatch['notify'] = $f->new('HWidget', false);
+            $notify->fn = static function ($key): void {
+                unset(self::$handlers[Mem::addr($key)]);
+            };
+        }
+        $key = ++self::$nextKey;
+        self::$handlers[$key] = $fn;
+        $f->g_signal_connect_data($obj, $signal, $f->cast('void*', self::$dispatch[$kind]->fn),
+            $f->cast('void*', $key), $f->cast('void*', self::$dispatch['notify']->fn), 0);
     }
 
     /**
@@ -487,14 +505,4 @@ final class Gtk
 
     /** @var list<CData> the handlers of signals, which live as long as the app */
     private static array $signals = [];
-
-    /** Calls $fn at each tick of $widget's frame clock while it returns true (gtk_widget_add_tick_callback). */
-    public static function tick(CData $widget, Closure $fn): int
-    {
-        $f = self::ffi();
-        $h = $f->new('HTick', false);
-        $h->fn = fn($w, $clock, $data): int => $fn() ? 1 : 0;
-        self::$kept[Mem::addr($widget)][] = $h;
-        return $f->gtk_widget_add_tick_callback($widget, $h->fn, null, null);
-    }
 }

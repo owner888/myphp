@@ -16,6 +16,8 @@ use MyPHP\UI\{Context, Node, Route, Theme};
 final class Env
 {
     public ?FontSpec $font = null;
+    /** Base for implicit symbols only. Explicit fonts and text keep their own metrics. */
+    public ?float $symbolBase = null;
     public ?\Weight $weight = null;
     public bool $italic = false, $mono = false, $disabled = false, $underline = false, $strikethrough = false;
     public ?ColorValue $color = null, $tint = null;
@@ -79,8 +81,8 @@ final class Env
     public ?\ScrollDismissesKeyboardMode $scrollDismissesKeyboard = null;
     /** Whether a List's or Form's own background shows behind its sections (scrollContentBackground), null for the system's (it does). */
     public ?\Visibility $scrollContentBackground = null;
-    /** Whether the view is inside a window whose NavigationSplitView collapses to a compact stack. @internal */
-    public bool $navigationSplitViewCollapsed = false;
+    /** @internal The same split decision for existing property readers. */
+    public bool $navigationSplitViewCollapsed { get => $this->navigationSplitViewCollapsed(); }
     /** Whether the scroll views inside leave their content unclipped at their edges (scrollClipDisabled). */
     public bool $scrollClipDisabled = false;
 
@@ -88,18 +90,31 @@ final class Env
         public Theme $theme,
     ) {}
 
+    public ?\UserInterfaceSizeClass $horizontalSizeClass = null;
+    public ?\UserInterfaceSizeClass $verticalSizeClass = null;
+
     /** The environment of a window's root view. */
     public static function root(Context $c): self
     {
-        $e = new self($c->theme);
-        $e->navigationSplitViewCollapsed = $c->tabsPlacement() === Context::TABS_BOTTOM;
-        return $e;
+        $env = new self($c->theme);
+        if ($c->runtime?->touch) {
+            $env->horizontalSizeClass = $c->compactWidth()
+                ? \UserInterfaceSizeClass::compact
+                : \UserInterfaceSizeClass::regular;
+            $env->verticalSizeClass = $c->compactHeight()
+                ? \UserInterfaceSizeClass::compact
+                : \UserInterfaceSizeClass::regular;
+        }
+        return $env;
     }
 
-    /** Whether a NavigationSplitView in this window collapses into a compact stack. */
+    /** MyPHP extension: whether the split uses a stack, independent of column visibility. */
     public function navigationSplitViewCollapsed(): bool
     {
-        return $this->navigationSplitViewCollapsed;
+        return (
+            $this->horizontalSizeClass === \UserInterfaceSizeClass::compact
+            || $this->verticalSizeClass === \UserInterfaceSizeClass::compact
+        );
     }
 
     /** This environment with $sets (View::$sets) over it. @param array<string, mixed> $sets */

@@ -8,6 +8,7 @@ use MyPHP\{App, Flyout, Rectangle, WindowOptions};
 use MyPHP\Native\{Access, Drag, Drop, Metal, ObjC, Screens, View};
 use MyPHP\Native\Mem;
 use MyPHP\Platform;
+use MyPHP\Platform\DesktopSheet;
 use MyPHP\Transfer\Data;
 use MyPHP\UI\{DataDragEvent, DisplayList, Image, Painter};
 use RuntimeException;
@@ -112,6 +113,9 @@ final class Window implements Platform\Window, Platform\NativeTips
     private array $previews = [];
     /** The node of a web view the runtime's focus was on last frame, which gave its page the keyboard. */
     private ?int $webFocus = null;
+    private ?AlertSheet $alert = null;
+    private ?DesktopSheet $viewSheet = null, $hostedSheet = null;
+    private bool $presentationScheduled = false;
     private \MyPHP\UI\Cursor $cursorShown = \MyPHP\UI\Cursor::Default;
     private static mixed $noCursor = null;
 
@@ -174,6 +178,8 @@ final class Window implements Platform\Window, Platform\NativeTips
      */
     public function createSurface(\MyPHP\WindowOptions $o, \Closure $frame, ?\Closure $afterPresent): void
     {
+        $this->w->runtime->nativeDialogs = !$this->panel && $this->w->flyoutState() === null;
+        $this->w->runtime->nativeSheets = $this->w->runtime->nativeDialogs;
         $metal = Backend::metal();
         $this->view = View::create($metal, ObjC::rect(0, 0, $o->width, $o->height), $this->w->input, function (
             $view,
@@ -182,6 +188,15 @@ final class Window implements Platform\Window, Platform\NativeTips
             $metal->setDark(App::theme()->dark);
             $bounds = ObjC::msg('r:', $view, 'bounds');
             $frame($list, (float) $bounds->w, (float) $bounds->h);
+            $this->hostedSheet?->didDraw();
+            $rt = $this->w->runtime;
+            if (!$this->presentationScheduled && (
+                $this->viewSheet !== null || $rt->sheet?->shown
+                || ($this->alert === null ? $rt->dialog?->shown : !$this->alert->matches($rt->dialog))
+            )) {
+                $this->presentationScheduled = true;
+                App::later($this->updatePresentation(...));
+            }
         });
         if ($afterPresent !== null) {
             Metal::$afterPresent[Mem::addr($this->view)] = $afterPresent;
@@ -197,6 +212,73 @@ final class Window implements Platform\Window, Platform\NativeTips
         };
         $this->w->runtime->onAccess = fn(\MyPHP\UI\AccessTree $t) => Access::update($view, $t); // VoiceOver reads each frame once it asked
         $this->attach($o);
+    }
+
+    /** A declarative sheet is single-use. Its NSWindow owns the container, which owns the MTKView. */
+    public function hostSheet(DesktopSheet $sheet): void
+    {
+        $this->hostedSheet = $sheet;
+        ObjC::msg('v:', $this->view, 'release');
+        ObjC::msg('v:', $this->container, 'release');
+        ObjC::msg('v:b', $this->ns, 'setReleasedWhenClosed:', true);
+    }
+
+    /** @internal AppKit attaches a sheet without close controls. */
+    public function fitSheet(int $width, int $height, bool $locked): void
+    {
+        $area = \MyPHP\Screen::displayMatching($this->w->parent()->bounds())->workArea;
+        $size = ObjC::$c->new('CGSize');
+        $size->w = min($width, $area->width);
+        $size->h = min($height, $area->height);
+        ObjC::msg('v:z', $this->ns, 'setContentSize:', $size);
+    }
+
+    /** @internal */
+    public function presentSheet(): bool
+    {
+        $this->w->show();
+        return true;
+    }
+
+    /** Only after the Metal callback returns. A repaint or another pass can never start another sheet. */
+    private function updatePresentation(): void
+    {
+        $this->presentationScheduled = false;
+        if ($this->w->isDestroyed()) {
+            return;
+        }
+        $request = $this->w->runtime->sheet;
+        if ($this->viewSheet?->update($request)) {
+            return;
+        }
+        $this->viewSheet?->dismiss();
+        $this->viewSheet = null;
+        $next = $this->w->runtime->dialog;
+        if ($this->alert?->matches($next)) {
+            return;
+        }
+        $this->alert?->dismiss($this->w, $next);
+        $this->alert = null;
+        if (!$next?->shown) {
+            if ($request?->shown && $this->isVisible()) {
+                $this->viewSheet = new DesktopSheet($this->w, $request);
+            }
+            return;
+        }
+        $sheet = $this->alert = new AlertSheet($next);
+        App::go(function () use ($sheet): void {
+            $index = $sheet->present($this->w);
+            if ($this->alert !== $sheet) {
+                return;
+            }
+            $this->alert = null;
+            $this->w->invalidate();
+            if ($sheet->matches($this->w->runtime->dialog)) {
+                $sheet->answer($index);
+            } else {
+                $sheet->dismiss($this->w, $this->w->runtime->dialog);
+            }
+        });
     }
 
     /** The content view around the view, the window's look as $o asks, its delegate, and the drags and drops on it. */
@@ -549,6 +631,17 @@ final class Window implements Platform\Window, Platform\NativeTips
      */
     public function release(): void
     {
+        $this->viewSheet = null; // The core already destroyed owned children.
+        if (($pending = $this->w->runtime?->sheet) !== null) {
+            $pending->shown = false;
+            $this->w->runtime->sheet = null;
+        }
+        $this->alert?->dismiss($this->w, null);
+        $this->alert = null;
+        if (($pending = $this->w->runtime?->dialog) !== null) {
+            $pending->shown = false;
+            $this->w->runtime->dialog = null;
+        }
         unset(self::$open[$this->key]);
         $this->blackOut(false); // its black windows go with it, the menu bar and the Dock back
         if ($this->legacy !== null) {
@@ -619,7 +712,13 @@ final class Window implements Platform\Window, Platform\NativeTips
             $this->showFlyout($flyout['focusable']);
         } elseif ($parent !== null && $this->w->isModal() && !$this->sheet) {
             $this->sheet = true;
-            ObjC::msg('v:pp', $parent->native()->ns, 'beginSheet:completionHandler:', $this->ns, null);
+            $end = $this->hostedSheet === null ? null : ObjC::block('l', function (int $result): void {
+                if ($this->sheet) { // Ended by AppKit rather than by close().
+                    $this->sheet = false;
+                    App::later($this->w->destroy(...));
+                }
+            });
+            ObjC::msg('v:pp', $parent->native()->ns, 'beginSheet:completionHandler:', $this->ns, $end);
         } elseif (!$this->sheet) {
             ObjC::msg('v:p', $this->ns, 'makeKeyAndOrderFront:', null);
             if ($parent !== null && !$parent->isDestroyed()) {
@@ -649,6 +748,8 @@ final class Window implements Platform\Window, Platform\NativeTips
 
     public function hide(): void
     {
+        $this->w->runtime?->dismissPopover();
+        $this->viewSheet?->dismiss();
         if ($this->popover !== null) {
             $this->hidePopover();
         } elseif ($this->w->flyoutState() !== null) {

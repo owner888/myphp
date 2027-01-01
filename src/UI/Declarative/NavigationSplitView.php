@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
 
-use MyPHP\UI\{Context, Image, Node, Role, Router};
+use MyPHP\UI\{Context, Font, Image, Node, Role, Router};
 
 /**
  * NavigationSplitView, as SwiftUI's: a sidebar beside the detail. The
@@ -52,7 +52,7 @@ final class NavigationSplitView extends View
 
     protected function build(Context $c, Env $env): ?Node
     {
-        if ($c->tabsPlacement() === Context::TABS_BOTTOM) { // a compact width, where TabView puts its tabs at the bottom
+        if ($env->navigationSplitViewCollapsed()) {
             return $this->collapsed($c, $env);
         }
         $t = $env->theme;
@@ -85,7 +85,9 @@ final class NavigationSplitView extends View
         $width = $this->sidebar->columnWidth ?? ($touch ? 260.0 : 220.0); // iPadOS primary column width (260pt at 17pt UIKit text) vs macOS 220pt
         $button = $touch ? 36.0 : 28.0;
         $iconSz = $touch ? 18 : 16;
-        $sidebarToolbar = !$touch ? $this->sidebar->sets['toolbar'] ?? null : null;
+        // The compact stack above owns its own navigation bar. In a regular
+        // split, explicit sidebar actions belong in the column on touch too.
+        $sidebarToolbar = $this->sidebar->sets['toolbar'] ?? null;
         // A sidebar-owned toolbar needs the full remaining title-band width.
         // Place its native 28pt toggle immediately after the traffic lights,
         // rather than reserving the separate detail-toolbar gap twice.
@@ -128,12 +130,17 @@ final class NavigationSplitView extends View
                 }
                 $c
                     ->toolbar(
-                        function () use ($c, $env, $sidebarToolbar): void {
+                        function () use ($c, $env, $sidebarToolbar, $touch): void {
+                            // Sidebar controls share a narrow band with the toggle.
+                            $base = $touch
+                                ? Font::preferred(Font::FOOTNOTE, true, $env->theme->textScale())[0]
+                                : $env->symbolBase;
                             View::renderAll(
                                 $c,
                                 $env->along(Node::ROW)->with([
                                     'buttonStyle' => \ButtonStyle::borderless,
                                     'labelStyle' => Label::inToolbar($env),
+                                    'symbolBase' => $base,
                                 ]),
                                 $sidebarToolbar,
                             );
@@ -341,7 +348,7 @@ final class NavigationSplitView extends View
                 $hdrRow->dragWindow();
             }
             if ($leadItems !== null) {
-                $c->toolbar($leadItems, padding: 0)->shrink(0)->margin(0, 12, 0, 0);
+                $c->toolbar($leadItems, padding: 0)->margin(0, 12, 0, 0);
             }
             if ($title !== null) {
                 ($title instanceof Text ? $title : new Text($title))
@@ -351,7 +358,7 @@ final class NavigationSplitView extends View
                     ->render($c, $env->along(Node::ROW));
             }
             if ($items !== null) {
-                $c->toolbar($items)->grow(1)->minWidth(0)->justify(Node::END);
+                $c->toolbar($items)->grow(1)->justify(Node::END);
             }
             $c->end();
         } elseif (!$hideDetailBar && ($title !== null || $items !== null || $leadItems !== null)) { // a title bar of the system's: the detail's title and toolbar a row under it
@@ -363,7 +370,7 @@ final class NavigationSplitView extends View
                 ->alignItems(Node::CENTER)
                 ->padding(0, 20, 0, 20);
             if ($leadItems !== null) {
-                $c->toolbar($leadItems, padding: 0)->shrink(0)->margin(0, 12, 0, 0);
+                $c->toolbar($leadItems, padding: 0)->margin(0, 12, 0, 0);
             }
             if ($title !== null) {
                 ($title instanceof Text ? $title : new Text($title))
@@ -373,7 +380,7 @@ final class NavigationSplitView extends View
                     ->render($c, $env->along(Node::ROW));
             }
             if ($items !== null) {
-                $c->toolbar($items)->grow(1)->minWidth(0)->justify(Node::END);
+                $c->toolbar($items)->grow(1)->justify(Node::END);
             }
             $c->end();
         }
@@ -713,6 +720,7 @@ final class NavigationSplitView extends View
                 $rowEnv->tint?->rgb($rowEnv),
                 $v->identity === null ? null : (string) $v->identity,
                 $style,
+                small: $rowEnv->controlSize === \ControlSize::small,
             );
             foreach ($v->events as [$kind, $a]) {
                 if ($kind === 'help') {

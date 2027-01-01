@@ -191,7 +191,7 @@ final class Window
                     $this->invalidate();
                     return;
                 }
-                $wire = function (array $items) use (&$wire, $chosen): void { // each item reports its place
+                $wire = static function (array $items) use (&$wire, $chosen): void { // each item reports its place
                     foreach ($items as $it) {
                         if ($it->type === MenuItem::SEPARATOR || $it->type === MenuItem::HEADER) {
                             continue;
@@ -200,12 +200,13 @@ final class Window
                             $wire($it->submenu);
                             continue;
                         }
-                        $it->click = function (MenuItem $chosenItem) use ($chosen) {
+                        $it->click = static function (MenuItem $chosenItem) use ($chosen) {
                             $chosen((int) $chosenItem->id);
                         };
                     }
                 };
                 $wire($items);
+                $wire = null;
                 App::later(fn() => new Menu($items)->popupAt($this, $x, $y, $rtl)); // after the frame, as the reference implementation's host shows it after the event
             };
             $this->runtime->readClipboard = fn() => App::backend()->clipboard()->readText();

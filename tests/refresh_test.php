@@ -33,8 +33,8 @@ foreach (['ordinary', 'lazy', 'list', 'cached', 'cached lazy'] as $kind) {
             ->refreshable($action)->accessibilityLabel('rows');
     };
     $now = 0;
-    $h = poseTester($view, $now, 300, 400);
-    $h->rt->touch = true;
+    // Pin the size classes before caching any rows; changing from desktop to phone invalidates them.
+    $h = poseTester($view, $now, 300, 400, touch: true);
     $state = $h->byLabel('rows')->scroll;
     if ($kind === 'lazy' || $kind === 'list') {
         check($state instanceof ListState && $h->byText('row 80') === null, 'refresh keeps lazy virtualization');
@@ -95,8 +95,7 @@ $enabled = true;
 $h = poseTester(static function () use (&$enabled) {
     $view = ScrollView()(static fn() => Text('kept'), Text('body')->frame(height: 800));
     return $enabled ? $view->refreshable(static fn() => null) : $view;
-}, $now, 300, 400);
-$h->rt->touch = true;
+}, $now, 300, 400, touch: true);
 $keptTop = static function () use ($h): float {
     $row = $h->byText('kept');
     return $row->y + $row->world->y;

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
 
-use MyPHP\UI\{Context, Image, Node, Painter, SVG, Theme};
+use MyPHP\UI\{Context, Direction, Image, Node, Painter, SVG, Theme};
 
 /**
  * Image, as SwiftUI's: a picture (MyPHP\UI\Image, an SVG), a file's, or a
@@ -77,10 +77,23 @@ final class ImageView extends View
                 );
                 $weight = $env->weight?->value ?? $env->font?->weight?->value ?? $preferredWeight;
             }
-            $size = $explicit ?? ($env->theme->fontSize * 1.2); // preserve implicit control sizing
+            $size = $explicit ?? (($env->symbolBase ?? $env->theme->fontSize) * 1.2); // preserve implicit control sizing
+            if ($explicit === null && $env->theme->controlHeight > 0) {
+                // A scaled implicit symbol must still fit the touch button with its two horizontal insets.
+                $room = $env->theme->controlHeight - 2 * $env->theme->space(2);
+                if ($room > 0 && $size > $room && $c->inToolbar()) {
+                    $size = $room;
+                }
+            }
             $scale = $explicit === null ? 2.0 : $c->scale;
+            // Resolve logical chevrons before the shared image cache. Physical left/right never mirror.
+            $name = match ($this->systemName) {
+                'chevron.backward' => $c->direction() === Direction::RightToLeft ? 'chevron.right' : 'chevron.left',
+                'chevron.forward' => $c->direction() === Direction::RightToLeft ? 'chevron.left' : 'chevron.right',
+                default => $this->systemName,
+            };
             $img = Image::symbol(
-                $this->systemName,
+                $name,
                 $size,
                 $env->color?->rgb($env) ?? $env->theme->text,
                 \MyPHP\UI\Font::symbolWeight($weight),

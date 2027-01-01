@@ -128,7 +128,7 @@ final class Menu extends View
         $title = Localized::string($v->title, $env);
         if (!\MyPHP\App::isMacOS()) {
             $m->item($title)->disabled($off)->systemImage($v->systemImage)->chosen()
-                && \MyPHP\Clipboard::writeText($v->item);
+                && (\MyPHP\App::isIOS() ? \MyPHP\Native\iOS::share($v->item) : \MyPHP\Clipboard::writeText($v->item));
             return;
         }
         $item = $v->item;

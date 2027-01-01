@@ -4,6 +4,10 @@ Companion to AGENTS.md: the reasoning behind its rules, with the numbers. Histor
 
 The planned real-device frame profiler is tracked in the [device performance handoff](device-performance-handoff.md): reuse existing phase timers and device logs, but do not mistake CPU submission for GPU presentation.
 
+## Integrating the native component hosts (2.4.0)
+
+Preserve both mobile event paths when combining the scene hosts and the published scrolling changes. On Android the Activity still feeds the scale detector and preposts MOVE frames. A dialog measures displacement relative to DOWN, receives its own magnification events, and takes only the part of a vertical scroll its child did not use. Keep the original slop, nanosecond VSYNC and `Fling` for list motion. On iOS use distinct per-scene event IDs for pointer and wheel (4–8) and magnification (9–12). `alert` with a field stays in-view, even on hosts with native button dialogs. A changed split size class legitimately invalidates the environment cache. Set the test platform before taking the first row identity, not after building a desktop row.
+
 ## Rebinding Android lazy rows
 
 A memo still belongs to one item. Separately, keep up to two simple detached rows per runtime during a touch pan, including a hold that stops inertia. One spare missed quick reversals; three and four did no better than two. Reinitializing every field of pooled nodes with reflection was slower than building fresh. Instead, take a snapshot of the supported declarative structure when mounting and compare it strictly within the same list and environment. The pool accepts at most 128 recorded nodes per row. No custom builders, independent keys, nested memos, lifecycle hooks or editable state. Never reuse a live node, the old reactive scope, button action, hit regions or drawing record. Stop on memory pressure or leaving the gesture.
@@ -427,6 +431,71 @@ The two clocks used to disagree: the test timestamp drove motion channels but sc
 [Scenario profiling](../tests/bench.php) attaches optional per-runtime counters at reactive rebuild, actual measurement (after the retained-node early return) and successful quad copy. Count work across all passes, not inferred changes in tree size. On the 60-row fixture the open/change/scroll sequence built 61/1/0 scopes. The Inspector holds pending dependency names by weak scope and a last-build reason by weak node; closing it clears both. Reuse of an ancestor means descendants were skipped, even when their own memo flags still describe a previous build. Neither mechanism retains the state values.
 
 **Metal offscreen glyphs.** A timed capture showed the Inspector's headings but none of the newly selected properties. The element tree was correct and disabling partial rendering did not help. The offscreen draw populated the CPU atlases without the presentation path's dirty-row uploads. Both draws now call `uploadAtlases()` before encoding; reading back the last presented frame does not build another one. Verified the same timed capture showed both `scope: reused` and `last build: changed: left`.
+## Toolbar overflow (P0-11c.2)
+
+An inline navigation capsule ignored its available width. Standalone and split bars instead cut off the tail using the previous frame, looked only for text descendants and treated hidden menu buttons as ordinary presses. An icon could turn into a separator or a submenu become inert. `ContextToolbar` uses the existing geometry passes for the current allocation and keeps the full flex basis for re-expansion. The fit includes margins, a gap and room for More; Back and the title clearance are budgeted before fitting the trailing group. An icon-only button still has a name. Retain the button metadata and submenu builders only during menu collection and reply. Replay a press on the original control, not its wrapper. Discard a reply when the host vanished. A tall touch popup scrolls its rows inside a stationary panel. At accessibility sizes, constrain implicit glyphs to the space left by the button insets; move oversized labels into the menu rather than shrinking the app's text.
+
+Headless End sent a document selector; the GTK keyboard sent a line selector. Both now navigate a focus group after text controls have handled editing. Real XTest input also exposed the GTK popup's private GLib loop: the GTK grab worked but the queued PHP task could not resume to dismiss it. Retain the native menu and the source items (their IDs are weak) by owner. `deactivate` schedules teardown after activation, without spinning an event loop. A task suspends via `RunLoop::await`, while a toolkit callback returns immediately. Hiding or releasing a window closes only its own popups. [Checks](manual-checks.md#toolbar-overflow-p0-11c2).
+
+## Sidebar toolbar symbols (P0-11)
+
+The sidebar's 50.3 pt pitch on Linux was a missing icon, not a spacing error. `Label` intentionally shows its title when `exists()` is false, even with `iconOnly`. `arrow.right` was mapped but `arrow.left` was not. With 7 pt test cells, the 49 pt title "Earlier" replaced a 15.6 pt icon, moving the center by (49 − 15.6) / 2 = 16.7 pt. Restore the missing backend mappings; do not clip fallback titles or tune layout. GTK uses `go-previous` and `go-next`, DirectWrite uses Back and Forward, and the bundled Material Symbols cover Android and missing desktop glyphs. A check of literal system image names in examples and tests found eleven related gaps. SwiftUI probes also distinguished physical arrows from semantic chevrons. `ImageView` resolves `chevron.backward` and `chevron.forward` against the enclosing direction before the image cache lookup, so opposite local environments work in one frame without duplicating cache entries for unrelated symbols. [Checks](manual-checks.md#toolbar-symbols-p0-11).
+
+## macOS document sheets (P0-11)
+
+`View::sheet` used the mobile overlay even on the Mac, although modal `Window` children already used `NSWindow.beginSheet`. The macOS 27.3 SwiftUI reference fitted the content and recentered when its width changed. Regular Darwin windows now record the first active sheet and its environment in the final Runtime build pass, independently of the alert slot. Reconcile after Metal returns: `DesktopSheet` opens a hidden single-use modal child, builds in its own input and reactive scope and reads the measured root after normal layout. No second sizing pass. Defer `setContentSize:` and attachment because resizing can synchronously draw. AppKit adds document-modal style to the titled window and positions it; the child releases its surface and container ownership to the AppKit hierarchy and releases on close. The same binding refreshes the builder without replacing the child. An alert declared in its content belongs to that child. AppKit ending the sheet, an unhandled Escape unless locked, the binding going false, unmount, hide and owner teardown converge on child closure; no implicit button action or nested event loop. A separate `fullScreenCover`, panel or flyout retains its in-view implementation. [Checks and limits](manual-checks.md#document-sheets-p0-11).
+
+## Win32 and GTK document sheets (P0-11)
+
+The macOS 27 reference blocks one document, fits the task and permits other windows. Share `DesktopSheet` (one hidden content window, binding identity, focus, Escape and post-layout measurement), not AppKit placement. Win32 and GTK reconcile after the last D3D/GL frame. A sheet already open takes precedence over another request on the same owner; a task alert belongs on its content. An owned HWND is still interactive with its owner unless the owner is disabled. `OwnedSheet` adjusts the client size at the owner's DPI, clamps the frame to its monitor work area and enables the owner **before** destruction. Restore the focused control only for the active sheet and a shown document; a background task does not take foreground focus. GTK's default group would block unrelated windows. Group the owner and the already-created transient before mapping, and only remove the group we created. Realize the GL area while hidden. Request both the content size and a new default on resize: the old default stopped a 420-to-280 shrink at 320. X11 needs a new position after measurement consumed initial placement; Wayland controls placement itself. See [checks and limits](manual-checks.md#document-sheets-p0-11).
+
+Closing a window is not proof that it was freed. On GTK, FFI thunks retained the handlers of every window even after the grab ended. Dispatch one callback per signature through a keyed table; `GClosureNotify` removes each handler, and a shared frame tick resolves only open windows. Release the input context and accelerator references with the surface. On Windows a consumed `WM_DESTROY` returned before the route was removed; retire the route before dispatch. A separate XTest run identified one last strong root: `Transaction` kept the last input/frame and animation runtimes even when no other window would render again. Hold both weakly. Test collection explicitly, including the last animated runtime without a subsequent frame.
+
+## Scene-owned UIKit sheets (P0-11)
+
+A phone overlay cannot reproduce UIKit's adaptive sheet, and treating a second Metal view as a scene would register another app window with the scene delegate. Keep the `UIWindowScene` and display link, but after the owner's last pass create one `MyphpViewController` and a separate input, accessibility and Metal host selected by a decreasing negative token. Only positive tokens are scene connections. Select the child for its frame, event queue, continuations and page events, then restore the original selection. Its first rendered root supplies the UIKit presentation options. Keep the system medium detent distinct from `fraction(0.5)`, let custom detents resolve against `maximumDetentValue`, and refresh the builder without resetting the user's selected position. Render with premultiplied transparent black: alpha zero with the theme's nonzero RGB obscured the system background and grabber. Read size classes from the controller, not the height of the current detent. Window-control corner avoidance is for the scene root, not its sheet. The iPad sheet can move above the keyboard between the will-change notification and final layout; use the local keyboard layout guide instead of reserving the original overlap again. The delegate flags completed dismissals only. PHP clears the binding once, drops Metal history before address reuse, and retires the host; a replacement waits for the previous transition to finish. [Simulator evidence and remaining checks](manual-checks.md#document-sheets-p0-11).
+
+## Android modal surfaces (P0-11)
+
+A GPU overlay in the Activity did not give the task a system window or its own input, and a second Activity would change navigation and startup semantics. A primary Android window can now create one internal modal child only while consuming a final `Presentation`. Its first layout on the existing context supplies options before showing a framework `Dialog`. `PhoneModal` owns another `SurfaceView`, editor and accessibility provider. The child draws into a second EGL window surface using the Activity's existing GL context, renderer and atlases. Restore the original target in `finally`; never attach a modal to the main native window. The launcher holds a separate `ANativeWindow` reference and stamps queued events with the presentation generation. Old callbacks cannot address a replacement. Retire the Java window on pause without clearing the PHP binding, release its input listeners, and create a fresh generation after resume. Ordinary app windows are still restricted to one.
+
+The Android SDK's `Dialog` isn't a Material Components bottom sheet. Keep the framework dependency-free: use the system frame, dismissal and Back callback, resolve sizes from the current `WindowMetrics`, and resize bottom sheets during a vertical drag. A regular window without detents gets a centered page; explicit stops sit at the bottom. Compact height excludes system medium. The wide popover adaptation accounts for native decor padding and flips or clamps near an edge; compact windows use a bottom task. Activity-owned web and video layers aren't reparented. Package the matching C/Java launcher and PHP bridge together because the Android event structure changed; no PHP binary change. [Probe scope and device checks](manual-checks.md#adaptive-modal-presentations-p0-11).
+
+## Android sheet gestures (P0-11b.4)
+
+A `SurfaceView` is one Android view. It cannot tell the system that a MyPHP list has reached its top. Use the [nested scroll contract](https://developer.android.com/reference/android/view/ViewParent#onNestedPreScroll(android.view.View,int,int,int[])) without adding a second gesture recognizer. Android's system resolver drawer in Layoutlib consumed upward pre-scroll and only the downward remainder. The MyPHP window first resolves controls and locks the initial axis. A vertical scroller at the top lets the sheet expand first, then takes the remaining distance. In reverse, subtract the scroll room above the content, accounting for queued input that layout hasn't applied yet. Keep capture after the shrinking window has moved the start point outside the viewport. Use the latest uninterrupted direction for velocity and let only one target fling. Refreshable views, text areas and menus keep their own pulls. No new app API.
+
+Use the surface-local starting point and screen displacement, not deltas within a moving surface. Pass signed pixels and release speed to the current dialog token. Resize the bottom window between stops, translate the decor below the lowest stop and clamp there if locked. Keep the existing EGL surface while the underlying `ANativeWindow` is unchanged. `OverScroller` projects the fling, `ValueAnimator` settles with the system duration scale, and a fresh press catches an animation at its current height. Drop the animation identity before cancelling: Android runs the end listener even after cancellation, which must not dismiss the replacement. [Probe limitations](manual-checks.md#adaptive-modal-presentations-p0-11).
+
+## Adaptive modal presentations (P0-11)
+
+The 27.3 SDK marks `fullScreenCover` unavailable on macOS. The desktop extension therefore fills the owner, not the physical display. On iPhone and iPad choose `UIModalPresentationFullScreen` or `UIModalPresentationPopover` **before** requesting the presentation controller. The former keeps an opaque content background and ignores detents. The latter supplies a clipped `sourceRect` and the content's measured preferred size; UIKit adapts to the environment. A full-screen options payload must be an object, not JSON `[]` (an array receiving a keyed subscript aborted the first probe). Guard the native boundary too. Controller identity includes the kind, but retiring a different kind bound to the same Boolean must not clear its successor.
+
+Desktop popovers used the previous frame's bounds and a timer, so a binding initially true might never open. A flyout's own closure also kept its holder alive after a modifier disappeared. Record the request each build pass; reconcile the final one after layout on the next turn using its visible, clipped source. Realize GTK's hidden GL area for measurement instead of showing a guessed size. Root observation handles changes in the flyout; suppressing a refresh after a child invalidation could drop a genuine owner resize. On unmount or hide, end the transient explicitly. [Checks and remaining gaps](manual-checks.md#adaptive-modal-presentations-p0-11).
+
+## Window-attached alerts and confirmations (P0-11)
+
+`View::renderBody` calls `Presentation::render` during each build pass. The previous `desktopConfirmation` and `Context::alertDialog` both drew overlays, independent of `Dialog::message`. A Darwin content window (not a panel or flyout) now opts into a single presentation request. Reset it per build pass, not on paint-only frames. After the Metal callback, reconcile the latest request by modifier kind and PHP reference identity, not the rebuilt view object or title. Keep the actions that match the displayed buttons. `AlertSheet` uses `Dialogs::alert` and the parent-only route through `Dialogs::run` (`beginSheetModalForWindow:completionHandler:`, suspend one Fiber, `RunLoop::completed`). Only the current sheet can consume the response; clear its binding before dispatch. Withdrawal, replacement and window release end the owned sheet without choosing an action. AppKit owns the responder chain, appearance and layout. On macOS 27.3 an independently tested AppKit sheet could report a default cell yet clear its Return equivalent during attachment. Bind the safe shortcut after attachment; never infer a button from visual order. See [reference observations and remaining checks](manual-checks.md#alerts-and-confirmations-p0-11).
+
+## Scene-owned UIKit dialogs (P0-11)
+
+An iOS message through `Dialog::message` has no source node or way to withdraw a controller. Keep that independent API intact. For the two view modifiers, `DialogSession` now snapshots the localized actions, role indices, binding and one-shot response shared with AppKit; AppKit alone infers a Return shortcut. `View::renderBody` supplies the modifier's node ID. After Metal returns, the selected iOS window resolves the visible rectangle in window points, accounting for transforms, clipping and zoom. Present UIKit's alert or action sheet in that scene, not the last key window. An action sheet uses the Metal view and that source rect even on a phone. Subsequent layouts update the anchor instead of presenting again. With no visible source withdraw the confirmation; never guess a point. UIKit retains the controller per scene. Native actions check weak owner and controller identity, record one index and wake the existing loop. `pollEvents` consumes it in the originating scene. Binding reset, unmount, window release and disconnect discard the native owner before dismissing so late responses cannot run. No nested wait, polling timer or PHP call from an action handler. [Verification matrix](manual-checks.md#alerts-and-confirmations-p0-11).
+
+## Owner-modal Win32 dialogs (P0-11)
+
+`TaskDialogIndirect` blocks until dismissal. Regular Windows content windows instead reconcile the last build pass's `DialogSession` after D3D presentation. [CreateDialogIndirectParamW](https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-createdialogindirectparamw) creates an owned modeless dialog with system controls; disabling only its owner provides modality. The normal queue and the existing step path offer keys for that popup to [IsDialogMessageW](https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-isdialogmessagew) exactly once. A standalone Windows 11 probe returned default ID 2 (Keep) but initial focus ID 100 (Remove): `BS_DEFPUSHBUTTON` alone is insufficient. Start the tab cycle at the safe default without changing button positions or response indices. Measure in the dialog's font, stack wider choices and put oversized messages in a scrollable read-only control. A stable dialog procedure routes by HWND. The first command queues completion; withdrawal or window destruction invalidates it. [Re-enable the owner](https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-enablewindow) before destroying the popup, restoring focus only if that popup was active. Legacy message boxes and prompts keep their independent calling conventions. [Verification boundaries](manual-checks.md#alerts-and-confirmations-p0-11).
+
+## GTK 3 owner dialogs (P0-11)
+
+A transient parent alone does not limit a GTK modal grab. A standalone GTK 3.24 probe blocked the second top-level in the default group. Temporarily place the ordinary owner in a [GtkWindowGroup](https://docs.gtk.org/gtk3/class.WindowGroup.html) before creating its transient `GtkMessageDialog`, preserve explicit groups and existing grabs, and remove only the group we installed. After the GL frame, `Linux\AlertPresenter` reconciles the last build pass with `DialogSession`; it shares construction with `Dialogs` but never calls `gtk_dialog_run`. Two shared FFI thunks route by live widget address. Escape emitted `response(GTK_RESPONSE_DELETE_EVENT)` **before** `destroy`, whereas direct destruction emitted only `destroy`. Queue the first result via `App::later`, forget destroyed pointers immediately and verify the session and binding before dispatch. A hide, unmount, replacement or owner close withdraws without choosing an action. Cancel comes first; focus it without assigning an irreversible default. GTK supplies layout, destructive styling and ATK controls. [Evidence and gaps](manual-checks.md#alerts-and-confirmations-p0-11).
+
+## Android Activity dialogs (P0-11)
+
+After an EGL swap the native window reconciles the final `DialogSession`, sending localized labels and indices as ASCII JSON through `Jni::callStatic` (`NewStringUTF` uses modified UTF-8). `PhoneAlert` uses Android's [AlertDialog](https://developer.android.com/develop/ui/views/components/dialogs) in the owning Activity. Reserve the negative button for Cancel. Three or more other choices need a list: Android 35 `AlertController.setupContent` and an API 36 Layoutlib probe both showed that `setMessage` displaces `setItems`. Use a non-selectable `simple_list_item_1` header and subtract the header count before dispatch. The existing signed `nativeDialogResult` queue carries negative callback IDs for modifiers; positive IDs still belong to the separate `Dialog::message` API. Check both the Java controller identity and the PHP session ID. Only the first response can invoke an action. Programmatic dismissal detaches the listener target first; pause drops the presentation but keeps its binding for the next resumed frame. Configuration changes handled by the Activity rebuild a visible controller in place. WebView-only windows have no native presentation. [Verification and device gaps](manual-checks.md#alerts-and-confirmations-p0-11).
+
+## Desktop confirmation dialogs
+
+`Presentation` previously sent every confirmation to the phone action sheet, including full-width rows on large desktops. Branch on the host's touch model, not window width. Localize labels and the optional message once; keep destructive roles separate from titles on desktop. The desktop path uses the same blocking overlay and alert accessibility semantics as `alertDialog`, but chooses Cancel for a destructive default. Compare measured button widths before reversing only a short pair visually, keeping action indices intact. A bordered control includes edge padding that the accent control lacks: equal flex weights left a two-point discrepancy, so split the available width equally. Fit wrapped content before limiting a tall panel to the window with scrolling. This is an in-window MyPHP dialog, not a blocking AppKit call.
 
 ## Current framework identity
 
@@ -10607,6 +10676,34 @@ portrait even when adaptive tabs would move to the top. The app-writing skill
 now tests the actual same view across resizes and Back, not a copy of the
 framework's thresholds.
 
+## Sidebar toolbar metrics (UI-SPLIT-07)
+
+Set the implicit symbol base in the sidebar toolbar, not the theme. Keep text, explicit fonts, detail toolbar, compact stack and desktop unchanged. Overflow measures actual widths. PHP only; repackage.
+
+## Separate control targets from button artwork (UI-BUTTON-01)
+
+For plain label and styled buttons a direct regular control size opts into the theme target. Reserve it on the focusable button, center the original face and leave pointer hit slop and siblings alone. Inherited sizes continue to affect typography, not descendant hit frames. SwiftUI controlSize signature retained; this minimum is MyPHP layout policy.
+
+## Keep texture rendering engine-independent (UI-TEXTURE-01)
+
+A chrome-free host using a theme picker must not autoload an optional browser runtime. Check only for an already loaded class before calling the active renderer; an inactive one cannot supply pixels. No change to generation, caching, or binary distribution.
+
+## Respect plain sections after collapse (UI-LIST-PLAIN)
+
+The explicit-row path synthesized inset `Section` cards regardless of `ListStyle::plain`, including for collapsed splits. The SwiftUI plain list style is independent of scroll background visibility. Keep the existing touch cells, header, footer, separators and selection; remove only the automatic section inset, card fill and radius for a plain touch list. A plain list still supplies the normal window background unless hidden. Leave automatic groups, desktop and the virtualized data path alone. No platform code or new public interface.
+
+## Let companion controls follow the split (UI-SPLIT-06)
+
+The SwiftUICore SDK defines optional `horizontalSizeClass` and `verticalSizeClass` with `UserInterfaceSizeClass.compact` and `.regular`. MyPHP exposes those values in `Env`, derived from the existing window metrics rather than global device type or UIKit traits. Desktop has neither class. Environment memo keys include both axes. `Env::navigationSplitViewCollapsed()` is a MyPHP query used by the split itself: either compact axis selects a stack; a hidden sidebar does not. Keep layout policy separate from tab placement. No changes to selection, native pages, runtime binaries or breakpoints.
+
+## Explicit small sidebar controls (UI-SPLIT-05)
+
+The regular source list draws a single row for a tagged Label or Text. Its tablet minimum overruled a fixed frame, while adjacent untagged stacks honored theirs. Use the existing small control size to opt that item into the desktop icon, spacing and padding path. Do not change runtime touch detection, selection, toolbar, default row minimum or compact stack. PHP-only; repackage without rebuilding the phone Embed binary.
+
+## Tablet sidebar toolbar (UI-SPLIT-04)
+
+The regular touch branch silently dropped explicit sidebar toolbar items. Honor them in the existing title band and leave room for the toggle and safe area. The compact stack owns its navigation bar and returns before this placement. Do not infer size from device or orientation.
+
 ## Preserve the split accessory in a compact stack (UI-SPLIT-03)
 
 A compact source list could no longer reach the actions in the split's
@@ -10669,6 +10766,192 @@ can stop every same-document mutation. `loadSimulatedRequest` skips response
 policy: test the predicate separately and still require real redirect and
 attachment checks before qualifying websites. No app bundle or TLS trust
 exceptions are part of the test.
+
+## Explicit WebKit system location on iOS 26 (IOS-WK-93)
+
+An app may opt in via a typed Info.plist Boolean, not a site preference. Standard mode still needs the iOS 27 per-origin WKUIDelegate callback. On 26, return mode 3 (`system-location`) only with opt-in and `location_undeclared_and_ungranted()`. Recheck at native host URL start and cross-origin traversal, not in layout or for each resource. No location usage keys or background mode, no existing grants, no shim or assumption that a missing callback is a denial. Keep the original media, popup, navigation identity, form and store boundaries. The HTTP harness now changes only the two-port transport predicate; this replaces its scripted URL gate bypass. Repackage the launcher and PHP together; no new FFI symbol or change to bundled PHP, extensions, SDK minimum or runtime libraries.
+
+## Report stalled non-Range progress from verified staged bytes (IOS-WK-92)
+
+IOS-WK-87 always measured the staged partial segment for a Range checkpoint, but a non-resumable body still depended entirely on NSProgress. IOS-WK-91 exposed a separate intermittent background-progress mismatch; capping the report at 249856 after a 262144-byte write reproduced it on both simulators. For an ordinary advancing count, avoid another filesystem query. If it stops, compare against the current recipient’s count (the granted system task while away, not the frozen foreground counter). A private regular file can advance the estimate, never enable pause, override expected length, authorize completion or grant a Files receipt. Ignore missing, empty, linked or complete samples. Keep the existing strict Range path. No Embed PHP rebuild, public signature or manifest change.
+
+## Exercise the real WebKit download inactivity interval (IOS-WK-91)
+
+IOS-WK-88 exercises a one-second subclass limit to keep the regular suite fast. A separate opt-in omits that override and keeps the two loopback connections open past the production interval. Measure monotonic elapsed time until the terminal callback, bounded by five seconds over the selected deadline. Check failure, staging removal, quota release, lack of replay and the entire request list. This cannot distinguish a WebKit transport timeout from the owner timer at the same interval. The app, ordinary callback waits and runtime archive are unchanged.
+
+## Enable longer simulator WebKit fixtures explicitly (IOS-WK-90)
+
+The simulator CLI host stopped every Embed task at 15 seconds, before an application minute timer could fire. Only MYPHP_TEST_LONG_WEBKIT=1 selects a bounded 110-second test watchdog. The default deadline, four-second object-release check, input policies, launcher and runtime archive are unchanged. Never set this on ordinary short tests to conceal hangs.
+
+## Discard unread WebKit messages when a page is destroyed (IOS-WK-89)
+
+The close path already frees evaluation results. The message FIFO also owns duplicated strings until PHP polls. A host stopping just after a burst can no longer consume those messages. Both simulators reported no live views, delegates, stores or zoom entries but a nonempty FIFO with state notifications. Unlink only the retired page on actual destruction, rebuild the tail while traversing, and reject subsequent callbacks without a live native view. Keep the native/IPC flag and FIFO of every survivor. Do not discard notifications on renderer loss: the page is still registered for recovery. No new public API, runtime build or store lifetime change.
+
+## Release stalled WebKit transfers (IOS-WK-88)
+
+The transport's timeout does not guarantee delivery of a delegate event to the owner. Use a single weak, main-run-loop inactivity timer on the current segment. Reset on start, accepted redirects, admitted response and measured byte advances. Retire before pausing, completion, terminal cleanup or handing off to a brief UIKit lease. A continued task with live progress remains tracked. Resume creates a fresh deadline; a late start cannot reclaim a retired job. Never timeout a Files decision. The interval is not a substitute for permissions, activation or transfer confirmation. No PHP API change or runtime archive rebuild.
+
+## Measure the staged Range prefix (IOS-WK-87)
+
+A paused Range transfer checkpoints an actual prefix, not an estimate. With 4 KiB loopback writes, iPadOS 26.0 repeatedly reported 249856 even with a 262144-byte regular file. Do not wait for a final NSProgress notification or push pause sooner than the bytes exist. At the existing 8 Hz sampling point read only the metadata of the current, randomly named segment for validator-backed downloads. Reject missing files, symlinks, nonregular entries and complete or oversized lengths. Never count that metadata as completion. Keep the descriptor, length, ETag, MIME and response checks, utility-queue copying and Files receipt unchanged. No new API or runtime binary.
+
+## Read the current HTTPS certificate chain (IOS-WK-86)
+
+Use the existing WKWebView serverTrust, committed URL, isolated-page and load guards, SecTrustCopyCertificateChain and Security date APIs. The host hashes bounded DER and returns metadata only. No new trust delegate or credential handling. Launcher rebuild, not Embed.
+
+## In-process iPad object drops (IOS-WK-85)
+
+UIKit holds only a marker. PHP resolves the live object in the source runtime, checks node and revision and dispatches an ordinary local value event. Native sessions are app-restricted and do not grant access to the object through the pasteboard.
+
+## Remember the first scroll before a host URL load (IOS-WK-84)
+
+WebKit may cache the live document before saving the final scroll. Traversal and reload already recorded offsets, but the preceding host-initiated load did not. Use the same weak history-item map and opt-out-aware, event-driven correction. Only a settled isolated current HTTPS item can seed it. Do not change history permissions, site script policy or how fresh responses are handled. A 383 pt keyboard-only height change is not text reflow: preserve the top line when width, zoom and document size are unchanged. Clamp to the new bottom; keep relative reading center for actual reflow. When the DOM reports zero on this expansion and UIKit still carries the old offset, transition from observing size to observing offset. Apply once at the top or discard the observer on interaction, replacement or expiry. For identical wrapping, also recognize the exact old-center displacement the iPadOS 27.2 scriptless probe supplied (640 − (480 − 320)/2 = 560 pt); preserve other nonzero adjustments.
+
+## Move an isolated iPad page to a new scene (IOS-WK-83)
+
+Correlate a connection with a one-shot value via a non-indexed, non-Handoff NSUserActivity. No page state or URL in the activity. Validate the live window and document before synchronously reparenting the complete history viewport on the main thread. Clear stale input regions and permission context; do not rebuild the page or change its store. Route future page events to the new host, and ignore old placement work after a move.
+
+## Opt-in iPad window connections (IOS-WK-82)
+
+The keyboard defaults belong to each zero-initialized scene host (UIKit default keyboard and correction are zero; sentence capitalization is explicit). Check the scene-backed responder accessors, and require the player clip and its upper controls to share the current host. The old process-global source checks no longer describe either path.
+
+Keep one PHP executor and display clock, not one global Metal surface. Main-thread callbacks use their own connection; asynchronous writes capture the initiating host. Route page events by page ID, gate accessibility and native holes by attached UIWindow. Disconnect invalidates drop revisions and detaches a single PHP window. Application activity is aggregate, while individual resign and URL decisions are per connection. Apps not registering the window factory retain the ordinary one-window contract. This changes launcher symbols, not PHP Embed flags, runtime binaries or minimum OS.
+
+## Modal accessibility isolation (IOS-WK-81)
+
+Use the existing AccessElements top dialog or menu identity. Once dismissed, a mobile sheet can still animate below the screen. Hide that outgoing subtree from accessibility at the same point it stops taking input. Do not navigate the page or inject JavaScript to isolate the accessibility tree. No bundled PHP binary changes.
+
+## Copy drops on iPad (IOS-WK-80)
+
+Use UIDropInteraction on the existing Metal view, not on the WKWebView. Only fetch bytes on performDrop. Copy one URL or bounded regular UTF-8 text representation. Reject stale region revisions and inactive contexts. Do not publish temporary file paths. No bundled PHP change.
+
+## Indirect input over native controls (IOS-WK-79)
+
+Do not synthesize taps on hover. Coalesce pointer positions. Keep wheel deltas in points at the start location until end; allow all scroll types but no touches on the pan. The existing WebKit hit test keeps native page gestures. No runtime binary change.
+
+## More UIKit command shortcuts (IOS-WK-78)
+
+Mirror explicit shortcut masks to UIKeyCommand, not raw presses. A shifted letter has an uppercase registration token and distinct input event. Only dispatch current commands from an active key window; keep system editing keys out. No bundled PHP changes.
+
+## Visible page thumbnails (IOS-WK-77)
+
+Use WKWebView takeSnapshotWithConfiguration, never capture the window. Limit to the upper viewport, 320 px target and 96 KiB JPEG. Reuse the asynchronous reply queue, not a JavaScript bridge. No on-disk cache.
+
+## Isolated page reading text (IOS-WK-76)
+
+Use a fixed, read-only main-frame DOM query in the isolated client world without changing page script preferences. Exclude hidden elements, controls, editing, navigation and subframe content. Refuse oversized documents (512 paragraphs or 96 Ki UTF-16 text). Treat results only as text. Check URL, trust, process and document generation before delivery and reuse the existing async result ownership.
+
+## WebKit print panel (IOS-WK-75)
+
+Use UIPrintInteractionController with the live WebKit view formatter, a host-only job name, and a source rect on iPad. Refuse a competing modal or transfer. Explicit host command only, never expose window.print as host IPC. Release the formatter when the page retires.
+
+## Current inline PDF export (IOS-WK-74)
+
+Keep link offers separate. A matching main-frame navigation with PDF MIME marks the live document at commit, never a path suffix. The app must supply the exact address again; require key scene, server trust and no competing transfer. No redirect for this new request. The regular WebKit download limits and cleanup apply.
+
+## System share sheet (IOS-WK-73)
+
+Use UIActivityViewController on the active main window. An explicit choice is required; only HTTP(S) URLs without credentials become URL items, all other strings remain text. Never coerce paths to file exports.
+
+## UIKit memory warnings (IOS-WK-72)
+
+Use the existing launcher flag and wake, not a macOS dispatch source. Drain native page events first so listeners see touches and transfers before releasing pages. `Warning` is an event, not an estimate of free RAM. Preserve cache trimming and report no synthetic recovery.
+
+## Bounded provider-local consent steps (IOS-WK-71)
+
+After a provider-local POST commits another document at the same origin,
+carry only the original return origin and the decremented budget. Clear
+the navigation identity and require a new local POST, not a reload,
+link, third-party POST or unrelated redirect. The first actual return
+consumes the grant. Preserve one-step behavior by default.
+
+## Explicit link menu downloads (IOS-WK-70)
+
+An optional fifth label exposes a native selection, never a fetch.
+Check the offer, page generation, navigation ticket, secure foreground
+document and same-origin rule at selection. Only the exact URL may
+subsequently be used by the normal single-consumption download path.
+No navigation, speculative request, new storage or permission policy.
+
+## Same-origin download hops (IOS-WK-69)
+
+Keep the original target for authorization and a separate last approved
+URL for the response. WKDownload alone follows the redirect. Check live
+transfer and page ownership, GET, origin and hop budget before each
+continuation. Never resume a redirected transfer: a validator belongs to
+one resource. Keep generated names, MIME, length and Files checks.
+
+## Cross-origin frame documents (IOS-WK-68)
+
+Use the native action and response frame flags, independently from top
+navigation. Allow only bodyless HTTPS GETs to a foreign frame. Reject
+child-initiated top loads and retain the configured website data store,
+content rules, script and permission policies. No PHP per-resource calls.
+
+## Provider-local form and a single return (IOS-WK-67)
+
+A host command ending one origin away may remember its initial origin
+only (no path, query or fragment). With separate opt-in the landing
+page's first same-origin main-frame form POST can return through a
+bodyless GET redirect to that exact origin. Require the provisional
+WKNavigation throughout, clear on replacement or completion, consume
+on approval, and do not carry the grant into history. WebKit keeps
+`FormSubmitted` on the 303 and the following GET, unlike a direct URL
+load. The iOS 26 request label cannot identify an HTML form submission.
+Never copy the form or infer authentication success.
+
+## Related windows are document-scoped (IOS-WK-66)
+
+A new URL load cannot reconstruct an opener. Like Chromium iOS
+`crw_wk_ui_handler.mm`, use WebKit's exact configuration for the child.
+Never infer a gesture from the action type. Recheck the live secure
+foreground document at approval and creation. The short grant admits a
+single top-frame same-origin HTTPS GET. The child has no host page ID,
+no PHP IPC, upload or prompt grants. Reuse the navigation delegate with
+a narrower same-origin policy. Retire on document replacement, hiding,
+process failure, scene background, user dismissal or WebKit close.
+No change to the embedded PHP runtime. Rebuild the launcher.
+
+## Server-managed authorization fixture (IOS-WK-65)
+
+The two ephemeral servers use distinct hosts as well as ports. Only the
+relying site checks the fixture callback against its HttpOnly state cookie
+and issues a session. The browser does not interpret a code as success.
+These GETs model an existing provider session, not an interactive login,
+credential exchange, PKCE implementation or an opener.
+
+## Opt-in origin changes for a single GET (IOS-WK-64)
+
+Only `loadURL` sets the weak command identity. Require the current provisional
+navigation (27+) or its carried request property (26), GET, HTTPS and a
+remaining hop budget. Move the response origin only when policy accepts
+the same live command. No redirect permission is inferred from URL equality,
+reload, a form or a web click. The iOS 26 location callback remains unavailable.
+
+## Native per-host content modes without policy changes (IOS-WK-63)
+
+WebKit calls the preferences delegate instead of the original action
+delegate. Forward to the original selector exactly once, including every
+veto and asynchronous decision. Return the original preferences and only
+set preferredContentMode on approved top-level HTTPS requests for an
+exact host and default port. Never change allowsContentJavaScript or
+inject an identifying user-agent string. Each view owns a bounded lookup
+table. No callbacks to PHP per request for this feature and no disk state.
+
+## A selected link command, not implicit navigation (IOS-WK-62)
+
+`setLinkMenu` opts one isolated page into the public WebKit context-menu
+interaction. `WKContentViewInteraction.mm` registers it under
+`allowsLinkPreview` and may fall back to data detectors for a nil
+configuration. For link callbacks always return a configuration, no
+destination preview provider, and ignore suggested actions. A short
+HTTPS host labels the menu. Only a selected UIKit action emits a native
+event. Recheck the current item, committed address, scene, ticket and
+one-shot generation at selection. No JS message channel, clipboard write
+or loading in this delegate. The app must validate the URL and active
+workspace too. The file-export trust check is not a URL-action predicate:
+27.2 reported nil serverTrust on an HTTPS page. TLS, lock indication,
+permission, file and navigation policies remain independent and unchanged.
 
 ## Do not move the WebKit accessibility origin during a swipe (IOS-WK-61)
 
@@ -10872,6 +11155,10 @@ At release of a touch gesture, read `DragTrack`'s window translation
 rather than the cleared hover position. Reuse the normal threshold and
 duplicate filter, then deliver `onEnded`. The headless test interleaves
 a 42pt frame and a final 100pt movement with release in one frame.
+
+## Content-sized anchored panels (UI-POPOVER-02)
+
+SwiftUI’s `popover(isPresented:attachmentAnchor:arrowEdge:content:)` and `frame(width:height:alignment:)` leave the content declaration independent of the anchor. Follow our Mac flyout’s ideal-size contract for in-window declarative popovers. Reset the generic dropdown’s anchor minimum, border footprint and automatic padding before layout, retaining the shadow, backdrop, clipping constraints, placement and dismissal. Internal pickers and menus still use their original metrics. This changes in-window content without explicit padding too; add padding to the shared view if desired. No new API or runtime binary.
 
 ## Present declarative popovers inside touch windows (UI-POPOVER-01)
 

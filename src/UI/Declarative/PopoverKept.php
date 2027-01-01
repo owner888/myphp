@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
 
-use Closure;
-use MyPHP\{FlyoutOptions, Rectangle, RunLoop, Window};
+use MyPHP\{FlyoutOptions, Rectangle, Window};
 use MyPHP\UI\{Content, Context, Layout, Node};
 
 /**
@@ -16,59 +15,38 @@ use MyPHP\UI\{Content, Context, Layout, Node};
  */
 final class PopoverKept
 {
-    public ?Window $flyout = null;
-    /** The binding of the view's popover(isPresented:), which the flyout clears as the user closes it. */
-    public mixed $presented = null;
-    public ?Closure $content = null;
-    /** @var array{0: int, 1: int}|null the content's size the flyout was last given */
+    private ?Window $flyout = null;
+    private ?Presentation $current = null;
     private ?array $size = null;
     private ?Rectangle $anchor = null;
     private bool $shown = false;
-    private ?int $showTimer = null;
-    /** Which window's frame asked for the other's: neither asks back, or they would draw each other forever. */
-    private bool $byParent = false, $byFlyout = false;
 
-    /** Opens the flyout, or keeps it open and placed, while $presented; closes it otherwise. */
-    public function follow(Context $c, Node $anchor, bool &$presented, Closure $content, ?\Edge $edge): void
+    /** Reconcile after final layout. A modifier can be visible on the very first frame. */
+    public function follow(Window $parent, Presentation $next, array $bounds): void
     {
-        $this->presented = &$presented;
-        $this->content = $content;
-        $parent = $c->runtime?->window?->get();
-        [$x, $y, $w, $h] = $c->bounds($anchor);
-        $rect = new Rectangle((int) round($x), (int) round($y), (int) round($w), (int) round($h));
-        if (!$presented) {
+        if ($this->current && !$this->current->sameBinding($next)) {
             $this->close();
-            return;
         }
+        $refresh = $this->current !== $next;
+        $this->current = $next;
+        [$x, $y, $w, $h] = $bounds;
+        $rect = new Rectangle((int) round($x), (int) round($y), max(1, (int) round($w)), max(1, (int) round($h)));
         if ($this->flyout !== null) {
             if ($rect != $this->anchor) {
                 $this->anchor = $rect;
                 $this->flyout->setAnchor($rect);
             } // the view moved: the popover follows it
-            if ($this->byFlyout) {
-                $this->byFlyout = false;
-            } // drawn for what the popover changed: it has drawn it
-            else {
-                $this->byParent = true;
+            if ($refresh) {
                 $this->flyout->invalidate();
-            } // its view reads the app's state, which this frame may have changed
+            }
             return;
         }
-        if (!$parent instanceof Window || $w <= 0) {
-            return;
-        } // placed once the anchor has a box
-        [$this->size, $this->anchor, $this->shown, $this->byParent, $this->byFlyout] = [
-            null,
-            $rect,
-            false,
-            false,
-            false,
-        ];
+        [$this->size, $this->anchor, $this->shown] = [null, $rect, false];
         $fly =
             $this->flyout = Window::flyout(new FlyoutOptions(
                 parent: $parent,
                 anchor: $rect,
-                placement: self::placement($edge),
+                placement: self::placement($next->arrowEdge, $parent->runtime->direction()),
                 gap: 4,
                 width: 200,
                 height: 100,
@@ -83,39 +61,33 @@ final class PopoverKept
             if ($this->flyout !== $fly) {
                 return;
             } // one the app closed before: the binding is the one shown since
-            $this->cancelShow();
             $this->flyout = null;
-            $this->presented = false;
+            $this->current->shown = false;
+            $this->current = null;
             $parent->invalidate();
         });
         $fly->invalidate(); // its first frame, which sizes it and shows it
-        $this->showTimer = RunLoop::timer(0.2, function () use ($fly): void {
-            $this->showTimer = null;
-            if ($this->flyout === $fly && !$this->shown) {
-                $this->shown = true;
-                $fly->show();
-            }
-        }); // should that frame not come, shown as it is
     }
 
     /** The flyout's view: the popover's content at its ideal size, which the flyout takes, then shows. */
     private function render(Context $c): void
     {
-        if ($this->byParent) {
-            $this->byParent = false;
-        } // drawn for the window's frame
-        elseif (($parent = $c->runtime?->window?->get()?->parent()) !== null) {
-            $this->byFlyout = true;
-            $parent->invalidate();
-        } // what is typed or chosen in it shows in the window as it changes, as SwiftUI's
+        if (!$this->current?->shown) {
+            $this->flyout?->parent()?->invalidate();
+            return;
+        }
         $c->root->color = null;
         $panel = !$c->vibrancy(); // without the popover's material (not a Mac): a panel of the theme's
         $n = $c->column(0, 0)->alignSelf(Node::START)->shrink(0); // its own height, not the window's, which follows it
         if ($panel) {
             $n->background($c->theme->surface)->radius(10)->border(1, $c->theme->border);
         }
-        View::renderAll($c, Env::root($c), ($this->content)());
+        $this->current->renderPopover($c);
         $c->end();
+        if (!$this->current->shown) {
+            $this->flyout?->parent()?->invalidate();
+            return;
+        }
         if (!$this->shown && ($field = self::firstField($n)) !== null) {
             $field->autoFocus();
         } // as AppKit's popover: its first field has the keyboard
@@ -127,7 +99,6 @@ final class PopoverKept
         $flyout = $this->flyout;
         if ($size !== $this->size) { // a size, or another (its text wrapped, laid out at the first): the flyout takes it; it shows at the first, a hidden window drawing no more frames
             $this->size = $size;
-            $this->cancelShow();
             $show = !$this->shown;
             $this->shown = true;
             \MyPHP\App::later(static function () use ($flyout, $size, $show): void {
@@ -158,34 +129,24 @@ final class PopoverKept
         return null;
     }
 
-    private function cancelShow(): void
-    {
-        if ($this->showTimer !== null) {
-            RunLoop::cancel($this->showTimer);
-            $this->showTimer = null;
-        }
-    }
-
     public function close(): void
     {
-        $this->cancelShow();
+        if ($this->current !== null) {
+            $this->current->shown = false;
+            $this->current = null;
+        }
         $f = $this->flyout;
         $this->flyout = null;
-        $f?->close();
+        $f?->destroy();
     }
 
-    public function __destruct()
-    {
-        $this->close();
-    } // its view gone: so is its popover
-
     /** Where the flyout goes from its anchor, the side $edge names (SwiftUI's arrowEdge), below by default. */
-    private static function placement(?\Edge $edge): string
+    private static function placement(?\Edge $edge, bool $rtl): string
     {
         return match ($edge) {
             \Edge::top => FlyoutOptions::TOP,
-            \Edge::leading => FlyoutOptions::LEFT,
-            \Edge::trailing => FlyoutOptions::RIGHT,
+            \Edge::leading => $rtl ? FlyoutOptions::RIGHT : FlyoutOptions::LEFT,
+            \Edge::trailing => $rtl ? FlyoutOptions::LEFT : FlyoutOptions::RIGHT,
             default => FlyoutOptions::BOTTOM,
         };
     }

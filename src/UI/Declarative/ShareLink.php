@@ -10,7 +10,7 @@ use MyPHP\UI\{Context, Node};
 
 /**
  * ShareLink and PhotosPicker, as SwiftUI's:
- * - ShareLink($item, title: 'Share') copies or opens the shared item/URL.
+ * - ShareLink($item, title: 'Share') presents iOS activities or copies the item.
  * - PhotosPicker('Select Photo', selection: $this->photos) opens the system photo picker.
  */
 final class ShareLink extends View
@@ -28,6 +28,10 @@ final class ShareLink extends View
         $btn = new Button(
             $this->title,
             action: static function () use ($item): void {
+                if (App::isIOS()) {
+                    \MyPHP\Native\iOS::share($item);
+                    return;
+                }
                 Clipboard::writeText($item);
             },
             label: $this->label,

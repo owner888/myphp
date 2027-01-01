@@ -23,14 +23,19 @@ $view = fn() => HStack(spacing: 12)(
 )->padding(20)->frame(width: 280));
 ```
 
-A `sheet` no longer adds inner margins. To cover its panel, use `->frame(maxWidth: INF, maxHeight: INF)->background(Color::blue)` on the content; put `padding()` **inside** the background for readable insets. A sheet can still float and tablets keep the centered page sheet. `fullScreenCover` fills the window, including on tablets, without a grabber, rounded sheet or detents. Keep interactive controls clear of the status bar and home indicator.
+In a regular macOS window, [`sheet`](dialog.md#macos) uses a separate AppKit sheet sized to the content. It blocks only the owner; clicking the parent does not dismiss it. [On iPhone and iPad](dialog.md#iphone-and-ipad), UIKit presents the sheet in the current scene. [Windows and Linux](dialog.md#windows-and-linux) use a separate owner-modal window. [Android](dialog.md#android) uses an Activity-owned dialog. Desktop panels and flyouts keep in-window sheets.
 
-On touch hosts `->popover()` opens an anchored panel in the existing
-window, not a desktop flyout. Tap outside it to dismiss. On iOS that
-tap is consumed even over an embedded WebView. Keep the same binding
-and content on desktop, where the separate flyout is unchanged.
+A `sheet` does not add inner margins. To cover its panel, use `->frame(maxWidth: INF, maxHeight: INF)->background(Color::blue)` on the content; put `padding()` **inside** the background for readable insets. A tablet sheet can be centered or, with UIKit detents, rest near the bottom. `fullScreenCover` fills the window, including on tablets, without a grabber, rounded sheet or detents. Keep interactive controls clear of the status bar and home indicator.
+
+Use [`->popover()`](popover.md) for an anchored task. A compact phone
+window can adapt it to a sheet. Provide a Close button; not every
+presentation has space outside it to tap. Use a [full-screen cover](dialog.md#full-screen-tasks)
+for a distinct task that needs the entire window.
+The content sets the panel size. Put `padding()` inside its `frame()`; do not subtract platform insets. A wide anchor does not stretch the panel.
 
 ## Keyboard and focus behavior
+
+In regular macOS windows, [alerts and confirmations](alert-dialog.md#macos-windows) are separate AppKit sheets. AppKit handles focus, and Escape uses the cancel action when present. On iPhone and iPad, UIKit manages the [alert or anchored action sheet](alert-dialog.md#iphone-and-ipad). Regular Windows app windows use an [owned Win32 dialog](alert-dialog.md#windows-desktop). On Linux, regular windows use a [native GTK dialog](alert-dialog.md#linux-desktop). Android uses an [Activity-owned AlertDialog](alert-dialog.md#android). The following describes in-view overlays.
 
 - **Modal focus trap**: A `sheet`, `fullScreenCover`, or `alert` keeps keyboard focus inside itself while open, starting on its first focusable control (or the one with `->defaultFocus()`). Everything behind it is inert to pointer, keyboard, and screen readers.
 - **Escape stack**: Pressing `Escape` (or the system Back button on Android) dismisses the topmost open menu, popover, sheet, or alert in lifo order, and restores keyboard focus to the control that opened it. Unless `->interactiveDismissDisabled(true)` is set on a sheet's content, clicking the dimmed backdrop or swiping down on a phone also dismisses it.

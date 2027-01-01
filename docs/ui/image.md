@@ -60,9 +60,8 @@ premultiplied RGBA pixels anywhere, which `->update()` changes in place, as
 the frames of a camera. `->pixelated()` on the `Image` draws one shown
 larger than its pixels as squares of their colors, as pixel art.
 
-`Image(systemName: 'gearshape')` is an SF Symbol on Apple platforms, the GTK
-icon theme's on Linux and a Material Symbol on Android, in the text's color
-and size ([icon](icon.md)).
+`Image(systemName: 'gearshape')` shows a [platform icon](icon.md) in the text's
+color and size. For navigation in both layout directions see [toolbar icons](icon.md#toolbar-icons).
 
 ## SVGs
 

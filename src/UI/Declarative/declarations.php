@@ -1311,12 +1311,12 @@ final class PresentationDetent
 
     public static function medium(): self
     {
-        return new self('fraction', 0.5);
+        return new self('medium', 0.5);
     }
 
     public static function large(): self
     {
-        return new self('fraction', 1.0);
+        return new self('large', 1.0);
     }
 
     public static function fraction(float $f): self
@@ -1332,7 +1332,13 @@ final class PresentationDetent
     /** @internal its height in points, of a sheet whose largest is $large */
     public function points(float $large): float
     {
-        return $this->kind === 'fraction' ? $large * $this->value : $this->value;
+        return $this->kind === 'height' ? $this->value : $large * $this->value;
+    }
+
+    /** @internal System detents adapt to compact height; equal numeric fractions need not. */
+    public function specification(): array
+    {
+        return [$this->kind, $this->value];
     }
 }
 
@@ -1488,6 +1494,13 @@ function NavigationSplitView(
         $columnVisibility,
         $columnVisibility !== D\NavigationSplitView::UNBOUND,
     ); // columnVisibility: the sidebar shown or hidden, and its button
+}
+
+/** SwiftUI's horizontal and vertical size classes. */
+enum UserInterfaceSizeClass
+{
+    case compact;
+    case regular;
 }
 
 /** Which columns of a NavigationSplitView show, as SwiftUI's: all, or the detail only. */

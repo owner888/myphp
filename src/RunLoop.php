@@ -15,7 +15,8 @@ final class RunLoop
 {
     // A turn can deliver both due timers and a deferred batch. Reserve half of a 120 Hz
     // frame for input/layout/paint; each lane can spend one quarter, between callbacks.
-    private const SLICE_NS = 1_000_000_000 / 120 / 4;
+    private const SLICE_NS = (1_000_000_000 / 120) / 4;
+
     /** @var list<Closure> */
     private static array $later = [];
     /** @var array<int, Closure> unconsumed tail of the current snapshot, ahead of new work */
@@ -38,7 +39,7 @@ final class RunLoop
         if (self::$stopped) {
             return;
         }
-        self::$later[] = $fn;
+        self::$later[] = App::isIOS() ? Platform\iOS\Backend::deferred($fn) : $fn;
         if (count(self::$later) === 1) {
             if (self::$dispatching) {
                 self::$deferred = true;
@@ -56,7 +57,7 @@ final class RunLoop
         }
         $at = hrtime(true) + (int) round(max(0.0, $seconds) * 1e9);
         $id = ++self::$sequence;
-        self::$timers[$id] = $fn;
+        self::$timers[$id] = App::isIOS() ? Platform\iOS\Backend::deferred($fn) : $fn;
         self::$deadlines ??= new SplMinHeap();
         self::$deadlines->insert([$at, $id]);
         self::arm();
@@ -73,7 +74,7 @@ final class RunLoop
         // Cancelled deadlines behind an earlier live timer cannot be popped yet.
         // Bound these small records as well: rebuild when they outnumber live ones.
         $live = count(self::$timers);
-        if (self::$deadlines !== null && self::$deadlines->count() - $live > $live) {
+        if (self::$deadlines !== null && (self::$deadlines->count() - $live) > $live) {
             $heap = new SplMinHeap();
             foreach (self::$deadlines as $entry) {
                 if (isset(self::$timers[$entry[1]])) {
@@ -226,9 +227,12 @@ final class RunLoop
             $expired = true;
             self::notify();
         });
-        self::$waiting[] = [static function () use ($ready, &$expired): bool {
-            return $expired || $ready();
-        }, $fiber];
+        self::$waiting[] = [
+            static function () use ($ready, &$expired): bool {
+                return $expired || $ready();
+            },
+            $fiber,
+        ];
         unset($fiber);
         try {
             Fiber::suspend();

@@ -243,6 +243,11 @@ use MyPHP\UI\{Content, TextState};
         'LinearGradient sets a linearGradient on its node',
     );
 
+    check(
+        !\MyPHP\Native\iOS::share('') && !\MyPHP\Native\iOS::share("a\0b"),
+        'empty and truncated shares refused before FFI',
+    );
+
     // 7b. SwiftUI Grid/GridRow, RadialGradient, AngularGradient, ContentUnavailableView, ShareLink, PhotosPicker, EmptyView, interactiveDismissDisabled, URLSession/URLRequest.
     $sheetOpen = false;
     $photoChosen = null;
@@ -383,16 +388,58 @@ use MyPHP\UI\{Content, TextState};
 
     // 8b. Build script, cold-start whenReady (#27), hardware keyboard (#10), log filter (#11) & DatePicker docs (#18).
     $buildIosSh = (string) file_get_contents(__DIR__ . '/../scripts/build-ios-php.sh');
+    $wrapper = new \ReflectionClass(\MyPHP\Window::class)->newInstanceWithoutConstructor();
+    $pointer = new \MyPHP\UI\Input();
+    new \ReflectionProperty($wrapper, 'input')->setValue($wrapper, $pointer);
+    new \ReflectionProperty($wrapper, 'runtime')->setValue($wrapper, null);
+    $pad = new \ReflectionClass(\MyPHP\Platform\iOS\Window::class)->newInstanceWithoutConstructor();
+    new \ReflectionProperty($pad, 'w')->setValue($pad, $wrapper);
+    new \ReflectionProperty($pad, 'asked')->setValue($pad, true);
+    $pad->onTouch(4, 30, 40);
+    same(
+        [30.0, 40.0, true],
+        [$pointer->mouseX, $pointer->mouseY, $pointer->mouseInside],
+        'pointer enters without a click',
+    );
+    $pad->onTouch(6, 30, 40);
+    $pad->onTouch(7, 0, -18);
+    $pad->onTouch(7, 0, -2);
+    $pad->onTouch(8, 48, 51);
+    $pad->onTouch(7, 0, -5);
+    same(
+        [['scroll', 30.0, 40.0, 0.0, -20.0, true, false], ['scrollEnd', 30.0, 40.0]],
+        $pointer->events,
+        'one wheel origin; late movement ignored',
+    );
+    $pad->onTouch(5, 30, 40);
+    check(!$pointer->mouseInside, 'hover ended');
     $mainM = (string) file_get_contents(__DIR__ . '/../src/Platform/iOS/launcher/main.m');
     check(
         str_contains($mainM, 'viewDidLayoutSubviews')
         && str_contains($mainM, 'viewSafeAreaInsetsDidChange')
         && str_contains($mainM, 'view.drawableSize')
         && str_contains($mainM, 'layer.drawableSize = pixels')
-        && str_contains($mainM, '@[g_view, g_over_view]'),
+        && str_contains($mainM, '@[self.host->view, self.host->over_view]'),
         'paused Metal views update both direct-draw layers on UIKit relayout',
     );
+    check(
+        str_contains($mainM, 'if (self.host->access_top) return self.host->access_list')
+        && strpos($mainM, 'if (self.host->access_top) return self.host->access_list') < strpos(
+            $mainM,
+            '[all addObject:web]',
+        ),
+        'modal accessibility scope excludes underlying WebKit pages',
+    );
     $iosBackendSrc = (string) file_get_contents(__DIR__ . '/../src/Platform/iOS/Backend.php');
+    check(
+        str_contains($mainM, 'applicationDidReceiveMemoryWarning:')
+        && str_contains($iosBackendSrc, 'App::memoryPressureChanged(\MyPHP\MemoryPressure::Warning)')
+        && strpos($iosBackendSrc, 'myphp_ios_poll_page_event') < strpos(
+            $iosBackendSrc,
+            'myphp_ios_poll_memory_warning',
+        ),
+        'UIKit warnings reach memory observers after pending page events',
+    );
     $appSrc = (string) file_get_contents(__DIR__ . '/../src/App.php');
     $curlLoopSrc = (string) file_get_contents(__DIR__ . '/../src/Native/CurlLoop.php');
     $dateInputDoc = (string) file_get_contents(__DIR__ . '/../docs/ui/date-input.md');
@@ -477,7 +524,7 @@ use MyPHP\UI\{Content, TextState};
     check(
         str_contains($mainM, '[[UIEditMenuInteraction alloc] initWithDelegate:self]')
         && str_contains($mainM, '- (void)paste:(id)sender {')
-        && str_contains($mainM, 'push_input_event(6, '),
+        && str_contains($mainM, 'push_input_event(self.host, 6, '),
         'main.m: the edit menu, whose Paste reads the pasteboard as the user pastes',
     );
     check(
@@ -488,14 +535,14 @@ use MyPHP\UI\{Content, TextState};
     // Secure entry and the content type changing (a password's field to another): the view becomes first responder again,
     // as the keyboard reads them only then; reloadInputViews alone left the Passwords bar on every field after it.
     check(
-        str_contains($mainM, 'BOOL anew = (secure != 0) != g_secure_entry')
-        && str_contains($mainM, '[g_view resignFirstResponder];')
-        && str_contains($mainM, 'if (g_view && g_wants_keyboard && ![g_view isFirstResponder])'),
+        str_contains($mainM, 'BOOL anew = (secure != 0) != host->secure_entry')
+        && str_contains($mainM, '[host->view resignFirstResponder];')
+        && str_contains($mainM, 'if (host->view && host->wants_keyboard && ![host->view isFirstResponder])'),
         'main.m: a field after a password\'s recycles first responder across a run-loop turn, not the password\'s',
     );
     check(
-        str_contains($mainM, 'g_wants_keyboard = 1;')
-        && str_contains($mainM, 'myphp_ensure_keyboard_on_main(YES);')
+        str_contains($mainM, 'host->wants_keyboard = 1;')
+        && str_contains($mainM, 'myphp_ensure_keyboard_on_main(self.host, YES);')
         && str_contains($mainM, '- (BOOL)isEditable')
         && str_contains($mainM, '- (UIView *)textInputView')
         && str_contains(
@@ -597,6 +644,25 @@ use MyPHP\UI\{Content, TextState};
     check(
         str_contains($imageSrc, 'decodeGdkPixbuf') && str_contains($imageSrc, 'decodeWic'),
         'Image::fromBytes supports Linux GdkPixbuf and Windows WIC (#31)',
+    );
+
+    check(
+        str_contains($mainM, 'web.window == self.window') && str_contains($mainM, 'host->access_queue['),
+        'a page and its accessibility actions belong to their window',
+    );
+    check(
+        str_contains($mainM, 'sceneDidDisconnect:')
+        && str_contains($mainM, 'removeObjectForKey:@(host->token)')
+        && str_contains($mainM, 'host->drop_sequence++'),
+        'detach disconnected connections and cancel stale drops',
+    );
+    check(
+        str_contains($mainM, 'push_open_url_event(self.host,') && str_contains($mainM, 'push_touch_event(self.host,'),
+        'URL and pointer events originate from their own UIKit delegate',
+    );
+    check(
+        str_contains($mainM, 'UIView *surface = g_navigation[@(page_id)].historyViewport ?: wv;'),
+        'attach an isolated page with its history wrapper, not just the inner WKWebView',
     );
 
     // 9. iOS bundle layout and Unsupported guardrails.

@@ -1087,6 +1087,14 @@ final class Metal
         ObjC::msg('v:b', $view, 'setFramebufferOnly:', false); // the glass reads a copy of the drawable
     }
 
+    /** @internal UIKit owns this view; drop its render history without messaging a disconnected layer. */
+    public function unadopt($view): void
+    {
+        $key = Mem::addr($view);
+        self::letGo($key);
+        unset($this->adopted[$key], $this->drawn[$key], self::$damage[$key], self::$redrew[$key], self::$withTransaction[$key]);
+    }
+
     /** Draws a frame of an adopted view now, on the calling thread, from the ring's list $fill fills; presented as createView's frames are. */
     public function render($view, Closure $fill): void
     {

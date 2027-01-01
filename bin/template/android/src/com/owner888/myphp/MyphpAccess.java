@@ -58,14 +58,22 @@ final class MyphpAccess extends AccessibilityNodeProvider {
     private long top = 0, focus = 0;
     private String showMenu = "Show Menu";
     private boolean asked = false;
+    private final AccessibilityManager.TouchExplorationStateChangeListener exploration = on -> {
+        if (on) asked();
+    };
 
     MyphpAccess(View host) {
         this.host = host;
         AccessibilityManager am = (AccessibilityManager) host.getContext().getSystemService(Context.ACCESSIBILITY_SERVICE);
         if (am != null) {
             if (am.isEnabled() && am.isTouchExplorationEnabled()) { asked(); }
-            am.addTouchExplorationStateChangeListener(on -> { if (on) { asked(); } });
+            am.addTouchExplorationStateChangeListener(exploration);
         }
+    }
+
+    void release() {
+        AccessibilityManager am = host.getContext().getSystemService(AccessibilityManager.class);
+        if (am != null) am.removeTouchExplorationStateChangeListener(exploration);
     }
 
     /** A screen reader is on, or asked for the elements: PHP describes its frames from now on. */

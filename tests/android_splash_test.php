@@ -48,7 +48,7 @@ check(str_contains($activity, 'addOnPreDrawListener(mSplashGate)')
     && str_contains($activity, 'postDelayed(mSplashTimeout, SPLASH_TIMEOUT_MS)')
     && str_contains($activity, 'removeOnPreDrawListener(mSplashGate)')
     && str_contains($activity, 'removeCallbacks(mSplashTimeout)'), 'the first-draw gate has a cancellable timeout');
-check(preg_match('/eglSwapBuffers\(.*?if \(!\$ret\).*?else \{\s*if \(\$this->awaitingFirstFrame\).*?Jni::callStatic\(.*?\'onFirstFrame\', \'\(\)V\'\);\s*\$this->awaitingFirstFrame = false;/s', $window) === 1
+check(preg_match('/eglSwapBuffers\(.*?if \(!\$ret\).*?else \{\s*if \(\$this->awaitingFirstFrame && !\$this->owner\).*?Jni::callStatic\(.*?\'onFirstFrame\', \'\(\)V\'\);\s*\$this->awaitingFirstFrame = false;/s', $window) === 1
     && str_contains($activity, 'public static void onFirstFrame()'), 'notify Java once on successful swap, not on failure');
 check(str_contains($window, 'public function destroySurface(): void' . "\n    {\n        \$this->awaitingFirstFrame = true;"),
     'activity recreation can reuse the PHP window');

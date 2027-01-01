@@ -20,6 +20,77 @@ function fbNode(Headless $h, int $role, string $label): ?AccessNode
     return null;
 }
 
+// A destructive confirmation is centered on desktop and opens with Cancel focused.
+$ask = (object) ['open' => true, 'log' => [], 'multi' => false];
+$h = new Headless(
+    fn() => \Text('Behind')
+        ->confirmationDialog(
+            'Clear records?',
+            isPresented: $ask->open,
+            actions: [
+                \Button('Keep', role: \ButtonRole::cancel, action: fn() => $ask->log[] = 'keep'),
+                ...($ask->multi ? [\Button('Archive', action: fn() => $ask->log[] = 'archive')] : []),
+                \Button('Clear', role: \ButtonRole::destructive, action: fn() => $ask->log[] = 'clear'),
+            ],
+            message: 'This cannot be undone.',
+        ),
+    980,
+    620,
+);
+$h->input->push(['accessOn']);
+$h->frame(2);
+same(
+    'This cannot be undone.',
+    fbNode($h, Role::ALERT_DIALOG, 'Clear records?')?->description,
+    'confirmation description',
+);
+[$x, $y, $w, $height] = $h->rect($h->byLabel('Clear records?'));
+check(
+    $w < ($h->w / 2) && abs((2 * $x) + $w - $h->w) < 1 && abs((2 * $y) + $height - $h->h) < 1,
+    'compact centered confirmation',
+);
+[$cx, $cy, $cw] = $h->rect($h->byText('Keep'));
+[$dx, $dy, $dw] = $h->rect($h->byText('Clear'));
+check(($cx + $cw) < $dx && abs($cy - $dy) < 1 && abs($cw - $dw) < 1, 'equal buttons with cancel on the left');
+same($h->theme->danger, $h->byText('Clear')->fg, 'destructive label');
+same('Keep', $h->focused()?->text, 'safe default');
+$h->click(5, 5);
+check($ask->open && !$ask->log, 'outside click cannot answer a desktop confirmation');
+$h->enter();
+same([false, ['keep']], [$ask->open, $ask->log], 'Return chooses cancel on a destructive confirmation');
+$ask->open = true;
+$h->frame(2);
+$h->escape();
+same([false, ['keep', 'keep']], [$ask->open, $ask->log], 'Escape dispatches cancel once');
+$ask->open = $ask->multi = true;
+$h->w = 252;
+$h->frame(2);
+check($h->rect($h->byText('Keep'))[1] > $h->rect($h->byText('Clear'))[1], 'multiple actions stack above Cancel');
+$h->clickText('Clear');
+same([false, ['keep', 'keep', 'clear']], [$ask->open, $ask->log], 'explicit choice runs the matching action once');
+$ask->open = true;
+$h->rt->touch = true;
+$h->frame(2);
+check($h->byText("Clear records?\nThis cannot be undone.") !== null, 'touch sheet includes optional message');
+$h->clickText('Keep');
+check(!$ask->open && count($ask->log) === 4, 'touch cancel still closes the sheet');
+
+$ask->open = true;
+$h = new Headless(fn() => \Text('Behind')->confirmationDialog('Choose', isPresented: $ask->open, actions: [
+    \Button('A longer localized action'),
+])->environment(locale: 'en'), 280, 108);
+$h->frame(2);
+$panel = $h->byLabel('Choose');
+check($panel->scroll !== null && $h->rect($panel)[3] <= 108, 'a short desktop window can scroll the choices');
+$h->h = 500;
+$h->frame(2);
+check(
+    $h->rect($h->byText('Cancel'))[1] > $h->rect($h->byText('A longer localized action'))[1],
+    'long action stacks above generated cancel',
+);
+$h->clickText('Cancel');
+check(!$ask->open, 'generated desktop cancel dismisses');
+
 // A toast with an action: read as a status, its button reached; its time stops under the pointer; Undo.
 $notes = 3;
 $undone = 0;

@@ -139,8 +139,12 @@ hides until it leaves full screen.
 ## Context menus
 
 `Menu::popup($window)` shows a menu at the mouse over a window;
-`popupAt($window, $x, $y)` shows it at a position in the window. Show one
-from a bound method, which the page calls on right-click:
+`popupAt($window, $x, $y)` shows it at a position in the window.
+On Linux a UI callback returns after presenting the GTK popup. A task
+started with `App::go()` waits for dismissal without blocking the GTK event
+loop. Put actions in the menu items' click handlers, not after `popupAt()`.
+
+Show a menu from a bound method, which the page calls on right-click:
 
 ```php
 final class Notes

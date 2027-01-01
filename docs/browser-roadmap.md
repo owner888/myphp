@@ -203,6 +203,63 @@ UI-DRAG-01 / AGC-271: Use the final tracked lift position on touch releases, not
 UI-POPOVER-01 / AGC-267: in-window touch popover; verified opening,
 outside dismissal and private workspace round-trip on 26.0 and 27.2.
 
+IOS-WK-93 / AGC-387: Explicit WebKit system location on iOS 26. Default static mode retained. Actual simulator 26.0 opt-in exercised scripted navigation, history, permissions, storage and Embed without patching their capability gates. 27.2 keeps its native denial. No physical device qualification.
+IOS-WK-92 / AGC-386: Report stalled non-Range progress from verified staged bytes. Capped report reproduced both versions. Non-resumable foreground and simulated system grant counters now catch up independently. Real background scheduling not established.
+IOS-WK-91 / AGC-385: Exercise the real WebKit download inactivity interval. Optional loopback gate exercises the unmodified deadline on 26.0 and 27.2. The original intermittent callback stall is not attributed to a specific cause.
+IOS-WK-90 / AGC-381: Enable longer simulator WebKit fixtures explicitly. Test host only; explicit long mode for the minute timer and sequential workspace probes. No new application API.
+IOS-WK-89 / AGC-377: Discard unread WebKit messages when a page is destroyed. 26.0/27.2 mixed queue, survivor order, append after tail retirement, late rejection and immediate-close Embed passed. No device pressure claim.
+IOS-WK-88 / AGC-374: Release stalled WebKit transfers. Both simulators failed the new silent-header fixture before the guard. Both now release silent headers and stalled 256 KiB prefixes and accept the next transfer. Prior intermittent result timeout not reproduced in isolated fast transfers.
+IOS-WK-87 / AGC-373: Measure the staged Range prefix. 26.0 trace: reported 249856 with 262144 staged. Capped progress reproduced on both versions before the fix; both passed exact two-pause and byte tests after. Fragment stress 10/10 on 26.0, 9/10 on 27.2 (one timeout before the Range cases).
+IOS-WK-86 / AGC-366: Read the current HTTPS certificate chain. Run check-ios-webkit.sh with --example-https using the matching SDK mode. Inspect subject, length, date order; verify no metadata before commit or on unsupported engines.
+
+IOS-WK-85 / AGC-364: In-process iPad object drops. In two iPad windows, long-press an object-only source, release on the matching target and verify object identity; drag outside or close the source and expect nothing. Check text/URL drops and short local reorders separately.
+
+IOS-WK-84 / AGC-362: Remember the first scroll before a host URL load. Scroll the first site, type a second origin, go Back and compare the same marker. Test both scriptless and standard restoration and retain the manual opt-out and navigation veto checks.
+
+IOS-WK-83 / AGC-361: Move an isolated iPad page to a new scene. Move a settled isolated page to a fresh scene, then traverse Back, follow a link and close the destination; keep the other page. Verify refusal during downloads and capture on hardware.
+
+IOS-WK-82 / AGC-360: Opt-in iPad window connections. With a floating regular window, request another, load a distinct site, enter private mode only there, close via UIKit and edit the original. Verify native input, URL, stale connection and WebKit ownership separately. Test suspension and external displays on hardware.
+
+IOS-WK-81 / AGC-357: Modal accessibility isolation. Check that the underlying web document is absent from the active sheet hierarchy, then readable after dismissal. Verify two-finger escape and spoken focus separately.
+
+IOS-WK-80 / AGC-356: Copy drops on iPad. Drag a single link and selected text to a matching field. Reject a disabled region, backgrounded transfer and oversized text. Test real external providers separately.
+
+IOS-WK-79 / AGC-355: Indirect input over native controls. Hover and click in the toolbar, scroll the middle of a long sheet and confirm no selection. Reorder a row by touch. Exercise a physical wheel and two-finger momentum separately.
+
+IOS-WK-78 / AGC-354: More UIKit command shortcuts. Check Command-1/9, Shift-Command-T/N and typing after field focus. Try a physical keyboard in non-US layouts separately.
+
+IOS-WK-77 / AGC-353: Visible page thumbnails. Test a visible secure example.com page and a stale address. Switch back from another tab and close it. Check both 26 and 27.2. Verify background refusal on device.
+
+IOS-WK-76 / AGC-350: Isolated page reading text. Open Reading on an article, zoom and close, check an empty or changed document cannot reveal previous text. Verify both 26 scriptless and 27 standard.
+
+IOS-WK-75 / AGC-347: WebKit print panel. Request print on an active page and cancel; verify stale and hidden pages cannot present. Never send a printer job in a smoke test.
+
+IOS-WK-74 / AGC-346: Current inline PDF export. On iPad open a small HTTPS PDF and explicitly save it. Cancel Files and confirm the document stays open. Reject a different target and non-PDF responses.
+
+IOS-WK-73 / AGC-344: System share sheet. Open Share on iPad, inspect the activity sheet and dismiss outside it without choosing a destination. Check a second modal is refused.
+
+IOS-WK-72 / AGC-342: App memory warnings from the existing UIKit callback; both simulators released an inactive browser view and retained a touched one. Physical memory limits pending.
+
+IOS-WK-71 / AGC-337: Controlled three-step sign-in and consent form test; 27.2 return only with sufficient budget; 26.0 refused. No real accounts.
+
+IOS-WK-70 / AGC-336: Native menu download selection, active page checks and Files cancellation on both iPad simulators. Not automatic downloads.
+
+IOS-WK-69 / AGC-335: iPad simulator 26.0/27.2 approved download chain and byte checks; no cross-origin or resume redirects. Picker still required.
+
+IOS-WK-68 / AGC-332: Distinct-origin child GETs opt-in, isolated controls and foreign POST refusal on 26.0/27.2. No unrestricted child navigation.
+
+IOS-WK-67 / AGC-330: Separate provider form return opt-in; controlled POST/303 back on iPadOS 27.2, no cross-origin POST or third site. No iOS 26 form-navigation identity or live provider verification.
+
+IOS-WK-66 / AGC-329: iPadOS 27.2 one-shot related window; 26.0 no grant. Scripted and native close in installed app, opener and foreign refusal in loopback. Not cross-provider sign-in or payment approval.
+
+IOS-WK-65 / AGC-326: Two-host loopback authorization code return for a pre-authorized session on 26.0/27.2. No provider, credential or token exchange test.
+
+IOS-WK-64 / AGC-325: Explicit host-load redirect option. iPad simulators 26.0 and 27.2: both origin directions, default and vetoed request receipts and security suite passed. No scripted link grant or change to location support.
+
+IOS-WK-63 / AGC-323: Exact-host iOS content preference. iPad simulators 26.0 and 27.2 echoed Macintosh, mobile iPad and Macintosh again. New regular tab inherited the app-provided map; private page retained its default. No disk or UA override.
+
+IOS-WK-62 / AGC-322: Isolated HTTPS link menu actions use UIKit, a selected command and native event routing. Same-site background and cross-site foreground verified on iPad simulators 26.0/27.2. No automatic destination preview or popup, no blanket sign-in support. XCTest can wait for a menu animation after it is visibly presented.
+
 IOS-WK-61 / AGC-320: Presentation-only translation avoids a stale link frame after visible rollback. Real link frames returned within 1 pt in three modes per iPad simulator. No physical VoiceOver claim.
 
 IOS-WK-60 / AGC-319: Immediate reload after cross-origin restoration now handles a late native reset on 27.2 too. Both full native simulator runs and ten additional 27.2 cross-origin trials passed including manual opt-out and observer cleanup. Not hardware qualification.

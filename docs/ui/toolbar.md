@@ -27,10 +27,34 @@ hover and to assistive technology, as SwiftUI's toolbar; its title alone
 where the system has no such symbol. `->labelStyle(LabelStyle::titleAndIcon)`
 shows both, `LabelStyle::titleOnly` the title.
 
-Buttons take no face of their own until hovered; the items are one stop of
-Tab, among which the arrows move the focus. Items that do not fit go into a
-menu at the bar's end.
+## Fitting the available width
 
-## Accessibility
+Put frequent actions first. A stack, split column or standalone toolbar
+measures the controls, including title fallbacks. When space runs out, the
+remaining actions move to **More** in their original order. Widening the
+window restores them. Related controls in a `ControlGroup` move together.
+A `Menu` becomes a submenu; disabled buttons stay disabled, destructive
+actions keep their role, and toggles report their current state. A long
+touch menu scrolls within the safe area.
 
-Assistive technology sees a toolbar of its buttons.
+On touch screens Back and More have 44 pt targets. The inline title yields
+to the controls. Implicit toolbar symbols scale within their button; an
+explicit font still controls the symbol size. Prefer a short title and a
+`Menu` for related secondary actions. An arbitrary custom view such as a
+text field has no automatic menu equivalent.
+
+## Keyboard and accessibility
+
+Tab enters the toolbar as a group. Left and Right move among enabled
+controls; Home and End move to the first and last. Enter, Space or Down
+opens a focused menu button. Escape dismisses the menu without choosing.
+Hover over More for its tooltip.
+
+Give every action a meaningful title, even if it normally shows only an
+icon. A button with a custom image label needs an `accessibilityLabel`.
+Assistive technology sees the visible actions and the More menu button;
+the other actions are available through the menu, not duplicate focus stops.
+
+MyPHP lays out the bar and its controls. Desktop popups use the host menu;
+touch menus are rendered by MyPHP. The exact cutoff and artwork can differ
+from a system toolbar.

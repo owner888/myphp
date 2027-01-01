@@ -465,7 +465,6 @@ final class Dialogs implements Platform\Dialogs
         array $fields,
         ?\Closure $check,
     ): ?array {
-        self::taskDialog();
         $u = self::formFfi();
         $t = \MyPHP\L10n::in(\MyPHP\App::locale());
         [$width, $margin] = [262, 7];
@@ -514,23 +513,7 @@ final class Dialogs implements Platform\Dialogs
         $item($child | 0x1, 0, $width - $margin - 104, $y, 50, 14, self::IDOK, 0x80, $t->get('ok')); // BS_DEFPUSHBUTTON
         $item($child, 0, $width - $margin - 50, $y, 50, 14, self::IDCANCEL, 0x80, $t->get('cancel'));
         $height = $y + 14 + $margin;
-        $wide = fn(string $s): string => (string) iconv('UTF-8', 'UTF-16LE', $s) . "\0\0";
-        // DLGTEMPLATE: WS_POPUP | WS_CAPTION | WS_SYSMENU, DS_MODALFRAME | DS_SHELLFONT | DS_SETFOREGROUND | DS_CENTER; then each DLGITEMTEMPLATE on a DWORD.
-        $tpl =
-            pack('VVvvvvv', 0x80C80000 | 0x80 | 0x48 | 0x200 | 0x800, 0, count($items), 0, 0, $width, $height)
-            . "\0\0\0\0"
-            . $wide(\MyPHP\App::name())
-            . pack('v', 9)
-            . $wide('Segoe UI');
-        foreach ($items as [$style, $ex, $x, $iy, $w, $h, $id, $atom, $text]) {
-            $tpl .=
-                str_repeat("\0", (4 - (strlen($tpl) % 4)) % 4)
-                . pack('VVvvvvvvv', $style, $ex, $x, $iy, $w, $h, $id, 0xFFFF, $atom)
-                . $wide($text)
-                . "\0\0";
-        }
-        $buf = $u->new('uint32_t[' . intdiv(strlen($tpl) + 3, 4) . ']');
-        FFI::memcpy($buf, $tpl, strlen($tpl));
+        $buf = self::template(\MyPHP\App::name(), $width, $height, $items, 0x200 | 0x800, 'Segoe UI'); // DS_SETFOREGROUND | DS_CENTER
 
         $text = function (CData $dlg, int $id) use ($u): string {
             $n = $u->GetWindowTextLengthW($u->GetDlgItem($dlg, $id));
@@ -592,13 +575,43 @@ final class Dialogs implements Platform\Dialogs
         return $got;
     }
 
-    private static function formFfi(): FFI
+    /** @internal Native dialogs share the common controls activation context and aligned template format. */
+    public static function template(
+        string $title, int $width, int $height, array $items, int $flags = 0, string $font = 'MS Shell Dlg 2',
+    ): CData {
+        self::taskDialog();
+        $wide = fn(string $s): string => (string) iconv('UTF-8', 'UTF-16LE', str_replace("\0", "\u{FFFD}", $s)) . "\0\0";
+        // DLGTEMPLATE: WS_POPUP | WS_CAPTION | WS_SYSMENU, DS_MODALFRAME | DS_SHELLFONT; then each DLGITEMTEMPLATE on a DWORD.
+        $tpl =
+            pack('VVvvvvv', 0x80C80000 | 0x80 | 0x48 | $flags, 0, count($items), 0, 0, $width, $height)
+            . "\0\0\0\0"
+            . $wide($title)
+            . pack('v', 9)
+            . $wide($font);
+        foreach ($items as [$style, $ex, $x, $iy, $w, $h, $id, $atom, $text]) {
+            $tpl .=
+                str_repeat("\0", (4 - (strlen($tpl) % 4)) % 4)
+                . pack('VVvvvvvvv', $style, $ex, $x, $iy, $w, $h, $id, 0xFFFF, $atom)
+                . $wide($text)
+                . "\0\0";
+        }
+        $buf = self::formFfi()->new('uint32_t[' . intdiv(strlen($tpl) + 3, 4) . ']');
+        FFI::memcpy($buf, $tpl, strlen($tpl));
+        return $buf;
+    }
+
+    /** @internal */
+    public static function formFfi(): FFI
     {
         return self::$formFfi ??= FFI::cdef(<<<'C'
         typedef intptr_t (*DLGPROC)(void *hwnd, uint32_t msg, uintptr_t wp, intptr_t lp);
         typedef struct { DLGPROC fn; } DlgProc;
         intptr_t DialogBoxIndirectParamW(void *inst, const void *tmpl, void *owner, DLGPROC proc, intptr_t param);
         int32_t EndDialog(void *hwnd, intptr_t result);
+        void *CreateDialogIndirectParamW(void *inst, const void *tmpl, void *owner, DLGPROC proc, intptr_t param);
+        int32_t IsWindowEnabled(void *hwnd);
+        void *GetActiveWindow(void);
+        void *SetActiveWindow(void *hwnd);
         void *GetDlgItem(void *hwnd, int32_t id);
         int32_t SetDlgItemTextW(void *hwnd, int32_t id, const void *text);
         uint32_t GetDlgItemTextW(void *hwnd, int32_t id, uint16_t *text, int32_t max);

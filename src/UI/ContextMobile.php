@@ -350,13 +350,28 @@ trait ContextMobile
         }
     }
 
+    /** @internal The system may assign regular width to a narrow presented view, or regular height at a detent. */
+    public ?bool $sheetCompactWidth = null, $sheetCompactHeight = null;
+
+    /** @internal The same window metrics serve declarative environments and tab bars. */
+    public function compactWidth(): bool
+    {
+        return $this->sheetCompactWidth ?? (($this->runtime?->touch ?? false) && $this->width < 600);
+    }
+
+    /** @internal */
+    public function compactHeight(): bool
+    {
+        return $this->sheetCompactHeight ?? (($this->runtime?->touch ?? false) && $this->height < 500);
+    }
+
     /** Where tabView puts the tabs for this window (TABS_BOTTOM, TABS_TOP, TABS_SIDEBAR): by the screen being touched and the window's size. */
     public function tabsPlacement(): string
     {
         if (!($this->runtime?->touch ?? false)) {
             return self::TABS_SIDEBAR;
         }
-        if ($this->width < 600 || $this->height < 500) {
+        if ($this->compactWidth() || $this->compactHeight()) {
             return self::TABS_BOTTOM;
         }
         return $this->width < $this->height ? self::TABS_TOP : self::TABS_SIDEBAR;
@@ -606,11 +621,19 @@ trait ContextMobile
             ->size(0, $high + $top)
             ->padding($top, $side, 0, $side)
             ->alignItems(Node::CENTER)
+            ->focusGroup(Node::HORIZONTAL)
             ->role(Role::TOOLBAR);
-        // the leading third, the title and the trailing third share the width, so the title centers in the bar
-        $lead = $this->row(0, 0, 1)->basis(0)->alignItems(Node::CENTER)->justify(Node::START);
+        // Reserve at most the middle third for the inline title. Either capsule may use the unused side.
         $hasBack = $route?->hasBack ?? $router?->canGoBack();
-        if ($router !== null && $hasBack && !($route?->entry ?? $router->entry())->backHidden) {
+        $backVisible = $router !== null && $hasBack && !($route?->entry ?? $router->entry())->backHidden;
+        $clearance = $title !== '' && ($backVisible || $leading !== null || $trailing !== null) ? 8.0 : 0.0;
+        $room = 0.0;
+        if ($leading !== null || $trailing !== null) {
+            $width = max(0.0, $this->toolbarWidth($n) - 2 * ($side + $clearance));
+            $room = $width - min($width / 3, $this->metrics->measure($title, $size)[0]);
+        }
+        $lead = $this->row(0, 0, 1)->basis(0)->alignItems(Node::CENTER)->justify(Node::START);
+        if ($backVisible) {
             $back = $this
                 ->column(0, 0)
                 ->size($button, $button)
@@ -620,11 +643,9 @@ trait ContextMobile
                 ->focusable()
                 ->role(Role::BUTTON)
                 ->label($this->texts()->get('back'));
-            if ($touch) {
-                // A long title and a trailing capsule must yield to Back.
-                $lead->minWidth($button);
-                $back->shrink(0);
-            }
+            $lead->minWidth($button);
+            $back->shrink(0);
+            $room -= $button;
             $a = $this->box(12, 20, 0)->shrink(0);
             $a->color = null;
             $a->draw(static fn(Painter $p, array $r) => self::disclosure(
@@ -637,49 +658,45 @@ trait ContextMobile
             if ($this->clicked($back)) {
                 $router->requestBack();
             }
-        } elseif ($leading !== null) { // the items at the bar's start, in a circle (single icon) or capsule of glass as the trailing ones are
-            $pill = $this
-                ->row(0, $side)
-                ->minHeight($button)
-                ->padding(0, $side)
-                ->radius($button / 2)
-                ->systemMaterial('glass', androidBarGlass: $androidBarGlass)
-                ->alignItems(Node::CENTER)
-                ->shrink(0);
-            $pill->menuAnchor = true;
-            $leading();
-            $this->end();
-            self::fitIconOrb($pill, $button);
+        } elseif ($leading !== null) {
+            $limit = $room - ($trailing === null ? 0 : $button);
+            $used = $this->navigationCapsule($leading, $limit, $button, $androidBarGlass);
+            $lead->minWidth($used);
+            $room -= $used;
         }
         $this->end();
-        $inline = $this->text($title, $size, $t->text)->fontWeight(600)->singleLine()->shrink(1);
-        if ($touch && $hasBack) {
-            $inline->marginX(8);
-        }
+        $inline = $this->text($title, $size, $t->text)->fontWeight(600)->singleLine()->shrink(1)
+            ->minWidth(0)->marginX($clearance);
         if ($largeTitle !== null) { // the large title in the page's scroll: the bar's title fades in over the last 10 points of its 52 going under the bar
             $y = $largeTitle instanceof ListState
                 ? ($largeTitle->row > 0 ? INF : $largeTitle->offset)
                 : $largeTitle->extent()[0]; // a list's title its first row: past it, gone under the bar (its estimate would say otherwise)
             $inline->opacity(max(0.0, min(1.0, ($y - 42) / 10)));
         }
-        $this->row(0, 0, 1)->basis(0)->alignItems(Node::CENTER)->justify(Node::END);
+        $trail = $this->row(0, 0, 1)->basis(0)->alignItems(Node::CENTER)->justify(Node::END);
         if ($trailing !== null) {
-            $pill = $this
-                ->row(0, $side)
-                ->minHeight($button)
-                ->padding(0, $side)
-                ->radius($button / 2)
-                ->systemMaterial('glass', androidBarGlass: $androidBarGlass)
-                ->alignItems(Node::CENTER)
-                ->shrink(0); // as wide as its items, each on one line ("13 frames" did not wrap in UIKit's bar either)
-            $pill->menuAnchor = true;
-            $trailing();
-            $this->end();
-            self::fitIconOrb($pill, $button);
+            $trail->minWidth($this->navigationCapsule($trailing, $room, $button, $androidBarGlass));
         }
         $this->end();
         $this->end();
         return $n;
+    }
+
+    /** Independent focus targets within one system material, including the overflow menu. */
+    private function navigationCapsule(Closure $items, float $room, float $button, bool $androidBarGlass): float
+    {
+        $pill = $this->row(0, 0)
+            ->minHeight($button)
+            ->radius($button / 2)
+            ->systemMaterial('glass', androidBarGlass: $androidBarGlass)
+            ->alignItems(Node::CENTER)
+            ->shrink(0);
+        $pill->menuAnchor = true;
+        $this->fitToolbar($pill, $items, $room, capsule: true);
+        $this->end();
+        self::fitIconOrb($pill, $button);
+        Layout::measure($pill);
+        return $pill->mw;
     }
 
     /** Styles a single icon-only toolbar button as an iOS 26/27 44x44 glass orb (tinted solid accent when prominent). */
@@ -799,7 +816,8 @@ trait ContextMobile
                 $back->block();
             } else {
                 $back->passThrough();
-            } // going down, the window under it takes the pointer again
+                $back->accessHidden = true;
+            } // going down, the window under it takes the pointer and accessibility focus again
             $large = max(120.0, $this->height - $this->windowSafeArea[0] - 10 - ($detents === [] ? $kbd : 0.0));
             $panel = $this->column(0, 0)->alignSelf(Node::STRETCH)->maxHeight($large)->role(Role::DIALOG);
             if ($cover) {
@@ -943,7 +961,8 @@ trait ContextMobile
         return $back;
     }
 
-    private function sheetHandle(bool $overlay): void
+    /** @internal Shared content affordance for adjustable Android dialogs and in-view sheets. */
+    public function sheetHandle(bool $overlay): void
     {
         $row = $this->column(0, 0)->alignSelf(Node::STRETCH)->alignItems(Node::CENTER)->padding(8, 0, 4, 0)->shrink(0);
         if ($overlay) {
@@ -987,11 +1006,12 @@ trait ContextMobile
         }
         $high = 0.0;
         $wide = 0.0; // its longest label
+        $rowHeight = max(44.0, $this->metrics->measure('X', $t->fontSize)[1]);
         foreach ($items as $it) {
             $high += match ($it->type) {
                 \MyPHP\MenuItem::SEPARATOR => 17.0,
                 \MyPHP\MenuItem::HEADER => 30.0,
-                default => 44.0,
+                default => $rowHeight,
             };
             if ($it->type !== \MyPHP\MenuItem::SEPARATOR) {
                 $wide = max($wide, $this->measureText(0, new Span($it->label, $t->fontSize))[0]);
@@ -1056,6 +1076,15 @@ trait ContextMobile
             }
             $origin = [$startSide ? 0.0 : 1.0, $up ? 1.0 : 0.0];
         }
+        // Keep the glass stationary. Only the rows of an over-height button menu scroll.
+        $viewport = 0.0;
+        if ($isButton) {
+            $limit = max(0.0, $this->height - $this->windowSafeArea[0] - $this->windowSafeArea[2] - 32);
+            if ($high > $limit && $limit > 0) {
+                $viewport = $limit;
+                $y = $this->windowSafeArea[0] + 16;
+            }
+        }
         $finger = $rt->touchMenuFinger;
         $lift = null; // where the finger held on lifted, having moved: the item there is chosen
         if ($finger !== null && $finger[2]) {
@@ -1095,6 +1124,8 @@ trait ContextMobile
             $icons,
             $checks,
             $isButton,
+            $rowHeight,
+            $viewport,
             $origin,
             $rt,
             $items,
@@ -1198,7 +1229,7 @@ trait ContextMobile
                 ->absolute()
                 ->top($y)
                 ->left($x)
-                ->size($w, 0)
+                ->size($w, $viewport)
                 ->padding(8, 0)
                 ->radius(32)
                 ->systemMaterial('glass')
@@ -1221,6 +1252,17 @@ trait ContextMobile
                 ->borderWidth(1)
                 ->borderColor($t->dark ? 0x000000 : 0xd1d1d6); // tinted, as the system's menu, its items read over any page; a darker edge, floating, as iOS 27's
             $tint->bgAlpha = $isButton ? 0.9 : 0.6; // a menu over the window as it is: little of it shows through, as the system's blurred glass
+            if ($viewport > 0) {
+                $rows = $this->column(0, 0, 1)->alignSelf(Node::STRETCH)->minHeight(0)
+                    ->scroll($rt->touchMenu['scroll'] ??= new ScrollState())->clip();
+                $bounds = $rt->rectOf($rows->id);
+                if (!$inside($bounds, $slide)) {
+                    $slide = null;
+                }
+                if (!$inside($bounds, $lift)) {
+                    $lift = null;
+                }
+            }
             foreach ($items as $it) {
                 if ($it->type === \MyPHP\MenuItem::SEPARATOR) { // a group's end: a hairline 24 in, 8 apart from the items, as iOS 26's
                     $this
@@ -1242,11 +1284,12 @@ trait ContextMobile
                 $row = $this
                     ->row(0, 12)
                     ->alignSelf(Node::STRETCH)
-                    ->minHeight(44)
+                    ->minHeight($rowHeight)
                     ->padding(0, 16)
                     ->alignItems(Node::CENTER)
                     ->focusable()
                     ->role(Role::MENU_ITEM)
+                    ->disabled($off)
                     ->label($it->label);
                 $rect = $rt->rectOf($row->id); // as last laid out: where the finger slides and lifts
                 if (!$off && $inside($rect, $slide)) {
@@ -1292,6 +1335,9 @@ trait ContextMobile
                     $chosen = $it;
                 }
             }
+            if ($viewport > 0) {
+                $this->end();
+            }
             $this->end();
             $this->end();
         });
@@ -1306,10 +1352,12 @@ trait ContextMobile
             $rt->touchMenuFinger = null;
             $rt->liftNode = null;
         } elseif ($chosen !== null && $chosen->submenu !== []) {
+            unset($rt->touchMenu['scroll']);
             $rt->touchMenu['parents'][] = $m['items'];
             $rt->touchMenu['items'] = $chosen->submenu;
             $rt->changed();
         } elseif (!empty($m['parents']) && ($chosen?->id === '0' || $this->overlayShortcut($back, Key::ESCAPE))) {
+            unset($rt->touchMenu['scroll']);
             $rt->touchMenu['items'] = array_pop($rt->touchMenu['parents']);
             $rt->changed();
         } elseif ($chosen !== null) { // chosen: it fades out, the choice reaching the item in the next frame (chosen())
@@ -1570,13 +1618,14 @@ trait ContextMobile
      * builds a row of UIKit's. Not the reference implementation's.
      * @param Closure(): void $rows
      */
-    public function section(string $header, Closure $rows, string $footer = ''): Node
+    public function section(string $header, Closure $rows, string $footer = '', bool $plain = false): Node
     {
         $t = $this->theme;
+        $inset = $plain ? 0 : 16;
         $n = $this
             ->column(0, 0)
             ->alignSelf(Node::STRETCH)
-            ->padding($header === '' ? 16 : 0, 16, 0, 16)
+            ->padding($header === '' ? $inset : 0, $inset, 0, $inset)
             ->role(Role::GROUP); // without a header, as much room above its group as at its sides
         if ($header !== '') {
             $n->label($header);
@@ -1590,9 +1639,9 @@ trait ContextMobile
                 ->role(Role::HEADING);
         }
         $group = $this
-            ->column(0, 0, 0, $t->groupSurface ?? $t->surface)
+            ->column(0, 0, 0, $plain ? null : $t->groupSurface ?? $t->surface)
             ->alignSelf(Node::STRETCH)
-            ->radius($t->groupRadius)
+            ->radius($plain ? 0 : $t->groupRadius)
             ->clip();
         $rows();
         $this->end();

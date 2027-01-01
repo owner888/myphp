@@ -116,6 +116,15 @@ $target = new Headless(
 );
 $source->frame();
 $target->frame();
+same([], $source->rt->objectDragRegions(), 'published data is not a local-only source');
+$isolated = new Headless(static fn(Context $c) => $c->drag($c->box(44, 44, 0xff0000), $value), 90, 90);
+$isolated->frame();
+[$node, $flag, , , , , $identity] = $isolated->rt->objectDragRegions()[0];
+same(4, $flag, 'local object drag');
+same(spl_object_id($value), $identity, 'opaque identity');
+same($value, $isolated->rt->objectDragValue($node), 'source lookup');
+same(null, $isolated->rt->objectDragValue(-1), 'unknown node');
+same(8, $target->rt->objectDragRegions()[0][1], 'local object target');
 beginNativeDrag($source);
 same($value, $source->dataDrag['local'], 'the host drags the value');
 $d = new DataDragEvent(new Offer([Format::TEXT], Operation::COPY));
@@ -253,6 +262,9 @@ $t = new Headless(
     200,
 );
 $t->frame();
+$regions = $t->rt->textDropRegions();
+same(1, count($regions), 'one native copy region');
+same(1, $regions[0][1], 'only plain text for this region');
 foreach ([new Offer([Format::PNG], Operation::COPY), new Offer([Format::TEXT], Operation::MOVE)] as $offer) {
     $d = new DataDragEvent($offer);
     check(!$t->dataOver(10, 10, $d) && $d->operation === Operation::NONE, 'an incompatible transfer is not taken');
@@ -263,6 +275,7 @@ check(
     !$t->dataOver(10, 10, new DataDragEvent(new Offer([Format::TEXT], Operation::COPY))),
     'a disabled node takes none',
 );
+same([], $t->rt->textDropRegions(), 'no native proposal on disabled nodes');
 $disabled = false;
 $t->frame();
 $d = new DataDragEvent(new Offer([Format::TEXT], Operation::COPY));

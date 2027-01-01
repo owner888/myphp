@@ -54,6 +54,7 @@ final class MaterialSymbols
         'arrow.down.forward.and.arrow.up.backward.rectangle' => 'fullscreen_exit',
         'arrow.down.right.and.arrow.up.left' => 'close_fullscreen',
         'arrow.down.to.line' => 'download',
+        'arrow.left' => 'arrow_back',
         'arrow.left.to.line' => 'first_page',
         'arrow.right' => 'arrow_forward',
         'arrow.right.and.line.vertical.and.arrow.left' => 'compare_arrows',
@@ -105,9 +106,11 @@ final class MaterialSymbols
         'checkmark.circle' => 'check_circle',
         'checkmark.circle.fill' => 'check_circle.fill',
         'checkmark.square.fill' => 'check_box.fill',
+        'chevron.backward' => 'chevron_left',
         'chevron.down' => 'expand_more',
         'chevron.down.circle' => 'expand_circle_down',
         'chevron.down.circle.fill' => 'expand_circle_down.fill',
+        'chevron.forward' => 'chevron_right',
         'chevron.forward.2' => 'keyboard_double_arrow_right',
         'chevron.forward.circle.fill' => 'arrow_circle_right.fill',
         'chevron.left' => 'chevron_left',
@@ -138,6 +141,7 @@ final class MaterialSymbols
         'document.badge.clock' => 'pending_actions',
         'document.viewfinder' => 'document_scanner',
         'ellipsis' => 'more_horiz',
+        'ellipsis.circle' => 'more_horiz',
         'ellipsis.rectangle' => 'more',
         'exclamationmark.circle' => 'error',
         'exclamationmark.triangle' => 'warning',
@@ -176,6 +180,8 @@ final class MaterialSymbols
         'keyboard' => 'keyboard',
         'largecircle.fill.circle' => 'radio_button_checked',
         'line.3.horizontal.decrease' => 'filter_list',
+        'line.3.horizontal.decrease.circle' => 'filter_list',
+        'link' => 'link',
         'liquid.glass' => 'water_drop',
         'list.and.film' => 'playlist_play',
         'list.bullet' => 'format_list_bulleted',
@@ -215,12 +221,14 @@ final class MaterialSymbols
         'pencil' => 'edit',
         'pencil.line' => 'edit',
         'pencil.slash' => 'edit_off',
+        'person' => 'person',
         'person.2.fill' => 'group.fill',
         'person.crop.circle' => 'account_circle',
         'person.crop.circle.fill' => 'account_circle.fill',
         'person.text.rectangle' => 'id_card',
         'photo' => 'image',
         'photo.fill' => 'image.fill',
+        'photo.stack' => 'photo_library',
         'photo.tv' => 'tv',
         'pin' => 'keep',
         'pin.fill' => 'keep.fill',
@@ -259,6 +267,7 @@ final class MaterialSymbols
         'shuffle' => 'shuffle',
         'sidebar.left' => 'left_panel_open',
         'slash.circle.fill' => 'block.fill',
+        'slider.horizontal.3' => 'tune',
         'slider.horizontal.below.square.and.square.filled' => 'tune',
         'slider.vertical.3' => 'tune',
         'sparkle' => 'auto_awesome',
@@ -271,6 +280,7 @@ final class MaterialSymbols
         'speaker.wave.3.fill' => 'volume_up.fill',
         'square.2.layers.3d.top.filled' => 'layers.fill',
         'square.and.arrow.down' => 'download',
+        'square.and.arrow.up' => 'share',
         'square.and.pencil' => 'edit',
         'square.dashed' => 'select',
         'square.dashed.inset.filled' => 'select',
@@ -278,11 +288,13 @@ final class MaterialSymbols
         'square.grid.3x1.folder.badge.plus' => 'create_new_folder',
         'folder.badge.plus' => 'create_new_folder',
         'square.stack.3d.up' => 'stacks',
+        'star' => 'star',
         'star.fill' => 'star.fill',
         'star.leadinghalf.fill' => 'star_half.fill',
         'star.leadinghalf.filled' => 'star_half.fill',
         'sun.lefthalf.filled' => 'contrast',
         'sun.max' => 'light_mode',
+        'tablecells' => 'table_chart',
         'text.below.photo' => 'photo_library',
         'text.magnifyingglass' => 'find_in_page',
         'text.viewfinder' => 'document_scanner',
@@ -409,6 +421,10 @@ final class MaterialSymbols
         'archive' => [
             '0 -960 960 960',
             'm480-240 160-160-56-56-64 64v-168h-80v168l-64-64-56 56 160 160ZM200-640v440h560v-440H200Zm0 520q-33 0-56.5-23.5T120-200v-499q0-14 4.5-27t13.5-24l50-61q11-14 27.5-21.5T250-840h460q18 0 34.5 7.5T772-811l50 61q9 11 13.5 24t4.5 27v499q0 33-23.5 56.5T760-120H200Zm16-600h528l-34-40H250l-34 40Zm264 300Z',
+        ],
+        'arrow_back' => [
+            '0 -960 960 960',
+            'm313-440 224 224-57 56-320-320 320-320 57 56-224 224h487v80H313Z',
         ],
         'arrow_circle_right.fill' => [
             '0 -960 960 960',
@@ -778,6 +794,10 @@ final class MaterialSymbols
             '0 -960 960 960',
             'M480-360q50 0 85-35t35-85q0-50-35-85t-85-35q-50 0-85 35t-35 85q0 50 35 85t85 35Zm0 80q-83 0-141.5-58.5T280-480q0-83 58.5-141.5T480-680q83 0 141.5 58.5T680-480q0 83-58.5 141.5T480-280ZM200-440H40v-80h160v80Zm720 0H760v-80h160v80ZM440-760v-160h80v160h-80Zm0 720v-160h80v160h-80ZM256-650l-101-97 57-59 96 100-52 56Zm492 496-97-101 53-55 101 97-57 59Zm-98-550 97-101 59 57-100 96-56-52ZM154-212l101-97 55 53-97 101-59-57Zm326-268Z',
         ],
+        'link' => [
+            '0 -960 960 960',
+            'M440-280H280q-83 0-141.5-58.5T80-480q0-83 58.5-141.5T280-680h160v80H280q-50 0-85 35t-35 85q0 50 35 85t85 35h160v80ZM320-440v-80h320v80H320Zm200 160v-80h160q50 0 85-35t35-85q0-50-35-85t-85-35H520v-80h160q83 0 141.5 58.5T880-480q0 83-58.5 141.5T680-280H520Z',
+        ],
         'list_alt' => [
             '0 -960 960 960',
             'M320-280q17 0 28.5-11.5T360-320q0-17-11.5-28.5T320-360q-17 0-28.5 11.5T280-320q0 17 11.5 28.5T320-280Zm0-160q17 0 28.5-11.5T360-480q0-17-11.5-28.5T320-520q-17 0-28.5 11.5T280-480q0 17 11.5 28.5T320-440Zm0-160q17 0 28.5-11.5T360-640q0-17-11.5-28.5T320-680q-17 0-28.5 11.5T280-640q0 17 11.5 28.5T320-600Zm120 320h240v-80H440v80Zm0-160h240v-80H440v80Zm0-160h240v-80H440v80ZM200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h560q33 0 56.5 23.5T840-760v560q0 33-23.5 56.5T760-120H200Zm0-80h560v-560H200v560Zm0-560v560-560Z',
@@ -859,6 +879,10 @@ final class MaterialSymbols
         'pending_actions' => [
             '0 -960 960 960',
             'M680-80q-83 0-141.5-58.5T480-280q0-83 58.5-141.5T680-480q83 0 141.5 58.5T880-280q0 83-58.5 141.5T680-80Zm67-105 28-28-75-75v-112h-40v128l87 87Zm-547 65q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h167q11-35 43-57.5t70-22.5q40 0 71.5 22.5T594-840h166q33 0 56.5 23.5T840-760v250q-18-13-38-22t-42-16v-212h-80v120H280v-120h-80v560h212q7 22 16 42t22 38H200Zm280-640q17 0 28.5-11.5T520-800q0-17-11.5-28.5T480-840q-17 0-28.5 11.5T440-800q0 17 11.5 28.5T480-760Z',
+        ],
+        'person' => [
+            '0 -960 960 960',
+            'M367-527q-47-47-47-113t47-113q47-47 113-47t113 47q47 47 47 113t-47 113q-47 47-113 47t-113-47ZM160-160v-112q0-34 17.5-62.5T224-378q62-31 126-46.5T480-440q66 0 130 15.5T736-378q29 15 46.5 43.5T800-272v112H160Zm80-80h480v-32q0-11-5.5-20T700-306q-54-27-109-40.5T480-360q-56 0-111 13.5T260-306q-9 5-14.5 14t-5.5 20v32Zm296.5-343.5Q560-607 560-640t-23.5-56.5Q513-720 480-720t-56.5 23.5Q400-673 400-640t23.5 56.5Q447-560 480-560t56.5-23.5ZM480-640Zm0 400Z',
         ],
         'photo_camera.fill' => [
             '0 -960 960 960',
@@ -988,6 +1012,10 @@ final class MaterialSymbols
             'M223.5-103.5Q200-127 200-160t23.5-56.5Q247-240 280-240t56.5 23.5Q360-193 360-160t-23.5 56.5Q313-80 280-80t-56.5-23.5Zm400 0Q600-127 600-160t23.5-56.5Q647-240 680-240t56.5 23.5Q760-193 760-160t-23.5 56.5Q713-80 680-80t-56.5-23.5ZM246-720l96 200h280l110-200H246Zm-38-80h590q23 0 35 20.5t1 41.5L692-482q-11 20-29.5 31T622-440H324l-44 80h480v80H280q-45 0-68-39.5t-2-78.5l54-98-144-304H40v-80h130l38 80Zm134 280h280-280Z',
         ],
         'show_chart' => ['0 -960 960 960', 'm140-220-60-60 300-300 160 160 284-320 56 56-340 384-160-160-240 240Z'],
+        'share' => [
+            '0 -960 960 960',
+            'M680-80q-50 0-85-35t-35-85q0-6 3-28L282-392q-16 15-37 23.5t-45 8.5q-50 0-85-35t-35-85q0-50 35-85t85-35q24 0 45 8.5t37 23.5l281-164q-2-7-2.5-13.5T560-760q0-50 35-85t85-35q50 0 85 35t35 85q0 50-35 85t-85 35q-24 0-45-8.5T598-672L317-508q2 7 2.5 13.5t.5 14.5q0 8-.5 14.5T317-452l281 164q16-15 37-23.5t45-8.5q50 0 85 35t35 85q0 50-35 85t-85 35Zm0-80q17 0 28.5-11.5T720-200q0-17-11.5-28.5T680-240q-17 0-28.5 11.5T640-200q0 17 11.5 28.5T680-160ZM200-440q17 0 28.5-11.5T240-480q0-17-11.5-28.5T200-520q-17 0-28.5 11.5T160-480q0 17 11.5 28.5T200-440Zm508.5-291.5Q720-743 720-760t-11.5-28.5Q697-800 680-800t-28.5 11.5Q640-777 640-760t11.5 28.5Q663-720 680-720t28.5-11.5ZM680-200ZM200-480Zm480-280Z',
+        ],
         'shuffle' => [
             '0 -960 960 960',
             'M560-160v-80h104L537-367l57-57 126 126v-102h80v240H560Zm-344 0-56-56 504-504H560v-80h240v240h-80v-104L216-160Zm151-377L160-744l56-56 207 207-56 56Z',
@@ -1005,6 +1033,10 @@ final class MaterialSymbols
         'stacks' => [
             '0 -960 960 960',
             'M480-400 40-640l440-240 440 240-440 240Zm0 160L63-467l84-46 333 182 333-182 84 46-417 227Zm0 160L63-307l84-46 333 182 333-182 84 46L480-80Zm0-411 273-149-273-149-273 149 273 149Zm0-149Z',
+        ],
+        'star' => [
+            '0 -960 960 960',
+            'm354-287 126-76 126 77-33-144 111-96-146-13-58-136-58 135-146 13 111 97-33 143ZM233-120l65-281L80-590l288-25 112-265 112 265 288 25-218 189 65 281-247-149-247 149Zm247-350Z',
         ],
         'star.fill' => [
             '0 -960 960 960',
@@ -1041,6 +1073,10 @@ final class MaterialSymbols
         'sync' => [
             '0 -960 960 960',
             'M160-160v-80h110l-16-14q-52-46-73-105t-21-119q0-111 66.5-197.5T400-790v84q-72 26-116 88.5T240-478q0 45 17 87.5t53 78.5l10 10v-98h80v240H160Zm400-10v-84q72-26 116-88.5T720-482q0-45-17-87.5T650-648l-10-10v98h-80v-240h240v80H690l16 14q49 49 71.5 106.5T800-482q0 111-66.5 197.5T560-170Z',
+        ],
+        'table_chart' => [
+            '0 -960 960 960',
+            'M760-120H200q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h560q33 0 56.5 23.5T840-760v560q0 33-23.5 56.5T760-120ZM200-640h560v-120H200v120Zm100 80H200v360h100v-360Zm360 0v360h100v-360H660Zm-80 0H380v360h200v-360Z',
         ],
         'text_fields' => [
             '0 -960 960 960',

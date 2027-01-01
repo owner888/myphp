@@ -19,6 +19,12 @@ final class Page implements Platform\Page
 {
     /** @var array<int, self> */
     private static array $pages = [];
+    public int $scene = 0;
+
+    public static function owner(int $pageId): int
+    {
+        return self::$pages[$pageId]->scene ?? 0;
+    }
 
     private const EXPORT_LIMIT = 256 * 1024 * 1024;
 
@@ -51,6 +57,7 @@ final class Page implements Platform\Page
     public ?Closure $onGone = null;
     public ?Closure $onMouseDown = null;
     public ?Closure $onBlockedLink = null;
+    public ?Closure $onLinkAction = null;
     public ?Closure $onDownloadLink = null;
     public ?Closure $onExport = null;
     public ?Closure $onDownloadProgress = null;
@@ -83,6 +90,11 @@ final class Page implements Platform\Page
         bool $allowsFileUploads = false,
         bool $swipeNavigation = false,
         bool $swipeNavigationHost = false,
+        bool $allowsCrossOriginRedirects = false,
+        bool $allowsFormReturn = false,
+        int $formReturnLimit = 1,
+        bool $allowsCrossOriginFrames = false,
+        bool $allowsSameOriginDownloadRedirects = false,
     ) {
         if ($allowsFileUploads && !$isolated) {
             throw new Platform\Unsupported('File upload requires isolation');
@@ -115,6 +127,21 @@ final class Page implements Platform\Page
         }
         if ($allowsFileUploads) {
             iOS::ffi()->myphp_ios_enable_file_uploads($this->id);
+        }
+        if ($isolated && $allowsSameOriginDownloadRedirects) {
+            iOS::ffi()->myphp_ios_allow_download_redirects($this->id);
+        }
+        if ($isolated && $allowsCrossOriginFrames) {
+            iOS::ffi()->myphp_ios_allow_cross_frames($this->id);
+        }
+        if ($isolated && $allowsCrossOriginRedirects) {
+            iOS::ffi()->myphp_ios_allow_cross_redirects($this->id);
+            if ($allowsFormReturn) {
+                iOS::ffi()->myphp_ios_allow_form_return($this->id);
+                if ($formReturnLimit > 1) {
+                    iOS::ffi()->myphp_ios_form_return_limit($this->id, $formReturnLimit);
+                }
+            }
         }
         if ($isolated && $swipeNavigation) {
             iOS::ffi()->myphp_ios_enable_history_swipes($this->id);
@@ -198,6 +225,20 @@ final class Page implements Platform\Page
                     } else {
                         $page->onExport?->__invoke($event[1]);
                     }
+                }
+                break;
+            case 'linkAction':
+                if (
+                    !$page->terminated
+                    && !$page->loading
+                    && $page->isolated
+                    && $page->url === ($event[1] ?? null)
+                    && is_string($event[2] ?? null)
+                    && strlen($event[2]) <= 4096
+                    && str_starts_with($event[2], 'https://')
+                    && in_array($event[3] ?? null, ['open', 'new', 'background', 'copy', 'download'], true)
+                ) {
+                    $page->onLinkAction?->__invoke($event[2], $event[3]);
                 }
                 break;
             case 'blockedLink':
@@ -358,6 +399,29 @@ final class Page implements Platform\Page
         }
     }
 
+    public function certificateChain(): array
+    {
+        if (
+            !$this->isolated
+            || $this->closed
+            || $this->terminated
+            || $this->loading
+            || !str_starts_with($this->url, 'https://')
+        ) {
+            return [];
+        }
+        $ffi = iOS::ffi();
+        $ptr = $ffi->myphp_ios_certificate_chain($this->id, $this->url);
+        if ($ptr === null) {
+            return [];
+        }
+        try {
+            return json_decode(\FFI::string($ptr), true, 4, JSON_THROW_ON_ERROR);
+        } finally {
+            $ffi->myphp_ios_free_string($ptr);
+        }
+    }
+
     public function mediaCapturePrompts(): ?array
     {
         if (
@@ -380,6 +444,78 @@ final class Page implements Platform\Page
                     'microphone' => (bool) ($mask->cdata & 2),
                 ] : null
         );
+    }
+
+    public function popupContext(): int
+    {
+        if (!$this->isolated || $this->closed || $this->url === '' || str_contains($this->url, "\0")) {
+            return 0;
+        }
+        return iOS::ffi()->myphp_ios_popup_context($this->id, $this->url);
+    }
+
+    public function allowNextSameOriginPopup(int $context): bool
+    {
+        return (
+            $this->isolated
+            && !$this->closed
+            && $context > 0
+            && $context <= 2147483647
+            && (bool) iOS::ffi()->myphp_ios_allow_popup($this->id, $context)
+        );
+    }
+
+    public function setWebsiteContentModes(array $modes): bool
+    {
+        if (!$this->isolated || $this->closed || count($modes) > 64) {
+            return false;
+        }
+        foreach ($modes as $host => $mode) {
+            if (
+                !is_string($host)
+                || !preg_match('/^[a-z0-9.-]+\.[a-z][a-z-]+$/D', $host)
+                || !filter_var($host, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME)
+                || !in_array($mode, ['desktop', 'mobile'], true)
+            ) {
+                return false;
+            }
+        }
+        iOS::ffi()->myphp_ios_content_modes($this->id, json_encode((object) $modes, JSON_THROW_ON_ERROR));
+        return true;
+    }
+
+    public function setLinkMenu(
+        string $open,
+        string $newTab,
+        string $background,
+        string $copy,
+        ?string $download = null,
+    ): bool {
+        if (!$this->isolated || $this->closed) {
+            return false;
+        }
+        $labels = [$open, $newTab, $background, $copy];
+        if ($download !== null) {
+            $labels[] = $download;
+        }
+        foreach ($labels as $label) {
+            if (
+                trim($label) === ''
+                || strlen($label) > 256
+                || str_contains($label, "\0")
+                || !preg_match('//u', $label)
+            ) {
+                return false;
+            }
+        }
+        if (count(array_unique(array_map('trim', $labels))) !== count($labels)) {
+            return false;
+        }
+        iOS::ffi()->myphp_ios_link_menu($this->id, $open, $newTab, $background, $copy);
+        if ($download !== null) {
+            iOS::ffi()->myphp_ios_link_download_label($this->id, $download);
+        }
+        return true;
     }
 
     public function setFormResubmissionPrompt(string $message, string $cancel, string $send): bool
@@ -562,6 +698,74 @@ final class Page implements Platform\Page
         $generation = $this->processGeneration;
         $callId = self::$nextCallId++;
         $f->myphp_ios_call_async($this->id, $body, $callId);
+        $this->awaitReply($callId, $generation, $done);
+    }
+
+    /** @return list<string> */
+    public function articleParagraphs(string $confirmedURL): array
+    {
+        if (
+            !$this->isolated
+            || $this->closed
+            || $this->terminated
+            || $confirmedURL !== $this->url
+            || !str_starts_with($confirmedURL, 'https://')
+            || str_contains($confirmedURL, "\0")
+        ) {
+            return [];
+        }
+        \MyPHP\RunLoop::task();
+        $callId = self::$nextCallId++;
+        $generation = $this->processGeneration;
+        if (!iOS::ffi()->myphp_ios_article($this->id, $confirmedURL, $callId)) {
+            return [];
+        }
+        $rows = [];
+        $this->awaitReply($callId, $generation, static function (?string $value, ?string $error) use (&$rows): void {
+            if ($error === null && $value) {
+                $rows = json_decode($value, true, 3, JSON_INVALID_UTF8_SUBSTITUTE);
+            }
+        });
+        return (
+            is_array($rows)
+            && array_is_list($rows)
+            && count($rows) <= 512
+            && array_all($rows, static fn($row) => is_string($row))
+                ? $rows
+                : []
+        );
+    }
+
+    public function viewportThumbnail(string $confirmedURL): ?string
+    {
+        if (
+            !$this->isolated
+            || $this->closed
+            || $this->terminated
+            || $confirmedURL !== $this->url
+            || !str_starts_with($confirmedURL, 'https://')
+            || str_contains($confirmedURL, "\0")
+        ) {
+            return null;
+        }
+        \MyPHP\RunLoop::task();
+        $callId = self::$nextCallId++;
+        $generation = $this->processGeneration;
+        if (!iOS::ffi()->myphp_ios_thumbnail($this->id, $confirmedURL, $callId)) {
+            return null;
+        }
+        $jpeg = null;
+        $this->awaitReply($callId, $generation, static function (?string $value, ?string $error) use (&$jpeg): void {
+            if ($error === null && $value && strlen($value) <= 131072) {
+                $jpeg = base64_decode($value, true) ?: null;
+            }
+        });
+        return $jpeg;
+    }
+
+    private function awaitReply(int $callId, int $generation, Closure $done): void
+    {
+        $f = iOS::ffi();
         $valPtr = $f->new('char*');
         $errPtr = $f->new('char*');
         \MyPHP\RunLoop::await(function () use ($f, $callId, $valPtr, $errPtr, $generation): bool {
@@ -725,6 +929,21 @@ final class Page implements Platform\Page
         );
     }
 
+    public function downloadCurrentPDF(string $confirmedURL): void
+    {
+        if (
+            !$this->isolated
+            || $this->closed
+            || $this->terminated
+            || $confirmedURL !== $this->url
+            || !str_starts_with($confirmedURL, 'https://')
+            || str_contains($confirmedURL, "\0")
+        ) {
+            throw new Platform\Unsupported('A current isolated PDF document is required');
+        }
+        iOS::ffi()->myphp_ios_save_pdf($this->id, $confirmedURL);
+    }
+
     public function downloadURL(string $url): void
     {
         if (
@@ -751,7 +970,20 @@ final class Page implements Platform\Page
         }
     }
 
-    public function print($window): void {}
+    public function print($window): void
+    {
+        if (
+            !$this->isolated
+            || $this->closed
+            || $this->terminated
+            || !str_starts_with($this->url, 'https://')
+            || !iOS::ffi()->myphp_ios_print($this->id, $this->url)
+        ) {
+            throw new Platform\Unsupported(
+                'Printing requires an active isolated HTTPS document and an available print panel',
+            );
+        }
+    }
 
     public function printToPDF(
         $window,

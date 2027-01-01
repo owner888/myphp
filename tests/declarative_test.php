@@ -129,6 +129,33 @@ $findKey = function (\MyPHP\UI\Node $n, string $k) use (&$findKey): ?\MyPHP\UI\N
     }
     return null;
 };
+$dense = new Headless(
+    fn() => NavigationSplitView(
+        ListView(selection: $ipadApp->tab)(
+            Label('Default', systemImage: 'tray')->tag('lab')->frame(height: 36),
+            Label('Condensed', systemImage: 'folder')
+                ->tag('dense')
+                ->controlSize(\ControlSize::small)
+                ->font(\Font::system(13))
+                ->frame(height: 36),
+        ),
+        Text('Detail'),
+    ),
+    1024,
+    768,
+);
+$dense->rt->touch = true;
+$dense->theme = \MyPHP\UI\Theme::phone(false);
+$dense->frame(3);
+$normalRow = $findKey($dense->root, 'item:lab');
+$smallRow = $findKey($dense->root, 'item:dense');
+same(44.0, $dense->rect($normalRow)[3], 'regular tablet rows keep their touch minimum');
+same(36.0, $dense->rect($smallRow)[3], 'an explicit small row honors its frame');
+same(16.0, $dense->rect($smallRow->kids[0])[2], 'small row uses the compact source-list icon');
+$dense->clickText('Condensed');
+$dense->frame(3);
+same('dense', $ipadApp->tab, 'small row retains tagged selection');
+$ipadApp->tab = 'lab';
 $labRow = $findKey($ipadH->root, 'item:lab');
 $findKey = null;
 check(
@@ -174,6 +201,90 @@ $padSplit->frame();
 $toggle = $padSplit->byLabel('Show Sidebar');
 check($toggle !== null && $padSplit->rect($toggle)[1] >= 32.0, 'collapsed split toggle stays in the detail toolbar');
 
+// A plain list of explicit views should not gain an inset card on collapse.
+foreach ([\ListStyle::automatic, \ListStyle::plain] as $style) {
+    $cells = new Headless(
+        Content::view(
+            fn() => ListView()(Section('Topics')(Text('One'), Text('Two')))
+                ->listStyle($style)
+                ->scrollContentBackground(\Visibility::hidden),
+        )->view,
+        390,
+        844,
+    );
+    $cells->theme = \MyPHP\UI\Theme::phone(false);
+    $cells->rt->touch = true;
+    $cells->frame(2);
+    $section = array_find(
+        $cells->root->kids[0]->kids,
+        static fn($n) => $n->role === \MyPHP\UI\Role::GROUP,
+    );
+    $rows = $section->kids[1];
+    $plain = $style === \ListStyle::plain;
+    same($plain ? null : $cells->theme->groupSurface, $rows->color, 'only grouped sections paint a card');
+    same($plain ? 390.0 : 358.0, $cells->rect($rows)[2], 'plain sections fill the list width');
+    check($cells->byText('Topics') !== null && $cells->byText('Two') !== null, 'section title and rows remain');
+}
+
+// Sidebar symbols use the same compact pitch. A different glyph must not shift its neighbors.
+$icons = new Headless(
+    Content::view(fn() => NavigationSplitView(
+        sidebar: ListView()(Text('Items'))
+            ->navigationSplitViewColumnWidth(260)
+            ->toolbar(
+                Button('Earlier', action: fn() => null, systemImage: 'arrow.left'),
+                Button('Later', action: fn() => null, systemImage: 'arrow.right'),
+                Button('Add', action: fn() => null, systemImage: 'plus'),
+            ),
+        detail: Text('Detail'),
+    ))->view,
+    960,
+    780,
+);
+foreach ([false, true] as $touch) {
+    $icons->rt->touch = $touch;
+    $icons->theme = $touch ? \MyPHP\UI\Theme::phone(false) : \MyPHP\UI\Theme::light();
+    $icons->frame(3);
+    check(
+        $icons->byText('Earlier') === null && $icons->byText('Later') === null,
+        'both arrow buttons retain accessible titles without laying out fallback text',
+    );
+    $pitch = $icons->middle($icons->byLabel('Later'))[0] - $icons->middle($icons->byLabel('Earlier'))[0];
+    check(abs($pitch - 34) <= 1, "sidebar toolbar pitch follows compact metrics: $pitch");
+    check(abs($icons->middle($icons->byLabel('Add'))[0] - 240) <= 1, 'last item is aligned to the trailing edge');
+}
+
+// Both axes are window-local. A compact height also collapses a split.
+$reading = new class extends \MyPHP\UI\Declarative\View {
+    public ?string $selection = 'one';
+
+    protected function build(Context $c, \MyPHP\UI\Declarative\Env $env): ?Node
+    {
+        $width = $env->horizontalSizeClass?->name ?? 'none';
+        $height = $env->verticalSizeClass?->name ?? 'none';
+        $layout = $env->navigationSplitViewCollapsed() ? 'stack' : 'split';
+        return NavigationSplitView(
+            sidebar: ListView(selection: $this->selection)(Text('Document')->tag('one')),
+            detail: Text("$width/$height/$layout"),
+        )->render($c, $env);
+    }
+};
+$sized = new Headless(Content::view(fn() => $reading)->view);
+foreach ([
+    [true,  600, 500,  'regular/regular/split', true],
+    [true,  599, 840,  'compact/regular/stack', false],
+    [true,  920, 499,  'regular/compact/stack', false],
+    [true,  390, 380,  'compact/compact/stack', false],
+    [true,  768, 1024, 'regular/regular/split', true],
+    [false, 540, 490,  'none/none/split',       true],
+] as [$touch, $sized->w, $sized->h, $caption, $split]) {
+    $sized->rt->touch = $touch;
+    $sized->frame(3);
+    check($sized->byText($caption) !== null, "window environment reports $caption");
+    same($split, $sized->byText('Document') !== null, 'split and environment agree after resize');
+    same('one', $reading->selection, 'changing size class preserves selection');
+}
+
 // Unlike the usual headless runtime, an actual touch host has a Window
 // reference but cannot open the desktop flyout window.
 $touchWindow = new \ReflectionClass(\MyPHP\Window::class)->newInstanceWithoutConstructor();
@@ -204,6 +315,31 @@ $touchUI->clickLabel('Use option');
 $touchUI->frame(2);
 same(1, $touchPanel->used, 'touch popover action delivered once');
 check($touchUI->byLabel('Use option') === null, 'closing the touch popover removes its content');
+
+// A declarative flyout takes the content's size even at a wider anchor.
+$panelState = (object) ['open' => true, 'width' => 168.0];
+$anchored = new Headless(
+    Content::view(fn() => Button('Wide anchor', action: static function () {})
+        ->frame(width: 300)
+        ->popover(
+            isPresented: $panelState->open,
+            content: fn() => Text('Panel')->padding(8)->frame(width: $panelState->width, height: 96),
+        ))->view,
+    860,
+    720,
+);
+$anchored->rt->touch = true;
+$anchored->rt->window = \WeakReference::create($touchWindow);
+foreach ([168.0, 340.0] as $width) {
+    $panelState->width = $width;
+    $anchored->frame(2);
+    $panel = array_find($anchored->root->kids, static fn($n) => $n->role === \MyPHP\UI\Role::POPUP);
+    same(
+        [$width, 96.0],
+        array_slice($anchored->rect($panel), 2),
+        'popover follows content, not anchor or theme insets',
+    );
+}
 
 // A tagged source list in a compact stack must still choose its detail,
 // including when sections, actions and tagged data are interleaved.
@@ -2360,8 +2496,16 @@ $detentApp->open = true;
 $settle();
 $settle();
 $up = $sheetTop();
+$h->rt->accessibilityOn();
+$h->frame();
+$hasDialog = static fn() => array_any(
+    $h->rt->accessTree->nodes,
+    static fn($node) => $node->role === \MyPHP\UI\Role::DIALOG,
+);
+check($hasDialog(), 'a presented sheet owns accessibility');
 $detentApp->open = false;
 $h->frame();
+check(!$hasDialog(), 'a dismissing sheet immediately releases accessibility');
 usleep(100_000);
 $h->frame();
 $goingDown = $sheetTop();
@@ -2504,6 +2648,16 @@ $letters->frame(2);
 same('l', $letters->rt->commandLetters(), 'only distinct plain Command letters, excluding editing');
 $letters->rt->shortcut('t', \MyPHP\UI\Key::COMMAND);
 same('lt', $letters->rt->commandLetters(), 'another binding in this frame');
+foreach (['1', '9', '0', '[', ']', '=', '-', '+', 'x', 'z', 'ab'] as $input) {
+    $letters->rt->shortcut($input, \MyPHP\UI\Key::COMMAND);
+}
+$letters->rt->shortcut('t', \MyPHP\UI\Key::COMMAND | \MyPHP\UI\Key::SHIFT);
+$letters->rt->shortcut('z', \MyPHP\UI\Key::COMMAND | \MyPHP\UI\Key::SHIFT);
+same(
+    'lt190[]=-+T',
+    $letters->rt->commandLetters(),
+    'digits and explicit Shift-Command, not editing or multi-character keys',
+);
 $letters->frame(2);
 same('l', $letters->rt->commandLetters(), 'stale binding withdrawn');
 
@@ -2949,6 +3103,21 @@ $row = $chromeUI->byText('First Row');
 $chromeUI->rightClick(...$chromeUI->middle($row));
 $chromeUI->chooseMenuItem('Close Row');
 same(1, $chrome->closed, 'tagged sidebar row context menu reaches its declarative action');
+// The regular touch split must honor the same explicit toolbar as the desktop.
+$chromeUI->rt->touch = true;
+$chromeUI->frame(4);
+$action = $chromeUI->byText('Sidebar Action');
+check(
+    $action !== null
+    && $chromeUI->rect($action)[0] < 260
+    && $chromeUI->rect($action)[1] < $chromeUI->rect($chromeUI->byLabel('Sidebar Address'))[1],
+    'tablet sidebar toolbar is above the fixed address field',
+);
+if ($action !== null) {
+    $chromeUI->clickText('Sidebar Action');
+    $chromeUI->frame(2);
+}
+same([2, 'b'], [$chrome->clicks, $chrome->selection], 'tablet sidebar toolbar acts without changing selection');
 // A tagged native sidebar can reveal trailing buttons without selecting
 // or changing the stable row identity when its selection tag changes.
 $rows = new class {

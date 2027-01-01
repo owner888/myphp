@@ -18,6 +18,7 @@ static void until(BOOL (^ready)(void), NSString *label) {
 @property(nonatomic, strong) WKWebView *view;
 @property(nonatomic) int finishes, denials, posts;
 @property(nonatomic) BOOL simulatedScene;
+@property(nonatomic) BOOL authorizing, refusesReturn;
 @end
 @implementation AccountPage
 - (instancetype)initWithStore:(WKWebsiteDataStore *)store {
@@ -34,11 +35,12 @@ static void until(BOOL (^ready)(void), NSString *label) {
         check(![text containsString:@"test%2Bpass"] && ![text containsString:@"test+pass"]
             && ![text containsString:@"fixture_session"] && ![text containsString:@"pw="], @"no form values in events");
         if ([kind isEqual:@"policy"]) {
-            check(event.count == 7 && ![NSURL URLWithString:event[2]].query, @"URL policy only");
+            check(event.count == 7 && (![NSURL URLWithString:event[2]].query
+                || (weak.authorizing && [event[5] boolValue])), @"query only on authorization redirects");
             dispatch_async(dispatch_get_main_queue(), ^{ [weak decide:[event[1] intValue] allow:YES]; });
         }
         if ([kind isEqual:@"finish"]) weak.finishes++;
-        check(![kind isEqual:@"fail"] && ![kind isEqual:@"gone"] && ![kind isEqual:@"blockedLink"], @"ordinary form transition");
+        check((weak.refusesReturn || ![kind isEqual:@"fail"]) && ![kind isEqual:@"gone"] && ![kind isEqual:@"blockedLink"], @"ordinary form transition");
     };
     return self;
 }
@@ -103,6 +105,7 @@ static void until(BOOL (^ready)(void), NSString *label) {
     [self expect:title after:previous];
 }
 - (void)submit:(NSString *)script title:(NSString *)title {
+    NSString *original = self.view.title;
     int previous = self.finishes, denied = self.denials;
     [self.view evaluateJavaScript:script completionHandler:^(id result, NSError *error) {
         check(!error, @"fixture form activation");
@@ -110,7 +113,7 @@ static void until(BOOL (^ready)(void), NSString *label) {
     if (title) [self expect:title after:previous];
     else {
         until(^BOOL{ return self.denials > denied && !self.view.loading; }, @"cross-origin form decision");
-        check(self.finishes == previous && [self.view.title isEqual:@"Login"], @"denied form preserves document");
+        check(self.finishes == previous && [self.view.title isEqual:original], @"denied form preserves document");
     }
 }
 @end
@@ -140,6 +143,66 @@ int main(int argc, char **argv) { @autoreleasepool {
     [second submit:@"document.forms[0].requestSubmit()" title:@"Login"];
     check(second.posts == 1, @"one logout");
     [first visit:url title:@"Login"];
+    // A provider with an existing session returns a code via browser redirects.
+    // Only the relying site interprets it; no browser tokens or script bridge.
+    first.authorizing = YES;
+    first.allowsCrossOriginRedirects = YES;
+    for (NSString *flow in @[@"wrong", @"denied", @"approved"]) {
+        NSURL *start = [NSURL URLWithString:[@"/begin/" stringByAppendingString:flow] relativeToURL:url].absoluteURL;
+        BOOL approved = [flow isEqual:@"approved"];
+        [first visit:start title:approved ? @"Member" : @"Login"];
+        check([first.committed isEqual:url], @"clean destination after callback");
+        [second visit:url title:approved ? @"Member" : @"Login"];
+    }
+    [separate visit:url title:@"Login"];
+    [second submit:@"document.forms[0].requestSubmit()" title:@"Login"];
+    [first visit:url title:@"Login"];
+    puts("PASS: two-host authorization redirect, mismatched state and denial, code return, isolated session and logout");
+    for (NSString *flow in @[@"off", @"replay", @"third", @"consent"]) {
+        first.allowsFormReturn = ![flow isEqual:@"off"];
+        NSURL *start = [NSURL URLWithString:[@"/form/" stringByAppendingString:flow] relativeToURL:url].absoluteURL;
+        [first visit:start title:@"Login"];
+        BOOL allowed = [flow isEqual:@"consent"] && !web_ios26();
+        first.refusesReturn = !allowed;
+        [first submit:@"document.forms[0].requestSubmit()" title:allowed ? @"Member" : nil];
+        [second visit:url title:allowed ? @"Member" : @"Login"];
+        first.refusesReturn = NO;
+    }
+    puts("PASS: provider-local POST, default refusal, foreign target and 307 refusal, identity-gated 303 return");
+    if (!web_ios26()) [second submit:@"document.forms[0].requestSubmit()" title:@"Login"];
+    for (int limit = 1; limit <= 3; ++limit) {
+        first.formReturnLimit = limit;
+        [first visit:[NSURL URLWithString:@"/form/identify" relativeToURL:url].absoluteURL title:@"Login"];
+        [first submit:@"document.forms[0].requestSubmit()" title:@"Challenge"];
+        [first submit:@"document.forms[0].requestSubmit()" title:@"Confirm"];
+        BOOL allowed = limit == 3 && !web_ios26();
+        first.refusesReturn = !allowed;
+        [first submit:@"document.forms[0].requestSubmit()" title:allowed ? @"Member" : nil];
+        first.refusesReturn = NO;
+        [second visit:url title:allowed ? @"Member" : @"Login"];
+        [separate visit:url title:@"Login"];
+    }
+    puts("PASS: three local form steps, lower budgets refused, isolated session and identity-gated return");
+    NSURL *frames = [NSURL URLWithString:@"/frames" relativeToURL:url].absoluteURL;
+    [first visit:frames title:@"Parent"];
+    first.allowsCrossOriginFrames = YES;
+    [first visit:frames title:@"Parent"];
+    __block BOOL framed = NO;
+    [first.view evaluateJavaScript:@"[frames.length,document.querySelector('iframe').contentDocument===null,document.body.dataset.child || 'none']"
+        completionHandler:^(id result, NSError *error) {
+            check(!error && [result isEqual:@[@1, @YES, web_ios26() ? @"none" : @"isolated"]], @"child origin, script and bridge isolation");
+            framed = YES;
+        }];
+    until(^BOOL{ return framed; }, @"child frame");
+    int before = first.denials;
+    [first.view evaluateJavaScript:@"const f=document.querySelector('iframe'); f.name='receiver';"
+        "const form=document.createElement('form'); form.target='receiver'; form.method='POST';"
+        "form.action=f.src; document.body.append(form); form.submit()" completionHandler:^(id result, NSError *error) {
+            check(!error, @"frame form submission");
+        }];
+    until(^BOOL{ return first.denials > before; }, @"foreign child POST denied");
+    check([first.view.URL isEqual:frames] && [first.committed isEqual:frames], @"no child main commit");
+    puts("PASS: opt-in foreign GET frame, parent identity, script policy and isolation");
     for (AccountPage *page in @[first, second, separate]) [page detach:page.view];
     puts("PASS: loopback sign-in, failed attempt, form POST/303, HttpOnly across tabs, isolated store, logout and foreign form refusal");
     return 0;

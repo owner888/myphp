@@ -32,7 +32,9 @@ final class Button extends View
     protected function build(Context $c, Env $env): ?Node
     {
         if ($env->buttonStyle instanceof Closure) {
-            return $this->buildStyled($c, $env, $env->buttonStyle);
+            $button = $this->buildStyled($c, $env, $env->buttonStyle);
+            $this->reserveTarget($button, $env);
+            return $button;
         }
         $style = $env->buttonStyle ?? \ButtonStyle::automatic;
         if ($style === \ButtonStyle::automatic && $env->formRow && ($c->runtime?->touch ?? false)) {
@@ -69,6 +71,9 @@ final class Button extends View
                 if (!$env->disabled && $c->hovered($n)) {
                     $n->color = $t->surfaceHover;
                 }
+            }
+            if ($style === \ButtonStyle::plain) {
+                $this->reserveTarget($n, $env);
             }
             $labelEnv = $env->controlLabel()->along(Node::ROW);
             if ($prominent) {
@@ -140,6 +145,9 @@ final class Button extends View
         if ($this->role === \ButtonRole::destructive) {
             $n->fg = $filled ? 0xffffff : $env->theme->danger;
         }
+        if ($c->toolbarActions !== null) {
+            $c->toolbarActions[$n->id] = $this;
+        }
         $n->keepFocus(); // a click leaves the keyboard focus where it is, as a macOS button's: the field or editor typed in keeps it
         if ($env->disabled) {
             $n->disabled();
@@ -151,6 +159,16 @@ final class Button extends View
             $this->run();
         }
         return $n;
+    }
+
+    /** Reserve room around custom artwork, without enlarging its fill or press animation. */
+    private function reserveTarget(Node $button, Env $env): void
+    {
+        // Only this control opts in. Do not resize descendants or its popover.
+        if (($this->sets['controlSize'] ?? null) === \ControlSize::regular && $env->theme->controlHeight > 0) {
+            $side = $env->theme->controlHeight;
+            $button->minWidth($side)->minHeight($side)->center();
+        }
     }
 
     /**
@@ -230,6 +248,17 @@ final class Button extends View
             $n->borderColor = $t->focus;
         }
         return $n;
+    }
+
+    /** @internal A dialog action is not built into the window's ordinary shortcut table. */
+    public function requestsReturn(): bool
+    {
+        foreach ($this->events as [$kind, $value]) {
+            if ($kind === 'shortcut' && $value === [\MyPHP\UI\Key::RETURN, 0]) {
+                return true;
+            }
+        }
+        return false;
     }
 
     protected function shortcut(): void

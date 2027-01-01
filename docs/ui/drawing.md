@@ -17,6 +17,9 @@ $view = fn() => Text('Today')->frame(width: 240, height: 96)->background(
 
 No manual tiling is needed. The renderer can split large solid rounded fills and long capsules on pixel boundaries. On Android and Linux, rectangular gradients without borders or masks skip rounded-corner calculations.
 
+
+
+`NoiseTexture()` reuses an active Chromium renderer when present. Drawing a texture never loads the browser plugin; other hosts keep the cached local tile.
 ## Gradients and line caps
 
 Text, monochrome SVGs and path masks snap to device pixels after a translation, including gradient paths. Keep fractional offsets in points. Large masks can share tiles; when one frame fills the glyph atlas, extra masks use free image slices. If both pools are exhausted, MyPHP logs a warning and skips excess masks rather than replacing visible glyphs.

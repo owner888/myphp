@@ -1,6 +1,7 @@
 #import <WebKit/WebKit.h>
 
 #if TARGET_OS_IOS
+#import "LocationAccess.h"
 #import "WebFind.h"
 #import "WebIcon.h"
 #import "WebSwipe.h"
@@ -32,6 +33,17 @@ typedef struct {
 @property(nonatomic, copy) NSURL *approved;
 @property(nonatomic, strong) WKNavigation *provisional;
 @property(nonatomic, copy) NSURL *provisionalOrigin;
+@property(nonatomic) BOOL allowsCrossOriginRedirects;
+@property(nonatomic, weak) WKNavigation *redirectCommand;
+@property(nonatomic) NSUInteger originChanges;
+@property(nonatomic) BOOL allowsFormReturn;
+@property(nonatomic) NSUInteger formReturnLimit;
+@property(nonatomic) NSUInteger formsLeft;
+@property(nonatomic) BOOL allowsCrossOriginFrames;
+@property(nonatomic) BOOL allowsSameOriginDownloadRedirects;
+@property(nonatomic, copy) NSURL *entryOrigin;
+@property(nonatomic, copy) NSURL *returnOrigin;
+@property(nonatomic, weak) WKNavigation *returnCommand;
 @property(nonatomic, strong) WKNavigation *starting;
 @property(nonatomic, copy) NSString *requestLabel;
 @property(nonatomic, copy) NSString *provisionalLabel;
@@ -48,11 +60,17 @@ typedef struct {
 @property(nonatomic) int mediaDocument;
 @property(nonatomic) int mediaPrompts;
 @property(nonatomic, copy) NSArray<NSString *> *repostLabels;
+@property(nonatomic, copy) NSArray<NSString *> *linkLabels;
+@property(nonatomic) NSUInteger linkGeneration;
+@property(nonatomic, copy) NSDictionary<NSString *, NSString *> *contentModes;
 @property(nonatomic) BOOL repost;
 @property(nonatomic, strong) UIAlertController *repostAlert;
 @property(nonatomic, strong) MyphpWebUpload *upload;
 @property(nonatomic, strong) MyphpWebDownload *download;
 @property(nonatomic, strong) NSURL *downloadOffer;
+@property(nonatomic, weak) WKNavigation *pdfResponse;
+@property(nonatomic) BOOL showingPDF;
+@property(nonatomic, weak) UIPrintInteractionController *printer;
 @property(nonatomic) NSUInteger iconGeneration;
 @property(nonatomic, strong) UIScrollView *waitingScroll;
 @property(nonatomic, copy) NSString *layoutKey;
@@ -72,7 +90,12 @@ typedef struct {
 @end
 
 #if TARGET_OS_IOS
+@class MyphpWebPopup;
 @interface MyphpWebNavigation () <UIGestureRecognizerDelegate>
+@property(nonatomic, strong) MyphpWebPopup *popup;
+@property(nonatomic) int popupContext;
+@property(nonatomic) NSTimeInterval popupDeadline;
+- (void)closePopup;
 @property(nonatomic, strong) UITapGestureRecognizer *pressObserver;
 @property(nonatomic, strong) UIPanGestureRecognizer *historyPan;
 @property(nonatomic, weak) WKBackForwardListItem *swipeFrom;
@@ -91,7 +114,7 @@ typedef struct {
 @end
 #endif
 
-// Script-capable URL loads require the public location decision callback.
+// Standard mode requires the public per-origin location decision callback.
 // A newer SDK cannot add that callback to an older WebKit.
 #if TARGET_OS_IOS
 static BOOL web_isolated_urls_available(void) {
@@ -113,6 +136,20 @@ static BOOL web_ios26(void) {
 #endif
     return NO;
 }
+
+#if TARGET_OS_IOS
+// Only a host that explicitly delegates geolocation to the system, has
+// no location declarations and holds no grant may opt in on iOS 26.
+// Never extend the 27-only media, popup or form-return capabilities.
+static BOOL web_ios26_system_location(void) {
+    return web_ios26() && NSBundle.mainBundle.infoDictionary[@"MyPHPWebKitSystemLocationOnIOS26"] == (__bridge id)kCFBooleanTrue
+        && location_undeclared_and_ungranted();
+}
+
+static BOOL web_ios26_urls(BOOL scriptless) {
+    return scriptless ? web_ios26() : web_ios26_system_location();
+}
+#endif
 
 static BOOL web_https(NSURL *url) {
     return [url.scheme.lowercaseString isEqualToString:@"https"] && url.host.length && !url.user && !url.password;
@@ -143,6 +180,14 @@ static BOOL web_response(NSURLResponse *response, BOOL displayable, NSURL *origi
     NSString *value = [(NSHTTPURLResponse *)response valueForHTTPHeaderField:@"Content-Disposition"];
     return ![[value.lowercaseString stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet] hasPrefix:@"attachment"];
 }
+
+#if TARGET_OS_IOS
+@interface MyphpWebPopup : MyphpWebNavigation <UIAdaptivePresentationControllerDelegate>
+@property(nonatomic, weak) MyphpWebNavigation *owner;
+@property(nonatomic, strong) UINavigationController *panel;
+@property(nonatomic, strong) NSURL *source;
+@end
+#endif
 
 @implementation MyphpWebNavigation
 - (WKWebViewConfiguration *)configurationWithBridge:(id<WKScriptMessageHandler>)bridge {
@@ -463,6 +508,10 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
 #endif
     void (^reply)(WKNavigationActionPolicy) = self.pending;
     self.pending = nil;
+    if (!allow && self.returnCommand) {
+        self.returnCommand = nil;
+        self.returnOrigin = nil;
+    }
     if (allow) self.approved = self.candidate;
     else if (self.starting && !self.requested) [self retire:self.starting];
     else if (!self.provisional) {
@@ -490,6 +539,9 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
 }
 #if TARGET_OS_IOS
 - (void)cancelFileActions {
+    [self.printer dismissAnimated:NO];
+    self.printer.printFormatter = nil;
+    self.printer = nil;
     self.downloadOffer = nil;
     [self.download cancel];
     [self.upload cancel];
@@ -500,6 +552,60 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
         && view.window.windowScene.activationState == UISceneActivationStateForegroundActive
         && self.secureContent.boolValue && view.serverTrust && view.hasOnlySecureContent
         && [self.address isEqual:view.URL.absoluteString] && web_origin(self.committed, view.URL);
+}
+// Only a selected UIKit action can report a link. Do not use the page's
+// menu, follow the target, or load a preview in another WebKit instance.
+- (BOOL)canShowLinkMenu:(WKWebView *)view {
+    // Like blockedLink, this is a URL action, not a permission, export or
+    // assertion of trust. A cached HTTPS page may have no serverTrust.
+    return (self.linkLabels.count == 4 || self.linkLabels.count == 5) && self.isolated && self.send && view && view == self.mediaView
+        && !self.terminated && !self.pending && !self.starting && !self.provisional && !self.stopped
+        && !self.repost && !self.upload && !self.historyCard && !view.loading && !view.hidden
+        && view.window.isKeyWindow && view.window.windowScene
+        && view.window.windowScene.activationState == UISceneActivationStateForegroundActive
+        && view.hasOnlySecureContent && web_origin(self.committed, view.URL)
+        && [self.address isEqual:view.URL.absoluteString] && [view.URL isEqual:view.backForwardList.currentItem.URL];
+}
+- (void)webView:(WKWebView *)view contextMenuConfigurationForElement:(WKContextMenuElementInfo *)element
+ completionHandler:(void (^)(UIContextMenuConfiguration *))reply {
+    NSURL *url = element.linkURL;
+    NSString *source = self.address;
+    NSUInteger generation = ++self.linkGeneration;
+    int ticket = self.ticket;
+    __weak MyphpWebNavigation *weak = self;
+    __weak WKWebView *weakView = view;
+    // A nil configuration can invite WebKit's data-detector fallback.
+    // Always supply our own provider, even for a rejected destination.
+    reply([UIContextMenuConfiguration configurationWithIdentifier:nil previewProvider:nil
+        actionProvider:^UIMenu *(NSArray<UIMenuElement *> *suggested) {
+            MyphpWebNavigation *owner = weak;
+            if (![owner canShowLinkMenu:weakView] || generation != owner.linkGeneration
+                || ticket != owner.ticket || ![source isEqual:owner.address]
+                || !web_https(url) || url.absoluteString.length > 4096 || url.host.length > 32
+                || (url.port && url.port.integerValue != 443)) return nil;
+            NSArray *commands = @[@"open", @"new", @"background", @"copy", @"download"];
+            NSArray *symbols = @[@"arrow.right", @"plus.square", @"square.on.square", @"link", @"arrow.down.circle"];
+            NSMutableArray *items = [NSMutableArray array];
+            for (NSUInteger i = 0; i < owner.linkLabels.count; ++i) {
+                if (i == 4 && (![owner secureFileContext:weakView] || owner.download
+                    || !web_origin(url, owner.committed))) continue;
+                NSString *command = commands[i];
+                [items addObject:[UIAction actionWithTitle:owner.linkLabels[i]
+                    image:[UIImage systemImageNamed:symbols[i]] identifier:nil handler:^(UIAction *action) {
+                        MyphpWebNavigation *nav = weak;
+                        if (generation != nav.linkGeneration || ticket != nav.ticket
+                            || ![source isEqual:nav.address] || ![nav canShowLinkMenu:weakView]) return;
+                        if ([command isEqual:@"download"]) {
+                            if (nav.linkLabels.count != 5 || ![nav secureFileContext:weakView] || nav.download
+                                || !web_origin(url, nav.committed)) return;
+                            nav.downloadOffer = url;
+                        }
+                        ++nav.linkGeneration;
+                        nav.send(@[@"linkAction", source, url.absoluteString, command]);
+                    }]];
+            }
+            return [UIMenu menuWithTitle:url.host children:items];
+        }]);
 }
 // No automatic grants. Mask bits only allow WebKit to ask, independently
 // of OS consent. The user must enable every kind in a combined request.
@@ -513,7 +619,7 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
     }
     return YES;
 }
-- (BOOL)canAskForMedia:(WKWebView *)view {
+- (BOOL)canUseSecureDocument:(WKWebView *)view {
     return view && view == self.mediaView && self.isolated && !self.scriptless && web_isolated_urls_available()
         && web_https(self.committed) && [self secureFileContext:view] && !self.upload && !self.download;
 }
@@ -526,19 +632,21 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
         [view setMicrophoneCaptureState:WKMediaCaptureStateNone completionHandler:nil];
 }
 - (void)resetMedia {
+    [self closePopup];
+    ++self.linkGeneration;
     self.mediaPrompts = 0;
     self.mediaDocument = 0;
     [self stopBlockedCapture];
 }
 - (int)mediaContext:(WKWebView *)view address:(NSString *)address {
-    if (![self.address isEqual:address] || ![self canAskForMedia:view] || ![self mediaDeclared:3]) return 0;
+    if (![self.address isEqual:address] || ![self canUseSecureDocument:view] || ![self mediaDeclared:3]) return 0;
     static int nextContext;
     if (!self.mediaDocument) self.mediaDocument = ++nextContext;
     return self.mediaDocument;
 }
 - (BOOL)changeMedia:(int)mask context:(int)context {
     if (context <= 0 || self.mediaDocument != context || mask < 0 || mask > 3) return NO;
-    if (mask && (![self canAskForMedia:self.mediaView] || ![self mediaDeclared:mask])) return NO;
+    if (mask && (![self canUseSecureDocument:self.mediaView] || ![self mediaDeclared:mask])) return NO;
     self.mediaPrompts = mask;
     [self stopBlockedCapture];
     return YES;
@@ -556,6 +664,13 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
 - (void)downloadURL:(NSString *)target inView:(WKWebView *)view {
     NSURL *url = self.downloadOffer;
     self.downloadOffer = nil;
+    [self startExport:url target:target inView:view pdf:NO];
+}
+- (void)savePDF:(NSString *)target inView:(WKWebView *)view {
+    NSURL *url = self.showingPDF && [self.address isEqual:target] ? self.committed : nil;
+    [self startExport:url target:target inView:view pdf:YES];
+}
+- (void)startExport:(NSURL *)url target:(NSString *)target inView:(WKWebView *)view pdf:(BOOL)pdf {
     if (![target isEqual:url.absoluteString] || !web_origin(url, self.committed) || self.upload
         || self.download || ![self secureFileContext:view]) {
         if (self.send) self.send(@[@"export", @"fail"]);
@@ -563,6 +678,10 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
     }
     MyphpWebDownload *transfer = [self newTransfer];
     transfer.target = url;
+    transfer.requiresPDF = pdf;
+    if (!pdf && self.allowsSameOriginDownloadRedirects) {
+        transfer.canRedirect = ^BOOL(NSURL *next) { return web_origin(next, url); };
+    }
     __weak MyphpWebNavigation *weak = self;
     __weak WKWebView *weakView = view;
     static int nextTransfer;
@@ -590,6 +709,9 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
 }
 #endif
 - (void)supersede {
+    self.entryOrigin = nil;
+    self.returnOrigin = nil;
+    self.returnCommand = nil;
 #if TARGET_OS_IOS
     [self cancelHistorySwipe];
     [self resetMedia];
@@ -622,6 +744,10 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
 - (void)detach:(WKWebView *)view {
 #if TARGET_OS_IOS
     self.faviconRequests = NO;
+    if (self.linkLabels) {
+        view.allowsLinkPreview = NO;
+        self.linkLabels = nil;
+    }
     ++self.iconGeneration;
     [self cancelHistorySwipe];
     if (self.historyPan) {
@@ -657,9 +783,9 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
         return NO;
     }
 #if TARGET_OS_IOS
-    if (!html && !web_isolated_urls_available() && !(web_ios26() && self.scriptless)) {
+    if (!html && !web_isolated_urls_available() && !web_ios26_urls(self.scriptless)) {
         self.send(@[@"fail", url.absoluteString, @(NSURLErrorUnsupportedURL),
-                    @"Scripted isolated URL loads require iOS 27 and SDK 27 or later", NSURLErrorDomain]);
+                    @"Scripted isolated URLs require iOS 27 and SDK 27 or an eligible iOS 26 system location opt-in", NSURLErrorDomain]);
         return NO;
     }
 #endif
@@ -678,15 +804,33 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
 }
 - (WKNavigation *)loadURL:(NSURL *)url inView:(WKWebView *)view {
     if (![self begin:url html:NO] || !url) return nil;
+#if TARGET_OS_IOS
+    // An address-bar load can leave the first page before WebKit copies its
+    // last scroll to the history entry. Remember it before loadRequest changes
+    // the cursor, just as for a toolbar traversal.
+    if (self.isolated && web_https(self.committed) && [self.committed isEqual:view.URL]
+        && [view.backForwardList.currentItem.URL.absoluteString isEqual:self.address])
+        [self rememberOffset:view];
+#endif
     NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url];
     if (self.isolated && web_ios26()) {
         self.requestLabel = NSUUID.UUID.UUIDString;
         [NSURLProtocol setProperty:self.requestLabel forKey:web_request_key inRequest:request];
     }
     WKNavigation *navigation = [view loadRequest:request];
+    if (self.isolated && self.allowsCrossOriginRedirects) {
+        self.redirectCommand = navigation;
+        self.originChanges = 0;
+#if TARGET_OS_IOS
+        if (navigation && self.allowsFormReturn && web_isolated_urls_available() && !self.scriptless) {
+            self.entryOrigin = [NSURL URLWithString:@"/" relativeToURL:url].absoluteURL;
+        }
+#endif
+    }
     if (self.isolated) {
         self.starting = navigation;
         if (!navigation) {
+            [self discardDeparture];
             self.requested = nil;
             self.requestLabel = nil;
         }
@@ -721,6 +865,14 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
     _revisit = navigation;
     if (!navigation) _repairReload = nil;
 }
+// WebKit sometimes restores the old center itself, even with identical text
+// layout. Recognize only that exact displacement, never an arbitrary offset.
+static BOOL web_centered_expansion(UIScrollView *scroll, MyphpHistoryOffset position) {
+    CGFloat delta = scroll.bounds.size.height - position.viewport.height;
+    return delta > 0 && scroll.bounds.size.width == position.viewport.width &&
+        CGSizeEqualToSize(scroll.contentSize, position.content) &&
+        fabs(scroll.contentOffset.y - (position.y - delta / 2)) < 1;
+}
 - (void)applyOffset:(MyphpHistoryOffset)position toView:(WKWebView *)view {
     UIScrollView *scroll = view.scrollView;
     if (scroll.tracking || scroll.dragging || scroll.decelerating || scroll.zooming
@@ -729,7 +881,11 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
     CGFloat top = -position.insets.top;
     CGFloat current = scroll.contentOffset.y;
     CGFloat y = position.y;
-    BOOL resized = !CGSizeEqualToSize(scroll.bounds.size, position.viewport);
+    // Dismissing the address keyboard can expand only the viewport height.
+    // With the same wrapping and document size, keep the top line rather than
+    // shifting a correct native restoration by half the keyboard height.
+    BOOL resized = scroll.bounds.size.width != position.viewport.width ||
+        (scroll.bounds.size.height != position.viewport.height && !CGSizeEqualToSize(scroll.contentSize, position.content));
     BOOL zoomed = view.pageZoom != position.pageZoom;
     if (resized || zoomed) {
         // Keep WebKit's own adjustment unless the view is at the top or
@@ -743,7 +899,11 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
             || scroll.contentSize.height <= height) return;
         CGFloat center = (position.y - top + oldHeight / 2) / position.content.height;
         y = top + MIN(scroll.contentSize.height - height, MAX(0, center * scroll.contentSize.height - height / 2));
-    } else if (fabs(current - top) > 0.5 || !CGSizeEqualToSize(scroll.contentSize, position.content)) return;
+    } else {
+        if (!CGSizeEqualToSize(scroll.contentSize, position.content) ||
+            (fabs(current - top) > 0.5 && !web_centered_expansion(scroll, position))) return;
+        y = MAX(top, MIN(y, scroll.contentSize.height + position.insets.bottom - scroll.bounds.size.height));
+    }
     if (fabs(current - y) < 1) return;
     self.restoredItem = view.backForwardList.currentItem;
     [scroll setContentOffset:CGPointMake(scroll.contentOffset.x, y) animated:NO];
@@ -770,8 +930,13 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
         CGFloat expected = [height doubleValue] * view.pageZoom * scroll.zoomScale;
         // Both 26 and 27 can report DOM zero while UIKit still has the
         // old offset. Even an unchanged y can trigger KVO before reset.
-        BOOL lateReset = navigation == nav.repairReload && [layout[1] isEqual:@0]
-            && fabs(scroll.contentOffset.y - position.y) < 1;
+        // After dismissing the keyboard, UIKit can also publish the correct
+        // offset at layout, then animate it back to the DOM's zero.
+        BOOL expanded = scroll.bounds.size.width == position.viewport.width
+            && scroll.bounds.size.height > position.viewport.height && view.pageZoom == position.pageZoom
+            && fabs(expected - position.content.height) <= 2;
+        BOOL lateReset = [layout[1] isEqual:@0] && (expanded ||
+            (navigation == nav.repairReload && fabs(scroll.contentOffset.y - position.y) < 1));
         void (^apply)(void) = ^{
             MyphpWebNavigation *owner = weak;
             if (navigation != owner.revisit || fabs(scroll.contentSize.height - expected) > 2) return;
@@ -782,18 +947,28 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
                 }
                 // A reset can animate. Neither repeated notifications at
                 // the old position nor intermediate offsets are the top.
-                if (fabs(scroll.contentOffset.y + scroll.adjustedContentInset.top) > .01) return;
+                if (fabs(scroll.contentOffset.y + scroll.adjustedContentInset.top) > .01 &&
+                    !(expanded && web_centered_expansion(scroll, position))) {
+                    if ([owner.layoutKey isEqual:@"contentSize"]) {
+                        [scroll removeObserver:owner forKeyPath:owner.layoutKey];
+                        owner.layoutKey = @"contentOffset";
+                        [scroll addObserver:owner forKeyPath:owner.layoutKey options:0 context:NULL];
+                    }
+                    return;
+                }
             }
             owner.revisit = nil;
             if (!view.loading && view.backForwardList.currentItem == item) [owner applyOffset:position toView:view];
         };
-        if (!lateReset && fabs(scroll.contentSize.height - expected) <= 2) {
+        BOOL laidOut = fabs(scroll.contentSize.height - expected) <= 2;
+        if (laidOut && (!lateReset || fabs(scroll.contentOffset.y + scroll.adjustedContentInset.top) <= .01 ||
+            (expanded && web_centered_expansion(scroll, position)))) {
             apply();
             return;
         }
         nav.waitingScroll = scroll;
         nav.layoutReady = apply;
-        nav.layoutKey = lateReset ? @"contentOffset" : @"contentSize";
+        nav.layoutKey = laidOut ? @"contentOffset" : @"contentSize";
         [scroll addObserver:nav forKeyPath:nav.layoutKey options:0 context:NULL];
         // A dynamic document might never match. Expire, never force, a correction.
         int64_t lifetime = lateReset ? 2 * NSEC_PER_SEC : NSEC_PER_SEC / 2;
@@ -864,7 +1039,7 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
         // matching action and native start. Never infer it from a URL.
         BOOL supported = NO;
 #if TARGET_OS_IOS
-        supported = web_ios26() && self.scriptless;
+        supported = web_ios26_urls(self.scriptless);
 #endif
 #if (__IPHONE_OS_VERSION_MAX_ALLOWED >= 270000) || (__MAC_OS_X_VERSION_MAX_ALLOWED >= 270000)
         if (@available(iOS 27.0, macOS 27.0, *)) supported = YES;
@@ -917,6 +1092,10 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
         self.historyContinuation = nil;
         self.historyItem = nil;
     }
+    if (navigation != self.returnCommand) {
+        self.returnOrigin = nil;
+        self.returnCommand = nil;
+    }
     self.provisional = navigation;
 #if TARGET_OS_IOS
     [self resetMedia];
@@ -931,6 +1110,14 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
     }
 }
 - (void)endProvisional:(WKNavigation *)navigation {
+    if (navigation == self.redirectCommand) {
+        self.redirectCommand = nil;
+        self.entryOrigin = nil;
+    }
+    if (navigation == self.returnCommand) {
+        self.returnOrigin = nil;
+        self.returnCommand = nil;
+    }
     if (navigation && navigation == self.starting) {
         self.starting = nil;
         self.historyItem = nil;
@@ -944,6 +1131,24 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
     self.provisional = nil;
     self.provisionalOrigin = nil;
 }
+#if TARGET_OS_IOS
+// WebKit calls this instead of the shorter selector. Run the existing
+// policy exactly once and return the same preferences (including JS).
+- (void)webView:(WKWebView *)view decidePolicyForNavigationAction:(WKNavigationAction *)action
+ preferences:(WKWebpagePreferences *)preferences
+ decisionHandler:(void (^)(WKNavigationActionPolicy, WKWebpagePreferences *))reply {
+    NSURL *url = action.request.URL;
+    NSString *mode = self.isolated && action.targetFrame.mainFrame && web_https(url)
+        && (!url.port || url.port.integerValue == 443) ? self.contentModes[url.host.lowercaseString] : nil;
+    [self webView:view decidePolicyForNavigationAction:action decisionHandler:^(WKNavigationActionPolicy policy) {
+        if (policy == WKNavigationActionPolicyAllow) {
+            if ([mode isEqual:@"desktop"]) preferences.preferredContentMode = WKContentModeDesktop;
+            if ([mode isEqual:@"mobile"]) preferences.preferredContentMode = WKContentModeMobile;
+        }
+        reply(policy, preferences);
+    }];
+}
+#endif
 - (void)webView:(WKWebView *)view decidePolicyForNavigationAction:(WKNavigationAction *)action
  decisionHandler:(void (^)(WKNavigationActionPolicy))reply {
     NSURL *url = action.request.URL;
@@ -963,6 +1168,14 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
         return;
     }
     BOOL newWindow = !action.targetFrame;
+#if TARGET_OS_IOS
+    // WebKit can ask for a new-window policy before creating the related view.
+    // Only the synchronous UIDelegate callback consumes the one-shot grant.
+    if (newWindow && [self permitsPopup:action inView:view]) {
+        reply(WKNavigationActionPolicyAllow);
+        return;
+    }
+#endif
     if (newWindow || (action.targetFrame.mainFrame && action.navigationType == WKNavigationTypeLinkActivated
                       && !web_origin(url, self.committed))) {
         // LinkActivated includes scripted clicks. Only offer the cancelled
@@ -984,8 +1197,24 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
         return;
     }
 #endif
+    if (self.allowsCrossOriginFrames && action.targetFrame.mainFrame && action.sourceFrame
+        && !action.sourceFrame.mainFrame) {
+        reply(WKNavigationActionPolicyCancel);
+        return;
+    }
     if (!action.targetFrame.mainFrame) {
-        reply(web_origin(url, self.committed) ? WKNavigationActionPolicyAllow : WKNavigationActionPolicyCancel);
+        BOOL allow = web_origin(url, self.committed);
+        if (self.allowsCrossOriginFrames && self.isolated && web_https(self.committed)) {
+            // A foreign child must not be able to POST back to the parent
+            // simply because the destination matches the committed origin.
+            WKSecurityOrigin *source = action.sourceFrame.securityOrigin;
+            BOOL local = [source.protocol isEqual:self.committed.scheme] && [source.host isEqual:self.committed.host]
+                && source.port == self.committed.port.integerValue;
+            BOOL read = web_https(url) && [action.request.HTTPMethod isEqual:@"GET"]
+                && !action.request.HTTPBody && !action.request.HTTPBodyStream;
+            allow = read || (allow && local);
+        }
+        reply(allow ? WKNavigationActionPolicyAllow : WKNavigationActionPolicyCancel);
         return;
     }
     WKNavigation *navigation = nil;
@@ -1041,21 +1270,57 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
     }
     // WebKit asks about a server hop BEFORE didReceiveServerRedirect. Pin it
     // to the approved load, never to the page that happens to be visible.
+    // WebKit keeps FormSubmitted on a 303 GET and subsequent server hops.
+    BOOL formHop = navigation && navigation == self.returnCommand
+        && action.navigationType == WKNavigationTypeFormSubmitted && [action.request.HTTPMethod isEqual:@"GET"];
     BOOL redirect = self.provisional && (navigation == self.provisional || labelledHop)
-        && action.navigationType == WKNavigationTypeOther && web_https(self.provisionalOrigin);
+        && (action.navigationType == WKNavigationTypeOther || formHop) && web_https(self.provisionalOrigin);
     // Without a matching navigation identity require both origins. For a
     // base-less document refuse even fragment links synchronously: a deferred
     // veto may arrive too late. Only reload can reissue the local HTML.
     BOOL documentAction = web_origin(url, self.committed)
         && (!web_blank(self.committed) || (!self.stopped && action.navigationType == WKNavigationTypeReload));
-    if (self.requested || (self.provisionalOrigin && !web_origin(url, self.provisionalOrigin))
+    // A direct host GET can change origins only after policy approves this
+    // exact hop. A script navigation, form, reload or history is not that GET.
+    BOOL cross = self.provisionalOrigin && !web_origin(url, self.provisionalOrigin);
+    BOOL returning = navigation && navigation == self.returnCommand && web_origin(url, self.returnOrigin);
+    BOOL eligible = redirect && self.allowsCrossOriginRedirects && web_https(url)
+        && [action.request.HTTPMethod isEqual:@"GET"] && !action.request.HTTPBody && !action.request.HTTPBodyStream
+        && (returning || (self.redirectCommand == self.provisional && self.originChanges < 8));
+    if (self.requested || (cross && !eligible)
         || ((redirect || history) ? self.stopped : !documentAction)) {
         reply(WKNavigationActionPolicyCancel);
         return;
     }
+    // A provider reached by a single host redirect may submit to itself.
+    // Only a bounded sequence of local main-frame forms may return via GET to
+    // the initiating origin. No cross-site POST, inferred identity or replay.
+    if (self.returnOrigin && !self.provisional) {
+        WKSecurityOrigin *source = action.sourceFrame.securityOrigin;
+        if (navigation && !self.returnCommand && action.navigationType == WKNavigationTypeFormSubmitted
+            && action.sourceFrame.mainFrame && action.sourceFrame.webView == view
+            && [source.protocol isEqual:self.committed.scheme] && [source.host isEqual:self.committed.host]
+            && source.port == self.committed.port.integerValue && [action.request.HTTPMethod isEqual:@"POST"]
+            && web_origin(url, self.committed)) self.returnCommand = navigation;
+        else self.returnOrigin = nil;
+    }
     // The existing willNavigate callback can narrow, never expand, native policy.
     // At most one outstanding main-frame decision. No reentry into PHP.
-    self.pending = reply;
+    if (cross) {
+        WKNavigation *command = self.provisional;
+        __weak MyphpWebNavigation *weak = self;
+        self.pending = ^(WKNavigationActionPolicy policy) {
+            MyphpWebNavigation *owner = weak;
+            if (policy == WKNavigationActionPolicyAllow && command == owner.provisional
+                && !owner.stopped && (returning ? command == owner.returnCommand && web_origin(url, owner.returnOrigin)
+                                                : command == owner.redirectCommand)) {
+                owner.provisionalOrigin = url;
+                if (returning) owner.returnOrigin = nil;
+                else owner.originChanges++;
+                reply(policy);
+            } else reply(WKNavigationActionPolicyCancel);
+        };
+    } else self.pending = reply;
 #if TARGET_OS_IOS
     self.repost = repost;
 #endif
@@ -1077,6 +1342,8 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
         reply(WKNavigationResponsePolicyCancel);
         return;
     }
+    if (!response.forMainFrame && self.isolated && self.allowsCrossOriginFrames
+        && web_https(self.committed) && web_https(r.URL)) origin = r.URL;
     BOOL allow = web_response(r, response.canShowMIMEType, origin);
     WKNavigation *navigation = self.provisional;
 #if (__IPHONE_OS_VERSION_MAX_ALLOWED >= 270000) || (__MAC_OS_X_VERSION_MAX_ALLOWED >= 270000)
@@ -1089,6 +1356,11 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
         reply(WKNavigationResponsePolicyCancel);
         return;
     }
+#if TARGET_OS_IOS
+    if (response.forMainFrame && navigation && navigation == self.provisional) {
+        self.pdfResponse = allow && [r.MIMEType.lowercaseString isEqual:@"application/pdf"] ? navigation : nil;
+    }
+#endif
     if (!allow && response.forMainFrame) {
         // Cancellation can produce a second, generic interruption callback.
         [self retire:navigation];
@@ -1105,7 +1377,22 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
 }
 - (void)webView:(WKWebView *)view didCommitNavigation:(WKNavigation *)navigation {
     if (navigation && [self.retired containsObject:navigation]) return;
+    NSURL *back = nil;
+    NSUInteger remaining = 0;
+    if (navigation && navigation == self.redirectCommand && self.originChanges == 1
+        && self.entryOrigin && !web_origin(view.URL, self.entryOrigin)) {
+        back = self.entryOrigin;
+        remaining = MIN(3, MAX(1, self.formReturnLimit));
+    } else if (navigation && navigation == self.returnCommand && self.returnOrigin
+               && self.formsLeft > 1 && web_origin(view.URL, self.committed)) {
+        // Continue on the same provider after an intermediate form response.
+        // Never carry back the previous navigation object, request or body.
+        back = self.returnOrigin;
+        remaining = self.formsLeft - 1;
+    }
     [self endProvisional:navigation];
+    self.returnOrigin = back;
+    self.formsLeft = remaining;
     self.departing = nil;
     self.restoredItem = nil;
     if (navigation != self.revisit) self.revisit = nil;
@@ -1119,6 +1406,8 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
     self.active = navigation;
     self.committed = view.URL;
 #if TARGET_OS_IOS
+    self.showingPDF = navigation && self.pdfResponse == navigation;
+    self.pdfResponse = nil;
     if (navigation && navigation == self.swipeNavigation) [self revealHistoryPage];
     else [self cancelHistorySwipe];
     [self resetMedia];
@@ -1221,7 +1510,7 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
 - (void)observeValueForKeyPath:(NSString *)key ofObject:(id)object change:(NSDictionary *)change context:(void *)context {
 #if TARGET_OS_IOS
     if ([key isEqual:@"cameraCaptureState"] || [key isEqual:@"microphoneCaptureState"]) {
-        if (self.mediaPrompts && ![self canAskForMedia:object]) [self resetMedia];
+        if (self.mediaPrompts && ![self canUseSecureDocument:object]) [self resetMedia];
         else [self stopBlockedCapture];
         if (self.send) self.send(@[@"capture", @(self.mediaView.cameraCaptureState), @(self.mediaView.microphoneCaptureState)]);
         return;
@@ -1262,8 +1551,90 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
         self.send(@[@"state", @(view.loading), @(view.canGoBack), @(view.canGoForward)]);
     }
 }
+#if TARGET_OS_IOS
+- (void)closePopup {
+    self.popupContext = 0;
+    self.popupDeadline = 0;
+    MyphpWebPopup *popup = self.popup;
+    if (!popup) return;
+    self.popup = nil;
+    popup.owner = nil;
+    WKWebView *child = popup.mediaView;
+    if (@available(iOS 15.0, *)) [child pauseAllMediaPlaybackWithCompletionHandler:nil];
+    [popup detach:child];
+    [popup.panel dismissViewControllerAnimated:YES completion:nil];
+    popup.panel = nil;
+}
+- (int)popupContextForAddress:(NSString *)address {
+    WKWebView *view = self.mediaView;
+    if (self.popup || [self isKindOfClass:MyphpWebPopup.class] || ![self.address isEqual:address]
+        || ![self canUseSecureDocument:view] || self.committed.host.length > 32) return 0;
+    static int generation;
+    if (!self.popupContext) {
+        generation = generation == INT_MAX ? 1 : generation + 1;
+        self.popupContext = generation;
+    }
+    return self.popupContext;
+}
+- (BOOL)allowPopup:(int)context {
+    if (context <= 0 || context != self.popupContext || ![self canUseSecureDocument:self.mediaView]) return NO;
+    self.popupContext = 0;
+    self.popupDeadline = NSProcessInfo.processInfo.systemUptime + 20;
+    return YES;
+}
+- (BOOL)permitsPopup:(WKNavigationAction *)action inView:(WKWebView *)view {
+    if (!self.popupDeadline || self.popupDeadline <= NSProcessInfo.processInfo.systemUptime
+        || self.popup || action.targetFrame || action.navigationType != WKNavigationTypeOther
+        || action.shouldPerformDownload || ![action.request.HTTPMethod isEqual:@"GET"]
+        || !action.sourceFrame.mainFrame || action.sourceFrame.webView != view
+        || ![self canUseSecureDocument:view] || !web_origin(action.request.URL, self.committed)) return NO;
+    WKSecurityOrigin *source = action.sourceFrame.securityOrigin;
+    return [source.protocol isEqual:self.committed.scheme] && [source.host isEqual:self.committed.host]
+        && source.port == self.committed.port.integerValue;
+}
+#endif
 - (WKWebView *)webView:(WKWebView *)view createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
- forNavigationAction:(WKNavigationAction *)action windowFeatures:(WKWindowFeatures *)features { return nil; }
+ forNavigationAction:(WKNavigationAction *)action windowFeatures:(WKWindowFeatures *)features {
+#if TARGET_OS_IOS
+    UIViewController *root = view.window.rootViewController;
+    if (![self permitsPopup:action inView:view] || !root || root.presentedViewController
+        || configuration.websiteDataStore != view.configuration.websiteDataStore
+        || configuration.userContentController != view.configuration.userContentController) return nil;
+    self.popupDeadline = 0;
+    MyphpWebPopup *popup = [MyphpWebPopup new];
+    self.popup = popup;
+    popup.owner = self;
+    popup.isolated = YES;
+    popup.source = self.committed;
+    popup.committed = self.committed;
+    __weak MyphpWebPopup *weak = popup;
+    popup.send = ^(NSArray *event) {
+        if ([event[0] isEqual:@"policy"]) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                MyphpWebPopup *child = weak;
+                [child decide:[event[1] intValue] allow:child.owner && web_origin(child.candidate, child.source)];
+            });
+        } else if ([event[0] isEqual:@"gone"] || [event[0] isEqual:@"fail"]) {
+            dispatch_async(dispatch_get_main_queue(), ^{ [weak.owner closePopup]; });
+        }
+    };
+    // WebKit requires the supplied configuration for a real window.opener.
+    WKWebView *child = [[WKWebView alloc] initWithFrame:CGRectZero configuration:configuration];
+    [popup attach:child];
+    UIViewController *content = [UIViewController new];
+    content.view = child;
+    content.navigationItem.title = self.committed.host;
+    content.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc]
+        initWithBarButtonSystemItem:UIBarButtonSystemItemClose target:self action:@selector(closePopup)];
+    popup.panel = [[UINavigationController alloc] initWithRootViewController:content];
+    popup.panel.modalPresentationStyle = UIModalPresentationFormSheet;
+    popup.panel.presentationController.delegate = popup;
+    [root presentViewController:popup.panel animated:YES completion:nil];
+    return child;
+#else
+    return nil;
+#endif
+}
 - (void)webView:(WKWebView *)view didReceiveAuthenticationChallenge:(NSURLAuthenticationChallenge *)challenge
  completionHandler:(void (^)(NSURLSessionAuthChallengeDisposition, NSURLCredential *))reply {
     BOOL trust = [challenge.protectionSpace.authenticationMethod isEqualToString:NSURLAuthenticationMethodServerTrust];
@@ -1276,7 +1647,7 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
     int required = type == WKMediaCaptureTypeCamera ? 1 : type == WKMediaCaptureTypeMicrophone ? 2
         : type == WKMediaCaptureTypeCameraAndMicrophone ? 3 : 0;
     if (required && self.mediaDocument && (self.mediaPrompts & required) == required
-        && frame.mainFrame && frame.webView == view && [self canAskForMedia:view] && [self mediaDeclared:required]
+        && frame.mainFrame && frame.webView == view && [self canUseSecureDocument:view] && [self mediaDeclared:required]
         && [origin.protocol isEqual:self.committed.scheme] && [origin.host isEqual:self.committed.host]
         && origin.port == self.committed.port.integerValue && [frame.securityOrigin.protocol isEqual:origin.protocol]
         && [frame.securityOrigin.host isEqual:origin.host] && frame.securityOrigin.port == origin.port) {
@@ -1326,3 +1697,23 @@ static BOOL web_history_distance(CGFloat width, CGFloat inward, CGFloat vertical
  completionHandler:(void (^)(NSArray<NSURL *> *))reply { reply(nil); }
 #endif
 @end
+
+#if TARGET_OS_IOS
+@implementation MyphpWebPopup
+- (void)webViewDidClose:(WKWebView *)view {
+    if (view == self.mediaView) [self.owner closePopup];
+}
+- (void)presentationControllerDidDismiss:(UIPresentationController *)presentation {
+    [self.owner closePopup];
+}
+- (void)webView:(WKWebView *)view decidePolicyForNavigationAction:(WKNavigationAction *)action
+ decisionHandler:(void (^)(WKNavigationActionPolicy))reply {
+    if (!self.owner || !action.targetFrame.mainFrame || !web_origin(action.request.URL, self.source)
+        || action.shouldPerformDownload || action.navigationType == WKNavigationTypeBackForward) {
+        reply(WKNavigationActionPolicyCancel);
+        return;
+    }
+    [super webView:view decidePolicyForNavigationAction:action decisionHandler:reply];
+}
+@end
+#endif

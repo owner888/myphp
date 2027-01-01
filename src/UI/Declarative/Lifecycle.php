@@ -26,7 +26,6 @@ final class Lifecycle
     private array $tasks = [];
     private array $receivers = [];
     public ?VideoPresentation $video = null;
-    public ?PopoverKept $popover = null;
     private ?Theme $tintSource = null, $tinted = null;
     /** @var array<int, mixed> the values onChange() saw last, by its place among the view's */
     private array $seen = [];

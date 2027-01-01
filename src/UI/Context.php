@@ -22,6 +22,7 @@ final class Context
     use ContextTransfer;
     use ContextBase;
     use ContextMobile;
+    use ContextToolbar;
 
     public Node $root;
     /** @var Node[] */
@@ -2631,121 +2632,6 @@ final class Context
         return $n;
     }
 
-    /**
-     * A row of controls across the top of a window, as the reference implementation's Toolbar:
-     * buttons, toggles, segmented controls and menu buttons built by $fn,
-     * which take no face of their own until hovered.
-     */
-    public function toolbar(Closure $fn, ?float $padding = null, ?float $gap = null): Node
-    {
-        $t = $this->theme;
-        $rt = $this->runtime;
-        $padding ??= $t->space(1);
-        $gap ??= $t->space(1);
-        $n = $this->row($padding, $gap)->alignItems(Node::CENTER)->focusGroup(Node::HORIZONTAL)->role(Role::TOOLBAR); // one stop of Tab; Left and Right move inside
-        $this->toolbars++;
-        $fn();
-        // Controls that do not fit go, from the last, into a menu at the end: the room is the toolbar's last-frame width.
-        $cw = ($rt?->rectOf($n->id)[2] ?? INF) - (2 * $padding);
-        $items = $n->kids;
-        $moreW = $t->space(3) + (2 * $t->space(2.5));
-        $total = 0.0;
-        foreach ($items as $i => $k) {
-            Layout::measure($k);
-            $total += $k->mw + ($i > 0 ? $gap : 0);
-        }
-        $fits = count($items);
-        if ($total > ($cw + 0.5)) {
-            $room = $cw - $moreW - $gap;
-            $used = 0.0;
-            for ($fits = 0; $fits < count($items); $fits++) {
-                $w = $items[$fits]->mw + ($fits > 0 ? $gap : 0);
-                if (($used + $w) > ($room + 0.5)) {
-                    break;
-                }
-                $used += $w;
-            }
-        }
-        if ($fits < count($items)) {
-            $n->kids = array_slice($items, 0, $fits);
-            $overflow = array_slice($items, $fits);
-            $more = $this
-                ->key('more')
-                ->column(0, 0)
-                ->padding($t->space(1.5), $t->space(2.5))
-                ->radius($t->radius)
-                ->focusable()
-                ->center()
-                ->role(Role::MENU_BUTTON)
-                ->label($this->texts()->get('more'))
-                ->draw(static function (Painter $p, array $r) { // the reference implementation's chevrons: »
-                    $t = $p->theme();
-                    $list = $p->displayList();
-                    $d = $t->space(3);
-                    $x = $r[0] + (($r[2] - $d) / 2);
-                    $y = $r[1] + (($r[3] - $d) / 2);
-                    foreach ([0.2, 0.5] as $k) {
-                        $list->line(
-                            $x + ($d * $k),
-                            $y + ($d * 0.25),
-                            $x + ($d * ($k + 0.25)),
-                            $y + ($d * 0.5),
-                            $t->text,
-                            1.0,
-                            1.5,
-                        );
-                        $list->line(
-                            $x + ($d * ($k + 0.25)),
-                            $y + ($d * 0.5),
-                            $x + ($d * $k),
-                            $y + ($d * 0.75),
-                            $t->text,
-                            1.0,
-                            1.5,
-                        );
-                    }
-                });
-            $more->size($moreW, $t->space(3) + (2 * $t->space(1.5)));
-            if ($this->hovered($more)) {
-                $more->color = $t->surfaceHover;
-            }
-            $this->end();
-            $more->menu(function (\MyPHP\UI\Menu $m) use ($overflow, $rt): void { // choosing an item does what clicking the control does, a toggle checked as it is; a divider is a separator
-                foreach ($overflow as $k) {
-                    $label = $k->text ?? self::labelOf($k);
-                    if ($label === null) {
-                        $m->separator();
-                        continue;
-                    }
-                    $it = $m->item($label);
-                    if (in_array($k->role, [Role::TOGGLE_BUTTON, Role::CHECK_BOX, Role::SWITCH], true)) {
-                        $it->checked($k->checked === 2);
-                    }
-                    if ($it->chosen()) {
-                        $rt?->press($k->id);
-                    }
-                }
-            });
-        }
-        $this->toolbars--;
-        $this->end();
-        return $n;
-    }
-
-    /** The first text inside a composite control, for naming it in a menu. */
-    private static function labelOf(Node $n): ?string
-    {
-        foreach ($n->kids as $k) {
-            if ($k->text !== null && $k->text !== '') {
-                return $k->text;
-            }
-            if (($l = self::labelOf($k)) !== null) {
-                return $l;
-            }
-        }
-        return null;
-    }
-
     /** The modifier keys held (Key::SHIFT, CONTROL, OPTION, COMMAND), as of the last key, change of modifiers or pointer event. */
     public function modifiers(): int
     {
@@ -3588,6 +3474,7 @@ final class Context
         ?int $tint = null,
         ?string $identity = null,
         ?Closure $style = null,
+        bool $small = false,
     ): Node {
         $t = $this->theme;
         $accent = $tint ?? $t->accent;
@@ -3595,7 +3482,7 @@ final class Context
         $chosen = $sb['selected'] === $id;
         $sb['items'][] = $id;
         $sb['labels'][] = $label;
-        $touch = $t->controlHeight > 0;
+        $touch = $t->controlHeight > 0 && !$small;
         $iconSz = $touch ? 20 : 16;
         $pillColor = $t->dark ? 0xffffff : 0x000000;
         $n = $this

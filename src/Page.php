@@ -49,6 +49,8 @@ use RuntimeException;
  * not to intercept input or authorize actions. On isolated iOS WebKit,
  * blockedLink(string $url, bool $newWindow) reports an already refused
  * HTTPS link. Even scripted clicks can trigger it. Require user review.
+ * linkAction(string $url, string $action) reports a selected native iOS link menu command
+ * (open, new, background, copy or download). Check the destination and selected tab before acting.
  * downloadLink(string $url) reports a cancelled same-origin download link.
  * downloadExported(string $result, ...$details) reports saved, deferred, cancel or fail on iOS.
  * A saved export also supplies a generated basename and byte count, never a destination path.
@@ -100,6 +102,7 @@ final class Page
         'focus',
         'mouseDown',
         'blockedLink',
+        'linkAction',
         'downloadLink',
         'downloadExported',
         'securityChanged',
@@ -265,6 +268,11 @@ final class Page
                         allowsFileUploads: $o->allowsFileUploads,
                         swipeNavigation: $o->swipeNavigation,
                         swipeNavigationHost: $o->swipeNavigationHost,
+                        allowsCrossOriginRedirects: $o->allowsCrossOriginRedirects,
+                        allowsFormReturn: $o->allowsFormReturn,
+                        formReturnLimit: $o->formReturnLimit,
+                        allowsCrossOriginFrames: $o->allowsCrossOriginFrames,
+                        allowsSameOriginDownloadRedirects: $o->allowsSameOriginDownloadRedirects,
                     );
                 } catch (\Throwable $error) {
                     $this->session?->detach();
@@ -1161,11 +1169,39 @@ final class Page
         }
     }
 
+    /** Small viewport JPEG for a confirmed visible isolated iOS page, or null. Treat as sensitive. */
+    public function viewportThumbnail(string $confirmedURL): ?string
+    {
+        return !$this->destroyed && $this->web instanceof Platform\iOS\Page
+            ? $this->web->viewportThumbnail($confirmedURL)
+            : null;
+    }
+
+    /** Visible main-frame reading text for the confirmed isolated iOS page, or [] when unavailable.
+     * @return list<string> Untrusted plain text, never markup. */
+    public function articleParagraphs(string $confirmedURL): array
+    {
+        return (
+            !$this->destroyed && $this->web instanceof Platform\iOS\Page
+                ? $this->web->articleParagraphs($confirmedURL)
+                : []
+        );
+    }
+
+    /** Explicit iOS Files export of a live inline PDF. Fetches a fresh copy; see downloadExported. */
+    public function downloadCurrentPDF(string $confirmedURL): void
+    {
+        if (!$this->web instanceof Platform\iOS\Page || $this->destroyed) {
+            throw new Platform\Unsupported('An isolated iOS PDF document is required');
+        }
+        $this->web->downloadCurrentPDF($confirmedURL);
+    }
+
     /**
      * Downloads $url, an HTTP or HTTPS address, with the page's own session (its profile, cookies and proxy), as a
      * click on Save Link in its context menu does: 'willDownload' then asks where to save it and 'downloadProgress'
      * follows it. For a button of the app's that saves what the page shows, as a PDF. Throws when the page has no
-     * 'willDownload' listener, or is closing. On isolated iOS WebKit, use only to confirm the current downloadLink
+     * 'willDownload' listener, or is closing. On isolated iOS WebKit, use only to confirm the current downloadLink or download menu selection
      * after an explicit user action. Files handles export; downloadExported reports the result instead.
      */
     public function downloadURL(string $url): void
@@ -1266,6 +1302,20 @@ final class Page
         $this->web->evaluate('window.__myphp && window.__myphp.stopFind()');
     }
 
+    /** Snapshot the committed HTTPS page's certificate chain, leaf first, on isolated iOS 18+ WebKit.
+     * Subject summaries are display text, validity dates are Unix seconds, fingerprints uppercase hex.
+     * Empty if unavailable or unsupported. Not a trust decision; never use this to bypass TLS checks.
+     * @return list<array{subject:string,sha256:string,notBefore:int,notAfter:int}>
+     */
+    public function certificateChain(): array
+    {
+        return (
+            !$this->destroyed && $this->untrusted && $this->web instanceof Platform\iOS\Page
+                ? $this->web->certificateChain()
+                : []
+        );
+    }
+
     /** Isolated iOS WebKit: current document's camera and microphone prompt preferences.
      * Null when unavailable. Neither choice grants access.
      * @return array{context:int,camera:bool,microphone:bool}|null
@@ -1287,6 +1337,55 @@ final class Page
             && $this->untrusted
             && $this->web instanceof Platform\iOS\Page
             && $this->web->setMediaCapturePrompts($context, $camera, $microphone)
+        );
+    }
+
+    /** Document token for an explicit popup choice on an isolated, secure iOS 27+ page. Zero if unavailable. */
+    public function popupContext(): int
+    {
+        return !$this->destroyed && $this->untrusted && $this->web instanceof Platform\iOS\Page
+            ? $this->web->popupContext()
+            : 0;
+    }
+
+    /** After user approval only: one same-origin window.open GET with a live opener, within 20 seconds. */
+    public function allowNextSameOriginPopup(int $context): bool
+    {
+        return (
+            !$this->destroyed
+            && $this->untrusted
+            && $this->web instanceof Platform\iOS\Page
+            && $this->web->allowNextSameOriginPopup($context)
+        );
+    }
+
+    /**
+     * Replace this isolated iOS view's exact HTTPS host preferences for future main-frame loads.
+     * @param array<string, 'desktop'|'mobile'> $modes Up to 64 lowercase DNS names. Omit a host for WebKit's default.
+     */
+    public function setWebsiteContentModes(array $modes): bool
+    {
+        return (
+            !$this->destroyed
+            && $this->untrusted
+            && $this->web instanceof Platform\iOS\Page
+            && $this->web->setWebsiteContentModes($modes)
+        );
+    }
+
+    /** Isolated iOS: opt into a host-owned HTTPS link menu with localized labels. Selection only emits linkAction. */
+    public function setLinkMenu(
+        string $open,
+        string $newTab,
+        string $background,
+        string $copy,
+        ?string $download = null,
+    ): bool {
+        return (
+            !$this->destroyed
+            && $this->untrusted
+            && $this->web instanceof Platform\iOS\Page
+            && $this->web->setLinkMenu($open, $newTab, $background, $copy, $download)
         );
     }
 
@@ -1913,6 +2012,7 @@ final class Page
             $w->onFavicon = fn(string $url, string $png) => $this->emit('faviconChanged', $url, $png);
             $w->onSecurity = fn(string $url, bool $secure) => $this->emit('securityChanged', $url, $secure);
             $w->onBlockedLink = fn(string $url, bool $new) => $this->emit('blockedLink', $url, $new);
+            $w->onLinkAction = fn(string $url, string $action) => $this->emit('linkAction', $url, $action);
             $w->onDownloadLink = fn(string $url) => $this->emit('downloadLink', $url);
             $w->onDownloadProgress = fn(DownloadProgress $progress) => $this->emit('downloadProgress', $progress);
             $w->onExport = fn(string $result, ...$details) => $this->emit('downloadExported', $result, ...$details);

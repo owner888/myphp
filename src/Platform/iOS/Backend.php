@@ -81,6 +81,86 @@ final class Backend implements Platform\Backend
         PhoneHost::$deadline = $at;
     }
 
+    private static ?Closure $connect = null;
+    private static ?Closure $resign = null;
+    private static ?Closure $openURL = null;
+
+    public static function windows(Closure $connect, Closure $resign, Closure $openURL): void
+    {
+        if (self::$connect || Window::connected()) {
+            throw new \LogicException('Register a single iOS window factory before creating windows');
+        }
+        self::$connect = $connect;
+        self::$resign = $resign;
+        self::$openURL = $openURL;
+        iOS::ffi()->myphp_ios_signal();
+    }
+
+    /** Preserve the originating scene across a deferred action. Never retarget a stale action. */
+    public static function deferred(Closure $action): Closure
+    {
+        $id = iOS::ffi()->myphp_ios_current_scene();
+        if (!$id || ($id > 0 && self::$connect === null)) {
+            return $action;
+        }
+        return static function () use ($id, $action): void {
+            $f = iOS::ffi();
+            $before = $f->myphp_ios_current_scene();
+            try {
+                $f->myphp_ios_select_scene($id);
+                $action();
+            } finally {
+                $f->myphp_ios_select_scene($before);
+            }
+        };
+    }
+
+    private function scenes(mixed $f, mixed $urlBuf): void
+    {
+        $slots = [];
+        for ($id = 0; ($id = $f->myphp_ios_next_scene($id)) > 0;) {
+            $slots[$id] = true;
+        }
+        if (self::$connect !== null) {
+            foreach (array_diff_key(Window::connected(), $slots) as $id => $gone) {
+                if ($id < 0) {
+                    continue; // Sheet surfaces leave with their owner, not via scene callbacks.
+                }
+                $f->myphp_ios_select_scene(0);
+                (self::$resign)($id);
+                $gone->close();
+            }
+        }
+        foreach ($slots as $id => $_) {
+            $f->myphp_ios_select_scene($id);
+            if (!Window::instance() && self::$connect !== null) {
+                (self::$connect)($id, $f->myphp_ios_scene_session(), $f->myphp_ios_scene_request());
+            }
+            $window = Window::instance();
+            $window?->pollEvents();
+            $window?->pollSheet();
+            if (self::$resign && $f->myphp_ios_scene_resigned()) {
+                (self::$resign)($id);
+            }
+            if (!Window::instance() && $f->myphp_ios_multiple_scenes()) {
+                continue; // Startup may still be preparing its first window.
+            }
+            while ($f->myphp_ios_poll_open_url($f->cast('char*', \FFI::addr($urlBuf)), 512) > 0) {
+                $url = \FFI::string($urlBuf);
+                if ($url !== '') {
+                    if (self::$openURL) {
+                        (self::$openURL)($id, $url);
+                    } else {
+                        $this->h->openURLs([$url]);
+                    }
+                }
+            }
+        }
+        if (self::$connect) {
+            $f->myphp_ios_select_scene(0);
+        }
+    }
+
     public function step(): void
     {
         if (!$this->readyCalled) {
@@ -95,18 +175,9 @@ final class Backend implements Platform\Backend
             \MyPHP\Native\PhoneMedia::drain();
         }
 
-        // Poll native touch events
-        Window::instance()?->pollEvents();
-
-        // Poll external deep link URLs and notification clicks
-        $f = \MyPHP\Native\iOS::ffi();
+        $f = iOS::ffi();
         $urlBuf = $this->urlBuf ??= $f->new('char[512]');
-        while ($f->myphp_ios_poll_open_url($f->cast('char*', \FFI::addr($urlBuf)), 512) > 0) {
-            $urlStr = \FFI::string($urlBuf);
-            if ($urlStr !== '') {
-                $this->h->openURLs([$urlStr]);
-            }
-        }
+        $this->scenes($f, $urlBuf);
         while ($f->myphp_ios_poll_notification_click($f->cast('char*', \FFI::addr($urlBuf)), 256) > 0) {
             $id = \FFI::string($urlBuf);
             if ($id !== '') {
@@ -115,11 +186,6 @@ final class Backend implements Platform\Backend
         }
         if ($f->myphp_ios_poll_locale_changed() > 0) {
             $this->h->localeChanged();
-        }
-        if ($f->myphp_ios_poll_memory_warning() > 0) {
-            \MyPHP\UI\Declarative\AsyncImage::clearCache();
-            gc_collect_cycles();
-            gc_mem_caches();
         }
         if ($f->myphp_ios_poll_network_changed() > 0 && $this->network !== null && $this->network->watching) {
             $this->h->networkChanged($this->network->status());
@@ -131,7 +197,26 @@ final class Backend implements Platform\Backend
         while (($msg = $f->myphp_ios_poll_page_event(\FFI::addr($pageId), \FFI::addr($native))) !== null) {
             $msgStr = \FFI::string($msg);
             $f->myphp_ios_free_web_message($msg);
-            Page::dispatch((int) $pageId->cdata, (bool) $native->cdata, $msgStr);
+            $owner = Page::owner((int) $pageId->cdata);
+            $before = $f->myphp_ios_current_scene();
+            if (self::$connect || $owner < 0) {
+                $f->myphp_ios_select_scene($owner);
+            }
+            try {
+                Page::dispatch((int) $pageId->cdata, (bool) $native->cdata, $msgStr);
+            } finally {
+                if (self::$connect || $owner < 0) {
+                    $f->myphp_ios_select_scene($before);
+                }
+            }
+        }
+
+        // Apply queued page interactions before an observer decides what to release.
+        if ($f->myphp_ios_poll_memory_warning() > 0) {
+            \MyPHP\UI\Declarative\AsyncImage::clearCache();
+            \MyPHP\App::memoryPressureChanged(\MyPHP\MemoryPressure::Warning);
+            gc_collect_cycles();
+            gc_mem_caches();
         }
 
         while (($generation = $f->myphp_ios_poll_activity()) > 0) {
@@ -149,7 +234,17 @@ final class Backend implements Platform\Backend
 
     private function present(int $frameMs): void
     {
-        Window::instance()?->onFrame();
+        $f = iOS::ffi();
+        $before = self::$connect ? 0 : $f->myphp_ios_current_scene();
+        try {
+            foreach (Window::connected() as $id => $window) {
+                if ($f->myphp_ios_select_scene($id)) {
+                    $window->onFrame();
+                }
+            }
+        } finally {
+            $f->myphp_ios_select_scene($before);
+        }
     }
 
     public function app(): Platform\AppController

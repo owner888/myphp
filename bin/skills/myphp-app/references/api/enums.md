@@ -1,6 +1,6 @@
 # Global enums
 
-Generated for MyPHP 2.3.22. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
+Generated for MyPHP 2.4.0. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
 
 - `Alignment`: topLeading, top, topTrailing, leading, center, trailing, bottomLeading, bottom, bottomTrailing
 - `AnnotationPosition`: automatic, top, bottom, leading, trailing
@@ -61,6 +61,7 @@ Generated for MyPHP 2.3.22. Do not edit generated declarations. `D\` = `MyPHP\UI
 - `TruncationMode`: head, middle, tail
 - `UnitCurve`: linear, easeIn, easeOut, easeInOut
 - `UnitPoint`: top, center, bottom, leading, trailing, topLeading, topTrailing, bottomLeading, bottomTrailing
+- `UserInterfaceSizeClass`: compact, regular
 - `VerticalAlignment`: top, center, bottom, firstTextBaseline, lastTextBaseline
 - `Visibility`: automatic, visible, hidden
 - `Weight`: ultraLight, thin, light, regular, medium, semibold, bold, heavy, black

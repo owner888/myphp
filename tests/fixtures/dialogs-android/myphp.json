@@ -1,0 +1,6 @@
+{
+    "name": "DialogAudit",
+    "identifier": "com.example.myphp.dialogaudit",
+    "version": "1.0.0",
+    "entry": "main.php"
+}

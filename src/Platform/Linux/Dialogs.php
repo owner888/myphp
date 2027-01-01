@@ -118,7 +118,7 @@ final class Dialogs implements Platform\Dialogs
     public function message(MessageOptions $o, array $buttons, int $cancel): MessageResult
     {
         $f = Gtk::ffi();
-        $dlg = self::dialog($o->parent, $o->type, $o->message !== '' ? $o->message : $o->title, $o->detail);
+        $dlg = self::dialog(self::parent($o->parent), $o->type, $o->message !== '' ? $o->message : $o->title, $o->detail);
         if ($o->title !== '') {
             $f->gtk_window_set_title($dlg, $o->title);
         }
@@ -227,19 +227,19 @@ final class Dialogs implements Platform\Dialogs
     {
         $f = Gtk::ffi();
         $t = L10n::in(App::locale());
-        $dlg = self::dialog($window, 'question', $prompt, $detail);
+        $dlg = self::dialog(self::parent($window), 'question', $prompt, $detail);
         $f->gtk_dialog_add_button($dlg, '_' . $t->get('cancel'), self::RESPONSE_CANCEL);
         $f->gtk_dialog_add_button($dlg, '_' . $t->get('ok'), self::RESPONSE_OK);
         $f->gtk_dialog_set_default_response($dlg, self::RESPONSE_OK);
         return $dlg;
     }
 
-    /** A GtkMessageDialog of no buttons, modal to $parent's window. */
-    private static function dialog(?\MyPHP\Window $parent, string $type, string $message, string $detail): CData
+    /** @internal A buttonless GtkMessageDialog, modal to the parent GtkWindow. */
+    public static function dialog(?CData $parent, string $type, string $message, string $detail): CData
     {
         $f = Gtk::ffi();
         $dlg = $f->gtk_message_dialog_new(
-            self::parent($parent),
+            $parent,
             self::MODAL | self::DESTROY_WITH_PARENT,
             self::TYPES[$type] ?? 4,
             0,

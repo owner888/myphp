@@ -17,17 +17,31 @@ foreach (['Android' => $android, 'iOS' => $ios] as $platform => $launcher) {
     $backend = (string) file_get_contents("$root/src/Platform/$platform/Backend.php");
     $dialogs = (string) file_get_contents("$root/src/Platform/$platform/Dialogs.php");
     $host = (string) file_get_contents("$root/src/Platform/$platform/Window.php");
+    preg_match('/public function close\(\): void\s*\{(.*?)^    \}/ms', $host, $close);
+    $body = $close[1] ?? '';
+    $retired = $platform === 'Android'
+        ? preg_match('/if \(\$this->owner === null\) \{\s*\$this->sheet\?->dismiss\(\);\s*self::\$instance = null;'
+            . '\s*\} else \{\s*\$this->destroySurface\(\);\s*\}/', $body)
+        : str_contains($body, 'unset(self::$instances[$this->scene]);');
     check(
-        preg_match('/public function close\(\): void\s*\{\s*\$this->cancelLongPress\(\);\s*self::\$instance = null;\s*\$this->frame = null;\s*\$this->w->closed\(\);/', $host) === 1,
-        "$platform: closing a native-only window acknowledges quit, not a recursive quit",
+        $retired && str_contains($body, '$this->cancelLongPress();')
+        && preg_match('/\$this->frame = null;\s*\$this->w->closed\(\);/', $body)
+        && !str_contains($body, '::quit('),
+        "$platform: closing a native-only window retires the right host and acknowledges quit without recursion",
     );
     check(
-        !str_contains($launcher, 'pthread_create') && !str_contains($launcher, 'pthread_detach')
-        && str_contains($launcher, 'phone_started()') && str_contains($backend, 'PhoneHost::start(')
-        && !str_contains($backend, 'while ($this->running)') && !str_contains($backend, 'usleep('),
+        !str_contains($launcher, 'pthread_create')
+        && !str_contains($launcher, 'pthread_detach')
+        && str_contains($launcher, 'phone_started()')
+        && str_contains($backend, 'PhoneHost::start(')
+        && !str_contains($backend, 'while ($this->running)')
+        && !str_contains($backend, 'usleep('),
         "$platform: one Embed request, no worker or polling loop",
     );
-    check(!str_contains($dialogs, '->step(') && str_contains($dialogs, 'RunLoop::await('), "$platform: dialog waits suspend, not reenter");
+    check(
+        !str_contains($dialogs, '->step(') && str_contains($dialogs, 'RunLoop::await('),
+        "$platform: dialog waits suspend, not reenter",
+    );
 }
 $decoder = (string) file_get_contents("$root/src/Platform/Android/launcher/image_decoder.c");
 check(!str_contains($decoder, 'pthread_create') && str_contains($decoder, 'submit_decode(job)'), 'Android: no thread per image');
@@ -94,7 +108,11 @@ try {
     $page = new \ReflectionClass(Page::class)->newInstanceWithoutConstructor();
     new \ReflectionProperty(AndroidWindow::class, 'mainPage')->setValue($host, $page);
     $host->onBack();
-    same('backgroundTask', new \ReflectionFunction($later->getValue()[1])->getName(), 'WebView root Back does not quit');
+    same(
+        'backgroundTask',
+        new \ReflectionFunction($later->getValue()[1])->getName(),
+        'WebView root Back does not quit',
+    );
 } finally {
     $later->setValue(null, $savedLater);
 }
@@ -107,35 +125,57 @@ check(
     'Android: root Back has a complete PHP → C → Java background bridge',
 );
 check(
-    str_contains($android, "atomic_store(&g_php_stopping, 1);\n    JNIEnv *env = get_jni_env();\n    php_embed_shutdown();\n    finish_php_process(env);")
+    str_contains(
+        $android,
+        "atomic_store(&g_php_stopping, 1);\n    JNIEnv *env = get_jni_env();\n    php_embed_shutdown();\n    finish_php_process(env);",
+    )
     && str_contains($android, 'if (atomic_load(&g_php_stopping)) return;')
-    && preg_match('/public static void finishActivity\(\).*?finishAndRemoveTask\(\);.*?finally.*?killProcess\(/s', $activity) === 1,
+    && preg_match(
+        '/public static void finishActivity\(\).*?finishAndRemoveTask\(\);.*?finally.*?killProcess\(/s',
+        $activity,
+    ) === 1,
     'Android: Embed shutdown blocks another init, then the UI thread removes the task and ends the process',
 );
 
 check(
-    preg_match('/get_jni_env\(void\).*?EG\(current_fiber_context\) != EG\(main_fiber_context\).*?return NULL;.*?->GetEnv/s', $android) === 1,
+    preg_match(
+        '/get_jni_env\(void\).*?EG\(current_fiber_context\) != EG\(main_fiber_context\).*?return NULL;.*?->GetEnv/s',
+        $android,
+    ) === 1,
     'Android: raw FFI rejects the wrong stack before calling ART',
 );
 
 foreach (['shapeText' => 'NewString', 'rasterizeGlyph' => 'NewIntArray'] as $method => $allocation) {
     check(
-        preg_match('/clear_jni_exception\(env, "pending before ' . $method . '"\);\s+[^\n]+->' . $allocation
-            . '\(env, [^\n]+\);\s+if \(clear_jni_exception/', $android) === 1
+        preg_match(
+            '/clear_jni_exception\(env, "pending before '
+            . $method
+            . '"\);\s+[^\n]+->'
+            . $allocation
+            . '\(env, [^\n]+\);\s+if \(clear_jni_exception/',
+            $android,
+        ) === 1
         && str_contains($android, 'if (clear_jni_exception(env, "in ' . $method . '")'),
         "Android: $method checks JNI exceptions at entry, after allocation and after the Java call",
     );
 }
-check(str_contains($android, "->ExceptionDescribe(env);\n    (*env)->ExceptionClear(env);"), 'Android: JNI exceptions leave diagnostics before being cleared');
+check(
+    str_contains($android, "->ExceptionDescribe(env);\n    (*env)->ExceptionClear(env);"),
+    'Android: JNI exceptions leave diagnostics before being cleared',
+);
 
 $fixture = __DIR__ . '/fixtures/android-stack-probe';
 require_once "$fixture/src/ProbeState.php";
 $state = new \ProbeState();
 $view = Content::file("$fixture/view.php", $state)->view;
-$probe = new Headless(static function (\MyPHP\UI\Context $c) use ($view): void {
-    $view($c);
-    $c->toasts();
-}, 390, 600);
+$probe = new Headless(
+    static function (\MyPHP\UI\Context $c) use ($view): void {
+        $view($c);
+        $c->toasts();
+    },
+    390,
+    600,
+);
 $probe->frame();
 check($probe->byText('中文 中文  ! ข  😀') !== null, 'Android probe renders a mixed-script row');
 $probe->clickText('192');

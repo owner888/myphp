@@ -187,9 +187,15 @@ $view = fn() => TabView(selection: $app->tab)(
 The same code is a tab bar on a phone, a capsule of the tabs' titles
 centered at the top on an iPad held upright (iPadOS 26's), and a sidebar
 on an iPad on its side or on the Mac, as SwiftUI's `TabView` adapts;
-A sheet
-is a phone's from the bottom (with its detents), and on an iPad a page
-sheet centered over the dimmed window.
+[Sheets](ui/dialog.md#iphone-and-ipad) on iPhone and iPad use UIKit.
+A default iPad sheet can be centered, whereas explicit detents can
+place it near the bottom. Use the presented view's available space.
+[Android sheets](ui/dialog.md#android) use an Activity-owned dialog.
+A bottom sheet follows the finger, settles at a detent and shares vertical
+drags with its scrolling content. No app gesture handler is needed.
+[Popovers](ui/popover.md) can adapt to sheets in compact windows;
+[full-screen covers](ui/dialog.md#full-screen-tasks) occupy the host window.
+Repackage mobile apps for the new launchers.
 
 Each tab keeps its pages' history as another shows.
 
@@ -216,12 +222,41 @@ and embedded WebViews again. Retain the page in state; do not open it again
 on resize. Reserve `GeometryReader` for custom content such as form rows,
 not for selecting a standard navigation layout.
 
-Android's Back button and gesture go one step at a time: a field with
+On Android, a native [alert or confirmation](ui/alert-dialog.md#android)
+handles Back in its own window. In the app window, Back goes one step at a time: a field with
 the keyboard loses the focus; else a dialog, sheet, popover or menu
 closes (what Escape closes); else the navigation stack shown goes back a page.
 At the first page, Back moves the task to the background, like Home. Reopening
 it resumes the same app state if Android has kept the process alive. An
 explicit `App::quit()` still ends the app; the next launch is a cold start.
+
+On iOS, `ShareLink($item)` in a view or menu presents UIKit activities, not a clipboard fallback. For a custom action, `MyPHP\Native\iOS::share($item)` reports presentation, not delivery. Share only intended public web links or plain text.
+
+On iOS call `$page->downloadCurrentPDF($confirmedURL)` only on explicit Save for the current isolated HTTPS PDF. This is a new same-address GET with PDF MIME required, not a cached byte copy. Observe `downloadExported` for the Files outcome.
+
+On iOS `$page->print()` requests the system print panel for a visible, trusted isolated HTTPS page. Call only from an explicit user action. An unavailable panel throws; presentation is not print completion.
+
+On iOS `$page->articleParagraphs($confirmedURL)` returns a bounded list of untrusted plain strings for an explicit reading action on the active isolated HTTPS document. Expect `[]` on refusal or unsuitable content. Render verbatim, never as HTML or commands.
+
+From an app task, `$page->viewportThumbnail($confirmedHTTPSURL)` returns a small JPEG of the upper visible viewport of a secure isolated iOS page, or null. Check page identity again before presenting. Never retain private snapshots. Rebuild the matching launcher.
+
+On iOS, current-frame `keyboardShortcut` registrations can also use Command with digits, brackets or `-`, `=`, `+`, and Shift-Command with an ASCII letter. Editing A/C/V/X/Z remains with the responder. System shortcuts may win. Repackage the launcher and PHP together.
+
+On iPadOS 13.4+ the Metal surface routes indirect pointer hover and continuous or discrete scroll gestures. Set `UIApplicationSupportsIndirectInputEvents` to `true` in `ios.infoPlist` for distinct pointer events. Existing scroll containers handle deltas. WebKit owns input in web regions. Rebuild with the matching launcher.
+
+Use `dropDestination(for: new \MyPHP\Transfer\DropOptions([\MyPHP\Transfer\Format::URI_LIST, \MyPHP\Transfer\Format::TEXT]), action: ...)` on a visible native iOS control. One copy only: HTTP(S) URL or a UTF-8 plain text provider up to 16 KiB. No file paths, HTML, drag source, hover feedback or privileged meaning. Review before use. Rebuild the launcher and PHP together.
+
+On iOS, a declarative dialog or menu on top temporarily excludes the underlying WKWebView from the accessibility traversal. Keep action labels and values meaningful; test dismissal and focus with VoiceOver. Rebuild the launcher.
+
+On iPad, opt into UIKit scenes with `UIApplicationSceneManifest` in `ios.infoPlist` (enable `UIApplicationSupportsMultipleScenes`, retain the Default MyphpSceneDelegate application configuration). After startup preparation, call `MyPHP\Native\iOS::windows(connect:, resign:, openURL:)` once. Connect receives an integer connection ID and the UIKit session identifier; synchronously construct one declarative `Window` per connection. Resign receives the connection ID, and openURL receives that ID and an untrusted string. Release state on `closed`, not on resign. To allow later connections, install an `App::onWindowAllClosed()` listener. `iOS::openWindow()` requests activation from the active scene, not proof of creation. Use independent state, keep long-lived tasks bound to explicit windows and recheck ownership after suspension. Repackage with the matching launcher.
+
+`MyPHP\Native\iOS::openWindow(bin2hex(random_bytes(16)))` can correlate a new scene. Check the third connect argument against a short-lived, single-use pending ticket (empty for ordinary connections); never trust it alone or place document data in the activity. `$view->moveTo($window)` can transfer a settled, isolated iPad WKWebView including history, not a new load. Require compatible page/session policies. Keep the original tab until success.
+
+An isolated iPad address load now also captures the outgoing history entry’s geometry before WebKit starts loading. This helps an immediate Back that would otherwise land at the top. Restore only on a live matching entry with automatic restoration, not from the URL alone.
+
+On iPad use `draggable(value: $object)` without public data and `dropDestination(for: YourClass::class, action: ...)` for a long-press transfer to another connected window. Keep the object stable until delivery. No URL or bytes are exported. The receiver must check ownership, eligibility and whether to move the underlying resource.
+
+On isolated iOS 18+ WebKit, `Page::certificateChain()` returns display metadata for the committed HTTPS chain, leaf first (`subject`, `sha256` uppercase hex, `notBefore` / `notAfter` Unix seconds). Empty means unavailable, including a cached page without a trust object. Inspect after load, discard on navigation and never use it to grant a TLS exception.
 
 ## Embedded WKWebView on iOS and iPadOS
 
@@ -282,7 +317,9 @@ Embed fixture can follow the flag. On a 27.x simulator, explicitly prefix
 the command with `MYPHP_TEST_WEBKIT_SDK=260000` to exercise reduced SDK
 capabilities instead. This is not an OS 26 test. This lane omits the 27-only permission
 probe. With the native SDK on 26 it includes TLS rejection and accepts
-an explicit `--example-https` for a scriptless public HTTPS test.
+an explicit `--example-https` for a scriptless public HTTPS test. Set
+`MYPHP_TEST_WEBKIT_SYSTEM_LOCATION=1` with the native SDK to link the
+opt-in into the simulator Embed fixture only.
 
 The iOS 26 test adapter also checks the launcher’s request lifecycle
 on two loopback ports. It requires a pending command and the native
@@ -300,6 +337,18 @@ disables site scripts in the entire view, including frames, so sites
 cannot invoke JavaScript geolocation. Interactive sites can break. Never
 evaluate page-supplied code: host evaluation remains privileged. For
 `standard`, the default allows scripts with native permission denials.
+
+On iOS 26 only, a browser can set the Boolean
+`ios.infoPlist.MyPHPWebKitSystemLocationOnIOS26` to `true` and repackage.
+With SDK 26+ and **no** app location declarations, background location or
+current grant, `system-location` permits website JavaScript. Location
+decisions belong to WebKit and the OS, not a site delegate. This is not
+a grant or a guarantee of a denial callback. A location request remained
+pending for 12 seconds on the 26.0 simulator, with a missing usage description
+diagnostic and no grant. Sites that wait for a position may stall. If you
+need to prevent such requests, use `scriptless` instead. Camera and
+microphone prompts, related popups and form returns still require standard
+mode. Never substitute a trusted view when a load is refused.
 
 On isolated iOS pages `blockedLink` passes `(string $url, bool $newWindow)`
 for a cancelled external HTTPS anchor or a new target. Scripts can trigger
@@ -337,9 +386,12 @@ HTTPS download anchor. Ask the user first. Only after confirmation call
 `$page->downloadURL($url)` once with that exact URL. WebKit downloads
 into temporary storage and UIKit asks where to export a copy.
 `downloadExported` reports `saved`, `deferred`, `cancel` or `fail`. Only a 200
-response with known size 1 byte to 256 MiB, no content encoding, no
-redirects, and PDF, PNG, JPEG, plain text, ZIP or octet-stream MIME is
-eligible. No arbitrary URL fetch or automatic opening.
+response with known size 1 byte to 256 MiB, no content encoding,
+and PDF, PNG, JPEG, plain text, ZIP or octet-stream MIME is eligible.
+By default redirects are refused. `PageOptions` can opt into
+`allowsSameOriginDownloadRedirects: true` for up to three same-origin
+HTTPS GET hops on a fresh export. Redirected downloads cannot pause or
+resume. No arbitrary URL fetch or automatic opening.
 
 To keep website data across launches on iOS 17+, pass an explicit
 `MyPHP\Session::newSession('work')` to isolated `PageOptions`. The name
@@ -373,7 +425,7 @@ the user before `$page->removeWebsiteDataRecord($displayName)`. It
 returns false for an absent group. A group can include related hosts.
 Other tabs can write new data. Neither method returns cookie values.
 
-For an isolated iOS page, `mediaCapturePrompts()` returns null unless
+For an isolated standard-mode iOS page, `mediaCapturePrompts()` returns null unless
 a secure scripted page is eligible and both `NSCameraUsageDescription`
 and `NSMicrophoneUsageDescription` are present. Otherwise it returns
 `context`, `camera` and `microphone`. Only after the user chooses Ask,
@@ -396,6 +448,13 @@ Resume on that same page with `$page->resumeDownload($progress->id)`.
 A byte-range server with a strong ETag is required. Changed files,
 ignored ranges and mismatched suffixes fail rather than restart.
 Ordinary pauses end when the page closes.
+
+A WebKit export fails after 30 seconds without a response, accepted
+redirect or measurable progress during active network work. This does
+not limit the total download time, a paused checkpoint or the Files
+sheet. No automatic retry or saved receipt follows a timeout.
+If WebKit progress lags, the host can also count staged partial bytes.
+This neither makes an ordinary transfer resumable nor confirms a save.
 
 The isolated iOS export limit is **256 MiB of declared payload across
 live transfers in this process**, including paused downloads and pending
@@ -465,9 +524,9 @@ Both simulator lanes also run a standalone loopback check for identical
 requests and redirects. The system may copy native request properties
 onto reload. Do not use a request property as proof of a new app command.
 
-**Scripted isolated `loadURL()` requires iOS/iPadOS 27+ and SDK 27+.**
-On iOS 26 with SDK 26+ isolated HTTPS requires an explicitly scriptless
-view. Unsupported combinations report `didFailLoad` (`-1002`) before
+**Standard isolated `loadURL()` requires iOS/iPadOS 27+ and SDK 27+.**
+On iOS 26 with SDK 26+, use an explicitly scriptless view unless the
+host opts into `system-location` as described above. Unsupported combinations report `didFailLoad` (`-1002`) before
 issuing a request and keep the current document reloadable. For other
 systems use only fixed, base-less `loadHTML()` with restrictive CSP and
 native resource rules. Do not
@@ -777,9 +836,11 @@ Android too (only the font differs, Roboto there):
 |---|---|
 | `TabView` | the tab bar floating over the bottom, a capsule of glass, icons over labels, the chosen one in the accent; `tabBarMinimizeBehavior(.onScrollDown)` shrinks it; `Tab(role: .search)`, `Tab(role: .prominent)`; over five tabs the first four and a More tab listing the rest, `TabSection` groups them |
 | `NavigationStack` | the bar across the top, clear, the way back a chevron in a circle of glass, a swipe from the start edge; `toolbar()` a capsule of glass at its end; large titles |
-| `.sheet` | a panel rising from the bottom, a grabber over it; `presentationDetents` for two stages; a stack or a list inside fills it to its edges on the elevated gray, moving as one piece as it is dragged |
-| `.confirmationDialog` | choices rising from the bottom with one-device-pixel separators and a separate Cancel ([labels and localization](ui/alert-dialog.md#confirmation-dialog)) |
-| `.alert` | UIKit's alert |
+| `.sheet` | [UIKit presentation](ui/dialog.md#iphone-and-ipad) with system and custom detents on iPhone and iPad; [Activity-owned dialog](ui/dialog.md#android) on Android |
+| `.fullScreenCover` | [Full-screen task](ui/dialog.md#full-screen-tasks) in the presenting scene or Activity |
+| `.popover` | [Adaptive presentation](ui/popover.md) from the visible source |
+| `.confirmationDialog` | [UIKit action sheet](ui/alert-dialog.md#iphone-and-ipad) anchored to the modifier on iPhone and iPad; [system AlertDialog](ui/alert-dialog.md#android) with buttons or a list on Android |
+| `.alert` | UIKit alert on iPhone and iPad; system `AlertDialog` on Android |
 | `Form`, `ListView` of `Section`s | an inset grouped list, as Settings: rows 52 high in rounded groups |
 | `Menu` in a toolbar | its icon alone, its menu opening at the toolbar's capsule, grown from its corner with a spring, the check before the items, groups with headers and lines |
 | `.swipeActions`, `.refreshable`, `.contextMenu` | Mail's swipe, pull to refresh, the long-press menu over the blurred window |

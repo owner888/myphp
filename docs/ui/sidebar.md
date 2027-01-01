@@ -1,5 +1,7 @@
 # Sidebar
 
+
+Implicit tablet sidebar toolbar symbols follow the scaled footnote base. Let the toolbar handle spacing and overflow; explicit fonts still win.
 A `NavigationSplitView` is a sidebar beside the view it chooses, as Notes'
 and Mail's, and SwiftUI's on the Mac: its sidebar a `ListView` with a
 `selection:`, its detail what the selection shows. A button by the window's
@@ -24,6 +26,8 @@ groups, their headers muted. It is for a sidebar of the app's data; an
 app's top-level pages are a `TabView(.sidebarAdaptable)` ([tabs](tabs.md)),
 which a phone shows as its tab bar.
 
+Declare one split and selection. In a custom declarative view's `build`, `$env->horizontalSizeClass` and `$env->verticalSizeClass` are `UserInterfaceSizeClass::compact` or `::regular` on touch windows and `null` on desktop. These are per-window MyPHP layout metrics, not a query of UIKit traits. If companion controls need to follow the split, use `$env->navigationSplitViewCollapsed()` (a MyPHP extension), not a device check or tab-bar placement. It reports stack layout, **not** whether the user hid a column.
+
 On a compact touch screen (where a `TabView`
 puts its tabs at the bottom), it collapses as SwiftUI's does on an iPhone:
 the sidebar fills the screen as a `NavigationStack`'s root, under its
@@ -39,7 +43,7 @@ One visibility binding keeps the user's choice through rotation. Try
 show both columns. Shrink a touch window with a selection, go Back, then
 widen again: no item should reopen on its own.
 
-Keep secondary actions in a `Menu` when the toolbar is crowded. On a touch stack, Back keeps its 44 pt target and the inline title leaves 8 pt clear on each side. The title truncates before Back shrinks.
+Keep related secondary actions in a `Menu`. The [toolbar](toolbar.md#fitting-the-available-width) moves actions that do not fit into More. On a touch stack, Back keeps its 44 pt target and the inline title leaves 8 pt clear on each side. The title truncates before Back shrinks.
 
 On iPad, use a `Button` for repeatable toolbar actions. Consecutive taps inside one enabled button stay with that button. Leave the title and empty space free for window gestures. Do not fire an action on touch-down or replay a cancelled tap.
 
@@ -51,6 +55,10 @@ detail; an ordinary button runs its own action. Keep the selection nullable
 for Back. Don't hide the detail navigation bar on touch solely because the
 sidebar preference is open: the current stack may be showing only the detail.
 For a long list of data, keep using `ListView($items, id:, selection:)`.
+
+A tagged `Label` or `Text` in a regular tablet split keeps its 44 pt minimum by default. For a denser source list, opt in per row with `->controlSize(ControlSize::small)->frame(height: 36)`. Small rows use 16 pt icons and desktop insets. Set the title font separately; check adjacent taps and scrolling on a touch screen. This does not size a compact navigation stack.
+
+In a regular tablet split, an explicit `toolbar` on the sidebar `ListView` appears next to the sidebar toggle, above the fixed top inset. Do not repeat those actions in the detail unless both columns need them. Keep detail navigation available in a compact stack.
 
 ## Sidebar-first desktop chrome
 

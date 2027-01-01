@@ -40,6 +40,9 @@ use MyPHP\UI\{Cursor, Image, Key, TextInputRange, TextInputTraits, TextState};
  */
 final class Window implements Platform\Window
 {
+    use Platform\DesktopPresentations;
+
+    private ?OwnedSheet $ownedSheet = null;
     private const WS_OVERLAPPEDWINDOW = 0x00CF0000, WS_POPUP = 0x80000000, WS_CLIPCHILDREN = 0x02000000;
     private const
         WS_THICKFRAME = 0x00040000,
@@ -107,6 +110,7 @@ final class Window implements Platform\Window
     private bool $minimized = false;
     private ?\Closure $frame = null;
     private ?\Closure $afterPresent = null;
+    private ?AlertPresenter $alerts = null;
     private bool $transparent = false;
     /** The material behind the content (WindowOptions::$vibrancy), '' for none; whether the window has no redirection bitmap, which a material behind the content needs, made so as it was made with one on a Windows that draws backdrops. */
     private string $vibrancy = '';
@@ -245,12 +249,15 @@ final class Window implements Platform\Window
         switch ($m) {
             case Win32::WM_CLOSE:
                 if ($this->w->shouldClose()) {
-                    $u->DestroyWindow($this->hwnd);
+                    $this->close();
                 }
                 return 0;
             case Win32::WM_DESTROY:
                 DragDrop::revoke($this);
                 $this->dead = true;
+                $this->closePresentations();
+                $this->ownedSheet?->end();
+                $this->alerts = null;
                 $this->b->menus()->dropOwner($this->menuOwner); // the bar itself goes with the window
                 $this->d3d?->release();
                 $this->d3d = null;
@@ -927,6 +934,7 @@ final class Window implements Platform\Window
         } finally {
             $this->rendering = false;
         }
+        $this->syncPresentations();
         if ($this->again) {
             $this->again = false;
             $this->requestFrame(1, $this->repaintOnly);
@@ -1078,6 +1086,11 @@ final class Window implements Platform\Window
     {
         $this->frame = $frame;
         $this->afterPresent = $afterPresent;
+        if (!$this->panel && $this->w->flyoutState() === null) {
+            $this->w->runtime->nativeDialogs = true;
+            $this->w->runtime->nativeSheets = true;
+            $this->alerts = new AlertPresenter($this->hwnd, $this->w->runtime);
+        }
         $this->transparent = $o->transparent;
         $text = App::text();
         $this->d3d = new D3d();
@@ -1184,20 +1197,58 @@ final class Window implements Platform\Window
         $this->d3d = null;
     }
 
+    /** @internal */
+    public function hostSheet(Platform\DesktopSheet $sheet): void
+    {
+        $this->hostedSheet = $sheet;
+        $this->ownedSheet = new OwnedSheet($this->w->parent()->nativeHandle(), $this->hwnd);
+        if ($this->hmenu !== null) {
+            $this->installMenu(null);
+        }
+        $this->setMinimizable(false);
+    }
+
+    /** @internal */
+    public function fitSheet(int $width, int $height, bool $locked): void
+    {
+        $this->setClosable(!$locked);
+        $this->ownedSheet->fit($width, $height);
+    }
+
+    /** @internal */
+    public function presentSheet(): bool
+    {
+        $shown = $this->ownedSheet->present();
+        if ($shown) {
+            $this->requestFrame();
+        }
+        return $shown;
+    }
+
     public function show(): void
     {
         $u = Win32::user32();
         $u->ShowWindow($this->hwnd, $this->minimized ? self::SW_RESTORE : self::SW_SHOW);
         $u->SetForegroundWindow($this->hwnd);
+        if ($this->w->runtime?->dialog?->shown || $this->w->runtime?->sheet?->shown) {
+            $this->requestFrame();
+        }
     }
 
     public function showInactive(): void
     {
         Win32::user32()->ShowWindow($this->hwnd, self::SW_SHOWNA);
+        if ($this->w->runtime?->dialog?->shown || $this->w->runtime?->sheet?->shown) {
+            $this->requestFrame();
+        }
     }
 
     public function hide(): void
     {
+        if ($this->dead) {
+            return; // Hiding all windows may already have dismissed this owned sheet.
+        }
+        $this->closePresentations();
         Win32::user32()->ShowWindow($this->hwnd, self::SW_HIDE);
     }
 
@@ -1205,6 +1256,8 @@ final class Window implements Platform\Window
     public function close(): void
     {
         if (!$this->dead) {
+            $this->closePresentations();
+            $this->ownedSheet?->end();
             Win32::user32()->DestroyWindow($this->hwnd);
         }
     }
@@ -1330,7 +1383,7 @@ final class Window implements Platform\Window
     /** Whether the window shows the application menu in its menu bar: flyouts and panels show none. */
     public function hasAppMenu(): bool
     {
-        return $this->w->flyoutState() === null && !$this->panel;
+        return $this->hostedSheet === null && $this->w->flyoutState() === null && !$this->panel;
     }
 
     /** Shows $m as the window's menu bar, none for null: the old one destroyed, its items forgotten. */

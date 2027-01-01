@@ -64,6 +64,18 @@ $added = [
     'icloud.and.arrow.up.fill',
     'largecircle.fill.circle',
     'note.text',
+    'arrow.left',
+    'chevron.backward',
+    'chevron.forward',
+    'ellipsis.circle',
+    'line.3.horizontal.decrease.circle',
+    'link',
+    'person',
+    'photo.stack',
+    'slider.horizontal.3',
+    'square.and.arrow.up',
+    'star',
+    'tablecells',
 ];
 $empty = [];
 foreach ($added as $name) {

@@ -24,10 +24,32 @@ final class iOS
     public static function isolatedURLMode(): ?string
     {
         return match (self::ffi()->myphp_ios_isolated_url_mode()) {
+            3 => 'system-location',
             2 => 'standard',
             1 => 'scriptless',
             default => null,
         };
+    }
+
+    /** Present a system activity sheet. True means presented, not shared. */
+    public static function share(string $item): bool
+    {
+        return $item !== '' && !str_contains($item, "\0") && self::ffi()->myphp_ios_share($item) === 1;
+    }
+
+    /** Install after startup preparation. Connect receives a transient id, UIKit session identifier and untrusted request ticket and builds one Window synchronously. */
+    public static function windows(\Closure $connect, \Closure $resign, \Closure $openURL): void
+    {
+        \MyPHP\Platform\iOS\Backend::windows($connect, $resign, $openURL);
+    }
+
+    /** Request a new UIKit session. A request is not a connection. */
+    public static function openWindow(string $ticket = ''): bool
+    {
+        if ($ticket !== '' && !preg_match('/\A[a-f0-9]{32}\z/', $ticket)) {
+            throw new \InvalidArgumentException('Use a random 16-byte lowercase hex window ticket');
+        }
+        return self::ffi()->myphp_ios_open_scene($ticket) === 1;
     }
 
     public static function ffi(): FFI
@@ -65,6 +87,17 @@ final class iOS
             int myphp_ios_location_undeclared_and_ungranted(void);
             int myphp_ios_get_device_idiom(void);
             void myphp_ios_get_safe_insets(float *top, float *bottom, float *left, float *right);
+            void myphp_ios_attach_page(int page_id, int token);
+            int myphp_ios_next_scene(int after);
+            int myphp_ios_current_scene(void);
+            int myphp_ios_select_scene(int token);
+            int myphp_ios_scene_active(void);
+            const char *myphp_ios_scene_session(void);
+            int myphp_ios_scene_resigned(void);
+            int myphp_ios_multiple_scenes(void);
+            int myphp_ios_open_scene(const char *ticket);
+            const char *myphp_ios_scene_request(void);
+            int myphp_ios_move_page(int page_id, int from, int to);
             void* myphp_ios_get_view(void);
             void myphp_ios_request_render(void);
             int myphp_ios_take_needs_render(void);
@@ -76,7 +109,17 @@ int myphp_ios_poll_memory_warning(void);
             void myphp_ios_haptic_feedback(int style);
             void myphp_ios_show_message(const char *title, const char *message, const char **buttons, int button_count, const unsigned char *destructive, int cancel, int preferred, int callback_id);
             int myphp_ios_get_dialog_result(int callback_id);
+            int myphp_ios_present_dialog(const char *json, double x, double y, double w, double h);
+            void myphp_ios_move_dialog(double x, double y, double w, double h);
+            int myphp_ios_dialog_answer(void);
+            void myphp_ios_end_dialog(int scene);
+            int myphp_ios_create_sheet(const char *kind);
+            int myphp_ios_sheet_compact(int horizontal);
+            void myphp_ios_configure_sheet(const char *json);
+            int myphp_ios_sheet_dismissed(void);
+            void myphp_ios_end_sheet(int token);
             void myphp_ios_command_letters(const char *letters);
+            void myphp_ios_drop_regions(const char *regions, int revision);
             int myphp_ios_prompt(int token, const char *title, const char *detail, const char *value, const char *ok, const char *cancel);
             int myphp_ios_prompt_state(int token);
             const char *myphp_ios_prompt_text(int token);
@@ -97,6 +140,7 @@ int myphp_ios_poll_memory_warning(void);
             void myphp_ios_access_update(const char *json);
             int myphp_ios_poll_access_on(void);
             int myphp_ios_poll_access_action(MyphpAccessAction *out);
+            int myphp_ios_share(const char *item);
             char *myphp_ios_clipboard_get_text(void);
             void myphp_ios_clipboard_set_text(const char *text);
             uint8_t *myphp_ios_clipboard_get_image(int *out_len);
@@ -142,11 +186,21 @@ int myphp_ios_poll_memory_warning(void);
             void myphp_ios_make_web_view_transparent(int page_id);
             void myphp_ios_create_scriptless_page(int page_id);
             void myphp_ios_enable_file_uploads(int page_id);
+            int myphp_ios_popup_context(int page_id, const char *url);
+            int myphp_ios_allow_popup(int page_id, int context);
+            void myphp_ios_content_modes(int page_id, const char *modes);
+            void myphp_ios_link_download_label(int page_id, const char *label);
+            void myphp_ios_link_menu(int page_id, const char *open, const char *new_tab, const char *background, const char *copy);
             void myphp_ios_repost_prompt(int page_id, const char *message, const char *cancel, const char *send);
+            int myphp_ios_thumbnail(int page_id, const char *target, int call_id);
+            int myphp_ios_article(int page_id, const char *target, int call_id);
+            int myphp_ios_print(int page_id, const char *target);
+            void myphp_ios_save_pdf(int page_id, const char *target);
             void myphp_ios_export_download(int page_id, const char *target);
             int myphp_ios_cancel_download(int page_id, int identifier);
             int myphp_ios_control_download(int page_id, int identifier, int resume);
             int myphp_ios_defer_download(int page_id, int identifier);
+            char *myphp_ios_certificate_chain(int page_id, const char *address);
             int myphp_ios_media_context(int page_id, const char *address, int *policy);
             int myphp_ios_change_media(int page_id, int context, int policy);
             void myphp_ios_stop_capture(int page_id, int kind);
@@ -161,6 +215,11 @@ int myphp_ios_poll_memory_warning(void);
             void myphp_ios_resolve_navigation(int page_id, int ticket, int allow, const char *replacement);
             void myphp_ios_enable_history_swipes(int page_id);
             void myphp_ios_show_history_hosts(int page_id);
+            void myphp_ios_allow_cross_redirects(int page_id);
+            void myphp_ios_allow_form_return(int page_id);
+            void myphp_ios_form_return_limit(int page_id, int limit);
+            void myphp_ios_allow_cross_frames(int page_id);
+            void myphp_ios_allow_download_redirects(int page_id);
             void myphp_ios_navigate(int page_id, int action);
             void myphp_ios_favicon_requests(int page_id, int enabled);
             void myphp_ios_set_page_zoom(int page_id, double factor);

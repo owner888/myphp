@@ -30,7 +30,7 @@ App::whenReady(static function () use ($window): void {
             untrusted: true,
             devTools: DevTools::Disabled,
             contentRules: [$root],
-            allowsContentJavaScript: $mode === 'standard',
+            allowsContentJavaScript: $mode !== 'scriptless',
         ),
     ));
     $view->native()->place([0, 0, 900, 700], null, 700);
@@ -81,6 +81,15 @@ App::whenReady(static function () use ($window): void {
             || $page->canGoForward()
         ) {
             throw new RuntimeException('HTTPS navigation failed; WebKit code ' . ($state->failure ?? 'none'));
+        }
+        $chain = $page->certificateChain();
+        if (
+            !$chain
+            || !str_contains($chain[0]['subject'], 'example.com')
+            || !preg_match('/^[0-9A-F]{64}$/D', $chain[0]['sha256'])
+            || $chain[0]['notBefore'] >= $chain[0]['notAfter']
+        ) {
+            throw new RuntimeException('Expected the committed certificate and its validity interval');
         }
         if (!$host->fixture_example_https($view->native()->page->id)) {
             throw new RuntimeException('Committed WebKit security, store or certificate check failed');

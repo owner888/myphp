@@ -73,6 +73,18 @@ final class Backend implements Platform\Backend
         while ($f->myphp_read_event(FFI::addr($ev)) > 0) {
             $win = Window::instance();
             try {
+                if ($ev->type === Android::EVENT_MODAL) {
+                    $win?->modalEvent($ev);
+                    continue;
+                }
+                if ($ev->modal && match ($ev->type) {
+                    Android::EVENT_TOUCH, Android::EVENT_MAGNIFY, Android::EVENT_KEY, Android::EVENT_BACK, Android::EVENT_ACCESS,
+                    Android::EVENT_IME_COMMIT, Android::EVENT_IME_COMPOSE, Android::EVENT_IME_DELETE,
+                    Android::EVENT_DIALOG_RESULT => true,
+                    default => false,
+                }) {
+                    $win = $win?->modalWindow($ev->modal);
+                }
                 switch ($ev->type) {
                     case Android::EVENT_SURFACE_CREATED:
                         $win?->initEgl();
@@ -137,7 +149,11 @@ final class Backend implements Platform\Backend
                         );
                         break;
                     case Android::EVENT_DIALOG_RESULT:
-                        Dialogs::onDialogResult((int) $ev->width, (int) $ev->action);
+                        if ($ev->width < 0) {
+                            $win?->onViewDialogResult((int) $ev->width, (int) $ev->action);
+                        } else {
+                            Dialogs::onDialogResult((int) $ev->width, (int) $ev->action);
+                        }
                         break;
                     case Android::EVENT_BACK:
                         $win?->onBack();
@@ -226,7 +242,8 @@ final class Backend implements Platform\Backend
 
     public function focusedWindow(): ?\MyPHP\Window
     {
-        return Window::instance()?->w;
+        $owner = Window::instance();
+        return ($owner?->modalWindow() ?? $owner)?->w;
     }
 
     public function doubleClickInterval(): float

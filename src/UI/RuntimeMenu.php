@@ -72,6 +72,12 @@ trait RuntimeMenu
     private ?Node $recordCell = null;
     private ?int $recordColor = null;
 
+    /** @internal Toolbar metadata is needed only while a button menu opens or answers. */
+    public function buildingButtonMenu(): bool
+    {
+        return ($this->menuAsked !== 0 && $this->menuButton) || ($this->menuChosen !== 0 && $this->menuChosenButton);
+    }
+
     private function initMenus(): void
     {
         $this->popupMenu = fn(array $items, float $x, float $y, bool $rtl, Closure $chosen) => null;
@@ -399,6 +405,7 @@ trait RuntimeMenu
         if (($d = $this->drawnMenu) !== null && ($d->built !== $this->frameNumber || $d->pass !== $this->pass)) {
             $this->drawnMenu = null; // the node whose menu it is was not built: the menu goes with it
         }
+        $this->menuChosen = 0; // Never replay a choice later if its menu vanished during this frame.
         $id = $this->menuAsked;
         if ($id === 0) {
             return;
@@ -433,8 +440,11 @@ trait RuntimeMenu
         if (!$this->touch) {
             self::symbolIcons($p['items']);
         } // a phone's own menu draws them (Context::touchMenu)
+        // The window wires the reply into each item. The reply must not retain that same item tree.
+        $items = $p['items'];
+        unset($p['items']);
         ($this->popupMenu)(
-            $p['items'],
+            $items,
             $p['x'] * $this->frameZoom,
             $p['y'] * $this->frameZoom,
             $p['rtl'],
@@ -443,7 +453,7 @@ trait RuntimeMenu
         ); // in the window's points; the menu button it is the menu of, if one
     }
 
-    /** The item $choice (from 1) chosen from menu $p: the next frame reports it to its function, or the text does the editing command. @param array{id: int, button: bool, items: list<NativeItem>, labels: list<string>, commands: ?list<string>, x: float, y: float, text: int} $p */
+    /** The item $choice (from 1) chosen from menu $p: the next frame reports it to its function, or the text does the editing command. @param array{id: int, button: bool, labels: list<string>, commands: ?list<string>, x: float, y: float, text: int} $p */
     private function menuChosen(array $p, int $choice): void
     {
         if ($choice < 1 || $choice > count($p['labels'])) {

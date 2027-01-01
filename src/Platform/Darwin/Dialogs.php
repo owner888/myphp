@@ -65,7 +65,7 @@ final class Dialogs implements Platform\Dialogs
     }
 
     /** Shows a panel or alert as the parent's sheet, or app-modal, and returns its response. */
-    private static function run($panel, ?Window $parent): int
+    private static function run($panel, ?Window $parent, int $returnButton = -1): int
     {
         if ($parent === null) {
             return ObjC::msg('l:', $panel, 'runModal');
@@ -84,6 +84,13 @@ final class Dialogs implements Platform\Dialogs
                 \MyPHP\RunLoop::completed();
             }),
         );
+        // AppKit can clear the key on attachment while still reporting a defaultButtonCell.
+        // Like SwiftUI, bind Return on the attached button, never on a destructive action.
+        if ($returnButton >= 0) {
+            $items = ObjC::msg('p:', $panel, 'buttons');
+            $button = ObjC::msg('p:L', $items, 'objectAtIndex:', $returnButton);
+            ObjC::msg('v:p', $button, 'setKeyEquivalent:', ObjC::str("\r"));
+        }
         \MyPHP\RunLoop::await(function () use (&$response) {
             return $response !== null;
         }); // by reference: an arrow function would keep the null it was made with
@@ -169,10 +176,10 @@ final class Dialogs implements Platform\Dialogs
      * @internal an NSAlert of $buttons, retained: Return activates
      * $default's (none for -1), no other a key of its own, as Escape is
      * runAlert's; $destructive's are set apart, on macOS 11 and later
-     *. @param string[] $buttons @param int[] $destructive
+     * @param string[] $buttons @param int[] $destructive
      */
     public static function alert(
-        string $type,
+        ?string $type,
         string $message,
         string $detail,
         array $buttons,
@@ -180,7 +187,9 @@ final class Dialogs implements Platform\Dialogs
         array $destructive = [],
     ): mixed {
         $alert = ObjC::msg('p:', ObjC::alloc('NSAlert'), 'init');
-        ObjC::msg('v:l', $alert, 'setAlertStyle:', self::STYLE[$type] ?? 1);
+        if ($type !== null) {
+            ObjC::msg('v:l', $alert, 'setAlertStyle:', self::STYLE[$type] ?? 1);
+        }
         ObjC::msg('v:p', $alert, 'setMessageText:', ObjC::str($message));
         if ($detail !== '') {
             ObjC::msg('v:p', $alert, 'setInformativeText:', ObjC::str($detail));
@@ -199,6 +208,12 @@ final class Dialogs implements Platform\Dialogs
             }
         }
         return $alert;
+    }
+
+    /** @internal A declarative sheet always has a parent. Only the presenting Fiber waits. */
+    public static function sheet(mixed $alert, Window $parent, int $default): int
+    {
+        return self::run($alert, $parent, $default) - self::FIRST_BUTTON;
     }
 
     /** Runs $alert as run() does, Escape and Cmd+. activating its button $cancel (none for -1), also when it is the default, which takes Return as its key. */

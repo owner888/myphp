@@ -95,7 +95,7 @@ static void load(WKWebView *view, Responses *nav, NSURL *url, NSURL *expected, N
     }
     NSLog(@"%@ hops %@ commit %d finish %d fail %d", url.path, [policy componentsJoinedByString:@","], commits, finishes, failures);
     check(loading && !view.loading && !nav.pending && !nav.provisional, @"navigation settled");
-    check([policy isEqual:hops], @"only same-origin hops can reach the host");
+    check([policy isEqual:hops], @"only eligible hops reach the host");
     check(expected ? (commits == 1 && finishes == 1 && !failures) : (!commits && !finishes && failures == 1),
           @"exactly one terminal result");
     if (download) {
@@ -211,6 +211,11 @@ int main(int argc, char **argv) { @autoreleasepool {
     [nav reload:view fromOrigin:NO];
     until(^BOOL{ return reloads && !view.loading && !nav.pending; }, @"reload veto settled");
     check(reloads == 1 && [view.URL isEqual:same], @"no new commit on veto");
+    nav.allowsCrossOriginRedirects = YES;
+    load(view, nav, [a URLByAppendingPathComponent:@"away-veto"], nil, @[@"/vetoed"]);
+    load(view, nav, [a URLByAppendingPathComponent:@"cross"], [b URLByAppendingPathComponent:@"other"],
+         @[@"/turn", @"/other"]);
+    load(view, nav, [b URLByAppendingPathComponent:@"return"], [a URLByAppendingPathComponent:@"old"], @[@"/old"]);
     [nav detach:view];
     return 0;
 } }

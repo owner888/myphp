@@ -48,6 +48,8 @@ what a double click or Enter on them does, as SwiftUI's
 
 ## Styles and rows
 
+On touch windows, a `ListView` of explicit rows with `->listStyle(ListStyle::plain)` uses full-width sections without inset cards. Add `->scrollContentBackground(Visibility::hidden)` to reveal your own background. Hiding the scroll background alone keeps automatic grouped cards.
+
 `->listStyle(ListStyle::plain)` is a list of rows with separators, a
 phone's plain table; `automatic` is the platform's (an inset grouped list
 of sections on a phone). `->alternatingRowBackgrounds()` stripes the rows,

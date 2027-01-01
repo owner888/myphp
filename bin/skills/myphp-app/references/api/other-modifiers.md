@@ -1,6 +1,6 @@
 # other-modifiers
 
-Generated for MyPHP 2.3.22. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
+Generated for MyPHP 2.4.0. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
 
 ## View modifiers (`src/UI/Declarative/View.php`)
 - `public function accessibilityHidden(bool $hidden = true): static;`
@@ -29,7 +29,7 @@ Generated for MyPHP 2.3.22. Do not edit generated declarations. `D\` = `MyPHP\UI
 - `public function fileExporter( bool &$isPresented, string $document = '', string $defaultFilename = 'untitled.txt', ?Closure $onCompletion = null, ): static;` — Opens the system save/export dialog when $isPresented is true, as SwiftUI's fileExporter.
 - `public function fileImporter( bool &$isPresented, array $allowedContentTypes = [], bool $allowsMultipleSelection = false, ?Closure $onCompletion = null, ): static;` — Opens the system file picker while $isPresented and calls $onCompletion(array $paths), as SwiftUI's fileImporter. @param list<\MyPHP\FileFilter> $allowedContentTypes
 - `public function findNavigator(bool &$isPresented, string &$text, int $matches = 0, int &$current = 0): static;`
-- `public function fullScreenCover(bool &$isPresented, Closure $content): static;` — A full-screen modal cover while $isPresented, as SwiftUI's fullScreenCover.
+- `public function fullScreenCover(bool &$isPresented, Closure $content): static;` — Presents a full-screen mobile task. On desktop this MyPHP extension fills the current window.
 - `public function gesture(\WindowDragGesture|DragGesture|MagnifyGesture|RotateGesture $gesture): static;` — A gesture of the view's: DragGesture(), MagnifyGesture(), RotateGesture(), or WindowDragGesture().
 - `public function glassEffect(\MyPHP\UI\Material $material, \Color|ColorValue|null $tint = null): static;` — A material behind the view, as SwiftUI's glassEffect: the Glass plugin's Glass (Liquid Glass), Blur or ScrollEdge, with $tint, a color of the theme, over a Glass.
 - `public function grayscale(float $amount): static;` — Draws the view in grays, as SwiftUI's grayscale: any $amount above 0 takes all its color away.

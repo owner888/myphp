@@ -52,15 +52,66 @@ All five platforms collect `resources/` and `myphp.json`'s listed resources usin
 
 iOS PHP streams use the system `getaddrinfo` resolver for IPv4 and IPv6. Rebuild the app with the updated Embed runtime for the device or simulator; PHP hot reload cannot fix an older binary. See [mobile builds](docs/mobile.md#building-and-running).
 
-Do not use content-rule compilation as proof of geolocation denial: iOS 26 isolated HTTPS stays scriptless. On iOS and iPadOS, [isolated WebKit previews](docs/mobile.md#embedded-wkwebview-on-ios-and-ipados) have no app bridge and use separate temporary stores by default. Pass the same `Session::newEphemeralSession()` in isolated `PageOptions` to share temporary website data until the last page closes. For opt-in persistence, isolated views can use `Session::newSession($name)` on iOS 17+. Close all session pages before `clearData(SiteData::ALL)`; scripted and scriptless stores are separate. On isolated pages, `websiteDataRecords()` and `removeWebsiteDataRecord()` manage DNS groups in the current store without revealing cookie values. They refuse custom permission and popup handlers. Eligible isolated iOS pages may use `mediaCapturePrompts()` and `setMediaCapturePrompts()` for user-selected camera/microphone Block or Ask, never a direct grant. A `downloadLink` offer requires explicit user confirmation before `downloadURL()` can stage an eligible same-origin file for UIKit export. `downloadProgress` and `cancelDownload()` track and stop the live transfer; up to 256 MiB of declared payload can be active in total; POST resubmissions require `setFormResubmissionPrompt()` and explicit confirmation; eligible byte-range responses support same-page `pauseDownload()` and `resumeDownload()`; `deferDownload()` can keep one explicitly approved checkpoint in a named store for a fresh offer within 24 hours; opted-in iOS 26+ apps can request continued processing for an admitted response over 32 MiB; without a grant only brief UIKit time is available and Files waits for foreground revalidation; `downloadExported` provides the generated name and verified size on success, not the destination. `allowsFileUploads: true` explicitly enables the Files picker for secure main-frame inputs on isolated iOS pages. The isolated page's `mouseDown` event reports a touch beginning, not a completed tap. For `didFailLoad`, check `LoadError::$domain` together with `getCode()`; do not treat a code as portable across engines. Scripted isolated HTTPS requires iOS and SDK 27+. On 26 with SDK 26+, use `PageOptions(untrusted: true, allowsContentJavaScript: false)` for static HTTPS sites. Site scripts cannot run; host evaluation remains privileged. Pass compiled WebKit lists in `PageOptions(contentRules:)` for first-load filtering. Keep restrictive CSP for bundled HTML: navigation policy alone does not filter subresources. Stopping a pending reload keeps the committed document; links in base-less isolated HTML are blocked synchronously. If the content process ends, an explicit reload can reissue committed base-less HTML in the same view. Repackage with the matching launcher; external browsing is not qualified.
+On iOS, `ShareLink($item)` in a view or menu presents UIKit activities, not a clipboard fallback. For a custom action, `MyPHP\Native\iOS::share($item)` reports presentation, not delivery. Share only intended public web links or plain text.
 
-iPad [toolbar buttons](docs/ui/sidebar.md) accept consecutive taps without reserving the surrounding title bar. Repackage the iOS launcher together with the PHP sources.
+On iOS call `$page->downloadCurrentPDF($confirmedURL)` only on explicit Save for the current isolated HTTPS PDF. This is a new same-address GET with PDF MIME required, not a cached byte copy. Observe `downloadExported` for the Files outcome.
+
+On iOS `$page->print()` requests the system print panel for a visible, trusted isolated HTTPS page. Call only from an explicit user action. An unavailable panel throws; presentation is not print completion.
+
+On iOS `$page->articleParagraphs($confirmedURL)` returns a bounded list of untrusted plain strings for an explicit reading action on the active isolated HTTPS document. Expect `[]` on refusal or unsuitable content. Render verbatim, never as HTML or commands.
+
+From an app task, `$page->viewportThumbnail($confirmedHTTPSURL)` returns a small JPEG of the upper visible viewport of a secure isolated iOS page, or null. Check page identity again before presenting. Never retain private snapshots. Rebuild the matching launcher.
+
+On iOS, current-frame `keyboardShortcut` registrations can also use Command with digits, brackets or `-`, `=`, `+`, and Shift-Command with an ASCII letter. Editing A/C/V/X/Z remains with the responder. System shortcuts may win. Repackage the launcher and PHP together.
+
+On iPadOS 13.4+ the Metal surface routes indirect pointer hover and continuous or discrete scroll gestures. Set `UIApplicationSupportsIndirectInputEvents` to `true` in `ios.infoPlist` for distinct pointer events. Existing scroll containers handle deltas. WebKit owns input in web regions. Rebuild with the matching launcher.
+
+Use `dropDestination(for: new \MyPHP\Transfer\DropOptions([\MyPHP\Transfer\Format::URI_LIST, \MyPHP\Transfer\Format::TEXT]), action: ...)` on a visible native iOS control. One copy only: HTTP(S) URL or a UTF-8 plain text provider up to 16 KiB. No file paths, HTML, drag source, hover feedback or privileged meaning. Review before use. Rebuild the launcher and PHP together.
+
+On iOS, a declarative dialog or menu on top temporarily excludes the underlying WKWebView from the accessibility traversal. Keep action labels and values meaningful; test dismissal and focus with VoiceOver. Rebuild the launcher.
+
+On iPad, opt into UIKit scenes with `UIApplicationSceneManifest` in `ios.infoPlist` (enable `UIApplicationSupportsMultipleScenes`, retain the Default MyphpSceneDelegate application configuration). After startup preparation, call `MyPHP\Native\iOS::windows(connect:, resign:, openURL:)` once. Connect receives an integer connection ID and the UIKit session identifier; synchronously construct one declarative `Window` per connection. Resign receives the connection ID, and openURL receives that ID and an untrusted string. Release state on `closed`, not on resign. To allow later connections, install an `App::onWindowAllClosed()` listener. `iOS::openWindow()` requests activation from the active scene, not proof of creation. Use independent state, keep long-lived tasks bound to explicit windows and recheck ownership after suspension. Repackage with the matching launcher.
+
+`MyPHP\Native\iOS::openWindow(bin2hex(random_bytes(16)))` can correlate a new scene. Check the third connect argument against a short-lived, single-use pending ticket (empty for ordinary connections); never trust it alone or place document data in the activity. `$view->moveTo($window)` can transfer a settled, isolated iPad WKWebView including history, not a new load. Require compatible page/session policies. Keep the original tab until success.
+
+An isolated iPad address load now also captures the outgoing history entry’s geometry before WebKit starts loading. This helps an immediate Back that would otherwise land at the top. Restore only on a live matching entry with automatic restoration, not from the URL alone.
+
+On iPad use `draggable(value: $object)` without public data and `dropDestination(for: YourClass::class, action: ...)` for a long-press transfer to another connected window. Keep the object stable until delivery. No URL or bytes are exported. The receiver must check ownership, eligibility and whether to move the underlying resource.
+
+On isolated iOS 18+ WebKit, `Page::certificateChain()` returns display metadata for the committed HTTPS chain, leaf first (`subject`, `sha256` uppercase hex, `notBefore` / `notAfter` Unix seconds). Empty means unavailable, including a cached page without a trust object. Inspect after load, discard on navigation and never use it to grant a TLS exception.
+
+Do not use content-rule compilation as proof of geolocation denial: iOS 26 isolated HTTPS defaults to scriptless. On iOS and iPadOS, [isolated WebKit previews](docs/mobile.md#embedded-wkwebview-on-ios-and-ipados) have no app bridge and use separate temporary stores by default. Pass the same `Session::newEphemeralSession()` in isolated `PageOptions` to share temporary website data until the last page closes. For opt-in persistence, isolated views can use `Session::newSession($name)` on iOS 17+. Close all session pages before `clearData(SiteData::ALL)`; scripted and scriptless stores are separate. On isolated pages, `websiteDataRecords()` and `removeWebsiteDataRecord()` manage DNS groups in the current store without revealing cookie values. They refuse custom permission and popup handlers. Eligible isolated iOS pages may use `mediaCapturePrompts()` and `setMediaCapturePrompts()` for user-selected camera/microphone Block or Ask, never a direct grant. A `downloadLink` offer requires explicit user confirmation before `downloadURL()` can stage an eligible same-origin file for UIKit export. `downloadProgress` and `cancelDownload()` track and stop the live transfer; up to 256 MiB of declared payload can be active in total; POST resubmissions require `setFormResubmissionPrompt()` and explicit confirmation; eligible byte-range responses support same-page `pauseDownload()` and `resumeDownload()`; `deferDownload()` can keep one explicitly approved checkpoint in a named store for a fresh offer within 24 hours; opted-in iOS 26+ apps can request continued processing for an admitted response over 32 MiB; without a grant only brief UIKit time is available and Files waits for foreground revalidation; `downloadExported` provides the generated name and verified size on success, not the destination. `allowsFileUploads: true` explicitly enables the Files picker for secure main-frame inputs on isolated iOS pages. The isolated page's `mouseDown` event reports a touch beginning, not a completed tap. For `didFailLoad`, check `LoadError::$domain` together with `getCode()`; do not treat a code as portable across engines. Standard isolated HTTPS requires iOS and SDK 27+. On 26 only, an eligible host can explicitly opt into `system-location` for scripts without a site location delegate; see the [mobile guide](docs/mobile.md). On 26 with SDK 26+, use `PageOptions(untrusted: true, allowsContentJavaScript: false)` for static HTTPS sites. On static views site scripts cannot run; host evaluation remains privileged. Pass compiled WebKit lists in `PageOptions(contentRules:)` for first-load filtering. Keep restrictive CSP for bundled HTML: navigation policy alone does not filter subresources. Stopping a pending reload keeps the committed document; links in base-less isolated HTML are blocked synchronously. If the content process ends, an explicit reload can reissue committed base-less HTML in the same view. Repackage with the matching launcher; external browsing is not qualified.
+
+A declarative `popover` on touch takes its size and padding from its content, not the width of its button.
+
+`NavigationSplitView` and custom declarative views share window-local size classes. See [sidebar layout](docs/ui/sidebar.md).
+
+On touch windows, [plain lists](docs/ui/list.md) of explicit rows use full-width sections without inset cards.
+
+Implicit tablet sidebar toolbar symbols follow the scaled footnote base. Let the toolbar handle spacing and overflow; explicit fonts still win.
+
+For a plain or custom label button, set `->controlSize(ControlSize::regular)` directly on the button to reserve the theme’s touch target around the artwork. Size the label, not the outer button.
+
+`NoiseTexture()` reuses an active Chromium renderer when present. Drawing a texture never loads the browser plugin; other hosts keep the cached local tile.
+
+Regular tablet splits honor a sidebar `ListView` toolbar. Tagged rows keep their 44 pt minimum unless explicitly styled with `ControlSize::small`. iPad [toolbar buttons](docs/ui/sidebar.md) accept consecutive taps without reserving the surrounding title bar. Repackage the iOS launcher together with the PHP sources.
 
 Deleting a sidebar item from its touch context menu retires the lifted preview and the menu actions when the dismissal animation ends. No extra tap or manual refresh is needed.
 
 Isolated iOS WebKit can opt in to [page-edge history](docs/ui/web-view.md) with `swipeNavigation: true`. Requires a matching launcher.
 
 The document follows the drag without page snapshots. Optional `swipeNavigationHost` shows eligible hostnames; keep it off for private workspaces.
+
+On isolated iOS pages `Page::setLinkMenu()` enables explicit link commands, delivered by `linkAction`, not a page bridge.
+
+`Page::popupContext()` and `allowNextSameOriginPopup()` scope an explicit iOS 27+ popup choice to one secure document.
+`Page::setLinkMenu()` accepts an optional download label on isolated iOS views.
+Use `PageOptions::$formReturnLimit` to bound multi-step iOS 27+ provider forms (1–3, default 1).
+`PageOptions::$allowsSameOriginDownloadRedirects` permits up to three same-origin HTTPS GET hops on a new iOS file export.
+`PageOptions::$allowsCrossOriginFrames` opts isolated iOS views into HTTPS GET embeds. Supply restrictive content rules.
+`PageOptions::$allowsFormReturn` separately enables a narrowly scoped server GET return from a same-origin form on iOS 27+.
+Opt in to reviewed HTTPS redirects on isolated iOS host loads with `PageOptions::$allowsCrossOriginRedirects`.
+`Page::setWebsiteContentModes()` requests WebKit desktop or mobile content per exact HTTPS host on isolated iOS views.
 
 iOS [message dialogs](docs/native.md) now preserve cancel and destructive action styles and safe preferred actions. Repackage with the matching iOS host.
 
@@ -100,7 +151,7 @@ What works today, macOS first (the rows name the version that brought them):
 | Selectable text: drag, double and triple clicks, Shift with the arrows across the paragraphs of a container, Copy and Select All, `selectedTexts()`, `copyData()` with data in several formats | works |
 | Soft shadows, rings; materials (`UI\Material`); the glass plugin (`Plugins\Glass`): Liquid Glass (blur, lens bend at the edge, lit rim, tint, interactive), progressive backdrop blur along a mask, scroll edges; local background copies and blur on Android and Linux | works (`examples/glass`) |
 | Text fields and text areas: input methods, selection, wrapping, undo, Edit menu, Tab focus; checkbox, radio, slider, select, link, progress, tooltips | works (`examples/form`) |
-| Switch, stepper, segmented control, tabs, collapsible section, split panes, table (sorted by one column or several, columns resized, fitted to their cells, moved, scrolled sideways), sidebar with sections, tree, accordion, rating, range slider, combobox, autocomplete, token field, date input, calendar, time input, color picker and well, find bar, form with fields and fieldsets, checkbox group, breadcrumbs, alert dialog, grid view (virtualized), multiple selection (Cmd/Shift-click, Shift+arrows, Cmd+A), rows and grid items dragged to reorder, grid layout (fixed/fr/fit tracks), SVG icons, avatars, hidden title bar (titleBar + dragWindow), toolbar with toggles, modal dialogs, popovers, menu buttons, toasts, search field, number input, meter, spinner, badge, divider, spacer; radio groups, editable text in place (a table's names), lists whose section headers stay at the top and whose rows typing their labels chooses, trimmed paths, tinted bitmaps, glyphs shaped and drawn one by one | works (`examples/widgets`, `markdown-notes`, `http`, `gallery`) |
+| Switch, stepper, segmented control, tabs, collapsible section, split panes, table (sorted by one column or several, columns resized, fitted to their cells, moved, scrolled sideways), sidebar with sections, tree, accordion, rating, range slider, combobox, autocomplete, token field, date input, calendar, time input, color picker and well, find bar, form with fields and fieldsets, checkbox group, breadcrumbs, [native sheet containers](docs/ui/dialog.md) on desktop and mobile with [Android drag, snap and scroll handoff](docs/ui/dialog.md#android), [adaptive popovers](docs/ui/popover.md) and [full-screen tasks](docs/ui/dialog.md#full-screen-tasks), [alerts and confirmations](docs/ui/alert-dialog.md) (AppKit sheets in regular macOS windows, owned Win32 dialogs on Windows, GTK dialogs on Linux, Android `AlertDialog` buttons or lists, UIKit alerts and anchored action sheets on iPhone and iPad), grid view (virtualized), multiple selection (Cmd/Shift-click, Shift+arrows, Cmd+A), rows and grid items dragged to reorder, grid layout (fixed/fr/fit tracks), SVG icons, avatars, hidden title bar (titleBar + dragWindow), toolbar with toggles, modal dialogs, popovers, menu buttons, toasts, search field, number input, meter, spinner, badge, divider, spacer; radio groups, editable text in place (a table's names), lists whose section headers stay at the top and whose rows typing their labels chooses, trimmed paths, tinted bitmaps, glyphs shaped and drawn one by one | works (`examples/widgets`, `markdown-notes`, `http`, `gallery`) |
 | Theme: light/dark after the system, its accent color, live switching | works |
 | `myphp init / dev / build`: scaffold, develop with hot reload, .app bundle (static micro launcher, which carries its PHP, or exec) | works |
 | Packaging (v1.12): `-platform darwin/arm64,darwin/amd64,darwin/universal`, the resources directory and its platform directories (universal binaries combined), the icon from a PNG or an asset catalog, code signing inside out, the .dmg with its window laid out, notarization, `-upload` to GitHub releases or S3; `myphp doctor`, `install-skills`, `version`, `help` | works (signing, the .dmg and notarizing need the developer's Mac) |
@@ -465,6 +516,8 @@ myphp run -d macos examples/loading          # loading.dev's 29 indicators, thei
 
 ### Documentation
 
+[Toolbars](docs/ui/toolbar.md) move actions that no longer fit into More. [Toolbar icons](docs/ui/icon.md#toolbar-icons): `chevron.backward` and `chevron.forward` follow layout direction; `arrow.left` and `arrow.right` stay fixed.
+
 [Getting started](docs/getting-started.md), then [native UI](docs/ui/README.md): every widget, layout, input,
 styling, motion and drawing, with examples that run (`tests/docs_examples_test.php` builds them). The app's
 side: [the app](docs/app.md), [windows](docs/windows.md), [menus](docs/menus.md), [desktop APIs](docs/native.md),
@@ -572,7 +625,7 @@ Android 支持按可见矩形裁剪、同步 Activity 生命周期及键盘焦�
 | 原生界面的右键菜单和菜单按钮：菜单项、勾选、子菜单、快捷键提示、最内层菜单优先、菜单键和 Shift+F10、输入框和可选中文字的编辑项、`editItems()` | 可用 |
 | 软阴影、描边环；材质（`UI\Material`）；glass 插件（`Plugins\Glass`）：Liquid Glass（模糊、边缘透镜折射、高光边、着色、按压放大）、沿遮罩渐变的背景模糊、滚动边缘；Android 和 Linux 按需局部复制和模糊背景 | 可用（`examples/glass`） |
 | 文本框和多行文本区：输入法、选区、自动换行、撤销、Edit 菜单、Tab 焦点；复选框、单选、滑块、下拉选择、链接、进度条、提示 | 可用（`examples/form`） |
-| 开关、步进器、分段控件、标签页、折叠区、可拖分栏、表格（按一列或多列排序，列可拖宽、双击适配内容、拖动换位，过宽时横向滚动）、分组侧栏、树、手风琴、星级、范围滑块、工具栏（含开关按钮）、模态对话框、弹出面板、菜单按钮、toast 提示、搜索框、数字输入、水平指示条、加载指示、徽标、分隔线、占位；单选组、原地编辑的文字（表格里的文件名）、分节标题吸顶且可输入首字母选行的列表、截取部分长度的路径、着色位图、逐个排版和绘制的字形 | 可用（`examples/widgets`、`markdown-notes`、`http`、`gallery`） |
+| 开关、步进器、分段控件、标签页、折叠区、可拖分栏、表格（按一列或多列排序，列可拖宽、双击适配内容、拖动换位，过宽时横向滚动）、分组侧栏、树、手风琴、星级、范围滑块、工具栏（含开关按钮）、[桌面和移动端原生 Sheet 容器](docs/ui/dialog.md)（[Android 跟手拖动、档位吸附与滚动交接](docs/ui/dialog.md#android)）、[自适应气泡](docs/ui/popover.md)、[全屏任务](docs/ui/dialog.md#full-screen-tasks)、模态对话框、弹出面板、菜单按钮、toast 提示、搜索框、数字输入、水平指示条、加载指示、徽标、分隔线、占位；单选组、原地编辑的文字（表格里的文件名）、分节标题吸顶且可输入首字母选行的列表、截取部分长度的路径、着色位图、逐个排版和绘制的字形 | 可用（`examples/widgets`、`markdown-notes`、`http`、`gallery`） |
 | 主题：跟随系统明暗和强调色，实时切换 | 可用 |
 | `myphp init / dev / build`：脚手架、保留状态的视图热重载、.app 打包（自带 PHP 的静态 micro 启动器，或 exec） | 可用 |
 | 打包（v1.12）：`-platform darwin/arm64,darwin/amd64,darwin/universal`，resources 目录及按平台的子目录（通用二进制自动合并），PNG 或 asset catalog 生成图标，由内而外代码签名，排好窗口布局的 .dmg，公证，`-upload` 到 GitHub Releases 或 S3；`myphp doctor`、`install-skills`、`version`、`help` | 可用（签名、.dmg、公证要在开发者的 Mac 上跑） |
@@ -925,6 +978,8 @@ myphp run -d macos examples/loading          # loading.dev 的 29 个加载指�
 ```
 
 ### 文档
+
+[工具栏](docs/ui/toolbar.md)会把放不下的操作移入“更多”。[工具栏图标](docs/ui/icon.md#toolbar-icons)：`chevron.backward` 和 `chevron.forward` 跟随排版方向，`arrow.left` 和 `arrow.right` 固定朝向。
 
 先看[入门](docs/getting-started.md)，再看[原生 UI](docs/ui/README.md)：每个控件、布局、输入、样式、动效和绘制，
 示例都能运行（`tests/docs_examples_test.php` 会构建它们）。应用侧：[应用](docs/app.md)、[窗口](docs/windows.md)、

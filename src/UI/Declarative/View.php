@@ -916,9 +916,8 @@ abstract class View
     }
 
     /**
-     * A popover pointing at the view while $isPresented, of the view $content returns, at its ideal size; a click outside or Escape
-     * closes it. As SwiftUI's on a Mac, it shows outside the window, in a flyout (an NSPopover on macOS), on the side of the view
-     * $arrowEdge names, below by default; in a view of no window (a test's), inside it.
+     * Presents content anchored to this view. A compact mobile host can adapt it to a sheet.
+     * The host chooses placement unless $arrowEdge requests an edge. Provide a dismissal button.
      */
     public function popover(bool &$isPresented, Closure $content, ?\Edge $arrowEdge = null): static
     {
@@ -1258,7 +1257,7 @@ abstract class View
         return $this;
     }
 
-    /** A full-screen modal cover while $isPresented, as SwiftUI's fullScreenCover. */
+    /** Presents a full-screen mobile task. On desktop this MyPHP extension fills the current window. */
     public function fullScreenCover(bool &$isPresented, Closure $content): static
     {
         $p = new Presentation('fullScreen', $isPresented);
@@ -1293,7 +1292,7 @@ abstract class View
         return $this;
     }
 
-    /** A sheet rising from the bottom while $isPresented, of the view $content returns; a tap outside, Escape or Back closes it. */
+    /** Presents the view $content returns while $isPresented. The host chooses the sheet and dismissal behavior. */
     public function sheet(bool &$isPresented, Closure $content): static
     {
         $p = new Presentation('sheet', $isPresented);
@@ -1325,11 +1324,14 @@ abstract class View
         return $this;
     }
 
-    /** Choices from the bottom while $isPresented, as SwiftUI's .confirmationDialog: an action sheet on a phone. @param list<Button> $actions */
-    public function confirmationDialog(string $title, bool &$isPresented, array $actions): static
+    /**
+     * A confirmation with a dismiss action. The host chooses its presentation.
+     * @param list<Button> $actions
+     */
+    public function confirmationDialog(string $title, bool &$isPresented, array $actions, string $message = ''): static
     {
         $p = new Presentation('confirm', $isPresented);
-        [$p->title, $p->actions] = [$title, $actions];
+        [$p->title, $p->actions, $p->message] = [$title, $actions, $message];
         $this->presentations[] = $p;
         return $this;
     }
@@ -1475,7 +1477,6 @@ abstract class View
                     );
                 })
                 ->grow(1)
-                ->minWidth(0)
                 ->justify(Node::END);
             $c->end();
             $c->attach(new Node(Node::BOX, 0, 0, 0, 0, 1, 0, null, $env->theme->border));
@@ -1552,7 +1553,7 @@ abstract class View
             $c->currentParent()->zOrdered = true;
         }
         foreach ($this->presentations as $p) {
-            $p->render($c, $env);
+            $p->render($c, $env, $node);
         }
         return $node;
     }
@@ -2459,17 +2460,14 @@ abstract class View
                     break;
                 case 'popover':
                     $content = $a[1];
-                    // Touch hosts have one window. Use the in-frame anchored panel below.
-                    if ($c->runtime?->window?->get() instanceof \MyPHP\Window && !$c->runtime->touch) {
-                        // The anchor may already own local state (e.g. an AsyncImage request).
-                        $owner = Lifecycle::of($c, $whole);
-                        ($owner->popover ??= new PopoverKept())->follow(
-                            $c,
-                            $whole,
-                            $a[0],
-                            $content,
-                            $a[2],
-                        );
+                    if ($c->runtime && ($c->runtime->touch
+                        ? $c->runtime->nativeSheets : $c->runtime->window?->get() instanceof \MyPHP\Window)) {
+                        if ($a[0]) {
+                            $request = new Presentation('popover', $a[0]);
+                            $request->content = $content;
+                            $request->arrowEdge = $a[2];
+                            $request->render($c, $env, $whole);
+                        }
                         break;
                     }
                     if ($a[0] && $c->runtime?->touch) {
@@ -2485,9 +2483,11 @@ abstract class View
                             $c->end();
                         });
                     }
-                    $c->popover($whole, $a[0], static function () use ($c, $env, $content): void {
+                    // As in a desktop flyout, the content owns its insets and ideal size.
+                    $panel = $c->popover($whole, $a[0], static function () use ($c, $env, $content): void {
                         View::renderAll($c, $env->along(Node::COLUMN), $content());
                     }); // $a[0] the binding: an array's reference stays one in its copies
+                    $panel?->padding(0)->border(0)->minWidth(0);
                     break;
                 case 'longPress':
                     [$perform] = $a;

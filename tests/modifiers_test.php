@@ -346,6 +346,34 @@ same(
 );
 unset($dimmed, $collect);
 
+// Opposite local directions in the same tree must not share the wrong cached chevron.
+$navigationIcons = static fn() => HStack()(
+    Image(systemName: 'chevron.backward'),
+    Image(systemName: 'chevron.forward'),
+    Image(systemName: 'arrow.left'),
+    Image(systemName: 'arrow.right'),
+);
+$directions = new Headless(fn() => VStack()(
+    $navigationIcons()->environment(layoutDirection: \LayoutDirection::leftToRight),
+    $navigationIcons()->environment(layoutDirection: \LayoutDirection::rightToLeft),
+));
+$directions->frame(2);
+$images = [];
+foreach (modifiersNodes($directions->root) as $node) {
+    if ($node->kind === Node::IMAGE) {
+        $images[] = $node->image;
+    }
+}
+check(
+    count($images) === 8 && $images[0] !== $images[1] && $images[0] === $images[5] && $images[1] === $images[4],
+    'backward and forward follow the local layout direction',
+);
+check(
+    count($images) === 8 && $images[2] !== $images[3] && $images[2] === $images[6] && $images[3] === $images[7],
+    'physical arrows keep their direction',
+);
+unset($navigationIcons, $directions, $images, $node);
+
 // cornerRadius cuts what the view holds to its corners, as SwiftUI's (it rounded only its own background, a child's square
 // corner showing past it); clipped() cuts to its rectangle.
 $cut = new Headless(fn(Context $c) => Content::render(fn() => VStack(spacing: 0)(

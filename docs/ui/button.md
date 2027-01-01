@@ -1,5 +1,7 @@
 # Button
 
+
+For a plain or custom label button, set `->controlSize(ControlSize::regular)` directly on the button to reserve the theme’s touch target around the artwork. Size the label, not the outer button.
 A `Button` shows a title and runs its `action:` on a click, a tap, or Enter
 or Space while it has the keyboard focus:
 

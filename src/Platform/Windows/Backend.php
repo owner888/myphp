@@ -191,6 +191,9 @@ final class Backend implements Platform\Backend
                 break;
             }
             $afterBatch = $m->message === self::WM_APP_RUN || $m->message === self::WM_APP_DISPATCH;
+            if (AlertPresenter::translate($m)) {
+                continue;
+            }
             $u->TranslateMessage(\FFI::addr($m));
             $u->DispatchMessageW(\FFI::addr($m));
         }
@@ -260,6 +263,9 @@ final class Backend implements Platform\Backend
             if ($m->message === Win32::WM_QUIT) {
                 $u->PostQuitMessage((int) $m->wParam);
                 return;
+            }
+            if (AlertPresenter::translate($m)) {
+                continue;
             }
             $u->TranslateMessage(\FFI::addr($m));
             $u->DispatchMessageW(\FFI::addr($m));

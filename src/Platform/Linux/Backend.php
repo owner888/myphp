@@ -155,7 +155,7 @@ final class Backend implements Platform\Backend
         }
     }
 
-    /** Shows a context menu over $w, else the active window, and returns as it closes; without a window there is nowhere to show it. */
+    /** Shows a context menu over $w or the active window. Only a Fiber waits for dismissal. */
     public function popupMenu(Menu $m, ?\MyPHP\Window $w, ?array $at): void
     {
         $native = $w?->native();

@@ -16,9 +16,11 @@ namespace MyPHP\Tests;
                 Button('Cancel', role: \ButtonRole::cancel, action: static fn() => $s->cancel++),
             ], message: 'Choose a new name.'), 390, 620);
         $t->rt->touch = $touch;
+        $t->rt->nativeDialogs = true;
         $t->frame();
         $t->clickText('Rename');
         $t->frame();
+        same(null, $t->rt->dialog, 'a button-only native host must not discard the bound input');
         $field = $t->byLabel('Name');
         check($field !== null && $t->focused() === $field, 'first field receives focus on presentation');
         check($field !== null && $field->w > 0 && $field->y < $t->byText('Save')->y, 'field above buttons');

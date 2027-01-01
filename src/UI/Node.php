@@ -2265,6 +2265,9 @@ final class Node
         if ($this->role === Role::AUTO || $this->role === Role::BUTTON) {
             $this->role = Role::MENU_BUTTON;
         }
+        if (isset($this->context->toolbarActions)) {
+            $this->context->toolbarActions[$this->id] = $build;
+        }
         $this->context?->runtime?->buildMenu($this->id, $this->disabled, true, $build);
         return $this;
     }

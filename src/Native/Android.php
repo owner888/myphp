@@ -31,6 +31,7 @@ final class Android
     /** An action of TalkBack on an element: time_ms its node, action the AccessNode action, width its index. */
     public const EVENT_ACCESS = 18;
     public const EVENT_STOP = 19;
+    public const EVENT_MODAL = 20;
 
     // MotionEvent action constants
     public const ACTION_DOWN = 0;
@@ -79,10 +80,12 @@ final class Android
                 int32_t keyboard;
                 union { float font_scale; float factor; };
                 int32_t reduce_motion;
+                int32_t modal;
                 char text[256];
             } MyphpEvent;
 
             void* myphp_get_native_window(void);
+            void* myphp_modal_window(int token);
             int myphp_get_surface_width(void);
             int myphp_get_surface_height(void);
             float myphp_get_density(void);

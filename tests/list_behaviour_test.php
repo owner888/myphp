@@ -317,6 +317,7 @@ $h->home();
 check($sel === 0 && lbRow($h, 0)[1] == 0.0, 'Home the first, at the top');
 $h->up();
 same(0, $sel, 'Up at the start stays');
+unset($sel); // Release the typed selection reference before another test reuses the variable.
 $h->enter();
 same(1, $submitted, 'Enter submits');
 

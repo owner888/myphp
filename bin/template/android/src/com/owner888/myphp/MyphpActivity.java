@@ -76,7 +76,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
-public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
+public class MyphpActivity extends Activity implements SurfaceHolder.Callback, PhoneModal.Host {
     private static final String TAG = "MyPHP_Java";
     private static MyphpActivity sInstance = null;
 
@@ -114,9 +114,10 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
     };
 
     /** TalkBack's elements of PHP's frames. */
-    private MyphpAccess access;
+    private PhoneModal modal;
     private WebView mMainWebView;
     private boolean mResumed;
+    private final PhoneAlert mViewDialog = new PhoneAlert(MyphpActivity::nativeDialogResult);
     private static final Map<Integer, WebView> sWebViews = new HashMap<>();
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -135,48 +136,15 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
             getWindow().setAttributes(lp);
         } catch (Exception ignored) {}
 
-        surfaceView = new SurfaceView(this) {
-            @Override
-            public InputConnection onCreateInputConnection(EditorInfo outAttrs) {
-                Log.i(TAG, "onCreateInputConnection called!");
-                outAttrs.inputType = sInputType;
-                outAttrs.imeOptions = sImeOptions;
-                return new MyphpInputConnection(this, false);
-            }
-
-            @Override
-            public boolean onCheckIsTextEditor() {
-                return true;
-            }
-
-            // TalkBack's elements are PHP's (MyphpAccess): the virtual views of the surface, found under the finger as it explores
-            @Override
-            public android.view.accessibility.AccessibilityNodeProvider getAccessibilityNodeProvider() {
-                return access != null ? access : super.getAccessibilityNodeProvider();
-            }
-
-            @Override
-            public boolean dispatchHoverEvent(MotionEvent event) {
-                return (access != null && access.onHover(event)) || super.dispatchHoverEvent(event);
-            }
-        };
-        access = new MyphpAccess(surfaceView);
-        surfaceView.setFocusable(true);
-        surfaceView.setFocusableInTouchMode(true);
-        surfaceView.setOnTouchListener((v, event) -> {
-            int action = event.getActionMasked();
-            if (action == MotionEvent.ACTION_DOWN && !v.hasFocus()) v.requestFocus();
-            return onTouchEvent(event);
-        });
-        // Keep the decoder below the GPU view. The EGL config already has 8 alpha bits;
-        // an opaque SurfaceView would discard the video holes at composition.
-        surfaceView.setZOrderMediaOverlay(true);
-        surfaceView.getHolder().setFormat(android.graphics.PixelFormat.RGBA_8888);
+        surfaceView = createSurfaceView();
         surfaceView.getHolder().addCallback(this);
         mRootLayout = new FrameLayout(this);
         mRootLayout.setOnApplyWindowInsetsListener((v, windowInsets) -> {
             notifyConfiguration(windowInsets);
             return windowInsets;
+        });
+        mRootLayout.addOnLayoutChangeListener((v, l, t, r, b, oldL, oldT, oldR, oldB) -> {
+            if (modal != null && (r - l != oldR - oldL || b - t != oldB - oldT)) modal.resize();
         });
         mRootLayout.addView(surfaceView, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
@@ -208,6 +176,94 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
         registerBack();
     }
 
+    private SurfaceView createSurfaceView() {
+        SurfaceView surfaceView = new SurfaceView(this) {
+            private final MyphpAccess access = new MyphpAccess(this);
+            @Override
+            public InputConnection onCreateInputConnection(EditorInfo outAttrs) {
+                Log.i(TAG, "onCreateInputConnection called!");
+                outAttrs.inputType = sInputType;
+                outAttrs.imeOptions = sImeOptions;
+                return new MyphpInputConnection(this, false);
+            }
+
+            @Override
+            public boolean onCheckIsTextEditor() {
+                return true;
+            }
+
+            // TalkBack's elements are PHP's (MyphpAccess): the virtual views of the surface, found under the finger as it explores
+            @Override
+            public android.view.accessibility.AccessibilityNodeProvider getAccessibilityNodeProvider() {
+                return access != null ? access : super.getAccessibilityNodeProvider();
+            }
+
+            @Override
+            public boolean dispatchHoverEvent(MotionEvent event) {
+                return (access != null && access.onHover(event)) || super.dispatchHoverEvent(event);
+            }
+        };
+        surfaceView.setFocusable(true);
+        surfaceView.setFocusableInTouchMode(true);
+        surfaceView.setOnTouchListener((v, event) -> {
+            if (v != inputSurface()) return true;
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN && !v.hasFocus()) v.requestFocus();
+            return onTouchEvent(event);
+        });
+        // Keep the decoder below the GPU view. The EGL config already has 8 alpha bits;
+        // an opaque SurfaceView would discard the video holes at composition.
+        surfaceView.setZOrderMediaOverlay(true);
+        surfaceView.getHolder().setFormat(android.graphics.PixelFormat.RGBA_8888);
+        return surfaceView;
+    }
+
+    private SurfaceView inputSurface() {
+        return modal == null ? surfaceView : modal.view;
+    }
+
+    @Override public void event(int token, int action, Surface surface, int width, int height,
+                                int top, int bottom, int left, int right, int ime) {
+        if (modal == null || modal.token != token) return;
+        if (action == PhoneModal.DISMISS || action == PhoneModal.WITHDRAW) {
+            ((MyphpAccess) modal.view.getAccessibilityNodeProvider()).release();
+            modal = null;
+        }
+        nativeModal(token, action, surface, width, height, top, bottom, left, right, ime);
+    }
+
+    @Override public void back() { nativeBack(); }
+
+    public static boolean configureModal(int token, String json) {
+        MyphpActivity owner = sInstance;
+        if (owner == null || !owner.mResumed || owner.isFinishing() || owner.isDestroyed()) return false;
+        try {
+            org.json.JSONObject spec = new org.json.JSONObject(json);
+            if (owner.modal == null) {
+                owner.modal = new PhoneModal(owner, token, owner.createSurfaceView(), owner,
+                    "fullScreen".equals(spec.getString("kind")));
+            }
+            if (owner.modal.token != token) return false;
+            owner.modal.configure(spec);
+            return true;
+        } catch (org.json.JSONException | RuntimeException error) {
+            Log.e(TAG, "Cannot present modal content", error);
+            dismissModal(token);
+            return false;
+        }
+    }
+
+    public static float dragModal(int token, int action, float value) {
+        MyphpActivity owner = sInstance;
+        PhoneModal dialog = owner == null ? null : owner.modal;
+        return dialog != null && dialog.token == token ? dialog.drag(action, value) : 0;
+    }
+
+    public static void dismissModal(int token) {
+        MyphpActivity owner = sInstance;
+        if (owner != null && owner.modal != null && owner.modal.token == token) owner.modal.withdraw();
+    }
+
     private void releaseSplash() {
         mRootLayout.removeCallbacks(mSplashTimeout);
         ViewTreeObserver observer = mRootLayout.getViewTreeObserver();
@@ -226,6 +282,9 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
 
     @Override
     protected void onDestroy() {
+        mViewDialog.dismiss();
+        if (modal != null) modal.withdraw();
+        ((MyphpAccess) surfaceView.getAccessibilityNodeProvider()).release();
         mAwaitingFirstFrame = false;
         releaseSplash();
         PhoneMedia.detach(this);
@@ -237,6 +296,8 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
         super.onPause();
         Log.i(TAG, "onPause");
         mResumed = false;
+        mViewDialog.dismiss();
+        if (modal != null) modal.withdraw();
         for (WebView webView : sWebViews.values()) webView.onPause();
         PhoneMedia.pause();
         nativePause();
@@ -271,6 +332,8 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
         super.onConfigurationChanged(newConfig);
         Log.i(TAG, "onConfigurationChanged");
         notifyConfiguration(null);
+        mViewDialog.configurationChanged(this);
+        if (modal != null) modal.resize();
     }
 
     // The system's Back goes to PHP (Window::back: the keyboard, then a dialog, then the page, then
@@ -307,6 +370,10 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
         for (WebView webView : sWebViews.values()) {
             if (webView.isShown() && webView.hasFocus()) return super.dispatchKeyEvent(event);
         }
+        return key(event) || super.dispatchKeyEvent(event);
+    }
+
+    @Override public boolean key(KeyEvent event) {
         int code = event.getKeyCode();
         int action = event.getAction();
         if (action == KeyEvent.ACTION_DOWN || action == KeyEvent.ACTION_UP) {
@@ -325,7 +392,7 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
                     return true;
             }
         }
-        return super.dispatchKeyEvent(event);
+        return false;
     }
 
     /** Unhandled Back at the root: leave PHP running just as when the user presses Home. */
@@ -615,7 +682,10 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
         }
         cancellingScale = action == MotionEvent.ACTION_CANCEL;
         pinch.onTouchEvent(event);
-        if (!multiTouch) nativeTouchEvent(action, event.getX(), event.getY(), event.getEventTime());
+        if (!multiTouch) {
+            float y = modal != null && modal.draggable() ? modal.touchY(event) : event.getY();
+            nativeTouchEvent(action, event.getX(), y, event.getEventTime());
+        }
         if (action == MotionEvent.ACTION_MOVE) postFrame();
         return true;
     }
@@ -633,37 +703,37 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
     private static int sImeOptions = EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_FULLSCREEN;
 
     public static void setTextInputTraits(int inputType, int imeOptions) {
-        if (sInstance == null || sInstance.surfaceView == null) return;
+        if (sInstance == null || sInstance.inputSurface() == null) return;
         sInstance.runOnUiThread(() -> {
             if (inputType == sInputType && imeOptions == sImeOptions) return;
             sInputType = inputType;
             sImeOptions = imeOptions;
             InputMethodManager imm = (InputMethodManager) sInstance.getSystemService(Context.INPUT_METHOD_SERVICE);
-            if (imm != null && sInstance.surfaceView.hasFocus()) {
-                imm.restartInput(sInstance.surfaceView); // the keyboard asks the view again, as it is up for another field
+            if (imm != null && sInstance.inputSurface().hasFocus()) {
+                imm.restartInput(sInstance.inputSurface()); // the keyboard asks the view again, as it is up for another field
             }
         });
     }
 
     public static void showSoftKeyboard() {
-        if (sInstance != null && sInstance.surfaceView != null) {
+        if (sInstance != null && sInstance.inputSurface() != null) {
             sInstance.runOnUiThread(() -> {
-                sInstance.surfaceView.requestFocus();
+                sInstance.inputSurface().requestFocus();
                 InputMethodManager imm = (InputMethodManager) sInstance.getSystemService(Context.INPUT_METHOD_SERVICE);
                 if (imm != null) {
-                    imm.restartInput(sInstance.surfaceView);
-                    imm.showSoftInput(sInstance.surfaceView, InputMethodManager.SHOW_IMPLICIT);
+                    imm.restartInput(sInstance.inputSurface());
+                    imm.showSoftInput(sInstance.inputSurface(), InputMethodManager.SHOW_IMPLICIT);
                 }
             });
         }
     }
 
     public static void hideSoftKeyboard() {
-        if (sInstance != null && sInstance.surfaceView != null) {
+        if (sInstance != null && sInstance.inputSurface() != null) {
             sInstance.runOnUiThread(() -> {
                 InputMethodManager imm = (InputMethodManager) sInstance.getSystemService(Context.INPUT_METHOD_SERVICE);
                 if (imm != null) {
-                    imm.hideSoftInputFromWindow(sInstance.surfaceView.getWindowToken(), 0);
+                    imm.hideSoftInputFromWindow(sInstance.inputSurface().getWindowToken(), 0);
                 }
             });
         }
@@ -922,6 +992,21 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
     public static void performHaptic(int constant) {
         if (sInstance == null || sInstance.surfaceView == null) return;
         sInstance.runOnUiThread(() -> sInstance.surfaceView.performHapticFeedback(constant));
+    }
+
+    // Called on the UI thread after the PHP frame, separate from the blocking Dialog::message API.
+    public static void showViewDialog(int id, String json) {
+        MyphpActivity owner = sInstance;
+        if (owner == null || !owner.mResumed || owner.isFinishing() || owner.isDestroyed()) {
+            nativeDialogResult(id, -1);
+            return;
+        }
+        owner.mViewDialog.show(owner, id, json);
+    }
+
+    public static void dismissViewDialog(int id) {
+        MyphpActivity owner = sInstance;
+        if (owner != null) owner.mViewDialog.dismiss(id);
     }
 
     public static void showAlertDialog(String title, String message, String[] buttons, int callbackId) {
@@ -1313,13 +1398,19 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
     }
 
     private static class MyphpInputConnection extends BaseInputConnection {
+        private final View target;
         public MyphpInputConnection(View targetView, boolean fullEditor) {
             super(targetView, fullEditor);
+            target = targetView;
+        }
+
+        private boolean active() {
+            return sInstance != null && sInstance.inputSurface() == target;
         }
 
         @Override
         public boolean commitText(CharSequence text, int newCursorPosition) {
-            Log.i(TAG, "commitText: " + text);
+            if (!active()) return false;
             if (text != null && text.length() > 0) {
                 nativeImeCommit(text.toString());
             }
@@ -1328,21 +1419,21 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
 
         @Override
         public boolean setComposingText(CharSequence text, int newCursorPosition) {
-            Log.i(TAG, "setComposingText: " + text);
+            if (!active()) return false;
             nativeImeCompose(text != null ? text.toString() : "");
             return true;
         }
 
         @Override
         public boolean finishComposingText() {
-            Log.i(TAG, "finishComposingText");
+            if (!active()) return false;
             nativeImeCompose("");
             return true;
         }
 
         @Override
         public boolean deleteSurroundingText(int beforeLength, int afterLength) {
-            Log.i(TAG, "deleteSurroundingText: before=" + beforeLength + " after=" + afterLength);
+            if (!active()) return false;
             for (int i = 0; i < beforeLength; i++) {
                 nativeImeDelete();
             }
@@ -1351,7 +1442,7 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
 
         @Override
         public boolean sendKeyEvent(KeyEvent event) {
-            Log.i(TAG, "sendKeyEvent: action=" + event.getAction() + " code=" + event.getKeyCode());
+            if (!active()) return false;
             // IME-forwarded navigation keys may bypass Activity.dispatchKeyEvent.
             if (event.getAction() == KeyEvent.ACTION_DOWN || event.getAction() == KeyEvent.ACTION_UP) {
                 switch (event.getKeyCode()) {
@@ -1946,6 +2037,8 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
     private static native void nativeDialogResult(int callbackId, int buttonIndex);
     private static native void nativeFilesResult(int callbackId, String paths);
     private static native void nativeBack();
+    private static native void nativeModal(int token, int action, Surface surface, int width, int height,
+        int top, int bottom, int left, int right, int ime);
     private static native void nativeOnWebMessage(int pageId, String message);
     static native void nativeSignal();
     private static native void nativeAccessOn();
@@ -1963,6 +2056,11 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
     /** PHP's elements of a frame, as JSON (UI\AccessElements::encode), applied on the UI thread. */
     public static void setAccessTree(byte[] json) {
         if (sInstance == null) { return; }
-        sInstance.runOnUiThread(() -> { if (sInstance != null && sInstance.access != null) { sInstance.access.apply(json); } });
+        SurfaceView view = sInstance.inputSurface();
+        sInstance.runOnUiThread(() -> {
+            if (sInstance != null && sInstance.inputSurface() == view) {
+                ((MyphpAccess) view.getAccessibilityNodeProvider()).apply(json);
+            }
+        });
     }
 }

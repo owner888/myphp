@@ -104,6 +104,12 @@ final class Win32
         int32_t GetMessageW(MSG *msg, void *hwnd, uint32_t min, uint32_t max);
         int32_t PeekMessageW(MSG *msg, void *hwnd, uint32_t min, uint32_t max, uint32_t remove);
         int32_t TranslateMessage(const MSG *msg);
+        int32_t IsDialogMessageW(void *dlg, MSG *msg);
+        void *GetAncestor(void *hwnd, uint32_t flags);
+        int32_t MapDialogRect(void *dlg, RECT *r);
+        void *GetDC(void *hwnd);
+        int32_t ReleaseDC(void *hwnd, void *dc);
+        int32_t DrawTextW(void *dc, const void *text, int32_t n, RECT *r, uint32_t format);
         intptr_t DispatchMessageW(const MSG *msg);
         uint32_t MsgWaitForMultipleObjectsEx(uint32_t n, const void *handles, uint32_t ms, uint32_t wake, uint32_t flags);
         uintptr_t SetTimer(void *hwnd, uintptr_t id, uint32_t ms, void *fn);
@@ -246,7 +252,7 @@ final class Win32
     public static function gdi32(): FFI
     {
         return self::$libs['gdi32'] ??= FFI::cdef(
-            'void *CreateSolidBrush(uint32_t color); int32_t DeleteObject(void *object);',
+            'void *CreateSolidBrush(uint32_t color); int32_t DeleteObject(void *object); void *SelectObject(void *dc, void *object);',
             'gdi32.dll',
         );
     }
@@ -331,11 +337,12 @@ final class Win32
             self::$callbacks = $u->new('Callbacks', false);
             self::$callbacks->wndProc = static function ($hwnd, int $msg, int $wp, int $lp) use ($u): int {
                 $fn = self::$routes[Mem::addr($hwnd)] ?? null;
+                if ($msg === self::WM_DESTROY) {
+                    // A window can consume WM_DESTROY. Drop its route even when it returns zero.
+                    unset(self::$routes[Mem::addr($hwnd)]);
+                }
                 if ($fn !== null && ($r = $fn($msg, $wp, $lp)) !== null) {
                     return $r;
-                }
-                if ($msg === self::WM_DESTROY) {
-                    unset(self::$routes[Mem::addr($hwnd)]);
                 }
                 return $u->DefWindowProcW($hwnd, $msg, $wp, $lp);
             };

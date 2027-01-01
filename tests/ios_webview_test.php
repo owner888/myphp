@@ -8,6 +8,31 @@ use MyPHP\{DevTools, LoadError, Page, PageOptions, TitleEvent, WebView, Window};
 use MyPHP\Platform\iOS\Page as WebKit;
 use MyPHP\Platform\Unsupported;
 
+same(
+    false,
+    new PageOptions(untrusted: true, allowsCrossOriginRedirects: true)->allowsFormReturn,
+    'form return requires separate opt-in',
+);
+same(false, new PageOptions(untrusted: true)->allowsSameOriginDownloadRedirects, 'download redirects require opt-in');
+foreach (['https://example.org/', str_repeat('a', 31), str_repeat('F', 32), str_repeat('a', 32) . "\0"] as $bad) {
+    try {
+        \MyPHP\Native\iOS::openWindow($bad);
+        check(false, 'reject non-ticket activation data before FFI');
+    } catch (\InvalidArgumentException) {
+        check(true, 'no arbitrary activity data');
+    }
+}
+same(1, new PageOptions()->formReturnLimit, 'one local form by default');
+foreach ([0, 4] as $invalidLimit) {
+    try {
+        new PageOptions(formReturnLimit: $invalidLimit);
+        check(false, 'reject invalid form limit');
+    } catch (\InvalidArgumentException) {
+        check(true, 'form step limit enforced');
+    }
+}
+same(false, new PageOptions(untrusted: true)->allowsCrossOriginFrames, 'cross-origin frames require opt-in');
+same(false, new PageOptions(untrusted: true)->allowsCrossOriginRedirects, 'no implicit cross-origin redirects');
 same(false, new PageOptions(untrusted: true)->allowsFileUploads, 'file input default is cancelled');
 try {
     new WebKit(allowsFileUploads: true);
@@ -129,6 +154,7 @@ try {
     WebKit::dispatch(42, true, $forged);
     same([['IPC', $forged]], $events, 'document JSON is never native; isolated IPC and destroyed IDs are ignored');
     same('', $page->url(), 'no provisional address reported');
+    same([], $page->certificateChain(), 'no certificate for a provisional page');
     $events = [];
     $removePress = $page->on('mouseDown', fn() => $log('pressed'));
     $frontend->on('mouseDown', fn() => $log('unexpected frontend press'));
@@ -144,6 +170,29 @@ try {
     check(!$frontend->setFormResubmissionPrompt('Repeat?', 'Cancel', 'Send'), 'no repost policy on trusted frontend');
     check(!$page->setFormResubmissionPrompt("Repeat?\0x", 'Cancel', 'Send'), 'no truncated warning');
     check(!$page->setFormResubmissionPrompt('Repeat?', 'Cancel', ' Cancel '), 'distinct repost choices required');
+    same(0, $frontend->popupContext(), 'trusted frontends have no popup grant');
+    check(!$frontend->allowNextSameOriginPopup(1), 'trusted popup grant refused');
+    check(
+        !$page->allowNextSameOriginPopup(0) && !$page->allowNextSameOriginPopup(4294967297),
+        'no truncated popup token',
+    );
+    check(!$frontend->setWebsiteContentModes(['example.org' => 'mobile']), 'no host overrides on trusted pages');
+    foreach ([
+        ['*' => 'desktop'],
+        ['sub.example.org' => 'other'],
+        ['example.org:80' => 'mobile'],
+        ['a.b.com' => 2],
+        ['https://example.org' => 'mobile'],
+        ['EXAMPLE.ORG' => 'desktop'],
+        array_fill_keys(array_map(fn($i) => "host$i.example", range(1, 65)), 'desktop'),
+    ] as $invalid) {
+        check(!$page->setWebsiteContentModes($invalid), 'reject invalid host, mode or oversized map before FFI');
+    }
+    check(!$frontend->setLinkMenu('A', 'B', 'C', 'D'), 'link actions are isolated only');
+    check(!$page->setLinkMenu('Open', 'New', 'Back', 'Copy', 'Copy'), 'download choice needs a separate label');
+    check(!$page->setLinkMenu('Open', 'New', 'Back', 'Copy', "Save\0"), 'no truncated download label');
+    check(!$page->setLinkMenu('Open', 'New', 'New ', 'Copy'), 'no duplicate link action labels');
+    check(!$page->setLinkMenu('Open', 'New', "A\0B", 'Copy'), 'no truncated link labels');
     $hop = 'https://example.invalid/final';
     check(!($wk->onNavigate)($hop, false, false, false), 'no previous origin for a document action');
     check(($wk->onNavigate)($hop, false, false, false, true), 'native-validated server hop before the first commit');
@@ -186,6 +235,21 @@ try {
         [[$signal[1], true], [$signal[1], false]],
         $security->getArrayCopy(),
         'native security for the committed URL only',
+    );
+    try {
+        $page->downloadCurrentPDF('https://other.invalid/out.pdf');
+        check(false, 'stale PDF cannot reach Files');
+    } catch (\MyPHP\Platform\Unsupported) {
+        check(true, 'stale PDF refused before native export');
+    }
+    same(null, $page->viewportThumbnail('https://other.invalid/'), 'stale thumbnail refused before native work');
+    same([], $page->articleParagraphs('https://other.invalid/'), 'stale reader target refused before native work');
+    $printBridge = file_get_contents(__DIR__ . '/../src/Platform/iOS/launcher/main.m');
+    check(
+        str_contains($printBridge, 'view.viewPrintFormatter')
+        && str_contains($printBridge, 'presentFromRect:anchor inView:view')
+        && str_contains($printBridge, '![nav secureFileContext:view]'),
+        'iOS print requires a trusted page and native iPad presentation',
     );
     $exports = new \ArrayObject();
     foreach (['downloadLink', 'downloadExported'] as $name) {
@@ -268,6 +332,13 @@ try {
     $removeOffer();
     $event($link);
     same([[$link[2], true]], $offers->getArrayCopy(), 'only a current native refusal can offer a link for review');
+    $actions = new \ArrayObject();
+    $removeAction = $page->on('linkAction', static function (string $url, string $command) use ($actions): void {
+        $actions[] = [$url, $command];
+    });
+    $chosen = ['linkAction', $link[1], $link[2], 'background'];
+    $event($chosen);
+    same([], $actions->getArrayCopy(), 'no selection during a load');
     $previous = 'https://previous.invalid/page';
     check(!($wk->onNavigate)($previous, false, false, false), 'document cannot choose another origin from history');
     check(($wk->onNavigate)($previous, false, false, false, true), 'native target may return to a different origin');
@@ -280,6 +351,14 @@ try {
     $event(['title', 'Test']);
     $event(['state', false, true, false]);
     $event(['finish']);
+    WebKit::dispatch(1, false, json_encode($chosen));
+    $event(['linkAction', $previous, $link[2], 'open']);
+    $event(['linkAction', $link[1], 'file:///invalid', 'copy']);
+    $event(['linkAction', $link[1], $link[2], 'unknown']);
+    $event($chosen);
+    $removeAction();
+    $event($chosen);
+    same([[$link[2], 'background']], $actions->getArrayCopy(), 'only a current native selection reaches linkAction');
     $event(['address', 'https://example.invalid/#next']);
     $event(['fail', 'https://example.invalid/other', -1200, 'TLS', 'NSURLErrorDomain']);
     $event(['fail', 'about:blank', -1200, 'Other', 'OtherDomain']);

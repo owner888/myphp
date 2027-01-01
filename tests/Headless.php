@@ -1442,10 +1442,11 @@ function closeFloat(float $want, float $got, string $what): void
 }
 
 /** A harness whose frames happen at $now, nanoseconds. */
-function poseTester(\Closure $view, ?int &$now, float $w, float $h): Headless
+function poseTester(\Closure $view, ?int &$now, float $w, float $h, bool $touch = false): Headless
 {
     $now = 1_000_000 * 1_000_000_000;
     $t = new Headless($view, $w, $h);
+    $t->rt->touch = $touch;
     $t->rt->clock = function () use (&$now): int {
         return $now;
     };

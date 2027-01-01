@@ -43,8 +43,8 @@ interface Backend
 
     /**
      * Shows $m as a context menu over $w's content, at $at points from its
-     * top-left corner, else at the pointer; it returns once the menu
-     * closes. @param ?array{0: float, 1: float} $at
+     * top-left corner, else at the pointer. GTK waits for dismissal only
+     * in a task, never in a UI callback. @param ?array{0: float, 1: float} $at
      */
     public function popupMenu(Menu $m, ?\MyPHP\Window $w, ?array $at): void;
 

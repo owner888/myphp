@@ -42,6 +42,7 @@ final class Section extends View
                 }
             },
             Localized::string($this->footer, $env),
+            plain: $env->listStyle === \ListStyle::plain && ($c->runtime?->touch ?? false),
         );
     }
 }

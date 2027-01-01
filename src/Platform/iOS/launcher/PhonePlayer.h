@@ -154,7 +154,7 @@ static MyphpPlayer *fullscreenPlayer;
         // AVPlayerLayer already opts into HDR. Do not downgrade its high range or change the Metal UI.
         self.layer.backgroundColor = UIColor.blackColor.CGColor;
         [self.clip.layer addSublayer:self.layer];
-        [g_view insertSubview:self.clip belowSubview:g_over_view];
+        [current_host()->view insertSubview:self.clip belowSubview:current_host()->over_view];
     }
     CGRect frame = CGRectMake([rect[0] doubleValue], [rect[1] doubleValue], [rect[2] doubleValue], [rect[3] doubleValue]);
     CGRect clip = CGRectIntersection(frame, CGRectMake([rect[4] doubleValue], [rect[5] doubleValue],
@@ -172,8 +172,8 @@ static MyphpPlayer *fullscreenPlayer;
 
 - (void)fullscreen:(BOOL)on systemControls:(BOOL)systemControls {
     if ((fullscreenPlayer == self) == on) return;
-    UIViewController *root = g_window.rootViewController;
-    UIWindowScene *scene = g_window.windowScene;
+    UIViewController *root = current_host()->window.rootViewController;
+    UIWindowScene *scene = current_host()->window.windowScene;
     if (on) {
         [fullscreenPlayer done];
         self.previous = scene.interfaceOrientation;

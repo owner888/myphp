@@ -28,9 +28,13 @@ use MyPHP\UI\{
 final class Window implements Platform\Window
 {
     private static ?self $instance = null;
+    private ?self $owner = null;
+    private ?ViewSheet $sheet = null;
+    private bool $openingSheet = false;
 
     private ?\Closure $frame = null;
     private ?Page $mainPage = null;
+    private ?AlertDialog $alert = null;
     private bool $mainVisible = false;
     private ?\Closure $afterPresent = null;
     private ?\Closure $onAndroidFrame = null;
@@ -38,6 +42,7 @@ final class Window implements Platform\Window
     private bool $asked = false;
     /** What TalkBack was last given of the frames, which it is given again only as it changes. */
     private ?AccessElements $access = null;
+    private bool $accessEnabled = false;
     private bool $repaintOnly = false;
     private bool $awaitingFirstFrame = true;
 
@@ -60,6 +65,18 @@ final class Window implements Platform\Window
         WindowOptions $o,
         bool $panel,
     ) {
+        $parent = $w->parent()?->native();
+        if ($parent instanceof self && $parent->openingSheet && $w->isModal()) {
+            $this->owner = $parent;
+            $this->density = $parent->density;
+            $this->surfaceWidth = $parent->surfaceWidth;
+            $this->surfaceHeight = $parent->surfaceHeight;
+            $this->eglDisplay = $parent->eglDisplay;
+            $this->eglConfig = $parent->eglConfig;
+            $this->eglContext = $parent->eglContext;
+            $this->gl = $parent->gl;
+            return;
+        }
         if (self::$instance !== null) {
             throw new Platform\Unsupported(
                 'Android platform only supports a single full-screen window in this version',
@@ -100,17 +117,24 @@ final class Window implements Platform\Window
     {
         $this->frame = $frame;
         $this->afterPresent = $afterPresent;
+        $this->w->runtime->nativeDialogs = true;
+        $this->w->runtime->nativeSheets = $this->owner === null;
         $this->onAndroidFrame = $o->onAndroidFrame;
         $this->perfetto = FramePerfetto::create(FrameTrace::fromEnv());
         // TalkBack reads the frames' elements, once a screen reader is on (onAccessOn): the activity's virtual views (MyphpAccess)
         $this->access = new AccessElements();
         $this->w->runtime->onAccess = function (AccessTree $t): void {
+            if ($this->sheet || $this->owner && !$this->owner->sheet?->token) {
+                return;
+            }
             if (($json = $this->access?->encode($t, L10n::in(App::locale())->get('showMenu'))) !== null) {
                 Android::ffi()->myphp_access_update($json);
             }
         };
 
-        $this->initEgl();
+        if (!$this->owner) {
+            $this->initEgl();
+        }
         $this->requestFrame();
     }
 
@@ -121,6 +145,9 @@ final class Window implements Platform\Window
         }
         if ($this->eglSurface !== null) {
             return true;
+        }
+        if ($this->owner) {
+            return false; // A child never attaches to the Activity surface.
         }
 
         $f = Android::ffi();
@@ -278,7 +305,9 @@ final class Window implements Platform\Window
         $this->awaitingFirstFrame = true; // a new Activity can reuse this PHP window
         if ($this->eglDisplay !== null && $this->eglSurface !== null) {
             $egl = Android::egl();
-            $egl->eglMakeCurrent($this->eglDisplay, null, null, null);
+            if (!$this->owner) {
+                $egl->eglMakeCurrent($this->eglDisplay, null, null, null);
+            }
             $this->perfetto?->resetSurface();
             $egl->eglDestroySurface($this->eglDisplay, $this->eglSurface);
             $this->eglSurface = null;
@@ -311,6 +340,7 @@ final class Window implements Platform\Window
     private float $touchLastY = 0.0;
     private bool $touchIsScrolling = false;
     private bool $touchStopsFling = false;
+    private bool $sheetTouch = false, $sheetVertical = false, $sheetTookMove = false;
     private bool $touchInField = false;
     private int $touchDragAxes = 0; // what the press began on is dragged along (Runtime::dragAxesAt), known before the frame that takes its down
     /** A finger on a node dragged along one axis moved along it: the drag's, not the scroll's, until it lifts. */
@@ -355,12 +385,22 @@ final class Window implements Platform\Window
         if (isset($this->w->runtime)) {
             $this->w->runtime->heldTouchScroll = null;
         }
+        if ($this->owner && $this->touchActive) {
+            $this->onTouch(Android::ACTION_CANCEL, 0, 0, 0);
+        }
+        $this->modalWindow()?->onPause();
+        $this->sheet?->suspend();
+        // The Activity dismissed its controller. Preserve the binding, never reuse the old answer ID.
+        $this->alert = null;
         Logger::verbose('Window paused', 'android');
     }
 
     public function onResume(): void
     {
         $this->paused = false;
+        $this->keyboardVisible = false;
+        $this->traitsKey = '';
+        $this->modalWindow()?->onResume();
         Logger::verbose('Window resumed', 'android');
         $this->requestFrame();
     }
@@ -400,15 +440,88 @@ final class Window implements Platform\Window
         return $this->keyboard;
     }
 
+    /** @internal A queued event must still belong to the live presentation. */
+    public function modalWindow(int $token = 0): ?self
+    {
+        if ($token && $token !== $this->sheet?->token) {
+            return null;
+        }
+        return $this->sheet?->window();
+    }
+
+    private const int MODAL_RESIZE = 5; // MYPHP_MODAL_RESIZE in the launcher
+
+    /** @internal Surface replacement, local insets, or user dismissal. */
+    public function modalEvent(\FFI\CData $event): void
+    {
+        if (!($child = $this->modalWindow($event->modal))) {
+            return;
+        }
+        if ($event->action === 3) {
+            $this->sheet->dismiss();
+        } elseif ($event->action === 2) {
+            $child->setInsets($event->insets[0], $event->insets[1], $event->insets[2], $event->insets[3], $event->keyboard);
+        } else {
+            if ($event->action !== self::MODAL_RESIZE) { // A resize on the same ANativeWindow keeps its EGL surface.
+                $child->destroySurface();
+            }
+            $child->surfaceWidth = $event->width;
+            $child->surfaceHeight = $event->height;
+            if ($event->width > 0 && $event->height > 0) {
+                $child->requestFrame();
+            }
+        }
+    }
+
     public function onFrame(int $frameTimeNs = 0): void
     {
-        // A batched MOVE reserved this opportunity before recognition.
-        // No rebuild for a sub-threshold move that changed nothing.
-        if (!$this->asked) {
+        // A batched MOVE may reserve a tick before either window needs it.
+        if (!$this->asked && !$this->modalWindow()?->asked) {
             return;
         }
         Android::ffi()->myphp_frame_pending(0);
-        $this->drawFrame($frameTimeNs);
+        if ($this->asked) {
+            $this->drawFrame($frameTimeNs);
+        }
+        $child = $this->modalWindow();
+        if (!$child?->asked || $this->paused || !$this->eglSurface) {
+            return;
+        }
+        if (!$this->sheet->token) {
+            // First normal layout on the owner context, without submitting a frame to its surface.
+            $child->asked = false;
+            ($child->frame)($this->gl->nextList(), $this->surfaceWidth / $this->density, $this->surfaceHeight / $this->density);
+            $this->sheet?->apply();
+            if ($this->accessEnabled && $this->sheet?->token) {
+                $child->access = new AccessElements();
+                $child->onAccessOn();
+            }
+            return;
+        }
+        if ($child->surfaceWidth <= 0 || $child->surfaceHeight <= 0) {
+            return;
+        }
+        $egl = Android::egl();
+        if ($child->eglSurface === null) {
+            $window = Android::ffi()->myphp_modal_window($this->sheet->token);
+            if ($window === null) {
+                return; // The decor has not delivered its surface yet.
+            }
+            $child->eglSurface = $egl->eglCreateWindowSurface($this->eglDisplay, $this->eglConfig, $window, null);
+        }
+        if (!$child->eglSurface || !$egl->eglMakeCurrent($this->eglDisplay, $child->eglSurface, $child->eglSurface, $this->eglContext)) {
+            Logger::error('Cannot attach modal EGL surface: ' . $egl->eglGetError(), 'android');
+            $this->sheet->dismiss();
+            return;
+        }
+        try {
+            $child->drawFrame($frameTimeNs);
+        } finally {
+            if ($this->eglSurface && !$egl->eglMakeCurrent($this->eglDisplay, $this->eglSurface, $this->eglSurface, $this->eglContext)) {
+                $this->destroySurface();
+                $this->requestFrame();
+            }
+        }
     }
 
     public function drawFrame(int $frameTimeNs = 0): void
@@ -425,8 +538,8 @@ final class Window implements Platform\Window
         }
 
         $f = Android::ffi();
-        $wPx = $f->myphp_get_surface_width();
-        $hPx = $f->myphp_get_surface_height();
+        $wPx = $this->owner ? $this->surfaceWidth : $f->myphp_get_surface_width();
+        $hPx = $this->owner ? $this->surfaceHeight : $f->myphp_get_surface_height();
         if ($wPx <= 0 || $hPx <= 0) {
             return;
         }
@@ -505,7 +618,7 @@ final class Window implements Platform\Window
             if (!$ret) {
                 Logger::error('eglSwapBuffers failed: ' . $egl->eglGetError(), 'android');
             } else {
-                if ($this->awaitingFirstFrame) {
+                if ($this->awaitingFirstFrame && !$this->owner) {
                     Jni::callStatic('com/owner888/myphp/MyphpActivity', 'onFirstFrame', '()V');
                     $this->awaitingFirstFrame = false;
                 }
@@ -527,6 +640,48 @@ final class Window implements Platform\Window
             throw $e;
         } finally {
             $perfetto?->finish();
+        }
+
+        if ($this->owner) {
+            $this->owner->sheet?->apply();
+            if ($this->frame === null) {
+                return;
+            }
+        }
+        $task = $this->w->runtime?->sheet;
+        if ($task?->kind === 'popover' && !$this->w->runtime->presentationAnchor($task)) {
+            $task->shown = false;
+        }
+        if ($this->sheet) {
+            if ($this->sheet->update($task)) {
+                return;
+            }
+            $this->sheet->dismiss();
+            $this->sheet = null;
+            $this->traitsKey = '';
+            $this->keyboardVisible = false;
+        }
+        $request = $this->w->runtime?->dialog;
+        if ($this->alert !== null && !$this->alert->matches($request)) {
+            $this->alert->dismiss($request);
+            $this->alert = null;
+        }
+        if ($request?->shown && $this->frame !== null) {
+            if ($this->alert === null && $ret) {
+                $this->alert = new AlertDialog($request);
+                $this->alert->present();
+            }
+            return; // The dialog owns keyboard focus, not the field behind it.
+        }
+
+        if ($task?->shown && $this->frame !== null && $ret) {
+            $this->openingSheet = true;
+            try {
+                $this->sheet = new ViewSheet($this->w, $task);
+            } finally {
+                $this->openingSheet = false;
+            }
+            return;
         }
 
         // Check if soft keyboard should be shown or hidden based on text focus, told what the field asks of it first
@@ -664,6 +819,7 @@ final class Window implements Platform\Window
     {
         if (!$this->touchIsScrolling) {
             $this->touchIsScrolling = true;
+            $this->sheetVertical = $this->sheetTouch && abs($y - $this->touchStartY) > abs($x - $this->touchStartX);
             $this->cancelLongPress();
             $this->w->runtime?->cancelTouchPress();
         }
@@ -671,6 +827,18 @@ final class Window implements Platform\Window
         $dy = ($y - $this->touchLastY) * $fraction;
         $this->touchLastX = $x;
         $this->touchLastY = $y;
+        if ($this->sheetVertical && ($rt = $this->w->runtime) && $dy != 0.0) {
+            $offer = ViewSheet::offeredDrag($rt, $this->touchStartX, $this->touchStartY, $dy, $this->sheetTookMove);
+            if ($offer != 0.0) {
+                $used = $this->owner->sheet->drag(Android::ACTION_MOVE, $offer * $this->density);
+                // Down: content first. Up: transfer any excess past the largest stop to the list.
+                $dy -= $offer > 0 ? $offer : $used / $this->density;
+                $this->sheetTookMove = $offer > 0 || ($used < 0 && round($dy * $this->density) == 0);
+                if ($this->sheetTookMove || $used != 0.0) {
+                    $dx = 0.0;
+                }
+            }
+        }
         // Once scrolling owns the finger, it is not a hover pointer.
         $input->mouseInside = false;
         if ($dx != 0 || $dy != 0) {
@@ -707,6 +875,8 @@ final class Window implements Platform\Window
                 $interrupted = $this->fling !== null;
                 $this->fling = null;
                 $this->touchActive = true;
+                $this->sheetTouch = $this->owner?->sheet?->drag(Android::ACTION_DOWN) > 0;
+                $this->sheetVertical = $this->sheetTookMove = false;
                 $this->touchStartX = $ptX;
                 $this->touchStartY = $ptY;
                 $this->touchLastX = $ptX;
@@ -852,6 +1022,13 @@ final class Window implements Platform\Window
                 if (!$this->touchActive) {
                     break;
                 }
+                if ($this->sheetVertical && $ptY !== $this->touchLastY) {
+                    // Android can deliver the last bit of travel only in ACTION_UP.
+                    $this->scrollToTouch($input, $ptX, $ptY, $timeMs);
+                }
+                if ($this->sheetTouch && ($this->touchMenuHeld || $this->touchInField)) {
+                    $this->finishSheetTouch(Android::ACTION_UP);
+                }
                 if ($this->touchMenuHeld) { // the finger that opened a context menu: the menu's (Context::touchMenu)
                     if ($this->w->runtime !== null) {
                         $this->w->runtime->touchMenuFinger = [$ptX, $ptY, true];
@@ -893,11 +1070,26 @@ final class Window implements Platform\Window
                         $this->scrollToTouch($input, $ptX, $ptY, $timeMs, 1 - self::SCROLL_SLOP / $distance);
                     }
                 }
+                if ($this->sheetTouch && !$this->touchIsScrolling) {
+                    $this->finishSheetTouch(Android::ACTION_UP);
+                }
                 if ($this->touchIsScrolling) {
                     $this->touchIsScrolling = false;
                     $rt?->cancelTouchPress();
                     $input->push(['scrollEnd', $ptX, $ptY]); // what the finger pulled past a top is let go (Context::refreshable)
-                    $this->fling = Fling::release($this->touchHistory, $sampleTime, $this->dragFrameNs);
+                    if ($this->sheetTookMove) {
+                        $first = ViewSheet::velocityStart($this->touchHistory);
+                        $last = array_last($this->touchHistory);
+                        $dt = ($last[0] - $first[0]) / 1e9;
+                        $vy = $dt > 0.004 && $dt < 0.25 && $sampleTime - $last[0] < 80_000_000
+                            ? ($last[2] - $first[2]) / $dt : 0.0;
+                        $this->finishSheetTouch(Android::ACTION_UP, $vy * $density);
+                    } else {
+                        if ($this->sheetTouch) {
+                            $this->finishSheetTouch(Android::ACTION_UP);
+                        }
+                        $this->fling = Fling::release($this->touchHistory, $sampleTime, $this->dragFrameNs);
+                    }
                     $this->requestFrame();
                 } elseif ($this->touchStopsFling) {
                     $input->mouseInside = false;
@@ -913,6 +1105,9 @@ final class Window implements Platform\Window
                 break;
 
             case Android::ACTION_CANCEL:
+                if ($this->sheetTouch) {
+                    $this->finishSheetTouch(Android::ACTION_CANCEL);
+                }
                 $this->cancelLongPress();
                 if ($this->touchIsScrolling) {
                     $input->push(['scrollCancel']);
@@ -934,6 +1129,12 @@ final class Window implements Platform\Window
             'magnify', $x / $this->density, $y / $this->density, $factor - 1.0, $phase, $timeMs / 1000,
         ]);
         $this->requestFrame();
+    }
+
+    private function finishSheetTouch(int $action, float $speed = 0.0): void
+    {
+        $this->sheetTouch = false;
+        $this->owner?->sheet?->drag($action, $speed);
     }
 
     public function onImeCommit(string $text): void
@@ -1075,6 +1276,8 @@ final class Window implements Platform\Window
     /** A screen reader is on: the frames describe themselves for it from now on. */
     public function onAccessOn(): void
     {
+        $this->accessEnabled = true;
+        $this->modalWindow()?->onAccessOn();
         $this->w->input?->push(['accessOn']);
         $this->requestFrame();
     }
@@ -1086,9 +1289,39 @@ final class Window implements Platform\Window
         $this->requestFrame();
     }
 
+    /** The existing launcher event queue delivers native responses on the next UI turn. */
+    public function onViewDialogResult(int $id, int $index): void
+    {
+        $alert = $this->alert;
+        if ($alert === null || $alert->id !== $id) {
+            return;
+        }
+        $this->alert = null;
+        $next = $this->w->runtime->dialog;
+        if ($alert->matches($next)) {
+            $alert->answer($index);
+        } else {
+            $alert->withdraw($next);
+        }
+        $this->requestFrame();
+    }
+
+    private function withdrawDialog(): void
+    {
+        if (($request = $this->w->runtime?->dialog) !== null) {
+            $request->shown = false;
+            $this->w->runtime->dialog = null;
+        }
+        $this->alert?->dismiss();
+        $this->alert = null;
+    }
+
     /** The system's Back (the button, the gesture): the window's chain, Window::back. */
     public function onBack(): void
     {
+        if ($this->alert !== null) {
+            return; // AlertDialog handles Back in its own window.
+        }
         if ($this->mainPage !== null) { // Java already tried the main WebView's history.
             App::later($this->backgroundTask(...));
             return;
@@ -1147,7 +1380,10 @@ final class Window implements Platform\Window
         return null;
     }
 
-    public function release(): void {}
+    public function release(): void
+    {
+        $this->withdrawDialog();
+    }
 
     public function show(): void
     {
@@ -1164,7 +1400,10 @@ final class Window implements Platform\Window
 
     public function hide(): void
     {
-        if ($this->mainPage !== null && $this->mainVisible) {
+        if ($this->mainPage === null) {
+            $this->sheet?->dismiss();
+            $this->withdrawDialog();
+        } elseif ($this->mainVisible) {
             $this->mainVisible = false;
             $this->mainPage->showMain(false);
         }
@@ -1173,7 +1412,12 @@ final class Window implements Platform\Window
     public function close(): void
     {
         $this->cancelLongPress();
-        self::$instance = null;
+        if ($this->owner === null) {
+            $this->sheet?->dismiss();
+            self::$instance = null;
+        } else {
+            $this->destroySurface();
+        }
         $this->frame = null;
         $this->w->closed();
     }
@@ -1223,7 +1467,7 @@ final class Window implements Platform\Window
 
     public function isKey(): bool
     {
-        return true;
+        return $this->sheet === null;
     }
 
     public function setAcceptsFirstMouse(bool $on): void {}

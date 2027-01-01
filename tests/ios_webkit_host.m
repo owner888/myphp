@@ -4,6 +4,13 @@
 #include "../src/Platform/iOS/launcher/main.m"
 #undef main
 
+// Simulate delegate delivery only, never force system-wide memory pressure.
+void fixture_memory_warning(void) {
+    MyphpAppDelegate *delegate = [MyphpAppDelegate new];
+    UIApplication *unused = nil;
+    [delegate applicationDidReceiveMemoryWarning:unused];
+}
+
 // Report the actual OS and compiled launcher capability independently.
 int fixture_ios_major(void) {
     return (int)NSProcessInfo.processInfo.operatingSystemVersion.majorVersion;
@@ -202,10 +209,60 @@ int main(void) { @autoreleasepool {
     if (![NSFileManager.defaultManager createDirectoryAtURL:cache withIntermediateDirectories:NO attributes:nil error:nil]) return 1;
     g_rule_store = [WKContentRuleListStore storeWithURL:cache];
     if (!g_rule_store) return 1;
+    // Exercise the actual UIKit bridge queues, not a PHP dictionary proxy.
+    @autoreleasepool {
+        MyphpSceneHost *a = [MyphpSceneHost new], *b = [MyphpSceneHost new];
+        a->token = 1;
+        b->token = 2;
+        scene_hosts = [@{@1:a, @2:b} mutableCopy];
+        push_input_event(a, 0, "first");
+        push_touch_event(b, 4, 14, 39, 0);
+        push_open_url_event(b, "myphp://second");
+        MyphpInputEvent input;
+        MyphpTouchEvent touch;
+        char url[512];
+        if (myphp_ios_next_scene(0) != 1 || myphp_ios_next_scene(1) != 2 || myphp_ios_next_scene(2) != 0 ||
+            !myphp_ios_select_scene(2) || myphp_ios_poll_input_event(&input) ||
+            !myphp_ios_poll_touch_event(&touch) || touch.x != 14 || touch.y != 39 ||
+            !myphp_ios_poll_open_url(url, sizeof(url)) || strcmp(url, "myphp://second") ||
+            !myphp_ios_select_scene(1) || myphp_ios_poll_touch_event(&touch) ||
+            myphp_ios_poll_open_url(url, sizeof(url)) || !myphp_ios_poll_input_event(&input) ||
+            strcmp(input.text, "first")) return 1;
+        free(input.text);
+        [scene_hosts removeObjectForKey:@1];
+        if (myphp_ios_select_scene(1) || myphp_ios_current_scene() || myphp_ios_next_scene(0) != 2) return 1;
+        scene_hosts = nil;
+        NSLog(@"PASS: independent input, touch and URL queues and stale scene rejection");
+    }
+    // Real FIFO, synthetic page identities only. No message is delivered to PHP.
+    @autoreleasepool {
+        g_webviews = [@{@1:NSNull.null, @2:NSNull.null} mutableCopy];
+        push_web_msg(1, 1, "closed head");
+        push_web_msg(2, 0, "first");
+        push_web_msg(1, 0, "closed middle");
+        push_web_msg(2, 1, "second");
+        push_web_msg(1, 1, "closed tail");
+        [g_webviews removeObjectForKey:@1];
+        discard_page_messages(1);
+        push_web_msg(1, 1, "too late");
+        push_web_msg(2, 0, "third");
+        int page, native;
+        int i = 0;
+        for (NSString *expected in @[@"first", @"second", @"third"]) {
+            char *value = myphp_ios_poll_page_event(&page, &native);
+            if (!value || page != 2 || native != (i++ == 1) || strcmp(value, expected.UTF8String)) return 1;
+            myphp_ios_free_web_message(value);
+        }
+        push_web_msg(2, 0, "last page");
+        discard_page_messages(2);
+        if (g_web_msg_first || g_web_msg_last) return 1;
+        g_webviews = nil;
+        NSLog(@"PASS: retired page messages, survivor order and late rejection");
+    }
     // App::whenReady waits for a view: a viewless Embed is a background
     // launch. Supply an offscreen view without changing production readiness.
-    g_view = [[MTKView alloc] initWithFrame:CGRectMake(0, 0, 640, 480) device:MTLCreateSystemDefaultDevice()];
-    g_view.paused = YES;
+    current_host()->view = [[MTKView alloc] initWithFrame:CGRectMake(0, 0, 640, 480) device:MTLCreateSystemDefaultDevice()];
+    current_host()->view.paused = YES;
     start_php();
     if (!phone_callback) return 1;
     // Empty launcher dictionaries alone do not prove WebKit let go of the
@@ -218,7 +275,11 @@ int main(void) { @autoreleasepool {
             if (!phone_callback) CFRunLoopStop(CFRunLoopGetMain());
         });
     CFRunLoopAddObserver(CFRunLoopGetMain(), end, kCFRunLoopDefaultMode);
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 15*NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+    // Opt in only for fixtures that outlast the default (e.g. one real minute timer).
+    BOOL extended = [NSProcessInfo.processInfo.environment[@"MYPHP_TEST_LONG_WEBKIT"] isEqual:@"1"];
+    int64_t seconds = extended ? 110 : 15;
+    NSLog(@"Embed fixture watchdog: %lld seconds", seconds);
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, seconds * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
         NSLog(@"FAIL: PHP fixture timed out"); exit(1);
     });
     @autoreleasepool { CFRunLoopRun(); }

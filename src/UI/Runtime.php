@@ -385,6 +385,14 @@ final class Runtime
      * @var array<string, mixed>
      */
     public array $windowAsks = [];
+    /** @internal A capable window consumes the final build pass's request, never an intermediate tree. */
+    public bool $nativeDialogs = false;
+    public ?Declarative\Presentation $dialog = null;
+    public bool $nativeSheets = false;
+    public ?Declarative\Presentation $sheet = null;
+    public ?Declarative\Presentation $popover = null;
+    private ?Declarative\PopoverKept $desktopPopover = null;
+    private bool $popoverScheduled = false;
     /** @var list<array{t: Toast, key: int, spent: float, at: float}> the toasts, oldest first: how long each showed before $at, in seconds of $now, while the time of the toasts runs; the newest TOASTS show */
     private array $toasts = [];
     private int $nextToast = 0;
@@ -605,6 +613,29 @@ final class Runtime
         foreach ($fns as $fn) {
             $fn();
         }
+    }
+
+    private function updatePopover(): void
+    {
+        $this->popoverScheduled = false;
+        $parent = $this->window?->get();
+        if (!$this->popover?->shown || !$parent || $parent->isDestroyed() || !$parent->isVisible()
+            || $this->dialog?->shown || $this->sheet?->shown || !($rect = $this->presentationAnchor($this->popover))) {
+            $this->dismissPopover();
+            return;
+        }
+        ($this->desktopPopover ??= new Declarative\PopoverKept())->follow($parent, $this->popover, $rect);
+    }
+
+    /** @internal A hidden owner is no longer a valid popover anchor. */
+    public function dismissPopover(): void
+    {
+        if ($this->popover) {
+            $this->popover->shown = false;
+            $this->popover = null;
+        }
+        $this->desktopPopover?->close();
+        $this->desktopPopover = null;
     }
 
     /** Asks for the next frame as soon as the display can show it, for what moves (the reference implementation's AnimationFrame, Painter.AnimationFrame): while the frame is built (Context::animationFrame) or painted. */
@@ -1078,6 +1109,9 @@ final class Runtime
         for ($pass = 0; $pass < 3; $pass++) {
             $this->consumed = false;
             $this->pass = $pass;
+            $this->dialog = null;
+            $this->sheet = null;
+            $this->popover = null;
             $this->kept = [];
             $this->routers = [];
             $this->uses = [];
@@ -1232,6 +1266,10 @@ final class Runtime
         $this->record($root);
         if ($counts !== null) {
             $counts->recordNs += hrtime(true) - $startRecord;
+        }
+        if (!$this->popoverScheduled && ($this->popover || $this->desktopPopover)) {
+            $this->popoverScheduled = true;
+            \MyPHP\App::later($this->updatePopover(...));
         }
         $this->memoSweep();
         if ($still && $this->pressTarget($this->input->mouseX, $this->input->mouseY) !== $wasUnder) {
@@ -2124,6 +2162,71 @@ final class Runtime
     public function filesOver(int $id): bool
     {
         return $this->fileOver === $id;
+    }
+
+    /** @internal Object-only native transfers: the value never leaves the runtime. */
+    public function objectDragRegions(): array
+    {
+        $out = [];
+        foreach ($this->dragSources as $id => $value) {
+            if (
+                is_object($value)
+                && !isset($this->dataSources[$id])
+                && $this->reachable($id)
+                && isset($this->rects[$id])
+                && !isset($this->passing[$id])
+            ) {
+                $out[] = [$id, 4, ...$this->windowRect($this->rects[$id]), spl_object_id($value)];
+            }
+        }
+        foreach ($this->dropTargets as $id => $type) {
+            if (
+                class_exists($type, false)
+                && $this->reachable($id)
+                && isset($this->rects[$id])
+                && !isset($this->passing[$id])
+            ) {
+                $out[] = [$id, 8, ...$this->windowRect($this->rects[$id]), $type];
+            }
+        }
+        return $out;
+    }
+
+    /** @internal Revalidate the source after native delivery. */
+    public function objectDragValue(int $id): ?object
+    {
+        $value = $this->dragSources[$id] ?? null;
+        return is_object($value)
+        && !isset($this->dataSources[$id])
+        && $this->reachable($id)
+        && isset($this->rects[$id])
+        && !isset($this->passing[$id])
+            ? $value
+            : null;
+    }
+
+    /** @internal Native copy proposals only. dataDrop still checks the actual hit and current formats.
+     * @return list<array{int,int,float,float,float,float}> */
+    public function textDropRegions(): array
+    {
+        $out = [];
+        foreach ($this->dataTargets as $id => $target) {
+            if (
+                !$this->reachable($id)
+                || !isset($this->rects[$id])
+                || isset($this->passing[$id])
+                || Operation::negotiate(Operation::COPY, $target->operations, Operation::NONE) === Operation::NONE
+            ) {
+                continue;
+            }
+            $mask =
+                (int) in_array(Format::TEXT, $target->formats, true)
+                | (in_array(Format::URI_LIST, $target->formats, true) ? 2 : 0);
+            if ($mask) {
+                $out[] = [$id, $mask, ...$this->windowRect($this->rects[$id])];
+            }
+        }
+        return $out;
     }
 
     /** Tells the view the formats the drop targets take, when they changed: files, URLs and this process's drags always. */
@@ -3937,11 +4040,14 @@ final class Runtime
     {
         $letters = '';
         foreach ($this->askedKeys as $key => $frame) {
-            if ($frame !== $this->frameNumber || $key[0] < 'a' || $key[0] > 'z' || str_contains('acvxz', $key[0])) {
+            if ($frame !== $this->frameNumber || !str_contains('bdefghijklmnopqrstuwy0123456789[]=-+', $key[0])) {
                 continue;
             }
             if ($key === $key[0] . '|' . Key::COMMAND) {
                 $letters .= $key[0];
+            } elseif ($key === $key[0] . '|' . (Key::COMMAND | Key::SHIFT) && $key[0] >= 'a' && $key[0] <= 'z') {
+                // Uppercase encodes an explicitly requested Shift-Command letter.
+                $letters .= strtoupper($key[0]);
             }
         }
         return $letters;
@@ -4276,8 +4382,8 @@ final class Runtime
             'moveRight:' => $o & Node::HORIZONTAL ? ($this->groups[$g]['rtl'] ? -1 : 1) : 0, // right to left, Left goes forward
             'moveUp:' => $o & Node::VERTICAL ? -1 : 0,
             'moveDown:' => $o & Node::VERTICAL ? 1 : 0,
-            'moveToBeginningOfDocument:' => -INF,
-            'moveToEndOfDocument:' => INF,
+            'moveToBeginningOfDocument:', 'moveToBeginningOfLine:' => -INF,
+            'moveToEndOfDocument:', 'moveToEndOfLine:' => INF,
             default => 0,
         };
         if ($dir === 0) {
@@ -4656,6 +4762,19 @@ final class Runtime
         }
         $this->geometryReaders = [];
         return $changed;
+    }
+
+    /** @internal The modifier's source after this frame's layout, scrolling, clipping and zoom. */
+    public function dialogAnchor(): ?array
+    {
+        return $this->presentationAnchor($this->dialog);
+    }
+
+    /** @internal An offscreen source must not leave a floating panel at the old position. */
+    public function presentationAnchor(?Declarative\Presentation $request): ?array
+    {
+        $id = $request?->anchor;
+        return $id !== null && $this->shown($id) ? $this->windowRect($this->visible[$id]) : null;
     }
 
     public function rectOf(int $id): ?array
@@ -5210,6 +5329,45 @@ final class Runtime
         $id = $this->pressTarget($x, $y);
         $id = $id === null || isset($this->draggables[$id]) ? $id : $this->draggableAround($id);
         return $id === null ? 0 : ($this->draggables[$id] ?? 0);
+    }
+
+    /**
+     * @internal Distance in window points a downward finger must travel before a
+     * parent sheet can take over. Null means no vertical scroller at this point;
+     * text editing, menus and pull-to-refresh keep their own gestures.
+     */
+    public function scrollRoomAbove(float $x, float $y): ?float
+    {
+        if ($this->touchMenu !== null) {
+            return INF;
+        }
+        $zoom = $this->input->zoom;
+        $x /= $zoom;
+        $y /= $zoom;
+        foreach ($this->areas as $id => $_) {
+            if ($this->under($id, $x, $y)) {
+                return INF;
+            }
+        }
+        $room = null;
+        foreach ($this->scrolls as $id => $state) {
+            if (!$this->scrollAxes[$id][1] || !$this->under($id, $x, $y)) {
+                continue;
+            }
+            if ($state->overscrolls) {
+                return INF;
+            }
+            $room = ($room ?? 0.0) + max(0.0, $state->extent()[0]);
+        }
+        if ($room === null) {
+            return null;
+        }
+        // Input coalesces successive moves before the next frame applies them.
+        $last = array_last($this->input->events);
+        if (($last[0] ?? null) === 'scroll' && $last[1] === $x && $last[2] === $y) {
+            $room -= $last[4];
+        }
+        return max(0.0, $room * $zoom);
     }
 
     /** Cancels an active touch press when finger movement transitions into a container scroll, preventing accidental clicks on release. */

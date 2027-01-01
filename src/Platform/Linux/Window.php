@@ -24,9 +24,12 @@ use MyPHP\UI\{DataDragEvent, DisplayList, Image, Key, TextInputRange, TextInputT
  */
 final class Window implements Platform\Window
 {
+    use Platform\DesktopPresentations;
+
+    private ?CData $sheetGroup = null;
     private const TOPLEVEL = 0, POPUP = 1;
-    private const HINT_UTILITY = 5, HINT_POPUP_MENU = 9;
-    private const WIN_POS_CENTER = 1;
+    private const HINT_DIALOG = 1, HINT_UTILITY = 5, HINT_POPUP_MENU = 9;
+    private const WIN_POS_CENTER = 1, WIN_POS_CENTER_ON_PARENT = 4;
     private const HINT_MIN_SIZE = 1 << 1, HINT_MAX_SIZE = 1 << 2, HINT_ASPECT = 1 << 4;
     private const STATE_ICONIFIED = 1 << 1, STATE_MAXIMIZED = 1 << 2, STATE_FULLSCREEN = 1 << 4, STATE_ABOVE = 1 << 5;
     private const BUTTON_PRESS = 4, BUTTON_RELEASE = 7;
@@ -86,13 +89,14 @@ final class Window implements Platform\Window
     private bool $altAlone = false;
     private ?Gl $gl = null;
     private ?\Closure $frame = null, $afterPresent = null;
+    private ?AlertPresenter $alerts = null;
     private bool $panel, $transparent = false;
     /** Whether a frame was asked for and not drawn yet; whether every ask since the last frame only paints again; whether the frame drawing now was such. */
     private bool $asked = false, $repaintOnly = true, $repaintNow = false;
     /** Whether a frame draws now, and whether one was asked for meanwhile: GTK drops a render queued from its render signal, so it is queued once the frame is done. */
     private bool $rendering = false, $again = false;
     /** The tick callback that draws the frame a frame asked for at the frame clock's next tick, from an idle. */
-    private CData $onTick;
+    private static ?CData $onTick = null;
     private int $state = 0;
     /** Where the window was and its size, as the last configure event told them, to tell moves from resizes. */
     private array $geometry = [0, 0, 0, 0];
@@ -187,6 +191,9 @@ final class Window implements Platform\Window
             : 1); // TRUE keeps it
         Gtk::connect($this->win, 'destroy', 'widget', function ($widget, $data): void {
             $this->dead = true;
+            $this->closePresentations();
+            $this->alerts = null;
+            $this->releaseSheetGroup();
             unset(self::$open[Mem::addr($this->win)]);
             if ($this->area !== null) {
                 Access::destroy($this->area);
@@ -307,14 +314,19 @@ final class Window implements Platform\Window
     public static function hideAll(): void
     {
         foreach (self::$open as $w) {
-            Gtk::ffi()->gtk_widget_hide($w->win);
+            if (!$w->dead) {
+                $w->hide();
+            }
         }
     }
 
     public static function showAll(): void
     {
-        foreach (self::$open as $w) {
-            Gtk::ffi()->gtk_widget_show($w->win);
+        foreach (self::$open as $native) {
+            Gtk::ffi()->gtk_widget_show($native->win);
+            if ($native->w->runtime?->dialog?->shown || $native->w->runtime?->sheet?->shown) {
+                $native->requestFrame();
+            }
         }
     }
 
@@ -358,13 +370,22 @@ final class Window implements Platform\Window
         $f = Gtk::ffi();
         $this->frame = $frame;
         $this->afterPresent = $afterPresent;
+        if (!$this->panel && $this->w->flyoutState() === null) {
+            $this->w->runtime->nativeDialogs = true;
+            $this->w->runtime->nativeSheets = true;
+            $this->alerts = new AlertPresenter($this->win, $this->w->runtime);
+        }
         $this->transparent = $o->transparent;
         $this->area = $f->g_object_ref(Access::newArea($this)); // held as the window is (release()); its accessible the content's tree (Access)
-        $this->onTick = $f->new('HTick', false);
-        $this->onTick->fn = function ($widget, $clock, $data): int {
-            Gtk::idle(fn() => $this->frameNow());
-            return 0; // G_SOURCE_REMOVE
-        };
+        if (self::$onTick === null) {
+            self::$onTick = $f->new('HTick', false);
+            self::$onTick->fn = static function ($widget, $clock, $data): int {
+                if (($window = self::$open[Mem::addr($data)] ?? null) !== null) {
+                    Gtk::idle($window->frameNow(...));
+                }
+                return 0; // G_SOURCE_REMOVE
+            };
+        }
         $f->gtk_gl_area_set_required_version($this->area, 3, 3);
         $f->gtk_gl_area_set_auto_render($this->area, 0); // frames when asked for
         if ($o->transparent) {
@@ -402,6 +423,10 @@ final class Window implements Platform\Window
         Gtk::connect($this->im, 'preedit-changed', 'widget', fn($im, $data) => $this->preedit());
         Gtk::connect($this->im, 'preedit-end', 'widget', fn($im, $data) => $this->preedit());
         $this->w->runtime->onAccess = fn(\MyPHP\UI\AccessTree $t) => Access::update($this->area, $t); // Orca reads each frame once it asked
+        if ($this->w->flyoutState()['popover'] ?? false) {
+            $f->gtk_widget_realize($this->win);
+            $f->gtk_widget_realize($this->area);
+        }
     }
 
     /** The area is realized: its context made, the renderer is made in it, and the IM context told the window. */
@@ -448,10 +473,11 @@ final class Window implements Platform\Window
             return;
         }
         $f->gtk_widget_queue_draw($this->area);
+        $this->syncPresentations();
         if ($this->again) { // asked for by the frame, as an animation does: at the frame clock's next tick
             $this->again = false;
             $this->asked = true;
-            $f->gtk_widget_add_tick_callback($this->area, $this->onTick->fn, null, null);
+            $f->gtk_widget_add_tick_callback($this->area, self::$onTick->fn, $this->win, null);
         }
     }
 
@@ -1087,6 +1113,7 @@ final class Window implements Platform\Window
 
     public function release(): void
     {
+        $this->b->menus()->dismissPopups($this);
         if ($this->trigger !== null) {
             Gtk::ffi()->gdk_event_free($this->trigger);
         }
@@ -1100,13 +1127,88 @@ final class Window implements Platform\Window
             $this->b->menus()->roleKeys[Mem::addr($this->accel)],
             $this->b->menus()->onceKeys[Mem::addr($this->accel)],
         );
-        [$win, $area] = [$this->win, $this->area];
-        Gtk::idle(function () use ($win, $area): void { // once the core is done with them
+        [$win, $area, $im, $accel] = [$this->win, $this->area, $this->im, $this->accel];
+        Gtk::idle(static function () use ($win, $area, $im, $accel): void { // once the core is done with them
+            if ($im !== null) {
+                Gtk::ffi()->g_object_unref($im);
+            }
+            Gtk::ffi()->g_object_unref($accel);
             if ($area !== null) {
                 Gtk::ffi()->g_object_unref($area);
             }
             Gtk::ffi()->g_object_unref($win);
         });
+    }
+
+    /** @internal Realize the GL context for measurement, without mapping or grabbing input. */
+    public function hostSheet(Platform\DesktopSheet $sheet): void
+    {
+        $this->hostedSheet = $sheet;
+        if ($this->menubar !== null) {
+            $this->installMenu(null);
+        }
+        $f = Gtk::ffi();
+        $f->gtk_window_set_type_hint($this->win, self::HINT_DIALOG);
+        $f->gtk_window_set_position($this->win, self::WIN_POS_CENTER_ON_PARENT);
+        $f->gtk_widget_realize($this->win);
+        $f->gtk_widget_realize($this->area);
+        if ($this->gl === null) {
+            $sheet->dismiss();
+        }
+    }
+
+    /** @internal On a non-resizable window the initial default is also a floor. */
+    public function fitSheet(int $width, int $height, bool $locked): void
+    {
+        $parent = $this->w->parent()->bounds();
+        $area = \MyPHP\Screen::displayMatching($parent)->workArea;
+        $w = max(1, min($width, $area->width));
+        $h = max(1, min($height, $area->height));
+        $f = Gtk::ffi();
+        $this->setClosable(!$locked);
+        $f->gtk_widget_set_size_request($this->area, $w, $h);
+        $f->gtk_window_set_default_size($this->win, $w, $h);
+        $f->gtk_window_resize($this->win, $w, $h);
+        // The hidden measurement already consumed GTK's initial placement. Wayland places its own transients.
+        if ($f->g_type_check_instance_is_a($f->gdk_display_get_default(), $f->gdk_x11_display_get_type())) {
+            $x = $parent->x + intdiv($parent->width - $w, 2);
+            $y = $parent->y + intdiv($parent->height - $h, 2);
+            $f->gtk_window_move($this->win,
+                max($area->x, min($area->x + $area->width - $w, $x)),
+                max($area->y, min($area->y + $area->height - $h, $y)));
+        }
+    }
+
+    /** @internal Isolate the modal grab; a transient created before its owner was grouped needs adding too. */
+    public function presentSheet(): bool
+    {
+        $owner = $this->w->parent()->nativeHandle();
+        $f = Gtk::ffi();
+        $grab = $f->gtk_window_group_get_current_grab($f->gtk_window_get_group($owner));
+        if ($grab !== null && Mem::addr($grab) !== Mem::addr($owner)) {
+            return false;
+        }
+        if (!$f->gtk_window_has_group($owner)) {
+            $this->sheetGroup = $f->gtk_window_group_new();
+            $f->gtk_window_group_add_window($this->sheetGroup, $owner);
+            $f->gtk_window_group_add_window($this->sheetGroup, $this->win);
+        }
+        $this->w->show();
+        return true;
+    }
+
+    private function releaseSheetGroup(): void
+    {
+        if ($this->sheetGroup === null) {
+            return;
+        }
+        $owner = $this->w->parent()->nativeHandle();
+        $f = Gtk::ffi();
+        if (Mem::addr($f->gtk_window_get_group($owner)) === Mem::addr($this->sheetGroup)) {
+            $f->gtk_window_group_remove_window($this->sheetGroup, $owner);
+        }
+        $f->g_object_unref($this->sheetGroup);
+        $this->sheetGroup = null;
     }
 
     public function show(): void
@@ -1158,6 +1260,8 @@ final class Window implements Platform\Window
 
     public function hide(): void
     {
+        $this->b->menus()->dismissPopups($this);
+        $this->closePresentations();
         $this->ungrab();
         Gtk::ffi()->gtk_widget_hide($this->win);
     }
@@ -1211,6 +1315,7 @@ final class Window implements Platform\Window
     {
         $this->ungrab();
         if ($this->rendering) { // closed by its own frame, which goes on drawing after: it goes once that is done
+            $this->closePresentations();
             $f = Gtk::ffi();
             $f->gtk_widget_hide($this->win);
             Gtk::idle(fn() => $f->gtk_widget_destroy($this->win));
@@ -1567,7 +1672,7 @@ final class Window implements Platform\Window
     /** Whether the window shows the application menu in its menu bar: flyouts and panels show none. */
     public function hasAppMenu(): bool
     {
-        return $this->w->flyoutState() === null && !$this->panel;
+        return $this->hostedSheet === null && $this->w->flyoutState() === null && !$this->panel;
     }
 
     /** Replaces the menu bar at the top of the window with one of $m, none for null. */

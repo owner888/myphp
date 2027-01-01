@@ -73,9 +73,10 @@ static NSDictionary *takePhoto(NSDictionary *req) {
     cameraDelegate.ticket = req[@"ticket"];
     cameraDelegate.limit = [req[@"max"] doubleValue];
     cameraDelegate.quality = [req[@"quality"] doubleValue];
+    MyphpSceneHost *host = current_host();
     [AVCaptureDevice requestAccessForMediaType:AVMediaTypeVideo completionHandler:^(BOOL allowed) {
         dispatch_async(dispatch_get_main_queue(), ^{
-            UIViewController *root = g_window.rootViewController;
+            UIViewController *root = host->window.rootViewController;
             if (!allowed || !root.view.window || root.presentedViewController) {
                 cameraDelegate = nil;
                 mediaAnswer(req[@"ticket"], nil, allowed ? @"Camera presentation unavailable" : @"Camera permission denied");

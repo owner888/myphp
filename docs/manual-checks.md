@@ -17,6 +17,178 @@ and signing identity through the upgrade. Do not log credentials or keys.
 - [ ] Repeat with standard Android Keystore and on StrongBox hardware. Verify the key is non-exportable and check its actual security level. A provider failure must not create a file key or replace an unreadable store.
 - [ ] Confirm a clean install on another device asks for a new login. Older backups may still contain the legacy store; do not treat this migration as revoking issued tokens.
 
+## Toolbar overflow (P0-11c.2)
+
+- [x] Check [Apple's toolbar guidance](https://developer.apple.com/design/human-interface-guidelines/toolbars) and `View.toolbar(content:)` in both 27.3 SDKs. Independent SwiftUI: the Mac window showed 11, 4, 0, then 11 of the original items at 1040, 470, 320, then 1040 pt. On iPhone 17 (27.2) the first five remained visible alongside More, including a disabled Edit item. The overflow contained Link, Photos, Profile, Mark, Sort and Save for another day. On iPad Pro 11-inch M5 (27.2) the original actions fit in portrait. Repeat at accessibility XXXL. These are not universal item limits.
+- [x] `php tests/run.php toolbar_overflow toggle menu mobile declarative access` covers first layout, resizing, focus traversal, pointer cancellation, activated accessibility targets, disabled and destructive actions, missing-symbol titles, groups, submenus, checked state, long menus and stale replies. GTK uses a separate Xvfb display to exercise dismissal, owner hide and Fiber resumption.
+- [x] `bin/myphp screenshot -size 300x420 tests/fixtures/toolbar-overflow`, repeat at 470 and 1040 on Mac and Linux. Check the tree and the screenshot. The MyPHP content bar shows 5, 10, then 11 direct actions, with More only at the first two sizes. AppKit's window chrome allocates space differently. On an isolated GTK display, Tab → End → Down opens the native popup, Escape cancels, clicking More then End → Enter saves. Verify a timer can run during the grab.
+- [x] For the same fixture on iPhone and iPad, save, choose Sort → By name, toggle Mark, rotate and return. Extend toolbar, open More, scroll as needed and select Action 20. Check the resulting “Selected 20 marked” label. At accessibility XXXL check button bounds, not just the enlarged page text.
+- [ ] Installed Android phone/tablet, physical iPad keyboard and pointer, screen readers, actual window managers and Windows interactive D3D, keyboard and mixed DPI. Windows service-session tests do not qualify an interactive popup.
+
+## Toolbar symbols (P0-11)
+
+- [x] Compare [Apple's right-to-left guidance](https://developer.apple.com/design/human-interface-guidelines/right-to-left), the [freedesktop icon names](https://specifications.freedesktop.org/icon-naming/latest/), [Fluent glyphs](https://learn.microsoft.com/en-us/windows/apps/design/style/segoe-fluent-icons-font) and [Material Symbols](https://fonts.google.com/icons). An independent SwiftUI `ImageRenderer` probe on macOS 27.3, iPhone 17 and iPad Pro 11-inch M5 simulators (27.2) rendered 15 names in both directions. Only the logical navigation chevrons, not physical arrows or physical chevrons, should mirror among those navigation controls. Compare by name: an RTL stack also reverses the order.
+- [x] `php tests/run.php android_symbols windows_symbols declarative modifiers hit`. Use a 260 pt sidebar with Earlier (`arrow.left`), Later (`arrow.right`) and Add (`plus`). Verify accessible titles without title text, 34 ± 1 pt pitch, and separate logical chevrons in adjacent LTR and RTL stacks. MyPHP captures: Mac Metal, GTK 3 under Xvfb, iPhone and iPad simulators. Windows 11 DirectWrite, Adwaita and Material pixel probes are not installed device tests.
+- [ ] Check RTL at the OS level, Windows at multiple DPI scales, Android phone and tablet touch targets, accessibility announcements, keyboard focus and overflow with a long localized fallback title.
+
+## Document sheets (P0-11)
+
+Use the [Sheets HIG](https://developer.apple.com/design/human-interface-guidelines/sheets) with the macOS 27 desktop and iOS 27 mobile references. Compare the [Boolean sheet](https://developer.apple.com/documentation/swiftui/view/sheet(ispresented:ondismiss:content:)) independently on iPhone and iPad. The 27.3 SDKs both expose `onDismiss` between the binding and content; MyPHP's existing two-argument API does not add that overload.
+
+- [x] macOS 27.3, locked session: independent SwiftUI `NSHostingController` with a 720×480 owner and padded stack. Switching the frame from 320×180 to 420×180 kept the same center; without a frame, the two-button stack was 170×92. `cancelOperation:` dismissed when enabled but not when locked. A button with `.keyboardShortcut(.cancelAction)` still ran while locked. A posted Escape alone did not establish foreground routing. Separate AppKit probe: a titled `NSWindow` gained the document-modal flag on `beginSheet`, and `setContentSize:` kept its center.
+- [x] Run `php tests/run.php view_sheet alert_sheet` and `bin/myphp run -d macos tests/fixtures/sheets-macos <existing-output-directory>`; require `[sheets][I] PASS`. Check both Metal PNGs, AppKit attachment before any forced child capture, same-window refresh, independent sheets on two owners, alert inside the sheet, native end, text field focus, Escape and explicit shortcut, Return once, reset, unmount, hide, owner close and pending cancellation. The separate text-field stack measured 280×93; it is not the SwiftUI two-button sample.
+- [ ] On an unlocked Mac compare composited frames including system dimming, shadow and animation, dark/light appearances, parent click, actual key transfer, physical Escape and Return, IME, Full Keyboard Access, VoiceOver, multiple displays and restored focus. Metal PNGs show only the child content; native key injection does not verify foreground routing.
+- [x] Independent SwiftUI references with the 27.3 SDK on iPhone 17 and iPad Pro 11-inch (M5), both 26.0 and 27.2 simulators. Compare `GeometryReader` and accessibility **container** frames separately. In 27.2 iPhone portrait, the system transforms the medium sheet to a 386×451 pt frame; the untransformed Metal layout size is not a screen measurement. In compact height `medium()` is inactive. Default iPad form content was 580×660 on 27.2 and 580×650 on 26.0. The medium/large pair on iPad changed from a centered 580×364 on 26.0 to near-bottom 580×648 in portrait and 580×413 in landscape on 27.2. Do not hard-code these samples.
+- [x] Run `bin/myphp run -d <simulator-id> tests/fixtures/sheets-ios` on each configuration. XCUITest passed on all four simulators. For each, the screen-space container rectangles matched the SwiftUI reference for Default, Steps, landscape Steps, Locked before and after a drag, and Custom (24 comparisons; not pixel equality). **Default** → edit Title → **Check** → **Accept** → **Done**: see the typed value, Confirmed 1 and Closed 1. **Steps** → rotate both ways → drag down (Closed 2). **Locked** → same drag (stays open), then **Done** (3). **Custom** → verify the short stop and native grabber → **Done** (4). **Withdraw** closes after 5 seconds (5). Open and close **Default** once more (6). Verify that the keyboard moves or insets the sheet without double reservation. A MyPHP field is an accessibility element inside the Metal text-input view, not a `UITextField`.
+- [ ] Verify hardware, VoiceOver, iPad pointer and keyboard, floating keyboard, split and freely resized windows, multi-scene disconnection, detent changes during scrolling, interrupted transitions and older supported systems. Nested `sheet` modifiers inside a sheet still render in-view; a nested alert uses the sheet's controller.
+
+- [x] Linux: compare [GTK modality](https://docs.gtk.org/gtk3/method.Window.set_modal.html) and [window groups](https://docs.gtk.org/gtk3/class.WindowGroup.html) in an independent GTK 3.24.38 GL-area probe. On X11/Xvfb run `php tests/run.php desktop_sheet linux_alert linux_access` and `bin/myphp run -d linux tests/fixtures/sheets-desktop <existing-output-directory>`. Check the transient owner, grab isolation, two simultaneous document tasks, independent editing, nested alert, same-window resize 320→420→280 by 180, locked close and Escape, explicit submission, withdrawal, unmount, hide, destruction and weak references after collection. Seven children released; light 1× and dark 2× GL captures. Separate XTest run on an isolated display sent a typed character, Save click, locked/unlocked Escape and Return; center remained (300,250) for all three sizes. XTest explicitly set focus; this does not prove automatic activation by a window manager.
+- [x] Windows 11: compare [owned windows](https://learn.microsoft.com/en-us/windows/win32/winmsg/window-features#owned-windows) and [EnableWindow](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-enablewindow) with an independent User32 probe. `php tests/run.php desktop_sheet windows_alert view_sheet` exercises actual HWNDs without D3D. Check the three client sizes, a disabled owner, another enabled document, refusal of a second disable, activation, restored EDIT focus, non-activating background withdrawal and release of a handled destroy route. These are thread-local checks in a service session.
+- [ ] Run `tests/fixtures/sheets-desktop` with `myphp run` on logged-in Windows 10 and 11 desktops. The service session failed creating the owner's swap chain (`0x887A0022`), before any D3D sheet appeared. Check DPI changes, task switching, system close and restored foreground focus. On real X11 and Wayland desktops check decorated frames, compositor placement and focus restoration. On both platforms exercise keyboard, pointer, IME, high contrast, nested alerts and screen readers (Narrator, Orca). Capturing a GL client is not a screenshot of the compositor's decorations.
+
+## Adaptive modal presentations (P0-11)
+
+Compare Apple's [modality](https://developer.apple.com/design/human-interface-guidelines/modality) and [popovers](https://developer.apple.com/design/human-interface-guidelines/popovers) guidance with the SDKs and the actual target. Do not use desktop full-screen window mode as the reference for a mobile task.
+
+- [x] SwiftUI 27.3 SDK: `fullScreenCover(isPresented:onDismiss:content:)` from iOS 14, unavailable on macOS; `popover(isPresented:attachmentAnchor:arrowEdge:content:)` defaults to the source bounds and an optional edge. MyPHP keeps its existing Boolean APIs, not all overloads.
+- [x] Independent SwiftUI and `tests/fixtures/modals-mobile` under XCUITest on iPhone 17 and iPad Pro 11-inch (M5), 26.0 and 27.2. Open Details, resize 280→344, rotate, return to portrait, dismiss (outside on iPad). Open Cover, drag down, remain presented, rotate both ways, Done, check Closed 1, reopen Details, Dismiss. Sheet → Lock → Unlock → Done must still work. Twenty container **sizes** matched, not origins, text placement or pixels. Both iPhone versions adapted to 402×812 in portrait, 874×402 in landscape. iPad popover including arrow: 280×193 then 344×193, also after rotation. Covers: 402×874 and 834×1210 in portrait, dimensions swapped in landscape. Separate iPadOS 27.2 `.top` probe: the arrow was at the top of the panel, below the source.
+- [x] Independent macOS SwiftUI popover: a 640×480 document with a 280×180 then 344×180 task produced 306×206 and 370×206 transient windows, no attached sheet. Run `bin/myphp run -d macos tests/fixtures/popovers-desktop` or `-d linux` and require `[popover][I] PASS`. Check initial true, same child resize, unmount, reopening, Escape, hiding, in-window cover and teardown. Locked Mac used `MYPHP_TIMED_CAPTURE=1` to advance offscreen frames, not proof of foreground events. GTK ran under Xvfb; `desktop_sheet` includes it.
+- [x] Android: independent framework dialog and actual `PhoneModal` under Android Studio Layoutlib with API 36 resources, explicit synthetic window metrics and zero system insets. Sizes 360×800, 412×915, 844×390, 540×860, 700×1024, 1024×768. Check medium availability, large, fraction, custom and duplicate heights, synthetic vertical gestures, Back forwarding, lock, withdrawal, cancellation, default placement, edge flip, live narrow resize and full-screen layout parameters. Compiled `PhoneModal` against SDK 31/33/34/35/36/37.0. Checked the arm64 APK, launcher's symbols and embedded PHP. These are not installed app tests.
+- [x] `php tests/run.php android_sheet mobile_modal refresh scroll`. In the six Layoutlib sizes above, compare system resolver drawer pre-scroll and downward remainder separately from MyPHP. Check direct motion, release projection, intermediate animation samples, interruption, three detents, disabled animator scale, lock, rotation-sized resize and withdrawal. A separate probe connected the PHP `Window::onTouch` path and Layoutlib `PhoneModal.drag` through pipes instead of JNI at 360×800, 700×1024 and 1024×768. The surface, system touch delivery, GPU timing and compositor were not simulated by this bridge.
+- [ ] On a phone and tablet, open **Sheet → Rows** in `tests/fixtures/modals-mobile`. Start on row 1, drag upward through the large stop and continue scrolling. Reverse without lifting: scroll to row 1 before the sheet moves. Pull from the bottom of the viewport and check it keeps moving after resizing past the original touch. Flick back up, interrupt a snap, try a second finger, and check that Lock allows resizing but prevents dragging past the lowest stop. Repeat with animator duration scale off. Look for blank buffers, stretching and dropped frames; compare 60 and 120 Hz only on hardware.
+- [ ] Stock Android phone and tablet: use `tests/fixtures/modals-mobile`. Verify the first and subsequent EGL buffers, focus, IME overlap, anchor movement, cancellation over a WebView, hardware Escape, nested Check alert, locked and unlocked drag and Back, rotation, narrow split, background/foreground and Activity replacement. Check TalkBack focus and listener release. Confirm that a delayed answer or tap cannot hit a replacement and the original renderer resumes after closure.
+- [ ] Check VoiceOver, multitasking, hardware keyboard, iPad pointer, safe areas and multiple scenes on Apple hardware. Run both desktop fixtures on a logged-in Windows desktop and real X11/Wayland desktops, including DPI changes, assistive technology, outside clicks and automatic focus return.
+
+## Alerts and confirmations (P0-11)
+
+The system references below are independent of `desktopConfirmation`. SDK 27.3 SwiftUI interfaces on macOS and iOS: `alert(_:isPresented:actions:message:)` and `confirmationDialog(_:isPresented:titleVisibility:actions:message:)` (macOS 12 / iOS 15; title visibility defaults to automatic). MyPHP's existing subset uses a `bool` reference, button array and message string, not a public title-visibility modifier. See Apple's [alerts](https://developer.apple.com/design/human-interface-guidelines/alerts), [action sheets](https://developer.apple.com/design/human-interface-guidelines/action-sheets) and [UIKit presentation rules](https://developer.apple.com/documentation/uikit/getting-the-user-s-attention-with-alerts-and-action-sheets).
+
+**Mac — system and implementation.** On macOS 27.3, compare a SwiftUI button presenting each modifier in a normal titled window, with Archive or destructive Remove, and a cancel-role Keep. Inspect `attachedSheet`, `sheetParent`, `buttons` and key equivalents. Both use an alert panel. With Remove first, neither Cancel nor Remove gets Return. With Archive alone plus Keep, Return chooses Archive. With two non-cancel confirmation choices neither gets an implicit Return shortcut. Adding a destructive alert action without a cancel produced Cancel. `NSAlert.h` assigns responses by addition order, `NSButton.h` exposes `hasDestructiveAction` from macOS 11, and `NSWindow.h` distinguishes attached and queued sheets.
+
+- [x] Run `php tests/run.php alert_sheet dialog feedback` and `bin/myphp run -d macos tests/fixtures/dialogs-macos <existing-output-directory>`. Wait for `[dialogs]` PASS. This posts AppKit key events, uses `performClick:` for explicit destructive selection, checks native cell AX roles and labels, field focus and the parent's first responder, repeated frames, two independent parents, withdrawal and close. Inspect the sheet PNGs, not a parent Metal capture. The locked session only allowed `cacheDisplayInRect:`; the Archive alert and both destructive sheet samples matched their SwiftUI view rasters byte-for-byte, including the incomplete transparency/backdrop. This is not a composed desktop screenshot.
+- [ ] On an unlocked Mac check actual key-window transfer, real mouse and keyboard, full keyboard access, VoiceOver reading order, focus on return, both appearances, queued sheets, secondary displays, older OS releases and panel/flyout contexts.
+
+**SwiftUI system reference — independent of MyPHP.** Run a SwiftUI `Button("Choose")` with destructive Remove, Archive, cancel-role Keep and a message, then a separate alert with Remove and Keep. Count Keep invocations. Use XCUITest to tap Choose, inspect the hierarchy and screenshot, tap outside, then tap the alert's Keep. Counts were 0 → 1 → 2. Automatic title visibility showed only the message above the confirmation choices. `UIAlertControllerStyleActionSheet` needs a real source (`sourceItem` from iOS 16, or `sourceView` and `sourceRect` in view coordinates); popover cancellation is not an additional visible button.
+
+**MyPHP UIKit check.** Use `bin/myphp run -d <simulator-id> tests/fixtures/dialogs-ios` separately on a phone and tablet. Check that Choose presents one action sheet pointing to the button, with Remove and Archive. Tap outside → `Cancelled`, 1. Reopen and tap Remove → `Removed`, 2. Show alert → Keep → `Kept`, 3. Choose → Archive → the next alert → Remove → `Deleted`, 5. Withdraw shows Undo briefly; wait for `Withdrawn`, still 5. Reopen and rotate with the sheet visible: check that the anchor moves, dismiss outside and expect `Cancelled`, 6. `Binding still true` is always a failure. An XCUITest query for Undo must inspect it immediately after the tap, not start a delayed wait close to its 1.5 s withdrawal deadline.
+
+- [x] The MyPHP interaction sequence passed on both simulator families on 26.0 and 27.2. On 26.0 rotation moved the iPhone popover to the right of Choose (x=487 pt) and the iPad popover above Choose (bottom y≈381 pt); outside cancellation incremented once. Use a full-screen capture for rotation; the app-only XCUITest screenshot cropped to the portrait bounds.
+- [ ] Repeat on hardware and in resized scenes with hardware keyboard and VoiceOver. Confirm focus restoration in a field, lifecycle interruption, busy presenters and safe defaults explicitly. Simulator results do not qualify these cases.
+
+**Windows.** `php -d ffi.enable=1 tests/run.php windows_alert windows_dialogs alert_sheet` uses real USER32 dialogs and the existing queue. The modifier fixture drives the presenter from `Headless` with native owner HWNDs, not a Direct3D surface.
+
+- [x] Windows 11 Pro build 26300, noninteractive session: safe initial focus and default, posted Enter/Esc/Tab, `BM_CLICK`, `SC_CLOSE`, `WM_CLOSE`, implicit OK and Cancel, explicit safe shortcut, scrolling details, deferred response, duplicate suppression, binding reset before callback, unmount, timer progress, focus restoration, independent owners and closing with an answer queued.
+- [ ] On a logged-in Windows desktop run `php -d ffi.enable=1 tests/testdata/windows_alert_app.php --surface` and require `[dialogs][I] PASS`. An SSH service desktop cannot create the swap chain here. Verify physical keys including Alt+F4 and mouse, restoration to the editing field, opening inactive, hiding and reopening, panels and flyouts. Move between monitors with different scaling and check long localized labels, contrast themes and Narrator. `WM_PRINT` samples are not desktop captures.
+
+**Linux GTK 3.** Use `php tests/run.php linux_alert linux_access alert_sheet dialog feedback run_loop` and `bin/myphp run -d linux tests/fixtures/dialogs-linux <existing-capture-directory>`. Look for `[dialogs][I] PASS`. The fixture deliberately tests a blocked owner; one warning about an existing GTK grab is expected. Capture the separate dialog window, not the parent's GL framebuffer.
+
+- [x] Debian 12 arm64, PHP 8.4.28, GTK 3.24.38, X11/Xvfb and software GL: independent top-levels, existing group and blocked owner, default and cancel action, ATK button name and role, explicit shortcut, timer progress, duplicate response, binding reset, unmount, hide/show, widget destruction and queued response on parent close. Default Archive and Remove PNGs matched the independent GTK probe byte for byte. Dark Adwaita and `GDK_SCALE=2` also passed. In an isolated Xvfb, XTest Return with Keep focused canceled, Tab reached Remove, Escape canceled even there, Return activated Archive, and a pointer click activated Remove.
+- [ ] Repeat in logged-in X11 and Wayland sessions. Test focus and input-method restoration, dismissing via the window manager, transient stacking across workspaces, moving between displays, long translations, RTL and Orca reading order. Xvfb without a window manager only proves GTK and framework focus state, not foreground activation.
+
+**Android.** Use `bin/myphp build -platform android/arm64 tests/fixtures/dialogs-android` for the DialogAudit fixture. The Java controller ships in the APK, not the PHP Runtime.
+
+- [x] Host: `php tests/run.php android_alert alert_sheet phone_launcher android_webview`. API 36 Android Studio Layoutlib rendered `PhoneAlert` from PHP fixture payloads with normal UI mode at 360×640 and 412×915 (portrait phone) and 1024×768 (landscape tablet), mdpi. At each size the two-button alert PNG matched an independent Builder reference. A separate `setMessage` + `setItems` probe hid the list. With the header, all four choices and Keep remained available. Layoutlib dispatched explicit button, list, Back-method, cancellation and dismissal callbacks, not gestures or an Activity lifecycle.
+- [ ] Phone and large window, separately: **Choose** → Back (`Cancelled`, 1); **Show alert** → Keep (`Cancelled`, 2); **More actions** → tap the message (no action), then Share (`Shared`, 3). **Choose** → Archive → Remove (`Removed`, 5). **Withdraw** closes after 1.5 s (`Withdrawn`, still 5). `Binding still true` is always a failure.
+- [ ] Repeat with outside taps, predictive Back, keyboard and TalkBack. Rotate, resize in split screen and switch apps with the list up. Verify a surviving binding restores once, no old controller answers and the field underneath does not reopen the keyboard while the dialog owns focus. Test Activity recreation separately from process death. Check API 31 and current stock Android.
+
+| Host and input | Observed / existing path | Still to verify or adapt |
+|---|---|---|
+| iPhone 17, iOS 26.0 and 27.2 simulators, portrait, taps | SwiftUI sheet inside a 240 pt wide popover ending at the trigger's top (y=441 pt); no Keep row. Alert showed both buttons. | MyPHP UIKit popover ended at Choose y≈405 pt. Check narrow split contexts where applicable, hardware keyboard, focus, VoiceOver and older supported systems. |
+| iPad Pro 11-inch M5, iPadOS 26.0 and 27.2 simulators, portrait, taps | Popover width 288 pt, bottom at trigger y=598.5 / 601 pt respectively; same outside cancellation. Alert showed both buttons. | MyPHP UIKit popover ended at Choose y≈569 / 565 pt. Test resized windows, scrolling sources, independent scenes, pointer, keyboard, VoiceOver and hardware. `Platform/iOS/Dialogs` still serves a separate message API. |
+| Windows desktop, keyboard/mouse | [Owned Win32 dialogs](architecture.md#owner-modal-win32-dialogs-p0-11) in regular content windows; panels and flyouts stay in-view. [TaskDialogIndirect](https://learn.microsoft.com/windows/win32/api/commctrl/nf-commctrl-taskdialogindirect) remains separate. | Check [safe action and dismissal](https://learn.microsoft.com/windows/apps/design/controls/dialogs-and-flyouts/dialogs), owner activation, Alt+F4, Esc, Narrator and high contrast on Windows 10/11. |
+| Linux GTK 3, keyboard/mouse | Regular content windows use [asynchronous GTK dialogs](architecture.md#gtk-3-owner-dialogs-p0-11); panels and flyouts remain in-view. | Verify [response/delete](https://docs.gtk.org/gtk3/class.Dialog.html), [safe defaults](https://developer.gnome.org/hig/patterns/feedback/dialogs.html), focus and Orca on actual window managers. |
+| Android phones and large windows, touch/Back | [Activity AlertDialog](architecture.md#android-activity-dialogs-p0-11), native buttons or list. Template min SDK 31, target 36. The separate `showAlertDialog` message path is unchanged. | Check [dialog lifecycle](https://developer.android.com/develop/ui/views/components/dialogs), more than three choices, cancel vs dismiss, Back/outside taps, activity recreation, resizing, keyboard and TalkBack. |
+
+These are examples of contexts, not a device allowlist. Future hosts need their own reference, e.g. remote focus and Back on tvOS, spatial anchoring, gaze and gestures on visionOS. SDK declarations are not runtime support.
+
+## Explicit WebKit system location on iOS 26 (IOS-WK-93)
+
+Run `scripts/check-ios-webkit.sh <UDID> --ios26` and the normal 27+ suite. Check absent key, numeric 1, Boolean true and purpose conflict with no grant changes. Use `MYPHP_TEST_WEBKIT_SYSTEM_LOCATION=1` only with a native SDK Embed fixture to model the browser bundle; without it, 26 stays scriptless. Verify real document handlers, no bridge, blocked media on 26 and 27 native location denial. A 26 request may stay pending; check authorized test devices for system behavior without recording coordinates or accepting a prompt.
+
+## Report stalled non-Range progress from verified staged bytes (IOS-WK-92)
+
+With the loopback WKDownload suite, check that an artificially capped 249856-byte report still yields 262144 bytes on the continued-task progress object with zero foreground bytes while away. A separate non-resumable foreground transfer must also reach 262144 and refuse pause. Check cancellation, stale grants, exact Range checkpoints, byte counts and cleanup. Real OS grants and suspension require a device.
+
+## Exercise the real WebKit download inactivity interval (IOS-WK-91)
+
+Run `MYPHP_TEST_DOWNLOAD_DEADLINE=1 bash scripts/check-ios-webkit.sh <iPad-simulator-UDID>` (append `--ios26` on 26.0). Expect `limit 30 s` for the silent headers and stalled body, followed by the 256 MiB and Range cases. Repeat without the variable and expect `limit 1 s` for the same two cases. Use only the loopback test harness; these are not Files or background-suspension tests.
+
+## Enable longer simulator WebKit fixtures explicitly (IOS-WK-90)
+
+Use an explicit simulator UDID with `scripts/check-ios-webkit.sh`. Run a short Embed fixture normally and check the 15-second watchdog, then an idle-tick or capacity fixture with `SIMCTL_CHILD_MYPHP_TEST_LONG_WEBKIT=1` and check the 110-second watchdog. Require final release of native objects on both paths. This setting does not modify download deadlines or production timers.
+
+## Discard unread WebKit messages when a page is destroyed (IOS-WK-89)
+
+Use the signed simulator preview with repeated creation, dismissal and wake. On the Embed host require the mixed queue check, normal teardown and an immediate stop with newly queued page operations. Check late callbacks, survivor order and process recovery separately.
+
+## Release stalled WebKit transfers (IOS-WK-88)
+
+Run the WebKit loopback suite on both iPad versions. Only two blocked fixtures shorten the app deadline to one second; the transport limit stays unchanged. Verify header silence, a stopped partial response, no receipt or leftover reservation, paused and resumed segments, and Files cancellation. Validate on a real intermittent network separately.
+
+## Measure the staged Range prefix (IOS-WK-87)
+
+Run scripts/check-ios-webkit.sh on 26.0 (--ios26) and 27.2. The Range success case caps reported progress below the staged prefix. Check the two offsets, final bytes, stale tokens, cancellation, quota, ENOSPC and restart. Recheck on a device with an intermittent connection.
+
+## Read the current HTTPS certificate chain (IOS-WK-86)
+
+Run check-ios-webkit.sh with --example-https using the matching SDK mode. Inspect subject, length, date order; verify no metadata before commit or on unsupported engines.
+
+## In-process iPad object drops (IOS-WK-85)
+
+In two iPad windows, long-press an object-only source, release on the matching target and verify object identity; drag outside or close the source and expect nothing. Check text/URL drops and short local reorders separately.
+
+## Remember the first scroll before a host URL load (IOS-WK-84)
+
+Scroll the first site, type a second origin, go Back and compare the same marker. Test both scriptless and standard restoration and retain the manual opt-out and navigation veto checks.
+
+## Move an isolated iPad page to a new scene (IOS-WK-83)
+
+Move a settled isolated page to a fresh scene, then traverse Back, follow a link and close the destination; keep the other page. Verify refusal during downloads and capture on hardware.
+
+## Opt-in iPad window connections (IOS-WK-82)
+
+With a floating regular window, request another, load a distinct site, enter private mode only there, close via UIKit and edit the original. Verify native input, URL, stale connection and WebKit ownership separately. Test suspension and external displays on hardware.
+
+## Modal accessibility isolation (IOS-WK-81)
+
+Check that the underlying web document is absent from the active sheet hierarchy, then readable after dismissal. Verify two-finger escape and spoken focus separately.
+
+## Copy drops on iPad (IOS-WK-80)
+
+Drag a single link and selected text to a matching field. Reject a disabled region, backgrounded transfer and oversized text. Test real external providers separately.
+
+## Indirect input over native controls (IOS-WK-79)
+
+Hover and click in the toolbar, scroll the middle of a long sheet and confirm no selection. Reorder a row by touch. Exercise a physical wheel and two-finger momentum separately.
+
+## More UIKit command shortcuts (IOS-WK-78)
+
+Check Command-1/9, Shift-Command-T/N and typing after field focus. Try a physical keyboard in non-US layouts separately.
+
+## Visible page thumbnails (IOS-WK-77)
+
+Test a visible secure example.com page and a stale address. Switch back from another tab and close it. Check both 26 and 27.2. Verify background refusal on device.
+
+## Isolated page reading text (IOS-WK-76)
+
+Open Reading on an article, zoom and close, check an empty or changed document cannot reveal previous text. Verify both 26 scriptless and 27 standard.
+
+## WebKit print panel (IOS-WK-75)
+
+Request print on an active page and cancel; verify stale and hidden pages cannot present. Never send a printer job in a smoke test.
+
+## Current inline PDF export (IOS-WK-74)
+
+On iPad open a small HTTPS PDF and explicitly save it. Cancel Files and confirm the document stays open. Reject a different target and non-PDF responses.
+
+## System share sheet (IOS-WK-73)
+
+Open Share on iPad, inspect the activity sheet and dismiss outside it without choosing a destination. Check a second modal is refused.
+
+## UIKit memory warning (IOS-WK-72)
+
+Register an App memory listener, simulate a warning on the simulator, verify a Warning callback and release of disposable views. Remove it and repeat. Device jetsam and timing remain separate checks.
+
 ## Study pages and screenshots
 
 - [ ] Capture long `ScrollView` / `LazyVStack` question pages with vertical plain inputs and `onBack`, with and without `--no-jit`; record PHP build, first blocked stack and page if the JIT stall returns. Compare `--delay 0.5` on continuous animation with a regular idle capture.
@@ -388,6 +560,22 @@ Hold a partial drag: only the document moves. Check cancellation, commit, reject
 
 After cross-origin Back or Forward to a scrolled page, reload immediately. On both iOS 26 and 27 check the original section, new document state and observer cleanup; a document selecting manual scroll restoration must remain in control.
 After cancelling a slow pan over a link, confirm its accessibility frame returns to its pre-drag position as well as checking the rendered page. Verify both ordinary and private workspaces.
+On iPad call `setLinkMenu` on an isolated page. Long press a same-site and off-site link. Confirm the hostname and four localized actions, no destination preview, no change before a choice, and that text selection, scrolling and zoom still work. Dismiss or change pages before selecting and check stale actions do nothing.
+Check that an isolated iOS 27+ page can open one same-origin scripted window after explicit approval. Verify the host, native and scripted close, second attempt, foreground loss and a foreign destination. No option on iOS 26.
+
+Check long-press Save on the active secure view and cancel Files. Check that a foreign link or a menu without a download label cannot offer Save.
+
+Check three local provider form steps with budgets 1, 2 and 3, no real credentials. Only 3 on iOS 27+ may return to the initiating site.
+
+Check an approved same-origin download with two server hops and compare exported bytes. Reject foreign, over-budget, resumed and default redirects.
+
+Verify default and opted-in frame receipts on distinct origins. Check parent identity, cross-origin DOM denial, blocked POST and scriptless behavior.
+
+Use two controlled origins to exercise a local form POST and a 303 GET back to the starting site on iOS 27+. Require default, 26, third-site and 307 refusal. Never enter real credentials.
+
+Check a direct HTTPS redirect to a different host with `allowsCrossOriginRedirects` off, on and vetoed by `willNavigate`. Check final history and verify that clicking an unrelated cross-origin link still needs review.
+
+Use a controlled HTTPS user-agent echo. Set a mobile preference, reload, compare to desktop, then clear it. Verify independent tabs do not inherit another profile’s host choices. Repeat the script-policy and native navigation veto probes on both iOS baselines.
 
 Show a two-button message with Delete at index 0 and Cancel at 1. Verify native destructive styling and preferred Cancel, tap both on separate runs, check the original indices, then try Return and Escape with a hardware keyboard.
 

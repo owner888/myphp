@@ -22,10 +22,11 @@ static ssize_t fixture_write(int fd, const void *buffer, size_t length) {
 static void check(BOOL ok, NSString *why) {
     if (!ok) { NSLog(@"FAIL: %@", why); exit(1); }
 }
-static void until(BOOL (^ready)(void)) {
+#define until(...) untilLine(__LINE__, __VA_ARGS__)
+static void untilLine(int line, BOOL (^ready)(void)) {
     NSDate *end = [NSDate dateWithTimeIntervalSinceNow:25];
     while (!ready()) {
-        check(end.timeIntervalSinceNow > 0, @"download callback timed out");
+        check(end.timeIntervalSinceNow > 0, [NSString stringWithFormat:@"download callback timed out at line %d", line]);
         CFRunLoopRunInMode(kCFRunLoopDefaultMode, .01, true);
     }
 }
@@ -47,6 +48,17 @@ static void until(BOOL (^ready)(void)) {
 @property(nonatomic) int grants, releases;
 @end
 @implementation ExportAudit
+#ifndef MYPHP_TEST_DOWNLOAD_DEADLINE
+- (NSTimeInterval)inactivityLimit {
+    return [self.target.path isEqual:@"/export-no-headers"] || [self.target.path isEqual:@"/export-stalled"] ? 1 : [super inactivityLimit];
+}
+#endif
+- (long long)segmentProgress:(long long)reported {
+    // Hold back the last notification for a staged Range prefix and two non-resumable transfers.
+    if ([self.target.path isEqual:@"/range-ok"] || [self.target.path isEqual:@"/export-continued"] ||
+        [self.target.path isEqual:@"/export-stream"]) reported = MIN(reported, 249856);
+    return [super segmentProgress:reported];
+}
 - (UIBackgroundTaskIdentifier)beginTime:(void (^)(void))expire {
     if ([self.target.path isEqual:@"/export-away-denied"]) return UIBackgroundTaskInvalid;
     self.expire = expire;
@@ -71,7 +83,7 @@ static void until(BOOL (^ready)(void)) {
     if ([self.target.path isEqual:@"/export-away-expire"]) self.expire();
 }
 - (void)exportFile:(UIViewController *)parent {
-    check(!self.away && self.valid(), @"export only in valid foreground context");
+    check(!self.away && self.valid() && !self.inactivity, @"Files never inherits the network deadline");
     NSURL *destination = self.file;
     if ([self.target.path isEqual:@"/export-large"]) {
         check(web_export_reserved == 268435456, @"payload budget held through Files");
@@ -91,6 +103,11 @@ static void until(BOOL (^ready)(void)) {
         const unsigned char *bytes = data.bytes;
         for (NSUInteger i = 0; i < data.length; i++) check(bytes[i] == i % 251, @"exact resumed bytes");
     } else {
+        if (self.redirected) {
+            check(self.redirects == 2 && [self.target.path isEqual:@"/export-local"]
+                && [self.redirected.path isEqual:@"/export-final"] && !self.validator && !self.canPause,
+                @"same-origin chain keeps original identity and cannot resume");
+        }
         check([destination.lastPathComponent isEqual:@"Download.txt"], @"ignore hostile filename");
         check([[NSData dataWithContentsOfURL:destination] isEqual:[@"fixture" dataUsingEncoding:NSUTF8StringEncoding]], @"export bytes");
     }
@@ -163,6 +180,42 @@ int main(int argc, char **argv) { @autoreleasepool {
         }
         return 0;
     }
+    MyphpWebDownload *probe = [MyphpWebDownload new];
+    check([probe inactivityLimit] == 30, @"production inactivity bound");
+    probe.acceptingBytes = YES;
+    probe.expected = 1024;
+    probe.offset = 512;
+    check([probe segmentProgress:40] == 40, @"ordinary progress uses WebKit");
+    probe.validator = @"\"v1\"";
+    check([probe segmentProgress:40] == 0, @"no pause before a staged prefix exists");
+    NSURL *file = [NSFileManager.defaultManager.temporaryDirectory URLByAppendingPathComponent:NSUUID.UUID.UUIDString];
+    probe.segment = file;
+    check([[NSMutableData dataWithLength:100] writeToURL:file atomically:YES] &&
+        [probe segmentProgress:40] == 100 && [probe segmentProgress:120] == 100, @"use actual prefix, not reported count");
+    NSURL *link = [file URLByAppendingPathExtension:@"link"];
+    probe.segment = link;
+    check([NSFileManager.defaultManager createSymbolicLinkAtURL:link withDestinationURL:file error:nil] &&
+        [probe segmentProgress:40] == 0, @"do not follow links");
+    probe.segment = file;
+    check([[NSMutableData dataWithLength:512] writeToURL:file atomically:YES] &&
+        [probe segmentProgress:40] == 0, @"a full segment is not a checkpoint or a receipt");
+    probe.validator = nil;
+    probe.offset = 0;
+    probe.expected = 512;
+    probe.received = 40;
+    check([probe segmentProgress:40] == 40, @"do not infer ordinary completion");
+    probe.segment = link;
+    check([probe segmentProgress:40] == 40, @"ignore ordinary symlink");
+    probe.segment = file;
+    check([[NSMutableData dataWithLength:100] writeToURL:file atomically:YES] &&
+        [probe segmentProgress:50] == 50 && [probe segmentProgress:40] == 100 && !probe.canPause,
+        @"only stalled ordinary progress consults the prefix; no new pause eligibility");
+    probe.received = 0;
+    probe.systemProgress = [NSProgress progressWithTotalUnitCount:512];
+    probe.systemProgress.completedUnitCount = 40;
+    check([probe segmentProgress:40] == 100 && probe.received == 0, @"system progress does not publish foreground bytes");
+    check([NSFileManager.defaultManager removeItemAtURL:link error:nil] &&
+        [NSFileManager.defaultManager removeItemAtURL:file error:nil], @"remove sample fixtures");
     NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"http://127.0.0.1:%d/upload-form", atoi(argv[1])]];
     DownloadAudit *nav = [DownloadAudit new];
     nav.isolated = YES;
@@ -263,13 +316,16 @@ int main(int argc, char **argv) { @autoreleasepool {
     }
 #endif
     web_continue_download = grantTransfer;
-    for (NSString *path in @[@"/export", @"/export-cancel", @"/export-hop", @"/export-invalid", @"/export-big", @"/export-large"]) {
+    for (NSString *path in @[@"/export", @"/export-cancel", @"/export-hop", @"/export-local", @"/export-foreign", @"/export-loop", @"/export-invalid", @"/export-big", @"/export-no-headers", @"/export-stalled", @"/export-large"]) {
+        if ([path isEqual:@"/export-local"]) nav.allowsSameOriginDownloadRedirects = YES;
         offer = result = nil;
         [view callAsyncJavaScript:@"const a=document.createElement('a');a.href=path;a.download='unsafe';document.body.append(a);a.click()"
             arguments:@{@"path":path} inFrame:nil inContentWorld:WKContentWorld.defaultClientWorld
             completionHandler:^(id value, NSError *error){ check(!error, error.description); }];
         until(^BOOL{ return offer != nil; });
         check([offer hasSuffix:path] && !nav.download, @"offer only");
+        NSLog(@"checking transfer: %@", path);
+        double start = NSProcessInfo.processInfo.systemUptime;
         [nav downloadURL:offer inView:view];
         if (web_continue_download && [path isEqual:@"/export-large"]) {
             until(^BOOL{ return nav.download.deferredFinish || result; });
@@ -277,14 +333,30 @@ int main(int argc, char **argv) { @autoreleasepool {
                 && systemProgress.totalUnitCount == 268435456, @"system completion is not Files completion");
             [nav.download returnToScene];
         }
+        if ([path isEqual:@"/export-no-headers"] || [path isEqual:@"/export-stalled"]) {
+            BOOL body = [path isEqual:@"/export-stalled"];
+            if (body) until(^BOOL{ return received > 0 || result; });
+            NSURL *directory = nav.download.file.URLByDeletingLastPathComponent;
+            check(!result && (body ? received > 0 && directory : !directory), @"stall phase");
+            // Wait on the result, not a fixed sleep. Keep all other callback deadlines unchanged.
+            NSTimeInterval deadline = [nav.download inactivityLimit];
+            while (!result && NSProcessInfo.processInfo.systemUptime - start < deadline + 5)
+                CFRunLoopRunInMode(kCFRunLoopDefaultMode, .01, true);
+            double elapsed = NSProcessInfo.processInfo.systemUptime - start;
+            check(elapsed >= deadline - .1 && elapsed < deadline + 5, @"stall elapsed outside deadline");
+            check([result isEqual:@"fail"] && !nav.download && !web_export_reserved &&
+                (!directory || ![NSFileManager.defaultManager fileExistsAtPath:directory.path]), @"idle transfer released");
+            NSLog(@"PASS: %@ retired without receipt after %.2f s (limit %.0f s)", path, elapsed, deadline);
+        }
         until(^BOOL{ return result != nil; });
         if ([path isEqual:@"/export-big"]) check(total == -1, @"reject over cap before selecting destination");
-        NSString *expected = ([path isEqual:@"/export"] || [path isEqual:@"/export-large"]) ? @"saved" : [path isEqual:@"/export-cancel"] ? @"cancel" : @"fail";
+        NSString *expected = ([path isEqual:@"/export"] || [path isEqual:@"/export-large"] || [path isEqual:@"/export-local"]) ? @"saved" : [path isEqual:@"/export-cancel"] ? @"cancel" : @"fail";
         check([result isEqual:expected] && !nav.download && [view.URL isEqual:url], [NSString stringWithFormat:@"%@: %@", path, result]);
         result = nil;
         [nav downloadURL:offer inView:view];
         check([result isEqual:@"fail"] && !nav.download, @"no replay");
     }
+    puts("PASS: confirmed download redirects, default and foreign refusal, hop cap, final identity and exact bytes");
     if (web_continue_download) {
         offer = result = nil;
         [view callAsyncJavaScript:@"const a=document.createElement('a');a.href='/export-continued';a.download='test';a.click()"
@@ -294,6 +366,7 @@ int main(int argc, char **argv) { @autoreleasepool {
         until(^BOOL{ return systemProgress.completedUnitCount == 262144 || result; });
         MyphpWebDownload *job = nav.download;
         WKDownload *source = job.transfer;
+        NSLog(@"system progress: %lld, foreground: %lld", systemProgress.completedUnitCount, received);
         check(!result && job.away && received == 0 && systemProgress.totalUnitCount == 67108864, @"inactive system progress only");
         [job expireTransfer:source];
         [job expireTransfer:source];
@@ -306,9 +379,9 @@ int main(int argc, char **argv) { @autoreleasepool {
         arguments:@{} inFrame:nil inContentWorld:WKContentWorld.defaultClientWorld completionHandler:nil];
     until(^BOOL{ return offer != nil; });
     [nav downloadURL:offer inView:view];
-    until(^BOOL{ return total == 1048576 && received > 0; });
+    until(^BOOL{ return (total == 1048576 && received == 262144) || result; });
     NSURL *partial = nav.download.file;
-    check(received <= 262144 && status == 1 && partial && last && ![nav cancelTransfer:last], @"partial and stale cancel");
+    check(!result && received == 262144 && status == 1 && partial && last && ![nav cancelTransfer:last], @"partial and stale cancel");
     check(!pausable && ![nav controlTransfer:current resume:NO inView:view], @"no validator, no pause");
     check([nav cancelTransfer:current] && ![nav cancelTransfer:current], @"cancel once");
     check(status == 4 && [result isEqual:@"cancel"] && !nav.download, @"canceled before Files");
@@ -325,9 +398,12 @@ int main(int argc, char **argv) { @autoreleasepool {
         until(^BOOL{ return (current > previous && received == 262144) || result != nil; });
         NSURL *dir = nav.download.file.URLByDeletingLastPathComponent;
         check(!result && pausable && ![nav controlTransfer:last resume:NO inView:view], @"range advertised; no stale pause");
+        NSTimer *oldDeadline = nav.download.inactivity;
+        check(oldDeadline.valid, @"live segment deadline");
         failWrite = [path isEqual:@"/range-io"];
         check([nav controlTransfer:current resume:NO inView:view] && ![nav controlTransfer:current resume:NO inView:view], @"pause once");
         until(^BOOL{ return status == 2 || result; });
+        check(!oldDeadline.valid && !nav.download.inactivity, @"pausing retires the deadline");
         if (failWrite) {
             check([result isEqual:@"fail"] && !nav.download && ![NSFileManager.defaultManager fileExistsAtPath:dir.path], @"ENOSPC cleanup");
             puts("PASS: simulated ENOSPC during checkpoint; no export, no receipt, no retained staging");
@@ -350,6 +426,8 @@ int main(int argc, char **argv) { @autoreleasepool {
         } else {
             check(![nav controlTransfer:last resume:YES inView:view], @"stale resume");
             check([nav controlTransfer:current resume:YES inView:view] && ![nav controlTransfer:current resume:YES inView:view], @"resume once");
+            [oldDeadline fire];
+            check(nav.download.inactivity.valid && nav.download.inactivity != oldDeadline, @"resume gets its own deadline");
             if ([path isEqual:@"/range-ok"]) {
                 until(^BOOL{ return received == 524288 || result; });
                 check(!result && pausable && [nav controlTransfer:current resume:NO inView:view], @"second checkpoint");

@@ -1,6 +1,6 @@
 # dialogs
 
-Generated for MyPHP 2.3.22. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
+Generated for MyPHP 2.4.0. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
 
 ## Global functions (`src/UI/Declarative/declarations.php`)
 - `function Button( string $title = '', ?Closure $action = null, ?ButtonRole $role = null, ?D\View $label = null, ?string $systemImage = null, ): D\Button;`
@@ -10,10 +10,10 @@ Generated for MyPHP 2.3.22. Do not edit generated declarations. `D\` = `MyPHP\UI
 - `function TextField( string $title, string|D\Binding|MyPHP\UI\Reactive\State &$text, ?string $prompt = null, Axis $axis = Axis::horizontal, ): D\TextField;` — A field bound to $text: TextField('Name', text: $this->name).
 
 ## View modifiers (`src/UI/Declarative/View.php`)
-- `public function sheet(bool &$isPresented, Closure $content): static;` — A sheet rising from the bottom while $isPresented, of the view $content returns; a tap outside, Escape or Back closes it.
+- `public function sheet(bool &$isPresented, Closure $content): static;` — Presents the view $content returns while $isPresented. The host chooses the sheet and dismissal behavior.
 - `public function alert(string $title, bool &$isPresented, array $actions = [], string $message = ''): static;` — An alert while $isPresented, as SwiftUI's .alert(_:isPresented:actions:message:). TextField and SecureField entries appear above the buttons.
-- `public function confirmationDialog(string $title, bool &$isPresented, array $actions): static;` — Choices from the bottom while $isPresented, as SwiftUI's .confirmationDialog: an action sheet on a phone. @param list<Button> $actions
-- `public function popover(bool &$isPresented, Closure $content, ?\Edge $arrowEdge = null): static;`
+- `public function confirmationDialog(string $title, bool &$isPresented, array $actions, string $message = ''): static;` — A confirmation with a dismiss action. The host chooses its presentation.
+- `public function popover(bool &$isPresented, Closure $content, ?\Edge $arrowEdge = null): static;` — Presents content anchored to this view. A compact mobile host can adapt it to a sheet. The host chooses placement unless $arrowEdge requests an edge. Provide a dismissal button.
 - `public function interactiveDismissDisabled(bool $isDisabled = true): static;` — Prevents a sheet from being dismissed by tapping outside, dragging down or pressing Escape, as SwiftUI's interactiveDismissDisabled.
 - `public function contextMenu(View|array|Closure|null ...$items): static;` — The menu a secondary click on the view opens: Buttons, Toggles, Dividers, Sections and Menus, as SwiftUI's contextMenu.
 

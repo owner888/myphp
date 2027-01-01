@@ -15,11 +15,13 @@ final class WebView implements Platform\WebView
     private bool $closed = false;
 
     public function __construct(
-        public readonly Window $host,
+        public private(set) Window $host,
         public readonly Page $page,
         bool $scrollToContainer,
         bool $transparent,
     ) {
+        $page->scene = $host->scene;
+        iOS::ffi()->myphp_ios_attach_page($page->id, $host->scene);
         if ($transparent) {
             iOS::ffi()->myphp_ios_make_web_view_transparent($page->id);
         }
@@ -88,10 +90,21 @@ final class WebView implements Platform\WebView
         return null;
     }
 
-    /** The app shows one window here: there is none to move to. */
+    /** Preserve an isolated, idle page. Unsupported transitions leave the source intact. */
     public function moveTo(\MyPHP\Platform\Window $host): void
     {
-        throw new \MyPHP\Platform\Unsupported('myphp: iOS shows one window; a web view has none to move to');
+        if (
+            !$host instanceof Window
+            || $this->closed
+            || $this->host->isClosed()
+            || $host->isClosed()
+            || !iOS::ffi()->myphp_ios_move_page($this->page->id, $this->host->scene, $host->scene)
+        ) {
+            throw new Platform\Unsupported('Cannot transfer this iOS page between scenes');
+        }
+        $this->input = null;
+        $this->host = $host;
+        $this->page->scene = $host->scene;
     }
 
     public function close(): void
