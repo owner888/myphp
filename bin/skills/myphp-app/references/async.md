@@ -95,6 +95,9 @@ App::go(function () use ($app, $query, $seq) {
 - For remote images (avatars, covers, photos), always use the declarative
   `AsyncImage($url, content: fn($img) => $img->resizable()->scaledToFill(), placeholder: fn() => ...)`
   view rather than manually downloading bytes into `Image::fromBytes()`.
+  It keeps them on disk between runs (100 MB at most) as the server's
+  `Cache-Control`, `ETag` and `Last-Modified` say, shows the kept one at
+  once and replaces it if the server has another.
 - Automatic Observation (SwiftUI `@Observable`) detects changes to ordinary view-bound PHP state properties inside `App::go()` fibers or `App::after()` timers, with no hooks or manual refresh. For precise tracking of deeper state, PHP 8.4 Property Hooks (`get => Observer::get($this, 'prop', $this->prop); set => Observer::set($this, 'prop', $this->prop, $value);`) or `State<T>` (`State(initial)`) directly notify subscribed scopes.
 
 ## Stale answers, debouncing, states

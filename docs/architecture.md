@@ -4,6 +4,18 @@ Companion to AGENTS.md: the reasoning behind its rules, with the numbers. Histor
 
 The planned real-device frame profiler is tracked in the [device performance handoff](device-performance-handoff.md): reuse existing phase timers and device logs, but do not mistake CPU submission for GPU presentation.
 
+## Remote pictures outlive the app
+
+`AsyncImage` cached in memory only, so every start of an app loaded its pictures again: the avatar at the top of a page showed its placeholder for a second each time. SwiftUI's loads through `URLSession`, whose `URLCache` keeps what the server allows. Many servers say nothing of caching, though, and such a cache then waits for the whole picture once more. `AsyncImageStore` therefore keeps every picture that loaded, unless the server says `no-store`, and shows it while the server is asked; a picture that changed is replaced when the new one is there. `max-age`, `Expires`, `ETag`, `Last-Modified`, `no-cache` and `must-revalidate` mean what RFC 9111 has them mean. A server is asked once a run, as a picture in memory never was asked about again either. Files are named by the SHA-256 of the URL, since an address can hold a key.
+
+Decoded beside the run loop, the kept picture came after the first frame, and one of two cold starts on an emulator showed the placeholder for that frame. A window's first frame now decodes what is kept itself, for 50 ms in all at most: nothing is in view yet that could stutter. Every later frame leaves it to the decoder, so lists scroll as before.
+
+The cache in memory dropped the picture loaded first, not the one shown least recently. One in view could go while others loaded, and was loaded again. `clearCache()`, which a memory warning on iOS calls, leaves the disk alone.
+
+`async_image_store` runs it against a server of its own: unchanged, changed, each header, a page in place of a picture, a deleted one, no connection, files cut short, a folder that cannot be made, eviction. On an API 35 emulator, with a server 1.2 s late, the avatar came 831 and 968 ms after the app's first frame before, and in that frame in four of four starts after. On a phone with a real app and its server it was 713 and 935 ms before; after, it is there as the first frame fades in, in three of three starts.
+
+A list of 120 remote pictures was flicked on that phone, versions taking turns, 12 rounds. Of the intervals 6.9% were above 12.5 ms with the pictures kept (361 of 5,226), and 6.1% before (321 of 5,241). Neither asking the server nor the disk was the cause: without a single request it stayed 6.8%, and the version before, given a server that answers at once, had 6.8% against 6.6%. What costs is a picture that is there in time to be drawn.
+
 ## Android's own views follow the app's theme
 
 Since 2.4.0 alerts and sheets on Android are system windows, and over a light app they were dark. The Activity's theme is `Theme.DeviceDefault`, the dark one, and a dialog that names no theme takes the Activity's. The system's night mode would not do either, as an app can fix its theme (`App::setTheme()`). `Android\Window` now tells the Activity when `App::theme()->dark` turns (`setAppearance()`), as `overrideUserInterfaceStyle` does for UIKit's views. Dialogs, sheets and covers take the light or the dark DeviceDefault theme by it. So do the icons of the status and navigation bars, which were white on a light page while the phone was in night mode. Colors, shapes and placement stay the system's.

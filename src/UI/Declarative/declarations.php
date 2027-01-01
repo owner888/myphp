@@ -1014,7 +1014,7 @@ function Image(UIImage|SVG|null $image = null, ?string $file = null, ?string $sy
 
 class_alias(D\AsyncImagePhase::class, 'AsyncImagePhase');
 
-/** A picture loaded from $url over HTTP(S) in a fiber and cached in memory: AsyncImage('https://…'). */
+/** A picture loaded from $url over HTTP(S) in a fiber, cached in memory and on disk: AsyncImage('https://…'). */
 function AsyncImage(
     ?string $url,
     float $scale = 1.0,

@@ -118,6 +118,7 @@ require __DIR__ . '/Headless.php';
 $userData = sys_get_temp_dir() . '/myphp-tests-' . getmypid();
 @mkdir($userData);
 \MyPHP\App::setPath(\MyPHP\PathName::UserData, $userData);
+\MyPHP\App::setPath(\MyPHP\PathName::Cache, "$userData/cache"); // AsyncImage keeps the pictures it loads there
 
 $checks = 0;
 $failures = [];

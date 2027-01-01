@@ -1295,14 +1295,15 @@ final class Headless
 
 /**
  * Serves the files of $dir as a server of films does (testdata/range_server.php
- * under php -S: ranges, ?rate=, ?norange, ?fail); its base URL, and a
- * function that stops it. @return array{0: string, 1: \Closure(): void}
+ * under php -S: ranges, ?rate=, ?norange, ?fail), or as another $script of
+ * testdata does; its base URL, and a function that stops it.
+ * @return array{0: string, 1: \Closure(): void}
  */
-function rangeServer(string $dir): array
+function rangeServer(string $dir, string $script = 'range_server.php'): array
 {
     $port = freePort(); // nothing listens on it: an earlier test's server (its workers outlive it a moment) would answer of its own folder
     $server = proc_open(
-        [PHP_BINARY, '-S', "127.0.0.1:$port", __DIR__ . '/testdata/range_server.php'],
+        [PHP_BINARY, '-S', "127.0.0.1:$port", __DIR__ . "/testdata/$script"],
         [
             ['file', DEVNULL, 'r'],
             ['file', DEVNULL, 'w'],

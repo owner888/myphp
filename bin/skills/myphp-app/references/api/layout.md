@@ -1,6 +1,6 @@
 # layout
 
-Generated for MyPHP 2.4.6. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
+Generated for MyPHP 2.4.7. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
 
 Global aliases: `Animation` = `MyPHP\UI\Animation`, `AnyTransition` = `MyPHP\UI\Declarative\AnyTransition`, `AsyncImagePhase` = `MyPHP\UI\Declarative\AsyncImagePhase`, `GeometryProxy` = `MyPHP\UI\Declarative\GeometryProxy`, `GraphicsContext` = `MyPHP\UI\Declarative\GraphicsContext`, `GridItem` = `MyPHP\UI\Declarative\GridItem`.
 
@@ -22,7 +22,7 @@ Global aliases: `Animation` = `MyPHP\UI\Animation`, `AnyTransition` = `MyPHP\UI\
 - `function VSplitView(): D\VSplitView;` — VSplitView, as SwiftUI's on macOS: its views one above the other, dividers the user drags between them; a pane starts frame(idealHeight:) high.
 - `function Text(string|array $text = '', array $args = [], ?string $verbatim = null, mixed ...$placeholders): D\Text;`
 - `function Image(UIImage|SVG|null $image = null, ?string $file = null, ?string $systemName = null): D\ImageView;` — A picture: Image($image), Image(file: 'photo.jpg'), Image(systemName: 'star.fill').
-- `function AsyncImage( ?string $url, float $scale = 1.0, ?Closure $content = null, ?Closure $placeholder = null, ?Closure $phase = null, ): D\AsyncImage;` — A picture loaded from $url over HTTP(S) in a fiber and cached in memory: AsyncImage('https://…').
+- `function AsyncImage( ?string $url, float $scale = 1.0, ?Closure $content = null, ?Closure $placeholder = null, ?Closure $phase = null, ): D\AsyncImage;` — A picture loaded from $url over HTTP(S) in a fiber, cached in memory and on disk: AsyncImage('https://…').
 - `function Label(string|D\Text $title, ?string $systemImage = null, SVG|UIImage|null $image = null): D\Label;` — SwiftUI's Label: Label('Inbox', systemImage: 'tray'); a Text for a title that is no key, Label(Text(verbatim: $file->name), systemImage: 'doc').
 - `function Canvas(Closure $renderer): D\Canvas;` — What $renderer draws in a GraphicsContext of the size it is given, as SwiftUI's Canvas; it takes the room.
 - `function UnevenRoundedRectangle( float $topLeadingRadius = 0, float $bottomLeadingRadius = 0, float $bottomTrailingRadius = 0, float $topTrailingRadius = 0, ): D\Shape;` — The corners run down the leading edge, then up the trailing edge.
@@ -94,9 +94,9 @@ Text, as SwiftUI's Text: in the environment's font and color, wrapping at the ro
 - `public function scaledToFill(): static;` — A resizable picture fills its room while keeping its aspect ratio, cropped where needed, as SwiftUI's scaledToFill.
 - `public function scaledToFit(): static;` — A resizable picture keeps its aspect ratio: as large as fits both proposed dimensions, as SwiftUI's scaledToFit.
 
-## `MyPHP\UI\Declarative\AsyncImage` (`src/UI/Declarative/AsyncImage.php:17`)
+## `MyPHP\UI\Declarative\AsyncImage` (`src/UI/Declarative/AsyncImage.php:18`)
 - `public function aspectRatio(\ContentMode $contentMode = \ContentMode::fit): static;`
-- `public static function clearCache(): void;` — Clears the in-memory image cache.
+- `public static function clearCache(): void;` — Clears the in-memory image cache. What is kept on disk shows again, and the server is asked anew.
 - `public function resizable(): static;`
 - `public function scaledToFill(): static;`
 - `public function scaledToFit(): static;`

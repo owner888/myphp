@@ -198,6 +198,12 @@ Open Share on iPad, inspect the activity sheet and dismiss outside it without ch
 
 Register an App memory listener, simulate a warning on the simulator, verify a Warning callback and release of disposable views. Remove it and repeat. Device jetsam and timing remain separate checks.
 
+## Remote images kept between runs
+
+- [x] API 35 emulator with a server 1.2 s late: after the first run, cold starts show the avatar in the app's first frame, without its placeholder (screen recording). A picture that changed at its address shows the kept one, then the new one. In airplane mode the kept one shows.
+- [x] Android phone with Android 17, an app and its real server: cold starts as above. A list of 120 remote images scrolls as in the release before when both have the images at once.
+- [ ] The same on an iPhone, also after a memory warning.
+
 ## Study pages and screenshots
 
 - [ ] Capture long `ScrollView` / `LazyVStack` question pages with vertical plain inputs and `onBack`, with and without `--no-jit`; record PHP build, first blocked stack and page if the JIT stall returns. Compare `--delay 0.5` on continuous animation with a regular idle capture.
