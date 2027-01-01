@@ -458,9 +458,19 @@ final class DisplayList
     private function snap(float $x, float $y, float $w, float $h): array
     {
         $s = $this->pixels * $this->zoom;
-        $x0 = round($x * $s);
-        $y0 = round($y * $s);
-        return [$x0 / $s, $y0 / $s, (round(($x + $w) * $s) - $x0) / $s, (round(($y + $h) * $s) - $y0) / $s];
+        $x0 = self::pixel($x * $s);
+        $y0 = self::pixel($y * $s);
+        return [$x0 / $s, $y0 / $s, (self::pixel(($x + $w) * $s) - $x0) / $s, (self::pixel(($y + $h) * $s) - $y0) / $s];
+    }
+
+    /**
+     * The whole pixel nearest to $at, the next from half of one and from a little under it: at a scale of 3.5 every odd point
+     * is half a pixel, and the last bits of a scrolled place would take an edge up in one frame and down in the next. Above
+     * the window as in it.
+     */
+    public static function pixel(float $at): float
+    {
+        return floor($at + 0.501);
     }
 
     public function popClip(): void
@@ -1042,15 +1052,23 @@ final class DisplayList
         } // nothing of it shows
         $run = $this->copyOut($first, $this->n);
         $this->n = $first;
+        // The pieces are whole points. At a fractional scale one can end halfway through a pixel, whose center then lies in
+        // neither of the two that meet there, or in both: they meet on the nearest pixel, well within what Bands leaves spare.
+        $s = $this->pixels * $this->zoom;
+        $fraction = $s !== floor($s);
         foreach ($pieces as [$px0, $py0, $px1, $py1]) {
             $at = $this->n * 16;
             $this->copyIn($run);
-            [$cx0, $cy0] = [max($dx + $px0, $x0), max($dy + $py0, $y0)];
+            [$px0, $py0, $px1, $py1] = [$dx + $px0, $dy + $py0, $dx + $px1, $dy + $py1];
+            if ($fraction) {
+                [$px0, $py0, $px1, $py1] = [round($px0 * $s) / $s, round($py0 * $s) / $s, round($px1 * $s) / $s, round($py1 * $s) / $s];
+            }
+            [$cx0, $cy0] = [max($px0, $x0), max($py0, $y0)];
             [$b[$at + 12], $b[$at + 13], $b[$at + 14], $b[$at + 15]] = [
                 $cx0,
                 $cy0,
-                max(0.0, min($dx + $px1, $x1) - $cx0),
-                max(0.0, min($dy + $py1, $y1) - $cy0),
+                max(0.0, min($px1, $x1) - $cx0),
+                max(0.0, min($py1, $y1) - $cy0),
             ];
         }
     }
@@ -1361,8 +1379,8 @@ final class DisplayList
         $m = $this->world;
         if ($m->a == 1 && $m->d == 1 && $m->b == 0 && $m->c == 0 && $m->g == 0 && $m->h == 0) {
             $s = $this->pixels * $this->zoom;
-            $x = round(($x + $m->x) * $s) / $s - $m->x;
-            $y = round(($y + $m->y) * $s) / $s - $m->y;
+            $x = self::pixel(($x + $m->x) * $s) / $s - $m->x;
+            $y = self::pixel(($y + $m->y) * $s) / $s - $m->y;
         }
     }
 

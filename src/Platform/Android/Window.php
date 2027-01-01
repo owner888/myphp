@@ -552,7 +552,7 @@ final class Window implements Platform\Window
             $this->dragFrameNs = $frameTimeNs;
         }
         if ($this->fling !== null && ($inp = $this->w->input) !== null) {
-            [$dx, $dy] = $this->fling->step($frameTimeNs ?: hrtime(true));
+            [$dx, $dy] = $this->wholePixels(...$this->fling->step($frameTimeNs ?: hrtime(true)));
             if ($dx != 0 || $dy != 0) {
                 $inp->push(['scroll', $this->touchStartX, $this->touchStartY, $dx, $dy, true, true]);
             }
@@ -823,8 +823,7 @@ final class Window implements Platform\Window
             $this->cancelLongPress();
             $this->w->runtime?->cancelTouchPress();
         }
-        $dx = ($x - $this->touchLastX) * $fraction;
-        $dy = ($y - $this->touchLastY) * $fraction;
+        [$dx, $dy] = $this->wholePixels(($x - $this->touchLastX) * $fraction, ($y - $this->touchLastY) * $fraction);
         $this->touchLastX = $x;
         $this->touchLastY = $y;
         if ($this->sheetVertical && ($rt = $this->w->runtime) && $dy != 0.0) {
@@ -846,6 +845,26 @@ final class Window implements Platform\Window
             $input->push(['scroll', $this->touchStartX, $this->touchStartY, $dx, $dy, true, false]);
             $this->perfetto?->scrollQueued($timeMs);
         }
+    }
+
+    /** Less than a pixel that a scroll has still to go, in points. */
+    private float $restX = 0.0, $restY = 0.0;
+
+    /**
+     * Scrolls by whole device pixels, what is left over kept for the next step, as UIScrollView's offset and Android's own
+     * lists: every edge and glyph is drawn on a pixel, so that a fraction would move them at different frames.
+     * @return array{float, float}
+     */
+    private function wholePixels(float $dx, float $dy): array
+    {
+        $scale = max(1.0, Android::ffi()->myphp_get_density());
+        $x = $this->restX + $dx;
+        $y = $this->restY + $dy;
+        $dx = round($x * $scale) / $scale;
+        $dy = round($y * $scale) / $scale;
+        $this->restX = $x - $dx;
+        $this->restY = $y - $dy;
+        return [$dx, $dy];
     }
 
     public function onTouch(int $action, float $x, float $y, int $timeMs): void
@@ -882,6 +901,7 @@ final class Window implements Platform\Window
                 $this->touchLastX = $ptX;
                 $this->touchLastY = $ptY;
                 $this->touchIsScrolling = false;
+                $this->restX = $this->restY = 0.0;
                 $this->touchAxisTaken = false;
                 $this->touchMenuHeld = false;
                 $this->touchHistory = [[$sampleTime, $ptX, $ptY]];

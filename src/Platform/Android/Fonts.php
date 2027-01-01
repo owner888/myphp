@@ -8,6 +8,7 @@ use FFI;
 use MyPHP\Native\{Android, Jni, Mem};
 use MyPHP\Platform;
 use MyPHP\Text\{Engine, Font};
+use MyPHP\UI\DisplayList;
 
 /**
  * Android system font shaping & rasterization (minSdk 31, TextRunShaper + Canvas.drawGlyphs).
@@ -55,7 +56,7 @@ final class Fonts implements Platform\Fonts
 
     public function baseline(float $y): float
     {
-        return round($y);
+        return DisplayList::pixel($y); // as the edges around the text, or a label would leave them by a pixel now and then
     }
 
     public function isColor(int $fontId): bool

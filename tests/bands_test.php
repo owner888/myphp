@@ -236,10 +236,15 @@ foreach ([
     $quads = $quadsOf($l);
     [$sx, $sy, $sw, $sh] = $quads[0][0];
     $whole = [$sx, $partial ? 250.0 : $sy, $sx + $sw, $partial ? 350.0 : $sy + $sh];
-    $expected = Bands::plan($whole, null, [[$hole, $r]]);
+    // The plan's pieces end on the pixels nearest to them, and within the quad.
+    $pixel = static fn(float $v): float => round($v * $scale) / $scale;
+    $expected = array_map(static fn(array $p): array => [
+        round(max($pixel($p[0]), $whole[0]), 3), round(max($pixel($p[1]), $whole[1]), 3),
+        round(min($pixel($p[2]), $whole[2]), 3), round(min($pixel($p[3]), $whole[3]), 3),
+    ], Bands::plan($whole, null, [[$hole, $r]]));
     $actual = [];
     foreach ($quads as [, [$cx, $cy, $cw, $ch]]) {
-        $actual[] = [floor($cx), floor($cy), ceil($cx + $cw), ceil($cy + $ch)];
+        $actual[] = [round($cx, 3), round($cy, 3), round($cx + $cw, 3), round($cy + $ch, 3)];
     }
     same($expected, $actual, "shadow bands at $x, $y scale $scale match a fresh plan");
 }
@@ -312,3 +317,36 @@ check(
     && max(array_map(fn($c) => $c[0] + $c[2], $cs)) <= 200,
     'pieces within the clip',
 );
+
+// Pieces meet on whole pixels at any density: where two met between them, neither drew the row there (a pale line across a
+// card's shadow as a list moved), or both did.
+foreach ([2.0, 2.625, 2.75, 3.0, 3.5, 4.0] as $scale) {
+    $loose = $odd = 0;
+    for ($i = 0; $i < 64; $i++) {
+        $ffi = \FFI::cdef();
+        $l = new DisplayList($ffi->new('float[8192]'), 512, $ffi->new('float[64]'), 4);
+        $l->pixels = $scale;
+        $l->pushClip(0, 0, 412, 915);
+        $y = 300 + ($i / $scale);
+        $l->boxShadow(20, $y, 174, 165, [16, 16, 16, 16], 0, 0.05, 8, false, [20, $y - 4, 174, 165], [16, 16, 16, 16]);
+        $l->ring(210, $y, 180, 165, 0, 1.0, 90, 1);
+        $edges = [];
+        for ($q = 0; $q < $l->n; $q++) {
+            $k = $q * 16;
+            if ($l->buf[$k + 9] < 0) {
+                continue;
+            }
+            foreach ([[12, 14, 0, 2], [13, 15, 1, 3]] as [$at, $size, $from, $length]) {
+                foreach ([$l->buf[$k + $at], $l->buf[$k + $at] + $l->buf[$k + $size]] as $edge) {
+                    if (abs($edge - $l->buf[$k + $from]) < 1e-3 || abs($edge - $l->buf[$k + $from] - $l->buf[$k + $length]) < 1e-3) {
+                        continue; // the shape's own edge: nothing meets it there
+                    }
+                    $loose++;
+                    $odd += abs(($edge * $scale) - round($edge * $scale)) > 2e-3 ? 1 : 0;
+                }
+            }
+        }
+    }
+    check($loose > 500, "pieces to compare at $scale");
+    same(0, $odd, "no piece of a shadow or a ring ends between two pixels at $scale");
+}

@@ -218,8 +218,8 @@ final class Text implements TextPainter
     public function iconQuad(SVG $svg, float $x, float $y, float $w, float $h, float $rotate = 0.0): ?array
     {
         $s = $this->ct->scale();
-        $dx = round($x * $s) / $s;
-        $dy = round($y * $s) / $s; // snapped to the device grid
+        $dx = DisplayList::pixel($x * $s) / $s;
+        $dy = DisplayList::pixel($y * $s) / $s; // snapped to the device grid
         $pw = (int) round($w * $s);
         $ph = (int) round($h * $s);
         if ($pw <= 0 || $ph <= 0 || $pw >= $this->atlas->w || $ph >= $this->atlas->h) {

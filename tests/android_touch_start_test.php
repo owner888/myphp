@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\Tests;
 
 use MyPHP\Native\Android;
-use MyPHP\Platform\Android\Window as Phone;
+use MyPHP\Platform\Android\{Fling, Window as Phone};
 use MyPHP\UI\{FrameCounters, Node, Theme};
 use MyPHP\Window;
 
@@ -58,7 +58,10 @@ if (!in_array(PHP_OS_FAMILY, ['Darwin', 'Linux'], true) || !shell_exec('command 
         $phone = new \ReflectionClass(Phone::class)->newInstanceWithoutConstructor();
         new \ReflectionProperty($phone, 'w')->setValue($phone, $window);
         $touch = static fn(int $action, float $x, float $y, int $ms) => $phone->onTouch($action, $x * 2.625, $y * 2.625, $ms);
-        withRunLoop(static function () use ($h, $touch, $phone, $state, $ffi): void {
+        // A list scrolls by whole device pixels; what is left over goes with the next step.
+        $px = static fn(float $points): float => round($points * 2.625) / 2.625;
+        $near = static fn(float $want, float $got, string $what) => check(abs($want - $got) < 1e-6, "$what: expected $want, got $got");
+        withRunLoop(static function () use ($h, $touch, $phone, $state, $ffi, $px, $near): void {
             // Stop before EGL. Count attempts, not displayed frames.
             $frame = new \ReflectionProperty($phone, 'frame');
             $frame->setValue($phone, static function (): void {});
@@ -104,7 +107,7 @@ if (!in_array(PHP_OS_FAMILY, ['Darwin', 'Linux'], true) || !shell_exec('command 
                 }
                 $touch(Android::ACTION_UP, $x, $y - 19, 142);
                 same(['scroll', 'scrollEnd'], array_column($h->input->events, 0), 'lift can be the first sample past slop');
-                same(-13.0, $h->input->events[0][4] ?? null, 'a late crossing consumes slop only once');
+                $near($px(-13.0), $h->input->events[0][4] ?? 0.0, 'a late crossing consumes slop only once');
                 $h->frame(2);
                 same(1, $state->taps, 'a swipe with no crossing MOVE never activates the row');
             }
@@ -117,16 +120,16 @@ if (!in_array(PHP_OS_FAMILY, ['Darwin', 'Linux'], true) || !shell_exec('command 
             $c = $h->rt->frameCounters = new FrameCounters();
             $h->frame(1);
             same(1, $c->scrollInputs, 'crossing is already a nonzero scroll sample');
-            same(12.5, $start - $h->byText('Row 3')->y, 'first draw moves by the excess in points');
+            $near($px(12.5), $start - $h->byText('Row 3')->y, 'first draw moves by the excess');
             check(!$h->input->mouseInside, 'crossing cancels hover as well as the press');
             $touch(Android::ACTION_MOVE, $x, $y - 22.5, 216);
             check(!$h->input->mouseInside, 'an already-owned scroll move does not bring hover back');
             $h->frame(1);
-            same(16.5, $start - $h->byText('Row 3')->y, 'later moves do not pay the threshold again');
+            $near($px(16.5), $start - $h->byText('Row 3')->y, 'later moves do not pay the threshold again');
             $touch(Android::ACTION_MOVE, $x, $y - 20.5, 224);
             check(!$h->input->mouseInside, 'reversing an active scroll does not bring hover back');
             $h->frame(1);
-            same(14.5, $start - $h->byText('Row 3')->y, 'reverse immediately');
+            $near($px(14.5), $start - $h->byText('Row 3')->y, 'reverse immediately');
             $touch(Android::ACTION_UP, $x, $y - 20.5, 225);
             $h->frame(1);
             same(1, $state->taps, 'release after scrolling is not a tap');
@@ -157,7 +160,7 @@ if (!in_array(PHP_OS_FAMILY, ['Darwin', 'Linux'], true) || !shell_exec('command 
             $touch(Android::ACTION_MOVE, $x, $y + 15, 292);
             same(null, $h->rt->heldTouchScroll, 'reversing ends the hold before the next tick');
             same(['scroll'], array_column($h->input->events, 0), 'a stopping finger can immediately reverse');
-            same(9.0, $h->input->events[0][4], 'reverse pan consumes only one slop');
+            $near($px(9.0), $h->input->events[0][4], 'reverse pan consumes only one slop');
             $touch(Android::ACTION_UP, $x, $y + 15, 296);
             $h->frame(2);
             same(2, $state->taps, 'catch then reverse never clicks');
@@ -184,12 +187,52 @@ if (!in_array(PHP_OS_FAMILY, ['Darwin', 'Linux'], true) || !shell_exec('command 
             check(!$h->input->mouseInside, 'the last move in a coalesced scroll batch cannot restore hover');
             [$name, $sx, $sy, $dx, $dy] = $h->input->events[0];
             same(['scroll', 80.0, 140.0], [$name, $sx, $sy], 'route through the original hit');
-            check(abs($dx - 4.4) < 1e-6 && abs($dy - 6.2) < 1e-6, 'diagonal keeps direction and consumes six points in total');
+            // Two steps, 3.2 and 1.2 or 4.266… and 1.933… points: the rest of the first is in the second.
+            $near($px(4.4), $dx, 'diagonal keeps direction and consumes six points in total, across');
+            $near($px(6.2), $dy, 'and down');
             $touch(Android::ACTION_CANCEL, 88, 151, 309);
             same('scrollCancel', $h->input->events[1][0], 'pinch cancellation ends the scroll without a lift');
             $h->frame(1);
             $touch(Android::ACTION_MOVE, 88, 200, 315);
             same([], $h->input->events, 'cancelled touch cannot continue');
+
+            // A slow finger: every step lands on a pixel, and none of the way is lost.
+            $start = $h->byText('Row 3')->y;
+            $touch(Android::ACTION_DOWN, 100, 150, 316);
+            $steps = [];
+            for ($i = 1; $i <= 60; $i++) {
+                $touch(Android::ACTION_MOVE, 100, 150 - ($i * 0.37), 316 + (4 * $i));
+                foreach ($h->input->events as $e) {
+                    if ($e[0] === 'scroll') {
+                        $steps[] = $e[4] * 2.625;
+                    }
+                }
+                $h->frame(1);
+            }
+            check($steps !== [] && array_all($steps, static fn(float $s): bool => abs($s - round($s)) < 1e-6), 'a slow drag moves by whole pixels');
+            check(abs(($start - $h->byText('Row 3')->y) - ((60 * 0.37) - 6.0)) <= 0.5 / 2.625 + 1e-6, 'and keeps up with the finger to half a pixel');
+            $touch(Android::ACTION_CANCEL, 100, 120, 600);
+            $h->frame(2);
+
+            // So does a fling, which ends where its curve does.
+            $whole = new \ReflectionMethod($phone, 'wholePixels');
+            foreach ([-60.0, -1234.5, 7777.0] as $speed) {
+                $touch(Android::ACTION_DOWN, 100, 150, 610);
+                $touch(Android::ACTION_CANCEL, 100, 150, 611);
+                $fling = new Fling(0.0, $speed, 1_000_000_000);
+                $way = $went = 0.0;
+                $steps = [];
+                for ($i = 1; !$fling->done; $i++) {
+                    $dy = $fling->step(1_000_000_000 + ($i * 8_333_333))[1];
+                    $way += $dy;
+                    $dy = $whole->invoke($phone, 0.0, $dy)[1];
+                    $went += $dy;
+                    $steps[] = $dy * 2.625;
+                }
+                check(array_all($steps, static fn(float $s): bool => abs($s - round($s)) < 1e-6), "a fling at $speed moves by whole pixels");
+                check($way != 0 && abs($way - $went) <= 0.5 / 2.625 + 1e-6, "and ends within half a pixel of its curve: $way, $went");
+            }
+            $h->frame(2);
 
             $state->pager = true;
             $h->frame(3);
@@ -198,7 +241,7 @@ if (!in_array(PHP_OS_FAMILY, ['Darwin', 'Linux'], true) || !shell_exec('command 
             $touch(Android::ACTION_DOWN, $x, $y, 330);
             $touch(Android::ACTION_UP, $x, $y - 12, 355);
             same(['scroll', 'scrollEnd'], array_column($h->input->events, 0), 'pager yields to an across-axis lift');
-            same(-4.0, $h->input->events[0][4], 'late crossing honors the pager threshold');
+            $near($px(-4.0), $h->input->events[0][4], 'late crossing honors the pager threshold');
             $h->frame(2);
             $touch(Android::ACTION_DOWN, $x, $y, 360);
             $touch(Android::ACTION_UP, $x - 12, $y, 380);
@@ -210,7 +253,7 @@ if (!in_array(PHP_OS_FAMILY, ['Darwin', 'Linux'], true) || !shell_exec('command 
             $touch(Android::ACTION_MOVE, $x, $y - 8, 408);
             same([], $h->input->events, 'axis lock waits through eight points');
             $touch(Android::ACTION_MOVE, $x, $y - 11, 416);
-            same(-3.0, $h->input->events[0][4], 'scroll receives only the excess across the pager axis');
+            $near($px(-3.0), $h->input->events[0][4], 'scroll receives only the excess across the pager axis');
             $h->frame(1);
             $touch(Android::ACTION_UP, $x, $y - 11, 520);
             $h->frame(1);

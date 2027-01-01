@@ -4,6 +4,16 @@ Companion to AGENTS.md: the reasoning behind its rules, with the numbers. Histor
 
 The planned real-device frame profiler is tracked in the [device performance handoff](device-performance-handoff.md): reuse existing phase timers and device logs, but do not mistake CPU submission for GPU presentation.
 
+## Whole pixels for touch scrolling
+
+MyPHP puts everything on device pixels one by one: fills, cutouts, icons, the baseline of each line. Scrolled by a fraction of a pixel, the parts of a row moved in different frames: a card's edge now, its label one refresh later. At 3.5 pixels a point nearly every step of a finger is such a fraction. `Android\Window::wholePixels()` scrolls by whole pixels and keeps the rest for the next step, for the finger and the fling alike, so none of the way is lost. The press threshold and the fling's curve are as they were. 1200 random drags and flings, at three densities, went through the recognizers of 2.4.0 and of this version: the release speeds are the same numbers, and no list ends more than half a pixel from where it did.
+
+`round()` decided an edge halfway between two pixels by the last bits of its place. At 3.5 that is every odd point, so an edge could go up in one frame and down in the next while its neighbor stayed. `DisplayList::pixel()` takes the next pixel from 0.499 up; fills, cutouts, icons and Android's baselines share it.
+
+The pieces a shadow or a ring is drawn in (`Bands`) meet on whole points, which at 3.5, 2.75 or 2.625 pixels a point are often halfway through a pixel. Its center then lay in neither piece, or in both: a line one pixel high across a card's shadow, (241, 253, 255) between rows of (235, 247, 249). `DisplayList::inBands()` has them meet on the nearest pixel, within the margin `Bands` leaves. Whole scales are drawn as before.
+
+`android_touch_start` checks that each step of a drag and a fling is on the grid and that none of the way is lost; `bands` draws at six scales. On an emulator (GLES 3.00 shaders, 3 pixels a point) eleven of twelve positions of a drag differ from 2.4.0 in one icon, a pixel lower, whose edge was at a half, and nowhere else by more than two levels; the twelfth is the same. Pages a flick has moved stop apart there and were not compared.
+
 ## Small GLES programs
 
 The first frames of a drag on Android were late because of the GPU, not PHP. On a 120 Hz phone with an Adreno 750 its clock rests at 231 MHz and takes about 130 ms to rise after a touch. There a real app's home page of cards cost 23.5 ms of GPU time a frame, 5.3 Mcycles; the same page in a Flutter 3.44 release took 18.7 ms. PHP waited for a buffer meanwhile, and the CPU governor read that as idle. Once the clock was up both took about 7 ms, so steady scrolling did not show it, and moving GLES to a thread of its own (an unreleased trial) changed nothing.

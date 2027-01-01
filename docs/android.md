@@ -30,6 +30,8 @@ Fills, text, images and boxes are drawn by small GPU programs; glass, materials 
 
 When touch scrolling hands off to inertia, unchanged lazy descriptions can survive the last finger movement and the first momentum delta. Android estimates release velocity from recent, continuous touch samples. Slowing down before lifting can stop the list without a long coast. Faster swipes travel farther, with a finite deceleration curve sampled at the display's actual frame times. The renderer reserves the next tick before drawing a continuing fling.
 
+A drag or a fling moves a list by whole device pixels and carries the remainder to the next step, so that its edges and text move in the same frame. The distance is unchanged.
+
 A touch on a moving list stops the fling without opening the row under the finger. Keep dragging to reverse, or tap again to activate the row. While the finger holds the list still, Android can refill the offscreen margin gradually and reuse unchanged row structure for hit testing. A lift beyond the drag threshold can start a scroll even when no intermediate move was delivered. During a pan the active virtual list keeps prepared rows and can postpone building additional offscreen rows. Do not depend on an exact prefetch count.
 
 **Rebuild the Android APK with the matching launcher.** Frame callbacks now carry nanoseconds, not integer milliseconds. Updating only PHP files on an older launcher is not supported. No new PHP runtime is required.
