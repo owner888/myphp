@@ -22,7 +22,8 @@ PHP_VERSION="${MYPHP_PHONE_PHP_VERSION:-8.5.12}"
 PHP_SRC="${PHONE_BUILD}/android/php-${PHP_VERSION}"
 
 SDK_PATH="$(xcrun --sdk "$IOS_SDK" --show-sdk-path)"
-IOS_TARGET="arm64-apple-ios16.0$([ "$IOS_SDK" = iphonesimulator ] && echo -simulator || true)"
+IOS_MIN="${MYPHP_IOS_MINIMUM:-16.0}"
+IOS_TARGET="arm64-apple-ios${IOS_MIN}$([ "$IOS_SDK" = iphonesimulator ] && echo -simulator || true)"
 
 echo "==> Packaging iOS App: ${APP_NAME} (${BUNDLE_ID})"
 echo "==> Entry file: ${ENTRY}"
@@ -215,6 +216,8 @@ cat <<PLIST > "${APP_DIR}/Info.plist"
     <string>${APP_VERSION%%+*}</string>
     <key>CFBundleVersion</key>
     <string>${APP_VERSION#*+}</string>
+    <key>MinimumOSVersion</key>
+    <string>${IOS_MIN}</string>
     <key>LSRequiresIPhoneOS</key>
     <true/>
     ${PROD_KEY}
@@ -321,8 +324,10 @@ if [ "${ENTRY_DIR}" != "${ROOT_DIR}" ]; then
     php "${ROOT_DIR}/scripts/copy-phone-resources.php" "${ENTRY_DIR}" "${APP_DIR}" ios arm64
 fi
 
-# 4b. AppIcon: project's resources/icon.png if present, else MyPHP's default rocket-riding ElePHPant icon
-if [ -f "${ENTRY_DIR}/resources/icon.png" ]; then
+# 4b. A native iOS icon catalog takes precedence over the legacy PNG.
+if [ -d "${ENTRY_DIR}/ios/Assets.xcassets/AppIcon.appiconset" ]; then
+    bash "${ROOT_DIR}/scripts/ios-app-icon.sh" "${ENTRY_DIR}/ios/Assets.xcassets" "$APP_DIR" "$IOS_SDK"
+elif [ -f "${ENTRY_DIR}/resources/icon.png" ]; then
     cp "${ENTRY_DIR}/resources/icon.png" "${APP_DIR}/AppIcon60x60@2x.png"
     cp "${ENTRY_DIR}/resources/icon.png" "${APP_DIR}/AppIcon60x60@3x.png"
 else
@@ -335,6 +340,12 @@ if [ ! -f "${BUILD_DIR}/cacert.pem" ]; then
     curl -L -o "${BUILD_DIR}/cacert.pem" "https://curl.se/ca/cacert.pem"
 fi
 cp "${BUILD_DIR}/cacert.pem" "${APP_DIR}/cacert.pem"
+
+# Only the archive driver can ask for the device payload before Xcode signs it.
+if [ "${7:-}" = archive-payload ]; then
+    test "$IOS_SDK" = iphoneos && test "${MYPHP_IOS_RELEASE:-}" = 1 || exit 1
+    exit 0
+fi
 
 # 6. Code sign: for an iPhone with the identity and provisioning profile myphp chose (bin/myphp's iosSigning: the profile
 # in the app as embedded.mobileprovision, the entitlements the app has of it), as iOS installs nothing else ("The

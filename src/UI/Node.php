@@ -3060,7 +3060,14 @@ final class Node
     /** An item its container chooses as it takes the focus, as a sidebar's: assistive technology focusing it chooses it. */
     public bool $choosable = false;
     /** Names the node when it has no label of its own, or before it ($nameJoin): a range slider names its knobs "minimum" and "maximum" of its own name. */
-    public ?Node $nameFrom = null;
+    public ?Node $nameFrom {
+        get => $this->labelSource?->get();
+        set {
+            $this->labelSource = $value === null ? null : \WeakReference::create($value);
+        }
+    }
+    // The view tree owns the label. In a segmented time field it is the segment's parent.
+    private ?\WeakReference $labelSource = null;
     public bool $nameJoin = false;
     /** @var array<int, int> for a list's node: the rows its children start, child index => row index, which assistive technology sees a node of each around (RuntimeAccess) */
     public array $rowStarts = [];

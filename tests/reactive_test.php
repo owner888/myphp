@@ -11,6 +11,22 @@ use MyPHP\UI\Reactive\{Observer, State};
 
 require_once __DIR__ . '/../src/UI/Declarative/functions.php';
 
+// A snapshot of a nested form must not write into, or keep following, reference bindings.
+$form = new class {
+    public \DateTimeImmutable $when;
+    public bool $enabled = false;
+};
+$form->when = $original = new \DateTimeImmutable('12:30');
+$picker = \DatePicker('Time', selection: $form->when);
+$toggle = \Toggle('Enabled', isOn: $form->enabled);
+$snapshot = Observer::snapshot($form);
+check($form->when === $original, 'snapshot does not overwrite a bound date with an object id');
+same(spl_object_id($original), $snapshot[1]['when'], 'snapshot stores the date by identity');
+$form->enabled = true;
+same(false, $snapshot[1]['enabled'], 'a prior snapshot does not alias the toggle');
+check($snapshot !== Observer::snapshot($form), 'bound changes invalidate nested state');
+unset($picker, $toggle, $form, $original, $snapshot);
+
 // 1. PHP 8.4 Property Hooks with Observer::get / Observer::set + fine-grained Computed subtrees
 $store = new class {
     public int $a = 10 {

@@ -30,6 +30,7 @@ and real platform evidence. Unverified platforms remain explicitly pending.
 
 - [ ] Address agreed defects and essential accessibility, reliability and security issues.
 - [ ] Validate production packaging on the intended release targets.
+- [ ] Compare the packaged name, identifier, version and icon with the shared product identity.
 - [ ] Update user documentation and record the release checks.
 
 **Acceptance:** the agreed release scope and verification pass. Release only

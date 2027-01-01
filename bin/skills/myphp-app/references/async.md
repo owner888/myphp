@@ -154,3 +154,11 @@ stops it (`docs/native.md`, Processes).
   scans of large tables in the middle of a frame. Keep data in
   `App::path(PathName::UserData)`, and call `App::setName()` before the
   first `App::path()`: the folder is named after the app.
+- **MySQL-family servers**: `Mysql::connect($host, $port, $user, $password)`
+  (`docs/plugins/mysql.md`) speaks MySQL, MariaDB, TiDB and ClickHouse's MySQL
+  interface over MyPHP's own pure-PHP wire protocol — no PDO, no native library
+  (the bundled PHP carries no PDO). It returns a `DB` with `query()`,
+  `execute()` and `transaction()`; unlike SQLite's synchronous calls a statement
+  waits on the network loop, so in a running app call it from a fiber (an event
+  handler or `App::go()`). Values come back as strings, and `ConnectOptions(tls:
+  true)` encrypts the connection.

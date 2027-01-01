@@ -54,4 +54,44 @@ if (PHP_OS_FAMILY === 'Darwin') {
     same(true, $app['UIFileSharingEnabled'] ?? null, 'a boolean is added');
     same(true, $app['ITSAppUsesNonExemptEncryption'] ?? null, 'the app\'s key replaces MyPHP\'s default');
     same(['arm64'], $app['UIRequiredDeviceCapabilities'] ?? null, 'and the keys it does not name stay');
+
+    if (trim((string) shell_exec('xcrun --find actool 2>/dev/null')) !== '') {
+        $dir = sys_get_temp_dir() . '/myphp icon ' . bin2hex(random_bytes(6));
+        $icon = "$dir/Assets.xcassets/AppIcon.appiconset";
+        mkdir($icon, 0700, true);
+        try {
+            file_put_contents("$icon/Icon.png", \MyPHP\Native\Build\Icns::defaultIcon());
+            file_put_contents("$icon/Contents.json", <<<'JSON'
+            {"images":[{"filename":"Icon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],
+             "info":{"author":"xcode","version":1}}
+            JSON);
+            foreach ([[2], [1], [1, 2]] as $family) {
+                $app = "$dir/" . implode('-', $family);
+                mkdir($app);
+                $plist = "$app/Info.plist";
+                file_put_contents($plist, json_encode(['UIDeviceFamily' => $family, 'TestKey' => 'preserved']));
+                $compile =
+                    'bash '
+                    . escapeshellarg("$root/scripts/ios-app-icon.sh")
+                    . ' '
+                    . escapeshellarg(dirname($icon))
+                    . ' '
+                    . escapeshellarg($app)
+                    . ' iphonesimulator 2>&1';
+                exec($compile, $log, $rc);
+                same(0, $rc, 'native icon catalog compiles');
+                check(is_file("$app/Assets.car"), 'compiled asset catalog');
+                $info = json_decode((string) shell_exec('plutil -convert json -o - ' . escapeshellarg($plist)), true);
+                same('preserved', $info['TestKey'] ?? null, 'keep non-icon metadata');
+                foreach ($family as $device) {
+                    $key = $device === 2 ? 'CFBundleIcons~ipad' : 'CFBundleIcons';
+                    same('AppIcon', $info[$key]['CFBundlePrimaryIcon']['CFBundleIconName'] ?? null, $key);
+                }
+            }
+            exec($compile, $log, $rc);
+            check($rc !== 0, 'reject collisions instead of replacing existing assets');
+        } finally {
+            removeTree($dir);
+        }
+    }
 }

@@ -61,7 +61,7 @@ Keep application logic and declarative UI in PHP. Prefer platform APIs for nativ
 
 - [ ] **P1-01 IDE completion.** Improve suggestions for views, modifiers, named arguments and callbacks.
 - [ ] **P1-02 Static type checking.** Catch invalid bindings, callback signatures and view composition before launch.
-- [ ] **P1-03 SwiftUI API coverage.** Compare missing or divergent APIs against Apple SDK signatures, defaults and behavior; test parity.
+- [ ] **P1-03 SwiftUI API coverage.** Compare missing or divergent APIs against the relevant SwiftUI signatures, availability, defaults and behavior for each applicable OS and version; test parity per target.
 - [ ] **P1-04 Diagnostics.** Point runtime and build errors to actionable app source locations.
 - [ ] **P1-05 DevTools.** Inspect view identity, state changes and layout constraints in a running app.
   - [x] **P1-05a** [Inspector scope reasons](docs/inspector.md#why-did-this-view-update). [Sibling and batch tests](tests/frame_profile_test.php); macOS timed capture and headless checks. Only scopes built while inspecting are traced.

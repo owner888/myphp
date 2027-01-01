@@ -42,6 +42,15 @@ On phones, keep `App::run()` last: it registers callbacks and returns to the sys
 
 ## Building and running
 
+On iOS, put a native `AppIcon.appiconset` in `ios/Assets.xcassets`
+beside the entry script. Include `Contents.json` and an opaque 1024 × 1024
+PNG for the universal iOS slot. `myphp run` and `myphp build` use Xcode's
+asset compiler for the selected SDK and `UIDeviceFamily`, including iPad-only
+apps. The catalog takes precedence over `resources/icon.png`. Without it
+the previous PNG and default icon paths are unchanged. Do not also ship
+`Assets.car` or the generated icon files as resources. Repackage to see
+icon changes on the Home Screen.
+
 As with Flutter, the CLI is the one way to a device, on every platform:
 
 ```sh
@@ -96,6 +105,49 @@ the phone's package.
 Text is the system's: `TextRunShaper` and `Canvas.drawGlyphs` on Android,
 CoreText on iOS, so Chinese, Japanese and emoji come with the system's
 fonts and fallbacks; nothing is bundled.
+
+### Internal TestFlight for iPhone and iPad
+
+`myphp testflight -build 1` uses the local Xcode toolchain to make an **unsigned**
+`iphoneos` Release `.xcarchive` under `dist/testflight` (or the project's
+configured output). It does not use Apple account credentials, sign for
+distribution or upload. Use `-o` to choose a **new** output directory per run.
+An unsigned archive is for inspection, not installation. This does not change
+`myphp build -platform ios/arm64` or the separate project updater.
+
+Use a single iOS app target with a root PHP entry, explicit `name`, `identifier`,
+numeric `version` like `1.0.0` and `ios/Assets.xcassets/AppIcon.appiconset`.
+`-build` is a required positive integer (1–9999), independent of the marketing
+version; it takes precedence over a `+` suffix. `ios.minimumVersion` (string,
+default `"16.0"`) controls the launcher, icon catalog and Xcode target. Choose
+a version supported by your app, runtime and SDK. Review data flows and supply
+`ios/PrivacyInfo.xcprivacy` with your actual required-reason API uses before
+export. The CLI checks its presence and basic structure, not compliance.
+
+Register the explicit bundle ID first. Online modes require the matching team
+and provisioning access. For validation and upload, also [add an iOS app record](https://developer.apple.com/help/app-store-connect/create-an-app-record/add-a-new-app/)
+in App Store Connect. Registering a bundle ID does not create this record.
+Configure `MYPHP_IOS_TEAM_ID` (or `ios.teamId`) and a team App Store Connect
+key via `MYPHP_ASC_KEY_ID`, `MYPHP_ASC_ISSUER_ID` and `MYPHP_ASC_KEY_PATH`
+(path to the private .p8 outside the project). Never commit credentials.
+Use an Xcode whose `altool` supports `--p8-file-path`. Automatic signing can
+create or change Apple signing assets. No manual signing overrides or custom
+entitlements here. `MYPHP_NO_XCODE_PROVISION=1` blocks online modes.
+
+Choose **one** flag per run, only with authorization:
+
+- `-export`: archive unsigned, then use Xcode automatic signing at export to make an internal-only IPA.
+- `-validate`: also send the IPA to Apple for validation, not distribution.
+- `-upload`: validate and upload the same IPA once. Check processing, compliance
+  and internal group availability in App Store Connect. If the result is
+  unclear, check there before retrying. This is not an App Store submission.
+
+With Xcode 27.3, the signed export was verified without unlocking a local
+development key. The `.xcarchive` remains unsigned. Only the `.ipa` is signed.
+The CLI checks Xcode's returned export options, the IPA signature, entitlements
+and distribution profile. If Apple cannot find the app record, confirm the
+team, platform, bundle ID and key access before retrying validation. A signed
+export alone does not prove TestFlight availability.
 
 ## Native code, Java and manifest entries of your own
 

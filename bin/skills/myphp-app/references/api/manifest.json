@@ -179,7 +179,7 @@
         "src/UI/Declarative/ZoomableView.php": "65b3fa37a8abfd30d3130a584e44aee7d055a960c2984d4aa6647f7e9996b3e1",
         "src/UI/Declarative/declarations.php": "5f0a904713d4779efb0bb99d937477d0c4bf921f66acfdbba3445bf2691b2c15",
         "src/UI/Declarative/functions.php": "5217d9237036776e5d9b76fdd41b02b7a639ba2816355c7afad934ba1cf3fed7",
-        "src/UI/Reactive/Observer.php": "1a4213c2f6de169d7893f90643ce1b58fbd255927c22c0abd4b4f89a5075b93d",
+        "src/UI/Reactive/Observer.php": "a150ab65dc91f0b5da24114b91320c410dca8a1c51310f3e45cd78d8db668203",
         "src/UI/Reactive/State.php": "77e11e86a2408ce913684e15e2094b57afad88ed9de7dd80c5a9ec3933027676",
         "src/UI/Router.php": "7d91f130aa3fe6b33b7100a768db06f1438ae9a2be507ea812aeb811bb960b98",
         "src/UI/SortOrder.php": "2c96977afd007ae6b3d2b173d35dca85ee1432fe4ae68bcba75888b2df4dd802",

@@ -302,8 +302,12 @@ final class Socket
      * tunnel is built with `$tls` false and this is called afterwards with the real host.
      *
      * @param list<string> $alpn see `connect()`
+     * @param bool $verify check the certificate against the system's authorities and $host;
+     *        false encrypts without verifying, for servers whose certificate is self-signed or
+     *        unnamed (MySQL's generated certificates carry no subject alternative names) — the
+     *        stance the official clients take in their default PREFERRED mode
      */
-    public function enableTls(string $host, float $timeout = 30.0, ?AbortSignal $signal = null, array $alpn = []): void
+    public function enableTls(string $host, float $timeout = 30.0, ?AbortSignal $signal = null, array $alpn = [], bool $verify = true): void
     {
         $this->assertOpen();
 
@@ -311,16 +315,24 @@ final class Socket
             stream_context_set_option($this->stream, 'ssl', 'alpn_protocols', implode(',', $alpn));
         }
 
-        $caFile = self::$caFile ?? TlsRoots::systemFile();
+        if ($verify) {
+            $caFile = self::$caFile ?? TlsRoots::systemFile();
 
-        if ($caFile !== null) {
-            stream_context_set_option($this->stream, 'ssl', 'cafile', $caFile);
+            if ($caFile !== null) {
+                stream_context_set_option($this->stream, 'ssl', 'cafile', $caFile);
+            }
+
+            // The name to verify against, set here rather than only in `connect()`'s context: a
+            // tunnelled socket was dialled to the proxy and would otherwise be checked against it.
+            stream_context_set_option($this->stream, 'ssl', 'peer_name', $host);
+        } else {
+            // Encrypt without verifying: a self-signed or unnamed certificate is accepted as is.
+            stream_context_set_option($this->stream, 'ssl', 'verify_peer', false);
+            stream_context_set_option($this->stream, 'ssl', 'verify_peer_name', false);
+            stream_context_set_option($this->stream, 'ssl', 'allow_self_signed', true);
         }
 
-        // The name to verify against, set here rather than only in `connect()`'s context: a
-        // tunnelled socket was dialled to the proxy and would otherwise be checked against it.
-        stream_context_set_option($this->stream, 'ssl', 'peer_name', $host);
-        // And the name the server is told (SNI): PHP would otherwise take it from the address that
+        // The name the server is told (SNI): PHP would otherwise take it from the address that
         // was dialled, which is the proxy for a tunnel and an IP address for a looked-up host.
         stream_context_set_option($this->stream, 'ssl', 'SNI_server_name', $host);
 

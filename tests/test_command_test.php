@@ -112,6 +112,14 @@ try {
             check(str_contains($rules, $entry), "$template exposes $entry without loading the skill");
         }
         $roadmap = (string) file_get_contents("$made/ROADMAP.md");
+        $rules = (string) file_get_contents("$made/AGENTS.md");
+        check(
+            str_contains($rules, 'One app identity')
+            && str_contains($rules, 'myphp.json')
+            && str_contains($rules, 'identifier')
+            && str_contains($roadmap, 'packaged name, identifier, version and icon'),
+            "init $template carries the shared identity rule and a release check",
+        );
         check(
             str_contains($roadmap, 'Acceptance:')
             && str_contains($roadmap, 'Verification: not yet run.')

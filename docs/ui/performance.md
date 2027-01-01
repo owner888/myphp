@@ -18,6 +18,8 @@ A node costs about 4 µs to build, 0.5 µs to lay out and 0.7 µs to record; 9,0
 
 ## Fine-grained PHP 8.4+ reactivity (`State`, Property Hooks & `Computed`)
 
+A nested form can bind a `DateTimeImmutable` property directly to `DatePicker` and a Boolean to `Toggle`. Observation snapshots do not write back through either binding. Replace the date value rather than mutating a deeper object in place.
+
 MyPHP combines immediate-mode GPU rendering with **Automatic Observation** (SwiftUI `@Observable`) and fine-grained reactive subtree retention (`MyPHP\UI\Reactive\Observer`). Ordinary view-bound PHP objects need no annotation, base class or hooks:
 
 1. **Zero-boilerplate plain properties**: Any state object bound with `Content::file(__DIR__ . '/view.php', $app)` is automatically tracked via cached closure token analysis. Mutating `$this->count++` in a button action, an `App::go()` fiber, or a timer wakes the window and invalidates only the scopes that read `$this->count`.

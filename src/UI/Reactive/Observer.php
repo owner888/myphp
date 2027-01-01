@@ -281,11 +281,10 @@ final class Observer
         if (self::isEngineObject($o)) {
             return [spl_object_id($o)];
         }
-        $vars = get_object_vars($o);
-        foreach ($vars as $k => $v) {
-            if (is_object($v)) {
-                $vars[$k] = spl_object_id($v);
-            }
+        // get_object_vars preserves references held by controls. Never write identities through them.
+        $vars = [];
+        foreach (get_object_vars($o) as $k => $v) {
+            $vars[$k] = is_object($v) ? spl_object_id($v) : $v;
         }
         return [spl_object_id($o), $vars];
     }

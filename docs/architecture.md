@@ -4,6 +4,10 @@ Companion to AGENTS.md: the reasoning behind its rules, with the numbers. Histor
 
 The planned real-device frame profiler is tracked in the [device performance handoff](device-performance-handoff.md): reuse existing phase timers and device logs, but do not mistake CPU submission for GPU presentation.
 
+## Nested form bindings and time field ownership
+
+`get_object_vars` preserves references to properties bound by declarative controls. Replacing an object with its identity in that returned array could therefore write an integer through a `DatePicker` binding; scalar snapshots also followed subsequent edits. Build a separate array by value instead. Another lifetime issue showed up after editing the time: each segment owned its parent via `Node::nameFrom`. A ten-frame time-input probe yielded 420 collected cycles. Keep only a weak reference to the label source, owned by the tree, so accessibility can still read the live label. The setter uses a block; a PHP short set hook would assign the resulting weak reference to the typed node property. The same probe now leaves zero cycles.
+
 ## Integrating the native component hosts (2.4.0)
 
 Preserve both mobile event paths when combining the scene hosts and the published scrolling changes. On Android the Activity still feeds the scale detector and preposts MOVE frames. A dialog measures displacement relative to DOWN, receives its own magnification events, and takes only the part of a vertical scroll its child did not use. Keep the original slop, nanosecond VSYNC and `Fling` for list motion. On iOS use distinct per-scene event IDs for pointer and wheel (4–8) and magnification (9–12). `alert` with a field stays in-view, even on hosts with native button dialogs. A changed split size class legitimately invalidates the environment cache. Set the test platform before taking the first row identity, not after building a desktop row.
@@ -661,6 +665,12 @@ Use a stack-sized background instead of repeating the gradient in bar coordinate
 
 The other three the example hit at first were engine defects, fixed after the example was written. `preferredColorScheme(.dark)` seemed to make the window draw forever: its appearance KVO invalidates mid-build, and on a session reporting every window occluded (a locked screen) the engine holds that frame until some of the window shows — by design — while the automation's idle gate counted a held frame as work (UI-AUTO-01). Joined rich `Text` kept its full line width and overflowed the pane, widening frame after frame: a `wrapLast` rich node's minimum width was its whole wrapped line, so a column sized to its content overflowed the room, and its build-time wrap width knew no padding, so a stable window asked for a frame every frame (UI-RICH-01). `SearchField`'s `$prompt` was dropped before the engine (UI-SEARCH-01). With those, the example uses `preferredColorScheme(.dark)`, a joined bullet with an inline-code chip, and the sidebar's searchable prompt as it was drawn.
 
+The client also reads a real database (EXAMPLE-QUARRY-02): pressing the connection pill opens the system file picker and opens the chosen SQLite file through `Plugins\Sqlite` — the schema tree lists the file's tables and views (`sqlite_master` + `PRAGMA table_info`), the grid reads its rows (`SELECT rowid, * … LIMIT 300 OFFSET …`, NULLs as `NULL`), the status bar counts with `COUNT(*)`, the Queries tab runs the typed SQL and the History tab re-runs what ran. The demo shop stays the default, so the example still runs with no file. A file's column widths are sized by name and type and then kept inside the pane's 753 pt — scaled down when the columns are wider than the room (the cross-axis width above would otherwise widen the window and push the AI panel off), the last column stretched when narrower. A value wider than its column is cut at the edge with `fixedSize()` + `clipped()` — TablePlus cuts mid-word; `lineLimit(1)` would ellipsize instead.
+
+The status bar's Export, Filters and pager do their work too (EXAMPLE-QUARRY-03): Export writes the grid's rows — the query's result or the table's under the filter and page — as CSV (quoting what needs quoting, NULLs empty) or JSON (nulls kept) through the save dialog, the notice bar saying what went where; Filters opens a bar whose field is a WHERE condition applied live (`WHERE (…)` on the read and the count, cached per filter and page, a bad condition reported rather than thrown); the pager walks pages of 300 with LIMIT/OFFSET and the status bar counts the page. The demo's generated rows stay unfiltered and unpaged.
+
+Rows are editable in an open file (EXAMPLE-QUARRY-04), which is why the connection is not read-only: a cell's double-click opens its editor — the row's `rowid`, read apart from the columns, is the update's key (`UPDATE … SET col = ? WHERE rowid = ?`), Enter writes it (empty is NULL), Escape closes without writing, and clicking another row writes what was being edited first; a view's cell does not edit (no rowid), and + Row inserts a row of defaults (`INSERT … DEFAULT VALUES`) and moves the cursor to it on its page. What was read is cached per table, filter and page and dropped after every write, so the grid shows what is in the file.
+
 ## Android first-frame splash (ANDROID-SPLASH-01)
 
 The first Activity traversal is not the first EGL buffer. The old transparent background exposed the gap. Keep Android 12's system splash with an opaque window of the same color and the adaptive icon's `drawable` foreground. An Activity-local `OnPreDrawListener` vetoes drawing, not traversal: Android still dispatches the SurfaceView's own pre-draw listener and the Choreographer can deliver a frame. After a successful `eglSwapBuffers`, use the existing `Jni::callStatic` bridge once; reset the PHP flag when the surface dies because the Activity can be replaced without restarting PHP. A visible main WebView is the non-EGL path. The view's five-second timeout removes the veto and paints a temporary foreground over the SurfaceView's transparent hole; a late swap clears it. Cancel the timeout on release and destruction. This is not a watchdog for blocked UI-thread work and does not reduce initialization time.
@@ -684,6 +694,8 @@ Use the network stack's `Scheduler` interface, not edits to its shared sources. 
 ## Phone main-loop handoff (PHONE-LOOP-01)
 
 This supersedes the older phone worker notes below. The two launchers used to hold `zend_eval_string` open on separate PHP workers, sleeping 4 ms on iOS or polling a second Looper with an 8 ms timeout on Android. A synchronous `step()` in a wait could enter a frame with a caller's stack still live. Keep one Embed request, not an open interpreter call: `App::run()` registers three handlers, bootstrap returns, and `Native/phone_embed.h` makes a fresh guarded call to `PhoneHost::turn()` on the OS UI thread. A negative result disarms the deadline (-1), ends the request (-2), or keeps an unchanged deadline (-3); a nonnegative result arms one timer. Android registers eventfd, timerfd and curl sockets with `ALooper_forThread`; Java WebView messages return to the UI queue first. UIKit main-queue events, dispatch sources and a paused-until-requested display link replace worker polling and synchronous main-queue dispatch. Only a display tick may present. The PHP transport now also receives socket notifications (RUN-LOOP-02). Dialogs suspend tasks; raw JNI needs the native stack, not just the right thread. Text failure is not a zero-ink glyph: discard the failed frame, retry once without a poisoned line cache. Complete a mobile close through `Window::closed()` before testing `shouldQuit`; calling quit recursively or ignoring native-only windows skipped termination. The diagnostic build only queries the existing stack. Launcher changes need app repackaging, not a new PHP Runtime.
+
+WF-05: Put the cross-platform identity rule in the common project template, not in individual launchers. A platform-specific staging directory must not silently become a separate app. Check built names, identifiers, versions and icons at release. This is a workflow check, not a rewrite of existing project IDs or automatic asset conversion.
 
 ## Project creation and a persistent development workflow
 
@@ -2862,6 +2874,26 @@ which is when the page's `bufferedAmount` goes down. Received messages
 wait in PHP while the page is behind, as the channel's flow control holds
 the generator. The tests' server (`tests/testdata/ws_server.php`) is the
 same `Conn` as a server over a PHP stream (`StreamTransport`).
+
+## MySQL over MyPHP's own wire protocol
+
+`MyPHP\Plugins\Mysql` speaks the MySQL client/server protocol in pure PHP over
+`Net\Async\Socket` — no PDO, no mysqlnd, no libmysqlclient — because the bundled
+static PHP carries no PDO at all and adding pdo_mysql would mean a Runtime rebuild
+plus mysqlnd on every platform; one client covers MySQL, MariaDB, TiDB and
+ClickHouse's MySQL interface. `Mysql::connect()` does the classic 4.1 handshake and
+authenticates with `mysql_native_password` or MySQL 8's `caching_sha2_password` — its
+fast-path scramble, plaintext over TLS, and the RSA public-key full-auth path (request
+the key with `[0x02]`, then RSA-OAEP-SHA1 of `XOR(password + NUL, salt[i % 20])`; PHP's
+`OPENSSL_PKCS1_OAEP_PADDING` is SHA-1, as MySQL's is). `DB::query()`/`execute()` run
+COM_QUERY and read the text result set — values come back as strings, the protocol
+carrying no types until column metadata is decoded — and `DB::transaction()` wraps
+BEGIN/COMMIT/ROLLBACK. A statement waits on the network loop as `Http` does, from a
+fiber in a running app or a self-driven loop in a standalone script, so one code path
+serves both. MySQL ships a self-signed, SAN-less certificate, so `Socket::enableTls()`
+grew a `verify` option: `false` encrypts without checking, the PREFERRED stance the
+official clients default to. Parameterised statements and column-type decoding are the
+known gaps. [Development-log](development-log.md) PLUGIN-MYSQL-01.
 
 ## File watches
 
@@ -10768,6 +10800,18 @@ can stop every same-document mutation. `loadSimulatedRequest` skips response
 policy: test the predicate separately and still require real redirect and
 attachment checks before qualifying websites. No app bundle or TLS trust
 exceptions are part of the test.
+
+## Distribution signing at export (IOS-TF-02)
+
+On an authorized device export the archive stage chose a local development key and failed with `errSecInternalComponent` (exit 65). The distribution team needs no such development signature: always archive unsigned, sending the team and API credentials only to `-exportArchive`. Xcode 27.3 returned a signed internal-only IPA. Check its echoed export settings, not just the request. `codesign -d --entitlements` can produce a human-readable `[Dict]`; require `--xml` for plist parsing. Validation then reached Apple but could not resolve an app record for a registered ID. Keep the IPA; never attempt upload on this response.
+
+## Internal TestFlight archive (IOS-TF-01)
+
+Keep the device launcher, embedded PHP, resources and actool pipeline identical to release packaging. Pass the unsigned payload to a disposable Xcode app target, not a fabricated archive or an ad hoc IPA. Xcode processes Info.plist, signs and exports only as requested. Disabling plist expansion left literal SDK and toolchain placeholders in the first real archive; keep expansion and assert the final metadata, platform, minimum version and embedded symbols. The local default disables signing. Online modes require explicit selection and team credentials outside the project. Export always targets a local internal-only IPA. Verify the unpacked product and profile (`devices` is empty for the store, null for enterprise), and validate before any upload. Do not assume acceptance, retry ambiguous submissions or grant managed entitlements.
+
+## Compile iOS AppIcon catalogs (IOS-ICON-01)
+
+For projects supplying `ios/Assets.xcassets/AppIcon.appiconset`, compile with actool against the current platform, 16.0 launcher minimum and merged device families. Verify icon names, refuse resource collisions and merge only the generated icon dictionaries before signing. Keep legacy builds unchanged. This is a packaging change, not an Embed/runtime rebuild or a distribution claim.
 
 ## Explicit WebKit system location on iOS 26 (IOS-WK-93)
 

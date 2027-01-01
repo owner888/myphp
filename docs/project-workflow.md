@@ -20,6 +20,26 @@ Creation requires an empty directory and never overwrites an existing roadmap.
 For an existing project, adapt the document templates manually instead of
 running create over it.
 
+## One app identity across platforms
+
+Before adding a target, read the root `myphp.json` and check the existing
+store records. Reuse the product name (`name` or `displayName`), stable
+`identifier`, release `version` and original icon artwork. Generate platform
+packages from that source. Do not create a second identity just because a
+target uses another engine, screen size or testing channel.
+
+- Keep platform-specific permissions, signing, build numbers and icon formats
+  separate. For example, derive the opaque iPad icon from the same artwork
+  as the macOS icon, without baking in the desktop shadow.
+- Do not append `Preview`, `.ipad` or `.beta` by default. A genuinely separate
+  product, an existing store ID or intentional side-by-side testing may need
+  a different ID. Record why and get approval first. Never rename a shipped
+  identifier just to match another target: it can break upgrades and access
+  to local data.
+- Before distribution, inspect each built package and launch it from the
+  system icon. Check the visible name, identifier, version, artwork and any
+  ID-derived registrations. Matching IDs alone do not share data or signing.
+
 ## The delivery loop
 
 1. **Vision and scope:** agree on the problem, intended users, target platforms,

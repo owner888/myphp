@@ -74,6 +74,17 @@ check(
     'and names the cycle an app makes itself most often, before a node\'s callback',
 );
 
+// Time segments borrow the enclosing field's accessible name without retaining the parent.
+$alarm = new \DateTimeImmutable('08:00');
+$timeForm = new Headless(static function ($c) use (&$alarm) {
+    $c->timeInput($alarm)->label('Alarm');
+});
+$timeForm->frame(2);
+gc_collect_cycles();
+$timeForm->frame(10);
+same(0, gc_collect_cycles(), 'ten time field rebuilds leave no parent cycles');
+unset($timeForm, $alarm);
+
 // frames leave no cycles: examples whose trees were cycles every frame (a callback a node keeps that holds it)
 foreach ([
     'mobile' => [390, 844],

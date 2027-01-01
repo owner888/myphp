@@ -80,6 +80,8 @@ On iPad use `draggable(value: $object)` without public data and `dropDestination
 
 On isolated iOS 18+ WebKit, `Page::certificateChain()` returns display metadata for the committed HTTPS chain, leaf first (`subject`, `sha256` uppercase hex, `notBefore` / `notAfter` Unix seconds). Empty means unavailable, including a cached page without a trust object. Inspect after load, discard on navigation and never use it to grant a TLS exception.
 
+An iOS [AppIcon catalog](docs/mobile.md#building-and-running) beside the entry script takes priority over the legacy PNG. Xcode compiles it for the selected device family before signing.
+
 Do not use content-rule compilation as proof of geolocation denial: iOS 26 isolated HTTPS defaults to scriptless. On iOS and iPadOS, [isolated WebKit previews](docs/mobile.md#embedded-wkwebview-on-ios-and-ipados) have no app bridge and use separate temporary stores by default. Pass the same `Session::newEphemeralSession()` in isolated `PageOptions` to share temporary website data until the last page closes. For opt-in persistence, isolated views can use `Session::newSession($name)` on iOS 17+. Close all session pages before `clearData(SiteData::ALL)`; scripted and scriptless stores are separate. On isolated pages, `websiteDataRecords()` and `removeWebsiteDataRecord()` manage DNS groups in the current store without revealing cookie values. They refuse custom permission and popup handlers. Eligible isolated iOS pages may use `mediaCapturePrompts()` and `setMediaCapturePrompts()` for user-selected camera/microphone Block or Ask, never a direct grant. A `downloadLink` offer requires explicit user confirmation before `downloadURL()` can stage an eligible same-origin file for UIKit export. `downloadProgress` and `cancelDownload()` track and stop the live transfer; up to 256 MiB of declared payload can be active in total; POST resubmissions require `setFormResubmissionPrompt()` and explicit confirmation; eligible byte-range responses support same-page `pauseDownload()` and `resumeDownload()`; `deferDownload()` can keep one explicitly approved checkpoint in a named store for a fresh offer within 24 hours; opted-in iOS 26+ apps can request continued processing for an admitted response over 32 MiB; without a grant only brief UIKit time is available and Files waits for foreground revalidation; `downloadExported` provides the generated name and verified size on success, not the destination. `allowsFileUploads: true` explicitly enables the Files picker for secure main-frame inputs on isolated iOS pages. The isolated page's `mouseDown` event reports a touch beginning, not a completed tap. For `didFailLoad`, check `LoadError::$domain` together with `getCode()`; do not treat a code as portable across engines. Standard isolated HTTPS requires iOS and SDK 27+. On 26 only, an eligible host can explicitly opt into `system-location` for scripts without a site location delegate; see the [mobile guide](docs/mobile.md). On 26 with SDK 26+, use `PageOptions(untrusted: true, allowsContentJavaScript: false)` for static HTTPS sites. On static views site scripts cannot run; host evaluation remains privileged. Pass compiled WebKit lists in `PageOptions(contentRules:)` for first-load filtering. Keep restrictive CSP for bundled HTML: navigation policy alone does not filter subresources. Stopping a pending reload keeps the committed document; links in base-less isolated HTML are blocked synchronously. If the content process ends, an explicit reload can reissue committed base-less HTML in the same view. Repackage with the matching launcher; external browsing is not qualified.
 
 A declarative `popover` on touch takes its size and padding from its content, not the width of its button.
@@ -315,6 +317,7 @@ What works today, macOS first (the rows name the version that brought them):
 | WebSocket (`Plugins\WebSocket`): open WebSocket connections from PHP with custom handshake headers (Authorization, Cookie, Origin), subprotocols, text and binary messages in order, driven by system libcurl through FFI | works (`examples/websocket`) |
 | fetch (`URLSession` & `Plugins\Fetch`): make non-blocking HTTP/HTTPS requests from PHP with Fibers and streaming bodies. [HTTP/1.1](docs/plugins/fetch.md) defaults to 90 seconds of idle reuse on the PHP transport unless the server supplies a timeout | works |
 | SQLite (`Plugins\Sqlite`): standard SQLite 3.53.4 C API through FFI; `Sqlite::open`, one statement at a time checked whole before it runs, parameters, `RETURNING`, atomic transactions, read-only connections, busy timeouts, FTS5, R*Tree and JSON | works |
+| MySQL (`Plugins\Mysql`): MySQL, MariaDB, TiDB and ClickHouse's MySQL interface over MyPHP's own pure-PHP wire protocol — no PDO, no mysqlnd, no native library to bundle; `Mysql::connect`, `mysql_native_password` and `caching_sha2_password` (fast path, plaintext over TLS, RSA full-auth), optional TLS, queries, writes and transactions | works (`tests/mysql_test.php`) |
 | Data (`MyPHP\Data`, SwiftData's models over SQLite): `#[Model]` classes and `#[Transient]` properties, relationships (to-one, to-many and many-to-many with delete rules, loaded lazily, kept in step), unique values (upserts) and indexes, binary data (`Blob`, external storage in files), arrays and value objects as JSON, `ModelContainer` (default.store, in memory, columns a class gains added), `ModelContext` (insert, delete, save in one transaction, rollback, `hasChanges`, main-context autosave including mobile backgrounding), `FetchDescriptor` and `SortDescriptor`, predicates as closures of the model turned into SQL (`#Predicate`), fetches that find the changes not saved yet, fetches in batches (`FetchResultsCollection`, a `ListView` of a hundred thousand making the rows in view), `Query` kept current after inserts, deletes and saves, undo (`isUndoEnabled`, the Edit menu's Undo and Redo through `App::undoManager()`); the SQLite plugin's release shipped with the app on every platform; see docs/data.md | works (`examples/data-notes`, `tests/data_test.php`) |
 | Web pages: `Ipc::bind()` a PHP service, call it from the page, events back, streaming channels, page-side window controls, preload script, generated TypeScript client | works (`examples/webview`) |
 | Menu bar with roles and accelerators, context menus, open/save/message dialogs | works (`examples/desktop`) |
@@ -328,7 +331,7 @@ What works today, macOS first (the rows name the version that brought them):
 | SVG: icons as masks in any color (turned by `rotate`), pictures in their own colors — paths, shapes, transforms, gradients, strokes and dashes, opacity, clip paths, masks, style sheets — drawn by a renderer in PHP, which also rasterizes path masks (no CoreGraphics) | works (`examples/widgets`, `files`) |
 | Languages and regional formats (v1.10): the app's language from the user's (or `App::setLocale`, kept in its defaults); dates, numbers, months, weekdays and day periods in a locale (`I18n`, `DateFormatter`, `NumberFormatter`, ICU through `ext-intl`); CLDR's parents and plural categories; ICU messages (`Message`: plural, selectordinal, select, offsets, number and date styles); the app's catalogs (`Catalog`, `myphp.json` `i18n`), `myphp generate` writing their PHP class and TypeScript module, `myphp i18n check`, `myphp dev --lang`, the pseudo locales en-XA and ar-XB, the bundle's localizations; MyPHP's own strings and menus (en, zh-Hans, zh-Hant) changed by `myphp.<key>` | works (`examples/widgets`) |
 | A file manager: sidebar of places, breadcrumbs, the folder as icons or a sortable table sharing one selection, find bar, image preview, Trash through Finder | works (`examples/files`) |
-| A database client in the dark TablePlus style (Quarry's look): a toolbar with a connection pill over a hidden title bar, a searchable schema tree (tables, views, functions, procedures), a data grid of generated rows with a cursor cell and Data/Structure modes, and an AI assistant panel with tool calls, a results table and an asking field | works (`examples/quarry`) |
+| A database client in the dark TablePlus style (Quarry's look): a toolbar with a connection pill over a hidden title bar, a searchable schema tree (tables, views, functions, procedures), a data grid with a cursor cell and Data/Structure modes, and an AI assistant panel with tool calls, a results table and an asking field; it shows a generated demo shop, and the connection pill opens a real SQLite file — its tables, rows and queries the client then reads, with a live WHERE filter, pages of 300 rows, CSV/JSON export, and cell edits and new rows written back to the file | works (`examples/quarry`) |
 | Code editor: rope text, undo, several carets and selections, soft wraps, folding, find and replace (PCRE), go to line, completions, hovers, diagnostics, inlay hints and suggestions, the changes against a base in the gutter, Zed's commands and key bindings, input methods at every caret; 28 languages highlighted incrementally; only the lines in view laid out. Diff viewer: split or unified, incremental, words or characters changed, collapsed unchanged lines, Revert and Keep, line selection, annotations, git patches | works (`examples/code-editor`) |
 | Accessibility: VoiceOver reads and works every widget, the code editor and the diff viewer (a tree of roles, names, states and actions over `NSAccessibilityElement`s) | new, to try with VoiceOver |
 | Transforms (translate, scale, rotate, skew, and in 3D rotateX/rotateY/perspective, backface hidden) and opacity of a node and its children, drawn by the GPU through each quad's map, hit-tested through its inverse | new |
@@ -388,6 +391,7 @@ myphp devices                      # phones over adb, and the simulators
 myphp emulators --launch <id>      # starts an Android emulator or the iOS Simulator (--create makes one)
 myphp run -d macos|linux|windows|android|ios   # packages, installs, starts, follows the log (the first run builds a phone's PHP runtime); on Windows bin\myphp.cmd is the command
 myphp dev                          # the desktop app in development: confirmed view reloads; R restarts, rebuilding only when needed
+myphp testflight -build 1          # unsigned iOS archive; -export signs the IPA, see docs/mobile.md
 myphp build                        # build/darwin-arm64/my-app.app and its .dmg, carrying a static PHP (downloaded once); -platform linux/amd64 the Linux packages, android/arm64 the APK, ios/arm64 the .ipa
 myphp build -launcher exec         # a launcher that runs this machine's PHP instead, with the JIT: an app for this machine
 myphp screenshot                   # runs the app once, saves a PNG of its window and its elements (for agents without a display)
@@ -406,7 +410,7 @@ The Composer SDK includes this version's tests, examples, public guides and `AGE
 Start new apps with `myphp init <dir>` or `myphp create <dir>`. Both generate
 `README.md`, `AGENTS.md`, `ROADMAP.md`, `docs/architecture.md`, `docs/development-log.md` and headless tests,
 so people and agents share a product goal, architecture, milestones, feature/fix history and evidence.
-See the [standard project workflow](docs/project-workflow.md), [framework development log](https://github.com/owner888/myphp/blob/main/docs/development-log.md), [optional crash reporter](docs/crash-reporter.md) and [CLI](docs/cli.md).
+Keep one product name, identifier, release version and icon source across targets. See the [standard project workflow](docs/project-workflow.md), [framework development log](https://github.com/owner888/myphp/blob/main/docs/development-log.md), [optional crash reporter](docs/crash-reporter.md) and [CLI](docs/cli.md).
 
 ### Requirements
 
@@ -437,7 +441,7 @@ myphp run -d macos examples/form             # text fields, input methods; narro
 myphp run -d macos examples/logview /var/log/system.log   # a log viewer: follow, filter, highlight, reuse Cmd+F matches as lines arrive
 myphp run -d macos examples/titlebar [hidden|hiddenInset] [x,y]   # a hidden title bar: the view draws its own under the traffic lights (moved to x,y) and drags the window by it
 myphp run -d macos examples/files [folder]                # a file manager: places, breadcrumbs, icons or a sortable table, Cmd+F finds, Space previews, Delete… trashes
-myphp run -d macos examples/quarry                        # a database client: schema tree, data grid and AI assistant panel in a dark TablePlus-style window
+myphp run -d macos examples/quarry                        # a database client: schema tree, data grid and AI assistant panel in a dark TablePlus-style window; opens a real SQLite file
 myphp run -d macos examples/code-editor                   # a code editor: files of several languages, completions of their words, hovers, TODO diagnostics, changes in the gutter, and their diff
 myphp run -d macos examples/drag                          # draggable nodes: a card, a puck thrown to stops, a sheet; words dragged into a basket
 myphp run -d macos examples/transfer                      # native drag and drop: a note dragged out to other apps; text, links and files dropped in; cards between lists
@@ -524,7 +528,7 @@ side: [the app](docs/app.md), [windows](docs/windows.md), [menus](docs/menus.md)
 [bindings](docs/bindings.md), [the frontend](docs/frontend.md), [clipboard and drag data](docs/data-transfer.md),
 [languages](docs/i18n.md), [the CLI](docs/cli.md), [configuration](docs/configuration.md),
 [building and distributing](docs/distribution.md), [Android and iOS](docs/mobile.md), [coming from SwiftUI](docs/swiftui.md), [data](docs/data.md). Plugins: [fetch](docs/plugins/fetch.md),
-[SQLite](docs/plugins/sqlite.md), [watch](docs/plugins/watch.md), [WebSocket](docs/plugins/websocket.md),
+[SQLite](docs/plugins/sqlite.md), [MySQL](docs/plugins/mysql.md), [watch](docs/plugins/watch.md), [WebSocket](docs/plugins/websocket.md),
 [updater](docs/plugins/updater.md), [loading](docs/plugins/loading.md), [glass](docs/plugins/glass.md),
 [game](docs/plugins/game.md), [terminal](docs/plugins/terminal.md), [automation](docs/automation.md).
 
@@ -787,6 +791,7 @@ Android 支持按可见矩形裁剪、同步 Activity 生命周期及键盘焦�
 | WebSocket（`Plugins\WebSocket`）：从 PHP 建 WebSocket 连接，握手可带任意请求头（Authorization、Cookie、Origin），子协议，文本和二进制消息按序发送；用系统自带的 libcurl，经 FFI | 可用（`examples/websocket`） |
 | fetch（`URLSession` & `Plugins\Fetch`）：通过 Fiber 发起无阻塞请求，支持流式响应与 multipart 上传。默认 PHP 网络实现的 [HTTP/1.1](docs/plugins/fetch.md) 在服务器未指定超时时可空闲复用 90 秒 | 可用 |
 | SQLite（`Plugins\Sqlite`）：经 FFI 调用标准 SQLite 3.53.4 C API；`Sqlite::open`，每次一条语句、执行前整体校验，参数绑定，`RETURNING`，出错整体回滚的原子事务，只读连接，忙等超时，FTS5、R*Tree、JSON | 可用 |
+| MySQL（`Plugins\Mysql`）：经 MyPHP 自研纯 PHP wire 协议访问 MySQL、MariaDB、TiDB 与 ClickHouse 的 MySQL 接口——无 PDO、无 mysqlnd、无原生库；`Mysql::connect`，`mysql_native_password` 与 `caching_sha2_password`（快速路径、TLS 明文、RSA 全认证），可选 TLS，查询、写入与事务 | 可用（`tests/mysql_test.php`） |
 | 数据（`MyPHP\Data`，SQLite 之上的 SwiftData 模型层）：`#[Model]` 类与 `#[Transient]` 属性，关系（to-one、to-many、多对多，带删除规则，懒加载，两边保持一致），唯一值（upsert）与索引，二进制数据（`Blob`、存成外部文件），数组与值对象存成 JSON，`ModelContainer`（default.store、纯内存、类新增的列自动加上），`ModelContext`（insert、delete、一个事务内 save、rollback、`hasChanges`、主 context 自动保存（包括手机退到后台）），`FetchDescriptor` 与 `SortDescriptor`，predicate 写成模型的闭包、翻译成 SQL（`#Predicate`），fetch 能看到还没保存的改动，分批 fetch（`FetchResultsCollection`，十万行的 `ListView` 只加载看得见的行），insert、delete、保存后自动刷新的 `Query`，撤销（`isUndoEnabled`，编辑菜单的撤销与重做经由 `App::undoManager()`）；SQLite 插件的同一版本随应用打包（所有平台）；见 docs/data.md | 可用（`examples/data-notes`、`tests/data_test.php`） |
 | 网页：`Ipc::bind()` 绑定 PHP 服务，页面直接调用，事件回推，流式 channel，页面侧窗口控制，preload 脚本，生成 TypeScript client | 可用（`examples/webview`） |
 | 菜单栏（角色、快捷键）、右键菜单、打开/保存/消息对话框 | 可用（`examples/desktop`） |
@@ -798,7 +803,7 @@ Android 支持按可见矩形裁剪、同步 Activity 生命周期及键盘焦�
 | SVG：图标按蒙版任意着色（`rotate` 可旋转），图片按自身颜色绘制——路径、基本图形、变换、渐变、描边与虚线、不透明度、裁剪、遮罩、样式表——由纯 PHP 渲染器绘制，路径蒙版也由它栅格化（不再用 CoreGraphics） | 可用（`examples/widgets`、`files`） |
 | 语言与地区格式（v1.10）：应用语言随用户设置（或 `App::setLocale`，记在应用 defaults 里）；按 locale 写日期、数字、月份、星期和上下午（`I18n`、`DateFormatter`、`NumberFormatter`，通过 `ext-intl` 用 ICU）；CLDR 的父 locale 和复数类别；ICU 消息（`Message`：plural、selectordinal、select、offset、数字和日期样式）；应用自己的目录（`Catalog`，`myphp.json` 的 `i18n`），`myphp generate` 生成 PHP 类和 TypeScript 模块，`myphp i18n check`，`myphp dev --lang`，伪 locale en-XA 和 ar-XB，bundle 的本地化目录；MyPHP 自带文案和菜单（en、zh-Hans、zh-Hant）可用 `myphp.<key>` 改写 | 可用（`examples/widgets`） |
 | 文件管理器：常用位置侧栏、路径面包屑、目录以图标或可排序表格显示且共用一个选择、查找条、图片预览、经 Finder 移到废纸篓 | 可用（`examples/files`） |
-| 数据库客户端（Quarry 那种 TablePlus 风格深色窗口）：隐藏标题栏上带连接徽章的工具栏、可搜索的架构树侧栏（表、视图、函数、过程）、带光标单元格和 Data/Structure 切换的生成数据网格，以及带工具调用、结果表格和提问框的 AI 助手面板 | 可用（`examples/quarry`） |
+| 数据库客户端（Quarry 那种 TablePlus 风格深色窗口）：隐藏标题栏上带连接徽章的工具栏、可搜索的架构树侧栏（表、视图、函数、过程）、带光标单元格和 Data/Structure 切换的数据网格，以及带工具调用、结果表格和提问框的 AI 助手面板；默认展示生成的演示商店，点连接徽章可打开真实 SQLite 文件——客户端读取其表、行和查询，带实时 WHERE 筛选、300 行分页、CSV/JSON 导出，单元格编辑和新增行会写回文件 | 可用（`examples/quarry`） |
 | 无障碍：VoiceOver 可朗读并操作所有控件、代码编辑器和 diff 查看器 | 新加，待 VoiceOver 实测 |
 | 节点及其子节点的变换（平移、缩放、旋转、斜切，以及 3D 的 rotateX/rotateY/perspective、背面隐藏）和透明度，由 GPU 按每个 quad 的映射绘制，命中测试走逆映射 | 新加 |
 | 姿态（在变换之后平移、缩放、旋转、淡出节点）和内容过渡（文字像计数器数字那样滚动或淡入淡出、图标替换、图片交叉淡化） | 新加 |
@@ -855,6 +860,7 @@ myphp devices                      # adb 连着的手机和模拟器
 myphp emulators --launch <id>      # 启动 Android 模拟器或 iOS 模拟器（--create 新建一个）
 myphp run -d macos|linux|windows|android|ios   # 打包、安装、启动、跟日志（手机第一次运行会先编它的 PHP 运行时）；Windows 上命令是 bin\myphp.cmd
 myphp dev                          # 桌面开发模式：文件改动自动重启，重新生成 TS client
+myphp testflight -build 1          # 默认无签名归档，-export 签名导出 IPA；详见 docs/mobile.md
 myphp build                        # build/darwin-arm64/my-app.app 和 .dmg，自带静态 PHP（只下载一次）；-platform linux/amd64 出 Linux 包，android/arm64 出 APK，ios/arm64 出 .ipa
 myphp build -launcher exec         # 改用启动器运行本机的 PHP（带 JIT）：只给本机用的应用
 myphp screenshot                   # 跑一次应用，存窗口的 PNG 和元素树（给没有显示器的 agent 自检）
@@ -870,7 +876,7 @@ Composer 安装的 SDK 包含同版本的完整测试、示例、公开文档和
 
 [`myphp upgrade`](docs/cli.md#myphp-upgrade) 支持全局 SDK 自动跨大版本升级，升级后核对实际版本，不修改项目依赖约束。可先用 `myphp upgrade --check` 查看目标版本。
 
-新项目统一使用 `myphp init <dir>` 或 `myphp create <dir>` 创建，两者都会生成 `README.md`、`AGENTS.md`、`ROADMAP.md`、`docs/architecture.md`、`docs/development-log.md` 及无头测试，使人类与 AI 共用产品目标、架构、里程碑和验收证据。见[标准开发流程](docs/project-workflow.md)与[命令行](docs/cli.md)。
+同一应用的各平台共用产品名称、标识符、发布版本和图标原稿。新项目统一使用 `myphp init <dir>` 或 `myphp create <dir>` 创建，两者都会生成 `README.md`、`AGENTS.md`、`ROADMAP.md`、`docs/architecture.md`、`docs/development-log.md` 及无头测试，使人类与 AI 共用产品目标、架构、里程碑和验收证据。见[标准开发流程](docs/project-workflow.md)与[命令行](docs/cli.md)。
 
 ### 环境要求
 
@@ -901,7 +907,7 @@ myphp run -d macos examples/form             # 文本框、输入法，iOS 和 A
 myphp run -d macos examples/logview /var/log/system.log   # 日志查看器：跟随文件增长、过滤、高亮、增量更新 Cmd+F 匹配结果
 myphp run -d macos examples/titlebar [hidden|hiddenInset] [x,y]   # 隐藏标题栏：视图在红绿灯下自己画标题栏（x,y 可挪红绿灯），拖它移动窗口
 myphp run -d macos examples/files [目录]                   # 文件管理器：常用位置、路径面包屑、图标或可排序表格、Cmd+F 查找、空格预览、Delete… 移到废纸篓
-myphp run -d macos examples/quarry                        # 数据库客户端：架构树、数据网格与 AI 助手面板的 TablePlus 风格深色窗口
+myphp run -d macos examples/quarry                        # 数据库客户端：架构树、数据网格与 AI 助手面板的 TablePlus 风格深色窗口；可打开真实 SQLite 文件
 myphp run -d macos examples/drag                          # 可拖动：卡片、甩到吸附点的圆块、底部弹出面板；把词拖进篮子
 myphp run -d macos examples/transfer                      # 系统拖放：把便签拖到其他应用；拖入文本、链接和文件；卡片在两列间拖动
 myphp run -d macos examples/router                        # 路由：侧栏、前进后退、链接、笔记滑入、设置页布局
@@ -985,7 +991,7 @@ myphp run -d macos examples/loading          # loading.dev 的 29 个加载指�
 示例都能运行（`tests/docs_examples_test.php` 会构建它们）。应用侧：[应用](docs/app.md)、[窗口](docs/windows.md)、
 [菜单](docs/menus.md)、[桌面 API](docs/native.md)、[绑定](docs/bindings.md)、[前端](docs/frontend.md)、
 [剪贴板与拖拽数据](docs/data-transfer.md)、[多语言](docs/i18n.md)、[命令行](docs/cli.md)、[配置](docs/configuration.md)、
-[构建与分发](docs/distribution.md)、[Android 与 iOS](docs/mobile.md)、[从 SwiftUI 过来](docs/swiftui.md)、[数据](docs/data.md)。插件：[fetch](docs/plugins/fetch.md)、[SQLite](docs/plugins/sqlite.md)、
+[构建与分发](docs/distribution.md)、[Android 与 iOS](docs/mobile.md)、[从 SwiftUI 过来](docs/swiftui.md)、[数据](docs/data.md)。插件：[fetch](docs/plugins/fetch.md)、[SQLite](docs/plugins/sqlite.md)、[MySQL](docs/plugins/mysql.md)、
 [watch](docs/plugins/watch.md)、[WebSocket](docs/plugins/websocket.md)、[updater](docs/plugins/updater.md)、
 [loading](docs/plugins/loading.md)、[glass](docs/plugins/glass.md)、[game](docs/plugins/game.md)、
 [terminal](docs/plugins/terminal.md)、[automation](docs/automation.md)。
