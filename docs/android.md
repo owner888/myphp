@@ -30,7 +30,7 @@ Fills, text, images and boxes are drawn by small GPU programs; glass, materials 
 
 A frame equal to the one on screen is neither drawn nor swapped, as when a finger goes down and nothing looks pressed yet. What waits for the frame still runs. Do not count swaps to prove that a view was built.
 
-When touch scrolling hands off to inertia, unchanged lazy descriptions can survive the last finger movement and the first momentum delta. Android estimates release velocity from recent, continuous touch samples. Slowing down before lifting can stop the list without a long coast. Faster swipes travel farther, with a finite deceleration curve sampled at the display's actual frame times. The renderer reserves the next tick before drawing a continuing fling.
+When touch scrolling hands off to inertia, unchanged lazy descriptions can survive the last finger movement and the first momentum delta. Android estimates release velocity from recent, continuous touch samples. If it batches a short flick into a few moves, MyPHP uses the historical points in them too; they do not move the list a second time. Slowing down before lifting can stop the list without a long coast. Faster swipes travel farther, with a finite deceleration curve sampled at the display's actual frame times. The renderer reserves the next tick before drawing a continuing fling.
 
 A drag or a fling moves a list by whole device pixels and carries the remainder to the next step, so that its edges and text move in the same frame. The distance is unchanged.
 

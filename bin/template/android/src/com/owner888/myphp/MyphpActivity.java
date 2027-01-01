@@ -676,6 +676,8 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback, P
         framePosted = true;
     }
 
+    private static final int ACTION_HISTORY = -1; // Native\Android::ACTION_HISTORY
+
     @Override
     public boolean onTouchEvent(MotionEvent event) {
         int action = event.getActionMasked();
@@ -691,6 +693,12 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback, P
         pinch.onTouchEvent(event);
         if (!multiTouch) {
             float y = modal != null && modal.draggable() ? modal.touchY(event) : event.getY();
+            // A batch holds every point since the last frame. The newest moves the page; PHP needs the others for the speed at
+            // the lift: at rest the display draws so rarely that a short flick is two or three batches.
+            for (int i = 0; i < event.getHistorySize(); i++) {
+                nativeTouchEvent(ACTION_HISTORY, event.getHistoricalX(i), event.getHistoricalY(i) + y - event.getY(),
+                    event.getHistoricalEventTime(i));
+            }
             nativeTouchEvent(action, event.getX(), y, event.getEventTime());
         }
         if (action == MotionEvent.ACTION_MOVE) postFrame();

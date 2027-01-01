@@ -38,6 +38,8 @@ final class Android
     public const ACTION_UP = 1;
     public const ACTION_MOVE = 2;
     public const ACTION_CANCEL = 3;
+    /** A point between two MOVEs, from the history of a batch: MyphpActivity's. */
+    public const ACTION_HISTORY = -1;
 
     // EGL constants
     public const EGL_DEFAULT_DISPLAY = 0;

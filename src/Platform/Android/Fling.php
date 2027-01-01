@@ -19,7 +19,7 @@ final class Fling
     private const MIN_SPEED = 50.0;
     private const MAX_SPEED = 8000.0;
     private const STOP_NS = 40_000_000;
-    private const HORIZON_NS = 100_000_000;
+    public const HORIZON_NS = 100_000_000;
     public const HISTORY = 20;
 
     /**
@@ -41,7 +41,7 @@ final class Fling
         $n = 0;
         $t1 = $t2 = $t3 = $t4 = $sx = $sy = $tx = $ty = $qx = $qy = 0.0;
         $previous = $last;
-        for ($i = count($samples) - 1; $i >= 0 && $n < self::HISTORY; --$i) {
+        for ($i = count($samples) - 1; $i >= 0; --$i) {
             [$ts, $px, $py] = $samples[$i];
             if ($last - $ts > self::HORIZON_NS || $previous - $ts > self::STOP_NS || $ts > $previous) {
                 break;
@@ -54,6 +54,9 @@ final class Fling
             $q = $t * $t;
             $dx = $px - $x;
             $dy = $py - $y;
+            if ($n === self::HISTORY) {
+                continue; // the newest tell how fast, however often the screen sends them; all of them how far
+            }
             ++$n;
             $t1 += $t;
             $t2 += $q;

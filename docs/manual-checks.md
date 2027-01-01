@@ -251,7 +251,7 @@ Register an App memory listener, simulate a warning on the simulator, verify a W
 
 ## Android touch scrolling
 
-- [ ] On a 120 Hz phone and an older one, with a list of cards and the launcher rebuilt: drag slowly from rest, hold and reverse, flick from rest, stop the fling with a touch. Edges, labels and shadows should move together, without pale lines across a shadow, and the touch that stops the list should open nothing. Repeat in dark mode and with a large system font.
+- [ ] On a 120 Hz phone and an older one, with a list of cards and the launcher rebuilt: drag slowly from rest, hold and reverse, flick from rest (at least twenty times, as short and quick as it goes: each should coast), stop the fling with a touch. Edges, labels and shadows should move together, without pale lines across a shadow, and the touch that stops the list should open nothing. Repeat in dark mode and with a large system font.
 - [ ] Leave a page at rest and let something open over it later (an alert or a sheet after an answer from a server). It should open at once, and again the second time. Return from the background and rotate: the page should be there, not black or old.
 
 ## Android mixed fonts

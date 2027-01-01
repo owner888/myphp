@@ -361,6 +361,14 @@ final class Window implements Platform\Window
     private bool $touchMenuHeld = false;
     /** @var list<array{0: int, 1: float, 2: float}> [timeNs, x, y] */
     private array $touchHistory = [];
+    /**
+     * Each point the screen sent in the last 100 ms, those between two frames too: the speed a finger leaves with, as Android's
+     * own VelocityTracker takes it.
+     * @var list<array{int, float, float}> [ns, x, y]
+     */
+    private array $touchPath = [];
+    /** Whether the batch being read held more than its newest point, and whether that of the last one did. */
+    private bool $touchBatched = false, $touchPlaced = false;
 
     private ?Fling $fling = null;
     /** VSYNC that consumed the last finger scroll; zero if the delta is still pending. */
@@ -898,6 +906,19 @@ final class Window implements Platform\Window
         return [$dx, $dy];
     }
 
+    /** The newest point of a batch is where the finger would be at the frame, beside the points themselves: it goes once another comes. */
+    private function passed(int $time, float $x, float $y): void
+    {
+        if ($this->touchPlaced) {
+            array_pop($this->touchPath);
+            $this->touchPlaced = false;
+        }
+        $this->touchPath[] = [$time, $x, $y];
+        while ($time - $this->touchPath[0][0] > Fling::HORIZON_NS) {
+            array_shift($this->touchPath);
+        }
+    }
+
     public function onTouch(int $action, float $x, float $y, int $timeMs): void
     {
         $input = $this->w->input;
@@ -910,6 +931,11 @@ final class Window implements Platform\Window
         $ptY = $y / $density;
         $time = hrtime(true);
         $sampleTime = $timeMs > 0 ? $timeMs * 1_000_000 : $time;
+        if ($action === Android::ACTION_HISTORY) {
+            $this->passed($sampleTime, $ptX, $ptY);
+            $this->touchBatched = true;
+            return;
+        }
 
         $input->mouse($ptX, $ptY);
         $input->mods = 0;
@@ -935,7 +961,8 @@ final class Window implements Platform\Window
                 $this->restX = $this->restY = 0.0;
                 $this->touchAxisTaken = false;
                 $this->touchMenuHeld = false;
-                $this->touchHistory = [[$sampleTime, $ptX, $ptY]];
+                $this->touchHistory = $this->touchPath = [[$sampleTime, $ptX, $ptY]];
+                $this->touchBatched = $this->touchPlaced = false;
 
                 $this->touchInField = false;
                 $rt = $this->w->runtime;
@@ -1000,6 +1027,9 @@ final class Window implements Platform\Window
                 break;
 
             case Android::ACTION_MOVE:
+                $this->passed($sampleTime, $ptX, $ptY);
+                $this->touchPlaced = $this->touchBatched;
+                $this->touchBatched = false;
                 if (!$this->touchActive) {
                     break;
                 }
@@ -1139,7 +1169,7 @@ final class Window implements Platform\Window
                         if ($this->sheetTouch) {
                             $this->finishSheetTouch(Android::ACTION_UP);
                         }
-                        $this->fling = Fling::release($this->touchHistory, $sampleTime, $this->dragFrameNs);
+                        $this->fling = Fling::release($this->touchPath, $sampleTime, $this->dragFrameNs);
                     }
                     $this->requestFrame();
                 } elseif ($this->touchStopsFling) {

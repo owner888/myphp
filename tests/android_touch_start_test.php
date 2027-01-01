@@ -214,6 +214,39 @@ if (!in_array(PHP_OS_FAMILY, ['Darwin', 'Linux'], true) || !shell_exec('command 
             $touch(Android::ACTION_CANCEL, 100, 120, 600);
             $h->frame(2);
 
+            // At rest the display draws so rarely that a short flick is a few batches, here as a phone read one: 17, 51 and 96 ms
+            // after the finger went down. One point of each leaves gaps that look like a finger that stopped.
+            $at = static fn(int $ms): float => 250 - (1.1 * $ms);
+            foreach ([700 => true, 900 => false] as $down => $all) {
+                $touch(Android::ACTION_DOWN, 100, $at(0), $down);
+                [$from, $moved] = [0, 0.0];
+                foreach ([17, 51, 96] as $ms) {
+                    for ($t = $from + 4; $all && $t < $ms; $t += 4) {
+                        $touch(Android::ACTION_HISTORY, 100, $at($t), $down + $t);
+                    }
+                    // The newest is where the finger would be at the frame: a little past the points there were.
+                    $past = $ms < 96 ? 3 : 0;
+                    $touch(Android::ACTION_MOVE, 100, $at($ms) - $past, $down + $ms + $past);
+                    foreach ($h->input->events as $e) {
+                        $moved += $e[0] === 'scroll' ? $e[4] : 0.0;
+                    }
+                    $h->frame(1);
+                    $from = $ms;
+                }
+                check(abs($moved + (96 * 1.1) - 6) <= 0.5 / 2.625 + 1e-6, 'the points between move nothing');
+                $touch(Android::ACTION_UP, 100, $at(96), $down + 98);
+                $fling = $active->getValue($phone);
+                if ($all) {
+                    check($fling !== null && abs($fling->vy + 1100) < 1e-6, 'a short flick from rest coasts with the speed of its points: ' . ($fling?->vy ?? 'none'));
+                } else {
+                    same(null, $fling, 'which one point a frame cannot tell');
+                }
+                $active->setValue($phone, null);
+                $h->frame(2);
+            }
+            check(preg_match('/getHistorySize\(\).*?nativeTouchEvent\(ACTION_HISTORY, event\.getHistoricalX.*?nativeTouchEvent\(action, event\.getX\(\)/s',
+                file_get_contents(__DIR__ . '/../bin/template/android/src/com/owner888/myphp/MyphpActivity.java')) === 1, 'the activity hands over the whole batch, the newest last');
+
             // So does a fling, which ends where its curve does.
             $whole = new \ReflectionMethod($phone, 'wholePixels');
             foreach ([-60.0, -1234.5, 7777.0] as $speed) {
