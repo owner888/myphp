@@ -16,6 +16,22 @@ The command writes `<out>/<name>.aab`; the default output directory is `dist/`. 
 
 The Android runtime ships for `arm64-v8a` only. It does not support Android devices limited to 32-bit ARM. MyPHP builds with the Android SDK tools, without requiring Gradle; `bundletool validate` can separately validate the resulting AAB.
 
+## Touch scrolling
+
+Once a touch drag is recognized as scrolling, the ongoing touches do not simulate mouse hover. This lets unchanged rows keep their existing layout and hit records without changing gesture thresholds, displacement, or control dragging. No app flag is required. Compare ordinary APKs on the device; see [Android system frame traces](cli.md#android-system-frame-traces) to inspect a development package.
+
+On Android, the renderer can use a bounded GPU clear for the first visible opaque, pixel-aligned rectangular background. If rounding the window size in points makes the fill larger than the render target, the clear stops at the target edges. A smaller fill leaves uncovered edge pixels intact. Masks, rounded corners, transparency and backdrop effects keep their normal drawing path. No view changes are needed. Rebuild the APK so the GLES bridge and framework ship together.
+
+On GPUs with `GL_EXT_color_buffer_float`, repeated pixel-aligned outer box shadows can reuse a full-resolution, single-channel float mask. The page is allocated on demand (up to 16 MiB per renderer). Each draw still applies its own color, opacity, cutout and clip. Unsupported devices and ineligible shapes draw normally. There is no application setting.
+
+The box edges must align with device pixels, but the three-sigma margin may be fractional. Only the mask allocation rounds outward; do not change the shadow radius for a particular screen density. For fully covered backgrounds, the renderer compares the snapped fill and clip in the same precision as the draw buffer. A visible strip as narrow as one pixel must remain visible.
+
+When touch scrolling hands off to inertia, unchanged lazy descriptions can survive the last finger movement and the first momentum delta. Android estimates release velocity from recent, continuous touch samples. Slowing down before lifting can stop the list without a long coast. Faster swipes travel farther, with a finite deceleration curve sampled at the display's actual frame times. The renderer reserves the next tick before drawing a continuing fling.
+
+A touch on a moving list stops the fling without opening the row under the finger. Keep dragging to reverse, or tap again to activate the row. While the finger holds the list still, Android can refill the offscreen margin gradually and reuse unchanged row structure for hit testing. A lift beyond the drag threshold can start a scroll even when no intermediate move was delivered. During a pan the active virtual list keeps prepared rows and can postpone building additional offscreen rows. Do not depend on an exact prefetch count.
+
+**Rebuild the Android APK with the matching launcher.** Frame callbacks now carry nanoseconds, not integer milliseconds. Updating only PHP files on an older launcher is not supported. No new PHP runtime is required.
+
 ## Cold-start splash
 
 Android 12+ uses the system splash with the launcher's foreground
@@ -61,7 +77,7 @@ Call `App::setIdleTimerDisabled(true)` in `App::whenReady()` for games or benchm
 
 ## Main Looper
 
-The Activity hosts one PHP request on the main Looper. Input, socket readiness and the next timer deadline wake it; only a requested `AChoreographer` callback presents a frame. Framework JNI calls from a Fiber must switch back to the main stack. Use `MyPHP\Native\Jni::onMain($fn)` for a batch of raw JNI calls that must return a value or throw back into the task. For a short fire-and-forget call use `App::later()`. `Jni::ffi()` rejects direct access in a Fiber. Never invoke Java on a Fiber stack. A failed text JNI call is not a blank glyph: the renderer logs it, abandons that frame and requests one retry at the next refresh.
+The Activity hosts one PHP request on the main Looper. Input, socket readiness and the next timer deadline wake it; drawing uses the same `Choreographer` as Android touch input. A batched move can reserve the animation phase of the current refresh. Input is processed before drawing, multiple requests share one callback, and a move below the drag threshold alone does not trigger a draw. This does not guarantee same-refresh display: GPU work and composition still follow. Framework JNI calls from a Fiber must switch back to the main stack. Use `MyPHP\Native\Jni::onMain($fn)` for a batch of raw JNI calls that must return a value or throw back into the task. For a short fire-and-forget call use `App::later()`. `Jni::ffi()` rejects direct access in a Fiber. Never invoke Java on a Fiber stack. A failed text JNI call is not a blank glyph: the renderer logs it, abandons that frame and requests one retry at the next refresh.
 
 ## System fonts and color emoji
 

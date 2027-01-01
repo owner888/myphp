@@ -9,7 +9,6 @@
 // - LazyVGrid with GridItem::flexible() and GridItem::fixed(), and clickable custom Buttons inside
 // - TabView following ->tint() and hiding the floating tab bar on ->toolbarVisibility(Visibility::hidden, for: ToolbarPlacement::tabBar)
 // - LinearGradient view, HStack(alignment: VerticalAlignment::firstTextBaseline), Toggle with ?bool null binding
-// - Android Secrets AES-256-GCM encrypted store
 // - What a phone does not have throwing Platform\Unsupported
 declare(strict_types=1);
 
@@ -26,11 +25,9 @@ use MyPHP\{
     MenuItem,
     OpenDialogOptions,
     PathName,
-    SaveDialogOptions,
-    SecretNotFound
+    SaveDialogOptions
 };
 use MyPHP\Native\Bundle;
-use MyPHP\Platform\Android\Secrets as AndroidSecrets;
 use MyPHP\Platform\iOS\Backend;
 use MyPHP\Platform\Unsupported;
 use MyPHP\UI\{Content, TextState};
@@ -307,19 +304,6 @@ use MyPHP\UI\{Content, TextState};
         [$hydrated->id, $hydrated->title],
         'URLSession::hydrate maps associative array to object properties',
     );
-
-    // 8. Android AES-256-GCM Secrets store.
-    $sec = new AndroidSecrets();
-    $sec->setSecret('myphp.test', 'token', 'secret-value-123');
-    same('secret-value-123', $sec->secret('myphp.test', 'token'), 'Android Secrets encrypts and reads back the secret');
-    $sec->deleteSecret('myphp.test', 'token');
-    $notFound = false;
-    try {
-        $sec->secret('myphp.test', 'token');
-    } catch (SecretNotFound) {
-        $notFound = true;
-    }
-    check($notFound, 'deleted Android secret throws SecretNotFound');
 
     // 7c. TabViewStyle::page, VSplitView, FlowLayout, ViewThatFits, OutlineGroup, ControlGroup, redacted, TextField mobile modifiers.
     $pageIdx = 0;

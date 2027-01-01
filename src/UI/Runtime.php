@@ -39,6 +39,10 @@ final class Runtime
     private array $keyboardDismissers = [];
     /** The scroll container a finger is scrolling, until it lifts ('scrollEnd'): it may move on past its edge, onto the keyboard. */
     private ?int $fingerScroll = null;
+    /** Which container actually moved on the latest precise touch delta, including momentum. @internal */
+    public private(set) ?int $movedTouchScroll = null;
+    /** @internal A finger stopped this container's inertia without pressing a control. */
+    public ?int $heldTouchScroll = null;
     /** @var array<int, array{0: bool, 1: bool}> id => scrolls horizontally, vertically */
     private array $scrollAxes = [];
     /** @var array<int, TextState> text areas by id, from last frame: the wheel scrolls them too */
@@ -2894,7 +2898,7 @@ final class Runtime
             ];
             // A transform on the parent can cancel the child's at one
             // position but not another. Only move in plain window space.
-            if ($n->memo === 2 && $this->memoReplay($n, $args, $w?->set ? null : $clip)) {
+            if ($n->memo === 2 && $this->memoReplay($n, $args, $w?->set ? null : $clip, $parent)) {
                 return;
             }
             $mark = $this->memoRecordBegin();
@@ -5137,6 +5141,14 @@ final class Runtime
     private float $scrollingUntil = 0.0;
     private ?int $scrollingContainer = null;
 
+    /** @internal A touch can stop a moving list without pressing a row. Controls outside it still get the touch. */
+    public function catchesScroll(float $x, float $y, ?int $target): bool
+    {
+        $id = $this->movedTouchScroll;
+        return $id !== null && isset($this->scrolls[$id]) && $this->under($id, $x, $y)
+            && ($target === null || $this->within($target, $id));
+    }
+
     public function flashTouch(int $id, float $duration = 0.20): void
     {
         $this->touchFlash[$id] = (hrtime(true) / 1e9) + $duration;
@@ -5204,6 +5216,7 @@ final class Runtime
     public function cancelTouchPress(): void
     {
         $this->touchFlash = [];
+        $this->heldTouchScroll = null;
         $this->pressDraggable = null;
         $this->pendingTouchField = null;
         $this->input->events = array_values(array_filter(
@@ -5429,6 +5442,7 @@ final class Runtime
         bool $momentum = false,
         int $phase = 0,
     ): void {
+        $this->movedTouchScroll = null;
         if ($this->touch && $precise && $this->fingerScroll !== null) { // the finger scrolling a container, wherever it is now: there it may close the keyboard
             $this->dismissKeyboardAt($this->fingerScroll, $y);
         }
@@ -5523,7 +5537,7 @@ final class Runtime
                 $this->scrollingUntil = $nowSec + 0.14;
                 $this->scrollingContainer = $id;
                 if ($this->touch && $precise) {
-                    $this->fingerScroll = $id;
+                    $this->movedTouchScroll = $this->fingerScroll = $id;
                     $this->dismissKeyboardAt($id, $y);
                 }
                 return;

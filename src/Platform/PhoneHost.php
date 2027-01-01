@@ -34,7 +34,7 @@ final class PhoneHost
     }
 
     /** -3 keeps the native timer unchanged, -2 shuts down, -1 disarms, otherwise wake after this many ns. */
-    public static function turn(int $frameMs, int $socket): int
+    public static function turn(int $tick, int $socket): int
     {
         if (self::$events === null) {
             return -2;
@@ -44,9 +44,9 @@ final class PhoneHost
             // that handler before returning, without running unrelated due work.
             if ($socket <= self::BACKGROUND_EXPIRATION && !self::$stopping) {
                 match ($socket) {
-                    self::BACKGROUND_EXPIRATION => \MyPHP\Native\BackgroundTasks::expire($frameMs),
-                    self::JOB_LAUNCH => iOS\ScheduledTasks::launch($frameMs),
-                    self::JOB_EXPIRATION => \MyPHP\BGTaskScheduler::shared()->expire($frameMs),
+                    self::BACKGROUND_EXPIRATION => \MyPHP\Native\BackgroundTasks::expire($tick),
+                    self::JOB_LAUNCH => iOS\ScheduledTasks::launch($tick),
+                    self::JOB_EXPIRATION => \MyPHP\BGTaskScheduler::shared()->expire($tick),
                 };
             } else {
                 if ($socket === -2) {
@@ -62,8 +62,8 @@ final class PhoneHost
                     }
                     (self::$events)();
                     RunLoop::notify();
-                    if ($frameMs > 0 && !self::$stopping) {
-                        (self::$present)($frameMs);
+                    if ($tick > 0 && !self::$stopping) {
+                        (self::$present)($tick);
                     }
                 }
             }

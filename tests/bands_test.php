@@ -9,7 +9,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\{Bands, DisplayList};
+use MyPHP\UI\{Bands, DisplayList, FrameCounters};
 
 $bandList = function (bool $bands): DisplayList {
     $ffi = \FFI::cdef();
@@ -185,6 +185,26 @@ foreach ($cases as [$what, $draw, $draws]) {
     ));
 }
 
+// An ordinary shadow cannot recover the cost of another piece by
+// subdividing its corners. A larger radius can still justify a split.
+$shadowHole = static fn(float $radius) => [[[0.0, 0.0, 200.0, 200.0], array_fill(0, 4, $radius)]];
+$fullShadow = [-4.0, -4.0, 204.0, 204.0];
+same(8, count(Bands::plan($fullShadow, null, $shadowHole(16))), 'ordinary shadow keeps the coarse plan');
+same(12, count(Bands::plan($fullShadow, null, $shadowHole(90))), 'large corners still pay for finer bands');
+
+// When the sides are clipped off, splitting can remove entire strips.
+// Both plans have six pieces but the finer one shades fewer rows.
+same(
+    [
+        [4.0, -8.0, 196.0, 2.0],
+        [4.0, 2.0, 16.0, 10.0], [184.0, 2.0, 196.0, 10.0],
+        [4.0, 190.0, 16.0, 198.0], [184.0, 190.0, 196.0, 198.0],
+        [4.0, 198.0, 196.0, 208.0],
+    ],
+    Bands::plan([4.0, -8.0, 196.0, 208.0], null, $shadowHole(16)),
+    'clipped shadow can improve without extra pieces',
+);
+
 // Compare repeated and clipped shadows with planning each one in window
 // coordinates. A fractional-scale edge can be just below an integer even
 // when its float32 copy in the display list is exactly on that integer.
@@ -223,6 +243,53 @@ foreach ([
     }
     same($expected, $actual, "shadow bands at $x, $y scale $scale match a fresh plan");
 }
+
+// A scrolling shadow can be cut at the side. Reuse its integer partition,
+// not the old color, opacity, fractional clip or coordinates.
+$moving = $bandList(true);
+$shadow = static function (DisplayList $list, array $args): string {
+    [$scale, $y, $left, $top, $rgb, $alpha] = $args;
+    $list->reset();
+    $list->pixels = $scale;
+    $list->pushClip($left, $top, 175, 800);
+    $r = [16.0, 12.0, 10.0, 8.0];
+    $list->boxShadow(20, $y + 4, 174, 168, $r, $rgb, $alpha, 8, false, [20, $y, 174, 168], $r);
+    return $list->copyOut(0, $list->n);
+};
+$previous = FrameCounters::$painting;
+try {
+    foreach ([
+        [2.75, 128, 2, 0, 0x123456, 0.3],
+        [2.75, 216, 2, 0, 0x345678, 0.7],
+        [2.75, 128, 2, 0, 0x876543, 0.6],
+        [2.75, 128, 2 + 1 / 2.75, 0, 0x345678, 0.7],
+        [2.75, 128, 3, 0, 0x345678, 0.7],
+        [2.75, 128, 2, 150, 0x345678, 0.7],
+        [2.625, 128.5, 2, 0, 0x345678, 0.7],
+    ] as $i => $args) {
+        $expected = $shadow($bandList(true), $args);
+        FrameCounters::$painting = $counter = new FrameCounters();
+        check($shadow($moving, $args) === $expected, "moving shadow $i matches a fresh list");
+        // Moving the clip by one pixel in case 3 leaves its integer bounds unchanged.
+        same($i >= 1 && $i <= 3 ? 1 : 0, $counter->shadowPlansReused, "moving shadow $i reuse");
+    }
+} finally {
+    FrameCounters::$painting = $previous;
+}
+
+// The same local hole and height can round a corner span differently:
+// (y + height) - margin must be evaluated before shifting to local rows.
+$edge = static function (DisplayList $list, float $y): string {
+    $list->reset();
+    $list->pixels = 1.25;
+    $list->pushClip(68.75, 0, 225.75, 1600);
+    $r = array_fill(0, 4, 6.0);
+    $cut = [68.75, $y, 228.75, 282 / 7];
+    $list->boxShadow(68.75, $y + 4, $cut[2], $cut[3], $r, 0, 0.5, 5, false, $cut, $r);
+    return $list->copyOut(0, $list->n);
+};
+$edge($moving, 352.25);
+check($edge($moving, 736.25) === $edge($bandList(true), 736.25), 'a corner span crosses an integer after a move');
 
 // Other fills are drawn whole: a filled box, a ring too small to pay for its pieces, a turned ring, an inset shadow.
 $l = $bandList(true);

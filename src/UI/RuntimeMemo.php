@@ -22,9 +22,13 @@ trait RuntimeMemo
      * in, the node, what the build registered, the ids recorded under it (last frame) and where they showed, the states
      * inside it and how they were, the frame it was last placed in, whether its build read the keys; what it added to
      * the context (ctxAdds), what recording it added (rec, memoRecordEnd) and its quads (paint, memoPaintEnd).
-     * @var array<int, array{deps: array, ctx: array, style: TextStyle, node: Node, adds: array, ids: array<int, true>, area: ?array{0: float, 1: float, 2: float, 3: float}, states: list<array{0: object, 1: array}>, frame: int, keys: bool, scrollInput?: bool, ctxAdds?: array, rec?: array, paint?: array}>
+     * @var array<int, array{deps: array, ctx: array, style: TextStyle, node: Node, adds: array, ids: array<int, true>, area: ?array{0: float, 1: float, 2: float, 3: float}, states: list<array{0: object, 1: array}>, frame: int, keys: bool, scrollInput?: bool, ctxAdds?: array, rec?: array, paint?: array, rowShape?: array}>
      */
     private array $memos = [];
+    // A second spare covers a quick reversal. More did not improve reuse.
+    private const SPARE_ROWS = 2;
+    /** @var array<int, array{shape: array, ctx: array, style: TextStyle, node: Node, adds: array, count: int}> */
+    private array $spareRows = [];
     /** @var list<array{0: float, 1: float}> where the pointer was, went, pressed or scrolled since the frame before: a memo there is built again */
     private array $memoPoints = [];
     /** @var list<array{0: float, 1: float}> Actual pointer input for reactive scopes, excluding touch scroll routing. */
@@ -76,9 +80,40 @@ trait RuntimeMemo
     /** @internal Input permits retaining a lazy view description. Rows still handle their own input. */
     public bool $allowsLazyReuse = false;
 
+    /**
+     * A cancelled touch press can hand off to momentum within a single frame:
+     * final finger deltas, one scrollEnd, and/or the first fling delta.
+     * No press, release, wheel or other interaction may share this exception.
+     */
+    private function flingHandoff(array $events): bool
+    {
+        if ($this->input->mouseInside || $this->input->mouseDown || $this->pointerPress !== null) {
+            return false;
+        }
+        $last = count($events) - 1;
+        $end = $events[$last][0] === 'scrollEnd' ? $last : $last - 1;
+        if (($events[$end][0] ?? null) !== 'scrollEnd') {
+            return false;
+        }
+        foreach ($events as $i => $e) {
+            if ($i === $end) {
+                continue;
+            }
+            if ($e[0] !== 'scroll' || !($e[5] ?? false) || ($e[6] ?? false) !== ($i > $end)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /** Notes, once the frame's input is in, what reaches memos this frame: the points the pointer touched, the keys, the state they read. */
     private function memoFrame(array $events): void
     {
+        if ($this->spareRows !== [] && (
+            !$this->wheeled && $this->heldTouchScroll === null || \MyPHP\App::memoryPressure() !== \MyPHP\MemoryPressure::Normal
+        )) {
+            $this->spareRows = [];
+        }
         $this->allowsLazyReuse = true;
         $this->memoPoints = [];
         $this->reactivePoints = [];
@@ -92,9 +127,10 @@ trait RuntimeMemo
                     || ($e[0] === 'scroll' && !$this->input->mouseInside && ($e[5] ?? true));
             }
             // A quiet animation or a scroll-only batch can keep the description.
-            // Only extend this to an isolated touch boundary, never a complete tap.
+            // A lift paired with the last finger or first inertial delta is still scroll-only.
             if ($this->touch && $this->touchMode && ($e[0] === 'scrollEnd' || $e[0] === 'down' && $e[3] === 0)) {
-                $this->allowsLazyReuse = count($events) === 1;
+                $this->allowsLazyReuse = count($events) === 1
+                    || $e[0] === 'scrollEnd' && $this->flingHandoff($events);
                 if ($this->frameCounters !== null) {
                     if ($e[0] === 'down') {
                         $this->frameCounters->touchDowns++;
@@ -350,6 +386,7 @@ trait RuntimeMemo
                     'scopes',
                     'rootScope',
                     'reactivePoints',
+                    'spareRows',
                     'builtNodes',
                     'declarative',
                 ]) : null;
@@ -485,6 +522,7 @@ trait RuntimeMemo
                 'scopes',
                 'rootScope',
                 'reactivePoints',
+                'spareRows',
                 'builtNodes',
                 'declarative',
             ])
@@ -770,16 +808,21 @@ trait RuntimeMemo
     ];
 
     /** Replay an unchanged record, or just its registrations during a touch scroll. */
-    private function memoReplay(Node $n, array $args, ?array $clip): bool
+    private function memoReplay(Node $n, array $args, ?array $clip, ?Node $parent): bool
     {
         $r = $this->memos[$n->id]['rec'] ?? null;
         if ($r === null || $r['args'] !== $args) {
             return false;
         }
         $moved = $n->x !== $r['x'] || $n->y !== $r['y'];
-        if ($moved) {
+        if ($moved || isset($r['moving'])) {
+            // A held list has not moved, but its rows still have only the
+            // structural record. Refresh their hit boxes as during the pan.
+            $reuse = $moved ? $this->wheeled
+                : $this->heldTouchScroll !== null && $parent?->id === $this->heldTouchScroll
+                    && $parent->scroll instanceof ListState;
             if (
-                !$this->touch || !$this->wheeled || $this->memoPointer !== null || $this->input->mouseInside
+                !$this->touch || !$reuse || $this->memoPointer !== null || $this->input->mouseInside
                 || $this->touchMenu !== null || $this->pass !== 0 || $clip === null
                 || $r['cursor'] !== null
                 || $this->uses !== [] || $this->trans !== []
@@ -801,16 +844,16 @@ trait RuntimeMemo
                 }
                 $r['moving'] = true;
             }
-            $r['x'] = $n->x;
-            $r['y'] = $n->y;
-            $this->memos[$n->id]['rec'] = $r;
-            $this->setInk($n, $clip);
-            if ($this->frameCounters !== null) {
-                $this->frameCounters->movedNodes += $r['nodes'];
+            if ($moved) {
+                $r['x'] = $n->x;
+                $r['y'] = $n->y;
+                $this->memos[$n->id]['rec'] = $r;
+                if ($this->frameCounters !== null) {
+                    $this->frameCounters->movedNodes += $r['nodes'];
+                }
             }
+            $this->setInk($n, $clip);
             $this->memoRecorded($n, null);
-        } elseif (isset($r['moving'])) {
-            return false;
         }
         $dOrder = $this->counter - $r['counter'];
         $dText = count($this->texts) - $r['texts'];
@@ -972,11 +1015,63 @@ trait RuntimeMemo
     // pages. Builder growth is an estimate, not a limit on native resources.
     private const HISTORY_DESCRIPTION_BYTES = 2 * 1024 * 1024;
 
+    /** @internal Remember the shape on first mount. Only a scroll without activation may rebind it. */
+    public function canPrepareRow(int $list, int $id): bool
+    {
+        return $this->touch && (!$this->wheeled || $this->movedTouchScroll === $list)
+            && ($this->heldTouchScroll === null || $this->heldTouchScroll === $list)
+            && $this->pass === 0 && $this->allowsLazyReuse && !$this->input->mouseInside
+            && $this->touchMenu === null && $this->activated === null && $this->clicks === []
+            && $this->uses === [] && $this->trans === [] && !$this->inspector?->open
+            && !isset($this->rects[$id]) && !isset($this->memos[$id]);
+    }
+
+    /** @internal Store only the description's static part after the row was successfully memoized. */
+    public function keepRowShape(int $id, array $shape): void
+    {
+        $this->memos[$id]['rowShape'] = $shape;
+    }
+
+    /** @internal The memo context includes the list instance, theme, environment, scale and window size. */
+    public function takeRow(array $shape, array $ctx, TextStyle $style): ?array
+    {
+        if (!$this->touchMode || !$this->wheeled && $this->heldTouchScroll === null) {
+            return null;
+        }
+        foreach ($this->spareRows as $i => $row) {
+            if ($row['shape'] === $shape && $row['ctx'] === $ctx && $row['style'] == $style
+                && $row['node']->context === null) {
+                unset($this->spareRows[$i]);
+                return $row;
+            }
+        }
+        return null;
+    }
+
     /** Lets the memos no frame placed go, after the frame is recorded. */
     private function memoSweep(): void
     {
         foreach ($this->memos as $id => $m) {
             if ($m['frame'] < $this->frameNumber) {
+                // Only offer simple rows to a later frame, after Runtime::detach.
+                if (
+                    $this->wheeled && isset($m['rowShape'], $m['rec'])
+                    && array_diff_key($m['rec']['adds'], self::MOVABLE_ADDS) === []
+                    && $m['rec']['inner'] === [] && $m['states'] === [] && ($this->scopes[$id]->tapOnly ?? false)
+                    && array_diff_key($m['adds'], ['given' => true, 'clickable' => true]) === []
+                    && array_diff_key($m['ctxAdds'], ['@bars' => true]) === []
+                    && !isset($this->rects[$id]) && $this->uses === [] && $this->trans === []
+                    && $m['rec']['nodes'] <= Declarative\RowTemplate::MAX_NODES
+                    && \MyPHP\App::memoryPressure() === \MyPHP\MemoryPressure::Normal
+                ) {
+                    if (count($this->spareRows) >= self::SPARE_ROWS) {
+                        array_shift($this->spareRows);
+                    }
+                    $this->spareRows[] = [
+                        'shape' => $m['rowShape'], 'ctx' => $m['ctx'], 'style' => $m['style'],
+                        'node' => $m['node'], 'adds' => $m['adds'], 'count' => $m['rec']['nodes'],
+                    ];
+                }
                 unset($this->memos[$id]);
             }
         }

@@ -12,6 +12,7 @@ use MyPHP\UI\Content;
 $root = dirname(__DIR__);
 $android = (string) file_get_contents("$root/src/Platform/Android/launcher/myphp_launcher.c");
 $ios = (string) file_get_contents("$root/src/Platform/iOS/launcher/main.m");
+$activity = (string) file_get_contents("$root/bin/template/android/src/com/owner888/myphp/MyphpActivity.java");
 foreach (['Android' => $android, 'iOS' => $ios] as $platform => $launcher) {
     $backend = (string) file_get_contents("$root/src/Platform/$platform/Backend.php");
     $dialogs = (string) file_get_contents("$root/src/Platform/$platform/Dialogs.php");
@@ -31,7 +32,24 @@ foreach (['Android' => $android, 'iOS' => $ios] as $platform => $launcher) {
 $decoder = (string) file_get_contents("$root/src/Platform/Android/launcher/image_decoder.c");
 check(!str_contains($decoder, 'pthread_create') && str_contains($decoder, 'submit_decode(job)'), 'Android: no thread per image');
 check(str_contains($android, 'ALooper_forThread()') && !str_contains($android, 'ALooper_pollOnce')
-    && str_contains($android, 'AChoreographer_postFrameCallback64('), 'Android: use the existing Looper and VSync');
+    && !str_contains($android, 'AChoreographer')
+    && str_contains($activity, 'Choreographer.getInstance().postFrameCallback(frameCallback);'),
+    'Android: use the existing Looper and the same Choreographer as ViewRoot input');
+check(str_contains($activity, 'if (action == MotionEvent.ACTION_MOVE) postFrame();')
+    && str_contains($activity, 'private static native void nativeFrame(long frameTimeNanos);')
+    && str_contains($android, 'MyphpActivity_nativeFrame(JNIEnv *env, jclass clazz, jlong frameTimeNanos)')
+    && str_contains($android, 'ui_turn(frameTimeNanos, -1);'),
+    'Android: MOVE reserves an animation callback and VSYNC passes through in nanoseconds');
+$window = (string) file_get_contents("$root/src/Platform/Android/Window.php");
+$fling = strpos($window, 'if ($this->fling !== null &&');
+$reserve = strpos($window, "Jni::callStatic('com/owner888/myphp/MyphpActivity', 'postFrame', '()V');");
+$buildList = strpos($window, '$list = $this->gl->nextList();');
+check($fling !== false && $reserve !== false && $buildList !== false && $fling < $reserve && $reserve < $buildList
+    && str_contains($activity, 'if (framePosted) return;'),
+    'Android: continuing inertia reserves the next tick before rendering; the normal request coalesces with it');
+check(str_contains($android, 'GetStaticMethodID(env, clazz, "postFrame", "()V")')
+    && preg_match('/phone_turn\(frame_ns, socket_fd\);\s+if \(g_post_frame && !phone_busy && !atomic_load.*?CallStaticVoidMethod\(env, g_activity_class, g_mid_post_frame\)/s', $android) === 1,
+    'Android: a request surviving the turn is posted from the main stack after PHP returns');
 check(!str_contains($ios, 'dispatch_sync(dispatch_get_main_queue()') && str_contains($ios, 'link.paused = YES;')
     && str_contains($ios, 'phone_turn((int64_t)(link.timestamp'), 'iOS: no sync to self and display link sleeps after a frame');
 check(str_contains($android, 'if (g_activity_class) {') && substr_count($android, 'start_php();') === 1,
@@ -47,7 +65,6 @@ check(
     'Android: the optional launcher probe measures against actual pthread bounds',
 );
 
-$activity = (string) file_get_contents("$root/bin/template/android/src/com/owner888/myphp/MyphpActivity.java");
 $ffi = (string) file_get_contents("$root/src/Native/Android.php");
 $nativeWindow = (string) file_get_contents("$root/src/Platform/Android/Window.php");
 check(

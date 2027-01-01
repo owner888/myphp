@@ -57,6 +57,37 @@ function flexSame(array $want, array $got, string $what): void
     }
 }
 
+// One in-flow child: padding and border count once, hidden and absolute
+// siblings take no space. Resizing must use the current content box.
+$single = new Headless(static function (Context $c) {
+    $c->root->padding(3, 5, 7, 9)->border(1)->justify(Node::CENTER);
+    flexBox($c, 2, 3, 'badge')->at(4, 2);
+    flexBox($c, 1, 14, 'only')->widthPercent(50)->alignSelf(Node::END)->grow(0.5);
+    flexBox($c, 70, 80, 'hidden')->hidden();
+}, 116, 60);
+$single->frame();
+$soloChild = flexFind($single->root, 'only');
+$badge = flexFind($single->root, 'badge');
+same([60.0, 4.0, 50.0, 48.0], [$soloChild->x, $soloChild->y, $soloChild->w, $soloChild->h], 'one child takes all positive free space');
+same([14.0, 6.0], [$badge->x, $badge->y], 'absolute sibling relative to content origin');
+
+$single->w = 98.5;
+$single->h = 44.25;
+$single->frame();
+$soloChild = flexFind($single->root, 'only');
+same([51.25, 4.0, 41.25, 32.25], [$soloChild->x, $soloChild->y, $soloChild->w, $soloChild->h], 'resize a padded column');
+
+foreach ([false, true] as $overflow) {
+    $boxes = flexBoxes(
+        static function (Context $c) use ($overflow) {
+            $c->root->padding(2)->justify(Node::CENTER)->alignOverflow = $overflow;
+            flexBox($c, 0, 30, 'tall');
+        },
+        80, 24, 'tall',
+    );
+    flexSame(['tall' => [2, $overflow ? -3 : 2, 76, 30]], $boxes, 'natural height on overflow');
+}
+
 // Gaps and alignContent: two lines of 10 and a gap of 6, 74 left, 37 above.
 flexSame(
     ['a' => [0, 37, 40, 10], 'b' => [50, 37, 40, 10], 'c' => [0, 53, 40, 10]],

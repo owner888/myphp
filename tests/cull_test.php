@@ -100,6 +100,31 @@ $l->popClip(); // 0: reaching out of the panel, but clipped inside it
 $l->rect(100, 100, 400, 300, 0xffffff);
 same([0], culledOf($l), 'a quad clipped within the panel');
 
+// A clip and a fill with the same snapped edges share a float32 representation
+// in the list, even if their edges in points cannot be represented exactly.
+foreach ([2.0, 2.625, 2.75, 3.0, 3.5, 4.0] as $scale) {
+    foreach ([[1080, 2340], [1080, 2400], [1440, 3200]] as [$pw, $ph]) {
+        $w = $pw / $scale;
+        $h = $ph / $scale;
+        foreach (['rect', 'box', 'short', 'clip'] as $kind) {
+            $l = cullList();
+            $l->popClip();
+            $l->pixels = $scale;
+            $l->pushClip(0, 0, $w, $h);
+            $l->rect(0, 0, $w, $h, 0x111111);
+            if ($kind === 'box') {
+                $l->box(0, 0, $w, $h, [0, 0, 0, 0], 0x222222, 1.0);
+            } else {
+                if ($kind === 'clip') {
+                    $l->pushClip(1 / $scale, 0, $w, $h);
+                }
+                $l->rect(0, 0, $w, $kind === 'short' ? $h - 1 / $scale : $h, 0x222222);
+            }
+            same(in_array($kind, ['rect', 'box'], true) ? [0] : [], culledOf($l), "$kind $pw x $ph at $scale");
+        }
+    }
+}
+
 // A box goes with its slots; what reads what was drawn before stops the look.
 $l = cullList();
 $l->box(150, 150, 60, 60, [8.0, 8.0, 8.0, 8.0], 0xff0000, 1.0, paint: DisplayList::PAINT_CONIC, stops: [

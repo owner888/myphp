@@ -158,7 +158,7 @@ final class Context
         return array_last($this->stack)->rtl ? Direction::RightToLeft : Direction::LeftToRight;
     }
 
-    private function add(Node $n): Node
+    private function add(Node $n, bool $fresh = true): Node
     {
         $top = array_last($this->stack);
         if ($this->row !== null && $top === $this->row[0]) {
@@ -178,7 +178,7 @@ final class Context
         }
         $top->kids[] = $n;
         $n->context = $this;
-        if ($this->runtime !== null) {
+        if ($fresh && $this->runtime !== null) {
             $this->runtime->builtNodes++;
         } // built anew, not kept (RuntimeMemo::noteBuilt)
         $n->disabledIn = $top->disabled || $top->disabledIn; // inside a disabled node
@@ -254,6 +254,35 @@ final class Context
             $this->row[2]++;
         } elseif ($top === $this->root) {
             $this->inOverlay ? $this->overlayCount++ : $this->rootCount++;
+        }
+    }
+
+    /** Rebind an exclusively held passive tree. Layout and recording run as for fresh nodes. */
+    private function bindRow(Node $n, int $old, array $values, int &$index, array $adds): void
+    {
+        $n->context = $this;
+        $n->laid = $n->focused = $n->focusVisible = $n->ignoringIn = false;
+        if (isset($adds['given'][1][$old])) {
+            $this->runtime->given[$n->id] = $adds['given'][1][$old];
+        }
+        if (isset($adds['clickable'][1][$old])) {
+            $this->runtime->clicked($n->id);
+        }
+        if ($n->kind === Node::TEXT || $n->kind === Node::RICH) {
+            $n->rebindText(...$values[$index++]);
+        } elseif ($n->kind === Node::IMAGE) {
+            $n->image = $values[$index++];
+        }
+        if ($n->kids !== []) {
+            // mix() is affine over XOR. The change of parent id gives the
+            // same delta for every child, even if an overlay reordered them
+            // or a text was promoted to RICH after its id was assigned.
+            $delta = self::mix($old ^ $n->id, 0) ^ self::mix(0, 0);
+            foreach ($n->kids as $kid) {
+                $id = $kid->id;
+                $kid->id ^= $delta;
+                $this->bindRow($kid, $id, $values, $index, $adds);
+            }
         }
     }
 
@@ -1130,6 +1159,7 @@ final class Context
         Closure $build,
         ?Closure $userClosure = null,
         ?array $value = null,
+        ?Declarative\View $lazyRow = null,
     ): Node {
         $top = array_last($this->stack);
         [$base] = $this->place($top);
@@ -1236,6 +1266,27 @@ final class Context
             if ($rt->inspector?->open) {
                 $reason = $rt->inspector->rebuildReason($scope);
             }
+            $template = null;
+            if (
+                $lazyRow !== null && $this->listRow !== null && !$this->inert
+                && $rt->canPrepareRow($top->id, $id) && !$top->isDisabled() && $this->selectScope() === 0
+                && !$style->needsLayout() && App::isAndroid()
+            ) {
+                $template = Declarative\RowTemplate::of($lazyRow, $this, $env);
+                if ($template !== null && ($row = $rt->takeRow($template->shape, $ctx, $style)) !== null) {
+                    $build = function () use ($row, $template, $rt): void {
+                        Reactive\Observer::current()->tapOnly = true;
+                        $root = $row['node'];
+                        $old = $root->id;
+                        $this->add($root, false);
+                        $index = 0;
+                        $this->bindRow($root, $old, $template->values, $index, $row['adds']);
+                        if ($rt->frameCounters !== null) {
+                            $rt->frameCounters->nodesRebound += $row['count'];
+                        }
+                    };
+                }
+            }
             Reactive\Observer::run($scope, $build, $userClosure ?? $build);
         } else {
             $build();
@@ -1284,6 +1335,9 @@ final class Context
                 $adds !== null,
             )
         ) {
+            if (isset($template) && $scope->tapOnly) {
+                $rt->keepRowShape($id, $template->shape);
+            }
             // Runtime::record still applies inertness to the whole page.
             // Only builders that consulted it (lifecycle, shortcuts, menus)
             // or the active router must run again when the page leaves.
@@ -1374,6 +1428,21 @@ final class Context
         // inset list overscan its own height. Layout requests another
         // pass if a larger viewport would otherwise leave a gap.
         $limit = ($state->viewport > 0 ? $state->viewport : $this->height) * 1.5;
+        // During a touch pan reuse the existing overscan. Do not mount another
+        // offscreen row just because its top crossed the far prefetch boundary.
+        // Keep at least one estimated row ahead, within the usual half-view margin.
+        $ahead = $limit;
+        $prepared = $state->builtEnd;
+        $held = $this->runtime?->heldTouchScroll === $node->id;
+        if ($state->viewport > 0 && ($held || $this->runtime?->wheeled && $this->runtime->movedTouchScroll === $node->id)
+            && !$state->followEnd && !$node->sizedByRows && App::isAndroid()) {
+            $ahead = $state->viewport + $state->estimate + $state->rowGap;
+            // A finger stopping inertia may reverse immediately. Restore the
+            // optional margin one row at a time, never limiting visible rows.
+            if ($held) {
+                $prepared++;
+            }
+        }
         $outer = $this->row; // a list in a row of another
         $savedRow = $this->listRow;
         $headers = []; // the kids that are headers, by row
@@ -1381,6 +1450,9 @@ final class Context
             $empty();
         }
         for ($i = $start; $i < $count && $y < $limit; $i++) {
+            if ($y >= $ahead && $i >= $prepared) {
+                break;
+            }
             $this->row = [$node, self::rowBase($node, $state, $i), 0]; // the row's nodes are numbered under its item's key, else its index
             $k = count($node->kids);
             $this->listRow = [$state, $i, $node];
@@ -1461,6 +1533,7 @@ final class Context
                 }
             }
         }
+        $state->builtEnd = $i;
         if (
             $state->focusRow !== null
             && ($state->focusRow < $start || $state->focusRow >= $i)

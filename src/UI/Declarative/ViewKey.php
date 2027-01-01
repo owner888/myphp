@@ -84,16 +84,67 @@ final class ViewKey
 
     /**
      * $v's value and how many views it holds, or null when it is not told by value; $frame the frame being built.
+     * A caller that cannot use smaller keys may supply its minimum view count.
      * @return array{0: array, 1: int}|null
      */
-    public static function of(View $v, int $frame): ?array
+    public static function of(View $v, int $frame, int $minimum = 1): ?array
     {
         self::$told ??= new \WeakMap();
         self::$frame = $frame;
+        if ($minimum > 1 && ($v instanceof Stack || $v instanceof ZStack)
+            && (self::$told[$v][0] ?? null) !== $frame && self::tooSmall($v, $minimum)) {
+            return null;
+        }
         self::$left = self::LIMIT;
         $views = 0;
         $key = self::view($v, $views);
-        return $key === null ? null : [$key, $views];
+        return $key === null || $views < $minimum ? null : [$key, $views];
+    }
+
+    private static function tooSmall(Stack|ZStack $v, int $minimum): bool
+    {
+        $props = (array) $v;
+        $need = $minimum - 1; // the stack itself counts
+        // Avoid a second walk of wide or layered stacks. If even one
+        // decoration per child might suffice, take the normal path.
+        $children = $props["\0" . $v::class . "\0content"];
+        if (2 * count($children) >= $need) {
+            return false;
+        }
+        foreach ($props["\0*\0mods"] as [$name]) {
+            if ($name === 'overlay' || $name === 'clip') {
+                return false;
+            }
+        }
+        $budget = 2 * count($props) * $minimum; // properties plus as many modifier entries
+        return !self::mayReach($props, $need, $budget);
+    }
+
+    /**
+     * Only rule out a key if even counting all view occurrences falls short.
+     * Check modifiers too (clips and overlays contain views). A cached child,
+     * a nested stack or a large input leaves the decision to view().
+     */
+    private static function mayReach(array $values, int &$need, int &$budget): bool
+    {
+        if (($budget -= count($values)) < 0) {
+            return true;
+        }
+        foreach ($values as $x) {
+            if (is_array($x)) {
+                if ($x !== [] && self::mayReach($x, $need, $budget)) {
+                    return true;
+                }
+            } elseif ($x instanceof View) {
+                if (--$need <= 0 || $x instanceof Stack || $x instanceof ZStack || !isset(self::VIEWS[$x::class])
+                    || (self::$told[$x][0] ?? null) === self::$frame || self::mayReach((array) $x, $need, $budget)) {
+                    return true;
+                }
+            } elseif (is_object($x) && isset(self::VALUES[$x::class]) && self::mayReach((array) $x, $need, $budget)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** @param int $views counts the views in it */

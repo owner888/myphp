@@ -324,8 +324,22 @@ $p->kill();
 
 ## Secrets
 
-`Secrets` keeps passwords and tokens in the system's keychain (the
-Keychain on macOS, the Secret Service on Linux), under the app's name:
+Use `Secrets` for small credentials received at runtime, such as a user's login
+token (up to 2,560 bytes per value). A service name is a namespace, not an
+access control boundary. Never ship a shared server secret in the app.
+
+- macOS and iOS use Keychain. Windows uses generic credentials in Credential
+  Manager, which can roam with a domain profile. On Linux, libsecret needs a
+  session bus and Secret Service; missing support raises `MyPHP\Platform\Unsupported`.
+- Android uses a non-exportable Android Keystore AES-256 key. The launcher
+  requests StrongBox where supported, otherwise uses standard Android Keystore.
+  Hardware backing depends on the device. Only AES-GCM ciphertext is persisted
+  in the app's no-backup directory; plan for a new login after a device change.
+- Rebuild the Android app with the matching launcher; PHP hot reload is not
+  enough. First access migrates the previous file-key store, verifying the new
+  store before removing the old files. There is no downgrade path. Existing
+  backups are not erased. A lost key, authentication failure or unavailable
+  provider is an error, not a missing entry; don't fall back to a file.
 
 ```php
 Secrets::set('github-token', $token);

@@ -99,6 +99,9 @@ final class GlShader
 
     public const VERTEX = <<<'GLSL'
     uniform samplerBuffer uXforms;
+    #ifdef SHADOW_ATLAS
+    uniform bool uBake;
+    #endif
     uniform int uFrom;
     out vec2 vLocal;
     out vec2 vUV;
@@ -155,6 +158,15 @@ final class GlShader
             Inst x = inst(iid + 1);
             vR4 = x.rect; vB4 = x.color; vE4 = x.params; vG4 = x.clip;
             if (kind > 14.5) { vB4.xy -= i.rect.xy; }
+        #ifdef SHADOW_ATLAS
+            // Only the atlas surrounds the snapped box with a whole-pixel margin.
+            // Keep the quad, hole and Gaussian at their original positions.
+            float margin = 3.0 * i.params.z * uScale;
+            float extra = ceil(margin) - margin;
+            vRect.xy = round(vRect.xy - extra);
+            vRect.z = extra;
+            if (uBake) { gl_Position = vec4(corner * 2.0 - 1.0, 0.0, 1.0); }
+        #endif
         } else {
             vR4 = vec4(0.0); vB4 = vec4(0.0); vE4 = vec4(0.0); vG4 = vec4(0.0);
         }
@@ -526,6 +538,11 @@ final class GlShader
         }
         return straightColor(res);
     }
+    #ifdef SHADOW_ATLAS
+    uniform sampler2D uShadows;
+    uniform vec2 uTile;
+    uniform bool uBake;
+    #endif
     vec4 boxShadowQuad(float scale) {
         vec2 size = 2.0 * vExtent;
         vec2 p = vLocal + vExtent;
@@ -616,10 +633,28 @@ final class GlShader
         return vec4(vColor.rgb, vColor.a * rectCover(vRadius, uScale));
     }
     void main() {
+    #ifdef SHADOW_ATLAS
+        // One full-precision sample per device pixel, before the moving cutout and tint.
+        if (uBake) {
+            vec2 p = (gl_FragCoord.xy - uTile - vRect.z) / uScale;
+            float e = 3.0 * vUV.x;
+            fragColor = vec4(boxShadow(p - e, 2.0 * vExtent - 2.0 * e, vUV.x, vR4));
+            return;
+        }
+    #endif
         pos = vec2(gl_FragCoord.x, uFlip > 0.0 ? uTargetH - gl_FragCoord.y : gl_FragCoord.y);
         if (pos.x < vClip.x || pos.y < vClip.y || pos.x >= vClip.z || pos.y >= vClip.w) {
             discard;
         }
+    #ifdef SHADOW_ATLAS
+        ivec2 pixel = ivec2(floor(pos - vRect.xy));
+        float a = texelFetch(uShadows, ivec2(uTile) + pixel, 0).r;
+        if (vB4.z > 0.0 && vB4.w > 0.0) {
+            vec4 r = vec4(vE4.x, vE4.z, vE4.w, vG4.x);
+            a *= 1.0 - shapeCover(vLocal + vExtent - vB4.xy, vB4.zw, r, uScale);
+        }
+        fragColor = vec4(vColor.rgb, vColor.a * a);
+    #else
         // The two quads that fill most of a frame, a square fill and a glyph through no mask, leave here with what quadPaint()
         // gives them: a phone's GPU (Adreno) works out both sides of what a pixel decides, a corner's curve in every pixel of a
         // fill, but branches on what a whole quad decides (flat). Measured on a 1440 x 3200 screen at 120 Hz: a third of the GPU's time.
@@ -645,6 +680,7 @@ final class GlShader
             c.a *= vMrect.z < 0.0 ? 1.0 - m : m;
         }
         fragColor = c;
+    #endif
     }
     GLSL;
 

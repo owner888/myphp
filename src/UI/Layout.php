@@ -796,7 +796,7 @@ final class Layout
                 $cy += $heights[$i] + $gap + $between;
             }
         } else {
-            self::arrangeFlex($n, $kids, $x, $y, $w, $h);
+            self::arrangeFlex($n, $kids, $x + $px, $y + $py, $cw, $ch);
         }
         if ($n->baselines) {
             self::alignBaselines($n);
@@ -833,31 +833,40 @@ final class Layout
         }
     }
 
-    /** Arranges the children of a row or column that does not wrap, $kids those in the flow: CSS flexbox's within myphp's measures. @param list<Node> $kids */
-    private static function arrangeFlex(Node $n, array $kids, float $x, float $y, float $w, float $h): void
+    /** Arranges the in-flow children of a non-wrapping row or column in its content box. @param list<Node> $kids */
+    private static function arrangeFlex(Node $n, array $kids, float $x, float $y, float $cw, float $ch): void
     {
         $cnt = count($kids);
         $row = $n->dir === Node::ROW;
+        $align = $n->align === Node::AUTO ? ($row ? Node::CENTER : Node::STRETCH) : $n->align;
+        // A column wrapping one ordinary child needs no flex arrays. With no
+        // height constraints the natural height already includes padding and
+        // is also the child's minimum: it grows alone and never shrinks.
+        if (
+            $cnt === 1 && !$row && $n->scroll === null && $n->followX === null && !$n->rtl && !$n->reverse
+            && ($k = $kids[0])->margins === [0.0, 0.0, 0.0, 0.0] && $k->insets === [null, null, null, null]
+            && $k->basis === null && $k->basisPct === null && $k->hPct === null && !$k->fitsImage && $k->aspect <= 0
+            && $k->minH === 0.0 && $k->maxH === INF && $k->minHPct === null && $k->maxHPct === null
+        ) {
+            $a = $k->mw <= 0 ? Node::STRETCH : ($k->self === Node::AUTO ? $align : $k->self);
+            $kw = self::crossWidth($k, $a, $cw);
+            $kh = $k->natH;
+            if ($kh < $ch && $k->grow > 0) {
+                // Keep flexible()'s arithmetic order even at fractional scales.
+                $kh += (($ch - $kh) * $k->grow) / $k->grow;
+            }
+            $free = $ch - $kh;
+            [$start] = self::justifyOffsets($n->justify, $n->alignOverflow ? $free : max(0.0, $free), 1);
+            self::arrange($k, $x + self::across($a, $cw, $kw), $y + $start, $kw, $kh);
+            return;
+        }
         $gap = $n->mainGap();
-        $px =
-            $n->pads === null && !$n->bordered && $n->borders === [0.0, 0.0, 0.0, 0.0]
-                ? $n->padX ?? $n->pad
-                : $n->padL();
-        $py =
-            $n->pads === null && !$n->bordered && $n->borders === [0.0, 0.0, 0.0, 0.0]
-                ? $n->padY ?? $n->pad
-                : $n->padT();
-        $pw = $n->padW;
-        $ph = $n->padH;
-        $cw = $w - $pw;
-        $ch = $h - $ph;
         $viewW = $cw; // the box a right-to-left node mirrors its children in
         $wide = $n->scroll instanceof ListState && $n->rowMinW > 0;
         if ($wide) {
             $cw = max($cw, $n->rowMinW);
         } // rows wider than the list scroll sideways
         $avail = ($row ? $cw : $ch) - ($gap * ($cnt - 1));
-        $align = $n->align === Node::AUTO ? ($row ? Node::CENTER : Node::STRETCH) : $n->align;
         // Each child's size along the axis to start from, its margins included, and the least and largest it may take.
         $base = [];
         $lo = [];
@@ -929,8 +938,8 @@ final class Layout
             $crossMax = max($crossMax, $row ? $k->mh : $k->mw);
             $grow += $k->grow;
         }
-        $cx = $x + $px;
-        $cy = $y + $py;
+        $cx = $x;
+        $cy = $y;
         $scrollRtl = null;
         $flexible = true;
         if ($n->scroll instanceof ScrollState) {
@@ -1190,7 +1199,7 @@ final class Layout
                 }
                 $kh = self::clampH($k, $kh, $ch); // as $rowSize, inline: a closure call a child was a hot spot
                 // Reversed, or right to left (not both), the same place counted from the right.
-                $at = $n->reverse !== $n->rtl ? (2 * ($x + $px)) + $viewW - $cx - $kw + ($scrollRtl ?? 0.0) : $cx;
+                $at = $n->reverse !== $n->rtl ? (2 * $x) + $viewW - $cx - $kw + ($scrollRtl ?? 0.0) : $cx;
                 if (isset($lift[$i])) {
                     self::move($k, $at + $dx, $cy + $lift[$i] + $dy); // laid out at the origin already, at this size
                 } else {
@@ -1200,12 +1209,12 @@ final class Layout
             } else {
                 $kh = $main[$i] + ($autos[$i] ?? 0.0);
                 $kw = $cross[$i];
-                $at = $n->reverse ? (2 * ($y + $py)) + $ch - $cy - $kh : $cy; // from the bottom
+                $at = $n->reverse ? (2 * $y) + $ch - $cy - $kh : $cy; // from the bottom
                 $kx = $cx + ($autoCross ? 0.0 : self::across($a, $cw, $kw));
                 if ($n->rtl && $leftEdge !== null && $a === Node::BASELINE && !$autoCross) {
-                    $kx = $x + $px + $viewW - $leftEdge - $k->margins[3] + ($scrollRtl ?? 0.0); // its left edge where the others' are
+                    $kx = $x + $viewW - $leftEdge - $k->margins[3] + ($scrollRtl ?? 0.0); // its left edge where the others' are
                 } elseif ($n->rtl) {
-                    $kx = (2 * ($x + $px)) + $viewW - $kx - $kw + ($scrollRtl ?? 0.0);
+                    $kx = (2 * $x) + $viewW - $kx - $kw + ($scrollRtl ?? 0.0);
                 } // right to left, across from the right
                 self::arrange($k, $kx + $dx, $at + $dy, $kw, $kh);
                 $cy += $kh + $gap + $between;
@@ -1216,7 +1225,7 @@ final class Layout
             $p = $n->pinned;
             [$px0, $pw0, $ph0, $flowY] = $p->absolute ? [$rowX, $rowW, $p->mh, -INF] : [$p->x, $p->w, $p->h, $p->y];
             $stop = $n->pinStop !== null ? $n->pinStop->y - $ph0 : INF;
-            self::arrange($p, $px0, max($flowY, min($y + $py, $stop)), $pw0, $ph0);
+            self::arrange($p, $px0, max($flowY, min($y, $stop)), $pw0, $ph0);
         }
     }
 

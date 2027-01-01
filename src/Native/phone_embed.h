@@ -25,7 +25,8 @@ static void phone_schedule(int64_t delay_ns);
 static void phone_shutdown(void);
 static void phone_wake(void);
 
-static void phone_turn(int64_t frame_ms, int socket_fd) {
+// Pass the native tick through unchanged (Android ns, iOS ms), or the task token.
+static void phone_turn(int64_t tick, int socket_fd) {
     if (!phone_callback) return;
     if (phone_busy) {
         phone_wake();
@@ -35,7 +36,7 @@ static void phone_turn(int64_t frame_ms, int socket_fd) {
     volatile int64_t delay = -2;
     zend_first_try {
         zval args[2], result;
-        ZVAL_LONG(&args[0], frame_ms);
+        ZVAL_LONG(&args[0], tick);
         ZVAL_LONG(&args[1], socket_fd);
         ZVAL_UNDEF(&result);
         zend_call_known_function(phone_callback, NULL, phone_callback->common.scope, &result, 2, args, NULL);

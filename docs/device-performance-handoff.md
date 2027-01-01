@@ -4,6 +4,31 @@
 
 先读 [`myphp profile`](cli.md#myphp-profile) 和[实测记录](architecture.md#native-frame-traces-for-agents)。`MYPHP_FRAME_TRACE` 在开发进程创建首个窗口前显式开启，`MYPHP_FRAME ` 事件通过 INFO 日志输出。`drawOnly` 和 `throughCallback` 不能混算。刷新预算目前由分析端指定；没有可靠信息时保持 null。Android 的回调在 `eglSwapBuffers` 尝试之后，失败也可到达；iOS 在 Metal render 及原生控件放置之后。两端 `displayRate()` 都可能只是固定的 120，不能当实测刷新率。源码检查不等于真机跑通。
 
+## Android：惯性与误触复测（2.3.12）
+
+真人复测：轻划自然，快速甩动不再慢半拍，刹停和反向正常；从静止快速甩动仍会顿一下。抬手首次越界和按停惯性误点修复后，真人复测未再误入详情，普通点击正常。下一轮从静止直接甩动约 160 ms，重点看起拖和松手前后的呈现与位移，不要用长拖末尾的甩动替代。见[短甩记录](architecture.md#catching-a-fling-and-testing-a-short-flick)。另一台设备的慢拖抖动和反向流畅度反馈单独验收，不跨机型套用结果。新启动器用纳秒传递帧时间，必须整包重打。脚本已验证惯性时长和逐帧位移改善；起拖卡顿仍可复现，快速松手的偶发大步仍需定位。见[惯性测量](architecture.md#android-fling-motion-after-2311)。
+
+## Android：持续拖动与松手惯性（2.3.11）
+
+本轮真人反馈：慢拖不再抖动，按住反向跟手；松手滑行仍不如对照流畅。下一轮先用 2.3.11 普通包复测惯性，分开检查首帧交接、匀速段和接近停止时的位移与呈现间隔。以下为阶段记录，脚本结果不能代替真人反馈。
+
+**先测普通包，不要先改代码。** `v2.3.9` 是早期实验基线。第 18 轮只改了 `Window::onTouch()` 越界位移；第 19 轮在此基础上让 MOVE 和绘制共用 Java `Choreographer`。两轮都收到“不跟手”的真机反馈。主机识别器测试和模拟回调测试只能证明局部行为，不能证明产品改善。新旧 launcher、Java Activity 与 PHP FFI 不能混用，必须整包重建；不需重编 PHP Runtime。
+
+1. 同机先核对前台包名、实际显示模式和刷新周期。确认目标是内容 `SurfaceView` 的缓冲图层，而非启动图、Activity 外壳或窗口装饰。参考应用与 MyPHP 交替运行，固定数据、位置、缓存和温度条件。分别测静止起拖、持续匀速拖动、按住反向和松手惯性。每种至少三对；手指输入与脚本注入分组。
+2. 先用系统跟踪查主线程何时收到批量输入、何时运行帧回调、提交缓冲，以及目标图层实际何时呈现。检查 Perfetto 数据源和轨道覆盖，部分系统不提供 SurfaceView 的 FrameTimeline。`gfxinfo`、窗口帧率、交换返回时间都不能替代目标图层的呈现。按连续活动区间统计相邻有效呈现时间差，报告样本数、P50/P95/P99、长间隔及缺失，不把停手时间算掉帧。
+3. 再用相同源码的开发包采集 `--frame-trace` 并离线 `profile --frames`。`scrollFirst` 从非零输入开始，而非触摸采样开始。对比 `scrollLater` 的 `drawNs`、`threadCpuNs`（如有）与 `submitNs`。要区分 GL 调用与交换，检查 `Platform/Android/Window.php` 的 `drawFrame()` / `lastDraw()`，不能把两者之和当作 GPU 时间。
+4. 若缺少可关联的输入或呈现时间，明确写“未测得”。记录时钟、精度、图层、帧标识和匹配范围；只有同一时间基准且能匹配消费该输入的帧时才计算输入到呈现延迟。不要跨轮按序号配对，不要把相邻时间戳直接相减。优先在框架补充可关闭的诊断与机器可读报告，再单变量修改并用普通包复测。
+
+真机补测：诊断包在三个预热后的 120 Hz 课程列表拖动窗口，84 个 EGL 呈现时间全部与目标内容图层的 SurfaceFlinger 时间戳相同。PHP 绘制列表阶段 P50 为 11.37 ms，CPU 调 GLES 为 0.28 ms，交换为 0.38 ms。主要成本定位到交换前的 PHP 路径；入队 MOVE 和呈现时序仍不是触摸到内容位移的因果延迟。见[分段与真机记录](architecture.md#android-frame-stages-and-egl-timestamps)。
+
+下一轮发现持续 MOVE 会把已被滚动接管的手指重新标成悬停，关闭现成的行复用。清除这个状态后，三个普通包配对的实际呈现 P50 从 16.65 ms 降到 8.33 ms，P95 仍约 16.65 ms。交换的额外等待主要落在 `queueBuffer`；真人跟手度和尾部还需继续测。见[滚动接管和行复用](architecture.md#android-scroll-ownership-and-row-reuse)。
+
+进一步优化：Android GLES 首个可见的不透明、像素对齐的纯色背景改为在原边界内清屏；重打 APK，同步 `gl_bridge.c`。120 Hz 普通包持续上拖三对，长间隔（>12.5 ms）40/89 → 33/100，慢拖六对 83/181 → 71/193；慢拖仍有一轮退步，P95 未降。下一步查阴影的重复计算，以及位移与呈现周期不匹配。**不要用 `ListState::extent()` 相减代替内容位移**：估算行高会在跨行时产生几百像素的假跳变。用同一内容的绘制坐标和 EGL 呈现 ID 复核。见[背景绘制与位移复测](architecture.md#android-gles-background-and-motion-check)。
+
+最新进展：保留 GLES 全精度外阴影复用、松手与惯性首帧的懒加载描述复用、持续惯性提前预约下一帧。撤回性能提示和手指按住时的额外预约。固定时间手势三组三方交替，625 次 MOVE / 2.50 秒；惯性 UP +45–310 ms 的长间隔由 41/45 降到 1/92，对照 0/92。起拖 DOWN +120–300 ms 仍为 21/34，对照 9/47；持续上拖和反向仍偶有跨拍。下一轮优先查起拖前几帧、真人跟手和反向尾部。不要用逐事件同步等待的注入方法做横向对照，实测同样步数的手势时长差近一倍。见[阴影与惯性记录](architecture.md#android-outer-shadow-reuse-and-fling-scheduling)。
+
+排查入口：`MyphpActivity.onTouchEvent/postFrame` → `myphp_launcher.c` 的 `enqueue/ui_turn/nativeFrame` → `PhoneHost::turn` → `Android\Backend::step` → `Android\Window::onTouch/onFrame/drawFrame` → `Native\Gl` → `eglSwapBuffers` → 系统合成。检查同一刷新周期内先后次序、连续反向时输入合并与实际内容位移；分别验证延迟和帧间隔，不预设是 CPU 还是 GPU。另见 [Android 帧调度记录](architecture.md#android-batched-input-and-frame-order)。
+
 ## M13：真实应用复测
 
 [LogView 查找](architecture.md#logview-find-and-retest)已完成桌面实测、源码优化、状态和截图验收及关闭探针复测。五组配对均改善，不代表预算达标。至此首期桌面诊断流程已验证；下述真机验收仍独立待办。

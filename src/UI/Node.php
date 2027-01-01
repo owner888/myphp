@@ -1966,6 +1966,28 @@ final class Node
     /** Whether a line may break in the node's text, once known (wrapsAtWidth). */
     private ?bool $breaks = null;
 
+    private ?string $directionText = null;
+    private bool $textRTL = false;
+
+    /** @internal Direction of the displayed line, not the layout direction or the uncut label. */
+    public function readsRTL(string $shown): bool
+    {
+        if ($this->directionText === $shown) {
+            return $this->textRTL;
+        }
+        if (mb_check_encoding($shown, 'ASCII')) {
+            return false;
+        }
+        $rtl = \MyPHP\Text\System::isRTL(\MyPHP\Text\System::runes($shown), false);
+        // A retained label may move every frame. Only keep the last valid
+        // line: conversion of malformed input depends on mbstring settings.
+        if (mb_check_encoding($shown, 'UTF-8')) {
+            $this->directionText = $shown;
+            $this->textRTL = $rtl;
+        }
+        return $rtl;
+    }
+
     /** The width of the widest part of the text no line breaks in (CSS's min-content): laid out by the text system at no width. */
     public function minContentWidth(): float
     {
@@ -2638,6 +2660,25 @@ final class Node
     public function padY(): float
     {
         return ($this->padT() + $this->padB()) / 2;
+    }
+
+    /** @internal Restore a verbatim leaf before normal layout, including one promoted to rich text. */
+    public function rebindText(string $text, ?Declarative\ColorValue $color): void
+    {
+        $this->kind = self::TEXT;
+        $this->text = $text;
+        $this->spans = [];
+        $this->layout = $this->wrapWidth = $this->breaks = $this->directionText = null;
+        $this->autoWrap = false;
+        $this->alignWidth = 0;
+        $this->maxLines = 0;
+        $this->style = self::fontBits($this->inherit);
+        $this->fontSize = $this->inherit->size;
+        $this->fg = $this->inherit->color;
+        if ($color !== null) {
+            $this->textColor($color->value, $color->alpha);
+        }
+        [$this->fw, $this->fh] = $this->metrics->measure($text, $this->fontSize, $this->style);
     }
 
     /** Where a text's lines start: inside its padding and border, a paragraph's text inside it at the paragraph's. @return array{0: float, 1: float} */

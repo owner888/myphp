@@ -73,6 +73,7 @@ foreach ([1, 1, 1, 0, 1] as $i => $inputs) {
     $c = new FrameCounters();
     $c->scrollInputs = $inputs;
     $c->nodesBuilt = $i + 1;
+    $c->nodesRebound = $i === 2 ? 12 : 0;
     $c->recordNs = 6;
     if ($i === 2) {
         $c->imageLevels = 1;
@@ -94,6 +95,11 @@ same([2, 5, 1], [$sets['scrollFirst']['samples'], $sets['scrollFirst']['peak']['
 same(2, $sets['scroll']['overBudget'], 'exclude the idle sample');
 same(2, $sets['scroll']['p50']['nodesBuilt'], 'nearest-rank median');
 same(3, $sets['imageLevel']['peak']['seq'], 'traceable peak');
+same(12, $sets['scroll']['p95']['nodesRebound'], 'rebound nodes separate from newly built nodes');
+$legacy = $rows;
+unset($legacy[2]['work']['nodesRebound']);
+$oldWork = FrameProfile::read($legacy, 81, true)['groups'][0]['workload'];
+check(!isset($oldWork['scroll']['p95']['nodesRebound']), 'no inferred recycling from older draws');
 $file = tempnam(sys_get_temp_dir(), 'work');
 try {
     file_put_contents($file, json_encode($report));

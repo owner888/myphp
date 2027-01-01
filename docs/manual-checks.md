@@ -7,6 +7,16 @@ not that a person sees or hears the right thing. Each check says how to
 run it and what should happen; tick it once it does, or note what did
 instead.
 
+## Android Secrets
+
+Use synthetic values only. Keep the same package, app name, UserData location
+and signing identity through the upgrade. Do not log credentials or keys.
+
+- [ ] On a stock Android device, save a binary value, an empty value in a second service and enough small entries to exceed 64 KiB with the previous app. Upgrade without clearing app data. Verify every value on first access and confirm the old key and ciphertext are removed only after a successful migration.
+- [ ] Replace and delete entries, close the process and reopen. Confirm the replacement survives, the other service is intact, the deleted entry throws `SecretNotFound` and deleting it again succeeds.
+- [ ] Repeat with standard Android Keystore and on StrongBox hardware. Verify the key is non-exportable and check its actual security level. A provider failure must not create a file key or replace an unreadable store.
+- [ ] Confirm a clean install on another device asks for a new login. Older backups may still contain the legacy store; do not treat this migration as revoking issued tokens.
+
 ## Study pages and screenshots
 
 - [ ] Capture long `ScrollView` / `LazyVStack` question pages with vertical plain inputs and `onBack`, with and without `--no-jit`; record PHP build, first blocked stack and page if the JIT stall returns. Compare `--delay 0.5` on continuous animation with a regular idle capture.

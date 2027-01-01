@@ -142,14 +142,18 @@ if (PHP_OS_FAMILY === 'Darwin') { // the text painter: a glyph atlas far smaller
     $render('plain', 1);
     $key = "16:0\0Moving";
     check(isset($lines->getValue($text)[$key]['batch']), 'hot line has a glyph batch');
+    $placements = ['still' => ['plain', 0.0], 'vertical' => ['plain', 33.625], 'horizontal' => ['move', 0.0]];
     foreach (['move', 'mask', 'base', 'gradient', 'wide', 'opacity', 'clip', 'phase', 'color'] as $mode) {
+        $placements[$mode] = [$mode, 33.625];
+    }
+    foreach ($placements as $case => [$mode, $y]) {
         $render('plain', 0);
         $text->beginFrame();
-        $actual = $render($mode, 33.625);
+        $actual = $render($mode, $y);
         $fresh = $lines->getValue($text);
         unset($fresh[$key]['batch']);
         $lines->setValue($text, $fresh);
-        check($render($mode, 33.625) === $actual, "$mode: same bytes and metadata as individual glyphs");
+        check($render($mode, $y) === $actual, "$case: same bytes and metadata as individual glyphs");
     }
     // A slide can return one floating point step short of its starting
     // coordinate. Both text paths must choose the original glyph phase.

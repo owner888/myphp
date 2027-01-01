@@ -26,8 +26,8 @@ use RuntimeException;
  */
 final class Atlas
 {
-    /** The image, w*h*bpp bytes, row-major from the top. */
-    public CData $pix;
+    /** The image, w*h*bpp bytes, row-major from the top. GPU-only shelves (bpp 0) have no CPU copy. */
+    public ?CData $pix = null;
     /** Whether something changed since the last upload, and the rows it spans: [first, past the last], so the renderer uploads those rows only. */
     public bool $dirty = false;
     public int $dirtyFrom = 0, $dirtyTo = 0;
@@ -54,8 +54,10 @@ final class Atlas
         public int $h = 2048,
         public int $bpp = 1,
     ) {
-        $this->pix = Mem::alloc($w * $h * $bpp);
-        $this->base = Mem::addr($this->pix);
+        if ($bpp !== 0) {
+            $this->pix = Mem::alloc($w * $h * $bpp);
+            $this->base = Mem::addr($this->pix);
+        }
         \MyPHP\MemoryTrace::$active?->track($this);
     }
 
@@ -89,14 +91,16 @@ final class Atlas
     public function reset(): void
     {
         // Newly exposed gutters must not sample a previous generation.
-        \FFI::memset($this->pix, 0, $this->w * $this->h * $this->bpp);
+        if ($this->pix !== null) {
+            \FFI::memset($this->pix, 0, $this->w * $this->h * $this->bpp);
+            $this->touch(0, $this->h);
+        }
         $this->slots = [];
         $this->used = [];
         $this->keys = [];
         $this->shelves = [];
         $this->at = [];
         $this->top = 0;
-        $this->touch(0, $this->h);
     }
 
     /** Rows $from to $to changed: widen what the next upload covers. */
@@ -116,6 +120,7 @@ final class Atlas
      * Copies a w*h bitmap of bpp bytes per pixel (top row first) at integer
      * address $src into a free slot, of this frame; null when there is no
      * room for it (evict() makes some). A pixel apart from the others.
+     * For GPU-only shelves, reserve space only; the renderer writes the full slot.
      * @return ?array{u: int, v: int, w: int, h: int}
      */
     public function add(string $key, int $w, int $h, int $src): ?array
@@ -128,11 +133,13 @@ final class Atlas
             return null;
         }
         [$u, $v] = $at;
-        $bpp = $this->bpp;
-        for ($r = 0; $r < $h; $r++) {
-            Mem::copy($this->base + (((($v + $r) * $this->w) + $u) * $bpp), $src + ($r * $w * $bpp), $w * $bpp);
+        if ($this->pix !== null) {
+            $bpp = $this->bpp;
+            for ($r = 0; $r < $h; $r++) {
+                Mem::copy($this->base + (((($v + $r) * $this->w) + $u) * $bpp), $src + ($r * $w * $bpp), $w * $bpp);
+            }
+            $this->touch($v, $v + $h);
         }
-        $this->touch($v, $v + $h);
         $this->used[$key] = $this->frame;
         $this->keys[$v][$key] = true;
         return $this->slots[$key] = ['u' => $u, 'v' => $v, 'w' => $w, 'h' => $h];
@@ -146,12 +153,14 @@ final class Atlas
             return;
         }
         unset($this->slots[$key], $this->used[$key], $this->keys[$s['v']][$key]);
-        $bpp = $this->bpp;
-        $zero = str_repeat("\0", $s['w'] * $bpp);
-        for ($r = 0; $r < $s['h']; $r++) {
-            Mem::write($this->base + (((($s['v'] + $r) * $this->w) + $s['u']) * $bpp), $zero);
+        if ($this->pix !== null) {
+            $bpp = $this->bpp;
+            $zero = str_repeat("\0", $s['w'] * $bpp);
+            for ($r = 0; $r < $s['h']; $r++) {
+                Mem::write($this->base + (((($s['v'] + $r) * $this->w) + $s['u']) * $bpp), $zero);
+            }
+            $this->touch($s['v'], $s['v'] + $s['h']);
         }
-        $this->touch($s['v'], $s['v'] + $s['h']);
         $i = $this->at[$s['v']] ?? throw new RuntimeException("atlas: no shelf at {$s['v']} for $key");
         [$x, $w] = [$s['u'], $s['w'] + 1];
         $gaps = $this->shelves[$i]['gaps'];
@@ -405,7 +414,7 @@ final class Atlas
     public function replace(string $key, int $src): bool
     {
         $s = $this->slots[$key] ?? null;
-        if ($s === null) {
+        if ($s === null || $this->pix === null) {
             return false;
         }
         $bpp = $this->bpp;

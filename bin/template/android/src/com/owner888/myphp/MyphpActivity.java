@@ -40,6 +40,7 @@ import android.provider.OpenableColumns;
 import android.text.InputType;
 import android.util.DisplayMetrics;
 import android.util.Log;
+import android.view.Choreographer;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -586,6 +587,21 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
         return detector;
     }
 
+    // ViewRootImpl can deliver batched moves in Choreographer's input phase.
+    // Share its animation phase with all other frame requests. The callback
+    // belongs to the main Looper, not an Activity that can be recreated.
+    private static boolean framePosted;
+    private static final Choreographer.FrameCallback frameCallback = frameTimeNanos -> {
+        framePosted = false;
+        nativeFrame(frameTimeNanos);
+    };
+
+    private static void postFrame() {
+        if (framePosted) return;
+        Choreographer.getInstance().postFrameCallback(frameCallback);
+        framePosted = true;
+    }
+
     @Override
     public boolean onTouchEvent(MotionEvent event) {
         int action = event.getActionMasked();
@@ -600,6 +616,7 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
         cancellingScale = action == MotionEvent.ACTION_CANCEL;
         pinch.onTouchEvent(event);
         if (!multiTouch) nativeTouchEvent(action, event.getX(), event.getY(), event.getEventTime());
+        if (action == MotionEvent.ACTION_MOVE) postFrame();
         return true;
     }
 
@@ -1915,6 +1932,7 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
     private static native void nativeSurfaceCreated(Surface surface);
     private static native void nativeSurfaceChanged(Surface surface, int width, int height);
     private static native void nativeSurfaceDestroyed();
+    private static native void nativeFrame(long frameTimeNanos);
     private static native void nativeTouchEvent(int action, float x, float y, long time);
     private static native void nativeMagnify(int phase, float x, float y, float factor, long time);
     private static native void nativeImeCommit(String text);

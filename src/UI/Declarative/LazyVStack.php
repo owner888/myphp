@@ -81,7 +81,7 @@ final class LazyVStack extends View
                     static function () use ($v, $c, $rowEnv): void {
                         \MyPHP\UI\Reactive\Observer::current()->tapOnly = $c->runtime->touch;
                         $v->render($c, $rowEnv);
-                    }, static fn() => null, [$keep, $v],
+                    }, static fn() => null, [$keep, $v], $v,
                 );
             } else {
                 $row = $v->render($c, $rowEnv);

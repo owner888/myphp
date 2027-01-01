@@ -175,9 +175,9 @@ final class Backend implements Platform\Backend
         }
     }
 
-    private function present(int $frameMs): void
+    private function present(int $frameNs): void
     {
-        Window::instance()?->onFrame($frameMs);
+        Window::instance()?->onFrame($frameNs);
     }
 
     public function app(): Platform\AppController
