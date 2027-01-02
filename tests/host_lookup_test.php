@@ -36,7 +36,8 @@ int main(void) {
     char longest[300];
     memset(longest, 'a', sizeof longest);
     longest[299] = 0;
-    printf("%s|%s|", look("localhost"), atomic_load(&wakes) == 1 ? "woken" : "asleep");
+    const char *there = look("localhost"); // on its own: a compiler may read the wakes before it
+    printf("%s|%s|", there, atomic_load(&wakes) == 1 ? "woken" : "asleep");
     printf("%s|%s|", look("no-such-host.invalid"), look(longest));
     for (int i = 0; i < 200; i++) { // given up at once, or a little later: whoever is last frees the job
         myphp_lookup *job = myphp_lookup_start("localhost");
