@@ -39,7 +39,8 @@ withRunLoop(static function (): void {
     $before = [array_map(static fn($p) => $p->getValue(), $static), $default->getValue()];
     $timers = new \ReflectionProperty(RunLoop::class, 'timers');
     // A run of the app: what its frames show until nothing is loading, a picture by its width, else the phase; and how
-    // many frames the window was asked to draw. $later: the view comes after the window's first frame.
+    // many frames the window was asked to draw. $later: the view comes after the window's first frame. Linux's decoder
+    // does not wait, so that a picture is there while the frame is still built: the runtime then asks for another.
     $h = null;
     $wakes = $frames = 0;
     $draw = static function () use (&$h, &$wakes, &$frames, &$now, &$shown, $static): void {
@@ -51,12 +52,12 @@ withRunLoop(static function (): void {
             if ($now !== null && end($shown) !== $now) {
                 $shown[] = $now;
             }
-            for ($end = hrtime(true) + 5_000_000_000; $static['loading']->getValue() !== [] && $wakes === $drawn && hrtime(true) < $end;) {
+            for ($end = hrtime(true) + 5_000_000_000; $static['loading']->getValue() !== [] && $wakes === $drawn && !$h->rt->needsFrame && hrtime(true) < $end;) {
                 RunLoop::dispatch();
                 RunLoop::dispatch(true);
                 usleep(300);
             }
-        } while ($wakes > $drawn);
+        } while ($wakes > $drawn || $h->rt->needsFrame);
     };
     $run = static function (string $url, bool $later = false, string $store = 'cache') use ($dir, $static, $default, $draw, &$h, &$wakes, &$now, &$shown): array {
         foreach ($static as $name => $p) {
