@@ -69,7 +69,7 @@ jobs:
           done
       # A stock Android's SELinux policy denies the lock on the memfd opcache uses by default ("Cannot create lock", the app dies
       # at its first line): the runtime must be built without memfd_create.
-      - name: Check the Android archive has no memfd_create
+      - name: Check the Android archive has no memfd_create, and the JIT one its patch
         run: |
           mkdir -p check-android
           for target in android android-jit; do
@@ -78,6 +78,8 @@ jobs:
             grep -q '^/\* #undef HAVE_MEMFD_CREATE \*/' "$header"
             if [ "$target" = android-jit ]; then
               grep -q '^#define HAVE_JIT 1$' "$header"
+              # scripts/php-opcache-jit.patch is in it: the build only warns when it does not fit a new PHP.
+              grep -aqF opcache.jit_hold "${header%/main/php_config.h}/libs/libphp.so"
             else
               grep -q '^/\* #undef HAVE_JIT \*/' "$header"
             fi

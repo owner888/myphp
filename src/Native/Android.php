@@ -96,6 +96,7 @@ final class Android
             int myphp_watch_socket(int fd, int mask);
             void myphp_signal_backend(void);
             void myphp_frame_pending(int pending);
+            void myphp_started(void);
             typedef struct myphp_lookup myphp_lookup;
             myphp_lookup *myphp_lookup_start(const char *host);
             int myphp_lookup_done(myphp_lookup *job);
@@ -141,6 +142,34 @@ final class Android
             int myphp_bt_send(const uint8_t *data, int len);
             int myphp_bt_poll(uint8_t *out, int max_len);
         ', 'libmyphp.so');
+    }
+
+    private static bool $started = false;
+
+    /**
+     * The first frame is there, or the app has none to show: what its start put off is done now. The JIT compiles from
+     * here on what was hot meanwhile (opcache.jit_hold, of scripts/php-opcache-jit.patch), and the launcher learns that
+     * the code it kept from earlier starts did no harm. The log tells how the JIT does.
+     */
+    public static function started(): void
+    {
+        if (self::$started) {
+            return;
+        }
+        self::$started = true;
+        self::ffi()->myphp_started();
+        ini_set('opcache.jit_hold', '0'); // a PHP that does not know it never held its JIT back
+        $jit = opcache_get_status(false)['jit'] ?? null;
+        if ($jit === null || !$jit['enabled']) {
+            return;
+        }
+        $start = hrtime(true);
+        $sum = 0;
+        for ($i = 0; $i < 20000; ++$i) {
+            $sum += $i & 7;
+        }
+        echo '[myphp] Android JIT status: ' . json_encode(['jit' => $jit, 'sum' => $sum, 'elapsed_ms' => (hrtime(true) - $start) / 1e6]) . PHP_EOL;
+        $sum === 70000 || throw new \RuntimeException('The JIT of this phone calculates wrong');
     }
 
     public static function egl(): FFI

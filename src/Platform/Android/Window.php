@@ -672,6 +672,7 @@ final class Window implements Platform\Window
                     if ($this->awaitingFirstFrame && !$this->owner) {
                         Jni::callStatic('com/owner888/myphp/MyphpActivity', 'onFirstFrame', '()V');
                         $this->awaitingFirstFrame = false;
+                        Android::started();
                     }
                     $this->onAndroidFrame?->__invoke($t2, $this->drawn[2], $this->drawn[3]);
                 }

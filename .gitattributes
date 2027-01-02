@@ -1,4 +1,6 @@
 * text=auto eol=lf
+# A patch's unchanged lines begin with a space, also before a tab.
+*.patch -whitespace
 /.github export-ignore
 # Ship the SDK's tests, examples, public guides and agent instructions.
 # Only contributor records stay in the repository.

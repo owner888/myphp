@@ -8,6 +8,8 @@
 #include <android/native_window_jni.h>
 #include <sys/eventfd.h>
 #include <sys/timerfd.h>
+#include <sys/stat.h>
+#include <ftw.h>
 #if MYPHP_ANDROID_STACK_PROBE
 #include <pthread.h> // diagnostic builds only: query the existing stack
 #endif
@@ -80,6 +82,7 @@ typedef struct {
 
 static char g_files_dir[1024] = {0};
 static char g_cache_dir[1024] = {0};
+static char g_code_dir[1024] = {0}; // what this install compiled, kept between starts; empty where nothing is
 static atomic_int g_php_stopping;
 static JavaVM *g_vm = NULL;
 static jobject g_activity_obj = NULL;
@@ -465,6 +468,13 @@ static void finish_php_process(JNIEnv *env) {
 /* The INI the app runs with, as php_embed's defaults (ini_defaults, read as its configuration starts): ini_entries set
  * before php_embed_init are lost, as it sets them to its own HARDCODED_INI, and FFI was off ("FFI API is restricted by
  * the ffi.enable configuration directive") on a PHP whose php_embed.c was not patched. */
+static void ini_default(HashTable *configuration_hash, const char *name, const char *value)
+{
+    zval v;
+    ZVAL_NEW_STR(&v, zend_string_init(value, strlen(value), 1));
+    zend_hash_str_update(configuration_hash, name, strlen(name), &v);
+}
+
 static void myphp_ini_defaults(HashTable *configuration_hash)
 {
     /* opcache locks a file in the app's cache folder: a stock Android's SELinux policy denies the lock on the memfd opcache
@@ -473,14 +483,51 @@ static void myphp_ini_defaults(HashTable *configuration_hash)
      * file update protection would keep freshly extracted scripts out of OPcache for the entire request. */
     const char *const ini[][2] = {{"ffi.enable", "1"}, {"opcache.enable", "1"}, {"opcache.enable_cli", "1"}, {"opcache.lockfile_path", g_cache_dir}, {"opcache.file_update_protection", "0"}
 #if MYPHP_ANDROID_JIT
-        , {"opcache.jit_buffer_size", "64M"}, {"opcache.jit", "tracing"}
+        /* What is hot is counted from the start, and compiled once the first frame is there (Android::started): a quarter of a
+         * start went into it. A PHP without scripts/php-opcache-jit.patch does not know opcache.jit_hold and compiles at once. */
+        , {"opcache.jit_buffer_size", "64M"}, {"opcache.jit", "tracing"}, {"opcache.jit_hold", "1"}
 #endif
     };
-    for (size_t i = 0; i < sizeof ini / sizeof ini[0]; i++) {
-        zval v;
-        ZVAL_NEW_STR(&v, zend_string_init(ini[i][1], strlen(ini[i][1]), 1));
-        zend_hash_str_update(configuration_hash, ini[i][0], strlen(ini[i][0]), &v);
+    for (size_t i = 0; i < sizeof ini / sizeof ini[0]; i++) ini_default(configuration_hash, ini[i][0], ini[i][1]);
+    if (g_code_dir[0]) ini_default(configuration_hash, "opcache.file_cache", g_code_dir);
+}
+
+static int remove_kept(const char *path, const struct stat *st, int type, struct FTW *at) {
+    return at->level > 0 ? remove(path) : 0;
+}
+
+/* Where what this install compiles is kept from one start to the next: PHP's bytecode (opcache.file_cache) and the shaders'
+ * code (Shader::compile). Only a package with its files inside has it: what `myphp run` installs changes under the app. A
+ * start that came to no first frame leaves .starting behind. It may have died of what was kept, which is thrown away. */
+static void open_code_dir(void) {
+    const uint8_t *image, *end;
+    if (!myphp_app_image_find(&image, &end)) g_code_dir[0] = '\0';
+    if (!g_code_dir[0]) return;
+    char mark[sizeof g_code_dir + 16];
+    snprintf(mark, sizeof mark, "%s/.starting", g_code_dir);
+    if (mkdir(g_code_dir, 0700) == 0 || errno == EEXIST) {
+        int fd = open(mark, O_CREAT | O_EXCL | O_WRONLY | O_CLOEXEC, 0600);
+        if (fd < 0 && errno == EEXIST) {
+            LOGW("The last start did not come to its first frame: compiling PHP anew");
+            nftw(g_code_dir, remove_kept, 16, FTW_DEPTH | FTW_PHYS);
+            fd = open(mark, O_CREAT | O_EXCL | O_WRONLY | O_CLOEXEC, 0600);
+        }
+        if (fd >= 0) {
+            close(fd);
+            setenv("MYPHP_CODE_DIR", g_code_dir, 1);
+            return;
+        }
     }
+    LOGW("Keeping no compiled PHP: %s: %s", mark, strerror(errno));
+    g_code_dir[0] = '\0';
+}
+
+/* The start is over (Android::started): what was kept did no harm. */
+void myphp_started(void) {
+    if (!g_code_dir[0]) return;
+    char mark[sizeof g_code_dir + 16];
+    snprintf(mark, sizeof mark, "%s/.starting", g_code_dir);
+    if (unlink(mark) != 0) LOGW("Cannot delete %s: %s", mark, strerror(errno));
 }
 
 static void phone_shutdown(void) {
@@ -516,6 +563,7 @@ static void start_php(void) {
         return;
     }
 
+    open_code_dir();
     php_embed_module.ub_write = myphp_ub_write;
     php_embed_module.log_message = myphp_log_message;
     php_embed_module.ini_defaults = myphp_ini_defaults;
@@ -541,17 +589,6 @@ static void start_php(void) {
 
     volatile int started = 0;
     zend_first_try {
-#if MYPHP_ANDROID_JIT
-        zend_eval_string(
-            "(static function () { $before = opcache_get_status(false);"
-            " $start = hrtime(true); $sum = 0; for ($i = 0; $i < 1000000; ++$i) { $sum += $i & 7; }"
-            " $after = opcache_get_status(false);"
-            " echo '[myphp] Android JIT status: ' . json_encode(['opcache' => $after['opcache_enabled'] ?? false,"
-            " 'jit' => $after['jit'] ?? null, 'buffer_free_before' => $before['jit']['buffer_free'] ?? null,"
-            " 'sum' => $sum, 'elapsed_ms' => (hrtime(true) - $start) / 1e6]) . PHP_EOL;"
-            " if ($sum !== 3500000) { throw new RuntimeException('Android JIT probe returned an incorrect result'); } })();",
-            NULL, "myphp_jit_probe");
-#endif
         char init_code[2048];
         snprintf(init_code, sizeof(init_code),
             "putenv('MYPHP_PLATFORM=android');"
@@ -602,7 +639,7 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
 }
 
 JNIEXPORT void JNICALL
-Java_com_owner888_myphp_MyphpActivity_nativeInit(JNIEnv *env, jclass clazz, jstring filesDir, jstring cacheDir, jfloat density) {
+Java_com_owner888_myphp_MyphpActivity_nativeInit(JNIEnv *env, jclass clazz, jstring filesDir, jstring cacheDir, jstring codeDir, jfloat density) {
     // An Activity created while quit is still finishing must not initialize another Embed SAPI.
     if (atomic_load(&g_php_stopping)) return;
     if (g_activity_class) {
@@ -615,13 +652,16 @@ Java_com_owner888_myphp_MyphpActivity_nativeInit(JNIEnv *env, jclass clazz, jstr
 
     const char *files_c = (*env)->GetStringUTFChars(env, filesDir, NULL);
     const char *cache_c = (*env)->GetStringUTFChars(env, cacheDir, NULL);
+    const char *code_c = (*env)->GetStringUTFChars(env, codeDir, NULL);
 
     strncpy(g_files_dir, files_c, sizeof(g_files_dir) - 1);
     strncpy(g_cache_dir, cache_c, sizeof(g_cache_dir) - 1);
+    strncpy(g_code_dir, code_c, sizeof(g_code_dir) - 1);
     g_density = density;
 
     (*env)->ReleaseStringUTFChars(env, filesDir, files_c);
     (*env)->ReleaseStringUTFChars(env, cacheDir, cache_c);
+    (*env)->ReleaseStringUTFChars(env, codeDir, code_c);
 
     g_activity_class = (jclass)(*env)->NewGlobalRef(env, clazz);
     g_mid_post_frame = (*env)->GetStaticMethodID(env, clazz, "postFrame", "()V");

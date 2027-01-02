@@ -4,6 +4,26 @@ Companion to AGENTS.md: the reasoning behind its rules, with the numbers. Histor
 
 The planned real-device frame profiler is tracked in the [device performance handoff](device-performance-handoff.md): reuse existing phase timers and device logs, but do not mistake CPU submission for GPU presentation.
 
+## An Android start compiles once
+
+A real app's home page came to its first frame in 673 ms on a phone and in 1.3 s on a slower one, the same page in Flutter in 222 and 300 ms. Of the main thread's time until then the JIT took 25%, OPcache's optimizer 23%, parsing and emitting bytecode 14%, and PHP itself 14% (`simpleperf`, 360 files). Two settings cut it at once and cannot be had: without the optimizer a start took 610 ms, and with a JIT that is slow to begin 597 ms, but flicks right after it had 6.4% of their frames late, not 4.2%. So the work has to be kept, and moved.
+
+**Bytecode is kept from one start to the next.** `opcache.file_cache` does nothing with the JIT on: `zend_file_cache_script_store()` refuses a script with the JIT's handlers in it, and one that came from a file would have no counters and never be compiled. `scripts/php-opcache-jit.patch` has the file take the script before the handlers are set, and sets them in a script that came from a file. The phones' PHP is built with it, and with PHP's own `-O2` in place of `-Os` (2% of the APK). An older runtime ignores both settings and compiles at every start, as before.
+
+**The JIT waits for the first frame.** `opcache.jit_hold`, also of the patch, counts what is hot and compiles nothing until `Android::started()`. What it compiles then is the same; the frame does not wait for it.
+
+**A shader is translated once.** `Shader::compile()` took 73 ms on that phone for the page's background, 17 of them compiling the translator. The result is a few arrays and the GLSL, and is kept beside the bytecode.
+
+**The system's certificates** are read beside PHP when there is a file of them from an earlier start (28 ms).
+
+What is kept lies in the app's code cache folder, which Android empties with each update, in a folder named by the time of the install. The packed files have no time of their own, so OPcache could not tell an update from them. A package of `myphp run`, whose files change under it, keeps nothing. A start that ends before its first frame leaves `.starting` behind, and the next one throws everything away: kept code must not be able to end every start. On an emulator, files cut short, emptied or changed are compiled again, and an update runs the new code at once.
+
+Installed in turns on that phone, eight starts each: 673 ms before and 301 ms after, late frames in the first flicks 2.9% and 2.6%, in later ones 1.5% and 1.4%, memory 265 and 254 MB. The first start after an install went from about 700 to 530 ms. The folder holds 19 MB.
+
+PHP's own tests of the engine, OPcache, SPL and reflection (8,049 run) fail in seven places with the patch, the file cache and a JIT that compiles at the first chance. They are the seven an unpatched PHP fails with the file cache and no JIT, mostly for warnings of the compiler: a script from a file does not raise them again. So an installed app logs them at its first start alone.
+
+**Trap:** `libapp.so` is loaded for itself alone, so `dlsym(RTLD_DEFAULT, …)` does not find the packed files in it. The first version took every package for a development one and kept nothing, without a word. Only the phone told. `myphp_app_image_find()` is what the mount uses, too.
+
 ## A phone looks hosts up beside the UI
 
 With the answers of DNS dropped one request held the whole UI for 10 seconds on an emulator, though its own timeout was 5. On a good network the same wait was 120 to 220 ms in the first frame of a real app's cold starts, whenever the last one was more than 30 to 40 seconds ago.

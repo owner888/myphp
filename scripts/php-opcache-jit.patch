@@ -1,0 +1,250 @@
+MyPHP's changes to OPcache, for the phones' PHP (scripts/build-android-php.sh applies them to PHP 8.5's source).
+
+1. opcache.file_cache works with the JIT on. PHP writes no script to a file then, as the JIT's handlers are in it
+   already ("FIXME: dump jited codes out to file cache?"), and one read from a file would have none of the JIT's
+   counters and never be compiled. Here the file gets the script before the JIT sets them, and a script read from a
+   file gets them as it enters the shared memory.
+2. opcache.jit_hold=1 has the JIT count what is hot and compile nothing until it is 0.
+3. Counters are set without the control flow of a function that has no jump back.
+
+Both settings are as PHP has them when they are not used.
+
+--- a/ext/opcache/ZendAccelerator.c
++++ b/ext/opcache/ZendAccelerator.c
+@@ -1571,7 +1571,7 @@
+ 	return store_script_in_file_cache(new_persistent_script);
+ }
+ 
+-static zend_persistent_script *cache_script_in_shared_memory(zend_persistent_script *new_persistent_script, zend_string *key, bool *from_shared_memory)
++static zend_persistent_script *cache_script_in_shared_memory_ex(zend_persistent_script *new_persistent_script, zend_string *key, bool *from_shared_memory)
+ {
+ 	zend_accel_hash_entry *bucket;
+ 	uint32_t memory_used;
+@@ -1704,6 +1704,25 @@
+ 	return new_persistent_script;
+ }
+ 
++static zend_persistent_script *cache_script_in_shared_memory(zend_persistent_script *new_persistent_script, zend_string *key, bool *from_shared_memory)
++{
++#ifdef HAVE_JIT
++	/* MyPHP: the file cache takes no script with the JIT's handlers in it. They are set once it has the script. */
++	if (JIT_G(on) && ZCG(accel_directives).file_cache && !ZCG(accel_directives).file_cache_read_only) {
++		JIT_G(on) = 0;
++		new_persistent_script = cache_script_in_shared_memory_ex(new_persistent_script, key, from_shared_memory);
++		JIT_G(on) = 1;
++		if (*from_shared_memory && !new_persistent_script->corrupted) {
++			zend_shared_alloc_lock();
++			zend_accel_script_setup_jit(new_persistent_script);
++			zend_shared_alloc_unlock();
++		}
++		return new_persistent_script;
++	}
++#endif
++	return cache_script_in_shared_memory_ex(new_persistent_script, key, from_shared_memory);
++}
++
+ #define ZEND_AUTOGLOBAL_MASK_SERVER  (1 << 0)
+ #define ZEND_AUTOGLOBAL_MASK_ENV     (1 << 1)
+ #define ZEND_AUTOGLOBAL_MASK_REQUEST (1 << 2)
+--- a/ext/opcache/zend_persist.c
++++ b/ext/opcache/zend_persist.c
+@@ -1368,6 +1368,10 @@
+ 		}
+ 	}
+ }
++#endif
++
++#ifdef HAVE_JIT
++static void zend_accel_persist_jit_class_table(HashTable *class_table);
+ #endif
+ 
+ static void zend_accel_persist_class_table(HashTable *class_table)
+@@ -1395,6 +1399,17 @@
+ 	JIT_G(on) = orig_jit_on;
+ 	if (JIT_G(on) && JIT_G(opt_level) <= ZEND_JIT_LEVEL_OPT_FUNCS &&
+ 	    !ZCG(current_persistent_script)->corrupted) {
++		zend_accel_persist_jit_class_table(class_table);
++	}
++#endif
++}
++
++#ifdef HAVE_JIT
++static void zend_accel_persist_jit_class_table(HashTable *class_table)
++{
++	Bucket *p;
++	zend_class_entry *ce;
++	{
+ 	    zend_op_array *op_array;
+ 		zend_property_info *prop;
+ 
+@@ -1441,9 +1456,41 @@
+ 			}
+ 		} ZEND_HASH_FOREACH_END();
+ 	}
+-#endif
+ }
+ 
++static void zend_accel_setup_jit_op_array(zend_op_array *op_array, zend_script *script)
++{
++	zend_jit_op_array(op_array, script);
++	for (uint32_t i = 0; i < op_array->num_dynamic_func_defs; i++) {
++		zend_accel_setup_jit_op_array(op_array->dynamic_func_defs[i], script);
++	}
++}
++
++/* MyPHP: the JIT's counters in a script of the shared memory that has none: it came from the file cache, or was put there
++ * with the JIT off for the file cache to take it as it was compiled. */
++void zend_accel_script_setup_jit(zend_persistent_script *script)
++{
++	Bucket *p;
++
++	if (!JIT_G(on) || JIT_G(opt_level) > ZEND_JIT_LEVEL_OPT_FUNCS || script->corrupted
++	 || ZEND_FUNC_INFO(&script->script.main_op_array)) {
++		return;
++	}
++
++	zend_shared_alloc_init_xlat_table();
++	ZCG(current_persistent_script) = script;
++	zend_jit_unprotect();
++	zend_accel_persist_jit_class_table(&script->script.class_table);
++	ZEND_HASH_MAP_FOREACH_BUCKET(&script->script.function_table, p) {
++		zend_accel_setup_jit_op_array(Z_PTR(p->val), &script->script);
++	} ZEND_HASH_FOREACH_END();
++	zend_accel_setup_jit_op_array(&script->script.main_op_array, &script->script);
++	zend_jit_protect();
++	ZCG(current_persistent_script) = NULL;
++	zend_shared_alloc_destroy_xlat_table();
++}
++#endif
++
+ zend_error_info **zend_persist_warnings(uint32_t num_warnings, zend_error_info **warnings) {
+ 	if (warnings) {
+ 		warnings = zend_shared_memdup(warnings, num_warnings * sizeof(zend_error_info *));
+--- a/ext/opcache/zend_persist.h
++++ b/ext/opcache/zend_persist.h
+@@ -26,6 +26,9 @@
+ 
+ uint32_t zend_accel_script_persist_calc(zend_persistent_script *script, int for_shm);
+ zend_persistent_script *zend_accel_script_persist(zend_persistent_script *script, int for_shm);
++#ifdef HAVE_JIT
++void zend_accel_script_setup_jit(zend_persistent_script *script);
++#endif
+ 
+ void zend_persist_class_entry_calc(zend_class_entry *ce);
+ zend_class_entry *zend_persist_class_entry(zend_class_entry *ce);
+--- a/ext/opcache/zend_file_cache.c
++++ b/ext/opcache/zend_file_cache.c
+@@ -33,6 +33,7 @@
+ 
+ #include "ZendAccelerator.h"
+ #include "zend_file_cache.h"
++#include "zend_persist.h"
+ #include "zend_shared_alloc.h"
+ #include "zend_accelerator_util_funcs.h"
+ #include "zend_accelerator_hash.h"
+@@ -2098,6 +2099,9 @@
+ 	script->corrupted = false;
+ 
+ 	if (cache_it) {
++#ifdef HAVE_JIT
++		zend_accel_script_setup_jit(script); /* MyPHP: the file has none of it */
++#endif
+ 		ZCSG(map_ptr_last) = CG(map_ptr_last);
+ 		zend_accel_pending_ce_cache_commit();
+ 		script->dynamic_members.last_used = ZCG(request_time);
+--- a/ext/opcache/zend_accelerator_module.c
++++ b/ext/opcache/zend_accelerator_module.c
+@@ -368,6 +368,7 @@
+ 	STD_PHP_INI_ENTRY("opcache.jit_max_recursive_calls"       , "2",                          PHP_INI_ALL,    OnUpdateUnrollC,  max_recursive_calls,   zend_jit_globals, jit_globals)
+ 	STD_PHP_INI_ENTRY("opcache.jit_max_recursive_returns"     , "2",                          PHP_INI_ALL,    OnUpdateUnrollR,  max_recursive_returns, zend_jit_globals, jit_globals)
+ 	STD_PHP_INI_ENTRY("opcache.jit_max_polymorphic_calls"     , "2",                          PHP_INI_ALL,    OnUpdateLong,     max_polymorphic_calls, zend_jit_globals, jit_globals)
++	STD_PHP_INI_BOOLEAN("opcache.jit_hold"                    , "0",                          PHP_INI_ALL,    OnUpdateBool,     hold,                  zend_jit_globals, jit_globals)
+     STD_PHP_INI_ENTRY("opcache.jit_max_trace_length"          , "1024",                       PHP_INI_ALL,    OnUpdateMaxTraceLength, max_trace_length, zend_jit_globals, jit_globals)
+ #endif
+ ZEND_INI_END()
+@@ -894,6 +895,7 @@
+ 	add_assoc_long(&directives,   "opcache.jit_max_exit_counters", JIT_G(max_exit_counters));
+ 	add_assoc_long(&directives,   "opcache.jit_max_loop_unrolls", JIT_G(max_loop_unrolls));
+ 	add_assoc_long(&directives,   "opcache.jit_max_polymorphic_calls", JIT_G(max_polymorphic_calls));
++	add_assoc_bool(&directives,   "opcache.jit_hold", JIT_G(hold));
+ 	add_assoc_long(&directives,   "opcache.jit_max_recursive_calls", JIT_G(max_recursive_calls));
+ 	add_assoc_long(&directives,   "opcache.jit_max_recursive_returns", JIT_G(max_recursive_returns));
+ 	add_assoc_long(&directives,   "opcache.jit_max_root_traces", JIT_G(max_root_traces));
+--- a/ext/opcache/jit/zend_jit.h
++++ b/ext/opcache/jit/zend_jit.h
+@@ -127,6 +127,7 @@
+ 	zend_long   max_recursive_calls;   /* max number of recursive inlined call unrolls */
+ 	zend_long   max_recursive_returns; /* max number of recursive inlined return unrolls */
+ 	zend_long   max_polymorphic_calls; /* max number of inlined polymorphic calls */
++	bool        hold;                  /* MyPHP: count what is hot, but compile nothing yet */
+ 	zend_long   max_trace_length; 	   /* max length of a single trace */
+ 
+ 	zend_sym_node *symbols;            /* symbols for disassembler */
+--- a/ext/opcache/jit/zend_jit_trace.c
++++ b/ext/opcache/jit/zend_jit_trace.c
+@@ -8167,7 +8167,7 @@
+ 		return 0;
+ 	}
+ 
+-	if (JIT_G(tracing)) {
++	if (JIT_G(tracing) || JIT_G(hold)) {
+ 		++(*ZEND_OP_TRACE_INFO(opline, offset)->counter);
+ 		return 0;
+ 	}
+@@ -8952,6 +8952,47 @@
+ 	return SUCCESS;
+ }
+ 
++/* MyPHP: whether a jump of $op_array goes back. Without one it has no loop, and its control flow need not be worked out. */
++static bool zend_jit_may_loop(const zend_op_array *op_array)
++{
++	for (uint32_t i = 0; i < op_array->last; i++) {
++		const zend_op *opline = op_array->opcodes + i;
++
++		switch (opline->opcode) {
++			case ZEND_JMP:
++				if (OP_JMP_ADDR(opline, opline->op1) <= opline) return true;
++				break;
++			case ZEND_JMPZ:
++			case ZEND_JMPNZ:
++			case ZEND_JMPZ_EX:
++			case ZEND_JMPNZ_EX:
++			case ZEND_JMP_SET:
++			case ZEND_COALESCE:
++			case ZEND_ASSERT_CHECK:
++			case ZEND_JMP_NULL:
++			case ZEND_BIND_INIT_STATIC_OR_JMP:
++			case ZEND_JMP_FRAMELESS:
++				if (OP_JMP_ADDR(opline, opline->op2) <= opline) return true;
++				break;
++			case ZEND_FE_FETCH_R:
++			case ZEND_FE_FETCH_RW:
++			case ZEND_FE_RESET_R:
++			case ZEND_FE_RESET_RW:
++			case ZEND_SWITCH_LONG:
++			case ZEND_SWITCH_STRING:
++			case ZEND_MATCH:
++			case ZEND_CATCH:
++			case ZEND_FAST_CALL:
++			case ZEND_FAST_RET:
++			case ZEND_DECLARE_ANON_CLASS:
++			case ZEND_YIELD:
++			case ZEND_YIELD_FROM:
++				return true; /* targets of other kinds: the control flow tells */
++		}
++	}
++	return false;
++}
++
+ static int zend_jit_setup_hot_trace_counters(zend_op_array *op_array)
+ {
+ 	zend_op *opline;
+@@ -8977,7 +9018,7 @@
+ 	}
+ 	ZEND_SET_FUNC_INFO(op_array, (void*)jit_extension);
+ 
+-	if (JIT_G(hot_loop)) {
++	if (JIT_G(hot_loop) && zend_jit_may_loop(op_array)) {
+ 		zend_cfg cfg;
+ 
+ 		ZEND_ASSERT(zend_jit_loop_trace_counter_handler != NULL);

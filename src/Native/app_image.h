@@ -1,6 +1,6 @@
 /*
  * Native read-only application image (`MYPHPAP1`) loader for mobile release builds:
- * - Android (`myphp build`): embedded in `libapp.so` (`.rodata`), resolved via `dlsym(RTLD_DEFAULT, "myphp_app_blob")`.
+ * - Android (`myphp build`): embedded in `libapp.so` (`.rodata`), resolved via `dlsym` (`myphp_app_image_find`).
  * - iOS (`myphp build`): embedded in the app executable (`__TEXT,__const`) via weak symbols `myphp_app_blob` / `myphp_app_blob_end`.
  *
  * Development runs (`myphp dev`, `myphp run`) carry no blob (`g_app_img.count == 0`),
@@ -380,9 +380,9 @@ static php_stream *myphp_img_plain_dir_opener(php_stream_wrapper *wrapper, const
     return g_orig_plain_dir_opener(wrapper, filename, mode, options, opened_path, context STREAMS_CC);
 }
 
-/* Discovers `myphp_app_blob` if linked / loaded and installs the Zend stream hooks for `root_dir`.
- * Returns 1 when a valid `MYPHPAP1` native image is active, 0 otherwise. */
-static int myphp_app_image_mount(const char *root_dir) {
+/* Whether the app carries an image, and where: linked in (iOS), or in `libapp.so`, which `System.loadLibrary` loads for
+ * itself alone, so that it takes a handle of its own. */
+static int myphp_app_image_find(const uint8_t **from, const uint8_t **to) {
     const uint8_t *start = NULL;
     const uint8_t *end = NULL;
 
@@ -404,6 +404,18 @@ static int myphp_app_image_mount(const char *root_dir) {
         }
     }
     if (start == NULL || end == NULL || end <= start) {
+        return 0;
+    }
+    *from = start;
+    *to = end;
+    return 1;
+}
+
+/* Discovers `myphp_app_blob` if linked / loaded and installs the Zend stream hooks for `root_dir`.
+ * Returns 1 when a valid `MYPHPAP1` native image is active, 0 otherwise. */
+static int myphp_app_image_mount(const char *root_dir) {
+    const uint8_t *start, *end;
+    if (!myphp_app_image_find(&start, &end)) {
         return 0;
     }
     size_t sz = (size_t)(end - start);

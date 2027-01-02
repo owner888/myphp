@@ -184,7 +184,7 @@ $androidLauncher = (string) file_get_contents("$root/src/Platform/Android/launch
 check(
     str_contains($androidLauncher, '#if MYPHP_ANDROID_JIT')
     && str_contains($androidLauncher, '{"opcache.jit", "tracing"}')
-    && str_contains($androidLauncher, 'Android JIT status:'),
+    && str_contains((string) file_get_contents("$root/src/Native/Android.php"), 'Android JIT status:'),
     'Android launcher configures and reports JIT',
 );
 

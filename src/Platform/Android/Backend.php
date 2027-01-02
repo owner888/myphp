@@ -6,7 +6,7 @@ namespace MyPHP\Platform\Android;
 
 use FFI;
 use MyPHP\Native\Android;
-use MyPHP\Platform;
+use MyPHP\{Platform, RunLoop};
 use MyPHP\Platform\PhoneHost;
 use MyPHP\Platform\{AppHandler, Menu, MenuItem, TrayHandler};
 
@@ -42,6 +42,7 @@ final class Backend implements Platform\Backend
     public function run(): void
     {
         PhoneHost::start($this->step(...), $this->present(...), $this->h->terminating(...));
+        RunLoop::timer(3.0, Android::started(...)); // an app that draws no frame of its own, as one whose window is a page
         if (!$this->readyCalled) {
             $this->readyCalled = true;
             $this->h->ready();

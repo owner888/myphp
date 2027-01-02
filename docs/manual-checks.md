@@ -198,6 +198,14 @@ Open Share on iPad, inspect the activity sheet and dismiss outside it without ch
 
 Register an App memory listener, simulate a warning on the simulator, verify a Warning callback and release of disposable views. Remove it and repeat. Device jetsam and timing remain separate checks.
 
+## Android start-up
+
+- [x] Android phone with Android 17, an app and its real server, the release before and this one installed in turns: cold starts (`am start -S -W`), flicks right after the start and later ones, also after a pause of 75 seconds.
+- [x] API 35 emulator. First start after an install and after an update (`adb install -r`): the app shows what the new package has, and the next start is fast.
+- [x] API 35 emulator. A start killed before its first frame: the next one says so in the log, compiles again and shows its first frame. Kept files cut short, emptied or changed are made again.
+- [x] API 35 emulator, `MYPHP_ANDROID_JIT=0`: starts, and the second start is faster than the first.
+- [ ] Older and slower phones.
+
 ## Host lookup on phones
 
 - [x] API 35 emulator: HTTP, WebSocket and MySQL to a host by its name and to one that does not exist. With DNS cut off, a request over a connection that is still open succeeds.

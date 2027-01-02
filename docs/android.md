@@ -67,6 +67,30 @@ and covers the empty surface with the same color until a frame arrives.
 This cannot interrupt a blocked main thread or shorten startup. Defer
 nonessential work rather than blocking the first frame.
 
+## Start-up time
+
+An installed package keeps what PHP compiled: the bytecode of the files that
+ran and the code of the shaders. It is in the app's code cache folder, which
+Android empties when the app or the system is updated. The first start after
+that compiles everything again; later ones load it. Nothing needs to be set.
+An app of 360 PHP files keeps 19 MB. What the compiler warns of is logged at
+that first start only.
+
+The JIT counts from the first line which code runs often and begins to compile
+it once the first frame is shown, or after three seconds in an app that draws
+none. So the first frame does not wait for the JIT.
+
+To measure a start, install an ordinary package (`myphp run` installs one that
+compiles every time), open it once, leave it for a few seconds and then read
+`TotalTime` of several cold starts:
+
+```sh
+adb shell am start -S -W -n com.example.myapp/com.owner888.myphp.MyphpActivity
+```
+
+Rebuild the APK to get this: it needs the launcher and the PHP runtime of the
+same MyPHP version.
+
 ## Light and dark
 
 System dialogs, sheets and the icons of the status and navigation bars are
@@ -155,10 +179,10 @@ The default runtime uses `build/android-jit` and the separate
 that `myphp build` downloads automatically if there is no cached runtime.
 Other versions build from source if there is no published archive. The
 non-JIT `android` runtime and its archive remain separate. The launcher requests a 64 MiB
-JIT buffer before PHP Embed starts and logs `Android JIT status:` with the
-actual OPcache/JIT status and a small calculation check. Inspect the log
-on a stock Android device, including `jit.enabled`, `jit.on`, and `sum`
-(expected 3500000). To exercise a hot PHP file, include
+JIT buffer before PHP Embed starts. Once the first frame is shown the app logs
+`Android JIT status:` with the actual JIT status and a small calculation check.
+Inspect the log on a stock Android device, including `jit.enabled`, `jit.on`,
+and `sum` (expected 70000). To exercise a hot PHP file, include
 `scripts/probe-opcache.php` in a test app and run it from the entry script.
 Check FFI, Fiber, UI and lifecycle behavior on the actual release as well.
 Use different output directories for the two APKs.

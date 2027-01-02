@@ -164,15 +164,26 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback, P
             }
         }, new IntentFilter("com.owner888.myphp.IME_COMMIT"), Context.RECEIVER_EXPORTED);
 
-        copyAssetsToFilesDir();
-        writeCaCertificates(new File(getFilesDir(), "cacerts.pem"));
+        String installed = installTime();
+        copyAssetsToFilesDir(installed);
+        // What PHP compiled in earlier starts, of this install alone. The system empties the folder as the app is updated.
+        File code = new File(getCodeCacheDir(), "myphp-" + installed);
+        // Reading the system's certificates takes longer than PHP's own start: beside it, once there is a file to trust meanwhile.
+        File certificates = new File(getFilesDir(), "cacerts.pem");
+        boolean first = !certificates.exists();
+        if (first) writeCaCertificates(certificates);
+        new Thread(() -> {
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
+            if (!first) writeCaCertificates(certificates);
+            removeOldCode(code);
+        }, "myphp-start").start();
 
         DisplayMetrics dm = getResources().getDisplayMetrics();
         float density = dm.density;
 
         File filesDir = getFilesDir();
         File cacheDir = getCacheDir();
-        nativeInit(filesDir.getAbsolutePath(), cacheDir.getAbsolutePath(), density);
+        nativeInit(filesDir.getAbsolutePath(), cacheDir.getAbsolutePath(), code.getAbsolutePath(), density);
         registerBack();
     }
 
@@ -548,19 +559,34 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback, P
         return out.toString("UTF-8");
     }
 
+    /** When this package was installed or last updated: it tells what an earlier one left behind. */
+    private String installTime() {
+        try {
+            return Long.toString(getPackageManager().getPackageInfo(getPackageName(), 0).lastUpdateTime);
+        } catch (PackageManager.NameNotFoundException e) {
+            throw new RuntimeException("the app's own package is not found: " + e, e);
+        }
+    }
+
+    /** What PHP compiled of earlier installs, should the system have left it. */
+    private static void removeOldCode(File code) {
+        File[] kept = code.getParentFile().listFiles((dir, name) -> name.startsWith("myphp-") && !name.equals(code.getName()));
+        for (File old : kept == null ? new File[0] : kept) deleteTree(old);
+    }
+
+    private static void deleteTree(File file) {
+        File[] inside = file.listFiles();
+        for (File f : inside == null ? new File[0] : inside) deleteTree(f);
+        if (!file.delete()) Log.w(TAG, "Cannot delete " + file);
+    }
+
     /**
      * The APK's PHP into the app's files, once an install: the files keep what myphp run's hot reload copied over
      * them, however the app is started again (myphp run's R, the launcher, after a crash), until the next install.
      */
-    private void copyAssetsToFilesDir() {
+    private void copyAssetsToFilesDir(String installed) {
         File targetDir = getFilesDir();
         File mark = new File(targetDir, ".myphp-assets");
-        String installed;
-        try {
-            installed = Long.toString(getPackageManager().getPackageInfo(getPackageName(), 0).lastUpdateTime);
-        } catch (PackageManager.NameNotFoundException e) {
-            throw new RuntimeException("the app's own package is not found: " + e, e);
-        }
         if (mark.exists()) {
             try (InputStream in = new java.io.FileInputStream(mark)) {
                 if (readAssetText(in).equals(installed)) {
@@ -2073,7 +2099,7 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback, P
     }
 
     private static native void nativeDecode(long job);
-    private static native void nativeInit(String filesDir, String cacheDir, float density);
+    private static native void nativeInit(String filesDir, String cacheDir, String codeDir, float density);
     private static native void nativeSurfaceCreated(Surface surface);
     private static native void nativeSurfaceChanged(Surface surface, int width, int height);
     private static native void nativeSurfaceDestroyed();

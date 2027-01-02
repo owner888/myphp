@@ -7,6 +7,7 @@ namespace MyPHP\UI\Shader;
 use Closure;
 use InvalidArgumentException;
 use LogicException;
+use MyPHP\Logger;
 use MyPHP\UI\{Affine, Image, Painter, Path, Span, WideColor};
 use MyPHP\UI\Shader\Compiler\{Compiler, ParseError};
 use MyPHP\UI\Shader\Ir\{BasicType, Type};
@@ -92,9 +93,29 @@ final class Shader
      * Compile). It throws ParseError for what is wrong with the source,
      * line by line, and InvalidArgumentException for a shader of two entry
      * points or reading an image that holds its content or its backdrop.
-     * Compile shaders once, as the app starts, not every frame.
+     * Compile shaders once, as the app starts, not every frame. On Android
+     * the code is kept for the next start of the same install.
      */
     public static function compile(string $src): self
+    {
+        $dir = (string) getenv('MYPHP_CODE_DIR'); // the launcher's (open_code_dir): gone with the install whose compiler filled it
+        if ($dir === '') {
+            return self::translate($src);
+        }
+        $file = "$dir/shader-" . hash('sha256', $src);
+        $kept = is_file($file) ? (string) file_get_contents($file) : '';
+        if (strlen($kept) > 32 && hash('sha256', substr($kept, 32), true) === substr($kept, 0, 32)) {
+            return unserialize(substr($kept, 32), ['allowed_classes' => [self::class, Code::class, Type::class]]);
+        }
+        $shader = self::translate($src);
+        $s = serialize($shader);
+        if (@file_put_contents("$file.tmp", hash('sha256', $s, true) . $s) === false || !@rename("$file.tmp", $file)) {
+            Logger::warn("Cannot keep a shader's code for the next start: $file", 'shader');
+        }
+        return $shader;
+    }
+
+    private static function translate(string $src): self
     {
         $kind = self::kindOf($src);
         $full = $src;

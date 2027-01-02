@@ -237,14 +237,30 @@ if [ ! -f "${PHP_DIR}/libs/libphp.so" ]; then
     if [ ! -f "php-${PHP_VERSION}.tar.gz" ]; then
         curl -L -o "php-${PHP_VERSION}.tar.gz" "https://www.php.net/distributions/php-${PHP_VERSION}.tar.gz"
     fi
-    if [ ! -d "$PHP_DIR" ]; then
+    if [ ! -x "$PHP_DIR/configure" ]; then # a prebuilt archive left headers alone there
         tar -xzf "php-${PHP_VERSION}.tar.gz"
     fi
 
     cd "$PHP_DIR"
+    # Objects of an earlier configuration are not made again by their own.
+    find . \( -name '*.lo' -o -name '*.o' \) -delete
+    # OPcache's file cache with the JIT on, and a JIT that waits for the first frame. The checksum is here so that a runtime
+    # made with another patch is stale (runtime_is_stale goes by this script): put the new one in with a change of the patch.
+    PATCH="${ROOT_DIR}/scripts/php-opcache-jit.patch"
+    if [ "$(file_sha256 "$PATCH")" != "8d07a8d0e24563577a2d2a8460be49146ca4388394fcd52411fbb51c19b9c9c8" ]; then
+        echo "Error: $PATCH changed: write its SHA-256 in $0" >&2
+        exit 1
+    fi
+    if grep -q jit_hold ext/opcache/jit/zend_jit_trace.c ext/opcache/zend_accelerator_module.c; then
+        echo "==> OPcache is patched already"
+    elif patch -p1 --dry-run -s < "$PATCH" >/dev/null; then
+        patch -p1 -s < "$PATCH"
+    else
+        echo "==> Warning: php-opcache-jit.patch does not fit PHP ${PHP_VERSION}: apps of this runtime compile their PHP at every start" >&2
+    fi
     export YACC="/opt/homebrew/opt/bison/bin/bison -y"
     export RE2C="/opt/homebrew/bin/re2c"
-    export CFLAGS="-fPIC -Os -ffunction-sections -fdata-sections -I${SYSROOT}/include"
+    export CFLAGS="-fPIC -O2 -ffunction-sections -fdata-sections -I${SYSROOT}/include" # PHP's own level: -Os made the engine slower for 2% of the APK
     # 16 KB pages (-z max-page-size): Google Play requires every native library of an app targeting Android 15+ to load on devices with them
     export LDFLAGS="-L${SYSROOT}/lib -Wl,-rpath,'\$ORIGIN' -Wl,--gc-sections -Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384"
     export LIBS=""
