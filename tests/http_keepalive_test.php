@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace MyPHP\Tests;
 
 use MyPHP\Net\Async\{Async, Loop};
-use MyPHP\Net\Http\{Http1Pool, HttpClient, Request};
+use MyPHP\Net\Http\{Http1Pool, HttpClient, Proxy, Request};
+use MyPHP\Net\PhpHttp;
 
 // A persistent loopback peer. PHP's development server always closes its responses.
 (static function (): void {
@@ -41,16 +42,26 @@ use MyPHP\Net\Http\{Http1Pool, HttpClient, Request};
         $response = new HttpClient(3)->send(new Request('GET', "$origin/$path"));
         return implode('', iterator_to_array($response->body, false));
     });
+    // A phone looks a host up before it connects (HostLookup), and only then.
+    $kept = static fn(?Proxy $via = null): bool => new \ReflectionMethod(PhpHttp::class, 'kept')->invoke(null, "$origin/page?a=1", $via);
     try {
+        same(false, $kept(), 'no connection before the first request');
         same('1', $get('first'), 'first page');
+        same([true, true], [$kept(), $kept()], 'the request after it has one, which asking does not take');
+        same(false, $kept(Proxy::parse('http://127.0.0.1:1')), 'not through a proxy');
         $age(5);
         same('1', $get('second'), 'reuse beyond the old four-second idle limit');
         $age(85);
         same('1', $get('later'), 'reuse through a longer reading pause');
         $age(91);
+        same(false, $kept(), 'a connection idle longer than 90 seconds is none');
         same('2', $get('short'), 'expire a connection idle longer than 90 seconds');
         $age(5);
         same('3', $get('end'), 'respect a shorter server keep-alive hint');
+        same(true, $kept(), 'kept');
+        stream_socket_shutdown($peers[2], STREAM_SHUT_RDWR);
+        usleep(50_000);
+        same(false, $kept(), 'until its server closes it');
     } finally {
         Http1Pool::clear();
         foreach ($watchers as $id) {

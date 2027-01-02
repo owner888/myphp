@@ -96,6 +96,11 @@ final class Android
             int myphp_watch_socket(int fd, int mask);
             void myphp_signal_backend(void);
             void myphp_frame_pending(int pending);
+            typedef struct myphp_lookup myphp_lookup;
+            myphp_lookup *myphp_lookup_start(const char *host);
+            int myphp_lookup_done(myphp_lookup *job);
+            const char *myphp_lookup_error(myphp_lookup *job);
+            void myphp_lookup_free(myphp_lookup *job);
             void myphp_move_task_to_back(void);
             void myphp_set_text_input_traits(int input_type, int ime_options);
             void myphp_show_keyboard(void);

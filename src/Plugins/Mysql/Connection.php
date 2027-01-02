@@ -8,6 +8,7 @@ use Closure;
 use Fiber;
 use MyPHP\App;
 use MyPHP\RunLoop;
+use MyPHP\Native\HostLookup;
 use MyPHP\Net\Async\Loop;
 use MyPHP\Net\Async\Socket;
 use Throwable;
@@ -74,6 +75,7 @@ final class Connection
             throw new Error(0, '', "TLS needs PHP's openssl extension");
         }
         self::drive(function (): void {
+            HostLookup::await($this->host, $this->opts->timeout);
             $this->sock = Socket::connect($this->host, $this->port, false, $this->opts->timeout);
             $this->readHandshake();
             if ($this->opts->tls) {

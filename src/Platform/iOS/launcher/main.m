@@ -21,6 +21,7 @@
 #include <Zend/zend.h>
 #include "../../../Native/app_image.h"
 #include "../../../Native/phone_embed.h"
+#include "../../../Native/phone_lookup.h"
 
 typedef struct {
     int type; // 0..3 touch down/move/up/cancel, 4..5 hover/exit, 6..8 wheel start/delta/end, 9..12 pinch begin/change/end/cancel
@@ -258,6 +259,10 @@ static void phone_wake(void) {
 
 void myphp_ios_signal(void) {
     phone_wake();
+}
+
+static void phone_wake_ui(void) { // phone_wake's flag is the main thread's
+    dispatch_async(dispatch_get_main_queue(), ^{ phone_wake(); });
 }
 
 static void update_host(MyphpSceneHost *host) {

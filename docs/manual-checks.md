@@ -198,6 +198,13 @@ Open Share on iPad, inspect the activity sheet and dismiss outside it without ch
 
 Register an App memory listener, simulate a warning on the simulator, verify a Warning callback and release of disposable views. Remove it and repeat. Device jetsam and timing remain separate checks.
 
+## Host lookup on phones
+
+- [x] API 35 emulator: HTTP, WebSocket and MySQL to a host by its name and to one that does not exist. With DNS cut off, a request over a connection that is still open succeeds.
+- [x] API 35 emulator with the answers of DNS dropped: a request to a new host fails after its timeout, and the UI goes on meanwhile.
+- [x] iPhone simulator: HTTP to a host by its name and to one that does not exist.
+- [ ] iPhone, on a weak mobile network and while Wi-Fi changes to it.
+
 ## Remote images kept between runs
 
 - [x] API 35 emulator with a server 1.2 s late: after the first run, cold starts show the avatar in the app's first frame, without its placeholder (screen recording). A picture that changed at its address shows the kept one, then the new one. In airplane mode the kept one shows.

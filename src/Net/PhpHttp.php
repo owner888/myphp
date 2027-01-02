@@ -6,9 +6,10 @@ namespace MyPHP\Net;
 use Closure;
 use Fiber;
 use MyPHP\{App, HttpResponse, Logger, RunLoop, URLError};
-use MyPHP\Native\NetProxy;
-use MyPHP\Net\Async\Loop;
-use MyPHP\Net\Http\{HttpClient, Proxy, Request};
+use MyPHP\Native\{HostLookup, NetProxy};
+use MyPHP\Net\Async\{Loop, SocketError};
+use MyPHP\Net\Http\{Http1Pool, HttpClient, Proxy, Request};
+use MyPHP\Net\Http\Http2\Http2Pool;
 use RuntimeException;
 use Throwable;
 
@@ -75,6 +76,11 @@ final class PhpHttp
             false => Proxy::fromEnvironment(getenv()),
             default => Proxy::parse($p),
         };
+        $host = (string) parse_url($request->url, PHP_URL_HOST);
+        $via = $proxy === null || $proxy->bypasses($host) ? null : $proxy;
+        if (!self::kept($request->url, $via)) {
+            HostLookup::await($via->host ?? $host, $timeout);
+        }
         $sent = strlen($request->body ?? '');
         $told = 0.0;
         $tell = static function (int $upNow, int $downTotal, int $downNow, bool $last) use ($progress, $sent, &$told): void {
@@ -117,6 +123,33 @@ final class PhpHttp
         } finally {
             if ($out !== null) { fclose($out); }
         }
+    }
+
+    /**
+     * Whether HttpClient::exchange() has a connection for $url, through $via, left from an earlier request: it looks no
+     * host up then. Its pools cannot be asked without taking the connection.
+     */
+    private static function kept(string $url, ?Proxy $via): bool
+    {
+        $at = parse_url($url) ?: [];
+        $scheme = strtolower((string) ($at['scheme'] ?? ''));
+        $origin = "$scheme://" . ($at['host'] ?? '') . ':' . ($at['port'] ?? ($scheme === 'https' ? 443 : 80)) . ($via === null ? '' : ' via ' . $via->describe());
+        if (Http2Pool::acquire($origin) !== null) { // stays in the pool
+            return true;
+        }
+        foreach (new \ReflectionProperty(Http1Pool::class, 'idle')->getValue()[$origin] ?? [] as [$socket, $until]) {
+            if ($until <= microtime(true) || $socket->isClosed()) {
+                continue;
+            }
+            try {
+                if ($socket->readAvailable() === '') {
+                    return true;
+                }
+                $socket->close(); // by its server, as Http1Pool::acquire() finds it
+            } catch (SocketError) { // reset, and closed with that
+            }
+        }
+        return false;
     }
 
     /**

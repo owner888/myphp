@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MyPHP\Plugins\WebSocket;
 
 use Fiber;
-use MyPHP\Native\NetProxy;
+use MyPHP\Native\{HostLookup, NetProxy};
 use MyPHP\Net\Async\Loop;
 use MyPHP\Net\Async\Socket;
 use MyPHP\Net\Http\Proxy;
@@ -43,6 +43,7 @@ final class PhpTransport implements Transport
         $direct = $proxy === null || $proxy->bypasses($host);
         new Fiber(function () use ($direct, $proxy, $host, $port, $tls): void {
             try {
+                HostLookup::await($direct ? $host : $proxy->host);
                 $socket = $direct ? Socket::connect($host, $port, $tls) : $proxy->open($host, $port, $tls);
                 $stream = new \ReflectionProperty(Socket::class, 'stream')->getValue($socket);
                 if ($this->closed) {

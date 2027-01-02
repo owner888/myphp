@@ -101,6 +101,11 @@ final class iOS
             void* myphp_ios_get_view(void);
             void myphp_ios_request_render(void);
             int myphp_ios_take_needs_render(void);
+            typedef struct myphp_lookup myphp_lookup;
+            myphp_lookup *myphp_lookup_start(const char *host);
+            int myphp_lookup_done(myphp_lookup *job);
+            const char *myphp_lookup_error(myphp_lookup *job);
+            void myphp_lookup_free(myphp_lookup *job);
 int myphp_ios_poll_memory_warning(void);
             int myphp_ios_poll_touch_event(MyphpTouchEvent *ev);
             void myphp_ios_toolbar_buttons(const double *rects, int count);

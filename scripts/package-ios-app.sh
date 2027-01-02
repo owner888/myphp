@@ -97,6 +97,7 @@ EXPORT_LIST="${BUILD_DIR}/myphp_ios_exports.txt"
 grep -oE 'myphp_ios_[a-zA-Z0-9_]+' "${ROOT_DIR}/src/Platform/iOS/launcher/main.m" | sort -u | sed 's/^/_/' > "${EXPORT_LIST}"
 echo '_curl_*' >> "${EXPORT_LIST}"
 echo '_myphp_image_half' >> "${EXPORT_LIST}"
+echo '_myphp_lookup_*' >> "${EXPORT_LIST}"
 # Native application sources are linked into the same executable in dev and release.
 # Only prefixed C entry points are exported for FFI. No project-supplied shell flags.
 NATIVE_FLAGS=()

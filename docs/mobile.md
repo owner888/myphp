@@ -38,6 +38,12 @@ timeouts, including for connections kept open between requests. Starting
 network work before `App::run()` can select the compatibility loop first;
 the framework warns rather than moving live connections.
 
+The system looks up the host of a new HTTP, WebSocket or MySQL connection on
+a thread of its own, so a slow or silent network does not hold the UI. The
+request throws when the host has no address, or when the lookup takes longer
+than its `timeout:`. Rebuild existing apps to get this. A redirect to another
+host is still looked up on the UI thread.
+
 On phones, keep `App::run()` last: it registers callbacks and returns to the system. Put cleanup in `App::onQuit()` and save state on resign-active. As on desktop, a `Button` action, `App::after()` or `App::whenReady()` may wait for a native picker, HTTP or `App::sleep()` in its Fiber. From `App::later()` or a raw event callback, start such work with `App::go()`. A pending wait on the UI stack throws instead of recursively drawing another frame. Fibers are cooperative, not background threads. See [App lifecycle](app.md).
 
 ## Building and running

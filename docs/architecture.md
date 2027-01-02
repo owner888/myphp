@@ -4,6 +4,16 @@ Companion to AGENTS.md: the reasoning behind its rules, with the numbers. Histor
 
 The planned real-device frame profiler is tracked in the [device performance handoff](device-performance-handoff.md): reuse existing phase timers and device logs, but do not mistake CPU submission for GPU presentation.
 
+## A phone looks hosts up beside the UI
+
+With the answers of DNS dropped one request held the whole UI for 10 seconds on an emulator, though its own timeout was 5. On a good network the same wait was 120 to 220 ms in the first frame of a real app's cold starts, whenever the last one was more than 30 to 40 seconds ago.
+
+`stream_socket_client()` connects without waiting, but calls `getaddrinfo()` where it is. On the desktop `Net\Async\Dns` asks a process of its own. A phone has none, so the lookup ran on the UI's thread. The system remembers an address for as long as its server says, here under a minute.
+
+`Native\HostLookup` has a thread of the system's ask first (`phone_lookup.h`, both launchers). PHP's own call then has its answer in 1 ms. A host without an address, or without an answer in time, is refused before the connect would ask again. On that emulator the request now fails after its 5 seconds and the UI stands still for 21 ms at most. Requests for one host share a lookup: thirty at once take one thread more, not thirty.
+
+Only a new connection asks. `PhpHttp::kept()` looks into the stack's pools first: the address may be forgotten while the connection is still there, and the request would wait for a lookup it has no use for. The network stack itself is a copy of pig's and stays as it is, so the calls are at MyPHP's three places that connect: HTTP, WebSocket and MySQL. A redirect to another host is still looked up inside the stack, and so is a host whose address the system may not keep. A lookup for hosts without a PHP to start, given to pig's `Dns`, would cover both.
+
 ## Remote pictures outlive the app
 
 `AsyncImage` cached in memory only, so every start of an app loaded its pictures again: the avatar at the top of a page showed its placeholder for a second each time. SwiftUI's loads through `URLSession`, whose `URLCache` keeps what the server allows. Many servers say nothing of caching, though, and such a cache then waits for the whole picture once more. `AsyncImageStore` therefore keeps every picture that loaded, unless the server says `no-store`, and shows it while the server is asked; a picture that changed is replaced when the new one is there. `max-age`, `Expires`, `ETag`, `Last-Modified`, `no-cache` and `must-revalidate` mean what RFC 9111 has them mean. A server is asked once a run, as a picture in memory never was asked about again either. Files are named by the SHA-256 of the URL, since an address can hold a key.

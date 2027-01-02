@@ -27,6 +27,7 @@
 #include "../../../Native/app_image.h"
 #include <Zend/zend.h>
 #include "../../../Native/phone_embed.h"
+#include "../../../Native/phone_lookup.h"
 
 #define LOG_TAG "MyPHP"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
@@ -111,6 +112,8 @@ static void phone_wake(void) {
     do { n = write(g_wake, &one, sizeof(one)); } while (n < 0 && errno == EINTR);
     if (n < 0 && errno != EAGAIN) LOGE("UI wake: %s", strerror(errno));
 }
+
+static void phone_wake_ui(void) { phone_wake(); }
 
 static void enqueue(MyphpEvent ev) {
     if (atomic_load(&g_php_stopping)) return;
